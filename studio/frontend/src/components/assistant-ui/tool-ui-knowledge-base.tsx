@@ -13,6 +13,8 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Spinner } from "@/components/ui/spinner";
 
 import { useToolAwaitingApproval } from "@/features/chat";
+// eslint-disable-next-line no-restricted-imports -- leaf import, like the stores tool-group.tsx reads
+import { useBulkOpen } from "@/features/chat/stores/bulk-collapse-store";
 import { RagDocumentTrigger } from "@/features/rag";
 import { FileGlyph } from "@/lib/file-icon";
 import { stringifyToolResult } from "@/lib/strip-ansi";
@@ -128,7 +130,9 @@ const KnowledgeBaseToolUIImpl: ToolCallMessagePartComponent = ({
     () => citations.filter(isPassage).length,
     [citations],
   );
-  const [showPassages, setShowPassages] = useState(false);
+  // Closed by default; the header's Expand all / Collapse all moves it, and a toggle by hand sticks
+  // until the next press.
+  const [showPassages, setShowPassages] = useBulkOpen(false);
 
   const hasText = useAuiState(({ message }) =>
     partsHaveNonEmptyText(message.content),
@@ -194,7 +198,7 @@ const KnowledgeBaseToolUIImpl: ToolCallMessagePartComponent = ({
                   <button
                     type="button"
                     aria-expanded={showPassages}
-                    onClick={() => setShowPassages((v) => !v)}
+                    onClick={() => setShowPassages(!showPassages)}
                     className="self-start text-xs underline-offset-2 hover:text-foreground hover:underline"
                   >
                     {showPassages
