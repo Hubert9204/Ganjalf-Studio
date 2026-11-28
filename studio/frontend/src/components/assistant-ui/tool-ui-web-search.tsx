@@ -18,6 +18,7 @@ import { InternetGlyph } from "@/lib/internet-icon";
 import { openLink } from "@/lib/open-link";
 import { stringifyToolResult } from "@/lib/strip-ansi";
 import { memo } from "react";
+import { BulkDetails } from "./bulk-details";
 import { ScrollPane } from "./scroll-pane";
 import { SearchImageThumb } from "./search-image";
 import { Source, SourceIcon, SourceTitle } from "./sources";
@@ -302,17 +303,20 @@ const WebSearchToolUIImpl: ToolCallMessagePartComponent = ({
             ) : null}
             {/* The exact call the model sent, so an empty or odd card can be audited. Inert text: untrusted. */}
             {argsText ? (
-              <details data-slot="tool-web-search-args" className="text-xs">
-                <summary className="cursor-pointer select-none text-muted-foreground">
-                  Arguments
-                </summary>
+              // A <details> that follows the header's Expand all / Collapse all.
+              <BulkDetails
+                data-slot="tool-web-search-args"
+                className="text-xs"
+                summaryClassName="cursor-pointer select-none text-muted-foreground"
+                summary="Arguments"
+              >
                 <ScrollPane
                   className="mt-1 rounded-lg bg-muted/50 px-2 py-1"
                   scrollerClassName="max-h-40 overflow-auto whitespace-pre-wrap break-all text-foreground/85"
                 >
                   <code dir="ltr">{escapeBidiControls(argsText)}</code>
                 </ScrollPane>
-              </details>
+              </BulkDetails>
             ) : null}
           </div>
         )}
