@@ -14,7 +14,10 @@ interface ToolActivityTransition {
   isRunning: boolean;
   hasText: boolean;
   override?: boolean | null;
-  /** True when the call starts again; regenerate reuses this card, so hand-set state is stale. */
+  /**
+   * True when the call starts again, or when "Expand all" / "Collapse all" was pressed; regenerate
+   * reuses this card, and a bulk command hands every card back to the setting, so hand-set state is stale.
+   */
   startedNewRound?: boolean;
 }
 
@@ -59,23 +62,38 @@ export interface ToolActivityPreferenceState {
   visibility: DisplayVisibility;
   active: boolean;
   override: boolean | null;
+  /** The "Expand all" / "Collapse all" command this state has already applied. Absent means 0. */
+  epoch?: number;
 }
 
-/** A setting change hands the card back; activity only moves cards the user has not touched. */
+/**
+ * A setting change hands the card back; activity only moves cards the user has not touched.
+ * A bulk command (`epoch` moved) hands every card back too, even when the effective setting is the
+ * same as before: that is what lets "Expand all" reopen a card closed by hand while already expanded.
+ */
 export function syncToolActivityPreference(
   current: ToolActivityPreferenceState,
   visibility: DisplayVisibility,
   active: boolean,
+  epoch: number = current.epoch ?? 0,
 ): ToolActivityPreferenceState {
-  if (current.visibility === visibility && current.active === active) {
+  const currentEpoch = current.epoch ?? 0;
+  if (
+    current.visibility === visibility &&
+    current.active === active &&
+    currentEpoch === epoch
+  ) {
     return current;
   }
   const kept =
-    current.visibility === visibility && !startsNewToolRound(active, current.active);
+    current.visibility === visibility &&
+    currentEpoch === epoch &&
+    !startsNewToolRound(active, current.active);
   return {
     visibility,
     active,
     override: kept ? current.override : null,
+    ...(epoch === 0 ? {} : { epoch }),
   };
 }
 
