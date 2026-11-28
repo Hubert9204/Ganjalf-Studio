@@ -13,6 +13,7 @@ import { useAuiState } from "@assistant-ui/react";
 import { useMessageMemo } from "@/components/assistant-ui/use-message-memo";
 import { useChatRuntimeStore } from "@/features/chat/stores/chat-runtime-store";
 import { useChatPreferencesStore } from "@/features/chat/stores/chat-preferences-store";
+import { useBulkVisibility } from "@/features/chat/stores/bulk-collapse-store";
 // eslint-disable-next-line no-restricted-imports -- this file is in the startup cycle; the chat barrel closes it.
 import { useReasoningRoundStore } from "@/features/chat/stores/reasoning-round-store";
 import {
@@ -81,16 +82,20 @@ function ToolGroupRoot({
 }: ToolGroupRootProps) {
   const collapsibleRef = useRef<HTMLDivElement>(null);
   // Without this sync, a hand-expanded group stays open while every card inside it closes.
-  const visibility = useChatPreferencesStore((state) => state.toolVisibility);
+  // The header's Expand all / Collapse all stands in for the stored setting while it is set, and
+  // every press hands a group opened or closed by hand back to it.
+  const { visibility, epoch } = useBulkVisibility("tool");
   const [uncontrolledState, setUncontrolledState] = useState(() => ({
     visibility,
     active: defaultOpen,
     override: null as boolean | null,
+    epoch,
   }));
   const syncedUncontrolledState = syncToolActivityPreference(
     uncontrolledState,
     visibility,
     defaultOpen,
+    epoch,
   );
   if (syncedUncontrolledState !== uncontrolledState) {
     setUncontrolledState(syncedUncontrolledState);
@@ -294,9 +299,8 @@ const ToolGroupImpl: FC<
     [startIndex, endIndex],
   );
   // Only collapsed suppresses the forced opens below. Auto and expanded want it open anyway.
-  const collapseByDefault = useChatPreferencesStore(
-    (state) => state.toolVisibility === "collapsed",
-  );
+  // A "Collapse all" counts as collapsed, so live output does not reopen what it just closed.
+  const collapseByDefault = useBulkVisibility("tool").visibility === "collapsed";
   const toolLiveOutput = useChatRuntimeStore((s) => s.toolLiveOutput);
   const paneScope = useToolPaneScope();
   const unresolvedScope = useUnresolvedToolPaneScope();
