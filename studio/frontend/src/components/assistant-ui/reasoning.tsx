@@ -41,6 +41,8 @@ import {
   useChatRuntimeStore,
   useReasoningRoundStore,
 } from "@/features/chat";
+// eslint-disable-next-line no-restricted-imports -- leaf import, like the stores tool-group.tsx reads
+import { useBulkVisibility } from "@/features/chat/stores/bulk-collapse-store";
 import {
   countFoldedToolParts,
   endsFoldedSpan,
@@ -780,9 +782,10 @@ const ReasoningGroupBlock = ({
     [foldLead, startIndex, endIndex],
   );
 
-  const visibility = useChatPreferencesStore(
-    (state) => state.thinkingVisibility,
-  );
+  // The header's Expand all / Collapse all stands in for the stored setting while it is set; `epoch`
+  // moves on every press, so a block opened or closed by hand is handed back even when the
+  // effective setting did not change.
+  const { visibility, epoch } = useBulkVisibility("thinking");
 
   // null until toggled by hand, then it outranks the setting for the round.
   const [override, setOverride] = useState<boolean | null>(null);
@@ -814,10 +817,12 @@ const ReasoningGroupBlock = ({
     }
   }
 
-  // Changing the setting hands every block back to it, including those already on screen.
-  const [lastVisibility, setLastVisibility] = useState(visibility);
-  if (lastVisibility !== visibility) {
-    setLastVisibility(visibility);
+  // Changing the setting, or pressing Expand all / Collapse all, hands every block back to it,
+  // including those already on screen.
+  const settingKey = `${visibility}:${epoch}`;
+  const [lastSettingKey, setLastSettingKey] = useState(settingKey);
+  if (lastSettingKey !== settingKey) {
+    setLastSettingKey(settingKey);
     setOverride(null);
     setTailExpanded(false);
   }
