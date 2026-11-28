@@ -14,6 +14,7 @@ import {
 import { useAuiState } from "@assistant-ui/react";
 import { memoOnArray } from "@/components/assistant-ui/message-derived";
 import { useChatPreferencesStore } from "@/features/chat/stores/chat-preferences-store";
+import { useBulkOpen } from "@/features/chat/stores/bulk-collapse-store";
 import { cn } from "@/lib/utils";
 import { Badge, badgeVariants, type BadgeProps } from "./badge";
 import {
@@ -248,7 +249,9 @@ const SourcesGroupView = memo<{
   const showLinkPreviews = useChatPreferencesStore((s) => s.showLinkPreviews);
   const containerRef = useRef<HTMLDivElement>(null);
   const [visibleCount, setVisibleCount] = useState<number | null>(null);
-  const [expanded, setExpanded] = useState(false);
+  // "+N more" / "Show less": follows the chat header's Expand all / Collapse all, and a click by
+  // hand sticks until the next press.
+  const [expanded, setExpanded] = useBulkOpen(false);
 
   const measure = useCallback(() => {
     const container = containerRef.current;
