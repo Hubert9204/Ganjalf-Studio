@@ -5,6 +5,8 @@
 
 import { Button } from "@/components/ui/button";
 import { FIND_SKIP_ATTRIBUTE } from "@/features/find-in-page";
+// eslint-disable-next-line no-restricted-imports -- leaf import, like the stores tool-group.tsx reads
+import { useBulkOpen } from "@/features/chat/stores/bulk-collapse-store";
 import { cn } from "@/lib/utils";
 import type { ToolCallMessagePartComponent } from "@assistant-ui/react";
 import {
@@ -354,7 +356,9 @@ const ImageGenerationToolUIImpl: ToolCallMessagePartComponent = ({
       }
     : null;
 
-  const [open, setOpen] = useState(true);
+  // Open by default (the image is the point); the header's Expand all / Collapse all moves it, and a
+  // toggle by hand sticks until the next press.
+  const [open, setOpen] = useBulkOpen(true);
   const [expandedCaptionPrompt, setExpandedCaptionPrompt] = useState<
     string | null
   >(null);
@@ -589,7 +593,8 @@ const VideoGenerationToolUIImpl: ToolCallMessagePartComponent = ({
   const videoFile = localResult?.files?.find((file) =>
     VIDEO_FILE.test(file.name),
   );
-  const [open, setOpen] = useState(true);
+  // Same as the image card: open by default, moved by Expand all / Collapse all.
+  const [open, setOpen] = useBulkOpen(true);
   const errorText = toolErrorText(result);
   const runningLabel = "Generating video…";
 
