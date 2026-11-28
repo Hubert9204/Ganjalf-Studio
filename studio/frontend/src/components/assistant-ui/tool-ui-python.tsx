@@ -13,11 +13,12 @@ import {
   preferSanitizedFullToolOutput,
   toolResultText,
   useChatRuntimeStore,
-  useChatPreferencesStore,
   useToolAwaitingApproval,
   useToolOutputFor,
   useToolPaneScope,
 } from "@/features/chat";
+// eslint-disable-next-line no-restricted-imports -- leaf import, like the stores tool-group.tsx reads
+import { useBulkVisibility } from "@/features/chat/stores/bulk-collapse-store";
 import type { ToolCallMessagePartComponent } from "@assistant-ui/react";
 import { useToolArgsStatus } from "@assistant-ui/react";
 import { memo } from "react";
@@ -118,9 +119,8 @@ const PythonToolUIImpl: ToolCallMessagePartComponent = ({
   // The gate opens only once the call parsed, so pending approval means the script is written.
   const awaitingApproval = useToolAwaitingApproval(toolCallId);
   const isWriting = isWritingCode && !awaitingApproval;
-  const collapseByDefault = useChatPreferencesStore(
-    (state) => state.toolVisibility === "collapsed",
-  );
+  // A "Collapse all" counts as collapsed: the script goes inside the card and folds with it.
+  const collapseByDefault = useBulkVisibility("tool").visibility === "collapsed";
   const scriptCell = code ? (
     <div className="mt-1 pl-5">
       <ToolCodeCell
