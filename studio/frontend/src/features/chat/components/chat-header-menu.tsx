@@ -86,6 +86,7 @@ import {
   UploadToChatFolderItem,
 } from "./open-chat-folder-item";
 import { ExportFormatItems } from "./export-format-items";
+import { BulkCollapseButton } from "./bulk-collapse-button";
 
 const MENU = "library-actions-menu";
 const ICON = "size-icon";
@@ -452,11 +453,18 @@ export function ChatHeaderMenu({
   onToggleTemporary: () => void;
 }) {
   const menu = useActiveChatMenuStore((state) => state.menu);
-  if (!temporary && menu) {
-    return null;
-  }
+  // The temporary-chat button gives way to the title menu; Expand all / Collapse all does not.
+  const showTemporary = temporary || !menu;
   return (
-    <TemporaryChatButton temporary={temporary} onToggle={onToggleTemporary} />
+    <>
+      <BulkCollapseButton />
+      {showTemporary ? (
+        <TemporaryChatButton
+          temporary={temporary}
+          onToggle={onToggleTemporary}
+        />
+      ) : null}
+    </>
   );
 }
 
