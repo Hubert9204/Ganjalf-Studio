@@ -18,6 +18,9 @@ import {
   isHtmlFence,
   isSvgFence,
 } from "@/features/chat/artifacts/html-fences";
+// Leaf module, not the barrel: the chat barrel cycles back through this file.
+// eslint-disable-next-line no-restricted-imports
+import { useBulkCollapseStore } from "@/features/chat/stores/bulk-collapse-store";
 // Leaf module, not the barrel: SEARCH_IMAGE_TAG is read at module scope and the barrel cycles (TDZ).
 // eslint-disable-next-line no-restricted-imports
 import {
@@ -742,11 +745,16 @@ function MermaidCopyButton({ source }: { source: string }) {
 }
 
 /** A block's own wrap and expand choices, by language and code: the thread window remounts rows
- *  it scrolls back to, and the choices would otherwise reset with the component. */
-const blockViews = new Map<string, { wrapped?: boolean; expanded?: boolean }>();
+ *  it scrolls back to, and the choices would otherwise reset with the component.
+ *  `epoch` is the Expand all / Collapse all press the `expanded` choice was made under: a choice
+ *  from before the latest press is stale (the block was not mounted to take that press). */
+const blockViews = new Map<string, { wrapped?: boolean; expanded?: boolean; epoch?: number }>();
 const BLOCK_VIEWS_MAX = 500;
 
-function rememberBlockView(key: string | null, view: { wrapped?: boolean; expanded?: boolean }) {
+function rememberBlockView(
+  key: string | null,
+  view: { wrapped?: boolean; expanded?: boolean; epoch?: number },
+) {
   if (key === null) return;
   const next = { ...blockViews.get(key), ...view };
   blockViews.delete(key);
@@ -770,6 +778,15 @@ export function CodeBlockActions({
   const actionsRef = useRef<HTMLDivElement>(null);
   const viewKey = wrappable && typeof source === "string" ? `${language ?? ""}\n${source}` : null;
   const remembered = viewKey === null ? undefined : blockViews.get(viewKey);
+  // The header's Expand all / Collapse all (bulk-collapse-store.ts). A press sets every block to the
+  // mode; a block that overflows later, while "expanded" is set, expands when it is first measured.
+  const bulkMode = useBulkCollapseStore((s) => s.mode);
+  const bulkEpoch = useBulkCollapseStore((s) => s.epoch);
+  // An expand choice made before the latest press does not count while a command is set.
+  const rememberedExpanded =
+    remembered?.expanded !== undefined && (bulkMode === null || (remembered.epoch ?? 0) === bulkEpoch)
+      ? remembered.expanded
+      : undefined;
   // Starts from Appearance > Code > Word wrap; the toggle overrides it for this block only.
   const [wrapped, setWrapped] = useState(
     () =>
@@ -777,15 +794,28 @@ export function CodeBlockActions({
       (typeof document !== "undefined" && document.documentElement.hasAttribute("data-code-wrap")),
   );
   const wrapLabel = wrapped ? "Disable word wrap" : "Enable word wrap";
-  const [expanded, setExpanded] = useState(() => remembered?.expanded ?? false);
+  const [expanded, setExpanded] = useState(() => rememberedExpanded ?? false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: restores a remembered view once, on mount
   useLayoutEffect(() => {
     const wrapper = actionsRef.current?.parentElement;
     if (!wrapper || !remembered) return;
     if (remembered.wrapped !== undefined) wrapper.setAttribute("data-wrap", remembered.wrapped ? "on" : "off");
-    if (remembered.expanded) wrapper.toggleAttribute("data-code-expanded", true);
+    if (rememberedExpanded) wrapper.toggleAttribute("data-code-expanded", true);
   }, []);
   const [overflowing, setOverflowing] = useState(false);
+  // Read by the measuring effect and the press effect, which must not re-run on every change of these.
+  const bulkModeRef = useRef(bulkMode);
+  bulkModeRef.current = bulkMode;
+  const bulkEpochRef = useRef(bulkEpoch);
+  bulkEpochRef.current = bulkEpoch;
+  const viewKeyRef = useRef(viewKey);
+  viewKeyRef.current = viewKey;
+  const overflowingRef = useRef(overflowing);
+  overflowingRef.current = overflowing;
+  // Set by a click on the expand button, cleared by the next press: a block the reader has decided
+  // on is not expanded for them again by a later measurement.
+  const manualRef = useRef(rememberedExpanded !== undefined);
+  const lastBulkEpochRef = useRef(bulkEpoch);
   useEffect(() => {
     const wrapper = actionsRef.current?.parentElement;
     if (!wrappable || !wrapper || typeof ResizeObserver === "undefined") return;
@@ -793,7 +823,14 @@ export function CodeBlockActions({
       const body = wrapper.querySelector<HTMLElement>('[data-streamdown="code-block-body"]');
       wrapper.toggleAttribute("data-scrolls-x", body !== null && body.scrollWidth > body.clientWidth + 1);
       if (wrapper.hasAttribute("data-code-expanded")) return;
-      setOverflowing(body !== null && body.scrollHeight > body.clientHeight + 1);
+      const capped = body !== null && body.scrollHeight > body.clientHeight + 1;
+      setOverflowing(capped);
+      // "Expand all" is on and this block turned out to be capped: open it, unless the reader chose.
+      if (capped && bulkModeRef.current === "expanded" && !manualRef.current) {
+        wrapper.toggleAttribute("data-code-expanded", true);
+        rememberBlockView(viewKeyRef.current, { expanded: true, epoch: bulkEpochRef.current });
+        setExpanded(true);
+      }
     };
     // A capped body's code can change without the wrapper resizing (a remount, a wrap toggle): recheck on hover.
     const observer = new ResizeObserver(check);
@@ -805,6 +842,21 @@ export function CodeBlockActions({
       wrapper.removeEventListener("pointerenter", check);
     };
   }, [wrappable]);
+  // A press of Expand all / Collapse all hands this block back to the mode, whatever was chosen by hand.
+  useEffect(() => {
+    if (lastBulkEpochRef.current === bulkEpoch) return;
+    lastBulkEpochRef.current = bulkEpoch;
+    manualRef.current = false;
+    const wrapper = actionsRef.current?.parentElement;
+    if (!wrappable || !wrapper || bulkMode === null) return;
+    // Only a capped block has anything to expand; one that grows later is opened by check() above.
+    const next = bulkMode === "expanded" ? overflowingRef.current : false;
+    wrapper.toggleAttribute("data-code-expanded", next);
+    if (bulkMode === "collapsed" || next) {
+      rememberBlockView(viewKeyRef.current, { expanded: next, epoch: bulkEpoch });
+    }
+    setExpanded(next);
+  }, [bulkEpoch, bulkMode, wrappable]);
   const expandLabel = expanded ? "Collapse code" : "Expand code";
 
   return (
@@ -839,7 +891,8 @@ export function CodeBlockActions({
           onClick={() => {
             const next = !expanded;
             actionsRef.current?.parentElement?.toggleAttribute("data-code-expanded", next);
-            rememberBlockView(viewKey, { expanded: next });
+            manualRef.current = true;
+            rememberBlockView(viewKey, { expanded: next, epoch: bulkEpoch });
             setExpanded(next);
           }}
         >
