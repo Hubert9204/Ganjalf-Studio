@@ -70,13 +70,19 @@ export interface ToolActivityPreferenceState {
  * A setting change hands the card back; activity only moves cards the user has not touched.
  * A bulk command (`epoch` moved) hands every card back too, even when the effective setting is the
  * same as before: that is what lets "Expand all" reopen a card closed by hand while already expanded.
+ *
+ * Generic over the caller's state so a caller that tracks `epoch` gets it back as a required number.
+ * The key is only added once a press has happened or the caller already carries it, so a caller that
+ * knows nothing of epoch sees the same objects as before.
  */
-export function syncToolActivityPreference(
-  current: ToolActivityPreferenceState,
+export function syncToolActivityPreference<
+  State extends ToolActivityPreferenceState,
+>(
+  current: State,
   visibility: DisplayVisibility,
   active: boolean,
   epoch: number = current.epoch ?? 0,
-): ToolActivityPreferenceState {
+): State {
   const currentEpoch = current.epoch ?? 0;
   if (
     current.visibility === visibility &&
@@ -93,8 +99,8 @@ export function syncToolActivityPreference(
     visibility,
     active,
     override: kept ? current.override : null,
-    ...(epoch === 0 ? {} : { epoch }),
-  };
+    ...(epoch === 0 && current.epoch === undefined ? {} : { epoch }),
+  } as State;
 }
 
 export function toolActivityOpen(state: ToolActivityPreferenceState): boolean {
