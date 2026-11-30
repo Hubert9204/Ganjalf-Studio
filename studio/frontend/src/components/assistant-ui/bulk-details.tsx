@@ -5,7 +5,7 @@
 
 import type { ComponentProps, ReactNode } from "react";
 // eslint-disable-next-line no-restricted-imports -- leaf import, like the stores tool-group.tsx reads
-import { useBulkOpen } from "@/features/chat/stores/bulk-collapse-store";
+import { useBulkOpen } from "@/features/chat";
 
 /**
  * A native <details> that follows the chat header's Expand all / Collapse all.

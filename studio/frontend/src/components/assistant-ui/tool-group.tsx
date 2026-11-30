@@ -13,7 +13,7 @@ import { useAuiState } from "@assistant-ui/react";
 import { useMessageMemo } from "@/components/assistant-ui/use-message-memo";
 import { useChatRuntimeStore } from "@/features/chat/stores/chat-runtime-store";
 import { useChatPreferencesStore } from "@/features/chat/stores/chat-preferences-store";
-import { useBulkVisibility } from "@/features/chat/stores/bulk-collapse-store";
+import { useBulkVisibility } from "@/features/chat";
 // eslint-disable-next-line no-restricted-imports -- this file is in the startup cycle; the chat barrel closes it.
 import { useReasoningRoundStore } from "@/features/chat/stores/reasoning-round-store";
 import {

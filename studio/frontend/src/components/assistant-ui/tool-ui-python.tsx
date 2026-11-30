@@ -18,7 +18,7 @@ import {
   useToolPaneScope,
 } from "@/features/chat";
 // eslint-disable-next-line no-restricted-imports -- leaf import, like the stores tool-group.tsx reads
-import { useBulkVisibility } from "@/features/chat/stores/bulk-collapse-store";
+import { useBulkVisibility } from "@/features/chat";
 import type { ToolCallMessagePartComponent } from "@assistant-ui/react";
 import { useToolArgsStatus } from "@assistant-ui/react";
 import { memo } from "react";

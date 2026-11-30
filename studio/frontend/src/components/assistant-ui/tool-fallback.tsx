@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/unmeasured-collapsible";
 import { GanjalfWorkingMark } from "@/components/ganjalf-working-mark";
 // eslint-disable-next-line no-restricted-imports -- the feature barrel imports this component
-import { useBulkVisibility } from "@/features/chat/stores/bulk-collapse-store";
+import { useBulkVisibility } from "@/features/chat";
 import { useDetachThreadFromBottom } from "@/components/assistant-ui/use-intent-aware-autoscroll";
 import { useCollapseScrollLock } from "@/hooks/use-collapse-scroll-lock";
 import {

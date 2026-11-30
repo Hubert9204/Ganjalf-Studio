@@ -20,7 +20,7 @@ import {
 } from "@/features/chat/artifacts/html-fences";
 // Leaf module, not the barrel: the chat barrel cycles back through this file.
 // eslint-disable-next-line no-restricted-imports
-import { useBulkCollapseStore } from "@/features/chat/stores/bulk-collapse-store";
+import { useBulkCollapseStore } from "@/features/chat";
 // Leaf module, not the barrel: SEARCH_IMAGE_TAG is read at module scope and the barrel cycles (TDZ).
 // eslint-disable-next-line no-restricted-imports
 import {
