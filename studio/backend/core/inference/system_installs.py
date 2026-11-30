@@ -75,7 +75,13 @@ def _package_installed(name: str) -> bool:
             continue
         try:
             done = subprocess.run(
-                argv, capture_output = True, text = True, timeout = 10, stdin = subprocess.DEVNULL
+                argv,
+                capture_output = True,
+                text = True,
+                encoding = "utf-8",
+                errors = "replace",
+                timeout = 10,
+                stdin = subprocess.DEVNULL,
             )
         except (OSError, subprocess.SubprocessError):
             continue

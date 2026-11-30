@@ -73,7 +73,8 @@ def test_the_tool_loop_refuses_the_next_tries_and_ends_after_three():
     first = controller.prepare_call(_call("sudo dnf install -y nopkg-x1"))
     assert first.action == "execute"
     controller.record_result(
-        first, SUDO_FAILED + command_shapes.no_root_note(SUDO_FAILED, "sudo dnf install -y nopkg-x1")
+        first,
+        SUDO_FAILED + command_shapes.no_root_note(SUDO_FAILED, "sudo dnf install -y nopkg-x1"),
     )
 
     for command in (
