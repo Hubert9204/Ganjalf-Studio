@@ -6567,6 +6567,11 @@ export const id = {
     approveHint: "Mematikan mode rencana dan menulis persetujuan di kotak: tekan Enter untuk mulai.",
     approvedHint: "Mode rencana mati: kirim persetujuan atau minta perubahan.",
   },
+  askUser: {
+    cardTitle: "Pertanyaan",
+    send: "Kirim",
+    hint: "Pilih jawaban, atau ketik jawaban lain di kotak.",
+  },
   backgroundJobs: {
     title: "Berjalan di latar belakang ({count})",
     hint: "Server dan watcher yang dibiarkan berjalan oleh agen. Berhenti sendiri setelah beberapa jam.",

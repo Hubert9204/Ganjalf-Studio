@@ -4040,6 +4040,11 @@ export const it = {
     approveHint: "Scrive l'ok nella casella: premi Invio per partire.",
     approvedHint: "La modalità piano si è spenta da sola: il prossimo messaggio avvia il lavoro (scrivi ok, o cosa cambiare).",
   },
+  askUser: {
+    cardTitle: "Domanda",
+    send: "Invia",
+    hint: "Scegli una risposta, o scrivine un'altra nella casella.",
+  },
   permissionRules: {
     title: "Permessi del progetto",
     hint: "Comandi e modifiche ai file che hai consentito per sempre in un progetto. Lì l'agente li esegue senza chiedere.",

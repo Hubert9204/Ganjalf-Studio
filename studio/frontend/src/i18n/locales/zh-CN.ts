@@ -6058,6 +6058,11 @@ export const zhCN = {
     approveHint: "关闭计划模式，并在输入框中写入批准：按 Enter 开始。",
     approvedHint: "计划模式已关闭：发送批准，或提出修改。",
   },
+  askUser: {
+    cardTitle: "问题",
+    send: "发送",
+    hint: "选择一个答案，或在输入框中输入其他答案。",
+  },
   backgroundJobs: {
     title: "后台运行中（{count}）",
     hint: "智能体保持运行的服务器和监视进程。几小时后会自动停止。",

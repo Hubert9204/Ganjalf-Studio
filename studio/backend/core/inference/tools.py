@@ -6927,6 +6927,7 @@ _ALWAYS_SAFE_TOOLS = frozenset(
         "terminal_output",
         "terminal_kill",
         "exit_plan_mode",
+        "ask_user",
         # Gated in the chat tab instead, which knows what each ref on the live page is: submits,
         # purchases, sign-ins and new sites ask there, in every permission mode.
         *BROWSER_TOOL_NAMES,
@@ -15876,6 +15877,9 @@ def _execute_tool_unhooked(
     if name == "exit_plan_mode":
         from . import agent_tools
         return agent_tools.exit_plan_mode(arguments)
+    if name == "ask_user":
+        from . import agent_tools
+        return agent_tools.ask_user(arguments)
     if name in ("todo_write", "read_file", "grep", "glob"):
         from . import agent_tools
 

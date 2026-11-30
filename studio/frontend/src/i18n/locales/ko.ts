@@ -6147,6 +6147,11 @@ export const ko = {
     approveHint: "계획 모드를 끄고 입력란에 승인을 적습니다. Enter를 누르면 시작합니다.",
     approvedHint: "계획 모드가 꺼졌습니다. 승인을 보내거나 수정을 요청하세요.",
   },
+  askUser: {
+    cardTitle: "질문",
+    send: "보내기",
+    hint: "답을 고르거나 입력창에 다른 답을 적으세요.",
+  },
   backgroundJobs: {
     title: "백그라운드에서 실행 중 ({count})",
     hint: "에이전트가 켜 둔 서버와 감시 프로세스입니다. 몇 시간 뒤 스스로 멈춥니다.",

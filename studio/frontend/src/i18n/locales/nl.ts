@@ -6624,6 +6624,11 @@ export const nl = {
     approveHint: "Zet de planmodus uit en schrijft het akkoord in het invoerveld: druk op Enter om te starten.",
     approvedHint: "De planmodus is uit: stuur het akkoord of vraag om wijzigingen.",
   },
+  askUser: {
+    cardTitle: "Vraag",
+    send: "Versturen",
+    hint: "Kies een antwoord of typ een ander antwoord in het vak.",
+  },
   backgroundJobs: {
     title: "Draait op de achtergrond ({count})",
     hint: "Servers en watchers die de agent liet draaien. Ze stoppen na een paar uur vanzelf.",

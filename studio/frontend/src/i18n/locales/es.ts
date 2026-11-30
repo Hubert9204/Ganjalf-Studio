@@ -6231,6 +6231,11 @@ export const es = {
     approveHint: "Desactiva el modo plan y escribe la aprobación en el cuadro: pulsa Intro para empezar.",
     approvedHint: "El modo plan está desactivado: envía la aprobación o pide cambios.",
   },
+  askUser: {
+    cardTitle: "Pregunta",
+    send: "Enviar",
+    hint: "Elige una respuesta o escribe otra en el cuadro.",
+  },
   backgroundJobs: {
     title: "En segundo plano ({count})",
     hint: "Servidores y watchers que el agente dejó en marcha. Se detienen solos tras unas horas.",

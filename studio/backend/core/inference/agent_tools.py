@@ -5,6 +5,10 @@
 * ``read_file`` - numbered lines of a file, by range (Read).
 * ``grep`` - search file contents with a regular expression (Grep).
 * ``glob`` - list files by pattern, newest first (Glob).
+* ``ask_user`` - a question with options the user picks from (AskUserQuestion); the turn ends.
+
+read_file also opens Jupyter notebooks (cells with their outputs), PDFs (text by page) and
+describes images (size, then view_image to see them).
 
 They are offered with the local code tools (terminal), read only the conversation's working
 directory (the same paths edit_file may use), and never run code.
@@ -191,17 +195,44 @@ def read_file(
         return f"Error: {arguments.get('path')} is a folder; use glob to list it."
     if not os.path.isfile(target):
         return f"Error: {arguments.get('path')} does not exist. Use glob to find the file."
-    with open(target, "rb") as handle:
-        head = handle.read(8192)
-    if b"\x00" in head:
-        return f"Error: {arguments.get('path')} is a binary file (use view_image for images)."
+    extension = os.path.splitext(target)[1].lower()
+    if extension in IMAGE_EXTENSIONS:
+        return _describe_image(target, arguments.get("path"))
+    if extension == ".pdf":
+        return _read_pdf(target, arguments)
+    lines = None
+    if extension == ".ipynb":
+        lines = _notebook_lines(target)
+        if isinstance(lines, str):
+            return lines
+    else:
+        with open(target, "rb") as handle:
+            head = handle.read(8192)
+        if b"\x00" in head:
+            return f"Error: {arguments.get('path')} is a binary file (use view_image for images)."
+    return _numbered(lines if lines is not None else target, arguments)
+
+
+IMAGE_EXTENSIONS = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff"})
+PDF_MAX_PAGES = 20
+PDF_TIMEOUT_S = 60
+NOTEBOOK_OUTPUT_CHARS = 4000
+
+
+def _numbered(source, arguments: dict) -> str:
+    """Numbered lines of a file path, or of a list of lines already rendered (a notebook)."""
     offset = _int(arguments.get("offset"), 1, 1, 10**9)
     limit = _int(arguments.get("limit"), READ_DEFAULT_LINES, 1, READ_MAX_LINES)
     out: list[str] = []
     chars = 0
     total = 0
     stopped_at = None
-    with open(target, "r", encoding = "utf-8", errors = "replace") as handle:
+    if isinstance(source, list):
+        from contextlib import nullcontext
+        opened = nullcontext(source)
+    else:
+        opened = open(source, "r", encoding = "utf-8", errors = "replace")
+    with opened as handle:
         for number, line in enumerate(handle, start = 1):
             total = number
             if number < offset:
@@ -228,6 +259,209 @@ def read_file(
         else f"\n\n(lines {offset}-{shown_to} of {total})"
     )
     return "\n".join(out) + footer
+
+
+def _describe_image(target: str, shown: str) -> str:
+    size = os.path.getsize(target)
+    try:
+        from PIL import Image
+        with Image.open(target) as image:
+            what = f"{image.format or 'image'}, {image.width}x{image.height} px, {_size(size)}"
+    except Exception:
+        what = _size(size)
+    return (
+        f"{shown} is an image ({what}). read_file shows text only: open it with view_image to "
+        "see the pixels."
+    )
+
+
+def _notebook_lines(target: str):
+    """A Jupyter notebook as text: each cell under a header, code with its text outputs."""
+    import json
+
+    try:
+        with open(target, "r", encoding = "utf-8", errors = "replace") as handle:
+            notebook = json.load(handle)
+    except (OSError, ValueError) as exc:
+        return f"Error: not a readable notebook ({exc})."
+    cells = notebook.get("cells") if isinstance(notebook, dict) else None
+    if not isinstance(cells, list):
+        return "Error: not a readable notebook (no cells)."
+    language = ((notebook.get("metadata") or {}).get("kernelspec") or {}).get(
+        "language"
+    ) or "python"
+
+    def text(value) -> str:
+        return "".join(value) if isinstance(value, list) else str(value or "")
+
+    lines: list[str] = []
+    for index, cell in enumerate(cells, start = 1):
+        if not isinstance(cell, dict):
+            continue
+        kind = cell.get("cell_type") or "code"
+        count = cell.get("execution_count")
+        label = f"[{count}]" if kind == "code" and count is not None else ""
+        lines.append(f"# %% Cell {index} ({kind}){' ' + label if label else ''}")
+        source = text(cell.get("source"))
+        if kind == "code":
+            lines.append(f"```{language}")
+            lines.extend(source.splitlines())
+            lines.append("```")
+        else:
+            lines.extend(source.splitlines())
+        outputs = []
+        for output in cell.get("outputs") or []:
+            if not isinstance(output, dict):
+                continue
+            kind_out = output.get("output_type")
+            if kind_out == "stream":
+                outputs.append(text(output.get("text")))
+            elif kind_out == "error":
+                outputs.append(f"{output.get('ename')}: {output.get('evalue')}")
+            elif kind_out in ("execute_result", "display_data"):
+                data = output.get("data") or {}
+                if "text/plain" in data:
+                    outputs.append(text(data["text/plain"]))
+                images = [key for key in data if key.startswith("image/")]
+                if images:
+                    outputs.append(f"(image output: {', '.join(images)})")
+        if outputs:
+            joined = "\n".join(part.rstrip("\n") for part in outputs)
+            if len(joined) > NOTEBOOK_OUTPUT_CHARS:
+                joined = joined[:NOTEBOOK_OUTPUT_CHARS] + "\n... (output cut)"
+            lines.append("Output:")
+            lines.extend(joined.splitlines())
+        lines.append("")
+    return [line + "\n" for line in lines]
+
+
+def _page_range(raw, count: int) -> "tuple[int, int] | str":
+    text = str(raw or "").strip()
+    if not text:
+        return 1, min(count, PDF_MAX_PAGES)
+    match = re.fullmatch(r"(\d+)(?:\s*-\s*(\d+))?", text)
+    if not match:
+        return "Error: pages must look like '3' or '1-5'."
+    first = int(match[1])
+    last = int(match[2] or match[1])
+    if first < 1 or last < first:
+        return "Error: pages must look like '3' or '1-5'."
+    if first > count:
+        return f"Error: the PDF has {count} pages."
+    last = min(last, count)
+    if last - first + 1 > PDF_MAX_PAGES:
+        return f"Error: at most {PDF_MAX_PAGES} pages per call."
+    return first, last
+
+
+# PyMuPDF is not thread safe (core/chat_pdf.py): the text comes from a child process.
+_PDF_SCRIPT = """
+import json, sys
+import fitz
+path, first, last = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+with fitz.open(path) as doc:
+    if first == 0:
+        print(json.dumps({"count": doc.page_count}))
+    else:
+        pages = [doc[i].get_text() for i in range(first - 1, min(last, doc.page_count))]
+        print(json.dumps({"count": doc.page_count, "pages": pages}))
+"""
+
+
+def _pdf_call(target: str, first: int, last: int):
+    import json
+    import subprocess
+    import sys
+
+    try:
+        done = subprocess.run(
+            [sys.executable, "-I", "-c", _PDF_SCRIPT, target, str(first), str(last)],
+            capture_output = True,
+            text = True,
+            encoding = "utf-8",
+            errors = "replace",
+            timeout = PDF_TIMEOUT_S,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return f"Error: could not read the PDF ({exc.__class__.__name__})."
+    if done.returncode != 0:
+        tail = (done.stderr or "").strip().splitlines()[-1:] or ["unknown error"]
+        return f"Error: could not read the PDF ({tail[0][:200]})."
+    try:
+        return json.loads(done.stdout)
+    except ValueError:
+        return "Error: could not read the PDF."
+
+
+def _read_pdf(target: str, arguments: dict) -> str:
+    info = _pdf_call(target, 0, 0)
+    if isinstance(info, str):
+        return info
+    count = int(info.get("count") or 0)
+    if count == 0:
+        return f"{arguments.get('path')} has no pages."
+    span = _page_range(arguments.get("pages"), count)
+    if isinstance(span, str):
+        return span
+    first, last = span
+    data = _pdf_call(target, first, last)
+    if isinstance(data, str):
+        return data
+    parts = []
+    chars = 0
+    shown_to = first - 1
+    for number, page in enumerate(data.get("pages") or [], start = first):
+        block = (
+            f"--- Page {number} ---\n{page.strip() or '(no text on this page: it may be a scan)'}"
+        )
+        if parts and chars + len(block) > READ_MAX_CHARS:
+            break
+        parts.append(block[:READ_MAX_CHARS])
+        chars += len(block)
+        shown_to = number
+    more = (
+        f"; continue with pages='{shown_to + 1}-{min(count, shown_to + PDF_MAX_PAGES)}'"
+        if shown_to < count
+        else ""
+    )
+    return "\n\n".join(parts) + f"\n\n(pages {first}-{shown_to} of {count}{more})"
+
+
+# --- ask_user -------------------------------------------------------------------------------
+
+AWAITING_ANSWER_TAG = "[awaiting_user_answer]"
+ASK_MAX_OPTIONS = 4
+
+
+def ask_user(arguments: dict) -> str:
+    arguments = arguments or {}
+    question = str(arguments.get("question") or "").strip()
+    if not question:
+        return "Error: give the question in 'question'."
+    options = arguments.get("options")
+    if isinstance(options, str):
+        import json
+        try:
+            options = json.loads(options)
+        except ValueError:
+            options = None
+    labels = []
+    for option in options if isinstance(options, list) else []:
+        label = option.get("label") if isinstance(option, dict) else option
+        label = str(label or "").strip()
+        if label and label not in labels:
+            labels.append(label[:200])
+    if not 2 <= len(labels) <= ASK_MAX_OPTIONS:
+        return (
+            f"Error: give 2 to {ASK_MAX_OPTIONS} options (the user can always type another "
+            "answer); for an open question just ask it in your reply."
+        )
+    return (
+        f"{AWAITING_ANSWER_TAG} The user now sees this question with its options in a card and "
+        "answers in their next message. End your turn now with no further text: do not answer "
+        "the question yourself, do not repeat it, and do not continue the work until the "
+        "answer arrives."
+    )
 
 
 # --- grep / glob ----------------------------------------------------------------------------
@@ -477,7 +711,8 @@ READ_FILE_TOOL = {
         "description": (
             "Read a text file with numbered lines. Without offset/limit it returns the first "
             f"{READ_DEFAULT_LINES} lines; for a big file read the part you need (find it with grep "
-            "first). Use this instead of cat/sed/head in the terminal."
+            "first). Also reads Jupyter notebooks (cells with their outputs) and PDFs (text, by "
+            "pages). Use this instead of cat/sed/head in the terminal."
         ),
         "parameters": {
             "type": "object",
@@ -490,6 +725,10 @@ READ_FILE_TOOL = {
                 "limit": {
                     "type": "integer",
                     "description": f"How many lines (max {READ_MAX_LINES}).",
+                },
+                "pages": {
+                    "type": "string",
+                    "description": f"PDF only: pages to read, e.g. '3' or '1-5' (max {PDF_MAX_PAGES}).",
                 },
             },
             "required": ["path"],
@@ -552,6 +791,46 @@ GLOB_TOOL = {
 }
 
 
+ASK_USER_TOOL = {
+    "type": "function",
+    "function": {
+        "name": "ask_user",
+        "description": (
+            "Ask the user one multiple-choice question when a decision is genuinely theirs and "
+            "a wrong guess would cost real work (which of two designs, which file to change, "
+            "whether to delete something). The user picks an option or types their own answer; "
+            "your turn ends here and the answer is their next message. Do not use it for "
+            "things you can find out with the tools, or to ask permission to continue."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "question": {"type": "string", "description": "The question, ending with '?'."},
+                "options": {
+                    "type": "array",
+                    "description": f"2 to {ASK_MAX_OPTIONS} distinct answers; put the one you recommend first.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "label": {"type": "string", "description": "The answer, 1-5 words."},
+                            "description": {
+                                "type": "string",
+                                "description": "What choosing it leads to (optional).",
+                            },
+                        },
+                        "required": ["label"],
+                    },
+                },
+                "multi_select": {
+                    "type": "boolean",
+                    "description": "True when several answers can be picked together.",
+                },
+            },
+            "required": ["question", "options"],
+        },
+    },
+}
+
 EXIT_PLAN_MODE_TOOL = {
     "type": "function",
     "function": {
@@ -585,6 +864,7 @@ PLAN_MODE_TOOL_NAMES = frozenset(
         "check_page",
         "todo_write",
         "read_skill",
+        "ask_user",
     }
 )
 PLAN_APPROVAL_TAG = "[awaiting_plan_approval]"
@@ -619,7 +899,7 @@ def apply_plan_mode(tools: list[dict]) -> list[dict]:
         have = {tool["function"]["name"] for tool in kept}
         kept += [
             tool
-            for tool in (READ_FILE_TOOL, GREP_TOOL, GLOB_TOOL, TODO_WRITE_TOOL)
+            for tool in (READ_FILE_TOOL, GREP_TOOL, GLOB_TOOL, TODO_WRITE_TOOL, ASK_USER_TOOL)
             if tool["function"]["name"] not in have
         ]
     return kept + [EXIT_PLAN_MODE_TOOL]
@@ -680,9 +960,10 @@ def code_agent_tools() -> list[dict]:
         GLOB_TOOL,
         TERMINAL_OUTPUT_TOOL,
         TERMINAL_KILL_TOOL,
+        ASK_USER_TOOL,
     ]
 
 
 CODE_AGENT_TOOL_NAMES = frozenset(
-    {"todo_write", "read_file", "grep", "glob", "terminal_output", "terminal_kill"}
+    {"todo_write", "read_file", "grep", "glob", "terminal_output", "terminal_kill", "ask_user"}
 )

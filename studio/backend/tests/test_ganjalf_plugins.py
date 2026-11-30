@@ -128,7 +128,7 @@ def test_inspect_lists_every_part_and_what_is_not_used(tmp_path):
     }
     assert set(summary["hooks"]) == {"PreToolUse", "PostToolUse", "UserPromptSubmit", "Stop"}
     assert len(summary["hooks"]["PostToolUse"][0]["hooks"]) == 1
-    assert any("background" in warning for warning in summary["warnings"])
+    assert any("asyncRewake" in warning for warning in summary["warnings"])
     assert list(summary["mcp_servers"]) == ["docs"]
     # bin/ is supported now (on the terminal's PATH while the plugin is on).
     assert summary["unsupported"] == ["LSP servers"] and summary["bin"] == ["tool"]

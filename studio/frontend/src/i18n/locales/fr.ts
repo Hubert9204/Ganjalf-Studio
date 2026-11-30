@@ -6242,6 +6242,11 @@ export const fr = {
     approveHint: "Désactive le mode plan et écrit le feu vert dans la zone de saisie : appuyez sur Entrée pour démarrer.",
     approvedHint: "Le mode plan est désactivé : envoyez le feu vert ou demandez des modifications.",
   },
+  askUser: {
+    cardTitle: "Question",
+    send: "Envoyer",
+    hint: "Choisissez une réponse ou écrivez-en une autre dans la zone de saisie.",
+  },
   backgroundJobs: {
     title: "En arrière-plan ({count})",
     hint: "Serveurs et watchers laissés en marche par l'agent. Ils s'arrêtent seuls après quelques heures.",

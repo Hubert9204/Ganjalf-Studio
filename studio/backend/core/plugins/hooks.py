@@ -14,6 +14,10 @@ folder) in its environment, and runs there with its timeout (60 s by default).
     exit 2   blocks; stderr is the reason
     other    a non-blocking error, logged
 
+A hook with ``"async": true`` runs in the background: nothing waits for it and it cannot block.
+What it prints for the model (plain stdout of the prompt events, or additionalContext) is added
+to the chat's next tool result or, failing that, to the next prompt.
+
 Studio's tools are shown to hooks under Claude Code's names where one exists (terminal is Bash,
 edit_file is Edit, MultiEdit or Write, view_image is Read, web_search is WebSearch), so matchers
 like ``Edit|Write`` and ``if: "Bash(git commit*)"`` work unchanged.
@@ -42,6 +46,10 @@ MAX_STOP_BLOCKS = 3
 
 _cache_lock = threading.Lock()
 _cache: dict = {"key": None, "hooks": {}}
+# Ganjalf: what async hooks printed for the model, per chat, until the next tool result or prompt.
+MAX_PENDING_ASYNC = 20
+_pending_lock = threading.Lock()
+_pending_async: dict[str, list[str]] = {}
 
 
 @dataclass
@@ -334,10 +342,41 @@ def run_event(
         if cancel_event is not None and cancel_event.is_set():
             outcome.cancelled = True
             break
+        if hook.get("async"):
+            _in_background(_run_async, plugin, hook, event, payload, cwd)
+            continue
         _run_one(plugin, hook, event, payload, cwd, outcome, cancel_event)
     for message in outcome.messages:
         logger.info("Plugin hook: %s", message)
     return outcome
+
+
+def _run_async(plugin: str, hook: dict, event: str, payload: dict, cwd: str) -> None:
+    """An ``async`` hook: run to the end on its own; keep what it says for the model."""
+    outcome = Outcome()
+    _run_one(plugin, hook, event, payload, cwd, outcome)
+    for message in outcome.messages:
+        logger.info("Plugin hook (async): %s", message)
+    session = str(payload.get("session_id") or "")
+    if not session or not outcome.context:
+        return
+    with _pending_lock:
+        queue = _pending_async.setdefault(session, [])
+        queue.extend(outcome.context)
+        del queue[:-MAX_PENDING_ASYNC]
+
+
+def take_async_context(session_id: Optional[str]) -> list[str]:
+    """What async hooks of this chat printed since the last call, oldest first."""
+    if not session_id:
+        return []
+    with _pending_lock:
+        return _pending_async.pop(session_id, [])
+
+
+def _has_async_context(session_id: Optional[str]) -> bool:
+    with _pending_lock:
+        return bool(session_id and _pending_async.get(session_id))
 
 
 # ---------------------------------------------------------------- the three places Studio calls
@@ -379,26 +418,34 @@ def after_tool(
     workdir: str,
     cancel_event = None,
 ) -> str:
-    if not has_hooks("PostToolUse") or not isinstance(result, str):
+    if not isinstance(result, str) or not (
+        has_hooks("PostToolUse") or _has_async_context(session_id)
+    ):
         return result
-    tool, tool_input = claude_tool(name, arguments, workdir)
-    response = {"output": result[:MAX_OUTPUT_CHARS]}
-    if tool == "Bash":
-        response["stdout"] = response["output"]
-    outcome = run_event(
-        "PostToolUse",
-        {
-            "session_id": session_id or "",
-            "tool_name": tool,
-            "tool_input": tool_input,
-            "tool_response": response,
-        },
-        cwd = workdir,
-        tool_names = (tool, name),
-        tool_input = tool_input,
-        cancel_event = cancel_event,
-    )
-    notes = [*(outcome.reasons if outcome.blocked else []), *outcome.context]
+    outcome = Outcome()
+    if has_hooks("PostToolUse"):
+        tool, tool_input = claude_tool(name, arguments, workdir)
+        response = {"output": result[:MAX_OUTPUT_CHARS]}
+        if tool == "Bash":
+            response["stdout"] = response["output"]
+        outcome = run_event(
+            "PostToolUse",
+            {
+                "session_id": session_id or "",
+                "tool_name": tool,
+                "tool_input": tool_input,
+                "tool_response": response,
+            },
+            cwd = workdir,
+            tool_names = (tool, name),
+            tool_input = tool_input,
+            cancel_event = cancel_event,
+        )
+    notes = [
+        *(outcome.reasons if outcome.blocked else []),
+        *outcome.context,
+        *take_async_context(session_id),
+    ]
     if not notes:
         return result
     # Kept outside a trailing image block (mcp_images.SENTINEL), which must stay last.
@@ -415,9 +462,11 @@ def prompt_context(
     messages: list[dict], *, session_id: Optional[str], workdir: str
 ) -> Optional[str]:
     """SessionStart (first user message) and UserPromptSubmit: text for the system prompt, or None."""
-    if not (has_hooks("UserPromptSubmit") or has_hooks("SessionStart")) or not messages:
+    if not messages or messages[-1].get("role") != "user":
         return None
-    if messages[-1].get("role") != "user":
+    if not (
+        has_hooks("UserPromptSubmit") or has_hooks("SessionStart") or _has_async_context(session_id)
+    ):
         return None
     content = messages[-1].get("content")
     prompt = (
@@ -429,7 +478,7 @@ def prompt_context(
             if isinstance(part, dict) and part.get("type") == "text"
         )
     )
-    parts: list[str] = []
+    parts: list[str] = list(take_async_context(session_id))
     if sum(1 for message in messages if message.get("role") == "user") == 1:
         start = run_event(
             "SessionStart", {"session_id": session_id or "", "source": "startup"}, cwd = workdir

@@ -287,19 +287,20 @@ def _merge_hooks(target: dict, config: Any, origin: str, warnings: list[str]) ->
                         else {}
                     ),
                     **({"if": hook["if"]} if isinstance(hook.get("if"), str) else {}),
+                    # Ganjalf: run without waiting; what they print reaches the model later.
+                    **({"async": True} if hook.get("async") is True else {}),
                 }
                 for hook in group["hooks"]
                 if isinstance(hook, dict)
                 and hook.get("type", "command") == "command"
                 and isinstance(hook.get("command"), str)
-                # Background hooks that wake the agent later have no counterpart here.
-                and not hook.get("async")
+                # Background hooks that wake an idle agent later have no counterpart here.
                 and not hook.get("asyncRewake")
             ]
             skipped = len(group["hooks"]) - len(hooks)
             if skipped:
                 warnings.append(
-                    f"{origin}: {skipped} {event} hook(s) are skipped (not commands, or run in the background)"
+                    f"{origin}: {skipped} {event} hook(s) are skipped (not commands, or asyncRewake)"
                 )
             if hooks:
                 target.setdefault(str(event), []).append(

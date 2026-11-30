@@ -91,6 +91,7 @@ import { ModelPickerAnnouncement } from "@/components/assistant-ui/model-picker-
 import { withToolConfirmation } from "@/components/assistant-ui/tool-confirmation-controls";
 import { TodoToolUI } from "@/components/assistant-ui/tool-ui-todo";
 import { PlanToolUI } from "@/components/assistant-ui/tool-ui-plan";
+import { AskUserToolUI } from "@/components/assistant-ui/tool-ui-ask";
 import { usePlanModeStore } from "@/features/chat/stores/plan-mode-store";
 import { CodeLookupToolUI } from "@/components/assistant-ui/tool-ui-code-lookup";
 import { ToolFallback } from "@/components/assistant-ui/tool-fallback";
@@ -8566,6 +8567,7 @@ const ASSISTANT_PART_COMPONENTS = {
       render_html: RenderHtmlToolUIConfirmable,
       todo_write: TodoToolUI,
       exit_plan_mode: PlanToolUI,
+      ask_user: AskUserToolUI,
       read_file: CodeLookupToolUI,
       grep: CodeLookupToolUI,
       glob: CodeLookupToolUI,

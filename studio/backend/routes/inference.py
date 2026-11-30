@@ -6103,6 +6103,14 @@ def _build_tool_action_nudge(
             places = ""
         if places:
             text = f"{text}\n\n{places}".strip()
+        # Ganjalf: the agent's own notes for this project, kept across chats.
+        try:
+            from core.inference.project_memory import memory_note
+            memory = memory_note(session_id)
+        except Exception:  # noqa: BLE001 -- a hint must never break a chat
+            memory = ""
+        if memory:
+            text = f"{text}\n\n{memory}".strip()
     # Ganjalf: the output style the user chose from a plugin (Claude Code's /output-style).
     style = _active_output_style_text()
     if style:

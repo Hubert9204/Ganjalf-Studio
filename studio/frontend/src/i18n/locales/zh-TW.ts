@@ -6237,6 +6237,11 @@ export const zhTW = {
     approveHint: "關閉計畫模式，並在輸入框寫入核准：按 Enter 開始。",
     approvedHint: "計畫模式已關閉：送出核准，或提出修改。",
   },
+  askUser: {
+    cardTitle: "問題",
+    send: "傳送",
+    hint: "選擇一個答案，或在輸入框中輸入其他答案。",
+  },
   backgroundJobs: {
     title: "背景執行中（{count}）",
     hint: "代理程式保持執行的伺服器與監看程序。幾小時後會自動停止。",

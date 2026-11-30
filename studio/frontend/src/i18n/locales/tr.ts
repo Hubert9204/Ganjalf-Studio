@@ -6562,6 +6562,11 @@ export const tr = {
     approveHint: "Plan modunu kapatır ve onayı kutuya yazar: başlamak için Enter'a basın.",
     approvedHint: "Plan modu kapalı: onayı gönderin ya da değişiklik isteyin.",
   },
+  askUser: {
+    cardTitle: "Soru",
+    send: "Gönder",
+    hint: "Bir yanıt seçin veya kutuya başka bir yanıt yazın.",
+  },
   backgroundJobs: {
     title: "Arka planda çalışıyor ({count})",
     hint: "Ajanın çalışır bıraktığı sunucular ve izleyiciler. Birkaç saat sonra kendiliğinden durur.",

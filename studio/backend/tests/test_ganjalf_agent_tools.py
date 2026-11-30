@@ -86,7 +86,7 @@ def test_read_file_numbers_lines_and_pages(project):
     assert "(lines 1-400 of 602; continue with offset=401)" in first
     part = run("read_file", {"path": "src/engine.ts", "offset": 600, "limit": 5})
     assert "   601\t  start() {}" in part and part.endswith("(lines 600-602 of 602)")
-    assert "binary" in run("read_file", {"path": "logo.png"})
+    assert "view_image" in run("read_file", {"path": "logo.png"})
     assert "does not exist" in run("read_file", {"path": "nope.ts"})
     assert "past the end" in run("read_file", {"path": "src/main.ts", "offset": 99})
     assert "outside" in run("read_file", {"path": "/etc/passwd"})
@@ -249,7 +249,15 @@ def test_plan_mode_offers_only_reading_and_the_plan_tool():
         t["function"]["name"]
         for t in asyncio.run(_select_request_tools(chat, tools_on = True, mcp_allowed = False))
     ]
-    assert set(names) == {"web_search", "read_file", "grep", "glob", "todo_write", "exit_plan_mode"}
+    assert set(names) == {
+        "web_search",
+        "read_file",
+        "grep",
+        "glob",
+        "todo_write",
+        "ask_user",
+        "exit_plan_mode",
+    }
     assert names[-1] == "exit_plan_mode"
     assert tools.is_always_safe_tool("exit_plan_mode")
 

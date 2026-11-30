@@ -909,6 +909,11 @@ export const en = {
     approveHint: "Writes the go-ahead in the box: press Enter to start.",
     approvedHint: "Plan mode switched itself off: your next message starts the work (say ok, or what to change).",
   },
+  askUser: {
+    cardTitle: "Question",
+    send: "Send",
+    hint: "Pick an answer, or type a different one in the box.",
+  },
   permissionRules: {
     title: "Project permissions",
     hint: "Commands and file edits you allowed for good in a project. The agent runs them there without asking.",

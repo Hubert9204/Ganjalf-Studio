@@ -6565,6 +6565,11 @@ export const vi = {
     approveHint: "Tắt chế độ kế hoạch và ghi lời đồng ý vào ô nhập: nhấn Enter để bắt đầu.",
     approvedHint: "Chế độ kế hoạch đã tắt: gửi lời đồng ý hoặc yêu cầu thay đổi.",
   },
+  askUser: {
+    cardTitle: "Câu hỏi",
+    send: "Gửi",
+    hint: "Chọn một câu trả lời, hoặc nhập câu khác vào ô.",
+  },
   backgroundJobs: {
     title: "Đang chạy nền ({count})",
     hint: "Máy chủ và trình theo dõi mà tác tử để chạy. Chúng tự dừng sau vài giờ.",

@@ -6618,6 +6618,11 @@ export const pl = {
     approveHint: "Wyłącza tryb planu i wpisuje zgodę w pole: naciśnij Enter, aby zacząć.",
     approvedHint: "Tryb planu jest wyłączony: wyślij zgodę albo poproś o zmiany.",
   },
+  askUser: {
+    cardTitle: "Pytanie",
+    send: "Wyślij",
+    hint: "Wybierz odpowiedź albo wpisz inną w polu.",
+  },
   backgroundJobs: {
     title: "Działa w tle ({count})",
     hint: "Serwery i watchery pozostawione przez agenta. Zatrzymują się same po kilku godzinach.",

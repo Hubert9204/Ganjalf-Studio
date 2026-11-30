@@ -6187,6 +6187,11 @@ export const ptBR = {
     approveHint: "Desativa o modo plano e escreve a aprovação na caixa: pressione Enter para começar.",
     approvedHint: "O modo plano está desativado: envie a aprovação ou peça mudanças.",
   },
+  askUser: {
+    cardTitle: "Pergunta",
+    send: "Enviar",
+    hint: "Escolha uma resposta ou digite outra na caixa.",
+  },
   backgroundJobs: {
     title: "Em segundo plano ({count})",
     hint: "Servidores e watchers que o agente deixou rodando. Eles param sozinhos depois de algumas horas.",

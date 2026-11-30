@@ -6401,6 +6401,11 @@ export const sv = {
     approveHint: "Stänger av planläget och skriver godkännandet i rutan: tryck Enter för att börja.",
     approvedHint: "Planläget är av: skicka godkännandet eller be om ändringar.",
   },
+  askUser: {
+    cardTitle: "Fråga",
+    send: "Skicka",
+    hint: "Välj ett svar eller skriv ett annat i rutan.",
+  },
   backgroundJobs: {
     title: "Körs i bakgrunden ({count})",
     hint: "Servrar och watchers som agenten lämnade igång. De stoppas av sig själva efter några timmar.",

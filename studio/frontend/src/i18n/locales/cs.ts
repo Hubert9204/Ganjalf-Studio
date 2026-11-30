@@ -6587,6 +6587,11 @@ export const cs = {
     approveHint: "Vypne režim plánu a napíše souhlas do pole: stiskněte Enter pro spuštění.",
     approvedHint: "Režim plánu je vypnutý: pošlete souhlas nebo požádejte o změny.",
   },
+  askUser: {
+    cardTitle: "Otázka",
+    send: "Odeslat",
+    hint: "Vyberte odpověď, nebo napište jinou do pole.",
+  },
   backgroundJobs: {
     title: "Běží na pozadí ({count})",
     hint: "Servery a watchery, které agent nechal běžet. Po několika hodinách se zastaví samy.",

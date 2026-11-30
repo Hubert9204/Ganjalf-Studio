@@ -6232,6 +6232,11 @@ export const de = {
     approveHint: "Schaltet den Planmodus aus und schreibt die Freigabe ins Eingabefeld: Enter drücken zum Starten.",
     approvedHint: "Der Planmodus ist aus: Freigabe senden oder Änderungen anfragen.",
   },
+  askUser: {
+    cardTitle: "Frage",
+    send: "Senden",
+    hint: "Wähle eine Antwort oder schreib eine andere ins Feld.",
+  },
   backgroundJobs: {
     title: "Läuft im Hintergrund ({count})",
     hint: "Server und Watcher, die der Agent laufen ließ. Sie stoppen nach einigen Stunden von selbst.",
