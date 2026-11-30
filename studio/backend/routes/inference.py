@@ -5156,6 +5156,40 @@ def _mark_claude_code_thinking(payload, request) -> None:
         payload._omitted_thinking_is_off = True
 
 
+def _apply_anthropic_contract(payload) -> None:
+    """Ganjalf: what /v1/messages asks of a local engine beyond the messages (anthropic_contract)."""
+    from core.inference import anthropic_contract  # noqa: PLC0415
+
+    state = anthropic_contract.begin_request()
+    messages = [m.model_dump(exclude_none = True) for m in payload.messages]
+    tools = [
+        t if isinstance(t, dict) else t.model_dump(exclude_none = True) for t in payload.tools or []
+    ]
+    problem = anthropic_contract.cache_breakpoint_problem(payload.system, tools, messages)
+    if problem:
+        raise HTTPException(
+            status_code = 400,
+            detail = anthropic_error_body(problem, status = 400, err_type = "invalid_request_error"),
+        )
+    state["cache_share"] = anthropic_contract.cache_breakpoint_share(
+        payload.system, tools, messages
+    )
+    extra = getattr(payload, "model_extra", None) or {}
+    edits = extra.get("context_management")
+    if edits:
+        edited, applied, compact_trigger = anthropic_contract.apply_context_management(
+            messages, edits
+        )
+        if applied:
+            payload.messages = [type(payload.messages[0]).model_validate(m) for m in edited]
+            state["applied_edits"] = applied
+        if compact_trigger and getattr(payload, "context_overflow", None) is None:
+            # Studio's own summarising compaction stands in for compact_20260112.
+            payload.context_overflow = "truncate_oldest"
+            if getattr(payload, "compaction_threshold", None) is None:
+                payload.compaction_threshold = compact_trigger
+
+
 def _anthropic_reasoning_args(payload) -> dict:
     """Forwards /v1/messages thinking and x-unsloth reasoning fields; else the load-time default sticks."""
     # x-unsloth controls outrank `thinking`; consult reasoning_effort before the native block.
@@ -46702,6 +46736,8 @@ async def anthropic_count_tokens(
             status_code = 400,
             detail = "Token counting is not available for a Connection model.",
         )
+    # Ganjalf: count what /messages would send, after its context_management edits.
+    _apply_anthropic_contract(payload)
     await asyncio.to_thread(warm_anthropic_pdf_documents, payload.messages)
     # Reject malformed tools before the switch, like /messages, so an invalid
     # count request can't evict the loaded model.
@@ -47367,6 +47403,8 @@ async def anthropic_messages(
         return await _anthropic_messages_via_connection(
             payload, request, current_subject, *connection
         )
+    # Ganjalf: cache_control, context_management and output_config.effort on a local engine.
+    _apply_anthropic_contract(payload)
     await _route_to_extra_slot(_switch_model_for_payload(payload))
     llama_backend = get_llama_cpp_backend()
 
@@ -48598,7 +48636,12 @@ def _anthropic_message_json_response(
 ) -> Response:
     """Assemble the terminal Anthropic non-streaming JSON response shared by the
     tool / plain / passthrough paths."""
-    input_tokens, cache_read = anthropic_input_split(usage)
+    from core.inference.anthropic_compat import (  # noqa: PLC0415
+        _context_management_field,
+        anthropic_usage_split,
+    )
+
+    input_tokens, cache_creation, cache_read = anthropic_usage_split(usage)
     return _model_json_response(
         AnthropicMessagesResponse(
             id = message_id,
@@ -48608,9 +48651,11 @@ def _anthropic_message_json_response(
             stop_sequence = stop_sequence,
             usage = AnthropicUsage(
                 input_tokens = input_tokens,
+                cache_creation_input_tokens = cache_creation,
                 cache_read_input_tokens = cache_read,
                 output_tokens = usage.get("completion_tokens", 0),
             ),
+            context_management = _context_management_field(),
         )
     )
 
@@ -49239,6 +49284,10 @@ async def _anthropic_passthrough_stream(
 ):
     """Streaming client-side pass-through: forward tools to llama-server and
     translate its stream to Anthropic SSE without executing anything."""
+    from core.inference.anthropic_contract import StopFilter, stop_filter_chunk  # noqa: PLC0415
+
+    # Ganjalf: enforced here so the reply can say stop_sequence and which one (see anthropic_contract).
+    _stops = StopFilter(_normalize_stop_sequences(stop))
     body = _build_passthrough_payload(
         openai_messages,
         openai_tools,
@@ -49247,7 +49296,7 @@ async def _anthropic_passthrough_stream(
         top_k,
         max_tokens,
         True,
-        stop = stop,
+        stop = None if _stops.stops else stop,
         min_p = min_p,
         repetition_penalty = repetition_penalty,
         presence_penalty = presence_penalty,
@@ -49493,6 +49542,7 @@ async def _anthropic_passthrough_stream(
                     continue
                 if not isinstance(chunk, dict):
                     continue
+                chunk = stop_filter_chunk(chunk, _stops)
                 lines, failed = _anthropic_passthrough_chunk_lines(
                     emitter, chunk, request, disable_parallel_tool_use
                 )
@@ -49500,6 +49550,9 @@ async def _anthropic_passthrough_stream(
                     yield line
                 if failed:
                     return
+                if _stops.hit is not None:
+                    emitter._stop_sequence = _stops.hit
+                    break
         except Exception as e:
             if not _started:
                 for line in await _message_start_lines():
@@ -49537,6 +49590,10 @@ async def _anthropic_passthrough_stream(
         if cancel_event.is_set():
             return
 
+        _tail = _stops.flush()
+        if _tail:
+            for line in emitter.feed_chunk({"choices": [{"delta": {"content": _tail}}]}):
+                yield line
         for line in emitter.finish():
             yield line
 
@@ -49663,7 +49720,12 @@ def _anthropic_message_from_openai_completion(
 
     usage = data.get("usage") or {}
     return _anthropic_message_json_response(
-        message_id, model_name, content_blocks, stop_reason, usage
+        message_id,
+        model_name,
+        content_blocks,
+        stop_reason,
+        usage,
+        stop_sequence = data.get("_ganjalf_stop_hit") if stop_reason == "stop_sequence" else None,
     )
 
 
@@ -49696,6 +49758,9 @@ async def _anthropic_passthrough_non_streaming(
     thinking_budget_tokens = None,
     context_overflow = None,
 ):
+    from core.inference.anthropic_contract import stop_cut_completion  # noqa: PLC0415
+
+    _stop_list = _normalize_stop_sequences(stop)
     body = _build_passthrough_payload(
         openai_messages,
         openai_tools,
@@ -49704,7 +49769,7 @@ async def _anthropic_passthrough_non_streaming(
         top_k,
         max_tokens,
         False,
-        stop = stop,
+        stop = None if _stop_list else stop,
         min_p = min_p,
         repetition_penalty = repetition_penalty,
         presence_penalty = presence_penalty,
@@ -49791,6 +49856,10 @@ async def _anthropic_passthrough_non_streaming(
             except (httpx.RequestError, ValueError) as exc:
                 logger.warning("tool-call nudge retry failed; keeping original: %s", exc)
 
+        # Ganjalf: the stop sequences cut the text here, so the reply can name the one that matched.
+        data, _stop_hit = stop_cut_completion(data, _stop_list)
+        if _stop_hit is not None:
+            data["_ganjalf_stop_hit"] = _stop_hit
         return _anthropic_message_from_openai_completion(
             data,
             message_id,

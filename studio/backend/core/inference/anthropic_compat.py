@@ -672,6 +672,28 @@ def anthropic_input_split(usage: Optional[dict]) -> tuple[int, int]:
     return prompt - cached, cached
 
 
+def anthropic_usage_split(usage: Optional[dict]) -> tuple[int, int, int]:
+    """Ganjalf: (input, cache_creation, cache_read), using the request's cache_control breakpoints
+    when it had any (anthropic_contract); otherwise creation stays 0 as before."""
+    from core.inference import anthropic_contract  # noqa: PLC0415
+
+    usage = usage or {}
+    prompt = int(usage.get("prompt_tokens") or 0)
+    cached = cached_prompt_tokens(usage) or 0
+    current = anthropic_contract.state()
+    share = current.get("cache_share") if current else None
+    return anthropic_contract.split_prompt_tokens(prompt, cached, share)
+
+
+def _context_management_field() -> Optional[dict]:
+    from core.inference import anthropic_contract  # noqa: PLC0415
+
+    current = anthropic_contract.state()
+    if current and current.get("applied_edits"):
+        return {"applied_edits": list(current["applied_edits"])}
+    return None
+
+
 def _message_delta_usage(usage: Optional[dict]) -> dict:
     """Usage block for a message_delta event (cumulative token counts). ``usage`` may be None when a
     metadata event carried usage=None (e.g. only finish_reason set)."""
@@ -681,10 +703,10 @@ def _message_delta_usage(usage: Optional[dict]) -> dict:
     # so a 0 here would wipe the input count the client already has.
     if usage.get("prompt_tokens") is None:
         return output
-    input_tokens, cache_read = anthropic_input_split(usage)
+    input_tokens, cache_creation, cache_read = anthropic_usage_split(usage)
     return {
         "input_tokens": input_tokens,
-        "cache_creation_input_tokens": 0,
+        "cache_creation_input_tokens": cache_creation,
         "cache_read_input_tokens": cache_read,
         **output,
     }
@@ -792,7 +814,7 @@ class AnthropicStreamEmitter:
             if event.get("new_pass"):
                 self._reset_turn()
                 if self._text_block_open or self._thinking_block_open:
-                    return [self._close_block()]
+                    return self._close_block()
             return []
         return []
 
@@ -814,7 +836,7 @@ class AnthropicStreamEmitter:
             or self._thinking_block_open
             or self._open_tool_call_id is not None
         ):
-            events.append(self._close_block())
+            events.extend(self._close_block())
             self._open_tool_call_id = None
             self._open_tool_use_id = None
             self._open_tool_args_sent = False
@@ -828,6 +850,11 @@ class AnthropicStreamEmitter:
                         "stop_sequence": stop_sequence,
                     },
                     "usage": _message_delta_usage(self._usage),
+                    **(
+                        {"context_management": _context_management_field()}
+                        if _context_management_field()
+                        else {}
+                    ),
                 },
             )
         )
@@ -939,7 +966,7 @@ class AnthropicStreamEmitter:
             self._turn_has_text = True
         events: list[str] = []
         if self._thinking_block_open:
-            events.append(self._close_block())
+            events.extend(self._close_block())
         if not self._text_block_open:
             events.extend(self._open_text_block())
         events.append(
@@ -965,9 +992,10 @@ class AnthropicStreamEmitter:
             text = held
         events: list[str] = []
         if self._text_block_open:
-            events.append(self._close_block())
+            events.extend(self._close_block())
         if not self._thinking_block_open:
             events.extend(self._open_thinking_block())
+        self._thinking_signed_text = getattr(self, "_thinking_signed_text", "") + text
         events.append(
             build_anthropic_sse_event(
                 "content_block_delta",
@@ -994,10 +1022,10 @@ class AnthropicStreamEmitter:
             else:
                 events.extend(self._emit_text_delta(held))
         if self._text_block_open or self._thinking_block_open:
-            events.append(self._close_block())
+            events.extend(self._close_block())
         # Defensive: close a stale open tool_use block before starting another.
         elif self._open_tool_call_id is not None:
-            events.append(self._close_block())
+            events.extend(self._close_block())
             self._open_tool_call_id = None
             self._open_tool_use_id = None
             self._open_tool_args_sent = False
@@ -1052,7 +1080,7 @@ class AnthropicStreamEmitter:
     def _handle_tool_end(self, event: dict) -> list[str]:
         events = []
         if self._open_tool_call_id is not None or self._text_block_open:
-            events.append(self._close_block())
+            events.extend(self._close_block())
         # Reuse the content_block_start id; map the raw id only when no tool_start preceded this end
         tool_use_id = self._open_tool_use_id or anthropic_tool_use_id(event.get("tool_call_id", ""))
         tool_args, self._open_tool_args = self._open_tool_args, {}
@@ -1077,7 +1105,7 @@ class AnthropicStreamEmitter:
                     },
                 )
             )
-            events.append(self._close_block())
+            events.extend(self._close_block())
         else:
             events.append(
                 build_anthropic_sse_event(
@@ -1138,16 +1166,26 @@ class AnthropicStreamEmitter:
             )
         ]
 
-    def _close_block(self) -> str:
+    def _close_block(self) -> list[str]:
+        # Ganjalf: a thinking block ends with its signature, so strict clients can replay it.
+        signature = ""
+        if self._thinking_block_open:
+            from core.inference.anthropic_contract import signature_delta_event  # noqa: PLC0415
+            signature = signature_delta_event(
+                self.block_index, getattr(self, "_thinking_signed_text", "")
+            )
+            self._thinking_signed_text = ""
         self._text_block_open = False
         self._thinking_block_open = False
-        return build_anthropic_sse_event(
-            "content_block_stop",
-            {
-                "type": "content_block_stop",
-                "index": self.block_index,
-            },
-        )
+        return [signature] * bool(signature) + [
+            build_anthropic_sse_event(
+                "content_block_stop",
+                {
+                    "type": "content_block_stop",
+                    "index": self.block_index,
+                },
+            )
+        ]
 
 
 class AnthropicPassthroughEmitter:
@@ -1246,8 +1284,9 @@ class AnthropicPassthroughEmitter:
             else:
                 if self._current_block_type != "thinking":
                     if self._current_block_type is not None:
-                        events.append(self._close_current_block())
+                        events.extend(self._close_current_block())
                     events.extend(self._open_thinking_block())
+                self._thinking_signed_text = getattr(self, "_thinking_signed_text", "") + reasoning
                 events.append(
                     build_anthropic_sse_event(
                         "content_block_delta",
@@ -1295,7 +1334,7 @@ class AnthropicPassthroughEmitter:
                 continue
             if tc_idx not in self._tool_call_states:
                 if self._current_block_type is not None:
-                    events.append(self._close_current_block())
+                    events.extend(self._close_current_block())
                 tc_id = anthropic_tool_use_id(tc.get("id", ""))
                 tc_name = fn.get("name", "")
                 self.block_index += 1
@@ -1358,7 +1397,7 @@ class AnthropicPassthroughEmitter:
             # A promoted call must stop for tool use; a truncation still wins (its arguments may be incomplete).
             self._stop_reason = "tool_use"
         if self._current_block_type is not None:
-            events.append(self._close_current_block())
+            events.extend(self._close_current_block())
         events.append(
             build_anthropic_sse_event(
                 "message_delta",
@@ -1369,6 +1408,11 @@ class AnthropicPassthroughEmitter:
                         "stop_sequence": self._stop_sequence,
                     },
                     "usage": _message_delta_usage(self._usage),
+                    **(
+                        {"context_management": _context_management_field()}
+                        if _context_management_field()
+                        else {}
+                    ),
                 },
             )
         )
@@ -1384,7 +1428,7 @@ class AnthropicPassthroughEmitter:
         events: list[str] = []
         if self._current_block_type != "text":
             if self._current_block_type is not None:
-                events.append(self._close_current_block())
+                events.extend(self._close_current_block())
             events.extend(self._open_text_block())
         events.append(
             build_anthropic_sse_event(
@@ -1407,7 +1451,7 @@ class AnthropicPassthroughEmitter:
             return []
         events: list[str] = []
         if self._current_block_type is not None:
-            events.append(self._close_current_block())
+            events.extend(self._close_current_block())
         function = call.get("function") or {}
         tool_id = anthropic_tool_use_id("")
         self.block_index += 1
@@ -1442,7 +1486,7 @@ class AnthropicPassthroughEmitter:
                     },
                 )
             )
-        events.append(self._close_current_block())
+        events.extend(self._close_current_block())
         self._healed_tool_use = True
         self._healed_call_count += 1
         return events
@@ -1475,13 +1519,20 @@ class AnthropicPassthroughEmitter:
             )
         ]
 
-    def _close_current_block(self) -> str:
+    def _close_current_block(self) -> list[str]:
         idx = self.block_index
+        signature = ""
+        if self._current_block_type == "thinking":
+            from core.inference.anthropic_contract import signature_delta_event  # noqa: PLC0415
+            signature = signature_delta_event(idx, getattr(self, "_thinking_signed_text", ""))
+            self._thinking_signed_text = ""
         self._current_block_type = None
-        return build_anthropic_sse_event(
-            "content_block_stop",
-            {
-                "type": "content_block_stop",
-                "index": idx,
-            },
-        )
+        return [signature] * bool(signature) + [
+            build_anthropic_sse_event(
+                "content_block_stop",
+                {
+                    "type": "content_block_stop",
+                    "index": idx,
+                },
+            )
+        ]

@@ -4452,6 +4452,8 @@ class ResponsesResponse(BaseModel):
 class AnthropicTextBlock(BaseModel):
     type: Literal["text"]
     text: str
+    # Ganjalf: keep cache_control (and citations) so the prompt-cache breakpoints are seen.
+    model_config = {"extra": "allow"}
 
 
 class AnthropicImageSource(BaseModel):
@@ -4464,6 +4466,7 @@ class AnthropicImageSource(BaseModel):
 class AnthropicImageBlock(BaseModel):
     type: Literal["image"]
     source: AnthropicImageSource
+    model_config = {"extra": "allow"}
 
 
 class AnthropicToolUseBlock(BaseModel):
@@ -4471,6 +4474,7 @@ class AnthropicToolUseBlock(BaseModel):
     id: str
     name: str
     input: dict
+    model_config = {"extra": "allow"}
 
 
 class AnthropicToolResultBlock(BaseModel):
@@ -4478,6 +4482,7 @@ class AnthropicToolResultBlock(BaseModel):
     tool_use_id: str
     content: Union[str, list] = ""
     is_error: Optional[bool] = None
+    model_config = {"extra": "allow"}
 
     @field_validator("content", mode = "before")
     @classmethod
@@ -4909,8 +4914,16 @@ class AnthropicResponseWebSearchToolResultBlock(BaseModel):
 class AnthropicResponseThinkingBlock(BaseModel):
     type: Literal["thinking"] = "thinking"
     thinking: str
-    # Nothing local can produce a valid Anthropic signature.
+    # Ganjalf: Studio's own signature (anthropic_contract.sign_thinking), so a client replays the
+    # block; it is not an Anthropic one.
     signature: str = ""
+
+    @model_validator(mode = "after")
+    def _signed(self) -> "AnthropicResponseThinkingBlock":
+        if not self.signature:
+            from core.inference.anthropic_contract import sign_thinking  # noqa: PLC0415
+            self.signature = sign_thinking(self.thinking)
+        return self
 
 
 AnthropicResponseBlock = Union[
@@ -4931,6 +4944,15 @@ class AnthropicMessagesResponse(BaseModel):
     stop_reason: Optional[str] = None
     stop_sequence: Optional[str] = None
     usage: AnthropicUsage = Field(default_factory = AnthropicUsage)
+    # Ganjalf: the context_management edits Studio applied (absent when none).
+    context_management: Optional[dict] = None
+
+    @model_serializer(mode = "wrap")
+    def _without_empty_context_management(self, handler):
+        data = handler(self)
+        if isinstance(data, dict) and data.get("context_management") is None:
+            data.pop("context_management", None)
+        return data
 
 
 class MediaUnloadRequest(BaseModel):
