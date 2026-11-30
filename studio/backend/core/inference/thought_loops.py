@@ -74,3 +74,30 @@ def loop_message() -> str:
         "new facts: read the code you suspect, run the check again, or add a console.log / print "
         "at the suspected spot and run it. If you already know the fix, make it."
     )
+
+
+# Ganjalf: the same check on the visible answer, for models with no thinking block (Qwen3-Coder-Next
+# wrote one paragraph 29 times in a row). The answer is cut once per response and the model asked
+# to act or finish; a second loop in the same response just ends there.
+MAX_ANSWER_LOOP_NUDGES = 1
+
+
+def answer_progress(answer: str) -> str:
+    """The answer with every repeated sentence kept once."""
+    seen: set[str] = set()
+    kept: list[str] = []
+    for sentence in _sentences(answer):
+        key = _key(sentence)
+        if key in seen:
+            continue
+        seen.add(key)
+        kept.append(sentence)
+    return " ".join(kept)
+
+
+def answer_loop_message() -> str:
+    return (
+        "Your answer was repeating the same sentences over and over, so it was stopped; it is "
+        "shown above once. Do not write it again. Either call a tool that gives you something "
+        "new, or give the final answer now in a few lines, with anything still unchecked."
+    )

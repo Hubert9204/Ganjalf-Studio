@@ -72,6 +72,7 @@ from core.inference.context_window import (
     clamp_compaction_headroom_ratio,
     prompt_budget,
     compact_completed_tool_arguments,
+    compact_completed_tool_results,
     compact_executed_call_arguments,
     compact_refused_tool_arguments,
     estimate_message_tokens_with_priced_images,
@@ -594,6 +595,7 @@ from core.inference.mcp_images import (
 )
 from core.inference.tool_facts import STEPWISE, repeatable
 from core.inference.tool_loop_controller import (
+    CONTEXT_FULL_FINAL,
     TRUNCATED_TOOL_TURN_MESSAGE,
     ToolLoopController,
     _reruns_after_new_work,
@@ -2548,6 +2550,7 @@ _MAX_TOOL_CALLS_PER_TURN = 8
 # The first retry already runs with thinking off; more attempts rarely help.
 _MAX_LENGTH_CONTINUATIONS = 2
 _CONTINUE_AFTER_LENGTH_STATUS = "Continuing after a long thought..."
+_ANSWER_LOOP_STATUS = "The answer was repeating itself; continuing..."
 _CONTINUE_TRUNCATED_ANSWER_STATUS = "Continuing the answer..."
 _FINAL_ANSWER_TOOL_LIMIT_MESSAGE = (
     "The model asked for another tool after its tools ran out, so it gave no answer. "
@@ -41495,6 +41498,7 @@ class LlamaCppBackend:
         # Counts real tool turns so re-prompt slots don't extend the budget.
         _tool_iters_done = 0
         _forced_tool_call_pending = False
+        _answer_loop_nudges = 0
         # Turns cut off mid-thought: continue in a fresh turn with thinking off, the one setting that guarantees visible output; compaction cannot help.
         _length_continuations = 0
         _effective_enable_thinking = enable_thinking
@@ -42063,6 +42067,9 @@ class LlamaCppBackend:
                 # Ganjalf: a thought repeating itself is cut like one the window ended.
                 _thought_loop_checked = 0
                 _thought_loop_cut = False
+                # Ganjalf: and an answer repeating itself (a model without thinking loops here).
+                _answer_loop_checked = 0
+                _answer_loop_cut = False
                 _last_emitted = ""
                 # Provisional tool_start cards already shown, keyed by tool_call_id.
                 provisional_started_tool_calls: dict[str, str] = {}
@@ -42472,6 +42479,25 @@ class LlamaCppBackend:
                                             yield _summary
                                     has_content_tokens = True
                                     content_accum += token
+                                    if (
+                                        active_tools
+                                        and not _answer_loop_cut
+                                        and detect_state != _S_DRAINING
+                                        and len(content_accum) - _answer_loop_checked
+                                        >= _thought_loops.CHECK_EVERY_CHARS
+                                    ):
+                                        _answer_loop_checked = len(content_accum)
+                                        if _thought_loops.is_looping(content_accum):
+                                            # The same paragraph over and over (29 times before
+                                            # "An error occurred" in one test): end it here.
+                                            _answer_loop_cut = True
+                                            _iter_finish_reason = "stop"
+                                            raw_buf = "data: [DONE]\n"
+                                            logger.info(
+                                                "Answer repeating itself after %d chars; "
+                                                "cutting it and asking the model to act",
+                                                len(content_accum),
+                                            )
 
                                     if detect_state == _S_DRAINING:
                                         # Stream the drained TEXT call to a provisional card, gated
@@ -42828,6 +42854,33 @@ class LlamaCppBackend:
                         )
                         # A plan only thought is not announced; _stripped stays whole, replayed and compared for repeats.
                         _intent_text = _visible_answer if _visible_answer else _stripped
+
+                        # ── Ganjalf: an answer that went in circles, once per response ──
+                        if (
+                            _answer_loop_cut
+                            and not tool_calls_acc
+                            and _answer_loop_nudges < _thought_loops.MAX_ANSWER_LOOP_NUDGES
+                        ):
+                            _answer_loop_nudges += 1
+                            _cand_a = list(conversation)
+                            append_assistant_turn(
+                                _cand_a,
+                                {
+                                    "role": "assistant",
+                                    "content": _thought_loops.answer_progress(content_accum),
+                                },
+                                continue_final_message = continue_final_message,
+                            )
+                            _cand_a.append(
+                                {"role": "user", "content": _thought_loops.answer_loop_message()}
+                            )
+                            if _loop_continuation_fits(_cand_a, safe_tools, _reasoning_kw):
+                                conversation[:] = _cand_a
+                                if _continuation_credits < _MAX_CONTINUATION_CREDITS:
+                                    _continuation_credits += 1
+                                yield {"type": "status", "text": ""}
+                                yield {"type": "status", "text": _ANSWER_LOOP_STATUS}
+                                continue
 
                         # ── Continue an answer the window cut in half ──
                         # Answer cut by the window: continue it via continue_final_message so it
@@ -43343,6 +43396,8 @@ class LlamaCppBackend:
                     return
 
                 # ── Execute tool calls ──
+                # Ganjalf: the same sentence before every round is a loop (stall_guards).
+                tool_controller.note_preamble(content_accum)
                 # Progress made: reset stall counters and restore thinking.
                 _length_continuations = 0
                 _effective_enable_thinking = enable_thinking
@@ -43743,7 +43798,7 @@ class LlamaCppBackend:
                             if decision.tool_call_id:
                                 _probe_message["tool_call_id"] = decision.tool_call_id
                             _compacted_calls = 0
-                            for _attempt in range(2):
+                            for _attempt in range(3):
                                 try:
                                     _turn_tokens = self.count_chat_tokens(
                                         neutralize_control_markup_in_messages(
@@ -43780,6 +43835,19 @@ class LlamaCppBackend:
                                         logger.info(
                                             "Compacted arguments of %d completed tool call(s) "
                                             "to fit the context window",
+                                            _n,
+                                        )
+                                        continue
+                                if _attempt <= 1:
+                                    # Ganjalf: then the older results, which are the bulk.
+                                    _compacted, _n = compact_completed_tool_results(
+                                        conversation, keep_last = 3, protect_last = 1
+                                    )
+                                    if _n:
+                                        conversation[:] = _compacted
+                                        logger.info(
+                                            "Shortened %d older tool result(s) to fit the "
+                                            "context window",
                                             _n,
                                         )
                                         continue
@@ -43827,6 +43895,10 @@ class LlamaCppBackend:
                                     self._effective_context_length,
                                     compacted_calls = _compacted_calls,
                                 )
+                                # Ganjalf: a second refusal in a row ends the tool rounds, so the
+                                # model answers from what it has instead of asking again.
+                                if tool_controller.note_context_refusal():
+                                    _unservable_text += CONTEXT_FULL_FINAL
                                 logger.warning(
                                     "Refused %s before execution: prompt would be %d tokens "
                                     "against a %d-token window",

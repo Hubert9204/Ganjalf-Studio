@@ -738,6 +738,51 @@ def compact_completed_tool_arguments(
     return (out, compacted_calls) if compacted_calls else (messages, 0)
 
 
+# Ganjalf: a long agent turn fills the window with tool RESULTS (174 file reads in one test), not
+# arguments; once only argument compaction was tried, every next call was refused and the model
+# re-asked for the same file 38 times. Older results are shortened in what is replayed.
+RESULT_STUB_PREFIX = "[Older result shortened to free context"
+_RESULT_STUB_MIN_CHARS = 600
+
+
+def compact_completed_tool_results(
+    messages: list[dict],
+    *,
+    keep_last: int = 3,
+    protect_last: int = 1,
+) -> tuple[list[dict], int]:
+    """Shorten every tool result but the newest ``keep_last`` to a one-line stub, in what is
+    replayed only (the stored thread keeps them). Returns (messages, how many were shortened)."""
+    limit = len(messages) - int(protect_last or 0)
+    results = [
+        index
+        for index, message in enumerate(messages[:limit])
+        if message.get("role") == "tool" and isinstance(message.get("content"), str)
+    ]
+    older = set(results[: max(0, len(results) - int(keep_last))])
+    out: list[dict] = []
+    shortened = 0
+    for index, message in enumerate(messages):
+        content = message.get("content")
+        if (
+            index not in older
+            or len(content) < _RESULT_STUB_MIN_CHARS
+            or content.startswith(RESULT_STUB_PREFIX)
+        ):
+            out.append(message)
+            continue
+        first = next((line.strip() for line in content.splitlines() if line.strip()), "")[:160]
+        name = str(message.get("name") or "the tool")
+        stub = (
+            f"{RESULT_STUB_PREFIX}: {name} returned {len(content)} chars, starting "
+            f"{first!r}. What you concluded from it still stands; run it again only if you "
+            "need its exact text.]"
+        )
+        out.append({**message, "content": stub})
+        shortened += 1
+    return (out, shortened) if shortened else (messages, 0)
+
+
 def _blamed_role(message: dict) -> str:
     """Advice key: role, except an assistant turn with `tool_calls`, where start-a-new-reply is the
     wrong lever for an 8 KB payload."""

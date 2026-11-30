@@ -202,6 +202,12 @@ PLAN_MODE_TOOL_OFF = (
     "exit_plan_mode with the plan."
 )
 
+# Ganjalf: the window is full and a call was refused twice in a row (one test re-asked 38 times).
+CONTEXT_REFUSAL_LIMIT = 2
+CONTEXT_FULL_FINAL = (
+    "\n[The context window is full, so no more tools this turn. Write your answer now from what "
+    "you already found; say what is left to check, and the user can continue in a new message.]"
+)
 PLAN_ALREADY_APPROVED = (
     "exit_plan_mode was not run: plan mode is off because the user already approved your plan. "
     "Do not present it again. Start the work now: create the files with edit_file and run them "
@@ -1416,7 +1422,11 @@ class ToolLoopController:
         self._todo_unchanged_run = 0
         self._todo_streak = 0
         self._retired_noops = 0
+        self._context_refusals = 0
         self._force_final_answer = False
+        from core.inference.stall_guards import StallGuard  # noqa: PLC0415 -- keep import light
+
+        self.stalls = StallGuard()
         self._awaiting_user = False
         from core.inference.work_guards import WorkLedger  # noqa: PLC0415 -- keep import light
 
@@ -1551,6 +1561,10 @@ class ToolLoopController:
             # every other spelling fails the same way, so it is not run again.
             action = "retired"
             noop = ROOT_ALREADY_REFUSED
+        elif refusal := self.stalls.refuse(tool_name, arguments):
+            # Ganjalf: a stuck shape (the same no-op edit again); see stall_guards.
+            action = "retired"
+            noop = refusal
         elif tool_name in self._completed_one_shot_tools:
             action = "render_html_repeat"
             noop = _noop_result("render_html_repeat", tool_name)
@@ -1634,6 +1648,7 @@ class ToolLoopController:
             # Ganjalf plan mode: the plan is the answer; the next pass has no tools.
             self._force_final_answer = True
         self._note_todo_stall(decision.tool_name, result_text)
+        self._context_refusals = 0  # it ran, so there was room
         if decision.tool_name == "terminal" and ROOT_REFUSED_MARK in result_text:
             for key in {self._thread_id, self._session_id}:
                 if key and not root_refused(key):
@@ -1679,12 +1694,17 @@ class ToolLoopController:
                 self._remember_mcp_tools([decision.tool_name])
             if decision.tool_name in self._one_shot_tools:
                 self._completed_one_shot_tools.add(decision.tool_name)
+        guard_note = self.work_ledger.note_call(decision.tool_name, decision.arguments, failed)
+        guard_note += self.stalls.note_result(decision.tool_name, decision.arguments, result_text)
+        self._retired_tools |= self.stalls.retired_tools()
+        if self.stalls.wants_final_answer:
+            self._force_final_answer = True
         return ToolCallCompletion(
             decision = decision,
             result = result_text,
             is_error = failed,
             executed = True,
-            guard_note = self.work_ledger.note_call(decision.tool_name, decision.arguments, failed),
+            guard_note = guard_note,
         )
 
     def _note_todo_stall(self, tool_name: str, result_text: str) -> None:
@@ -1731,6 +1751,19 @@ class ToolLoopController:
         )
         return text if capped is body else capped + suffix
 
+    def note_preamble(self, text: str) -> None:
+        """What the model wrote before this round's tool calls (Ganjalf: repeated preambles)."""
+        self.stalls.note_preamble(text)
+
+    def note_context_refusal(self) -> bool:
+        """A call refused because the window is full; True (and the tool rounds end) when it is
+        the second in a row, since a third ask fails the same way."""
+        self._context_refusals += 1
+        if self._context_refusals >= CONTEXT_REFUSAL_LIMIT:
+            self._force_final_answer = True
+            return True
+        return False
+
     def record_noop(self, decision: ToolCallDecision) -> ToolCallCompletion:
         """Record a controller no-op without creating visible tool output."""
         self._history.append(
@@ -1754,6 +1787,8 @@ class ToolLoopController:
             self._retired_noops += 1
             if self._retired_noops >= 3:
                 self._force_final_answer = True
+        if self.stalls.wants_final_answer:
+            self._force_final_answer = True
         # Any repeat once the rounds have ended, so a later call in the same batch cannot offer a tool again.
         if decision.action == "duplicate" and self._force_final_answer:
             result = _noop_result("duplicate", decision.tool_name, final = True)

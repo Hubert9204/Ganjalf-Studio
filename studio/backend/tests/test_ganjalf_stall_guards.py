@@ -1,0 +1,129 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Ganjalf: the stuck shapes of the November model tests, each with a way out."""
+
+import os
+import sys
+import uuid
+
+from core.inference import stall_guards, thought_loops
+from core.inference.tool_loop_controller import ToolLoopController
+
+TOOLS = [
+    {"type": "function", "function": {"name": name, "parameters": {"type": "object"}}}
+    for name in ("read_file", "edit_file", "glob", "grep", "terminal")
+]
+
+
+def _controller():
+    return ToolLoopController(tools = TOOLS, session_id = str(uuid.uuid4()))
+
+
+def _run(controller, name, arguments, result):
+    decision = controller.prepare_call(
+        {"id": "c", "function": {"name": name, "arguments": arguments}}
+    )
+    if decision.action != "execute":
+        return decision, controller.record_noop(decision)
+    return decision, controller.record_result(decision, result)
+
+
+def test_the_same_preamble_round_after_round_ends_the_rounds():
+    """L2Radianza-try6: 'Fammi controllare alcuni file aggiuntivi…' 97 times, 174 reads."""
+    controller = _controller()
+    said = "Fammi controllare alcuni file aggiuntivi per verificare eventuali problemi specifici."
+    notes = []
+    for n in range(6):
+        controller.note_preamble(said)
+        _, completion = _run(controller, "read_file", {"path": f"f{n}.java"}, "class A {}")
+        notes.append(completion.guard_note)
+    assert notes[:2] == ["", ""]
+    assert "3 times before a tool call" in notes[2]
+    assert "No more tools this turn" in notes[5]
+    assert controller.force_final_answer
+    # Short or varied preambles never count.
+    other = _controller()
+    for n in range(8):
+        other.note_preamble(
+            "Leggo:" if n % 2 else f"Ora apro il file numero {n} per vedere la classe principale"
+        )
+        _run(other, "read_file", {"path": f"a{n}"}, f"x{n}")
+    assert not other.force_final_answer
+
+
+def test_paging_a_file_in_small_windows_gets_a_search_hint():
+    controller = _controller()
+    notes = [
+        _run(
+            controller,
+            "read_file",
+            {"path": "chatStyles.css", "offset": 455 - 10 * n, "limit": 30},
+            "css",
+        )[1].guard_note
+        for n in range(3)
+    ]
+    assert notes[:2] == ["", ""] and "grep -n '.bella-settings-panel' chatStyles.css" in notes[2]
+    # Big reads are fine.
+    assert _run(controller, "read_file", {"path": "x.css", "limit": 400}, "css")[1].guard_note == ""
+
+
+def test_the_same_no_op_edit_is_not_run_a_third_time():
+    """BellaIsBest-try9: six identical edits in a row."""
+    controller = _controller()
+    same = {"path": "chatInterface.js", "edits": [{"old_string": "a()", "new_string": "a()"}]}
+    error = "Error: edit 1 has identical 'old_string' and 'new_string'; nothing to change."
+    assert _run(controller, "edit_file", same, error)[0].action == "execute"
+    assert _run(controller, "edit_file", same, error)[0].action == "execute"
+    decision, completion = _run(controller, "edit_file", same, error)
+    assert decision.action == "retired" and completion.result == stall_guards.IDENTICAL_EDIT_REFUSED
+    # A real edit still runs.
+    real = {"path": "chatInterface.js", "edits": [{"old_string": "a()", "new_string": "b()"}]}
+    assert _run(controller, "edit_file", real, "Edited")[0].action == "execute"
+    assert not stall_guards.is_identical_edit(real) and stall_guards.is_identical_edit(same)
+
+
+def test_searches_that_find_nothing_are_put_away():
+    """L2Radianza-try7: over 50 globs for Java sources that were not in the folder."""
+    controller = _controller()
+    notes = []
+    for n in range(stall_guards.EMPTY_SEARCH_RETIRE_AT):
+        notes.append(
+            _run(controller, "glob", {"pattern": f"**/X{n}.java"}, f"No files match **/X{n}.java.")[
+                1
+            ].guard_note
+        )
+    assert "8 searches in a row found nothing" in notes[7]
+    assert "put away" in notes[-1]
+    assert _run(controller, "grep", {"pattern": "x"}, "")[0].action == "retired"
+    # A search that finds something starts the count again.
+    fresh = _controller()
+    for n in range(10):
+        _run(fresh, "glob", {"pattern": "*"}, "No files match *." if n != 5 else "a.java")
+    assert "glob" not in fresh.retired_tools
+
+
+def test_an_answer_repeating_itself_is_cut_and_the_model_asked_once(monkeypatch):
+    """BellaIsBest-try8: one paragraph 29 times, then 'An error occurred'."""
+    sys.path.insert(0, os.path.dirname(__file__))
+    import test_llama_cpp_tool_loop as h
+
+    paragraph = (
+        "**Risultato finale**: Nessun errore di sintassi trovato nel file `script.js`. "
+        "Tuttavia, per completezza, verifico se ci sono problemi con i log `console` o parentesi non chiuse. "
+    )
+    looping = [h._sse({"content": paragraph}) for _ in range(40)] + [h._done()]
+    streams = [looping, [h._sse({"content": "Nessun errore: script.js è a posto."}), h._done()]]
+    backend, payloads = h._backend_and_payloads(monkeypatch, streams)
+    events = h._run_tool_loop(
+        backend,
+        [{"role": "user", "content": "verifica script.js"}],
+        [{"type": "function", "function": {"name": "read_file"}}],
+        max_tool_iterations = 3,
+        max_tokens = 4096,
+    )
+    assert len(payloads) == 2
+    sent = payloads[1]["messages"]
+    assert sent[-1]["content"] == thought_loops.answer_loop_message()
+    assert sent[-2]["role"] == "assistant" and sent[-2]["content"].count("Risultato finale") == 1
+    assert any(
+        e.get("type") == "status" and "repeating itself" in str(e.get("text")) for e in events
+    )
