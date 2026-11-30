@@ -116,6 +116,37 @@ def available_agents() -> list[dict]:
     return agents
 
 
+def unknown_agent_message(wanted: str, agents: list[dict]) -> str:
+    """Ganjalf: the model asked for 'coding-agent' (a skill); say what it is and the nearest id."""
+    import difflib
+
+    ids = [item["id"] for item in agents[:MAX_LISTED_AGENTS]]
+    known = ", ".join(ids) or "none"
+    message = f"Error: no agent {wanted!r}. Agents: {known}."
+    if _is_skill_name(wanted):
+        message += (
+            f" {wanted!r} is a skill, not an agent: its instructions are already in yours. Do "
+            "the work yourself, or give the task to general-purpose."
+        )
+    else:
+        close = difflib.get_close_matches(wanted, ids, n = 1, cutoff = 0.5)
+        if close:
+            message += f" Did you mean {close[0]!r}?"
+    return message
+
+
+def _is_skill_name(name: str) -> bool:
+    try:
+        from pathlib import Path
+        roots = [
+            Path(__file__).resolve().parents[3] / "ganjalf_skills",
+            Path.home() / ".agents" / "skills",
+        ]
+        return any((root / name / "SKILL.md").is_file() for root in roots)
+    except Exception:  # noqa: BLE001 - a hint only
+        return False
+
+
 def tool_definition(agents: Optional[list[dict]] = None) -> Optional[dict]:
     agents = available_agents() if agents is None else agents
     if not agents:
@@ -133,6 +164,8 @@ def tool_definition(agents: Optional[list[dict]] = None) -> Optional[dict]:
                 "in this chat's working folder and returns only its final report, so use it for "
                 "searches, reviews or separate pieces of work that would otherwise fill your "
                 "context. Give it everything it needs in `task`: it cannot see this conversation. "
+                "`agent` is one of the ids below and nothing else: a skill (such as coding-agent) "
+                "is not an agent, its instructions are already yours. "
                 "Agents:\n" + listing
             ),
             "parameters": {
@@ -141,6 +174,8 @@ def tool_definition(agents: Optional[list[dict]] = None) -> Optional[dict]:
                     "agent": {
                         "type": "string",
                         "description": "The agent's id, e.g. plugin:agent.",
+                        # Ganjalf: a grammar-constrained call can only name a real agent.
+                        "enum": [agent["id"] for agent in agents[:MAX_LISTED_AGENTS]],
                     },
                     "task": {
                         "type": "string",
@@ -363,8 +398,7 @@ def run_agent(
         None,
     )
     if agent is None:
-        known = ", ".join(item["id"] for item in agents[:MAX_LISTED_AGENTS]) or "none"
-        return f"Error: no agent {wanted!r}. Agents: {known}."
+        return unknown_agent_message(wanted, agents)
     if agent.get("builtin"):
         body = agent["body"]
     else:

@@ -13409,6 +13409,52 @@ def _edit_file_parse_edits(raw) -> "tuple[list[tuple[str, str, bool]], str]":
     return edits, ""
 
 
+_CLOSEST_MAX_FILE_LINES = 20_000
+_CLOSEST_MAX_CHARS = 1_500
+
+
+def _closest_text_note(text: str, wanted: str) -> str:
+    """Ganjalf: where the file says something close to a missing old_string, so the model copies
+    the real text instead of guessing again (Nemotron missed six edits in a row in one test)."""
+    try:
+        import difflib
+
+        lines = text.split("\n")
+        want = [line for line in wanted.split("\n")]
+        anchor = next((line.strip() for line in want if line.strip()), "")
+        if not anchor or len(lines) > _CLOSEST_MAX_FILE_LINES:
+            return ""
+        squashed = " ".join(wanted.split())
+        if squashed and squashed in " ".join(text.split()):
+            hint = " It is there with different spaces or line breaks:"
+        else:
+            hint = " The closest text in the file:"
+        best, best_at = 0.0, -1
+        matcher = difflib.SequenceMatcher(autojunk = False)
+        matcher.set_seq2(anchor)
+        for number, line in enumerate(lines):
+            candidate = line.strip()
+            if not candidate:
+                continue
+            matcher.set_seq1(candidate)
+            if matcher.real_quick_ratio() <= best or matcher.quick_ratio() <= best:
+                continue
+            ratio = matcher.ratio()
+            if ratio > best:
+                best, best_at = ratio, number
+        if best_at < 0 or best < 0.6:
+            return ""
+        lead = next((i for i, line in enumerate(want) if line.strip()), 0)
+        start = max(0, best_at - lead)
+        end = min(len(lines), start + len(want) + 1)
+        shown = "\n".join(f"{n + 1:>6}\t{lines[n]}" for n in range(start, end))
+        if len(shown) > _CLOSEST_MAX_CHARS:
+            shown = shown[:_CLOSEST_MAX_CHARS] + "\n… (cut)"
+        return f"{hint}\n{shown}"
+    except Exception:  # noqa: BLE001 - a hint must never break the edit
+        return ""
+
+
 def _edit_file_apply_all(
     before: str, edits: "list[tuple[str, str, bool]]", name: str
 ) -> "tuple[str, int, str, str, int, str]":
@@ -13439,7 +13485,7 @@ def _edit_file_apply_all(
                 (
                     f"Error: edit {index}'s 'old_string' was not found in {name}. It must "
                     "match the file byte for byte, including indentation. Read the file and "
-                    "copy the text to replace out of it."
+                    "copy the text to replace out of it." + _closest_text_note(before, old)
                 ),
             )
         if count > 1 and not replace_all:

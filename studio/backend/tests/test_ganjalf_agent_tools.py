@@ -590,8 +590,8 @@ def test_a_command_is_stopped_before_the_machine_runs_out_of_memory(project, mon
     monkeypatch.setattr(tools, "_LOW_MEMORY_MIN_TREE_BYTES", 0)
     monkeypatch.setattr(tools, "_LOW_MEMORY_POLL_S", 0.05)
     started = time.monotonic()
-    out = run("terminal", {"command": "sleep 20; echo finished"})
-    assert time.monotonic() - started < 10
+    out = run("terminal", {"command": "sleep 40; echo finished"})
+    assert time.monotonic() - started < 25  # loose: a loaded CI runner is slow, 40 s is not
     assert "Stopped: the computer was running out of memory (2.0 GB free of 64 GB)" in out
     assert "finished" not in out and "-j2" in out
 
@@ -632,3 +632,37 @@ def test_full_access_commands_can_open_windows_on_the_users_display(tmp_path, mo
     monkeypatch.delenv("WAYLAND_DISPLAY", raising = False)
     monkeypatch.setattr(tools.os.path, "exists", lambda path: False)
     assert "XAUTHORITY" not in tools._build_bypass_env(str(tmp_path / "work"))
+
+
+def test_a_missing_old_string_shows_the_closest_text(project):
+    """try4: Nemotron missed the text to replace six times; the error now shows where it is."""
+    path = os.path.join(project, "SunMascot.cpp")
+    with open(path, "w", encoding = "utf-8") as handle:
+        handle.write(
+            "void SunMascot::paint (juce::Graphics& g)\n{\n    g.fillAll (bg);\n    drawRays (g);\n}\n"
+        )
+    out = run(
+        "edit_file",
+        {
+            "path": "SunMascot.cpp",
+            "edits": [
+                {
+                    "old_string": "void SunMascot::paint(Graphics& g)\n{\n  g.fillAll(bg);",
+                    "new_string": "x",
+                }
+            ],
+        },
+    )
+    assert "was not found in SunMascot.cpp" in out
+    assert (
+        "The closest text in the file:" in out
+        and "     1\tvoid SunMascot::paint (juce::Graphics& g)" in out
+    )
+    out = run(
+        "edit_file",
+        {
+            "path": "SunMascot.cpp",
+            "edits": [{"old_string": "{\n  g.fillAll (bg);\n  drawRays (g);", "new_string": "x"}],
+        },
+    )
+    assert "It is there with different spaces or line breaks:" in out

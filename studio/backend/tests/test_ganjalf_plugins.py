@@ -870,3 +870,21 @@ def test_sub_agents_use_the_loaded_models_sampling():
         0.01,
     )
     assert "repeat_penalty" not in coder
+
+
+def test_a_wrong_agent_name_is_explained(studio):
+    """BellaIsBest-try10: run_agent asked for 'coding-agent', which is a skill."""
+    definition = plugin_agents.tool_definition()
+    agent_param = definition["function"]["parameters"]["properties"]["agent"]
+    assert {"explore", "general-purpose"} <= set(agent_param["enum"])
+    assert "a skill (such as coding-agent) is not an agent" in definition["function"]["description"]
+    out = plugin_agents.run_agent(
+        {"agent": "coding-agent", "task": "x"}, session_id = "s", server = ("http://127.0.0.1:1", None)
+    )
+    assert "'coding-agent' is a skill, not an agent" in out
+    out = plugin_agents.run_agent(
+        {"agent": "general_purpose", "task": "x"},
+        session_id = "s",
+        server = ("http://127.0.0.1:1", None),
+    )
+    assert "Did you mean 'general-purpose'?" in out
