@@ -154,6 +154,21 @@ def _plain_structlog_tracebacks():
 
 
 @pytest.fixture(autouse = True)
+def _no_result_budget_from_an_earlier_test():
+    """execute_tool sets the request's result budget on the calling thread and never resets it (the
+    next call sets its own). A test that calls a tool directly with a small budget would otherwise
+    leave it for the next test on the same xdist worker, whose python run then reads 'no context
+    room left'."""
+    import sys
+
+    tools = sys.modules.get("core.inference.tools")
+    if tools is not None:
+        tools._REQUEST_RESULT_BUDGET.set(None)
+        tools._REQUEST_CONTEXT_TOKENS.set(tools._UNSET_CONTEXT_TOKENS)
+    yield
+
+
+@pytest.fixture(autouse = True)
 def _no_vae_structural_verdict_cache(monkeypatch):
     """Structural VAE fusion verdicts persist under Studio's cache root; tests must not read or write the real one
     (the cache tests turn it on against a temp dir)."""

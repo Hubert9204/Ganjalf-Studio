@@ -110,9 +110,11 @@ def test_an_answer_repeating_itself_is_cut_and_the_model_asked_once(monkeypatch)
         "**Risultato finale**: Nessun errore di sintassi trovato nel file `script.js`. "
         "Tuttavia, per completezza, verifico se ci sono problemi con i log `console` o parentesi non chiuse. "
     )
+    read = [h._tool_call_sse("read_file", {"path": "script.js"}, "c1"), h._done()]
     looping = [h._sse({"content": paragraph}) for _ in range(40)] + [h._done()]
-    streams = [looping, [h._sse({"content": "Nessun errore: script.js è a posto."}), h._done()]]
-    backend, payloads = h._backend_and_payloads(monkeypatch, streams)
+    final = [h._sse({"content": "Nessun errore: script.js è a posto."}), h._done()]
+    backend, payloads = h._backend_and_payloads(monkeypatch, [read, looping, final])
+    h._record_tool_calls(monkeypatch, "1\tconsole.log('ok');")
     events = h._run_tool_loop(
         backend,
         [{"role": "user", "content": "verifica script.js"}],
@@ -120,10 +122,28 @@ def test_an_answer_repeating_itself_is_cut_and_the_model_asked_once(monkeypatch)
         max_tool_iterations = 3,
         max_tokens = 4096,
     )
-    assert len(payloads) == 2
-    sent = payloads[1]["messages"]
+    assert len(payloads) == 3
+    sent = payloads[2]["messages"]
     assert sent[-1]["content"] == thought_loops.answer_loop_message()
     assert sent[-2]["role"] == "assistant" and sent[-2]["content"].count("Risultato finale") == 1
     assert any(
         e.get("type") == "status" and "repeating itself" in str(e.get("text")) for e in events
     )
+
+
+def test_a_first_reply_that_echoes_itself_is_kept_as_cut(monkeypatch):
+    """No tool ran yet: the cut reply is the answer, with no extra pass (upstream's echo rule)."""
+    sys.path.insert(0, os.path.dirname(__file__))
+    import test_llama_cpp_tool_loop as h
+
+    paragraph = "The user wants to see the HTML inline, so I will show the file now. "
+    looping = [h._sse({"content": paragraph}) for _ in range(40)] + [h._done()]
+    backend, payloads = h._backend_and_payloads(monkeypatch, [looping])
+    h._run_tool_loop(
+        backend,
+        [{"role": "user", "content": "show it"}],
+        [{"type": "function", "function": {"name": "read_file"}}],
+        max_tool_iterations = 3,
+        max_tokens = 4096,
+    )
+    assert len(payloads) == 1

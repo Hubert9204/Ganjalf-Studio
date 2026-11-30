@@ -42856,9 +42856,12 @@ class LlamaCppBackend:
                         _intent_text = _visible_answer if _visible_answer else _stripped
 
                         # ── Ganjalf: an answer that went in circles, once per response ──
+                        # Only mid-work (after a tool round): a first reply that echoes itself is
+                        # kept as cut, not continued (test_truncated_answer_continuation).
                         if (
                             _answer_loop_cut
                             and not tool_calls_acc
+                            and _tool_iters_done > 0
                             and _answer_loop_nudges < _thought_loops.MAX_ANSWER_LOOP_NUDGES
                         ):
                             _answer_loop_nudges += 1

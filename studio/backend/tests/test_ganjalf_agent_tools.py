@@ -584,7 +584,8 @@ def test_agent_commands_run_below_the_desktop(project, monkeypatch):
     if _sys.platform == "win32":
         pytest.skip("POSIX niceness")
     base = os.nice(0)
-    out = run("terminal", {"command": "sleep 0.5; nice"})
+    # The group is reniced just after it starts: wait long enough on a loaded CI runner.
+    out = run("terminal", {"command": "sleep 2; nice"})
     assert out.strip().splitlines()[-1].strip() == str(min(19, max(base, 10)))
     monkeypatch.setenv("GANJALF_TOOL_NICE", "0")
     out = run("terminal", {"command": "sleep 0.5; nice"})
