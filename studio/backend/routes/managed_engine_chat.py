@@ -459,6 +459,12 @@ async def managed_tool_chat(
                     message = choice.get("message") if isinstance(choice, dict) else None
                     if continuing and isinstance(message, dict):
                         fold_reasoning_into_answer(message)
+                    if payload.parallel_tool_calls is False and isinstance(message, dict):
+                        # Ganjalf: SGLang can return several calls even with
+                        # parallel_tool_calls false; the client asked for one.
+                        calls = message.get("tool_calls")
+                        if isinstance(calls, list) and len(calls) > 1:
+                            message["tool_calls"] = calls[:1]
                     if isinstance(message, dict) and "reasoning" in message:
                         reasoning = message.pop("reasoning")
                         if reasoning and not message.get("reasoning_content"):
@@ -495,6 +501,11 @@ async def managed_tool_chat(
                     and api._is_openai_usage_only_sse(line)
                 ):
                     continue
+                if payload.parallel_tool_calls is False and not tools:
+                    # Ganjalf: the same cap on a streamed reply (SGLang ignores the flag).
+                    line = api._normalize_openai_passthrough_sse_line(
+                        line, cap_parallel_tool_calls = True
+                    )
                 yield _with_model(line, public)
             # The loop can end without opening the turn a withheld call promised; flush the owed terminal chunk.
             owed = stripper.owed_terminal_chunk()

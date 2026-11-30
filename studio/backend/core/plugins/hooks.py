@@ -285,7 +285,7 @@ def _run_one(
         return
     data = _parse(stdout)
     if data is None:
-        if stdout and event in ("UserPromptSubmit", "SessionStart"):
+        if stdout and event in ("UserPromptSubmit", "SessionStart", "PreCompact"):
             outcome.context.append(f"[{plugin}] {stdout}")
         return
     specific = (
@@ -502,6 +502,26 @@ def pre_compact(session_id: Optional[str], trigger: str = "auto") -> None:
         cwd = workdir_for(session_id),
         tool_names = (trigger,),
     )
+
+
+def pre_compact_instructions(
+    session_id: Optional[str],
+    trigger: str = "auto",
+    focus: str = "",
+) -> tuple[str, bool]:
+    """Ganjalf: PreCompact before a summarising compaction, waited for. What the hooks print
+    (plain text or additionalContext) is added to the summary's instructions; a block (exit 2 or
+    {"decision": "block"}) skips an automatic summary, so the oldest turns are evicted instead."""
+    if not has_hooks("PreCompact"):
+        return "", False
+    outcome = run_event(
+        "PreCompact",
+        {"session_id": session_id or "", "trigger": trigger, "custom_instructions": focus or ""},
+        cwd = workdir_for(session_id),
+        tool_names = (trigger,),
+    )
+    text = "\n".join(line.split("] ", 1)[-1] for line in outcome.context)
+    return text, outcome.blocked
 
 
 def notification(session_id: Optional[str], message: str, kind: str) -> None:

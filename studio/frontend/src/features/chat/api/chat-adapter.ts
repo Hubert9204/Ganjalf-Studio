@@ -333,7 +333,10 @@ import {
 import { reconcileTensorSplit } from "@/hooks/gpu-tensor-split";
 import { ensureGpuDeviceCache } from "@/hooks/use-gpu-info";
 import { useExternalProvidersStore } from "../stores/external-providers-store";
-import { takeThreadCompactionRequest } from "../stores/compact-request-store";
+import {
+  peekThreadCompactionFocus,
+  takeThreadCompactionRequest,
+} from "../stores/compact-request-store";
 import {
   shouldPreserveFullOutput,
   toolOutputKey,
@@ -5816,6 +5819,7 @@ export function createOpenAIStreamAdapter(
       const isNpuForCompaction = isNpuModelId(params.checkpoint);
       const isCloudForCompaction = isExternalModelId(params.checkpoint);
       // Taken once, so a retried request still carries it and the next turn does not.
+      const compactFocusText = peekThreadCompactionFocus(resolvedThreadId);
       const compactNow =
         takeThreadCompactionRequest(resolvedThreadId) &&
         (isGgufForCompaction || isMlxForCompaction || isNpuForCompaction ||
@@ -7118,6 +7122,7 @@ export function createOpenAIStreamAdapter(
                 ),
                 compactNow,
               }),
+              ...(compactNow && compactFocusText ? { compact_focus: compactFocusText } : {}),
               // On every external request: OpenRouter's cache routing, and the prompt date unless Claude caches.
               ...(resolvedThreadId ? { thread_id: resolvedThreadId } : {}),
               ...(openaiCodeExecContainerId
@@ -7183,6 +7188,7 @@ export function createOpenAIStreamAdapter(
               autoCompactEnabled: runtime.autoCompactEnabled,
               compactNow,
             }),
+            ...(compactNow && compactFocusText ? { compact_focus: compactFocusText } : {}),
             temperature: params.temperature,
             top_p: params.topP,
             max_tokens: params.maxTokens,

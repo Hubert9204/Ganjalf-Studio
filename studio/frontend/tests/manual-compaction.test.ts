@@ -30,7 +30,9 @@ import {
   type ContextTruncation,
 } from "../src/features/chat/utils/context-truncation.ts";
 import {
+  compactFocus,
   isCompactCommand,
+  peekThreadCompactionFocus,
   requestThreadCompaction,
   takeThreadCompactionRequest,
 } from "../src/features/chat/stores/compact-request-store.ts";
@@ -47,11 +49,18 @@ const fit = (
   ...extra,
 });
 
-test("/compact is the command typed alone, in any case", () => {
+test("/compact is the command, alone or with what the summary must keep (Ganjalf)", () => {
   assert.equal(isCompactCommand("/compact"), true);
   assert.equal(isCompactCommand("  /COMPACT \n"), true);
-  assert.equal(isCompactCommand("/compact the chat please"), false);
+  assert.equal(isCompactCommand("/compact the API design and the open bugs"), true);
+  assert.equal(compactFocus("/compact the API design and the open bugs"), "the API design and the open bugs");
+  assert.equal(compactFocus("/compact"), "");
+  assert.equal(isCompactCommand("/compacting"), false);
   assert.equal(isCompactCommand("compact"), false);
+  requestThreadCompaction("tf", "the API design");
+  assert.equal(peekThreadCompactionFocus("tf"), "the API design");
+  assert.equal(takeThreadCompactionRequest("tf"), true);
+  assert.equal(peekThreadCompactionFocus("tf"), "");
 });
 
 test("a compaction request applies to the thread's next request only", () => {
@@ -184,7 +193,7 @@ test("the composer reads /compact before any send path, and only for GGUF or MLX
   const command = submit.indexOf("isCompactCommand(composerText)");
   assert.ok(command > 0);
   assert.ok(command < submit.indexOf("if (disabled || shouldBlockSend())"));
-  assert.match(submit, /requestThreadCompaction\(referenceThreadId\)/);
+  assert.match(submit, /requestThreadCompaction\(referenceThreadId, compactFocus\(composerText\)\)/);
   assert.match(submit, /resumesThought\(\{/);
   assert.match(submit, /!runtime\.supportsTools \|\|/);
   assert.match(submit, /runtime\.incognito \|\| isThreadIncognito\(referenceThreadId\)/);
@@ -601,7 +610,7 @@ test("a queued compaction reads as queued, can be cancelled, and is announced", 
   assert.match(thread, /\(\{ thread, message \}\) => message\.isLast && !thread\.isRunning,/);
   assert.doesNotMatch(thread, /message\.isLast && message\.role === "assistant",\s*\);\s*const cloud/);
   assert.match(thread, /\{requested && idle\n/);
-  assert.match(thread, /!previous\.requested\[threadId\] &&\s*!aui\.thread\(\)\.getState\(\)\.isRunning/);
+  assert.match(thread, /previous\.requested\[threadId\] === undefined &&\s*!aui\.thread\(\)\.getState\(\)\.isRunning/);
   assert.match(thread, /<PendingCompactionStatus threadId=\{threadId\} \/>/);
 });
 

@@ -326,7 +326,7 @@ test("/compact clears a /context report, whose numbers the reset makes stale", (
   const thread = readSrc("components/assistant-ui/thread.tsx");
   assert.match(
     thread,
-    /requestThreadCompaction\(referenceThreadId\);[\s\S]{0,200}useContextReportStore\.getState\(\)\.dismissContext\(\);/,
+    /requestThreadCompaction\(referenceThreadId, compactFocus\(composerText\)\);[\s\S]{0,200}useContextReportStore\.getState\(\)\.dismissContext\(\);/,
   );
 });
 

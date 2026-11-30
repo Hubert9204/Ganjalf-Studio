@@ -30849,7 +30849,9 @@ def _plan_external_compaction(
     cut_off = force != "manual" and cloud_compaction.summary_was_cut_off(
         thread_id, payload.external_model or payload.model
     )
-    if summarise and (force or over) and cut_off:
+    # Ganjalf anti-thrash: automatic summaries that come back every turn stop for a while.
+    thrashing = force != "manual" and cloud_compaction.summarising_thrashes(thread_id)
+    if summarise and (force or over) and (cut_off or thrashing):
         plan.summary_failed = True
     elif summarise and (force or over):
         tail_tokens = 0 if force else cloud_compaction.tail_token_budget(plan.budget)
@@ -30916,6 +30918,19 @@ async def _finish_external_compaction(
             else None,
         )
         summary = plan.summary
+        # Ganjalf: `/compact <focus>` and PreCompact hooks shape the summary.
+        _focus = getattr(payload, "compact_focus", None)
+        _hook_text, _hook_blocked = "", False
+        try:
+            from core.plugins import hooks as _plugin_hooks
+            _hook_text, _hook_blocked = await asyncio.to_thread(
+                _plugin_hooks.pre_compact_instructions,
+                str(payload.thread_id) if payload.thread_id else None,
+                "manual" if plan.force == "manual" else "auto",
+                _focus or "",
+            )
+        except Exception:  # noqa: BLE001 -- a hook must never break compaction
+            _hook_text, _hook_blocked = "", False
 
         async def _summarise(request: list[dict], limit: int, first_line_timeout: float) -> str:
             return await cloud_compaction.collect_summary(
@@ -30940,8 +30955,12 @@ async def _finish_external_compaction(
             )
 
         try:
+            if _hook_blocked and plan.force != "manual":
+                raise cloud_compaction.SummaryFailed("a PreCompact hook blocked the summary")
             for index, chunk in enumerate(chunks):
-                request = cloud_compaction.summary_request_messages(summary, chunk)
+                request = cloud_compaction.summary_request_messages(
+                    summary, chunk, focus = _focus, extra_instructions = _hook_text
+                )
                 request_tokens = sum(
                     estimate_message_tokens_without_unpriced_media(m) for m in request
                 )

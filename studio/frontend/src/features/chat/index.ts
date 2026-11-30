@@ -184,6 +184,7 @@ export {
 } from "./utils/rewind";
 export { isSkillsCommand } from "./utils/skills-command";
 export {
+  compactFocus,
   isCompactCommand,
   requestThreadCompaction,
   useCompactRequestStore,

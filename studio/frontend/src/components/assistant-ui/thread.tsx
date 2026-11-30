@@ -136,6 +136,7 @@ import {
   type ContextTruncation,
   attachmentsPastedText,
   hasPendingPromptQueueStart,
+  compactFocus,
   isCompactCommand,
   isThreadIncognito,
   requestThreadCompaction,
@@ -1940,7 +1941,7 @@ const ThreadMessage: FC = () => {
 const PendingCompactionRule: FC = () => {
   const threadId = useChatRuntimeStore((s) => s.activeThreadId);
   const pending = useCompactRequestStore((s) =>
-    threadId === null ? false : s.requested[threadId] === true,
+    threadId === null ? false : s.requested[threadId] !== undefined,
   );
   // Any role: a reply can fail. Hidden mid-run, when the request is already taken.
   const anchored = useAuiState(
@@ -1962,7 +1963,7 @@ const PendingCompactionRule: FC = () => {
 const PendingCompactionStatus: FC<{ threadId: string | null }> = ({ threadId }) => {
   const scrollToBottom = useScrollThreadToBottom();
   const requested = useCompactRequestStore((s) =>
-    threadId === null ? false : s.requested[threadId] === true,
+    threadId === null ? false : s.requested[threadId] !== undefined,
   );
   // Mirrors PendingCompactionRule's visibility.
   const idle = useAuiState(({ thread }) => !thread.isRunning && thread.messages.length > 0);
@@ -1972,8 +1973,8 @@ const PendingCompactionStatus: FC<{ threadId: string | null }> = ({ threadId }) 
     if (threadId === null) return;
     return useCompactRequestStore.subscribe((state, previous) => {
       if (
-        state.requested[threadId] &&
-        !previous.requested[threadId] &&
+        state.requested[threadId] !== undefined &&
+        previous.requested[threadId] === undefined &&
         !aui.thread().getState().isRunning
       ) {
         scrollToBottom();
@@ -5987,7 +5988,7 @@ const Composer: FC<{
           toast.info("/compact works with GGUF, MLX and NPU models that support tools");
           return;
         }
-        requestThreadCompaction(referenceThreadId);
+        requestThreadCompaction(referenceThreadId, compactFocus(composerText));
         useContextReportStore.getState().dismissContext();
         clearStoredDraft();
         aui.composer().setText("");

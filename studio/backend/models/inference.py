@@ -3515,6 +3515,14 @@ class ChatCompletionRequest(BaseModel):
             "API 422 on the request. No-op on every other provider."
         ),
     )
+    compact_focus: Optional[str] = Field(
+        None,
+        max_length = 2000,
+        description = (
+            "[x-unsloth] Ganjalf: with compact_context, what the summary must keep in full "
+            "(`/compact <focus>`); PreCompact hooks see it as custom_instructions."
+        ),
+    )
     compaction_threshold: Optional[int] = Field(
         None,
         ge = 1,
