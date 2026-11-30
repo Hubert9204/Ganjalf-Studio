@@ -789,3 +789,84 @@ def test_a_silent_sub_agent_is_asked_for_its_report(studio, tmp_path, monkeypatc
         {"agent": "explore", "task": "x"}, session_id = "s", server = ("http://127.0.0.1:1", None)
     )
     assert "Looked at Game.ts only." in report
+
+
+def test_a_sub_agent_that_never_stops_is_warned_and_still_reports(studio, tmp_path, monkeypatch):
+    """Qwen3-Coder-Next kept calling tools for all 25 rounds: it is told the rounds left, and the
+    last round has no tools, so the work comes back as a report instead of nothing."""
+    from core.inference import tools
+
+    seen = []
+
+    def fake_post(
+        base_url,
+        headers,
+        payload,
+        timeout,
+        cancel_event = None,
+    ):
+        seen.append(payload)
+        if "tools" not in payload:
+            return {"content": "Read 23 files; the bug is in core.js:491.", "tool_calls": []}
+        call = {
+            "id": f"c{len(seen)}",
+            "function": {"name": "glob", "arguments": '{"pattern": "*.js"}'},
+        }
+        return {"content": "", "tool_calls": [call]}
+
+    monkeypatch.setattr(plugin_agents, "_post", fake_post)
+    monkeypatch.setattr(tools, "execute_tool", lambda name, arguments, **kwargs: "core.js")
+    monkeypatch.setattr(tools, "_get_workdir", lambda *a, **k: str(tmp_path))
+    report = plugin_agents.run_agent(
+        {"agent": "explore", "task": "Find the bug"},
+        session_id = "s",
+        server = ("http://127.0.0.1:1", None),
+    )
+    assert len(seen) == plugin_agents.MAX_ROUNDS
+    assert (
+        "tools" not in seen[-1] and seen[-1]["messages"][-1]["content"] == plugin_agents.REPORT_NOW
+    )
+    assert report.startswith(
+        "Agent explore finished (24 tool calls; it reached the 25 rounds limit"
+    )
+    assert "the bug is in core.js:491" in report
+    notes = [
+        m["content"].split("\n\n", 1)[1]
+        for m in seen[-1]["messages"]
+        if m.get("role") == "tool" and "\n\n[" in m["content"]
+    ]
+    assert notes == [
+        plugin_agents.wrap_up_note(2).strip(),
+        plugin_agents.wrap_up_note(1).strip(),
+        plugin_agents.wrap_up_note(0).strip(),
+    ]
+
+    # Not even then: the last results it saw stand in.
+    monkeypatch.setattr(
+        plugin_agents,
+        "_post",
+        lambda base_url, headers, payload, timeout, cancel_event = None: (
+            {"content": "", "tool_calls": []}
+            if "tools" not in payload
+            else {
+                "content": "",
+                "tool_calls": [{"id": "c", "function": {"name": "glob", "arguments": "{}"}}],
+            }
+        ),
+    )
+    report = plugin_agents.run_agent(
+        {"agent": "explore", "task": "x"}, session_id = "s", server = ("http://127.0.0.1:1", None)
+    )
+    assert "(No report; the last results it saw:)" in report and "core.js" in report
+
+
+def test_sub_agents_use_the_loaded_models_sampling():
+    assert plugin_agents.agent_sampling(None) == {"temperature": 0.6, "top_p": 0.95, "top_k": 20}
+    coder = plugin_agents.agent_sampling("unsloth/Qwen3-Coder-Next-GGUF")
+    assert (coder["temperature"], coder["top_p"], coder["top_k"], coder["min_p"]) == (
+        1.0,
+        0.95,
+        40,
+        0.01,
+    )
+    assert "repeat_penalty" not in coder

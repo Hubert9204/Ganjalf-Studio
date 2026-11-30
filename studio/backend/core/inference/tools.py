@@ -10111,6 +10111,36 @@ def _is_secret_env_value(value: str) -> bool:
     return _URL_USERINFO_RE.search(value) is not None or _SECRET_VALUE_RE.search(value) is not None
 
 
+def _display_access(env: dict[str, str]) -> None:
+    """Ganjalf: with Full access the agent can start and look at the GUI app it built (SunLoops'
+    AppImage). XAUTHORITY was dropped as a secret (its name holds "AUTH") and HOME moved to the
+    workdir, so every X11 client failed with "Authorization required" and the model blamed the
+    app. The cookie only lets it open windows on the user's own display; GANJALF_AGENT_DISPLAY=0
+    keeps the old behaviour."""
+    if sys.platform != "linux" or os.environ.get("GANJALF_AGENT_DISPLAY", "1").strip() == "0":
+        return
+    if not env.get("DISPLAY") and os.path.exists("/tmp/.X11-unix/X0"):
+        env["DISPLAY"] = ":0"
+    if not env.get("DISPLAY") and not env.get("WAYLAND_DISPLAY"):
+        return
+    cookie = os.environ.get("XAUTHORITY", "")
+    if not cookie or not os.path.isfile(cookie):
+        runtime = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+        candidates = [os.path.join(os.path.expanduser("~"), ".Xauthority")]
+        try:
+            # KDE (xauth_*) and GNOME (.mutter-Xwaylandauth.*) keep XWayland's cookie here.
+            candidates += sorted(
+                os.path.join(runtime, name)
+                for name in os.listdir(runtime)
+                if name.startswith(("xauth_", ".mutter-Xwaylandauth."))
+            )
+        except OSError:
+            pass
+        cookie = next((path for path in candidates if os.path.isfile(path)), "")
+    if cookie:
+        env["XAUTHORITY"] = cookie
+
+
 def _build_bypass_env(workdir: str) -> dict[str, str]:
     """Bypass env: host minus credential vars, HOME at workdir; not enough alone, since a same-UID child reads parent env via procfs, so callers must also harden."""
     env = {
@@ -10146,6 +10176,7 @@ def _build_bypass_env(workdir: str) -> dict[str, str]:
     ):
         env.setdefault(_quiet_key, _quiet_value)
     env["PYTHONUNBUFFERED"] = "1"
+    _display_access(env)
     return env
 
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import sys
 import threading
 import time
 
@@ -604,3 +605,30 @@ def test_a_command_is_stopped_before_the_machine_runs_out_of_memory(project, mon
     monkeypatch.delenv("GANJALF_MIN_FREE_MEMORY_PCT")
     assert tools._low_memory_floor_bytes(total) == int(total * 0.06)
     assert tools._low_memory_floor_bytes(8 * 1024**3) == 1024**3  # at least 1 GiB
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason = "X11 display access is a Linux matter")
+def test_full_access_commands_can_open_windows_on_the_users_display(tmp_path, monkeypatch):
+    """SunLoops: XAUTHORITY was dropped as a 'secret', every X11 client got 'Authorization
+    required', and each model blamed the app it had just built."""
+    cookie = tmp_path / "xauth_AbCd"
+    cookie.write_bytes(b"cookie")
+    monkeypatch.setenv("DISPLAY", ":0")
+    monkeypatch.setenv("XAUTHORITY", str(cookie))
+    env = tools._build_bypass_env(str(tmp_path / "work"))
+    assert env["XAUTHORITY"] == str(cookie) and env["DISPLAY"] == ":0"
+
+    # No XAUTHORITY in Studio's own environment: KDE's XWayland cookie in the runtime dir.
+    monkeypatch.delenv("XAUTHORITY")
+    monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
+    monkeypatch.setenv("HOME", str(tmp_path / "nohome"))
+    assert tools._build_bypass_env(str(tmp_path / "work"))["XAUTHORITY"] == str(cookie)
+
+    # Switched off, or no display at all: nothing is added.
+    monkeypatch.setenv("GANJALF_AGENT_DISPLAY", "0")
+    assert "XAUTHORITY" not in tools._build_bypass_env(str(tmp_path / "work"))
+    monkeypatch.delenv("GANJALF_AGENT_DISPLAY")
+    monkeypatch.delenv("DISPLAY")
+    monkeypatch.delenv("WAYLAND_DISPLAY", raising = False)
+    monkeypatch.setattr(tools.os.path, "exists", lambda path: False)
+    assert "XAUTHORITY" not in tools._build_bypass_env(str(tmp_path / "work"))

@@ -23,6 +23,10 @@ logger = logging.getLogger(__name__)
 
 RUN_AGENT = "run_agent"
 MAX_ROUNDS = 25
+# Ganjalf: a model that never stops exploring (Qwen3-Coder-Next did it 35 times in the tests) is
+# told how many rounds it has left, and its last round has no tools, so a report always comes back.
+WRAP_UP_ROUNDS = 3
+_SAMPLING_DEFAULTS = {"temperature": 0.6, "top_p": 0.95, "top_k": 20}
 MAX_SECONDS = 20 * 60
 MAX_TOKENS_PER_TURN = 4096
 SUBAGENT_THINKING_BUDGET = 2048
@@ -371,6 +375,7 @@ def run_agent(
         from .manager import expand
         body = expand(body, agent["plugin"]) if "${" in body else body
 
+    model_name = None
     if server is None:
         try:
             from routes.inference import get_llama_cpp_backend
@@ -380,6 +385,7 @@ def run_agent(
                 return "Error: run_agent needs a GGUF model loaded in llama.cpp; none is loaded."
             server = (backend.base_url, backend._auth_headers)
             context_tokens = getattr(backend, "context_length", None)
+            model_name = getattr(backend, "active_model_name", None)
         except Exception as exc:
             return f"Error: run_agent needs a GGUF model running in llama.cpp ({exc})."
     else:
@@ -401,22 +407,28 @@ def run_agent(
     ]
     started = time.monotonic()
     steps: list[str] = []
+    sampling = agent_sampling(model_name)
     for round_number in range(MAX_ROUNDS):
         if cancel_event is not None and cancel_event.is_set():
             return "Error: run_agent was cancelled."
-        if time.monotonic() - started > MAX_SECONDS:
-            return _report(
-                agent, steps, "", f"stopped after {MAX_SECONDS // 60} minutes without finishing"
-            )
         trim_history(messages, budget)
         payload: dict = {
             "model": "ganjalf",
             "messages": messages,
             "max_tokens": MAX_TOKENS_PER_TURN,
-            "temperature": 0.6,
-            "top_p": 0.95,
-            "top_k": 20,
+            **sampling,
         }
+        out_of_time = time.monotonic() - started > MAX_SECONDS
+        if out_of_time or round_number == MAX_ROUNDS - 1:
+            # The last round (or the time limit): no more tools, the report now.
+            try:
+                content = _ask_for_report(base_url, headers, payload, messages, {}, cancel_event)
+            except _Stopped:
+                return "Error: run_agent was cancelled."
+            if not content:
+                content = _last_results(messages)
+            limit = f"{MAX_SECONDS // 60} minutes" if out_of_time else f"{MAX_ROUNDS} rounds"
+            return _report(agent, steps, content, None, limit = limit)
         if tools:
             payload["tools"] = llama_grammar_tools(tools)
             payload["tool_choice"] = "auto"
@@ -473,7 +485,56 @@ def run_agent(
                     "content": text,
                 }
             )
-    return _report(agent, steps, "", f"stopped after {MAX_ROUNDS} rounds without a final report")
+        left = MAX_ROUNDS - round_number - 2  # rounds that may still call tools
+        if 0 <= left <= WRAP_UP_ROUNDS - 1 and messages[-1].get("role") == "tool":
+            messages[-1] = {**messages[-1], "content": messages[-1]["content"] + wrap_up_note(left)}
+    return _report(agent, steps, _last_results(messages), None, limit = f"{MAX_ROUNDS} rounds")
+
+
+def wrap_up_note(left: int) -> str:
+    if left <= 0:
+        return "\n\n[No tool calls left: your next reply is your report.]"
+    rounds = "round" if left == 1 else "rounds"
+    return (
+        f"\n\n[{left} more {rounds} with tools, then you must report: finish what you are "
+        "checking, do not start anything new.]"
+    )
+
+
+def agent_sampling(model_name: Optional[str]) -> dict:
+    """The loaded model's recommended sampling (Qwen3-Coder-Next wants 1.0/0.95/40), in
+    llama-server's names; the old fixed values when nothing is known."""
+    if not model_name:
+        return dict(_SAMPLING_DEFAULTS)
+    try:
+        from utils.inference.inference_config import (
+            SAMPLING_FIELD_NAMES,
+            resolve_effective_sampling,
+        )
+        effective = resolve_effective_sampling(
+            model_name, {field: None for field in SAMPLING_FIELD_NAMES}, agentic = True
+        )
+    except Exception:  # noqa: BLE001 - a lookup problem keeps the old values
+        return dict(_SAMPLING_DEFAULTS)
+    out = {}
+    for field, value in effective.items():
+        if value is None:
+            continue
+        if field == "repetition_penalty":
+            if float(value) != 1.0:
+                out["repeat_penalty"] = value
+            continue
+        out[field] = value
+    return out or dict(_SAMPLING_DEFAULTS)
+
+
+def _last_results(messages: list[dict], keep: int = 2) -> str:
+    """No report at all: the last results it saw stand in, so the work is not lost."""
+    results = [str(m.get("content") or "") for m in messages if m.get("role") == "tool"][-keep:]
+    if not results:
+        return ""
+    joined = "\n\n---\n\n".join(results)
+    return "(No report; the last results it saw:)\n" + joined[-MAX_REPORT_CHARS // 2 :]
 
 
 REPORT_NOW = (
@@ -590,8 +651,16 @@ def _subagent_stop(session_id: Optional[str], task: dict, report: str) -> None:
         pass
 
 
-def _report(agent: dict, steps: list[str], text: str, problem: Optional[str]) -> str:
+def _report(
+    agent: dict,
+    steps: list[str],
+    text: str,
+    problem: Optional[str],
+    limit: Optional[str] = None,
+) -> str:
     used = f"{len(steps)} tool call{'s' if len(steps) != 1 else ''}"
+    if limit:
+        used += f"; it reached the {limit} limit, so the report may be partial"
     head = (
         f"Agent {agent['id']} finished ({used})."
         if not problem

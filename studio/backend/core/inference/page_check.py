@@ -6,7 +6,7 @@
 The chat's browser panel only runs while the chat is on screen, and a model that wrote a web page
 or a browser game otherwise has no way to see it run. This opens the page off screen (a virtual
 display: no window, no desktop), lets its scripts run, optionally presses keys, and returns the
-uncaught errors, console errors, failed requests, the visible text and a screenshot.
+uncaught errors, console errors and output, failed requests, the visible text and a screenshot.
 
 Workspace files are served from a made-up origin through Playwright's request routing, so ES
 modules, import maps and fetch() of sibling files work as on a web server, and no port is opened.
@@ -45,6 +45,10 @@ MAX_EVALUATED_CHARS = 1500
 MAX_REPORTS = 25
 MAX_REPORT_CHARS = 400
 MAX_TEXT_CHARS = 2_000
+# Ganjalf: a model with no vision debugs with console.log, so the page's console comes back too
+# (the last lines, in order); before, only console.error did, and the model added logs it never saw.
+MAX_CONSOLE_LINES = 30
+MAX_CONSOLE_CHARS = 2_000
 MAX_SERVED_BYTES = 64 * 1024 * 1024
 _AVAILABILITY_TTL_S = 300.0
 
@@ -74,6 +78,7 @@ CHECK_PAGE_TOOL = {
         "description": (
             "Run a web page in a headless browser on the server and see what it did: uncaught "
             "JavaScript errors with the functions and files they came from, console errors, "
+            "the last console.log/info/warn lines (log what you need to check), "
             "failed requests, the visible text, the screenshot's colours in numbers, and the "
             "screenshot itself if you can read images. Use it after writing or changing an HTML page or browser game, before "
             "you say it works. Takes a file in the working directory (served as from a web "
@@ -440,6 +445,7 @@ def _run(
     errors: list[str] = []
     requests: list[str] = []
     notes: list[str] = []
+    console: list[str] = []
     resolved: dict[str, Optional[str]] = {}
     # A built page in a subfolder (Vite/webpack dist/index.html) asks for /assets/... from its own
     # folder: root-absolute paths that miss the working directory are tried there too.
@@ -525,7 +531,11 @@ def _run(
             )
 
             def on_console(message) -> None:
-                if message.type != "error":
+                if message.type not in ("error", "assert"):
+                    if message.type in ("log", "info", "warning", "debug", "trace"):
+                        kind = "warn" if message.type == "warning" else message.type
+                        console.append(_clip(f"{kind}: {message.text}", 300))
+                        del console[:-MAX_CONSOLE_LINES]
                     return
                 location = message.location or {}
                 where = ""
@@ -603,6 +613,7 @@ def _run(
                 "pressed": pressed,
                 "canvases": canvases if isinstance(canvases, list) else [],
                 "evaluated": evaluated,
+                "console": list(console),
                 "png": png,
             }
         finally:
@@ -689,6 +700,20 @@ def _format(outcome: dict, wait_s: float) -> str:
     if outcome.get("requests"):
         lines.append("Failed or blocked requests:")
         lines.extend(f"- {line}" for line in outcome["requests"])
+    console = outcome.get("console") or []
+    if console:
+        shown, size = [], 0
+        for line in reversed(console):
+            size += len(line) + 3
+            if size > MAX_CONSOLE_CHARS:
+                break
+            shown.append(line)
+        shown.reverse()
+        cut = len(console) - len(shown)
+        lines.append(
+            f"Console output ({len(console)} lines{f', the first {cut} cut' if cut else ''}):"
+        )
+        lines.extend(f"- {line}" for line in shown)
     if outcome.get("evaluated") is not None:
         lines.append(f"evaluate: {outcome['evaluated']}")
     canvases = outcome.get("canvases") or []

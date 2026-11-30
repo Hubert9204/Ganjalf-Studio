@@ -129,6 +129,27 @@ def test_report_fences_the_page_and_flags_a_blank_screen():
     assert json.loads(images)[0]["mimeType"] == "image/png"
 
 
+def test_console_output_comes_back_last_lines_first_cut():
+    text = page_check._format(
+        {
+            "url": "http://workspace.ganjalf/index.html",
+            "title": "Bella",
+            "text": "ok",
+            "errors": [],
+            "requests": [],
+            "notes": [],
+            "console": [f"log: line {n} " + "x" * 90 for n in range(40)],
+            "png": b"",
+        },
+        1.0,
+    )
+    fence_end = text.index("</untrusted_web_content>")
+    assert text.index("Console output (40 lines, the first") < fence_end
+    assert "- log: line 39 " in text and "- log: line 0 " not in text
+    shown = [line for line in text.splitlines() if line.startswith("- log: line")]
+    assert sum(len(line) + 1 for line in shown) <= page_check.MAX_CONSOLE_CHARS + 40
+
+
 @pytest.mark.skipif(
     os.environ.get("GANJALF_PAGE_CHECK_LIVE") != "1"
     or not page_check.check_page_available(refresh = True),
@@ -199,3 +220,25 @@ def test_live_built_page_in_dist_and_unbuilt_source(tmp_path):
         SENTINEL, 1
     )[0]
     assert "needs its bundler" in head and "dist/index.html" in head
+
+
+@pytest.mark.skipif(
+    os.environ.get("GANJALF_PAGE_CHECK_LIVE") != "1"
+    or not page_check.check_page_available(refresh = True),
+    reason = "set GANJALF_PAGE_CHECK_LIVE=1 with Playwright and Chromium installed",
+)
+def test_live_console_log_reaches_a_model_without_vision(tmp_path):
+    """try9: the model logged the settings button and checked the page, but saw only 'no errors'."""
+    (tmp_path / "index.html").write_text(
+        "<!doctype html><title>Bella</title><button class=gear>x</button><script>"
+        "const b = document.querySelector('.gear');"
+        "console.log('Pulsante impostazioni trovato:', !!b);"
+        "console.warn('z-index', getComputedStyle(b).zIndex);"
+        "console.info('pronto');</script>"
+    )
+    text = page_check.check_page({"path": "index.html", "wait_seconds": 0.3}, str(tmp_path))
+    head = text.split(SENTINEL, 1)[0]
+    assert "Console output (3 lines):" in head
+    assert "- log: Pulsante impostazioni trovato: true" in head
+    assert "- warn: z-index auto" in head and "- info: pronto" in head
+    assert "JavaScript errors: none." in head
