@@ -275,17 +275,3 @@ def test_decision_and_fingerprint_match_the_unshared_gate(hub):
         shared = evaluate_remote_code_consent_for_targets(["org/model"], trust_remote_code = True)
     assert shared.response_payload() == fresh.response_payload()
     assert shared.fingerprint and shared.fingerprint == fresh.fingerprint
-
-
-def test_only_the_advisory_route_shares_reads():
-    """The load-time gates are authoritative, so they always read the Hub fresh."""
-    route = (_BACKEND / "routes" / "models.py").read_text(encoding = "utf-8")
-    assert "with shared_config_reads():" in route
-    for rel in (
-        "core/inference/worker.py",
-        "core/training/worker.py",
-        "core/export/worker.py",
-        "utils/security/consent.py",
-    ):
-        src = (_BACKEND / rel).read_text(encoding = "utf-8")
-        assert "shared_config_reads" not in src, rel

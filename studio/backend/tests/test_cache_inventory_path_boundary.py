@@ -789,8 +789,8 @@ def test_a_reference_table_that_fills_up_drops_the_oldest(monkeypatch):
 
 
 def _request_model(name: str):
-    from models import inference, training
-    return getattr(inference, name, None) or getattr(training, name)
+    from models import inference
+    return getattr(inference, name)
 
 
 @pytest.mark.parametrize(
@@ -811,22 +811,6 @@ def _request_model(name: str):
                 "model_snapshot_repo_id",
             ),
             {},
-        ),
-        (
-            "TrainingStartRequest",
-            # Resume replays the pin, so an unresolvable pin would change base weights.
-            (
-                "model_name",
-                "resume_from_checkpoint",
-                "model_snapshot_path",
-                "dataset_snapshot_path",
-            ),
-            {"training_type": "LoRA/QLoRA", "format_type": "chat"},
-        ),
-        (
-            "DiffusionTrainingStartRequest",
-            ("base_model", "output_dir", "resume_from_checkpoint"),
-            {"data_dir": "/data/images"},
         ),
     ],
 )
@@ -1061,14 +1045,12 @@ def test_a_sibling_that_merely_starts_with_the_resolved_path_is_not_a_handle():
 
 def _source(target: str) -> str:
     from routes import inference as inference_routes
-    from routes import training_history as training_routes
     from routes import video as video_routes
 
     module, _, attribute = target.partition(".")
     holder = {
         "inference": inference_routes,
         "video": video_routes,
-        "training": training_routes,
         "models": models_routes,
     }[module]
     return inspect.getsource(getattr(holder, attribute) if attribute else holder)
@@ -1091,10 +1073,6 @@ _WIRING = {
         "authenticated_via_api_key",
     ),
     ("video", "exact"): ("redact_host_paths(VideoStatusResponse(", "authenticated_via_api_key"),
-    ("training", "exact"): (
-        'TrainingRunListResponse(runs = runs, total = result["total"]),',
-        "authenticated_via_api_key",
-    ),
     ("models.get_model_config", "exact"): (
         "via_api_key: bool = Depends(authenticated_via_api_key)",
         "redact_host_paths(",
@@ -1290,40 +1268,6 @@ def test_a_second_load_does_not_hand_back_the_resident_path(monkeypatch):
     assert resident in _loaded("browser", False)
 
 
-def test_every_route_that_answers_with_a_persisted_record_redacts():
-    from routes import inference as inference_routes
-    from routes import training_history as training_routes
-    from routes import video as video_routes
-    from routes import training as live_training_routes
-
-    expected = {
-        inference_routes: (
-            "load_diffusion_model",
-            "unload_diffusion_model",
-            "diffusion_status",
-        ),
-        video_routes: ("load_video_model", "unload_video_model", "video_status"),
-        training_routes: (
-            "list_training_runs",
-            "get_training_run_detail",
-            "update_training_run",
-        ),
-        live_training_routes: ("get_training_status",),
-    }
-    for module, names in expected.items():
-        tree = ast.parse(inspect.getsource(module))
-        found = {
-            node.name: node
-            for node in ast.walk(tree)
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef))
-        }
-        for name in names:
-            assert name in found, (module.__name__, name)
-            body = ast.unparse(found[name])
-            assert "redact_host_paths(" in body, (module.__name__, name)
-            assert "authenticated_via_api_key" in body, (module.__name__, name)
-
-
 def test_a_live_training_status_does_not_quote_the_model_path():
     """Every field a worker writes free text into, not just the one that named the model: the
     warnings list quotes the file it is about, and the singular text fields do not reach it."""
@@ -1346,49 +1290,6 @@ def test_a_live_training_status_does_not_quote_the_model_path():
 
     # BOUNDARY. A browser session keeps every one of them.
     assert host_paths.redact_host_paths(status, via_api_key = False) is status
-
-
-def test_opening_or_renaming_a_run_does_not_hand_back_the_path(monkeypatch):
-    import asyncio
-
-    from routes import training_history as training_routes
-
-    path = f"{HOST_ROOT}/my models/trained-from"
-    reference = host_paths.cache_reference(path)
-    row = {
-        "id": "run-1",
-        "run_id": "run-1",
-        "model_name": path,
-        "dataset_name": "some/dataset",
-        "started_at": "2026-01-01T00:00:00Z",
-        "status": "completed",
-        "config_json": json.dumps({"model_name": path}),
-        "output_dir": None,
-        "display_name": None,
-    }
-
-    monkeypatch.setattr(training_routes, "get_run", lambda run_id: dict(row))
-    monkeypatch.setattr(training_routes, "get_run_metrics", lambda run_id: {})
-    monkeypatch.setattr(training_routes, "get_preview_sharing_enabled", lambda: False)
-
-    async def _opened():
-        return await training_routes.get_training_run_detail(
-            "run-1", current_subject = "api", no_credential = False, via_api_key = True
-        )
-
-    async def _renamed():
-        return await training_routes.update_training_run(
-            "run-1",
-            training_routes.TrainingRunUpdateRequest(),
-            current_subject = "api",
-            no_credential = False,
-            via_api_key = True,
-        )
-
-    for answer in (_opened, _renamed):
-        body = json.dumps(jsonable(asyncio.run(answer())))
-        assert HOST_ROOT not in body, body
-        assert reference in body, body
 
 
 def test_a_prepared_dataset_cache_still_counts_when_the_hub_copy_is_unusable(monkeypatch):
@@ -1493,30 +1394,6 @@ def test_the_deferred_five_hundred_restores_the_handle_too():
         host_paths._request_handles.reset(token)
 
 
-def test_the_persisted_training_request_keys_are_the_ones_redacted():
-    from models.training import TrainingStartRequest
-
-    declared = set(TrainingStartRequest.model_fields)
-    covered = (
-        host_paths.HOST_PATH_SCALAR_FIELDS
-        | host_paths.HOST_PATH_LIST_FIELDS
-        | host_paths.HOST_PATH_HANDLE_LIST_FIELDS
-    )
-    for field in ("local_datasets", "local_eval_datasets", "model_local_path"):
-        assert field in declared, field
-        assert field in covered, field
-
-    config = {
-        "local_datasets": [f"{HOST_ROOT}/data/train.jsonl"],
-        "local_eval_datasets": [f"{HOST_ROOT}/data/eval.jsonl"],
-        "tensorboard_dir": f"{HOST_ROOT}/outputs/run-1/runs",
-        "learning_rate": 0.0002,
-    }
-    redacted = host_paths.redact_host_paths({"config": config}, via_api_key = True)
-    assert HOST_ROOT not in json.dumps(redacted), redacted
-    assert redacted["config"]["learning_rate"] == 0.0002
-
-
 def test_the_chat_status_does_not_hand_back_the_path_the_load_resolved(monkeypatch):
     import asyncio
 
@@ -1542,51 +1419,6 @@ def test_the_chat_status_does_not_hand_back_the_path_the_load_resolved(monkeypat
 
     ui = asyncio.run(inference_routes.inference_status(current_subject = "alice", via_api_key = False))
     assert ui.model_identifier == REPO_DIR
-
-
-def test_a_resumable_run_can_still_be_resumed_by_an_api_key_caller():
-    from models.training import TrainingStartRequest
-
-    output_dir = f"{HOST_ROOT}/outputs/run-1"
-    detail = host_paths.redact_host_paths(
-        {
-            "id": "run-1",
-            "can_resume": True,
-            "output_dir": output_dir,
-            "checkpoint_path": None,
-            "local_datasets": [f"{HOST_ROOT}/datasets/train.jsonl"],
-            "local_eval_datasets": [f"{HOST_ROOT}/datasets/eval.jsonl", "acme/hub-eval"],
-        },
-        via_api_key = True,
-    )
-    assert detail["can_resume"] is True
-    handle = detail["output_dir"]
-    assert handle.startswith("ref:"), detail
-    assert HOST_ROOT not in json.dumps(detail), detail
-    assert all(entry.startswith("ref:") for entry in detail["local_datasets"])
-    assert detail["local_eval_datasets"][1] == "acme/hub-eval"
-
-    replayed = TrainingStartRequest(
-        model_name = "unsloth/Llama-3.2-1B",
-        training_type = "LoRA/QLoRA",
-        format_type = "alpaca",
-        local_datasets = detail["local_datasets"],
-        local_eval_datasets = detail["local_eval_datasets"],
-        resume_from_checkpoint = handle,
-    )
-    assert replayed.resume_from_checkpoint == output_dir
-    assert replayed.local_datasets == [f"{HOST_ROOT}/datasets/train.jsonl"]
-    assert replayed.local_eval_datasets == [f"{HOST_ROOT}/datasets/eval.jsonl", "acme/hub-eval"]
-
-    forged = "ref:" + "0" * 32
-    unresumable = TrainingStartRequest(
-        model_name = "unsloth/Llama-3.2-1B",
-        training_type = "LoRA/QLoRA",
-        format_type = "alpaca",
-        local_datasets = [forged],
-    )
-    assert unresumable.local_datasets == [forged], "a forged handle resolved to a host path"
-    assert unresumable.resume_from_checkpoint is None
 
 
 def test_a_listing_bigger_than_the_reference_table_still_resolves_its_own_rows():

@@ -138,32 +138,6 @@ def test_callback_is_consumed_by_loaders_and_forwarded_only_to_delegated_loader(
                 assert not any(k.arg == "on_model_resolved" for k in call.keywords)
 
 
-def test_training_forwards_observer_through_each_loader_and_retry():
-    path = ROOT / "studio/backend/core/training/trainer.py"
-    tree = ast.parse(path.read_text(encoding = "utf-8"))
-    load = next(
-        n for n in ast.walk(tree) if isinstance(n, ast.FunctionDef) and n.name == "load_model"
-    )
-    calls = [
-        n
-        for n in ast.walk(load)
-        if isinstance(n, ast.Call)
-        and ast.unparse(n.func)
-        in (
-            "FastLanguageModel.from_pretrained",
-            "FastModel.from_pretrained",
-            "FastVisionModel.from_pretrained",
-            "self.load_model",
-        )
-    ]
-    assert len(calls) == 10
-    for call in calls:
-        assert any(
-            k.arg == "on_model_resolved" and ast.unparse(k.value) == "on_model_resolved"
-            for k in call.keywords
-        )
-
-
 @pytest.mark.parametrize("cls", ["FastLanguageModel", "FastModel"])
 def test_stripped_prequant_base_can_use_the_legacy_lowercase_cache(cls):
     function = _loader(cls)

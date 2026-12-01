@@ -396,44 +396,6 @@ _HTTP_PROVIDER = {"name": "remote", "provider_type": "http", "url": "https://exa
 _STDIO_RECIPE = {"columns": [{"name": "a"}], "mcp_providers": [_STDIO_PROVIDER]}
 
 
-def test_recipe_has_stdio_mcp():
-    from core.data_recipe.service import recipe_has_stdio_mcp
-
-    assert recipe_has_stdio_mcp({"mcp_providers": [_STDIO_PROVIDER]}) is True
-    assert recipe_has_stdio_mcp({"mcp_providers": [_HTTP_PROVIDER]}) is False
-    assert recipe_has_stdio_mcp({}) is False
-    assert recipe_has_stdio_mcp({"mcp_providers": "nonsense"}) is False
-
-
-def test_data_recipe_mcp_tools_refuses_stdio_from_api_key():
-    from models.data_recipe import McpToolsListRequest
-    from routes.data_recipe.mcp import list_mcp_tools
-
-    with pytest.raises(HTTPException) as exc:
-        list_mcp_tools(McpToolsListRequest(mcp_providers = [_STDIO_PROVIDER]), via_api_key = True)
-    assert exc.value.status_code == 403
-
-
-def test_data_recipe_job_refuses_stdio_recipe_from_api_key():
-    from models.data_recipe import RecipePayload
-    from routes.data_recipe.jobs import create_job
-
-    payload = RecipePayload(recipe = _STDIO_RECIPE)
-    with pytest.raises(HTTPException) as exc:
-        create_job(payload, request = None, credential = ("u", None), via_api_key = True)
-    assert exc.value.status_code == 403
-
-
-def test_data_recipe_validate_refuses_stdio_recipe_from_api_key():
-    from models.data_recipe import RecipePayload
-    from routes.data_recipe.validate import validate
-
-    payload = RecipePayload(recipe = _STDIO_RECIPE)
-    with pytest.raises(HTTPException) as exc:
-        validate(payload, via_api_key = True)
-    assert exc.value.status_code == 403
-
-
 def test_list_hides_stdio_rows_from_api_keys(tmp_path, monkeypatch, stdio_on):
     """A key that may not define a command may not read one back: `url` is the
     argv (carries credentials) and `headers` is the subprocess env."""
@@ -481,27 +443,3 @@ def test_list_shows_stdio_rows_to_a_ui_session(tmp_path, monkeypatch, stdio_on):
     assert [row.id for row in rows] == ["stdio1"]
     assert rows[0].url == "npx server --token sk-argv-secret"
     assert rows[0].headers == {"API_KEY": "sk-env-secret"}
-
-
-@pytest.mark.parametrize("mode", ["validate", "preview", "full"])
-def test_studio_mcp_surface_refuses_stdio_recipes(monkeypatch, mode):
-    """Studio MCP reaches the recipe routes as the agent's API key, so the routes' own
-    UI-session gate holds: a recipe that defines a local (stdio) MCP command is refused
-    with the route's 403 text, whichever mode runs it."""
-    from auth.authentication import get_current_credential
-    from routes.data_recipe import router as data_recipe_router
-
-    from .mcp_harness import route_studio, run_tool
-
-    studio = route_studio(
-        data_recipe_router,
-        "/api/data-recipe",
-        overrides = {get_current_credential: lambda: ("unsloth", None)},
-    )
-    result, _studio = run_tool(
-        monkeypatch, studio, "run_recipe", {"recipe": _STDIO_RECIPE, "mode": mode}
-    )
-    assert result["isError"] is True
-    assert result["content"][0]["text"].startswith(
-        "Local (stdio) MCP servers can only be configured from the Unsloth UI, not with an API key."
-    )

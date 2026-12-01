@@ -283,7 +283,7 @@ def write_source_record(gguf_path: str, out_dir: Path, architecture: str) -> Non
 def _fetch_base_file(base_model: str, name: str, token) -> Optional[Path]:
     local = Path(base_model).expanduser()
     if local.is_dir():
-        from core.training.account_jobs import account_path
+        from core.account_jobs import account_path
 
         candidate = local / name
         if not candidate.is_file():

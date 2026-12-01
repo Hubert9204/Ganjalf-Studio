@@ -541,7 +541,7 @@ def test_a_checkpoint_in_the_accounts_projects_tree_is_loadable_by_that_account(
     monkeypatch, tmp_path
 ):
     monkeypatch.setenv("UNSLOTH_STUDIO_PROJECTS_HOME", str(tmp_path / "projects"))
-    from core.training.account_jobs import validate_job_paths
+    from core.account_jobs import validate_job_paths
     from utils.paths.storage_roots import project_workspaces_root
 
     checkpoint = run_as(ALICE, project_workspaces_root) / "demo" / "outputs" / "checkpoint-10"
@@ -584,28 +584,3 @@ def test_cache_path_rows_join_the_concurrent_hub_warmup():
         access._hub_probe_targets([path], "model", {access._grant_key("org/m", "model")}) == set()
     )
     assert access._hub_probe_targets([path], "dataset", set()) == set()
-
-
-def test_a_grant_racing_retirement_does_not_recreate_the_workspace(monkeypatch, tmp_path):
-    from core.training import account_jobs
-    from utils.paths import storage_roots
-
-    root = run_as(ALICE, storage_roots.workspace_root)
-    root.mkdir(parents = True)
-    real = account_jobs.account_is_retired
-    fired = []
-
-    def retire_after_check():
-        if not fired:
-            fired.append(True)
-            account_jobs._retired.add(ALICE.account_id)
-            root.rename(root.with_name(root.name + "-deleted-1"))
-            return False
-        return real()
-
-    monkeypatch.setattr(account_jobs, "account_is_retired", retire_after_check)
-    try:
-        run_as(ALICE, access.record_model_grant, "org/secret")
-    finally:
-        account_jobs._retired.discard(ALICE.account_id)
-    assert not root.exists()

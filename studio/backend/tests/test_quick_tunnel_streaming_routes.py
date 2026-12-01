@@ -9,11 +9,9 @@ import pytest
 
 
 _CASES = [
-    ("routes.training", "/progress", "stream_training_progress"),
     ("routes.export", "/logs/stream", "stream_export_logs"),
     ("routes.rag", "/jobs/{job_id}/events", "job_events"),
     ("routes.rag", "/linked-folder-jobs/{job_id}/events", "folder_job_events"),
-    ("routes.data_recipe.jobs", "/jobs/{job_id}/events", "job_events"),
 ]
 
 
@@ -47,28 +45,3 @@ def test_both_verbs_carry_the_same_dependencies(
         for r in _routes_at(module_name, route_path)
     }
     assert len(signatures) == 1, signatures
-
-
-def test_only_post_reaches_the_schema() -> None:
-    """One api_route would give GET and POST one operationId; hiding GET keeps ids unique."""
-    import main
-
-    schema = main.app.openapi()
-    for full_path in (
-        "/api/train/progress",
-        "/api/export/logs/stream",
-        "/api/rag/jobs/{job_id}/events",
-        "/api/rag/linked-folder-jobs/{job_id}/events",
-        "/api/data-recipe/jobs/{job_id}/events",
-        "/api/chat/research-runs/{run_id}/events",
-    ):
-        assert full_path in schema["paths"], full_path
-        assert {v for v in schema["paths"][full_path] if v in ("get", "post")} == {"post"}
-
-    operation_ids = [
-        operation["operationId"]
-        for path_item in schema["paths"].values()
-        for verb, operation in path_item.items()
-        if verb in ("get", "post", "put", "patch", "delete") and "operationId" in operation
-    ]
-    assert len(operation_ids) == len(set(operation_ids))

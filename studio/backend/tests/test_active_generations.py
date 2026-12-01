@@ -2191,13 +2191,7 @@ def _stub_install_route(monkeypatch, *, in_flight_events):
     monkeypatch.setattr(version_mod, "end_sidecar_swap", _end_sidecar_swap)
 
     import core.export as export_mod
-    import core.training as training_mod
 
-    monkeypatch.setattr(
-        training_mod,
-        "get_training_backend",
-        lambda: SimpleNamespace(is_training_active = lambda: False),
-    )
     monkeypatch.setattr(
         export_mod,
         "get_export_backend",

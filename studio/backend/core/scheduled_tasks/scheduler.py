@@ -19,7 +19,7 @@ from typing import Any, Optional
 from starlette.requests import Request
 
 from core.scheduled_tasks.schedule import next_run_after, parse_schedule, resolve_timezone
-from core.training.account_jobs import job_accounts
+from core.account_jobs import job_accounts
 from loggers import get_logger
 from storage import scheduled_tasks_db as db
 from utils.account_context import AccountContext, arun_as, current_account_id, run_as

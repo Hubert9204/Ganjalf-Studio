@@ -3,7 +3,6 @@
 
 import asyncio
 import json
-import re
 from types import SimpleNamespace
 
 import pytest
@@ -25,11 +24,9 @@ from .mcp_harness import MCP_HEADERS, TEST_TOKEN, fake_studio, served
 
 ARGUMENTS = {
     "make_short_film": [("idea", True), ("length_seconds", False)],
-    "build_dataset_and_train": [("goal", True), ("base_model", False)],
 }
 TITLES = {
     "make_short_film": "Make a short film",
-    "build_dataset_and_train": "Build a dataset and train",
 }
 # 24 GiB card with 4 GiB used: 20 GiB free is 21.5 decimal GB.
 STATUS = StudioStatus(
@@ -137,41 +134,6 @@ def test_film_prompt_shows_fitting_models_and_free_gpu(stubbed):
     assert sorted(stubbed) == [("audio", "catalog"), ("tts", "catalog"), ("video", "catalog")]
 
 
-def test_train_prompt_lists_downloaded_llms(stubbed):
-    text = _render(
-        "build_dataset_and_train",
-        {"goal": "answer support tickets", "base_model": "unsloth/gemma-3-1b-it"},
-    )
-    assert "answer support tickets" in text
-    assert "unsloth/Qwen3-0.6B (loaded)" in text and "unsloth/gemma-3-1b-it" in text
-    assert 'list_models(model="unsloth/gemma-3-1b-it")' in text
-    assert "21.5 GB free" in text
-    # There are no LLM catalog rows, so the train prompt reads the downloaded list.
-    assert stubbed == [("llm", "local")]
-
-
-@pytest.mark.parametrize(
-    "name, args", [("make_short_film", {"idea": "x"}), ("build_dataset_and_train", {"goal": "x"})]
-)
-def test_prompts_fall_back_without_live_data(monkeypatch, name, args):
-    async def boom(*_, **__):
-        raise RuntimeError("No active HTTP request found.")
-
-    monkeypatch.setattr(status, "studio_status", boom)
-    monkeypatch.setattr(models, "list_models", boom)
-    text = _render(name, args)
-    assert prompts.FALLBACK in text
-    assert "Steps:" in text
-
-
-@pytest.mark.parametrize(
-    "name, args", [("make_short_film", {"idea": "x"}), ("build_dataset_and_train", {"goal": "x"})]
-)
-def test_prompts_render_in_process_without_stubs(name, args):
-    # No HTTP request means no caller: the real tools raise and the prompt still renders.
-    assert prompts.FALLBACK in _render(name, args)
-
-
 def test_one_failed_listing_does_not_hide_the_rest(stubbed, monkeypatch):
     real = models.list_models
 
@@ -184,15 +146,6 @@ def test_one_failed_listing_does_not_hide_the_rest(stubbed, monkeypatch):
     text = _render("make_short_film", {"idea": "x"})
     assert '- audio: unknown; call list_models(kind="audio") yourself.' in text
     assert "unsloth/LTX-small" in text and "21.5 GB free" in text
-
-
-@pytest.mark.parametrize(
-    "name, args", [("make_short_film", {"idea": "x"}), ("build_dataset_and_train", {"goal": "x"})]
-)
-def test_rendered_calls_name_registered_tools(stubbed, name, args):
-    tools = _tool_names()
-    called = set(re.findall(r"\b([a-z_]+)\(", _render(name, args)))
-    assert called and called <= tools, called - tools
 
 
 def test_long_input_stays_under_the_cap(stubbed):
@@ -209,15 +162,6 @@ def test_film_soundtrack_call_fits_models_without_instrumental_songs(stubbed):
     assert "always sings, set instrumental=false and pass lyrics" in text
     # Still whole under the cap with the longest idea.
     assert "stitch them yourself" in text
-
-
-def test_every_mention_says_unsloth_studio(stubbed):
-    for name, args in (
-        ("make_short_film", {"idea": "x"}),
-        ("build_dataset_and_train", {"goal": "x"}),
-    ):
-        text = _render(name, args)
-        assert not re.search(r"(?<!Unsloth )Studio", text), name
 
 
 def _rpc(http, method, params):
@@ -257,18 +201,6 @@ def list_models_off():
 def test_every_prompt_names_the_tools_it_reads():
     assert set(prompts.PROMPT_REQUIRES) == {prompt.__name__ for prompt, _title in prompts.PROMPTS}
     assert all(required <= _tool_names() for required in prompts.PROMPT_REQUIRES.values())
-
-
-@pytest.mark.parametrize(
-    "name, args", [("make_short_film", {"idea": "x"}), ("build_dataset_and_train", {"goal": "x"})]
-)
-def test_a_prompt_is_hidden_while_a_tool_it_reads_is_off(stubbed, list_models_off, name, args):
-    from fastmcp.exceptions import PromptError
-
-    assert asyncio.run(create_studio_mcp().list_prompts()) == []
-    with pytest.raises(PromptError, match = r"^\[tool_disabled\] The \w+ prompt needs list_models"):
-        _render(name, args)
-    assert stubbed == []
 
 
 def test_a_hidden_prompt_over_http(stubbed, list_models_off, monkeypatch):

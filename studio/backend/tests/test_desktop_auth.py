@@ -9,12 +9,11 @@ import sqlite3
 import subprocess
 import sys
 from pathlib import Path
-from types import ModuleType, SimpleNamespace
+from types import ModuleType
 
 import jwt
 import pytest
 from fastapi import APIRouter, FastAPI
-from fastapi.security import HTTPAuthorizationCredentials
 from fastapi.testclient import TestClient
 
 from auth import storage
@@ -55,40 +54,6 @@ def auth_client(auth_route = None):
     app = FastAPI()
     app.include_router(auth_route.router, prefix = "/api/auth")
     return TestClient(app)
-
-
-def data_recipe_jobs_module():
-    route_path = Path(__file__).resolve().parents[1] / "routes" / "data_recipe" / "jobs.py"
-    spec = importlib.util.spec_from_file_location("_desktop_data_recipe_jobs", route_path)
-    jobs_route = importlib.util.module_from_spec(spec)
-    assert spec.loader is not None
-    spec.loader.exec_module(jobs_route)
-    return jobs_route
-
-
-def local_recipe():
-    return {
-        "model_providers": [{"name": "local", "is_local": True}],
-        "model_configs": [{"alias": "local-model", "provider": "local"}],
-        "columns": [{"column_type": "llm-text", "model_alias": "local-model"}],
-    }
-
-
-def local_recipe_request(token):
-    return SimpleNamespace(
-        headers = {"authorization": f"Bearer {token}"},
-        app = SimpleNamespace(state = SimpleNamespace(server_port = 8888)),
-        scope = {},
-        base_url = "http://testserver/",
-    )
-
-
-@pytest.fixture
-def loaded_local_model(monkeypatch):
-    inference_module = SimpleNamespace(
-        get_llama_cpp_backend = lambda: SimpleNamespace(is_loaded = True),
-    )
-    monkeypatch.setitem(sys.modules, "routes.inference", inference_module)
 
 
 def test_desktop_secret_round_trip_uses_real_admin_subject():
@@ -588,68 +553,6 @@ def test_change_password_revokes_the_desktop_secret_only_for_browsers(desktop):
     storage._credential_encryption_key_cache = None
     reloaded_key = storage.get_or_create_credential_encryption_key()
     assert AESGCM(reloaded_key).decrypt(nonce, encrypted, b"test") == b"hf-survives-password-change"
-
-
-def test_local_recipe_token_authenticates_as_admin_for_desktop_user(loaded_local_model):
-    from auth.authentication import create_access_token, get_current_subject
-
-    seed_user(must_change_password = True)
-    jobs_route = data_recipe_jobs_module()
-    incoming_token = create_access_token(
-        subject = storage.DEFAULT_ADMIN_USERNAME,
-        desktop = True,
-    )
-    recipe = local_recipe()
-
-    jobs_route._inject_local_providers(recipe, local_recipe_request(incoming_token))
-
-    local_token = recipe["model_providers"][0]["api_key"]
-    assert local_token.startswith(storage.API_KEY_PREFIX)
-    credentials = HTTPAuthorizationCredentials(
-        scheme = "Bearer",
-        credentials = local_token,
-    )
-    assert asyncio.run(get_current_subject(credentials)) == storage.DEFAULT_ADMIN_USERNAME
-
-
-def test_local_recipe_token_authenticates_as_admin_for_web_user(loaded_local_model):
-    from auth.authentication import create_access_token, get_current_subject
-
-    seed_user(must_change_password = False)
-    jobs_route = data_recipe_jobs_module()
-    incoming_token = create_access_token(subject = storage.DEFAULT_ADMIN_USERNAME)
-    recipe = local_recipe()
-
-    jobs_route._inject_local_providers(recipe, local_recipe_request(incoming_token))
-
-    local_token = recipe["model_providers"][0]["api_key"]
-    assert local_token.startswith(storage.API_KEY_PREFIX)
-    credentials = HTTPAuthorizationCredentials(
-        scheme = "Bearer",
-        credentials = local_token,
-    )
-    assert asyncio.run(get_current_subject(credentials)) == storage.DEFAULT_ADMIN_USERNAME
-
-
-def test_rotated_credential_job_start_is_401_not_500(loaded_local_model):
-    # A reset mid-request makes the mint refuse; that must surface as a revoked credential.
-    from fastapi import HTTPException
-
-    seed_user()
-    jobs_route = data_recipe_jobs_module()
-    stale_gen = storage.credential_generation(secrets.token_urlsafe(64))
-
-    with pytest.raises(storage.CredentialRotated):
-        jobs_route._inject_local_providers(local_recipe(), local_recipe_request("t"), stale_gen)
-
-    def _boom(*_a, **_k):
-        raise storage.CredentialRotated("revoked")
-
-    jobs_route._inject_local_providers = _boom
-    payload = SimpleNamespace(recipe = local_recipe(), run = {})
-    with pytest.raises(HTTPException) as excinfo:
-        jobs_route.create_job(payload, local_recipe_request("t"), ("unsloth", stale_gen))
-    assert excinfo.value.status_code == 401
 
 
 def test_desktop_login_rejects_invalid_secret():

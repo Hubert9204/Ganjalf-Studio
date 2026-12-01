@@ -300,7 +300,7 @@ async def download_model_response(
     allow_ambient_token: bool = True,
 ):
     """With allow_ambient_token=False, API-named repos stay anonymous unless the caller sent a token."""
-    from core.training.account_jobs import account_is_retired
+    from core.account_jobs import account_is_retired
 
     if account_is_retired():
         raise HTTPException(status_code = 403, detail = "Account is retired")

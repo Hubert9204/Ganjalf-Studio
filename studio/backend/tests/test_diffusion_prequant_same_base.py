@@ -7,7 +7,6 @@ and a local copy of the base still match every ``base_model_id`` the hosted file
 
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
 
@@ -126,25 +125,3 @@ def test_an_existing_relative_dir_is_a_local_copy(tmp_path, monkeypatch):
     (tmp_path / "community" / "Qwen-Image-2.1").mkdir(parents = True)
     monkeypatch.chdir(tmp_path)
     assert _same_base_model("Qwen/Qwen-Image-2.1", "community/Qwen-Image-2.1")
-
-
-def test_te_and_training_readers_refuse_a_same_name_fine_tune():
-    from core.inference.diffusion_te_prequant import te_base_equivalent
-    from core.training.diffusion_fp8_prequant import checkpoint_problem
-
-    assert te_base_equivalent("Qwen/Qwen-Image", "unsloth/Qwen-Image")
-    assert not te_base_equivalent("Qwen/Qwen-Image", "community/Qwen-Image")
-
-    def header(base):
-        info = {"scheme": "fp8", "fp8_granularity": "per_row", "base_model_id": base}
-        from core.training import diffusion_fp8_prequant as fp8
-        return {
-            "__metadata__": {"unsloth_format": fp8._FORMAT, "unsloth_metadata": json.dumps(info)}
-        }
-
-    assert "baked from" not in (
-        checkpoint_problem(header("Qwen/Qwen-Image"), "unsloth/Qwen-Image") or ""
-    )
-    assert "baked from" in (
-        checkpoint_problem(header("Qwen/Qwen-Image"), "community/Qwen-Image") or ""
-    )

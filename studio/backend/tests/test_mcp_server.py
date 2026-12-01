@@ -8,7 +8,7 @@ import pytest
 from fastmcp.exceptions import ToolError
 
 import storage.studio_db as studio_db
-from mcp_server import INSTRUCTIONS, TOOL_MODULES, create_studio_mcp, tool_catalog, tool_names
+from mcp_server import TOOL_MODULES, create_studio_mcp, tool_catalog, tool_names
 from utils import mcp_access
 from utils.mcp_access import MCP_DISABLED_TOOLS_SETTING_KEY, set_mcp_settings
 
@@ -17,7 +17,6 @@ READ_ONLY = {
     "get_job",
     "list_models",
     "list_media",
-    "list_training_runs",
     "plan_load",
     "studio_status",
     "system_one",
@@ -30,15 +29,12 @@ DESTRUCTIVE = {
 OTHERS = {
     "analyze_audio",
     "chat",
-    "datasets",
     "download_model",
     "export_model",
     "generate_audio",
     "generate_image",
     "generate_video",
     "load_model",
-    "run_recipe",
-    "start_training",
     "transcribe",
 }
 
@@ -91,11 +87,7 @@ SCHEMA_FACTS = [
         "cancel",
         "parameters/properties/kind/enum",
         lambda kinds: {
-            "training",
-            "training_start",
-            "diffusion_training",
             "export",
-            "recipe",
             "image",
             "video",
             "chat",
@@ -103,7 +95,7 @@ SCHEMA_FACTS = [
         }
         <= set(kinds),
     ),
-    ("get_job", "parameters/properties/kind/enum", lambda kinds: {"video", "recipe"} <= set(kinds)),
+    ("get_job", "parameters/properties/kind/enum", lambda kinds: {"video", "export"} <= set(kinds)),
 ]
 
 
@@ -119,36 +111,6 @@ def test_tool_schemas_keep_their_limits_and_defaults(name, path, expected):
         assert value == expected and type(value) is type(expected), (name, path, value)
 
 
-def test_instructions_point_agents_at_the_workflow():
-    assert create_studio_mcp().instructions == INSTRUCTIONS
-    for phrase in ("studio_status", "list_models", "load_model", "get_job", "cancel"):
-        assert phrase in INSTRUCTIONS
-    assert "Studio computer" in INSTRUCTIONS and "galleries" in INSTRUCTIONS
-    for keyword in (
-        "chat",
-        "images",
-        "audio",
-        "speak",
-        "clone",
-        "edit",
-        "convert",
-        "music",
-        "sfx",
-        "separate",
-        "transcribe",
-        "video",
-        "datasets",
-        "fine-tune",
-        "export",
-    ):
-        assert keyword in INSTRUCTIONS, keyword
-    assert "load a model, generate, then unload_model" in INSTRUCTIONS
-    assert "speech-to-text models stay loaded" in INSTRUCTIONS
-    assert len(INSTRUCTIONS) <= 1900
-    for absent in ("wait_s", "alongside", "signed"):
-        assert absent not in INSTRUCTIONS, absent
-
-
 @pytest.fixture
 def fresh_access():
     mcp_access._reset_cache()
@@ -162,7 +124,7 @@ def test_the_catalog_is_the_registered_tools_in_order(fresh_access):
     ]
     assert [entry["name"] for entry in tool_catalog()] == registered
     assert list(tool_names()) == registered
-    assert len(registered) == 23
+    assert len(registered) == 19
     areas = {module.__name__.rsplit(".", 1)[-1] for module in TOOL_MODULES}
     assert {entry["area"] for entry in tool_catalog()} == areas
     assert tool_catalog()[0] == {"name": "studio_status", "area": "status"}

@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import weakref
-from core.training.account_jobs import account_is_retired, account_key, job_accounts
+from core.account_jobs import account_is_retired, account_key, job_accounts
 from utils.account_context import arun_as, current_account, run_as
 import asyncio
 import json

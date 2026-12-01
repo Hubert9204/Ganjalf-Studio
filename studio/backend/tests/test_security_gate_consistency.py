@@ -83,23 +83,6 @@ def test_capability_detection_caches_are_token_aware():
     )
 
 
-def test_malware_and_consent_gates_cover_the_lora_base():
-    """Gated workers must resolve the LoRA base too, so a poisoned base cannot be skipped."""
-    gated_workers = [
-        "core/inference/worker.py",
-        "core/export/worker.py",
-        "core/training/worker.py",
-    ]
-    offenders = []
-    for rel in gated_workers:
-        src = (_BACKEND / rel).read_text(encoding = "utf-8")
-        runs_gate = "evaluate_file_security(" in src or "evaluate_remote_code_consent" in src
-        resolves_base = "get_base_model_from_lora_identifier(" in src or "base_model" in src
-        if runs_gate and not resolves_base:
-            offenders.append(f"{rel} runs a load gate but never resolves the LoRA base")
-    assert not offenders, "\n".join(offenders)
-
-
 def test_rag_embedding_path_runs_the_malware_gate():
     """RAG embeddings reach SentenceTransformer, which unpickles; both sites must run the malware gate."""
     offenders = []

@@ -4,7 +4,6 @@
 """Fallback import block must bind every name the primary binds; has_resume_state was missed once."""
 
 import ast
-import inspect
 from pathlib import Path
 
 import pytest
@@ -54,14 +53,3 @@ def test_the_import_fallback_binds_the_same_names(module_path):
                     f"omits {sorted(missing)}, so those names are undefined whenever the "
                     f"fallback path runs"
                 )
-
-
-def test_has_resume_state_is_bound_on_the_module():
-    """The specific regression, checked against the imported module rather than text."""
-    from routes import training as training_routes
-
-    assert hasattr(training_routes, "has_resume_state")
-    source = inspect.getsource(training_routes)
-    assert (
-        source.count("has_resume_state,") >= 2
-    ), "has_resume_state should appear in both the primary and the fallback import list"

@@ -48,10 +48,13 @@ def _fast_paths(folder: str) -> None:
 
         if zoo_triton_causal_conv1d_usable():
             # The hooks below also steer FLA off TileLang where it faults; keep that part.
-            from core.training.worker import _guard_fla_tilelang
+            from utils.kernel_fast_paths import _guard_fla_tilelang
             _guard_fla_tilelang()
             return
-        from core.training.worker import _ensure_causal_conv1d_fast_path, _install_fast_path_hooks
+        from utils.kernel_fast_paths import (
+            _ensure_causal_conv1d_fast_path,
+            _install_fast_path_hooks,
+        )
 
         _ensure_causal_conv1d_fast_path(_Events(), folder, required = True)
         _install_fast_path_hooks(_Events(), folder, install_causal_conv1d = True)

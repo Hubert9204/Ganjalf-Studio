@@ -1025,27 +1025,13 @@ def cancel_model_download(model: Optional[str] = None, download_id: Optional[str
 
 
 def _training_active() -> bool:
-    try:
-        from core.training import get_training_backend
-        return bool(get_training_backend().is_training_active())
-    except Exception:
-        return False
+    """Ganjalf has no training: nothing ever holds the GPU for a training run."""
+    return False
 
 
 def _lend_diffusion_training_vram(device: Optional[str], reason: str):
-    """A CUDA load while diffusion training runs: the trainer first gives back the GPU memory it keeps
-    only for speed (its nf4 dequant cache), and re-sizes it after the load. A no-op otherwise."""
-    if device != "cuda":
-        return contextlib.nullcontext()
-    try:
-        from core.training.diffusion_training_service import get_diffusion_training_service
-
-        service = get_diffusion_training_service()
-        if not service.is_active():
-            return contextlib.nullcontext()
-        return service.lend_vram(reason)
-    except Exception:  # noqa: BLE001 -- coordination is best-effort; the load behaves as before
-        return contextlib.nullcontext()
+    """Ganjalf has no diffusion training to lend GPU memory: always a no-op."""
+    return contextlib.nullcontext()
 
 
 _WEIGHT_SUFFIXES = (".safetensors", ".bin", ".pt", ".pth")

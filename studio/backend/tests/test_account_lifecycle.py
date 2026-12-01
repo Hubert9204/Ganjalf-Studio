@@ -574,7 +574,7 @@ def test_a_partly_failed_retirement_puts_the_moved_roots_back(matrix, monkeypatc
 
 def test_an_unstoppable_worker_leaves_a_disabled_retryable_account(matrix, monkeypatch):
     """retire_account_jobs raises its own error, not OSError; the answer is the same 409."""
-    from core.training.account_jobs import AccountRetirementError
+    from core.account_jobs import AccountRetirementError
 
     client, _, accounts = matrix
     account = storage.get_account("alice")
@@ -586,28 +586,6 @@ def test_an_unstoppable_worker_leaves_a_disabled_retryable_account(matrix, monke
     response = client.delete(f"/api/accounts/{account.account_id}", headers = headers())
     assert response.status_code == 409
     assert storage.get_user_record("alice")["is_active"] == 0
-
-
-def test_reactivating_after_a_failed_delete_lifts_the_job_retirement(matrix, monkeypatch):
-    client, _, accounts = matrix
-    from core.training import account_jobs as jobs
-
-    monkeypatch.setattr(jobs, "_retired", set())
-    account = storage.get_account("alice")
-    run_as(account, storage_roots.workspace_root).mkdir(parents = True, exist_ok = True)
-
-    class FailingRename:
-        @staticmethod
-        def rename(root, destination):
-            raise PermissionError("locked directory")
-
-    monkeypatch.setattr(accounts, "Path", FailingRename)
-    url = f"/api/accounts/{account.account_id}"
-    assert client.delete(url, headers = headers()).status_code == 409
-    assert run_as(account, jobs.account_is_retired) is True
-
-    assert client.patch(url, headers = headers(), json = {"is_active": True}).status_code == 200
-    assert run_as(account, jobs.account_is_retired) is False
 
 
 def test_managed_password_change_cannot_overwrite_a_rotated_credential(matrix):

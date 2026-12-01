@@ -234,7 +234,7 @@ media_load_lock = threading.Lock()
 def require_live_account() -> None:
     """A tombstoned or disabled account starts nothing and shares nothing."""
     if managed_account():
-        from core.training.account_jobs import account_is_retired
+        from core.account_jobs import account_is_retired
         from state import active_generations
 
         if account_is_retired():
@@ -749,7 +749,7 @@ def record_model_grant(repo_id: str, repo_type: str = "model") -> None:
     """Record a grant in the initiating account's studio.db; transactional for concurrent writes."""
     if not managed_account() or not repo_id:
         return
-    from core.training.account_jobs import account_is_retired
+    from core.account_jobs import account_is_retired
 
     if account_is_retired():
         return

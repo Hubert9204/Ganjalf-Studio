@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 _BACKEND = Path(__file__).resolve().parent.parent
-_FILES = [_BACKEND / "main.py", _BACKEND / "core" / "training" / "worker.py"]
+_FILES = [_BACKEND / "main.py"]
 
 
 def _path_writes(tree: ast.AST):

@@ -164,48 +164,6 @@ def test_silencing_the_datasets_bar_twice_is_harmless():
     assert ds_bar.__init__ is first
 
 
-def test_trainer_summary_metrics_are_republished():
-    text = (_BACKEND / "core/training/trainer.py").read_text(encoding = "utf-8")
-    assert "trainer summary" in text
-    for key in ("train_samples_per_second", "train_steps_per_second", "total_flos"):
-        assert key in text, key
-
-
-def test_setup_time_is_never_reported_as_throughput():
-    # The first line has no rate (it covers imports and load); the second measures training.
-    text = (_BACKEND / "core/training/training.py").read_text(encoding = "utf-8")
-    assert "The first logged line reports no throughput on purpose" in text
-    assert "_progress_run_resumed" not in text
-
-
-def test_the_early_dataset_branches_are_covered():
-    # Raw-text and audio-VLM branches return early, so the suppression must come before them.
-    text = (_BACKEND / "core/training/trainer.py").read_text(encoding = "utf-8")
-    quiet_at = text.index("quiet_third_party_progress_bars()")
-    assert quiet_at < text.index("# ========== AUDIO MODELS: custom preprocessing ==========")
-    assert quiet_at < text.index("# ========== FORMAT FIRST ==========")
-
-
-def test_the_dataset_load_itself_is_covered():
-    # load_dataset() draws its own bars, so suppression must precede the first load.
-    text = (_BACKEND / "core/training/trainer.py").read_text(encoding = "utf-8")
-    body = text[text.index("    def load_and_format_dataset(") :]
-    assert body.index("quiet_third_party_progress_bars()") < body.index("= load_dataset(")
-    assert "\nfrom datasets import Dataset\n" in text
-
-
-def test_the_diffusion_trainers_quiet_diffusers_once_it_is_imported():
-    # diffusers is imported inside the training entrypoints, so the child call cannot reach it.
-    entrypoints = {
-        "diffusion_lora_trainer.py": "def run_diffusion_lora_training(",
-        "diffusion_dit_trainer.py": "def _train_dit(",
-    }
-    for name, entrypoint in entrypoints.items():
-        text = (_BACKEND / "core/training" / name).read_text(encoding = "utf-8")
-        body = text[text.index(entrypoint) :]
-        assert body.index("from diffusers") < body.index("quiet_third_party_progress_bars()"), name
-
-
 def test_the_precache_helper_restores_rather_than_enables():
     text = (_BACKEND / "utils/datasets/llm_assist.py").read_text(encoding = "utf-8")
     assert "if not _bars_were_off:" in text
@@ -229,32 +187,6 @@ def test_our_own_conversion_bars_are_redirected(monkeypatch):
     assert text.count("**_quiet_bar_kwargs(),") == 2
 
 
-def test_the_embedding_trainer_is_quiet_too():
-    text = (_BACKEND / "core/training/worker.py").read_text(encoding = "utf-8")
-    assert '"disable_tqdm": _hf_stdout_progress_disabled(),' in text
-    assert "_drop_hf_stdout_callbacks(trainer)" in text
-
-
-def test_the_diffusion_training_child_quiets_diffusers():
-    # That child never runs setup_logging, and diffusers honours no env var.
-    text = (_BACKEND / "core/training/diffusion_training_service.py").read_text(encoding = "utf-8")
-    assert "quiet_third_party_progress_bars()" in text
-
-
-def test_embedding_runs_republish_the_trainer_summary():
-    text = (_BACKEND / "core/training/worker.py").read_text(encoding = "utf-8")
-    body = text[text.index("class _EmbeddingProgressCallback") :]
-    assert "trainer summary" in body
-
-
-def test_evaluation_progress_survives_the_dropped_bar():
-    # The eval bar was the only sign evaluation moved; it must be republished as status.
-    text = (_BACKEND / "core/training/trainer.py").read_text(encoding = "utf-8")
-    assert "def on_prediction_step(" in text
-    assert '"evaluating"' in text
-    assert "Evaluating..." in text
-
-
 def test_evaluation_progress_is_throttled_and_counts():
     """Checks the on_prediction_step throttle in isolation, since importing the trainer pulls in torch."""
 
@@ -269,26 +201,6 @@ def test_evaluation_progress_is_throttled_and_counts():
     assert report(1, 0.0, 100.0) is True
     assert report(2, 100.0, 101.0) is False
     assert report(900, 100.0, 116.0) is True
-
-
-def test_the_embedding_worker_quiets_dataset_bars():
-    text = (_BACKEND / "core/training/worker.py").read_text(encoding = "utf-8")
-    body = text[text.index("def _run_embedding_training") :]
-    assert "quiet_third_party_progress_bars()" in body
-
-
-def test_evaluation_hands_the_status_back_to_training():
-    text = (_BACKEND / "core/training/trainer.py").read_text(encoding = "utf-8")
-    on_evaluate = text[text.index("def on_evaluate(") : text.index("def on_prediction_step(")]
-    assert "Training in progress..." in on_evaluate
-
-
-def test_the_training_worker_keeps_its_bars_countable():
-    # Precede setup_logging: the Hub reads its env var once, and disabled bars never register.
-    text = (_BACKEND / "core/training/worker.py").read_text(encoding = "utf-8")
-    assert text.index("keep_progress_bars_countable()") < text.index(
-        'service_name = "unsloth-studio-training-worker"'
-    )
 
 
 def test_bars_stay_registered_once_the_worker_takes_them_back(monkeypatch, capfd):
@@ -341,26 +253,3 @@ def test_the_shared_dataset_loader_quiets_the_bars_it_just_imported():
     assert body.index("from datasets import load_dataset") < body.index(
         "quiet_third_party_progress_bars()"
     )
-
-
-def test_countable_worker_bars_restore_the_hub_default_cached_before_bootstrap(monkeypatch):
-    import importlib
-
-    hub_bars = importlib.import_module("huggingface_hub.utils.tqdm")
-    hub_constants = importlib.import_module("huggingface_hub.constants")
-    monkeypatch.setattr(log_config, "_BARS_RESTORED", False)
-    monkeypatch.setenv(_HUB, "1")
-    monkeypatch.setenv(log_config._PROGRESS_BARS_DEFAULTED, "1")
-    monkeypatch.setattr(hub_constants, "HF_HUB_DISABLE_PROGRESS_BARS", True)
-    monkeypatch.setattr(hub_bars, "HF_HUB_DISABLE_PROGRESS_BARS", True)
-    monkeypatch.setattr(hub_bars, "progress_bar_states", {"_global": False})
-    log_config.keep_progress_bars_countable()
-    assert not hub_bars.are_progress_bars_disabled()
-    with hub_bars.tqdm(total = 10, unit = "B", desc = "training weights", disable = None) as progress:
-        progress.update(4)
-        from core.training.diffusion_download_progress import download_snapshot
-
-        snapshot = download_snapshot([progress])
-        assert snapshot["bytes_done"] == 4
-    with hub_bars.tqdm(total = 10, unit = "B", disable = True) as progress:
-        assert progress.disable is True

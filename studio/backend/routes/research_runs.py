@@ -269,7 +269,7 @@ def _watch_if_unattended_stop(
 
 def rearm_unattended_research_runs(app: Any) -> None:
     """Re-watch unsettled stop-when-unattended runs; waiting for a tab to reattach would let them finish."""
-    from core.training.account_jobs import job_accounts
+    from core.account_jobs import job_accounts
     for account in job_accounts():
         for run in run_as(account, db.list_all_active):
             run_as(account, _watch_if_unattended_stop, app, run)

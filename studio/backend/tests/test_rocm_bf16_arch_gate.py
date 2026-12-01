@@ -14,7 +14,7 @@ import pytest
 
 import core.inference.diffusion_device as dd
 import core.inference.native_audio as na
-import core.training.diffusion_train_common as tc
+import utils.hardware.native_bf16 as tc
 
 BF16, FP16, FP32 = "bf16", "fp16", "fp32"
 
@@ -151,24 +151,6 @@ def test_laya_precision_by_arch(monkeypatch, arch, expected):
     assert lr._precision(device, fp16_checkpoint = False) == (expected, expected)
 
 
-@pytest.mark.parametrize("arch", ["gfx1030", "gfx906", "gfx90a", "gfx1151"])
-def test_flow_trainers_stay_admitted_on_rocm(monkeypatch, arch):
-    # DiT / MiniMax-H3 train in bf16 only: an emulated-bf16 ROCm card keeps training (slowly) as before the gate.
-    torch = _fake_torch(hip = "6.4", arch = arch)
-    _install(monkeypatch, torch, is_rocm = True)
-    assert tc.flow_bf16_trainable() is True
-    assert tc.bf16_unsupported_reason("minimax-h3") is None
-    assert "bf16" in tc.train_precision_modes()[0]
-
-
-@pytest.mark.parametrize("capability,expected", [((7, 5), False), ((8, 0), True)])
-def test_flow_trainers_nvidia_unchanged(monkeypatch, capability, expected):
-    torch = _fake_torch(hip = None, capability = capability)
-    _install(monkeypatch, torch, is_rocm = False)
-    assert tc.flow_bf16_trainable() is expected
-    assert (tc.bf16_unsupported_reason("minimax-h3") is None) is expected
-
-
 def test_real_rocm_device_arch_is_read():
     torch = pytest.importorskip("torch")
     if not (getattr(torch.version, "hip", None) and torch.cuda.is_available()):
@@ -193,11 +175,3 @@ def test_rocm_wheel_without_version_hip(monkeypatch, arch, expected):
     _install(monkeypatch, torch, is_rocm = True)
     assert na.NativeAudioBackend._dtype(types.SimpleNamespace(device = "cuda")) == expected
     assert tc.native_bf16_supported() is (expected == BF16)
-
-
-def test_flow_trainers_honor_forced_fp16(monkeypatch):
-    torch = _fake_torch(hip = "6.4", arch = "gfx1030")
-    _install(monkeypatch, torch, is_rocm = True)
-    monkeypatch.setenv("UNSLOTH_STUDIO_ROCM_BF16", "0")
-    assert tc.flow_bf16_trainable() is False
-    assert tc.bf16_unsupported_reason("minimax-h3") is not None

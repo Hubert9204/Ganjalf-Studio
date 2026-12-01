@@ -16,7 +16,6 @@ from auth.authentication import (
     get_current_subject,
 )
 from routes import export as export_routes
-from routes.data_recipe import jobs as data_recipe_jobs_routes
 
 OFFICIAL_HF = "https://huggingface.co"
 
@@ -27,61 +26,11 @@ async def _fake_ensure_export_supported():
 
 def _app(via_api_key: bool) -> FastAPI:
     app = FastAPI()
-    app.include_router(data_recipe_jobs_routes.router, prefix = "/api/data-recipe")
     app.include_router(export_routes.router, prefix = "/api")
     app.dependency_overrides[get_current_subject] = lambda: "alice"
     app.dependency_overrides[get_current_credential] = lambda: ("alice", "cred-1")
     app.dependency_overrides[authenticated_via_api_key] = lambda: via_api_key
     return app
-
-
-def _publish_manager(monkeypatch, seen):
-    mgr = MagicMock()
-    mgr.get_status.return_value = {
-        "status": "completed",
-        "execution_type": "full",
-        "artifact_path": "/tmp/artifacts",
-    }
-    monkeypatch.setattr(data_recipe_jobs_routes, "get_job_manager", lambda: mgr)
-    monkeypatch.setattr(
-        data_recipe_jobs_routes,
-        "publish_recipe_dataset",
-        # **kwargs keeps the stub from going stale when the route grows an argument.
-        lambda *, artifact_path, repo_id, description, hf_token, private, **kwargs: (
-            seen.update(token = hf_token, **kwargs)
-            or f"{kwargs.get('link_endpoint') or OFFICIAL_HF}/datasets/{repo_id}"
-        ),
-    )
-
-
-def test_publish_refuses_an_api_key_without_a_token(monkeypatch):
-    """The hole this PR exists for: publish_recipe_dataset passes the token straight to
-    HuggingFaceHubClient and card.push_to_hub, so None publishes as the host's login."""
-    _publish_manager(monkeypatch, {})
-    response = TestClient(_app(via_api_key = True)).post(
-        "/api/data-recipe/jobs/job-1/publish",
-        json = {"repo_id": "org/dataset", "description": "d", "hf_token": None},
-    )
-    assert response.status_code == 400
-    assert "required to publish datasets" in response.json()["detail"]
-
-
-@pytest.mark.parametrize(
-    "via_api_key,token,expected",
-    [(True, "hf_caller", "hf_caller"), (False, None, None)],
-)
-def test_publish_allows_a_token_bearing_key_and_a_ui_session(
-    monkeypatch, via_api_key, token, expected
-):
-    seen: dict = {}
-    _publish_manager(monkeypatch, seen)
-    response = TestClient(_app(via_api_key)).post(
-        "/api/data-recipe/jobs/job-1/publish",
-        json = {"repo_id": "org/dataset", "description": "d", "hf_token": token},
-    )
-    assert response.status_code == 200
-    assert seen["token"] == expected
-    assert seen["link_endpoint"] == OFFICIAL_HF
 
 
 _EXPORTS = [
@@ -611,7 +560,6 @@ def test_every_hub_write_route_names_the_ambient_policy():
 
     from auth.authentication import allow_ambient_hf_token
     from routes import export as export_routes
-    from routes.data_recipe import jobs as jobs_routes
 
     gated = {
         (export_routes, "load_checkpoint"),
@@ -619,7 +567,6 @@ def test_every_hub_write_route_names_the_ambient_policy():
         (export_routes, "export_base_model"),
         (export_routes, "export_gguf"),
         (export_routes, "export_lora_adapter"),
-        (jobs_routes, "publish_job_dataset"),
     }
     missing = []
     for module, name in sorted(gated, key = lambda pair: pair[1]):

@@ -62,7 +62,7 @@ CONFIG = {
 
 MEDIA_ROUTE = "/api/inference/media/catalog"
 AUDIO_ROUTE = "/api/inference/audio/catalog"
-HARDWARE_ROUTE = "/api/train/hardware"
+HARDWARE_ROUTE = "/api/system/gpu-utilization"
 TI2V = "Wan-AI/Wan2.2-TI2V-5B-Diffusers"
 TI2V_GGUF = "unsloth/Wan2.2-TI2V-5B-GGUF"
 MEDIA = {

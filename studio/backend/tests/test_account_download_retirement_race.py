@@ -13,7 +13,7 @@ import pytest
 from fastapi import HTTPException
 
 from auth import policy
-from core.training import account_jobs as jobs
+from core import account_jobs as jobs
 from hub.schemas.downloads import DownloadDatasetRequest, DownloadModelRequest
 from hub.services import download_lifecycle
 from hub.services.datasets import downloads as dataset_downloads

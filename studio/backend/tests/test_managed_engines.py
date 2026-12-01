@@ -1333,40 +1333,6 @@ def test_rollback_rejects_traversal(isolated):
     assert install.installed("vllm")["directory"] == "env-prior"
 
 
-def test_training_always_evicts_managed_engine(monkeypatch):
-    from routes import training_vram
-
-    monkeypatch.setattr(
-        training_vram, "summarize_resident_chat", lambda: {"any": True, "managed_engine": True}
-    )
-    monkeypatch.setattr(training_vram, "summarize_resident_stt", lambda: {"any": False})
-    monkeypatch.setattr(training_vram, "free_stt_model_for_training", lambda **kw: [])
-    monkeypatch.setattr(training_vram, "free_chat_models_for_training", lambda **kw: ["hf:model"])
-
-    def would_keep():
-        pytest.fail("Managed servers must be evicted even when idle VRAM appears sufficient")
-
-    assert training_vram.coordinate_models_for_training(would_keep) == ["hf:model"]
-
-
-def test_failed_managed_stop_blocks_training(monkeypatch):
-    from types import SimpleNamespace
-    import core.inference
-    from routes.training_vram import free_chat_models_for_training
-
-    backend = SimpleNamespace(
-        active_model_name = "model",
-        loading_models = set(),
-        models = {"model": {}},
-        _managed_engine = object(),
-        _shutdown_subprocess = lambda: False,
-    )
-    monkeypatch.setattr(core.inference, "get_inference_backend", lambda: backend)
-    with pytest.raises(RuntimeError, match = "could not be stopped"):
-        free_chat_models_for_training("test")
-    assert backend.active_model_name == "model"
-
-
 def test_failed_managed_stop_keeps_the_chat_gpu_claim_on_unload(monkeypatch):
     import asyncio
     from types import SimpleNamespace

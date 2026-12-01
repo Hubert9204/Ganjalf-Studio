@@ -70,11 +70,11 @@ def retire_account_roots(account: AccountContext):
     # Cache is keyed by account, so nothing else would drop these clients.
     retire_account_clients(account.account_id)
     from core.inference.mcp_client import close_mcp_sessions, invalidate_tool_cache
-    from core.training.account_jobs import retire_account_jobs
+    from core.account_jobs import retire_account_jobs
 
     retire_account_jobs(account)
     from core.inference.video import generation_account_in_flight, get_video_backend
-    from core.training.account_jobs import AccountRetirementError
+    from core.account_jobs import AccountRetirementError
 
     from core.inference.diffusion_engine_router import cancel_generation_for_account
 
@@ -211,7 +211,7 @@ def set_account_active(account_id: str, payload: AccountActiveRequest):
         if payload.is_active:
             # A delete that failed after retiring the jobs left the id tombstoned in-process.
             from core.inference.external_provider import restore_account_clients
-            from core.training.account_jobs import restore_account_jobs
+            from core.account_jobs import restore_account_jobs
 
             restore_account_jobs(account_id)
             restore_account_clients(account_id)
@@ -250,7 +250,7 @@ def set_account_model_access(account_id: str, payload: AccountModelAccessRequest
 
 @router.delete("/{account_id}", status_code = status.HTTP_204_NO_CONTENT)
 def delete_account(account_id: str):
-    from core.training.account_jobs import AccountRetirementError
+    from core.account_jobs import AccountRetirementError
     with _account_errors():
         try:
             storage.delete_account(account_id, retire_account_roots)

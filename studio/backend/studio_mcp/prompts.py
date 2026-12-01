@@ -160,48 +160,9 @@ async def make_short_film(idea: str, length_seconds: str = "20") -> str:
     )
 
 
-async def build_dataset_and_train(goal: str, base_model: str = "") -> str:
-    """Build a training dataset with Unsloth Studio, fine-tune a model on it and export the result.
-
-    Args:
-        goal: What the fine-tuned model should do.
-        base_model: A Hugging Face model id to start from; leave empty to pick one.
-    """
-    facts = await _facts(("llm",), local = True)
-    base = base_model.strip()
-    pick = (
-        f'Start from {base}; list_models(model="{base}") returns Unsloth Studio\'s training defaults for it.'
-        if base
-        else "Pick a small base model: a downloaded one below, or a Hugging Face id such as unsloth/Qwen3-0.6B."
-    )
-    return _capped(
-        "Build a dataset and fine-tune a model with Unsloth Studio.\n"
-        f"Goal: {_clip(goal)}\n\n"
-        f"What Unsloth Studio has now:\n{facts}\n\n"
-        "Steps:\n"
-        f"1. {pick}\n"
-        '2. Find data with datasets(action="list"), or datasets(action="download", repo_id=<Hub id>), and '
-        'check it with datasets(action="check_format", name=<dataset>).\n'
-        "3. To make data instead, write a Data Recipe, check it with run_recipe(recipe=<recipe>, "
-        'mode="validate"), try mode="preview", then run mode="full" and follow '
-        'get_job(kind="recipe") until Unsloth Studio has saved the dataset.\n'
-        "4. Build the training config and check it with start_training(config=<config>, "
-        "validate_only=true), which starts nothing in Unsloth Studio.\n"
-        "5. Call start_training(config=<config>) and poll studio_status until Unsloth Studio "
-        "reports the run finished.\n"
-        "6. Find the run with list_training_runs(include_checkpoints=true).\n"
-        '7. Call export_model(checkpoint=<run>, format="gguf", save_directory=<folder>) and follow '
-        'get_job(kind="export") until Unsloth Studio has written it.\n'
-    )
-
-
-PROMPTS = (
-    (make_short_film, "Make a short film"),
-    (build_dataset_and_train, "Build a dataset and train"),
-)
+PROMPTS = ((make_short_film, "Make a short film"),)
 
 # Tools each prompt calls itself to read live facts; the prompt is hidden while any of them is off.
 PROMPT_REQUIRES = {
     "make_short_film": frozenset({"studio_status", "list_models"}),
-    "build_dataset_and_train": frozenset({"studio_status", "list_models"}),
 }

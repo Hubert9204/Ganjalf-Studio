@@ -101,12 +101,7 @@
 /studio/backend/routes/inference.py @danielhanchen
 /studio/backend/routes/llama.py @danielhanchen
 /studio/backend/routes/models.py @danielhanchen
-/studio/backend/routes/datasets.py @danielhanchen
-/studio/backend/routes/training.py @danielhanchen
-/studio/backend/routes/training_history.py @danielhanchen
-/studio/backend/routes/training_vram.py @danielhanchen
 /studio/backend/routes/export.py @danielhanchen
-/studio/backend/routes/data_recipe/ @danielhanchen
 /studio/backend/routes/chat_history.py @danielhanchen
 /studio/backend/routes/settings.py @danielhanchen
 /studio/backend/routes/rag.py @danielhanchen
@@ -133,9 +128,7 @@
 /studio/backend/core/inference/mlx_inference.py @danielhanchen
 /studio/backend/core/inference/context_window.py @danielhanchen
 
-# Training pipeline.
-/studio/backend/core/training/ @danielhanchen
-/studio/backend/core/training/diffusion_*.py @danielhanchen
+# Export pipeline.
 /studio/backend/core/export/ @danielhanchen
 /studio/backend/core/data_recipe/ @danielhanchen
 

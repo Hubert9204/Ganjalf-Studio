@@ -94,13 +94,11 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  # Ganjalf: training is off by default but its code stays; these end-to-end runs still cover it.
-  GANJALF_TRAINING: "1"
-
 jobs:
   ui-smoke:
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    # Ganjalf: macOS runners are opt-in (repo variable GANJALF_MACOS_CI=true); hosted macOS
+    # capacity often leaves these jobs unassigned until they are cancelled.
+    if: vars.GANJALF_MACOS_CI == 'true' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     name: Chat UI, API, Update and GGUF inference
     runs-on: macos-15
     # Phases share one install; the cap still bounds a hang holding a macOS slot.

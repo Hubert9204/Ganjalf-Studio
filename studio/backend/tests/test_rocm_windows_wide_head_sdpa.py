@@ -107,7 +107,7 @@ def test_install_wraps_sdpa_on_windows_rocm_only(monkeypatch):
     assert torch.equal(wrapped(q, q, q, is_causal = True), stock(q, q, q, is_causal = True))
 
 
-@pytest.mark.parametrize("worker", ["core/inference/worker.py", "core/training/worker.py"])
+@pytest.mark.parametrize("worker", ["core/inference/worker.py"])
 def test_llm_workers_install_the_guard(worker):
     from pathlib import Path
 

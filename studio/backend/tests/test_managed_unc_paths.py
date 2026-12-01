@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from fastapi import HTTPException
 
-from core.training import account_jobs
+from core import account_jobs
 from hub.services.models import account_access
 from utils.account_context import AccountContext, bind_account, reset_account
 
@@ -147,19 +147,6 @@ def test_media_references_refuse_a_unc_path_before_resolving_it(studio_home, unc
         with pytest.raises(HTTPException) as info:
             account_access.require_media_references(request)
         assert info.value.status_code == 404
-    finally:
-        reset_account(token)
-    assert unc_calls == []
-
-
-def test_a_diffusion_data_dir_refuses_a_unc_path_before_resolving_it(studio_home, unc_calls):
-    from routes import training
-
-    token = bind_account(ALICE)
-    try:
-        with pytest.raises(HTTPException) as info:
-            training._resolve_diffusion_data_dir(UNC)
-        assert info.value.status_code == 403
     finally:
         reset_account(token)
     assert unc_calls == []

@@ -498,7 +498,7 @@ def _upload_destination(filename: str) -> tuple[str, Path, int, str]:
 
 
 def _native_upload_dataset_response(native_path_lease: str) -> UploadDatasetResponse:
-    from core.training.account_jobs import account_path
+    from core.account_jobs import account_path
     from utils.native_path_leases import NativePathLeaseError, verify_native_path_lease
 
     try:

@@ -3,7 +3,7 @@
 
 """Export API routes: checkpoint discovery and model export operations."""
 
-from core.training.account_jobs import (
+from core.account_jobs import (
     account_event_stream,
     account_path,
     job_busy,

@@ -256,12 +256,6 @@ def test_the_load_route_skips_the_arbiter_only_once_native_is_active():
     assert settle < window.index("if needs_gpu:")
 
 
-def test_training_keeps_an_off_torch_images_model():
-    import routes.training as training_routes
-    source = inspect.getsource(training_routes)
-    assert 'getattr(diffusion, "runs_off_torch_device", False) is True' in source
-
-
 def _drive_load_route(
     monkeypatch,
     *,
@@ -354,32 +348,6 @@ def test_an_off_torch_native_load_is_admitted_during_training(monkeypatch):
     assert raised is None, raised
     assert "training_guard" not in calls
     assert calls[-1] == "begin_load"
-
-
-def test_diffusion_training_keeps_an_off_torch_images_model(monkeypatch):
-    import routes.training as training_routes
-    from core.inference import gpu_arbiter
-
-    unloaded: list[str] = []
-    resident = SimpleNamespace(
-        runs_off_torch_device = True,
-        is_loaded = True,
-        unload = lambda: unloaded.append("images"),
-    )
-    monkeypatch.setattr(r, "get_active_diffusion_engine", lambda: resident)
-    monkeypatch.setattr(gpu_arbiter, "release", lambda owner: unloaded.append(f"release:{owner}"))
-    monkeypatch.setattr(
-        "core.inference.video.get_video_backend",
-        lambda: SimpleNamespace(status = lambda: {"loaded": False}, unload = lambda: None),
-    )
-    monkeypatch.setattr("routes.training_vram.summarize_resident_chat", lambda: {"any": False})
-    training_routes._free_gpu_for_diffusion_training()
-    assert "images" not in unloaded
-    assert f"release:{gpu_arbiter.DIFFUSION}" not in unloaded
-
-    resident.runs_off_torch_device = False
-    training_routes._free_gpu_for_diffusion_training()
-    assert "images" in unloaded
 
 
 @pytest.mark.parametrize("installed", ["rocm", "vulkan", "cpu", None])

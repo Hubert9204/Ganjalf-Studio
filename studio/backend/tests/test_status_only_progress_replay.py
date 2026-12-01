@@ -93,13 +93,3 @@ def test_a_warning_mid_run_does_not_replot_either():
     on_progress(progress)
     on_progress(progress)
     assert published == [12]
-
-
-def test_the_worker_publishes_only_changed_measurements():
-    text = (_BACKEND / "core/training/worker.py").read_text(encoding = "utf-8")
-    body = text[text.index("def _create_trainer_progress_callback") :]
-    body = body[: body.index("def _create_embedding_progress_callback")]
-    assert "is_repeat = metrics == last_metrics[0]" in body
-    assert "and not is_repeat" in body
-    # Wall-clock fields move on every call and would defeat the comparison.
-    assert "progress.elapsed_seconds," not in body[: body.index("event_queue.put")]

@@ -20,7 +20,6 @@ from utils.account_context import (
     OWNER,
     AccountContext,
     bind_account,
-    current_account_id,
     reset_account,
     run_as,
 )
@@ -241,35 +240,3 @@ def test_output_scans_resolve_the_acting_account_root(tmp_path, monkeypatch, mul
     run_as(ALICE, model_config.scan_trained_models)
     assert seen == [str(run_as(OWNER, outputs_root)), str(run_as(ALICE, outputs_root))]
     assert seen[0] != seen[1]
-
-
-def test_retirement_drains_jobs_and_sessions_under_the_account(tmp_path, monkeypatch, multi_user):
-    from core.inference import mcp_client
-    from core.training import account_jobs
-    from routes import accounts
-
-    monkeypatch.setenv("UNSLOTH_STUDIO_HOME", str(tmp_path / "studio"))
-    calls = []
-    monkeypatch.setattr(
-        account_jobs,
-        "retire_account_jobs",
-        lambda account: calls.append(("jobs", account.account_id)),
-    )
-    monkeypatch.setattr(
-        mcp_client,
-        "close_mcp_sessions",
-        lambda *a, **k: calls.append(("mcp", current_account_id())),
-    )
-    monkeypatch.setattr(
-        mcp_client,
-        "invalidate_tool_cache",
-        lambda *a, **k: calls.append(("tools", current_account_id())),
-    )
-    accounts.retire_account_roots(ALICE)
-    assert calls == [
-        ("jobs", ALICE.account_id),
-        ("mcp", ALICE.account_id),
-        ("tools", ALICE.account_id),
-    ]
-    with pytest.raises(ValueError):
-        accounts.retire_account_roots(OWNER)

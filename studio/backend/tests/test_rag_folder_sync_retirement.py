@@ -14,7 +14,7 @@ import pytest
 
 from auth import policy
 from core.rag import folder_sync
-from core.training import account_jobs as jobs
+from core import account_jobs as jobs
 from storage import rag_db
 from utils.account_context import AccountContext, run_as
 

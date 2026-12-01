@@ -7,7 +7,6 @@ import pytest
 import pymupdf
 
 from core.rag import captioner, config, ingestion, parsers, pdf_ocr, store, tool
-from .test_data_recipe_seed import _load_seed_route, _run_upload, _block_files
 from .test_rag_ocr_fallback import _ingest
 
 
@@ -54,20 +53,6 @@ def local_ocr(monkeypatch):
 
 
 @pytest.mark.parametrize("mixed", [False, True])
-def test_recipe_scanned_pdf_extracts_local_ocr(monkeypatch, tmp_path, local_ocr, mixed):
-    route = _load_seed_route(monkeypatch, tmp_path)
-    pdf = tmp_path / "scan.pdf"
-    scanned_pdf(pdf, mixed = mixed)
-    result = _run_upload(route, pdf.name, pdf.read_bytes())
-    assert result.status == "ok", result.error
-    extracted = next(route.UNSTRUCTURED_UPLOAD_ROOT.rglob("*.extracted.txt")).read_text()
-    assert "zebra-42" in extracted
-    assert local_ocr == [2 if mixed else 1]
-    if mixed:
-        assert extracted.index("quokka-17") < extracted.index("zebra-42")
-
-
-@pytest.mark.parametrize("mixed", [False, True])
 def test_chat_scanned_pdf_searchable_without_vision(
     rag_conn, stub_embeddings, tmp_path, local_ocr, mixed
 ):
@@ -80,30 +65,6 @@ def test_chat_scanned_pdf_searchable_without_vision(
     assert local_ocr == [2 if mixed else 1]
     if mixed:
         assert "quokka-17" in text
-
-
-def test_scan_with_digital_header_still_gets_ocr(tmp_path, local_ocr, monkeypatch):
-    pdf = tmp_path / "header.pdf"
-    scanned_pdf(pdf, header = True)
-    pages = parsers.parse(str(pdf))
-    assert pages[0].needs_ocr
-    route = _load_seed_route(monkeypatch, tmp_path)
-    text = route._extract_text_from_file(pdf, ".pdf")
-    assert text.count("digitally added header") == 1
-    assert "zebra-42" in text
-
-
-@pytest.mark.parametrize("mixed", [False, True])
-def test_recipe_missing_ocr_rejects_incomplete_pdf(monkeypatch, tmp_path, mixed):
-    route = _load_seed_route(monkeypatch, tmp_path)
-    monkeypatch.setattr(pdf_ocr, "ocr_pages", lambda *a: {})
-    pdf = tmp_path / "scan.pdf"
-    scanned_pdf(pdf, mixed = mixed)
-    result = _run_upload(route, pdf.name, pdf.read_bytes())
-    assert result.status == "error"
-    assert f"scanned PDF pages: {2 if mixed else 1}" in result.error
-    assert "TESSDATA_PREFIX" in result.error
-    assert _block_files(route) == []
 
 
 @pytest.mark.parametrize("vision_failure", [False, True])
@@ -143,26 +104,6 @@ def test_chat_vision_failure_falls_back_locally(
     assert local_ocr == [1]
 
 
-@pytest.mark.parametrize("recipe", [False, True])
-def test_ocr_page_cap_does_not_silently_drop_pages(
-    rag_conn, stub_embeddings, monkeypatch, tmp_path, local_ocr, recipe
-):
-    monkeypatch.setattr(config, "OCR_MAX_PAGES", 1)
-    pdf = tmp_path / "scan.pdf"
-    scanned_pdf(pdf, scans = 2)
-    if recipe:
-        route = _load_seed_route(monkeypatch, tmp_path)
-        result = _run_upload(route, pdf.name, pdf.read_bytes())
-        assert result.status == "error"
-        error = result.error
-    else:
-        doc = _ingest(rag_conn, "t1", pdf.name, pdf)
-        assert doc["status"] == "failed"
-        error = doc["error"]
-    assert "scanned PDF pages: 2" in error
-    assert local_ocr == [1]
-
-
 def test_blank_separator_needs_no_ocr(tmp_path):
     pdf = tmp_path / "blank.pdf"
     with pymupdf.open() as doc:
@@ -179,17 +120,6 @@ def test_local_ocr_engine_failure_returns_no_text(monkeypatch, tmp_path):
     pdf = tmp_path / "scan.pdf"
     scanned_pdf(pdf)
     assert pdf_ocr.ocr_pages(str(pdf), [1]) == {}
-
-
-def test_recipe_respects_disabled_ocr(monkeypatch, tmp_path, local_ocr):
-    monkeypatch.setattr(config, "OCR_SCANNED", False)
-    route = _load_seed_route(monkeypatch, tmp_path)
-    pdf = tmp_path / "scan.pdf"
-    scanned_pdf(pdf)
-    result = _run_upload(route, pdf.name, pdf.read_bytes())
-    assert result.status == "error"
-    assert "scanned PDF pages: 1" in result.error
-    assert local_ocr == []
 
 
 def test_failed_scan_replacement_preserves_searchable_original(

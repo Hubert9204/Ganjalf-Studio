@@ -103,18 +103,6 @@ def test_path_only_media_cell_on_a_share_is_not_opened(path):
     assert len(opened) == 2
 
 
-@pytest.mark.parametrize("path", UNC)
-def test_recipe_preview_image_on_a_share_is_not_opened(monkeypatch, path):
-    from PIL import Image
-
-    from core.data_recipe import jsonable
-
-    opened = []
-    monkeypatch.setattr(Image, "open", lambda p, *a, **k: opened.append(p))
-    assert jsonable._to_pil_from_hf_image_dict({"path": path, "bytes": None}) is None
-    assert opened == []
-
-
 @pytest.mark.parametrize("source", UNC)
 def test_modular_index_share_component_is_not_probed(monkeypatch, source):
     from core.inference import media_locality

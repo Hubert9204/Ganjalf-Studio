@@ -189,28 +189,6 @@ class EmbedderSlot(ToolOutput):
     model: Optional[RouteText] = None
 
 
-class TrainingSlot(ToolOutput):
-    job_id: Optional[RouteText] = None
-    phase: RouteText = "idle"
-    is_training_running: bool = False
-    message: RouteText = ""
-    error: Optional[RouteText] = None
-    step: Optional[int] = None
-    total_steps: Optional[int] = None
-    loss: Optional[float] = None
-    progress_percent: Optional[float] = None
-    eta_seconds: Optional[float] = None
-    elapsed_seconds: Optional[float] = None
-
-
-class TrainingJob(TrainingSlot):
-    # Once completed: the run folder and its checkpoints by the names export_model and load_model take.
-    run_folder: Optional[RouteText] = None
-    checkpoints: list[RouteText] = []
-    # The call that returns the run's full loss curve.
-    loss_history: Optional[str] = None
-
-
 class ExportSlot(ToolOutput):
     active: bool = False
     op_kind: Optional[RouteText] = None
@@ -239,8 +217,6 @@ class StudioStatus(ToolOutput):
     video: VideoSlot = VideoSlot()
     stt: SttSlot = SttSlot()
     embedder: EmbedderSlot = EmbedderSlot()
-    training: TrainingSlot = TrainingSlot()
-    diffusion_training: TrainingSlot = TrainingSlot()
     export: ExportSlot = ExportSlot()
     hardware: HardwareSlot = HardwareSlot()
     # Slots whose route failed, with the reason; the other slots are still reported.
@@ -624,15 +600,6 @@ class RecipeResult(ToolOutput):
     job_id: Optional[RouteText] = None
 
 
-class RecipeInfo(ToolOutput):
-    stage: Optional[RouteText] = None
-    rows: Optional[int] = None
-    # The saved dataset's name under Studio's recipes folder, never its path.
-    dataset: Optional[RouteText] = None
-    total_rows: Optional[int] = None
-    data_rows: Optional[list[dict[str, Any]]] = None
-
-
 class DownloadRef(ToolOutput):
     # What get_job(kind="download") and cancel(kind="model_download") take; None for a speech-to-text download.
     id: Optional[RouteText] = None
@@ -660,130 +627,15 @@ class JobStatus(ToolOutput):
     progress_percent: Optional[float] = None
     # While the job runs: seconds to wait before the next get_job call without wait_s.
     poll_after_s: Optional[float] = None
-    training: Optional[TrainingJob] = None
     load: Optional[LoadResult] = None
     queue_position: Optional[int] = None
     eta_s: Optional[float] = None
     error: Optional[RouteText] = None
     error_code: Optional[RouteText] = None
     video: Optional[VideoInfo] = None
-    recipe: Optional[RecipeInfo] = None
     download: Optional[DownloadRef] = None
     export: Optional[ExportInfo] = None
     jobs: Optional[list[Union[ExportJobSummary, JobSummary]]] = None
-
-
-class LocalDataset(ToolOutput):
-    id: RouteText
-    label: RouteText
-    source: RouteText = "local"
-    rows: Optional[int] = None
-    # What config.local_datasets takes for any account; ``id`` alone works for the owner only.
-    ref: Optional[RouteText] = None
-
-
-class CachedDataset(ToolOutput):
-    repo_id: RouteText
-    size_bytes: Optional[int] = None
-
-
-class DatasetFormat(ToolOutput):
-    detected_format: Optional[RouteText] = None
-    requires_manual_mapping: Optional[bool] = None
-    columns: list[RouteText] = []
-    suggested_mapping: Optional[dict[str, RouteText]] = None
-    is_image: Optional[bool] = None
-    is_audio: Optional[bool] = None
-    total_rows: Optional[int] = None
-    warning: Optional[RouteText] = None
-
-
-class DatasetDownload(ToolOutput):
-    repo_id: RouteText
-    state: RouteText
-    error: Optional[RouteText] = None
-
-
-class DatasetUpload(ToolOutput):
-    id: RouteText
-    filename: RouteText
-    # The handle config.local_datasets takes; never the stored path.
-    ref: RouteText
-
-
-class ImageDatasetUpload(ToolOutput):
-    # What start_training kind "diffusion" takes as config.data_dir.
-    name: RouteText
-    image_count: Optional[int] = None
-    caption_count: Optional[int] = None
-    uploaded: Optional[int] = None
-
-
-class DatasetsResult(ToolOutput):
-    local: Optional[list[LocalDataset]] = None
-    cached: Optional[list[CachedDataset]] = None
-    format: Optional[DatasetFormat] = None
-    download: Optional[DatasetDownload] = None
-    uploaded: Optional[DatasetUpload] = None
-    image_dataset: Optional[ImageDatasetUpload] = None
-
-
-ConfigScalar = Union[StrictBool, StrictInt, StrictFloat, RouteText]
-ConfigValue = Union[ConfigScalar, list[ConfigScalar], dict[str, ConfigScalar]]
-
-
-class TrainingStarted(ToolOutput):
-    # None when validate_only checked the config without starting anything.
-    job_id: Optional[RouteText] = None
-    status: RouteText
-    message: Optional[RouteText] = None
-    # validate_only: the config as the route will read it, without paths or secrets.
-    config: Optional[dict[str, ConfigValue]] = None
-    # What cancel(kind="training_start") takes while the job has not begun.
-    start_request_id: Optional[RouteText] = None
-
-
-TrainingScalar = Union[StrictBool, StrictInt, StrictFloat, RouteText]
-
-
-class TrainingRun(ToolOutput):
-    id: RouteText
-    status: RouteText
-    model_name: Optional[RouteText] = None
-    dataset_name: Optional[RouteText] = None
-    display_name: Optional[RouteText] = None
-    started_at: Optional[RouteText] = None
-    ended_at: Optional[RouteText] = None
-    final_step: Optional[int] = None
-    final_loss: Optional[float] = None
-    can_resume: bool = False
-    error_message: Optional[RouteText] = None
-    # The run's folder name, which is also its checkpoint name for export_model.
-    run_folder: Optional[RouteText] = None
-
-
-class TrainingRunDetail(TrainingRun):
-    config: dict[str, TrainingScalar] = {}
-    step_history: Optional[list[int]] = None
-    loss_history: Optional[list[float]] = None
-
-
-class CheckpointName(ToolOutput):
-    run: RouteText
-    # "<run folder>" for the final weights, "<run folder>/<checkpoint>" for an intermediate one.
-    name: RouteText
-    loss: Optional[float] = None
-    base_model: Optional[RouteText] = None
-    peft_type: Optional[RouteText] = None
-    lora_rank: Optional[int] = None
-    is_quantized: bool = False
-
-
-class TrainingRuns(ToolOutput):
-    runs: list[TrainingRun] = []
-    total: Optional[int] = None
-    run: Optional[TrainingRunDetail] = None
-    checkpoints: Optional[list[CheckpointName]] = None
 
 
 class ExportJobRef(ToolOutput):

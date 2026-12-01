@@ -31,9 +31,6 @@ _backend_root = Path(__file__).resolve().parent.parent
 if str(_backend_root) not in sys.path:
     sys.path.insert(0, str(_backend_root))
 
-# Ganjalf: training is off by default (utils/ganjalf_training.py) but its code stays in the tree,
-# so its tests keep running with the routes mounted. test_ganjalf_training_off covers the default.
-os.environ.setdefault("GANJALF_TRAINING", "1")
 # Ganjalf: no automatic llama.cpp release checks by default (utils/prebuilt/freshness_flow.py);
 # the update-check code stays, so its tests run with the check on.
 os.environ.setdefault("GANJALF_LLAMA_UPDATE_CHECK", "1")
@@ -1485,16 +1482,6 @@ def stub_embeddings(monkeypatch):
     )
     monkeypatch.setattr(embeddings, "warm", lambda model_name = None: None)
     return dim
-
-
-@pytest.fixture
-def dit_train_host(monkeypatch):
-    """Pin the accelerator and bf16 probes so DiT family metadata does not vary by runner's GPU."""
-    import core.training.diffusion_train_common as dtc
-
-    monkeypatch.setattr(dtc, "dit_accelerator_missing_reason", lambda *_a, **_k: None)
-    monkeypatch.setattr(dtc, "bf16_unsupported_reason", lambda *_a, **_k: None)
-    return dtc
 
 
 @pytest.fixture(autouse = True)

@@ -93,7 +93,6 @@ from unsloth_cli._argv import _expand_attached_np_short
 
 # typer lists commands before sub-apps, each in registration order.
 _COMMAND_ORDER = (
-    "train",
     "inference",
     "chat",
     "export",
@@ -126,7 +125,6 @@ _load_every_command = not _windows_studio_mutation_entry and (
 del _cli_args
 
 if _load_every_command:
-    from unsloth_cli.commands.train import train
     from unsloth_cli.commands.inference import inference
     from unsloth_cli.commands.chat import chat
     from unsloth_cli.commands.start import start_app
@@ -216,7 +214,7 @@ else:  # pragma: no cover
 
 
 app = typer.Typer(
-    help = "Command-line interface for Unsloth training, inference, and export.",
+    help = "Command-line interface for Ganjalf Studio: inference, chat, export and the Studio server.",
     context_settings = {"help_option_names": ["-h", "--help"]},
     **({"cls": _ArgvCapturingGroup} if _ArgvCapturingGroup is not None else {}),
 )
@@ -266,7 +264,6 @@ def main(
 
 
 _LAZY_COMMANDS = (
-    "train",
     "inference",
     "chat",
     "export",
@@ -283,10 +280,7 @@ _ACTIVE_LAZY_COMMANDS = () if _windows_studio_mutation_entry else _LAZY_COMMANDS
 
 
 def _register_command(app, name):
-    if name == "train":
-        from unsloth_cli.commands.train import train
-        app.command()(train)
-    elif name == "inference":
+    if name == "inference":
         from unsloth_cli.commands.inference import inference
         app.command()(inference)
     elif name == "chat":
@@ -404,7 +398,6 @@ if _ArgvCapturingGroup is None:  # pragma: no cover - no group class to defer th
 
 # Names this module used to import eagerly, for callers that still read them here.
 _LAZY_ATTRIBUTES = {
-    "train": ("unsloth_cli.commands.train", "train"),
     "inference": ("unsloth_cli.commands.inference", "inference"),
     "chat": ("unsloth_cli.commands.chat", "chat"),
     "start_app": ("unsloth_cli.commands.start", "start_app"),

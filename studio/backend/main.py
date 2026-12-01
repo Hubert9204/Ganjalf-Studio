@@ -448,14 +448,11 @@ from routes import (
     auth_router,
     chat_export_router,
     chat_history_router,
-    data_recipe_router,
-    datasets_router,
     export_router,
     external_import_router,
     inference_router,
     inference_studio_router,
     mcp_servers_router,
-    openai_fine_tuning_router,
     skills_router,
     plugins_router,
     computer_use_router,
@@ -465,8 +462,6 @@ from routes import (
     rag_router,
     research_runs_router,
     chat_generation_runs_router,
-    training_history_router,
-    training_router,
     video_router,
     video_openai_router,
     youtube_router,
@@ -504,7 +499,6 @@ from auth.authentication import authenticated_via_api_key, get_current_subject
 from hub.utils.host_paths import redact_inventory_host_paths
 from utils.hardware import (
     start_background_detection,
-    get_device,
     DeviceType,
     get_backend_visible_gpu_info,
 )
@@ -853,7 +847,7 @@ def _post_warm_background_work(generation: Optional[int] = None) -> None:
 
     try:
         from core import chat_originals
-        from core.training.account_jobs import startup_reconciliation_accounts
+        from core.account_jobs import startup_reconciliation_accounts
         from utils.account_context import run_as
 
         for account in startup_reconciliation_accounts():
@@ -1011,7 +1005,7 @@ async def lifespan(app: FastAPI):
     from utils.account_context import OWNER as _owner_account, run_as as _run_as
 
     try:
-        from core.training.account_jobs import startup_reconciliation_accounts
+        from core.account_jobs import startup_reconciliation_accounts
         _reconcile_accounts = startup_reconciliation_accounts()
     except Exception as exc:
         _lifespan_log.warning("could not enumerate accounts to reconcile: %s", exc)
@@ -2195,16 +2189,6 @@ app.add_middleware(
 )
 
 
-from starlette.responses import RedirectResponse as _RedirectResponse  # noqa: E402
-
-
-@app.get("/recipes", include_in_schema = False)
-@app.get("/recipes/{rest:path}", include_in_schema = False)
-async def _recipes_redirect(rest: str = ""):
-    target = "/data-recipes" + (("/" + rest) if rest else "")
-    return _RedirectResponse(url = target, status_code = 308)
-
-
 from utils.host_policy import (
     cors_origin_regex_for_mode,
     cors_origins_for_mode,
@@ -2280,11 +2264,6 @@ app.include_router(
     prefix = "/api/accounts",
     tags = ["accounts"],
 )
-# Ganjalf: training is off unless GANJALF_TRAINING=1 (utils/ganjalf_training.py).
-from utils.ganjalf_training import training_enabled as _ganjalf_training_enabled  # noqa: E402
-
-if _ganjalf_training_enabled():
-    app.include_router(training_router, prefix = "/api/train", tags = ["training"])
 app.include_router(models_router, prefix = "/api/models", tags = ["models"])
 app.include_router(chat_history_router, prefix = "/api/chat", tags = ["chat"])
 app.include_router(chat_export_router, prefix = "/api/chat-export", tags = ["chat"])
@@ -2305,8 +2284,6 @@ app.include_router(video_restyle_router, prefix = "/api/inference", tags = ["inf
 app.include_router(video_openai_router, prefix = "/v1", tags = ["openai-compat"])
 
 app.include_router(inference_router, prefix = "/v1", tags = ["openai-compat"])
-if _ganjalf_training_enabled():
-    app.include_router(openai_fine_tuning_router, prefix = "/v1", tags = ["openai-compat"])
 app.include_router(systemone_router, prefix = "/v1", tags = ["systemone"])
 # Must register before the SPA catch-all or /props and /version return index.html.
 app.include_router(llama_compat_router, tags = ["openai-compat"])
@@ -2325,9 +2302,6 @@ app.include_router(prompts_router, prefix = "/api/prompts", tags = ["prompts"])
 app.include_router(scheduled_tasks_router, prefix = "/api/scheduled-tasks", tags = ["scheduled-tasks"])
 app.include_router(library_router, prefix = "/api/library", tags = ["library"])
 app.include_router(profile_stats_router, prefix = "/api/profile", tags = ["profile"])
-if _ganjalf_training_enabled():
-    app.include_router(datasets_router, prefix = "/api/datasets", tags = ["datasets"])
-    app.include_router(data_recipe_router, prefix = "/api/data-recipe", tags = ["data-recipe"])
 app.include_router(llama_router, prefix = "/api/llama", tags = ["llama"])
 app.include_router(engines_router, prefix = "/api/engines", tags = ["engines"])
 app.include_router(whisper_router, prefix = "/api/whisper", tags = ["whisper"])
@@ -2335,8 +2309,6 @@ app.include_router(npu_router, prefix = "/api/npu", tags = ["npu"])
 app.include_router(export_router, prefix = "/api/export", tags = ["export"])
 app.include_router(external_import_router, prefix = "/api/import", tags = ["import"])
 app.include_router(rag_router, prefix = "/api/rag", tags = ["rag"])
-if _ganjalf_training_enabled():
-    app.include_router(training_history_router, prefix = "/api/train", tags = ["training-history"])
 app.include_router(hub_inventory_router, prefix = "/api/hub", tags = ["hub"])
 app.include_router(hub_datasets_router, prefix = "/api/hub/datasets", tags = ["hub"])
 app.include_router(picker_templates_router, prefix = "/api/picker", tags = ["picker"])
@@ -2592,8 +2564,8 @@ async def health_check(request: Request, detect_hardware: bool = False):
         "service": "Unsloth UI Backend",
         # Literal True when there is no snapshot, not a CHAT_ONLY read: a pass in flight sets it False before a CPU fallback.
         "chat_only": snapshot[0] if snapshot is not None else True,
-        # Ganjalf: training is off unless GANJALF_TRAINING=1; the UI hides its pages.
-        "training_enabled": _ganjalf_training_enabled(),
+        # Ganjalf has no training; the UI keeps its training pages hidden.
+        "training_enabled": False,
         "desktop_protocol_version": 1,
         # Lockstep: see the note in /api/liveness above.
         "desktop_manageability_version": 2,
@@ -3457,6 +3429,16 @@ def get_disk_space(
 async def get_gpu_visibility(current_subject: str = Depends(get_current_subject)):
     # Off-loop: get_device() blocks on detection while the warm is still importing torch.
     return await asyncio.to_thread(get_backend_visible_gpu_info)
+
+
+@app.get("/api/system/gpu-utilization")
+async def get_gpu_utilization_snapshot(current_subject: str = Depends(get_current_subject)):
+    """Live GPU utilization for the active backend (was /api/train/hardware)."""
+    from utils.hardware import get_gpu_utilization, gpu_query
+
+    # Off-loop: the first call blocks on detection while the warm is importing torch.
+    with gpu_query.display_reads():
+        return await asyncio.to_thread(get_gpu_utilization)
 
 
 @app.get("/api/system/hardware")

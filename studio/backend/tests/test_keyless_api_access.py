@@ -1068,7 +1068,7 @@ def test_browser_guards_hold_before_password_setup():
 
 def test_protected_side_effect_guards_remain_wired():
     import inspect
-    from routes import auth, inference, mcp_servers, preview, rag, training_history, video
+    from routes import auth, inference, mcp_servers, preview, rag, video
 
     auth_source = inspect.getsource(auth)
     assert auth_source.count("_require_a_credential_of_its_own(") >= 6
@@ -1081,12 +1081,7 @@ def test_protected_side_effect_guards_remain_wired():
     assert all(
         "authenticated_without_credential" in inspect.getsource(handler)
         and "not no_credential" in inspect.getsource(handler)
-        for handler in (
-            preview.list_previews,
-            training_history.list_training_runs,
-            training_history.get_training_run_detail,
-            training_history.update_training_run,
-        )
+        for handler in (preview.list_previews,)
     )
     assert all(
         "request_admitted_without_credential" in inspect.getsource(handler)

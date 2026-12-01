@@ -77,7 +77,9 @@ permissions:
 
 jobs:
   install-load:
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    # Ganjalf: macOS runners are opt-in (repo variable GANJALF_MACOS_CI=true); hosted macOS
+    # capacity often leaves these jobs unassigned until they are cancelled.
+    if: vars.GANJALF_MACOS_CI == 'true' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     name: Install + load (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25

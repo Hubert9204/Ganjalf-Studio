@@ -791,39 +791,6 @@ def test_security_gates_run_before_ssm_install():
 # ── training worker shares these tables and pins ──────────────────────────────
 
 
-def test_constants_shared_with_training_worker():
-    try:
-        from core.training import worker as tw
-    except Exception as exc:  # pragma: no cover - only when training deps absent
-        pytest.skip(f"training worker not importable here: {exc}")
-    from utils import kernel_install
-
-    assert tw._model_is_ssm is ssm_runtime.model_is_ssm
-    assert tw._model_wants_causal_conv1d is ssm_runtime.model_wants_causal_conv1d
-    assert tw.CAUSAL_CONV1D is ssm_runtime.CAUSAL_CONV1D is kernel_install.CAUSAL_CONV1D
-    assert tw.MAMBA_SSM is ssm_runtime.MAMBA_SSM is kernel_install.MAMBA_SSM
-    assert tw._hipcc_gcc_install_dir is ssm_runtime._hipcc_gcc_install_dir
-
-    for name in (
-        "unsloth/NVIDIA-Nemotron-3-Nano-4B",
-        "nvidia/Nemotron-H-8B",
-        "tiiuae/Falcon-H1-0.5B",
-        "ibm-granite/granite-4.0-h-micro",
-        "Qwen/Qwen3-Next-80B",
-        "unsloth/Qwen3.5-2B",
-        "LiquidAI/LFM2-1.2B",
-        "state-spaces/mamba-2.8b-hf",
-        "ai21labs/Jamba-v0.1",
-        "Zyphra/Zamba2-7B",
-        "ibm/Bamba-9B",
-        "unsloth/Llama-3.2-1B-Instruct",
-        "unsloth/Qwen2.5-7B",
-    ):
-        assert ssm_runtime.model_wants_causal_conv1d(name) == tw._model_wants_causal_conv1d(
-            name
-        ), name
-
-
 def _write_config(directory: Path, config: dict) -> Path:
     directory.mkdir(parents = True, exist_ok = True)
     (directory / "config.json").write_text(json.dumps(config), encoding = "utf-8")
@@ -1251,11 +1218,6 @@ def test_the_authorized_adapter_base_pin_wins(tmp_path):
     adapter = _local_adapter(tmp_path, llama)
     assert ssm_runtime.resolved_model_is_ssm(adapter, adapter, None) is False
     assert ssm_runtime.resolved_model_is_ssm(adapter, adapter, None, adapter_base = falcon) is True
-
-
-def test_the_training_worker_passes_the_adapter_base_pin():
-    src = (_BACKEND / "core" / "training" / "worker.py").read_text(encoding = "utf-8")
-    assert 'adapter_base = config.get("adapter_base_pin") or None' in src
 
 
 # ── the modeling-source scan works without importing transformers ─────────────

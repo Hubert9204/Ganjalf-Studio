@@ -171,29 +171,6 @@ def test_install_kernel_uses_the_wheel_url_builder(monkeypatch):
     assert seen["installed"] == wheel_utils.mamba_ssm_pure_wheel_url()
 
 
-def test_training_worker_routes_triton_loads_to_the_pure_wheel(monkeypatch):
-    from unittest import mock
-
-    from core.training import worker
-
-    install_mock = mock.Mock(return_value = True)
-    monkeypatch.setattr(worker, "_install_package_wheel_first", install_mock)
-    monkeypatch.setattr(worker.sys, "platform", "linux")
-    worker._ensure_mamba_ssm(
-        event_queue = [],
-        model_name = "nvidia/NVIDIA-Nemotron-Nano-9B-v2",
-        required = True,
-        essential = True,
-        triton_only = True,
-    )
-    kwargs = install_mock.call_args.kwargs
-    assert kwargs["wheel_url_builder"] is wheel_utils.mamba_ssm_pure_wheel_url
-    assert kwargs["allow_source_build"] is False and kwargs["import_name"] == "mamba_ssm"
-    # And the worker's load path asks the shared predicate before installing anything.
-    src = (_BACKEND / "core" / "training" / "worker.py").read_text(encoding = "utf-8")
-    assert "triton_only = mamba2_runs_on_triton(kernels)" in src
-
-
 # ── Fallback: no usable extension-free wheel -> the CUDA-wheel route ──────────
 
 
@@ -323,59 +300,6 @@ def test_the_pure_failure_is_remembered_on_its_own_key(real_install, monkeypatch
     assert real_install["installed"] == [real_install["cuda_url"]]
 
 
-def test_training_worker_reports_whether_the_pure_wheel_took(monkeypatch):
-    from unittest import mock
-
-    from core.training import worker
-
-    monkeypatch.setattr(worker.sys, "platform", "linux")
-    for result in (True, False):
-        monkeypatch.setattr(worker, "_install_package_wheel_first", mock.Mock(return_value = result))
-        assert (
-            worker._ensure_mamba_ssm(
-                event_queue = [],
-                model_name = "nvidia/NVIDIA-Nemotron-Nano-9B-v2",
-                required = True,
-                essential = True,
-                triton_only = True,
-            )
-            is result
-        )
-    src = (_BACKEND / "core" / "training" / "worker.py").read_text(encoding = "utf-8")
-    # On a False answer the run takes the CUDA route: causal-conv1d, then the CUDA mamba-ssm.
-    start = src.index("triton_only = mamba2_runs_on_triton(kernels)")
-    block = src[start : src.index("_ensure_flash_attn_for_long_context(", start)]
-    assert "if not triton_only:" in block
-    assert block.index("_ensure_causal_conv1d_fast_path(") < block.index("if not triton_only:")
-
-
-def test_training_failure_memo_follows_the_wheel_source(monkeypatch):
-    from core.training import worker
-
-    seen = []
-    monkeypatch.setattr(worker, "_is_importable", lambda name: False)
-    monkeypatch.setattr(worker, "_model_offline_mode_enabled", lambda: False)
-    monkeypatch.setattr(worker, "_package_installs_offline", lambda: False)
-    pure_failed = ssm_runtime._failure_key("mamba_ssm", wheel_utils.mamba_ssm_pure_wheel_url)
-    monkeypatch.setattr(ssm_runtime, "_FAILED_INSTALLS", {pure_failed})
-    monkeypatch.setattr(
-        worker,
-        "_attempt_package_install",
-        lambda **k: seen.append(k.get("wheel_url_builder")) or True,
-    )
-    kwargs = worker._pinned_kernel_kwargs(worker.MAMBA_SSM)
-    # The remembered pure failure skips the pure attempt ...
-    assert (
-        worker._install_package_wheel_first(
-            event_queue = [], **kwargs, wheel_url_builder = wheel_utils.mamba_ssm_pure_wheel_url
-        )
-        is False
-    )
-    # ... but not the CUDA wheel.
-    assert worker._install_package_wheel_first(event_queue = [], **kwargs) is True
-    assert seen == [None]
-
-
 # ── The CUDA route never settles for the extension-free wheel ─────────────────
 
 
@@ -473,38 +397,6 @@ def test_the_pure_route_keeps_an_installed_cuda_mamba_ssm(real_install, monkeypa
         )
         == []
     )
-
-
-def test_training_cuda_route_replaces_the_extension_free_wheel(monkeypatch, tmp_path):
-    from core.training import worker
-
-    importable = {"mamba_ssm"}
-    seen = {}
-    monkeypatch.setattr(worker, "_is_importable", lambda name: name in importable)
-    monkeypatch.setattr(worker, "_model_offline_mode_enabled", lambda: False)
-    monkeypatch.setattr(worker, "_package_installs_offline", lambda: False)
-    monkeypatch.setattr(ssm_runtime, "_FAILED_INSTALLS", set())
-    monkeypatch.setenv("UNSLOTH_KERNEL_LOCK_DIR", str(tmp_path / "locks"))
-
-    def attempt(**kwargs):
-        seen.update(kwargs)
-        importable.add(ssm_runtime.MAMBA_SSM_EXTENSION)
-        return True
-
-    monkeypatch.setattr(worker, "_attempt_package_install", attempt)
-    monkeypatch.setitem(sys.modules, "mamba_ssm", types.ModuleType("mamba_ssm"))
-    from unittest import mock
-
-    assert worker._install_package_wheel_first(
-        event_queue = mock.Mock(),
-        **worker._pinned_kernel_kwargs(worker.MAMBA_SSM),
-        extension = ssm_runtime.MAMBA_SSM_EXTENSION,
-    )
-    assert seen["replacing"] is True and seen["extension"] == ssm_runtime.MAMBA_SSM_EXTENSION
-    assert "mamba_ssm" not in sys.modules
-    # And the CUDA-route call asks for the extension.
-    src = (_BACKEND / "core" / "training" / "worker.py").read_text(encoding = "utf-8")
-    assert "extension = MAMBA_SSM_EXTENSION" in src
 
 
 # ── Remote code counts only when the load runs it ─────────────────────────────
@@ -649,76 +541,6 @@ def _training_env(
     return worker, uninstalled
 
 
-def test_training_offline_drops_an_extension_free_copy(monkeypatch, tmp_path):
-    from unittest import mock
-
-    importable = {"mamba_ssm"}
-    worker, uninstalled = _training_env(monkeypatch, tmp_path, importable, offline = True)
-    assert not worker._install_package_wheel_first(
-        event_queue = mock.Mock(),
-        **worker._pinned_kernel_kwargs(worker.MAMBA_SSM),
-        extension = ssm_runtime.MAMBA_SSM_EXTENSION,
-    )
-    assert uninstalled == ["mamba-ssm"]
-
-
-def test_training_remembered_failure_drops_an_extension_free_copy(monkeypatch, tmp_path):
-    from unittest import mock
-
-    importable = {"mamba_ssm"}
-    worker, uninstalled = _training_env(monkeypatch, tmp_path, importable)
-    ssm_runtime._FAILED_INSTALLS.add(ssm_runtime._failure_key("mamba_ssm"))
-    assert not worker._install_package_wheel_first(
-        event_queue = mock.Mock(),
-        **worker._pinned_kernel_kwargs(worker.MAMBA_SSM),
-        extension = ssm_runtime.MAMBA_SSM_EXTENSION,
-    )
-    assert uninstalled == ["mamba-ssm"]
-
-
-def test_training_source_build_replaces_the_extension_free_copy(monkeypatch, tmp_path):
-    from unittest import mock
-
-    importable = {"mamba_ssm"}
-    worker, uninstalled = _training_env(monkeypatch, tmp_path, importable)
-    events = []
-    monkeypatch.setattr(
-        worker,
-        "probe_torch_wheel_env",
-        lambda **k: {
-            "cuda_version": "12.8",
-            "cuda_major": "12",
-            "torch_mm": "2.11",
-            "platform_tag": "linux_x86_64",
-        },
-    )
-    monkeypatch.setattr(worker, "url_exists", lambda url: False)  # no prebuilt: source path
-    monkeypatch.setattr(worker, "pinned_source_build_supported", lambda env: True)
-    monkeypatch.setattr(worker.sys, "platform", "linux")
-
-    def build(cmd, **kwargs):
-        events.append(("build", list(uninstalled)))
-        importable.update({"mamba_ssm", ssm_runtime.MAMBA_SSM_EXTENSION})
-        return types.SimpleNamespace(returncode = 0, stdout = "")
-
-    import utils.kernel_install as kernel_install
-
-    monkeypatch.setattr(kernel_install, "run_process_tree", build)
-    probes = []
-    for probe in ("_is_importable_isolated", "_extension_importable_isolated"):
-        monkeypatch.setattr(worker, probe, lambda name: probes.append(name) or name in importable)
-    assert worker._install_package_wheel_first(
-        event_queue = mock.Mock(),
-        **worker._pinned_kernel_kwargs(worker.MAMBA_SSM),
-        allow_source_build = True,
-        extension = ssm_runtime.MAMBA_SSM_EXTENSION,
-    )
-    # The extension-free copy went before the build (pip / uv would call it satisfied) ...
-    assert events == [("build", ["mamba-ssm"])]
-    # ... and the build is only accepted with the compiled scan importable.
-    assert ssm_runtime.MAMBA_SSM_EXTENSION in probes
-
-
 # ── Round 4: lock not held, zoo kill switch, other conv consumers ─────────────
 
 
@@ -777,25 +599,6 @@ def test_an_unheld_lock_hides_the_extension_free_copy(real_install, monkeypatch,
     assert "mamba_ssm" not in sys.modules
 
 
-def test_training_unheld_lock_hides_the_extension_free_copy(monkeypatch, tmp_path, unheld_lock):
-    from unittest import mock
-
-    importable = {"mamba_ssm"}
-    worker, uninstalled = _training_env(monkeypatch, tmp_path, importable)
-    refreshed = []
-    monkeypatch.setattr(
-        ssm_runtime, "refresh_transformers_kernel_gates", lambda **k: refreshed.append(k)
-    )
-    assert not worker._install_package_wheel_first(
-        event_queue = mock.Mock(),
-        **worker._pinned_kernel_kwargs(worker.MAMBA_SSM),
-        extension = ssm_runtime.MAMBA_SSM_EXTENSION,
-    )
-    assert uninstalled == []  # not ours to remove without the lock
-    assert sys.modules["mamba_ssm"] is None
-    assert refreshed == [{"removed": True}]
-
-
 def test_offline_with_a_busy_lock_hides_the_extension_free_copy(
     real_install, monkeypatch, unheld_lock
 ):
@@ -833,27 +636,6 @@ def test_remembered_failure_with_a_busy_lock_hides_the_extension_free_copy(
     assert installed == [f"{ssm_runtime.REMOVED_PREFIX}mamba_ssm"]
 
 
-def test_training_offline_with_a_busy_lock_hides_the_extension_free_copy(
-    monkeypatch, tmp_path, unheld_lock
-):
-    from unittest import mock
-
-    importable = {"mamba_ssm"}
-    worker, uninstalled = _training_env(monkeypatch, tmp_path, importable, offline = True)
-    refreshed = []
-    monkeypatch.setattr(
-        ssm_runtime, "refresh_transformers_kernel_gates", lambda **k: refreshed.append(k)
-    )
-    assert not worker._install_package_wheel_first(
-        event_queue = mock.Mock(),
-        **worker._pinned_kernel_kwargs(worker.MAMBA_SSM),
-        extension = ssm_runtime.MAMBA_SSM_EXTENSION,
-    )
-    assert uninstalled == []
-    assert sys.modules["mamba_ssm"] is None
-    assert refreshed == [{"removed": True}]
-
-
 def test_a_failed_uninstall_hides_the_extension_free_copy(real_install, monkeypatch):
     # Remembered CUDA failure, lock held, but the uninstall cannot remove the files.
     real_install["importable"].update({"mamba_ssm", "causal_conv1d"})
@@ -869,27 +651,5 @@ def test_a_failed_uninstall_hides_the_extension_free_copy(real_install, monkeypa
         )
         assert sys.modules["mamba_ssm"] is None
         assert installed == [f"{ssm_runtime.REMOVED_PREFIX}mamba_ssm"]
-    finally:
-        ssm_runtime._unblock_import("mamba_ssm")
-
-
-def test_training_failed_uninstall_hides_the_extension_free_copy(monkeypatch, tmp_path):
-    from unittest import mock
-
-    importable = {"mamba_ssm"}
-    worker, uninstalled = _training_env(monkeypatch, tmp_path, importable, offline = True)
-    monkeypatch.setattr(worker, "_uninstall_package", lambda *a, **k: False)  # files stay
-    refreshed = []
-    monkeypatch.setattr(
-        ssm_runtime, "refresh_transformers_kernel_gates", lambda **k: refreshed.append(k)
-    )
-    try:
-        assert not worker._install_package_wheel_first(
-            event_queue = mock.Mock(),
-            **worker._pinned_kernel_kwargs(worker.MAMBA_SSM),
-            extension = ssm_runtime.MAMBA_SSM_EXTENSION,
-        )
-        assert sys.modules["mamba_ssm"] is None
-        assert refreshed == [{"removed": True}]
     finally:
         ssm_runtime._unblock_import("mamba_ssm")

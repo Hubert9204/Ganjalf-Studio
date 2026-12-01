@@ -119,7 +119,7 @@ def test_opt_in_starts_detection_but_legacy_disable_still_wins(cold, monkeypatch
 
 @pytest.fixture
 def maintenance(cold, monkeypatch):
-    from core.training import account_jobs
+    from core import account_jobs
     from utils import mlx_repair
 
     calls = []

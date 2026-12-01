@@ -22,7 +22,6 @@ from studio_mcp.outputs import RouteText, ToolOutput
 
 from .mcp_harness import (
     OUT,
-    PNG_URL,
     RUN_CHECKPOINTS,
     SENTINEL_ROOTS,
     WAV_INPUT,
@@ -34,23 +33,16 @@ from .mcp_harness import (
 from .test_mcp_audio_reports import ANALYZE_PAYLOADS
 from .test_mcp_tools_audio import PAYLOADS as AUDIO_PAYLOADS
 from .test_mcp_tools_audio import TRANSCRIPT, VERBOSE
-from .test_mcp_tools_cancel import PAYLOADS as CANCEL_PAYLOADS
-from .test_mcp_tools_datasets import PAYLOADS as DATASETS_PAYLOADS
-from .test_mcp_tools_datasets_images import PAYLOADS as IMAGE_DATASET_PAYLOADS
 from .test_mcp_tools_download import TOOL_PAYLOADS as DOWNLOAD_PAYLOADS
 from .test_mcp_train_to_use import _routes as TRAIN_TO_USE_ROUTES
-from .test_mcp_tools_datasets_upload import PAYLOADS as UPLOAD_PAYLOADS
 from .test_mcp_tools_images import PAYLOADS as IMAGES_PAYLOADS
 from .test_mcp_tools_library import PAYLOADS as LIBRARY_PAYLOADS
 from .test_mcp_tools_library import VOICE_PAYLOADS
 from .test_mcp_tools_loading import PAYLOADS as LOADING_PAYLOADS
 from .test_mcp_tools_plan_load import _world as plan_world
 from .test_mcp_tools_models import PAYLOADS as MODELS_PAYLOADS
-from .test_mcp_tools_recipe import PAYLOADS as RECIPE_PAYLOADS
 from .test_mcp_tools_status import PAYLOADS as STATUS_PAYLOADS
 from .test_mcp_tools_text import PAYLOADS as TEXT_PAYLOADS
-from .test_mcp_tools_training import PAYLOADS as TRAINING_PAYLOADS
-from .test_mcp_tools_training import RUN_PAYLOADS
 from .test_mcp_tools_video import PAYLOADS as VIDEO_PAYLOADS
 
 TRANSCRIBE_PAYLOADS = {
@@ -100,34 +92,14 @@ CASES: dict[str, Any] = {
     "get_job": [
         (VIDEO_PAYLOADS, {"kind": "video"}),
         (VIDEO_PAYLOADS, {"kind": "video", "id": "video-1"}),
-        (RECIPE_PAYLOADS, {"kind": "recipe", "id": "job-1", "rows": 2}),
         (DOWNLOAD_PAYLOADS, {"kind": "download", "id": "a/b::Q4_K_M"}),
     ],
-    "start_training": [
-        (TRAINING_PAYLOADS, {"config": {"model_name": "m"}}),
-        (TRAINING_PAYLOADS, {"config": {"base_model": "m", "data_dir": "d"}, "kind": "diffusion"}),
-    ],
-    "list_training_runs": (RUN_PAYLOADS, {"run_id": "run-1", "include_checkpoints": True}),
     "export_model": [
         (EXPORT_PAYLOADS, {"checkpoint": "qwen-lora", "format": "gguf", "save_directory": "out"}),
         (EXPORT_PAYLOADS, {"checkpoint": "missing", "format": "gguf", "save_directory": "out"}),
     ],
     "cancel": [
-        (CANCEL_PAYLOADS, {"kind": "training"}),
-        (CANCEL_PAYLOADS, {"kind": "recipe", "id": "rec-1"}),
         (DOWNLOAD_PAYLOADS, {"kind": "model_download", "id": "a/b::Q4_K_M"}),
-    ],
-    "run_recipe": (RECIPE_PAYLOADS, {"recipe": {"columns": [{"name": "q"}]}}),
-    "datasets": [
-        (DATASETS_PAYLOADS, {"action": "list"}),
-        (DATASETS_PAYLOADS, {"action": "check_format", "name": "a/b"}),
-        (DATASETS_PAYLOADS, {"action": "status", "repo_id": "a/b"}),
-        (UPLOAD_PAYLOADS, {"action": "upload", "rows": [{"text": "hi"}]}),
-        (UPLOAD_PAYLOADS, {"action": "upload", "data_base64": "YSxi", "filename": "a.csv"}),
-        (
-            IMAGE_DATASET_PAYLOADS,
-            {"action": "upload_images", "name": "p", "images": [PNG_URL], "captions": ["c"]},
-        ),
     ],
     "analyze_audio": (ANALYZE_PAYLOADS, {"audio": WAV_INPUT, "expected_text": "hello"}),
     "transcribe": (TRANSCRIBE_PAYLOADS, {"audio": WAV_INPUT, "timestamps": True, "language": "en"}),
@@ -226,33 +198,33 @@ def _probe_mcp():
 
     @mcp.tool
     async def passthrough() -> dict:
-        return raise_for_route(await forward(current_caller(), "GET", "/api/train/status"))
+        return raise_for_route(await forward(current_caller(), "GET", "/api/export/status"))
 
     @mcp.tool
     async def typed() -> Echo:
-        payload = raise_for_route(await forward(current_caller(), "GET", "/api/train/status"))
+        payload = raise_for_route(await forward(current_caller(), "GET", "/api/export/status"))
         return Echo(message = payload["message"])
 
     @mcp.tool
     async def failing() -> Echo:
-        raise_for_route(await forward(current_caller(), "GET", "/api/train/missing"))
+        raise_for_route(await forward(current_caller(), "GET", "/api/export/missing"))
 
     return mcp
 
 
-ROUTES = {("GET", "/api/train/status"): {"message": "Training", "output_dir": "/srv/out"}}
+ROUTES = {("GET", "/api/export/status"): {"message": "Exporting", "output_dir": "/srv/out"}}
 
 
 def test_the_checker_sees_a_leak_but_typed_outputs_and_route_errors_do_not_leak(monkeypatch):
     # Positive control: a passed-through route payload is caught.
     assert leaks(run_case(monkeypatch, _probe_mcp(), "passthrough", ROUTES, {})) is not None
     typed = run_case(monkeypatch, _probe_mcp(), "typed", ROUTES, {})
-    assert typed["structuredContent"]["message"].startswith("Training")
+    assert typed["structuredContent"]["message"].startswith("Exporting")
     assert leaks(typed) is None
 
     missing = JSONResponse({"detail": poison("Run not found")}, status_code = 404)
     failed = run_case(
-        monkeypatch, _probe_mcp(), "failing", {("GET", "/api/train/missing"): missing}, {}
+        monkeypatch, _probe_mcp(), "failing", {("GET", "/api/export/missing"): missing}, {}
     )
     assert failed["isError"] is True
     assert "Run not found" in failed["content"][0]["text"]

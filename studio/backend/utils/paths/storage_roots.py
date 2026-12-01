@@ -480,7 +480,7 @@ def ensure_account_dir(path: Path) -> Path:
     finalizer outliving deletion recreates the renamed-aside roots. Locked against the rename."""
     with root_retirement_lock:
         if not is_owner_context():
-            from core.training.account_jobs import account_is_retired
+            from core.account_jobs import account_is_retired
 
             # Existence is not proof of life: a late request can mkdir the workspace back.
             if account_is_retired():

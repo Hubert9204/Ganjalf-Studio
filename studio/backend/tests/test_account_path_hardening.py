@@ -4,15 +4,12 @@
 """A managed account's paths resolve inside its own roots, and monitor rows are visible only to the owner and the loading account."""
 
 import json
-import os
 import sys
 
 import pytest
-from fastapi import HTTPException
 
 from auth import policy
 from core.inference import api_monitor
-from hub.storage import scan_folders
 from utils.account_context import OWNER, AccountContext, run_as
 from utils.models import checkpoints, model_config
 from utils.paths import storage_roots
@@ -120,20 +117,6 @@ def test_scan_folder_storage_refuses_a_foreign_directory(monkeypatch, module_nam
     )
     with pytest.raises(ValueError, match = "outside this account's workspace"):
         run_as(BOB, module.add_scan_folder_with_status, str(foreign))
-
-
-def test_image_training_dataset_name_resolves_before_the_account_check():
-    from routes import training
-
-    for account in (OWNER, ALICE):
-        root = run_as(account, storage_roots.datasets_root)
-        (root / "my-images").mkdir(parents = True, exist_ok = True)
-        assert run_as(account, training._resolve_diffusion_data_dir, "my-images") == (
-            root / "my-images"
-        )
-    foreign = run_as(ALICE, storage_roots.datasets_root) / "my-images"
-    with pytest.raises((HTTPException, ValueError)):
-        run_as(BOB, training._resolve_diffusion_data_dir, str(foreign))
 
 
 def test_monitor_hides_a_foreign_load_row_from_managed_accounts():
@@ -356,20 +339,3 @@ def test_export_size_cache_is_keyed_per_managed_account(monkeypatch):
         500,
         "ALICE-SOURCE",
     )
-
-
-def test_a_managed_account_may_export_into_its_own_project_workspace(tmp_path, monkeypatch):
-    from core.training import account_jobs
-
-    monkeypatch.setenv("UNSLOTH_STUDIO_PROJECTS_HOME", str(tmp_path / "documents"))
-    own = run_as(BOB, storage_roots.project_workspaces_root) / "demo" / "exports"
-    own.mkdir(parents = True)
-    run_as(BOB, account_jobs.validate_job_paths, {"save_directory": str(own)})
-    assert run_as(BOB, storage_roots.resolve_export_write_dir, str(own)) == own
-    assert run_as(BOB, scan_folders.add_scan_folder_with_status, str(own))[1]
-    foreign = run_as(ALICE, storage_roots.project_workspaces_root) / "alice-demo"
-    foreign.mkdir(parents = True)
-    with pytest.raises(ValueError, match = "escapes the account workspace"):
-        run_as(BOB, storage_roots.resolve_export_write_dir, str(foreign))
-    with pytest.raises(ValueError, match = "outside this account"):
-        run_as(BOB, scan_folders.add_scan_folder_with_status, str(foreign))

@@ -234,10 +234,13 @@ jobs:
           UNSLOTH_COMPILE_DISABLE: '1'
         # Spoofing and load_freeze files run isolated below: hardware-spoof files mutate module
         # globals. The outer timeout must fire before the job cap.
+        # Ganjalf: kept identical to studio-backend-ci.yml (TRL/GRPO training tests are not run).
         run: |
           timeout --signal=INT --kill-after=60 2100 \
           python -m pytest ${{ matrix.selection }} -q -rs --tb=short -n ${{ matrix.workers || 4 }} --dist loadgroup --timeout=330 \
-            -m 'not server and not e2e'
+            -m 'not server and not e2e' \
+            --ignore-glob='tests/test_async_grpo_tree*.py' --ignore=tests/test_async_grpo_trl_tree.py \
+            --ignore=tests/test_grpo_routing_replay_trainer_hooks.py --ignore=tests/test_trl_tool_chat_templates.py
 
       - name: Why a failure here might already be fixed on the base branch
         # Only on failure; the action reports when the base branch moved since the merge ref.

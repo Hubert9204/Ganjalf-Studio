@@ -66,18 +66,6 @@ def seed_project(account) -> dict[str, str]:
     return {"project_id": PROJECT_ID}
 
 
-@seeder("training")
-def seed_training(account) -> dict[str, str]:
-    with studio_connection(account) as conn:
-        conn.execute(
-            "INSERT INTO training_runs (id,status,model_name,dataset_name,config_json,started_at,display_name) "
-            "VALUES (?,'completed','local/model','local/dataset','{}','2026-01-01T00:00:00+00:00',?)",
-            (RUN_ID, SENTINEL),
-        )
-        conn.commit()
-    return {"run_id": RUN_ID}
-
-
 @seeder("api-key")
 def seed_api_key(account) -> dict[str, str]:
     _, row = storage.create_api_key(account.username, name = SENTINEL)
@@ -162,10 +150,6 @@ CORE_FACTORIES = {
         self_expected = (400,),
         reason = "owner-only route: a managed account gets 403 whether or not the project is its own",
     ),
-    "routes.training_history:GET:/runs/{run_id}": Factory("training", fragment = SENTINEL),
-    "routes.training_history:PATCH:/runs/{run_id}": Factory(
-        "training", {"display_name": EDITED}, fragment = EDITED
-    ),
     "routes.auth:DELETE:/api-keys/{key_id}": Factory("api-key"),
     "routes.auth:PATCH:/api-keys/{key_id}": Factory(
         "api-key", {"access": "inference"}, fragment = "inference"
@@ -204,7 +188,6 @@ from . import (  # noqa: E402  domain tables import Factory and register their s
     factories_rag,
     factories_runs,
     factories_scheduled_tasks,
-    factories_training,
 )
 
 DOMAINS = (
@@ -215,7 +198,6 @@ DOMAINS = (
     factories_rag,
     factories_runs,
     factories_scheduled_tasks,
-    factories_training,
 )
 
 FACTORIES = merge(CORE_FACTORIES, *(domain.FACTORIES for domain in DOMAINS))

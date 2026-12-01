@@ -28,7 +28,6 @@ FACTORIES = [
     ("core.inference.video_minimax_h3_rowmod", "_kernels"),
     ("core.inference.video_minimax_h3_vae", "_kernels"),
     ("core.inference.video_wan_fused", "_kernels"),
-    ("core.training.diffusion_frozen_fp8", "_transpose_kernel"),
 ]
 
 

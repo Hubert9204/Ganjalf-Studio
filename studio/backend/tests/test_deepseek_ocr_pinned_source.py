@@ -208,28 +208,6 @@ def test_a_foreign_package_on_sys_path_is_not_what_gets_imported(tmp_path, monke
     assert str(pinned.resolve()) in module.__file__
 
 
-def test_the_trainer_entry_point_reports_success_from_the_pinned_source(tmp_path, monkeypatch):
-    """_ensure_deepseek_ocr_installed must keep its True/False return: False is surfaced to the user."""
-    pinned = tmp_path / "pinned"
-    _write_package(pinned)
-    monkeypatch.setattr(third_party_source, "ensure_deepseek_ocr_source", lambda *a, **k: pinned)
-
-    from core.training import trainer
-
-    assert trainer._ensure_deepseek_ocr_installed() is True
-
-
-def test_the_trainer_entry_point_returns_false_when_the_source_is_unavailable(monkeypatch):
-    def unavailable(*args, **kwargs):
-        raise RuntimeError("offline")
-
-    monkeypatch.setattr(third_party_source, "ensure_deepseek_ocr_source", unavailable)
-
-    from core.training import trainer
-
-    assert trainer._ensure_deepseek_ocr_installed() is False
-
-
 def test_an_added_shadowing_package_is_rebuilt(monkeypatch, pinned_digests):
     """Digests miss an added __init__.py that wins the import; the file set itself must match."""
     fetched = []

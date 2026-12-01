@@ -51,32 +51,6 @@ def test_windows_cuda_is_unaffected(monkeypatch):
     assert C.fused_sdpa_available(q, q, q) is True
 
 
-def test_dit_trainer_routes_its_vae_attention_on_rocm(rocm):
-    diffusers = pytest.importorskip("diffusers")
-    from core.training import diffusion_dit_trainer as dit
-
-    torch.manual_seed(0)
-    vae = diffusers.AutoencoderKL(
-        in_channels = 3,
-        out_channels = 3,
-        down_block_types = ("DownEncoderBlock2D", "DownEncoderBlock2D"),
-        up_block_types = ("UpDecoderBlock2D", "UpDecoderBlock2D"),
-        block_out_channels = (32, 64),
-        layers_per_block = 1,
-        latent_channels = 4,
-        norm_num_groups = 8,
-    ).eval()
-    x = torch.randn(1, 3, 32, 32)
-    with torch.no_grad():
-        ref = vae.encode(x).latent_dist.mode()
-    assert dit._guard_vae_attention(vae) > 0
-    patched = [m for m in vae.modules() if getattr(m, "_unsloth_vae_attn_chunked", False)]
-    assert patched
-    with torch.no_grad():
-        # Exact: the routed path is the same math on CPU.
-        assert torch.equal(vae.encode(x).latent_dist.mode(), ref)
-
-
 class _UNet2DConditionModel:
     pass
 
@@ -213,82 +187,6 @@ def test_a_rejected_fp32_head_runs_explicit_math_not_the_default_dispatch(
     assert calls and torch.allclose(out, ref, atol = 1e-5)
 
 
-@pytest.mark.parametrize("warm", [False, True])
-def test_dit_trainer_guards_the_preview_vae_a_warm_cache_loads(monkeypatch, tmp_path, warm):
-    # A warm conditioning cache skips the encode but still loads the VAE to decode previews: that decode goes
-    # through the same head-512 attention, so it needs the same routing as the cold path's encode.
-    import contextlib
-    import random
-
-    from core.training import diffusion_dit_trainer as dit
-    from core.training.diffusion_train_common import DiffusionLoraConfig
-
-    for name, ns in (
-        ("diffusers", types.SimpleNamespace(FlowMatchEulerDiscreteScheduler = object)),
-        ("diffusers.optimization", types.SimpleNamespace(get_scheduler = object)),
-        ("diffusers.training_utils", types.SimpleNamespace(cast_training_params = object)),
-        ("peft", types.SimpleNamespace(LoraConfig = object)),
-        ("peft.utils", types.SimpleNamespace(get_peft_model_state_dict = object)),
-    ):
-        monkeypatch.setitem(sys.modules, name, ns)
-    monkeypatch.setattr("loggers.config.quiet_third_party_progress_bars", lambda: None)
-    monkeypatch.setattr(dit, "plan_image_canvases", lambda *_a: (None, False))
-    monkeypatch.setattr(dit, "_plan_cache_variants", lambda *_a, **_k: object())
-    monkeypatch.setattr(dit, "_free_text_encoders", lambda *_a: None)
-    monkeypatch.setattr(
-        dit, "_encode_prompts_cached", lambda _s, _p, texts, *_a: [object() for _ in texts]
-    )
-    monkeypatch.setattr(dit, "_resolve_base_precision", lambda *_a: "bf16")
-    monkeypatch.setattr(dit, "isolated_sampling", lambda *_a: contextlib.nullcontext())
-    monkeypatch.setattr(dit, "_build_latent_cache", lambda *_a, **_k: [object()])
-    monkeypatch.setattr(dit, "plan_samples", lambda *_a: types.SimpleNamespace(encode_texts = ["p"]))
-    monkeypatch.setattr("core.training.diffusion_train_extras.source_revision", lambda *_a: "local")
-    monkeypatch.setattr(
-        dit,
-        "_load_warm_conditioning",
-        lambda *_a: ({"caption": object()}, [object()]) if warm else (None, None),
-    )
-    monkeypatch.delenv("UNSLOTH_DIFFUSION_NO_LATENT_CACHE", raising = False)
-    guarded = []
-    monkeypatch.setattr(dit, "_guard_vae_attention", lambda v: guarded.append(v) or 1)
-
-    class _Stop(Exception):
-        pass
-
-    def stop(*_a):
-        raise _Stop
-
-    vae = types.SimpleNamespace(to = lambda *_a: None)
-    spec = types.SimpleNamespace(
-        family = "flux.1",
-        lora_targets = ("to_q",),
-        decode_latents = True,
-        load_conditioners = lambda *_a: (types.SimpleNamespace(), vae),
-        load_transformer = stop,
-    )
-    cfg = DiffusionLoraConfig(
-        base_model = "unsloth/FLUX.1-dev",
-        data_dir = str(tmp_path),
-        output_dir = str(tmp_path / "out"),
-        cache_latents = True,
-        cond_cache_dir = str(tmp_path / "cache"),
-    )
-    with pytest.raises(_Stop):
-        dit._train_dit(
-            cfg,
-            spec,
-            [(str(tmp_path / "image.png"), "caption")],
-            random.Random(0),
-            "cpu",
-            None,
-            lambda *_a: None,
-            lambda: False,
-            lambda: True,
-            None,
-        )
-    assert guarded and all(v is vae for v in guarded)
-
-
 @pytest.mark.parametrize("half_math_env, fp32_math", [("", 0), ("0", 1)])
 def test_a_rejected_half_head_honours_the_half_math_switch(monkeypatch, half_math_env, fp32_math):
     # UNSLOTH_VAE_ATTN_HALF_MATH=0 promises the fp32 upcast; a rejected Windows ROCm head must keep that promise
@@ -311,61 +209,3 @@ def test_a_rejected_half_head_honours_the_half_math_switch(monkeypatch, half_mat
     assert out.dtype == torch.bfloat16
     ref = torch.nn.functional.scaled_dot_product_attention(q.float(), k.float(), v.float())
     torch.testing.assert_close(out.float(), ref, atol = 2e-2, rtol = 2e-2)
-
-
-@pytest.mark.allow_network
-def test_the_sdxl_trainer_routes_its_vae_attention_before_encoding_latents(
-    tmp_path, monkeypatch, rocm
-):
-    """The SDXL LoRA loop encodes its training latents through the pipeline's VAE: on ROCm its attention takes the
-    same routed exact path as the DiT trainers and inference, before the first encode."""
-    pytest.importorskip("diffusers")
-    pytest.importorskip("peft")
-    from huggingface_hub import snapshot_download
-    from PIL import Image
-
-    from core.training import diffusion_lora_trainer as trainer
-    from core.training.diffusion_train_common import DiffusionLoraConfig
-
-    try:
-        base = snapshot_download("hf-internal-testing/tiny-stable-diffusion-xl-pipe")
-    except Exception as exc:  # noqa: BLE001 -- offline CI
-        pytest.skip(f"tiny SDXL pipe unavailable: {exc}")
-    data = tmp_path / "data"
-    data.mkdir()
-    Image.new("RGB", (64, 64), (200, 40, 30)).save(data / "img0.png")
-    (data / "img0.txt").write_text("a tile")
-    (tmp_path / "catalog").mkdir()
-    monkeypatch.setattr("core.inference.diffusion_lora.loras_dir", lambda: tmp_path / "catalog")
-    monkeypatch.setattr(trainer, "_assert_trusted_base_model", lambda *a, **k: None)
-    monkeypatch.setitem(sys.modules, "unsloth_zoo", None)
-    seen = []
-    real_patch = C.patch_attention_modules
-    monkeypatch.setattr(
-        C, "patch_attention_modules", lambda vae, *a: seen.append(vae) or real_patch(vae, *a)
-    )
-    from diffusers.models.autoencoders.vae import Encoder
-
-    encoded_after = []
-    real_forward = Encoder.forward
-    monkeypatch.setattr(
-        Encoder,
-        "forward",
-        lambda self, *a, **k: encoded_after.append(bool(seen)) or real_forward(self, *a, **k),
-    )
-    cfg = DiffusionLoraConfig(
-        base_model = base,
-        model_family = "sdxl",
-        data_dir = str(data),
-        output_dir = str(tmp_path / "out"),
-        resolution = 64,
-        train_steps = 1,
-        learning_rate = 1e-3,
-        lora_rank = 4,
-        seed = 0,
-        compile_transformer = "off",
-    )
-    trainer.run_diffusion_lora_training(cfg, on_event = lambda _e: None)
-    assert len(seen) == 1 and type(seen[0]).__name__ == "AutoencoderKL"
-    assert any(getattr(m, "_unsloth_vae_attn_chunked", False) for m in seen[0].modules())
-    assert encoded_after and all(encoded_after), "every latent encode ran after the routing"

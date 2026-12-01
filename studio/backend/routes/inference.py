@@ -1781,14 +1781,12 @@ try:
         _hf_offline_if_unreachable_for,
         _kv_bytes_per_elem,
         _kv_unified_from_args,
-        _metal_device_is_paravirtual,
         _planned_flash_attn_state,
         _planned_main_cache_types,
         _planned_scratch_cache_type,
         _reserved_flash_attn_state,
         _swa_full_from_args_or_env,
         detect_reasoning_flags,
-        paravirtual_normalized_request,
     )
     from core.inference.llama_server_args import (
         _effective_tensor_parallel,
@@ -1846,14 +1844,12 @@ except ImportError:
         _hf_offline_if_unreachable_for,
         _kv_bytes_per_elem,
         _kv_unified_from_args,
-        _metal_device_is_paravirtual,
         _planned_flash_attn_state,
         _planned_main_cache_types,
         _planned_scratch_cache_type,
         _reserved_flash_attn_state,
         _swa_full_from_args_or_env,
         detect_reasoning_flags,
-        paravirtual_normalized_request,
     )
     from core.inference.llama_server_args import (
         _effective_tensor_parallel,
@@ -17800,253 +17796,8 @@ def _guard_chat_load_against_training(
     llama_extra_args: Optional[list[str]] = None,
     n_parallel: int = 1,
 ) -> Optional[dict[str, Any]]:
-    """Guards automatic chat loads against training; manual GGUF placement is not estimated, but diffusion and unclassified GGUFs are."""
-    from core.training import get_training_backend
-    from routes.training_vram import can_load_chat_during_training
-
-    # Ahead of the diffusion branch, which would 409 a load that takes no VRAM.
-    if _native_audio_cpu_load(config, request):
-        return
-
-    requested_gpu_ids = placement.requested_gpu_ids
-    gpu_ids_are_vulkan_ordinals = placement.gpu_ids_are_vulkan_ordinals
-    diffusion_kind = placement.diffusion_kind
-    try:
-        llm_active = get_training_backend().is_training_active()
-    except Exception as e:
-        # Independent probes: an unreadable LLM backend must still fall through to the diffusion check, which reads a different service.
-        logger.warning("Could not check training state for chat-load guard: %s", e)
-        llm_active = False
-
-    if llm_active and getattr(request, "engine", "auto") != "auto":
-        raise HTTPException(
-            status_code = 409,
-            detail = "Wait for training to finish before loading an optional inference engine.",
-        )
-
-    if not llm_active:
-        # An SDXL LoRA trainer runs in its own subprocess and cannot be cheaply fit-checked, so refuse the chat load while one is active.
-        if _diffusion_training_active():
-            raise HTTPException(
-                status_code = 409,
-                detail = (
-                    "Can't load this model while diffusion (Images) training is running: "
-                    "its GPU memory use can't be verified against the trainer, so the load "
-                    "was refused to protect the run. Try again after training finishes."
-                ),
-            )
-        return
-
-    from core.inference.llama_cpp import _diffusion_manual_ngl, _scale_diffusion_required_gb
-
-    is_gguf = bool(getattr(config, "is_gguf", False))
-    # load_model pins a GGUF to CPU on virtualised Metal; guard what will run.
-    _guard_gpu_memory_mode = request.gpu_memory_mode
-    _guard_gpu_layers = request.gpu_layers
-    _guard_tensor_parallel = request.tensor_parallel
-    _pv_guard_forced_cpu = is_gguf and _metal_device_is_paravirtual()
-    if _pv_guard_forced_cpu:
-        _pv = paravirtual_normalized_request(
-            gpu_memory_mode = request.gpu_memory_mode,
-            gpu_layers = request.gpu_layers,
-            tensor_parallel = request.tensor_parallel,
-            tensor_split = None,
-            n_cpu_moe = 0,
-            extra_args = llama_extra_args,
-            log_dropped = False,
-        )
-        _guard_gpu_memory_mode = _pv.gpu_memory_mode
-        _guard_gpu_layers = _pv.gpu_layers
-        _guard_tensor_parallel = _pv.tensor_parallel
-        llama_extra_args = _pv.extra_args
-    # Forced-CPU pin puts nothing on the GPU; checked before the diffusion exemptions.
-    if _pv_guard_forced_cpu:
-        return
-    if is_gguf and _guard_gpu_memory_mode == "manual" and (diffusion_kind is False):
-        return
-    # Zero-layer diffusion split uses no VRAM; mirrors the loader's cpu_only.
-    diffusion_ngl = (
-        _diffusion_manual_ngl(_guard_gpu_memory_mode, _guard_gpu_layers) if is_gguf else None
-    )
-    if diffusion_ngl is not None and diffusion_kind is not False:
-        # Loader drops the split when the shim lacks --ngl; guard what will run.
-        try:
-            if not get_llama_cpp_backend().diffusion_split_supported():
-                diffusion_ngl = None
-        except Exception as e:
-            logger.warning("Could not probe diffusion shim for chat-load guard: %s", e)
-            diffusion_ngl = None
-    # `is True`: only a CONFIRMED diffusion GGUF places nothing at ngl 0.
-    if is_gguf and diffusion_kind is True and diffusion_ngl == 0:
-        return
-
-    diffusion_gpu = None
-    if is_gguf and diffusion_kind is not False and not gpu_ids_are_vulkan_ordinals:
-        # Same token selection as the runner. No force_cpu: an empty token would short-circuit the guard to cpu_only and always allow an unclassified GGUF.
-        diffusion_gpu = LlamaCppBackend._diffusion_gpu_arg(
-            requested_gpu_ids,
-            cpu_only = LlamaCppBackend._effective_gpu_count() == 0,
-        )
-
-    # Ordinal pins exist only on Vulkan builds, so they settle it without probing the binary.
-    binary = LlamaCppBackend._find_llama_server_binary() if is_gguf else None
-    is_vulkan_backend = bool(
-        is_gguf
-        and (gpu_ids_are_vulkan_ordinals or (binary and LlamaCppBackend._is_vulkan_backend(binary)))
-    )
-
-    # ggml's vulkan pool, probed once: the device count and the free-vram view below both read it
-    vulkan_gpu_memory: Optional[list[tuple[int, int, int]]] = None
-    if is_vulkan_backend and (
-        gpu_ids_are_vulkan_ordinals
-        or diffusion_kind is False
-        or (diffusion_kind is None and not requested_gpu_ids)
-    ):
-        vulkan_gpu_memory = LlamaCppBackend._get_gpu_memory(binary)
-        if not requested_gpu_ids:
-            # automatic placement prefers the discrete cards, like the loader's fit
-            vulkan_gpu_memory = LlamaCppBackend._vulkan_auto_gpu_memory(vulkan_gpu_memory)
-
-    guard_tensor_parallel = _effective_tensor_parallel(
-        llama_extra_args, _guard_tensor_parallel
-    ) and (is_vulkan_backend or LlamaCppBackend._effective_gpu_count(requested_gpu_ids) >= 2)
-    guard_n_devices = _guard_device_count(
-        requested_gpu_ids, vulkan_gpu_memory, tensor_parallel = guard_tensor_parallel
-    )
-
-    # Size with the slot count that will launch. An unclassified GGUF keeps the ask.
-    if is_gguf and n_parallel > 1:
-        if diffusion_kind is True:
-            n_parallel = 1  # allow-slot-clamp: diffusion never receives --parallel
-        else:
-            try:
-                caps = LlamaCppBackend.probe_server_capabilities()
-                if caps.get("found") and not caps.get("supports_kv_unified"):
-                    n_parallel = 1  # allow-slot-clamp: mirrors the load_model clamp
-            except Exception as e:
-                logger.warning("Could not probe llama-server slots for chat-load guard: %s", e)
-
-    required_override_gb = placement.native_required_gb
-    if is_gguf:
-        required_override_gb = _estimate_gguf_required_gb(
-            config,
-            hf_token = request.hf_token,
-            max_seq_length = request.max_seq_length,
-            llama_extra_args = llama_extra_args,
-            speculative_type = getattr(request, "speculative_type", None),
-            n_parallel = n_parallel,
-            cache_type_kv = request.cache_type_kv,
-            # getattr: older callers hand this guard a bare request double
-            n_batch = getattr(request, "n_batch", None),
-            n_ubatch = getattr(request, "n_ubatch", None),
-            ctx_checkpoints = getattr(request, "ctx_checkpoints", None),
-            tensor_parallel = guard_tensor_parallel,
-            # size the compute buffers for the split the loader would budget
-            n_devices = guard_n_devices,
-            # a confirmed diffusion runner ignores the batch flags, so no reserve for it
-            is_diffusion = diffusion_kind is True,
-            # getattr: an older caller passes a bare request double that lacks disable_vision.
-            disable_vision = bool(getattr(request, "disable_vision", False)),
-            shared_memory_pool = _admission_pool_shares_host_ram(
-                is_vulkan_backend = is_vulkan_backend,
-                vulkan_gpu_memory = vulkan_gpu_memory,
-                requested_gpu_ids = requested_gpu_ids,
-                gpu_ids_are_vulkan_ordinals = gpu_ids_are_vulkan_ordinals,
-            ),
-        )
-    # Confirmed-diffusion split (a split the loader drops is nulled above): only ngl/n_layers on GPU. Unknown keeps full estimate: header unreadable, layers too.
-    if (
-        required_override_gb is not None
-        and diffusion_kind is True
-        and diffusion_ngl is not None
-        and diffusion_ngl > 0
-    ):
-        required_override_gb = _scale_diffusion_required_gb(
-            required_override_gb, diffusion_ngl, _gguf_layer_count(config)
-        )
-
-    # Without a manual split the runner layer-splits a GGUF its one device cannot hold
-    # (#6347): budget the devices that same decision picks, from the same weight bytes the
-    # launcher reads. A GGUF not on disk yet keeps the stricter single-device budget.
-    guard_gpu_ids = requested_gpu_ids
-    _gguf_file = getattr(config, "gguf_file", None) if is_gguf else None
-    if diffusion_gpu and diffusion_ngl is None and _gguf_file and os.path.isfile(_gguf_file):
-        try:
-            _assets = get_llama_cpp_backend()._find_diffusion_assets()
-            fit_gpus = LlamaCppBackend._diffusion_fit_gpus(
-                LlamaCppBackend._get_gguf_size_bytes(_gguf_file),
-                requested_gpu_ids,
-                diffusion_gpu,
-                _assets[1] if _assets else None,
-            )
-        except Exception as e:
-            logger.debug("Diffusion GPU fit skipped in the training guard: %s", e)
-            fit_gpus = None
-        if fit_gpus:
-            diffusion_gpu, guard_gpu_ids = None, fit_gpus
-
-    vulkan_free_vram_gb = None
-    if is_gguf:
-        if is_vulkan_backend and (gpu_ids_are_vulkan_ordinals or diffusion_kind is False):
-            vulkan_free_vram_gb = {
-                index: free_mib / 1024.0
-                for index, free_mib, _total_mib in (vulkan_gpu_memory or [])
-            }
-        elif is_vulkan_backend and diffusion_kind is None and requested_gpu_ids:
-            # Before the header, an explicit pin cannot be budgeted (Vulkan vs CUDA namespaces differ); auto placement keeps the torch view, not a refusal.
-            vulkan_free_vram_gb = {}
-
-    native_post_handoff_free_gb = placement.native_post_handoff_free_gb
-    if native_post_handoff_free_gb is not None:
-        # One atomic post-handoff snapshot; mixing reads can double count a reset cache.
-        availability = _native_audio_post_handoff_free_gb()
-        selected = list(placement.resolved_gpu_ids or ())
-        if availability is None or len(selected) != 1:
-            native_post_handoff_free_gb = None
-        else:
-            selected_gpu = selected[0]
-            effective_free = availability.effective_free_gb.get(selected_gpu)
-            native_post_handoff_free_gb = (
-                {selected_gpu: effective_free} if effective_free is not None else None
-            )
-
-    ok, info = can_load_chat_during_training(
-        model_name = getattr(config, "identifier", request.model_path),
-        hf_token = request.hf_token,
-        load_in_4bit = load_in_4bit,
-        max_seq_length = request.max_seq_length,
-        requested_gpu_ids = guard_gpu_ids,
-        is_gguf = is_gguf,
-        gpu_ids_are_vulkan_ordinals = gpu_ids_are_vulkan_ordinals,
-        vulkan_free_vram_gb = vulkan_free_vram_gb,
-        required_override_gb = required_override_gb,
-        single_device_gpu = diffusion_gpu,
-        post_handoff_free_gpu_vram_gb = native_post_handoff_free_gb,
-    )
-    if ok:
-        return info
-
-    usable = info.get("usable_gb")
-    needed = info.get("needed_gb")
-    if needed is None:
-        needed = info.get("required_gb")
-    if needed is not None and usable is not None:
-        detail = (
-            f"Not enough free GPU memory to load this model while training is "
-            f"running (needs ~{needed:.0f} GB including safety headroom, "
-            f"~{usable:.0f} GB free). Training was left untouched. Use an external "
-            f"provider, a smaller or more quantized model, or try again after "
-            f"training finishes."
-        )
-    else:
-        detail = (
-            "Can't load this model while training is running: its GPU memory use "
-            "could not be verified, so the load was refused to protect the "
-            "training run. Use an external provider or try again after training "
-            "finishes."
-        )
-    logger.info("Refusing chat-model load during training: %s", info)
-    raise HTTPException(status_code = 409, detail = detail)
+    """Ganjalf has no training runs a chat load could compete with: always allowed."""
+    return None
 
 
 def _resolve_inherited_extra_args(
@@ -22429,7 +22180,7 @@ def _upgrade_check_config_target(request: TransformersUpgradeCheckRequest) -> st
         local_path = (request.model_local_path or "").strip()
         if request.prefer_local_cache:
             # A null cachePath is a valid cached selection; _resolve_model_snapshot searches all roots.
-            from core.training.training import _resolve_model_snapshot
+            from utils.models.model_snapshot import _resolve_model_snapshot
             return (
                 _resolve_model_snapshot(
                     model_name, normalize_path(local_path) if local_path else None
@@ -22442,19 +22193,8 @@ def _upgrade_check_config_target(request: TransformersUpgradeCheckRequest) -> st
 
 
 def _install_breaks_exact_resume(run_id: str) -> bool:
-    """True if the offered install would strand a 4-bit run's exact resume; False for an unknown run."""
-    from core.training.provenance import exact_resume_requires_current_4bit
-    from core.training.resume import training_run_config
-    from storage.studio_db import get_run
-
-    try:
-        run = get_run(run_id)
-        if run is None:
-            return False
-        return exact_resume_requires_current_4bit(training_run_config(run))
-    except Exception as exc:
-        logger.debug("Exact-resume check failed for run '%s': %s", run_id, exc)
-        return False
+    """Ganjalf has no training runs to resume."""
+    return False
 
 
 # studio_router only: an Unsloth preflight, kept off the OpenAI-compatible /v1 mount.
@@ -22614,16 +22354,7 @@ async def install_latest_transformers_route(
     owns_reservation = True
     try:
         from core.export import get_export_backend
-        from core.training import get_training_backend
 
-        if get_training_backend().is_training_active():
-            raise HTTPException(
-                status_code = 409,
-                detail = (
-                    "A training run is active. Wait for it to finish before "
-                    "installing a new transformers version."
-                ),
-            )
         _export = get_export_backend()
         if _export.is_export_active():
             raise HTTPException(
@@ -27172,7 +26903,7 @@ def _start_account_stt_download(
     args = (model, hf_token, revision) if engine == "transformers" else (model, hf_token)
     if account_access.account_scope() is None:
         return module.start_model_download(*args)
-    from core.training.account_jobs import account_is_retired
+    from core.account_jobs import account_is_retired
 
     with _stt_download_lock:
         # Shares retire_stt_downloads' lock: a start is either swept by it or sees this tombstone.
@@ -51675,38 +51406,19 @@ async def _openai_passthrough_non_streaming_upstream(
 
 
 def _diffusion_training_active() -> bool:
-    """Whether a diffusion (SDXL) LoRA job is running. Best-effort so a load is never
-    blocked just because the training service could not be imported/read."""
-    try:
-        from core.training.diffusion_training_service import get_diffusion_training_service
-        return get_diffusion_training_service().is_active()
-    except Exception:  # noqa: BLE001
-        return False
+    """Ganjalf has no diffusion training."""
+    return False
 
 
 @contextmanager
 def _diffusion_training_admission():
-    """Register under the reserve() lock so start and load cannot overlap; 409 if reserved; fails open."""
-    try:
-        from core.training.diffusion_training_service import get_diffusion_training_service
-        service = get_diffusion_training_service()
-    except Exception:  # noqa: BLE001 -- unknowable state never blocks a load
-        yield
-        return
-    with service.gpu_load_admission():
-        yield
+    """Ganjalf has no diffusion training to admit a load against."""
+    yield
 
 
 def _training_is_active() -> bool:
-    """The non-raising half of the load guard, for callers that must not take the GPU."""
-    from core.training import get_training_backend
-
-    try:
-        if get_training_backend().is_training_active():
-            return True
-    except Exception as e:  # noqa: BLE001 -- an unreadable LLM backend is not evidence of idle
-        logger.warning("Could not check training state: %s", e)
-    return _diffusion_training_active()
+    """Ganjalf has no training runs holding the GPU."""
+    return False
 
 
 def _unload_native_video_sharing_the_sd_cpp_tree(policy: str = "off", evicted = None) -> None:
@@ -51772,26 +51484,8 @@ def _activate_unless_cancelled(preflight, check, activate):
 
 
 def _guard_diffusion_load_against_training() -> None:
-    """Refuses image loads during training (409): diffusion VRAM not estimable; no-op if state unreadable."""
-    from core.training import get_training_backend
-
-    try:
-        llm_active = get_training_backend().is_training_active()
-    except Exception as e:
-        # The two probes are independent: an unreadable LLM backend must not disable the diffusion interlock below.
-        logger.warning("Could not check training state for image-load guard: %s", e)
-        llm_active = False
-    # An SDXL LoRA trainer runs in its own subprocess on the same GPU, so an image load must be refused while one is active.
-    if not llm_active and not _diffusion_training_active():
-        return
-    raise HTTPException(
-        status_code = 409,
-        detail = (
-            "Can't load an image model while training is running: the diffusion "
-            "pipeline would compete with the training run for GPU memory. Training "
-            "was left untouched. Try again after training finishes."
-        ),
-    )
+    """Ganjalf has no training runs an image load could compete with: always allowed."""
+    return None
 
 
 def _fallback_refusal_http(exc: BaseException) -> HTTPException:

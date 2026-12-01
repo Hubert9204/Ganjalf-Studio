@@ -245,34 +245,6 @@ def test_non_generator_builds_are_refused_by_name(repo, kwargs, reason):
     assert all(part in str(refused.value) for part in (reason, NANO, EDGE)), refused.value
 
 
-@pytest.mark.parametrize(
-    "folder, repo, expected",
-    [
-        ("my-render-model", NANO, "cosmos3-nano"),
-        ("my-render-model", EDGE, "cosmos3-edge"),
-        ("my-render-model", SUPER, None),
-        ("my-render-model", EDGE_POLICY, None),
-        # The shipped configs outrank a path naming the other size.
-        ("Cosmos3-Nano-exports/checkpoint", EDGE, "cosmos3-edge"),
-        ("cosmos3-edge-runs/checkpoint", NANO, "cosmos3-nano"),
-    ],
-)
-def test_a_local_folder_is_named_by_its_shipped_configs(tmp_path, folder, repo, expected):
-    from core.inference.video import _detect_load_family
-    from core.training.diffusion_train_common import resolve_trainable_family
-
-    path = str(_write_configs(tmp_path / folder, repo))
-    by_name = vf.detect_video_family(path)
-    assert by_name is None if folder == "my-render-model" else by_name.name != expected
-    assert vf.local_cosmos3_pipeline_family(path) == expected
-    fam = _detect_load_family(path, None, None)
-    assert (fam.name if fam else None) == expected
-    if expected:
-        named = folder == "my-render-model"
-        with pytest.raises(ValueError, match = f"{expected}.*ltx-2" if named else "can't train yet"):
-            resolve_trainable_family(path)
-
-
 @pytest.mark.parametrize("hidden", [4096, 2048, 5120])
 @pytest.mark.parametrize("model_type", ["cosmos3_omni", "cosmos3_edge", "qwen3_vl", None])
 def test_local_folder_matrix(tmp_path, model_type, hidden):

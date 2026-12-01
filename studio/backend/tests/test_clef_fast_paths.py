@@ -12,7 +12,7 @@ if str(_BACKEND) not in sys.path:
     sys.path.insert(0, str(_BACKEND))
 
 from core.systemone import clef_runtime  # noqa: E402
-from core.training import worker  # noqa: E402
+from utils import kernel_fast_paths as worker  # noqa: E402
 from utils import ssm_runtime  # noqa: E402
 
 

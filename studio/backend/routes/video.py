@@ -122,32 +122,8 @@ def _derived_h3_task(gguf_filename: Optional[str], kind: str) -> Optional[str]:
 
 
 def _guard_video_load_against_training() -> None:
-    """Video VRAM cannot be estimated up front: an active training run refuses the load with 409."""
-    from core.training import get_training_backend
-
-    try:
-        llm_active = get_training_backend().is_training_active()
-    except Exception as e:  # noqa: BLE001
-        # Independent probes: an unreadable LLM backend must not disable the diffusion interlock below.
-        logger.warning("Could not check training state for video-load guard: %s", e)
-        llm_active = False
-    diffusion_active = False
-    try:
-        from core.training.diffusion_training_service import get_diffusion_training_service
-        diffusion_active = get_diffusion_training_service().is_active()
-    except Exception:  # noqa: BLE001
-        diffusion_active = False
-    # An SDXL LoRA trainer runs in its own subprocess on the same GPU, so refuse a video load while one is active.
-    if not llm_active and not diffusion_active:
-        return
-    raise HTTPException(
-        status_code = 409,
-        detail = (
-            "Can't load a video model while training is running: the video "
-            "pipeline would compete with the training run for GPU memory. Training "
-            "was left untouched. Try again after training finishes."
-        ),
-    )
+    """Ganjalf has no training runs to compete with a video load for the GPU: a no-op."""
+    return None
 
 
 @router.post("/video/download-plan", response_model = DiffusionDownloadPlanResponse)

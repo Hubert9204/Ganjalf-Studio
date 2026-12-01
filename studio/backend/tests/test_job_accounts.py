@@ -20,8 +20,7 @@ import pytest
 from fastapi import HTTPException
 
 from auth import policy
-from core.training import account_jobs as jobs
-from core.training.training import TrainingBackend, TrainingProgress
+from core import account_jobs as jobs
 from utils.account_context import AccountContext, OWNER, arun_as, current_account, run_as
 from utils.paths import (
     exports_root,
@@ -75,109 +74,6 @@ class FakeThread:
 
     def join(self, timeout = None):
         pass
-
-
-@pytest.fixture
-def training(monkeypatch):
-    from core.training import training as module
-    from utils import transformers_version
-    from storage import studio_db
-
-    backend = TrainingBackend()
-    monkeypatch.setattr(studio_db, "mark_run_cancel_requested", lambda run_id: True)
-    process = FakeProcess()
-    captures = []
-    monkeypatch.setattr(module, "prepare_gpu_selection", lambda *a, **k: ([], {}))
-    monkeypatch.setattr(module, "_apply_cache_pins", lambda config: None)
-    monkeypatch.setattr(transformers_version, "sidecar_swap_in_progress", lambda: False)
-    monkeypatch.setattr(module._CTX, "Queue", queue.Queue)
-    monkeypatch.setattr(module._CTX, "Process", lambda **kwargs: captures.append(kwargs) or process)
-    monkeypatch.setattr(module, "account_thread", lambda **kwargs: FakeThread())
-    monkeypatch.setattr(backend, "_ensure_db_run_created", lambda: None)
-    monkeypatch.setattr(backend, "_start_stop_watchdog", lambda *a, **k: None)
-    return backend, process, captures
-
-
-def start_training(backend, account = ALICE):
-    return run_as(
-        account, backend.start_training, "job-a", model_name = "org/model", hf_token = "account-token"
-    )
-
-
-def test_training_admission_status_metrics_and_cancel_are_private(training, monkeypatch):
-    from routes import training as route
-
-    backend, proc, captures = training
-    assert start_training(backend)
-    assert backend.job_account == ALICE
-    assert captures[0]["kwargs"]["account"] == ALICE
-    assert captures[0]["kwargs"]["config"]["model_name"] == "org/model"
-    backend._progress = TrainingProgress(is_training = True, status_message = "Secret model", loss = 9.5)
-    backend.loss_history = [9.5]
-    backend.step_history = [1]
-    backend._output_dir = "/private/alice"
-    monkeypatch.setattr(route, "get_training_backend", lambda: backend)
-    status = asyncio.run(arun_as(BOB, route.get_training_status("bob")))
-    assert status.message == "Busy"
-    assert status.job_id == "" and status.details is None and status.metric_history is None
-    metrics = asyncio.run(arun_as(BOB, route.get_training_metrics(current_subject = "bob")))
-    assert metrics.loss_history == [] and metrics.current_loss is None
-    assert run_as(BOB, backend.trainer.get_training_progress).loss != 9.5
-    with pytest.raises(HTTPException) as exc:
-        run_as(BOB, backend.stop_training, expected_job_id = "job-a")
-    assert exc.value.status_code == 404
-    assert proc.is_alive()
-    with pytest.raises(HTTPException) as exc:
-        start_training(backend, BOB)
-    assert exc.value.status_code == 409
-    assert backend.job_account == ALICE
-    assert run_as(ALICE, backend.stop_training, save = False, expected_job_id = "job-a")
-
-
-def test_pending_start_is_owned_and_failed_validation_releases_slot(training):
-    backend, _, _ = training
-    run_as(ALICE, backend.reserve_start_request, "alice-request", "a")
-    assert backend.job_account == ALICE
-    with pytest.raises(HTTPException) as exc:
-        run_as(BOB, backend.reserve_start_request, "bob-request", "b")
-    assert exc.value.status_code == 409
-    run_as(
-        ALICE, backend.resolve_start_request, "alice-request", state = "rejected", message = "Failed"
-    )
-    jobs.refresh_job_owner(backend)
-    assert backend.job_account is None
-    run_as(BOB, backend.reserve_start_request, "bob-request", "b")
-    assert backend.job_account == BOB
-    with pytest.raises(HTTPException) as exc:
-        run_as(BOB, backend.get_start_request, "alice-request")
-    assert exc.value.status_code == 404
-
-
-def test_finished_training_results_remain_private_and_successor_clears_them(training):
-    backend, proc, _ = training
-    assert start_training(backend)
-    proc.running = False
-    backend._progress = TrainingProgress(is_completed = True, status_message = "Alice done", loss = 4.0)
-    backend.loss_history.append(4.0)
-    jobs.refresh_job_owner(backend)
-    assert backend.job_account is None
-    assert run_as(BOB, backend.get_training_status)[1].loss != 4.0
-    run_as(BOB, backend.reserve_start_request, "bob", "b")
-    assert backend.loss_history == []
-    assert backend._progress.status_message != "Alice done"
-
-
-def test_shutdown_stops_and_saves_a_managed_accounts_run(training):
-    backend, proc, _ = training
-    assert start_training(backend)
-    threading.Timer(0.2, lambda: setattr(proc, "running", False)).start()
-    assert current_account() == OWNER
-    assert backend.stop_for_shutdown(timeout = 5) is True
-    sent = []
-    while not backend._stop_queue.empty():
-        sent.append(backend._stop_queue.get_nowait())
-    assert {"type": "stop", "save": True} in sent
-    assert not proc.terminated
 
 
 @pytest.fixture
@@ -303,29 +199,6 @@ def test_export_owner_single_mode_preserves_operation_and_status_bytes(export, m
     assert backend.cancel_export() is True
 
 
-def test_recipe_job_status_dataset_events_and_cancel_are_private(monkeypatch):
-    from core.data_recipe.jobs import manager as module
-
-    manager = module.JobManager()
-    process = FakeProcess()
-    monkeypatch.setattr(module._CTX, "Queue", queue.Queue)
-    monkeypatch.setattr(module._CTX, "Process", lambda **kwargs: process)
-    monkeypatch.setattr(module, "account_thread", lambda **kwargs: FakeThread())
-    job_id = run_as(ALICE, manager.start, recipe = {}, run = {})
-    assert manager.job_account == ALICE
-    assert run_as(BOB, manager.get_current_status) == {"status": "busy"}
-    assert run_as(BOB, manager.get_status, job_id) is None
-    assert run_as(BOB, manager.get_dataset, job_id, limit = 10) is None
-    assert run_as(BOB, manager.subscribe, job_id) is None
-    with pytest.raises(HTTPException):
-        run_as(BOB, manager.cancel, job_id)
-    assert process.is_alive()
-    process.running = False
-    jobs.refresh_job_owner(manager)
-    assert manager.job_account is None
-    assert run_as(BOB, manager.start, recipe = {}, run = {}) != job_id
-
-
 class _OwnedJobService:
     def __init__(self):
         self._account_job_lock = threading.RLock()
@@ -369,66 +242,6 @@ def test_owner_start_while_the_last_managed_account_is_deactivated_keeps_its_own
     assert exc.value.status_code == 404
 
 
-def test_deactivating_the_last_managed_account_keeps_its_job_private(training, monkeypatch):
-    from routes import training as route
-
-    backend, proc, _ = training
-    assert start_training(backend)
-    backend._progress = TrainingProgress(is_training = True, status_message = "Secret model", loss = 9.5)
-    backend.loss_history = [9.5]
-    backend.step_history = [1]
-    backend._output_dir = "/private/alice"
-    monkeypatch.setattr(route, "get_training_backend", lambda: backend)
-    monkeypatch.setattr(policy, "installation_is_multi_user", lambda: False)
-    monkeypatch.setattr(policy, "installation_has_managed_accounts", lambda: True)
-
-    status = asyncio.run(arun_as(OWNER, route.get_training_status("unsloth")))
-    assert status.message == "Busy"
-    assert status.job_id == "" and status.details is None and status.metric_history is None
-    metrics = asyncio.run(arun_as(OWNER, route.get_training_metrics(current_subject = "unsloth")))
-    assert metrics.loss_history == [] and metrics.current_loss is None
-    with pytest.raises(HTTPException) as exc:
-        run_as(OWNER, backend.stop_training, expected_job_id = "job-a")
-    assert exc.value.status_code == 404
-    assert proc.is_alive()
-
-
-def test_deactivating_the_last_managed_account_keeps_an_in_flight_start_contained(monkeypatch):
-    monkeypatch.setattr(policy, "installation_is_multi_user", lambda: False)
-    monkeypatch.setattr(policy, "installation_has_managed_accounts", lambda: True)
-
-    assert run_as(ALICE, jobs.managed_account) is True
-    with pytest.raises(HTTPException) as exc:
-        run_as(ALICE, jobs.validate_job_paths, {"output_dir": "/owner/private/outputs"})
-    assert exc.value.status_code == 403
-    assert run_as(ALICE, jobs.account_hf_token, "") is False
-
-    args, kwargs = run_as(
-        ALICE,
-        jobs.account_process_spec,
-        "core.training.worker",
-        "run_training_process",
-        {},
-        {"config": {"model_name": "org/model"}},
-    )
-    assert args[0:2] == ("core.training.account_jobs", "run_account_child")
-    assert kwargs["account"] == ALICE
-    assert kwargs["job_module"] == "core.training.worker"
-    assert kwargs["job_target"] == "run_training_process"
-
-
-def test_an_owner_request_keeps_the_legacy_spawn_and_paths(monkeypatch):
-    monkeypatch.setattr(policy, "installation_has_managed_accounts", lambda: True)
-
-    assert jobs.managed_account() is False
-    run_as(OWNER, jobs.validate_job_paths, {"output_dir": "/arbitrary/outputs"})
-    args, kwargs = run_as(
-        OWNER, jobs.account_process_spec, "core.training.worker", "run_training_process", {}, {}
-    )
-    assert args[0:2] == ("core.training.worker", "run_training_process")
-    assert "account" not in kwargs
-
-
 def test_reactivation_clears_the_retirement_left_by_a_failed_delete(monkeypatch):
     from core import research_runs
     from core.export.orchestrator import ExportOrchestrator
@@ -468,42 +281,6 @@ def test_an_install_that_never_had_a_managed_account_does_no_job_bookkeeping(mon
     service._account_job_lock = None
     assert run_as(OWNER, service.start) == "started"
     assert service._result_account is None and service.job_account is None
-
-
-def test_diffusion_status_and_stop_are_private():
-    from core.training.diffusion_training_service import DiffusionTrainingService
-
-    service = DiffusionTrainingService()
-    service._result_account = service.job_account = ALICE
-    service._proc = FakeProcess()
-    service._proc.start()
-    service._state.update(base_model = "secret", loss = 123.0, output_dir = "/alice")
-    status = run_as(BOB, service.status)
-    assert status["status"] == "busy"
-    assert status["base_model"] is None and status["loss"] is None and status["output_dir"] is None
-    with pytest.raises(HTTPException):
-        run_as(BOB, service.stop)
-    assert service._proc.is_alive()
-
-
-def test_shutdown_stops_and_saves_a_managed_accounts_diffusion_run():
-    from core.training.diffusion_training_service import DiffusionTrainingService
-
-    service = DiffusionTrainingService()
-    service._result_account = service.job_account = ALICE
-    service._proc = FakeProcess()
-    service._proc.start()
-    service._stop_queue = queue.Queue()
-    threading.Timer(0.2, lambda: setattr(service._proc, "running", False)).start()
-    assert current_account() == OWNER
-    assert service.stop_for_shutdown(timeout = 5) is True
-    assert service._stop_queue.get_nowait() is True
-
-
-def test_diffusion_history_resolves_per_account():
-    from core.training.diffusion_training_service import _runs_dir
-    assert run_as(ALICE, _runs_dir) == run_as(ALICE, tensorboard_root) / "diffusion"
-    assert run_as(BOB, _runs_dir) != run_as(ALICE, _runs_dir)
 
 
 @pytest.mark.parametrize(
@@ -679,27 +456,6 @@ def test_research_cancel_uses_account_keys():
     assert alice.is_set() and not bob.is_set()
 
 
-def test_retirement_cancels_only_target_accounts_jobs(training, monkeypatch):
-    from core.rag import ingestion, folder_sync
-    from core import research_runs
-
-    backend, proc, _ = training
-    assert start_training(backend)
-    cancelled = []
-    monkeypatch.setattr(backend, "_account_cancel", lambda: cancelled.append(current_account()))
-    monkeypatch.setattr(jobs, "_services", {backend})
-    monkeypatch.setattr(ingestion, "retire_account_ingestions", lambda: None)
-    monkeypatch.setattr(folder_sync, "retire_account_sync", lambda: None)
-    monkeypatch.setattr(research_runs, "retire_account_research", lambda account: None)
-    jobs.retire_account_jobs(BOB)
-    assert cancelled == [] and proc.is_alive()
-    jobs.retire_account_jobs(ALICE)
-    assert cancelled == [ALICE]
-    with pytest.raises(HTTPException) as exc:
-        start_training(backend)
-    assert exc.value.status_code == 403
-
-
 def test_existing_event_stream_stops_before_successor_account_frame():
     service = SimpleNamespace(_result_account = ALICE)
 
@@ -823,44 +579,6 @@ def test_rag_lease_keys_include_the_account(monkeypatch):
     assert job_leases._active == {(ALICE, "ingestion", "same-id"), (BOB, "ingestion", "same-id")}
 
 
-def test_owner_training_start_status_cancel_bytes_are_unchanged(training, monkeypatch):
-    from routes import training as route
-
-    backend, _, captured = training
-    monkeypatch.setattr(policy, "installation_is_multi_user", lambda: False)
-    monkeypatch.setattr(route, "get_training_backend", lambda: backend)
-    assert start_training(backend, OWNER) is True
-    assert captured[0]["args"][0:2] == ("core.training.worker", "run_training_process")
-    assert "account" not in captured[0]["kwargs"]
-    status = asyncio.run(route.get_training_status("unsloth"))
-    expected = {
-        "job_id": "job-a",
-        "start_request_id": None,
-        "start_request_state": None,
-        "phase": "configuring",
-        "is_training_running": True,
-        "eval_enabled": False,
-        "message": "Initializing training...",
-        "error": None,
-        "warnings": [],
-        "details": {
-            "epoch": 0,
-            "step": 0,
-            "total_steps": 0,
-            "loss": None,
-            "learning_rate": None,
-            "elapsed_seconds": None,
-            "eta_seconds": None,
-            "output_dir": None,
-            "drafter": None,
-            "model_download_repo_id": None,
-        },
-        "metric_history": None,
-    }
-    assert status.model_dump_json() == json.dumps(expected, separators = (",", ":"))
-    assert backend.stop_training(save = False, expected_job_id = "job-a") is True
-
-
 def test_retired_background_jobs_do_not_recreate_storage(monkeypatch):
     from core.rag import account_db
     from storage import research_runs_db
@@ -881,31 +599,6 @@ def test_retired_background_jobs_do_not_recreate_storage(monkeypatch):
     assert opened == []
     assert run_as(BOB, account_db.get_connection) == "rag"
     assert run_as(OWNER, research_runs_db.get_connection) == "research"
-
-
-def test_retirement_stops_the_captured_worker_process(training, monkeypatch):
-    from core.rag import folder_sync, ingestion
-    from core import research_runs
-    from hub.services.datasets import downloads
-
-    backend, process, _ = training
-    assert start_training(backend)
-    monkeypatch.setattr(jobs, "_services", {backend})
-    monkeypatch.setattr(backend, "_account_cancel", lambda: None)
-    monkeypatch.setattr(folder_sync, "retire_account_sync", lambda: None)
-    monkeypatch.setattr(ingestion, "retire_account_ingestions", lambda: None)
-    monkeypatch.setattr(research_runs, "retire_account_research", lambda account: None)
-    monkeypatch.setattr(downloads, "retire_account_downloads", lambda: None)
-    jobs.retire_account_jobs(ALICE)
-    assert process.terminated and not process.is_alive()
-
-
-def test_renaming_an_account_does_not_change_job_ownership(training):
-    backend, _, _ = training
-    assert start_training(backend)
-    renamed = AccountContext(ALICE.account_id, "alice-renamed")
-    assert run_as(renamed, jobs.job_is_foreign, backend) is False
-    assert run_as(BOB, jobs.job_is_foreign, backend) is True
 
 
 def test_rag_embedder_never_reads_the_owner_hf_login(monkeypatch):
@@ -929,36 +622,6 @@ def test_foreign_completed_job_reports_idle(export, monkeypatch):
     assert result.is_export_active is False
 
 
-def test_status_pump_restart_keeps_the_original_owner_after_multi_mode_begins(
-    training, monkeypatch
-):
-    from core.training import training as module
-
-    backend, process, _ = training
-    backend._proc = process
-    backend._pump_running = True
-    backend._event_queue = queue.Queue()
-    process.start()
-    spawned = []
-    monkeypatch.setattr(
-        module, "account_thread", lambda **kwargs: spawned.append(kwargs) or FakeThread()
-    )
-    run_as(ALICE, backend._ensure_pump_alive)
-    assert spawned[0]["account"] == OWNER
-
-
-def test_new_account_waits_for_previous_jobs_finalizer(training):
-    backend, process, _ = training
-    assert start_training(backend)
-    process.running = False
-    backend._progress = TrainingProgress(is_completed = True)
-    backend._pump_thread = SimpleNamespace(is_alive = lambda: True)
-    with pytest.raises(HTTPException) as exc:
-        run_as(BOB, backend.reserve_start_request, "bob", "b")
-    assert exc.value.status_code == 409
-    assert backend._result_account == ALICE
-
-
 def test_only_server_resolved_resource_pins_can_use_shared_hub_cache(monkeypatch):
     from utils import hf_cache_settings
 
@@ -975,34 +638,6 @@ def test_only_server_resolved_resource_pins_can_use_shared_hub_cache(monkeypatch
             {"model_snapshot_path": str(run_as(BOB, outputs_root))},
             cached_resources = True,
         )
-
-
-def test_s3_download_temporary_files_belong_to_the_account(monkeypatch):
-    from core.training import s3_dataset
-    from utils.paths import tmp_root
-
-    monkeypatch.setattr(s3_dataset, "boto3_available", lambda: True)
-    monkeypatch.setattr(s3_dataset, "_list_dataset_keys", lambda *args: ["data.jsonl"])
-    client = SimpleNamespace(download_file = lambda bucket, key, path: Path(path).write_text("{}\n"))
-    monkeypatch.setattr(s3_dataset, "_build_s3_client", lambda config: client)
-    download = run_as(ALICE, s3_dataset.prepare_s3_dataset_download, {"bucket": "bucket"})
-    try:
-        assert Path(download.temp_dir).parent == run_as(ALICE, tmp_root)
-        assert Path(download.files[0]).read_text() == "{}\n"
-    finally:
-        download.cleanup()
-
-
-def test_retirement_keeps_checkpoint_files_for_directory_renaming(monkeypatch):
-    from core.training.training import _cleanup_cancelled_checkpoints
-
-    root = run_as(ALICE, outputs_root) / "run" / "checkpoint-1"
-    root.mkdir(parents = True)
-    checkpoint = root / "adapter.safetensors"
-    checkpoint.write_text("preserve")
-    monkeypatch.setattr(jobs, "_retired", {ALICE.account_id})
-    run_as(ALICE, _cleanup_cancelled_checkpoints, root.parent)
-    assert checkpoint.read_text() == "preserve"
 
 
 def test_retirement_attempts_every_service_when_one_cancel_fails(monkeypatch):
@@ -1107,49 +742,6 @@ def test_recipe_plain_processor_names_pass():
     run_as(ALICE, jobs.validate_recipe_access, recipe)
 
 
-@pytest.mark.parametrize("account", [OWNER, ALICE])
-def test_recipe_workflow_key_belongs_to_the_starting_account(account, monkeypatch):
-    from routes.data_recipe import jobs as route
-    from auth import storage
-
-    captured = []
-    monkeypatch.setattr(
-        route, "_resolve_local_v1_endpoint", lambda request: "http://127.0.0.1:8888/v1"
-    )
-    monkeypatch.setattr(
-        route, "_ensure_selected_local_model_loaded", lambda recipe, local_names: (None, None)
-    )
-    monkeypatch.setattr(
-        storage,
-        "create_api_key",
-        lambda **kwargs: captured.append(kwargs) or ("sk-private", {"id": 42}),
-    )
-    recipe = {
-        "model_providers": [{"name": "local", "is_local": True}],
-        "model_configs": [{"provider": "local", "alias": "model"}],
-        "columns": [{"column_type": "llm-text", "model_alias": "model"}],
-    }
-    assert (
-        run_as(account, route._inject_local_providers, recipe, SimpleNamespace(), "generation")
-        == 42
-    )
-    assert captured[0]["username"] == account.username
-    assert captured[0]["expect_gen"] == "generation"
-    assert recipe["model_providers"][0]["api_key"] == "sk-private"
-
-
-def test_diffusion_status_releases_ownership_after_child_teardown():
-    from core.training.diffusion_training_service import DiffusionTrainingService
-
-    service = DiffusionTrainingService()
-    service._result_account = service.job_account = ALICE
-    service._proc = FakeProcess()
-    service._state.update(status = "completed", base_model = "alice-private")
-    state = run_as(BOB, service.status)
-    assert service.job_account is None
-    assert state["status"] == "idle" and state["base_model"] is None
-
-
 def test_startup_reconciliation_visits_every_account_database(tmp_path, monkeypatch):
     monkeypatch.setenv("UNSLOTH_STUDIO_HOME", str(tmp_path / "studio"))
     monkeypatch.setattr(jobs, "job_accounts", lambda: [OWNER, ALICE, BOB])
@@ -1164,7 +756,7 @@ def test_startup_reconciliation_visits_every_account_database(tmp_path, monkeypa
 def test_startup_settles_the_runs_of_every_account():
     import ast
 
-    source = (Path(jobs.__file__).resolve().parents[2] / "main.py").read_text(encoding = "utf-8")
+    source = (Path(jobs.__file__).resolve().parents[1] / "main.py").read_text(encoding = "utf-8")
     direct = [
         node
         for node in ast.walk(ast.parse(source))
@@ -1436,54 +1028,6 @@ def test_retirement_cancels_model_downloads_and_no_late_grant_recreates_the_work
             if handle is not None and handle.poll() is None:
                 handle.kill()
         registry.set_job(key, "idle")
-
-
-def test_retirement_is_refused_while_a_start_is_in_flight(training, monkeypatch):
-    """Retiring under an admitted start deadlocked on the lifecycle lock or spawned a child afterwards."""
-    backend, _, _ = training
-    monkeypatch.setattr(jobs, "_services", weakref.WeakSet([backend]))
-    for module, name in (
-        ("hub.services.datasets.downloads", "retire_account_downloads"),
-        ("hub.services.models.downloads", "retire_account_downloads"),
-        ("core.rag.ingestion", "retire_account_ingestions"),
-        ("core.rag.folder_sync", "retire_account_sync"),
-    ):
-        monkeypatch.setattr(importlib.import_module(module), name, lambda: None)
-    monkeypatch.setattr("core.research_runs.retire_account_research", lambda account: None)
-    paused, resume = threading.Event(), threading.Event()
-
-    def persist():
-        paused.set()
-        assert resume.wait(10)
-
-    monkeypatch.setattr(backend, "_ensure_db_run_created", persist)
-    run_as(ALICE, backend.reserve_start_request, "request", "job")
-    starter = threading.Thread(
-        target = lambda: run_as(
-            ALICE,
-            backend.start_training,
-            "job",
-            start_request_id = "request",
-            model_name = "org/model",
-            hf_token = "account-token",
-        ),
-        daemon = True,
-    )
-    starter.start()
-    assert paused.wait(10)
-    outcome = []
-    retiring = threading.Thread(
-        target = lambda: outcome.append(
-            _catch(jobs.AccountRetirementError, jobs.retire_account_jobs, ALICE)
-        ),
-        daemon = True,
-    )
-    retiring.start()
-    retiring.join(5)
-    resume.set()
-    starter.join(10)
-    assert not retiring.is_alive() and not starter.is_alive()
-    assert isinstance(outcome[0], jobs.AccountRetirementError)
 
 
 def _catch(error, fn, *args):

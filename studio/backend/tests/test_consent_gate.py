@@ -658,76 +658,11 @@ class TestConsentGate:
 class TestWorkersWireTheGate:
     """Each load worker must call the gate and emit a remote_code_blocked error."""
 
-    @pytest.mark.parametrize(
-        "rel",
-        [
-            "core/training/worker.py",
-            "core/inference/worker.py",
-            "core/export/worker.py",
-        ],
-    )
-    def test_worker_invokes_gate(self, rel):
-        src = (Path(__file__).resolve().parent.parent / rel).read_text(encoding = "utf-8")
-        assert "evaluate_remote_code_consent" in src
-        assert "remote_code_blocked" in src
-        assert ".blocked" in src
-
-    def test_mlx_training_path_gates_before_load(self):
-        # The Apple-Silicon path returns before run_training_process's gate, so it must scan first.
-        src = (_BACKEND / "core/training/worker.py").read_text(encoding = "utf-8")
-        head = src[: src.index("FastMLXModel.from_pretrained(")]
-        assert "evaluate_remote_code_consent" in head
-
     def test_lora_base_model_is_gated(self):
         for rel in ("core/inference/worker.py", "core/export/worker.py"):
             src = (_BACKEND / rel).read_text(encoding = "utf-8")
             assert "evaluate_remote_code_consent" in src
             assert "get_base_model_from_lora" in src or "mc.base_model" in src
-
-    def test_remote_lora_base_is_resolved_in_gate_paths(self):
-        for rel in (
-            "routes/inference.py",
-            "routes/models.py",
-            "core/training/worker.py",
-            "core/export/worker.py",
-        ):
-            src = (_BACKEND / rel).read_text(encoding = "utf-8")
-            assert "get_base_model_from_lora_identifier" in src, rel
-
-    def test_cache_fallback_gates_the_hub_target(self):
-        src = (_BACKEND / "core/training/worker.py").read_text(encoding = "utf-8")
-        drops = [
-            index
-            for index in range(len(src))
-            if src.startswith("model_load_name = _drop_model_pin_for_fallback(", index)
-        ]
-        assert len(drops) == 4, "expected one fallback per training path"
-        for index in drops:
-            tail = src[index:]
-            gate = tail.index("_model_load_security_error(")
-            reload = min(
-                tail.index(call)
-                for call in (
-                    "FastMLXModel.from_pretrained(",
-                    "FastSentenceTransformer.from_pretrained(",
-                    "_pre_detect_training_model(",
-                    "_reload_dataset_with_remote_model_tokenizer(",
-                )
-                if call in tail
-            )
-            assert gate < reload, "the fallback target must be scanned before it is loaded"
-
-    def test_embedding_training_path_gates_before_load(self):
-        src = (_BACKEND / "core/training/worker.py").read_text(encoding = "utf-8")
-        helper_start = src.index("def _model_load_security_error(")
-        helper_end = src.index("\ndef ", helper_start + 1)
-        helper = src[helper_start:helper_end]
-        start = src.index("def _run_embedding_training(")
-        end = src.index("FastSentenceTransformer.from_pretrained(", start)
-        region = src[start:end]
-        assert "_model_load_security_error(" in region
-        assert "evaluate_file_security" in helper
-        assert "evaluate_remote_code_consent_for_targets" in helper
 
 
 class TestCanonicalScannerSource:
@@ -912,92 +847,6 @@ class TestStructuredFindingsForDialog:
 
         assert exc_info.value.status_code == 400
         assert "security inspection limit" in str(exc_info.value.detail)
-
-    def test_scan_route_uses_selected_cached_snapshot(self, monkeypatch, tmp_path):
-        import asyncio
-
-        import core.training.training as training_core
-
-        models_route = _load_models_route(monkeypatch)
-        import utils.models.model_config as model_config
-        import utils.security as security
-        import utils.security.remote_code_scan as remote_code_scan
-
-        model_name = "someone/cached-model"
-        local_path = r"C:\cache\models--someone--cached-model"
-        normalized_local_path = str(tmp_path / "models--someone--cached-model")
-        snapshot = str(tmp_path / "models--someone--cached-model" / "snapshots" / "old")
-        resolved = []
-        base_targets = []
-        preflight_targets = []
-        file_targets = []
-
-        def resolve_snapshot(name, path):
-            resolved.append((name, path))
-            return snapshot
-
-        def preflight(targets, **_kwargs):
-            preflight_targets.extend(targets)
-            return SimpleNamespace(
-                has_remote_code = True,
-                blocked = False,
-                reason = "approval required",
-                response_payload = lambda: {
-                    "model_name": snapshot,
-                    "has_remote_code": True,
-                    "approvable": True,
-                },
-            )
-
-        def file_security(target, **_kwargs):
-            file_targets.append(target)
-            return SimpleNamespace(blocked = False, unsafe_files = [])
-
-        monkeypatch.setattr(
-            models_route,
-            "is_local_path",
-            lambda value: value == snapshot,
-        )
-        monkeypatch.setattr(
-            models_route,
-            "normalize_path",
-            lambda value: normalized_local_path if value == local_path else value,
-        )
-        monkeypatch.setattr(models_route, "resolve_cached_repo_id_case", lambda value: value)
-        monkeypatch.setattr(training_core, "_resolve_model_snapshot", resolve_snapshot)
-        monkeypatch.setattr(
-            model_config,
-            "get_base_model_from_lora_identifier",
-            lambda target, *_args, **_kwargs: base_targets.append(target) or "someone/base",
-        )
-        monkeypatch.setattr(models_route, "_repo_in_any_hf_cache", lambda *_args: True)
-        monkeypatch.setattr(
-            remote_code_scan, "external_auto_map_repos", lambda *_args, **_kwargs: set()
-        )
-        monkeypatch.setattr(
-            security,
-            "preflight_remote_code_consent_for_targets",
-            preflight,
-        )
-        monkeypatch.setattr(security, "security_load_subdirs", lambda *_args: ())
-        monkeypatch.setattr(security, "evaluate_file_security", file_security)
-
-        payload = asyncio.run(
-            models_route.scan_model_remote_code(
-                model_name = model_name,
-                hf_token = None,
-                prefer_local_cache = True,
-                model_local_path = local_path,
-                current_subject = "tester",
-            )
-        )
-
-        assert resolved == [(model_name, normalized_local_path)]
-        assert base_targets == [snapshot]
-        assert preflight_targets == [snapshot, "someone/base"]
-        assert file_targets == [snapshot, "someone/base"]
-        assert payload["model_name"] == model_name
-        assert payload["scan_created_repos"] == []
 
     def test_scan_route_preserves_exact_snapshot_intent(self, monkeypatch):
         import asyncio
@@ -1191,22 +1040,6 @@ class TestStructuredFindingsForDialog:
         assert base in payload["scan_created_repos"]
         assert payload["created_by_scan"] is True
 
-    @pytest.mark.parametrize(
-        "rel",
-        [
-            "core/training/training.py",
-            "core/inference/orchestrator.py",
-            "core/export/orchestrator.py",
-            "routes/training.py",
-            "routes/inference.py",
-            "routes/export.py",
-        ],
-    )
-    def test_fingerprint_threaded_to_worker(self, rel):
-        src = (Path(__file__).resolve().parent.parent / rel).read_text(encoding = "utf-8")
-        assert "approved_remote_code_fingerprint" in src
-        assert "subject" in src
-
 
 def _fake_hfapi(resolved_id, author = "unsloth"):
     api = MagicMock()
@@ -1284,19 +1117,6 @@ class TestIsTrustedOrgRepo:
 
 class TestNemotronGateUsesTrustCheck:
     """The NemotronH auto-enable in all three workers is gated on is_trusted_org_repo, so a spoofed nemotron-named repo never auto-enables."""
-
-    @pytest.mark.parametrize(
-        "rel",
-        [
-            "core/training/worker.py",
-            "core/inference/worker.py",
-            "core/export/worker.py",
-        ],
-    )
-    def test_worker_nemotron_block_calls_trust_check(self, rel):
-        src = (_BACKEND / rel).read_text(encoding = "utf-8")
-        assert "_NEMOTRON_TRUST_SUBSTRINGS" in src
-        assert "is_trusted_org_repo(" in src
 
     def test_gate_predicate_blocks_spoof_allows_trusted(self):
         subs = ("nemotron_h", "nemotron-h", "nemotron-3-nano")

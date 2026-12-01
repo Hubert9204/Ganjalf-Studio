@@ -259,7 +259,8 @@ Sono test che non posso fare da qui: inferenza locale reale con la tua GPU, app 
 |---|---|---|
 | M1 audit | fatto | `af5821b` |
 | M2a training spento (`GANJALF_TRAINING`, route non montate, UI nascosta, Export solo GGUF) | fatto | `d8ad93a` |
-| M2b cancellazione del codice del training | in attesa del via libera | — |
+| M2b backend: cancellati `core/training`, `core/data_recipe` (tranne `oxc-validator`, che serve all'anteprima React della chat), le route di training/dataset/recipe/fine-tuning, gli strumenti MCP `start_training`, `list_training_runs`, `run_recipe`, `datasets`, il comando `unsloth train` della CLI (con `unsloth_cli/config.py` e `options.py`, che servivano solo a lui) e i loro test; `account_jobs` spostato in `core/`; le funzioni ancora usate dall'inferenza estratte in moduli propri; `GANJALF_TRAINING` non esiste più | fatto | vedi log |
+| M2b frontend: cancellare Train, Data Recipes, la scheda Train di Images e i loro test | in corso | — |
 | M3 macOS Intel: `install.sh` si ferma sui Mac Intel (Rosetta su Apple Silicon resta), via le gambe Intel dalla CI, README | fatto | vedi log |
 | M3 resto: rami `macos-x64` ormai morti negli installer dei prebuilt (`install_llama_prebuilt.py`, `install_audio_cpp_prebuilt.py`, `utils/prebuilt/llama_backend.py`) e nei loro test | spostato in M4 (codice morto, da togliere con i test) | — |
 
@@ -268,4 +269,7 @@ CI sistemata insieme a M3:
 - Core: `unsloth/dataset_num_proc.py` riallineato alla copia di unsloth-zoo 2026.11.13 (identico a upstream).
 - Backend CI: i test AsyncGRPO tree-attention (solo training) non girano più.
 - Security audit: lo shard `hf-stack` non blocca più il run (i risultati restano nel log).
+- macOS: i job su runner macOS girano solo con la variabile del repository `GANJALF_MACOS_CI=true` (i runner macOS ospitati restavano senza assegnazione fino all'annullamento, e ogni volta arrivava una mail). Le gambe Linux e Windows girano sempre.
+- Backend CI: non girano più neanche i test TRL/GRPO `test_grpo_routing_replay_trainer_hooks.py` e `test_trl_tool_chat_templates.py` (rotti a ogni release di TRL; stesso elenco in Distributed CPU CI).
+- Core zoo: limite del job portato da 50 a 75 minuti (la cella HF=latest + TRL=latest superava i 50).
 - Workflow disattivati: Notebooks CI (notebook di training), Publish Blackwell/ROCm Docker image (il fork non ha le credenziali Docker).

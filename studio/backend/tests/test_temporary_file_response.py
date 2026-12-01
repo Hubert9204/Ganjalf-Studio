@@ -7,46 +7,25 @@ from pathlib import Path
 
 import pytest
 from anyio import CancelScope, sleep
-from fastapi import BackgroundTasks
 from starlette.background import BackgroundTask
 
 from utils.temporary_file_response import TemporaryFileResponse
 
 
-@pytest.fixture(params = ["jsonl", "parquet", "jsonl.zip", "webm", "gif"])
+@pytest.fixture(params = ["webm", "gif"])
 def exported_response(request, monkeypatch, tmp_path):
     payload = bytes(range(256)) * 1024
     path = tmp_path / f"download.{request.param}"
     path.write_bytes(payload)
     source = tmp_path / "original"
     source.write_bytes(b"keep the original")
-    if request.param in {"webm", "gif"}:
-        from core.inference import video_gallery
-        from routes import video
+    from core.inference import video_gallery
+    from routes import video
 
-        monkeypatch.setattr(video_gallery, "transcode_to_file", lambda *_a: path)
-        response = asyncio.run(
-            video.export_gallery_video("clip", format = request.param, current_subject = "user")
-        )
-    else:
-        from routes.data_recipe import jobs
-
-        monkeypatch.setattr(jobs, "_resolve_download_artifact_path", lambda **_kw: str(tmp_path))
-        monkeypatch.setattr(
-            jobs,
-            "build_dataset_download",
-            lambda **_kw: (path, "application/octet-stream", path.name),
-        )
-        background = BackgroundTasks()
-        response = jobs.download_job_dataset(
-            "job",
-            background_tasks = background,
-            export_format = "parquet" if request.param == "parquet" else "jsonl",
-            artifact_path = None,
-            filename = None,
-        )
-        if response.background is None:
-            response.background = background
+    monkeypatch.setattr(video_gallery, "transcode_to_file", lambda *_a: path)
+    response = asyncio.run(
+        video.export_gallery_video("clip", format = request.param, current_subject = "user")
+    )
     yield response, path, payload
     assert source.read_bytes() == b"keep the original"
 

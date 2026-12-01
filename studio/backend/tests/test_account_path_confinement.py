@@ -18,7 +18,7 @@ if str(_TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(_TESTS_DIR))
 
 from auth import policy  # noqa: E402
-from core.training.account_jobs import account_path  # noqa: E402
+from core.account_jobs import account_path  # noqa: E402
 from hub.services.models import account_access  # noqa: E402
 from utils.account_context import OWNER, AccountContext, run_as  # noqa: E402
 from utils.paths import storage_roots  # noqa: E402
@@ -468,54 +468,6 @@ def test_export_route_authorizes_the_decision_config_base(tmp_path):
 # Training: a folder with full weights and an adapter config still has its base authorized.
 
 
-def test_training_preflight_authorizes_adapter_base_beside_full_weights(tmp_path, monkeypatch):
-    from models.training import TrainingStartRequest
-    from routes import training
-
-    ws = _workspace(ALICE)
-    foreign = _write(tmp_path / "owner-base", {"config.json": {"model_type": "llama"}})
-    (foreign / "model.safetensors").write_bytes(b"x" * 16)
-    folder = _write(
-        ws / "models" / "mixed",
-        {
-            "config.json": {"model_type": "llama"},
-            "adapter_config.json": {"base_model_name_or_path": str(foreign)},
-        },
-    )
-    (folder / "model.safetensors").write_bytes(b"x" * 16)
-    (folder / "adapter_model.safetensors").write_bytes(b"x" * 16)
-    monkeypatch.setattr(training, "_has_trainable_local_weights", lambda *a, **k: True)
-    request = TrainingStartRequest(
-        model_name = str(folder),
-        dataset_name = "public/set",
-        hf_token = "x",
-        training_type = "LoRA/QLoRA",
-        format_type = "alpaca",
-    )
-    assert _refused(run_as, ALICE, training._reject_untrainable_model_request, request) == 403
-    result = run_as(OWNER, training._reject_untrainable_model_request, request)
-    assert result.adapter_base_pin is None
-
-
-def test_a_cached_snapshot_adapter_pin_is_rechecked_against_the_snapshot(tmp_path):
-    import json
-
-    from core.training import worker
-
-    snapshot = tmp_path / "snapshot"
-    snapshot.mkdir()
-    (snapshot / "adapter_config.json").write_text(
-        json.dumps({"base_model_name_or_path": "org/base"})
-    )
-    config = {
-        "model_name": "org/finetune",
-        "model_snapshot_path": str(snapshot),
-        "adapter_base_pin": "org/base",
-    }
-    assert worker._adapter_base_changed_error(config) is None
-    assert worker._adapter_base_changed_error({**config, "adapter_base_pin": "org/other"})
-
-
 def test_a_sentence_transformers_module_index_outside_the_model_is_flagged(tmp_path):
     from utils.security.file_security import escaping_weight_references
 
@@ -610,26 +562,6 @@ def test_a_normal_module_folder_keeps_its_verdict(tmp_path, path):
         {"model.safetensors.index.json": {"weight_map": {"w": "../../victim/model.safetensors"}}},
     )
     assert escaping_weight_references(folder)
-
-
-def test_a_resume_checkpoint_whose_index_escapes_is_refused(tmp_path):
-    # A one-byte adapter file made the checkpoint look valid while its index named another account's model.
-    from core.training import worker
-
-    checkpoint = _write(
-        tmp_path / "checkpoint-1",
-        {
-            "model.safetensors.index.json": {
-                "weight_map": {"w": "/home/owner/outputs/run/model.safetensors"}
-            }
-        },
-    )
-    (checkpoint / "adapter_model.safetensors").write_bytes(b"x")
-    assert worker._escaping_weights_error({"resume_from_checkpoint": str(checkpoint)})
-    assert (
-        worker._escaping_weights_error({"resume_from_checkpoint": str(_write(tmp_path / "ok", {}))})
-        is None
-    )
 
 
 def test_gguf_export_rechecks_an_index_written_after_the_load(tmp_path):

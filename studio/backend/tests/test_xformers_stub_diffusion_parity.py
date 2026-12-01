@@ -31,7 +31,6 @@ _INSTALLS = frozenset(
 
 _DIFFUSION_MODULES = [
     _CORE / "inference" / "diffusion.py",
-    _CORE / "training" / "diffusion_train_common.py",
 ]
 
 _ENTRY_POINT = _BACKEND / "run.py"
@@ -307,45 +306,6 @@ def test_layerwise_fp8_te_still_works_under_the_stub(on_windows_rocm):
     import torch
 
     assert te_quant_supported(target, "fp8") is hasattr(torch, "float8_e4m3fn")
-
-
-@pytest.mark.parametrize("mode", ["fp8", "mxfp8"])
-def test_dit_training_refuses_dense_precision_under_the_stub(on_windows_rocm, mode):
-    """_apply_fp8_training / _apply_mxfp8_training call the stub, get None and return True, so the run would report fp8 while training bf16."""
-    pytest.importorskip("torch")
-    from core.training.diffusion_dit_trainer import _resolve_base_precision
-
-    install_torchao_windows_rocm_stub()
-    cfg = type("C", (), {"base_precision": mode, "mixed_precision": "bf16"})()
-    with pytest.raises(ValueError, match = "Windows-ROCm stub"):
-        _resolve_base_precision(cfg, None, "cuda")
-
-
-@pytest.mark.parametrize("mode", ["fp8", "mxfp8"])
-def test_the_preflight_refuses_the_stub_too(on_windows_rocm, mode, monkeypatch):
-    """The child's guard fires after _free_gpu_for_diffusion_training() has already unloaded residents, so the preflight must reject it first."""
-    pytest.importorskip("torch")
-    from core.training.diffusion_dit_trainer import _resolve_base_precision
-    from core.training import diffusion_train_common as dtc
-    from core.training.diffusion_train_common import training_precision_preflight_error
-
-    install_torchao_windows_rocm_stub()
-    cfg = type("C", (), {"base_precision": mode, "mixed_precision": "bf16"})()
-    with pytest.raises(ValueError, match = "Windows-ROCm stub"):
-        _resolve_base_precision(cfg, None, "cuda")
-
-    # Pin earlier gates, or on CPU runners they answer first and the stub gate is skipped.
-    import torch
-
-    monkeypatch.setattr(dtc, "bf16_unsupported_reason", lambda _f: None)
-    monkeypatch.setattr(dtc, "dit_accelerator_missing_reason", lambda _f: None)
-    monkeypatch.setattr(torch.cuda, "is_available", lambda: True)
-    # A real DiT family name, or the gate block is skipped.
-    reason = training_precision_preflight_error("flux.1", mode)
-    assert reason and "Windows-ROCm stub" in reason, (
-        f"the child refuses {mode} under the stub but the preflight does not, so a start would "
-        "evict resident GPU models and only then fail"
-    )
 
 
 @pytest.mark.parametrize(

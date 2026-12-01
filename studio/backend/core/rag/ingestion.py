@@ -6,7 +6,7 @@ job_id) at once; docs dedupe by content hash per scope."""
 
 from __future__ import annotations
 
-from core.training.account_jobs import account_is_retired, account_key, account_path
+from core.account_jobs import account_is_retired, account_key, account_path
 from utils.account_context import account_thread, current_account
 import hashlib
 import logging

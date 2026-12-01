@@ -23,16 +23,16 @@ HF_TOKEN_HEADER = "X-Unsloth-HF-Token"
 ALLOWED_PREFIXES = (
     "/api/inference/",
     "/v1/",
-    "/api/train/",
     "/api/models/",
     "/api/export/",
-    "/api/data-recipe/",
     "/api/hub/datasets/",
     "/api/hub/download",
     "/api/hub/gguf-variants",
     # Read only: load_model and plan_load check whether Unsloth Studio is still downloading a variant.
     "/api/hub/download-status",
     "/api/settings/embedding-model",
+    # Read only: studio_status and list_models read the GPU memory snapshot.
+    "/api/system/gpu-utilization",
 )
 
 

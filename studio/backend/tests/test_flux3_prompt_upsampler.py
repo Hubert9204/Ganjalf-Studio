@@ -1320,19 +1320,6 @@ def test_stop_during_server_start_cancels_the_start(monkeypatch):
     assert cancelled.is_set()
 
 
-def test_training_stops_an_enhancement_that_has_not_reached_the_sidecar(monkeypatch):
-    import sys
-
-    from routes import training_vram
-
-    stopped = []
-    monkeypatch.setitem(sys.modules, "core.inference.flux3_prompt_upsampler", pup)
-    monkeypatch.setattr(pup, "cancel_active", lambda: stopped.append(True) or True)
-    monkeypatch.setattr(pup, "get_sidecar", lambda: pup.PromptUpsamplerSidecar())
-    assert training_vram.free_prompt_upsampler_for_training("test") == []
-    assert stopped == [True]
-
-
 class _ResidentUpsampler:
     loaded = True
 
@@ -1347,21 +1334,6 @@ class _ResidentUpsampler:
 
     def unload(self, wait = True):
         self.unloaded.append(wait)
-
-
-def test_training_stops_the_upsampler_even_when_it_is_the_only_resident(monkeypatch):
-    import sys
-
-    from routes import training_vram
-
-    resident = _ResidentUpsampler()
-    monkeypatch.setattr(pup, "get_sidecar", lambda: resident)
-    monkeypatch.setitem(sys.modules, "core.inference.flux3_prompt_upsampler", pup)
-    idle = {"model": None, "device": None, "loading": False, "any": False}
-    monkeypatch.setattr(training_vram, "summarize_resident_chat", lambda: dict(idle))
-    monkeypatch.setattr(training_vram, "summarize_resident_stt", lambda: dict(idle))
-    freed = training_vram.coordinate_models_for_training(lambda: (True, {}))
-    assert freed == ["image:prompt-upsampler"] and resident.unloaded
 
 
 def test_arbiter_diffusion_eviction_stops_the_upsampler(monkeypatch):

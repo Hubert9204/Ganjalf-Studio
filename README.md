@@ -43,7 +43,7 @@
 
 **API e motore**
 - **API compatibile con Claude**: `/v1/messages` segue l'API Messages di Anthropic (thinking, tool use in streaming, immagini, documenti, errori, `count_tokens`), con l'evento `ping`, l'intestazione `request-id`, `/v1/models` nel formato Anthropic quando il client manda `anthropic-version`, e lo Stop che ferma anche i cicli agente, gli hook e i sotto-agenti. Stato, gestione del contesto e limiti in [studio/CLAUDE_API.md](studio/CLAUDE_API.md).
-- **Training spento**: Ganjalf è una piattaforma per agenti e inferenza. Train, Data Recipes, la scheda *Train* di Images, `/api/train`, `/api/datasets`, `/api/data-recipe` e `/v1/fine_tuning` non ci sono; Export converte modelli locali o di Hugging Face in GGUF. Il codice resta nel repository finché non viene cancellato (piano in [docs/GANJALF_CLEANUP_AUDIT.md](docs/GANJALF_CLEANUP_AUDIT.md)); `GANJALF_TRAINING=1` lo riaccende.
+- **Niente training**: Ganjalf è una piattaforma per agenti e inferenza. Train, Data Recipes, la scheda *Train* di Images, `/api/train`, `/api/datasets`, `/api/data-recipe` e `/v1/fine_tuning` sono stati tolti; Export converte modelli locali o di Hugging Face in GGUF. Dettagli in [docs/GANJALF_CLEANUP_AUDIT.md](docs/GANJALF_CLEANUP_AUDIT.md).
 - **Aggiornamenti da questo repository**: l'interfaccia avvisa quando `main` ha commit nuovi; nessun percorso di aggiornamento installa più il pacchetto Unsloth da PyPI senza chiederlo. Dettagli in [studio/GANJALF_UPDATES.md](studio/GANJALF_UPDATES.md).
 
 **Aspetto**

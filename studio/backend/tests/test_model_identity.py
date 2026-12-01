@@ -12,38 +12,6 @@ _SNAPSHOT = (
     "/home/user/.cache/huggingface/hub/"
     "models--unsloth--Llama-3.2-1B-Instruct/snapshots/0123456789abcdef"
 )
-_TRAINER = Path(__file__).resolve().parent.parent / "core" / "training" / "trainer.py"
-_WORKER = Path(__file__).resolve().parent.parent / "core" / "training" / "worker.py"
-
-
-def test_training_loader_restores_selected_repo_identity_for_pinned_snapshot():
-    tree = ast.parse(_TRAINER.read_text(encoding = "utf-8"))
-    trainer = next(
-        node
-        for node in tree.body
-        if isinstance(node, ast.ClassDef) and node.name == "UnslothTrainer"
-    )
-    load_model = next(
-        node
-        for node in trainer.body
-        if isinstance(node, ast.FunctionDef) and node.name == "load_model"
-    )
-    restore_call = next(
-        node
-        for node in ast.walk(load_model)
-        if isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Name)
-        and node.func.id == "restore_hf_cache_repo_identity"
-    )
-
-    assert [ast.unparse(argument) for argument in restore_call.args] == [
-        "self.model",
-        "lookup_name",
-    ]
-    expected = next(
-        keyword.value for keyword in restore_call.keywords if keyword.arg == "expected_repo_id"
-    )
-    assert ast.unparse(expected) == "actual_model_repo_id or model_name"
 
 
 def test_pinned_training_load_restores_standard_model_identity():
@@ -97,73 +65,6 @@ def test_pinned_mlx_load_restores_saved_adapter_identity_only():
     assert model._hf_repo == "unsloth/Llama-3.2-1B-Instruct"
     assert model._src_path == _SNAPSHOT
     assert model._unsloth_base_commit_hash == "0123456789abcdef"
-
-
-def test_mlx_training_repairs_identity_after_all_model_load_branches():
-    tree = ast.parse(_WORKER.read_text(encoding = "utf-8"))
-    mlx_training = next(
-        node
-        for node in tree.body
-        if isinstance(node, ast.FunctionDef) and node.name == "_run_mlx_training"
-    )
-    calls = [node for node in ast.walk(mlx_training) if isinstance(node, ast.Call)]
-    load_calls = [
-        node
-        for node in calls
-        if isinstance(node.func, ast.Attribute)
-        and node.func.attr == "from_pretrained"
-        and isinstance(node.func.value, ast.Name)
-        and node.func.value.id == "FastMLXModel"
-    ]
-    restore_call = next(
-        node
-        for node in calls
-        if isinstance(node.func, ast.Name) and node.func.id == "restore_hf_cache_repo_identity"
-    )
-    peft_call = next(
-        node
-        for node in calls
-        if isinstance(node.func, ast.Attribute)
-        and node.func.attr == "get_peft_model"
-        and isinstance(node.func.value, ast.Name)
-        and node.func.value.id == "FastMLXModel"
-    )
-
-    assert len(load_calls) == 2
-    assert max(call.lineno for call in load_calls) < restore_call.lineno < peft_call.lineno
-    assert [ast.unparse(argument) for argument in restore_call.args] == [
-        "model",
-        "model_load_name",
-    ]
-    expected = next(
-        keyword.value for keyword in restore_call.keywords if keyword.arg == "expected_repo_id"
-    )
-    assert ast.unparse(expected) == "config.get('actual_model_repo_id') or model_name"
-
-
-def test_training_worker_forwards_attested_redirect_identity_to_torch_loader():
-    tree = ast.parse(_WORKER.read_text(encoding = "utf-8"))
-    run_training = next(
-        node
-        for node in tree.body
-        if isinstance(node, ast.FunctionDef) and node.name == "run_training_process"
-    )
-    load_calls = [
-        node
-        for node in ast.walk(run_training)
-        if isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Attribute)
-        and isinstance(node.func.value, ast.Name)
-        and node.func.value.id == "trainer"
-        and node.func.attr == "load_model"
-    ]
-
-    assert len(load_calls) == 2
-    for load_call in load_calls:
-        actual_repo = next(
-            keyword.value for keyword in load_call.keywords if keyword.arg == "actual_model_repo_id"
-        )
-        assert ast.unparse(actual_repo) == "config.get('actual_model_repo_id')"
 
 
 def _known_hub_cache(monkeypatch, root):

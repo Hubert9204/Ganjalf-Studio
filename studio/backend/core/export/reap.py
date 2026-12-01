@@ -311,7 +311,7 @@ def _calibration_dataset(dataset: Optional[str], hf_token):
     environment, so Core's own load would be anonymous); the default stays Core's."""
     if not dataset:
         return None
-    from core.training.account_jobs import _dataset_builder_name
+    from core.account_jobs import _dataset_builder_name
     from datasets import load_dataset
 
     # load_dataset takes its own builder names ahead of the Hub and reads the worker's cwd.

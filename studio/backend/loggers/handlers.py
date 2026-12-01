@@ -50,16 +50,12 @@ _QUIET_POLL_PATHS = {
     # Re-read while settings or remote-access is open; a plain toggle read, safe to suppress.
     "/api/settings/remote-access",
     # List polls the tabs refetch on a timer and on every tab switch.
-    "/api/train/runs",
     "/api/models/checkpoints",
     "/api/models/local",
     "/api/rag/knowledge-bases",
     # Legacy download polls emit no progress events (unlike /api/hub/*), so heartbeat them.
     "/api/models/download-progress",
     "/api/models/gguf-download-progress",
-    "/api/datasets/download-progress",
-    # Polled every 1.5s while the train UI is open.
-    "/api/train/diffusion/status",
     # Templated; matched through normalize_poll_path. See _TEMPLATED_POLL_PATHS.
     "/api/chat/threads/{id}",
     "/api/chat/threads/{id}/forks",
@@ -85,9 +81,6 @@ _NATIVE_PATH_LEASE_RE = re.compile(
 # Scheme capped at 32 chars: unbounded, every log string is scanned quadratically ("a." * 50000 took seconds).
 _URL_CREDENTIAL_RE = re.compile(r"(?i)\b([a-z][a-z0-9+.-]{0,31}://)[^/\s@'\"]+@")
 _EXCLUDED_PATHS = {
-    "/api/train/status",
-    "/api/train/metrics",
-    "/api/train/hardware",
     "/api/system",
 }
 _EXCLUDED_SUFFIXES = (

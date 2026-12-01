@@ -1259,54 +1259,6 @@ def test_unload_all_attempts_every_backend_even_when_one_fails(monkeypatch):
     assert attempted == ["transformers", "gguf", "mtmd", "audiocpp"]
 
 
-def test_free_stt_frees_gguf_even_when_transformers_unload_raises(monkeypatch):
-    import routes.training_vram as tv
-
-    class _TransformersSidecar:
-        def is_loading(self):
-            return False
-
-        @property
-        def loaded_model(self):
-            return "whisper-small"
-
-        def unload(
-            self,
-            wait = True,
-            expected_model = None,
-        ):
-            raise RuntimeError("transformers unload failed")
-
-    class _GgmlSidecar:
-        def __init__(self):
-            self.unloaded = False
-
-        def is_loading(self):
-            return False
-
-        @property
-        def loaded_model(self):
-            return None if self.unloaded else "small"
-
-        def unload(
-            self,
-            wait = True,
-            expected_model = None,
-        ):
-            self.unloaded = True
-
-    ggml = _GgmlSidecar()
-    monkeypatch.setattr(
-        "core.inference.stt_sidecar.get_stt_sidecar", lambda: _TransformersSidecar()
-    )
-    monkeypatch.setattr("core.inference.stt_ggml_sidecar.get_ggml_stt_sidecar", lambda: ggml)
-
-    freed = tv.free_stt_model_for_training("test")
-
-    assert ggml.unloaded is True
-    assert any("small" in entry for entry in freed)
-
-
 def test_unload_without_a_resident_backend_does_not_crash(monkeypatch):
     """The registry's unload takes expected_model keyword-only, so the route must pass it by name."""
     import routes.inference as ri

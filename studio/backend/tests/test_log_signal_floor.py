@@ -160,9 +160,6 @@ class TestFailuresAreNeverSuppressed:
         """Excluded paths log nothing, even 5xx: the check runs before the status is known."""
         reviewed = {
             "/api/system",
-            "/api/train/hardware",
-            "/api/train/metrics",
-            "/api/train/status",
         }
         actual = set(hmod._EXCLUDED_PATHS)
         assert actual == reviewed, (

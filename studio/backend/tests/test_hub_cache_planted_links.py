@@ -60,30 +60,6 @@ def test_dataset_snapshot_links_into_blobs_still_read(tmp_path):
     ) == [snap / "train.txt"]
 
 
-def test_example_import_does_not_copy_a_linked_host_file(tmp_path, host_secret, monkeypatch):
-    import huggingface_hub
-    from routes import training
-
-    snap = _snapshot(tmp_path / "hub", "dataset", "org/tarot")
-    (snap / "real.png").write_bytes(b"\x89PNG real")
-    (snap / "zz_planted.png").symlink_to(host_secret)
-    (snap / "captions.jsonl").write_text(
-        json.dumps({"file_name": "real.png", "text": "a card"}) + "\n", encoding = "utf-8"
-    )
-    (snap / "zz_planted.jsonl").symlink_to(host_secret)
-    monkeypatch.setattr(huggingface_hub, "snapshot_download", lambda *a, **k: str(snap))
-
-    dest = tmp_path / "dest"
-    dest.mkdir()
-    written = training._materialize_imagefolder_jsonl({"repo": "org/tarot"}, dest, cap = 10)
-
-    assert written == 1
-    copied = b"".join(p.read_bytes() for p in dest.iterdir())
-    assert SECRET.encode() not in copied
-    assert (dest / "img_0000.png").read_bytes() == b"\x89PNG real"
-    assert (dest / "img_0000.txt").read_text(encoding = "utf-8") == "a card"
-
-
 def test_chat_template_walk_does_not_read_a_linked_host_file(tmp_path, monkeypatch):
     from picker import service
 

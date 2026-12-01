@@ -26,10 +26,8 @@ import utils.models.gguf_metadata as _meta
 from models.inference import InferenceStatusResponse, LoadResponse
 from routes.inference import (
     _estimate_gguf_required_gb,
-    _guard_chat_load_against_training,
     _llama_runtime_fields,
     _load_keeps_a_projector,
-    _LoadPlacement,
 )
 
 MIB = 1024 * 1024
@@ -335,50 +333,6 @@ def test_the_training_guard_does_not_charge_a_projector_the_load_will_not_open(t
     assert charged is not None and freed is not None
     assert round((charged - freed) * 1024) == 1
     assert freed < charged
-
-
-def test_the_training_guard_forwards_the_switch_to_its_estimator(tmp_path):
-    """Asserts the switch reaches the estimator keyword, not the verdict, so only wiring is tested."""
-    seen = {}
-
-    def capture(_config, **kwargs):
-        seen.update(kwargs)
-        return 0.0
-
-    training = SimpleNamespace(is_training_active = lambda: True)
-    request = SimpleNamespace(
-        hf_token = None,
-        max_seq_length = 0,
-        speculative_type = None,
-        cache_type_kv = None,
-        gpu_memory_mode = "auto",
-        gpu_layers = -1,
-        tensor_parallel = False,
-        n_parallel = 1,
-        disable_vision = True,
-    )
-    config = SimpleNamespace(is_gguf = True, gguf_file = None, gguf_hf_repo = None)
-    placement = _LoadPlacement(
-        requested_gpu_ids = None,
-        resolved_gpu_ids = None,
-        gpu_ids_are_vulkan_ordinals = False,
-        diffusion_kind = False,
-    )
-
-    with (
-        patch("core.training.get_training_backend", lambda: training),
-        patch("routes.inference._estimate_gguf_required_gb", side_effect = capture),
-        patch.object(LlamaCppBackend, "_find_llama_server_binary", lambda *_a, **_k: None),
-        patch.object(LlamaCppBackend, "_effective_gpu_count", lambda *_a, **_k: 1),
-    ):
-        try:
-            _guard_chat_load_against_training(
-                config, request, load_in_4bit = False, placement = placement
-            )
-        except Exception:
-            pass
-
-    assert seen.get("disable_vision") is True
 
 
 @pytest.mark.parametrize(
@@ -810,7 +764,6 @@ def test_a_diffusion_runtime_is_not_torn_down_over_the_vision_switch(tmp_path):
     from core.inference.llama_cpp import (
         GgufLoadIntent,
         LlamaCppBackend,
-        _resolved_mmproj_offload,
     )
 
     backend = LlamaCppBackend()

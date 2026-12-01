@@ -253,29 +253,6 @@ def _calls_ensure_before(fn_src: str) -> bool:
     return ensure != -1 and (imp == -1 or ensure < imp)
 
 
-@pytest.mark.parametrize(
-    "rel",
-    [
-        "core/inference/video_ltx2.py",
-        "core/inference/video.py",
-        "core/training/diffusion_dit_trainer.py",
-    ],
-)
-def test_every_ltx2_pipeline_import_goes_through_the_shim(rel):
-    path = BACKEND / rel
-    source = path.read_text(encoding = "utf-8")
-    tree = ast.parse(source)
-    funcs = {
-        n.name: ast.get_source_segment(source, n)
-        for n in ast.walk(tree)
-        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef))
-    }
-    for name in _functions_importing_ltx2_pipeline(path):
-        assert _calls_ensure_before(
-            funcs[name]
-        ), f"{rel}:{name} imports an LTX-2 pipeline without the shim"
-
-
 def test_video_backend_pipeline_getattr_goes_through_the_shim():
     source = (BACKEND / "core/inference/video.py").read_text(encoding = "utf-8")
     anchor = source.index("pipeline_cls = getattr(diffusers, fam.pipeline_class)")

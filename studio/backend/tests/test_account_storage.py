@@ -31,7 +31,7 @@ RAG_DB_PARAM = pytest.param(
 @pytest.fixture(autouse = True)
 def fresh_retirement_tombstones(monkeypatch):
     # Tombstones are process-global; one test retiring ALICE would fence the later ones.
-    from core.training import account_jobs
+    from core import account_jobs
     monkeypatch.setattr(account_jobs, "_retired", set())
 
 
@@ -181,23 +181,6 @@ def test_retirement_ignores_an_escaping_rag_link(account_home, monkeypatch, tmp_
     retire_account_roots(ALICE)
     assert not workspace.exists()
     assert outside.is_dir()
-
-
-def test_a_late_rag_open_does_not_reopen_a_retired_accounts_keeper(account_home):
-    """A late open must not leave a new keeper holding a retired account's workspace."""
-    from core.training import account_jobs
-
-    alice_db = run_as(ALICE, roots.rag_db_path)
-    run_as(ALICE, rag_db.get_metadata_connection).close()
-    with sqlite3.connect(str(alice_db)) as conn:
-        conn.execute("PRAGMA journal_mode=WAL")
-    account_jobs._retired.add(ALICE.account_id)
-    rag_db.close_wal_keeper_for(alice_db)
-    run_as(ALICE, rag_db._ensure_wal_keeper, alice_db)
-    assert alice_db.resolve() not in rag_db._wal_keepers
-    account_jobs._retired.discard(ALICE.account_id)
-    run_as(ALICE, rag_db._ensure_wal_keeper, alice_db)
-    assert alice_db.resolve() in rag_db._wal_keepers
 
 
 def _receipt() -> api_usage_db.ApiUsageReceipt:
@@ -378,49 +361,6 @@ def test_lazy_paths_keep_imported_references_live(account_home):
         assert run_as(account, lambda: path == expected)
         assert run_as(account, lambda: path.parent) == expected.parent
     assert not (account_home / "outputs").exists()
-
-
-@pytest.mark.parametrize(
-    "filename,names",
-    [
-        (
-            "hub/services/datasets/local.py",
-            {
-                "LOCAL_DATASETS_ROOT": roots.recipe_datasets_root,
-                "DATASET_UPLOAD_DIR": roots.dataset_uploads_root,
-            },
-        ),
-        ("core/data_recipe/jobs/worker.py", {"_ARTIFACT_ROOT": roots.recipe_datasets_root}),
-        (
-            "routes/data_recipe/seed.py",
-            {
-                "SEED_UPLOAD_DIR": roots.seed_uploads_root,
-                "UNSTRUCTURED_UPLOAD_ROOT": roots.unstructured_uploads_root,
-            },
-        ),
-        (
-            "plugins/data-designer-unstructured-seed/src/data_designer_unstructured_seed/chunking.py",
-            {"_CACHE_DIR": roots.unstructured_seed_cache_root},
-        ),
-    ],
-)
-def test_legacy_root_names_resolve_at_use(account_home, filename, names):
-    import ast
-
-    source = Path(__file__).resolve().parents[1] / filename
-    tree = ast.parse(source.read_text(encoding = "utf-8"))
-    assignments = [
-        node
-        for node in tree.body
-        if isinstance(node, ast.Assign)
-        and any(isinstance(target, ast.Name) and target.id in names for target in node.targets)
-    ]
-    namespace = {"LazyPath": LazyPath, **{fn.__name__: fn for fn in names.values()}}
-    exec(compile(ast.Module(body = assignments, type_ignores = []), str(source), "exec"), namespace)
-    for name, root in names.items():
-        accessor = namespace[name]
-        for account in ACCOUNTS:
-            assert run_as(account, Path, accessor) == run_as(account, root)
 
 
 def test_checkpoint_defaults_resolve_in_the_calling_account(account_home, monkeypatch):

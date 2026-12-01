@@ -452,24 +452,6 @@ def test_training_declines(fake, tmp_path, monkeypatch, why):
     assert not fake.enabled
 
 
-def test_trainer_installs_only_on_rocm_cuda_and_releases(monkeypatch):
-    from core.training import diffusion_dit_trainer as ddt
-
-    seen = []
-    monkeypatch.setattr(
-        rt, "install_for_training", lambda device = None, logger = None: seen.append("i") or True
-    )
-    monkeypatch.setattr(rt, "release_training", lambda: seen.append("r"))
-    monkeypatch.setattr(ddt, "torch_is_rocm", lambda: False)
-    assert not ddt._install_rocm_tunableop("cuda")
-    monkeypatch.setattr(ddt, "torch_is_rocm", lambda: True)
-    assert not ddt._install_rocm_tunableop("cpu")
-    assert seen == []
-    assert ddt._install_rocm_tunableop("cuda")
-    ddt._release_rocm_tunableop()
-    assert seen == ["i", "r"]
-
-
 def test_shipped_training_table_is_well_formed():
     from pathlib import Path
 
@@ -515,37 +497,6 @@ def test_last_release_restores_every_setting(fake, tmp_path, monkeypatch, who):
     assert rt.install_for_pipe(pipe) if who == "pipe" else rt.install_for_training()
     assert fake.enabled and fake.iterations == rt.MAX_TUNING_ITERS and not fake.tuning
     rt.release(pipe) if who == "pipe" else rt.release_training()
-    assert fake.state() == before and not rt.is_active()
-
-
-def test_trainer_with_a_malformed_local_cache_keeps_state_consistent(fake, tmp_path, monkeypatch):
-    from core.training import diffusion_dit_trainer as ddt
-
-    monkeypatch.delenv(rt.TUNABLEOP_ENV)
-    monkeypatch.setattr(ddt, "torch_is_rocm", lambda: True)
-    _write_table(tmp_path, fake)
-    cache = rt.results_file("gfx1151")
-    cache.parent.mkdir(parents = True, exist_ok = True)
-    cache.write_bytes(b"\xff\xfe\x00bad")
-    before = fake.state()
-    ok = ddt._install_rocm_tunableop("cuda")
-    assert ok == fake.enabled == rt.is_active()
-    ddt._release_rocm_tunableop()
-    assert fake.state() == before and not rt.is_active()
-
-
-def test_a_failed_read_is_a_failure_and_restores(fake, tmp_path, monkeypatch):
-    from core.training import diffusion_dit_trainer as ddt
-
-    monkeypatch.delenv(rt.TUNABLEOP_ENV)
-    monkeypatch.setattr(ddt, "torch_is_rocm", lambda: True)
-    _write_table(tmp_path, fake)
-    fake.read_ok = False
-    before = fake.state()
-    assert not ddt._install_rocm_tunableop("cuda")
-    assert fake.state() == before and not rt.is_active()
-    with pytest.raises(RuntimeError):
-        rt.install_for_pipe(_pipe(fake))
     assert fake.state() == before and not rt.is_active()
 
 

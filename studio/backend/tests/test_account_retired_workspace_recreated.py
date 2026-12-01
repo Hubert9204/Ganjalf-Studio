@@ -14,7 +14,7 @@ ALICE = AccountContext("11111111111111111111111111111111", "alice")
 
 @pytest.fixture(autouse = True)
 def fresh_retirement_tombstones(monkeypatch):
-    from core.training import account_jobs
+    from core import account_jobs
     monkeypatch.setattr(account_jobs, "_retired", set())
 
 

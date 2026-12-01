@@ -29,10 +29,7 @@ if _TESTS_DIR not in sys.path:
 from test_native_tls_entrypoints import _ENTRYPOINTS as _NATIVE_TLS_ENTRYPOINTS  # noqa: E402
 
 # Activate inside a spawned child, so the native TLS guard does not list them.
-_EXTRA_ENTRYPOINTS = (
-    "core/training/diffusion_training_service.py",
-    "utils/models/model_config.py",
-)
+_EXTRA_ENTRYPOINTS = ("utils/models/model_config.py",)
 
 
 DISCARD = [f"100::{i + 1}" for i in range(8)]

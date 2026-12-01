@@ -27,6 +27,14 @@
       "reason": "Loads the installed torchao package file it is stubbing around, located via find_spec."
     },
     {
+      "file": "studio/backend/core/account_jobs.py",
+      "rule": "dynamic-import",
+      "sink": "import_module",
+      "digest": "9eb7902991e3aa20",
+      "count": 1,
+      "reason": "Job module and target come from Studio's own spawn spec (account_process_spec callers), not a request."
+    },
+    {
       "file": "studio/backend/core/export/reap.py",
       "rule": "dynamic-import",
       "sink": "spec_from_file_location",
@@ -331,46 +339,6 @@
       "reason": "Loads the vendored Clef reference (unsloth/_vendor/clef/joint_schema_model.py) from the installed unsloth package or the repo checkout, located via find_spec; a fixed file name, never caller input."
     },
     {
-      "file": "studio/backend/core/training/account_jobs.py",
-      "rule": "dynamic-import",
-      "sink": "import_module",
-      "digest": "9eb7902991e3aa20",
-      "count": 1,
-      "reason": "Job module and target come from Studio's own spawn spec (account_process_spec callers), not a request."
-    },
-    {
-      "file": "studio/backend/core/training/worker.py",
-      "rule": "dynamic-import",
-      "sink": "__import__",
-      "digest": "ffd393570a168e12",
-      "count": 1,
-      "reason": "Probes fixed kernel package names (causal_conv1d, mamba_ssm, flash_attn) after installing them."
-    },
-    {
-      "file": "studio/backend/core/training/worker.py",
-      "rule": "dynamic-import",
-      "sink": "spec_from_file_location",
-      "digest": "18d25a0356adb1dd",
-      "count": 1,
-      "reason": "Loads _import_metadata_cache.py, a fixed file name, from the installed unsloth package directory (find_spec of the literal 'unsloth'); stdlib only, nothing from a model repo."
-    },
-    {
-      "file": "studio/backend/core/training/worker.py",
-      "rule": "trust-remote-code",
-      "sink": "item",
-      "digest": "64be60c61f04074b",
-      "count": 1,
-      "reason": "Nemotron only, for unsloth/ or nvidia/ names confirmed as genuine first-party Hub repos by is_trusted_org_repo."
-    },
-    {
-      "file": "studio/backend/core/training/worker.py",
-      "rule": "trust-remote-code",
-      "sink": "keyword",
-      "digest": "b0e48aa315431594",
-      "count": 1,
-      "reason": "Argument to the consent evaluator, reached only when config trust_remote_code is set; it scans and blocks unless approved."
-    },
-    {
       "file": "studio/backend/hub/services/models/deletion.py",
       "rule": "dynamic-import",
       "sink": "__import__",
@@ -387,14 +355,6 @@
       "reason": "Auto-switch sets it only with a fingerprint of code this account approved, recomputed from disk; the worker consent gate rescans and enforces it."
     },
     {
-      "file": "studio/backend/routes/training.py",
-      "rule": "trust-remote-code",
-      "sink": "item",
-      "digest": "81b2dbc83d544567",
-      "count": 1,
-      "reason": "Only when the bundled model defaults YAML asks for it and is_trusted_org_repo confirms a first-party repo."
-    },
-    {
       "file": "studio/backend/utils/hardware/hardware.py",
       "rule": "dynamic-import",
       "sink": "spec_from_file_location",
@@ -409,6 +369,14 @@
       "digest": "59e72c01edb14c86",
       "count": 2,
       "reason": "Every caller passes a fixed unsloth_zoo.hf_xet_health / unsloth_zoo.hf_xet_tuning name."
+    },
+    {
+      "file": "studio/backend/utils/kernel_fast_paths.py",
+      "rule": "dynamic-import",
+      "sink": "__import__",
+      "digest": "ffd393570a168e12",
+      "count": 1,
+      "reason": "Probes fixed kernel package names (causal_conv1d, mamba_ssm, flash_attn) after installing them."
     },
     {
       "file": "studio/backend/utils/mlx_repair.py",

@@ -605,13 +605,6 @@ def _other_work_busy() -> bool:
     import sys
 
     try:
-        for module, attr, probe in (
-            ("core.training.training", "_training_backend", "is_training_active"),
-            ("core.training.diffusion_training_service", "_service", "is_active"),
-        ):
-            service = getattr(sys.modules.get(module), attr, None)
-            if service is not None and getattr(service, probe)():
-                return True
         residency = sys.modules.get("core.inference.gpu_residency")
         if residency is not None:
             for owner in residency.MEDIA_OWNERS:

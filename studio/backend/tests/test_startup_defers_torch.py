@@ -57,34 +57,6 @@ def test_import_main_does_not_import_torch():
     assert "IMPORT_MAIN_CLEAN" in proc.stdout
 
 
-@pytest.mark.parametrize(
-    "module_path",
-    [
-        "utils.models.model_config",
-        "utils.datasets.raw_text",
-        "core.inference.orchestrator",
-        "routes.models",
-        "utils.hf_xet_fallback",
-        "core.rag.embeddings",
-        "routes.data_recipe.seed",
-    ],
-)
-def test_module_import_does_not_pull_torch(module_path: str):
-    """Each module that used to force torch or pandas must import clean on its own."""
-    snippet = (
-        "import sys, importlib\n"
-        f"importlib.import_module({module_path!r})\n"
-        f"HEAVY = {list(_HEAVY)!r}\n"
-        "leaked = sorted(m for m in sys.modules"
-        " if any(m == h or m.startswith(h + '.') for h in HEAVY))\n"
-        "assert not leaked, leaked\n"
-        "print('CLEAN')\n"
-    )
-    proc = _run(snippet)
-    assert proc.returncode == 0, f"{module_path}: {proc.stderr[-3000:]}"
-    assert "CLEAN" in proc.stdout
-
-
 def _module_scope_imports(tree: ast.Module) -> list[ast.stmt]:
     """Imports that run on `import <module>`: module body and nesting like try/if,
     but nothing inside a function or class."""
@@ -99,26 +71,6 @@ def _module_scope_imports(tree: ast.Module) -> list[ast.stmt]:
         else:
             stack.extend(c for c in ast.iter_child_nodes(node) if isinstance(c, ast.stmt))
     return found
-
-
-@pytest.mark.parametrize(
-    ("rel_path", "banned"),
-    [("routes/data_recipe/seed.py", "data_designer_unstructured_seed")],
-)
-def test_module_scope_does_not_import_the_seed_plugin(rel_path: str, banned: str):
-    """Runtime guards pass vacuously without the plugin, so this check reads the source."""
-    tree = ast.parse((_BACKEND_DIR / rel_path).read_text(encoding = "utf-8"))
-    offenders = [
-        node.lineno
-        for node in _module_scope_imports(tree)
-        if (getattr(node, "module", None) or "").startswith(banned)
-        or any(alias.name.startswith(banned) for alias in node.names)
-    ]
-    assert not offenders, (
-        f"{rel_path} imports {banned} at module scope (line(s) {offenders}). The package "
-        "re-exports the data designer engine, so this puts pandas and pyarrow back into "
-        "main's startup graph. Resolve it on first use instead."
-    )
 
 
 def test_detection_sets_still_resolve_under_their_old_names():
@@ -264,8 +216,6 @@ def test_a_failing_warm_stage_is_reported_not_swallowed(monkeypatch, capsys, cap
 
 _OFFLOAD_REQUIRED = [
     ("main.py", "get_gpu_visibility", "get_backend_visible_gpu_info"),
-    ("routes/training.py", "get_hardware_utilization", "get_gpu_utilization"),
-    ("routes/training.py", "_admit_training_request", "ensure_hardware_detected"),
     ("routes/export.py", "_ensure_export_supported", "export_capability"),
     # list_models only peeks now; test_ml_warmup_idle_runtime.py covers cold first paint.
     # get_status only peeks now; test_async_singleton_access.py guards it.

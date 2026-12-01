@@ -13,13 +13,11 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 import os
 import sys
 from pathlib import Path
-from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -154,44 +152,6 @@ def training_route():
 
 async def _inline_to_thread(function, *args, **kwargs):
     return function(*args, **kwargs)
-
-
-@pytest.mark.parametrize(
-    "managed, expected", [(True, False), (False, True)], ids = ["managed", "owner"]
-)
-def test_training_start_downgrades_trust_for_managed_accounts(
-    monkeypatch, tmp_path, training_route, managed, expected
-):
-    from models.training import TrainingStartRequest
-
-    model = tmp_path / "model"
-    model.mkdir()
-    (model / "config.json").write_text(json.dumps({"model_type": "llama"}), encoding = "utf-8")
-    (model / "model.safetensors").write_bytes(b"\x08\x00\x00\x00\x00\x00\x00\x00{}      ")
-    request = TrainingStartRequest(
-        model_name = str(model),
-        training_type = "LoRA/QLoRA",
-        format_type = "auto",
-        hf_dataset = "org/data",
-        load_in_4bit = False,
-        trust_remote_code = True,
-    )
-    _as_managed(monkeypatch, managed)
-    captured = {}
-    backend = SimpleNamespace(
-        current_job_id = None,
-        is_training_active = lambda: False,
-        start_training = lambda **kwargs: captured.update(kwargs) or True,
-    )
-    with (
-        patch.object(training_route, "get_training_backend", return_value = backend),
-        patch.object(training_route, "_preflight_hf_dataset_request", return_value = None),
-        patch.object(training_route.asyncio, "to_thread", _inline_to_thread),
-    ):
-        response = asyncio.run(training_route.start_training(request, current_subject = "alice"))
-    assert response.status == "queued", response
-    assert "trust_remote_code" in captured, "training backend was never reached"
-    assert captured["trust_remote_code"] is expected
 
 
 # ---- a list-form tokenizer auto_map is remote code ---------------------------------------

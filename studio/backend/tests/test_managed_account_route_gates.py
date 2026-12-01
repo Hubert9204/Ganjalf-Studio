@@ -196,37 +196,6 @@ def _recipe(payload):
     return {"id": "r1", "name": "r", "payload": payload, "createdAt": 1, "updatedAt": 1}
 
 
-def test_an_api_key_cannot_save_a_recipe_with_a_stdio_mcp_command(recipe_store):
-    with _client(OWNER, _recipe_app, via_api_key = True) as client:
-        assert (
-            client.put("/api/data-recipe/recipes/r1", json = _recipe(_STDIO_PAYLOAD)).status_code
-            == 403
-        )
-        imported = client.post(
-            "/api/data-recipe/recipes/import", json = {"recipes": [_recipe(_STDIO_PAYLOAD)]}
-        )
-        assert imported.status_code == 403
-    assert recipe_store == []
-
-
-def test_recipes_without_stdio_and_ui_sessions_still_save(recipe_store):
-    with _client(OWNER, _recipe_app, via_api_key = True) as client:
-        assert (
-            client.put("/api/data-recipe/recipes/r1", json = _recipe(_HTTP_PAYLOAD)).status_code
-            == 200
-        )
-    with _client(OWNER, _recipe_app, via_api_key = False) as client:
-        assert (
-            client.put("/api/data-recipe/recipes/r1", json = _recipe(_STDIO_PAYLOAD)).status_code
-            == 200
-        )
-        imported = client.post(
-            "/api/data-recipe/recipes/import", json = {"recipes": [_recipe(_STDIO_PAYLOAD)]}
-        )
-        assert imported.status_code == 200
-    assert len(recipe_store) == 3
-
-
 # MCP servers: an API key cannot touch a stdio row, so it cannot delete one either.
 
 

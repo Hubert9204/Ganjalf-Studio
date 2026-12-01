@@ -7,7 +7,7 @@ _load_device probes in a child and falls back to CPU without changing the embedd
 
 from __future__ import annotations
 
-from core.training.account_jobs import account_hf_token, account_path, managed_account
+from core.account_jobs import account_hf_token, account_path, managed_account
 import logging
 import os
 import re
@@ -106,7 +106,7 @@ def _load_dtype(device: str, name: str) -> str:
         return "float32"
     if not any(m in name.lower() for m in _FLOAT16_UNSAFE_MODELS):
         return "float16"
-    from core.training.diffusion_train_common import (
+    from utils.hardware.native_bf16 import (
         native_bf16_supported,
         native_bf16_supported_xpu,
     )

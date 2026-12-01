@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from core.training.account_jobs import account_path
+from core.account_jobs import account_path
 import hashlib
 import hmac
 import json

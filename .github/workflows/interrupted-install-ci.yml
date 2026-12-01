@@ -109,9 +109,13 @@ jobs:
         env:
           MATRIX_FILE: .github/ci/interrupted-install-matrix.yml
           EVENT_NAME: ${{ github.event_name }}
+          # Ganjalf: macOS legs run only with the repo variable GANJALF_MACOS_CI=true.
+          MACOS_CI: ${{ vars.GANJALF_MACOS_CI }}
         run: |
+          drop=()
+          [ "$MACOS_CI" = "true" ] || drop=(--drop-macos)
           python3 .github/scripts/select_install_matrix.py \
-            --file "$MATRIX_FILE" --event "$EVENT_NAME" | tee -a "$GITHUB_OUTPUT"
+            --file "$MATRIX_FILE" --event "$EVENT_NAME" "${drop[@]}" | tee -a "$GITHUB_OUTPUT"
 
   # ── macOS + Linux: kill at each phase ─────────────────────────────────────
   interrupt:

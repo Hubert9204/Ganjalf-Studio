@@ -103,11 +103,8 @@ def _device() -> str:
 
 
 def _training_active() -> bool:
-    try:
-        from core.training import get_training_backend
-        return bool(get_training_backend().is_training_active())
-    except Exception:
-        return False
+    """Ganjalf has no training: nothing ever holds the GPU for a training run."""
+    return False
 
 
 def _mlx_available() -> bool:

@@ -4,9 +4,9 @@
 """
 Unified core module for Unsloth backend
 
-Imports are LAZY (via __getattr__) so training subprocesses can import
-core.training.worker without pulling in heavy ML deps (unsloth, transformers,
-torch) before the version-activation code runs.
+Imports are LAZY (via __getattr__) so worker subprocesses can import their
+module without pulling in heavy ML deps (unsloth, transformers, torch) before
+the version-activation code runs.
 """
 
 import sys
@@ -20,9 +20,6 @@ if _backend_dir not in sys.path:
 __all__ = [
     "InferenceBackend",
     "get_inference_backend",
-    "get_training_backend",
-    "TrainingBackend",
-    "TrainingProgress",
     "ModelConfig",
     "is_vision_model",
     "scan_trained_models",
@@ -50,14 +47,6 @@ def __getattr__(name):
 
         globals()["InferenceBackend"] = InferenceBackend
         globals()["get_inference_backend"] = get_inference_backend
-        return globals()[name]
-
-    if name in ("TrainingBackend", "get_training_backend", "TrainingProgress"):
-        from .training import TrainingBackend, get_training_backend, TrainingProgress
-
-        globals()["TrainingBackend"] = TrainingBackend
-        globals()["get_training_backend"] = get_training_backend
-        globals()["TrainingProgress"] = TrainingProgress
         return globals()[name]
 
     if name in (

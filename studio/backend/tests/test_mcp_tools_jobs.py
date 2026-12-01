@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
-"""get_job(wait_s): one call follows a job until it finishes or moves on; and the training and load kinds."""
+"""get_job(wait_s): one call follows a job until it finishes or moves on; and the load kind."""
 
 import asyncio
 import threading
@@ -13,8 +13,6 @@ from fastapi.responses import Response
 from studio_mcp import export_jobs, loading
 
 from .mcp_harness import (
-    OUT,
-    RUN_CHECKPOINTS,
     call_with_progress,
     fake_studio,
     fast_polls,  # noqa: F401  (fixture)
@@ -26,9 +24,6 @@ from .mcp_harness import (
 )
 
 VIDEO = ("GET", "/v1/videos/vid-1")
-TRAIN = ("GET", "/api/train/status")
-CHECKPOINTS = ("GET", "/api/models/checkpoints")
-DIFFUSION = ("GET", "/api/train/diffusion/status")
 
 
 @pytest.fixture(autouse = True)
@@ -104,78 +99,6 @@ def test_an_export_wait_returns_on_a_phase_change(monkeypatch, fast_polls):
     assert result["structuredContent"]["status"] == "running"
 
 
-TRAINING = {
-    "job_id": "job-7",
-    "phase": "training",
-    "is_training_running": True,
-    "message": "Training",
-    "details": {"step": 10, "total_steps": 30, "loss": 1.2},
-}
-
-
-def _done(output_dir):
-    details = {**TRAINING["details"], "step": 30, "output_dir": output_dir}
-    return {**TRAINING, "phase": "completed", "is_training_running": False, "details": details}
-
-
-# An API key sees output_dir as an opaque reference; a local caller may see the path.
-@pytest.mark.parametrize("opaque", [True, False])
-def test_a_training_wait_returns_the_run_folder_and_its_checkpoints(
-    monkeypatch, fast_polls, opaque
-):
-    from hub.utils.host_paths import cache_reference
-
-    path = f"{OUT}/qwen-lora"
-    routes = {
-        TRAIN: sequence(TRAINING, _done(cache_reference(path) if opaque else path)),
-        CHECKPOINTS: RUN_CHECKPOINTS,
-    }
-    result, _studio = run_tool(monkeypatch, routes, "get_job", {"kind": "training", "wait_s": 30})
-    job = result["structuredContent"]
-    assert (job["kind"], job["id"], job["status"]) == ("training", "job-7", "completed")
-    assert job["training"]["run_folder"] == "qwen-lora"
-    assert job["training"]["checkpoints"] == ["qwen-lora", "qwen-lora/checkpoint-30"]
-    assert job["training"]["loss_history"] == 'list_training_runs(run_id="job-7")'
-    assert "/srv" not in str(result)
-
-
-def test_a_diffusion_training_run_has_no_llm_history_pointer(monkeypatch):
-    routes = {
-        ("GET", "/api/train/diffusion/status"): {
-            "active": False,
-            "job_id": "d-1",
-            "status": "completed",
-            "step": 5,
-            "total_steps": 5,
-            "output_dir": f"{OUT}/my-lora",
-        },
-        CHECKPOINTS: RUN_CHECKPOINTS,
-    }
-    result, _studio = run_tool(monkeypatch, routes, "get_job", {"kind": "diffusion_training"})
-    job = result["structuredContent"]
-    assert (job["status"], job["training"]["run_folder"]) == ("completed", "my-lora")
-    assert job["training"]["loss_history"] is None
-
-
-@pytest.mark.parametrize("idle", [False, True])
-@pytest.mark.parametrize("kind,route", [("training", TRAIN), ("diffusion_training", DIFFUSION)])
-def test_a_training_job_that_is_not_current_points_at_its_history(monkeypatch, kind, route, idle):
-    if idle:
-        current = {"phase": "idle", "is_training_running": False} if kind == "training" else {}
-    elif kind == "training":
-        current = TRAINING
-    else:
-        current = {"active": True, "job_id": "d-2", "status": "running"}
-    result, _studio = run_tool(
-        monkeypatch, {route: current}, "get_job", {"kind": kind, "id": "job-1"}
-    )
-    assert result["isError"] is True
-    text = result["content"][0]["text"]
-    assert "job-1 is not the current training job" in text
-    # list_training_runs reads LLM runs only.
-    assert ('list_training_runs(run_id="job-1")' in text) is (kind == "training")
-
-
 def test_an_unknown_load_job_and_the_listing(monkeypatch):
     with session(monkeypatch, fake_studio({})) as call:
         missing = call("get_job", {"kind": "load", "id": "nope"})
@@ -190,7 +113,7 @@ SCHEMA = [
     ("parameters/properties/wait_s/maximum", 240),
     (
         "parameters/properties/kind/enum",
-        ["video", "recipe", "export", "training", "diffusion_training", "load", "download"],
+        ["video", "export", "load", "download"],
     ),
     ("output_schema/type", "object"),
 ]
@@ -205,30 +128,6 @@ def test_get_job_schema(path, expected):
     for part in path.split("/"):
         node = node[part]
     assert node == expected
-
-
-def test_a_recipe_wait_reads_its_rows_once(monkeypatch, fast_polls):
-    status = "/api/data-recipe/jobs/rec-1/status"
-    running = {"job_id": "rec-1", "status": "running", "progress": {"percent": 10}}
-    done = {"job_id": "rec-1", "status": "completed", "progress": {"percent": 100}}
-    pages, page = [], {"dataset": [{"q": "a"}], "total": 1}
-
-    def dataset(request, body):
-        pages.append(1)
-        return page
-
-    studio = fake_studio(
-        {
-            ("GET", status): sequence(running, running, running, done),
-            ("GET", "/api/data-recipe/jobs/rec-1/dataset"): dataset,
-        }
-    )
-    result, _studio = run_tool(
-        monkeypatch, studio, "get_job", {"kind": "recipe", "id": "rec-1", "rows": 5, "wait_s": 30}
-    )
-    assert result["structuredContent"]["status"] == "completed"
-    # The first read and the answer; none of the polls between.
-    assert len(pages) == 2
 
 
 def test_a_status_read_that_stalls_never_holds_a_wait_past_wait_s(monkeypatch, fast_polls):

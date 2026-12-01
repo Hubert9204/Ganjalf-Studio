@@ -1060,29 +1060,6 @@ def test_unload_keeps_ownership_when_a_load_is_in_flight(client, monkeypatch):
     backend.loading = ()
 
 
-def test_load_refused_during_training(client, monkeypatch):
-    import core.training as core_training
-
-    monkeypatch.setattr(gpu_arbiter, "_owner", gpu_arbiter.CHAT)
-    evicted: list = []
-    monkeypatch.setitem(gpu_arbiter._EVICTORS, gpu_arbiter.CHAT, lambda: evicted.append(True))
-
-    class _Training:
-        def is_training_active(self):
-            return True
-
-    monkeypatch.setattr(core_training, "get_training_backend", lambda: _Training())
-
-    resp = client.post(
-        "/api/inference/video/load",
-        json = {"model_path": "unsloth/LTX-2.3-GGUF", "gguf_filename": "q.gguf"},
-    )
-    assert resp.status_code == 409
-    assert "training" in resp.json()["detail"].lower()
-    assert evicted == []
-    assert gpu_arbiter.current_owner() == gpu_arbiter.CHAT
-
-
 def test_generate_missing_prompt_returns_422(client):
     resp = client.post("/api/inference/video/generate", json = {})
     assert resp.status_code == 422
@@ -1315,34 +1292,6 @@ def test_the_video_plan_refuses_an_impossible_precision_before_anything_is_stage
 
     assert resp.status_code == 409, resp.text
     assert "could not be used" in resp.json()["detail"]
-
-
-def test_video_load_guard_still_checks_diffusion_when_the_llm_probe_raises(client, monkeypatch):
-    import core.training as core_training
-    import routes.video as video_routes
-
-    class _Broken:
-        def is_training_active(self):
-            raise RuntimeError("training backend unavailable")
-
-    class _Diffusion:
-        def is_active(self):
-            return True
-
-    monkeypatch.setattr(core_training, "get_training_backend", lambda: _Broken())
-    monkeypatch.setattr(
-        "core.training.diffusion_training_service.get_diffusion_training_service",
-        lambda: _Diffusion(),
-        raising = False,
-    )
-
-    resp = client.post(
-        "/api/inference/video/load",
-        json = {"model_path": "unsloth/LTX-2.3-GGUF", "gguf_filename": "q.gguf"},
-    )
-    assert resp.status_code == 409
-    assert "training" in resp.json()["detail"].lower()
-    assert video_routes is not None
 
 
 def test_signed_video_link_streams_without_a_bearer(client):

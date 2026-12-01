@@ -1119,26 +1119,6 @@ def test_gated_pick_on_an_engine_switch_keeps_the_previous_model(monkeypatch, de
     assert gpu_arbiter.current_owner() == gpu_arbiter.CHAT
 
 
-def test_load_refused_during_training_does_not_evict_chat(client, monkeypatch):
-    import core.training as core_training
-
-    monkeypatch.setattr(gpu_arbiter, "_owner", gpu_arbiter.CHAT)
-    evicted = []
-    monkeypatch.setitem(gpu_arbiter._EVICTORS, gpu_arbiter.CHAT, lambda: evicted.append(True))
-
-    class _Training:
-        def is_training_active(self):
-            return True
-
-    monkeypatch.setattr(core_training, "get_training_backend", lambda: _Training())
-
-    resp = _post_load(client, model_path = "x/z-image", gguf_filename = "q.gguf")
-    assert resp.status_code == 409
-    assert "training" in resp.json()["detail"].lower()
-    assert evicted == []
-    assert gpu_arbiter.current_owner() == gpu_arbiter.CHAT
-
-
 def test_load_progress_route(client, monkeypatch):
     resets = []
     monkeypatch.setattr(inference_routes, "reset_media_load_progress", resets.append)
@@ -2209,27 +2189,6 @@ def test_download_plan_stays_on_diffusers_when_the_load_will(client, monkeypatch
         model_kind = "gguf",
     )
     assert resp.status_code == 200 and resp.json()["total_bytes"] == 11
-
-
-def test_load_refused_when_only_the_diffusion_probe_can_be_read(client, monkeypatch):
-    # the two training probes are independent: a raising LLM probe must not skip the diffusion one
-    import core.training as core_training
-    import routes.inference as inference_routes
-
-    class _Broken:
-        def is_training_active(self):
-            raise RuntimeError("training backend unavailable")
-
-    monkeypatch.setattr(core_training, "get_training_backend", lambda: _Broken())
-    monkeypatch.setattr(inference_routes, "_diffusion_training_active", lambda: True)
-
-    resp = _post_load(client, model_path = "x/z-image", gguf_filename = "q.gguf")
-    assert resp.status_code == 409
-    assert "training" in resp.json()["detail"].lower()
-
-    monkeypatch.setattr(inference_routes, "_diffusion_training_active", lambda: False)
-    resp = _post_load(client, model_path = "x/z-image", gguf_filename = "q.gguf")
-    assert resp.status_code == 200
 
 
 def test_recipe_records_the_conditioned_workflow_settings(client, monkeypatch):

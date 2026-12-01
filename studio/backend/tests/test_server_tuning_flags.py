@@ -349,29 +349,6 @@ def test_dedupe_ignores_the_tuning_for_diffusion():
     assert backend._runtime_matches_intent(_intent(load_mode = "mlock"), None) is True
 
 
-def test_the_coexistence_estimate_charges_the_requested_checkpoints():
-    """Checkpoint size scales with slot context, so the training guard must charge the requested count."""
-    import inspect
-
-    from routes import inference as inference_routes
-
-    assert (
-        "ctx_checkpoints"
-        in inspect.signature(inference_routes._estimate_gguf_required_gb).parameters
-    )
-    assert "ctx_checkpoints" in inspect.signature(inference_routes._estimate_gguf_kv_gb).parameters
-    assert "ctx_checkpoints" in inspect.signature(inference_routes._gguf_runtime_bytes).parameters
-    source = inspect.getsource(inference_routes._guard_chat_load_against_training)
-    assert 'ctx_checkpoints = getattr(request, "ctx_checkpoints", None)' in source
-    # _estimate_gguf_kv_gb wraps _gguf_runtime_bytes; both links are asserted.
-    assert "ctx_checkpoints = ctx_checkpoints" in inspect.getsource(
-        inference_routes._estimate_gguf_kv_gb
-    )
-    kv_source = inspect.getsource(inference_routes._gguf_runtime_bytes)
-    assert "effective_ctx_checkpoints_for_caps(" in kv_source
-    assert "llama_extra_args," in kv_source
-
-
 def test_override_store_round_trip():
     entry = normalize_model_override(
         {

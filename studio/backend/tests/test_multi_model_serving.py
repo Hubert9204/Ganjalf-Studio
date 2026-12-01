@@ -32,7 +32,6 @@ from models.inference import (
     UnloadRequest,
     ValidateModelRequest,
 )
-from routes import training_vram
 from state import active_generations
 from utils import multi_model_settings
 from utils.account_context import AccountContext, run_as
@@ -901,30 +900,6 @@ def test_reloading_a_kept_model_stops_only_its_own_chats(backends, monkeypatch):
     assert on_slot.is_set() and not on_primary.is_set()
 
 
-def test_training_sizes_and_frees_the_models_kept_alongside(backends, monkeypatch):
-    primary, extra = backends
-    primary.unload_model()
-    summary = training_vram.summarize_resident_chat()
-    assert summary["any"] and not summary["loading"]
-    monkeypatch.setattr(model_slots, "loading", (extra, "org/D-GGUF"))
-    assert training_vram.summarize_resident_chat()["loading"]
-    monkeypatch.setattr(model_slots, "loading", None)
-    extra.orchestrator.loading_models = {"org/C"}
-    assert training_vram.summarize_resident_chat()["loading"]
-    extra.orchestrator.loading_models = set()
-    assert training_vram.free_chat_models_for_training("test") == ["kept:org/B-GGUF"]
-    assert model_slots.slots == [] and not extra.llama.is_active
-
-
-def test_training_frees_the_kept_models_before_the_active_one(backends, monkeypatch):
-    primary, extra = backends
-    verdicts = [False, True]
-    monkeypatch.setattr(training_vram, "summarize_resident_stt", lambda: {"any": False})
-    freed = training_vram.coordinate_models_for_training(lambda: (verdicts.pop(0), {}))
-    assert freed == ["kept:org/B-GGUF"] and verdicts == []
-    assert model_slots.slots == [] and primary.is_active
-
-
 def test_another_quant_of_a_loaded_model_loads_beside_it_when_models_are_kept(
     backends, monkeypatch
 ):
@@ -1552,43 +1527,6 @@ def test_a_public_preview_never_reaches_a_model_kept_alongside(backends):
     assert asyncio.run(chat("org/B-GGUF")) is primary
 
 
-def test_a_transformers_install_stops_the_workers_of_models_kept_alongside(backends, monkeypatch):
-    import core.export as export
-    import core.training as training
-    import utils.transformers_latest as transformers_latest
-    from models.inference import InstallLatestTransformersRequest
-
-    kept = model_slots.ExtraSlot(FakeLlama(), FakeOrchestrator("org/C"), "owner")
-    kept.orchestrator.is_worker_alive = lambda: kept.orchestrator.active_model_name is not None
-    kept.orchestrator._cleanup = lambda: setattr(kept.orchestrator, "active_model_name", None)
-    model_slots.slots.append(kept)
-    idle = SimpleNamespace(
-        is_training_active = lambda: False,
-        is_export_active = lambda: False,
-        current_checkpoint = None,
-        cleanup_memory = lambda: None,
-        is_worker_alive = lambda: False,
-    )
-    monkeypatch.setattr(training, "get_training_backend", lambda: idle)
-    monkeypatch.setattr(export, "get_export_backend", lambda: idle)
-    monkeypatch.setattr(keepwarm, "other_inference_request_count", lambda **kwargs: 0)
-    alive_at_swap = []
-
-    def install(version, before_swap, *args):
-        before_swap()
-        alive_at_swap.append(kept.orchestrator.is_worker_alive())
-        return {"success": False, "message": "stop here"}
-
-    monkeypatch.setattr(transformers_latest, "install_latest_transformers", install)
-    with pytest.raises(HTTPException):
-        asyncio.run(
-            inf.install_latest_transformers_route(
-                InstallLatestTransformersRequest(version = "9.9.9"), "s"
-            )
-        )
-    assert alive_at_swap == [False] and kept not in model_slots.slots
-
-
 def test_a_zero_vram_primary_keeps_the_chat_claim_a_kept_model_holds(backends, monkeypatch):
     _, extra = backends
     _hold_chat_claim(monkeypatch)
@@ -1887,40 +1825,6 @@ def test_an_automatic_replace_fallback_cancelled_during_the_drain_keeps_the_acti
             )
         )
     assert exc.value.status_code == 409 and primary.model_identifier == "org/A-GGUF"
-
-
-def test_training_stops_on_a_kept_model_that_would_not_unload(backends, monkeypatch):
-    _, extra = backends
-
-    def stuck():
-        raise RuntimeError("llama-server ignored SIGKILL")
-
-    monkeypatch.setattr(extra.llama, "unload_model", stuck)
-    with pytest.raises(training_vram.ManagedEngineStillRunning):
-        training_vram.free_kept_models_for_training("test")
-
-
-def test_training_sees_and_retries_a_kept_model_that_failed_to_unload(backends, monkeypatch):
-    primary, extra = backends
-    primary.unload_model()
-
-    def refuse():
-        raise RuntimeError("llama-server ignored SIGKILL")
-
-    monkeypatch.setattr(extra.llama, "unload_model", refuse)
-    with pytest.raises(RuntimeError):
-        model_slots.drop(extra)
-    assert model_slots.slots == [] and model_slots.stuck == [extra]
-    _hold_chat_claim(monkeypatch)
-    inf._release_chat_for_zero_vram_primary()
-    assert gpu_arbiter.current_owner() == gpu_arbiter.CHAT
-    assert training_vram.summarize_resident_chat()["gguf"] == "org/B-GGUF"
-    monkeypatch.setattr(training_vram, "summarize_resident_stt", lambda: {"any": False})
-    with pytest.raises(training_vram.ManagedEngineStillRunning):
-        training_vram.coordinate_models_for_training(lambda: (False, {}))
-    monkeypatch.delattr(extra.llama, "unload_model")
-    assert training_vram.free_kept_models_for_training("test") == ["kept:org/B-GGUF"]
-    assert model_slots.stuck == [] and not extra.llama.is_active
 
 
 def test_a_kept_worker_that_outlives_its_kill_stays_tracked(backends, monkeypatch):

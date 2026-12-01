@@ -106,7 +106,7 @@ def _extracted_source(path: str):
 def _require_readable(path: str, depth: int = 0) -> None:
     from fastapi import HTTPException
 
-    from core.training.account_jobs import visible_cached_path
+    from core.account_jobs import visible_cached_path
 
     path = os.path.abspath(os.path.expanduser(path))
     try:

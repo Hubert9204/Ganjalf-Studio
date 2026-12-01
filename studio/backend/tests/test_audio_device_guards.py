@@ -15,7 +15,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from fastapi import HTTPException  # noqa: E402
 
 import routes.inference as ri  # noqa: E402
-from routes.training_vram import _stt_sidecar_holds_no_vram  # noqa: E402
 
 
 @pytest.fixture(autouse = True)
@@ -77,29 +76,6 @@ def test_a_cpu_audio_load_is_not_refused_while_training_runs(monkeypatch):
         )
         is None
     )
-
-
-def test_a_gpu_audio_load_is_still_refused_during_diffusion_training(monkeypatch):
-    """The exemption must be the CPU placement, not the audio type."""
-    monkeypatch.setattr(ri, "_diffusion_training_active", lambda: True)
-
-    with pytest.raises(HTTPException) as excinfo:
-        ri._guard_chat_load_against_training(
-            _audio(is_gguf = False),
-            types.SimpleNamespace(
-                audio_device = "auto",
-                gpu_memory_mode = "auto",
-                gpu_layers = -1,
-                tensor_parallel = False,
-            ),
-            load_in_4bit = False,
-            placement = types.SimpleNamespace(
-                requested_gpu_ids = None,
-                gpu_ids_are_vulkan_ordinals = False,
-                diffusion_kind = None,
-            ),
-        )
-    assert excinfo.value.status_code == 409
 
 
 def test_a_cpu_load_skips_the_vram_preflight_entirely(monkeypatch):
@@ -222,29 +198,6 @@ def test_a_non_audio_model_keeps_the_shortcut():
     )
 
 
-def test_a_cpu_placed_sidecar_is_left_alone_when_training_claims_vram():
-    assert _stt_sidecar_holds_no_vram(types.SimpleNamespace(device = "cpu"))
-    assert _stt_sidecar_holds_no_vram(types.SimpleNamespace(device = "whisper.cpp", _forced_cpu = True))
-    assert _stt_sidecar_holds_no_vram(types.SimpleNamespace(device = "llama.cpp", _gpu_disabled = True))
-
-
-def test_anything_that_might_hold_vram_is_still_evicted():
-    """Default-deny: starving the run this makes room for is the worse failure."""
-    assert not _stt_sidecar_holds_no_vram(types.SimpleNamespace(device = "cuda"))
-    assert not _stt_sidecar_holds_no_vram(types.SimpleNamespace(device = "mps"))
-    assert not _stt_sidecar_holds_no_vram(
-        types.SimpleNamespace(device = "whisper.cpp", _forced_cpu = False)
-    )
-    assert not _stt_sidecar_holds_no_vram(types.SimpleNamespace())
-
-    class _Raises:
-        @property
-        def device(self):
-            raise RuntimeError("unreadable")
-
-    assert not _stt_sidecar_holds_no_vram(_Raises())
-
-
 def test_the_shortcut_reads_the_resident_model_not_the_requested_config():
     """Runs before config resolution; reading a config there gave UnboundLocalError and 500s."""
     import inspect
@@ -361,35 +314,6 @@ def test_every_http_device_field_pins_the_three_canonical_values():
     ):
         assert model.model_fields[field].annotation == expected, f"{model.__name__}.{field}"
     assert inspect.signature(ri.transcribe_audio_raw).parameters["device"].annotation == expected
-
-
-def test_a_gpu_resident_mtmd_server_is_never_reported_as_holding_no_vram():
-    """_forced_cpu may read CPU while a kept llama-server still holds the model in VRAM."""
-    resident_on_gpu = types.SimpleNamespace(
-        device = "llama.cpp",
-        _gpu_disabled = False,
-        _forced_cpu = True,
-    )
-    assert _stt_sidecar_holds_no_vram(resident_on_gpu) is False
-
-    really_cpu = types.SimpleNamespace(
-        device = "llama.cpp",
-        _gpu_disabled = True,
-        _forced_cpu = True,
-    )
-    assert _stt_sidecar_holds_no_vram(really_cpu) is True
-
-
-def test_whisper_cpp_still_exempts_a_server_started_with_no_gpu():
-    """ggml has no separate wish: _forced_cpu sits next to the spawned --no-gpu."""
-    assert (
-        _stt_sidecar_holds_no_vram(types.SimpleNamespace(device = "whisper.cpp", _forced_cpu = True))
-        is True
-    )
-    assert (
-        _stt_sidecar_holds_no_vram(types.SimpleNamespace(device = "whisper.cpp", _forced_cpu = False))
-        is False
-    )
 
 
 def test_a_forced_cpu_native_audio_load_selects_no_gpu():

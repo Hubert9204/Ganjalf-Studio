@@ -3185,7 +3185,7 @@ _ROCM_UNNAMED_APU_ARCHES = frozenset(
 
 def _rocm_props_unified_status(props: Any) -> Optional[bool]:
     try:
-        from core.training.worker import _rocm_classify_unified_memory
+        from utils.hardware.rocm_unified_memory import _rocm_classify_unified_memory
 
         classification = _rocm_classify_unified_memory(props)
         arch = str(classification[0] or "")
@@ -5340,18 +5340,6 @@ def get_gpu_utilization() -> Dict[str, Any]:
         allocated_bytes = agx.get("vram_used_bytes", 0) or 0
         vram_used_gb = allocated_bytes / (1024**3)
         total_gb = total_bytes / (1024**3)
-
-        try:
-            from core.training import get_training_backend
-
-            tb = get_training_backend()
-            tb_progress = getattr(tb, "_progress", None)
-            if tb_progress is not None and getattr(tb_progress, "is_training", False):
-                tb_peak = getattr(tb_progress, "peak_memory_gb", None)
-                if tb_peak is not None and tb_peak > 0:
-                    vram_used_gb = float(tb_peak)
-        except Exception:
-            pass
 
         from . import apple
 

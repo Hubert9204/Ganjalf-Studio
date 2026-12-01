@@ -11,7 +11,7 @@ import pytest
 from fastapi import HTTPException
 
 from auth import policy
-from core.training import account_jobs as jobs
+from core import account_jobs as jobs
 from hub.services.models import account_access as access
 from routes import accounts, inference
 from utils.account_context import AccountContext, run_as

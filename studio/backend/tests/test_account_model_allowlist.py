@@ -227,41 +227,6 @@ def test_setting_access_drops_resident_shares(env):
         access._resident_sharers.pop("chat", None)
 
 
-def test_training_jobs_refuse_a_base_model_outside_the_allowlist(env):
-    from core.training import account_jobs as jobs
-
-    put_access(env, "alice", ["unsloth/*"])
-    as_user("alice", jobs.validate_job_paths, {"model_name": "unsloth/Qwen3-4B", "hf_token": "t"})
-    for key, model in (
-        ("model_name", "meta-llama/Llama-3.2-1B"),
-        ("model_name", "gpt2"),
-        ("base_model", "meta-llama/Llama-3.2-1B"),
-        ("base_model_id", "meta-llama/Llama-3.2-1B"),
-    ):
-        with pytest.raises(HTTPException) as refused:
-            as_user("alice", jobs.validate_job_paths, {key: model, "hf_token": "t"})
-        assert refused.value.status_code == 403
-    as_user(
-        "bob", jobs.validate_job_paths, {"model_name": "meta-llama/Llama-3.2-1B", "hf_token": "t"}
-    )
-    # A local model is named by its path, which is not a Hub fetch.
-    local = run_as(storage.get_account("alice"), storage_roots.workspace_root) / "outputs" / "run1"
-    local.mkdir(parents = True)
-    as_user("alice", jobs.validate_job_paths, {"model_name": str(local), "hf_token": "t"})
-    # A cache hint does not exempt the Hub id it names: an unusable hint falls back to a download.
-    with pytest.raises(HTTPException) as refused:
-        as_user(
-            "alice",
-            jobs.validate_job_paths,
-            {
-                "model_name": "meta-llama/Llama-3.2-1B",
-                "model_local_path": str(local),
-                "hf_token": "t",
-            },
-        )
-    assert refused.value.status_code == 403
-
-
 def test_a_loaded_model_taken_off_the_list_stops_serving_its_loader(env):
     alice = storage.get_account("alice").account_id
     access._resident_accounts["chat"] = (alice, frozenset({"meta-llama/Llama-3.2-1B", "label"}))

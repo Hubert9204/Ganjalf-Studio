@@ -15,8 +15,6 @@ from studio_mcp.inputs import PATH_REMOTE
 from studio_mcp.outputs import RouteText, ToolOutput, Usage
 
 from .mcp_harness import (
-    CONFIG,
-    DIFFUSION,
     LOCAL,
     PNG,
     PNG_URL,
@@ -93,32 +91,14 @@ REFUSED = [
         {"prompt": "x", "init_image": PNG_URL, "reference_images": [PNG_URL] * 10},
         None,
     ),
-    *[
-        ("start_training", {"config": config, "validate_only": validate_only}, message)
-        for config, message in (
-            ({**CONFIG, "format_type": "bogus"}, "format_type must be one of"),
-            ({"model_name": "m"}, "Invalid training config: training_type: Field required"),
-            ({**CONFIG, "training_type": "Everything"}, "Invalid training config: training_type"),
-        )
-        for validate_only in (False, True)
-    ],
-    ("get_job", {"kind": "recipe", "id": "job-1", "rows": 0}, None),
-    ("get_job", {"kind": "recipe", "id": "job-1", "rows": 501}, None),
-    *[("run_recipe", {"recipe": {}, "mode": "full", "rows": rows}, None) for rows in (0, 200_001)],
-    ("datasets", {"action": "check_format"}, "check_format needs name"),
-    ("datasets", {"action": "download"}, None),
-    ("datasets", {"action": "status"}, None),
-    *[
-        ("cancel", {"kind": kind}, "needs id")
-        for kind in ("training_start", "recipe", "chat", "dataset_download")
-    ],
+    *[("cancel", {"kind": kind}, "needs id") for kind in ("chat", "dataset_download")],
     *[
         (
             "cancel",
             {"kind": kind, "id": "x"},
             f"cancel(kind='{kind}') takes no id: this cancel stops the running one; leave id out.",
         )
-        for kind in ("image", "diffusion_training")
+        for kind in ("image",)
     ],
     *[
         ("export_model", {**EXPORT, "save_directory": directory}, None)
@@ -292,33 +272,6 @@ ROUTE_ERRORS = [
         ("ends", "] Needs 30 GB. Pass allow_oversized=true to try anyway."),
     ),
     (
-        "run_recipe",
-        {"recipe": {"columns": [{"name": "q", "column_type": "sampler"}]}, "mode": "full"},
-        {("POST", "/api/data-recipe/jobs"): _detail("A recipe job is already running.", 409)},
-        "A recipe job is already running. (HTTP 409)",
-    ),
-    (
-        "start_training",
-        {"config": DIFFUSION, "kind": "diffusion"},
-        {("POST", "/api/train/diffusion/start"): _detail("An LLM run is active.", 409)},
-        "An LLM run is active. (HTTP 409)",
-    ),
-    (
-        "start_training",
-        {"config": CONFIG},
-        {("POST", "/api/train/start"): {"job_id": "", "status": "error", "message": "Busy."}},
-        "Busy.",
-    ),
-    (
-        "cancel",
-        {"kind": "training", "id": "someone-elses"},
-        {
-            ("GET", "/api/train/status"): {"job_id": "job-7", "is_training_running": True},
-            ("POST", "/api/train/stop"): _detail("No longer active.", 404),
-        },
-        "No longer active. (HTTP 404)",
-    ),
-    (
         "load_model",
         {"model": WHISPER, "kind": "stt"},
         {
@@ -435,13 +388,6 @@ PATH_CALLS = [
         lambda path: {"prompt": "waves", "first_frame": {"path": path}},
         {("POST", "/v1/videos"): {"id": "video-1", "status": "queued"}},
         ["/v1/videos"],
-        None,
-    ),
-    (
-        "datasets",
-        lambda path: {"action": "upload_images", "name": "my-photos", "images": [{"path": path}]},
-        {("POST", "/api/train/diffusion/dataset"): {"name": "my-photos", "uploaded": 1}},
-        ["/api/train/diffusion/dataset"],
         None,
     ),
 ]

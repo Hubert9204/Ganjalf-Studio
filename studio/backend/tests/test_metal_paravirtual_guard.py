@@ -807,16 +807,6 @@ def test_a_managed_spec_block_clears_the_inherited_spec_env():
     assert "_pv_draft_unpinnable" in gate
 
 
-def test_the_training_guard_sizes_the_cpu_pin_not_the_raw_request():
-    """Raw Auto request overstates VRAM: load_model rewrites GGUF placement to CPU first."""
-    guard_src = inspect.getsource(_routes()._guard_chat_load_against_training)
-    assert "_metal_device_is_paravirtual()" in guard_src
-    assert "paravirtual_normalized_request(" in guard_src
-    assert guard_src.index("paravirtual_normalized_request(") < guard_src.index(
-        'gpu_memory_mode == "manual"'
-    )
-
-
 def test_a_diffusion_split_that_cannot_be_pinned_is_refused():
     """cpu_only checks torch.cuda alone, so a shim without --ngl must be refused, not left on Metal."""
     src = inspect.getsource(llama_cpp.LlamaCppBackend._start_diffusion_server)

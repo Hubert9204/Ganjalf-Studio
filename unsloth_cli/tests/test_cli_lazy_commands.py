@@ -20,7 +20,6 @@ if str(_REPO_ROOT) not in sys.path:
 import unsloth_cli  # noqa: E402
 
 LAZY_MODULES = (
-    "unsloth_cli.commands.train",
     "unsloth_cli.commands.inference",
     "unsloth_cli.commands.chat",
     "unsloth_cli.commands.export",
@@ -28,7 +27,6 @@ LAZY_MODULES = (
     "unsloth_cli.commands.doctor",
     "unsloth_cli.commands.mcp",
     "unsloth_cli.commands.start",
-    "unsloth_cli.config",
 )
 
 
@@ -108,7 +106,7 @@ HELP_AND_VERSION = [
     ["studio", "-h"],
     ["studio", "run", "--help"],
     ["studio", "provision-desktop-auth", "--help"],
-    ["train", "--help"],
+    ["inference", "--help"],
     ["not-a-command"],
 ]
 
@@ -117,11 +115,13 @@ HELP_AND_VERSION = [
 def test_help_and_version_still_import_every_command_module(args):
     result = _run_console_script(args)
     loaded = set(json.loads(result.stdout.strip().splitlines()[-1]))
-    assert loaded == {*LAZY_MODULES, "pydantic"}
+    # Ganjalf: no command module needs pydantic at import now that `unsloth train` is gone.
+    loaded.discard("pydantic")
+    assert loaded == set(LAZY_MODULES)
 
 
 @pytest.mark.parametrize("args", HELP_AND_VERSION)
-@pytest.mark.parametrize("broken", ["unsloth_cli.commands.train", "unsloth_cli.commands.mcp"])
+@pytest.mark.parametrize("broken", ["unsloth_cli.commands.inference", "unsloth_cli.commands.mcp"])
 def test_a_broken_command_module_still_fails_help_and_version(args, broken):
     """Desktop's `unsloth -h` health probe relies on this to start its repair flow."""
     result = _run_console_script(args, broken = broken)
@@ -133,7 +133,7 @@ def test_a_broken_unrelated_module_does_not_block_studio_run():
     result = _run_console_script(
         ["studio", "run", "--model", "x"],
         stop_studio_run = True,
-        broken = "unsloth_cli.commands.train",
+        broken = "unsloth_cli.commands.inference",
     )
     assert result.returncode == 0, result.stderr
 
@@ -160,13 +160,12 @@ def test_studio_run_body_starts_without_other_command_modules(args):
 def test_a_named_command_loads_only_its_module():
     loaded = _modules_after(["list-checkpoints", "--no-such-option"])
     assert "unsloth_cli.commands.export" in loaded
-    assert "unsloth_cli.commands.train" not in loaded
+    assert "unsloth_cli.commands.inference" not in loaded
     assert "unsloth_cli.commands.start" not in loaded
 
 
 # What `unsloth -h` listed when every command module was imported up front.
 EAGER_ORDER = [
-    "train",
     "inference",
     "chat",
     "export",
@@ -195,9 +194,8 @@ def test_every_registered_command_has_a_fixed_position(lazy_group):
 
 
 def test_former_module_attributes_still_resolve():
-    from unsloth_cli.commands import eval as eval_mod, export, start, studio, train
+    from unsloth_cli.commands import eval as eval_mod, export, start, studio
 
-    assert unsloth_cli.train is train.train
     assert unsloth_cli.eval_command is eval_mod.evaluate
     assert unsloth_cli.list_checkpoints is export.list_checkpoints
     assert unsloth_cli.start_app is start.start_app

@@ -82,10 +82,6 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  # Ganjalf: training is off by default but its code stays; these end-to-end runs still cover it.
-  GANJALF_TRAINING: "1"
-
 jobs:
   ui-smoke:
     if: github.event_name != 'pull_request' || !github.event.pull_request.draft

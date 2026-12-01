@@ -293,7 +293,6 @@ jobs:
             --ignore=tests/test_streaming_stripper.py \
             --ignore=tests/test_llama_cpp_wait_for_vram_settle.py \
             --ignore=tests/test_tool_xml_strip.py \
-            --ignore=tests/test_diffusion_checkpoint_resume.py \
             --ignore=tests/test_tool_output_streaming.py \
             --ignore=tests/test_web_fetch_extraction.py \
             --ignore=tests/test_tool_call_parser_strict.py \
@@ -307,7 +306,7 @@ jobs:
             -k 'not llama_cpp_load_progress_live'
 
       - name: Backend tests that cannot share a worker
-        # The twelve serial files, one process.
+        # The serial files, one process.
         if: matrix.scope == 'full' && matrix.shard == 'a-f'
         working-directory: studio/backend
         # Relative timing tests run serially in one process.
@@ -316,7 +315,6 @@ jobs:
             tests/test_streaming_stripper.py \
             tests/test_llama_cpp_wait_for_vram_settle.py \
             tests/test_tool_xml_strip.py \
-            tests/test_diffusion_checkpoint_resume.py \
             tests/test_tool_output_streaming.py \
             tests/test_web_fetch_extraction.py \
             tests/test_tool_call_parser_strict.py \
@@ -327,15 +325,6 @@ jobs:
             tests/test_media_auto_switch.py \
             tests/test_pr5624_regressions.py \
             tests/test_web_tools_overlap.py
-
-      - name: Decision model training tests
-        # Their worker imports unsloth, so unsloth_zoo is installed here, after the suite above ran
-        # without it. trl stays at Studio's pin, which keeps datasets at the studio.txt version.
-        if: matrix.scope == 'full' && matrix.shard == 'a-f'
-        working-directory: studio/backend
-        run: |
-          pip install unsloth_zoo "$(grep -m1 -E '^trl==' requirements/extras-no-deps.txt)"
-          python -m pytest -q --tb=short --timeout=330 tests/test_decision_training.py
 
       - name: Pre-3.12 branches, on the newest interpreter that takes them
         if: matrix.scope == 'floor-spot-check'
@@ -511,13 +500,14 @@ jobs:
           UNSLOTH_COMPILE_DISABLE: '1'
         # Spoofing and load_freeze files run isolated below: hardware-spoof files mutate module
         # globals. The outer timeout must fire before the job cap.
-        # Ganjalf: training is off (docs/GANJALF_CLEANUP_AUDIT.md). The AsyncGRPO tree-attention tests
-        # break on every TRL release until upstream's fix is merged, so they are not run here.
+        # Ganjalf: training is off (docs/GANJALF_CLEANUP_AUDIT.md). The TRL/GRPO training tests
+        # break on every TRL release, so they are not run here.
         run: |
           timeout --signal=INT --kill-after=60 2100 \
           python -m pytest ${{ matrix.selection }} -q -rs --tb=short -n ${{ matrix.workers || 4 }} --dist loadgroup --timeout=330 \
             -m 'not server and not e2e' \
-            --ignore-glob='tests/test_async_grpo_tree*.py' --ignore=tests/test_async_grpo_trl_tree.py
+            --ignore-glob='tests/test_async_grpo_tree*.py' --ignore=tests/test_async_grpo_trl_tree.py \
+            --ignore=tests/test_grpo_routing_replay_trainer_hooks.py --ignore=tests/test_trl_tool_chat_templates.py
 
       - name: Hardware-spoof tests (state-sensitive, run in isolation)
         if: matrix.shard == 'studio'

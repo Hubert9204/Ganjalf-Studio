@@ -99,10 +99,6 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  # Ganjalf: training is off by default but its code stays; these end-to-end runs still cover it.
-  GANJALF_TRAINING: "1"
-
 jobs:
   # `cfg(windows)` code (e.g. install.rs path normalizer) is stripped on Linux.
   windows-unit-tests:
@@ -197,7 +193,9 @@ jobs:
           Write-Host "Off passes --disable-gpu with wry's defaults; Auto leaves the arguments alone"
 
   macos-unit-tests:
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    # Ganjalf: macOS runners are opt-in (repo variable GANJALF_MACOS_CI=true); hosted macOS
+    # capacity often leaves these jobs unassigned until they are cancelled.
+    if: vars.GANJALF_MACOS_CI == 'true' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     name: Rust unit tests (macos)
     # macos-26, not macos-15: same hardware class but a much shorter queue tail (measured on
     # studio-mac-install-matrix). Re-measure if queues change.

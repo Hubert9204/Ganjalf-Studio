@@ -2157,7 +2157,6 @@ _PURGE_PREFIXES = (
     "auto_gptq",
     # bitsandbytes is excluded: its torch.library ops survive a purge and re-register crashes.
     "utils.models",
-    "core.training",
     "core.inference",
     "core.export",
 )
@@ -3497,12 +3496,6 @@ def _stage_and_swap_latest_venv(
 def _workers_active_for_repair() -> bool:
     """Best-effort: any parent-visible chat/training/export worker alive. Never
     raises; unavailable backends (worker subprocess, early startup) count idle."""
-    try:
-        from core.training import get_training_backend
-        if get_training_backend().is_training_active():
-            return True
-    except Exception:
-        pass
     try:
         from core.export import get_export_backend
 

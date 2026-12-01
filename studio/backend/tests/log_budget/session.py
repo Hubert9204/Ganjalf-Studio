@@ -18,7 +18,6 @@ IDLE_POLLS: dict[str, tuple[float, str]] = {
     "/api/inference/status": (5.0, "measured"),
     "/api/liveness": (15.0, "measured"),
     "/api/settings/remote-access": (5.0, "measured"),
-    "/api/train/runs": (20.0, "measured"),
     "/api/models/checkpoints": (20.0, "measured"),
     "/api/models/local": (20.0, "measured"),
     "/api/rag/knowledge-bases": (20.0, "measured"),
@@ -49,14 +48,12 @@ IDLE_POLLS: dict[str, tuple[float, str]] = {
 BUSY_POLLS: dict[str, tuple[float, str]] = {
     "/api/models/download-progress": (1.0, "declared"),
     "/api/models/gguf-download-progress": (1.0, "declared"),
-    "/api/datasets/download-progress": (1.0, "declared"),
     "/api/inference/images/generate-progress": (0.3, "declared"),
     "/api/inference/video/generate-progress": (0.3, "declared"),
     "/api/inference/images/load-progress": (1.0, "declared"),
     "/api/inference/video/load-progress": (1.0, "declared"),
     # Polled every second only while FLUX.3 prompt upsampler downloads; read once otherwise.
     "/api/inference/images/prompt-upsampler/status": (1.0, "declared"),
-    "/api/train/diffusion/status": (1.5, "declared"),
     "/api/export/logs": (1.0, "declared"),
     "/api/export/status": (1.0, "declared"),
     "/api/hub/active-downloads": (1.0, "declared"),
@@ -75,9 +72,6 @@ BUSY_POLLS: dict[str, tuple[float, str]] = {
     # Busy-only, driven by streaming persistence; measured ~0.5s apart, rounded to the replay tick.
     "/api/chat/threads/{id}": (0.5, "measured"),
     "/api/chat/threads/{id}/forks": (0.5, "measured"),
-    "/api/train/status": (2.0, "declared"),
-    "/api/train/metrics": (2.0, "declared"),
-    "/api/train/hardware": (2.0, "declared"),
 }
 
 ALL_POLLS: dict[str, tuple[float, str]] = {**IDLE_POLLS, **BUSY_POLLS}

@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from core.training.account_jobs import (
+from core.account_jobs import (
     _dataset_builder_name,
     account_hf_token,
     account_path,

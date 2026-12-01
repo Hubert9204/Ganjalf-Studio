@@ -19,8 +19,6 @@ _ENTRYPOINTS = [
     "core/inference/stt_download_worker.py",
     "core/inference/worker.py",
     "core/export/worker.py",
-    "core/training/worker.py",
-    "core/data_recipe/jobs/worker.py",
 ]
 
 # Read the assembled script: it is concatenated, so AST literal scraping misses parts.

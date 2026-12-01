@@ -1312,38 +1312,6 @@ def test_a_repository_delete_and_a_whole_cache_purge_exclude_each_other():
     assert registry.begin_delete("org/model") is True
 
 
-def test_a_running_training_job_holds_off_the_model_cache_clears(
-    tmp_path, monkeypatch, isolated_caches
-):
-    import core.training as training_module
-    from utils import cache_inventory as module
-
-    blob = _write(isolated_caches / "hub" / "models--org--model" / "blob", "m" * 10)
-    wheel = _write(tmp_path / "uv" / "wheel.whl", "w" * 10)
-
-    class _Backend:
-        active = True
-
-        def is_training_active(self):
-            return self.active
-
-    backend = _Backend()
-    monkeypatch.setattr(training_module, "get_training_backend", lambda: backend, raising = False)
-
-    result = purge_caches(["hf_hub"])["results"][0]
-    assert blob.exists()
-    assert result["errors"] == ["Stop the training run before clearing this cache."]
-    for key in ("hf_xet", "hf_datasets"):
-        assert module._training_refusal(key) is not None
-    assert module._training_refusal("uv") is None
-    purge_caches(["uv"])
-    assert not wheel.exists()
-
-    backend.active = False
-    purge_caches(["hf_hub"])
-    assert not blob.exists()
-
-
 def test_the_torch_extensions_cache_repeats_the_name_on_windows(
     tmp_path, monkeypatch, isolated_caches
 ):
@@ -1359,28 +1327,6 @@ def test_the_torch_extensions_cache_repeats_the_name_on_windows(
     monkeypatch.setattr(module, "_is_windows", lambda: False)
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "xdg"))
     assert module._torch_extensions_dirs() == [tmp_path / "xdg" / "torch_extensions"]
-
-
-def test_a_diffusion_run_holds_off_the_model_cache_clears(monkeypatch):
-    import core.training as training_module
-    from core.training import diffusion_training_service
-    from utils import cache_inventory as module
-
-    class _Idle:
-        def is_training_active(self):
-            return False
-
-    class _Busy:
-        def is_active(self):
-            return True
-
-    monkeypatch.setattr(training_module, "get_training_backend", lambda: _Idle(), raising = False)
-    monkeypatch.setattr(
-        diffusion_training_service, "get_diffusion_training_service", lambda: _Busy()
-    )
-    for key in ("hf_hub", "hf_xet", "hf_datasets"):
-        assert module._training_refusal(key) is not None
-    assert module._training_refusal("uv") is None
 
 
 def test_a_compiled_cache_the_clear_would_refuse_says_so_on_the_row(
@@ -1647,27 +1593,6 @@ def test_a_curated_dataset_import_holds_off_a_model_cache_clear():
         registry.release_repository_owner("some/curated-set", owner)
     assert registry.begin_cache_purge() is True
     registry.end_cache_purge()
-
-
-def test_the_import_route_takes_that_claim_and_gives_it_back():
-    "Inspect the route as source because executing its import requires a real dataset and network."
-    import ast
-    import inspect
-
-    import routes.training as training
-
-    source = inspect.getsource(training)
-    tree = ast.parse(source)
-    calls = {
-        node.func.attr
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-    }
-    assert "claim_repository_owner" in calls
-    assert "release_repository_owner" in calls
-    start = source.index("claim_repository_owner")
-    tail = source[start:]
-    assert "finally:" in tail[: tail.index("release_repository_owner")]
 
 
 def test_every_account_dataset_registry_is_reserved_by_a_purge(monkeypatch):

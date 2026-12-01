@@ -1160,7 +1160,7 @@ def test_shutdown_retires_the_detection_epoch():
 
 def test_the_mcp_status_tool_reads_hardware_off_the_event_loop():
     """get_gpu_utilization() reaches detection, which blocks on the warm import. The MCP tools
-    must not call it at all: studio_status reads /api/train/hardware, whose route runs it in a
+    must not call it at all: studio_status reads /api/system/gpu-utilization, whose route runs it in a
     worker thread."""
     sources = [_BACKEND / "mcp_server.py", *sorted((_BACKEND / "studio_mcp").rglob("*.py"))]
     for path in sources:
@@ -1179,10 +1179,12 @@ def test_the_mcp_status_tool_reads_hardware_off_the_event_loop():
         )
     status = (_BACKEND / "studio_mcp" / "tools" / "status.py").read_text(encoding = "utf-8")
     routes = {node.value for node in ast.walk(ast.parse(status)) if isinstance(node, ast.Constant)}
-    assert "/api/train/hardware" in routes, "studio_status no longer reads the hardware route"
-    training = (_BACKEND / "routes" / "training.py").read_text(encoding = "utf-8")
     assert (
-        "await asyncio.to_thread(get_gpu_utilization)" in training
+        "/api/system/gpu-utilization" in routes
+    ), "studio_status no longer reads the hardware route"
+    main = (_BACKEND / "main.py").read_text(encoding = "utf-8")
+    assert (
+        "await asyncio.to_thread(get_gpu_utilization)" in main
     ), "the hardware route no longer hands the read to a worker thread"
 
 

@@ -190,11 +190,3 @@ def test_take_rows_reads_row_by_row_when_batches_disagree():
             return Taken(count)
 
     assert take_rows(Stream(), 2) == [{"a": 1}, {"a": 2}]
-
-
-def test_streamed_slices_read_through_take_rows():
-    backend = Path(_BACKEND_DIR)
-    for relative in ("core/training/trainer.py", "hub/utils/dataset_cache.py"):
-        source = (backend / relative).read_text(encoding = "utf-8")
-        assert "list(stream.take(" not in source, relative
-        assert "take_rows(stream, " in source, relative

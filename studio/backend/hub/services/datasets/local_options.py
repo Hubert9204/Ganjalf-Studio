@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from core.training.account_jobs import visible_cached_path
+from core.account_jobs import visible_cached_path
 import json
 import os
 import re

@@ -26,8 +26,14 @@ from pathlib import Path
 import yaml
 
 
-def select(legs_by_job: dict, event_name: str) -> dict[str, dict]:
-    """The `{"include": [...]}` mapping per job, `pr` stripped, for one event."""
+def select(
+    legs_by_job: dict,
+    event_name: str,
+    drop_macos: bool = False,
+) -> dict[str, dict]:
+    """The `{"include": [...]}` mapping per job, `pr` stripped, for one event.
+
+    ``drop_macos`` (Ganjalf) leaves out legs whose ``os`` is a macOS runner: macOS CI is opt-in."""
     subset = event_name == "pull_request"
     picked: dict[str, dict] = {}
     for job, legs in legs_by_job.items():
@@ -39,6 +45,8 @@ def select(legs_by_job: dict, event_name: str) -> dict[str, dict]:
                 raise SystemExit(f"{job}: every leg needs a `pr` flag: {leg!r}")
             if subset and not leg["pr"]:
                 continue
+            if drop_macos and str(leg.get("os", "")).startswith("macos"):
+                continue
             include.append({k: v for k, v in leg.items() if k != "pr"})
         picked[job] = {"include": include}
     return picked
@@ -48,11 +56,14 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description = __doc__.splitlines()[0])
     parser.add_argument("--file", required = True, type = Path, help = "the matrix file")
     parser.add_argument("--event", required = True, help = "github.event_name")
+    parser.add_argument(
+        "--drop-macos", action = "store_true", help = "leave out macOS legs (macOS CI is opt-in)"
+    )
     args = parser.parse_args(argv)
     legs_by_job = yaml.safe_load(args.file.read_text(encoding = "utf-8"))
     if not isinstance(legs_by_job, dict):
         raise SystemExit(f"{args.file}: expected a mapping of job -> legs")
-    for job, matrix in select(legs_by_job, args.event).items():
+    for job, matrix in select(legs_by_job, args.event, args.drop_macos).items():
         # One line per output: a newline inside the JSON would end the value early.
         print(f"{job}={json.dumps(matrix, separators = (',', ':'))}")
         print(f"{job}_count={len(matrix['include'])}")

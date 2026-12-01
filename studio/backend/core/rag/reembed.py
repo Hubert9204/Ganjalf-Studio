@@ -6,7 +6,7 @@ text, keeping ids; one job per account; follows current model, so a mid-job swit
 
 from __future__ import annotations
 
-from core.training.account_jobs import account_is_retired, account_key
+from core.account_jobs import account_is_retired, account_key
 from utils.account_context import account_thread
 import logging
 import threading

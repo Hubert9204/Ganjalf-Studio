@@ -2072,7 +2072,8 @@ jobs:
     name: "Core zoo (${{ matrix.combo.label }})"
     runs-on: ubuntu-24.04
     # PYTEST_TIMEOUT names a hung test; this job cap only bounds the cell.
-    timeout-minutes: 50
+    # Ganjalf: 75, not 50: the HF=latest + TRL=latest cell ran past 50 minutes on hosted runners.
+    timeout-minutes: 75
     # Same contract as `consolidated`: no job-level or per-step
     # `continue-on-error`, so a failing test fails the cell.
     env:

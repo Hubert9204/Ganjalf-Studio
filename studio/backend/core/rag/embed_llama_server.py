@@ -7,7 +7,7 @@ forces; each request respawns it if dead; only llama_cpp static helpers, no Llam
 
 from __future__ import annotations
 
-from core.training.account_jobs import account_path, managed_account
+from core.account_jobs import account_path, managed_account
 from utils.account_context import account_thread
 from utils.gpu_memory_events import invalidates_gpu_memory as _invalidates_gpu_memory
 import atexit

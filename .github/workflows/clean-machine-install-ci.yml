@@ -153,7 +153,9 @@ jobs:
 
   # ── macOS: the reported failure ────────────────────────────────────────────
   macos:
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    # Ganjalf: macOS runners are opt-in (repo variable GANJALF_MACOS_CI=true); hosted macOS
+    # capacity often leaves these jobs unassigned until they are cancelled.
+    if: vars.GANJALF_MACOS_CI == 'true' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     name: mac ${{ matrix.os }} / ${{ matrix.mode }} / ${{ matrix.delivery }}${{ matrix.flags && format(' {0}', matrix.flags) || '' }}
     needs: select
     runs-on: ${{ matrix.os }}
@@ -208,8 +210,7 @@ jobs:
           # Self-test the sentinel, then clear it so the zero-hit assertion covers only the installer.
           bash .github/scripts/clean-machine-install-name-tool.sh \
             verify-sentinel "$UNSLOTH_TOOL_TRACE" clean-machine
-          UNSLOTH_CLEAN_ALLOW_WORKING='${{ matrix.allow_working }}' \
-            bash .github/scripts/clean-machine-assert.sh absent nodylibtool
+          bash .github/scripts/clean-machine-assert.sh absent nodylibtool
 
       - name: Verify the trace actually records
         if: matrix.mode == 'trace'
@@ -319,7 +320,6 @@ jobs:
           fi
           echo "git+ allowance read from: $allow_git_from"
           UNSLOTH_ALLOW_GIT_FROM="$allow_git_from" \
-          UNSLOTH_CLEAN_ALLOW_WORKING='${{ matrix.allow_working }}' \
             bash .github/scripts/clean-machine-assert.sh $checks
 
           if [ "${{ matrix.mode }}" = "trace" ]; then

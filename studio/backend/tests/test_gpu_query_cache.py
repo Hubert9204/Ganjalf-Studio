@@ -346,45 +346,6 @@ def test_display_after_a_load_reads_afresh_inside_the_ttl(smi, monkeypatch):
     assert smi.calls("--query-gpu") == 2
 
 
-def test_studio_load_unload_and_training_methods_invalidate():
-    from core.inference import diffusion, inference, orchestrator, video
-    from core.inference import native_audio, sd_cpp_backend
-    from core.rag import embed_llama_server
-    from core.inference import stt_registry
-    from core.training import diffusion_training_service, training
-
-    methods = [
-        LlamaCppBackend.load_model,
-        LlamaCppBackend.unload_model,
-        LlamaCppBackend._kill_process,
-        orchestrator.InferenceOrchestrator.load_model,
-        orchestrator.InferenceOrchestrator.unload_model,
-        training.TrainingBackend.start_training,
-        training.TrainingBackend.stop_training,
-        diffusion.DiffusionBackend.load_pipeline,
-        diffusion.DiffusionBackend.unload,
-        video.VideoBackend.load_pipeline,
-        video.VideoBackend.unload,
-        sd_cpp_backend.SdCppDiffusionBackend._run_load,
-        sd_cpp_backend.SdCppDiffusionBackend.unload,
-        embed_llama_server.LlamaServerBackend._spawn,
-        embed_llama_server.LlamaServerBackend._kill_process,
-        inference.InferenceBackend.load_model,
-        inference.InferenceBackend.unload_model,
-        native_audio.NativeAudioBackend.load_model,
-        native_audio.NativeAudioBackend.unload_model,
-        stt_registry.load,
-        stt_registry.unload,
-        diffusion_training_service.DiffusionTrainingService.start,
-        diffusion_training_service.DiffusionTrainingService.stop,
-    ]
-    for method in methods:
-        code = method.__code__
-        assert (
-            code is gpu_memory_events.invalidates_gpu_memory("x")(lambda: None).__code__
-        ), method.__qualname__
-
-
 def test_invalidation_happens_even_when_the_load_fails():
     before = gpu_memory_events.generation()
 

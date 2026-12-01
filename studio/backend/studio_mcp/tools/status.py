@@ -26,7 +26,6 @@ from studio_mcp.outputs import (
     StudioStatus,
     SttDownload,
     SttSlot,
-    TrainingSlot,
     VideoSlot,
     audio_options,
 )
@@ -38,11 +37,9 @@ SLOT_ROUTES = {
     "video": "/api/inference/video/status",
     "stt": "/api/inference/audio/stt/status",
     "embedder": "/api/settings/embedding-model",
-    "training": "/api/train/status",
-    "diffusion_training": "/api/train/diffusion/status",
     "export": "/api/export/status",
     # The route reads the GPUs off the event loop; never call get_gpu_utilization from a tool.
-    "hardware": "/api/train/hardware",
+    "hardware": "/api/system/gpu-utilization",
 }
 STT_ENGINES = ("transformers", "mtmd", "gguf", "audiocpp")
 
@@ -142,31 +139,6 @@ def _embedder(payload: dict) -> EmbedderSlot:
     return EmbedderSlot.from_route(payload, available = True, model = model)
 
 
-def _training(payload: dict) -> TrainingSlot:
-    details = as_dict(payload.get("details"))
-    step, total = integer(details.get("step")), integer(details.get("total_steps"))
-    return TrainingSlot.from_route(
-        payload,
-        step = step,
-        total_steps = total,
-        # Step 0 carries a 0.0 placeholder until the first logged loss.
-        loss = number(details.get("loss")) if step else None,
-        progress_percent = round(100.0 * step / total, 1) if step is not None and total else None,
-        eta_seconds = number(details.get("eta_seconds")),
-        elapsed_seconds = number(details.get("elapsed_seconds")),
-    )
-
-
-def _diffusion_training(payload: dict) -> TrainingSlot:
-    step, total = integer(payload.get("step")), integer(payload.get("total_steps"))
-    return TrainingSlot.from_route(
-        payload,
-        phase = opt_text(payload.get("status")) or "idle",
-        is_training_running = payload.get("active") is True,
-        progress_percent = round(100.0 * step / total, 1) if step is not None and total else None,
-    )
-
-
 def _export(payload: dict) -> ExportSlot:
     path = opt_text(payload.get("last_op_output_path"))
     return ExportSlot.from_route(
@@ -192,8 +164,6 @@ BUILDERS: dict[str, Callable[[dict], Any]] = {
     "video": partial(_placed, VideoSlot),
     "stt": _stt,
     "embedder": _embedder,
-    "training": _training,
-    "diffusion_training": _diffusion_training,
     "export": _export,
     "hardware": _hardware,
 }
@@ -223,7 +193,7 @@ async def _generating(caller: Caller, slot: str) -> bool:
 
 
 async def studio_status() -> StudioStatus:
-    """What Unsloth Studio is doing right now: the loaded chat, image, video, speech-to-text and embedding models, any model still loading or downloading, whether an image or video is generating, the LLM and image (diffusion) training jobs, the export job and GPU use. A loaded audio model lists its ``audio_options`` for generate_audio, such as its built-in voices. Call this before loading a model or starting GPU work. The embedding model is managed by Unsloth Studio<<unload_model: and unload_model does not unload it>>. A slot that could not be read is listed under ``unavailable`` with the reason."""
+    """What Unsloth Studio is doing right now: the loaded chat, image, video, speech-to-text and embedding models, any model still loading or downloading, whether an image or video is generating, the export job and GPU use. A loaded audio model lists its ``audio_options`` for generate_audio, such as its built-in voices. Call this before loading a model or starting GPU work. The embedding model is managed by Unsloth Studio<<unload_model: and unload_model does not unload it>>. A slot that could not be read is listed under ``unavailable`` with the reason."""
     caller = current_caller()
     slots = list(SLOT_ROUTES)
     results, generating = await asyncio.gather(

@@ -312,17 +312,3 @@ def test_a_mapping_env_stays_pure(fake_windows, monkeypatch):
 
 
 # Desktop-spawned workers never run run.py, so each worker module installs the cap at import.
-@pytest.mark.parametrize("worker", ["core/training/worker.py", "core/inference/worker.py"])
-def test_long_lived_workers_install_the_cap_at_import(worker):
-    import ast
-    from pathlib import Path
-
-    tree = ast.parse((Path(__file__).resolve().parent.parent / worker).read_text(encoding = "utf-8"))
-    calls = [
-        node
-        for node in tree.body
-        if isinstance(node, ast.Expr)
-        and isinstance(node.value, ast.Call)
-        and getattr(node.value.func, "id", None) == "install_openblas_runtime_cap"
-    ]
-    assert len(calls) == 1

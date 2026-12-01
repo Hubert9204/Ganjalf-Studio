@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from core.training.account_jobs import (
+from core.account_jobs import (
     account_is_retired,
     account_key,
     account_path,

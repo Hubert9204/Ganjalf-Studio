@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from core.training.account_jobs import managed_account
+from core.account_jobs import managed_account
 import asyncio
 import math
 import os

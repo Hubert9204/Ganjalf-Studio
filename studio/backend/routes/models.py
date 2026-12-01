@@ -2897,7 +2897,7 @@ def _scan_model_remote_code_sync(
             and cache_reads_authorized(hf_token, repo_id = model_name)
         ):
             # Resolving to a cached snapshot would hand over a private repo's Python unauthorized.
-            from core.training.training import _resolve_model_snapshot
+            from utils.models.model_snapshot import _resolve_model_snapshot
             local_path = normalize_path(model_local_path) if model_local_path else None
             scan_target = _resolve_model_snapshot(model_name, local_path) or model_name
         # Snapshot the primary's cache state before resolving the base, which downloads
@@ -3647,35 +3647,6 @@ async def delete_finetuned_model(
         )
     if not target_path.exists() and not target_path.is_symlink():
         raise HTTPException(status_code = 404, detail = "Model not found on disk")
-
-    if source == "training":
-        try:
-            from core.training import get_training_backend
-
-            training_backend = get_training_backend()
-            if training_backend.is_training_active():
-                raise HTTPException(
-                    status_code = 409,
-                    detail = "Cannot delete trained models while training is running",
-                )
-            # Diffusion trainer is a separate run on the same root: check it or rmtree may hit its live output
-            from core.training.diffusion_training_service import get_diffusion_training_service
-
-            if get_diffusion_training_service().is_active():
-                raise HTTPException(
-                    status_code = 409,
-                    detail = (
-                        "Cannot delete trained models while diffusion (Images) training is running"
-                    ),
-                )
-        except HTTPException:
-            raise
-        except Exception as e:
-            logger.warning("Could not check training status before delete: %s", e)
-            raise HTTPException(
-                status_code = 500,
-                detail = "Could not verify training status before deleting",
-            ) from e
 
     try:
         from core.inference import model_slots

@@ -158,13 +158,6 @@ def test_runtime_tokens_are_a_subset_of_the_baked_tokens():
         )
 
 
-def test_training_keeps_the_baked_list():
-    from core.training.diffusion_dit_trainer import _lowp_exclude_tokens
-    tokens = _lowp_exclude_tokens("qwen-image")
-    for token in _TEXT_STREAM:
-        assert token in tokens
-
-
 def test_compile_switch_follows_the_kill_switch(monkeypatch):
     from core.inference import diffusion_compile_cache as cc
 

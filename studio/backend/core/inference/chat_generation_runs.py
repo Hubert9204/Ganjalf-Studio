@@ -20,7 +20,7 @@ from starlette.requests import Request
 
 from core.inference.llama_keepwarm import InferenceActivityReservation
 from core.inference.sse import SSEDecoder
-from core.training.account_jobs import sweepable_job_accounts
+from core.account_jobs import sweepable_job_accounts
 from utils.account_context import current_account_id, run_as
 from utils.first_token_timeout import FirstTokenWait, track_first_token_wait
 from loggers import get_logger

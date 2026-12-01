@@ -585,8 +585,6 @@ def test_no_torchao_config_is_constructed_outside_quiet_config():
         path
         for path in sorted((backend / "core" / "inference").glob("*.py"))
         if path.name != "sglang_server.py"
-    ] + [
-        backend / "core" / "training" / "diffusion_dit_trainer.py",
     ]
     offenders: list[str] = []
     for path in files:

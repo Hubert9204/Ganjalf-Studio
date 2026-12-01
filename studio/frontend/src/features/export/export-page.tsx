@@ -54,7 +54,7 @@ import { hfApiToken, useHfTokenStore, useHubModelSearch } from "@/features/hub";
 import { confirmRemoteCodeIfNeeded } from "@/features/security";
 import { useNpuStatus } from "@/features/npu";
 import { GuidedTour, useGuidedTourController } from "@/features/tour";
-import type { LocalModelInfo } from "@/features/training";
+import type { LocalModelInfo } from "@/lib/models-api";
 import { useDebouncedValue, useHfTokenValidation } from "@/hooks";
 import { useFullInstallUpgrade } from "@/hooks/use-full-install-upgrade";
 import { FullInstallDialog } from "@/features/settings";

@@ -14,7 +14,7 @@ import pytest
 
 from auth import policy
 from core.rag import ingestion, parsers, store
-from core.training import account_jobs as jobs
+from core import account_jobs as jobs
 from utils.account_context import AccountContext, run_as
 
 ALICE = AccountContext("a" * 32, "alice")

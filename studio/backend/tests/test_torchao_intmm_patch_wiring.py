@@ -31,7 +31,6 @@ _ENTRYPOINTS = [
     _CORE / "inference" / "diffusion.py",
     _CORE / "inference" / "video.py",
     _CORE / "inference" / "diffusion_transformer_quant.py",
-    _CORE / "training" / "diffusion_train_common.py",
 ]
 
 _SHARED_FUNCTIONS = ("_is_fake_tensor", "_make_safe_int_mm", "_patch_torchao_intmm_module")

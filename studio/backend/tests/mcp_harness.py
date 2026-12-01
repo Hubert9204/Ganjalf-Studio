@@ -45,20 +45,6 @@ DEFERRED = [
     {"status_code": 409, "detail": "Another model is loading"},
     {"status_code": 500, "detail": "RuntimeError: CUDA out of memory"},
 ]
-CONFIG = {
-    "model_name": "unsloth/Qwen3-0.6B",
-    "training_type": "LoRA/QLoRA",
-    "format_type": "auto",
-    "hf_dataset": "mlabonne/FineTome-100k",
-    "max_steps": 30,
-    "hf_token": "hf_cfg",
-}
-DIFFUSION = {
-    "base_model": "stabilityai/stable-diffusion-xl-base-1.0",
-    "data_dir": "my-photos",
-    "output_dir": "my-lora",
-    "train_steps": 500,
-}
 OUT = "/srv/unsloth/outputs"
 
 

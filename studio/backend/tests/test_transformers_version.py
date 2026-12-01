@@ -1997,21 +1997,6 @@ class TestVenvDirFileIntegrity:
         (venv_dir / "unsloth_zoo" / "tests" / "h.py").unlink()
         assert not _venv_dir_is_valid_and_undamaged(str(venv_dir), ("unsloth_zoo==5.3.0",))
 
-    def test_an_installer_rewritten_file_keeps_its_existence_check(self, tmp_path: Path):
-        """setup.ps1's npm install drifts the lockfile size; only the size check is dropped."""
-        rel = "studio/backend/core/data_recipe/oxc-validator/package-lock.json"
-        venv_dir = self._make_venv(
-            tmp_path / "venv",
-            record_extra = [f"{rel},sha256=deadbeef,28473"],
-        )
-        lock = venv_dir / rel
-        lock.parent.mkdir(parents = True, exist_ok = True)
-        lock.write_text("x" * 27225)  # shrunk by npm, not damage
-        assert _venv_dir_is_valid_and_undamaged(str(venv_dir), ("transformers==5.3.0",))
-
-        lock.unlink()  # gone entirely, which npm never does
-        assert not _venv_dir_is_valid_and_undamaged(str(venv_dir), ("transformers==5.3.0",))
-
     def test_in_target_script_rows_are_ignored(self, tmp_path: Path):
         """pip --upgrade rmtrees colliding script dirs, so in-target bin rows carry no signal."""
         venv_dir = self._make_venv(
@@ -3077,11 +3062,7 @@ class TestLatestTierForces16Bit:
         body = src.split("async def install_latest_transformers_route", 1)[1].split(
             "\nasync def ", 1
         )[0]
-        assert (
-            "is_training_active" in body
-            and "is_export_active" in body
-            and "inference_lifecycle_gate" in body
-        ), (
+        assert "is_export_active" in body and "inference_lifecycle_gate" in body, (
             "install_latest_transformers_route must refuse while training or export "
             "runs, and hold the lifecycle gate while unloading the chat model and "
             "swapping the sidecar."
@@ -3111,47 +3092,6 @@ class TestLatestTierForces16Bit:
         assert "other_inference_request_count" in body
         gated_task = body.split("async def _gated_install", 1)[1]
         assert "other_inference_request_count" in gated_task
-
-    def test_start_routes_refuse_during_install(self):
-        # A worker spawned mid-swap could activate a half-replaced sidecar.
-        training = self._read("routes/training.py")
-        start = training.split("async def start_training", 1)[1].split("\nasync def ", 1)[0]
-        assert (
-            "is_install_in_progress" in start
-        ), "training /start must refuse while a transformers install is in progress"
-        export = self._read("routes/export.py")
-        helper = export.split("def _ensure_export_supported", 1)[1].split("\ndef ", 1)[0]
-        assert (
-            "is_install_in_progress" in helper
-        ), "mutating export routes must refuse while a transformers install is in progress"
-
-    def test_spawn_sites_recheck_reservation(self):
-        # Route guards are one-shot; the spawn itself rechecks.
-        training = self._read("core/training/training.py")
-        assert (
-            training.count("sidecar_swap_in_progress()") >= 2
-        ), "both training spawn sites must recheck the sidecar swap reservation"
-        export = self._read("core/export/orchestrator.py")
-        spawn = export.split("def _spawn_subprocess", 1)[1].split("\n    def ", 1)[0]
-        assert (
-            "sidecar_swap_kind()" in spawn
-        ), "the export subprocess spawn must recheck the sidecar swap reservation"
-        # _spawn_in_progress is set before the recheck so either side sees the other.
-        assert training.index("self._spawn_in_progress = True") < training.index(
-            "if sidecar_swap_in_progress():"
-        )
-        active = training.split("def is_training_active", 1)[1].split("\n    def ", 1)[0]
-        assert "_spawn_in_progress" in active
-        # Refuse before tearing down the old worker so a lost race keeps the checkpoint.
-        loadck = export.split("def load_checkpoint", 1)[1].split("\n    def ", 1)[0]
-        assert loadck.index("sidecar_swap_in_progress()") < loadck.index("_shutdown_subprocess()")
-        # Training handshake precedes before_spawn; a lost race cannot tear down chat/export.
-        assert training.index("self._spawn_in_progress = True") < training.index("before_spawn()")
-        # Op-aware for installs (they abort on is_export_active); always refuse for repairs.
-        assert (
-            '_swap_kind == "repair" or (_swap_kind is not None and not self._export_active)'
-            in spawn
-        )
 
 
 class TestSidecarSwapReservation:

@@ -399,16 +399,6 @@ def test_media_progress_success_polls_are_suppressed(logs, monkeypatch):
         logs.events.clear()
 
 
-def test_diffusion_training_progress_still_heartbeats(logs, monkeypatch):
-    monkeypatch.setattr(hmod, "_ACCESS_LOG_DEDUP_MS", 0)
-    monkeypatch.setattr(hmod, "_QUIET_POLL_DEDUP_MS", 1000)
-    path = "/api/train/diffusion/status"
-    mw = LoggingMiddleware(_status_app(200))
-    for _ in range(5):
-        _run(mw(_http_scope(path), _noop_receive, _drop))
-    assert _paths_logged(logs) == [path]
-
-
 def test_media_progress_errors_still_log(logs, monkeypatch):
     monkeypatch.setattr(hmod, "_ACCESS_LOG_DEDUP_MS", 0)
     monkeypatch.setattr(hmod, "_QUIET_POLL_DEDUP_MS", 1000)
@@ -526,7 +516,6 @@ def test_non_liveness_quiet_polls_keep_their_own_heartbeat(logs, monkeypatch):
 
     mw = LoggingMiddleware(_status_app(200))
     others = (
-        "/api/train/runs",
         "/api/models/checkpoints",
         "/api/models/local",
         "/api/rag/knowledge-bases",

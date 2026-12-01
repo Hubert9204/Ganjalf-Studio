@@ -1,18 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
-import asyncio
 from pathlib import Path
 import time
-import sys
 
 import pymupdf
 import pytest
 
-from core.rag import captioner, chunking, config, ingestion, job_leases, parsers, pdf_ocr, store
+from core.rag import captioner, chunking, config, ingestion, parsers, pdf_ocr, store
 from storage import rag_db
-from .test_data_recipe_seed import _FakeUpload, _block_files, _load_seed_route
-from .test_pdf_local_ocr import local_ocr, scanned_pdf
+from .test_pdf_local_ocr import local_ocr, scanned_pdf  # noqa: F401  (fixture)
 from .test_rag_ocr_fallback import _ingest
 
 
@@ -147,68 +144,7 @@ def test_empty_result_cannot_fail_job_after_lease_reclaim(
     assert not any(event and event["type"] in {"error", "complete"} for event in events)
 
 
-@pytest.mark.parametrize("module_launcher", [False, True])
-def test_recipe_pdf_process_keeps_event_loop_responsive(monkeypatch, tmp_path, module_launcher):
-    if module_launcher:
-        monkeypatch.setattr(
-            sys.modules["__main__"],
-            "__file__",
-            str(Path(__file__).resolve().parents[3] / "unsloth_cli/__main__.py"),
-            raising = False,
-        )
-    route = _load_seed_route(monkeypatch, tmp_path, inline_extraction = False)
-    path = tmp_path / "digital.pdf"
-    with pymupdf.open() as doc:
-        for _ in range(10):
-            doc.new_page().insert_text((50, 100), "Worker process extracts readable text")
-        doc.save(path)
-
-    async def run():
-        upload = asyncio.create_task(
-            route.upload_unstructured_file(_FakeUpload(path.name, path.read_bytes()), "block")
-        )
-        ticks = 0
-        while not upload.done():
-            await asyncio.sleep(0.01)
-            if not upload.done():
-                ticks += 1
-        return await upload, ticks
-
-    result, ticks = asyncio.run(run())
-    assert result.status == "ok", result.error
-    assert ticks > 0
-    assert (
-        "Worker process extracts"
-        in next(route.UNSTRUCTURED_UPLOAD_ROOT.rglob("*.extracted.txt")).read_text()
-    )
-
-
 def _slow_extraction(path, *args):
     Path(path).with_suffix(".started").write_text("worker started")
     time.sleep(60)
     return "late output"
-
-
-def test_cancelled_pdf_upload_kills_worker_before_cleanup(monkeypatch, tmp_path):
-    route = _load_seed_route(monkeypatch, tmp_path, inline_extraction = False)
-    monkeypatch.setattr(pdf_ocr, "extract_text", _slow_extraction)
-
-    async def run():
-        upload = asyncio.create_task(
-            route.upload_unstructured_file(_FakeUpload("slow.pdf", b"%PDF-1.7"), "block")
-        )
-        for _ in range(500):
-            if list(route.UNSTRUCTURED_UPLOAD_ROOT.rglob("*.started")):
-                break
-            if upload.done():
-                pytest.fail(f"worker did not start: {upload.result()}")
-            await asyncio.sleep(0.01)
-        else:
-            upload.cancel()
-            pytest.fail("worker did not signal start")
-        upload.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await upload
-
-    asyncio.run(run())
-    assert all(name.endswith(".started") for name in _block_files(route))

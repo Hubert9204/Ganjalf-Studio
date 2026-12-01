@@ -103,7 +103,7 @@ def install(
         return False
     try:
         # Lazy: core.training imports parts of core.inference, so a module-level import would be circular.
-        from core.training.diffusion_train_extras import PersistentConditioningCache
+        from core.inference.diffusion_cond_persist import PersistentConditioningCache
         signature = inspect.signature(encode)
         cache = PersistentConditioningCache(root, family, 0)
     except Exception as exc:  # noqa: BLE001 - cache is best-effort
@@ -197,7 +197,7 @@ def _diffusers_version() -> Optional[str]:
 def _source_revision(ref: Any) -> str:
     """Delegates to the trainer's source_revision so both caches agree on what counts as the same source."""
     try:
-        from core.training.diffusion_train_extras import source_revision  # noqa: PLC0415
+        from core.inference.diffusion_cond_persist import source_revision  # noqa: PLC0415
         return source_revision(ref)
     except Exception:  # noqa: BLE001 - best-effort, never block a load
         return "unresolved"

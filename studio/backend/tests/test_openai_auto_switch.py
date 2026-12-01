@@ -4250,34 +4250,6 @@ def _training_request():
     )
 
 
-def test_api_training_refused_while_inference_active(monkeypatch):
-    # Training is refused while a request streams, so it cannot unload the model mid-stream.
-    import routes.training as training_route
-
-    monkeypatch.setattr(kw, "_inflight", 1)
-    monkeypatch.setattr(kw, "_pending", 0)
-    with pytest.raises(HTTPException) as exc:
-        asyncio.run(
-            training_route.start_training(
-                _training_request(), current_subject = "t", via_api_key = True
-            )
-        )
-    assert exc.value.status_code == 409
-
-
-def test_ui_training_not_blocked_by_active_inference(monkeypatch):
-    import routes.training as training_route
-
-    monkeypatch.setattr(kw, "_inflight", 1)
-    monkeypatch.setattr(kw, "_pending", 0)
-    fake = SimpleNamespace(is_training_active = lambda: True, current_job_id = "job-1")
-    monkeypatch.setattr(training_route, "get_training_backend", lambda: fake)
-    resp = asyncio.run(
-        training_route.start_training(_training_request(), current_subject = "t", via_api_key = False)
-    )
-    assert resp.status == "error" and "already" in (resp.error or "").lower()
-
-
 def test_env_idle_ttl_standalone_when_no_stored_value(monkeypatch):
     monkeypatch.setattr(settings, "_cached_setting", lambda k, d = None: d)
     monkeypatch.setenv("UNSLOTH_MODEL_IDLE_TTL", "600")

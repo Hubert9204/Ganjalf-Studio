@@ -44,13 +44,26 @@ from .mcp_harness import (
     poison,
     seed_owner,
 )
-from .test_mcp_tools_training import RUN_PAYLOADS
+
+# A read-only tool that forwards one route: the saved voices, named like the old sample run.
+RUN_PAYLOADS = {
+    ("GET", "/v1/audio/voices"): {
+        "voices": [
+            {
+                "id": "voice-1",
+                "name": "qwen-lora",
+                "transcript": "hello",
+                "created_at": "2026-01-01",
+            },
+        ]
+    }
+}
 
 CHAT_WITHHELD = frozenset(withheld())
 URL = studio_tools_mcp.STUDIO_TOOLS_MCP_URL
-RUNS = ("GET", "/api/train/runs")
+RUNS = ("GET", "/v1/audio/voices")
 KEY_NAME = storage.STUDIO_CHAT_TOOLS_KEY_NAME
-CANCELLED = "Error: MCP tool 'list_training_runs' cancelled"
+CANCELLED = "Error: MCP tool 'list_media' cancelled"
 pytestmark = pytest.mark.usefixtures("isolated_auth", "studio_home")
 
 
@@ -107,12 +120,12 @@ def bridge(account, name, *args, **kw):
 
 
 def runs(account = OWNER, **kw):
-    return bridge(account, "list_training_runs", **kw)
+    return bridge(account, "list_media", {"kind": "voice"}, **kw)
 
 
 def call_tool_sync(**kw):
     call, kw = mcp_client.call_tool_sync, {"timeout": 30.0, **kw}
-    return run_as(OWNER, call, URL, None, "list_training_runs", {}, **kw)
+    return run_as(OWNER, call, URL, None, "list_media", {"kind": "voice"}, **kw)
 
 
 def minted_keys(monkeypatch):
@@ -172,7 +185,7 @@ def test_the_reserved_url_is_port_agnostic_and_matches_the_frontend():
 
 def test_the_chat_instance_drops_exactly_the_withheld_tools():
     everything = [tool.name for tool in asyncio.run(create_studio_mcp().list_tools())]
-    jobs = {"start_training", "export_model", "run_recipe"}
+    jobs = {"export_model"}
     assert CHAT_WITHHELD == {"chat", "cancel", "plan_load"} | jobs
     assert chat_tool_names() == [name for name in everything if name not in CHAT_WITHHELD]
     assert studio_tools_mcp.chat_tools_mcp() is studio_tools_mcp.chat_tools_mcp()
@@ -193,8 +206,8 @@ def test_the_row_lists_chat_tools_fresh_every_send_minus_disabled_ones(
     assert sorted(names) == sorted(prefix + name for name in chat_tool_names())
     keyless = as_api_caller(alice)
     assert listed(keyless) == [] and run_as(keyless, tools_mod.cached_mcp_tools)[0] == []
-    mcp_access.set_mcp_settings(disabled_tools = ["list_training_runs"])
-    assert prefix + "list_training_runs" not in listed(alice)
+    mcp_access.set_mcp_settings(disabled_tools = ["list_media"])
+    assert prefix + "list_media" not in listed(alice)
     assert "[tool_disabled]" in runs(alice) and app.state.seen == []
     mcp_access.set_mcp_settings(disabled_tools = [])
     assert "qwen-lora" in runs(alice)
@@ -249,7 +262,7 @@ def test_each_account_runs_as_itself_even_at_once(alice, server_loop, monkeypatc
     for entry in app.state.seen:
         by_token.setdefault(entry["token"], set()).add(entry["account"].account_id)
     assert sorted(map(sorted, by_token.values())) == sorted([["owner"], [alice.account_id]])
-    studio(monkeypatch, RUN_PAYLOADS, "/api/train/runs")
+    studio(monkeypatch, RUN_PAYLOADS, "/v1/audio/voices")
     assert "installation owner" in runs(alice) and chat_keys() == []
 
 
@@ -351,7 +364,7 @@ async def _hang(request):
 @pytest.mark.parametrize(
     "answer, timeout, expected",
     [
-        (_hang, 1.0, "Error: MCP tool 'list_training_runs' timed out after 1s"),
+        (_hang, 1.0, "Error: MCP tool 'list_media' timed out after 1s"),
         (JSONResponse({"detail": "boom"}, status_code = 500), 30.0, "Error: "),
     ],
 )
@@ -429,7 +442,7 @@ def test_a_refused_call_never_reaches_a_route_and_leaves_no_key(
 
 def test_route_host_paths_do_not_reach_the_chat(server_loop, monkeypatch):
     studio(monkeypatch, {route: poison(payload) for route, payload in RUN_PAYLOADS.items()})
-    result = bridge(OWNER, "list_training_runs", {"run_id": "run-1", "include_checkpoints": True})
+    result = bridge(OWNER, "list_media", {"kind": "voice"})
     assert "qwen-lora" in result
     assert not any(root in result for root in SENTINEL_ROOTS), result
 
@@ -717,7 +730,7 @@ def test_a_video_still_rendering_when_its_call_returns_is_stopped_with_its_chat(
     [
         ("generate_video", "queued", True),
         ("generate_video", "completed", False),
-        ("list_training_runs", "queued", False),
+        ("list_media", "queued", False),
     ],
 )
 def test_only_a_chats_still_running_video_is_watched(

@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Ganjalf: with GANJALF_TRAINING unset, Studio mounts no training, dataset, recipe or fine-tuning
-route, says so in /api/health, and keeps chat, models and export."""
+"""Ganjalf has no training: no training, dataset, recipe or fine-tuning route, /api/health says
+training_enabled is false, and the GPU utilization snapshot lives under /api/system."""
 
+import json
 import os
 import subprocess
 import sys
@@ -16,11 +17,8 @@ print(json.dumps(sorted(main.app.openapi()["paths"])))
 """
 
 
-def _routes(env_value):
-    env = {k: v for k, v in os.environ.items() if k != "GANJALF_TRAINING"}
-    if env_value is not None:
-        env["GANJALF_TRAINING"] = env_value
-    env["PYTHONIOENCODING"] = "utf-8"
+def test_no_training_routes_and_the_gpu_snapshot_moved():
+    env = dict(os.environ, PYTHONIOENCODING = "utf-8")
     done = subprocess.run(
         [sys.executable, "-c", PROBE],
         cwd = BACKEND,
@@ -31,30 +29,10 @@ def _routes(env_value):
         timeout = 600,
     )
     assert done.returncode == 0, done.stderr[-2000:]
-    import json
-
-    return json.loads(done.stdout.strip().splitlines()[-1])
-
-
-def test_training_switch_reads_the_environment(monkeypatch):
-    from utils.ganjalf_training import training_enabled
-
-    monkeypatch.delenv("GANJALF_TRAINING", raising = False)
-    assert training_enabled() is False
-    for value in ("1", "true", "on"):
-        monkeypatch.setenv("GANJALF_TRAINING", value)
-        assert training_enabled() is True
-    monkeypatch.setenv("GANJALF_TRAINING", "0")
-    assert training_enabled() is False
-
-
-def test_training_routes_are_not_mounted_by_default():
-    off = _routes(None)
-    on = _routes("1")
-    gated = ("/api/train", "/api/datasets", "/api/data-recipe", "/v1/fine_tuning")
-    assert not [p for p in off if p.startswith(gated)]
-    assert any(p.startswith("/api/train") for p in on)
-    assert any(p.startswith("/v1/fine_tuning") for p in on)
+    paths = json.loads(done.stdout.strip().splitlines()[-1])
+    gone = ("/api/train", "/api/datasets", "/api/data-recipe", "/v1/fine_tuning")
+    assert not [p for p in paths if p.startswith(gone)]
+    assert "/api/system/gpu-utilization" in paths
     for kept in (
         "/api/inference",
         "/v1/chat/completions",
@@ -63,4 +41,11 @@ def test_training_routes_are_not_mounted_by_default():
         "/api/export",
         "/api/rag",
     ):
-        assert any(p.startswith(kept) for p in off), kept
+        assert any(p.startswith(kept) for p in paths), kept
+
+
+def test_the_training_package_is_gone():
+    assert not (BACKEND / "core" / "training").exists()
+    # Only the oxc-validator npm package stays: the chat's React preview compiles with it.
+    assert [p.name for p in (BACKEND / "core" / "data_recipe").iterdir()] == ["oxc-validator"]
+    assert (BACKEND / "core" / "account_jobs.py").is_file()

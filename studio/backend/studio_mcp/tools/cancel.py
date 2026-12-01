@@ -14,11 +14,7 @@ from studio_mcp.outputs import CancelResult
 from studio_mcp.tools import DESTRUCTIVE
 
 CancelKind = Literal[
-    "training",
-    "training_start",
-    "diffusion_training",
     "export",
-    "recipe",
     "image",
     "video",
     "audio",
@@ -34,11 +30,7 @@ async def cancel(
     save: bool = True,
 ) -> CancelResult:
     """Stop Unsloth Studio work.
-    "training" stops the LLM training run ``id`` (or the current one) at its next safe point, saving a checkpoint unless ``save`` is false.
-    "training_start" withdraws a start request that has not begun.
-    "diffusion_training" stops image LoRA training, saving the partial adapter unless ``save`` is false.
     "export" stops the running export and unloads its checkpoint; with ``id`` (an export_model job) only that job's own step, never someone else's export.
-    "recipe" stops recipe job ``id``.
     "image" stops the generation in progress; "video" stops the render in progress, or with ``id`` only that video, refusing if it is not the one rendering.
     "chat" stops the reply with cancel_id ``id``.
     "audio" stops the generate_audio run whose cancel_id is ``id``; takes it already finished stay in Audio history.

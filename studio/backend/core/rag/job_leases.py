@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 from utils.account_context import OWNER, account_thread, current_account, run_as
-from core.training.account_jobs import account_is_retired
+from core.account_jobs import account_is_retired
 import logging
 import threading
 import uuid

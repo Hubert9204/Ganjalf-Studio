@@ -32,25 +32,6 @@ STT = {
     },
     "mtmd": {"loaded_model": None, "loading": True},
 }
-TRAINING = {
-    "job_id": "job-1",
-    "phase": "training",
-    "is_training_running": True,
-    "message": "Training step 25",
-    "error": None,
-    "details": {"step": 25, "total_steps": 100, "loss": 1.25, "output_dir": "/srv/outputs/run"},
-}
-DIFFUSION_TRAINING = {
-    "active": True,
-    "job_id": "diff-1",
-    "status": "training",
-    "message": "Step 12/500",
-    "step": 12,
-    "total_steps": 500,
-    "loss": 0.5,
-    "output_dir": "/srv/outputs/diff",
-    "lora_path": "/srv/outputs/diff/lora.safetensors",
-}
 HARDWARE = {
     "available": True,
     "backend": "cuda",
@@ -100,15 +81,13 @@ PAYLOADS = {
         "is_custom": True,
         "loaded": True,
     },
-    ("GET", "/api/train/status"): TRAINING,
-    ("GET", "/api/train/diffusion/status"): DIFFUSION_TRAINING,
     ("GET", "/api/export/status"): {
         "is_export_active": False,
         "active_op_kind": None,
         "last_op_status": "succeeded",
         "last_op_output_path": "/srv/exports/my-model-gguf",
     },
-    ("GET", "/api/train/hardware"): HARDWARE,
+    ("GET", "/api/system/gpu-utilization"): HARDWARE,
 }
 
 
@@ -162,33 +141,6 @@ def test_every_slot_is_reported(monkeypatch):
         "downloading": [{"model": "openai/whisper-small", "fraction": 0.25}],
     }
     assert status["embedder"] == {"available": True, "loaded": True, "model": "custom"}
-    assert status["training"] == {
-        "job_id": "job-1",
-        "phase": "training",
-        "is_training_running": True,
-        "message": "Training step 25",
-        "error": None,
-        "step": 25,
-        "total_steps": 100,
-        "loss": 1.25,
-        "progress_percent": 25.0,
-        "eta_seconds": None,
-        "elapsed_seconds": None,
-    }
-    # Image LoRA training runs on its own trainer: start_training(kind="diffusion") is followed here.
-    assert status["diffusion_training"] == {
-        "job_id": "diff-1",
-        "phase": "training",
-        "is_training_running": True,
-        "message": "Step 12/500",
-        "error": None,
-        "step": 12,
-        "total_steps": 500,
-        "loss": 0.5,
-        "progress_percent": 2.4,
-        "eta_seconds": None,
-        "elapsed_seconds": None,
-    }
     assert status["export"] == {
         "active": False,
         "op_kind": None,
@@ -312,29 +264,3 @@ def test_unloaded_slots_name_no_model(monkeypatch):
         "generating": False,
         "placement": None,
     }
-
-
-def _training_slot(monkeypatch, details):
-    payload = {**TRAINING, "details": details}
-    overrides = {("GET", "/api/train/status"): payload}
-    return _status(monkeypatch, overrides)[0]["structuredContent"]["training"]
-
-
-def test_the_step_zero_loss_placeholder_reads_as_no_loss(monkeypatch):
-    for step in (0, None):
-        slot = _training_slot(monkeypatch, {"step": step, "total_steps": 100, "loss": 0.0})
-        assert slot["loss"] is None
-    slot = _training_slot(monkeypatch, {"step": 1, "total_steps": 100, "loss": 0.0})
-    assert slot["loss"] == 0.0
-
-
-def test_training_eta_and_elapsed_pass_through(monkeypatch):
-    details = {
-        "step": 25,
-        "total_steps": 100,
-        "loss": 1.25,
-        "eta_seconds": 90.5,
-        "elapsed_seconds": 30.0,
-    }
-    slot = _training_slot(monkeypatch, details)
-    assert (slot["loss"], slot["eta_seconds"], slot["elapsed_seconds"]) == (1.25, 90.5, 30.0)

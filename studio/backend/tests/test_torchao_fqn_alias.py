@@ -146,16 +146,3 @@ def test_an_existing_fqn_to_config_is_kept(fake_torchao):
     quant.FqnToConfig = sentinel
     _torchao_stub.alias_torchao_fqn_to_config()
     assert quant.FqnToConfig is sentinel
-
-
-@pytest.mark.parametrize(
-    "module", ["run", "core.inference.diffusion", "core.training.diffusion_train_common"]
-)
-def test_every_diffusers_importer_aliases_after_the_rocm_stub(module):
-    """Static order check: each module-level hook block runs the alias right after the torchao stub."""
-    import importlib.util
-    from pathlib import Path
-
-    spec = importlib.util.find_spec(module)
-    src = Path(spec.origin).read_text(encoding = "utf-8")
-    assert "\ninstall_torchao_windows_rocm_stub()\nalias_torchao_fqn_to_config()\n" in src

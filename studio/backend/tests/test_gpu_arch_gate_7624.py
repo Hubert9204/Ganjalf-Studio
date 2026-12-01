@@ -12,7 +12,7 @@ import pytest
 
 # Import eagerly so the fake torch is not in place when the real module graph loads.
 from core.inference.llama_cpp import _IGPU_HOST_RESERVE_MIB, LlamaCppBackend
-from core.training.worker import _rocm_classify_unified_memory  # noqa: F401
+from utils.hardware.rocm_unified_memory import _rocm_classify_unified_memory  # noqa: F401
 
 
 def _binary_with_marker(tmp_path, payload):

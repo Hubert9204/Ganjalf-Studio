@@ -6,11 +6,9 @@ call as a Windows network share: touching one makes Windows sign in to that host
 
 from __future__ import annotations
 
-import asyncio
 import os
 import sys
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -48,28 +46,6 @@ def _record(monkeypatch, target, name):
     return seen
 
 
-@pytest.mark.parametrize("cell", UNC)
-def test_cli_media_sniff_never_opens_a_share_named_by_a_row(monkeypatch, cell):
-    pytest.importorskip("typer")
-    from unsloth_cli.commands.train import _media_columns_hold_media
-
-    seen = _record(monkeypatch, os.path, "isfile")
-    rows = [{"image": cell}]
-    detected = {"multimodal_columns": ["image"], "audio_columns": []}
-    assert _media_columns_hold_media(rows, detected) == (False, False)
-    assert not any(_shared(path) for path in seen), seen
-
-
-def test_cli_media_sniff_still_reads_a_local_file(tmp_path):
-    pytest.importorskip("typer")
-    from unsloth_cli.commands.train import _media_columns_hold_media
-
-    image = tmp_path / "picture"
-    image.write_bytes(b"\x89PNG\r\n\x1a\n" + bytes(8))
-    detected = {"multimodal_columns": ["image"], "audio_columns": []}
-    assert _media_columns_hold_media([{"image": str(image)}], detected) == (True, False)
-
-
 @pytest.mark.parametrize("base", UNC)
 def test_cached_adapter_listing_never_probes_a_share_base(monkeypatch, tmp_path, base):
     from hub.services.models import common
@@ -87,23 +63,3 @@ def test_cached_adapter_listing_still_sees_a_local_base(tmp_path):
     base = tmp_path / "base"
     base.mkdir()
     assert common._base_model_source(str(base), tmp_path / "adapter") == "local"
-
-
-@pytest.mark.parametrize("name", UNC)
-def test_mcp_training_validation_never_probes_a_share(monkeypatch, name):
-    from studio_mcp.tools import training as mcp_training
-    from utils.models import model_config
-
-    probed = []
-    monkeypatch.setattr(
-        model_config,
-        "detect_audio_type_checked",
-        lambda model, **kwargs: probed.append(model) or (None, True),
-    )
-    validated = SimpleNamespace(
-        model_name = name, model_format = None, is_dataset_audio = False, hf_token = None
-    )
-    caller = SimpleNamespace(hf_token = None)
-    result, note = asyncio.run(mcp_training._checked_trainable(validated, caller, name))
-    assert result is validated and note is None
-    assert probed == []

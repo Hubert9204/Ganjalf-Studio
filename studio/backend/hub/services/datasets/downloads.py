@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from core.training.account_jobs import account_hf_token, account_is_retired, managed_account
+from core.account_jobs import account_hf_token, account_is_retired, managed_account
 from utils.account_context import current_account
 import asyncio
 import threading

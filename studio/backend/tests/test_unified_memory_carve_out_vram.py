@@ -174,19 +174,6 @@ def test_the_free_half_grows_with_the_total(monkeypatch):
     assert device["vram_utilization_pct"] == pytest.approx(25.7, abs = 0.5)
 
 
-def test_a_270m_model_now_fits(monkeypatch):
-    """The reported symptom: a 270M model judged unfit at usable_gb=0.3 on a 45 GiB unified pool."""
-    from routes.training_vram import _free_vram_by_index
-
-    _cuda_host(monkeypatch, _N1XProps())
-    _host_memory(monkeypatch)
-    _smi_utilization(monkeypatch, [_util_row()])
-
-    free = _free_vram_by_index(hw.get_visible_gpu_utilization()["devices"])
-
-    assert free[0] > 2.251
-
-
 def test_the_system_inventory_is_widened_too(monkeypatch):
     """The system inventory must widen too: its probe showed 7.94 GiB where torch reported 45.39 GiB."""
     _cuda_host(monkeypatch, _N1XProps())
@@ -319,23 +306,6 @@ def test_the_npu_row_is_left_unknown(monkeypatch):
     assert devices[1]["vram_total_gb"] is None
     assert devices[1]["vram_used_gb"] is None
     assert devices[1]["vram_utilization_pct"] is None
-
-
-def test_the_npu_cannot_drag_down_the_training_budget(monkeypatch):
-    """An unmeasurable row is absent from the free-VRAM map, since a zero would rank as a real device."""
-    from routes.training_vram import _free_vram_by_index
-
-    _cuda_host(monkeypatch, _N1XProps(), numeric_ids = [0, 1])
-    _host_memory(monkeypatch)
-    _smi_utilization(
-        monkeypatch,
-        [_util_row(), _util_row(index = 1, ordinal = 1, total_gb = None, used_gb = None)],
-        numeric_ids = [0, 1],
-    )
-
-    free = _free_vram_by_index(hw.get_visible_gpu_utilization()["devices"])
-
-    assert set(free) == {0}
 
 
 def test_only_the_integrated_device_is_widened_on_a_mixed_host(monkeypatch):

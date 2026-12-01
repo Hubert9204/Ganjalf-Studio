@@ -15,7 +15,6 @@ from studio_mcp.tool_access import StudioToolAccess
 from studio_mcp.tools import (
     audio,
     cancel,
-    data,
     export,
     images,
     jobs,
@@ -23,13 +22,12 @@ from studio_mcp.tools import (
     models,
     status,
     text,
-    training,
     video,
 )
 
 INSTRUCTIONS = " ".join(
     (
-        "Unsloth Studio runs local AI models for chat, embed, images, audio, transcribe, video, datasets, fine-tune and export.",
+        "Unsloth Studio runs local AI models for chat, embed, images, audio, transcribe, video and export.",
         "Call studio_status first to see what is loaded and running, and list_models to find models.",
         "Load a model with load_model before chat, generate_image, generate_audio or generate_video; embed and transcribe fall back to Unsloth Studio's own embedding and speech-to-text models.",
         "Unsloth Studio may unload one model to fit another on the GPU, so load a model, generate, then unload_model before you switch kinds; speech-to-text models stay loaded beside them.",
@@ -38,7 +36,6 @@ INSTRUCTIONS = " ".join(
         "chat, generate_audio and transcribe wait for their result and report progress every 2 s.",
         "Video, recipe, export and training jobs return at once: poll get_job (video, recipe, export) or studio_status (training) every 15 to 30 s.",
         "Stop work with cancel: a chat by the cancel_id you passed when starting it, a video by its id.",
-        "To fine-tune, find a dataset with datasets, check the config with start_training(validate_only=true), start it, then export_model the finished run.",
         "Errors start with a tag such as [gpu_busy retry_after=12] or [not_loaded kind=image]; the hint after the message says what to do.",
         "File paths in inputs work only when you run on the Unsloth Studio computer; otherwise send data or an Unsloth Studio id.",
         "Generated images, audio and videos are saved to the Unsloth Studio galleries and returned with their id and URL.",
@@ -54,8 +51,6 @@ TOOL_MODULES = (
     audio,
     video,
     jobs,
-    data,
-    training,
     export,
     library,
     cancel,

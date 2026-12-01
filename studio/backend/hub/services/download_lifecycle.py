@@ -62,7 +62,7 @@ def require_download_account(registry, key: str) -> None:
 
 def require_live_account(registry, key: str) -> None:
     """Called right after ownership is recorded, so no claim racing retirement reaches spawn."""
-    from core.training.account_jobs import account_is_retired
+    from core.account_jobs import account_is_retired
 
     if not account_is_retired():
         return

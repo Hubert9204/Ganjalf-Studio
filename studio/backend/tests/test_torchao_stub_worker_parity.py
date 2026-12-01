@@ -20,7 +20,6 @@ _STUB = install_torchao_windows_rocm_stub.__name__  # a rename breaks the import
 _REAL_OR_STUB = install_torchao_windows_rocm_real_or_stub.__name__
 
 _ENTRYPOINTS = [
-    _CORE / "training" / "worker.py",
     _CORE / "export" / "worker.py",
     _CORE / "rag" / "embeddings.py",
     _CORE / "inference" / "worker.py",

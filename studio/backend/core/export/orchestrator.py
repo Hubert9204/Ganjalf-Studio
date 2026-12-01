@@ -3,7 +3,7 @@
 
 """Same API as ExportBackend; ML runs in a subprocess respawned on transformers version change."""
 
-from core.training.account_jobs import (
+from core.account_jobs import (
     account_process_spec,
     init_job_owner,
     job_control,

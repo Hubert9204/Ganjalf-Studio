@@ -36,7 +36,6 @@ if _REPO_ROOT is None:
 _AUDIO_SOURCES = (
     "studio/backend/core/inference/inference.py",
     "studio/backend/core/inference/llama_cpp.py",
-    "studio/backend/core/training/trainer.py",
 )
 
 

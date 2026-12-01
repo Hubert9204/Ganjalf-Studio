@@ -17,18 +17,15 @@ on:
       - 'unsloth/__init__.py'
       - 'unsloth/_gpu_init.py'
       - 'studio/backend/utils/hardware/**'
-      - 'studio/backend/core/training/worker.py'
       - 'studio/backend/core/inference/mlx_inference.py'
       - 'unsloth-cli.py'
       - 'unsloth_cli/_inference.py'
       - 'unsloth_cli/commands/train.py'
-      - 'unsloth_cli/tests/test_train_mlx_ddp_launch.py'
       # The capability verdict lives in hardware/**, mlx_repair.py and main.py, so all three trigger this.
       - 'studio/backend/main.py'
       - 'studio/backend/utils/mlx_repair.py'
       # The spoofed dispatch tests are deliberately absent: studio-backend-ci.yml runs them on Linux.
       - 'studio/backend/tests/test_mlx_inference_backend.py'
-      - 'tests/studio/test_mlx_training_worker_behaviors.py'
       - 'tests/studio/run_real_mlx_smoke.py'
       - 'tests/studio/mac_capability_verdict_smoke.py'
       - 'tests/conftest.py'
@@ -61,16 +58,13 @@ on:
       - 'unsloth/__init__.py'
       - 'unsloth/_gpu_init.py'
       - 'studio/backend/utils/hardware/**'
-      - 'studio/backend/core/training/worker.py'
       - 'studio/backend/core/inference/mlx_inference.py'
       - 'unsloth-cli.py'
       - 'unsloth_cli/_inference.py'
       - 'unsloth_cli/commands/train.py'
-      - 'unsloth_cli/tests/test_train_mlx_ddp_launch.py'
       - 'studio/backend/main.py'
       - 'studio/backend/utils/mlx_repair.py'
       - 'studio/backend/tests/test_mlx_inference_backend.py'
-      - 'tests/studio/test_mlx_training_worker_behaviors.py'
       - 'tests/studio/run_real_mlx_smoke.py'
       - 'tests/studio/mac_capability_verdict_smoke.py'
       - 'tests/conftest.py'
@@ -108,13 +102,11 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  # Ganjalf: training is off by default but its code stays; these end-to-end runs still cover it.
-  GANJALF_TRAINING: "1"
-
 jobs:
   dispatch:
-    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    # Ganjalf: macOS runners are opt-in (repo variable GANJALF_MACOS_CI=true); hosted macOS
+    # capacity often leaves these jobs unassigned until they are cancelled.
+    if: vars.GANJALF_MACOS_CI == 'true' && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     name: dispatch
     # macos-26, not macos-15: same hardware class, but macos-15's queue tail was measured ~5x longer.
     # That is a property of today's pool; re-measure if queues look wrong.
@@ -214,23 +206,6 @@ jobs:
           assert hasattr(FastMLXModel, 'from_pretrained')
           print('OK: FastMLXModel + MLXTrainer surface present')
           "
-
-      # Pure AST checks that could run anywhere, but no other workflow runs them yet.
-      - name: MLX worker AST contract tests
-        env:
-          PYTHONPATH: ${{ github.workspace }}/studio
-          UNSLOTH_COMPILE_DISABLE: '1'
-        run: |
-          python -m pytest -v --tb=short \
-            tests/studio/test_mlx_training_worker_behaviors.py
-
-      - name: MLX CLI DDP tests
-        env:
-          PYTHONPATH: ${{ github.workspace }}/studio/backend
-          UNSLOTH_COMPILE_DISABLE: '1'
-        run: |
-          python -m pytest -v --tb=short \
-            unsloth_cli/tests/test_train_mlx_ddp_launch.py
 
       # These importorskip mlx, so they only execute here. Run from studio/backend for its conftest.
       - name: MLX inference backend tests

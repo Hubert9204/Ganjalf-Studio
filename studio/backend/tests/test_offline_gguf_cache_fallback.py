@@ -3208,36 +3208,6 @@ class TestGuardIsKeyedOnWhatIsRead:
         assert bad == [], f"guard keyed on the wrong target: {bad}"
 
 
-class TestTransformersOfflineDoesNotSilenceDatasets:
-    """TRANSFORMERS_OFFLINE=1 asks for cached MODEL files. Deriving HF_DATASETS_OFFLINE
-    from it fails an uncached hf_dataset for the whole job on a machine with egress."""
-
-    def _worker_block(self):
-        import pathlib
-
-        backend_root = pathlib.Path(__file__).resolve().parent.parent
-        src = (backend_root / "core" / "training" / "worker.py").read_text(encoding = "utf-8")
-        start = src.index("# Offline auto-detect:")
-        return src[start : start + 2200]
-
-    def test_datasets_offline_is_gated_on_the_network_verdict(self):
-        block = self._worker_block()
-        assert "if _network_offline:" in block
-        assert block.index("if _network_offline:") < block.index("HF_DATASETS_OFFLINE")
-
-    def test_env_requested_offline_does_not_set_network_offline(self):
-        block = self._worker_block()
-        assert "_offline = hf_env_offline()" in block
-        assert "_offline = _network_offline = hf_dns_dead()" in block
-        assert "_offline = _network_offline = hf_endpoint_unreachable(" in block
-
-    def test_hub_and_transformers_offline_are_still_set_either_way(self):
-        block = self._worker_block()
-        hub = block.index('os.environ["HF_HUB_OFFLINE"] = "1"')
-        gate = block.index("if _network_offline:")
-        assert hub < gate, "HF_HUB_OFFLINE must not be gated on the network verdict"
-
-
 class TestModelConfigPredicateHonoursTheWindow:
     """model_config._env_offline gates detect_audio_type's raw requests.get, which the
     patched hub constant does not cover. During hf_environment_restored_for_spawn the env

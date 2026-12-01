@@ -668,49 +668,6 @@ def test_route_cancel_runs_off_the_event_loop(weights, monkeypatch):
     assert loops == [None]
 
 
-def test_training_teardown_releases_an_idle_restyle_server(weights, monkeypatch):
-    from routes import training
-
-    stopped = []
-
-    class _Server(_FakeServer):
-        def stop(self):
-            stopped.append(True)
-
-    runner = vr.RestyleRunner(server_factory = lambda _model: _Server(b"AVI"))
-    runner._ensure_server(vr.model_files())
-    monkeypatch.setattr(vr, "runner", runner)
-    training._free_restyle_for_training()
-    assert stopped == [True] and runner._server is None
-
-
-def test_training_teardown_refuses_while_a_restyle_runs(weights, monkeypatch):
-    from routes import training
-    from routes.training_vram import ManagedEngineStillRunning
-
-    runner = vr.RestyleRunner(server_factory = lambda _model: _FakeServer(b"AVI"))
-    server = runner._ensure_server(vr.model_files())
-    runner.start(prompt = "x", frames = _frames(5))
-    monkeypatch.setattr(vr, "runner", runner)
-    with pytest.raises(ManagedEngineStillRunning):
-        training._free_restyle_for_training()
-    assert runner._server is server
-
-
-def test_diffusion_training_teardown_includes_the_restyle_server(monkeypatch):
-    from routes import training
-
-    class _Called(Exception):
-        pass
-
-    def called():
-        raise _Called
-
-    monkeypatch.setattr(training, "_free_restyle_for_training", called)
-    with pytest.raises(_Called):
-        training._free_gpu_for_diffusion_training()
-
-
 def test_fit_frame_never_resamples_past_the_output(monkeypatch):
     real = Image.Image.resize
     sizes = []
@@ -745,24 +702,6 @@ def test_start_refuses_a_fenced_account(weights):
     runner.start(prompt = "x", frames = _frames(5), owner = "alice")
 
 
-def test_route_refuses_a_restyle_beside_training(weights, monkeypatch):
-    import core.training as training_pkg
-
-    runner = vr.RestyleRunner(server_factory = lambda _model: _FakeServer(b"AVI"))
-    client = _route_client(monkeypatch, runner)
-    monkeypatch.setattr(vr, "frames_from_video", lambda data: _frames(5))
-
-    class _Training:
-        def is_training_active(self):
-            return True
-
-    monkeypatch.setattr(training_pkg, "get_training_backend", lambda: _Training())
-    files = [("video", ("a.mp4", b"x", "video/mp4"))]
-    res = client.post("/api/inference/video/restyle", data = {"prompt": "x"}, files = files)
-    assert res.status_code == 409 and "training" in res.json()["detail"]
-    assert not runner.progress().get("active")
-
-
 def test_a_concat_playlist_upload_cannot_read_local_files(tmp_path, monkeypatch):
     (tmp_path / "secret.mp4").write_bytes(_clip(30, 10))
     monkeypatch.chdir(tmp_path)
@@ -770,27 +709,6 @@ def test_a_concat_playlist_upload_cannot_read_local_files(tmp_path, monkeypatch)
     with pytest.raises(vr.RestyleError):
         vr.frames_from_video(playlist)
     assert vr.video_seconds(playlist) is None
-
-
-def test_route_maps_a_diffusion_training_admission_refusal_to_409(weights, monkeypatch):
-    import contextlib
-
-    from core.training.diffusion_training_service import TrainingActiveError
-    from routes import inference
-
-    runner = vr.RestyleRunner(server_factory = lambda _model: _FakeServer(b"AVI"))
-    client = _route_client(monkeypatch, runner)
-    monkeypatch.setattr(vr, "frames_from_video", lambda data: _frames(5))
-
-    @contextlib.contextmanager
-    def refused():
-        raise TrainingActiveError("A diffusion training run holds the GPU.")
-        yield
-
-    monkeypatch.setattr(inference, "_diffusion_training_admission", refused)
-    files = [("video", ("a.mp4", b"x", "video/mp4"))]
-    res = client.post("/api/inference/video/restyle", data = {"prompt": "x"}, files = files)
-    assert res.status_code == 409 and not runner.progress().get("active")
 
 
 def test_frames_from_video_holds_the_last_frame_of_a_slow_source():
@@ -1197,17 +1115,6 @@ def test_progress_reports_a_pending_start_to_its_account(weights):
     runner.reserve("alice")
     assert runner.progress("alice")["pending"] is True
     assert runner.progress("bob")["pending"] is False
-
-
-def test_frames_from_video_applies_the_display_rotation(monkeypatch):
-    import core.training.diffusion_h3_clips as clips
-
-    sizes = []
-    real = vr.fit_frame
-    monkeypatch.setattr(clips, "display_rotation_degrees", lambda frame, stream: 90)
-    monkeypatch.setattr(vr, "fit_frame", lambda image: sizes.append(image.size) or real(image))
-    vr.frames_from_video(_clip(30, 3))
-    assert sizes and all(size == (48, 64) for size in sizes)  # coded 64x48, displayed portrait
 
 
 def test_a_failed_start_leaves_the_previous_owner_and_job(weights, monkeypatch):

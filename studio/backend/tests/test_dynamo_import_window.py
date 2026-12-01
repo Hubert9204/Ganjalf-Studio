@@ -208,20 +208,6 @@ def test_the_pipeline_class_probe_closes_the_window_itself():
     assert guard < min(imports), "the guard runs after the import it is supposed to precede"
 
 
-def test_every_request_thread_entry_point_reaches_that_probe():
-    """Pins the three callers the guard is there for, so a path that stops routing through
-    assert_pipeline_class_available and imports diffusers directly fails here."""
-    for rel, caller in (
-        ("core/inference/diffusion.py", "image validation"),
-        ("core/inference/video.py", "video validation"),
-        ("core/training/diffusion_train_common.py", "training preflight"),
-    ):
-        src = (_BACKEND / rel).read_text(encoding = "utf-8")
-        assert (
-            "assert_pipeline_class_available(" in src
-        ), f"{caller} ({rel}) no longer routes through the guarded probe; it needs its own guard"
-
-
 def test_load_failure_is_logged_with_a_traceback():
     """The client only ever receives str(exc), so without exc_info here a one-line failure
     cannot be attributed to any call site. Both issues stalled for exactly this reason."""
@@ -336,24 +322,3 @@ def _load_pipeline_failure_handler():
             if "hub_access_message" in seg and "redact_native_paths" not in seg:
                 return node
     raise AssertionError("could not find the load failure handler")
-
-
-def test_trainer_reads_dynamo_config_defensively():
-    """A bare ``torch._dynamo.config`` at module scope triggers the lazy import and can bind a
-    half-built module, raising at import time where nothing handles it."""
-    # AST, not substring: the explanatory prose contains the wrong form itself
-    tree = ast.parse((_BACKEND / "core/training/trainer.py").read_text(encoding = "utf-8"))
-    bare = [
-        node
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Attribute)
-        and node.attr == "config"
-        and isinstance(node.value, ast.Attribute)
-        and node.value.attr == "_dynamo"
-        and isinstance(node.value.value, ast.Name)
-        and node.value.value.id == "torch"
-    ]
-    assert not bare, (
-        f"trainer.py reads torch._dynamo.config directly at line(s) "
-        f"{[n.lineno for n in bare]}; use the getattr form"
-    )

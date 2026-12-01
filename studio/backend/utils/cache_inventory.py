@@ -1401,20 +1401,8 @@ _WORKER_SENSITIVE_KEYS = frozenset({"hf_hub", "hf_xet", "hf_datasets"})
 
 
 def _any_training_active() -> bool:
-    active = False
-    try:
-        from core.training import get_training_backend
-        active = bool(get_training_backend().is_training_active())
-    except Exception as exc:  # noqa: BLE001 - a broken import must not block a purge
-        logger.debug(f"Could not read the training state: {exc}")
-    if active:
-        return True
-    try:
-        from core.training.diffusion_training_service import get_diffusion_training_service
-        return bool(get_diffusion_training_service().is_active())
-    except Exception as exc:  # noqa: BLE001
-        logger.debug(f"Could not read the diffusion training state: {exc}")
-        return False
+    """Ganjalf has no training runs that a cache purge could break."""
+    return False
 
 
 def _uv_symlink_refusal() -> Optional[str]:

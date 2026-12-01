@@ -42,7 +42,6 @@ from hub.utils.hf_tokens import (
 from hub.utils.inventory_scan import token_fingerprint
 from routes import models as models_routes
 from routes import settings as settings_routes
-from routes.data_recipe import seed as seed_routes
 from utils import transformers_version
 from utils.models.model_config import _token_fingerprint as capability_fingerprint
 from utils.transformers_version import _token_cache_key
@@ -757,46 +756,6 @@ def test_gguf_variants_token_precedence_survives_the_conversion(header, query, e
         assert resolved == expected
 
 
-def test_seed_inspection_derives_its_policy_from_the_caller(monkeypatch):
-    """A UI session on an ambient-token install keeps gated seed inspection."""
-    seen = {}
-
-    def _fake_list(*, dataset_name, token):
-        seen["token"] = token
-        return []
-
-    monkeypatch.setattr(seed_routes, "_list_hf_repo_files", _fake_list)
-
-    for via_api_key in (True, False):
-        _router_client(seed_routes.router, "/api/data-recipe", via_api_key = via_api_key).post(
-            "/api/data-recipe/seed/inspect",
-            json = {"dataset_name": "org/private-seed"},
-            headers = {"Authorization": "Bearer token"},
-        )
-        assert seen["token"] is (
-            False if via_api_key else None
-        ), "hardcoding allow_ambient_token=False takes the fallback away from the UI too"
-
-
-def test_an_explicit_seed_token_wins_for_either_caller(monkeypatch):
-    seen = {}
-    _counting_probe(monkeypatch, True)
-    monkeypatch.setattr(
-        seed_routes,
-        "_list_hf_repo_files",
-        lambda *, dataset_name, token: seen.update(token = token) or [],
-    )
-    monkeypatch.setattr(seed_routes, "load_dataset", lambda **_k: iter([]), raising = False)
-
-    for via_api_key in (True, False):
-        _router_client(seed_routes.router, "/api/data-recipe", via_api_key = via_api_key).post(
-            "/api/data-recipe/seed/inspect",
-            json = {"dataset_name": "org/private-seed", "hf_token": "  caller-token  "},
-            headers = {"Authorization": "Bearer token"},
-        )
-        assert seen["token"] == "caller-token"
-
-
 @pytest.mark.parametrize(
     "hf_token, allow_ambient, expected",
     [
@@ -1222,38 +1181,6 @@ def test_the_scan_route_derives_its_caller_rather_than_trusting_an_absent_body_t
     ), "the body token reaches the cache-backed scan target unresolved"
 
 
-@pytest.mark.parametrize(
-    "reason, hf_token, offline",
-    [
-        # Offline, `datasets` serves cached streaming loads without an auth check.
-        ("the anonymous caller, offline", None, True),
-        ("an unverified token, online", "hf_dummy", False),
-    ],
-)
-def test_a_seed_preview_off_the_cache_is_refused(monkeypatch, reason, hf_token, offline):
-    _counting_probe(monkeypatch, False)
-    monkeypatch.setattr("utils.utils.hf_env_offline", lambda: offline)
-    monkeypatch.setattr(dataset_cache, "dataset_cache_can_answer", lambda *_a, **_k: True)
-
-    def _never(*_a, **_k):
-        raise AssertionError(f"{reason} reached the dataset load")
-
-    monkeypatch.setattr(seed_routes, "_list_hf_repo_files", _never)
-
-    payload = SimpleNamespace(
-        dataset_name = "org/private",
-        split = None,
-        subset = None,
-        hf_token = hf_token,
-        preview_size = 5,
-    )
-
-    with pytest.raises(fastapi.HTTPException) as excinfo:
-        asyncio.run(seed_routes.inspect_seed_dataset(payload, allow_ambient_token = False))
-
-    assert excinfo.value.status_code == 404
-
-
 @pytest.mark.parametrize("hf_token", [None, "hf_tok", False])
 def test_the_lora_resolver_does_not_launder_the_sentinel(monkeypatch, hf_token):
     """`hf_token if hf_token else None` turned the sentinel back into ambient access."""
@@ -1580,41 +1507,6 @@ def test_the_remote_code_scan_refuses_a_cached_repo_it_cannot_authorize(monkeypa
     with pytest.raises(fastapi.HTTPException) as excinfo:
         asyncio.run(_call())
     assert excinfo.value.status_code == 404
-
-
-def test_the_legacy_body_token_keeps_its_caller_class():
-    """The legacy body token must get the same caller class as the header, since it is one credential."""
-    from routes import datasets as datasets_routes
-
-    app = FastAPI()
-    app.include_router(datasets_routes.router, prefix = "/api/datasets")
-    app.dependency_overrides[get_current_subject] = lambda: "tester"
-    app.dependency_overrides[authenticated_via_api_key] = lambda: False
-
-    seen = {}
-
-    def _capture(
-        request,
-        hf_token = None,
-        **_k,
-    ):
-        seen["token"] = hf_token
-        raise HTTPException(status_code = 418, detail = "captured")
-
-    original = datasets_routes.formatting.check_format_response
-    datasets_routes.formatting.check_format_response = _capture
-    try:
-        with TestClient(app) as client:
-            client.post(
-                "/api/datasets/check-format",
-                json = {"dataset_name": "acme/private-secrets", "hf_token": "hf_saved"},
-            )
-    finally:
-        datasets_routes.formatting.check_format_response = original
-
-    assert isinstance(
-        seen.get("token"), hf_tokens.AmbientAuthorizedToken
-    ), "a UI session's body token was demoted to an API key"
 
 
 def test_the_same_token_from_two_caller_classes_takes_two_cache_identities():

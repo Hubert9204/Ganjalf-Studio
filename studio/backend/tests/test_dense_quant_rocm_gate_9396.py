@@ -283,65 +283,6 @@ def _stub_train_torch(
 _TORCHAO_TRAIN_MODES = ("int8", "fp8", "mxfp8")
 
 
-def test_info_stops_advertising_the_torchao_train_modes_on_rocm(monkeypatch):
-    """The Train tab gates its selector on this list, so it is what users are offered."""
-    import core.training.diffusion_train_common as tc
-
-    _stub_train_torch(monkeypatch, hip = "7.1.25424", version_str = "2.10.0+rocm7.1")
-    modes, recommended = tc.train_precision_modes()
-    assert [m for m in modes if m in _TORCHAO_TRAIN_MODES] == []
-    assert "bf16" in modes and "nf4" in modes and recommended == "auto"
-
-
-def test_info_still_advertises_them_on_cuda(monkeypatch):
-    """Regression guard: (11, 5) is a gfx version on ROCm but a real SM level on NVIDIA."""
-    import core.training.diffusion_train_common as tc
-
-    _stub_train_torch(monkeypatch, hip = None, version_str = "2.10.0+cu128", cc = (10, 0))
-    modes, _ = tc.train_precision_modes()
-    assert all(m in modes for m in _TORCHAO_TRAIN_MODES)
-
-
-@pytest.mark.parametrize("mode", _TORCHAO_TRAIN_MODES)
-def test_the_pre_eviction_guard_refuses_torchao_train_modes_on_rocm(monkeypatch, mode):
-    """Refused BEFORE the resident model is evicted, like every other doomed precision."""
-    import core.training.diffusion_train_common as tc
-
-    _stub_train_torch(monkeypatch, hip = "7.1.25424", version_str = "2.10.0+rocm7.1")
-    monkeypatch.setattr(tc, "bf16_unsupported_reason", lambda *a, **k: None, raising = False)
-    reason = tc.training_precision_preflight_error("z-image", mode)
-    assert reason is not None and "ROCm/AMD GPU" in reason
-
-
-@pytest.mark.parametrize("mode", _TORCHAO_TRAIN_MODES)
-def test_the_child_refuses_the_same_torchao_train_modes_on_rocm(monkeypatch, mode):
-    """The child re-check mirrors the parent guard, so a direct client fails the same way."""
-    import core.training.diffusion_dit_trainer as dit
-
-    _stub_train_torch(monkeypatch, hip = "7.1.25424", version_str = "2.10.0+rocm7.1")
-    cfg = types.SimpleNamespace(base_precision = mode, base_model = "unsloth/Z-Image")
-    with pytest.raises(ValueError, match = "ROCm/AMD GPU"):
-        dit._resolve_base_precision(cfg, types.SimpleNamespace(dense_bf16_gb = 12.0), "cuda")
-
-
-def test_auto_never_resolves_to_int8_on_rocm(monkeypatch):
-    """auto is the mode /info recommends, so it is the one users actually land on."""
-    import core.training.diffusion_dit_trainer as dit
-
-    # The resolver passes has_fp8=False on ROCm: (11, 5) is a gfx version there, not an sm89+ NVIDIA card.
-    assert dit._pick_auto_precision(False, "cuda", 13.8, 12.0, (11, 5), False, True) == "int8"
-    assert dit._pick_auto_precision(False, "cuda", 13.8, 12.0, (11, 5), False, False) == "nf4"
-
-    _stub_train_torch(monkeypatch, hip = "7.1.25424", version_str = "2.10.0+rocm7.1")
-    monkeypatch.setattr(dit, "repo_is_prequantized", lambda repo: False)
-    monkeypatch.setattr(dit, "trusted_mem_get_info", lambda: (13.8e9, 16e9), raising = False)
-    cfg = types.SimpleNamespace(
-        base_precision = "auto", base_model = "unsloth/Z-Image", mixed_precision = "bf16"
-    )
-    resolved = dit._resolve_base_precision(cfg, types.SimpleNamespace(dense_bf16_gb = 12.0), "cuda")
-    assert resolved not in ("int8", "fp8")
-
-
 def test_the_explicit_decline_text_is_the_helper_not_a_copy_of_its_fallback():
     """The pinned decline must reuse dense_transformer_unsupported_reason, not copy its fallback text."""
     from pathlib import Path

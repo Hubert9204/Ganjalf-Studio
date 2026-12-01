@@ -123,7 +123,10 @@ def frames_from_video(
     import av
     from PIL import Image
 
-    from core.training.diffusion_h3_clips import apply_display_rotation, display_rotation_degrees
+    from core.inference.video_display_rotation import (
+        apply_display_rotation,
+        display_rotation_degrees,
+    )
 
     out: list[Any] = []
     try:

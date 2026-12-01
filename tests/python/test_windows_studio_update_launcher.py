@@ -175,7 +175,7 @@ import sys
 sys.argv = [{entry!r}, "studio", {command!r}]
 from unsloth_cli import app
 assert "pydantic_core" not in sys.modules
-assert "unsloth_cli.commands.train" not in sys.modules
+assert "unsloth_cli.commands.inference" not in sys.modules
 """
     result = subprocess.run(
         [sys.executable, "-c", code],

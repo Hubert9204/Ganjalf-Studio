@@ -15,7 +15,7 @@ from fastapi import HTTPException
 from auth import policy
 from core.inference import diffusion, diffusion_device, diffusion_engine_router, video
 from core.inference import diffusion_compat, diffusion_local_files
-from core.training import account_jobs as jobs
+from core import account_jobs as jobs
 from hub.services.models import account_access as access
 from models.inference import DiffusionLoadRequest
 from routes import accounts, inference

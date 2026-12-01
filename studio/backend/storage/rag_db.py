@@ -545,7 +545,7 @@ def _account_retired() -> bool:
 
     if is_owner_context():
         return False
-    from core.training.account_jobs import account_is_retired
+    from core.account_jobs import account_is_retired
 
     return account_is_retired()
 

@@ -10,7 +10,7 @@ import pytest
 from core.inference import external_provider, providers
 from storage import studio_db
 from utils import managed_provider_url_settings as setting
-from utils.account_context import OWNER, AccountContext, bind_account, reset_account
+from utils.account_context import AccountContext, bind_account, reset_account
 
 ALICE = AccountContext("a" * 32, "alice")
 
@@ -146,84 +146,6 @@ def test_the_route_reports_the_environment_lock(monkeypatch, settings_client):
     assert body["locked_by_environment"] is True
 
 
-def test_the_recipe_endpoint_check_stands_down_with_the_setting_on(monkeypatch, as_alice):
-    from core.data_recipe import service
-
-    _allow(monkeypatch, False)
-    with pytest.raises(Exception) as refusal:
-        service._require_public_provider_endpoint("http://192.168.1.50:8000/v1")
-    assert "Settings > Accounts" in str(getattr(refusal.value, "detail", refusal.value))
-
-    _allow(monkeypatch, True)
-    service._require_public_provider_endpoint("http://192.168.1.50:8000/v1")
-
-
-@pytest.mark.parametrize(
-    "url", ["http://169.254.169.254/latest/meta-data/", "http://2852039166/v1"]
-)
-def test_the_recipe_endpoint_check_still_refuses_metadata_with_the_setting_on(
-    monkeypatch, as_alice, url
-):
-    """The recipe path has no validator behind it, so what it waves through is dialled."""
-    from core.data_recipe import service
-
-    _allow(monkeypatch, True)
-    with pytest.raises(Exception) as refusal:
-        service._require_public_provider_endpoint(url)
-    assert "metadata" in str(getattr(refusal.value, "detail", refusal.value)).lower()
-
-
-def test_the_recipe_egress_guard_narrows_rather_than_standing_down(monkeypatch, as_alice):
-    """With the setting on the guard stays installed and keeps refusing the metadata service."""
-    import socket
-
-    from core.data_recipe import service
-
-    original = socket.getaddrinfo
-    monkeypatch.setattr(socket, "getaddrinfo", original)
-    _allow(monkeypatch, True)
-    try:
-        service.install_public_egress_guard()
-        guarded = socket.getaddrinfo
-        assert guarded is not original
-
-        monkeypatch.setattr(
-            service.socket if hasattr(service, "socket") else socket,
-            "getaddrinfo",
-            guarded,
-            raising = False,
-        )
-        assert guarded("192.168.1.50", 8000, type = socket.SOCK_STREAM)
-        with pytest.raises(socket.gaierror) as refusal:
-            guarded("169.254.169.254", 80, type = socket.SOCK_STREAM)
-        assert "metadata" in str(refusal.value).lower()
-    finally:
-        socket.getaddrinfo = original
-
-
-def test_the_recipe_guard_follows_a_later_flip(monkeypatch, as_alice):
-    """A worker outlives the switch it started under, so the guard asks per lookup."""
-    import socket
-
-    from core.data_recipe import service
-
-    original = socket.getaddrinfo
-    monkeypatch.setattr(socket, "getaddrinfo", original)
-    # Use the real store: the guard closed over the imported function, so rebinding proves nothing.
-    setting.set_managed_private_provider_urls_allowed(True)
-    try:
-        service.install_public_egress_guard()
-        guarded = socket.getaddrinfo
-        assert guarded("192.168.1.50", 8000, type = socket.SOCK_STREAM)
-
-        setting.set_managed_private_provider_urls_allowed(False)
-        with pytest.raises(socket.gaierror) as refusal:
-            guarded("192.168.1.50", 8000, type = socket.SOCK_STREAM)
-        assert "public-network" in str(refusal.value)
-    finally:
-        socket.getaddrinfo = original
-
-
 @pytest.mark.parametrize("url", PRIVATE_URLS)
 def test_the_refusal_stops_naming_the_switch_when_the_environment_holds_it(
     monkeypatch, as_alice, url
@@ -239,19 +161,6 @@ def test_the_refusal_stops_naming_the_switch_when_the_environment_holds_it(
     with pytest.raises(ValueError) as refusal:
         providers.validate_provider_base_url(url)
     assert "Settings > Accounts" in str(refusal.value)
-
-
-@pytest.mark.parametrize("url", ["ftp://192.168.1.50/model", "file:///etc/passwd"])
-def test_the_recipe_endpoint_check_still_requires_http_with_the_setting_on(
-    monkeypatch, as_alice, url
-):
-    """The switch lifts HTTPS-only and public-only, not http(s)-only."""
-    from core.data_recipe import service
-
-    _allow(monkeypatch, True)
-    with pytest.raises(Exception) as refusal:
-        service._require_public_provider_endpoint(url)
-    assert "http" in str(getattr(refusal.value, "detail", refusal.value)).lower()
 
 
 def test_a_link_local_provider_that_saves_can_also_be_dialled(monkeypatch, as_alice):
@@ -280,39 +189,3 @@ def test_a_link_local_provider_that_saves_can_also_be_dialled(monkeypatch, as_al
 
 def _hf_seed(endpoint):
     return {"seed_config": {"source": {"seed_type": "hf", "path": "a/b", "endpoint": endpoint}}}
-
-
-@pytest.mark.parametrize("allowed", [False, True])
-@pytest.mark.parametrize("url", PRIVATE_URLS + METADATA_URLS + ["https://hub.example.com"])
-def test_a_managed_hf_seed_endpoint_must_be_this_servers(monkeypatch, as_alice, url, allowed):
-    # Validate reads the seed in the API process, outside the recipe worker's egress guard, and the
-    # HF client follows redirects, so even a public HTTPS endpoint could bounce to an internal one.
-    from routes.data_recipe.jobs import _resolve_seed_endpoint
-
-    _allow(monkeypatch, allowed)
-    with pytest.raises(Exception) as refusal:
-        _resolve_seed_endpoint(_hf_seed(url))
-    assert getattr(refusal.value, "status_code", None) == 403
-
-
-def test_hf_seed_endpoints_that_stay_allowed(monkeypatch, as_alice):
-    from routes.data_recipe.jobs import _resolve_seed_endpoint
-
-    _allow(monkeypatch, False)
-    monkeypatch.setenv("HF_ENDPOINT", "http://127.0.0.1:9700")
-    # Blank resolves to this server's own endpoint, and naming that endpoint is the same thing.
-    for typed in (None, "", "http://127.0.0.1:9700", "http://127.0.0.1:9700/"):
-        recipe = _hf_seed(typed)
-        _resolve_seed_endpoint(recipe)
-        assert recipe["seed_config"]["source"]["endpoint"] in (
-            "http://127.0.0.1:9700",
-            "http://127.0.0.1:9700/",
-        )
-    # The owner may name any endpoint, a private mirror included.
-    token = bind_account(OWNER)
-    try:
-        recipe = _hf_seed("http://192.168.1.50:8080")
-        _resolve_seed_endpoint(recipe)
-        assert recipe["seed_config"]["source"]["endpoint"] == "http://192.168.1.50:8080"
-    finally:
-        reset_account(token)

@@ -4,7 +4,7 @@
 """RAG callers stop opening an account's storage once retirement starts."""
 
 from storage import rag_db as _db
-from core.training.account_jobs import account_is_retired
+from core.account_jobs import account_is_retired
 
 
 def _require_live_account():

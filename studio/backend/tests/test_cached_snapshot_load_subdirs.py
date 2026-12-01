@@ -7,7 +7,7 @@ import json
 
 import pytest
 
-from core.training import training as training_mod
+from utils.models import model_snapshot as training_mod
 
 
 _REPO = "unsloth/Spark-TTS-0.5B"
