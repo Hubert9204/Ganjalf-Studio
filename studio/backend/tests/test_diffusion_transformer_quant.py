@@ -1377,28 +1377,6 @@ def test_apply_zero_row_guard_is_inert_without_a_guard_list(monkeypatch):
         apply_zero_row_guard(object(), TQ_NVFP4, "hunyuanvideo-1.5")
 
 
-def test_the_training_deny_is_a_superset_of_the_inference_deny():
-    # Anything inference refuses, training must refuse too; never the other way round.
-    from core.inference.diffusion_transformer_quant import (
-        _FAMILY_SCHEME_DENY,
-        TQ_SCHEMES,
-        _family_denied,
-        _family_train_denied,
-    )
-
-    families = set(_FAMILY_SCHEME_DENY) | {"qwen-image", "qwen-image-edit", "z-image", "sdxl", ""}
-    for fam in families:
-        for scheme in TQ_SCHEMES:
-            if _family_denied(fam, scheme):
-                assert _family_train_denied(fam, scheme), (fam, scheme)
-
-    # qwen-image fp8 renders but is not cleared for training.
-    for fam in ("qwen-image", "qwen-image-edit"):
-        assert not _family_denied(fam, TQ_FP8)
-        assert _family_train_denied(fam, TQ_FP8)
-        assert not _family_train_denied(fam, TQ_INT8)
-
-
 def test_auto_scheme_candidates_lists_the_whole_ladder_not_just_the_winner(monkeypatch):
     # If the winner has no prequant and cannot fit dense, the loader needs the next rung, not GGUF.
     from core.inference.diffusion_transformer_quant import auto_scheme_candidates
@@ -2299,18 +2277,6 @@ def test_the_refusal_message_names_the_missing_gate_record(monkeypatch, tmp_path
     message = tq.explain_unusable_scheme("qwen-image", TQ_NVFP4, _QWEN_BASE)
     assert "nvfp4_gate_record.json" in message and _QWEN_BASE in message
     assert "measured accuracy gate" in tq.explain_unusable_scheme("qwen-image", TQ_MXFP8)
-
-
-def test_training_is_denied_nvfp4_for_every_family_gated_or_not(monkeypatch, tmp_path):
-    from core.inference.diffusion_families import supported_family_names
-
-    _gate(monkeypatch, tmp_path, _gate_row("z-image", _ZIMAGE_BASE, "zimg_rg76_v1"))
-    assert tq._family_denied("z-image", TQ_NVFP4, _ZIMAGE_BASE) is False
-    for family in (*supported_family_names(), "wan2.2-ti2v-5b", "minimax-h3", None, ""):
-        assert tq._family_train_denied(family, TQ_NVFP4) is True, family
-        assert tq._family_train_denied(family, TQ_NVFP4, _ZIMAGE_BASE) is True, family
-    assert tq._family_train_denied("z-image", TQ_INT8) is False
-    assert tq._family_train_denied("z-image", TQ_FP8) is False
 
 
 @pytest.mark.parametrize("has_prequant", [True, False])

@@ -1382,10 +1382,10 @@ def test_cli_guard_reads_the_invocation_not_the_hosts_argv():
     )
     try:
         CliRunner().invoke(unsloth_cli.app, ["studio", "--help"])
-        CliRunner().invoke(unsloth_cli.app, ["train", "--help"])
+        CliRunner().invoke(unsloth_cli.app, ["export", "--help"])
     finally:
         unsloth_cli._check_working_directory = original
-    assert seen == [["studio", "--help"], ["train", "--help"]]
+    assert seen == [["studio", "--help"], ["export", "--help"]]
 
 
 def test_cli_guard_pins_the_token_path_and_the_special_pythonpath_entries():

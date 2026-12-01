@@ -2213,7 +2213,7 @@ with sync_playwright() as p:
             return False
         return True
 
-    step("sidebar nav: New Chat -> Compare -> Search -> Recipes")
+    step("sidebar nav: New Chat -> Compare -> Search")
     click_nav("New Chat", r"/chat")
     shoot("11-new-chat")
     plus_btn = page.get_by_role("button", name = re.compile(r"Tools and attachments", re.I)).first
@@ -2260,8 +2260,6 @@ with sync_playwright() as p:
             expect(search_dialog).to_have_count(0, timeout = 10_000)
         except AssertionError:
             pass
-    click_nav("Recipes", r"/data-recipes")
-    shoot("14-recipes")
     page.goto(f"{BASE}/chat")
     composer.wait_for(state = "visible", timeout = 60_000)
 
@@ -2293,39 +2291,6 @@ with sync_playwright() as p:
         else:
             page.keyboard.press("Escape")
 
-    # 11b. Recipes tab.
-    step("Recipes tab: cards render + click first card")
-    page.goto(f"{BASE}/data-recipes")
-    # The recipe list is read from IndexedDB after the route renders.
-    wait_for_first(page.locator('[data-tour="recipes-new"]'), timeout_ms = 15_000)
-    try:
-        expect(page.locator("main").get_by_text("Loading recipes", exact = True)).to_have_count(
-            0, timeout = 15_000
-        )
-    except AssertionError:
-        pass
-    headings = page.locator("main h2, main h3, [data-recipe], a[href*='/data-recipes/']")
-    n_cards = headings.count()
-    info(f"Recipes route headings/cards: {n_cards}")
-    shoot("15b-recipes-cards")
-    if n_cards > 0:
-        try:
-            headings.first.scroll_into_view_if_needed()
-            list_url = page.url
-            headings.first.click()
-            # Wait for the recipe URL: the list page's <main> would satisfy a settle check too early.
-            try:
-                page.wait_for_url(
-                    lambda u: u != list_url and re.search(r"/data-recipes/[^/?#]+", u) is not None,
-                    timeout = 10_000,
-                )
-            except Exception:
-                info(f"WARN recipe card click did not open a recipe route; current: {page.url}")
-            wait_for_settled(page.locator("main"))
-            shoot("15c-recipes-first-card")
-            info("OK clicked first recipe card")
-        except Exception as exc:
-            info(f"WARN click first recipe failed: {exc!r}")
     page.goto(f"{BASE}/chat")
     composer = page.locator('textarea[aria-label="Message input"]')
     composer.wait_for(state = "visible", timeout = 60_000)

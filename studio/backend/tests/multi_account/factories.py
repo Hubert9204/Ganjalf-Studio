@@ -112,6 +112,21 @@ def seed_skill(account) -> dict[str, str]:
     return {"name": SKILL_NAME}
 
 
+SCAN_FOLDER_DIRNAME = "matrix-scan-folder"
+
+
+@seeder("scan-folder")
+def seed_scan_folder(account) -> dict[str, str]:
+    from storage.studio_db import add_scan_folder_with_status
+    def install() -> str:
+        folder = workspace_root() / SCAN_FOLDER_DIRNAME
+        folder.mkdir(parents = True, exist_ok = True)
+        row, _ = add_scan_folder_with_status(str(folder))
+        return str(row["id"])
+
+    return {"folder_id": run_as(account, install)}
+
+
 CORE_FACTORIES = {
     "routes.chat_history:GET:/threads/{thread_id}": Factory("chat", fragment = SENTINEL),
     "routes.chat_history:PATCH:/threads/{thread_id}": Factory(
@@ -177,6 +192,15 @@ CORE_FACTORIES = {
         absent = SENTINEL,
     ),
     "routes.skills:DELETE:/{name}": Factory("skill", success = 204, absent = SENTINEL),
+    "routes.models:DELETE:/scan-folders/{folder_id}": Factory(
+        "scan-folder",
+        owner = (200,),
+        wrong = (200,),
+        reason = (
+            "Removing a scan folder id is an idempotent delete in the caller's own studio.db, so a "
+            "foreign account is told ok without seeing or touching alice's row."
+        ),
+    ),
 }
 
 

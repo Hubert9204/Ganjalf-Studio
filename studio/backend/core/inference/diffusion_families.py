@@ -1693,11 +1693,6 @@ _FAMILIES: tuple[DiffusionFamily, ...] = (
 )
 
 
-def trainable_family_names() -> tuple[str, ...]:
-    """Names of families Unsloth can train a LoRA on, in registry order."""
-    return tuple(fam.name for fam in _FAMILIES if fam.trainable)
-
-
 # the family whose CFG uses a guidance_scale/guidance_schedule pair, named here so the two modules cannot drift
 IDEOGRAM4_FAMILY_NAME = "ideogram-4"
 

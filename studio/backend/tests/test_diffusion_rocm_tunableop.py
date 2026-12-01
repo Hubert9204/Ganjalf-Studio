@@ -407,51 +407,6 @@ def _write_table(
     return d / name
 
 
-def test_training_reads_the_shipped_table_never_tunes_and_release_restores(
-    fake, tmp_path, monkeypatch
-):
-    monkeypatch.delenv(rt.TUNABLEOP_ENV)
-    table = _write_table(tmp_path, fake)
-    assert rt.install_for_training()
-    assert fake.enabled and not fake.tuning
-    assert ("read", str(table)) in fake.calls
-    assert rt.is_active()
-    rt.release_training()
-    assert not fake.enabled and not rt.is_active()
-
-
-def test_training_without_a_matching_table_leaves_torch_alone(fake, monkeypatch):
-    monkeypatch.delenv(rt.TUNABLEOP_ENV)
-    assert not rt.install_for_training()
-    assert not fake.enabled and not rt.is_active()
-
-
-def test_training_release_keeps_a_pipe_claim(fake, tmp_path, monkeypatch):
-    monkeypatch.delenv(rt.TUNABLEOP_ENV)
-    _write_table(tmp_path, fake)
-    pipe = _pipe(fake)
-    assert rt.install_for_pipe(pipe)
-    assert rt.install_for_training()
-    rt.release_training()
-    assert rt.is_active() and fake.enabled  # the render pipe still owns the table
-    rt.release(pipe)
-    assert not rt.is_active() and not fake.enabled
-
-
-@pytest.mark.parametrize("why", ["kill", "user", "arch"])
-def test_training_declines(fake, tmp_path, monkeypatch, why):
-    monkeypatch.delenv(rt.TUNABLEOP_ENV)
-    _write_table(tmp_path, fake)
-    if why == "kill":
-        monkeypatch.setenv(rt.TUNABLEOP_ENV, "0")
-    elif why == "user":
-        monkeypatch.setenv("PYTORCH_TUNABLEOP_ENABLED", "1")
-    else:
-        monkeypatch.setattr(rt, "_arch", lambda device = None: "gfx1100")
-    assert not rt.install_for_training()
-    assert not fake.enabled
-
-
 def test_shipped_training_table_is_well_formed():
     from pathlib import Path
 
@@ -465,54 +420,6 @@ def test_shipped_training_table_is_well_formed():
     assert len(keys) == len(set(keys))
     assert ("GemmTunableOp_BFloat16_NT", "nt_16_3072_3840_ld_16_3072_16") in keys
     assert ("GemmTunableOp_BFloat16_NN", "nn_3072_3840_3072_ld_3072_3072_3072") in keys
-
-
-@pytest.mark.parametrize("var", ["HIPBLASLT_WORKSPACE_SIZE", "CUBLASLT_WORKSPACE_SIZE"])
-def test_a_user_workspace_cap_declines(fake, tmp_path, monkeypatch, var):
-    monkeypatch.delenv(rt.TUNABLEOP_ENV)
-    _write_table(tmp_path, fake)
-    monkeypatch.setenv(var, "0")
-    ok, why = rt.eligible()
-    assert not ok and var in why
-    assert not rt.install_for_training()
-    assert not rt.install_for_pipe(_pipe(fake))
-    assert not fake.enabled and not any(c[0] == "read" for c in fake.calls)
-
-
-def test_an_incompatible_table_leaves_every_setting_alone(fake, monkeypatch, tmp_path):
-    monkeypatch.delenv(rt.TUNABLEOP_ENV)
-    _table(tmp_path, (("PT_VERSION", "2.12.0"), ("GCN_ARCH_NAME", "gfx1151")))
-    before = fake.state()
-    assert not rt.install_for_pipe(_pipe(fake))
-    assert not rt.install_for_training()
-    assert fake.state() == before
-
-
-@pytest.mark.parametrize("who", ["pipe", "training"])
-def test_last_release_restores_every_setting(fake, tmp_path, monkeypatch, who):
-    monkeypatch.delenv(rt.TUNABLEOP_ENV)
-    _write_table(tmp_path, fake)
-    before = fake.state()
-    pipe = _pipe(fake)
-    assert rt.install_for_pipe(pipe) if who == "pipe" else rt.install_for_training()
-    assert fake.enabled and fake.iterations == rt.MAX_TUNING_ITERS and not fake.tuning
-    rt.release(pipe) if who == "pipe" else rt.release_training()
-    assert fake.state() == before and not rt.is_active()
-
-
-def test_training_skips_inference_only_tables(fake, tmp_path, monkeypatch):
-    monkeypatch.delenv(rt.TUNABLEOP_ENV)
-    table = _write_table(tmp_path, fake, name = "gfx1151_windows.csv")
-    before = fake.state()
-    assert not rt.install_for_training()
-    assert fake.state() == before and not any(c[0] == "read" for c in fake.calls)
-    pipe = _pipe(fake)
-    assert rt.install_for_pipe(pipe) and ("read", str(table)) in fake.calls
-    assert (
-        not rt.install_for_training()
-    )  # an inference-only table already active: no training claim
-    rt.release(pipe)
-    assert fake.state() == before and not rt.is_active()
 
 
 def test_only_the_linux_shipped_table_serves_training():

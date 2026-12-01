@@ -40,11 +40,11 @@ CASES: list[Case] = [
     ),
     Case(
         "C2",
-        "removing @xyflow/react breaks recipe-studio src imports "
-        "(no other declared dep pulls @xyflow/react)",
-        ["@xyflow/react"],
+        "removing recharts breaks the profile and chart src imports "
+        "(no other declared dep pulls recharts)",
+        ["recharts"],
         "FAIL",
-        ["@xyflow/react"],
+        ["recharts"],
     ),
     Case(
         "C3",
@@ -116,11 +116,11 @@ CASES: list[Case] = [
     ),
     Case(
         "C13",
-        "removing @huggingface/hub AND @xyflow/react together: both "
+        "removing @huggingface/hub AND recharts together: both "
         "are root-only deps with no other parents, so both should FAIL",
-        ["@huggingface/hub", "@xyflow/react"],
+        ["@huggingface/hub", "recharts"],
         "FAIL",
-        ["@huggingface/hub", "@xyflow/react"],
+        ["@huggingface/hub", "recharts"],
     ),
     Case(
         "C14",

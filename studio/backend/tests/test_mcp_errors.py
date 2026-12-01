@@ -9,7 +9,7 @@ import pytest
 from fastmcp.exceptions import ToolError
 
 from studio_mcp.caller import bind_caller
-from studio_mcp.errors import raise_for_payload, raise_for_route, raise_for_status_field, tool_error
+from studio_mcp.errors import raise_for_payload, raise_for_route, tool_error
 from studio_mcp.forward import ndjson_last
 from studio_mcp.profile import CHAT
 
@@ -199,16 +199,6 @@ def test_route_errors_become_scrubbed_tool_errors(resp, expected):
 def test_a_successful_body_parses(resp, expected):
     assert _route(resp) == expected
     assert raise_for_payload(None) is None
-
-
-def test_train_start_status_error_is_an_error():
-    payload = {"job_id": "", "status": "error", "message": f"Training is in progress {SENTINEL}"}
-    assert raise_for_route(_response(200, payload)) == payload
-    with pytest.raises(ToolError) as caught:
-        raise_for_status_field(payload)
-    assert str(caught.value).startswith("Training is in progress")
-    assert "mcp-sentinel" not in str(caught.value)
-    assert raise_for_status_field({"job_id": "j", "status": "queued"})["job_id"] == "j"
 
 
 def test_tool_guidance_survives_the_scrub():

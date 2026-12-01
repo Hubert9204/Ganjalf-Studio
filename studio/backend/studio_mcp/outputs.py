@@ -588,18 +588,6 @@ class ExportJobSummary(JobSummary):
     error: Optional[RouteText] = None
 
 
-class RecipeError(ToolOutput):
-    message: RouteText
-    path: Optional[RouteText] = None
-
-
-class RecipeResult(ToolOutput):
-    mode: RouteText
-    valid: Optional[bool] = None
-    errors: Optional[list[RecipeError]] = None
-    job_id: Optional[RouteText] = None
-
-
 class DownloadRef(ToolOutput):
     # What get_job(kind="download") and cancel(kind="model_download") take; None for a speech-to-text download.
     id: Optional[RouteText] = None

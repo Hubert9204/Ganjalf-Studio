@@ -772,49 +772,6 @@ def _rocm_contiguous_qkv_wanted(query: Any, key: Any, value: Any) -> bool:
         return False
 
 
-def _rocm_contiguous_qkv_floor() -> Optional[int]:
-    raw = os.environ.get(ROCM_CONTIGUOUS_QKV_TRAIN_ENV, "").strip().lower()
-    if raw in ("0", "false", "no", "off"):
-        return None
-    if raw.isdigit():
-        return int(raw)
-    return ROCM_CONTIGUOUS_QKV_TRAIN_MIN_TOKENS
-
-
-def install_rocm_contiguous_qkv_training() -> tuple[int, ...]:
-    """Training: q/k/v at or over the token floor reach SDPA contiguous on gfx1151 cards. Returns the card indices it
-    covers; () elsewhere (other GPUs, CPU, MPS, kill switch), leaving the native backend untouched."""
-    floor = _rocm_contiguous_qkv_floor()
-    if floor is None:
-        return ()
-    try:
-        import torch
-
-        from core.inference.rocm_bf16 import is_rocm_torch
-        from utils.hardware.hardware import _props_gfx_arch
-
-        if not is_rocm_torch(torch) or not torch.cuda.is_available():
-            return ()
-        cards = tuple(
-            i
-            for i in range(torch.cuda.device_count())
-            if _props_gfx_arch(torch.cuda.get_device_properties(i)) in ROCM_CONTIGUOUS_KV_ARCHES
-        )
-    except Exception:  # noqa: BLE001
-        return ()
-    if not cards or not _install_contiguous_native():
-        return ()
-    for i in cards:
-        _ROCM_CONTIGUOUS_QKV_TRAIN[i] = floor
-    return cards
-
-
-def uninstall_rocm_contiguous_qkv_training(cards: Any) -> None:
-    """Undo ``install_rocm_contiguous_qkv_training`` for in-process callers; the k/v inference gate is untouched."""
-    for i in cards or ():
-        _ROCM_CONTIGUOUS_QKV_TRAIN.pop(i, None)
-
-
 def select_attention_backend(
     target: Any,
     requested: Optional[str],

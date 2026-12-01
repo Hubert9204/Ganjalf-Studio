@@ -322,17 +322,6 @@ def test_the_dataset_format_check_installs_the_decoder():
     assert install < first_read, "the decoder must be installed before the first row is read"
 
 
-def test_the_audio_trainer_paths_install_the_decoder():
-    # Read source: importing the trainer drags in the torch/unsloth stack.
-    from pathlib import Path
-
-    source = (Path(__file__).resolve().parents[1] / "core" / "training" / "trainer.py").read_text(
-        encoding = "utf-8"
-    )
-    assert "ensure_audio_decoding()" in source
-    assert "if self._audio_type or self.is_audio_vlm:" in source
-
-
 def test_a_concurrent_first_install_captures_the_original_encode_once(
     monkeypatch, broken_torchcodec
 ):

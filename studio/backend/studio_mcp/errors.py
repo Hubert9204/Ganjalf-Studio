@@ -258,13 +258,6 @@ def raise_for_payload(payload: Any) -> Any:
     return payload
 
 
-def raise_for_status_field(payload: Any) -> Any:
-    """``/api/train/start`` refuses with a 200 and ``status: "error"``."""
-    if isinstance(payload, dict) and payload.get("status") == "error":
-        raise tool_error(_text(payload.get("message") or payload.get("error")))
-    return payload
-
-
 def raise_for_route(
     resp: httpx.Response,
     *,

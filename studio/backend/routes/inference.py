@@ -51405,11 +51405,6 @@ async def _openai_passthrough_non_streaming_upstream(
 # ──────────────────────────────────────────────────────────────────────────
 
 
-def _diffusion_training_active() -> bool:
-    """Ganjalf has no diffusion training."""
-    return False
-
-
 @contextmanager
 def _diffusion_training_admission():
     """Ganjalf has no diffusion training to admit a load against."""

@@ -244,15 +244,6 @@ async def _cancel_export(caller: Caller, job_id: Optional[str], save: bool) -> S
     return Stop(True, EXPORT_STOPPED, job_id)
 
 
-# Training phases by job status; any other phase means the run is still going.
-TRAINING_STATUS = {
-    "completed": "completed",
-    "error": "failed",
-    "stopped": "cancelled",
-    "idle": "idle",
-}
-
-
 def _load_status(job: loading.LoadJob) -> JobStatus:
     return JobStatus(
         kind = "load",

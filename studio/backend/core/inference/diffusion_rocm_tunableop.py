@@ -483,21 +483,5 @@ def release(pipe: Any) -> None:
 _TRAIN_OWNER = object()
 
 
-def install_for_training(device: Any = None, logger: Any = None) -> bool:
-    """Read-only (never tunes). gfx1151 FLUX.2-klein-4B LoRA: 8.34 -> 7.39 s/step with the 39 training shapes."""
-    ok, why = eligible(device)
-    if not ok:
-        return False
-    with _LOCK:
-        if not _activate(why, logger, training = True):
-            return False
-        _STATE["owners"].add(_TRAIN_OWNER)
-    return True
-
-
-def release_training() -> None:
-    _drop(_TRAIN_OWNER)
-
-
 def is_active() -> bool:
     return bool(_STATE["active"])

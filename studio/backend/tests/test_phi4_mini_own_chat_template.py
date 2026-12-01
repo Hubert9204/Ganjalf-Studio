@@ -5,7 +5,6 @@ import pytest
 from datasets import Dataset
 
 from utils.datasets import apply_chat_template_to_dataset
-from utils.datasets.completion_masking import lookup_manual_markers
 from utils.datasets.model_mappings import MODEL_TO_TEMPLATE_MAPPER
 
 _PHI4_MINI_TEMPLATE = (
@@ -47,7 +46,6 @@ def _tokenizer():
     ],
 )
 def test_phi4_mini_trains_on_its_own_chat_template(name):
-    assert lookup_manual_markers(name) == (None, None, None)
     tokenizer = _tokenizer()
     expected = tokenizer.apply_chat_template(_CONVERSATION, tokenize = False)
     result = apply_chat_template_to_dataset(

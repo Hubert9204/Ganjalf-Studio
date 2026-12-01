@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
-"""Unsloth extra-UI Playwright test: Compare tab, Recipes editor, /export, /studio, Settings tabs."""
+"""Extra-UI Playwright test: Compare tab, /export, the retired training routes, Settings tabs."""
 
 import json
 import os
@@ -475,39 +475,6 @@ with sync_playwright() as p:
     composer = page.locator('textarea[aria-label="Message input"]')
     composer.wait_for(state = "visible", timeout = 60_000)
 
-    # 2. Recipes editor.
-    step("Recipes editor: click first template + Preview dialog")
-    page.goto(f"{BASE}/data-recipes")
-    wait_for_first(page.locator('[data-tour="recipes-templates"] button'), timeout_ms = 15_000)
-    shoot("05-recipes-list")
-    templates = page.locator("main button").filter(has_not_text = re.compile(r"^(\+|Create)"))
-    n_templates = templates.count()
-    info(f"recipe templates visible: {n_templates}")
-    if n_templates == 0:
-        soft_fail("no recipe template cards found")
-    else:
-        try:
-            templates.first.scroll_into_view_if_needed()
-            templates.first.click()
-            # The first `main button` is the "New Recipe" trigger, which opens a menu.
-            wait_for_first(
-                page.locator(
-                    ".react-flow__renderer, .react-flow, [data-testid*='react-flow'], "
-                    "[role='dialog'], [role='menu']"
-                ),
-                timeout_ms = 15_000,
-            )
-            shoot("06-recipe-opened")
-            canvas = page.locator(
-                ".react-flow__renderer, .react-flow, [data-testid*='react-flow']"
-            ).first
-            if canvas.count() == 0:
-                info("(no React-Flow canvas; template may have opened a dialog)")
-            else:
-                info("OK React-Flow canvas mounted")
-        except Exception as exc:
-            soft_fail(f"recipe template click failed: {exc!r}")
-
     # 3. Export route.
     step(f"Export route ({'chat-only self-gated' if chat_only else 'form fields'})")
     page.goto(f"{BASE}/export")
@@ -550,36 +517,19 @@ with sync_playwright() as p:
                 "non-blocking for upload flow)"
             )
 
-    # 4. Unsloth training route.
-    step(f"Unsloth route ({'chat-only redirect' if chat_only else 'tabs + sections'})")
-    page.goto(f"{BASE}/studio")
-    if chat_only:
-        try:
-            page.wait_for_url(lambda u: "/studio" not in u, timeout = 15_000)
-        except Exception:
-            pass
-    else:
-        wait_for_first(page.locator('[data-tour="studio-params"]'), timeout_ms = 15_000)
-        wait_for_first(page.get_by_role("tab"), timeout_ms = 5_000)
-    shoot("08-studio")
-    if chat_only:
-        if "/studio" in page.url:
-            soft_fail(f"chat-only mode should redirect /studio -> /chat; url={page.url}")
+    # Ganjalf: training and Data Recipes are gone, so their routes never render their pages.
+    step("retired routes: /studio and /data-recipes render no training UI")
+    for retired in ("/studio", "/data-recipes"):
+        page.goto(f"{BASE}{retired}")
+        page.wait_for_load_state("domcontentloaded")
+        page.wait_for_timeout(1_500)
+        leftover = page.locator(
+            '[data-tour="studio-params"], [data-tour="recipes-templates"], [data-tour="recipes-new"]'
+        )
+        if leftover.count() > 0:
+            soft_fail(f"{retired} still renders the retired page")
         else:
-            info(f"OK chat-only redirected /studio -> {page.url}")
-    else:
-        for tab_name in ("Configure", "Current run", "History"):
-            tab = page.get_by_role("tab", name = re.compile(rf"^\s*{tab_name}\s*$", re.I)).first
-            if tab.count() == 0:
-                soft_fail(f"tab '{tab_name}' not found in /studio")
-            else:
-                info(f"OK tab '{tab_name}' visible")
-        for anchor in ("studio-model-picker", "studio-dataset", "studio-params"):
-            el = page.locator(f'[data-tour="{anchor}"]').first
-            if el.count() == 0:
-                soft_fail(f"[data-tour='{anchor}'] not found")
-            else:
-                info(f"OK [data-tour='{anchor}'] visible")
+            info(f"OK {retired} renders no retired page; url={page.url}")
 
     # 5. Settings dialog tabs.
     step("Settings dialog: cycle through tabs")

@@ -1804,17 +1804,11 @@ class Payload:
 
     # A tab whose router failed to import 404s on its backing endpoint.
     TAB_ENDPOINTS = (
-        # Not /jobs/current, which legitimately 404s when idle.
-        ("data_designer", "/api/data-recipe/seed/github/env-token"),
         ("image_creation", "/api/inference/images/status"),
         ("image_creation_gallery", "/api/inference/images/gallery"),
         ("video_creation", "/api/inference/video/status"),
         ("video_creation_gallery", "/api/inference/video/gallery"),
-        ("image_training", "/api/train/diffusion/status"),
-        ("image_training_runs", "/api/train/diffusion/runs"),
-        ("training", "/api/train/status"),
         ("models", "/api/models/local"),
-        ("datasets", "/api/datasets/local"),
     )
 
     def assert_tabs(self) -> bool:

@@ -77,9 +77,10 @@ def test_every_endpoint_resolves_to_a_route_that_exists():
     assert unresolved == [], f"these paths match no declared GET route: {unresolved}"
 
 
-def test_the_four_tabs_the_directive_names_are_all_covered():
+def test_the_media_tabs_are_all_covered():
+    # Ganjalf: Data Designer and image training are gone, so only the media tabs remain.
     names = {name for name, _ in _endpoints()}
-    for wanted in ("data_designer", "image_creation", "video_creation", "image_training"):
+    for wanted in ("image_creation", "video_creation"):
         assert any(n.startswith(wanted) for n in names), f"{wanted} is not covered"
 
 

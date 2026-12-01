@@ -2624,13 +2624,8 @@ def test_the_delete_switch_reaches_a_chat_moved_into_a_project():
         "a chat moved into a project still owns the sandbox it wrote before the move, "
         "so the switch must not be gated on project membership"
     )
-    # Pin the direction: negative checks alone passed the exact inversion `kind === "run"`.
-    assert re.search(r'kind\s*!==\s*"run"', body) or all(
-        f'"{kind}"' in body for kind in ("chat", "chats", "project", "projects")
-    ), (
-        "the body must either exclude run by negation or name every kind that keeps its sandbox; "
-        "as written it does neither, so it cannot say which targets reach the switch"
-    )
+    # Ganjalf: training runs are gone, so every delete target (chats, projects, clear all) has files.
+    assert re.search(r"return\s+target\s*!==\s*null\s*;", body), body
     assert not re.search(r'return\s+target\.kind\s*===\s*"run"\s*;', body), (
         "inverted: this returns the delete switch for training runs only, and hides it for "
         "every chat and project"

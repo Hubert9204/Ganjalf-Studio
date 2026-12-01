@@ -11,6 +11,17 @@ export default mergeConfig(base, {
   build: {
     emptyOutDir: true,
     outDir: path.resolve(__dirname, "../../.playwright-cli/long-thread-production"),
+    rolldownOptions: {
+      // A second entry shares the chat modules, so an import() that splits the app build can be
+      // merged here. The app build (vite.config.ts) still fails on it; this fixture only warns.
+      onLog(level, log, handler) {
+        if (log.code === "INEFFECTIVE_DYNAMIC_IMPORT") {
+          handler("warn", log);
+          return;
+        }
+        handler(level, log);
+      },
+    },
     rollupOptions: {
       // The app itself too: the gate's area matrix opens the real chat page from this build.
       input: {

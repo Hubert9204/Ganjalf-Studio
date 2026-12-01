@@ -191,16 +191,6 @@ def test_the_codegen_and_the_module_agree_on_the_attribute_name():
     ), "the codegen no longer reads the attribute the module writes"
 
 
-def test_studio_stamps_the_attribute_this_scan_reads():
-    """The producer and the consumer live in different packages; nothing but a
-    test ties the string they share together."""
-    studio = REPO_ROOT / "studio" / "backend" / "utils" / "datasets" / "online_tokenization.py"
-    if not studio.exists():
-        pytest.skip("studio backend not present in this checkout")
-    text = studio.read_text(encoding = "utf-8")
-    assert f'TRUNCATION_ATTESTATION_ATTR = "{rl._TRUNCATION_ATTESTATION_ATTR}"' in text
-
-
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__, "-q"]))
 

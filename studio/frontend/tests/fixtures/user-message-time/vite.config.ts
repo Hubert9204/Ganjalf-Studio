@@ -27,11 +27,6 @@ export default defineConfig({
     dedupe: ["react", "react-dom"],
     alias: {
       "@": path.resolve(sourceFrontend, "src"),
-      "@dagrejs/dagre": path.resolve(
-        frontendRoot,
-        "node_modules/@dagrejs/dagre/dist/dagre.cjs.js",
-      ),
     },
   },
-  optimizeDeps: { include: ["@dagrejs/dagre", "@dagrejs/graphlib"] },
 });

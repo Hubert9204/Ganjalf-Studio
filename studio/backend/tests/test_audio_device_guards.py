@@ -54,30 +54,6 @@ def test_a_chat_model_cannot_skip_the_guards_by_sending_audio_device():
     assert not ri._native_audio_cpu_load(_audio(audio_type = "whisper"), _request("cpu"))
 
 
-def test_a_cpu_audio_load_is_not_refused_while_training_runs(monkeypatch):
-    """Neither the 409 for unsized loads nor the training refusal applies to CPU weights."""
-    monkeypatch.setattr(ri, "_diffusion_training_active", lambda: True)
-
-    assert (
-        ri._guard_chat_load_against_training(
-            _audio(is_gguf = False),
-            types.SimpleNamespace(
-                audio_device = "cpu",
-                gpu_memory_mode = "auto",
-                gpu_layers = -1,
-                tensor_parallel = False,
-            ),
-            load_in_4bit = False,
-            placement = types.SimpleNamespace(
-                requested_gpu_ids = None,
-                gpu_ids_are_vulkan_ordinals = False,
-                diffusion_kind = None,
-            ),
-        )
-        is None
-    )
-
-
 def test_a_cpu_load_skips_the_vram_preflight_entirely(monkeypatch):
     """Sizing would refuse a full-GPU load, the case the option is for; the probe must not run."""
 

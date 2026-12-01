@@ -3924,7 +3924,6 @@ class TestLiveRegression:
         assert "cu1" in url or "cuda" in url.lower(), f"Expected CUDA URL, got: {url}"
 
 
-_WORKER_PATH = PACKAGE_ROOT / "studio" / "backend" / "core" / "training" / "worker.py"
 _EXPORT_WORKER_PATH = PACKAGE_ROOT / "studio" / "backend" / "core" / "export" / "worker.py"
 _TORCHAO_STUB_PATH = PACKAGE_ROOT / "studio" / "backend" / "core" / "_torchao_stub.py"
 _EMBEDDINGS_PATH = PACKAGE_ROOT / "studio" / "backend" / "core" / "rag" / "embeddings.py"
@@ -3934,71 +3933,10 @@ _WHEEL_UTILS_PATH = PACKAGE_ROOT / "studio" / "backend" / "utils" / "wheel_utils
 class TestWorkerRocmMambaSsm:
     """Verify worker.py Mamba/SSM install logic on ROCm."""
 
-    def test_probe_returns_hip_version_field(self):
-        """The wheel probe should include hip_version, and worker.py consumes it."""
-        assert "hip_version" in _WHEEL_UTILS_PATH.read_text(encoding = "utf-8")
-        assert "hip_version" in _WORKER_PATH.read_text(encoding = "utf-8")
-
     def test_probe_script_has_getattr_hip(self):
         """Probe script should use getattr for torch.version.hip (safe on CUDA)."""
         source = _WHEEL_UTILS_PATH.read_text(encoding = "utf-8")
         assert "getattr(torch.version, 'hip', None)" in source
-
-    def test_direct_wheel_url_returns_none_without_cuda_major(self, monkeypatch):
-        """direct_wheel_url should return None when cuda_major is empty (ROCm)."""
-        _worker_spec = importlib.util.spec_from_file_location("test_worker", _WORKER_PATH)
-        assert _worker_spec is not None and _worker_spec.loader is not None
-        worker_mod = importlib.util.module_from_spec(_worker_spec)
-
-        # Via monkeypatch so the fake 'utils' is undone for later tests.
-        loggers_mock = MagicMock()
-        loggers_mock.get_logger = MagicMock(return_value = MagicMock())
-        monkeypatch.setitem(sys.modules, "structlog", MagicMock())
-        monkeypatch.setitem(sys.modules, "loggers", loggers_mock)
-        monkeypatch.setitem(sys.modules, "utils", MagicMock())
-        monkeypatch.setitem(sys.modules, "utils.hardware", MagicMock())
-
-        try:
-            _worker_spec.loader.exec_module(worker_mod)
-        except Exception:
-            pytest.skip("Could not load worker module in test environment")
-
-        env_rocm = {
-            "python_tag": "cp312",
-            "torch_mm": "2.6",
-            "cuda_major": "",
-            "hip_version": "7.1.12345",
-            "cxx11abi": "TRUE",
-        }
-        result = worker_mod.direct_wheel_url(
-            filename_prefix = "causal_conv1d",
-            package_version = "1.6.1",
-            release_tag = "v1.6.1.post4",
-            release_base_url = "https://github.com/Dao-AILab/causal-conv1d/releases/download",
-            env = env_rocm,
-        )
-        assert result is None
-
-    def test_hipcc_check_exists_in_source(self):
-        """worker.py should check for hipcc before ROCm source builds."""
-        source = _WORKER_PATH.read_text(encoding = "utf-8")
-        assert "hipcc" in source
-
-    def test_rocm_source_build_status_message(self):
-        """worker.py should send a specific status for ROCm source compilation."""
-        source = _WORKER_PATH.read_text(encoding = "utf-8")
-        assert "Compiling" in source and "from source for ROCm" in source
-
-    def test_rocm_build_failure_message(self):
-        """worker.py should send a clear error on ROCm build failure."""
-        source = _WORKER_PATH.read_text(encoding = "utf-8")
-        assert "Failed to compile" in source and "for ROCm" in source
-
-    def test_timeout_on_install(self):
-        """worker.py should have a timeout on pip install subprocess."""
-        source = _WORKER_PATH.read_text(encoding = "utf-8")
-        assert "TimeoutExpired" in source
-        assert "timeout" in source
 
 
 class TestAmdGpuMonitoring:
@@ -5429,21 +5367,15 @@ class TestRuntimeBnbRocmSourceGuards:
     """Runtime entrypoints redetect managed defaults but keep caller overrides."""
 
     _MAIN_PATH = PACKAGE_ROOT / "studio" / "backend" / "main.py"
-    _TRAINING_WORKER_PATH = PACKAGE_ROOT / "studio" / "backend" / "core" / "training" / "worker.py"
 
     def test_main_gate_redetects_persisted_default(self):
         source = self._MAIN_PATH.read_text(encoding = "utf-8")
         assert 'os.environ.get("UNSLOTH_BNB_ROCM_VERSION_SOURCE") == "sitecustomize"' in source
         assert 'os.environ["UNSLOTH_BNB_ROCM_VERSION_SOURCE"] = "detected"' in source
 
-    def test_worker_gate_redetects_persisted_default(self):
-        source = self._TRAINING_WORKER_PATH.read_text(encoding = "utf-8")
-        assert 'os.environ.get("UNSLOTH_BNB_ROCM_VERSION_SOURCE") == "sitecustomize"' in source
-        assert 'os.environ["UNSLOTH_BNB_ROCM_VERSION_SOURCE"] = "detected"' in source
-
     def test_fallback_prefers_seeded_value_over_hardcoded_72(self):
         """A failed redetect must not downgrade a persisted suffix to '72'."""
-        for path in (self._MAIN_PATH, self._TRAINING_WORKER_PATH):
+        for path in (self._MAIN_PATH,):
             source = path.read_text(encoding = "utf-8")
             assert (
                 '_bnb_rocm_ver or os.environ.get("BNB_ROCM_VERSION") or "72"' in source
@@ -5455,12 +5387,6 @@ class TestRuntimeBnbRocmSourceGuards:
         source = self._MAIN_PATH.read_text(encoding = "utf-8")
         assert "if _found_rocm_bnb:" in source
         assert "_hip_env" not in source
-
-    def test_worker_requires_found_rocm_dll(self):
-        """No DLL found: the worker must not write any override or touch the
-        seeded marker (later import fixes must still see sitecustomize)."""
-        source = self._TRAINING_WORKER_PATH.read_text(encoding = "utf-8")
-        assert "if _found_rocm_bnb:" in source
 
 
 class TestDetectBnbRocmDllVer:
@@ -5862,32 +5788,6 @@ class TestAccelerateRepair:
 class TestWorkerWindowsRocmPatches:
     """Verify worker.py contains the required Windows ROCm runtime patches."""
 
-    def test_grouped_mm_dispatch_patch_present(self):
-        """worker.py must register a _grouped_mm CUDA dispatch override."""
-        source = _WORKER_PATH.read_text(encoding = "utf-8")
-        assert '_gm_lib.impl("_grouped_mm"' in source
-
-    def test_grouped_mm_patch_targets_cuda_dispatch_key(self):
-        """The dispatch override must target the CUDA key (not CompositeImplicitAutograd)."""
-        source = _WORKER_PATH.read_text(encoding = "utf-8")
-        assert '"_grouped_mm", _grouped_mm_safe_impl, "CUDA"' in source
-
-    def test_grouped_mm_lib_kept_alive(self):
-        """The Library object must be stored to prevent GC clearing the registration."""
-        source = _WORKER_PATH.read_text(encoding = "utf-8")
-        assert "_WINDOWS_ROCM_GROUPED_MM_LIB" in source
-
-    def test_grouped_mm_handles_offs_grouped_case(self):
-        """_grouped_mm fallback must handle the grouped (offs!=None) variant."""
-        source = _WORKER_PATH.read_text(encoding = "utf-8")
-        assert "offs_list" in source
-        assert "offs.tolist()" in source
-
-    def test_worker_calls_shared_torchao_stub(self):
-        """worker.py must invoke the shared torchao stub entrypoint."""
-        source = _WORKER_PATH.read_text(encoding = "utf-8")
-        assert "install_torchao_windows_rocm_stub()" in source
-
     def test_export_worker_calls_shared_torchao_stub(self):
         """export/worker.py loads real torchao when it can and otherwise the same shared stub."""
         source = _EXPORT_WORKER_PATH.read_text(encoding = "utf-8")
@@ -5919,68 +5819,6 @@ class TestWorkerWindowsRocmPatches:
         source = _TORCHAO_STUB_PATH.read_text(encoding = "utf-8")
         assert "torchao.dtypes" in source
         assert "torchao.quantization" in source
-
-    def test_torchdynamo_disabled_on_windows_rocm(self):
-        """worker.py should disable dynamo on Windows ROCm as belt-and-suspenders."""
-        source = _WORKER_PATH.read_text(encoding = "utf-8")
-        assert "TORCHDYNAMO_DISABLE" in source
-
-    def test_bnb_rocm_version_set_on_windows_rocm(self):
-        """worker.py must set BNB_ROCM_VERSION from the detected DLL suffix (BNB's auto-detect can mismatch)."""
-        source = _WORKER_PATH.read_text(encoding = "utf-8")
-        assert "BNB_ROCM_VERSION" in source
-        assert "_detect_bnb_rocm_dll_ver" in source or "libbitsandbytes_rocm" in source
-        # Falls back to the seeded value, never a blind "72".
-        assert '_bnb_rocm_ver or os.environ.get("BNB_ROCM_VERSION")' in source
-
-    def test_bnb_rocm_version_set_before_ml_imports(self):
-        """BNB_ROCM_VERSION must appear in section 1f, before section 2 ML imports."""
-        source = _WORKER_PATH.read_text(encoding = "utf-8")
-        idx_bnb = source.find("BNB_ROCM_VERSION")
-        # Use the entry-point section-2 marker (not the trainer helper's own "# ── 2.").
-        idx_sec2 = source.find("# ── 2. Now import ML libraries")
-        assert idx_bnb != -1, "BNB_ROCM_VERSION not found in worker.py"
-        assert idx_sec2 != -1, "'# ── 2. Now import ML libraries' marker not found in worker.py"
-        assert idx_bnb < idx_sec2, (
-            "BNB_ROCM_VERSION must be set before section 2 ML imports "
-            f"(found at {idx_bnb}, section 2 at {idx_sec2})"
-        )
-
-    def test_grouped_mm_patch_guarded_by_windows_and_hip_check(self):
-        """_grouped_mm patch must only apply on Windows + HIP torch."""
-        source = _WORKER_PATH.read_text(encoding = "utf-8")
-        assert 'sys.platform == "win32"' in source
-        assert '"version"' in source and '"hip"' in source
-
-    def test_hip_ver_at_least_helper_defined(self):
-        """_hip_ver_at_least helper must be defined inside the Windows ROCm block."""
-        source = _WORKER_PATH.read_text(encoding = "utf-8")
-        assert "def _hip_ver_at_least(major: int, minor: int)" in source
-
-    def test_grouped_mm_patch_gated_on_hip_lt_713(self):
-        """_grouped_mm patch must be skipped on HIP >= 7.13 (AMD fixed the bug in ROCm 7.13)."""
-        source = _WORKER_PATH.read_text(encoding = "utf-8")
-        assert "_hip_ver_at_least(7, 13)" in source
-        assert "if not _hip_ver_at_least(7, 13):" in source
-
-    def test_grouped_mm_hip_713_skip_message_present(self):
-        """worker.py must log a message when skipping the patch on HIP >= 7.13."""
-        source = _WORKER_PATH.read_text(encoding = "utf-8")
-        assert "HIP >= 7.13" in source
-        assert "7.13" in source
-
-    def test_grouped_mm_patch_else_branch_present(self):
-        """An else branch must follow the _hip_ver_at_least gate (skip path for 7.13+)."""
-        source = _WORKER_PATH.read_text(encoding = "utf-8")
-        gate_idx = source.find("if not _hip_ver_at_least(7, 13):")
-        assert gate_idx != -1, "Version gate not found in worker.py"
-        else_idx = source.find("else:", gate_idx)
-        assert else_idx != -1, "else: branch after _hip_ver_at_least gate not found"
-
-    def test_hip_ver_at_least_handles_amd_version_format(self):
-        """_hip_ver_at_least must split on '.' and compare only major.minor (handles '7.13.99004')."""
-        source = _WORKER_PATH.read_text(encoding = "utf-8")
-        assert 'split(".")[:2]' in source or ".split('.')[:2]" in source
 
 
 class TestRocmTorchPkgSpecs:
@@ -6885,7 +6723,7 @@ class TestServerStartupRocmFixes:
 
     # The venv hipInfo.exe is an unsigned uv launcher Smart App Control blocks; never put its dir on PATH.
 
-    @pytest.mark.parametrize("path_attr", ["_MAIN_PY_PATH", "_WORKER_PATH", "_STACK_PATH"])
+    @pytest.mark.parametrize("path_attr", ["_MAIN_PY_PATH", "_STACK_PATH"])
     def test_no_venv_scripts_prepended_to_path(self, path_attr):
         source = globals()[path_attr].read_text(encoding = "utf-8")
         assert "_scripts_dir + os.pathsep" not in source

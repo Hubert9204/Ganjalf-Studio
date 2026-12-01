@@ -739,20 +739,6 @@ def _nvfp4_gate_failure(family) -> Optional[str]:
         return None
 
 
-def _family_train_denied(
-    family,
-    scheme: str,
-    base_repo: Optional[str] = None,
-) -> bool:
-    """``_family_denied`` plus training-only denies (always a superset); nvfp4 is denied for every family."""
-    if scheme == TQ_NVFP4:
-        return True
-    key = str(family or "").strip().lower()
-    return _family_denied(family, scheme, base_repo) or scheme in _FAMILY_TRAIN_SCHEME_DENY.get(
-        key, ()
-    )
-
-
 def nvfp4_gated_base(family: Optional[str]) -> Optional[str]:
     """A base of ``family`` whose passing NVFP4 gate record lifts the family deny, or None. For a load whose base is
     not known yet (a GGUF pick resolves it from its card tag at load time), so a network-free check can judge the

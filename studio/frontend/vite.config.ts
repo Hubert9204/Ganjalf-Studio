@@ -74,7 +74,7 @@ export default defineConfig({
     // react-remove-scroll/UI is only imported by the aliased stand-in (src/lib/remove-scroll.tsx),
     // which the dev server's first scan does not see; found later, it forces a re-optimize and a
     // full reload that native Safari does not recover from.
-    include: ["@dagrejs/dagre", "@dagrejs/graphlib", "react-remove-scroll/UI"],
+    include: ["react-remove-scroll/UI"],
     rolldownOptions: { plugins: [assistantUiTapStandIn()] },
   },
   server: {
@@ -94,38 +94,11 @@ export default defineConfig({
         target: "http://127.0.0.1:8888",
         changeOrigin: true,
       },
-      "/seed/inspect": {
-        target: "http://127.0.0.1:8004",
-        changeOrigin: true,
-      },
-      "/seed/preview": {
-        target: "http://127.0.0.1:8004",
-        changeOrigin: true,
-      },
-      "/preview": {
-        target: "http://127.0.0.1:8004",
-        changeOrigin: true,
-      },
-      "/validate": {
-        target: "http://127.0.0.1:8004",
-        changeOrigin: true,
-      },
-      "/tools": {
-        target: "http://127.0.0.1:8004",
-        changeOrigin: true,
-      },
     },
   },
   resolve: {
     alias: [
       { find: "@", replacement: path.resolve(__dirname, "./src") },
-      {
-        find: "@dagrejs/dagre",
-        replacement: path.resolve(
-          __dirname,
-          "./node_modules/@dagrejs/dagre/dist/dagre.cjs.js",
-        ),
-      },
       // Radix's scroll lock without its document wheel / touch listeners, which restyle the
       // whole page in WebKit on every modal open and close (src/lib/remove-scroll.tsx).
       {
@@ -136,7 +109,7 @@ export default defineConfig({
   },
   build: {
     commonjsOptions: {
-      include: [/node_modules/, /@dagrejs\/dagre/, /@dagrejs\/graphlib/],
+      include: [/node_modules/],
     },
     rolldownOptions: {
       // import() of a statically imported module defers nothing and splits extra startup chunks,

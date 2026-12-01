@@ -282,22 +282,6 @@ def test_split_supported_mirrors_the_launch_gate(llama_cpp, tmp_path, monkeypatc
     assert b.diffusion_split_supported() is False
 
 
-def test_training_guard_mirrors_shim_support():
-    """The zero-layer bypass and the split-scaled estimate are only valid when the
-    launcher will actually emit --ngl; a dropped split runs GPU-resident."""
-    route_src = ROUTE_PATH.read_text(encoding = "utf-8")
-    route_tree = ast.parse(route_src)
-    fn = next(
-        n
-        for n in ast.walk(route_tree)
-        if isinstance(n, ast.FunctionDef) and n.name == "_guard_chat_load_against_training"
-    )
-    body = ast.get_source_segment(route_src, fn) or ""
-    assert "diffusion_split_supported" in body
-    assert body.index("diffusion_split_supported") < body.index("diffusion_ngl == 0")
-    assert "_scale_diffusion_required_gb" in body
-
-
 @pytest.mark.parametrize(
     ("required", "ngl", "n_layers", "expected"),
     [
