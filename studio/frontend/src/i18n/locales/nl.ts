@@ -1146,8 +1146,6 @@ export const nl = {
       projects: "Projecten",
       library: "Bibliotheek",
       hub: "Modelhub",
-      train: "Trainen",
-      recipes: "Recepten",
       images: "Afbeeldingen",
       video: "Video",
       audio: "Audio",
@@ -1203,7 +1201,6 @@ export const nl = {
       actions: "Acties",
       newChat: "Nieuwe chat",
       newTemporaryChat: "Nieuwe tijdelijke chat",
-      fineTune: "Een model finetunen",
       generateImage: "Een afbeelding genereren",
       generateVideo: "Een video genereren",
       untitledChat: "Naamloze chat",
@@ -1703,14 +1700,6 @@ export const nl = {
         switchToHub: {
           label: "Naar Modelhub",
           description: "Naar de modelhub gaan",
-        },
-        switchToTrain: {
-          label: "Naar Trainen",
-          description: "Naar de trainingswerkruimte gaan",
-        },
-        switchToRecipes: {
-          label: "Naar Recepten",
-          description: "Naar Data Recipes gaan",
         },
         switchToImages: {
           label: "Naar Afbeeldingen",

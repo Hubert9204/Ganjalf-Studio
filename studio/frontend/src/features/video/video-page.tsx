@@ -42,10 +42,6 @@ import { ImageDropzone } from "@/components/image-dropzone";
 import { MediaApiButton } from "@/components/media-api-button";
 import { LibraryPageLink, SiblingMediaPageLink } from "@/components/media-page-link";
 import { PillTabs } from "@/features/model-picker/components/model-selector/pill-tabs";
-import {
-  type AdapterDeployRequest,
-  useImageWorkflowStore,
-} from "@/features/images/stores/image-workflow-store";
 import { type DiffusionLoraInfo, type LoraSpecInput, listDiffusionLoras } from "@/features/images/api";
 import { translate, useT } from "@/i18n";
 import {
@@ -123,7 +119,6 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { readAfterUnload } from "@/lib/read-after-unload";
 import { DeferredTextarea } from "@/components/deferred-textarea";
-import { Textarea } from "@/components/ui/textarea";
 import {
   Tooltip,
   TooltipContent,
@@ -292,10 +287,8 @@ import {
   referenceVideoTrimError,
   referenceVideoTrimFeedback,
 } from "./reference-trim";
-import { useVideoDeployStore } from "./video-deploy-store";
 import {
   bakedVideoLoraSpecs,
-  trainedLoraId,
   videoLoraCapable,
   videoLoraReloadNeeded,
   videoLoraSpecs,
@@ -1461,7 +1454,6 @@ function VideoGenerator({
   // Kept mounted once opened: its poll is what saves a finished restyle into the gallery.
   const [restyleMounted, setRestyleMounted] = useState(false);
   if (pageMode === "restyle" && !restyleMounted) setRestyleMounted(true);
-  const navigateToImages = useNavigate();
   const tourSteps = useMemo(() => buildVideoTourSteps(), []);
   const [pendingH3Load, setPendingH3Load] = useState<PendingH3Load | null>(null);
   const tour = useGuidedTourController({
@@ -3759,7 +3751,6 @@ function VideoGenerator({
     setSeededLoraKey(bakedLoraKey);
     setLoraSelection(bakedLoraSpecs);
   }
-  const trainingCompletions = useImageWorkflowStore((s) => s.trainingCompletions);
   useEffect(() => {
     if (!loraCapable) return;
     let cancelled = false;
@@ -3774,65 +3765,8 @@ function VideoGenerator({
     return () => {
       cancelled = true;
     };
-  }, [loraCapable, loraFamily, trainingCompletions]);
+  }, [loraCapable, loraFamily]);
   const loraReloadNeeded = loraCapable && videoLoraReloadNeeded(loraSelection, status);
-
-  // Deploy from a Train panel: load the family's base with the adapter baked in, as a fresh pick.
-  const handleDeployVideoAdapter = useCallback(
-    (args: AdapterDeployRequest) => {
-      if (busy !== null) {
-        toast.error("Finish the current model load before deploying the adapter.");
-        return;
-      }
-      const loraId = trainedLoraId(args.catalogPath);
-      if (!loraId || !args.baseRepo) {
-        toast.error("Could not resolve the trained adapter or its base model.");
-        return;
-      }
-      setPageMode("create");
-      if (args.trigger.trim()) setPrompt(args.trigger.trim());
-      beginPick();
-      const token = pickGuard.claim();
-      setFamilyOverride("auto");
-      const revert: PickRevert = quantRevert.current ?? { prev: quant, steps, guidance };
-      quantRevert.current = revert;
-      setQuant(null);
-      applyVideoModelDefaults(args.baseRepo, "auto");
-      const deployLoras: LoraSpecInput[] = [{ id: loraId, weight: 1 }];
-      setLoraSelection(deployLoras);
-      const opts: VideoLoadOptions = { kind: "pipeline", loras: deployLoras };
-      if (isH3PipelinePick(args.baseRepo, "pipeline")) {
-        setPendingH3Load({ repoId: args.baseRepo, opts, source: "hub", token, familyOverrideRequired: false });
-        return;
-      }
-      void loadOrStage(args.baseRepo, opts, "hub", token).then((started) => {
-        if (!started && pickGuard.holds(token)) {
-          setLoraSelection(bakedLoraSpecs);
-          revertPick(revert);
-          quantRevert.current = null;
-        }
-      });
-    },
-    [
-      applyVideoModelDefaults,
-      bakedLoraSpecs,
-      beginPick,
-      busy,
-      guidance,
-      loadOrStage,
-      pickGuard,
-      quant,
-      revertPick,
-      setFamilyOverride,
-      steps,
-    ],
-  );
-  const deployRequest = useVideoDeployStore((s) => s.pendingDeploy);
-  useEffect(() => {
-    if (!active || !deployRequest) return;
-    const request = useVideoDeployStore.getState().takeDeploy();
-    if (request) handleDeployVideoAdapter(request);
-  }, [active, deployRequest, handleDeployVideoAdapter]);
 
   // True only when the backend accepted the unload.
   const handleUnload = useCallback((): Promise<boolean> => {

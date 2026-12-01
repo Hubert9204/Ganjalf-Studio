@@ -33,7 +33,6 @@ import { cn } from "@/lib/utils";
 import { useCommandPaletteStore } from "@/stores/command-palette";
 import {
   Cancel01Icon,
-  ChefHatIcon,
   DashboardCircleIcon,
   FlimSlateIcon,
   ImageIcon,
@@ -43,7 +42,6 @@ import {
   PencilEdit02Icon,
   Search01Icon,
   Sun03Icon,
-  TestTube01Icon,
   ApiIcon,
   Clock01Icon,
   Download01Icon,
@@ -79,9 +77,7 @@ function PaletteShortcut({
   );
 }
 
-const TestTubeOutlineIcon = TestTube01Icon.slice(0, 3) as typeof TestTube01Icon;
-
-// Through the root's workspace shortcuts: gated (Train, Video) and landing (Chat keeps its thread) as the chords do.
+// Through the root's workspace shortcuts: gated (Video) and landing (Chat keeps its thread) as the chords do.
 const WORKSPACES: {
   id: ShortcutId;
   icon: typeof Message01Icon;
@@ -103,18 +99,6 @@ const WORKSPACES: {
     icon: DashboardCircleIcon,
     labelKey: "shell.navigation.hub",
     aliases: ["models"],
-  },
-  {
-    id: "switchToTrain",
-    icon: TestTubeOutlineIcon,
-    labelKey: "shell.navigation.train",
-    aliases: ["fine-tune", "training"],
-  },
-  {
-    id: "switchToRecipes",
-    icon: ChefHatIcon,
-    labelKey: "shell.navigation.recipes",
-    aliases: ["data", "datasets"],
   },
   {
     id: "switchToImages",

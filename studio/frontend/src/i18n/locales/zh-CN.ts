@@ -1030,8 +1030,6 @@ export const zhCN = {
       hub: "模型中心",
       projects: "项目",
       library: "资料库",
-      train: "训练",
-      recipes: "配方",
       images: "图像",
       video: "视频",
       audio: "音频",
@@ -1085,7 +1083,6 @@ export const zhCN = {
       actions: "操作",
       newChat: "新聊天",
       newTemporaryChat: "新建临时聊天",
-      fineTune: "微调模型",
       generateImage: "生成图像",
       generateVideo: "生成视频",
       untitledChat: "未命名聊天",
@@ -1544,14 +1541,6 @@ export const zhCN = {
         switchToHub: {
           label: "切换到模型中心",
           description: "前往模型中心",
-        },
-        switchToTrain: {
-          label: "切换到训练",
-          description: "前往训练工作区",
-        },
-        switchToRecipes: {
-          label: "切换到 Recipes",
-          description: "前往 Data Recipes",
         },
         switchToImages: {
           label: "切换到图像",

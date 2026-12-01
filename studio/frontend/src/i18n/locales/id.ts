@@ -1134,8 +1134,6 @@ export const id = {
       projects: "Proyek",
       library: "Pustaka",
       hub: "Hub model",
-      train: "Latih",
-      recipes: "Resep",
       images: "Gambar",
       video: "Video",
       audio: "Audio",
@@ -1190,7 +1188,6 @@ export const id = {
       actions: "Tindakan",
       newChat: "Chat baru",
       newTemporaryChat: "Chat sementara baru",
-      fineTune: "Fine-tune model",
       generateImage: "Buat gambar",
       generateVideo: "Buat video",
       untitledChat: "Chat tanpa judul",
@@ -1684,14 +1681,6 @@ export const id = {
         switchToHub: {
           label: "Beralih ke Hub model",
           description: "Buka hub model",
-        },
-        switchToTrain: {
-          label: "Beralih ke Latih",
-          description: "Buka ruang kerja pelatihan",
-        },
-        switchToRecipes: {
-          label: "Beralih ke Resep",
-          description: "Buka Resep Data",
         },
         switchToImages: {
           label: "Beralih ke Gambar",

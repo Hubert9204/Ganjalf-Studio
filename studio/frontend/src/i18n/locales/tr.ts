@@ -1130,8 +1130,6 @@ export const tr = {
       projects: "Projeler",
       library: "Kitaplık",
       hub: "Model merkezi",
-      train: "Eğit",
-      recipes: "Tarifler",
       images: "Görseller",
       video: "Video",
       audio: "Ses",
@@ -1187,7 +1185,6 @@ export const tr = {
       actions: "Eylemler",
       newChat: "Yeni sohbet",
       newTemporaryChat: "Yeni geçici sohbet",
-      fineTune: "Bir modele ince ayar yap",
       generateImage: "Görsel oluştur",
       generateVideo: "Video oluştur",
       untitledChat: "Adsız sohbet",
@@ -1681,14 +1678,6 @@ export const tr = {
         switchToHub: {
           label: "Model merkezine geç",
           description: "Model merkezine gidin",
-        },
-        switchToTrain: {
-          label: "Eğitim'e geç",
-          description: "Eğitim çalışma alanına gidin",
-        },
-        switchToRecipes: {
-          label: "Tarifler'e geç",
-          description: "Veri Tarifleri'ne gidin",
         },
         switchToImages: {
           label: "Görüntüler'e geç",

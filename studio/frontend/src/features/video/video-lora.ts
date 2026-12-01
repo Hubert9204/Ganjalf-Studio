@@ -54,9 +54,3 @@ export function videoLoraReloadNeeded(
 export function videoLoraCapable(status: VideoStatus | null | undefined): boolean {
   return Boolean(status?.loaded && status.model_kind === "pipeline" && !status.lora_refusal);
 }
-
-/** The catalog id of a trained adapter: its file stem, as the LoRA scan keys a local file. */
-export function trainedLoraId(catalogPath: string): string {
-  const base = catalogPath.replace(/\\/g, "/").split("/").pop() ?? "";
-  return base.replace(/\.(safetensors|gguf)$/i, "");
-}

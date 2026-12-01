@@ -1128,8 +1128,6 @@ export const fa = {
       projects: "پروژه‌ها",
       library: "کتابخانه",
       hub: "مرکز مدل‌ها",
-      train: "آموزش",
-      recipes: "دستورالعمل‌ها",
       images: "تصاویر",
       video: "ویدیو",
       audio: "صدا",
@@ -1184,7 +1182,6 @@ export const fa = {
       actions: "اقدامات",
       newChat: "گفتگوی جدید",
       newTemporaryChat: "گفتگوی موقت جدید",
-      fineTune: "تنظیم دقیق یک مدل",
       generateImage: "تولید تصویر",
       generateVideo: "تولید ویدیو",
       untitledChat: "گفتگوی بدون عنوان",
@@ -1675,14 +1672,6 @@ export const fa = {
         switchToHub: {
           label: "رفتن به مرکز مدل‌ها",
           description: "رفتن به مرکز مدل‌ها",
-        },
-        switchToTrain: {
-          label: "رفتن به آموزش",
-          description: "رفتن به فضای کار آموزش",
-        },
-        switchToRecipes: {
-          label: "رفتن به دستورالعمل‌ها",
-          description: "رفتن به دستورالعمل‌های داده (Data Recipes)",
         },
         switchToImages: {
           label: "رفتن به تصاویر",

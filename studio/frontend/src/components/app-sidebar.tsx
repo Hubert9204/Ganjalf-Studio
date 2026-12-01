@@ -101,7 +101,6 @@ import { cn } from "@/lib/utils";
 import { createNavigationNonce } from "@/lib/navigation-nonce";
 import { copyToClipboardFrom } from "@/lib/copy-to-clipboard";
 import { isTauri } from "@/lib/api-base";
-import { useTauriRepairController } from "@/hooks/tauri-repair-context";
 import { useFullInstallUpgrade } from "@/hooks/use-full-install-upgrade";
 import { useWebUpdateCheck } from "@/hooks/use-web-update-check";
 import { useUiSpaceScale } from "@/hooks/use-ui-space-scale";
@@ -111,7 +110,6 @@ import {
   ArchiveIcon,
   Cancel01Icon,
   BadgeInfoIcon,
-  ChefHatIcon,
   CloudIcon,
   CursorInfo02Icon,
   DashboardCircleIcon,
@@ -146,8 +144,7 @@ import {
   AiTranslateIcon,
 } from "@hugeicons/core-free-icons";
 import { Folder02Icon, FolderExportIcon } from "@/lib/folder-icons";
-import { Copy01Icon } from "@/lib/copy-icon";
-import { AiSpeechIcon, ChipIcon, FilterHorizontalCircleIcon, MessageCircleIcon, Settings01Icon, TestTubeOutlineIcon, TrashIcon, withNoticeDot } from "@/lib/hugeicons-derived";
+import { AiSpeechIcon, ChipIcon, FilterHorizontalCircleIcon, MessageCircleIcon, Settings01Icon, TrashIcon, withNoticeDot } from "@/lib/hugeicons-derived";
 import {
   Tooltip,
   TooltipContent,
@@ -377,14 +374,6 @@ type NavRowDef = {
 
 const CLOCK_NOTICE_ICON = withNoticeDot(Clock01Icon);
 
-const RETIRED_NAV_ROW: NavRowDef = {
-  icon: ZapIcon,
-  label: "",
-  active: false,
-  disabled: true,
-  onClick: () => {},
-};
-
 // row kebab with centred dots: Hugeicons draws them half a unit low.
 const MoreVerticalCenteredIcon = MoreVerticalIcon.map(([tag, attrs]) => [
   tag,
@@ -439,9 +428,6 @@ const MOVE_TO_MAX = 12;
 // Folder rows match their hover pill.
 const DROP_INTO_ROW_CUE = `${DROP_CUE_CLASS} before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:bottom-px before:rounded-full before:bg-wash-8 before:border-[1.5px] before:border-foreground before:content-['']`;
 /** Reports while it is mounted, so a folder row ProgressiveRows has not drawn reads nothing. */
-
-// Ganjalf: sidebar rows that only exist while training is on.
-const TRAINING_NAV_IDS: ReadonlySet<SidebarNavItemId> = new Set(["train", "recipes"]);
 function MountedFolder({
   id,
   onChange,
@@ -912,15 +898,14 @@ function ImagesWorkflowList({
 }) {
   const workflow = useImageWorkflowStore((s) => s.workflow);
   const supported = useImageWorkflowStore((s) => s.supported);
-  const pageMode = useImageWorkflowStore((s) => s.pageMode);
   const expanded = useImageWorkflowStore((s) => s.navExpanded);
-  const current = active && pageMode === "create" ? workflow : null;
+  const current = active ? workflow : null;
   return (
     <MediaWorkflowList
       tabs={WORKFLOW_TABS}
       current={current}
       enabled={(id) => isWorkflowEnabled(id, supported)}
-      listed={!collapsed && (active ? pageMode !== "train" : expanded)}
+      listed={!collapsed && (active || expanded)}
       onPick={onPick}
     />
   );
@@ -1110,8 +1095,7 @@ function MediaMoreSubmenu<Id extends string>({
 function ImagesMoreSubmenu(props: MediaMoreSubmenuProps<WorkflowId>) {
   const workflow = useImageWorkflowStore((s) => s.workflow);
   const supported = useImageWorkflowStore((s) => s.supported);
-  const pageMode = useImageWorkflowStore((s) => s.pageMode);
-  const current = props.active && pageMode === "create" ? workflow : null;
+  const current = props.active ? workflow : null;
   return (
     <MediaMoreSubmenu
       {...props}
@@ -1259,8 +1243,7 @@ type RailFlyoutProps<Id extends string> = {
 function ImagesRailFlyout(props: RailFlyoutProps<WorkflowId>) {
   const workflow = useImageWorkflowStore((s) => s.workflow);
   const supported = useImageWorkflowStore((s) => s.supported);
-  const pageMode = useImageWorkflowStore((s) => s.pageMode);
-  const current = props.active && pageMode === "create" ? workflow : null;
+  const current = props.active ? workflow : null;
   return (
     <MediaRailFlyout
       {...props}
@@ -1291,13 +1274,8 @@ export function AppSidebar() {
   const sidebarMenu = useAppearanceCustomStore(
     (s) => s.customization.sidebarMenu,
   );
-  const storedSidebarNav = useAppearanceCustomStore(
+  const sidebarNav = useAppearanceCustomStore(
     (s) => s.customization.sidebarNav,
-  );
-  // Ganjalf: no training, so saved Train and Data Recipes rows are never shown.
-  const sidebarNav = useMemo(
-    () => storedSidebarNav.filter((item) => !TRAINING_NAV_IDS.has(item.id)),
-    [storedSidebarNav],
   );
   const sidebarNavAuto = useAppearanceCustomStore(
     (s) => s.customization.sidebarNavAuto,
@@ -1354,7 +1332,6 @@ export function AppSidebar() {
       router.subscribe("onResolved", () => rowNavigation.resolved()),
     [router, rowNavigation],
   );
-  const imagesPageMode = useImageWorkflowStore((s) => s.pageMode);
 
   const { status: webUpdate } = useWebUpdateCheck();
   const showUpdateCard = Boolean(webUpdate);
@@ -1369,58 +1346,16 @@ export function AppSidebar() {
   }, [href, isMobile, setOpenMobile]);
 
   const chatOnly = usePlatformStore((s) => s.isChatOnly());
-  const trainUnavailable = usePlatformStore((s) => s.isTrainUnavailable());
   const chatOnlyReason = usePlatformStore((s) => s.chatOnlyReason);
   const videoCpuOptIn = usePlatformStore((s) => s.videoCpuOptIn);
   const cpuTraining = usePlatformStore((s) => s.cpuTraining);
-  const chatOnlyDetail = usePlatformStore((s) => s.chatOnlyDetail);
-  const chatOnlyHint = usePlatformStore((s) => s.chatOnlyHint);
   const detectionDeferred = usePlatformStore((s) => s.detectionDeferred);
-  // Null off Desktop; an attached terminal-started backend has no Repair action to point at.
-  const repair = useTauriRepairController();
-  const canRepair = repair !== null && !repair.isExternalServer;
   const fullInstall = useFullInstallUpgrade();
   const [fullInstallOpen, setFullInstallOpen] = useState(false);
-  // Until /api/health answers, chatOnly is only a browser-platform guess, so Macs blacked out Train
-  // and Video on load; gate the rows on a measured verdict and spin until it lands.
+  // Until /api/health answers, chatOnly is only a browser-platform guess, so Macs blacked out
+  // Video on load; gate the rows on a measured verdict and spin until it lands.
   const capabilitiesUnknown = usePlatformStore((s) => s.capabilitiesUnknown());
   const chatOnlyMeasured = chatOnly && !capabilitiesUnknown;
-  const trainBlocked = trainUnavailable && !capabilitiesUnknown;
-  const trainDisabledHint: string | undefined = !trainBlocked
-    ? undefined
-    : chatOnlyReason === "mlx_unavailable"
-      ? // The gate is all-or-nothing across mlx, mlx-lm and mlx-vlm, and a resolver
-        // backtrack leaves a stack that is present but unusable. Naming the package
-        // that is missing, too old, or refusing to import is what makes this
-        // actionable to someone whose `unsloth studio update` has already run.
-        chatOnlyDetail
-        ? `Training needs MLX: ${chatOnlyDetail}. Run \`unsloth studio update\` to enable Train.`
-        : "Training needs MLX. Run `unsloth studio update` to enable Train."
-      : chatOnlyReason === "no_torch"
-        ? // `unsloth studio update` keeps no-torch. chatOnlyHint: a Mac the MLX wheels skip.
-          chatOnlyHint
-          ? chatOnlyHint
-          : canRepair
-            ? "Training was left out of this install (Chat only). Use Upgrade to full install in Settings to add it."
-            : "Training was left out of this install (--no-torch). Reinstall without --no-torch to enable Train."
-        : chatOnlyReason === "rosetta"
-        ? "Ganjalf is running under Rosetta (x86_64 Python). Re-run the installer from a native arm64 terminal to enable training."
-        : chatOnlyReason === "intel_mac"
-        ? "Training needs Apple Silicon or a GPU. Intel Macs are chat-only."
-        : chatOnlyReason === "torch_cpu_build" ||
-            chatOnlyReason === "torch_cuda_unavailable"
-          ? // The host HAS GPUs; this PyTorch cannot open them. "Get a GPU" is both wrong
-            // and unactionable here, so name the installed build and point at the repair.
-            // A closed AMD device node is not fixed by a reinstall (#14067).
-            chatOnlyHint
-            ? `Training cannot use this machine's GPU. ${chatOnlyHint}`
-            : chatOnlyDetail
-              ? `Training needs a working PyTorch GPU build. This machine's GPUs were detected but PyTorch ${chatOnlyDetail} cannot use them; repair the installation.`
-              : "Training needs a working PyTorch GPU build. This machine's GPUs were detected but PyTorch cannot use them; repair the installation."
-          : chatOnlyReason === "no_gpu"
-            ? // With PyTorch this host trains on CPU; without it there is nothing to train with.
-              "Training needs PyTorch, which is not installed. Reinstall without --no-torch to enable Train."
-            : undefined;
   // Everything without a hint reaches VideoPage, which answers from the backend's video verdict.
   const videoDisabledHint = videoNavHint(chatOnlyMeasured, chatOnlyReason, videoCpuOptIn, cpuTraining);
   const videoDisabled = videoDisabledHint !== undefined;
@@ -3333,9 +3268,6 @@ export function AppSidebar() {
         preloadSilently(router.preloadRoute({ to: "/images" }));
       },
     },
-    // Ganjalf: no training. The ids stay because saved sidebar layouts still name them; the rows
-    // are filtered out above and never render.
-    train: RETIRED_NAV_ROW,
     video: {
       icon: FlimSlateIcon,
       label: t("shell.navigation.video"),
@@ -3364,7 +3296,6 @@ export function AppSidebar() {
         preloadSilently(router.preloadRoute({ to: "/audio" }));
       },
     },
-    recipes: RETIRED_NAV_ROW,
     export: {
       icon: Download01Icon,
       label: t("shell.navigation.export"),
@@ -3456,9 +3387,7 @@ export function AppSidebar() {
   );
   const sidebarRowsLabelled = isMobile || sidebarState !== "collapsed";
   // Mirrors ImagesWorkflowList's own test: it decides which row owns the highlight.
-  const imagesWorkflowsListed =
-    sidebarRowsLabelled &&
-    !(navRows.images.active && imagesPageMode === "train");
+  const imagesWorkflowsListed = sidebarRowsLabelled;
   const audioWorkflowsListed = sidebarRowsLabelled;
   const pickImagesWorkflow = (workflowId: WorkflowId) => {
     useImageWorkflowStore.getState().setWorkflow(workflowId);

@@ -306,12 +306,12 @@ test("the sidebar gates Train and Video on a measured verdict", async () => {
 });
 
 // beforeLoad redirects are one-way, so a pre-measurement bounce strands the host on /chat.
-test("the route guard waits out an unknown verdict on Train and Video", async () => {
+test("the route guard waits out an unknown verdict on Video", async () => {
   const { readFile } = await import("node:fs/promises");
   const src = await readSrcAsync("app/routes/__root.tsx");
   const guard = /const SELF_GATED_WHILE_UNKNOWN = \[([^\]]*)\]/.exec(src);
   assert.ok(guard, "no list of paths that wait the verdict out");
-  for (const path of ["/studio", "/video"]) {
+  for (const path of ["/video"]) {
     assert.ok(guard[1].includes(`"${path}"`), `${path} is still redirected on the guess`);
   }
   assert.match(
@@ -319,7 +319,7 @@ test("the route guard waits out an unknown verdict on Train and Video", async ()
     /!\(unmeasured && \(detectionDeferred \|\| waitsOutUnknownVerdict\(location\.pathname\)\)\)/,
     "the redirect does not consult the unknown state",
   );
-  // Child routes count too, or /studio/anything bounces while /studio does not.
+  // Child routes count too, or /video/anything bounces while /video does not.
   assert.match(
     src,
     /pathname === base \|\| pathname\.startsWith\(`\$\{base\}\/`\)/,

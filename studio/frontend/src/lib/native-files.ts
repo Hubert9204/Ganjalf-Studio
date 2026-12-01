@@ -27,11 +27,6 @@ export function encodeNativeFilename(filename: string): string {
   return btoa(binary);
 }
 
-export interface NativeImportedTextFile {
-  name: string;
-  content: string;
-}
-
 export interface NativeChatImport {
   name: string;
   size: number;
@@ -230,12 +225,4 @@ export async function pickNativeChatImport(): Promise<NativeChatImport | null> {
   }
   const { invoke } = await import("@tauri-apps/api/core");
   return invoke<NativeChatImport | null>("pick_native_chat_import");
-}
-
-export async function pickNativeTrainingConfig(): Promise<NativeImportedTextFile | null> {
-  if (!isTauri) {
-    return null;
-  }
-  const { invoke } = await import("@tauri-apps/api/core");
-  return invoke<NativeImportedTextFile | null>("pick_native_training_config");
 }

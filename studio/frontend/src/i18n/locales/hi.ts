@@ -1036,8 +1036,6 @@ export const hi = {
       hub: "मॉडल हब",
       projects: "प्रोजेक्ट",
       library: "लाइब्रेरी",
-      train: "ट्रेनिंग",
-      recipes: "रेसिपी",
       images: "इमेज",
       video: "वीडियो",
       audio: "ऑडियो",
@@ -1091,7 +1089,6 @@ export const hi = {
       actions: "क्रियाएँ",
       newChat: "नई चैट",
       newTemporaryChat: "नई अस्थायी चैट",
-      fineTune: "मॉडल फ़ाइन-ट्यून करें",
       generateImage: "इमेज बनाएँ",
       generateVideo: "वीडियो बनाएँ",
       untitledChat: "बिना शीर्षक वाली चैट",
@@ -1550,14 +1547,6 @@ export const hi = {
         switchToHub: {
           label: "मॉडल हब पर जाएँ",
           description: "मॉडल हब पर जाएँ",
-        },
-        switchToTrain: {
-          label: "ट्रेन पर जाएँ",
-          description: "प्रशिक्षण कार्यक्षेत्र पर जाएँ",
-        },
-        switchToRecipes: {
-          label: "Recipes पर जाएँ",
-          description: "Data Recipes पर जाएँ",
         },
         switchToImages: {
           label: "इमेज पर जाएँ",

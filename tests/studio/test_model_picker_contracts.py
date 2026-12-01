@@ -166,21 +166,6 @@ def _forwarded_keywords(rel: str, function: str, obj: str) -> set[str]:
     return forwarded
 
 
-def _brace_matched_body(text: str, declaration: str) -> str:
-    """Stops at the body's own closing brace; a slice to end of file lets moved code pass ordering."""
-    start = text.index(declaration)
-    open_brace = text.index("{", text.index("=>", start))
-    depth = 0
-    for i in range(open_brace, len(text)):
-        if text[i] == "{":
-            depth += 1
-        elif text[i] == "}":
-            depth -= 1
-            if depth == 0:
-                return text[open_brace : i + 1]
-    raise AssertionError(f"unbalanced braces reading {declaration!r}")
-
-
 def _braced_block(text: str, declaration: str) -> str:
     """Bounded to the block's own braces; a slice to end of file lets moved code still pass."""
     start = text.index(declaration)
@@ -2326,16 +2311,15 @@ def test_failed_switch_rollback_restores_the_slot_intent_not_the_resolved_count(
     assert runtime.index("const previousNParallel") < runtime.index(
         "applyPerModelConfigToRuntime(pendingLoadConfig,"
     ), "a config staged on the selection must not replace it either"
-    # Ordering, not adjacency. Scoped to selectWithConfig: the hub auto-load path takes the
-    # same snapshot.
+    # Ordering, not adjacency: the hub auto-load path snapshots before it selects.
     picker = " ".join(_read("features/chat/chat-page.tsx").split())
-    handoff = _brace_matched_body(picker, "const selectWithConfig = async (")
+    hub = picker[picker.index("setPendingHubAutoLoad(null); const previousConfig") :]
     assert (
         "const previousConfig = currentRuntimePerModelConfig({ includeMaxSeqLength: true, });"
-        in handoff
+        in hub
     )
-    assert handoff.index("const previousConfig = currentRuntimePerModelConfig(") < handoff.index(
-        "applyModelLoadConfigToRuntime("
+    assert hub.index("const previousConfig = currentRuntimePerModelConfig(") < hub.index(
+        "await selectModel("
     ), "the snapshot must be taken before the target's config is applied"
     rollback = runtime.split("const rollbackSpeculativeType", 1)[1]
     assert "nParallel: previousNParallel," in rollback
@@ -3804,8 +3788,7 @@ def test_every_optimistic_pick_hands_its_label_back_under_a_guard():
     newer label; two branches lost the guard moving to loadOrStage."""
     src = _read("features/images/images-page.tsx")
     start = src.index("const handleModelSelect = useCallback(")
-    # handleDeployAdapter rolls back a deploy, not a pick.
-    pick = src[start : src.index("const handleDeployAdapter", start)]
+    pick = src[start : src.index("const handleUnload = useCallback(", start)]
     rollbacks = re.findall(r"if \(!started(.*?)\) \{\n\s*revertPick\(", pick, re.S)
     assert rollbacks, "no optimistic rollback found; this guard has gone stale"
     for tail in rollbacks:
@@ -3838,7 +3821,7 @@ def test_a_download_only_pick_claims_no_label_rollback():
     """Download-only picks must not touch quantRevert, the in-flight staged load's baseline."""
     src = _read("features/images/images-page.tsx")
     start = src.index("const handleModelSelect = useCallback(")
-    pick = src[start : src.index("const handleDeployAdapter", start)]
+    pick = src[start : src.index("const handleUnload = useCallback(", start)]
     installs = re.findall(r"const revert: PickRevert(.*?);\n", pick, re.S)
     assert installs, "no optimistic label install found; this guard has gone stale"
     for tail in installs:

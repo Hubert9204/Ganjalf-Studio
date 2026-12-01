@@ -1035,8 +1035,6 @@ export const ru = {
       hub: "Хаб моделей",
       projects: "Проекты",
       library: "Библиотека",
-      train: "Обучение",
-      recipes: "Рецепты",
       images: "Изображения",
       video: "Видео",
       audio: "Аудио",
@@ -1090,7 +1088,6 @@ export const ru = {
       actions: "Действия",
       newChat: "Новый чат",
       newTemporaryChat: "Новый временный чат",
-      fineTune: "Дообучить модель",
       generateImage: "Создать изображение",
       generateVideo: "Создать видео",
       untitledChat: "Чат без названия",
@@ -1549,14 +1546,6 @@ export const ru = {
         switchToHub: {
           label: "Перейти в Хаб моделей",
           description: "Открыть хаб моделей",
-        },
-        switchToTrain: {
-          label: "Перейти в Обучение",
-          description: "Открыть рабочую область обучения",
-        },
-        switchToRecipes: {
-          label: "Перейти в Recipes",
-          description: "Открыть Data Recipes",
         },
         switchToImages: {
           label: "Перейти в Изображения",

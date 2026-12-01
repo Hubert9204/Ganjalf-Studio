@@ -33,12 +33,31 @@ test("the Train, Data Recipes and image training sources are gone", () => {
   assert.doesNotMatch(router, /routes\/studio"|routes\/data-recipes/);
 });
 
-test("Train and Data Recipes never show in the sidebar, Images has no Train mode", () => {
-  const sidebar = readSrc("components/app-sidebar.tsx");
-  assert.match(sidebar, /TRAINING_NAV_IDS: ReadonlySet<SidebarNavItemId> = new Set\(\["train", "recipes"\]\)/);
-  assert.match(sidebar, /storedSidebarNav\.filter\(\(item\) => !TRAINING_NAV_IDS\.has\(item\.id\)\)/);
-  assert.match(readSrc("features/settings/components/sidebar-nav-customizer.tsx"), /\.\.\.hiddenNav,/);
-  assert.doesNotMatch(readSrc("features/images/images-page.tsx"), /pageMode/);
+test("Train and Data Recipes are gone from the sidebar ids, shortcuts and menus", async () => {
+  const { SIDEBAR_NAV_ITEM_IDS, sanitizeCustomization } = await import(
+    "../src/features/settings/stores/appearance-custom-store.ts"
+  );
+  assert.equal((SIDEBAR_NAV_ITEM_IDS as readonly string[]).includes("train"), false);
+  assert.equal((SIDEBAR_NAV_ITEM_IDS as readonly string[]).includes("recipes"), false);
+  // A layout saved before the removal loses the rows on load, and keeps everything else.
+  const saved = sanitizeCustomization({
+    sidebarNav: [
+      { id: "train", pinned: true },
+      { id: "hub", pinned: true },
+      { id: "recipes", pinned: true },
+    ],
+  });
+  assert.deepEqual(
+    saved.sidebarNav
+      .map((item): string => item.id)
+      .filter((id) => id === "train" || id === "recipes"),
+    [],
+  );
+  assert.equal(saved.sidebarNav[0].id, "hub");
+  assert.doesNotMatch(readSrc("features/settings/lib/keyboard-shortcuts.ts"), /switchToTrain|switchToRecipes/);
+  assert.doesNotMatch(readSrc("app/app-menu-chords.ts"), /go-train|go-recipes/);
+  assert.doesNotMatch(readSrc("app/routes/__root.tsx"), /"\/studio|"\/data-recipes/);
+  assert.doesNotMatch(readSrc("features/images/stores/image-workflow-store.ts"), /pageMode/);
 });
 
 test("Export converts local or Hugging Face models to GGUF when training is off", () => {

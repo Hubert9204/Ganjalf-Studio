@@ -36,8 +36,6 @@ export type AppMenuAction =
   | "go-projects"
   | "go-library"
   | "go-hub"
-  | "go-train"
-  | "go-recipes"
   | "go-images"
   | "go-video"
   | "go-audio"
@@ -65,8 +63,6 @@ export const MENU_CHORDS: Partial<
   "go-projects": { shortcut: "switchToProjects", chord: "Ctrl+Digit2" },
   "go-library": {},
   "go-hub": { shortcut: "switchToHub", chord: "Ctrl+Digit3" },
-  "go-train": { shortcut: "switchToTrain", chord: "Ctrl+Digit4" },
-  "go-recipes": { shortcut: "switchToRecipes", chord: "Ctrl+Digit5" },
   "go-images": { shortcut: "switchToImages", chord: "Ctrl+Digit6" },
   "go-video": { shortcut: "switchToVideo", chord: "Ctrl+Digit7" },
   "go-audio": { shortcut: "switchToAudio", chord: "Ctrl+Digit8" },

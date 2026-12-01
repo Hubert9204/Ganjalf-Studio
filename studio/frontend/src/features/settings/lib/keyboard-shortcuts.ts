@@ -31,8 +31,6 @@ export type ShortcutId =
   | "switchToChat"
   | "switchToProjects"
   | "switchToHub"
-  | "switchToTrain"
-  | "switchToRecipes"
   | "switchToImages"
   | "switchToVideo"
   | "switchToAudio"
@@ -121,22 +119,21 @@ const RECENT_SLOT_DEFS: ShortcutDef[] = Array.from({ length: 6 }, (_, i) =>
   def(`goToRecentChat${i + 1}` as ShortcutId, `Mod+Alt+Digit${i + 1}`),
 );
 
-const WORKSPACE_IDS = [
-  "switchToChat",
-  "switchToProjects",
-  "switchToHub",
-  "switchToTrain",
-  "switchToRecipes",
-  "switchToImages",
-  "switchToVideo",
-  "switchToAudio",
-  "switchToExport",
+// Ganjalf: 4 and 5 were Train and Recipes; the rest keep their digits so muscle memory holds.
+const WORKSPACE_DIGITS = [
+  ["switchToChat", 1],
+  ["switchToProjects", 2],
+  ["switchToHub", 3],
+  ["switchToImages", 6],
+  ["switchToVideo", 7],
+  ["switchToAudio", 8],
+  ["switchToExport", 9],
 ] as const;
 
 /** Off macOS Ctrl+1-9 is browser tab switching, so Shift joins it. */
-const WORKSPACE_DEFS: ShortcutDef[] = WORKSPACE_IDS.map((id, i) =>
-  def(id, `Ctrl+Digit${i + 1}`, {
-    nonMacDefaultBinding: `Mod+Shift+Digit${i + 1}`,
+const WORKSPACE_DEFS: ShortcutDef[] = WORKSPACE_DIGITS.map(([id, digit]) =>
+  def(id, `Ctrl+Digit${digit}`, {
+    nonMacDefaultBinding: `Mod+Shift+Digit${digit}`,
   }),
 );
 
@@ -287,7 +284,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
     "previousRecentlyViewedChat",
     "nextChatNeedingAttention",
     ...RECENT_SLOT_DEFS.map((d) => d.id),
-    ...WORKSPACE_IDS,
+    ...WORKSPACE_DIGITS.map(([id]) => id),
   ]),
   group("app", [
     "newChat",

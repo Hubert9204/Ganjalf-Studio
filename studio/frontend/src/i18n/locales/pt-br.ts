@@ -1035,8 +1035,6 @@ export const ptBR = {
       hub: "Hub de modelos",
       projects: "Projetos",
       library: "Biblioteca",
-      train: "Treinar",
-      recipes: "Receitas",
       images: "Imagens",
       video: "Vídeo",
       audio: "Áudio",
@@ -1090,7 +1088,6 @@ export const ptBR = {
       actions: "Ações",
       newChat: "Novo chat",
       newTemporaryChat: "Novo chat temporário",
-      fineTune: "Fazer fine-tune de um modelo",
       generateImage: "Gerar uma imagem",
       generateVideo: "Gerar um vídeo",
       untitledChat: "Chat sem título",
@@ -1549,14 +1546,6 @@ export const ptBR = {
         switchToHub: {
           label: "Ir para o Hub de modelos",
           description: "Ir para o hub de modelos",
-        },
-        switchToTrain: {
-          label: "Ir para Treinar",
-          description: "Ir para a área de trabalho de treinamento",
-        },
-        switchToRecipes: {
-          label: "Ir para Recipes",
-          description: "Ir para Data Recipes",
         },
         switchToImages: {
           label: "Ir para Imagens",

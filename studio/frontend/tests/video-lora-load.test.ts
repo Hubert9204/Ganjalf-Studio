@@ -10,7 +10,6 @@ import test from "node:test";
 import {
   bakedVideoLoraSpecs,
   MAX_VIDEO_LORAS,
-  trainedLoraId,
   videoLoraCapable,
   videoLoraReloadNeeded,
   videoLoraSpecs,
@@ -98,12 +97,6 @@ test("only a full pipeline load offers LoRAs; an older backend reads as none bak
   assert.equal(videoLoraCapable(status({ lora_refusal: null })), true);
   assert.deepEqual(bakedVideoLoraSpecs(status({})), []);
   assert.deepEqual(bakedVideoLoraSpecs(status({ loaded: false, baked_lora_specs: [{ id: "a", weight: 1 }] })), []);
-});
-
-test("a trained adapter deploys under its catalog stem", () => {
-  assert.equal(trainedLoraId("/home/u/.unsloth/studio/loras/diffusion/ltx2_tarot.safetensors"), "ltx2_tarot");
-  assert.equal(trainedLoraId("C:\\studio\\loras\\diffusion\\wan_clip.SAFETENSORS"), "wan_clip");
-  assert.equal(trainedLoraId("plain"), "plain");
 });
 
 test("the video load and Reapply carry the selection; GGUF and single-file loads never do", () => {

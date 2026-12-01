@@ -1032,8 +1032,6 @@ export const ko = {
       hub: "모델 허브",
       projects: "프로젝트",
       library: "라이브러리",
-      train: "학습",
-      recipes: "레시피",
       images: "이미지",
       video: "동영상",
       audio: "오디오",
@@ -1087,7 +1085,6 @@ export const ko = {
       actions: "작업",
       newChat: "새 채팅",
       newTemporaryChat: "새 임시 채팅",
-      fineTune: "모델 파인튜닝",
       generateImage: "이미지 생성",
       generateVideo: "동영상 생성",
       untitledChat: "제목 없는 채팅",
@@ -1546,14 +1543,6 @@ export const ko = {
         switchToHub: {
           label: "모델 허브로 전환",
           description: "모델 허브로 이동합니다",
-        },
-        switchToTrain: {
-          label: "학습으로 전환",
-          description: "학습 작업 공간으로 이동합니다",
-        },
-        switchToRecipes: {
-          label: "Recipes로 전환",
-          description: "Data Recipes로 이동합니다",
         },
         switchToImages: {
           label: "이미지로 전환",

@@ -37,11 +37,11 @@ test("Images keeps its list and chevron, now thin wrappers over the shared media
   );
   assert.match(
     images,
-    /listed=\{!collapsed && \(active \? pageMode !== "train" : expanded\)\}/,
+    /listed=\{!collapsed && \(active \|\| expanded\)\}/,
   );
   assert.match(
     images,
-    /const current = active && pageMode === "create" \? workflow : null;/,
+    /const current = active \? workflow : null;/,
   );
   // The reveal classes keep their literal spelling so Tailwind still generates them.
   assert.match(

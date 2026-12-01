@@ -13,7 +13,8 @@ import {
 
 import { readSrcAsync } from "./helpers/kit.ts";
 
-const shippedLayouts: SidebarNavItemPref[][] = [
+// Shipped layouts still name the retired train and recipes rows; sanitizing drops them.
+const shippedLayouts: { id: string; pinned: boolean }[][] = [
   [
     { id: "projects", pinned: true },
     { id: "hub", pinned: true },
@@ -96,7 +97,7 @@ test("the untouched pre-Audio version-5 sidebar adopts the Audio-aware default",
 });
 
 test("a customized version-5 sidebar keeps its order and only gains the rows added since", () => {
-  const customizedV5: SidebarNavItemPref[] = [
+  const customizedV5: { id: string; pinned: boolean }[] = [
     { id: "projects", pinned: true },
     { id: "hub", pinned: true },
     { id: "train", pinned: true },
@@ -114,7 +115,13 @@ test("a customized version-5 sidebar keeps its order and only gains the rows add
   );
   assert.deepEqual(
     customization.sidebarNav.map((item) => item.id),
-    [...customizedV5.map((item) => item.id), "library", "audio", "tasks", "translate"],
+    [
+      ...customizedV5.map((item) => item.id).filter((id) => id !== "train" && id !== "recipes"),
+      "library",
+      "audio",
+      "tasks",
+      "translate",
+    ],
   );
   assert.equal(customization.sidebarNav.at(-1)?.pinned, false);
 });
@@ -122,7 +129,7 @@ test("a customized version-5 sidebar keeps its order and only gains the rows add
 test("a user-arranged sidebar survives the migration", () => {
   const customization = sanitizeCustomization({
     sidebarNav: DEFAULT_CUSTOMIZATION.sidebarNav.map((item) =>
-      item.id === "recipes" ? { ...item, pinned: true } : item,
+      item.id === "export" ? { ...item, pinned: true } : item,
     ),
   });
   assert.strictEqual(
@@ -136,7 +143,7 @@ test("an install sitting on the version-6 default adopts the current layout", ()
   const migrated = migrateShippedSidebarNavDefault(customization, 6, 8);
   assert.deepEqual(migrated.sidebarNav, DEFAULT_CUSTOMIZATION.sidebarNav);
   const ids = migrated.sidebarNav.filter((item) => item.pinned).map((i) => i.id);
-  assert.deepEqual(ids, ["hub", "projects", "library", "images", "train"]);
+  assert.deepEqual(ids, ["hub", "projects", "library", "images"]);
 });
 
 test("an install sitting on the version-7 default gains Library and moves Video to More", () => {

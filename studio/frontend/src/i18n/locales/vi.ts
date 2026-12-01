@@ -1135,8 +1135,6 @@ export const vi = {
       projects: "Dự án",
       library: "Thư viện",
       hub: "Trung tâm mô hình",
-      train: "Huấn luyện",
-      recipes: "Công thức",
       images: "Hình ảnh",
       video: "Video",
       audio: "Âm thanh",
@@ -1191,7 +1189,6 @@ export const vi = {
       actions: "Thao tác",
       newChat: "Cuộc trò chuyện mới",
       newTemporaryChat: "Cuộc trò chuyện tạm thời mới",
-      fineTune: "Tinh chỉnh mô hình",
       generateImage: "Tạo hình ảnh",
       generateVideo: "Tạo video",
       untitledChat: "Cuộc trò chuyện chưa đặt tên",
@@ -1687,14 +1684,6 @@ export const vi = {
         switchToHub: {
           label: "Chuyển sang Trung tâm mô hình",
           description: "Đi tới Trung tâm mô hình",
-        },
-        switchToTrain: {
-          label: "Chuyển sang Huấn luyện",
-          description: "Đi tới không gian làm việc huấn luyện",
-        },
-        switchToRecipes: {
-          label: "Chuyển sang Công thức",
-          description: "Đi tới Data Recipes",
         },
         switchToImages: {
           label: "Chuyển sang Hình ảnh",

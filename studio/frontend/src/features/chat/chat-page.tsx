@@ -3,8 +3,8 @@
 
 import { isWebKitGTK } from "@/components/ui/theme-view-transition";
 import { useAppShellReadySignal } from "@/components/app-readiness";
+import { normalizeModelRef } from "./lib/model-ref";
 import {
-  applyModelLoadConfigToRuntime,
   clearModelConfigHandoff,
   currentRuntimePerModelConfig,
   type DeletedModelRef,
@@ -242,13 +242,6 @@ import {
 import { SectionNameDialog } from "./components/section-name-dialog";
 import { ProjectMenuItems } from "./components/project-menu-items";
 import { useFileProjectInSection } from "./hooks/use-file-project-in-section";
-import {
-  clearTrainingCompareHandoff,
-  getTrainingCompareHandoff,
-  normalizeModelRef,
-  pickTrainingCompareTarget,
-  trainingCompareSelection,
-} from "./lib/training-compare-handoff";
 import {
   externalReasoningTakesEffort,
   getExternalReasoningCapabilities,
@@ -4801,7 +4794,6 @@ export function ChatPage({
   }, [refresh, localModelInventory.refreshIfOlderThan]);
 
   useEffect(() => {
-    if (getTrainingCompareHandoff()) return;
     const controller = new AbortController();
     // Models and status only: a hanging LoRA scan would empty the picker via Promise.all.
     void refresh({
@@ -4824,89 +4816,6 @@ export function ChatPage({
     if (!active || !modelSelectorOpen) return;
     refreshDeferredModelInventories();
   }, [active, modelSelectorOpen, refreshDeferredModelInventories]);
-
-  useEffect(() => {
-    // ChatPage no longer remounts on navigation, so re-check the handoff on return.
-    if (!active) return;
-    const handoff = getTrainingCompareHandoff();
-    if (!handoff) return;
-    console.info("[chat-handoff] received", handoff);
-    function clearHandoff(): void {
-      clearTrainingCompareHandoff();
-    }
-
-    let canceled = false;
-    void (async () => {
-      try {
-        console.info("[chat-handoff] refreshing models+loras");
-        await refreshRef.current();
-        if (canceled) return;
-
-        const state = useChatRuntimeStore.getState();
-        const target = pickTrainingCompareTarget(state.loras, handoff);
-        const selectWithConfig = async (
-          selection: Pick<
-            SelectedModelInput,
-            "id" | "isLora" | "isDownloaded"
-          >,
-        ) => {
-          const previousConfig = currentRuntimePerModelConfig({
-            includeMaxSeqLength: true,
-          });
-          const remembered = rememberedConfigFor(selection);
-          const hasAppliedConfig = applyModelLoadConfigToRuntime(remembered);
-          await selectModelRef.current({
-            ...selection,
-            ...(hasAppliedConfig ? { keepSpeculative: true } : {}),
-            previousConfig,
-            // The runtime mirror carries no launch flags, so /load has nothing to inherit them from.
-            ...(remembered ? { config: remembered } : {}),
-          });
-        };
-        if (target) {
-          const selection = trainingCompareSelection(target);
-          console.info("[chat-handoff] loading trained model", {
-            ...selection,
-            baseModel: target.baseModel,
-          });
-          await selectWithConfig(selection);
-          if (canceled) return;
-          useChatRuntimeStore.getState().setActiveThreadId(null);
-          useChatRuntimeStore.getState().setContextUsage(null);
-          navigate({ to: "/chat", search: { compare: crypto.randomUUID() } });
-          clearHandoff();
-          console.info("[chat-handoff] loaded trained model + opened compare");
-          return;
-        }
-
-        if (
-          handoff.baseModel &&
-          state.models.some((model) => model.id === handoff.baseModel)
-        ) {
-          console.info("[chat-handoff] no lora match, loading base", {
-            id: handoff.baseModel,
-          });
-          await selectWithConfig({ id: handoff.baseModel, isLora: false });
-          if (canceled) return;
-        } else {
-          console.warn("[chat-handoff] no lora/base match found", {
-            requestedBaseModel: handoff.baseModel,
-            loraCount: state.loras.length,
-            modelCount: state.models.length,
-          });
-        }
-        clearHandoff();
-        console.info("[chat-handoff] completed");
-      } catch (error) {
-        console.error("[chat-handoff] failed", error);
-        clearHandoff();
-      }
-    })();
-
-    return () => {
-      canceled = true;
-    };
-  }, [active, navigate, rememberedConfigFor]);
 
   const tourSteps = useMemo(
     () =>

@@ -1086,8 +1086,6 @@ export const sv = {
       projects: "Projekt",
       library: "Bibliotek",
       hub: "Modellhub",
-      train: "Träna",
-      recipes: "Recept",
       images: "Bilder",
       video: "Video",
       audio: "Ljud",
@@ -1141,7 +1139,6 @@ export const sv = {
       actions: "Åtgärder",
       newChat: "Ny chatt",
       newTemporaryChat: "Ny tillfällig chatt",
-      fineTune: "Finjustera en modell",
       generateImage: "Generera en bild",
       generateVideo: "Generera en video",
       untitledChat: "Namnlös chatt",
@@ -1624,14 +1621,6 @@ export const sv = {
         switchToHub: {
           label: "Växla till Modellhubb",
           description: "Gå till modellhubben",
-        },
-        switchToTrain: {
-          label: "Växla till Träna",
-          description: "Gå till träningsarbetsytan",
-        },
-        switchToRecipes: {
-          label: "Växla till Recept",
-          description: "Gå till Datarecept",
         },
         switchToImages: {
           label: "Växla till Bilder",

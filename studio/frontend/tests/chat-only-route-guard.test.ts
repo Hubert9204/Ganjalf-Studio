@@ -71,24 +71,14 @@ test("a measured chat-only host reaches /video and its own explanation", () => {
   );
 });
 
-// The Train page has no capability message, so /studio still redirects on chat-only hosts.
-test("a measured chat-only host is still redirected off /studio", () => {
+// Ganjalf: the Train page and Data Recipes are gone, so their old paths redirect like any other.
+test("a measured chat-only host is still redirected off the retired /studio", () => {
   assert.equal(measuredChatOnly("/studio"), true);
   assert.equal(measuredChatOnly("/studio/runs"), true);
 });
 
-// "no_gpu" with PyTorch: Train runs on the CPU backend while chat stays GGUF-only.
-test("a measured CPU training host reaches /studio and nothing else that chat-only blocks", () => {
-  for (const path of ["/studio", "/studio/runs"]) {
-    assert.equal(redirectsToChatWith(path, true, false, false), false, path);
-  }
-  for (const path of ["/settings", "/studioish"]) {
-    assert.equal(redirectsToChatWith(path, true, false, false), true, path);
-  }
-});
-
-test("an unmeasured verdict still lets both pages wait it out", () => {
-  for (const path of ["/studio", "/studio/runs", "/video"]) {
+test("an unmeasured verdict still lets Video wait it out", () => {
+  for (const path of ["/video", "/video/anything"]) {
     assert.equal(
       redirectsToChat(path, true, true),
       false,
@@ -104,10 +94,10 @@ test("a deferred verdict is provisional, so no page is redirected on it", () => 
 });
 
 test("the pages that self-gate are unaffected, and everything else still redirects", () => {
-  for (const path of ["/chat", "/export", "/images", "/api-monitor", "/data-recipes"]) {
+  for (const path of ["/chat", "/export", "/images", "/api-monitor"]) {
     assert.equal(measuredChatOnly(path), false, `${path} no longer survives the guard`);
   }
-  for (const path of ["/settings", "/videos", "/videoish"]) {
+  for (const path of ["/settings", "/videos", "/videoish", "/data-recipes"]) {
     assert.equal(measuredChatOnly(path), true, `${path} slipped through the chat-only guard`);
   }
 });

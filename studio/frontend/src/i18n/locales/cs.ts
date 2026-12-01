@@ -1136,8 +1136,6 @@ export const cs = {
       projects: "Projekty",
       library: "Knihovna",
       hub: "Centrum modelů",
-      train: "Trénovat",
-      recipes: "Recepty",
       images: "Obrázky",
       video: "Video",
       audio: "Zvuk",
@@ -1193,7 +1191,6 @@ export const cs = {
       actions: "Akce",
       newChat: "Nový chat",
       newTemporaryChat: "Nový dočasný chat",
-      fineTune: "Doladit model",
       generateImage: "Generovat obrázek",
       generateVideo: "Generovat video",
       untitledChat: "Chat bez názvu",
@@ -1687,14 +1684,6 @@ export const cs = {
         switchToHub: {
           label: "Přejít na Centrum modelů",
           description: "Přejít do centra modelů",
-        },
-        switchToTrain: {
-          label: "Přejít na Trénovat",
-          description: "Přejít do pracovního prostoru trénování",
-        },
-        switchToRecipes: {
-          label: "Přejít na Recepty",
-          description: "Přejít do Data Recipes",
         },
         switchToImages: {
           label: "Přejít na Obrázky",

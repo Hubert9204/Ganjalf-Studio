@@ -242,50 +242,6 @@ test("videoNavHint stops telling a two-GPU host to get a GPU", () => {
   );
 });
 
-test("the sidebar's Train hint stops doing the same", () => {
-  const hint = lift(
-    sidebarSrc,
-    /const trainDisabledHint: string \| undefined = [\s\S]*?\n\s*: undefined;/,
-    "trainDisabledHint",
-    "app-sidebar.tsx",
-  );
-  const forReason = (
-    chatOnlyReason: string,
-    chatOnlyDetail: string | null,
-    chatOnlyHint: string | null = null,
-  ) =>
-    new Function(
-      "trainBlocked",
-      "chatOnlyReason",
-      "chatOnlyDetail",
-      "chatOnlyHint",
-      `${hint.replace(": string | undefined", "")}\nreturn trainDisabledHint;`,
-    )(true, chatOnlyReason, chatOnlyDetail, chatOnlyHint) as string | undefined;
-
-  // #14067: a closed AMD node replaces the reinstall advice.
-  const closed = forReason("torch_cuda_unavailable", "2.11.0+rocm7.0", HINT);
-  assert.ok(closed?.includes("sudo usermod -a -G render,video ada"));
-  assert.doesNotMatch(closed ?? "", /repair the installation/);
-
-  for (const reason of ["torch_cpu_build", "torch_cuda_unavailable"]) {
-    const withDetail = forReason(reason, "2.11.0+cpu");
-    assert.ok(withDetail);
-    assert.doesNotMatch(withDetail, /needs an NVIDIA or AMD GPU/);
-    assert.match(withDetail, /2\.11\.0\+cpu/);
-    const withoutDetail = forReason(reason, null);
-    assert.ok(withoutDetail);
-    assert.doesNotMatch(withoutDetail, /needs an NVIDIA or AMD GPU/);
-  }
-  // A CPU-only host with PyTorch trains on CPU and never reaches the hint; without PyTorch the
-  // GPU is not what is missing either.
-  const noGpu = forReason("no_gpu", null);
-  assert.ok(noGpu);
-  assert.doesNotMatch(noGpu, /needs an NVIDIA or AMD GPU/);
-  assert.match(noGpu, /PyTorch/);
-  assert.equal(forReason("detection_failed", null), undefined);
-});
-
-
 test("every string the banner reaches for exists", () => {
   const gpu = en.settings.resources.gpu as Record<string, string>;
   const liveMonitor = en.settings.resources.liveMonitor as Record<

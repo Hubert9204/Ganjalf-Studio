@@ -29,7 +29,6 @@ store.set(
       mcpAgent: "hermes",
       mcpOs: "windows",
       resourcesLiveUpdates: false,
-      fineTuneAction: "recipes",
     },
     version: 0,
   }),
@@ -50,7 +49,6 @@ test("a version 0 record hydrates every field", () => {
   assert.equal(s.mcpAgent, "hermes");
   assert.equal(s.mcpOs, "windows");
   assert.equal(s.resourcesLiveUpdates, false);
-  assert.equal(s.fineTuneAction, "recipes");
 });
 
 test("picking a model carries its quant, and clearing it clears the quant", () => {
@@ -76,10 +74,10 @@ test("a quant remembered for one model does not follow onto another", () => {
 });
 
 test("a setter write round-trips through localStorage", () => {
-  useSettingsPanelPrefsStore.getState().setFineTuneAction("export");
+  useSettingsPanelPrefsStore.getState().setMcpAgent("codex");
   const raw = store.get(KEY);
   assert.ok(raw, "nothing was written");
-  assert.equal(JSON.parse(raw as string).state.fineTuneAction, "export");
+  assert.equal(JSON.parse(raw as string).state.mcpAgent, "codex");
 });
 
 test("the Agents command shell override persists and rejects unknown values", () => {
@@ -103,11 +101,10 @@ test("a non-string model is refused rather than handed to the tab", () => {
   const merged = useSettingsPanelPrefsStore.persist.getOptions().merge;
   assert.ok(merged, "merge must be supplied, or untrusted JSON reaches the UI");
   const out = merged(
-    { agentsModel: 42, agentsVariant: [], fineTuneAction: "obliterate" },
+    { agentsModel: 42, agentsVariant: [] },
     useSettingsPanelPrefsStore.getState(),
-  ) as { agentsModel: unknown; fineTuneAction: string };
+  ) as { agentsModel: unknown };
   assert.equal(out.agentsModel, null);
-  assert.equal(out.fineTuneAction, "train");
 });
 
 test("the Audio API tab persists and a non-string is dropped", () => {
@@ -129,10 +126,10 @@ test("a persisted blob cannot replace the store actions", () => {
   const merged = useSettingsPanelPrefsStore.persist.getOptions().merge;
   assert.ok(merged);
   const out = merged(
-    { setFineTuneAction: 5 },
+    { setMcpAgent: 5 },
     useSettingsPanelPrefsStore.getState(),
-  ) as { setFineTuneAction: unknown };
-  assert.equal(typeof out.setFineTuneAction, "function");
+  ) as { setMcpAgent: unknown };
+  assert.equal(typeof out.setMcpAgent, "function");
 });
 
 test("a quant picked while following the resident model does not pin a model", () => {
@@ -222,7 +219,6 @@ test("an unreadable record leaves the defaults", () => {
   assert.equal(out.agentsModel, null);
   assert.equal(out.agentsVariant, null);
   assert.equal(out.resourcesLiveUpdates, true);
-  assert.equal(out.fineTuneAction, "train");
 });
 
 test("a dismissed driver notice round-trips, and a non-string record is dropped", () => {

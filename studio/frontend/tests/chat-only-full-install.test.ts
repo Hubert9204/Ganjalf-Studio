@@ -85,23 +85,3 @@ test("the CPU-only Chat only copy offers CPU training and none of the GPU featur
   assert.doesNotMatch(full.confirmDescriptionCpu, /reinstall/i);
 });
 
-test("the greyed Train row points at the Install type row, not at Danger zone", async () => {
-  const source = await readSrcAsync("components/app-sidebar.tsx");
-  const hint = /const trainDisabledHint: string \| undefined = ([\s\S]*?\n\s*: undefined);/.exec(source);
-  assert.ok(hint, "could not find trainDisabledHint");
-  const forNoTorch = (canRepair: boolean, chatOnlyHint: string | null = null) =>
-    new Function(
-      "trainBlocked",
-      "chatOnlyReason",
-      "chatOnlyDetail",
-      "chatOnlyHint",
-      "canRepair",
-      `return ${hint[1]};`,
-    )(true, "no_torch", null, chatOnlyHint, canRepair) as string;
-  assert.match(forNoTorch(true), /Use Upgrade to full install in Settings/);
-  assert.doesNotMatch(forNoTorch(true), /Repair installation/);
-  assert.match(forNoTorch(false), /--no-torch/);
-  assert.equal(forNoTorch(true, MAC_HINT), MAC_HINT);
-  assert.equal(forNoTorch(false, MAC_HINT), MAC_HINT);
-});
-

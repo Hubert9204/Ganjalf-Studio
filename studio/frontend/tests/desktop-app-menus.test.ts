@@ -70,8 +70,6 @@ test("the menus and the renderer name the same actions", () => {
     "go-projects",
     "go-library",
     "go-hub",
-    "go-train",
-    "go-recipes",
     "go-images",
     "go-video",
     "go-audio",

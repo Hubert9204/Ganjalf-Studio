@@ -199,8 +199,6 @@ FRONTEND_SHIPPED_SIDEBAR_NAV = [
     ("images", True),
     ("video", False),
     ("audio", False),
-    ("train", True),
-    ("recipes", False),
     ("export", False),
     ("api", False),
     ("tasks", False),
@@ -239,13 +237,34 @@ def test_customization_sidebar_nav_preserves_order_and_normalizes():
         ("library", True),
         ("images", True),
         ("audio", False),
-        ("train", True),
-        ("recipes", False),
         ("export", False),
         ("api", False),
         ("tasks", False),
         ("translate", False),
     ]
+
+
+def test_customization_sidebar_nav_drops_the_retired_training_rows():
+    # A layout saved before Train and Data Recipes were removed still loads, without them.
+    p = PersonalizationPayload.model_validate(
+        {
+            "appearance": {
+                "customization": {
+                    "sidebarNav": [
+                        {"id": "train", "pinned": True},
+                        {"id": "hub", "pinned": True},
+                        {"id": "recipes", "pinned": True},
+                    ],
+                    "sidebarNavAuto": ["projects", "train"],
+                }
+            }
+        }
+    )
+    c = p.appearance.customization
+    ids = [i.id for i in c.sidebarNav]
+    assert "train" not in ids and "recipes" not in ids
+    assert ids[0] == "hub"
+    assert c.sidebarNavAuto == ["projects"]
 
 
 def test_customization_sidebar_nav_rejects_unknown_id():
@@ -532,10 +551,8 @@ def test_personalization_route_roundtrip_real_shape(monkeypatch):
                     {"id": "video", "pinned": True},
                     {"id": "audio", "pinned": False},
                     {"id": "hub", "pinned": True},
-                    {"id": "train", "pinned": True},
                     {"id": "projects", "pinned": False},
                     {"id": "library", "pinned": True},
-                    {"id": "recipes", "pinned": False},
                     {"id": "export", "pinned": False},
                     {"id": "api", "pinned": False},
                     {"id": "tasks", "pinned": False},

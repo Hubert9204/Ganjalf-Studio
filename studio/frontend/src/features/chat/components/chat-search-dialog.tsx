@@ -18,7 +18,7 @@ import {
 } from "@/features/settings/hooks/use-shortcut";
 import type { ShortcutId } from "@/features/settings/lib/keyboard-shortcuts";
 import { type TranslationKey, useT } from "@/i18n";
-import { MessageCircleIcon, TestTubeOutlineIcon } from "@/lib/hugeicons-derived";
+import { MessageCircleIcon } from "@/lib/hugeicons-derived";
 import { cn } from "@/lib/utils";
 import {
   Cancel01Icon,
@@ -124,7 +124,7 @@ interface Row extends ChatSearchRow {
 
 type ActionId = Extract<
   ShortcutId,
-  "newChat" | "newTemporaryChat" | "switchToTrain" | "switchToImages" | "switchToVideo"
+  "newChat" | "newTemporaryChat" | "switchToImages" | "switchToVideo"
 >;
 
 interface Action {
@@ -139,11 +139,6 @@ const ACTIONS: Action[] = [
     id: "newTemporaryChat",
     icon: BubbleChatTemporaryIcon,
     labelKey: "shell.search.newTemporaryChat",
-  },
-  {
-    id: "switchToTrain",
-    icon: TestTubeOutlineIcon,
-    labelKey: "shell.search.fineTune",
   },
   {
     id: "switchToImages",
@@ -197,7 +192,6 @@ export function ChatSearchDialog() {
   const available: Record<ActionId, boolean> = {
     newChat: useShortcutAvailable("newChat", false),
     newTemporaryChat: useShortcutAvailable("newTemporaryChat", false),
-    switchToTrain: useShortcutAvailable("switchToTrain", false),
     switchToImages: useShortcutAvailable("switchToImages", false),
     switchToVideo: useShortcutAvailable("switchToVideo", false),
   };

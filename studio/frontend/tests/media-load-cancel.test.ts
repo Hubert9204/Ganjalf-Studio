@@ -268,16 +268,3 @@ for (const [page, path] of PAGES) {
 test("the download manager keeps its own, differently named cancel", () => {
   assert.match(DOWNLOAD_PANEL, /"Cancel download"/);
 });
-
-test("cancelling a deploy does not leave the adapter queued", () => {
-  // pendingDeploy applies to the next resident model, so cancels must clear it.
-  const SOURCE = readText("../src/features/images/images-page.tsx");
-  const drop = SOURCE.slice(
-    SOURCE.indexOf("const dropResidentState = useCallback("),
-    SOURCE.indexOf(
-      "}, [dismissLoadToast,",
-      SOURCE.indexOf("const dropResidentState = useCallback("),
-    ),
-  );
-  assert.match(drop, /pendingDeploy\.current = null;/);
-});

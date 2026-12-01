@@ -90,8 +90,6 @@ export const SIDEBAR_NAV_ITEM_IDS = [
   "images",
   "video",
   "audio",
-  "train",
-  "recipes",
   "export",
   "api",
   // Last and under "More", so they join every saved layout without moving anything.
@@ -137,8 +135,6 @@ export const SIDEBAR_NAV_DEFAULT_PINNED: Record<SidebarNavItemId, boolean> = {
   images: true,
   video: false,
   audio: false,
-  train: true,
-  recipes: false,
   export: false,
   api: false,
   tasks: false,
@@ -146,8 +142,9 @@ export const SIDEBAR_NAV_DEFAULT_PINNED: Record<SidebarNavItemId, boolean> = {
 };
 
 /** Every previously shipped layout, so a migration can tell an untouched install from an
- * arranged one. */
-const SHIPPED_SIDEBAR_NAV_DEFAULTS: SidebarNavItemPref[][] = [
+ * arranged one. They still name the retired `train` and `recipes` rows, which sanitizing drops
+ * from them and from the stored layout alike. */
+const SHIPPED_SIDEBAR_NAV_DEFAULTS: { id: string; pinned: boolean }[][] = [
   [
     { id: "projects", pinned: true },
     { id: "hub", pinned: true },

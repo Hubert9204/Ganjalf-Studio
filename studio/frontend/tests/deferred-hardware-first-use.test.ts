@@ -107,10 +107,10 @@ test("an unauthenticated navigation never requests a hardware probe", async () =
 });
 
 test("only hardware-gated destinations request detection, including direct child links", () => {
-  for (const path of ["/studio", "/studio/run", "/video", "/video/model", "/export"]) {
+  for (const path of ["/video", "/video/model", "/export", "/export/run"]) {
     assert.equal(routeNeedsHardware(path), true, path);
   }
-  for (const path of ["/", "/chat", "/login", "/hub", "/projects", "/studio-other"]) {
+  for (const path of ["/", "/chat", "/login", "/hub", "/projects", "/studio", "/video-other"]) {
     assert.equal(routeNeedsHardware(path), false, path);
   }
   assert.match(
@@ -164,10 +164,10 @@ test("the real route guard keeps hover preloads cold and starts detection on nav
     () => true, () => true, () => { throw new Error("unexpected redirect"); },
   ) as (options: { location: { pathname: string }; preload: boolean }) => Promise<void>;
 
-  await beforeLoad({ location: { pathname: "/studio" }, preload: true });
+  await beforeLoad({ location: { pathname: "/video" }, preload: true });
   assert.deepEqual(urls, ["/api/health"]);
   replies = [GPU];
-  await beforeLoad({ location: { pathname: "/studio" }, preload: false });
+  await beforeLoad({ location: { pathname: "/video" }, preload: false });
   assert.deepEqual(urls, ["/api/health", "/api/health?detect_hardware=true"]);
   assert.equal(usePlatformStore.getState().capabilitiesUnknown(), false);
 });

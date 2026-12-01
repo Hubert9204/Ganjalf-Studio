@@ -1069,8 +1069,6 @@ export const he = {
       projects: "פרויקטים",
       library: "ספרייה",
       hub: "מאגר המודלים",
-      train: "אימון",
-      recipes: "מתכונים",
       images: "תמונות",
       video: "וידאו",
       audio: "אודיו",
@@ -1124,7 +1122,6 @@ export const he = {
       actions: "פעולות",
       newChat: "צ'אט חדש",
       newTemporaryChat: "צ'אט זמני חדש",
-      fineTune: "כוונון עדין של מודל",
       generateImage: "יצירת תמונה",
       generateVideo: "יצירת וידאו",
       untitledChat: "צ'אט ללא שם",
@@ -1597,14 +1594,6 @@ export const he = {
         switchToHub: {
           label: "עבור למאגר המודלים",
           description: "עבור למאגר המודלים",
-        },
-        switchToTrain: {
-          label: "עבור לאימון",
-          description: "עבור לסביבת העבודה של האימון",
-        },
-        switchToRecipes: {
-          label: "עבור למתכונים",
-          description: "עבור למתכוני נתונים",
         },
         switchToImages: {
           label: "עבור לתמונות",

@@ -5,7 +5,6 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 export type ExampleOs = "unix" | "windows";
-export type FineTuneAction = "train" | "recipes" | "export";
 
 export const SETTINGS_PANEL_PREFS_STORAGE_KEY = "unsloth_settings_panel_prefs";
 
@@ -47,22 +46,13 @@ export interface SettingsPanelPrefsState {
   dismissedDriverWarning: string | null;
   dismissDriverWarning: (driverVersion: string) => void;
 
-  fineTuneAction: FineTuneAction;
-  setFineTuneAction: (action: FineTuneAction) => void;
 }
 
 const EXAMPLE_OS_VALUES: ExampleOs[] = ["unix", "windows"];
-const FINE_TUNE_VALUES: FineTuneAction[] = ["train", "recipes", "export"];
 
 // Whitelist: localStorage is untyped and a bad record would crash agents-tab path checks.
 function text(value: unknown): string | null {
   return typeof value === "string" && value.length > 0 ? value : null;
-}
-
-function oneOf<T extends string>(value: unknown, allowed: T[], fallback: T): T {
-  return typeof value === "string" && (allowed as string[]).includes(value)
-    ? (value as T)
-    : fallback;
 }
 
 function sanitize(
@@ -102,7 +92,6 @@ function sanitize(
         ? raw.resourcesLiveUpdates
         : true,
     dismissedDriverWarning: text(raw.dismissedDriverWarning),
-    fineTuneAction: oneOf(raw.fineTuneAction, FINE_TUNE_VALUES, "train"),
   };
 }
 
@@ -143,8 +132,6 @@ export const useSettingsPanelPrefsStore = create<SettingsPanelPrefsState>()(
       dismissDriverWarning: (dismissedDriverWarning) =>
         set({ dismissedDriverWarning }),
 
-      fineTuneAction: "train",
-      setFineTuneAction: (fineTuneAction) => set({ fineTuneAction }),
     }),
     {
       name: SETTINGS_PANEL_PREFS_STORAGE_KEY,

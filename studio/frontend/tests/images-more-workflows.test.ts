@@ -36,7 +36,7 @@ test("an unpinned Images row opens its workflows from More", () => {
   );
   assert.match(
     images,
-    /const current = props\.active && pageMode === "create" \? workflow : null;/,
+    /const current = props\.active \? workflow : null;/,
   );
 
   const submenu = block(

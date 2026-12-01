@@ -4,10 +4,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  getTrainingCompareHandoff,
-  setTrainingCompareHandoff,
-} from "../src/features/chat/lib/training-compare-handoff.ts";
-import {
   BROWSER_ACCOUNT_KEY,
   installAccountTransitionListener,
   transitionBrowserAccount,
@@ -31,7 +27,10 @@ function storage(): Storage {
   };
 }
 
-test("peer-tab account switch clears Alice's training handoff before Bob reloads", async () => {
+// A chat-scoped session entry Alice left behind, as a pending hand-off between pages would be.
+const ALICE_SESSION_KEY = "chat:pending-handoff:v1";
+
+test("peer-tab account switch clears Alice's session content before Bob reloads", async () => {
   const localStorage = storage();
   localStorage.setItem(BROWSER_ACCOUNT_KEY, "account:a1:alice");
   localStorage.setItem("unsloth_auth_token", "alice-token");
@@ -50,7 +49,7 @@ test("peer-tab account switch clears Alice's training handoff before Bob reloads
       reload() {
         reloads++;
         assert.equal(localStorage.getItem("unsloth_auth_token"), "bob-token");
-        handoffAtReload = getTrainingCompareHandoff();
+        handoffAtReload = peerSession.getItem(ALICE_SESSION_KEY);
       },
     },
   } as unknown as Window;
@@ -60,7 +59,7 @@ test("peer-tab account switch clears Alice's training handoff before Bob reloads
     configurable: true,
   });
   try {
-    setTrainingCompareHandoff("alice-private/confidential-finetune");
+    peerSession.setItem(ALICE_SESSION_KEY, JSON.stringify({ model: "alice-private/confidential" }));
     installAccountTransitionListener(peer);
     const loginTab = {
       localStorage,
@@ -91,7 +90,7 @@ test("peer-tab account switch clears Alice's training handoff before Bob reloads
     assert.equal(
       handoffAtReload,
       null,
-      "Bob inherits Alice's pending training comparison",
+      "Bob inherits Alice's pending session content",
     );
   } finally {
     if (priorWindow) Object.defineProperty(globalThis, "window", priorWindow);

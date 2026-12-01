@@ -589,8 +589,6 @@ SHORTCUT_NOT_AREAS = {
         "switchToChat",
         "switchToProjects",
         "switchToHub",
-        "switchToTrain",
-        "switchToRecipes",
         "switchToImages",
         "switchToVideo",
         "switchToAudio",

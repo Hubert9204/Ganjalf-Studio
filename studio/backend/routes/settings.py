@@ -5146,8 +5146,6 @@ SIDEBAR_NAV_ITEM_DEFAULTS = {
     "images": True,
     "video": False,
     "audio": False,
-    "train": True,
-    "recipes": False,
     "export": False,
     "api": False,
     "tasks": False,
@@ -5182,6 +5180,10 @@ def _default_sidebar_menu() -> "list[PersonalizationSidebarMenuItem]":
         for item_id, visible in SIDEBAR_MENU_ITEM_DEFAULTS.items()
     ]
 
+
+# Ganjalf: Train and Data Recipes are gone. Their ids still parse, so a record saved before the
+# removal loads, and the validators drop them.
+_RETIRED_SIDEBAR_NAV_IDS = frozenset({"train", "recipes"})
 
 SidebarNavItemId = Literal[
     "hub",
@@ -5272,7 +5274,7 @@ class PersonalizationCustomization(BaseModel):
     def _validate_sidebar_nav_auto(cls, value: Optional[list[str]]) -> Optional[list[str]]:
         if value is None:
             return None
-        seen: set[str] = set()
+        seen: set[str] = set(_RETIRED_SIDEBAR_NAV_IDS)
         return [item for item in value if not (item in seen or seen.add(item))]
 
     @field_validator("sidebarMenu")
@@ -5294,7 +5296,7 @@ class PersonalizationCustomization(BaseModel):
         cls, value: list[PersonalizationSidebarNavItem]
     ) -> list[PersonalizationSidebarNavItem]:
         # Like sidebarMenu, but order is preserved: dedupe, then append missing.
-        seen: set[str] = set()
+        seen: set[str] = set(_RETIRED_SIDEBAR_NAV_IDS)
         items = [item for item in value if not (item.id in seen or seen.add(item.id))]
         for item_id, pinned in SIDEBAR_NAV_ITEM_DEFAULTS.items():
             if item_id not in seen:

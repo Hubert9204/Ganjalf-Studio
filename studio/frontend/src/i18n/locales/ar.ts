@@ -1032,8 +1032,6 @@ export const ar = {
       hub: "مركز النماذج",
       projects: "المشاريع",
       library: "المكتبة",
-      train: "تدريب",
-      recipes: "الوصفات",
       images: "الصور",
       video: "الفيديو",
       audio: "الصوت",
@@ -1087,7 +1085,6 @@ export const ar = {
       actions: "الإجراءات",
       newChat: "محادثة جديدة",
       newTemporaryChat: "محادثة مؤقتة جديدة",
-      fineTune: "ضبط نموذج",
       generateImage: "إنشاء صورة",
       generateVideo: "إنشاء فيديو",
       untitledChat: "محادثة بلا عنوان",
@@ -1546,14 +1543,6 @@ export const ar = {
         switchToHub: {
           label: "التبديل إلى مركز النماذج",
           description: "الانتقال إلى مركز النماذج",
-        },
-        switchToTrain: {
-          label: "التبديل إلى التدريب",
-          description: "الانتقال إلى مساحة عمل التدريب",
-        },
-        switchToRecipes: {
-          label: "التبديل إلى Recipes",
-          description: "الانتقال إلى Data Recipes",
         },
         switchToImages: {
           label: "التبديل إلى الصور",

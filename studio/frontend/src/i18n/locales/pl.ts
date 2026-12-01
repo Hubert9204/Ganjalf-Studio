@@ -1141,8 +1141,6 @@ export const pl = {
       projects: "Projekty",
       library: "Biblioteka",
       hub: "Centrum modeli",
-      train: "Trenowanie",
-      recipes: "Przepisy",
       images: "Obrazy",
       video: "Wideo",
       audio: "Audio",
@@ -1198,7 +1196,6 @@ export const pl = {
       actions: "Działania",
       newChat: "Nowy czat",
       newTemporaryChat: "Nowy czat tymczasowy",
-      fineTune: "Dostrój model",
       generateImage: "Wygeneruj obraz",
       generateVideo: "Wygeneruj wideo",
       untitledChat: "Czat bez tytułu",
@@ -1695,14 +1692,6 @@ export const pl = {
         switchToHub: {
           label: "Przełącz na Centrum modeli",
           description: "Przejdź do centrum modeli",
-        },
-        switchToTrain: {
-          label: "Przełącz na Trenowanie",
-          description: "Przejdź do obszaru roboczego trenowania",
-        },
-        switchToRecipes: {
-          label: "Przełącz na Przepisy",
-          description: "Przejdź do Data Recipes",
         },
         switchToImages: {
           label: "Przełącz na Obrazy",

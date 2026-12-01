@@ -1034,8 +1034,6 @@ export const ja = {
       hub: "モデルハブ",
       projects: "プロジェクト",
       library: "ライブラリ",
-      train: "トレーニング",
-      recipes: "レシピ",
       images: "画像",
       video: "動画",
       audio: "音声",
@@ -1089,7 +1087,6 @@ export const ja = {
       actions: "アクション",
       newChat: "新規チャット",
       newTemporaryChat: "新しい一時チャット",
-      fineTune: "モデルをファインチューン",
       generateImage: "画像を生成",
       generateVideo: "動画を生成",
       untitledChat: "無題のチャット",
@@ -1548,14 +1545,6 @@ export const ja = {
         switchToHub: {
           label: "モデルハブへ切り替え",
           description: "モデルハブへ移動します",
-        },
-        switchToTrain: {
-          label: "トレーニングへ切り替え",
-          description: "トレーニングのワークスペースへ移動します",
-        },
-        switchToRecipes: {
-          label: "Recipes へ切り替え",
-          description: "Data Recipes へ移動します",
         },
         switchToImages: {
           label: "画像へ切り替え",

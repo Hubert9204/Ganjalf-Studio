@@ -296,10 +296,10 @@ test("a Chat launch that applies remembered config carries its arguments", () =>
   // /load inherits flags only from the same resident model, so cold launches must send them.
   assert.match(
     CHAT_PAGE,
-    /const remembered = rememberedConfigFor\(selection\);/,
+    /const loadConfig =\s*selection\.config \?\? rememberedConfigFor\(selection\);/,
   );
   assert.match(
     CHAT_PAGE,
-    /\.\.\.\(remembered \? \{ config: remembered \} : \{\}\),/,
+    /\.\.\.\(loadConfig \? \{ config: loadConfig, keepSpeculative: true \} : \{\}\),/,
   );
 });

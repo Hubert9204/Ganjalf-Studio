@@ -1141,8 +1141,6 @@ export const uk = {
       projects: "Проєкти",
       library: "Бібліотека",
       hub: "Центр моделей",
-      train: "Навчання",
-      recipes: "Рецепти",
       images: "Зображення",
       video: "Відео",
       audio: "Аудіо",
@@ -1197,7 +1195,6 @@ export const uk = {
       actions: "Дії",
       newChat: "Новий чат",
       newTemporaryChat: "Новий тимчасовий чат",
-      fineTune: "Донавчити модель",
       generateImage: "Згенерувати зображення",
       generateVideo: "Згенерувати відео",
       untitledChat: "Чат без назви",
@@ -1691,14 +1688,6 @@ export const uk = {
         switchToHub: {
           label: "Перейти до центру моделей",
           description: "Перейти до центру моделей",
-        },
-        switchToTrain: {
-          label: "Перейти до навчання",
-          description: "Перейти до робочої області навчання",
-        },
-        switchToRecipes: {
-          label: "Перейти до рецептів",
-          description: "Перейти до Data Recipes",
         },
         switchToImages: {
           label: "Перейти до зображень",

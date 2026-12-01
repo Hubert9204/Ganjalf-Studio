@@ -1078,8 +1078,6 @@ export const en = {
       projects: "Projects",
       library: "Library",
       hub: "Model hub",
-      train: "Train",
-      recipes: "Recipes",
       images: "Images",
       video: "Video",
       audio: "Audio",
@@ -1137,7 +1135,6 @@ export const en = {
       actions: "Actions",
       newChat: "New chat",
       newTemporaryChat: "New temporary chat",
-      fineTune: "Fine-tune a model",
       generateImage: "Generate an image",
       generateVideo: "Generate a video",
       untitledChat: "Untitled chat",
@@ -1597,14 +1594,6 @@ export const en = {
         switchToHub: {
           label: "Switch to Model hub",
           description: "Go to the model hub",
-        },
-        switchToTrain: {
-          label: "Switch to Train",
-          description: "Go to the training workspace",
-        },
-        switchToRecipes: {
-          label: "Switch to Recipes",
-          description: "Go to Data Recipes",
         },
         switchToImages: {
           label: "Switch to Images",

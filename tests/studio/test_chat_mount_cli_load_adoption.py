@@ -583,7 +583,11 @@ def test_the_mount_refresh_does_not_wait_on_the_lora_inventory():
     """So the mount reads models and status only. The deferred inventory refresh 1.2s later
     owns the LoRA list, and its failing is survivable: the picker already has its models."""
     source = CHAT_PAGE.read_text(encoding = "utf-8")
-    effect = _between(source, "if (getTrainingCompareHandoff()) return;", "}, 1200);")
+    effect = _between(
+        source,
+        "// Models and status only: a hanging LoRA scan would empty the picker via Promise.all.",
+        "}, 1200);",
+    )
     assert re.search(r"void refresh\(\{\s*includeLoras: false,", effect), effect
     assert "waitForServerModel: !useChatRuntimeStore.getState().params.checkpoint" in effect
     assert "refreshDeferredModelInventories();" in effect

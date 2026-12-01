@@ -19,7 +19,7 @@ test("the Images workflow list treats the mobile sheet as expanded", async () =>
   );
   assert.match(
     source,
-    /const imagesWorkflowsListed =\s+sidebarRowsLabelled &&/,
+    /const imagesWorkflowsListed = sidebarRowsLabelled;/,
   );
 
   const imagesRow = source.slice(

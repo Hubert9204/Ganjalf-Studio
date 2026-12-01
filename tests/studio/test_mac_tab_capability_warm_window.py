@@ -22,14 +22,7 @@ APP_SIDEBAR = REPO / "studio/frontend/src/components/app-sidebar.tsx"
 
 BASE = "http://127.0.0.1:18893"
 SETTLED = {"status": "healthy", "service": "Unsloth UI Backend", "device_type": "mac"}
-UNMEASURED = {"status": "healthy", "service": "Unsloth UI Backend", "hardware_detecting": True}
 
-# Spelled out so these cases run against a build without the constant; the drift test
-# keeps the spelling honest.
-TRAIN = "train"
-
-GREYED = {"disabled": True, "spinner": False}
-SPINNING = {"disabled": False, "spinner": True}
 SETTLED_ENABLED = {"disabled": False, "spinner": False}
 
 
@@ -46,8 +39,6 @@ def _load(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setenv("BASE_URL", BASE)
     monkeypatch.setenv("STUDIO_OLD_PW", "stub-password")
     monkeypatch.setenv("PW_ART_DIR", str(tmp_path / "art"))
-    # The stub answers instantly; the real 15s settle would only delay a red test.
-    monkeypatch.setenv("STUDIO_MAC_FORCED_PENDING_S", "0.2")
     spec = importlib.util.spec_from_file_location("mac_tab_capabilities_under_test", SCRIPT)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -101,8 +92,6 @@ class FakePage:
         self.sections = sections
         self.hidden_sections = hidden_sections
         self.url = f"{BASE}/chat"
-        self.routed: list[str] = []
-        self.unrouted: list[str] = []
         self.gotos: list[str] = []
         self.screenshots: list[str] = []
 
@@ -112,18 +101,6 @@ class FakePage:
         arg = None,
     ):
         return {rid: self.rows.get(rid) for rid in (arg or [])}
-
-    def route(self, pattern, handler) -> None:
-        self.routed.append(pattern)
-        # Prove the body parses in the browser, not just that route() was called.
-        handler(_RecordingRoute(self))
-
-    def unroute(
-        self,
-        pattern,
-        handler = None,
-    ) -> None:
-        self.unrouted.append(pattern)
 
     def goto(
         self,
@@ -176,21 +153,6 @@ class FakePage:
         return FakeLocator(self.rows.get(rid) is not None)
 
 
-class _RecordingRoute:
-    def __init__(self, page: FakePage) -> None:
-        self.page = page
-
-    def fulfill(
-        self,
-        status = None,
-        content_type = None,
-        body = None,
-    ) -> None:
-        import json
-        self.page.fulfilled = json.loads(body)
-        self.page.fulfilled_status = status
-
-
 def _health(mod, bodies):
     """Point the script's backend reads at a scripted sequence of /api/health bodies."""
     queue = list(bodies)
@@ -200,147 +162,6 @@ def _health(mod, bodies):
         return 200, dict(body), "ok"
 
     mod._get_json = fake
-
-
-def test_greyed_row_fails_even_though_the_warm_window_already_shut(tmp_path, monkeypatch):
-    """A greyed row fails even when the warm window already shut: health has settled so the sampler
-    observes nothing, and without the forced-verdict check this run went green."""
-    mod = _load(tmp_path, monkeypatch)
-    _health(mod, [SETTLED])
-    page = FakePage({TRAIN: GREYED})
-
-    mod.assert_row_never_greyed_while_unmeasured(page)
-
-    assert mod._failed, (
-        "the run passed with the warm window already shut and the Train row greyed "
-        "out; this is the state the whole script exists to catch"
-    )
-    assert any("disabled" in m for m in mod._failed), mod._failed
-
-
-def test_row_with_no_spinner_fails(tmp_path, monkeypatch):
-    """Enabled but not spinning is still wrong: an unmeasured capability has to read as
-    'still checking', not as a settled verdict that happens to allow the click."""
-    mod = _load(tmp_path, monkeypatch)
-    _health(mod, [SETTLED])
-    page = FakePage({TRAIN: SETTLED_ENABLED})
-
-    mod.assert_row_never_greyed_while_unmeasured(page)
-
-    assert any("spinner" in m for m in mod._failed), mod._failed
-
-
-def test_absent_row_fails_instead_of_skipping(tmp_path, monkeypatch):
-    """A row that never renders is the signed-out / unrendered shape. It must not be
-    read as 'nothing to check here'."""
-    mod = _load(tmp_path, monkeypatch)
-    _health(mod, [SETTLED])
-    page = FakePage({TRAIN: None}, row_missing = True)
-
-    mod.assert_row_never_greyed_while_unmeasured(page)
-
-    assert any("never rendered" in m for m in mod._failed), mod._failed
-
-
-def test_spinning_row_passes_and_the_route_is_lifted(tmp_path, monkeypatch):
-    """The only green case: a spinning row passes on a forced unmeasured verdict, and the route
-    interception is lifted so the tab walk that follows sees the real backend."""
-    mod = _load(tmp_path, monkeypatch)
-    _health(mod, [SETTLED])
-    page = FakePage({TRAIN: SPINNING})
-
-    mod.assert_row_never_greyed_while_unmeasured(page)
-
-    assert mod._failed == []
-    assert page.routed == ["**/api/health"]
-    assert page.unrouted == ["**/api/health"]
-    assert page.gotos == [f"{BASE}/chat"]
-
-
-def test_forced_body_is_a_real_reply_with_the_measurement_removed(tmp_path, monkeypatch):
-    """The forced body must stay provisional under env.ts rules: hardware detecting, no device_type,
-    and not the deferred marker, which env.ts reads as settled and would grey rows out."""
-    mod = _load(tmp_path, monkeypatch)
-    _health(mod, [{**SETTLED, "hardware_detection_deferred": True, "studio_root_id": "abc"}])
-    page = FakePage({TRAIN: SPINNING})
-
-    mod.assert_row_never_greyed_while_unmeasured(page)
-
-    assert page.fulfilled_status == 200
-    assert page.fulfilled["hardware_detecting"] is True
-    assert page.fulfilled["chat_only"] is True
-    assert "device_type" not in page.fulfilled
-    assert "hardware_detection_deferred" not in page.fulfilled
-    assert page.fulfilled["studio_root_id"] == "abc"
-
-
-def test_unreadable_health_fails_rather_than_returning_early(tmp_path, monkeypatch):
-    """No body to build the provisional reply from means the check did not run. Say so."""
-    mod = _load(tmp_path, monkeypatch)
-    mod._get_json = lambda path, timeout = 10.0: (0, None, "refused")
-    page = FakePage({TRAIN: SPINNING})
-
-    mod.assert_row_never_greyed_while_unmeasured(page)
-
-    assert any("provisional" in m for m in mod._failed), mod._failed
-
-
-def test_real_warm_grey_out_still_fails(tmp_path, monkeypatch):
-    mod = _load(tmp_path, monkeypatch)
-    _health(mod, [UNMEASURED, SETTLED])
-    page = FakePage({TRAIN: GREYED})
-
-    mod.sample_natural_warm_window(page)
-
-    assert any("hardware_detecting=true" in m for m in mod._failed), mod._failed
-
-
-def test_sampler_that_cannot_read_the_page_at_all_fails(tmp_path, monkeypatch):
-    """The bare `except Exception: break` this replaced turned a dead page into a
-    silent zero-observation pass."""
-    mod = _load(tmp_path, monkeypatch)
-    _health(mod, [UNMEASURED])
-    page = FakePage({TRAIN: SPINNING})
-    page.evaluate = lambda script, arg = None: (_ for _ in ()).throw(RuntimeError("page closed"))
-
-    mod.sample_natural_warm_window(page)
-
-    assert any("could not read the sidebar" in m for m in mod._failed), mod._failed
-
-
-def test_a_navigation_in_flight_on_the_first_read_is_not_a_failure(tmp_path, monkeypatch):
-    """A navigation in flight on the first read is not a failure: the forced password change can
-    abort the post-login goto and drop the first evaluate's context."""
-    mod = _load(tmp_path, monkeypatch)
-    _health(mod, [UNMEASURED, SETTLED])
-    page = FakePage({TRAIN: SPINNING})
-    real_evaluate = page.evaluate
-    lost = ["Page.evaluate: Execution context was destroyed, most likely because of a navigation"]
-
-    def evaluate(script, arg = None):
-        if lost:
-            raise RuntimeError(lost.pop())
-        return real_evaluate(script, arg)
-
-    page.evaluate = evaluate
-    page.wait_for_load_state = lambda *a, **k: None
-
-    mod.sample_natural_warm_window(page)
-
-    assert not lost, "the context loss was never hit, so this proves nothing"
-    assert not any("could not read the sidebar" in m for m in mod._failed), mod._failed
-
-
-def test_missed_warm_window_alone_is_not_a_failure(tmp_path, monkeypatch):
-    """Missing the real window is normal and must stay quiet, or the macOS job goes red
-    on every run. The forced check above is what carries the guarantee instead."""
-    mod = _load(tmp_path, monkeypatch)
-    _health(mod, [SETTLED])
-    page = FakePage({TRAIN: SPINNING})
-
-    mod.sample_natural_warm_window(page)
-
-    assert mod._failed == []
 
 
 def test_drive_tabs_fails_when_the_pinned_rows_never_render(tmp_path, monkeypatch):
@@ -473,7 +294,6 @@ def test_inline_row_ids_match_the_frontends_default_pinned_set():
         f"{sorted(pinned)}; a row that is not pinned renders no data-testid, so any "
         "assertion on it can only ever observe nothing"
     )
-    assert _module_constant("GATED_ROW_ID") in pinned
 
 
 def _module_constant(name: str):
@@ -486,27 +306,6 @@ def _module_constant(name: str):
         if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", None) == name:
             return ast.literal_eval(node.value)
     raise AssertionError(f"{name} is not defined in {SCRIPT.name}")
-
-
-def test_the_forced_verdict_check_is_wired_into_the_public_entry_point():
-    """main() calls assert_row_never_greyed_while_unmeasured, and that has to be what
-    reaches the forced check. Splitting them apart without calling both from main is the
-    one edit that would restore the vacuous pass while every test above still passes."""
-    import ast
-
-    tree = ast.parse(SCRIPT.read_text(encoding = "utf-8"))
-    called = {}
-    for node in ast.walk(tree):
-        if isinstance(node, ast.FunctionDef):
-            called[node.name] = {
-                sub.func.id
-                for sub in ast.walk(node)
-                if isinstance(sub, ast.Call) and isinstance(sub.func, ast.Name)
-            }
-    assert "assert_pending_state_on_forced_verdict" in called.get(
-        "assert_row_never_greyed_while_unmeasured", set()
-    )
-    assert "assert_row_never_greyed_while_unmeasured" in called.get("main", set())
 
 
 POLL_S = 5.0

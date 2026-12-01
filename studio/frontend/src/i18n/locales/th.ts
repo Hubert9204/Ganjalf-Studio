@@ -1083,8 +1083,6 @@ export const th = {
       projects: "โปรเจกต์",
       library: "คลัง",
       hub: "ฮับโมเดล",
-      train: "เทรน",
-      recipes: "สูตร",
       images: "รูปภาพ",
       video: "วิดีโอ",
       audio: "เสียง",
@@ -1139,7 +1137,6 @@ export const th = {
       actions: "การดำเนินการ",
       newChat: "แชทใหม่",
       newTemporaryChat: "แชทชั่วคราวใหม่",
-      fineTune: "ปรับแต่งโมเดล",
       generateImage: "สร้างรูปภาพ",
       generateVideo: "สร้างวิดีโอ",
       untitledChat: "แชทที่ไม่มีชื่อ",
@@ -1613,14 +1610,6 @@ export const th = {
         switchToHub: {
           label: "สลับไปที่ฮับโมเดล",
           description: "ไปที่ฮับโมเดล",
-        },
-        switchToTrain: {
-          label: "สลับไปที่เทรน",
-          description: "ไปที่พื้นที่ทำงานการเทรน",
-        },
-        switchToRecipes: {
-          label: "สลับไปที่สูตร",
-          description: "ไปที่ Data Recipes",
         },
         switchToImages: {
           label: "สลับไปที่รูปภาพ",

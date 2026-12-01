@@ -1140,8 +1140,6 @@ export const es419 = {
       projects: "Proyectos",
       library: "Biblioteca",
       hub: "Centro de modelos",
-      train: "Entrenar",
-      recipes: "Recetas",
       images: "Imágenes",
       video: "Video",
       audio: "Audio",
@@ -1197,7 +1195,6 @@ export const es419 = {
       actions: "Acciones",
       newChat: "Nuevo chat",
       newTemporaryChat: "Nuevo chat temporal",
-      fineTune: "Ajustar un modelo",
       generateImage: "Generar una imagen",
       generateVideo: "Generar un video",
       untitledChat: "Chat sin título",
@@ -1695,14 +1692,6 @@ export const es419 = {
         switchToHub: {
           label: "Ir al Centro de modelos",
           description: "Ir al centro de modelos",
-        },
-        switchToTrain: {
-          label: "Ir a Entrenar",
-          description: "Ir al espacio de trabajo de entrenamiento",
-        },
-        switchToRecipes: {
-          label: "Ir a Recetas",
-          description: "Ir a Data Recipes",
         },
         switchToImages: {
           label: "Ir a Imágenes",

@@ -98,7 +98,7 @@ export function resolveVerdict(
 
 /** These pages gate entry on hardware, so an actual visit must start a deferred probe. */
 export function routeNeedsHardware(pathname: string): boolean {
-  return ["/studio", "/export", "/video"].some(
+  return ["/export", "/video"].some(
     (base) => pathname === base || pathname.startsWith(base + "/"),
   );
 }

@@ -45,7 +45,7 @@ test("a choice in Customize sidebar outlives the rule", () => {
 });
 
 test("only Projects has a rule; every other row reads its own pref", () => {
-  for (const id of ["hub", "images", "train", "api"] as const) {
+  for (const id of ["hub", "images", "export", "api"] as const) {
     for (const showing of [true, false]) {
       assert.equal(
         sidebarNavRowPinned({ id, pinned: true }, ["projects"], {
@@ -86,8 +86,8 @@ test("an install that never chose gets the rule, one that chose keeps its choice
   );
   const reordered = sanitizeCustomization({
     sidebarNav: [
-      { id: "train", pinned: true },
-      ...DEFAULT_CUSTOMIZATION.sidebarNav.filter((entry) => entry.id !== "train"),
+      { id: "export", pinned: true },
+      ...DEFAULT_CUSTOMIZATION.sidebarNav.filter((entry) => entry.id !== "export"),
     ],
   });
   assert.deepEqual(reordered.sidebarNavAuto, []);

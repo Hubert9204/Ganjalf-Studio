@@ -33,7 +33,7 @@ test("the collapsed rail opens the Images and Audio workflows from their icons",
   // The collapsed list still renders nothing, so the flyout is the only switcher there.
   assert.match(
     SIDEBAR,
-    /listed=\{!collapsed && \(active \? pageMode !== "train" : expanded\)\}/,
+    /listed=\{!collapsed && \(active \|\| expanded\)\}/,
   );
 });
 
@@ -43,7 +43,7 @@ test("the rail flyout lists every workflow and greys out what the model cannot d
   assert.match(images, /enabled=\{\(id\) => isWorkflowEnabled\(id, supported\)\}/);
   assert.match(
     images,
-    /const current = props\.active && pageMode === "create" \? workflow : null;/,
+    /const current = props\.active \? workflow : null;/,
   );
 
   const menu = block(SIDEBAR, "function MediaRailFlyout<", "type RailFlyoutProps<");

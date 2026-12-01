@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
-import { usePlatformStore } from "@/config/env";
 import { generationFailureLogsAction } from "@/features/settings/lib/view-logs-action";
 import { isRetiredCopySnapshot, readImageModel, retiredSnapshotAsLoaded, rememberImageModel, matchesRememberedModel, componentFilesMatch, componentFieldsOwnerAfterLoad, componentFilesForModel, forgetStaleImageComponents, forgetStaleResidentComponents, recalledComponentFiles, reconcileRememberedComponents, rememberLoadedImageComponents, recoveredComponentFields, seedImageComponents, rememberPendingImageLoad, clearPendingImageLoad, finishedLoadTarget, type ImageComponentFiles, type ImageModelKey, type RememberedImageModel } from "./image-model-recall";
 import { componentFileFields, splitComponentFileList } from "./component-files";
@@ -39,7 +38,7 @@ import {
   UndoIcon,
 } from "@hugeicons/core-free-icons";
 import { FolderAddIcon } from "@/lib/folder-icons";
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
+import { HugeiconsIcon } from "@hugeicons/react";
 import { Shuffle } from "lucide-react";
 import { MessageCircleIcon, TrashIcon } from "@/lib/hugeicons-derived";
 import { MediaViewer } from "@/components/media-viewer";
@@ -75,7 +74,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Slider } from "@/components/ui/slider";
 import { useSidebar } from "@/components/ui/sidebar";
 import { Spinner } from "@/components/ui/spinner";
 import { readAfterUnload } from "@/lib/read-after-unload";
@@ -167,7 +165,6 @@ import {
 import { usePersistedToggle } from "@/hooks/use-persisted-toggle";
 import { useImageEditHandoffStore } from "@/stores/image-edit-handoff";
 import { isWorkflowEnabled, useImageWorkflowStore } from "./stores/image-workflow-store";
-import { useVideoDeployStore } from "@/features/video/video-deploy-store";
 import {
   CONNECTION_WORKFLOWS,
   WORKFLOW_EXAMPLE_PROMPTS,
@@ -324,7 +321,6 @@ import {
 } from "./lib/detailer";
 
 import {
-  type ControlNetSpecInput,
   type DiffusionControlNetInfo,
   type DiffusionGenerateProgress,
   type DiffusionGenerateRequest,
@@ -2268,9 +2264,6 @@ export function ImagesPage({
   const pickSeq = useRef(0);
   // handleLoad overwrites lastLoad.current at load start.
   const lastLoadRevert = useRef<{ prev: typeof lastLoad.current } | null>(null);
-  const pendingDeploy = useRef<{ loraId: string; family: string; families: string[] } | null>(
-    null,
-  );
   // Lazy state, not a ref, since a ref cannot be written during render.
   const [pickGuard] = useState(createPickGuard);
 
@@ -2411,8 +2404,6 @@ export function ImagesPage({
     pickToast.dismissAll();
     // Clearing the timer stops the next tick, not requests already awaiting a response.
     cancelSeq.current += 1;
-    // Otherwise a discarded adapter would be mixed into an unrelated model.
-    pendingDeploy.current = null;
     if (pollTimer.current) clearTimeout(pollTimer.current);
     pollTimer.current = null;
     dismissLoadToast();
@@ -2463,19 +2454,6 @@ export function ImagesPage({
       }
     }
     prevLoraFamilyRef.current = fam;
-    const deploy = pendingDeploy.current;
-    if (deploy) {
-      pendingDeploy.current = null;
-      // The adapter runs on every family it was published for (Klein Base trains, Klein deploys).
-      if (!deploy.family || (fam != null && deploy.families.includes(fam))) {
-        setLoras([{ id: deploy.loraId, weight: 1 }]);
-      } else {
-        toast.error(
-          `The trained adapter is for ${deploy.family}, but the loaded model is ` +
-            `${fam ?? "a different family"}, so it was not applied.`,
-        );
-      }
-    }
     let cancelled = false;
     listDiffusionLoras(status?.family ?? undefined)
       .then((list) => {
@@ -5167,81 +5145,6 @@ export function ImagesPage({
       revertPick,
     ],
   );
-
-  const handleDeployAdapter = useCallback(
-    (args: {
-      baseRepo: string;
-      family: string;
-      families?: string[];
-      catalogPath: string;
-      trigger: string;
-    }) => {
-      if (busy !== null) {
-        toast.error("Finish the current model load before deploying the adapter.");
-        return;
-      }
-      // The picker keys a local adapter by its filename stem (see diffusion_lora scan).
-      const base = args.catalogPath.replace(/\\/g, "/").split("/").pop() ?? "";
-      const stem = base.replace(/\.(safetensors|gguf)$/i, "");
-      if (!stem) {
-        toast.error("Could not resolve the trained adapter's name.");
-        return;
-      }
-      pickGuard.cancel();
-      pickToast.dismissAll();
-      setExternalModelId(null);
-      pendingDeploy.current = {
-        loraId: stem,
-        family: args.family,
-        families: args.families?.length ? args.families : [args.family],
-      };
-      if (args.trigger.trim()) setPrompt(args.trigger.trim());
-      const revert: PickRevert = quantRevert.current ?? { prev: quant, steps, guidance };
-      quantRevert.current = revert;
-      setPickInFlight(quantRevert.current !== null);
-      setQuant(null);
-      applyImageModelDefaults(args.baseRepo, "auto", true);
-      // Sent with the load: an int8 / fp8 build takes adapters only at load time and refuses one picked after.
-      const deployLoras: LoraSpecInput[] = [{ id: stem, weight: 1 }];
-      const prevLoras = loras;
-      setLoras(deployLoras);
-      void handleLoad(args.baseRepo, { kind: "pipeline" }, {
-        ...currentLoadAdvanced(args.baseRepo),
-        loras: deployLoras,
-      }).then((started) => {
-        if (!started) {
-          pendingDeploy.current = null;
-          setLoras(prevLoras);
-          if (quantRevert.current === revert) {
-            revertPick(revert);
-            quantRevert.current = null;
-            setPickInFlight(quantRevert.current !== null);
-          }
-        }
-      });
-    },
-    [
-      applyImageModelDefaults,
-      busy,
-      currentLoadAdvanced,
-      handleLoad,
-      loras,
-      pickGuard,
-      pickToast,
-      quant,
-      revertPick,
-    ],
-  );
-  const deployFromVideo = useImageWorkflowStore((s) => s.pendingDeploy);
-  useEffect(() => {
-    if (!active || !deployFromVideo) return;
-    const request = useImageWorkflowStore.getState().takeDeploy();
-    if (request) handleDeployAdapter(request);
-  }, [active, deployFromVideo, handleDeployAdapter]);
-  const trainingCompletions = useImageWorkflowStore((s) => s.trainingCompletions);
-  useEffect(() => {
-    if (trainingCompletions > 0) setLoraRefreshKey((k) => k + 1);
-  }, [trainingCompletions]);
 
   const handleUnload = useCallback((): Promise<boolean> => {
     if (pendingUnload.current) return pendingUnload.current;

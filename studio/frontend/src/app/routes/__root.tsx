@@ -377,7 +377,7 @@ const CHAT_ONLY_ALLOWED = new Set([
 ]);
 
 // Wait for measured admission: redirecting on an initial guess strands healthy hosts on /chat.
-const SELF_GATED_WHILE_UNKNOWN = ["/studio", "/video"];
+const SELF_GATED_WHILE_UNKNOWN = ["/video"];
 
 function waitsOutUnknownVerdict(pathname: string): boolean {
   return SELF_GATED_WHILE_UNKNOWN.some(
@@ -385,12 +385,8 @@ function waitsOutUnknownVerdict(pathname: string): boolean {
   );
 }
 
-function isChatOnlyAllowed(pathname: string, trainAvailable: boolean): boolean {
+function isChatOnlyAllowed(pathname: string): boolean {
   if (CHAT_ONLY_ALLOWED.has(pathname)) return true;
-  if (trainAvailable && (pathname === "/studio" || pathname.startsWith("/studio/")))
-    return true;
-  if (pathname === "/data-recipes" || pathname.startsWith("/data-recipes/"))
-    return true;
   if (pathname === "/images" || pathname.startsWith("/images/")) return true;
   if (pathname === "/audio" || pathname.startsWith("/audio/")) return true;
   if (pathname === "/video" || pathname.startsWith("/video/")) return true;
@@ -403,12 +399,11 @@ export const Route = createRootRoute({
       // Hover preloads must leave an idle session cold.
       detectHardware: !preload && routeNeedsHardware(location.pathname),
     });
-    const { isChatOnly, isTrainUnavailable, capabilitiesUnknown, detectionDeferred } =
-      usePlatformStore.getState();
+    const { isChatOnly, capabilitiesUnknown, detectionDeferred } = usePlatformStore.getState();
     const unmeasured = capabilitiesUnknown();
     if (
       isChatOnly() &&
-      !isChatOnlyAllowed(location.pathname, !isTrainUnavailable()) &&
+      !isChatOnlyAllowed(location.pathname) &&
       // A deferred chat_only is provisional; hardware routes requested detection above.
       !(unmeasured && (detectionDeferred || waitsOutUnknownVerdict(location.pathname)))
     ) {
@@ -431,20 +426,14 @@ function RootLayout() {
     pathname === "/hub" ||
     pathname === "/projects" ||
     pathname === "/export" ||
-    pathname === "/studio" ||
     pathname === "/api-monitor" ||
     pathname === "/login" ||
-    pathname === "/change-password" ||
-    pathname === "/data-recipes" ||
-    pathname.startsWith("/data-recipes/");
+    pathname === "/change-password";
   const isAuthFlowRoute = useMatches({
     select: (matches) => matches.some((match) => match.staticData.isAuthFlow),
   });
   const chatOnlyMeasured = usePlatformStore(
     (s) => s.isChatOnly() && !s.capabilitiesUnknown(),
-  );
-  const trainBlocked = usePlatformStore(
-    (s) => s.isTrainUnavailable() && !s.capabilitiesUnknown(),
   );
   const chatOnlyReason = usePlatformStore((s) => s.chatOnlyReason);
   const videoCpuOptIn = usePlatformStore((s) => s.videoCpuOptIn);
@@ -656,8 +645,6 @@ function RootLayout() {
     "go-projects": goAction(routeShortcutEnabled, goTo("/projects")),
     "go-library": goAction(routeShortcutEnabled, goTo("/library")),
     "go-hub": goAction(routeShortcutEnabled, goTo("/hub")),
-    "go-train": goAction(routeShortcutEnabled && !trainBlocked, goTo("/studio")),
-    "go-recipes": goAction(routeShortcutEnabled, goTo("/data-recipes")),
     "go-images": goAction(routeShortcutEnabled, goTo("/images")),
     "go-video": goAction(routeShortcutEnabled && !videoDisabled, goTo("/video")),
     "go-audio": goAction(routeShortcutEnabled, goTo("/audio")),
@@ -674,12 +661,6 @@ function RootLayout() {
     enabled: routeShortcutEnabled,
   });
   useShortcut("switchToHub", goTo("/hub"), {
-    enabled: routeShortcutEnabled,
-  });
-  useShortcut("switchToTrain", goTo("/studio"), {
-    enabled: routeShortcutEnabled && !trainBlocked,
-  });
-  useShortcut("switchToRecipes", goTo("/data-recipes"), {
     enabled: routeShortcutEnabled,
   });
   useShortcut("switchToImages", goTo("/images"), {

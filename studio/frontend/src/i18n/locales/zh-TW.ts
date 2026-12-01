@@ -1080,8 +1080,6 @@ export const zhTW = {
       projects: "專案",
       library: "檔案庫",
       hub: "模型中心",
-      train: "訓練",
-      recipes: "配方",
       images: "圖片",
       video: "影片",
       audio: "音訊",
@@ -1136,7 +1134,6 @@ export const zhTW = {
       actions: "動作",
       newChat: "新聊天",
       newTemporaryChat: "新臨時聊天",
-      fineTune: "微調模型",
       generateImage: "產生圖片",
       generateVideo: "產生影片",
       untitledChat: "未命名聊天",
@@ -1608,14 +1605,6 @@ export const zhTW = {
         switchToHub: {
           label: "切換到模型中心",
           description: "前往模型中心",
-        },
-        switchToTrain: {
-          label: "切換到訓練",
-          description: "前往訓練工作區",
-        },
-        switchToRecipes: {
-          label: "切換到配方",
-          description: "前往資料配方",
         },
         switchToImages: {
           label: "切換到圖片",

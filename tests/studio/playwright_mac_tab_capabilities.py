@@ -1,7 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
-"""Mac nav rows must spin, not grey out, while capability is unmeasured; backend must survive warm-up."""
+"""Mac nav rows render on every tab once signed in; the backend must survive hardware warm-up.
+
+Ganjalf: the Train row was the only capability-gated row pinned by default, and it is gone, so
+the spin-while-unmeasured check left with it. Video's pending state is covered by
+studio/frontend/tests/provisional-hardware-verdict.test.ts."""
 
 import json
 import os
@@ -36,7 +40,6 @@ ART.mkdir(parents = True, exist_ok = True)
 SURVIVAL_S = float(os.environ.get("STUDIO_MAC_SURVIVAL_S", "330"))
 POLL_INTERVAL_S = float(os.environ.get("STUDIO_MAC_POLL_INTERVAL_S", "5"))
 WALL_TIMEOUT_S = float(os.environ.get("STUDIO_UI_WALL_TIMEOUT_S", "900"))
-FORCED_PENDING_S = float(os.environ.get("STUDIO_MAC_FORCED_PENDING_S", "15"))
 # Matches HEALTH_PROBE_TIMEOUT in studio/src-tauri/src/commands.rs.
 PROBE_TIMEOUT_S = 10.0
 # Clears the longest observed stall (33.2s). Extends observation, not a retry: a dead backend
@@ -56,7 +59,6 @@ TABS = [
     ("/hub", "hub", "Hub"),
     ("/library", "library", "Library"),
     ("/images", "images", "Images"),
-    ("/studio", "train", "Train"),
     ("/video", "video", "Video"),
     ("/export", "export", "Export"),
 ]
@@ -65,11 +67,9 @@ _SIGNED_OUT_PATHS = ("/login", "/change-password")
 
 # Only rows pinned by default (SIDEBAR_NAV_DEFAULT_PINNED, appearance-custom-store.ts) carry a
 # data-testid. test_inline_row_ids_match_the_frontends_default_pinned_set keeps this in sync.
-INLINE_ROW_IDS = ("hub", "projects", "library", "images", "train")
+INLINE_ROW_IDS = ("hub", "projects", "library", "images")
 # The Projects row yields to the Projects section once projects load (app-sidebar.tsx).
 ROW_STAND_INS = {"projects": '[data-sidebar-section="projects"]'}
-GATED_ROW_ID = "train"
-_HEALTH_ROUTE = "**/api/health"
 
 _failed: list[str] = []
 _rows_seen: set[str] = set()
@@ -456,126 +456,6 @@ def row_states(page, ids = INLINE_ROW_IDS) -> dict:
     return robust_evaluate(page, _ROW_STATE_JS, list(ids)) or {}
 
 
-def sample_natural_warm_window(page) -> None:
-    """Samples nav rows in the real warm window if it is still open; asserts nothing about reaching it."""
-    step("sampling nav rows during the unmeasured window")
-    deadline = time.monotonic() + 45
-    samples = 0
-    unmeasured_samples = 0
-    row_samples = 0
-    spinner_samples = 0
-    violations: list[str] = []
-    while time.monotonic() < deadline:
-        try:
-            state = row_states(page, (GATED_ROW_ID,))
-        except Exception as exc:
-            # Fatal only before anything was read, or zero observations would report success.
-            if samples == 0:
-                fail(f"could not read the sidebar during the unmeasured window ({exc!r})")
-            else:
-                info(f"row sampling stopped early ({exc!r})")
-            break
-        samples += 1
-        unmeasured = (_get_json("/api/health")[1] or {}).get("hardware_detecting") is True
-        unmeasured_samples += int(unmeasured)
-        got = state.get(GATED_ROW_ID)
-        if got and unmeasured:
-            row_samples += 1
-            spinner_samples += int(bool(got["spinner"]))
-            if got["disabled"]:
-                violations.append(
-                    f"{GATED_ROW_ID} rendered disabled while /api/health still reported "
-                    "hardware_detecting=true"
-                )
-        if not unmeasured:
-            info("hardware detection settled; stopping the unmeasured sampling")
-            break
-        time.sleep(0.5)
-
-    for v in sorted(set(violations)):
-        fail(v)
-    info(
-        f"real warm window: {samples} sample(s), {unmeasured_samples} with an unmeasured "
-        f"verdict, {row_samples} of those with the {GATED_ROW_ID} row rendered, "
-        f"{spinner_samples} of those spinning"
-    )
-
-
-def assert_pending_state_on_forced_verdict(page) -> None:
-    """Forces an unmeasured verdict; the Train row must spin, because pending beats disabled."""
-    step("forcing an unmeasured verdict and re-checking the pinned Train row")
-    status, live, _kind = _get_json("/api/health")
-    if status != 200 or not isinstance(live, dict):
-        fail(
-            "/api/health gave no body to base the provisional reply on "
-            f"(status {status}); the forced pending-state check could not run"
-        )
-        return
-    # device_type is what env.ts reads as "measured"; chat_only stays the pre-detection default.
-    provisional = {
-        k: v for k, v in live.items() if k not in ("device_type", "hardware_detection_deferred")
-    }
-    provisional["hardware_detecting"] = True
-    provisional["chat_only"] = True
-    body = json.dumps(provisional)
-
-    def serve_provisional(route) -> None:
-        route.fulfill(status = 200, content_type = "application/json", body = body)
-
-    page.route(_HEALTH_ROUTE, serve_provisional)
-    try:
-        try:
-            page.goto(f"{BASE}/chat", wait_until = "domcontentloaded", timeout = 60000)
-            page.wait_for_selector(f'[data-testid="nav-row-{GATED_ROW_ID}"]', timeout = 30000)
-        except Exception as exc:
-            page.screenshot(path = str(ART / "forced_pending_missing_row.png"))
-            fail(
-                f"the {GATED_ROW_ID} nav row never rendered under an unmeasured verdict "
-                f"({exc!r}); it is pinned inline by default, so either the sidebar did not "
-                "come up or the row is gated on the verdict it is supposed to spin on"
-            )
-            return
-        # The store is filled by the root route's beforeLoad, so poll over frames.
-        deadline = time.monotonic() + FORCED_PENDING_S
-        got = None
-        while True:
-            try:
-                got = row_states(page, (GATED_ROW_ID,)).get(GATED_ROW_ID)
-            except Exception as exc:
-                # Raising would skip the survival report and exit code main() is built around.
-                fail(f"could not read the {GATED_ROW_ID} row under a forced verdict ({exc!r})")
-                return
-            if got and got["spinner"] and not got["disabled"]:
-                break
-            if time.monotonic() >= deadline:
-                break
-            time.sleep(0.25)
-        page.screenshot(path = str(ART / "forced_pending.png"))
-        if not got:
-            fail(f"the {GATED_ROW_ID} nav row vanished between the wait and the read")
-        elif got["disabled"]:
-            fail(
-                f"{GATED_ROW_ID} rendered disabled while /api/health reported "
-                "hardware_detecting=true; this is the blacked-out row from the field report"
-            )
-        elif not got["spinner"]:
-            fail(
-                f"{GATED_ROW_ID} rendered with no pending spinner while /api/health "
-                "reported hardware_detecting=true; an unmeasured capability has to read "
-                "as 'still checking', not as a settled verdict"
-            )
-        else:
-            info(f"{GATED_ROW_ID} spun on a forced unmeasured verdict, as it must")
-    finally:
-        page.unroute(_HEALTH_ROUTE, serve_provisional)
-
-
-def assert_row_never_greyed_while_unmeasured(page) -> None:
-    """A row whose verdict is unmeasured must spin, never grey out; the forced pass runs on every host."""
-    sample_natural_warm_window(page)
-    assert_pending_state_on_forced_verdict(page)
-
-
 def stand_in_shown(page, row_id: str) -> bool:
     """Checks visibility, not mounting: a collapsed rail keeps stand-ins in the DOM hidden by CSS."""
     selector = ROW_STAND_INS.get(row_id)
@@ -689,7 +569,6 @@ def main() -> int:
             poller.report()
             return 1
 
-        assert_row_never_greyed_while_unmeasured(page)
         drive_tabs(page)
         missing = [rid for rid in INLINE_ROW_IDS if rid not in _rows_seen]
         if missing:

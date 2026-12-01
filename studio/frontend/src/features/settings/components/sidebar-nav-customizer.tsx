@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
-import { usePlatformStore } from "@/config/env";
 import {
-  ChefHatIcon,
   DashboardCircleIcon,
   Download01Icon,
   DragDropVerticalIcon,
@@ -20,7 +18,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { ProjectIcon } from "@/lib/project-icon";
 import { Reorder, useDragControls } from "motion/react";
 import { Switch } from "@/components/ui/switch";
-import { AiSpeechIcon, TestTubeOutlineIcon } from "@/lib/hugeicons-derived";
+import { AiSpeechIcon } from "@/lib/hugeicons-derived";
 import { useT } from "@/i18n";
 import type { TranslationKey } from "@/i18n";
 import type { IconSvgElement } from "@hugeicons/react";
@@ -41,10 +39,8 @@ const ITEM_META: Record<
   library: { icon: LibrariesIcon, labelKey: "shell.navigation.library" },
   hub: { icon: DashboardCircleIcon, labelKey: "shell.navigation.hub" },
   images: { icon: ImageIcon, labelKey: "shell.navigation.images" },
-  train: { icon: TestTubeOutlineIcon, labelKey: "shell.navigation.train" },
   video: { icon: FlimSlateIcon, labelKey: "shell.navigation.video" },
   audio: { icon: AiSpeechIcon, labelKey: "shell.navigation.audio" },
-  recipes: { icon: ChefHatIcon, labelKey: "shell.navigation.recipes" },
   export: { icon: Download01Icon, labelKey: "shell.navigation.export" },
   api: { icon: ApiIcon, labelKey: "shell.navigation.api" },
   tasks: { icon: Clock01Icon, labelKey: "shell.navigation.tasks" },
@@ -137,14 +133,7 @@ function MovableRow({
 /** A single unpinned row is hidden rather than given a More menu of one. */
 export function SidebarNavCustomizer() {
   const t = useT();
-  const storedNav = useAppearanceCustomStore((s) => s.customization.sidebarNav);
-  // Ganjalf: Train and Data Recipes rows exist only while training is on (GANJALF_TRAINING=1);
-  // hidden rows keep their place in the saved order.
-  const trainingEnabled = usePlatformStore((s) => s.trainingEnabled);
-  const sidebarNav = trainingEnabled
-    ? storedNav
-    : storedNav.filter((item) => item.id !== "train" && item.id !== "recipes");
-  const hiddenNav = storedNav.filter((item) => !sidebarNav.includes(item));
+  const sidebarNav = useAppearanceCustomStore((s) => s.customization.sidebarNav);
   const sidebarNavAuto = useAppearanceCustomStore(
     (s) => s.customization.sidebarNavAuto,
   );
@@ -170,7 +159,6 @@ export function SidebarNavCustomizer() {
               ...ids.flatMap(
                 (id) => sidebarNav.find((entry) => entry.id === id) ?? [],
               ),
-              ...hiddenNav,
             ],
           })
         }
