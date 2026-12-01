@@ -39,24 +39,6 @@ function loadExportApi(response: Response): ExportApi {
   );
 }
 
-type RecipeApi = typeof import("../src/features/recipe-studio/api/index.ts");
-
-function loadRecipeApi(response: Response): RecipeApi {
-  return loadWithStubs<RecipeApi>(
-    new URL("../src/features/recipe-studio/api/index.ts", import.meta.url),
-    {
-      "@/features/auth": { authFetch: async () => response },
-      "@/lib/api-base": { apiUrl: (path: string) => path },
-      "@/lib/format-fastapi-error": {
-        formatFastApiDetail: () => "error",
-        readFastApiError: async () => "error",
-      },
-      "@/lib/open-stream-response": openStreamResponse,
-      "@/lib/sse-framing": sseFraming,
-    },
-  );
-}
-
 type ChatApi = {
   streamChatCompletions: (
     payload: unknown,
@@ -140,25 +122,6 @@ test("export log stream keeps events split on a mixed line-ending boundary", asy
   assert.deepEqual(
     events.map((event) => event.event),
     ["log", "log", "complete"],
-  );
-});
-
-test("recipe job stream keeps the event name across a mixed line-ending boundary", async () => {
-  const body =
-    'event: progress\r\ndata: {"n":1}\r\n\n' +
-    'event: progress\ndata: {"n":2}\n\r\n' +
-    'event: done\ndata: {"ok":true}\n\n';
-  const api = loadRecipeApi(sseResponse(body));
-
-  const events: Array<{ event: string }> = [];
-  await api.streamRecipeJobEvents({
-    jobId: "job-1",
-    signal: new AbortController().signal,
-    onEvent: (event) => events.push(event),
-  });
-  assert.deepEqual(
-    events.map((event) => event.event),
-    ["progress", "progress", "done"],
   );
 });
 

@@ -237,7 +237,7 @@ def _override_load_kwargs(*args, **kwargs) -> dict:
 def test_models_api_sends_token_via_header_not_query():
     """getModelConfig, checkVisionModel and checkEmbeddingModel pass the HF token via
     hubTokenHeader, never as a ?hf_token= query param, which leaks it into access logs."""
-    src = _read("features/training/api/models-api.ts")
+    src = _read("lib/models-api.ts")
     assert src.count("hubTokenHeader(") >= 3
     assert "hf_token=" not in src
     assert '"hf_token"' not in src and "'hf_token'" not in src
@@ -362,41 +362,6 @@ def test_chat_autoload_toast_is_persistent_and_dismissible():
 
     explicit_load = _read("features/chat/hooks/use-chat-model-runtime.ts")
     assert "duration: Infinity" in explicit_load
-
-
-def test_a_recipe_restores_the_previous_model_at_the_context_it_asked_for():
-    """A recipe pins nothing, so restoring the model it displaced replays what it asked for."""
-    src = _read("features/recipe-studio/hooks/use-recipe-executions.ts")
-    assert src.count("requestedContextLength: status.requested_context_length ?? null,") == 2, src
-    assert (
-        "      max_seq_length:\n"
-        "        requestedContextLength ??\n"
-        "        unpinnedLoadContext(" in src
-    ), src
-
-
-def test_recipe_model_load_toast_is_persistent_and_dismissible():
-    """Recipe model loading uses the same dismissible persistent lifecycle as
-    chat loading because both call the non-abortable loadModel API."""
-    src = _read("features/recipe-studio/hooks/use-recipe-executions.ts")
-    model_load = src.split("async function loadLocalModelSelection", 1)[1]
-    model_load = model_load.split("function getLocalModelLoadPlanForPayload", 1)[0]
-    assert "toast.loading(" not in model_load
-    assert "toast.message(" in model_load
-    assert "duration: Number.POSITIVE_INFINITY" in model_load
-    assert "closeButton: true" in model_load
-    assert "icon: createLoadingToastIcon()" in model_load
-    assert "onDismiss:" in model_load
-    assert "description: offloadNotice?.description" in model_load
-    assert "icon: undefined" in model_load
-    assert "duration: offloadNotice ? 8000 : 2000" in model_load
-
-    toast_lib = _read("lib/toast.ts")
-    assert "createElement(Spinner" in toast_lib
-    assert 'className: "size-4 text-muted-foreground"' in toast_lib
-
-    sonner = _read("components/ui/sonner.tsx")
-    assert "loading: createLoadingToastIcon()" in sonner
 
 
 def test_rollback_restores_native_lease_expiry_with_token():
@@ -2699,22 +2664,6 @@ def test_reasoning_resets_reach_the_server_without_making_backfill_destructive()
     assert 'normalized.reasoningBudgetMessage === ""' in page
 
 
-def test_a_recipe_restores_the_previous_model_at_its_reasoning_budget():
-    """Captured from /status beside the context request and replayed the same way; a recipe's
-    own target carries neither and runs at the defaults."""
-    src = _read("features/recipe-studio/hooks/use-recipe-executions.ts")
-    assert src.count("reasoningBudget: status.requested_reasoning_budget ?? -1,") == 2, src
-    assert (
-        src.count('reasoningBudgetMessage: status.requested_reasoning_budget_message ?? "",') == 2
-    ), src
-    assert "reasoning_budget: reasoningBudget ?? -1," in src
-    assert 'reasoning_budget_message: reasoningBudgetMessage ?? "",' in src
-    assert "(left.reasoningBudget ?? -1) === (right.reasoningBudget ?? -1)" in src
-
-    api = " ".join(_read("features/model-picker/api/model-overrides.ts").split())
-    assert "mirrors_reasoning_budget: true," in api
-
-
 def test_reasoning_settings_hydrate_from_a_server_authored_override():
     """A row written by another browser or an API client carries the pair, and fromApiOverride has
     to copy it or the panel shows local defaults and the next save writes them back."""
@@ -2723,18 +2672,6 @@ def test_reasoning_settings_hydrate_from_a_server_authored_override():
     hydrate = hydrate[: hydrate.index("\n}")]
     assert "reasoningBudget: override.reasoning_budget ?? local.reasoningBudget" in hydrate
     assert "override.reasoning_budget_message ?? local.reasoningBudgetMessage" in hydrate
-
-
-def test_a_recipe_compares_the_requested_reasoning_budget():
-    """Requested, never effective: the effective pair folds in LLAMA_ARG_THINK_BUDGET*, which no
-    request can express, so comparing it would reload the weights on every run forever."""
-    src = _read("features/recipe-studio/hooks/use-recipe-executions.ts")
-    reuse = src.split("async function isLocalModelAlreadyLoaded", 1)[1]
-    reuse = reuse[: reuse.index("\n}")]
-    assert "status.requested_reasoning_budget" in reuse
-    assert (
-        "status.reasoning_budget" not in reuse
-    ), "the reuse check must compare the request, never the environment-resolved value"
 
 
 def test_validate_sends_reasoning_controls_before_the_runtime_unloads():

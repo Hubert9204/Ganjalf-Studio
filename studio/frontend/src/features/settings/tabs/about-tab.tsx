@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { usePlatformStore } from "@/config/env";
 import { getAuthToken } from "@/features/auth";
 import { openOnboarding } from "@/features/onboarding/store";
-import { removeTrainingUnloadGuard } from "@/features/training";
 import { hardwareGpuMemoryGb } from "@/hooks/gpu-vram";
 import { type HardwareInfo, useHardwareInfo } from "@/hooks/use-hardware-info";
 import { type TranslationKey, useT } from "@/i18n";
@@ -332,7 +331,6 @@ export function AboutTab() {
         <ShutdownDialog
           open={shutdownOpen}
           onOpenChange={setShutdownOpen}
-          onAfterShutdown={removeTrainingUnloadGuard}
         />
       )}
     </div>

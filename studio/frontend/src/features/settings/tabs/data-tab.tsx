@@ -30,7 +30,6 @@ import {
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
-import { usePlatformStore } from "@/config/env";
 import {
   type FineTuneFormat,
   archiveAllChatItems,
@@ -105,14 +104,6 @@ import { SettingsRow } from "../components/settings-row";
 import { SettingsSection } from "../components/settings-section";
 import { UploadedFilesView } from "../components/uploaded-files-dialog";
 import { useSettingsDialogStore } from "../stores/settings-dialog-store";
-import {
-  type FineTuneAction,
-  useSettingsPanelPrefsStore,
-} from "../stores/settings-panel-prefs-store";
-import { Tick02Icon } from "@/lib/tick-icon";
-
-// Display order, and the guard against a persisted action this build dropped.
-const FINE_TUNE_ACTIONS: FineTuneAction[] = ["export", "train", "recipes"];
 
 function LibraryDataSection() {
   const t = useT();
@@ -214,33 +205,10 @@ export function DataTab({ searchEntry }: { searchEntry?: string }) {
   const [externalImporting, setExternalImporting] =
     useState<ExternalImportSource | null>(null);
   const [fineTuneExporting, setFineTuneExporting] = useState(false);
-  const [openingRecipe, setOpeningRecipe] = useState(false);
-  const [loadingTraining, setLoadingTraining] = useState(false);
-  // Hosts that cannot train redirect /studio, so a Train-tab load would strand the user.
-  const trainUnavailable = usePlatformStore(
-    (s) => s.isTrainUnavailable() && !s.capabilitiesUnknown(),
-  );
   const ragUnavailable = useRagAvailabilityStore((s) => s.isUnavailable());
   const ragAvailabilityUnknown = useRagAvailabilityStore((s) =>
     s.availabilityUnknown(),
   );
-  const storedFineTuneAction = useSettingsPanelPrefsStore(
-    (s) => s.fineTuneAction,
-  );
-  const setFineTuneAction = useSettingsPanelPrefsStore(
-    (s) => s.setFineTuneAction,
-  );
-  const restoredAction = FINE_TUNE_ACTIONS.includes(storedFineTuneAction)
-    ? storedFineTuneAction
-    : "export";
-  // derived, not corrected: a stored "train" returns when Train becomes available.
-  // Ganjalf: Train and Data Recipes exist only while training is on (GANJALF_TRAINING=1).
-  const trainingEnabled = usePlatformStore((s) => s.trainingEnabled);
-  const fineTuneAction =
-    (trainUnavailable && restoredAction === "train") ||
-    (!trainingEnabled && restoredAction !== "export")
-      ? "export"
-      : restoredAction;
   const fineTuneFormat: FineTuneFormat = "openai";
   // Search needs the main-page anchors even when a subpage is open.
   useEffect(() => {
@@ -529,58 +497,6 @@ export function DataTab({ searchEntry }: { searchEntry?: string }) {
     }
   };
 
-  const handleOpenInRecipes = async () => {
-    setOpeningRecipe(true);
-    try {
-      const { createFineTuneRecipeFromChats } = await import(
-        "../components/finetune-recipe"
-      );
-      const recipeId = await createFineTuneRecipeFromChats(fineTuneFormat);
-      if (!recipeId) return;
-      useSettingsDialogStore.getState().closeDialog();
-      void navigate({ to: "/data-recipes/$recipeId", params: { recipeId } });
-    } catch (error) {
-      toast.error(t("settings.data.fineTuneRecipeFailed"), {
-        description: error instanceof Error ? error.message : undefined,
-      });
-    } finally {
-      setOpeningRecipe(false);
-    }
-  };
-
-  const handleUseInTraining = async () => {
-    setLoadingTraining(true);
-    try {
-      // Deferred so Recipe Studio stays out of the startup bundle; the training store is eager anyway.
-      const { loadFineTuneDatasetInTrainTab } = await import(
-        "../components/finetune-recipe"
-      );
-      const loaded = await loadFineTuneDatasetInTrainTab(fineTuneFormat);
-      if (!loaded) return;
-      useSettingsDialogStore.getState().closeDialog();
-      void navigate({ to: "/studio" });
-    } catch (error) {
-      toast.error(t("settings.data.fineTuneTrainFailed"), {
-        description: error instanceof Error ? error.message : undefined,
-      });
-    } finally {
-      setLoadingTraining(false);
-    }
-  };
-
-  const fineTuneActionLabels = {
-    train: t("settings.data.fineTuneTrainAction"),
-    recipes: t("settings.data.fineTuneOpenRecipesAction"),
-    export: t("settings.data.fineTuneExportAction"),
-  } as const;
-  const fineTuneBusy = loadingTraining || openingRecipe || fineTuneExporting;
-  const runFineTuneAction = () => {
-    if (fineTuneAction === "train") {
-      if (trainUnavailable) return;
-      void handleUseInTraining();
-    } else if (fineTuneAction === "recipes") void handleOpenInRecipes();
-    else void handleFineTuneExport();
-  };
 
   const openClearConfirmation = (deleteFiles?: boolean) => {
     setDeleteFilesOnClear(deleteFiles ?? alwaysDeleteChatFiles);
@@ -979,63 +895,16 @@ export function DataTab({ searchEntry }: { searchEntry?: string }) {
           description={t("settings.data.trainingSummary")}
           hint={t("settings.data.fineTuneExportDescription")}
         >
-          <div className="flex items-center gap-2">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild={true}>
-                <Button
-                  variant="picker"
-                  size="sm"
-                  disabled={count === 0}
-                  className="w-44 justify-between"
-                >
-                  <span className="truncate">
-                    {fineTuneActionLabels[fineTuneAction]}
-                  </span>
-                  <HugeiconsIcon
-                    icon={ChevronDownStandardIcon}
-                    className="size-3.5 shrink-0"
-                  />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-56">
-                {FINE_TUNE_ACTIONS.map((action) => (
-                  <DropdownMenuItem
-                    key={action}
-                    disabled={
-                      (action === "train" && trainUnavailable) ||
-                      (action !== "export" && !trainingEnabled)
-                    }
-                    onSelect={() => setFineTuneAction(action)}
-                  >
-                    <span className="flex-1">
-                      {fineTuneActionLabels[action]}
-                    </span>
-                    {fineTuneAction === action ? (
-                      <HugeiconsIcon icon={Tick02Icon} className="size-4" />
-                    ) : null}
-                  </DropdownMenuItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-            <Button
-              size="icon-sm"
-              onClick={runFineTuneAction}
-              disabled={fineTuneBusy || count === 0}
-              aria-label={t("settings.data.fineTuneRunAction")}
-              title={`${t("settings.data.fineTuneRunAction")}: ${fineTuneActionLabels[fineTuneAction]}`}
-              className="shrink-0 rounded-full"
-            >
-              {fineTuneBusy ? (
-                <Spinner className="size-4" />
-              ) : (
-                <HugeiconsIcon
-                  icon={ChevronRightStandardIcon}
-                  strokeWidth={2.5}
-                  className="size-4"
-                />
-              )}
-            </Button>
-          </div>
+          <Button
+            size="sm"
+            variant="picker"
+            onClick={() => void handleFineTuneExport()}
+            disabled={fineTuneExporting || count === 0}
+            className="shrink-0"
+          >
+            {fineTuneExporting ? <Spinner className="size-4" /> : null}
+            {t("settings.data.fineTuneExportAction")}
+          </Button>
         </SettingsRow>
       </SettingsSection>
 

@@ -43,7 +43,7 @@ test("the backend stores every customization field the frontend sends", () => {
 });
 
 // navRows is keyed by id, so a rename silently un-gates a capability row.
-test("Train and Video are still the capability-gated rows", async () => {
+test("Video is still the capability-gated row; Train and Recipes are retired", async () => {
   const source = await readSrcAsync("components/app-sidebar.tsx");
   const rows = /const navRows: Record<SidebarNavItemId, NavRowDef> = \{([\s\S]*?)\n  \};/.exec(
     source,
@@ -59,14 +59,17 @@ test("Train and Video are still the capability-gated rows", async () => {
   const backend = readText("../../backend/routes/settings.py");
   const block = /SIDEBAR_NAV_ITEM_DEFAULTS = \{([\s\S]*?)^\}/m.exec(backend);
   assert.ok(block, "could not find SIDEBAR_NAV_ITEM_DEFAULTS in settings.py");
+  // Ganjalf: Train and Recipes stay as ids (saved layouts name them) but render nothing.
+  for (const id of ["train", "recipes"]) {
+    assert.match(rows[1], new RegExp(`^    ${id}: RETIRED_NAV_ROW,$`, "m"), `${id} is not retired`);
+  }
   for (const [, id] of block[1].matchAll(/"([a-z]+)":/g)) {
+    if (id === "train" || id === "recipes") continue;
     assert.ok(bodies.has(id), `the backend ships a "${id}" row the sidebar does not define`);
   }
 
   // Video needs its own disabled state; reusing the chat-only verdict un-gates it on MLX-only Macs.
   for (const [id, disabled] of [
-    // Train stays enabled only to open the full install dialog on an upgradable Chat only install.
-    ["train", /disabled: trainBlocked && !fullInstall,/],
     ["video", /disabled: (?!chatOnlyMeasured)\w+,/],
   ] as const) {
     const body = bodies.get(id);

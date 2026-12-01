@@ -225,36 +225,6 @@ test("a model load asks the disk too, because the backend downloads inside it", 
   assert.doesNotMatch(body, /await checkDiskSpace/);
 });
 
-test("a training run asks the disk on both sides of the worker's download", () => {
-  // Training pulls models via the worker, bypassing requestStart and loadModel.
-  const api = readFileSync(
-    new URL("../src/features/training/api/train-api.ts", import.meta.url),
-    "utf8",
-  );
-  assert.match(api, /import \{ checkDiskSpace \}/);
-  const start = api.slice(api.indexOf("export async function startTraining"));
-  const body = start.slice(0, start.indexOf("\nexport "));
-  assert.match(body, /void checkDiskSpace\(\);/);
-  // Not forced here: the worker downloads long after this request returns.
-  assert.doesNotMatch(body, /checkDiskSpace\(\{ force: true \}\)/);
-
-  const watch = readFileSync(
-    new URL(
-      "../src/features/training/hooks/use-training-completion-watch.ts",
-      import.meta.url,
-    ),
-    "utf8",
-  );
-  assert.match(watch, /import \{ checkDiskSpace \}/);
-  assert.match(watch, /void checkDiskSpace\(\{ force: true \}\);/);
-  const cleanup = watch.slice(watch.indexOf("return () => {"));
-  assert.ok(
-    cleanup.indexOf("void checkDiskSpace({ force: true })") !== -1,
-    "the post-run reading must be in the watch cleanup, not on every tick",
-  );
-  assert.doesNotMatch(watch, /await checkDiskSpace/);
-});
-
 test("the disk route does one syscall and no directory walk", () => {
   const main = readFileSync(
     new URL("../../backend/main.py", import.meta.url),

@@ -52,7 +52,6 @@ ROOT_ROUTE = FRONTEND / "app/routes/__root.tsx"
 IMAGES_PAGE = FRONTEND / "features/images/images-page.tsx"
 AUDIO_PAGE = FRONTEND / "features/audio/audio-page.tsx"
 
-DIFFUSION_TRAIN_PANEL = FRONTEND / "features/images/train/diffusion-train-panel.tsx"
 MEDIA_PAGE_LINK = FRONTEND / "components/media-page-link.tsx"
 VIDEO_PAGE = FRONTEND / "features/video/video-page.tsx"
 VIDEO_API = FRONTEND / "features/video/api.ts"
@@ -68,7 +67,6 @@ TAURI_CAPABILITIES = REPO / "studio/src-tauri/capabilities/default.json"
 CHAT_PAGE = FRONTEND / "features/chat/chat-page.tsx"
 CHAT_HEADER_MENU = FRONTEND / "features/chat/components/chat-header-menu.tsx"
 BROWSER_TOGGLE = FRONTEND / "features/browser/browser-toggle.tsx"
-TRAINING_CONFIG_ACTIONS = FRONTEND / "features/studio/wizard/config-actions.tsx"
 MARKDOWN_TEXT = FRONTEND / "components/assistant-ui/markdown-text.tsx"
 CODE_FILENAME = FRONTEND / "components/assistant-ui/code-filename.ts"
 IMAGE = FRONTEND / "components/assistant-ui/image.tsx"
@@ -362,7 +360,6 @@ def test_chat_exports_await_native_saves_and_markdown_uses_shared_helper():
 
 def test_generated_download_buttons_use_the_native_save_boundary():
     helper = _ui_source(NATIVE_FILES)
-    training = _ui_source(TRAINING_CONFIG_ACTIONS)
     markdown = _ui_source(MARKDOWN_TEXT)
     image = _ui_source(IMAGE)
     audio = _ui_source(AUDIO_PLAYER)
@@ -370,7 +367,6 @@ def test_generated_download_buttons_use_the_native_save_boundary():
     assert "downloadFile(bytes, filename" in helper
     assert "browserUrlDownload(url, filename)" in helper
     assert "if (!isTauri)" in helper
-    assert "downloadFile(yaml, filename" in training
     assert "downloadFile(text, filename" in markdown
     # Snippet names are shared with the chat Files menu, so they live in code-filename.ts.
     code_filename = _ui_source(CODE_FILENAME)
@@ -386,7 +382,7 @@ def test_generated_download_buttons_use_the_native_save_boundary():
     tauri_config = (REPO / "studio/src-tauri/tauri.conf.json").read_text(encoding = "utf-8")
     assert "connect-src 'self' ipc: http://ipc.localhost" in tauri_config
 
-    for source in (training, markdown, image, audio):
+    for source in (markdown, image, audio):
         assert 'document.createElement("a")' not in source
         assert "isDownloadCancelled(error)" in source
 
@@ -2123,7 +2119,7 @@ def test_audio_page_matches_the_image_rail_header_and_action_footer():
     assert "triggerLabelClassName" not in header
     links = _assert_media_header_row(header)
     assert "<LibraryPageLink" in links
-    assert "absolute" not in header.split("<PillTabs", 1)[0]
+    assert "absolute" not in header.split("data-media-header-centre", 1)[0]
 
     assert "@[50rem]:flex-row @[50rem]:overflow-hidden" in layout
     assert RAIL_WIDTH in layout
@@ -2151,48 +2147,6 @@ TRAIN_SCROLLER_LAYOUT = (
     "@[50rem]:flex-row",
     "@[50rem]:overflow-hidden",
 )
-
-
-def test_image_train_rail_matches_create_and_header():
-    source = _ui_source(DIFFUSION_TRAIN_PANEL)
-    layout = source.split("overflow-x-hidden: an unset overflow-x", 1)[1]
-
-    assert "@[50rem]:flex-row @[50rem]:overflow-hidden" in layout
-    # The Train clamp adds back the scroller's right padding; both must be the same spacing step.
-    # Canonical Tailwind v4 steps only: `8.0` or `08` emit no pr- rule.
-    step = r"(?:0|[1-9]\d*)(?:\.(?:25|5|75))?"
-    rail = re.search(
-        r"(?<=[\s\"])pl-10 max-sm:pl-5 @\[50rem\]:w-\[min\(var\(--media-rail-width,408px\),"
-        rf"calc\(100%-var\(--media-header-min-width,13rem\)\+--spacing\(({step})\)\)\)\](?=[\s\"])",
-        layout,
-    )
-    assert rail, "the Train rail no longer uses the Create rail's width variable and clamp"
-    classes = re.search(r'className="([^"]*overflow-y-auto overflow-x-hidden[^"]*)"', layout)
-    assert classes, "the Train scroller moved; the rail clamp depends on its padding"
-    # No other attribute may set padding the class list does not show.
-    opening = layout[layout.rfind("<", 0, classes.start()) : classes.start()]
-    assert re.fullmatch(r"<div\s+", opening) and re.match(r"\s*>", layout[classes.end() :]), (
-        "the Train scroller's opening tag carries more than its className, which could override "
-        "the right padding the rail clamp adds back"
-    )
-    # Every other scroller class is pinned: anything re-boxing it changes what 100% measures.
-    tokens = classes.group(1).split()
-    below = [t for t in tokens if re.fullmatch(rf"pr-{step}", t)]
-    at_rail = [t for t in tokens if re.fullmatch(rf"sm:pr-{step}", t)]
-    rest = sorted(t for t in tokens if t not in below and t not in at_rail)
-    assert len(below) == 1 and rest == sorted(TRAIN_SCROLLER_LAYOUT), (
-        f"the Train scroller's classes changed ({classes.group(1)}); the rail clamp adds back only "
-        f"its sm: right padding, so re-check the clamp before updating TRAIN_SCROLLER_LAYOUT"
-    )
-    assert len(at_rail) == 1, f"expected one sm: right padding on the Train scroller, got {at_rail}"
-    assert rail.group(1) == at_rail[0].removeprefix("sm:pr-"), (
-        f"the Train rail adds back --spacing({rail.group(1)}) but its scroller pads "
-        f"{at_rail[0]}, so the divider no longer lines up with Create's"
-    )
-    assert "@[50rem]:border-r @[50rem]:border-b-0" in layout
-    assert "@container hover-scrollbar" in layout
-    assert "@[50rem]:pt-[42px]" in layout
-    assert "md:w-[416px]" not in layout
 
 
 def test_compact_media_link_keeps_accessible_name_and_truncation():
@@ -2265,9 +2219,7 @@ def test_images_header_tracks_preview_and_preserves_titlebar_controls():
     before, marker, after = source.partition("h-[48px] shrink-0")
     assert marker
     opening = before.rsplit("<div", 1)[1] + marker + after.split(">", 1)[0]
-    header = (
-        opening + after.split('      {pageMode === "train" ? (\n        <DiffusionTrainPanel', 1)[0]
-    )
+    header = opening + after.split("      {(\n      /* Settings column", 1)[0]
 
     assert "const { isMobile, pinned } = useSidebar();" in source
     assert IMAGE_HEADER_COLUMNS in opening
@@ -2284,7 +2236,7 @@ def test_images_header_tracks_preview_and_preserves_titlebar_controls():
     # itself (checked in test_compact_media_link_keeps_accessible_name_and_truncation).
     assert '<LibraryPageLink tab="images" iconOnly={true} />' in links
     assert '<SiblingMediaPageLink to="/video" />' in links
-    assert "absolute" not in header.split("<PillTabs", 1)[0]
+    assert "absolute" not in header.split("data-media-header-centre", 1)[0]
 
 
 def test_a_stopped_repair_update_is_recorded_as_canceled_not_failed():
@@ -2314,22 +2266,20 @@ _LENGTHS_THAT_MUST_KEEP_THE_SCALE = (
     (VIDEO_PAGE, "", "h", "48px", 1),
     (CHAT_PAGE, "", "h", "48px", 1),
     (IMAGES_PAGE, "@[50rem]:", "pt", "60px", 1),
-    (DIFFUSION_TRAIN_PANEL, "@[50rem]:", "pt", "42px", 1),
-    (DIFFUSION_TRAIN_PANEL, "", "pt", "42px", 1),
     # Hand-set sidebar lengths stay put as labels grow, so rows clip their text; seven 30px rows
     # (ref 11589 drop-cue row, ref 12016 second section header, ref 12927 pinned-pages label) and
     # ref 13575 removed the inline rename input (one 30px, one 39px indent).
     (APP_SIDEBAR, "", "h", "30px", 7),
-    (APP_SIDEBAR, "", "gap", "8.5px", 6),
+    (APP_SIDEBAR, "", "gap", "8.5px", 5),
     (APP_SIDEBAR, "", "pl", "39px", 1),
     # The 34px pill controls in the media headers are checked in all three spellings, since a
     # control left fixed would not scale with the band and would crowd its label.
     (IMAGES_PAGE, "!", "h", "34px", 1),
-    (IMAGES_PAGE, "", "h", "34px", 1),
-    (IMAGES_PAGE, "[&>button]:", "h", "34px", 1),
+    (IMAGES_PAGE, "", "h", "34px", 0),
+    (IMAGES_PAGE, "[&>button]:", "h", "34px", 0),
     (AUDIO_PAGE, "!", "h", "34px", 0),
-    (AUDIO_PAGE, "", "h", "34px", 1),
-    (AUDIO_PAGE, "[&>button]:", "h", "34px", 1),
+    (AUDIO_PAGE, "", "h", "34px", 0),
+    (AUDIO_PAGE, "[&>button]:", "h", "34px", 0),
     (VIDEO_PAGE, "!", "h", "34px", 1),
     (CHAT_PAGE, "!", "size", "30px", 1),
     (CHAT_PAGE, "", "size", "30px", 2),

@@ -657,12 +657,6 @@ test("new HF edits never write the token back to localStorage", () => {
 });
 
 
-test("legacy training HF tokens never merge back into persisted state", () => {
-  const source = readSrc("features/training/stores/training-config-persistence.ts");
-  assert.match(source, /if \(key === "hfToken"\) return false/);
-  assert.match(source, /delete persistedRecord\.hfToken/);
-});
-
 test("provider edit state keeps, replaces, and explicitly clears saved keys", () => {
   assert.deepEqual(resolveProviderCredentialEdit(true, "", false), {
     action: "keep",

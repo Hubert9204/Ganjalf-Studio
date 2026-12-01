@@ -15,7 +15,6 @@ const NON_MODAL = [
   ["components/app-sidebar.tsx", "aria-label={options.ariaLabel}"],
   ["components/app-sidebar.tsx", 'aria-label="Chat options"'],
   ["components/app-sidebar.tsx", 'aria-label="Project options"'],
-  ["components/app-sidebar.tsx", 't("shell.aria.runOptions")'],
   ["components/app-sidebar.tsx", 't("shell.accountMenu"'],
   ["features/chat/chat-page.tsx", 'aria-label="Project options"'],
   ["features/chat/chat-page.tsx", 'aria-label="Chat options"'],

@@ -65,27 +65,12 @@ test("command dialogs keep their shadow in Firefox", () => {
   assert.doesNotMatch(search, /className="chat-search-surface [^"]*overflow-(y-)?(auto|scroll)/);
 });
 
-test("recipe dialogs scroll an inner viewport, keeping their shadow", () => {
-  const shared = readSrc("features/recipe-studio/dialogs/shared/recipe-dialog-content.tsx");
-  assert.match(shared, /overlayClassName="bg-transparent"/);
-  assert.match(shared, /"corner-squircle flex max-h-\[[^"]*\] flex-col overflow-hidden p-0 sm:max-w-2xl shadow-border"/);
-  assert.match(shared, /"grid min-h-0 gap-6 overflow-y-auto overflow-x-hidden scroll-rounded rounded-3xl px-7 pt-8 pb-7"/);
-  for (const file of ["config-dialog", "import-dialog", "processors-dialog", "preview-dialog"]) {
-    const source = readSrc(`features/recipe-studio/dialogs/${file}.tsx`);
-    assert.match(source, /<RecipeDialogContent\b/, file);
-    assert.doesNotMatch(source, /<DialogContent\b/, file);
-  }
-});
-
 test("shadowed menus scroll an inner viewport, not their rounded surface", () => {
   const contextMenu = readSrc("components/ui/context-menu.tsx");
   assert.equal(contextMenu.match(/data-slot="context-menu-viewport"/g)?.length, 2);
   assert.doesNotMatch(contextMenu, /rounded-xl [^"]*shadow-2xl[^"]*overflow-y-auto/);
   const thread = readSrc("components/assistant-ui/thread.tsx");
   assert.match(thread, /aui-action-bar-more-content[^"]*flex flex-col overflow-hidden rounded-xl/);
-  const preview = readSrc("features/recipe-studio/dialogs/preview-dialog.tsx");
-  assert.match(preview, /overflow-hidden rounded-lg border border-destructive\/30 bg-destructive\/5 py-3 shadow-border">\s*<div className="max-h-38 space-y-2 overflow-y-auto px-4 py-1">/);
-  assert.doesNotMatch(preview, /scroll-rounded rounded-(lg|xl) border border-destructive/);
   const presets = readSrc("features/generation-presets/media-generation-preset-control.tsx");
   assert.match(presets, /gap-0 overflow-hidden rounded-xl border-border\/70 p-0 shadow-xl/);
   assert.match(presets, /max-h-48 min-h-0 overflow-y-auto overscroll-contain p-2/);

@@ -3,8 +3,6 @@
 
 // Stays mounted across tab switches (__root.tsx), so `active` gates polling, popovers and the recorder.
 
-import { TestTubeOutlineIcon } from "@/lib/hugeicons-derived";
-import { SparklesIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { MediaHeaderActions } from "@/components/media-header-actions";
 import { LibraryPageLink } from "@/components/media-page-link";
@@ -29,7 +27,6 @@ import { useInventoryVersion } from "@/features/hub/stores/inventory-events";
 import { ModelSelector } from "@/features/model-picker/components/model-selector";
 import { ggufQuantLabel } from "@/features/model-picker/model-config/model-identity";
 import { AUDIO_CATALOG } from "@/features/model-picker/components/model-selector/model-catalog";
-import { PillTabs } from "@/features/model-picker/components/model-selector/pill-tabs";
 import type {
   ExternalModelOption,
   ModelOption,
@@ -777,7 +774,7 @@ export function AudioPage({
     convert.runningNotice ?? undefined,
   );
 
-  const { navigateSelf } = useAudioHandoff({
+  useAudioHandoff({
     active,
     busy,
     busyRef,
@@ -1956,52 +1953,7 @@ export function AudioPage({
           </div>
         </div>
         <div className="grid h-full min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)]">
-          <div data-media-header-centre className="pointer-events-auto col-start-2 justify-self-center pt-[var(--studio-chat-header-padding-top,11px)]">
-            <PillTabs
-              ariaLabel="Page mode"
-              // Always "create": Train navigates away, so the pill never latches.
-              value="create"
-              onValueChange={(v) => {
-                if (v !== "train") return;
-                // Every audio page shows the pill; only speech and transcription models train today.
-                if (!workflowTab.createTrain) {
-                  toast.info(
-                    `Training isn't available for ${workflowTab.label} yet. Ganjalf trains text-to-speech and speech-to-text models on the Train page.`,
-                  );
-                  return;
-                }
-                toast.info(
-                  "Audio fine-tuning lives on the Train page. Ganjalf trains TTS and STT models there. Pick an audio model and appropriate dataset.",
-                  { duration: 8000 },
-                );
-                void navigateSelf({ to: "/studio" });
-              }}
-              fit={true}
-              className="h-[calc(34px*var(--ui-space-scale,1))] [&>button]:h-[calc(34px*var(--ui-space-scale,1))] [&>button]:px-7 @[68rem]:[&>button]:px-14 [[data-media-header-tight]_&]:[&>button]:px-4 @max-[30rem]:[&>button]:px-2.5 @max-[30rem]:[&>button>[data-pill-tab-label]]:sr-only"
-              tabs={[
-                {
-                  value: "create",
-                  label: "Create",
-                  icon: (
-                    <HugeiconsIcon icon={SparklesIcon} className="size-3.5" />
-                  ),
-                },
-                {
-                  value: "train",
-                  label: "Train",
-                  title: workflowTab.createTrain
-                    ? "Fine-tune an audio model on the Train page"
-                    : `Training isn't available for ${workflowTab.label} yet`,
-                  icon: (
-                    <HugeiconsIcon
-                      icon={TestTubeOutlineIcon}
-                      className="size-3.5"
-                    />
-                  ),
-                },
-              ]}
-            />
-          </div>
+          <div data-media-header-centre className="pointer-events-auto col-start-2 justify-self-center pt-[var(--studio-chat-header-padding-top,11px)]" />
           <MediaHeaderActions className="pr-[calc(var(--thread-scrollbar-gutter,10px)+0.5rem*var(--ui-space-scale,1)+var(--studio-chat-header-right-inset,var(--studio-window-control-inset,0px)))]">
             {connection || (mode === "transcribe" && transcribeConnection) ? null : (
               <UseViaApiButton

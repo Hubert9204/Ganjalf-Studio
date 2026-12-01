@@ -25,17 +25,10 @@ const audioPageSource = readAudioWorkspaceSource();
 const hubPageSource = readSrc("features/hub/hub-page.tsx");
 const referencePickerSource = readSrc("features/video/reference-picker.tsx");
 
-const unstructuredDropZoneSource = readSrc("features/recipe-studio/dialogs/seed/unstructured-drop-zone.tsx");
-
 const projectsPageSource = readSrc("features/chat/projects-page.tsx");
 
-const seedDialogSource = readSrc("features/recipe-studio/dialogs/seed/seed-dialog.tsx");
-
 const projectSourceDropzoneSource = readSrc("features/rag/components/project-source-dropzone.tsx");
-const dataRecipesPageSource = readSrc("features/data-recipes/pages/data-recipes-page.tsx");
-const editRecipePageSource = readSrc("features/data-recipes/pages/edit-recipe-page.tsx");
 const exportPageSource = readSrc("features/export/export-page.tsx");
-const studioPageSource = readSrc("features/studio/studio-page.tsx");
 const apiMonitorPageSource = readSrc("features/api-monitor/api-monitor-page.tsx");
 const authFormSource = readSrc("features/auth/components/auth-form.tsx");
 
@@ -46,8 +39,8 @@ test("scoped readiness still emits the reload snapshot event", () => {
   assert.match(readinessSource, /value: scope\.signalReady/);
   assert.match(readinessSource, /return useContext\(AppShellReadyContext\)/);
   for (const source of [rootRouteSource, runtimeProviderSource, chatPageSource,
-    hubPageSource, projectsPageSource, dataRecipesPageSource, editRecipePageSource,
-    exportPageSource, studioPageSource, apiMonitorPageSource, authFormSource]) {
+    hubPageSource, projectsPageSource,
+    exportPageSource, apiMonitorPageSource, authFormSource]) {
     assert.match(source, /useAppShellReadySignal/);
   }
 });
@@ -885,24 +878,12 @@ test("data-backed routes own reload readiness until hydration settles", () => {
     rootRouteSource,
     /pathname === "\/data-recipes" \|\|\s*pathname\.startsWith\("\/data-recipes\/"\)/,
   );
-  assert.match(
-    dataRecipesPageSource,
-    /if \(!ready \|\| reloadReadySent\.current\) \{\s*return;\s*\}[\s\S]*?signalReady\(\)/,
-  );
-  assert.match(
-    editRecipePageSource,
-    /if \(loadState\.status === "loading" \|\| reloadReadySent\.current\) \{\s*return;\s*\}[\s\S]*?signalReady\(\)/,
-  );
   assert.match(rootRouteSource, /pathname === "\/export"/);
   assert.match(
     exportPageSource,
     /loadingCheckpoints \|\|[\s\S]*?isLoadingLocalModels \|\|[\s\S]*?signalReady\(\)/,
   );
   assert.match(rootRouteSource, /pathname === "\/studio"/);
-  assert.match(
-    studioPageSource,
-    /capabilitiesUnknown \|\|[\s\S]*?!hasHydratedRuntime \|\|[\s\S]*?isHydratingRuntime \|\|[\s\S]*?signalReady\(\)/,
-  );
   assert.match(rootRouteSource, /pathname === "\/api-monitor"/);
   assert.match(
     apiMonitorPageSource,
@@ -1412,14 +1393,6 @@ test("carries live form state, except what sensitive fields hide", () => {
   assert.match(
     projectsPageSource,
     /data-reload-snapshot-sensitive[\s\S]*?importFile\?\.name/,
-  );
-  assert.match(
-    unstructuredDropZoneSource,
-    /data-reload-snapshot-sensitive[\s\S]*?entry\.name/,
-  );
-  assert.match(
-    seedDialogSource,
-    /data-reload-snapshot-sensitive[\s\S]*?localFile\?\.name/,
   );
   assert.match(
     apiMonitorPageSource,

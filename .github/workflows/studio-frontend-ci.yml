@@ -63,7 +63,6 @@ on:
       - 'tests/studio/test_has_lint.py'
       - 'tests/studio/has_subject_allowlist.txt'
       - 'tests/studio/playwright_model_picker_renders.py'
-      - 'tests/studio/playwright_recipe_drag_renders.py'
       - 'tests/studio/playwright_gallery_strip_renders.py'
       - 'tests/studio/playwright_library_suggested_order.py'
       - 'tests/studio/_code_block_flicker_analysis.py'
@@ -134,7 +133,6 @@ on:
       - 'tests/studio/test_has_lint.py'
       - 'tests/studio/has_subject_allowlist.txt'
       - 'tests/studio/playwright_model_picker_renders.py'
-      - 'tests/studio/playwright_recipe_drag_renders.py'
       - 'tests/studio/playwright_gallery_strip_renders.py'
       - 'tests/studio/playwright_library_suggested_order.py'
       - 'tests/studio/_code_block_flicker_analysis.py'
@@ -582,8 +580,6 @@ jobs:
               --out "$RUNNER_TEMP/project-folders"
             run_check browser_agent_select 5m python3 tests/studio/playwright_browser_agent_select.py
             run_check long_chat_renders 5m python3 tests/studio/playwright_long_chat_renders.py
-            # A drag step moves one node; the other nodes of the graph must not re-render.
-            run_check recipe_drag_renders 5m python3 tests/studio/playwright_recipe_drag_renders.py
             # Render counts, not timings: a thumbnail arriving or a page appending to the Images or
             # Video strip must not re-render every card's menu, and a card's own menu must delete it.
             run_check gallery_strip_renders 8m python3 tests/studio/playwright_gallery_strip_renders.py

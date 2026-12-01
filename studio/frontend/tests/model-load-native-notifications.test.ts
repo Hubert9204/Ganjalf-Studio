@@ -154,25 +154,6 @@ test("the chat model-load path carries no native-notification dependency", async
   }
 });
 
-test("training keeps its own permission prime, which nothing else provides", async () => {
-  for (const entry of TRAINING_ENTRY_POINTS) {
-    const source = await readFile(entry, "utf8");
-    // The call, not the import: an unused import would pass a bare name match.
-    assert.match(
-      source,
-      PRIME_CALL,
-      `${entry.href} dropped its prime; training would never obtain permission`,
-    );
-  }
-
-  const lifecycle = await readFile(TRAINING_LIFECYCLE, "utf8");
-  assert.match(
-    lifecycle,
-    NOTIFY_CALL,
-    "the training lifecycle stopped sending native notifications",
-  );
-});
-
 test("a desktop session that only loads chat models never asks for permission", async () => {
   for (const webview of ["absent", "default", "granted"] as const) {
     const mod = await load({ tauri: true, webview, pluginGranted: true });

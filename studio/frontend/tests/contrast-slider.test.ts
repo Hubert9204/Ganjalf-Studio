@@ -360,10 +360,7 @@ test("a resting wash and its hover twin share the gain", () => {
       `${file} still has a fixed hover wash`,
     );
   }
-  for (const file of [
-    "features/studio/sections/dataset-upload.tsx",
-    "features/settings/components/color-picker.tsx",
-  ]) {
+  for (const file of ["features/settings/components/color-picker.tsx"]) {
     assert.doesNotMatch(
       readSrc(file),
       /border-(white|black)\/(\[0?\.\d+\]|\d+)/,

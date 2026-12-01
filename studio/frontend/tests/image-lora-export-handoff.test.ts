@@ -5,24 +5,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { savedLabel } from "../src/features/export/constants.ts";
-import {
-  catalogFileName,
-  matchCatalogId,
-} from "../src/features/images/train/diffusion-train-deploy.ts";
+import { matchCatalogId } from "../src/features/export/lib/match-catalog-id.ts";
 
 import { readSrcAsync } from "./helpers/kit.ts";
 
 test("a published adapter is matched by its stem, or its full name when the stem collides", () => {
-  assert.equal(
-    catalogFileName(
-      "/home/u/.unsloth/studio/loras/diffusion/sksdog.safetensors",
-    ),
-    "sksdog.safetensors",
-  );
-  assert.equal(
-    catalogFileName("C:\\Users\\u\\loras\\diffusion\\my.style.gguf"),
-    "my.style.gguf",
-  );
   const st = (id: string) => ({ id, format: "safetensors" });
   const gg = (id: string) => ({ id, format: "gguf" });
   assert.equal(
@@ -57,17 +44,7 @@ test("the export result names the exports folder unless the path is absolute", (
   );
 });
 
-test("the finished training run hands its LoRA to the Export page", async () => {
-  const panel = await readSrcAsync(
-    "features/images/train/diffusion-train-panel.tsx",
-  );
-  assert.match(
-    panel,
-    /to: "\/export",\s*search: \{ imageLora: catalogFileName\(catalogPath\)\s*\}/,
-  );
-  assert.equal(panel.match(/exportAdapter\(/g)?.length, 2);
-  // A run stopped early with a saved adapter can be exported too, not only a completed one.
-  assert.doesNotMatch(panel, /completed && status\?\.catalog_path && \(/);
+test("the Export page still preselects an image LoRA passed in the URL", async () => {
   const route = await readSrcAsync("app/routes/export.tsx");
   assert.match(route, /imageLora:\s*typeof search\.imageLora === "string"/);
   const page = await readSrcAsync("features/export/export-page.tsx");

@@ -54,26 +54,3 @@ test("the health verdict carries cpu_training into the platform store", () => {
   );
 });
 
-test("every Train entry point reads isTrainUnavailable, not isChatOnly", () => {
-  for (const file of [
-    "components/app-sidebar.tsx",
-    "app/routes/__root.tsx",
-    "features/studio/studio-page.tsx",
-    "features/settings/tabs/data-tab.tsx",
-  ]) {
-    assert.match(readSrc(file), /isTrainUnavailable\(\)/, file);
-  }
-  assert.match(
-    readSrc("features/studio/studio-page.tsx"),
-    /t\("studio\.cpuTrainingNotice"\)/,
-  );
-  assert.match(en.studio.cpuTrainingNotice, /runs on the CPU/);
-  assert.match(en.studio.cpuTrainingNotice, /text models only/);
-});
-
-test("the drafter section stays hidden where the CPU backend trains, as on MLX", () => {
-  assert.match(
-    readSrc("features/studio/sections/drafter-section.tsx"),
-    /if \(!store\.eligible \|\| deviceType === "mac" \|\| trainsOnCpu\) \{\n\s*return null;/,
-  );
-});

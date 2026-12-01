@@ -34,7 +34,7 @@ import { AdvancedDisclosure } from "@/components/advanced-disclosure";
 import { GalleryItemMenu, GalleryPinBadge } from "@/components/gallery-item-menu";
 import { MediaRailResizeHandle } from "@/components/media-rail-resize-handle";
 import { MediaViewer } from "@/components/media-viewer";
-import { MessageCircleIcon, TestTubeOutlineIcon, TrashIcon } from "@/lib/hugeicons-derived";
+import { MessageCircleIcon, TrashIcon } from "@/lib/hugeicons-derived";
 import { MEDIA_RAIL_ROOT_ATTR, useMediaRailWidth } from "@/hooks/use-media-rail-width";
 import { StripDropLine } from "@/components/gallery-strip-reorder";
 import { type StripDropCue, useStripReorder } from "@/hooks/use-strip-reorder";
@@ -47,12 +47,6 @@ import {
   useImageWorkflowStore,
 } from "@/features/images/stores/image-workflow-store";
 import { type DiffusionLoraInfo, type LoraSpecInput, listDiffusionLoras } from "@/features/images/api";
-// Images' trainer already covers the video families.
-import { DiffusionTrainPanel } from "@/features/images/train/diffusion-train-panel";
-import {
-  TrainBaseSelector,
-  type TrainFamilyOption,
-} from "@/features/images/train/train-base-selector";
 import { translate, useT } from "@/i18n";
 import {
   chatAboutMedia,
@@ -1463,18 +1457,12 @@ function VideoGenerator({
   const { familyOverride, setFamilyOverride, familySelect, opaqueKind, selectorModelId } = useFamilyOverride(status, status?.supported_families);
   // Controlled so the body-portaled selector force-closes when off-tab.
   const [selectorOpen, setSelectorOpen] = useState(false);
-  const [pageMode, setPageMode] = useState<"create" | "restyle" | "train">("create");
-  // Mounted on first visit, then hidden rather than unmounted, so switching to Create keeps the training form.
-  const [trainMounted, setTrainMounted] = useState(false);
-  if (pageMode === "train" && !trainMounted) setTrainMounted(true);
+  const [pageMode, setPageMode] = useState<"create" | "restyle">("create");
   // Kept mounted once opened: its poll is what saves a finished restyle into the gallery.
   const [restyleMounted, setRestyleMounted] = useState(false);
   if (pageMode === "restyle" && !restyleMounted) setRestyleMounted(true);
-  const [trainFamilies, setTrainFamilies] = useState<TrainFamilyOption[]>([]);
-  const [trainFamilyName, setTrainFamilyName] = useState("flux.1");
-  const [trainBaseChoice, setTrainBaseChoice] = useState("");
   const navigateToImages = useNavigate();
-  const tourSteps = useMemo(() => buildVideoTourSteps({ pageMode: pageMode === "train" ? "train" : "create" }), [pageMode]);
+  const tourSteps = useMemo(() => buildVideoTourSteps(), []);
   const [pendingH3Load, setPendingH3Load] = useState<PendingH3Load | null>(null);
   const tour = useGuidedTourController({
     id: "video",
@@ -2681,7 +2669,7 @@ function VideoGenerator({
     setQuant(null);
   }, [refreshStatus, dropResidentState]);
 
-  // Starting a training run or a restyle unloads the video model, so re-read it on the way back to Create.
+  // Starting a restyle unloads the video model, so re-read it on the way back to Create.
   // Status only: dropResidentState would cancel the poll of a load still running from before the switch.
   const leftCreate = useRef(false);
   useEffect(() => {
@@ -4337,17 +4325,7 @@ function VideoGenerator({
         >
           {/* min-w-0: without it a long resident model name pushes the Library link off a phone screen. */}
           <div className="pointer-events-auto flex min-w-0 max-w-full items-center gap-2 overflow-hidden pt-[var(--studio-chat-header-padding-top,11px)]">
-            {pageMode === "train" ? (
-              <TrainBaseSelector
-                families={trainFamilies}
-                familyName={trainFamilyName}
-                base={trainBaseChoice}
-                onSelect={(family, repo) => {
-                  setTrainFamilyName(family);
-                  setTrainBaseChoice(repo);
-                }}
-              />
-            ) : pageMode === "restyle" ? (
+            {pageMode === "restyle" ? (
               <span className="ml-1.5 flex h-[var(--studio-chat-control-height,34px)] items-center truncate px-2.5 text-sm font-medium text-foreground">
                 Cosmos3-Nano-Sim-Transfer
               </span>
@@ -4376,7 +4354,7 @@ function VideoGenerator({
             {/* The load's own cancel, beside the selector rather than inside it: the selector's eject needs
                 a resident model, so it is hidden for exactly the span a first load runs. A real button,
                 so it is keyboard reachable. Says "load", never "download": that Cancel stops another job. */}
-            {pageMode !== "train" && busy === "loading" && (
+            {busy === "loading" && (
               <Tooltip>
                 <TooltipTrigger asChild={true}>
                   <Button
@@ -4393,13 +4371,13 @@ function VideoGenerator({
                 <TooltipContent>Stop loading this model</TooltipContent>
               </Tooltip>
             )}
-            {pageMode !== "train" && busy === "loading" && closedLoad && (
+            {busy === "loading" && closedLoad && (
               <LoadInlineStatus p={closedLoad} />
             )}
           </div>
         </div>
         <div className="grid h-full min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)]">
-          {pageMode !== "train" && status?.loaded && (
+          {status?.loaded && (
             <div className="pointer-events-auto col-start-1 mt-[var(--studio-chat-header-padding-top,11px)] flex h-[var(--studio-chat-control-height,34px)] min-w-0 flex-wrap content-start gap-x-3 overflow-hidden pl-4 text-ui-11 leading-[var(--studio-chat-control-height,34px)]">
               {status.family && <StatusChip label="Family" value={status.family} />}
               {status.engine && <StatusChip label="Engine" value={status.engine} />}
@@ -4415,13 +4393,12 @@ function VideoGenerator({
               dataTour="video-mode"
               ariaLabel="Page mode"
               value={pageMode}
-              onValueChange={(v) => setPageMode(v as "create" | "restyle" | "train")}
+              onValueChange={(v) => setPageMode(v as "create" | "restyle")}
               fit={true}
               className="h-[calc(34px*var(--ui-space-scale,1))] [&>button]:h-[calc(34px*var(--ui-space-scale,1))] [&>button]:px-7 @[68rem]:[&>button]:px-14 [[data-media-header-tight]_&]:[&>button]:px-4 @max-[30rem]:[&>button]:px-2.5 @max-[30rem]:[&>button>[data-pill-tab-label]]:sr-only"
               tabs={[
                 { value: "create", label: "Create", icon: <HugeiconsIcon icon={SparklesIcon} className="size-3.5" /> },
                 { value: "restyle", label: "Restyle", icon: <HugeiconsIcon icon={PaintBrush02Icon} className="size-3.5" /> },
-                { value: "train", label: "Train", icon: <HugeiconsIcon icon={TestTubeOutlineIcon} className="size-3.5" /> },
               ]}
             />
           </div>
@@ -4437,26 +4414,6 @@ function VideoGenerator({
         </div>
       </div>
 
-      {trainMounted && (
-        <div className={pageMode === "train" ? "contents" : "hidden"} inert={pageMode !== "train" || undefined}>
-          <DiffusionTrainPanel
-            active={active && pageMode === "train"}
-            loadedFamily={null}
-            loadedBaseRepo={null}
-            onTrainingComplete={() => useImageWorkflowStore.getState().noteTrainingComplete()}
-            onDeploy={(args) => {
-              useImageWorkflowStore.getState().requestDeploy(args);
-              void navigateToImages({ to: "/images" });
-            }}
-            onDeployVideo={handleDeployVideoAdapter}
-            familyName={trainFamilyName}
-            onFamilyNameChange={setTrainFamilyName}
-            baseChoice={trainBaseChoice}
-            onBaseChoiceChange={setTrainBaseChoice}
-            onFamiliesChange={setTrainFamilies}
-          />
-        </div>
-      )}
       {restyleMounted && (
         <div className={pageMode === "restyle" ? "contents" : "hidden"} inert={pageMode !== "restyle" || undefined}>
           <VideoRestylePanel active={active} />

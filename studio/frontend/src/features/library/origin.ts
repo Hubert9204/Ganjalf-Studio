@@ -2,7 +2,6 @@
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
 import { isAudioWorkflowId } from "@/features/audio/workflows";
-import { useTrainingRuntimeStore } from "@/features/training";
 import type { TranslationKey } from "@/i18n";
 import { useNavigate } from "@tanstack/react-router";
 import type { LibraryItem } from "./api";
@@ -33,16 +32,8 @@ export function useLibraryOrigin(): (item: LibraryItem) => LibraryOrigin | null 
         open: () => void navigate({ to: "/chat", search: { project } }),
       };
     }
-    if (item.runId) {
-      const runId = item.runId;
-      return {
-        label: "library.preview.viewTrainingRun",
-        open: () => {
-          useTrainingRuntimeStore.getState().setSelectedHistoryRunId(runId);
-          void navigate({ to: "/studio" });
-        },
-      };
-    }
+    // Ganjalf: training runs are gone, so an item from one has no page to open.
+    if (item.runId) return null;
     if (item.archived) return null;
     const [kind, ...rest] = item.id.split(":");
     const search = { item: rest.join(":") };

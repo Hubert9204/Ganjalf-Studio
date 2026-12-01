@@ -41,9 +41,6 @@ test("the floor skips controls that render no text of their own", () => {
 });
 
 const COARSE_COMPANIONS: [string, RegExp][] = [
-  ["features/studio/sections/progress-section.tsx", /pointer-coarse:h-auto[\s\S]{0,80}pointer-coarse:min-w-0/],
-  ["features/studio/sections/params-section-controls.tsx", /w-12 pointer-coarse:w-16/],
-  ["features/studio/sections/params-section.tsx", /w-14 pointer-coarse:w-20/],
 ];
 
 test("the compact controls the floor outgrows keep their coarse-pointer sizing", () => {

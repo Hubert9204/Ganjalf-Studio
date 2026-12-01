@@ -42,10 +42,8 @@ function functionBody(source: string, name: string): string {
 }
 
 for (const [relativePath, functionName] of [
-  ["features/training/api/train-api.ts", "streamTrainingProgress"],
   ["features/export/api/export-api.ts", "streamExportLogs"],
   ["features/rag/api/rag-api.ts", "openEventStream"],
-  ["features/recipe-studio/api/index.ts", "streamRecipeJobEvents"],
 ] as const) {
   test(`${functionName} opens its event stream through openStreamResponse`, async () => {
     const source = await readFile(

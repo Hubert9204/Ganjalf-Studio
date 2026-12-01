@@ -1554,7 +1554,7 @@ test("the published chat lists stop where the sidebar stops", async () => {
   // Plus the icon rail, which hides the groups in CSS rather than dropping them.
   assert.match(
     APP_SIDEBAR,
-    /const chatListsOnScreen =\n\s*!isStudioRoute &&\n\s*!showTrainingRecents &&\n\s*\(isMobile \|\| sidebarState !== "collapsed"\);/,
+    /const chatListsOnScreen = isMobile \|\| sidebarState !== "collapsed";/,
   );
   for (const group of [
     /if \(!chatListsOnScreen \|\| organizeBy !== "project" \|\| !open\) return \[\];/,

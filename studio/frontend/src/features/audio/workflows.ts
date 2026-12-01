@@ -33,7 +33,6 @@ export const AUDIO_WORKFLOWS: ReadonlyArray<{
   icon: IconSvgElement;
   hint: string;
   slot: AudioWorkflowSlot;
-  createTrain: boolean;
 }> = [
   {
     id: "speak",
@@ -42,7 +41,6 @@ export const AUDIO_WORKFLOWS: ReadonlyArray<{
     icon: TextToSpeechIcon,
     hint: "Turn text into speech with a built-in or designed voice",
     slot: "speak",
-    createTrain: true,
   },
   {
     id: "clone",
@@ -51,7 +49,6 @@ export const AUDIO_WORKFLOWS: ReadonlyArray<{
     icon: Copy02Icon,
     hint: "Speak in the voice from a short recording",
     slot: "speak",
-    createTrain: true,
   },
   {
     id: "edit",
@@ -60,7 +57,6 @@ export const AUDIO_WORKFLOWS: ReadonlyArray<{
     icon: Edit03Icon,
     hint: "Change words in a recording, same voice",
     slot: "speak",
-    createTrain: false,
   },
   {
     id: "convert",
@@ -69,7 +65,6 @@ export const AUDIO_WORKFLOWS: ReadonlyArray<{
     icon: ArrowReloadHorizontalIcon,
     hint: "Make a recording sound like another voice",
     slot: "speak",
-    createTrain: false,
   },
   {
     id: "music",
@@ -78,7 +73,6 @@ export const AUDIO_WORKFLOWS: ReadonlyArray<{
     icon: MusicThreeIcon,
     hint: "Songs, instrumentals and sound effects",
     slot: "speak",
-    createTrain: false,
   },
   {
     id: "separate",
@@ -87,7 +81,6 @@ export const AUDIO_WORKFLOWS: ReadonlyArray<{
     icon: SplitIcon,
     hint: "Split a track into vocals and instruments",
     slot: "speak",
-    createTrain: false,
   },
   {
     id: "transcribe",
@@ -96,7 +89,6 @@ export const AUDIO_WORKFLOWS: ReadonlyArray<{
     icon: ClosedCaptionIcon,
     hint: "Turn speech into text",
     slot: "transcribe",
-    createTrain: true,
   },
 ];
 

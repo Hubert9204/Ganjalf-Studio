@@ -32,5 +32,5 @@ test("the row kebab draws its dots on the circle's centre", () => {
   // Hugeicons draws them around y = 12.5 of a 24-unit box.
   assert.match(SIDEBAR, /\{ \.\.\.attrs, transform: "translate\(0 -0\.5\)" \}/);
   assert.equal(SIDEBAR.includes("icon={MoreVerticalIcon}"), false);
-  assert.equal((SIDEBAR.match(/icon=\{MoreVerticalCenteredIcon\}/g) ?? []).length, 3);
+  assert.equal((SIDEBAR.match(/icon=\{MoreVerticalCenteredIcon\}/g) ?? []).length, 2);
 });

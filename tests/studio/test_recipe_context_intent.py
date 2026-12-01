@@ -60,12 +60,3 @@ def test_only_mlx_reads_a_positive_context_echo_as_a_pin():
         out["ggufEcho"] is None
     ), "a positive GGUF echo is the resolved n_ctx of an Auto load, not a pin"
     assert out["ggufAuto"] is None
-
-
-def test_both_load_gates_ask_the_backend_before_comparing_intent():
-    """The predicate is only correct if both callers pass the flag; neither may drop it."""
-    source = read(RECIPES)
-    assert "contextIntent(requestedContextLength, residentIsMlx)" in source
-    assert "contextIntent(status.requested_context_length, residentIsMlx)" in source
-    assert "contextIntent(left.requestedContextLength, left.isMlx)" in source
-    assert "contextIntent(right.requestedContextLength, right.isMlx)" in source

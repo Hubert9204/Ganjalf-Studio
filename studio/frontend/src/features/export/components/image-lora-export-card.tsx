@@ -16,7 +16,7 @@ import {
   type DiffusionLoraInfo,
   listDiffusionLoras,
 } from "@/features/images/api";
-import { matchCatalogId } from "@/features/images/train/diffusion-train-deploy";
+import { matchCatalogId } from "../lib/match-catalog-id";
 import { ImageAdd02Icon } from "@hugeicons/core-free-icons";
 import { useEffect, useState } from "react";
 import { exportDiffusionLora } from "../api/export-api";

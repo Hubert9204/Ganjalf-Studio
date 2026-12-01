@@ -1,38 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
-import { buildImagesTourSteps } from "@/features/images/tour/steps";
 import type { TourStep } from "@/features/tour";
 
 const modeStep: TourStep = {
   id: "mode",
   target: "video-mode",
-  title: "Create or Train",
+  title: "Create or Restyle",
   body: (
     <>
-      Create generates videos. Train fine-tunes a diffusion LoRA with the same
-      trainer as Images. Finished video LoRAs load here in Video, and image
-      LoRAs load in Images.
+      Create generates videos from a prompt. Restyle turns a clip you already
+      have into a new look.
     </>
   ),
 };
 
-export function buildVideoTourSteps({
-  pageMode,
-}: {
-  pageMode: "create" | "train";
-}): TourStep[] {
-  return pageMode === "train"
-    ? [
-        modeStep,
-        ...buildImagesTourSteps({
-          pageMode: "train",
-          trainGuide: "video",
-        }).filter(
-          (step) => step.id !== "mode",
-        ),
-      ]
-    : [modeStep, ...createSteps];
+export function buildVideoTourSteps(): TourStep[] {
+  return [modeStep, ...createSteps];
 }
 
 const createSteps: TourStep[] = [

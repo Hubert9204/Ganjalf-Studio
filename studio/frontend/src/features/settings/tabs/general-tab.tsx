@@ -32,10 +32,6 @@ import {
 } from "@/features/loaded-models";
 
 import { useHfTokenStore } from "@/features/hub";
-import {
-  emitTrainingRunsChanged,
-  TRAINING_UI_PREFERENCE_KEYS,
-} from "@/features/training";
 import { FLOATING_PANEL_POSITION_KEYS } from "@/hooks/floating-panel-position";
 import {
   NOTIFICATION_PREF_KEYS,
@@ -196,7 +192,6 @@ const PREFS_KEYS: string[] = [
   "unsloth_training_config_v1",
   "unsloth_prev_max_steps",
   "unsloth_prev_save_steps",
-  ...TRAINING_UI_PREFERENCE_KEYS,
   "unsloth_user_profile",
   "unsloth_profile_activity_chart",
   // Guided tour flags
@@ -481,8 +476,6 @@ export function GeneralTab() {
     try {
       const settings = await updatePreviewSharing(enabled);
       setPreviewSharing(settings);
-      // Sharing toggles whether /api/train/runs returns preview_sig.
-      emitTrainingRunsChanged();
     } catch (error) {
       setPreviewSharingError(
         error instanceof Error
@@ -498,8 +491,6 @@ export function GeneralTab() {
     setIsRevokingPreview(true);
     try {
       await rotatePreviewLinks();
-      // The secret rotated, so held preview_sig values are stale.
-      emitTrainingRunsChanged();
       setRevokePreviewOpen(false);
       toast.success(t("settings.general.previewSharing.revoked"));
     } catch (error) {

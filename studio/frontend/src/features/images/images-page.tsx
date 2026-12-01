@@ -36,13 +36,12 @@ import {
   InformationCircleIcon,
   PlusSignIcon,
   Refresh01Icon,
-  SparklesIcon,
   UndoIcon,
 } from "@hugeicons/core-free-icons";
 import { FolderAddIcon } from "@/lib/folder-icons";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import { Shuffle } from "lucide-react";
-import { MessageCircleIcon, TestTubeOutlineIcon, TrashIcon } from "@/lib/hugeicons-derived";
+import { MessageCircleIcon, TrashIcon } from "@/lib/hugeicons-derived";
 import { MediaViewer } from "@/components/media-viewer";
 import { shortPrompt } from "@/lib/prompt-text";
 
@@ -101,7 +100,6 @@ import {
   useFamilyOverride,
 } from "@/features/model-picker/components/model-selector/family-override";
 import { IMAGE_GEN_TASKS } from "@/features/model-picker/components/model-selector/pickers";
-import { PillTabs } from "@/features/model-picker/components/model-selector/pill-tabs";
 import {
   type HostClass,
   hostOffersDensePrecision,
@@ -525,11 +523,6 @@ import {
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { confirmLinkedModel, modelLinkedFromOutside } from "@/lib/linked-model-arrival";
 import { useStagedDownload, type StagedDownloadEntry } from "@/features/hub/download-manager";
-import { DiffusionTrainPanel } from "./train/diffusion-train-panel";
-import {
-  TrainBaseSelector,
-  type TrainFamilyOption,
-} from "./train/train-base-selector";
 import { ExpandArrowsIcon } from "@/lib/expand-icons";
 
 function withEngagedFamily(
@@ -2012,27 +2005,12 @@ export function ImagesPage({
   // A pick that kept a selected distilled LoRA's recipe, with the model recipe to restore if the load drops that LoRA.
   const heldLoraRecipe = useRef<{ preset: StepRecipe; model: StepRecipe } | null>(null);
   const [focusLoraRow, setFocusLoraRow] = useState<number | null>(null);
-  // Page mode: "create" is the generation workspace, "train" the LoRA training workspace.
-  // Ganjalf: the Train mode exists only while training is on (GANJALF_TRAINING=1).
-  const trainingEnabled = usePlatformStore((s) => s.trainingEnabled);
-  const storedPageMode = useImageWorkflowStore((s) => s.pageMode);
-  const pageMode: typeof storedPageMode = trainingEnabled ? storedPageMode : "create";
-  // Mounted on first visit, then hidden rather than unmounted, so switching to Create keeps the training form.
-  const [trainMounted, setTrainMounted] = useState(false);
-  if (pageMode === "train" && !trainMounted) setTrainMounted(true);
-  const setPageMode = useImageWorkflowStore((s) => s.setPageMode);
-  const tourSteps = useMemo(
-    () => buildImagesTourSteps({ pageMode }),
-    [pageMode],
-  );
+  const tourSteps = useMemo(() => buildImagesTourSteps(), []);
   const tour = useGuidedTourController({
     id: "images",
     steps: tourSteps,
     enabled: active,
   });
-  const [trainFamilies, setTrainFamilies] = useState<TrainFamilyOption[]>([]);
-  const [trainFamilyName, setTrainFamilyName] = useState("flux.1");
-  const [trainBaseChoice, setTrainBaseChoice] = useState("");
   const [loraRefreshKey, setLoraRefreshKey] = useState(0);
   const [loraFoldersOpen, setLoraFoldersOpen] = useState(false);
   // ControlNet for the next generation: model id, control image, how to derive the map, and the strength.
@@ -3535,18 +3513,6 @@ export function ImagesPage({
       // Status is best-effort; a failed poll should not surface an error toast.
     }
   }, [setStatusIfNewest]);
-
-  // Starting a training run unloads the image model, so re-read it on the way back to Create.
-  const leftForTrain = useRef(false);
-  useEffect(() => {
-    if (pageMode === "train") {
-      leftForTrain.current = true;
-      return;
-    }
-    if (!active || !leftForTrain.current) return;
-    leftForTrain.current = false;
-    void refreshStatus();
-  }, [active, pageMode, refreshStatus]);
 
   useEffect(() => {
     isMounted.current = true;
@@ -5230,7 +5196,6 @@ export function ImagesPage({
         families: args.families?.length ? args.families : [args.family],
       };
       if (args.trigger.trim()) setPrompt(args.trigger.trim());
-      setPageMode("create");
       const revert: PickRevert = quantRevert.current ?? { prev: quant, steps, guidance };
       quantRevert.current = revert;
       setPickInFlight(quantRevert.current !== null);
@@ -5265,7 +5230,6 @@ export function ImagesPage({
       pickToast,
       quant,
       revertPick,
-      setPageMode,
     ],
   );
   const deployFromVideo = useImageWorkflowStore((s) => s.pendingDeploy);
@@ -6319,11 +6283,11 @@ export function ImagesPage({
   }, [external, status?.loaded, status?.workflows, setSupported]);
 
   useEffect(() => {
-    if (supported === null || pageMode !== "create") return;
+    if (supported === null) return;
     if (!supported.includes(workflow) && supported[0]) {
       setWorkflow(supported[0]);
     }
-  }, [supported, workflow, setWorkflow, pageMode]);
+  }, [supported, workflow, setWorkflow]);
 
   const activeWorkflowTab =
     WORKFLOW_TABS.find((t) => t.id === workflow) ?? WORKFLOW_TABS[0];
@@ -6644,18 +6608,7 @@ export function ImagesPage({
           )}
         >
           <div className="pointer-events-auto flex min-w-0 max-w-full items-center gap-2 overflow-hidden pt-[var(--studio-chat-header-padding-top,11px)]">
-            {pageMode === "train" ? (
-              <TrainBaseSelector
-                families={trainFamilies}
-                familyName={trainFamilyName}
-                base={trainBaseChoice}
-                onSelect={(family, repo) => {
-                  setTrainFamilyName(family);
-                  setTrainBaseChoice(repo);
-                }}
-              />
-            ) : (
-              <ModelSelector
+            <ModelSelector
                 triggerDataTour="images-model"
                 models={imageModels}
                 externalModels={externalModels}
@@ -6679,8 +6632,7 @@ export function ImagesPage({
                 open={active && selectorOpen}
                 onOpenChange={(o) => setSelectorOpen(active && o)}
               />
-            )}
-            {pageMode !== "train" && busy === "loading" && (
+            {busy === "loading" && (
               <Tooltip>
                 <TooltipTrigger asChild={true}>
                   <Button
@@ -6697,29 +6649,13 @@ export function ImagesPage({
                 <TooltipContent>Stop loading this model</TooltipContent>
               </Tooltip>
             )}
-            {pageMode !== "train" && busy === "loading" && closedLoad && (
+            {busy === "loading" && closedLoad && (
               <LoadInlineStatus p={closedLoad} />
             )}
           </div>
         </div>
         <div className="grid h-full min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(max-content,1fr)]">
-          <div data-media-header-centre className="pointer-events-auto col-start-2 justify-self-center pt-[var(--studio-chat-header-padding-top,11px)]">
-            <PillTabs
-              dataTour="images-mode"
-              ariaLabel="Page mode"
-              value={pageMode}
-              onValueChange={(v) => setPageMode(v as "create" | "train")}
-              fit={true}
-              className="h-[calc(34px*var(--ui-space-scale,1))] [&>button]:h-[calc(34px*var(--ui-space-scale,1))] [&>button]:px-7 @[68rem]:[&>button]:px-14 [[data-media-header-tight]_&]:[&>button]:px-4 @max-[30rem]:[&>button]:px-2.5 @max-[30rem]:[&>button>[data-pill-tab-label]]:sr-only"
-              tabs={[
-                { value: "create", label: "Create", icon: <HugeiconsIcon icon={SparklesIcon} className="size-3.5" /> },
-                // Ganjalf: diffusion training only when training is on (GANJALF_TRAINING=1).
-                ...(trainingEnabled
-                  ? [{ value: "train", label: "Train", icon: <HugeiconsIcon icon={TestTubeOutlineIcon} className="size-3.5" /> }]
-                  : []),
-              ]}
-            />
-          </div>
+          <div data-media-header-centre className="pointer-events-auto col-start-2 justify-self-center pt-[var(--studio-chat-header-padding-top,11px)]" />
           {/* The chat header's right inset. */}
           <MediaHeaderActions className="pr-[calc(var(--thread-scrollbar-gutter,10px)+0.5rem*var(--ui-space-scale,1)+var(--studio-chat-header-right-inset,var(--studio-window-control-inset,0px)))]">
             <MediaApiButton
@@ -6731,32 +6667,7 @@ export function ImagesPage({
           </MediaHeaderActions>
         </div>
       </div>
-      {trainMounted && (
-        <div className={pageMode === "train" ? "contents" : "hidden"} inert={pageMode !== "train" || undefined}>
-          <DiffusionTrainPanel
-            active={active && pageMode === "train"}
-            loadedFamily={status?.family ?? null}
-            loadedBaseRepo={
-              // For a GGUF load repo_id is a checkpoint path, not a trainable base.
-              status?.base_repo ?? status?.repo_id ?? null
-            }
-            onTrainingComplete={() => setLoraRefreshKey((k) => k + 1)}
-            onDeploy={handleDeployAdapter}
-            // Video-family adapters bake into the Video loader, which takes the request on arrival.
-            onDeployVideo={(args) => {
-              useVideoDeployStore.getState().requestDeploy(args);
-              void navigateSelf({ to: "/video" });
-            }}
-            familyName={trainFamilyName}
-            onFamilyNameChange={setTrainFamilyName}
-            baseChoice={trainBaseChoice}
-            onBaseChoiceChange={setTrainBaseChoice}
-            onFamiliesChange={setTrainFamilies}
-            savedPresets={true}
-          />
-        </div>
-      )}
-      {pageMode !== "train" && (
+      {(
       /* Settings column + preview canvas. Structural borders stay edge-to-edge; spacing belongs inside each pane.
          The same 50rem page-container breakpoint drives this body and the header above. */
       <div className="flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-y-auto overflow-x-hidden @[50rem]:flex-row @[50rem]:overflow-hidden">

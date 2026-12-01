@@ -77,17 +77,6 @@ test("native targets receive main-webview drops without claiming browser-page dr
   }
 });
 
-test("chat and training subscribe to the same webview event source", () => {
-  for (const path of [
-    "features/native-intents/use-native-drop.ts",
-    "features/studio/sections/use-dataset-uploads.ts",
-  ]) {
-    const source = readSrc(path);
-    assert.match(source, /getCurrentWebview\(\)\.onDragDropEvent/);
-    assert.doesNotMatch(source, /(?:getCurrentWindow\(\)|currentWindow)\.onDragDropEvent/);
-  }
-});
-
 test("Rust authorizes only drops on the main webview", () => {
   const main = readText("../../src-tauri/src/main.rs");
   const handler = main.slice(

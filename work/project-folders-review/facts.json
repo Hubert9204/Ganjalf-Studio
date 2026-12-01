@@ -1,0 +1,452 @@
+{
+  "after-browser": {
+    "mode": "browser",
+    "requests": [
+      {
+        "id": "af32447f-6861-4eec-87dc-9728f567bf77",
+        "name": "My project",
+        "instructions": "",
+        "archived": false,
+        "createdAt": 1796141426057,
+        "updatedAt": 1796141426057
+      }
+    ],
+    "folderRequests": [],
+    "pageErrors": [],
+    "rejectedGrant": false,
+    "cancelledPicker": false,
+    "resetToDefault": false,
+    "pendingPicker": false,
+    "narrowViewport": false,
+    "olderBackend": false,
+    "lostResponse": false,
+    "lostFolderResponse": false,
+    "workingFolderControls": 1,
+    "sourceFolderLabels": 1,
+    "technicalBackendCopy": false
+  },
+  "after-desktop-unavailable": {
+    "mode": "unsupported",
+    "requests": [
+      {
+        "id": "4b4aff83-7780-438f-bdf6-2980dbc37fc3",
+        "name": "My project",
+        "instructions": "",
+        "archived": false,
+        "createdAt": 1796141428675,
+        "updatedAt": 1796141428675
+      }
+    ],
+    "folderRequests": [],
+    "pageErrors": [],
+    "rejectedGrant": false,
+    "cancelledPicker": false,
+    "resetToDefault": false,
+    "pendingPicker": false,
+    "narrowViewport": false,
+    "olderBackend": false,
+    "lostResponse": false,
+    "lostFolderResponse": false,
+    "workingFolderControls": 1,
+    "sourceFolderLabels": 1,
+    "technicalBackendCopy": false
+  },
+  "after-desktop": {
+    "mode": "desktop",
+    "requests": [
+      {
+        "id": "93d6cf78-79f1-4179-8be1-dff36977360e",
+        "name": "My project",
+        "instructions": "",
+        "archived": false,
+        "createdAt": 1796141431739,
+        "updatedAt": 1796141431739,
+        "nativePathLease": "native-grant-1"
+      }
+    ],
+    "folderRequests": [
+      {
+        "method": "PUT",
+        "body": {
+          "nativePathLease": "native-grant-3"
+        }
+      },
+      {
+        "method": "PUT",
+        "body": {
+          "nativePathLease": "native-grant-4"
+        }
+      },
+      {
+        "method": "DELETE",
+        "body": null
+      }
+    ],
+    "pageErrors": [],
+    "rejectedGrant": false,
+    "cancelledPicker": false,
+    "resetToDefault": false,
+    "pendingPicker": false,
+    "narrowViewport": false,
+    "olderBackend": false,
+    "lostResponse": false,
+    "lostFolderResponse": false,
+    "workingFolderControls": 1,
+    "sourceFolderLabels": 1,
+    "technicalBackendCopy": false
+  },
+  "after-retry": {
+    "mode": "desktop",
+    "requests": [
+      {
+        "id": "20652081-dcbe-4a96-a076-3e6aa3149f30",
+        "name": "My project",
+        "instructions": "",
+        "archived": false,
+        "createdAt": 1796141435985,
+        "updatedAt": 1796141435985,
+        "nativePathLease": "native-grant-1"
+      },
+      {
+        "id": "20652081-dcbe-4a96-a076-3e6aa3149f30",
+        "name": "My project",
+        "instructions": "",
+        "archived": false,
+        "createdAt": 1796141436334,
+        "updatedAt": 1796141436334,
+        "nativePathLease": "native-grant-2"
+      }
+    ],
+    "folderRequests": [],
+    "pageErrors": [],
+    "rejectedGrant": true,
+    "cancelledPicker": false,
+    "resetToDefault": false,
+    "pendingPicker": false,
+    "narrowViewport": false,
+    "olderBackend": false,
+    "lostResponse": false,
+    "lostFolderResponse": false,
+    "workingFolderControls": 1,
+    "sourceFolderLabels": 1,
+    "technicalBackendCopy": false
+  },
+  "after-picker-cancel": {
+    "mode": "desktop",
+    "requests": [
+      {
+        "id": "93a014d9-3060-4e0c-8241-58817da30b43",
+        "name": "My project",
+        "instructions": "",
+        "archived": false,
+        "createdAt": 1796141439170,
+        "updatedAt": 1796141439170
+      }
+    ],
+    "folderRequests": [],
+    "pageErrors": [],
+    "rejectedGrant": false,
+    "cancelledPicker": true,
+    "resetToDefault": false,
+    "pendingPicker": false,
+    "narrowViewport": false,
+    "olderBackend": false,
+    "lostResponse": false,
+    "lostFolderResponse": false,
+    "workingFolderControls": 1,
+    "sourceFolderLabels": 1,
+    "technicalBackendCopy": false
+  },
+  "after-use-default": {
+    "mode": "desktop",
+    "requests": [
+      {
+        "id": "b32214b0-a35a-4cdd-bad8-72a85f12e241",
+        "name": "My project",
+        "instructions": "",
+        "archived": false,
+        "createdAt": 1796141442417,
+        "updatedAt": 1796141442417
+      }
+    ],
+    "folderRequests": [],
+    "pageErrors": [],
+    "rejectedGrant": false,
+    "cancelledPicker": false,
+    "resetToDefault": true,
+    "pendingPicker": false,
+    "narrowViewport": false,
+    "olderBackend": false,
+    "lostResponse": false,
+    "lostFolderResponse": false,
+    "workingFolderControls": 1,
+    "sourceFolderLabels": 1,
+    "technicalBackendCopy": false
+  },
+  "after-picker-pending": {
+    "mode": "desktop",
+    "requests": [
+      {
+        "id": "c55ebc60-c0f6-4457-a4cc-0855f303ca31",
+        "name": "My project",
+        "instructions": "",
+        "archived": false,
+        "createdAt": 1796141444767,
+        "updatedAt": 1796141444767
+      }
+    ],
+    "folderRequests": [],
+    "pageErrors": [],
+    "rejectedGrant": false,
+    "cancelledPicker": false,
+    "resetToDefault": false,
+    "pendingPicker": true,
+    "narrowViewport": false,
+    "olderBackend": false,
+    "lostResponse": false,
+    "lostFolderResponse": false,
+    "workingFolderControls": 1,
+    "sourceFolderLabels": 1,
+    "technicalBackendCopy": false
+  },
+  "after-managed-account": {
+    "mode": "guest",
+    "requests": [
+      {
+        "id": "48a59b1c-71da-44ee-adab-0230d5bf9f4f",
+        "name": "My project",
+        "instructions": "",
+        "archived": false,
+        "createdAt": 1796141446835,
+        "updatedAt": 1796141446835
+      }
+    ],
+    "folderRequests": [],
+    "pageErrors": [],
+    "rejectedGrant": false,
+    "cancelledPicker": false,
+    "resetToDefault": false,
+    "pendingPicker": false,
+    "narrowViewport": false,
+    "olderBackend": false,
+    "lostResponse": false,
+    "lostFolderResponse": false,
+    "workingFolderControls": 1,
+    "sourceFolderLabels": 1,
+    "technicalBackendCopy": false
+  },
+  "after-older-backend": {
+    "mode": "desktop",
+    "requests": [
+      {
+        "id": "49252f50-bc92-4824-90ec-c3a0d852c151",
+        "name": "My project",
+        "instructions": "",
+        "archived": false,
+        "createdAt": 1796141449135,
+        "updatedAt": 1796141449135,
+        "nativePathLease": "native-grant-1"
+      }
+    ],
+    "folderRequests": [
+      {
+        "method": "PUT",
+        "body": {
+          "nativePathLease": "native-grant-1"
+        }
+      }
+    ],
+    "pageErrors": [],
+    "rejectedGrant": false,
+    "cancelledPicker": false,
+    "resetToDefault": false,
+    "pendingPicker": false,
+    "narrowViewport": false,
+    "olderBackend": true,
+    "lostResponse": false,
+    "lostFolderResponse": false,
+    "workingFolderControls": 1,
+    "sourceFolderLabels": 1,
+    "technicalBackendCopy": false
+  },
+  "after-lost-response": {
+    "mode": "desktop",
+    "requests": [
+      {
+        "id": "dd38aa52-f2ac-4f69-b60d-3101d9b3c654",
+        "name": "My project",
+        "instructions": "",
+        "archived": false,
+        "createdAt": 1796141451366,
+        "updatedAt": 1796141451366,
+        "nativePathLease": "native-grant-1"
+      },
+      {
+        "id": "dd38aa52-f2ac-4f69-b60d-3101d9b3c654",
+        "name": "My project",
+        "instructions": "",
+        "archived": false,
+        "createdAt": 1796141451366,
+        "updatedAt": 1796141451366,
+        "nativePathLease": "native-grant-1"
+      }
+    ],
+    "folderRequests": [],
+    "pageErrors": [],
+    "rejectedGrant": false,
+    "cancelledPicker": false,
+    "resetToDefault": false,
+    "pendingPicker": false,
+    "narrowViewport": false,
+    "olderBackend": false,
+    "lostResponse": true,
+    "lostFolderResponse": false,
+    "workingFolderControls": 1,
+    "sourceFolderLabels": 1,
+    "technicalBackendCopy": false
+  },
+  "after-older-backend-lost-put": {
+    "mode": "desktop",
+    "requests": [
+      {
+        "id": "2193dd97-ec4d-405b-9239-8caf74d10bf3",
+        "name": "My project",
+        "instructions": "",
+        "archived": false,
+        "createdAt": 1796141453952,
+        "updatedAt": 1796141453952,
+        "nativePathLease": "native-grant-1"
+      }
+    ],
+    "folderRequests": [
+      {
+        "method": "PUT",
+        "body": {
+          "nativePathLease": "native-grant-1"
+        }
+      },
+      {
+        "method": "PUT",
+        "body": {
+          "nativePathLease": "native-grant-1"
+        }
+      }
+    ],
+    "pageErrors": [],
+    "rejectedGrant": false,
+    "cancelledPicker": false,
+    "resetToDefault": false,
+    "pendingPicker": false,
+    "narrowViewport": false,
+    "olderBackend": true,
+    "lostResponse": false,
+    "lostFolderResponse": true,
+    "workingFolderControls": 1,
+    "sourceFolderLabels": 1,
+    "technicalBackendCopy": false
+  },
+  "after-ambiguous-then-other": {
+    "posts": [
+      {
+        "id": "db8c4743-947f-4696-999c-aad2bab08bbe",
+        "name": "My project",
+        "instructions": "",
+        "archived": false,
+        "createdAt": 1796141456282,
+        "updatedAt": 1796141456282,
+        "nativePathLease": "native-grant-1"
+      },
+      {
+        "id": "db8c4743-947f-4696-999c-aad2bab08bbe",
+        "name": "My project",
+        "instructions": "",
+        "archived": false,
+        "createdAt": 1796141456282,
+        "updatedAt": 1796141456282,
+        "nativePathLease": "native-grant-1"
+      },
+      {
+        "id": "db8c4743-947f-4696-999c-aad2bab08bbe",
+        "name": "My project",
+        "instructions": "",
+        "archived": false,
+        "createdAt": 1796141467421,
+        "updatedAt": 1796141467421,
+        "nativePathLease": "native-grant-2"
+      }
+    ],
+    "folderRequests": [
+      {
+        "method": "PUT",
+        "body": {
+          "nativePathLease": "native-grant-3"
+        }
+      }
+    ],
+    "saved": "/review/native-grant-3"
+  },
+  "after-ambiguous-then-managed": {
+    "posts": [
+      {
+        "id": "edc765d0-22ea-47d4-b747-fe6a2ab42fa5",
+        "name": "My project",
+        "instructions": "",
+        "archived": false,
+        "createdAt": 1796141470521,
+        "updatedAt": 1796141470521,
+        "nativePathLease": "native-grant-1"
+      },
+      {
+        "id": "edc765d0-22ea-47d4-b747-fe6a2ab42fa5",
+        "name": "My project",
+        "instructions": "",
+        "archived": false,
+        "createdAt": 1796141470521,
+        "updatedAt": 1796141470521,
+        "nativePathLease": "native-grant-1"
+      },
+      {
+        "id": "edc765d0-22ea-47d4-b747-fe6a2ab42fa5",
+        "name": "My project",
+        "instructions": "",
+        "archived": false,
+        "createdAt": 1796141481665,
+        "updatedAt": 1796141481665
+      }
+    ],
+    "folderRequests": [
+      {
+        "method": "DELETE",
+        "body": null
+      }
+    ],
+    "saved": null
+  },
+  "after-narrow": {
+    "mode": "desktop",
+    "requests": [
+      {
+        "id": "d92a7207-1b9e-43c7-ae07-a5bb87baf7c9",
+        "name": "My project",
+        "instructions": "",
+        "archived": false,
+        "createdAt": 1796141484718,
+        "updatedAt": 1796141484718,
+        "nativePathLease": "native-grant-1"
+      }
+    ],
+    "folderRequests": [],
+    "pageErrors": [],
+    "rejectedGrant": false,
+    "cancelledPicker": false,
+    "resetToDefault": false,
+    "pendingPicker": false,
+    "narrowViewport": true,
+    "olderBackend": false,
+    "lostResponse": false,
+    "lostFolderResponse": false,
+    "workingFolderControls": 1,
+    "sourceFolderLabels": 1,
+    "technicalBackendCopy": false
+  }
+}

@@ -101,15 +101,6 @@ test("history is per page, and Clear all clears only that page", () => {
   assert.match(host, /\(\) => handleClearGallery\(ttsWorkflow\)/);
 });
 
-test("Create|Train shows on every page, and Train only navigates where the page trains", () => {
-  assert.match(host, /<PillTabs\s*ariaLabel="Page mode"/);
-  assert.doesNotMatch(host, /\{workflowTab\.createTrain \? \(\s*<PillTabs/);
-  assert.match(
-    host,
-    /if \(!workflowTab\.createTrain\) \{\s*toast\.info\([\s\S]*?\);\s*return;\s*\}/,
-  );
-});
-
 test("Generate says why it is off and runs from Mod+Enter anywhere on the page", () => {
   assert.match(host, /: "Type the text to speak\."/);
   assert.match(host, /const chooseModelAction = \{ label: "Choose a model", onClick: openSelector \};/);

@@ -43,27 +43,11 @@ test("API, Library, then the other media page with an arrow, at the chat header'
   );
 });
 
-test("Video has Create and Train, Train being Images' trainer", () => {
+test("Video has Create and Restyle, and no Train mode", () => {
   assert.match(VIDEO, /dataTour="video-mode"/);
-  assert.match(VIDEO, /\{ value: "train", label: "Train"/);
-  assert.match(VIDEO, /\{trainMounted && \(\s*<div className=\{pageMode === "train" \? "contents" : "hidden"\}[^>]*>\s*<DiffusionTrainPanel/);
-  assert.match(VIDEO, /\{pageMode === "train" \? \(\s*<TrainBaseSelector/);
-  assert.match(
-    VIDEO,
-    /useImageWorkflowStore\.getState\(\)\.requestDeploy\(args\);\s*void navigateToImages\(\{ to: "\/images" \}\);/,
-  );
-  assert.match(
-    IMAGES,
-    /const request = useImageWorkflowStore\.getState\(\)\.takeDeploy\(\);\s*if \(request\) handleDeployAdapter\(request\);/,
-  );
-  assert.match(
-    IMAGES,
-    /if \(trainingCompletions > 0\) setLoraRefreshKey\(\(k\) => k \+ 1\);/,
-  );
-  assert.match(
-    STORE,
-    /takeDeploy: \(\) => \{\s*const request = get\(\)\.pendingDeploy;\s*if \(request\) set\(\{ pendingDeploy: null \}\);/,
-  );
+  assert.doesNotMatch(VIDEO, /value: "train"/);
+  assert.doesNotMatch(VIDEO, /DiffusionTrainPanel/);
+  assert.doesNotMatch(IMAGES, /DiffusionTrainPanel/);
 });
 
 test("the sibling link keeps its icon where the square button puts it and trails an arrow", () => {
@@ -111,8 +95,8 @@ test("Library's empty Images and Videos offer Upload and Generate", () => {
   );
 });
 
-test("Create and Train get roomy tabs on Images and Video", () => {
-  for (const page of [IMAGES, VIDEO]) {
+test("Create and Restyle get roomy tabs on Video", () => {
+  for (const page of [VIDEO]) {
     assert.match(page, /\[&>button\]:px-7 @\[68rem\]:\[&>button\]:px-14/);
   }
 });

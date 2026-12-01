@@ -53,26 +53,17 @@ test("no ETA is ever reported in days", () => {
 });
 
 test("disk free space and download progress use decimal units", async () => {
-  const [folders, resources, training, chat] = await Promise.all([
+  const [folders, resources, chat] = await Promise.all([
     readSrcAsync("features/hub/catalog/on-device-folders-dialog.tsx"),
     readSrcAsync("features/settings/tabs/resources-tab.tsx"),
-    readSrcAsync("features/studio/training-start-overlay.tsx"),
     readSrcAsync("features/chat/api/chat-adapter.ts"),
   ]);
   assert.match(folders, /`\$\{formatBytes\(bytes\)\} free`/);
   assert.match(resources, /free: formatBytes\(hfCache\.freeBytes\)/);
-  assert.match(
-    training,
-    /import \{[^}]*\bformatBytes\b[^}]*\} from "@\/features\/hub"/,
-  );
-  assert.match(
-    training,
-    /import \{[^}]*\bformatRate\b[^}]*\} from "@\/features\/hub"/,
-  );
-  for (const source of [folders, resources, training]) {
+  for (const source of [folders, resources]) {
     assert.doesNotMatch(source, /function formatBytes\b/);
   }
-  for (const source of [folders, training]) {
+  for (const source of [folders]) {
     assert.doesNotMatch(source, /\/ 1024 \*\* 3/);
   }
   const toast = chat.match(/function formatDownloadBytes[\s\S]*?\n}/);

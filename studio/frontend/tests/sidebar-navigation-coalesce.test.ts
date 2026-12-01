@@ -120,7 +120,7 @@ test("clicks held by a blocker never replace the entry on screen", () => {
 
 test("sidebar rows and chat rows navigate through the coalescer", async () => {
   const source = await readSrcAsync("components/app-sidebar.tsx");
-  for (const to of ["/library", "/hub", "/images", "/studio", "/projects"]) {
+  for (const to of ["/library", "/hub", "/images", "/projects"]) {
     assert.match(
       source,
       new RegExp(`navigateFromRow\\(\\{ to: "${to}" \\}\\)`),

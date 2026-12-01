@@ -144,20 +144,11 @@ test("the poll is mounted on every route that gates on the verdict", async () =>
   );
   assert.match(root, /<AppSidebar \/>/, "the component that owns the poll is not rendered");
 
-  for (const page of [
-    "../src/features/studio/studio-page.tsx",
-    "../src/features/video/video-page.tsx",
-  ]) {
+  for (const page of ["../src/features/video/video-page.tsx"]) {
     const src = await readFile(new URL(page, import.meta.url), "utf8");
     assert.ok(
       !/fetchDeviceType\(/.test(src),
       `${page} re-reads the verdict itself instead of reading the store`,
     );
   }
-  const studio = await readSrcAsync("features/studio/studio-page.tsx");
-  assert.match(
-    studio,
-    /capabilitiesUnknown/,
-    "the Train page no longer waits on the verdict it shares with the poll",
-  );
 });

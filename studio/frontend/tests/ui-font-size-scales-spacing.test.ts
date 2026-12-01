@@ -53,13 +53,6 @@ test("every tailwind spacing utility goes through it", () => {
   }
 });
 
-test("a measured cutoff moves with the box it measures", () => {
-  // min-h-9 scales, so a fixed 44px threshold misreads an empty chip field as wrapped.
-  const chips = readSrc("features/recipe-studio/components/chip-input.tsx");
-  assert.match(chips, /element\.clientHeight > 44 \* uiSpaceScale/);
-  assert.match(chips, /\}, \[values\.length, draft, uiSpaceScale\]\);/);
-});
-
 test("em lengths are left alone, they already follow the text", () => {
   // rem needs the multiplier; em follows the element font size, so scaling it applies twice.
   const withEm = SOURCES.filter((file) =>
@@ -322,25 +315,6 @@ test("a scaled minimum never outgrows its own cap", () => {
   }
 });
 
-test("a scaled dialog keeps the viewport cap it replaces", () => {
-  // A call-site max-h drops DialogContent's own viewport cap, so it restates it.
-  const cap = "calc(100dvh-var(--studio-window-chrome-top,0px)-2rem)";
-  assert.ok(
-    readSrc("features/recipe-studio/dialogs/shared/recipe-dialog-content.tsx").includes(
-      `max-h-[min(calc(650px*var(--ui-space-scale,1)),${cap})]`,
-    ),
-    "recipe dialogs can outgrow the viewport",
-  );
-  for (const file of [
-    "features/recipe-studio/dialogs/config-dialog.tsx",
-    "features/recipe-studio/dialogs/import-dialog.tsx",
-    "features/recipe-studio/dialogs/preview-dialog.tsx",
-    "features/recipe-studio/dialogs/processors-dialog.tsx",
-  ]) {
-    assert.match(readSrc(file), /<RecipeDialogContent\b/, file);
-  }
-});
-
 test("the response details sheet scales its width, not only its cap", () => {
   const sheet = readSrc("components/assistant-ui/message-response-details-sheet.tsx");
   assert.ok(sheet.includes("w-[min(calc(28rem*var(--ui-space-scale,1)),100vw)]"));
@@ -476,8 +450,3 @@ test("resizable panels render their layout width at the browser scale", () => {
   );
 });
 
-test("the training start overlay never spills above its host", () => {
-  const overlay = readSrc("features/studio/training-start-overlay.tsx");
-  assert.ok(overlay.includes("absolute inset-0 z-30 flex flex-col items-center rounded-2xl"));
-  assert.ok(overlay.includes("pointer-events-auto relative my-auto flex"));
-});

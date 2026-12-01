@@ -67,7 +67,6 @@ import { useHubSourceNotice } from "@/features/settings/hooks/use-hub-source-not
 import { useVoiceSettingsStore } from "@/features/settings/stores/voice-settings-store";
 import { reconcileSttDevicePreference } from "@/features/settings/api/stt-device";
 import { useLowDiskNotice } from "@/features/settings/hooks/use-low-disk-notice";
-import { useTrainingUnloadGuard } from "@/features/training/hooks/use-training-unload-guard";
 import { TransformersUpgradeDialog } from "@/features/transformers-upgrade";
 import { LlmCompressorConsentDialog } from "@/features/export/components/llm-compressor-consent-dialog";
 import { useNativePathLeasesSupported } from "@/features/native-intents";
@@ -517,7 +516,6 @@ function RootLayout() {
     ? "pt-14"
     : "pt-[calc(var(--studio-non-chat-content-top-inset,var(--studio-content-top-inset,0px))-var(--studio-non-chat-scroller-top,0px))] [--studio-titlebar-height:var(--studio-non-chat-content-top-inset,var(--studio-content-top-inset,0px))]";
 
-  useTrainingUnloadGuard();
   useTypeToActivate();
   useExportRuntimeLifecycle();
 

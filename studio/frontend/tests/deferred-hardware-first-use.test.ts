@@ -259,10 +259,6 @@ test("a deferred verdict neither redirects nor blocks Train entry points on a gu
   await fetchDeviceType({ force: true });
   await assert.rejects(beforeLoad({ location: { pathname: "/settings" }, preload: false }), /redirected/);
 
-  assert.match(
-    readSrc("features/settings/tabs/data-tab.tsx"),
-    /s\.isTrainUnavailable\(\) && !s\.capabilitiesUnknown\(\)/,
-  );
 });
 
 test("a desktop backend reconnect asks for detection on an open hardware page", () => {

@@ -20,6 +20,3 @@ test("the unread dot carries no hardcoded light/dark pair", () => {
   assert.doesNotMatch(SIDEBAR, /d07a5f|df8a6f/i);
 });
 
-test("training run status dots are untouched", () => {
-  assert.match(SIDEBAR, /runStatusDotClass\(run\.status\)/);
-});

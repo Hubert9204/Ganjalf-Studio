@@ -27,7 +27,7 @@ import {
 import { FolderClosedIcon } from "@/lib/folder-icons";
 import { type TranslationKey, useT } from "@/i18n";
 import { ChevronDownStandardIcon } from "@/lib/chevron-icons";
-import { AiSpeechIcon, Settings01Icon, SheetIcon, TestTubeOutlineIcon } from "@/lib/hugeicons-derived";
+import { AiSpeechIcon, Settings01Icon, SheetIcon } from "@/lib/hugeicons-derived";
 import { cn } from "@/lib/utils";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import { SortIcon } from "@/lib/sort-icon";
@@ -294,7 +294,6 @@ export type NewAction =
   | "image"
   | "video"
   | "audio"
-  | "model"
   | "folder"
   | "upload";
 
@@ -303,7 +302,6 @@ const NEW_OPTIONS: MenuOption<NewAction>[] = [
   { value: "image", label: "library.create.image", icon: ImageIcon },
   { value: "video", label: "library.create.video", icon: FlimSlateIcon },
   { value: "audio", label: "library.create.audio", icon: AiSpeechIcon },
-  { value: "model", label: "library.create.model", icon: TestTubeOutlineIcon },
   { value: "folder", label: "library.create.folder", icon: FolderClosedIcon },
 ];
 

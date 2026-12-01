@@ -300,24 +300,6 @@ import {
   useIsAccountOwner,
 } from "@/features/auth";
 import { TOUR_OPEN_EVENT, getTourId, useTourAvailable } from "@/features/tour";
-import {
-  deleteTrainingRun,
-  renameTrainingRun,
-} from "@/features/training/api/history-api";
-import {
-  emitTrainingRunDeleted,
-  emitTrainingRunUpdated,
-} from "@/features/training/events";
-import { getTrainingRunDisplayTitle } from "@/features/training/lib/run-display";
-import {
-  isTrainingStartPending,
-  useTrainingRuntimeStore,
-} from "@/features/training/stores/training-runtime-store";
-import { removeTrainingUnloadGuard } from "@/features/training/hooks/use-training-unload-guard";
-import { useDuplicateTrainingRun } from "@/features/training/hooks/use-duplicate-training-run";
-import { useTrainingCompletionWatch } from "@/features/training/hooks/use-training-completion-watch";
-import { useTrainingHistorySidebarItems } from "@/features/training/hooks/use-training-history-sidebar";
-import type { TrainingRunSummary } from "@/features/training";
 import { useExportRuntimeStore } from "@/features/export";
 import {
   Fragment,
@@ -394,6 +376,14 @@ type NavRowDef = {
 };
 
 const CLOCK_NOTICE_ICON = withNoticeDot(Clock01Icon);
+
+const RETIRED_NAV_ROW: NavRowDef = {
+  icon: ZapIcon,
+  label: "",
+  active: false,
+  disabled: true,
+  onClick: () => {},
+};
 
 // row kebab with centred dots: Hugeicons draws them half a unit low.
 const MoreVerticalCenteredIcon = MoreVerticalIcon.map(([tag, attrs]) => [
@@ -609,20 +599,6 @@ function switchedListSort(
 }
 
 
-function runStatusDotClass(status: TrainingRunSummary["status"]): string {
-  switch (status) {
-    case "running":
-      return "bg-blue-500 animate-pulse";
-    case "completed":
-      return "bg-emerald-500";
-    case "stopped":
-      return "bg-amber-500";
-    case "error":
-      return "bg-red-500";
-    default:
-      return "bg-muted-foreground";
-  }
-}
 
 function formatRelativeShort(iso: string): string {
   const then = new Date(iso).getTime();
@@ -1318,14 +1294,10 @@ export function AppSidebar() {
   const storedSidebarNav = useAppearanceCustomStore(
     (s) => s.customization.sidebarNav,
   );
-  // Ganjalf: Train and Data Recipes rows only while training is on (GANJALF_TRAINING=1).
-  const trainingEnabled = usePlatformStore((s) => s.trainingEnabled);
+  // Ganjalf: no training, so saved Train and Data Recipes rows are never shown.
   const sidebarNav = useMemo(
-    () =>
-      trainingEnabled
-        ? storedSidebarNav
-        : storedSidebarNav.filter((item) => !TRAINING_NAV_IDS.has(item.id)),
-    [storedSidebarNav, trainingEnabled],
+    () => storedSidebarNav.filter((item) => !TRAINING_NAV_IDS.has(item.id)),
+    [storedSidebarNav],
   );
   const sidebarNavAuto = useAppearanceCustomStore(
     (s) => s.customization.sidebarNavAuto,
@@ -1506,7 +1478,6 @@ export function AppSidebar() {
   const [shutdownOpen, setShutdownOpen] = useState(false);
 
   const isChatRoute = pathname.startsWith("/chat");
-  const isStudioRoute = pathname === "/studio" || pathname.startsWith("/studio/");
   const [chatOpen, setChatOpen] = useState(true);
 
   const [morePinnedOpen, setMorePinnedOpen] = useState(false);
@@ -1536,16 +1507,11 @@ export function AppSidebar() {
   const handleMoreTooltipOpenChange = useCallback((next: boolean) => {
     if (!(next && moreFocusReturning.current)) setMoreTooltipOpen(next);
   }, []);
-  const [runsOpen, setRunsOpen] = useState(true);
 
   useEffect(() => {
     if (!isChatRoute) return;
     queueMicrotask(() => setChatOpen(true));
   }, [isChatRoute]);
-  useEffect(() => {
-    if (!isStudioRoute) return;
-    queueMicrotask(() => setRunsOpen(true));
-  }, [isStudioRoute]);
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const [scrolled, setScrolled] = useState(false);
@@ -1629,19 +1595,6 @@ export function AppSidebar() {
     [syncFade],
   );
 
-  const isRecipesRoute = pathname.startsWith("/data-recipes");
-  const isExportRoute = pathname === "/export" || pathname.startsWith("/export/");
-  // Read up here because the chat lists below only exist when this is off.
-  const trainingRecentsRoute = isStudioRoute || isRecipesRoute || isExportRoute;
-  const {
-    items: runItems,
-    hasMore: runsHaveMore,
-    loadMore: loadMoreRuns,
-  } = useTrainingHistorySidebarItems(
-    !trainUnavailable && trainingRecentsRoute,
-  );
-  const showTrainingRecents =
-    !trainUnavailable && trainingRecentsRoute && runItems.length > 0;
   const { displayTitle, avatarDataUrl } = useEffectiveProfile();
 
   const { projects, hasLoaded: projectsLoaded } = useChatProjects();
@@ -1702,7 +1655,7 @@ export function AppSidebar() {
     !projectsSectionHidden &&
     (projects.length > 0 || projectsLoaded);
   const projectsSectionRendered =
-    !isStudioRoute && !showTrainingRecents && projectsSectionConfigured;
+    projectsSectionConfigured;
   // Not the rendered flag: Train and Recipes swap the section for their runs, and a row reappearing
   // there reads as a setting turning itself back on. The icon rail is the exception: it hides the
   // section in CSS, so the row is the only way to reach projects.
@@ -1852,10 +1805,7 @@ export function AppSidebar() {
     lists: chatRowLists,
     items: allChatItems,
     listedItems: listedChatItems,
-  } = useSidebarRowPages(
-    chatRowSlots,
-    !isStudioRoute,
-  );
+  } = useSidebarRowPages(chatRowSlots, true);
   const runningRowKey = useMemo(() => {
     if (!runningThreadKey) return "";
     const running = new Set(runningThreadKey.split("\n"));
@@ -2413,10 +2363,7 @@ export function AppSidebar() {
   );
   // Whole lists, not visible slices, so a drop cannot lose rows hidden by "Show more".
   // Mobile sheet excluded: it would strand the chords on narrow windows.
-  const chatListsOnScreen =
-    !isStudioRoute &&
-    !showTrainingRecents &&
-    (isMobile || sidebarState !== "collapsed");
+  const chatListsOnScreen = isMobile || sidebarState !== "collapsed";
   // Selecting needs the rows, not just the lists. A closed mobile sheet unmounts them as the icon
   // rail does, so Select All would build a selection with nothing on screen and Archive, Pin and Mark
   // unread would take it over the open chat. Navigation is exempt: it moves the chat the user IS
@@ -3285,23 +3232,10 @@ export function AppSidebar() {
     rowIdByThreadId,
   ]);
 
-  const activeJobId = useTrainingRuntimeStore((s) => s.jobId);
-  const currentRunViewActive = useTrainingRuntimeStore((s) => s.currentRunViewActive);
-  const selectedHistoryRunId = useTrainingRuntimeStore((s) => s.selectedHistoryRunId);
-  const {
-    duplicate: duplicateTrainingRun,
-    disabled: duplicateTrainingRunDisabled,
-  } = useDuplicateTrainingRun();
-  const setSelectedHistoryRunId = useTrainingRuntimeStore((s) => s.setSelectedHistoryRunId);
-  const trainingInProgress = useTrainingRuntimeStore(isTrainingStartPending);
   const exportInProgress = useExportRuntimeStore((s) => s.isExporting);
   const showReturnToChat =
     !isChatRoute &&
-    (trainingInProgress || exportInProgress || anyChatRunning || storeThreadId != null);
-  // The Train-page status poll does not run off-route; keep state fresh so the spinner clears.
-  useTrainingCompletionWatch();
-
-  const chatDisabled = trainingInProgress;
+    (exportInProgress || anyChatRunning || storeThreadId != null);
   const usesDesktopTitlebar = usesCustomTitlebar || usesNativeMacTitlebar;
 
   // Navigation rows share one box, so a hover pill has the same edges wherever it lands. Rows outside
@@ -3399,37 +3333,9 @@ export function AppSidebar() {
         preloadSilently(router.preloadRoute({ to: "/images" }));
       },
     },
-    train: {
-      icon: TestTubeOutlineIcon,
-      label: t("shell.navigation.train"),
-      active: pathname === "/studio" || pathname.startsWith("/studio/"),
-      disabled: trainBlocked && !fullInstall,
-      dimmed: trainBlocked && fullInstall !== null,
-      tooltip: fullInstall
-        ? "Training is not installed. It needs at least 5 GB of disk space."
-        : trainDisabledHint,
-      tooltipAction: fullInstall
-        ? { label: "Install Training", onClick: () => setFullInstallOpen(true) }
-        : undefined,
-      spinner: trainingInProgress,
-      pending: capabilitiesUnknown && !detectionDeferred,
-      pendingTooltip: t("shell.navigation.trainChecking"),
-      onClick: () => {
-        if (trainBlocked) {
-          if (fullInstall) {
-            setFullInstallOpen(true);
-            closeMobileIfOpen();
-          }
-          return;
-        }
-        navigateFromRow({ to: "/studio" });
-        closeMobileIfOpen();
-      },
-      onIntent: () => {
-        if (trainBlocked) return;
-        preloadSilently(router.preloadRoute({ to: "/studio" }));
-      },
-    },
+    // Ganjalf: no training. The ids stay because saved sidebar layouts still name them; the rows
+    // are filtered out above and never render.
+    train: RETIRED_NAV_ROW,
     video: {
       icon: FlimSlateIcon,
       label: t("shell.navigation.video"),
@@ -3458,23 +3364,7 @@ export function AppSidebar() {
         preloadSilently(router.preloadRoute({ to: "/audio" }));
       },
     },
-    recipes: {
-      icon: ChefHatIcon,
-      label: t("shell.navigation.recipes"),
-      active: isRecipesRoute,
-      onClick: () => {
-        navigateFromRow({ to: "/data-recipes" });
-        closeMobileIfOpen();
-      },
-      onIntent: () => {
-        preloadSilently(router.preloadRoute({ to: "/data-recipes" }));
-        preloadSilently(
-          import("@/features/data-recipes").then((module) =>
-            module.preloadRecipes(),
-          ),
-        );
-      },
-    },
+    recipes: RETIRED_NAV_ROW,
     export: {
       icon: Download01Icon,
       label: t("shell.navigation.export"),
@@ -3707,8 +3597,7 @@ export function AppSidebar() {
   }
 
   type RenameTarget =
-    | { kind: "chat"; item: SidebarItem; current: string }
-    | { kind: "run"; run: TrainingRunSummary; current: string };
+    | { kind: "chat"; item: SidebarItem; current: string };
   const [renamingTarget, setRenamingTarget] = useState<RenameTarget | null>(
     null,
   );
@@ -3743,45 +3632,25 @@ export function AppSidebar() {
   const [projectCreateMoveTarget, setProjectCreateMoveTarget] =
     useState<SidebarItem | null>(null);
   const renameTrimmed = renameDraft.trim();
-  const nextRunDisplayName = renameTrimmed.length > 0 ? renameTrimmed : null;
   const renameDirty =
     renamingTarget !== null &&
-    (renamingTarget.kind === "chat"
-      ? renameTrimmed.length > 0 && renameTrimmed !== renamingTarget.current
-      : renameTrimmed.length > 0
-        ? renameTrimmed !== renamingTarget.current
-        : renamingTarget.run.display_name != null);
+    renameTrimmed.length > 0 &&
+    renameTrimmed !== renamingTarget.current;
 
   function openRenameChat(item: SidebarItem) {
     setRenameDraft(item.title);
     setRenamingTarget({ kind: "chat", item, current: item.title });
   }
-  function openRenameRun(run: TrainingRunSummary) {
-    const current = getTrainingRunDisplayTitle(run);
-    setRenameDraft(current);
-    setRenamingTarget({ kind: "run", run, current });
-  }
   async function commitRename() {
     const target = renamingTarget;
     if (!target || !renameDirty) return;
     setRenamingTarget(null);
-    if (target.kind === "chat") {
-      setPendingRename({ id: target.item.id, title: renameTrimmed });
-      try {
-        await renameChatItem(target.item, renameTrimmed);
-      } catch (err) {
-        setPendingRename(null);
-        toast.error(translate("shell.toast.failedToRenameChat"), {
-          description: err instanceof Error ? err.message : undefined,
-        });
-      }
-      return;
-    }
+    setPendingRename({ id: target.item.id, title: renameTrimmed });
     try {
-      const updated = await renameTrainingRun(target.run.id, nextRunDisplayName);
-      emitTrainingRunUpdated(updated);
+      await renameChatItem(target.item, renameTrimmed);
     } catch (err) {
-      toast.error(translate("shell.toast.failedToRenameRun"), {
+      setPendingRename(null);
+      toast.error(translate("shell.toast.failedToRenameChat"), {
         description: err instanceof Error ? err.message : undefined,
       });
     }
@@ -3792,7 +3661,6 @@ export function AppSidebar() {
     | { kind: "chats"; items: SidebarItem[] }
     | { kind: "project"; project: ProjectRecord }
     | { kind: "projects"; projects: ProjectRecord[] }
-    | { kind: "run"; run: TrainingRunSummary }
     | { kind: "clearAll" };
   const [confirmingDelete, setConfirmingDelete] =
     useState<DeleteTarget | null>(null);
@@ -3812,8 +3680,7 @@ export function AppSidebar() {
 
   /** A chat in a project still has its own sandbox; deletion never touches the project workspace. */
   function deleteTargetHasFiles(target: DeleteTarget | null): boolean {
-    if (!target) return false;
-    return target.kind !== "run";
+    return target !== null;
   }
 
   async function commitDelete() {
@@ -3913,21 +3780,6 @@ export function AppSidebar() {
         });
       }
       return;
-    }
-    if (target.run.status === "running") {
-      toast.error(t("shell.toast.cannotDeleteRunningRun"));
-      return;
-    }
-    try {
-      await deleteTrainingRun(target.run.id);
-      if (selectedHistoryRunId === target.run.id) {
-        setSelectedHistoryRunId(null);
-      }
-      emitTrainingRunDeleted(target.run.id);
-    } catch (err) {
-      toast.error(translate("shell.toast.failedToDeleteRun"), {
-        description: err instanceof Error ? err.message : undefined,
-      });
     }
   }
 
@@ -4681,7 +4533,7 @@ export function AppSidebar() {
   // Pinned: folders and chats in one list, in the order they were dropped into.
   function renderPinnedSection(): ReactNode {
     // Kept while pages are filed elsewhere, so they can be dragged back.
-    if (isStudioRoute || showTrainingRecents || (pinnedRows.length === 0 && pinnedPages.length === 0)) return null;
+    if (pinnedRows.length === 0 && pinnedPages.length === 0) return null;
     const firstPinnedRow = pinnedRows[0];
     return (
       <Collapsible open={pinnedOpen} onOpenChange={setPinnedOpen} asChild>
@@ -4793,7 +4645,7 @@ export function AppSidebar() {
 
   // Drawn empty too: a new section is somewhere to drag to.
   function renderCustomSection(section: SidebarCustomSection): ReactNode {
-    if (isStudioRoute || showTrainingRecents || hiddenSectionSet.has(section.id)) return null;
+    if (hiddenSectionSet.has(section.id)) return null;
     const scope = customSectionScope(section.id);
     const rows = customSectionRows.get(section.id) ?? [];
     const ids = customSectionIds.get(section.id) ?? {
@@ -5994,18 +5846,14 @@ export function AppSidebar() {
                   to="/chat"
                   onClick={(event) => {
                     event.preventDefault();
-                    if (chatDisabled) return;
                     openNewChat(null);
                   }}
                   onPointerEnter={prefetchChatPage}
                   onFocus={prefetchChatPage}
                   className={cn(
                     "flex min-w-0 items-center gap-[calc(6px*var(--ui-space-scale,1))] select-none transition-opacity",
-                    chatDisabled && "pointer-events-none",
                   )}
                   aria-label={t("shell.aria.home")}
-                  aria-disabled={chatDisabled}
-                  tabIndex={chatDisabled ? -1 : undefined}
                 >
                   {/* Logo lockup follows the UI font size at half rate:
                       base + (root scale - 1) * 8px. Exact base sizes at 16px. */}
@@ -6473,7 +6321,7 @@ export function AppSidebar() {
           <Fragment key={key}>{renderOrderedSection(key)}</Fragment>
         ))}
 
-        {!isStudioRoute && !showTrainingRecents && (
+        {(
           <Collapsible open={chatOpen} onOpenChange={setChatOpen} asChild>
             <SidebarGroup className="group/sb-section group-data-[collapsible=icon]:hidden px-0 py-0">
               <SidebarGroupLabel
@@ -6573,117 +6421,6 @@ export function AppSidebar() {
           </Collapsible>
         )}
 
-        {showTrainingRecents && (
-          <Collapsible open={runsOpen} onOpenChange={setRunsOpen} asChild>
-          <SidebarGroup className="group/sb-section group-data-[collapsible=icon]:hidden px-0 py-0">
-            <SidebarGroupLabel className={cn("sidebar-sticky-label sidebar-sticky-label-following", headerInset, scrolled && "is-scrolled")} asChild>
-              <CollapsibleTrigger className="cursor-pointer flex w-full items-center gap-1 group/sb-collap">
-                {t("shell.navigation.recents")}
-                <HugeiconsIcon icon={ChevronDownStandardIcon} className="size-3.5 opacity-0 transition-[transform,opacity] duration-200 group-hover/sb-section:opacity-100 group-hover/sb-collap:opacity-100 group-focus-visible/sb-collap:opacity-100 data-[state=open]:rotate-0 [[data-state=closed]_&]:rotate-[-90deg] [[data-state=closed]_&]:opacity-100" />
-              </CollapsibleTrigger>
-            </SidebarGroupLabel>
-            <CollapsibleContent>
-              <SidebarGroupContent className={unrailedRowPadding}>
-                <SidebarMenu>
-                  <ProgressiveRows
-                    items={runItems}
-                    pageSize={SIDEBAR_PAGE_SIZE}
-                    hasMore={runsHaveMore}
-                    onReachEnd={loadMoreRuns}
-                    renderItem={(run) => {
-                    // Explicit selection wins. Otherwise highlight the active job only while the "Current Run"
-                    // tab is the view, keeping Configure unhighlighted even though activeJobId stays pinned.
-                    const isActiveRun =
-                      selectedHistoryRunId != null
-                        ? run.id === selectedHistoryRunId
-                        : currentRunViewActive && run.id === activeJobId;
-                    return (
-                      <SidebarMenuItem
-                        key={run.id}
-                        className="group/run-item relative"
-                      >
-                        <SidebarMenuButton
-                          isActive={isActiveRun}
-                          className="sidebar-nav-btn h-auto flex-col items-start gap-0.5 py-[calc(5px*var(--ui-space-scale,1))] rounded-[14px] pl-3 pr-7 text-ui-14p5 tracking-nav font-medium"
-                          onClick={() => {
-                            setSelectedHistoryRunId(run.id);
-                            if (!isStudioRoute) navigate({ to: "/studio" });
-                            closeMobileIfOpen();
-                          }}
-                        >
-                          <div className="flex w-full items-center gap-[calc(8.5px*var(--ui-space-scale,1))]">
-                            <span
-                              className={cn(
-                                "size-1.5 shrink-0 rounded-full",
-                                runStatusDotClass(run.status),
-                              )}
-                              aria-hidden
-                            />
-                            <span className="truncate">
-                              {getTrainingRunDisplayTitle(run)}
-                            </span>
-                            <span className="ml-auto mr-0.5 shrink-0 text-ui-10 text-muted-foreground">
-                              {formatRelativeShort(run.started_at)}
-                            </span>
-                          </div>
-                          <span className="w-full truncate pl-3.5 text-xs text-muted-foreground">
-                            {run.dataset_name}
-                          </span>
-                        </SidebarMenuButton>
-                        <NonModalDropdownMenu
-                          side="bottom"
-                          align="end"
-                          sideOffset={0}
-                          className="app-user-menu menu-soft-surface menu-flat-destructive ring-0 w-44 font-heading rounded-full border-0"
-                          trigger={(triggerRef) => (
-                            <button
-                              ref={triggerRef}
-                              type="button"
-                              onClick={(e) => e.stopPropagation()}
-                              aria-label={t("shell.aria.runOptions")}
-                              className="sidebar-row-action group-hover/run-item:opacity-100 group-hover/run-item:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto"
-                            >
-                              <span className="sidebar-row-action-glyph">
-                                <HugeiconsIcon icon={MoreVerticalCenteredIcon} strokeWidth={1.75} className="size-icon" />
-                              </span>
-                            </button>
-                          )}
-                        >
-                          <DropdownMenuItem
-                            disabled={duplicateTrainingRunDisabled}
-                            onSelect={() => {
-                              void duplicateTrainingRun(run.id);
-                              closeMobileIfOpen();
-                            }}
-                          >
-                            <HugeiconsIcon icon={Copy01Icon} className="size-icon" />
-                            <span>{t("common.duplicate")}</span>
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onSelect={() => openRenameRun(run)}>
-                            <HugeiconsIcon icon={Edit03Icon} strokeWidth={1.75} className="size-icon" />
-                            <span>{t("common.rename")}</span>
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            variant="destructive"
-                            disabled={run.status === "running"}
-                            onSelect={() =>
-                              openDeleteDialog({ kind: "run", run })
-                            }
-                          >
-                            <HugeiconsIcon icon={TrashIcon} strokeWidth={1.75} className="size-icon" />
-                            <span>{t("common.delete")}</span>
-                          </DropdownMenuItem>
-                        </NonModalDropdownMenu>
-                      </SidebarMenuItem>
-                    );
-                    }}
-                  />
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </CollapsibleContent>
-          </SidebarGroup>
-          </Collapsible>
-        )}
       </SidebarContent>
 
       <SidebarFooter
@@ -6975,7 +6712,6 @@ export function AppSidebar() {
       <ShutdownDialog
         open={shutdownOpen}
         onOpenChange={setShutdownOpen}
-        onAfterShutdown={removeTrainingUnloadGuard}
       />
     )}
     <Dialog
@@ -6990,24 +6726,18 @@ export function AppSidebar() {
       <DialogContent className="menu-flat-destructive corner-squircle dialog-soft-surface sm:max-w-md">
         <DialogHeader>
           <DialogTitle>
-            {confirmingDelete?.kind === "run"
-              ? t("shell.dialog.deleteRun.title")
-              : confirmingDelete?.kind === "project"
-                ? t("projectsPage.deleteProject")
-                : confirmingDelete?.kind === "chats"
-                  ? t("shell.selection.deleteTitle")
-                  : confirmingDelete?.kind === "projects"
-                    ? t("shell.selection.deleteProjectsTitle")
-                    : confirmingDelete?.kind === "clearAll"
-                      ? t("settings.chat.clearAllChats")
-                      : t("shell.dialog.deleteChat.title")}
+            {confirmingDelete?.kind === "project"
+              ? t("projectsPage.deleteProject")
+              : confirmingDelete?.kind === "chats"
+                ? t("shell.selection.deleteTitle")
+                : confirmingDelete?.kind === "projects"
+                  ? t("shell.selection.deleteProjectsTitle")
+                  : confirmingDelete?.kind === "clearAll"
+                    ? t("settings.chat.clearAllChats")
+                    : t("shell.dialog.deleteChat.title")}
           </DialogTitle>
           <DialogDescription>
-            {confirmingDelete?.kind === "run" ? (
-              t("shell.dialog.deleteRun.description", {
-                name: getTrainingRunDisplayTitle(confirmingDelete.run),
-              })
-            ) : confirmingDelete?.kind === "chat" ? (
+            {confirmingDelete?.kind === "chat" ? (
               t("shell.dialog.deleteChat.description", {
                 name: confirmingDelete.item.title,
               })
@@ -7095,9 +6825,7 @@ export function AppSidebar() {
       >
         <DialogHeader>
           <DialogTitle>
-            {renamingTarget?.kind === "run"
-              ? t("shell.dialog.renameRun.title")
-              : t("shell.dialog.renameChat.title")}
+            {t("shell.dialog.renameChat.title")}
           </DialogTitle>
         </DialogHeader>
         <Input
@@ -7118,16 +6846,8 @@ export function AppSidebar() {
           }}
           autoFocus
           maxLength={120}
-          placeholder={
-            renamingTarget?.kind === "run"
-              ? t("shell.dialog.renameRun.placeholder")
-              : t("shell.dialog.renameChat.placeholder")
-          }
-          aria-label={
-            renamingTarget?.kind === "run"
-              ? t("shell.dialog.renameRun.placeholder")
-              : t("shell.dialog.renameChat.placeholder")
-          }
+          placeholder={t("shell.dialog.renameChat.placeholder")}
+          aria-label={t("shell.dialog.renameChat.placeholder")}
           className="focus-visible:border-input focus-visible:ring-0"
         />
         <DialogFooter className="flex-wrap gap-2 sm:justify-end">

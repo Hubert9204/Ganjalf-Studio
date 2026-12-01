@@ -118,7 +118,6 @@ const EMPTY_LINKS = {
   images: ["/images", "library.empty.generateImage"],
   videos: ["/video", "library.empty.generateVideo"],
   audio: ["/audio", "library.empty.generateAudio"],
-  models: ["/studio", "library.empty.trainModel"],
 } as const;
 
 const KIND_TABS: Partial<Record<LibraryTab, (item: LibraryItem) => boolean>> = {
@@ -605,9 +604,6 @@ function LibraryView({
         break;
       case "audio":
         void navigate({ to: "/audio", search: { task: "text-to-speech" } });
-        break;
-      case "model":
-        void navigate({ to: "/studio" });
         break;
       case "folder":
         setNameDialog({ mode: "create", parentId: folderId });

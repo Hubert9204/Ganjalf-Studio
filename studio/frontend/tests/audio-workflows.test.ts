@@ -47,16 +47,6 @@ test("Speak, Clone and Music share the main slot; only Transcribe uses the sidec
   assert.equal(slotForWorkflow("transcribe"), "transcribe");
 });
 
-test("Create|Train is offered on Speak, Clone and Transcribe, not Music", () => {
-  assert.equal(audioWorkflowTab("speak").createTrain, true);
-  assert.equal(audioWorkflowTab("clone").createTrain, true);
-  assert.equal(audioWorkflowTab("edit").createTrain, false);
-  assert.equal(audioWorkflowTab("convert").createTrain, false);
-  assert.equal(audioWorkflowTab("music").createTrain, false);
-  assert.equal(audioWorkflowTab("separate").createTrain, false);
-  assert.equal(audioWorkflowTab("transcribe").createTrain, true);
-});
-
 test("pipeline tags map onto workflows and anything else is ignored", () => {
   assert.equal(audioWorkflowForTask("text-to-speech"), "speak");
   assert.equal(audioWorkflowForTask("automatic-speech-recognition"), "transcribe");

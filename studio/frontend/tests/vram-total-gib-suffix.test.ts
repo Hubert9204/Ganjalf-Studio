@@ -16,7 +16,6 @@ const RENDERERS = [
   "features/model-picker/components/model-config-page.tsx",
   "features/images/images-page.tsx",
   "features/video/video-page.tsx",
-  "features/studio/wizard/run-preview-card.tsx",
   "features/hub/hub-page.tsx",
   "features/settings/tabs/about-tab.tsx",
 ];
