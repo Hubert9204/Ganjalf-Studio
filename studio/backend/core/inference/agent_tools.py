@@ -373,9 +373,12 @@ def _pdf_call(target: str, first: int, last: int):
     import subprocess
     import sys
 
+    from utils.child_stdio import utf8_child_env
+
     try:
         done = subprocess.run(
             [sys.executable, "-I", "-c", _PDF_SCRIPT, target, str(first), str(last)],
+            env = utf8_child_env(),
             capture_output = True,
             text = True,
             encoding = "utf-8",
