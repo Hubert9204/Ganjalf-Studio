@@ -61,6 +61,8 @@ import pytest
 
 # A test that hides nvidia-smi to fake a CPU host must not find the real GPUs through NVML.
 os.environ.setdefault("UNSLOTH_NVIDIA_LIBRARY_PROBE", "0")
+# Ganjalf: release checks are off by default (freshness_flow.update_checks_enabled); tests cover them.
+os.environ.setdefault("GANJALF_LLAMA_UPDATE_CHECK", "1")
 # A fake CPU host must not take the Vulkan route through this machine's real GPUs.
 os.environ.setdefault("UNSLOTH_VULKAN_DEVICE_PROBE", "0")
 # Installer tests mock subprocess, not downloads: never fetch the HNSW pair into this venv.

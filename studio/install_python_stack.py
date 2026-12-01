@@ -8415,6 +8415,9 @@ def _shared_base_requirements() -> Path | None:
 
 
 _UNSLOTH_ZOO_GIT_URL = "unsloth-zoo @ git+https://github.com/unslothai/unsloth-zoo"
+# Ganjalf: the fork follows its own path, so --local installs a fixed unsloth-zoo (2026.11.13)
+# instead of Unsloth's moving main. UNSLOTH_ZOO_REF still overrides it.
+GANJALF_UNSLOTH_ZOO_REF = "fc41a2466be324eb86b866dd4d04b2f8960a5024"
 
 
 def _unsloth_zoo_ref() -> str:
@@ -8422,20 +8425,18 @@ def _unsloth_zoo_ref() -> str:
 
     UNSLOTH_ZOO_REF lets the Studio venv track the requested zoo instead of
     always main, which is what the Docker build pins against and what
-    install.sh reads into _ZOO_REF. Unset means main.
+    install.sh reads into _ZOO_REF. Unset means the Ganjalf pin.
     """
-    return os.environ.get("UNSLOTH_ZOO_REF", "").strip() or "main"
+    return os.environ.get("UNSLOTH_ZOO_REF", "").strip() or GANJALF_UNSLOTH_ZOO_REF
 
 
 def _unsloth_zoo_git_spec() -> str:
     """The pip requirement string for the unsloth-zoo overlay.
 
-    An unset UNSLOTH_ZOO_REF leaves the URL bare rather than appending @main: a
-    bare git URL already clones the default branch, so the default install is
-    byte for byte the one every caller and the staging path already expect.
+    Always pinned: an unset UNSLOTH_ZOO_REF means GANJALF_UNSLOTH_ZOO_REF, never Unsloth's main.
     """
-    ref = os.environ.get("UNSLOTH_ZOO_REF", "").strip()
-    return _UNSLOTH_ZOO_GIT_URL + ("@" + ref if ref else "")
+    ref = os.environ.get("UNSLOTH_ZOO_REF", "").strip() or GANJALF_UNSLOTH_ZOO_REF
+    return _UNSLOTH_ZOO_GIT_URL + "@" + ref
 
 
 def _overlay_local_core_package(

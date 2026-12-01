@@ -29,9 +29,17 @@
 #   UNSLOTH_NO_TORCH=1      first run only: skip PyTorch (GGUF-only, much smaller install)
 #   ROLLING_INSTRUCTION_PIN_GROUPS=<n>  user messages kept in the prompt when the context
 #                           window rolls (default here: 2; 0 turns it off, as upstream does)
+#   UNSLOTH_LLAMA_KEEP_PREBUILT=0  let a reinstall replace the installed llama.cpp with the newest
+#                           release (default here: keep it; Ganjalf takes no automatic updates)
+#   GANJALF_LLAMA_UPDATE_CHECK=1   show the "new llama.cpp" banner again (default: off)
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+# Ganjalf follows its own path: a reinstall after `git pull` keeps the llama.cpp already
+# installed instead of fetching the newest upstream release, and unsloth-zoo is pinned in
+# install.sh. Updates come only from this repository.
+export UNSLOTH_LLAMA_KEEP_PREBUILT="${UNSLOTH_LLAMA_KEEP_PREBUILT:-1}"
 
 # Root started for someone else (sudo -i sets HOME=/root): find that user.
 REAL_USER=""

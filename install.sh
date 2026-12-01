@@ -4378,7 +4378,8 @@ case "$0" in
         [ "$STUDIO_LOCAL_INSTALL" = true ] && [ -r "$0" ] && _REPO_IS_CHECKOUT=1 ;;
 esac
 
-_ZOO_REF="${UNSLOTH_ZOO_REF:-main}"
+# Ganjalf: a fixed unsloth-zoo (2026.11.13), not Unsloth's moving main; UNSLOTH_ZOO_REF overrides.
+_ZOO_REF="${UNSLOTH_ZOO_REF:-fc41a2466be324eb86b866dd4d04b2f8960a5024}"
 _ZOO_GIT_SPEC="unsloth-zoo @ git+https://github.com/unslothai/unsloth-zoo@${_ZOO_REF}"
 
 # ── Helper: find no-torch-runtime.txt (local repo or site-packages) ──

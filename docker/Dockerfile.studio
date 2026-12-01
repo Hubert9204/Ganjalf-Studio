@@ -50,7 +50,8 @@ ARG UNSLOTH_STUDIO_REF=main
 ARG UNSLOTH_STUDIO_REPO=https://github.com/Hubert9204/Ganjalf-Studio
 # unsloth-zoo ref overlaid into the Studio venv by install.sh --local. The publish
 # workflow passes ONE zoo ref to both builds, so Studio runs the same zoo as base.
-ARG UNSLOTH_STUDIO_ZOO_REF=main
+# Ganjalf: a fixed unsloth-zoo (2026.11.13), not Unsloth's moving main.
+ARG UNSLOTH_STUDIO_ZOO_REF=fc41a2466be324eb86b866dd4d04b2f8960a5024
 # The SAME llama.cpp tag the base baked. setup.sh honours UNSLOTH_LLAMA_TAG;
 # without the pin the Studio build could re-resolve "latest" and diverge.
 ARG LLAMA_PREBUILT_TAG=latest

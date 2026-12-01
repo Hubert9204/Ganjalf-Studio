@@ -34,6 +34,9 @@ if str(_backend_root) not in sys.path:
 # Ganjalf: training is off by default (utils/ganjalf_training.py) but its code stays in the tree,
 # so its tests keep running with the routes mounted. test_ganjalf_training_off covers the default.
 os.environ.setdefault("GANJALF_TRAINING", "1")
+# Ganjalf: no automatic llama.cpp release checks by default (utils/prebuilt/freshness_flow.py);
+# the update-check code stays, so its tests run with the check on.
+os.environ.setdefault("GANJALF_LLAMA_UPDATE_CHECK", "1")
 
 # Import the real loggers package first: test stubs without __path__ break
 # 'from loggers.media_progress import' when pytest runs from the repo root.

@@ -1812,7 +1812,7 @@ class TestDuplicateCoreMetadataRepair:
                     "--no-cache-dir",
                     "--no-deps",
                     "--force-reinstall",
-                    "unsloth-zoo @ git+https://github.com/unslothai/unsloth-zoo",
+                    ips._unsloth_zoo_git_spec(),
                 ),
             ),
         ],
@@ -2017,7 +2017,7 @@ class TestDuplicateCoreMetadataRepair:
     @pytest.mark.parametrize(
         "requirement",
         (
-            "unsloth-zoo @ git+https://github.com/unslothai/unsloth-zoo",
+            ips._unsloth_zoo_git_spec(),
             "https://example.invalid/unsloth_zoo-1.0-py3-none-any.whl",
         ),
     )
@@ -2753,7 +2753,7 @@ class TestDuplicateCoreMetadataRepair:
         )
 
         assert ips._repair_duplicate_core_metadata(("unsloth-zoo",), local_repo = "/src/unsloth")
-        assert order[0] == ("stage", "unsloth-zoo @ git+https://github.com/unslothai/unsloth-zoo")
+        assert order[0] == ("stage", ips._unsloth_zoo_git_spec())
         assert order[1] == ("uninstall",)
 
     def test_an_editable_overlay_stages_the_checkout(self, monkeypatch):
@@ -2852,7 +2852,7 @@ class TestDuplicateCoreMetadataRepair:
                 "--no-cache-dir",
                 "--no-deps",
                 "--force-reinstall",
-                "unsloth-zoo @ git+https://github.com/unslothai/unsloth-zoo",
+                ips._unsloth_zoo_git_spec(),
             ),
         ]
         assert all(call[2]["constrain"] is False for call in installs)
