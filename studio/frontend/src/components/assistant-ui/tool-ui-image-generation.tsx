@@ -6,7 +6,7 @@
 import { Button } from "@/components/ui/button";
 import { FIND_SKIP_ATTRIBUTE } from "@/features/find-in-page";
 // eslint-disable-next-line no-restricted-imports -- leaf import, like the stores tool-group.tsx reads
-import { useBulkOpen } from "@/features/chat";
+import { useBulkOpen } from "@/features/chat/stores/bulk-collapse-store";
 import { cn } from "@/lib/utils";
 import type { ToolCallMessagePartComponent } from "@assistant-ui/react";
 import {

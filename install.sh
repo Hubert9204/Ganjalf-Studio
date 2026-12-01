@@ -2637,7 +2637,15 @@ if [ "$OS" = "macos" ] && [ "$_ARCH" = "x86_64" ]; then
         echo "  Re-run install.sh from a native arm64 terminal for full PyTorch support."
         echo "  Continuing in GGUF-only mode for now."
         echo ""
+    else
+        # Ganjalf: Intel Macs are not supported (Apple Silicon, Linux and Windows are).
+        echo ""
+        echo "  ERROR: Intel Macs (x86_64) are not supported by Ganjalf Studio."
+        echo "  Use a Mac with Apple Silicon, or Linux or Windows."
+        echo ""
+        exit 1
     fi
+    # From here on only Rosetta on Apple Silicon: an x86_64 shell, GGUF-only like before.
     MAC_INTEL=true
 fi
 
@@ -2650,15 +2658,6 @@ else
     PYTHON_VERSION="3.13"
 fi
 
-if [ "$MAC_INTEL" = true ]; then
-    echo ""
-    echo "  NOTE: Intel Mac (x86_64) detected."
-    echo "  PyTorch is unavailable for this platform (dropped Jan 2024)."
-    echo "  Unsloth will install in GGUF-only mode."
-    echo "  Chat, inference via GGUF, and data recipes will work."
-    echo "  Training requires Apple Silicon or Linux with GPU."
-    echo ""
-fi
 
 # ── Unified SKIP_TORCH: --no-torch flag OR Intel Mac auto-detection ──
 SKIP_TORCH=false

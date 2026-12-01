@@ -323,7 +323,8 @@ test("the search card keeps one chip per document and opens the passages only on
   );
   assert.match(
     kb,
-    /const \[showPassages, setShowPassages\] = useState\(false\)/,
+    // Ganjalf: useBulkOpen is useState(false) that also follows Expand all / Collapse all.
+    /const \[showPassages, setShowPassages\] = (useState|useBulkOpen)\(false\)/,
   );
   assert.match(kb, /aria-expanded=\{showPassages\}/);
   assert.match(

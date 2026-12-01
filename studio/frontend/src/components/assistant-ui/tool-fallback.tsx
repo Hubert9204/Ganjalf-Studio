@@ -13,7 +13,11 @@ import {
 } from "@/components/ui/unmeasured-collapsible";
 import { GanjalfWorkingMark } from "@/components/ganjalf-working-mark";
 // eslint-disable-next-line no-restricted-imports -- the feature barrel imports this component
-import { useBulkVisibility } from "@/features/chat";
+import { useBulkCollapseStore } from "@/features/chat/stores/bulk-collapse-store";
+// eslint-disable-next-line no-restricted-imports -- leaf import, like the stores tool-group.tsx reads
+import { useChatPreferencesStore } from "@/features/chat/stores/chat-preferences-store";
+// eslint-disable-next-line no-restricted-imports -- leaf import, like the stores tool-group.tsx reads
+import { effectiveVisibility } from "@/features/chat/utils/bulk-collapse";
 import { useDetachThreadFromBottom } from "@/components/assistant-ui/use-intent-aware-autoscroll";
 import { useCollapseScrollLock } from "@/hooks/use-collapse-scroll-lock";
 import {
@@ -101,7 +105,11 @@ function ToolFallbackRoot({
   const collapsibleRef = useRef<HTMLDivElement>(null);
   // The header's Expand all / Collapse all stands in for the stored setting while it is set; `epoch`
   // moves on every press, which hands a card closed (or opened) by hand back to the setting.
-  const { visibility, epoch } = useBulkVisibility("tool");
+  const bulkMode = useBulkCollapseStore((s) => s.mode);
+  const epoch = useBulkCollapseStore((s) => s.epoch);
+  const visibility = useChatPreferencesStore((state) =>
+    effectiveVisibility(state.toolVisibility, bulkMode),
+  );
   const [uncontrolledState, setUncontrolledState] = useState(() => ({
     visibility,
     active: defaultOpen,

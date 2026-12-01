@@ -57,7 +57,8 @@ function runningBranchOf(node: ts.Node): "whenTrue" | "whenFalse" | null {
 test("finished web search card offers the exact call arguments", () => {
   const el = slotElement();
   assert.ok(el, `no element with data-slot="${ARGS_SLOT}"`);
-  assert.equal(el.openingElement.tagName.getText(source), "details");
+  // Ganjalf: BulkDetails is a native <details> that also follows Expand all / Collapse all.
+  assert.ok(["details", "BulkDetails"].includes(el.openingElement.tagName.getText(source)));
   assert.equal(runningBranchOf(el), "whenFalse");
   assert.match(el.getText(source), /escapeBidiControls\(argsText\)/);
 });

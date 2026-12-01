@@ -2,7 +2,11 @@
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
 // eslint-disable-next-line no-restricted-imports -- the feature barrel imports consumers of this hook
-import { useBulkVisibility } from "@/features/chat";
+import { useBulkCollapseStore } from "@/features/chat/stores/bulk-collapse-store";
+// eslint-disable-next-line no-restricted-imports -- the feature barrel imports consumers of this hook
+import { useChatPreferencesStore } from "@/features/chat/stores/chat-preferences-store";
+// eslint-disable-next-line no-restricted-imports -- leaf import, like the stores tool-group.tsx reads
+import { effectiveVisibility } from "@/features/chat/utils/bulk-collapse";
 // eslint-disable-next-line no-restricted-imports -- this file is in the startup cycle; the chat barrel closes it.
 import { defaultOpenFor } from "@/features/chat/utils/display-visibility";
 import { useEffect, useRef, useState } from "react";
@@ -13,7 +17,11 @@ import {
 
 export function useToolActivityOpen(isRunning: boolean, hasText: boolean) {
   // The header's Expand all / Collapse all stands in for the stored setting while it is set.
-  const { visibility, epoch } = useBulkVisibility("tool");
+  const bulkMode = useBulkCollapseStore((s) => s.mode);
+  const epoch = useBulkCollapseStore((s) => s.epoch);
+  const visibility = useChatPreferencesStore((state) =>
+    effectiveVisibility(state.toolVisibility, bulkMode),
+  );
   const [state, setState] = useState(() => ({
     open: defaultOpenFor(visibility, isRunning),
     override: null as boolean | null,

@@ -91,10 +91,7 @@ jobs:
             experimental: false
           - os: macos-26        # Apple Silicon, macOS 26 Tahoe
             experimental: false
-          - os: macos-15-intel  # Intel x86_64, macOS 15 (informational)
-            experimental: true
-          - os: macos-26-intel  # Intel x86_64, macOS 26 (last Intel macOS)
-            experimental: true
+          # Ganjalf: no Intel Mac legs; install.sh refuses Intel Macs (Apple Silicon only).
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:

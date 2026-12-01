@@ -85,6 +85,10 @@ const { SourcesGroup } = loadWithStubs<typeof SourcesModule>(
     "@/components/assistant-ui/message-derived": {
       memoOnArray: (select: unknown) => select,
     },
+    // Ganjalf: "+N more" follows Expand all / Collapse all; no command in these tests.
+    "@/features/chat/stores/bulk-collapse-store": {
+      useBulkOpen: (fallback: boolean) => [fallback, () => {}],
+    },
     "@/features/chat/stores/chat-preferences-store": {
       useChatPreferencesStore: (
         select: (state: { showLinkPreviews: boolean }) => unknown,

@@ -727,8 +727,3 @@ export {
   planJustPresented,
   usePlanModeStore,
 } from "./stores/plan-mode-store";
-export {
-  useBulkCollapseStore,
-  useBulkOpen,
-  useBulkVisibility,
-} from "./stores/bulk-collapse-store";

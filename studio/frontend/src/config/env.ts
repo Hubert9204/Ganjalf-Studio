@@ -47,8 +47,9 @@ interface PlatformState {
   // authed /api/health cpu_training: training runs (or would, on "no_torch") on the CPU backend.
   cpuTraining: boolean;
   // Ganjalf: /api/health training_enabled (GANJALF_TRAINING=1). Off by default: Train, Data
-  // Recipes, the Images Train tab and Export's fine-tuned source are hidden.
-  trainingEnabled: boolean;
+  // Recipes, the Images Train tab and Export's fine-tuned source are hidden. null until a backend
+  // says: the training pages only redirect on an explicit false.
+  trainingEnabled: boolean | null;
   // authed /api/health mlx_inference; null on an older backend, where MLX checks use chatOnlyReason.
   mlxInference: boolean | null;
   // authenticated /api/health values for cloudflareUrl, serverUrl, and secure.
@@ -90,7 +91,7 @@ export const usePlatformStore = create<PlatformState>()((_, get) => ({
   chatOnlyHint: null,
   videoCpuOptIn: false,
   cpuTraining: false,
-  trainingEnabled: false,
+  trainingEnabled: null,
   mlxInference: null,
   cloudflareUrl: null,
   serverUrl: null,

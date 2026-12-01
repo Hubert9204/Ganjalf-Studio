@@ -14,7 +14,7 @@ import { Spinner } from "@/components/ui/spinner";
 
 import { useToolAwaitingApproval } from "@/features/chat";
 // eslint-disable-next-line no-restricted-imports -- leaf import, like the stores tool-group.tsx reads
-import { useBulkOpen } from "@/features/chat";
+import { useBulkOpen } from "@/features/chat/stores/bulk-collapse-store";
 import { RagDocumentTrigger } from "@/features/rag";
 import { FileGlyph } from "@/lib/file-icon";
 import { stringifyToolResult } from "@/lib/strip-ansi";

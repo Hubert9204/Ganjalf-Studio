@@ -18,7 +18,11 @@ import {
   useToolPaneScope,
 } from "@/features/chat";
 // eslint-disable-next-line no-restricted-imports -- leaf import, like the stores tool-group.tsx reads
-import { useBulkVisibility } from "@/features/chat";
+import { useBulkCollapseStore } from "@/features/chat/stores/bulk-collapse-store";
+// eslint-disable-next-line no-restricted-imports -- leaf import, like the stores tool-group.tsx reads
+import { useChatPreferencesStore } from "@/features/chat/stores/chat-preferences-store";
+// eslint-disable-next-line no-restricted-imports -- leaf import, like the stores tool-group.tsx reads
+import { effectiveVisibility } from "@/features/chat/utils/bulk-collapse";
 import type { ToolCallMessagePartComponent } from "@assistant-ui/react";
 import { useToolArgsStatus } from "@assistant-ui/react";
 import { memo } from "react";
@@ -120,7 +124,10 @@ const PythonToolUIImpl: ToolCallMessagePartComponent = ({
   const awaitingApproval = useToolAwaitingApproval(toolCallId);
   const isWriting = isWritingCode && !awaitingApproval;
   // A "Collapse all" counts as collapsed: the script goes inside the card and folds with it.
-  const collapseByDefault = useBulkVisibility("tool").visibility === "collapsed";
+  const bulkMode = useBulkCollapseStore((s) => s.mode);
+  const collapseByDefault = useChatPreferencesStore(
+    (state) => effectiveVisibility(state.toolVisibility, bulkMode) === "collapsed",
+  );
   const scriptCell = code ? (
     <div className="mt-1 pl-5">
       <ToolCodeCell

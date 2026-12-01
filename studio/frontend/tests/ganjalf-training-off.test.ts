@@ -5,15 +5,15 @@ import { test } from "node:test";
 
 import { readSrc } from "./helpers/kit.ts";
 
-test("the platform store reads training_enabled and starts with training off", () => {
+test("the platform store reads training_enabled; until a backend answers it is unknown", () => {
   const env = readSrc("config/env.ts");
-  assert.match(env, /trainingEnabled: false,/);
+  assert.match(env, /trainingEnabled: null,/);
   assert.match(env, /data\.training_enabled === undefined\s*\?\s*previous\.trainingEnabled\s*:\s*data\.training_enabled === true/);
 });
 
 test("the training pages send the user to the chat when training is off", () => {
   const guard = readSrc("app/training-guard.ts");
-  assert.match(guard, /if \(!usePlatformStore\.getState\(\)\.trainingEnabled\) throw redirect\(\{ to: "\/chat" \}\)/);
+  assert.match(guard, /if \(usePlatformStore\.getState\(\)\.trainingEnabled === false\) throw redirect\(\{ to: "\/chat" \}\)/);
   for (const route of ["app/routes/studio.tsx", "app/routes/data-recipes.tsx", "app/routes/data-recipes.$recipeId.tsx"]) {
     assert.match(readSrc(route), /beforeLoad: \(\) => requireTraining\(\),/, route);
   }

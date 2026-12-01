@@ -185,6 +185,7 @@ const TYPEOF_GUARDED: ReadonlyArray<readonly [string, string]> = [
 const PARSED: ReadonlyArray<readonly [file: string, component: string, prop: string, parser: RegExp]> = [
   ["tool-ui-todo.tsx", "TodoToolUI", "items", /^todoItems\(/],
   ["tool-ui-code-lookup.tsx", "CodeLookupToolUI", "label", /^codeLookupLabel\(/],
+  ["tool-ui-ask.tsx", "AskUserToolUI", "options", /^askOptions\(/],
 ];
 
 test("the parsed cards read their arguments through their parser", () => {

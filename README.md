@@ -74,6 +74,8 @@ Quando l'utente chiede una revisione, leggi prima il diff e poi…
 
 ## 🚀 Avvio e aggiornamento
 
+Piattaforme: Linux e Windows x86_64, Mac con Apple Silicon. I Mac Intel non sono supportati: l'installer si ferma con un messaggio.
+
 Da utente normale (non root):
 
 ```bash

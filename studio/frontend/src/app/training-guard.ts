@@ -8,5 +8,6 @@ import { requireAuth } from "./auth-guards";
 
 export async function requireTraining(): Promise<void> {
   await requireAuth();
-  if (!usePlatformStore.getState().trainingEnabled) throw redirect({ to: "/chat" });
+  // null: no backend has answered yet (a frontend-only preview); only an explicit false redirects.
+  if (usePlatformStore.getState().trainingEnabled === false) throw redirect({ to: "/chat" });
 }

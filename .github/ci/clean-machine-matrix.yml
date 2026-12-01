@@ -15,8 +15,7 @@ macos:
   # --no-torch may still need a compiler on macOS (no guaranteed cp313 arm64 sentencepiece wheel).
   - {os: macos-15, mode: mask,  delivery: file,  flags: '--no-torch', experimental: true,  overlay: true,  pr: false}
   - {os: macos-26, mode: mask,  delivery: file,  flags: '',           experimental: true,  overlay: true,  pr: false}
-  # Intel's /usr/bin/git is not CLT-provided, so it survives masking.
-  - {os: macos-15-intel, mode: mask, delivery: file, flags: '',       experimental: true,  overlay: true, allow_working: 'git', pr: false}
+  # Ganjalf: no Intel Mac leg; install.sh refuses Intel Macs (Apple Silicon only).
 
 linux:
   - label: ubuntu2404-root

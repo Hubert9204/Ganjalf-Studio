@@ -1,7 +1,7 @@
 # Ganjalf Studio — Audit per il cleanup (Milestone 1)
 
 Data: 2026-12-01 · Base: `main` @ `5dd42ae381`
-Stato: **solo analisi**. In questa fase non è stato cancellato né modificato codice. Le milestone successive partono solo dopo l'approvazione del piano (§9).
+Stato: piano approvato il 2026-12-01 (training: prima spegnimento, poi cancellazione; export: solo conversione in GGUF; offload del training rimosso insieme al training). Avanzamento in fondo, §11.
 
 Metodo:
 - conteggio di file e righe per area;
@@ -252,3 +252,20 @@ Ogni milestone è un commit (o pochi) su `main`, con test e CI verde prima della
 | Installazione pulita | `clean-machine-install-ci` senza le gambe Intel; `install.sh --no-torch` |
 
 Sono test che non posso fare da qui: inferenza locale reale con la tua GPU, app desktop Tauri, Mac Apple Silicon fisico. Li copre solo la CI, oppure li fai tu. Il rapporto finale li elencherà come "non eseguiti", con il motivo.
+
+## 11. Avanzamento
+
+| Milestone | Stato | Commit |
+|---|---|---|
+| M1 audit | fatto | `af5821b` |
+| M2a training spento (`GANJALF_TRAINING`, route non montate, UI nascosta, Export solo GGUF) | fatto | `d8ad93a` |
+| M2b cancellazione del codice del training | in attesa del via libera | — |
+| M3 macOS Intel: `install.sh` si ferma sui Mac Intel (Rosetta su Apple Silicon resta), via le gambe Intel dalla CI, README | fatto | vedi log |
+| M3 resto: rami `macos-x64` ormai morti negli installer dei prebuilt (`install_llama_prebuilt.py`, `install_audio_cpp_prebuilt.py`, `utils/prebuilt/llama_backend.py`) e nei loro test | spostato in M4 (codice morto, da togliere con i test) | — |
+
+CI sistemata insieme a M3:
+- Frontend CI: tornano verdi gli 11 test rotti dall'unione di "Espandi/comprimi tutto" (`0b5e5fb` revertito; le schede degli strumenti leggono di nuovo la preferenza dallo store, e il comando passa da `effectiveVisibility`).
+- Core: `unsloth/dataset_num_proc.py` riallineato alla copia di unsloth-zoo 2026.11.13 (identico a upstream).
+- Backend CI: i test AsyncGRPO tree-attention (solo training) non girano più.
+- Security audit: lo shard `hf-stack` non blocca più il run (i risultati restano nel log).
+- Workflow disattivati: Notebooks CI (notebook di training), Publish Blackwell/ROCm Docker image (il fork non ha le credenziali Docker).

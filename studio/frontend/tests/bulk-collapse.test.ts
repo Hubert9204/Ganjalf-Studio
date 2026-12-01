@@ -167,7 +167,9 @@ test("thinking blocks and tool cards read the command and clear overrides on eve
     ["tool-fallback", fallback],
     ["tool-group", group],
   ] as const) {
-    assert.match(source, /useBulkVisibility\("tool"\)/, name);
+    // Read through useChatPreferencesStore (tool-activity-preference.test.ts checks that shape).
+    assert.match(source, /effectiveVisibility\(state\.toolVisibility, bulkMode\)/, name);
+    assert.match(source, /const epoch = useBulkCollapseStore\(\(s\) => s\.epoch\);/, name);
     assert.match(
       source,
       /syncToolActivityPreference\(\s*uncontrolledState,\s*visibility,\s*defaultOpen,\s*epoch,\s*\)/,
@@ -176,20 +178,19 @@ test("thinking blocks and tool cards read the command and clear overrides on eve
   }
 
   const hook = readSrc("components/assistant-ui/use-tool-activity-open.ts");
-  assert.match(hook, /useBulkVisibility\("tool"\)/);
+  assert.match(hook, /effectiveVisibility\(state\.toolVisibility, bulkMode\)/);
   assert.match(hook, /const pressed = previousEpoch\.current !== epoch;/);
   assert.match(hook, /startsNewToolRound\(isRunning, previousRunning\.current\) \|\| pressed/);
 });
 
 test("collapse-by-default decisions use the command too, so Collapse all is not undone", () => {
-  assert.match(
-    readSrc("components/assistant-ui/tool-group.tsx"),
-    /const collapseByDefault = useBulkVisibility\("tool"\)\.visibility === "collapsed";/,
-  );
-  assert.match(
-    readSrc("components/assistant-ui/tool-ui-python.tsx"),
-    /const collapseByDefault = useBulkVisibility\("tool"\)\.visibility === "collapsed";/,
-  );
+  for (const file of ["components/assistant-ui/tool-group.tsx", "components/assistant-ui/tool-ui-python.tsx"]) {
+    assert.match(
+      readSrc(file),
+      /const collapseByDefault = useChatPreferencesStore\(\s*\(state\) => effectiveVisibility\(state\.toolVisibility, bulkMode\) === "collapsed",\s*\);/,
+      file,
+    );
+  }
 });
 
 test("the other expandable details follow the command", () => {

@@ -42,7 +42,7 @@ import {
   useReasoningRoundStore,
 } from "@/features/chat";
 // eslint-disable-next-line no-restricted-imports -- leaf import, like the stores tool-group.tsx reads
-import { useBulkVisibility } from "@/features/chat";
+import { useBulkVisibility } from "@/features/chat/stores/bulk-collapse-store";
 import {
   countFoldedToolParts,
   endsFoldedSpan,
