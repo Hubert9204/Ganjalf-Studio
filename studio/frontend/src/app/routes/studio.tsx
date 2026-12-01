@@ -2,7 +2,7 @@
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
 import { createRoute, lazyRouteComponent } from "@tanstack/react-router";
-import { requireAuth } from "../auth-guards";
+import { requireTraining } from "../training-guard";
 import { Route as rootRoute } from "./__root";
 
 const StudioPage = lazyRouteComponent(
@@ -14,6 +14,6 @@ export const Route = createRoute({
   getParentRoute: () => rootRoute,
   path: "/studio",
   staticData: { titleKey: "studio.routeTitle" },
-  beforeLoad: () => requireAuth(),
+  beforeLoad: () => requireTraining(),
   component: StudioPage,
 });

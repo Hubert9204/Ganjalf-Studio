@@ -31,6 +31,10 @@ _backend_root = Path(__file__).resolve().parent.parent
 if str(_backend_root) not in sys.path:
     sys.path.insert(0, str(_backend_root))
 
+# Ganjalf: training is off by default (utils/ganjalf_training.py) but its code stays in the tree,
+# so its tests keep running with the routes mounted. test_ganjalf_training_off covers the default.
+os.environ.setdefault("GANJALF_TRAINING", "1")
+
 # Import the real loggers package first: test stubs without __path__ break
 # 'from loggers.media_progress import' when pytest runs from the repo root.
 try:

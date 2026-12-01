@@ -75,6 +75,10 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # Ganjalf: training is off by default but its code stays; these end-to-end runs still cover it.
+  GANJALF_TRAINING: "1"
+
 jobs:
   # One job, three phases: the three jobs already waited on each other in the queue, so
   # bundling costs no wall time and saves two runners. Each phase keeps its own cache,

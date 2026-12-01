@@ -449,6 +449,9 @@ const MOVE_TO_MAX = 12;
 // Folder rows match their hover pill.
 const DROP_INTO_ROW_CUE = `${DROP_CUE_CLASS} before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:bottom-px before:rounded-full before:bg-wash-8 before:border-[1.5px] before:border-foreground before:content-['']`;
 /** Reports while it is mounted, so a folder row ProgressiveRows has not drawn reads nothing. */
+
+// Ganjalf: sidebar rows that only exist while training is on.
+const TRAINING_NAV_IDS: ReadonlySet<SidebarNavItemId> = new Set(["train", "recipes"]);
 function MountedFolder({
   id,
   onChange,
@@ -1312,8 +1315,17 @@ export function AppSidebar() {
   const sidebarMenu = useAppearanceCustomStore(
     (s) => s.customization.sidebarMenu,
   );
-  const sidebarNav = useAppearanceCustomStore(
+  const storedSidebarNav = useAppearanceCustomStore(
     (s) => s.customization.sidebarNav,
+  );
+  // Ganjalf: Train and Data Recipes rows only while training is on (GANJALF_TRAINING=1).
+  const trainingEnabled = usePlatformStore((s) => s.trainingEnabled);
+  const sidebarNav = useMemo(
+    () =>
+      trainingEnabled
+        ? storedSidebarNav
+        : storedSidebarNav.filter((item) => !TRAINING_NAV_IDS.has(item.id)),
+    [storedSidebarNav, trainingEnabled],
   );
   const sidebarNavAuto = useAppearanceCustomStore(
     (s) => s.customization.sidebarNavAuto,

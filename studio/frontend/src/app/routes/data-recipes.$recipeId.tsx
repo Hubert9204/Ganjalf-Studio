@@ -4,7 +4,7 @@
 import { createRoute } from "@tanstack/react-router";
 import type { ReactElement } from "react";
 import { lazy } from "react";
-import { requireAuth } from "../auth-guards";
+import { requireTraining } from "../training-guard";
 import { Route as rootRoute } from "./__root";
 
 const EditRecipePage = lazy(() =>
@@ -17,7 +17,7 @@ export const Route = createRoute({
   getParentRoute: () => rootRoute,
   path: "/data-recipes/$recipeId",
   staticData: { titleKey: "routes.dataRecipes" },
-  beforeLoad: () => requireAuth(),
+  beforeLoad: () => requireTraining(),
   component: DataRecipeEditorRoute,
 });
 

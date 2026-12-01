@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { usePlatformStore } from "@/config/env";
 import {
   ChefHatIcon,
   DashboardCircleIcon,
@@ -136,7 +137,14 @@ function MovableRow({
 /** A single unpinned row is hidden rather than given a More menu of one. */
 export function SidebarNavCustomizer() {
   const t = useT();
-  const sidebarNav = useAppearanceCustomStore((s) => s.customization.sidebarNav);
+  const storedNav = useAppearanceCustomStore((s) => s.customization.sidebarNav);
+  // Ganjalf: Train and Data Recipes rows exist only while training is on (GANJALF_TRAINING=1);
+  // hidden rows keep their place in the saved order.
+  const trainingEnabled = usePlatformStore((s) => s.trainingEnabled);
+  const sidebarNav = trainingEnabled
+    ? storedNav
+    : storedNav.filter((item) => item.id !== "train" && item.id !== "recipes");
+  const hiddenNav = storedNav.filter((item) => !sidebarNav.includes(item));
   const sidebarNavAuto = useAppearanceCustomStore(
     (s) => s.customization.sidebarNavAuto,
   );
@@ -158,9 +166,12 @@ export function SidebarNavCustomizer() {
         values={sidebarNav.map((item) => item.id)}
         onReorder={(ids: SidebarNavItemPref["id"][]) =>
           patch({
-            sidebarNav: ids.flatMap(
-              (id) => sidebarNav.find((entry) => entry.id === id) ?? [],
-            ),
+            sidebarNav: [
+              ...ids.flatMap(
+                (id) => sidebarNav.find((entry) => entry.id === id) ?? [],
+              ),
+              ...hiddenNav,
+            ],
           })
         }
         className="flex flex-col"

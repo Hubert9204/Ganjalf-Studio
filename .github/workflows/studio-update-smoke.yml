@@ -131,6 +131,10 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # Ganjalf: training is off by default but its code stays; these end-to-end runs still cover it.
+  GANJALF_TRAINING: "1"
+
 jobs:
   update-idempotency:
     name: Unsloth Updating Tests

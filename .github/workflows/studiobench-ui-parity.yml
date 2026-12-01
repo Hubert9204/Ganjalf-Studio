@@ -85,6 +85,10 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # Ganjalf: training is off by default but its code stays; these end-to-end runs still cover it.
+  GANJALF_TRAINING: "1"
+
 jobs:
   arms:
     # Two arms on two runners. Scenes cannot be sharded: both builds must share one browser

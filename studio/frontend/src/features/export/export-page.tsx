@@ -161,6 +161,11 @@ const SOURCE_TAB_OPTIONS = [
   { value: "checkpoint", label: "Fine-tuned" },
   { value: "hf", label: "Hugging Face" },
 ] as const satisfies readonly { value: SourceTab; label: string }[];
+// Ganjalf: without training there is no fine-tuned source.
+const MODEL_SOURCE_TAB_OPTIONS = [
+  { value: "local", label: "Local" },
+  { value: "hf", label: "Hugging Face" },
+] as const satisfies readonly { value: SourceTab; label: string }[];
 // text-sm comes from TabsContent; inherit so the cards render as before.
 const TAB_PANEL =
   "flex flex-col gap-7 text-[length:inherit] data-[state=inactive]:hidden";
@@ -209,7 +214,12 @@ export function ExportPage() {
 
   const [selectedModelIdx, setSelectedModelIdx] = useState<string | null>(null);
   const [checkpoint, setCheckpoint] = useState<string | null>(null);
-  const [sourceMode, setSourceMode] = useState<SourceMode>("checkpoint");
+  // Ganjalf: with training off there are no fine-tuned checkpoints, and Export is GGUF
+  // conversion of a local or Hugging Face model.
+  const trainingEnabled = usePlatformStore((s) => s.trainingEnabled);
+  const [sourceMode, setSourceMode] = useState<SourceMode>(() =>
+    usePlatformStore.getState().trainingEnabled ? "checkpoint" : "model",
+  );
   const [modelSource, setModelSource] = useState<"hf" | "local">("hf");
   const [modelInput, setModelInput] = useState("");
   const [selectedSourceModel, setSelectedSourceModel] = useState<string | null>(
@@ -1237,7 +1247,9 @@ export function ExportPage() {
                       titleAction={
                         <SegmentedControl
                           value={sourceTab}
-                          options={SOURCE_TAB_OPTIONS}
+                          options={
+                            trainingEnabled ? SOURCE_TAB_OPTIONS : MODEL_SOURCE_TAB_OPTIONS
+                          }
                           onValueChange={handleSourceTabChange}
                           ariaLabel="Export source"
                           size="compact"
@@ -1639,7 +1651,11 @@ export function ExportPage() {
                           value={exportMethod}
                           onChange={handleMethodChange}
                           disabledMethods={
-                            exportUnsupported
+                            !trainingEnabled
+                              ? exportUnsupported
+                                ? ["merged", "lora", "gguf"]
+                                : (["merged", "lora", ...diffusionDisabledMethods] as ExportMethod[])
+                              : exportUnsupported
                               ? ["merged", "lora", "gguf"]
                               : isDecision
                                 ? ["merged", "lora"]
@@ -1655,6 +1671,8 @@ export function ExportPage() {
                           disabledReason={
                             exportUnsupported
                               ? exportUnsupportedMessage
+                              : !trainingEnabled
+                                ? "Ganjalf exports GGUF for local inference. Merged and LoRA exports come from training, which is off (GANJALF_TRAINING=1 turns it on)."
                               : isDecision
                                 ? t("exportDecision.ggufOnly")
                                 : !effectiveIsAdapter && effectiveIsQuantized

@@ -2280,7 +2280,11 @@ app.include_router(
     prefix = "/api/accounts",
     tags = ["accounts"],
 )
-app.include_router(training_router, prefix = "/api/train", tags = ["training"])
+# Ganjalf: training is off unless GANJALF_TRAINING=1 (utils/ganjalf_training.py).
+from utils.ganjalf_training import training_enabled as _ganjalf_training_enabled  # noqa: E402
+
+if _ganjalf_training_enabled():
+    app.include_router(training_router, prefix = "/api/train", tags = ["training"])
 app.include_router(models_router, prefix = "/api/models", tags = ["models"])
 app.include_router(chat_history_router, prefix = "/api/chat", tags = ["chat"])
 app.include_router(chat_export_router, prefix = "/api/chat-export", tags = ["chat"])
@@ -2301,7 +2305,8 @@ app.include_router(video_restyle_router, prefix = "/api/inference", tags = ["inf
 app.include_router(video_openai_router, prefix = "/v1", tags = ["openai-compat"])
 
 app.include_router(inference_router, prefix = "/v1", tags = ["openai-compat"])
-app.include_router(openai_fine_tuning_router, prefix = "/v1", tags = ["openai-compat"])
+if _ganjalf_training_enabled():
+    app.include_router(openai_fine_tuning_router, prefix = "/v1", tags = ["openai-compat"])
 app.include_router(systemone_router, prefix = "/v1", tags = ["systemone"])
 # Must register before the SPA catch-all or /props and /version return index.html.
 app.include_router(llama_compat_router, tags = ["openai-compat"])
@@ -2320,8 +2325,9 @@ app.include_router(prompts_router, prefix = "/api/prompts", tags = ["prompts"])
 app.include_router(scheduled_tasks_router, prefix = "/api/scheduled-tasks", tags = ["scheduled-tasks"])
 app.include_router(library_router, prefix = "/api/library", tags = ["library"])
 app.include_router(profile_stats_router, prefix = "/api/profile", tags = ["profile"])
-app.include_router(datasets_router, prefix = "/api/datasets", tags = ["datasets"])
-app.include_router(data_recipe_router, prefix = "/api/data-recipe", tags = ["data-recipe"])
+if _ganjalf_training_enabled():
+    app.include_router(datasets_router, prefix = "/api/datasets", tags = ["datasets"])
+    app.include_router(data_recipe_router, prefix = "/api/data-recipe", tags = ["data-recipe"])
 app.include_router(llama_router, prefix = "/api/llama", tags = ["llama"])
 app.include_router(engines_router, prefix = "/api/engines", tags = ["engines"])
 app.include_router(whisper_router, prefix = "/api/whisper", tags = ["whisper"])
@@ -2329,7 +2335,8 @@ app.include_router(npu_router, prefix = "/api/npu", tags = ["npu"])
 app.include_router(export_router, prefix = "/api/export", tags = ["export"])
 app.include_router(external_import_router, prefix = "/api/import", tags = ["import"])
 app.include_router(rag_router, prefix = "/api/rag", tags = ["rag"])
-app.include_router(training_history_router, prefix = "/api/train", tags = ["training-history"])
+if _ganjalf_training_enabled():
+    app.include_router(training_history_router, prefix = "/api/train", tags = ["training-history"])
 app.include_router(hub_inventory_router, prefix = "/api/hub", tags = ["hub"])
 app.include_router(hub_datasets_router, prefix = "/api/hub/datasets", tags = ["hub"])
 app.include_router(picker_templates_router, prefix = "/api/picker", tags = ["picker"])
@@ -2585,6 +2592,8 @@ async def health_check(request: Request, detect_hardware: bool = False):
         "service": "Unsloth UI Backend",
         # Literal True when there is no snapshot, not a CHAT_ONLY read: a pass in flight sets it False before a CPU fallback.
         "chat_only": snapshot[0] if snapshot is not None else True,
+        # Ganjalf: training is off unless GANJALF_TRAINING=1; the UI hides its pages.
+        "training_enabled": _ganjalf_training_enabled(),
         "desktop_protocol_version": 1,
         # Lockstep: see the note in /api/liveness above.
         "desktop_manageability_version": 2,

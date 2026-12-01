@@ -234,8 +234,13 @@ export function DataTab({ searchEntry }: { searchEntry?: string }) {
     ? storedFineTuneAction
     : "export";
   // derived, not corrected: a stored "train" returns when Train becomes available.
+  // Ganjalf: Train and Data Recipes exist only while training is on (GANJALF_TRAINING=1).
+  const trainingEnabled = usePlatformStore((s) => s.trainingEnabled);
   const fineTuneAction =
-    trainUnavailable && restoredAction === "train" ? "export" : restoredAction;
+    (trainUnavailable && restoredAction === "train") ||
+    (!trainingEnabled && restoredAction !== "export")
+      ? "export"
+      : restoredAction;
   const fineTuneFormat: FineTuneFormat = "openai";
   // Search needs the main-page anchors even when a subpage is open.
   useEffect(() => {
@@ -996,7 +1001,10 @@ export function DataTab({ searchEntry }: { searchEntry?: string }) {
                 {FINE_TUNE_ACTIONS.map((action) => (
                   <DropdownMenuItem
                     key={action}
-                    disabled={action === "train" && trainUnavailable}
+                    disabled={
+                      (action === "train" && trainUnavailable) ||
+                      (action !== "export" && !trainingEnabled)
+                    }
                     onSelect={() => setFineTuneAction(action)}
                   >
                     <span className="flex-1">

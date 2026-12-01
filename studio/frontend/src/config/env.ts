@@ -46,6 +46,9 @@ interface PlatformState {
   videoCpuOptIn: boolean;
   // authed /api/health cpu_training: training runs (or would, on "no_torch") on the CPU backend.
   cpuTraining: boolean;
+  // Ganjalf: /api/health training_enabled (GANJALF_TRAINING=1). Off by default: Train, Data
+  // Recipes, the Images Train tab and Export's fine-tuned source are hidden.
+  trainingEnabled: boolean;
   // authed /api/health mlx_inference; null on an older backend, where MLX checks use chatOnlyReason.
   mlxInference: boolean | null;
   // authenticated /api/health values for cloudflareUrl, serverUrl, and secure.
@@ -87,6 +90,7 @@ export const usePlatformStore = create<PlatformState>()((_, get) => ({
   chatOnlyHint: null,
   videoCpuOptIn: false,
   cpuTraining: false,
+  trainingEnabled: false,
   mlxInference: null,
   cloudflareUrl: null,
   serverUrl: null,
@@ -276,6 +280,7 @@ async function readHealth(
         chat_only_reason?: string | null;
         video_cpu_opt_in?: boolean;
         cpu_training?: boolean;
+        training_enabled?: boolean;
         mlx_inference?: boolean;
         hardware_detecting?: boolean;
         cloudflare_url?: string | null;
@@ -358,6 +363,10 @@ async function readHealth(
             : data.video_cpu_opt_in === true,
         cpuTraining:
           data.cpu_training === undefined ? previous.cpuTraining : data.cpu_training === true,
+        trainingEnabled:
+          data.training_enabled === undefined
+            ? previous.trainingEnabled
+            : data.training_enabled === true,
         // Absent from a settled reply = older backend: null, so the reason answers.
         mlxInference:
           isProvisionalVerdict(data) || isDetectionDeferred(data)
