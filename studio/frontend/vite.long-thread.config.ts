@@ -21,8 +21,6 @@ export default mergeConfig(base, {
         }
         handler(level, log);
       },
-    },
-    rollupOptions: {
       // The app itself too: the gate's area matrix opens the real chat page from this build.
       input: {
         thread: path.resolve(__dirname, "smoke-thread-weight.html"),
