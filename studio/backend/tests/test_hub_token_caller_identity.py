@@ -46,6 +46,11 @@ from utils import transformers_version
 from utils.models.model_config import _token_fingerprint as capability_fingerprint
 from utils.transformers_version import _token_cache_key
 
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 
 @pytest.fixture(autouse = True)
 def _isolate_repo_access_cache():
@@ -790,9 +795,7 @@ def test_the_media_load_models_still_reject_the_sentinel():
 )
 def test_the_stt_routes_keep_the_caller_boundary(route_line, expected):
     """The STT pair is converted: it downloads a whole repo and has no pydantic sink."""
-    source = (Path(__file__).resolve().parent.parent / "routes" / "inference.py").read_text(
-        encoding = "utf-8"
-    )
+    source = inference_source()
     marker = source.index(f'"/{route_line}"')
     signature = source[marker : marker + 400]
     assert ("Depends(get_request_hf_token)" in signature) is expected

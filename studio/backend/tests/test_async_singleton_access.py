@@ -11,6 +11,11 @@ from pathlib import Path
 
 import pytest
 
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 _BACKEND = Path(__file__).resolve().parent.parent
 if str(_BACKEND) not in sys.path:
     sys.path.insert(0, str(_BACKEND))
@@ -19,11 +24,18 @@ if str(_BACKEND) not in sys.path:
 _ROUTE_FILES = ("routes/inference.py", "routes/models.py")
 
 
+def _route_text(rel: str) -> str:
+    # routes/inference.py runs its parts (routes/inference_parts/), so read it with them inlined.
+    if rel == "routes/inference.py":
+        return inference_source()
+    return (_BACKEND / rel).read_text(encoding = "utf-8")
+
+
 def _async_call_sites(rel: str) -> list[str]:
     """Bare get_inference_backend() invocations inside an async def.
     `asyncio.to_thread(get_inference_backend)` passes the function object, an ast.Name and
     never an ast.Call, so only real on-loop invocations are reported."""
-    tree = ast.parse((_BACKEND / rel).read_text(encoding = "utf-8"))
+    tree = ast.parse(_route_text(rel))
     found = []
     for fn in ast.walk(tree):
         if not isinstance(fn, ast.AsyncFunctionDef):
@@ -48,7 +60,7 @@ def test_the_offload_is_actually_present():
     literal-string count would miss calls a formatter wraps across lines."""
     total = 0
     for rel in _ROUTE_FILES:
-        tree = ast.parse((_BACKEND / rel).read_text(encoding = "utf-8"))
+        tree = ast.parse(_route_text(rel))
         total += sum(
             1
             for node in ast.walk(tree)
@@ -63,7 +75,7 @@ def test_the_offload_is_actually_present():
 
 def _sync_helpers_that_build_the_singleton(rel: str) -> set[str]:
     """Sync functions in this module that call get_inference_backend() inline."""
-    tree = ast.parse((_BACKEND / rel).read_text(encoding = "utf-8"))
+    tree = ast.parse(_route_text(rel))
     names = set()
     for fn in ast.walk(tree):
         if not isinstance(fn, ast.FunctionDef):
@@ -152,7 +164,7 @@ def test_no_async_handler_reaches_the_singleton_through_a_sync_helper():
         helpers = _sync_helpers_that_build_the_singleton(rel)
         if not helpers:
             continue
-        tree = ast.parse((_BACKEND / rel).read_text(encoding = "utf-8"))
+        tree = ast.parse(_route_text(rel))
         for fn in ast.walk(tree):
             if not isinstance(fn, ast.AsyncFunctionDef):
                 continue
@@ -174,7 +186,7 @@ def test_no_async_handler_reaches_the_singleton_through_a_sync_helper():
     def _is_llama_only(site: str) -> bool:
         rel, rest = site.split(":", 1)
         lineno = int(rest.split(" ", 1)[0])
-        tree = ast.parse((_BACKEND / rel).read_text(encoding = "utf-8"))
+        tree = ast.parse(_route_text(rel))
         for node in ast.walk(tree):
             if (
                 isinstance(node, ast.Call)
@@ -218,7 +230,7 @@ def test_read_only_endpoints_never_construct_the_singleton():
     """Peek, not build. A peek is a plain global read, so it needs no offload either."""
     offenders = []
     for rel, name in _READ_ONLY_SITES:
-        tree = ast.parse((_BACKEND / rel).read_text(encoding = "utf-8"))
+        tree = ast.parse(_route_text(rel))
         fn = next(
             (
                 node
@@ -279,7 +291,7 @@ def test_a_lambda_handed_to_to_thread_is_off_the_loop_but_an_inline_call_is_not(
 def test_each_listed_worker_still_runs_the_callable_it_is_handed(worker):
     """The exemption trusts these workers to call their callback; read that off their source."""
     rel, param, position = _WORKERS_THAT_RUN_THEIR_CALLBACK[worker]
-    tree = ast.parse((_BACKEND / rel).read_text(encoding = "utf-8"))
+    tree = ast.parse(_route_text(rel))
     module, name = worker.split(".")
     assert Path(rel).stem == module
     for route in _ROUTE_FILES:
