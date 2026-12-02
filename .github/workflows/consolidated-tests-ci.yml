@@ -2324,9 +2324,12 @@ jobs:
           # github.com occasionally 500s on fetch; retry.
           for attempt in 1 2 3; do
             rm -rf "$RUNNER_TEMP/unsloth-zoo"
-            if git clone --depth=1 --branch="$UNSLOTH_ZOO_REF" \
-                https://github.com/unslothai/unsloth-zoo \
-                "$RUNNER_TEMP/unsloth-zoo"; then
+            # fetch, not clone --branch: the ref may be a commit SHA (it is pinned), which
+            # --branch does not take.
+            if git init -q "$RUNNER_TEMP/unsloth-zoo" \
+                && git -C "$RUNNER_TEMP/unsloth-zoo" fetch --depth=1 \
+                  https://github.com/unslothai/unsloth-zoo "$UNSLOTH_ZOO_REF" \
+                && git -C "$RUNNER_TEMP/unsloth-zoo" checkout -q FETCH_HEAD; then
               break
             fi
             if [ "$attempt" -eq 3 ]; then
