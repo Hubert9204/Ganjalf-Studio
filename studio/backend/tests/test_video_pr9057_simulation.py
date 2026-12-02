@@ -9,6 +9,7 @@ import base64
 import math
 
 import pytest
+from .inference_source import inference_source
 
 pytest.importorskip("torch")
 
@@ -355,9 +356,7 @@ def test_a_long_multi_turn_thread_only_carries_one_clip():
 
 def _routes_source() -> str:
     from pathlib import Path
-    return (Path(__file__).resolve().parent.parent / "routes" / "inference.py").read_text(
-        encoding = "utf-8"
-    )
+    return inference_source()
 
 
 @pytest.mark.parametrize(

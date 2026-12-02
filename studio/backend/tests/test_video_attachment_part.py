@@ -10,6 +10,7 @@ import re
 from pathlib import Path
 
 import pytest
+from .inference_source import inference_source
 
 _CLIP_B64 = "AAAAGGZ0eXBtcDQy"  # a bare mp4 box header, decoded byte-for-byte by the backend
 _DATA_URI = f"data:video/mp4;base64,{_CLIP_B64}"
@@ -106,9 +107,7 @@ def test_the_cap_admits_a_clip_of_exactly_the_composer_limit():
 
 
 def _inference_source() -> str:
-    return (Path(__file__).resolve().parent.parent / "routes" / "inference.py").read_text(
-        encoding = "utf-8"
-    )
+    return inference_source()
 
 
 def test_video_is_refused_on_the_tool_passthrough_path():

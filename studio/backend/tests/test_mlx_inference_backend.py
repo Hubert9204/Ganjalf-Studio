@@ -18,6 +18,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from .inference_source import inference_source
 
 
 @pytest.fixture
@@ -1558,7 +1559,7 @@ def test_offload_knobs_validate_and_reload_on_change():
     assert "reads 60% of its MoE experts from disk" in routes._mlx_offload_warning(info)
     info["mlx_offload"]["experts"]["requested"] = 0.6
     assert routes._mlx_offload_warning(info) is None
-    assert inspect.getsource(routes).count("memory_warning = _mlx_offload_warning(") == 3
+    assert inference_source().count("memory_warning = _mlx_offload_warning(") == 3
     load = inspect.getsource(orchestrator.InferenceOrchestrator.load_model)
     assert "mlx_offload" in orchestrator._MLX_RUNTIME_MIRROR_FIELDS
     assert '"mlx_offload": tuple(mlx_offload)' in load  # carried to the worker

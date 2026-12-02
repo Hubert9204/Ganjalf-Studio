@@ -25,6 +25,7 @@ from utils.models.diffusion_lm import (
     diffusion_lm_profile_for_model,
     export_refusal,
 )
+from .inference_source import inference_source
 
 # Raw config.json fields of the published checkpoints (tiny copies carry the same ones).
 DIFFUSION_CONFIGS = {
@@ -850,7 +851,7 @@ def test_the_command_asks_for_frames_only_for_a_single_reply():
 def test_plain_stream_forwards_frames_only_to_event_clients():
     from routes import inference as routes_mod
 
-    src = inspect.getsource(routes_mod)
+    src = inference_source()
     branch = src[src.index("# As on the GGUF path: never in the transcript.") :][:400]
     assert "if _sf_ui_events:" in branch and "_drop_keepalive.due()" in branch
     gate = src[
@@ -864,7 +865,7 @@ def test_plain_stream_forwards_frames_only_to_event_clients():
 def test_adapter_controlled_stream_forwards_frames_too():
     from routes import inference as routes_mod
 
-    src = inspect.getsource(routes_mod)
+    src = inference_source()
     start = src.index("if payload.use_adapter is not None:", src.index("_sf_frame_kwargs = ("))
     adapter_branch = src[start : src.index("else:", start)]
     assert (

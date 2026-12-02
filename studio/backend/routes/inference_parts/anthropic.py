@@ -3,9 +3,10 @@
 
 # Anthropic Messages API (/messages) and the OpenAI-compatible passthrough to llama-server.
 #
-# A part of routes/inference.py, not a module (its folder has no __init__.py on purpose): routes.inference runs this file with its own globals
-# (see _run_part there), so every name used here is defined or imported in routes/inference.py or an
-# earlier part. Never import it. scripts/inference_split/check_names.py checks the names resolve.
+# A part of routes/inference.py, not a module (its folder has no __init__.py on purpose):
+# routes.inference runs this file with its own globals (see _run_part there), so every name used here
+# is defined or imported in routes/inference.py or an earlier part. Never import it;
+# scripts/inference_split/check_names.py checks that the names resolve.
 
 
 def _anthropic_chat_fields(

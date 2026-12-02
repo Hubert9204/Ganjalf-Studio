@@ -12,6 +12,7 @@ import json
 import threading
 import time
 from types import SimpleNamespace
+from .inference_source import inference_source
 
 _backend = os.path.join(os.path.dirname(__file__), "..")
 sys.path.insert(0, _backend)
@@ -11219,7 +11220,7 @@ class TestPassthroughImageNormalization:
 
         import routes.inference as inference_mod
 
-        src = inspect.getsource(inference_mod)
+        src = inference_source()
         _, _, after = src.partition("_flatten_content_parts_for_local_template(")
         assert after, "the local-template call site moved"
         assert "normalize_images = False" in after[:300]

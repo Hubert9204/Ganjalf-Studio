@@ -9,6 +9,7 @@ import importlib.util
 from pathlib import Path
 
 import pytest
+from .inference_source import inference_source
 
 
 class _Config:
@@ -296,7 +297,7 @@ def test_validate_sizes_itself_with_the_arguments_the_caller_sent():
 
     import inspect
 
-    source = inspect.getsource(inference_route)
+    source = inference_source()
     assert (
         "_resolve_inherited_extra_args(\n            request, config, model_identifier, None\n        )"
         not in source

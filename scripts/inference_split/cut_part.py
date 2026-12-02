@@ -40,9 +40,10 @@ HEADER = """# SPDX-License-Identifier: AGPL-3.0-only
 
 # {description}
 #
-# A part of routes/inference.py, not a module (its folder has no __init__.py on purpose): routes.inference runs this file with its own globals
-# (see _run_part there), so every name used here is defined or imported in routes/inference.py or an
-# earlier part. Never import it. scripts/inference_split/check_names.py checks the names resolve.
+# A part of routes/inference.py, not a module (its folder has no __init__.py on purpose):
+# routes.inference runs this file with its own globals (see _run_part there), so every name used here
+# is defined or imported in routes/inference.py or an earlier part. Never import it;
+# scripts/inference_split/check_names.py checks that the names resolve.
 
 """
 
@@ -56,8 +57,11 @@ def main() -> None:
     else:
         body, loader = lines[: loader_at - 1], lines[loader_at - 1 :]
     start = next(i for i, line in enumerate(body) if marker in line)
-    if body[start - 1].startswith("# ─"):
+    # Take the comment block above the marker along (section banners, notes), blank lines included.
+    while start > 0 and (body[start - 1].startswith("#") or not body[start - 1].strip()):
         start -= 1
+    while not body[start].strip():
+        start += 1
     part = "\n".join(body[start:]).strip("\n") + "\n"
     head = "\n".join(body[:start]).rstrip("\n") + "\n"
     target = PARTS / f"{stem}.py"

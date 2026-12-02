@@ -44,6 +44,7 @@ from models.inference import ChatMessage, ImageContentPart, ImageUrl
 import logging
 import routes.models as model_routes
 import state.tool_policy as _tp
+from .inference_source import inference_source
 
 
 @pytest.fixture(autouse = True)
@@ -7281,8 +7282,7 @@ def test_a_count_never_spawns_mcp_servers():
     import ast
     import pathlib
 
-    src = pathlib.Path(__file__).resolve().parents[1] / "routes" / "inference.py"
-    tree = ast.parse(src.read_text(encoding = "utf-8"))
+    tree = ast.parse(inference_source())
     handler = next(
         node
         for node in ast.walk(tree)

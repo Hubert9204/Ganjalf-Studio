@@ -13,6 +13,7 @@ import pytest
 from fastapi import HTTPException
 
 import routes.inference as routes
+from .inference_source import inference_source
 
 
 def _resident(monkeypatch, base):
@@ -50,7 +51,7 @@ def test_reachable_bases_and_the_owner_pass(monkeypatch):
 
 
 def test_both_reuse_paths_check_the_base():
-    source = inspect.getsource(routes)
+    source = inference_source()
     shortcut = source.split("async def _refuse_foreign_resident", 1)[1].split(
         "\n    async def ", 1
     )[0]
