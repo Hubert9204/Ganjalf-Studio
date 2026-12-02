@@ -265,7 +265,11 @@ def test_the_ranking_fetch_still_runs_when_online(monkeypatch):
 
 def _async_offloaded_names(path: Path, function: str) -> set[str]:
     """Names this async function hands to asyncio.to_thread."""
-    tree = ast.parse(path.read_text(encoding = "utf-8"))
+    if path == _BACKEND / "routes" / "inference.py":
+        text = inference_source()  # with its parts, where most handlers now live
+    else:
+        text = path.read_text(encoding = "utf-8")
+    tree = ast.parse(text)
     fn = next(
         node
         for node in ast.walk(tree)
@@ -290,7 +294,7 @@ def test_the_openai_model_listing_reaches_the_singleton_off_loop(function):
     early GET /v1/models held the loop for the rest of the torch import, and the offload
     further down could not help: the call had already happened."""
     path = _BACKEND / "routes" / "inference.py"
-    tree = ast.parse(path.read_text(encoding = "utf-8"))
+    tree = ast.parse(inference_source())
     names = {node.name for node in ast.walk(tree) if isinstance(node, ast.AsyncFunctionDef)}
     if function not in names:
         pytest.skip(f"{function} is not an async handler in this tree")
@@ -1062,7 +1066,7 @@ def test_the_saved_gpu_override_check_runs_off_the_event_loop():
     resolve_requested_gpu_ids() calls get_device() itself, so both wait on the
     detection lock while the warm imports torch."""
     path = _BACKEND / "routes" / "inference.py"
-    tree = ast.parse(path.read_text(encoding = "utf-8"))
+    tree = ast.parse(inference_source())
     fn = next(
         node
         for node in ast.walk(tree)

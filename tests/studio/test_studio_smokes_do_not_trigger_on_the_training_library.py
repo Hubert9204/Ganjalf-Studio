@@ -201,6 +201,12 @@ def test_agent_guides_lists_the_route_modules_that_serve_what_it_curls():
         assert routes, f"{AGENT_GUIDES} {event}.paths names no route module at all"
         serving = set()
         for entry in routes:
+            if entry == "studio/backend/routes/inference_parts/*.py":
+                # The parts of routes/inference.py, credited to it below: they run in its namespace.
+                assert (
+                    "studio/backend/routes/inference.py" in routes
+                ), f"{AGENT_GUIDES} {event}.paths lists the inference parts without inference.py"
+                continue
             module = REPO / entry
             assert module.is_file(), f"{AGENT_GUIDES} lists {entry}, which does not exist"
             declared = _route_decorators(module)

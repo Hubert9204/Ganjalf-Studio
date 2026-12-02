@@ -10,6 +10,11 @@ import pytest
 
 from routes.inference import _request_is_internal_workflow
 
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 
 _ROUTE_SOURCE = pathlib.Path(__file__).resolve().parents[1] / "routes" / "inference.py"
 
@@ -29,7 +34,7 @@ class _Request:
 
 def test_a_zero_tool_call_budget_is_not_rewritten_to_the_default():
     """0 documents "disabled"; ``or 25`` turned it into a 25-call budget."""
-    tree = ast.parse(_ROUTE_SOURCE.read_text(encoding = "utf-8"))
+    tree = ast.parse(inference_source())
     budgets = [
         node
         for node in ast.walk(tree)

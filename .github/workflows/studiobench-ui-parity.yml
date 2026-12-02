@@ -43,12 +43,7 @@ on:
       - 'studio/backend/routes/provider_credentials.py'
       # Where the scripted turn goes; also the corpus token-count fallback.
       - 'studio/backend/routes/inference.py'
-      - 'studio/backend/routes/inference_parts/anthropic.py'
-      - 'studio/backend/routes/inference_parts/responses.py'
-      - 'studio/backend/routes/inference_parts/openai_models.py'
-      - 'studio/backend/routes/inference_parts/chat_completions.py'
-      - 'studio/backend/routes/inference_parts/sandbox.py'
-      - 'studio/backend/routes/inference_parts/media.py'
+      - 'studio/backend/routes/inference_parts/*.py'
       # The `custom` provider path studiobench takes (SSE relayed verbatim).
       - 'studio/backend/core/inference/external_provider.py'
       - 'studio/backend/core/inference/sse_control_frames.py'

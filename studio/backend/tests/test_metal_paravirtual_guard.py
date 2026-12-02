@@ -14,6 +14,11 @@ import types
 
 import pytest
 
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 import core.inference.llama_cpp as llama_cpp
 import core.inference.llama_server_args as llama_server_args
 from core.inference.llama_cpp import _metal_device_is_paravirtual
@@ -1055,7 +1060,7 @@ def test_the_mtp_read_judges_the_env_the_child_will_actually_get():
 
 def test_the_training_guard_does_not_shrink_itself_for_mtp():
     """MTP launches at the slots it asked for; under-sizing evicts the training run it guards."""
-    route_src = inspect.getsource(_routes())
+    route_src = inference_source()
     assert "_extra_args_requests_mtp(llama_extra_args" not in route_src
     assert "if diffusion_kind is True:" in route_src
     assert 'caps.get("supports_kv_unified")' in route_src

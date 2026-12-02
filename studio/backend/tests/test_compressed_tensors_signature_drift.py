@@ -12,6 +12,11 @@ from unittest.mock import patch
 
 import pytest
 
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 _ROUTE = Path(__file__).resolve().parent.parent / "routes" / "inference.py"
 
 
@@ -21,7 +26,7 @@ def _route_pieces():
     Lifting them out with `ast` is what lets this run beside a transformers the backend
     environment cannot hold.
     """
-    tree = ast.parse(_ROUTE.read_text(encoding = "utf-8"))
+    tree = ast.parse(inference_source())
     literals = {}
     diagnosis = None
     for node in tree.body:

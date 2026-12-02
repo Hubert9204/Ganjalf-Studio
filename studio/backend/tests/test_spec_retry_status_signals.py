@@ -11,6 +11,11 @@ import types as _types
 from pathlib import Path
 from typing import Optional
 
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 _BACKEND_DIR = str(Path(__file__).resolve().parent.parent)
 if _BACKEND_DIR not in sys.path:
     sys.path.insert(0, _BACKEND_DIR)
@@ -29,7 +34,7 @@ _NAME = "_spec_fallback_binary_changed"
 
 
 def _load_helper(name = _NAME):
-    tree = ast.parse(_ROUTE.read_text(encoding = "utf-8"))
+    tree = ast.parse(inference_source())
     for node in tree.body:
         if isinstance(node, ast.FunctionDef) and node.name == name:
             namespace: dict = {"Optional": Optional}
