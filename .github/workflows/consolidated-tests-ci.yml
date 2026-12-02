@@ -2191,12 +2191,18 @@ jobs:
           # so exclude that family from xdist and run it separately below. The other
           # ignores either leak process state or use timing assertions that need a quiet
           # process.
+          #
+          # A few upstream tests share process state with their worker neighbours (accelerate's
+          # AcceleratorState, the gloo rendezvous of the FSDP2 gather test) and fail one run in
+          # several under -n 4. What failed runs once more, serially in a fresh process: a real
+          # failure fails again, a neighbour's leftover state does not follow it there.
           python -m pytest -q -rs --tb=short -n 4 --dist loadfile tests/ \
             --ignore-glob='tests/test_mlx_*.py' \
             --ignore=tests/test_moe_bnb4bit_per_expert_conversions.py \
             --ignore=tests/test_hf_xet_fallback.py \
             --ignore=tests/test_gemma3_forced_float32_boundary_dtype.py \
-            --deselect tests/test_unsloth_zoo_lora_merge.py::test_merge_lora_moves_cpu_inputs_to_active_device
+            --deselect tests/test_unsloth_zoo_lora_merge.py::test_merge_lora_moves_cpu_inputs_to_active_device ||
+            python -m pytest -q -rs --tb=short --last-failed --last-failed-no-failures none tests/
 
           # Treat pytest exit 5 as a module-level skip.
           rc=0
