@@ -15,6 +15,7 @@ import pytest
 
 from core.inference.video import VideoBackend, _detect_load_family
 from core.inference import sd_cpp_backend as sd_backend
+from .inference_source import inference_source
 
 H3_REPO = "leejet/MiniMax-H3-GGUF"
 H3_FILE = "minimax_h3_fl2va-Q4_K_M.gguf"
@@ -2292,10 +2293,9 @@ def test_the_route_tells_the_selection_which_card_it_picked(fake_settings):
         in body
     )
 
-    import routes.inference  # noqa: F401  loads routes.inference_media, home of the image routes
-    import routes.inference_media as inference_routes
+    import routes.inference as inference_routes
 
-    route_source = inspect.getsource(inference_routes)
+    route_source = inference_source()
     call = route_source.split("                select_and_activate_engine,", 1)[1][:600]
     # Use the ordinal the route resolved: re-resolving re-ranks a multi-card pick by free VRAM.
     assert "gpu_ordinal = gpu_ordinal" in call, call
@@ -2868,7 +2868,7 @@ def test_both_routes_predict_with_the_ordinal_they_already_resolved():
 
     from routes import inference as routes
 
-    source = inspect.getsource(routes)
+    source = inference_source()
     assert "predict_engine(fam, model_kind = kind)" not in source
     plan = inspect.getsource(routes.diffusion_download_plan)
     assert plan.count("_selected_gpu_ordinal(") == 1, plan.count("_selected_gpu_ordinal(")

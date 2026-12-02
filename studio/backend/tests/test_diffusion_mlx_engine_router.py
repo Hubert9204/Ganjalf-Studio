@@ -14,6 +14,7 @@ from core.inference import diffusion_engine_router as r
 from core.inference.diffusion_families import detect_family
 from core.inference.mlx_diffusion_convert import MFLUX_VERSION
 from core.inference.sd_cpp_engine import ENGINE_DIFFUSERS, ENGINE_MLX, ENGINE_SD_CPP
+from .inference_source import inference_source
 
 
 def _mlx_without_lora(monkeypatch):
@@ -727,8 +728,12 @@ def test_every_load_route_and_the_residency_estimate_pass_loras_to_engine_select
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[1]
-    for rel, minimum in (("routes/inference_media.py", 3), ("core/inference/gpu_residency.py", 1)):
-        source = (root / rel).read_text(encoding = "utf-8")
+    for rel, minimum in (("routes/inference.py", 3), ("core/inference/gpu_residency.py", 1)):
+        source = (
+            inference_source()
+            if rel == "routes/inference.py"
+            else (root / rel).read_text(encoding = "utf-8")
+        )
         calls = [
             c
             for c in ast.walk(ast.parse(source))
@@ -747,9 +752,7 @@ def test_every_load_route_and_the_residency_estimate_pass_loras_to_engine_select
         for call in calls:
             kw = {k.arg: k.value for k in call.keywords}
             assert {"with_loras", "mlx_blocker"} <= set(kw), f"{rel}: {ast.unparse(call)[:120]}"
-            func = kw["with_loras"].func
-            # routes/inference_media.py reads it off routes.inference as _inf._has_active_loras.
-            assert (getattr(func, "id", None) or getattr(func, "attr", None)) in (
+            assert getattr(kw["with_loras"].func, "id", None) in (
                 "_has_active_loras",
                 "has_active_loras",
             ), f"{rel}: {ast.unparse(call)[:120]}"

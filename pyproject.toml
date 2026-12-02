@@ -80,6 +80,8 @@ studio = [
     "backend/requirements/**/*",
     "backend/vendor/**/*",
     "backend/integrations/blender/*.py",
+    # Parts of routes/inference.py, run by it in its namespace; not a package on purpose.
+    "backend/routes/inference_parts/*.py",
     # Copied into Unreal projects by Studio, never imported by it.
     "backend/integrations/unreal/*.py",
     "backend/plugins/**/*",

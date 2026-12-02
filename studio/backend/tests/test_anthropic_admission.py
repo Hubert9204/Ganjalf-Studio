@@ -18,6 +18,7 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
+from .inference_source import inference_source
 
 _backend = os.path.join(os.path.dirname(__file__), "..")
 sys.path.insert(0, _backend)
@@ -693,7 +694,7 @@ def test_every_dispatch_site_goes_through_admission():
     import ast
     import inspect
 
-    tree = ast.parse(inspect.getsource(inf_mod).replace("\t", "    "))
+    tree = ast.parse(inference_source().replace("\t", "    "))
     handler = next(
         node
         for node in ast.walk(tree)

@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from .inference_source import inference_source
 
 _BACKEND_DIR = Path(__file__).resolve().parent.parent
 _COMMANDS_RS = _BACKEND_DIR.parent / "src-tauri" / "src" / "commands.rs"
@@ -299,16 +300,8 @@ def _persist_marker_violations(source: str) -> list[str]:
     def is_counter(node, op):
         return (
             isinstance(node, ast.AugAssign)
-            # routes/inference_media.py keeps the counter on routes.inference: _inf.<counter>.
-            and (
-                (isinstance(node.target, ast.Name) and node.target.id == _PERSIST_COUNTER)
-                or (
-                    isinstance(node.target, ast.Attribute)
-                    and node.target.attr == _PERSIST_COUNTER
-                    and isinstance(node.target.value, ast.Name)
-                    and node.target.value.id == "_inf"
-                )
-            )
+            and isinstance(node.target, ast.Name)
+            and node.target.id == _PERSIST_COUNTER
             and isinstance(node.op, op)
         )
 
@@ -434,10 +427,7 @@ def test_both_image_routes_publish_the_persist_marker():
     import inspect
     import importlib
 
-    importlib.import_module(
-        "routes.inference"
-    )  # loads routes.inference_media, home of the image routes
-    source = inspect.getsource(importlib.import_module("routes.inference_media"))
+    source = inference_source()
     assert _persist_marker_violations(source) == [], (
         "an image route persists gallery records without a balanced marker, so liveness "
         "misreports that request"
@@ -449,34 +439,31 @@ def test_the_persist_marker_check_catches_each_imbalance():
     import inspect
     import importlib
 
-    importlib.import_module(
-        "routes.inference"
-    )  # loads routes.inference_media, home of the image routes
-    source = inspect.getsource(importlib.import_module("routes.inference_media"))
-    detailer_drop = "_inf._diffusion_persist_active -= 2 if detailer is not None else 1"
-    handoff_drop = "        except BaseException:\n            _inf._diffusion_persist_active -= 1\n            raise\n"
-    openai_raise = '    _inf._diffusion_persist_active += 1\n    try:\n        with account_access.media_generation("diffusion"):\n            data ='
+    source = inference_source()
+    detailer_drop = "_diffusion_persist_active -= 2 if detailer is not None else 1"
+    handoff_drop = "        except BaseException:\n            _diffusion_persist_active -= 1\n            raise\n"
+    openai_raise = '    global _diffusion_persist_active\n    _diffusion_persist_active += 1\n    try:\n        with account_access.media_generation("diffusion"):\n            data ='
     assert source.count(detailer_drop) == 1
     assert source.count(handoff_drop) == 1
     assert source.count(openai_raise) == 1
     mutants = {
         "the persist no longer drops the Detailer's hold": source.replace(
-            detailer_drop, "_inf._diffusion_persist_active -= 1"
+            detailer_drop, "_diffusion_persist_active -= 1"
         ),
         "a failed Detailer pass leaks its hold": source.replace(
             handoff_drop, "        except BaseException:\n            raise\n"
         ),
         "the OpenAI route stops publishing": source.replace(
             openai_raise,
-            openai_raise.replace("    _inf._diffusion_persist_active += 1\n", "    pass\n"),
+            openai_raise.replace("    _diffusion_persist_active += 1\n", "    pass\n"),
         ),
         "the OpenAI route never drops its marker": source.replace(
-            "    finally:\n        _inf._diffusion_persist_active -= 1\n\n    return ImageGen",
+            "    finally:\n        _diffusion_persist_active -= 1\n\n    return ImageGen",
             "    finally:\n        pass\n\n    return ImageGen",
         ),
         "a return between the hold and its release": source.replace(
-            "    created_at = _inf.time.time()\n    per_image_seeds",
-            "    if not result:\n        return None\n    created_at = _inf.time.time()\n    per_image_seeds",
+            "    created_at = time.time()\n    per_image_seeds",
+            "    if not result:\n        return None\n    created_at = time.time()\n    per_image_seeds",
         ),
     }
     for why, mutant in mutants.items():

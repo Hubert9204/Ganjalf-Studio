@@ -15,6 +15,7 @@ import pytest
 
 import core.inference.gallery_flags as gallery_flags
 import core.inference.image_gallery as gallery
+from .inference_source import inference_source
 
 PIL = pytest.importorskip("PIL")
 from PIL import Image  # noqa: E402
@@ -591,11 +592,7 @@ def _recipe_keys_written() -> set[str]:
     import ast
     from pathlib import Path
 
-    tree = ast.parse(
-        (Path(__file__).resolve().parents[1] / "routes" / "inference_media.py").read_text(
-            encoding = "utf-8"
-        )
-    )
+    tree = ast.parse(inference_source())
     keys: set[str] = set()
     for fn in ast.walk(tree):
         if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):

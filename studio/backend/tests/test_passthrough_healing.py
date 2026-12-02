@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from .inference_source import inference_source
 
 _BACKEND_DIR = str(Path(__file__).resolve().parent.parent)
 if _BACKEND_DIR not in sys.path:
@@ -2025,9 +2026,7 @@ def test_every_post_decode_reinterpreter_is_handed_the_request_s_own_contract():
         "_extract_response_format(payload)",
         "_sf_response_format",
     )
-    source = (Path(__file__).resolve().parents[1] / "routes/inference.py").read_text(
-        encoding = "utf-8"
-    )
+    source = inference_source()
     tree = ast.parse(source)
     # The MLX name may hold None only where _response_format_beside_tools sets the contract aside.
     sources = [

@@ -34,6 +34,7 @@ from core.inference.chat_template_helpers import (
     sweep_cache,
     model_markup,
 )
+from .inference_source import inference_source
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -3386,9 +3387,7 @@ def test_mistral_tool_calls_closer_is_neutralized():
 
 def test_anthropic_healing_is_gated_on_the_sanitized_catalog():
     """Healing must be gated on the sanitized catalog, or a dropped tool reappears as tool_use."""
-    source = (_REPO_ROOT / "studio" / "backend" / "routes" / "inference.py").read_text(
-        encoding = "utf-8"
-    )
+    source = inference_source()
     assert "heal_gate(auto_heal_tool_calls, openai_tools, tool_choice)" not in source
     packed = " ".join(source.split()).replace("( ", "(")
     gate = 'heal_gate(auto_heal_tool_calls, body.get("tools"), body.get("tool_choice")'
@@ -4393,9 +4392,7 @@ def test_clean_arguments_stay_byte_identical():
 
 def test_safetensors_healing_is_gated_on_the_sanitized_catalog():
     """Healing must gate on the sanitized catalog, or a dropped tool with a clean name gets promoted."""
-    source = (_REPO_ROOT / "studio" / "backend" / "routes" / "inference.py").read_text(
-        encoding = "utf-8"
-    )
+    source = inference_source()
     assert (
         "heal_gate(payload.auto_heal_tool_calls, payload.tools, payload.tool_choice)" not in source
     )
@@ -4579,7 +4576,11 @@ def test_every_sweep_site_receives_the_profile(source_file, needle):
     path = _REPO_ROOT / "studio" / "backend"
     for part in source_file.split("/"):
         path = path / part
-    text = path.read_text(encoding = "utf-8")
+    text = (
+        inference_source()
+        if source_file == "routes/inference.py"
+        else path.read_text(encoding = "utf-8")
+    )
     assert needle in text, needle
 
 
@@ -4622,9 +4623,7 @@ def test_the_vision_path_is_profiled():
 def test_the_nudge_retry_keeps_the_profile():
     """Sweeping the retry with the curated patterns would rewrite the prefix the first attempt
     preserved, so the prefix is no longer byte-identical and the KV cache misses (#7066)."""
-    source = (_REPO_ROOT / "studio" / "backend" / "routes" / "inference.py").read_text(
-        encoding = "utf-8"
-    )
+    source = inference_source()
     assert "def _nudge_retry_messages(" in source
     signature = source.split("def _nudge_retry_messages(", 1)[1].split("):", 1)[0]
     assert "markup" in signature
@@ -5292,9 +5291,7 @@ def test_a_processor_is_profiled_with_its_default_template():
 def test_the_mlx_vlm_healer_catalog_uses_the_processor():
     """A text-only tool request on an MLX VLM still renders via _generate_vlm with the processor's
     template; profiling the nested tokenizer could keep a tool it drops (#7066)."""
-    source = (_REPO_ROOT / "studio" / "backend" / "routes" / "inference.py").read_text(
-        encoding = "utf-8"
-    )
+    source = inference_source()
     assert "_sf_chat_target" in source
     assert "_sf_chat_render_target(" in source
     assert '_sf_model_info.get("processor")' in source
@@ -5303,9 +5300,7 @@ def test_the_mlx_vlm_healer_catalog_uses_the_processor():
 def test_the_native_template_resolution_is_off_the_event_loop():
     """On the first request this reaches AutoTokenizer.from_pretrained, which can touch the
     filesystem and the Hub; on the async path that blocks every concurrent request."""
-    source = (_REPO_ROOT / "studio" / "backend" / "routes" / "inference.py").read_text(
-        encoding = "utf-8"
-    )
+    source = inference_source()
     block = source.split("_sf_healing_tools = (", 1)[1][:700]
     assert "asyncio.to_thread(" in block
 
@@ -5603,9 +5598,7 @@ def test_both_vlm_render_targets_authorize_the_catalog():
 
 
 def test_the_route_authorizes_against_both_render_targets():
-    source = (_REPO_ROOT / "studio" / "backend" / "routes" / "inference.py").read_text(
-        encoding = "utf-8"
-    )
+    source = inference_source()
     assert "_sf_chat_targets" in source
     assert "renderable_tool_catalog_for_targets as _sf_renderable_tools" in source
 

@@ -1,104 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
-"""Diffusion, image, gallery and media routes split out of routes/inference.py.
-
-Loaded by routes.inference (never imported on its own), against whose globals it runs: see
-_load_split_routes there."""
-
-import asyncio
-import base64
-import functools
-import hashlib as _hashlib
-import hmac as _hmac
-import io
-import json
-import re
-import re as _re
-import secrets as _secrets
-from contextlib import ExitStack, contextmanager, nullcontext
-from types import ModuleType
-from typing import Any, Literal, Optional
-
-import httpx
-from auth.authentication import authenticated_via_api_key
-from core.inference.audio_cpp_failures import estimate_resident_gb as audio_cpp_resident_gb
-from core.inference.image_orientation import exif_upright
-from core.inference.mcp_images import flattened_rgb as _mcp_flattened_rgb
-from core.inference.model_ids import public_model_id
-from core.inference.providers import get_base_url
-from fastapi import Depends, HTTPException, Query, Request
-from fastapi.encoders import jsonable_encoder
-from fastapi.responses import JSONResponse, Response
-from hub.dependencies import get_request_hf_token
-from hub.services.models import account_access
-from hub.services.models.account_access import media_link_account, media_link_target
-from hub.utils.hf_tokens import HfTokenArg
-from models.inference import (
-    AudioCatalogModel,
-    AudioCatalogResponse,
-    AudioGalleryFlagsPatch,
-    AudioGalleryItem,
-    AudioGalleryListResponse,
-    AudioInputRecord,
-    AudioInputTranscribeRequest,
-    AudioInputTranscript,
-    AudioVoice,
-    AudioVoiceCreate,
-    AudioVoiceListResponse,
-    AudioVoicePatch,
-    DiffusionDownloadPlanResponse,
-    DiffusionGenerateProgressResponse,
-    DiffusionGenerateRequest,
-    DiffusionGenerateResponse,
-    DiffusionInferenceInfoResponse,
-    DiffusionLoadProgressResponse,
-    DiffusionLoadRequest,
-    DiffusionLoadUnloadedResponse,
-    DiffusionStatusResponse,
-    DiffusionUnloadResponse,
-    GalleryFlagsPatch,
-    GalleryImage,
-    GalleryListResponse,
-    GalleryMoveRequest,
-    GalleryProjectRequest,
-    GalleryProjectResponse,
-    ImageGenerationData,
-    ImageGenerationRequest,
-    ImageGenerationResponse,
-    ImageQueueJob,
-    ImageQueueMoveRequest,
-    ImageQueueResponse,
-    LoraSpec,
-    MaskSegmenterDownloadRequest,
-    MaskSegmentRequest,
-    MediaUnloadOutcome,
-    MediaUnloadRequest,
-    PromptUpsamplerDownloadRequest,
-    PromptUpsamplerPreviewRequest,
-    PromptUpsamplerPreviewResponse,
-    SearchImagesLookupRequest,
-    TranscriptPatch,
-)
-from routes.provider_credentials import provider_config_guard
-from storage import providers_db
-from utils.account_context import run_as
-from utils.api_errors import openai_error_body, problem_headers
-from utils.utils import log_and_http_error
-
-# routes.inference puts itself here before this file runs (see _load_split_routes there): the
-# module whose globals these routes read, so a test that patches routes.inference.X reaches them.
-_inf: ModuleType = globals()["_inf"]
-
-# Bound once: nothing patches or rebinds these on routes.inference.
-_CANCEL_EXECUTOR = _inf._CANCEL_EXECUTOR
-_audio_source_error = _inf._audio_source_error
-_image_generate_in_thread = _inf._image_generate_in_thread
-_refuse_decision_connection = _inf._refuse_decision_connection
-_saved_extra_headers_kwarg = _inf._saved_extra_headers_kwarg
-_v1_url = _inf._v1_url
-router = _inf.router
-studio_router = _inf.studio_router
+# Diffusion, image, gallery and media routes.
+#
+# A part of routes/inference.py, not a module (its folder has no __init__.py on purpose): routes.inference runs this file with its own globals
+# (see _run_part there), so every name used here is defined or imported in routes/inference.py or an
+# earlier part. Never import it. scripts/inference_split/check_names.py checks the names resolve.
 
 # ──────────────────────────────────────────────────────────────────────────
 # Diffusion (local text-to-image). Unsloth-only routes (not mounted under /v1); the backend is
@@ -122,6 +29,7 @@ def _unload_native_video_sharing_the_sd_cpp_tree(policy: str = "off", evicted = 
     the managed sd.cpp tree that model runs from. Under Always that is refused instead."""
     from core.inference import gpu_arbiter
     from core.inference.video import get_video_backend
+
     from core.inference.video_minimax_h3 import H3_GGUF_REPO
 
     video = get_video_backend()
@@ -136,9 +44,7 @@ def _unload_native_video_sharing_the_sd_cpp_tree(policy: str = "off", evicted = 
         slots = gpu_arbiter.resident_slots(gpu_arbiter.VIDEO) or [{"kind": "video", "model": ""}]
         if policy == "always":
             raise gpu_arbiter.refusal_for(slots, "video")
-        _inf.logger.info(
-            "Unloading the native video model: the Images load replaces its sd.cpp build"
-        )
+        logger.info("Unloading the native video model: the Images load replaces its sd.cpp build")
         video.unload()
         gpu_arbiter.release(gpu_arbiter.VIDEO)
         gpu_arbiter.note_evictions(slots, evicted)
@@ -217,7 +123,7 @@ def _mlx_fallback_load_gate(request, gpu_ordinal, multi_model_mode):
         with ExitStack() as stack:
             try:
                 account_access.require_live_account()
-                _inf._guard_diffusion_load_against_training()
+                _guard_diffusion_load_against_training()
                 fit = media_fit_kwargs(DIFFUSION, request, gpu_ordinal, multi_model_mode)
                 stack.enter_context(_diffusion_training_admission())
                 refuse_unless_fits(
@@ -238,11 +144,11 @@ def _mlx_fallback_load_gate(request, gpu_ordinal, multi_model_mode):
                 *(
                     r
                     for r in account_access.media_component_file_references(request)
-                    if r and not _inf.Path(r).is_absolute()
+                    if r and not Path(r).is_absolute()
                 ),
             ):
-                if ref and _inf._repo_is_in_the_hub_cache(ref) is not True:
-                    _inf._note_load_fetched_with_a_request_token(ref, request.hf_token)
+                if ref and _repo_is_in_the_hub_cache(ref) is not True:
+                    _note_load_fetched_with_a_request_token(ref, request.hf_token)
             forget_media_price(DIFFUSION, cancel)
             return start()
 
@@ -327,7 +233,7 @@ async def _route_nvfp4_request(
         request,
         media = media,
         replace_checkpoint = user_initiated,
-        allow_cuda_init = lambda: not _inf._training_is_active(),
+        allow_cuda_init = lambda: not _training_is_active(),
     )
     if (
         route is not None
@@ -431,7 +337,7 @@ def _refuse_mlx_loras(request: DiffusionLoadRequest, fam: Any) -> None:
 
 @studio_router.post("/images/download-plan", response_model = DiffusionDownloadPlanResponse)
 async def diffusion_download_plan(
-    request: DiffusionLoadRequest, current_subject: str = Depends(_inf.get_current_subject)
+    request: DiffusionLoadRequest, current_subject: str = Depends(get_current_subject)
 ):
     """The repos + files this pick needs, so the frontend can stage them through the Hub
     download manager (one mechanism, one panel) instead of the loader downloading inline.
@@ -448,15 +354,15 @@ async def diffusion_download_plan(
             update = {"hf_token": account_access.account_hf_token(request.hf_token)}
         )
     await _refuse_disabled_nvfp4_checkpoint(request)
-    request, _ = await _inf._route_nvfp4_request(request, "image")
+    request, _ = await _route_nvfp4_request(request, "image")
     from core.inference.diffusion import (
         get_diffusion_backend,
-        resolve_model_kind,
         split_local_checkpoint_path,
+        resolve_model_kind,
     )
+    from core.inference.diffusion_local_files import resolve_local_single_file
     from core.inference.diffusion_engine_router import predict_engine
     from core.inference.diffusion_hub_evidence import prefetch_for_pick
-    from core.inference.diffusion_local_files import resolve_local_single_file
     from core.inference.sd_cpp_engine import ENGINE_MLX, ENGINE_SD_CPP
     from utils.native_path_leases import redact_native_paths
 
@@ -503,11 +409,9 @@ async def diffusion_download_plan(
         # Precision is checked BEFORE staging so an unsupported FP8 isn't downloaded then refused, but not
         # while training (an uncached probe initialises CUDA). Ranking also waits until training is idle.
         gpu_ordinal = None
-        training = fam is not None and await asyncio.to_thread(_inf._training_is_active)
+        training = fam is not None and await asyncio.to_thread(_training_is_active)
         if fam is not None:
-            gpu_ordinal = await _inf._selected_gpu_ordinal(
-                request.gpu_ids, allow_ranking = not training
-            )
+            gpu_ordinal = await _selected_gpu_ordinal(request.gpu_ids, allow_ranking = not training)
         # Plan for the engine /images/load will pick: a GGUF on a GPU-less host routes to native
         # sd.cpp, which reads different files. Card-scoped, since the failure records are per card.
         predicted = (
@@ -535,7 +439,7 @@ async def diffusion_download_plan(
             planner = get_mlx_diffusion_backend()
         # The native refusal is value-only (no GPU), so it runs during training too: only the diffusers probe waits.
         if fam is not None and planner is not backend:
-            _inf._assert_native_precision_unset(
+            _assert_native_precision_unset(
                 transformer_quant = request.transformer_quant,
                 text_encoder_quant = request.text_encoder_quant,
             )
@@ -631,22 +535,20 @@ _DIFFUSION_LOAD_CANCELLED = "Diffusion load was cancelled."
 @account_access.gpu_busy_route
 async def load_diffusion_model(
     request: DiffusionLoadRequest,
-    current_subject: str = Depends(_inf.get_current_subject),
+    current_subject: str = Depends(get_current_subject),
     via_api_key: bool = Depends(authenticated_via_api_key),
 ):
     # Status may be the PREVIOUS model; keep this in the route, not the gated body (keyless callers)
-    from core.inference.chat_swap_kv import preparing_load
     from hub.utils.host_paths import (
         raised_inventory_detail,
         redact_host_paths,
         restore_inventory_handles,
     )
+    from core.inference.chat_swap_kv import preparing_load
 
     try:
         with preparing_load("image", request.load_token):
-            loaded = await _inf.load_diffusion_model_gated(
-                request, current_subject, user_initiated = True
-            )
+            loaded = await load_diffusion_model_gated(request, current_subject, user_initiated = True)
         from core.inference.chat_media_swap import remember_image_model
         remember_image_model(request.display_repo_id or request.model_path)
     except HTTPException as exc:
@@ -744,7 +646,7 @@ async def load_diffusion_model_gated(
             update = {"hf_token": account_access.account_hf_token(request.hf_token)}
         )
     await _refuse_disabled_nvfp4_checkpoint(request)
-    request, nvfp4_route = await _inf._route_nvfp4_request(
+    request, nvfp4_route = await _route_nvfp4_request(
         request, "image", user_initiated = user_initiated
     )
     # Tested at ENTRY since begin_load returns early; the write waits, as validation can 400 first
@@ -757,17 +659,17 @@ async def load_diffusion_model_gated(
             *(
                 r
                 for r in account_access.media_component_file_references(request)
-                if r and not _inf.Path(r).is_absolute()
+                if r and not Path(r).is_absolute()
             ),
         )
-        if ref and _inf._repo_is_in_the_hub_cache(ref) is not True
+        if ref and _repo_is_in_the_hub_cache(ref) is not True
     ]
-    from core.inference import media_load_ids
     from core.inference.diffusion import (
         get_diffusion_backend,
-        resolve_model_kind,
         split_local_checkpoint_path,
+        resolve_model_kind,
     )
+    from core.inference.diffusion_local_files import resolve_local_single_file
     from core.inference.diffusion_device import (
         resolve_diffusion_device_target,
         resolve_selected_cuda_ordinal,
@@ -784,21 +686,20 @@ async def load_diffusion_model_gated(
         predict_engine,
         select_and_activate_engine,
     )
-    from core.inference.diffusion_hub_evidence import prefetch_for_pick
-    from core.inference.diffusion_local_files import resolve_local_single_file
     from core.inference.gpu_arbiter import (
-        DIFFUSION,
-        MultiModelAlwaysRefusal,
         acquire_for_request,
-        begin_media_load,
         eviction_sink,
+        MultiModelAlwaysRefusal,
+        begin_media_load,
         guarded_media_begin,
         note_evictions,
         refuse_replacing_media,
-        release,
         require_no_foreign_generations,
+        release,
+        DIFFUSION,
     )
     from core.inference.media_keepwarm import note_load_origin as note_media_load_origin
+    from hub.utils.gguf import extract_quant_token
     from core.inference.sd_cpp_args import forces_cpu_backend
     from core.inference.sd_cpp_backend import (
         managed_sd_cpp_accelerator,
@@ -807,8 +708,10 @@ async def load_diffusion_model_gated(
         selected_card_identity,
     )
     from core.inference.sd_cpp_engine import ENGINE_DIFFUSERS, ENGINE_MLX, ENGINE_SD_CPP
-    from hub.utils.gguf import extract_quant_token
+    from core.inference.diffusion_hub_evidence import prefetch_for_pick
     from utils.native_path_leases import redact_native_paths
+
+    from core.inference import media_load_ids
 
     backend = get_diffusion_backend()
     try:
@@ -859,12 +762,12 @@ async def load_diffusion_model_gated(
         off_torch = await asyncio.to_thread(off_torch_sd_cpp_device)
         # Refuse while training is running: a multi-GB pipeline would compete with the training subprocess for VRAM.
         if off_torch is None:
-            _inf._guard_diffusion_load_against_training()
+            _guard_diffusion_load_against_training()
         # Gate on the device, not the engine name; pure resolve, so it can precede selection.
         device = await asyncio.to_thread(lambda: resolve_diffusion_device_target().device)
         needs_gpu = device != "cpu"
         # Refuse bad picks before eviction or staging; begin_load re-checks only after the arbiter takes GPU
-        gpu_ordinal = await _inf._selected_gpu_ordinal(request.gpu_ids)
+        gpu_ordinal = await _selected_gpu_ordinal(request.gpu_ids)
 
         def _preflight(target):
             # Gated/unreadable-companion refusal, asked of ONE engine (they check different repos).
@@ -938,7 +841,7 @@ async def load_diffusion_model_gated(
             needs_gpu = False
         # Before selection: switching to diffusers would unload the resident off-torch model, then refuse.
         if off_torch is not None and pending_name != ENGINE_SD_CPP:
-            _inf._guard_diffusion_load_against_training()
+            _guard_diffusion_load_against_training()
         # begin_load repeats this check, but only after evicting chat and switching engines.
         if fam is not None and pending_name == ENGINE_DIFFUSERS:
             await asyncio.to_thread(
@@ -968,7 +871,7 @@ async def load_diffusion_model_gated(
             # remove: an explicit FP8 succeeds, quantises nothing, and reports null. Refusing is
             # also what the diffusers path already does on the same CPU-only host, so leaving the
             # two engines disagreeing was the worse of the options.
-            _inf._assert_native_precision_unset(
+            _assert_native_precision_unset(
                 transformer_quant = request.transformer_quant,
                 text_encoder_quant = request.text_encoder_quant,
             )
@@ -1040,7 +943,7 @@ async def load_diffusion_model_gated(
                 gpu_ordinal = gpu_ordinal,
                 # A fallback lands on torch's card: refuse it during training before it unloads anything.
                 before_fallback = (
-                    _inf._guard_diffusion_load_against_training if off_torch is not None else None
+                    _guard_diffusion_load_against_training if off_torch is not None else None
                 ),
                 # Only the opt-in MLX engine reads it (to judge the GGUF quant).
                 gguf_filename = request.gguf_filename,
@@ -1061,7 +964,7 @@ async def load_diffusion_model_gated(
                 _refuse_native_component_files(request)
                 if activated == ENGINE_MLX:
                     _refuse_mlx_loras(request, fam)
-                _inf._assert_native_precision_unset(
+                _assert_native_precision_unset(
                     transformer_quant = request.transformer_quant,
                     text_encoder_quant = request.text_encoder_quant,
                 )
@@ -1086,7 +989,7 @@ async def load_diffusion_model_gated(
             if activated == ENGINE_SD_CPP:
                 needs_gpu = False
             else:
-                _inf._guard_diffusion_load_against_training()
+                _guard_diffusion_load_against_training()
         if device == "cpu" and off_torch is None:
             # Re-settled on what selection activated and installed: a CPU diffusers fallback, or a
             # retained CPU bundle after a failed Vulkan or CUDA install, takes no GPU.
@@ -1110,7 +1013,7 @@ async def load_diffusion_model_gated(
         def _start_engine_load():
             # Recorded here: past the busy guard, arbiter and retirement check, before the worker gets the token.
             for _ref in _media_repos_to_record:
-                _inf._note_load_fetched_with_a_request_token(_ref, request.hf_token)
+                _note_load_fetched_with_a_request_token(_ref, request.hf_token)
             # Past admission: the upsampler serves the model being replaced, and a same-owner swap runs no eviction.
             from core.inference.flux3_prompt_upsampler import stop_for_handover
 
@@ -1263,7 +1166,7 @@ async def load_diffusion_model_gated(
             *account_access.media_adapter_references(request),
             *(r for r in account_access.media_component_file_references(request) if r),
         )
-        _inf.reset_media_load_progress("image")
+        reset_media_load_progress("image")
         status_dict = {
             **status_dict,
             "evicted": [slot["model"] for slot in evicted_slots if slot.get("model")],
@@ -1444,7 +1347,7 @@ _diffusion_persist_active = 0
 
 def generation_in_flight() -> bool:
     """Stays true past marker clearing while gallery records are written; else watchdog cuts a live job"""
-    return _inf._diffusion_persist_active > 0
+    return _diffusion_persist_active > 0
 
 
 _GENERATE_FAILURE_FALLBACK = "Image generation failed."
@@ -1495,14 +1398,12 @@ _stopped_external_image_runs: set = set()
 
 
 def _external_image_run_active() -> bool:
-    return bool(_external_image_runs.get(_inf.current_account_id()))
+    return bool(_external_image_runs.get(current_account_id()))
 
 
 def _stop_external_image_runs() -> bool:
     runs = [
-        task
-        for task in _external_image_runs.get(_inf.current_account_id()) or ()
-        if not task.done()
+        task for task in _external_image_runs.get(current_account_id()) or () if not task.done()
     ]
     for task in runs:
         _stopped_external_image_runs.add(task)
@@ -1624,7 +1525,7 @@ async def _external_image_generation(
     if not base_url:
         raise HTTPException(status_code = 400, detail = "The connection has no base URL.")
     try:
-        base_url = _inf.validate_provider_base_url(base_url)
+        base_url = validate_provider_base_url(base_url)
     except ValueError as exc:
         raise HTTPException(status_code = 400, detail = str(exc)) from None
 
@@ -1642,10 +1543,10 @@ async def _external_image_generation(
             )
         account_access.require_connection_model_allowed(current, external_model)
         api_key = await asyncio.to_thread(
-            _inf.resolve_provider_api_key_or_400,
+            resolve_provider_api_key_or_400,
             provider_id,
             None,
-            allow_saved_key = not _inf._request_has_api_key(request),
+            allow_saved_key = not _request_has_api_key(request),
         )
         latest = await asyncio.to_thread(providers_db.get_provider, provider_id)
         if latest is None or any(
@@ -1656,7 +1557,7 @@ async def _external_image_generation(
                 detail = "Provider changed while the request was starting; retry.",
             )
 
-    client = _inf.ExternalProviderClient(
+    client = ExternalProviderClient(
         provider_type = config["provider_type"],
         base_url = base_url,
         api_key = api_key,
@@ -1667,7 +1568,7 @@ async def _external_image_generation(
     async def _edit() -> list[str]:
         try:
             uploads = await asyncio.to_thread(
-                _inf._external_edit_uploads, [body.init_image, *(body.reference_images or [])]
+                _external_edit_uploads, [body.init_image, *(body.reference_images or [])]
             )
         except ValueError as exc:
             raise HTTPException(status_code = 400, detail = str(exc)) from None
@@ -1675,8 +1576,8 @@ async def _external_image_generation(
             prompt = body.prompt, model = external_model, n = body.batch_size, images = uploads
         )
 
-    owner = _inf.current_account_id()
-    generation_started = _inf.time.perf_counter()
+    owner = current_account_id()
+    generation_started = time.perf_counter()
     # Source normalization runs inside the tracked task, so a Stop during it cancels the edit.
     task = asyncio.create_task(
         _edit()
@@ -1717,15 +1618,15 @@ async def _external_image_generation(
                 502,
                 "Could not reach the image endpoint.",
                 event = "external_images.transport_error",
-                log = _inf.logger,
+                log = logger,
             ) from exc
         except Exception as exc:
             raise HTTPException(
                 status_code = 502, detail = "The image endpoint did not return a usable image."
             ) from exc
 
-        generation_seconds = _inf.time.perf_counter() - generation_started
-        created_at = _inf.time.time()
+        generation_seconds = time.perf_counter() - generation_started
+        created_at = time.time()
 
         def _persist() -> list[dict]:
             return list(
@@ -1765,7 +1666,7 @@ async def _external_image_generation(
         try:
             records = await asyncio.to_thread(_persist)
         except Exception as exc:
-            _inf.logger.error("diffusion.persist_failed: %s", exc)
+            logger.error("diffusion.persist_failed: %s", exc)
             raise HTTPException(status_code = 500, detail = "Failed to save the generated image.")
         return DiffusionGenerateResponse(images = [GalleryImage(**r) for r in records])
     finally:
@@ -1792,7 +1693,7 @@ async def _enhance_generate_prompts(
         status = await asyncio.to_thread(backend.status)
         family = status.get("family") if status.get("loaded") else None
     except Exception as exc:  # noqa: BLE001 -- no status, no upsampling
-        _inf.logger.debug("flux3.prompt_upsampler: status probe failed: %s", exc)
+        logger.debug("flux3.prompt_upsampler: status probe failed: %s", exc)
         status, family = {}, None
     if probe is not None and status:
         probe["status"] = status
@@ -1838,15 +1739,15 @@ async def _enhance_generate_prompts(
 async def generate_diffusion_image(
     request: DiffusionGenerateRequest,
     http_request: Request,
-    current_subject: str = Depends(_inf.get_current_subject),
+    current_subject: str = Depends(get_current_subject),
 ):
     if request.provider_id:
-        return await _inf._external_image_generation(request, http_request)
+        return await _external_image_generation(request, http_request)
     # A run admitted mid-switch renders the old model with the new pick's settings, or is cancelled by the swap.
     # A load that already published its pipeline only finishes its tail (encoder pins): wait that out instead.
     if await asyncio.to_thread(_image_load_in_flight):
-        stops_before = _inf._direct_stops
-        waited = await _wait_image_load_tail(lambda: _inf._direct_stops != stops_before)
+        stops_before = _direct_stops
+        waited = await _wait_image_load_tail(lambda: _direct_stops != stops_before)
         if waited is None:
             # Stop while waiting: this run never reached the engine, so cancel_generate could not end it.
             from core.inference.diffusion_families import DIFFUSION_CANCELLED_MSG
@@ -1857,27 +1758,28 @@ async def generate_diffusion_image(
                 detail = IMAGE_LOAD_IN_FLIGHT_MSG,
                 headers = problem_headers("loading", kind = "image"),
             )
-    _inf._direct_image_runs += 1
+    global _direct_image_runs, _direct_image_last_end
+    _direct_image_runs += 1
     headers = http_request.headers if http_request is not None else {}
     more = headers.get("x-unsloth-more-runs") == "1"
     sequence = headers.get("x-unsloth-run-sequence") or ""
     # This run is the continuation its sequence was holding the queue for.
-    _inf._direct_sequences.pop(sequence, None)
-    stops = _inf._direct_stops
+    _direct_sequences.pop(sequence, None)
+    stops = _direct_stops
     finished = False
     try:
         if request.xy is not None:
             response = await _generate_xy_grid(request)
         else:
-            response = await _inf._generate_diffusion_image_core(request)
+            response = await _generate_diffusion_image_core(request)
         finished = True
         return response
     finally:
-        _inf._direct_image_runs -= 1
-        _inf._direct_image_last_end = _inf.time.monotonic()
+        _direct_image_runs -= 1
+        _direct_image_last_end = time.monotonic()
         # A stopped or failed run ends the sequence: the page sends no more.
-        if more and finished and stops == _inf._direct_stops:
-            _inf._direct_sequences[sequence] = _inf._direct_image_last_end + _DIRECT_SEQUENCE_HOLD_S
+        if more and finished and stops == _direct_stops:
+            _direct_sequences[sequence] = _direct_image_last_end + _DIRECT_SEQUENCE_HOLD_S
 
 
 # Running grids by account: a Stop between cells or before a queued cell finds no denoise to land on.
@@ -1885,8 +1787,8 @@ _xy_grid_stops: list[tuple[Optional[str], Any]] = []
 
 
 def _stop_xy_grids() -> bool:
-    account = _inf.current_account_id()
-    tickets = [ticket for owner, ticket in _inf._xy_grid_stops if owner == account]
+    account = current_account_id()
+    tickets = [ticket for owner, ticket in _xy_grid_stops if owner == account]
     for ticket in tickets:
         ticket.stop()
     return bool(tickets)
@@ -1924,12 +1826,13 @@ async def _generate_xy_grid(request: DiffusionGenerateRequest) -> DiffusionGener
         )
     records: list[Optional[GalleryImage]] = [None] * len(plan.cells)
     pictures: list[Any] = [None] * len(plan.cells)
+    global _diffusion_persist_active
     # Progress stays active between cells and through the grid save, so a reload does not settle the run early.
     ticket = GenerationTicket()
-    stop = (_inf.current_account_id(), ticket)
-    _inf._diffusion_persist_active += 1
+    stop = (current_account_id(), ticket)
+    _diffusion_persist_active += 1
     try:
-        _inf._xy_grid_stops.append(stop)
+        _xy_grid_stops.append(stop)
         with render_fence():
             for index in plan.order:
                 if ticket.cancelled():
@@ -1937,14 +1840,14 @@ async def _generate_xy_grid(request: DiffusionGenerateRequest) -> DiffusionGener
                 captured: list[Any] = []
                 # The engine binds each cell's cancel to the ticket before it waits for the slot.
                 with generation_ticket(ticket):
-                    result = await _inf._generate_diffusion_image_run(
+                    result = await _generate_diffusion_image_run(
                         plan.cells[index].request, captured = captured
                     )
                 records[index] = result.images[0]
                 # LANCZOS on a large render would block the event loop.
                 pictures[index] = await asyncio.to_thread(diffusion_xy.fit_cell, captured[0], plan)
         # No await between these two: a Stop after the last cell ends the grid, one after this is not acknowledged.
-        _inf._xy_grid_stops.remove(stop)
+        _xy_grid_stops.remove(stop)
         if ticket.cancelled():
             raise HTTPException(status_code = 409, detail = DIFFUSION_CANCELLED_MSG)
         first = records[0]
@@ -1965,22 +1868,22 @@ async def _generate_xy_grid(request: DiffusionGenerateRequest) -> DiffusionGener
                     "cell_width": first.width,
                     "cell_height": first.height,
                 },
-                created_at = _inf.time.time(),
+                created_at = time.time(),
             )
             return image_gallery.save(grid, meta)
 
         try:
             grid_record = await asyncio.to_thread(_save_grid)
         except Exception as exc:
-            _inf.logger.error("diffusion.xy_grid_failed: %s", exc, exc_info = True)
+            logger.error("diffusion.xy_grid_failed: %s", exc, exc_info = True)
             raise HTTPException(
                 status_code = 500,
                 detail = "The grid cells are in the gallery, but the grid image could not be saved.",
             )
     finally:
-        if stop in _inf._xy_grid_stops:
-            _inf._xy_grid_stops.remove(stop)
-        _inf._diffusion_persist_active -= 1
+        if stop in _xy_grid_stops:
+            _xy_grid_stops.remove(stop)
+        _diffusion_persist_active -= 1
     return DiffusionGenerateResponse(images = records, grid = GalleryImage(**grid_record))
 
 
@@ -1993,7 +1896,7 @@ async def _generate_diffusion_image_core(
     # From before the run releases the mask segmenter until it ends: a Find cannot reload SAM 3 in the gap before the
     # render takes the engine's generation slot.
     with render_fence():
-        return await _inf._generate_diffusion_image_run(request, pinned_load = pinned_load)
+        return await _generate_diffusion_image_run(request, pinned_load = pinned_load)
 
 
 async def _generate_diffusion_image_run(
@@ -2002,8 +1905,8 @@ async def _generate_diffusion_image_run(
     pinned_load = None,
 ) -> DiffusionGenerateResponse:
     from core.inference import image_gallery
-    from core.inference.diffusion_conditioning import LocalizedEdit, omitted_txt2img_size
     from core.inference.diffusion_engine_router import get_active_diffusion_engine
+    from core.inference.diffusion_hires import record_fields as hires_record_fields
     from core.inference.diffusion_families import (
         DIFFUSION_CANCELLED_MSG,
         DIFFUSION_NOT_LOADED_MSG,
@@ -2011,14 +1914,15 @@ async def _generate_diffusion_image_run(
         load_identity,
         load_lora_signature,
     )
-    from core.inference.diffusion_hires import record_fields as hires_record_fields
-    from core.inference.diffusion_lora import LoraReloadRequiredError
+
+    from core.inference.diffusion_conditioning import LocalizedEdit, omitted_txt2img_size
     from core.inference.diffusion_memory import (
         IMAGE_REFUSAL_HEADER,
         IMAGE_REFUSAL_MEMORY_ESTIMATE,
         ImageActivationShortfallError,
         unified_memory_refusal_code,
     )
+    from core.inference.diffusion_lora import LoraReloadRequiredError
     from core.inference.mlx_diffusion_routing import FallbackLoadRefusedError
 
     backend = get_active_diffusion_engine()
@@ -2045,7 +1949,7 @@ async def _generate_diffusion_image_run(
         else None
     )
     submitted = request
-    generation_started = _inf.time.perf_counter()
+    generation_started = time.perf_counter()
     # FLUX.3 prompt upsampling runs ahead of the run, so the sidecar can leave the VRAM before the DiT denoises.
     # reuse the enhance step's status read (no second read)
     probe: dict = {}
@@ -2055,7 +1959,7 @@ async def _generate_diffusion_image_run(
         # not wait it out.
         _cancel_upsampler_warm_start()
     # As the upsampler leaves before the DiT denoises, so does the mask segmenter (Find's SAM 3 on its keep-alive).
-    await asyncio.to_thread(_inf._release_mask_segmenter_for_render)
+    await asyncio.to_thread(_release_mask_segmenter_for_render)
     result = None
     for attempt in range(2):
         request = submitted
@@ -2096,7 +2000,7 @@ async def _generate_diffusion_image_run(
                 try:
                     status = await asyncio.to_thread(backend.status)
                 except Exception as exc:  # noqa: BLE001 -- no status, no load adapters: the engine's default stands
-                    _inf.logger.debug(
+                    logger.debug(
                         "images.generate: status read for the omitted loras failed: %s", exc
                     )
         if request.loras is None and status is not None:
@@ -2126,7 +2030,7 @@ async def _generate_diffusion_image_run(
                 try:
                     status = await asyncio.to_thread(backend.status)
                 except Exception as exc:  # noqa: BLE001 -- no status, no family size: the schema's stands
-                    _inf.logger.debug(
+                    logger.debug(
                         "images.generate: status read for the omitted size failed: %s", exc
                     )
             size = (
@@ -2147,7 +2051,7 @@ async def _generate_diffusion_image_run(
         if pinned_load is not None:
             expected_load = pinned_load
         # Ahead of the run: milestones key off the previous poll, so a resumed range logs nothing.
-        _inf.reset_media_generation_progress("image")
+        reset_media_generation_progress("image")
         try:
             with account_access.media_generation("diffusion"):
                 result = await _image_generate_in_thread(
@@ -2242,15 +2146,16 @@ async def _generate_diffusion_image_run(
                     detail = msg,
                     headers = {IMAGE_REFUSAL_HEADER: refusal},
                 )
-            _inf.logger.error("diffusion.generate_failed: %s", exc, exc_info = True)
+            logger.error("diffusion.generate_failed: %s", exc, exc_info = True)
             raise HTTPException(status_code = 500, detail = _generate_failure_detail(msg))
         except Exception as exc:
-            _inf.logger.error("diffusion.generate_failed: %s", exc, exc_info = True)
+            logger.error("diffusion.generate_failed: %s", exc, exc_info = True)
             raise HTTPException(status_code = 500, detail = _generate_failure_detail(str(exc)))
 
+    global _diffusion_persist_active
     if detailer is not None:
         # The render's active marker is down: hold "active" through the persist so recovery never sees it finished.
-        _inf._diffusion_persist_active += 1
+        _diffusion_persist_active += 1
         try:
             with account_access.media_generation("diffusion"):
                 # Crop inpaints wait on the render slot too, so use the same pool.
@@ -2258,15 +2163,15 @@ async def _generate_diffusion_image_run(
                     _run_detailer, backend, request, result, enhancement, detailer
                 )
         except BaseException:
-            _inf._diffusion_persist_active -= 1
+            _diffusion_persist_active -= 1
             raise
 
-    generation_seconds = _inf.time.perf_counter() - generation_started
+    generation_seconds = time.perf_counter() - generation_started
     # After the Detailer, so an X/Y cell is the picture the gallery keeps.
     if captured is not None:
         captured.extend(result["images"])
     # Persist each image with its full recipe. BOTH engines batch with a distinct seed per image, returned in ``seeds``, so each is individually reproducible.
-    created_at = _inf.time.time()
+    created_at = time.time()
     per_image_seeds = result.get("seeds")
     # A prompts/seeds LIST drives the image count and each image's own seed, so persist those as single-image recipes keyed on that seed.
     list_driven = bool(request.prompts or request.seeds)
@@ -2393,15 +2298,15 @@ async def _generate_diffusion_image_run(
         return list(image_gallery.save_many(items))
 
     # Hold generate-progress "active" across the persist so a reload mount probe cannot refresh the gallery before these records exist.
-    _inf._diffusion_persist_active += 1
+    _diffusion_persist_active += 1
     try:
         with account_access.media_generation("diffusion"):
             records = await asyncio.to_thread(_persist)
     except Exception as exc:
-        _inf.logger.error("diffusion.persist_failed: %s", exc)
+        logger.error("diffusion.persist_failed: %s", exc)
         raise HTTPException(status_code = 500, detail = "Failed to save the generated image.")
     finally:
-        _inf._diffusion_persist_active -= 2 if detailer is not None else 1
+        _diffusion_persist_active -= 2 if detailer is not None else 1
 
     return DiffusionGenerateResponse(images = [GalleryImage(**r) for r in records])
 
@@ -2411,10 +2316,11 @@ async def list_gallery_images(
     limit: int = 50,
     offset: int = 0,
     archived: bool = False,
-    current_subject: str = Depends(_inf.get_current_subject),
+    current_subject: str = Depends(get_current_subject),
 ):
-    from core.inference import image_gallery
     from pydantic import ValidationError
+
+    from core.inference import image_gallery
 
     limit = max(1, min(limit, 200))
     offset = max(0, offset)
@@ -2444,7 +2350,7 @@ async def list_gallery_images(
 async def get_gallery_image_file(
     image_id: str,
     thumb: Optional[int] = None,
-    current_subject: str = Depends(_inf.get_current_subject),
+    current_subject: str = Depends(get_current_subject),
 ):
     """Serve the original PNG or a WebP thumbnail when ``thumb`` is set."""
     from core.inference import image_gallery
@@ -2460,7 +2366,7 @@ async def get_gallery_image_file(
         try:
             data = await asyncio.to_thread(image_gallery.thumbnail, path, size)
         except Exception as exc:  # noqa: BLE001 -- fall back to the PNG
-            _inf.logger.warning("Gallery thumbnail failed for %s: %s", image_id, exc)
+            logger.warning("Gallery thumbnail failed for %s: %s", image_id, exc)
         else:
             return Response(content = data, media_type = "image/webp", headers = headers)
     data = await asyncio.to_thread(path.read_bytes)
@@ -2469,7 +2375,7 @@ async def get_gallery_image_file(
 
 @studio_router.post("/search-images/lookup")
 async def lookup_search_images(
-    payload: SearchImagesLookupRequest, current_subject: str = Depends(_inf.get_current_subject)
+    payload: SearchImagesLookupRequest, current_subject: str = Depends(get_current_subject)
 ):
     # Illustrates a finished answer whose model never asked; same lookup as the tool.
     from core.inference import search_images
@@ -2484,7 +2390,7 @@ async def lookup_search_images(
 
 @studio_router.get("/search-images/{image_id}")
 async def get_search_image_thumbnail(
-    image_id: str, current_subject: str = Depends(_inf.get_current_subject)
+    image_id: str, current_subject: str = Depends(get_current_subject)
 ):
     # Id-only on purpose: no URL parameter, so this cannot become a generic image proxy.
     from core.inference import search_images
@@ -2510,7 +2416,7 @@ async def get_search_image_thumbnail(
 async def move_gallery_image(
     image_id: str,
     body: GalleryMoveRequest,
-    current_subject: str = Depends(_inf.get_current_subject),
+    current_subject: str = Depends(get_current_subject),
 ):
     """Move one image to just after ``after_id``. Dropping among pins pins it, elsewhere unpins it."""
     from core.inference import image_gallery
@@ -2521,7 +2427,7 @@ async def move_gallery_image(
         # The neighbour left the shelf; the client resyncs.
         raise HTTPException(status_code = 409, detail = "The gallery changed; try the move again.")
     except OSError as exc:
-        _inf.logger.warning("image_gallery.move_failed: %s", exc)
+        logger.warning("image_gallery.move_failed: %s", exc)
         raise HTTPException(status_code = 500, detail = "Could not save the new order.")
     if record is None:
         raise HTTPException(status_code = 404, detail = "Image not found.")
@@ -2532,7 +2438,7 @@ async def move_gallery_image(
 async def add_gallery_image_to_project(
     image_id: str,
     body: GalleryProjectRequest,
-    current_subject: str = Depends(_inf.get_current_subject),
+    current_subject: str = Depends(get_current_subject),
 ):
     """Copy one image into a chat project's folder."""
     from core.inference import image_gallery
@@ -2546,7 +2452,7 @@ async def add_gallery_image_to_project(
     except ProjectNotFound:
         raise HTTPException(status_code = 404, detail = "Project not found.")
     except OSError as exc:
-        _inf.logger.warning("image_gallery.add_to_project_failed: %s", exc)
+        logger.warning("image_gallery.add_to_project_failed: %s", exc)
         raise HTTPException(status_code = 500, detail = "Could not copy the image into the project.")
     return GalleryProjectResponse(**result)
 
@@ -2555,7 +2461,7 @@ async def add_gallery_image_to_project(
 async def update_gallery_image_flags(
     image_id: str,
     patch: GalleryFlagsPatch,
-    current_subject: str = Depends(_inf.get_current_subject),
+    current_subject: str = Depends(get_current_subject),
 ):
     """Pin/unpin or archive/restore one image. Omitted fields are left alone."""
     from core.inference import image_gallery
@@ -2566,7 +2472,7 @@ async def update_gallery_image_flags(
         )
     except OSError as exc:
         # The client applied this optimistically, so a silent miss would undo on reload.
-        _inf.logger.warning("image_gallery.set_flags_failed: %s", exc)
+        logger.warning("image_gallery.set_flags_failed: %s", exc)
         raise HTTPException(status_code = 500, detail = "Could not save the change to this image.")
     if record is None:
         raise HTTPException(status_code = 404, detail = "Image not found.")
@@ -2574,9 +2480,7 @@ async def update_gallery_image_flags(
 
 
 @studio_router.delete("/images/gallery/{image_id}")
-async def delete_gallery_image(
-    image_id: str, current_subject: str = Depends(_inf.get_current_subject)
-):
+async def delete_gallery_image(image_id: str, current_subject: str = Depends(get_current_subject)):
     from core.inference import image_gallery
 
     deleted = await asyncio.to_thread(image_gallery.delete, image_id)
@@ -2586,7 +2490,7 @@ async def delete_gallery_image(
 
 
 @studio_router.delete("/images/gallery")
-async def clear_gallery_images(current_subject: str = Depends(_inf.get_current_subject)):
+async def clear_gallery_images(current_subject: str = Depends(get_current_subject)):
     from core.inference import image_gallery
     from core.inference.gallery_flags import FlagsUnavailable
 
@@ -2594,7 +2498,7 @@ async def clear_gallery_images(current_subject: str = Depends(_inf.get_current_s
         removed = await asyncio.to_thread(image_gallery.clear)
     except FlagsUnavailable as exc:
         # Refuse rather than delete the archive we cannot prove is archived.
-        _inf.logger.warning("image_gallery.clear_blocked: %s", exc)
+        logger.warning("image_gallery.clear_blocked: %s", exc)
         raise HTTPException(
             status_code = 503,
             detail = "Could not read the gallery's pin/archive data, so clearing was stopped to "
@@ -2611,10 +2515,11 @@ async def list_gallery_audio(
     before_id: Optional[str] = None,
     before_pin: Optional[float] = None,
     archived: bool = False,
-    current_subject: str = Depends(_inf.get_current_subject),
+    current_subject: str = Depends(get_current_subject),
 ):
-    from core.inference import audio_gallery
     from pydantic import ValidationError
+
+    from core.inference import audio_gallery
 
     limit = max(1, min(limit, 200))
     offset = max(0, offset)
@@ -2659,7 +2564,7 @@ async def list_gallery_audio(
 
 @router.get("/audio/gallery/{audio_id}/file")
 async def get_gallery_audio_file(
-    audio_id: str, current_subject: str = Depends(_inf.get_current_subject)
+    audio_id: str, current_subject: str = Depends(get_current_subject)
 ):
     from core.inference import audio_gallery
 
@@ -2681,7 +2586,7 @@ async def get_gallery_audio_file(
 async def get_gallery_audio_signed_url(
     audio_id: str,
     request: Request,
-    current_subject: str = Depends(_inf.get_current_subject),
+    current_subject: str = Depends(get_current_subject),
 ):
     """A key-free link to one clip (bearer-gated to mint, HMAC to use), on the mount called."""
     from auth.authentication import request_admitted_without_credential
@@ -2726,7 +2631,7 @@ async def get_gallery_audio_file_signed(audio_id: str, token: str = Query(...)):
 
 @studio_router.get("/audio/gallery/{audio_id}/source/file")
 async def get_gallery_audio_source_file(
-    audio_id: str, current_subject: str = Depends(_inf.get_current_subject)
+    audio_id: str, current_subject: str = Depends(get_current_subject)
 ):
     """The upload a conversion clip converted, when it kept a copy."""
     from core.inference import audio_gallery
@@ -2747,7 +2652,7 @@ async def get_gallery_audio_source_file(
 async def update_gallery_audio_flags(
     audio_id: str,
     patch: AudioGalleryFlagsPatch,
-    current_subject: str = Depends(_inf.get_current_subject),
+    current_subject: str = Depends(get_current_subject),
 ):
     from core.inference import audio_gallery
 
@@ -2756,7 +2661,7 @@ async def update_gallery_audio_flags(
             audio_gallery.set_flags, audio_id, pinned = patch.pinned, archived = patch.archived
         )
     except OSError as exc:
-        _inf.logger.warning("audio_gallery.set_flags_failed: %s", exc)
+        logger.warning("audio_gallery.set_flags_failed: %s", exc)
         raise HTTPException(status_code = 500, detail = "Could not save the change to this clip.")
     if record is None:
         raise HTTPException(status_code = 404, detail = "Audio not found.")
@@ -2767,7 +2672,7 @@ async def update_gallery_audio_flags(
 async def move_gallery_audio(
     audio_id: str,
     body: GalleryMoveRequest,
-    current_subject: str = Depends(_inf.get_current_subject),
+    current_subject: str = Depends(get_current_subject),
 ):
     """Move one clip to just after ``after_id``. Dropping among pins pins it, elsewhere unpins it."""
     from core.inference import audio_gallery
@@ -2778,7 +2683,7 @@ async def move_gallery_audio(
         # The neighbour left history; the client resyncs.
         raise HTTPException(status_code = 409, detail = "The gallery changed; try the move again.")
     except OSError as exc:
-        _inf.logger.warning("audio_gallery.move_failed: %s", exc)
+        logger.warning("audio_gallery.move_failed: %s", exc)
         raise HTTPException(status_code = 500, detail = "Could not save the new order.")
     if record is None:
         raise HTTPException(status_code = 404, detail = "Audio not found.")
@@ -2789,7 +2694,7 @@ async def move_gallery_audio(
 async def add_gallery_audio_to_project(
     audio_id: str,
     body: GalleryProjectRequest,
-    current_subject: str = Depends(_inf.get_current_subject),
+    current_subject: str = Depends(get_current_subject),
 ):
     """Copy one clip into a chat project's folder."""
     from core.inference import audio_gallery
@@ -2803,15 +2708,13 @@ async def add_gallery_audio_to_project(
     except ProjectNotFound:
         raise HTTPException(status_code = 404, detail = "Project not found.")
     except OSError as exc:
-        _inf.logger.warning("audio_gallery.add_to_project_failed: %s", exc)
+        logger.warning("audio_gallery.add_to_project_failed: %s", exc)
         raise HTTPException(status_code = 500, detail = "Could not copy the clip into the project.")
     return GalleryProjectResponse(**result)
 
 
 @studio_router.delete("/audio/gallery/{audio_id}")
-async def delete_gallery_audio(
-    audio_id: str, current_subject: str = Depends(_inf.get_current_subject)
-):
+async def delete_gallery_audio(audio_id: str, current_subject: str = Depends(get_current_subject)):
     from core.inference import audio_gallery
 
     deleted = await asyncio.to_thread(audio_gallery.delete, audio_id)
@@ -2822,7 +2725,7 @@ async def delete_gallery_audio(
 
 @studio_router.delete("/audio/gallery/group/{group_id}")
 async def delete_gallery_audio_group(
-    group_id: str, current_subject: str = Depends(_inf.get_current_subject)
+    group_id: str, current_subject: str = Depends(get_current_subject)
 ):
     """A run's clips in one call, so the page drops them together instead of stem by stem."""
     from core.inference import audio_gallery
@@ -2831,7 +2734,7 @@ async def delete_gallery_audio_group(
     try:
         removed = await asyncio.to_thread(audio_gallery.delete_group, group_id)
     except FlagsUnavailable as exc:
-        _inf.logger.warning("audio_gallery.delete_group_blocked: %s", exc)
+        logger.warning("audio_gallery.delete_group_blocked: %s", exc)
         raise HTTPException(
             status_code = 503,
             detail = "Could not read the gallery's archive data, so deleting was stopped to "
@@ -2845,7 +2748,7 @@ async def delete_gallery_audio_group(
 @studio_router.delete("/audio/gallery")
 async def clear_gallery_audio(
     workflow: Optional[Literal["speak", "clone", "edit", "convert", "music", "separate"]] = None,
-    current_subject: str = Depends(_inf.get_current_subject),
+    current_subject: str = Depends(get_current_subject),
 ):
     from core.inference import audio_gallery
     from core.inference.gallery_flags import FlagsUnavailable
@@ -2853,7 +2756,7 @@ async def clear_gallery_audio(
     try:
         removed = await asyncio.to_thread(audio_gallery.clear, workflow = workflow)
     except FlagsUnavailable as exc:
-        _inf.logger.warning("audio_gallery.clear_blocked: %s", exc)
+        logger.warning("audio_gallery.clear_blocked: %s", exc)
         raise HTTPException(
             status_code = 503,
             detail = "Could not read the gallery's archive data, so clearing was stopped to "
@@ -2867,7 +2770,7 @@ async def upload_audio_input(
     request: Request,
     response: Response,
     name: str = Query("audio", max_length = 255),
-    current_subject: str = Depends(_inf.get_current_subject),
+    current_subject: str = Depends(get_current_subject),
 ):
     """Store a raw audio body (any container), decoded once to WAV; a re-upload of the same audio
     returns the existing record with 200."""
@@ -2891,9 +2794,7 @@ async def upload_audio_input(
 
 
 @router.get("/audio/inputs/{input_id}/file")
-async def get_audio_input_file(
-    input_id: str, current_subject: str = Depends(_inf.get_current_subject)
-):
+async def get_audio_input_file(input_id: str, current_subject: str = Depends(get_current_subject)):
     from core.inference import audio_inputs
     from fastapi.responses import FileResponse
 
@@ -2906,9 +2807,7 @@ async def get_audio_input_file(
 
 
 @router.delete("/audio/inputs/{input_id}")
-async def delete_audio_input(
-    input_id: str, current_subject: str = Depends(_inf.get_current_subject)
-):
+async def delete_audio_input(input_id: str, current_subject: str = Depends(get_current_subject)):
     from core.inference import audio_inputs
     if not await asyncio.to_thread(audio_inputs.delete, input_id):
         raise HTTPException(status_code = 404, detail = "Audio not found.")
@@ -2922,7 +2821,7 @@ async def transcribe_audio_input(
     request: Request,
     clip_id: Optional[str] = Query(None, max_length = 128),
     voice_id: Optional[str] = Query(None, max_length = 128),
-    current_subject: str = Depends(_inf.get_current_subject),
+    current_subject: str = Depends(get_current_subject),
 ):
     """What is said in an input (or, with the path id ``source``, a history clip or saved voice),
     over the first 30 s a clone uses. Saves nothing to the transcript history."""
@@ -2949,7 +2848,7 @@ async def transcribe_audio_input(
         raw = await asyncio.to_thread(_prepare)
     except audio_inputs.AudioInputError as exc:
         raise _audio_source_error(exc) from None
-    result = await _inf._transcribe_audio_result(
+    result = await _transcribe_audio_result(
         raw,
         body.model,
         body.language,
@@ -2967,7 +2866,7 @@ async def transcribe_audio_input(
 
 
 @studio_router.get("/audio/catalog", response_model = AudioCatalogResponse)
-async def audio_catalog(current_subject: str = Depends(_inf.get_current_subject)):
+async def audio_catalog(current_subject: str = Depends(get_current_subject)):
     """The audio.cpp models Unsloth Studio can offer, filtered to what this account may see."""
     from core.inference.audio_cpp_catalog import audio_catalog_payload
 
@@ -2978,7 +2877,7 @@ async def audio_catalog(current_subject: str = Depends(_inf.get_current_subject)
             account_access.filter_model_rows, [m.model_dump() for m in payload.models]
         )
     except Exception:  # noqa: BLE001 - no exception text reaches the client
-        _inf.logger.debug("audio.cpp catalog failed", exc_info = True)
+        logger.debug("audio.cpp catalog failed", exc_info = True)
         raise HTTPException(
             status_code = 503,
             detail = "Unsloth Studio could not list audio models right now.",
@@ -3008,7 +2907,7 @@ async def audio_catalog(current_subject: str = Depends(_inf.get_current_subject)
 
 
 @studio_router.get("/media/catalog")
-async def media_catalog(current_subject: str = Depends(_inf.get_current_subject)):
+async def media_catalog(current_subject: str = Depends(get_current_subject)):
     """The image and video models Unsloth Studio can offer, filtered to what this account may see."""
     from core.inference.diffusion_device import resolve_diffusion_device_target
     from core.inference.media_catalog import MediaCatalogResponse, media_catalog_payload
@@ -3026,7 +2925,7 @@ async def media_catalog(current_subject: str = Depends(_inf.get_current_subject)
             account_access.filter_model_rows, [m.model_dump() for m in payload.models]
         )
     except Exception:  # noqa: BLE001 - no exception text reaches the client
-        _inf.logger.debug("media catalog failed", exc_info = True)
+        logger.debug("media catalog failed", exc_info = True)
         raise HTTPException(
             status_code = 503,
             detail = "Unsloth Studio could not list image and video models right now.",
@@ -3035,9 +2934,7 @@ async def media_catalog(current_subject: str = Depends(_inf.get_current_subject)
 
 
 @router.get("/audio/voices", response_model = AudioVoiceListResponse)
-async def list_audio_voices(
-    request: Request, current_subject: str = Depends(_inf.get_current_subject)
-):
+async def list_audio_voices(request: Request, current_subject: str = Depends(get_current_subject)):
     from core.inference import audio_voices
     voices = await asyncio.to_thread(audio_voices.list_voices)
     return AudioVoiceListResponse(
@@ -3049,7 +2946,7 @@ async def list_audio_voices(
 async def create_audio_voice(
     body: AudioVoiceCreate,
     request: Request,
-    current_subject: str = Depends(_inf.get_current_subject),
+    current_subject: str = Depends(get_current_subject),
 ):
     from core.inference import audio_inputs, audio_voices
 
@@ -3072,7 +2969,7 @@ async def update_audio_voice(
     voice_id: str,
     body: AudioVoicePatch,
     request: Request,
-    current_subject: str = Depends(_inf.get_current_subject),
+    current_subject: str = Depends(get_current_subject),
 ):
     from core.inference import audio_inputs, audio_voices
 
@@ -3088,9 +2985,7 @@ async def update_audio_voice(
 
 
 @router.delete("/audio/voices/{voice_id}")
-async def delete_audio_voice(
-    voice_id: str, current_subject: str = Depends(_inf.get_current_subject)
-):
+async def delete_audio_voice(voice_id: str, current_subject: str = Depends(get_current_subject)):
     from core.inference import audio_voices
     if not await asyncio.to_thread(audio_voices.delete, voice_id):
         raise HTTPException(status_code = 404, detail = "Voice not found.")
@@ -3098,9 +2993,7 @@ async def delete_audio_voice(
 
 
 @router.get("/audio/voices/{voice_id}/file")
-async def get_audio_voice_file(
-    voice_id: str, current_subject: str = Depends(_inf.get_current_subject)
-):
+async def get_audio_voice_file(voice_id: str, current_subject: str = Depends(get_current_subject)):
     from core.inference import audio_voices
     from fastapi.responses import FileResponse
 
@@ -3117,7 +3010,7 @@ async def list_gallery_transcripts(
     limit: int = Query(50, ge = 1, le = 200),
     before: Optional[str] = Query(None, max_length = 100),
     archived: bool = False,
-    current_subject: str = Depends(_inf.get_current_subject),
+    current_subject: str = Depends(get_current_subject),
 ):
     from core.inference import transcript_gallery
     return await asyncio.to_thread(transcript_gallery.list_transcripts, limit, before, archived)
@@ -3125,7 +3018,7 @@ async def list_gallery_transcripts(
 
 @studio_router.get("/audio/transcripts/{transcript_id}")
 async def get_gallery_transcript(
-    transcript_id: str, current_subject: str = Depends(_inf.get_current_subject)
+    transcript_id: str, current_subject: str = Depends(get_current_subject)
 ):
     """One transcript in full: its segments, words and speakers included."""
     from core.inference import transcript_gallery
@@ -3140,7 +3033,7 @@ async def get_gallery_transcript(
 async def archive_gallery_transcript(
     transcript_id: str,
     patch: TranscriptPatch,
-    current_subject: str = Depends(_inf.get_current_subject),
+    current_subject: str = Depends(get_current_subject),
 ):
     """Archive or restore a transcript, and name its speakers; returns its list row."""
     from core.inference import transcript_gallery
@@ -3169,7 +3062,7 @@ async def archive_gallery_transcript(
 
 @studio_router.delete("/audio/transcripts/{transcript_id}")
 async def delete_gallery_transcript(
-    transcript_id: str, current_subject: str = Depends(_inf.get_current_subject)
+    transcript_id: str, current_subject: str = Depends(get_current_subject)
 ):
     from core.inference import transcript_gallery
     if not await asyncio.to_thread(transcript_gallery.delete, transcript_id):
@@ -3178,14 +3071,14 @@ async def delete_gallery_transcript(
 
 
 @studio_router.delete("/audio/transcripts")
-async def clear_gallery_transcripts(current_subject: str = Depends(_inf.get_current_subject)):
+async def clear_gallery_transcripts(current_subject: str = Depends(get_current_subject)):
     from core.inference import transcript_gallery
     from core.inference.gallery_flags import FlagsUnavailable
 
     try:
         removed = await asyncio.to_thread(transcript_gallery.clear)
     except FlagsUnavailable as exc:
-        _inf.logger.warning("transcript_gallery.clear_blocked: %s", exc)
+        logger.warning("transcript_gallery.clear_blocked: %s", exc)
         raise HTTPException(
             status_code = 503,
             detail = "Could not read the transcript archive data, so clearing was stopped "
@@ -3198,14 +3091,14 @@ async def clear_gallery_transcripts(current_subject: str = Depends(_inf.get_curr
 @account_access.gpu_busy_route
 async def unload_diffusion_model(
     request: Optional[MediaUnloadRequest] = None,
-    current_subject: str = Depends(_inf.get_current_subject),
+    current_subject: str = Depends(get_current_subject),
     via_api_key: bool = Depends(authenticated_via_api_key),
 ):
     expected_load_id = request.expected_load_id if request is not None else None
     if not expected_load_id:
         account_access.require_resident_control("diffusion")
     from core.inference.diffusion_engine_router import annotate_status, get_active_diffusion_engine
-    from core.inference.gpu_arbiter import DIFFUSION, release_if
+    from core.inference.gpu_arbiter import release_if, DIFFUSION
 
     if not expected_load_id and account_access.managed_account():
         account_access.require_resident_control(
@@ -3218,7 +3111,7 @@ async def unload_diffusion_model(
         await asyncio.to_thread(
             cancel_preparing_loads,
             "image",
-            _inf.current_account_id(),
+            current_account_id(),
             any_account = account_access.account_scope() is None,
         )
     else:
@@ -3230,13 +3123,13 @@ async def unload_diffusion_model(
         await asyncio.to_thread(
             cancel_preparing_loads,
             "image",
-            _inf.current_account_id(),
+            current_account_id(),
             load_token = expected_load_id,
         )
     active = get_active_diffusion_engine()
     unload = active.unload
     if account_access.account_scope() is not None:
-        unload = functools.partial(unload, expected_account = _inf.current_account_id())
+        unload = functools.partial(unload, expected_account = current_account_id())
     if expected_load_id:
         from core.inference import media_load_ids
 
@@ -3290,7 +3183,7 @@ async def unload_diffusion_model(
 
 @studio_router.get("/images/status", response_model = DiffusionStatusResponse)
 async def diffusion_status(
-    current_subject: str = Depends(_inf.get_current_subject),
+    current_subject: str = Depends(get_current_subject),
     via_api_key: bool = Depends(authenticated_via_api_key),
 ):
     if account_access.resident_hidden("diffusion"):
@@ -3317,7 +3210,7 @@ async def diffusion_status(
 
         view = getattr(get_active_diffusion_engine(), "static_skip_view", None)
         owner, stats = view() if callable(view) else (None, status_dict["transformer_cache_stats"])
-        visible = owner is None or owner == _inf.current_account_id()
+        visible = owner is None or owner == current_account_id()
         status_dict = {**status_dict, "transformer_cache_stats": stats if visible else None}
     if status_dict.get("loaded") and status_dict.get("resident_mib") is None:
         from core.inference.gpu_residency import media_owner_held_mib
@@ -3328,7 +3221,7 @@ async def diffusion_status(
 
 
 @studio_router.get("/images/info", response_model = DiffusionInferenceInfoResponse)
-async def diffusion_inference_info(current_subject: str = Depends(_inf.get_current_subject)):
+async def diffusion_inference_info(current_subject: str = Depends(get_current_subject)):
     """Static per-family footprint summary for the Advanced Dtype tradeoff.
 
     Hardware-independent (served from the pure auto-policy tables, no GPU probing), so it
@@ -3375,15 +3268,13 @@ async def _wait_image_load_tail(stopped = None) -> Optional[bool]:
     """True once the in-flight image load is over, when all that was left was its tail. False (refuse with 409, as
     before) for a load or switch that has not published its pipeline yet, or a tail that outlasts the cap. None when
     ``stopped()`` turns true (a Stop) during the wait."""
-    deadline = _inf.time.monotonic() + _inf.IMAGE_LOAD_TAIL_WAIT_S
+    deadline = time.monotonic() + IMAGE_LOAD_TAIL_WAIT_S
     while await asyncio.to_thread(_image_load_in_flight):
         if stopped is not None and stopped():
             return None
-        if _inf.time.monotonic() >= deadline or not await asyncio.to_thread(
-            _inf._image_load_tail_only
-        ):
+        if time.monotonic() >= deadline or not await asyncio.to_thread(_image_load_tail_only):
             return False
-        await asyncio.sleep(_inf._IMAGE_LOAD_TAIL_POLL_S)
+        await asyncio.sleep(_IMAGE_LOAD_TAIL_POLL_S)
     if stopped is not None and stopped():
         return None
     return True
@@ -3405,7 +3296,7 @@ def _image_load_preparing_progress() -> Optional[DiffusionLoadProgressResponse]:
 
 @studio_router.get("/images/load-progress", response_model = DiffusionLoadProgressResponse)
 async def diffusion_load_progress(
-    current_subject: str = Depends(_inf.get_current_subject),
+    current_subject: str = Depends(get_current_subject),
     via_api_key: bool = Depends(authenticated_via_api_key),
 ):
     from core.inference.chat_swap_kv import saving_progress
@@ -3425,14 +3316,14 @@ async def diffusion_load_progress(
     ):
         return account_access.hidden_resident_response()
     progress = get_active_diffusion_engine().load_progress()
-    _inf.log_media_load_progress("image", progress.get("phase"), progress.get("fraction"))
+    log_media_load_progress("image", progress.get("phase"), progress.get("fraction"))
     from hub.utils.host_paths import redact_load_progress
 
     return DiffusionLoadProgressResponse(**redact_load_progress(progress, via_api_key = via_api_key))
 
 
 @studio_router.get("/images/generate-progress", response_model = DiffusionGenerateProgressResponse)
-async def diffusion_generate_progress(current_subject: str = Depends(_inf.get_current_subject)):
+async def diffusion_generate_progress(current_subject: str = Depends(get_current_subject)):
     external = _external_image_run_active()
 
     def _hidden():
@@ -3457,7 +3348,7 @@ async def diffusion_generate_progress(current_subject: str = Depends(_inf.get_cu
         return _hidden()
 
     progress = get_active_diffusion_engine().generate_progress()
-    _inf.log_media_generation_progress("image", progress)
+    log_media_generation_progress("image", progress)
     if not progress["active"]:
         from core.inference.flux3_prompt_upsampler import progress as upsampler_progress
         enhancing = upsampler_progress()
@@ -3471,14 +3362,14 @@ async def diffusion_generate_progress(current_subject: str = Depends(_inf.get_cu
     if external and not progress["active"]:
         progress = {**progress, "active": True, "target": "connection"}
     # A finished generation still persisting its gallery record counts as active, so a reload probe keeps polling.
-    if _inf._diffusion_persist_active > 0 and not progress["active"]:
+    if _diffusion_persist_active > 0 and not progress["active"]:
         progress = {**progress, "active": True}
     return DiffusionGenerateProgressResponse(**progress)
 
 
 @studio_router.post("/images/generate/cancel")
 async def cancel_diffusion_generation(
-    target: Optional[str] = None, current_subject: str = Depends(_inf.get_current_subject)
+    target: Optional[str] = None, current_subject: str = Depends(get_current_subject)
 ):
     """Stop the in-flight image generation, mirroring POST /video/generate/cancel.
 
@@ -3511,8 +3402,9 @@ async def cancel_diffusion_generation(
         return {"cancelled": grids}
 
     # Past the account checks: a refused Stop must not end someone else's multi-run sequence.
-    _inf._direct_sequences.clear()
-    _inf._direct_stops += 1
+    global _direct_stops
+    _direct_sequences.clear()
+    _direct_stops += 1
 
     # A run still upsampling its prompt has not reached the engine yet.
     from core.inference.flux3_prompt_upsampler import cancel_active as cancel_upsampling
@@ -3520,7 +3412,7 @@ async def cancel_diffusion_generation(
     # Both: another tab's request may be enhancing while this one denoises.
     upsampling = cancel_upsampling()
     # A Detailer pass between two inpaints has no denoise for the engine to stop.
-    detailer = _inf.sys.modules.get("core.inference.diffusion_detailer")
+    detailer = sys.modules.get("core.inference.diffusion_detailer")
     # The slot can change hands before the executor callback, so the engine rechecks under the lock.
     expected = account_access.tracked_generation_account()
     detailing = bool(detailer is not None and detailer.cancel_active(expected))
@@ -3573,32 +3465,32 @@ def _engine_rendering() -> bool:
 
 
 def _sequence_held() -> bool:
-    now = _inf.time.monotonic()
-    for sequence, until in list(_inf._direct_sequences.items()):
+    now = time.monotonic()
+    for sequence, until in list(_direct_sequences.items()):
         if until <= now:
-            _inf._direct_sequences.pop(sequence, None)
-    return bool(_inf._direct_sequences)
+            _direct_sequences.pop(sequence, None)
+    return bool(_direct_sequences)
 
 
 async def _wait_for_direct_image_runs() -> None:
     while (
-        _inf._direct_image_runs > 0
-        or _inf._diffusion_persist_active > 0
-        or _inf.time.monotonic() - _inf._direct_image_last_end < _inf._DIRECT_RUN_SETTLE_S
+        _direct_image_runs > 0
+        or _diffusion_persist_active > 0
+        or time.monotonic() - _direct_image_last_end < _DIRECT_RUN_SETTLE_S
         or _sequence_held()
-        or _inf._engine_rendering()
+        or _engine_rendering()
     ):
         await asyncio.sleep(0.25)
 
 
 async def _run_queued_image_job(job) -> list[str]:
-    from core.inference import media_keepwarm
     from core.inference.diffusion_engine_router import get_active_diffusion_engine
     from core.inference.diffusion_families import (
         DIFFUSION_CANCELLED_MSG,
         DiffusionModelReplacedError,
         pin_checkpoint,
     )
+    from core.inference import media_keepwarm
     from core.inference.generation_ticket import generation_ticket
     from core.inference.gpu_arbiter import DIFFUSION
     from core.inference.image_queue import JobCancelled
@@ -3623,7 +3515,7 @@ async def _run_queued_image_job(job) -> list[str]:
         try:
             account_access.require_live_account()
             with generation_ticket(job.ticket), pin_checkpoint(job.load[1]):
-                response = await _inf._generate_diffusion_image_core(job.request, job.load[0])
+                response = await _generate_diffusion_image_core(job.request, job.load[0])
         except HTTPException as exc:
             if exc.status_code == 409 and exc.detail == DIFFUSION_CANCELLED_MSG:
                 raise JobCancelled() from exc
@@ -3645,21 +3537,22 @@ async def _run_queued_image_job(job) -> list[str]:
         )
         return [image.id for image in response.images]
 
-    return await _inf.arun_as(job.account, _run())
+    return await arun_as(job.account, _run())
 
 
 def retire_account_image_jobs(account_id: str) -> None:
     """Called from a worker thread by account disable / delete; the queue lives on the event loop."""
-    queue = _inf._image_queue
+    queue = _image_queue
     if queue is not None and queue.loop is not None and not queue.loop.is_closed():
         queue.loop.call_soon_threadsafe(queue.retire, account_id)
 
 
 def _get_image_queue():
-    if _inf._image_queue is None:
+    global _image_queue
+    if _image_queue is None:
         from core.inference.image_queue import ImageGenerationQueue
-        _inf._image_queue = ImageGenerationQueue(_run_queued_image_job, _wait_for_direct_image_runs)
-    return _inf._image_queue
+        _image_queue = ImageGenerationQueue(_run_queued_image_job, _wait_for_direct_image_runs)
+    return _image_queue
 
 
 def _image_queue_job(queue, job) -> ImageQueueJob:
@@ -3688,7 +3581,7 @@ def _image_queue_job(queue, job) -> ImageQueueJob:
 def _image_queue_response(queue) -> ImageQueueResponse:
     from core.inference.image_queue import FINISHED, QUEUED, RUNNING
 
-    jobs = queue.jobs(_inf.current_account_id())
+    jobs = queue.jobs(current_account_id())
     ordered = (
         [job for job in jobs if job.status == RUNNING]
         + [job for job in jobs if job.status == QUEUED]
@@ -3698,7 +3591,7 @@ def _image_queue_response(queue) -> ImageQueueResponse:
 
 
 def _queued_job_or_404(queue, job_id: str):
-    job = queue.get(_inf.current_account_id(), job_id)
+    job = queue.get(current_account_id(), job_id)
     if job is None:
         raise HTTPException(status_code = 404, detail = "Queued image job not found.")
     return job
@@ -3706,7 +3599,7 @@ def _queued_job_or_404(queue, job_id: str):
 
 @studio_router.post("/images/queue", response_model = ImageQueueJob)
 async def enqueue_diffusion_image(
-    request: DiffusionGenerateRequest, current_subject: str = Depends(_inf.get_current_subject)
+    request: DiffusionGenerateRequest, current_subject: str = Depends(get_current_subject)
 ):
     """Add a generate request to the queue. Jobs run one at a time, in queue order, through the same path as
     POST /images/generate, and their images land in the gallery. A job runs only on the model loaded when it was
@@ -3733,20 +3626,20 @@ async def enqueue_diffusion_image(
         raise HTTPException(status_code = 409, detail = DIFFUSION_NOT_LOADED_MSG)
     queue = _get_image_queue()
     try:
-        job = queue.enqueue(_inf.current_account(), request, load)
+        job = queue.enqueue(current_account(), request, load)
     except QueueFull as exc:
         raise HTTPException(status_code = 409, detail = str(exc))
     return _image_queue_job(queue, job)
 
 
 @studio_router.get("/images/queue", response_model = ImageQueueResponse)
-async def list_diffusion_queue(current_subject: str = Depends(_inf.get_current_subject)):
+async def list_diffusion_queue(current_subject: str = Depends(get_current_subject)):
     return _image_queue_response(_get_image_queue())
 
 
 @studio_router.post("/images/queue/{job_id}/cancel", response_model = ImageQueueJob)
 async def cancel_diffusion_queue_job(
-    job_id: str, current_subject: str = Depends(_inf.get_current_subject)
+    job_id: str, current_subject: str = Depends(get_current_subject)
 ):
     """Cancel one job. A queued job never runs; the running one stops its own render, and the queue moves on."""
     queue = _get_image_queue()
@@ -3759,7 +3652,7 @@ async def cancel_diffusion_queue_job(
 async def move_diffusion_queue_job(
     job_id: str,
     payload: ImageQueueMoveRequest,
-    current_subject: str = Depends(_inf.get_current_subject),
+    current_subject: str = Depends(get_current_subject),
 ):
     queue = _get_image_queue()
     job = _queued_job_or_404(queue, job_id)
@@ -3769,10 +3662,10 @@ async def move_diffusion_queue_job(
 
 
 @studio_router.delete("/images/queue", response_model = ImageQueueResponse)
-async def clear_diffusion_queue(current_subject: str = Depends(_inf.get_current_subject)):
+async def clear_diffusion_queue(current_subject: str = Depends(get_current_subject)):
     """Drop your queued and finished jobs. A running job finishes; Stop it to end it early."""
     queue = _get_image_queue()
-    queue.clear(_inf.current_account_id())
+    queue.clear(current_account_id())
     return _image_queue_response(queue)
 
 
@@ -3800,7 +3693,7 @@ async def _upsampler_for(family: Optional[str]) -> Any:
 @studio_router.get("/images/prompt-upsampler/status")
 async def prompt_upsampler_status(
     family: Optional[str] = Query(None, max_length = 64),
-    current_subject: str = Depends(_inf.get_current_subject),
+    current_subject: str = Depends(get_current_subject),
 ):
     """Whether the prompt upsampler of ``family`` (the loaded family's; FLUX.3's by default) can run (llama-server
     present), is downloaded, is loaded, and the download progress (the dictation download's shape)."""
@@ -3812,7 +3705,7 @@ async def prompt_upsampler_status(
 async def prompt_upsampler_download(
     payload: Optional[PromptUpsamplerDownloadRequest] = None,
     family: Optional[str] = Query(None, max_length = 64),
-    current_subject: str = Depends(_inf.get_current_subject),
+    current_subject: str = Depends(get_current_subject),
     hf_token: HfTokenArg = Depends(get_request_hf_token),
 ):
     """Start the background download of the upsampler GGUF and its vision projector; progress on /status."""
@@ -3845,7 +3738,7 @@ async def prompt_upsampler_download(
 @studio_router.post("/images/prompt-upsampler/cancel")
 async def prompt_upsampler_cancel(
     family: Optional[str] = Query(None, max_length = 64),
-    current_subject: str = Depends(_inf.get_current_subject),
+    current_subject: str = Depends(get_current_subject),
 ):
     """Stop the upsampler download; partial files stay cached, so the next download resumes."""
     account_access.require_installation_owner()
@@ -3857,12 +3750,12 @@ async def prompt_upsampler_cancel(
 def _cancel_upsampler_warm_start() -> None:
     """Cancel a FLUX.3 upsampler warm start before a teardown or an unenhanced run waits on the generation slot it
     holds. Only if Images ever started the sidecar; never blocks."""
-    module = _inf.sys.modules.get("core.inference.flux3_prompt_upsampler")
+    module = sys.modules.get("core.inference.flux3_prompt_upsampler")
     if module is not None:
         try:
             module.cancel_warm_start()
         except Exception as exc:  # noqa: BLE001 -- the start times out on its own
-            _inf.logger.warning("flux3.prompt_upsampler: could not cancel a warm start: %s", exc)
+            logger.warning("flux3.prompt_upsampler: could not cancel a warm start: %s", exc)
 
 
 def _detailer_settings(backend: Any, spec: Any) -> Any:
@@ -3932,21 +3825,21 @@ def _run_detailer(
 def _release_mask_segmenter_for_render() -> None:
     """Drop the text-to-mask segmenter's weights before a render: a resident image model renders without an arbiter
     acquire, so no handover would unload it. Only if Images ever loaded it; a Find in flight finishes first."""
-    module = _inf.sys.modules.get("core.inference.diffusion_segment")
+    module = sys.modules.get("core.inference.diffusion_segment")
     if module is not None:
         try:
             # Park, not drop: unparking takes well under a second.
             module.release_segmenter("image generation", wait = True, park = True)
         except Exception as exc:  # noqa: BLE001 -- never fail a render on this
-            _inf.logger.warning("images.segment: could not release before a render: %s", exc)
+            logger.warning("images.segment: could not release before a render: %s", exc)
 
 
 @studio_router.post("/images/prompt-upsampler/release")
-async def prompt_upsampler_release(current_subject: str = Depends(_inf.get_current_subject)):
+async def prompt_upsampler_release(current_subject: str = Depends(get_current_subject)):
     """Enhance prompt was turned off: cancel a warm start still launching and stop an idle server instead of holding it
     for the keep-alive. A request using it is left alone. Never an error."""
-    from auth import policy
     from core.inference import flux3_prompt_upsampler as pup
+    from auth import policy
 
     if policy.installation_has_managed_accounts():
         return {"released": False}
@@ -3956,13 +3849,14 @@ async def prompt_upsampler_release(current_subject: str = Depends(_inf.get_curre
 
 
 @studio_router.post("/images/prompt-upsampler/warm")
-async def prompt_upsampler_warm(current_subject: str = Depends(_inf.get_current_subject)):
+async def prompt_upsampler_warm(current_subject: str = Depends(get_current_subject)):
     """Start the upsampler's llama-server in the background for the resident FLUX.3 model while Enhance prompt is on,
     so the first enhanced run does not pay the start. Best effort: ``{"warm": <outcome>}``, never an error. Single-user
     installations only (``shared`` with managed accounts)."""
-    from auth import policy
     from core.inference import flux3_prompt_upsampler as pup
     from core.inference.diffusion_engine_router import get_active_diffusion_engine
+
+    from auth import policy
 
     # Not with managed accounts: another account's render could begin while the server starts, and a warm start
     # holding a cross-account reservation for that long would block it instead. Their first enhanced run starts it.
@@ -3992,7 +3886,7 @@ async def prompt_upsampler_warm(current_subject: str = Depends(_inf.get_current_
 )
 @account_access.gpu_busy_route
 async def prompt_upsampler_preview(
-    request: PromptUpsamplerPreviewRequest, current_subject: str = Depends(_inf.get_current_subject)
+    request: PromptUpsamplerPreviewRequest, current_subject: str = Depends(get_current_subject)
 ):
     """The caption the upsampler writes for ``prompt`` (and references), so the page can show or edit it before
     generating. 409 when not downloaded, 501 without llama-server."""
@@ -4036,7 +3930,7 @@ async def prompt_upsampler_preview(
     except ValueError as exc:
         raise HTTPException(status_code = 400, detail = str(exc))
     except Exception as exc:  # noqa: BLE001
-        _inf.logger.error("flux3.prompt_upsampler.preview_failed: %s", exc, exc_info = True)
+        logger.error("flux3.prompt_upsampler.preview_failed: %s", exc, exc_info = True)
         raise HTTPException(status_code = 500, detail = "The prompt upsampler failed.")
     finally:
         try:
@@ -4050,7 +3944,7 @@ async def prompt_upsampler_preview(
 
 
 @studio_router.get("/images/segment/status")
-async def mask_segmenter_status(current_subject: str = Depends(_inf.get_current_subject)):
+async def mask_segmenter_status(current_subject: str = Depends(get_current_subject)):
     """Whether SAM 3 can run here, which variant is active (repo, size, gated or not), whether it is downloaded and
     loaded (and where), and the download progress (the dictation download's shape)."""
     from core.inference import diffusion_segment
@@ -4060,7 +3954,7 @@ async def mask_segmenter_status(current_subject: str = Depends(_inf.get_current_
 @studio_router.post("/images/segment/download")
 async def mask_segmenter_download(
     payload: Optional[MaskSegmenterDownloadRequest] = None,
-    current_subject: str = Depends(_inf.get_current_subject),
+    current_subject: str = Depends(get_current_subject),
     hf_token: HfTokenArg = Depends(get_request_hf_token),
 ):
     """Start the background download of the active segmenter variant's transformers weights; progress on /status."""
@@ -4072,7 +3966,7 @@ async def mask_segmenter_download(
         status = await asyncio.to_thread(diffusion_segment.status)
         raise HTTPException(status_code = 501, detail = status["reason"])
     variant = await asyncio.to_thread(diffusion_segment.active_variant)
-    if (_inf.os.environ.get(diffusion_segment.ENV_PATH_OVERRIDE) or "").strip():
+    if (os.environ.get(diffusion_segment.ENV_PATH_OVERRIDE) or "").strip():
         raise HTTPException(
             status_code = 409,
             detail = (
@@ -4103,7 +3997,7 @@ async def mask_segmenter_download(
 
 
 @studio_router.post("/images/segment/cancel")
-async def mask_segmenter_cancel(current_subject: str = Depends(_inf.get_current_subject)):
+async def mask_segmenter_cancel(current_subject: str = Depends(get_current_subject)):
     """Stop the segmenter download; partial files stay cached, so the next download resumes."""
     from core.inference import diffusion_segment
 
@@ -4113,11 +4007,11 @@ async def mask_segmenter_cancel(current_subject: str = Depends(_inf.get_current_
 
 
 @studio_router.post("/images/segment/release")
-async def mask_segmenter_release(current_subject: str = Depends(_inf.get_current_subject)):
+async def mask_segmenter_release(current_subject: str = Depends(get_current_subject)):
     """The mask painter closed: drop the segmenter now instead of holding it for the keep-alive. A call in flight
     unloads when it ends. Never an error."""
-    from auth import policy
     from core.inference import diffusion_segment
+    from auth import policy
 
     if policy.installation_has_managed_accounts():
         return {"released": False}
@@ -4128,7 +4022,7 @@ async def mask_segmenter_release(current_subject: str = Depends(_inf.get_current
 @studio_router.post("/images/segment")
 @account_access.gpu_busy_route
 async def mask_segment(
-    request: MaskSegmentRequest, current_subject: str = Depends(_inf.get_current_subject)
+    request: MaskSegmentRequest, current_subject: str = Depends(get_current_subject)
 ):
     """A white-on-black mask (PNG data URL, source size) of what ``prompt`` names in ``image``, plus each kept
     instance's box and score. 409 when not downloaded or the image model is busy, 501 without SAM 3 support."""
@@ -4137,7 +4031,7 @@ async def mask_segment(
     account_access.require_idle_other_accounts()
     # Training holds the GPU: the segmenter runs on the CPU rather than beside it. On the GPU the diffusion trainer's
     # admission is held for the call, so a start cannot free the GPU under it.
-    allow_gpu = not _inf._training_is_active()
+    allow_gpu = not _training_is_active()
     admission = _diffusion_training_admission() if allow_gpu else nullcontext()
     try:
         with account_access.media_generation("diffusion"), admission:
@@ -4164,7 +4058,7 @@ async def mask_segment(
         if type(exc).__name__ == "TrainingActiveError":
             # A diffusion training start won the race for the admission.
             raise HTTPException(status_code = 409, detail = str(exc))
-        _inf.logger.error("images.segment_failed: %s", exc, exc_info = True)
+        logger.error("images.segment_failed: %s", exc, exc_info = True)
         raise HTTPException(status_code = 500, detail = "Making the mask failed.")
     return JSONResponse(content = body)
 
@@ -4223,7 +4117,7 @@ _IMAGE_LINK_SECRET = _secrets.token_bytes(32)
 
 
 def _sign_image_id(image_id: str) -> str:
-    exp = int(_inf.time.time()) + _inf._IMAGE_LINK_TTL
+    exp = int(time.time()) + _IMAGE_LINK_TTL
     payload = f"{media_link_target(image_id)}.{exp}"
     sig = _hmac.new(_IMAGE_LINK_SECRET, payload.encode(), _hashlib.sha256).hexdigest()
     return f"{payload}.{sig}"
@@ -4242,7 +4136,7 @@ def _verify_image_link_token(token: str) -> Optional[str]:
     if not _hmac.compare_digest(sig, expected):
         return None
     try:
-        if int(exp_s) < int(_inf.time.time()):
+        if int(exp_s) < int(time.time()):
             return None
     except ValueError:
         return None
@@ -4256,7 +4150,7 @@ _AUDIO_LINK_SECRET = _secrets.token_bytes(32)
 
 
 def _sign_audio_id(audio_id: str) -> str:
-    exp = int(_inf.time.time()) + _AUDIO_LINK_TTL
+    exp = int(time.time()) + _AUDIO_LINK_TTL
     payload = f"{media_link_target(audio_id)}.{exp}"
     sig = _hmac.new(_AUDIO_LINK_SECRET, payload.encode(), _hashlib.sha256).hexdigest()
     return f"{payload}.{sig}"
@@ -4275,7 +4169,7 @@ def _verify_audio_link_token(token: str) -> Optional[str]:
     if not _hmac.compare_digest(sig.encode(), expected.encode()):
         return None
     try:
-        if int(exp_s) < int(_inf.time.time()):
+        if int(exp_s) < int(time.time()):
             return None
     except ValueError:
         return None
@@ -4317,7 +4211,7 @@ async def get_gallery_image_file_signed(image_id: str, token: str = Query(...)):
 async def get_gallery_image_signed_url(
     image_id: str,
     request: Request,
-    current_subject: str = Depends(_inf.get_current_subject),
+    current_subject: str = Depends(get_current_subject),
 ):
     """A key-free link to one gallery PNG (bearer-gated to mint, HMAC to use), relative like the
     video one so it works behind any proxy."""
@@ -4345,8 +4239,8 @@ async def get_gallery_image_signed_url(
 async def openai_image_generations(
     body: ImageGenerationRequest,
     request: Request,
-    current_subject: str = Depends(_inf.get_current_subject),
-    hf_token: Optional[str] = Depends(_inf.get_hf_token),
+    current_subject: str = Depends(get_current_subject),
+    hf_token: Optional[str] = Depends(get_hf_token),
 ):
     """OpenAI-compatible text-to-image (POST /v1/images/generations).
 
@@ -4382,7 +4276,7 @@ async def openai_image_generations(
             status_code = 400, detail = openai_error_body(str(exc), status = 400, param = "size")
         )
     # Wrap the whole handler: a failure would otherwise leave a raw (possibly path) label on the row.
-    async with _inf._monitored_media_request(
+    async with _monitored_media_request(
         request,
         model = public_model_id(body.model) or body.model,
         prompt = body.prompt,
@@ -4508,7 +4402,7 @@ async def _batched_openai_images(
                 raise
 
     key = (
-        _inf.current_account_id(),
+        current_account_id(),
         expected_load,
         expected_load_loras,
         width,
@@ -4562,17 +4456,17 @@ async def _generate_openai_images(
         openai_errors = True,
         hf_token = hf_token,
     )
-    generation_started = _inf.time.perf_counter()
+    generation_started = time.perf_counter()
 
     # Use the active engine (diffusers OR native sd.cpp), the same accessor /images/generate uses.
     backend = get_active_diffusion_engine()
+    from core.inference.diffusion_memory import ImageActivationShortfallError
+    from core.inference.diffusion_lora import LoraSelectionError
     from core.inference.diffusion_families import (
         DiffusionModelReplacedError,
         load_identity,
         load_lora_signature,
     )
-    from core.inference.diffusion_lora import LoraSelectionError
-    from core.inference.diffusion_memory import ImageActivationShortfallError
 
     # A replacement can commit between status() and generate(): pin the read to the generation and
     # re-decide from fresh state once.
@@ -4623,7 +4517,7 @@ async def _generate_openai_images(
             if body.loras is None and "load_lora_specs" in status
             else None
         )
-        _inf.reset_media_generation_progress("image")
+        reset_media_generation_progress("image")
         try:
             with account_access.media_generation("diffusion"):
                 result = await _batched_openai_images(
@@ -4690,14 +4584,14 @@ async def _generate_openai_images(
                     status_code = 400,
                     detail = openai_error_body(str(exc), status = 400, param = "size"),
                 )
-            _inf.logger.error("openai_images.generate_failed: %s", exc)
+            logger.error("openai_images.generate_failed: %s", exc)
             raise HTTPException(status_code = 500, detail = _generate_failure_detail(str(exc)))
 
-    generation_seconds = _inf.time.perf_counter() - generation_started
+    generation_seconds = time.perf_counter() - generation_started
     # A local-directory load puts the host path in repo_id, and the monitor row is tunnelled.
     _served_repo = str(result.get("repo_id") or "")
-    _inf.api_monitor.relabel(monitor_id, public_model_id(_served_repo) or _served_repo)
-    created = int(_inf.time.time())
+    api_monitor.relabel(monitor_id, public_model_id(_served_repo) or _served_repo)
+    created = int(time.time())
     want_b64 = body.response_format == "b64_json"
     # Persist each image with its full recipe, like /images/generate, so url links resolve and images show in the gallery.
     recipe = {
@@ -4759,185 +4653,15 @@ async def _generate_openai_images(
         return items
 
     # Same counter as /images/generate: liveness reads it until these records exist.
-    _inf._diffusion_persist_active += 1
+    global _diffusion_persist_active
+    _diffusion_persist_active += 1
     try:
         with account_access.media_generation("diffusion"):
             data = await asyncio.to_thread(_persist)
     except Exception as exc:  # noqa: BLE001
-        _inf.logger.error("openai_images.persist_failed: %s", exc)
+        logger.error("openai_images.persist_failed: %s", exc)
         raise HTTPException(status_code = 500, detail = "Failed to save the generated image.")
     finally:
-        _inf._diffusion_persist_active -= 1
+        _diffusion_persist_active -= 1
 
     return ImageGenerationResponse(created = created, data = data)
-
-
-# Re-exported on routes.inference, where callers and tests have always found them.
-_REEXPORTED = (
-    "IMAGE_LOAD_IN_FLIGHT_MSG",
-    "IMAGE_LOAD_TAIL_WAIT_S",
-    "_AUDIO_LINK_SECRET",
-    "_AUDIO_LINK_TTL",
-    "_DIFFUSION_LOAD_CANCELLED",
-    "_DIRECT_RUN_SETTLE_S",
-    "_DIRECT_SEQUENCE_HOLD_S",
-    "_EXTERNAL_EDIT_MAX_SIDE",
-    "_GENERATE_FAILURE_CLASSES",
-    "_GENERATE_FAILURE_FALLBACK",
-    "_IMAGE_DIM_MAX",
-    "_IMAGE_DIM_MIN",
-    "_IMAGE_LINK_SECRET",
-    "_IMAGE_LINK_TTL",
-    "_IMAGE_LOAD_TAIL_POLL_S",
-    "_IMAGE_SIZE_RE",
-    "_NO_IMAGE_MODEL_MSG",
-    "_QUEUE_MODEL_CHANGED_MSG",
-    "_absolute_image_url",
-    "_activate_checked",
-    "_activate_unless_cancelled",
-    "_assert_native_precision_unset",
-    "_batched_openai_images",
-    "_cancel_upsampler_warm_start",
-    "_cfg_interval_kwargs",
-    "_component_file_kwargs",
-    "_decode_external_images",
-    "_detailer_settings",
-    "_diffusion_persist_active",
-    "_diffusion_training_admission",
-    "_direct_image_last_end",
-    "_direct_image_runs",
-    "_direct_sequences",
-    "_direct_stops",
-    "_engine_rendering",
-    "_enhance_generate_prompts",
-    "_expected_load_loras_kwarg",
-    "_external_edit_uploads",
-    "_external_image_generation",
-    "_external_image_run_active",
-    "_external_image_runs",
-    "_failure_text_mentions",
-    "_fallback_gate_kwarg",
-    "_fallback_refusal_http",
-    "_generate_diffusion_image_core",
-    "_generate_diffusion_image_run",
-    "_generate_failure_detail",
-    "_generate_openai_images",
-    "_generate_xy_grid",
-    "_get_image_queue",
-    "_guard_diffusion_load_against_training",
-    "_has_active_loras",
-    "_hires_kwargs",
-    "_image_generation_defaults",
-    "_image_load_in_flight",
-    "_image_load_preparing_progress",
-    "_image_load_tail_only",
-    "_image_queue",
-    "_image_queue_job",
-    "_image_queue_response",
-    "_inpaint_mask_kwargs",
-    "_live_preview_kwarg",
-    "_load_lora_defaults",
-    "_loaded_diffusion_layer_count",
-    "_mlx_fallback_load_gate",
-    "_mlx_load_blocker",
-    "_nvfp4_route_kwarg",
-    "_openai_image_dims",
-    "_openai_image_loras",
-    "_parse_openai_image_size",
-    "_queued_job_or_404",
-    "_refuse_disabled_nvfp4_checkpoint",
-    "_refuse_disabled_nvfp4_request",
-    "_refuse_mlx_loras",
-    "_refuse_native_component_files",
-    "_release_mask_segmenter_for_render",
-    "_require_resolved_image_base_access",
-    "_resident_load",
-    "_route_nvfp4_request",
-    "_run_detailer",
-    "_run_queued_image_job",
-    "_sampler_kwargs",
-    "_sd_controls_kwargs",
-    "_selected_gpu_ordinal",
-    "_sequence_held",
-    "_shift_kwargs",
-    "_sign_audio_id",
-    "_sign_image_id",
-    "_stop_external_image_runs",
-    "_stop_xy_grids",
-    "_stopped_external_image_runs",
-    "_training_is_active",
-    "_unload_native_video_sharing_the_sd_cpp_tree",
-    "_upsampler_for",
-    "_verify_audio_link_token",
-    "_verify_image_link_token",
-    "_wait_for_direct_image_runs",
-    "_wait_image_load_tail",
-    "_xy_grid_stops",
-    "add_gallery_audio_to_project",
-    "add_gallery_image_to_project",
-    "archive_gallery_transcript",
-    "audio_catalog",
-    "cancel_diffusion_generation",
-    "cancel_diffusion_queue_job",
-    "clear_diffusion_queue",
-    "clear_gallery_audio",
-    "clear_gallery_images",
-    "clear_gallery_transcripts",
-    "create_audio_voice",
-    "delete_audio_input",
-    "delete_audio_voice",
-    "delete_gallery_audio",
-    "delete_gallery_audio_group",
-    "delete_gallery_image",
-    "delete_gallery_transcript",
-    "diffusion_download_plan",
-    "diffusion_generate_progress",
-    "diffusion_inference_info",
-    "diffusion_load_progress",
-    "diffusion_status",
-    "enqueue_diffusion_image",
-    "generate_diffusion_image",
-    "generation_in_flight",
-    "get_audio_input_file",
-    "get_audio_voice_file",
-    "get_gallery_audio_file",
-    "get_gallery_audio_file_signed",
-    "get_gallery_audio_signed_url",
-    "get_gallery_audio_source_file",
-    "get_gallery_image_file",
-    "get_gallery_image_file_signed",
-    "get_gallery_image_signed_url",
-    "get_gallery_transcript",
-    "get_search_image_thumbnail",
-    "list_audio_voices",
-    "list_diffusion_queue",
-    "list_gallery_audio",
-    "list_gallery_images",
-    "list_gallery_transcripts",
-    "load_diffusion_model",
-    "load_diffusion_model_gated",
-    "lookup_search_images",
-    "mask_segment",
-    "mask_segmenter_cancel",
-    "mask_segmenter_download",
-    "mask_segmenter_release",
-    "mask_segmenter_status",
-    "media_catalog",
-    "move_diffusion_queue_job",
-    "move_gallery_audio",
-    "move_gallery_image",
-    "openai_image_generations",
-    "prompt_upsampler_cancel",
-    "prompt_upsampler_download",
-    "prompt_upsampler_preview",
-    "prompt_upsampler_release",
-    "prompt_upsampler_status",
-    "prompt_upsampler_warm",
-    "retire_account_image_jobs",
-    "transcribe_audio_input",
-    "unload_diffusion_model",
-    "update_audio_voice",
-    "update_gallery_audio_flags",
-    "update_gallery_image_flags",
-    "upload_audio_input",
-)

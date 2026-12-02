@@ -15,6 +15,7 @@ from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
+from .inference_source import inference_source
 
 _STUBBED = {}
 
@@ -2379,7 +2380,7 @@ def test_the_gguf_admission_estimate_parses_off_the_loop():
 
     import routes.inference as inference_route
 
-    routes_src = inspect.getsource(inference_route)
+    routes_src = inference_source()
     assert "reservation, admission_config = _openai_llama_admission_reserve(" not in routes_src
     assert routes_src.count("await _openai_llama_admission_reserve_async(") >= 1
     assert routes_src.count("await _reserve_counted_gguf_chat(") == 5
@@ -2568,7 +2569,7 @@ def test_the_content_part_extractor_keeps_marker_text_and_hops_the_split(monkeyp
     tool = next(m for m in chat_messages if m.get("role") == "tool")
     assert tool["content"] == "what the tool said"
 
-    src = inspect.getsource(inference_route)
+    src = inference_source()
     for fn in ("generate_audio", "_mlx_count_chat_tokens", "chat_count_tokens"):
         body = inspect.getsource(getattr(inference_route, fn))
         assert "await _extract_content_parts_async(" in body, fn

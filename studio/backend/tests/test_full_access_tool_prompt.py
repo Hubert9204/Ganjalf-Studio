@@ -27,6 +27,7 @@ from routes.inference import (
     _project_folder_tip,
     _select_request_tools,
 )
+from .inference_source import inference_source
 
 
 def _desc(tool: dict) -> str:
@@ -380,7 +381,7 @@ def test_every_nudge_call_site_passes_the_folder_flag():
 
     import routes.inference as inference
 
-    tree = ast.parse(Path(inference.__file__).read_text(encoding = "utf-8"))
+    tree = ast.parse(inference_source())
     calls = [
         node
         for node in ast.walk(tree)

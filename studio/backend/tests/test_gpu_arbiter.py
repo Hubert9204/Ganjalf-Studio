@@ -11,6 +11,7 @@ from contextlib import nullcontext
 import pytest
 
 import core.inference.gpu_arbiter as arb
+from .inference_source import inference_source
 
 
 @pytest.fixture
@@ -778,9 +779,7 @@ def test_the_safetensors_load_yields_a_gpu_it_lost_while_loading():
     # An Images/Video acquire can land between eviction and publish, so the load must undo itself.
     from pathlib import Path
 
-    route_src = (Path(__file__).resolve().parent.parent / "routes" / "inference.py").read_text(
-        encoding = "utf-8"
-    )
+    route_src = inference_source()
     load_impl = route_src[route_src.index("async def _load_model_impl") :]
     unsloth_load = load_impl.index("success = await asyncio.to_thread(")
     tail = load_impl[unsloth_load:]
@@ -1068,8 +1067,7 @@ def test_always_refuses_replacing_a_loaded_media_model_with_another_repo(
 def test_always_identifies_media_by_model_path_not_the_callers_display_label(arb_log, monkeypatch):
     import inspect
 
-    import routes.inference  # noqa: F401  loads routes.inference_media, which holds the image routes
-    import routes.inference_media as image_routes
+    import routes.inference as image_routes
     import routes.video as video_routes
 
     # A resident loaded from a local copy keeps its label, yet only its path says what it holds.
@@ -1084,7 +1082,7 @@ def test_always_identifies_media_by_model_path_not_the_callers_display_label(arb
     assert arb.refuse_replacing_media(arb.DIFFUSION, "always", ("/models/b",)) == []
     # Both routes gate on path alone: a display label would pass another repo off as a reload.
     for routes in (image_routes, video_routes):
-        source = inspect.getsource(routes)
+        source = inference_source() if routes is image_routes else inspect.getsource(routes)
         assert "media_names = (request.model_path,)" in source
         assert "media_names = (request.model_path, request.display_repo_id)" not in source
 

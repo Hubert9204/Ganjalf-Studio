@@ -52,6 +52,20 @@
       "reason": "Builds setuptools' editable-install finder inside the chat sandbox from the _FINDER_TEMPLATE of the setuptools in Studio's own site-packages; the chat file's MAPPING / NAMESPACES are read with ast.literal_eval, checked to be str to str, and only reach the code through the template's own repr formatting."
     },
     {
+      "file": "studio/backend/routes/inference.py",
+      "sink": "compile",
+      "digest": "97fc039032a6533c",
+      "count": 1,
+      "reason": "Runs a committed part of this module (routes/inference_parts/<stem>.py, stem a constant in a _run_part call) with this module's globals; never a user-supplied file. See scripts/inference_split."
+    },
+    {
+      "file": "studio/backend/routes/inference.py",
+      "sink": "exec",
+      "digest": "391ba30979105558",
+      "count": 1,
+      "reason": "Runs a committed part of this module (routes/inference_parts/<stem>.py, stem a constant in a _run_part call) with this module's globals; never a user-supplied file. See scripts/inference_split."
+    },
+    {
       "file": "unsloth/models/_utils.py",
       "sink": "eval",
       "digest": "6f65bd10ad34f535",

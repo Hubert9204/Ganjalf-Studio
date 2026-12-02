@@ -19,6 +19,7 @@ import torch
 from core.inference import diffusion_attention as A
 from core.inference import diffusion_int8_attention as I8
 from core.inference import diffusion_int8_attention_dispatch as D
+from .inference_source import inference_source
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 ENV = I8.INT8_ATTENTION_ENV
@@ -522,8 +523,12 @@ def test_every_begin_load_accepts_it():
 
 
 def test_routes_forward_it_only_when_set():
-    for rel in ("routes/inference_media.py", "routes/video.py"):
-        src = (BACKEND_DIR / rel).read_text(encoding = "utf-8")
+    for rel in ("routes/inference.py", "routes/video.py"):
+        src = (
+            inference_source()
+            if rel == "routes/inference.py"
+            else (BACKEND_DIR / rel).read_text(encoding = "utf-8")
+        )
         assert (
             '**({"int8_attention": request.int8_attention} if request.int8_attention else {})'
             in src

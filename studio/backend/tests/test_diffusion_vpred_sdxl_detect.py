@@ -20,6 +20,7 @@ from core.inference.diffusion_sampler import (
     checkpoint_prediction_overrides,
     pipeline_prediction_overrides,
 )
+from .inference_source import inference_source
 
 NOOB = "Laxhar/noobai-XL-Vpred-1.0"
 NOOB_FILE = "NoobAI-XL-Vpred-v1.0.safetensors"
@@ -423,9 +424,7 @@ def test_a_cache_only_prefetch_never_touches_the_hub(hub_cache, monkeypatch):
 def test_the_load_route_passes_user_initiated_to_the_prefetch():
     import ast
 
-    source = (Path(__file__).resolve().parents[1] / "routes" / "inference_media.py").read_text(
-        encoding = "utf-8"
-    )
+    source = inference_source()
     tree = ast.parse(source)
     route = next(
         n

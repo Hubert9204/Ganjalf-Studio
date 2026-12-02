@@ -13,6 +13,7 @@ from __future__ import annotations
 import types
 
 import pytest
+from .inference_source import inference_source
 
 torch = pytest.importorskip("torch")
 
@@ -1459,10 +1460,9 @@ def test_supplied_slots_are_planned_only_from_local_files():
 def test_both_route_preflights_hand_over_the_supplied_files():
     import inspect
 
-    import routes.inference  # noqa: F401  loads routes.inference_media, home of the image routes
-    import routes.inference_media as R
+    import routes.inference as R
 
-    src = inspect.getsource(R)
+    src = inference_source()
     calls = src.split("backend.assert_precision_available,")[1:]
     assert len(calls) == 3
     assert all(

@@ -36,6 +36,7 @@ from hub.utils.host_paths import (
     short_path_for_log,
 )
 from routes import models as models_routes
+from .inference_source import inference_source
 
 LOAD_HANDLE: "tuple[str, ...]" = ()
 
@@ -1054,9 +1055,7 @@ def _source(target: str) -> str:
         "models": models_routes,
     }[module]
     if holder is inference_routes and not attribute:
-        # The image routes moved to routes/inference_media.py; the module is both files.
-        import sys
-        return inspect.getsource(holder) + inspect.getsource(sys.modules["routes.inference_media"])
+        return inference_source()
     return inspect.getsource(getattr(holder, attribute) if attribute else holder)
 
 

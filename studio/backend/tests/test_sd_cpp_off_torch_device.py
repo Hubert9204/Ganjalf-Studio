@@ -14,6 +14,7 @@ from core.inference import diffusion_engine_router as r
 from core.inference import sd_cpp_backend
 from core.inference.diffusion_families import detect_family
 from core.inference.sd_cpp_engine import ENGINE_DIFFUSERS, ENGINE_SD_CPP
+from .inference_source import inference_source
 
 _ENVS = (
     "UNSLOTH_DIFFUSION_ENGINE",
@@ -243,15 +244,12 @@ def test_the_resident_flag_the_trainer_reads():
 
 
 def test_the_load_route_skips_the_arbiter_only_once_native_is_active():
-    import routes.inference  # noqa: F401  loads routes.inference_media, home of the image routes
-    import routes.inference_media as inference_routes
+    import routes.inference as inference_routes
 
-    source = inspect.getsource(inference_routes)
+    source = inference_source()
     start = source.index("off_torch = await asyncio.to_thread(off_torch_sd_cpp_device)")
     window = source[start : start + 25000]
-    assert (
-        "if off_torch is None:\n            _inf._guard_diffusion_load_against_training()" in window
-    )
+    assert "if off_torch is None:\n            _guard_diffusion_load_against_training()" in window
     settle = window.index("if off_torch is not None:\n            if activated == ENGINE_SD_CPP:")
     assert window.index("activated = active_engine_name()") < settle
     assert "needs_gpu = False" in window[settle : settle + 300]

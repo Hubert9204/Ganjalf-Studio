@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from .inference_source import inference_source
 
 _BACKEND_DIR = str(Path(__file__).resolve().parent.parent)
 if _BACKEND_DIR not in sys.path:
@@ -706,7 +707,7 @@ def test_opening_a_slot_starts_empty():
 
 def test_both_non_streaming_gguf_drains_open_a_slot_first():
     # Dropping either open_slot would silently restore the generic advice.
-    source = (Path(_BACKEND_DIR) / "routes" / "inference.py").read_text(encoding = "utf-8")
+    source = inference_source()
     for drain in ("_drain_gguf_tool_loop", "_drain_gguf_choices"):
         spawn = f"asyncio.create_task(asyncio.to_thread({drain}))"
         assert spawn in source
@@ -762,7 +763,7 @@ def test_a_streaming_tool_loop_with_a_slot_keeps_the_respawn_refusal():
 
 def test_both_streaming_tool_loops_open_a_slot_first():
     """Only the tool loops need a slot, as the tool generator owns the respawn refit."""
-    source = (Path(_BACKEND_DIR) / "routes" / "inference.py").read_text(encoding = "utf-8")
+    source = inference_source()
     loops = (
         ("async def gguf_tool_stream():", "gen = gguf_generate_with_tools()"),
         ("async def _anthropic_tool_stream(", "gen = run_gen()"),
