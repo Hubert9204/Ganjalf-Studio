@@ -14,6 +14,11 @@ from unittest.mock import patch
 
 import pytest
 
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 _BACKEND_DIR = str(Path(__file__).resolve().parent.parent)
 if _BACKEND_DIR not in sys.path:
     sys.path.insert(0, _BACKEND_DIR)
@@ -339,9 +344,8 @@ class TestRouteCompleteness:
 
     @pytest.fixture(autouse = True)
     def _load_source(self):
-        """Read routes/inference.py source once."""
-        routes_path = Path(__file__).resolve().parent.parent / "routes" / "inference.py"
-        self._source = routes_path.read_text(encoding = "utf-8")
+        """Read routes/inference.py source, with its parts inlined, once."""
+        self._source = inference_source()
 
     def _find_construction_blocks(self, class_name: str) -> list[str]:
         """Extract all code blocks that construct a given response class."""
