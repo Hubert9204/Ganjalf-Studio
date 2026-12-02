@@ -6,6 +6,11 @@
 import ast
 from pathlib import Path
 
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 _BACKEND = Path(__file__).resolve().parent.parent
 
 # A token-less probe 404s on a gated repo; scan callers under routes/ and core/ (probes live in utils/).
@@ -51,7 +56,7 @@ def test_capability_probes_thread_the_hf_token():
 
 def test_gguf_trust_remote_code_reported_inert_not_from_yaml():
     """For GGUF, requires_trust_remote_code is inert and never taken from raw YAML bool()."""
-    src = (_BACKEND / "routes" / "inference.py").read_text(encoding = "utf-8")
+    src = inference_source()
     assert "requires_trust_remote_code = bool(" not in src, (
         "Report requires_trust_remote_code via _resolve_loaded_trust_remote_code "
         "(non-GGUF) or set it False (GGUF); never bool(inference_config.get(...))."

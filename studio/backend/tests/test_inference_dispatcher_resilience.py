@@ -13,6 +13,11 @@ from pathlib import Path
 
 import pytest
 
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 _BACKEND_DIR = str(Path(__file__).resolve().parent.parent)
 if _BACKEND_DIR not in sys.path:
     sys.path.insert(0, _BACKEND_DIR)
@@ -107,7 +112,7 @@ def _is_local_async_client(func) -> bool:
 def test_route_llama_streaming_async_clients_disable_proxy_env():
     """Local llama-server streaming proxies must ignore ambient HTTP_PROXY."""
     backend = Path(__file__).resolve().parent.parent
-    source = (backend / "routes" / "inference.py").read_text(encoding = "utf-8")
+    source = inference_source()
     calls = [
         node
         for node in ast.walk(ast.parse(source))

@@ -13,6 +13,11 @@ from pathlib import Path
 
 import pytest
 
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 _BACKEND_DIR = str(Path(__file__).resolve().parent.parent)
 if _BACKEND_DIR not in sys.path:
     sys.path.insert(0, _BACKEND_DIR)
@@ -253,7 +258,7 @@ def test_load_request_accepts_valid_tensor_split(good):
 
 
 def test_route_normalizes_explicit_extras_before_reload_dedupe():
-    route_src = (Path(_BACKEND_DIR) / "routes" / "inference.py").read_text(encoding = "utf-8")
+    route_src = inference_source()
     load_impl = route_src[route_src.index("async def _load_model_impl") :]
     preserve = load_impl.index("_gpu_layers_override = parse_gpu_layers_override")
     translate = load_impl.index('_manual_updates["gpu_layers"] = _gpu_layers_override')
@@ -403,7 +408,7 @@ def test_status_reports_requested_context_length():
     assert InferenceStatusResponse().model_dump()["requested_context_length"] is None
     from pathlib import Path as _P
 
-    route_src = (_P(_BACKEND_DIR) / "routes" / "inference.py").read_text(encoding = "utf-8")
+    route_src = inference_source()
     assert "requested_context_length = llama_backend.requested_n_ctx" in route_src
 
 
@@ -1511,7 +1516,7 @@ def test_holds_no_vram_needs_the_launch_to_have_confirmed_it():
 
 
 def test_a_cpu_only_chat_load_does_not_take_the_gpu_arbiter():
-    route_src = (Path(_BACKEND_DIR) / "routes" / "inference.py").read_text(encoding = "utf-8")
+    route_src = inference_source()
     load_impl = route_src[route_src.index("async def _load_model_impl") :]
     assert "chat_load_needs_gpu = not (" in load_impl
     gate = load_impl.index("chat_load_needs_gpu = not (")
@@ -1601,7 +1606,7 @@ def test_manual_explicit_layers_emits_the_promoted_ratio_once(tmp_path):
 
 def test_manual_auto_layers_does_not_judge_a_rewrite_that_never_happens():
     """Auto layers drop the ratio, so the route must not judge a rewrite that never happens."""
-    route_src = (Path(_BACKEND_DIR) / "routes" / "inference.py").read_text(encoding = "utf-8")
+    route_src = inference_source()
     for marker in (
         "reserialized = _resolved_layers >= 0",
         "reserialized = _validate_resolved_layers >= 0",

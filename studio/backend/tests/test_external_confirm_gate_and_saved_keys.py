@@ -11,6 +11,11 @@ import pytest
 
 from fastapi import HTTPException
 
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 
 def _drive(coro):
     return asyncio.new_event_loop().run_until_complete(coro)
@@ -397,9 +402,7 @@ def test_the_external_disconnect_watcher_is_awaited_after_cancel():
     import ast
     import pathlib
 
-    source = (pathlib.Path(__file__).resolve().parents[1] / "routes" / "inference.py").read_text(
-        encoding = "utf-8"
-    )
+    source = inference_source()
     tree = ast.parse(source)
     cancels = [
         node

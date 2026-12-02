@@ -19,6 +19,11 @@ import pytest
 from fastapi import HTTPException
 from fastapi.responses import StreamingResponse
 
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 _backend_root = Path(__file__).resolve().parent.parent
 _repo_root = _backend_root.parents[1]
 if str(_backend_root) not in sys.path:
@@ -486,7 +491,7 @@ def test_every_gguf_teardown_on_a_padded_route_is_off_loop():
     """Fence: a new bare ``unload_model()`` in /load or /unload silently un-pads it."""
     import ast
 
-    src = (_backend_root / "routes" / "inference.py").read_text(encoding = "utf-8")
+    src = inference_source()
     tree = ast.parse(src)
     bare: list[int] = []
     for node in ast.walk(tree):
@@ -561,7 +566,7 @@ def test_both_clients_reject_a_truncated_padded_body():
 def test_the_pad_interval_stays_inside_the_proxy_window():
     """The tunnel kills a connection ~100s after the last byte, so the pad interval must stay well
     inside that; the test reads the source so fixture values cannot mask a bad default."""
-    src = (_backend_root / "routes" / "inference.py").read_text(encoding = "utf-8")
+    src = inference_source()
     after = float(src.split("_TUNNEL_KEEPALIVE_AFTER_S = ")[1].split("\n")[0])
     every = float(src.split("_TUNNEL_KEEPALIVE_EVERY_S = ")[1].split("\n")[0])
     assert after + every < 90.0, "first pad must land well before the ~100s cutoff"

@@ -14,6 +14,11 @@ from pathlib import Path
 
 import pytest
 
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 _BACKEND_DIR = Path(__file__).resolve().parent.parent
 
 _HEAVY = ("torch", "transformers", "unsloth_zoo", "scipy", "sklearn", "sympy", "pandas", "pyarrow")
@@ -254,7 +259,11 @@ def _offloaded_nodes(func: ast.AST) -> set[int]:
 
 @pytest.mark.parametrize("rel_path, func_name, callee", _OFFLOAD_REQUIRED)
 def test_first_paint_routes_do_not_block_the_event_loop(rel_path, func_name, callee):
-    source = (_BACKEND_DIR / rel_path).read_text(encoding = "utf-8")
+    source = (
+        inference_source()
+        if rel_path == "routes/inference.py"
+        else (_BACKEND_DIR / rel_path).read_text(encoding = "utf-8")
+    )
     func = _find_function(ast.parse(source), func_name)
     assert isinstance(func, ast.AsyncFunctionDef), (
         f"{rel_path}:{func_name} is no longer `async def`; this guard assumes it runs on "

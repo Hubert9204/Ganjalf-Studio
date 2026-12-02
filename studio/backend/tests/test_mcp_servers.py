@@ -10,6 +10,11 @@ from pydantic import ValidationError
 
 from storage import mcp_servers_db
 
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 
 def _reset_db(tmp_path, monkeypatch):
     monkeypatch.setenv("UNSLOTH_STUDIO_HOME", str(tmp_path))
@@ -1241,9 +1246,7 @@ def test_tool_xml_strip_handles_hyphenated_function_names():
 
     from core.inference.tool_call_parser import _DEEPSEEK_OPEN_RE_SRC as _DS_OPEN_SRC
 
-    src = (Path(__file__).resolve().parent.parent / "routes/inference.py").read_text(
-        encoding = "utf-8"
-    )
+    src = inference_source()
     m = _re.search(r"_TOOL_XML_RE = _re\.compile\((.*?)\n\)", src, _re.DOTALL)
     assert m, "could not extract _TOOL_XML_RE"
     ns: dict = {"_re": _re, "_DS_OPEN_SRC": _DS_OPEN_SRC}

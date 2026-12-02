@@ -18,6 +18,11 @@ import pytest
 
 import contextlib
 
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 
 def _health_check_ast():
     """main.py's ``health_check`` coroutine, parsed rather than imported."""
@@ -1248,7 +1253,7 @@ def test_the_warm_stops_after_a_stage_its_lifespan_no_longer_owns():
 
 def test_the_monitor_context_read_does_not_construct_the_backend():
     """It is called inline from the OpenAI, Responses and Anthropic paths."""
-    tree = ast.parse((_BACKEND / "routes" / "inference.py").read_text(encoding = "utf-8"))
+    tree = ast.parse(inference_source())
     fn = next(
         node
         for node in ast.walk(tree)
@@ -1791,7 +1796,7 @@ def test_a_redetect_during_the_bearer_await_leaves_the_reply_provisional():
 
 def test_the_unload_eviction_checks_are_offloaded():
     """AST: both _unload_may_evict() calls reach the singleton, so neither runs inline."""
-    tree = ast.parse((_BACKEND / "routes" / "inference.py").read_text(encoding = "utf-8"))
+    tree = ast.parse(inference_source())
     inline = [
         sub.lineno
         for sub in ast.walk(tree)

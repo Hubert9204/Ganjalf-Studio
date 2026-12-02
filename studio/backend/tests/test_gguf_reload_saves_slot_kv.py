@@ -6,15 +6,18 @@
 from __future__ import annotations
 
 import ast
-from pathlib import Path
 
-_ROUTES = Path(__file__).resolve().parents[1] / "routes" / "inference.py"
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 _SAVE = "await save_chat_kv_before_unload()"
 _GUARD = "if replacing and llama_backend.is_loaded:"
 
 
 def _load_model_impl_source() -> str:
-    source = _ROUTES.read_text(encoding = "utf-8")
+    source = inference_source()
     start = source.index("async def _load_model_impl(")
     end = source.index("\nasync def ", start + 1)
     return source[start:end]
@@ -39,7 +42,7 @@ def test_both_teardowns_in_the_load_route_save_the_slot_kv_first():
 
 
 def test_the_unload_route_keeps_its_own_save():
-    source = _ROUTES.read_text(encoding = "utf-8")
+    source = inference_source()
     start = source.index("async def _unload_model_impl(")
     end = source.index("\nasync def ", start + 1)
     assert source[start:end].count(_SAVE) == 1
@@ -47,7 +50,7 @@ def test_the_unload_route_keeps_its_own_save():
 
 
 def test_each_save_is_awaited_under_its_guard():
-    tree = ast.parse(_ROUTES.read_text(encoding = "utf-8"))
+    tree = ast.parse(inference_source())
     impl = next(
         node
         for node in ast.walk(tree)

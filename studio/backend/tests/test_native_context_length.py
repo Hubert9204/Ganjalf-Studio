@@ -539,9 +539,7 @@ class TestCrossPlatform:
 def test_the_status_route_reports_what_a_self_sizing_load_asked_for():
     """The UI re-seeds its context pin from it, because the resolved window cannot say
     whether anyone chose that length; without it a pin is invisible after a refresh."""
-    route_src = (Path(__file__).resolve().parents[1] / "routes" / "inference.py").read_text(
-        encoding = "utf-8"
-    )
+    route_src = inference_source()
     assert "requested_context_length = llama_backend.requested_n_ctx" in route_src
     # The non-GGUF branch is covered by behaviour in test_non_gguf_reload_settings.py.
     # The parent cannot recompute the group once the worker holds the model: it mirrors all.

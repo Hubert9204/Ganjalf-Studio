@@ -10,6 +10,11 @@ import pytest
 from pathlib import Path
 from unittest.mock import patch
 
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 
 import sys
 
@@ -3005,6 +3010,8 @@ class TestLatestTierForces16Bit:
     """The inference worker and load route refuse bnb 4-bit on the latest sidecar."""
 
     def _read(self, rel):
+        if rel == "routes/inference.py":
+            return inference_source()
         backend_dir = Path(__file__).resolve().parent.parent
         return (backend_dir / rel).read_text(encoding = "utf-8")
 

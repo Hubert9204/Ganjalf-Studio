@@ -15,6 +15,11 @@ from pathlib import Path
 
 import pytest
 
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 _BACKEND_DIR = str(Path(__file__).resolve().parent.parent)
 if _BACKEND_DIR not in sys.path:
     sys.path.insert(0, _BACKEND_DIR)
@@ -274,7 +279,7 @@ def test_already_in_target_state_ignores_slots_for_diffusion():
 
 
 def _route_source() -> str:
-    return (Path(_BACKEND_DIR) / "routes" / "inference.py").read_text(encoding = "utf-8")
+    return inference_source()
 
 
 def _load_impl_source() -> str:

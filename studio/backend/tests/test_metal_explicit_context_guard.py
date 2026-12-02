@@ -14,6 +14,11 @@ from unittest.mock import patch
 
 import pytest
 
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 _BACKEND_DIR = str(Path(__file__).resolve().parent.parent)
 if _BACKEND_DIR not in sys.path:
     sys.path.insert(0, _BACKEND_DIR)
@@ -369,9 +374,7 @@ class TestTheMessageSurvivesTheRoute:
         import re
 
         # encoding required: the file has non-ASCII and Windows defaults to cp1252.
-        route_src = (Path(__file__).resolve().parent.parent / "routes" / "inference.py").read_text(
-            encoding = "utf-8"
-        )
+        route_src = inference_source()
         hints = ast.literal_eval(
             re.search(r"_NOT_SUPPORTED_HINTS = (\(.*?\))", route_src, re.S).group(1)
         )

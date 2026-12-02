@@ -11,6 +11,11 @@ from pathlib import Path
 
 import pytest
 
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 BACKEND = Path(__file__).resolve().parents[1]
 if str(BACKEND) not in sys.path:
     sys.path.insert(0, str(BACKEND))
@@ -148,7 +153,7 @@ def test_capability_probe_reports_api_key_file_and_fails_open():
 
 
 def test_inference_routes_reach_llama_server_only_through_one_owner():
-    src = (BACKEND / "routes" / "inference.py").read_text(encoding = "utf-8")
+    src = inference_source()
     tree = ast.parse(src)
     owner = next(
         node

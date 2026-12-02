@@ -17,6 +17,11 @@ from pathlib import Path
 
 import pytest
 
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 _BACKEND_DIR = str(Path(__file__).resolve().parent.parent)
 if _BACKEND_DIR not in sys.path:
     sys.path.insert(0, _BACKEND_DIR)
@@ -439,8 +444,7 @@ def test_auto_context_layer_loops_capped_to_usable_gpus():
 def test_fallback_hint_uses_effective_tensor_request_not_just_toggle():
     """Tensor intent keys off _effective_tensor_parallel (toggle + extras + env), not
     just the toggle, so extra/env-driven tensor users keep multi-GPU (#6659)."""
-    route = Path(_BACKEND_DIR) / "routes" / "inference.py"
-    src = route.read_text(encoding = "utf-8")
+    src = inference_source()
     idx = src.find("_effective_tensor = _effective_tensor_parallel(")
     assert idx != -1, "the GGUF load closure must compute tensor intent"
     block = src[idx : idx + 300]
@@ -465,8 +469,7 @@ def test_carry_preserved_tensor_intent_truth_table():
 
 def test_preserved_fallback_carried_across_non_drop_reload():
     """A ctx-only reload keeps the preserved fallback, but a model switch or drop must not."""
-    route = Path(_BACKEND_DIR) / "routes" / "inference.py"
-    src = route.read_text(encoding = "utf-8")
+    src = inference_source()
     idx = src.find("_effective_tensor = _effective_tensor_parallel(")
     assert idx != -1
     block = src[idx : idx + 500]
@@ -478,7 +481,7 @@ def test_preserved_fallback_carried_across_non_drop_reload():
 
 def test_same_model_guard_checks_path_and_variant():
     """The same-model guard matches the resolved identifier, then the quant by path or variant."""
-    route = (Path(_BACKEND_DIR) / "routes" / "inference.py").read_text(encoding = "utf-8")
+    route = inference_source()
     assert "same_loaded_model = llama_backend.matches_load_source(gguf_intent)" in route
     matcher = inspect.getsource(LlamaCppBackend.matches_load_source)
     assert "_model_identifier" in matcher and "intent.model_identifier" in matcher
@@ -734,7 +737,7 @@ def test_is_explicit_tensor_drop_truth_table():
 
 def test_explicit_tensor_drop_uses_shared_helper_in_both_readers():
     """The resolved intent carries the route's tensor decision into dedupe and load."""
-    src = (Path(_BACKEND_DIR) / "routes" / "inference.py").read_text(encoding = "utf-8")
+    src = inference_source()
     assert "explicit_drop = _is_explicit_tensor_drop(request)" in src
     assert "preserve_multi_gpu_on_layer = (" in src
     matcher = inspect.getsource(LlamaCppBackend._runtime_matches_intent)

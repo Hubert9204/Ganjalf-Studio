@@ -11,6 +11,11 @@ import pytest
 from core.inference import orchestrator as orch_mod
 from core.inference.orchestrator import InferenceOrchestrator
 
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 
 class _Llama:
     is_active = False
@@ -2953,9 +2958,7 @@ def _load_impl_ast():
     import ast
     from pathlib import Path
 
-    src = (Path(__file__).resolve().parent.parent / "routes" / "inference.py").read_text(
-        encoding = "utf-8"
-    )
+    src = inference_source()
     fn = next(
         n
         for n in ast.parse(src).body

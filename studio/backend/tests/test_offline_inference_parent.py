@@ -14,6 +14,11 @@ from unittest.mock import patch
 
 import pytest
 
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 
 _BACKEND_DIR = str(Path(__file__).resolve().parent.parent)
 if _BACKEND_DIR not in sys.path:
@@ -357,7 +362,7 @@ class TestLoadRouteResolvesConfigOffTheLoop:
         import ast
 
         backend_root = pathlib.Path(__file__).resolve().parent.parent
-        src = (backend_root / "routes" / "inference.py").read_text(encoding = "utf-8")
+        src = inference_source()
         tree = ast.parse(src)
 
         impl = next(

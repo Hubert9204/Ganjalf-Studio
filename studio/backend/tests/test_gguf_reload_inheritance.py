@@ -12,6 +12,11 @@ from pathlib import Path
 
 import pytest
 
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 _BACKEND_DIR = str(Path(__file__).resolve().parent.parent)
 if _BACKEND_DIR not in sys.path:
     sys.path.insert(0, _BACKEND_DIR)
@@ -351,9 +356,7 @@ def test_load_wires_reasoning_args_and_respawn_snapshot():
 
 
 def test_route_checks_reasoning_budget_capabilities_before_teardown():
-    route_source = (Path(__file__).resolve().parent.parent / "routes" / "inference.py").read_text(
-        encoding = "utf-8"
-    )
+    route_source = inference_source()
     preflight = route_source.index("backend.validate_reasoning_budget_capabilities")
     diffusion_rejection = route_source.index(
         "Reasoning Budget settings are not supported for DiffusionGemma models."
