@@ -84,7 +84,9 @@ jobs:
       - name: Resolve
         id: resolve
         env:
-          REF: ${{ inputs.unsloth_zoo_ref || 'main' }}
+          # Ganjalf: pinned to the last unsloth-zoo commit the fork was green on; upstream main moves
+          # under it (8907a23 broke the ORPO and MoE routing tests). Bump on purpose, not by drift.
+          REF: ${{ inputs.unsloth_zoo_ref || 'aa0003c73d01cbfc044b0c93ef0d218d40aaf589' }}
         run: |
           set -euo pipefail
           if printf '%s' "$REF" | grep -Eq '^[0-9a-f]{40}$'; then
@@ -2279,7 +2281,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
-      UNSLOTH_ZOO_REF: ${{ inputs.unsloth_zoo_ref || 'main' }}
+      UNSLOTH_ZOO_REF: ${{ inputs.unsloth_zoo_ref || 'aa0003c73d01cbfc044b0c93ef0d218d40aaf589' }}
       PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION: python
       PYTHONPATH: ${{ github.workspace }}/studio
       UNSLOTH_COMPILE_DISABLE: '1'

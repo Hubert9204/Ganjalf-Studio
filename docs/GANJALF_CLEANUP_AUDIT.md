@@ -286,5 +286,6 @@ CI sistemata insieme a M4 (rossa dopo la cancellazione del training):
 - Core: tolto dal job un test backend cancellato (`test_dataset_map_num_proc.py`), che faceva uscire pytest con codice 4.
 - Frontend CI: la build di prova `vite.long-thread.config.ts` ha due entry che condividono i moduli della chat, quindi lì un `import()` ormai unito al chunk principale è solo un avviso; la build dell'app continua a fallire su `INEFFECTIVE_DYNAMIC_IMPORT`.
 - UI CI (Linux e Windows): via i passi Playwright che aprivano Recipes e `/studio`; al loro posto un controllo che quelle route non mostrino più le pagine ritirate.
+- Core zoo: `unsloth-zoo` non segue più `main` ma è fissato all'ultimo commit con cui la CI era verde (`aa0003c`); il commit successivo di upstream (`8907a23`) ha rotto i test ORPO e di routing MoE. Si aggiorna di proposito, non per deriva.
 - Security audit: nessuno shard di `scan-packages` blocca più il run (prima solo `hf-stack`). I nuovi rilasci di `transformers` e `unsloth-zoo` cambiano i punti già revisionati dalla baseline di upstream, che questo fork non può rivedere; i risultati restano nel log.
 - Workflow disattivati: Notebooks CI (notebook di training), Publish Blackwell/ROCm Docker image (il fork non ha le credenziali Docker).
