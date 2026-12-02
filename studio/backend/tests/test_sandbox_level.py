@@ -18,6 +18,11 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 _BACKEND_ROOT = Path(__file__).resolve().parents[1]
 if str(_BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(_BACKEND_ROOT))
@@ -501,7 +506,11 @@ def test_every_loop_launches_low_through_the_mode_parameter():
     "path", ["routes/inference.py", "routes/managed_engine_chat.py"], ids = ["inference", "managed"]
 )
 def test_every_route_that_forwards_the_mode_forwards_the_level(path):
-    source = (_BACKEND_ROOT / path).read_text(encoding = "utf-8")
+    source = (
+        inference_source()
+        if path == "routes/inference.py"
+        else (_BACKEND_ROOT / path).read_text(encoding = "utf-8")
+    )
     forwarded = 0
     for node in ast.walk(ast.parse(source)):
         if not isinstance(node, ast.Call):

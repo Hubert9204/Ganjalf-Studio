@@ -18,6 +18,11 @@ from core.inference.anthropic_compat import (
 )
 from models.inference import ChatCompletionRequest, requested_thinking_budget
 
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 BACKEND = Path(__file__).resolve().parents[1]
 
 
@@ -91,7 +96,7 @@ def test_chat_requests_carry_a_thinking_budget():
 
 
 def test_both_gguf_chat_paths_forward_the_budget():
-    source = (BACKEND / "routes" / "inference.py").read_text(encoding = "utf-8")
+    source = inference_source()
     assert source.count("thinking_budget_tokens = requested_thinking_budget(payload)") == 2
 
 

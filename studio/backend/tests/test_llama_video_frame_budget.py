@@ -14,6 +14,11 @@ from pathlib import Path
 
 import pytest
 
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 _TESTS_DIR = Path(__file__).resolve().parent
 if str(_TESTS_DIR) not in sys.path:
     sys.path.insert(0, str(_TESTS_DIR))
@@ -531,9 +536,7 @@ def test_a_timed_out_shrink_forwards_the_clip_untouched(monkeypatch):
 
 
 def test_the_gguf_route_shrinks_the_clip_after_the_size_check_and_before_injection():
-    source = (Path(__file__).resolve().parent.parent / "routes" / "inference.py").read_text(
-        encoding = "utf-8"
-    )
+    source = inference_source()
     start = source.index('"Video provided but the current GGUF model cannot take video input. "')
     check = source.index("_video_b64_rejection(payload.video_base64)", start)
     shrink = source.index("_shrink_clip_for_llama(video_b64, llama_backend)", start)
@@ -545,9 +548,7 @@ def test_the_conversions_result_is_what_gets_injected():
     """The converted clip, not the original, must be the value passed to _inject_video_part."""
     import ast
 
-    source = (Path(__file__).resolve().parent.parent / "routes" / "inference.py").read_text(
-        encoding = "utf-8"
-    )
+    source = inference_source()
     tree = ast.parse(source)
 
     def is_shrink_call(node) -> bool:

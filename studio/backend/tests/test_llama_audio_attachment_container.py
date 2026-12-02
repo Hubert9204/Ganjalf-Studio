@@ -11,6 +11,11 @@ import numpy as np
 import pytest
 import routes.inference as inference_route
 
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 
 def _id3_prefix() -> bytes:
     return b"ID3\x04\x00\x00\x00\x00\x00\x00"
@@ -977,7 +982,7 @@ def test_every_path_names_the_limit_the_same_way(monkeypatch):
     monkeypatch.setattr(inference_route, "_MAX_AUDIO_SECONDS", 90 * 60)
     assert inference_route._audio_too_long_detail() == "Audio is too long (max 90 minutes)."
     # Explicit UTF-8: read_text() follows the locale, which cp1252 on Windows cannot decode.
-    source = (pathlib.Path(inference_route.__file__)).read_text(encoding = "utf-8")
+    source = inference_source()
     assert source.count('f"Audio is too long') == 1
 
 

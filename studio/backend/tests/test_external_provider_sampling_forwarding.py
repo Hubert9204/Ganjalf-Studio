@@ -17,6 +17,11 @@ from core.inference import external_provider as ep_mod
 from core.inference.external_provider import ExternalProviderClient
 from models.inference import ChatCompletionRequest
 
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 
 _ROUTE_SOURCE = pathlib.Path(__file__).resolve().parents[1] / "routes" / "inference.py"
 
@@ -114,7 +119,7 @@ def test_the_schema_defaults_are_not_none_so_the_route_cannot_test_for_none():
 
 
 def test_the_proxy_hands_the_client_explicit_values_not_schema_defaults():
-    tree = ast.parse(_ROUTE_SOURCE.read_text(encoding = "utf-8"))
+    tree = ast.parse(inference_source())
     proxy = next(
         node
         for node in ast.walk(tree)

@@ -204,6 +204,11 @@ def test_agent_guides_lists_the_route_modules_that_serve_what_it_curls():
             module = REPO / entry
             assert module.is_file(), f"{AGENT_GUIDES} lists {entry}, which does not exist"
             declared = _route_decorators(module)
+            if entry == "studio/backend/routes/inference.py":
+                # It runs its parts (routes/inference_parts/), so it serves what they declare, and a
+                # change to it reaches every one of them.
+                for part in sorted((module.parent / "inference_parts").glob("*.py")):
+                    declared |= _route_decorators(part)
             served = {e for e in curled if e in declared or e.rstrip("/") + "/" in declared}
             assert served, (
                 f"{AGENT_GUIDES} lists {entry} but it declares none of {sorted(curled)}; "

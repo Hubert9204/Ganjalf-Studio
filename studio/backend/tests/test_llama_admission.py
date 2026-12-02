@@ -8,6 +8,11 @@ import threading
 
 import pytest
 
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 _backend = os.path.join(os.path.dirname(__file__), "..")
 sys.path.insert(0, _backend)
 
@@ -1079,9 +1084,7 @@ def test_the_stream_retries_a_park_that_was_refused():
     import ast
 
     # Read rather than import: routes.inference pulls in the whole app.
-    route = os.path.join(_backend, "routes", "inference.py")
-    with open(route, encoding = "utf-8") as handle:
-        tree = ast.parse(handle.read())
+    tree = ast.parse(inference_source())
     helpers = [
         node
         for node in ast.walk(tree)

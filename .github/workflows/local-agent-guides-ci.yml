@@ -25,6 +25,7 @@ on:
       - 'studio/backend/routes/inference_parts/anthropic.py'
       - 'studio/backend/routes/inference_parts/responses.py'
       - 'studio/backend/routes/inference_parts/openai_models.py'
+      - 'studio/backend/routes/inference_parts/chat_completions.py'
       - 'studio/backend/main.py'
       - 'studio/backend/core/inference/llama_cpp.py'
       - 'studio/backend/models/**'
@@ -62,6 +63,7 @@ on:
       - 'studio/backend/routes/inference_parts/anthropic.py'
       - 'studio/backend/routes/inference_parts/responses.py'
       - 'studio/backend/routes/inference_parts/openai_models.py'
+      - 'studio/backend/routes/inference_parts/chat_completions.py'
       # Contracts asserted here that live outside routes/ (/api/health, KV-cache logs, dialect schemas).
       - 'studio/backend/main.py'
       - 'studio/backend/core/inference/llama_cpp.py'

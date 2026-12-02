@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import re
 from pathlib import Path
 
 import pytest
@@ -29,7 +30,18 @@ PS1 = PROBE_DIR / "sac-probe.ps1"
 
 @functools.cache
 def _text(path):
-    return Path(path).read_text(encoding = "utf-8")
+    text = Path(path).read_text(encoding = "utf-8")
+    if Path(path).name == "inference.py" and Path(path).parent.name == "routes":
+        # routes/inference.py runs its parts (routes/inference_parts/) in place of its _run_part lines.
+        text = re.sub(
+            r'^_run_part\("(\w+)"\)$',
+            lambda m: (Path(path).parent / "inference_parts" / f"{m.group(1)}.py").read_text(
+                encoding = "utf-8"
+            ),
+            text,
+            flags = re.M,
+        )
+    return text
 
 
 def _cut(

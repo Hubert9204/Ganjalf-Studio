@@ -14,6 +14,11 @@ import pytest
 from core.inference.providers import provider_hosted_tools
 from core.inference.tools import is_high_risk_tool_call
 
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 
 _ROUTE_SOURCE = pathlib.Path(__file__).resolve().parents[1] / "routes" / "inference.py"
 
@@ -536,7 +541,7 @@ def test_b_external_tool_loop_receives_requested_nudge_setting(monkeypatch, nudg
 
 def test_b_the_external_and_codex_paths_derive_the_gate_identically():
     """Both gates must read the same payload expressions, or one path gets more permissive."""
-    tree = ast.parse(_ROUTE_SOURCE.read_text(encoding = "utf-8"))
+    tree = ast.parse(inference_source())
     modes: set[str] = set()
     confirms: set[str] = set()
     for node in ast.walk(tree):

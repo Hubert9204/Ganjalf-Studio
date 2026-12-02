@@ -13,6 +13,11 @@ from fastapi import HTTPException
 from state import tool_approvals as approvals
 from utils.account_context import AccountContext, OWNER, as_api_caller, run_as
 
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 # Reuse the neighboring scripted tool transports and authenticated client harness.
 _TESTS_DIR = str(Path(__file__).resolve().parent)
 if _TESTS_DIR not in sys.path:
@@ -399,9 +404,7 @@ def test_a_settled_expiry_refuses_a_late_confirmation(full_access):
 def test_gguf_skill_preload_and_tool_loop_share_one_live_permission():
     import ast
 
-    source = (Path(__file__).resolve().parents[1] / "routes" / "inference.py").read_text(
-        encoding = "utf-8"
-    )
+    source = inference_source()
     fn = next(
         node
         for node in ast.walk(ast.parse(source))
