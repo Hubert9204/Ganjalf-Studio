@@ -25191,6 +25191,7 @@ def _python_exec(
 
         # Capture the group before any watcher can reap the leader (see _capture_process_group); None on Windows.
         pgid = _capture_process_group(proc)
+        _lower_tool_priority(pgid)  # as the terminal's: agent code runs below the desktop too
         _cap_tool_memory(proc, pgid, not disable_sandbox)
         _guard_system_memory(proc, pgid)
         _adopt_tool_pid(proc.pid)

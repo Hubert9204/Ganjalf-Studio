@@ -16,6 +16,8 @@ import threading
 import time
 from typing import Callable
 
+from utils.child_stdio import utf8_child_env
+
 logger = logging.getLogger(__name__)
 
 TIMEOUT_S = 900.0
@@ -107,14 +109,6 @@ def _env() -> dict:
     except Exception:  # noqa: BLE001
         keys = {"PATH", "HOME", "USERPROFILE", "SYSTEMROOT", "TEMP", "TMP", "TMPDIR"}
     return {k: v for k, v in os.environ.items() if k in keys or k in _PASS_KEYS}
-
-
-try:
-    from utils.child_stdio import utf8_child_env
-except Exception:  # noqa: BLE001
-
-    def utf8_child_env(env: dict) -> dict:
-        return {**env, "PYTHONIOENCODING": "utf-8"}
 
 
 def _hidden():
