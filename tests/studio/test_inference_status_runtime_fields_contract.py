@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
 
 
@@ -37,7 +38,16 @@ def _runtime_field_names() -> set[str]:
 
 def _splat_call_sites() -> list[tuple[int, set[str]]]:
     """(line, explicit keyword names) for every call that splats the runtime-fields helper."""
-    tree = ast.parse(ROUTE_PATH.read_text(encoding = "utf-8"))
+    # routes/inference.py runs its parts (inference_parts/*.py) in place of these lines; read them inline.
+    text = re.sub(
+        r'^_run_part\("(\w+)"\)$',
+        lambda m: (ROUTE_PATH.parent / "inference_parts" / f"{m.group(1)}.py").read_text(
+            encoding = "utf-8"
+        ),
+        ROUTE_PATH.read_text(encoding = "utf-8"),
+        flags = re.M,
+    )
+    tree = ast.parse(text)
     sites = []
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call):
