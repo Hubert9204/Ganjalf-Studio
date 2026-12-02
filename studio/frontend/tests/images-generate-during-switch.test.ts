@@ -12,7 +12,8 @@ import {
   pickReleasedWhileNewest,
 } from "../src/features/images/lib/generate-gate.ts";
 import { createPickGuard } from "../src/lib/diffusion-gguf-pick.ts";
-import { readSrc, readText } from "./helpers/kit.ts";
+import { readSrc } from "./helpers/kit.ts";
+import { inferenceSource } from "./helpers/inference-source.ts";
 
 const idle = {
   busy: null,
@@ -77,7 +78,7 @@ test("the Images page tracks every pick and gates the button on it", () => {
 test("the backend never runs an image generate while a load is in flight", () => {
   // Since #18626 a generate during a published load's tail waits that tail out; one that cannot (the pipeline is
   // not published yet, or the tail outlasts the cap) is still refused with the in-flight 409.
-  const routes = readText("../../backend/routes/inference.py");
+  const routes = inferenceSource();
   const branch = routes.match(
     /if await asyncio\.to_thread\(_image_load_in_flight\):\n([\s\S]*?)\n    global _direct_image_runs/,
   );

@@ -13,6 +13,7 @@ import test, { afterEach } from "node:test";
 
 import { readSrc } from "./helpers/kit.ts";
 import { loadWithStubs } from "./helpers/module-stubs.ts";
+import { inferenceSource } from "./helpers/inference-source.ts";
 
 register("./helpers/settings-api-resolver.mjs", import.meta.url);
 const originalFetch = globalThis.fetch;
@@ -184,10 +185,7 @@ test("the wording matched here is the backend's", (t) => {
 });
 
 test("the NVFP4 refusal's settings button keys on the backend's wording", () => {
-  const backend = readFileSync(
-    new URL("../../backend/routes/inference.py", import.meta.url),
-    "utf8",
-  );
+  const backend = inferenceSource();
   const action = readSrc("features/settings/lib/model-memory-action.ts");
   const marker = /ENGINE_SETTINGS_MARKER = "([^"]+)"/.exec(action)?.[1];
   assert.ok(marker);

@@ -16,6 +16,7 @@ import {
   emptyCanvasConsole,
   parseCanvasReport,
 } from "../src/features/chat/artifacts/canvas-console.ts";
+import { inferenceSource } from "./helpers/inference-source.ts";
 
 const frameSource = readFileSync(
   fileURLToPath(
@@ -384,12 +385,7 @@ test("Firefox and WebKit stacks keep the canvas's frames and drop the shell's", 
 });
 
 test("the shell's render frame carries the name the stack trim looks for", () => {
-  const shell = readFileSync(
-    fileURLToPath(
-      new URL("../../backend/routes/inference.py", import.meta.url),
-    ),
-    "utf8",
-  );
+  const shell = inferenceSource();
   assert.match(shell, /const unslothRenderArtifact = \(html\) =>/);
   assert.match(shell, /unslothRenderArtifact\(data\.html\);/);
 });

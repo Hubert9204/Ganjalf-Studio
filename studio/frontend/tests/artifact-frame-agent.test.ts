@@ -2,11 +2,11 @@
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
+import { inferenceSource } from "./helpers/inference-source.ts";
 
-const backend = readFileSync(new URL("../../backend/routes/inference.py", import.meta.url), "utf8");
+const backend = inferenceSource();
 const shell = backend.match(/_ARTIFACT_PREVIEW_FRAME_HTML = """([\s\S]*?)"""/)![1]!.replace(/\\(["\\])/g, "$1");
 const script = shell.match(/<script>([\s\S]*?)<\/script>/)![1]!;
 
