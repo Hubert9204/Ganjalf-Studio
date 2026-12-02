@@ -222,7 +222,8 @@ def _fake_mac(monkeypatch, machine, hw_arm64):
     "machine, hw_arm64, expected_machine, expected_asset",
     [
         ("x86_64", True, "arm64", MAC_ARM),  # Rosetta
-        ("x86_64", False, "x86_64", MAC_X64),  # Intel Mac, key absent or unreadable
+        # Intel Mac, key absent or unreadable: unsupported, so no prebuilt is planned.
+        ("x86_64", False, "x86_64", None),
         ("arm64", True, "arm64", MAC_ARM),  # native arm64
     ],
 )
@@ -232,10 +233,16 @@ def test_macos_host_machine(machine, hw_arm64, expected_machine, expected_asset,
     assert host.machine == expected_machine
     assert host.is_arm64 == (expected_machine == "arm64")
     assert host.is_x86_64 == (expected_machine == "x86_64")
-    plan = ILP.direct_upstream_release_plan(
-        _release([MAC_ARM, MAC_X64]), host, ILP.UPSTREAM_REPO, "latest"
-    )
-    assert [a.name for a in plan.attempts] == [expected_asset]
+    if expected_asset is None:
+        with pytest.raises(ILP.PrebuiltFallback, match = "no compatible upstream prebuilt"):
+            ILP.direct_upstream_release_plan(
+                _release([MAC_ARM, MAC_X64]), host, ILP.UPSTREAM_REPO, "latest"
+            )
+    else:
+        plan = ILP.direct_upstream_release_plan(
+            _release([MAC_ARM, MAC_X64]), host, ILP.UPSTREAM_REPO, "latest"
+        )
+        assert [a.name for a in plan.attempts] == [expected_asset]
     cheap = ILP.platform_only_host()
     assert (cheap.machine, cheap.is_arm64, cheap.is_x86_64) == (
         host.machine,

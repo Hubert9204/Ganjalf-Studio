@@ -3945,7 +3945,8 @@ class TestResolveUpstreamAssetChoice:
         with pytest.raises(PrebuiltFallback, match = "macOS arm64"):
             resolve_upstream_asset_choice(host, self.TAG)
 
-    def test_macos_x86_64(self, monkeypatch):
+    def test_macos_x86_64_has_no_prebuilt(self, monkeypatch):
+        """Intel Macs are not supported: even a published x64 asset is not chosen."""
         name = f"llama-{self.TAG}-bin-macos-x64.tar.gz"
         self._mock_github_assets(monkeypatch, {name: f"https://x/{name}"})
         host = make_host(
@@ -3957,9 +3958,8 @@ class TestResolveUpstreamAssetChoice:
             has_physical_nvidia = False,
             has_usable_nvidia = False,
         )
-        result = resolve_upstream_asset_choice(host, self.TAG)
-        assert result.install_kind == "macos-x64"
-        assert result.name == name
+        with pytest.raises(PrebuiltFallback, match = "no prebuilt policy"):
+            resolve_upstream_asset_choice(host, self.TAG)
 
     def test_linux_aarch64(self, monkeypatch):
         self._mock_github_assets(monkeypatch, {})

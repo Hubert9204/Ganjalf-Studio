@@ -1400,20 +1400,6 @@ def direct_upstream_release_plan(
                     install_kind = "macos-arm64",
                 )
             )
-    elif host.is_macos and host.is_x86_64:
-        asset_name = f"llama-{release_tag}-bin-macos-x64.tar.gz"
-        asset_url = assets.get(asset_name)
-        if asset_url:
-            attempts.append(
-                AssetChoice(
-                    repo = repo,
-                    tag = release_tag,
-                    name = asset_name,
-                    url = asset_url,
-                    source_label = "upstream",
-                    install_kind = "macos-x64",
-                )
-            )
     elif host.is_linux and host.is_x86_64 and not host.has_usable_nvidia and not host.has_rocm:
         # ROCm hosts are excluded: no per-gfx ROCm asset here, so they source-build rather than get CPU.
         # Vulkan for Intel/AMD-without-ROCm falls back to CPU when no Vulkan device enumerates.
@@ -4165,19 +4151,6 @@ def resolve_upstream_asset_choice(host: HostInfo, llama_tag: str) -> AssetChoice
             install_kind = "macos-arm64",
         )
 
-    if host.is_macos and host.is_x86_64:
-        upstream_name = f"llama-{llama_tag}-bin-macos-x64.tar.gz"
-        if upstream_name not in upstream_assets:
-            raise PrebuiltFallback("upstream macOS x64 asset was not found")
-        return AssetChoice(
-            repo = UPSTREAM_REPO,
-            tag = llama_tag,
-            name = upstream_name,
-            url = upstream_assets[upstream_name],
-            source_label = "upstream",
-            install_kind = "macos-x64",
-        )
-
     raise PrebuiltFallback(f"no prebuilt policy exists for {host.system} {host.machine}")
 
 
@@ -4329,8 +4302,6 @@ def resolve_release_asset_choice(
         published_choice = published_asset_choice_for_kind(release, "windows-arm64")
     elif host.is_macos and host.is_arm64:
         published_choice = published_asset_choice_for_kind(release, "macos-arm64")
-    elif host.is_macos and host.is_x86_64:
-        published_choice = published_asset_choice_for_kind(release, "macos-x64")
 
     if published_choice is not None:
         try:
