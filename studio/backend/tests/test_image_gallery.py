@@ -592,7 +592,7 @@ def _recipe_keys_written() -> set[str]:
     from pathlib import Path
 
     tree = ast.parse(
-        (Path(__file__).resolve().parents[1] / "routes" / "inference.py").read_text(
+        (Path(__file__).resolve().parents[1] / "routes" / "inference_media.py").read_text(
             encoding = "utf-8"
         )
     )

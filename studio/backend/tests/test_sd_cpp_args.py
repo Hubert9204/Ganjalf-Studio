@@ -347,7 +347,8 @@ def test_forces_cpu_backend_only_for_a_paravirtual_mps_device(monkeypatch):
 def test_image_load_route_skips_the_diffusion_claim_for_a_forced_cpu_native_load():
     import inspect
 
-    import routes.inference as inference_routes
+    import routes.inference  # noqa: F401  loads routes.inference_media, home of the image routes
+    import routes.inference_media as inference_routes
 
     source = inspect.getsource(inference_routes)
     start = source.index("off_torch = await asyncio.to_thread(off_torch_sd_cpp_device)")

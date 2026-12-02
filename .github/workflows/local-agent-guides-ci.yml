@@ -22,6 +22,7 @@ on:
       - 'unsloth_cli/commands/*.py'
       # inference.py declares every endpoint the preflight curls.
       - 'studio/backend/routes/inference.py'
+      - 'studio/backend/routes/inference_*.py'
       - 'studio/backend/main.py'
       - 'studio/backend/core/inference/llama_cpp.py'
       - 'studio/backend/models/**'
@@ -56,6 +57,7 @@ on:
       - 'unsloth_cli/*'
       - 'unsloth_cli/commands/*.py'
       - 'studio/backend/routes/inference.py'
+      - 'studio/backend/routes/inference_*.py'
       # Contracts asserted here that live outside routes/ (/api/health, KV-cache logs, dialect schemas).
       - 'studio/backend/main.py'
       - 'studio/backend/core/inference/llama_cpp.py'

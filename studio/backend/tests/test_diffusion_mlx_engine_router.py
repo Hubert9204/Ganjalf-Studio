@@ -727,7 +727,7 @@ def test_every_load_route_and_the_residency_estimate_pass_loras_to_engine_select
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[1]
-    for rel, minimum in (("routes/inference.py", 3), ("core/inference/gpu_residency.py", 1)):
+    for rel, minimum in (("routes/inference_media.py", 3), ("core/inference/gpu_residency.py", 1)):
         source = (root / rel).read_text(encoding = "utf-8")
         calls = [
             c
@@ -747,7 +747,9 @@ def test_every_load_route_and_the_residency_estimate_pass_loras_to_engine_select
         for call in calls:
             kw = {k.arg: k.value for k in call.keywords}
             assert {"with_loras", "mlx_blocker"} <= set(kw), f"{rel}: {ast.unparse(call)[:120]}"
-            assert getattr(kw["with_loras"].func, "id", None) in (
+            func = kw["with_loras"].func
+            # routes/inference_media.py reads it off routes.inference as _inf._has_active_loras.
+            assert (getattr(func, "id", None) or getattr(func, "attr", None)) in (
                 "_has_active_loras",
                 "has_active_loras",
             ), f"{rel}: {ast.unparse(call)[:120]}"

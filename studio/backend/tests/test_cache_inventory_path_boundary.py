@@ -1053,6 +1053,10 @@ def _source(target: str) -> str:
         "video": video_routes,
         "models": models_routes,
     }[module]
+    if holder is inference_routes and not attribute:
+        # The image routes moved to routes/inference_media.py; the module is both files.
+        import sys
+        return inspect.getsource(holder) + inspect.getsource(sys.modules["routes.inference_media"])
     return inspect.getsource(getattr(holder, attribute) if attribute else holder)
 
 

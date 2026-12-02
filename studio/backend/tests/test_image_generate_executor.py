@@ -92,14 +92,16 @@ def test_results_and_errors_pass_through(monkeypatch, raises):
 
 
 def _render_slot_dispatches(name: str) -> list[str]:
-    tree = ast.parse(open(inference.__file__, encoding = "utf-8").read())
+    # The image routes live in routes/inference_media.py, which reads patched names as _inf.<name>.
+    media = inference.__file__.replace("inference.py", "inference_media.py")
+    trees = [ast.parse(open(path, encoding = "utf-8").read()) for path in (inference.__file__, media)]
     callees = []
-    for node in ast.walk(tree):
+    for node in (n for tree in trees for n in ast.walk(tree)):
         if not (isinstance(node, ast.Await) and isinstance(node.value, ast.Call)):
             continue
         call = node.value
         if call.args and isinstance(call.args[0], ast.Name) and call.args[0].id == name:
-            callees.append(ast.unparse(call.func))
+            callees.append(ast.unparse(call.func).removeprefix("_inf."))
     return callees
 
 

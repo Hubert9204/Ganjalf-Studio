@@ -522,7 +522,7 @@ def test_every_begin_load_accepts_it():
 
 
 def test_routes_forward_it_only_when_set():
-    for rel in ("routes/inference.py", "routes/video.py"):
+    for rel in ("routes/inference_media.py", "routes/video.py"):
         src = (BACKEND_DIR / rel).read_text(encoding = "utf-8")
         assert (
             '**({"int8_attention": request.int8_attention} if request.int8_attention else {})'

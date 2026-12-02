@@ -1068,7 +1068,8 @@ def test_always_refuses_replacing_a_loaded_media_model_with_another_repo(
 def test_always_identifies_media_by_model_path_not_the_callers_display_label(arb_log, monkeypatch):
     import inspect
 
-    import routes.inference as image_routes
+    import routes.inference  # noqa: F401  loads routes.inference_media, which holds the image routes
+    import routes.inference_media as image_routes
     import routes.video as video_routes
 
     # A resident loaded from a local copy keeps its label, yet only its path says what it holds.

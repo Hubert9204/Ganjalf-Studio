@@ -2292,7 +2292,8 @@ def test_the_route_tells_the_selection_which_card_it_picked(fake_settings):
         in body
     )
 
-    import routes.inference as inference_routes
+    import routes.inference  # noqa: F401  loads routes.inference_media, home of the image routes
+    import routes.inference_media as inference_routes
 
     route_source = inspect.getsource(inference_routes)
     call = route_source.split("                select_and_activate_engine,", 1)[1][:600]
