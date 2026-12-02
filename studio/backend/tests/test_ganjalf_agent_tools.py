@@ -592,6 +592,40 @@ def test_agent_commands_run_below_the_desktop(project, monkeypatch):
     assert out.strip().splitlines()[-1].strip() == str(base)
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason = "reads /proc children lists")
+def test_a_child_in_a_session_of_its_own_is_reniced_too(monkeypatch):
+    """bubblewrap moves the command into a new session; one that got there before the group
+    renice still runs below the desktop."""
+    import subprocess
+
+    monkeypatch.delenv("GANJALF_TOOL_NICE", raising = False)
+    proc = subprocess.Popen(["bash", "-c", "setsid sleep 20 & wait"], start_new_session = True)
+    try:
+        deadline = time.monotonic() + 10
+        inner = []
+        while time.monotonic() < deadline:
+            inner = [
+                pid for pid in tools._linux_descendants(proc.pid) if os.getpgid(pid) != proc.pid
+            ]
+            if inner:
+                break
+            time.sleep(0.05)
+        if not inner:
+            pytest.skip("no /proc children lists here, or setsid is missing")
+        tools._lower_tool_priority(proc.pid)
+        want = max(os.nice(0), 10)
+        assert os.getpriority(os.PRIO_PROCESS, inner[0]) == want
+        assert os.getpriority(os.PRIO_PROCESS, proc.pid) == want
+    finally:
+        for pid in tools._linux_descendants(proc.pid):
+            try:
+                os.kill(pid, 9)
+            except OSError:
+                pass
+        proc.kill()
+        proc.wait()
+
+
 def test_a_command_is_stopped_before_the_machine_runs_out_of_memory(project, monkeypatch):
     pytest.importorskip("psutil")
     total = 64 * 1024**3

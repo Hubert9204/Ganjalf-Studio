@@ -25308,10 +25308,45 @@ def _lower_tool_priority(pgid) -> None:
         nice = 10
     if nice <= 0:
         return
+    nice = min(nice, 19)
     try:
-        os.setpriority(os.PRIO_PGRP, pgid, min(nice, 19))
+        os.setpriority(os.PRIO_PGRP, pgid, nice)
     except (OSError, AttributeError):
         pass  # already lower than that, or not allowed: leave it
+    # bubblewrap starts the command in a session of its own, so a child it forked before the
+    # renice above is outside the group: renice the leader's descendants one by one too. One forked
+    # after either step inherits the niceness from its reniced parent.
+    for pid in _linux_descendants(pgid):
+        try:
+            if os.getpriority(os.PRIO_PROCESS, pid) < nice:
+                os.setpriority(os.PRIO_PROCESS, pid, nice)
+        except (OSError, AttributeError):
+            pass  # exited meanwhile, or not ours to change
+
+
+def _linux_descendants(pid: int) -> "list[int]":
+    """Every process below pid, from /proc's children lists; empty where /proc lacks them."""
+    if sys.platform != "linux":
+        return []
+    found: "list[int]" = []
+    pending = [pid]
+    while pending and len(found) < 4096:
+        parent = pending.pop()
+        try:
+            tasks = os.listdir(f"/proc/{parent}/task")
+        except OSError:
+            continue
+        for tid in tasks:
+            try:
+                with open(f"/proc/{parent}/task/{tid}/children", encoding = "ascii") as handle:
+                    children = [int(c) for c in handle.read().split()]
+            except (OSError, ValueError):
+                continue
+            for child in children:
+                if child not in found:
+                    found.append(child)
+                    pending.append(child)
+    return found
 
 
 def _bash_exec(
