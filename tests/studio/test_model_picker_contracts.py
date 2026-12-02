@@ -80,7 +80,18 @@ def _variant_select_meta(picker: str) -> str:
 def _read_backend(rel: str) -> str:
     path = WORKDIR / "studio" / "backend" / rel
     assert path.exists(), f"missing backend source file: {path}"
-    return path.read_text(encoding = "utf-8")
+    text = path.read_text(encoding = "utf-8")
+    if rel == "routes/inference.py":
+        # routes/inference.py runs its parts (inference_parts/*.py) in place of these lines.
+        text = re.sub(
+            r'^_run_part\("(\w+)"\)$',
+            lambda m: (path.parent / "inference_parts" / f"{m.group(1)}.py").read_text(
+                encoding = "utf-8"
+            ),
+            text,
+            flags = re.M,
+        )
+    return text
 
 
 # Backend rules are read from the parse tree; helpers raise rather than return empty.

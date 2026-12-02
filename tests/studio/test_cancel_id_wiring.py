@@ -9,7 +9,16 @@ from pathlib import Path
 
 WORKSPACE = Path(__file__).resolve().parents[2]
 MODELS_SRC = (WORKSPACE / "studio/backend/models/inference.py").read_text(encoding = "utf-8")
-ROUTES_SRC = (WORKSPACE / "studio/backend/routes/inference.py").read_text(encoding = "utf-8")
+_ROUTES_PATH = WORKSPACE / "studio/backend/routes/inference.py"
+# routes/inference.py runs its parts (inference_parts/*.py) in place of these lines; read them inline.
+ROUTES_SRC = re.sub(
+    r'^_run_part\("(\w+)"\)$',
+    lambda m: (_ROUTES_PATH.parent / "inference_parts" / f"{m.group(1)}.py").read_text(
+        encoding = "utf-8"
+    ),
+    _ROUTES_PATH.read_text(encoding = "utf-8"),
+    flags = re.M,
+)
 ADAPTER_SRC = (WORKSPACE / "studio/frontend/src/features/chat/api/chat-adapter.ts").read_text(
     encoding = "utf-8"
 )

@@ -551,7 +551,13 @@ def test_routes_inference_reads_cached_audio_type_not_calls_detect():
     """routes/inference.py must read cached _audio_type/_is_audio, not call
     detect_audio_type / init_audio_codec directly (both moved into load_model)."""
     f = _REPO_ROOT / "studio" / "backend" / "routes" / "inference.py"
-    text = f.read_text(encoding = "utf-8")
+    # routes/inference.py runs its parts (inference_parts/*.py) in place of these lines.
+    text = re.sub(
+        r'^_run_part\("(\w+)"\)$',
+        lambda m: (f.parent / "inference_parts" / f"{m.group(1)}.py").read_text(encoding = "utf-8"),
+        f.read_text(encoding = "utf-8"),
+        flags = re.M,
+    )
     assert "llama_backend.detect_audio_type(" not in text, (
         "routes/inference.py should not call detect_audio_type directly; "
         "load_model already cached it under the lock."

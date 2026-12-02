@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import ast
+import re
 import importlib.util
 import sys
 import random
@@ -11,7 +12,15 @@ from pathlib import Path
 
 
 SOURCE_PATH = Path(__file__).resolve().parents[2] / "studio" / "backend" / "routes" / "inference.py"
-_SRC = SOURCE_PATH.read_text(encoding = "utf-8")
+# routes/inference.py runs its parts (inference_parts/*.py) in place of these lines; read them inline.
+_SRC = re.sub(
+    r'^_run_part\("(\w+)"\)$',
+    lambda m: (SOURCE_PATH.parent / "inference_parts" / f"{m.group(1)}.py").read_text(
+        encoding = "utf-8"
+    ),
+    SOURCE_PATH.read_text(encoding = "utf-8"),
+    flags = re.M,
+)
 _TREE = ast.parse(_SRC)
 
 

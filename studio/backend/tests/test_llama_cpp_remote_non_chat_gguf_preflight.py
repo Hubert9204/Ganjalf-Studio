@@ -17,6 +17,11 @@ import core.inference.diffusion_compat as diffusion_compat
 import core.inference.llama_cpp as llama_cpp_module
 from core.inference.llama_cpp import GgufLoadIntent, LlamaCppBackend
 
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 GGUF_MAGIC = 0x46554747
 
 
@@ -617,11 +622,7 @@ def test_the_route_entry_point_fails_open(monkeypatch, tmp_path):
 
 
 def test_the_route_asks_before_it_takes_the_gpu():
-    import inspect as _inspect
-
-    from routes import inference as inference_routes
-
-    src = _inspect.getsource(inference_routes)
+    src = inference_source()
     refusal = src.index("non_chat_gguf_refusal_for_intent")
     acquire = src.index("lambda: gguf_load_stack.enter_context(chat_load_in_flight())")
     assert refusal < acquire
