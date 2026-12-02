@@ -4554,7 +4554,15 @@ PY
 }
 
 _LOCAL_LLAMA_CPP_LINKED=false
-if [ -n "${UNSLOTH_LOCAL_LLAMA_CPP_DIR:-}" ]; then
+if [ "${UNSLOTH_SKIP_LLAMA_INSTALL:-0}" = "1" ]; then
+    # Remote providers only (Ganjalf's remote profile): no local GGUF inference, so neither a
+    # prebuilt nor a source build. Treated like a linked tree below so every later llama.cpp
+    # step stands aside and the install is not reported degraded.
+    step "llama.cpp" "install skipped (UNSLOTH_SKIP_LLAMA_INSTALL=1); local GGUF models will not run"
+    _LOCAL_LLAMA_CPP_LINKED=true
+    _NEED_LLAMA_SOURCE_BUILD=false
+    _SKIP_PREBUILT_INSTALL=true
+elif [ -n "${UNSLOTH_LOCAL_LLAMA_CPP_DIR:-}" ]; then
     if [ ! -d "$UNSLOTH_LOCAL_LLAMA_CPP_DIR" ]; then
         _report_denied_ancestor "$UNSLOTH_LOCAL_LLAMA_CPP_DIR" "UNSLOTH_LOCAL_LLAMA_CPP_DIR"
         step "llama.cpp" "UNSLOTH_LOCAL_LLAMA_CPP_DIR does not exist: $UNSLOTH_LOCAL_LLAMA_CPP_DIR" "$C_ERR"
@@ -4626,7 +4634,7 @@ if [ "$_LOCAL_LLAMA_CPP_LINKED" != true ]; then
 fi
 
 if [ "$_LOCAL_LLAMA_CPP_LINKED" = true ]; then
-    : # local directory linked above; skip prebuilt install
+    : # local directory linked above, or the install skipped; no prebuilt install
 elif [ -n "$_explicit_llama_source_backend" ] && [ "$_NEED_LLAMA_SOURCE_BUILD" = true ]; then
     step "llama.cpp" "$_explicit_llama_source_backend was explicitly requested, but this installation requires a source build" "$C_ERR"
     substep "Explicit backend selection requires a matching prebuilt bundle; allow prebuilts or unset UNSLOTH_LLAMA_CPP_BACKEND"

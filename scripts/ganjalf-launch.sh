@@ -26,6 +26,12 @@
 #                           Budget is on Auto (default 6144; 0 leaves it to the model)
 #   GANJALF_AUTO_SKILLS=0   do not let the backend load the skill that fits each request
 #   GANJALF_PAGE_CHECK=0    do not install or offer check_page (headless Chromium for web pages)
+#   GANJALF_PROFILE=remote  install for remote providers only (OpenAI, Anthropic, OpenRouter, a
+#                           server on another machine...): no PyTorch, llama.cpp, whisper.cpp or
+#                           audio.cpp, so models do not run on this computer. Remembered: later
+#                           launches keep it until GANJALF_PROFILE=local, which installs the rest
+#                           over it. For the smallest install start in a new GANJALF_HOME.
+#                           Default: local (everything).
 #   UNSLOTH_NO_TORCH=1      first run only: skip PyTorch (GGUF-only, much smaller install)
 #   ROLLING_INSTRUCTION_PIN_GROUPS=<n>  user messages kept in the prompt when the context
 #                           window rolls (default here: 2; 0 turns it off, as upstream does)
@@ -214,11 +220,31 @@ fi
 INSTALLED_MARKER="$UNSLOTH_STUDIO_HOME/.ganjalf-installed"
 REPO_REV="$(git -C "$REPO_DIR" rev-parse HEAD:studio/frontend HEAD:pyproject.toml 2>/dev/null | tr '\n' ' ' || true)"
 [ -n "${REPO_REV// /}" ] || REPO_REV="unknown"
-if [ "$(cat "$INSTALLED_MARKER" 2>/dev/null || true)" != "$REPO_REV" ]; then
-  echo "Installing into $UNSLOTH_STUDIO_HOME (first run, or the frontend or dependencies changed; this can take a while)..."
-  (cd "$REPO_DIR" && UNSLOTH_SKIP_AUTOSTART=1 bash ./install.sh --local)
+# The profile is remembered beside the marker, so a plain launch after `git pull` keeps it.
+PROFILE_FILE="$UNSLOTH_STUDIO_HOME/.ganjalf-profile"
+PROFILE="${GANJALF_PROFILE:-$(cat "$PROFILE_FILE" 2>/dev/null || true)}"
+PROFILE="${PROFILE:-local}"
+case "$PROFILE" in
+  local|remote) ;;
+  *) echo "GANJALF_PROFILE must be local or remote, not '$PROFILE'." >&2; exit 1 ;;
+esac
+# A local install keeps the marker it always had; a remote one adds the profile, so switching
+# either way installs again.
+WANTED_MARKER="$REPO_REV"
+[ "$PROFILE" = "local" ] || WANTED_MARKER="$REPO_REV profile=$PROFILE"
+if [ "$(cat "$INSTALLED_MARKER" 2>/dev/null || true)" != "$WANTED_MARKER" ]; then
+  echo "Installing into $UNSLOTH_STUDIO_HOME (first run, or the frontend, dependencies or profile changed; this can take a while)..."
+  # Saved first, so an install that fails is retried with the same profile.
   mkdir -p "$UNSLOTH_STUDIO_HOME"
-  echo "$REPO_REV" > "$INSTALLED_MARKER"
+  echo "$PROFILE" > "$PROFILE_FILE"
+  if [ "$PROFILE" = "remote" ]; then
+    echo "Profile: remote providers only (no PyTorch, llama.cpp, whisper.cpp or audio.cpp)."
+    (cd "$REPO_DIR" && UNSLOTH_SKIP_AUTOSTART=1 UNSLOTH_NO_TORCH=1 UNSLOTH_SKIP_LLAMA_INSTALL=1 \
+      UNSLOTH_SKIP_WHISPER_INSTALL=1 UNSLOTH_SKIP_AUDIO_CPP_INSTALL=1 bash ./install.sh --local)
+  else
+    (cd "$REPO_DIR" && UNSLOTH_SKIP_AUTOSTART=1 bash ./install.sh --local)
+  fi
+  echo "$WANTED_MARKER" > "$INSTALLED_MARKER"
 fi
 seed_defaults
 user_folders
