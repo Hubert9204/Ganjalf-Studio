@@ -50,7 +50,14 @@ def _spawn(script):
 
 
 def _open_fds():
-    return len(os.listdir("/proc/self/fd")) if os.path.isdir("/proc/self/fd") else None
+    """The fd numbers open now. A set, not a count: a thread from another test in this worker
+    may close one of its own fds meanwhile, which a count would report as a mismatch."""
+    return frozenset(os.listdir("/proc/self/fd")) if os.path.isdir("/proc/self/fd") else None
+
+
+def _no_new_fds(before) -> bool:
+    after = _open_fds()
+    return before is None or after <= before
 
 
 @pytest.fixture
@@ -101,7 +108,7 @@ def test_linux_uses_a_pidfd_and_closes_it(event_waits):
     _drain_process_output(proc, 30, None, pgid = pgid)
     proc.stdout.close()
     assert event_waits == [("pidfd", True)]
-    assert _open_fds() == before
+    assert _no_new_fds(before), sorted(_open_fds() - before)
 
 
 @posix_only
@@ -118,7 +125,7 @@ def test_a_timeout_still_fires_at_the_deadline_and_kills(event_waits):
     assert proc.returncode == -9
     assert 0.5 <= elapsed < 5
     assert event_waits[0] == (event_waits[0][0], False)
-    assert _open_fds() == before
+    assert _no_new_fds(before), sorted(_open_fds() - before)
 
 
 @posix_only
@@ -183,7 +190,7 @@ def test_waitid_refusal_falls_back_and_closes_the_pidfd(monkeypatch, event_waits
     proc.stdout.close()
     assert proc.returncode == 0
     assert event_waits == []
-    assert _open_fds() == before
+    assert _no_new_fds(before), sorted(_open_fds() - before)
 
 
 @posix_only
