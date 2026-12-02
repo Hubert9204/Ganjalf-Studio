@@ -10,6 +10,11 @@ from pathlib import Path
 
 import pytest
 
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from fastapi import HTTPException  # noqa: E402
@@ -201,10 +206,8 @@ def test_nothing_resident_reads_as_holding_the_gpu():
 
 
 def _inference_source() -> str:
-    import pathlib
-
-    # Explicit encoding: read_text() defaults to the locale one, cp1252 on Windows,
-    return pathlib.Path(ri.__file__).read_text(encoding = "utf-8")
+    # routes/inference.py with its parts (routes/inference_parts/) inlined, read as UTF-8.
+    return inference_source()
 
 
 def test_the_already_loaded_branch_guards_its_acquire():

@@ -20,6 +20,11 @@ from routes.inference import (
     _reject_unsupported_content_parts,
 )
 
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests may import this module top-level, without its package
+    from inference_source import inference_source
+
 
 AUDIO_B64 = "UklGRiQAAABXQVZF"
 
@@ -525,7 +530,7 @@ def test_the_preview_route_refuses_misplaced_audio_before_it_loads():
 
 def test_the_text_only_checkpoint_refusal_precedes_the_branch_that_consumes_audio():
     """The text-only audio refusal must sit before the audio branch, which auto-switch-off skips."""
-    source = Path(inference_route.__file__).read_text(encoding = "utf-8")
+    source = inference_source()
     branch = source.index('if payload.audio_base64 and not model_info.get("has_audio_input"):')
     consume = source.index('if payload.audio_base64 and model_info.get("has_audio_input"):')
 
