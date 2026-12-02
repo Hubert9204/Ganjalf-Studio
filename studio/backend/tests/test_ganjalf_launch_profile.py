@@ -119,8 +119,8 @@ def test_an_unknown_profile_is_refused_before_installing(checkout, tmp_path):
 def test_setup_skips_llama_cpp_without_reporting_it_degraded():
     """The skip takes the linked-tree path, which every later llama.cpp step stands aside for."""
     text = SETUP.read_text(encoding = "utf-8")
-    start = text.index('if [ "${UNSLOTH_SKIP_LLAMA_INSTALL:-0}" = "1" ]; then')
-    branch = text[start : text.index("elif", start)]
+    start = text.index('if [ "${UNSLOTH_SKIP_LLAMA_INSTALL:-0}" = "1" ]')
+    branch = text[start : text.index("\nfi\n", start)]
     for line in (
         "_LOCAL_LLAMA_CPP_LINKED=true",
         "_NEED_LLAMA_SOURCE_BUILD=false",

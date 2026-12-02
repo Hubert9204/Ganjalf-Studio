@@ -4554,15 +4554,7 @@ PY
 }
 
 _LOCAL_LLAMA_CPP_LINKED=false
-if [ "${UNSLOTH_SKIP_LLAMA_INSTALL:-0}" = "1" ]; then
-    # Remote providers only (Ganjalf's remote profile): no local GGUF inference, so neither a
-    # prebuilt nor a source build. Treated like a linked tree below so every later llama.cpp
-    # step stands aside and the install is not reported degraded.
-    step "llama.cpp" "install skipped (UNSLOTH_SKIP_LLAMA_INSTALL=1); local GGUF models will not run"
-    _LOCAL_LLAMA_CPP_LINKED=true
-    _NEED_LLAMA_SOURCE_BUILD=false
-    _SKIP_PREBUILT_INSTALL=true
-elif [ -n "${UNSLOTH_LOCAL_LLAMA_CPP_DIR:-}" ]; then
+if [ -n "${UNSLOTH_LOCAL_LLAMA_CPP_DIR:-}" ]; then
     if [ ! -d "$UNSLOTH_LOCAL_LLAMA_CPP_DIR" ]; then
         _report_denied_ancestor "$UNSLOTH_LOCAL_LLAMA_CPP_DIR" "UNSLOTH_LOCAL_LLAMA_CPP_DIR"
         step "llama.cpp" "UNSLOTH_LOCAL_LLAMA_CPP_DIR does not exist: $UNSLOTH_LOCAL_LLAMA_CPP_DIR" "$C_ERR"
@@ -4621,6 +4613,16 @@ elif [ -n "${UNSLOTH_LOCAL_LLAMA_CPP_DIR:-}" ]; then
         _NEED_LLAMA_SOURCE_BUILD=false
         _SKIP_PREBUILT_INSTALL=true
     fi
+fi
+
+# Remote providers only (Ganjalf's remote profile): no local GGUF inference, so neither a
+# prebuilt nor a source build. Treated like a linked tree so every later llama.cpp step stands
+# aside and the install is not reported degraded. A linked local tree, if one was given, wins.
+if [ "${UNSLOTH_SKIP_LLAMA_INSTALL:-0}" = "1" ] && [ "$_LOCAL_LLAMA_CPP_LINKED" != true ]; then
+    step "llama.cpp" "install skipped (UNSLOTH_SKIP_LLAMA_INSTALL=1); local GGUF models will not run"
+    _LOCAL_LLAMA_CPP_LINKED=true
+    _NEED_LLAMA_SOURCE_BUILD=false
+    _SKIP_PREBUILT_INSTALL=true
 fi
 
 # Check here: the source-build swap only reaches its guards after the whole build.
