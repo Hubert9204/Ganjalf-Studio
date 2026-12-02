@@ -40,7 +40,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 RULE=$(printf '\342\224\200%.0s' {1..52})
 
 # ── Parse flags ──
-# --local: overlay unsloth editable and unsloth-zoo from git main (mirrors install.sh --local).
+# --local: overlay unsloth editable and the unsloth-zoo commit install.sh pins (mirrors install.sh --local).
 # ── Parse flags ──
 if [ "$#" -gt 0 ]; then
     for _arg in "$@"; do
@@ -1461,7 +1461,7 @@ if [ "$_LLAMA_ONLY" = "1" ]; then
     substep "llama.cpp only mode"
 fi
 if [ "${STUDIO_LOCAL_INSTALL:-0}" = "1" ]; then
-    substep "local mode: overlaying $REPO_ROOT (editable) + unsloth-zoo from git main"
+    substep "local mode: overlaying $REPO_ROOT (editable) + the pinned unsloth-zoo"
 fi
 # ── Clean up stale caches ──
 rm -rf "$REPO_ROOT/unsloth_compiled_cache"

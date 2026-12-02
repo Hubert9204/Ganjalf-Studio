@@ -50,7 +50,7 @@
 - **Tema e identità Ganjalf**: palette grigio-argento con accento blu freddo (chiara e scura), mascotte con cappello blu e pipa grigia, logo in barra laterale, icona e titolo della scheda. Le palette con nome di Unsloth restano disponibili.
 - **Animazione di lavoro**: mentre il modello pensa, scrive o lavora da agente compare un libro che si sfoglia accanto a una pipa che fuma, al posto dello spinner.
 
-**Tutto il resto di Unsloth Studio**: esecuzione e addestramento di modelli, chat, agenti e strumenti, API compatibile con OpenAI, RAG e ricerca.
+**Il resto di Unsloth Studio, tranne l'addestramento**: esecuzione dei modelli (GGUF, safetensors, MLX, immagini, video e audio), chat, agenti e strumenti, API compatibile con OpenAI, RAG e ricerca, export in GGUF.
 
 ## 📜 Le skill
 
@@ -138,6 +138,8 @@ Tabella completa per Qwen, Nemotron e Gemma in [studio/ganjalf_prompts/README.md
 | [studio/ganjalf_prompts/README.md](studio/ganjalf_prompts/README.md) | protocollo agentico e campionamento consigliato |
 | [studio/ganjalf_skills/README.md](studio/ganjalf_skills/README.md) | skill di serie e come scriverne |
 | [studio/GANJALF_UPDATES.md](studio/GANJALF_UPDATES.md) | aggiornamenti, avviso nell'interfaccia, allineamento con Unsloth |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | come è fatto Ganjalf Studio: launcher e installer, backend (e le parti di `routes/inference.py`), giri degli strumenti, frontend, CI |
+| [docs/CODEBASE_CLEANUP_REPORT.md](docs/CODEBASE_CLEANUP_REPORT.md) | rapporto finale della pulizia: cosa è cambiato, cosa è stato provato e cosa no |
 | [docs/GANJALF_CLEANUP_AUDIT.md](docs/GANJALF_CLEANUP_AUDIT.md) | audit e piano del cleanup (training, Mac Intel, dipendenze) |
 | [studio/SKILL_MENTIONS.md](studio/SKILL_MENTIONS.md) | come funzionano le menzioni `@skill` |
 | [studio/MCP.md](studio/MCP.md) | server MCP e il server MCP di Studio |
