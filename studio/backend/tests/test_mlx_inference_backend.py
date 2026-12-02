@@ -18,7 +18,11 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
-from .inference_source import inference_source
+
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests import this module top-level, without its package
+    from inference_source import inference_source
 
 
 @pytest.fixture

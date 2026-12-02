@@ -44,7 +44,11 @@ from models.inference import ChatMessage, ImageContentPart, ImageUrl
 import logging
 import routes.models as model_routes
 import state.tool_policy as _tp
-from .inference_source import inference_source
+
+try:
+    from .inference_source import inference_source
+except ImportError:  # other tests import this module top-level, without its package
+    from inference_source import inference_source
 
 
 @pytest.fixture(autouse = True)
