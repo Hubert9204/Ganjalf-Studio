@@ -17,8 +17,9 @@ if _BACKEND_DIR not in sys.path:
 
 # Extract the regex from source (routes module needs heavy stubbing to import).
 import re as _re
+from .inference_source import inference_source
 
-_src = (Path(_BACKEND_DIR) / "routes" / "inference.py").read_text(encoding = "utf-8")
+_src = inference_source()
 _m = _re.search(r"_TOOL_XML_RE = _re\.compile\((.*?)\n\)", _src, _re.DOTALL)
 assert _m, "could not extract _TOOL_XML_RE source"
 # Pin the DeepSeek + bare-Kimi arms so a lazy-match truncation fails loudly.

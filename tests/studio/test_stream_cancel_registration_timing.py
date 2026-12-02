@@ -9,11 +9,20 @@ import sys
 import json
 import threading
 import time
+import re
 from pathlib import Path
 
 
 SOURCE_PATH = Path(__file__).resolve().parents[2] / "studio" / "backend" / "routes" / "inference.py"
-SRC = SOURCE_PATH.read_text(encoding = "utf-8")
+# routes/inference.py runs its parts (routes/inference_parts/) in place of its _run_part lines.
+SRC = re.sub(
+    r'^_run_part\("(\w+)"\)$',
+    lambda m: (SOURCE_PATH.parent / "inference_parts" / f"{m.group(1)}.py").read_text(
+        encoding = "utf-8"
+    ),
+    SOURCE_PATH.read_text(encoding = "utf-8"),
+    flags = re.M,
+)
 _TREE = ast.parse(SRC)
 
 
