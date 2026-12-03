@@ -140,6 +140,7 @@ Tabella completa per Qwen, Nemotron e Gemma in [studio/ganjalf_prompts/README.md
 | [studio/GANJALF_UPDATES.md](studio/GANJALF_UPDATES.md) | aggiornamenti, avviso nell'interfaccia, allineamento con Unsloth |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | come è fatto Ganjalf Studio: launcher e installer, backend (e le parti di `routes/inference.py`), giri degli strumenti, frontend, CI |
 | [docs/CODEBASE_CLEANUP_REPORT.md](docs/CODEBASE_CLEANUP_REPORT.md) | rapporto finale della pulizia: cosa è cambiato, cosa è stato provato e cosa no |
+| [docs/GANJALF_CODE_ANALYSIS.md](docs/GANJALF_CODE_ANALYSIS.md) | analisi del codice duplicato, obsoleto, ridondante e non ottimizzato, con un piano di intervento |
 | [docs/GANJALF_CLEANUP_AUDIT.md](docs/GANJALF_CLEANUP_AUDIT.md) | audit e piano del cleanup (training, Mac Intel, dipendenze) |
 | [studio/SKILL_MENTIONS.md](studio/SKILL_MENTIONS.md) | come funzionano le menzioni `@skill` |
 | [studio/MCP.md](studio/MCP.md) | server MCP e il server MCP di Studio |
