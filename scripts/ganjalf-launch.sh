@@ -37,6 +37,9 @@
 #                           window rolls (default here: 2; 0 turns it off, as upstream does)
 #   UNSLOTH_LLAMA_KEEP_PREBUILT=0  let a reinstall replace the installed llama.cpp with the newest
 #                           release (default here: keep it; Ganjalf takes no automatic updates)
+#   GANJALF_LLAMA_RELEASE_TAG=<tag>  the published llama.cpp build this launcher installs (default:
+#                           the tag set below). A different tag installs once on the next launch,
+#                           an older one included. Empty leaves the installed build alone.
 #   GANJALF_LLAMA_UPDATE_CHECK=1   show the "new llama.cpp" banner again (default: off)
 set -euo pipefail
 
@@ -46,6 +49,17 @@ REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # installed instead of fetching the newest upstream release, and unsloth-zoo is pinned in
 # install.sh. Updates come only from this repository.
 export UNSLOTH_LLAMA_KEEP_PREBUILT="${UNSLOTH_LLAMA_KEEP_PREBUILT:-1}"
+
+# The llama.cpp build is pinned here, so keeping the installed one never freezes it on an old
+# release: a new model architecture is a deliberate bump of this tag. With a pin set, an install
+# of any other release is replaced once (the installer's keep rule compares the release tag) and
+# the one that matches is kept. b12966-mix-e49c75f is upstream b12966 with model: qwen4
+# (ggml-org/llama.cpp#33626, the pre-tokenizer Qwen4-35B-A3B needs) merged in, plus Unsloth's
+# CUDA and MoE work. Releases: https://github.com/unslothai/llama.cpp/releases
+GANJALF_LLAMA_PIN="${GANJALF_LLAMA_RELEASE_TAG-b12966-mix-e49c75f}"
+if [ -n "$GANJALF_LLAMA_PIN" ] && [ -z "${UNSLOTH_LLAMA_RELEASE_TAG:-}" ]; then
+  export UNSLOTH_LLAMA_RELEASE_TAG="$GANJALF_LLAMA_PIN"
+fi
 
 # Root started for someone else (sudo -i sets HOME=/root): find that user.
 REAL_USER=""
@@ -206,6 +220,28 @@ seed_defaults() {
   seed_overrides
 }
 
+# Says which llama.cpp build is installed against the pinned one. A mismatch after an install
+# means the pinned release could not be fetched (the installer then keeps what it had); the
+# marker is already written, so the hint below retries on the next launch.
+report_llama_build() {
+  [ "$PROFILE" = "local" ] || return 0
+  local want="${UNSLOTH_LLAMA_RELEASE_TAG:-}" dir info have
+  [ -n "$want" ] || return 0
+  # Studio's own folder first; ~/.unsloth is where an older install put it.
+  for dir in "$UNSLOTH_STUDIO_HOME/llama.cpp" "$HOME/.unsloth/llama.cpp"; do
+    info="$dir/UNSLOTH_PREBUILT_INFO.json"
+    [ -f "$info" ] || continue
+    have="$(grep -o '"release_tag"[[:space:]]*:[[:space:]]*"[^"]*"' "$info" 2>/dev/null | head -n 1 | sed 's/.*:[[:space:]]*"\(.*\)"/\1/')" || have=""
+    if [ "$have" = "$want" ]; then
+      echo "llama.cpp: $have"
+    else
+      echo "Note: llama.cpp is ${have:-an unknown build}, not the pinned $want (models newer than that build may not load)." >&2
+      echo "      To try again: rm -f \"$INSTALLED_MARKER\" and launch again; the installer output above says why it failed." >&2
+    fi
+    return 0
+  done
+}
+
 if [ -n "$REAL_USER" ]; then
   echo "Running as root for $REAL_USER: home, data and models stay in $HOME. The agent's tools run as root and can write anywhere." >&2
 elif [ "$(id -u)" = "0" ]; then
@@ -214,9 +250,10 @@ fi
 
 # The marker records what the installation was built from and is written only after install.sh
 # succeeds: a half-finished install already has the binary. That is the frontend source tree and
-# pyproject.toml; the backend is installed editable, so changes to it, to skills or to this
-# script need no reinstall. A different value (after a `git pull` that touched the frontend)
-# or an empty marker from an older launcher installs again.
+# pyproject.toml, and for a local install the pinned llama.cpp release; the backend is installed
+# editable, so changes to it, to skills or to this script need no reinstall. A different value
+# (after a `git pull` that touched the frontend, or a new llama.cpp tag) or an empty marker from
+# an older launcher installs again.
 INSTALLED_MARKER="$UNSLOTH_STUDIO_HOME/.ganjalf-installed"
 REPO_REV="$(git -C "$REPO_DIR" rev-parse HEAD:studio/frontend HEAD:pyproject.toml 2>/dev/null | tr '\n' ' ' || true)"
 [ -n "${REPO_REV// /}" ] || REPO_REV="unknown"
@@ -228,12 +265,17 @@ case "$PROFILE" in
   local|remote) ;;
   *) echo "GANJALF_PROFILE must be local or remote, not '$PROFILE'." >&2; exit 1 ;;
 esac
-# A local install keeps the marker it always had; a remote one adds the profile, so switching
-# either way installs again.
+# A local install records the llama.cpp release it was asked for, so a new tag installs again
+# (and so does going back to an older one); a remote one has no llama.cpp and adds the profile,
+# so switching either way installs again.
 WANTED_MARKER="$REPO_REV"
-[ "$PROFILE" = "local" ] || WANTED_MARKER="$REPO_REV profile=$PROFILE"
+if [ "$PROFILE" = "local" ]; then
+  [ -z "${UNSLOTH_LLAMA_RELEASE_TAG:-}" ] || WANTED_MARKER="$REPO_REV llama=$UNSLOTH_LLAMA_RELEASE_TAG"
+else
+  WANTED_MARKER="$REPO_REV profile=$PROFILE"
+fi
 if [ "$(cat "$INSTALLED_MARKER" 2>/dev/null || true)" != "$WANTED_MARKER" ]; then
-  echo "Installing into $UNSLOTH_STUDIO_HOME (first run, or the frontend, dependencies or profile changed; this can take a while)..."
+  echo "Installing into $UNSLOTH_STUDIO_HOME (first run, or the frontend, dependencies, profile or llama.cpp build changed; this can take a while)..."
   # Saved first, so an install that fails is retried with the same profile.
   mkdir -p "$UNSLOTH_STUDIO_HOME"
   echo "$PROFILE" > "$PROFILE_FILE"
@@ -246,6 +288,7 @@ if [ "$(cat "$INSTALLED_MARKER" 2>/dev/null || true)" != "$WANTED_MARKER" ]; the
   fi
   echo "$WANTED_MARKER" > "$INSTALLED_MARKER"
 fi
+report_llama_build
 seed_defaults
 user_folders
 # check_page (headless Chromium for the model's web pages and games). A reinstall can rebuild

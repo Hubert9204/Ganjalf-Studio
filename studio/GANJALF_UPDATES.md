@@ -30,7 +30,29 @@ Il commit locale viene da `GANJALF_STUDIO_REVISION`, poi dal file `.ganjalf-revi
 
 L'app desktop (Tauri), se la compili, cerca gli aggiornamenti tra le release di questo fork e non tra quelle di Unsloth. Le release devono essere firmate con la chiave indicata in `studio/src-tauri/tauri.conf.json`: finché il fork non ne pubblica, l'app non trova aggiornamenti.
 
-Restano verso Unsloth solo cose che non installano Ganjalf: i binari precompilati di llama.cpp, audio.cpp e whisper.cpp, il pacchetto `unsloth-zoo`, le note di rilascio e la documentazione di Unsloth.
+Restano verso Unsloth solo cose che non installano Ganjalf: i binari precompilati di llama.cpp, audio.cpp e whisper.cpp, il pacchetto `unsloth-zoo`, le note di rilascio e la documentazione di Unsloth. Per llama.cpp la versione la decide Ganjalf (sezione sotto).
+
+## La versione di llama.cpp
+
+Il fork non contiene codice di llama.cpp: l'installer (`studio/install_llama_prebuilt.py`) scarica un binario già compilato dalle release di [`unslothai/llama.cpp`](https://github.com/unslothai/llama.cpp/releases), e lo salva in `~/.ganjalf-studio/llama.cpp` con un file `UNSLOTH_PREBUILT_INFO.json` che registra il `release_tag` installato.
+
+Il launcher imposta `UNSLOTH_LLAMA_KEEP_PREBUILT=1`, quindi una reinstallazione non cambia il llama.cpp già presente. Da solo questo lo lascerebbe fermo per sempre: un modello con una nuova architettura o un nuovo pre-tokenizer non si caricherebbe (è successo con Qwen4: `unknown pre-tokenizer type: 'qwen4'`). Per questo il launcher **fissa anche la release da installare**:
+
+- il valore predefinito è in `scripts/ganjalf-launch.sh` (`GANJALF_LLAMA_RELEASE_TAG`); oggi è `b12966-mix-e49c75f`, cioè upstream b12966 con `model: qwen4` ([ggml-org/llama.cpp#33626](https://github.com/ggml-org/llama.cpp/pull/33626), arrivata upstream in b12969) già fusa, più le ottimizzazioni CUDA e MoE di Unsloth;
+- il tag fa parte del marker di installazione: cambiandolo, al lancio successivo parte una sola reinstallazione, che sostituisce un llama.cpp con `release_tag` diverso e mantiene quello che coincide;
+- a ogni avvio il launcher stampa quale build è installata e avvisa se non coincide con il pin (per esempio se il download è fallito: in quel caso l'installer tiene la build precedente).
+
+| Variabile | Effetto |
+|---|---|
+| `GANJALF_LLAMA_RELEASE_TAG=<tag>` | usa quella release pubblicata, anche più vecchia (rollback: `b12827-mix-034de92`) |
+| `GANJALF_LLAMA_RELEASE_TAG=` (vuota) | nessun pin: resta la build installata, come prima |
+| `UNSLOTH_LLAMA_RELEASE_TAG=<tag>` | se già impostata, ha la precedenza sul valore del launcher |
+
+**Per passare a una build più recente** (per esempio per un nuovo modello): scegli il tag in [releases](https://github.com/unslothai/llama.cpp/releases), cambia il valore predefinito nel launcher e fai `git pull && bash scripts/ganjalf-launch.sh`. Prima di cambiarlo verifica che la release contenga la PR che ti serve, leggendone le note.
+
+La reinstallazione per il cambio di tag riesegue `install.sh --local` per intero (frontend e dipendenze compresi), non solo il download di llama.cpp. Se Studio è in esecuzione l'installer di llama.cpp si rifiuta di sostituire i binari: chiudilo prima.
+
+Il launcher cerca la build installata in `~/.ganjalf-studio/llama.cpp` e poi in `~/.unsloth/llama.cpp`. Se `GANJALF_HOME` è diverso, vale la cartella `llama.cpp` dentro `GANJALF_HOME`.
 
 ## Allineamento con Unsloth
 
@@ -40,4 +62,4 @@ git fetch upstream main
 git merge upstream/main
 ```
 
-Prima del merge controlla i file in conflitto. Dopo, verifica che le modifiche di Ganjalf siano ancora al loro posto: rebranding (`translate()` in `i18n/messages.ts` e le stringhe dell'interfaccia), protocollo agentico (`core/inference/agentic_protocol.py`), skill e prompt, offload automatico, aggiornamenti (`utils/ganjalf_update.py`, `docker/unsloth_studio_update.sh`). I test che lo controllano hanno nomi che iniziano con `test_ganjalf_` o `ganjalf-`.
+Prima del merge controlla i file in conflitto. Dopo, verifica che le modifiche di Ganjalf siano ancora al loro posto: rebranding (`translate()` in `i18n/messages.ts` e le stringhe dell'interfaccia), protocollo agentico (`core/inference/agentic_protocol.py`), skill e prompt, offload automatico, aggiornamenti (`utils/ganjalf_update.py`, `docker/unsloth_studio_update.sh`), pin di llama.cpp (`scripts/ganjalf-launch.sh`). I test che lo controllano hanno nomi che iniziano con `test_ganjalf_` o `ganjalf-`.
