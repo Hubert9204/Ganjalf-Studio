@@ -88,10 +88,16 @@ def test_the_default_profile_installs_everything(checkout, tmp_path):
     assert runs[0]["args"] == "--local"
     assert runs[0]["UNSLOTH_NO_TORCH"] == "" and runs[0]["UNSLOTH_SKIP_LLAMA_INSTALL"] == ""
     assert (tmp_path / "studio-home" / ".ganjalf-profile").read_text().strip() == "local"
-    # A local install keeps the marker the launcher always wrote.
-    assert (tmp_path / "studio-home" / ".ganjalf-installed").read_text().strip() == "unknown"
+    # A local install records the pinned llama.cpp release, so a new pin installs again.
+    marker = (tmp_path / "studio-home" / ".ganjalf-installed").read_text().strip()
+    assert marker.startswith("unknown llama=") and len(marker) > len("unknown llama=")
     # Nothing changed: no second install.
     assert len(_launch(checkout, tmp_path)) == 1
+
+
+def test_an_empty_llama_pin_keeps_the_plain_local_marker(checkout, tmp_path):
+    _launch(checkout, tmp_path, GANJALF_LLAMA_RELEASE_TAG = "")
+    assert (tmp_path / "studio-home" / ".ganjalf-installed").read_text().strip() == "unknown"
 
 
 def test_the_remote_profile_skips_the_local_runtimes_and_is_remembered(checkout, tmp_path):
