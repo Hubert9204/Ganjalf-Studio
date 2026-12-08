@@ -300,11 +300,12 @@ def _store_end(job: Job, result: str) -> None:
     if not job.stored:
         return
     status, code = outcome_of(result)
+    detail = _ended_status(result)
     if job.server_stopping and status == "cancelled":
-        status = "interrupted"
+        status, detail = "interrupted", "The server was stopped while it ran."
     job.flush()
     # An agent job's report is its output; a terminal's reply repeats it, so only the head is kept.
-    job.store(status = status, exit_code = code, detail = _ended_status(result))
+    job.store(status = status, exit_code = code, detail = detail)
 
 
 def _tail(text: str, limit: int = READ_CHARS) -> str:

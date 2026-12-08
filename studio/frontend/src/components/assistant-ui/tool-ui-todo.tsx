@@ -2,6 +2,8 @@
 // Ganjalf: the agent's task list (todo_write), shown as a checklist like Claude Code's.
 import { type ToolCallMessagePartComponent } from "@assistant-ui/react";
 import {
+  Alert02Icon,
+  CancelCircleIcon,
   CheckmarkCircle02Icon,
   CircleIcon,
   Loading03Icon,
@@ -15,6 +17,13 @@ import {
   ToolFallbackTrigger,
 } from "./tool-fallback";
 import { todoItems, todoSummary } from "./todo-items";
+
+const STATUS_ICONS: Record<string, typeof CircleIcon> = {
+  completed: CheckmarkCircle02Icon,
+  in_progress: Loading03Icon,
+  blocked: Alert02Icon,
+  cancelled: CancelCircleIcon,
+};
 
 function TaskListIcon(props: { className?: string }) {
   return <HugeiconsIcon icon={TaskDone01Icon} strokeWidth={1.75} {...props} />;
@@ -39,10 +48,11 @@ export const TodoToolUI: ToolCallMessagePartComponent<{ todos?: unknown }> = ({ 
           {items.map((item, index) => {
             const done = item.status === "completed";
             const active = item.status === "in_progress";
+            const closed = done || item.status === "cancelled";
             return (
               <li key={`${index}-${item.content}`} className="flex items-start gap-2">
                 <HugeiconsIcon
-                  icon={done ? CheckmarkCircle02Icon : active ? Loading03Icon : CircleIcon}
+                  icon={STATUS_ICONS[item.status] ?? CircleIcon}
                   strokeWidth={1.75}
                   className={
                     done
@@ -54,7 +64,7 @@ export const TodoToolUI: ToolCallMessagePartComponent<{ todos?: unknown }> = ({ 
                 />
                 <span
                   className={
-                    done
+                    closed
                       ? "text-muted-foreground line-through"
                       : active
                         ? "font-medium"

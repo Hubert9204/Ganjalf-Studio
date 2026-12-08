@@ -122,12 +122,11 @@ def _run_plan(task: EvalTask, session_id: str, cancel_event, server, kwargs: dic
     """The supervisor with the loaded model as planner, then its review cycle."""
     from core.plugins import reviewer
 
-    found = server or supervisor._server()
-    if isinstance(found, str):
-        raise CannotRun(found)
+    if server is None and isinstance(supervisor._server(), str):
+        raise CannotRun(supervisor._server())
     agents = [dict(agent) for agent in agents_module.BUILT_IN_AGENTS]
     try:
-        nodes = supervisor.make_plan(task.prompt, agents, found, cancel_event)
+        nodes = supervisor.make_plan(task.prompt, agents, server, cancel_event)
     except Exception as exc:
         raise CannotRun(f"the planning call failed: {exc}") from exc
     if isinstance(nodes, str):
@@ -145,7 +144,7 @@ def _run_plan(task: EvalTask, session_id: str, cancel_event, server, kwargs: dic
     runner.run_tasks()
     verdicts: list[Optional[str]] = []
     if runner.finished:
-        supervisor._review(runner, before, found, kwargs, verdicts = verdicts)
+        supervisor._review(runner, before, server, kwargs, verdicts = verdicts)
     retried = [node for node in runner.nodes if node.attempts > 1]
     return (
         runner.records,

@@ -8,7 +8,7 @@ import atexit
 import contextvars
 import threading
 import time
-from contextlib import suppress
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
@@ -160,6 +160,25 @@ def reserve(slot: ExtraSlot) -> bool:
     task = asyncio.current_task()
     release() if task is None else task.add_done_callback(release)
     return True
+
+
+@contextmanager
+def hold(slot: Optional[ExtraSlot]):
+    """Ganjalf: keep ``slot`` from being evicted while a thread (a sub-agent) works on it; yields False
+    when it is already gone. ``reserve`` does the same for the life of an asyncio task."""
+    if slot is None:
+        yield True
+        return
+    with lock:
+        here = slot in slots
+        if here:
+            slot.refs += 1
+    try:
+        yield here
+    finally:
+        if here:
+            with lock:
+                slot.refs -= 1
 
 
 def eviction_victims(

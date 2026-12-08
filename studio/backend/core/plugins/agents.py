@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import logging
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
@@ -470,7 +471,7 @@ def run_agent(
         task = str((arguments or {}).get("task") or "")[:500] if wanted else None,
     )
     started = time.monotonic()
-    with agent_trace.within(span):
+    with agent_trace.within(span), _model_for(wanted, server, span):
         reply = _run_agent(
             arguments,
             session_id = session_id,
@@ -500,6 +501,20 @@ def run_agent(
         context_tokens = record.context_tokens or None,
     )
     return reply
+
+
+@contextmanager
+def _model_for(wanted: str, server: Optional[tuple], span):
+    """The loaded model the user gave this agent's role to (model_router.py), else the chat's."""
+    agent = find_agent(wanted, available_agents()) if server is None else None
+    if agent is None:
+        yield
+        return
+    from .model_router import role_of, using
+
+    with using(role_of(agent)) as choice:
+        span.add("model", choice.role, status = "ok", model = choice.model, reason = choice.reason)
+        yield
 
 
 CANCELLED = "Error: run_agent was cancelled."
@@ -549,7 +564,7 @@ def _run_agent(
                 return "Error: run_agent needs a GGUF model loaded in llama.cpp; none is loaded."
             server = (backend.base_url, backend._auth_headers)
             context_tokens = getattr(backend, "context_length", None)
-            model_name = getattr(backend, "active_model_name", None)
+            model_name = getattr(backend, "model_identifier", None)
         except Exception as exc:
             return f"Error: run_agent needs a GGUF model running in llama.cpp ({exc})."
     else:

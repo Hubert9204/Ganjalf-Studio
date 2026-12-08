@@ -10,6 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from auth.authentication import authenticated_via_api_key, get_current_subject
 from core.inference import agent_tools
+from core.plugins import model_router
 from state.tool_policy import get_tool_policy
 from storage import agent_work_db as db
 from utils.account_context import is_owner_context
@@ -196,3 +197,41 @@ def start_evals(
     if reply.startswith("Error"):
         raise HTTPException(status_code = 409, detail = reply)
     return {"model": model, "tasks": [task.id for task in tasks], "message": reply}
+
+
+class ModelRoles(BaseModel):
+    """A role with null goes back to the chat's own model; one left out stays as it is."""
+
+    model_config = ConfigDict(extra = "forbid")
+
+    planner: Optional[str] = Field(default = None, max_length = 512)
+    coder: Optional[str] = Field(default = None, max_length = 512)
+    researcher: Optional[str] = Field(default = None, max_length = 512)
+    reviewer: Optional[str] = Field(default = None, max_length = 512)
+
+
+def _model_roles() -> dict:
+    loaded = model_router.loaded_models()
+    return {
+        "roles": model_router.get_roles(),
+        "loaded": [{key: value for key, value in m.items() if key != "slot"} for m in loaded],
+        "now": {
+            role: {"model": choice.model, "reason": choice.reason}
+            for role in model_router.ROLES
+            for choice in [model_router.choose(role)]
+        },
+    }
+
+
+@router.get("/model-roles")
+def get_model_roles(current_subject: str = Depends(get_current_subject)) -> dict:
+    """Which loaded model the sub-agents use in each role, the choice and what it comes to now."""
+    return _model_roles()
+
+
+@router.put("/model-roles")
+def put_model_roles(body: ModelRoles, current_subject: str = Depends(get_current_subject)) -> dict:
+    """Give roles to loaded models. Nothing is loaded for it: a model that is not there when its
+    role is needed is replaced by the chat's own."""
+    model_router.set_roles(body.model_dump(exclude_unset = True))
+    return _model_roles()

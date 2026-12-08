@@ -115,6 +115,10 @@ def test_a_clean_shutdown_records_interrupted_and_a_stop_records_cancelled():
     assert jobs.stop_all(wait = 5) == 1
     assert db.get_job(int(stopped[2:]))["status"] == "cancelled"
     assert db.get_job(int(left[2:]))["status"] == "interrupted"
+    restart()
+    assert "interrupted. The server was stopped while it ran. It was not" in jobs.output(
+        {"id": left}, "s"
+    )
 
 
 def test_ids_are_never_reused():

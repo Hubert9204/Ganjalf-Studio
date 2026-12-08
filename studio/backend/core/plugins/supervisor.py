@@ -249,10 +249,19 @@ def ask_json(
     prompt: str,
     schema: dict,
     *,
-    server: tuple[str, Optional[dict]],
+    role: str = "planner",
+    server: Optional[tuple[str, Optional[dict]]] = None,
     cancel_event = None,
 ) -> Optional[dict]:
-    """One call to the model server whose answer must fit ``schema``; None when it does not."""
+    """One model call whose answer must fit ``schema``; None when it does not. Without ``server`` the
+    model of ``role`` answers (model_router.py)."""
+    if server is None:
+        from .model_router import using
+        with using(role):
+            found = _server()
+            if isinstance(found, str):
+                raise RuntimeError(found)
+            return ask_json(prompt, schema, server = found, cancel_event = cancel_event)
     payload = {
         "model": "ganjalf",
         "messages": [{"role": "user", "content": prompt}],
@@ -287,7 +296,7 @@ def _json_object(text: str) -> Optional[dict]:
 def make_plan(
     goal: str,
     agents: list[dict],
-    server: tuple[str, Optional[dict]],
+    server: Optional[tuple[str, Optional[dict]]] = None,
     cancel_event = None,
 ) -> "list[Node] | str":
     """Tasks for ``goal`` from the loaded model; what was wrong with a first try is told to the second."""
@@ -298,7 +307,9 @@ def make_plan(
     prompt = _PLAN_PROMPT.format(agents = listing, goal = goal)
     problem = "Error: no plan"
     for _ in range(2):
-        answer = ask_json(prompt, _plan_schema(agents), server = server, cancel_event = cancel_event)
+        answer = ask_json(
+            prompt, _plan_schema(agents), role = "planner", server = server, cancel_event = cancel_event
+        )
         nodes = parse_tasks((answer or {}).get("tasks"), agents)
         if not isinstance(nodes, str):
             return nodes
@@ -747,7 +758,6 @@ def run_plan(
         found = _server()
         if isinstance(found, str):
             return found
-        server = found
     else:
         agent_kwargs["server"] = server
     background = arguments.get("run_in_background") is True
@@ -788,7 +798,7 @@ def _run(
     review: bool,
     session_id: Optional[str],
     cancel_event,
-    server: tuple[str, Optional[dict]],
+    server: Optional[tuple[str, Optional[dict]]],
     background: bool,
     emit: Optional[Callable[[str], None]],
     agent_kwargs: dict,
@@ -917,7 +927,7 @@ def _workdir(session_id: Optional[str]) -> str:
 def _review(
     supervisor: Supervisor,
     before: Optional[dict],
-    server: tuple[str, Optional[dict]],
+    server: Optional[tuple[str, Optional[dict]]],
     agent_kwargs: dict,
     verdicts: Optional[list] = None,
 ) -> tuple[Optional[dict], int]:
@@ -968,7 +978,7 @@ def _review(
                         **tool_kwargs,
                     ),
                     to_json = lambda prompt, schema: ask_json(
-                        prompt, schema, server = server, cancel_event = supervisor.stop
+                        prompt, schema, role = "reviewer", server = server, cancel_event = supervisor.stop
                     ),
                 )
             except agents_module._Stopped:
@@ -1019,7 +1029,7 @@ def _finish(run_id: str, status: str, report: Optional[str], review: Optional[di
 def _model_name() -> Optional[str]:
     try:
         from routes.inference import get_llama_cpp_backend
-        return getattr(get_llama_cpp_backend(), "active_model_name", None)
+        return getattr(get_llama_cpp_backend(), "model_identifier", None)
     except Exception:  # noqa: BLE001
         return None
 
