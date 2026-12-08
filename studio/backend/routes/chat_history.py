@@ -27,6 +27,7 @@ from pydantic import (
 
 from auth.authentication import get_current_subject
 from core import chat_originals
+from core.devices import sync as device_sync
 from auth import policy
 from routes.chat_generation_runs import cancel_account_run
 from core.inference.llama_server_args import (
@@ -42,6 +43,7 @@ from utils.reasoning_budget import validate_reasoning_budget_message
 from utils.api_errors import safe_validation_errors
 from utils.account_context import is_owner_context
 from utils.utils import safe_curated_detail, log_and_http_error
+from storage import devices_db
 from storage.studio_db import (
     ChatForkActiveGenerationError,
     MAX_PINNED_CHAT_IDS,
@@ -358,6 +360,8 @@ class ChatProjectWorkingFolder(BaseModel):
 
 class ChatProjectFolderAccess(BaseModel):
     serverPath: bool = False
+    # The browser runs on the machine Ganjalf runs on, whichever address it used.
+    thisComputer: bool = False
 
 
 class ChatProjectCreate(ChatProject):
@@ -1603,9 +1607,9 @@ def _resolve_server_working_folder(server_path: str, request = None) -> tuple[st
         raise HTTPException(
             status_code = 403,
             detail = (
-                "Choosing a folder from the browser only works from this computer (127.0.0.1), "
-                "not from another device or through remote access. Use Ganjalf Desktop, or open "
-                "Ganjalf on this computer."
+                "Choosing a folder of this computer works for the owner, from this computer or over "
+                "LAN access, not through remote access. Use Ganjalf Desktop, or open Ganjalf on the "
+                "local network."
             ),
         )
     target = _resolve_browse_target(server_path, _build_browse_allowlist())
@@ -1655,7 +1659,11 @@ def _checked_project_folder(path: str) -> tuple[str, tuple[int, int]]:
 def get_project_folder_access(
     current_subject: str = Depends(get_current_subject), request: Request = None
 ):
-    return ChatProjectFolderAccess(serverPath = policy.server_folder_pick_permitted(request))
+    from utils.host_policy import request_from_this_computer
+    return ChatProjectFolderAccess(
+        serverPath = policy.server_folder_pick_permitted(request),
+        thisComputer = request_from_this_computer(request) if request is not None else False,
+    )
 
 
 @router.put("/projects/{project_id}/working-folder", response_model = ChatProject)
@@ -1669,6 +1677,11 @@ def set_project_working_folder(
         raise HTTPException(status_code = 403, detail = "Only the owner can use a local folder.")
     if get_chat_project(project_id) is None:
         raise HTTPException(status_code = 404, detail = f"Project {project_id} not found")
+    if devices_db.get_project(project_id) is not None:
+        raise HTTPException(
+            status_code = 409,
+            detail = "The project's files are on a device. Move the project to this computer first.",
+        )
     try:
         path, identity = (
             _resolve_project_working_folder(payload.native_path_lease)
@@ -1731,6 +1744,9 @@ def list_project_files(
     from utils.paths.folder_info import tilde_path
 
     root, chosen = _project_files_root(project_id)
+    from core.inference.tools import project_session_id
+
+    device_sync.refresh(project_session_id(project_id))
     try:
         listing = project_files.list_directory(
             root,
@@ -2594,7 +2610,8 @@ def rewind_thread_files(
     from hub.services.models import account_access
     from state import active_generations
 
-    if get_chat_thread(thread_id) is None:
+    thread = get_chat_thread(thread_id)
+    if thread is None:
         raise HTTPException(status_code = 404, detail = f"Thread {thread_id} not found")
     if not payload.dry_run and thread_id in active_generations.active_thread_ids(
         account_access.account_scope()
@@ -2607,6 +2624,8 @@ def rewind_thread_files(
         with tools._calls_lock:
             return any(os.path.realpath(w) == workdir for w in tools._workdir_calls)
 
+    folder = tools.project_session_id(thread["projectId"]) if thread.get("projectId") else None
+    device_sync.refresh(folder)
     try:
         report = file_history.store().rewind(
             thread_id,
@@ -2619,6 +2638,7 @@ def rewind_thread_files(
     except file_history.RewindBusy as exc:
         raise HTTPException(status_code = 409, detail = str(exc)) from exc
     if report.undo_turn_id:
+        device_sync.refresh(folder)
         from core import library
         library.invalidate_listing()
     return report.as_dict()

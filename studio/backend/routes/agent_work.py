@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Annotated, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -11,9 +12,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from auth.authentication import authenticated_via_api_key, get_current_subject
 from core.inference import agent_tools
 from core.plugins import model_router
+from state import tool_approvals
 from state.tool_policy import get_tool_policy
 from storage import agent_work_db as db
-from utils.account_context import is_owner_context
+from utils.account_context import current_account_id, is_owner_context
 
 router = APIRouter()
 
@@ -36,8 +38,33 @@ class TaskDecision(BaseModel):
 
 @router.get("/overview")
 def get_overview(current_subject: str = Depends(get_current_subject)) -> dict:
-    """How many plans run, and how much interrupted work waits for the user."""
-    return db.overview()
+    """How many plans run, and how much waits for the user: approvals and interrupted work."""
+    return {**db.overview(), "approvals": len(tool_approvals.pending_of(current_account_id()))}
+
+
+@router.get("/running")
+def list_running(current_subject: str = Depends(get_current_subject)) -> dict:
+    """The chats in which a reply is being written now."""
+    return {"chats": db.running_chats()}
+
+
+@router.get("/approvals")
+def list_approvals(current_subject: str = Depends(get_current_subject)) -> dict:
+    """The tool calls that wait for the user, in whichever chat. They are answered like the card in
+    the chat: POST /api/inference/tool-confirm."""
+    waiting = []
+    for item in tool_approvals.pending_of(current_account_id()):
+        arguments = json.dumps(item["arguments"], ensure_ascii = False, indent = 2, default = str)
+        waiting.append(
+            {
+                **item,
+                "arguments": db.clip(arguments),
+                # Cut or not: nobody should allow what they were not shown.
+                "complete": bool(item["tool"]) and len(arguments) <= db.MAX_TEXT,
+                "threadId": db.thread_of_generation(item["runId"]),
+            }
+        )
+    return {"approvals": waiting}
 
 
 @router.get("/tasks")

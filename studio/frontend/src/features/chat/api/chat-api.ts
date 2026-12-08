@@ -1520,10 +1520,11 @@ export async function setChatProjectWorkingFolderPath(
 
 export async function getProjectFolderAccess(): Promise<{
   serverPath: boolean;
+  thisComputer: boolean;
 }> {
   const response = await authFetch("/api/chat/project-folder-access");
-  const body = await parseJsonOrThrow<{ serverPath?: unknown }>(response);
-  return { serverPath: body?.serverPath === true };
+  const body = await parseJsonOrThrow<{ serverPath?: unknown; thisComputer?: unknown }>(response);
+  return { serverPath: body?.serverPath === true, thisComputer: body?.thisComputer === true };
 }
 
 /** Member thread ids whose sandbox still holds files, from the route. */

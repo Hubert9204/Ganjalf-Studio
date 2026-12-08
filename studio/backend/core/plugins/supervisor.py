@@ -30,6 +30,8 @@ import uuid
 from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
+from core.devices import sync as device_sync
+
 from . import agents as agents_module, reviewer
 from .agents import AgentRecord, CIRCLING_CALLS, MAX_LISTED_AGENTS, MAX_PARALLEL
 
@@ -473,6 +475,10 @@ class Supervisor:
                 reply, record.status, record.detail = "", "error", f"{type(exc).__name__}: {exc}"
         self.records.append(record)
         finished, problem = own_result(record, reply)
+        if finished:
+            # An agent may call done what never reached the device the project's files are on.
+            problem = device_sync.unsaved(self.session_id) or ""
+            finished = not problem
         if self.stop.is_set() and not finished:
             problem = self.stop_reason or "stopped"
         if reply and not reply.startswith("Error"):
@@ -500,6 +506,8 @@ class Supervisor:
         if self.stop.is_set() or node.attempts >= self.attempts:
             return None
         status = node.history[-1]["status"]
+        if device_sync.unreachable(self.session_id):
+            return None  # nobody can work on it now; a resume goes on from here
         if status == "invalid" and "needs a GGUF model" in problem:
             return None
         if problem in problems and status != "error":
@@ -802,6 +810,12 @@ def run_plan(
             return found
     else:
         agent_kwargs["server"] = server
+    copy = device_sync.for_session(session_id)
+    if copy is not None:
+        # Also what the review compares with: the project as it is on the device now.
+        problem = device_sync.before_tool(copy, cancel_event)
+        if problem is not None:
+            return problem
     background = arguments.get("run_in_background") is True
     run_id = resume or uuid.uuid4().hex[:10]
 
@@ -891,7 +905,12 @@ def _run(
     keep = planned or bool(resume)
 
     def config() -> dict:
-        return {"review": review, "files": {n.key: n.files for n in nodes if n.files}}
+        place = device_sync.place_of(session_id)
+        return {
+            "review": review,
+            "files": {n.key: n.files for n in nodes if n.files},
+            **({"device": place} if place else {}),
+        }
 
     def rows() -> list[dict]:
         return [
@@ -975,6 +994,11 @@ def _run(
         elif supervisor.finished and (approved or not reviewing):
             status = "completed"
         report = supervisor.report()
+        apart = device_sync.unsaved(session_id) if status == "completed" else None
+        if apart:
+            status = "failed"
+            report = f"{report}\n\n## NOT finished: {apart}"
+            supervisor.stop_reason = apart
         if verdict is not None:
             report = f"{report}\n\n{reviewer.render(verdict, cycles)}"
         elif reviewing:

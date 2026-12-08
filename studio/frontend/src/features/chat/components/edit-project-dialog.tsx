@@ -18,6 +18,7 @@ import {
   type WorkingFolderSelection,
   WorkingFolderPicker,
 } from "./working-folder-picker";
+import { ProjectDeviceCard, useDeviceProject } from "@/features/devices";
 import { LinkedFoldersManager } from "@/features/rag/components/linked-folders-manager";
 import { isModEnter } from "@/features/settings/lib/keyboard-shortcuts";
 import { toast } from "@/lib/toast";
@@ -33,6 +34,7 @@ import {
   updateChatProjectInstructions,
 } from "../hooks/use-chat-projects";
 import type { ProjectRecord } from "../types";
+import { MoveToDevice } from "./project-location";
 import { listMcpServers, type McpServerConfig } from "../api/mcp-servers-api";
 import { updateStoredChatProject } from "../utils/chat-history-storage";
 import { refreshContextUsage } from "../utils/refresh-context-usage";
@@ -60,6 +62,7 @@ function ProjectWorkingFolder({
     setSaved(project);
   }
   const folder = projectFolderState(saved);
+  const onDevice = useDeviceProject(project.id);
 
   async function apply(selection: WorkingFolderSelection | null) {
     setSaved(
@@ -69,14 +72,18 @@ function ProjectWorkingFolder({
     );
   }
 
+  if (onDevice) return <ProjectDeviceCard project={onDevice} />;
   return (
-    <WorkingFolderPicker
-      value={folder.chosen ? folder.label : null}
-      detail={folder}
-      onChange={apply}
-      disabled={disabled}
-      onPendingChange={onPendingChange}
-    />
+    <>
+      <WorkingFolderPicker
+        value={folder.chosen ? folder.label : null}
+        detail={folder}
+        onChange={apply}
+        disabled={disabled}
+        onPendingChange={onPendingChange}
+      />
+      {folder.chosen ? null : <MoveToDevice projectId={project.id} disabled={disabled} />}
+    </>
   );
 }
 
@@ -283,7 +290,7 @@ export function EditProjectDialog({
           </DialogDescription>
         </DialogHeader>
         {/* The same name field the create dialog uses. */}
-        <div className="flex items-stretch overflow-hidden rounded-full border border-border bg-background transition-colors focus-within:border-ring has-[input:disabled]:opacity-50 dark:border-transparent dark:bg-[rgb(255_255_255_/_calc(0.06*var(--contrast-wash-gain,1)))]">
+        <div className="flex min-h-14 items-stretch overflow-hidden rounded-full border border-border bg-background transition-colors focus-within:border-ring has-[input:disabled]:opacity-50 dark:border-transparent dark:bg-[rgb(255_255_255_/_calc(0.06*var(--contrast-wash-gain,1)))]">
           <span className="flex shrink-0 items-center pl-5 text-muted-foreground">
             <HugeiconsIcon
               icon={ProjectIcon}

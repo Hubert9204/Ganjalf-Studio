@@ -8,6 +8,19 @@ export interface WorkOverview {
   running: number;
   interruptedRuns: number;
   interruptedTasks: number;
+  approvals: number;
+}
+
+/** A tool call that waits for the user, in whichever chat and from whichever device it was asked. */
+export interface WaitingApproval {
+  approvalId: string;
+  sessionId: string;
+  threadId: string | null;
+  tool: string | null;
+  arguments: string | null;
+  /** False when not all of it is shown: it is answered in the chat then. */
+  complete: boolean;
+  since: number;
 }
 
 /** One try of a plan's task, written when it ends. `model` is absent from plans before it existed. */
@@ -99,7 +112,8 @@ interface RunBase {
   threadTitle: string | null;
   goal: string;
   status: RunStatus;
-  config: { review?: boolean };
+  /** `device`: where the files of the plan are, when they are not on the Ganjalf computer. */
+  config: { review?: boolean; device?: { name: string | null; path: string } | null };
   /** Why it ended early, when it did. */
   error: string | null;
   review: (ReviewResult & { changed?: ChangedFiles }) | null;

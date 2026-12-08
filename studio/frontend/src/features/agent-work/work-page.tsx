@@ -20,6 +20,7 @@ import {
   listStoredJobs,
   listTraces,
 } from "./api";
+import { WaitingApprovals } from "./approvals";
 import { Disclosure, TextBlock } from "./disclosure";
 import { InterruptedPlan, InterruptedStep } from "./interrupted-notice";
 import { ACTIVE_POLL_MS, type Live, useLive, useNow } from "./live";
@@ -373,6 +374,11 @@ function PlanDetail({ id }: { id: string }) {
                 <span>{ago(run.createdAt)}</span>
                 {run.threadTitle ? <span className="min-w-0 truncate">{run.threadTitle}</span> : null}
                 {run.threadId ? <ChatLink threadId={run.threadId} /> : null}
+                {run.config.device ? (
+                  <span className="min-w-0 break-all">
+                    {[run.config.device.name, run.config.device.path].filter(Boolean).join(" · ")}
+                  </span>
+                ) : null}
               </p>
               {run.goal.trim() !== headline(run.goal) ? (
                 <Disclosure label={t("agentWork.wholeGoal")}>
@@ -488,6 +494,7 @@ function Overview({ view }: { view: WorkView }) {
           </Link>
         ))}
       </nav>
+      <WaitingApprovals chatLink={(threadId) => <ChatLink threadId={threadId} />} />
       {view === "plans" ? <PlansView /> : view === "history" ? <HistoryView /> : <ProcessesView />}
     </>
   );

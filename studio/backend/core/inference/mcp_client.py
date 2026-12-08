@@ -446,9 +446,9 @@ def stdio_mcp_enabled() -> bool:
     if os.environ.get("UNSLOTH_STUDIO_ALLOW_STDIO_MCP") != "1":
         return False
     from state.tool_policy import get_tool_policy
-    from utils.host_policy import loopback_default_active, remote_connector_active
+    from utils.host_policy import loopback_default_active, serves_home_network_only
 
-    if loopback_default_active() and (remote_connector_active() or get_tool_policy() is False):
+    if loopback_default_active() and (not serves_home_network_only() or get_tool_policy() is False):
         return False
     return True
 
@@ -458,10 +458,10 @@ def stdio_mcp_disabled_reason() -> str:
     if _managed_mcp_restricted():
         return "Only the installation owner may register local-command MCP servers."
     from state.tool_policy import get_tool_policy
-    from utils.host_policy import loopback_default_active, remote_connector_active
+    from utils.host_policy import loopback_default_active, serves_home_network_only
 
     if os.environ.get("UNSLOTH_STUDIO_ALLOW_STDIO_MCP") == "1" and loopback_default_active():
-        if remote_connector_active():
+        if not serves_home_network_only():
             return (
                 "Local commands are disabled while Remote Access is on, because the "
                 "server is reachable from outside this machine. Turn off Remote Access "

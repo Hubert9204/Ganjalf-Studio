@@ -16040,10 +16040,10 @@ def execute_tool(name: str, arguments: dict, *args, **kwargs) -> str:
 
     span = agent_trace.current(kwargs.get("session_id"), kwargs.get("thread_id"))
     if span.trace_id is None:
-        return _execute_tool_hooked(name, arguments, *args, **kwargs)
+        return _execute_tool_on_device(name, arguments, *args, **kwargs)
     started = time.monotonic()
     try:
-        result = _execute_tool_hooked(name, arguments, *args, **kwargs)
+        result = _execute_tool_on_device(name, arguments, *args, **kwargs)
     except BaseException as exc:
         agent_trace.tool_call(
             span, name, arguments, f"Error: {type(exc).__name__}: {exc}", time.monotonic() - started
@@ -16051,6 +16051,30 @@ def execute_tool(name: str, arguments: dict, *args, **kwargs) -> str:
         raise
     agent_trace.tool_call(span, name, arguments, result, time.monotonic() - started)
     return result
+
+
+def _execute_tool_on_device(name: str, arguments: dict, *args, **kwargs) -> str:
+    """The tool between an exchange with the user's device, when the project's files are on one
+    (core/devices/sync.py): it starts from what is there and ends when its changes are there."""
+    from core.devices import sync
+
+    if name not in sync.READING and name not in sync.WRITING:
+        return _execute_tool_hooked(name, arguments, *args, **kwargs)
+    copy = sync.for_session(kwargs.get("session_id"))
+    if copy is None:
+        return _execute_tool_hooked(name, arguments, *args, **kwargs)
+    cancel = kwargs.get("cancel_event")
+    problem = sync.before_tool(copy, cancel)
+    if problem is not None:
+        return problem
+    if name in sync.READING:
+        return _execute_tool_hooked(name, arguments, *args, **kwargs)
+    result = None
+    try:
+        result = _execute_tool_hooked(name, arguments, *args, **kwargs)
+    finally:
+        note = sync.after_tool(copy, cancel)
+    return f"{note}\n\n{result}" if note else result
 
 
 def _execute_tool_hooked(name: str, arguments: dict, *args, **kwargs) -> str:

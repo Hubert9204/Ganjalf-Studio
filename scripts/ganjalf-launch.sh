@@ -21,6 +21,8 @@
 #                           0.0.0.0 lets other devices on the network (a phone) open the same
 #                           server at http://<this computer's IP>:<port>. Every device must use
 #                           one server: chats running in another server cannot be followed live.
+#                           Better for a home network: Settings > Remote and LAN, which serves only
+#                           private addresses and keeps local MCP commands and computer use on.
 #   GANJALF_NO_BROWSER=1    do not open the browser
 #   GANJALF_AGENT_THINKING_BUDGET=<n>  tokens each agent round may think when the Thinking
 #                           Budget is on Auto (default 6144; 0 leaves it to the model)

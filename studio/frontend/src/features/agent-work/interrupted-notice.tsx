@@ -42,7 +42,7 @@ export function useWorkAction(onDone: () => void): {
   };
 }
 
-function Notice({ title, text, children }: { title: string; text: string; children: ReactNode }) {
+export function Notice({ title, text, children }: { title: string; text: ReactNode; children: ReactNode }) {
   return (
     <div
       role="status"
@@ -58,7 +58,7 @@ function Notice({ title, text, children }: { title: string; text: string; childr
         />
         <div className="min-w-0 flex-1 space-y-2">
           <p className="break-words font-medium">{title}</p>
-          <p className="text-muted-foreground">{text}</p>
+          <div className="text-muted-foreground">{text}</div>
           <div className="flex flex-wrap items-center gap-2">{children}</div>
         </div>
       </div>

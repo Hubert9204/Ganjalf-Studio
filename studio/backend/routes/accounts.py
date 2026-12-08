@@ -73,6 +73,9 @@ def retire_account_roots(account: AccountContext):
     from core.account_jobs import retire_account_jobs
 
     retire_account_jobs(account)
+    from core.devices import links
+
+    links.drop_account(account.account_id)
     from core.inference.video import generation_account_in_flight, get_video_backend
     from core.account_jobs import AccountRetirementError
 
@@ -230,6 +233,9 @@ def set_account_active(account_id: str, payload: AccountActiveRequest):
             cancel_account_runs(account_id)
             retire_account_loads(account_id)
             account_access.retire_resident_shares(account_id)
+            from core.devices import links
+
+            links.drop_account(account_id)
         return result
 
 

@@ -21,6 +21,7 @@ import {
   linkStagedFolders,
   type StagedFolder,
 } from "@/features/rag/components/link-staged-folders";
+import { type ChosenPlace, placeProject } from "@/features/devices";
 import { ProjectFolderPicker } from "@/features/rag/components/project-folder-picker";
 import {
   ProjectSourceDropzone,
@@ -38,6 +39,7 @@ import {
   setChatProjectWorkingFolder,
   setChatProjectWorkingFolderPath,
 } from "../api/chat-api";
+import { type ProjectLocation, ProjectLocationChoice } from "./project-location";
 import { createChatProject } from "../hooks/use-chat-projects";
 import { useChatRuntimeStore } from "../stores/chat-runtime-store";
 import type { ProjectRecord } from "../types";
@@ -80,6 +82,9 @@ export function NewProjectDialog({
   );
   const [pickingWorkingFolder, setPickingWorkingFolder] = useState(false);
   const [needsReselect, setNeedsReselect] = useState(false);
+  const [location, setLocation] = useState<ProjectLocation>("server");
+  const [place, setPlace] = useState<ChosenPlace | null>(null);
+  const [placed, setPlaced] = useState(false);
   const [createdProject, setCreatedProject] = useState<ProjectRecord | null>(
     null,
   );
@@ -140,6 +145,9 @@ export function NewProjectDialog({
     setServerFolder(null);
     setPickingWorkingFolder(false);
     setNeedsReselect(false);
+    setLocation("server");
+    setPlace(null);
+    setPlaced(false);
     setCreatedProject(null);
     projectId.current = crypto.randomUUID();
     sentLeases.current = new Set();
@@ -161,7 +169,8 @@ export function NewProjectDialog({
       stagingDrop ||
       pickingFolder ||
       pickingWorkingFolder ||
-      needsReselect
+      needsReselect ||
+      (location === "device" && !place)
     )
       return;
     setBusy(true);
@@ -185,6 +194,16 @@ export function NewProjectDialog({
         project = await setChatProjectWorkingFolder(project.id, null);
         appliedLease.current = null;
         setCreatedProject(project);
+      }
+      if (location === "device" && place && !placed) {
+        try {
+          await placeProject(project.id, place);
+        } catch (placeError) {
+          // The project exists now: the next try is for another folder, or without a device.
+          setPlace(null);
+          throw placeError;
+        }
+        setPlaced(true);
       }
       if (serverFolder) {
         try {
@@ -254,7 +273,7 @@ export function NewProjectDialog({
         <DialogHeader>
           <DialogTitle className="text-ui-21">{title}</DialogTitle>
         </DialogHeader>
-        <div className="flex items-stretch overflow-hidden rounded-full border border-border bg-background transition-colors focus-within:border-ring has-[input:disabled]:opacity-50 dark:border-transparent dark:bg-[rgb(255_255_255_/_calc(0.06*var(--contrast-wash-gain,1)))]">
+        <div className="flex min-h-14 items-stretch overflow-hidden rounded-full border border-border bg-background transition-colors focus-within:border-ring has-[input:disabled]:opacity-50 dark:border-transparent dark:bg-[rgb(255_255_255_/_calc(0.06*var(--contrast-wash-gain,1)))]">
           <span className="flex shrink-0 items-center pl-5 text-muted-foreground">
             <HugeiconsIcon
               icon={ProjectIcon}
@@ -286,7 +305,21 @@ export function NewProjectDialog({
             className="min-w-0 flex-1 bg-transparent py-4 pr-4 pl-3.5 text-base outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
           />
         </div>
-        <WorkingFolderPicker
+        <ProjectLocationChoice
+          value={location}
+          onChange={(next) => {
+            setLocation(next);
+            // A folder of the Ganjalf computer chosen before is not where the files will be.
+            setServerFolder(null);
+            setWorkingFolder(null);
+            setNeedsReselect(false);
+          }}
+          place={place}
+          onPlace={setPlace}
+          disabled={busy || placed}
+          onLeave={close}
+        />
+        {location === "server" ? <WorkingFolderPicker
           value={serverFolder?.serverPath ?? workingFolder?.displayName ?? null}
           detail={serverFolder ? { path: serverFolder.serverPath } : undefined}
           onChange={(value) => {
@@ -298,7 +331,7 @@ export function NewProjectDialog({
           disabled={busy || (!!createdProject && !needsReselect)}
           needsReselect={needsReselect}
           onPendingChange={setPickingWorkingFolder}
-        />
+        /> : null}
         <ProjectSourceDropzone
           staged={staged}
           onChange={setStaged}
@@ -330,7 +363,8 @@ export function NewProjectDialog({
               stagingDrop ||
               pickingFolder ||
               pickingWorkingFolder ||
-              needsReselect
+              needsReselect ||
+              (location === "device" && !place)
             }
           >
             {busy

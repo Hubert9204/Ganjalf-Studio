@@ -6,6 +6,7 @@
 import os
 import secrets
 import threading
+import time
 from typing import Optional
 
 from state import run_subscribers
@@ -121,6 +122,7 @@ def begin_tool_decision(session_id, approval_id) -> dict:
         "account_id": current_account_id(),
         "decision": None,
         "session": session_id or "",
+        "since": time.time(),
         # Filled in by wait_tool_decision; read back with decision_reason().
         "reason": None,
     }
@@ -143,6 +145,7 @@ def note_host_access(approval_id, tool_name, arguments) -> None:
         slot = _pending.get(approval_id)
         if slot is not None:
             slot["host_access"] = bool(grants)
+            slot["tool"], slot["arguments"] = tool_name, arguments
 
 
 def tool_decision_grants_host_access(approval_id, session_id = None) -> bool:
@@ -170,6 +173,8 @@ def wait_tool_decision(
     # Run ids are account-local, so ask attendance under the same account, or one tenant follower answers for another tenant run.
     account_id = getattr(cancel_event, "durable_account_id", "") or ""
     renew_lease = getattr(cancel_event, "renew_lease", None)
+    if isinstance(slot, dict):
+        slot["run_id"] = run_id
 
     def _settle(verdict, reason):
         if not isinstance(slot, dict):
@@ -232,6 +237,25 @@ def tool_decision_is_pending(approval_id, session_id = None) -> bool:
         if session_id is not None and slot["session"] != (session_id or ""):
             return False
         return not slot["event"].is_set()
+
+
+def pending_of(account_id: str) -> list[dict]:
+    """Ganjalf: what of one account waits for an answer, oldest first, so that any page of the account
+    can show it and answer, not only the chat it was asked in."""
+    with _lock:
+        waiting = [
+            {
+                "approvalId": approval_id,
+                "sessionId": slot["session"],
+                "runId": slot.get("run_id") or None,
+                "tool": slot.get("tool"),
+                "arguments": slot.get("arguments"),
+                "since": int(slot["since"] * 1000),
+            }
+            for approval_id, slot in _pending.items()
+            if slot.get("account_id") == account_id and not slot["event"].is_set()
+        ]
+    return sorted(waiting, key = lambda item: item["since"])
 
 
 def abort_tool_decision(slot, approval_id) -> None:

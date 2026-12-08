@@ -7,6 +7,7 @@ import { isTauri } from "@/lib/api-base";
 import { translate, useT } from "@/i18n";
 import { toast } from "@/lib/toast";
 import { type LibraryItem, errorMessage, revealLibraryItem } from "./api";
+import { useThisComputer } from "@/features/chat";
 import { isLoopbackHost, revealLabelFor } from "./reveal-label";
 
 export function useRevealLabel(): string | null {
@@ -14,7 +15,8 @@ export function useRevealLabel(): string | null {
   const owner = useIsAccountOwner();
   const deviceType = usePlatformStore((s) => s.deviceType);
   const fileManager = usePlatformStore((s) => s.fileManager);
-  const local = isTauri || isLoopbackHost(window.location.hostname);
+  const here = useThisComputer();
+  const local = isTauri || here || isLoopbackHost(window.location.hostname);
   if (!owner || !local) return null;
   const key = revealLabelFor(fileManager, deviceType);
   return key && t(key);

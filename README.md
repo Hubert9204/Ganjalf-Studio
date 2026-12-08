@@ -37,6 +37,7 @@ I modelli girano in locale con llama.cpp. Puoi anche collegare provider remoti, 
 | **Mostra che cosa ha fatto** | linea del tempo, cronologia delle esecuzioni in parole semplici, dettagli tecnici a richiesta |
 | **Un modello per ruolo** | con più modelli caricati scegli chi pianifica, chi programma, chi cerca e chi revisiona |
 | **Vede le pagine che crea** | `check_page` le apre in un browser e restituisce errori, testo e screenshot |
+| **Si usa da ogni dispositivo di casa** | stesse funzioni da PC, portatile, telefono e tablet, aggiornate in tempo reale; una vista semplice per la TV. I file di un progetto possono restare [su un altro tuo computer](docs/GANJALF_DEVICES.md) |
 | **Chiede il permesso** | regole per progetto, e conferma per `git push`, pubblicazioni e altre azioni che vedono altre persone |
 | **Skill e plugin** | skill `SKILL.md`, anche scritte dal modello, e plugin di Claude Code |
 | **API** | compatibile con OpenAI e con l'API Messages di Anthropic: `unsloth start claude` avvia Claude Code sul modello locale |
@@ -84,7 +85,7 @@ Per aggiornare e riavviare, sempre:
 cd ~/Ganjalf-Studio && git pull && bash scripts/ganjalf-launch.sh
 ```
 
-Lo script tiene dati e ambiente in `~/.ganjalf-studio` (separati da un eventuale Unsloth Studio), installa da questo repository, sceglie la prima porta libera da `8888` e apre il browser. Dagli altri dispositivi si usa la stessa porta: con **Impostazioni → Accesso LAN** attivo, l'indirizzo di rete è `http://<IP del PC>:<stessa porta>` (lo stesso server, non un secondo). La cartella di lavoro di un progetto (*Modifica progetto → Cartella di lavoro → Scegli cartella*) si sceglie dal browser di questo computer anche con l'accesso LAN attivo; dagli altri dispositivi e dall'accesso remoto no. L'installazione scarica diversi GB; la GPU NVIDIA viene riconosciuta da sola.
+Lo script tiene dati e ambiente in `~/.ganjalf-studio` (separati da un eventuale Unsloth Studio), installa da questo repository, sceglie la prima porta libera da `8888` e apre il browser. Dagli altri dispositivi si usa la stessa porta: con **Impostazioni → Accesso LAN** attivo, l'indirizzo di rete è `http://<IP del PC>:<stessa porta>` (lo stesso server, non un secondo). La cartella di lavoro di un progetto (*Modifica progetto → Cartella di lavoro → Scegli cartella*) la sceglie il proprietario da questo computer e dalla rete locale, non dall'accesso remoto via Internet. L'installazione scarica diversi GB; la GPU NVIDIA viene riconosciuta da sola.
 
 - **Primo avvio dopo un aggiornamento**: se il `git pull` ha cambiato l'interfaccia o le dipendenze, lo script reinstalla e ricompila il frontend da solo, quindi ci mette qualche minuto in più. Il backend e le skill invece non richiedono reinstallazione.
 - **`check_page`**: alla prima esecuzione lo script installa Playwright nell'ambiente di Studio e usa il Chrome/Chromium del sistema, o ne scarica uno (circa 150 MB). Ci prova una volta sola; se Chromium non parte per librerie mancanti: `GANJALF_PAGE_CHECK_DEPS=1 bash scripts/ganjalf-install-page-check.sh`. `GANJALF_PAGE_CHECK=0` lo disattiva.
@@ -148,6 +149,7 @@ Quando l'utente chiede una revisione, leggi prima il diff e poi…
 | Documento | Contenuto |
 |---|---|
 | [docs/GANJALF_FEATURES.md](docs/GANJALF_FEATURES.md) | tutte le funzioni di Ganjalf, con i dettagli e le variabili |
+| [docs/GANJALF_DEVICES.md](docs/GANJALF_DEVICES.md) | rete locale, più dispositivi, TV, progetti con i file su un altro computer, sicurezza e test |
 | [docs/GANJALF_AGENT_ENGINE.md](docs/GANJALF_AGENT_ENGINE.md) | piani, revisione, lavoro interrotto, tracce, benchmark, modelli per ruolo, API |
 | [studio/PLUGINS.md](studio/PLUGINS.md) | plugin di Claude Code: installazione, hook, agenti, dove stanno i file |
 | [studio/PAGE_CHECK.md](studio/PAGE_CHECK.md) | `check_page` e gli errori/screenshot del pannello browser |

@@ -1303,9 +1303,9 @@ export function AppSidebar() {
   const scheduledNotice =
     useUnseenScheduledRuns((state) => state.page) && pathname !== "/tasks";
   const workRunning = useWorkOverview((state) => state.running > 0);
-  // Interrupted work waits for a decision, so the dot stays until there is one.
+  // These wait for a decision, so the dot stays until there is one.
   const workWaiting = useWorkOverview(
-    (state) => state.interruptedRuns + state.interruptedTasks > 0,
+    (state) => state.interruptedRuns + state.interruptedTasks + state.approvals > 0,
   );
   const tourAvailable = useTourAvailable(routeTourId);
   const {

@@ -21,7 +21,7 @@ import { Folder02Icon } from "@/lib/folder-icons";
 import { Alert02Icon, GitBranchIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
-import { getProjectFolderAccess } from "../api/chat-api";
+import { useProjectFolderAccess } from "../hooks/use-project-folder-access";
 import { MANAGED_FOLDER_LABEL } from "../utils/project-folder-state";
 
 const FolderBrowser = lazy(() =>
@@ -34,30 +34,6 @@ export type ServerFolderSelection = { serverPath: string; displayName: string };
 export type WorkingFolderSelection =
   | NativeDocumentFolderSelection
   | ServerFolderSelection;
-
-let serverPickAllowed: Promise<boolean> | null = null;
-
-function useServerFolderPick(enabled: boolean): boolean {
-  const [allowed, setAllowed] = useState(false);
-  useEffect(() => {
-    if (!enabled) return;
-    let live = true;
-    serverPickAllowed ??= getProjectFolderAccess().then(
-      (access) => access.serverPath,
-      () => {
-        serverPickAllowed = null;
-        return false;
-      },
-    );
-    void serverPickAllowed.then((value) => {
-      if (live) setAllowed(value);
-    });
-    return () => {
-      live = false;
-    };
-  }, [enabled]);
-  return enabled && allowed;
-}
 
 export type WorkingFolderDetail = {
   path?: string | null;
@@ -92,7 +68,7 @@ export function WorkingFolderPicker({
     };
   }, []);
   const native = isTauri && supported && isOwner;
-  const browse = useServerFolderPick(!isTauri && isOwner);
+  const browse = useProjectFolderAccess(!isTauri && isOwner).serverPath;
   const available = native || browse;
   const [browsing, setBrowsing] = useState(false);
 
@@ -251,7 +227,7 @@ export function WorkingFolderPicker({
             ? "Choose the folder again to retry, or use the managed folder."
             : !isTauri
               ? isOwner
-                ? "Choosing a folder here works from this computer (127.0.0.1), not from another device or through remote access. Otherwise use Ganjalf Desktop, or the managed folder."
+                ? "Choosing a folder of the Ganjalf computer works on the local network, not through remote access. Otherwise use Ganjalf Desktop, or the managed folder."
                 : "Only the owner can choose a local working folder."
               : !isOwner
                 ? "Only the owner can choose a local working folder."

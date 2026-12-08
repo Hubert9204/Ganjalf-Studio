@@ -7,6 +7,7 @@ import {
   getChatHistoryRevision,
   subscribeOwnChatHistoryWrites,
 } from "../api/chat-api";
+import { onLive } from "@/features/live";
 import {
   REMOTE_HISTORY_POLL_MS,
   type RemoteHistorySync,
@@ -50,7 +51,10 @@ function start(current: RemoteHistorySync): void {
   document.addEventListener("visibilitychange", onVisible);
   const unsubscribeOwn = subscribeOwnChatHistoryWrites(current.noteOwnWrite);
   timer = setInterval(poll, REMOTE_HISTORY_POLL_MS);
+  // Ganjalf: at once when the server says so; the timer is for a browser whose connection fails.
+  const unlisten = onLive(["chats"], poll);
   detach = () => {
+    unlisten();
     unsubscribeOwn();
     window.removeEventListener("focus", poll);
     window.removeEventListener("online", poll);

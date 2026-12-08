@@ -12,6 +12,7 @@ import type {
   AgentTraceSummary,
   ModelRoles,
   StoredJob,
+  WaitingApproval,
   WorkOverview,
 } from "./types";
 
@@ -30,6 +31,10 @@ const enc = encodeURIComponent;
 
 export function getOverview(): Promise<WorkOverview> {
   return request("/overview");
+}
+
+export async function listApprovals(): Promise<WaitingApproval[]> {
+  return (await request<{ approvals: WaitingApproval[] }>("/approvals")).approvals;
 }
 
 export async function listRuns(threadId?: string): Promise<AgentRunSummary[]> {

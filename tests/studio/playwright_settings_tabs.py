@@ -36,6 +36,7 @@ TABS = [
     "data",
     "api-keys",
     "remote-lan",
+    "devices",
     "agents",
     "keyboard-shortcuts",
     "browser",

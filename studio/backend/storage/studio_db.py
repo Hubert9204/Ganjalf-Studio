@@ -1284,6 +1284,12 @@ def _ensure_schema(conn: sqlite3.Connection) -> None:
     from storage.agent_work_db import ensure_tables as ensure_agent_work_tables
 
     ensure_agent_work_tables(conn)
+    from storage.devices_db import ensure_tables as ensure_device_tables
+
+    ensure_device_tables(conn)
+    from core.live import ensure_tables as ensure_live_tables
+
+    ensure_live_tables(conn)
     inventory_state = conn.execute(
         """
         SELECT inventory_version, dirty

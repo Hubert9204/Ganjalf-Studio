@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Ganjalf: keeping agent work on screen current. The server has no push for it, so it is read again.
+// Ganjalf: keeping agent work on screen current. It is read again when the server says that it changed
+// (features/live), and every few seconds: what a running command prints is not announced.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { create } from "zustand";
 import { getAuthSessionEpoch, hasAuthToken } from "@/features/auth";
+import { useOnLive } from "@/features/live";
 import { getOverview } from "./api";
 import type { WorkOverview } from "./types";
 
@@ -64,6 +66,8 @@ export function useLive<T>(
     };
   }, [refresh]);
 
+  useOnLive(key === null ? null : ["work"], () => void refresh());
+
   // Keyed on the answer: each one sets the wait for the next.
   useEffect(() => {
     const wait = key === null ? null : latest.current.interval(state.key === key ? state.data : null);
@@ -92,7 +96,7 @@ interface OverviewState extends WorkOverview {
   refresh: () => Promise<void>;
 }
 
-const NOTHING: WorkOverview = { running: 0, interruptedRuns: 0, interruptedTasks: 0 };
+const NOTHING: WorkOverview = { running: 0, interruptedRuns: 0, interruptedTasks: 0, approvals: 0 };
 
 export const useWorkOverview = create<OverviewState>((set) => ({
   ...NOTHING,
@@ -124,5 +128,6 @@ export function WorkOverviewWatcher(): null {
       window.removeEventListener("focus", look);
     };
   }, [running, refresh]);
+  useOnLive(["work", "approvals"], () => void refresh());
   return null;
 }

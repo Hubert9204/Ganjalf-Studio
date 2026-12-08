@@ -50,6 +50,7 @@ SKIPPED_DIRS = frozenset(
         "dist",
         "build",
         ".ganjalf",
+        ".ganjalf-copy",
     }
 )
 

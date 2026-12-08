@@ -1633,7 +1633,9 @@ def test_a_server_other_machines_reach_cannot_be_controlled(desktop, host):
     assert not policy.offered()
 
 
-def test_colab_a_tunnel_and_a_lan_listener_all_switch_it_off(desktop):
+def test_colab_and_a_tunnel_switch_it_off_and_a_lan_listener_when_the_owner_says_so(
+    desktop, monkeypatch
+):
     host_policy.apply_stdio_mcp_loopback_default("127.0.0.1", is_colab = True)
     assert policy.host_problem()
     host_policy.apply_stdio_mcp_loopback_default("127.0.0.1")
@@ -1641,7 +1643,10 @@ def test_colab_a_tunnel_and_a_lan_listener_all_switch_it_off(desktop):
     host_policy.set_remote_connector_active(True)
     assert policy.host_problem()
     host_policy.set_remote_connector_active(False)
+    # Ganjalf: LAN access is behind the owner's sign-in and works like this computer.
     host_policy.set_lan_connector_active(True)
+    assert policy.host_problem() is None
+    monkeypatch.setenv("GANJALF_LAN_OWNER", "0")
     assert policy.host_problem()
 
 

@@ -142,6 +142,7 @@ const SETTINGS_TAB_LABELS: Record<SettingsTab, TranslationKey> = {
   sandbox: "settings.tabs.sandbox",
   "api-keys": "settings.tabs.apiKeys",
   "remote-lan": "settings.tabs.remoteLan",
+  devices: "devices.title",
   agents: "settings.tabs.agents",
   "keyboard-shortcuts": "settings.tabs.keyboardShortcuts",
   browser: "browser.settingsTitle",

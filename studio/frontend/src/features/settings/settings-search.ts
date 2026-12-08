@@ -283,6 +283,7 @@ export const SETTINGS_SEARCH_INDEX: Record<SettingsTab, TranslationKey[]> = {
   ],
   // the English card labels cannot match localized keys, so the header carries both entries.
   "remote-lan": ["settings.remoteLan.title", "settings.remoteLan.description"],
+  devices: ["devices.title", "devices.description", "devices.add.title"],
   agents: [
     // every key needs a rendered data-settings-label as its scroll target.
     "settings.agents.title",

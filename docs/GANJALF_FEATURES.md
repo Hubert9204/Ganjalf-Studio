@@ -22,6 +22,16 @@ Cosa aggiunge Ganjalf a Unsloth Studio, con le variabili per cambiarlo. La prese
 - **Il modello vede le pagine che crea**: il tool `check_page` apre una pagina o un gioco della cartella di lavoro in un Chromium senza finestra sul server (anche in Docker, anche a chat chiusa) e restituisce errori JavaScript, richieste fallite, testo visibile e uno screenshot; può premere tasti per avviare un gioco. Nel pannello browser della chat le letture riportano gli errori della pagina dal caricamento in poi, e `browser_screenshot` funziona anche nella versione web (canvas e WebGL compresi). Dettagli in [studio/PAGE_CHECK.md](../studio/PAGE_CHECK.md).
 - **Limite di memoria dei tool più realistico (Linux)**: conta la memoria usata davvero, così `node`, `vite build` e WebAssembly girano nella sandbox.
 
+## Rete locale e dispositivi
+
+- **Ogni indirizzo è uguale**: `127.0.0.1`, `localhost` e l'indirizzo di rete danno le stesse funzioni al proprietario che ha fatto l'accesso (`GANJALF_LAN_OWNER=0` per limitarle a questo computer).
+- **Tempo reale**: messaggi, piani, conferme, dispositivi e progetti si aggiornano su tutti i client aperti; dopo un'interruzione non si perde e non si ripete nulla.
+- **Conferme da qualunque dispositivo**: un avviso su ogni pagina, la risposta da *Lavori*.
+- **Progetti su un altro computer**: i file restano lì, gli agenti lavorano da qui. *Impostazioni > Dispositivi*.
+- **TV e browser vecchi**: una vista semplice da usare con le frecce, `/lite.html`.
+
+Funzionamento, sicurezza, limiti e prove: [GANJALF_DEVICES.md](GANJALF_DEVICES.md).
+
 ## Skill e plugin
 
 - **Skill di serie**: al primo avvio `coding-agent` (lavoro sul codice: leggere i file grandi a pezzi, costruire a fette, correggere con `edit_file`, verificare), `web-research` e `data-analysis` vengono copiate tra le tue skill, e `skill-creator` viene attivata.

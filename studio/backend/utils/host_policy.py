@@ -281,13 +281,66 @@ def serves_this_machine_only() -> bool:
 
 
 def serves_this_request_locally(request) -> bool:
-    """Ganjalf: a request from this very computer (loopback on both ends) while only the LAN
-    listener widens the server. A tunnel delivers its traffic over loopback too, so it never counts."""
-    if not _local_bind or tunnel_connector_active() or request is None:
+    """Ganjalf: a request from this very computer (loopback on both ends) while only the LAN widens the
+    server: its listener, or a launch with GANJALF_HOST. A tunnel delivers its traffic over loopback
+    too, so it never counts."""
+    if tunnel_connector_active() or request is None:
+        return False
+    if not _local_bind and not (lan_owner_trusted() and _launched_for_lan(request)):
         return False
     from utils.lan_access_settings import request_is_loopback
 
     return request_is_loopback(request)
+
+
+def _launched_for_lan(request) -> bool:
+    state = getattr(getattr(request, "app", None), "state", None)
+    return (
+        getattr(state, "lan_access_launch_managed", False) is True
+        and getattr(state, "lan_access_is_colab", False) is False
+        and getattr(state, "lan_access_secure_launch", False) is False
+    )
+
+
+def lan_owner_trusted() -> bool:
+    """Ganjalf: the owner, signed in from the local network, has what the owner has at this computer.
+    GANJALF_LAN_OWNER=0 keeps folder choice, local MCP commands and computer use to this computer."""
+    return (os.environ.get("GANJALF_LAN_OWNER") or "").strip().lower() not in (
+        "0",
+        "off",
+        "no",
+        "false",
+    )
+
+
+def serves_home_network_only() -> bool:
+    """This machine, or with LAN access also the local network, behind a sign-in. Never a tunnel, a
+    network bind or Colab."""
+    return _local_bind and not (
+        tunnel_connector_active() or (lan_connector_active() and not lan_owner_trusted())
+    )
+
+
+def request_from_home_network(request) -> bool:
+    """A request that came in over the LAN listener, told by its socket and not by its headers. A
+    tunnel's requests arrive over loopback, so they are never taken for one."""
+    if request is None or not lan_owner_trusted():
+        return False
+    from utils.lan_access_settings import request_on_lan_access
+
+    return request_on_lan_access(request)
+
+
+def request_from_this_computer(request) -> bool:
+    """Sent from the machine Ganjalf runs on, by whichever of its own addresses."""
+    if serves_this_request_locally(request):
+        return True
+    scope = getattr(request, "scope", {})
+    server, client = scope.get("server"), scope.get("client")
+    from utils.lan_access_settings import request_on_lan_access
+
+    # A connection whose two ends have the same address never left the machine.
+    return bool(server and client) and server[0] == client[0] and request_on_lan_access(request)
 
 
 def loopback_default_active() -> bool:

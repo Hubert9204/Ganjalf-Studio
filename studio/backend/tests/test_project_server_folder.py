@@ -96,14 +96,75 @@ class _Request:
         self.scope = {"server": server, "client": client}
 
 
-def test_ganjalf_this_computer_may_choose_a_folder_while_lan_access_is_on(local, monkeypatch):
-    """LAN access on for a phone must not stop the PC itself (loopback) from choosing a folder."""
+@pytest.fixture
+def lan(local, monkeypatch):
+    """The LAN listener on 192.168.1.9:8888."""
+    import lan_access
+
     monkeypatch.setattr(host_policy, "_lan_connector_active", True)
+    monkeypatch.setattr(
+        lan_access,
+        "lan_listener_status",
+        lambda: {"running": True, "port": 8888, "addresses": ["192.168.1.9"]},
+    )
+
+
+def test_ganjalf_the_owner_may_choose_a_folder_from_every_address(lan, monkeypatch):
+    """127.0.0.1 and the LAN address are the same Ganjalf for the owner who signed in."""
     from_pc = _Request(("127.0.0.1", 8888), ("127.0.0.1", 50000))
     from_phone = _Request(("192.168.1.9", 8888), ("192.168.1.20", 50000))
     assert policy.server_folder_pick_permitted() is False
     assert policy.server_folder_pick_permitted(from_pc) is True
-    assert policy.server_folder_pick_permitted(from_phone) is False
+    assert policy.server_folder_pick_permitted(from_phone) is True
+    for other in (as_api_caller(OWNER), AccountContext("a" * 32, "alice")):
+        assert run_as(other, policy.server_folder_pick_permitted, from_phone) is False
+    # A public address, and one this listener does not serve, are not the local network.
+    for server, client in (
+        (("192.168.1.9", 8888), ("8.8.8.8", 50000)),
+        (("192.168.1.50", 8888), ("192.168.1.20", 50000)),
+    ):
+        assert policy.server_folder_pick_permitted(_Request(server, client)) is False
     # A tunnel also arrives over loopback: never counts as this computer.
     monkeypatch.setattr(host_policy, "_remote_connector_active", True)
     assert policy.server_folder_pick_permitted(from_pc) is False
+    monkeypatch.setattr(host_policy, "_remote_connector_active", False)
+    monkeypatch.setenv("GANJALF_LAN_OWNER", "0")
+    assert policy.server_folder_pick_permitted(from_phone) is False
+    assert policy.server_folder_pick_permitted(from_pc) is True
+
+
+def test_ganjalf_knows_its_own_computer_by_every_address(lan):
+    def here(server, client):
+        return host_policy.request_from_this_computer(_Request((server, 8888), (client, 50000)))
+
+    assert here("127.0.0.1", "127.0.0.1")
+    assert here("192.168.1.9", "192.168.1.9")
+    assert not here("192.168.1.9", "192.168.1.20")
+
+
+def test_ganjalf_a_launch_for_the_network_treats_its_addresses_alike(monkeypatch):
+    """GANJALF_HOST=0.0.0.0: what the owner can do from the phone works at 127.0.0.1 too."""
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(host_policy, "_local_bind", False)
+    monkeypatch.setattr(host_policy, "_remote_connector_active", False)
+    monkeypatch.setattr(host_policy, "_lan_connector_active", False)
+    launch = dict(
+        lan_access_launch_managed = True,
+        lan_access_is_colab = False,
+        lan_access_secure_launch = False,
+        lan_access_port = 8888,
+        lan_access_wildcard_bind = True,
+    )
+
+    def may(server, client, **other):
+        request = _Request((server, 8888), (client, 50000))
+        request.app = SimpleNamespace(state = SimpleNamespace(**{**launch, **other}))
+        return policy.server_folder_pick_permitted(request)
+
+    assert may("127.0.0.1", "127.0.0.1") and may("192.168.1.9", "192.168.1.20")
+    assert not may("203.0.113.9", "8.8.8.8")
+    for other in ("lan_access_is_colab", "lan_access_secure_launch"):
+        assert not may("127.0.0.1", "127.0.0.1", **{other: True})
+    monkeypatch.setattr(host_policy, "_remote_connector_active", True)
+    assert not may("127.0.0.1", "127.0.0.1")

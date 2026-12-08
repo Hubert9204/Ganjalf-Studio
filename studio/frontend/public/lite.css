@@ -1,0 +1,31 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* Ganjalf: read from the sofa and moved through with the arrows of a remote control. No grid, no
+   variables, no flex gaps: the browsers this is for may not have them. */
+html { font-size: 18px; background: #0b1220; color: #eef2fb; }
+@media (min-width: 1200px) { html { font-size: 26px; } }
+@media (min-width: 2400px) { html { font-size: 46px; } }
+body { margin: 0 auto; padding: 1.5rem 5%; max-width: 70rem; font-family: system-ui, "Segoe UI", Roboto, Arial, sans-serif; line-height: 1.45; }
+#top { overflow: hidden; margin-bottom: 1.2rem; }
+#name { font-size: 1.5rem; font-weight: 700; }
+#state { float: right; padding-top: 0.5rem; font-size: 0.85rem; color: #9fb0d3; }
+h1 { font-size: 1.3rem; margin: 0 0 0.8rem; word-wrap: break-word; }
+h2 { font-size: 1rem; margin: 1.6rem 0 0.5rem; color: #9fb0d3; font-weight: 600; }
+p { margin: 0.4rem 0; }
+button, .row { display: block; box-sizing: border-box; width: 100%; margin: 0 0 0.5rem; padding: 0.8rem 1rem; border: 3px solid transparent; border-radius: 0.7rem; background: #18233c; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+button:focus { outline: none; border-color: #7fb0ff; background: #22335a; }
+button.short { display: inline-block; width: auto; margin-right: 0.6rem; }
+button.main { background: #2c62d6; }
+button[disabled] { opacity: 0.5; }
+.title { display: block; font-weight: 600; word-wrap: break-word; }
+.note, .small { display: block; font-size: 0.85rem; color: #9fb0d3; }
+.ask { padding: 1rem; margin-bottom: 0.8rem; border: 3px solid #c98a1c; border-radius: 0.7rem; }
+pre { margin: 0.5rem 0; padding: 0.7rem; max-height: 12rem; overflow: auto; border-radius: 0.5rem; background: #060b16; font-size: 0.8rem; white-space: pre-wrap; word-wrap: break-word; }
+.message { margin-bottom: 1rem; padding: 0.8rem 1rem; border: 3px solid transparent; border-radius: 0.7rem; background: #121b30; white-space: pre-wrap; word-wrap: break-word; }
+.message:focus { outline: none; border-color: #7fb0ff; }
+.mine { background: #22335a; margin-left: 15%; }
+.bad { color: #ff9d8a; }
+.good { color: #7fdca4; }
+.wait { color: #ffcc73; }
+label { display: block; margin: 0.8rem 0 0.2rem; }
+input { box-sizing: border-box; width: 100%; padding: 0.8rem; border: 3px solid #33466f; border-radius: 0.7rem; background: #060b16; color: inherit; font: inherit; }
+input:focus { outline: none; border-color: #7fb0ff; }

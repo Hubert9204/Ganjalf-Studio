@@ -110,13 +110,21 @@ def api_full_access_refused() -> bool:
 
 def server_folder_pick_permitted(request = None) -> bool:
     """Path-named folders run tools unsandboxed: only on a loopback bind with no tunnel/LAN (the bind decides, not the MCP env).
-    Ganjalf: with only LAN access on, a request from this computer itself may still choose one."""
+    Ganjalf: the signed-in owner may also choose one over LAN access, from this computer or another."""
     from utils.account_context import is_owner_context, via_api_key_context
-    from utils.host_policy import serves_this_machine_only, serves_this_request_locally
+    from utils.host_policy import (
+        request_from_home_network,
+        serves_this_machine_only,
+        serves_this_request_locally,
+    )
 
     if not is_owner_context() or via_api_key_context():
         return False
-    return serves_this_machine_only() or serves_this_request_locally(request)
+    return (
+        serves_this_machine_only()
+        or serves_this_request_locally(request)
+        or request_from_home_network(request)
+    )
 
 
 def _forbid(detail: str) -> HTTPException:

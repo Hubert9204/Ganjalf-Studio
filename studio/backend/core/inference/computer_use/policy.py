@@ -234,7 +234,7 @@ def host_problem() -> Optional[str]:
     from auth.policy import full_access_permitted
     from state.tool_policy import get_tool_policy
     from utils.account_context import via_api_key_context
-    from utils.host_policy import serves_this_machine_only
+    from utils.host_policy import serves_home_network_only
 
     if not full_access_permitted():
         return "Only the installation owner can use computer use."
@@ -242,7 +242,7 @@ def host_problem() -> Optional[str]:
         return "Computer use works only from the Unsloth app, not through an API key."
     if get_tool_policy() is False:
         return "Tools are disabled on this server, so computer use is off."
-    if not serves_this_machine_only():
+    if not serves_home_network_only():
         return (
             "Computer use is off because this Unsloth server can be reached from other machines "
             "(a network bind, Remote Access, or a hosted notebook). It works only when Unsloth "

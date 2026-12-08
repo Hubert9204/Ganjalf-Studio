@@ -51,6 +51,7 @@ import { hydratePins } from "@/lib/pins-mirror";
 import { usePersonalizationSync } from "@/features/profile";
 import { useDeviceSettingsSync } from "@/features/settings/hooks/use-device-settings-sync";
 import { ScheduledTaskRunNotifier } from "@/features/scheduled-tasks/run-notifier";
+import { ApprovalNotice } from "@/features/agent-work/approvals";
 import { WorkOverviewWatcher } from "@/features/agent-work/live";
 import { RemoteCodeConsentDialog } from "@/features/security";
 import {
@@ -848,6 +849,7 @@ function RootLayout() {
       {!isAuthFlowRoute && <HubSourceNoticeMount />}
       {!isAuthFlowRoute && <ScheduledTaskRunNotifier />}
       {!isAuthFlowRoute && <WorkOverviewWatcher />}
+      {!isAuthFlowRoute && <ApprovalNotice />}
     </>
   );
 

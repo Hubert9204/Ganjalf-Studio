@@ -491,6 +491,8 @@ from routes.systemone import MCP_PATH as DECISIONS_MCP_PATH, RequireStudioAuth
 from routes.systemone import router as systemone_router
 from routes.prompts import router as prompts_router
 from routes.agent_work import router as agent_work_router
+from routes.live import router as live_router
+from routes.devices import link_router as device_link_router, router as devices_router
 from routes.scheduled_tasks import router as scheduled_tasks_router
 from routes.library import router as library_router
 from routes.profile_stats import router as profile_stats_router
@@ -2265,6 +2267,10 @@ app.include_router(computer_use_router, prefix = "/api/computer-use", tags = ["c
 app.include_router(prompts_router, prefix = "/api/prompts", tags = ["prompts"])
 app.include_router(scheduled_tasks_router, prefix = "/api/scheduled-tasks", tags = ["scheduled-tasks"])
 app.include_router(agent_work_router, prefix = "/api/agent-work", tags = ["agent-work"])
+app.include_router(live_router, prefix = "/api/live", tags = ["live"])
+# First: its names are not ids of devices.
+app.include_router(device_link_router, prefix = "/api/devices", tags = ["devices"])
+app.include_router(devices_router, prefix = "/api/devices", tags = ["devices"])
 app.include_router(library_router, prefix = "/api/library", tags = ["library"])
 app.include_router(profile_stats_router, prefix = "/api/profile", tags = ["profile"])
 app.include_router(llama_router, prefix = "/api/llama", tags = ["llama"])

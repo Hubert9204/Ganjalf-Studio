@@ -762,6 +762,34 @@ def close_run(run_id: str) -> Optional[dict]:
     return get_run(run_id)
 
 
+def thread_of_generation(run_id: Optional[str]) -> Optional[str]:
+    """The chat a generation belongs to (chat_generation_runs, without its request)."""
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT thread_id FROM chat_generation_runs WHERE id = ?", (run_id,)
+        ).fetchone()
+    return row["thread_id"] if row else None
+
+
+def running_chats() -> list[dict]:
+    """The chats a reply is being written in, whatever model writes it, newest first."""
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT r.id, r.thread_id, r.created_at, t.title FROM chat_generation_runs r"
+            " LEFT JOIN chat_threads t ON t.id = r.thread_id"
+            " WHERE r.status IN ('queued', 'running', 'cancelling') ORDER BY r.created_at DESC"
+        ).fetchall()
+    return [
+        {
+            "runId": row["id"],
+            "threadId": row["thread_id"],
+            "title": row["title"],
+            "createdAt": row["created_at"],
+        }
+        for row in rows
+    ]
+
+
 def overview() -> dict[str, int]:
     """What is going on and what waits for the user: plans under way, interrupted plans, and steps
     of a chat's own task list that a restart cut off."""

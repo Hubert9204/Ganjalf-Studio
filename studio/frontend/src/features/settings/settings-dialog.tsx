@@ -34,6 +34,7 @@ import {
   InternetIcon,
   HelpCircleIcon,
   HomeWifiIcon,
+  LaptopIcon,
   LibrariesIcon,
   Search01Icon,
   UserCircleIcon,
@@ -114,6 +115,8 @@ const TAB_LOADERS = {
     import("./tabs/api-keys-tab").then((m) => ({ default: m.ApiKeysTab })),
   "remote-lan": () =>
     import("./tabs/remote-lan-tab").then((m) => ({ default: m.RemoteLanTab })),
+  devices: () =>
+    import("./tabs/devices-tab").then((m) => ({ default: m.DevicesTab })),
   agents: () =>
     import("./tabs/agents-tab").then((m) => ({ default: m.AgentsTab })),
   debugging: () =>
@@ -293,6 +296,11 @@ const TABS: TabDef[] = [
     icon: HomeWifiIcon,
   },
   {
+    id: "devices",
+    labelKey: "devices.title",
+    icon: LaptopIcon,
+  },
+  {
     id: "connections",
     labelKey: "settings.tabs.connections",
     icon: CloudIcon,
@@ -372,7 +380,7 @@ export const SETTINGS_NAV_GROUPS: {
   },
   {
     headingKey: "settings.navGroups.connections",
-    ids: ["api-keys", "remote-lan", "connections", "agents"],
+    ids: ["api-keys", "remote-lan", "devices", "connections", "agents"],
   },
   {
     headingKey: "settings.navGroups.dataAccess",
@@ -691,6 +699,7 @@ export function SettingsDialog() {
     knowledge: null,
     "api-keys": null,
     "remote-lan": null,
+    devices: null,
     agents: null,
     debugging: null,
     about: null,

@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { NonModalDropdownMenu } from "@/components/ui/non-modal-dropdown-menu";
 import { useIsAccountOwner } from "@/features/auth";
+import { ProjectDeviceChip, useDeviceProject } from "@/features/devices";
 import { Copy01Icon } from "@/lib/copy-icon";
 import { copyToClipboard } from "@/lib/copy-to-clipboard";
 import { Folder02Icon } from "@/lib/folder-icons";
@@ -34,6 +35,8 @@ export function ProjectFolderChip({
   onChange: () => void;
 }) {
   const isOwner = useIsAccountOwner();
+  const onDevice = useDeviceProject(project.id);
+  if (onDevice) return <ProjectDeviceChip project={onDevice} onOpen={onChange} />;
   if (!isOwner) return null;
   const folder = projectFolderState(project);
 
