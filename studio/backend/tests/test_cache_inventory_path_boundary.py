@@ -1295,35 +1295,6 @@ def test_a_live_training_status_does_not_quote_the_model_path():
     assert host_paths.redact_host_paths(status, via_api_key = False) is status
 
 
-def test_a_prepared_dataset_cache_still_counts_when_the_hub_copy_is_unusable(monkeypatch):
-    import sys
-    import types
-
-    from hub.utils import hf_tokens
-
-    cache_state = types.ModuleType("hub.utils.hf_cache_state")
-    cache_state.iter_repo_cache_dirs = lambda repo_type, repo_id: iter(["a-directory"])
-    cache_state.repo_cache_has_usable_snapshot = lambda repo_type, repo_id: False
-    dataset_cache = types.ModuleType("hub.utils.dataset_cache")
-    dataset_cache.latest_processed_dataset_cache_path = lambda repo_id: "/prepared/here"
-
-    monkeypatch.setitem(sys.modules, "hub.utils.hf_cache_state", cache_state)
-    monkeypatch.setitem(sys.modules, "hub.utils.dataset_cache", dataset_cache)
-
-    assert hf_tokens._repo_present_on_disk("owner/ds", "dataset") is True
-    assert hf_tokens._repo_present_on_disk("owner/model", "model") is False
-    dataset_cache.latest_processed_dataset_cache_path = lambda repo_id: None
-    assert hf_tokens._repo_present_on_disk("owner/ds", "dataset") is False
-
-    def _raise(repo_type, repo_id):
-        raise OSError("unreadable cache root")
-
-    cache_state.iter_repo_cache_dirs = _raise
-    dataset_cache.latest_processed_dataset_cache_path = lambda repo_id: "/prepared/here"
-    assert hf_tokens._repo_present_on_disk("owner/ds", "dataset") is True
-    assert hf_tokens._repo_present_on_disk("owner/model", "model") is False
-
-
 def test_the_metadata_route_resolves_and_answers_with_the_handle():
     path = f"{HOST_ROOT}/my models/Local-Model"
     reference = host_paths.cache_reference(path)

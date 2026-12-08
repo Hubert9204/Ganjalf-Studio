@@ -2067,16 +2067,6 @@ export const es = {
         loadError: "No se pudo cargar la configuración de preparación al iniciar.",
         saveError: "No se pudo guardar la configuración de preparación al iniciar.",
       },
-      helperLlm: {
-        sectionTitle: "LLM auxiliar",
-        preloadOnStartup: "Precargar el LLM auxiliar al iniciar",
-        preloadOnStartupDescription:
-          "Descarga en segundo plano el modelo auxiliar de AI Assist al iniciar. Desactivado por defecto; AI Assist aún puede obtenerlo bajo demanda.",
-        disabledByEnv:
-          "Desactivado por UNSLOTH_HELPER_MODEL_DISABLE en el entorno del backend.",
-        loadError: "No se pudo cargar la configuración del LLM auxiliar.",
-        saveError: "No se pudo guardar la configuración del LLM auxiliar.",
-      },
       developerMode: {
         sectionTitle: "Modo desarrollador",
         videoCpu: "Permitir la generación de video en CPU (experimental)",
@@ -3740,7 +3730,6 @@ export const es = {
         generateVideo: "Generar vídeo",
         runRecipe: "Ejecutar Data Recipe",
         getJob: "Estado del trabajo",
-        datasets: "Conjuntos de datos",
         startTraining: "Iniciar entrenamiento",
         listTrainingRuns: "Ejecuciones de entrenamiento",
         exportModel: "Exportar modelo",
@@ -3765,7 +3754,6 @@ export const es = {
         generateVideo: "Generar un vídeo.",
         runRecipe: "Ejecutar una Data Recipe para crear un dataset.",
         getJob: "Seguir una tarea larga hasta que termine.",
-        datasets: "Listar y subir datasets.",
         startTraining: "Iniciar un fine-tuning.",
         listTrainingRuns: "Listar los entrenamientos y sus resultados.",
         exportModel: "Exportar un modelo entrenado, por ejemplo a GGUF.",

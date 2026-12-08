@@ -3,7 +3,7 @@
 
 import { authFetch } from "@/features/auth/api";
 import type { ImageCheckpointFile } from "../download-manager/required-assets";
-import { IMAGE_CHECKPOINT_PATH_RE, type ModelSizeInfo } from "./dataset-size";
+import { IMAGE_CHECKPOINT_PATH_RE, type ModelSizeInfo } from "./model-size";
 import { hubTokenHeader } from "./hub-token-header";
 
 // ModelSizeInfo is already cached by endpoint, repo and token. Keep only confirmed header verdicts.

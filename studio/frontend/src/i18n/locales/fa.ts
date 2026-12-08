@@ -2219,16 +2219,6 @@ export const fa = {
         loadError: "بارگذاری تنظیمات آماده‌سازی اولیه هنگام راه‌اندازی ناموفق بود.",
         saveError: "ذخیرهٔ تنظیمات آماده‌سازی اولیه هنگام راه‌اندازی ناموفق بود.",
       },
-      helperLlm: {
-        sectionTitle: "LLM کمکی",
-        preloadOnStartup: "پیش‌دانلود LLM کمکی هنگام راه‌اندازی",
-        preloadOnStartupDescription:
-          "مدل کمکی AI Assist هنگام راه‌اندازی در پس‌زمینه دانلود می‌شود. به‌طور پیش‌فرض خاموش است؛ AI Assist همچنان می‌تواند در صورت نیاز آن را دریافت کند.",
-        disabledByEnv:
-          "با UNSLOTH_HELPER_MODEL_DISABLE در محیط بک‌اند غیرفعال شده است.",
-        loadError: "بارگذاری تنظیمات LLM کمکی ناموفق بود.",
-        saveError: "ذخیرهٔ تنظیمات LLM کمکی ناموفق بود.",
-      },
       developerMode: {
         sectionTitle: "حالت توسعه‌دهنده",
         videoCpu: "اجازهٔ تولید ویدیو روی CPU (آزمایشی)",
@@ -4170,7 +4160,6 @@ export const fa = {
         generateVideo: "تولید ویدیو",
         runRecipe: "اجرای Data Recipe",
         getJob: "وضعیت کار",
-        datasets: "مجموعه‌داده‌ها",
         startTraining: "شروع آموزش",
         listTrainingRuns: "اجراهای آموزش",
         exportModel: "خروجی گرفتن از مدل",
@@ -4195,7 +4184,6 @@ export const fa = {
         generateVideo: "یک ویدیو بسازید.",
         runRecipe: "یک Data Recipe اجرا کنید تا مجموعه داده بسازید.",
         getJob: "یک کار طولانی را تا پایان دنبال کنید.",
-        datasets: "مجموعه داده‌ها را فهرست و بارگذاری کنید.",
         startTraining: "یک fine-tuning را شروع کنید.",
         listTrainingRuns: "اجراهای آموزش و نتایج آن‌ها را فهرست کنید.",
         exportModel: "یک مدل آموزش‌دیده را، مثلاً به GGUF، صادر کنید.",

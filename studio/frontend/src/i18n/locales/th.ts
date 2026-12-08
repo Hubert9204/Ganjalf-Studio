@@ -2134,16 +2134,6 @@ export const th = {
         loadError: "โหลดการตั้งค่าการเตรียมความพร้อมเมื่อเริ่มต้นไม่สำเร็จ",
         saveError: "บันทึกการตั้งค่าการเตรียมความพร้อมเมื่อเริ่มต้นไม่สำเร็จ",
       },
-      helperLlm: {
-        sectionTitle: "LLM ผู้ช่วย",
-        preloadOnStartup: "แคช LLM ผู้ช่วยล่วงหน้าเมื่อเริ่มต้น",
-        preloadOnStartupDescription:
-          "ดาวน์โหลดโมเดลผู้ช่วยของ AI Assist ในเบื้องหลังเมื่อเริ่มต้น ปิดเป็นค่าเริ่มต้น โดย AI Assist ยังดาวน์โหลดโมเดลเมื่อต้องการได้",
-        disabledByEnv:
-          "ปิดใช้โดย UNSLOTH_HELPER_MODEL_DISABLE ในสภาพแวดล้อมของแบ็กเอนด์",
-        loadError: "โหลดการตั้งค่า LLM ผู้ช่วยไม่สำเร็จ",
-        saveError: "บันทึกการตั้งค่า LLM ผู้ช่วยไม่สำเร็จ",
-      },
       developerMode: {
         sectionTitle: "โหมดนักพัฒนา",
         videoCpu: "อนุญาตการสร้างวิดีโอบน CPU (ทดลอง)",
@@ -4017,7 +4007,6 @@ export const th = {
         generateVideo: "สร้างวิดีโอ",
         runRecipe: "เรียกใช้ Data Recipe",
         getJob: "สถานะงาน",
-        datasets: "ชุดข้อมูล",
         startTraining: "เริ่มการเทรน",
         listTrainingRuns: "การเทรนที่ผ่านมา",
         exportModel: "ส่งออกโมเดล",
@@ -4042,7 +4031,6 @@ export const th = {
         generateVideo: "สร้างวิดีโอ",
         runRecipe: "เรียกใช้ Data Recipe เพื่อสร้างชุดข้อมูล",
         getJob: "ติดตามงานที่ใช้เวลานานจนเสร็จ",
-        datasets: "แสดงรายการและอัปโหลดชุดข้อมูล",
         startTraining: "เริ่มการ fine-tuning",
         listTrainingRuns: "แสดงรายการการเทรนและผลลัพธ์",
         exportModel: "ส่งออกโมเดลที่เทรนแล้ว เช่น เป็น GGUF",

@@ -2116,15 +2116,6 @@ export const he = {
         loadError: "טעינת הגדרות ההכנה המוקדמת בעת ההפעלה נכשלה.",
         saveError: "שמירת הגדרות ההכנה המוקדמת בעת ההפעלה נכשלה.",
       },
-      helperLlm: {
-        sectionTitle: "מודל עזר (Helper LLM)",
-        preloadOnStartup: "שמור מודל עזר במטמון בעת ההפעלה",
-        preloadOnStartupDescription:
-          "הורד את מודל העזר של AI Assist ברקע בעת ההפעלה. כבוי כברירת מחדל; AI Assist עדיין יוכל להוריד אותו לפי דרישה.",
-        disabledByEnv: "מושבת על ידי UNSLOTH_HELPER_MODEL_DISABLE בסביבת השרת.",
-        loadError: "טעינת הגדרות מודל העזר נכשלה.",
-        saveError: "שמירת הגדרות מודל העזר נכשלה.",
-      },
       developerMode: {
         sectionTitle: "מצב מפתחים",
         videoCpu: "אפשר יצירת וידאו על CPU (ניסיוני)",
@@ -3783,7 +3774,6 @@ export const he = {
         generateVideo: "יצירת וידאו",
         runRecipe: "הרצת Data Recipe",
         getJob: "מצב משימה",
-        datasets: "מערכי נתונים",
         startTraining: "התחלת אימון",
         listTrainingRuns: "ריצות אימון",
         exportModel: "ייצוא מודל",
@@ -3808,7 +3798,6 @@ export const he = {
         generateVideo: "ליצור סרטון.",
         runRecipe: "להריץ Data Recipe כדי לבנות מערך נתונים.",
         getJob: "לעקוב אחרי משימה ארוכה עד שתסתיים.",
-        datasets: "להציג ולהעלות מערכי נתונים.",
         startTraining: "להתחיל אימון fine-tuning.",
         listTrainingRuns: "להציג הרצות אימון ואת התוצאות שלהן.",
         exportModel: "לייצא מודל מאומן, למשל ל-GGUF.",

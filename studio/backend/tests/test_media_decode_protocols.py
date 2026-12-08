@@ -21,7 +21,6 @@ av = pytest.importorskip("av")
 np = pytest.importorskip("numpy")
 
 from core.inference import audio_inputs, llama_video_input  # noqa: E402
-from utils.datasets import audio_decode  # noqa: E402
 
 
 def _wav_bytes(seconds: float = 0.5, rate: int = 8000) -> bytes:
@@ -50,22 +49,13 @@ def host_wav(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
 
 
-def test_dataset_audio_buffer_playlist_does_not_read_a_host_file(host_wav):
-    with pytest.raises((av.error.FFmpegError, ValueError)):
-        audio_decode._decode_with_av(io.BytesIO(_playlist("host.wav")))
-    samples, rate = audio_decode._decode_with_av(io.BytesIO(_wav_bytes()))
-    assert rate == 8000 and len(samples) == 4000
-
-
 def test_speech_encode_buffer_playlist_does_not_read_a_host_file(host_wav):
     with pytest.raises((av.error.FFmpegError, ValueError)):
         audio_inputs.encode_wav(_playlist("host.wav"), "mp3")
     assert audio_inputs.encode_wav(_wav_bytes(), "mp3")[0]
 
 
-@pytest.mark.parametrize(
-    "module", [audio_inputs, audio_decode], ids = ["audio_inputs", "audio_decode"]
-)
+@pytest.mark.parametrize("module", [audio_inputs], ids = ["audio_inputs"])
 def test_a_saved_playlist_upload_does_not_read_a_host_file(module, host_wav, tmp_path):
     # A path may open `file`, so the playlist itself is refused before FFmpeg probes it.
     upload = tmp_path / "upload.wav"
@@ -74,9 +64,7 @@ def test_a_saved_playlist_upload_does_not_read_a_host_file(module, host_wav, tmp
         module._av_open(av, str(upload))
 
 
-@pytest.mark.parametrize(
-    "module", [audio_inputs, audio_decode], ids = ["audio_inputs", "audio_decode"]
-)
+@pytest.mark.parametrize("module", [audio_inputs], ids = ["audio_inputs"])
 def test_a_saved_dash_manifest_upload_is_refused(module, host_wav, tmp_path):
     from utils.media_playlist import PlaylistRefused
 
@@ -90,9 +78,7 @@ def test_a_saved_dash_manifest_upload_is_refused(module, host_wav, tmp_path):
         module._av_open(av, str(upload))
 
 
-@pytest.mark.parametrize(
-    "module", [audio_inputs, audio_decode], ids = ["audio_inputs", "audio_decode"]
-)
+@pytest.mark.parametrize("module", [audio_inputs], ids = ["audio_inputs"])
 def test_path_sources_may_open_files_only(module, tmp_path, monkeypatch):
     seen = []
     real_open = av.open

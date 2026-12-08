@@ -29,7 +29,6 @@ import { useHubName, useHubSource } from "@/lib/hf-endpoint";
 function describeFailure(
   failure: HubFailure | null | undefined,
   online: boolean,
-  resourceLabel: "models" | "datasets",
   hub: string,
   offersModelScope: boolean,
 ): {
@@ -42,7 +41,7 @@ function describeFailure(
     case "browser-offline":
       return {
         title: "You're offline",
-        body: `Reconnect to the internet to browse ${resourceLabel} from ${hub}.`,
+        body: `Reconnect to the internet to browse models from ${hub}.`,
         offlineLike: true,
       };
     case "timeout":
@@ -79,7 +78,7 @@ function describeFailure(
       }
     : {
         title: `Can't reach ${hub}`,
-        body: `Ganjalf couldn't load ${resourceLabel} from ${hub}.`,
+        body: `Ganjalf couldn't load models from ${hub}.`,
         offlineLike: false,
       };
 }
@@ -142,21 +141,18 @@ export function NetworkErrorState({
   failure,
   onRetry,
   onSwitchDevice,
-  resourceLabel = "models",
 }: {
   online: boolean;
   message: string;
   failure?: HubFailure | null;
   onRetry: () => void;
   onSwitchDevice?: () => void;
-  resourceLabel?: "models" | "datasets";
 }) {
   // An SDK 401 error carries only text, so the refusal is recovered from the message.
   const shown = failure ?? hubAuthFailure({ message });
   const { title, body, offlineLike, tokenRejected } = describeFailure(
     shown,
     online,
-    resourceLabel,
     useHubName(),
     useOffersModelScope(),
   );
@@ -219,7 +215,6 @@ export function HubFailureHint({
   const { title, body, offlineLike, tokenRejected } = describeFailure(
     failure,
     phase === "available",
-    "models",
     useHubName(),
     useOffersModelScope(),
   );
@@ -363,10 +358,8 @@ export function DiscoverFetchMoreFooter({
 }
 
 export function InventoryErrorState({
-  isDataset,
   onRetry,
 }: {
-  isDataset: boolean;
   onRetry: () => void;
 }) {
   return (
@@ -379,9 +372,8 @@ export function InventoryErrorState({
           Couldn't load your library
         </p>
         <p className="max-w-md text-ui-12p5 leading-5 text-muted-foreground">
-          Something went wrong reading your downloaded{" "}
-          {isDataset ? "datasets" : "models"}. Check that the backend is running
-          and try again.
+          Something went wrong reading your downloaded models. Check that the
+          backend is running and try again.
         </p>
       </div>
       <button

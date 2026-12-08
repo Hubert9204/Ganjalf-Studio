@@ -7,8 +7,6 @@ import { fingerprintToken } from "@/features/hub/lib/token-fingerprint";
 import { getHfEndpoint } from "@/lib/hf-endpoint";
 import { defaultUrlTransform, type UrlTransform } from "streamdown";
 
-export type ReadmeKind = "model" | "dataset";
-
 export interface FetchedReadme {
   markdown: string;
   branch: string;
@@ -26,32 +24,22 @@ const README_FETCH_TIMEOUT_MS = 10_000;
 const README_NEGATIVE_TTL_MS = 5 * 60_000;
 const README_TRANSIENT_TTL_MS = 30_000;
 
-function readmePrefix(kind: ReadmeKind): string {
-  return kind === "dataset" ? "datasets/" : "";
-}
-
-export function readmeBaseUrl(
-  repoId: string,
-  kind: ReadmeKind,
-  branch = "main",
-): string {
-  return `${getHfEndpoint()}/${readmePrefix(kind)}${repoId}/resolve/${encodeURIComponent(branch)}/`;
+export function readmeBaseUrl(repoId: string, branch = "main"): string {
+  return `${getHfEndpoint()}/${repoId}/resolve/${encodeURIComponent(branch)}/`;
 }
 
 async function fetchReadmeOnce(
   repoId: string,
-  kind: ReadmeKind,
   token: string | null,
   revision: string | null,
 ): Promise<FetchedReadme | null> {
-  const prefix = readmePrefix(kind);
   const headers: HeadersInit = {};
   if (token) headers.Authorization = `Bearer ${token}`;
   let transient = false;
   for (const branch of revision ? [revision] : ["main", "master"]) {
     try {
       // /resolve, not /raw: /raw is a web route a mirror need not serve, and README.md is never LFS.
-      const url = `${getHfEndpoint()}/${prefix}${repoId}/resolve/${encodeURIComponent(branch)}/README.md`;
+      const url = `${getHfEndpoint()}/${repoId}/resolve/${encodeURIComponent(branch)}/README.md`;
       const res = await fetchWithTimeout(
         url,
         {
@@ -76,12 +64,11 @@ async function fetchReadmeOnce(
 
 export function fetchReadme(
   repoId: string,
-  kind: ReadmeKind = "model",
   token: string | null = null,
   revision: string | null = null,
 ): Promise<FetchedReadme | null> {
   // Endpoint in the key: cards never expire, so a default-host entry would hide the mirror.
-  const key = `${getHfEndpoint()}::${kind}::${repoId}${revision ? `@${revision}` : ""}::${fingerprintToken(token)}`;
+  const key = `${getHfEndpoint()}::${repoId}${revision ? `@${revision}` : ""}::${fingerprintToken(token)}`;
   const cached = cache.get(key);
   if (cached && Date.now() < cached.staleAt) return cached.promise;
 
@@ -89,7 +76,7 @@ export function fetchReadme(
     promise: Promise.resolve(null),
     staleAt: Number.POSITIVE_INFINITY,
   };
-  entry.promise = fetchReadmeOnce(repoId, kind, token, revision)
+  entry.promise = fetchReadmeOnce(repoId, token, revision)
     .then((result) => {
       if (result === null) entry.staleAt = Date.now() + README_NEGATIVE_TTL_MS;
       return result;

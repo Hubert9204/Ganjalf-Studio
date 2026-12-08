@@ -248,7 +248,7 @@ test("a slow optional asset does not take the whole origin down", async () => {
         return true;
       },
     );
-    // Avatar, README and dataset-size fetches must not arm the 30s Hub-wide backoff.
+    // Avatar, README and model-size fetches must not arm the 30s Hub-wide backoff.
     assert.equal(
       getHubPhase(HF),
       "available",

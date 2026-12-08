@@ -465,7 +465,6 @@ def retire_account_jobs(account: AccountContext) -> None:
                                 raise RuntimeError("Retired account worker has not stopped")
         except Exception as exc:
             errors.append(exc)
-    from hub.services.datasets.downloads import retire_account_downloads
     from hub.services.models.downloads import (
         retire_account_downloads as retire_account_model_downloads,
     )
@@ -475,7 +474,6 @@ def retire_account_jobs(account: AccountContext) -> None:
     from routes.inference import retire_stt_downloads
 
     for cancel in (
-        retire_account_downloads,
         retire_account_model_downloads,
         retire_stt_downloads,
         ingestion.retire_account_ingestions,

@@ -12,7 +12,7 @@ export interface ManagedDownload {
   kind: DownloadKind;
   repoId: string;
   variant: string | null;
-  inventoryKind?: Exclude<InventoryHint["kind"], "dataset">;
+  inventoryKind?: InventoryHint["kind"];
   state: DownloadJobState;
   downloadedBytes: number;
   /** False when the last poll held `downloadedBytes` instead of measuring it, so it belongs to
@@ -54,7 +54,7 @@ export interface DownloadRequest {
   kind: DownloadKind;
   repoId: string;
   variant: string | null;
-  inventoryKind?: Exclude<InventoryHint["kind"], "dataset">;
+  inventoryKind?: InventoryHint["kind"];
   expectedBytes: number;
   presentation?: DownloadPresentation;
   scopeId?: string | null;
@@ -93,18 +93,16 @@ export function scopedVariant(scopeId: string): string {
 }
 
 export function downloadInventoryHintKind(
-  kind: DownloadKind,
   variant: string | null,
-  inventoryKind?: Exclude<InventoryHint["kind"], "dataset">,
+  inventoryKind?: InventoryHint["kind"],
 ): InventoryHint["kind"] {
-  if (kind === "dataset") return "dataset";
   if (inventoryKind) return inventoryKind;
   return variant && !variant.startsWith("@") ? "gguf" : "model";
 }
 
 export function scopedDownloadInventoryKind(
   files: readonly string[] | null | undefined,
-): Exclude<InventoryHint["kind"], "dataset"> {
+): InventoryHint["kind"] {
   return files?.some((file) => file.trim().toLowerCase().endsWith(".gguf"))
     ? "gguf"
     : "model";

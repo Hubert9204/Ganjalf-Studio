@@ -86,7 +86,6 @@ test("the progress callers accept and forward a request-scoped token", () => {
   for (const name of [
     "getGgufDownloadProgress",
     "getDownloadProgress",
-    "getDatasetDownloadProgress",
   ]) {
     const start = api.indexOf(`export async function ${name}`);
     assert.notEqual(start, -1, `${name} is missing`);

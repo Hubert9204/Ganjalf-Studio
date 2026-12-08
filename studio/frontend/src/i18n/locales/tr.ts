@@ -2223,16 +2223,6 @@ export const tr = {
         loadError: "Başlangıçta ön hazırlık ayarları yüklenemedi.",
         saveError: "Başlangıçta ön hazırlık ayarları kaydedilemedi.",
       },
-      helperLlm: {
-        sectionTitle: "Yardımcı LLM",
-        preloadOnStartup: "Yardımcı LLM'yi başlangıçta önbelleğe al",
-        preloadOnStartupDescription:
-          "AI Assist yardımcı modelini başlangıçta arka planda indirin. Varsayılan olarak kapalıdır; AI Assist gerektiğinde yine de indirebilir.",
-        disabledByEnv:
-          "Arka uç ortamındaki UNSLOTH_HELPER_MODEL_DISABLE tarafından devre dışı bırakıldı.",
-        loadError: "Yardımcı LLM ayarları yüklenemedi.",
-        saveError: "Yardımcı LLM ayarları kaydedilemedi.",
-      },
       developerMode: {
         sectionTitle: "Geliştirici modu",
         videoCpu: "CPU'da video üretimine izin ver (deneysel)",
@@ -4180,7 +4170,6 @@ export const tr = {
         generateVideo: "Video üret",
         runRecipe: "Data Recipe çalıştır",
         getJob: "İş durumu",
-        datasets: "Veri kümeleri",
         startTraining: "Eğitimi başlat",
         listTrainingRuns: "Eğitim çalıştırmaları",
         exportModel: "Modeli dışa aktar",
@@ -4205,7 +4194,6 @@ export const tr = {
         generateVideo: "Video üret.",
         runRecipe: "Veri kümesi oluşturmak için bir Data Recipe çalıştır.",
         getJob: "Uzun bir işi bitene kadar takip et.",
-        datasets: "Veri kümelerini listele ve yükle.",
         startTraining: "Bir ince ayar çalıştırması başlat.",
         listTrainingRuns: "Eğitim çalıştırmalarını ve sonuçlarını listele.",
         exportModel: "Eğitilmiş bir modeli dışa aktar, örneğin GGUF olarak.",

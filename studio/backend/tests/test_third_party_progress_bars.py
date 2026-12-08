@@ -164,27 +164,9 @@ def test_silencing_the_datasets_bar_twice_is_harmless():
     assert ds_bar.__init__ is first
 
 
-def test_the_precache_helper_restores_rather_than_enables():
-    text = (_BACKEND / "utils/datasets/llm_assist.py").read_text(encoding = "utf-8")
-    assert "if not _bars_were_off:" in text
-    assert "_bars_were_off = bool(are_progress_bars_disabled())" in text
-
-
 def test_the_video_loader_quiets_diffusers_too():
     text = (_BACKEND / "core/inference/video.py").read_text(encoding = "utf-8")
     assert "quiet_third_party_progress_bars()" in text
-
-
-def test_our_own_conversion_bars_are_redirected(monkeypatch):
-    monkeypatch.setenv(_HUB, "1")
-    assert "file" in log_config.quiet_bar_kwargs()
-    monkeypatch.setenv(_HUB, "off")
-    assert log_config.quiet_bar_kwargs() == {}
-    monkeypatch.delenv(_HUB, raising = False)
-    assert log_config.quiet_bar_kwargs() == {}
-
-    text = (_BACKEND / "utils/datasets/format_conversion.py").read_text(encoding = "utf-8")
-    assert text.count("**_quiet_bar_kwargs(),") == 2
 
 
 def test_evaluation_progress_is_throttled_and_counts():
@@ -244,12 +226,3 @@ def test_an_operator_who_turned_bars_off_keeps_them_off(monkeypatch):
 
     assert os.environ[_HUB] == "1"
     assert log_config._BARS_RESTORED is False
-
-
-def test_the_shared_dataset_loader_quiets_the_bars_it_just_imported():
-    # datasets is never imported at boot, so only this shared loader can patch its bar class.
-    text = (_BACKEND / "utils/datasets/cache_safe.py").read_text(encoding = "utf-8")
-    body = text[text.index("def load_dataset_cache_safe") :]
-    assert body.index("from datasets import load_dataset") < body.index(
-        "quiet_third_party_progress_bars()"
-    )

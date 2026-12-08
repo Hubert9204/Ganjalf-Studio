@@ -2,15 +2,11 @@
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
 import {
-  type CachedDatasetRepo,
   type CachedGgufRepo,
   type CachedModelRepo,
-  type LocalDatasetInfo,
   type LocalModelInfo,
   fetchCachedGgufInventory,
   fetchCachedModelsInventory,
-  listCachedDatasets,
-  listLocalDatasets,
   listLocalModels,
   listUnslothModels,
 } from "./api";
@@ -29,18 +25,14 @@ import {
 export type DeviceInventorySource =
   | "cachedGguf"
   | "cachedModels"
-  | "cachedDatasets"
   | "localModels"
-  | "unslothModels"
-  | "localDatasets";
+  | "unslothModels";
 
 export type DeviceInventoryRows = {
   cachedGguf: CachedGgufRepo[];
   cachedModels: CachedModelRepo[];
-  cachedDatasets: CachedDatasetRepo[];
   localModels: LocalModelInfo[];
   unslothModels: LocalModelInfo[];
-  localDatasets: LocalDatasetInfo[];
 };
 
 export type DeviceInventorySourceState<Rows extends readonly unknown[]> = {
@@ -111,10 +103,8 @@ function emptySource<
 export const useDeviceInventoryStore = create<DeviceInventoryState>(() => ({
   cachedGguf: emptySource<CachedGgufRepo[]>(),
   cachedModels: emptySource<CachedModelRepo[]>(),
-  cachedDatasets: emptySource<CachedDatasetRepo[]>(),
   localModels: emptySource<LocalModelInfo[]>(),
   unslothModels: emptySource<LocalModelInfo[]>(),
-  localDatasets: emptySource<LocalDatasetInfo[]>(),
 }));
 
 function sourceRequestKey(
@@ -140,14 +130,10 @@ function fetchErrorMessage(
       return "Couldn't scan cached GGUF models";
     case "cachedModels":
       return "Couldn't scan cached Hugging Face models";
-    case "cachedDatasets":
-      return "Couldn't scan cached datasets";
     case "localModels":
       return "Couldn't scan local models";
     case "unslothModels":
       return "Couldn't scan trained and exported models";
-    case "localDatasets":
-      return "Couldn't scan local datasets";
     default:
       return "Couldn't scan inventory";
   }
@@ -184,11 +170,6 @@ async function runSourceFetch<K extends DeviceInventorySource>(
         scanConfirmed: result.scan_confirmed !== false,
       };
     }
-    case "cachedDatasets":
-      return {
-        rows: (await listCachedDatasets()) as DeviceInventoryRows[K],
-        scanConfirmed: true,
-      };
     case "localModels": {
       await ensureHiddenModelMatchers();
       return {
@@ -199,11 +180,6 @@ async function runSourceFetch<K extends DeviceInventorySource>(
     case "unslothModels":
       return {
         rows: (await listUnslothModels()).models as DeviceInventoryRows[K],
-        scanConfirmed: true,
-      };
-    case "localDatasets":
-      return {
-        rows: (await listLocalDatasets()).datasets as DeviceInventoryRows[K],
         scanConfirmed: true,
       };
     default:

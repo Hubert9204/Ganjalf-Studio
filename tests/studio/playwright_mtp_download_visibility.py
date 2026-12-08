@@ -154,8 +154,6 @@ def _api_payload(path: str, query: dict[str, list[str]], variants: dict[str, obj
         return {"has_partial": False, "last_transport": None, "resumable": True}
     if path == "/api/hub/active-downloads":
         return {"downloads": []}
-    if path == "/api/hub/datasets/active-downloads":
-        return {"downloads": []}
     if path == "/api/hub/download":
         return {"state": "running", "accepted": True, "generation": 1}
     if path == "/api/hub/download-status":

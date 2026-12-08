@@ -11,11 +11,9 @@ import {
 } from "@/components/ui/tooltip";
 import {
   type GgufVariantDetail,
-  deleteCachedDataset,
   DELETABLE_LOCAL_SOURCES,
   deleteCachedModel,
   deleteLocalModel,
-  deleteUploadedDataset,
   revealLocalModel,
   formatLocalUpdated,
   listGgufVariants,
@@ -79,7 +77,6 @@ function CachedSizeChip(props: {
   repoId: string;
   totalBytes: number;
   isGguf: boolean;
-  isDataset?: boolean;
   cachePath?: string | null;
 }) {
   const interactive = useContext(CatalogRowInteractiveContext);
@@ -95,13 +92,11 @@ function CachedSizeChipLive({
   repoId,
   totalBytes,
   isGguf,
-  isDataset = false,
   cachePath,
 }: {
   repoId: string;
   totalBytes: number;
   isGguf: boolean;
-  isDataset?: boolean;
   cachePath?: string | null;
 }) {
   const hfToken = useHfTokenStore((s) => s.token) || undefined;
@@ -117,7 +112,7 @@ function CachedSizeChipLive({
     variants: [],
   }));
   const fetchedForRef = useRef<string | null>(null);
-  const needsVariantFetch = isGguf && !isDataset;
+  const needsVariantFetch = isGguf;
   const currentVariantState =
     variantState.key === fetchKey
       ? variantState
@@ -390,7 +385,6 @@ export function buildRowStatusTooltip({
   downloading = false,
   unsupported,
   unsupportedReason,
-  resourceLabel = "model",
 }: {
   isGguf?: boolean;
   isAdapter?: boolean;
@@ -400,7 +394,6 @@ export function buildRowStatusTooltip({
   downloading?: boolean;
   unsupported?: boolean;
   unsupportedReason?: string | null;
-  resourceLabel?: "model" | "dataset";
 }): ReactNode {
   const lines: ReactNode[] = [];
 
@@ -451,7 +444,7 @@ export function buildRowStatusTooltip({
     lines.push(
       <TooltipLegendRow key="danger" toneClass="bg-status-danger">
         <span className="block">
-          This {resourceLabel} may not be supported yet.
+          This model may not be supported yet.
         </span>
         {unsupportedReason && (
           <span className="mt-0.5 block text-(--tooltip-muted)">
@@ -473,34 +466,30 @@ export const DiscoverModelRow = memo(function DiscoverModelRow({
   row,
   selected,
   deviceType,
-  isDataset,
   onSelect,
 }: {
   row: DiscoverRow;
   selected: boolean;
   deviceType: string | null;
-  isDataset: boolean;
   onSelect: (id: string) => void;
 }) {
   const vllmAvailable = useVllmAvailable();
   const vllmPlatform = useVllmPlatform();
   const support = useMemo(
     () =>
-      isDataset
-        ? null
-        : classifyUnslothSupport({
-            modelId: row.id,
-            pipelineTag: row.result.pipelineTag,
-            tags: row.result.tags,
-            libraryName: row.result.libraryName,
-            deviceType,
-            quantMethod: row.result.quantMethod,
-            vllmAvailable,
-            vllmPlatform,
-          }),
-    [isDataset, row.id, row.result, deviceType, vllmAvailable, vllmPlatform],
+      classifyUnslothSupport({
+        modelId: row.id,
+        pipelineTag: row.result.pipelineTag,
+        tags: row.result.tags,
+        libraryName: row.result.libraryName,
+        deviceType,
+        quantMethod: row.result.quantMethod,
+        vllmAvailable,
+        vllmPlatform,
+      }),
+    [row.id, row.result, deviceType, vllmAvailable, vllmPlatform],
   );
-  const unsupported = support?.status === "unsupported" && !support?.supportedIn;
+  const unsupported = support.status === "unsupported" && !support.supportedIn;
   const handleClick = useCallback(() => onSelect(row.id), [onSelect, row.id]);
   const partialRepoId =
     row.isAvailableOnDevice && row.isPartialOnDevice
@@ -514,8 +503,7 @@ export const DiscoverModelRow = memo(function DiscoverModelRow({
     partialRepoId,
     downloading,
     unsupported,
-    unsupportedReason: support?.reason ?? null,
-    resourceLabel: isDataset ? "dataset" : "model",
+    unsupportedReason: support.reason ?? null,
   });
   return (
     <CatalogRow
@@ -593,7 +581,6 @@ export const DiscoverModelRow = memo(function DiscoverModelRow({
 export const InventoryRow = memo(function InventoryRow({
   row,
   selected,
-  isDataset,
   dimmed,
   deviceType,
   compact = false,
@@ -603,7 +590,6 @@ export const InventoryRow = memo(function InventoryRow({
 }: {
   row: CachedInventoryRow | LocalInventoryRow;
   selected: boolean;
-  isDataset: boolean;
   dimmed: boolean;
   deviceType: string | null;
   compact?: boolean;
@@ -619,7 +605,6 @@ export const InventoryRow = memo(function InventoryRow({
   const vllmAvailable = useVllmAvailable();
   const vllmPlatform = useVllmPlatform();
   const unsupported = useMemo(() => {
-    if (isDataset) return false;
     const classified = classifyUnslothSupport({
       modelId: rowModelId,
       pipelineTag: row.pipelineTag,
@@ -632,7 +617,6 @@ export const InventoryRow = memo(function InventoryRow({
     });
     return classified.status === "unsupported" && !classified.supportedIn;
   }, [
-    isDataset,
     rowModelId,
     row.pipelineTag,
     rowTagsSignature,
@@ -658,7 +642,6 @@ export const InventoryRow = memo(function InventoryRow({
         : null;
   const canDelete = cacheDeletableRepoId !== null;
   const localActionPath =
-    !isDataset &&
     row.kind === "local" &&
     row.source !== "hf_cache" &&
     row.path
@@ -679,7 +662,6 @@ export const InventoryRow = memo(function InventoryRow({
     partialRepoId,
     downloading,
     unsupported,
-    resourceLabel: isDataset ? "dataset" : "model",
   });
   const formatLabel =
     row.modelFormat === "gguf"
@@ -693,7 +675,7 @@ export const InventoryRow = memo(function InventoryRow({
   const quantLabel = row.formatVariant?.trim() || null;
 
   const metaChips =
-    !isDataset && (formatLabel || paramLabel || quantLabel) ? (
+    formatLabel || paramLabel || quantLabel ? (
       <div className="hidden shrink-0 items-center gap-1.5 sm:flex">
         {formatLabel && <span className="hub-chip">{formatLabel}</span>}
         {paramLabel && (
@@ -775,34 +757,25 @@ export const InventoryRow = memo(function InventoryRow({
       <ModelRowMenu
         ariaLabel={`More options for ${deletableRepoId ?? rowModelId}`}
         buttonClassName="pointer-events-auto hub-modal-pe-guard size-6 rounded-full opacity-0 transition-opacity group-hover/row:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 [@media(pointer:coarse)]:opacity-100"
-        pin={
-          isDataset || !deletableRepoId
-            ? undefined
-            : {
-                pinned: rowPinned,
-                pinLabel: "Pin",
-                unpinLabel: "Unpin",
-                onToggle: () => togglePinned(deletableRepoId),
-              }
-        }
-        cachePath={
-          isDataset || !deletableRepoId ? undefined : { repoId: deletableRepoId }
-        }
-        del={deletableRepoId ? {
-          title: isDataset ? "Delete cached dataset?" : "Delete cached model?",
-          // Datasets have no companion base repo, so only models get a preview.
-          impact: isDataset ? undefined : { repoId: deletableRepoId },
+        pin={{
+          pinned: rowPinned,
+          pinLabel: "Pin",
+          unpinLabel: "Unpin",
+          onToggle: () => togglePinned(deletableRepoId),
+        }}
+        cachePath={{ repoId: deletableRepoId }}
+        del={{
+          title: "Delete cached model?",
+          impact: { repoId: deletableRepoId },
           description: (
             <>
               This will remove{" "}
               <span className="font-medium text-foreground">
                 {deletableRepoId}
               </span>{" "}
-              {isDataset
-                ? "and its downloaded files"
-                : row.isGguf
-                  ? "and all of its downloaded quantizations"
-                  : "and all of its downloaded files"}
+              {row.isGguf
+                ? "and all of its downloaded quantizations"
+                : "and all of its downloaded files"}
               {row.kind === "cache" ? ` (${formatBytes(row.bytes)})` : ""} from
               disk. You can re-download it later.
             </>
@@ -812,43 +785,21 @@ export const InventoryRow = memo(function InventoryRow({
             // Pass the owning cache path so only this row's copy is deleted.
             const rowCachePath =
               row.kind === "cache" ? (row.cachePath ?? undefined) : undefined;
-            if (isDataset) {
-              await deleteCachedDataset(deletableRepoId, rowCachePath);
-            } else {
-              await deleteCachedModel(
+            await deleteCachedModel(
+              deletableRepoId,
+              undefined,
+              undefined,
+              rowCachePath,
+            );
+            if (row.isGguf && isChatGgufTask(row.pipelineTag)) {
+              await reconcileGgufPinsAfterDelete(
                 deletableRepoId,
-                undefined,
-                undefined,
-                rowCachePath,
+                useHfTokenStore.getState().token || undefined,
               );
-              if (row.isGguf && isChatGgufTask(row.pipelineTag)) {
-                await reconcileGgufPinsAfterDelete(
-                  deletableRepoId,
-                  useHfTokenStore.getState().token || undefined,
-                );
-              } else {
-                usePinnedModelsStore.getState().unpinRepo(deletableRepoId);
-              }
+            } else {
+              usePinnedModelsStore.getState().unpinRepo(deletableRepoId);
             }
           },
-          onDeleted: onChange,
-        } : undefined}
-      />
-    ) : isDataset && row.kind === "local" && row.datasetSource === "upload" ? (
-      <ModelRowMenu
-        ariaLabel={`More options for ${title}`}
-        buttonClassName="pointer-events-auto hub-modal-pe-guard size-6 rounded-full opacity-0 transition-opacity group-hover/row:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 [@media(pointer:coarse)]:opacity-100"
-        del={{
-          title: "Delete uploaded dataset?",
-          description: (
-            <>
-              This will permanently remove{" "}
-              <span className="font-medium text-foreground">{title}</span> from
-              disk. Runs that used it cannot be resumed from this file.
-            </>
-          ),
-          successMessage: `Deleted ${title}`,
-          onConfirm: () => deleteUploadedDataset(row.id),
           onDeleted: onChange,
         }}
       />
@@ -939,7 +890,6 @@ export const InventoryRow = memo(function InventoryRow({
                 repoId={row.repoId}
                 totalBytes={row.bytes}
                 isGguf={row.isGguf}
-                isDataset={isDataset}
                 cachePath={row.cachePath}
               />
             ) : trailing ? (
@@ -992,7 +942,6 @@ export const InventoryRow = memo(function InventoryRow({
               repoId={row.repoId}
               totalBytes={row.bytes}
               isGguf={row.isGguf}
-              isDataset={isDataset}
               cachePath={row.cachePath}
             />
           ) : trailing ? (

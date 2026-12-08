@@ -289,31 +289,26 @@ function VerifiedOwner({ owner }: { owner: string }) {
 function useResultRowModel(
   row: DiscoverRow,
   deviceType: string | null,
-  isDataset: boolean,
 ) {
   const vllmAvailable = useVllmAvailable();
   const vllmPlatform = useVllmPlatform();
   const support = useMemo(
     () =>
-      isDataset
-        ? null
-        : classifyUnslothSupport({
-            modelId: row.id,
-            pipelineTag: row.result.pipelineTag,
-            tags: row.result.tags,
-            libraryName: row.result.libraryName,
-            deviceType,
-            quantMethod: row.result.quantMethod,
-            vllmAvailable,
-            vllmPlatform,
-          }),
-    [isDataset, row.id, row.result, deviceType, vllmAvailable, vllmPlatform],
+      classifyUnslothSupport({
+        modelId: row.id,
+        pipelineTag: row.result.pipelineTag,
+        tags: row.result.tags,
+        libraryName: row.result.libraryName,
+        deviceType,
+        quantMethod: row.result.quantMethod,
+        vllmAvailable,
+        vllmPlatform,
+      }),
+    [row.id, row.result, deviceType, vllmAvailable, vllmPlatform],
   );
   const sizeLabel = formatModelParamLabel(row.repo, row.result.totalParams);
-  const taskLabel = isDataset
-    ? null
-    : formatPipelineTag(row.result.pipelineTag);
-  const unsupported = support?.status === "unsupported" && !support?.supportedIn;
+  const taskLabel = formatPipelineTag(row.result.pipelineTag);
+  const unsupported = support.status === "unsupported" && !support.supportedIn;
   return {
     support,
     unsupported,
@@ -331,13 +326,11 @@ function useResultRowModel(
 export const ResultCard = memo(function ResultCard({
   row,
   deviceType,
-  isDataset,
   showFormatDot = true,
   onSelect,
 }: {
   row: DiscoverRow;
   deviceType: string | null;
-  isDataset: boolean;
   showFormatDot?: boolean;
   onSelect: (id: string) => void;
 }) {
@@ -350,19 +343,14 @@ export const ResultCard = memo(function ResultCard({
     sizeLabel,
     taskLabel,
   } =
-    useResultRowModel(row, deviceType, isDataset);
+    useResultRowModel(row, deviceType);
   const format =
-    isDataset || !showFormatDot
-      ? null
-      : row.result.isGguf
-        ? "gguf"
-        : "checkpoint";
+    !showFormatDot ? null : row.result.isGguf ? "gguf" : "checkpoint";
   const tip = buildRowStatusTooltip({
     partialRepoId: partial ? row.result.id : undefined,
     downloading,
     unsupported,
-    unsupportedReason: support?.reason ?? null,
-    resourceLabel: isDataset ? "dataset" : "model",
+    unsupportedReason: support.reason ?? null,
   });
 
   const textParts: Array<{ key: string; node: ReactNode }> = [];
@@ -489,14 +477,12 @@ export const ResultCard = memo(function ResultCard({
 export const ResultSplitRow = memo(function ResultSplitRow({
   row,
   deviceType,
-  isDataset,
   selected,
   showFormatDot = true,
   onSelect,
 }: {
   row: DiscoverRow;
   deviceType: string | null;
-  isDataset: boolean;
   selected: boolean;
   showFormatDot?: boolean;
   onSelect: (id: string) => void;
@@ -505,20 +491,14 @@ export const ResultSplitRow = memo(function ResultSplitRow({
     useResultRowModel(
     row,
     deviceType,
-    isDataset,
   );
   const format =
-    isDataset || !showFormatDot
-      ? null
-      : row.result.isGguf
-        ? "gguf"
-        : "checkpoint";
+    !showFormatDot ? null : row.result.isGguf ? "gguf" : "checkpoint";
   const tip = buildRowStatusTooltip({
     partialRepoId: partial ? row.result.id : undefined,
     downloading,
     unsupported,
-    unsupportedReason: support?.reason ?? null,
-    resourceLabel: isDataset ? "dataset" : "model",
+    unsupportedReason: support.reason ?? null,
   });
   const node = (
     <button

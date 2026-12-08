@@ -62,7 +62,6 @@ export interface ModelsCatalogState {
   searchError: string | null;
   searchFailure?: HubFailure | null;
   online: boolean;
-  isDataset: boolean;
   inventoryTokens: readonly string[];
   scannedCount: number;
   loadingIntentCount: number;
@@ -127,7 +126,6 @@ export const ModelsCatalog = memo(function ModelsCatalog({
     searchError,
     searchFailure,
     online,
-    isDataset,
     inventoryTokens,
     scannedCount,
     loadingIntentCount,
@@ -395,7 +393,6 @@ export const ModelsCatalog = memo(function ModelsCatalog({
       {/* Outside the scroll container so toggling it never shifts virtualized rows. */}
       {downloadedActive && inventoryWarning && (
         <InventoryWarningRow
-          isDataset={isDataset}
           onRetry={() => onInventoryChange?.()}
         />
       )}
@@ -430,7 +427,6 @@ export const ModelsCatalog = memo(function ModelsCatalog({
                 searchError={searchError}
                 searchFailure={searchFailure}
                 online={online}
-                isDataset={isDataset}
                 deviceType={deviceType}
                 scannedCount={scannedCount}
                 isLoadingMore={isLoadingMore}
@@ -481,7 +477,6 @@ export const ModelsCatalog = memo(function ModelsCatalog({
                 typeFilterActive={typeFilterActive}
                 onClearFilters={onClearFilters}
                 scrollElement={downloadedScrollEl}
-                isDataset={isDataset}
                 inventoryTokens={inventoryTokens}
                 deviceType={deviceType}
                 compact={splitView}

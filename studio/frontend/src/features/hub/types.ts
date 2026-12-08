@@ -19,8 +19,6 @@ export type {
 
 export type ModelsTab = "discover" | "downloaded";
 
-export type ResourceTypeFilter = "models" | "datasets";
-
 export type HubModelType = "text" | "vision" | "audio" | "embeddings";
 
 export type ModelFormatFilter =

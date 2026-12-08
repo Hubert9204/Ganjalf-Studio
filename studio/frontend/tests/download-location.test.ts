@@ -52,17 +52,6 @@ test("a chosen folder rides on the model download", async () => {
   assert.equal(bodies[0].download_dir, "/mnt/e/AI/Models");
 });
 
-test("datasets never carry the folder", async () => {
-  storage.setItem(DOWNLOAD_DIR_STORAGE_KEY, "/mnt/e/AI/Models");
-  bodies.length = 0;
-  await apiStart(
-    { ...model, kind: "dataset" as const, variant: null },
-    false,
-    null,
-  );
-  assert.equal("download_dir" in bodies[0], false);
-});
-
 test("a folder pinned on the request wins over a later choice", async () => {
   storage.setItem(DOWNLOAD_DIR_STORAGE_KEY, "/mnt/b/Models");
   bodies.length = 0;

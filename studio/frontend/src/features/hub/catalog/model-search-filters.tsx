@@ -3,7 +3,6 @@
 
 import { SegmentedPill } from "@/components/segmented-control";
 import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
 import {
   Popover,
   PopoverContent,
@@ -20,16 +19,11 @@ import { AiSpeechIcon } from "@/lib/hugeicons-derived";
 import { Tick02Icon } from "@/lib/tick-icon";
 import { Slider as SliderPrimitive } from "radix-ui";
 import {
-  ChartLineData01Icon,
-  CubeIcon,
-  File01Icon,
   FilterMailIcon,
   FlimSlateIcon,
   ImageIcon,
   InformationCircleIcon,
   LayoutTable02Icon,
-  Location01Icon,
-  Table01Icon,
   TextFontIcon,
   UndoIcon,
   ViewIcon,
@@ -43,11 +37,6 @@ import {
   type ModelSearchFilters,
   hasModelSearchFilters,
 } from "../lib/model-search-filters";
-import {
-  DATASET_MODALITIES,
-  DATASET_ROW_STOPS,
-  type DatasetModality,
-} from "../lib/dataset-filters";
 import { CAPABILITY_FILTER_OPTIONS } from "../lib/view-models";
 
 /** On Device's own capability picks, kept apart from Discover's. */
@@ -84,9 +73,7 @@ type LimitKey =
   | "minParams"
   | "maxParams"
   | "minContext"
-  | "maxContext"
-  | "minRows"
-  | "maxRows";
+  | "maxContext";
 
 interface RangeSpec {
   label: string;
@@ -150,50 +137,6 @@ const RANGES: readonly RangeSpec[] = [
     format: (n) => `${n / K}K`,
   },
 ];
-
-const ROW_UNITS: readonly [number, string][] = [
-  [1e12, "T"],
-  [1e9, "B"],
-  [1e6, "M"],
-  [1e3, "K"],
-];
-const DATASET_ROWS: RangeSpec = {
-  label: "Size (rows)",
-  about:
-    "The Hub's size category for the dataset. Datasets that don't publish one are left out.",
-  min: "minRows",
-  max: "maxRows",
-  stops: DATASET_ROW_STOPS,
-  labels: ["<1K", null, null, "1M", null, null, "1B", null, null, ">1T"],
-  format: (n) => {
-    const [scale, unit] = ROW_UNITS.find(([size]) => n >= size) ?? [1, ""];
-    return `${n / scale}${unit}`;
-  },
-};
-
-const MODALITY_LABELS: Record<DatasetModality, string> = {
-  "3d": "3D",
-  audio: "Audio",
-  document: "Document",
-  geospatial: "Geospatial",
-  image: "Image",
-  tabular: "Tabular",
-  text: "Text",
-  timeseries: "Time-series",
-  video: "Video",
-};
-
-const MODALITY_ICONS: Record<DatasetModality, IconSvgElement> = {
-  "3d": CubeIcon,
-  audio: AiSpeechIcon,
-  document: File01Icon,
-  geospatial: Location01Icon,
-  image: ImageIcon,
-  tabular: Table01Icon,
-  text: TextFontIcon,
-  timeseries: ChartLineData01Icon,
-  video: FlimSlateIcon,
-};
 
 const THUMB = "var(--hub-range-thumb)";
 const SLIDER_FG =
@@ -399,32 +342,6 @@ function OptionTile({
   );
 }
 
-/** A labelled switch; its note shows on hovering the label. */
-function SwitchField({
-  label,
-  about,
-  checked,
-  onCheckedChange,
-}: {
-  label: string;
-  about: string;
-  checked: boolean;
-  onCheckedChange: (checked: boolean) => void;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3 px-3">
-      <span className="text-ui-12 text-muted-foreground">
-        <HoverInfo label={label}>{about}</HoverInfo>
-      </span>
-      <Switch
-        aria-label={label}
-        checked={checked}
-        onCheckedChange={onCheckedChange}
-      />
-    </div>
-  );
-}
-
 /** A labelled pill toggle, the Hugging Face / ModelScope switch's look. */
 function SegmentedRow<T extends string>({
   label,
@@ -606,12 +523,7 @@ export function ModelSearchFiltersControl({
   onUploadersChange,
   onReset,
   showModelFilters,
-  datasets,
-  onDatasetsChange,
   modelSections,
-  datasetSections,
-  modalities,
-  onModalitiesChange,
   onDevice,
   className,
 }: {
@@ -629,28 +541,19 @@ export function ModelSearchFiltersControl({
   /** Back to no filters: every capability, the default uploaders, no limits. */
   onReset: () => void;
   showModelFilters: boolean;
-  datasets: boolean;
   /** Capabilities, ranges and uploader apply (Discover models). */
   modelSections: boolean;
-  /** Modalities and size apply (Discover datasets). */
-  datasetSections: boolean;
-  /** Empty means every modality ticked (no filter). */
-  modalities: DatasetModality[];
-  onModalitiesChange: (value: DatasetModality[]) => void;
-  onDatasetsChange: (value: boolean) => void;
   /** Set on On Device, whose sections replace the Hub search's. */
   onDevice?: OnDeviceFilters;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
   const unslothOnly = uploaders.length === 1 && uploaders[0] === "unsloth";
-  const onDeviceModels = onDevice !== undefined && !datasets;
   const filtered = onDevice
-    ? onDeviceModels && onDevice.capabilities.length > 0
-    : modalities.length > 0 ||
-      (modelSections && capabilities.length > 0) ||
+    ? onDevice.capabilities.length > 0
+    : (modelSections && capabilities.length > 0) ||
       uploadersChanged ||
-      ((showModelFilters || datasetSections) && hasModelSearchFilters(value));
+      (showModelFilters && hasModelSearchFilters(value));
   return (
     <Popover open={open} onOpenChange={setOpen}>
       {/* Icon-sized so the Discover toolbar keeps its existing single-row layout. */}
@@ -687,7 +590,7 @@ export function ModelSearchFiltersControl({
         className="hub-menu-instant hub-composer-menu menu-soft-surface gap-0 overflow-hidden w-[calc(392px*var(--ui-space-scale,1))] max-w-[calc(100vw-1rem)] ring-0"
       >
         <div className="flex min-h-0 flex-1 flex-col gap-4.25 overflow-y-auto overscroll-contain pt-2.25 pb-4.25 [scrollbar-width:thin]">
-          {onDeviceModels && (
+          {onDevice !== undefined && (
             <CapabilityTiles
               capabilities={onDevice.capabilities}
               onChange={onDevice.onCapabilitiesChange}
@@ -712,65 +615,7 @@ export function ModelSearchFiltersControl({
                 ))}
             </>
           )}
-          {datasetSections && (
-            <>
-              <fieldset>
-                <legend className={SECTION_LABEL}>
-                  Modalities
-                  {modalities.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => onModalitiesChange([])}
-                      className="cursor-pointer transition-colors hover:text-foreground"
-                    >
-                      Select all
-                    </button>
-                  )}
-                </legend>
-                <div className="grid grid-cols-2 gap-1.5 px-3">
-                  {DATASET_MODALITIES.map((modality) => {
-                    const ticked = (key: DatasetModality) =>
-                      modalities.length === 0 || modalities.includes(key);
-                    const checked = ticked(modality);
-                    const next = DATASET_MODALITIES.filter((key) =>
-                      key === modality ? !checked : ticked(key),
-                    );
-                    return (
-                      <OptionTile
-                        key={modality}
-                        icon={
-                          <HugeiconsIcon
-                            icon={MODALITY_ICONS[modality]}
-                            strokeWidth={2}
-                            className="size-4 shrink-0"
-                          />
-                        }
-                        label={MODALITY_LABELS[modality]}
-                        checked={checked}
-                        locked={next.length === 0}
-                        onToggle={() =>
-                          onModalitiesChange(
-                            // Like Capabilities: the first pick from the defaults keeps just that one.
-                            modalities.length === 0 && isolateFirstCapability
-                              ? [modality]
-                              : next.length === DATASET_MODALITIES.length
-                                ? []
-                                : next,
-                          )
-                        }
-                      />
-                    );
-                  })}
-                </div>
-              </fieldset>
-              <RangeStops
-                spec={DATASET_ROWS}
-                value={value}
-                onChange={onChange}
-              />
-            </>
-          )}
-          {/* The Hub search's own scope, so it stays on ModelScope too; datasets take none. */}
+          {/* The Hub search's own scope, so it stays on ModelScope too. */}
           {modelSections && (
             <SegmentedRow
               label="Uploader"
@@ -787,12 +632,6 @@ export function ModelSearchFiltersControl({
               }
             />
           )}
-          <SwitchField
-            label="Datasets only"
-            about="Lists datasets instead of models."
-            checked={datasets}
-            onCheckedChange={onDatasetsChange}
-          />
         </div>
         <div aria-hidden={true} className="mx-3 h-px shrink-0 bg-border" />
         <div className="flex shrink-0 items-center justify-end px-3 pt-3 pb-1">

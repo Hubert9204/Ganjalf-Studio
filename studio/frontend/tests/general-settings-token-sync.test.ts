@@ -167,10 +167,6 @@ function generalTab(initialToken: string) {
     "@hugeicons/react": { HugeiconsIcon: "HugeiconsIcon" },
     "@hugeicons/core-free-icons": new Proxy({}, { get: () => ({}) }),
     "@/lib/folder-icons": new Proxy({}, { get: () => ({}) }),
-    "../api/helper-precache": {
-      loadHelperPrecacheSettings: never,
-      updateHelperPrecacheSettings: never,
-    },
     "../api/preview-sharing": {
       loadPreviewSharing: never,
       rotatePreviewLinks: never,

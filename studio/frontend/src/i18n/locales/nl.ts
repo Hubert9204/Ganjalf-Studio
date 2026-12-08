@@ -2255,16 +2255,6 @@ export const nl = {
         loadError: "Kan de instellingen voor voorbereiding bij het opstarten niet laden.",
         saveError: "Kan de instellingen voor voorbereiding bij het opstarten niet opslaan.",
       },
-      helperLlm: {
-        sectionTitle: "Helper-LLM",
-        preloadOnStartup: "Helper-LLM vooraf cachen bij opstarten",
-        preloadOnStartupDescription:
-          "Het helpermodel voor AI Assist bij het opstarten op de achtergrond downloaden. Standaard uit; AI Assist kan het ook nog op aanvraag ophalen.",
-        disabledByEnv:
-          "Uitgeschakeld door UNSLOTH_HELPER_MODEL_DISABLE in de backendomgeving.",
-        loadError: "Kan de Helper-LLM-instellingen niet laden.",
-        saveError: "Kan de Helper-LLM-instellingen niet opslaan.",
-      },
       developerMode: {
         sectionTitle: "Ontwikkelaarsmodus",
         videoCpu: "Videogeneratie op CPU toestaan (experimenteel)",
@@ -4228,7 +4218,6 @@ export const nl = {
         generateVideo: "Video genereren",
         runRecipe: "Data Recipe uitvoeren",
         getJob: "Taakstatus",
-        datasets: "Datasets",
         startTraining: "Training starten",
         listTrainingRuns: "Trainingsruns",
         exportModel: "Model exporteren",
@@ -4253,7 +4242,6 @@ export const nl = {
         generateVideo: "Een video genereren.",
         runRecipe: "Een Data Recipe uitvoeren om een dataset te maken.",
         getJob: "Een lange taak volgen tot hij klaar is.",
-        datasets: "Datasets tonen en uploaden.",
         startTraining: "Een fine-tuning starten.",
         listTrainingRuns: "Trainingen en hun resultaten tonen.",
         exportModel: "Een getraind model exporteren, bijvoorbeeld naar GGUF.",

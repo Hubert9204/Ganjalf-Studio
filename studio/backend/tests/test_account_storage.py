@@ -426,17 +426,6 @@ def test_hf_inflight_checks_do_not_join_another_account(monkeypatch):
         validation.reset_hf_token_validation_state()
 
 
-def test_local_dataset_list_uses_the_acting_accounts_uploads(account_home):
-    from hub.services.datasets import local
-    for account in ACCOUNTS:
-        directory = run_as(account, roots.dataset_uploads_root)
-        directory.mkdir(parents = True)
-        (directory / f"{account.username}.csv").write_text("value\n1\n")
-    for account in ACCOUNTS:
-        items = run_as(account, local._build_uploaded_dataset_items)
-        assert [item.label for item in items] == [f"{account.username}.csv"]
-
-
 def test_scan_checkpoints_default_uses_the_acting_account(account_home, monkeypatch):
     from utils.models import checkpoints
 

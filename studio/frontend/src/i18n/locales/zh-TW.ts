@@ -2123,15 +2123,6 @@ export const zhTW = {
         loadError: "無法載入啟動準備設定。",
         saveError: "無法儲存啟動準備設定。",
       },
-      helperLlm: {
-        sectionTitle: "輔助 LLM",
-        preloadOnStartup: "啟動時預先快取輔助 LLM",
-        preloadOnStartupDescription:
-          "啟動時在背景下載 AI 輔助所用的輔助模型。預設為關閉；AI 輔助仍可在需要時下載。",
-        disabledByEnv: "已由後端環境中的 UNSLOTH_HELPER_MODEL_DISABLE 停用。",
-        loadError: "無法載入輔助 LLM 設定。",
-        saveError: "無法儲存輔助 LLM 設定。",
-      },
       developerMode: {
         sectionTitle: "開發人員模式",
         videoCpu: "允許在 CPU 上生成影片（實驗性）",
@@ -3994,7 +3985,6 @@ export const zhTW = {
         generateVideo: "生成影片",
         runRecipe: "執行 Data Recipe",
         getJob: "工作狀態",
-        datasets: "資料集",
         startTraining: "開始訓練",
         listTrainingRuns: "訓練紀錄",
         exportModel: "匯出模型",
@@ -4019,7 +4009,6 @@ export const zhTW = {
         generateVideo: "生成影片。",
         runRecipe: "執行 Data Recipe 來建立資料集。",
         getJob: "追蹤一個長工作直到完成。",
-        datasets: "列出並上傳資料集。",
         startTraining: "開始一次微調。",
         listTrainingRuns: "列出訓練執行及其結果。",
         exportModel: "匯出訓練好的模型，例如匯出為 GGUF。",

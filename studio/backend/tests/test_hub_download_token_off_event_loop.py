@@ -11,20 +11,18 @@ from types import SimpleNamespace
 import pytest
 import huggingface_hub.utils
 
-from hub.schemas.downloads import DownloadModelRequest, DownloadDatasetRequest
+from hub.schemas.downloads import DownloadModelRequest
 from hub.services import download_lifecycle
 from hub.services.models import downloads as models
-from hub.services.datasets import downloads as datasets
 from hub.utils import download_manifest, download_registry
 from utils import hf_cache_settings
 
 
-@pytest.fixture(params = ["model", "dataset"])
-def download(monkeypatch, tmp_path, request):
-    model = request.param == "model"
-    service = models if model else datasets
-    request_cls = DownloadModelRequest if model else DownloadDatasetRequest
-    handler = service.download_model_response if model else service.download_dataset_response
+@pytest.fixture
+def download(monkeypatch, tmp_path):
+    service = models
+    request_cls = DownloadModelRequest
+    handler = service.download_model_response
     registry = download_registry.DownloadRegistry()
     monkeypatch.setattr(service, "_registry", registry)
     monkeypatch.setattr(service, "resolve_cached_repo_id_case", lambda repo, **kw: repo)
@@ -57,10 +55,8 @@ def download(monkeypatch, tmp_path, request):
         handler = handler,
         body = request_cls(repo_id = "fixture/public", use_xet = False),
         registry = registry,
-        key = models._download_job_key("fixture/public", None)
-        if model
-        else datasets._download_job_key("fixture/public"),
-        repo_type = request.param,
+        key = models._download_job_key("fixture/public", None),
+        repo_type = "model",
         proc = proc,
         spawned = spawned,
         registered = registered,
@@ -211,7 +207,7 @@ def test_a_failed_token_resolution_downloads_anonymously(monkeypatch, download):
 def test_launch_failure_preserves_download_cancellation(monkeypatch, download, cancel_download):
     """A launch failure must still settle the download claim, so the failure is injected at the spawn."""
     from fastapi import HTTPException
-    from hub.schemas.downloads import CancelDownloadRequest, CancelDatasetDownloadRequest
+    from hub.schemas.downloads import CancelDownloadRequest
 
     entered = threading.Event()
     release = threading.Event()
@@ -232,15 +228,8 @@ def test_launch_failure_preserves_download_cancellation(monkeypatch, download, c
         try:
             assert await asyncio.to_thread(entered.wait, 5)
             if cancel_download:
-                model = download.repo_type == "model"
-                handler = (
-                    models.cancel_download_model_response
-                    if model
-                    else datasets.cancel_dataset_download_response
-                )
-                request_cls = CancelDownloadRequest if model else CancelDatasetDownloadRequest
-                result = await handler(
-                    request_cls(
+                result = await models.cancel_download_model_response(
+                    CancelDownloadRequest(
                         repo_id = "fixture/public",
                         generation = download.registry.current_generation(download.key),
                     )

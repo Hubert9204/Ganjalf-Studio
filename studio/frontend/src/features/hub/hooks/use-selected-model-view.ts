@@ -40,13 +40,11 @@ export function useSelectedModelView({
   selectedCachedRow,
   selectedLocalRow,
   selectedHfResult,
-  isDatasetMode,
 }: {
   selectedDiscoverRow: DiscoverRow | null;
   selectedCachedRow: CachedInventoryRow | null;
   selectedLocalRow: LocalInventoryRow | null;
   selectedHfResult: HfResult;
-  isDatasetMode: boolean;
 }): SelectedModelView | null {
   const hubName = useHubName();
   return useMemo<SelectedModelView | null>(() => {
@@ -200,11 +198,9 @@ export function useSelectedModelView({
     }
 
     if (selectedCachedRow) {
-      const cachedSummary = isDatasetMode
-        ? "Cached dataset, ready to use."
-        : selectedCachedRow.isGguf
-          ? "Cached GGUF repository ready for local inference."
-          : "Cached checkpoint repository ready for local inference.";
+      const cachedSummary = selectedCachedRow.isGguf
+        ? "Cached GGUF repository ready for local inference."
+        : "Cached checkpoint repository ready for local inference.";
       const mergedTags = selectedHfResult?.tags ?? selectedCachedRow.tags;
       const mergedPipelineTag =
         selectedHfResult?.pipelineTag ??
@@ -413,7 +409,6 @@ export function useSelectedModelView({
     return null;
   }, [
     hubName,
-    isDatasetMode,
     selectedCachedRow,
     selectedDiscoverRow,
     selectedHfResult,

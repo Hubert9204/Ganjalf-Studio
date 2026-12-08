@@ -110,12 +110,6 @@ from utils.ml_warmup_settings import (
     ml_warmup_disabled_by_env,
     set_ml_warmup_features,
 )
-from utils.helper_precache_settings import (
-    DEFAULT_HELPER_PRECACHE_ENABLED,
-    get_helper_precache_enabled,
-    helper_model_disabled_by_env,
-    set_helper_precache_enabled,
-)
 from utils import first_token_timeout, sandbox_memory_limit, systemone_settings, tool_result_limit
 from utils import video_cpu_settings
 from utils.download_speed_limit import (
@@ -896,16 +890,6 @@ class MlWarmupResponse(BaseModel):
     disabled_by_env: bool
 
 
-class HelperPrecachePayload(BaseModel):
-    enabled: bool
-
-
-class HelperPrecacheResponse(BaseModel):
-    enabled: bool
-    default_enabled: bool = DEFAULT_HELPER_PRECACHE_ENABLED
-    disabled_by_env: bool
-
-
 class DeveloperModePayload(BaseModel):
     video_cpu: StrictBool
 
@@ -1364,13 +1348,6 @@ def _ml_warmup_response(features: frozenset[str] | None = None) -> MlWarmupRespo
         features = [feature for feature in ML_WARMUP_FEATURES if feature in selected],
         effective_features = [feature for feature in ML_WARMUP_FEATURES if feature in effective],
         disabled_by_env = ml_warmup_disabled_by_env(),
-    )
-
-
-def _helper_precache_response(enabled: bool | None = None) -> HelperPrecacheResponse:
-    return HelperPrecacheResponse(
-        enabled = get_helper_precache_enabled() if enabled is None else enabled,
-        disabled_by_env = helper_model_disabled_by_env(),
     )
 
 
@@ -1848,30 +1825,6 @@ def update_ml_warmup(
 ) -> MlWarmupResponse:
     """Save the selected ML warmup features for the next Unsloth startup."""
     return _ml_warmup_response(set_ml_warmup_features(payload.features))
-
-
-@_shared_settings_router.get("/helper-precache", response_model = HelperPrecacheResponse)
-def get_helper_precache(
-    current_subject: str = Depends(get_current_subject),
-) -> HelperPrecacheResponse:
-    return _helper_precache_response()
-
-
-@_owner_settings_router.put("/helper-precache", response_model = HelperPrecacheResponse)
-def update_helper_precache(
-    payload: HelperPrecachePayload, current_subject: str = Depends(get_current_subject)
-) -> HelperPrecacheResponse:
-    try:
-        enabled = set_helper_precache_enabled(payload.enabled)
-    except ValueError as exc:
-        raise log_and_http_error(
-            exc,
-            400,
-            safe_error_detail(exc, fallback = "Invalid Helper LLM pre-cache setting."),
-            event = "settings.update_helper_precache_failed",
-            log = logger,
-        ) from exc
-    return _helper_precache_response(enabled)
 
 
 @_shared_settings_router.get("/developer-mode", response_model = DeveloperModeResponse)

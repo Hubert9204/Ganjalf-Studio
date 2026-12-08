@@ -375,14 +375,13 @@ test("scoped file sets classify by extension, case-insensitively", () => {
 });
 
 test("an explicit inventory kind wins over the variant shape", () => {
-  assert.equal(downloadInventoryHintKind("model", "@rag-embedding", "gguf"), "gguf");
-  assert.equal(downloadInventoryHintKind("model", "Q4_K_M", "model"), "model");
-  assert.equal(downloadInventoryHintKind("dataset", "@anything", "gguf"), "dataset");
+  assert.equal(downloadInventoryHintKind("@rag-embedding", "gguf"), "gguf");
+  assert.equal(downloadInventoryHintKind("Q4_K_M", "model"), "model");
 });
 
 test("an unscoped quant variant is still gguf without an explicit kind", () => {
-  assert.equal(downloadInventoryHintKind("model", "Q4_K_M", undefined), "gguf");
-  assert.equal(downloadInventoryHintKind("model", null, undefined), "model");
+  assert.equal(downloadInventoryHintKind("Q4_K_M", undefined), "gguf");
+  assert.equal(downloadInventoryHintKind(null, undefined), "model");
 });
 
 

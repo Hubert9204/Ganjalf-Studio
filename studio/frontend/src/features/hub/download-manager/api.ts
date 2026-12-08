@@ -77,15 +77,6 @@ export interface ActiveModelDownload {
   engram_precision?: string | null;
 }
 
-export interface ActiveDatasetDownload {
-  repo_id: string;
-  variant: null;
-  transport?: TransportMode | null;
-  cancel_transport?: TransportMode | null;
-  state: DownloadJobState;
-  generation?: number;
-}
-
 type ActiveModelDownloadsOptions = {
   fresh?: boolean;
 };
@@ -330,65 +321,6 @@ async function getActiveModelDownloadsForKey(
   return withAbort(request, signal);
 }
 
-export async function getActiveDatasetDownloads(
-  signal?: AbortSignal,
-  repoId?: string,
-): Promise<ActiveDatasetDownload[]> {
-  const params = repoId ? `?${new URLSearchParams({ repo_id: repoId })}` : "";
-  const response = await authFetch(`/api/hub/datasets/active-downloads${params}`, {
-    signal,
-  });
-  const data = await parseJsonOrThrow<{
-    downloads: ActiveDatasetDownload[];
-  }>(response);
-  return data.downloads;
-}
-
-export async function startDatasetDownload(payload: {
-  repo_id: string;
-  hf_token?: string | null;
-  use_xet?: boolean;
-  transport_mode?: "auto" | "xet" | "http";
-}): Promise<DownloadStartResult & { repo_id: string }> {
-  const { hf_token, ...body } = payload;
-  const headers = {
-    "Content-Type": "application/json",
-    ...hubTokenHeader(hf_token),
-  };
-  const response = await authFetch("/api/hub/datasets/download", {
-    method: "POST",
-    headers,
-    body: JSON.stringify(body),
-  });
-  return parseJsonOrThrow(response);
-}
-
-export async function cancelDatasetDownload(payload: {
-  repo_id: string;
-  generation?: number | null;
-  signal?: AbortSignal;
-}): Promise<{ repo_id: string; state: DownloadJobState }> {
-  const { signal, ...body } = payload;
-  const response = await authFetch("/api/hub/datasets/download/cancel", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal,
-  });
-  return parseJsonOrThrow(response);
-}
-
-export async function getDatasetDownloadStatus(
-  repoId: string,
-  signal?: AbortSignal,
-): Promise<DownloadJobStatus> {
-  const params = new URLSearchParams({ repo_id: repoId });
-  const response = await authFetch(`/api/hub/datasets/download-status?${params}`, {
-    signal,
-  });
-  return parseJsonOrThrow<DownloadJobStatus>(response);
-}
-
 export async function getModelTransportStatus(
   repoId: string,
   ggufVariant?: string | null,
@@ -399,17 +331,6 @@ export async function getModelTransportStatus(
   if (ggufVariant) params.set("gguf_variant", ggufVariant);
   const response = await authFetch(`/api/hub/transport-status?${params}`, {
     headers: hubTokenHeader(hfToken),
-    signal,
-  });
-  return parseJsonOrThrow<TransportStatus>(response);
-}
-
-export async function getDatasetTransportStatus(
-  repoId: string,
-  signal?: AbortSignal,
-): Promise<TransportStatus> {
-  const params = new URLSearchParams({ repo_id: repoId });
-  const response = await authFetch(`/api/hub/datasets/transport-status?${params}`, {
     signal,
   });
   return parseJsonOrThrow<TransportStatus>(response);
@@ -447,16 +368,3 @@ export async function getDownloadProgress(
   return parseJsonOrThrow(response);
 }
 
-export async function getDatasetDownloadProgress(
-  repoId: string,
-  options: DownloadProgressOptions,
-): Promise<DownloadProgressResponse> {
-  const { expectedBytes = 0, hfToken, signal } = options;
-  const params = new URLSearchParams({ repo_id: repoId });
-  if (expectedBytes > 0) params.set("expected_bytes", String(expectedBytes));
-  const response = await authFetch(`/api/hub/datasets/download-progress?${params}`, {
-    headers: hubTokenHeader(hfToken),
-    signal,
-  });
-  return parseJsonOrThrow(response);
-}

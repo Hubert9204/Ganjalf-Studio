@@ -42,7 +42,6 @@ export const HubSectionRow = memo(function HubSectionRow({
   onSelect,
   onOpenList,
   deviceType,
-  isDataset,
   isLoading,
 }: {
   title: string;
@@ -50,7 +49,6 @@ export const HubSectionRow = memo(function HubSectionRow({
   onSelect: (id: string) => void;
   onOpenList: () => void;
   deviceType: string | null;
-  isDataset: boolean;
   isLoading: boolean;
 }) {
   // The card scales with the UI font size and clips overflow, so the slot scales too.
@@ -92,7 +90,6 @@ export const HubSectionRow = memo(function HubSectionRow({
             <ModelCard
               row={row}
               deviceType={deviceType}
-              isDataset={isDataset}
               onSelect={onSelect}
             />
           )}

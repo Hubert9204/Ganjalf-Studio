@@ -166,7 +166,7 @@ def test_the_hub_snapshot_filter_is_unchanged_for_an_llm_repo():
 
 def test_the_frontend_size_estimate_mirrors_the_pipeline_pickle_filter():
     src = (
-        _BACKEND.parent / "frontend" / "src" / "features" / "hub" / "lib" / "dataset-size.ts"
+        _BACKEND.parent / "frontend" / "src" / "features" / "hub" / "lib" / "model-size.ts"
     ).read_text(encoding = "utf-8")
     assert "function diffusersPickleFiles(" in src
     assert '"model_index.json", "modular_model_index.json"' in src

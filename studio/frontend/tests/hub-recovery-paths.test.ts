@@ -154,24 +154,3 @@ test("a row the mapper rejects is not treated as an outage", async () => {
   assert.ok(!guarded.includes("result.done"), "and so does the done check");
 });
 
-test("pausing dataset fetches leaves the rendered rows alone", async () => {
-  const datasets = await readText(
-    "../src/features/hub/hooks/use-hub-dataset-search.ts",
-  );
-  // This hook's `enabled` also empties the rendered rows, so it cannot be gated on the backoff.
-  assert.match(datasets, /if \(!enabled\) return \[\];/);
-  assert.ok(
-    datasets.includes("enabled: enabled && !paused"),
-    "the pause has to reach the request and stop there",
-  );
-
-  const search = await readText("../src/features/hub/hooks/use-discover-search.ts");
-  const call = body(search, "const datasetSearch = useHubDatasetSearch", "\n  });");
-  assert.ok(
-    call.includes("enabled: isDiscoverTab && isDatasetMode"),
-    "visibility is what `enabled` means here",
-  );
-  assert.ok(call.includes("paused: !canProbe"), "the backoff goes to `paused`");
-  const model = body(search, "const modelSearch = useHubModelSearch", "\n  });");
-  assert.ok(model.includes("enabled: canProbe &&"), "models are gated as before");
-});

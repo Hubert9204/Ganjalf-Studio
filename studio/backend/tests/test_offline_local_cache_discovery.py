@@ -17,7 +17,6 @@ import requests
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import picker.service as picker_service
-from hub.utils import dataset_cache, hf_cache_state, hf_tokens
 from hub.utils.hf_tokens import (
     AmbientAuthorizedToken,
     cache_reads_authorized,
@@ -28,6 +27,7 @@ from hub.utils.hf_tokens import (
 from routes import inference as inference_routes
 from utils import transformers_version
 from utils.models import model_config as model_config_module
+from hub.utils import hf_cache_state, hf_tokens
 
 # Captured before the autouse fixture replaces them, so tests of the readers reach the real ones.
 _REAL_AMBIENT_HF_TOKEN = hf_tokens._ambient_hf_token
@@ -472,7 +472,6 @@ def _fetch_sites():
     cheap can still refuse, and no test that only drives the happy path can see that.
     """
     from hub.services import download_lifecycle
-    from hub.services.datasets import formatting
     from hub.services.models import downloads
     from picker import service as picker_module
     from routes import video as video_routes
@@ -482,7 +481,6 @@ def _fetch_sites():
         "diffusion-load": _source(inference_routes.load_diffusion_model_gated),
         "video-load": _source(video_routes.load_video_model_gated),
     }
-    preview = _source(formatting.load_preview_slice)
     picker = _source(picker_module)
     config_read = _source(model_config_module)
     return {
@@ -491,7 +489,6 @@ def _fetch_sites():
         "chat-route": _source(inference_routes.load_model_gated),
         "download-service": _source(downloads),
         "download-lifecycle": _source(download_lifecycle),
-        "dataset-preview": preview,
         "picker-template": picker,
         "config-read": config_read,
     }
@@ -518,10 +515,6 @@ _PRESENT = [
     ),
     # Wrap the fetch: a half-done download still fills the cache; undo when it raised empty.
     ("download-lifecycle", "note_repo_fetched_with_a_request_token(hf_token, repo_id, repo_type)"),
-    (
-        "dataset-preview",
-        "recording_a_request_token_fetch(hf_token, request.dataset_name",
-    ),
     ("picker-template", "recording_a_request_token_fetch(hf_token, resolved"),
     ("config-read", "recording_a_request_token_fetch(token, model_name"),
     # Only where the call can fetch; recording cached reads would hide anonymous repos.
@@ -600,17 +593,6 @@ _ORDERED = [
         "the fetch was recorded only after making it",
         ["recording_a_request_token_fetch", "AutoConfig.from_pretrained("],
     ),
-    # A cache-only preview fetches nothing, so it must leave no record.
-    (
-        "dataset-preview",
-        "a cache-only preview records a fetch it never made",
-        ["_LOCAL_CACHE_MISS_ERROR_CODE", "recording_a_request_token_fetch"],
-    ),
-    (
-        "dataset-preview",
-        "a failed listing records a fetch that never started",
-        ["list_repo_files", "recording_a_request_token_fetch", "load_dataset(**load_kwargs)"],
-    ),
 ]
 
 
@@ -644,13 +626,11 @@ def test_the_record_sits_between_the_last_refusal_and_the_first_byte(site, why, 
     assert found == sorted(found), (why, dict(zip(markers, found)))
 
 
-def test_a_text_load_records_in_its_finally_and_the_preview_records_at_both_tiers():
-    """The two contracts that are counts rather than order: the text load's record is in the
-    `finally`, so a load that failed part way still records the bytes it pulled, and the preview
-    has one per download tier, since tier 2 reaches the network whether or not tier 1 ran."""
+def test_a_text_load_records_in_its_finally():
+    """A count rather than an order: the text load's record is in the `finally`, so a load that
+    failed part way still records the bytes it pulled."""
     text_load = _SITES["text-load"]
     assert text_load.rindex("finally:") < text_load.index("_note_load_fetched_with_a_request_token")
-    assert _SITES["dataset-preview"].count("recording_a_request_token_fetch") == 2
 
 
 @pytest.fixture
@@ -996,20 +976,6 @@ def test_the_presence_check_never_reaches_the_network(monkeypatch, on_disk):
     assert hf_tokens._repo_present_on_disk(ABSENT, "model") is False
 
 
-def test_a_dataset_counts_when_only_the_prepared_cache_holds_it(monkeypatch, tmp_path):
-    _cache_root(monkeypatch, tmp_path)
-    prepared = tmp_path / "prepared"
-    prepared.mkdir()
-    monkeypatch.setattr(
-        dataset_cache,
-        "latest_processed_dataset_cache_path",
-        lambda repo_id: prepared if repo_id == "acme/ds" else None,
-    )
-
-    assert hf_tokens._repo_present_on_disk("acme/ds", "dataset") is True
-    assert hf_tokens._repo_present_on_disk("acme/other", "dataset") is False
-
-
 def test_an_unreadable_cache_does_not_authorize_anything(monkeypatch, tmp_path):
     _cache_root(monkeypatch, tmp_path)
     monkeypatch.setattr(
@@ -1140,49 +1106,6 @@ def test_a_credentialed_config_read_records_only_what_it_could_fetch(
     _stub_autoconfig(monkeypatch)
 
     model_config_module.load_model_config(ON_DISK, token = "hf_a_one_off")
-
-    assert recorded == expected
-
-
-@pytest.mark.parametrize(
-    "prefer_local_cache, expected",
-    [(True, []), (False, [("hf_a_one_off", "acme/ds", "dataset")])],
-    ids = ["a cache-only preview records nothing", "a preview that may fetch is recorded"],
-)
-def test_a_dataset_preview_records_only_where_it_could_fetch(
-    monkeypatch, prefer_local_cache, expected
-):
-    """`prefer_local_cache` reads the datasets cache or 404s, never the network. Recording it
-    relabels a dataset the cache may have held anonymously, and the tokenless offline caller
-    that path exists for is then refused."""
-    import contextlib
-
-    from hub.services.datasets import formatting
-    from hub.schemas.datasets import CheckFormatRequest
-
-    recorded: list = []
-    monkeypatch.setattr(
-        hf_tokens,
-        "note_repo_fetched_with_a_request_token",
-        lambda token, repo, kind: recorded.append((token, repo, kind)),
-    )
-    monkeypatch.setattr(formatting, "refuse_unauthorized_dataset_preview", lambda *_a, **_k: None)
-
-    class _NoHub:
-        def list_repo_files(self, *_a, **_k):
-            raise RuntimeError("no network in this test")
-
-    monkeypatch.setattr("huggingface_hub.HfApi", lambda *_a, **_k: _NoHub())
-    monkeypatch.setattr(
-        "datasets.load_dataset",
-        lambda *_a, **_k: (_ for _ in ()).throw(RuntimeError("no network in this test")),
-    )
-
-    with contextlib.suppress(Exception):
-        formatting.check_format_response(
-            CheckFormatRequest(dataset_name = "acme/ds", prefer_local_cache = prefer_local_cache),
-            "hf_a_one_off",
-        )
 
     assert recorded == expected
 

@@ -64,18 +64,15 @@ import {
 } from "./models-table";
 
 export function InventoryWarningRow({
-  isDataset,
   onRetry,
 }: {
-  isDataset: boolean;
   onRetry: () => void;
 }) {
   return (
     <div className="mx-5 mt-2 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-ui-12p5 text-muted-foreground">
       <div className="flex items-center justify-between gap-3">
         <span>
-          Some on-device sources couldn't be scanned. Showing available{" "}
-          {isDataset ? "datasets" : "models"}.
+          Some on-device sources couldn't be scanned. Showing available models.
         </span>
         <button
           type="button"
@@ -101,7 +98,6 @@ export function DiscoverList({
   searchError,
   searchFailure,
   online,
-  isDataset,
   deviceType,
   scannedCount,
   isLoadingMore,
@@ -128,7 +124,6 @@ export function DiscoverList({
   searchError: string | null;
   searchFailure?: HubFailure | null;
   online: boolean;
-  isDataset: boolean;
   deviceType: string | null;
   scannedCount: number;
   isLoadingMore: boolean;
@@ -173,7 +168,6 @@ export function DiscoverList({
                   <ResultSplitRow
                     row={row}
                     deviceType={deviceType}
-                    isDataset={isDataset}
                     selected={row.id === selectedId}
                     showFormatDot={showFormatDots}
                     onSelect={onSelect}
@@ -182,7 +176,6 @@ export function DiscoverList({
                   <ResultCard
                     row={row}
                     deviceType={deviceType}
-                    isDataset={isDataset}
                     showFormatDot={showFormatDots}
                     onSelect={onSelect}
                   />
@@ -212,7 +205,6 @@ export function DiscoverList({
             message={searchError}
             failure={searchFailure}
             onRetry={onRetry}
-            resourceLabel={isDataset ? "datasets" : "models"}
           />
         ) : hasMore ? (
           <DiscoverFetchMoreState
@@ -229,8 +221,8 @@ export function DiscoverList({
             icon={query.trim() ? Search01Icon : CubeIcon}
             title={
               query.trim()
-                ? `No matching ${isDataset ? "datasets" : "models"}`
-                : `No ${isDataset ? "datasets" : "models"} available`
+                ? `No matching models`
+                : `No models available`
             }
             body={
               query.trim()
@@ -247,7 +239,6 @@ export function DiscoverList({
           failure={searchFailure}
           onRetry={onRetry}
           onSwitchDevice={onSwitchDevice}
-          resourceLabel={isDataset ? "datasets" : "models"}
         />
       )}
 
@@ -268,7 +259,6 @@ export function DownloadedList({
   onClearFilters,
   scrollElement,
   columns = 1,
-  isDataset,
   inventoryTokens,
   deviceType,
   compact = false,
@@ -287,7 +277,6 @@ export function DownloadedList({
   onClearFilters?: () => void;
   scrollElement: HTMLDivElement | null;
   columns?: number;
-  isDataset: boolean;
   inventoryTokens: readonly string[];
   deviceType: string | null;
   compact?: boolean;
@@ -401,7 +390,6 @@ export function DownloadedList({
     <InventoryRow
       row={item.row}
       selected={selectedId === item.row.id}
-      isDataset={isDataset}
       dimmed={!inventoryRowMatches(item.row, inventoryTokens)}
       deviceType={deviceType}
       compact={compact}
@@ -423,7 +411,6 @@ export function DownloadedList({
   if (inventoryError && cachedRows.length === 0 && localRows.length === 0) {
     return (
       <InventoryErrorState
-        isDataset={isDataset}
         onRetry={() => onInventoryChange?.()}
       />
     );
@@ -456,10 +443,8 @@ export function DownloadedList({
         title={query.trim() ? "No matches on device" : "Nothing on device yet"}
         body={
           query.trim()
-            ? `Clear the search or try a different query. No cached or local ${isDataset ? "dataset" : "model"} matches it.`
-            : isDataset
-              ? "Downloaded datasets, recipe outputs, and uploaded files will appear here."
-              : "Downloaded repositories and indexed local folders will appear here."
+            ? `Clear the search or try a different query. No cached or local model matches it.`
+            : "Downloaded repositories and indexed local folders will appear here."
         }
       />
     );
@@ -491,9 +476,7 @@ export function DownloadedList({
             {pinnedItems.map((item) => {
               const rowKey = `${item.variant}-${item.row.id}`;
               // Only offer drag for keys actually in the pinned list (pins may be `repoId::quant`).
-              // Datasets are excluded: pin keys carry no repo type, so a drag could reorder model pins.
               const itemPinKey =
-                !isDataset &&
                 item.row.repoId &&
                 pinnedSet.has(pinKey(item.row.repoId))
                   ? pinKey(item.row.repoId)
@@ -546,7 +529,7 @@ export function DownloadedList({
           </div>
           {unpinnedItems.length > 0 && (
             <div className="px-1 pb-2 pt-2 text-ui-11 font-semibold uppercase tracking-wider text-muted-foreground">
-              All {isDataset ? "datasets" : "models"}
+              All models
             </div>
           )}
         </>

@@ -26,7 +26,6 @@ export interface ModelsSearch {
 
   intent?: number;
   section?: "trending" | "latest" | "finetune";
-  kind?: "models" | "datasets";
   capability?: HubCapabilityFilter;
   audioTask?: PipelineType[];
 }
@@ -63,10 +62,6 @@ export const Route = createRoute({
       section === "finetune"
     ) {
       next.section = section;
-    }
-    const kind = search.kind;
-    if (kind === "models" || kind === "datasets") {
-      next.kind = kind;
     }
     // "diffusion" is the single image/video filter older links carry.
     const capability = search.capability === "diffusion" ? "image-gen" : search.capability;

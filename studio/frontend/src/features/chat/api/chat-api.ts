@@ -743,18 +743,6 @@ export async function getDownloadProgress(
   return parseJsonOrThrow(response);
 }
 
-export async function getDatasetDownloadProgress(
-  repoId: string,
-  hfToken?: string | null,
-): Promise<DownloadProgressResponse> {
-  const params = new URLSearchParams({ repo_id: repoId });
-  const response = await authFetch(
-    `/api/hub/datasets/download-progress?${params}`,
-    { headers: hubTokenHeader(hfToken) },
-  );
-  return parseJsonOrThrow(response);
-}
-
 export type ModelLoadPhase = "fit" | "mmap" | "ready" | null;
 
 export interface LoadProgressResponse {

@@ -92,7 +92,7 @@ test("the Library store loads with the dialog, not with the app, and recipes are
 });
 
 test("Models lists every complete download the Hub knows of, plus the Library's fine-tunes", () => {
-  assert.match(DIALOG, /useHubInventory\(\{\s*kind: "models",\s*enabled: isOpen,\s*\}\)/);
+  assert.match(DIALOG, /useHubInventory\(\{ enabled: isOpen \}\)/);
   assert.match(DIALOG, /cachedRows\s*\.filter\(\s*\(row\) =>\s*!row\.partial &&/);
   assert.match(DIALOG, /localRows\s*\.filter\(\(row\) => !row\.partial\)/);
   assert.match(DIALOG, /search: \{ tab: "downloaded", model: id \}/);

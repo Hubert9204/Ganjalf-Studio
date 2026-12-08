@@ -91,7 +91,7 @@ SCHEMA_FACTS = [
             "image",
             "video",
             "chat",
-            "dataset_download",
+            "model_download",
         }
         <= set(kinds),
     ),

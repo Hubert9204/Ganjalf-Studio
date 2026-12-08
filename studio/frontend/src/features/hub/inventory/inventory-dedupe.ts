@@ -97,7 +97,7 @@ export function activeDownloadRepoKeys(
     if (!key) continue;
     keys.add(key);
     const hint = job.kind
-      ? downloadInventoryHintKind(job.kind, job.variant ?? null, job.inventoryKind)
+      ? downloadInventoryHintKind(job.variant ?? null, job.inventoryKind)
       : null;
     if (hint === "gguf" || hint === "model") {
       keys.add(`${key}\0${hint}`);

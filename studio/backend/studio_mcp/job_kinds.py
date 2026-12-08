@@ -333,10 +333,3 @@ register(
         needs_id = "the run's cancel_id (generate_audio returns it)",
     )
 )
-register(
-    Kind(
-        "dataset_download",
-        cancel = _route_cancel("/api/hub/datasets/download/cancel", "repo_id", _cancelling),
-        needs_id = "the dataset's repo_id",
-    )
-)

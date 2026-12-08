@@ -4,7 +4,6 @@
 import { idleProbeVerdict } from "./adopt-rules";
 import { disposableTimeoutSignal } from "../lib/abort-signals";
 import {
-  getActiveDatasetDownloads,
   getAllActiveModelDownloads,
   type DownloadJobState,
 } from "./api";
@@ -116,42 +115,15 @@ async function adoptActiveModelDownloads(): Promise<void> {
   }
 }
 
-async function adoptActiveDatasetDownloads(): Promise<void> {
-  const downloads = await withHydrationTimeout((signal) =>
-    getActiveDatasetDownloads(signal),
-  );
-  for (const download of downloads) {
-    const repoId = download.repo_id?.trim();
-    if (!repoId || !ACTIVE_STATES.has(download.state)) continue;
-    removeLocalActivePeers(DOWNLOAD_KIND.DATASET, repoId, null);
-    adoptJob(
-      {
-        kind: DOWNLOAD_KIND.DATASET,
-        repoId,
-        variant: null,
-        expectedBytes: 0,
-      },
-      safeGeneration(download.generation),
-      download.state,
-      isResolvedTransport(download.transport) ? download.transport : undefined,
-      // null, not undefined: this endpoint always reports the marker, so "no marker" clears storage.
-      isResolvedTransport(download.cancel_transport)
-        ? download.cancel_transport
-        : null,
-    );
-  }
-}
-
-type BackendAdoptionSide = "model" | "dataset";
+type BackendAdoptionSide = "model";
 
 const BACKEND_ADOPTERS: Record<BackendAdoptionSide, () => Promise<void>> = {
   model: adoptActiveModelDownloads,
-  dataset: adoptActiveDatasetDownloads,
 };
 
 async function hydrateBackendActiveDownloads(
   attempt = 0,
-  sides: readonly BackendAdoptionSide[] = ["model", "dataset"],
+  sides: readonly BackendAdoptionSide[] = ["model"],
 ): Promise<void> {
   const results = await Promise.allSettled(
     sides.map((side) => BACKEND_ADOPTERS[side]()),

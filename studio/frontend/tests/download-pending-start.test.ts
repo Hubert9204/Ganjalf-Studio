@@ -205,30 +205,30 @@ test("visible pending starts yield to an active job and to a queued plan for the
     repoId: "org/a",
     variant: "Q4_K_M",
   };
-  const dataset = {
-    key: "dataset:org/a",
-    kind: "dataset" as const,
-    repoId: "org/a",
+  const other = {
+    key: "model:org/b",
+    kind: "model" as const,
+    repoId: "org/b",
     variant: null,
   };
-  const starts = { [model.key]: model, [dataset.key]: dataset };
+  const starts = { [model.key]: model, [other.key]: other };
 
-  assert.deepEqual(visiblePendingStarts(starts, {}, []), [model, dataset]);
+  assert.deepEqual(visiblePendingStarts(starts, {}, []), [model, other]);
   assert.deepEqual(
     visiblePendingStarts(starts, { [model.key]: { state: "running" as const } }, []),
-    [dataset],
+    [other],
   );
   assert.deepEqual(
     visiblePendingStarts(starts, { [model.key]: { state: "cancelled" as const } }, []),
-    [model, dataset],
+    [model, other],
   );
   assert.deepEqual(
     visiblePendingStarts(starts, {}, [{ repoId: "Org/A", variant: "q4_k_m" }]),
-    [dataset],
+    [other],
   );
   assert.deepEqual(
     visiblePendingStarts(starts, {}, [{ repoId: "org/a", variant: "@hub-assets" }]),
-    [model, dataset],
+    [model, other],
   );
 });
 

@@ -11,24 +11,19 @@ export {
 } from "./constants";
 export {
   addScanFolder,
-  listCachedDatasets,
   listCachedGguf,
   listCachedModels,
-  deleteCachedDataset,
   DELETABLE_LOCAL_SOURCES,
   deleteCachedModel,
   deleteLocalModel,
-  deleteUploadedDataset,
   revealLocalModel,
   fetchDeleteImpact,
   fetchOrphanCompanions,
   invalidateGgufVariantsCache,
   listGgufVariants,
-  listLocalDatasets,
   listLocalModels,
   listScanFolders,
   removeScanFolder,
-  type CachedDatasetRepo,
   type CachedGgufRepo,
   type CachedModelRepo,
   type BaseModelSource,
@@ -37,7 +32,6 @@ export {
   type EngramTableDetail,
   type GgufVariantDetail,
   type GgufVariantsResponse,
-  type LocalDatasetInfo,
   type LocalModelInfo,
   type LocalModelListResponse,
   type ModelInventoryFormat,
@@ -80,7 +74,6 @@ export {
 export { INVENTORY_FRESHNESS_WINDOW_MS } from "./inventory-freshness";
 export {
   useHubInventory,
-  type HubInventoryKind,
   type HubInventory,
 } from "./use-hub-inventory";
 export {

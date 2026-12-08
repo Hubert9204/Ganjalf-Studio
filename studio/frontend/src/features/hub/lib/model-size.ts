@@ -1,37 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
-import {
-  getHfDatasetsServerBase,
-  getHfEndpoint,
-  hasDatasetsServer,
-} from "@/lib/hf-endpoint";
+import { getHfEndpoint } from "@/lib/hf-endpoint";
 import type { ImageCheckpointFile } from "../download-manager/required-assets";
 import { LruMap } from "./lru-map";
 import { fetchWithTimeout } from "./network";
 import { fingerprintToken } from "./token-fingerprint";
 
-export interface DatasetSizeInfo {
-  numBytesOriginal: number | null;
-  numBytesParquet: number | null;
-  numRows: number | null;
-  numSplits: number | null;
-}
-
-interface DatasetSizeApiResponse {
-  size?: {
-    dataset?: {
-      num_bytes_original_files?: number;
-      num_bytes_parquet_files?: number;
-      num_rows?: number;
-    };
-    splits?: unknown[];
-  };
-}
-
-// Transient misses cache briefly; "longlived" covers datasets-server 404; "permanent" a missing repo.
+// Transient misses cache briefly; "permanent" is a missing repo.
 const TRANSIENT_MISS_TTL_MS = 60_000;
-const LONGLIVED_MISS_TTL_MS = 24 * 60 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 10_000;
 
 type SizeCacheEntry<T> =
@@ -41,7 +18,7 @@ type SizeCacheEntry<T> =
 
 type LoadResult<T> =
   | { value: T }
-  | { miss: "permanent" | "transient" | "longlived" };
+  | { miss: "permanent" | "transient" };
 
 type InflightSizeEntry<T> = {
   promise: Promise<T | null>;
@@ -107,13 +84,9 @@ function fetchCachedSize<T>(
       if (result.miss === "permanent") {
         cache.set(cacheKey, { kind: "miss-permanent" });
       } else {
-        const ttl =
-          result.miss === "longlived"
-            ? LONGLIVED_MISS_TTL_MS
-            : TRANSIENT_MISS_TTL_MS;
         cache.set(cacheKey, {
           kind: "miss-transient",
-          until: Date.now() + ttl,
+          until: Date.now() + TRANSIENT_MISS_TTL_MS,
         });
       }
       return null;
@@ -194,68 +167,6 @@ function attachInflight<T>(
       },
     );
   });
-}
-
-const datasetCache = new LruMap<string, SizeCacheEntry<DatasetSizeInfo>>(128);
-const datasetInflight = new Map<string, InflightSizeEntry<DatasetSizeInfo>>();
-
-export function fetchDatasetSize(
-  repoId: string,
-  signal?: AbortSignal,
-): Promise<DatasetSizeInfo | null>;
-export function fetchDatasetSize(
-  repoId: string,
-  token?: string,
-  signal?: AbortSignal,
-): Promise<DatasetSizeInfo | null>;
-export function fetchDatasetSize(
-  repoId: string,
-  tokenOrSignal?: string | AbortSignal,
-  signal?: AbortSignal,
-): Promise<DatasetSizeInfo | null> {
-  if (!hasDatasetsServer()) return Promise.resolve(null);
-  const resolvedToken =
-    typeof tokenOrSignal === "string" ? tokenOrSignal : undefined;
-  const resolvedSignal =
-    signal ?? (typeof tokenOrSignal === "string" ? undefined : tokenOrSignal);
-  // Server in the key: a 404 here is cached for 24 hours.
-  const cacheKey = `${getHfDatasetsServerBase()}::${repoId}::${fingerprintToken(resolvedToken)}`;
-  return fetchCachedSize<DatasetSizeInfo>(
-    cacheKey,
-    datasetCache,
-    datasetInflight,
-    async (signal) => {
-      const res = await fetchWithTimeout(
-        `${getHfDatasetsServerBase()}/size?dataset=${encodeURIComponent(repoId)}`,
-        {
-          signal,
-          headers: resolvedToken
-            ? { Authorization: `Bearer ${resolvedToken}` }
-            : undefined,
-        },
-        FETCH_TIMEOUT_MS,
-      );
-      if (!res.ok) {
-        // datasets-server 404 often means "not processed yet".
-        return { miss: res.status === 404 ? "longlived" : "transient" };
-      }
-      const data = (await res.json()) as DatasetSizeApiResponse;
-      const ds = data.size?.dataset;
-      if (!ds) return { miss: "longlived" };
-      return {
-        value: {
-          numBytesOriginal: ds.num_bytes_original_files ?? null,
-          numBytesParquet: ds.num_bytes_parquet_files ?? null,
-          numRows: ds.num_rows ?? null,
-          numSplits: Array.isArray(data.size?.splits)
-            ? (data.size?.splits.length ?? null)
-            : null,
-        },
-      };
-    },
-    { label: "Dataset", id: repoId },
-    resolvedSignal,
-  );
 }
 
 export interface ModelSizeInfo {

@@ -419,17 +419,14 @@ test("a storage event with no drag in flight just replaces the list", () => {
   assert.deepEqual(usePinnedModelsStore.getState().pinned, ["c", "a", "b"]);
 });
 
-// Model and dataset repos share ids on the Hub, and datasets have no pin action, so no drag.
-test("the hub's pinned grid never makes a dataset row draggable", async () => {
+// Only keys actually in the pinned list get a drag handle.
+test("the hub's pinned grid drags only pinned repos", async () => {
   const lists = await readSrcAsync("features/hub/catalog/models-catalog-lists.tsx");
   assert.match(
     lists,
-    /const itemPinKey =\s*!isDataset &&\s*item\.row\.repoId &&\s*pinnedSet\.has\(pinKey\(item\.row\.repoId\)\)/,
+    /const itemPinKey =\s*item\.row\.repoId &&\s*pinnedSet\.has\(pinKey\(item\.row\.repoId\)\)/,
   );
-  assert.match(
-    MODELS_CATALOG_ROWS,
-    /pin=\{\s*isDataset \|\| !deletableRepoId\s*\?\s*undefined/,
-  );
+  assert.match(MODELS_CATALOG_ROWS, /pin=\{\{\s*pinned: rowPinned,/);
 });
 
 test("deleting a repo drops its quant pins, not just the repo's own", () => {

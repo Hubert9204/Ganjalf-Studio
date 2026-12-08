@@ -9,7 +9,7 @@ import { registerBundlerResolver } from "./helpers/kit.ts";
 registerBundlerResolver();
 
 const { fetchModelSize } = await import(
-  "../src/features/hub/lib/dataset-size.ts"
+  "../src/features/hub/lib/model-size.ts"
 );
 
 function stubSiblings(sizes: Record<string, number>, pipelineClass?: string): void {

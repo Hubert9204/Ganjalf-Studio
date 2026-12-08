@@ -1898,7 +1898,3 @@ def _named_registry(name: str) -> DownloadRegistry:
 
 def get_models_registry() -> DownloadRegistry:
     return _named_registry("models")
-
-
-def get_datasets_registry() -> DownloadRegistry:
-    return _named_registry("datasets")

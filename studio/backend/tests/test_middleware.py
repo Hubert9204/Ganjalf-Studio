@@ -355,21 +355,6 @@ class TestMaxBodyMiddleware:
         assert r.status_code == 200
         assert r.json()["total"] == 512
 
-    def test_diffusion_dataset_upload_in_body_passthrough(self, main_module):
-        # The upload route needs the exact-path passthrough with the upload cap, else near-limit
-        # batches 413; its JSON sub-routes keep the small cap.
-        from utils.upload_limits import (
-            default_request_body_limit_bytes,
-            upload_request_limit_bytes,
-        )
-
-        path = "/api/train/diffusion/dataset"
-        assert path in main_module._BODY_UPLOAD_PASSTHROUGH_EXACT_PATHS
-        assert not any(path.startswith(p) for p in main_module._BODY_UPLOAD_PASSTHROUGH_PREFIXES)
-        cap = main_module._get_upload_passthrough_request_max_bytes(path)
-        assert cap == upload_request_limit_bytes()
-        assert cap > default_request_body_limit_bytes()
-
     def test_library_uploads_are_capped_before_parsing(self, main_module):
         from utils.upload_limits import (
             LIBRARY_UPLOAD_MAX_BYTES,
@@ -424,31 +409,33 @@ class TestMaxBodyMiddleware:
                 default_request_body_limit_bytes()
             ), path
 
-    def test_diffusion_dataset_trailing_slash_gets_upload_cap(self, main_module):
+    def test_an_exact_upload_path_with_a_trailing_slash_gets_the_upload_cap(self, main_module):
         # The trailing-slash variant reaches the middleware before redirect_slashes: match it too.
         from utils.upload_limits import (
+            LIBRARY_UPLOAD_MAX_BYTES,
             default_request_body_limit_bytes,
             upload_request_limit_bytes,
         )
 
-        slashed = "/api/train/diffusion/dataset/"
+        slashed = "/api/library/uploads/"
         assert main_module._get_upload_passthrough_request_max_bytes(slashed) == (
-            upload_request_limit_bytes()
+            upload_request_limit_bytes(LIBRARY_UPLOAD_MAX_BYTES)
         )
+        # The middleware itself, on a synthetic protected route.
         app = _make_protected_app(
             128,
             main_module,
             upload_passthrough_max_bytes_getter = lambda _p: 1024,
-            upload_passthrough_exact_paths = ("/api/train/diffusion/dataset",),
+            upload_passthrough_exact_paths = ("/api/train/upload-exact",),
         )
 
-        @app.post("/api/train/diffusion/dataset")
+        @app.post("/api/train/upload-exact")
         async def upload(request: Request):
             body = await request.body()
             return {"total": len(body)}
 
         c = TestClient(app)
-        for path in ("/api/train/diffusion/dataset", "/api/train/diffusion/dataset/"):
+        for path in ("/api/train/upload-exact", "/api/train/upload-exact/"):
             r = c.post(
                 path,
                 content = b"x" * 512,
@@ -457,15 +444,13 @@ class TestMaxBodyMiddleware:
             assert r.status_code == 200, path
             assert r.json()["total"] == 512, path
         r = c.post(
-            "/api/train/diffusion/dataset/import-example/",
+            "/api/train/upload-exact/sub-route/",
             content = b"x" * 512,
             headers = {"content-type": "application/octet-stream"},
         )
         assert r.status_code == 413
         assert (
-            main_module._get_upload_passthrough_request_max_bytes(
-                "/api/train/diffusion/dataset/import-example/"
-            )
+            main_module._get_upload_passthrough_request_max_bytes("/api/library/uploads/some-id/")
             == default_request_body_limit_bytes()
         )
 

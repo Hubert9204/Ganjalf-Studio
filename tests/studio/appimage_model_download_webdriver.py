@@ -294,7 +294,7 @@ def _write_backend_fixture(home: Path, request_log: Path) -> None:
                         return self.send_json({{"cached": []}})
                     if path == "/api/hub/hidden-models":
                         return self.send_json({{"patterns": []}})
-                    if path in ("/api/hub/active-downloads", "/api/hub/datasets/active-downloads"):
+                    if path == "/api/hub/active-downloads":
                         return self.send_json({{"downloads": []}})
                     if path in ("/api/hub/gguf-variants", "/api/models/gguf-variants"):
                         return self.send_json({{

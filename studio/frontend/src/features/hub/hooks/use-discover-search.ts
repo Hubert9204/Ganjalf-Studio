@@ -17,17 +17,11 @@ import {
   type HfSortDirection,
   type HfSortKey,
   type HfTaskFilter,
-  hubListingSort,
   useHubModelSearch,
 } from "./use-hub-model-search";
-import {
-  type HfDatasetResult,
-  useHubDatasetSearch,
-} from "./use-hub-dataset-search";
 
 export interface DiscoverSearch {
   results: HfModelResult[];
-  datasetResults: HfDatasetResult[];
   scannedCount: number;
   isLoading: boolean;
   isLoadingMore: boolean;
@@ -99,7 +93,6 @@ export function useDiscoverSearch({
   debouncedQuery,
   accessToken,
   isDiscoverTab,
-  isDatasetMode,
   sortBy,
   direction,
   channel,
@@ -111,7 +104,6 @@ export function useDiscoverSearch({
   debouncedQuery: string;
   accessToken: string | undefined;
   isDiscoverTab: boolean;
-  isDatasetMode: boolean;
   sortBy: HfSortKey;
   direction: HfSortDirection;
   channel: HfModelSearchChannel | null;
@@ -134,39 +126,24 @@ export function useDiscoverSearch({
     sortDirection: direction,
     pinUnslothFirst: true,
     ownerScope,
-    enabled: canProbe && isDiscoverTab && !isDatasetMode,
+    enabled: canProbe && isDiscoverTab,
     keepUnsupportedTags: true,
     keepResult,
     channel,
     filters,
     task,
   });
-  const datasetSearch = useHubDatasetSearch(debouncedQuery, {
-    accessToken,
-    // Not folded into `enabled`, which returns [] when false and would blank rendered rows.
-    enabled: isDiscoverTab && isDatasetMode,
-    paused: !canProbe,
-    sortBy: hubListingSort(sortBy),
-    sortDirection: direction,
-  });
-
-  const results = isDatasetMode ? [] : modelSearch.results;
-  const isLoading = isDatasetMode ? datasetSearch.isLoading : modelSearch.isLoading;
-  const isLoadingMore = isDatasetMode
-    ? datasetSearch.isLoadingMore
-    : modelSearch.isLoadingMore;
-  const hasMore = isDatasetMode ? datasetSearch.hasMore : modelSearch.hasMore;
-  const scannedCount = isDatasetMode
-    ? datasetSearch.scannedCount
-    : modelSearch.scannedCount;
-  const rawFetchMore = isDatasetMode
-    ? datasetSearch.fetchMore
-    : modelSearch.fetchMore;
-  const rawSearchError = isDatasetMode ? datasetSearch.error : modelSearch.error;
-  const retrySearch = isDatasetMode ? datasetSearch.retry : modelSearch.retry;
-  const needsRestart = isDatasetMode
-    ? datasetSearch.needsRestart
-    : modelSearch.needsRestart;
+  const {
+    results,
+    isLoading,
+    isLoadingMore,
+    hasMore,
+    scannedCount,
+    fetchMore: rawFetchMore,
+    error: rawSearchError,
+    retry: retrySearch,
+    needsRestart,
+  } = modelSearch;
   const searchError = isDiscoverTab ? rawSearchError : null;
   // A 401 is not a network failure. Memoised: the toast effect depends on it.
   const searchFailure = useMemo(
@@ -245,7 +222,6 @@ export function useDiscoverSearch({
 
   return {
     results,
-    datasetResults: datasetSearch.results,
     scannedCount,
     isLoading,
     isLoadingMore,

@@ -229,7 +229,6 @@ test("Hub selections preserve download completeness and continuation state", () 
     selectedCachedRow: null,
     selectedLocalRow: null,
     selectedHfResult: null,
-    isDatasetMode: false,
   } satisfies Parameters<typeof useSelectedModelView>[0];
 
   const cases: Array<{
@@ -351,7 +350,7 @@ test("Hub selections preserve download completeness and continuation state", () 
   }
 
   const inspector = read("../src/features/hub/catalog/model-inspector.tsx");
-  assert.equal(inspector.split("{...downloadState}").length - 1, 2);
+  assert.equal(inspector.split("{...downloadState}").length - 1, 1);
 });
 
 test("listing a partial never makes it auto-loadable", () => {

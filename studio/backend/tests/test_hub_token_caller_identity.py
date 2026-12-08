@@ -24,10 +24,7 @@ import utils.models.model_config as model_config_module
 from auth.authentication import authenticated_via_api_key, get_current_subject
 from core.inference import diffusion_compat
 from hub.dependencies import get_request_hf_token
-from hub.schemas.datasets import CheckFormatRequest
-from hub.services.datasets import formatting
 from hub.services.models import gguf_variants
-from hub.utils import dataset_cache, hf_tokens
 from hub.utils.gguf import GgufVariantInfo
 from picker import service as picker_service
 from hub.utils.hf_tokens import (
@@ -45,6 +42,7 @@ from routes import settings as settings_routes
 from utils import transformers_version
 from utils.models.model_config import _token_fingerprint as capability_fingerprint
 from utils.transformers_version import _token_cache_key
+from hub.utils import hf_tokens
 
 try:
     from .inference_source import inference_source
@@ -851,45 +849,6 @@ def test_the_stt_sidecars_pass_the_sentinel_through_unchanged():
         ), f"{name} launders the sentinel into ambient access before the worker"
 
 
-def test_an_anonymous_caller_does_not_get_the_unauthenticated_preview_cache(monkeypatch):
-    """The disk fast path returns real rows without asking the Hub anything."""
-    called = {"cache": 0, "processed": 0}
-    monkeypatch.setattr(
-        formatting,
-        "_load_cached_hf_preview_slice",
-        lambda *_a, **_k: called.__setitem__("cache", called["cache"] + 1) or "ROWS",
-    )
-    # Loads with local_files_only=True and drops the sentinel, so it never authorizes.
-    monkeypatch.setattr(
-        formatting,
-        "_load_processed_hf_preview_slice",
-        lambda *_a, **_k: (
-            called.__setitem__("processed", called["processed"] + 1) or "PROCESSED_ROWS"
-        ),
-    )
-    request = SimpleNamespace(
-        dataset_name = "org/private", local_path = None, subset = None, train_split = "train"
-    )
-
-    assert formatting._load_any_cached_hf_preview_slice(request, 5, None) == "ROWS"
-    assert called["cache"] == 1
-
-    assert formatting._load_any_cached_hf_preview_slice(request, 5, False) is None
-    probes = _counting_probe(monkeypatch, False)
-    assert formatting._load_any_cached_hf_preview_slice(request, 5, "hf_dummy") is None
-    assert called["processed"] == 0, "the raw slice answered; the processed cache is extra reach"
-
-    # Reading our own disk is not the leak, returning it is; a cache miss never reaches the probe.
-    called["cache"] = 0
-    monkeypatch.setattr(formatting, "_load_cached_hf_preview_slice", lambda *_a, **_k: None)
-    monkeypatch.setattr(formatting, "_load_processed_hf_preview_slice", lambda *_a, **_k: None)
-    # The verdict above is memoized for 60s, which would hide the round trip this asserts.
-    hf_tokens.reset_repo_access_cache()
-    probes["n"] = 0
-    assert formatting._load_any_cached_hf_preview_slice(request, 5, "hf_dummy") is None
-    assert probes["n"] == 0, "a cache miss still put the caller's token on the wire"
-
-
 def test_an_anonymous_caller_does_not_read_a_cached_chat_template(monkeypatch):
     """The snapshot walk runs for everyone, but only an authorized caller gets the raw template back."""
     monkeypatch.setattr(
@@ -1323,14 +1282,13 @@ def test_the_offline_anonymous_rule_is_stated_once(hf_token, offline, denied, mo
 
 
 def test_every_offline_reachable_route_refuses_before_it_reads(monkeypatch):
-    """The three routes that reach disk offline all consult a shared rule rather than
-    open-coding one, which is how the per-site version drifted six times before."""
+    """The routes that reach disk offline all consult a shared rule rather than open-coding
+    one, which is how the per-site version drifted six times before."""
 
-    shared_rules = ("anonymous_and_offline", "refuse_unauthorized_dataset_preview")
+    shared_rules = ("anonymous_and_offline",)
     for owner, name in (
         (models_routes.get_model_config, "/config"),
         (models_routes._scan_model_remote_code_sync, "scan-remote-code"),
-        (formatting.load_preview_slice, "check-format"),
     ):
         source = inspect.getsource(owner)
         assert any(
@@ -1391,38 +1349,6 @@ def test_a_ui_sessions_marker_survives_the_route_level_token_normalizer():
     )
     assert models_routes._normalize_hf_token("   ") is None
     assert models_routes._normalize_hf_token(False) is None
-
-
-@pytest.mark.parametrize(
-    "via_api_key, gated",
-    [(True, True), (False, False)],
-    ids = ["api-key-denied", "ui-session-served"],
-)
-def test_the_format_check_gates_the_streaming_tiers_by_caller(monkeypatch, via_api_key, gated):
-    """Offline, load_dataset serves streaming from its own cache without the token; the gate precedes it."""
-    probes = _counting_probe(monkeypatch, False)
-    monkeypatch.setattr(dataset_cache, "dataset_cache_can_answer", lambda *_a, **_k: True)
-
-    loads = {"n": 0}
-
-    def _loader(*_a, **_k):
-        loads["n"] += 1
-        raise RuntimeError("reached the loader, which is all this leg asserts")
-
-    monkeypatch.setattr("datasets.load_dataset", _loader)
-
-    token = hf_token_arg("hf_saved", allow_ambient_token = not via_api_key)
-    request = CheckFormatRequest(dataset_name = "acme/private-secrets")
-
-    with pytest.raises(Exception) as excinfo:
-        formatting.check_format_response(request, token)
-
-    if gated:
-        assert isinstance(excinfo.value, HTTPException) and excinfo.value.status_code == 404
-        assert loads["n"] == 0, "load_dataset ran for an unauthorized caller"
-    else:
-        assert loads["n"] > 0, "an ordinary UI session was denied its own dataset"
-        assert probes["n"] == 0, "the UI session paid a round trip for its own token"
 
 
 @pytest.mark.parametrize(
@@ -1598,59 +1524,6 @@ def test_an_offline_request_is_fail_closed_but_keeps_a_paid_for_answer(monkeypat
     assert probes["n"] == 1
 
 
-def test_an_uncached_dataset_is_not_denied_for_an_unavailable_probe(monkeypatch):
-    """Only deny where a cache read could be served; uncached datasets stay open if the probe fails."""
-    _counting_probe(monkeypatch, False)
-    monkeypatch.setattr(dataset_cache, "dataset_cache_can_answer", lambda *_a, **_k: False)
-
-    reached = {"n": 0}
-
-    def _reached(*_a, **_k):
-        reached["n"] += 1
-        raise RuntimeError("reached the loader, which is all this asserts")
-
-    monkeypatch.setattr("datasets.load_dataset", _reached)
-
-    api_key = hf_token_arg("hf_explicit", allow_ambient_token = False)
-    with pytest.raises(Exception):
-        formatting.check_format_response(
-            CheckFormatRequest(dataset_name = "acme/not-cached"), api_key
-        )
-    assert reached["n"] > 0, "an uncached dataset was refused for nothing"
-
-    monkeypatch.setattr(dataset_cache, "dataset_cache_can_answer", lambda *_a, **_k: True)
-    reached["n"] = 0
-    with pytest.raises(HTTPException) as excinfo:
-        formatting.check_format_response(
-            CheckFormatRequest(dataset_name = "acme/cached-private"), api_key
-        )
-    assert excinfo.value.status_code == 404
-    assert reached["n"] == 0
-
-
-def test_the_dataset_cache_predicate_counts_both_caches(monkeypatch):
-    """`datasets` answers a streaming load from its own PREPARED cache, which is where the
-    measured leak was; the hub snapshot backs the file-level readers. Either can answer."""
-    from hub.utils import dataset_cache as dc
-
-    monkeypatch.setattr(dc, "latest_processed_dataset_cache_path", lambda *_a, **_k: None)
-    monkeypatch.setattr(dc, "latest_cached_dataset_snapshot", lambda *_a, **_k: None)
-    assert dc.dataset_cache_can_answer("acme/ds") is False
-
-    monkeypatch.setattr(dc, "latest_processed_dataset_cache_path", lambda *_a, **_k: Path("/x"))
-    assert dc.dataset_cache_can_answer("acme/ds") is True
-
-    monkeypatch.setattr(dc, "latest_processed_dataset_cache_path", lambda *_a, **_k: None)
-    monkeypatch.setattr(dc, "latest_cached_dataset_snapshot", lambda *_a, **_k: Path("/y"))
-    assert dc.dataset_cache_can_answer("acme/ds") is True
-
-    def _boom(*_a, **_k):
-        raise OSError("cache unreadable")
-
-    monkeypatch.setattr(dc, "latest_processed_dataset_cache_path", _boom)
-    assert dc.dataset_cache_can_answer("acme/ds") is True, "a failed check must not open the gate"
-
-
 def test_a_redirected_probe_does_not_authorize_the_repo_it_left(monkeypatch):
     """get_session builds httpx.Client(follow_redirects=True), so the 3xx check never sees
     the hop: a redirect to a login page returns a 200 that approved somewhere else."""
@@ -1665,51 +1538,6 @@ def test_a_redirected_probe_does_not_authorize_the_repo_it_left(monkeypatch):
     )
 
     assert cache_reads_authorized("hf_dummy", repo_id = "org/repo") is False
-
-
-def test_a_cache_only_caller_is_never_put_on_the_wire(monkeypatch):
-    """`local_files_only` and `prefer_local_cache` are promises, not hints. Both gates read
-    only the process env, so on a host with no offline variables they probed anyway: one Hub
-    round trip per cached repo in the /loras scan, for an answer neither branch would use."""
-    probes = _counting_probe(monkeypatch, True, offline = False)
-
-    assert (
-        model_config_module._offline_cache_read_refused("hf_dummy", "acme/m", "acme/m", True)
-        is True
-    )
-
-    monkeypatch.setattr(dataset_cache, "dataset_cache_can_answer", lambda *_a, **_k: True)
-    with pytest.raises(HTTPException) as excinfo:
-        formatting.check_format_response(
-            CheckFormatRequest(dataset_name = "acme/ds", prefer_local_cache = True), "hf_dummy"
-        )
-    assert excinfo.value.status_code == 404
-    assert probes["n"] == 0
-
-
-@pytest.mark.parametrize("public, refused", [(True, False), (False, True)])
-def test_an_anonymous_caller_keeps_a_public_cached_dataset_and_loses_a_private_one(
-    monkeypatch, public, refused
-):
-    """An unreachable Hub is not declared absent, so ask whether the repo is public at all."""
-    # Asking /api/models/<dataset id>/auth-check 404s, which would read as private.
-    monkeypatch.setattr(
-        hf_tokens,
-        "_probe_repo_access",
-        lambda _repo, _token, repo_type, **_k: public and repo_type == "dataset",
-    )
-    _hub_reachable(monkeypatch)
-    monkeypatch.setattr(dataset_cache, "dataset_cache_can_answer", lambda *_a, **_k: True)
-
-    def _preview():
-        dataset_cache.refuse_unauthorized_dataset_preview(False, "acme/ds")
-
-    if refused:
-        with pytest.raises(HTTPException) as excinfo:
-            _preview()
-        assert excinfo.value.status_code == 404
-    else:
-        _preview()
 
 
 def test_the_public_probe_does_not_borrow_the_operators_login(monkeypatch):
@@ -1954,19 +1782,6 @@ def test_the_config_memo_is_rechecked_before_it_is_served(monkeypatch):
     assert (
         transformers_version._load_config_json("acme/private", "hf_dummy") is None
     ), "revoked token kept the memo"
-
-
-def test_the_inner_preview_gate_does_not_veto_the_outer_one(monkeypatch):
-    """The inner preview gate lacked the public check, so a prefer-local request missed a public dataset."""
-    monkeypatch.setattr(hf_tokens, "_probe_repo_access", lambda *_a, **_k: True)
-    _hub_reachable(monkeypatch)
-    monkeypatch.setattr(formatting, "_load_cached_hf_preview_slice", lambda *_a, **_k: ("ROWS", 3))
-
-    served = formatting._load_any_cached_hf_preview_slice(
-        SimpleNamespace(dataset_name = "acme/public"), 5, False
-    )
-
-    assert served == ("ROWS", 3), "a public cached preview was withheld from the sentinel"
 
 
 def test_the_gguf_partial_state_is_withheld_with_the_rest(monkeypatch, tmp_path):

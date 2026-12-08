@@ -18,7 +18,7 @@ SNAPSHOT_IGNORE_PATTERNS: tuple[str, ...] = (
     "*.bin.index.json.bak",
 )
 CONSOLIDATED_PATTERN = "consolidated*"
-# No q<N>: GGUF quant names (Q4_K_M) must never match. [0-9], not \d: mirrored in dataset-size.ts.
+# No q<N>: GGUF quant names (Q4_K_M) must never match. [0-9], not \d: mirrored in model-size.ts.
 PRECISION_FOLDER_SOURCE = (
     "(?:mlx[-_]?)?(?:[0-9]{1,2}[-_]?bits?(?:[-_][a-z0-9]+)*"
     "|bf16|fp16|f16|fp32|f32|fp8|mxfp4|nvfp4)"
@@ -51,7 +51,7 @@ def _variant_shard_re(variant: str) -> "re.Pattern[str]":
 _BIN_INDEX_RE = re.compile(
     r"pytorch_model(?:\.(?P<pre>[A-Za-z0-9_]+))?\.bin\.index(?:\.(?P<post>[A-Za-z0-9_]+))?\.json"
 )
-# [0-9], not \d: must match the JS mirror in features/hub/lib/dataset-size.ts.
+# [0-9], not \d: must match the JS mirror in features/hub/lib/model-size.ts.
 SHARDED_SAFETENSORS_RE = re.compile(r"model[-_][0-9]+-of-[0-9]+\.safetensors")
 SAFETENSORS_INDEX = "model.safetensors.index.json"
 SNAPSHOT_WEIGHT_EXTENSIONS = (

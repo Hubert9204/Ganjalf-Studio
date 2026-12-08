@@ -69,7 +69,6 @@ export function DeepLinkHandler({
         to: "/hub",
         search: {
           tab: "discover",
-          kind: "models",
           model: intent.model,
           file: intent.file,
 

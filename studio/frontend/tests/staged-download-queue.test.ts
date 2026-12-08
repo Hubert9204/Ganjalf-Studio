@@ -40,12 +40,11 @@ test("image/video and audio stages stay visible while only the active transfer i
   assert.equal(queuedStagedEntries(queues, {}).length, 3);
 });
 
-test("another file set, scope, or dataset transfer cannot hide a pending model stage", () => {
+test("another file set or scope cannot hide a pending model stage", () => {
   const queues = { image: { scopeId: "diffusion", entries: [encoder] } };
   for (const other of [
     { ...job, variant: "@hub-assets" },
     { ...job, scopedFiles: ["other.safetensors"] },
-    { ...job, kind: "dataset" as const },
   ]) {
     assert.equal(queuedStagedEntries(queues, { other }).length, 1);
   }

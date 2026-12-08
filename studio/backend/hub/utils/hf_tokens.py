@@ -687,9 +687,9 @@ def _denial_can_be_overturned(repo_id: str, repo_type: str, token: Optional[str]
 
 
 def _repo_present_on_disk(repo_id: str, repo_type: str) -> bool:
-    """Not memoized: a completing download must take effect at once. A dataset also counts when
-    only the ``datasets`` PREPARED cache holds it. Asked only after a readable listing FOUND a
-    cache dir, since ``repo_cache_has_usable_snapshot`` answers True for an unenumerable root."""
+    """Not memoized: a completing download must take effect at once. Asked only after a readable
+    listing FOUND a cache dir, since ``repo_cache_has_usable_snapshot`` answers True for an
+    unenumerable root."""
     try:
         from hub.utils.hf_cache_state import (
             iter_repo_cache_dirs,
@@ -707,15 +707,7 @@ def _repo_present_on_disk(repo_id: str, repo_type: str) -> bool:
         logging.getLogger(__name__).debug(
             "Could not check the local cache for '%s'", repo_id, exc_info = True
         )
-        if repo_type != "dataset":
-            return False
-    if repo_type != "dataset":
-        return False
-    try:
-        from hub.utils.dataset_cache import latest_processed_dataset_cache_path
-        return latest_processed_dataset_cache_path(repo_id) is not None
-    except Exception:
-        return False
+    return False
 
 
 def _hub_offline() -> bool:

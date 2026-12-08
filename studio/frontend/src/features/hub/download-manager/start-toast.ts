@@ -5,8 +5,6 @@
 
 import { toast } from "@/lib/toast";
 
-import { DOWNLOAD_KIND, type DownloadKind } from "./constants";
-
 import type { CallerToast } from "./download-manager-types";
 import {
   XET_NOTICE_DESCRIPTION_CLASS,
@@ -17,19 +15,9 @@ export function startToastId(jobKey: string): string {
   return `download-start:${jobKey}`;
 }
 
-// Kind-scoped so a Chat model pick cannot erase an unrelated dataset notice on /hub.
-const liveStartToasts = new Map<
-  string,
-  { route: string; kind: DownloadKind }
->();
+const liveStartToasts = new Map<string, { route: string }>();
 
 let modelSelectionEpoch = 0;
-
-function downloadKindOfJobKey(jobKey: string): DownloadKind {
-  return jobKey.startsWith(`${DOWNLOAD_KIND.DATASET}:`)
-    ? DOWNLOAD_KIND.DATASET
-    : DOWNLOAD_KIND.MODEL;
-}
 
 /** Captured at start, since the preflight round trips can outlive the route. */
 export function currentRoute(): string {
@@ -46,16 +34,14 @@ export function showStartToast(
   originRoute: string = currentRoute(),
   originSelectionEpoch: number = currentStartToastSelectionEpoch(),
 ): void {
-  const kind = downloadKindOfJobKey(jobKey);
-  // Raised late: the sweep already ran. Dataset notices ignore Chat's selection epoch.
+  // Raised late: the sweep already ran.
   if (
     originRoute !== currentRoute() ||
-    (kind === DOWNLOAD_KIND.MODEL &&
-      originSelectionEpoch !== currentStartToastSelectionEpoch())
+    originSelectionEpoch !== currentStartToastSelectionEpoch()
   ) {
     return;
   }
-  liveStartToasts.set(startToastId(jobKey), { route: originRoute, kind });
+  liveStartToasts.set(startToastId(jobKey), { route: originRoute });
   toast.info(message.title, {
     id: startToastId(jobKey),
     description: message.description,
@@ -101,8 +87,7 @@ export function dismissStartToasts(): void {
 
 export function dismissStartToastsForModelSelection(): void {
   modelSelectionEpoch += 1;
-  for (const [id, context] of liveStartToasts) {
-    if (context.kind !== DOWNLOAD_KIND.MODEL) continue;
+  for (const id of liveStartToasts.keys()) {
     liveStartToasts.delete(id);
     toast.dismiss(id);
   }

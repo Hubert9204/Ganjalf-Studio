@@ -38,7 +38,7 @@ test("a single format filter admits one dot color, so the dot says nothing", () 
 test("format dots show only under the mixed filters, All formats and Recommended", () => {
   assert.match(
     HUB_PAGE,
-    /showFormatDots:\s*isDatasetMode \|\|\s*deferredFormatFilter === "all" \|\|\s*deferredFormatFilter === "recommended",/,
+    /showFormatDots:\s*deferredFormatFilter === "all" \|\|\s*deferredFormatFilter === "recommended",/,
   );
   assert.ok(CATALOG.includes("showFormatDots={showFormatDots}"));
   assert.equal(LISTS.match(/showFormatDot=\{showFormatDots\}/g)?.length, 3);
@@ -46,7 +46,7 @@ test("format dots show only under the mixed filters, All formats and Recommended
 
 test("every row drops its format dot when told to", () => {
   assert.equal(
-    TABLE.match(/isDataset \|\| !showFormatDot\n\s*\? null/g)?.length,
+    TABLE.match(/!showFormatDot \? null/g)?.length,
     2,
   );
   assert.ok(ROWS.includes("{showFormatDot && row.isGguf && ("));

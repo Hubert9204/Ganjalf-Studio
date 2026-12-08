@@ -112,13 +112,9 @@ export function mismatchStartAction(
 
 export const DOWNLOAD_KIND = {
   MODEL: "model",
-  DATASET: "dataset",
 } as const;
 
-export const DOWNLOAD_KINDS = [
-  DOWNLOAD_KIND.MODEL,
-  DOWNLOAD_KIND.DATASET,
-] as const;
+export const DOWNLOAD_KINDS = [DOWNLOAD_KIND.MODEL] as const;
 export type DownloadKind = (typeof DOWNLOAD_KINDS)[number];
 
 export function isDownloadKind(value: unknown): value is DownloadKind {

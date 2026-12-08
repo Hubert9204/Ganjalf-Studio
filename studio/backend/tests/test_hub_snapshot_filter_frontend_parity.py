@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
-"""Keeps dataset-size.ts in step with snapshot_filters.py, which it hand-ports; drift is silent."""
+"""Keeps model-size.ts in step with snapshot_filters.py, which it hand-ports; drift is silent."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ _DATASET_SIZE_TS = (
     / "features"
     / "hub"
     / "lib"
-    / "dataset-size.ts"
+    / "model-size.ts"
 )
 
 _TS_COUNTERPARTS = {
@@ -37,12 +37,12 @@ def _ts_source() -> str:
 
 def test_every_backend_duplicate_pattern_has_a_frontend_counterpart():
     assert set(DUPLICATE_WEIGHT_FORMAT_PATTERNS) == set(_TS_COUNTERPARTS), (
-        "DUPLICATE_WEIGHT_FORMAT_PATTERNS changed; mirror it in dataset-size.ts's "
+        "DUPLICATE_WEIGHT_FORMAT_PATTERNS changed; mirror it in model-size.ts's "
         "DUPLICATE_WEIGHT_FORMAT_RE and record the counterpart here"
     )
     src = _ts_source()
     for pattern in DUPLICATE_WEIGHT_FORMAT_PATTERNS:
-        assert _TS_COUNTERPARTS[pattern] in src, f"{pattern} has no counterpart in dataset-size.ts"
+        assert _TS_COUNTERPARTS[pattern] in src, f"{pattern} has no counterpart in model-size.ts"
     assert r"\.index\.json$" in src
 
 

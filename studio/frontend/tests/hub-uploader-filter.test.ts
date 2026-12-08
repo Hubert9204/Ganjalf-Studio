@@ -49,8 +49,7 @@ test("Reasoning draws the composer's thinking bulb", () => {
   assert.doesNotMatch(shared + popover, /BrainIcon/);
 });
 
-test("a picked Unsloth during a search counts as a filter, and the row range resets the list", () => {
+test("a picked Unsloth during a search counts as a filter", () => {
   const page = readSrc("features/hub/hub-page.tsx");
   assert.match(page, /\(isModelDiscover &&\s*uploaderPick !== null &&\s*ownerScope === "unsloth" &&\s*debouncedQuery\.trim\(\) !== ""\)/);
-  assert.match(page, /const filterResetSignature = useMemo\([\s\S]{0,400}minRows,\s*maxRows,/);
 });

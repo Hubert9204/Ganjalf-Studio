@@ -242,37 +242,6 @@ def test_owner_start_while_the_last_managed_account_is_deactivated_keeps_its_own
     assert exc.value.status_code == 404
 
 
-def test_reactivation_clears_the_retirement_left_by_a_failed_delete(monkeypatch):
-    from core import research_runs
-    from core.export.orchestrator import ExportOrchestrator
-    from core.rag import folder_sync, ingestion
-    from hub.services.datasets import downloads
-
-    def fail():
-        raise RuntimeError("a worker is still alive")
-
-    broken = ExportOrchestrator()
-    broken._result_account = ALICE
-    monkeypatch.setattr(broken, "_account_cancel", fail)
-    monkeypatch.setattr(jobs, "_services", [broken])
-    monkeypatch.setattr(downloads, "retire_account_downloads", lambda: None)
-    monkeypatch.setattr(ingestion, "retire_account_ingestions", lambda: None)
-    monkeypatch.setattr(folder_sync, "retire_account_sync", lambda: None)
-    monkeypatch.setattr(research_runs, "retire_account_research", lambda account: None)
-    monkeypatch.setattr(policy, "installation_has_managed_accounts", lambda: True)
-    with pytest.raises(RuntimeError):
-        jobs.retire_account_jobs(ALICE)
-
-    service = _OwnedJobService()
-    with pytest.raises(HTTPException) as exc:
-        run_as(ALICE, service.start)
-    assert exc.value.status_code == 403
-
-    jobs.restore_account_jobs(ALICE.account_id)
-    assert run_as(ALICE, jobs.account_is_retired) is False
-    assert run_as(ALICE, service.start) == "started"
-
-
 def test_an_install_that_never_had_a_managed_account_does_no_job_bookkeeping(monkeypatch):
     monkeypatch.setattr(policy, "installation_is_multi_user", lambda: False)
     monkeypatch.setattr(policy, "installation_has_managed_accounts", lambda: False)
@@ -484,26 +453,6 @@ def test_actual_training_s3_config_key_refuses_ambient_role():
         run_as(ALICE, jobs.validate_job_paths, {"s3_config": {"use_iam_role": True}})
 
 
-def test_dataset_download_registries_do_not_share_jobs(monkeypatch):
-    from hub.services.datasets import downloads
-
-    monkeypatch.setattr(downloads, "_account_registries", {})
-    alice = run_as(ALICE, downloads._account_registry)
-    bob = run_as(BOB, downloads._account_registry)
-    alice.claim("org/dataset", "http", repo_type = "dataset", repo_id = "org/dataset")
-    assert len(alice.active_job_refs()) == 1
-    assert bob.active_job_refs() == []
-    assert downloads._registry.active_job_refs("org/dataset") == []
-    assert run_as(OWNER, downloads._account_registry) is downloads._registry
-
-
-def test_managed_account_cannot_delete_shared_dataset_cache():
-    from hub.services.datasets.cache_inventory import delete_cached_dataset_response
-    with pytest.raises(HTTPException) as exc:
-        asyncio.run(arun_as(ALICE, delete_cached_dataset_response("org/dataset")))
-    assert exc.value.status_code == 403
-
-
 def test_research_claim_uses_the_database_of_each_account(monkeypatch):
     from core import research_runs
 
@@ -640,38 +589,6 @@ def test_only_server_resolved_resource_pins_can_use_shared_hub_cache(monkeypatch
         )
 
 
-def test_retirement_attempts_every_service_when_one_cancel_fails(monkeypatch):
-    from core.rag import folder_sync, ingestion
-    from core import research_runs
-    from hub.services.datasets import downloads
-    from core.export.orchestrator import ExportOrchestrator
-
-    broken = ExportOrchestrator()
-    healthy = ExportOrchestrator()
-    broken._result_account = healthy._result_account = ALICE
-    cancelled = []
-
-    def fail():
-        raise RuntimeError("cancel failed")
-
-    monkeypatch.setattr(broken, "_account_cancel", fail)
-    monkeypatch.setattr(healthy, "_account_cancel", lambda: cancelled.append("healthy"))
-    monkeypatch.setattr(jobs, "_services", [broken, healthy])
-    monkeypatch.setattr(folder_sync, "retire_account_sync", lambda: cancelled.append("folders"))
-    monkeypatch.setattr(
-        ingestion, "retire_account_ingestions", lambda: cancelled.append("ingestion")
-    )
-    monkeypatch.setattr(
-        research_runs, "retire_account_research", lambda account: cancelled.append("research")
-    )
-    monkeypatch.setattr(
-        downloads, "retire_account_downloads", lambda: cancelled.append("downloads")
-    )
-    with pytest.raises(RuntimeError, match = "keep its directories"):
-        jobs.retire_account_jobs(ALICE)
-    assert cancelled == ["healthy", "downloads", "ingestion", "folders", "research"]
-
-
 def test_unstructured_recipe_path_lists_are_contained():
     with pytest.raises(HTTPException):
         run_as(
@@ -768,156 +685,6 @@ def test_startup_settles_the_runs_of_every_account():
     assert "startup_reconciliation_accounts" in source
 
 
-def test_a_managed_download_blocks_the_shared_dataset_delete(monkeypatch):
-    from hub.services.datasets import downloads
-    from hub.services.datasets.cache_inventory import delete_cached_dataset_response
-
-    from hub.services.datasets import cache_inventory
-
-    monkeypatch.setattr(downloads, "_account_registries", {})
-    monkeypatch.setattr(downloads, "_deleting", set(), raising = False)
-    deleted = []
-    monkeypatch.setattr(
-        cache_inventory,
-        "_delete_cached_dataset_blocking",
-        lambda *args, **kwargs: deleted.append(args) or {"deleted": True},
-    )
-    alice = run_as(ALICE, downloads._account_registry)
-    alice.claim("org/dataset", "http", repo_type = "dataset", repo_id = "org/dataset")
-    with pytest.raises(HTTPException) as exc:
-        asyncio.run(delete_cached_dataset_response("org/dataset"))
-    assert exc.value.status_code == 400
-    assert "Cancel the active download" in exc.value.detail
-    assert deleted == []
-
-
-def test_an_account_registry_opened_during_a_delete_cannot_claim(monkeypatch):
-    from hub.services.datasets import downloads
-
-    monkeypatch.setattr(downloads, "_account_registries", {})
-    monkeypatch.setattr(downloads, "_deleting", set(), raising = False)
-    assert downloads.begin_delete("org/dataset")
-    bob = run_as(BOB, downloads._account_registry)
-    claimed, state = bob.claim("org/dataset", "http", repo_type = "dataset", repo_id = "org/dataset")
-    assert not claimed and state == "deleting"
-    downloads.end_delete("org/dataset")
-    assert run_as(BOB, downloads._account_registry).claim(
-        "org/dataset", "http", repo_type = "dataset", repo_id = "org/dataset"
-    )[0]
-
-
-def test_dataset_download_progress_refuses_another_accounts_private_repo(monkeypatch):
-    from hub.services.datasets import downloads
-    from hub.services.models import account_access
-
-    monkeypatch.setattr(downloads, "_account_registries", {})
-    monkeypatch.setattr(account_access, "repo_is_public", lambda *a, **k: False)
-    monkeypatch.setattr(
-        account_access,
-        "model_grants",
-        lambda: {"dataset:org/private-set"} if current_account() == ALICE else set(),
-    )
-    scanned = []
-
-    async def progress(**kwargs):
-        scanned.append(kwargs["repo_id"])
-        return {"downloaded_bytes": 41, "cache_path": "/shared/hub/datasets--org--private-set"}
-
-    monkeypatch.setattr(downloads.snapshot_progress, "snapshot_progress_response", progress)
-    read = downloads.get_dataset_download_progress_response("org/private-set")
-    assert asyncio.run(arun_as(ALICE, read))["downloaded_bytes"] == 41
-    with pytest.raises(HTTPException) as exc:
-        asyncio.run(
-            arun_as(BOB, downloads.get_dataset_download_progress_response("org/private-set"))
-        )
-    assert exc.value.status_code == 404
-    assert scanned == ["org/private-set"]
-
-
-def test_a_second_account_cannot_start_the_same_dataset_download(monkeypatch):
-    from hub.services.datasets import downloads
-
-    monkeypatch.setattr(downloads, "_account_registries", {})
-    monkeypatch.setattr(downloads, "_deleting", set(), raising = False)
-    monkeypatch.setattr(downloads, "resolve_cached_repo_id_case", lambda repo_id, **_k: repo_id)
-    monkeypatch.setattr(
-        downloads.download_registry, "download_transport_unavailable_reason", lambda _t, **_kw: None
-    )
-    monkeypatch.setattr(downloads.download_manifest, "clear_cancel_marker", lambda *a, **k: None)
-    monkeypatch.setattr(downloads.account_access, "authorize_download", lambda *a, **k: None)
-    launched = []
-    monkeypatch.setattr(
-        downloads.download_lifecycle,
-        "launch_worker",
-        lambda registry, key, **kwargs: launched.append(key) or "running",
-    )
-
-    def start(account):
-        request = SimpleNamespace(repo_id = "Org/Data", use_xet = False, transport_mode = "http")
-        return asyncio.run(arun_as(account, downloads.download_dataset_response(request)))
-
-    assert start(ALICE)["accepted"]
-    bob = start(BOB)
-    assert not bob["accepted"] and not bob["attached"]
-    assert launched == ["org/data"]
-
-
-def test_dataset_download_request_authorizes_before_reporting_a_foreign_job(monkeypatch):
-    from hub.services.datasets import downloads
-    from hub.services.models import account_access
-
-    monkeypatch.setattr(downloads, "_account_registries", {})
-    monkeypatch.setattr(downloads, "_deleting", set(), raising = False)
-    monkeypatch.setattr(downloads, "resolve_cached_repo_id_case", lambda repo_id, **_k: repo_id)
-    monkeypatch.setattr(
-        downloads.download_registry, "download_transport_unavailable_reason", lambda _t, **_kw: None
-    )
-    monkeypatch.setattr(downloads.download_manifest, "clear_cancel_marker", lambda *a, **k: None)
-    monkeypatch.setattr(
-        downloads.download_lifecycle, "launch_worker", lambda registry, key, **kwargs: "running"
-    )
-
-    def authorize(repo_id, repo_type, hf_token):
-        if current_account() == BOB:
-            raise HTTPException(status_code = 404, detail = "Repository not found")
-
-    monkeypatch.setattr(account_access, "authorize_download", authorize)
-
-    def start(account):
-        request = SimpleNamespace(repo_id = "org/private", use_xet = False, transport_mode = "http")
-        return asyncio.run(arun_as(account, downloads.download_dataset_response(request)))
-
-    assert start(ALICE)["accepted"]
-    with pytest.raises(HTTPException) as exc:
-        start(BOB)
-    assert exc.value.status_code == 404
-
-
-def test_dataset_transport_status_refuses_another_accounts_private_repo(monkeypatch):
-    from hub.services.datasets import downloads
-    from hub.services.models import account_access
-
-    monkeypatch.setattr(downloads, "_account_registries", {})
-    monkeypatch.setattr(account_access, "repo_is_public", lambda *a, **k: False)
-    monkeypatch.setattr(
-        account_access,
-        "model_grants",
-        lambda: {"dataset:org/private-set"} if current_account() == ALICE else set(),
-    )
-    monkeypatch.setattr(downloads, "has_active_incomplete_blobs", lambda *a: True)
-    monkeypatch.setattr(
-        downloads.download_registry, "read_active_transport_marker", lambda *a: "http"
-    )
-    monkeypatch.setattr(downloads.download_registry, "is_resumable_partial", lambda *a: True)
-    read = downloads.get_dataset_transport_status_response("org/private-set")
-    assert asyncio.run(arun_as(ALICE, read))["has_partial"]
-    with pytest.raises(HTTPException) as exc:
-        asyncio.run(
-            arun_as(BOB, downloads.get_dataset_transport_status_response("org/private-set"))
-        )
-    assert exc.value.status_code == 404
-
-
 def test_startup_reconciliation_settles_a_deactivated_accounts_interrupted_runs(
     tmp_path, monkeypatch
 ):
@@ -972,7 +739,6 @@ def test_retirement_cancels_model_downloads_and_no_late_grant_recreates_the_work
     from routes.accounts import retire_account_roots
     from core.rag import folder_sync, ingestion
     from core import research_runs
-    from hub.services.datasets import downloads as dataset_downloads
     from utils.paths import storage_roots as roots
 
     monkeypatch.setenv("UNSLOTH_STUDIO_HOME", str(tmp_path))
@@ -982,7 +748,6 @@ def test_retirement_cancels_model_downloads_and_no_late_grant_recreates_the_work
     monkeypatch.setattr(ingestion, "retire_account_ingestions", lambda: None)
     monkeypatch.setattr(folder_sync, "retire_account_sync", lambda: None)
     monkeypatch.setattr(research_runs, "retire_account_research", lambda account: None)
-    monkeypatch.setattr(dataset_downloads, "retire_account_downloads", lambda: None)
 
     repo_id = "acme/retired-model"
     registry = model_downloads._registry
@@ -1047,7 +812,6 @@ def test_deleting_an_account_cancels_its_video_render_and_keeps_its_roots(monkey
     monkeypatch.setattr(policy, "installation_has_managed_accounts", lambda: True)
     monkeypatch.setattr(jobs, "_services", weakref.WeakSet())
     for module, name in (
-        ("hub.services.datasets.downloads", "retire_account_downloads"),
         ("hub.services.models.downloads", "retire_account_downloads"),
         ("core.rag.ingestion", "retire_account_ingestions"),
         ("core.rag.folder_sync", "retire_account_sync"),
@@ -1096,70 +860,6 @@ def test_deleting_an_account_cancels_its_video_render_and_keeps_its_roots(monkey
         assert done.wait(10)
 
 
-def test_retirement_reaps_dataset_downloads_and_refuses_when_one_survives(tmp_path, monkeypatch):
-    """A dataset worker of a deleted account must be reaped, and a failed kill must block deletion."""
-    import subprocess
-    import sys
-
-    from hub.services import download_lifecycle
-    from hub.services.datasets import downloads as dataset_downloads
-    from hub.services.models import downloads as model_downloads
-    from hub.utils import download_registry
-    from core.rag import folder_sync, ingestion
-    from core import research_runs
-
-    monkeypatch.setenv("UNSLOTH_STUDIO_HOME", str(tmp_path))
-    monkeypatch.setattr(jobs, "_services", [])
-    monkeypatch.setattr(ingestion, "retire_account_ingestions", lambda: None)
-    monkeypatch.setattr(folder_sync, "retire_account_sync", lambda: None)
-    monkeypatch.setattr(research_runs, "retire_account_research", lambda account: None)
-    monkeypatch.setattr(model_downloads, "retire_account_downloads", lambda: None)
-
-    repo_id = "acme/retired-dataset"
-    registry = run_as(ALICE, dataset_downloads._account_registry)
-    key = dataset_downloads._download_job_key(repo_id)
-
-    def start_worker():
-        claimed, state = registry.claim(
-            key, download_registry.TRANSPORT_HTTP, repo_type = "dataset", repo_id = repo_id
-        )
-        assert claimed, state
-        run_as(ALICE, download_lifecycle.record_download_account, registry, key)
-        worker = subprocess.Popen(
-            [sys.executable, "-c", "import time; time.sleep(120)"], stderr = subprocess.PIPE
-        )
-        assert registry.register_process(key, worker)
-        return worker
-
-    proc = start_worker()
-    try:
-        jobs.retire_account_jobs(ALICE)
-        assert proc.poll() is not None, "the retired account's dataset worker is still running"
-    finally:
-        if proc.poll() is None:
-            proc.kill()
-        proc.wait()
-        registry.drop_process(key, proc)
-        registry.set_job(key, "idle")
-
-    # A worker that cannot be killed must fail retirement instead of leaving the token in flight.
-    jobs.restore_account_jobs(ALICE.account_id)
-    survivor = start_worker()
-    monkeypatch.setattr(
-        survivor, "kill", lambda: (_ for _ in ()).throw(PermissionError("kill denied"))
-    )
-    try:
-        with pytest.raises(jobs.AccountRetirementError):
-            jobs.retire_account_jobs(ALICE)
-        assert survivor.poll() is None
-    finally:
-        monkeypatch.undo()
-        survivor.kill()
-        survivor.wait()
-        registry.drop_process(key, survivor)
-        registry.set_job(key, "idle")
-
-
 def test_a_late_finalizer_cannot_recreate_a_deleted_accounts_workspace(monkeypatch, tmp_path):
     """cancel_all() only signals, so a finalizer still running after the rename must not mkdir the account back."""
     from core.inference import image_gallery
@@ -1174,7 +874,6 @@ def test_a_late_finalizer_cannot_recreate_a_deleted_accounts_workspace(monkeypat
     monkeypatch.setattr(policy, "installation_has_managed_accounts", lambda: True)
     monkeypatch.setattr(jobs, "_services", weakref.WeakSet())
     for module, name in (
-        ("hub.services.datasets.downloads", "retire_account_downloads"),
         ("hub.services.models.downloads", "retire_account_downloads"),
         ("core.rag.ingestion", "retire_account_ingestions"),
         ("core.rag.folder_sync", "retire_account_sync"),
@@ -1224,7 +923,6 @@ def test_retirement_reaps_stt_downloads_and_fences_a_parked_start(tmp_path, monk
 
     from core import research_runs
     from core.rag import folder_sync, ingestion
-    from hub.services.datasets import downloads as dataset_downloads
     from hub.services.models import account_access as access, downloads as model_downloads
     from routes import inference
 
@@ -1233,7 +931,6 @@ def test_retirement_reaps_stt_downloads_and_fences_a_parked_start(tmp_path, monk
     monkeypatch.setattr(ingestion, "retire_account_ingestions", lambda: None)
     monkeypatch.setattr(folder_sync, "retire_account_sync", lambda: None)
     monkeypatch.setattr(research_runs, "retire_account_research", lambda account: None)
-    monkeypatch.setattr(dataset_downloads, "retire_account_downloads", lambda: None)
     monkeypatch.setattr(model_downloads, "retire_account_downloads", lambda: None)
     monkeypatch.setattr(inference, "_stt_download_accounts", {})
     monkeypatch.setattr(inference, "_stt_download_id_accounts", {})
@@ -1355,7 +1052,6 @@ def test_a_creation_in_flight_cannot_outlive_the_rename_that_retires_the_roots(
     monkeypatch.setattr(policy, "installation_has_managed_accounts", lambda: True)
     monkeypatch.setattr(jobs, "_services", weakref.WeakSet())
     for module, name in (
-        ("hub.services.datasets.downloads", "retire_account_downloads"),
         ("hub.services.models.downloads", "retire_account_downloads"),
         ("core.rag.ingestion", "retire_account_ingestions"),
         ("core.rag.folder_sync", "retire_account_sync"),
@@ -1431,7 +1127,6 @@ def test_deleting_an_account_cancels_its_image_generation_and_keeps_its_roots(
     monkeypatch.setattr(access, "_generation_holders", {})
     monkeypatch.setattr(access, "_generation_accounts", {})
     for module, name in (
-        ("hub.services.datasets.downloads", "retire_account_downloads"),
         ("hub.services.models.downloads", "retire_account_downloads"),
         ("core.rag.ingestion", "retire_account_ingestions"),
         ("core.rag.folder_sync", "retire_account_sync"),
@@ -1498,7 +1193,6 @@ def test_retirement_leaves_another_accounts_image_generation_alone(monkeypatch, 
     monkeypatch.setattr(access, "_generation_holders", {})
     monkeypatch.setattr(access, "_generation_accounts", {})
     for module, name in (
-        ("hub.services.datasets.downloads", "retire_account_downloads"),
         ("hub.services.models.downloads", "retire_account_downloads"),
         ("core.rag.ingestion", "retire_account_ingestions"),
         ("core.rag.folder_sync", "retire_account_sync"),
@@ -1557,3 +1251,66 @@ def test_a_wildcard_seed_path_inside_the_workspace_still_works():
             jobs.validate_recipe_access,
             {"seed_config": {"source": {"path": f"{other}/*.jsonl"}}},
         )
+
+
+def test_reactivation_clears_the_retirement_left_by_a_failed_delete(monkeypatch):
+    from core import research_runs
+    from core.export.orchestrator import ExportOrchestrator
+    from core.rag import folder_sync, ingestion
+    from hub.services.models import downloads
+
+    def fail():
+        raise RuntimeError("a worker is still alive")
+
+    broken = ExportOrchestrator()
+    broken._result_account = ALICE
+    monkeypatch.setattr(broken, "_account_cancel", fail)
+    monkeypatch.setattr(jobs, "_services", [broken])
+    monkeypatch.setattr(downloads, "retire_account_downloads", lambda: None)
+    monkeypatch.setattr(ingestion, "retire_account_ingestions", lambda: None)
+    monkeypatch.setattr(folder_sync, "retire_account_sync", lambda: None)
+    monkeypatch.setattr(research_runs, "retire_account_research", lambda account: None)
+    monkeypatch.setattr(policy, "installation_has_managed_accounts", lambda: True)
+    with pytest.raises(RuntimeError):
+        jobs.retire_account_jobs(ALICE)
+
+    service = _OwnedJobService()
+    with pytest.raises(HTTPException) as exc:
+        run_as(ALICE, service.start)
+    assert exc.value.status_code == 403
+
+    jobs.restore_account_jobs(ALICE.account_id)
+    assert run_as(ALICE, jobs.account_is_retired) is False
+    assert run_as(ALICE, service.start) == "started"
+
+
+def test_retirement_attempts_every_service_when_one_cancel_fails(monkeypatch):
+    from core.rag import folder_sync, ingestion
+    from core import research_runs
+    from hub.services.models import downloads
+    from core.export.orchestrator import ExportOrchestrator
+
+    broken = ExportOrchestrator()
+    healthy = ExportOrchestrator()
+    broken._result_account = healthy._result_account = ALICE
+    cancelled = []
+
+    def fail():
+        raise RuntimeError("cancel failed")
+
+    monkeypatch.setattr(broken, "_account_cancel", fail)
+    monkeypatch.setattr(healthy, "_account_cancel", lambda: cancelled.append("healthy"))
+    monkeypatch.setattr(jobs, "_services", [broken, healthy])
+    monkeypatch.setattr(folder_sync, "retire_account_sync", lambda: cancelled.append("folders"))
+    monkeypatch.setattr(
+        ingestion, "retire_account_ingestions", lambda: cancelled.append("ingestion")
+    )
+    monkeypatch.setattr(
+        research_runs, "retire_account_research", lambda account: cancelled.append("research")
+    )
+    monkeypatch.setattr(
+        downloads, "retire_account_downloads", lambda: cancelled.append("downloads")
+    )
+    with pytest.raises(RuntimeError, match = "keep its directories"):
+        jobs.retire_account_jobs(ALICE)
+    assert cancelled == ["healthy", "downloads", "ingestion", "folders", "research"]

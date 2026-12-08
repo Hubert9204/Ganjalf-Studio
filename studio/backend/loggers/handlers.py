@@ -121,10 +121,6 @@ _QUIET_SUCCESS_PATHS = {
     "/api/hub/gguf-download-progress",
     "/api/hub/active-downloads",
     "/api/hub/transport-status",
-    "/api/hub/datasets/download-status",
-    "/api/hub/datasets/download-progress",
-    "/api/hub/datasets/active-downloads",
-    "/api/hub/datasets/transport-status",
     # Catalog reads refetched on auth change and dialog open; the UI already shows each outcome.
     "/api/providers/registry",
     "/api/providers/",

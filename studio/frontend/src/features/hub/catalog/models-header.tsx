@@ -37,7 +37,6 @@ function StatPill({
 export function ModelsHeader({
   cachedCount,
   localCount,
-  isDataset,
   gpuLabel,
   gpuSharedLabel,
   ramLabel,
@@ -46,7 +45,6 @@ export function ModelsHeader({
 }: {
   cachedCount: number;
   localCount: number;
-  isDataset: boolean;
   gpuLabel: string;
   gpuSharedLabel: string | null;
   ramLabel: string;
@@ -60,13 +58,9 @@ export function ModelsHeader({
   return (
     <header className="font-heading flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
       <PageHeading
-        title={isDataset ? "Datasets" : "Model hub"}
+        title="Model hub"
         onTitleClick={onTitleClick}
-        subtitle={
-          isDataset
-            ? "Discover and download datasets locally."
-            : "Discover and download models locally."
-        }
+        subtitle="Discover and download models locally."
       />
 
       <div
@@ -75,7 +69,7 @@ export function ModelsHeader({
       >
         <HfTokenIndicator onOpenSettings={() => openSettings("general")} />
         <TransportToggle />
-        {isDataset ? null : <DownloadLocationPicker />}
+        <DownloadLocationPicker />
         <StatPill
           icon={PackageIcon}
           label="Cache"

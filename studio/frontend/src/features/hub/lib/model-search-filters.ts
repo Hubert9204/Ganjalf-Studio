@@ -19,9 +19,6 @@ export interface ModelSearchFilters {
   maxContext?: number;
   /** Absent lists every uploader. */
   uploaders?: HubUploader[];
-  /** Dataset rows; the dataset list filters on these, the model search ignores them. */
-  minRows?: number;
-  maxRows?: number;
 }
 
 export function hasModelSearchFilters(filters: ModelSearchFilters): boolean {

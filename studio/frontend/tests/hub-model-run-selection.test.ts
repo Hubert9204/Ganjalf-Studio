@@ -61,14 +61,12 @@ function localModel(
 function eligible(
   model: SelectedModelView,
   overrides: Partial<{
-    isDataset: boolean;
     mediaRuntime: boolean;
     nonGgufRuntimeAvailable: boolean;
   }> = {},
 ): boolean {
   return isHubModelRunEligible({
     model,
-    isDataset: false,
     mediaRuntime: false,
     nonGgufRuntimeAvailable: true,
     ...overrides,
@@ -88,7 +86,6 @@ test("only complete chat-loadable models in supported formats are eligible", () 
     ),
     true,
   );
-  assert.equal(eligible(selectedModel(), { isDataset: true }), false);
   assert.equal(
     eligible(selectedModel(), { nonGgufRuntimeAvailable: false }),
     false,
@@ -127,10 +124,6 @@ test("complete Hub-backed media models are eligible for their dedicated runtime"
       nonGgufRuntimeAvailable: false,
     }),
     true,
-  );
-  assert.equal(
-    eligible(mediaModel, { mediaRuntime: true, isDataset: true }),
-    false,
   );
   assert.equal(
     eligible(selectedModel({ isDownloaded: false }), { mediaRuntime: true }),

@@ -2069,16 +2069,6 @@ export const fr = {
         loadError: "Échec du chargement des paramètres de préparation au démarrage.",
         saveError: "Échec de l'enregistrement des paramètres de préparation au démarrage.",
       },
-      helperLlm: {
-        sectionTitle: "LLM assistant",
-        preloadOnStartup: "Précharger le LLM assistant au démarrage",
-        preloadOnStartupDescription:
-          "Télécharger le modèle assistant d'AI Assist en arrière-plan au démarrage. Désactivé par défaut ; AI Assist peut toujours le récupérer à la demande.",
-        disabledByEnv:
-          "Désactivé par UNSLOTH_HELPER_MODEL_DISABLE dans l'environnement du backend.",
-        loadError: "Échec du chargement des paramètres du LLM assistant.",
-        saveError: "Échec de l'enregistrement des paramètres du LLM assistant.",
-      },
       developerMode: {
         sectionTitle: "Mode développeur",
         videoCpu: "Autoriser la génération vidéo sur CPU (expérimental)",
@@ -3747,7 +3737,6 @@ export const fr = {
         generateVideo: "Générer une vidéo",
         runRecipe: "Exécuter une Data Recipe",
         getJob: "État de la tâche",
-        datasets: "Jeux de données",
         startTraining: "Démarrer l’entraînement",
         listTrainingRuns: "Exécutions d’entraînement",
         exportModel: "Exporter le modèle",
@@ -3772,7 +3761,6 @@ export const fr = {
         generateVideo: "Générer une vidéo.",
         runRecipe: "Lancer une Data Recipe pour créer un jeu de données.",
         getJob: "Suivre une longue tâche jusqu'à la fin.",
-        datasets: "Lister et importer des jeux de données.",
         startTraining: "Lancer un fine-tuning.",
         listTrainingRuns: "Lister les entraînements et leurs résultats.",
         exportModel: "Exporter un modèle entraîné, par exemple en GGUF.",

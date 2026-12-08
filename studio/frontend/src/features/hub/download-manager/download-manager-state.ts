@@ -90,7 +90,7 @@ function presentationOfPersisted(value: Record<string, unknown>) {
 function inventoryKindOfPersisted(
   value: Record<string, unknown>,
   variant: string | null,
-): { inventoryKind?: Exclude<InventoryHint["kind"], "dataset"> } {
+): { inventoryKind?: InventoryHint["kind"] } {
   if (
     value.inventoryKind === INVENTORY_HINT_KIND.MODEL ||
     value.inventoryKind === INVENTORY_HINT_KIND.GGUF
@@ -262,11 +262,7 @@ function liveCompletedInventoryHintKeys(): Set<string> {
     if (job.state !== "complete") continue;
     keys.add(
       inventoryHintKey(
-        downloadInventoryHintKind(
-          job.kind,
-          job.variant,
-          job.inventoryKind,
-        ),
+        downloadInventoryHintKind(job.variant, job.inventoryKind),
         job.repoId,
       ),
     );
@@ -281,11 +277,7 @@ function collectCompletedInventoryHints(
     if (job.state !== "complete") return [];
     // A dictation download is not a chat model arriving.
     if (job.external) return [];
-    const kind = downloadInventoryHintKind(
-      job.kind,
-      job.variant,
-      job.inventoryKind,
-    );
+    const kind = downloadInventoryHintKind(job.variant, job.inventoryKind);
     if (
       runtimeRegistry.suppressedCompletedInventoryHints.has(
         inventoryHintKey(kind, job.repoId),
@@ -422,7 +414,7 @@ export function findActiveScopedJobForRepo(
     if (!job.variant?.startsWith("@")) continue;
     if (
       inventoryKind &&
-      downloadInventoryHintKind(job.kind, job.variant, job.inventoryKind) !==
+      downloadInventoryHintKind(job.variant, job.inventoryKind) !==
         inventoryKind
     )
       continue;
@@ -498,11 +490,7 @@ export function patchJob(key: string, patch: Partial<ManagedDownload>): void {
   ) {
     runtimeRegistry.suppressedCompletedInventoryHints.delete(
       inventoryHintKey(
-        downloadInventoryHintKind(
-          previousJob.kind,
-          previousJob.variant,
-          previousJob.inventoryKind,
-        ),
+        downloadInventoryHintKind(previousJob.variant, previousJob.inventoryKind),
         previousJob.repoId,
       ),
     );
@@ -542,18 +530,14 @@ export function putJob(job: ManagedDownload): void {
   runtimeRegistry.clearRemovalTimer(job.key);
   if (!job.external) {
     forgetObservedInventoryHint(
-      downloadInventoryHintKind(job.kind, job.variant, job.inventoryKind),
+      downloadInventoryHintKind(job.variant, job.inventoryKind),
       job.repoId,
     );
   }
   const suppressionChanged =
     runtimeRegistry.suppressedCompletedInventoryHints.delete(
       inventoryHintKey(
-        downloadInventoryHintKind(
-          job.kind,
-          job.variant,
-          job.inventoryKind,
-        ),
+        downloadInventoryHintKind(job.variant, job.inventoryKind),
         job.repoId,
       ),
     );
@@ -665,7 +649,7 @@ export function discardDeletedInventoryHints(
       job.state === "complete" &&
       normalizeRepoIdentity(job.repoId) === repoIdentity &&
       kinds.includes(
-        downloadInventoryHintKind(job.kind, job.variant, job.inventoryKind),
+        downloadInventoryHintKind(job.variant, job.inventoryKind),
       )
     ) {
       removeJob(job.key);
@@ -683,11 +667,7 @@ export function discardDeletedModelInventoryHints(
   }
   const job = getState().jobs[jobKeyOf(DOWNLOAD_KIND.MODEL, repoId, variant)];
   // Use the shared classifier: hardcoding "gguf" leaves a scoped model download's hint behind.
-  const kind = downloadInventoryHintKind(
-    DOWNLOAD_KIND.MODEL,
-    variant,
-    job?.inventoryKind,
-  );
+  const kind = downloadInventoryHintKind(variant, job?.inventoryKind);
   discardPendingInventoryHint(kind, repoId);
   clearCompletedInventoryHint({ kind, repoId });
   if (job?.state === "complete") {

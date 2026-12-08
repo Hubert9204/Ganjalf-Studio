@@ -232,33 +232,29 @@ export function buildTrendingAuraStyle(row: DiscoverRow): TrendingCardStyle {
 export const ModelCard = memo(function ModelCard({
   row,
   deviceType,
-  isDataset,
   onSelect,
 }: {
   row: DiscoverRow;
   deviceType: string | null;
-  isDataset: boolean;
   onSelect: (id: string) => void;
 }) {
   const vllmAvailable = useVllmAvailable();
   const vllmPlatform = useVllmPlatform();
   const support = useMemo(
     () =>
-      isDataset
-        ? null
-        : classifyUnslothSupport({
-            modelId: row.id,
-            pipelineTag: row.result.pipelineTag,
-            tags: row.result.tags,
-            libraryName: row.result.libraryName,
-            deviceType,
-            quantMethod: row.result.quantMethod,
-            vllmAvailable,
-            vllmPlatform,
-          }),
-    [isDataset, row.id, row.result, deviceType, vllmAvailable, vllmPlatform],
+      classifyUnslothSupport({
+        modelId: row.id,
+        pipelineTag: row.result.pipelineTag,
+        tags: row.result.tags,
+        libraryName: row.result.libraryName,
+        deviceType,
+        quantMethod: row.result.quantMethod,
+        vllmAvailable,
+        vllmPlatform,
+      }),
+    [row.id, row.result, deviceType, vllmAvailable, vllmPlatform],
   );
-  const unsupported = support?.status === "unsupported" && !support?.supportedIn;
+  const unsupported = support.status === "unsupported" && !support.supportedIn;
   const partial = row.isAvailableOnDevice && row.isPartialOnDevice;
   const downloading = partial && row.isDownloadingOnDevice === true;
   const onDevice = row.isAvailableOnDevice && !row.isPartialOnDevice;
@@ -269,8 +265,7 @@ export const ModelCard = memo(function ModelCard({
     partialRepoId: partial ? row.result.id : undefined,
     downloading,
     unsupported,
-    unsupportedReason: support?.reason ?? null,
-    resourceLabel: isDataset ? "dataset" : "model",
+    unsupportedReason: support.reason ?? null,
   });
   const iconUrl = useAvatarImageUrl(row.owner, row.repo);
   const dominant = useDominantColor(iconUrl);

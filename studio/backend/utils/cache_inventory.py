@@ -1351,9 +1351,8 @@ def empty_cache_root(
 
 
 _DOWNLOAD_REGISTRIES = {
-    "hf_hub": ("models", "datasets"),
-    "hf_xet": ("models", "datasets"),
-    "hf_datasets": ("datasets",),
+    "hf_hub": ("models",),
+    "hf_xet": ("models",),
 }
 
 _PURGE_BUSY = "Cancel the active downloads before clearing this cache."
@@ -1364,13 +1363,8 @@ def _reserve_downloads(key: str) -> tuple[list, Optional[str]]:
     if not kinds:
         return [], None
     try:
-        from hub.services.datasets import downloads as dataset_downloads
         from hub.utils.download_registry import get_models_registry
-
-        # The service, not the singleton: managed installs have one registry per account, and the service keeps new ones from appearing mid-purge.
-        registries = [
-            get_models_registry() if kind == "models" else dataset_downloads for kind in kinds
-        ]
+        registries = [get_models_registry() for _kind in kinds]
     except Exception as exc:  # noqa: BLE001 - a broken registry must not block a purge
         logger.debug(f"Could not reach the download registries for {key}: {exc}")
         return [], None

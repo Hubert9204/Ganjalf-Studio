@@ -1065,7 +1065,7 @@ def test_a_purge_waits_for_the_downloads_writing_into_the_cache(
     assert result["errors"] == ["Cancel it."]
 
 
-def test_the_hub_cache_is_reserved_in_both_registries(monkeypatch):
+def test_the_hub_cache_is_reserved_in_the_model_registry(monkeypatch):
     from hub.utils import download_registry
     from utils import cache_inventory as module
 
@@ -1083,24 +1083,19 @@ def test_the_hub_cache_is_reserved_in_both_registries(monkeypatch):
         def end_cache_purge(self):
             self.held -= 1
 
-    models, datasets = _Registry(), _Registry()
+    models = _Registry()
     monkeypatch.setattr(download_registry, "get_models_registry", lambda: models)
-    monkeypatch.setattr(download_registry, "get_datasets_registry", lambda: datasets)
-    from hub.services.datasets import downloads as dataset_downloads
-
-    monkeypatch.setattr(dataset_downloads, "begin_cache_purge", datasets.begin_cache_purge)
-    monkeypatch.setattr(dataset_downloads, "end_cache_purge", datasets.end_cache_purge)
 
     reserved, busy = module._reserve_downloads("hf_hub")
     assert busy is None
-    assert (models.held, datasets.held) == (1, 1)
+    assert models.held == 1
     module._release_downloads(reserved)
-    assert (models.held, datasets.held) == (0, 0)
+    assert models.held == 0
 
-    datasets.free = False
+    models.free = False
     reserved, busy = module._reserve_downloads("hf_hub")
     assert busy is not None
-    assert (models.held, datasets.held) == (0, 0)
+    assert models.held == 0
 
     assert module._reserve_downloads("uv") == ([], None)
 
@@ -1284,17 +1279,12 @@ def test_the_xet_cache_is_reserved_like_the_hub(monkeypatch):
         def end_cache_purge(self):
             self.held -= 1
 
-    models, datasets = _Registry(), _Registry()
+    models = _Registry()
     monkeypatch.setattr(download_registry, "get_models_registry", lambda: models)
-    monkeypatch.setattr(download_registry, "get_datasets_registry", lambda: datasets)
-    from hub.services.datasets import downloads as dataset_downloads
-
-    monkeypatch.setattr(dataset_downloads, "begin_cache_purge", datasets.begin_cache_purge)
-    monkeypatch.setattr(dataset_downloads, "end_cache_purge", datasets.end_cache_purge)
 
     reserved, busy = module._reserve_downloads("hf_xet")
     assert busy is None
-    assert (models.held, datasets.held) == (1, 1)
+    assert models.held == 1
     module._release_downloads(reserved)
 
 
@@ -1578,51 +1568,6 @@ def test_a_partial_purge_reports_only_what_it_actually_removed(tmp_path, isolate
     assert outcome.errors, "the removal was expected to fail partway"
     assert (stubborn / "kept.bin").exists()
     assert outcome.freed_bytes == 100
-
-
-def test_a_curated_dataset_import_holds_off_a_model_cache_clear():
-    from hub.utils.download_registry import get_datasets_registry
-
-    registry = get_datasets_registry()
-    owner = object()
-    granted, _ = registry.claim_repository_owner("some/curated-set", owner)
-    assert granted
-    try:
-        assert registry.begin_cache_purge() is False
-    finally:
-        registry.release_repository_owner("some/curated-set", owner)
-    assert registry.begin_cache_purge() is True
-    registry.end_cache_purge()
-
-
-def test_every_account_dataset_registry_is_reserved_by_a_purge(monkeypatch):
-    from hub.services.datasets import downloads as dataset_downloads
-    from hub.utils import download_registry
-
-    other = download_registry.DownloadRegistry()
-    monkeypatch.setitem(dataset_downloads._account_registries, "account-2", other)
-
-    granted, _ = other.claim_repository_owner("some/set", object())
-    assert granted
-
-    assert (
-        dataset_downloads.begin_cache_purge() is False
-    ), "the purge was granted while another account's dataset download held its own registry"
-
-
-def test_a_registry_created_during_a_purge_is_born_reserved(monkeypatch):
-    from hub.services.datasets import downloads as dataset_downloads
-    from hub.utils import download_registry
-
-    monkeypatch.setattr(dataset_downloads, "_account_registries", {})
-    assert dataset_downloads.begin_cache_purge() is True
-    try:
-        fresh = download_registry.DownloadRegistry()
-        for _ in range(dataset_downloads._purging):
-            fresh.begin_cache_purge()
-        assert fresh.claim_repository_owner("late/set", object()) == (False, "deleting")
-    finally:
-        dataset_downloads.end_cache_purge()
 
 
 def test_hf_occupancy_is_measured_even_when_documents_clear_is_forbidden(

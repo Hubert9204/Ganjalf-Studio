@@ -77,7 +77,7 @@ export function NpuModelDetail({
               {repo && (
                 <div className="flex shrink-0 items-center gap-0.5">
                   <CopyRepoButton repoId={repo} />
-                  <ViewRepositoryButton repoId={repo} isDataset={false} />
+                  <ViewRepositoryButton repoId={repo} />
                 </div>
               )}
             </div>

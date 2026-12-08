@@ -111,7 +111,6 @@ export function useChatPickerInventory(
   } = {},
 ): ChatPickerInventory {
   const inventory = useHubInventory({
-    kind: "models",
     enabled: options.enabled,
     includeLocal: true,
     includeUmbrellaFolders: true,

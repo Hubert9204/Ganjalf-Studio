@@ -75,7 +75,7 @@ function jobsRecord(...list: ReturnType<typeof job>[]) {
 
 test("a partial row with a running scoped job reads as downloading, not paused", () => {
   const scoped = job({ variant: "@hub-required-assets", scopedFiles: ["vae/a.safetensors"] });
-  const live = createLiveInventoryJobsSelector(false)({ jobs: jsonJobs(scoped) });
+  const live = createLiveInventoryJobsSelector()({ jobs: jsonJobs(scoped) });
   const keys = activeDownloadRepoKeys(live);
   assert.equal(keys.has(REPO.toLowerCase()), true);
 
@@ -87,7 +87,7 @@ test("a partial row with a running scoped job reads as downloading, not paused",
 test("a stopped partial stays a partial", () => {
   for (const state of ["cancelled", "error"]) {
     const stopped = job({ state });
-    const live = createLiveInventoryJobsSelector(false)({ jobs: jsonJobs(stopped) });
+    const live = createLiveInventoryJobsSelector()({ jobs: jsonJobs(stopped) });
     const keys = activeDownloadRepoKeys(live);
     assert.equal(keys.size, 0, state);
     const rows = [scannedRow()];
@@ -188,7 +188,7 @@ test("a job of one artifact family does not mark the other family's partial row"
     inventoryKind: "gguf",
   });
   const ggufKeys = activeDownloadRepoKeys(
-    createLiveInventoryJobsSelector(false)({ jobs: jsonJobs(ggufScoped) }),
+    createLiveInventoryJobsSelector()({ jobs: jsonJobs(ggufScoped) }),
   );
   assert.deepEqual(
     markDownloadingRows(rows, (r) => r.repoId, ggufKeys).map((r) => Boolean(r.downloading)),
@@ -197,7 +197,7 @@ test("a job of one artifact family does not mark the other family's partial row"
 
   const assets = job({ variant: "@hub-required-assets", scopedFiles: ["vae/a.safetensors"] });
   const modelKeys = activeDownloadRepoKeys(
-    createLiveInventoryJobsSelector(false)({ jobs: jsonJobs(assets) }),
+    createLiveInventoryJobsSelector()({ jobs: jsonJobs(assets) }),
   );
   assert.deepEqual(
     markDownloadingRows(rows, (r) => r.repoId, modelKeys).map((r) => Boolean(r.downloading)),
@@ -206,7 +206,7 @@ test("a job of one artifact family does not mark the other family's partial row"
 
   const quant = job({ variant: "Q8_0" });
   const quantKeys = activeDownloadRepoKeys(
-    createLiveInventoryJobsSelector(false)({ jobs: jsonJobs(quant) }),
+    createLiveInventoryJobsSelector()({ jobs: jsonJobs(quant) }),
   );
   assert.deepEqual(
     markDownloadingRows(rows, (r) => r.repoId, quantKeys).map((r) => Boolean(r.downloading)),

@@ -922,7 +922,7 @@ test("a delete marker is spent once a settled listing fetched after the delete w
   assert.match(audioPageSource, /refreshStartedAt: modelInventory\.hubCacheRefreshStartedAt,/);
   assert.match(
     audioPageSource,
-    /useHubInventory\(\{\s*kind: "models",\s*includeUmbrellaFolders: true,\s*\}\)/,
+    /useHubInventory\(\{ includeUmbrellaFolders: true \}\)/,
   );
 });
 

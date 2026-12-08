@@ -39,7 +39,6 @@ def two_accounts(tmp_path, monkeypatch, stub_embeddings):
     monkeypatch.setattr(jobs, "_services", weakref.WeakSet())
     monkeypatch.setattr(jobs, "_retired", set())
     for module, name in (
-        ("hub.services.datasets.downloads", "retire_account_downloads"),
         ("hub.services.models.downloads", "retire_account_downloads"),
         ("core.rag.ingestion", "retire_account_ingestions"),
         ("routes.inference", "retire_stt_downloads"),

@@ -11,7 +11,6 @@ from studio_mcp import export_jobs, job_store
 
 from .mcp_harness import bodies, register_export_job, run_tool, sequence
 
-DOWNLOAD = "/api/hub/datasets/download/cancel"
 MODEL_DOWNLOAD = "/api/hub/download/cancel"
 VIDEO = "/api/inference/video/generate/cancel"
 PAYLOADS = {
@@ -20,7 +19,6 @@ PAYLOADS = {
     ("POST", "/api/inference/images/generate/cancel"): {"cancelled": True},
     ("POST", "/api/inference/video/generate/cancel"): {"cancelled": True},
     ("POST", "/api/inference/cancel"): {"cancelled": 1},
-    ("POST", DOWNLOAD): {"repo_id": "a/b", "state": "cancelling"},
     ("POST", MODEL_DOWNLOAD): {"job_key": "a/b::q4_k_m", "state": "cancelling"},
 }
 
@@ -171,13 +169,10 @@ IDLE_ANSWERS = [
     ("image", "/api/inference/images/generate/cancel", {"cancelled": False}),
     ("video", "/api/inference/video/generate/cancel", {"cancelled": False}),
     ("chat", "/api/inference/cancel", {"cancelled": 0}),
-    ("dataset_download", DOWNLOAD, {"repo_id": "a/b", "state": "completed"}),
-    ("dataset_download", DOWNLOAD, {"repo_id": "a/b", "state": "cancelled"}),
     ("model_download", MODEL_DOWNLOAD, {"job_key": "a/b::", "state": "idle"}),
 ]
 IDS = {
     "chat": "mcp-abc",
-    "dataset_download": "a/b",
     "model_download": "a/b",
 }
 

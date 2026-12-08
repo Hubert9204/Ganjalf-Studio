@@ -2249,16 +2249,6 @@ export const pl = {
         loadError: "Nie udało się wczytać ustawień wstępnego przygotowania przy uruchamianiu.",
         saveError: "Nie udało się zapisać ustawień wstępnego przygotowania przy uruchamianiu.",
       },
-      helperLlm: {
-        sectionTitle: "Pomocniczy LLM",
-        preloadOnStartup: "Wstępnie pobieraj pomocniczy LLM przy uruchamianiu",
-        preloadOnStartupDescription:
-          "Pobieraj model pomocniczy AI Assist w tle przy uruchamianiu. Domyślnie wyłączone; AI Assist nadal może pobrać go na żądanie.",
-        disabledByEnv:
-          "Wyłączone przez UNSLOTH_HELPER_MODEL_DISABLE w środowisku backendu.",
-        loadError: "Nie udało się wczytać ustawień pomocniczego LLM.",
-        saveError: "Nie udało się zapisać ustawień pomocniczego LLM.",
-      },
       developerMode: {
         sectionTitle: "Tryb programisty",
         videoCpu: "Zezwalaj na generowanie wideo na CPU (eksperymentalne)",
@@ -4229,7 +4219,6 @@ export const pl = {
         generateVideo: "Generuj wideo",
         runRecipe: "Uruchom Data Recipe",
         getJob: "Stan zadania",
-        datasets: "Zbiory danych",
         startTraining: "Rozpocznij trening",
         listTrainingRuns: "Przebiegi treningu",
         exportModel: "Eksportuj model",
@@ -4254,7 +4243,6 @@ export const pl = {
         generateVideo: "Wygenerować wideo.",
         runRecipe: "Uruchomić Data Recipe, aby zbudować zbiór danych.",
         getJob: "Śledzić długie zadanie do końca.",
-        datasets: "Wyświetlać i przesyłać zbiory danych.",
         startTraining: "Rozpocząć fine-tuning.",
         listTrainingRuns: "Wyświetlić treningi i ich wyniki.",
         exportModel: "Wyeksportować wytrenowany model, na przykład do GGUF.",

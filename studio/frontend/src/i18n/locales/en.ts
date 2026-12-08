@@ -2112,16 +2112,6 @@ export const en = {
         loadError: "Failed to load startup warmup settings.",
         saveError: "Failed to save startup warmup settings.",
       },
-      helperLlm: {
-        sectionTitle: "Helper LLM",
-        preloadOnStartup: "Pre-cache Helper LLM on startup",
-        preloadOnStartupDescription:
-          "Download the AI Assist helper model in the background on startup. Off by default; AI Assist can still fetch it on demand.",
-        disabledByEnv:
-          "Disabled by UNSLOTH_HELPER_MODEL_DISABLE in the backend environment.",
-        loadError: "Failed to load Helper LLM settings.",
-        saveError: "Failed to save Helper LLM settings.",
-      },
       developerMode: {
         sectionTitle: "Developer mode",
         videoCpu: "Allow video generation on CPU (experimental)",
@@ -3948,7 +3938,6 @@ export const en = {
         generateVideo: "Generate video",
         runRecipe: "Run Data Recipe",
         getJob: "Job status",
-        datasets: "Datasets",
         startTraining: "Start training",
         listTrainingRuns: "Training runs",
         exportModel: "Export model",
@@ -3973,7 +3962,6 @@ export const en = {
         generateVideo: "Generate a video.",
         runRecipe: "Run a Data Recipe to build a dataset.",
         getJob: "Follow a long job until it finishes.",
-        datasets: "List and upload datasets.",
         startTraining: "Start a fine-tuning run.",
         listTrainingRuns: "List training runs and their results.",
         exportModel: "Export a trained model, for example to GGUF.",

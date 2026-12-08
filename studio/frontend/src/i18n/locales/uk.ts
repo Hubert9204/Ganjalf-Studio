@@ -2243,16 +2243,6 @@ export const uk = {
         loadError: "Не вдалося завантажити налаштування попередньої підготовки під час запуску.",
         saveError: "Не вдалося зберегти налаштування попередньої підготовки під час запуску.",
       },
-      helperLlm: {
-        sectionTitle: "Допоміжна LLM",
-        preloadOnStartup: "Попередньо кешувати допоміжну LLM під час запуску",
-        preloadOnStartupDescription:
-          "Завантажувати допоміжну модель AI Assist у фоновому режимі під час запуску. За замовчуванням вимкнено; AI Assist однаково може отримати її за потреби.",
-        disabledByEnv:
-          "Вимкнено змінною UNSLOTH_HELPER_MODEL_DISABLE у середовищі бекенда.",
-        loadError: "Не вдалося завантажити налаштування допоміжної LLM.",
-        saveError: "Не вдалося зберегти налаштування допоміжної LLM.",
-      },
       developerMode: {
         sectionTitle: "Режим розробника",
         videoCpu: "Дозволити генерування відео на CPU (експериментально)",
@@ -4214,7 +4204,6 @@ export const uk = {
         generateVideo: "Генерувати відео",
         runRecipe: "Запустити Data Recipe",
         getJob: "Стан завдання",
-        datasets: "Набори даних",
         startTraining: "Почати навчання",
         listTrainingRuns: "Запуски навчання",
         exportModel: "Експортувати модель",
@@ -4239,7 +4228,6 @@ export const uk = {
         generateVideo: "Згенерувати відео.",
         runRecipe: "Запустити Data Recipe, щоб створити датасет.",
         getJob: "Стежити за довгим завданням до завершення.",
-        datasets: "Показати й завантажити датасети.",
         startTraining: "Почати fine-tuning.",
         listTrainingRuns: "Показати тренування та їхні результати.",
         exportModel: "Експортувати натреновану модель, наприклад у GGUF.",

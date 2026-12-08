@@ -34,7 +34,7 @@ function failed(over: Record<string, unknown> = {}) {
 }
 
 test("a retained failure is a panel row only, not a live inventory or variant row", () => {
-  const inventory = createLiveInventoryJobsSelector(false);
+  const inventory = createLiveInventoryJobsSelector();
   const variants = createLiveGgufVariantStatesSelector("Org/Repo");
   const lingering = { jobs: { a: failed() } };
   assert.equal(inventory(lingering).length, 1);

@@ -26,7 +26,6 @@ __all__ = [
     "scan_trained_loras",
     "load_model_defaults",
     "get_base_model_from_lora",
-    "format_and_template_dataset",
     "normalize_path",
     "is_local_path",
     "is_model_cached",
@@ -112,10 +111,5 @@ def __getattr__(name):
         globals()["log_gpu_memory"] = log_gpu_memory
         globals()["DeviceType"] = DeviceType
         return globals()[name]
-
-    if name == "format_and_template_dataset":
-        from utils.datasets import format_and_template_dataset
-        globals()["format_and_template_dataset"] = format_and_template_dataset
-        return format_and_template_dataset
 
     raise AttributeError(f"module 'core' has no attribute {name!r}")

@@ -91,7 +91,7 @@ REFUSED = [
         {"prompt": "x", "init_image": PNG_URL, "reference_images": [PNG_URL] * 10},
         None,
     ),
-    *[("cancel", {"kind": kind}, "needs id") for kind in ("chat", "dataset_download")],
+    *[("cancel", {"kind": kind}, "needs id") for kind in ("chat", "model_download")],
     *[
         (
             "cancel",

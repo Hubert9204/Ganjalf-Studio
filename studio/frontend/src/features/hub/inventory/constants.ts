@@ -27,12 +27,10 @@ export type LocalSource = (typeof LOCAL_MODEL_SOURCES)[number];
 export const INVENTORY_HINT_KIND = {
   MODEL: "model",
   GGUF: "gguf",
-  DATASET: "dataset",
 } as const;
 
 export const INVENTORY_HINT_KINDS = [
   INVENTORY_HINT_KIND.MODEL,
   INVENTORY_HINT_KIND.GGUF,
-  INVENTORY_HINT_KIND.DATASET,
 ] as const;
 export type InventoryHintKind = (typeof INVENTORY_HINT_KINDS)[number];

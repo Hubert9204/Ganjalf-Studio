@@ -112,8 +112,6 @@ def _api_payload(path: str, query: dict[str, list[str]], *, full_footprint: bool
         return {"patterns": []}
     if path == "/api/hub/active-downloads":
         return {"downloads": []}
-    if path == "/api/hub/datasets/active-downloads":
-        return {"downloads": []}
     if path == "/api/chat/threads":
         return {"threads": []}
     if path == "/api/chat/projects":

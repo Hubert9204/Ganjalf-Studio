@@ -2228,16 +2228,6 @@ export const id = {
         loadError: "Gagal memuat pengaturan persiapan saat startup.",
         saveError: "Gagal menyimpan pengaturan persiapan saat startup.",
       },
-      helperLlm: {
-        sectionTitle: "LLM Pembantu",
-        preloadOnStartup: "Cache LLM Pembantu saat startup",
-        preloadOnStartupDescription:
-          "Unduh model pembantu AI Assist di latar belakang saat startup. Nonaktif secara default; AI Assist tetap dapat mengambilnya saat diperlukan.",
-        disabledByEnv:
-          "Dinonaktifkan oleh UNSLOTH_HELPER_MODEL_DISABLE di lingkungan backend.",
-        loadError: "Gagal memuat pengaturan LLM Pembantu.",
-        saveError: "Gagal menyimpan pengaturan LLM Pembantu.",
-      },
       developerMode: {
         sectionTitle: "Mode pengembang",
         videoCpu: "Izinkan pembuatan video di CPU (eksperimental)",
@@ -4183,7 +4173,6 @@ export const id = {
         generateVideo: "Hasilkan video",
         runRecipe: "Jalankan Data Recipe",
         getJob: "Status tugas",
-        datasets: "Dataset",
         startTraining: "Mulai pelatihan",
         listTrainingRuns: "Riwayat pelatihan",
         exportModel: "Ekspor model",
@@ -4208,7 +4197,6 @@ export const id = {
         generateVideo: "Buat video.",
         runRecipe: "Jalankan Data Recipe untuk membuat dataset.",
         getJob: "Ikuti pekerjaan panjang sampai selesai.",
-        datasets: "Tampilkan dan unggah dataset.",
         startTraining: "Mulai fine-tuning.",
         listTrainingRuns: "Tampilkan proses pelatihan dan hasilnya.",
         exportModel: "Ekspor model terlatih, misalnya ke GGUF.",

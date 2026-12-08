@@ -171,10 +171,7 @@ export function ChatSearchDialog() {
   });
   const { projects, hasLoaded: projectsLoaded } = useChatProjects();
   const sources = useChatSearchSources(isOpen);
-  const { cachedRows, localRows, downloadedReady } = useHubInventory({
-    kind: "models",
-    enabled: isOpen,
-  });
+  const { cachedRows, localRows, downloadedReady } = useHubInventory({ enabled: isOpen });
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<ChatSearchTab>("all");
   // Pin the highlight to the first row until the user moves it; later-loading kinds can sort above it.

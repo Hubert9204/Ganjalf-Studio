@@ -34,7 +34,6 @@ def alice_home(tmp_path, monkeypatch, stub_embeddings):
     monkeypatch.setattr(jobs, "_services", weakref.WeakSet())
     monkeypatch.setattr(jobs, "_retired", set())
     for module, name in (
-        ("hub.services.datasets.downloads", "retire_account_downloads"),
         ("hub.services.models.downloads", "retire_account_downloads"),
         ("core.rag.folder_sync", "retire_account_sync"),
     ):

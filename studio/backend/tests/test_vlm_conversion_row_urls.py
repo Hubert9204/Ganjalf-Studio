@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
-"""VLM conversion must download row image URLs through the SSRF guard, never from private addresses."""
+"""Row image URLs decoded through datasets go through the SSRF guard, never to private addresses."""
 
 import io
 import sys
@@ -17,11 +17,7 @@ _BACKEND_ROOT = Path(__file__).resolve().parents[1]
 if str(_BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(_BACKEND_ROOT))
 
-from utils.datasets import format_conversion, remote_images  # noqa: E402
-from utils.datasets.format_conversion import (  # noqa: E402
-    convert_sharegpt_with_images_to_vlm_format,
-    convert_to_vlm_format,
-)
+from utils.datasets import remote_images  # noqa: E402,F401 -- installs the guarded image decode
 
 
 def _png() -> bytes:
@@ -54,89 +50,6 @@ def loopback_server():
     server.server_close()
 
 
-@pytest.fixture(autouse = True)
-def no_llm_warning(monkeypatch):
-    from utils.datasets import llm_assist
-    def refuse(*args, **kwargs):
-        raise RuntimeError("no LLM in tests")
-
-    monkeypatch.setattr(llm_assist, "llm_generate_dataset_warning", refuse)
-
-
-def _run(fn, *args, **kwargs):
-    try:
-        return fn(*args, **kwargs)
-    except ValueError:
-        return []
-
-
-def test_simple_vlm_conversion_does_not_fetch_loopback(loopback_server):
-    base, hits = loopback_server
-    ds = Dataset.from_list([{"image": f"{base}/a.png", "caption": "a red square"}])
-
-    converted = _run(convert_to_vlm_format, ds, instruction = "Describe.", text_column = "caption")
-
-    assert hits == []
-    assert converted == []
-
-
-def test_sharegpt_vlm_conversion_does_not_fetch_loopback(loopback_server):
-    base, hits = loopback_server
-    ds = Dataset.from_list(
-        [
-            {
-                "image": f"{base}/b.png",
-                "conversations": [
-                    {"from": "human", "value": "<image> What is this?"},
-                    {"from": "gpt", "value": "A red square."},
-                ],
-            }
-        ]
-    )
-
-    converted = _run(convert_sharegpt_with_images_to_vlm_format, ds)
-
-    assert hits == []
-    assert converted == []
-
-
-def test_public_row_urls_go_through_the_guarded_fetch(monkeypatch):
-    from core.inference import tools
-
-    calls = []
-    body = _png()
-
-    def fake_fetch(url, **kwargs):
-        calls.append((url, kwargs.get("raw_bytes_max")))
-        return None, body, "image/png"
-
-    monkeypatch.setattr(tools, "_fetch_url_raw", fake_fetch)
-    ds = Dataset.from_list([{"image": "https://example.com/c.png", "caption": "a red square"}])
-
-    converted = convert_to_vlm_format(ds, instruction = "Describe.", text_column = "caption")
-
-    assert [url for url, _ in calls] == ["https://example.com/c.png"]
-    assert calls[0][1] == remote_images._MAX_IMAGE_BYTES
-    image = converted[0]["messages"][0]["content"][1]["image"]
-    assert image.size == (4, 4)
-
-
-def test_guard_refusals_skip_the_row(monkeypatch):
-    from core.inference import tools
-
-    monkeypatch.setattr(
-        tools, "_fetch_url_raw", lambda url, **kwargs: ("Blocked: private address.", "", "")
-    )
-    ds = Dataset.from_list(
-        [
-            {"image": "https://example.com/ok.png", "caption": "x"},
-        ]
-    )
-
-    with pytest.raises(ValueError):
-        convert_to_vlm_format(ds, instruction = "Describe.", text_column = "caption")
-
-
 def _typed_image_dataset(url):
     from datasets import Image as ImageFeature
     ds = Dataset.from_dict({"image": [url], "text": ["a red square"]})
@@ -158,35 +71,6 @@ def _recording_fetch(monkeypatch, body = None):
     return calls
 
 
-def test_image_typed_url_rows_do_not_fetch_loopback(loopback_server):
-    # datasets decodes an Image()-typed cell holding only a URL by fetching it on access.
-    base, hits = loopback_server
-    ds = _typed_image_dataset(f"{base}/typed.png")
-
-    with pytest.raises((OSError, ValueError)):
-        convert_to_vlm_format(ds, instruction = "Describe.")
-    with pytest.raises(OSError):
-        ds[0]
-    assert hits == []
-
-
-def test_image_typed_url_rows_use_the_guarded_fetch(monkeypatch):
-    calls = _recording_fetch(monkeypatch, _png())
-    ds = _typed_image_dataset("https://example.com/typed.png")
-
-    simple = convert_to_vlm_format(ds, instruction = "Describe.")
-    sharegpt = convert_sharegpt_with_images_to_vlm_format(
-        ds.add_column(
-            "conversations",
-            [[{"from": "human", "value": "<image> hi"}, {"from": "gpt", "value": "ok"}]],
-        )
-    )
-
-    assert set(calls) == {"https://example.com/typed.png"}
-    assert isinstance(simple[0]["messages"][0]["content"][1]["image"], Image.Image)
-    assert len(sharegpt) == 1
-
-
 def test_nested_and_streamed_image_features_are_guarded(loopback_server):
     from datasets import Image as ImageFeature
     from datasets import Sequence
@@ -200,40 +84,6 @@ def test_nested_and_streamed_image_features_are_guarded(loopback_server):
     with pytest.raises(OSError):
         next(iter(_typed_image_dataset(f"{base}/s.png").to_iterable_dataset()))
     assert hits == []
-
-
-def test_embedded_and_hub_images_keep_datasets_own_decode(monkeypatch):
-    calls = _recording_fetch(monkeypatch)
-    from datasets import Image as ImageFeature
-
-    ds = Dataset.from_dict({"image": [{"bytes": _png(), "path": None}], "text": ["x"]})
-    ds = ds.cast_column("image", ImageFeature())
-    out = convert_to_vlm_format(ds, instruction = "Describe.")
-
-    assert isinstance(out[0]["messages"][0]["content"][1]["image"], Image.Image)
-    assert calls == []
-
-
-def test_detection_does_not_decode_typed_url_rows(loopback_server):
-    from utils.datasets.format_detection import detect_vlm_dataset_structure
-
-    base, hits = loopback_server
-    with pytest.raises(OSError):
-        detect_vlm_dataset_structure(_typed_image_dataset(f"{base}/detect.png"))
-    assert hits == []
-
-
-def test_typed_url_rows_keep_the_exif_orientation_datasets_applies(monkeypatch):
-    rotated = io.BytesIO()
-    exif = Image.Exif()
-    exif[0x0112] = 6  # rotate 90 CW on display
-    Image.new("RGB", (4, 2), "red").save(rotated, format = "JPEG", exif = exif)
-    _recording_fetch(monkeypatch, rotated.getvalue())
-
-    out = convert_to_vlm_format(
-        _typed_image_dataset("https://example.com/r.jpg"), instruction = "Describe."
-    )
-    assert out[0]["messages"][0]["content"][1]["image"].size == (2, 4)
 
 
 def test_guarded_decode_is_installed_once():
@@ -348,26 +198,6 @@ def test_local_and_hub_paths_still_reach_datasets(monkeypatch, path):
         _decode_without_io(monkeypatch, path)
 
 
-def test_string_rows_naming_a_network_share_never_touch_it(monkeypatch):
-    from utils.datasets import remote_images
-
-    monkeypatch.setattr(remote_images, "_WINDOWS", True)
-    import PIL.Image
-
-    from utils.datasets import format_conversion
-
-    def no_touch(*args, **kwargs):
-        raise AssertionError(f"touched {args[:1]}")
-
-    monkeypatch.setattr(PIL.Image, "open", no_touch)
-    monkeypatch.setattr(format_conversion.os.path, "exists", no_touch)
-    ds = Dataset.from_list([{"image": "\\\\attacker\\share\\a.png", "caption": "x"}])
-
-    with pytest.raises((OSError, ValueError)) as err:
-        convert_to_vlm_format(ds, instruction = "Describe.", text_column = "caption")
-    assert "touched" not in str(err.value)
-
-
 def test_guard_applies_when_datasets_loads_after_this_module():
     """Startup imports this module without datasets; the guard must still land on first use."""
     import subprocess
@@ -424,55 +254,6 @@ def test_refusals_name_the_opt_in(monkeypatch):
 def _single_user(monkeypatch, single = True):
     from auth import policy
     monkeypatch.setattr(policy, "installation_has_managed_accounts", lambda: not single)
-
-
-def test_the_opt_in_restores_private_hosts_and_archives(monkeypatch, loopback_server):
-    # The owner's own LAN image server or non-Hub archive loads the way datasets loads it.
-    base, hits = loopback_server
-    monkeypatch.setenv("UNSLOTH_ALLOW_PRIVATE_URL_FETCH", "1")
-    _single_user(monkeypatch)
-    ds = Dataset.from_list([{"image": f"{base}/lan.png", "caption": "x"}])
-    out = convert_to_vlm_format(ds, instruction = "Describe.", text_column = "caption")
-    assert isinstance(out[0]["messages"][0]["content"][1]["image"], Image.Image)
-    assert isinstance(_typed_image_dataset(f"{base}/typed.png")[0]["image"], Image.Image)
-    assert len(hits) >= 2
-    with pytest.raises(AssertionError, match = "reached"):
-        _decode_without_io(monkeypatch, "zip://a.png::https://images.example.org/x.zip")
-
-
-@pytest.mark.parametrize("known_size", [True, False])
-def test_the_opt_in_keeps_the_image_size_cap(monkeypatch, known_size):
-    from utils.datasets import remote_images
-    from utils.datasets.format_conversion import _fetch_row_image
-
-    body = _png()
-
-    class Handler(BaseHTTPRequestHandler):
-        protocol_version = "HTTP/1.0"  # no Content-Length: the body ends when the server closes
-
-        def do_GET(self):
-            self.send_response(200)
-            if known_size:
-                self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-
-        def log_message(self, *args):
-            pass
-
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    threading.Thread(target = server.serve_forever, daemon = True).start()
-    base = f"http://127.0.0.1:{server.server_address[1]}"
-    try:
-        monkeypatch.setenv("UNSLOTH_ALLOW_PRIVATE_URL_FETCH", "1")
-        _single_user(monkeypatch)
-        assert isinstance(_fetch_row_image(f"{base}/small.png"), Image.Image)
-        monkeypatch.setattr(remote_images, "_MAX_IMAGE_BYTES", 16)
-        with pytest.raises(OSError, match = "larger than"):
-            _fetch_row_image(f"{base}/big.png")
-    finally:
-        server.shutdown()
-        server.server_close()
 
 
 def test_opted_in_requests_are_quoted_idna_encoded_and_time_bounded(monkeypatch):

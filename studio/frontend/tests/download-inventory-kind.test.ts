@@ -40,26 +40,22 @@ function liveJob(over: Record<string, unknown>) {
 }
 
 test("classifies quant variants as GGUF", () => {
-  assert.equal(downloadInventoryHintKind("model", "Q4_K_M"), "gguf");
+  assert.equal(downloadInventoryHintKind("Q4_K_M"), "gguf");
 });
 
 test("classifies legacy scoped variants as model downloads", () => {
-  assert.equal(downloadInventoryHintKind("model", "@diffusion"), "model");
+  assert.equal(downloadInventoryHintKind("@diffusion"), "model");
 });
 
 test("uses the caller's format for scoped downloads", () => {
   assert.equal(
-    downloadInventoryHintKind("model", "@diffusion", "gguf"),
+    downloadInventoryHintKind("@diffusion", "gguf"),
     "gguf",
   );
   assert.equal(
-    downloadInventoryHintKind("model", "@diffusion", "model"),
+    downloadInventoryHintKind("@diffusion", "model"),
     "model",
   );
-});
-
-test("keeps dataset jobs out of model inventory", () => {
-  assert.equal(downloadInventoryHintKind("dataset", null), "dataset");
 });
 
 test("recovers scoped inventory format from backend files", () => {
@@ -131,7 +127,7 @@ test("infers missing scoped request formats during adoption", () => {
 });
 
 test("separates live inventory rows for hybrid repository formats", () => {
-  const selector = createLiveInventoryJobsSelector(false);
+  const selector = createLiveInventoryJobsSelector();
   const rows = selector({
     jobs: {
       a: liveJob({
@@ -156,7 +152,7 @@ test("separates live inventory rows for hybrid repository formats", () => {
 });
 
 test("same-format live jobs for one repository still collapse", () => {
-  const selector = createLiveInventoryJobsSelector(false);
+  const selector = createLiveInventoryJobsSelector();
   const rows = selector({
     jobs: {
       a: liveJob({ key: "a", variant: "Q4_K_M", inventoryKind: "gguf" }),

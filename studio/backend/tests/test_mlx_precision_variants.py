@@ -97,7 +97,7 @@ def test_frontend_size_estimate_mirrors_the_precision_folder_rule():
         / "features"
         / "hub"
         / "lib"
-        / "dataset-size.ts"
+        / "model-size.ts"
     ).read_text(encoding = "utf-8")
     assert f'"{PRECISION_FOLDER_SOURCE}"' in source
 

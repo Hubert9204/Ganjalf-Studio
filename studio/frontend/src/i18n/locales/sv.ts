@@ -2165,16 +2165,6 @@ export const sv = {
         loadError: "Det gick inte att läsa in inställningarna för förberedelse vid start.",
         saveError: "Det gick inte att spara inställningarna för förberedelse vid start.",
       },
-      helperLlm: {
-        sectionTitle: "Hjälp-LLM",
-        preloadOnStartup: "Förcacha hjälp-LLM vid start",
-        preloadOnStartupDescription:
-          "Hämta hjälpmodellen för AI Assist i bakgrunden vid start. Av som standard; AI Assist kan fortfarande hämta den vid behov.",
-        disabledByEnv:
-          "Inaktiverad av UNSLOTH_HELPER_MODEL_DISABLE i backendens miljö.",
-        loadError: "Det gick inte att läsa in inställningarna för hjälp-LLM.",
-        saveError: "Det gick inte att spara inställningarna för hjälp-LLM.",
-      },
       developerMode: {
         sectionTitle: "Utvecklarläge",
         videoCpu: "Tillåt videogenerering på CPU (experimentellt)",
@@ -3880,7 +3870,6 @@ export const sv = {
         generateVideo: "Generera video",
         runRecipe: "Kör Data Recipe",
         getJob: "Jobbstatus",
-        datasets: "Datamängder",
         startTraining: "Starta träning",
         listTrainingRuns: "Träningskörningar",
         exportModel: "Exportera modell",
@@ -3905,7 +3894,6 @@ export const sv = {
         generateVideo: "Generera en video.",
         runRecipe: "Köra ett Data Recipe för att bygga ett dataset.",
         getJob: "Följa ett långt jobb tills det är klart.",
-        datasets: "Lista och ladda upp dataset.",
         startTraining: "Starta en finjustering.",
         listTrainingRuns: "Lista träningskörningar och deras resultat.",
         exportModel: "Exportera en tränad modell, till exempel till GGUF.",

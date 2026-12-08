@@ -13,7 +13,6 @@ import { bumpInventoryVersion } from "../stores/inventory-events";
 import { toast } from "@/lib/toast";
 import { appendSample, computeTransferStats } from "@/lib/transfer-stats";
 import {
-  getActiveDatasetDownloads,
   getActiveModelDownloads,
   type ActiveModelDownload,
   type DownloadJobState,
@@ -1163,24 +1162,6 @@ export async function probeAndAdopt(
             : null,
         );
       }
-      return;
-    }
-
-  // Only the active-downloads list reports the transport, needed to pick Pause vs Cancel.
-    const datasets = await getActiveDatasetDownloads(signal, repoId);
-    if (signal.aborted) return;
-  // No repo compare: the endpoint resolves cached casing before filtering.
-    for (const active of datasets) {
-      if (active.state !== "running" && active.state !== "cancelling") continue;
-      adoptJob(
-        { kind, repoId, variant: null, expectedBytes: 0 },
-        active.generation,
-        active.state,
-        isResolvedTransport(active.transport) ? active.transport : undefined,
-        isResolvedTransport(active.cancel_transport)
-          ? active.cancel_transport
-          : null,
-      );
     }
   } catch (error) {
     if (signal.aborted) {

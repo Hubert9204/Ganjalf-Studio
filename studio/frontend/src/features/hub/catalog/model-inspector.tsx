@@ -19,11 +19,9 @@ import {
 } from "@/features/hub/hooks/use-hub-model-search";
 import { useOnlineStatus } from "@/features/hub/hooks/use-online-status";
 import {
-  formatBytes,
   formatRelativeShort,
   formatShortDate,
 } from "@/features/hub/lib/format";
-import { useHfTokenStore } from "@/features/hub/stores/hf-token-store";
 import { taskForMediaPick } from "@/features/model-picker/components/model-selector/audio-picker-policy";
 import { Tick02Icon } from "@/lib/tick-icon";
 import { cn, formatCompact } from "@/lib/utils";
@@ -32,16 +30,13 @@ import {
   CalendarAdd01Icon,
   CpuIcon,
   CubeIcon,
-  Database02Icon,
   Download01Icon,
   FavouriteIcon,
   InternetIcon,
   LayerIcon,
-  LayersLogoIcon,
   LibrariesIcon,
   LicenseIcon,
   LinkSquare02Icon,
-  PackageIcon,
 } from "@hugeicons/core-free-icons";
 import { Copy01Icon } from "@/lib/copy-icon";
 import { TextToSpeechIcon } from "@/lib/hugeicons-derived";
@@ -50,7 +45,6 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { memo, useDeferredValue, useMemo } from "react";
 import { selectActiveJob, useDownloadManagerStore } from "../download-manager";
 import { useCopyFeedback } from "../hooks/use-copy-feedback";
-import { useDatasetSize } from "../hooks/use-dataset-size";
 import {
   type HubModelRunSelection,
   hubModelRunsOnAudioPage,
@@ -71,26 +65,18 @@ import {
 } from "../lib/view-models";
 import { confirmExternalLink } from "../stores/external-link-confirm";
 import type { SelectedModelView } from "../types";
-import { DatasetDownloadSection } from "./dataset-download-section";
 import { DownloadSection } from "./download-section";
-import { LocalDatasetCard } from "./local-dataset-card";
 import { LocalOnDeviceCard } from "./local-on-device-card";
 import { modelDownloadState } from "./model-download-state";
 import { ModelReadme } from "./model-readme";
 import { OwnerAvatar } from "./owner-avatar";
 import { AccessChip, CapabilityPill } from "./shared";
 
-export function ViewRepositoryButton({
-  repoId,
-  isDataset,
-}: {
-  repoId: string;
-  isDataset: boolean;
-}) {
+export function ViewRepositoryButton({ repoId }: { repoId: string }) {
   const online = useOnlineStatus();
   const hfEndpoint = useHfEndpoint();
   const hubName = useHubName();
-  const url = `${hfEndpoint}/${isDataset ? "datasets/" : ""}${repoId}`;
+  const url = `${hfEndpoint}/${repoId}`;
   const baseClass =
     "inline-flex size-6 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors";
   const icon = (
@@ -284,13 +270,11 @@ export function BaseModelSearchChip({
 type VramInfo = { est: number; status: "fits" | "tight" | "exceeds" } | null;
 
 function ModelStatusChips({
-  isDataset,
   isGguf,
   chatOnly,
   unslothSupport,
   vramInfo,
 }: {
-  isDataset: boolean;
   isGguf: boolean;
   chatOnly: boolean;
   unslothSupport: UnslothSupport;
@@ -298,14 +282,12 @@ function ModelStatusChips({
 }) {
   // Images/Video pages run these, so they are not unsupported even though chat cannot.
   const showUnsupported =
-    !isDataset &&
-    unslothSupport.status === "unsupported" &&
-    !unslothSupport.supportedIn;
-  const showVllm = !isDataset && unslothSupport.supportedIn === "vllm";
+    unslothSupport.status === "unsupported" && !unslothSupport.supportedIn;
+  const showVllm = unslothSupport.supportedIn === "vllm";
   // The format-unsupported chip already explains itself; this one covers the
   // supported-format model a chat-only host still can't run.
-  const showChatOnly = !isDataset && !isGguf && chatOnly && !showUnsupported && !showVllm;
-  const showVram = !isDataset && vramInfo && !isGguf;
+  const showChatOnly = !isGguf && chatOnly && !showUnsupported && !showVllm;
+  const showVram = vramInfo && !isGguf;
   if (!showUnsupported && !showChatOnly && !showVram && !showVllm) return null;
 
   const vramTone = vramInfo
@@ -454,12 +436,10 @@ export const ModelInspector = memo(function ModelInspector({
   preferredGgufFile = null,
 
   preferredGgufFileIntent = 0,
-  isDataset = false,
   metadataUnavailable = false,
   selectionHiddenByFilters = false,
 }: {
   model: SelectedModelView | null;
-  isDataset?: boolean;
   metadataUnavailable?: boolean;
   selectionHiddenByFilters?: boolean;
   preferredGgufFile?: string | null;
@@ -491,29 +471,15 @@ export const ModelInspector = memo(function ModelInspector({
   );
   const mlxInference = usePlatformStore((s) => s.mlxInference);
   const chatOnlyReason = usePlatformStore((s) => s.chatOnlyReason);
-  const hfToken = useHfTokenStore((s) => s.token);
-  const datasetRepoId = isDataset && model?.hubRepoId ? model.hubRepoId : null;
-  const datasetSize = useDatasetSize(datasetRepoId, {
-    token: hfToken || undefined,
-  });
   // Inventory rows are snapshots; route active downloads through the download-aware section.
   const activeDownloadRepoId = model?.hubRepoId ?? null;
   const hasActiveHubDownload = useDownloadManagerStore((state) =>
     activeDownloadRepoId
-      ? selectActiveJob(
-          state,
-          isDataset ? "dataset" : "model",
-          activeDownloadRepoId,
-        ) !== null
+      ? selectActiveJob(state, "model", activeDownloadRepoId) !== null
       : false,
   );
-  const readmeRepoId =
-    model?.hubRepoId ?? (isDataset ? null : (model?.baseModelHubId ?? null));
-  const readmeSubject = isDataset
-    ? "dataset"
-    : model?.hubRepoId
-      ? "model"
-      : "baseModel";
+  const readmeRepoId = model?.hubRepoId ?? model?.baseModelHubId ?? null;
+  const readmeSubject = model?.hubRepoId ? "model" : "baseModel";
   const supportModelId =
     model?.hubRepoId ??
     model?.baseModelHubId ??
@@ -557,12 +523,10 @@ export const ModelInspector = memo(function ModelInspector({
         </div>
         <div className="space-y-1">
           <p className="text-ui-15 font-semibold tracking-tight text-foreground">
-            Select a {isDataset ? "dataset" : "model"}
+            Select a model
           </p>
           <p className="max-w-sm text-ui-12p5 leading-5 text-muted-foreground">
-            {isDataset
-              ? "Choose a dataset from the catalog to inspect its download state and details."
-              : "Choose an item from the catalog to inspect its hardware fit, download state, and model card."}
+            Choose an item from the catalog to inspect its hardware fit, download state, and model card.
           </p>
         </div>
       </div>
@@ -577,7 +541,7 @@ export const ModelInspector = memo(function ModelInspector({
   const createdLabel = model.createdAt
     ? formatShortDate(model.createdAt)
     : null;
-  const libraryLabel = isDataset ? null : formatLibrary(model.libraryName);
+  const libraryLabel = formatLibrary(model.libraryName);
   const gatedAccess = model.gated !== false && model.gated !== undefined;
   const downloadsTooltip =
     model.downloadsAllTime != null ? (
@@ -620,7 +584,6 @@ export const ModelInspector = memo(function ModelInspector({
     isServedByMlx(false, deviceType, chatOnlyReason, mlxInference);
   const runEligible = isHubModelRunEligible({
     model,
-    isDataset,
     mediaRuntime: runsOnMediaRuntime,
     nonGgufRuntimeAvailable:
       (!chatOnlyMeasured || mlxRunsHere) &&
@@ -634,7 +597,6 @@ export const ModelInspector = memo(function ModelInspector({
   const precisionRunAction =
     isMlx &&
     onRun &&
-    !isDataset &&
     !isEmbeddingOnly(model) &&
     !runsOnMediaRuntime &&
     (!chatOnlyMeasured || mlxRunsHere) &&
@@ -643,8 +605,6 @@ export const ModelInspector = memo(function ModelInspector({
       : undefined;
 
   const languages = parseLanguageTags(model.tags);
-  const datasetSizeBytes =
-    datasetSize?.numBytesParquet ?? datasetSize?.numBytesOriginal ?? null;
 
   return (
     <div className="flex flex-col">
@@ -663,10 +623,7 @@ export const ModelInspector = memo(function ModelInspector({
               {model.hubRepoId && (
                 <div className="flex shrink-0 items-center gap-0.5">
                   <CopyRepoButton repoId={model.hubRepoId} />
-                  <ViewRepositoryButton
-                    repoId={model.hubRepoId}
-                    isDataset={isDataset}
-                  />
+                  <ViewRepositoryButton repoId={model.hubRepoId} />
                 </div>
               )}
             </div>
@@ -683,32 +640,25 @@ export const ModelInspector = memo(function ModelInspector({
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-1.5">
-          {isDataset && (
-            <span className="inline-flex shrink-0 items-center rounded-full border border-violet-500/40 bg-transparent px-2 py-0.5 text-ui-11p5 font-medium text-violet-600 dark:text-violet-400">
-              Dataset
-            </span>
-          )}
-          {!isDataset && (
-            <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-muted px-2.5 text-ui-11p5 font-medium text-foreground dark:bg-[rgb(255_255_255_/_calc(0.04*var(--contrast-wash-gain,1)))]">
-              <HugeiconsIcon
-                icon={
-                  model.pipelineTag === "text-to-speech" ||
-                  model.pipelineTag === "text-to-audio"
-                    ? TextToSpeechIcon
-                    : CubeIcon
-                }
-                strokeWidth={1.75}
-                className="size-3 text-muted-foreground"
-              />
-              {taskLabel}
-            </span>
-          )}
+          <span className="inline-flex h-6 items-center gap-1.5 rounded-full bg-muted px-2.5 text-ui-11p5 font-medium text-foreground dark:bg-[rgb(255_255_255_/_calc(0.04*var(--contrast-wash-gain,1)))]">
+            <HugeiconsIcon
+              icon={
+                model.pipelineTag === "text-to-speech" ||
+                model.pipelineTag === "text-to-audio"
+                  ? TextToSpeechIcon
+                  : CubeIcon
+              }
+              strokeWidth={1.75}
+              className="size-3 text-muted-foreground"
+            />
+            {taskLabel}
+          </span>
           {model.private && <AccessChip label="Private" />}
           {gatedAccess && <AccessChip label="Gated" />}
           {model.capabilities.map((capability) => (
             <CapabilityPill key={capability.key} capability={capability} />
           ))}
-          {!isDataset && model.baseModel && baseModelSearchTerm && (
+          {model.baseModel && baseModelSearchTerm && (
             <BaseModelSearchChip
               baseModel={model.baseModel}
               searchTerm={baseModelSearchTerm}
@@ -718,103 +668,79 @@ export const ModelInspector = memo(function ModelInspector({
         </div>
       </div>
 
-      {isDataset &&
-        model.hubRepoId &&
-        (!model.isLocal || hasActiveHubDownload) && (
-          <InspectorDownloadSlot>
-            <DatasetDownloadSection
-              repoId={model.hubRepoId}
-              {...downloadState}
-              cachePath={model.path}
-              knownBytes={model.cachedBytes}
-              onChange={onInventoryChange}
-            />
-          </InspectorDownloadSlot>
-        )}
-      {isDataset && model.isLocal && !hasActiveHubDownload && model.path && (
-        <InspectorDownloadSlot>
-          <LocalDatasetCard
-            sourceLabel={model.sourceLabel}
+      <InspectorDownloadSlot>
+        {model.isLocal && !hasActiveHubDownload ? (
+          <LocalOnDeviceCard
+            showMemoryBar={!runsOnMediaRuntime}
+            modelId={model.id}
+            displayName={model.title}
+            repoId={model.hubRepoId}
+            sourceLabel={model.owner === model.sourceLabel ? "" : model.sourceLabel}
             source={model.localSource ?? "custom"}
-            path={model.path}
+            path={model.path ?? model.displayId}
+            isGguf={model.isGguf}
+            requiresVariant={model.requiresVariant}
+            modelFormat={model.modelFormat}
+            baseModel={model.baseModel}
+            baseModelSource={model.baseModelSource}
+            baseModelHubId={model.baseModelHubId}
+            baseModelSummary={model.baseModelSummary}
+            adapterType={model.adapterType}
+            trainingMethod={model.trainingMethod}
+            isActive={isActive}
+            activeGgufVariant={activeGgufVariant}
+            isLoading={isLoadingThisModel}
+            gpuGb={gpuGb}
+            gpuCount={gpuCount}
+            audioCppCardGb={audioCppCardGb}
+            systemRamGb={systemRamGb}
+            preferredFile={preferredGgufFile}
+            preferredFileIntent={preferredGgufFileIntent}
+            unsupportedReason={
+              unslothSupport.status === "unsupported" &&
+              !unslothSupport.supportedIn
+                ? (unslothSupport.reason ?? "Unsupported format")
+                : null
+            }
+            onRun={runAction}
+            runPending={runConfigPending}
+            onChange={onInventoryChange}
           />
-        </InspectorDownloadSlot>
-      )}
-      {!isDataset && (
-        <InspectorDownloadSlot>
-          {model.isLocal && !hasActiveHubDownload ? (
-            <LocalOnDeviceCard
-              showMemoryBar={!runsOnMediaRuntime}
-              modelId={model.id}
-              displayName={model.title}
-              repoId={model.hubRepoId}
-              sourceLabel={model.owner === model.sourceLabel ? "" : model.sourceLabel}
-              source={model.localSource ?? "custom"}
-              path={model.path ?? model.displayId}
-              isGguf={model.isGguf}
-              requiresVariant={model.requiresVariant}
-              modelFormat={model.modelFormat}
-              baseModel={model.baseModel}
-              baseModelSource={model.baseModelSource}
-              baseModelHubId={model.baseModelHubId}
-              baseModelSummary={model.baseModelSummary}
-              adapterType={model.adapterType}
-              trainingMethod={model.trainingMethod}
-              isActive={isActive}
-              activeGgufVariant={activeGgufVariant}
-              isLoading={isLoadingThisModel}
-              gpuGb={gpuGb}
-              gpuCount={gpuCount}
-              audioCppCardGb={audioCppCardGb}
-              systemRamGb={systemRamGb}
-              preferredFile={preferredGgufFile}
-              preferredFileIntent={preferredGgufFileIntent}
-              unsupportedReason={
-                unslothSupport.status === "unsupported" &&
-                !unslothSupport.supportedIn
-                  ? (unslothSupport.reason ?? "Unsupported format")
-                  : null
-              }
-              onRun={runAction}
-              runPending={runConfigPending}
-              onChange={onInventoryChange}
-            />
-          ) : (
-            <DownloadSection
-              showMemoryBar={!runsOnMediaRuntime}
-              mediaPage={mediaPage}
-              assetRuntime={mediaPage ?? (["text-to-speech", "text-to-audio"].includes(model.pipelineTag ?? model.task ?? "") ? "audio" : undefined)}
-              repoId={model.isLocal ? (model.hubRepoId ?? model.id) : model.id}
-              isGguf={model.isGguf}
-              {...downloadState}
-              companionPrefetch={model.companionPrefetch === true}
-              modelFormat={model.modelFormat}
-              isActive={isActive}
-              activeQuant={isActive ? (activeGgufVariant ?? null) : null}
-              preferredGgufFile={preferredGgufFile}
-              preferredGgufFileIntent={preferredGgufFileIntent}
-              isLoadingThisModel={isLoadingThisModel}
-              gpuGb={gpuGb}
-              gpuCount={gpuCount}
-              audioCppCardGb={audioCppCardGb}
-              systemRamGb={systemRamGb}
-              unifiedLoadBudgetGb={
-                runsOnMediaRuntime ? null : unifiedLoadBudgetGb
-              }
-              cachePath={model.path}
-              knownBytes={model.cachedBytes}
-              onRun={runAction}
-              runPending={runConfigPending}
-              onChange={onInventoryChange}
-              isMlx={isMlx}
-              onRunPrecision={precisionRunAction}
-              onRunCheckpoint={mediaPage === "images" && onRun && model.hubRepoId
-                ? (checkpointFilename) => onRun({ checkpointFilename }, "images")
-                : undefined}
-            />
-          )}
-        </InspectorDownloadSlot>
-      )}
+        ) : (
+          <DownloadSection
+            showMemoryBar={!runsOnMediaRuntime}
+            mediaPage={mediaPage}
+            assetRuntime={mediaPage ?? (["text-to-speech", "text-to-audio"].includes(model.pipelineTag ?? model.task ?? "") ? "audio" : undefined)}
+            repoId={model.isLocal ? (model.hubRepoId ?? model.id) : model.id}
+            isGguf={model.isGguf}
+            {...downloadState}
+            companionPrefetch={model.companionPrefetch === true}
+            modelFormat={model.modelFormat}
+            isActive={isActive}
+            activeQuant={isActive ? (activeGgufVariant ?? null) : null}
+            preferredGgufFile={preferredGgufFile}
+            preferredGgufFileIntent={preferredGgufFileIntent}
+            isLoadingThisModel={isLoadingThisModel}
+            gpuGb={gpuGb}
+            gpuCount={gpuCount}
+            audioCppCardGb={audioCppCardGb}
+            systemRamGb={systemRamGb}
+            unifiedLoadBudgetGb={
+              runsOnMediaRuntime ? null : unifiedLoadBudgetGb
+            }
+            cachePath={model.path}
+            knownBytes={model.cachedBytes}
+            onRun={runAction}
+            runPending={runConfigPending}
+            onChange={onInventoryChange}
+            isMlx={isMlx}
+            onRunPrecision={precisionRunAction}
+            onRunCheckpoint={mediaPage === "images" && onRun && model.hubRepoId
+              ? (checkpointFilename) => onRun({ checkpointFilename }, "images")
+              : undefined}
+          />
+        )}
+      </InspectorDownloadSlot>
 
       <div className="pb-5 pt-5">
         {selectionHiddenByFilters && (
@@ -854,9 +780,7 @@ export const ModelInspector = memo(function ModelInspector({
             }
             icon={FavouriteIcon}
           />
-          {!isDataset && (
-            <StatRow label="Parameters" value={paramsLabel} icon={CpuIcon} />
-          )}
+          <StatRow label="Parameters" value={paramsLabel} icon={CpuIcon} />
           {libraryLabel && (
             <StatRow
               label="Library"
@@ -864,29 +788,6 @@ export const ModelInspector = memo(function ModelInspector({
               icon={LibrariesIcon}
             />
           )}
-          {isDataset && datasetSize?.numRows != null && (
-            <StatRow
-              label="Rows"
-              value={formatCompact(datasetSize.numRows)}
-              icon={Database02Icon}
-            />
-          )}
-          {isDataset && datasetSizeBytes != null && (
-            <StatRow
-              label="Size"
-              value={formatBytes(datasetSizeBytes)}
-              icon={PackageIcon}
-            />
-          )}
-          {isDataset &&
-            datasetSize?.numSplits != null &&
-            datasetSize.numSplits > 0 && (
-              <StatRow
-                label="Splits"
-                value={String(datasetSize.numSplits)}
-                icon={LayersLogoIcon}
-              />
-            )}
           {languages.length > 0 && (
             <StatRow
               label="Languages"
@@ -901,7 +802,6 @@ export const ModelInspector = memo(function ModelInspector({
           <StatRow label="License" value={licenseLabel} icon={LicenseIcon} />
         </StatGrid>
         <ModelStatusChips
-          isDataset={isDataset}
           isGguf={model.isGguf}
           chatOnly={chatOnly && !mlxRunsHere}
           unslothSupport={unslothSupport}
@@ -913,7 +813,6 @@ export const ModelInspector = memo(function ModelInspector({
         {readmeReady && readmeRepoId && (
           <ModelReadme
             repoId={readmeRepoId}
-            kind={isDataset ? "dataset" : "model"}
             subject={readmeSubject}
           />
         )}

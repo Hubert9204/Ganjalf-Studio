@@ -14,7 +14,6 @@ import { fingerprintToken } from "@/features/hub/lib/token-fingerprint";
 import { bumpInventoryVersion } from "@/features/hub/stores/inventory-events";
 import { notifyModelDeleted } from "@/lib/model-lifecycle-events";
 import {
-  discardDeletedInventoryHints,
   discardDeletedModelInventoryHints,
 } from "../download-manager/download-manager-state";
 import type { ScanFolderStatus } from "../lib/scan-folder-status";
@@ -148,38 +147,6 @@ export interface LocalModelListResponse {
   hermes_dirs?: string[];
   models: LocalModelInfo[];
 }
-
-export interface CachedDatasetRepo {
-  repo_id: string;
-  size_bytes: number;
-  /** Epoch seconds; absent when no cache path has a readable mtime. */
-  last_modified?: number | null;
-  cache_path?: string;
-  load_cache_path?: string;
-  partial?: boolean;
-  partial_transport?: string | null;
-  partial_resumable?: boolean;
-}
-
-export type LocalDatasetInfo = {
-  metadata?: {
-    actual_num_records?: number | null;
-    target_num_records?: number | null;
-    total_num_batches?: number | null;
-    num_completed_batches?: number | null;
-    columns?: string[] | null;
-  } | null;
-  id: string;
-  label: string;
-  path: string;
-  source: "recipe" | "upload";
-  rows?: number | null;
-  updated_at?: number | null;
-};
-
-export type LocalDatasetsResponse = {
-  datasets: LocalDatasetInfo[];
-};
 
 export interface ScanFolderInfo {
   id: number;
@@ -330,39 +297,6 @@ export async function listCachedModels(
   return (await fetchCachedModelsInventory(hfToken)).cached;
 }
 
-export async function listLocalDatasets(): Promise<LocalDatasetsResponse> {
-  const response = await withHubTimeout(INVENTORY_TIMEOUT_MS, (signal) =>
-    authFetch("/api/hub/datasets/local", { signal }),
-  );
-  return parseJsonOrThrow<LocalDatasetsResponse>(response);
-}
-
-export async function listCachedDatasets(): Promise<CachedDatasetRepo[]> {
-  const response = await withHubTimeout(INVENTORY_TIMEOUT_MS, (signal) =>
-    authFetch("/api/hub/datasets/cached", { signal }),
-  );
-  const data = await parseJsonOrThrow<{ cached: CachedDatasetRepo[] }>(response);
-  return data.cached;
-}
-
-export async function deleteCachedDataset(
-  repoId: string,
-  cachePath?: string | null,
-): Promise<void> {
-  const payload: Record<string, string> = { repo_id: repoId };
-  if (cachePath) {
-    payload.cache_path = cachePath;
-  }
-  const response = await authFetch("/api/hub/datasets/cached", {
-    method: "DELETE",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  await throwIfNotOk(response, `Failed to delete dataset (${response.status})`);
-  discardDeletedInventoryHints(repoId, ["dataset"]);
-  bumpInventoryVersion();
-}
-
 export interface CompanionAssetInfo {
   repo_id: string;
   size_bytes: number;
@@ -470,16 +404,6 @@ export async function revealLocalModel(path: string, id?: string): Promise<void>
     body: JSON.stringify({ path, id }),
   });
   await throwIfNotOk(response);
-}
-
-export async function deleteUploadedDataset(id: string): Promise<void> {
-  const response = await authFetch("/api/hub/datasets/local/upload", {
-    method: "DELETE",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ id }),
-  });
-  await throwIfNotOk(response);
-  bumpInventoryVersion();
 }
 
 export async function deleteLocalModel(path: string, id?: string): Promise<void> {

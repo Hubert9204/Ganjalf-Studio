@@ -257,7 +257,6 @@ paths = (
     '/api/providers/',
     '/api/engines',
     '/api/hub/active-downloads',
-    '/api/hub/datasets/active-downloads',
     '/api/export/status',
     '/api/settings/hugging-face-token',
     '/api/settings/pinned-models',

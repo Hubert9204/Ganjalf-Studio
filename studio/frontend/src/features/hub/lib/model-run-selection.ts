@@ -246,16 +246,14 @@ export function hubAudioRunRefused(
 
 export function isHubModelRunEligible({
   model,
-  isDataset,
   mediaRuntime,
   nonGgufRuntimeAvailable,
 }: {
   model: SelectedModelView | null;
-  isDataset: boolean;
   mediaRuntime: boolean;
   nonGgufRuntimeAvailable: boolean;
 }): boolean {
-  if (!model || isDataset) {
+  if (!model) {
     return false;
   }
 

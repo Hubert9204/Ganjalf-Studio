@@ -2062,16 +2062,6 @@ export const hi = {
         loadError: "स्टार्टअप की पूर्व-तैयारी की सेटिंग्स लोड करने में विफल।",
         saveError: "स्टार्टअप की पूर्व-तैयारी की सेटिंग्स सहेजने में विफल।",
       },
-      helperLlm: {
-        sectionTitle: "Helper LLM",
-        preloadOnStartup: "स्टार्टअप पर Helper LLM को प्री-कैश करें",
-        preloadOnStartupDescription:
-          "स्टार्टअप पर AI Assist हेल्पर मॉडल को पृष्ठभूमि में डाउनलोड करें। डिफ़ॉल्ट रूप से बंद; AI Assist अभी भी इसे मांग पर प्राप्त कर सकता है।",
-        disabledByEnv:
-          "बैकएंड एनवायरनमेंट में UNSLOTH_HELPER_MODEL_DISABLE द्वारा अक्षम।",
-        loadError: "Helper LLM सेटिंग्स लोड करने में विफल।",
-        saveError: "Helper LLM सेटिंग्स सहेजने में विफल।",
-      },
       developerMode: {
         sectionTitle: "डेवलपर मोड",
         videoCpu: "CPU पर वीडियो जनरेशन की अनुमति दें (प्रायोगिक)",
@@ -3710,7 +3700,6 @@ export const hi = {
         generateVideo: "वीडियो बनाएँ",
         runRecipe: "Data Recipe चलाएँ",
         getJob: "जॉब की स्थिति",
-        datasets: "डेटासेट",
         startTraining: "ट्रेनिंग शुरू करें",
         listTrainingRuns: "ट्रेनिंग रन",
         exportModel: "मॉडल एक्सपोर्ट करें",
@@ -3735,7 +3724,6 @@ export const hi = {
         generateVideo: "वीडियो बनाएँ।",
         runRecipe: "डेटासेट बनाने के लिए Data Recipe चलाएँ।",
         getJob: "लंबे काम को पूरा होने तक देखें।",
-        datasets: "डेटासेट दिखाएँ और अपलोड करें।",
         startTraining: "fine-tuning शुरू करें।",
         listTrainingRuns: "ट्रेनिंग रन और उनके नतीजे दिखाएँ।",
         exportModel: "ट्रेन किया गया मॉडल एक्सपोर्ट करें, जैसे GGUF में।",

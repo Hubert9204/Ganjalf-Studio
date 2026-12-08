@@ -63,7 +63,6 @@ function preferredLocalRow(
 
 export function useModelsSelection({
   isDiscoverTab,
-  isDatasetMode,
   discoverRows,
   cachedRows,
   localRows,
@@ -76,7 +75,6 @@ export function useModelsSelection({
   online,
 }: {
   isDiscoverTab: boolean;
-  isDatasetMode: boolean;
   discoverRows: DiscoverRow[];
   cachedRows: CachedInventoryRow[];
   localRows: LocalInventoryRow[];
@@ -96,13 +94,6 @@ export function useModelsSelection({
   >(null);
   const [discoverSelectedSnapshot, setDiscoverSelectedSnapshot] =
     useState<DiscoverRow | null>(null);
-
-  const [prevDatasetMode, setPrevDatasetMode] = useState(isDatasetMode);
-  if (prevDatasetMode !== isDatasetMode) {
-    setPrevDatasetMode(isDatasetMode);
-    setDiscoverSelectedId(null);
-    setDiscoverSelectedSnapshot(null);
-  }
 
   const discoverRowById = useMemo(
     () => new Map(discoverRows.map((row) => [row.id, row])),
@@ -214,18 +205,17 @@ export function useModelsSelection({
 
   const selectedDiscoverResource = useMemo(() => {
     if (!selectedDiscoverRow) return null;
-    const formatHint: InventoryResourceFormatHint = isDatasetMode
-      ? null
-      : selectedDiscoverRow.result.isGguf
-        ? "gguf"
-        : "non-gguf";
+    const formatHint: InventoryResourceFormatHint = selectedDiscoverRow.result
+      .isGguf
+      ? "gguf"
+      : "non-gguf";
     return resolveInventoryResource({
       repoId: selectedDiscoverRow.result.id,
       cachedRows,
       localRows,
       formatHint,
     });
-  }, [cachedRows, isDatasetMode, localRows, selectedDiscoverRow]);
+  }, [cachedRows, localRows, selectedDiscoverRow]);
 
   const selectedCachedRow = useMemo(() => {
     if (selectedDiscoverResource) return selectedDiscoverResource.cachedRow;
@@ -280,12 +270,11 @@ export function useModelsSelection({
 
   const selectedRepoMetadata = useSelectedModelMetadata(selectedMetadataRepoId, {
     accessToken,
-    enabled: !isDatasetMode && !selectedResultFromFeed,
+    enabled: !selectedResultFromFeed,
     online,
   });
   const selectedHfResult = selectedResultFromFeed ?? selectedRepoMetadata.result;
   const metadataUnavailable =
-    !isDatasetMode &&
     !selectedResultFromFeed &&
     !!selectedHubRepoId &&
     selectedRepoMetadata.error;
@@ -294,7 +283,6 @@ export function useModelsSelection({
     if (!selectedDiscoverRow) return null;
     if (discoverRowById.has(selectedDiscoverRow.id)) return selectedDiscoverRow;
     if (
-      !isDatasetMode &&
       selectedHfResult &&
       selectedHfResult.id.toLowerCase() === selectedDiscoverRow.id.toLowerCase()
     ) {
@@ -307,7 +295,6 @@ export function useModelsSelection({
   }, [
     selectedDiscoverRow,
     discoverRowById,
-    isDatasetMode,
     selectedHfResult,
     cachedRows,
     localRows,
@@ -318,7 +305,6 @@ export function useModelsSelection({
     selectedCachedRow,
     selectedLocalRow,
     selectedHfResult,
-    isDatasetMode,
   });
 
   return {

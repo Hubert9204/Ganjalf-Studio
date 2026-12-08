@@ -6,7 +6,7 @@ import {
   type useChatModelRuntime,
   useChatRuntimeStore,
 } from "@/features/chat";
-import { isPrecisionFolderName } from "@/features/hub/lib/dataset-size";
+import { isPrecisionFolderName } from "@/features/hub/lib/model-size";
 import {
   isNativeFileLabel,
   isStandaloneGgufPath,

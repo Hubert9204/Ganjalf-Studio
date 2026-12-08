@@ -33,7 +33,6 @@ test("a README pinned to a revision is read from that revision only", async () =
   const r = readme(() => 200);
   const fetched = await r.api.fetchReadme(
     "FastFlowLM/Qwen3.5-9B-NPU2",
-    "model",
     null,
     "flm_q4k_high_precision",
   );
@@ -45,12 +44,12 @@ test("a README pinned to a revision is read from that revision only", async () =
     "https://huggingface.co/FastFlowLM/Qwen3.5-9B-NPU2/resolve/flm_q4k_high_precision/README.md",
   ]);
   assert.equal(
-    r.api.readmeBaseUrl("FastFlowLM/Qwen3.5-9B-NPU2", "model", fetched!.branch),
+    r.api.readmeBaseUrl("FastFlowLM/Qwen3.5-9B-NPU2", fetched!.branch),
     "https://huggingface.co/FastFlowLM/Qwen3.5-9B-NPU2/resolve/flm_q4k_high_precision/",
   );
   // Relative image links resolve against the same, encoded, revision the README came from.
   assert.equal(
-    r.api.readmeBaseUrl("FastFlowLM/Branch-1B-NPU2", "model", "release/v2"),
+    r.api.readmeBaseUrl("FastFlowLM/Branch-1B-NPU2", "release/v2"),
     "https://huggingface.co/FastFlowLM/Branch-1B-NPU2/resolve/release%2Fv2/",
   );
 });
@@ -68,7 +67,7 @@ test("without a revision the README falls back from main to master", async () =>
 
   const pinned = readme(() => 404);
   assert.equal(
-    await pinned.api.fetchReadme("FastFlowLM/Gone-NPU2", "model", null, "v2"),
+    await pinned.api.fetchReadme("FastFlowLM/Gone-NPU2", null, "v2"),
     null,
   );
   assert.equal(pinned.urls.length, 1);

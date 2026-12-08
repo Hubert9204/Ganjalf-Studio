@@ -2055,16 +2055,6 @@ export const ko = {
         loadError: "시작 시 사전 준비 설정을 불러오지 못했습니다.",
         saveError: "시작 시 사전 준비 설정을 저장하지 못했습니다.",
       },
-      helperLlm: {
-        sectionTitle: "보조 LLM",
-        preloadOnStartup: "시작 시 보조 LLM 미리 캐시",
-        preloadOnStartupDescription:
-          "시작 시 백그라운드에서 AI Assist 헬퍼 모델을 다운로드합니다. 기본값은 비활성화이며, AI Assist는 필요할 때 언제든 가져올 수 있습니다.",
-        disabledByEnv:
-          "백엔드 환경의 UNSLOTH_HELPER_MODEL_DISABLE에 의해 비활성화되었습니다.",
-        loadError: "보조 LLM 설정을 불러오지 못했습니다.",
-        saveError: "보조 LLM 설정을 저장하지 못했습니다.",
-      },
       developerMode: {
         sectionTitle: "개발자 모드",
         videoCpu: "CPU에서 동영상 생성 허용 (실험적)",
@@ -3689,7 +3679,6 @@ export const ko = {
         generateVideo: "비디오 생성",
         runRecipe: "Data Recipe 실행",
         getJob: "작업 상태",
-        datasets: "데이터셋",
         startTraining: "학습 시작",
         listTrainingRuns: "학습 실행",
         exportModel: "모델 내보내기",
@@ -3714,7 +3703,6 @@ export const ko = {
         generateVideo: "동영상을 생성합니다.",
         runRecipe: "Data Recipe를 실행해 데이터셋을 만듭니다.",
         getJob: "긴 작업을 끝날 때까지 따라갑니다.",
-        datasets: "데이터셋을 나열하고 업로드합니다.",
         startTraining: "파인튜닝을 시작합니다.",
         listTrainingRuns: "학습 실행과 결과를 나열합니다.",
         exportModel: "학습된 모델을 GGUF 등으로 내보냅니다.",

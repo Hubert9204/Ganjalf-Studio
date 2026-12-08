@@ -77,25 +77,6 @@ def test_a_path_outside_the_shared_cache_is_still_refused(shared_cache, tmp_path
     assert exc.value.status_code == 403
 
 
-def test_the_dataset_picker_can_read_a_visible_cached_dataset(shared_cache):
-    from hub.schemas.datasets import LocalDatasetOptionsRequest
-    from hub.services.datasets import local_options
-
-    visible = LocalDatasetOptionsRequest(
-        dataset_name = "public/set",
-        local_path = _snapshot(shared_cache, "datasets", "public/set"),
-    )
-    run_as(ALICE, local_options.local_dataset_options, visible)
-
-    hidden = LocalDatasetOptionsRequest(
-        dataset_name = "private/set",
-        local_path = _snapshot(shared_cache, "datasets", "private/set"),
-    )
-    with pytest.raises(HTTPException) as exc:
-        run_as(ALICE, local_options.local_dataset_options, hidden)
-    assert exc.value.status_code == 403
-
-
 def test_a_cached_claim_on_an_invisible_repo_is_refused(shared_cache):
     """``model_known_cached`` makes the preflight pin the shared cache copy locally, so the caller's own Hub token never authorizes the repo: check it here or nothing does."""
     with pytest.raises(HTTPException) as exc:

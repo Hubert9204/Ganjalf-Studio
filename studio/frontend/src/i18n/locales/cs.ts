@@ -2236,16 +2236,6 @@ export const cs = {
         loadError: "Nastavení předběžné přípravy při spuštění se nepodařilo načíst.",
         saveError: "Nastavení předběžné přípravy při spuštění se nepodařilo uložit.",
       },
-      helperLlm: {
-        sectionTitle: "Pomocný LLM",
-        preloadOnStartup: "Při spuštění předem stáhnout pomocný LLM",
-        preloadOnStartupDescription:
-          "Při spuštění stáhnout na pozadí pomocný model AI Assist. Ve výchozím nastavení vypnuto; AI Assist si ho může stáhnout i na vyžádání.",
-        disabledByEnv:
-          "Vypnuto proměnnou UNSLOTH_HELPER_MODEL_DISABLE v prostředí backendu.",
-        loadError: "Nastavení pomocného LLM se nepodařilo načíst.",
-        saveError: "Nastavení pomocného LLM se nepodařilo uložit.",
-      },
       developerMode: {
         sectionTitle: "Vývojářský režim",
         videoCpu: "Povolit generování videa na CPU (experimentální)",
@@ -4200,7 +4190,6 @@ export const cs = {
         generateVideo: "Generovat video",
         runRecipe: "Spustit Data Recipe",
         getJob: "Stav úlohy",
-        datasets: "Datasety",
         startTraining: "Spustit trénování",
         listTrainingRuns: "Běhy trénování",
         exportModel: "Exportovat model",
@@ -4225,7 +4214,6 @@ export const cs = {
         generateVideo: "Vygenerovat video.",
         runRecipe: "Spustit Data Recipe a vytvořit datovou sadu.",
         getJob: "Sledovat dlouhou úlohu až do konce.",
-        datasets: "Vypsat a nahrát datové sady.",
         startTraining: "Spustit fine-tuning.",
         listTrainingRuns: "Vypsat tréninky a jejich výsledky.",
         exportModel: "Exportovat natrénovaný model, například do GGUF.",

@@ -1062,10 +1062,7 @@ export function AudioPage({
   );
   const forgetModel = useAudioWorkspaceStore((state) => state.forgetModel);
   // Folder rows let a single audio.cpp folder delete show the folder is gone.
-  const modelInventory = useHubInventory({
-    kind: "models",
-    includeUmbrellaFolders: true,
-  });
+  const modelInventory = useHubInventory({ includeUmbrellaFolders: true });
   // Deleted repo -> delete time, kept until a Hub cache fetch sent after it has settled.
   const deletedModelsRef = useRef(new Map<string, number>());
   const [deletedModelsTick, setDeletedModelsTick] = useState(0);

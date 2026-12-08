@@ -88,7 +88,8 @@ test("Model folders and Free up space are icon buttons with labels", () => {
 
 test("On Device keeps format and sort as dropdowns, with MLX and Exports & Fine-tunes", () => {
   const toolbar = readSrc("features/hub/catalog/models-toolbar.tsx");
-  assert.match(toolbar, /\{!isDataset && \(\s*<HubOptionMenu<FormatMenuValue>/);
+  // The format menu shows on both tabs, unconditionally.
+  assert.match(toolbar, /\n {8}<HubOptionMenu<FormatMenuValue>/);
   assert.match(toolbar, /tab === "downloaded" && \(\s*<HubOptionMenu<InventorySort>/);
   assert.match(toolbar, /option\.value === "unsloth"\s*\? tab === "downloaded"\s*: option\.value !== "recommended" \|\| tab === "discover"/);
   const panel = readSrc("features/hub/catalog/model-search-filters.tsx");

@@ -2041,16 +2041,6 @@ export const zhCN = {
         loadError: "加载启动准备设置失败。",
         saveError: "保存启动准备设置失败。",
       },
-      helperLlm: {
-        sectionTitle: "辅助 LLM",
-        preloadOnStartup: "启动时预缓存辅助 LLM",
-        preloadOnStartupDescription:
-          "启动时在后台下载 AI Assist 辅助模型。默认关闭；AI Assist 仍可按需获取。",
-        disabledByEnv:
-          "已由后端环境中的 UNSLOTH_HELPER_MODEL_DISABLE 禁用。",
-        loadError: "加载辅助 LLM 设置失败。",
-        saveError: "保存辅助 LLM 设置失败。",
-      },
       developerMode: {
         sectionTitle: "开发者模式",
         videoCpu: "允许在 CPU 上生成视频（实验性）",
@@ -3645,7 +3635,6 @@ export const zhCN = {
         generateVideo: "生成视频",
         runRecipe: "运行 Data Recipe",
         getJob: "任务状态",
-        datasets: "数据集",
         startTraining: "开始训练",
         listTrainingRuns: "训练运行",
         exportModel: "导出模型",
@@ -3670,7 +3659,6 @@ export const zhCN = {
         generateVideo: "生成视频。",
         runRecipe: "运行 Data Recipe 来构建数据集。",
         getJob: "跟踪一个长任务直到完成。",
-        datasets: "列出并上传数据集。",
         startTraining: "开始一次微调。",
         listTrainingRuns: "列出训练运行及其结果。",
         exportModel: "导出训练好的模型，例如导出为 GGUF。",

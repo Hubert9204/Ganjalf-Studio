@@ -123,13 +123,13 @@ test("the range thumbs can share a stop, so <1B and >500B are reachable as limit
   assert.match(readSrc("features/hub/catalog/model-search-filters.tsx"), /minStepsBetweenThumbs=\{0\}/);
 });
 
-test("Datasets only replaces the toolbar's Models / Datasets toggle", () => {
+test("the Hub lists models only: no datasets switch or resource toggle", () => {
   const popover = readSrc("features/hub/catalog/model-search-filters.tsx");
   assert.doesNotMatch(popover, /Base only/);
-  assert.match(popover, /label="Datasets only"[\s\S]{0,200}checked=\{datasets\}/);
+  assert.doesNotMatch(popover, /Datasets only/);
   const toolbar = readSrc("features/hub/catalog/models-toolbar.tsx");
   assert.doesNotMatch(toolbar, /aria-label="Resource type"/);
-  assert.match(toolbar, /onResourceTypeChange\(on \? "datasets" : "models"\)/);
+  assert.doesNotMatch(toolbar, /onResourceTypeChange/);
 });
 
 test("LTX versions are video, and video-to-video is not offered as runnable video gen", () => {
@@ -185,21 +185,14 @@ test("3D Diffusers pipelines are neither image nor video gen, and Text only neve
   }
 });
 
-test("changing tabs clears dataset modalities along with the other hidden filters", () => {
-  assert.match(readSrc("features/hub/hub-page.tsx"), /setSearchFilters\(\{\}\);\s*setDatasetModalities\(\[\]\);\s*setUploaderPick\(null\);\s*setFirstPickArmed\(true\);\s*setModelsTab\(next\);/);
+test("changing tabs clears the hidden filters", () => {
+  assert.match(readSrc("features/hub/hub-page.tsx"), /setSearchFilters\(\{\}\);\s*setUploaderPick\(null\);\s*setFirstPickArmed\(true\);\s*setModelsTab\(next\);/);
 });
 
 test("Wan is matched as a family name, not anywhere in the repo name", () => {
   assert.equal(generationKinds(["diffusers"], undefined, "Wan-AI/Wan2.2-T2V-A14B").video, true);
   assert.equal(generationKinds([], undefined, "someone/swan2-7b").video, false);
   assert.equal(detectCapabilities([], undefined, "someone/swan2-7b").some((c) => c.key === "diffusion"), false);
-});
-
-test("back/forward between models and datasets drops the other kind's hidden bounds", () => {
-  assert.match(
-    readSrc("features/hub/hub-page.tsx"),
-    /syncedUrlKind\.current = urlResourceType;[\s\S]{0,300}setSearchFilters\(\{\}\);\s*setDatasetModalities\(\[\]\);/,
-  );
 });
 
 test("capabilities light the filter dot only where they apply", () => {

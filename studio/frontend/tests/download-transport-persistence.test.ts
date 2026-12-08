@@ -97,11 +97,11 @@ test("reload hydration keeps only a resolved active transport", () => {
 });
 
 test("the active transport is written with the persisted job", () => {
-  const key = jobKeyOf("dataset", "org/dataset", null);
+  const key = jobKeyOf("model", "org/persisted-model", null);
   const job: ManagedDownload = {
     key,
-    kind: "dataset",
-    repoId: "org/dataset",
+    kind: "model",
+    repoId: "org/persisted-model",
     variant: null,
     state: "running",
     downloadedBytes: 50,

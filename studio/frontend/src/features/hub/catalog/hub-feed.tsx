@@ -14,13 +14,11 @@ export interface HubFeedSectionData {
 export const HubFeed = memo(function HubFeed({
   trending,
   deviceType,
-  isDataset,
   onSelect,
   onOpenChannel,
 }: {
   trending: HubFeedSectionData;
   deviceType: string | null;
-  isDataset: boolean;
   onSelect: (id: string) => void;
   onOpenChannel: (section: HubSection) => void;
 }) {
@@ -33,7 +31,6 @@ export const HubFeed = memo(function HubFeed({
         onSelect={onSelect}
         onOpenList={() => onOpenChannel("trending")}
         deviceType={deviceType}
-        isDataset={isDataset}
       />
     </div>
   );

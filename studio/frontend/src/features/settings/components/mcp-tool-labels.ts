@@ -20,7 +20,6 @@ export const MCP_TOOL_LABEL_KEYS: Readonly<Record<string, TranslationKey>> = {
   generate_video: "settings.mcp.toolLabels.generateVideo",
   run_recipe: "settings.mcp.toolLabels.runRecipe",
   get_job: "settings.mcp.toolLabels.getJob",
-  datasets: "settings.mcp.toolLabels.datasets",
   start_training: "settings.mcp.toolLabels.startTraining",
   list_training_runs: "settings.mcp.toolLabels.listTrainingRuns",
   export_model: "settings.mcp.toolLabels.exportModel",
@@ -46,7 +45,6 @@ export const MCP_TOOL_DESCRIPTION_KEYS: Readonly<Record<string, TranslationKey>>
   generate_video: "settings.mcp.toolDescriptions.generateVideo",
   run_recipe: "settings.mcp.toolDescriptions.runRecipe",
   get_job: "settings.mcp.toolDescriptions.getJob",
-  datasets: "settings.mcp.toolDescriptions.datasets",
   start_training: "settings.mcp.toolDescriptions.startTraining",
   list_training_runs: "settings.mcp.toolDescriptions.listTrainingRuns",
   export_model: "settings.mcp.toolDescriptions.exportModel",
@@ -100,7 +98,7 @@ const MCP_TOOL_GROUPS: readonly {
   {
     id: "library",
     labelKey: "settings.mcp.tools.groups.library",
-    areas: ["data", "library"],
+    areas: ["library"],
   },
   {
     id: "jobs",

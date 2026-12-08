@@ -35,12 +35,10 @@ import {
   removeRecentSearch,
   useRecentSearches,
 } from "../lib/recent-searches";
-import type { DatasetModality } from "../lib/dataset-filters";
 import { FORMAT_FILTER_OPTIONS } from "../lib/view-models";
 import type {
   ModelFormatFilter,
   ModelsTab,
-  ResourceTypeFilter,
 } from "../types";
 import { type HubOption, HubOptionMenu } from "./hub-option-menu";
 import {
@@ -80,15 +78,11 @@ export const ModelsToolbar = memo(function ModelsToolbar({
   isLoading,
   sortBy,
   onSortChange,
-  resourceType,
-  onResourceTypeChange,
   formatFilter,
   onFormatFilterChange,
   capabilityFilters,
   onCapabilityFiltersChange,
   isolateFirstCapability,
-  datasetModalities,
-  onDatasetModalitiesChange,
   fitOnDeviceOnly,
   onFitOnDeviceOnlyChange,
   onManageLocalFolders,
@@ -128,8 +122,6 @@ export const ModelsToolbar = memo(function ModelsToolbar({
   isLoading: boolean;
   sortBy: HfSortKey;
   onSortChange: (value: HfSortKey) => void;
-  resourceType: ResourceTypeFilter;
-  onResourceTypeChange: (value: ResourceTypeFilter) => void;
   formatFilter: ModelFormatFilter;
   onFormatFilterChange: (value: ModelFormatFilter) => void;
   /** None picked means every capability. */
@@ -137,9 +129,6 @@ export const ModelsToolbar = memo(function ModelsToolbar({
   onCapabilityFiltersChange: (value: HubCapabilityFilter[]) => void;
   /** Until the first change from the defaults, a capability pick keeps just that one. */
   isolateFirstCapability: boolean;
-  /** Empty means every modality. */
-  datasetModalities: DatasetModality[];
-  onDatasetModalitiesChange: (value: DatasetModality[]) => void;
   /** Shared with the chat model selector: hide models over the device budget. */
   fitOnDeviceOnly: boolean;
   onFitOnDeviceOnlyChange: (value: boolean) => void;
@@ -185,8 +174,7 @@ export const ModelsToolbar = memo(function ModelsToolbar({
     return () => observer.disconnect();
   }, [showRecentSearches]);
 
-  const isDataset = resourceType === "datasets";
-  const npuList = formatFilter === "npu" && !isDataset;
+  const npuList = formatFilter === "npu";
   const hasTrailing = Boolean(query) || (isDiscover && isLoading);
   const formatOptions = useMemo<HubOption<FormatMenuValue>[]>(() => {
     const options: HubOption<FormatMenuValue>[] = FORMAT_FILTER_OPTIONS.filter(
@@ -275,21 +263,21 @@ export const ModelsToolbar = memo(function ModelsToolbar({
     ],
   );
   const hubSource = useHubSource();
-  const showCapabilities = isDiscover && !isDataset && !npuList;
+  const showCapabilities = isDiscover && !npuList;
   // The size and context limits read Hugging Face metadata, so only there.
   const showModelFilters = showCapabilities && hubSource !== "modelscope";
   const sortOptions = useMemo<HubOption<HfSortKey>[]>(
     () =>
       SORT_OPTIONS.filter(
         (option) =>
-          // Latest ranks Hugging Face models; datasets and ModelScope have no such ranking.
-          !(option.value === "fresh" && (isDataset || hubSource === "modelscope")) &&
+          // Latest ranks Hugging Face models; ModelScope has no such ranking.
+          !(option.value === "fresh" && hubSource === "modelscope") &&
           (hubSource !== "modelscope" || option.value !== "createdAt"),
       ).map((option) => ({
         value: option.value,
         label: option.label,
       })),
-    [hubSource, isDataset],
+    [hubSource],
   );
   // pl-4 / pr-3.5: the model picker's dropdown insets, so the two read alike.
   const triggerBase = cn(
@@ -381,10 +369,8 @@ export const ModelsToolbar = memo(function ModelsToolbar({
           }}
           placeholder={
             tab === "downloaded"
-              ? `Search on-device ${isDataset ? "datasets" : "models"}`
-              : isDataset
-                ? "Search datasets"
-                : "Search all models"
+              ? "Search on-device models"
+              : "Search all models"
           }
           className={cn(
             "field-soft h-9 rounded-full !border-0 pl-10 text-ui-13 placeholder:text-muted-foreground/80 focus-visible:!ring-0",
@@ -435,21 +421,14 @@ export const ModelsToolbar = memo(function ModelsToolbar({
           onUploadersChange={onUploadersChange}
           onReset={onResetFilters}
           showModelFilters={showModelFilters}
-          datasets={isDataset}
           modelSections={showCapabilities}
-          datasetSections={isDiscover && isDataset}
-          modalities={datasetModalities}
-          onModalitiesChange={onDatasetModalitiesChange}
-          onDatasetsChange={(on) =>
-            onResourceTypeChange(on ? "datasets" : "models")
-          }
           onDevice={onDeviceFilters}
           className={cn(
             triggerBase,
             "relative inline-flex size-9 shrink-0 items-center justify-center rounded-full p-0",
           )}
         />
-        {tab === "downloaded" && !isDataset && (
+        {tab === "downloaded" && (
           <Tooltip>
             <TooltipTrigger asChild={true}>
               <button
@@ -474,7 +453,7 @@ export const ModelsToolbar = memo(function ModelsToolbar({
           </Tooltip>
         )}
 
-        {tab === "downloaded" && !isDataset && (
+        {tab === "downloaded" && (
           <Tooltip>
             <TooltipTrigger asChild={true}>
               <button
@@ -500,24 +479,22 @@ export const ModelsToolbar = memo(function ModelsToolbar({
           </Tooltip>
         )}
 
-        {!isDataset && (
-          <HubOptionMenu<FormatMenuValue>
-            value={formatFilter}
-            options={formatOptions}
-            onValueChange={(value) => {
-              if (value === "finetune") {
-                onOpenFineTune();
-              } else {
-                onFormatFilterChange(value);
-              }
-            }}
-            ariaLabel="Format filter"
-            className={cn(
-              triggerBase,
-              "w-[calc(160px*var(--ui-space-scale,1))]",
-            )}
-          />
-        )}
+        <HubOptionMenu<FormatMenuValue>
+          value={formatFilter}
+          options={formatOptions}
+          onValueChange={(value) => {
+            if (value === "finetune") {
+              onOpenFineTune();
+            } else {
+              onFormatFilterChange(value);
+            }
+          }}
+          ariaLabel="Format filter"
+          className={cn(
+            triggerBase,
+            "w-[calc(160px*var(--ui-space-scale,1))]",
+          )}
+        />
 
         {tab === "downloaded" && (
           <HubOptionMenu<InventorySort>
@@ -570,31 +547,29 @@ export const ModelsToolbar = memo(function ModelsToolbar({
               </span>
             }
             footer={
-              isDataset ? undefined : (
-                <Tooltip>
-                  <TooltipTrigger asChild={true}>
-                    <button
-                      type="button"
-                      role="checkbox"
-                      aria-checked={fitOnDeviceOnly}
-                      onClick={() => onFitOnDeviceOnlyChange(!fitOnDeviceOnly)}
-                      className="hub-menu-row relative flex w-full cursor-pointer select-none items-center gap-2.5 py-2 pr-3 pl-3 text-left text-sm"
-                    >
-                      <Checkbox
-                        checked={fitOnDeviceOnly}
-                        tabIndex={-1}
-                        aria-hidden={true}
-                        className="pointer-events-none size-3.5 rounded-full [&_svg]:!size-2.5"
-                      />
-                      Only show models that fit
-                    </button>
-                  </TooltipTrigger>
-                  <TooltipContent side="bottom">
-                    Hides models larger than this device's memory budget.
-                    Downloaded models stay visible.
-                  </TooltipContent>
-                </Tooltip>
-              )
+              <Tooltip>
+                <TooltipTrigger asChild={true}>
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={fitOnDeviceOnly}
+                    onClick={() => onFitOnDeviceOnlyChange(!fitOnDeviceOnly)}
+                    className="hub-menu-row relative flex w-full cursor-pointer select-none items-center gap-2.5 py-2 pr-3 pl-3 text-left text-sm"
+                  >
+                    <Checkbox
+                      checked={fitOnDeviceOnly}
+                      tabIndex={-1}
+                      aria-hidden={true}
+                      className="pointer-events-none size-3.5 rounded-full [&_svg]:!size-2.5"
+                    />
+                    Only show models that fit
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">
+                  Hides models larger than this device's memory budget.
+                  Downloaded models stay visible.
+                </TooltipContent>
+              </Tooltip>
             }
           />
         )}

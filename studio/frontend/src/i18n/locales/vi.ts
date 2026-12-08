@@ -2233,16 +2233,6 @@ export const vi = {
         loadError: "Không thể tải cài đặt chuẩn bị sẵn khi khởi động.",
         saveError: "Không thể lưu cài đặt chuẩn bị sẵn khi khởi động.",
       },
-      helperLlm: {
-        sectionTitle: "LLM trợ giúp",
-        preloadOnStartup: "Lưu sẵn LLM trợ giúp vào bộ nhớ đệm khi khởi động",
-        preloadOnStartupDescription:
-          "Tải xuống mô hình trợ giúp AI Assist ở chế độ nền khi khởi động. Mặc định tắt; AI Assist vẫn có thể tải mô hình khi cần.",
-        disabledByEnv:
-          "Bị tắt bởi UNSLOTH_HELPER_MODEL_DISABLE trong môi trường backend.",
-        loadError: "Không thể tải cài đặt LLM trợ giúp.",
-        saveError: "Không thể lưu cài đặt LLM trợ giúp.",
-      },
       developerMode: {
         sectionTitle: "Chế độ nhà phát triển",
         videoCpu: "Cho phép tạo video trên CPU (thử nghiệm)",
@@ -4183,7 +4173,6 @@ export const vi = {
         generateVideo: "Tạo video",
         runRecipe: "Chạy Data Recipe",
         getJob: "Trạng thái tác vụ",
-        datasets: "Tập dữ liệu",
         startTraining: "Bắt đầu huấn luyện",
         listTrainingRuns: "Các lần huấn luyện",
         exportModel: "Xuất mô hình",
@@ -4208,7 +4197,6 @@ export const vi = {
         generateVideo: "Tạo một video.",
         runRecipe: "Chạy Data Recipe để tạo dataset.",
         getJob: "Theo dõi một tác vụ dài cho đến khi xong.",
-        datasets: "Liệt kê và tải lên dataset.",
         startTraining: "Bắt đầu một lần fine-tuning.",
         listTrainingRuns: "Liệt kê các lần huấn luyện và kết quả.",
         exportModel: "Xuất mô hình đã huấn luyện, ví dụ sang GGUF.",

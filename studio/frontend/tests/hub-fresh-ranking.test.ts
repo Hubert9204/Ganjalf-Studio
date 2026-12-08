@@ -112,14 +112,10 @@ test("Latest picked from the sort menu, outside any section, ranks the same way"
   assert.match(hook, /\.\.\.\(opts\.task \? \{ task: opts\.task \} : \{\}\),/);
 });
 
-test("datasets and ModelScope never offer Latest", () => {
+test("ModelScope never offers Latest", () => {
   const toolbar = readSrc("features/hub/catalog/models-toolbar.tsx");
   assert.match(
     toolbar,
-    /!\(option\.value === "fresh" && \(isDataset \|\| hubSource === "modelscope"\)\)/,
-  );
-  assert.match(
-    readSrc("features/hub/hub-page.tsx"),
-    /isDatasetMode && requestedSort === "fresh"\n\s*\? "createdAt"/,
+    /!\(option\.value === "fresh" && hubSource === "modelscope"\)/,
   );
 });

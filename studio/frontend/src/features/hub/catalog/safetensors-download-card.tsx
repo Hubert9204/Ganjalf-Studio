@@ -26,7 +26,7 @@ import {
   IMAGE_CATALOG,
 } from "@/features/model-picker/components/model-selector/model-catalog";
 import { bumpInventoryVersion } from "../stores/inventory-events";
-import { fetchModelSize, type ModelSizeInfo } from "../lib/dataset-size";
+import { fetchModelSize, type ModelSizeInfo } from "../lib/model-size";
 import { formatBytes } from "../lib/format";
 import { fingerprintToken } from "../lib/token-fingerprint";
 import { useHfTokenStore } from "../stores/hf-token-store";

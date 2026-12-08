@@ -2057,16 +2057,6 @@ export const ar = {
         loadError: "فشل تحميل إعدادات التهيئة المسبقة عند بدء التشغيل.",
         saveError: "فشل حفظ إعدادات التهيئة المسبقة عند بدء التشغيل.",
       },
-      helperLlm: {
-        sectionTitle: "نموذج LLM المساعد",
-        preloadOnStartup: "تحميل نموذج LLM المساعد مسبقًا عند بدء التشغيل",
-        preloadOnStartupDescription:
-          "تنزيل نموذج مساعد AI Assist في الخلفية عند بدء التشغيل. مُعطّل افتراضيًا؛ لا يزال بإمكان AI Assist جلبه عند الطلب.",
-        disabledByEnv:
-          "مُعطّل بواسطة UNSLOTH_HELPER_MODEL_DISABLE في بيئة الخادم.",
-        loadError: "فشل تحميل إعدادات نموذج LLM المساعد.",
-        saveError: "فشل حفظ إعدادات نموذج LLM المساعد.",
-      },
       developerMode: {
         sectionTitle: "وضع المطوّر",
         videoCpu: "السماح بتوليد الفيديو على CPU (تجريبي)",
@@ -3701,7 +3691,6 @@ export const ar = {
         generateVideo: "توليد الفيديو",
         runRecipe: "تشغيل Data Recipe",
         getJob: "حالة المهمة",
-        datasets: "مجموعات البيانات",
         startTraining: "بدء التدريب",
         listTrainingRuns: "عمليات التدريب",
         exportModel: "تصدير النموذج",
@@ -3726,7 +3715,6 @@ export const ar = {
         generateVideo: "توليد فيديو.",
         runRecipe: "تشغيل Data Recipe لبناء مجموعة بيانات.",
         getJob: "متابعة مهمة طويلة حتى تنتهي.",
-        datasets: "عرض مجموعات البيانات ورفعها.",
         startTraining: "بدء عملية ضبط دقيق.",
         listTrainingRuns: "عرض عمليات التدريب ونتائجها.",
         exportModel: "تصدير نموذج مدرّب، مثلًا إلى GGUF.",

@@ -36,8 +36,6 @@ export const SETTINGS_SEARCH_INDEX: Record<SettingsTab, TranslationKey[]> = {
     "settings.general.mlWarmup.datasetsLabel",
     "settings.general.mlWarmup.mediaLabel",
     "settings.general.mlWarmup.quantizationLabel",
-    "settings.general.helperLlm.sectionTitle",
-    "settings.general.helperLlm.preloadOnStartup",
     "settings.general.hub.sectionTitle",
     "settings.general.hub.source",
     "settings.general.hub.endpoint",

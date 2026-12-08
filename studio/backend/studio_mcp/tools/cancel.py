@@ -19,7 +19,6 @@ CancelKind = Literal[
     "video",
     "audio",
     "chat",
-    "dataset_download",
     "model_download",
 ]
 
@@ -34,7 +33,6 @@ async def cancel(
     "image" stops the generation in progress; "video" stops the render in progress, or with ``id`` only that video, refusing if it is not the one rendering.
     "chat" stops the reply with cancel_id ``id``.
     "audio" stops the generate_audio run whose cancel_id is ``id``; takes it already finished stay in Audio history.
-    "dataset_download" stops downloading the dataset ``id`` (its repo id).
     "model_download" stops the model download ``id`` that download_model returned; a speech-to-text download can't be stopped here.
     ``cancelled`` says whether this call stopped something.
     """

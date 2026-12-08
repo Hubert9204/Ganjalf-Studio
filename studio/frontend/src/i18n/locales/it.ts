@@ -1938,18 +1938,6 @@ export const it = {
         loadError: "Caricamento delle impostazioni di preparazione all'avvio non riuscito.",
         saveError: "Salvataggio delle impostazioni di preparazione all'avvio non riuscito.",
       },
-      helperLlm: {
-        sectionTitle: "LLM di supporto",
-        preloadOnStartup: "Scarica in anticipo l'LLM di supporto all'avvio",
-        preloadOnStartupDescription:
-          "Scarica in background il modello di supporto di AI Assist all'avvio. Disattivato per impostazione predefinita: AI Assist può comunque scaricarlo quando serve.",
-        disabledByEnv:
-          "Disattivato da UNSLOTH_HELPER_MODEL_DISABLE nell'ambiente del backend.",
-        loadError:
-          "Caricamento delle impostazioni dell'LLM di supporto non riuscito.",
-        saveError:
-          "Salvataggio delle impostazioni dell'LLM di supporto non riuscito.",
-      },
       developerMode: {
         sectionTitle: "Modalità sviluppatore",
         videoCpu: "Consenti la generazione video su CPU (sperimentale)",
@@ -3612,7 +3600,6 @@ export const it = {
         generateVideo: "Genera video",
         runRecipe: "Esegui Data Recipe",
         getJob: "Stato del job",
-        datasets: "Dataset",
         startTraining: "Avvia addestramento",
         listTrainingRuns: "Esecuzioni di addestramento",
         exportModel: "Esporta modello",
@@ -3637,7 +3624,6 @@ export const it = {
         generateVideo: "Generare un video.",
         runRecipe: "Eseguire una Data Recipe per creare un dataset.",
         getJob: "Seguire un lavoro lungo fino alla fine.",
-        datasets: "Elencare e caricare dataset.",
         startTraining: "Avviare un fine-tuning.",
         listTrainingRuns: "Elencare gli addestramenti e i loro risultati.",
         exportModel: "Esportare un modello addestrato, per esempio in GGUF.",

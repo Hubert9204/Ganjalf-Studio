@@ -137,10 +137,6 @@ import {
   supersedingRefresh,
 } from "./lib/superseded-refresh";
 import {
-  type DatasetModality,
-  matchesDatasetFilters,
-} from "./lib/dataset-filters";
-import {
   detectCapabilities,
   type HubCapabilityFilter,
 } from "./lib/model-capabilities";
@@ -167,7 +163,6 @@ import type {
   LocalInventoryRow,
   ModelFormatFilter,
   ModelsTab,
-  ResourceTypeFilter,
   SelectedModelView,
 } from "./types";
 
@@ -264,16 +259,14 @@ type DiscoverMode = "feed" | "channel-list" | "search";
 function buildFocusedHeading({
   query,
   channel,
-  isDataset,
 }: {
   query: string;
   channel: ChannelPreset | null;
-  isDataset: boolean;
 }): string {
   const trimmed = query.trim();
   if (trimmed) return `Results for "${trimmed}"`;
   if (channel && channel.id !== DEFAULT_DISCOVER_CHANNEL) return channel.label;
-  return isDataset ? "Datasets" : "Models";
+  return "Models";
 }
 
 // "All models" defaults to split layout; the choice persists across sessions.
@@ -580,16 +573,6 @@ export function ModelsPage() {
   const [uploaderPick, setUploaderPick] = useState<HubUploader[] | null>(null);
   // Until the popover's first change from the defaults, a capability pick keeps just that one.
   const [firstPickArmed, setFirstPickArmed] = useState(true);
-  const [datasetModalities, setDatasetModalities] = useState<
-    DatasetModality[]
-  >([]);
-  const handlePopoverModalitiesChange = useCallback(
-    (next: DatasetModality[]) => {
-      setFirstPickArmed(false);
-      setDatasetModalities(next);
-    },
-    [],
-  );
   const handlePopoverCapabilitiesChange = useCallback(
     (next: HubCapabilityFilter[]) => {
       setFirstPickArmed(false);
@@ -608,34 +591,15 @@ export function ModelsPage() {
     setFirstPickArmed(false);
     setUploaderPick(next);
   }, []);
-  const urlResourceType: ResourceTypeFilter =
-    hubSearch.kind === "datasets" ? "datasets" : "models";
-  const [resourceType, setResourceType] =
-    useState<ResourceTypeFilter>(urlResourceType);
-  // Resync on URL kind change (back/forward); it is only seeded on mount.
-  const syncedUrlKind = useRef(urlResourceType);
-  useEffect(() => {
-    if (syncedUrlKind.current === urlResourceType) {
-      return;
-    }
-    syncedUrlKind.current = urlResourceType;
-    setResourceType((current) =>
-      current === urlResourceType ? current : urlResourceType,
-    );
-    // Back/forward skips handleResourceTypeChange, so the other kind's hidden bounds go here too.
-    setSearchFilters({});
-    setDatasetModalities([]);
-  }, [urlResourceType]);
   const [discoverFormat, setDiscoverFormat] = useState<ModelFormatFilter>(
     () => findChannel(DEFAULT_DISCOVER_CHANNEL)?.format ?? "recommended",
   );
   const [downloadedFormat, setDownloadedFormat] =
     useState<ModelFormatFilter>("all");
   const isDiscoverTab = tab === "discover";
-  const isDatasetMode = resourceType === "datasets";
-  const hiddenEmbeddingModelIds = useHiddenEmbeddingModelIds(!isDatasetMode);
+  const hiddenEmbeddingModelIds = useHiddenEmbeddingModelIds(true);
   const urlSection = hubSearch.section ?? null;
-  const isModelDiscover = isDiscoverTab && !isDatasetMode;
+  const isModelDiscover = isDiscoverTab;
   const sectionChannelId: ChannelId | null = urlSection
     ? SECTION_TO_CHANNEL[urlSection]
     : null;
@@ -652,7 +616,7 @@ export function ModelsPage() {
     : undefined;
   const formatFilter = isDiscoverTab ? discoverFormat : downloadedFormat;
   const npuCatalogSource =
-    formatFilter === "npu" && !isDatasetMode ? npuSource : undefined;
+    formatFilter === "npu" ? npuSource : undefined;
   const showNpuCatalog = npuCatalogSource !== undefined;
   const npuCatalog = useNpuCatalog(npuCatalogSource);
   const urlNpu = hubSearch.npu ?? null;
@@ -674,7 +638,7 @@ export function ModelsPage() {
     npuLinkNeedsFormat({
       npu: urlNpu,
       formatFilter,
-      modelsMode: !isDatasetMode,
+      modelsMode: true,
       npuSupported: npuSource !== undefined,
     });
   useEffect(() => {
@@ -797,43 +761,11 @@ export function ModelsPage() {
       setSortBrowseActive(false);
       // The filters control is Discover-only, so a hidden filter must not reapply on return.
       setSearchFilters({});
-      setDatasetModalities([]);
       setUploaderPick(null);
       setFirstPickArmed(true);
       setModelsTab(next);
     },
     [setModelsTab],
-  );
-
-  const handleResourceTypeChange = useCallback(
-    (next: ResourceTypeFilter) => {
-      if (next === resourceType) return;
-      setResourceType(next);
-      setDownloadedFormat("all");
-      setCapabilityFilters([]);
-      setDatasetModalities([]);
-      setSearchFilters({});
-      setUploaderPick(null);
-      setFirstPickArmed(true);
-      setSortBrowseActive(false);
-      if (next === "models") {
-        const preset = findChannel(DEFAULT_DISCOVER_CHANNEL);
-        setDiscoverFormat(preset?.format ?? "recommended");
-        setSortBy(preset?.sort ?? "trendingScore");
-        setDirection("desc");
-      }
-      void navigate({
-        to: "/hub",
-        search: (prev) => ({
-          ...prev,
-          kind: next === "datasets" ? "datasets" : undefined,
-          section: undefined,
-          model: undefined,
-        }),
-        replace: true,
-      });
-    },
-    [resourceType, navigate],
   );
 
   const handleOpenList = useCallback(
@@ -846,7 +778,6 @@ export function ModelsPage() {
         setDirection("desc");
       }
       setCapabilityFilters([]);
-      setDatasetModalities([]);
       setSearchFilters({});
       setUploaderPick(null);
       setFirstPickArmed(true);
@@ -866,7 +797,6 @@ export function ModelsPage() {
     setSortBy(preset?.sort ?? "trendingScore");
     setDirection("desc");
     setCapabilityFilters([]);
-    setDatasetModalities([]);
     setSearchFilters({});
     setUploaderPick(null);
     setFirstPickArmed(true);
@@ -879,10 +809,8 @@ export function ModelsPage() {
   const handleResetToDiscover = useCallback(() => {
     const preset = findChannel(DEFAULT_DISCOVER_CHANNEL);
     setModelsTab("discover");
-    setResourceType("models");
     setQuery("");
     setCapabilityFilters([]);
-    setDatasetModalities([]);
     setSearchFilters({});
     setUploaderPick(null);
     setFirstPickArmed(true);
@@ -910,7 +838,6 @@ export function ModelsPage() {
   const urlTaskKey = hubSearch.audioTask?.join("|") ?? "";
   useEffect(() => {
     if (!urlCapability) return;
-    setResourceType("models");
     setQuery("");
     setDiscoverFormat("all");
     setCapabilityFilters([urlCapability]);
@@ -1014,9 +941,7 @@ export function ModelsPage() {
     hubSource === "modelscope" &&
     (requestedSort === "createdAt" || requestedSort === "fresh")
       ? "lastModified"
-      : isDatasetMode && requestedSort === "fresh"
-        ? "createdAt"
-        : requestedSort;
+      : requestedSort;
   const effectiveDirection: HfSortDirection = isFeedMode ? "desc" : direction;
   // The format dropdown always filters the visible list, including the feed's "Latest" list, so
   // the default (Recommended) hides unrunnable checkpoints and picking a format changes the rows.
@@ -1065,7 +990,6 @@ export function ModelsPage() {
 
   const {
     results,
-    datasetResults,
     scannedCount,
     isLoading,
     isLoadingMore,
@@ -1078,7 +1002,6 @@ export function ModelsPage() {
     debouncedQuery,
     accessToken: apiHfToken,
     isDiscoverTab: isDiscoverTab && !showNpuCatalog,
-    isDatasetMode,
     sortBy: effectiveSort,
     direction: effectiveDirection,
     channel: listChannel,
@@ -1113,18 +1036,12 @@ export function ModelsPage() {
   const {
     cachedRows: effectiveCachedRows,
     localRows: effectiveLocalRows,
-    availableSet,
-    partialSet,
-    downloadingSet,
     downloadedReady,
     inventorySettled,
     inventoryError,
     inventoryWarning,
     refreshInventory,
-  } = useHubInventory({
-    kind: isDatasetMode ? "datasets" : "models",
-    includeUnslothModels: true,
-  });
+  } = useHubInventory({ includeUnslothModels: true });
 
   const reloadReadySent = useRef(false);
   useEffect(() => {
@@ -1159,64 +1076,9 @@ export function ModelsPage() {
     [visibleResults, modelDiscoveryInventorySignature],
   );
 
-  const deferredDatasetModalities = useDeferredValue(datasetModalities);
-  const { minRows, maxRows } = storedSearchFilters;
-  const datasetDiscoverRows = useMemo<DiscoverRow[]>(() => {
-    if (!isDatasetMode) return [];
-    return datasetResults
-      .filter((ds) =>
-        matchesDatasetFilters(ds, deferredDatasetModalities, minRows, maxRows),
-      )
-      .map((ds) => {
-        const owner = ds.id.includes("/") ? ds.id.split("/")[0] : "Hub";
-        const repo = ds.id.includes("/")
-          ? ds.id.split("/").slice(1).join("/")
-          : ds.id;
-        const summaryParts: string[] = [];
-        if (ds.taskCategories.length > 0)
-          summaryParts.push(ds.taskCategories.slice(0, 2).join(", "));
-        if (ds.totalExamples)
-          summaryParts.push(`${ds.totalExamples.toLocaleString()} rows`);
-        else if (ds.sizeCategory) summaryParts.push(ds.sizeCategory);
-        const lower = ds.id.toLowerCase();
-        return {
-          id: ds.id,
-          owner,
-          repo,
-          result: {
-            id: ds.id,
-            downloads: ds.downloads,
-            likes: ds.likes,
-            private: ds.private,
-            gated: ds.gated,
-            updatedAt: ds.updatedAt,
-            createdAt: ds.createdAt,
-            downloadsAllTime: ds.downloadsAllTime,
-            isGguf: false,
-            tags: ds.plainTags,
-          },
-          isAvailableOnDevice: availableSet.has(lower),
-          isPartialOnDevice: partialSet.has(lower),
-          isDownloadingOnDevice: partialSet.has(lower) && downloadingSet.has(lower),
-          summary: summaryParts.join(" · ") || ds.prettyName || "Dataset",
-          capabilities: [],
-        };
-      });
-  }, [
-    isDatasetMode,
-    datasetResults,
-    deferredDatasetModalities,
-    minRows,
-    maxRows,
-    availableSet,
-    partialSet,
-    downloadingSet,
-  ]);
-
-  const discoverRows = isDatasetMode ? datasetDiscoverRows : modelDiscoverRows;
+  const discoverRows = modelDiscoverRows;
 
   const filteredDiscoverRows = useMemo(() => {
-    if (isDatasetMode) return discoverRows;
     return discoverRows.filter(
       (row) =>
         !isHiddenModelId(row.id) &&
@@ -1245,7 +1107,6 @@ export function ModelsPage() {
     rowFitsDevice,
     discoverRows,
     hiddenEmbeddingModelIds,
-    isDatasetMode,
     hasQuery,
     effectiveDiscoverFormat,
     checkpointQuantFormats,
@@ -1354,18 +1215,15 @@ export function ModelsPage() {
       partitionByMatch(
         effectiveCachedRows.filter(
           (row) =>
-            // Datasets bypass hidden-model and format filtering, as Discover does.
-            isDatasetMode ||
-            (deferredFormatFilter !== "unsloth" &&
-              matchesFormat(inventoryRowFormat(row), deferredFormatFilter) &&
-              matchesInventoryCapabilities(row, inventoryCapabilities) &&
-              isVisibleInventoryRow(row)),
+            deferredFormatFilter !== "unsloth" &&
+            matchesFormat(inventoryRowFormat(row), deferredFormatFilter) &&
+            matchesInventoryCapabilities(row, inventoryCapabilities) &&
+            isVisibleInventoryRow(row),
         ),
         inventoryTokens,
       ),
     [
       effectiveCachedRows,
-      isDatasetMode,
       deferredFormatFilter,
       inventoryCapabilities,
       inventoryTokens,
@@ -1378,18 +1236,16 @@ export function ModelsPage() {
       partitionByMatch(
         effectiveLocalRows.filter(
           (row) =>
-            isDatasetMode ||
-            ((deferredFormatFilter === "unsloth"
+            (deferredFormatFilter === "unsloth"
               ? row.source === "unsloth"
               : matchesFormat(inventoryRowFormat(row), deferredFormatFilter)) &&
-              matchesInventoryCapabilities(row, inventoryCapabilities) &&
-              isVisibleInventoryRow(row)),
+            matchesInventoryCapabilities(row, inventoryCapabilities) &&
+            isVisibleInventoryRow(row),
         ),
         inventoryTokens,
       ),
     [
       effectiveLocalRows,
-      isDatasetMode,
       deferredFormatFilter,
       inventoryCapabilities,
       inventoryTokens,
@@ -1401,30 +1257,25 @@ export function ModelsPage() {
   const visibleCachedCount = useMemo(
     () =>
       effectiveCachedRows.filter(
-        (row) => isDatasetMode || isVisibleInventoryRow(row),
+        (row) => isVisibleInventoryRow(row),
       ).length,
-    [effectiveCachedRows, isDatasetMode, isVisibleInventoryRow],
+    [effectiveCachedRows, isVisibleInventoryRow],
   );
   const visibleLocalCount = useMemo(
     () =>
       effectiveLocalRows.filter(
-        (row) => isDatasetMode || isVisibleInventoryRow(row),
+        (row) => isVisibleInventoryRow(row),
       ).length,
-    [effectiveLocalRows, isDatasetMode, isVisibleInventoryRow],
+    [effectiveLocalRows, isVisibleInventoryRow],
   );
 
   const filterResetSignature = useMemo(
     () =>
       JSON.stringify([
         deferredDebouncedQuery,
-        resourceType,
         deferredFormatFilter,
         deferredCapabilityFilters,
-        deferredDatasetModalities,
         searchFilters,
-        // ModelScope drops searchFilters, but the dataset rows are filtered here either way.
-        minRows,
-        maxRows,
         inventoryCapabilities,
         effectiveSort,
         effectiveDirection,
@@ -1433,13 +1284,9 @@ export function ModelsPage() {
       ]),
     [
       deferredDebouncedQuery,
-      resourceType,
       deferredFormatFilter,
       deferredCapabilityFilters,
-      deferredDatasetModalities,
       searchFilters,
-      minRows,
-      maxRows,
       inventoryCapabilities,
       effectiveSort,
       effectiveDirection,
@@ -1463,7 +1310,6 @@ export function ModelsPage() {
       setInventoryFirstPickArmed(true);
     }
     setCapabilityFilters([]);
-    setDatasetModalities([]);
     setSearchFilters({});
     setUploaderPick(null);
     setFirstPickArmed(true);
@@ -1474,7 +1320,6 @@ export function ModelsPage() {
   }, []);
   const handleResetPopoverFilters = useCallback(() => {
     setCapabilityFilters([]);
-    setDatasetModalities([]);
     setSearchFilters({});
     setUploaderPick(null);
     setFirstPickArmed(true);
@@ -1513,7 +1358,6 @@ export function ModelsPage() {
     selectionHiddenByFilters,
   } = useModelsSelection({
     isDiscoverTab,
-    isDatasetMode,
     discoverRows: selectionDiscoverRows,
     cachedRows: effectiveCachedRows,
     localRows: effectiveLocalRows,
@@ -1563,7 +1407,6 @@ export function ModelsPage() {
       setSortBy(preset?.sort ?? "trendingScore");
       setDirection("desc");
       setCapabilityFilters([]);
-      setDatasetModalities([]);
       setSearchFilters({});
       setUploaderPick(null);
       setFirstPickArmed(true);
@@ -1585,7 +1428,6 @@ export function ModelsPage() {
       if (next.trim() === "") {
         const preset = findChannel(DEFAULT_DISCOVER_CHANNEL);
         setCapabilityFilters([]);
-        setDatasetModalities([]);
         setSearchFilters({});
         setUploaderPick(null);
         setFirstPickArmed(true);
@@ -1702,7 +1544,6 @@ export function ModelsPage() {
     setSortBy(preset.sort);
     setDirection("desc");
     setCapabilityFilters([]);
-    setDatasetModalities([]);
     setSearchFilters({});
     setUploaderPick(null);
     setFirstPickArmed(true);
@@ -1764,10 +1605,8 @@ export function ModelsPage() {
       const trimmed = next.trim();
       if (!trimmed) return;
       setModelsTab("discover");
-      setResourceType("models");
       setDiscoverFormat("all");
       setCapabilityFilters([]);
-      setDatasetModalities([]);
       setSearchFilters({});
       setSortBrowseActive(false);
       // Base models come from other publishers, so search the whole Hub.
@@ -1958,8 +1797,7 @@ export function ModelsPage() {
 
   const catalogState = useMemo<ModelsCatalogState>(
     () => {
-      const typeFilterActive =
-        !isDatasetMode && inventoryCapabilities.length > 0;
+      const typeFilterActive = inventoryCapabilities.length > 0;
       return {
         tab,
         discoverRows: listRows,
@@ -1974,7 +1812,6 @@ export function ModelsPage() {
         searchError,
         searchFailure,
         online,
-        isDataset: isDatasetMode,
         inventoryTokens,
         scannedCount,
         loadingIntentCount: discoverFetchIntent,
@@ -1990,15 +1827,10 @@ export function ModelsPage() {
               debouncedQuery.trim() !== "") ||
             deferredFormatFilter !== "all" ||
             deferredCapabilityFilters.length > 0 ||
-            (isDatasetMode &&
-              (deferredDatasetModalities.length > 0 ||
-                minRows !== undefined ||
-                maxRows !== undefined)) ||
             (tab === "downloaded" && typeFilterActive)),
         typeFilterActive,
         // A single format filter makes every row's format dot the same; Recommended mixes GGUF and checkpoints.
         showFormatDots:
-          isDatasetMode ||
           deferredFormatFilter === "all" ||
           deferredFormatFilter === "recommended",
       };
@@ -2021,14 +1853,10 @@ export function ModelsPage() {
       listRows,
       filteredCachedRows,
       filteredLocalRows,
-      isDatasetMode,
       discoverFetchIntent,
       discoverManualFetchAvailable,
       deferredFormatFilter,
       deferredCapabilityFilters,
-      deferredDatasetModalities,
-      minRows,
-      maxRows,
       hasSearchFilters,
       uploaderPick,
       ownerScope,
@@ -2070,9 +1898,8 @@ export function ModelsPage() {
       buildFocusedHeading({
         query: deferredDebouncedQuery,
         channel: activeChannel,
-        isDataset: isDatasetMode,
       }),
-    [deferredDebouncedQuery, activeChannel, isDatasetMode],
+    [deferredDebouncedQuery, activeChannel],
   );
 
   const listCount = listRows.length;
@@ -2091,7 +1918,6 @@ export function ModelsPage() {
                 isLoading: hubFeed.trending.isLoading,
               }}
               deviceType={deviceType}
-              isDataset={isDatasetMode}
               onSelect={handleSelect}
               onOpenChannel={handleOpenList}
             />
@@ -2143,7 +1969,6 @@ export function ModelsPage() {
     listCount,
     allModelsView,
     setAllModelsView,
-    isDatasetMode,
     feedTrendingRows,
     hubFeed.trending.isLoading,
     deviceType,
@@ -2187,7 +2012,6 @@ export function ModelsPage() {
         <ModelsHeader
           cachedCount={visibleCachedCount}
           localCount={visibleLocalCount}
-          isDataset={isDatasetMode}
           gpuLabel={gpuLabel}
           gpuSharedLabel={gpuSharedLabel}
           ramLabel={ramLabel}
@@ -2202,8 +2026,6 @@ export function ModelsPage() {
           isLoading={isLoading}
           sortBy={effectiveSort}
           onSortChange={handleSortChange}
-          resourceType={resourceType}
-          onResourceTypeChange={handleResourceTypeChange}
           formatFilter={formatFilter}
           onFormatFilterChange={setFormatFilter}
           searchFilters={storedSearchFilters}
@@ -2215,8 +2037,6 @@ export function ModelsPage() {
           capabilityFilters={capabilityFilters}
           onCapabilityFiltersChange={handlePopoverCapabilitiesChange}
           isolateFirstCapability={firstPickArmed}
-          datasetModalities={datasetModalities}
-          onDatasetModalitiesChange={handlePopoverModalitiesChange}
           fitOnDeviceOnly={fitOnDeviceOnly}
           onFitOnDeviceOnlyChange={setFitOnDeviceOnly}
           onManageLocalFolders={handleManageLocalFolders}
@@ -2316,7 +2136,6 @@ export function ModelsPage() {
                 preferredGgufFile={preferredGgufFile}
 
                 preferredGgufFileIntent={preferredGgufFileIntent}
-                isDataset={isDatasetMode}
                 metadataUnavailable={metadataUnavailable}
                 selectionHiddenByFilters={selectionHiddenByFilters}
                 runtime={inspectorRuntime}
@@ -2342,7 +2161,6 @@ export function ModelsPage() {
                 preferredGgufFile={preferredGgufFile}
 
                 preferredGgufFileIntent={preferredGgufFileIntent}
-                isDataset={isDatasetMode}
                 metadataUnavailable={metadataUnavailable}
                 selectionHiddenByFilters={selectionHiddenByFilters}
                 runtime={inspectorRuntime}

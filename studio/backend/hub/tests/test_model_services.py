@@ -19,7 +19,6 @@ from hub.dependencies import get_hf_token
 from hub.storage import scan_folders
 from hub.services import download_lifecycle
 from hub.services import snapshot_progress
-from hub.services.datasets import downloads as dataset_downloads
 from hub.services.models import (
     cache_inventory,
     catalog_classification,
@@ -6267,8 +6266,6 @@ def test_download_registry_factories_reuse_service_singletons():
 
     assert registry_module.get_models_registry() is downloads.registry
     assert registry_module.get_models_registry() is downloads.registry
-    assert registry_module.get_datasets_registry() is dataset_downloads.registry
-    assert registry_module.get_datasets_registry() is dataset_downloads.registry
     assert len(registry_module._REGISTRIES) == before_count
 
 
@@ -6920,31 +6917,6 @@ def test_download_dataset_writes_manifest_for_xet(monkeypatch, tmp_path):
         }
     ]
     assert verified == [("dataset", "Org/Data", None, str(tmp_path))]
-
-
-def test_dataset_status_includes_generation(monkeypatch):
-    class _Registry:
-        def get_job(self, _key):
-            return SimpleNamespace(state = "running", error = None)
-
-        def current_generation(self, _key):
-            return 4
-
-        def current_attempt(self, _key):
-            return 2
-
-    monkeypatch.setattr(dataset_downloads, "_registry", _Registry())
-    monkeypatch.setattr(
-        dataset_downloads,
-        "resolve_cached_repo_id_case",
-        lambda repo_id, **_kwargs: repo_id,
-    )
-
-    result = asyncio.run(dataset_downloads.get_dataset_download_status_response("Org/Data"))
-
-    assert result.state == "running"
-    assert result.generation == 4
-    assert result.attempt == 2
 
 
 def _write_local_model(

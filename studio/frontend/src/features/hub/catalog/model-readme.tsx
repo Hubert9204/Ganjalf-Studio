@@ -57,7 +57,7 @@ interface ReadmeState {
 }
 
 type ReadmeCacheEntry = Pick<ReadmeState, "body" | "baseUrl" | "error">;
-type ReadmeSubject = "model" | "dataset" | "baseModel";
+type ReadmeSubject = "model" | "baseModel";
 
 const README_ALLOWED_TAGS: NonNullable<
   ComponentProps<typeof Streamdown>["allowedTags"]
@@ -229,33 +229,26 @@ const README_COMPONENTS: Components = {
 };
 
 function readmeLoadingMessage(subject: ReadmeSubject): string {
-  if (subject === "dataset") return "Loading dataset card...";
   if (subject === "baseModel") return "Loading base model card...";
   return "Loading model card...";
 }
 
 function readmePreparingMessage(subject: ReadmeSubject): string {
-  if (subject === "dataset") return "Preparing dataset card...";
   if (subject === "baseModel") return "Preparing base model card...";
   return "Preparing model card...";
 }
 
 function readmeOfflineMessage(subject: ReadmeSubject): string {
-  if (subject === "dataset") return "Dataset card unavailable offline.";
   if (subject === "baseModel") return "Base model card unavailable offline.";
   return "Model card unavailable offline.";
 }
 
 function readmeMissingMessage(subject: ReadmeSubject): string {
-  if (subject === "dataset") return "This dataset has no README.";
   if (subject === "baseModel") return "This base model has no README.";
   return "This repository has no README.";
 }
 
 function readmeUnavailableMessage(subject: ReadmeSubject): string {
-  if (subject === "dataset") {
-    return "Dataset card unavailable. It may be private, gated, or temporarily unreachable.";
-  }
   if (subject === "baseModel") {
     return "Base model card unavailable. It may be private, gated, or temporarily unreachable.";
   }
@@ -263,16 +256,10 @@ function readmeUnavailableMessage(subject: ReadmeSubject): string {
 }
 
 function isMissingReadmeError(error: string): boolean {
-  return /^No (dataset|model) card available\.$/.test(error);
+  return error === "No model card available.";
 }
 
-function ReadmePlaceholder({
-  kind,
-  message,
-}: {
-  kind: "model" | "dataset";
-  message?: string;
-}) {
+function ReadmePlaceholder({ message }: { message?: string }) {
   return (
     <div
       className="min-h-[calc(108px*var(--ui-space-scale,1))] space-y-3 py-0.5"
@@ -281,7 +268,7 @@ function ReadmePlaceholder({
     >
       <div className="flex items-center gap-2 text-ui-12p5 text-muted-foreground">
         <Spinner className="size-3.5" />
-        {message ?? `Loading ${kind === "dataset" ? "dataset" : "model"} card…`}
+        {message ?? "Loading model card…"}
       </div>
       <div className="space-y-2" aria-hidden="true">
         <div className="h-2.5 w-11/12 rounded-full bg-muted/60" />
@@ -295,13 +282,11 @@ function ReadmePlaceholder({
 async function loadReadmeFromCache({
   cacheKey,
   repoId,
-  kind,
   hfToken,
   revision,
 }: {
   cacheKey: string;
   repoId: string;
-  kind: "model" | "dataset";
   hfToken: string | undefined;
   revision: string | null;
 }): Promise<ReadmeCacheEntry> {
@@ -312,17 +297,17 @@ async function loadReadmeFromCache({
     readmeCache.delete(cacheKey);
   }
 
-  const promise = fetchReadme(repoId, kind, hfToken || null, revision).then((fetched) => {
+  const promise = fetchReadme(repoId, hfToken || null, revision).then((fetched) => {
     if (fetched == null) {
       return {
         body: null,
         baseUrl: null,
-        error: `No ${kind === "dataset" ? "dataset" : "model"} card available.`,
+        error: "No model card available.",
       };
     }
     return {
       body: prepareReadmeBody(fetched.markdown),
-      baseUrl: readmeBaseUrl(repoId, kind, fetched.branch),
+      baseUrl: readmeBaseUrl(repoId, fetched.branch),
       error: null,
     };
   });
@@ -356,12 +341,10 @@ function loadPlugins(needs: MarkdownPluginNeeds): ReadmePlugins {
 
 export function ModelReadme({
   repoId,
-  kind = "model",
-  subject = kind,
+  subject = "model",
   revision = null,
 }: {
   repoId: string;
-  kind?: "model" | "dataset";
   subject?: ReadmeSubject;
   /** A branch or commit to read instead of main, then master. */
   revision?: string | null;
@@ -372,8 +355,8 @@ export function ModelReadme({
   const hfEndpoint = useHfEndpoint();
   const stateKey = useMemo(
     () =>
-      `${hfEndpoint}::${kind}::${repoId}${revision ? `@${revision}` : ""}::${tokenFingerprint}`,
-    [hfEndpoint, kind, repoId, revision, tokenFingerprint],
+      `${hfEndpoint}::${repoId}${revision ? `@${revision}` : ""}::${tokenFingerprint}`,
+    [hfEndpoint, repoId, revision, tokenFingerprint],
   );
   const [state, setState] = useState<ReadmeState>(() => {
     const cached = readResolvedReadmeCache(stateKey);
@@ -436,7 +419,6 @@ export function ModelReadme({
     void loadReadmeFromCache({
       cacheKey: stateKey,
       repoId,
-      kind,
       hfToken,
       revision,
     })
@@ -470,7 +452,7 @@ export function ModelReadme({
     return () => {
       canceled = true;
     };
-  }, [repoId, kind, hfToken, revision, stateKey, online]);
+  }, [repoId, hfToken, revision, stateKey, online]);
 
   useEffect(() => {
     // Runs offline too: a cached README body must still clear the preparing gate.
@@ -517,7 +499,7 @@ export function ModelReadme({
 
   if (current.loading) {
     return (
-      <ReadmePlaceholder kind={kind} message={readmeLoadingMessage(subject)} />
+      <ReadmePlaceholder message={readmeLoadingMessage(subject)} />
     );
   }
 
@@ -544,10 +526,7 @@ export function ModelReadme({
 
   if (!current.plugins) {
     return (
-      <ReadmePlaceholder
-        kind={kind}
-        message={readmePreparingMessage(subject)}
-      />
+      <ReadmePlaceholder message={readmePreparingMessage(subject)} />
     );
   }
 

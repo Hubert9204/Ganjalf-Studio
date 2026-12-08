@@ -366,7 +366,6 @@ OWNER_PATHS = [
         "/upload-limit": ("PUT",),
         "/tool-result-limit": ("PUT",),
         "/ml-warmup": ("PUT",),
-        "/helper-precache": ("PUT",),
         "/developer-mode": ("PUT",),
         "/download-transport": ("PUT",),
         "/xet-notice/reserve": ("POST",),

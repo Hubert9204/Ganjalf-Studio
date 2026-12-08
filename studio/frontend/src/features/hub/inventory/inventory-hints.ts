@@ -64,7 +64,6 @@ export function createPendingInventoryHints(): PendingInventoryHints {
   return {
     model: new Map(),
     gguf: new Map(),
-    dataset: new Map(),
   };
 }
 
@@ -74,7 +73,6 @@ export function clonePendingInventoryHints(
   return {
     model: new Map(source.model),
     gguf: new Map(source.gguf),
-    dataset: new Map(source.dataset),
   };
 }
 

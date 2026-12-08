@@ -40,7 +40,6 @@ const XET_MODEL = {
 test("the notice is for Xet model downloads and nothing else", () => {
   assert.ok(shouldShowXetNotice({ ...XET_MODEL }));
   assert.ok(!shouldShowXetNotice({ ...XET_MODEL, transport: "http" }));
-  assert.ok(!shouldShowXetNotice({ ...XET_MODEL, kind: "dataset" }));
 });
 
 test("attaching to someone else's job shows nothing", () => {

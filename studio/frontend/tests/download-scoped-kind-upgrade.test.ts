@@ -75,11 +75,7 @@ test("a scoped GGUF job persisted before inventoryKind is recovered", () => {
   assert.ok(recovered, "the legacy job did not survive hydration");
   assert.equal(recovered.inventoryKind, "gguf");
   assert.equal(
-    downloadInventoryHintKind(
-      recovered.kind,
-      recovered.variant,
-      recovered.inventoryKind,
-    ),
+    downloadInventoryHintKind(recovered.variant, recovered.inventoryKind),
     "gguf",
     "a scoped GGUF download came back as a model download after a reload",
   );
@@ -107,7 +103,7 @@ test("an unscoped quant download is untouched", () => {
   assert.ok(quant);
   assert.equal(quant.inventoryKind, undefined);
   assert.equal(
-    downloadInventoryHintKind(quant.kind, quant.variant, quant.inventoryKind),
+    downloadInventoryHintKind(quant.variant, quant.inventoryKind),
     "gguf",
   );
 });

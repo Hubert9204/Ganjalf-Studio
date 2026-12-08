@@ -57,7 +57,6 @@ function createObservedInventoryKeys(): ObservedInventoryKeys {
   return {
     model: new Set(),
     gguf: new Set(),
-    dataset: new Set(),
   };
 }
 

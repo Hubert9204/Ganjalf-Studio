@@ -476,7 +476,6 @@ from routes.npu import router as npu_router
 from routes.preview import router as preview_router
 from hub.routes import (
     inventory_router as hub_inventory_router,
-    datasets_router as hub_datasets_router,
     token_router as hub_token_router,
 )
 from picker.routes import templates_router as picker_templates_router
@@ -589,27 +588,6 @@ if _DESKTOP_OWNER:
 
 def _desktop_owner() -> dict[str, str] | None:
     return _DESKTOP_OWNER
-
-
-def _start_helper_precache_if_enabled() -> None:
-    """Start optional Helper LLM GGUF pre-cache only after explicit opt-in."""
-    try:
-        from utils.helper_precache_settings import should_preload_helper_on_startup
-        if not should_preload_helper_on_startup():
-            return
-    except Exception:
-        return
-
-    import threading
-
-    def _precache():
-        try:
-            from utils.datasets.llm_assist import precache_helper_gguf
-            precache_helper_gguf()
-        except Exception:
-            pass  # non-critical
-
-    threading.Thread(target = _precache, daemon = True, name = "helper-gguf-precache").start()
 
 
 def _start_offline_docs_refresh_if_due() -> None:
@@ -1073,7 +1051,6 @@ async def lifespan(app: FastAPI):
     _start_llama_cpp_probes_if_enabled(app)
 
     # Embeddings stay cold until ingestion or retrieval actually requests vectors.
-    _start_helper_precache_if_enabled()
     _start_offline_docs_refresh_if_due()
 
     from core.inference.audio_inputs import start_sweeper as _start_audio_input_sweeper
@@ -1690,7 +1667,6 @@ from utils.upload_limits import (  # noqa: E402
     STT_AUDIO_RAW_MAX_BYTES,
     LIBRARY_UPLOAD_MAX_BYTES,
     SANDBOX_UPLOAD_MAX_BYTES,
-    UNSTRUCTURED_RECIPE_UPLOAD_MAX_BYTES,
     VIDEO_INPUT_REFERENCE_JSON_MAX_BYTES,
     VIDEO_INPUT_REFERENCE_MAX_BYTES,
     VIDEO_RESTYLE_UPLOAD_MAX_BYTES,
@@ -1709,12 +1685,9 @@ _BODY_PROTECTED_PREFIXES = (
     "/p/",
     "/api/inference",
     "/api/picker",
-    "/api/data-recipe",
-    "/api/datasets",
     "/api/hub",
     "/api/chat",
     "/api/settings",
-    "/api/train",
     "/api/export",
     "/api/library",
     "/api/browser",
@@ -1729,17 +1702,6 @@ _BODY_PROTECTED_PREFIXES = (
     # Uploads that need more are the explicit passthroughs below.
     "/",
 )
-_DATASET_UPLOAD_PASSTHROUGH_PREFIXES = (
-    "/api/datasets/upload",
-    "/api/hub/datasets/upload",
-)
-# OpenAI-compatible fine-tuning upload: the same dataset upload and cap, matched by EXACT path.
-_OPENAI_FILES_UPLOAD_PATH = "/v1/files"
-_DATA_RECIPE_UNSTRUCTURED_UPLOAD_PASSTHROUGH_PREFIX = (
-    "/api/data-recipe/seed/upload-unstructured-file"
-)
-# Diffusion dataset upload enforces its own cap like /api/datasets/upload; match this EXACT path.
-_DIFFUSION_DATASET_UPLOAD_PATH = "/api/train/diffusion/dataset"
 _STT_MULTIPART_UPLOAD_PATHS = (
     "/v1/audio/transcriptions",
     "/api/inference/audio/transcriptions",
@@ -1767,27 +1729,20 @@ _UPLOAD_PASSTHROUGH_RE = _re.compile(
 )
 # Streamed to disk and capped by the route itself; buffering here would hold 200 MiB in memory.
 _AUDIO_INPUT_UPLOAD_PATHS = ("/api/inference/audio/inputs", "/v1/audio/inputs")
-_BODY_UPLOAD_PASSTHROUGH_PREFIXES = (
-    *_DATASET_UPLOAD_PASSTHROUGH_PREFIXES,
-    _DATA_RECIPE_UNSTRUCTURED_UPLOAD_PASSTHROUGH_PREFIX,
-)
+_BODY_UPLOAD_PASSTHROUGH_PREFIXES: tuple[str, ...] = ()
 # Matched by EXACT path (multipart uploads only), so sibling JSON sub-routes keep the normal cap.
 _BODY_UPLOAD_PASSTHROUGH_EXACT_PATHS = (
-    _DIFFUSION_DATASET_UPLOAD_PATH,
     *_AUDIO_INPUT_UPLOAD_PATHS,
     *_STT_MULTIPART_UPLOAD_PATHS,
     *_VIDEO_MULTIPART_UPLOAD_PATHS,
     _LIBRARY_UPLOAD_PATH,
     *_VIDEO_RESTYLE_UPLOAD_PATHS,
-    _OPENAI_FILES_UPLOAD_PATH,
 )
 # Runs before auth, so only small bounded uploads may omit Content-Length; others keep 411.
 _CHUNKED_UPLOAD_EXACT_PATHS = _VIDEO_MULTIPART_UPLOAD_PATHS
 
 
 def _get_upload_passthrough_request_max_bytes(path: str) -> int:
-    if path.startswith(_DATA_RECIPE_UNSTRUCTURED_UPLOAD_PASSTHROUGH_PREFIX):
-        return upload_request_limit_bytes(UNSTRUCTURED_RECIPE_UPLOAD_MAX_BYTES)
     if path.rstrip("/") in _STT_MULTIPART_UPLOAD_PATHS:
         return upload_request_limit_bytes(STT_AUDIO_RAW_MAX_BYTES)
     if path.rstrip("/") in _VIDEO_MULTIPART_UPLOAD_PATHS:
@@ -1812,13 +1767,6 @@ def _get_upload_passthrough_request_max_bytes(path: str) -> int:
         if _rag_config.MAX_UPLOAD_BYTES <= 0:
             return sys.maxsize
         return upload_request_limit_bytes(_rag_config.MAX_UPLOAD_BYTES)
-    # The trailing-slash variant reaches this middleware BEFORE the router's redirect_slashes
-    # 307, so it must resolve to the same cap. JSON sub-routes keep extra path components.
-    if path.startswith(_DATASET_UPLOAD_PASSTHROUGH_PREFIXES) or path.rstrip("/") in (
-        _DIFFUSION_DATASET_UPLOAD_PATH,
-        _OPENAI_FILES_UPLOAD_PATH,
-    ):
-        return upload_request_limit_bytes()
     return default_request_body_limit_bytes()
 
 
@@ -2310,7 +2258,6 @@ app.include_router(export_router, prefix = "/api/export", tags = ["export"])
 app.include_router(external_import_router, prefix = "/api/import", tags = ["import"])
 app.include_router(rag_router, prefix = "/api/rag", tags = ["rag"])
 app.include_router(hub_inventory_router, prefix = "/api/hub", tags = ["hub"])
-app.include_router(hub_datasets_router, prefix = "/api/hub/datasets", tags = ["hub"])
 app.include_router(picker_templates_router, prefix = "/api/picker", tags = ["picker"])
 app.include_router(hub_token_router, prefix = "/api/hub", tags = ["hub"])
 app.include_router(

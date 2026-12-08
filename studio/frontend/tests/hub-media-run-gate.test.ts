@@ -49,7 +49,6 @@ function mediaRunEligible(model: SelectedModelView): boolean {
   const task = taskForMediaPick(model.pipelineTag, model.task);
   return isHubModelRunEligible({
     model,
-    isDataset: false,
     mediaRuntime: studioPageForTask(task ?? undefined) !== undefined,
     nonGgufRuntimeAvailable: false,
   });

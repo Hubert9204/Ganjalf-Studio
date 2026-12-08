@@ -28,8 +28,6 @@ VIDEO_RESTYLE_UPLOAD_MAX_BYTES = 512 * _BYTES_PER_MB
 # One file into a chat's sandbox folder, the Library's per-file cap.
 SANDBOX_UPLOAD_MAX_BYTES = LIBRARY_UPLOAD_MAX_BYTES
 
-UNSTRUCTURED_RECIPE_UPLOAD_MAX_BYTES = 500 * _BYTES_PER_MB
-
 
 def _coerce_upload_limit_mb(value: Any) -> int | None:
     if isinstance(value, bool):
