@@ -21,6 +21,7 @@ import {
 } from "./plan-steps";
 import { ReviewDetails, reviewOutcome } from "./review-details";
 import { StepIcon, StepLabel, stepBar } from "./step-status";
+import { modelName } from "./trace-groups";
 import type { AgentRun, AgentTask } from "./types";
 
 const BUILT_IN: Record<string, TranslationKey> = {
@@ -90,7 +91,7 @@ function Attempts({ task }: { task: AgentTask }) {
             {attempt.error ? <p className="break-words text-muted-foreground">{attempt.error}</p> : null}
             <p className="break-all text-muted-foreground">
               {[
-                attempt.model,
+                attempt.model ? modelName(attempt.model) : null,
                 t("agentWork.toolCalls", { count: attempt.toolCalls }),
                 attempt.tokens > 0
                   ? t("agentWork.tokens", { count: attempt.tokens.toLocaleString(locale) })
@@ -182,7 +183,7 @@ function StepRow({
             {step.task.key}
           </code>
         ) : null}
-        <span className={cn("min-w-0 text-ui-14 font-medium", open ? "break-words" : "truncate")}>
+        <span className={cn("min-w-0 text-ui-14 font-medium", open ? "break-words" : "line-clamp-2 break-words")}>
           {title}
         </span>
       </span>

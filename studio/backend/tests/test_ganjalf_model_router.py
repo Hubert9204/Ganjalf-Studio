@@ -189,3 +189,19 @@ def test_roles_belong_to_the_account_and_are_set_over_http(models):
     assert client.put("/a/model-roles", json = {"boss": "x"}).status_code == 422
     alice = AccountContext("acc-alice", "alice")
     assert run_as(alice, model_router.get_roles)["reviewer"] is None
+
+
+CACHED = "/home/u/.cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/85a5"
+
+
+def test_a_model_from_the_cache_goes_by_its_repository(models, monkeypatch):
+    """The folder of a revision is no name to show, and a role given to it was lost at the next one."""
+    monkeypatch.setattr(routes, "_llama_cpp_backend", llama(CACHED, hf_variant = "UD-Q4_K_XL"))
+    name = "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL"
+    assert model_router.choose("coder").model == name
+    model_router.set_roles({"coder": f"{CACHED.replace('85a5', 'older')}:UD-Q4_K_XL"})
+    assert model_router.get_roles()["coder"] == name
+    assert model_router.choose("coder").reason == "chosen for this role"
+    for other in ("unsloth/x-GGUF", "/models/mine.gguf", "C:\\models\\mine.gguf", None):
+        assert model_router.readable(other) == other
+    assert model_router.readable(r"C:\hf\models--a--b--c\snapshots\1f:Q4") == "a/b--c:Q4"

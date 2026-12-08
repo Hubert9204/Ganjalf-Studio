@@ -144,6 +144,11 @@ def is_read_only(agent: dict) -> bool:
 
 
 def _strings(value: Any) -> list[str]:
+    if isinstance(value, str) and value.strip().startswith("["):
+        try:
+            value = json.loads(value)
+        except ValueError:
+            value = value.strip("[] ")
     if isinstance(value, str):
         value = [part for part in re.split(r"[,\s]+", value) if part]
     return (
@@ -151,6 +156,14 @@ def _strings(value: Any) -> list[str]:
         if isinstance(value, list)
         else []
     )
+
+
+def _depends_on(item: dict) -> list[str]:
+    """Also under the names models use for it: a dependency dropped in silence changes the plan."""
+    for name in ("depends_on", "dependsOn", "dependencies", "depends"):
+        if item.get(name):
+            return list(dict.fromkeys(_strings(item[name])))
+    return []
 
 
 def parse_tasks(raw: Any, agents: list[dict]) -> "list[Node] | str":
@@ -185,7 +198,7 @@ def parse_tasks(raw: Any, agents: list[dict]) -> "list[Node] | str":
                 key = key,
                 agent = agent["id"],
                 task = text,
-                depends_on = list(dict.fromkeys(_strings(item.get("depends_on")))),
+                depends_on = _depends_on(item),
                 files = [
                     path.replace("\\", "/").lstrip("./") for path in _strings(item.get("files"))
                 ],
@@ -809,6 +822,11 @@ def run_plan(
         )
 
     if not background:
+        # The call itself is in the chat's trace only when it ends, maybe an hour later.
+        from core.inference import agent_trace
+        agent_trace.current(session_id).add(
+            "plan_call", RUN_PLAN, status = "running", run_id = run_id, arguments = {"goal": goal[:500]}
+        )
         return work(cancel_event)
     from core.inference import background_jobs
 
@@ -1142,7 +1160,8 @@ def _discard(run_id: str) -> None:
 def _model_name() -> Optional[str]:
     try:
         from routes.inference import get_llama_cpp_backend
-        return getattr(get_llama_cpp_backend(), "model_identifier", None)
+        from .model_router import readable
+        return readable(getattr(get_llama_cpp_backend(), "model_identifier", None))
     except Exception:  # noqa: BLE001
         return None
 
@@ -1184,14 +1203,21 @@ def tool_definition(agents: Optional[list[dict]] = None) -> Optional[dict]:
                                     "type": "string",
                                     "description": "Complete on its own: the agent sees nothing else.",
                                 },
-                                "depends_on": {"type": "array", "items": {"type": "string"}},
+                                "depends_on": {
+                                    "type": "array",
+                                    "items": {"type": "string"},
+                                    "description": (
+                                        "Ids of the tasks this one builds on: it starts after them "
+                                        "and reads their reports. [] for none."
+                                    ),
+                                },
                                 "files": {
                                     "type": "array",
                                     "items": {"type": "string"},
                                     "description": "Files it changes; needed for two writers at once.",
                                 },
                             },
-                            "required": ["id", "agent", "task"],
+                            "required": ["id", "agent", "task", "depends_on"],
                         },
                     },
                     "review": {

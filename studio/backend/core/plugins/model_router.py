@@ -14,6 +14,7 @@ to its last, because tool calls and cached context do not move between models.
 from __future__ import annotations
 
 import logging
+import re
 from contextlib import contextmanager
 from dataclasses import dataclass
 from typing import Any, Iterator, Optional
@@ -37,9 +38,18 @@ class Choice:
     problem: Optional[str] = None
 
 
+_CACHED = re.compile(r"^.*[/\\]models--([^/\\]+?)--([^/\\]+)[/\\]snapshots[/\\][^/\\:]+")
+
+
+def readable(name: Optional[str]) -> Optional[str]:
+    """A model loaded from the Hugging Face cache by its repository, not by the folder of one of its
+    revisions: the name people know, and one that outlives an update."""
+    return _CACHED.sub(r"\1/\2", name) if name else name
+
+
 def model_id(llama: Any) -> Optional[str]:
     """The name a loaded model goes by here: its repository or path, with the quantization."""
-    name = getattr(llama, "model_identifier", None)
+    name = readable(getattr(llama, "model_identifier", None))
     variant = getattr(llama, "hf_variant", None)
     return f"{name}:{variant}" if name and variant else name
 
@@ -106,7 +116,10 @@ def get_roles() -> dict[str, Optional[str]]:
 
     stored = get_app_setting(SETTING)
     stored = stored if isinstance(stored, dict) else {}
-    return {role: stored.get(role) if isinstance(stored.get(role), str) else None for role in ROLES}
+    return {
+        role: readable(stored.get(role)) if isinstance(stored.get(role), str) else None
+        for role in ROLES
+    }
 
 
 def set_roles(changes: dict[str, Optional[str]]) -> dict[str, Optional[str]]:

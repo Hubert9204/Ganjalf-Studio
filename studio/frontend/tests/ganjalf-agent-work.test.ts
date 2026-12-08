@@ -15,7 +15,7 @@ import {
   timeScale,
   workedFor,
 } from "../src/features/agent-work/plan-steps.ts";
-import { callSubject, toolKind, traceGroups } from "../src/features/agent-work/trace-groups.ts";
+import { callSubject, modelName, toolKind, traceGroups } from "../src/features/agent-work/trace-groups.ts";
 import type { AgentReview, AgentRun, AgentTask, TraceEvent } from "../src/features/agent-work/types.ts";
 import { readSrc } from "./helpers/kit.ts";
 
@@ -322,4 +322,20 @@ test("a plan resumed further down is live only in its last call", () => {
   assert.equal(resumedLater(messages, "1", null), false);
   assert.equal(reportedProgress("Plan 8e3f608ce7: 0/4 tasks completed."), "0/4");
   assert.equal(reportedProgress("Started background job bg7"), "");
+});
+
+test("a chat's plan is one step with its plan, under way and when it ended", () => {
+  const started = event(1, { kind: "plan_call", name: "run_plan", agent: null, taskId: null, status: "running", data: { run_id: "8e3f608ce7", arguments: { goal: "g" } } });
+  const ended = event(2, { name: "run_plan", agent: null, taskId: null, status: "error" });
+  const shape = (events: TraceEvent[]) =>
+    traceGroups(events).map((group) => [group.tool, group.planId, group.events.map((item) => item.seq), group.failed]);
+  assert.deepEqual(shape([started]), [["agent", "8e3f608ce7", [1], 0]]);
+  assert.equal(callSubject(started), "g");
+  assert.deepEqual(shape([started, ended]), [["agent", "8e3f608ce7", [2], 1]]);
+});
+
+test("a model is shown by its repository", () => {
+  const cached = "/home/u/.cache/huggingface/hub/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/85a51187:UD-Q4_K_XL";
+  assert.equal(modelName(cached), "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL");
+  assert.equal(modelName("/models/mine.gguf"), "/models/mine.gguf");
 });

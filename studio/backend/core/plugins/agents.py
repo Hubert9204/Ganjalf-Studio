@@ -599,7 +599,14 @@ def _model_for(wanted: str, server: Optional[tuple], span):
     from .model_router import role_of, using
 
     with using(role_of(agent)) as choice:
-        span.add("model", choice.role, status = "ok", model = choice.model, reason = choice.reason)
+        span.add(
+            "model",
+            choice.role,
+            status = "ok",
+            model = choice.model,
+            reason = choice.reason,
+            problem = choice.problem,
+        )
         yield
 
 
@@ -659,7 +666,10 @@ def _run_agent(
     budget = context_budget_chars(context_tokens)
     if context_chars:
         budget = min(budget, max(MIN_CONTEXT_CHARS, context_chars))
-    record.agent, record.model, record.context_length = agent["id"], model_name, context_tokens
+    from .model_router import readable
+
+    record.agent, record.model = agent["id"], readable(model_name)
+    record.context_length = context_tokens
 
     from core.inference.agent_tools import GLOB_TOOL, GREP_TOOL, READ_FILE_TOOL
     from core.inference.llama_tool_schema import llama_grammar_tools

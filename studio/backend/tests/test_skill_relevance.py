@@ -99,3 +99,24 @@ def test_switch_off(monkeypatch):
 
 def test_a_lone_skill_still_matches_a_clear_request():
     assert suggest_skill_names(OPENGL_BUG, [rec("coding-agent", CODING)]) == ["coding-agent"]
+
+
+def test_the_opening_of_a_long_request_decides():
+    """A program to write was taken for data to analyse because its requirements and its sample file
+    spoke of rows, totals and CSV."""
+    data = yaml.safe_load(
+        (SHIPPED.parents[1] / "data-analysis" / "SKILL.md")
+        .read_text(encoding = "utf-8")
+        .split("---")[1]
+    )["description"]
+    skills = [*SKILLS, rec("data-analysis", data)]
+    details = (
+        "Le righe non valide del CSV si saltano. Il riepilogo stampa il totale per categoria. "
+        "I dati stanno in un JSON.\n\ndata;categoria;importo\n2026-11-03;Spesa;54,30"
+    )
+    program = "Crea in questa cartella un programma Python da riga di comando per gestire le spese."
+    assert suggest_skill_names(f"{program}\n\n{details}", skills) == ["coding-agent"]
+    analysis = "Analizza i dati di questo CSV: totale e media per categoria."
+    assert suggest_skill_names(
+        f"{analysis}\n\nIl programma crea il file nella cartella.", skills
+    ) == ["data-analysis"]

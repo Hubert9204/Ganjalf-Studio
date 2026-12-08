@@ -59,6 +59,7 @@ sono come alla alle allo dal dalla dalle dallo questo questa questi queste quell
 quelle fare fai fatto puoi puo posso voglio vorrei solo anche molto piu poi quando dove perche
 cosa cose essere stato stata sono sei siamo siete mio mia miei mie tuo tua tuoi tue suo sua suoi
 sue noi voi loro ogni tutto tutti tutte ciao grazie favore
+italiano italian english inglese
 """.split()
 )
 
@@ -97,9 +98,20 @@ def suggest_skill_names(
 
     Terms shared by every skill count less than terms only one skill uses, so the score reflects
     what sets a skill apart. Nothing is returned when two skills fit about equally.
+
+    A long request says what it wants first; what follows (requirements, sample data) names many
+    other things. So its opening paragraph decides when it fits a skill on its own.
     """
     if not AUTO_SKILLS_ENABLED or MAX_AUTO_SKILLS <= 0:
         return []
+    exclude = set(exclude)
+    opening, _, rest = (request or "").strip().partition("\n\n")
+    return (_suggest(opening, skills, exclude) if rest else []) or _suggest(
+        request, skills, exclude
+    )
+
+
+def _suggest(request: str, skills: Sequence[Mapping], skipped: set[str]) -> list[str]:
     wanted = _terms(request)
     if not wanted:
         return []
@@ -117,7 +129,6 @@ def suggest_skill_names(
             document_frequency[term] = document_frequency.get(term, 0) + 1
 
     total = len(usable)
-    skipped = set(exclude)
     scored: list[tuple[float, str]] = []
     for skill, name_terms, terms in profiles:
         if skill["name"] in skipped or not _auto_allowed(skill):

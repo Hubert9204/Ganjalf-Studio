@@ -19,6 +19,7 @@ import {
   Wrench01Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
+import { Link } from "@tanstack/react-router";
 import { useId, useMemo, useState } from "react";
 import { Switch } from "@/components/ui/switch";
 import type { TranslationKey } from "@/i18n";
@@ -28,7 +29,7 @@ import { cn } from "@/lib/utils";
 import { Disclosure, TextBlock } from "./disclosure";
 import { formatDuration } from "./plan-steps";
 import { useAgentName } from "./plan-timeline";
-import { type ToolKind, type TraceGroup, callSubject, dataNumber, dataText, traceGroups } from "./trace-groups";
+import { type ToolKind, type TraceGroup, callSubject, dataNumber, dataText, modelName, traceGroups } from "./trace-groups";
 import type { AgentTrace, TraceEvent } from "./types";
 
 const TOOL_ICONS: Record<ToolKind, typeof File01Icon> = {
@@ -107,7 +108,7 @@ function useGroupText(): (group: TraceGroup) => string {
               })
             : t("agentWork.event.planned");
       case "model":
-        return t("agentWork.event.model", { model: dataText(event, "model") || "?" });
+        return t("agentWork.event.model", { model: modelName(dataText(event, "model")) || "?" });
       case "agent_end":
         return t(event.status === "completed" ? "agentWork.event.agentDone" : "agentWork.event.agentStopped", {
           agent: agentName(event.name),
@@ -131,9 +132,21 @@ function useGroupText(): (group: TraceGroup) => string {
   };
 }
 
+const PROBLEMS: Record<string, TranslationKey> = {
+  not_loaded: "agentWork.roles.problem.not_loaded",
+  no_tools: "agentWork.roles.problem.no_tools",
+};
+
 /** The one line that says what a step was about. */
-function groupSubject(group: TraceGroup): string {
+function groupSubject(group: TraceGroup, t: ReturnType<typeof useT>): string {
   const [event] = group.events;
+  if (group.kind === "model") {
+    const problem = PROBLEMS[dataText(event, "problem")];
+    if (problem) return t(problem);
+    const reason = dataText(event, "reason");
+    // That the chat's model works, or the chosen one, needs no explanation.
+    return reason === "the chat's model" || reason === "chosen for this role" ? "" : reason;
+  }
   if (group.kind === "tool") {
     return [...new Set(group.events.map(callSubject).filter(Boolean))].slice(0, 4).join(" · ");
   }
@@ -174,7 +187,7 @@ function GroupRow({ group, technical, clock }: { group: TraceGroup; technical: b
   const agentName = useAgentName();
   const [event] = group.events;
   const problem = isProblem(group);
-  const subject = groupSubject(group);
+  const subject = groupSubject(group, t);
   const ms = group.events.reduce((sum, item) => sum + (item.durationMs ?? 0), 0);
   const icon = group.tool ? TOOL_ICONS[group.tool] : (EVENT_ICONS[group.kind] ?? FlowIcon);
   const who = [event.agent && group.kind !== "agent_end" ? agentName(event.agent) : null, event.taskId]
@@ -206,6 +219,15 @@ function GroupRow({ group, technical, clock }: { group: TraceGroup; technical: b
           <p className="truncate text-ui-12 text-muted-foreground" title={subject || undefined}>
             {[who, subject].filter(Boolean).join(" — ")}
           </p>
+        ) : null}
+        {group.planId ? (
+          <Link
+            to="/agent-work"
+            search={{ plan: group.planId }}
+            className="text-ui-12 font-medium underline-offset-2 hover:underline"
+          >
+            {t("agentWork.details")}
+          </Link>
         ) : null}
         {technical ? (
           <ul className="mt-2 space-y-2">
@@ -244,7 +266,7 @@ export function TraceView({ trace }: { trace: AgentTrace }) {
           {[
             ["ID", trace.id],
             [t("agentWork.kind.plan"), trace.runId],
-            [t("agentWork.model"), trace.model],
+            [t("agentWork.model"), trace.model ? modelName(trace.model) : null],
           ].map(([label, value]) =>
             value ? (
               <div key={label} className="contents">

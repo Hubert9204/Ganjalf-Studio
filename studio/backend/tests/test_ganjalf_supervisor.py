@@ -546,3 +546,24 @@ def test_a_resume_can_say_a_task_anew_and_the_others_wait_again(monkeypatch):
     assert "in small parts" in stored[0]["content"]
     # Who does it stays as it was approved, and what was tried before is kept.
     assert stored[0]["agent"] == "explore" and len(stored[0]["history"]) == 3
+
+
+@pytest.mark.parametrize(
+    "given",
+    [
+        {"depends_on": "a"},
+        {"depends_on": '["a"]'},
+        {"dependsOn": ["a"]},
+        {"dependencies": ["a", "a"]},
+    ],
+)
+def test_a_dependency_is_not_lost_to_the_way_it_is_written(given):
+    second = {"id": "b", "agent": "explore", "task": "do b", **given}
+    assert plan(task("a"), second)[1].depends_on == ["a"]
+
+
+def test_the_model_is_asked_for_the_dependencies():
+    """Qwen4 was told to use depends_on and still left it out: the schema did not ask for it."""
+    parameters = supervisor.tool_definition()["function"]["parameters"]
+    item = parameters["properties"]["tasks"]["items"]
+    assert "depends_on" in item["required"] and item["properties"]["depends_on"]["description"]

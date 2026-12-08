@@ -47,6 +47,8 @@ export interface TraceGroup {
   tool: ToolKind | null;
   events: TraceEvent[];
   failed: number;
+  /** The plan a run_plan call works on. */
+  planId?: string;
 }
 
 function groupKey(event: TraceEvent): string | null {
@@ -63,9 +65,20 @@ export function traceGroups(events: TraceEvent[]): TraceGroup[] {
   let lastKey: string | null = null;
   for (const event of events) {
     if (QUIET.has(event.kind)) continue;
-    const key = groupKey(event);
     const failed = event.status === "error" ? 1 : 0;
     const last = groups.at(-1);
+    // A plan's call is recorded when it starts and when it ends: one step.
+    if (event.kind === "plan_call") {
+      groups.push({ id: event.seq, kind: "tool", tool: "agent", events: [event], failed: 0, planId: dataText(event, "run_id") });
+      lastKey = null;
+      continue;
+    }
+    if (event.name === "run_plan" && last?.planId && last.events[0].kind === "plan_call") {
+      last.events = [event];
+      last.failed = failed;
+      continue;
+    }
+    const key = groupKey(event);
     if (key !== null && key === lastKey && last) {
       last.events.push(event);
       last.failed += failed;
@@ -93,6 +106,11 @@ export function callSubject(event: TraceEvent): string {
     if (typeof value === "string" && value.trim()) return value.trim().split("\n", 1)[0];
   }
   return "";
+}
+
+/** A model from the Hugging Face cache by its repository, not by the folder it was loaded from. */
+export function modelName(model: string): string {
+  return model.replace(/^.*[/\\]models--([^/\\]+?)--([^/\\]+)[/\\]snapshots[/\\][^/\\:]+/, "$1/$2");
 }
 
 export function dataText(event: TraceEvent, key: string): string {
