@@ -714,28 +714,43 @@ def test_a_missing_old_string_shows_the_closest_text(project):
     assert "It is there with different spaces or line breaks:" in out
 
 
-def test_a_process_forked_while_the_tree_is_reniced_is_not_missed(monkeypatch):
-    from core.inference import tools
+@pytest.mark.skipif(sys.platform != "linux", reason = "reads /proc children lists")
+def test_a_process_still_being_cloned_at_the_renice_is_caught_later(monkeypatch):
+    """bubblewrap's clone copies the old niceness before the child is in any list."""
+    import subprocess
 
-    if os.name == "nt":
-        pytest.skip("POSIX niceness")
     monkeypatch.delenv("GANJALF_TOOL_NICE", raising = False)
-    niceness = {101: 0}
+    listed = tools._linux_descendants
+    calls = []
 
-    def descendants(_pid):
-        return list(niceness)
+    def descendants(pid):
+        calls.append(pid)
+        return [] if len(calls) == 1 else listed(pid)
 
-    def setpriority(which, pid, nice):
-        if which != os.PRIO_PROCESS:
-            return
-        if pid == 101 and 102 not in niceness:
-            niceness[102] = niceness[101]  # 101 forks after it was listed, before its renice
-        niceness[pid] = nice
-
-    monkeypatch.setattr(tools, "_linux_descendants", descendants)
-    monkeypatch.setattr(os, "setpriority", setpriority)
-    monkeypatch.setattr(os, "getpriority", lambda _which, pid: niceness[pid])
-
-    tools._lower_tool_priority(os.getpgrp() + 1)
-
-    assert niceness == {101: 10, 102: 10}
+    proc = subprocess.Popen(["bash", "-c", "setsid sleep 20 & wait"], start_new_session = True)
+    inner = []
+    try:
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline and not inner:
+            inner = [pid for pid in listed(proc.pid) if os.getpgid(pid) != proc.pid]
+            time.sleep(0.02)
+        if not inner:
+            pytest.skip("no /proc children lists here, or setsid is missing")
+        monkeypatch.setattr(tools, "_linux_descendants", descendants)
+        tools._lower_tool_priority(proc.pid)
+        want = max(os.nice(0), 10)
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            if os.getpriority(os.PRIO_PROCESS, inner[0]) == want:
+                break
+            time.sleep(0.02)
+        assert os.getpriority(os.PRIO_PROCESS, inner[0]) == want
+        assert len(calls) >= 2
+    finally:
+        for pid in listed(proc.pid):
+            try:
+                os.kill(pid, 9)
+            except OSError:
+                pass
+        proc.kill()
+        proc.wait()

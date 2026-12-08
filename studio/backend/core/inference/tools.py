@@ -25333,8 +25333,10 @@ _CMD_MULTILINE_REFUSED = (
 )
 
 
-# A command that forks faster than this many listings keeps its newest processes as they are.
-_RENICE_MAX_PASSES = 20
+# A process being cloned has copied its parent's old niceness but is in no list until its namespaces
+# exist, so bubblewrap's child can slip past the first renice (1.5% of launches on a loaded two-core
+# machine): look again this many seconds after it.
+_RENICE_AGAIN_AFTER = (0.05, 0.25, 1.0)
 
 
 def _lower_tool_priority(pgid) -> None:
@@ -25359,21 +25361,43 @@ def _lower_tool_priority(pgid) -> None:
         os.setpriority(os.PRIO_PGRP, pgid, nice)
     except (OSError, AttributeError):
         pass  # already lower than that, or not allowed: leave it
-    # bubblewrap starts the command in a session of its own, so a child it forked before the
-    # renice above is outside the group: renice the leader's descendants one by one too. One forked
-    # between the listing and its parent's renice is in neither, so list again until a pass finds
-    # nothing to change: from then on every fork inherits the niceness.
-    for _ in range(_RENICE_MAX_PASSES):
-        changed = False
-        for pid in _linux_descendants(pgid):
-            try:
-                if os.getpriority(os.PRIO_PROCESS, pid) < nice:
-                    os.setpriority(os.PRIO_PROCESS, pid, nice)
-                    changed = True
-            except (OSError, AttributeError):
-                pass  # exited meanwhile, or not ours to change
-        if not changed:
-            break
+    if sys.platform != "linux":
+        return
+    _renice_descendants(pgid, nice)
+    try:
+        threading.Thread(
+            target = _renice_late_descendants,
+            args = (pgid, nice),
+            name = "tool-renice",
+            daemon = True,
+        ).start()
+    except RuntimeError:
+        pass  # no thread to spare: the renice above stands
+
+
+def _renice_descendants(pid: int, nice: int) -> None:
+    """bubblewrap starts the command in a session of its own, so a child it forked before the group
+    renice is outside the group: renice the leader's descendants one by one."""
+    for child in _linux_descendants(pid):
+        try:
+            if os.getpriority(os.PRIO_PROCESS, child) < nice:
+                os.setpriority(os.PRIO_PROCESS, child, nice)
+        except (OSError, AttributeError):
+            pass  # exited meanwhile, or not ours to change
+
+
+def _renice_late_descendants(pgid: int, nice: int) -> None:
+    """Catch what _RENICE_AGAIN_AFTER describes; ends with the command."""
+    waited = 0.0
+    for after in _RENICE_AGAIN_AFTER:
+        time.sleep(after - waited)
+        waited = after
+        try:
+            if os.getpgid(pgid) != pgid:
+                return
+        except OSError:
+            return  # the command has finished
+        _renice_descendants(pgid, nice)
 
 
 def _linux_descendants(pid: int) -> "list[int]":
