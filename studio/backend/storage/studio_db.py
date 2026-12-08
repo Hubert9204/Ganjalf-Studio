@@ -1280,6 +1280,10 @@ def _ensure_schema(conn: sqlite3.Connection) -> None:
         END
         """
     )
+    # Ganjalf: the agent's task lists and background jobs (imported here: that module opens this db).
+    from storage.agent_work_db import ensure_tables as ensure_agent_work_tables
+
+    ensure_agent_work_tables(conn)
     inventory_state = conn.execute(
         """
         SELECT inventory_version, dirty

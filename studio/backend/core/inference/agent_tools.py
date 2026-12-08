@@ -17,12 +17,15 @@ directory (the same paths edit_file may use), and never run code.
 from __future__ import annotations
 
 import fnmatch
+import logging
 import os
 import re
 import threading
 from typing import Optional
 
-TODO_STATUSES = ("pending", "in_progress", "completed")
+logger = logging.getLogger(__name__)
+
+TODO_STATUSES = ("pending", "in_progress", "completed", "blocked", "cancelled")
 MAX_TODOS = 40
 READ_DEFAULT_LINES = 400
 READ_MAX_LINES = 2000
@@ -51,18 +54,27 @@ SKIPPED_DIRS = frozenset(
 )
 
 _todos_lock = threading.Lock()
-_todos: dict[str, list[dict]] = {}
+# The lists this server has seen, by (account, chat); storage/agent_work_db.py keeps them across restarts.
+_todos: dict[tuple[str, str], list[dict]] = {}
 # Same list sent again, in a row: the model is circling, not working.
-_todo_repeats: dict[str, int] = {}
+_todo_repeats: dict[tuple[str, str], int] = {}
+MAX_CACHED_LISTS = 500
 # A result that starts with this changed nothing; the tool loop counts these to stop the circling.
 TODO_UNCHANGED = "No change:"
+_TODO_MARKS = {
+    "completed": "[x]",
+    "in_progress": "[>]",
+    "pending": "[ ]",
+    "blocked": "[!]",
+    "cancelled": "[-]",
+}
 
 
 # --- todo_write ---------------------------------------------------------------------------
 
 
-def todo_write(arguments: dict, session_id: Optional[str]) -> str:
-    todos = (arguments or {}).get("todos")
+def _clean_todos(todos) -> "list[dict] | str":
+    """The list the model sent, checked; a str is the error to answer with."""
     if isinstance(todos, str):
         import json
         try:
@@ -87,32 +99,122 @@ def todo_write(arguments: dict, session_id: Optional[str]) -> str:
         active = str(item.get("activeForm") or item.get("active_form") or "").strip()
         if active:
             entry["activeForm"] = active[:300]
+        # Not in the tool's schema (small models do better without them), kept when a client sends them.
+        for field, names in (
+            ("id", ("id",)),
+            ("dependsOn", ("depends_on", "dependsOn")),
+            ("result", ("result",)),
+            ("error", ("error",)),
+        ):
+            value = next((item[name] for name in names if item.get(name)), None)
+            if value is not None:
+                entry[field] = value
         clean.append(entry)
-    key = session_id or "_"
+    return clean
+
+
+def _todo_key(session_id: Optional[str], thread_id: Optional[str]) -> tuple[str, str]:
+    """A project's chats share session_id, so the chat's own id comes first: each has its own list."""
+    from storage.agent_work_db import scope_for
+    from utils.account_context import current_account_id
+
+    return current_account_id(), scope_for(session_id, thread_id).list_key
+
+
+def _stored_todos(session_id: Optional[str], thread_id: Optional[str]) -> list[dict]:
+    """The chat's list from before a restart; [] when there is none or it cannot be read."""
+    from storage import agent_work_db as db
+
+    try:
+        scope = db.scope_for(session_id, thread_id)
+        if not db.storable(scope):
+            return []
+        stored = db.current_list(scope)
+    except Exception:  # noqa: BLE001 -- a storage problem must never stop the agent
+        logger.warning("could not read the stored task list", exc_info = True)
+        return []
+    out = []
+    for task in stored:
+        entry = {"id": task["id"], "content": task["content"], "status": task["status"]}
+        if task["activeForm"]:
+            entry["activeForm"] = task["activeForm"]
+        if task["interrupted"]:
+            entry["interrupted"] = True
+        out.append(entry)
+    return out
+
+
+def _store_todos(session_id: Optional[str], thread_id: Optional[str], todos: list[dict]) -> None:
+    """Write the list through to the account's database, and note the items' ids in it."""
+    from storage import agent_work_db as db
+    try:
+        scope = db.scope_for(session_id, thread_id)
+        if db.storable(scope):
+            for item, task_id in zip(todos, db.save_list(scope, todos)):
+                item["id"] = task_id
+    except Exception:  # noqa: BLE001 -- the list still works from memory
+        logger.warning("could not store the task list", exc_info = True)
+
+
+def _known_todos(
+    session_id: Optional[str], thread_id: Optional[str]
+) -> tuple[tuple[str, str], Optional[list[dict]]]:
+    key = _todo_key(session_id, thread_id)
+    with _todos_lock:
+        if key in _todos:
+            return key, _todos[key]
+    return key, _stored_todos(session_id, thread_id) or None
+
+
+def todo_write(
+    arguments: dict,
+    session_id: Optional[str],
+    thread_id: Optional[str] = None,
+) -> str:
+    clean = _clean_todos((arguments or {}).get("todos"))
+    if isinstance(clean, str):
+        return clean
+    key, previous = _known_todos(session_id, thread_id)
     with _todos_lock:
         # No status moved: a reworded item is not progress (models reword to look busy).
-        previous = _todos.get(key)
         unchanged = previous is not None and [item["status"] for item in previous] == [
             item["status"] for item in clean
         ]
         _todo_repeats[key] = _todo_repeats.get(key, 0) + 1 if unchanged else 0
         repeats = _todo_repeats[key]
+    unchecked = _completed_after_interruption(previous or [], clean)
+    _store_todos(session_id, thread_id, clean)
+    with _todos_lock:
+        _todos.pop(key, None)
         _todos[key] = clean
+        while len(_todos) > MAX_CACHED_LISTS:
+            oldest = next(iter(_todos))
+            _todos.pop(oldest)
+            _todo_repeats.pop(oldest, None)
     if unchanged:
         return _unchanged_note(clean, repeats)
     done = sum(item["status"] == "completed" for item in clean)
     doing = [item for item in clean if item["status"] == "in_progress"]
-    marks = {"completed": "[x]", "in_progress": "[>]", "pending": "[ ]"}
-    lines = [f"{marks[item['status']]} {item['content']}" for item in clean]
+    left = [item for item in clean if item["status"] in ("pending", "in_progress")]
+    blocked = [item for item in clean if item["status"] == "blocked"]
+    lines = [f"{_TODO_MARKS[item['status']]} {item['content']}" for item in clean]
     advice = []
+    if unchecked:
+        advice.append(
+            "The server had stopped while you were working on "
+            + ", ".join(f"'{content}'" for content in unchecked)
+            + ": make sure you checked the result before calling it done."
+        )
     if len(doing) > 1:
         advice.append("Keep exactly one item in_progress at a time.")
-    if not doing and done < len(clean):
+    if not doing and left:
         advice.append("Mark the item you start now as in_progress.")
-    if done == len(clean):
-        advice.append("All items are done: verify the result, then give the final answer.")
-    else:
+    if left:
         advice.append("Update the list as soon as an item is done (do not batch the updates).")
+    elif blocked:
+        advice.append("What is left is blocked: tell the user what it needs.")
+    else:
+        advice.append("All items are done: verify the result, then give the final answer.")
     return (
         f"Task list updated ({done}/{len(clean)} done):\n"
         + "\n".join(lines)
@@ -121,12 +223,28 @@ def todo_write(arguments: dict, session_id: Optional[str]) -> str:
     )
 
 
+def _completed_after_interruption(previous: list[dict], clean: list[dict]) -> list[str]:
+    """Items a restart interrupted that the model now calls completed."""
+    from storage.agent_work_db import match_items
+
+    interrupted = {item["id"] for item in previous if item.get("interrupted") and item.get("id")}
+    if not interrupted:
+        return []
+    return [
+        item["content"]
+        for item, task_id in zip(clean, match_items(previous, clean))
+        if task_id in interrupted and item["status"] == "completed"
+    ]
+
+
 def _unchanged_note(clean: list[dict], repeats: int) -> str:
     """The list did not move: name the one thing to do, so the next call is the work itself."""
     doing = next((item for item in clean if item["status"] == "in_progress"), None)
     doing = doing or next((item for item in clean if item["status"] == "pending"), None)
     times = "" if repeats < 2 else f" You have now sent it {repeats + 1} times in a row."
-    if doing is None:
+    if doing is None and any(item["status"] == "blocked" for item in clean):
+        step = "What is left is blocked: tell the user what it needs."
+    elif doing is None:
         step = "Every item is completed: verify the result, then give the final answer."
     else:
         step = (
@@ -141,9 +259,35 @@ def _unchanged_note(clean: list[dict], repeats: int) -> str:
     )
 
 
-def current_todos(session_id: Optional[str]) -> list[dict]:
+def current_todos(session_id: Optional[str], thread_id: Optional[str] = None) -> list[dict]:
+    return list(_known_todos(session_id, thread_id)[1] or [])
+
+
+def forget_todos(thread_id: Optional[str] = None) -> None:
+    """Drop cached lists so the next read comes from the database (one chat's, or every one)."""
     with _todos_lock:
-        return list(_todos.get(session_id or "_", []))
+        for key in [k for k in _todos if thread_id is None or k[1] == thread_id]:
+            _todos.pop(key, None)
+            _todo_repeats.pop(key, None)
+
+
+def interrupted_note(session_id: Optional[str], thread_id: Optional[str] = None) -> str:
+    """For the system prompt: the server stopped in the middle of this chat's work. Goes away when
+    the list is next updated or the user decides in the app."""
+    try:
+        waiting = [item for item in current_todos(session_id, thread_id) if item.get("interrupted")]
+    except Exception:  # noqa: BLE001 -- a hint must never break a chat
+        return ""
+    if not waiting:
+        return ""
+    names = "; ".join(f"'{item['content']}'" for item in waiting[:5])
+    return (
+        f"INTERRUPTED WORK: the server stopped while you were working on {names}. It is marked "
+        "blocked, not done: nobody knows how far it got. Before resuming it, look at what is "
+        "already there (read the files, git status, run the checks). Do not repeat a command that "
+        "changes something outside the project (a deploy, a push, a payment, a migration) unless "
+        "you can see it did not happen; if you cannot tell, ask the user. Then update the task list."
+    )
 
 
 # --- read_file ------------------------------------------------------------------------------
@@ -678,7 +822,8 @@ TODO_WRITE_TOOL = {
             "something you can run or check), keep exactly one item in_progress, and mark each "
             "item completed as soon as it is done. Call it only when a status changes, never "
             "twice in a row: between two calls there must be real work (a file written, a "
-            "command run). Send the whole list every time."
+            "command run). Send the whole list every time. Use blocked for a step that cannot go "
+            "on without the user, cancelled for one no longer needed."
         ),
         "parameters": {
             "type": "object",

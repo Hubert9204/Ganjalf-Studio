@@ -490,6 +490,7 @@ from routes.sandbox_capability import router as sandbox_capability_router
 from routes.systemone import MCP_PATH as DECISIONS_MCP_PATH, RequireStudioAuth
 from routes.systemone import router as systemone_router
 from routes.prompts import router as prompts_router
+from routes.agent_work import router as agent_work_router
 from routes.scheduled_tasks import router as scheduled_tasks_router
 from routes.library import router as library_router
 from routes.profile_stats import router as profile_stats_router
@@ -1014,6 +1015,14 @@ async def lifespan(app: FastAPI):
         except Exception as exc:
             _lifespan_log.warning("reconcile_orphaned_ingestion_jobs failed at startup: %s", exc)
 
+        # Ganjalf: task lists and background jobs the last server left in progress become interrupted.
+        try:
+            from storage.agent_work_db import enabled as _agent_work_stored, recover_once
+            if _agent_work_stored():
+                _run_as(_account, recover_once)
+        except Exception as exc:
+            _lifespan_log.warning("agent work recovery failed at startup: %s", exc)
+
     try:
         from hub.services.models.local_inventory import register_launch_scan_folders
         _run_as(_owner_account, register_launch_scan_folders)
@@ -1201,6 +1210,13 @@ async def lifespan(app: FastAPI):
     _chat_generation_supervisor = getattr(app.state, "chat_generation_supervisor", None)
     if _chat_generation_supervisor is not None:
         await _chat_generation_supervisor.stop()
+
+    # Ganjalf: end the agent's background jobs while the database can still record how.
+    try:
+        from core.inference import background_jobs as _background_jobs
+        await asyncio.to_thread(_background_jobs.stop_all, _background_jobs.SHUTDOWN_WAIT_S)
+    except Exception as exc:
+        _lifespan_log.warning("stopping background jobs failed at shutdown: %s", exc)
 
     from core.inference.llama_http import aclose as _close_llama_http
 
@@ -2248,6 +2264,7 @@ app.include_router(plugins_router, prefix = "/api/plugins", tags = ["plugins"])
 app.include_router(computer_use_router, prefix = "/api/computer-use", tags = ["computer-use"])
 app.include_router(prompts_router, prefix = "/api/prompts", tags = ["prompts"])
 app.include_router(scheduled_tasks_router, prefix = "/api/scheduled-tasks", tags = ["scheduled-tasks"])
+app.include_router(agent_work_router, prefix = "/api/agent-work", tags = ["agent-work"])
 app.include_router(library_router, prefix = "/api/library", tags = ["library"])
 app.include_router(profile_stats_router, prefix = "/api/profile", tags = ["profile"])
 app.include_router(llama_router, prefix = "/api/llama", tags = ["llama"])

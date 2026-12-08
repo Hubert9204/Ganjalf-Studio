@@ -15884,7 +15884,7 @@ def _execute_tool_unhooked(
         from . import agent_tools
 
         if name == "todo_write":
-            return agent_tools.todo_write(arguments, session_id)
+            return agent_tools.todo_write(arguments, session_id, thread_id)
         handler = getattr(agent_tools, name)
         with _session_in_flight(session_id):
             return _fit_result_to_room(
@@ -22922,6 +22922,11 @@ def _adopt_tool_pid(pid: "int | None") -> None:
     try:
         from utils.process_lifetime import adopt_pid
         adopt_pid(pid)
+    except Exception:
+        pass
+    try:
+        from .background_jobs import note_pid
+        note_pid(pid)
     except Exception:
         pass
 

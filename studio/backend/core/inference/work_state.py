@@ -147,7 +147,7 @@ def work_state_block(messages: list[dict]) -> str:
                     jobs.pop(match.group(1), None)
     lines: list[str] = []
     if todos:
-        marks = {"completed": "x", "in_progress": "~"}
+        marks = {"completed": "x", "in_progress": "~", "blocked": "!", "cancelled": "-"}
         lines.append("Task list:")
         for item in todos[:20]:
             if isinstance(item, dict):

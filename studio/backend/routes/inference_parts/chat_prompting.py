@@ -233,6 +233,14 @@ def _build_tool_action_nudge(
             memory = ""
         if memory:
             text = f"{text}\n\n{memory}".strip()
+        # Ganjalf: work this chat had in progress when the server stopped.
+        try:
+            from core.inference.agent_tools import interrupted_note
+            interrupted = interrupted_note(session_id)
+        except Exception:  # noqa: BLE001 -- a hint must never break a chat
+            interrupted = ""
+        if interrupted:
+            text = f"{text}\n\n{interrupted}".strip()
     # Ganjalf: the output style the user chose from a plugin (Claude Code's /output-style).
     style = _active_output_style_text()
     if style:
