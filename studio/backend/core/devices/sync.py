@@ -525,7 +525,8 @@ def _keep() -> None:
                 if time.monotonic() - item.used < ACTIVE_SECONDS or _has_job(item):
                     run_as(item.account, _exchange, item)
             except DeviceError:
-                continue
+                if run_as(item.account, db.get_project, item.project_id) is None:
+                    run_as(item.account, forget, item.project_id)
             except Exception:  # noqa: BLE001 -- the next round tries again
                 logger.warning("device exchange failed", exc_info = True)
 

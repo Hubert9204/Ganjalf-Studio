@@ -12,6 +12,16 @@ from utils.account_context import OWNER, bind_account, reset_account
 from .support import make_app
 
 
+@pytest.fixture(autouse = True)
+def no_device_thread(monkeypatch):
+    """It looks after projects on devices by account id, which the next test uses with another home."""
+    from core.devices import sync
+
+    monkeypatch.setattr(sync, "_start_keeper", lambda: None)
+    yield
+    sync._mirrors.clear()
+
+
 @pytest.fixture
 def isolated_auth(tmp_path, monkeypatch):
     home = tmp_path / "install"
