@@ -31,7 +31,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
 from . import agents as agents_module, reviewer
-from .agents import AgentRecord, MAX_LISTED_AGENTS, MAX_PARALLEL
+from .agents import AgentRecord, CIRCLING_CALLS, MAX_LISTED_AGENTS, MAX_PARALLEL
 
 logger = logging.getLogger(__name__)
 
@@ -44,8 +44,6 @@ MIN_CONTEXT = 32_768
 DEPENDENCY_CHARS = 9_000
 REPORT_CHARS = 24_000
 RETRY_WAIT_S = 2.0
-# As many identical calls with identical answers as this, and the rounds gone: it was circling.
-CIRCLING_CALLS = 5
 FALLBACK_AGENT = "general-purpose"
 
 _RESULT_RE = re.compile(r"^\W*RESULT\W*:\W*(done|incomplete|failed)\b[\s:.-]*(.*)$", re.I | re.M)
@@ -336,11 +334,14 @@ def make_plan(
 
 def own_result(record: AgentRecord, reply: str) -> tuple[bool, str]:
     """(finished, problem) from how the agent ended and what its report says about it."""
+    verdicts = _RESULT_RE.findall(record.report or reply)
+    if record.status == "limit" and verdicts and verdicts[-1][0].lower() == "done":
+        # It had finished and went on checking: what is done is not done again.
+        return True, ""
     if record.status in ("", "completed"):
         # "" is a run_agent that keeps no record: only its reply can tell.
         if not record.status and reply.startswith("Error"):
             return False, reply[:500]
-        verdicts = _RESULT_RE.findall(record.report or reply)
         if verdicts and verdicts[-1][0].lower() != "done":
             return (
                 False,

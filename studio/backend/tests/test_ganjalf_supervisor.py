@@ -567,3 +567,14 @@ def test_the_model_is_asked_for_the_dependencies():
     parameters = supervisor.tool_definition()["function"]["parameters"]
     item = parameters["properties"]["tasks"]["items"]
     assert "depends_on" in item["required"] and item["properties"]["depends_on"]["description"]
+
+
+def test_work_that_is_done_at_the_round_limit_is_not_done_again():
+    def ended(report):
+        record = agents.AgentRecord(status = "limit", detail = "it reached the 50 rounds limit")
+        record.report = report
+        return supervisor.own_result(record, report)
+
+    assert ended("README.md written and checked.\nRESULT: done") == (True, "")
+    assert ended("Half of it.\nRESULT: incomplete - no examples")[0] is False
+    assert ended("No last line.") == (False, "it reached the 50 rounds limit")

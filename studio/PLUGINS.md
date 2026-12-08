@@ -78,7 +78,7 @@ client) viene ucciso subito, gli hook successivi non partono e la chiamata tool 
 sistema e la riga `tools` sceglie gli strumenti (`Bash`, `Read`, `Grep`, `Glob` → `terminal` e
 `python`; `Edit`, `Write` → `edit_file`; `WebSearch`, `WebFetch` → `web_search`). L'agente lavora in
 una conversazione separata sul modello GGUF già caricato, nella stessa cartella e con la stessa
-sandbox della chat, per al massimo 25 passaggi o 20 minuti; alla chat torna solo il suo rapporto
+sandbox della chat, per al massimo 25 passaggi o 20 minuti (50 e 40 se può scrivere o eseguire comandi, 25 se si ripete); alla chat torna solo il suo rapporto
 finale, così le ricerche lunghe non riempiono il contesto. Le sue chiamate ai tool non chiedono
 conferma: approvare `run_agent` approva il suo lavoro. Le risposte del modello arrivano in streaming:
 allo **Stop** la connessione si chiude, llama-server smette di generare e `run_agent` ritorna subito.

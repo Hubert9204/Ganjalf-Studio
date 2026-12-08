@@ -1084,3 +1084,37 @@ def test_what_llama_server_reports_inside_the_stream_is_a_failure():
     finally:
         server.shutdown()
     assert (reply["content"], reply["finish_reason"]) == ("hi", "length")
+
+
+def test_an_agent_that_works_gets_more_rounds_unless_it_repeats_itself(
+    studio, tmp_path, monkeypatch
+):
+    """Writing a guide took the 25 rounds of an agent that only looks things up, and all of it was
+    done again."""
+    from core.inference import tools
+
+    asked = []
+    same = False
+
+    def fake_post(
+        base_url,
+        headers,
+        payload,
+        timeout,
+        cancel_event = None,
+    ):
+        asked.append(payload)
+        if "tools" not in payload:
+            return {"content": "Written.\nRESULT: done", "tool_calls": []}
+        command = "ls" if same else f"echo {len(asked)}"
+        return {"content": "", "tool_calls": [_call(json.dumps({"command": command}), "terminal")]}
+
+    monkeypatch.setattr(plugin_agents, "_post", fake_post)
+    monkeypatch.setattr(tools, "execute_tool", lambda name, arguments, **kwargs: "ok")
+    monkeypatch.setattr(tools, "_get_workdir", lambda *a, **k: str(tmp_path))
+    assert f"{plugin_agents.MAX_WORK_ROUNDS} rounds limit" in _work()
+    assert len(asked) == plugin_agents.MAX_WORK_ROUNDS
+    asked.clear()
+    same = True
+    assert f"{plugin_agents.MAX_ROUNDS} rounds limit" in _work()
+    assert len(asked) == plugin_agents.MAX_ROUNDS

@@ -25,11 +25,16 @@ logger = logging.getLogger(__name__)
 
 RUN_AGENT = "run_agent"
 MAX_ROUNDS = 25
+# An agent that writes, runs and corrects needs more than one that looks things up: 21 tests took 24
+# calls. One that repeats itself still ends at MAX_ROUNDS.
+MAX_WORK_ROUNDS = 50
+CIRCLING_CALLS = 5
 # Ganjalf: a model that never stops exploring (Qwen3-Coder-Next did it 35 times in the tests) is
 # told how many rounds it has left, and its last round has no tools, so a report always comes back.
 WRAP_UP_ROUNDS = 3
 _SAMPLING_DEFAULTS = {"temperature": 0.6, "top_p": 0.95, "top_k": 20}
 MAX_SECONDS = 20 * 60
+MAX_WORK_SECONDS = 40 * 60
 # One reply, thinking included: a source file often comes whole in one call. See turn_tokens.
 MAX_TOKENS_PER_TURN = 16_384
 MIN_TOKENS_PER_TURN = 4096
@@ -64,6 +69,7 @@ _TOOL_MAP = {
     "websearch": ("web_search",),
     "webfetch": ("web_search",),
 }
+_WORK_TOOLS = frozenset({"terminal", "python", "edit_file"})
 _DEFAULT_TOOLS = ("terminal", "python", "edit_file", "read_file", "grep", "glob", "web_search")
 
 # Ganjalf: agents every chat with code tools has, like Claude Code's Explore and general-purpose.
@@ -116,7 +122,8 @@ BUILT_IN_AGENTS = (
             "their callers; look for bugs, regressions, security problems and missing tests; run the "
             "tests. Never say a test passed unless you ran it here and it ended without error. Every "
             "finding names a file and line and the evidence. Report real problems, not taste: if the "
-            "work is right, approve it. Change nothing in the project."
+            "work is right, approve it. Change nothing in the project: a command that writes files (the "
+            "program itself, for instance) runs in a copy made with `mktemp -d`."
         ),
     },
 )
@@ -686,7 +693,10 @@ def _run_agent(
     started = time.monotonic()
     steps: list[str] = []
     sampling = agent_sampling(model_name)
-    for round_number in range(MAX_ROUNDS):
+    writes = any(tool["function"]["name"] in _WORK_TOOLS for tool in tools)
+    rounds = MAX_WORK_ROUNDS if writes else MAX_ROUNDS
+    seconds = MAX_WORK_SECONDS if writes else MAX_SECONDS
+    for round_number in range(rounds):
         if cancel_event is not None and cancel_event.is_set():
             return CANCELLED
         record.trimmed_results += trim_history(messages, budget)
@@ -697,8 +707,9 @@ def _run_agent(
             "max_tokens": turn_tokens(context_tokens),
             **sampling,
         }
-        out_of_time = time.monotonic() - started > MAX_SECONDS
-        if out_of_time or round_number == MAX_ROUNDS - 1:
+        out_of_time = time.monotonic() - started > seconds
+        circling = round_number >= MAX_ROUNDS - 1 and record.repeated_calls >= CIRCLING_CALLS
+        if out_of_time or circling or round_number == rounds - 1:
             # The last round (or the time limit): no more tools, the report now.
             try:
                 content = _ask_for_report(base_url, headers, payload, messages, {}, cancel_event)
@@ -706,7 +717,7 @@ def _run_agent(
                 return CANCELLED
             if not content:
                 content = _last_results(messages)
-            limit = f"{MAX_SECONDS // 60} minutes" if out_of_time else f"{MAX_ROUNDS} rounds"
+            limit = f"{seconds // 60} minutes" if out_of_time else f"{round_number + 1} rounds"
             _ended(record, "limit", f"it reached the {limit} limit", content)
             return _report(agent, steps, content, None, limit = limit)
         if tools:
@@ -775,11 +786,11 @@ def _run_agent(
                     "content": text,
                 }
             )
-        left = MAX_ROUNDS - round_number - 2  # rounds that may still call tools
+        left = rounds - round_number - 2  # rounds that may still call tools
         if 0 <= left <= WRAP_UP_ROUNDS - 1 and messages[-1].get("role") == "tool":
             messages[-1] = {**messages[-1], "content": messages[-1]["content"] + wrap_up_note(left)}
-    _ended(record, "limit", f"it reached the {MAX_ROUNDS} rounds limit", "")
-    return _report(agent, steps, _last_results(messages), None, limit = f"{MAX_ROUNDS} rounds")
+    _ended(record, "limit", f"it reached the {rounds} rounds limit", "")
+    return _report(agent, steps, _last_results(messages), None, limit = f"{rounds} rounds")
 
 
 def _call_arguments(raw: Any) -> Optional[dict]:
@@ -884,7 +895,8 @@ def _last_results(messages: list[dict], keep: int = 2) -> str:
 
 REPORT_NOW = (
     "Stop here and write your report now, as plain text with no tool calls: what you found "
-    "(file paths and line numbers), what you checked, and what is still unknown."
+    "(file paths and line numbers), what you checked, and what is still unknown. If your task asked "
+    "for a last line in a certain form, end with it."
 )
 
 

@@ -48,6 +48,7 @@ Per un lavoro in più parti il modello chiama `run_plan` con un obiettivo. Può 
 - **Nuovi tentativi:** due per compito. Un agente di un plugin che non ce la fa passa l'ultimo tentativo a `general-purpose`. Un compito in sola lettura non passa mai a un agente che può scrivere. Due fallimenti uguali chiudono i tentativi.
 - **Risposte lunghe:** un turno di un agente può arrivare a un quarto del contesto, tra 4.096 e 16.384 token, ragionamento compreso. Se una chiamata viene tagliata dal limite non viene eseguita, e l'agente sa che deve scrivere il file a parti.
 - **Errori del server del modello:** la stessa richiesta viene ripetuta due volte prima di considerare fallito il tentativo, così il lavoro già fatto dall'agente non si perde.
+- **Limite di passaggi:** un agente che lavora ne ha 50 (40 minuti), uno in sola lettura 25 (20 minuti). Se arriva al limite ma dichiara di aver finito, il compito è completato e non si rifà.
 - **Fine:** un resoconto unico, che dice quali compiti non sono stati completati.
 - **Ripresa:** un piano fermato o interrotto riparte con `resume` dai compiti non finiti. Passando in `tasks` un compito non finito con lo stesso id se ne cambia il testo, non l'agente. Il piano è salvato da quando comincia a dividere l'obiettivo, quindi si riprende anche se si ferma lì. Se la divisione fallisce non resta niente.
 - **Permessi:** approvare `run_plan` approva il lavoro dei suoi agenti, come per `run_agent`. Solo un piano fatto tutto di `explore` parte senza chiedere.
@@ -62,9 +63,9 @@ Con `review: true`, a compiti finiti, un agente separato controlla il risultato.
 | `APPROVED_WITH_WARNINGS` | problemi lievi, test mancanti, o nessun test eseguito con successo |
 | `REJECTED` | un test fallisce, un problema è grave (`critical`, `high`) o un requisito non è soddisfatto, anche se il modello ha scritto "approvato" |
 
-`pytest | tail` o `pytest || true` non dimostrano niente, perché nascondono il codice di uscita. Se il verdetto non si legge, il lavoro risulta "non revisionato" e il piano non è completato.
+`pytest | tail` o `pytest || true` non dimostrano niente, perché nascondono il codice di uscita. `pytest; echo "EXIT=$?"` invece vale, perché lo mostra. Se il verdetto non si legge, il lavoro risulta "non revisionato" e il piano non è completato.
 
-Un risultato respinto viene corretto e revisionato di nuovo, al massimo due volte. Se la revisione ritrova gli stessi problemi, ci si ferma prima.
+Un risultato respinto viene corretto e revisionato di nuovo, al massimo due volte. Se la revisione ritrova gli stessi problemi, ci si ferma prima. Se il revisore ha lasciato o cambiato dei file nel progetto, il verdetto lo dice.
 
 Ogni revisione è salvata nel piano da quando comincia: file controllati, modello, verdetto, problemi, test eseguiti e l'eventuale compito di correzione. Se il server si ferma a metà, risulta fermata e il lavoro non revisionato.
 

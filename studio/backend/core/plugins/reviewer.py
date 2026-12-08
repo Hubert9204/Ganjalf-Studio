@@ -132,6 +132,33 @@ def _exit_is_hidden(command: str) -> bool:
     return bool(re.search(r"\||;|\n\s*\S|(?<!&)&(?!&)", rest))
 
 
+# `pytest; echo "EXIT=$?"`: how models like to see an exit code.
+_ECHOED_RE = re.compile(
+    r"^[^|;&\n]*[;\n]\s*echo\s+(?:\"([^\"$`\\]*)\$\?([^\"$`\\]*)\"|([\w=:.-]*)\$\?)\s*(?:$|[;\n]|&&)"
+)
+
+
+def _echoed_exit(command: str, output: str) -> Optional[int]:
+    """The test's own exit code where the command prints it right after; None when that cannot be
+    told from the output."""
+    match = None
+    for match in _TEST_RE.finditer(command):
+        pass
+    if match is None:
+        return None
+    rest = re.sub(r"\d?>&\d", " ", command[match.end() :])
+    echo = _ECHOED_RE.match(rest)
+    if echo is None:
+        return None
+    before, after = (echo.group(1) or echo.group(3) or "").strip(), (echo.group(2) or "").strip()
+    printed = re.findall(
+        rf"^\s*{re.escape(before)}\s*(\d+)\s*{re.escape(after)}\s*$", output, re.MULTILINE
+    )
+    if not before and not (echo.end() == len(rest) and re.search(r"(?:^|\n)\s*\d+\s*$", output)):
+        return None  # a bare number only as the last thing printed
+    return int(printed[0]) if len(printed) == 1 else None
+
+
 def tests_run(record: AgentRecord) -> list[dict]:
     """Each test command the reviewer ran, its last run counting: passed True, False, or None when
     the command did not run any test or its exit code cannot tell."""
@@ -150,6 +177,8 @@ def tests_run(record: AgentRecord) -> list[dict]:
         result = call["result"]
         match = _EXIT_RE.match(result)
         code = int(match.group(1)) if match else 0
+        echoed = _echoed_exit(command, call["result_tail"])
+        code = code if echoed is None else echoed
         ran = not result.lstrip().startswith(
             ("Blocked", "Execution", "Error", "Not run", "Started")
         )
@@ -160,7 +189,7 @@ def tests_run(record: AgentRecord) -> list[dict]:
         passed: Optional[bool] = None
         if ran and code != 0:
             passed = False
-        elif ran and not _exit_is_hidden(command):
+        elif ran and (echoed is not None or not _exit_is_hidden(command)):
             passed = True
         found.pop(command, None)
         found[command] = {
@@ -210,11 +239,17 @@ def _texts(value: Any) -> list[str]:
     )
 
 
+# What models write for a finding that is not about one file.
+_NO_FILE = frozenset({"none", "n/a", "na", "null", "general", "-", "."})
+
+
 def _finding(raw: Any, workdir: str) -> Optional[dict]:
     if not isinstance(raw, dict) or not str(raw.get("explanation") or "").strip():
         return None
     severity = str(raw.get("severity") or "").lower()
     file = str(raw.get("file") or "").strip().replace("\\", "/")
+    if file.isdigit() or file.lower() in _NO_FILE:
+        file = ""
     line = raw.get("line") if isinstance(raw.get("line"), int) and raw.get("line") > 0 else None
     return {
         "severity": severity if severity in SEVERITIES else "medium",
@@ -322,7 +357,8 @@ def review_task(
         )
     parts.append(
         "Read the changed code and what uses it, find the project's tests and run the ones that "
-        "concern it (with the plain command: no pipe, no `|| true`). Then report: the verdict "
+        "concern it (the test command alone in its call: no pipe, no `|| true`, nothing after it). "
+        "Then report: the verdict "
         "(APPROVED, APPROVED_WITH_WARNINGS or REJECTED); each problem with its severity (critical, "
         "high, medium, low), file and line, why it is one, the evidence and a fix; tests that are "
         "missing; requirements that are not met."
@@ -343,7 +379,8 @@ def review(
 ) -> dict:
     """One independent review of the project folder. ``run_one`` runs an agent and fills its record,
     ``to_json`` is a model call that must answer in a schema, ``on_start`` hears what is reviewed."""
-    changed = changed_files(before, snapshot(workdir))
+    found = snapshot(workdir)
+    changed = changed_files(before, found)
     if on_start is not None:
         on_start({key: paths[:MAX_LISTED_FILES] for key, paths in changed.items()})
     record = AgentRecord(agent = AGENT_ID)
@@ -365,6 +402,13 @@ def review(
             REVIEW_SCHEMA,
         )
     result = settle(raw, record, workdir, changed)
+    left = changed_files(found, snapshot(workdir))
+    own = [path for paths in left.values() for path in paths]
+    if own:
+        # The next one to look at the project should not take it for the developer's work.
+        result["notes"].append(
+            "The review itself created or changed these files: " + ", ".join(own[:MAX_LISTED_FILES])
+        )
     result["report"] = (record.report or reply)[:8000]
     return result
 

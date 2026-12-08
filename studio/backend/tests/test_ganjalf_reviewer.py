@@ -83,6 +83,22 @@ def finding(
         ("pytest -q", "12 passed\nExecution timed out after 9 seconds.", None),
         ("pytest -q", "Started background job bg1: pytest -q", None),
         ("pytest -k 'a|b'", "3 passed", True),
+        # Qwen4 shows itself the exit code, and the suite it had run counted for nothing.
+        (
+            'cd /p && python3 -m unittest discover -s tests -v 2>&1; echo "EXIT=$?"',
+            "Ran 21 tests in 0.4s\n\nOK\nEXIT=0",
+            True,
+        ),
+        ('pytest; echo "EXIT=$?"; ls', "1 failed\nEXIT=1\na.py", False),
+        ("pytest -q; echo $?", "3 passed\n0", True),
+        ("pytest -q; echo $?", "1 failed\n1\n", False),
+        ('pytest; echo "exit: $?"', "bash: pytest: command not found\nexit: 127", None),
+        # The tail's exit code, one printed by the tests too, one that did not arrive.
+        ('pytest | tail -5; echo "EXIT=$?"', "1 failed\nEXIT=0", None),
+        ('pytest; echo "EXIT=$?"', "EXIT=0\n1 failed\nEXIT=1", None),
+        ('pytest; echo "EXIT=$?"', "1 failed", None),
+        ('pytest; true; echo "EXIT=$?"', "1 failed\nEXIT=0", None),
+        ('pytest || true; echo "EXIT=$?"', "1 failed\nEXIT=0", None),
     ],
 )
 def test_only_a_test_command_that_ended_with_zero_counts_as_passed(command, result, passed):
@@ -419,3 +435,33 @@ def test_a_real_reviewer_run_takes_its_test_result_from_the_terminal(project, mo
         pytest.skip(f"no make or terminal here: {test['output'][:200]}")
     assert test["passed"] is False and "AssertionError" in test["output"]
     assert result["claimedVerdict"] == "APPROVED" and result["verdict"] == "REJECTED"
+
+
+def test_a_finding_about_no_file_has_no_place(tmp_path):
+    for nowhere in ("0", "", "none", "General"):
+        found = reviewer._finding(
+            {"severity": "low", "file": nowhere, "line": 0, "explanation": "x"}, str(tmp_path)
+        )
+        assert (found["file"], found["line"]) == (None, None)
+
+
+def test_what_the_review_itself_left_is_said(tmp_path):
+    """The reviewer ran the program in the project and left its data file there."""
+    (tmp_path / "cli.py").write_text("x = 1\n")
+
+    def run_one(arguments, record):
+        (tmp_path / "spese.json").write_text("[]")
+        record.status, record.report = "completed", "APPROVED"
+        return "ok"
+
+    result = reviewer.review(
+        "g",
+        [],
+        workdir = str(tmp_path),
+        before = {},
+        run_one = run_one,
+        run_tool = lambda name, arguments: "",
+        to_json = lambda prompt, schema: raw(),
+    )
+    assert result["changed"]["created"] == ["cli.py"]
+    assert any("itself created" in note and "spese.json" in note for note in result["notes"])
