@@ -54,6 +54,20 @@ La reinstallazione per il cambio di tag riesegue `install.sh --local` per intero
 
 Il launcher cerca la build installata in `~/.ganjalf-studio/llama.cpp` e poi in `~/.unsloth/llama.cpp`. Se `GANJALF_HOME` è diverso, vale la cartella `llama.cpp` dentro `GANJALF_HOME`.
 
+## La cache degli esperti MoE in VRAM
+
+Quando gli esperti di un modello MoE non stanno tutti in VRAM, Studio può aggiungere `--moe-cache-mib auto`: gli esperti restano in RAM e quelli più usati vengono tenuti in una cache sulla GPU. Per **Qwen4** la cache si attiva ogni volta che gli esperti finiscono in RAM, come in Unsloth. Per gli altri MoE resta la regola precedente: solo se la GPU terrebbe comunque il 35-75% degli esperti.
+
+Servono una sola GPU dedicata CUDA o ROCm, la memoria GPU su Auto (niente layer manuali, `-ot` o `--n-cpu-moe`) e RAM libera sufficiente per gli esperti. Il modello viene riconosciuto dal nome: se hai rinominato il file GGUF togliendo "Qwen4", usa `UNSLOTH_MOE_CACHE=on`.
+
+| Variabile | Effetto |
+|---|---|
+| `UNSLOTH_MOE_CACHE=off` | nessuna cache, come prima per Qwen4 su 8 GB |
+| `UNSLOTH_MOE_CACHE=on` | cache per ogni MoE con esperti in RAM, senza guardare la quota |
+| `LLAMA_ARG_MOE_CACHE_CPU_SHARE=<0-1>` | opzione di llama.cpp: quota dei miss calcolata dalla CPU invece che caricata sulla GPU (predefinito 0). Da misurare, può aiutare con una cache piccola o un PCIe lento |
+
+Il log del server (`~/.ganjalf-studio/logs/server`) dice a ogni caricamento se la cache è attiva, o perché non lo è (righe `MoE cache` e `MoE experts`).
+
 ## Allineamento con Unsloth
 
 ```bash

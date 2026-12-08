@@ -114,6 +114,37 @@ def test_model_recommended_sampling_values_are_in_range():
     assert not invalid, "Out-of-range model sampling defaults: " + ", ".join(invalid)
 
 
+@pytest.mark.parametrize(
+    "model_id",
+    [
+        "unsloth/Qwen4-35B-A3B-GGUF",
+        "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL",
+        "/data/models/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+    ],
+)
+def test_qwen4_gets_its_published_sampling(model_id):
+    config = ic.load_inference_config(model_id)
+    want = {
+        "temperature": 1.0,
+        "top_p": 0.95,
+        "top_k": 20,
+        "min_p": 0.0,
+        "presence_penalty": 0.0,
+    }
+
+    assert {key: config[key] for key in want} == want
+    assert ic.get_inference_family(model_id) == "qwen4"
+
+
+def test_a_sub_agent_on_qwen4_gets_the_same_sampling():
+    from core.plugins.agents import agent_sampling
+
+    sampling = agent_sampling("unsloth/Qwen4-35B-A3B-GGUF")
+
+    assert (sampling["temperature"], sampling["top_p"], sampling["top_k"]) == (1.0, 0.95, 20)
+    assert sampling["min_p"] == 0.0
+
+
 def test_qwen38_reuses_qwen36_sampling_defaults():
     qwen36 = ic.load_inference_config("unsloth/Qwen3.6-27B-GGUF")
     qwen38 = ic.load_inference_config("unsloth/Qwen3.8-27B-GGUF")

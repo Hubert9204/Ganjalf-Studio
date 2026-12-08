@@ -7892,17 +7892,52 @@ def _moe_resident_expert_share(
     return min(1.0, max(0.0, 1.0 - float(shortfall_bytes) / float(expert_bytes)))
 
 
+# Qwen4 takes the cache whenever routed experts spill, below the band too (upstream Unsloth's rule; an
+# 8 GB card keeps far less than the band's floor resident). Other qwen4exp models (Flash-Next) keep the
+# band, so the model is told apart by name.
+_MOE_CACHE_ANY_SPILL_ARCH = "qwen4exp"
+_HF_CACHE_REPO_RE = re.compile(r"models--[^/\\]+--([^/\\]+)")
+
+
+def _model_name_tails(name: str) -> List[str]:
+    """The parts of a model id or path that name the model: a local file's name, a Hub id's repo (variant
+    dropped), and the repo a Hub-cache path caches (a split file there may be named only by its shard).
+    Other parent folders never count: a Flash-Next file in a folder called Qwen4-tests is not Qwen4."""
+    text = str(name).strip().rstrip("/\\")
+    # "org/repo:variant", but not a Windows drive letter.
+    text = re.sub(r"(?<=..):[^:/\\]*$", "", text)
+    tail = re.split(r"[/\\]", text)[-1]
+    cache_repo = _HF_CACHE_REPO_RE.search(text)
+    if not cache_repo:
+        return [tail]
+    if tail.lower().endswith(".gguf"):
+        return [tail, cache_repo.group(1)]
+    return [cache_repo.group(1)]
+
+
+def _is_qwen4_family(model_names: Iterable[Optional[str]]) -> bool:
+    """Qwen4 by the sampling-defaults family of its id, repo or file name; a name of another family vetoes it."""
+    from utils.inference.inference_config import get_inference_family
+
+    tails = [tail for name in model_names if name for tail in _model_name_tails(name)]
+    return {get_inference_family(tail) for tail in tails} - {None} == {"qwen4"}
+
+
 def _moe_cache_share_admits(
     resident_share: Optional[float],
     *,
     drafter: bool,
     switch: str = "auto",
+    any_spill: bool = False,
 ) -> bool:
-    """Whether ``--moe-cache-mib auto`` beats the --fit split at this resident share."""
+    """Whether ``--moe-cache-mib auto`` beats the --fit split at this resident share; ``any_spill``
+    (Qwen4) admits every known share that spills."""
     if switch != "auto":
         return switch == "on"
     if drafter and not _MOE_CACHE_WITH_DRAFTER:
         return False
+    if any_spill:
+        return resident_share is not None and resident_share < 1.0
     return (
         resident_share is not None
         and _MOE_CACHE_MIN_RESIDENT_SHARE <= resident_share <= _MOE_CACHE_MAX_RESIDENT_SHARE
@@ -25375,6 +25410,17 @@ class LlamaCppBackend:
             logger.info("MoE cache: dropping --moe-cache-mib auto for the %s.", why)
         return stripped
 
+    def _moe_cache_on_any_spill(
+        self, model_identifier: Optional[str], model_path: Optional[str]
+    ) -> bool:
+        """Qwen4 takes the expert cache at any spilled share (see _MOE_CACHE_ANY_SPILL_ARCH)."""
+        scan = self._gguf_tensor_scan(model_path)
+        return bool(
+            scan
+            and scan[0] == _MOE_CACHE_ANY_SPILL_ARCH
+            and _is_qwen4_family((model_identifier, model_path))
+        )
+
     def _moe_cache_auto_eligible(
         self,
         *,
@@ -31069,7 +31115,10 @@ class LlamaCppBackend:
                             _moe_resident_share_now() if _moe_cache_switch == "auto" else None
                         )
                         if not _moe_cache_share_admits(
-                            _moe_share, drafter = _mtp_will_engage, switch = _moe_cache_switch
+                            _moe_share,
+                            drafter = _mtp_will_engage,
+                            switch = _moe_cache_switch,
+                            any_spill = self._moe_cache_on_any_spill(model_identifier, model_path),
                         ):
                             _moe_cache_candidate = False
                             if _moe_cache_switch == "off":

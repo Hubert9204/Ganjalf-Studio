@@ -5293,6 +5293,78 @@ def test_the_cache_band(resident_share, admitted):
     assert admits(resident_share, drafter = True, switch = "off") is False
 
 
+@pytest.mark.parametrize(
+    "resident_share, admitted",
+    [(0.0, True), (0.14, True), (0.5, True), (0.9, True), (1.0, False), (None, False)],
+)
+def test_qwen4_takes_the_cache_at_any_spilled_share(resident_share, admitted):
+    admits = llama_cpp_module._moe_cache_share_admits
+
+    assert admits(resident_share, drafter = False, any_spill = True) is admitted
+    assert admits(resident_share, drafter = False, any_spill = True, switch = "on") is True
+    assert admits(resident_share, drafter = False, any_spill = True, switch = "off") is False
+
+
+_HUB = "/home/u/.cache/huggingface/hub/models--unsloth--"
+
+
+@pytest.mark.parametrize(
+    "names, qwen4",
+    [
+        (("unsloth/Qwen4-35B-A3B-GGUF", None), True),
+        (("unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL", None), True),
+        ((None, "/data/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf"), True),
+        ((None, "C:\\models\\Qwen4-35B-A3B-UD-Q4_K_XL.gguf"), True),
+        ((None, _HUB + "Qwen4-35B-A3B-GGUF/snapshots/abc/UD-Q4/model-00001-of-00002.gguf"), True),
+        (("unsloth/Qwen3.8-Flash-Next-GGUF", None), False),
+        ((None, "/data/Qwen4-tests/Qwen3.8-Flash-Next-UD-Q4_K_XL.gguf"), False),
+        (("unsloth/Qwen4-35B-A3B-GGUF", "/data/Qwen3.8-Flash-Next-UD-Q4_K_XL.gguf"), False),
+        ((None, "/data/Qwen4/model.gguf"), False),
+        ((None, None), False),
+    ],
+)
+def test_qwen4_is_told_apart_by_name(names, qwen4):
+    assert llama_cpp_module._is_qwen4_family(names) is qwen4
+
+
+@pytest.mark.parametrize(
+    "arch, model, switch, cached",
+    [
+        ("qwen4exp", "unsloth/Qwen4-35B-A3B-GGUF", None, True),
+        ("qwen4exp", "unsloth/Qwen4-35B-A3B-GGUF", "off", False),
+        # The same architecture under another name, and the name on another architecture.
+        ("qwen4exp", "unsloth/Qwen3.8-Flash-Next-GGUF", None, False),
+        ("qwen3moe", "unsloth/Qwen4-35B-A3B-GGUF", None, False),
+    ],
+    ids = ["qwen4", "switched_off", "flash_next", "other_arch"],
+)
+def test_qwen4_launches_with_the_cache_below_the_band(
+    tmp_path, _moe_cache_host, monkeypatch, arch, model, switch, cached
+):
+    if switch is None:
+        monkeypatch.delenv("UNSLOTH_MOE_CACHE", raising = False)
+    else:
+        monkeypatch.setenv("UNSLOTH_MOE_CACHE", switch)
+    # ~14% of the experts stay resident: the "below_band_split" card below.
+    _backend, cmd = _cache_launch(
+        tmp_path, memory = [(0, 14_000, 32_000)], arch = arch, model_identifier = model
+    )
+
+    assert _has_moe_cache(cmd) is cached, cmd
+
+
+def test_qwen4_without_the_ram_to_pin_its_experts_keeps_the_split(tmp_path, _moe_cache_host):
+    _backend, cmd = _cache_launch(
+        tmp_path,
+        memory = [(0, 14_000, 32_000)],
+        arch = "qwen4exp",
+        model_identifier = "unsloth/Qwen4-35B-A3B-GGUF",
+        ram_gib = 16,
+    )
+
+    assert not _has_moe_cache(cmd), cmd
+
+
 def test_the_drafter_gate_is_one_constant(monkeypatch):
     admits = llama_cpp_module._moe_cache_share_admits
     monkeypatch.setattr(llama_cpp_module, "_MOE_CACHE_WITH_DRAFTER", False)
