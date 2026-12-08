@@ -125,12 +125,13 @@ Ambiente: Python 3.13, torch 2.10, niente GPU, niente bubblewrap (i tool girano 
 
 | Suite | Prima (`d7b24e5`) | Dopo |
 |---|---|---|
-| Quella del README, con le attività programmate | 581 superati, 0 falliti | 0 falliti |
+| Quella del README, con le attività programmate (dopo, anche `test_desktop_auth.py`) | 581 superati, 0 falliti | 810 superati, 0 falliti |
 | 287 file di test su agenti, strumenti, database, plugin e avvio, più `multi_account` | 20.972 superati, 11 falliti | 21.174 superati, 11 falliti |
 | Altri 113 file su giri degli strumenti e sandbox | 67 falliti e 1 errore, tutti in 3 file | gli stessi |
 | Frontend: controllo dei tipi, traduzioni, build e i test che leggono ciò che è cambiato | — | 508 superati, 0 falliti |
 
-- I fallimenti di prima dipendono dall'ambiente di prova: niente rete, niente `pip` nel virtualenv, un test che in memoria condivisa riesce solo a volte.
+- I 67 fallimenti dell'ultimo gruppo sono quasi tutti `No module named pip`: il virtualenv di prova non ha pip.
+- Degli 11 del secondo gruppo, 10 falliscono allo stesso modo prima e dopo. Alcuni dipendono dal proxy di rete della macchina di prova o dall'esecuzione come root. Per gli altri la causa non è stata cercata, perché il comportamento non cambia. `test_chat_load_retirement.py` è fallito solo prima.
 - L'unico fallimento nuovo era l'elenco dei router in `test_desktop_auth.py`, che doveva conoscere `routes/agent_work.py`. È stato aggiornato e ora passa.
 - La suite completa del backend (circa 2.480 file) non è stata eseguita qui: la esegue la CI.
 
