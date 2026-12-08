@@ -453,9 +453,11 @@ def run_agent(
     website_policy: Optional[dict] = None,
     server: Optional[tuple[str, Optional[dict]]] = None,
     record: Optional[AgentRecord] = None,
+    context_chars: Optional[int] = None,
 ) -> str:
     """`server`: (base_url, headers) of the model server; the loaded llama.cpp model when None.
-    `record` is filled in with what the agent did."""
+    `record` is filled in with what the agent did; `context_chars` caps its conversation below what
+    the model's window allows."""
     from core.inference import agent_trace
 
     record = AgentRecord() if record is None else record
@@ -477,6 +479,7 @@ def run_agent(
             website_policy = website_policy,
             server = server,
             record = record,
+            context_chars = context_chars,
         )
     record.seconds = time.monotonic() - started
     if not record.status:
@@ -511,6 +514,7 @@ def _run_agent(
     website_policy: Optional[dict],
     server: Optional[tuple[str, Optional[dict]]],
     record: AgentRecord,
+    context_chars: Optional[int],
 ) -> str:
     from .inspect import PluginError, read_markdown
     from .manager import plugin_dir
@@ -552,6 +556,8 @@ def _run_agent(
         context_tokens = None
     base_url, headers = server
     budget = context_budget_chars(context_tokens)
+    if context_chars:
+        budget = min(budget, max(MIN_CONTEXT_CHARS, context_chars))
     record.agent, record.model, record.context_length = agent["id"], model_name, context_tokens
 
     from core.inference.agent_tools import GLOB_TOOL, GREP_TOOL, READ_FILE_TOOL

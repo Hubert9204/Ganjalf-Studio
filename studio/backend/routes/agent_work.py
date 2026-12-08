@@ -6,15 +6,25 @@ from __future__ import annotations
 from typing import Annotated, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
-from auth.authentication import get_current_subject
+from auth.authentication import authenticated_via_api_key, get_current_subject
 from core.inference import agent_tools
+from state.tool_policy import get_tool_policy
 from storage import agent_work_db as db
+from utils.account_context import is_owner_context
 
 router = APIRouter()
 
 Id = Annotated[Optional[str], Query(max_length = 256)]
+
+
+class EvalRequest(BaseModel):
+    model_config = ConfigDict(extra = "forbid")
+
+    tasks: list[str] = Field(default_factory = list, max_length = 100)
+    categories: list[str] = Field(default_factory = list, max_length = 100)
+    repeats: int = Field(default = 1, ge = 1, le = 10)
 
 
 class TaskDecision(BaseModel):
@@ -126,3 +136,63 @@ def get_job(job_id: str, current_subject: str = Depends(get_current_subject)) ->
     if job is None:
         raise HTTPException(status_code = 404, detail = "Job not found")
     return {key: value for key, value in job.items() if key != "pidIdentity"}
+
+
+@router.get("/evals")
+def get_evals(current_subject: str = Depends(get_current_subject)) -> dict:
+    """The benchmark: its tasks, every stored result and the models side by side."""
+    from core.agent_eval import runner
+    from core.agent_eval.tasks import TASKS
+
+    results = db.eval_results()
+    return {
+        "tasks": [{"id": task.id, "category": task.category} for task in TASKS],
+        "results": results,
+        "comparison": runner.compare(results),
+    }
+
+
+@router.post("/evals", status_code = 202)
+def start_evals(
+    body: EvalRequest,
+    current_subject: str = Depends(get_current_subject),
+    via_api_key: Annotated[bool, Depends(authenticated_via_api_key)] = False,
+) -> dict:
+    """Run benchmark tasks on the model loaded in Studio, as a background job. It uses the model for
+    minutes to hours; stop it from the job panel. Owner only, in the app: its agents run commands in
+    the sandbox without asking."""
+    if via_api_key or not is_owner_context():
+        raise HTTPException(status_code = 403, detail = "Only the owner can start the benchmark")
+    if get_tool_policy() is False:
+        raise HTTPException(status_code = 409, detail = "Tools are turned off on this server")
+    from core.agent_eval import runner
+    from core.inference import background_jobs
+    from core.plugins import supervisor
+
+    try:
+        tasks = runner.select(body.tasks, body.categories)
+    except ValueError as exc:
+        raise HTTPException(status_code = 400, detail = str(exc)) from exc
+    server = supervisor._server()
+    if isinstance(server, str):
+        raise HTTPException(status_code = 409, detail = server)
+    model = supervisor._model_name() or "unknown"
+
+    def job(cancel, append, _timeout) -> str:
+        try:
+            results = runner.run_suite(
+                tasks,
+                model = model,
+                repeats = body.repeats,
+                cancel_event = cancel,
+                emit = lambda line: append(line + "\n"),
+            )
+        except runner.CannotRun as exc:
+            return "Execution cancelled." if cancel.is_set() else f"Error: {exc}"
+        append("\n" + runner.render(runner.compare(results)) + "\n")
+        return ""
+
+    reply = background_jobs.start(f"agent benchmark: {model}", "agent-eval", job)
+    if reply.startswith("Error"):
+        raise HTTPException(status_code = 409, detail = reply)
+    return {"model": model, "tasks": [task.id for task in tasks], "message": reply}

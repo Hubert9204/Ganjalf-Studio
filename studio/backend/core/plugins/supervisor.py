@@ -919,6 +919,7 @@ def _review(
     before: Optional[dict],
     server: tuple[str, Optional[dict]],
     agent_kwargs: dict,
+    verdicts: Optional[list] = None,
 ) -> tuple[Optional[dict], int]:
     """Review, and while it is rejected have it fixed and reviewed again, at most max_cycles times.
     Ends early when a review finds the same as the one before it."""
@@ -979,6 +980,8 @@ def _review(
                 )
                 result["notes"].append(f"The review failed: {exc}")
         cycles += 1
+        if verdicts is not None:
+            verdicts.append(result["verdict"])
         span.add(
             "review",
             key,

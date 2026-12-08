@@ -1062,6 +1062,43 @@ def list_jobs(session_id: Optional[str] = None, limit: int = 50) -> list[dict]:
         return [job_from_row(row) for row in rows]
 
 
+# --- benchmark results ---------------------------------------------------------------------------
+
+
+def add_eval_result(
+    suite_id: str, model: str, task: str, category: str, repeat: int, passed: bool, metrics: dict
+) -> None:
+    with connect() as conn:
+        conn.execute(
+            "INSERT INTO agent_eval_results (suite_id, model, task, category, repeat, passed,"
+            " metrics_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (suite_id, model, task, category, repeat, int(passed), json.dumps(metrics), now_ms()),
+        )
+
+
+def eval_results(model: Optional[str] = None, suite_id: Optional[str] = None) -> list[dict]:
+    """Every stored result, oldest first."""
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM agent_eval_results WHERE (? IS NULL OR model = ?)"
+            " AND (? IS NULL OR suite_id = ?) ORDER BY id",
+            (model, model, suite_id, suite_id),
+        ).fetchall()
+    return [
+        {
+            "suiteId": row["suite_id"],
+            "model": row["model"],
+            "task": row["task"],
+            "category": row["category"],
+            "repeat": row["repeat"],
+            "passed": bool(row["passed"]),
+            "metrics": json.loads(row["metrics_json"]),
+            "createdAt": row["created_at"],
+        }
+        for row in rows
+    ]
+
+
 # --- recovery ------------------------------------------------------------------------------------
 
 
