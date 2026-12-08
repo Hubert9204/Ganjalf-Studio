@@ -603,7 +603,10 @@ def test_run_agent_context_budget_and_clipping(monkeypatch):
     monkeypatch.delenv("GANJALF_AGENT_CONTEXT_CHARS", raising = False)
     assert plugin_agents.context_budget_chars(None) == plugin_agents.DEFAULT_CONTEXT_CHARS
     assert plugin_agents.context_budget_chars(4096) == plugin_agents.MIN_CONTEXT_CHARS
-    assert plugin_agents.context_budget_chars(65536) == (65536 - 4096) * 9 // 4
+    assert (
+        plugin_agents.context_budget_chars(65536)
+        == (65536 - plugin_agents.turn_tokens(65536)) * 9 // 4
+    )
     assert plugin_agents.context_budget_chars(10**7) == plugin_agents.MAX_CONTEXT_CHARS
     monkeypatch.setenv("GANJALF_AGENT_CONTEXT_CHARS", "20000")
     assert plugin_agents.context_budget_chars(65536) == 20000
@@ -888,3 +891,196 @@ def test_a_wrong_agent_name_is_explained(studio):
         server = ("http://127.0.0.1:1", None),
     )
     assert "Did you mean 'general-purpose'?" in out
+
+
+# --- a reply cut at its limit, a model server that fails -----------------------------------------
+
+
+def _scripted(monkeypatch, tmp_path, replies):
+    """_post answers with ``replies`` in turn; what it was sent and which tools ran."""
+    from core.inference import tools
+
+    sent, ran = [], []
+
+    def fake_post(
+        base_url,
+        headers,
+        payload,
+        timeout,
+        cancel_event = None,
+    ):
+        for message in payload["messages"]:  # what llama-server does with the conversation
+            for call in message.get("tool_calls") or []:
+                json.loads(call["function"]["arguments"])
+        sent.append(json.loads(json.dumps(payload)))
+        reply = replies[len(sent) - 1]
+        if isinstance(reply, Exception):
+            raise reply
+        return {"content": "", "tool_calls": [], **reply}
+
+    def execute(name, arguments, **kwargs):
+        ran.append((name, arguments))
+        return "ok"
+
+    monkeypatch.setattr(plugin_agents, "_post", fake_post)
+    monkeypatch.setattr(plugin_agents, "TURN_RETRY_WAIT_S", 0)
+    monkeypatch.setattr(tools, "execute_tool", execute)
+    monkeypatch.setattr(tools, "_get_workdir", lambda *a, **k: str(tmp_path))
+    return sent, ran
+
+
+def _call(
+    arguments,
+    name = "edit_file",
+    call_id = "c1",
+):
+    return {"id": call_id, "type": "function", "function": {"name": name, "arguments": arguments}}
+
+
+def _work():
+    return plugin_agents.run_agent(
+        {"agent": "general-purpose", "task": "Write spese.py"},
+        session_id = "s",
+        server = ("http://127.0.0.1:1", None),
+    )
+
+
+def test_a_call_cut_at_the_token_limit_does_not_end_the_agent(studio, tmp_path, monkeypatch):
+    """Qwen4-35B-A3B wrote a whole file in one call: cut at the limit, the half call stayed in the
+    conversation and llama-server refused every further request with a 500."""
+    half = '{"path": "spese.py", "new_string": "' + "x" * 7000
+    sent, ran = _scripted(
+        monkeypatch,
+        tmp_path,
+        [
+            {"tool_calls": [_call(half)], "finish_reason": "length"},
+            {"tool_calls": [_call('{"path": "spese.py", "new_string": "a"}')]},
+            {"content": "Written in two parts."},
+        ],
+    )
+    assert "Written in two parts." in _work()
+    assert ran == [("edit_file", {"path": "spese.py", "new_string": "a"})]
+    told = sent[1]["messages"][-1]
+    assert told["role"] == "tool" and "not run" in told["content"]
+    assert str(sent[0]["max_tokens"]) in told["content"] and "edit_file" in told["content"]
+
+
+def test_a_cut_call_is_not_run_even_when_it_parses(studio, tmp_path, monkeypatch):
+    sent, ran = _scripted(
+        monkeypatch,
+        tmp_path,
+        [
+            {
+                "tool_calls": [
+                    _call('{"pattern": "*"}', "glob", "c1"),
+                    _call('{"path": "a.py", "new_string": "half of it"}', call_id = "c2"),
+                ],
+                "finish_reason": "length",
+            },
+            {"content": "Done."},
+        ],
+    )
+    _work()
+    assert ran == [("glob", {"pattern": "*"})]
+
+
+@pytest.mark.parametrize("arguments", ["{not json", '"text"', "[1]"])
+def test_unreadable_arguments_do_not_stay_in_the_conversation(
+    studio, tmp_path, monkeypatch, arguments
+):
+    sent, ran = _scripted(
+        monkeypatch, tmp_path, [{"tool_calls": [_call(arguments)]}, {"content": "Done."}]
+    )
+    assert "Done." in _work()
+    assert ran == []
+    kept = sent[1]["messages"][-2]["tool_calls"][0]["function"]["arguments"]
+    assert isinstance(json.loads(kept), dict)
+
+
+def test_a_passing_server_failure_is_asked_again_and_a_lasting_one_is_not_hidden(
+    studio, tmp_path, monkeypatch
+):
+    passing = plugin_agents._ServerError("the model server answered 500: busy", again = True)
+    sent, _ran = _scripted(monkeypatch, tmp_path, [passing, passing, {"content": "Done."}])
+    assert "Done." in _work()
+    assert len(sent) == 3
+
+    sent, _ran = _scripted(monkeypatch, tmp_path, [passing] * 5)
+    assert "the model server answered 500: busy" in _work()
+    assert len(sent) == 1 + plugin_agents.TURN_RETRIES
+
+    refused = plugin_agents._ServerError("the model server answered 400: too long", again = False)
+    sent, _ran = _scripted(monkeypatch, tmp_path, [refused] * 2)
+    assert "too long" in _work()
+    assert len(sent) == 1
+
+
+def test_one_reply_has_room_for_a_file_within_the_window():
+    assert plugin_agents.turn_tokens(100_000) == 16_384
+    assert plugin_agents.turn_tokens(32_768) == 8_192
+    assert plugin_agents.turn_tokens(8_192) == 4_096
+    assert plugin_agents.turn_tokens(None) == 8_192
+    assert plugin_agents.turn_tokens(100_000) > 4 * plugin_agents.SUBAGENT_THINKING_BUDGET
+
+
+def test_long_calls_of_the_past_make_room_and_still_parse():
+    written = json.dumps({"path": "a.py", "new_string": "x" * 20_000})
+    messages = [{"role": "system", "content": "s"}, {"role": "user", "content": "t"}]
+    for number in range(4):
+        messages.append(
+            {
+                "role": "assistant",
+                "content": "",
+                "tool_calls": [_call(written, call_id = f"c{number}")],
+            }
+        )
+        messages.append({"role": "tool", "tool_call_id": f"c{number}", "content": "ok"})
+    assert plugin_agents.trim_history(messages, 50_000) == 2
+    kept = [
+        json.loads(m["tool_calls"][0]["function"]["arguments"])
+        for m in messages
+        if m.get("tool_calls")
+    ]
+    assert [len(a["new_string"]) < 1000 for a in kept] == [True, True, False, False]
+    assert all(a["path"] == "a.py" for a in kept)
+
+
+def test_what_llama_server_reports_inside_the_stream_is_a_failure():
+    import http.server
+    import threading
+
+    bodies = [
+        (200, 'data: {"error": {"code": 500, "message": "Failed to parse input at pos 0"}}\n\n'),
+        (500, '{"error": {"message": "Failed to parse tool call arguments as JSON"}}'),
+        (400, '{"error": {"message": "the request exceeds the available context size"}}'),
+        (
+            200,
+            'data: {"choices": [{"delta": {"content": "hi"}, "finish_reason": "length"}]}\n\n'
+            "data: [DONE]\n\n",
+        ),
+    ]
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers["Content-Length"]))
+            status, body = bodies.pop(0)
+            self.send_response(status)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body.encode())
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target = server.serve_forever, daemon = True).start()
+    url = f"http://127.0.0.1:{server.server_port}"
+    try:
+        for again in (True, True, False):
+            with pytest.raises(plugin_agents._ServerError) as failure:
+                plugin_agents._post(url, None, {"messages": []}, timeout = 10)
+            assert failure.value.again is again
+        reply = plugin_agents._post(url, None, {"messages": []}, timeout = 10)
+    finally:
+        server.shutdown()
+    assert (reply["content"], reply["finish_reason"]) == ("hi", "length")

@@ -52,7 +52,7 @@ test("credit lines keep the upstream name", () => {
 test("the sidebar and desktop splash show the Ganjalf badge and word", () => {
   const sidebar = readSrc("components/app-sidebar.tsx");
   assert.match(sidebar, /src="\/favicon\.svg"\s+alt="Ganjalf"/);
-  assert.match(sidebar, />\s*ganjalf\s*<\/span>/);
+  assert.match(sidebar, />\s*Ganjalf\s*<\/span>/);
   assert.doesNotMatch(sidebar, /circle-logo-small\.png/);
   for (const file of [
     "components/tauri/startup-screen.tsx",
@@ -60,7 +60,7 @@ test("the sidebar and desktop splash show the Ganjalf badge and word", () => {
   ]) {
     const screen = readSrc(file);
     assert.match(screen, /src="\/favicon\.svg"/, file);
-    assert.match(screen, />\s*ganjalf\s*<\/span>/, file);
+    assert.match(screen, />\s*Ganjalf\s*<\/span>/, file);
   }
 });
 

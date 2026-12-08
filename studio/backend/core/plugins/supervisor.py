@@ -265,7 +265,7 @@ def ask_json(
     payload = {
         "model": "ganjalf",
         "messages": [{"role": "user", "content": prompt}],
-        "max_tokens": agents_module.MAX_TOKENS_PER_TURN,
+        "max_tokens": agents_module.turn_tokens(),
         "temperature": 0.2,
         "response_format": {
             "type": "json_schema",
@@ -719,8 +719,23 @@ def _server() -> "tuple[str, Optional[dict]] | str":
     return "Error: run_plan needs a GGUF model loaded in llama.cpp; none is loaded."
 
 
-def _resumed(run: dict, agents: list[dict]) -> list[Node]:
-    """The stored plan: completed tasks keep their results, the others start over."""
+def _new_texts(given: Any) -> dict[str, str]:
+    """What a resume says anew about the plan's tasks, by id."""
+    if isinstance(given, str):
+        try:
+            given = json.loads(given)
+        except ValueError:
+            given = None
+    return {
+        str(item.get("id") or "").strip(): str(item.get("task") or "").strip()
+        for item in (given if isinstance(given, list) else [])
+        if isinstance(item, dict) and str(item.get("task") or "").strip()
+    }
+
+
+def _resumed(run: dict, agents: list[dict], texts: dict[str, str]) -> list[Node]:
+    """The stored plan: completed tasks keep their results, the others start over, with the text of
+    ``texts`` where it has one. Who does a task never changes here."""
     by_id = {task["id"]: task["key"] for task in run["tasks"]}
     files = run["config"].get("files") or {}
     nodes = []
@@ -731,7 +746,7 @@ def _resumed(run: dict, agents: list[dict]) -> list[Node]:
             Node(
                 key = task["key"],
                 agent = task["agent"] or FALLBACK_AGENT,
-                task = task["content"],
+                task = task["content"] if done else texts.get(task["key"], task["content"]),
                 depends_on = [by_id[i] for i in task["dependsOn"] if i in by_id],
                 files = files.get(task["key"]) or [],
                 # An agent that is gone counts as read-only: nothing with more rights takes its place.
@@ -760,7 +775,7 @@ def run_plan(
     resume = str(arguments.get("resume") or "").strip()
     given = arguments.get("tasks")
     nodes: list[Node] = []
-    if given:
+    if given and not resume:
         parsed = parse_tasks(given, agents)
         if isinstance(parsed, str):
             return parsed
@@ -783,6 +798,7 @@ def run_plan(
             agents,
             run_id = run_id,
             resume = resume,
+            texts = _new_texts(given) if resume else {},
             review = arguments.get("review") is True,
             session_id = session_id,
             cancel_event = cancel,
@@ -813,6 +829,7 @@ def _run(
     *,
     run_id: str,
     resume: str,
+    texts: dict[str, str],
     review: bool,
     session_id: Optional[str],
     cancel_event,
@@ -834,7 +851,10 @@ def _run(
             return f"Error: plan {resume} cannot be resumed: {exc}."
         if run is None:
             return f"Error: no plan {resume!r} in this chat's project."
-        goal, nodes = run["goal"], _resumed(run, agents)
+        goal, nodes = run["goal"], _resumed(run, agents, texts)
+        for node in nodes:
+            if not node.settled and node.key in texts:
+                db.update_run_task(run_id, node.key, content = node.task)
         review = review or bool(run["config"].get("review"))
         reviews = run["reviews"]
     span = agent_trace.start(
@@ -1184,7 +1204,10 @@ def tool_definition(agents: Optional[list[dict]] = None) -> Optional[dict]:
                     },
                     "resume": {
                         "type": "string",
-                        "description": "Id of a stopped plan: run its unfinished tasks again.",
+                        "description": (
+                            "Id of a stopped plan: run its unfinished tasks again. Only to change "
+                            "what one should do, give it in 'tasks' with the same id."
+                        ),
                     },
                 },
             },

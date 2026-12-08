@@ -13,8 +13,8 @@ import { useNow } from "./live";
 import {
   type PlanStep,
   type Span,
-  firstLine,
   formatDuration,
+  headline,
   planSteps,
   timeScale,
   workedFor,
@@ -71,15 +71,15 @@ function Attempts({ task }: { task: AgentTask }) {
   );
   return (
     <ul className="space-y-2">
-      {task.history.map((attempt) => (
-        <li key={`${attempt.attempt}:${attempt.startedAt}`} className="flex items-start gap-2 text-ui-12">
+      {task.history.map((attempt, index) => (
+        <li key={attempt.startedAt} className="flex items-start gap-2 text-ui-12">
           <StepIcon
             state={attempt.status === "completed" ? "done" : "failed"}
             className="mt-px size-4"
           />
           <div className="min-w-0 flex-1">
             <p>
-              <span className="font-medium">{t("agentWork.attempt", { number: attempt.attempt })}</span>
+              <span className="font-medium">{t("agentWork.attempt", { number: index + 1 })}</span>
               {" · "}
               {agentName(attempt.agent)}
               {" · "}
@@ -155,11 +155,11 @@ function StepRow({
   if (step.kind === "task") {
     title =
       step.fixes === undefined
-        ? firstLine(step.task.content)
+        ? headline(step.task.content)
         : t("agentWork.review.fix", { number: step.fixes });
     meta = [
       agentName(step.task.agent),
-      step.task.attempts > 1 ? t("agentWork.attempts", { count: step.task.attempts }) : null,
+      step.spans.length > 1 ? t("agentWork.attempts", { count: step.spans.length }) : null,
       step.after.length > 0 ? t("agentWork.after", { tasks: step.after.join(", ") }) : null,
     ];
     details = <TaskDetails step={step} />;
@@ -220,7 +220,7 @@ function StepRow({
           <div className={cn("mt-1 w-40 shrink-0 items-center gap-2", compact ? "hidden" : "hidden sm:flex")}>
             {step.spans.length > 0 ? <Bars spans={step.spans} place={place} now={now} /> : null}
           </div>
-          <span className="mt-0.5 w-16 shrink-0 text-right text-ui-12 tabular-nums text-muted-foreground">
+          <span className="mt-0.5 min-w-16 shrink-0 whitespace-nowrap text-right text-ui-12 tabular-nums text-muted-foreground">
             {worked === null ? "" : formatDuration(worked)}
           </span>
           {expandable ? (

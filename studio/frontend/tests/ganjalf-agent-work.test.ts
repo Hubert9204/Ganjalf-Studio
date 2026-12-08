@@ -5,9 +5,12 @@ import test from "node:test";
 import {
   type Span,
   formatDuration,
+  headline,
   planIdOf,
   planSteps,
   progress,
+  reportedProgress,
+  resumedLater,
   runPhase,
   timeScale,
   workedFor,
@@ -288,4 +291,35 @@ test("an old checklist does not spin as if the agent were still at it", () => {
 test("the page is reachable in chat-only installs and from the palette", () => {
   assert.match(readSrc("app/routes/__root.tsx"), /CHAT_ONLY_ALLOWED = new Set\(\[[^\]]*"\/agent-work"/);
   assert.match(readSrc("components/command-palette.tsx"), /to: "\/agent-work"/);
+});
+
+test("a goal written as one long line gets a short title", () => {
+  assert.equal(headline("Add discounts\nWith tests."), "Add discounts");
+  assert.equal(
+    headline(
+      "Creare nella cartella corrente un programma Python da riga di comando per gestire le spese (solo libreria standard): spese.py (parsing importi in centesimi interi), cli.py",
+    ),
+    "Creare nella cartella corrente un programma Python da riga di comando per gestire le spese (solo libreria standard)",
+  );
+  assert.equal(
+    headline(`Nella cartella corrente del progetto crea il file \`spese.py\`: modulo Python 3, ${"x ".repeat(60)}`),
+    "Nella cartella corrente del progetto crea il file `spese.py`",
+  );
+  assert.equal(headline("x".repeat(300)).length, 131);
+});
+
+test("a plan resumed further down is live only in its last call", () => {
+  const id = "8e3f608ce7";
+  const call = (toolCallId: string, args: unknown) => ({ type: "tool-call", toolName: "run_plan", toolCallId, args });
+  const messages = [
+    { content: [call("1", { goal: "g" }), { type: "text" }, call("2", { resume: id })] },
+    { content: [call("3", { resume: id }), call("4", { resume: "0123456789" })] },
+  ];
+  assert.deepEqual(
+    ["1", "2", "3", "4"].map((call_id) => resumedLater(messages, call_id, call_id === "4" ? "0123456789" : id)),
+    [true, true, false, false],
+  );
+  assert.equal(resumedLater(messages, "1", null), false);
+  assert.equal(reportedProgress("Plan 8e3f608ce7: 0/4 tasks completed."), "0/4");
+  assert.equal(reportedProgress("Started background job bg7"), "");
 });

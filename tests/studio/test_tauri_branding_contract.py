@@ -95,15 +95,15 @@ def test_desktop_artwork_uses_plain_unsloth_lockups() -> None:
 
     for component in ("startup-screen.tsx", "update-screen.tsx"):
         source = read(FRONTEND / "src/components/tauri" / component)
-        # Ganjalf lockup: the hat-and-pipe badge and the "ganjalf" word.
+        # Ganjalf lockup: the hat-and-pipe badge and the "Ganjalf" word.
         assert "/favicon.svg" in source
         assert "fontFamily: '\"Hellix\", sans-serif'" in source
-        assert "ganjalf" in source
+        assert "Ganjalf" in source
         assert "/studio.png" not in source
 
     sidebar = read(FRONTEND / "src/components/app-sidebar.tsx")
     assert "/favicon.svg" in sidebar
-    assert "ganjalf" in sidebar
+    assert "Ganjalf" in sidebar
 
     assert 'chatDisabled && "pointer-events-none opacity-50"' not in sidebar
     assert not (FRONTEND / "public/studio.png").exists()

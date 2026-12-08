@@ -4,6 +4,7 @@
 export { getModelRoles, setModelRole } from "./api";
 export { ChatInterruptedWork } from "./chat-interrupted";
 export { WorkOverviewWatcher, useWorkOverview } from "./live";
+export { TextBlock } from "./disclosure";
 export { PlanCard, usePlanOfCall } from "./plan-card";
-export { planIdOf, progress as planProgress } from "./plan-steps";
+export { headline, planIdOf, progress as planProgress, reportedProgress, resumedLater } from "./plan-steps";
 export { AGENT_ROLES, type AgentRole, type ModelRoles, type RoleProblem } from "./types";

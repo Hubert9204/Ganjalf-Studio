@@ -785,7 +785,7 @@ def update_run_task(run_id: str, key: str, **changes: Any) -> None:
     for name, value in changes.items():
         if name == "history":
             columns["history_json"] = json.dumps(value)
-        elif name in ("result", "error"):
+        elif name in ("result", "error", "content"):
             columns[name] = clip(value)
         else:
             columns[name] = value
@@ -873,6 +873,13 @@ def claim_run(run_id: str, session_id: str) -> Optional[dict]:
             "UPDATE agent_runs SET status = 'running', server_id = ?, updated_at = ?,"
             " finished_at = NULL WHERE id = ?",
             (server_id(), now, run_id),
+        )
+        # They wait for their turn again. One a server stop cut off stays marked until an agent takes
+        # it up.
+        conn.execute(
+            "UPDATE agent_tasks SET status = 'pending', attempts = 0, error = NULL, server_id = NULL,"
+            " finished_at = NULL, updated_at = ? WHERE run_id = ? AND status != 'completed'",
+            (now, run_id),
         )
         return _run_with_tasks(conn, row)
 

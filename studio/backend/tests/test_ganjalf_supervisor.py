@@ -521,3 +521,28 @@ def test_a_resumed_task_is_still_checked_first(monkeypatch):
     assert db.resolve_interrupted("r1-a", "resume")["status"] == "pending"
     call({"resume": "r1"})
     assert "The server stopped during an earlier attempt" in fake.calls[0][2]
+
+
+def test_a_resume_can_say_a_task_anew_and_the_others_wait_again(monkeypatch):
+    """In the first test with Qwen4 the model resumed with a changed text, which was ignored, and the
+    tasks still to come were shown as not started instead of waiting."""
+    monkeypatch.setattr(agents, "run_agent", FakeAgents({"a": ["error:x", "error:x"]}))
+    call({"goal": "g", "tasks": [task("a"), task("b", ["a"])]})
+    (listed,) = db.list_runs()
+    assert [t["status"] for t in db.get_run(listed["id"])["tasks"]] == ["blocked", "blocked"]
+
+    fake, seen = FakeAgents(), []
+
+    def watched(arguments, **kwargs):
+        seen.append([(t["status"], t["error"]) for t in db.get_run(listed["id"])["tasks"]])
+        return fake(arguments, **kwargs)
+
+    monkeypatch.setattr(agents, "run_agent", watched)
+    again = [{"id": "a", "agent": "general-purpose", "task": "TASK a\nin small parts"}]
+    assert "2/2 tasks completed" in call({"resume": listed["id"], "tasks": json.dumps(again)})
+    assert seen[0] == [("in_progress", None), ("pending", None)]
+    assert "in small parts" in fake.calls[0][2]
+    stored = db.get_run(listed["id"])["tasks"]
+    assert "in small parts" in stored[0]["content"]
+    # Who does it stays as it was approved, and what was tried before is kept.
+    assert stored[0]["agent"] == "explore" and len(stored[0]["history"]) == 3

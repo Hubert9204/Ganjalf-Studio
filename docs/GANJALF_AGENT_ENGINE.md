@@ -46,8 +46,10 @@ Per un lavoro in più parti il modello chiama `run_plan` con un obiettivo. Può 
 - **Ordine:** un compito parte quando sono finiti quelli da cui dipende, e riceve i loro resoconti.
 - **In parallelo:** non più agenti degli slot di llama-server, e con uno slot si lavora a turno. Gli agenti che possono scrivere vanno uno alla volta, salvo che dichiarino file diversi in `files`.
 - **Nuovi tentativi:** due per compito. Un agente di un plugin che non ce la fa passa l'ultimo tentativo a `general-purpose`. Un compito in sola lettura non passa mai a un agente che può scrivere. Due fallimenti uguali chiudono i tentativi.
+- **Risposte lunghe:** un turno di un agente può arrivare a un quarto del contesto, tra 4.096 e 16.384 token, ragionamento compreso. Se una chiamata viene tagliata dal limite non viene eseguita, e l'agente sa che deve scrivere il file a parti.
+- **Errori del server del modello:** la stessa richiesta viene ripetuta due volte prima di considerare fallito il tentativo, così il lavoro già fatto dall'agente non si perde.
 - **Fine:** un resoconto unico, che dice quali compiti non sono stati completati.
-- **Ripresa:** un piano fermato o interrotto riparte con `resume` dai compiti non finiti. Il piano è salvato da quando comincia a dividere l'obiettivo, quindi si riprende anche se si ferma lì. Se la divisione fallisce non resta niente.
+- **Ripresa:** un piano fermato o interrotto riparte con `resume` dai compiti non finiti. Passando in `tasks` un compito non finito con lo stesso id se ne cambia il testo, non l'agente. Il piano è salvato da quando comincia a dividere l'obiettivo, quindi si riprende anche se si ferma lì. Se la divisione fallisce non resta niente.
 - **Permessi:** approvare `run_plan` approva il lavoro dei suoi agenti, come per `run_agent`. Solo un piano fatto tutto di `explore` parte senza chiedere.
 
 ## Revisione

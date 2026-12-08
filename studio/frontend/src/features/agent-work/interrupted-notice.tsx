@@ -10,7 +10,7 @@ import { useT } from "@/i18n";
 import { toast } from "@/lib/toast";
 import { closeRun, decideTask } from "./api";
 import { useWorkOverview } from "./live";
-import { firstLine, progress } from "./plan-steps";
+import { headline, progress } from "./plan-steps";
 import type { AgentRun, AgentRunSummary, AgentTask } from "./types";
 
 /** Runs an action on interrupted work, then reads everything again. */
@@ -85,7 +85,7 @@ export function InterruptedPlan({
   const { done, total } = progress(run);
   return (
     <Notice
-      title={t("agentWork.interrupted.plan", { goal: firstLine(run.goal).slice(0, 160) })}
+      title={t("agentWork.interrupted.plan", { goal: headline(run.goal) })}
       text={
         total === 0
           ? t("agentWork.interrupted.planningText")

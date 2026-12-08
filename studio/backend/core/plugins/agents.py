@@ -30,7 +30,12 @@ MAX_ROUNDS = 25
 WRAP_UP_ROUNDS = 3
 _SAMPLING_DEFAULTS = {"temperature": 0.6, "top_p": 0.95, "top_k": 20}
 MAX_SECONDS = 20 * 60
-MAX_TOKENS_PER_TURN = 4096
+# One reply, thinking included: a source file often comes whole in one call. See turn_tokens.
+MAX_TOKENS_PER_TURN = 16_384
+MIN_TOKENS_PER_TURN = 4096
+TURN_SECONDS = 20 * 60  # a slow machine writes a long file at a few tokens a second
+TURN_RETRIES = 2
+TURN_RETRY_WAIT_S = 2.0
 SUBAGENT_THINKING_BUDGET = 2048
 MAX_TOOL_RESULT_CHARS = 6_000
 MAX_REPORT_CHARS = 12_000
@@ -41,6 +46,7 @@ DEFAULT_CONTEXT_CHARS = 64_000
 MIN_CONTEXT_CHARS = 16_000
 MAX_CONTEXT_CHARS = 400_000
 KEEP_RECENT_RESULTS = 2
+KEEP_ARGUMENT_CHARS = 1000
 MAX_LISTED_AGENTS = 30
 # Several agents at once share the llama-server slots; more would only queue behind each other.
 MAX_PARALLEL = 4
@@ -310,6 +316,39 @@ class _Stopped(Exception):
     pass
 
 
+class _ServerError(RuntimeError):
+    """The model server's own failure. ``again``: the same request may well work the next time."""
+
+    def __init__(self, message: str, again: bool):
+        super().__init__(message)
+        self.again = again
+
+
+def _turn(base_url, headers, payload, cancel_event) -> dict:
+    """_post, asked again after a passing failure: an agent's work so far is worth more than one reply."""
+    for tries_left in range(TURN_RETRIES, -1, -1):
+        try:
+            return _post(
+                base_url, headers, payload, timeout = TURN_SECONDS, cancel_event = cancel_event
+            )
+        except _ServerError as exc:
+            if not exc.again or not tries_left:
+                raise
+            logger.info("the model server failed a sub-agent's turn, asking again: %s", exc)
+        if cancel_event is None:
+            time.sleep(TURN_RETRY_WAIT_S)
+        elif cancel_event.wait(TURN_RETRY_WAIT_S):
+            raise _Stopped()
+    raise AssertionError("unreachable")
+
+
+def turn_tokens(context_tokens: Optional[int] = None) -> int:
+    """The limit of one reply: a quarter of the window, between 4096 and 16384 tokens."""
+    if not isinstance(context_tokens, int) or context_tokens <= 0:
+        return MAX_TOKENS_PER_TURN // 2
+    return max(MIN_TOKENS_PER_TURN, min(MAX_TOKENS_PER_TURN, context_tokens // 4))
+
+
 def _post(
     base_url: str,
     headers: Optional[dict],
@@ -318,13 +357,20 @@ def _post(
     cancel_event = None,
 ) -> dict:
     """One model turn, streamed so a stop closes the connection (llama-server then ends the
-    generation) instead of waiting for the whole reply. Returns {"content", "tool_calls", "usage"}."""
+    generation) instead of waiting for the whole reply. Returns {"content", "reasoning", "tool_calls",
+    "usage", "finish_reason"}."""
     import httpx
+
+    from core.inference.stream_errors import (
+        error_message_from_chunk,
+        is_context_oversize,
+    )
 
     content: list[str] = []
     reasoning: list[str] = []
     calls: dict[int, dict] = {}
     usage: Optional[dict] = None
+    finish_reason: Optional[str] = None
     started = time.monotonic()
     with httpx.Client(
         timeout = httpx.Timeout(timeout, read = 60.0), headers = headers, trust_env = False
@@ -336,8 +382,9 @@ def _post(
         ) as response:
             if response.status_code >= 400:
                 response.read()
-                raise RuntimeError(
-                    f"the model server answered {response.status_code}: {response.text[:300]}"
+                raise _ServerError(
+                    f"the model server answered {response.status_code}: {response.text[:300]}",
+                    again = response.status_code >= 500 and not is_context_oversize(response.text),
                 )
             for line in response.iter_lines():
                 if cancel_event is not None and cancel_event.is_set():
@@ -353,9 +400,17 @@ def _post(
                     chunk = json.loads(data)
                 except json.JSONDecodeError:
                     continue
+                # Its parser refusing the reply, or a full KV cache, comes in the stream.
+                problem = error_message_from_chunk(chunk)
+                if problem is not None:
+                    raise _ServerError(
+                        f"the model server stopped the reply: {problem[:300]}",
+                        again = not is_context_oversize(problem),
+                    )
                 if isinstance(chunk.get("usage"), dict):
                     usage = chunk["usage"]
                 for choice in chunk.get("choices") or []:
+                    finish_reason = choice.get("finish_reason") or finish_reason
                     delta = choice.get("delta") or {}
                     if isinstance(delta.get("content"), str):
                         content.append(delta["content"])
@@ -373,6 +428,7 @@ def _post(
         "content": "".join(content),
         "reasoning": "".join(reasoning),
         "usage": usage,
+        "finish_reason": finish_reason,
         "tool_calls": [
             {
                 "id": slot["id"],
@@ -395,7 +451,7 @@ def context_budget_chars(context_tokens: Optional[int] = None) -> int:
         except ValueError:
             pass
     if isinstance(context_tokens, int) and context_tokens > 0:
-        budget = (context_tokens - MAX_TOKENS_PER_TURN) * 3 * 3 // 4
+        budget = (context_tokens - turn_tokens(context_tokens)) * 3 * 3 // 4
         return max(MIN_CONTEXT_CHARS, min(MAX_CONTEXT_CHARS, budget))
     return DEFAULT_CONTEXT_CHARS
 
@@ -408,7 +464,8 @@ def _message_chars(message: dict) -> int:
 
 
 def trim_history(messages: list[dict], budget: int) -> int:
-    """Shorten the oldest tool results until the conversation fits ``budget``; returns how many."""
+    """Shorten the oldest tool results, then the oldest long calls, until the conversation fits
+    ``budget``; returns how many."""
     total = sum(_message_chars(message) for message in messages)
     if total <= budget:
         return 0
@@ -425,8 +482,37 @@ def trim_history(messages: list[dict], budget: int) -> int:
         total -= len(old) - len(stub)
         trimmed += 1
         if total <= budget:
+            return trimmed
+    # Whole files written in earlier calls: they are on disk.
+    written = [index for index, message in enumerate(messages) if message.get("tool_calls")]
+    for index in written[: max(0, len(written) - KEEP_RECENT_RESULTS)]:
+        calls = [_shorter_call(call) for call in messages[index]["tool_calls"]]
+        if calls == messages[index]["tool_calls"]:
+            continue
+        size = _message_chars(messages[index])
+        messages[index] = {**messages[index], "tool_calls": calls}
+        total -= size - _message_chars(messages[index])
+        trimmed += 1
+        if total <= budget:
             break
     return trimmed
+
+
+def _shorter_call(call: dict) -> dict:
+    """The call with its long texts cut; its arguments stay a JSON object."""
+    arguments = _call_arguments(call["function"].get("arguments"))
+    if arguments is None or all(
+        not isinstance(value, str) or len(value) <= KEEP_ARGUMENT_CHARS
+        for value in arguments.values()
+    ):
+        return call
+    short = {
+        name: f"{value[:200]}\n[shortened to save context; it was {len(value)} chars]"
+        if isinstance(value, str) and len(value) > KEEP_ARGUMENT_CHARS
+        else value
+        for name, value in arguments.items()
+    }
+    return {**call, "function": {**call["function"], "arguments": json.dumps(short)}}
 
 
 def _clip_result(text: str) -> str:
@@ -598,7 +684,7 @@ def _run_agent(
         payload: dict = {
             "model": "ganjalf",
             "messages": messages,
-            "max_tokens": MAX_TOKENS_PER_TURN,
+            "max_tokens": turn_tokens(context_tokens),
             **sampling,
         }
         out_of_time = time.monotonic() - started > MAX_SECONDS
@@ -619,7 +705,7 @@ def _run_agent(
         # Ganjalf: thinking may not eat the whole turn, or the agent ends with nothing to say.
         payload["thinking_budget_tokens"] = SUBAGENT_THINKING_BUDGET
         try:
-            reply = _post(base_url, headers, payload, timeout = 600, cancel_event = cancel_event)
+            reply = _turn(base_url, headers, payload, cancel_event)
         except _Stopped:
             return CANCELLED
         except Exception as exc:
@@ -638,20 +724,25 @@ def _run_agent(
                     return CANCELLED
             _ended(record, "completed" if content.strip() else "no_report", "", content)
             return _report(agent, steps, content, None)
+        # Cut at the token limit: the last call is incomplete even where what came still parses.
+        cut = len(calls) - 1 if reply.get("finish_reason") == "length" else None
         messages.append({"role": "assistant", "content": content, "tool_calls": calls})
         for index, call in enumerate(calls):
             function = call.get("function") or {}
             name = str(function.get("name") or "")
             raw = function.get("arguments")
-            try:
-                call_args = json.loads(raw) if isinstance(raw, str) else (raw or {})
-            except json.JSONDecodeError:
-                call_args = None
+            call_args = None if index == cut else _call_arguments(raw)
+            if call_args is None:
+                # llama-server reads every earlier call again and refuses the whole conversation
+                # when one does not parse, so a broken one may not stay in it.
+                calls[index] = {**call, "function": {**function, "arguments": _unreadable(raw)}}
             allowed = {tool["function"]["name"] for tool in tools}
             call_started = time.monotonic()
             if name not in allowed:
                 result = f"Error: {name or 'that tool'} is not one of your tools ({', '.join(sorted(allowed))})."
-            elif not isinstance(call_args, dict):
+            elif index == cut:
+                result = cut_off_message(payload["max_tokens"], raw)
+            elif call_args is None:
                 result = "Error: the arguments were not valid JSON; call again with a JSON object."
             else:
                 result = execute_tool(
@@ -679,6 +770,29 @@ def _run_agent(
             messages[-1] = {**messages[-1], "content": messages[-1]["content"] + wrap_up_note(left)}
     _ended(record, "limit", f"it reached the {MAX_ROUNDS} rounds limit", "")
     return _report(agent, steps, _last_results(messages), None, limit = f"{MAX_ROUNDS} rounds")
+
+
+def _call_arguments(raw: Any) -> Optional[dict]:
+    """A call's arguments; None when they are not a JSON object."""
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw) if raw.strip() else {}
+        except ValueError:
+            return None
+    return raw if isinstance(raw, dict) else {} if raw is None else None
+
+
+def _unreadable(raw: Any) -> str:
+    from core.inference.tool_loop_controller import _unreadable_arguments_summary
+    return json.dumps(_unreadable_arguments_summary(str(raw or "")))
+
+
+def cut_off_message(tokens: int, raw: Any) -> str:
+    return (
+        f"Error: not run. Your reply reached its limit of {tokens} tokens inside this call, after "
+        f"{len(str(raw or ''))} characters of arguments. Write less in one call: create the file "
+        "with its first part, then add the rest with edit_file, a part at a time."
+    )
 
 
 def find_agent(wanted: str, agents: list[dict]) -> Optional[dict]:

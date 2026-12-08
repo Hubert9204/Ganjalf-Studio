@@ -238,7 +238,42 @@ export function planIdOf(args: unknown, result: string): string | null {
   return PLAN_ID.exec(result)?.[1] ?? null;
 }
 
-/** A goal or a task is a whole instruction; its first line names it. */
-export function firstLine(text: string): string {
-  return text.trim().split("\n", 1)[0].trim();
+/** "2/4" of a run_plan report: how far the plan was when that call ended. */
+export function reportedProgress(result: string): string {
+  return /\b(\d+\/\d+) tasks completed/.exec(result)?.[1] ?? "";
+}
+
+interface MessageLike {
+  content: readonly { type: string; toolName?: string; toolCallId?: string; args?: unknown }[];
+}
+
+/** Whether a later call in the chat took this call's plan up again: that one shows it from then on. */
+export function resumedLater(
+  messages: readonly MessageLike[],
+  toolCallId: string,
+  planId: string | null,
+): boolean {
+  if (planId === null) return false;
+  let seen = false;
+  for (const { content } of messages) {
+    for (const part of content) {
+      if (part.type !== "tool-call" || part.toolName !== "run_plan") continue;
+      if (part.toolCallId === toolCallId) seen = true;
+      else if (seen && planIdOf(part.args, "") === planId) return true;
+    }
+  }
+  return false;
+}
+
+const HEADLINE_CHARS = 130;
+
+/** A goal or a task is a whole instruction: its first line names it, up to where the details start. */
+export function headline(text: string): string {
+  const line = text.trim().split("\n", 1)[0].trim();
+  if (line.length <= HEADLINE_CHARS) return line;
+  const start = line.slice(0, HEADLINE_CHARS + 1);
+  const clause = /^.{30,}?(?=[:;.]\s)/.exec(start)?.[0];
+  if (clause) return clause;
+  const space = start.lastIndexOf(" ");
+  return `${start.slice(0, space > 30 ? space : HEADLINE_CHARS)}…`;
 }
