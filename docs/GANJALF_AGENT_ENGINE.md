@@ -19,7 +19,7 @@ Tutto sta nello `studio.db` dell'account (`storage/agent_work_db.py`). Le tabell
 |---|---|
 | **Lavori** nella barra laterale (`/agent-work`) | piani con linea del tempo, compiti, dipendenze, tentativi e revisioni; esecuzioni; processi in background. La voce gira mentre un piano lavora e ha un punto se c'è del lavoro interrotto |
 | Scheda del piano in chat | lo stesso piano, dal vivo, al posto della chiamata a `run_plan` |
-| Avviso sopra la casella della chat e in cima alla pagina | il lavoro interrotto, con *Verifica e riprendi*, *Era già fatta*, *Abbandona* |
+| Avviso sopra la casella della chat | il lavoro interrotto, con *Verifica e riprendi*, *Era già fatta* (solo per le attività) e *Abbandona*. Nella pagina c'è lo stesso avviso, che porta alla chat |
 | Impostazioni → Chat → **Modelli per ruolo** | il modello di ogni ruolo e quale lavora adesso |
 
 Tutto viene dalle rotte `/api/agent-work`: la pagina non calcola risultati suoi. Si aggiorna rileggendo, ogni 2 secondi mentre qualcosa lavora.
