@@ -148,9 +148,11 @@ def test_the_deselects_survive_on_the_parallel_run() -> None:
     """Keep each deselect with the command that owns its file."""
     cmd = _zoo_parallel()
     assert (
-        cmd.count("--deselect") == 1
-    ), f"the parallel zoo run carries {cmd.count('--deselect')} deselects, expected 1"
+        cmd.count("--deselect") == 2
+    ), f"the parallel zoo run carries {cmd.count('--deselect')} deselects, expected 2"
     assert "test_merge_lora_moves_cpu_inputs_to_active_device" in cmd
+    # Upstream's own release guard: the fork pins a zoo commit, so a newer PyPI release fails it.
+    assert "test_pypi_version_is_not_ahead_of_main" in cmd
 
 
 def test_the_mlx_group_runs_the_last_n_layers_test() -> None:
