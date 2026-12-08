@@ -25333,6 +25333,10 @@ _CMD_MULTILINE_REFUSED = (
 )
 
 
+# A command that forks faster than this many listings keeps its newest processes as they are.
+_RENICE_MAX_PASSES = 20
+
+
 def _lower_tool_priority(pgid) -> None:
     """Ganjalf: the agent's commands (a `make -j`, a test run) run below the desktop and the model
     (nice 10 by default, GANJALF_TOOL_NICE; 0 leaves them as they are), so a heavy build cannot
@@ -25357,13 +25361,19 @@ def _lower_tool_priority(pgid) -> None:
         pass  # already lower than that, or not allowed: leave it
     # bubblewrap starts the command in a session of its own, so a child it forked before the
     # renice above is outside the group: renice the leader's descendants one by one too. One forked
-    # after either step inherits the niceness from its reniced parent.
-    for pid in _linux_descendants(pgid):
-        try:
-            if os.getpriority(os.PRIO_PROCESS, pid) < nice:
-                os.setpriority(os.PRIO_PROCESS, pid, nice)
-        except (OSError, AttributeError):
-            pass  # exited meanwhile, or not ours to change
+    # between the listing and its parent's renice is in neither, so list again until a pass finds
+    # nothing to change: from then on every fork inherits the niceness.
+    for _ in range(_RENICE_MAX_PASSES):
+        changed = False
+        for pid in _linux_descendants(pgid):
+            try:
+                if os.getpriority(os.PRIO_PROCESS, pid) < nice:
+                    os.setpriority(os.PRIO_PROCESS, pid, nice)
+                    changed = True
+            except (OSError, AttributeError):
+                pass  # exited meanwhile, or not ours to change
+        if not changed:
+            break
 
 
 def _linux_descendants(pid: int) -> "list[int]":

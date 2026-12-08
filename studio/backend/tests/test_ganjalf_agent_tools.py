@@ -712,3 +712,30 @@ def test_a_missing_old_string_shows_the_closest_text(project):
         },
     )
     assert "It is there with different spaces or line breaks:" in out
+
+
+def test_a_process_forked_while_the_tree_is_reniced_is_not_missed(monkeypatch):
+    from core.inference import tools
+
+    if os.name == "nt":
+        pytest.skip("POSIX niceness")
+    monkeypatch.delenv("GANJALF_TOOL_NICE", raising = False)
+    niceness = {101: 0}
+
+    def descendants(_pid):
+        return list(niceness)
+
+    def setpriority(which, pid, nice):
+        if which != os.PRIO_PROCESS:
+            return
+        if pid == 101 and 102 not in niceness:
+            niceness[102] = niceness[101]  # 101 forks after it was listed, before its renice
+        niceness[pid] = nice
+
+    monkeypatch.setattr(tools, "_linux_descendants", descendants)
+    monkeypatch.setattr(os, "setpriority", setpriority)
+    monkeypatch.setattr(os, "getpriority", lambda _which, pid: niceness[pid])
+
+    tools._lower_tool_priority(os.getpgrp() + 1)
+
+    assert niceness == {101: 10, 102: 10}
