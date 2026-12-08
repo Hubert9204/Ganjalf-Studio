@@ -61,6 +61,10 @@ Il file era un monolite di 56.000 righe. Ora ne ha ~3.950, cioè gli import, gli
   - a priorità bassa (`GANJALF_TOOL_NICE`, 10 di default; anche i figli che bubblewrap sposta in una sessione propria);
   - con limiti di memoria e kill del process group.
 
+- Sopra i sotto-agenti (`core/plugins/agents.py`) c'è il supervisore (`supervisor.py`, strumento `run_plan`), con il revisore (`reviewer.py`) e i modelli per ruolo (`model_router.py`).
+- Attività, processi in background, piani, tracce e risultati del benchmark (`core/agent_eval`) stanno nello `studio.db` dell'account, gestiti da `storage/agent_work_db.py`. Le API sono in `routes/agent_work.py`. All'avvio ciò che un server spento aveva in corso viene segnato come interrotto.
+- La guida completa è [`GANJALF_AGENT_ENGINE.md`](GANJALF_AGENT_ENGINE.md), l'analisi [`GANJALF_ENGINE_AUDIT.md`](GANJALF_ENGINE_AUDIT.md).
+
 ## Frontend (`studio/frontend`)
 
 React 19, TypeScript, Vite, TanStack Router, Zustand, assistant-ui e Tailwind.

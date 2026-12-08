@@ -46,6 +46,8 @@ MAX_ENDED_JOBS = 200
 MAX_RUNS = 100
 MAX_TRACES = 200
 MAX_TRACE_EVENTS = 2000
+# A tool call waits for its trace: a busy database loses an event instead of holding the agent up.
+TRACE_BUSY_SECONDS = 0.5
 MAX_TEXT = 16_000
 # The end of a job's output: enough to see how it ended, small enough to rewrite while it runs.
 MAX_JOB_OUTPUT_CHARS = 64_000
@@ -370,11 +372,11 @@ def ensure_tables(conn: sqlite3.Connection) -> None:
 
 
 @contextmanager
-def connect(begin: Optional[str] = None) -> Iterator[sqlite3.Connection]:
+def connect(begin: Optional[str] = None, busy_seconds: float = 5.0) -> Iterator[sqlite3.Connection]:
     """One connection: commits what the block wrote, rolls back on any exception."""
     from storage.studio_db import get_connection
 
-    conn = get_connection()
+    conn = get_connection(busy_seconds)
     try:
         if begin:
             conn.execute(begin)
@@ -823,7 +825,7 @@ def open_trace(
 ) -> None:
     """Create the trace; one that exists (a later tool call of the same turn) is left as it is."""
     now = now_ms()
-    with connect("BEGIN IMMEDIATE") as conn:
+    with connect("BEGIN IMMEDIATE", TRACE_BUSY_SECONDS) as conn:
         added = conn.execute(
             "INSERT INTO agent_traces (id, kind, request_id, run_id, session_id, thread_id,"
             " project_id, model, status, server_id, created_at, updated_at)"
@@ -853,7 +855,7 @@ def open_trace(
 def add_trace_event(trace_id: str, event: dict) -> None:
     """Append an event; past MAX_TRACE_EVENTS only the closing ones are kept."""
     now = now_ms()
-    with connect("BEGIN IMMEDIATE") as conn:
+    with connect("BEGIN IMMEDIATE", TRACE_BUSY_SECONDS) as conn:
         (last,) = conn.execute(
             "SELECT COALESCE(MAX(seq), 0) FROM agent_trace_events WHERE trace_id = ?", (trace_id,)
         ).fetchone()

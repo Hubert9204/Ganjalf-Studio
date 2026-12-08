@@ -827,7 +827,7 @@ def _run(
     )
     span.add("request", status = "resumed" if resume else "received", goal = goal[:1000])
     supervisor: Optional[Supervisor] = None
-    status, verdict = "failed", None
+    status, verdict, report = "failed", None, None
     try:
         if not nodes:
             if emit:
@@ -897,24 +897,27 @@ def _run(
         supervisor.run_tasks()
         cycles = 0
         # Half-finished work is not reviewed: the tasks that failed say what is wrong with it.
-        if review and writes and supervisor.finished:
+        reviewing = review and writes and supervisor.finished
+        if reviewing:
             verdict, cycles = _review(supervisor, before, server, agent_kwargs)
+        approved = verdict is not None and verdict["verdict"] in (
+            reviewer.APPROVED,
+            reviewer.APPROVED_WITH_WARNINGS,
+        )
         if supervisor.cancelled:
             status = "cancelled" if supervisor.by_user else "interrupted"
-        elif supervisor.finished and (
-            verdict is None
-            or verdict["verdict"] in (reviewer.APPROVED, reviewer.APPROVED_WITH_WARNINGS)
-        ):
+        elif supervisor.finished and (approved or not reviewing):
             status = "completed"
         report = supervisor.report()
         if verdict is not None:
             report = f"{report}\n\n{reviewer.render(verdict, cycles)}"
-        if stored:
-            _finish(run_id, status, report, verdict)
+        elif reviewing:
+            report = f"{report}\n\n## Review: not done ({supervisor.stop_reason}): the work was NOT reviewed"
         return report
     finally:
-        if stored and supervisor is None:
-            _finish(run_id, status, None, None)
+        # Also when something above raised: a run left "running" could not be resumed.
+        if stored:
+            _finish(run_id, status, report, verdict)
         span.add("end", status = status, closing = True)
         span.close(status)
 

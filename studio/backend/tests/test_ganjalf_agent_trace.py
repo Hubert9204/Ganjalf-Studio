@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import threading
+import time
 
 import pytest
 from fastapi import FastAPI
@@ -25,6 +26,7 @@ def project(tmp_path, monkeypatch):
     (tmp_path / "app.py").write_text("def answer():\n    return 42\n")
     db.forget_server_for_tests()
     agent_tools.forget_todos()
+    agent_trace._opened.clear()
     return tmp_path
 
 
@@ -129,6 +131,14 @@ def test_a_tool_that_raises_is_recorded_and_still_raises(turn, monkeypatch):
         tools.execute_tool("read_file", {}, session_id = "t1", thread_id = "t1")
     (trace,) = db.list_traces()
     assert "kaput" in db.get_trace(trace["id"])["events"][0]["data"]["result"]
+
+
+def test_a_busy_database_does_not_hold_the_agent_up(turn):
+    tools.execute_tool("read_file", {"path": "app.py"}, session_id = "t1", thread_id = "t1")
+    with db.connect("BEGIN IMMEDIATE"):  # somebody else is writing
+        started = time.monotonic()
+        out = tools.execute_tool("read_file", {"path": "app.py"}, session_id = "t1", thread_id = "t1")
+        assert "def answer" in out and time.monotonic() - started < 3
 
 
 def test_a_broken_database_never_breaks_a_tool(turn, monkeypatch):

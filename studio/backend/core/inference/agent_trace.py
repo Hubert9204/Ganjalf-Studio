@@ -30,6 +30,8 @@ _SECRET_KEY_RE = re.compile(
     re.IGNORECASE,
 )
 
+# Turns whose trace exists, so only a turn's first tool call has to create it.
+_opened: set[tuple[str, str]] = set()
 _model: ContextVar[Optional[str]] = ContextVar("ganjalf_trace_model", default = None)
 _current: ContextVar[Optional["Span"]] = ContextVar("ganjalf_trace_span", default = None)
 
@@ -191,12 +193,22 @@ def current(session_id: Optional[str] = None, thread_id: Optional[str] = None) -
     if span is not None:
         return span
     message = request_id()
-    if message is None:
+    if message is None or not enabled():
         return OFF
+    from utils.account_context import current_account_id
+
     trace_id = uuid.uuid5(_TURN_NAMESPACE, message).hex
-    return start(
-        session_id, kind = "chat", trace_id = trace_id, request_id = message, thread_id = thread_id
-    )
+    key = (current_account_id(), trace_id)
+    if key not in _opened:
+        span = start(
+            session_id, kind = "chat", trace_id = trace_id, request_id = message, thread_id = thread_id
+        )
+        if span.trace_id is None:
+            return OFF
+        if len(_opened) > 1000:
+            _opened.clear()
+        _opened.add(key)
+    return Span(trace_id)
 
 
 def tool_call(span: Span, name: str, arguments: Any, result: Any, seconds: float) -> None:

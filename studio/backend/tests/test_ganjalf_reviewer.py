@@ -304,6 +304,20 @@ def test_without_a_verdict_the_plan_is_not_called_completed(project, monkeypatch
     assert "NOT reviewed" in report and db.list_runs()[0]["status"] == "failed"
 
 
+def test_a_review_there_was_no_time_for_is_not_an_approval(project, monkeypatch):
+    team = Team(project, [GOOD], lambda n: raw())
+    real = supervisor.Supervisor.run_tasks
+
+    def then_the_time_is_up(self):
+        real(self)
+        self.deadline = 0
+
+    monkeypatch.setattr(supervisor.Supervisor, "run_tasks", then_the_time_is_up)
+    report = start(monkeypatch, team)
+    assert team.reviews == 0 and "the work was NOT reviewed" in report
+    assert db.list_runs()[0]["status"] == "failed"
+
+
 def test_nothing_is_reviewed_when_the_work_did_not_finish(project, monkeypatch):
     team = Team(project, [BAD], lambda n: raw())
     real = team.__call__

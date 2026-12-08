@@ -386,6 +386,18 @@ def test_a_plan_the_shutdown_ends_is_interrupted_and_can_be_resumed(monkeypatch)
     assert "1/1 tasks completed" in call({"resume": stored["id"]})
 
 
+def test_a_bug_in_the_supervisor_does_not_leave_the_plan_running(monkeypatch):
+    monkeypatch.setattr(agents, "run_agent", FakeAgents())
+    real = Supervisor.run_tasks
+    monkeypatch.setattr(Supervisor, "run_tasks", lambda self: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        call({"goal": "g", "tasks": [task("a")]})
+    (stored,) = db.list_runs()
+    assert stored["status"] == "failed" and db.list_traces()[0]["status"] == "failed"
+    monkeypatch.setattr(Supervisor, "run_tasks", real)
+    assert "1/1 tasks completed" in call({"resume": stored["id"]})
+
+
 def test_needs_a_model():
     assert "needs a GGUF model" in supervisor.run_plan(
         {"goal": "g", "tasks": [task("a")]}, session_id = "s"
