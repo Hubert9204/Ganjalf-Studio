@@ -4,6 +4,8 @@ from .factory_base import Factory, seeder
 
 TASK = "agent-task-matrix-step"
 COMMAND = "agent-job-matrix-command"
+GOAL = "agent-run-matrix-goal"
+EVENT = "agent-trace-matrix-event"
 
 
 @seeder("agent-task")
@@ -33,7 +35,40 @@ def seed_agent_job(account) -> dict[str, str]:
     return {"job_id": "bg4711"}
 
 
+@seeder("agent-run")
+def seed_agent_run(account) -> dict[str, str]:
+    from storage import agent_work_db as db
+    from utils.account_context import run_as
+
+    run_as(account, db.create_run, "run-matrix", db.Scope("agent-run-matrix"), GOAL, {}, [])
+    return {"run_id": "run-matrix"}
+
+
+@seeder("agent-trace")
+def seed_agent_trace(account) -> dict[str, str]:
+    from storage import agent_work_db as db
+    from utils.account_context import run_as
+
+    def seed() -> None:
+        db.open_trace(
+            "trace-matrix",
+            db.Scope("agent-trace-matrix"),
+            kind = "plan",
+            request_id = None,
+            run_id = None,
+            model = None,
+        )
+        db.add_trace_event("trace-matrix", {"kind": "tool", "name": EVENT})
+
+    run_as(account, seed)
+    return {"trace_id": "trace-matrix"}
+
+
 FACTORIES = {
+    "routes.agent_work:GET:/runs/{run_id}": Factory("agent-run", fragment = GOAL, absent = GOAL),
+    "routes.agent_work:GET:/traces/{trace_id}": Factory(
+        "agent-trace", fragment = EVENT, absent = EVENT
+    ),
     "routes.agent_work:POST:/tasks/{task_id}/decide": Factory(
         "agent-task", {"decision": "resume"}, fragment = '"status":"pending"', absent = TASK
     ),

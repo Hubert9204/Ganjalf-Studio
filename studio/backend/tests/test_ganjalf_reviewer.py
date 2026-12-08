@@ -1,0 +1,378 @@
+"""Ganjalf: the independent review of a plan (core/plugins/reviewer.py and the supervisor's cycle)."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+
+import pytest
+
+from core.inference import tools
+from core.plugins import agents, reviewer, supervisor
+from core.plugins.agents import AgentRecord
+from storage import agent_work_db as db
+
+SERVER = ("http://127.0.0.1:1", None)
+NOTHING = {"created": [], "modified": [], "deleted": []}
+CODE = {"created": ["app.py"], "modified": [], "deleted": []}
+
+
+def ran(
+    command,
+    result,
+    name = "terminal",
+):
+    return {
+        "name": name,
+        "arguments": json.dumps({"command": command}),
+        "result": result,
+        "result_tail": result,
+        "ok": not result.startswith("Exit code"),
+        "seconds": 0.1,
+    }
+
+
+def record(*calls):
+    return AgentRecord(status = "completed", report = "r", calls = list(calls))
+
+
+def raw(verdict = "APPROVED", **fields):
+    return {
+        "verdict": verdict,
+        "summary": "s",
+        "findings": [],
+        "missing_tests": [],
+        "unmet_requirements": [],
+        **fields,
+    }
+
+
+def finding(
+    severity = "high",
+    file = "app.py",
+    line = 1,
+):
+    return {
+        "severity": severity,
+        "file": file,
+        "line": line,
+        "explanation": "adds instead of subtracting",
+        "evidence": "sub(3, 1) == 4",
+        "suggestion": "use -",
+    }
+
+
+# --- tests count only when they ran ----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "command,result,passed",
+    [
+        ("pytest -q", "3 passed", True),
+        ("cd app && python -m pytest tests 2>&1", "3 passed", True),
+        ("npm test && echo ok", "ok", True),
+        ("pytest -q", "Exit code 1:\n1 failed", False),
+        ("pytest -q", "Exit code 5:\nno tests ran", None),
+        ("pytest -q", "Exit code 127:\npytest: not found", None),
+        ("pytest -q | tail -5", "1 failed", None),
+        ("pytest -q || true", "1 failed", None),
+        ("pytest -q; echo finished", "1 failed\nfinished", None),
+        ("set -o pipefail; pytest -q | tail -5", "3 passed", True),
+        ("pytest -q", "Blocked command(s) for safety: x", None),
+        ("pytest -q", "Execution timed out after 9 seconds.", None),
+        ("pytest -q", "12 passed\nExecution timed out after 9 seconds.", None),
+        ("pytest -q", "Started background job bg1: pytest -q", None),
+        ("pytest -k 'a|b'", "3 passed", True),
+    ],
+)
+def test_only_a_test_command_that_ended_with_zero_counts_as_passed(command, result, passed):
+    (test,) = reviewer.tests_run(record(ran(command, result)))
+    assert test["passed"] is passed
+
+
+def test_the_last_run_of_a_command_counts_and_other_commands_are_not_tests():
+    found = reviewer.tests_run(
+        record(
+            ran("pytest", "Exit code 1:\nno"),
+            ran("ls", "app.py"),
+            ran("pytest", "2 passed"),
+            ran("cat pytest.ini.bak", "x", name = "python"),
+        )
+    )
+    assert [(t["command"], t["passed"]) for t in found] == [("pytest", True)]
+
+
+# --- the verdict -----------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "answer,calls,changed,verdict",
+    [
+        (raw(), [ran("pytest", "2 passed")], CODE, "APPROVED"),
+        (raw(), [], NOTHING, "APPROVED"),
+        (raw(), [], CODE, "APPROVED_WITH_WARNINGS"),
+        (raw(), [ran("pytest | tail", "2 passed")], CODE, "APPROVED_WITH_WARNINGS"),
+        (raw(), [ran("pytest", "Exit code 1:\nno")], CODE, "REJECTED"),
+        (raw("APPROVED_WITH_WARNINGS"), [ran("pytest", "Exit code 1:\nno")], CODE, "REJECTED"),
+        (raw(findings = [finding("critical")]), [ran("pytest", "ok")], CODE, "REJECTED"),
+        (raw(findings = [finding("low")]), [ran("pytest", "ok")], CODE, "APPROVED_WITH_WARNINGS"),
+        (raw(missing_tests = ["sub"]), [ran("pytest", "ok")], CODE, "APPROVED_WITH_WARNINGS"),
+        (raw(unmet_requirements = ["the CLI"]), [ran("pytest", "ok")], CODE, "REJECTED"),
+        (raw("REJECTED"), [ran("pytest", "ok")], CODE, "REJECTED"),
+        (raw("LGTM"), [ran("pytest", "ok")], CODE, None),
+        (None, [ran("pytest", "ok")], CODE, None),
+    ],
+)
+def test_the_verdict_is_held_to_the_evidence(answer, calls, changed, verdict, tmp_path):
+    result = reviewer.settle(answer, record(*calls), str(tmp_path), changed)
+    assert result["verdict"] == verdict
+    if verdict is None:
+        assert "was not reviewed" in result["notes"][0]
+        assert "NOT reviewed" in reviewer.render(result, 1)
+
+
+def test_a_finding_keeps_its_parts_and_a_made_up_place_is_marked(tmp_path):
+    (tmp_path / "app.py").write_text("one\ntwo\n")
+    answer = raw(
+        "REJECTED",
+        findings = [
+            finding(line = 2),
+            finding(line = 99),
+            finding(file = "nope.py"),
+            finding(file = "../../etc/passwd"),
+            {"severity": "odd", "explanation": "x"},
+            {"severity": "high"},
+            "text",
+        ],
+    )
+    found = reviewer.settle(answer, record(), str(tmp_path), NOTHING)["findings"]
+    assert [f["locationExists"] for f in found] == [True, False, False, False, False]
+    assert found[0] == {
+        "severity": "high",
+        "file": "app.py",
+        "line": 2,
+        "locationExists": True,
+        "explanation": "adds instead of subtracting",
+        "evidence": "sub(3, 1) == 4",
+        "suggestion": "use -",
+    }
+    assert found[4]["severity"] == "medium"
+
+
+# --- what changed, from the disk -------------------------------------------------------------------
+
+
+def test_changed_files_come_from_the_disk(tmp_path):
+    (tmp_path / "keep.py").write_text("a")
+    (tmp_path / "edit.py").write_text("a")
+    (tmp_path / "gone.py").write_text("a")
+    before = reviewer.snapshot(str(tmp_path))
+    (tmp_path / "edit.py").write_text("changed")
+    (tmp_path / "gone.py").unlink()
+    (tmp_path / "pkg").mkdir()
+    (tmp_path / "pkg" / "new.py").write_text("b")
+    (tmp_path / "node_modules").mkdir()
+    (tmp_path / "node_modules" / "x.js").write_text("b")
+    assert reviewer.changed_files(before, reviewer.snapshot(str(tmp_path))) == {
+        "created": ["pkg/new.py"],
+        "modified": ["edit.py"],
+        "deleted": ["gone.py"],
+    }
+
+
+# --- the whole cycle, with real files, git and pytest ------------------------------------------------
+
+
+@pytest.fixture
+def project(tmp_path, monkeypatch):
+    root = tmp_path / "project"
+    root.mkdir()
+    (root / "app.py").write_text("def add(a, b):\n    return a + b\n")
+    for command in (
+        ["init", "-q"],
+        ["add", "."],
+        ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "x"],
+    ):
+        subprocess.run(["git", *command], cwd = root, check = True, capture_output = True)
+    monkeypatch.setattr(tools, "_get_workdir", lambda *_a, **_k: str(root))
+    monkeypatch.setattr(supervisor, "RETRY_WAIT_S", 0.0)
+    db.forget_server_for_tests()
+    return root
+
+
+BAD = "def add(a, b):\n    return a + b\n\n\ndef sub(a, b):\n    return a + b\n"
+GOOD = BAD[:-6] + "a - b\n"
+
+
+class Team:
+    """The developer writes ``versions`` one after the other; the reviewer reads and checks for real
+    and answers with ``verdict(reviews so far)``."""
+
+    def __init__(self, project, versions, verdict):
+        self.project, self.versions, self.verdict = project, list(versions), verdict
+        self.prompts = []
+        self.reviews = 0
+
+    def __call__(
+        self,
+        arguments,
+        *,
+        session_id,
+        cancel_event = None,
+        record = None,
+        **_kwargs,
+    ):
+        self.prompts.append((arguments["agent"], arguments["task"]))
+        record.status = "completed"
+        if arguments["agent"] != "reviewer":
+            if self.versions:
+                (self.project / "app.py").write_text(self.versions.pop(0))
+            record.report = "All tests pass, everything is perfect.\nRESULT: done"
+            return record.report
+        self.reviews += 1
+        record.report = "my review"
+        return record.report
+
+    def to_json(self, prompt, _schema, **_kwargs):
+        return self.verdict(self.reviews)
+
+
+def start(monkeypatch, team, **arguments):
+    monkeypatch.setattr(agents, "run_agent", team)
+    monkeypatch.setattr(supervisor, "ask_json", team.to_json)
+    tasks = [{"id": "dev", "agent": "general-purpose", "task": "add sub() to app.py"}]
+    return supervisor.run_plan(
+        {"goal": "a calculator", "tasks": tasks, "review": True, **arguments},
+        session_id = "s",
+        server = SERVER,
+    )
+
+
+def test_a_rejected_result_is_fixed_and_reviewed_again(project, monkeypatch):
+    team = Team(
+        project,
+        [BAD, GOOD],
+        lambda n: raw("REJECTED", findings = [finding(line = 6)]) if n == 1 else raw("APPROVED"),
+    )
+    report = start(monkeypatch, team)
+    assert [agent for agent, _ in team.prompts] == [
+        "general-purpose",
+        "reviewer",
+        "general-purpose",
+        "reviewer",
+    ]
+    asked = team.prompts[1][1]
+    assert "modified: app.py" in asked and "+def sub(a, b):" in asked, asked
+    assert (
+        "everything is perfect" not in asked
+    ), "the reviewer must not read the developer's account"
+    assert "app.py:6: adds instead of subtracting" in team.prompts[2][1]
+    # No test ran, so even the second, kinder verdict is not a plain approval.
+    assert (
+        "## Review: APPROVED_WITH_WARNINGS after 2 reviews" in report
+        and "no test was run" in report
+    )
+    (run,) = db.list_runs()
+    stored = db.get_run(run["id"])
+    assert (
+        stored["status"] == "completed" and stored["review"]["verdict"] == "APPROVED_WITH_WARNINGS"
+    )
+    assert [task["key"] for task in stored["tasks"]] == ["dev", "fix-1"]
+
+
+def test_the_cycle_is_limited(project, monkeypatch):
+    monkeypatch.setenv("GANJALF_REVIEW_CYCLES", "2")
+    team = Team(
+        project,
+        [BAD],
+        lambda n: raw("REJECTED", findings = [{**finding(), "explanation": f"problem {n}"}]),
+    )
+    report = start(monkeypatch, team)
+    assert team.reviews == 3 and "## Review: REJECTED after 3 reviews" in report
+    assert db.list_runs()[0]["status"] == "failed"
+
+
+def test_finding_the_same_again_ends_the_cycle(project, monkeypatch):
+    monkeypatch.setenv("GANJALF_REVIEW_CYCLES", "5")
+    team = Team(project, [BAD], lambda n: raw("REJECTED", findings = [finding()]))
+    report = start(monkeypatch, team)
+    assert team.reviews == 2 and "was not tried again" in report
+
+
+def test_without_a_verdict_the_plan_is_not_called_completed(project, monkeypatch):
+    report = start(monkeypatch, Team(project, [GOOD], lambda n: None))
+    assert "NOT reviewed" in report and db.list_runs()[0]["status"] == "failed"
+
+
+def test_nothing_is_reviewed_when_the_work_did_not_finish(project, monkeypatch):
+    team = Team(project, [BAD], lambda n: raw())
+    real = team.__call__
+
+    def failing(arguments, **kwargs):
+        real(arguments, **kwargs)
+        kwargs["record"].report = "RESULT: incomplete - stuck"
+        return kwargs["record"].report
+
+    monkeypatch.setattr(agents, "run_agent", failing)
+    report = supervisor.run_plan(
+        {
+            "goal": "g",
+            "review": True,
+            "tasks": [{"id": "dev", "agent": "general-purpose", "task": "t"}],
+        },
+        session_id = "s",
+        server = SERVER,
+    )
+    assert team.reviews == 0 and "0/1 tasks completed" in report and "## Review" not in report
+
+
+def test_a_real_reviewer_run_takes_its_test_result_from_the_terminal(project, monkeypatch):
+    """The model claims success; the terminal says the test failed. The terminal wins."""
+    (project / "test_app.py").write_text(
+        "from app import add\n\ndef test_add():\n    assert add(1, 1) == 3\n"
+    )
+    turns = []
+
+    def fake_post(
+        base_url,
+        headers,
+        payload,
+        timeout,
+        cancel_event = None,
+    ):
+        if "response_format" in payload:
+            assert "FAILED (exit code 2)" in payload["messages"][0]["content"]
+            return {"content": json.dumps(raw("APPROVED")), "tool_calls": []}
+        turns.append(payload)
+        if len(turns) == 1:
+            arguments = json.dumps({"command": "make test"})
+            return {
+                "content": "",
+                "tool_calls": [
+                    {"id": "1", "function": {"name": "terminal", "arguments": arguments}}
+                ],
+            }
+        return {"content": "All tests passed. APPROVED.", "tool_calls": []}
+
+    (project / "Makefile").write_text(
+        "test:\n\tpython3 -c 'import test_app; test_app.test_add()'\n"
+    )
+    monkeypatch.setattr(agents, "_post", fake_post)
+    before = reviewer.snapshot(str(project))
+    (project / "app.py").write_text(GOOD)
+    result = reviewer.review(
+        "g",
+        [],
+        workdir = str(project),
+        before = before,
+        run_one = lambda arguments, record: agents.run_agent(
+            arguments, session_id = "s", server = SERVER, record = record
+        ),
+        run_tool = lambda name, arguments: tools.execute_tool(name, arguments, session_id = "s"),
+        to_json = lambda prompt, schema: supervisor.ask_json(prompt, schema, server = SERVER),
+    )
+    (test,) = result["tests"]
+    if test["exitCode"] in (None, 127):
+        pytest.skip(f"no make or terminal here: {test['output'][:200]}")
+    assert test["passed"] is False and "AssertionError" in test["output"]
+    assert result["claimedVerdict"] == "APPROVED" and result["verdict"] == "REJECTED"

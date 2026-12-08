@@ -2,7 +2,10 @@
 """Ganjalf: the agent's durable work in the account's studio.db.
 
 * ``agent_tasks`` - the task lists of ``todo_write`` and the nodes of a supervisor plan.
+* ``agent_runs`` - supervisor plans (core/plugins/supervisor.py): goal, state, review, report.
 * ``agent_jobs`` - background terminal jobs: what ran, how it ended, the end of its output.
+* ``agent_traces`` / ``agent_trace_events`` - what the agents did, event by event (agent_trace.py).
+* ``agent_eval_results`` - benchmark results by model (core/agent_eval).
 
 One database per account (``studio_db_path``), so an account can only reach its own rows. A row
 in progress names the server process that works on it; ``recover`` marks what a dead server left
@@ -36,9 +39,13 @@ JOB_STATUSES = (
     "timed_out",
 )
 JOB_ACTIVE = ("queued", "running")
+RUN_STATUSES = ("running", "completed", "failed", "cancelled", "interrupted")
 # Kept per account; the oldest finished rows go first.
 MAX_ARCHIVED_TASKS = 500
 MAX_ENDED_JOBS = 200
+MAX_RUNS = 100
+MAX_TRACES = 200
+MAX_TRACE_EVENTS = 2000
 MAX_TEXT = 16_000
 # The end of a job's output: enough to see how it ended, small enough to rewrite while it runs.
 MAX_JOB_OUTPUT_CHARS = 64_000
@@ -188,11 +195,40 @@ def storable(scope: Scope) -> bool:
 def ensure_tables(conn: sqlite3.Connection) -> None:
     """Called by studio_db._ensure_schema. Additive: a database from before simply gains the tables."""
     statuses = ", ".join(f"'{status}'" for status in TASK_STATUSES)
+    run_statuses = ", ".join(f"'{status}'" for status in RUN_STATUSES)
+    conn.execute(
+        f"""
+        CREATE TABLE IF NOT EXISTS agent_runs (
+            id TEXT NOT NULL PRIMARY KEY,
+            session_id TEXT NOT NULL,
+            thread_id TEXT,
+            project_id TEXT,
+            goal TEXT NOT NULL,
+            status TEXT NOT NULL CHECK(status IN ({run_statuses})),
+            config_json TEXT NOT NULL DEFAULT '{{}}',
+            review_json TEXT,
+            report TEXT,
+            error TEXT,
+            server_id TEXT,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL,
+            finished_at INTEGER
+        )
+        """
+    )
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_agent_runs_thread ON agent_runs(thread_id)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_agent_runs_project ON agent_runs(project_id)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_agent_runs_created ON agent_runs(created_at)")
     conn.execute(
         f"""
         CREATE TABLE IF NOT EXISTS agent_tasks (
             id TEXT NOT NULL PRIMARY KEY,
             list_key TEXT NOT NULL,
+            run_id TEXT REFERENCES agent_runs(id) ON DELETE CASCADE,
+            key TEXT,
+            agent TEXT,
+            attempts INTEGER NOT NULL DEFAULT 0,
+            history_json TEXT NOT NULL DEFAULT '[]',
             session_id TEXT NOT NULL,
             thread_id TEXT,
             project_id TEXT,
@@ -216,6 +252,7 @@ def ensure_tables(conn: sqlite3.Connection) -> None:
     conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_agent_tasks_list ON agent_tasks(list_key, archived_at, position)"
     )
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_agent_tasks_run ON agent_tasks(run_id, position)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_agent_tasks_thread ON agent_tasks(thread_id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_agent_tasks_project ON agent_tasks(project_id)")
     conn.execute(
@@ -250,12 +287,71 @@ def ensure_tables(conn: sqlite3.Connection) -> None:
     conn.execute("CREATE INDEX IF NOT EXISTS idx_agent_jobs_session ON agent_jobs(session_id, seq)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_agent_jobs_thread ON agent_jobs(thread_id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_agent_jobs_project ON agent_jobs(project_id)")
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS agent_traces (
+            id TEXT NOT NULL PRIMARY KEY,
+            kind TEXT NOT NULL,
+            request_id TEXT,
+            run_id TEXT,
+            session_id TEXT NOT NULL,
+            thread_id TEXT,
+            project_id TEXT,
+            model TEXT,
+            status TEXT NOT NULL,
+            server_id TEXT,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL,
+            finished_at INTEGER
+        )
+        """
+    )
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_agent_traces_thread ON agent_traces(thread_id)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_agent_traces_project ON agent_traces(project_id)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_agent_traces_created ON agent_traces(created_at)")
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS agent_trace_events (
+            trace_id TEXT NOT NULL REFERENCES agent_traces(id) ON DELETE CASCADE,
+            seq INTEGER NOT NULL,
+            at INTEGER NOT NULL,
+            kind TEXT NOT NULL,
+            name TEXT,
+            agent TEXT,
+            task_id TEXT,
+            status TEXT,
+            duration_ms INTEGER,
+            data_json TEXT NOT NULL DEFAULT '{}',
+            PRIMARY KEY(trace_id, seq)
+        ) WITHOUT ROWID
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS agent_eval_results (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            suite_id TEXT NOT NULL,
+            model TEXT NOT NULL,
+            task TEXT NOT NULL,
+            category TEXT NOT NULL,
+            repeat INTEGER NOT NULL DEFAULT 1,
+            passed INTEGER NOT NULL,
+            metrics_json TEXT NOT NULL,
+            created_at INTEGER NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_agent_eval_results_suite ON agent_eval_results(suite_id)"
+    )
     # Chats are deleted from several places; a trigger follows all of them.
     conn.execute(
         """
         CREATE TRIGGER IF NOT EXISTS agent_work_thread_deleted AFTER DELETE ON chat_threads
         BEGIN
             DELETE FROM agent_tasks WHERE thread_id = OLD.id;
+            DELETE FROM agent_runs WHERE thread_id = OLD.id;
+            DELETE FROM agent_traces WHERE thread_id = OLD.id;
             DELETE FROM agent_jobs WHERE thread_id = OLD.id AND finished_at IS NOT NULL;
         END
         """
@@ -265,6 +361,8 @@ def ensure_tables(conn: sqlite3.Connection) -> None:
         CREATE TRIGGER IF NOT EXISTS agent_work_project_deleted AFTER DELETE ON chat_projects
         BEGIN
             DELETE FROM agent_tasks WHERE project_id = OLD.id;
+            DELETE FROM agent_runs WHERE project_id = OLD.id;
+            DELETE FROM agent_traces WHERE project_id = OLD.id;
             DELETE FROM agent_jobs WHERE project_id = OLD.id AND finished_at IS NOT NULL;
         END
         """
@@ -296,6 +394,11 @@ def connect(begin: Optional[str] = None) -> Iterator[sqlite3.Connection]:
 def task_from_row(row: sqlite3.Row) -> dict:
     return {
         "id": row["id"],
+        "runId": row["run_id"],
+        "key": row["key"],
+        "agent": row["agent"],
+        "attempts": row["attempts"],
+        "history": json.loads(row["history_json"]),
         "sessionId": row["session_id"],
         "threadId": row["thread_id"],
         "projectId": row["project_id"],
@@ -491,6 +594,357 @@ def resolve_interrupted(task_id: str, decision: str) -> Optional[dict]:
         return task_from_row(row)
 
 
+# --- supervisor runs -----------------------------------------------------------------------------
+
+
+def run_from_row(row: sqlite3.Row) -> dict:
+    return {
+        "id": row["id"],
+        "sessionId": row["session_id"],
+        "threadId": row["thread_id"],
+        "projectId": row["project_id"],
+        "goal": row["goal"],
+        "status": row["status"],
+        "config": json.loads(row["config_json"]),
+        "review": json.loads(row["review_json"]) if row["review_json"] else None,
+        "report": row["report"],
+        "error": row["error"],
+        "createdAt": row["created_at"],
+        "updatedAt": row["updated_at"],
+        "finishedAt": row["finished_at"],
+    }
+
+
+def create_run(run_id: str, scope: Scope, goal: str, config: dict, nodes: list[dict]) -> None:
+    """A plan and its tasks. ``nodes``: key, agent, content and depends_on (keys of the same plan)."""
+    recover_once()
+    now = now_ms()
+    ids = {node["key"]: f"{run_id}-{node['key']}" for node in nodes}
+    with connect("BEGIN IMMEDIATE") as conn:
+        conn.execute(
+            "INSERT INTO agent_runs (id, session_id, thread_id, project_id, goal, status,"
+            " config_json, server_id, created_at, updated_at)"
+            " VALUES (?, ?, ?, ?, ?, 'running', ?, ?, ?, ?)",
+            (
+                run_id,
+                scope.session_id,
+                scope.thread_id,
+                scope.project_id,
+                clip(goal, 4000),
+                json.dumps(config),
+                server_id(),
+                now,
+                now,
+            ),
+        )
+        conn.executemany(
+            "INSERT INTO agent_tasks (id, list_key, run_id, key, agent, session_id, thread_id,"
+            " project_id, position, content, status, depends_on_json, created_at, updated_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)",
+            [
+                (
+                    ids[node["key"]],
+                    f"run:{run_id}",
+                    run_id,
+                    node["key"],
+                    node["agent"],
+                    scope.session_id,
+                    scope.thread_id,
+                    scope.project_id,
+                    position,
+                    clip(node["content"]),
+                    json.dumps([ids[key] for key in node["depends_on"]]),
+                    now,
+                    now,
+                )
+                for position, node in enumerate(nodes)
+            ],
+        )
+        conn.execute(
+            "DELETE FROM agent_runs WHERE status != 'running' AND id NOT IN ("
+            " SELECT id FROM agent_runs ORDER BY created_at DESC LIMIT ?)",
+            (MAX_RUNS,),
+        )
+
+
+def update_run_task(run_id: str, key: str, **changes: Any) -> None:
+    """Columns of one plan task; text is masked and cut, ``history`` is a list."""
+    now = now_ms()
+    columns: dict[str, Any] = {"updated_at": now}
+    for name, value in changes.items():
+        if name == "history":
+            columns["history_json"] = json.dumps(value)
+        elif name in ("result", "error"):
+            columns[name] = clip(value)
+        else:
+            columns[name] = value
+    status = changes.get("status")
+    if status == "in_progress":
+        columns.update(server_id = server_id(), started_at = now, interrupted_at = None, finished_at = None)
+    elif status is not None:
+        columns["server_id"] = None
+        columns["finished_at"] = None if status == "pending" else now
+    with connect() as conn:
+        conn.execute(
+            f"UPDATE agent_tasks SET {', '.join(f'{name} = ?' for name in columns)}"
+            " WHERE run_id = ? AND key = ?",
+            (*columns.values(), run_id, key),
+        )
+
+
+def add_run_task(run_id: str, scope: Scope, node: dict) -> None:
+    """A task added to a running plan (a fix the review asked for)."""
+    now = now_ms()
+    with connect("BEGIN IMMEDIATE") as conn:
+        conn.execute(
+            "INSERT INTO agent_tasks (id, list_key, run_id, key, agent, session_id, thread_id,"
+            " project_id, position, content, status, created_at, updated_at)"
+            " SELECT ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(MAX(position), 0) + 1, ?, 'pending', ?, ?"
+            " FROM agent_tasks WHERE run_id = ?",
+            (
+                f"{run_id}-{node['key']}",
+                f"run:{run_id}",
+                run_id,
+                node["key"],
+                node["agent"],
+                scope.session_id,
+                scope.thread_id,
+                scope.project_id,
+                clip(node["content"]),
+                now,
+                now,
+                run_id,
+            ),
+        )
+
+
+def finish_run(
+    run_id: str,
+    status: str,
+    *,
+    report: Optional[str] = None,
+    error: Optional[str] = None,
+    review: Optional[dict] = None,
+) -> None:
+    now = now_ms()
+    with connect() as conn:
+        conn.execute(
+            "UPDATE agent_runs SET status = ?, report = ?, error = ?, review_json = ?,"
+            " server_id = NULL, updated_at = ?, finished_at = ? WHERE id = ?",
+            (
+                status,
+                clip(report, 4 * MAX_TEXT),
+                clip(error),
+                None if review is None else clip(json.dumps(review), 10**9),
+                now,
+                now,
+                run_id,
+            ),
+        )
+
+
+def claim_run(run_id: str, session_id: str) -> Optional[dict]:
+    """Take a stopped run of this session over to continue it; None when it is not there. ValueError
+    when a live server works on it or it already completed."""
+    recover_once()
+    now = now_ms()
+    with connect("BEGIN IMMEDIATE") as conn:
+        row = conn.execute(
+            "SELECT * FROM agent_runs WHERE id = ? AND session_id = ?", (run_id, session_id)
+        ).fetchone()
+        if row is None:
+            return None
+        if row["status"] == "running":
+            raise ValueError("it is still running")
+        if row["status"] == "completed":
+            raise ValueError("it already completed")
+        conn.execute(
+            "UPDATE agent_runs SET status = 'running', server_id = ?, updated_at = ?,"
+            " finished_at = NULL WHERE id = ?",
+            (server_id(), now, run_id),
+        )
+        return _run_with_tasks(conn, row)
+
+
+def _run_with_tasks(conn: sqlite3.Connection, row: sqlite3.Row) -> dict:
+    tasks = conn.execute(
+        "SELECT * FROM agent_tasks WHERE run_id = ? ORDER BY position", (row["id"],)
+    ).fetchall()
+    return {**run_from_row(row), "tasks": [task_from_row(task) for task in tasks]}
+
+
+def get_run(run_id: str) -> Optional[dict]:
+    recover_once()
+    with connect() as conn:
+        row = conn.execute("SELECT * FROM agent_runs WHERE id = ?", (run_id,)).fetchone()
+        return None if row is None else _run_with_tasks(conn, row)
+
+
+def list_runs(thread_id: Optional[str] = None, limit: int = 50) -> list[dict]:
+    """Newest first, without their tasks and reports."""
+    recover_once()
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM agent_runs WHERE (? IS NULL OR thread_id = ?)"
+            " ORDER BY created_at DESC, rowid DESC LIMIT ?",
+            (thread_id, thread_id, max(1, min(limit, MAX_RUNS))),
+        ).fetchall()
+        return [{k: v for k, v in run_from_row(row).items() if k != "report"} for row in rows]
+
+
+# --- traces --------------------------------------------------------------------------------------
+
+
+def trace_from_row(row: sqlite3.Row) -> dict:
+    return {
+        "id": row["id"],
+        "kind": row["kind"],
+        "requestId": row["request_id"],
+        "runId": row["run_id"],
+        "sessionId": row["session_id"],
+        "threadId": row["thread_id"],
+        "projectId": row["project_id"],
+        "model": row["model"],
+        "status": row["status"],
+        "createdAt": row["created_at"],
+        "updatedAt": row["updated_at"],
+        "finishedAt": row["finished_at"],
+    }
+
+
+def open_trace(
+    trace_id: str,
+    scope: Scope,
+    *,
+    kind: str,
+    request_id: Optional[str],
+    run_id: Optional[str],
+    model: Optional[str],
+) -> None:
+    """Create the trace; one that exists (a later tool call of the same turn) is left as it is."""
+    now = now_ms()
+    with connect("BEGIN IMMEDIATE") as conn:
+        added = conn.execute(
+            "INSERT INTO agent_traces (id, kind, request_id, run_id, session_id, thread_id,"
+            " project_id, model, status, server_id, created_at, updated_at)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'running', ?, ?, ?) ON CONFLICT(id) DO NOTHING",
+            (
+                trace_id,
+                kind,
+                request_id,
+                run_id,
+                scope.session_id,
+                scope.thread_id,
+                scope.project_id,
+                clip(model, 300),
+                server_id(),
+                now,
+                now,
+            ),
+        ).rowcount
+        if added:
+            conn.execute(
+                "DELETE FROM agent_traces WHERE id NOT IN ("
+                " SELECT id FROM agent_traces ORDER BY created_at DESC, rowid DESC LIMIT ?)",
+                (MAX_TRACES,),
+            )
+
+
+def add_trace_event(trace_id: str, event: dict) -> None:
+    """Append an event; past MAX_TRACE_EVENTS only the closing ones are kept."""
+    now = now_ms()
+    with connect("BEGIN IMMEDIATE") as conn:
+        (last,) = conn.execute(
+            "SELECT COALESCE(MAX(seq), 0) FROM agent_trace_events WHERE trace_id = ?", (trace_id,)
+        ).fetchone()
+        if last >= MAX_TRACE_EVENTS and not event.get("closing"):
+            return
+        conn.execute(
+            "INSERT INTO agent_trace_events (trace_id, seq, at, kind, name, agent, task_id, status,"
+            " duration_ms, data_json) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?"
+            " WHERE EXISTS (SELECT 1 FROM agent_traces WHERE id = ?)",
+            (
+                trace_id,
+                last + 1,
+                now,
+                event["kind"],
+                event.get("name"),
+                event.get("agent"),
+                event.get("task_id"),
+                event.get("status"),
+                event.get("duration_ms"),
+                json.dumps(event.get("data") or {}, ensure_ascii = False),
+                trace_id,
+            ),
+        )
+        conn.execute("UPDATE agent_traces SET updated_at = ? WHERE id = ?", (now, trace_id))
+
+
+def close_trace(trace_id: str, status: str) -> None:
+    now = now_ms()
+    with connect() as conn:
+        conn.execute(
+            "UPDATE agent_traces SET status = ?, server_id = NULL, updated_at = ?, finished_at = ?"
+            " WHERE id = ?",
+            (status, now, now, trace_id),
+        )
+
+
+# A chat turn's trace ends with its generation, which has a record of its own.
+_TRACE_SELECT = """
+    SELECT t.*, (SELECT g.status FROM chat_generation_runs g
+                 WHERE g.user_message_id = t.request_id AND t.kind = 'chat'
+                 ORDER BY g.created_at DESC LIMIT 1) AS turn_status
+    FROM agent_traces t
+"""
+
+
+def _trace_with_turn(row: sqlite3.Row) -> dict:
+    trace = trace_from_row(row)
+    if trace["kind"] == "chat" and row["turn_status"]:
+        trace["status"] = row["turn_status"]
+    return trace
+
+
+def list_traces(thread_id: Optional[str] = None, limit: int = 50) -> list[dict]:
+    recover_once()
+    with connect() as conn:
+        rows = conn.execute(
+            f"{_TRACE_SELECT} WHERE (? IS NULL OR t.thread_id = ?)"
+            " ORDER BY t.created_at DESC, t.rowid DESC LIMIT ?",
+            (thread_id, thread_id, max(1, min(limit, MAX_TRACES))),
+        ).fetchall()
+        return [_trace_with_turn(row) for row in rows]
+
+
+def get_trace(trace_id: str) -> Optional[dict]:
+    recover_once()
+    with connect() as conn:
+        row = conn.execute(f"{_TRACE_SELECT} WHERE t.id = ?", (trace_id,)).fetchone()
+        if row is None:
+            return None
+        events = conn.execute(
+            "SELECT * FROM agent_trace_events WHERE trace_id = ? ORDER BY seq", (trace_id,)
+        ).fetchall()
+    return {
+        **_trace_with_turn(row),
+        "events": [
+            {
+                "seq": event["seq"],
+                "at": event["at"],
+                "kind": event["kind"],
+                "name": event["name"],
+                "agent": event["agent"],
+                "taskId": event["task_id"],
+                "status": event["status"],
+                "durationMs": event["duration_ms"],
+                "data": json.loads(event["data_json"]),
+            }
+            for event in events
+        ],
+    }
+
+
 # --- background jobs -----------------------------------------------------------------------------
 
 
@@ -617,7 +1071,7 @@ def _dead_servers(conn: sqlite3.Connection, query: str) -> list[Optional[str]]:
 
 def recover() -> dict[str, int]:
     """Mark what a server that no longer runs left in progress. Never runs or completes anything."""
-    counts = {"tasks": 0, "jobs": 0}
+    counts = {"runs": 0, "tasks": 0, "jobs": 0}
     with connect("BEGIN IMMEDIATE") as conn:
         now = now_ms()
         for dead in _dead_servers(
@@ -629,6 +1083,16 @@ def recover() -> dict[str, int]:
                 " WHERE status = 'in_progress' AND server_id IS ?",
                 (now, INTERRUPTED_TASK, now, dead),
             ).rowcount
+        for table, counted in (("agent_runs", True), ("agent_traces", False)):
+            for dead in _dead_servers(
+                conn, f"SELECT DISTINCT server_id FROM {table} WHERE status = 'running'"
+            ):
+                changed = conn.execute(
+                    f"UPDATE {table} SET status = 'interrupted', server_id = NULL, finished_at = ?,"
+                    " updated_at = ? WHERE status = 'running' AND server_id IS ?",
+                    (now, now, dead),
+                ).rowcount
+                counts["runs"] += changed if counted else 0
         for dead in _dead_servers(
             conn,
             "SELECT DISTINCT server_id FROM agent_jobs WHERE status IN ('queued', 'running')",

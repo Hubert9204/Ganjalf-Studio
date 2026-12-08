@@ -62,6 +62,44 @@ def decide_task(
     return task
 
 
+@router.get("/runs")
+def list_runs(
+    thread_id: Id = None,
+    limit: Annotated[int, Query(ge = 1, le = 100)] = 50,
+    current_subject: str = Depends(get_current_subject),
+) -> dict:
+    """Supervisor plans, newest first."""
+    return {"runs": db.list_runs(thread_id = thread_id, limit = limit)}
+
+
+@router.get("/runs/{run_id}")
+def get_run(run_id: str, current_subject: str = Depends(get_current_subject)) -> dict:
+    """One plan with its tasks, their attempts, the review and the report."""
+    run = db.get_run(run_id)
+    if run is None:
+        raise HTTPException(status_code = 404, detail = "Run not found")
+    return run
+
+
+@router.get("/traces")
+def list_traces(
+    thread_id: Id = None,
+    limit: Annotated[int, Query(ge = 1, le = 200)] = 50,
+    current_subject: str = Depends(get_current_subject),
+) -> dict:
+    """What can be looked at step by step: chat turns that used tools, and plans. Newest first."""
+    return {"traces": db.list_traces(thread_id = thread_id, limit = limit)}
+
+
+@router.get("/traces/{trace_id}")
+def get_trace(trace_id: str, current_subject: str = Depends(get_current_subject)) -> dict:
+    """One trace with all its events in order."""
+    trace = db.get_trace(trace_id)
+    if trace is None:
+        raise HTTPException(status_code = 404, detail = "Trace not found")
+    return trace
+
+
 @router.get("/jobs")
 def list_jobs(
     limit: Annotated[int, Query(ge = 1, le = 200)] = 50,

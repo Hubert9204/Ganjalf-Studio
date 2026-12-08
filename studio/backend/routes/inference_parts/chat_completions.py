@@ -5040,6 +5040,19 @@ def _plugin_agent_tool() -> Optional[dict]:
         return None
 
 
+def _supervisor_tool() -> Optional[dict]:
+    """run_plan beside run_agent, where the window has room for a plan and its reports."""
+    try:
+        from core.plugins import supervisor
+
+        context = int(get_llama_cpp_backend().context_length or 0)
+        floor = int(os.environ.get("GANJALF_SUPERVISOR_MIN_CONTEXT") or supervisor.MIN_CONTEXT)
+        return None if 0 < context < floor else supervisor.tool_definition()
+    except Exception as exc:  # noqa: BLE001 -- run_agent still works
+        logger.debug("Supervisor unavailable: %s", exc)
+        return None
+
+
 def _check_page_offered(tool: dict) -> bool:
     """check_page only where the server has Playwright and Chromium; any other tool passes."""
     if tool.get("function", {}).get("name") != "check_page":
@@ -5566,6 +5579,9 @@ async def produce_openai_chat_completions(
     from core.inference import file_history
 
     file_history.set_turn(payload.thread_id, payload.user_message_id)
+    from core.inference import agent_trace
+
+    agent_trace.note_model(payload.external_model or payload.model)
 
     # ── External provider routing ────────────────────────────────
     # encrypted_api_key is optional: local providers may run without auth.

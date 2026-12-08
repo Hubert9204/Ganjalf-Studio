@@ -941,6 +941,8 @@ def status_for_tool(tool_name: str, arguments: Mapping[str, Any]) -> str:
         return "Stopping job: " + str(arguments.get("id") or "")[:20]
     if tool_name == "run_agent":
         return "Running agent: " + str(arguments.get("agent") or "")[:80]
+    if tool_name == "run_plan":
+        return "Running plan: " + str(arguments.get("goal") or arguments.get("resume") or "")[:80]
     if tool_name in MEDIA_CHAT_TOOLS:
         kind = "image" if tool_name == "generate_image" else "video"
         return f"Generating {kind}: " + str(arguments.get("prompt") or "")[:60]
@@ -1196,6 +1198,7 @@ _WORKSPACE_TOOLS = _SANDBOX_TOOLS | {
     "view_image",
     "check_page",
     "run_agent",
+    "run_plan",
     "read_file",
     "grep",
     "glob",

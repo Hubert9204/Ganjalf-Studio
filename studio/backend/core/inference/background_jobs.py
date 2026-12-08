@@ -523,6 +523,12 @@ def stop_all(wait: float = 0.0) -> int:
     return len(jobs)
 
 
+def server_stopping() -> bool:
+    """The job on this thread is being ended by the server's shutdown, not by the user."""
+    job = _running_job.get()
+    return job is not None and job.server_stopping
+
+
 def forget_all_for_tests() -> None:
     """The memory a restarted server starts with."""
     global _last_number

@@ -6970,7 +6970,10 @@ def _browser_opens_workspace_file(name: str, arguments: dict) -> bool:
 
 
 def _read_only_sub_agent(name: str, arguments: dict) -> bool:
-    """run_agent with a read-only built-in agent (explore) only reads the working directory."""
+    """run_agent or run_plan with a read-only built-in agent (explore) only reads the working directory."""
+    if name == "run_plan":
+        from core.plugins.supervisor import needs_approval
+        return not needs_approval(arguments)
     if name != "run_agent":
         return False
     from core.plugins.agents import BUILT_IN_AGENTS
@@ -15975,6 +15978,19 @@ def _execute_tool_unhooked(
                 ),
                 name,
             )
+    if name == "run_plan":
+        from core.plugins.supervisor import run_plan
+        with _session_in_flight(session_id):
+            return _fit_result_to_room(
+                run_plan(
+                    arguments,
+                    session_id = session_id,
+                    cancel_event = cancel_event,
+                    disable_sandbox = disable_sandbox,
+                    website_policy = website_policy,
+                ),
+                name,
+            )
     if name == "check_page":
         from .page_check import check_page
         with _session_in_flight(session_id):
@@ -16018,8 +16034,28 @@ def _execute_tool_unhooked(
 
 @functools.wraps(_execute_tool_unhooked)
 def execute_tool(name: str, arguments: dict, *args, **kwargs) -> str:
-    """Runs a tool by name (``_execute_tool_unhooked``), between the PreToolUse and PostToolUse
-    hooks of plugins whose hooks the user switched on (core/plugins/hooks.py)."""
+    """Runs a tool by name between the plugins' hooks, and adds the call to the turn's trace
+    (core/inference/agent_trace.py). Every tool loop and sub-agent comes through here."""
+    from . import agent_trace
+
+    span = agent_trace.current(kwargs.get("session_id"), kwargs.get("thread_id"))
+    if span.trace_id is None:
+        return _execute_tool_hooked(name, arguments, *args, **kwargs)
+    started = time.monotonic()
+    try:
+        result = _execute_tool_hooked(name, arguments, *args, **kwargs)
+    except BaseException as exc:
+        agent_trace.tool_call(
+            span, name, arguments, f"Error: {type(exc).__name__}: {exc}", time.monotonic() - started
+        )
+        raise
+    agent_trace.tool_call(span, name, arguments, result, time.monotonic() - started)
+    return result
+
+
+def _execute_tool_hooked(name: str, arguments: dict, *args, **kwargs) -> str:
+    """``_execute_tool_unhooked`` between the PreToolUse and PostToolUse hooks of plugins whose
+    hooks the user switched on (core/plugins/hooks.py)."""
     from core.plugins import hooks as plugin_hooks
 
     try:

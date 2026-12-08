@@ -1,0 +1,432 @@
+"""Ganjalf: run_plan, the supervisor over the sub-agents (core/plugins/supervisor.py)."""
+
+from __future__ import annotations
+
+import json
+import threading
+import time
+
+import pytest
+
+from core.inference import background_jobs, tools
+from core.plugins import agents, supervisor
+from core.plugins.supervisor import Node, Supervisor
+from storage import agent_work_db as db
+from utils.account_context import AccountContext, run_as
+
+SERVER = ("http://127.0.0.1:1", None)
+
+
+@pytest.fixture(autouse = True)
+def _quick(monkeypatch, tmp_path):
+    monkeypatch.setattr(supervisor, "RETRY_WAIT_S", 0.0)
+    monkeypatch.setattr(tools, "_get_workdir", lambda *_a, **_k: str(tmp_path))
+    db.forget_server_for_tests()
+    yield
+    db.forget_server_for_tests()
+
+
+def task(
+    key,
+    depends_on = (),
+    agent = "explore",
+    files = (),
+):
+    return {
+        "id": key,
+        "agent": agent,
+        "task": f"do {key}",
+        "depends_on": list(depends_on),
+        "files": list(files),
+    }
+
+
+def plan(*tasks):
+    nodes = supervisor.parse_tasks(list(tasks), [dict(a) for a in agents.BUILT_IN_AGENTS])
+    assert not isinstance(nodes, str), nodes
+    return nodes
+
+
+class FakeAgents:
+    """run_agent with scripted endings; records who ran when and with what prompt."""
+
+    def __init__(
+        self,
+        endings = None,
+        seconds = 0.0,
+    ):
+        self.endings = endings or {}
+        self.seconds = seconds
+        self.calls: list[tuple[str, str, str]] = []
+        self.live = 0
+        self.most = 0
+        self.together: list[set] = []
+        self._now: set = set()
+        self._lock = threading.Lock()
+
+    def __call__(
+        self,
+        arguments,
+        *,
+        session_id,
+        cancel_event = None,
+        record = None,
+        **_kwargs,
+    ):
+        prompt = arguments["task"]
+        key = prompt.split("\n", 1)[0].removeprefix("do ").strip()
+        with self._lock:
+            self.calls.append((key, arguments["agent"], prompt))
+            self._now.add(key)
+            self.most = max(self.most, len(self._now))
+            self.together.append(set(self._now))
+            number = sum(call[0] == key for call in self.calls)
+        cancel_event.wait(self.seconds)
+        with self._lock:
+            self._now.discard(key)
+        if cancel_event.is_set():
+            record.status = "cancelled"
+            return agents.CANCELLED
+        ending = self.endings.get(key, "done")
+        if isinstance(ending, list):
+            ending = ending[min(number, len(ending)) - 1]
+        if isinstance(ending, Exception):
+            raise ending
+        if ending == "done":
+            record.status, record.report = "completed", f"found {key}\nRESULT: done"
+        elif ending.startswith("incomplete"):
+            record.status, record.report = "completed", f"half of {key}\nRESULT: {ending}"
+        else:
+            record.status, record.detail = ending.split(":", 1)
+            return f"Agent x {record.detail}"
+        return f"Agent x finished.\n\nIts report:\n{record.report}"
+
+    def keys(self):
+        return [call[0] for call in self.calls]
+
+
+def run(nodes, fake, **kwargs):
+    sup = Supervisor("the goal", nodes, session_id = "s", run_one = fake, **kwargs)
+    sup.run_tasks()
+    return sup
+
+
+def states(sup):
+    return {node.key: node.status for node in sup.nodes}
+
+
+# --- the plan ------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "tasks,problem",
+    [
+        ([], "must be a list"),
+        ("not json", "must be a list"),
+        ([task("a"), task("a")], "two tasks have the id 'a'"),
+        ([task("a", ["zz"])], "'zz', which is not in the plan"),
+        ([task("a", ["b"]), task("b", ["a"]), task("c")], "in a circle: a, b"),
+        ([task("a", ["a"])], "in a circle: a"),
+        ([{"id": "a", "agent": "explore"}], "no 'task' text"),
+        ([task("a", agent = "nobody")], "no agent 'nobody'"),
+        ([task(str(i)) for i in range(13)], "at most 12 tasks"),
+    ],
+)
+def test_a_plan_that_cannot_run_is_refused_with_the_reason(tasks, problem):
+    out = supervisor.parse_tasks(tasks, [dict(a) for a in agents.BUILT_IN_AGENTS])
+    assert isinstance(out, str) and out.startswith("Error") and problem in out
+
+
+def test_the_order_respects_dependencies_however_they_are_listed():
+    nodes = plan(task("c", ["b"]), task("b", ["a"]), task("a"))
+    assert [node.key for node in nodes] == ["a", "b", "c"]
+
+
+# --- running -------------------------------------------------------------------------------------
+
+
+def test_reports_reach_the_tasks_that_build_on_them():
+    fake = FakeAgents()
+    sup = run(plan(task("a"), task("b"), task("c", ["a", "b"])), fake)
+    assert sup.finished and fake.keys()[-1] == "c"
+    prompt = fake.calls[-1][2]
+    assert "found a" in prompt and "found b" in prompt and "the goal" in prompt
+    assert "Reports of the tasks" not in fake.calls[0][2]
+    assert "3/3 tasks completed" in sup.report()
+
+
+def test_independent_reads_run_together_up_to_the_slots():
+    fake = FakeAgents(seconds = 0.15)
+    run(plan(*[task(k) for k in "abcd"]), fake, parallel = 2)
+    assert fake.most == 2
+    fake = FakeAgents(seconds = 0.02)
+    run(plan(*[task(k) for k in "abc"]), fake, parallel = 1)
+    assert fake.most == 1
+
+
+def test_agents_that_write_take_turns_unless_their_files_are_apart():
+    writer = "general-purpose"
+    fake = FakeAgents(seconds = 0.05)
+    run(plan(task("a", agent = writer), task("b", agent = writer), task("r")), fake, parallel = 4)
+    assert not any({"a", "b"} <= group for group in fake.together)
+    assert any("r" in group and len(group) == 2 for group in fake.together)
+    fake = FakeAgents(seconds = 0.15)
+    run(
+        plan(
+            task("a", agent = writer, files = ["src/a.py"]),
+            task("b", agent = writer, files = ["./src/b.py"]),
+        ),
+        fake,
+        parallel = 4,
+    )
+    assert fake.most == 2
+    fake = FakeAgents(seconds = 0.05)
+    run(
+        plan(task("a", agent = writer, files = ["src"]), task("b", agent = writer, files = ["src/b.py"])),
+        fake,
+        parallel = 4,
+    )
+    assert fake.most == 1
+
+
+def test_a_failed_task_is_tried_again_with_what_went_wrong():
+    fake = FakeAgents({"a": ["incomplete - the test still fails", "done"]})
+    sup = run(plan(task("a"), task("b", ["a"])), fake)
+    assert sup.finished and fake.keys() == ["a", "a", "b"]
+    assert "the test still fails" in fake.calls[1][2]
+    node = sup.by_key["a"]
+    assert node.attempts == 2 and [h["status"] for h in node.history] == ["incomplete", "completed"]
+
+
+def test_attempts_are_limited_and_dependents_are_not_started():
+    fake = FakeAgents({"a": ["error:one", "error:two", "error:three", "done"]})
+    sup = run(plan(task("a"), task("b", ["a"]), task("c", ["b"]), task("d")), fake, attempts = 3)
+    assert states(sup) == {"a": "blocked", "b": "blocked", "c": "blocked", "d": "completed"}
+    assert fake.keys().count("a") == 3 and "b" not in fake.keys()
+    assert "depends on a" in sup.by_key["b"].error and "depends on b" in sup.by_key["c"].error
+    report = sup.report()
+    assert "1/4 tasks completed" in report and "do not report it as done" in report
+
+
+def test_the_same_failure_twice_ends_the_retries():
+    fake = FakeAgents({"a": "incomplete - cannot find the file"})
+    sup = run(plan(task("a")), fake, attempts = 4)
+    assert fake.keys() == ["a", "a"] and sup.by_key["a"].status == "blocked"
+
+
+def test_an_agent_that_raises_fails_its_task_only():
+    fake = FakeAgents({"a": ValueError("boom")})
+    sup = run(plan(task("a"), task("b")), fake, attempts = 1)
+    assert states(sup) == {"a": "blocked", "b": "completed"}
+    assert "ValueError: boom" in sup.by_key["a"].error
+
+
+def test_a_plugin_agent_hands_over_but_a_reader_never_gains_rights():
+    writer = Node("w", "demo:coder", "do w")
+    reader = Node("r", "demo:looker", "do r", read_only = True)
+    fake = FakeAgents({"w": ["limit:ran out", "done"], "r": ["limit:ran out", "done"]})
+    sup = run([writer, reader], fake)
+    assert sup.finished
+    used = {key: [c[1] for c in fake.calls if c[0] == key] for key in ("w", "r")}
+    assert used == {"w": ["demo:coder", "general-purpose"], "r": ["demo:looker", "demo:looker"]}
+
+
+def test_circling_is_named_as_such():
+    record = agents.AgentRecord(status = "limit", detail = "it reached the 25 rounds limit")
+    same = {"name": "grep", "arguments": "{}", "result": "x", "ok": True}
+    record.calls = [dict(same) for _ in range(8)]
+    finished, problem = supervisor.own_result(record, "")
+    assert not finished and problem.startswith("no progress: 7 repeated calls")
+
+
+def test_stop_ends_the_plan_and_says_what_was_not_done():
+    stop = threading.Event()
+    fake = FakeAgents(seconds = 5)
+    threading.Timer(0.2, stop.set).start()
+    started = time.monotonic()
+    sup = run(plan(task("a"), task("b", ["a"])), fake, cancel_event = stop)
+    assert time.monotonic() - started < 3
+    assert states(sup)["a"] == "cancelled" and not sup.finished and fake.keys() == ["a"]
+    assert states(sup)["b"] in ("blocked", "cancelled")
+    assert "stopped by the user" in sup.report()
+
+
+def test_the_time_limit_ends_the_plan():
+    sup = run(plan(task("a"), task("b", ["a"])), FakeAgents(seconds = 5), seconds = 0.2)
+    assert sup.by_key["a"].status == "blocked" and "time limit" in sup.report()
+
+
+@pytest.mark.parametrize(
+    "slots,background,expected",
+    [(1, False, 1), (1, True, 1), (4, False, 4), (4, True, 3), (16, False, 4)],
+)
+def test_agents_at_once_follow_the_servers_slots(slots, background, expected, monkeypatch):
+    assert supervisor.concurrency(background, slots) == expected
+    monkeypatch.setenv("GANJALF_SUPERVISOR_PARALLEL", "2")
+    assert supervisor.concurrency(background, slots) == min(expected, 2)
+
+
+# --- the tool: planning, storage, resume ---------------------------------------------------------
+
+
+def call(
+    arguments,
+    session = "s",
+    **kwargs,
+):
+    return supervisor.run_plan(arguments, session_id = session, server = SERVER, **kwargs)
+
+
+def test_a_goal_is_split_by_the_model_and_a_bad_first_plan_is_corrected(monkeypatch):
+    prompts = []
+    answers = [
+        {"tasks": [task("a", ["b"]), task("b", ["a"])]},
+        {"tasks": [task("a"), task("b", ["a"])]},
+    ]
+
+    def fake_post(
+        base_url,
+        headers,
+        payload,
+        timeout,
+        cancel_event = None,
+    ):
+        prompts.append(payload["messages"][0]["content"])
+        assert payload["response_format"]["type"] == "json_schema"
+        return {
+            "content": "```json\n" + json.dumps(answers[len(prompts) - 1]) + "\n```",
+            "tool_calls": [],
+        }
+
+    fake = FakeAgents()
+    monkeypatch.setattr(agents, "_post", fake_post)
+    monkeypatch.setattr(agents, "run_agent", fake)
+    report = call({"goal": "map the project"})
+    assert "2/2 tasks completed" in report and fake.keys() == ["a", "b"]
+    assert "in a circle" in prompts[1] and "map the project" in prompts[1]
+
+
+def test_no_usable_plan_is_an_error_and_runs_nothing(monkeypatch):
+    monkeypatch.setattr(
+        agents, "_post", lambda *a, **k: {"content": "I would rather not", "tool_calls": []}
+    )
+    fake = FakeAgents()
+    monkeypatch.setattr(agents, "run_agent", fake)
+    assert "pass the tasks yourself" in call({"goal": "x"}) and not fake.calls
+    assert call({}).startswith("Error: give the 'goal'")
+    assert db.list_runs() == []
+
+
+def test_the_plan_and_its_history_are_stored(monkeypatch):
+    fake = FakeAgents({"a": ["error:server 500", "done"]})
+    monkeypatch.setattr(agents, "run_agent", fake)
+    call({"goal": "g", "tasks": [task("a"), task("b", ["a"])]})
+    (listed,) = db.list_runs()
+    stored = db.get_run(listed["id"])
+    assert stored["status"] == "completed" and "2/2" in stored["report"]
+    first, second = stored["tasks"]
+    assert (first["key"], first["agent"], first["attempts"]) == ("a", "explore", 2)
+    assert [h["error"] for h in first["history"]] == ["server 500", None]
+    assert second["dependsOn"] == [first["id"]] and "found b" in second["result"]
+
+
+def test_after_a_crash_the_plan_is_interrupted_and_only_resume_continues_it(monkeypatch):
+    fake = FakeAgents()
+    monkeypatch.setattr(agents, "run_agent", fake)
+    scope = db.Scope("s")
+    nodes = [
+        {"key": k, "agent": "explore", "content": f"do {k}", "depends_on": d}
+        for k, d in (("a", []), ("b", ["a"]), ("c", ["b"]))
+    ]
+    db.create_run("r1", scope, "the goal", {}, nodes)
+    db.update_run_task("r1", "a", status = "completed", result = "found a before")
+    db.update_run_task("r1", "b", status = "in_progress", attempts = 1)
+    with pytest.raises(ValueError, match = "still running"):
+        db.claim_run("r1", "s")
+    db.forget_server_for_tests()  # the server is gone
+    run_row = db.get_run("r1")
+    assert run_row["status"] == "interrupted"
+    assert [t["status"] for t in run_row["tasks"]] == ["completed", "blocked", "pending"]
+    assert run_row["tasks"][1]["interrupted"] and not fake.calls
+    assert "no plan 'r1'" in call({"resume": "r1"}, session = "another")
+    report = call({"resume": "r1"})
+    assert "3/3 tasks completed" in report and fake.keys() == ["b", "c"]
+    assert "The server stopped during an earlier attempt" in fake.calls[0][2]
+    assert "found a before" in fake.calls[0][2]
+    assert "already completed" in call({"resume": "r1"})
+
+
+def test_a_plan_is_private_to_its_account(monkeypatch):
+    monkeypatch.setattr(agents, "run_agent", FakeAgents({"a": "error:x"}))
+    call({"goal": "g", "tasks": [task("a")]})
+    (listed,) = db.list_runs()
+    alice = AccountContext("acc-alice", "alice")
+    assert run_as(alice, db.get_run, listed["id"]) is None
+    assert run_as(alice, db.list_runs) == []
+    assert run_as(alice, db.claim_run, listed["id"], "s") is None
+
+
+def test_in_the_background_it_is_a_job_with_progress(monkeypatch):
+    monkeypatch.setattr(agents, "run_agent", FakeAgents())
+    reply = call({"goal": "g", "tasks": [task("a")], "run_in_background": True})
+    job = reply.split("job ", 1)[1].split(":", 1)[0].split(" ", 1)[0]
+    out = reply + background_jobs.output({"id": job, "wait_seconds": 5}, "s")
+    assert "[a] explore started" in out and "1/1 tasks completed" in out
+
+
+def test_a_plan_the_shutdown_ends_is_interrupted_and_can_be_resumed(monkeypatch):
+    fake = FakeAgents(seconds = 5)
+    monkeypatch.setattr(agents, "run_agent", fake)
+    monkeypatch.setattr(background_jobs, "START_WAIT_S", 0.3)
+    call({"goal": "g", "tasks": [task("a")], "run_in_background": True})
+    assert background_jobs.stop_all(wait = 5) >= 1
+    (stored,) = db.list_runs()
+    assert stored["status"] == "interrupted"
+    fake.seconds = 0
+    assert "1/1 tasks completed" in call({"resume": stored["id"]})
+
+
+def test_needs_a_model():
+    assert "needs a GGUF model" in supervisor.run_plan(
+        {"goal": "g", "tasks": [task("a")]}, session_id = "s"
+    )
+
+
+# --- offered and approved ------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "arguments,asks",
+    [
+        ({"goal": "g", "tasks": [task("a"), task("b", ["a"])]}, False),
+        ({"goal": "g", "tasks": [task("a"), task("b", agent = "general-purpose")]}, True),
+        ({"goal": "g", "tasks": [task("a", agent = "reviewer")]}, True),
+        ({"goal": "g", "tasks": [task("a", agent = "demo:reader")]}, True),
+        ({"goal": "g"}, True),
+        ({"goal": "g", "tasks": [task("a")], "review": True}, True),
+        ({"resume": "r1"}, True),
+        ("nonsense", True),
+    ],
+)
+def test_only_a_plan_that_just_reads_runs_without_asking(arguments, asks):
+    assert tools.is_high_risk_tool_call("run_plan", arguments) is asks
+    assert tools.is_potentially_unsafe_tool_call("run_plan", arguments) is asks
+
+
+def test_it_can_be_turned_off_and_sub_agents_do_not_get_it(monkeypatch):
+    assert supervisor.tool_definition()["function"]["name"] == "run_plan"
+    assert "run_plan" not in {tool["function"]["name"] for tool in tools.ALL_TOOLS}
+    monkeypatch.setenv("GANJALF_SUPERVISOR", "0")
+    assert supervisor.tool_definition() is None
+
+
+def test_reached_through_execute_tool(monkeypatch):
+    seen = {}
+
+    def fake(arguments, **kwargs):
+        seen.update(kwargs, arguments = arguments)
+        return "plan report"
+
+    monkeypatch.setattr(supervisor, "run_plan", fake)
+    assert tools.execute_tool("run_plan", {"goal": "g"}, session_id = "s") == "plan report"
+    assert seen["session_id"] == "s" and seen["disable_sandbox"] is False

@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import logging
 import time
+from dataclasses import dataclass, field
 from typing import Any, Optional
 
 logger = logging.getLogger(__name__)
@@ -91,6 +92,24 @@ BUILT_IN_AGENTS = (
         "body": (
             "You complete one self-contained task. Plan briefly, work step by step with your tools, "
             "check what you change by running it, and keep the changes to what the task asks."
+        ),
+    },
+    {
+        "id": "reviewer",
+        "name": "reviewer",
+        "builtin": True,
+        "description": (
+            "Reviews a change independently: reads the diff and the code around it, runs the tests "
+            "and reports a verdict with findings. It does not edit files."
+        ),
+        "tools": ["Read", "Grep", "Glob", "Bash"],
+        "body": (
+            "You review work somebody else did, and you did not see them do it. Trust only what you "
+            "read and run yourself. Compare the result with the request; read the changed files and "
+            "their callers; look for bugs, regressions, security problems and missing tests; run the "
+            "tests. Never say a test passed unless you ran it here and it ended without error. Every "
+            "finding names a file and line and the evidence. Report real problems, not taste: if the "
+            "work is right, approve it. Change nothing in the project."
         ),
     },
 )
@@ -236,6 +255,56 @@ def _system_prompt(agent: dict, body: str, workdir: str, tools: list[dict]) -> s
     )
 
 
+@dataclass
+class AgentRecord:
+    """What one run_agent call did, for who needs more than its report: the supervisor decides on
+    it, the reviewer checks claims against it, the benchmark measures it.
+
+    ``status``: completed, limit (the rounds or the time ran out), no_report, error (the model
+    server failed), invalid (no such agent, no model) or cancelled."""
+
+    agent: str = ""
+    model: Optional[str] = None
+    status: str = ""
+    detail: str = ""
+    report: str = ""
+    rounds: int = 0
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    # The largest prompt of one turn: how much of the window the agent filled.
+    context_tokens: int = 0
+    context_length: Optional[int] = None
+    trimmed_results: int = 0
+    seconds: float = 0.0
+    calls: list[dict] = field(default_factory = list)
+
+    def add_usage(self, usage: Any) -> None:
+        if not isinstance(usage, dict):
+            return
+        prompt = usage.get("prompt_tokens")
+        completion = usage.get("completion_tokens")
+        if isinstance(prompt, int):
+            self.prompt_tokens += prompt
+            self.context_tokens = max(self.context_tokens, prompt)
+        if isinstance(completion, int):
+            self.completion_tokens += completion
+
+    @property
+    def failed_calls(self) -> int:
+        return sum(not call["ok"] for call in self.calls)
+
+    @property
+    def repeated_calls(self) -> int:
+        """Calls that got the same answer to the same question as an earlier one."""
+        seen: set[tuple] = set()
+        repeated = 0
+        for call in self.calls:
+            key = (call["name"], call["arguments"], call["result"])
+            repeated += key in seen
+            seen.add(key)
+        return repeated
+
+
 class _Stopped(Exception):
     pass
 
@@ -248,18 +317,21 @@ def _post(
     cancel_event = None,
 ) -> dict:
     """One model turn, streamed so a stop closes the connection (llama-server then ends the
-    generation) instead of waiting for the whole reply. Returns {"content", "tool_calls"}."""
+    generation) instead of waiting for the whole reply. Returns {"content", "tool_calls", "usage"}."""
     import httpx
 
     content: list[str] = []
     reasoning: list[str] = []
     calls: dict[int, dict] = {}
+    usage: Optional[dict] = None
     started = time.monotonic()
     with httpx.Client(
         timeout = httpx.Timeout(timeout, read = 60.0), headers = headers, trust_env = False
     ) as client:
         with client.stream(
-            "POST", f"{base_url}/v1/chat/completions", json = {**payload, "stream": True}
+            "POST",
+            f"{base_url}/v1/chat/completions",
+            json = {**payload, "stream": True, "stream_options": {"include_usage": True}},
         ) as response:
             if response.status_code >= 400:
                 response.read()
@@ -280,6 +352,8 @@ def _post(
                     chunk = json.loads(data)
                 except json.JSONDecodeError:
                     continue
+                if isinstance(chunk.get("usage"), dict):
+                    usage = chunk["usage"]
                 for choice in chunk.get("choices") or []:
                     delta = choice.get("delta") or {}
                     if isinstance(delta.get("content"), str):
@@ -297,6 +371,7 @@ def _post(
     return {
         "content": "".join(content),
         "reasoning": "".join(reasoning),
+        "usage": usage,
         "tool_calls": [
             {
                 "id": slot["id"],
@@ -377,8 +452,66 @@ def run_agent(
     disable_sandbox: bool = False,
     website_policy: Optional[dict] = None,
     server: Optional[tuple[str, Optional[dict]]] = None,
+    record: Optional[AgentRecord] = None,
 ) -> str:
-    """`server`: (base_url, headers) of the model server; the loaded llama.cpp model when None."""
+    """`server`: (base_url, headers) of the model server; the loaded llama.cpp model when None.
+    `record` is filled in with what the agent did."""
+    from core.inference import agent_trace
+
+    record = AgentRecord() if record is None else record
+    wanted = str(arguments.get("agent") or "") if isinstance(arguments, dict) else ""
+    outer = agent_trace.current(session_id)
+    span = agent_trace.Span(outer.trace_id, wanted, outer.task_id)
+    span.add(
+        "agent_start",
+        wanted,
+        task = str((arguments or {}).get("task") or "")[:500] if wanted else None,
+    )
+    started = time.monotonic()
+    with agent_trace.within(span):
+        reply = _run_agent(
+            arguments,
+            session_id = session_id,
+            cancel_event = cancel_event,
+            disable_sandbox = disable_sandbox,
+            website_policy = website_policy,
+            server = server,
+            record = record,
+        )
+    record.seconds = time.monotonic() - started
+    if not record.status:
+        record.status = "cancelled" if reply == CANCELLED else "invalid"
+        record.detail = reply[:500]
+    span.add(
+        "agent_end",
+        wanted,
+        status = record.status,
+        seconds = record.seconds,
+        model = record.model,
+        detail = record.detail or None,
+        rounds = record.rounds,
+        tool_calls = len(record.calls),
+        failed_calls = record.failed_calls,
+        prompt_tokens = record.prompt_tokens or None,
+        completion_tokens = record.completion_tokens or None,
+        context_tokens = record.context_tokens or None,
+    )
+    return reply
+
+
+CANCELLED = "Error: run_agent was cancelled."
+
+
+def _run_agent(
+    arguments: Any,
+    *,
+    session_id: Optional[str],
+    cancel_event,
+    disable_sandbox: bool,
+    website_policy: Optional[dict],
+    server: Optional[tuple[str, Optional[dict]]],
+    record: AgentRecord,
+) -> str:
     from .inspect import PluginError, read_markdown
     from .manager import plugin_dir
 
@@ -389,14 +522,7 @@ def run_agent(
     if not wanted or not task:
         return "Error: give both 'agent' (an id from the list) and 'task'."
     agents = available_agents()
-    agent = next(
-        (
-            item
-            for item in agents
-            if wanted in (item["id"], item["name"], item["id"].replace(":", "-"))
-        ),
-        None,
-    )
+    agent = find_agent(wanted, agents)
     if agent is None:
         return unknown_agent_message(wanted, agents)
     if agent.get("builtin"):
@@ -426,6 +552,7 @@ def run_agent(
         context_tokens = None
     base_url, headers = server
     budget = context_budget_chars(context_tokens)
+    record.agent, record.model, record.context_length = agent["id"], model_name, context_tokens
 
     from core.inference.agent_tools import GLOB_TOOL, GREP_TOOL, READ_FILE_TOOL
     from core.inference.llama_tool_schema import llama_grammar_tools
@@ -444,8 +571,9 @@ def run_agent(
     sampling = agent_sampling(model_name)
     for round_number in range(MAX_ROUNDS):
         if cancel_event is not None and cancel_event.is_set():
-            return "Error: run_agent was cancelled."
-        trim_history(messages, budget)
+            return CANCELLED
+        record.trimmed_results += trim_history(messages, budget)
+        record.rounds = round_number + 1
         payload: dict = {
             "model": "ganjalf",
             "messages": messages,
@@ -458,10 +586,11 @@ def run_agent(
             try:
                 content = _ask_for_report(base_url, headers, payload, messages, {}, cancel_event)
             except _Stopped:
-                return "Error: run_agent was cancelled."
+                return CANCELLED
             if not content:
                 content = _last_results(messages)
             limit = f"{MAX_SECONDS // 60} minutes" if out_of_time else f"{MAX_ROUNDS} rounds"
+            _ended(record, "limit", f"it reached the {limit} limit", content)
             return _report(agent, steps, content, None, limit = limit)
         if tools:
             payload["tools"] = llama_grammar_tools(tools)
@@ -471,9 +600,11 @@ def run_agent(
         try:
             reply = _post(base_url, headers, payload, timeout = 600, cancel_event = cancel_event)
         except _Stopped:
-            return "Error: run_agent was cancelled."
+            return CANCELLED
         except Exception as exc:
+            _ended(record, "error", f"the model call failed: {exc}", "")
             return _report(agent, steps, "", f"the model call failed: {exc}")
+        record.add_usage(reply.get("usage"))
         calls = [call for call in reply["tool_calls"] if call["function"]["name"]]
         content = reply["content"]
         if not calls:
@@ -483,7 +614,8 @@ def run_agent(
                         base_url, headers, payload, messages, reply, cancel_event
                     )
                 except _Stopped:
-                    return "Error: run_agent was cancelled."
+                    return CANCELLED
+            _ended(record, "completed" if content.strip() else "no_report", "", content)
             return _report(agent, steps, content, None)
         messages.append({"role": "assistant", "content": content, "tool_calls": calls})
         for index, call in enumerate(calls):
@@ -495,6 +627,7 @@ def run_agent(
             except json.JSONDecodeError:
                 call_args = None
             allowed = {tool["function"]["name"] for tool in tools}
+            call_started = time.monotonic()
             if name not in allowed:
                 result = f"Error: {name or 'that tool'} is not one of your tools ({', '.join(sorted(allowed))})."
             elif not isinstance(call_args, dict):
@@ -509,8 +642,9 @@ def run_agent(
                     website_policy = website_policy,
                 )
             steps.append(name)
+            _record_call(record, name, raw, result, time.monotonic() - call_started)
             if cancel_event is not None and cancel_event.is_set():
-                return "Error: run_agent was cancelled."
+                return CANCELLED
             text = _clip_result(_strip_images(result))
             messages.append(
                 {
@@ -522,7 +656,39 @@ def run_agent(
         left = MAX_ROUNDS - round_number - 2  # rounds that may still call tools
         if 0 <= left <= WRAP_UP_ROUNDS - 1 and messages[-1].get("role") == "tool":
             messages[-1] = {**messages[-1], "content": messages[-1]["content"] + wrap_up_note(left)}
+    _ended(record, "limit", f"it reached the {MAX_ROUNDS} rounds limit", "")
     return _report(agent, steps, _last_results(messages), None, limit = f"{MAX_ROUNDS} rounds")
+
+
+def find_agent(wanted: str, agents: list[dict]) -> Optional[dict]:
+    return next(
+        (
+            item
+            for item in agents
+            if wanted in (item["id"], item["name"], item["id"].replace(":", "-"))
+        ),
+        None,
+    )
+
+
+def _ended(record: AgentRecord, status: str, detail: str, report: str) -> None:
+    record.status, record.detail, record.report = status, detail, (report or "").strip()
+
+
+def _record_call(record: AgentRecord, name: str, raw: Any, result: Any, seconds: float) -> None:
+    from core.inference.tool_loop_controller import is_tool_error
+    text = result if isinstance(result, str) else str(result)
+    record.calls.append(
+        {
+            "name": name,
+            "arguments": raw if isinstance(raw, str) else json.dumps(raw, default = str),
+            "result": text[:2000],
+            # A check's verdict is at the end of its output.
+            "result_tail": text[-2000:],
+            "ok": not is_tool_error(text),
+            "seconds": round(seconds, 3),
+        }
+    )
 
 
 def wrap_up_note(left: int) -> str:
