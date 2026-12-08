@@ -65,7 +65,14 @@ async function request<T>(path: string, method = "GET", body?: unknown): Promise
 
 const enc = encodeURIComponent;
 
-export const getDevices = () => request<DeviceOverview>("");
+export async function getDevices(): Promise<DeviceOverview> {
+  const { devices, projects } = await request<Partial<DeviceOverview>>("");
+  // This is read on every project page: an answer of another kind must not take the page down.
+  return {
+    devices: Array.isArray(devices) ? devices : [],
+    projects: Array.isArray(projects) ? projects : [],
+  };
+}
 
 export const startPairing = () => request<Pairing>("/pairing", "POST");
 

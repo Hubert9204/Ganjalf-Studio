@@ -127,3 +127,13 @@ def test_a_reply_under_way_is_listed_whatever_model_writes_it(client):
     (chat,) = client.get("/api/agent-work/running").json()["chats"]
     assert (chat["runId"], chat["threadId"], chat["title"]) == ("live-r1", "live-4", "t")
     assert agent_work_db.thread_of_generation("live-r1") == "live-4"
+
+
+def test_pages_and_devices_that_wait_do_not_fill_the_log():
+    from loggers.handlers import _is_quiet_success as quiet
+
+    assert quiet("GET", "/api/live", 200, False) and not quiet("GET", "/api/live", 500, False)
+    assert quiet("POST", "/api/devices/link/poll", 200, False)
+    assert quiet("POST", "/api/devices/link/result/abc", 200, False)
+    for path, status in (("poll", 401), ("pair", 200), ("pair", 403), ("hello", 200)):
+        assert not quiet("POST", f"/api/devices/link/{path}", status, False)

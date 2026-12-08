@@ -130,7 +130,16 @@ _QUIET_SUCCESS_PATHS = {
     "/api/settings/personalization",
     # Cross-device chat sync reads one revision number every 4s; a changed thread is then fetched and logged.
     "/api/chat/revision",
+    # Ganjalf: every open page holds one of these; what changed is then read, and logged, by its route.
+    "/api/live",
 }
+# Ganjalf: the traffic of a connected device, several a minute. Pairing and connecting still log, and
+# what is done to files is in the device's own log.
+_DEVICE_TRAFFIC = (
+    "/api/devices/link/poll",
+    "/api/devices/link/result/",
+    "/api/devices/link/content/",
+)
 # After its first 2xx, chat list 401s are real failures, not the bootstrap race.
 _AUTH_REFRESH_PATH = "/api/auth/refresh"
 # Exact paths only, so detail and message reads keep their logs; the pre-auth 401 race also fires on these polls.
@@ -171,6 +180,8 @@ def _is_quiet_success(method: str, path: str, status_code: int, pre_auth: bool) 
         if _VERBOSE_ACCESS_LOG:
             return False
         return 200 <= status_code < 300 or (pre_auth and status_code == 401)
+    if method == "POST" and path.startswith(_DEVICE_TRAFFIC):
+        return 200 <= status_code < 300 and not _VERBOSE_ACCESS_LOG
     if method != "GET":
         return False
     if 200 <= status_code < 300 and path in _SELF_READ_PATHS:
