@@ -44,6 +44,22 @@ def seed_agent_run(account) -> dict[str, str]:
     return {"run_id": "run-matrix"}
 
 
+@seeder("agent-run-interrupted")
+def seed_interrupted_run(account) -> dict[str, str]:
+    """A plan a stopped server left behind, which only its owner may give up."""
+    from storage import agent_work_db as db
+    from utils.account_context import run_as
+
+    def seed() -> None:
+        db.create_run("run-matrix-cut", db.Scope("agent-run-matrix"), GOAL, {}, [])
+        with db.connect() as conn:
+            conn.execute("UPDATE agent_runs SET server_id = 'gone' WHERE id = 'run-matrix-cut'")
+        db.recover()
+
+    run_as(account, seed)
+    return {"run_id": "run-matrix-cut"}
+
+
 @seeder("agent-trace")
 def seed_agent_trace(account) -> dict[str, str]:
     from storage import agent_work_db as db
@@ -66,6 +82,9 @@ def seed_agent_trace(account) -> dict[str, str]:
 
 FACTORIES = {
     "routes.agent_work:GET:/runs/{run_id}": Factory("agent-run", fragment = GOAL, absent = GOAL),
+    "routes.agent_work:POST:/runs/{run_id}/close": Factory(
+        "agent-run-interrupted", fragment = '"status":"cancelled"', absent = GOAL
+    ),
     "routes.agent_work:GET:/traces/{trace_id}": Factory(
         "agent-trace", fragment = EVENT, absent = EVENT
     ),
