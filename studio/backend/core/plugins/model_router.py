@@ -33,6 +33,8 @@ class Choice:
     slot: Any  # an ExtraSlot, or None for the primary model
     model: Optional[str]
     reason: str
+    # Why the user's choice does not work in the role now: not_loaded, no_tools, small_context.
+    problem: Optional[str] = None
 
 
 def model_id(llama: Any) -> Optional[str]:
@@ -80,13 +82,22 @@ def _backend() -> Any:
         return None
 
 
-def unfit(model: dict, role: str) -> str:
-    """Why the model cannot take the role; "" when it can."""
+def unfit_code(model: dict, role: str) -> Optional[str]:
+    """Why the model cannot take the role; None when it can."""
     if role not in _NO_TOOLS and not model["supportsTools"]:
-        return "it cannot call tools"
+        return "no_tools"
     if 0 < int(model["contextLength"] or 0) < MIN_CONTEXT:
-        return f"its context ({model['contextLength']} tokens) is too small"
-    return ""
+        return "small_context"
+    return None
+
+
+def unfit(model: dict, role: str) -> str:
+    """unfit_code in words; "" when it can."""
+    return {
+        None: "",
+        "no_tools": "it cannot call tools",
+        "small_context": f"its context ({model['contextLength']} tokens) is too small",
+    }[unfit_code(model, role)]
 
 
 def get_roles() -> dict[str, Optional[str]]:
@@ -129,8 +140,16 @@ def choose(role: str) -> Choice:
             problem = unfit(model, role)
             if not problem:
                 return Choice(role, model["slot"], model["id"], "chosen for this role")
-            return Choice(role, current, own, f"{wanted} was chosen, but {problem}")
-    return Choice(role, current, own, f"{wanted} was chosen, but it is not loaded")
+            return Choice(
+                role,
+                current,
+                own,
+                f"{wanted} was chosen, but {problem}",
+                problem = unfit_code(model, role),
+            )
+    return Choice(
+        role, current, own, f"{wanted} was chosen, but it is not loaded", problem = "not_loaded"
+    )
 
 
 @contextmanager

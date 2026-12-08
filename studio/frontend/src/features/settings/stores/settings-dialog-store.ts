@@ -41,6 +41,7 @@ export type SettingsScrollTarget =
   | "appearance-profile-menu"
   | "chat-composer"
   | "chat-memory"
+  | "chat-model-roles"
   | "browser-html-network"
   | "general-hub"
   | "general-rag-embedding"
@@ -174,6 +175,7 @@ function loadInitialTab(): SettingsTab {
 const SCROLL_TARGET_TAB: Record<SettingsScrollTarget, SettingsTab> = {
   "chat-composer": "chat",
   "chat-memory": "chat",
+  "chat-model-roles": "chat",
   "about-updates": "about",
   "agents-mcp": "agents",
   "api-keys-audio-api": "api-keys",

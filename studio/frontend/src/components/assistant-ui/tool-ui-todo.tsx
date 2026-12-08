@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Ganjalf: the agent's task list (todo_write), shown as a checklist like Claude Code's.
-import { type ToolCallMessagePartComponent } from "@assistant-ui/react";
+import { type ToolCallMessagePartComponent, useAuiState } from "@assistant-ui/react";
 import {
   Alert02Icon,
   CancelCircleIcon,
   CheckmarkCircle02Icon,
   CircleIcon,
   Loading03Icon,
+  PauseCircleIcon,
   TaskDone01Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -32,6 +33,8 @@ function TaskListIcon(props: { className?: string }) {
 export const TodoToolUI: ToolCallMessagePartComponent<{ todos?: unknown }> = ({ args, status }) => {
   const t = useT();
   const items = todoItems(args?.todos);
+  // Only a reply still being written works on a step; a list from before shows where it was left.
+  const working = useAuiState(({ message }) => message.status?.type === "running");
   if (items.length === 0) return null;
   // Open by default: the plan is the point of the card.
   return (
@@ -52,12 +55,12 @@ export const TodoToolUI: ToolCallMessagePartComponent<{ todos?: unknown }> = ({ 
             return (
               <li key={`${index}-${item.content}`} className="flex items-start gap-2">
                 <HugeiconsIcon
-                  icon={STATUS_ICONS[item.status] ?? CircleIcon}
+                  icon={active && !working ? PauseCircleIcon : (STATUS_ICONS[item.status] ?? CircleIcon)}
                   strokeWidth={1.75}
                   className={
                     done
                       ? "mt-0.5 size-4 shrink-0 text-primary"
-                      : active
+                      : active && working
                         ? "mt-0.5 size-4 shrink-0 animate-spin text-foreground"
                         : "mt-0.5 size-4 shrink-0 text-muted-foreground"
                   }

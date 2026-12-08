@@ -142,6 +142,7 @@ import {
   ApiIcon,
   Clock01Icon,
   AiTranslateIcon,
+  CheckListIcon,
 } from "@hugeicons/core-free-icons";
 import { Folder02Icon, FolderExportIcon } from "@/lib/folder-icons";
 import { AiSpeechIcon, ChipIcon, FilterHorizontalCircleIcon, MessageCircleIcon, Settings01Icon, TrashIcon, withNoticeDot } from "@/lib/hugeicons-derived";
@@ -328,6 +329,7 @@ import { ShutdownDialog } from "@/components/shutdown-dialog";
 import { useActiveChatMenuStore } from "@/features/chat/stores/active-chat-menu-store";
 import { PinnedPageRow, usePinnedPages } from "@/features/browser/pinned-page-row";
 import type { PinnedPage } from "@/features/browser/pinned-pages-store";
+import { useWorkOverview } from "@/features/agent-work/live";
 import { useUnseenScheduledRuns } from "@/features/scheduled-tasks";
 import { translate, useT, type TranslationKey } from "@/i18n";
 import { Tick02Icon } from "@/lib/tick-icon";
@@ -373,6 +375,7 @@ type NavRowDef = {
 };
 
 const CLOCK_NOTICE_ICON = withNoticeDot(Clock01Icon);
+const WORK_NOTICE_ICON = withNoticeDot(CheckListIcon);
 
 // row kebab with centred dots: Hugeicons draws them half a unit low.
 const MoreVerticalCenteredIcon = MoreVerticalIcon.map(([tag, attrs]) => [
@@ -1299,6 +1302,11 @@ export function AppSidebar() {
   const routeTourId = getTourId(pathname);
   const scheduledNotice =
     useUnseenScheduledRuns((state) => state.page) && pathname !== "/tasks";
+  const workRunning = useWorkOverview((state) => state.running > 0);
+  // Interrupted work waits for a decision, so the dot stays until there is one.
+  const workWaiting = useWorkOverview(
+    (state) => state.interruptedRuns + state.interruptedTasks > 0,
+  );
   const tourAvailable = useTourAvailable(routeTourId);
   const {
     pinned,
@@ -3375,6 +3383,20 @@ export function AppSidebar() {
       },
       onIntent: () => {
         preloadSilently(router.preloadRoute({ to: "/translate" }));
+      },
+    },
+    work: {
+      icon: workWaiting ? WORK_NOTICE_ICON : CheckListIcon,
+      label: t("shell.navigation.work"),
+      active: pathname === "/agent-work",
+      spinner: workRunning,
+      dot: workWaiting,
+      onClick: () => {
+        navigateFromRow({ to: "/agent-work" });
+        closeMobileIfOpen();
+      },
+      onIntent: () => {
+        preloadSilently(router.preloadRoute({ to: "/agent-work" }));
       },
     },
   };

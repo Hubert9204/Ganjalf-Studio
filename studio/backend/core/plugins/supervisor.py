@@ -382,6 +382,7 @@ class Supervisor:
         self.stop_reason = ""
         self.server_stopping = False
         self.records: list[AgentRecord] = []
+        self.reviews: list[dict] = []
 
     # -- what the caller asked for ----------------------------------------------------------------
 
@@ -466,6 +467,7 @@ class Supervisor:
             {
                 "attempt": node.attempts,
                 "agent": agent,
+                "model": record.model,
                 "status": "completed" if finished else _unfinished(record.status),
                 "error": problem or None,
                 "startedAt": int(started * 1000),
@@ -634,6 +636,17 @@ class Supervisor:
             except Exception:  # noqa: BLE001 -- the plan goes on from memory
                 logger.warning("could not store plan task %s", node.key, exc_info = True)
 
+    def store_reviews(self) -> None:
+        """What the reviews are doing, for who follows the plan while it runs."""
+        if not self.stored:
+            return
+        from storage import agent_work_db as db
+
+        try:
+            db.save_run_reviews(self.run_id, self.reviews)
+        except Exception:  # noqa: BLE001 -- the plan goes on from memory
+            logger.warning("could not store the reviews of plan %s", self.run_id, exc_info = True)
+
     @property
     def finished(self) -> bool:
         return all(node.status == "completed" for node in self.nodes)
@@ -761,12 +774,14 @@ def run_plan(
     else:
         agent_kwargs["server"] = server
     background = arguments.get("run_in_background") is True
+    run_id = resume or uuid.uuid4().hex[:10]
 
     def work(cancel, emit: Optional[Callable[[str], None]] = None) -> str:
         return _run(
             goal,
             nodes,
             agents,
+            run_id = run_id,
             resume = resume,
             review = arguments.get("review") is True,
             session_id = session_id,
@@ -786,7 +801,9 @@ def run_plan(
         append(report + "\n")
         return report.splitlines()[0] if report.startswith("Error") else ""
 
-    return background_jobs.start(f"plan: {(goal or 'resume ' + resume)[:80]}", session_id, job)
+    reply = background_jobs.start(f"plan: {(goal or 'resume ' + resume)[:80]}", session_id, job)
+    # The chat's card follows the plan by this id.
+    return reply if reply.startswith("Error") else f"{reply}\nPlan id: {run_id}"
 
 
 def _run(
@@ -794,6 +811,7 @@ def _run(
     nodes: list[Node],
     agents: list[dict],
     *,
+    run_id: str,
     resume: str,
     review: bool,
     session_id: Optional[str],
@@ -808,7 +826,7 @@ def _run(
 
     scope = db.scope_for(session_id)
     stored = db.storable(scope)
-    run_id = resume or uuid.uuid4().hex[:10]
+    reviews: list[dict] = []
     if resume:
         try:
             run = db.claim_run(resume, scope.session_id) if stored else None
@@ -818,6 +836,7 @@ def _run(
             return f"Error: no plan {resume!r} in this chat's project."
         goal, nodes = run["goal"], _resumed(run, agents)
         review = review or bool(run["config"].get("review"))
+        reviews = run["reviews"]
     span = agent_trace.start(
         session_id,
         kind = "plan",
@@ -828,6 +847,26 @@ def _run(
     span.add("request", status = "resumed" if resume else "received", goal = goal[:1000])
     supervisor: Optional[Supervisor] = None
     status, verdict, report = "failed", None, None
+    planned = bool(nodes)
+    # A plan whose goal was never split has nothing to show, unless it can be taken up again.
+    keep = planned or bool(resume)
+
+    def config() -> dict:
+        return {"review": review, "files": {n.key: n.files for n in nodes if n.files}}
+
+    def rows() -> list[dict]:
+        return [
+            {"key": n.key, "agent": n.agent, "content": n.task, "depends_on": n.depends_on}
+            for n in nodes
+        ]
+
+    if stored and not resume:
+        # Before the goal is split, so the plan can be followed from its first step.
+        try:
+            db.create_run(run_id, scope, goal, config(), rows())
+        except Exception:  # noqa: BLE001 -- the plan runs without its record
+            logger.warning("could not store plan %s", run_id, exc_info = True)
+            stored = False
     try:
         if not nodes:
             if emit:
@@ -836,7 +875,8 @@ def _run(
             try:
                 made = make_plan(goal, agents, server, cancel_event)
             except agents_module._Stopped:
-                status = "cancelled"
+                status = "interrupted" if _server_stopping() else "cancelled"
+                keep = keep or status == "interrupted"
                 return "Error: run_plan was cancelled."
             except Exception as exc:  # noqa: BLE001 -- the model server failed
                 made = f"Error: the planning call failed: {exc}"
@@ -858,26 +898,12 @@ def _run(
                 for n in nodes
             ],
         )
-        if stored and not resume:
+        if stored and not planned:
             try:
-                db.create_run(
-                    run_id,
-                    scope,
-                    goal,
-                    {"review": review, "files": {n.key: n.files for n in nodes if n.files}},
-                    [
-                        {
-                            "key": n.key,
-                            "agent": n.agent,
-                            "content": n.task,
-                            "depends_on": n.depends_on,
-                        }
-                        for n in nodes
-                    ],
-                )
+                db.set_run_tasks(run_id, scope, config(), rows())
             except Exception:  # noqa: BLE001 -- the plan runs without its record
-                logger.warning("could not store plan %s", run_id, exc_info = True)
-                stored = False
+                logger.warning("could not store the tasks of plan %s", run_id, exc_info = True)
+        keep = True
         supervisor = Supervisor(
             goal,
             nodes,
@@ -890,6 +916,7 @@ def _run(
             span = span,
             stored = stored,
         )
+        supervisor.reviews = reviews
         writes = any(not node.read_only for node in nodes)
         before = None
         if review and writes and not resume:
@@ -916,8 +943,10 @@ def _run(
         return report
     finally:
         # Also when something above raised: a run left "running" could not be resumed.
-        if stored:
-            _finish(run_id, status, report, verdict)
+        if stored and keep:
+            _finish(run_id, status, report, verdict, supervisor.stop_reason if supervisor else "")
+        elif stored:
+            _discard(run_id)
         span.add("end", status = status, closing = True)
         span.close(status)
 
@@ -925,6 +954,21 @@ def _run(
 def _workdir(session_id: Optional[str]) -> str:
     from core.inference.tools import _get_workdir
     return _get_workdir(session_id)
+
+
+# What the plan's record keeps of each review; the last one is also its ``review``, whole.
+_REVIEW_FIELDS = frozenset(
+    {
+        "verdict",
+        "summary",
+        "findings",
+        "missingTests",
+        "unmetRequirements",
+        "tests",
+        "notes",
+        "changed",
+    }
+)
 
 
 def _review(
@@ -945,14 +989,32 @@ def _review(
     }
     result: Optional[dict] = None
     cycles = 0
+    earlier = len(supervisor.reviews)  # a resumed plan's
     for cycle in range(reviewer.max_cycles() + 1):
         if supervisor._check_stop():
             break
-        key = f"review-{cycle + 1}"
+        key = f"review-{earlier + cycle + 1}"
         span = supervisor.span.child(reviewer.AGENT_ID, key)
         supervisor.emit(f"[{key}] independent review\n")
+        entry = {"key": key, "status": "running", "startedAt": int(time.time() * 1000)}
+        supervisor.reviews.append(entry)
+        supervisor.store_reviews()
 
-        def run_one(arguments: dict, record: AgentRecord) -> str:
+        def on_start(
+            changed: dict,
+            entry: dict = entry,
+            span = span,
+            key: str = key,
+        ) -> None:
+            entry["changed"] = changed
+            supervisor.store_reviews()
+            span.add("review_start", key, status = "running", changed = changed)
+
+        def run_one(
+            arguments: dict,
+            record: AgentRecord,
+            entry: dict = entry,
+        ) -> str:
             reply = supervisor.run_one(
                 arguments,
                 session_id = supervisor.session_id,
@@ -961,6 +1023,7 @@ def _review(
                 **agent_kwargs,
             )
             supervisor.records.append(record)
+            entry["model"] = record.model
             return reply
 
         started = time.monotonic()
@@ -983,8 +1046,11 @@ def _review(
                     to_json = lambda prompt, schema: ask_json(
                         prompt, schema, role = "reviewer", server = server, cancel_event = supervisor.stop
                     ),
+                    on_start = on_start,
                 )
             except agents_module._Stopped:
+                entry["status"] = "stopped"
+                supervisor.store_reviews()
                 break
             except Exception as exc:  # noqa: BLE001 -- no verdict, said as such
                 logger.warning("the review failed", exc_info = True)
@@ -993,6 +1059,12 @@ def _review(
                 )
                 result["notes"].append(f"The review failed: {exc}")
         cycles += 1
+        entry.update(
+            {k: v for k, v in result.items() if k in _REVIEW_FIELDS},
+            status = "done",
+            finishedAt = int(time.time() * 1000),
+        )
+        supervisor.store_reviews()
         if verdicts is not None:
             verdicts.append(result["verdict"])
         span.add(
@@ -1011,22 +1083,40 @@ def _review(
             result["notes"].append(
                 "The fix changed nothing the review found, so it was not tried again."
             )
+            supervisor.store_reviews()
             break
         fix = Node(key = f"fix-{cycle + 1}", agent = FALLBACK_AGENT, task = reviewer.fix_task(result))
         supervisor.add_node(fix)
+        entry["fix"] = fix.key
+        supervisor.store_reviews()
         supervisor.run_tasks()
         if fix.status != "completed":
             result["notes"].append(f"The fix did not finish: {fix.error}")
+            supervisor.store_reviews()
             break
     return result, cycles
 
 
-def _finish(run_id: str, status: str, report: Optional[str], review: Optional[dict]) -> None:
+def _finish(
+    run_id: str,
+    status: str,
+    report: Optional[str],
+    review: Optional[dict],
+    stop_reason: str = "",
+) -> None:
     from storage import agent_work_db as db
     try:
-        db.finish_run(run_id, status, report = report, review = review)
+        db.finish_run(run_id, status, report = report, review = review, error = stop_reason or None)
     except Exception:  # noqa: BLE001
         logger.warning("could not store the end of plan %s", run_id, exc_info = True)
+
+
+def _discard(run_id: str) -> None:
+    from storage import agent_work_db as db
+    try:
+        db.discard_run(run_id)
+    except Exception:  # noqa: BLE001
+        logger.warning("could not discard plan %s", run_id, exc_info = True)
 
 
 def _model_name() -> Optional[str]:

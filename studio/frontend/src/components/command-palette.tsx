@@ -46,6 +46,7 @@ import {
   Clock01Icon,
   Download01Icon,
   AiTranslateIcon,
+  CheckListIcon,
 } from "@hugeicons/core-free-icons";
 import { AiSpeechIcon, Settings01Icon } from "@/lib/hugeicons-derived";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -296,6 +297,13 @@ function PaletteContent() {
           >
             <HugeiconsIcon icon={Clock01Icon} strokeWidth={1.75} />
             <span>{t("shell.navigation.tasks")}</span>
+          </PaletteItem>
+          <PaletteItem
+            onSelect={runAndClose(() => void navigate({ to: "/agent-work" }))}
+            keywords={["agent", "plan", "work", "review", "trace", "history"]}
+          >
+            <HugeiconsIcon icon={CheckListIcon} strokeWidth={1.75} />
+            <span>{t("shell.navigation.work")}</span>
           </PaletteItem>
           <PaletteItem
             onSelect={runAndClose(() => void navigate({ to: "/translate" }))}

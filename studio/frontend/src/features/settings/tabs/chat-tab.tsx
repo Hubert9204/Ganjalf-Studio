@@ -84,6 +84,12 @@ const ChatMemorySection = lazy(() =>
   })),
 );
 
+const ModelRolesSection = lazy(() =>
+  import("../components/model-roles-section").then((module) => ({
+    default: module.ModelRolesSection,
+  })),
+);
+
 // Adjustable "+" menu items shown in settings; the list shows them in the user's order. Icons mirror
 // the ones used in the composer + menu itself.
 const PLUS_MENU_ICON_CLASS = "size-[calc(18px*var(--ui-space-scale,1))]";
@@ -854,6 +860,12 @@ export function ChatTab() {
           <Switch checked={searchImages} onCheckedChange={setSearchImages} />
         </SettingsRow>
       </SettingsSection>
+
+      <LazyImportBoundary fallback={null}>
+        <Suspense fallback={null}>
+          <ModelRolesSection />
+        </Suspense>
+      </LazyImportBoundary>
 
       <SettingsSection title={t("settings.chat.groups.display.title")}>
         <SettingsRow

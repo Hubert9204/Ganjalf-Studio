@@ -13,6 +13,19 @@ chat ─► giro degli strumenti ─► tools.execute_tool ───────
 
 Tutto sta nello `studio.db` dell'account (`storage/agent_work_db.py`). Le tabelle si creano da sole al primo avvio. Cancellare una chat o un progetto cancella anche i suoi dati.
 
+## Nell'interfaccia
+
+| Dove | Cosa |
+|---|---|
+| **Lavori** nella barra laterale (`/agent-work`) | piani con linea del tempo, compiti, dipendenze, tentativi e revisioni; esecuzioni; processi in background. La voce gira mentre un piano lavora e ha un punto se c'è del lavoro interrotto |
+| Scheda del piano in chat | lo stesso piano, dal vivo, al posto della chiamata a `run_plan` |
+| Avviso sopra la casella della chat e in cima alla pagina | il lavoro interrotto, con *Verifica e riprendi*, *Era già fatta*, *Abbandona* |
+| Impostazioni → Chat → **Modelli per ruolo** | il modello di ogni ruolo e quale lavora adesso |
+
+Tutto viene dalle rotte `/api/agent-work`: la pagina non calcola risultati suoi. Si aggiorna rileggendo, ogni 2 secondi mentre qualcosa lavora.
+
+*Verifica e riprendi* prepara il messaggio nella chat del lavoro e non lo invia: il lavoro riparte quando lo manda l'utente. Nessun comando salvato viene rieseguito.
+
 ## Attività
 
 Il modello usa `todo_write` come prima, con due stati in più: `blocked` e `cancelled`. Ogni voce ha un id che resta lo stesso anche se il modello la riscrive o la sposta.
@@ -20,7 +33,7 @@ Il modello usa `todo_write` come prima, con due stati in più: `blocked` e `canc
 Dopo un riavvio:
 - la voce in corso diventa `blocked` e "interrotta", mai completata;
 - alla richiesta successiva il modello legge che il lavoro si è interrotto, che deve controllare cosa c'è già e che non deve ripetere alla cieca comandi con effetti esterni;
-- l'utente può decidere dall'API: riprendere, annullare o considerarla fatta.
+- l'utente può decidere, dalla chat o dalla pagina: riprendere, annullare o considerarla fatta. Anche se sceglie di riprendere, l'agente riceve l'istruzione di controllare prima cosa c'è già.
 
 ## Processi in background
 
@@ -34,7 +47,7 @@ Per un lavoro in più parti il modello chiama `run_plan` con un obiettivo. Può 
 - **In parallelo:** non più agenti degli slot di llama-server, e con uno slot si lavora a turno. Gli agenti che possono scrivere vanno uno alla volta, salvo che dichiarino file diversi in `files`.
 - **Nuovi tentativi:** due per compito. Un agente di un plugin che non ce la fa passa l'ultimo tentativo a `general-purpose`. Un compito in sola lettura non passa mai a un agente che può scrivere. Due fallimenti uguali chiudono i tentativi.
 - **Fine:** un resoconto unico, che dice quali compiti non sono stati completati.
-- **Ripresa:** un piano fermato o interrotto riparte con `resume` dai compiti non finiti.
+- **Ripresa:** un piano fermato o interrotto riparte con `resume` dai compiti non finiti. Il piano è salvato da quando comincia a dividere l'obiettivo, quindi si riprende anche se si ferma lì. Se la divisione fallisce non resta niente.
 - **Permessi:** approvare `run_plan` approva il lavoro dei suoi agenti, come per `run_agent`. Solo un piano fatto tutto di `explore` parte senza chiedere.
 
 ## Revisione
@@ -50,6 +63,8 @@ Con `review: true`, a compiti finiti, un agente separato controlla il risultato.
 `pytest | tail` o `pytest || true` non dimostrano niente, perché nascondono il codice di uscita. Se il verdetto non si legge, il lavoro risulta "non revisionato" e il piano non è completato.
 
 Un risultato respinto viene corretto e revisionato di nuovo, al massimo due volte. Se la revisione ritrova gli stessi problemi, ci si ferma prima.
+
+Ogni revisione è salvata nel piano da quando comincia: file controllati, modello, verdetto, problemi, test eseguiti e l'eventuale compito di correzione. Se il server si ferma a metà, risulta fermata e il lavoro non revisionato.
 
 **Attenzione:** un test che falliva già prima del lavoro fa respingere lo stesso il risultato.
 
@@ -89,13 +104,15 @@ Tutte sotto `/api/agent-work`, sui dati dell'account che chiama.
 
 | Rotta | Cosa |
 |---|---|
+| `GET /overview` | piani in corso e quanto lavoro interrotto aspetta una decisione |
 | `GET /tasks` | attività; filtri `thread_id`, `project_id`, `unfinished`, `interrupted` |
 | `POST /tasks/{id}/decide` | `{"decision": "resume" \| "cancel" \| "complete"}` su un'attività interrotta |
 | `GET /jobs`, `GET /jobs/{id}` | processi in background, il secondo con l'output |
-| `GET /runs`, `GET /runs/{id}` | piani, il secondo con compiti, tentativi e revisione |
+| `GET /runs`, `GET /runs/{id}` | piani, il secondo con compiti, tentativi e revisioni |
+| `POST /runs/{id}/close` | abbandona un piano interrotto, che risulta annullato |
 | `GET /traces`, `GET /traces/{id}` | tracce, il secondo con gli eventi |
 | `GET /evals`, `POST /evals` | risultati del benchmark; avvio sul modello caricato (solo il proprietario, dall'app) |
-| `GET /model-roles`, `PUT /model-roles` | modelli per ruolo |
+| `GET /model-roles`, `PUT /model-roles` | modelli per ruolo, quelli caricati e perché uno scelto non lavora |
 
 ## Variabili d'ambiente
 
@@ -113,7 +130,8 @@ Tutte sotto `/api/agent-work`, sui dati dell'account che chiama.
 
 ## Limiti noti
 
-- **Nessuna pagina dedicata nell'interfaccia:** tracce, piani, decisioni sulle attività interrotte e modelli per ruolo si usano dall'API. In chat si vedono la checklist con i nuovi stati e il resoconto di `run_plan`.
+- **Testi in inglese:** resoconti, errori e osservazioni del revisore li scrivono il modello e il motore. L'interfaccia li mostra come sono.
+- **Un piano in corso si ferma dalla chat**, non dalla pagina.
 - **Solo modelli GGUF in llama.cpp** per sotto-agenti e piani, come già per `run_agent`.
 - **Il diff della revisione è contro l'ultimo commit:** comprende modifiche non ancora salvate in git prima del piano. L'elenco dei file cambiati, invece, è solo del piano. Riprendendo un piano con `resume` quell'elenco manca.
 - **Due container sulla stessa cartella dati** non si vedono i processi a vicenda: all'avvio il secondo segna come interrotto il lavoro del primo.

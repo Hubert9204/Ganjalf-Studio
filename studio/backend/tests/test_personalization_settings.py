@@ -203,6 +203,7 @@ FRONTEND_SHIPPED_SIDEBAR_NAV = [
     ("api", False),
     ("tasks", False),
     ("translate", False),
+    ("work", True),
 ]
 
 
@@ -241,6 +242,7 @@ def test_customization_sidebar_nav_preserves_order_and_normalizes():
         ("api", False),
         ("tasks", False),
         ("translate", False),
+        ("work", True),
     ]
 
 
@@ -557,6 +559,7 @@ def test_personalization_route_roundtrip_real_shape(monkeypatch):
                     {"id": "api", "pinned": False},
                     {"id": "tasks", "pinned": False},
                     {"id": "translate", "pinned": False},
+                    {"id": "work", "pinned": True},
                 ],
                 "sidebarNavAuto": [],
             },

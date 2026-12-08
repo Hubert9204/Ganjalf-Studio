@@ -442,3 +442,82 @@ def test_reached_through_execute_tool(monkeypatch):
     monkeypatch.setattr(supervisor, "run_plan", fake)
     assert tools.execute_tool("run_plan", {"goal": "g"}, session_id = "s") == "plan report"
     assert seen["session_id"] == "s" and seen["disable_sandbox"] is False
+
+
+def test_a_goal_being_split_is_already_a_plan_one_can_follow(monkeypatch):
+    seen = []
+
+    def make_plan(*_args, **_kwargs):
+        (run,) = db.list_runs()
+        seen.append((run["status"], run["taskCounts"], db.get_run(run["id"])["tasks"]))
+        return supervisor.parse_tasks([task("a"), task("b", ["a"])], agents.available_agents())
+
+    monkeypatch.setattr(supervisor, "make_plan", make_plan)
+    monkeypatch.setattr(agents, "run_agent", FakeAgents())
+    assert "2/2 tasks completed" in call({"goal": "g"})
+    assert seen == [("running", {}, [])]
+    (listed,) = db.list_runs()
+    assert listed["status"] == "completed" and listed["taskCounts"] == {"completed": 2}
+    first, second = db.get_run(listed["id"])["tasks"]
+    assert second["dependsOn"] == [first["id"]]
+
+
+def test_a_crash_while_the_goal_is_split_leaves_a_plan_that_resume_can_split(monkeypatch):
+    db.create_run("r1", db.Scope("s"), "the goal", {}, [])
+    db.forget_server_for_tests()
+    assert db.overview() == {"running": 0, "interruptedRuns": 1, "interruptedTasks": 0}
+    monkeypatch.setattr(
+        supervisor,
+        "make_plan",
+        lambda goal, known, *_a: supervisor.parse_tasks([task("a")], known),
+    )
+    monkeypatch.setattr(agents, "run_agent", FakeAgents())
+    assert "1/1 tasks completed" in call({"resume": "r1"})
+    assert [t["status"] for t in db.get_run("r1")["tasks"]] == ["completed"]
+
+
+def test_a_background_plan_says_its_id(monkeypatch):
+    monkeypatch.setattr(agents, "run_agent", FakeAgents())
+    reply = call({"goal": "g", "tasks": [task("a")], "run_in_background": True})
+    plan = reply.rsplit("Plan id: ", 1)[1]
+    assert db.get_run(plan)["goal"] == "g"
+
+
+def _interrupted_plan():
+    nodes = [
+        {"key": k, "agent": "explore", "content": f"do {k}", "depends_on": d}
+        for k, d in (("a", []), ("b", ["a"]))
+    ]
+    db.create_run("r1", db.Scope("s"), "the goal", {}, nodes)
+    db.update_run_task("r1", "a", status = "in_progress", attempts = 1)
+    db.forget_server_for_tests()
+
+
+def test_an_interrupted_plan_can_be_given_up(monkeypatch):
+    _interrupted_plan()
+    assert db.overview()["interruptedRuns"] == 1
+    closed = db.close_run("r1")
+    assert closed["status"] == "cancelled"
+    assert [t["status"] for t in closed["tasks"]] == ["cancelled", "cancelled"]
+    assert db.overview() == {"running": 0, "interruptedRuns": 0, "interruptedTasks": 0}
+    with pytest.raises(ValueError, match = "not interrupted"):
+        db.close_run("r1")
+    assert db.close_run("nope") is None
+
+
+def test_a_task_the_user_confirms_is_not_run_again_and_the_next_one_knows(monkeypatch):
+    _interrupted_plan()
+    fake = FakeAgents()
+    monkeypatch.setattr(agents, "run_agent", fake)
+    db.resolve_interrupted("r1-a", "complete")
+    assert "2/2 tasks completed" in call({"resume": "r1"})
+    assert fake.keys() == ["b"] and db.USER_CONFIRMED in fake.calls[0][2]
+
+
+def test_a_resumed_task_is_still_checked_first(monkeypatch):
+    _interrupted_plan()
+    fake = FakeAgents()
+    monkeypatch.setattr(agents, "run_agent", fake)
+    assert db.resolve_interrupted("r1-a", "resume")["status"] == "pending"
+    call({"resume": "r1"})
+    assert "The server stopped during an earlier attempt" in fake.calls[0][2]

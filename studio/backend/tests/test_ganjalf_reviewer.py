@@ -280,6 +280,35 @@ def test_a_rejected_result_is_fixed_and_reviewed_again(project, monkeypatch):
     assert [task["key"] for task in stored["tasks"]] == ["dev", "fix-1"]
 
 
+def test_the_reviews_can_be_followed_while_they_run(project, monkeypatch):
+    seen = []
+
+    def verdict(n):
+        (listed,) = db.list_runs()
+        stored = db.get_run(listed["id"])["reviews"]
+        seen.append((listed["reviewing"], [r["status"] for r in stored], stored[-1]["changed"]))
+        return raw("REJECTED", findings = [finding(line = 6)]) if n == 1 else raw("APPROVED")
+
+    start(monkeypatch, Team(project, [BAD, GOOD], verdict))
+    changed = {"created": [], "modified": ["app.py"], "deleted": []}
+    assert seen == [(True, ["running"], changed), (True, ["done", "running"], changed)]
+    (listed,) = db.list_runs()
+    first, second = db.get_run(listed["id"])["reviews"]
+    assert not listed["reviewing"]
+    assert (first["key"], first["verdict"], first["fix"]) == ("review-1", "REJECTED", "fix-1")
+    assert first["findings"][0]["line"] == 6 and first["finishedAt"] >= first["startedAt"]
+    assert second["verdict"] == "APPROVED_WITH_WARNINGS" and "fix" not in second
+
+
+def test_a_review_the_server_stop_cut_off_is_not_shown_as_running(project):
+    db.create_run("r1", db.Scope("s"), "g", {}, [])
+    db.save_run_reviews("r1", [{"key": "review-1", "status": "running", "startedAt": 1}])
+    assert db.list_runs()[0]["reviewing"]
+    db.forget_server_for_tests()
+    assert [r["status"] for r in db.get_run("r1")["reviews"]] == ["stopped"]
+    assert not db.list_runs()[0]["reviewing"]
+
+
 def test_the_cycle_is_limited(project, monkeypatch):
     monkeypatch.setenv("GANJALF_REVIEW_CYCLES", "2")
     team = Team(

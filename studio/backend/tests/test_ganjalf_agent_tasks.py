@@ -130,6 +130,19 @@ def test_the_user_decides_about_an_interrupted_task(decision, status):
         db.resolve_interrupted(task["id"], "run")
 
 
+def test_a_resumed_step_is_not_taken_up_blindly():
+    write(PLAN)
+    restart()
+    (task,) = db.list_tasks(interrupted = True)
+    db.resolve_interrupted(task["id"], "resume")
+    agent_tools.forget_todos()
+    assert db.list_tasks(interrupted = True) == [] and db.overview()["interruptedTasks"] == 0
+    note = agent_tools.interrupted_note("s")
+    assert "The user wants it resumed" in note and "look at what is already there" in note
+    write([PLAN[0], {**PLAN[1], "status": "in_progress"}, PLAN[2]])
+    assert agent_tools.interrupted_note("s") == ""
+
+
 def test_ids_follow_an_item_through_rewording_reordering_and_removal():
     write(PLAN)
     first = {item["content"]: item["id"] for item in agent_tools.current_todos("s")}

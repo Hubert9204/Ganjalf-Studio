@@ -241,6 +241,39 @@ def test_a_trace_the_server_left_open_is_interrupted(turn):
     assert db.get_trace(span.trace_id)["status"] == "interrupted"
 
 
+def test_the_lists_say_what_the_work_was_about(turn, client):
+    span = agent_trace.current("t1", "t1")
+    span.add("tool", "grep", status = "ok")
+    span.add("tool", "terminal", status = "error")
+    title = studio_db.get_chat_thread("t1")["title"]
+    (trace,) = client.get("/api/agent-work/traces").json()["traces"]
+    assert (trace["threadTitle"], trace["eventCount"], trace["failedTools"]) == (title, 2, 1)
+    db.create_run("r1", db.Scope("t1", "t1"), "the goal", {}, [])
+    (run,) = client.get("/api/agent-work/runs").json()["runs"]
+    assert run["threadTitle"] == title
+    plan = agent_trace.start("t1", kind = "plan", run_id = "r1", thread_id = "t1")
+    assert client.get("/api/agent-work/runs/r1").json()["traceIds"] == [plan.trace_id]
+    assert client.get(f"/api/agent-work/traces/{plan.trace_id}").json()["goal"] == "the goal"
+
+
+def test_giving_an_interrupted_plan_up_over_http(client):
+    db.create_run("r1", db.Scope("s"), "g", {}, [])
+    assert client.get("/api/agent-work/overview").json()["running"] == 1
+    assert client.post("/api/agent-work/runs/r1/close").status_code == 409
+    db.forget_server_for_tests()
+    assert client.get("/api/agent-work/overview").json()["interruptedRuns"] == 1
+    assert client.post("/api/agent-work/runs/r1/close").json()["status"] == "cancelled"
+    assert client.post("/api/agent-work/runs/nope/close").status_code == 404
+
+
+def test_a_database_from_before_the_reviews_gains_their_column(client):
+    with db.connect() as conn:
+        conn.execute("ALTER TABLE agent_runs DROP COLUMN reviews_json")
+        db.ensure_tables(conn)
+    db.create_run("r1", db.Scope("s"), "g", {}, [])
+    assert db.get_run("r1")["reviews"] == []
+
+
 def test_deciding_about_an_interrupted_task_over_http(client):
     agent_tools.todo_write({"todos": [{"content": "Deploy", "status": "in_progress"}]}, "s")
     db.forget_server_for_tests()

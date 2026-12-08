@@ -209,6 +209,7 @@ def ensure_tables(conn: sqlite3.Connection) -> None:
             status TEXT NOT NULL CHECK(status IN ({run_statuses})),
             config_json TEXT NOT NULL DEFAULT '{{}}',
             review_json TEXT,
+            reviews_json TEXT NOT NULL DEFAULT '[]',
             report TEXT,
             error TEXT,
             server_id TEXT,
@@ -218,6 +219,10 @@ def ensure_tables(conn: sqlite3.Connection) -> None:
         )
         """
     )
+    if "reviews_json" not in {
+        row[1] for row in conn.execute("PRAGMA table_info(agent_runs)").fetchall()
+    }:
+        conn.execute("ALTER TABLE agent_runs ADD COLUMN reviews_json TEXT NOT NULL DEFAULT '[]'")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_agent_runs_thread ON agent_runs(thread_id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_agent_runs_project ON agent_runs(project_id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_agent_runs_created ON agent_runs(created_at)")
@@ -543,6 +548,11 @@ def _dependencies(raw: Any, ids: list[str], own: str) -> list[str]:
     return found
 
 
+# The title of a row's chat; NULL for work outside a chat.
+_THREAD_TITLE = "(SELECT c.title FROM chat_threads c WHERE c.id = {}.thread_id) AS thread_title"
+USER_CONFIRMED = "The user confirmed that this was already done when the server stopped."
+
+
 def list_tasks(
     *,
     thread_id: Optional[str] = None,
@@ -551,7 +561,8 @@ def list_tasks(
     interrupted: bool = False,
     limit: int = 200,
 ) -> list[dict]:
-    """The account's current tasks, the most recently touched list first."""
+    """The account's current tasks, the most recently touched list first. ``interrupted``: only what
+    waits for a decision. ``threadTitle`` names the chat."""
     recover_once()
     where, values = ["archived_at IS NULL"], []
     if thread_id:
@@ -563,19 +574,21 @@ def list_tasks(
     if unfinished:
         where.append("status IN ('pending', 'in_progress', 'blocked')")
     if interrupted:
-        where.append("interrupted_at IS NOT NULL")
+        where.append("interrupted_at IS NOT NULL AND status = 'blocked'")
     with connect() as conn:
         rows = conn.execute(
-            f"SELECT * FROM agent_tasks WHERE {' AND '.join(where)}"
+            f"SELECT *, {_THREAD_TITLE.format('agent_tasks')} FROM agent_tasks"
+            f" WHERE {' AND '.join(where)}"
             " ORDER BY MAX(updated_at) OVER (PARTITION BY list_key) DESC, list_key, position LIMIT ?",
             (*values, max(1, min(limit, 1000))),
         ).fetchall()
-        return [task_from_row(row) for row in rows]
+        return [{**task_from_row(row), "threadTitle": row["thread_title"]} for row in rows]
 
 
 def resolve_interrupted(task_id: str, decision: str) -> Optional[dict]:
     """The user's decision on an interrupted task. None when there is no such task; ValueError when
-    it is not waiting for a decision."""
+    it is not waiting for a decision. A resumed one stays marked until an agent takes it up, so the
+    agent is told to check what is already there."""
     status = {"resume": "pending", "cancel": "cancelled", "complete": "completed"}.get(decision)
     if status is None:
         raise ValueError("decision must be resume, cancel or complete")
@@ -585,18 +598,37 @@ def resolve_interrupted(task_id: str, decision: str) -> Optional[dict]:
         row = conn.execute("SELECT * FROM agent_tasks WHERE id = ?", (task_id,)).fetchone()
         if row is None:
             return None
-        if row["interrupted_at"] is None:
-            raise ValueError("this task was not interrupted")
+        if row["interrupted_at"] is None or row["status"] != "blocked":
+            raise ValueError("this task is not interrupted, or was already decided on")
+        pending = status == "pending"
         conn.execute(
-            "UPDATE agent_tasks SET status = ?, interrupted_at = NULL, error = NULL,"
-            " updated_at = ?, finished_at = ? WHERE id = ?",
-            (status, now, None if status == "pending" else now, task_id),
+            "UPDATE agent_tasks SET status = ?, interrupted_at = ?, error = NULL, updated_at = ?,"
+            " finished_at = ?, result = COALESCE(result, ?) WHERE id = ?",
+            (
+                status,
+                row["interrupted_at"] if pending else None,
+                now,
+                None if pending else now,
+                # The tasks of a plan that build on it read its result.
+                USER_CONFIRMED if status == "completed" and row["run_id"] else None,
+                task_id,
+            ),
         )
         row = conn.execute("SELECT * FROM agent_tasks WHERE id = ?", (task_id,)).fetchone()
         return task_from_row(row)
 
 
 # --- supervisor runs -----------------------------------------------------------------------------
+
+
+def _reviews(row: sqlite3.Row) -> list[dict]:
+    """The reviews so far. One that was under way when the plan ended never finished."""
+    reviews = json.loads(row["reviews_json"])
+    if row["status"] != "running":
+        for review in reviews:
+            if review.get("status") == "running":
+                review["status"] = "stopped"
+    return reviews
 
 
 def run_from_row(row: sqlite3.Row) -> dict:
@@ -609,6 +641,7 @@ def run_from_row(row: sqlite3.Row) -> dict:
         "status": row["status"],
         "config": json.loads(row["config_json"]),
         "review": json.loads(row["review_json"]) if row["review_json"] else None,
+        "reviews": _reviews(row),
         "report": row["report"],
         "error": row["error"],
         "createdAt": row["created_at"],
@@ -618,10 +651,10 @@ def run_from_row(row: sqlite3.Row) -> dict:
 
 
 def create_run(run_id: str, scope: Scope, goal: str, config: dict, nodes: list[dict]) -> None:
-    """A plan and its tasks. ``nodes``: key, agent, content and depends_on (keys of the same plan)."""
+    """A plan and its tasks. ``nodes``: key, agent, content and depends_on (keys of the same plan);
+    none while the goal is still being split (set_run_tasks)."""
     recover_once()
     now = now_ms()
-    ids = {node["key"]: f"{run_id}-{node['key']}" for node in nodes}
     with connect("BEGIN IMMEDIATE") as conn:
         conn.execute(
             "INSERT INTO agent_runs (id, session_id, thread_id, project_id, goal, status,"
@@ -639,34 +672,110 @@ def create_run(run_id: str, scope: Scope, goal: str, config: dict, nodes: list[d
                 now,
             ),
         )
-        conn.executemany(
-            "INSERT INTO agent_tasks (id, list_key, run_id, key, agent, session_id, thread_id,"
-            " project_id, position, content, status, depends_on_json, created_at, updated_at)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)",
-            [
-                (
-                    ids[node["key"]],
-                    f"run:{run_id}",
-                    run_id,
-                    node["key"],
-                    node["agent"],
-                    scope.session_id,
-                    scope.thread_id,
-                    scope.project_id,
-                    position,
-                    clip(node["content"]),
-                    json.dumps([ids[key] for key in node["depends_on"]]),
-                    now,
-                    now,
-                )
-                for position, node in enumerate(nodes)
-            ],
-        )
+        _insert_run_tasks(conn, run_id, scope, nodes, now)
         conn.execute(
             "DELETE FROM agent_runs WHERE status != 'running' AND id NOT IN ("
             " SELECT id FROM agent_runs ORDER BY created_at DESC LIMIT ?)",
             (MAX_RUNS,),
         )
+
+
+def set_run_tasks(run_id: str, scope: Scope, config: dict, nodes: list[dict]) -> None:
+    """The tasks of a plan created before its goal was split."""
+    now = now_ms()
+    with connect("BEGIN IMMEDIATE") as conn:
+        conn.execute(
+            "UPDATE agent_runs SET config_json = ?, updated_at = ? WHERE id = ?",
+            (json.dumps(config), now, run_id),
+        )
+        _insert_run_tasks(conn, run_id, scope, nodes, now)
+
+
+def _insert_run_tasks(
+    conn: sqlite3.Connection, run_id: str, scope: Scope, nodes: list[dict], now: int
+) -> None:
+    ids = {node["key"]: f"{run_id}-{node['key']}" for node in nodes}
+    conn.executemany(
+        "INSERT INTO agent_tasks (id, list_key, run_id, key, agent, session_id, thread_id,"
+        " project_id, position, content, status, depends_on_json, created_at, updated_at)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)",
+        [
+            (
+                ids[node["key"]],
+                f"run:{run_id}",
+                run_id,
+                node["key"],
+                node["agent"],
+                scope.session_id,
+                scope.thread_id,
+                scope.project_id,
+                position,
+                clip(node["content"]),
+                json.dumps([ids[key] for key in node["depends_on"]]),
+                now,
+                now,
+            )
+            for position, node in enumerate(nodes)
+        ],
+    )
+
+
+def discard_run(run_id: str) -> None:
+    """Forget a plan that never got any task: nothing was done, and its trace says why."""
+    with connect() as conn:
+        conn.execute(
+            "DELETE FROM agent_runs WHERE id = ?"
+            " AND NOT EXISTS (SELECT 1 FROM agent_tasks WHERE run_id = ?)",
+            (run_id, run_id),
+        )
+
+
+def save_run_reviews(run_id: str, reviews: list[dict]) -> None:
+    """Every review of the plan so far, the one under way included."""
+    from core.inference.agent_trace import redact
+    with connect() as conn:
+        conn.execute(
+            "UPDATE agent_runs SET reviews_json = ?, updated_at = ? WHERE id = ?",
+            (json.dumps(redact(reviews)), now_ms(), run_id),
+        )
+
+
+def close_run(run_id: str) -> Optional[dict]:
+    """The user gives an interrupted plan up: cancelled, and so is the task the restart cut off.
+    None when there is no such plan; ValueError when it is not interrupted."""
+    recover_once()
+    now = now_ms()
+    with connect("BEGIN IMMEDIATE") as conn:
+        row = conn.execute("SELECT * FROM agent_runs WHERE id = ?", (run_id,)).fetchone()
+        if row is None:
+            return None
+        if row["status"] != "interrupted":
+            raise ValueError("this plan is not interrupted")
+        conn.execute(
+            "UPDATE agent_runs SET status = 'cancelled', updated_at = ? WHERE id = ?", (now, run_id)
+        )
+        conn.execute(
+            "UPDATE agent_tasks SET status = 'cancelled', interrupted_at = NULL, updated_at = ?,"
+            " finished_at = ? WHERE run_id = ? AND status IN ('pending', 'blocked')",
+            (now, now, run_id),
+        )
+    return get_run(run_id)
+
+
+def overview() -> dict[str, int]:
+    """What is going on and what waits for the user: plans under way, interrupted plans, and steps
+    of a chat's own task list that a restart cut off."""
+    recover_once()
+    with connect() as conn:
+        running, interrupted = conn.execute(
+            "SELECT COALESCE(SUM(status = 'running'), 0), COALESCE(SUM(status = 'interrupted'), 0)"
+            " FROM agent_runs"
+        ).fetchone()
+        (tasks,) = conn.execute(
+            "SELECT COUNT(*) FROM agent_tasks WHERE interrupted_at IS NOT NULL"
+            " AND status = 'blocked' AND archived_at IS NULL AND run_id IS NULL"
+        ).fetchone()
+    return {"running": running, "interruptedRuns": interrupted, "interruptedTasks": tasks}
 
 
 def update_run_task(run_id: str, key: str, **changes: Any) -> None:
@@ -772,7 +881,19 @@ def _run_with_tasks(conn: sqlite3.Connection, row: sqlite3.Row) -> dict:
     tasks = conn.execute(
         "SELECT * FROM agent_tasks WHERE run_id = ? ORDER BY position", (row["id"],)
     ).fetchall()
-    return {**run_from_row(row), "tasks": [task_from_row(task) for task in tasks]}
+    traces = conn.execute(
+        "SELECT id FROM agent_traces WHERE run_id = ? ORDER BY created_at, rowid", (row["id"],)
+    ).fetchall()
+    title = conn.execute(
+        "SELECT title FROM chat_threads WHERE id = ?", (row["thread_id"],)
+    ).fetchone()
+    return {
+        **run_from_row(row),
+        "tasks": [task_from_row(task) for task in tasks],
+        # One per run and resume.
+        "traceIds": [trace["id"] for trace in traces],
+        "threadTitle": title["title"] if title else None,
+    }
 
 
 def get_run(run_id: str) -> Optional[dict]:
@@ -783,15 +904,32 @@ def get_run(run_id: str) -> Optional[dict]:
 
 
 def list_runs(thread_id: Optional[str] = None, limit: int = 50) -> list[dict]:
-    """Newest first, without their tasks and reports."""
+    """Newest first, without their tasks and reports: ``taskCounts`` has the tasks by status and
+    ``reviewing`` says that a review is under way."""
     recover_once()
     with connect() as conn:
         rows = conn.execute(
-            "SELECT * FROM agent_runs WHERE (? IS NULL OR thread_id = ?)"
-            " ORDER BY created_at DESC, rowid DESC LIMIT ?",
+            f"SELECT *, {_THREAD_TITLE.format('agent_runs')} FROM agent_runs"
+            " WHERE (? IS NULL OR thread_id = ?) ORDER BY created_at DESC, rowid DESC LIMIT ?",
             (thread_id, thread_id, max(1, min(limit, MAX_RUNS))),
         ).fetchall()
-        return [{k: v for k, v in run_from_row(row).items() if k != "report"} for row in rows]
+        counts: dict[str, dict[str, int]] = {row["id"]: {} for row in rows}
+        for run_id, status, count in conn.execute(
+            "SELECT run_id, status, COUNT(*) FROM agent_tasks WHERE run_id IS NOT NULL"
+            " GROUP BY run_id, status"
+        ).fetchall():
+            if run_id in counts:
+                counts[run_id][status] = count
+    listed = []
+    for row in rows:
+        run = run_from_row(row)
+        reviews = run.pop("reviews")
+        run.pop("report")
+        run["taskCounts"] = counts[row["id"]]
+        run["reviewing"] = any(review["status"] == "running" for review in reviews)
+        run["threadTitle"] = row["thread_title"]
+        listed.append(run)
+    return listed
 
 
 # --- traces --------------------------------------------------------------------------------------
@@ -896,7 +1034,12 @@ def close_trace(trace_id: str, status: str) -> None:
 _TRACE_SELECT = """
     SELECT t.*, (SELECT g.status FROM chat_generation_runs g
                  WHERE g.user_message_id = t.request_id AND t.kind = 'chat'
-                 ORDER BY g.created_at DESC LIMIT 1) AS turn_status
+                 ORDER BY g.created_at DESC LIMIT 1) AS turn_status,
+        (SELECT r.goal FROM agent_runs r WHERE r.id = t.run_id) AS goal,
+        (SELECT c.title FROM chat_threads c WHERE c.id = t.thread_id) AS thread_title,
+        (SELECT COUNT(*) FROM agent_trace_events e WHERE e.trace_id = t.id) AS event_count,
+        (SELECT COUNT(*) FROM agent_trace_events e
+         WHERE e.trace_id = t.id AND e.kind = 'tool' AND e.status = 'error') AS failed_tools
     FROM agent_traces t
 """
 
@@ -905,6 +1048,10 @@ def _trace_with_turn(row: sqlite3.Row) -> dict:
     trace = trace_from_row(row)
     if trace["kind"] == "chat" and row["turn_status"]:
         trace["status"] = row["turn_status"]
+    trace["goal"] = row["goal"]
+    trace["threadTitle"] = row["thread_title"]
+    trace["eventCount"] = row["event_count"]
+    trace["failedTools"] = row["failed_tools"]
     return trace
 
 

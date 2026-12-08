@@ -339,10 +339,13 @@ def review(
     run_one: Callable[..., str],
     run_tool: Callable[[str, dict], str],
     to_json: Callable[[str, dict], Optional[dict]],
+    on_start: Optional[Callable[[dict[str, list[str]]], None]] = None,
 ) -> dict:
     """One independent review of the project folder. ``run_one`` runs an agent and fills its record,
-    ``to_json`` is a model call that must answer in a schema."""
+    ``to_json`` is a model call that must answer in a schema, ``on_start`` hears what is reviewed."""
     changed = changed_files(before, snapshot(workdir))
+    if on_start is not None:
+        on_start({key: paths[:MAX_LISTED_FILES] for key, paths in changed.items()})
     record = AgentRecord(agent = AGENT_ID)
     task = review_task(goal, requirements, changed, git_diff(run_tool))
     reply = run_one({"agent": AGENT_ID, "task": task}, record = record)

@@ -155,6 +155,7 @@ export const SETTINGS_SEARCH_INDEX: Record<SettingsTab, TranslationKey[]> = {
     "settings.chat.groups.conversations.title",
     "settings.chat.groups.replies.title",
     "settings.chat.groups.thinkingTools.title",
+    "agentWork.roles.title",
     "settings.chat.library.label",
     "settings.chat.groups.display.title",
     "settings.chat.groups.customization.title",

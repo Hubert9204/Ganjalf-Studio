@@ -51,6 +51,7 @@ import { hydratePins } from "@/lib/pins-mirror";
 import { usePersonalizationSync } from "@/features/profile";
 import { useDeviceSettingsSync } from "@/features/settings/hooks/use-device-settings-sync";
 import { ScheduledTaskRunNotifier } from "@/features/scheduled-tasks/run-notifier";
+import { WorkOverviewWatcher } from "@/features/agent-work/live";
 import { RemoteCodeConsentDialog } from "@/features/security";
 import {
   SETTINGS_TABS,
@@ -367,6 +368,7 @@ const CHAT_ONLY_ALLOWED = new Set([
   "/projects",
   "/library",
   "/tasks",
+  "/agent-work",
   "/translate",
   "/hub",
   "/login",
@@ -845,6 +847,7 @@ function RootLayout() {
       {/* These side-effect-only mounts stay last so they cannot shift existing React useId paths. */}
       {!isAuthFlowRoute && <HubSourceNoticeMount />}
       {!isAuthFlowRoute && <ScheduledTaskRunNotifier />}
+      {!isAuthFlowRoute && <WorkOverviewWatcher />}
     </>
   );
 

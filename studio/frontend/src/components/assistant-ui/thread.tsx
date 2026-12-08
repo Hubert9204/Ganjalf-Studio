@@ -91,6 +91,8 @@ import { ModelPickerAnnouncement } from "@/components/assistant-ui/model-picker-
 import { withToolConfirmation } from "@/components/assistant-ui/tool-confirmation-controls";
 import { TodoToolUI } from "@/components/assistant-ui/tool-ui-todo";
 import { PlanToolUI } from "@/components/assistant-ui/tool-ui-plan";
+import { RunPlanToolUI } from "@/components/assistant-ui/tool-ui-run-plan";
+import { ChatInterruptedWork } from "@/features/agent-work";
 import { AskUserToolUI } from "@/components/assistant-ui/tool-ui-ask";
 import { usePlanModeStore } from "@/features/chat/stores/plan-mode-store";
 import { CodeLookupToolUI } from "@/components/assistant-ui/tool-ui-code-lookup";
@@ -3072,6 +3074,7 @@ const ComposerAnimated: FC<{
   return (
     <div className="unsloth-composer-shell relative mx-auto min-w-0 w-full max-w-[var(--custom-chat-shell-max-width,var(--thread-content-max-width,46rem))]">
       <div className="relative z-10 w-full">
+        <ChatInterruptedWork />
         <Composer
           disabled={disabled}
           threadId={threadId}
@@ -8567,6 +8570,7 @@ const ASSISTANT_PART_COMPONENTS = {
       render_html: RenderHtmlToolUIConfirmable,
       todo_write: TodoToolUI,
       exit_plan_mode: PlanToolUI,
+      run_plan: withToolConfirmation(RunPlanToolUI),
       ask_user: AskUserToolUI,
       read_file: CodeLookupToolUI,
       grep: CodeLookupToolUI,

@@ -19,6 +19,7 @@ import { Route as hubRoute } from "./routes/hub";
 import { Route as projectsRoute } from "./routes/projects";
 import { Route as libraryRoute } from "./routes/library";
 import { Route as tasksRoute } from "./routes/tasks";
+import { Route as agentWorkRoute } from "./routes/agent-work";
 import { Route as translateRoute } from "./routes/translate";
 import { Route as changePasswordRoute } from "./routes/change-password";
 import { Route as settingsRoute } from "./routes/settings";
@@ -33,6 +34,7 @@ const routeTree = rootRoute.addChildren([
   projectsRoute,
   libraryRoute,
   tasksRoute,
+  agentWorkRoute,
   translateRoute,
   exportRoute,
   imagesRoute,

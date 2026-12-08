@@ -154,6 +154,7 @@ const COERCED: ReadonlyArray<
   ["tool-fallback.tsx", "ToolFallbackTrigger", ["name"]],
   ["tool-ui-memory.tsx", "MemoryToolUI", ["scope", "value"]],
   ["tool-ui-plan.tsx", "PlanToolUI", ["plan"]],
+  ["tool-ui-run-plan.tsx", "RunPlanToolUI", ["goal"]],
 ];
 
 const COERCION_CALL = /^toolArgText\(/;

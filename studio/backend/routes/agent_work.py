@@ -34,6 +34,12 @@ class TaskDecision(BaseModel):
     decision: Literal["resume", "cancel", "complete"]
 
 
+@router.get("/overview")
+def get_overview(current_subject: str = Depends(get_current_subject)) -> dict:
+    """How many plans run, and how much interrupted work waits for the user."""
+    return db.overview()
+
+
 @router.get("/tasks")
 def list_tasks(
     thread_id: Id = None,
@@ -87,6 +93,18 @@ def list_runs(
 def get_run(run_id: str, current_subject: str = Depends(get_current_subject)) -> dict:
     """One plan with its tasks, their attempts, the review and the report."""
     run = db.get_run(run_id)
+    if run is None:
+        raise HTTPException(status_code = 404, detail = "Run not found")
+    return run
+
+
+@router.post("/runs/{run_id}/close")
+def close_run(run_id: str, current_subject: str = Depends(get_current_subject)) -> dict:
+    """Give an interrupted plan up: it and its unfinished tasks become cancelled."""
+    try:
+        run = db.close_run(run_id)
+    except ValueError as exc:
+        raise HTTPException(status_code = 409, detail = str(exc)) from exc
     if run is None:
         raise HTTPException(status_code = 404, detail = "Run not found")
     return run
@@ -211,15 +229,24 @@ class ModelRoles(BaseModel):
 
 
 def _model_roles() -> dict:
-    loaded = model_router.loaded_models()
+    choices = {role: model_router.choose(role) for role in model_router.ROLES}
     return {
         "roles": model_router.get_roles(),
-        "loaded": [{key: value for key, value in m.items() if key != "slot"} for m in loaded],
+        "loaded": [
+            {
+                **{key: value for key, value in model.items() if key != "slot"},
+                "unfit": {
+                    role: model_router.unfit_code(model, role) for role in model_router.ROLES
+                },
+            }
+            for model in model_router.loaded_models()
+        ],
         "now": {
             role: {"model": choice.model, "reason": choice.reason}
-            for role in model_router.ROLES
-            for choice in [model_router.choose(role)]
+            for role, choice in choices.items()
         },
+        "problems": {role: choice.problem for role, choice in choices.items()},
+        "minContext": model_router.MIN_CONTEXT,
     }
 
 

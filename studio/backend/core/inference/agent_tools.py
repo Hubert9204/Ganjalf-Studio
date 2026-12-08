@@ -281,9 +281,11 @@ def interrupted_note(session_id: Optional[str], thread_id: Optional[str] = None)
     if not waiting:
         return ""
     names = "; ".join(f"'{item['content']}'" for item in waiting[:5])
+    resumed = any(item["status"] == "pending" for item in waiting)
+    asked = " The user wants it resumed." if resumed else ""
     return (
-        f"INTERRUPTED WORK: the server stopped while you were working on {names}. It is marked "
-        "blocked, not done: nobody knows how far it got. Before resuming it, look at what is "
+        f"INTERRUPTED WORK: the server stopped while you were working on {names}. It is not done: "
+        f"nobody knows how far it got.{asked} Before resuming it, look at what is "
         "already there (read the files, git status, run the checks). Do not repeat a command that "
         "changes something outside the project (a deploy, a push, a payment, a migration) unless "
         "you can see it did not happen; if you cannot tell, ask the user. Then update the task list."

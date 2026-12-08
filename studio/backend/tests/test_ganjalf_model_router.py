@@ -179,6 +179,13 @@ def test_roles_belong_to_the_account_and_are_set_over_http(models):
     assert (
         now["roles"]["reviewer"] == "small:Q4_K_M" and "not loaded" in now["now"]["coder"]["reason"]
     )
+    assert now["problems"] == {
+        "planner": None,
+        "coder": "not_loaded",
+        "researcher": None,
+        "reviewer": None,
+    }
+    assert all(set(m["unfit"]) == set(model_router.ROLES) for m in now["loaded"])
     assert client.put("/a/model-roles", json = {"boss": "x"}).status_code == 422
     alice = AccountContext("acc-alice", "alice")
     assert run_as(alice, model_router.get_roles)["reviewer"] is None
