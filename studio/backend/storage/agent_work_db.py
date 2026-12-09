@@ -365,6 +365,17 @@ def ensure_tables(conn: sqlite3.Connection) -> None:
     conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_agent_eval_results_suite ON agent_eval_results(suite_id)"
     )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS agent_eval_suites (
+            id TEXT NOT NULL PRIMARY KEY,
+            model TEXT NOT NULL,
+            config_json TEXT NOT NULL,
+            not_executed_json TEXT NOT NULL DEFAULT '{}',
+            created_at INTEGER NOT NULL
+        )
+        """
+    )
     # Chats are deleted from several places; a trigger follows all of them.
     conn.execute(
         """
@@ -1337,6 +1348,31 @@ def add_eval_result(
             " metrics_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (suite_id, model, task, category, repeat, int(passed), json.dumps(metrics), now_ms()),
         )
+
+
+def add_eval_suite(suite_id: str, model: str, config: dict, not_executed: dict[str, str]) -> None:
+    with connect() as conn:
+        conn.execute(
+            "INSERT INTO agent_eval_suites (id, model, config_json, not_executed_json, created_at)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (suite_id, model, json.dumps(config), json.dumps(not_executed), now_ms()),
+        )
+
+
+def eval_suites() -> list[dict]:
+    """The benchmark runs, newest first: with which model and settings, and what could not be run."""
+    with connect() as conn:
+        rows = conn.execute("SELECT * FROM agent_eval_suites ORDER BY created_at DESC").fetchall()
+    return [
+        {
+            "id": row["id"],
+            "model": row["model"],
+            "config": json.loads(row["config_json"]),
+            "notExecuted": json.loads(row["not_executed_json"]),
+            "createdAt": row["created_at"],
+        }
+        for row in rows
+    ]
 
 
 def eval_results(model: Optional[str] = None, suite_id: Optional[str] = None) -> list[dict]:

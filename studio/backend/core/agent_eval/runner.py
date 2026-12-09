@@ -58,6 +58,8 @@ def check(task: EvalTask, workdir: str, session_id: str, report: str) -> tuple[b
     for pattern in task.answer:
         if not re.search(pattern, report, re.IGNORECASE):
             return False, f"the report does not match {pattern}"
+    if task.page:
+        return _check_page(task, workdir)
     if not task.check:
         return True, ""
     _write_files(workdir, {CHECK_FILE: task.check})
@@ -69,6 +71,66 @@ def check(task: EvalTask, workdir: str, session_id: str, report: str) -> tuple[b
     )
     passed = not result.startswith("Exit code") and "check-passed" in result
     return passed, "" if passed else result[-600:]
+
+
+def _check_page(task: EvalTask, workdir: str) -> tuple[bool, str]:
+    """The page in a real browser, used as the task says."""
+    from core.inference.mcp_images import SENTINEL
+    from core.inference.page_check import STEPS_PASSED, check_page
+
+    if not os.path.isfile(os.path.join(workdir, task.page)):
+        return False, f"{task.page} is not there"
+    said = check_page({"path": task.page, "wait_seconds": 0.5, "steps": list(task.steps)}, workdir)
+    passed = (
+        # Before the page's own words, which could say the same.
+        STEPS_PASSED.format(len(task.steps)) in said.partition("<untrusted")[0]
+        and "JavaScript errors: none." in said
+    )
+    return passed, "" if passed else said.partition(SENTINEL)[0][:900]
+
+
+def not_executable(task: EvalTask) -> str:
+    """Why this machine cannot run the task, whatever the model; "" when it can."""
+    if task.page:
+        from core.inference.page_check import check_page_available
+
+        if not check_page_available():
+            return "no browser is installed (scripts/ganjalf-install-page-check.sh)"
+    return ""
+
+
+def configuration(server: Optional[tuple[str, Optional[dict]]] = None) -> dict:
+    """What the results depend on beside the model's name. None where it is not known."""
+    from core.plugins import resources
+
+    found: dict[str, Any] = {
+        "contextLength": None,
+        "slots": None,
+        "quantization": None,
+        "sampling": None,
+        "thinkingBudget": agents_module.SUBAGENT_THINKING_BUDGET,
+        "parallel": 1 if server else supervisor.concurrency(False),
+    }
+    if server is None:
+        try:
+            from routes.inference import get_llama_cpp_backend
+
+            backend = get_llama_cpp_backend()
+            found["contextLength"] = getattr(backend, "context_length", None)
+            found["slots"] = getattr(backend, "effective_parallel_slots", None)
+            found["quantization"] = getattr(backend, "hf_variant", None)
+            found["sampling"] = agents_module.agent_sampling(getattr(backend, "model_identifier", None))
+        except Exception:  # noqa: BLE001 -- the results are still right, with less said about them
+            logger.warning("the model's configuration could not be read", exc_info = True)
+    else:
+        found["sampling"] = agents_module.agent_sampling(None)
+    machine = resources.snapshot()
+    found["machine"] = {
+        "cpus": machine["cpuCount"],
+        "memoryGb": machine["memory"]["totalGb"],
+        "gpus": [{"name": gpu["name"], "memoryGb": gpu["totalGb"]} for gpu in machine["gpus"]],
+    }
+    return found
 
 
 def run_task(
@@ -188,6 +250,8 @@ def measure(records: list[AgentRecord], seconds: float) -> dict:
         "context_share": round(max(context), 4) if context else None,
         "results_dropped": sum(record.trimmed_results for record in records),
         "ended": [record.status for record in records],
+        # The models that really worked: a role can be given to another one than the chat's.
+        "models": sorted({record.model for record in records if record.model}),
     }
 
 
@@ -207,6 +271,12 @@ def run_suite(
 
     suite_id = uuid.uuid4().hex[:10]
     results: list[dict] = []
+    left_out = {task.id: why for task in tasks if (why := not_executable(task))}
+    for task_id, why in left_out.items():
+        emit(f"NOT EXECUTED  {task_id}  {why}")
+    tasks = [task for task in tasks if task.id not in left_out]
+    if store:
+        db.add_eval_suite(suite_id, model, configuration(server), left_out)
     for repeat in range(1, repeats + 1):
         for task in tasks:
             passed, metrics = run_task(task, server = server, cancel_event = cancel_event)
@@ -244,6 +314,7 @@ def summarize(results: list[dict]) -> dict:
         values = [r["metrics"][name] for r in results if r["metrics"].get(name) is not None]
         return round(sum(values) / len(values), 2) if values else None
 
+    levels = {task.id: task.level for task in TASKS}
     checked = [result for result in results if _has_code_check(result["task"])]
     calls = total("tool_calls")
     return {
@@ -260,6 +331,11 @@ def summarize(results: list[dict]) -> dict:
         "mean_prompt_tokens": mean("prompt_tokens"),
         "mean_completion_tokens": mean("completion_tokens"),
         "mean_context_tokens": mean("context_tokens"),
+        "levels": {
+            str(level): _rate(sum(r["passed"] for r in group), len(group))
+            for level in sorted({levels[r["task"]] for r in results if r["task"] in levels})
+            for group in [[r for r in results if levels.get(r["task"]) == level]]
+        },
         "categories": {
             category: _rate(sum(r["passed"] for r in group), len(group))
             for category in sorted({r["category"] for r in results})
@@ -269,7 +345,7 @@ def summarize(results: list[dict]) -> dict:
 
 
 def _has_code_check(task_id: str) -> bool:
-    return any(task.id == task_id and task.check for task in TASKS)
+    return any(task.id == task_id and (task.check or task.page) for task in TASKS)
 
 
 def compare(results: list[dict]) -> dict[str, dict]:
@@ -313,6 +389,9 @@ def render(comparison: dict[str, dict]) -> str:
     lines = ["| | " + " | ".join(models) + " |", "|---|" + "---|" * len(models)]
     for key, label, show in rows:
         lines.append(f"| {label} | " + " | ".join(show(comparison[m][key]) for m in models) + " |")
+    for level in sorted({c for m in models for c in comparison[m]["levels"]}):
+        cells = (_percent(comparison[m]["levels"].get(level)) for m in models)
+        lines.append(f"| Level {level} | " + " | ".join(cells) + " |")
     for category in sorted({c for m in models for c in comparison[m]["categories"]}):
         cells = (_percent(comparison[m]["categories"].get(category)) for m in models)
         lines.append(f"| {category} | " + " | ".join(cells) + " |")

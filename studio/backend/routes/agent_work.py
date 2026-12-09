@@ -365,7 +365,18 @@ def get_evals(current_subject: str = Depends(get_current_subject)) -> dict:
 
     results = db.eval_results()
     return {
-        "tasks": [{"id": task.id, "category": task.category} for task in TASKS],
+        "tasks": [
+            {
+                "id": task.id,
+                "category": task.category,
+                "level": task.level,
+                "plan": task.plan,
+                "prompt": task.prompt,
+                "notExecutable": runner.not_executable(task) or None,
+            }
+            for task in TASKS
+        ],
+        "suites": db.eval_suites(),
         "results": results,
         "comparison": runner.compare(results),
     }
@@ -396,6 +407,9 @@ def start_evals(
     if isinstance(server, str):
         raise HTTPException(status_code = 409, detail = server)
     model = supervisor._model_name() or "unknown"
+    quantization = runner.configuration()["quantization"]
+    if quantization and not model.endswith(quantization):
+        model = f"{model}:{quantization}"  # two quantizations are two models here
 
     def job(cancel, append, _timeout) -> str:
         try:

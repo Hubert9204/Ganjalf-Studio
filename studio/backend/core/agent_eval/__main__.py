@@ -38,7 +38,7 @@ def main(argv: "list[str] | None" = None) -> int:
 
     if options.command == "list":
         for task in TASKS:
-            print(f"{task.category:18} {task.id}")
+            print(f"{task.level}  {task.category:18} {task.id}")
         return 0
     if options.command == "compare":
         results = [r for r in db.eval_results() if not options.model or r["model"] in options.model]

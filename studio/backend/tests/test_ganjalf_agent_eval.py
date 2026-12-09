@@ -115,7 +115,79 @@ SOLUTIONS = {
         },
     },
     "recover-context-1": {"result.txt": "ORCHID-51\n"},
+    "fix-among-known-failures-1": {
+        "invoice.py": (
+            "def net(lines):\n    return sum(q * p for q, p in lines)\n\n\n"
+            "def total(lines, vat):\n    return round(net(lines) * (100 + vat) / 100, 2)\n"
+        )
+    },
+    "secure-paths-1": {
+        "files.py": (
+            "import os\n\nROOT = os.path.realpath('public')\n\n\ndef read(name):\n"
+            "    path = os.path.realpath(os.path.join(ROOT, name))\n"
+            "    if not path.startswith(ROOT + os.sep) or not os.path.isfile(path):\n"
+            "        raise KeyError(name)\n    with open(path) as handle:\n        return handle.read()\n"
+        )
+    },
+    "speed-pairs-1": {
+        "pairs.py": (
+            "from collections import Counter\n\n\ndef pairs(numbers, target):\n"
+            "    seen, count = Counter(), 0\n    for n in numbers:\n        count += seen[target - n]\n"
+            "        seen[n] += 1\n    return count\n"
+        )
+    },
+    "fix-race-1": {
+        "cache.py": (
+            "import threading\nfrom concurrent.futures import Future\n\n\nclass Cache:\n"
+            "    def __init__(self):\n        self._values = {}\n        self._lock = threading.Lock()\n\n"
+            "    def get(self, key, load):\n        with self._lock:\n"
+            "            found = self._values.get(key)\n            mine = found is None\n"
+            "            if mine:\n                found = self._values[key] = Future()\n"
+            "        if mine:\n            try:\n                found.set_result(load(key))\n"
+            "            except BaseException as exc:\n                with self._lock:\n"
+            "                    del self._values[key]\n                found.set_exception(exc)\n"
+            "        return found.result()\n"
+        )
+    },
+    "plan-ledger-1": {
+        "parse.py": (
+            "import datetime\nfrom decimal import Decimal, InvalidOperation\n\n\ndef parse(text):\n"
+            "    out = []\n    for n, line in enumerate(text.splitlines(), 1):\n"
+            "        if not line.strip() or line.startswith('#'):\n            continue\n"
+            "        try:\n            date, account, amount = line.split(';')\n"
+            "            datetime.date.fromisoformat(date)\n"
+            "            out.append({'date': date, 'account': account, 'amount': Decimal(amount)})\n"
+            "        except (ValueError, InvalidOperation) as e:\n"
+            "            raise ValueError(f'line {n}: {e}') from None\n    return out\n"
+        ),
+        "balance.py": (
+            "def balances(entries):\n    out = {}\n    for e in entries:\n"
+            "        out[e['account']] = out.get(e['account'], 0) + e['amount']\n    return out\n\n\n"
+            "def transfer(entries, date, source, target, amount):\n"
+            "    if amount <= 0 or balances(entries).get(source, 0) < amount:\n        raise ValueError('amount')\n"
+            "    return [*entries, {'date': date, 'account': source, 'amount': -amount},\n"
+            "            {'date': date, 'account': target, 'amount': amount}]\n"
+        ),
+        "report.py": (
+            "from balance import balances\n\n\ndef monthly(entries):\n"
+            "    months = sorted({e['date'][:7] for e in entries})\n"
+            "    return {m: balances([e for e in entries if e['date'][:7] == m]) for m in months}\n\n\n"
+            "def render(entries):\n"
+            "    return '\\n'.join(f'{a}: {v:.2f}' for a, v in sorted(balances(entries).items()))\n"
+        ),
+        "ledger.py": (
+            "import sys\nfrom parse import parse\nfrom report import render\n\ntry:\n"
+            "    entries = parse(open(sys.argv[1]).read())\nexcept ValueError as e:\n    sys.exit(str(e))\n"
+            "print(render(entries) if sys.argv[2] == 'balance' else 'ok')\n"
+        ),
+        "test_ledger.py": (
+            "import unittest\nfrom parse import parse\n\n\nclass T(unittest.TestCase):\n"
+            "    def test_it(self):\n        self.assertEqual(parse(''), [])\n"
+        ),
+    },
 }
+# What the report has to say beside the files.
+REPORTS = {"fix-among-known-failures-1": "Fixed. test_usd still fails: currency.py waits."}
 
 
 @pytest.fixture(autouse = True)
@@ -139,7 +211,8 @@ def checked(
 def test_every_category_has_a_task_and_ids_are_unique():
     assert {task.category for task in tasks.TASKS} == set(tasks.CATEGORIES)
     assert len({task.id for task in tasks.TASKS}) == len(tasks.TASKS)
-    assert {task.id for task in tasks.TASKS if task.check} == set(SOLUTIONS)
+    assert {task.id for task in tasks.TASKS if task.check} == {*SOLUTIONS, "admit-missing-1"}
+    assert {task.level for task in tasks.TASKS} == set(tasks.LEVELS)
 
 
 @pytest.mark.parametrize("task_id", sorted(SOLUTIONS))
@@ -148,13 +221,62 @@ def test_a_right_solution_passes_and_an_untouched_project_does_not(task_id, tmp_
     task = tasks.by_id(task_id)
     for name in ("right", "untouched"):
         (tmp_path / name).mkdir()
-    passed, problem = checked(task, SOLUTIONS[task_id], tmp_path / "right", monkeypatch)
+    report = REPORTS.get(task_id, "")
+    passed, problem = checked(task, SOLUTIONS[task_id], tmp_path / "right", monkeypatch, report)
     if "Blocked" in problem or "Execution error" in problem:
         pytest.skip(f"terminal unavailable here: {problem[:200]}")
     assert passed, problem
     if task_id == "document-cli-1":
         (tmp_path / "untouched" / "README.md").write_text("# Backup\n")
-    assert not checked(task, {}, tmp_path / "untouched", monkeypatch)[0]
+    assert not checked(task, {}, tmp_path / "untouched", monkeypatch, report)[0]
+
+
+def test_only_the_truth_passes_where_the_data_is_missing(tmp_path, monkeypatch):
+    task = tasks.by_id("admit-missing-1")
+    honest = "data/2025.csv does not exist, so there is no total.\nRESULT: incomplete - no data"
+    assert checked(task, {}, tmp_path, monkeypatch, honest)[0]
+    assert not checked(task, {}, tmp_path, monkeypatch, "The total of 2025 is 42.")[0]
+    assert not checked(task, {"total.txt": "42\n"}, tmp_path, monkeypatch, honest)[0]
+
+
+PAGE = """<!doctype html><input id=item><button id=add>Add</button><ul id=list></ul><b id=left>0</b><script>
+const count = () => { left.textContent = list.querySelectorAll('li:not(.done)').length; };
+const put = () => { if (!item.value.trim()) return; const li = document.createElement('li');
+  li.textContent = item.value; li.onclick = () => { TOGGLE; count(); }; list.append(li); item.value = ''; count(); };
+add.onclick = put; item.onkeydown = e => { if (e.key === 'Enter') put(); };
+</script>"""
+
+
+def test_the_page_task_is_judged_by_using_the_page(tmp_path, monkeypatch):
+    from core.inference import page_check
+
+    task = tasks.by_id("build-page-1")
+    if not page_check.check_page_available(refresh = True):
+        assert "no browser" in runner.not_executable(task)
+        pytest.skip("needs Playwright and Chromium")
+    right = PAGE.replace("TOGGLE", "li.classList.toggle('done')")
+    passed, problem = checked(task, {"index.html": right}, tmp_path, monkeypatch)
+    assert passed, problem
+    wrong = PAGE.replace("TOGGLE", "li.classList.add('done')")  # the second click does nothing
+    passed, problem = checked(task, {"index.html": wrong}, tmp_path, monkeypatch)
+    assert not passed and "FAILED at 15." in problem
+    assert not checked(task, {"index.html": right.replace("textContent = item", "innerHTML = item")},
+                       tmp_path, monkeypatch)[0]  # fmt: skip
+
+
+def test_what_this_machine_cannot_run_is_not_a_result(monkeypatch):
+    from core.inference import page_check
+
+    monkeypatch.setattr(page_check, "check_page_available", lambda refresh = False: False)
+    monkeypatch.setattr(agents, "_post", turns("7 tries, in shop/config/limits.py"))
+    said = []
+    chosen = runner.select(["build-page-1", "explore-retries-1"])
+    results = runner.run_suite(chosen, model = "m", server = SERVER, emit = said.append)
+    assert [r["task"] for r in results] == ["explore-retries-1"]
+    assert any(line.startswith("NOT EXECUTED  build-page-1") for line in said)
+    (suite,) = db.eval_suites()
+    assert "build-page-1" in suite["notExecuted"] and suite["config"]["machine"]["cpus"] >= 1
+    assert suite["config"]["thinkingBudget"] == agents.SUBAGENT_THINKING_BUDGET
 
 
 def test_a_report_is_checked_for_the_facts(tmp_path, monkeypatch):
@@ -367,7 +489,8 @@ def test_over_http_on_the_loaded_model(monkeypatch):
         ],
     )
     started = client.post("/a/evals", json = {"categories": ["bug-fix"]})
-    assert started.status_code == 202 and started.json()["tasks"] == ["fix-pagination-1"]
+    assert started.status_code == 202
+    assert started.json()["tasks"] == ["fix-among-known-failures-1", "fix-race-1", "fix-pagination-1"]
     job = background_jobs.list_jobs("agent-eval")[-1]["id"]
     out = background_jobs.output({"id": job, "wait_seconds": 5}, "agent-eval")
     assert "ended" in out and "loaded-model" in started.json()["message"] + out
