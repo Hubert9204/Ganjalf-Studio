@@ -630,3 +630,19 @@ def test_a_resumed_plan_no_longer_carries_the_reason_it_stopped():
     db.claim_run("r9", "s")
     run = db.get_run("r9")
     assert (run["status"], run["error"]) == ("running", None)
+
+
+def test_with_one_model_slot_a_background_plan_runs_here(monkeypatch):
+    """On a real run the chat read the plan's job every 30 s: each turn took the only slot from the
+    agents, which timed out waiting, and threw the prompt cache away."""
+    monkeypatch.setattr(agents, "run_agent", FakeAgents())
+    monkeypatch.setattr(supervisor, "_server", lambda: SERVER)
+    arguments = {"goal": "g", "tasks": [task("a")], "run_in_background": True}
+    monkeypatch.setattr(supervisor, "model_slots", lambda: 1)
+    here = supervisor.run_plan(dict(arguments), session_id = "s")
+    assert here.startswith(supervisor.FOREGROUND_NOTE) and "1/1 tasks completed" in here
+    assert "Plan id" not in here
+    # With room for the chat beside the agents it is a job as asked.
+    monkeypatch.setattr(supervisor, "model_slots", lambda: 2)
+    job = supervisor.run_plan(dict(arguments), session_id = "s")
+    assert "Plan id: " in job and supervisor.FOREGROUND_NOTE not in job

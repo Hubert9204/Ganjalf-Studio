@@ -75,6 +75,12 @@ RESULT_RULE = (
 )
 
 
+FOREGROUND_NOTE = (
+    "(Run here, not in the background: the model server answers one request at a time, so the "
+    "chat's turns would have taken it from the agents.)"
+)
+
+
 # --- settings ------------------------------------------------------------------------------------
 
 
@@ -1230,6 +1236,11 @@ def run_plan(
         if problem is not None:
             return problem
     background = arguments.get("run_in_background") is True
+    # Ganjalf: with one slot the chat's own turns (reading the job every 30 s) took it from the
+    # agents, which waited past their timeout, and each switch threw the prompt cache away.
+    shared_slot = background and server is None and model_slots() <= 1
+    if shared_slot:
+        background = False
     run_id = resume or uuid.uuid4().hex[:10]
 
     def work(cancel, emit: Optional[Callable[[str], None]] = None) -> str:
@@ -1253,10 +1264,12 @@ def run_plan(
     if not background:
         # The call itself is in the chat's trace only when it ends, maybe an hour later.
         from core.inference import agent_trace
+
         agent_trace.current(session_id).add(
             "plan_call", RUN_PLAN, status = "running", run_id = run_id, arguments = {"goal": goal[:500]}
         )
-        return work(cancel_event)
+        report = work(cancel_event)
+        return f"{FOREGROUND_NOTE}\n{report}" if shared_slot else report
     from core.inference import background_jobs
 
     def job(job_cancel, append, _timeout) -> str:
@@ -1770,7 +1783,11 @@ def tool_definition(agents: Optional[list[dict]] = None) -> Optional[dict]:
                     },
                     "run_in_background": {
                         "type": "boolean",
-                        "description": "Return at once with a job id; read it with terminal_output.",
+                        "description": (
+                            "Return at once with a job id; read it with terminal_output. Where "
+                            "the model server answers one request at a time, the plan runs here "
+                            "instead: your turns would take the model from the agents."
+                        ),
                     },
                     "answer": {
                         "type": "string",
