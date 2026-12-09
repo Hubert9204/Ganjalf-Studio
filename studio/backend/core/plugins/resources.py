@@ -137,10 +137,9 @@ def _models() -> list[dict]:
             "memoryGb": None,
         }
         try:
-            queue = llama_admission._QUEUES.get(llama.base_url)
-            if queue is not None:
-                seen = queue.snapshot()
-                entry["busy"], entry["waiting"] = seen.active, seen.queued
+            seen = llama_admission.peek_llama_admission_snapshot(llama.base_url)
+            # No line yet means no request since the model was loaded.
+            entry["busy"], entry["waiting"] = (seen.active, seen.queued) if seen else (0, 0)
         except Exception:  # noqa: BLE001 -- not known is said as such
             logger.debug("no reading of the model's queue", exc_info = True)
         try:

@@ -1714,9 +1714,12 @@ def tool_definition(agents: Optional[list[dict]] = None) -> Optional[dict]:
             "description": (
                 "Run a larger job as a plan of sub-agent tasks that depend on each other: it runs "
                 "them in order (independent ones together when the model server has room), passes "
-                "reports on, retries what fails and returns one report. Use it when the job has "
-                "several separate parts; for one part use run_agent or do it yourself. The agents "
-                "are run_agent's."
+                "reports on, retries what fails and returns one report. It runs the project's tests "
+                "before and after, so it says what the work broke and what was broken already, keeps "
+                "what each task changed so it can be put back, and with review: true has a separate "
+                "agent check the result. Use it when the job has several separate parts, or when the "
+                "user asks for a plan, sub-agents or a review; for one part use run_agent or do it "
+                "yourself. The agents are run_agent's."
             ),
             "parameters": {
                 "type": "object",

@@ -9,6 +9,7 @@ Use this for code in a project folder: building a program, game, app or script, 
 
 ## Plan first
 - For anything with 3 or more steps, call `todo_write` before writing code: small steps, each ending in something you can run or check (for a game: "Scene, player and one enemy, compiles and renders", then "Camera", "Combat", "HUD", ...). The user sees the list.
+- A job of several separate parts (modules, a backend and a frontend, a feature and its tests), and any job where the user asks for a plan, sub-agents or a review: `run_plan` with `review: true`, one milestone per call, after you have read the folder and decided the architecture. It runs the project's tests before and after, keeps what each task changed so it can be put back, tells you what is verified and what is not, and the user follows it on the Agent work page. Put the decisions every task has to keep (stack, folders, interfaces, security rules) in the `goal`: the agents do not see this chat. Check the report and go on with the next milestone; work you do yourself in between gets none of this.
 - Keep exactly one item `in_progress`. Mark an item `completed` as soon as its check passes, and add items you discover. Do not mark an item done if its check failed.
 
 ## Your limits here
