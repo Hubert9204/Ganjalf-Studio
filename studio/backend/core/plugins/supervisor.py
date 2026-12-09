@@ -9,6 +9,10 @@ in the plan, except the order.
 * The tasks come from the caller, or from one planning call to the loaded model.
 * How many agents run at once follows the model server's slots, not a wish: with one slot they take
   turns. Agents that can change files also take turns, unless they name separate files.
+* A task that cannot be done does not end the plan at once: the planner may split what is left anew
+  (GANJALF_SUPERVISOR_REPLANS times); what is done stays done.
+* An agent that needs the user's decision asks for it (``RESULT: question``): the plan stops there and
+  goes on with the answer.
 * The plan is stored (storage/agent_work_db.py). After a restart it is interrupted, and only an
   explicit ``resume`` continues it, from the tasks that had not completed.
 
@@ -32,8 +36,9 @@ from typing import Any, Callable, Optional
 
 from core.devices import sync as device_sync
 from core.inference import file_history
+from storage.agent_work_db import ASKS
 
-from . import agents as agents_module, plan_files, project_checks, reviewer
+from . import agents as agents_module, model_router, plan_files, project_checks, resources, reviewer
 from .agents import AgentRecord, CIRCLING_CALLS, MAX_LISTED_AGENTS, MAX_PARALLEL
 
 logger = logging.getLogger(__name__)
@@ -49,11 +54,14 @@ REPORT_CHARS = 24_000
 RETRY_WAIT_S = 2.0
 FALLBACK_AGENT = "general-purpose"
 
-_RESULT_RE = re.compile(r"^\W*RESULT\W*:\W*(done|incomplete|failed)\b[\s:.-]*(.*)$", re.I | re.M)
+_RESULT_RE = re.compile(
+    r"^\W*RESULT\W*:\W*(done|incomplete|failed|question)\b[\s:.-]*(.*)$", re.I | re.M
+)
 RESULT_RULE = (
     "End your report with one line: `RESULT: done` when the task is finished and checked, or "
     "`RESULT: incomplete - <what is missing and why>` when it is not. An honest incomplete is "
-    "useful: it is tried again with what you found."
+    "useful: it is tried again with what you found. Only when going on would be a guess about what the "
+    "user wants, or could do harm: `RESULT: question - <the question>`."
 )
 
 
@@ -80,6 +88,12 @@ def _env_int(name: str, default: int, low: int, high: int) -> int:
 def max_attempts() -> int:
     """GANJALF_SUPERVISOR_ATTEMPTS: tries per task, the first included (default 2, at most 4)."""
     return _env_int("GANJALF_SUPERVISOR_ATTEMPTS", MAX_ATTEMPTS, 1, MAX_ATTEMPTS_CAP)
+
+
+def max_replans() -> int:
+    """GANJALF_SUPERVISOR_REPLANS: how often the rest of a plan is split anew after a task could not be
+    done (default 1, 0 to 3)."""
+    return _env_int("GANJALF_SUPERVISOR_REPLANS", 1, 0, 3)
 
 
 def max_seconds() -> int:
@@ -123,6 +137,9 @@ class Node:
     attempts: int = 0
     history: list[dict] = field(default_factory = list)
     interrupted: bool = False
+    # Another task took its place when the rest of the plan was split anew.
+    replaced: bool = False
+    answer: str = ""
 
     @property
     def settled(self) -> bool:
@@ -167,8 +184,11 @@ def _depends_on(item: dict) -> list[str]:
     return []
 
 
-def parse_tasks(raw: Any, agents: list[dict]) -> "list[Node] | str":
-    """The plan as nodes in an order that respects the dependencies; a str is what is wrong with it."""
+def parse_tasks(
+    raw: Any, agents: list[dict], done: "set[str] | frozenset[str]" = frozenset()
+) -> "list[Node] | str":
+    """The plan as nodes in an order that respects the dependencies; a str is what is wrong with it.
+    ``done`` are completed tasks these may build on."""
     if isinstance(raw, str):
         try:
             raw = json.loads(raw)
@@ -185,7 +205,7 @@ def parse_tasks(raw: Any, agents: list[dict]) -> "list[Node] | str":
         key = re.sub(r"[^A-Za-z0-9_.-]+", "-", str(item.get("id") or index)).strip("-")[:40] or str(
             index
         )
-        if any(node.key == key for node in nodes):
+        if key in done or any(node.key == key for node in nodes):
             return f"Error: two tasks have the id {key!r}."
         text = str(item.get("task") or "").strip()
         if not text:
@@ -206,7 +226,7 @@ def parse_tasks(raw: Any, agents: list[dict]) -> "list[Node] | str":
                 read_only = is_read_only(agent),
             )
         )
-    known = {node.key for node in nodes}
+    known = {node.key for node in nodes} | set(done)
     for node in nodes:
         unknown = [key for key in node.depends_on if key not in known]
         if unknown:
@@ -214,8 +234,8 @@ def parse_tasks(raw: Any, agents: list[dict]) -> "list[Node] | str":
     ordered: list[Node] = []
     left = list(nodes)
     while left:
-        done = {node.key for node in ordered}
-        ready = [node for node in left if set(node.depends_on) <= done]
+        before = {node.key for node in ordered} | set(done)
+        ready = [node for node in left if set(node.depends_on) <= before]
         if not ready:
             names = ", ".join(node.key for node in left)
             return f"Error: these tasks wait for each other in a circle: {names}."
@@ -270,9 +290,9 @@ def ask_json(
     """One model call whose answer must fit ``schema``; None when it does not. Without ``server`` the
     model of ``role`` answers (model_router.py)."""
     if server is None:
-        from .model_router import using
+        from .model_router import remote_now, using
         with using(role):
-            found = _server()
+            found = remote_now() or _server()
             if isinstance(found, str):
                 raise RuntimeError(found)
             return ask_json(prompt, schema, server = found, cancel_event = cancel_event)
@@ -312,13 +332,18 @@ def make_plan(
     agents: list[dict],
     server: Optional[tuple[str, Optional[dict]]] = None,
     cancel_event = None,
+    outline: str = "",
 ) -> "list[Node] | str":
-    """Tasks for ``goal`` from the loaded model; what was wrong with a first try is told to the second."""
+    """Tasks for ``goal`` from the loaded model; what was wrong with a first try is told to the second.
+    ``outline`` is what the project looks like."""
     listing = "\n".join(
         f"- {agent['id']}: {agent.get('description') or ''}"[:240]
         for agent in agents[:MAX_LISTED_AGENTS]
     )
     prompt = _PLAN_PROMPT.format(agents = listing, goal = goal)
+    if around := "\n".join(filter(None, (resources.describe(), outline))):
+        prompt += f"\n\n{around}"
+    first = prompt
     problem = "Error: no plan"
     for _ in range(2):
         answer = ask_json(
@@ -328,8 +353,74 @@ def make_plan(
         if not isinstance(nodes, str):
             return nodes
         problem = nodes
-        prompt = f"{_PLAN_PROMPT.format(agents = listing, goal = goal)}\n\nYour last plan was refused: {problem}"
+        prompt = f"{first}\n\nYour last plan was refused: {problem}"
     return f"{problem} The planning call gave no usable plan: pass the tasks yourself in 'tasks'."
+
+
+_REPLAN_PROMPT = (
+    "A plan for this goal got stuck. Split only what is left to do into new tasks; what is done stays as "
+    "it is and may be built on (depends_on its id). Take another way where the old one failed, and leave "
+    "out what the goal does not need. If it cannot be reached, answer with no tasks and the reason. "
+    "Agents:\n{agents}\n\nGoal:\n{goal}\n\nDone:\n{done}\n\nCould not be done:\n{failed}\n\nNot "
+    "started because of it:\n{waiting}"
+)
+
+
+def make_rest(supervisor: "Supervisor", agents: list[dict], server) -> "tuple[list[Node], str]":
+    """New tasks for what a stuck plan has not done, or none and why."""
+
+    def listed(nodes: list[Node], show: Callable[[Node], str]) -> str:
+        return "\n".join(f"- {n.key}: {n.task[:400]}{show(n)}" for n in nodes) or "- nothing"
+
+    open_nodes = [node for node in supervisor.nodes if not node.replaced]
+    done = [node for node in open_nodes if node.status == "completed"]
+    failed = [node for node in open_nodes if node.status == "blocked" and node.history]
+    waiting = [node for node in open_nodes if node.status == "blocked" and not node.history]
+    schema = _plan_schema(agents)
+    schema["properties"]["tasks"].pop("minItems")
+    schema["properties"]["reason"] = {"type": "string"}
+    schema["required"] = ["tasks", "reason"]
+    answer = ask_json(
+        _REPLAN_PROMPT.format(
+            agents = "\n".join(
+                f"- {agent['id']}: {agent.get('description') or ''}"[:240]
+                for agent in agents[:MAX_LISTED_AGENTS]
+            ),
+            goal = supervisor.goal,
+            done = listed(done, lambda n: f"\n  Report: {_cut(n.result, 700)}"),
+            failed = listed(failed, lambda n: f"\n  Problem: {n.error[:500]}\n  Report: {_cut(n.result, 700)}"),
+            waiting = listed(waiting, lambda _n: ""),
+        ),
+        schema,
+        role = "planner",
+        server = server,
+        cancel_event = supervisor.stop,
+    )
+    answer = answer or {}
+    reason = str(answer.get("reason") or "").strip()[:500]
+    if not answer.get("tasks"):
+        return [], reason or "the planner sees no other way"
+    taken = {node.key for node in supervisor.nodes}
+    raw = [dict(item) for item in answer["tasks"] if isinstance(item, dict)]
+    renamed = {}
+    for item in raw:
+        key = str(item.get("id") or "")
+        while str(item.get("id") or "") in taken:
+            item["id"] = f"{item['id']}b"
+        if item.get("id") != key:
+            renamed[key] = item["id"]
+    finished = {node.key for node in done}
+    for item in raw:
+        item["depends_on"] = [
+            renamed.get(key, key) if key not in finished else key for key in _depends_on(item)
+        ]
+    nodes = parse_tasks(raw, agents, finished)
+    if isinstance(nodes, str):
+        return [], f"the new tasks were not usable ({nodes})"
+    # Who may write stays what it was: new tasks do not give a read-only plan hands.
+    if all(node.read_only for node in open_nodes) and not all(node.read_only for node in nodes):
+        return [], "the new tasks would change files, and this plan was only allowed to read"
+    return nodes, reason
 
 
 # --- running it ----------------------------------------------------------------------------------
@@ -345,6 +436,8 @@ def own_result(record: AgentRecord, reply: str) -> tuple[bool, str]:
         # "" is a run_agent that keeps no record: only its reply can tell.
         if not record.status and reply.startswith("Error"):
             return False, reply[:500]
+        if verdicts and verdicts[-1][0].lower() == "question" and verdicts[-1][1].strip():
+            return False, ASKS + verdicts[-1][1].strip()[:1000]
         if verdicts and verdicts[-1][0].lower() != "done":
             return (
                 False,
@@ -387,6 +480,9 @@ class Supervisor:
         self.run_id = run_id or uuid.uuid4().hex[:10]
         self.cancel_event = cancel_event
         self.parallel = max(1, parallel)
+        self.slots = max(self.parallel, model_slots())
+        self.replan_note = ""
+        self.held_back = ""
         self.attempts = max_attempts() if attempts is None else max(1, attempts)
         self.deadline = time.monotonic() + (max_seconds() if seconds is None else seconds)
         self.emit = emit or (lambda _text: None)
@@ -446,6 +542,8 @@ class Supervisor:
                 "Reports of the tasks yours builds on:\n\n"
                 + "\n\n".join(f"### {item.key}\n{_cut(item.result, share)}" for item in done)
             )
+        if node.answer:
+            parts.append(f"You asked the user about this before. The answer: {node.answer}")
         if node.interrupted:
             parts.append(
                 "The server stopped during an earlier attempt, so part of this may already be done. "
@@ -470,6 +568,7 @@ class Supervisor:
         files = self.files if self.files is not None and not node.read_only else None
         work = file_history.Work(self.run_id, node.key, tuple(node.files)) if files else None
         plan_files.set_busy(work, True)
+        resources.plan_task.set((self.run_id, node.key))  # on this task's own worker context
         with within(self.span.child(agent, node.key)), file_history.working(work):
             try:
                 reply = self.run_one(
@@ -522,6 +621,8 @@ class Supervisor:
         if self.stop.is_set() or node.attempts >= self.attempts:
             return None
         status = node.history[-1]["status"]
+        if problem.startswith(ASKS):
+            return None  # only the user can answer
         if device_sync.unreachable(self.session_id):
             return None  # nobody can work on it now; a resume goes on from here
         if status == "invalid" and "needs a GGUF model" in problem:
@@ -595,6 +696,66 @@ class Supervisor:
             for other in writers
         )
 
+    def _ready(self, node: Node, working: dict) -> bool:
+        return (
+            node.status == "pending"
+            and all(self.by_key[key].status == "completed" for key in node.depends_on)
+            and self._fits(node, list(working.values()))
+        )
+
+    def _wait_for_room(self, reason: str) -> float:
+        self.emit(f"[plan] waiting: {reason}\n")
+        self.span.add("wait", status = "waiting", reason = reason)
+        return time.monotonic()
+
+    @property
+    def question(self) -> str:
+        """What the plan needs to hear from the user before it can go on."""
+        return next(
+            (n.error.removeprefix(ASKS) for n in self.nodes if n.error.startswith(ASKS)), ""
+        )
+
+    def run_plan_tasks(self, agents: list[dict], server = None) -> None:
+        """run_tasks, and while a task cannot be done and another way may exist, the rest split anew."""
+        self.run_tasks()
+        for _ in range(max_replans()):
+            stuck = [n for n in self.nodes if n.status == "blocked" and not n.replaced]
+            if (
+                not any(node.history for node in stuck)
+                or self._check_stop()
+                or self.question
+                or device_sync.unreachable(self.session_id)
+                or any("needs a GGUF model" in node.error for node in stuck)
+            ):
+                return
+            self.emit("[plan] looking for another way to do what is left\n")
+            started = time.monotonic()
+            try:
+                nodes, reason = make_rest(self, agents, server)
+            except agents_module._Stopped:
+                return
+            except Exception as exc:  # noqa: BLE001 -- the plan then ends as it is
+                logger.warning("plan %s could not be split anew", self.run_id, exc_info = True)
+                nodes, reason = [], f"the planning call failed: {exc}"
+            self.span.add(
+                "replan",
+                status = "ok" if nodes else "none",
+                seconds = time.monotonic() - started,
+                reason = reason,
+                replaced = [node.key for node in stuck] if nodes else None,
+                tasks = [{"id": n.key, "agent": n.agent, "task": n.task[:300]} for n in nodes],
+            )
+            self.emit(f"[plan] {len(nodes)} new tasks: {reason}\n" if nodes else f"[plan] no: {reason}\n")
+            if not nodes:
+                self.replan_note = reason
+                return
+            for node in stuck:
+                node.replaced = True
+                self._store(node, replaced = 1)
+            for node in nodes:
+                self.add_node(node)
+            self.run_tasks()
+
     def _block_dependents(self) -> None:
         """What depends on a task that will not finish is not started on half of its input."""
         for node in self.nodes:  # in dependency order, so one pass reaches the whole chain
@@ -616,23 +777,34 @@ class Supervisor:
     def run_tasks(self) -> None:
         """Run every node that can run; returns when all are settled."""
         working: dict[concurrent.futures.Future, Node] = {}
+        waiting_since: Optional[float] = None
         with concurrent.futures.ThreadPoolExecutor(
             max_workers = self.parallel, thread_name_prefix = f"ganjalf-plan-{self.run_id}"
         ) as pool:
             while True:
                 stopping = self._check_stop()
                 self._block_dependents()
-                if not stopping:
+                if not stopping and len(working) < self.parallel:
+                    left = resources.room(self.run_id, self.slots, len(working), self.parallel)
+                    waits = any(self._ready(node, working) for node in self.nodes)
+                    if left.agents or not waits:
+                        waiting_since = None
+                    elif not working:
+                        # Nothing of the plan runs, and the machine has no room for its next agent.
+                        waiting_since = waiting_since or self._wait_for_room(left.reason)
+                        if time.monotonic() - waiting_since > resources.wait_seconds():
+                            self.stop_reason = f"there was no room for another agent: {left.reason}"
+                            self.stop.set()
+                        self.stop.wait(1.0)
+                        continue
+                    elif left.reason != self.held_back:
+                        self.held_back = left.reason
+                        self.span.add("wait", status = "reduced", reason = left.reason)
+                    limit = len(working) + left.agents
                     for node in self.nodes:
-                        if len(working) >= self.parallel:
+                        if len(working) >= limit:
                             break
-                        if (
-                            node.status == "pending"
-                            and all(
-                                self.by_key[key].status == "completed" for key in node.depends_on
-                            )
-                            and self._fits(node, list(working.values()))
-                        ):
+                        if self._ready(node, working):
                             node.status = "in_progress"
                             self.span.add(
                                 "assign", node.key, status = "assigned", agent_id = node.agent
@@ -669,7 +841,13 @@ class Supervisor:
                 db.add_run_task(
                     self.run_id,
                     db.scope_for(self.session_id),
-                    {"key": node.key, "agent": node.agent, "content": node.task},
+                    {
+                        "key": node.key,
+                        "agent": node.agent,
+                        "content": node.task,
+                        "depends_on": node.depends_on,
+                        "files": node.files,
+                    },
                 )
             except Exception:  # noqa: BLE001 -- the plan goes on from memory
                 logger.warning("could not store plan task %s", node.key, exc_info = True)
@@ -777,21 +955,31 @@ class Supervisor:
 
     @property
     def finished(self) -> bool:
-        return all(node.status == "completed" for node in self.nodes)
+        return all(node.status == "completed" for node in self.nodes if not node.replaced)
 
     def report(self) -> str:
-        done = sum(node.status == "completed" for node in self.nodes)
-        head = f"Plan {self.run_id}: {done}/{len(self.nodes)} tasks completed."
+        current = [node for node in self.nodes if not node.replaced]
+        done = sum(node.status == "completed" for node in current)
+        head = f"Plan {self.run_id}: {done}/{len(current)} tasks completed."
+        if len(current) < len(self.nodes):
+            head += f" {len(self.nodes) - len(current)} tasks were replaced on the way."
         if self.stop_reason:
             head += f" It ended early: {self.stop_reason}."
-        if not self.finished:
+        if self.question:
+            head += (
+                f" It waits for the user. Ask them exactly this, and nothing else: {self.question} "
+                f'Then call run_plan with resume="{self.run_id}" and the answer in \'answer\'.'
+            )
+        elif not self.finished:
             head += (
                 " What is not completed is listed as such: do not report it as done. "
                 f'run_plan with resume="{self.run_id}" tries those tasks again.'
             )
         share = max(1200, REPORT_CHARS // max(1, len(self.nodes)))
         parts = [head]
-        for node in self.nodes:
+        if self.replan_note:
+            parts.append(f"No other way was found for what is left: {self.replan_note}")
+        for node in current:
             tries = f", {node.attempts} attempts" if node.attempts > 1 else ""
             part = f"## {node.key}: {node.status} ({node.agent}{tries})"
             if node.error:
@@ -927,7 +1115,9 @@ def _new_texts(given: Any) -> dict[str, str]:
     }
 
 
-def _resumed(run: dict, agents: list[dict], texts: dict[str, str]) -> list[Node]:
+def _resumed(
+    run: dict, agents: list[dict], texts: dict[str, str], answer: str = ""
+) -> list[Node]:
     """The stored plan: completed tasks keep their results, the others start over, with the text of
     ``texts`` where it has one. Who does a task never changes here."""
     by_id = {task["id"]: task["key"] for task in run["tasks"]}
@@ -949,8 +1139,14 @@ def _resumed(run: dict, agents: list[dict], texts: dict[str, str]) -> list[Node]
                 result = task["result"] or "",
                 history = task["history"],
                 interrupted = task["interrupted"],
+                replaced = task["replaced"],
+                answer = answer
+                if (run.get("errors", {}).get(task["key"]) or "").startswith(ASKS)
+                else "",
             )
         )
+        if nodes[-1].replaced:
+            nodes[-1].status = "blocked"
     return nodes
 
 
@@ -978,7 +1174,7 @@ def run_plan(
         return "Error: give the 'goal' of the plan (and its 'tasks', or leave them out to have it split)."
     if server is None:
         found = _server()
-        if isinstance(found, str):
+        if isinstance(found, str) and not model_router.ready_without_local():
             return found
     else:
         agent_kwargs["server"] = server
@@ -999,6 +1195,7 @@ def run_plan(
             run_id = run_id,
             resume = resume,
             texts = _new_texts(given) if resume else {},
+            answer = str(arguments.get("answer") or "").strip()[:4000],
             review = arguments.get("review") is True,
             session_id = session_id,
             cancel_event = cancel,
@@ -1035,6 +1232,7 @@ def _run(
     run_id: str,
     resume: str,
     texts: dict[str, str],
+    answer: str,
     review: bool,
     session_id: Optional[str],
     cancel_event,
@@ -1056,7 +1254,7 @@ def _run(
             return f"Error: plan {resume} cannot be resumed: {exc}."
         if run is None:
             return f"Error: no plan {resume!r} in this chat's project."
-        goal, nodes = run["goal"], _resumed(run, agents, texts)
+        goal, nodes = run["goal"], _resumed(run, agents, texts, answer)
         for node in nodes:
             if not node.settled and node.key in texts:
                 db.update_run_task(run_id, node.key, content = node.task)
@@ -1158,7 +1356,7 @@ def _run(
             elif not resume:
                 # After a restart the project is no longer as the plan found it.
                 supervisor.check_before()
-        supervisor.run_tasks()
+        supervisor.run_plan_tasks(agents, server)
         cycles = 0
         # Half-finished work is not reviewed: the tasks that failed say what is wrong with it.
         reviewing = review and writes and supervisor.finished
@@ -1177,6 +1375,9 @@ def _run(
         proof = verification(supervisor, verdict, reviewing) if writes else None
         if supervisor.cancelled:
             status = "cancelled" if supervisor.by_user else "interrupted"
+        elif supervisor.question:
+            # Stopped, not failed: it goes on with the answer.
+            status, supervisor.stop_reason = "interrupted", ASKS + supervisor.question
         elif supervisor.finished and (approved or not reviewing):
             status = "failed" if proof and proof["state"] == "failed" else "completed"
         report = supervisor.report()
@@ -1491,6 +1692,10 @@ def tool_definition(agents: Optional[list[dict]] = None) -> Optional[dict]:
                     "run_in_background": {
                         "type": "boolean",
                         "description": "Return at once with a job id; read it with terminal_output.",
+                    },
+                    "answer": {
+                        "type": "string",
+                        "description": "With resume: what the user answered to the plan's question.",
                     },
                     "resume": {
                         "type": "string",

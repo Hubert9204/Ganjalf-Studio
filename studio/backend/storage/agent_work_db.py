@@ -257,10 +257,16 @@ def ensure_tables(conn: sqlite3.Connection) -> None:
             updated_at INTEGER NOT NULL,
             started_at INTEGER,
             finished_at INTEGER,
-            archived_at INTEGER
+            archived_at INTEGER,
+            replaced INTEGER NOT NULL DEFAULT 0
         )
         """
     )
+    if "replaced" not in {
+        row[1] for row in conn.execute("PRAGMA table_info(agent_tasks)").fetchall()
+    }:
+        # Its plan went another way: kept to be seen, no longer part of what is to do.
+        conn.execute("ALTER TABLE agent_tasks ADD COLUMN replaced INTEGER NOT NULL DEFAULT 0")
     conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_agent_tasks_list ON agent_tasks(list_key, archived_at, position)"
     )
@@ -423,6 +429,7 @@ def task_from_row(row: sqlite3.Row) -> dict:
         "error": row["error"],
         "interrupted": row["interrupted_at"] is not None,
         "interruptedAt": row["interrupted_at"],
+        "replaced": bool(row["replaced"]),
         "createdAt": row["created_at"],
         "updatedAt": row["updated_at"],
         "startedAt": row["started_at"],
@@ -636,8 +643,14 @@ def _reviews(row: sqlite3.Row) -> list[dict]:
     return reviews
 
 
+# How a plan's error starts when it stopped to hear from the user.
+ASKS = "it asks the user: "
+
+
 def run_from_row(row: sqlite3.Row) -> dict:
+    asks = row["status"] == "interrupted" and (row["error"] or "").startswith(ASKS)
     return {
+        "question": row["error"].removeprefix(ASKS) if asks else None,
         "id": row["id"],
         "sessionId": row["session_id"],
         "threadId": row["thread_id"],
@@ -848,13 +861,13 @@ def update_run_task(run_id: str, key: str, **changes: Any) -> None:
 
 
 def add_run_task(run_id: str, scope: Scope, node: dict) -> None:
-    """A task added to a running plan (a fix the review asked for)."""
+    """A task added to a running plan: a fix the review asked for, or another way to do the rest."""
     now = now_ms()
     with connect("BEGIN IMMEDIATE") as conn:
         conn.execute(
             "INSERT INTO agent_tasks (id, list_key, run_id, key, agent, session_id, thread_id,"
-            " project_id, position, content, status, created_at, updated_at)"
-            " SELECT ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(MAX(position), 0) + 1, ?, 'pending', ?, ?"
+            " project_id, position, content, status, depends_on_json, created_at, updated_at)"
+            " SELECT ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(MAX(position), 0) + 1, ?, 'pending', ?, ?, ?"
             " FROM agent_tasks WHERE run_id = ?",
             (
                 f"{run_id}-{node['key']}",
@@ -866,11 +879,21 @@ def add_run_task(run_id: str, scope: Scope, node: dict) -> None:
                 scope.thread_id,
                 scope.project_id,
                 clip(node["content"]),
+                json.dumps([f"{run_id}-{key}" for key in node.get("depends_on") or []]),
                 now,
                 now,
                 run_id,
             ),
         )
+        if node.get("files"):
+            (config,) = conn.execute(
+                "SELECT config_json FROM agent_runs WHERE id = ?", (run_id,)
+            ).fetchone()
+            config = json.loads(config)
+            config.setdefault("files", {})[node["key"]] = node["files"]
+            conn.execute(
+                "UPDATE agent_runs SET config_json = ? WHERE id = ?", (json.dumps(config), run_id)
+            )
 
 
 def finish_run(
@@ -921,14 +944,19 @@ def claim_run(run_id: str, session_id: str) -> Optional[dict]:
             " finished_at = NULL WHERE id = ?",
             (server_id(), now, run_id),
         )
+        errors = dict(
+            conn.execute("SELECT key, error FROM agent_tasks WHERE run_id = ?", (run_id,)).fetchall()
+        )
         # They wait for their turn again. One a server stop cut off stays marked until an agent takes
         # it up.
         conn.execute(
             "UPDATE agent_tasks SET status = 'pending', attempts = 0, error = NULL, server_id = NULL,"
-            " finished_at = NULL, updated_at = ? WHERE run_id = ? AND status != 'completed'",
+            " finished_at = NULL, updated_at = ? WHERE run_id = ? AND status != 'completed'"
+            " AND replaced = 0",
             (now, run_id),
         )
-        return _run_with_tasks(conn, row)
+        # With what stopped each task: the next agent is told.
+        return {**_run_with_tasks(conn, row), "errors": errors}
 
 
 def _run_with_tasks(conn: sqlite3.Connection, row: sqlite3.Row) -> dict:
@@ -950,6 +978,34 @@ def _run_with_tasks(conn: sqlite3.Connection, row: sqlite3.Row) -> dict:
     }
 
 
+def observed_models(tasks: int = 400) -> dict[str, dict]:
+    """How the models did in the plans' last tasks: attempts, how many of them finished the task, and the
+    seconds one took. Counted from the records; a model that never worked is not in it."""
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT history_json FROM agent_tasks WHERE run_id IS NOT NULL AND history_json != '[]'"
+            " ORDER BY updated_at DESC LIMIT ?",
+            (tasks,),
+        ).fetchall()
+    found: dict[str, dict] = {}
+    for (history,) in rows:
+        for attempt in json.loads(history):
+            # One that was stopped says nothing about the model.
+            if not attempt.get("model") or attempt.get("status") in ("cancelled", "interrupted"):
+                continue
+            seen = found.setdefault(
+                attempt["model"], {"attempts": 0, "finished": 0, "seconds": 0.0}
+            )
+            seen["attempts"] += 1
+            seen["finished"] += attempt.get("status") == "completed"
+            seen["seconds"] += (
+                (attempt.get("finishedAt") or 0) - (attempt.get("startedAt") or 0)
+            ) / 1000
+    for seen in found.values():
+        seen["seconds"] = round(seen["seconds"] / seen["attempts"], 1)
+    return found
+
+
 def get_run(run_id: str) -> Optional[dict]:
     recover_once()
     with connect() as conn:
@@ -969,7 +1025,7 @@ def list_runs(thread_id: Optional[str] = None, limit: int = 50) -> list[dict]:
         ).fetchall()
         counts: dict[str, dict[str, int]] = {row["id"]: {} for row in rows}
         for run_id, status, count in conn.execute(
-            "SELECT run_id, status, COUNT(*) FROM agent_tasks WHERE run_id IS NOT NULL"
+            "SELECT run_id, status, COUNT(*) FROM agent_tasks WHERE run_id IS NOT NULL AND replaced = 0"
             " GROUP BY run_id, status"
         ).fetchall():
             if run_id in counts:

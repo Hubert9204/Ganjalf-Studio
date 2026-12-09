@@ -6,8 +6,12 @@ that are loaded in llama.cpp, for instance a small one to survey and a large one
 choice, and whenever the chosen model cannot take the role now, the chat's own model does the work
 and the trace says why: with one model loaded nothing changes.
 
+A role can also be given to a model of a saved connection (Settings > Connections): another computer
+of the user, or a provider that may cost money. That happens only where the user chose it for the role,
+and never as a fallback: when a connection does not work, the chat's own model does the work.
+
 What it never does: load, unload or swap a model (on one GPU that would end the chat's model in the
-middle of its turn), or turn to a remote provider. A sub-agent keeps one model from its first turn
+middle of its turn), or turn to a remote provider by itself. A sub-agent keeps one model from its first turn
 to its last, because tool calls and cached context do not move between models.
 """
 
@@ -16,6 +20,7 @@ from __future__ import annotations
 import logging
 import re
 from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any, Iterator, Optional
 
@@ -34,9 +39,120 @@ class Choice:
     slot: Any  # an ExtraSlot, or None for the primary model
     model: Optional[str]
     reason: str
-    # Why the user's choice does not work in the role now: not_loaded, no_tools, small_context.
+    # Why the user's choice does not work in the role now: not_loaded, no_tools, small_context,
+    # no_connection.
     problem: Optional[str] = None
+    remote: Optional["Remote"] = None
 
+
+# --- saved connections -------------------------------------------------------------------------------
+
+REMOTE_PREFIX = "connection:"
+# Types that answer at /chat/completions with OpenAI's tool calls.
+REMOTE_TYPES = frozenset(
+    "openai deepseek openrouter zai kimi mistral minimax xai nvidia vercel opencode opencode_go qwen "
+    "qwencloud huggingface vllm custom ollama llama_cpp lemonade".split()
+)
+# What llama-server understands and others refuse or ignore.
+_LOCAL_ONLY = (
+    "thinking_budget_tokens",
+    "chat_template_kwargs",
+    "top_k",
+    "min_p",
+    "repeat_penalty",
+)
+
+
+class Remote(str):
+    """A connection's address, as the sub-agents' transport takes it (agents._post)."""
+
+    model: str
+    label: str
+    provider_type: str
+
+    @property
+    def completions(self) -> str:
+        return f"{self.rstrip('/')}/chat/completions"
+
+    def shape(self, payload: dict) -> dict:
+        """The request in the words this kind of server knows."""
+        shaped = {key: value for key, value in payload.items() if key not in _LOCAL_ONLY}
+        shaped["model"] = self.model
+        if self.provider_type == "openai":
+            shaped["max_completion_tokens"] = shaped.pop("max_tokens", None)
+            # Its reasoning models take only their own values.
+            shaped.pop("temperature", None)
+            shaped.pop("top_p", None)
+        return shaped
+
+
+def _usable(row: dict) -> bool:
+    return bool(
+        row["is_enabled"]
+        and row["provider_type"] in REMOTE_TYPES
+        and (row.get("api_type") or "chat_completions") == "chat_completions"
+    )
+
+
+def connections() -> list[dict]:
+    """The saved connections a role can be given to, with their models."""
+    from storage import providers_db
+
+    return [
+        {
+            "id": row["id"],
+            "name": row["display_name"],
+            "type": row["provider_type"],
+            "models": row["models"] or [],
+        }
+        for row in providers_db.list_providers()
+        if _usable(row) and row["models"]
+    ]
+
+
+def _remote(wanted: str) -> "Optional[tuple[Remote, dict]]":
+    """The connection a choice names, with its headers; None when it is not there or off."""
+    from core.inference.providers import PROVIDER_REGISTRY, validate_provider_base_url
+    from storage import providers_db
+    from storage.credential_secrets import get_provider_api_key
+
+    provider_id, _, model = wanted.removeprefix(REMOTE_PREFIX).partition("/")
+    row = providers_db.get_provider(provider_id)
+    if not row or not _usable(row) or model not in (row["models"] or []):
+        return None
+    base = row.get("base_url") or PROVIDER_REGISTRY[row["provider_type"]]["base_url"]
+    if not base:
+        return None
+    remote = Remote(validate_provider_base_url(base))
+    remote.model, remote.provider_type = model, row["provider_type"]
+    remote.label = f"{row['display_name']} · {model}"
+    key = get_provider_api_key(provider_id)
+    headers = {str(k): str(v) for k, v in (row.get("extra_headers") or {}).items()}
+    if key:
+        headers["Authorization"] = f"Bearer {key}"
+    return remote, headers
+
+
+_remote_now: ContextVar["Optional[tuple[Remote, dict]]"] = ContextVar(
+    "ganjalf_agent_connection", default = None
+)
+
+
+def remote_now() -> "Optional[tuple[Remote, dict]]":
+    """The connection the running agent's role was given to."""
+    return _remote_now.get()
+
+
+def ready_without_local() -> bool:
+    """Whether agents can work although no llama.cpp model is loaded: every role has a connection."""
+    try:
+        roles = get_roles()
+        return all(
+            (wanted or "").startswith(REMOTE_PREFIX) and _remote(wanted) is not None
+            for wanted in roles.values()
+        )
+    except Exception:  # noqa: BLE001 -- then they need a loaded model, as before
+        return False
 
 _CACHED = re.compile(r"^.*[/\\]models--([^/\\]+?)--([^/\\]+)[/\\]snapshots[/\\][^/\\:]+")
 
@@ -146,6 +262,21 @@ def choose(role: str) -> Choice:
         wanted = None
     if not wanted:
         return Choice(role, current, own, "the chat's model")
+    if wanted.startswith(REMOTE_PREFIX):
+        try:
+            found = _remote(wanted)
+        except Exception:  # noqa: BLE001 -- a connection that cannot be read is one that is not there
+            logger.warning("the connection of the role %s cannot be used", role, exc_info = True)
+            found = None
+        if found is not None:
+            return Choice(role, current, found[0].label, "chosen for this role", remote = found[0])
+        return Choice(
+            role,
+            current,
+            own,
+            "a connection was chosen, but it is not there or turned off",
+            problem = "no_connection",
+        )
     if own and wanted.casefold() == own.casefold():
         return Choice(role, current, own, "chosen for this role")
     for model in loaded_models():
@@ -177,7 +308,10 @@ def using(role: str) -> Iterator[Choice]:
             # Unloaded between the choice and now.
             choice = Choice(role, None, None, f"{choice.model} was unloaded")
         token = routed_slot.set(choice.slot)
+        wanted = get_roles().get(role) if choice.remote is not None else None
+        remote = _remote_now.set(_remote(wanted) if wanted else None)
         try:
             yield choice
         finally:
+            _remote_now.reset(remote)
             routed_slot.reset(token)

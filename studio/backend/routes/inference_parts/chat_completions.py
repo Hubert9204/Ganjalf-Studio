@@ -5032,7 +5032,8 @@ def _plugin_agent_tool() -> Optional[dict]:
     """run_agent (built-in explore and general-purpose agents, plus plugin agents) when a llama.cpp model is loaded."""
     try:
         from core.plugins.agents import tool_definition
-        if not get_llama_cpp_backend().is_loaded:
+        from core.plugins.model_router import ready_without_local
+        if not get_llama_cpp_backend().is_loaded and not ready_without_local():
             return None
         return tool_definition()
     except Exception as exc:

@@ -21,6 +21,10 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
+from utils.account_context import current_account_id
+
+from . import resources
+
 logger = logging.getLogger(__name__)
 
 RUN_AGENT = "run_agent"
@@ -29,6 +33,8 @@ MAX_ROUNDS = 25
 # calls. One that repeats itself still ends at MAX_ROUNDS.
 MAX_WORK_ROUNDS = 50
 CIRCLING_CALLS = 5
+# The last calls were all repeats: it ends here and not at the last round.
+STUCK_CALLS = 4
 # Ganjalf: a model that never stops exploring (Qwen3-Coder-Next did it 35 times in the tests) is
 # told how many rounds it has left, and its last round has no tools, so a report always comes back.
 WRAP_UP_ROUNDS = 3
@@ -318,6 +324,17 @@ class AgentRecord:
             seen.add(key)
         return repeated
 
+    @property
+    def repeated_in_a_row(self) -> int:
+        """How many of the last calls were all repeats of earlier ones."""
+        seen: set[tuple] = set()
+        row = 0
+        for call in self.calls:
+            key = (call["name"], call["arguments"], call["result"])
+            row = row + 1 if key in seen else 0
+            seen.add(key)
+        return row
+
 
 class _Stopped(Exception):
     pass
@@ -379,12 +396,19 @@ def _post(
     usage: Optional[dict] = None
     finish_reason: Optional[str] = None
     started = time.monotonic()
+    from .model_router import Remote
+
+    remote = base_url if isinstance(base_url, Remote) else None
+    url = remote.completions if remote else f"{base_url}/v1/chat/completions"
+    payload = remote.shape(payload) if remote else payload
     with httpx.Client(
-        timeout = httpx.Timeout(timeout, read = 60.0), headers = headers, trust_env = False
+        timeout = httpx.Timeout(timeout, read = 300.0 if remote else 60.0),
+        headers = headers,
+        trust_env = remote is not None,
     ) as client:
         with client.stream(
             "POST",
-            f"{base_url}/v1/chat/completions",
+            url,
             json = {**payload, "stream": True, "stream_options": {"include_usage": True}},
         ) as response:
             if response.status_code >= 400:
@@ -655,7 +679,12 @@ def _run_agent(
         body = expand(body, agent["plugin"]) if "${" in body else body
 
     model_name = None
-    if server is None:
+    from .model_router import readable, remote_now
+
+    connection = remote_now() if server is None else None
+    if connection is not None:
+        server, context_tokens = connection, None
+    elif server is None:
         try:
             from routes.inference import get_llama_cpp_backend
 
@@ -673,14 +702,13 @@ def _run_agent(
     budget = context_budget_chars(context_tokens)
     if context_chars:
         budget = min(budget, max(MIN_CONTEXT_CHARS, context_chars))
-    from .model_router import readable
-
     record.agent, record.model = agent["id"], readable(model_name)
+    if connection is not None:
+        record.model = connection[0].label
     record.context_length = context_tokens
 
     from core.inference.agent_tools import GLOB_TOOL, GREP_TOOL, READ_FILE_TOOL
-    from core.inference.llama_tool_schema import llama_grammar_tools
-    from core.inference.tools import ALL_TOOLS, _get_workdir, execute_tool
+    from core.inference.tools import ALL_TOOLS, _get_workdir
 
     workdir = _get_workdir(session_id)
     pool = [tool for tool in ALL_TOOLS if tool["function"]["name"] != RUN_AGENT]
@@ -693,15 +721,65 @@ def _run_agent(
     from .plan_files import Guard
 
     guard = Guard()
-    started = time.monotonic()
-    steps: list[str] = []
     sampling = agent_sampling(model_name)
     writes = any(tool["function"]["name"] in _WORK_TOOLS for tool in tools)
     rounds = MAX_WORK_ROUNDS if writes else MAX_ROUNDS
     seconds = MAX_WORK_SECONDS if writes else MAX_SECONDS
+    me = resources.AtWork(agent["id"], current_account_id(), model = record.model)
+    me.plan_id, me.task = resources.plan_task.get()
+    with resources.present(me):
+        return _rounds(
+            agent,
+            tools,
+            messages,
+            record,
+            me,
+            guard,
+            base_url = base_url,
+            headers = headers,
+            sampling = sampling,
+            context_tokens = context_tokens,
+            budget = budget,
+            rounds = rounds,
+            seconds = seconds,
+            session_id = session_id,
+            cancel_event = cancel_event,
+            disable_sandbox = disable_sandbox,
+            website_policy = website_policy,
+        )
+
+
+def _rounds(
+    agent: dict,
+    tools: list[dict],
+    messages: list[dict],
+    record: AgentRecord,
+    me: resources.AtWork,
+    guard: Any,
+    *,
+    base_url: str,
+    headers: Optional[dict],
+    sampling: dict,
+    context_tokens: Optional[int],
+    budget: int,
+    rounds: int,
+    seconds: int,
+    session_id: Optional[str],
+    cancel_event,
+    disable_sandbox: bool,
+    website_policy: Optional[dict],
+) -> str:
+    """The agent's turns: the model answers, its calls run, until it reports or has to."""
+    from core.inference.llama_tool_schema import llama_grammar_tools
+    from core.inference.tools import _get_workdir, execute_tool
+
+    workdir = _get_workdir(session_id)
+    started = time.monotonic()
+    steps: list[str] = []
     for round_number in range(rounds):
         if cancel_event is not None and cancel_event.is_set():
             return CANCELLED
+        me.did("thinking")
         record.trimmed_results += trim_history(messages, budget)
         record.rounds = round_number + 1
         payload: dict = {
@@ -711,7 +789,9 @@ def _run_agent(
             **sampling,
         }
         out_of_time = time.monotonic() - started > seconds
-        circling = round_number >= MAX_ROUNDS - 1 and record.repeated_calls >= CIRCLING_CALLS
+        circling = record.repeated_calls >= CIRCLING_CALLS and (
+            round_number >= MAX_ROUNDS - 1 or record.repeated_in_a_row >= STUCK_CALLS
+        )
         if out_of_time or circling or round_number == rounds - 1:
             # The last round (or the time limit): no more tools, the report now.
             try:
@@ -762,6 +842,7 @@ def _run_agent(
                 calls[index] = {**call, "function": {**function, "arguments": _unreadable(raw)}}
             allowed = {tool["function"]["name"] for tool in tools}
             call_started = time.monotonic()
+            me.did(name)
             if name not in allowed:
                 result = f"Error: {name or 'that tool'} is not one of your tools ({', '.join(sorted(allowed))})."
             elif index == cut:
@@ -784,6 +865,11 @@ def _run_agent(
             if cancel_event is not None and cancel_event.is_set():
                 return CANCELLED
             text = _clip_result(_strip_images(result))
+            if record.repeated_in_a_row == STUCK_CALLS - 1:
+                text += (
+                    "\n\n[You have had this very answer to this very call before. Calling it again "
+                    "changes nothing: try another way, or report what stops you.]"
+                )
             messages.append(
                 {
                     "role": "tool",

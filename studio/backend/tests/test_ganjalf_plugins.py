@@ -813,7 +813,7 @@ def test_a_sub_agent_that_never_stops_is_warned_and_still_reports(studio, tmp_pa
             return {"content": "Read 23 files; the bug is in core.js:491.", "tool_calls": []}
         call = {
             "id": f"c{len(seen)}",
-            "function": {"name": "glob", "arguments": '{"pattern": "*.js"}'},
+            "function": {"name": "glob", "arguments": f'{{"pattern": "{len(seen)}*.js"}}'},
         }
         return {"content": "", "tool_calls": [call]}
 
@@ -1116,5 +1116,7 @@ def test_an_agent_that_works_gets_more_rounds_unless_it_repeats_itself(
     assert len(asked) == plugin_agents.MAX_WORK_ROUNDS
     asked.clear()
     same = True
-    assert f"{plugin_agents.MAX_ROUNDS} rounds limit" in _work()
-    assert len(asked) == plugin_agents.MAX_ROUNDS
+    # One call and five repeats of it, then the report: not 25 rounds of the same.
+    assert f"{plugin_agents.CIRCLING_CALLS + 2} rounds limit" in _work()
+    assert len(asked) == plugin_agents.CIRCLING_CALLS + 2
+    assert "Calling it again changes nothing" in str(asked[-1]["messages"])

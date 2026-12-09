@@ -144,7 +144,7 @@ def _run_plan(task: EvalTask, session_id: str, cancel_event, server, kwargs: dic
     verdicts: list[Optional[str]] = []
     try:
         runner.check_before()
-        runner.run_tasks()
+        runner.run_plan_tasks(agents, server)
         if runner.finished:
             runner.check_after()
             supervisor._review(runner, None, server, kwargs, verdicts = verdicts)

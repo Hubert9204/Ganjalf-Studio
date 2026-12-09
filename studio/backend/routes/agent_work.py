@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from auth.authentication import authenticated_via_api_key, get_current_subject
 from core.inference import agent_tools
-from core.plugins import model_router
+from core.plugins import model_router, resources
 from state import tool_approvals
 from state.tool_policy import get_tool_policy
 from storage import agent_work_db as db
@@ -274,6 +274,32 @@ def _model_roles() -> dict:
         },
         "problems": {role: choice.problem for role, choice in choices.items()},
         "minContext": model_router.MIN_CONTEXT,
+        # Models elsewhere that a role can be given to. Only by choice: nothing falls back to them.
+        "connections": model_router.connections(),
+        "observed": db.observed_models(),
+    }
+
+
+@router.get("/resources")
+def get_resources(current_subject: str = Depends(get_current_subject)) -> dict:
+    """The machine as the supervisor sees it, and the caller's agents at work. Of other accounts only
+    how many agents they have running."""
+    mine = resources.agents_at_work(current_account_id())
+    return {
+        **resources.snapshot(),
+        "agents": len(resources.agents_at_work()),
+        "atWork": [
+            {
+                "agent": me.agent,
+                "planId": me.plan_id,
+                "task": me.task,
+                "model": me.model,
+                "step": me.step,
+                "startedAt": int(me.started * 1000),
+                "activeAt": int(me.active * 1000),
+            }
+            for me in mine
+        ],
     }
 
 
