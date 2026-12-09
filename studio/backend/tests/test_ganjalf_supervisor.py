@@ -646,3 +646,17 @@ def test_with_one_model_slot_a_background_plan_runs_here(monkeypatch):
     monkeypatch.setattr(supervisor, "model_slots", lambda: 2)
     job = supervisor.run_plan(dict(arguments), session_id = "s")
     assert "Plan id: " in job and supervisor.FOREGROUND_NOTE not in job
+
+
+def test_a_plan_whose_model_is_unloaded_stops_as_interrupted_and_is_resumed(monkeypatch):
+    """On a real run the model was unloaded at a restart while a plan ran: every task left failed with
+    "none is loaded" and the plan read as failed."""
+    gone = "invalid:run_agent needs a GGUF model loaded in llama.cpp; none is loaded."
+    fake = FakeAgents({"a": "done", "b": gone, "c": "done"})
+    monkeypatch.setattr(agents, "run_agent", fake)
+    report = call({"goal": "g", "tasks": [task("a"), task("b", ["a"]), task("c", ["b"])]})
+    assert "the model was unloaded" in report
+    (stored,) = db.list_runs()
+    assert stored["status"] == "interrupted" and fake.keys() == ["a", "b"]
+    fake.endings["b"] = "done"
+    assert "3/3 tasks completed" in call({"resume": stored["id"]})

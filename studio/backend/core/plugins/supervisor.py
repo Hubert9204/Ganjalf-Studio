@@ -75,6 +75,9 @@ RESULT_RULE = (
 )
 
 
+# What run_agent answers when no model is loaded (core/plugins/agents.py).
+MODEL_GONE = "needs a GGUF model loaded"
+
 FOREGROUND_NOTE = (
     "(Run here, not in the background: the model server answers one request at a time, so the "
     "chat's turns would have taken it from the agents.)"
@@ -524,6 +527,8 @@ class Supervisor:
         self.stop = threading.Event()
         self.stop_reason = ""
         self.server_stopping = False
+        # The model was unloaded under the plan (a restart, a switch): the rest waits for a resume.
+        self.model_gone = False
         self.records: list[AgentRecord] = []
         self.reviews: list[dict] = []
         # What the plan is held to: its files and the project's tests from before it began.
@@ -659,7 +664,7 @@ class Supervisor:
             return None  # only the user can answer
         if device_sync.unreachable(self.session_id):
             return None  # nobody can work on it now; a resume goes on from here
-        if status == "invalid" and "needs a GGUF model" in problem:
+        if status == "invalid" and MODEL_GONE in problem:
             return None
         if problem in problems and status != "error":
             return None  # the same end twice: a third time would be the same
@@ -681,6 +686,11 @@ class Supervisor:
             if finished:
                 node.status, node.error = "completed", ""
                 break
+            if MODEL_GONE in problem and not self.stop.is_set():
+                # Every other task would fail the same way and the plan would read as failed.
+                self.model_gone = True
+                self.stop_reason = "the model was unloaded"
+                self.stop.set()
             following = self._next_agent(node, agent, problem, problems)
             problems.append(problem)
             node.error = problem
@@ -1443,6 +1453,8 @@ def _run(
         )
         if supervisor.cancelled:
             status = "cancelled" if supervisor.by_user else "interrupted"
+        elif supervisor.model_gone:
+            status = "interrupted"
         elif supervisor.question:
             # Stopped, not failed: it goes on with the answer.
             status, supervisor.stop_reason = "interrupted", ASKS + supervisor.question
