@@ -25,6 +25,8 @@ export type SkillRecord = {
   metadata?: Record<string, string> | null;
   allowed_tools?: string | null;
   path?: string | null;
+  /** Written by the model and not looked at by the user: it does not load itself yet. */
+  awaits_check?: boolean;
 };
 
 export type SkillDraft = {
@@ -244,6 +246,12 @@ export async function updateSkill(
   const updated = await parseResponse<SkillRecord>(response);
   await skillsMutated();
   return updated;
+}
+
+export async function approveSkill(name: string): Promise<void> {
+  const response = await authFetch(`/api/skills/${encodeURIComponent(name)}/approve`, { method: "POST" });
+  await parseResponse<unknown>(response);
+  await skillsMutated();
 }
 
 export async function deleteSkill(name: string): Promise<void> {

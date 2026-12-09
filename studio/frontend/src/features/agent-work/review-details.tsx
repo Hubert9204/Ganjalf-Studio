@@ -6,7 +6,14 @@ import { useT } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { Disclosure, TextBlock } from "./disclosure";
 import { StepIcon } from "./step-status";
-import type { AgentReview, ChangedFiles, ReviewFinding, ReviewTest, Severity } from "./types";
+import {
+  type AgentReview,
+  type ChangedFiles,
+  REVIEW_ASPECTS,
+  type ReviewFinding,
+  type ReviewTest,
+  type Severity,
+} from "./types";
 
 const SEVERITY_TONE: Record<Severity, string> = {
   critical: "bg-destructive/10 text-destructive",
@@ -21,7 +28,11 @@ export function reviewOutcome(review: AgentReview): TranslationKey {
   if (review.status === "stopped") return "agentWork.review.stopped";
   if (review.verdict === "APPROVED") return "agentWork.review.approved";
   if (review.verdict === "APPROVED_WITH_WARNINGS") return "agentWork.review.warnings";
+  if (review.verdict === "UNVERIFIABLE") return "agentWork.review.unverifiable";
   if (review.verdict === "REJECTED") {
+    return review.fix ? "agentWork.review.refusedFix" : "agentWork.review.refused";
+  }
+  if (review.verdict === "CHANGES_REQUESTED") {
     return review.fix ? "agentWork.review.rejectedFix" : "agentWork.review.rejected";
   }
   return "agentWork.review.none";
@@ -73,9 +84,10 @@ function Finding({ finding }: { finding: ReviewFinding }) {
 
 function TestRow({ test }: { test: ReviewTest }) {
   const t = useT();
-  const state = test.passed === null ? "warning" : test.passed ? "done" : "failed";
-  const label =
-    test.passed === null
+  const state = test.passed === null || test.knownFailure ? "warning" : test.passed ? "done" : "failed";
+  const label = test.knownFailure
+    ? "agentWork.proof.preexisting"
+    : test.passed === null
       ? "agentWork.review.testUnclear"
       : test.passed
         ? "agentWork.review.testPassed"
@@ -96,6 +108,45 @@ function TestRow({ test }: { test: ReviewTest }) {
   );
 }
 
+function Plain({ title, items }: { title: string; items: string[] }) {
+  if (items.length === 0) return null;
+  return (
+    <section className="space-y-1">
+      <Heading>{title}</Heading>
+      <ul className="list-disc space-y-1 ps-4 text-ui-13">
+        {items.map((text) => (
+          <li key={text} className="break-words">
+            {text}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** Which kinds of proof there are. A page that was only opened is not one that was used. */
+function Verifications({ items }: { items: NonNullable<AgentReview["verifications"]> }) {
+  const t = useT();
+  if (items.length === 0) return null;
+  return (
+    <section className="space-y-1.5">
+      <Heading>{t("agentWork.review.how")}</Heading>
+      <ul className="space-y-1 text-ui-12">
+        {items.map((item) => (
+          <li key={`${item.kind}:${item.what}`} className="flex items-start gap-2">
+            <StepIcon
+              state={item.passed === null ? "warning" : item.passed ? "done" : "failed"}
+              className="mt-px size-4"
+            />
+            <span className="shrink-0">{t(`agentWork.review.kind.${item.kind}`)}</span>
+            <code className="min-w-0 break-all text-muted-foreground">{item.what}</code>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function Heading({ children }: { children: string }) {
   return <h4 className="text-ui-12 font-semibold">{children}</h4>;
 }
@@ -104,6 +155,7 @@ export function ReviewDetails({ review }: { review: AgentReview }) {
   const t = useT();
   const findings = review.findings ?? [];
   const open = [...(review.unmetRequirements ?? []), ...(review.missingTests ?? [])];
+  const unseen = REVIEW_ASPECTS.filter((aspect) => review.aspects?.[aspect] === "not_checked");
   const tests = review.tests ?? [];
   const notes = review.notes ?? [];
   return (
@@ -128,16 +180,14 @@ export function ReviewDetails({ review }: { review: AgentReview }) {
           </ul>
         </section>
       ) : null}
-      {open.length > 0 ? (
-        <section className="space-y-1">
-          <Heading>{t("agentWork.review.missing")}</Heading>
-          <ul className="list-disc space-y-1 ps-4 text-ui-13">
-            {open.map((text) => (
-              <li key={text}>{text}</li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+      <Plain title={t("agentWork.proof.regressions")} items={review.regressions ?? []} />
+      <Plain title={t("agentWork.review.missing")} items={open} />
+      <Plain title={t("agentWork.review.unverified")} items={review.unverifiedRequirements ?? []} />
+      <Plain
+        title={t("agentWork.review.notLooked")}
+        items={unseen.map((aspect) => t(`agentWork.review.aspect.${aspect}`))}
+      />
+      <Verifications items={(review.verifications ?? []).filter((item) => item.kind !== "tests")} />
       {review.status === "done" ? (
         <section className="space-y-1.5">
           <Heading>{t("agentWork.review.tests")}</Heading>

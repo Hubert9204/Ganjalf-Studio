@@ -31,12 +31,16 @@ I modelli girano in locale con llama.cpp. Puoi anche collegare provider remoti, 
 | | |
 |---|---|
 | **Lavora nella cartella del progetto** | legge, cerca e modifica i file, usa il terminale, lascia accesi i server che servono. I comandi girano con limiti e controlli, in una sandbox dove il sistema la offre |
-| **Pianifica e divide** | `run_plan` crea attività con dipendenze, le affida agli agenti, ritenta quelle fallite. La modalità **Plan** invece ti mostra il piano e aspetta la tua approvazione |
+| **Pianifica e divide** | `run_plan` crea attività con dipendenze, le affida agli agenti, ritenta quelle fallite e cerca un'altra strada per ciò che resta. La modalità **Plan** invece ti mostra il piano e aspetta la tua approvazione |
 | **Fa controllare il risultato** | il revisore riceve la richiesta e i file cambiati, non il racconto di chi li ha scritti, ed esegue i test. Se trova problemi gravi, il lavoro torna indietro |
+| **Distingue finito da verificato** | esegue i test del progetto prima e dopo: un test già rotto non conta contro il lavoro, uno rotto dal lavoro sì. Se niente dimostra che funziona, lo dice |
+| **Si può tornare indietro** | ogni piano sa com'erano i file e quale attività li ha cambiati; si ripristina un file, o tutto, senza perdere le modifiche fatte da te |
+| **Ricorda il progetto** | decisioni, insidie e soluzioni con il loro grado di certezza; solo tu o un test confermate una voce |
 | **Non perde il lavoro** | attività, piani e processi sono salvati. Dopo un riavvio ciò che era in corso risulta interrotto, mai completato, e va verificato prima di riprendere |
 | **Mostra che cosa ha fatto** | linea del tempo, cronologia delle esecuzioni in parole semplici, dettagli tecnici a richiesta |
-| **Un modello per ruolo** | con più modelli caricati scegli chi pianifica, chi programma, chi cerca e chi revisiona |
-| **Vede le pagine che crea** | `check_page` le apre in un browser e restituisce errori, testo e screenshot |
+| **Un modello per ruolo** | con più modelli caricati scegli chi pianifica, chi programma, chi cerca e chi revisiona; volendo, anche un modello di un altro computer o di un provider |
+| **Vede le pagine che crea** | `check_page` le apre in un browser le usa (clic, campi, attese) e restituisce errori, testo e screenshot |
+| **Monta filmati e audio** | con FFmpeg, da un progetto con le sue versioni; il file esportato viene letto fino alla fine prima di dirlo pronto |
 | **Si usa da ogni dispositivo di casa** | stesse funzioni da PC, portatile, telefono e tablet, aggiornate in tempo reale; una vista semplice per la TV. I file di un progetto possono restare [su un altro tuo computer](docs/GANJALF_DEVICES.md) |
 | **Chiede il permesso** | regole per progetto, e conferma per `git push`, pubblicazioni e altre azioni che vedono altre persone |
 | **Skill e plugin** | skill `SKILL.md`, anche scritte dal modello, e plugin di Claude Code |
@@ -159,6 +163,7 @@ Quando l'utente chiede una revisione, leggi prima il diff e poi…
 | [studio/GANJALF_UPDATES.md](studio/GANJALF_UPDATES.md) | aggiornamenti, avviso nell'interfaccia, allineamento con Unsloth |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | come è fatto Ganjalf Studio: launcher e installer, backend (e le parti di `routes/inference.py`), giri degli strumenti, frontend, CI |
 | [docs/CODEBASE_CLEANUP_REPORT.md](docs/CODEBASE_CLEANUP_REPORT.md) | rapporto finale della pulizia: cosa è cambiato, cosa è stato provato e cosa no |
+| [docs/GANJALF_ENGINE_V2.md](docs/GANJALF_ENGINE_V2.md) | evoluzione del motore: audit, cosa è verificato e cosa no |
 | [docs/GANJALF_ENGINE_AUDIT.md](docs/GANJALF_ENGINE_AUDIT.md) | audit del motore per agenti: cosa c'era, cosa mancava, cosa resta aperto |
 | [docs/GANJALF_CODE_ANALYSIS.md](docs/GANJALF_CODE_ANALYSIS.md) | analisi del codice duplicato, obsoleto, ridondante e non ottimizzato, con un piano di intervento |
 | [docs/GANJALF_CLEANUP_AUDIT.md](docs/GANJALF_CLEANUP_AUDIT.md) | audit e piano del cleanup (training, Mac Intel, dipendenze) |

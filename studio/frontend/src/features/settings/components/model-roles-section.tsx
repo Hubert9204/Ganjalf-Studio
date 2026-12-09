@@ -6,7 +6,9 @@ import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
@@ -15,6 +17,7 @@ import {
   type AgentRole,
   type ModelRoles,
   type RoleProblem,
+  formatDuration,
   getModelRoles,
   setModelRole,
 } from "@/features/agent-work";
@@ -50,6 +53,14 @@ function RoleRow({
   const problem = state.problems[role];
   const working = state.now[role].model;
   const known = state.loaded.find((model) => chosen !== null && same(model.id, chosen));
+  const remote = (state.connections ?? []).flatMap((connection) =>
+    connection.models.map((model) => ({
+      id: `connection:${connection.id}/${model}`,
+      name: `${connection.name} · ${model}`,
+    })),
+  );
+  const away = remote.find((model) => model.id === chosen);
+  const seen = working ? state.observed?.[working.replace(/:[^:/]*$/, "")] ?? state.observed?.[working] : undefined;
   const explain = (code: RoleProblem) =>
     t(`agentWork.roles.problem.${code}`, { tokens: state.minContext });
   return (
@@ -62,6 +73,18 @@ function RoleRow({
             <span className="mt-1 block break-all text-foreground">
               {t("agentWork.roles.now", { model: working })}
             </span>
+          ) : null}
+          {seen ? (
+            <span className="mt-0.5 block">
+              {t("agentWork.roles.observed", {
+                finished: seen.finished,
+                attempts: seen.attempts,
+                time: formatDuration(seen.seconds * 1000),
+              })}
+            </span>
+          ) : null}
+          {away && !problem ? (
+            <span className="mt-0.5 block text-amber-700 dark:text-amber-300">{t("agentWork.roles.remote")}</span>
           ) : null}
           {problem ? (
             <span className="mt-0.5 block text-amber-700 dark:text-amber-300">{explain(problem)}</span>
@@ -77,14 +100,14 @@ function RoleRow({
         <SelectTrigger className="w-64" aria-label={t(`agentWork.roles.${role}`)}>
           {/* The name alone: an item's explanation does not fit here, and the row has it. */}
           <SelectValue>
-            {chosen === null ? t("agentWork.roles.chatModel") : chosen.split("/").at(-1)}
+            {chosen === null ? t("agentWork.roles.chatModel") : (away?.name ?? chosen.split("/").at(-1))}
           </SelectValue>
         </SelectTrigger>
         <SelectContent>
           <SelectItem value={CHAT_MODEL}>{t("agentWork.roles.chatModel")}</SelectItem>
-          {chosen !== null && !known ? (
+          {chosen !== null && !known && !away ? (
             <SelectItem value={chosen}>
-              {chosen} ({t("agentWork.roles.notLoaded")})
+              {chosen.split("/").at(-1)} ({t("agentWork.roles.notLoaded")})
             </SelectItem>
           ) : null}
           {state.loaded.map((model) => {
@@ -98,6 +121,16 @@ function RoleRow({
               </SelectItem>
             );
           })}
+          {remote.length > 0 ? (
+            <SelectGroup>
+              <SelectLabel>{t("agentWork.roles.connections")}</SelectLabel>
+              {remote.map((model) => (
+                <SelectItem key={model.id} value={model.id}>
+                  <span className="break-all">{model.name}</span>
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          ) : null}
         </SelectContent>
       </Select>
     </SettingsRow>

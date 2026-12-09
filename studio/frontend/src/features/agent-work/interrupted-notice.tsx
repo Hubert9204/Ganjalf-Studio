@@ -83,11 +83,14 @@ export function InterruptedPlan({
   const t = useT();
   const { busy, act } = useWorkAction(onChanged);
   const { done, total } = progress(run);
+  const asks = run.question;
   return (
     <Notice
-      title={t("agentWork.interrupted.plan", { goal: headline(run.goal) })}
+      title={t(asks ? "agentWork.question.title" : "agentWork.interrupted.plan", { goal: headline(run.goal) })}
       text={
-        total === 0
+        asks ? (
+          <p className="whitespace-pre-wrap break-words text-foreground">{asks}</p>
+        ) : total === 0
           ? t("agentWork.interrupted.planningText")
           : done === total
             ? t("agentWork.interrupted.reviewText", { total })
@@ -96,7 +99,7 @@ export function InterruptedPlan({
     >
       {onResume ? (
         <Button size="sm" variant="primary" onClick={onResume}>
-          {t("agentWork.interrupted.resume")}
+          {t(asks ? "agentWork.question.answer" : "agentWork.interrupted.resume")}
         </Button>
       ) : (
         goToChat

@@ -12,7 +12,9 @@ import {
   FlowIcon,
   Globe02Icon,
   Message01Icon,
+  PauseCircleIcon,
   PencilEdit02Icon,
+  PlayIcon,
   RefreshIcon,
   Search01Icon,
   Tick02Icon,
@@ -27,6 +29,7 @@ import { useLocale, useT } from "@/i18n";
 import { useTimeFormat, withTimeFormat } from "@/lib/time-format";
 import { cn } from "@/lib/utils";
 import { Disclosure, TextBlock } from "./disclosure";
+import { ALL, Filter } from "./filter";
 import { formatDuration } from "./plan-steps";
 import { useAgentName } from "./plan-timeline";
 import { type ToolKind, type TraceGroup, callSubject, dataNumber, dataText, modelName, traceGroups } from "./trace-groups";
@@ -40,6 +43,7 @@ const TOOL_ICONS: Record<ToolKind, typeof File01Icon> = {
   python: CodeIcon,
   web: Globe02Icon,
   page: BrowserIcon,
+  media: PlayIcon,
   tasks: CheckListIcon,
   agent: BotIcon,
   other: Wrench01Icon,
@@ -54,13 +58,19 @@ const EVENT_ICONS: Record<string, typeof File01Icon> = {
   retry: RefreshIcon,
   review_start: Search01Icon,
   review: CheckListIcon,
+  checks: CheckListIcon,
+  wait: PauseCircleIcon,
+  replan: FlowIcon,
+  memory: AiBrain01Icon,
   end: Tick02Icon,
 };
 
 const VERDICTS: Record<string, TranslationKey> = {
   APPROVED: "agentWork.review.approved",
   APPROVED_WITH_WARNINGS: "agentWork.review.warnings",
-  REJECTED: "agentWork.review.rejected",
+  UNVERIFIABLE: "agentWork.review.unverifiable",
+  CHANGES_REQUESTED: "agentWork.review.rejected",
+  REJECTED: "agentWork.review.refused",
   none: "agentWork.review.none",
 };
 
@@ -83,7 +93,7 @@ function isProblem(group: TraceGroup): boolean {
   if (group.kind === "tool") return group.failed === group.events.length;
   if (group.kind === "retry") return true;
   if (group.kind === "agent_end") return status !== "completed";
-  return ["error", "blocked", "failed", "REJECTED", "none"].includes(status ?? "");
+  return ["error", "blocked", "failed", "CHANGES_REQUESTED", "REJECTED", "none"].includes(status ?? "");
 }
 
 function useGroupText(): (group: TraceGroup) => string {
@@ -124,6 +134,14 @@ function useGroupText(): (group: TraceGroup) => string {
         return t("agentWork.review.running");
       case "review":
         return t(VERDICTS[event.status ?? "none"] ?? "agentWork.review.none");
+      case "checks":
+        return t(event.name === "checks_before" ? "agentWork.event.checks" : "agentWork.event.checksAfter");
+      case "wait":
+        return t(event.status === "reduced" ? "agentWork.event.reduced" : "agentWork.event.wait");
+      case "replan":
+        return t(event.status === "ok" ? "agentWork.event.replan" : "agentWork.event.noReplan");
+      case "memory":
+        return t("agentWork.event.memory", { count: dataNumber(event, "entries") ?? 0 });
       case "end":
         return t("agentWork.event.end", { state: ending ? t(ending) : (event.status ?? "") });
       default:
@@ -241,13 +259,35 @@ function GroupRow({ group, technical, clock }: { group: TraceGroup; technical: b
   );
 }
 
+function known(events: TraceEvent[], name: (event: TraceEvent) => string | null): string[] {
+  return [...new Set(events.flatMap((event) => name(event) ?? []))].sort();
+}
+
 export function TraceView({ trace }: { trace: AgentTrace }) {
   const t = useT();
   const locale = useLocale();
   useTimeFormat();
   const id = useId();
   const [technical, setTechnical] = useState(false);
-  const groups = useMemo(() => traceGroups(trace.events), [trace.events]);
+  const [agent, setAgent] = useState(ALL);
+  const [tool, setTool] = useState(ALL);
+  const [problems, setProblems] = useState(false);
+  const agentName = useAgentName();
+  const agents = useMemo(() => known(trace.events, (event) => event.agent), [trace.events]);
+  const tools = useMemo(
+    () => known(trace.events, (event) => (event.kind === "tool" ? event.name : null)),
+    [trace.events],
+  );
+  // Before they are put together: a step of five calls with one failure shows that one.
+  const groups = useMemo(() => {
+    const chosen = trace.events.filter(
+      (event) =>
+        (agent === ALL || event.agent === agent) &&
+        (tool === ALL || (event.kind === "tool" && event.name === tool)) &&
+        (!problems || event.kind !== "tool" || event.status === "error"),
+    );
+    return traceGroups(chosen).filter((group) => !problems || isProblem(group));
+  }, [trace.events, agent, tool, problems]);
   const clock = new Intl.DateTimeFormat(
     locale,
     withTimeFormat({ hour: "numeric", minute: "2-digit", second: "2-digit" }, locale),
@@ -277,8 +317,20 @@ export function TraceView({ trace }: { trace: AgentTrace }) {
           )}
         </dl>
       ) : null}
+      {trace.events.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <Filter label={t("agentWork.filter.agent")} value={agent} onChange={setAgent} options={agents.map((id) => [id, agentName(id)])} />
+          <Filter label={t("agentWork.filter.tool")} value={tool} onChange={setTool} options={tools.map((id) => [id, id])} />
+          <label className="flex items-center gap-2 text-ui-13">
+            <Switch checked={problems} onCheckedChange={setProblems} />
+            {t("agentWork.filter.failed")}
+          </label>
+        </div>
+      ) : null}
       {groups.length === 0 ? (
-        <p className="text-ui-13 text-muted-foreground">{t("agentWork.noEvents")}</p>
+        <p className="text-ui-13 text-muted-foreground">
+          {t(trace.events.length > 0 ? "agentWork.filter.none" : "agentWork.noEvents")}
+        </p>
       ) : (
         <ol className="divide-y divide-border/60">
           {groups.map((group) => (

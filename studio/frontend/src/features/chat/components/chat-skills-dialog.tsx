@@ -65,6 +65,7 @@ import {
   useState,
 } from "react";
 import {
+  approveSkill,
   createSkill,
   deleteSkill,
   exportSkill,
@@ -822,6 +823,23 @@ export function ChatSkillsDialog({
               ) : null}
             </div>
 
+            {selected?.awaits_check ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/8 p-3 text-ui-13">
+                <p className="min-w-0 flex-1 basis-60">{t("skills.awaitsCheck")}</p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    void approveSkill(selected.name).catch((cause: unknown) =>
+                      toast.error(t("skills.updateError"), { description: describe(cause) }),
+                    )
+                  }
+                >
+                  {t("skills.approve")}
+                </Button>
+              </div>
+            ) : null}
             <div className="flex flex-wrap items-center gap-2">
               {selected ? (
                 <label className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -1041,6 +1059,9 @@ function SkillRow({
         />
         {skill.shadowed ? <Badge variant="secondary">{t("skills.shadowed")}</Badge> : null}
         {skill.linked ? <Badge variant="outline">{t("skills.linked")}</Badge> : null}
+        {skill.awaits_check ? (
+          <Badge variant="secondary">{t("agentWork.memory.state.unverified")}</Badge>
+        ) : null}
         {skill.valid ? null : <Badge variant="destructive">{t("skills.invalid")}</Badge>}
       </div>
       <Switch

@@ -10,6 +10,9 @@ const text = (value: unknown): string | undefined =>
   // A plan's id can be all digits, which the URL parser reads as a number.
   typeof value === "string" || typeof value === "number" ? String(value) : undefined;
 
+const LISTED = ["history", "processes", "memory", "benchmark"] as const;
+type ListedView = (typeof LISTED)[number];
+
 export const Route = createRoute({
   getParentRoute: () => rootRoute,
   path: "/agent-work",
@@ -17,14 +20,14 @@ export const Route = createRoute({
   // ?plan=<id> opens a plan, ?trace=<id> an execution, ?view= one of the lists.
   validateSearch: (
     search: Record<string, unknown>,
-  ): { plan?: string; trace?: string; view?: "history" | "processes" } => {
+  ): { plan?: string; trace?: string; view?: ListedView } => {
     const plan = text(search.plan);
     const trace = text(search.trace);
     const { view } = search;
     return {
       ...(plan ? { plan } : {}),
       ...(trace ? { trace } : {}),
-      ...(view === "history" || view === "processes" ? { view } : {}),
+      ...(LISTED.includes(view as ListedView) ? { view: view as ListedView } : {}),
     };
   },
   beforeLoad: () => requireAuth(),

@@ -9,7 +9,7 @@ import time
 import pytest
 
 from core.inference import background_jobs, tools
-from core.plugins import agents, supervisor
+from core.plugins import agents, resources, supervisor
 from core.plugins.supervisor import Node, Supervisor
 from storage import agent_work_db as db
 from utils.account_context import AccountContext, run_as
@@ -19,6 +19,9 @@ SERVER = ("http://127.0.0.1:1", None)
 
 @pytest.fixture(autouse = True)
 def _quick(monkeypatch, tmp_path):
+    # The plans here are about order and files; how little memory this machine has is another test's.
+    monkeypatch.setattr(resources, "_latest", (0.0, None))
+    monkeypatch.setattr(resources, "_memory", lambda: {"totalGb": 64.0, "freeGb": 48.0})
     monkeypatch.setattr(supervisor, "RETRY_WAIT_S", 0.0)
     monkeypatch.setattr(tools, "_get_workdir", lambda *_a, **_k: str(tmp_path))
     db.forget_server_for_tests()

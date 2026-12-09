@@ -39,7 +39,13 @@ export function ChatInterruptedWork() {
         <InterruptedPlan
           key={run.id}
           run={run}
-          onResume={() => write(t("agentWork.interrupted.planPrompt", { id: run.id }))}
+          onResume={() =>
+            write(
+              run.question
+                ? t("agentWork.question.prompt", { id: run.id, question: run.question })
+                : t("agentWork.interrupted.planPrompt", { id: run.id }),
+            )
+          }
           onChanged={changed}
           extra={
             <Link

@@ -1,5 +1,7 @@
 # Evoluzione del motore per agenti
 
+Lo stato nella matrice è quello **prima** del lavoro; com'è finita è in fondo, in *Risultato*.
+
 Audit fatto il 9 dicembre 2026 su `main` (`5475c4a`), leggendo il codice. La guida all'uso resta [`GANJALF_AGENT_ENGINE.md`](GANJALF_AGENT_ENGINE.md); l'audit della prima versione è in [`GANJALF_ENGINE_AUDIT.md`](GANJALF_ENGINE_AUDIT.md). I percorsi partono da `studio/backend`.
 
 ## Cosa c'è già e funziona (non si rifà)
@@ -48,3 +50,52 @@ Quello chiesto, con una variazione: la base del ripristino (5.1) si costruisce n
 ## Cosa non si può verificare da qui
 
 Su questa macchina non ci sono GPU né modelli, e i siti da cui scaricarli non sono raggiungibili. Agenti, strumenti, sandbox, browser e FFmpeg sono veri; le risposte del modello nei test sono scritte a mano. Nessun risultato del benchmark può essere prodotto qui.
+
+## Risultato
+
+**VV** implementata e verificata. **VM** implementata, non verificata con un modello reale: il codice è provato con strumenti veri, ma serve vedere come la usa un modello. **P** parziale.
+
+| # | Funzionalità | Stato | Prove (`studio/backend/tests`) |
+|---|---|---|---|
+| 1.1 | Test prima e dopo | VV | `test_ganjalf_plan_evidence.py`: pytest, unittest e node veri |
+| 1.2 | Cinque esiti del revisore | VM | `test_ganjalf_reviewer.py`: ogni esito dalle prove; le osservazioni le scrive il modello |
+| 1.3, 5.1 | File del piano e ripristino | VV | riavvio con processo ucciso, conflitti con l'utente, annullamento; usato dal browser |
+| 1.4 | File fuori ambito e conflitti | VV | `edit_file` li rifiuta; un comando li può cambiare, e si segnala |
+| 1.5 | "Fatto" dimostrato | VV | un "fatto" senza chiamate o senza modifiche viene ritentato |
+| 2.1 | Risorse | VV su CPU | `test_ganjalf_orchestration.py`: meno agenti, attesa, rinuncia. La lettura della VRAM usa quella di Studio e qui non c'è una GPU |
+| 2.2 | Nuova divisione del resto | VM | il lavoro finito resta, una volta sola, mai più permessi |
+| 2.3 | Stalli e domande | VM | chiamate identiche fermate prima; domanda, risposta e ripresa |
+| 2.4 | Connessioni per ruolo | VV con un server HTTP di prova | mai come ripiego, chiave mai nelle risposte |
+| 3.1 | Memoria del progetto | VM | `test_ganjalf_project_facts.py`: stati, doppioni, scelta per compito, segreti |
+| 3.2 | Filtri ed esportazione | VV | rapporto senza segreti; filtri usati dal browser |
+| 4.1 | Benchmark | VM | ogni compito con una soluzione giusta e una sbagliata. **Nessun modello è stato misurato** |
+| 4.2 | Verifica visiva | VV | `test_ganjalf_agent_toolset.py`: Chromium vero, pagina che si apre e non funziona |
+| 5.2 | Mappa dei progetti grandi | VV | 2.400 file in 2.600 caratteri. Non è un indice semantico del codice |
+| 6.1 | Strumenti per attività e MCP | VV | un server MCP vero: lettura sì, cancellazione no, server assente detto prima |
+| 6.2 | Skill scritte dal modello | VV | script controllati senza eseguirli; niente caricamento automatico finché l'utente non le guarda |
+| 7.1 | Filmati e audio | P | `test_ganjalf_media.py`: FFmpeg vero. Mancano un editor e le altre parti della Creative Suite |
+| 8.1 | Debito tecnico | P | eccezioni ignorate nei plugin. `routes/inference.py` resta com'è: spezzarlo è un lavoro a sé |
+
+### Le 15 prove chieste
+
+Agenti, strumenti, file, test, database e browser sono veri; le decisioni del modello sono scritte nella prova.
+
+| # | Prova | Esito | Dove |
+|---|---|---|---|
+| 1 | compito semplice | superata | `test_ganjalf_agent_eval.py`, compiti di livello 1 |
+| 2 | più file | superata | `plan_evidence`: *every_change_has_its_author* |
+| 3 | dipendenze | superata | `test_ganjalf_supervisor.py` |
+| 4 | in parallelo | superata | `plan_evidence`: *two_agents_at_once*; `supervisor` |
+| 5 | errore recuperabile | superata | `supervisor` (nuovo tentativo), `orchestration` (altra strada) |
+| 6 | errore non recuperabile | superata | `orchestration`: *only_so_often*; i compiti dipendenti non partono |
+| 7 | nuovi tentativi | superata | `supervisor` |
+| 8 | interruzione | superata | `plan_evidence`: server ucciso davvero |
+| 9 | ripresa | superata | stessa prova; `orchestration` con la risposta a una domanda |
+| 10 | test già falliti | superata | `plan_evidence`: *does_not_refuse_the_work* |
+| 11 | modifica non autorizzata | superata | `plan_evidence`: *outside_a_tasks_own* |
+| 12 | conflitto fra agenti | superata | `plan_evidence`: *two_agents_at_once* |
+| 13 | interazione con un'applicazione | superata per pagine web | `agent_toolset`: clic, campi e attese in Chromium. Non con applicazioni desktop |
+| 14 | strumenti esterni | superata | `agent_toolset`: server MCP in un processo suo; `media`: FFmpeg |
+| 15 | benchmark con un modello locale vero | **non eseguita** | qui non ci sono GPU né modelli. Si avvia da *Lavori → Benchmark* |
+
+In più è stato eseguito un piano intero attraverso un server HTTP compatibile con OpenAI: un compito impossibile, la nuova divisione del resto, un test riparato, uno già rotto prima, una pagina usata nel browser e il revisore. Quella prova ha trovato un errore, corretto: una richiesta bloccata dalla sandbox contava come prova che il programma rispondeva.

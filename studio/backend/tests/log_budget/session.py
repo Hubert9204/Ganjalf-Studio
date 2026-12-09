@@ -40,6 +40,8 @@ IDLE_POLLS: dict[str, tuple[float, str]] = {
     "/api/chat/revision": (4.0, "declared"),
     # Ganjalf: answered after 25 s when nothing changes (routes/live.py).
     "/api/live": (25.0, "declared"),
+    # Ganjalf: the Agent work page, every 10s and every 2s while agents work (machine-strip.tsx).
+    "/api/agent-work/resources": (10.0, "declared"),
     # Ganjalf: the chat header's background-jobs menu, every 5s (background-jobs-menu.tsx).
     "/api/inference/background-jobs": (5.0, "declared"),
     # Ganjalf: the chat header's project-rules menu, every 30s and on focus (project-rules-menu.tsx).

@@ -6,5 +6,5 @@ export { ChatInterruptedWork } from "./chat-interrupted";
 export { WorkOverviewWatcher, useWorkOverview } from "./live";
 export { TextBlock } from "./disclosure";
 export { PlanCard, usePlanOfCall } from "./plan-card";
-export { headline, planIdOf, progress as planProgress, reportedProgress, resumedLater } from "./plan-steps";
+export { formatDuration, headline, planIdOf, progress as planProgress, reportedProgress, resumedLater } from "./plan-steps";
 export { AGENT_ROLES, type AgentRole, type ModelRoles, type RoleProblem } from "./types";

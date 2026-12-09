@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from auth.authentication import authenticated_via_api_key, get_current_subject
 from core.agent_eval import __main__ as cli, runner, tasks
 from core.inference import tools
-from core.plugins import agents, supervisor
+from core.plugins import agents, resources, supervisor
 from routes import agent_work
 from storage import agent_work_db as db
 
@@ -192,6 +192,8 @@ REPORTS = {"fix-among-known-failures-1": "Fixed. test_usd still fails: currency.
 
 @pytest.fixture(autouse = True)
 def _fresh(monkeypatch):
+    monkeypatch.setattr(resources, "_latest", (0.0, None))
+    monkeypatch.setattr(resources, "_memory", lambda: {"totalGb": 64.0, "freeGb": 48.0})
     monkeypatch.setattr(supervisor, "RETRY_WAIT_S", 0.0)
     db.forget_server_for_tests()
 

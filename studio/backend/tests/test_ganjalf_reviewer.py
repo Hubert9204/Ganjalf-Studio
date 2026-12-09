@@ -8,7 +8,7 @@ import subprocess
 import pytest
 
 from core.inference import tools
-from core.plugins import agents, reviewer, supervisor
+from core.plugins import agents, resources, reviewer, supervisor
 from core.plugins.agents import AgentRecord
 from storage import agent_work_db as db
 
@@ -232,6 +232,8 @@ def project(tmp_path, monkeypatch):
     ):
         subprocess.run(["git", *command], cwd = root, check = True, capture_output = True)
     monkeypatch.setattr(tools, "_get_workdir", lambda *_a, **_k: str(root))
+    monkeypatch.setattr(resources, "_latest", (0.0, None))
+    monkeypatch.setattr(resources, "_memory", lambda: {"totalGb": 64.0, "freeGb": 48.0})
     monkeypatch.setattr(supervisor, "RETRY_WAIT_S", 0.0)
     db.forget_server_for_tests()
     return root
@@ -486,3 +488,22 @@ def test_what_the_review_itself_left_is_said(tmp_path):
     )
     assert result["changed"]["created"] == ["cli.py"]
     assert any("itself created" in note and "spese.json" in note for note in result["notes"])
+
+
+@pytest.mark.parametrize(
+    "output,passed",
+    [
+        ('{"ok": true}', True),
+        ("Blocked command(s) for safety: curl", None),
+        ("(no output)", None),
+        ("Exit code 7\n", False),
+        ("HTTP/1.1 500 Internal Server Error\n\noops", False),
+        ("HTTP/1.1 200 OK\n\nhi", True),
+    ],
+)
+def test_a_request_that_was_not_answered_shows_nothing(output, passed):
+    record = agents.AgentRecord()
+    command = json.dumps({"command": "curl -i http://localhost:8000/x"})
+    agents._record_call(record, "terminal", command, output, 0.1)
+    (found,) = reviewer.verifications(record, [], None)
+    assert found["kind"] == "api" and found["passed"] is passed

@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 
 from auth.authentication import get_current_subject
 from core.inference import project_memory, tools
-from core.plugins import agents, project_facts, supervisor
+from core.plugins import agents, project_facts, resources, supervisor
 from routes import agent_work
 from storage import agent_work_db as db, project_facts_db as facts, studio_db
 
@@ -28,6 +28,8 @@ def project(tmp_path, monkeypatch):
     root = tmp_path / "project"
     root.mkdir()
     monkeypatch.setattr(tools, "_get_workdir", lambda *_a, **_k: str(root))
+    monkeypatch.setattr(resources, "_latest", (0.0, None))
+    monkeypatch.setattr(resources, "_memory", lambda: {"totalGb": 64.0, "freeGb": 48.0})
     monkeypatch.setattr(supervisor, "RETRY_WAIT_S", 0.0)
     with studio_db.get_connection() as conn:
         for name in ("p1", "p2"):

@@ -33,6 +33,7 @@ const STEP_LOOK: Record<StepState, { icon: typeof CircleIcon; tone: string; bar:
   verify: { icon: HelpCircleIcon, tone: WARN, bar: "bg-amber-500" },
   notStarted: { icon: MinusSignCircleIcon, tone: QUIET, bar: "bg-muted-foreground/40" },
   cancelled: { icon: MinusSignCircleIcon, tone: QUIET, bar: "bg-muted-foreground/40" },
+  replaced: { icon: MinusSignCircleIcon, tone: QUIET, bar: "bg-muted-foreground/40" },
 };
 
 export function stepBar(state: StepState): string {
@@ -74,6 +75,7 @@ const PHASE_STATE: Record<RunPhase, StepState> = {
   failed: "failed",
   cancelled: "cancelled",
   interrupted: "interrupted",
+  asking: "verify",
 };
 
 const PHASE_LABEL = {
@@ -84,6 +86,7 @@ const PHASE_LABEL = {
   failed: "agentWork.phase.failed",
   cancelled: "agentWork.phase.cancelled",
   interrupted: "agentWork.phase.interrupted",
+  asking: "agentWork.approval.heading",
 } as const satisfies Record<RunPhase, TranslationKey>;
 
 export function phaseState(phase: RunPhase): StepState {

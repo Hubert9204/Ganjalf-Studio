@@ -311,6 +311,17 @@ _LOCAL_REQUEST = re.compile(
 )
 
 
+def _answered(call: dict) -> Optional[bool]:
+    """Whether a running program answered a request; None when the request was never made (the terminal
+    refused it) or its output does not say."""
+    result = call["result"].lstrip()
+    if result.startswith(("Blocked", "Execution", "Error", "Not run", "Started")):
+        return None
+    if _EXIT_RE.match(result) or re.search(r"\bHTTP/[\d.]+ [45]\d\d\b", call["result"]):
+        return False
+    return True if result and not result.startswith("(no output)") else None
+
+
 def _page_held(arguments: dict, call: dict) -> Optional[bool]:
     """Whether the page did what it was used for; None when nothing was expected of it."""
     result = call["result"]
@@ -362,7 +373,7 @@ def verifications(record: AgentRecord, tests: list[dict], own: "list[dict] | Non
                 {
                     "kind": "api",
                     "what": str(arguments["command"])[:300],
-                    "passed": call["ok"] or None,
+                    "passed": _answered(call),
                 }
             )
     unique = {(item["kind"], item["what"]): item for item in found}

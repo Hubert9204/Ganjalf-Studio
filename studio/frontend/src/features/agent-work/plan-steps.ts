@@ -20,7 +20,8 @@ export type StepState =
   | "interrupted"
   | "verify"
   | "notStarted"
-  | "cancelled";
+  | "cancelled"
+  | "replaced";
 
 /** When something ran. `end` null: it goes on. `open`: the server stopped, so the end is not known. */
 export interface Span {
@@ -46,6 +47,7 @@ export type PlanStep =
   | { kind: "reviewPlanned"; id: string; state: StepState; spans: Span[] };
 
 export function taskState(task: AgentTask, run: Pick<AgentRun, "status">): StepState {
+  if (task.replaced) return "replaced";
   switch (task.status) {
     case "completed":
       return "done";
@@ -68,6 +70,8 @@ export function reviewState(review: AgentReview): StepState {
   if (review.status === "stopped") return "interrupted";
   if (review.verdict === "APPROVED") return "done";
   if (review.verdict === "APPROVED_WITH_WARNINGS") return "warning";
+  // Neither shown to work nor to be wrong.
+  if (review.verdict === "UNVERIFIABLE") return "verify";
   // Rejected, or no readable verdict: neither is an approval.
   return "failed";
 }
@@ -159,9 +163,10 @@ export function planSteps(run: AgentRun): PlanStep[] {
   return steps;
 }
 
-export type RunPhase = RunStatus | "planning" | "reviewing";
+export type RunPhase = RunStatus | "planning" | "reviewing" | "asking";
 
 export function runPhase(run: AgentRun | AgentRunSummary): RunPhase {
+  if (run.status === "interrupted" && run.question) return "asking";
   if (run.status !== "running") return run.status;
   const reviewing =
     "reviewing" in run ? run.reviewing : run.reviews.some((review) => review.status === "running");
@@ -172,7 +177,7 @@ export function runPhase(run: AgentRun | AgentRunSummary): RunPhase {
 export function progress(run: AgentRun | AgentRunSummary): { done: number; total: number } {
   const counts: Partial<Record<TaskStatus, number>> = "taskCounts" in run ? run.taskCounts : {};
   if ("tasks" in run) {
-    for (const task of run.tasks) counts[task.status] = (counts[task.status] ?? 0) + 1;
+    for (const task of run.tasks.filter((one) => !one.replaced)) counts[task.status] = (counts[task.status] ?? 0) + 1;
   }
   const total = Object.values(counts).reduce((sum, count) => sum + count, 0);
   return { done: counts.completed ?? 0, total };

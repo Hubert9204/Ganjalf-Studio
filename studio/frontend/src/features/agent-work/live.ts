@@ -26,6 +26,8 @@ export function useLive<T>(
   key: string | null,
   load: () => Promise<T>,
   interval: (data: T | null) => number | null,
+  /** False: not read again for every change of the agents' work. */
+  follow = true,
 ): Live<T> {
   const [state, setState] = useState<{ key: string | null; data: T | null; error: string | null }>({
     key,
@@ -66,7 +68,7 @@ export function useLive<T>(
     };
   }, [refresh]);
 
-  useOnLive(key === null ? null : ["work"], () => void refresh());
+  useOnLive(key === null || !follow ? null : ["work"], () => void refresh());
 
   // Keyed on the answer: each one sets the wait for the next.
   useEffect(() => {

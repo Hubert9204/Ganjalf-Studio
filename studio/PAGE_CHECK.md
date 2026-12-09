@@ -19,6 +19,11 @@ Chromium.
   restituisce: titolo, errori non gestiti e `console.error` con la riga, richieste fallite o
   bloccate, dimensioni dei canvas, testo visibile e uno screenshot 1280x720. Se lo screenshot è di un
   solo colore lo dice esplicitamente (lo script si è fermato).
+- `steps` usa la pagina come farebbe una persona, un passo alla volta: `click`, `fill`, `select`, `press`,
+  `expect` (c'è, o contiene un testo) ed `expect_gone`. Un clic riesce solo su ciò che si vede e si
+  raggiunge. Si ferma al primo passo che non riesce e dice quale. Per il revisore solo una pagina usata
+  con un'attesa riuscita è una prova; aprirla no.
+- Lo hanno anche i sotto-agenti che costruiscono e il revisore, se il progetto ha pagine.
 - WebGL funziona senza GPU (SwiftShader).
 - Progetti con bundler (Vite, webpack, TypeScript): si controlla la pagina compilata, es.
   `dist/index.html` dopo `npm run build`; i percorsi assoluti come `/assets/...` vengono cercati

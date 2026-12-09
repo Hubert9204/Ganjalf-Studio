@@ -89,6 +89,9 @@ function Attempts({ task }: { task: AgentTask }) {
               {formatDuration(attempt.finishedAt - attempt.startedAt)}
             </p>
             {attempt.error ? <p className="break-words text-muted-foreground">{attempt.error}</p> : null}
+            {attempt.evidence && attempt.status === "completed" ? (
+              <p className="text-muted-foreground">{t(`agentWork.evidence.${attempt.evidence.state}`)}</p>
+            ) : null}
             <p className="break-all text-muted-foreground">
               {[
                 attempt.model ? modelName(attempt.model) : null,

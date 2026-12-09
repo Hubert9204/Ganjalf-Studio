@@ -196,6 +196,10 @@ def _depends_on(item: dict) -> list[str]:
     return []
 
 
+def _task_key(text: str) -> str:
+    return re.sub(r"[^A-Za-z0-9_.-]+", "-", text).strip("-")[:40]
+
+
 def parse_tasks(
     raw: Any,
     agents: list[dict],
@@ -216,9 +220,7 @@ def parse_tasks(
     for index, item in enumerate(raw, start = 1):
         if not isinstance(item, dict):
             return f"Error: task {index} is not an object."
-        key = re.sub(r"[^A-Za-z0-9_.-]+", "-", str(item.get("id") or index)).strip("-")[:40] or str(
-            index
-        )
+        key = _task_key(str(item.get("id") or index)) or str(index)
         if key in done or any(node.key == key for node in nodes):
             return f"Error: two tasks have the id {key!r}."
         text = str(item.get("task") or "").strip()
@@ -423,12 +425,14 @@ def make_rest(supervisor: "Supervisor", agents: list[dict], server) -> "tuple[li
     taken = {node.key for node in supervisor.nodes}
     raw = [dict(item) for item in answer["tasks"] if isinstance(item, dict)]
     renamed = {}
-    for item in raw:
-        key = str(item.get("id") or "")
-        while str(item.get("id") or "") in taken:
-            item["id"] = f"{item['id']}b"
-        if item.get("id") != key:
-            renamed[key] = item["id"]
+    for index, item in enumerate(raw, start = 1):
+        given = str(item.get("id") or index)
+        key, number = _task_key(given), 2
+        while key in taken:
+            # "page" was replaced, so its successor is "page-2".
+            key, number = f"{_task_key(given)}-{number}", number + 1
+        item["id"] = key
+        renamed[given] = key
     finished = {node.key for node in done}
     for item in raw:
         item["depends_on"] = [
@@ -993,7 +997,7 @@ class Supervisor:
         head = f"Plan {self.run_id}: {done}/{len(current)} tasks completed."
         if len(current) < len(self.nodes):
             head += f" {len(self.nodes) - len(current)} tasks were replaced on the way."
-        if self.stop_reason:
+        if self.stop_reason and not self.question:
             head += f" It ended early: {self.stop_reason}."
         if self.question:
             head += (
@@ -1421,7 +1425,9 @@ def _run(
             # Finished as far as anybody can tell; ``verification`` says that nobody could check.
             reviewer.UNVERIFIABLE,
         )
-        proof = verification(supervisor, verdict, reviewing) if writes else None
+        proof = (
+            verification(supervisor, verdict, reviewing) if writes and supervisor.finished else None
+        )
         if supervisor.cancelled:
             status = "cancelled" if supervisor.by_user else "interrupted"
         elif supervisor.question:

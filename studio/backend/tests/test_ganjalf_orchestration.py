@@ -29,6 +29,8 @@ from test_ganjalf_supervisor import SERVER, FakeAgents, plan, task  # noqa: E402
 
 @pytest.fixture(autouse = True)
 def _quick(monkeypatch, tmp_path):
+    monkeypatch.setattr(resources, "_latest", (0.0, None))
+    monkeypatch.setattr(resources, "_memory", lambda: {"totalGb": 64.0, "freeGb": 48.0})
     monkeypatch.setattr(supervisor, "RETRY_WAIT_S", 0.0)
     monkeypatch.setattr(tools, "_get_workdir", lambda *_a, **_k: str(tmp_path))
     monkeypatch.setenv("GANJALF_PLAN_CHECKS", "0")
@@ -53,8 +55,13 @@ def machine(monkeypatch, free):
 # --- resources ------------------------------------------------------------------------------------
 
 
-def test_the_reading_is_of_this_machine():
+READ_MEMORY = resources._memory
+
+
+def test_the_reading_is_of_this_machine(monkeypatch):
     import psutil
+
+    monkeypatch.setattr(resources, "_memory", READ_MEMORY)
 
     seen = resources.snapshot(fresh = True)
     assert 0 < seen["memory"]["freeGb"] <= seen["memory"]["totalGb"]
@@ -167,8 +174,8 @@ def test_a_stuck_plan_splits_the_rest_anew_and_keeps_what_is_done(monkeypatch):
     assert run["status"] == "completed"
     by_key = {t["key"]: t for t in run["tasks"]}
     assert [k for k, t in by_key.items() if t["replaced"]] == ["b", "c"]
-    assert by_key["c2"]["dependsOn"] == [by_key["bb"]["id"]]
-    assert by_key["bb"]["dependsOn"] == [by_key["a"]["id"]]
+    assert by_key["c2"]["dependsOn"] == [by_key["b-2"]["id"]]
+    assert by_key["b-2"]["dependsOn"] == [by_key["a"]["id"]]
     assert db.list_runs()[0]["taskCounts"] == {"completed": 3}
 
 

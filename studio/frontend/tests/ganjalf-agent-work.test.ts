@@ -339,3 +339,47 @@ test("a model is shown by its repository", () => {
   assert.equal(modelName(cached), "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL");
   assert.equal(modelName("/models/mine.gguf"), "/models/mine.gguf");
 });
+
+test("a review that could not verify anything is neither passed nor failed", () => {
+  const state = (verdict: AgentReview["verdict"]) =>
+    planSteps(
+      run([task("a", { status: "completed" })], {
+        status: "completed",
+        reviews: [{ key: "review-1", status: "done", startedAt: 1, verdict }],
+      }),
+    ).at(-1)?.state;
+  assert.equal(state("UNVERIFIABLE"), "verify");
+  assert.equal(state("CHANGES_REQUESTED"), "failed");
+  assert.equal(state("REJECTED"), "failed");
+  assert.equal(state("APPROVED_WITH_WARNINGS"), "warning");
+});
+
+test("a replaced task is shown and no longer counted", () => {
+  const plan = run(
+    [
+      task("a", { status: "completed" }),
+      task("b", { status: "blocked", attempts: 2, replaced: true }),
+      task("b2", { status: "completed" }),
+    ],
+    { status: "completed" },
+  );
+  assert.deepEqual(progress(plan), { done: 2, total: 2 });
+  assert.deepEqual(
+    planSteps(plan).map((step) => step.state),
+    ["done", "replaced", "done"],
+  );
+});
+
+test("every verdict has words of its own, in the plan and in the trace", () => {
+  const details = readSrc("features/agent-work/review-details.tsx");
+  const trace = readSrc("features/agent-work/trace-view.tsx");
+  for (const verdict of ["APPROVED", "APPROVED_WITH_WARNINGS", "UNVERIFIABLE", "CHANGES_REQUESTED", "REJECTED"]) {
+    assert.match(details, new RegExp(`"${verdict}"`));
+    assert.match(trace, new RegExp(`\\b${verdict}: "agentWork`));
+  }
+});
+
+test("media tools are a kind of work of their own", () => {
+  assert.equal(toolKind("edit_media"), "media");
+  assert.equal(toolKind("check_media"), "media");
+});

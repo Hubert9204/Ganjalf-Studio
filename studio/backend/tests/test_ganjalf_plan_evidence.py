@@ -16,7 +16,14 @@ from pathlib import Path
 import pytest
 
 from core.inference import file_history, tools
-from core.plugins import agents, plan_files, project_checks as checks, reviewer, supervisor
+from core.plugins import (
+    agents,
+    plan_files,
+    project_checks as checks,
+    resources,
+    reviewer,
+    supervisor,
+)
 from storage import agent_work_db as db
 
 SERVER = ("http://model", None)
@@ -27,6 +34,9 @@ def project(tmp_path, monkeypatch):
     root = tmp_path / "project"
     root.mkdir()
     monkeypatch.setattr(tools, "_get_workdir", lambda *_a, **_k: str(root))
+    # The plans here are about order and files; how little memory this machine has is another test's.
+    monkeypatch.setattr(resources, "_latest", (0.0, None))
+    monkeypatch.setattr(resources, "_memory", lambda: {"totalGb": 64.0, "freeGb": 48.0})
     monkeypatch.setattr(supervisor, "RETRY_WAIT_S", 0.0)
     db.forget_server_for_tests()
     return root

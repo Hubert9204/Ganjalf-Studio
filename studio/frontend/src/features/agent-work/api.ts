@@ -3,6 +3,7 @@
 
 import { authFetch } from "@/features/auth";
 import { readFastApiError } from "@/lib/format-fastapi-error";
+import { downloadFile } from "@/lib/native-files";
 import type {
   AgentRole,
   AgentRun,
@@ -10,7 +11,14 @@ import type {
   AgentTask,
   AgentTrace,
   AgentTraceSummary,
+  Benchmark,
+  FactKind,
+  FactState,
+  MachineNow,
   ModelRoles,
+  PlanFiles,
+  ProjectFact,
+  RestoreReport,
   StoredJob,
   WaitingApproval,
   WorkOverview,
@@ -75,6 +83,56 @@ export async function listStoredJobs(): Promise<StoredJob[]> {
 
 export function getStoredJob(id: string): Promise<StoredJob & { output: string }> {
   return request(`/jobs/${enc(id)}`);
+}
+
+export function getRunFiles(id: string): Promise<PlanFiles> {
+  return request(`/runs/${enc(id)}/files`);
+}
+
+export async function getRunDiff(id: string, path: string): Promise<string> {
+  return (await request<{ diff: string }>(`/runs/${enc(id)}/diff?path=${enc(path)}`)).diff;
+}
+
+/** Without `paths` the whole plan. `dry_run` only says what would happen. */
+export function restoreRun(
+  id: string,
+  body: { paths?: string[]; dry_run?: boolean; force?: boolean; undo?: string },
+): Promise<RestoreReport> {
+  return request(`/runs/${enc(id)}/restore`, { method: "POST", body });
+}
+
+export async function downloadRunReport(id: string, format: "markdown" | "json"): Promise<void> {
+  const response = await authFetch(`/api/agent-work/runs/${enc(id)}/report?format=${format}`);
+  if (!response.ok) throw new Error(await readFastApiError(response));
+  await downloadFile(await response.blob(), `ganjalf-plan-${id}.${format === "json" ? "json" : "md"}`);
+}
+
+export function getMachine(): Promise<MachineNow> {
+  return request("/resources");
+}
+
+export async function listFacts(projectId: string): Promise<ProjectFact[]> {
+  return (await request<{ facts: ProjectFact[] }>(`/memory?project_id=${enc(projectId)}`)).facts;
+}
+
+export function addFact(projectId: string, kind: FactKind, text: string): Promise<ProjectFact> {
+  return request("/memory", { method: "POST", body: { projectId, kind, text } });
+}
+
+export function changeFact(id: string, change: { text?: string; state?: FactState }): Promise<ProjectFact> {
+  return request(`/memory/${enc(id)}`, { method: "PATCH", body: change });
+}
+
+export function deleteFact(id: string): Promise<unknown> {
+  return request(`/memory/${enc(id)}`, { method: "DELETE" });
+}
+
+export function getBenchmark(): Promise<Benchmark> {
+  return request("/evals");
+}
+
+export function startBenchmark(tasks: string[]): Promise<{ model: string }> {
+  return request("/evals", { method: "POST", body: { tasks } });
 }
 
 export function getModelRoles(): Promise<ModelRoles> {

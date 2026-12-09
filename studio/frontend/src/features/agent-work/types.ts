@@ -34,6 +34,8 @@ export interface TaskAttempt {
   finishedAt: number;
   toolCalls: number;
   tokens: number;
+  /** What the attempt left that can be looked at; absent from plans before it was kept. */
+  evidence?: { state: "claimed" | "done" | "checked" };
 }
 
 export interface AgentTask {
@@ -52,12 +54,22 @@ export interface AgentTask {
   error: string | null;
   /** A server stop cut it off. With status `pending` the user already asked to resume it. */
   interrupted: boolean;
+  /** The plan took another way: kept to be seen, no longer part of what is to do. */
+  replaced?: boolean;
   updatedAt: number;
   startedAt: number | null;
   finishedAt: number | null;
 }
 
-export type Verdict = "APPROVED" | "APPROVED_WITH_WARNINGS" | "REJECTED";
+export type Verdict =
+  | "APPROVED"
+  | "APPROVED_WITH_WARNINGS"
+  | "UNVERIFIABLE"
+  | "CHANGES_REQUESTED"
+  | "REJECTED";
+export const REVIEW_ASPECTS = ["scope", "completeness", "integration", "security", "architecture"] as const;
+export type ReviewAspect = (typeof REVIEW_ASPECTS)[number];
+export type VerificationKind = "tests" | "api" | "browser" | "browser_opened" | "media";
 export type Severity = "critical" | "high" | "medium" | "low";
 
 export interface ReviewFinding {
@@ -75,6 +87,8 @@ export interface ReviewTest {
   exitCode: number | null;
   /** null: it did not run, or its exit code proves nothing. */
   passed: boolean | null;
+  /** Every test that failed here failed before the work too. */
+  knownFailure?: boolean;
   output: string;
 }
 
@@ -86,6 +100,22 @@ export interface ReviewResult {
   unmetRequirements: string[];
   tests: ReviewTest[];
   notes: string[];
+  /** The rest came later than the first plans. */
+  unverifiedRequirements?: string[];
+  regressions?: string[];
+  aspects?: Partial<Record<ReviewAspect, "ok" | "problem" | "not_checked">>;
+  verifications?: { kind: VerificationKind; what: string; passed: boolean | null }[];
+}
+
+export interface Proof {
+  state: "verified" | "unverified" | "failed";
+  reasons: string[];
+}
+
+/** The project's own tests before and after the plan. */
+export interface RunChecks {
+  comparison?: { regressions: string[]; preexisting: string[]; fixed: string[] } | null;
+  verification?: Proof | null;
 }
 
 export interface ChangedFiles {
@@ -116,6 +146,8 @@ interface RunBase {
   config: { review?: boolean; device?: { name: string | null; path: string } | null };
   /** Why it ended early, when it did. */
   error: string | null;
+  /** What the plan has to hear from the user before it can go on. */
+  question?: string | null;
   review: (ReviewResult & { changed?: ChangedFiles }) | null;
   createdAt: number;
   updatedAt: number;
@@ -125,11 +157,13 @@ interface RunBase {
 export interface AgentRunSummary extends RunBase {
   taskCounts: Partial<Record<TaskStatus, number>>;
   reviewing: boolean;
+  verification?: Proof | null;
 }
 
 export interface AgentRun extends RunBase {
   tasks: AgentTask[];
   reviews: AgentReview[];
+  checks?: RunChecks;
   report: string | null;
   traceIds: string[];
 }
@@ -140,6 +174,7 @@ export interface AgentTraceSummary {
   runId: string | null;
   threadId: string | null;
   threadTitle: string | null;
+  projectId?: string | null;
   goal: string | null;
   model: string | null;
   status: string;
@@ -180,7 +215,7 @@ export interface StoredJob {
 
 export const AGENT_ROLES = ["planner", "coder", "researcher", "reviewer"] as const;
 export type AgentRole = (typeof AGENT_ROLES)[number];
-export type RoleProblem = "not_loaded" | "no_tools" | "small_context";
+export type RoleProblem = "not_loaded" | "no_tools" | "small_context" | "no_connection";
 
 export interface LoadedModel {
   id: string;
@@ -196,4 +231,103 @@ export interface ModelRoles {
   now: Record<AgentRole, { model: string | null; reason: string }>;
   problems: Record<AgentRole, RoleProblem | null>;
   minContext: number;
+  /** Models elsewhere that a role can be given to. */
+  connections?: { id: string; name: string; models: string[] }[];
+  /** How the models did in the plans so far, by the name they go by there. */
+  observed?: Record<string, { attempts: number; finished: number; seconds: number }>;
+}
+
+export interface PlanFile {
+  path: string;
+  change: "created" | "modified" | "deleted";
+  /** The tasks that changed it; "" is somebody outside the plan. */
+  tasks: string[];
+}
+
+export interface PlanFiles {
+  /** null: the state before the plan is not kept. */
+  files: PlanFile[] | null;
+  outsideScope: { path: string; task: string; owner: string | null }[];
+}
+
+export interface RestoreReport {
+  restored: string[];
+  deleted: string[];
+  recreated: string[];
+  conflicts: string[];
+  untracked: string[];
+  errors: string[];
+  undo_turn_id: string | null;
+}
+
+export interface MachineNow {
+  memory: { totalGb: number; freeGb: number };
+  cpuPercent: number;
+  gpus: { name: string | null; totalGb: number | null; usedGb: number | null }[];
+  models: { id: string; slots: number; busy: number | null; waiting: number | null }[];
+  agents: number;
+  atWork: {
+    agent: string;
+    planId: string | null;
+    task: string | null;
+    model: string | null;
+    step: string;
+    startedAt: number;
+    activeAt: number;
+  }[];
+}
+
+export const FACT_KINDS = [
+  "project",
+  "decision",
+  "convention",
+  "pitfall",
+  "solution",
+  "preference",
+  "strategy",
+] as const;
+export type FactKind = (typeof FACT_KINDS)[number];
+export type FactState = "confirmed" | "deduced" | "provisional" | "unverified" | "superseded";
+export const FACT_DETAILS = ["problem", "cause", "procedure", "solution", "verification", "context"] as const;
+
+export interface ProjectFact {
+  id: string;
+  kind: FactKind;
+  state: FactState;
+  text: string;
+  details: Partial<Record<(typeof FACT_DETAILS)[number], string>>;
+  files: string[];
+  source: string;
+  runIds: string[];
+  updatedAt: number;
+}
+
+export interface EvalSummary {
+  runs: number;
+  completion_rate: number | null;
+  tool_error_rate: number | null;
+  mean_seconds: number | null;
+  mean_completion_tokens: number | null;
+  levels: Record<string, number | null>;
+  tasks: string[];
+}
+
+export interface Benchmark {
+  tasks: {
+    id: string;
+    category: string;
+    level: number;
+    prompt: string;
+    notExecutable: string | null;
+  }[];
+  results: {
+    suiteId: string;
+    model: string;
+    task: string;
+    passed: boolean;
+    metrics: { problem?: string | null };
+    createdAt: number;
+  }[];
+  suites: { id: string; model: string; config: Record<string, unknown>; notExecuted: Record<string, string> }[];
+  comparison: Record<string, EvalSummary>;
 }

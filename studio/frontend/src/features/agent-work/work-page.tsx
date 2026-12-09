@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Ganjalf: the page for the agent's larger work: plans, the record of executions, processes.
 
-import { AiBrain01Icon, ArrowLeft02Icon, CheckListIcon } from "@hugeicons/core-free-icons";
+import { AiBrain01Icon, ArrowLeft02Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Link, useSearch } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
-import { Skeleton } from "@/components/ui/skeleton";
+import { useChatProjects } from "@/features/chat";
 import { useSettingsDialogStore } from "@/features/settings";
-import { type TranslationKey, formatRelativeTime, useLocale, useT } from "@/i18n";
+import { formatRelativeTime, useLocale, useT } from "@/i18n";
 import { cn } from "@/lib/utils";
 import {
   getRun,
@@ -22,19 +22,27 @@ import {
 } from "./api";
 import { WaitingApprovals } from "./approvals";
 import { Disclosure, TextBlock } from "./disclosure";
+import { ALL, Filter } from "./filter";
 import { InterruptedPlan, InterruptedStep } from "./interrupted-notice";
-import { ACTIVE_POLL_MS, type Live, useLive, useNow } from "./live";
+import { ACTIVE_POLL_MS, useLive, useNow } from "./live";
+import { Loaded } from "./loaded";
 import { PlanProgress } from "./plan-card";
+import { PlanFilesSection, PlanProof, ReportDownload } from "./plan-result";
 import { headline, formatDuration, progress, runPhase } from "./plan-steps";
 import { PlanTimeline } from "./plan-timeline";
+import { MachineStrip } from "./machine-strip";
 import { PhasePill, StepIcon, phaseState } from "./step-status";
+import { modelName } from "./trace-groups";
 import { TraceView } from "./trace-view";
 import type { AgentRun, AgentRunSummary, AgentTraceSummary, RunStatus, StoredJob } from "./types";
 
 const IDLE_MS = 10_000;
 
-export type WorkView = "plans" | "history" | "processes";
-const VIEWS: WorkView[] = ["plans", "history", "processes"];
+export type WorkView = "plans" | "history" | "processes" | "memory" | "benchmark";
+const VIEWS: WorkView[] = ["plans", "history", "processes", "memory", "benchmark"];
+// Looked at now and then: not part of what opens the page.
+const MemoryView = lazy(() => import("./memory-view"));
+const BenchmarkView = lazy(() => import("./benchmark-view"));
 
 const LINK_BUTTON = buttonVariants({ variant: "primary", size: "sm" });
 
@@ -63,60 +71,6 @@ function ChatLink({ threadId, className }: { threadId: string; className?: strin
   );
 }
 
-/** Loading, a failure with nothing to show, an empty list, or the content. */
-function Loaded<T>({
-  live,
-  empty,
-  children,
-}: {
-  live: Live<T>;
-  empty?: { when: (data: T) => boolean; title: TranslationKey; text: TranslationKey };
-  children: (data: T) => ReactNode;
-}) {
-  const t = useT();
-  if (live.data === null) {
-    if (live.error === null) {
-      return (
-        <div className="space-y-3" aria-busy="true">
-          <Skeleton className="h-14 rounded-xl" />
-          <Skeleton className="h-14 rounded-xl" />
-          <Skeleton className="h-14 rounded-xl" />
-        </div>
-      );
-    }
-    return (
-      <div className="mt-12 flex flex-col items-center gap-3 text-center">
-        <p className="text-sm text-muted-foreground">{t("agentWork.loadFailed")}</p>
-        <p className="max-w-md text-ui-13 text-muted-foreground">{live.error}</p>
-        <Button variant="outline" onClick={() => void live.refresh()}>
-          {t("agentWork.retry")}
-        </Button>
-      </div>
-    );
-  }
-  if (empty?.when(live.data)) {
-    return (
-      <div className="mt-12 flex flex-col items-center gap-2 text-center">
-        <span className="mb-2 flex size-12 items-center justify-center rounded-2xl bg-muted text-foreground/70">
-          <HugeiconsIcon icon={CheckListIcon} strokeWidth={1.75} className="size-6" />
-        </span>
-        <p className="text-ui-15 font-semibold">{t(empty.title)}</p>
-        <p className="max-w-md text-sm text-muted-foreground">{t(empty.text)}</p>
-      </div>
-    );
-  }
-  return (
-    <>
-      {live.error ? (
-        <p role="status" className="mb-3 text-ui-12 text-destructive">
-          {t("agentWork.stale")}
-        </p>
-      ) : null}
-      {children(live.data)}
-    </>
-  );
-}
-
 const ROW =
   "flex items-center gap-4 rounded-xl px-4 py-3 transition-colors hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring";
 
@@ -133,6 +87,9 @@ function PlanRow({ run, ago }: { run: AgentRunSummary; ago: (at: number) => stri
           <p className="truncate text-ui-12 text-muted-foreground">
             {[
               total > 0 ? t("agentWork.progress", { done, total }) : null,
+              (run.status === "completed" || run.status === "failed") && run.verification && run.verification.state !== "verified"
+                ? t(`agentWork.proof.${run.verification.state}`)
+                : null,
               run.threadTitle,
               ago(run.createdAt),
             ]
@@ -244,6 +201,12 @@ function HistoryView() {
   const live = useLive("traces", listTraces, (data) =>
     data?.some((trace) => TRACE_STATES[trace.status] === "running") ? ACTIVE_POLL_MS * 2 : IDLE_MS,
   );
+  const t = useT();
+  const { projects } = useChatProjects();
+  const [project, setProject] = useState(ALL);
+  const [model, setModel] = useState(ALL);
+  const [status, setStatus] = useState(ALL);
+  const names = new Map(projects.map((item) => [item.id, item.name]));
   return (
     <Loaded
       live={live}
@@ -253,13 +216,51 @@ function HistoryView() {
         text: "agentWork.empty.historyText",
       }}
     >
-      {(traces) => (
-        <ul>
-          {traces.map((trace) => (
-            <TraceRow key={trace.id} trace={trace} ago={ago} />
-          ))}
-        </ul>
-      )}
+      {(traces) => {
+        const only = <T extends string>(values: (T | null | undefined)[]) =>
+          [...new Set(values.filter((value): value is T => Boolean(value)))].sort();
+        const shown = traces.filter(
+          (trace) =>
+            (project === ALL || trace.projectId === project) &&
+            (model === ALL || trace.model === model) &&
+            (status === ALL || TRACE_STATES[trace.status] === status),
+        );
+        return (
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-3 px-4">
+              <Filter
+                label={t("agentWork.filter.project")}
+                value={project}
+                onChange={setProject}
+                options={only(traces.map((trace) => trace.projectId)).map((id) => [id, names.get(id) ?? id])}
+              />
+              <Filter
+                label={t("agentWork.model")}
+                value={model}
+                onChange={setModel}
+                options={only(traces.map((trace) => trace.model)).map((id) => [id, modelName(id)])}
+              />
+              <Filter
+                label={t("agentWork.filter.status")}
+                value={status}
+                onChange={setStatus}
+                options={only(traces.map((trace) => TRACE_STATES[trace.status])).map((id) => [
+                  id,
+                  t(id === "running" ? "agentWork.state.running" : `agentWork.phase.${id}`),
+                ])}
+              />
+            </div>
+            {shown.length === 0 ? (
+              <p className="px-4 text-ui-13 text-muted-foreground">{t("agentWork.filter.none")}</p>
+            ) : null}
+            <ul>
+              {shown.map((trace) => (
+                <TraceRow key={trace.id} trace={trace} ago={ago} />
+              ))}
+            </ul>
+          </div>
+        );
+      }}
     </Loaded>
   );
 }
@@ -394,15 +395,18 @@ function PlanDetail({ id }: { id: string }) {
               />
             ) : null}
             <PlanProgress run={run} />
+            <PlanProof run={run} />
             {run.error && run.status !== "interrupted" ? (
               <p className="break-words text-ui-13 text-muted-foreground">{run.error}</p>
             ) : null}
             <PlanTimeline run={run} />
+            <PlanFilesSection run={run} />
             {run.report && run.status !== "running" ? (
               <Disclosure label={t("agentWork.report")}>
                 <TextBlock>{run.report}</TextBlock>
               </Disclosure>
             ) : null}
+            {run.status === "running" ? null : <ReportDownload id={run.id} />}
             {run.traceIds.map((traceId, index) => (
               <Link
                 key={traceId}
@@ -495,7 +499,18 @@ function Overview({ view }: { view: WorkView }) {
         ))}
       </nav>
       <WaitingApprovals chatLink={(threadId) => <ChatLink threadId={threadId} />} />
-      {view === "plans" ? <PlansView /> : view === "history" ? <HistoryView /> : <ProcessesView />}
+      {view === "plans" ? (
+        <>
+          <MachineStrip />
+          <PlansView />
+        </>
+      ) : view === "history" ? (
+        <HistoryView />
+      ) : view === "processes" ? (
+        <ProcessesView />
+      ) : (
+        <Suspense fallback={null}>{view === "memory" ? <MemoryView /> : <BenchmarkView />}</Suspense>
+      )}
     </>
   );
 }

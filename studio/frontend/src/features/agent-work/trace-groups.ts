@@ -11,6 +11,7 @@ export type ToolKind =
   | "python"
   | "web"
   | "page"
+  | "media"
   | "tasks"
   | "agent"
   | "other";
@@ -31,6 +32,8 @@ const TOOL_KINDS: Record<string, ToolKind> = {
   python: "python",
   web_search: "web",
   check_page: "page",
+  check_media: "media",
+  edit_media: "media",
   todo_write: "tasks",
   run_agent: "agent",
   run_plan: "agent",

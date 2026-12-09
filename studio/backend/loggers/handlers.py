@@ -132,6 +132,8 @@ _QUIET_SUCCESS_PATHS = {
     "/api/chat/revision",
     # Ganjalf: every open page holds one of these; what changed is then read, and logged, by its route.
     "/api/live",
+    # Ganjalf: memory and agents at work, read again every few seconds by the open Agent work page.
+    "/api/agent-work/resources",
 }
 # Ganjalf: the traffic of a connected device, several a minute. Pairing and connecting still log, and
 # what is done to files is in the device's own log.

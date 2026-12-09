@@ -965,7 +965,8 @@ def _record_call(record: AgentRecord, name: str, raw: Any, result: Any, seconds:
             "result": text[:2000],
             # A check's verdict is at the end of its output.
             "result_tail": text[-2000:],
-            "ok": not is_tool_error(text),
+            # A command the terminal refused did nothing.
+            "ok": not is_tool_error(text) and not text.startswith("Blocked"),
             "seconds": round(seconds, 3),
             # From the whole output: the names of the failing tests can be in the part that is cut.
             "failures": failures_in(text)

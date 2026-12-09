@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import re
 import shutil
@@ -36,6 +37,8 @@ import yaml
 
 from .fetch import FetchError, Source, copy_tree, fetch, github_commit, parse_source
 from .inspect import PluginError, inspect_plugin, read_markdown, read_marketplace, slug
+
+logger = logging.getLogger(__name__)
 
 _LOCK = threading.RLock()
 _STAGING_TTL_S = 3600
@@ -481,8 +484,8 @@ def _drop_mcp_rows(record: dict) -> None:
             )
             invalidate_tool_cache(server_id)
             close_mcp_sessions(old["url"], parse_server_headers(old))
-        except Exception:
-            pass
+        except Exception:  # noqa: BLE001 -- the server is replaced all the same
+            logger.warning("the old sessions of MCP server %s stay open", server_id, exc_info = True)
 
 
 def _set_mcp_enabled(record: dict, enabled: bool) -> None:
@@ -492,8 +495,8 @@ def _set_mcp_enabled(record: dict, enabled: bool) -> None:
         try:
             from core.inference.mcp_client import invalidate_tool_cache
             invalidate_tool_cache(server_id)
-        except Exception:
-            pass
+        except Exception:  # noqa: BLE001 -- the switch is saved; an old list of tools may show for a while
+            logger.warning("the tools of MCP server %s are still cached", server_id, exc_info = True)
 
 
 def install(
