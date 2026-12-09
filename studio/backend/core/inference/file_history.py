@@ -15,6 +15,7 @@ import threading
 import time
 import uuid
 import zlib
+from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from typing import Iterable, Optional
@@ -38,6 +39,8 @@ GLOBAL_CAP_BYTES = 2 << 30
 GC_AFTER_BYTES = 128 << 20
 # Studio's own trees inside a chat folder: content addressed copies, the scratch dir, spilled output.
 _SKIP_PREFIXES = (".unsloth_attachments/", "unsloth-tmp/", ".unsloth_tool_output/")
+
+MAX_PLANS = 40
 
 # (thread_id, user_message_id) of the turn being served, set once per chat request.
 _TURN: ContextVar = ContextVar("unsloth_file_history_turn", default = None)
@@ -63,7 +66,50 @@ CREATE INDEX IF NOT EXISTS ws_blob ON workdir_state(blob);
 CREATE TABLE IF NOT EXISTS workdirs(workdir TEXT PRIMARY KEY, baseline_at REAL);
 CREATE TABLE IF NOT EXISTS chat_workdirs(chat_id TEXT NOT NULL, workdir TEXT NOT NULL,
   PRIMARY KEY(chat_id, workdir));
+-- Ganjalf: a plan of agents (core/plugins/supervisor.py): the folder as it was when the plan began, and
+-- which of its tasks changed what. On disk, so a plan resumed after a restart still knows both.
+CREATE TABLE IF NOT EXISTS plans(
+  plan_id TEXT PRIMARY KEY, chat_id TEXT, workdir TEXT NOT NULL, complete INTEGER NOT NULL,
+  created_at REAL NOT NULL);
+CREATE TABLE IF NOT EXISTS plan_base(
+  plan_id TEXT NOT NULL REFERENCES plans(plan_id) ON DELETE CASCADE, rel_path TEXT NOT NULL,
+  mtime_ns INTEGER, size INTEGER, kind TEXT NOT NULL, blob TEXT, mode INTEGER,
+  PRIMARY KEY(plan_id, rel_path)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS pb_blob ON plan_base(blob);
+CREATE TABLE IF NOT EXISTS plan_touches(
+  plan_id TEXT NOT NULL REFERENCES plans(plan_id) ON DELETE CASCADE, rel_path TEXT NOT NULL,
+  task TEXT NOT NULL, after_kind TEXT NOT NULL, after_blob TEXT, seq INTEGER NOT NULL,
+  PRIMARY KEY(plan_id, rel_path, task)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS pt_blob ON plan_touches(after_blob);
 """
+
+
+@dataclass(frozen = True)
+class Work:
+    """The task of a plan whose agent is at work, and the files it was given."""
+
+    plan_id: str
+    task: str
+    files: tuple = ()
+
+    def owns(self, rel: str) -> bool:
+        return any(rel == path or rel.startswith(path.rstrip("/") + "/") for path in self.files)
+
+
+_WORK: ContextVar = ContextVar("ganjalf_plan_work", default = None)
+
+
+@contextmanager
+def working(work: Optional[Work]):
+    token = _WORK.set(work)
+    try:
+        yield
+    finally:
+        _WORK.reset(token)
+
+
+def current_work() -> Optional[Work]:
+    return _WORK.get()
 
 
 class RewindBusy(RuntimeError):
@@ -87,6 +133,7 @@ class CallToken:
     turn_id: str
     ambiguous: bool = False
     done: bool = False
+    work: Optional[Work] = None
 
 
 @dataclass
@@ -120,6 +167,17 @@ def set_turn(thread_id: Optional[str], user_message_id: Optional[str]) -> None:
 
 def current_turn() -> Optional[tuple]:
     return _TURN.get()
+
+
+def tracked_turn() -> Optional[tuple]:
+    """What a tool call's changes are kept under: the chat turn, else the plan it belongs to (one that
+    was started over the API, outside any chat)."""
+    turn, work = _TURN.get(), _WORK.get()
+    return turn or ((plan_chat(work.plan_id), work.plan_id) if work else None)
+
+
+def plan_chat(plan_id: str) -> str:
+    return f"plan:{plan_id}"
 
 
 def tracked(rel: str, exclude: "Iterable[str]") -> bool:
@@ -173,6 +231,7 @@ class FileHistory:
         self._state: dict = {}  # workdir -> rel -> _Entry, write-through cache of workdir_state
         self._active: dict = {}  # workdir -> [CallToken]
         self._restoring: set = set()
+        self._open_plans: dict = {}  # workdir -> plan ids at work in it
         self._since_gc = 0
         self._added = 0  # bytes stored since the last gc
 
@@ -430,7 +489,7 @@ class FileHistory:
         with self._lock:
             if workdir in self._restoring:
                 raise RewindBusy("a rewind is running in this folder")
-            token = CallToken(chat_id, workdir, turn_id)
+            token = CallToken(chat_id, workdir, turn_id, work = _WORK.get())
             running = self._active.setdefault(workdir, [])
 
             def body():
@@ -445,8 +504,10 @@ class FileHistory:
                     owner = running[0]
                     owner.ambiguous = token.ambiguous = True
                     self._record(owner.chat_id, workdir, owner.turn_id, "tool", changes, True)
+                    self._touch(workdir, changes, [other.work for other in running])
                 else:
                     self._record(None, workdir, None, "external", changes)
+                    self._touch(workdir, changes, [None])
 
             self._transaction(workdir, body)
             running.append(token)
@@ -463,18 +524,27 @@ class FileHistory:
             return None
         token.done = True
         with self._lock:
-            try:
-                checkpoint = self._transaction(
+
+            def body():
+                changes = self._sync(token.workdir, snap, paths, complete)
+                # An edit_file call looks at its one file, so what changed there is its own.
+                others = [] if paths is not None else self._active.get(token.workdir, [])
+                self._touch(
                     token.workdir,
-                    lambda: self._record(
-                        token.chat_id,
-                        token.workdir,
-                        token.turn_id,
-                        "tool",
-                        self._sync(token.workdir, snap, paths, complete),
-                        token.ambiguous,
-                    ),
+                    changes,
+                    [token.work, *(other.work for other in others if other is not token)],
                 )
+                return self._record(
+                    token.chat_id,
+                    token.workdir,
+                    token.turn_id,
+                    "tool",
+                    changes,
+                    token.ambiguous,
+                )
+
+            try:
+                checkpoint = self._transaction(token.workdir, body)
             finally:
                 running = self._active.get(token.workdir, [])
                 if token in running:
@@ -565,6 +635,20 @@ class FileHistory:
                 )
             }
             state = dict(self._load_state(workdir))
+        self._put_back(workdir, target, last_after, shared, state, report, dry_run, force)
+        if dry_run:
+            return
+        with self._lock:
+            self._transaction(
+                workdir,
+                lambda: self._record(
+                    chat_id, workdir, undo_turn, "rewind", self._walk_sync(workdir, walk, target)
+                ),
+            )
+
+    def _put_back(self, workdir, target, last_after, shared, state, report, dry_run, force) -> None:
+        """Each file of ``target`` as it was; one that is not what ``last_after`` says was changed by
+        somebody else since, and stays."""
         for rel in sorted(target):
             kind, blob, mode = target[rel]
             current = state.get(rel)
@@ -595,15 +679,223 @@ class FileHistory:
                 bucket.append(rel)
             except OSError as exc:
                 report.errors.append(f"{rel}: {exc}")
-        if dry_run:
-            return
+
+    # Ganjalf: plans of agents
+
+    def begin_plan(self, plan_id: str, chat_id, workdir: str, walk) -> None:
+        """Keep the folder as it is now under ``plan_id``; a plan that is resumed keeps its first one."""
+        workdir = os.path.realpath(workdir)
         with self._lock:
-            self._transaction(
-                workdir,
-                lambda: self._record(
-                    chat_id, workdir, undo_turn, "rewind", self._walk_sync(workdir, walk, target)
-                ),
+
+            def body():
+                snap, complete = walk(workdir)
+                changes = self._sync(workdir, snap, None, complete)
+                self._record(None, workdir, None, "external", changes)
+                if self._db.execute("SELECT 1 FROM plans WHERE plan_id=?", (plan_id,)).fetchone():
+                    self._touch(workdir, changes, [None], [plan_id])
+                    return
+                self._db.execute(
+                    "INSERT INTO plans VALUES(?,?,?,?,?)",
+                    (plan_id, chat_id, workdir, int(complete), time.time()),
+                )
+                self._db.execute(
+                    "INSERT INTO plan_base SELECT ?, rel_path, mtime_ns, size, kind, blob, mode"
+                    " FROM workdir_state WHERE workdir=?",
+                    (plan_id, workdir),
+                )
+                old = [
+                    row[0]
+                    for row in self._db.execute(
+                        "SELECT plan_id FROM plans ORDER BY created_at DESC LIMIT -1 OFFSET ?",
+                        (MAX_PLANS,),
+                    )
+                ]
+                self._db.executemany("DELETE FROM plans WHERE plan_id=?", [(name,) for name in old])
+                self._db.executemany(
+                    "DELETE FROM checkpoints WHERE chat_id=?", [(plan_chat(name),) for name in old]
+                )
+
+            self._transaction(workdir, body)
+            self._open_plans.setdefault(workdir, set()).add(plan_id)
+
+    def end_plan(self, plan_id: str) -> None:
+        with self._lock:
+            for plans in self._open_plans.values():
+                plans.discard(plan_id)
+
+    def _touch(
+        self,
+        workdir: str,
+        changes: dict,
+        works: list,
+        plans = None,
+    ) -> None:
+        """Who of a plan changed these files. ``works`` are the tasks whose calls ran meanwhile, the
+        likeliest first; a file goes to the one it was given to. "" is nobody of the plan: the user,
+        or a chat in the same folder."""
+        if not changes:
+            return
+        for plan_id in self._open_plans.get(workdir, ()) if plans is None else plans:
+            mine = [work for work in works if work is not None and work.plan_id == plan_id]
+            for rel, (_old, new) in changes.items():
+                owner = next((work for work in mine if work.owns(rel)), None)
+                if owner is None and works and works[0] in mine:
+                    owner = works[0]
+                self._db.execute(
+                    "INSERT OR REPLACE INTO plan_touches VALUES(?,?,?,?,?,"
+                    " (SELECT COALESCE(MAX(seq),0)+1 FROM plan_touches WHERE plan_id=?))",
+                    (
+                        plan_id,
+                        rel,
+                        owner.task if owner else "",
+                        "absent" if new is None else new.kind,
+                        new.blob if new else None,
+                        plan_id,
+                    ),
+                )
+
+    def _plan_state(self, plan_id: str, walk) -> "tuple[str, dict, dict, dict]":
+        """The folder, its files at the plan's start and now, and the touches in order."""
+        row = self._db.execute("SELECT workdir FROM plans WHERE plan_id=?", (plan_id,)).fetchone()
+        if row is None:
+            raise LookupError(plan_id)
+        workdir = row[0]
+        base = {
+            rel: _Entry(mtime_ns, size, None, kind, blob, mode)
+            for rel, mtime_ns, size, kind, blob, mode in self._db.execute(
+                "SELECT rel_path, mtime_ns, size, kind, blob, mode FROM plan_base WHERE plan_id=?",
+                (plan_id,),
             )
+        }
+        if not (self._active.get(workdir) or workdir in self._restoring):
+
+            def body():
+                changes = self._walk_sync(workdir, walk, base)
+                self._record(None, workdir, None, "external", changes)
+                self._touch(workdir, changes, [None], [plan_id])
+
+            self._transaction(workdir, body)
+        touches: dict = {}
+        for rel, task, kind, blob in self._db.execute(
+            "SELECT rel_path, task, after_kind, after_blob FROM plan_touches WHERE plan_id=? ORDER BY seq",
+            (plan_id,),
+        ):
+            touches.setdefault(rel, []).append((task, kind, blob))
+        return workdir, base, dict(self._load_state(workdir)), touches
+
+    @staticmethod
+    def _same(old: Optional[_Entry], new: Optional[_Entry]) -> bool:
+        if old is None or new is None:
+            return old is new
+        if old.kind == new.kind == "blob":
+            return old.blob == new.blob
+        return (old.kind, old.size, old.mtime_ns) == (new.kind, new.size, new.mtime_ns)
+
+    def plan_changes(self, plan_id: str, walk) -> list:
+        """What is different from the plan's start, with the tasks that changed it ("" for somebody
+        outside the plan). LookupError when the plan is not known."""
+        with self._lock:
+            _workdir, base, state, touches = self._plan_state(plan_id, walk)
+        return [
+            {
+                "path": rel,
+                "change": "created"
+                if rel not in base
+                else "deleted"
+                if rel not in state
+                else "modified",
+                "tasks": list(dict.fromkeys(task for task, _kind, _blob in touches.get(rel, []))),
+            }
+            for rel in sorted(base.keys() | state.keys())
+            if not self._same(base.get(rel), state.get(rel))
+        ]
+
+    def plan_file(self, plan_id: str, rel: str) -> "tuple[Optional[bytes], Optional[bytes]]":
+        """A file's content at the plan's start and now; None where it was not there. LookupError when
+        the content was not kept (too large)."""
+        with self._lock:
+            row = self._db.execute(
+                "SELECT workdir FROM plans WHERE plan_id=?", (plan_id,)
+            ).fetchone()
+            if row is None:
+                raise LookupError(plan_id)
+            old = self._db.execute(
+                "SELECT kind, blob FROM plan_base WHERE plan_id=? AND rel_path=?", (plan_id, rel)
+            ).fetchone()
+            entry = self._load_state(row[0]).get(rel)
+            new = (entry.kind, entry.blob) if entry else None
+        found = []
+        for side in (old, new):
+            if side is not None and side[0] != "blob":
+                raise LookupError(rel)
+            found.append(None if side is None else self._get_blob(side[1]))
+        return found[0], found[1]
+
+    def restore_plan(
+        self,
+        plan_id: str,
+        walk,
+        *,
+        paths = None,
+        tasks = None,
+        dry_run = False,
+        force = False,
+        busy = None,
+    ) -> RewindReport:
+        """Put back what the plan changed: all of it, or the files in ``paths``, or those only the
+        tasks in ``tasks`` changed. A file somebody else changed after the plan did is a conflict and
+        stays, unless ``force``."""
+        report = RewindReport()
+        with self._lock:
+            row = self._db.execute(
+                "SELECT workdir, chat_id FROM plans WHERE plan_id=?", (plan_id,)
+            ).fetchone()
+            if row is None:
+                raise LookupError(plan_id)
+            workdir, chat_id = row
+            if self._active.get(workdir) or workdir in self._restoring or (busy and busy(workdir)):
+                raise RewindBusy("a tool call is running in this folder")
+            workdir, base, state, touches = self._plan_state(plan_id, walk)
+            target, last_after, shared = {}, {}, set()
+            for rel, seen in touches.items():
+                by = {task for task, _kind, _blob in seen}
+                if not by - {""} or self._same(base.get(rel), state.get(rel)):
+                    continue
+                if paths is not None and rel not in paths:
+                    continue
+                if tasks is not None and not by <= set(tasks) | {""}:
+                    continue
+                entry = base.get(rel)
+                target[rel] = (
+                    (entry.kind, entry.blob, entry.mode) if entry else ("absent", None, None)
+                )
+                last_after[rel] = next((kind, blob) for task, kind, blob in reversed(seen) if task)
+                if "" in by:
+                    # Somebody else's edit is in between: the start of the plan is not what they want.
+                    shared.add(rel)
+            report.has_changes = bool(target)
+            if not dry_run:
+                self._restoring.add(workdir)
+        try:
+            self._put_back(workdir, target, last_after, shared, state, report, dry_run, force)
+        finally:
+            if not dry_run:
+                with self._lock:
+                    self._restoring.discard(workdir)
+        if not dry_run and (report.restored or report.deleted or report.recreated):
+            report.undo_turn_id = f"rewind:{uuid.uuid4().hex}"
+            with self._lock:
+                self._transaction(
+                    workdir,
+                    lambda: self._record(
+                        chat_id,
+                        workdir,
+                        report.undo_turn_id,
+                        "rewind",
+                        self._walk_sync(workdir, walk, target),
+                    ),
+                )
+        return report
 
     # Retention
 
@@ -636,6 +928,7 @@ class FileHistory:
             ]
             self._db.execute("DELETE FROM checkpoints WHERE chat_id=?", (chat_id,))
             self._db.execute("DELETE FROM chat_workdirs WHERE chat_id=?", (chat_id,))
+            self._db.execute("DELETE FROM plans WHERE chat_id=?", (chat_id,))
             # A folder no other chat uses keeps no stored images either.
             for workdir in workdirs:
                 if (
@@ -654,6 +947,7 @@ class FileHistory:
         self._db.execute("DELETE FROM checkpoints WHERE workdir=?", (workdir,))
         self._db.execute("DELETE FROM workdir_state WHERE workdir=?", (workdir,))
         self._db.execute("DELETE FROM workdirs WHERE workdir=?", (workdir,))
+        self._db.execute("DELETE FROM plans WHERE workdir=?", (workdir,))
         self._state.pop(workdir, None)
 
     def gc(self) -> int:
@@ -671,10 +965,18 @@ class FileHistory:
                 ).fetchone()[0]
                 > GLOBAL_CAP_BYTES
             ):
-                oldest = self._db.execute("SELECT MIN(id) FROM checkpoints").fetchone()[0]
-                if oldest is None:
+                oldest = self._db.execute(
+                    "SELECT id, created_at FROM checkpoints ORDER BY id LIMIT 1"
+                ).fetchone()
+                plan = self._db.execute(
+                    "SELECT plan_id, created_at FROM plans ORDER BY created_at LIMIT 1"
+                ).fetchone()
+                if oldest is None and plan is None:
                     break
-                self._db.execute("DELETE FROM checkpoints WHERE id=?", (oldest,))
+                if plan is not None and (oldest is None or plan[1] <= oldest[1]):
+                    self._db.execute("DELETE FROM plans WHERE plan_id=?", (plan[0],))
+                else:
+                    self._db.execute("DELETE FROM checkpoints WHERE id=?", (oldest[0],))
                 self._sweep()
             return self._sweep()
 
@@ -685,6 +987,8 @@ class FileHistory:
                 "SELECT hash FROM blobs b WHERE NOT EXISTS (SELECT 1 FROM workdir_state WHERE blob=b.hash)"
                 " AND NOT EXISTS (SELECT 1 FROM file_versions WHERE before_blob=b.hash)"
                 " AND NOT EXISTS (SELECT 1 FROM file_versions WHERE after_blob=b.hash)"
+                " AND NOT EXISTS (SELECT 1 FROM plan_base WHERE blob=b.hash)"
+                " AND NOT EXISTS (SELECT 1 FROM plan_touches WHERE after_blob=b.hash)"
             )
         ]
         self._db.executemany("DELETE FROM blobs WHERE hash=?", [(digest,) for digest in dead])
@@ -858,8 +1162,9 @@ def begin_call(
     paths = None,
     complete = True,
 ) -> Optional[CallToken]:
-    """Start tracking a tool call of the current turn. None, and nothing done, outside a chat turn."""
-    turn = _TURN.get()
+    """Start tracking a tool call of the current turn. None, and nothing done, outside a chat turn and
+    a plan."""
+    turn = tracked_turn()
     if turn is None or not session_id or not workdir:
         return None
     try:

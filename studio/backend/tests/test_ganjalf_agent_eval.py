@@ -261,6 +261,7 @@ def test_the_plan_task_counts_retries_recoveries_and_reviews(monkeypatch):
             record.report = "review"
             return "review"
         attempts.append(arguments["task"])
+        agents._record_call(record, "edit_file", "{}", "Created units.py", 0.1)
         runner._write_files(tools._get_workdir(session_id), SOLUTIONS["plan-units-1"])
         record.report = "RESULT: incomplete - x" if len(attempts) == 1 else "RESULT: done"
         return record.report

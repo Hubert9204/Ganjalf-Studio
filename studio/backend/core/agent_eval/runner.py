@@ -120,7 +120,7 @@ def run_task(
 
 def _run_plan(task: EvalTask, session_id: str, cancel_event, server, kwargs: dict):
     """The supervisor with the loaded model as planner, then its review cycle."""
-    from core.plugins import reviewer
+    from core.plugins import plan_files, reviewer
 
     if server is None and isinstance(supervisor._server(), str):
         raise CannotRun(supervisor._server())
@@ -132,7 +132,6 @@ def _run_plan(task: EvalTask, session_id: str, cancel_event, server, kwargs: dic
     if isinstance(nodes, str):
         # The model answered, but not with a plan: that is a result.
         return [], nodes, {"plan_tasks": 0, "reviews": 0, "review_rejections": 0}
-    before = reviewer.snapshot(supervisor._workdir(session_id))
     runner = supervisor.Supervisor(
         task.prompt,
         nodes,
@@ -141,10 +140,16 @@ def _run_plan(task: EvalTask, session_id: str, cancel_event, server, kwargs: dic
         parallel = supervisor.concurrency(False) if server is None else 1,
         agent_kwargs = kwargs,
     )
-    runner.run_tasks()
+    runner.files = plan_files.PlanFiles(runner.run_id, supervisor._workdir(session_id))
     verdicts: list[Optional[str]] = []
-    if runner.finished:
-        supervisor._review(runner, before, server, kwargs, verdicts = verdicts)
+    try:
+        runner.check_before()
+        runner.run_tasks()
+        if runner.finished:
+            runner.check_after()
+            supervisor._review(runner, None, server, kwargs, verdicts = verdicts)
+    finally:
+        runner.files.close()
     retried = [node for node in runner.nodes if node.attempts > 1]
     return (
         runner.records,
@@ -156,7 +161,7 @@ def _run_plan(task: EvalTask, session_id: str, cancel_event, server, kwargs: dic
             "tasks_retried": len(retried),
             "tasks_recovered": sum(node.status == "completed" for node in retried),
             "reviews": len(verdicts),
-            "review_rejections": sum(verdict == reviewer.REJECTED for verdict in verdicts),
+            "review_rejections": sum(verdict in reviewer.TO_FIX for verdict in verdicts),
         },
     )
 

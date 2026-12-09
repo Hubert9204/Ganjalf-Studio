@@ -24926,7 +24926,7 @@ def _history_begin(
     session_id: "str | None",
     walked: "dict | None" = None,
 ) -> None:
-    if file_history.current_turn() is None:
+    if file_history.tracked_turn() is None:
         return
     snap, complete = _history_walk(call_token["workdir"], walked)
     call_token["history"] = file_history.begin_call(
@@ -24948,7 +24948,7 @@ def _snapshot_and_history_begin(
     workdir: "str | None", call_token: dict, session_id: "str | None"
 ) -> dict:
     """The pre-run files snapshot, then `_history_begin`, from one walk when history is on."""
-    if file_history.current_turn() is None or call_token.get("workdir") != workdir:
+    if file_history.tracked_turn() is None or call_token.get("workdir") != workdir:
         before = _snapshot_workdir_files(workdir)
         _history_begin(call_token, session_id)
         return before
@@ -24959,7 +24959,7 @@ def _snapshot_and_history_begin(
 
 def _history_begin_file(session_id: "str | None", target: str) -> dict:
     """Track the one file an edit_file call writes. The first call in a folder walks it once for the baseline."""
-    if file_history.current_turn() is None or not session_id:
+    if file_history.tracked_turn() is None or not session_id:
         return {}
     workdir = os.path.realpath(_get_workdir(session_id))
     try:

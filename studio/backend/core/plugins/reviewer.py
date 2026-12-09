@@ -6,8 +6,10 @@ only the request and the evidence: which files really changed (found on disk, no
 report), the git diff, the project. Its findings are then put into a fixed form, and the verdict is
 checked against what it did:
 
-* a test counts as passed only when the reviewer's own command ran it and ended with exit code 0;
+* a test counts as passed only when a command ran it here and ended with exit code 0;
 * a failing check or a serious finding is never approved, whatever the model wrote;
+* a test that failed before the work (core/plugins/project_checks.py) condemns nobody;
+* code that nothing could show to work is not approved but UNVERIFIABLE;
 * without a readable verdict there is none: the work counts as not reviewed, not as approved.
 """
 
@@ -19,15 +21,30 @@ import os
 import re
 from typing import Any, Callable, Optional
 
-from . import agents as agents_module
+from . import agents as agents_module, plan_files, project_checks
 from .agents import AgentRecord
+from .project_checks import (
+    DID_NOT_RUN as _DID_NOT_RUN,
+    EXIT_RE as _EXIT_RE,
+    PYTEST_DID_NOT_RUN as _PYTEST_DID_NOT_RUN,
+    TEST_RE as _TEST_RE,
+)
 
 logger = logging.getLogger(__name__)
 
 APPROVED = "APPROVED"
 APPROVED_WITH_WARNINGS = "APPROVED_WITH_WARNINGS"
+# Right in the main, with problems to fix.
+CHANGES_REQUESTED = "CHANGES_REQUESTED"
+# Not what was asked for, or harmful.
 REJECTED = "REJECTED"
-VERDICTS = (APPROVED, APPROVED_WITH_WARNINGS, REJECTED)
+# Nothing could be run that shows whether it works.
+UNVERIFIABLE = "UNVERIFIABLE"
+# From best to worst: the evidence can only move a verdict to the right.
+VERDICTS = (APPROVED, APPROVED_WITH_WARNINGS, UNVERIFIABLE, CHANGES_REQUESTED, REJECTED)
+TO_FIX = (CHANGES_REQUESTED, REJECTED)
+ASPECTS = ("scope", "completeness", "integration", "security", "architecture")
+ASPECT_STATES = ("ok", "problem", "not_checked")
 SEVERITIES = ("critical", "high", "medium", "low")
 SERIOUS = ("critical", "high")
 DEFAULT_CYCLES = 2
@@ -41,17 +58,6 @@ _CODE_EXTS = frozenset(
     ".py .js .mjs .cjs .ts .jsx .tsx .vue .svelte .c .h .cc .cpp .hpp .cs .go .rs .java .kt .swift "
     ".php .rb .lua .sh .sql .scala .dart .zig .jl .r".split()
 )
-_TEST_RE = re.compile(
-    r"\b(?:pytest|py\.test|unittest|tox|nox|vitest|jest|mocha|playwright\s+test|rspec|phpunit|ctest"
-    r"|(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:test|t)\b|node\s+--test|deno\s+test"
-    r"|(?:cargo|go|dotnet|swift|zig|mix|sbt)\s+(?:build\s+)?test|gradlew?\s+\S*test|mvn\s+\S*test"
-    r"|make\s+(?:test|check))",
-    re.IGNORECASE,
-)
-_EXIT_RE = re.compile(r"\s*Exit code (-?\d+)")
-# Not found, not executable; pytest's usage error and "no tests collected".
-_DID_NOT_RUN = {126, 127}
-_PYTEST_DID_NOT_RUN = {4, 5}
 
 
 def max_cycles() -> int:
@@ -196,6 +202,7 @@ def tests_run(record: AgentRecord) -> list[dict]:
             "command": command[:300],
             "exitCode": code if ran else None,
             "passed": passed,
+            "failures": call.get("failures") or [],
             "output": call["result_tail"][-600:],
         }
     return list(found.values())
@@ -226,8 +233,22 @@ REVIEW_SCHEMA = {
         },
         "missing_tests": {"type": "array", "items": {"type": "string"}},
         "unmet_requirements": {"type": "array", "items": {"type": "string"}},
+        "unverified_requirements": {"type": "array", "items": {"type": "string"}},
+        "aspects": {
+            "type": "object",
+            "properties": {aspect: {"enum": list(ASPECT_STATES)} for aspect in ASPECTS},
+            "required": list(ASPECTS),
+        },
     },
-    "required": ["verdict", "summary", "findings", "missing_tests", "unmet_requirements"],
+    "required": [
+        "verdict",
+        "summary",
+        "findings",
+        "missing_tests",
+        "unmet_requirements",
+        "unverified_requirements",
+        "aspects",
+    ],
 }
 
 
@@ -279,41 +300,167 @@ def _location_exists(workdir: str, file: str, line: Optional[int]) -> bool:
         return False
 
 
-def settle(raw: Any, record: AgentRecord, workdir: str, changed: dict[str, list[str]]) -> dict:
+def worse(one: str, two: str) -> str:
+    return max(one, two, key = VERDICTS.index)
+
+
+_LOCAL_REQUEST = re.compile(
+    r"\b(?:curl|wget|http|https|xh)\b[^|;&\n]*(?:localhost|127\.0\.0\.1|\[::1\])", re.IGNORECASE
+)
+
+
+def verifications(record: AgentRecord, tests: list[dict], own: "list[dict] | None") -> list[dict]:
+    """What was really done to see whether the work works, and how: ``tests``, ``api`` (a request to a
+    server started for it), ``browser`` (a page that was used) or ``browser_opened`` (a page that was
+    only looked at, which shows that it loads and no more)."""
+    found = [
+        {"kind": "tests", "what": test["command"], "passed": test["passed"]}
+        for test in [*(own or []), *tests]
+    ]
+    for call in record.calls:
+        try:
+            arguments = json.loads(call["arguments"] or "{}")
+        except ValueError:
+            arguments = None
+        if not isinstance(arguments, dict):
+            continue
+        if call["name"] == "check_page":
+            used = any(arguments.get(name) for name in ("steps", "keys", "evaluate"))
+            found.append(
+                {
+                    "kind": "browser" if used else "browser_opened",
+                    "what": str(arguments.get("path") or arguments.get("url") or "")[:300],
+                    "passed": call["ok"] and "JavaScript errors: none." in call["result"]
+                    if used
+                    else None,
+                }
+            )
+        elif call["name"] == "terminal" and _LOCAL_REQUEST.search(str(arguments.get("command"))):
+            found.append(
+                {
+                    "kind": "api",
+                    "what": str(arguments["command"])[:300],
+                    "passed": call["ok"] or None,
+                }
+            )
+    unique = {(item["kind"], item["what"]): item for item in found}
+    return list(unique.values())[:40]
+
+
+def settle(
+    raw: Any,
+    record: AgentRecord,
+    workdir: str,
+    changed: dict[str, list[str]],
+    facts: "dict | None" = None,
+) -> dict:
     """The review in its fixed form, the verdict held to the evidence. ``verdict`` is None when the
-    reviewer gave none."""
+    reviewer gave none. ``facts`` is what the supervisor found itself (see ``review``)."""
+    facts = facts or {}
+    before, after = facts.get("checksBefore"), facts.get("checksAfter")
+    comparison = facts.get("comparison") or {}
     tests = tests_run(record)
+    for test in tests:
+        test["knownFailure"] = test["passed"] is False and project_checks.all_known(
+            test["failures"], before
+        )
     raw = raw if isinstance(raw, dict) else {}
     claimed = str(raw.get("verdict") or "").upper().replace(" ", "_")
     items = raw.get("findings") if isinstance(raw.get("findings"), list) else []
     findings = [f for f in (_finding(item, workdir) for item in items[:MAX_FINDINGS]) if f]
     unmet = _texts(raw.get("unmet_requirements"))
+    unverified = _texts(raw.get("unverified_requirements"))
     missing = _texts(raw.get("missing_tests"))
-    failing = [test for test in tests if test["passed"] is False]
-    passing = [test for test in tests if test["passed"]]
+    aspects = raw.get("aspects") if isinstance(raw.get("aspects"), dict) else {}
+    aspects = {
+        name: aspects.get(name) if aspects.get(name) in ASPECT_STATES else "not_checked"
+        for name in ASPECTS
+    }
+    failing = [test for test in tests if test["passed"] is False and not test["knownFailure"]]
+    known = [test for test in tests if test["knownFailure"]]
+    regressions = comparison.get("regressions") or []
+    done = verifications(record, tests, after)
+    proven = any(item["passed"] for item in done) or bool(
+        # A suite that fails only where it failed before shows the rest.
+        comparison.get("ran") and not regressions and not comparison.get("unclear")
+    )
     touched = changed["created"] + changed["modified"] + changed["deleted"]
     code_changed = any(os.path.splitext(path)[1].lower() in _CODE_EXTS for path in touched)
     notes: list[str] = []
     verdict: Optional[str] = claimed if claimed in VERDICTS else None
+
+    def at_least(level: str, why: str) -> None:
+        nonlocal verdict
+        if verdict is not None and worse(verdict, level) != verdict:
+            verdict = level
+            if why:
+                notes.append(why)
+
     if verdict is None:
         notes.append("The reviewer gave no readable verdict: this work was not reviewed.")
     else:
-        if failing and verdict != REJECTED:
-            notes.append(f"Not approved: {failing[0]['command']} failed in the review.")
-            verdict = REJECTED
-        if verdict != REJECTED and (unmet or any(f["severity"] in SERIOUS for f in findings)):
-            notes.append(
-                "Not approved: the review itself lists serious findings or unmet requirements."
-            )
-            verdict = REJECTED
-        if code_changed and not passing and not failing:
-            notes.append(
-                "No test was run to its end with success, so nothing shows that the code works."
-            )
-            if verdict == APPROVED:
-                verdict = APPROVED_WITH_WARNINGS
-        if verdict == APPROVED and (findings or missing):
+        serious = [finding for finding in findings if finding["severity"] in SERIOUS]
+        blamed = verdict in TO_FIX and not (
+            failing or regressions or unmet or any(f["severity"] != "low" for f in findings)
+        )
+        if blamed and (known or comparison.get("preexisting")):
             verdict = APPROVED_WITH_WARNINGS
+            notes.append(
+                "The reviewer refused it for tests that already failed before the work and nothing else, "
+                "so it is not refused."
+            )
+        if failing:
+            at_least(
+                CHANGES_REQUESTED, f"Not approved: {failing[0]['command']} failed in the review."
+            )
+        if regressions:
+            at_least(
+                CHANGES_REQUESTED,
+                "Not approved: these passed before the work or are new, and fail: "
+                + ", ".join(regressions[:8]),
+            )
+        if any(finding["severity"] == "critical" for finding in serious):
+            at_least(REJECTED, "Rejected: the review itself lists a critical finding.")
+        if serious or unmet:
+            at_least(
+                CHANGES_REQUESTED,
+                "Not approved: the review itself lists serious findings or unmet requirements.",
+            )
+        if code_changed and not proven and not failing:
+            stuck = [item for item in after or [] if item["passed"] is None]
+            if stuck:
+                at_least(
+                    UNVERIFIABLE,
+                    f"The project's tests could not run ({stuck[0]['command']}: {stuck[0]['why']}), so "
+                    "nothing shows whether the code works.",
+                )
+            else:
+                notes.append(
+                    "No test was run to its end with success, so nothing shows that the code works."
+                )
+                at_least(APPROVED_WITH_WARNINGS, "")
+        if findings or missing:
+            at_least(APPROVED_WITH_WARNINGS, "")
+        if unverified:
+            at_least(
+                APPROVED_WITH_WARNINGS,
+                "Some requirements could not be checked: " + "; ".join(unverified[:5]),
+            )
+        wrong = [name for name, state in aspects.items() if state == "problem"]
+        if wrong:
+            at_least(APPROVED_WITH_WARNINGS, f"The review sees a problem in: {', '.join(wrong)}.")
+    if known:
+        notes.append(
+            "Failed already before the work, so not held against it: "
+            + ", ".join(sorted({name for test in known for name in test["failures"]})[:10])
+        )
+    notes += comparison.get("notes") or []
+    strays = facts.get("outsideScope") or []
+    if strays:
+        notes.append(
+            "Changed outside the files its task was given: "
+            + ", ".join(f"{item['path']} (by {item['task']})" for item in strays[:10])
+        )
     return {
         "verdict": verdict,
         "claimedVerdict": claimed or None,
@@ -321,7 +468,11 @@ def settle(raw: Any, record: AgentRecord, workdir: str, changed: dict[str, list[
         "findings": findings,
         "missingTests": missing,
         "unmetRequirements": unmet,
+        "unverifiedRequirements": unverified,
+        "aspects": aspects,
         "tests": tests,
+        "regressions": regressions[:50],
+        "verifications": done,
         "notes": notes,
         "changed": {key: paths[:MAX_LISTED_FILES] for key, paths in changed.items()},
         "reviewerStatus": record.status,
@@ -332,7 +483,11 @@ def settle(raw: Any, record: AgentRecord, workdir: str, changed: dict[str, list[
 
 
 def review_task(
-    goal: str, requirements: list[str], changed: dict[str, list[str]], diff: str
+    goal: str,
+    requirements: list[str],
+    changed: dict[str, list[str]],
+    diff: str,
+    facts: "dict | None" = None,
 ) -> str:
     """What the reviewer is given: the request and the evidence, not the developer's account."""
     parts = [f"Review the work done for this request:\n{goal}"]
@@ -346,22 +501,42 @@ def review_task(
     ]
     if listed:
         parts.append("Files that changed on disk during the work:\n" + "\n".join(listed))
+    facts = facts or {}
     if diff.strip():
         cut = (
             diff
             if len(diff) <= MAX_DIFF_CHARS
             else diff[:MAX_DIFF_CHARS] + "\n... (cut: read the files)"
         )
+        what = (
+            "What the work changed"
+            if "changes" in facts
+            else "Uncommitted git diff (new files are listed at its end)"
+        )
+        parts.append(f"{what}:\n```diff\n{cut}\n```")
+    if strays := facts.get("outsideScope"):
         parts.append(
-            f"Uncommitted git diff (new files are listed at its end):\n```diff\n{cut}\n```"
+            "Files a task changed although they were not among the ones it was given (say whether it "
+            "had to):\n" + "\n".join(f"- {item['path']} by {item['task']}" for item in strays[:20])
+        )
+    checks = project_checks.describe(facts.get("checksBefore"), facts.get("checksAfter"))
+    if checks:
+        parts.append(
+            f"{checks}\n\nA test that failed before the work is not a reason to refuse it. One that "
+            "passed before and fails now is."
         )
     parts.append(
         "Read the changed code and what uses it, find the project's tests and run the ones that "
         "concern it (the test command alone in its call: no pipe, no `|| true`, nothing after it). "
-        "Then report: the verdict "
-        "(APPROVED, APPROVED_WITH_WARNINGS or REJECTED); each problem with its severity (critical, "
+        "Look in particular for parts that exist but are not connected to anything, placeholders, "
+        "changes nobody asked for and security problems. "
+        "Then report: the verdict (APPROVED; APPROVED_WITH_WARNINGS; CHANGES_REQUESTED when it is right "
+        "in the main but something must be fixed; REJECTED when it is not what was asked or does harm; "
+        "UNVERIFIABLE when nothing could be run that shows whether it works); for each of scope, "
+        "completeness, integration, security and architecture whether it is ok, has a problem or was not "
+        "checked; each problem with its severity (critical, "
         "high, medium, low), file and line, why it is one, the evidence and a fix; tests that are "
-        "missing; requirements that are not met."
+        "missing; requirements that are not met; requirements you could not check."
     )
     return "\n\n".join(parts)
 
@@ -376,15 +551,22 @@ def review(
     run_tool: Callable[[str, dict], str],
     to_json: Callable[[str, dict], Optional[dict]],
     on_start: Optional[Callable[[dict[str, list[str]]], None]] = None,
+    facts: "dict | None" = None,
 ) -> dict:
     """One independent review of the project folder. ``run_one`` runs an agent and fills its record,
-    ``to_json`` is a model call that must answer in a schema, ``on_start`` hears what is reviewed."""
+    ``to_json`` is a model call that must answer in a schema, ``on_start`` hears what is reviewed.
+    ``facts`` is what the supervisor knows of the plan: ``changes`` and ``diff`` (core/plugins/
+    plan_files.py), ``checksBefore``, ``checksAfter`` and ``comparison`` (project_checks.py) and
+    ``outsideScope``. Without ``changes`` the files are compared with ``before``."""
+    facts = facts or {}
     found = snapshot(workdir)
-    changed = changed_files(before, found)
+    known = facts.get("changes") is not None
+    changed = plan_files.grouped(facts["changes"]) if known else changed_files(before, found)
     if on_start is not None:
         on_start({key: paths[:MAX_LISTED_FILES] for key, paths in changed.items()})
     record = AgentRecord(agent = AGENT_ID)
-    task = review_task(goal, requirements, changed, git_diff(run_tool))
+    diff = facts.get("diff") or "" if known else git_diff(run_tool)
+    task = review_task(goal, requirements, changed, diff, facts)
     reply = run_one({"agent": AGENT_ID, "task": task}, record = record)
     raw = None
     if record.report:
@@ -401,7 +583,7 @@ def review(
             f"Test commands that really ran:\n{commands or '- none'}\n\nReview:\n{record.report}",
             REVIEW_SCHEMA,
         )
-    result = settle(raw, record, workdir, changed)
+    result = settle(raw, record, workdir, changed, facts)
     left = changed_files(found, snapshot(workdir))
     own = [path for paths in left.values() for path in paths]
     if own:
@@ -428,13 +610,14 @@ def fix_task(review_result: dict) -> str:
             + (f" Suggested: {finding['suggestion']}" if finding["suggestion"] else "")
         )
     lines += [f"- not met: {text}" for text in review_result["unmetRequirements"]]
+    lines += [f"- fails because of the work: {name}" for name in review_result["regressions"]]
     lines += [
         f"- failing: `{test['command']}`\n{test['output']}"
         for test in review_result["tests"]
-        if test["passed"] is False
+        if test["passed"] is False and not test["knownFailure"]
     ]
     return (
-        "An independent review rejected the work. Check each point against the code before you change "
+        "An independent review did not accept the work. Check each point against the code before you change "
         "anything (a reviewer can be wrong: say so with the reason), fix what is right, and run the "
         "tests. Do not weaken or delete a test to make it pass.\n\n" + "\n".join(lines)
     )
@@ -446,7 +629,12 @@ def signature(review_result: dict) -> str:
         f"{f['file']}|{f['severity']}|{f['explanation'][:80].lower()}"
         for f in review_result["findings"]
     ]
-    found += [test["command"] for test in review_result["tests"] if test["passed"] is False]
+    found += [
+        test["command"]
+        for test in review_result["tests"]
+        if test["passed"] is False and not test["knownFailure"]
+    ]
+    found += review_result["regressions"]
     return "\n".join(sorted(found + review_result["unmetRequirements"]))
 
 
@@ -467,9 +655,21 @@ def render(review_result: dict, cycles: int) -> str:
         )
         lines.append(f"- [{finding['severity']}] {where}{unsure}: {finding['explanation']}")
     lines += [f"- requirement not met: {text}" for text in review_result["unmetRequirements"]]
+    lines += [f"- not checked: {text}" for text in review_result["unverifiedRequirements"]]
     lines += [f"- missing test: {text}" for text in review_result["missingTests"]]
     words = {True: "passed", False: "FAILED", None: "not proven"}
-    lines += [f"- test run: `{t['command']}`: {words[t['passed']]}" for t in review_result["tests"]]
+    lines += [
+        f"- test run: `{t['command']}`: "
+        + ("failed as before the work" if t["knownFailure"] else words[t["passed"]])
+        for t in review_result["tests"]
+    ]
+    lines += [
+        f"- {'used' if item['kind'] == 'browser' else 'only opened'} in a browser: {item['what']}"
+        if item["kind"].startswith("browser")
+        else f"- request to the running server: {item['what']}"
+        for item in review_result["verifications"]
+        if item["kind"] != "tests"
+    ]
     if not review_result["tests"]:
-        lines.append("- no test was run")
+        lines.append("- no test was run by the reviewer")
     return "\n".join(lines)

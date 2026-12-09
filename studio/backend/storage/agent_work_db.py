@@ -223,6 +223,11 @@ def ensure_tables(conn: sqlite3.Connection) -> None:
         row[1] for row in conn.execute("PRAGMA table_info(agent_runs)").fetchall()
     }:
         conn.execute("ALTER TABLE agent_runs ADD COLUMN reviews_json TEXT NOT NULL DEFAULT '[]'")
+    if "checks_json" not in {
+        row[1] for row in conn.execute("PRAGMA table_info(agent_runs)").fetchall()
+    }:
+        # The project's tests before and after, and how far the result is verified.
+        conn.execute("ALTER TABLE agent_runs ADD COLUMN checks_json TEXT NOT NULL DEFAULT '{}'")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_agent_runs_thread ON agent_runs(thread_id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_agent_runs_project ON agent_runs(project_id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_agent_runs_created ON agent_runs(created_at)")
@@ -642,6 +647,7 @@ def run_from_row(row: sqlite3.Row) -> dict:
         "config": json.loads(row["config_json"]),
         "review": json.loads(row["review_json"]) if row["review_json"] else None,
         "reviews": _reviews(row),
+        "checks": json.loads(row["checks_json"]),
         "report": row["report"],
         "error": row["error"],
         "createdAt": row["created_at"],
@@ -737,6 +743,16 @@ def save_run_reviews(run_id: str, reviews: list[dict]) -> None:
         conn.execute(
             "UPDATE agent_runs SET reviews_json = ?, updated_at = ? WHERE id = ?",
             (json.dumps(redact(reviews)), now_ms(), run_id),
+        )
+
+
+def save_run_checks(run_id: str, checks: dict) -> None:
+    """The project's tests before and after the plan, and the comparison (project_checks.py)."""
+    from core.inference.agent_trace import redact
+    with connect() as conn:
+        conn.execute(
+            "UPDATE agent_runs SET checks_json = ?, updated_at = ? WHERE id = ?",
+            (json.dumps(redact(checks)), now_ms(), run_id),
         )
 
 
@@ -864,13 +880,16 @@ def finish_run(
     report: Optional[str] = None,
     error: Optional[str] = None,
     review: Optional[dict] = None,
+    verification: Optional[dict] = None,
 ) -> None:
     now = now_ms()
     with connect() as conn:
         conn.execute(
-            "UPDATE agent_runs SET status = ?, report = ?, error = ?, review_json = ?,"
+            "UPDATE agent_runs SET checks_json = json_set(checks_json, '$.verification', json(?)),"
+            " status = ?, report = ?, error = ?, review_json = ?,"
             " server_id = NULL, updated_at = ?, finished_at = ? WHERE id = ?",
             (
+                json.dumps(verification),
                 status,
                 clip(report, 4 * MAX_TEXT),
                 clip(error),
@@ -960,6 +979,7 @@ def list_runs(thread_id: Optional[str] = None, limit: int = 50) -> list[dict]:
         run = run_from_row(row)
         reviews = run.pop("reviews")
         run.pop("report")
+        run["verification"] = run.pop("checks").get("verification")
         run["taskCounts"] = counts[row["id"]]
         run["reviewing"] = any(review["status"] == "running" for review in reviews)
         run["threadTitle"] = row["thread_title"]

@@ -31,8 +31,9 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
 from core.devices import sync as device_sync
+from core.inference import file_history
 
-from . import agents as agents_module, reviewer
+from . import agents as agents_module, plan_files, project_checks, reviewer
 from .agents import AgentRecord, CIRCLING_CALLS, MAX_LISTED_AGENTS, MAX_PARALLEL
 
 logger = logging.getLogger(__name__)
@@ -399,6 +400,11 @@ class Supervisor:
         self.server_stopping = False
         self.records: list[AgentRecord] = []
         self.reviews: list[dict] = []
+        # What the plan is held to: its files and the project's tests from before it began.
+        self.files: Optional[plan_files.PlanFiles] = None
+        self.checks_before: Optional[list[dict]] = None
+        self.checks_after: Optional[list[dict]] = None
+        self.comparison: Optional[dict] = None
 
     # -- what the caller asked for ----------------------------------------------------------------
 
@@ -461,7 +467,10 @@ class Supervisor:
 
         record = AgentRecord(agent = agent)
         started = time.time()
-        with within(self.span.child(agent, node.key)):
+        files = self.files if self.files is not None and not node.read_only else None
+        work = file_history.Work(self.run_id, node.key, tuple(node.files)) if files else None
+        plan_files.set_busy(work, True)
+        with within(self.span.child(agent, node.key)), file_history.working(work):
             try:
                 reply = self.run_one(
                     {"agent": agent, "task": self.prompt_for(node)},
@@ -473,8 +482,14 @@ class Supervisor:
             except Exception as exc:  # noqa: BLE001 -- one task's failure, not the plan's
                 logger.warning("plan task %s raised", node.key, exc_info = True)
                 reply, record.status, record.detail = "", "error", f"{type(exc).__name__}: {exc}"
+            finally:
+                plan_files.set_busy(work, False)
         self.records.append(record)
         finished, problem = own_result(record, reply)
+        changed = files.touched_by(node.key) if files and files.kept else None
+        if finished:
+            problem = unfounded(node, record, changed)
+            finished = not problem
         if finished:
             # An agent may call done what never reached the device the project's files are on.
             problem = device_sync.unsaved(self.session_id) or ""
@@ -494,6 +509,7 @@ class Supervisor:
                 "finishedAt": int(time.time() * 1000),
                 "toolCalls": len(record.calls),
                 "tokens": record.prompt_tokens + record.completion_tokens,
+                "evidence": evidence(record, changed),
             }
         )
         _subagent_stop(self.session_id, agent, node, reply)
@@ -658,6 +674,96 @@ class Supervisor:
             except Exception:  # noqa: BLE001 -- the plan goes on from memory
                 logger.warning("could not store plan task %s", node.key, exc_info = True)
 
+    # -- the project's tests and files -------------------------------------------------------------
+
+    def _run_tool(self, name: str, arguments: dict, **options: Any) -> str:
+        from core.inference import tools
+        kwargs = {
+            k: v for k, v in self.agent_kwargs.items() if k in ("disable_sandbox", "website_policy")
+        }
+        return tools.execute_tool(
+            name,
+            arguments,
+            session_id = self.session_id,
+            cancel_event = self.stop,
+            **kwargs,
+            **options,
+        )
+
+    def check_before(self) -> None:
+        """The project's tests as the plan finds them."""
+        if not project_checks.enabled() or self._check_stop():
+            return
+        started = time.monotonic()
+        self.emit("[checks] the project's tests, before the work\n")
+        try:
+            self.checks_before = project_checks.run_all(
+                _workdir(self.session_id), self._run_tool, stopped = self._check_stop
+            )
+        except Exception:  # noqa: BLE001 -- without a baseline every failure counts as new
+            logger.warning("the tests before plan %s could not run", self.run_id, exc_info = True)
+            return
+        self._checked("checks_before", self.checks_before, started)
+
+    def check_after(self) -> None:
+        """The same tests again, and what the work did to them."""
+        if not project_checks.enabled() or self._check_stop():
+            return
+        started = time.monotonic()
+        self.emit("[checks] the project's tests, after the work\n")
+        try:
+            self.checks_after, self.comparison = project_checks.run_after(
+                _workdir(self.session_id), self._run_tool, self.checks_before, self._check_stop
+            )
+        except Exception:  # noqa: BLE001 -- said as "not verified"
+            logger.warning("the tests after plan %s could not run", self.run_id, exc_info = True)
+            return
+        self._checked("checks_after", self.checks_after, started)
+
+    def _checked(self, name: str, results: list[dict], started: float) -> None:
+        bad = (self.comparison or {}).get("regressions") if name == "checks_after" else None
+        self.span.add(
+            "checks",
+            name,
+            status = "error" if bad else "ok",
+            seconds = time.monotonic() - started,
+            tests = [{k: r[k] for k in ("command", "passed", "total", "why")} for r in results],
+            regressions = bad,
+        )
+        self.store_checks()
+
+    def store_checks(self) -> None:
+        if not self.stored:
+            return
+        from storage import agent_work_db as db
+        try:
+            db.save_run_checks(
+                self.run_id,
+                {
+                    "before": self.checks_before,
+                    "after": self.checks_after,
+                    "comparison": self.comparison,
+                },
+            )
+        except Exception:  # noqa: BLE001 -- the plan goes on from memory
+            logger.warning("could not store the checks of plan %s", self.run_id, exc_info = True)
+
+    def facts(self) -> dict:
+        """What a review is told besides the request (reviewer.review)."""
+        found: dict[str, Any] = {
+            "checksBefore": self.checks_before,
+            "checksAfter": self.checks_after,
+            "comparison": self.comparison,
+        }
+        changes = self.files.changes() if self.files is not None else None
+        if changes is not None:
+            found["changes"] = changes
+            found["diff"] = plan_files.diff(self.run_id, changes)
+            found["outsideScope"] = plan_files.outside_scope(
+                changes, {node.key: node.files for node in self.nodes if node.files}
+            )
+        return found
+
     def store_reviews(self) -> None:
         """What the reviews are doing, for who follows the plan while it runs."""
         if not self.stored:
@@ -694,6 +800,72 @@ class Supervisor:
                 part += f"\n{_cut(node.result, share)}"
             parts.append(part)
         return "\n\n".join(parts)
+
+
+def evidence(record: AgentRecord, changed: Optional[list[str]]) -> dict:
+    """What an attempt left that can be looked at: ``claimed`` when there is only the agent's word,
+    ``done`` when it changed files or its commands ran, ``checked`` when a test it ran passed."""
+    tests = reviewer.tests_run(record)
+    passed = [test["command"] for test in tests if test["passed"]]
+    ran = [call for call in record.calls if call["ok"]]
+    return {
+        "state": "checked" if passed else "done" if changed or ran else "claimed",
+        "changed": (changed or [])[:100],
+        "tests": [{"command": t["command"], "passed": t["passed"]} for t in tests[:20]],
+    }
+
+
+def unfounded(node: Node, record: AgentRecord, changed: Optional[list[str]]) -> str:
+    """Why an agent's "done" cannot be right; "" when nothing speaks against it."""
+    if node.read_only or node.interrupted or node.attempts > 1 or not record.rounds:
+        return ""  # what is there may be from an earlier attempt; no rounds: not a run of run_agent
+    if not record.calls:
+        return "it says it is done, but it used no tool"
+    if node.files and changed is not None and not changed:
+        return (
+            f"it says it is done, but it changed no file (its files: {', '.join(node.files[:5])})"
+        )
+    return ""
+
+
+def verification(supervisor: "Supervisor", verdict: Optional[dict], reviewing: bool) -> dict:
+    """How far the finished work is shown to work: ``verified``, ``unverified`` or ``failed``, and why."""
+    comparison = supervisor.comparison or {}
+    passed = [item for item in supervisor.checks_after or [] if item["passed"]]
+    reasons: list[str] = []
+    state = "unverified"
+    if comparison.get("regressions"):
+        state = "failed"
+        reasons.append("fails because of the work: " + ", ".join(comparison["regressions"][:8]))
+    elif passed or (comparison.get("ran") and not comparison.get("unclear")):
+        state = "verified"
+        reasons += [
+            f"{item['command']}: passed"
+            + (f" ({item['total']} tests)" if item["total"] is not None else "")
+            for item in passed
+        ]
+        if comparison.get("preexisting"):
+            reasons.append(
+                f"failed before the work and still does: {', '.join(comparison['preexisting'][:8])}"
+            )
+    elif supervisor.checks_after:
+        reasons += [
+            f"{item['command']}: {item['why']}" for item in supervisor.checks_after if item["why"]
+        ]
+    elif not project_checks.enabled():
+        reasons.append("the project's tests are turned off for plans")
+    else:
+        reasons.append("the project has no tests that could be run")
+    if reviewing:
+        name = verdict["verdict"] if verdict else None
+        reasons.append(f"review: {name or 'not done'}")
+        if name in reviewer.TO_FIX:
+            state = "failed"
+        elif name in (None, reviewer.UNVERIFIABLE):
+            state = "unverified" if state == "verified" and name is None else state
+        elif state == "unverified" and any(v["passed"] for v in verdict["verifications"]):
+            state = "verified"
+    return {"state": state, "reasons": reasons}
 
 
 def _server_stopping() -> bool:
@@ -899,7 +1071,7 @@ def _run(
     )
     span.add("request", status = "resumed" if resume else "received", goal = goal[:1000])
     supervisor: Optional[Supervisor] = None
-    status, verdict, report = "failed", None, None
+    status, verdict, report, proof = "failed", None, None, None
     planned = bool(nodes)
     # A plan whose goal was never split has nothing to show, unless it can be taken up again.
     keep = planned or bool(resume)
@@ -977,23 +1149,41 @@ def _run(
         supervisor.reviews = reviews
         writes = any(not node.read_only for node in nodes)
         before = None
-        if review and writes and not resume:
-            before = reviewer.snapshot(_workdir(session_id))
+        if writes:
+            supervisor.files = plan_files.PlanFiles(run_id, _workdir(session_id))
+            if review and not resume and not supervisor.files.kept:
+                before = reviewer.snapshot(_workdir(session_id))
+            if resume and run["checks"].get("before") is not None:
+                supervisor.checks_before = run["checks"]["before"]
+            elif not resume:
+                # After a restart the project is no longer as the plan found it.
+                supervisor.check_before()
         supervisor.run_tasks()
         cycles = 0
         # Half-finished work is not reviewed: the tasks that failed say what is wrong with it.
         reviewing = review and writes and supervisor.finished
+        if writes and supervisor.finished:
+            supervisor.check_after()
         if reviewing:
             verdict, cycles = _review(supervisor, before, server, agent_kwargs)
+        elif writes and supervisor.finished:
+            _mend(supervisor)
         approved = verdict is not None and verdict["verdict"] in (
             reviewer.APPROVED,
             reviewer.APPROVED_WITH_WARNINGS,
+            # Finished as far as anybody can tell; ``verification`` says that nobody could check.
+            reviewer.UNVERIFIABLE,
         )
+        proof = verification(supervisor, verdict, reviewing) if writes else None
         if supervisor.cancelled:
             status = "cancelled" if supervisor.by_user else "interrupted"
         elif supervisor.finished and (approved or not reviewing):
-            status = "completed"
+            status = "failed" if proof and proof["state"] == "failed" else "completed"
         report = supervisor.report()
+        if proof and supervisor.finished:
+            report = f"{report}\n\n{_proof_text(proof)}"
+            if status == "failed":
+                supervisor.stop_reason = supervisor.stop_reason or proof["reasons"][0]
         apart = device_sync.unsaved(session_id) if status == "completed" else None
         if apart:
             status = "failed"
@@ -1007,11 +1197,56 @@ def _run(
     finally:
         # Also when something above raised: a run left "running" could not be resumed.
         if stored and keep:
-            _finish(run_id, status, report, verdict, supervisor.stop_reason if supervisor else "")
+            _finish(
+                run_id,
+                status,
+                report,
+                verdict,
+                supervisor.stop_reason if supervisor else "",
+                proof,
+            )
         elif stored:
             _discard(run_id)
-        span.add("end", status = status, closing = True)
+        if supervisor is not None and supervisor.files is not None:
+            supervisor.files.close()
+        span.add("end", status = status, closing = True, verification = proof)
         span.close(status)
+
+
+def _proof_text(proof: dict) -> str:
+    words = {
+        "verified": "## Verified",
+        "unverified": "## NOT verified: finished as far as the agents say, but nothing shows that it works",
+        "failed": "## NOT finished: the work does not hold",
+    }
+    return words[proof["state"]] + "\n" + "\n".join(f"- {reason}" for reason in proof["reasons"])
+
+
+def _mend(supervisor: Supervisor) -> None:
+    """Without a review: a plan that broke tests gets one chance to repair them."""
+    broken = (supervisor.comparison or {}).get("regressions")
+    if not broken or supervisor._check_stop():
+        return
+    outputs = "\n\n".join(
+        f"`{item['command']}`:\n{item['output']}"
+        for item in supervisor.checks_after or []
+        if item["passed"] is False
+    )
+    supervisor.add_node(
+        Node(
+            key = "fix-tests",
+            agent = FALLBACK_AGENT,
+            task = (
+                "The work on this goal broke tests that passed before it, or added tests that fail: "
+                + ", ".join(broken[:20])
+                + ". Find out why and repair the code. Do not weaken, skip or delete a test to make it "
+                f"pass.\n\n{outputs}"
+            ),
+        )
+    )
+    supervisor.run_tasks()
+    if supervisor.nodes[-1].status == "completed":
+        supervisor.check_after()
 
 
 def _workdir(session_id: Optional[str]) -> str:
@@ -1027,6 +1262,10 @@ _REVIEW_FIELDS = frozenset(
         "findings",
         "missingTests",
         "unmetRequirements",
+        "unverifiedRequirements",
+        "aspects",
+        "regressions",
+        "verifications",
         "tests",
         "notes",
         "changed",
@@ -1043,13 +1282,9 @@ def _review(
 ) -> tuple[Optional[dict], int]:
     """Review, and while it is rejected have it fixed and reviewed again, at most max_cycles times.
     Ends early when a review finds the same as the one before it."""
-    from core.inference import tools
     from core.inference.agent_trace import within
 
     requirements = [node.task for node in supervisor.nodes if not node.read_only]
-    tool_kwargs = {
-        k: v for k, v in agent_kwargs.items() if k in ("disable_sandbox", "website_policy")
-    }
     result: Optional[dict] = None
     cycles = 0
     earlier = len(supervisor.reviews)  # a resumed plan's
@@ -1099,17 +1334,12 @@ def _review(
                     workdir = _workdir(supervisor.session_id),
                     before = before,
                     run_one = run_one,
-                    run_tool = lambda name, arguments: tools.execute_tool(
-                        name,
-                        arguments,
-                        session_id = supervisor.session_id,
-                        cancel_event = supervisor.stop,
-                        **tool_kwargs,
-                    ),
+                    run_tool = supervisor._run_tool,
                     to_json = lambda prompt, schema: ask_json(
                         prompt, schema, role = "reviewer", server = server, cancel_event = supervisor.stop
                     ),
                     on_start = on_start,
+                    facts = supervisor.facts(),
                 )
             except agents_module._Stopped:
                 entry["status"] = "stopped"
@@ -1140,7 +1370,7 @@ def _review(
             notes = result["notes"],
         )
         supervisor.emit(f"[{key}] {result['verdict'] or 'no verdict'}\n")
-        if result["verdict"] != reviewer.REJECTED or cycle >= reviewer.max_cycles():
+        if result["verdict"] not in reviewer.TO_FIX or cycle >= reviewer.max_cycles():
             break
         if previous is not None and reviewer.signature(previous) == reviewer.signature(result):
             result["notes"].append(
@@ -1157,6 +1387,7 @@ def _review(
             result["notes"].append(f"The fix did not finish: {fix.error}")
             supervisor.store_reviews()
             break
+        supervisor.check_after()
     return result, cycles
 
 
@@ -1166,10 +1397,18 @@ def _finish(
     report: Optional[str],
     review: Optional[dict],
     stop_reason: str = "",
+    proof: Optional[dict] = None,
 ) -> None:
     from storage import agent_work_db as db
     try:
-        db.finish_run(run_id, status, report = report, review = review, error = stop_reason or None)
+        db.finish_run(
+            run_id,
+            status,
+            report = report,
+            review = review,
+            error = stop_reason or None,
+            verification = proof,
+        )
     except Exception:  # noqa: BLE001
         logger.warning("could not store the end of plan %s", run_id, exc_info = True)
 

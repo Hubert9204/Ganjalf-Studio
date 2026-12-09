@@ -690,6 +690,9 @@ def _run_agent(
         {"role": "system", "content": _system_prompt(agent, body, workdir, tools)},
         {"role": "user", "content": task},
     ]
+    from .plan_files import Guard
+
+    guard = Guard()
     started = time.monotonic()
     steps: list[str] = []
     sampling = agent_sampling(model_name)
@@ -765,6 +768,8 @@ def _run_agent(
                 result = cut_off_message(payload["max_tokens"], raw)
             elif call_args is None:
                 result = "Error: the arguments were not valid JSON; call again with a JSON object."
+            elif (refusal := guard.refuse(name, call_args, workdir)) is not None:
+                result = refusal
             else:
                 result = execute_tool(
                     name,
@@ -833,6 +838,8 @@ def _ended(record: AgentRecord, status: str, detail: str, report: str) -> None:
 
 def _record_call(record: AgentRecord, name: str, raw: Any, result: Any, seconds: float) -> None:
     from core.inference.tool_loop_controller import is_tool_error
+    from .project_checks import TEST_RE, failures_in
+
     text = result if isinstance(result, str) else str(result)
     record.calls.append(
         {
@@ -843,6 +850,10 @@ def _record_call(record: AgentRecord, name: str, raw: Any, result: Any, seconds:
             "result_tail": text[-2000:],
             "ok": not is_tool_error(text),
             "seconds": round(seconds, 3),
+            # From the whole output: the names of the failing tests can be in the part that is cut.
+            "failures": failures_in(text)
+            if name == "terminal" and TEST_RE.search(str(raw))
+            else [],
         }
     )
 

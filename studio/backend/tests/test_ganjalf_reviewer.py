@@ -128,12 +128,33 @@ def test_the_last_run_of_a_command_counts_and_other_commands_are_not_tests():
         (raw(), [], NOTHING, "APPROVED"),
         (raw(), [], CODE, "APPROVED_WITH_WARNINGS"),
         (raw(), [ran("pytest | tail", "2 passed")], CODE, "APPROVED_WITH_WARNINGS"),
-        (raw(), [ran("pytest", "Exit code 1:\nno")], CODE, "REJECTED"),
-        (raw("APPROVED_WITH_WARNINGS"), [ran("pytest", "Exit code 1:\nno")], CODE, "REJECTED"),
+        (raw(), [ran("pytest", "Exit code 1:\nno")], CODE, "CHANGES_REQUESTED"),
+        (
+            raw("APPROVED_WITH_WARNINGS"),
+            [ran("pytest", "Exit code 1:\nno")],
+            CODE,
+            "CHANGES_REQUESTED",
+        ),
+        (raw(findings = [finding("high")]), [ran("pytest", "ok")], CODE, "CHANGES_REQUESTED"),
+        (raw("CHANGES_REQUESTED"), [ran("pytest", "ok")], CODE, "CHANGES_REQUESTED"),
+        (raw("UNVERIFIABLE"), [], CODE, "UNVERIFIABLE"),
+        (raw("UNVERIFIABLE"), [ran("pytest", "Exit code 1:\nno")], CODE, "CHANGES_REQUESTED"),
+        (
+            raw(unverified_requirements = ["speed"]),
+            [ran("pytest", "ok")],
+            CODE,
+            "APPROVED_WITH_WARNINGS",
+        ),
+        (
+            raw(aspects = {"security": "problem"}),
+            [ran("pytest", "ok")],
+            CODE,
+            "APPROVED_WITH_WARNINGS",
+        ),
         (raw(findings = [finding("critical")]), [ran("pytest", "ok")], CODE, "REJECTED"),
         (raw(findings = [finding("low")]), [ran("pytest", "ok")], CODE, "APPROVED_WITH_WARNINGS"),
         (raw(missing_tests = ["sub"]), [ran("pytest", "ok")], CODE, "APPROVED_WITH_WARNINGS"),
-        (raw(unmet_requirements = ["the CLI"]), [ran("pytest", "ok")], CODE, "REJECTED"),
+        (raw(unmet_requirements = ["the CLI"]), [ran("pytest", "ok")], CODE, "CHANGES_REQUESTED"),
         (raw("REJECTED"), [ran("pytest", "ok")], CODE, "REJECTED"),
         (raw("LGTM"), [ran("pytest", "ok")], CODE, None),
         (None, [ran("pytest", "ok")], CODE, None),
@@ -434,7 +455,7 @@ def test_a_real_reviewer_run_takes_its_test_result_from_the_terminal(project, mo
     if test["exitCode"] in (None, 127):
         pytest.skip(f"no make or terminal here: {test['output'][:200]}")
     assert test["passed"] is False and "AssertionError" in test["output"]
-    assert result["claimedVerdict"] == "APPROVED" and result["verdict"] == "REJECTED"
+    assert result["claimedVerdict"] == "APPROVED" and result["verdict"] == "CHANGES_REQUESTED"
 
 
 def test_a_finding_about_no_file_has_no_place(tmp_path):
