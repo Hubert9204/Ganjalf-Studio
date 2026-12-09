@@ -5518,16 +5518,20 @@ async def _collect_chat_completion(lines, model: str):
     return JSONResponse(body)
 
 
-async def _ending_turn(chunks, turn: Optional[str]):
+async def _ending_turn(
+    chunks,
+    turn: Optional[str],
+    cancel_id: Optional[str] = None,
+):
     """The stream as it is; at its end the turn's trace ends: completed, failed, or cancelled when
-    the browser went away (Stop)."""
+    the browser went away or Stop named this request (the stream then ends cleanly)."""
     from core.inference import agent_trace
 
     status = "cancelled"
     try:
         async for chunk in chunks:
             yield chunk
-        status = "completed"
+        status = "cancelled" if _was_cancelled(cancel_id) else "completed"
     except Exception:
         status = "failed"
         raise
@@ -5587,7 +5591,9 @@ async def openai_chat_completions(
         agent_trace.end_turn(turn, "failed")
         raise
     if turn and isinstance(response, StreamingResponse):
-        response.body_iterator = _ending_turn(response.body_iterator, turn)
+        response.body_iterator = _ending_turn(
+            response.body_iterator, turn, getattr(payload, "cancel_id", None)
+        )
     else:
         agent_trace.end_turn(turn, "completed")
     if connection is None or not isinstance(response, StreamingResponse):

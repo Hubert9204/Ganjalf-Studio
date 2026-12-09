@@ -24,9 +24,25 @@ def _account_cancel_key(key):
     return key
 
 
+# Ganjalf: the keys a Stop named, so a stream that then ends cleanly is still told apart from one
+# that finished (agent_trace.end_turn). Kept a while, then forgotten.
+_RECENT_CANCELS: dict[object, float] = {}
+_RECENT_CANCEL_TTL_S = 900.0
+
+
 def _prune_pending(now: float) -> None:
     for k in [k for k, ts in _PENDING_CANCELS.items() if now - ts > _PENDING_CANCEL_TTL_S]:
         _PENDING_CANCELS.pop(k, None)
+    for k in [k for k, ts in _RECENT_CANCELS.items() if now - ts > _RECENT_CANCEL_TTL_S]:
+        _RECENT_CANCELS.pop(k, None)
+
+
+def _was_cancelled(cancel_id) -> bool:
+    """Whether a Stop named this cancel id lately."""
+    if not cancel_id:
+        return False
+    with _CANCEL_LOCK:
+        return _account_cancel_key(cancel_id) in _RECENT_CANCELS
 
 
 class _TrackedCancel:
@@ -141,6 +157,7 @@ def _cancel_by_cancel_id_or_stash(cancel_id: str) -> int:
     events: set[threading.Event] = set()
     with _CANCEL_LOCK:
         _prune_pending(now)
+        _RECENT_CANCELS[cancel_id] = now
         bucket = _CANCEL_REGISTRY.get(cancel_id)
         if bucket:
             events.update(bucket)

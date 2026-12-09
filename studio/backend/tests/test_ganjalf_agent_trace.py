@@ -375,3 +375,27 @@ def test_a_stopped_plan_of_this_chat_is_resumed_not_redone(turn):
     db.update_run_task("r1", "ui", status = "blocked")
     db.create_run("r2", db.Scope("t1", "t1"), "other work", {}, [])
     assert supervisor.stopped_plan_note(plan, "t1", "t1") == ""
+
+
+def test_a_turn_stopped_with_its_cancel_id_ends_cancelled_though_its_stream_ends_cleanly(turn):
+    import asyncio
+
+    from routes import inference
+
+    tools.execute_tool("read_file", {"path": "app.py"}, session_id = "t1", thread_id = "t1")
+    trace_id = agent_trace.turn_trace_id("message-1")
+
+    async def chunks():
+        yield b"data: one\n\n"
+        # Stop: the server sees the cancel and ends the stream as if it had finished.
+        inference._cancel_by_cancel_id_or_stash("cancel-1")
+
+    async def read(stream):
+        return [chunk async for chunk in stream]
+
+    asyncio.run(read(inference._ending_turn(chunks(), "message-1", "cancel-1")))
+    assert db.get_trace(trace_id)["status"] == "cancelled"
+    agent_trace.resume_turn("message-1")
+    asyncio.run(read(inference._ending_turn(chunks(), "message-1", "another-request")))
+    assert db.get_trace(trace_id)["status"] == "completed"
+    assert inference._was_cancelled("cancel-1") and not inference._was_cancelled(None)
