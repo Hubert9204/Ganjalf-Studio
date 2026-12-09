@@ -45,6 +45,9 @@ MAX_WORK_SECONDS = 40 * 60
 MAX_TOKENS_PER_TURN = 16_384
 MIN_TOKENS_PER_TURN = 4096
 TURN_SECONDS = 20 * 60  # a slow machine writes a long file at a few tokens a second
+# The longest silence of a local model server before a turn is asked again. llama-server reports its
+# progress through a long prompt (return_progress), so this is a wait in its queue or a stuck server.
+LOCAL_READ_SECONDS = 60.0
 TURN_RETRIES = 2
 TURN_RETRY_WAIT_S = 2.0
 SUBAGENT_THINKING_BUDGET = 2048
@@ -393,24 +396,34 @@ def _post(
     "usage", "finish_reason"}."""
     import httpx
 
-    from core.inference.stream_errors import (
-        error_message_from_chunk,
-        is_context_oversize,
-    )
+    from .model_router import Remote
 
+    remote = base_url if isinstance(base_url, Remote) else None
+    url = remote.completions if remote else f"{base_url}/v1/chat/completions"
+    # Ganjalf: a long prompt read on a slow machine took minutes in silence, past the read timeout,
+    # and failed the task. llama-server's progress events keep the stream alive meanwhile.
+    payload = remote.shape(payload) if remote else {**payload, "return_progress": True}
+    read = 300.0 if remote else LOCAL_READ_SECONDS
+    try:
+        return _stream_turn(httpx, url, headers, payload, timeout, read, remote, cancel_event)
+    except httpx.ReadTimeout as exc:
+        raise _ServerError(f"the model server sent nothing for {read:g} s", again = True) from exc
+
+
+def _stream_turn(httpx, url, headers, payload, timeout, read, remote, cancel_event) -> dict:
     content: list[str] = []
     reasoning: list[str] = []
     calls: dict[int, dict] = {}
     usage: Optional[dict] = None
     finish_reason: Optional[str] = None
     started = time.monotonic()
-    from .model_router import Remote
+    from core.inference.stream_errors import (
+        error_message_from_chunk,
+        is_context_oversize,
+    )
 
-    remote = base_url if isinstance(base_url, Remote) else None
-    url = remote.completions if remote else f"{base_url}/v1/chat/completions"
-    payload = remote.shape(payload) if remote else payload
     with httpx.Client(
-        timeout = httpx.Timeout(timeout, read = 300.0 if remote else 60.0),
+        timeout = httpx.Timeout(timeout, read = read),
         headers = headers,
         trust_env = remote is not None,
     ) as client:

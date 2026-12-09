@@ -1120,3 +1120,48 @@ def test_an_agent_that_works_gets_more_rounds_unless_it_repeats_itself(
     assert f"{plugin_agents.CIRCLING_CALLS + 2} rounds limit" in _work()
     assert len(asked) == plugin_agents.CIRCLING_CALLS + 2
     assert "Calling it again changes nothing" in str(asked[-1]["messages"])
+
+
+def test_a_silent_model_server_is_asked_again_and_a_long_prompt_reports_its_progress(monkeypatch):
+    """On a slow machine a sub-agent's long prompt took over a minute to read, in silence, and the
+    task failed with "timed out"."""
+    import http.server
+    import json as json_module
+    import threading
+    import time
+
+    seen = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            seen.append(json_module.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            if len(seen) == 1:
+                time.sleep(1.0)  # queued behind another request: nothing at all
+                return
+            self.wfile.write(b'data: {"prompt_progress": {"processed": 10, "total": 20}}\n\n')
+            self.wfile.write(
+                b'data: {"choices": [{"delta": {"content": "ok"}, "finish_reason": "stop"}]}\n\n'
+                b"data: [DONE]\n\n"
+            )
+
+        def log_message(self, *args):
+            pass
+
+    monkeypatch.setattr(plugin_agents, "LOCAL_READ_SECONDS", 0.3)
+    monkeypatch.setattr(plugin_agents, "TURN_RETRY_WAIT_S", 0.01)
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target = server.serve_forever, daemon = True).start()
+    url = f"http://127.0.0.1:{server.server_port}"
+    try:
+        with pytest.raises(plugin_agents._ServerError) as silent:
+            plugin_agents._post(url, None, {"messages": []}, timeout = 10)
+        assert silent.value.again
+        seen.clear()
+        reply = plugin_agents._turn(url, None, {"messages": []}, None)
+    finally:
+        server.shutdown()
+    assert (reply["content"], reply["finish_reason"]) == ("ok", "stop")
+    assert len(seen) == 2 and all(body["return_progress"] is True for body in seen)
