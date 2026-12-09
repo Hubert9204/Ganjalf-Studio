@@ -1805,17 +1805,44 @@ PLAN_REQUEST_NOTE = (
 )
 
 
-def plan_request_note(tools: Optional[list[dict]], messages: Optional[list[dict]]) -> str:
-    """The note above, where run_plan is offered and the user's request names the agents. A tool
-    description alone did not move a local model off doing a 20-part job by itself."""
-    if not any(
-        ((tool or {}).get("function") or {}).get("name") == RUN_PLAN for tool in tools or ()
-    ):
-        return ""
-    from core.inference.skill_mentions import _request_text
+def _offers_run_plan(tools: Optional[list[dict]]) -> bool:
+    return any(((tool or {}).get("function") or {}).get("name") == RUN_PLAN for tool in tools or ())
 
-    asked = _request_text([m for m in messages or () if isinstance(m, dict)])
-    return PLAN_REQUEST_NOTE if _ASKS_FOR_PLAN.search(asked or "") else ""
+
+def plan_request_note(tools: Optional[list[dict]], messages: Optional[list[dict]]) -> str:
+    """The note above, where run_plan is offered and the user asked for the agents in this chat. A
+    tool description alone did not move a local model off doing a 20-part job by itself. Any user
+    message counts: "resume the interrupted work" comes after the request and does not undo it."""
+    if not _offers_run_plan(tools):
+        return ""
+    from core.inference.skill_mentions import _text
+
+    asked = (_text(m) for m in messages or () if isinstance(m, dict) and m.get("role") == "user")
+    return PLAN_REQUEST_NOTE if any(_ASKS_FOR_PLAN.search(text) for text in asked) else ""
+
+
+def stopped_plan_note(
+    tools: Optional[list[dict]], session_id: Optional[str], thread_id: Optional[str]
+) -> str:
+    """This chat's latest plan stopped with tasks left (Stop, a server restart, a failure): how to
+    go on with it. Without this the model redid the tasks by hand, outside the plan."""
+    if not (_offers_run_plan(tools) and session_id and thread_id):
+        return ""
+    from storage import agent_work_db as db
+
+    try:
+        stopped = db.stopped_run(str(session_id), str(thread_id))
+    except Exception:  # noqa: BLE001 -- a hint must never break a chat
+        return ""
+    if not stopped:
+        return ""
+    goal = " ".join(stopped["goal"].split())[:160]
+    return (
+        f"STOPPED PLAN: plan {stopped['id']} ({goal}) is {stopped['status']} with tasks not done: "
+        f"{', '.join(stopped['left'][:12])}. To go on with it, call run_plan with "
+        f'resume: "{stopped["id"]}": it keeps what was completed and checked, runs the rest and '
+        "reviews it. Do not do those tasks yourself; start a new plan only for different work."
+    )
 
 
 def needs_approval(arguments: Any) -> bool:

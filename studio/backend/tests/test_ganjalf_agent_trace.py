@@ -350,3 +350,28 @@ def test_ending_a_turn_leaves_plans_and_unknown_turns_alone(turn):
     agent_trace.end_turn(None, "completed")
     with pytest.raises(ValueError):
         db.end_chat_trace(span.trace_id, "running")
+
+
+def test_a_stopped_plan_of_this_chat_is_resumed_not_redone(turn):
+    plan = [{"type": "function", "function": {"name": supervisor.RUN_PLAN}}]
+    nodes = [
+        {"key": "core", "agent": "general-purpose", "content": "core", "depends_on": []},
+        {"key": "ui", "agent": "general-purpose", "content": "ui", "depends_on": ["core"]},
+    ]
+    db.create_run("r1", db.Scope("t1", "t1"), "Build the  browser\n in PySide6", {}, nodes)
+    # Still running: nothing to say.
+    assert supervisor.stopped_plan_note(plan, "t1", "t1") == ""
+    db.update_run_task("r1", "core", status = "completed")
+    db.finish_run("r1", "cancelled", error = "stopped by the user")
+    note = supervisor.stopped_plan_note(plan, "t1", "t1")
+    assert 'resume: "r1"' in note and "Build the browser in PySide6" in note
+    assert "tasks not done: ui." in note and "core" not in note.split("tasks not done")[1]
+    # Not where run_plan is not offered, nor for another chat.
+    assert supervisor.stopped_plan_note([], "t1", "t1") == ""
+    assert supervisor.stopped_plan_note(plan, "t1", "other") == ""
+    # A newer plan, or the plan completed: nothing either.
+    db.update_run_task("r1", "ui", status = "completed")
+    assert supervisor.stopped_plan_note(plan, "t1", "t1") == ""
+    db.update_run_task("r1", "ui", status = "blocked")
+    db.create_run("r2", db.Scope("t1", "t1"), "other work", {}, [])
+    assert supervisor.stopped_plan_note(plan, "t1", "t1") == ""

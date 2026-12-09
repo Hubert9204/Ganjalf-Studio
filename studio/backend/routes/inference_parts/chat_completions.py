@@ -6994,9 +6994,21 @@ async def produce_openai_chat_completions(
                 session_id = getattr(payload, "session_id", None),
             )
             # Ganjalf: a request that names sub-agents or a reviewer goes to run_plan.
+            # And a stopped plan of this chat is resumed, not redone by hand.
             try:
-                from core.plugins.supervisor import plan_request_note
-                _plan_note = plan_request_note(tools_to_use, gguf_messages)
+                from core.plugins.supervisor import plan_request_note, stopped_plan_note
+                _plan_note = "\n\n".join(
+                    note
+                    for note in (
+                        plan_request_note(tools_to_use, gguf_messages),
+                        stopped_plan_note(
+                            tools_to_use,
+                            getattr(payload, "session_id", None),
+                            getattr(payload, "thread_id", None),
+                        ),
+                    )
+                    if note
+                )
             except Exception:  # noqa: BLE001 -- a hint must never break a chat
                 _plan_note = ""
             if _plan_note:

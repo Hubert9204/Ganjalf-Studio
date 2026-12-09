@@ -601,11 +601,13 @@ def test_plan_request_note_only_where_run_plan_is_offered_and_asked_for():
     assert sv.plan_request_note(plan, asked) == sv.PLAN_REQUEST_NOTE
     assert sv.plan_request_note(other, asked) == ""
     assert sv.plan_request_note(plan, plain) == ""
-    # A short follow-up keeps the request it follows.
-    assert (
-        sv.plan_request_note(plan, asked + [{"role": "user", "content": "continua"}])
-        == sv.PLAN_REQUEST_NOTE
-    )
+    # A later message does not undo the request: a short one, or the resume of interrupted work.
+    resume = 'Riprendi il lavoro interrotto: "M1: nucleo app". Prima controlla cosa è già fatto.'
+    for later in ("continua", resume):
+        assert (
+            sv.plan_request_note(plan, asked + [{"role": "user", "content": later}])
+            == sv.PLAN_REQUEST_NOTE
+        )
     assert (
         sv.plan_request_note(
             plan,

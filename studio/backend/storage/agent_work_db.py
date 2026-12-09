@@ -1029,6 +1029,31 @@ def get_run(run_id: str) -> Optional[dict]:
         return None if row is None else _run_with_tasks(conn, row)
 
 
+def stopped_run(session_id: str, thread_id: str) -> Optional[dict]:
+    """The chat's latest plan, when it stopped before its end and has tasks left: its id, goal and
+    the keys of those tasks. None while it runs, once it completed, or when a newer plan exists."""
+    recover_once()
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT id, goal, status FROM agent_runs WHERE session_id = ? AND thread_id = ?"
+            " ORDER BY created_at DESC, rowid DESC LIMIT 1",
+            (session_id, thread_id),
+        ).fetchone()
+        if row is None or row["status"] in ("running", "completed"):
+            return None
+        left = [
+            key
+            for (key,) in conn.execute(
+                "SELECT key FROM agent_tasks WHERE run_id = ? AND replaced = 0"
+                " AND status != 'completed' ORDER BY position",
+                (row["id"],),
+            )
+        ]
+    if not left:
+        return None
+    return {"id": row["id"], "goal": row["goal"] or "", "status": row["status"], "left": left}
+
+
 def list_runs(thread_id: Optional[str] = None, limit: int = 50) -> list[dict]:
     """Newest first, without their tasks and reports: ``taskCounts`` has the tasks by status and
     ``reviewing`` says that a review is under way."""
