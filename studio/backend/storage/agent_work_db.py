@@ -1157,6 +1157,30 @@ def close_trace(trace_id: str, status: str) -> None:
         )
 
 
+def end_chat_trace(trace_id: str, status: str) -> None:
+    """A chat turn's trace that is still running ends; anything else is left as it is."""
+    if status not in RUN_STATUSES or status == "running":
+        raise ValueError(f"not an end status: {status}")
+    now = now_ms()
+    with connect() as conn:
+        conn.execute(
+            "UPDATE agent_traces SET status = ?, server_id = NULL, updated_at = ?, finished_at = ?"
+            " WHERE id = ? AND kind = 'chat' AND status = 'running'",
+            (status, now, now, trace_id),
+        )
+
+
+def reopen_chat_trace(trace_id: str) -> None:
+    """A chat turn's ended trace runs again: the same reply goes on."""
+    now = now_ms()
+    with connect() as conn:
+        conn.execute(
+            "UPDATE agent_traces SET status = 'running', server_id = ?, updated_at = ?,"
+            " finished_at = NULL WHERE id = ? AND kind = 'chat' AND status != 'running'",
+            (server_id(), now, trace_id),
+        )
+
+
 # A chat turn's trace ends with its generation, which has a record of its own.
 _TRACE_SELECT = """
     SELECT t.*, (SELECT g.status FROM chat_generation_runs g

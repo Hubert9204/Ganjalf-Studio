@@ -290,3 +290,63 @@ def test_deciding_about_an_interrupted_task_over_http(client):
     )
     assert agent_tools.current_todos("s")[0]["status"] == "cancelled"
     assert agent_tools.interrupted_note("s") == ""
+
+
+def test_a_streamed_turn_ends_its_trace_and_a_continued_one_runs_again(turn, client):
+    import asyncio
+
+    from routes.inference import _ending_turn
+
+    tools.execute_tool("read_file", {"path": "app.py"}, session_id = "t1", thread_id = "t1")
+    trace_id = agent_trace.turn_trace_id("message-1")
+    assert db.get_trace(trace_id)["status"] == "running"
+
+    closed = []
+
+    async def chunks(fail = False):
+        try:
+            yield b"data: one\n\n"
+            if fail:
+                raise RuntimeError("broken stream")
+            yield b"data: two\n\n"
+        finally:
+            closed.append(True)
+
+    async def read(stream, stop_after = None):
+        got = []
+        async for chunk in stream:
+            got.append(chunk)
+            if stop_after and len(got) == stop_after:
+                await stream.aclose()  # the browser went away: Stop
+                break
+        return got
+
+    assert asyncio.run(read(_ending_turn(chunks(), "message-1"))) == [
+        b"data: one\n\n",
+        b"data: two\n\n",
+    ]
+    assert db.get_trace(trace_id)["status"] == "completed"
+
+    agent_trace.resume_turn("message-1")
+    assert db.get_trace(trace_id)["status"] == "running"
+    asyncio.run(read(_ending_turn(chunks(), "message-1"), stop_after = 1))
+    assert db.get_trace(trace_id)["status"] == "cancelled"
+    # The relayed stream was closed too, so its own cleanup ran.
+    assert closed == [True, True]
+
+    agent_trace.resume_turn("message-1")
+    with pytest.raises(RuntimeError):
+        asyncio.run(read(_ending_turn(chunks(fail = True), "message-1")))
+    assert db.get_trace(trace_id)["status"] == "failed"
+    (listed,) = client.get("/api/agent-work/traces?thread_id=t1").json()["traces"]
+    assert listed["status"] == "failed" and listed["finishedAt"]
+
+
+def test_ending_a_turn_leaves_plans_and_unknown_turns_alone(turn):
+    span = agent_trace.start("t1", kind = "plan", thread_id = "t1")
+    db.end_chat_trace(span.trace_id, "completed")
+    assert db.get_trace(span.trace_id)["status"] == "running"
+    agent_trace.end_turn("never-traced", "completed")
+    agent_trace.end_turn(None, "completed")
+    with pytest.raises(ValueError):
+        db.end_chat_trace(span.trace_id, "running")

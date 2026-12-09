@@ -5518,6 +5518,29 @@ async def _collect_chat_completion(lines, model: str):
     return JSONResponse(body)
 
 
+async def _ending_turn(chunks, turn: Optional[str]):
+    """The stream as it is; at its end the turn's trace ends: completed, failed, or cancelled when
+    the browser went away (Stop)."""
+    from core.inference import agent_trace
+
+    status = "cancelled"
+    try:
+        async for chunk in chunks:
+            yield chunk
+        status = "completed"
+    except Exception:
+        status = "failed"
+        raise
+    finally:
+        try:
+            # Closing this generator must still close the stream it relays: its own cleanup.
+            close = getattr(chunks, "aclose", None)
+            if close is not None:
+                await close()
+        finally:
+            agent_trace.end_turn(turn, status)
+
+
 @router.post("/chat/completions", dependencies = [Depends(_refuse_ignored_alias_load_settings)])
 @account_access.gpu_busy_route
 async def openai_chat_completions(
@@ -5547,12 +5570,26 @@ async def openai_chat_completions(
             status_code = 403,
             detail = "External providers can only be used from the Unsloth UI or with an API key.",
         )
-    response = await produce_openai_chat_completions(
-        payload,
-        request,
-        current_subject,
-        cancel_on_disconnect = True,
-    )
+    # Ganjalf: this is the reply streamed straight to the browser (a generation run is the other
+    # way); its turn's trace ends with the stream.
+    from core.inference import agent_trace
+
+    turn = payload.user_message_id if payload.thread_id else None
+    agent_trace.resume_turn(turn)
+    try:
+        response = await produce_openai_chat_completions(
+            payload,
+            request,
+            current_subject,
+            cancel_on_disconnect = True,
+        )
+    except BaseException:
+        agent_trace.end_turn(turn, "failed")
+        raise
+    if turn and isinstance(response, StreamingResponse):
+        response.body_iterator = _ending_turn(response.body_iterator, turn)
+    else:
+        agent_trace.end_turn(turn, "completed")
     if connection is None or not isinstance(response, StreamingResponse):
         return response
     response.body_iterator = _relay_split_thinking(

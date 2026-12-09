@@ -197,7 +197,7 @@ def current(session_id: Optional[str] = None, thread_id: Optional[str] = None) -
         return OFF
     from utils.account_context import current_account_id
 
-    trace_id = uuid.uuid5(_TURN_NAMESPACE, message).hex
+    trace_id = turn_trace_id(message)
     key = (current_account_id(), trace_id)
     if key not in _opened:
         span = start(
@@ -209,6 +209,36 @@ def current(session_id: Optional[str] = None, thread_id: Optional[str] = None) -
             _opened.clear()
         _opened.add(key)
     return Span(trace_id)
+
+
+def turn_trace_id(message_id: str) -> str:
+    """The trace of the chat turn that answers ``message_id``, as ``current`` names it."""
+    return uuid.uuid5(_TURN_NAMESPACE, str(message_id)).hex
+
+
+def resume_turn(message_id: Optional[str]) -> None:
+    """A request for a turn that already has an ended trace (a reply continued): running again."""
+    if not message_id or not enabled():
+        return
+    from storage import agent_work_db as db
+
+    try:
+        db.reopen_chat_trace(turn_trace_id(message_id))
+    except Exception:  # noqa: BLE001 -- a trace must never break the work it describes
+        logger.debug("trace not reopened", exc_info = True)
+
+
+def end_turn(message_id: Optional[str], status: str) -> None:
+    """The reply streamed straight to the browser ended: no generation run records it, so without
+    this its trace would read as running until the server restarts."""
+    if not message_id or not enabled():
+        return
+    from storage import agent_work_db as db
+
+    try:
+        db.end_chat_trace(turn_trace_id(message_id), status)
+    except Exception:  # noqa: BLE001
+        logger.debug("trace not ended", exc_info = True)
 
 
 def tool_call(span: Span, name: str, arguments: Any, result: Any, seconds: float) -> None:
