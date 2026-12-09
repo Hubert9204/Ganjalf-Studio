@@ -954,8 +954,9 @@ def claim_run(run_id: str, session_id: str) -> Optional[dict]:
         if row["status"] == "completed":
             raise ValueError("it already completed")
         conn.execute(
+            # Why it stopped belongs to the stop, not to the run that goes on.
             "UPDATE agent_runs SET status = 'running', server_id = ?, updated_at = ?,"
-            " finished_at = NULL WHERE id = ?",
+            " finished_at = NULL, error = NULL WHERE id = ?",
             (server_id(), now, run_id),
         )
         errors = dict(

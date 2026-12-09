@@ -621,3 +621,12 @@ def test_plan_request_note_only_where_run_plan_is_offered_and_asked_for():
         == ""
     )
     assert sv.plan_request_note(None, None) == ""
+
+
+def test_a_resumed_plan_no_longer_carries_the_reason_it_stopped():
+    db.create_run("r9", db.Scope("s"), "the goal", {}, [])
+    db.finish_run("r9", "cancelled", error = "stopped by the user")
+    assert db.get_run("r9")["error"] == "stopped by the user"
+    db.claim_run("r9", "s")
+    run = db.get_run("r9")
+    assert (run["status"], run["error"]) == ("running", None)
