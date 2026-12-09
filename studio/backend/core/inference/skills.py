@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import ast
 import errno
 import io
 import itertools
@@ -860,7 +861,7 @@ def _check_scripts(drafted: list) -> None:
             continue
         if suffix == ".py":
             try:
-                compile(data, path.name, "exec", dont_inherit = True)
+                ast.parse(data, path.name)
             except (SyntaxError, ValueError) as exc:
                 problem = f"line {getattr(exc, 'lineno', '?')}: {getattr(exc, 'msg', exc)}"
         elif suffix == ".json":
@@ -880,7 +881,12 @@ def _parse_problem(command: tuple[str, ...], suffix: str, data: bytes) -> Option
         script.write_bytes(data)
         try:
             found = subprocess.run(
-                [*command, str(script)], capture_output = True, text = True, timeout = 20, cwd = folder
+                [*command, str(script)],
+                capture_output = True,
+                encoding = "utf-8",
+                errors = "replace",
+                timeout = 20,
+                cwd = folder,
             )
         except (OSError, subprocess.SubprocessError):
             return None  # cannot tell: not a reason to refuse it
