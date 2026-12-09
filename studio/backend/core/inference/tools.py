@@ -15580,7 +15580,8 @@ def _execute_tool_unhooked(
                 if record.get("replaced")
                 else ""
             )
-            + ". It is enabled and ready to use."
+            + ". Its scripts parse; nothing in it was run. It can be read by name now, and loads itself "
+            "into chats once the user has checked it under Skills."
         )
 
     if name == "read_skill":

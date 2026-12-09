@@ -17,6 +17,7 @@ from core.inference.skills import (
     SkillError,
     SkillExistsError,
     SkillNotFoundError,
+    approve_skill,
     create_skill,
     delete_skill,
     export_skill,
@@ -49,6 +50,8 @@ class SkillRecord(BaseModel):
     metadata: Optional[dict[str, str]] = None
     allowed_tools: Optional[str] = None
     path: Optional[str] = None
+    # Written by the model and not looked at by the user: it does not load itself yet.
+    awaits_check: bool = False
 
 
 class SkillManifest(SkillRecord):
@@ -213,6 +216,19 @@ def update_skill_route(
 ) -> dict[str, Any]:
     try:
         record = update_skill(name, payload.description, payload.instructions)
+    except SkillError as exc:
+        raise _http_error(exc) from exc
+    _invalidate_catalog()
+    return record
+
+
+@router.post("/{name}/approve", response_model = SkillRecord)
+def approve_skill_route(
+    name: str, current_subject: str = Depends(get_current_subject)
+) -> dict[str, Any]:
+    """The user has looked at a skill the model wrote."""
+    try:
+        record = approve_skill(name)
     except SkillError as exc:
         raise _http_error(exc) from exc
     _invalidate_catalog()

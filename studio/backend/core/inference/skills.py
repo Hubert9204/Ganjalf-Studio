@@ -12,6 +12,7 @@ import os
 import re
 import shutil
 import stat
+import subprocess
 import tempfile
 import threading
 import unicodedata
@@ -696,6 +697,7 @@ def _discover(home: Optional[Path]) -> list[tuple[dict, Optional[Path], Optional
                 **metadata,
                 "enabled": overrides.get(name, _default_enabled(source)),
                 "valid": True,
+                "awaits_check": source == "agents" and _awaits_check(skill_dir),
             }
             selected[name] = record
             found.append((record, skill_dir, identity))
@@ -785,6 +787,10 @@ def _render_manifest(frontmatter: dict, instructions: str) -> bytes:
 # Ganjalf: a skill the model writes may carry its own files, and the model may replace a skill it
 # wrote itself (never one the user made or imported); the old version is kept in a hidden folder.
 MODEL_SKILL_MARKER = ".ganjalf-created"
+# What the marker says. Until the user has looked at it, a skill the model wrote is there to be read by
+# name, but does not load itself into a chat (skill_relevance.py).
+MODEL_SKILL_CHECKED = b"Written by the model with create_skill.\n"
+MODEL_SKILL_UNCHECKED = b"Written by the model with create_skill. Not checked by the user yet.\n"
 SKILL_HISTORY_DIR = ".ganjalf-skill-history"
 SKILL_HISTORY_KEEP = 3
 SKILL_FILE_DIRS = ("references", "scripts", "templates", "assets", "examples")
@@ -843,6 +849,63 @@ def _draft_files(files) -> list:
     return drafted
 
 
+_CHECKERS = {".sh": ("bash", "-n"), ".js": ("node", "--check"), ".mjs": ("node", "--check")}
+
+
+def _check_scripts(drafted: list) -> None:
+    """A script that does not even parse is sent back to the model that wrote it. Nothing is run."""
+    for path, data, _executable in drafted:
+        problem, suffix = None, path.suffix.lower()
+        if path.parts[0] != "scripts":
+            continue
+        if suffix == ".py":
+            try:
+                compile(data, path.name, "exec", dont_inherit = True)
+            except (SyntaxError, ValueError) as exc:
+                problem = f"line {getattr(exc, 'lineno', '?')}: {getattr(exc, 'msg', exc)}"
+        elif suffix == ".json":
+            try:
+                json.loads(data)
+            except ValueError as exc:
+                problem = str(exc)
+        elif suffix in _CHECKERS and shutil.which(_CHECKERS[suffix][0]):
+            problem = _parse_problem(_CHECKERS[suffix], suffix, data)
+        if problem:
+            raise SkillError(f"Skill file '{path.as_posix()}' does not parse: {problem[:300]}")
+
+
+def _parse_problem(command: tuple[str, ...], suffix: str, data: bytes) -> Optional[str]:
+    with tempfile.TemporaryDirectory(prefix = "ganjalf-skill-") as folder:
+        script = Path(folder) / f"script{suffix}"
+        script.write_bytes(data)
+        try:
+            found = subprocess.run(
+                [*command, str(script)], capture_output = True, text = True, timeout = 20, cwd = folder
+            )
+        except (OSError, subprocess.SubprocessError):
+            return None  # cannot tell: not a reason to refuse it
+        if found.returncode == 0:
+            return None
+        return " ".join(found.stderr.replace(str(script), "the script").split()) or "unknown error"
+
+
+def _awaits_check(skill_dir: Path) -> bool:
+    marker = skill_dir / MODEL_SKILL_MARKER
+    try:
+        return not _is_linked_path(marker) and marker.read_bytes()[:200] == MODEL_SKILL_UNCHECKED
+    except OSError:
+        return False
+
+
+def approve_skill(name: str, *, home: Optional[Path] = None) -> dict:
+    """The user has looked at a skill the model wrote: from now on it may load itself."""
+    with _LOCK:
+        record, skill_dir, _ = _selected_skill(name, home = home)
+        if record.get("awaits_check"):
+            (skill_dir / MODEL_SKILL_MARKER).write_bytes(MODEL_SKILL_CHECKED)
+        return {**record, "awaits_check": False}
+
+
 def create_skill(
     name: str,
     description: str,
@@ -859,9 +922,8 @@ def create_skill(
     manifest = _render_manifest({"name": normalized, "description": description}, instructions)
     metadata = _parse_skill_markdown(manifest, normalized)
     if model_made:
-        extra.append(
-            (PurePosixPath(MODEL_SKILL_MARKER), b"Written by the model with create_skill.\n", False)
-        )
+        _check_scripts(extra)
+        extra.append((PurePosixPath(MODEL_SKILL_MARKER), MODEL_SKILL_UNCHECKED, False))
     if replace:
         return _replace_model_skill(normalized, manifest, metadata, extra, home = home)
     return _install_new_skill(normalized, manifest, metadata, files = extra, home = home)

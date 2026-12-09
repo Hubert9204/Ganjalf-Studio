@@ -84,6 +84,8 @@ def _usable(skill: Mapping) -> bool:
 
 
 def _auto_allowed(skill: Mapping) -> bool:
+    if skill.get("awaits_check"):
+        return False  # written by a model and not looked at by the user yet
     metadata = skill.get("metadata") or {}
     return str(metadata.get("auto-load", "true")).strip().lower() not in _FALSE_VALUES
 

@@ -185,6 +185,7 @@ CORE_FACTORIES = {
     ),
     "routes.skills:GET:/{name}": Factory("skill", fragment = SENTINEL, absent = SENTINEL),
     "routes.skills:GET:/{name}/export": Factory("skill", fragment = SKILL_NAME),
+    "routes.skills:POST:/{name}/approve": Factory("skill", fragment = SKILL_NAME),
     "routes.skills:PUT:/{name}": Factory(
         "skill",
         {"description": EDITED, "instructions": "Instructions"},

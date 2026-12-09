@@ -199,3 +199,38 @@ def test_bundled_skill_creator_teaches_procedures():
     for needle in ("checkpoint", "Pitfalls", "copy_to", "replace: true", "files"):
         assert needle in text
     assert "Do not create scripts or reference files" not in text
+
+
+def test_a_skill_the_model_wrote_waits_for_the_user_before_it_loads_itself(home):
+    from core.inference.skill_relevance import suggest_skill_names
+
+    def suggested():
+        return suggest_skill_names("Build a browser mmo demo with vite", skills.list_skills(home = home))
+
+    draft = ("mmo-demo", "Build a browser MMO demo with Vite.", "1. Start.")
+    made = skills.create_skill(*draft, files = FILES, model_made = True, home = home)
+    assert skills._awaits_check(_skill_dir(home, "mmo-demo")) and suggested() == []
+    assert "1. Start." in skills.read_skill_instructions("mmo-demo", home = home), "by name it is there"
+    assert skills.approve_skill("mmo-demo", home = home)["awaits_check"] is False
+    assert suggested() == ["mmo-demo"]
+    skills.create_skill(*draft, replace = True, model_made = True, home = home)
+    assert suggested() == [], "a new version is looked at again"
+    # One the user wrote, and one from before there was a check, load as they did.
+    skills.delete_skill("mmo-demo", home = home)
+    skills.create_skill(*draft, home = home)
+    assert suggested() == ["mmo-demo"] and made["name"] == "mmo-demo"
+
+
+@pytest.mark.parametrize(
+    "path,content",
+    [
+        ("scripts/a.py", "def f(:\n"),
+        ("scripts/a.sh", "if true; then\n"),
+        ("scripts/a.json", "{'a': 1}"),
+    ],
+)
+def test_a_script_that_does_not_parse_goes_back_to_its_author(home, path, content):
+    files = [{"path": path, "content": content}]
+    with pytest.raises(skills.SkillError, match = "does not parse"):
+        skills.create_skill("x-demo", "Does x.", "1.", files = files, model_made = True, home = home)
+    assert not _skill_dir(home, "x-demo").exists()
