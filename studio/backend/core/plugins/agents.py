@@ -60,6 +60,8 @@ DEFAULT_CONTEXT_CHARS = 64_000
 MIN_CONTEXT_CHARS = 16_000
 MAX_CONTEXT_CHARS = 400_000
 KEEP_RECENT_RESULTS = 2
+# Once over its budget, a conversation is shortened to this share of it, not just under it.
+TRIM_TO = 0.7
 KEEP_ARGUMENT_CHARS = 1000
 MAX_LISTED_AGENTS = 30
 # Several agents at once share the llama-server slots; more would only queue behind each other.
@@ -516,11 +518,17 @@ def _message_chars(message: dict) -> int:
 
 
 def trim_history(messages: list[dict], budget: int) -> int:
-    """Shorten the oldest tool results, then the oldest long calls, until the conversation fits
-    ``budget``; returns how many."""
+    """Shorten the oldest tool results, then the oldest long calls, once the conversation is over
+    ``budget``, down to TRIM_TO of it; returns how many.
+
+    Ganjalf: trimming just under the budget changed an early message on every later turn, so
+    llama-server could not reuse its cache of the prompt and read tens of thousands of tokens again
+    each time: minutes per turn on a slow machine. With room left over the prompt stays the same
+    for many turns."""
     total = sum(_message_chars(message) for message in messages)
     if total <= budget:
         return 0
+    budget = int(budget * TRIM_TO)
     results = [index for index, message in enumerate(messages) if message.get("role") == "tool"]
     trimmed = 0
     for index in results[: max(0, len(results) - KEEP_RECENT_RESULTS)]:

@@ -1165,3 +1165,26 @@ def test_a_silent_model_server_is_asked_again_and_a_long_prompt_reports_its_prog
         server.shutdown()
     assert (reply["content"], reply["finish_reason"]) == ("ok", "stop")
     assert len(seen) == 2 and all(body["return_progress"] is True for body in seen)
+
+
+def test_a_trimmed_conversation_keeps_its_start_for_the_next_turns():
+    """Trimmed just under the budget, every later turn changed an early message and llama-server read
+    the whole prompt again: minutes per turn."""
+    messages = [{"role": "system", "content": "s"}, {"role": "user", "content": "task"}]
+
+    def turn(number):
+        messages.append({"role": "assistant", "content": "", "tool_calls": [{"id": f"c{number}"}]})
+        messages.append({"role": "tool", "tool_call_id": f"c{number}", "content": "y" * 3000})
+
+    for number in range(12):
+        turn(number)
+    budget = 30_000
+    assert plugin_agents.trim_history(messages, budget) > 0
+    total = sum(plugin_agents._message_chars(m) for m in messages)
+    assert total <= budget * plugin_agents.TRIM_TO
+    start = [dict(m) for m in messages]
+    # The next turns fit again without touching what is already there.
+    for number in range(12, 14):
+        turn(number)
+        assert plugin_agents.trim_history(messages, budget) == 0
+    assert messages[: len(start)] == start
