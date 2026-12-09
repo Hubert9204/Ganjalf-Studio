@@ -264,6 +264,8 @@ _WANTED = {
     "_CANCEL_LOCK",
     "_PENDING_CANCELS",
     "_PENDING_CANCEL_TTL_S",
+    "_RECENT_CANCELS",
+    "_RECENT_CANCEL_TTL_S",
     "_prune_pending",
     "_TrackedCancel",
     "_slot_lock",
