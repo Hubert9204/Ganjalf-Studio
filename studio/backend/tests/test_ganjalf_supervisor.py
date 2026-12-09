@@ -581,3 +581,41 @@ def test_work_that_is_done_at_the_round_limit_is_not_done_again():
     assert ended("README.md written and checked.\nRESULT: done") == (True, "")
     assert ended("Half of it.\nRESULT: incomplete - no examples")[0] is False
     assert ended("No last line.") == (False, "it reached the 50 rounds limit")
+
+
+def test_plan_request_note_only_where_run_plan_is_offered_and_asked_for():
+    from core.plugins import supervisor as sv
+
+    plan = [{"type": "function", "function": {"name": sv.RUN_PLAN}}]
+    other = [{"type": "function", "function": {"name": "terminal"}}]
+    asked = [
+        {"role": "system", "content": "sub-agents in the system prompt do not count"},
+        {
+            "role": "user",
+            "content": "Costruisci un browser. Utilizza sotto-agenti, memoria e reviewer per ogni milestone.",
+        },
+    ]
+    plain = [
+        {"role": "user", "content": "Crea un gioco del tris in Python con i test, grazie mille."}
+    ]
+    assert sv.plan_request_note(plan, asked) == sv.PLAN_REQUEST_NOTE
+    assert sv.plan_request_note(other, asked) == ""
+    assert sv.plan_request_note(plan, plain) == ""
+    # A short follow-up keeps the request it follows.
+    assert (
+        sv.plan_request_note(plan, asked + [{"role": "user", "content": "continua"}])
+        == sv.PLAN_REQUEST_NOTE
+    )
+    assert (
+        sv.plan_request_note(
+            plan,
+            [
+                {
+                    "role": "user",
+                    "content": "Write an orchestra score generator for MIDI files please.",
+                }
+            ],
+        )
+        == ""
+    )
+    assert sv.plan_request_note(None, None) == ""

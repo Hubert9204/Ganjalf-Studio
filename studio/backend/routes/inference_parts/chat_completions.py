@@ -6956,6 +6956,14 @@ async def produce_openai_chat_completions(
                 user_folder = await _tools_run_in_user_folder(payload, tools_to_use),
                 session_id = getattr(payload, "session_id", None),
             )
+            # Ganjalf: a request that names sub-agents or a reviewer goes to run_plan.
+            try:
+                from core.plugins.supervisor import plan_request_note
+                _plan_note = plan_request_note(tools_to_use, gguf_messages)
+            except Exception:  # noqa: BLE001 -- a hint must never break a chat
+                _plan_note = ""
+            if _plan_note:
+                _nudge = f"{_nudge}\n\n{_plan_note}".strip()
 
             # Nudge the model to ground in attached documents instead of memory.
             _nudge = await _apply_rag_nudge(_nudge, tools_to_use, rag_scope = payload.rag_scope)

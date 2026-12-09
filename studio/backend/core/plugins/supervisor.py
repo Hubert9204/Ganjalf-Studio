@@ -1789,6 +1789,35 @@ def tool_definition(agents: Optional[list[dict]] = None) -> Optional[dict]:
     }
 
 
+# The user asks for the agents by name: sub-agents, a reviewer, orchestration (English and Italian).
+_ASKS_FOR_PLAN = re.compile(
+    r"\b(?:sub[- ]?agents?|sotto[- ]?agent[ei]|reviewers?|orchestrat\w*|orchestrazione"
+    r"|multi[- ]?agents?|multi[- ]?agenti|run_plan)\b",
+    re.IGNORECASE,
+)
+
+PLAN_REQUEST_NOTE = (
+    "The user asked for sub-agents, a reviewer or orchestration for this job. Read the folder and "
+    "decide the architecture yourself, then build it milestone by milestone with `run_plan` and "
+    "`review: true`, one milestone per call, with the decisions every task must keep (stack, "
+    "folders, interfaces, security rules) in the `goal`. Do not write the whole project yourself: "
+    "work done outside run_plan gets no review, no tests before and after and nothing to put back."
+)
+
+
+def plan_request_note(tools: Optional[list[dict]], messages: Optional[list[dict]]) -> str:
+    """The note above, where run_plan is offered and the user's request names the agents. A tool
+    description alone did not move a local model off doing a 20-part job by itself."""
+    if not any(
+        ((tool or {}).get("function") or {}).get("name") == RUN_PLAN for tool in tools or ()
+    ):
+        return ""
+    from core.inference.skill_mentions import _request_text
+
+    asked = _request_text([m for m in messages or () if isinstance(m, dict)])
+    return PLAN_REQUEST_NOTE if _ASKS_FOR_PLAN.search(asked or "") else ""
+
+
 def needs_approval(arguments: Any) -> bool:
     """False only for a plan whose every task is given to a read-only built-in agent. A goal to be
     split, a review (it runs tests) and a resume can do more than the call shows."""
