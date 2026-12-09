@@ -277,6 +277,9 @@ def ensure_tables(conn: sqlite3.Connection) -> None:
         "CREATE INDEX IF NOT EXISTS idx_agent_tasks_active ON agent_tasks(server_id)"
         " WHERE status = 'in_progress'"
     )
+    from .project_facts_db import ensure_schema as ensure_project_facts
+
+    ensure_project_facts(conn)
     job_statuses = ", ".join(f"'{status}'" for status in JOB_STATUSES)
     # AUTOINCREMENT: a job id (bg7) the model read in an old message never names a newer job.
     conn.execute(

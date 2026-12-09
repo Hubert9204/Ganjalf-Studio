@@ -38,7 +38,17 @@ from core.devices import sync as device_sync
 from core.inference import file_history
 from storage.agent_work_db import ASKS
 
-from . import agents as agents_module, model_router, plan_files, project_checks, resources, reviewer
+from . import (
+    agent_toolset,
+    agents as agents_module,
+    model_router,
+    plan_files,
+    project_checks,
+    project_facts,
+    project_outline,
+    resources,
+    reviewer,
+)
 from .agents import AgentRecord, CIRCLING_CALLS, MAX_LISTED_AGENTS, MAX_PARALLEL
 
 logger = logging.getLogger(__name__)
@@ -130,6 +140,8 @@ class Node:
     task: str
     depends_on: list[str] = field(default_factory = list)
     files: list[str] = field(default_factory = list)
+    # Tools of MCP servers given to this task (core/plugins/agent_toolset.py).
+    tools: list[str] = field(default_factory = list)
     read_only: bool = False
     status: str = "pending"
     result: str = ""
@@ -223,6 +235,7 @@ def parse_tasks(
                 files = [
                     path.replace("\\", "/").lstrip("./") for path in _strings(item.get("files"))
                 ],
+                tools = agent_toolset.wanted(item.get("tools")),
                 read_only = is_read_only(agent),
             )
         )
@@ -254,7 +267,7 @@ _PLAN_PROMPT = (
 )
 
 
-def _plan_schema(agents: list[dict]) -> dict:
+def _plan_schema(agents: list[dict], tools: "list[str] | None" = None) -> dict:
     return {
         "type": "object",
         "properties": {
@@ -270,6 +283,7 @@ def _plan_schema(agents: list[dict]) -> dict:
                         "task": {"type": "string"},
                         "depends_on": {"type": "array", "items": {"type": "string"}},
                         "files": {"type": "array", "items": {"type": "string"}},
+                        **({"tools": {"type": "array", "items": {"enum": tools}}} if tools else {}),
                     },
                     "required": ["id", "agent", "task", "depends_on"],
                 },
@@ -333,15 +347,17 @@ def make_plan(
     server: Optional[tuple[str, Optional[dict]]] = None,
     cancel_event = None,
     outline: str = "",
+    offered: Optional[dict[str, dict]] = None,
 ) -> "list[Node] | str":
     """Tasks for ``goal`` from the loaded model; what was wrong with a first try is told to the second.
-    ``outline`` is what the project looks like."""
+    ``outline`` is what is known about the project, ``offered`` the MCP tools a task can be given."""
     listing = "\n".join(
         f"- {agent['id']}: {agent.get('description') or ''}"[:240]
         for agent in agents[:MAX_LISTED_AGENTS]
     )
     prompt = _PLAN_PROMPT.format(agents = listing, goal = goal)
-    if around := "\n".join(filter(None, (resources.describe(), outline))):
+    around = (resources.describe(), outline, agent_toolset.listing(offered or {}))
+    if around := "\n\n".join(filter(None, around)):
         prompt += f"\n\n{around}"
     first = prompt
     problem = "Error: no plan"
@@ -572,7 +588,11 @@ class Supervisor:
         with within(self.span.child(agent, node.key)), file_history.working(work):
             try:
                 reply = self.run_one(
-                    {"agent": agent, "task": self.prompt_for(node)},
+                    {
+                        "agent": agent,
+                        "task": self.prompt_for(node),
+                        **({"tools": node.tools} if node.tools else {}),
+                    },
                     session_id = self.session_id,
                     cancel_event = self.stop,
                     record = record,
@@ -1133,6 +1153,7 @@ def _resumed(
                 task = task["content"] if done else texts.get(task["key"], task["content"]),
                 depends_on = [by_id[i] for i in task["dependsOn"] if i in by_id],
                 files = files.get(task["key"]) or [],
+                tools = (run["config"].get("tools") or {}).get(task["key"]) or [],
                 # An agent that is gone counts as read-only: nothing with more rights takes its place.
                 read_only = agent is None or is_read_only(agent),
                 status = "completed" if done else "pending",
@@ -1172,6 +1193,13 @@ def run_plan(
         nodes = parsed
     if not resume and not goal:
         return "Error: give the 'goal' of the plan (and its 'tasks', or leave them out to have it split)."
+    if any(node.tools for node in nodes):
+        # Before anything runs: a plan that stops half-way for a missing tool is worse than none.
+        offered = _offered(session_id)
+        for node in nodes:
+            problem = agent_toolset.assigned(node.tools, offered)
+            if isinstance(problem, str):
+                return f"{problem} (task {node.key!r})"
     if server is None:
         found = _server()
         if isinstance(found, str) and not model_router.ready_without_local():
@@ -1279,6 +1307,7 @@ def _run(
         return {
             "review": review,
             "files": {n.key: n.files for n in nodes if n.files},
+            "tools": {n.key: n.tools for n in nodes if n.tools},
             **({"device": place} if place else {}),
         }
 
@@ -1301,7 +1330,9 @@ def _run(
                 emit("[plan] splitting the goal into tasks\n")
             started = time.monotonic()
             try:
-                made = make_plan(goal, agents, server, cancel_event)
+                made = make_plan(
+                    goal, agents, server, cancel_event, _about(session_id, goal), _offered(session_id)
+                )
             except agents_module._Stopped:
                 status = "interrupted" if _server_stopping() else "cancelled"
                 keep = keep or status == "interrupted"
@@ -1408,10 +1439,26 @@ def _run(
             )
         elif stored:
             _discard(run_id)
+        if supervisor is not None and status == "completed":
+            try:
+                if kept := project_facts.keep(supervisor, proof):
+                    span.add("memory", status = "ok", entries = kept)
+            except Exception:  # noqa: BLE001 -- the plan is done; its notes are extra
+                logger.warning("plan %s left nothing in the memory", run_id, exc_info = True)
         if supervisor is not None and supervisor.files is not None:
             supervisor.files.close()
         span.add("end", status = status, closing = True, verification = proof)
         span.close(status)
+
+
+def _about(session_id: Optional[str], goal: str) -> str:
+    """What the planner should know before it has seen a file."""
+    parts = [project_outline.outline(_workdir(session_id))]
+    return "\n\n".join(filter(None, (*parts, project_facts.note(session_id, goal, "planner"))))
+
+
+def _offered(session_id: Optional[str]) -> dict[str, dict]:
+    return agent_toolset.available(session_id)
 
 
 def _proof_text(proof: dict) -> str:
@@ -1680,6 +1727,11 @@ def tool_definition(agents: Optional[list[dict]] = None) -> Optional[dict]:
                                     "type": "array",
                                     "items": {"type": "string"},
                                     "description": "Files it changes; needed for two writers at once.",
+                                },
+                                "tools": {
+                                    "type": "array",
+                                    "items": {"type": "string"},
+                                    "description": "Your own mcp__ tools it needs, to read with.",
                                 },
                             },
                             "required": ["id", "agent", "task", "depends_on"],

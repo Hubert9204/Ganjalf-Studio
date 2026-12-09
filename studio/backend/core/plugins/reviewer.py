@@ -21,6 +21,8 @@ import os
 import re
 from typing import Any, Callable, Optional
 
+from core.inference.page_check import STEPS_FAILED
+
 from . import agents as agents_module, plan_files, project_checks
 from .agents import AgentRecord
 from .project_checks import (
@@ -309,6 +311,20 @@ _LOCAL_REQUEST = re.compile(
 )
 
 
+def _page_held(arguments: dict, call: dict) -> Optional[bool]:
+    """Whether the page did what it was used for; None when nothing was expected of it."""
+    result = call["result"]
+    if (
+        not call["ok"]
+        or "JavaScript errors: none." not in result
+        or STEPS_FAILED in result
+        or "\nevaluate: failed:" in result
+    ):
+        return False
+    expects = '"expect' in json.dumps(arguments.get("steps") or [])
+    return True if expects or arguments.get("evaluate") else None
+
+
 def verifications(record: AgentRecord, tests: list[dict], own: "list[dict] | None") -> list[dict]:
     """What was really done to see whether the work works, and how: ``tests``, ``api`` (a request to a
     server started for it), ``browser`` (a page that was used) or ``browser_opened`` (a page that was
@@ -330,9 +346,7 @@ def verifications(record: AgentRecord, tests: list[dict], own: "list[dict] | Non
                 {
                     "kind": "browser" if used else "browser_opened",
                     "what": str(arguments.get("path") or arguments.get("url") or "")[:300],
-                    "passed": call["ok"] and "JavaScript errors: none." in call["result"]
-                    if used
-                    else None,
+                    "passed": _page_held(arguments, call) if used else None,
                 }
             )
         elif call["name"] == "terminal" and _LOCAL_REQUEST.search(str(arguments.get("command"))):

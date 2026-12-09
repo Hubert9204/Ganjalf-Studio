@@ -41,6 +41,12 @@ LOAD_TIMEOUT_MS = 15_000
 MAX_KEYS = 20
 MAX_HOLD_MS = 3000
 MAX_EVALUATE_CHARS = 2000
+MAX_STEPS = 25
+STEP_TIMEOUT_MS = 5_000
+# What a user does with a page, and what should then be there.
+STEP_ACTIONS = ("click", "fill", "select", "press", "expect", "expect_gone")
+STEPS_PASSED = "Steps: all {} worked."
+STEPS_FAILED = "Steps: FAILED at"
 MAX_EVALUATED_CHARS = 1500
 MAX_REPORTS = 25
 MAX_REPORT_CHARS = 400
@@ -115,6 +121,34 @@ CHECK_PAGE_TOOL = {
                         "How long each key is held down, in ms (default 80, at most "
                         f"{MAX_HOLD_MS}). A game that moves while a key is down needs ~500-1000."
                     ),
+                },
+                "steps": {
+                    "type": "array",
+                    "maxItems": MAX_STEPS,
+                    "description": (
+                        "Use the page as a user would and check what comes of it, in order; it stops "
+                        "at the first step that fails. A click works only on what can be seen and "
+                        "reached. E.g. [{action: fill, target: #name, value: Ada}, {action: click, "
+                        "target: text=Add}, {action: expect, target: #list, value: Ada}]."
+                    ),
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "action": {"enum": list(STEP_ACTIONS)},
+                            "target": {
+                                "type": "string",
+                                "description": "A CSS selector, or text=... for what it says.",
+                            },
+                            "value": {
+                                "type": "string",
+                                "description": (
+                                    "fill: the text. select: the option. press: the key. expect: a text "
+                                    "that must be in the target (leave out: it must be visible)."
+                                ),
+                            },
+                        },
+                        "required": ["action"],
+                    },
                 },
                 "evaluate": {
                     "type": "string",
@@ -437,6 +471,7 @@ def _run(
     cancel_event,
     hold_ms: int = 80,
     expression: str = "",
+    steps: Optional[list[dict]] = None,
 ) -> dict:
     from playwright.sync_api import Error as PlaywrightError
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
@@ -590,6 +625,7 @@ def _run(
                         )
                     page.wait_for_timeout(150)
                 page.wait_for_timeout(500)
+            stepped = _run_steps(page, steps or [], cancel_event)
             evaluated = None
             if expression:
                 evaluated = _evaluate(page, expression)
@@ -611,6 +647,7 @@ def _run(
                 "requests": requests,
                 "notes": notes,
                 "pressed": pressed,
+                "steps": stepped,
                 "canvases": canvases if isinstance(canvases, list) else [],
                 "evaluated": evaluated,
                 "console": list(console),
@@ -662,6 +699,89 @@ async (source) => {
 """
 
 
+def _read_steps(raw: Any) -> "list[dict] | str":
+    """The steps as {action, target, value}; a str is what is wrong with them."""
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw)
+        except ValueError:
+            return "Error: 'steps' must be a list of {action, target, value} objects."
+    if raw is None:
+        return []
+    if not isinstance(raw, list) or len(raw) > MAX_STEPS:
+        return f"Error: 'steps' must be a list of at most {MAX_STEPS} {{action, target, value}} objects."
+    steps = []
+    for number, item in enumerate(raw, start = 1):
+        item = item if isinstance(item, dict) else {}
+        action = str(item.get("action") or "").strip().lower()
+        target = str(item.get("target") or item.get("selector") or "").strip()[:500]
+        value = item.get("value")
+        if action not in STEP_ACTIONS:
+            return f"Error: step {number} has no known action; use {', '.join(STEP_ACTIONS)}."
+        if not target and action != "press":
+            return f"Error: step {number} ({action}) has no 'target': a CSS selector or text=..."
+        if value is None and action in ("fill", "select", "press"):
+            return f"Error: step {number} ({action}) has no 'value'."
+        steps.append(
+            {"action": action, "target": target, "value": None if value is None else str(value)[:4000]}
+        )
+    return steps
+
+
+def _step_name(step: dict) -> str:
+    value = "" if step["value"] is None else f" {_clip(json.dumps(step['value'], ensure_ascii = False), 80)}"
+    return f"{step['action']} {step['target']}{value}".replace("  ", " ")
+
+
+def _run_steps(page, steps: list[dict], cancel_event) -> list[dict]:
+    """Each step as a user's action: Playwright waits for the target to be visible, still and not
+    covered. Stops at the first that fails; [{step, problem}]."""
+    done = []
+    for step in steps:
+        if cancel_event is not None and cancel_event.is_set():
+            break
+        action, value, problem = step["action"], step["value"], None
+        try:
+            target = page.locator(step["target"]).first if step["target"] else None
+            if action == "click":
+                target.click(timeout = STEP_TIMEOUT_MS)
+            elif action == "fill":
+                target.fill(value, timeout = STEP_TIMEOUT_MS)
+            elif action == "select":
+                target.select_option(value, timeout = STEP_TIMEOUT_MS)
+            elif action == "press":
+                key = _KEY_ALIASES.get(value.strip().lower(), value.strip())
+                if target is None:
+                    page.keyboard.press(key)
+                else:
+                    target.press(key, timeout = STEP_TIMEOUT_MS)
+            elif action == "expect":
+                target.wait_for(state = "visible", timeout = STEP_TIMEOUT_MS)
+                if value is not None:
+                    problem = _lacks(page, target, value)
+            else:
+                target.wait_for(state = "hidden", timeout = STEP_TIMEOUT_MS)
+        except Exception as exc:  # noqa: BLE001 -- what the page did goes back to the model
+            problem = _clip(str(exc).splitlines()[0] if str(exc) else type(exc).__name__, 300)
+        done.append({"step": _step_name(step), "problem": problem})
+        if problem:
+            break
+        page.wait_for_timeout(50)
+    return done
+
+
+def _lacks(page, target, value: str) -> Optional[str]:
+    """Waits for the text: a page that fetches shows it a moment later."""
+    deadline = time.monotonic() + STEP_TIMEOUT_MS / 1000
+    while True:
+        shown = target.evaluate("e => 'value' in e && e.tagName !== 'LI' ? String(e.value) : e.innerText")
+        if " ".join(value.split()) in " ".join(str(shown).split()):
+            return None
+        if time.monotonic() > deadline:
+            return f"it says {_clip(json.dumps(str(shown), ensure_ascii = False), 200)}"
+        page.wait_for_timeout(100)
+
+
 def _evaluate(page, expression: str) -> str:
     """Ganjalf: the value of the model's expression, as JSON text, or why it failed."""
     try:
@@ -687,6 +807,9 @@ def _format(outcome: dict, wait_s: float) -> str:
     ]
     if outcome.get("pressed"):
         head.append("Pressed: " + ", ".join(outcome["pressed"]) + ".")
+    stepped = outcome.get("steps") or []
+    if stepped and not stepped[-1]["problem"]:
+        head.append(STEPS_PASSED.format(len(stepped)))
     # Everything below comes from the page, so it stays inside the untrusted-content fence.
     lines: list[str] = []
     title = _clip(outcome.get("title") or "", 200)
@@ -714,6 +837,10 @@ def _format(outcome: dict, wait_s: float) -> str:
             f"Console output ({len(console)} lines{f', the first {cut} cut' if cut else ''}):"
         )
         lines.extend(f"- {line}" for line in shown)
+    stepped = outcome.get("steps") or []
+    if stepped and stepped[-1]["problem"]:
+        lines.append(f"{STEPS_FAILED} {len(stepped)}. {stepped[-1]['step']}: {stepped[-1]['problem']}")
+        lines.extend(f"- {number}. {item['step']}: ok" for number, item in enumerate(stepped[:-1], start = 1))
     if outcome.get("evaluated") is not None:
         lines.append(f"evaluate: {outcome['evaluated']}")
     canvases = outcome.get("canvases") or []
@@ -788,6 +915,9 @@ def check_page(
     expression = expression.strip()
     if len(expression) > MAX_EVALUATE_CHARS:
         return f"Error: 'evaluate' is limited to {MAX_EVALUATE_CHARS} characters; check one thing at a time."
+    steps = _read_steps(arguments.get("steps"))
+    if isinstance(steps, str):
+        return steps
     if not check_page_available():
         return (
             "Error: check_page needs Playwright and Chromium on the server, which are not installed. "
@@ -813,6 +943,7 @@ def check_page(
                     cancel_event,
                     hold_ms = hold_ms,
                     expression = expression,
+                    steps = steps,
                 )
             )
         except BaseException as exc:  # reported to the model below
@@ -822,6 +953,7 @@ def check_page(
     worker = threading.Thread(target = work, name = "check-page", daemon = True)
     worker.start()
     deadline = time.monotonic() + wait_s + len(keys) * (0.5 + hold_ms / 1000) + 90
+    deadline += len(steps) * (STEP_TIMEOUT_MS / 1000 + 1)
     while worker.is_alive() and time.monotonic() < deadline:
         # A stop does not wait for the browser: the worker notices the same event and closes it.
         if cancel_event is not None and cancel_event.is_set():

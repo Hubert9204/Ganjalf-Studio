@@ -28,6 +28,7 @@ _WATCHED = {
     "agent_jobs": ("work", "UPDATE OF status"),
     "agent_traces": ("work", "UPDATE OF status"),
     "agent_trace_events": ("work", None),
+    "project_facts": ("work", "UPDATE"),
     "devices": ("devices", "UPDATE OF name"),
     # Not the time of the last exchange: that one moves every few seconds.
     "device_projects": ("devices", "UPDATE OF problem, device_id, folder"),

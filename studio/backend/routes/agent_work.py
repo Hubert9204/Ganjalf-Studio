@@ -4,17 +4,19 @@
 from __future__ import annotations
 
 import json
+import os
 from typing import Annotated, Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from auth.authentication import authenticated_via_api_key, get_current_subject
+from core.devices import sync as device_sync
 from core.inference import agent_tools
 from core.plugins import model_router, resources
 from state import tool_approvals
 from state.tool_policy import get_tool_policy
-from storage import agent_work_db as db
+from storage import agent_work_db as db, project_facts_db as facts_db
 from utils.account_context import current_account_id, is_owner_context
 
 router = APIRouter()
@@ -135,6 +137,177 @@ def close_run(run_id: str, current_subject: str = Depends(get_current_subject)) 
     if run is None:
         raise HTTPException(status_code = 404, detail = "Run not found")
     return run
+
+
+def _plan(run_id: str) -> dict:
+    run = db.get_run(run_id)
+    if run is None:
+        raise HTTPException(status_code = 404, detail = "Run not found")
+    return run
+
+
+@router.get("/runs/{run_id}/report")
+def get_run_report(
+    run_id: str,
+    format: Literal["markdown", "json"] = "markdown",
+    current_subject: str = Depends(get_current_subject),
+) -> Response:
+    """Everything recorded about a plan as one file."""
+    from core.plugins import plan_report
+
+    data = plan_report.collect(_plan(run_id)["id"])
+    if format == "json":
+        body, kind, suffix = json.dumps(data, ensure_ascii = False, indent = 2), "application/json", "json"
+    else:
+        body, kind, suffix = plan_report.markdown(data), "text/markdown; charset=utf-8", "md"
+    name = f"ganjalf-plan-{data['id']}.{suffix}"
+    return Response(
+        body, media_type = kind, headers = {"Content-Disposition": f'attachment; filename="{name}"'}
+    )
+
+
+@router.get("/runs/{run_id}/files")
+def get_run_files(run_id: str, current_subject: str = Depends(get_current_subject)) -> dict:
+    """What is different in the project since the plan began, and which task did it. ``files`` is null
+    when the state before the plan is not kept."""
+    from core.plugins import plan_files
+
+    run = _plan(run_id)
+    if run["status"] != "running":
+        device_sync.refresh(run["sessionId"])
+    found = plan_files.changes(run_id)
+    own = run["config"].get("files") or {}
+    return {"files": found, "outsideScope": plan_files.outside_scope(found, own)}
+
+
+@router.get("/runs/{run_id}/diff")
+def get_run_diff(
+    run_id: str,
+    path: Annotated[str, Query(min_length = 1, max_length = 4096)],
+    current_subject: str = Depends(get_current_subject),
+) -> dict:
+    """One file from the plan's start to now."""
+    from core.plugins import plan_files
+
+    _plan(run_id)
+    if path not in {item["path"] for item in plan_files.changes(run_id) or []}:
+        raise HTTPException(status_code = 404, detail = "The plan did not change this file")
+    return {"path": path, "diff": plan_files.file_diff(run_id, path, 200_000)}
+
+
+class Restore(BaseModel):
+    """``paths`` or ``tasks`` narrow it down; with neither it is the whole plan. ``undo`` takes an
+    earlier restore back."""
+
+    model_config = ConfigDict(extra = "forbid")
+
+    paths: Optional[list[Annotated[str, Field(max_length = 4096)]]] = Field(default = None, max_length = 5000)
+    tasks: Optional[list[Annotated[str, Field(max_length = 256)]]] = Field(default = None, max_length = 100)
+    undo: Optional[str] = Field(default = None, max_length = 128)
+    dry_run: bool = False
+    force: bool = False
+
+
+@router.post("/runs/{run_id}/restore")
+def restore_run_files(
+    run_id: str, body: Restore, current_subject: str = Depends(get_current_subject)
+) -> dict:
+    """Put back what the plan changed. A file that somebody else changed since is a conflict and stays,
+    unless ``force``; what a restore replaced can be had back with ``undo``."""
+    from core.inference import file_history, tools
+    from core.plugins import plan_files
+
+    run = _plan(run_id)
+    if run["status"] == "running":
+        raise HTTPException(status_code = 409, detail = "The plan is still running. Stop it first.")
+
+    def busy(workdir: str) -> bool:
+        with tools._calls_lock:
+            return any(os.path.realpath(w) == workdir for w in tools._workdir_calls)
+
+    device_sync.refresh(run["sessionId"])
+    store = file_history.store()
+    try:
+        if body.undo:
+            report = store.undo_restore(run_id, body.undo, plan_files._walk, busy = busy)
+        else:
+            report = store.restore_plan(
+                run_id,
+                plan_files._walk,
+                paths = None if body.paths is None else set(body.paths),
+                tasks = body.tasks,
+                dry_run = body.dry_run,
+                force = body.force,
+                busy = busy,
+            )
+    except LookupError as exc:
+        raise HTTPException(
+            status_code = 409, detail = "The state before the plan is not kept any more."
+        ) from exc
+    except file_history.RewindBusy as exc:
+        raise HTTPException(status_code = 409, detail = str(exc)) from exc
+    if report.undo_turn_id:
+        device_sync.refresh(run["sessionId"])
+        from core import library
+        library.invalidate_listing()
+    return report.as_dict()
+
+
+# --- what is known about a project -----------------------------------------------------------------
+
+
+class NewFact(BaseModel):
+    model_config = ConfigDict(extra = "forbid")
+
+    projectId: str = Field(min_length = 1, max_length = 256)
+    kind: Literal[facts_db.KINDS]
+    text: str = Field(min_length = 1, max_length = facts_db.MAX_TEXT)
+
+
+class FactChange(BaseModel):
+    model_config = ConfigDict(extra = "forbid")
+
+    kind: Optional[Literal[facts_db.KINDS]] = None
+    text: Optional[str] = Field(default = None, min_length = 1, max_length = facts_db.MAX_TEXT)
+    state: Optional[Literal[facts_db.STATES]] = None
+
+
+@router.get("/memory")
+def list_facts(
+    project_id: Annotated[str, Query(min_length = 1, max_length = 256)],
+    current_subject: str = Depends(get_current_subject),
+) -> dict:
+    """What agents and the user have put down about a project, with how sure each entry is."""
+    return {"facts": facts_db.list_facts(project_id)}
+
+
+@router.post("/memory", status_code = 201)
+def add_fact(body: NewFact, current_subject: str = Depends(get_current_subject)) -> dict:
+    """An entry by the user: confirmed, for they said so."""
+    fact = facts_db.add_fact(
+        body.projectId, body.kind, body.text, state = "confirmed", source = "user"
+    )
+    if fact is None:
+        raise HTTPException(status_code = 404, detail = "Project not found")
+    return fact
+
+
+@router.patch("/memory/{fact_id}")
+def change_fact(
+    fact_id: str, body: FactChange, current_subject: str = Depends(get_current_subject)
+) -> dict:
+    """Confirm, correct or retire an entry."""
+    fact = facts_db.change_fact(fact_id, **body.model_dump(exclude_unset = True))
+    if fact is None:
+        raise HTTPException(status_code = 404, detail = "Entry not found")
+    return fact
+
+
+@router.delete("/memory/{fact_id}")
+def delete_fact(fact_id: str, current_subject: str = Depends(get_current_subject)) -> dict:
+    if not facts_db.delete_fact(fact_id):
+        raise HTTPException(status_code = 404, detail = "Entry not found")
+    return {"deleted": fact_id}
 
 
 @router.get("/traces")

@@ -23,7 +23,7 @@ from typing import Any, Optional
 
 from utils.account_context import current_account_id
 
-from . import resources
+from . import agent_toolset, resources
 
 logger = logging.getLogger(__name__)
 
@@ -219,6 +219,14 @@ def tool_definition(agents: Optional[list[dict]] = None) -> Optional[dict]:
                     "task": {
                         "type": "string",
                         "description": "The complete task, with paths, goals and constraints.",
+                    },
+                    "tools": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": (
+                            "Only when the task needs a connected service: names of your own mcp__ tools "
+                            "to lend it. It can only read with them."
+                        ),
                     },
                     "tasks": {
                         "type": "array",
@@ -714,9 +722,23 @@ def _run_agent(
     pool = [tool for tool in ALL_TOOLS if tool["function"]["name"] != RUN_AGENT]
     pool += [READ_FILE_TOOL, GREP_TOOL, GLOB_TOOL]
     tools = _agent_tools(agent, pool)
+    given = agent_toolset.wanted(arguments.get("tools"))
+    if given:
+        # A str when a server went away since the plan was accepted.
+        given = agent_toolset.assigned(given, agent_toolset.available(session_id))
+        if isinstance(given, str):
+            return given
+    tools += [*agent_toolset.page_tool(agent, task, workdir), *given]
+    guidance = agent_toolset.page_hint(tools)
+    from . import model_router, project_facts, project_outline
+
+    known = project_facts.for_agent(session_id, task, model_router.role_of(agent))
+    if agent["id"] == "explore":
+        # It would spend its first rounds on finding this out.
+        known = "\n\n".join(filter(None, (project_outline.outline(workdir), known)))
     messages: list[dict] = [
         {"role": "system", "content": _system_prompt(agent, body, workdir, tools)},
-        {"role": "user", "content": task},
+        {"role": "user", "content": "\n\n".join(filter(None, (known, task, guidance)))},
     ]
     from .plan_files import Guard
 
@@ -728,7 +750,7 @@ def _run_agent(
     me = resources.AtWork(agent["id"], current_account_id(), model = record.model)
     me.plan_id, me.task = resources.plan_task.get()
     with resources.present(me):
-        return _rounds(
+        reply = _rounds(
             agent,
             tools,
             messages,
@@ -747,6 +769,9 @@ def _run_agent(
             disable_sandbox = disable_sandbox,
             website_policy = website_policy,
         )
+    if record.status == "completed":
+        project_facts.keep_learned(session_id, record.report, me.plan_id)
+    return reply
 
 
 def _rounds(
@@ -850,6 +875,8 @@ def _rounds(
             elif call_args is None:
                 result = "Error: the arguments were not valid JSON; call again with a JSON object."
             elif (refusal := guard.refuse(name, call_args, workdir)) is not None:
+                result = refusal
+            elif (refusal := agent_toolset.refuse(name, call_args, allowed)) is not None:
                 result = refusal
             else:
                 result = execute_tool(
@@ -1031,7 +1058,11 @@ def requested_tasks(arguments: Any) -> list[dict]:
             tasks = None
     if isinstance(tasks, list) and tasks:
         return [
-            {"agent": str(t.get("agent") or "").strip(), "task": str(t.get("task") or "").strip()}
+            {
+                "agent": str(t.get("agent") or "").strip(),
+                "task": str(t.get("task") or "").strip(),
+                **({"tools": t["tools"]} if t.get("tools") else {}),
+            }
             for t in tasks
             if isinstance(t, dict)
         ]
@@ -1039,6 +1070,7 @@ def requested_tasks(arguments: Any) -> list[dict]:
         {
             "agent": str(arguments.get("agent") or "").strip(),
             "task": str(arguments.get("task") or "").strip(),
+            **({"tools": arguments["tools"]} if arguments.get("tools") else {}),
         }
     ]
 

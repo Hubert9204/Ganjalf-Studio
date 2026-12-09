@@ -6,6 +6,7 @@ TASK = "agent-task-matrix-step"
 COMMAND = "agent-job-matrix-command"
 GOAL = "agent-run-matrix-goal"
 EVENT = "agent-trace-matrix-event"
+FACT = "agent fact of the matrix"
 
 
 @seeder("agent-task")
@@ -80,7 +81,34 @@ def seed_agent_trace(account) -> dict[str, str]:
     return {"trace_id": "trace-matrix"}
 
 
+@seeder("agent-fact")
+def seed_agent_fact(account) -> dict[str, str]:
+    from storage import project_facts_db, studio_db
+    from utils.account_context import run_as
+
+    def seed() -> str:
+        with studio_db.get_connection() as conn:
+            conn.execute(
+                "INSERT INTO chat_projects (id, name, created_at, updated_at)"
+                " VALUES ('fact-matrix', 'p', 1, 1)"
+            )
+            conn.commit()
+        return project_facts_db.add_fact("fact-matrix", "decision", FACT)["id"]
+
+    return {"fact_id": run_as(account, seed)}
+
+
 FACTORIES = {
+    "routes.agent_work:GET:/runs/{run_id}/report": Factory("agent-run", fragment = GOAL, absent = GOAL),
+    "routes.agent_work:GET:/runs/{run_id}/files": Factory(
+        "agent-run", fragment = '"files":null', absent = GOAL
+    ),
+    "routes.agent_work:PATCH:/memory/{fact_id}": Factory(
+        "agent-fact", {"state": "confirmed"}, fragment = FACT, absent = FACT
+    ),
+    "routes.agent_work:DELETE:/memory/{fact_id}": Factory(
+        "agent-fact", fragment = '"deleted"', absent = FACT
+    ),
     "routes.agent_work:GET:/runs/{run_id}": Factory("agent-run", fragment = GOAL, absent = GOAL),
     "routes.agent_work:POST:/runs/{run_id}/close": Factory(
         "agent-run-interrupted", fragment = '"status":"cancelled"', absent = GOAL
@@ -94,4 +122,7 @@ FACTORIES = {
     "routes.agent_work:GET:/jobs/{job_id}": Factory("agent-job", fragment = COMMAND, absent = COMMAND),
 }
 
-SKIPPED: dict[str, str] = {}
+SKIPPED: dict[str, str] = {
+    "routes.agent_work:GET:/runs/{run_id}/diff": "needs a plan that changed files; tests/test_ganjalf_project_facts.py",
+    "routes.agent_work:POST:/runs/{run_id}/restore": "needs a plan that changed files; tests/test_ganjalf_project_facts.py",
+}
