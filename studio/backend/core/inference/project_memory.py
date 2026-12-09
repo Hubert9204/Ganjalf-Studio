@@ -100,10 +100,15 @@ def memory_note(session_id: Optional[str]) -> str:
     return f"{RULE}\n\nYour notes so far (.ganjalf/memory/MEMORY.md):\n{notes}{confirmed}"
 
 
-def _confirmed(session_id: Optional[str], limit: int = 12, chars: int = 2000) -> str:
+def _confirmed(
+    session_id: Optional[str],
+    limit: int = 12,
+    chars: int = 2000,
+) -> str:
     """What the user wrote or confirmed on the project's page; the rest is for the agents whose task it
     is about (core/plugins/project_facts.py)."""
     from storage import agent_work_db, project_facts_db
+
     try:
         project = agent_work_db.scope_for(session_id).project_id
         facts = project_facts_db.list_facts(project) if project else []
@@ -111,7 +116,9 @@ def _confirmed(session_id: Optional[str], limit: int = 12, chars: int = 2000) ->
         logger.warning("the project's entries could not be read", exc_info = True)
         return ""
     lines: list[str] = []
-    for fact in sorted(facts, key = lambda fact: fact["createdAt"]):  # new ones last: the rest stays cached
+    for fact in sorted(
+        facts, key = lambda fact: fact["createdAt"]
+    ):  # new ones last: the rest stays cached
         if fact["state"] != "confirmed" or fact["source"] != "user" and fact["kind"] == "solution":
             continue
         line = f"- {fact['kind']}: {fact['text']}"

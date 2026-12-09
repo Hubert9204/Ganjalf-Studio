@@ -897,10 +897,19 @@ class FileHistory:
                 )
         return report
 
-    def undo_restore(self, plan_id: str, undo_id: str, walk, *, busy = None) -> RewindReport:
+    def undo_restore(
+        self,
+        plan_id: str,
+        undo_id: str,
+        walk,
+        *,
+        busy = None,
+    ) -> RewindReport:
         """Take a restore of this plan back."""
         with self._lock:
-            row = self._db.execute("SELECT chat_id FROM plans WHERE plan_id=?", (plan_id,)).fetchone()
+            row = self._db.execute(
+                "SELECT chat_id FROM plans WHERE plan_id=?", (plan_id,)
+            ).fetchone()
         if row is None or not undo_id.startswith("rewind:"):
             raise LookupError(plan_id)
         return self.rewind(row[0], [undo_id], walk, busy = busy)

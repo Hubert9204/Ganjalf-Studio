@@ -738,6 +738,7 @@ async def _select_request_tools(
             _plan_tool = _supervisor_tool()
             if _plan_tool is not None:
                 tools = tools + [_plan_tool]
+        tools = tools + _media_tools(payload)
         # Ganjalf: Claude Code-style task list, file reading/search and background job tools.
         from core.inference.agent_tools import code_agent_tools
 

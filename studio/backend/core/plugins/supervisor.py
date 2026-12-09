@@ -197,7 +197,9 @@ def _depends_on(item: dict) -> list[str]:
 
 
 def parse_tasks(
-    raw: Any, agents: list[dict], done: "set[str] | frozenset[str]" = frozenset()
+    raw: Any,
+    agents: list[dict],
+    done: "set[str] | frozenset[str]" = frozenset(),
 ) -> "list[Node] | str":
     """The plan as nodes in an order that respects the dependencies; a str is what is wrong with it.
     ``done`` are completed tasks these may build on."""
@@ -404,7 +406,9 @@ def make_rest(supervisor: "Supervisor", agents: list[dict], server) -> "tuple[li
             ),
             goal = supervisor.goal,
             done = listed(done, lambda n: f"\n  Report: {_cut(n.result, 700)}"),
-            failed = listed(failed, lambda n: f"\n  Problem: {n.error[:500]}\n  Report: {_cut(n.result, 700)}"),
+            failed = listed(
+                failed, lambda n: f"\n  Problem: {n.error[:500]}\n  Report: {_cut(n.result, 700)}"
+            ),
             waiting = listed(waiting, lambda _n: ""),
         ),
         schema,
@@ -735,7 +739,11 @@ class Supervisor:
             (n.error.removeprefix(ASKS) for n in self.nodes if n.error.startswith(ASKS)), ""
         )
 
-    def run_plan_tasks(self, agents: list[dict], server = None) -> None:
+    def run_plan_tasks(
+        self,
+        agents: list[dict],
+        server = None,
+    ) -> None:
         """run_tasks, and while a task cannot be done and another way may exist, the rest split anew."""
         self.run_tasks()
         for _ in range(max_replans()):
@@ -765,7 +773,9 @@ class Supervisor:
                 replaced = [node.key for node in stuck] if nodes else None,
                 tasks = [{"id": n.key, "agent": n.agent, "task": n.task[:300]} for n in nodes],
             )
-            self.emit(f"[plan] {len(nodes)} new tasks: {reason}\n" if nodes else f"[plan] no: {reason}\n")
+            self.emit(
+                f"[plan] {len(nodes)} new tasks: {reason}\n" if nodes else f"[plan] no: {reason}\n"
+            )
             if not nodes:
                 self.replan_note = reason
                 return
@@ -988,7 +998,7 @@ class Supervisor:
         if self.question:
             head += (
                 f" It waits for the user. Ask them exactly this, and nothing else: {self.question} "
-                f'Then call run_plan with resume="{self.run_id}" and the answer in \'answer\'.'
+                f"Then call run_plan with resume=\"{self.run_id}\" and the answer in 'answer'."
             )
         elif not self.finished:
             head += (
@@ -1136,7 +1146,10 @@ def _new_texts(given: Any) -> dict[str, str]:
 
 
 def _resumed(
-    run: dict, agents: list[dict], texts: dict[str, str], answer: str = ""
+    run: dict,
+    agents: list[dict],
+    texts: dict[str, str],
+    answer: str = "",
 ) -> list[Node]:
     """The stored plan: completed tasks keep their results, the others start over, with the text of
     ``texts`` where it has one. Who does a task never changes here."""
@@ -1331,7 +1344,12 @@ def _run(
             started = time.monotonic()
             try:
                 made = make_plan(
-                    goal, agents, server, cancel_event, _about(session_id, goal), _offered(session_id)
+                    goal,
+                    agents,
+                    server,
+                    cancel_event,
+                    _about(session_id, goal),
+                    _offered(session_id),
                 )
             except agents_module._Stopped:
                 status = "interrupted" if _server_stopping() else "cancelled"

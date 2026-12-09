@@ -80,7 +80,6 @@ def _build(root: str) -> str:
             lines.append("Start with: " + ", ".join(telling[:20]))
     try:
         from . import project_checks
-
         if commands := project_checks.detect(root):
             lines.append("Its tests: " + "; ".join(commands))
     except Exception:  # noqa: BLE001 -- the rest of the outline is still right

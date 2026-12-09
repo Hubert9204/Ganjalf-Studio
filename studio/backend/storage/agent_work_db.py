@@ -959,7 +959,9 @@ def claim_run(run_id: str, session_id: str) -> Optional[dict]:
             (server_id(), now, run_id),
         )
         errors = dict(
-            conn.execute("SELECT key, error FROM agent_tasks WHERE run_id = ?", (run_id,)).fetchall()
+            conn.execute(
+                "SELECT key, error FROM agent_tasks WHERE run_id = ?", (run_id,)
+            ).fetchall()
         )
         # They wait for their turn again. One a server stop cut off stays marked until an agent takes
         # it up.

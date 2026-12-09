@@ -52,12 +52,21 @@ def script(monkeypatch, *replies):
     """A model that makes these calls in turn, then reports."""
     asked = []
 
-    def post(base_url, headers, payload, timeout, cancel_event = None):
+    def post(
+        base_url,
+        headers,
+        payload,
+        timeout,
+        cancel_event = None,
+    ):
         asked.append(payload)
         if len(asked) > len(replies):
             return {"content": "ok\nRESULT: done", "tool_calls": []}
         name, arguments = replies[len(asked) - 1]
-        call = {"id": f"c{len(asked)}", "function": {"name": name, "arguments": json.dumps(arguments)}}
+        call = {
+            "id": f"c{len(asked)}",
+            "function": {"name": name, "arguments": json.dumps(arguments)},
+        }
         return {"content": "", "tool_calls": [call]}
 
     monkeypatch.setattr(agents, "_post", post)
@@ -68,7 +77,11 @@ def names(payload):
     return {tool["function"]["name"] for tool in payload.get("tools") or []}
 
 
-def run_agent(agent = "explore", task = "Look", **arguments):
+def run_agent(
+    agent = "explore",
+    task = "Look",
+    **arguments,
+):
     record = agents.AgentRecord()
     reply = agents.run_agent(
         {"agent": agent, "task": task, **arguments}, session_id = "s", server = SERVER, record = record
@@ -92,14 +105,22 @@ def test_an_agent_reads_with_a_lent_tool_and_cannot_change_anything(workdir, she
     # Without being lent it has none of them, whatever the model calls.
     asked = script(monkeypatch, (listing, {}))
     _reply, record = run_agent()
-    assert listing not in names(asked[0]) and "is not one of your tools" in record.calls[0]["result"]
+    assert (
+        listing not in names(asked[0]) and "is not one of your tools" in record.calls[0]["result"]
+    )
 
 
 @pytest.mark.timeout(120)
 def test_a_missing_tool_is_said_before_a_plan_starts(workdir, shelf, monkeypatch):
     ran = []
     monkeypatch.setattr(agents, "run_agent", lambda *a, **k: ran.append(a))
-    task = {"id": "a", "agent": "explore", "task": "x", "depends_on": [], "tools": ["mcp__gone__read"]}
+    task = {
+        "id": "a",
+        "agent": "explore",
+        "task": "x",
+        "depends_on": [],
+        "tools": ["mcp__gone__read"],
+    }
     said = supervisor.run_plan({"goal": "g", "tasks": [task]}, session_id = "s", server = SERVER)
     assert "'mcp__gone__read' is not available" in said and "list_books" in said
     assert ran == [] and db.list_runs() == []

@@ -349,6 +349,14 @@ def verifications(record: AgentRecord, tests: list[dict], own: "list[dict] | Non
                     "passed": _page_held(arguments, call) if used else None,
                 }
             )
+        elif call["name"] == "check_media":
+            found.append(
+                {
+                    "kind": "media",
+                    "what": str(arguments.get("path") or "")[:300],
+                    "passed": call["ok"] and "NOT right" not in call["result"],
+                }
+            )
         elif call["name"] == "terminal" and _LOCAL_REQUEST.search(str(arguments.get("command"))):
             found.append(
                 {

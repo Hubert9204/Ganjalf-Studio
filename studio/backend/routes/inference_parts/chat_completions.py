@@ -5033,6 +5033,7 @@ def _plugin_agent_tool() -> Optional[dict]:
     try:
         from core.plugins.agents import tool_definition
         from core.plugins.model_router import ready_without_local
+
         if not get_llama_cpp_backend().is_loaded and not ready_without_local():
             return None
         return tool_definition()
@@ -5052,6 +5053,30 @@ def _supervisor_tool() -> Optional[dict]:
     except Exception as exc:  # noqa: BLE001 -- run_agent still works
         logger.debug("Supervisor unavailable: %s", exc)
         return None
+
+
+def _media_tools(payload) -> list[dict]:
+    """edit_media and check_media, where FFmpeg is installed and the chat is about films or sound."""
+    try:
+        from core.inference.tools import _get_workdir
+        from core.inference.skill_mentions import _request_text
+        from core.media import tools as media_tools
+
+        asked = _request_text(
+            [
+                m.model_dump(include = {"role", "content"})
+                for m in payload.messages
+                if m.role == "user"
+            ]
+        )
+        if not media_tools.available() or not media_tools.pertinent(
+            asked, _get_workdir(getattr(payload, "session_id", None))
+        ):
+            return []
+        return list(media_tools.TOOLS)
+    except Exception as exc:  # noqa: BLE001 -- the chat still has its terminal
+        logger.warning("Media tools unavailable: %s", exc)
+        return []
 
 
 def _check_page_offered(tool: dict) -> bool:

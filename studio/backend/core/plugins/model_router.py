@@ -97,7 +97,6 @@ def _usable(row: dict) -> bool:
 def connections() -> list[dict]:
     """The saved connections a role can be given to, with their models."""
     from storage import providers_db
-
     return [
         {
             "id": row["id"],
@@ -153,6 +152,7 @@ def ready_without_local() -> bool:
         )
     except Exception:  # noqa: BLE001 -- then they need a loaded model, as before
         return False
+
 
 _CACHED = re.compile(r"^.*[/\\]models--([^/\\]+?)--([^/\\]+)[/\\]snapshots[/\\][^/\\:]+")
 

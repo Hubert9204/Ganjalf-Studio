@@ -490,7 +490,11 @@ def test_over_http_on_the_loaded_model(monkeypatch):
     )
     started = client.post("/a/evals", json = {"categories": ["bug-fix"]})
     assert started.status_code == 202
-    assert started.json()["tasks"] == ["fix-among-known-failures-1", "fix-race-1", "fix-pagination-1"]
+    assert started.json()["tasks"] == [
+        "fix-among-known-failures-1",
+        "fix-race-1",
+        "fix-pagination-1",
+    ]
     job = background_jobs.list_jobs("agent-eval")[-1]["id"]
     out = background_jobs.output({"id": job, "wait_seconds": 5}, "agent-eval")
     assert "ended" in out and "loaded-model" in started.json()["message"] + out

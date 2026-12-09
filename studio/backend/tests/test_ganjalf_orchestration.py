@@ -123,7 +123,9 @@ def test_the_route_shows_only_the_callers_agents(monkeypatch):
         mine.did("grep")
         seen = TestClient(app).get("/api/agent-work/resources").json()
     assert seen["agents"] == 2
-    assert [(a["agent"], a["step"], a["planId"]) for a in seen["atWork"]] == [("explore", "grep", "p1")]
+    assert [(a["agent"], a["step"], a["planId"]) for a in seen["atWork"]] == [
+        ("explore", "grep", "p1")
+    ]
     assert "secret" not in json.dumps(seen)
 
 
@@ -149,7 +151,10 @@ def run_stored(monkeypatch, fake, arguments):
 def test_a_stuck_plan_splits_the_rest_anew_and_keeps_what_is_done(monkeypatch):
     asked = answers(
         monkeypatch,
-        {"tasks": [{**task("b", ["a"]), "task": "do other"}, task("c2", ["b"])], "reason": "by hand"},
+        {
+            "tasks": [{**task("b", ["a"]), "task": "do other"}, task("c2", ["b"])],
+            "reason": "by hand",
+        },
     )
     fake = FakeAgents({"b": "incomplete - the tool is missing"})
     said = run_stored(
@@ -188,7 +193,13 @@ def test_a_read_only_plan_gets_no_hands(monkeypatch):
 
 
 class Asks(FakeAgents):
-    def __call__(self, arguments, *, record = None, **kwargs):
+    def __call__(
+        self,
+        arguments,
+        *,
+        record = None,
+        **kwargs,
+    ):
         if "do b" in arguments["task"] and "The answer: blue" not in arguments["task"]:
             self.calls.append(("b", arguments["agent"], arguments["task"]))
             record.status = "completed"

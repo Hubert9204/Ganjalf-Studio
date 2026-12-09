@@ -728,7 +728,11 @@ def _run_agent(
         given = agent_toolset.assigned(given, agent_toolset.available(session_id))
         if isinstance(given, str):
             return given
-    tools += [*agent_toolset.page_tool(agent, task, workdir), *given]
+    tools += [
+        *agent_toolset.page_tool(agent, task, workdir),
+        *agent_toolset.media_tools(agent, task, workdir),
+        *given,
+    ]
     guidance = agent_toolset.page_hint(tools)
     from . import model_router, project_facts, project_outline
 

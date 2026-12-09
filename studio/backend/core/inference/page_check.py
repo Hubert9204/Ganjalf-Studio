@@ -723,13 +723,21 @@ def _read_steps(raw: Any) -> "list[dict] | str":
         if value is None and action in ("fill", "select", "press"):
             return f"Error: step {number} ({action}) has no 'value'."
         steps.append(
-            {"action": action, "target": target, "value": None if value is None else str(value)[:4000]}
+            {
+                "action": action,
+                "target": target,
+                "value": None if value is None else str(value)[:4000],
+            }
         )
     return steps
 
 
 def _step_name(step: dict) -> str:
-    value = "" if step["value"] is None else f" {_clip(json.dumps(step['value'], ensure_ascii = False), 80)}"
+    value = (
+        ""
+        if step["value"] is None
+        else f" {_clip(json.dumps(step['value'], ensure_ascii = False), 80)}"
+    )
     return f"{step['action']} {step['target']}{value}".replace("  ", " ")
 
 
@@ -774,7 +782,9 @@ def _lacks(page, target, value: str) -> Optional[str]:
     """Waits for the text: a page that fetches shows it a moment later."""
     deadline = time.monotonic() + STEP_TIMEOUT_MS / 1000
     while True:
-        shown = target.evaluate("e => 'value' in e && e.tagName !== 'LI' ? String(e.value) : e.innerText")
+        shown = target.evaluate(
+            "e => 'value' in e && e.tagName !== 'LI' ? String(e.value) : e.innerText"
+        )
         if " ".join(value.split()) in " ".join(str(shown).split()):
             return None
         if time.monotonic() > deadline:
@@ -839,8 +849,12 @@ def _format(outcome: dict, wait_s: float) -> str:
         lines.extend(f"- {line}" for line in shown)
     stepped = outcome.get("steps") or []
     if stepped and stepped[-1]["problem"]:
-        lines.append(f"{STEPS_FAILED} {len(stepped)}. {stepped[-1]['step']}: {stepped[-1]['problem']}")
-        lines.extend(f"- {number}. {item['step']}: ok" for number, item in enumerate(stepped[:-1], start = 1))
+        lines.append(
+            f"{STEPS_FAILED} {len(stepped)}. {stepped[-1]['step']}: {stepped[-1]['problem']}"
+        )
+        lines.extend(
+            f"- {number}. {item['step']}: ok" for number, item in enumerate(stepped[:-1], start = 1)
+        )
     if outcome.get("evaluated") is not None:
         lines.append(f"evaluate: {outcome['evaluated']}")
     canvases = outcome.get("canvases") or []

@@ -923,6 +923,10 @@ def status_for_tool(tool_name: str, arguments: Mapping[str, Any]) -> str:
         return "Viewing image: " + str(arguments.get("path") or "")[:80]
     if tool_name == "check_page":
         return "Checking page: " + str(arguments.get("path") or "")[:80]
+    if tool_name == "check_media":
+        return "Checking media: " + str(arguments.get("path") or "")[:80]
+    if tool_name == "edit_media":
+        return "Cutting media: " + str(arguments.get("path") or "media.json")[:80]
     if tool_name == "todo_write":
         return "Updating the task list"
     if tool_name == "exit_plan_mode":
@@ -1197,6 +1201,8 @@ _WORKSPACE_TOOLS = _SANDBOX_TOOLS | {
     "edit_file",
     "view_image",
     "check_page",
+    "check_media",
+    "edit_media",
     "run_agent",
     "run_plan",
     "read_file",

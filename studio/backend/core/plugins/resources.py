@@ -96,7 +96,6 @@ def _memory() -> dict:
     total, free = host_memory.host_ram_capacity_mib(), host_memory.usable_host_ram_mib()
     if total is None or free is None:
         import psutil
-
         memory = psutil.virtual_memory()
         total, free = memory.total / 2**20, memory.available / 2**20
     return {"totalGb": round(total / 1024, 2), "freeGb": round(free / 1024, 2)}
@@ -105,7 +104,6 @@ def _memory() -> dict:
 def _gpus() -> list[dict]:
     try:
         from utils.hardware import get_visible_gpu_utilization
-
         devices = get_visible_gpu_utilization(no_context = True).get("devices") or []
     except Exception:  # noqa: BLE001 -- no GPU, or a driver that does not say
         logger.debug("no GPU reading", exc_info = True)
@@ -147,7 +145,6 @@ def _models() -> list[dict]:
             logger.debug("no reading of the model's queue", exc_info = True)
         try:
             import psutil
-
             process = getattr(llama, "_process", None)
             if process is not None:
                 entry["memoryGb"] = round(psutil.Process(process.pid).memory_info().rss / 2**30, 2)

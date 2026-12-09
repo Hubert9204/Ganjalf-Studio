@@ -93,7 +93,6 @@ def not_executable(task: EvalTask) -> str:
     """Why this machine cannot run the task, whatever the model; "" when it can."""
     if task.page:
         from core.inference.page_check import check_page_available
-
         if not check_page_available():
             return "no browser is installed (scripts/ganjalf-install-page-check.sh)"
     return ""
@@ -119,7 +118,9 @@ def configuration(server: Optional[tuple[str, Optional[dict]]] = None) -> dict:
             found["contextLength"] = getattr(backend, "context_length", None)
             found["slots"] = getattr(backend, "effective_parallel_slots", None)
             found["quantization"] = getattr(backend, "hf_variant", None)
-            found["sampling"] = agents_module.agent_sampling(getattr(backend, "model_identifier", None))
+            found["sampling"] = agents_module.agent_sampling(
+                getattr(backend, "model_identifier", None)
+            )
         except Exception:  # noqa: BLE001 -- the results are still right, with less said about them
             logger.warning("the model's configuration could not be read", exc_info = True)
     else:

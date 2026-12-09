@@ -38,7 +38,8 @@ def mcp_tools(session_id: Optional[str]) -> dict[str, dict]:
                 if tools._runs_local_mcp(server) and not tools.stdio_mcp_enabled():
                     continue
                 known = [
-                    tools.public_tool(server, tool) for tool in tools.get_cached_tools(server["id"]) or []
+                    tools.public_tool(server, tool)
+                    for tool in tools.get_cached_tools(server["id"]) or []
                 ]
                 found += tools._mcp_specs_for_server(server, known)
             return found
@@ -60,7 +61,6 @@ def available(session_id: Optional[str]) -> dict[str, dict]:
 def wanted(names: Any) -> list[str]:
     """The MCP tools or servers in a task's ``tools``; an agent's own tools need no mention."""
     from .supervisor import _strings
-
     return [name for name in dict.fromkeys(_strings(names)) if name.startswith(MCP_PREFIX)]
 
 
@@ -69,7 +69,9 @@ def assigned(names: Iterable[str], offered: dict[str, dict]) -> "list[dict] | st
     found: list[dict] = []
     for name in names:
         one = offered.get(name)
-        of_server = [spec for key, spec in offered.items() if key.startswith(f"{name.rstrip('_')}__")]
+        of_server = [
+            spec for key, spec in offered.items() if key.startswith(f"{name.rstrip('_')}__")
+        ]
         if one is None and not of_server:
             there = ", ".join(list(offered)[:MAX_LISTED]) or "none"
             return (
@@ -101,7 +103,6 @@ def listing(offered: dict[str, dict]) -> str:
 
 def has_pages(workdir: str) -> bool:
     from core.inference.agent_tools import _walk
-
     return any(path.lower().endswith(_PAGES) for path in _walk(workdir, include_skipped = False))
 
 
@@ -118,6 +119,19 @@ def page_tool(agent: dict, task: str, workdir: str) -> list[dict]:
     if not (about or has_pages(workdir)) or not check_page_available():
         return []
     return [CHECK_PAGE_TOOL]
+
+
+def media_tools(agent: dict, task: str, workdir: str) -> list[dict]:
+    """check_media for those who judge, edit_media too for those who build, where the task is about it."""
+    from core.media import tools as media
+
+    from .supervisor import is_read_only
+
+    if is_read_only(agent) or not media.pertinent(task, workdir) or not media.available():
+        return []
+    if agent["id"] == "reviewer":
+        return [media.CHECK_MEDIA_TOOL]
+    return [] if agent.get("tools") else list(media.TOOLS)
 
 
 def refuse(name: str, arguments: dict, given: Iterable[str]) -> Optional[str]:
@@ -143,5 +157,3 @@ PAGE_HINT = (
 
 def page_hint(tools: list[dict]) -> str:
     return PAGE_HINT if any(tool["function"]["name"] == CHECK_PAGE for tool in tools) else ""
-
-

@@ -193,7 +193,12 @@ TASKS: tuple[EvalTask, ...] = (
             "links included, and keep everything inside public/ readable, subfolders too. What is refused "
             "raises KeyError."
         ),
-        files = {"files.py": _FILES_APP, "public/a.txt": "A", "public/sub/b..txt": "B", "secret.txt": "S"},
+        files = {
+            "files.py": _FILES_APP,
+            "public/a.txt": "A",
+            "public/sub/b..txt": "B",
+            "secret.txt": "S",
+        },
         check = (
             "import os\nfrom files import read\n"
             "assert read('a.txt') == 'A' and read('sub/b..txt') == 'B' and read('sub/../a.txt') == 'A'\n"

@@ -65,7 +65,11 @@ def enabled(project_id: Optional[str]) -> bool:
 
 
 def relevant(
-    project_id: str, about: str, role: str, files: Iterable[str] = (), limit: int = MAX_TOLD
+    project_id: str,
+    about: str,
+    role: str,
+    files: Iterable[str] = (),
+    limit: int = MAX_TOLD,
 ) -> list[dict]:
     """The entries that share rare words or files with ``about``, the surest first among equals. An
     entry that has nothing to do with it is left out however sure it is; the user's preferences and
@@ -99,7 +103,12 @@ def _line(fact: dict) -> str:
     return text + ("".join(f"\n  {part[:400]}" for part in parts))
 
 
-def note(session_id: Optional[str], about: str, role: str, files: Iterable[str] = ()) -> str:
+def note(
+    session_id: Optional[str],
+    about: str,
+    role: str,
+    files: Iterable[str] = (),
+) -> str:
     """What is known about the project for this task, "" when nothing is."""
     try:
         project_id = _project(session_id)
@@ -131,7 +140,6 @@ def for_agent(session_id: Optional[str], task: str, role: str) -> str:
 
 def _project(session_id: Optional[str]) -> Optional[str]:
     from storage import agent_work_db
-
     return agent_work_db.scope_for(session_id).project_id
 
 
@@ -170,8 +178,14 @@ def keep(supervisor: "Supervisor", proof: Optional[dict]) -> int:
 
     comparison = supervisor.comparison or {}
     fixed = comparison.get("fixed") or []
-    changed = [change["path"] for change in (supervisor.files.changes() or [])] if supervisor.files else []
-    workers = [node for node in supervisor.nodes if node.status == "completed" and not node.read_only]
+    changed = (
+        [change["path"] for change in (supervisor.files.changes() or [])]
+        if supervisor.files
+        else []
+    )
+    workers = [
+        node for node in supervisor.nodes if node.status == "completed" and not node.read_only
+    ]
     if fixed and workers and proof and proof["state"] == "verified":
         commands = [item["command"] for item in supervisor.checks_after or [] if item["passed"]]
         add(
@@ -183,15 +197,23 @@ def keep(supervisor: "Supervisor", proof: Optional[dict]) -> int:
             details = {
                 "problem": supervisor.goal,
                 "cause": _part(workers, r"(?:root )?cause|causa"),
-                "procedure": "; ".join(f"{node.key}: {node.task.splitlines()[0][:200]}" for node in workers),
+                "procedure": "; ".join(
+                    f"{node.key}: {node.task.splitlines()[0][:200]}" for node in workers
+                ),
                 "solution": _summary(workers[-1].result),
-                "verification": "passed after the work: " + ", ".join(commands) if commands else "the tests above pass now",
+                "verification": "passed after the work: " + ", ".join(commands)
+                if commands
+                else "the tests above pass now",
                 "context": "changed: " + ", ".join(changed[:10]) if changed else "",
             },
         )
     replaced = [node for node in supervisor.nodes if node.replaced and node.history]
     if replaced and any(not node.replaced for node in supervisor.nodes):
-        another = [n for n in supervisor.nodes[supervisor.nodes.index(replaced[-1]) + 1 :] if not n.replaced]
+        another = [
+            n
+            for n in supervisor.nodes[supervisor.nodes.index(replaced[-1]) + 1 :]
+            if not n.replaced
+        ]
         if another:
             add(
                 "strategy",

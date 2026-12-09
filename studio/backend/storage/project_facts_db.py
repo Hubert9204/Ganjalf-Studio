@@ -44,18 +44,18 @@ def ensure_schema(conn: sqlite3.Connection) -> None:
         )
         """
     )
-    conn.execute("CREATE INDEX IF NOT EXISTS idx_project_facts ON project_facts(project_id, updated_at)")
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_project_facts ON project_facts(project_id, updated_at)"
+    )
 
 
 def _connect(begin: Optional[str] = None):
     from . import agent_work_db
-
     return agent_work_db.connect(begin)
 
 
 def _now() -> int:
     from . import agent_work_db
-
     return agent_work_db.now_ms()
 
 
@@ -201,7 +201,11 @@ def add_fact(
 
 
 def change_fact(
-    fact_id: str, *, text: Optional[str] = None, kind: Optional[str] = None, state: Optional[str] = None
+    fact_id: str,
+    *,
+    text: Optional[str] = None,
+    kind: Optional[str] = None,
+    state: Optional[str] = None,
 ) -> Optional[dict]:
     """The user's word on an entry. One they rewrote is theirs, and confirmed unless they say otherwise."""
     changes: dict[str, Any] = {"updated_at": _now()}

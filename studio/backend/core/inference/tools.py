@@ -6924,6 +6924,7 @@ _ALWAYS_SAFE_TOOLS = frozenset(
         "read_file",
         "grep",
         "glob",
+        "check_media",
         "terminal_output",
         "terminal_kill",
         "exit_plan_mode",
@@ -15997,6 +15998,20 @@ def _execute_tool_unhooked(
         with _session_in_flight(session_id):
             return _fit_result_to_room(
                 check_page(arguments, _get_workdir(session_id), cancel_event, website_policy),
+                name,
+            )
+    if name in ("edit_media", "check_media"):
+        from core.media.tools import run as run_media
+        with _session_in_flight(session_id):
+            return _fit_result_to_room(
+                run_media(
+                    name,
+                    arguments,
+                    session_id = session_id,
+                    workdir = _get_workdir(session_id),
+                    cancel_event = cancel_event,
+                    disable_sandbox = disable_sandbox,
+                ),
                 name,
             )
     if name == "view_image":

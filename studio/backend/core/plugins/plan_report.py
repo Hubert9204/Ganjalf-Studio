@@ -26,7 +26,9 @@ def collect(run_id: str) -> Optional[dict]:
 
 
 def _time(ms: Optional[int]) -> str:
-    return datetime.fromtimestamp(ms / 1000, timezone.utc).strftime("%Y-%m-%d %H:%M:%S") if ms else "-"
+    return (
+        datetime.fromtimestamp(ms / 1000, timezone.utc).strftime("%Y-%m-%d %H:%M:%S") if ms else "-"
+    )
 
 
 def _took(start: Optional[int], end: Optional[int]) -> str:
@@ -110,7 +112,11 @@ def markdown(data: dict) -> str:
         out += _table(
             ["File", "Change", "By"],
             [
-                [item["path"], item["change"], ", ".join(t or "somebody else" for t in item["tasks"])]
+                [
+                    item["path"],
+                    item["change"],
+                    ", ".join(t or "somebody else" for t in item["tasks"]),
+                ]
                 for item in data["files"]
             ],
         )
@@ -128,7 +134,9 @@ def markdown(data: dict) -> str:
                 out += [f"- {title}: " + ", ".join(comparison[name])]
         out += [
             f"- `{item['command']}`: "
-            + {True: "passed", False: "failed", None: f"did not run ({item.get('why')})"}[item["passed"]]
+            + {True: "passed", False: "failed", None: f"did not run ({item.get('why')})"}[
+                item["passed"]
+            ]
             for item in data["checks"].get("after") or []
         ]
         out += [""]
@@ -136,7 +144,9 @@ def markdown(data: dict) -> str:
         out += [f"## Review {number}: {review.get('verdict') or review.get('status')}", ""]
         out += [review["summary"], ""] if review.get("summary") else []
         for finding in review.get("findings") or []:
-            where = f"{finding['file']}:{finding['line'] or ''}".rstrip(":") if finding["file"] else "-"
+            where = (
+                f"{finding['file']}:{finding['line'] or ''}".rstrip(":") if finding["file"] else "-"
+            )
             out += [f"- **{finding['severity']}** {where}: {finding['explanation']}"]
         out += [""]
     for trace in data["traces"]:
@@ -151,7 +161,9 @@ def markdown(data: dict) -> str:
                     " ".join(filter(None, (event["kind"], event["name"]))),
                     event["status"],
                     "" if event["durationMs"] is None else round(event["durationMs"] / 1000, 1),
-                    "; ".join(f"{k}: {v}" for k, v in event["data"].items() if v not in ("", [], {})),
+                    "; ".join(
+                        f"{k}: {v}" for k, v in event["data"].items() if v not in ("", [], {})
+                    ),
                 ]
                 for event in trace["events"]
             ],

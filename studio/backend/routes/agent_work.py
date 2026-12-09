@@ -157,7 +157,11 @@ def get_run_report(
 
     data = plan_report.collect(_plan(run_id)["id"])
     if format == "json":
-        body, kind, suffix = json.dumps(data, ensure_ascii = False, indent = 2), "application/json", "json"
+        body, kind, suffix = (
+            json.dumps(data, ensure_ascii = False, indent = 2),
+            "application/json",
+            "json",
+        )
     else:
         body, kind, suffix = plan_report.markdown(data), "text/markdown; charset=utf-8", "md"
     name = f"ganjalf-plan-{data['id']}.{suffix}"
@@ -201,8 +205,12 @@ class Restore(BaseModel):
 
     model_config = ConfigDict(extra = "forbid")
 
-    paths: Optional[list[Annotated[str, Field(max_length = 4096)]]] = Field(default = None, max_length = 5000)
-    tasks: Optional[list[Annotated[str, Field(max_length = 256)]]] = Field(default = None, max_length = 100)
+    paths: Optional[list[Annotated[str, Field(max_length = 4096)]]] = Field(
+        default = None, max_length = 5000
+    )
+    tasks: Optional[list[Annotated[str, Field(max_length = 256)]]] = Field(
+        default = None, max_length = 100
+    )
     undo: Optional[str] = Field(default = None, max_length = 128)
     dry_run: bool = False
     force: bool = False
@@ -210,7 +218,9 @@ class Restore(BaseModel):
 
 @router.post("/runs/{run_id}/restore")
 def restore_run_files(
-    run_id: str, body: Restore, current_subject: str = Depends(get_current_subject)
+    run_id: str,
+    body: Restore,
+    current_subject: str = Depends(get_current_subject),
 ) -> dict:
     """Put back what the plan changed. A file that somebody else changed since is a conflict and stays,
     unless ``force``; what a restore replaced can be had back with ``undo``."""
@@ -284,9 +294,7 @@ def list_facts(
 @router.post("/memory", status_code = 201)
 def add_fact(body: NewFact, current_subject: str = Depends(get_current_subject)) -> dict:
     """An entry by the user: confirmed, for they said so."""
-    fact = facts_db.add_fact(
-        body.projectId, body.kind, body.text, state = "confirmed", source = "user"
-    )
+    fact = facts_db.add_fact(body.projectId, body.kind, body.text, state = "confirmed", source = "user")
     if fact is None:
         raise HTTPException(status_code = 404, detail = "Project not found")
     return fact
@@ -294,7 +302,9 @@ def add_fact(body: NewFact, current_subject: str = Depends(get_current_subject))
 
 @router.patch("/memory/{fact_id}")
 def change_fact(
-    fact_id: str, body: FactChange, current_subject: str = Depends(get_current_subject)
+    fact_id: str,
+    body: FactChange,
+    current_subject: str = Depends(get_current_subject),
 ) -> dict:
     """Confirm, correct or retire an entry."""
     fact = facts_db.change_fact(fact_id, **body.model_dump(exclude_unset = True))

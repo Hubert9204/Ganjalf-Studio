@@ -205,12 +205,16 @@ def test_a_skill_the_model_wrote_waits_for_the_user_before_it_loads_itself(home)
     from core.inference.skill_relevance import suggest_skill_names
 
     def suggested():
-        return suggest_skill_names("Build a browser mmo demo with vite", skills.list_skills(home = home))
+        return suggest_skill_names(
+            "Build a browser mmo demo with vite", skills.list_skills(home = home)
+        )
 
     draft = ("mmo-demo", "Build a browser MMO demo with Vite.", "1. Start.")
     made = skills.create_skill(*draft, files = FILES, model_made = True, home = home)
     assert skills._awaits_check(_skill_dir(home, "mmo-demo")) and suggested() == []
-    assert "1. Start." in skills.read_skill_instructions("mmo-demo", home = home), "by name it is there"
+    assert "1. Start." in skills.read_skill_instructions(
+        "mmo-demo", home = home
+    ), "by name it is there"
     assert skills.approve_skill("mmo-demo", home = home)["awaits_check"] is False
     assert suggested() == ["mmo-demo"]
     skills.create_skill(*draft, replace = True, model_made = True, home = home)
