@@ -768,6 +768,8 @@ def _rollout_loop(loop_class, server, **config):
     loop._model_version_value = types.SimpleNamespace(value = 0)
     loop._counters = collections.defaultdict(int)
     loop._kv_cap = 512
+    # TRL 1.20 stops on these (stop_token_ids); its trainer sets [] for a model with no eos.
+    loop.eos_token_ids = []
     return loop
 
 
