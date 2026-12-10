@@ -523,3 +523,22 @@ def test_the_reviewer_at_work_is_shown_under_its_plan_and_review(project, monkey
     (run,) = db.list_runs()
     assert seen == [(run["id"], "review-1")]
     assert resources.plan_task.get() == (None, None)
+
+
+def test_a_finding_without_a_line_takes_the_one_its_text_names(tmp_path):
+    """On a real run every finding came with line 0 while its text said "nebula/main.py:31-33"."""
+    (tmp_path / "nebula").mkdir()
+    (tmp_path / "nebula" / "main.py").write_text("x\n" * 40)
+    raw = {
+        "severity": "low",
+        "file": "nebula/main.py",
+        "line": 0,
+        "explanation": "--no-sandbox is injected at nebula/main.py:31-33; see also tabs.py:5",
+    }
+    found = reviewer._finding(raw, str(tmp_path))
+    assert (found["line"], found["locationExists"]) == (31, True)
+    # Only the finding's own file counts; with no mention it stays unknown.
+    assert reviewer._finding({**raw, "explanation": "see tabs.py:5"}, str(tmp_path))["line"] is None
+    assert (
+        reviewer._finding({**raw, "explanation": "see xmain.py:7"}, str(tmp_path))["line"] is None
+    )

@@ -274,6 +274,8 @@ def _finding(raw: Any, workdir: str) -> Optional[dict]:
     if file.isdigit() or file.lower() in _NO_FILE:
         file = ""
     line = raw.get("line") if isinstance(raw.get("line"), int) and raw.get("line") > 0 else None
+    if line is None and file:
+        line = _line_in_text(file, f"{raw.get('explanation') or ''} {raw.get('evidence') or ''}")
     return {
         "severity": severity if severity in SEVERITIES else "medium",
         "file": file or None,
@@ -284,6 +286,14 @@ def _finding(raw: Any, workdir: str) -> Optional[dict]:
         "evidence": str(raw.get("evidence") or "").strip()[:1500],
         "suggestion": str(raw.get("suggestion") or "").strip()[:1500],
     }
+
+
+def _line_in_text(file: str, text: str) -> Optional[int]:
+    """Ganjalf: on a real run every finding came with line 0 while its text said "main.py:31-33": the
+    first such mention of the finding's own file."""
+    name = re.escape(file.rsplit("/", 1)[-1])
+    found = re.search(rf"(?<![\w.-]){name}:(\d+)", text)
+    return int(found.group(1)) if found and int(found.group(1)) > 0 else None
 
 
 def _location_exists(workdir: str, file: str, line: Optional[int]) -> bool:
