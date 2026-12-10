@@ -278,3 +278,14 @@ def test_the_report_has_the_whole_plan_and_no_secret(project, client, monkeypatc
     data = client.get(url, params = {"format": "json"})
     assert data.json()["traces"][0]["events"] and data.json()["files"][0]["path"] == "shop.py"
     assert secret not in text.text and secret not in data.text
+
+
+def test_the_users_answer_to_a_plan_is_a_confirmed_decision(project):
+    # Ganjalf QA WF-03-1: the answer lived only in four unverified notes of the agents.
+    kept = project_facts.keep_answer(
+        SESSION, "In quale formato va stampata la data?", "gg/mm/aaaa, es. 15/01/2027", "r1"
+    )
+    assert kept["state"] == "confirmed" and kept["source"] == "user" and kept["kind"] == "decision"
+    assert "→ gg/mm/aaaa" in kept["text"]
+    assert "gg/mm/aaaa" in project_facts.note(SESSION, "esporta la data", "coder")
+    assert project_facts.keep_answer("no-project", "q", "a", "r1") is None

@@ -105,6 +105,35 @@ def changed_files(before: Optional[dict], after: dict) -> dict[str, list[str]]:
     }
 
 
+_TMP_DIRNAME = "unsloth-tmp"  # core/inference/os_sandbox.TOOL_TEMP_DIRNAME: where `mktemp -d` lands
+
+
+def remove_scratch(workdir: str, created: list[str]) -> list[str]:
+    """Delete the files a review created under the tools' temporary folder in the project, and the
+    folders they leave empty; the paths removed. Ganjalf: every review left its `mktemp -d` copies
+    there, and the next review reported the stale copies as defects of the work."""
+    root = os.path.realpath(os.path.join(workdir, _TMP_DIRNAME))
+    removed: list[str] = []
+    for path in created:
+        if not path.startswith(_TMP_DIRNAME + "/"):
+            continue
+        full = os.path.realpath(os.path.join(workdir, path))
+        if not full.startswith(root + os.sep) or os.path.islink(os.path.join(workdir, path)):
+            continue
+        try:
+            os.remove(full)
+            removed.append(path)
+        except OSError:
+            logger.debug("could not remove the review's scratch file %s", path, exc_info = True)
+    for current, _dirs, _files in sorted(os.walk(root), key = lambda item: -len(item[0])):
+        if current != root:
+            try:
+                os.rmdir(current)  # only empty ones
+            except OSError:
+                pass
+    return removed
+
+
 def git_diff(run_tool: Callable[[str, dict], str]) -> str:
     """The uncommitted diff, through the sandboxed terminal: a repository's own settings can name
     programs for git to run. "" when this is not a repository or git is not there."""
@@ -195,9 +224,13 @@ def tests_run(record: AgentRecord) -> list[dict]:
         if code in _DID_NOT_RUN or ("pytest" in command and code in _PYTEST_DID_NOT_RUN):
             ran = False
         passed: Optional[bool] = None
-        if ran and code != 0:
+        # Ganjalf: `unittest ... | tail -4; ls | grep -c pycache` ended 1 because grep counted 0, and the
+        # review was refused for a suite that had passed. An exit code that is another command's tells
+        # nothing about the tests, either way.
+        own_exit = echoed is not None or not _exit_is_hidden(command)
+        if ran and code != 0 and own_exit:
             passed = False
-        elif ran and (echoed is not None or not _exit_is_hidden(command)):
+        elif ran and own_exit:
             passed = True
         found.pop(command, None)
         found[command] = {
@@ -235,6 +268,7 @@ REVIEW_SCHEMA = {
         },
         "missing_tests": {"type": "array", "items": {"type": "string"}},
         "unmet_requirements": {"type": "array", "items": {"type": "string"}},
+        "blocked_requirements": {"type": "array", "items": {"type": "string"}},
         "unverified_requirements": {"type": "array", "items": {"type": "string"}},
         "aspects": {
             "type": "object",
@@ -412,6 +446,11 @@ def settle(
     items = raw.get("findings") if isinstance(raw.get("findings"), list) else []
     findings = [f for f in (_finding(item, workdir) for item in items[:MAX_FINDINGS]) if f]
     unmet = _texts(raw.get("unmet_requirements"))
+    # Ganjalf: a requirement no fix can meet (data on a share that is not mounted, a package that does
+    # not exist) was "unmet" in one review and "unverified" in another: two fixes that could not work
+    # and a failed plan, or a plan said to be verified. It is neither a defect nor checked.
+    blocked = [text for text in _texts(raw.get("blocked_requirements")) if text not in unmet]
+    blocked += [text for text in facts.get("blockedBefore") or [] if text not in blocked]
     unverified = _texts(raw.get("unverified_requirements"))
     missing = _texts(raw.get("missing_tests"))
     aspects = raw.get("aspects") if isinstance(raw.get("aspects"), dict) else {}
@@ -489,6 +528,12 @@ def settle(
                 APPROVED_WITH_WARNINGS,
                 "Some requirements could not be checked: " + "; ".join(unverified[:5]),
             )
+        if blocked:
+            at_least(
+                APPROVED_WITH_WARNINGS,
+                "Not met for a reason outside the work, so no fix can meet it: "
+                + "; ".join(blocked[:5]),
+            )
         wrong = [name for name, state in aspects.items() if state == "problem"]
         if wrong:
             at_least(APPROVED_WITH_WARNINGS, f"The review sees a problem in: {', '.join(wrong)}.")
@@ -511,6 +556,7 @@ def settle(
         "findings": findings,
         "missingTests": missing,
         "unmetRequirements": unmet,
+        "blockedRequirements": blocked,
         "unverifiedRequirements": unverified,
         "aspects": aspects,
         "tests": tests,
@@ -562,6 +608,17 @@ def review_task(
             "Files a task changed although they were not among the ones it was given (say whether it "
             "had to):\n" + "\n".join(f"- {item['path']} by {item['task']}" for item in strays[:20])
         )
+    earlier = facts.get("earlierReview") or {}
+    told = [f"- not met: {text[:400]}" for text in earlier.get("unmet") or []] + [
+        f"- could not be met: {text[:400]}" for text in earlier.get("blocked") or []
+    ]
+    if told:
+        # Ganjalf: two reviews said a requirement was not met, the third approved the same files
+        # without a word about it.
+        parts.append(
+            "An earlier review of this work found these requirements not met. Say for each whether it "
+            "is met now, with the evidence, or still not met:\n" + "\n".join(told[:20])
+        )
     checks = project_checks.describe(facts.get("checksBefore"), facts.get("checksAfter"))
     if checks:
         parts.append(
@@ -579,7 +636,11 @@ def review_task(
         "completeness, integration, security and architecture whether it is ok, has a problem or was not "
         "checked; each problem with its severity (critical, "
         "high, medium, low), file and line, why it is one, the evidence and a fix; tests that are "
-        "missing; requirements that are not met; requirements you could not check."
+        "missing; requirements that are not met (only what the work should do and does not, so that a "
+        "fix can change it: a difference you judge right, such as following the request where a split "
+        "task contradicts it, is not one, say it in the summary); requirements that cannot be met for "
+        "a reason outside the work (data, a service, a package or a permission that is not there), "
+        "which no fix can change; requirements you could not check."
     )
     return "\n\n".join(parts)
 
@@ -628,7 +689,12 @@ def review(
         )
     result = settle(raw, record, workdir, changed, facts)
     left = changed_files(found, snapshot(workdir))
-    own = [path for paths in left.values() for path in paths]
+    scratch = remove_scratch(workdir, left["created"])
+    if scratch:
+        result["notes"].append(
+            f"The review's scratch copies were removed from {_TMP_DIRNAME}/ ({len(scratch)} files)."
+        )
+    own = [path for paths in left.values() for path in paths if path not in scratch]
     if own:
         # The next one to look at the project should not take it for the developer's work.
         result["notes"].append(
@@ -698,6 +764,9 @@ def render(review_result: dict, cycles: int) -> str:
         )
         lines.append(f"- [{finding['severity']}] {where}{unsure}: {finding['explanation']}")
     lines += [f"- requirement not met: {text}" for text in review_result["unmetRequirements"]]
+    lines += [
+        f"- cannot be met here: {text}" for text in review_result.get("blockedRequirements") or []
+    ]
     lines += [f"- not checked: {text}" for text in review_result["unverifiedRequirements"]]
     lines += [f"- missing test: {text}" for text in review_result["missingTests"]]
     words = {True: "passed", False: "FAILED", None: "not proven"}

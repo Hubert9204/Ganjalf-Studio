@@ -164,6 +164,29 @@ def keep_learned(session_id: Optional[str], report: str, run_id: Optional[str]) 
         logger.warning("what an agent learned could not be kept", exc_info = True)
 
 
+def keep_answer(
+    session_id: Optional[str], question: str, answer: str, run_id: Optional[str]
+) -> Optional[dict]:
+    """What the user answered to a plan's question, kept as a decision they made. Ganjalf: the answer
+    to "which date format?" was kept only as agents' unverified notes, four of them, none confirmed."""
+    question, answer = " ".join(question.split()), " ".join(answer.split())
+    project_id = _project(session_id)
+    if not answer or not enabled(project_id):
+        return None
+    from storage import agent_work_db
+
+    try:
+        if not agent_work_db.storable(agent_work_db.scope_for(session_id)):
+            return None
+        text = f"{question[:300]} → {answer[:600]}" if question else answer[:900]
+        return db.add_fact(
+            project_id, "decision", text, state = "confirmed", source = "user", run_id = run_id
+        )
+    except Exception:  # noqa: BLE001 -- the plan goes on with the answer anyway
+        logger.warning("the user's answer could not be kept", exc_info = True)
+        return None
+
+
 def keep(supervisor: "Supervisor", proof: Optional[dict]) -> int:
     """After a finished plan: a problem its tests show solved, and the way that worked after another had
     not. Returns how many entries it kept or strengthened."""

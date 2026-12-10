@@ -63,6 +63,10 @@ DEPENDENCY_CHARS = 9_000
 REPORT_CHARS = 24_000
 RETRY_WAIT_S = 2.0
 FALLBACK_AGENT = "general-purpose"
+# Ganjalf: a review task with its files was retried as "it changed no file", and its last attempt went to
+# general-purpose, which can write. A built-in agent keeps its own attempts; only a plugin's hands over.
+REVIEWING_AGENTS = frozenset({"reviewer"})
+BUILT_IN_AGENTS = frozenset(agent["name"] for agent in agents_module.BUILT_IN_AGENTS)
 
 _RESULT_RE = re.compile(
     r"^\W*RESULT\W*:\W*(done|incomplete|failed|question)\b[\s:.-]*(.*)$", re.I | re.M
@@ -73,7 +77,10 @@ RESULT_RULE = (
     "useful: it is tried again with what you found. Only when going on would be a guess about what the "
     "user wants, or could do harm: `RESULT: question - <the question>`. That holds too when you did "
     "everything else and one decision is left to the user: end with the question, not `done`; your "
-    "work is kept, the plan asks the user and goes on with the answer."
+    "work is kept, the plan asks the user and goes on with the answer. `done` means what the task asks "
+    "for exists: when something it needs is missing (a package, data, a service) or the files you may "
+    "change do not let you do it, end with `incomplete` or the question; do not write an error message "
+    "into the file you were asked to make, and do not work around it in a way the task did not ask for."
 )
 
 
@@ -286,7 +293,8 @@ _PLAN_PROMPT = (
     "how to check it. "
     + TASK_SIZE
     + " Use depends_on only where a task needs another's result. Give surveys to a "
-    "read-only agent. Where tasks change different files, list them in files. Agents:\n{agents}\n\n"
+    "read-only agent. Where tasks change different files, list them in files. No task only reviews "
+    "or checks the others' work: the plan has its own review. Agents:\n{agents}\n\n"
     "Goal:\n{goal}"
 )
 
@@ -365,6 +373,13 @@ def _json_object(text: str) -> Optional[dict]:
     return value if isinstance(value, dict) else None
 
 
+def _planned_agents(agents: list[dict]) -> list[dict]:
+    """The agents the planner may give tasks to. Ganjalf: with review on, the planner added a task for
+    the reviewer, which duplicated the plan's own review (and failed as a task: it changes no file)."""
+    kept = [agent for agent in agents if agent.get("id") not in REVIEWING_AGENTS]
+    return kept or agents
+
+
 def make_plan(
     goal: str,
     agents: list[dict],
@@ -375,6 +390,7 @@ def make_plan(
 ) -> "list[Node] | str":
     """Tasks for ``goal`` from the loaded model; what was wrong with a first try is told to the second.
     ``outline`` is what is known about the project, ``offered`` the MCP tools a task can be given."""
+    agents = _planned_agents(agents)
     listing = "\n".join(
         f"- {agent['id']}: {agent.get('description') or ''}"[:240]
         for agent in agents[:MAX_LISTED_AGENTS]
@@ -410,6 +426,7 @@ _REPLAN_PROMPT = (
 
 def make_rest(supervisor: "Supervisor", agents: list[dict], server) -> "tuple[list[Node], str]":
     """New tasks for what a stuck plan has not done, or none and why."""
+    agents = _planned_agents(agents)
 
     def listed(nodes: list[Node], show: Callable[[Node], str]) -> str:
         return "\n".join(f"- {n.key}: {n.task[:400]}{show(n)}" for n in nodes) or "- nothing"
@@ -682,7 +699,7 @@ class Supervisor:
             return None
         if problem in problems and status != "error":
             return None  # the same end twice: a third time would be the same
-        if node.read_only or agent == FALLBACK_AGENT:
+        if node.read_only or agent == FALLBACK_AGENT or agent in BUILT_IN_AGENTS:
             return None if status == "invalid" else agent
         # A plugin's agent that cannot do it hands over for the last attempt.
         last = node.attempts + 1 >= self.attempts
@@ -1105,7 +1122,7 @@ def unfounded(node: Node, record: AgentRecord, changed: Optional[list[str]]) -> 
         return ""  # what is there may be from an earlier attempt; no rounds: not a run of run_agent
     if not record.calls:
         return "it says it is done, but it used no tool"
-    if node.files and changed is not None and not changed:
+    if node.files and changed is not None and not changed and node.agent not in REVIEWING_AGENTS:
         return (
             f"it says it is done, but it changed no file (its files: {', '.join(node.files[:5])})"
         )
@@ -1154,6 +1171,12 @@ def verification(supervisor: "Supervisor", verdict: Optional[dict], reviewing: b
             state = "unverified" if state == "verified" and name is None else state
         elif state == "unverified" and any(v["passed"] for v in verdict["verifications"]):
             state = "verified"
+        blocked = (verdict or {}).get("blockedRequirements") or []
+        if blocked and state != "failed":
+            # Ganjalf: a plan whose result could not be made (a package that does not exist) said
+            # "verified, 5/5 tasks completed". Finished, yes; shown to do what was asked, no.
+            state = "unverified"
+            reasons.insert(0, "not met for a reason outside the work: " + "; ".join(blocked[:3]))
     return {"state": state, "reasons": reasons}
 
 
@@ -1374,6 +1397,9 @@ def _run(
         if run is None:
             return f"Error: no plan {resume!r} in this chat's project."
         goal, nodes = run["goal"], _resumed(run, agents, texts, answer)
+        asked = str(run.get("question") or "")
+        if answer and (asked or any(node.answer for node in nodes)):
+            project_facts.keep_answer(session_id, asked, answer, run_id)
         for node in nodes:
             if not node.settled and node.key in texts:
                 db.update_run_task(run_id, node.key, content = node.task)
@@ -1610,6 +1636,7 @@ _REVIEW_FIELDS = frozenset(
         "findings",
         "missingTests",
         "unmetRequirements",
+        "blockedRequirements",
         "unverifiedRequirements",
         "aspects",
         "regressions",
@@ -1693,7 +1720,7 @@ def _review(
                         prompt, schema, role = "reviewer", server = server, cancel_event = supervisor.stop
                     ),
                     on_start = on_start,
-                    facts = supervisor.facts(),
+                    facts = _review_facts(supervisor, previous),
                 )
             except agents_module._Stopped:
                 entry["status"] = "stopped"
@@ -1736,13 +1763,49 @@ def _review(
         supervisor.add_node(fix)
         entry["fix"] = fix.key
         supervisor.store_reviews()
+        ahead = _project_state(supervisor)
         supervisor.run_tasks()
         if fix.status != "completed":
             result["notes"].append(f"The fix did not finish: {fix.error}")
             supervisor.store_reviews()
             break
+        if ahead is not None and _project_state(supervisor) == ahead:
+            # Ganjalf: two reviews in a row said a requirement no fix could meet was not met, and the
+            # cycle went on; the files were the same, so a new review could only differ by chance.
+            result["notes"].append(
+                f"The fix ({fix.key}) changed no file, so the work was not reviewed again."
+            )
+            supervisor.store_reviews()
+            break
         supervisor.check_after()
     return result, cycles
+
+
+def _project_state(supervisor: Supervisor) -> Optional[dict]:
+    """The project's files as the review compares them, without the tools' scratch folder; None when
+    they cannot be read."""
+    try:
+        found = reviewer.snapshot(_workdir(supervisor.session_id))
+    except Exception:  # noqa: BLE001 -- then the work is reviewed again, as before
+        logger.debug("could not read the project before a fix", exc_info = True)
+        return None
+    return {
+        path: value
+        for path, value in found.items()
+        if not path.startswith(reviewer._TMP_DIRNAME + "/") and "__pycache__/" not in path
+    }
+
+
+def _review_facts(supervisor: Supervisor, previous: Optional[dict]) -> dict:
+    """What a review is told; after a refused one, what that one found not met."""
+    found = supervisor.facts()
+    if previous is not None:
+        found["earlierReview"] = {
+            "unmet": list(previous.get("unmetRequirements") or []),
+            "blocked": list(previous.get("blockedRequirements") or []),
+        }
+        found["blockedBefore"] = list(previous.get("blockedRequirements") or [])
+    return found
 
 
 def _finish(

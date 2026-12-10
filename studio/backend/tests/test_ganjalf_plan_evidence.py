@@ -386,6 +386,31 @@ def test_the_word_of_an_agent_is_not_enough():
     assert supervisor.evidence(record(), [])["state"] == "claimed"
 
 
+def test_a_review_task_is_not_retried_for_changing_no_file():
+    # Ganjalf QA WF-01-1: the planner's review task "changed no file", then went to general-purpose.
+    node = supervisor.Node("check", "reviewer", "review it", files = ["app.py"], attempts = 1)
+    looked = record(("read_file", {"path": "app.py"}, "text"))
+    assert supervisor.unfounded(node, looked, []) == ""
+    assert "used no tool" in supervisor.unfounded(node, record(), [])
+
+
+def test_a_built_in_agent_keeps_its_attempts():
+    plan = supervisor.Supervisor.__new__(supervisor.Supervisor)
+    plan.stop, plan.attempts, plan.session_id = threading.Event(), 2, "s"
+    node = supervisor.Node("check", "reviewer", "review it", attempts = 1)
+    node.history = [{"status": "incomplete"}]
+    assert plan._next_agent(node, "reviewer", "it says it is done", []) == "reviewer"
+    plugin = supervisor.Node("x", "my-plugin-agent", "do it", attempts = 1)
+    plugin.history = [{"status": "incomplete"}]
+    assert plan._next_agent(plugin, "my-plugin-agent", "no", []) == "general-purpose"
+
+
+def test_the_planner_is_not_offered_the_reviewer():
+    offered = [{"id": "general-purpose"}, {"id": "explore"}, {"id": "reviewer"}]
+    assert [a["id"] for a in supervisor._planned_agents(offered)] == ["general-purpose", "explore"]
+    assert "No task only reviews" in supervisor._PLAN_PROMPT
+
+
 # --- files: who changed what ---------------------------------------------------------------------------
 
 

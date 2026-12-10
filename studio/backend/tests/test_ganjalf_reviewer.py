@@ -99,6 +99,15 @@ def finding(
         ('pytest; echo "EXIT=$?"', "1 failed", None),
         ('pytest; true; echo "EXIT=$?"', "1 failed\nEXIT=0", None),
         ('pytest || true; echo "EXIT=$?"', "1 failed\nEXIT=0", None),
+        # Ganjalf QA RV-01-2: grep -c counted 0 and ended 1, and a suite that had passed failed the review.
+        (
+            "rm -rf __pycache__ && ls -la; python3 -m unittest discover -v 2>&1 | tail -4; "
+            "ls -la | grep -c pycache",
+            "Exit code 1:\nRan 21 tests in 0.01s\n\nOK\n0",
+            None,
+        ),
+        ("python3 -m unittest -v; grep -c x f", "Exit code 1:\nOK\n0", None),
+        ("cd app && python3 -m unittest -v", "Exit code 1:\nFAILED (failures=1)", False),
     ],
 )
 def test_only_a_test_command_that_ended_with_zero_counts_as_passed(command, result, passed):
@@ -352,7 +361,7 @@ def test_the_cycle_is_limited(project, monkeypatch):
     monkeypatch.setenv("GANJALF_REVIEW_CYCLES", "2")
     team = Team(
         project,
-        [BAD],
+        [BAD, BAD + "# second try\n", BAD + "# third try\n"],
         lambda n: raw("REJECTED", findings = [{**finding(), "explanation": f"problem {n}"}]),
     )
     report = start(monkeypatch, team)
@@ -362,9 +371,24 @@ def test_the_cycle_is_limited(project, monkeypatch):
 
 def test_finding_the_same_again_ends_the_cycle(project, monkeypatch):
     monkeypatch.setenv("GANJALF_REVIEW_CYCLES", "5")
-    team = Team(project, [BAD], lambda n: raw("REJECTED", findings = [finding()]))
+    team = Team(
+        project, [BAD, BAD + "# another try\n"], lambda n: raw("REJECTED", findings = [finding()])
+    )
     report = start(monkeypatch, team)
     assert team.reviews == 2 and "was not tried again" in report
+
+
+def test_a_fix_that_changes_nothing_is_not_reviewed_again(project, monkeypatch):
+    # Ganjalf QA WF-06-3: two reviews said a requirement no fix could meet was not met; the fixes
+    # changed nothing and the third review approved the same files.
+    monkeypatch.setenv("GANJALF_REVIEW_CYCLES", "5")
+    team = Team(
+        project, [BAD], lambda n: raw("CHANGES_REQUESTED", unmet_requirements = [f"need {n}"])
+    )
+    report = start(monkeypatch, team)
+    assert team.reviews == 1
+    assert "(fix-1) changed no file, so the work was not reviewed again" in report
+    assert db.list_runs()[0]["status"] == "failed"
 
 
 def test_without_a_verdict_the_plan_is_not_called_completed(project, monkeypatch):
@@ -542,3 +566,84 @@ def test_a_finding_without_a_line_takes_the_one_its_text_names(tmp_path):
     assert (
         reviewer._finding({**raw, "explanation": "see xmain.py:7"}, str(tmp_path))["line"] is None
     )
+
+
+def test_a_requirement_no_fix_can_meet_does_not_send_the_work_back(project):
+    # Ganjalf QA WF-06-2/3: data on a share that is not mounted, a package that does not exist.
+    result = reviewer.settle(
+        raw(
+            "CHANGES_REQUESTED",
+            blocked_requirements = ["risultato.txt needs calcola() of a package that does not exist"],
+        ),
+        record(ran("python3 -m unittest -v", "OK")),
+        str(project),
+        CODE,
+        {},
+    )
+    assert result["verdict"] == "CHANGES_REQUESTED"  # the reviewer's own word stands
+    result = reviewer.settle(
+        raw("APPROVED", blocked_requirements = ["the real data is on a share that is not mounted"]),
+        record(ran("python3 -m unittest -v", "OK")),
+        str(project),
+        CODE,
+        {},
+    )
+    assert result["verdict"] == "APPROVED_WITH_WARNINGS"
+    assert result["blockedRequirements"] == ["the real data is on a share that is not mounted"]
+    assert any("no fix can meet it" in note for note in result["notes"])
+
+
+def test_a_requirement_once_blocked_stays_so_in_the_next_review(project):
+    result = reviewer.settle(
+        raw("APPROVED"),
+        record(ran("python3 -m unittest -v", "OK")),
+        str(project),
+        CODE,
+        {"blockedBefore": ["the package does not exist"]},
+    )
+    assert result["blockedRequirements"] == ["the package does not exist"]
+    assert result["verdict"] == "APPROVED_WITH_WARNINGS"
+
+
+def test_the_next_review_is_told_what_the_last_one_found_not_met():
+    task = reviewer.review_task(
+        "goal",
+        [],
+        {"created": [], "modified": ["a.py"], "deleted": []},
+        "",
+        {"earlierReview": {"unmet": ["calcola() value"], "blocked": ["share not mounted"]}},
+    )
+    assert "An earlier review of this work found these requirements not met" in task
+    assert "- not met: calcola() value" in task and "- could not be met: share not mounted" in task
+
+
+def test_the_review_removes_its_own_scratch_copies(tmp_path):
+    scratch = tmp_path / "unsloth-tmp" / "tmp.abc"
+    scratch.mkdir(parents = True)
+    (scratch / "app.py").write_text("old copy")
+    (tmp_path / "keep.py").write_text("x")
+    removed = reviewer.remove_scratch(
+        str(tmp_path), ["unsloth-tmp/tmp.abc/app.py", "keep.py", "unsloth-tmp/../keep.py"]
+    )
+    assert removed == ["unsloth-tmp/tmp.abc/app.py"]
+    assert not scratch.exists() and (tmp_path / "unsloth-tmp").is_dir()
+    assert (tmp_path / "keep.py").read_text() == "x"
+
+
+def test_a_plan_with_a_requirement_that_could_not_be_met_is_not_called_verified(
+    project, monkeypatch
+):
+    # Ganjalf QA WF-06-3: "5/5 tasks completed", verified, and risultato.txt held an error message.
+    team = Team(
+        project,
+        [GOOD],
+        lambda n: raw(
+            "APPROVED", blocked_requirements = ["calcola() of a package that does not exist"]
+        ),
+    )
+    report = start(monkeypatch, team)
+    run = db.get_run(db.list_runs()[0]["id"])
+    proof = run["checks"]["verification"]
+    assert proof["state"] == "unverified"
+    assert proof["reasons"][0].startswith("not met for a reason outside the work: calcola()")
+    assert "cannot be met here: calcola()" in report

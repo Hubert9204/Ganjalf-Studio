@@ -48,13 +48,13 @@ Per un lavoro in più parti il modello chiama `run_plan` con un obiettivo. Può 
 
 - **Ordine:** un compito parte quando sono finiti quelli da cui dipende, e riceve i loro resoconti.
 - **In parallelo:** non più agenti degli slot di llama-server, contando anche quelli di altri piani, e con uno slot si lavora a turno. Con poca RAM libera ne partono meno; con meno di 0,75 GB il piano aspetta, e dopo 10 minuti si ferma dicendo perché (vedi *Risorse*). Gli agenti che possono scrivere vanno uno alla volta, salvo che dichiarino file diversi in `files`.
-- **Nuovi tentativi:** due per compito. Un agente di un plugin che non ce la fa passa l'ultimo tentativo a `general-purpose`. Un compito in sola lettura non passa mai a un agente che può scrivere. Due fallimenti uguali chiudono i tentativi.
+- **Nuovi tentativi:** due per compito. Un agente di un plugin che non ce la fa passa l'ultimo tentativo a `general-purpose`; gli agenti di serie (`explore`, `reviewer`) ritentano da sé. Il pianificatore non assegna compiti al `reviewer`: la revisione del piano è già prevista. Un compito in sola lettura non passa mai a un agente che può scrivere. Due fallimenti uguali chiudono i tentativi.
 - **Risposte lunghe:** un turno di un agente può arrivare a un quarto del contesto, tra 4.096 e 16.384 token, ragionamento compreso. Se una chiamata viene tagliata dal limite non viene eseguita, e l'agente sa che deve scrivere il file a parti.
 - **Errori del server del modello:** la stessa richiesta viene ripetuta due volte prima di considerare fallito il tentativo, così il lavoro già fatto dall'agente non si perde.
 - **Limite di passaggi:** un agente che lavora ne ha 50 (40 minuti), uno in sola lettura 25 (20 minuti). Se arriva al limite ma dichiara di aver finito, il compito è completato e non si rifà.
 - **Un'altra strada:** se un compito non si può fare, il pianificatore divide di nuovo solo quello che manca, una volta. Ciò che è finito resta. I compiti sostituiti si vedono ancora, ma non contano. Un piano in sola lettura non può ricevere compiti che scrivono.
 - **Agente che gira a vuoto:** alla quarta risposta identica alla stessa chiamata riceve un avviso; dopo quattro ripetizioni di fila e cinque in tutto deve chiudere con il resoconto.
-- **Domanda all'utente:** un agente che dovrebbe indovinare chiude con `RESULT: question`. Il piano si ferma, la domanda compare in chat e in *Lavori*, e riparte con la risposta (`resume` e `answer`).
+- **Domanda all'utente:** un agente che dovrebbe indovinare chiude con `RESULT: question`. Il piano si ferma, la domanda compare in chat e in *Lavori*, e riparte con la risposta (`resume` e `answer`). La risposta entra nella memoria del progetto come decisione confermata dall'utente.
 - **"Fatto" non basta:** un compito che si dichiara finito senza aver usato strumenti, o senza toccare i file che gli erano stati dati, viene ritentato. Ogni tentativo dice se c'è solo la parola dell'agente, se ha fatto qualcosa o se un suo test è passato.
 - **Fine:** un resoconto unico, che dice quali compiti non sono stati completati.
 - **Ripresa:** un piano fermato o interrotto riparte con `resume` dai compiti non finiti. Passando in `tasks` un compito non finito con lo stesso id se ne cambia il testo, non l'agente. Il piano è salvato da quando comincia a dividere l'obiettivo, quindi si riprende anche se si ferma lì. Se la divisione fallisce non resta niente.
@@ -98,7 +98,7 @@ Il verdetto elenca come il lavoro è stato verificato: test, richiesta al progra
 
 `pytest | tail` o `pytest || true` non dimostrano niente, perché nascondono il codice di uscita. `pytest; echo "EXIT=$?"` invece vale, perché lo mostra. Se il verdetto non si legge, il lavoro risulta "non revisionato" e il piano non è completato.
 
-Un risultato respinto viene corretto e revisionato di nuovo, al massimo due volte. Se la revisione ritrova gli stessi problemi, ci si ferma prima. Se il revisore ha lasciato o cambiato dei file nel progetto, il verdetto lo dice.
+Un risultato respinto viene corretto e revisionato di nuovo, al massimo due volte. Se la revisione ritrova gli stessi problemi, o se la correzione non ha cambiato nessun file, ci si ferma prima. La revisione successiva riceve i requisiti che la precedente ha trovato non soddisfatti e deve dire, per ciascuno, se ora lo sono. Un requisito che non si può soddisfare per un motivo esterno al lavoro (dati, servizio, pacchetto o permesso che non ci sono) non rimanda il lavoro alla correzione: resta segnato in tutte le revisioni successive e il piano risulta finito ma **non verificato**, con quel motivo per primo. Le copie che il revisore crea con `mktemp -d` in `unsloth-tmp/` vengono tolte alla fine della revisione; se ha lasciato o cambiato altri file nel progetto, il verdetto lo dice. Un comando del revisore il cui codice di uscita è di un altro comando (`pytest | tail`, `...; grep -c x`) non conta né come test passato né come fallito.
 
 Ogni revisione è salvata nel piano da quando comincia: file controllati, modello, verdetto, problemi, test eseguiti e l'eventuale compito di correzione. Se il server si ferma a metà, risulta fermata e il lavoro non revisionato.
 
@@ -160,7 +160,7 @@ python -m core.agent_eval compare
 
 Il confronto conta solo i compiti che tutti i modelli hanno svolto. Se il modello non risponde, non viene salvato nessun risultato. Pochi compiti per categoria danno un'indicazione, non una statistica: per confrontare due modelli vicini serve `--repeats`.
 
-**Non c'è ancora nessun risultato:** i compiti sono stati provati con soluzioni scritte a mano, non con un modello.
+I compiti sono stati provati con soluzioni scritte a mano e, il 10 dicembre 2026, due di essi con Qwen4-35B-A3B su una RTX 4060 (entrambi superati): un'indicazione, non una misura.
 
 ## Modelli per ruolo
 
@@ -215,6 +215,6 @@ Tutte sotto `/api/agent-work`, sui dati dell'account che chiama.
 - **Testi in inglese:** resoconti, errori e osservazioni del revisore li scrivono il modello e il motore. L'interfaccia li mostra come sono.
 - **Un piano in corso si ferma dalla chat**, non dalla pagina.
 - **`run_agent` e `run_plan` si offrono nelle chat con un modello locale.** Una chat che usa essa stessa una connessione non li ha.
-- **Non verificato con un modello vero:** quanto spesso un modello locale usa bene `LEARNED`, `RESULT: question`, `tools` e la nuova divisione del piano.
+- **Provato con un modello vero, poche volte:** `RESULT: question` (pausa e ripresa riuscite 2 volte su 2 con Qwen4-35B-A3B), `LEARNED` e la divisione del piano. La campagna di prova del 10 dicembre 2026 ha mostrato che un agente può ancora dichiarare `done` con un risultato diverso da quello chiesto: la revisione resta necessaria.
 - **Le risorse sono lette prima di far partire un agente,** non mentre lavora: un suo comando può comunque riempire la memoria, e lì valgono i limiti della sandbox.
 - **Due container sulla stessa cartella dati** non si vedono i processi a vicenda: all'avvio il secondo segna come interrotto il lavoro del primo.
