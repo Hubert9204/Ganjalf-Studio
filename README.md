@@ -7,6 +7,7 @@
 <p align="center">
   <a href="#-cosa-fa">Cosa fa</a> •
   <a href="#-come-lavora">Come lavora</a> •
+  <a href="#-provato-con-un-modello-vero">Provato</a> •
   <a href="#-avvio-e-aggiornamento">Avvio</a> •
   <a href="#-impostazioni-consigliate">Impostazioni</a> •
   <a href="#-le-skill">Skill</a> •
@@ -21,9 +22,9 @@ I modelli girano in locale con llama.cpp. Puoi anche collegare provider remoti, 
 > **Progetto non ufficiale.** Ganjalf Studio nasce come fork di [Unsloth Studio](https://github.com/unslothai/unsloth) e non è affiliato a Unsloth AI. L'addestramento dei modelli è stato tolto: qui si fa solo inferenza e lavoro da agente.
 
 <p align="center">
-  <img alt="Un piano completato: attività, tentativi, una revisione respinta, la correzione e la seconda revisione" src="images/ganjalf/piano.png" width="100%" />
+  <img alt="Un piano vero nella pagina Lavori: l'attività, la revisione 1 respinta, due correzioni e la revisione 3 superata" src="images/ganjalf/piano-revisioni.png" width="100%" />
   <br />
-  <sub>Un piano nella pagina <b>Lavori</b>: il secondo tentativo di un'attività, una revisione respinta, la correzione e la nuova revisione. Interfaccia reale, lavoro di esempio con risposte del modello preparate.</sub>
+  <sub>Un piano vero, eseguito da Qwen4-35B-A3B su una RTX 4060 da 8 GB: il revisore respinge il lavoro, l'agente lo corregge e la terza revisione lo approva.</sub>
 </p>
 
 ## ✨ Cosa fa
@@ -32,10 +33,12 @@ I modelli girano in locale con llama.cpp. Puoi anche collegare provider remoti, 
 |---|---|
 | **Lavora nella cartella del progetto** | legge, cerca e modifica i file, usa il terminale, lascia accesi i server che servono. I comandi girano con limiti e controlli, in una sandbox dove il sistema la offre |
 | **Pianifica e divide** | `run_plan` crea attività con dipendenze, le affida agli agenti, ritenta quelle fallite e cerca un'altra strada per ciò che resta. La modalità **Plan** invece ti mostra il piano e aspetta la tua approvazione |
-| **Fa controllare il risultato** | il revisore riceve la richiesta e i file cambiati, non il racconto di chi li ha scritti, ed esegue i test. Se trova problemi gravi, il lavoro torna indietro |
+| **Fa controllare il risultato** | il revisore riceve la richiesta e i file cambiati, non il racconto di chi li ha scritti, ed esegue i test. Se trova problemi gravi, il lavoro torna indietro; la revisione successiva deve dire se ciò che mancava ora c'è |
+| **Chiede quando deve decidere tu** | un agente che dovrebbe indovinare si ferma con una domanda: il piano va in pausa, la domanda compare in chat e in *Lavori*, e con la tua risposta il lavoro riparte da dov'era. La risposta resta nella memoria del progetto come decisione tua |
+| **Dice che cosa non si può fare** | un requisito che dipende da qualcosa che non c'è (dati, un servizio, un pacchetto) non viene inventato né "corretto" all'infinito: il piano finisce e risulta non verificato, con il motivo in testa |
 | **Distingue finito da verificato** | esegue i test del progetto prima e dopo: un test già rotto non conta contro il lavoro, uno rotto dal lavoro sì. Se niente dimostra che funziona, lo dice |
 | **Si può tornare indietro** | ogni piano sa com'erano i file e quale attività li ha cambiati; si ripristina un file, o tutto, senza perdere le modifiche fatte da te |
-| **Ricorda il progetto** | decisioni, insidie e soluzioni con il loro grado di certezza; solo tu o un test confermate una voce |
+| **Ricorda il progetto** | decisioni, insidie e soluzioni con il loro grado di certezza; solo tu o un test confermate una voce, e ogni agente riceve quelle che riguardano il suo compito |
 | **Non perde il lavoro** | attività, piani e processi sono salvati. Dopo un riavvio ciò che era in corso risulta interrotto, mai completato, e va verificato prima di riprendere |
 | **Mostra che cosa ha fatto** | linea del tempo, cronologia delle esecuzioni in parole semplici, dettagli tecnici a richiesta |
 | **Un modello per ruolo** | con più modelli caricati scegli chi pianifica, chi programma, chi cerca e chi revisiona; volendo, anche un modello di un altro computer o di un provider |
@@ -66,10 +69,47 @@ richiesta ─► il modello della chat ─► strumenti: file, terminale, web, c
 - **Se il server si ferma**, il piano resta lì con quello che era finito e quello che non lo era. Nella sua chat scegli *Verifica e riprendi* oppure *Abbandona*. Nessun comando viene rieseguito da solo.
 
 <p align="center">
-  <img alt="Un piano interrotto: un'attività completata, una interrotta, una non iniziata e la revisione non fatta" src="images/ganjalf/piano-interrotto.png" width="100%" />
+  <img alt="La pagina Lavori con tre piani interrotti da un riavvio, ognuno con Apri la chat, Era già fatta e Abbandona" src="images/ganjalf/lavori-interrotti.png" width="85%" />
+  <br />
+  <sub>Piani interrotti da un riavvio del server: nessuno risulta completato, e sei tu a decidere come continuare.</sub>
 </p>
 
+### In pratica
+
+Schermate dal PC su cui Ganjalf è stato provato, con lavori veri del modello locale.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img alt="Dettagli della prima revisione: rilievo critico su tariffe.py riga 15, con la prova ottenuta eseguendo il codice" src="images/ganjalf/revisione-respinta.png" width="100%" />
+      <sub><b>Il revisore trova l'errore.</b> Confronta il risultato con la specifica, esegue il codice e indica file, riga e prova: qui una formula che ignorava "ora o frazione".</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img alt="Il piano si ferma con una domanda sull'arrotondamento dell'IVA, con tre risposte proposte" src="images/ganjalf/domanda.png" width="100%" />
+      <sub><b>Il piano chiede invece di indovinare.</b> L'agente ha trovato nel codice una nota che lasciava al cliente la scelta dell'arrotondamento: il piano si è fermato con la domanda ed è ripartito con la risposta.</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img alt="Un piano con quattro moduli indipendenti eseguiti due alla volta e un quinto che parte dopo tutti" src="images/ganjalf/piano-parallelo.png" width="100%" />
+      <sub><b>Più agenti insieme.</b> Quattro moduli indipendenti, due alla volta come gli slot del modello, e il quinto solo quando gli altri sono finiti. Revisione superata senza rilievi.</sub>
+    </td>
+    <td width="50%" valign="top">
+      <img alt="La memoria del progetto: voci non verificate, confermate e una sostituita" src="images/ganjalf/memoria.png" width="100%" />
+      <sub><b>La memoria del progetto.</b> Le note degli agenti restano "non verificate" finché tu non le confermi; una voce sostituita non viene più detta a nessuno. La convenzione confermata è stata seguita dall'agente senza che il prompt la nominasse.</sub>
+    </td>
+  </tr>
+</table>
+
 Piani e sotto-agenti funzionano con i modelli GGUF in llama.cpp, e i piani chiedono almeno 32.768 token di contesto. Guida completa: [docs/GANJALF_AGENT_ENGINE.md](docs/GANJALF_AGENT_ENGINE.md).
+
+## 🧪 Provato con un modello vero
+
+Il 10 dicembre 2026 Ganjalf è stato messo alla prova su un PC normale (i7-12700K, 64 GB di RAM, RTX 4060 da 8 GB) con **Qwen4-35B-A3B** (GGUF Q4, 128k di contesto, 2 slot): 14 piani e diverse prove in chat, ognuno in un progetto separato, con il risultato controllato da un verificatore che il modello non vedeva.
+
+- **Ha funzionato:** revisioni che respingono il lavoro sbagliato e approvano quello giusto, correzioni dopo un rifiuto, domande all'utente con pausa e ripresa, dipendenze e agenti in parallelo, coda tra due piani contemporanei, test già rotti riconosciuti come tali, memoria confermata rispettata, file grandi, vuoti e con nomi particolari, processi in background. Nessun dato inventato quando qualcosa era impossibile.
+- **Ha trovato problemi, poi corretti:** cicli di revisione in più per regole troppo rigide, un piano dichiarato "verificato" senza il file richiesto, un controllo che scartava le attività di revisione, la memoria che non salvava la tua risposta come decisione. I dettagli sono nella [guida del motore](docs/GANJALF_AGENT_ENGINE.md).
+- **Resta da sapere:** quanto spesso un modello locale dichiara "fatto" un lavoro diverso da quello chiesto. La revisione serve proprio a questo: tienila attiva (`review: true`) per i lavori che contano.
 
 ## 🚀 Avvio e aggiornamento
 
