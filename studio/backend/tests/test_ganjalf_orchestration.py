@@ -323,3 +323,13 @@ def test_the_planner_hears_what_the_machine_can_do(monkeypatch):
     asked = answers(monkeypatch, {"tasks": [task("a")]})
     supervisor.make_plan("g", [dict(a) for a in agents.BUILT_IN_AGENTS], SERVER)
     assert "at most 1 agent at once and has 12 GB of memory free" in asked[0]
+
+
+def test_agents_on_a_model_count_as_busy_slots():
+    # Ganjalf QA WF-02-1: two agents worked on two slots and the page said "1 of 2 at work".
+    on = resources.AtWork("general-purpose", "u", model = "unsloth/Qwen4-35B-A3B-GGUF")
+    other = resources.AtWork("general-purpose", "u", model = "other/model")
+    with resources.present(on), resources.present(other):
+        assert resources._agents_on("unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL") == 1
+        assert resources._agents_on("unsloth/Qwen4-35B-A3B-GGUF") == 1
+    assert resources._agents_on("unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_XL") == 0

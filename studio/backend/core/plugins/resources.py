@@ -119,6 +119,12 @@ def _gpus() -> list[dict]:
     ]
 
 
+def _agents_on(model_id: str) -> int:
+    """Agents at work on the model ``model_id`` ("repo" or "repo:variant")."""
+    repo = str(model_id).split(":", 1)[0]
+    return sum(1 for me in agents_at_work() if me.model and str(me.model).split(":", 1)[0] == repo)
+
+
 def _models() -> list[dict]:
     """The loaded llama.cpp models with their slots: how many are busy and who waits."""
     from core.inference import llama_admission, model_slots
@@ -140,6 +146,11 @@ def _models() -> list[dict]:
             seen = llama_admission.peek_llama_admission_snapshot(llama.base_url)
             # No line yet means no request since the model was loaded.
             entry["busy"], entry["waiting"] = (seen.active, seen.queued) if seen else (0, 0)
+            # Ganjalf: sub-agents talk to llama-server past Studio's queue, so with two agents at work
+            # on two slots the page said "1 of 2 at work". At least the agents on this model are.
+            entry["busy"] = min(
+                max(entry["busy"] or 0, _agents_on(model["id"])), max(1, int(model["parallel"]))
+            )
         except Exception:  # noqa: BLE001 -- not known is said as such
             logger.debug("no reading of the model's queue", exc_info = True)
         try:
