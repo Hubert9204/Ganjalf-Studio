@@ -71,7 +71,9 @@ RESULT_RULE = (
     "End your report with one line: `RESULT: done` when the task is finished and checked, or "
     "`RESULT: incomplete - <what is missing and why>` when it is not. An honest incomplete is "
     "useful: it is tried again with what you found. Only when going on would be a guess about what the "
-    "user wants, or could do harm: `RESULT: question - <the question>`."
+    "user wants, or could do harm: `RESULT: question - <the question>`. That holds too when you did "
+    "everything else and one decision is left to the user: end with the question, not `done`; your "
+    "work is kept, the plan asks the user and goes on with the answer."
 )
 
 
