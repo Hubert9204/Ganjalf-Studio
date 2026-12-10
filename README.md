@@ -42,7 +42,7 @@ I modelli girano in locale con llama.cpp. Puoi anche collegare provider remoti, 
 | **Non perde il lavoro** | attività, piani e processi sono salvati. Dopo un riavvio ciò che era in corso risulta interrotto, mai completato, e va verificato prima di riprendere |
 | **Mostra che cosa ha fatto** | linea del tempo, cronologia delle esecuzioni in parole semplici, dettagli tecnici a richiesta |
 | **Un modello per ruolo** | con più modelli caricati scegli chi pianifica, chi programma, chi cerca e chi revisiona; volendo, anche un modello di un altro computer o di un provider |
-| **Vede le pagine che crea** | `check_page` le apre in un browser le usa (clic, campi, attese) e restituisce errori, testo e screenshot |
+| **Vede le pagine che crea** | `check_page` le apre in un browser, le usa (clic, campi, attese) e restituisce errori, testo e screenshot |
 | **Monta filmati e audio** | con FFmpeg, da un progetto con le sue versioni; il file esportato viene letto fino alla fine prima di dirlo pronto |
 | **Si usa da ogni dispositivo di casa** | stesse funzioni da PC, portatile, telefono e tablet, aggiornate in tempo reale; una vista semplice per la TV. I file di un progetto possono restare [su un altro tuo computer](docs/GANJALF_DEVICES.md) |
 | **Chiede il permesso** | regole per progetto, e conferma per `git push`, pubblicazioni e altre azioni che vedono altre persone |
