@@ -1620,14 +1620,20 @@ def _review(
             arguments: dict,
             record: AgentRecord,
             entry: dict = entry,
+            key: str = key,
         ) -> str:
-            reply = supervisor.run_one(
-                arguments,
-                session_id = supervisor.session_id,
-                cancel_event = supervisor.stop,
-                record = record,
-                **agent_kwargs,
-            )
+            # The Resources page shows the reviewer under its plan and review, like a task's agent.
+            token = resources.plan_task.set((supervisor.run_id, key))
+            try:
+                reply = supervisor.run_one(
+                    arguments,
+                    session_id = supervisor.session_id,
+                    cancel_event = supervisor.stop,
+                    record = record,
+                    **agent_kwargs,
+                )
+            finally:
+                resources.plan_task.reset(token)
             supervisor.records.append(record)
             entry["model"] = record.model
             return reply

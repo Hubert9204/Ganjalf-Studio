@@ -507,3 +507,19 @@ def test_a_request_that_was_not_answered_shows_nothing(output, passed):
     agents._record_call(record, "terminal", command, output, 0.1)
     (found,) = reviewer.verifications(record, [], None)
     assert found["kind"] == "api" and found["passed"] is passed
+
+
+def test_the_reviewer_at_work_is_shown_under_its_plan_and_review(project, monkeypatch):
+    """On a real run the Resources page showed the reviewer with no plan and no task."""
+    seen = []
+
+    class Watching(Team):
+        def __call__(self, arguments, **kwargs):
+            if arguments["agent"] == "reviewer":
+                seen.append(resources.plan_task.get())
+            return super().__call__(arguments, **kwargs)
+
+    start(monkeypatch, Watching(project, [GOOD], lambda n: raw("APPROVED")))
+    (run,) = db.list_runs()
+    assert seen == [(run["id"], "review-1")]
+    assert resources.plan_task.get() == (None, None)
