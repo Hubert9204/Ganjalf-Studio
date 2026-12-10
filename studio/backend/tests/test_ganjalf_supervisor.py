@@ -660,3 +660,25 @@ def test_a_plan_whose_model_is_unloaded_stops_as_interrupted_and_is_resumed(monk
     assert stored["status"] == "interrupted" and fake.keys() == ["a", "b"]
     fake.endings["b"] = "done"
     assert "3/3 tasks completed" in call({"resume": stored["id"]})
+
+
+def test_a_free_task_that_waits_for_another_writing_its_files_says_why_once():
+    """On a real run nothing said why one of two independent tasks waited with a slot free."""
+    writer = "general-purpose"
+    said = []
+    fake = FakeAgents(seconds = 0.15)
+    sup = Supervisor(
+        "the goal",
+        plan(
+            task("presta", agent = writer, files = ["cli.py", "tests/test_cli.py"]),
+            task("restituisci", agent = writer, files = ["cli.py"]),
+        ),
+        session_id = "s",
+        run_one = fake,
+        parallel = 2,
+        emit = said.append,
+    )
+    sup.run_tasks()
+    held = [line for line in said if "waits for" in line]
+    assert fake.most == 1
+    assert held == ["[plan] restituisci waits for presta: they write the same files (cli.py)\n"]

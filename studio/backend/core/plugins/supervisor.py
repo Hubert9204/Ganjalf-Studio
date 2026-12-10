@@ -529,6 +529,7 @@ class Supervisor:
         self.slots = max(self.parallel, model_slots())
         self.replan_note = ""
         self.held_back = ""
+        self.held_tasks: set[str] = set()
         self.attempts = max_attempts() if attempts is None else max(1, attempts)
         self.deadline = time.monotonic() + (max_seconds() if seconds is None else seconds)
         self.emit = emit or (lambda _text: None)
@@ -753,6 +754,37 @@ class Supervisor:
             for other in writers
         )
 
+    def _note_held(self, working: dict) -> None:
+        """Ganjalf: once, why a task free to start waits: it writes files a running task writes. On a
+        real run nothing said why one of two independent tasks waited with a slot free."""
+        running = list(working.values())
+        for node in self.nodes:
+            if (
+                node.key in self.held_tasks
+                or node.status != "pending"
+                or not all(self.by_key[key].status == "completed" for key in node.depends_on)
+                or self._fits(node, running)
+            ):
+                continue
+            others = [
+                other.key for other in running if not other.read_only and other.key != node.key
+            ]
+            shared = sorted(
+                {
+                    path
+                    for other in running
+                    if other.key in others
+                    for path in node.files
+                    if _overlap([path], other.files)
+                }
+            )
+            reason = f"{node.key} waits for {', '.join(others)}: they write the same files" + (
+                f" ({', '.join(shared[:6])})" if shared else ""
+            )
+            self.held_tasks.add(node.key)
+            self.emit(f"[plan] {reason}\n")
+            self.span.add("wait", node.key, status = "held", reason = reason)
+
     def _ready(self, node: Node, working: dict) -> bool:
         return (
             node.status == "pending"
@@ -874,6 +906,7 @@ class Supervisor:
                             )
                             future = pool.submit(contextvars.copy_context().run, self._work, node)
                             working[future] = node
+                self._note_held(working)
                 if not working:
                     break
                 ended, _ = concurrent.futures.wait(
