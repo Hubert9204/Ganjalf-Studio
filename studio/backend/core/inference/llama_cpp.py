@@ -2550,6 +2550,14 @@ _MAX_TOOL_CALLS_PER_TURN = 8
 # The first retry already runs with thinking off; more attempts rarely help.
 _MAX_LENGTH_CONTINUATIONS = 2
 _CONTINUE_AFTER_LENGTH_STATUS = "Continuing after a long thought..."
+# Ganjalf: a tool call cut off by the output limit is asked for again, this many times a turn.
+_MAX_CUT_TOOL_RETRIES = 1
+CUT_TOOL_CALL_STATUS = "The tool call was cut off by the output limit; asking for it again..."
+CUT_TOOL_CALL_RETRY = (
+    "Your last tool call was cut off by the output limit and did not run. Make it again now, "
+    "without thinking it over first, and shorter: put long text in a file first and refer to it, "
+    "or split the work into smaller calls."
+)
 _ANSWER_LOOP_STATUS = "The answer was repeating itself; continuing..."
 _CONTINUE_TRUNCATED_ANSWER_STATUS = "Continuing the answer..."
 _FINAL_ANSWER_TOOL_LIMIT_MESSAGE = (
@@ -41550,6 +41558,9 @@ class LlamaCppBackend:
         _answer_loop_nudges = 0
         # Turns cut off mid-thought: continue in a fresh turn with thinking off, the one setting that guarantees visible output; compaction cannot help.
         _length_continuations = 0
+        # Ganjalf: tool calls the output limit cut off, asked for again once with thinking off.
+        _cut_tool_retries = 0
+        _cut_tool_text = False
         _effective_enable_thinking = enable_thinking
         # An explicit effort wins over enable_thinking, so clear it too.
         _effective_reasoning_effort = reasoning_effort
@@ -43425,6 +43436,50 @@ class LlamaCppBackend:
                         return
 
                 # A cut turn runs no call, siblings included: a healed tail may be half a rewrite.
+                # Ganjalf: cut by the output limit, it is asked for again once, with thinking off
+                # (the thought had spent the allowance) and a note to make the call shorter. On a
+                # real run a long run_plan call was cut twice and the agent's work simply stopped.
+                _retry_cut = None
+                if _iter_finish_reason == "length" and _cut_tool_retries < _MAX_CUT_TOOL_RETRIES:
+                    _retry_cut = list(conversation)
+                    _retry_cut.append({"role": "user", "content": CUT_TOOL_CALL_RETRY})
+                    _off_kw_t = _with_template_extras(
+                        self._request_reasoning_kwargs(False, None, preserve_thinking),
+                        chat_template_kwargs,
+                    )
+                    if not _loop_continuation_fits(_retry_cut, safe_tools, _off_kw_t):
+                        _retry_cut = None
+                if _retry_cut is not None:
+                    _cut_tool_retries += 1
+                    logger.info("Tool call cut off by the output limit; asking for it again")
+                    # What the model said before the cut stays shown; the retry comes after it.
+                    _shown_t = _strip_tool_markup(cumulative_display, final = True, force = True)
+                    if _shown_t[len(_last_emitted) :]:
+                        yield {"type": "content", "text": _shown_t[len(_last_emitted) :]}
+                    _cut_tool_text = _cut_tool_text or bool(_shown_t)
+                    for _pid, _pname in provisional_started_tool_calls.items():
+                        if _pid not in resolved_provisional_tool_call_ids:
+                            resolved_provisional_tool_call_ids.add(_pid)
+                            yield {
+                                "type": "tool_end",
+                                "tool_name": _pname,
+                                "tool_call_id": _pid,
+                                "result": CUT_TOOL_CALL_STATUS,
+                                "provenance": provisional_tool_provenance(_pname),
+                            }
+                    conversation[:] = _retry_cut
+                    _effective_enable_thinking = False
+                    _effective_reasoning_effort = None
+                    _fu_t = _backfill_usage_from_timings(_iter_usage, _iter_timings) or {}
+                    _accumulated_completion_tokens += _fu_t.get("completion_tokens", 0)
+                    _it_t = _iter_timings or {}
+                    _accumulated_predicted_ms += _it_t.get("predicted_ms", 0)
+                    _accumulated_predicted_n += _it_t.get("predicted_n", 0)
+                    if _continuation_credits < _MAX_CONTINUATION_CREDITS:
+                        _continuation_credits += 1
+                    yield {"type": "status", "text": ""}
+                    yield {"type": "status", "text": CUT_TOOL_CALL_STATUS}
+                    continue
                 if _iter_finish_reason in ("length", "content_filter"):
                     for _pid, _pname in provisional_started_tool_calls.items():
                         if _pid not in resolved_provisional_tool_call_ids:
@@ -43438,7 +43493,9 @@ class LlamaCppBackend:
                             }
                     # Empty status resets the route cursor; send only text not already streamed.
                     display = _strip_tool_markup(cumulative_display, final = True, force = True)
-                    notice = display[len(_last_emitted) :] + ("\n\n" if display else "")
+                    notice = display[len(_last_emitted) :] + (
+                        "\n\n" if display or _cut_tool_text else ""
+                    )
                     yield {"type": "status", "text": ""}
                     yield {
                         "type": "content",

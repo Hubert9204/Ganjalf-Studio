@@ -12,6 +12,7 @@ import pytest
 
 from core.inference import tools
 from core.inference.safetensors_agentic import run_safetensors_tool_loop
+from core.inference.llama_cpp import CUT_TOOL_CALL_RETRY
 from core.inference.tool_loop_controller import TRUNCATED_TOOL_TURN_MESSAGE
 from .test_llama_cpp_tool_loop import (
     _backend_and_payloads,
@@ -54,15 +55,40 @@ def test_gguf_never_executes_calls_from_a_truncated_turn(monkeypatch, reason, sh
         sandbox_level = "low",
     )
     assert calls == []
+    starts = {event["tool_call_id"] for event in events if event["type"] == "tool_start"}
+    ends = {event["tool_call_id"] for event in events if event["type"] == "tool_end"}
+    assert starts <= ends
+    if reason == "length":
+        # Ganjalf: asked for again once, shorter and with thinking off; the cut call never runs.
+        assert len(payloads) == 2
+        assert payloads[1]["messages"][-1] == {"role": "user", "content": CUT_TOOL_CALL_RETRY}
+        text = [event["text"] for event in events if event["type"] == "content"][-1]
+        assert text == "Done."
+        return
     assert len(payloads) == 1
     assert events[-1]["finish_reason"] == reason
     text = [event["text"] for event in events if event["type"] == "content"][-1]
     assert "These tool calls were not run" in text
     if shape == "prefaced_xml":
         assert text == "\n\n" + TRUNCATED_TOOL_TURN_MESSAGE
-    starts = {event["tool_call_id"] for event in events if event["type"] == "tool_start"}
-    ends = {event["tool_call_id"] for event in events if event["type"] == "tool_end"}
-    assert starts <= ends
+
+
+def test_gguf_a_tool_call_cut_twice_ends_the_turn(monkeypatch):
+    cut = [_sse({"content": _PARTIAL}), _finish("length"), _done()]
+    backend, payloads = _backend_and_payloads(
+        monkeypatch, [cut, list(cut), [_sse({"content": "Done."}), _finish("stop"), _done()]]
+    )
+    calls = _record_tool_calls(monkeypatch, "must not run")
+    events = _run_tool_loop(
+        backend,
+        [{"role": "user", "content": "Update app.py"}],
+        [tools.TERMINAL_TOOL],
+        permission_mode = "off",
+        sandbox_level = "low",
+    )
+    assert calls == [] and len(payloads) == 2
+    text = [event["text"] for event in events if event["type"] == "content"][-1]
+    assert text.endswith(TRUNCATED_TOOL_TURN_MESSAGE)
 
 
 @pytest.mark.parametrize("heal", [True, False])
@@ -214,7 +240,9 @@ def test_truncated_notice_sse_does_not_repeat_streamed_text(
         else:
             stream += [_sse({"content": call[:split]}), _sse({"content": call[split:]})]
         stream += [_finish("length"), _done()]
-        backend, _ = _backend_and_payloads(monkeypatch, [stream])
+        # Cut again when asked for once more (Ganjalf), with no new words, so the notice ends it.
+        again = stream[1:] if prefix else list(stream)
+        backend, _ = _backend_and_payloads(monkeypatch, [stream, again])
         monkeypatch.setattr(tools, "execute_tool", execute)
         events = _run_tool_loop(
             backend,
@@ -347,7 +375,9 @@ def test_anthropic_truncated_notice_survives_without_a_provisional_card(
         + "\n",
         _done(),
     ]
-    backend, _ = _backend_and_payloads(monkeypatch, [frames])
+    # Cut again when asked for once more (Ganjalf), with no new words, so the notice ends it.
+    again = frames[1:] if prefix else list(frames)
+    backend, _ = _backend_and_payloads(monkeypatch, [frames, again])
     calls = _record_tool_calls(monkeypatch, "must not run")
     events = _run_tool_loop(
         backend,
@@ -390,7 +420,7 @@ def test_anthropic_truncated_notice_survives_without_a_provisional_card(
             )
             final = next(chunk for chunk in chunks if chunk["type"] == "message_delta")
             assert final["delta"]["stop_reason"] == "max_tokens"
-            assert final["usage"]["output_tokens"] == 9
+            assert final["usage"]["output_tokens"] == 18  # both attempts (Ganjalf asks once more)
             return visible
         response = await _anthropic_tool_non_streaming(
             request,
@@ -403,7 +433,7 @@ def test_anthropic_truncated_notice_survives_without_a_provisional_card(
         body = json.loads(response.body)
         assert body["stop_reason"] == "max_tokens"
         assert body["usage"]["input_tokens"] == 15
-        assert body["usage"]["output_tokens"] == 9
+        assert body["usage"]["output_tokens"] == 18
         return "".join(block["text"] for block in body["content"] if block["type"] == "text")
 
     expected = (
