@@ -1107,10 +1107,15 @@ def verification(supervisor: "Supervisor", verdict: Optional[dict], reviewing: b
         reasons.append("the project has no tests that could be run")
     if reviewing:
         name = verdict["verdict"] if verdict else None
-        reasons.append(f"review: {name or 'not done'}")
         if name in reviewer.TO_FIX:
             state = "failed"
-        elif name in (None, reviewer.UNVERIFIABLE):
+            # Ganjalf: first, since the first reason is what the plan says it failed for; it said
+            # "pytest: passed (219 tests)".
+            left = len(verdict.get("findings") or [])
+            reasons.insert(0, f"review: {name}" + (f" ({left} findings left)" if left else ""))
+            return {"state": state, "reasons": reasons}
+        reasons.append(f"review: {name or 'not done'}")
+        if name in (None, reviewer.UNVERIFIABLE):
             state = "unverified" if state == "verified" and name is None else state
         elif state == "unverified" and any(v["passed"] for v in verdict["verifications"]):
             state = "verified"

@@ -549,3 +549,28 @@ def test_a_plan_can_be_undone_without_losing_the_users_own_changes(project, monk
     assert (project / "c.py").read_text() == "c = 'mine'\n"
     forced = history.restore_plan(run["id"], walk, force = True)
     assert forced.restored == ["b.py"] and (project / "b.py").read_text() == "b = 1\n"
+
+
+def test_a_plan_the_review_keeps_refusing_says_so_first(project, monkeypatch):
+    """On a real run the plan's error read "pytest: passed (219 tests)": the passing tests came
+    before the review that refused the work."""
+    write(project, **SHOP)
+    finding = {
+        "severity": "medium",
+        "file": "shop.py",
+        "line": 1,
+        "explanation": "run.bat still disables the sandbox",
+        "evidence": "",
+        "suggestion": "",
+    }
+    team = Team(
+        project,
+        {"dev": lambda: edit("shop.py", "sum(x)", "sum(x) + 0")},
+        {"verdict": "CHANGES_REQUESTED", "findings": [finding]},
+    )
+    report, run = start(monkeypatch, team, [{"id": "dev"}], review = True)
+    reasons = run["checks"]["verification"]["reasons"]
+    assert run["status"] == "failed" and reasons[0].startswith("review: CHANGES_REQUESTED")
+    assert run["error"] == reasons[0] and "1 findings left" in reasons[0]
+    # What the tests said still follows.
+    assert reasons[1].startswith("failed before the work and still does")
