@@ -137,6 +137,8 @@ def test_tool_creates_with_files_given_as_a_json_string_and_reports_them(home):
         },
     )
     assert "Created Agent Skill 'web-game'" in result and "with 3 extra files" in result
+    # The full path: in the sandbox's terminal ~ is the project folder.
+    assert " at ~" not in result and f" at {home}" in result.replace(str(home.resolve()), str(home))
     again = tools.execute_tool(
         "create_skill",
         {

@@ -15574,7 +15574,9 @@ def _execute_tool_unhooked(
         carried = len(files) if isinstance(files, list) else 0
         return (
             f"{'Updated' if record.get('replaced') else 'Created'} Agent Skill '{record['name']}' "
-            f"at {record['path']}"
+            # Ganjalf: the full path; in the sandbox's terminal ~ is the project folder, and on a real
+            # run `bash ~/.agents/skills/...` found nothing there.
+            f"at {os.path.expanduser(record['path'])}"
             + (f" with {carried} extra file{'s' if carried != 1 else ''}" if carried else "")
             + (
                 " (the previous version is kept in .ganjalf-skill-history)"
