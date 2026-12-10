@@ -270,11 +270,20 @@ def parse_tasks(
     return ordered
 
 
+# Ganjalf: on a real run a task like "complete the milestone" ended at the rounds limit twice, then the
+# same with the replanned one, and the plan failed. An agent has agents.MAX_WORK_ROUNDS tool calls.
+TASK_SIZE = (
+    "Size each task for one agent in about 30 tool calls: one module or feature with its tests, not "
+    "a whole milestone."
+)
+
 _PLAN_PROMPT = (
     "Split the goal into the few tasks needed to reach it (2 to 6; one if it is simple) for "
     "sub-agents that work in the project folder. Each task must stand on its own: the agent sees "
     "only its text and the reports of the tasks it depends on. Say what to do, in which files, and "
-    "how to check it. Use depends_on only where a task needs another's result. Give surveys to a "
+    "how to check it. "
+    + TASK_SIZE
+    + " Use depends_on only where a task needs another's result. Give surveys to a "
     "read-only agent. Where tasks change different files, list them in files. Agents:\n{agents}\n\n"
     "Goal:\n{goal}"
 )
@@ -389,7 +398,9 @@ def make_plan(
 _REPLAN_PROMPT = (
     "A plan for this goal got stuck. Split only what is left to do into new tasks; what is done stays as "
     "it is and may be built on (depends_on its id). Take another way where the old one failed, and leave "
-    "out what the goal does not need. If it cannot be reached, answer with no tasks and the reason. "
+    "out what the goal does not need. A task that ran out of rounds was too big: split it. "
+    + TASK_SIZE
+    + " If it cannot be reached, answer with no tasks and the reason. "
     "Agents:\n{agents}\n\nGoal:\n{goal}\n\nDone:\n{done}\n\nCould not be done:\n{failed}\n\nNot "
     "started because of it:\n{waiting}"
 )
@@ -1756,7 +1767,8 @@ def tool_definition(agents: Optional[list[dict]] = None) -> Optional[dict]:
                     "tasks": {
                         "type": "array",
                         "description": (
-                            f"The parts, at most {MAX_TASKS}. Leave out to have the goal split for you."
+                            f"The parts, at most {MAX_TASKS}. {TASK_SIZE} Leave out to have the "
+                            "goal split for you."
                         ),
                         "items": {
                             "type": "object",
