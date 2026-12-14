@@ -10,8 +10,40 @@ release `bNNNNN-mix-<hash>` di `unslothai/llama.cpp`, e il launcher sceglie qual
 predefinito di `GANJALF_LLAMA_PIN` in `scripts/ganjalf-launch.sh`. Spiegazione completa in
 `studio/GANJALF_UPDATES.md`, sezione "La versione di llama.cpp".
 
-- **Ultima release esaminata:** `b13075-mix-55ce265` (9 dicembre 2026)
-- **Pin attuale:** `b12966-mix-e49c75f` (4 dicembre 2026)
+- **Ultima release esaminata:** `b13171-mix-fb9792b` (12-13 dicembre 2026)
+- **Pin attuale:** `b13171-mix-fb9792b` (dal 15 dicembre 2026; rollback: `GANJALF_LLAMA_RELEASE_TAG=b12966-mix-e49c75f`)
+
+### Controllo del 15 dicembre 2026
+
+**Decisione: pin aggiornato da `b12966-mix-e49c75f` a `b13171-mix-fb9792b`, su richiesta dell'utente.**
+
+Controllo fatto in chat con git anonimo (tag e commit): l'API GitHub e le pagine delle release
+di `unslothai/llama.cpp` e `ggml-org/llama.cpp` non sono raggiungibili dalle sessioni. Asset,
+manifest e issue **non sono stati verificati da qui**: il controllo dei binari spetta all'utente.
+
+- Tra i due tag: 205 commit upstream (b12966..b13171) e 115 patch Unsloth in più nel `pr-set`
+  (da 49 a 146). Nessuna patch del pin manca nella candidata: l'unica tolta è `model: qwen4`
+  (ggml-org #33626), ora parte di upstream. Le correzioni della regressione Windows CUDA 12
+  (b13042) sono incluse.
+- Utile per l'uso dell'utente:
+  - MoE con esperti in RAM: cache degli esperti cercata e riempita nel grafo (#33963), letture
+    direct I/O a pipeline (#33698), esperti pinned con la cache attiva (#33612), prefetch dei pesi
+    in RAM nelle patch Unsloth; tolta una patch che bloccava il sistema con poca RAM libera;
+  - MTP e speculativa: correzioni MTP di qwen4exp (#33778, #33702), riduzione del vocabolario
+    della bozza per l'MTP dei Qwen 3.5/3.6 (#29143), patch Unsloth che tiene la testa MTP su una
+    GPU quasi piena e drafter DFlash2 per Qwen4-35B-A3B;
+  - KV `q8_0`: flash attention sparsa in decodifica su CUDA (#33682);
+  - tool calling e template: correzioni jinja (#33880, #33820, #33884), parser qwen3-coder
+    (#33772, #33701), marcatore dei media nei template (#33933);
+  - slot e stabilità: prompt ripulito negli slot interrotti (#33777), stop durante il
+    caricamento (#33901), overflow nella detokenizzazione (#33802), fusione CUDA (#34163).
+- Rischi: 13 patch Unsloth dell'ultimo giro sono segnate come non ancora verificate (con
+  interruttore); il pinning degli esperti in RAM con Nemotron 120B su 64 GB va provato.
+  Se il download della release fallisse, l'installer tiene la build precedente.
+
+Verifica: `bash -n scripts/ganjalf-launch.sh` OK; `tests/test_ganjalf_*.py`,
+`test_kernel_install.py` e `test_mxc_runtime_integrity.py`: 852 passati, 5 saltati.
+Velocità e caricamento dei modelli da provare sul PC dell'utente.
 
 ### Controllo del 14 dicembre 2026
 

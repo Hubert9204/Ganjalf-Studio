@@ -38,13 +38,13 @@ Il fork non contiene codice di llama.cpp: l'installer (`studio/install_llama_pre
 
 Il launcher imposta `UNSLOTH_LLAMA_KEEP_PREBUILT=1`, quindi una reinstallazione non cambia il llama.cpp già presente. Da solo questo lo lascerebbe fermo per sempre: un modello con una nuova architettura o un nuovo pre-tokenizer non si caricherebbe (è successo con Qwen4: `unknown pre-tokenizer type: 'qwen4'`). Per questo il launcher **fissa anche la release da installare**:
 
-- il valore predefinito è in `scripts/ganjalf-launch.sh` (`GANJALF_LLAMA_RELEASE_TAG`); oggi è `b12966-mix-e49c75f`, cioè upstream b12966 con `model: qwen4` ([ggml-org/llama.cpp#33626](https://github.com/ggml-org/llama.cpp/pull/33626), arrivata upstream in b12969) già fusa, più le ottimizzazioni CUDA e MoE di Unsloth;
+- il valore predefinito è in `scripts/ganjalf-launch.sh` (`GANJALF_LLAMA_RELEASE_TAG`); oggi è `b13171-mix-fb9792b`, cioè upstream b13171 (che contiene già `model: qwen4`, [ggml-org/llama.cpp#33626](https://github.com/ggml-org/llama.cpp/pull/33626), arrivata upstream in b12969) più le ottimizzazioni CUDA e MoE di Unsloth;
 - il tag fa parte del marker di installazione: cambiandolo, al lancio successivo parte una sola reinstallazione, che sostituisce un llama.cpp con `release_tag` diverso e mantiene quello che coincide;
 - a ogni avvio il launcher stampa quale build è installata e avvisa se non coincide con il pin (per esempio se il download è fallito: in quel caso l'installer tiene la build precedente).
 
 | Variabile | Effetto |
 |---|---|
-| `GANJALF_LLAMA_RELEASE_TAG=<tag>` | usa quella release pubblicata, anche più vecchia (rollback: `b12827-mix-034de92`) |
+| `GANJALF_LLAMA_RELEASE_TAG=<tag>` | usa quella release pubblicata, anche più vecchia (rollback: `b12966-mix-e49c75f`) |
 | `GANJALF_LLAMA_RELEASE_TAG=` (vuota) | nessun pin: resta la build installata, come prima |
 | `UNSLOTH_LLAMA_RELEASE_TAG=<tag>` | se già impostata, ha la precedenza sul valore del launcher |
 

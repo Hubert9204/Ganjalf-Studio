@@ -55,10 +55,11 @@ export UNSLOTH_LLAMA_KEEP_PREBUILT="${UNSLOTH_LLAMA_KEEP_PREBUILT:-1}"
 # The llama.cpp build is pinned here, so keeping the installed one never freezes it on an old
 # release: a new model architecture is a deliberate bump of this tag. With a pin set, an install
 # of any other release is replaced once (the installer's keep rule compares the release tag) and
-# the one that matches is kept. b12966-mix-e49c75f is upstream b12966 with model: qwen4
-# (ggml-org/llama.cpp#33626, the pre-tokenizer Qwen4-35B-A3B needs) merged in, plus Unsloth's
-# CUDA and MoE work. Releases: https://github.com/unslothai/llama.cpp/releases
-GANJALF_LLAMA_PIN="${GANJALF_LLAMA_RELEASE_TAG-b12966-mix-e49c75f}"
+# the one that matches is kept. b13171-mix-fb9792b is upstream b13171, which carries model: qwen4
+# (ggml-org/llama.cpp#33626, the pre-tokenizer Qwen4-35B-A3B needs; upstream since b12969), plus
+# Unsloth's CUDA and MoE work. Rollback: GANJALF_LLAMA_RELEASE_TAG=b12966-mix-e49c75f.
+# Releases: https://github.com/unslothai/llama.cpp/releases
+GANJALF_LLAMA_PIN="${GANJALF_LLAMA_RELEASE_TAG-b13171-mix-fb9792b}"
 if [ -n "$GANJALF_LLAMA_PIN" ] && [ -z "${UNSLOTH_LLAMA_RELEASE_TAG:-}" ]; then
   export UNSLOTH_LLAMA_RELEASE_TAG="$GANJALF_LLAMA_PIN"
 fi
