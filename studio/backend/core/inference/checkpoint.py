@@ -33,6 +33,7 @@ from collections.abc import Callable
 from typing import Any, Optional
 
 from core.inference.context_window import (
+    _dropped_tool_results,
     _COMPACTION_HEADROOM_RATIO,
     clamp_compaction_headroom_ratio,
     estimate_message_tokens,
@@ -530,6 +531,7 @@ def fit_checkpoint_context(
 
     return projected, {
         "dropped_messages": dropped,
+        **_dropped_tool_results(messages, fitted),
         "prompt_tokens_before": initial_tokens,
         "prompt_tokens_after": current_tokens,
         "context_length": context_length,

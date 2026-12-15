@@ -34,8 +34,26 @@ def _key(sentence: str) -> str:
     return sentence.lower().rstrip(".!?:")
 
 
+# A loop that starts late hides in the share of a long text: Gemma 4 thought for 30,000 new
+# characters, then repeated one paragraph for 10,000 more, under the share of the whole (QA B-024).
+# The tail is checked on its own too.
+TAIL_CHARS = 8000
+
+
 def is_looping(reasoning: str) -> bool:
-    """Whether the thought repeats the same long sentences over and over."""
+    """Whether the thought, or its latest part, repeats the same long sentences over and over."""
+    text = reasoning or ""
+    if _repeats(text):
+        return True
+    if len(text) > TAIL_CHARS:
+        tail = text[-TAIL_CHARS:]
+        # Start on a sentence boundary so the first, cut sentence is not miscounted.
+        cut = _SPLIT.search(tail)
+        return _repeats(tail[cut.end() :] if cut else tail)
+    return False
+
+
+def _repeats(reasoning: str) -> bool:
     sentences = [s for s in _sentences(reasoning) if len(s) >= MIN_SENTENCE_CHARS]
     if len(sentences) < MIN_REPEATS * 2:
         return False

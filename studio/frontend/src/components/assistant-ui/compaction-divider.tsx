@@ -17,6 +17,8 @@ import {
   type ContextTruncation,
   compactionNoticeKind,
   promptWasShortened,
+  toolResultsDropped,
+  toolResultsDroppedText,
 } from "@/features/chat";
 import { cn } from "@/lib/utils";
 
@@ -68,12 +70,18 @@ export const CompactionDivider: FC<
   const recalled = truncation.recalled_chunks ?? 0;
   const before = truncation.prompt_tokens_before;
   const after = truncation.prompt_tokens_after;
+  const lostToolResults = toolResultsDropped(truncation);
 
-  return (
+  const divider = (
     <DividerRule
-      className={className}
-      label={COMPACTION_NOTICE_LABEL[kind]}
+      className={lostToolResults ? "" : className}
+      label={
+        lostToolResults
+          ? `${lostToolResults} tool result${lostToolResults === 1 ? "" : "s"} dropped`
+          : COMPACTION_NOTICE_LABEL[kind]
+      }
       kind={kind}
+      warning={lostToolResults > 0}
     >
       <div className="grid max-w-72 gap-1.5 text-xs">
         <p className="leading-snug">
@@ -91,6 +99,9 @@ export const CompactionDivider: FC<
         {recalled > 0 && (
           <DetailRow label="Passages recalled" value={recalled} />
         )}
+        {lostToolResults > 0 && (
+          <DetailRow label="Tool results dropped" value={lostToolResults} />
+        )}
         {before !== undefined && after !== undefined && (
           <DetailRow
             label="Prompt tokens"
@@ -99,6 +110,20 @@ export const CompactionDivider: FC<
         )}
       </div>
     </DividerRule>
+  );
+  if (!lostToolResults) return divider;
+  // Ganjalf (QA B-023): said in the thread, not only on hover; the fix is the user's setting.
+  return (
+    <div className={cn("grid gap-1.5", className)}>
+      {divider}
+      <p
+        role="note"
+        data-testid="tool-results-dropped-notice"
+        className="mx-auto w-full max-w-(--thread-content-max-width) text-center text-amber-700 text-xs dark:text-amber-400"
+      >
+        {toolResultsDroppedText(truncation)}
+      </p>
+    </div>
   );
 };
 
@@ -109,6 +134,7 @@ const DividerRule: FC<{
   kind?: CompactionNoticeKind;
   pending?: boolean;
   action?: ReactNode;
+  warning?: boolean;
 }> = ({
   children,
   className = "mb-6",
@@ -116,6 +142,7 @@ const DividerRule: FC<{
   kind,
   pending = false,
   action,
+  warning = false,
 }) => {
   const rule = pending
     ? "h-0 flex-1 border-border border-t border-dashed"
@@ -147,7 +174,10 @@ const DividerRule: FC<{
                 type="button"
                 data-slot="compaction-divider-label"
                 // Negative margins keep the rule put; relative stops the reply covering the target.
-                className="relative -mx-2 -my-2.5 inline-flex shrink-0 cursor-default items-center whitespace-nowrap rounded-full px-2 py-2.5 leading-none transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+                className={cn(
+                  "relative -mx-2 -my-2.5 inline-flex shrink-0 cursor-default items-center whitespace-nowrap rounded-full px-2 py-2.5 leading-none transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring",
+                  warning && "text-amber-700 dark:text-amber-400",
+                )}
               >
                 {label}
               </button>

@@ -781,6 +781,8 @@ export interface OpenAIChatChunk {
     // Counts only, never message text: this rides an SSE chunk to the client.
     archived_messages?: number;
     recalled_chunks?: number;
+    // Ganjalf (QA B-023): tool results among the dropped messages; any means the window is too small for the task.
+    dropped_tool_results?: number;
     // Only when `fits` is false: the irreducible floor, to tell history from the new message.
     irreducible_tokens?: number;
     latest_turn_tokens?: number;

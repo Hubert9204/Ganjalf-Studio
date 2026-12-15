@@ -8,7 +8,7 @@ export type ContextTruncation = NonNullable<
 >;
 
 function spreadSum(
-  key: "archived_messages" | "recalled_chunks",
+  key: "archived_messages" | "recalled_chunks" | "dropped_tool_results",
   a: number | undefined,
   b: number | undefined,
 ): Record<string, number> {
@@ -88,6 +88,25 @@ export const COMPACTION_NOTICE_TEXT: Record<CompactionNoticeKind, string> = {
   "dropped-after-failed-summary":
     "A summary of the older messages could not be written, so the oldest were dropped from the model's context instead.",
 };
+
+/** Ganjalf (QA B-023): the model lost tool results it fetched for this task, so its answer may rest on work it can no longer see. */
+export function toolResultsDropped(truncation: ContextTruncation | undefined): number {
+  const n = truncation?.dropped_tool_results;
+  return typeof n === "number" && Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+}
+
+export function toolResultsDroppedText(truncation: ContextTruncation): string {
+  const n = toolResultsDropped(truncation);
+  const window = truncation.context_length;
+  const size =
+    typeof window === "number" && window > 0
+      ? `${Math.round(window / 1024)}k-token context`
+      : "context";
+  return (
+    `${n} tool result${n === 1 ? " was" : "s were"} dropped to make room, so the model may answer from work it can no longer see. ` +
+    `The ${size} is too small for this task: raise Context Length in the model settings and retry.`
+  );
+}
 
 export type CompactionFailureReason = "cut_off" | "timed_out" | "empty" | "error";
 
@@ -211,6 +230,11 @@ export function mergeContextTruncation(
     // A turn can compact more than once per tool loop, so these accumulate.
     ...spreadSum("archived_messages", current.archived_messages, incoming.archived_messages),
     ...spreadSum("recalled_chunks", current.recalled_chunks, incoming.recalled_chunks),
+    ...spreadSum(
+      "dropped_tool_results",
+      current.dropped_tool_results,
+      incoming.dropped_tool_results,
+    ),
   };
 
   // boundary_messages is absolute: keep the latest fit's value, with boundary_anchor from the same fit.

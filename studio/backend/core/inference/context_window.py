@@ -1027,6 +1027,7 @@ def fit_rolling_context(
         return (fitted if rescued else messages), {
             "fits": False,
             "dropped_messages": dropped_total if rescued else 0,
+            **(_dropped_tool_results(messages, fitted) if rescued else {}),
             "prompt_tokens_before": initial_tokens,
             "prompt_tokens_after": current_tokens if rescued else initial_tokens,
             # FluxTransformerBlock / FluxSingleTransformerBlock: modulation goes via AdaLayerNormZero; this fuses the inline norm2 modulation and gated residual adds
@@ -1042,11 +1043,22 @@ def fit_rolling_context(
         return messages, None
     return fitted, {
         "dropped_messages": dropped_total,
+        **_dropped_tool_results(messages, fitted),
         "prompt_tokens_before": initial_tokens,
         "prompt_tokens_after": current_tokens,
         "context_length": context_length,
         "fits": True,
     }
+
+
+def _dropped_tool_results(before: list[dict], after: list[dict]) -> dict[str, int]:
+    """Ganjalf (QA B-023): how many tool results the cut took, so a window too small for tool work is visible."""
+
+    def count(messages: list[dict]) -> int:
+        return sum(1 for m in messages if isinstance(m, dict) and m.get("role") == "tool")
+
+    lost = max(0, count(before) - count(after))
+    return {"dropped_tool_results": lost} if lost else {}
 
 
 # withSandboxAttachmentPaths' note (sandbox-attachments.ts): only these attachments have a copy to point at.

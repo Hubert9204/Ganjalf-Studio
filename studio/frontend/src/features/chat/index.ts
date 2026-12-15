@@ -284,6 +284,8 @@ export {
   type ContextTruncation,
   compactionNoticeKind,
   promptWasShortened,
+  toolResultsDropped,
+  toolResultsDroppedText,
 } from "./utils/context-truncation";
 export { cloudCompactionTrigger } from "./utils/auto-compaction";
 export { SectionNameDialog } from "./components/section-name-dialog";

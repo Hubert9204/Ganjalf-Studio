@@ -42,6 +42,31 @@ def test_a_thought_that_moves_on_is_not():
     assert not thought_loops.is_looping(varied + " " + LOOP)
 
 
+# From the Gemma 4 26B-A4B answer of 14 December (QA B-024): 30,000 characters of real work, then
+# this block, word for word, until the answer was 40,650 characters long.
+GEMMA_LOOP = (
+    "Wait, I'll check if `r.raw(8)` in the current code might be correct if `fly_run/fly_walk` "
+    "are `i32`?\nIf they are `i32` (4 bytes), then 2 * 4 = 8 bytes.\n"
+    "And the remaining 4 shorts (8 bytes) would be `r.raw(8)`.\n"
+    "Total = 4 (run/walk/swim) + 2 (fly) + 4 (raw) = 4*4 + 2*4 + 8 = 32 bytes.\n"
+    "If the server writes 8 shorts (16 bytes), then the `i32` theory is wrong.\n"
+    "We read 4 (run/walk/swim) = 8 bytes.\nWe read 2 (fly) = 4 bytes.\nWe need 4 more bytes.\n"
+    "`r.raw(4)` is 4 bytes.\n\nYes.\n\nI'll apply the edit.\n\n"
+)
+
+
+def test_a_loop_after_a_long_honest_thought_is_caught():
+    long_work = " ".join(
+        f"Offset {i * 2} holds field {i} of the packet, read as u16 by line {140 + i} of the parser."
+        for i in range(400)
+    )
+    assert len(long_work) > 30_000
+    assert thought_loops.is_looping(long_work + "\n" + GEMMA_LOOP * 8)
+    # The same long work alone, or with the block once, is not a loop.
+    assert not thought_loops.is_looping(long_work)
+    assert not thought_loops.is_looping(long_work + "\n" + GEMMA_LOOP)
+
+
 def test_the_note_keeps_each_idea_once_and_the_message_asks_for_facts():
     note = thought_loops.loop_progress(LOOP * 6)
     assert note.count("going in circles") == 1
