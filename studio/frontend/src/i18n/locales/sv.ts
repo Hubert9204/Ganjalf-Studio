@@ -6726,6 +6726,7 @@ export const sv = {
       add: "Lägg till",
       confirm: "Det stämmer",
       retire: "Gäller inte längre",
+      conflict: "Kan motsäga en annan bekräftad post: ”{text}”. Markera den som inte längre gäller.",
       edit: "Ändra",
       kind: {
         project: "Om projektet",

@@ -25,7 +25,15 @@ const TONE: Record<FactState, string> = {
   superseded: "bg-muted text-muted-foreground",
 };
 
-function Fact({ fact, onChanged }: { fact: ProjectFact; onChanged: () => void }) {
+function Fact({
+  fact,
+  onChanged,
+  conflicts = [],
+}: {
+  fact: ProjectFact;
+  onChanged: () => void;
+  conflicts?: ProjectFact[];
+}) {
   const t = useT();
   const { busy, act } = useWorkAction(onChanged);
   const [draft, setDraft] = useState<string | null>(null);
@@ -62,6 +70,16 @@ function Fact({ fact, onChanged }: { fact: ProjectFact; onChanged: () => void })
           onChange={(event) => setDraft(event.target.value)}
         />
       )}
+      {conflicts.map((other) => (
+        <p
+          key={other.id}
+          role="note"
+          data-fact-conflict={other.id}
+          className="text-amber-700 text-ui-12 dark:text-amber-300"
+        >
+          {t("agentWork.memory.conflict", { text: other.text })}
+        </p>
+      ))}
       {details.length > 0 ? (
         <Disclosure label={t("agentWork.details")}>
           <dl className="space-y-1.5 text-ui-12">
@@ -174,7 +192,12 @@ function Facts({ projectId }: { projectId: string }) {
               {[...facts]
                 .sort((a, b) => Number(a.state === "superseded") - Number(b.state === "superseded"))
                 .map((fact) => (
-                  <Fact key={fact.id} fact={fact} onChanged={changed} />
+                  <Fact
+                    key={fact.id}
+                    fact={fact}
+                    onChanged={changed}
+                    conflicts={facts.filter((other) => fact.conflictsWith?.includes(other.id))}
+                  />
                 ))}
             </ul>
           )

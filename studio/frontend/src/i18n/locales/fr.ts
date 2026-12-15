@@ -6567,6 +6567,7 @@ export const fr = {
       add: "Ajouter",
       confirm: "C'est juste",
       retire: "Ce n'est plus vrai",
+      conflict: "Contredit peut-être une autre entrée confirmée : « {text} ». Marquez celle qui ne tient plus comme n'étant plus vraie.",
       edit: "Modifier",
       kind: {
         project: "Sur le projet",

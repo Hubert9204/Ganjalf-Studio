@@ -6556,6 +6556,7 @@ export const es = {
       add: "Añadir",
       confirm: "Es correcto",
       retire: "Ya no es cierto",
+      conflict: "Puede contradecir otra entrada confirmada: «{text}». Marca la que ya no vale como que ya no es cierta.",
       edit: "Cambiar",
       kind: {
         project: "Sobre el proyecto",

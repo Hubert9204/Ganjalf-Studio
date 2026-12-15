@@ -110,6 +110,11 @@ function PlanRow({ run, ago }: { run: AgentRunSummary; ago: (at: number) => stri
   );
 }
 
+/** Ganjalf (QA O-014): an interrupted plan belongs in the box too, not only in the list below it. */
+export function interruptedPlans(runs: AgentRunSummary[]): AgentRunSummary[] {
+  return runs.filter((run) => run.status === "interrupted");
+}
+
 function PlansView() {
   const t = useT();
   const ago = useAgo();
@@ -130,11 +135,30 @@ function PlansView() {
     >
       {({ runs, steps }) => (
         <div className="space-y-6">
-          {steps.length > 0 ? (
+          {steps.length + interruptedPlans(runs).length > 0 ? (
             <section className="space-y-2" aria-label={t("agentWork.interrupted.heading")}>
               <h2 className="px-4 text-ui-14 font-medium text-muted-foreground">
                 {t("agentWork.interrupted.heading")}
               </h2>
+              {interruptedPlans(runs).map((run) => (
+                <InterruptedPlan
+                  key={run.id}
+                  run={run}
+                  onChanged={changed}
+                  goToChat={
+                    run.threadId ? <ChatLink threadId={run.threadId} className={LINK_BUTTON} /> : null
+                  }
+                  extra={
+                    <Link
+                      to="/agent-work"
+                      search={{ plan: run.id }}
+                      className="px-2 text-ui-13 font-medium underline-offset-2 hover:underline"
+                    >
+                      {t("agentWork.details")}
+                    </Link>
+                  }
+                />
+              ))}
               {steps.map((task) => (
                 <InterruptedStep
                   key={task.id}

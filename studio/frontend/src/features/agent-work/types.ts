@@ -300,6 +300,8 @@ export interface ProjectFact {
   source: string;
   runIds: string[];
   updatedAt: number;
+  /** Other confirmed entries this one may contradict (QA O-008). */
+  conflictsWith?: string[];
 }
 
 export interface EvalSummary {

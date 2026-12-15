@@ -6912,6 +6912,7 @@ export const cs = {
       add: "Přidat",
       confirm: "Je to správně",
       retire: "Už neplatí",
+      conflict: "Možná odporuje jinému potvrzenému záznamu: „{text}“. Ten, který už neplatí, označte jako neplatný.",
       edit: "Změnit",
       kind: {
         project: "O projektu",

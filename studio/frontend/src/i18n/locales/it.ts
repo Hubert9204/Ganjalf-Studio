@@ -6550,6 +6550,7 @@ export const it = {
       add: "Aggiungi",
       confirm: "È giusto",
       retire: "Non è più vero",
+      conflict: "Potrebbe contraddire un'altra voce confermata: «{text}». Segna come non più vera quella che non vale più.",
       edit: "Modifica",
       kind: {
         project: "Sul progetto",

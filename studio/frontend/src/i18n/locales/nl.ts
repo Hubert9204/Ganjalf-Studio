@@ -6949,6 +6949,7 @@ export const nl = {
       add: "Toevoegen",
       confirm: "Het klopt",
       retire: "Niet meer waar",
+      conflict: "Spreekt misschien een andere bevestigde regel tegen: “{text}”. Markeer de regel die niet meer klopt als niet meer waar.",
       edit: "Wijzigen",
       kind: {
         project: "Over het project",

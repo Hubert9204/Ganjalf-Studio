@@ -6383,6 +6383,7 @@ export const zhCN = {
       add: "添加",
       confirm: "正确",
       retire: "已不再成立",
+      conflict: "可能与另一条已确认的条目矛盾：“{text}”。请将已不再成立的那条标记为已不再成立。",
       edit: "修改",
       kind: {
         project: "关于项目",

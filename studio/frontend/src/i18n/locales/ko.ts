@@ -6472,6 +6472,7 @@ export const ko = {
       add: "추가",
       confirm: "맞음",
       retire: "더 이상 맞지 않음",
+      conflict: "확인된 다른 항목과 모순될 수 있습니다: “{text}”. 더 이상 맞지 않는 항목을 표시하세요.",
       edit: "변경",
       kind: {
         project: "프로젝트 정보",

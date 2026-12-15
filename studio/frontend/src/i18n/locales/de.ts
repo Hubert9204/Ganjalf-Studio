@@ -6556,6 +6556,7 @@ export const de = {
       add: "Hinzufügen",
       confirm: "Stimmt",
       retire: "Gilt nicht mehr",
+      conflict: "Widerspricht vielleicht einem anderen bestätigten Eintrag: „{text}“. Markiere den, der nicht mehr gilt, als nicht mehr gültig.",
       edit: "Ändern",
       kind: {
         project: "Zum Projekt",

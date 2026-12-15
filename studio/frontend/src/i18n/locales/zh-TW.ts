@@ -6563,6 +6563,7 @@ export const zhTW = {
       add: "新增",
       confirm: "正確",
       retire: "已不再成立",
+      conflict: "可能與另一條已確認的條目矛盾：「{text}」。請將已不再成立的那條標記為已不再成立。",
       edit: "修改",
       kind: {
         project: "關於專案",

@@ -6512,6 +6512,7 @@ export const ptBR = {
       add: "Adicionar",
       confirm: "Está certo",
       retire: "Não é mais verdade",
+      conflict: "Pode contradizer outra entrada confirmada: “{text}”. Marque a que não vale mais como não sendo mais verdade.",
       edit: "Alterar",
       kind: {
         project: "Sobre o projeto",

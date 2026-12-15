@@ -288,7 +288,7 @@ def list_facts(
     current_subject: str = Depends(get_current_subject),
 ) -> dict:
     """What agents and the user have put down about a project, with how sure each entry is."""
-    return {"facts": facts_db.list_facts(project_id)}
+    return {"facts": facts_db.with_conflicts(facts_db.list_facts(project_id))}
 
 
 @router.post("/memory", status_code = 201)
@@ -297,7 +297,8 @@ def add_fact(body: NewFact, current_subject: str = Depends(get_current_subject))
     fact = facts_db.add_fact(body.projectId, body.kind, body.text, state = "confirmed", source = "user")
     if fact is None:
         raise HTTPException(status_code = 404, detail = "Project not found")
-    return fact
+    known = facts_db.list_facts(body.projectId)
+    return next(f for f in facts_db.with_conflicts(known) if f["id"] == fact["id"])
 
 
 @router.patch("/memory/{fact_id}")

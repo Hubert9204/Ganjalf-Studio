@@ -6890,6 +6890,7 @@ export const vi = {
       add: "Thêm",
       confirm: "Đúng",
       retire: "Không còn đúng",
+      conflict: "Có thể mâu thuẫn với một mục đã xác nhận khác: “{text}”. Hãy đánh dấu mục không còn đúng.",
       edit: "Sửa",
       kind: {
         project: "Về dự án",

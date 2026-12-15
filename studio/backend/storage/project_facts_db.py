@@ -84,6 +84,44 @@ def same(one: str, two: str) -> bool:
     return len(a & b) / len(a | b) >= SAME
 
 
+# Words that name no subject: two entries that share only these are about different things.
+_FILLER = frozenset(
+    "the and for with that this from not are was has have can use all any be is it to of on or as by an "
+    "if in at we our you your they them their should must always never only also each every one "
+    "il lo la le gli un una di da in con per che non del della dei nel sono sia va vanno devono deve "
+    "sempre mai solo ogni anche se si ci ne".split()
+)
+CONFLICT_SHARE = 0.5
+
+
+def may_conflict(one: dict, two: dict) -> bool:
+    """Ganjalf (QA O-008): two entries of the same kind about the same subject that do not say the same,
+    such as "docstrings in French" and "docstrings in English". Only a hint for the user to settle."""
+    if one["id"] == two["id"] or one["kind"] != two["kind"] or same(one["text"], two["text"]):
+        return False
+    a, b = words(one["text"]) - _FILLER, words(two["text"]) - _FILLER
+    shared = a & b
+    # A short entry ("docstrings in French") has one word for its subject; a longer one needs two.
+    enough = 1 if min(len(a), len(b)) <= 2 else 2
+    return len(shared) >= enough and len(shared) / max(1, min(len(a), len(b))) >= CONFLICT_SHARE
+
+
+def with_conflicts(facts: list[dict]) -> list[dict]:
+    """Each entry with ``conflictsWith``: the other confirmed entries it may contradict."""
+    sure = [fact for fact in facts if fact["state"] == "confirmed"]
+    return [
+        {
+            **fact,
+            "conflictsWith": [
+                other["id"]
+                for other in sure
+                if fact["state"] == "confirmed" and may_conflict(fact, other)
+            ],
+        }
+        for fact in facts
+    ]
+
+
 def from_row(row: sqlite3.Row) -> dict:
     return {
         "id": row["id"],

@@ -6545,6 +6545,7 @@ export const en = {
       add: "Add",
       confirm: "It is right",
       retire: "No longer true",
+      conflict: "May contradict another confirmed entry: “{text}”. Mark the one that no longer holds as no longer true.",
       edit: "Change",
       kind: {
         project: "About the project",

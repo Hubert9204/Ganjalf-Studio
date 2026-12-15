@@ -6892,6 +6892,7 @@ export const id = {
       add: "Tambah",
       confirm: "Benar",
       retire: "Tidak berlaku lagi",
+      conflict: "Mungkin bertentangan dengan entri lain yang sudah dikonfirmasi: “{text}”. Tandai yang sudah tidak berlaku sebagai tidak berlaku lagi.",
       edit: "Ubah",
       kind: {
         project: "Tentang proyek",

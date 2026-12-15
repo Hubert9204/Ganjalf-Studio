@@ -6943,6 +6943,7 @@ export const pl = {
       add: "Dodaj",
       confirm: "Zgadza się",
       retire: "Już nieaktualne",
+      conflict: "Może przeczyć innemu potwierdzonemu wpisowi: „{text}”. Oznacz ten, który już nie obowiązuje, jako nieaktualny.",
       edit: "Zmień",
       kind: {
         project: "O projekcie",

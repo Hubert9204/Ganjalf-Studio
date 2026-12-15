@@ -6434,6 +6434,7 @@ export const ja = {
       add: "追加",
       confirm: "正しい",
       retire: "もう正しくない",
+      conflict: "確認済みの別の項目と矛盾している可能性があります:「{text}」。もう当てはまらない方を「もう正しくない」にしてください。",
       edit: "変更",
       kind: {
         project: "プロジェクトについて",

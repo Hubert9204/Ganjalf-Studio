@@ -6887,6 +6887,7 @@ export const tr = {
       add: "Ekle",
       confirm: "Doğru",
       retire: "Artık doğru değil",
+      conflict: "Onaylanmış başka bir kayıtla çelişebilir: “{text}”. Artık geçerli olmayanı artık doğru değil olarak işaretleyin.",
       edit: "Değiştir",
       kind: {
         project: "Proje hakkında",
