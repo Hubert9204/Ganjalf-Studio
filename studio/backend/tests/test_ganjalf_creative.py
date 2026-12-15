@@ -296,6 +296,16 @@ def test_edit_file_refuses_originals_in_every_mode(project):
     )
 
 
+def test_agents_still_read_the_originals(project):
+    """Live QA, 15/12: the refusal sat in the path resolver that read_file shares; reading is fine."""
+    (project / "assets" / "source" / "notes.txt").write_text("the brief\n")
+    read = tools.execute_tool("read_file", {"path": "assets/source/notes.txt"}, session_id = "s")
+    assert "the brief" in read and "originals" not in read
+    os.symlink(project / "assets" / "source" / "notes.txt", project / "renders" / "link.txt")
+    through = tools.execute_tool("read_file", {"path": "renders/link.txt"}, session_id = "s")
+    assert "the brief" in through
+
+
 def test_edit_file_refuses_an_original_reached_through_a_link(project):
     os.symlink(project / "assets" / "source", project / "assets" / "generated" / "src")
     result = tools._edit_file(

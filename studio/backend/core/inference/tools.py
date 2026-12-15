@@ -13047,10 +13047,6 @@ def _edit_file_resolve(
             "which is the only place edit_file can write. Use a relative path "
             f"(for example '{os.path.basename(raw) or 'file.py'}')."
         )
-    # In every mode, Full access included: the user's originals in a creative project stay as they are.
-    refused = _creative_original_refusal(target)
-    if refused:
-        return None, refused
     return target, ""
 
 
@@ -13618,6 +13614,11 @@ def _edit_file_apply(
     )
     if error:
         return error
+    # In every mode, Full access included: the user's originals in a creative project stay as they are.
+    # Here and not in the resolver, which read_file, grep and glob share: reading them is fine.
+    refused = _creative_original_refusal(target)
+    if refused:
+        return refused
     # Again on the resolved path: `../../auth/...` only names it after the join.
     if _references_studio_credential(target) or _references_studio_credential(
         os.path.realpath(target)
