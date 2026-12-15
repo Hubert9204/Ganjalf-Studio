@@ -298,6 +298,7 @@ import {
   RUN_CHECKPOINT_INTERVAL_MS,
   type RunCheckpointScheduler,
   createRunCheckpointScheduler,
+  saveUntilStored,
 } from "./utils/run-checkpoint-scheduler";
 import { isLiveElsewhere, markLiveElsewhere } from "./utils/remote-live-stream";
 import { isAssistantLocalThreadId } from "./utils/thread-ids";
@@ -4442,9 +4443,28 @@ function ThreadBackendAutosave({
     [aui],
   );
 
+  // Ganjalf (QA O-021): a reply cut by a backend restart is saved once the backend is back.
+  const saveRunEnd = useCallback(
+    (threadId: string): Promise<boolean> =>
+      saveUntilStored(
+        () => {
+          const queued = saveChainRef.current
+            .catch(() => {})
+            .then(async () => {
+              await pendingFirstSavesRef.current.get(threadId);
+              await saveThread(threadId);
+            });
+          saveChainRef.current = queued.catch(() => {});
+          return queued;
+        },
+        { onGiveUp: reportAutosaveError },
+      ),
+    [reportAutosaveError, saveThread],
+  );
+
   useAuiEvent("thread.runEnd", ({ threadId }) => {
     checkpoints().stop(threadId);
-    queueSave(threadId);
+    void saveRunEnd(threadId);
     void nameUntitledFork(threadId);
   });
 

@@ -147,3 +147,37 @@ export function createRunCheckpointScheduler(
     },
   };
 }
+
+/** Ganjalf (QA O-021): waits between tries of a reply's last save, about two minutes in all. */
+export const RUN_END_SAVE_RETRY_DELAYS_MS = [2_000, 4_000, 8_000, 15_000, 30_000, 30_000, 30_000];
+
+/**
+ * A reply's last save, tried again until the server takes it. When the backend stops mid-reply the
+ * page still holds the whole text, but the save at the end of the run fails with the server down;
+ * without another try the chat kept only the checkpoint from a few seconds before. Each try saves
+ * the thread as it is then. Resolves true once a save succeeds, false after the last delay.
+ */
+export async function saveUntilStored(
+  save: () => Promise<void>,
+  options: {
+    delaysMs?: readonly number[];
+    sleep?: (ms: number) => Promise<void>;
+    onGiveUp?: (error: unknown) => void;
+  } = {},
+): Promise<boolean> {
+  const delays = options.delaysMs ?? RUN_END_SAVE_RETRY_DELAYS_MS;
+  const sleep =
+    options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  let lastError: unknown = null;
+  for (let attempt = 0; attempt <= delays.length; attempt += 1) {
+    try {
+      await save();
+      return true;
+    } catch (error) {
+      lastError = error;
+    }
+    if (attempt < delays.length) await sleep(delays[attempt]);
+  }
+  options.onGiveUp?.(lastError);
+  return false;
+}
