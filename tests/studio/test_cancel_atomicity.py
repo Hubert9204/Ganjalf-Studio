@@ -117,6 +117,8 @@ _WANTED = {
     "_slot_lock",
     "_cancel_by_keys",
     "_cancel_by_cancel_id_or_stash",
+    # Ganjalf: tags an explicit Stop on the events it sets (QA B-025).
+    "mark_stop_requested",
 }
 
 

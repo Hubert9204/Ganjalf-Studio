@@ -458,7 +458,9 @@ def test_trl_grpo_quantized_model_cast_contract(tag: str):
         f"{tag}: `if _is_quantized_model:` gone; unsloth/models/rl.py cannot "
         f"neutralize TRL's hardcoded QLoRA bf16 cast and it runs under Unsloth"
     )
-    rl_py = (Path(__file__).resolve().parents[2] / "unsloth" / "models" / "rl.py").read_text()
+    rl_py = (Path(__file__).resolve().parents[2] / "unsloth" / "models" / "rl.py").read_text(
+        encoding = "utf-8"
+    )
     for spelling in spellings:
         if spelling in src:
             assert f'"{spelling}"' in rl_py, f"{tag}: rl.py does not neutralize `{spelling}`"

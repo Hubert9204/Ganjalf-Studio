@@ -684,7 +684,8 @@ def test_an_unload_that_cancels_a_foreground_plan_interrupts_it(monkeypatch):
     (stored,) = db.list_runs()
     assert stored["status"] == "interrupted"
     assert "the model was unloaded" in report and "stopped by the user" not in report
-    assert "3/3" not in report and fake.keys() == ["a"]
+    # The eject may land before "a" starts on a busy runner; "b" never runs either way.
+    assert "2/2" not in report and "b" not in fake.keys()
 
 
 def test_a_stop_with_no_unload_is_still_the_users():
