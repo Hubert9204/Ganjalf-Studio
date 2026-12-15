@@ -1,0 +1,25 @@
+"""Creative Studio routes (routes/creative.py) in the account matrix.
+
+They are owner-only: any other account gets 403 before the project id is read, and the owner's
+creative projects are folders on the owner's machine. Their behaviour is covered by
+tests/test_ganjalf_creative.py (test_only_the_owner_in_the_app_changes_a_creative_project).
+"""
+
+FACTORIES: dict = {}
+
+_OWNER_ONLY = (
+    "owner-only: other accounts get 403 before the id is read; tests/test_ganjalf_creative.py"
+)
+
+SKIPPED: dict[str, str] = {
+    f"routes.creative:{method}:{path}": _OWNER_ONLY
+    for method, path in (
+        ("POST", "/projects/{project_id}"),
+        ("GET", "/projects/{project_id}"),
+        ("PATCH", "/projects/{project_id}"),
+        ("POST", "/projects/{project_id}/originals"),
+        ("POST", "/projects/{project_id}/originals/verify"),
+        ("GET", "/projects/{project_id}/changes"),
+        ("POST", "/projects/{project_id}/timeline/from-media"),
+    )
+}

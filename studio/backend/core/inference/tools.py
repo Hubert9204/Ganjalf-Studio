@@ -13047,7 +13047,21 @@ def _edit_file_resolve(
             "which is the only place edit_file can write. Use a relative path "
             f"(for example '{os.path.basename(raw) or 'file.py'}')."
         )
+    # In every mode, Full access included: the user's originals in a creative project stay as they are.
+    refused = _creative_original_refusal(target)
+    if refused:
+        return None, refused
     return target, ""
+
+
+def _creative_original_refusal(path: str) -> "str | None":
+    """The error for a write into a Creative Studio project's originals (core/creative/protect.py)."""
+    try:
+        from core.creative import protect
+        return protect.refusal(path)
+    except Exception:  # noqa: BLE001 - a fault here must not stop every edit
+        logger.warning("creative originals check failed for %s", path, exc_info = True)
+        return None
 
 
 def _edit_file_decode(data: bytes, path: str) -> "tuple[str, str, str, str]":
@@ -13103,6 +13117,9 @@ def _edit_file_write(
                 f"Error: '{os.path.basename(path)}' moved outside the working "
                 "directory while the edit was being prepared; nothing was written."
             )
+        refused = _creative_original_refusal(path)
+        if refused:
+            return refused
         if expect is not None:
             try:
                 with os.fdopen(
@@ -13303,6 +13320,9 @@ def _edit_file_create(
                     f"Error: '{name}' moved outside the working directory while the "
                     "edit was being prepared; nothing was written."
                 )
+            refused = _creative_original_refusal(target)
+            if refused:
+                return refused
             flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY
             # Never follow a symlink planted at the final component in the meantime.
             flags |= getattr(os, "O_NOFOLLOW", 0)
@@ -16058,10 +16078,10 @@ def execute_tool(name: str, arguments: dict, *args, **kwargs) -> str:
 
     span = agent_trace.current(kwargs.get("session_id"), kwargs.get("thread_id"))
     if span.trace_id is None:
-        return _execute_tool_on_device(name, arguments, *args, **kwargs)
+        return _execute_tool_in_creative(name, arguments, *args, **kwargs)
     started = time.monotonic()
     try:
-        result = _execute_tool_on_device(name, arguments, *args, **kwargs)
+        result = _execute_tool_in_creative(name, arguments, *args, **kwargs)
     except BaseException as exc:
         agent_trace.tool_call(
             span, name, arguments, f"Error: {type(exc).__name__}: {exc}", time.monotonic() - started
@@ -16069,6 +16089,23 @@ def execute_tool(name: str, arguments: dict, *args, **kwargs) -> str:
         raise
     agent_trace.tool_call(span, name, arguments, result, time.monotonic() - started)
     return result
+
+
+def _execute_tool_in_creative(name: str, arguments: dict, *args, **kwargs) -> str:
+    """In a Creative Studio project, a writing tool hears of the user's own edits since the last step and
+    may not replace a file they changed (core/creative/changes.py). Elsewhere the tool just runs."""
+    from core.creative import changes as creative_changes
+
+    def run() -> str:
+        return _execute_tool_on_device(name, arguments, *args, **kwargs)
+
+    if name not in creative_changes.WRITING_TOOLS:
+        return run()
+    try:
+        workdir = _get_workdir(kwargs.get("session_id"))
+    except Exception:  # noqa: BLE001 - the tool itself reports a workdir it cannot have
+        return run()
+    return creative_changes.around_tool(name, arguments, workdir, run)
 
 
 def _execute_tool_on_device(name: str, arguments: dict, *args, **kwargs) -> str:

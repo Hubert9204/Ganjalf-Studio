@@ -32,6 +32,7 @@ from .os_sandbox import (
     ToolLaunchPlan,
     WorkdirUnsafeError,
     cache_share_hazard,
+    creative_read_only_paths,
     directory_witness_matches,
     editable_source_roots,
     scan_workdir_for_host_channels,
@@ -1004,6 +1005,8 @@ def prepare(plan: ToolLaunchPlan) -> PreparedSandboxLaunch:
     # A runtime under /tmp has to be restored after the tmpfs replaces it.
     tmp_runtime_paths = tuple(path for path in runtime_paths if _within(path, "/tmp"))
     workdir_runtime_paths = _runtime_paths_under(workdir)
+    # A Creative Studio project's originals: read-only like the runtime, mounted after the writable workdir.
+    creative_paths = creative_read_only_paths(workdir)
 
     # --disable-userns writes /proc/sys/user/max_user_namespaces inside, which an empty /proc lacks:
     # there the seccomp filter refuses nested user namespaces instead, as on bwrap 0.6.1.
@@ -1090,9 +1093,9 @@ def prepare(plan: ToolLaunchPlan) -> PreparedSandboxLaunch:
         if inner != workdir:
             argv += ["--bind", workdir, workdir]
         # Protect both runtime spellings AFTER both writable binds.
-        for path in workdir_runtime_paths:
+        for path in (*workdir_runtime_paths, *creative_paths):
             argv += ["--ro-bind", path, path]
-            if inner != workdir:
+            if inner != workdir and _within(path, workdir):
                 argv += ["--ro-bind", path, inner + path[len(workdir) :]]
         argv += ["--chdir", inner]
         if model_cache:

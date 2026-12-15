@@ -1,0 +1,706 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Ganjalf Creative Studio M1 (core/creative, storage/creative_db.py, routes/creative.py): the project
+on disk, creative.json, the originals that no agent or app may change, the OTIO timeline, and the
+user's own edits that agents are told about and do not overwrite."""
+
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import stat
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+_BACKEND_ROOT = Path(__file__).resolve().parents[1]
+if str(_BACKEND_ROOT) not in sys.path:
+    sys.path.insert(0, str(_BACKEND_ROOT))
+
+from auth.authentication import authenticated_via_api_key, get_current_subject  # noqa: E402
+from core.creative import assets, changes, layout, otio, protect, schema  # noqa: E402
+from core.inference import os_sandbox, tools  # noqa: E402
+from core.inference.os_sandbox import ToolLaunchPlan, WorkdirUnsafeError  # noqa: E402
+from routes import creative as creative_routes  # noqa: E402
+from storage import creative_db, studio_db  # noqa: E402
+
+PROJECT = "creative-p1"
+
+
+def _project_row(project_id: str) -> None:
+    with studio_db.get_connection() as conn:
+        conn.execute(
+            "INSERT OR IGNORE INTO chat_projects (id, name, created_at, updated_at) VALUES (?, ?, 1, 1)",
+            (project_id, project_id),
+        )
+        conn.commit()
+
+
+def _unregister(project_id: str) -> None:
+    with studio_db.get_connection() as conn:
+        conn.execute("DELETE FROM creative_snapshots WHERE project_id = ?", (project_id,))
+        conn.execute("DELETE FROM creative_projects WHERE project_id = ?", (project_id,))
+        conn.commit()
+    protect.forget_cache()
+
+
+@pytest.fixture
+def project(tmp_path, monkeypatch):
+    """A registered creative project with one original, and the chat's workdir pointing at it."""
+    root = tmp_path / "promo"
+    root.mkdir()
+    _project_row(PROJECT)
+    layout.init(str(root), "Promo")
+    creative_db.register(PROJECT, os.path.realpath(root))
+    protect.forget_cache()
+    outside = tmp_path / "camera.mp4"
+    outside.write_bytes(b"original footage")
+    doc, sha, _ = layout.read(str(root))
+    assets.import_files(str(root), doc, [str(outside)])
+    layout.write(str(root), doc, expect = sha)
+    changes.record(PROJECT, str(root))
+    monkeypatch.setattr(tools, "_get_workdir", lambda session_id = None: str(root))
+    yield root
+    _unregister(PROJECT)
+
+
+def _original(root: Path) -> Path:
+    return root / "assets" / "source" / "camera.mp4"
+
+
+# --- creative.json ---------------------------------------------------------------------------------
+
+
+def test_a_new_document_is_valid_and_versioned():
+    doc = schema.new_document("Promo")
+    assert doc["schema"] == schema.SCHEMA and doc["version"] == schema.VERSION
+    assert schema.validate(doc) == []
+    assert [p["id"] for p in doc["phases"]] == list(schema.PHASES)
+
+
+def test_a_hand_made_start_is_migrated_and_its_unknown_fields_kept():
+    doc, changed = schema.migrate({"title": "Mine", "mood": "dark"})
+    assert changed and doc["version"] == schema.VERSION and doc["title"] == "Mine"
+    assert doc["extra"] == {"mood": "dark"}
+    assert schema.validate(doc) == []
+
+
+def test_a_newer_file_is_read_but_not_taken_for_this_version():
+    with pytest.raises(schema.SchemaError, match = "newer"):
+        schema.migrate({"schema": schema.SCHEMA, "version": schema.VERSION + 1})
+
+
+@pytest.mark.parametrize(
+    "asset, words",
+    [
+        (
+            {"id": "a", "path": "../secret.mp4", "origin": "generated", "kind": "video"},
+            "inside the project",
+        ),
+        (
+            {"id": "a", "path": "/etc/passwd", "origin": "generated", "kind": "other"},
+            "inside the project",
+        ),
+        (
+            {"id": "a", "path": "C:/x.mp4", "origin": "generated", "kind": "video"},
+            "inside the project",
+        ),
+        (
+            {
+                "id": "a",
+                "path": "renders/x.mp4",
+                "origin": "source",
+                "kind": "video",
+                "sha256": "0" * 64,
+            },
+            "under assets/source",
+        ),
+        (
+            {"id": "a", "path": "assets/source/x.mp4", "origin": "source", "kind": "video"},
+            "needs its sha256",
+        ),
+        (
+            {"id": "a b", "path": "renders/x.mp4", "origin": "render", "kind": "video"},
+            "letters, digits",
+        ),
+    ],
+)
+def test_wrong_assets_are_said_in_words(asset, words):
+    doc = schema.new_document("x")
+    doc["assets"] = [asset]
+    assert any(words in problem for problem in schema.validate(doc))
+
+
+def test_twice_the_same_id_and_unknown_fields_are_refused():
+    doc = schema.new_document("x")
+    doc["scenes"] = [{"id": "s1"}, {"id": "s1"}]
+    doc["mystery"] = 1
+    problems = " ".join(schema.validate(doc))
+    assert "used twice" in problems and "unknown fields" in problems
+
+
+def test_a_scene_naming_a_missing_asset_is_refused():
+    doc = schema.new_document("x")
+    doc["scenes"] = [{"id": "s1", "assets": ["nope"]}]
+    assert any("not in assets" in p for p in schema.validate(doc))
+
+
+# --- the folder ------------------------------------------------------------------------------------
+
+
+def test_init_makes_the_folders_and_never_overwrites(tmp_path):
+    (tmp_path / "timeline").mkdir()
+    (tmp_path / "timeline" / "mine.otio").write_text("mine")
+    doc, sha, made = layout.init(str(tmp_path), "Promo")
+    for folder in layout.FOLDERS:
+        assert (tmp_path / folder).is_dir()
+    assert "timeline/" not in made and schema.FILE in made
+    assert (tmp_path / "timeline" / "mine.otio").read_text() == "mine"
+    (tmp_path / schema.FILE).write_text(json.dumps({**doc, "title": "Edited by hand"}))
+    again, _, made_again = layout.init(str(tmp_path), "Other")
+    assert again["title"] == "Edited by hand" and made_again == []
+
+
+def test_a_write_over_a_file_changed_since_it_was_read_is_refused(tmp_path):
+    doc, sha, _ = layout.init(str(tmp_path), "Promo")
+    edited = {**doc, "title": "By hand"}
+    (tmp_path / schema.FILE).write_text(json.dumps(edited))
+    with pytest.raises(layout.ConflictError):
+        layout.write(str(tmp_path), {**doc, "title": "By an agent"}, expect = sha)
+    assert json.loads((tmp_path / schema.FILE).read_text())["title"] == "By hand"
+
+
+def test_a_folder_that_is_a_link_is_refused(tmp_path):
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    root = tmp_path / "p"
+    root.mkdir()
+    os.symlink(elsewhere, root / "timeline")
+    with pytest.raises(schema.SchemaError, match = "link"):
+        layout.init(str(root), "x")
+
+
+# --- originals -------------------------------------------------------------------------------------
+
+
+def test_an_import_is_a_copy_with_its_hash_and_no_write_permission(project, tmp_path):
+    original = _original(project)
+    st = original.stat()
+    assert original.read_bytes() == b"original footage"
+    assert st.st_ino != (tmp_path / "camera.mp4").stat().st_ino and st.st_nlink == 1
+    assert not st.st_mode & (stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH)
+    doc, _, _ = layout.read(str(project))
+    entry = doc["assets"][0]
+    assert entry["path"] == "assets/source/camera.mp4" and entry["origin"] == "source"
+    assert entry["sha256"] == assets.sha256_of(str(original))
+    assert schema.validate(doc) == []
+
+
+def test_importing_a_link_copies_what_it_points_to(project, tmp_path):
+    real = tmp_path / "real.wav"
+    real.write_bytes(b"sound")
+    link = tmp_path / "link.wav"
+    os.symlink(real, link)
+    doc, sha, _ = layout.read(str(project))
+    added = assets.import_files(str(project), doc, [str(link)])
+    copied = project / added[0]["path"]
+    assert not copied.is_symlink() and copied.read_bytes() == b"sound"
+
+
+def test_verify_finds_changed_missing_and_unknown_originals(project):
+    doc, _, _ = layout.read(str(project))
+    assert assets.verify(str(project), doc)["ok"] == ["assets/source/camera.mp4"]
+    original = _original(project)
+    os.chmod(original, 0o644)
+    stamp = original.stat()
+    original.write_bytes(b"ORIGINAL FOOTAGE")  # same size
+    os.utime(original, ns = (stamp.st_atime_ns, stamp.st_mtime_ns))  # and same time
+    assert assets.verify(str(project), doc, full = False)["ok"] == ["assets/source/camera.mp4"]
+    assert assets.verify(str(project), doc, full = True)["changed"] == ["assets/source/camera.mp4"]
+    (project / "assets" / "source" / "new.png").write_bytes(b"png")
+    original.unlink()
+    report = assets.verify(str(project), doc)
+    assert report["missing"] == ["assets/source/camera.mp4"]
+    assert report["unknown"] == ["assets/source/new.png"]
+
+
+# --- protection in this process -------------------------------------------------------------------
+
+
+def test_every_spelling_of_an_original_is_protected(project, tmp_path):
+    original = _original(project)
+    assert protect.refusal(str(original))
+    assert protect.refusal(str(project / "assets" / "source" / "new-file.mp4"))  # not there yet
+    assert protect.refusal(str(project / "renders" / ".." / "assets" / "source" / "camera.mp4"))
+    assert protect.refusal(str(project / "assets" / "source"))
+    os.symlink(project / "assets" / "source", tmp_path / "shortcut")
+    assert protect.refusal(str(tmp_path / "shortcut" / "camera.mp4"))
+    os.symlink(original, project / "renders" / "alias.mp4")
+    assert protect.refusal(str(project / "renders" / "alias.mp4"))
+    os.chmod(original, 0o644)
+    os.link(original, project / "assets" / "generated" / "hard.mp4")
+    assert protect.refusal(str(project / "assets" / "generated" / "hard.mp4"))
+    assert protect.refusal(str(project / "renders" / "cut.mp4")) is None
+    assert protect.refusal(str(project / "creative.json")) is None
+    assert protect.refusal(str(tmp_path / "camera.mp4")) is None
+
+
+def test_a_case_variant_is_protected_where_the_disk_folds_case(project):
+    variant = project / "Assets" / "Source" / "camera.mp4"
+    if not variant.exists():
+        pytest.skip("this file system tells case apart: the variant is another folder")
+    assert protect.refusal(str(variant))
+
+
+def test_deleting_creative_json_does_not_lift_the_protection(project):
+    (project / schema.FILE).unlink()
+    protect.forget_cache()
+    assert protect.refusal(str(_original(project)))
+
+
+def test_creative_json_alone_protects_when_the_database_does_not_know(project):
+    _unregister(PROJECT)
+    assert protect.refusal(str(_original(project)))
+
+
+def test_edit_file_refuses_originals_in_every_mode(project):
+    for disable_sandbox in (False, True):
+        result = tools._edit_file(
+            {
+                "path": "assets/source/camera.mp4",
+                "edits": [{"old_string": "original", "new_string": "changed"}],
+            },
+            session_id = "s",
+            disable_sandbox = disable_sandbox,
+        )
+        assert "one of the user's originals" in result
+        created = tools._edit_file(
+            {"path": "assets/source/new.txt", "edits": [{"old_string": "", "new_string": "x"}]},
+            session_id = "s",
+            disable_sandbox = disable_sandbox,
+        )
+        assert "one of the user's originals" in created
+    assert _original(project).read_bytes() == b"original footage"
+    assert not (project / "assets" / "source" / "new.txt").exists()
+    done = tools._edit_file(
+        {"path": "assets/generated/notes.txt", "edits": [{"old_string": "", "new_string": "fine"}]},
+        session_id = "s",
+    )
+    assert (
+        "Error" not in done
+        and (project / "assets" / "generated" / "notes.txt").read_text() == "fine"
+    )
+
+
+def test_edit_file_refuses_an_original_reached_through_a_link(project):
+    os.symlink(project / "assets" / "source", project / "assets" / "generated" / "src")
+    result = tools._edit_file(
+        {
+            "path": "assets/generated/src/camera.mp4",
+            "edits": [{"old_string": "original", "new_string": "changed"}],
+        },
+        session_id = "s",
+        disable_sandbox = True,
+    )
+    assert "one of the user's originals" in result
+    assert _original(project).read_bytes() == b"original footage"
+
+
+def test_edit_media_writes_neither_a_project_nor_an_export_into_the_originals(project, monkeypatch):
+    from core.media import tools as media_tools
+
+    monkeypatch.setattr(media_tools, "available", lambda: True)
+    raw = {"output": "assets/source/out.mp4", "clips": ["assets/source/camera.mp4"]}
+    result = media_tools.run("edit_media", {"project": raw}, session_id = "s", workdir = str(project))
+    assert "originals" in result and not (project / "media.json").exists()
+    result = media_tools.run(
+        "edit_media",
+        {"path": "assets/source/media.json", "project": {**raw, "output": "renders/o.mp4"}},
+        session_id = "s",
+        workdir = str(project),
+    )
+    assert "originals" in result and not (project / "assets" / "source" / "media.json").exists()
+
+
+# --- protection in the sandbox ---------------------------------------------------------------------
+
+
+def test_launches_tied_to_a_creative_project_always_get_the_os_sandbox(project, tmp_path):
+    for mode in ("full", "software", "auto"):
+        plan = ToolLaunchPlan(
+            argv = ("/bin/true",), workdir = str(project), env = {}, requested_mode = mode
+        )
+        assert os_sandbox._creative_needs_isolation(plan).requested_mode == "required"
+    inside = ToolLaunchPlan(
+        argv = ("/bin/true",), workdir = str(project / "renders"), env = {}, requested_mode = "full"
+    )
+    assert os_sandbox._creative_needs_isolation(inside).requested_mode == "required"
+    elsewhere = tmp_path / "other"
+    elsewhere.mkdir()
+    plain = ToolLaunchPlan(
+        argv = ("/bin/true",), workdir = str(elsewhere), env = {}, requested_mode = "full"
+    )
+    assert os_sandbox._creative_needs_isolation(plain).requested_mode == "full"
+
+
+def test_the_sandbox_mounts_the_originals_read_only(project):
+    assert os_sandbox.creative_read_only_paths(str(project)) == (
+        os.path.realpath(project / "assets" / "source"),
+    )
+    assert os_sandbox.creative_read_only_paths(str(project / "renders")) == ()
+
+
+@pytest.mark.parametrize(
+    "layout_fault", ["link_inside", "hard_link", "source_is_link", "assets_is_link", "fifo"]
+)
+def test_originals_that_a_read_only_mount_would_not_keep_refuse_the_launch(
+    project, tmp_path, layout_fault
+):
+    source = project / "assets" / "source"
+    if layout_fault == "link_inside":
+        os.symlink(project / "renders", source / "out")
+    elif layout_fault == "hard_link":
+        os.link(_original(project), tmp_path / "other-name.mp4")
+    elif layout_fault == "fifo":
+        if not hasattr(os, "mkfifo"):
+            pytest.skip("no named pipes here")
+        os.mkfifo(source / "pipe")
+    else:
+        target = source if layout_fault == "source_is_link" else project / "assets"
+        moved = tmp_path / "moved"
+        shutil.move(str(target), str(moved))
+        os.symlink(moved, target)
+    with pytest.raises(WorkdirUnsafeError):
+        os_sandbox.creative_read_only_paths(str(project))
+
+
+def _sandboxed(project: Path, script: str):
+    from core.inference import sandbox_linux
+    prepared = sandbox_linux.prepare(
+        ToolLaunchPlan(
+            argv = ("/bin/sh", "-c", script),
+            workdir = str(project),
+            env = {"PATH": "/usr/bin:/bin"},
+            requested_mode = "required",
+        )
+    )
+    try:
+        return subprocess.run(
+            prepared.argv,
+            pass_fds = prepared.pass_fds,
+            capture_output = True,
+            text = True,
+            timeout = 60,
+            cwd = prepared.workdir,
+            env = prepared.env,
+        )
+    finally:
+        prepared.cleanup()
+
+
+def _bwrap_works() -> bool:
+    if sys.platform != "linux" or shutil.which("bwrap") is None:
+        return False
+    try:
+        return (
+            subprocess.run(
+                ["bwrap", "--ro-bind", "/", "/", "--unshare-user", "true"],
+                capture_output = True,
+                timeout = 20,
+            ).returncode
+            == 0
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+@pytest.mark.skipif(not _bwrap_works(), reason = "bubblewrap cannot run here")
+def test_in_the_real_sandbox_nothing_reaches_the_originals(project):
+    attempts = [
+        "echo x > assets/source/camera.mp4",
+        "echo x >> assets/source/camera.mp4",
+        "echo x > assets/source/new.txt",
+        "rm -f assets/source/camera.mp4",
+        "mv assets/source/camera.mp4 renders/",
+        "chmod u+w assets/source/camera.mp4",
+        "ln assets/source/camera.mp4 renders/hard.mp4 && echo x > renders/hard.mp4",
+        "cd renders && echo x > ../assets/source/camera.mp4",
+        "touch assets/source/camera.mp4",
+        "rm -rf assets/source",
+    ]
+    for attempt in attempts:
+        _sandboxed(project, attempt)
+        assert _original(project).read_bytes() == b"original footage", attempt
+        assert sorted(os.listdir(project / "assets" / "source")) == ["camera.mp4"], attempt
+    allowed = _sandboxed(project, "echo made > renders/cut.txt && cat assets/source/camera.mp4")
+    assert allowed.returncode == 0, allowed.stderr
+    assert "original footage" in allowed.stdout
+    assert (project / "renders" / "cut.txt").read_text() == "made\n"
+    doc, _, _ = layout.read(str(project))
+    assert assets.verify(str(project), doc)["ok"] == ["assets/source/camera.mp4"]
+
+
+@pytest.mark.skipif(not _bwrap_works(), reason = "bubblewrap cannot run here")
+def test_control_the_same_write_lands_in_a_folder_that_is_not_creative(tmp_path):
+    plain = tmp_path / "plain"
+    (plain / "assets" / "source").mkdir(parents = True)
+    (plain / "assets" / "source" / "camera.mp4").write_bytes(b"original footage")
+    done = _sandboxed(plain, "echo x > assets/source/camera.mp4")
+    assert done.returncode == 0, done.stderr
+    assert (plain / "assets" / "source" / "camera.mp4").read_text() == "x\n"
+
+
+# --- OTIO ----------------------------------------------------------------------------------------
+
+
+MEDIA = {
+    "output": "renders/promo.mp4",
+    "size": "1280x720",
+    "fps": 30,
+    "fade": 0.5,
+    "clips": [
+        {"file": "assets/source/a.mp4", "start": 1, "end": 4, "text": "Ganjalf"},
+        {"file": "assets/source/logo.png"},
+        {"file": "assets/source/b.mp4", "start": 0, "volume": 0.5},
+    ],
+    "audio": [{"file": "assets/source/music.mp3", "at": 2, "start": 0, "end": 6, "volume": 0.8}],
+}
+DURATIONS = {
+    "assets/source/a.mp4": 10.0,
+    "assets/source/b.mp4": 4.0,
+    "assets/source/music.mp3": 30.0,
+}
+
+
+def _cut(raw: dict, durations: dict) -> list:
+    """What a media.json shows and plays: each clip's file, its place and length, its title and volume."""
+    from core.media import project as media
+
+    project = media.parse(raw)
+    facts = {
+        f: {"seconds": durations.get(f), "audio": True, "video": True}
+        for f in media.sources(project)
+    }
+    out, at = [], 0.0
+    for clip, length in zip(project.clips, media.lengths(project, facts)):
+        out.append(
+            (
+                clip.file,
+                round(clip.start, 3),
+                round(at, 3),
+                round(length, 3),
+                clip.text,
+                clip.volume,
+            )
+        )
+        at += length
+    out += [(a.file, a.start, a.at, a.end, a.volume) for a in project.audio]
+    return out + [(project.output, project.width, project.height, project.fps, project.fade)]
+
+
+def test_media_json_and_its_otio_timeline_are_the_same_cut(tmp_path):
+    built = otio.from_media(MEDIA, DURATIONS)
+    assert [t["name"] for t in built["tracks"]["children"]] == ["V1", "A1", "A2"]
+    back = otio.to_media(built)
+    assert _cut(back, DURATIONS) == _cut(MEDIA, DURATIONS)
+    path = tmp_path / "main.otio"
+    otio.write(str(path), built)
+    assert otio.read(str(path)) == built
+
+
+def test_a_sound_only_project_round_trips_too():
+    raw = {
+        "output": "renders/mix.wav",
+        "clips": [{"file": "assets/source/v.wav", "start": 0, "end": 3}],
+        "audio": [{"file": "assets/source/m.mp3", "at": 1, "end": 2}],
+    }
+    back = otio.to_media(otio.from_media(raw, {}))  # every clip gives its end: no probe needed
+    lengths = {"assets/source/v.wav": 3.0, "assets/source/m.mp3": 2.0}
+    assert _cut(back, lengths) == _cut(raw, lengths)
+
+
+def test_a_clip_without_end_or_known_length_is_refused():
+    from core.media import project as media
+    with pytest.raises(media.ProjectError, match = "no known length"):
+        otio.from_media({"output": "renders/o.mp4", "clips": ["assets/source/a.mp4"]}, {})
+
+
+def test_what_is_not_a_timeline_is_refused():
+    for bad in (
+        {},
+        {"OTIO_SCHEMA": "Timeline.1"},
+        {"OTIO_SCHEMA": "Timeline.1", "tracks": {"OTIO_SCHEMA": "Stack.1", "children": [{"x": 1}]}},
+    ):
+        with pytest.raises(otio.OtioError):
+            otio.check(bad)
+
+
+def test_a_timeline_written_by_another_editor_keeps_what_it_does_not_know(tmp_path):
+    built = otio.from_media(MEDIA, DURATIONS)
+    built["metadata"]["filmcraft"] = {"label": "Forest"}
+    built["tracks"]["children"][0]["children"][0]["effects"] = [
+        {"OTIO_SCHEMA": "Effect.1", "name": "blur"}
+    ]
+    path = tmp_path / "t.otio"
+    otio.write(str(path), built)
+    assert otio.read(str(path)) == built
+
+
+# --- the user's own edits --------------------------------------------------------------------------
+
+
+def test_the_users_edit_is_told_and_not_overwritten(project):
+    media_json = project / "media.json"
+    media_json.write_text(
+        json.dumps({"output": "renders/a.mp4", "clips": ["assets/source/camera.mp4"]})
+    )
+    calls = []
+
+    def tool():
+        calls.append(1)
+        return "done"
+
+    first = changes.around_tool("terminal", {"command": "true"}, str(project), tool)
+    assert first.startswith("Note:") and "added media.json" in first and first.endswith("done")
+    assert changes.around_tool("terminal", {"command": "true"}, str(project), tool) == "done"
+    media_json.write_text(
+        json.dumps({"output": "renders/b.mp4", "clips": ["assets/source/camera.mp4"]})
+    )
+    whole = {"action": "render", "project": {"output": "renders/agent.mp4", "clips": []}}
+    refused = changes.around_tool("edit_media", whole, str(project), tool)
+    assert refused.startswith("Error: not changed. media.json was edited") and len(calls) == 2
+    assert json.loads(media_json.read_text())["output"] == "renders/b.mp4"
+    assert (
+        changes.around_tool("edit_media", whole, str(project), tool) == "done"
+    )  # told: its choice now
+
+
+def test_reading_tools_and_other_projects_are_left_alone(project, tmp_path):
+    (project / "media.json").write_text("{}")
+    assert changes.around_tool("read_file", {}, str(project), lambda: "r") == "r"
+    other = tmp_path / "plain"
+    other.mkdir()
+    assert changes.around_tool("terminal", {}, str(other), lambda: "t") == "t"
+
+
+def test_a_tool_inside_a_tool_is_one_step(project):
+    (project / "timeline" / "main.otio").write_text("{}")
+
+    def outer():
+        return changes.around_tool("terminal", {}, str(project), lambda: "inner")
+
+    result = changes.around_tool("edit_media", {"action": "versions"}, str(project), outer)
+    assert result.count("Note:") == 1 and result.endswith("inner")
+
+
+def test_tools_in_a_creative_project_go_through_the_bookkeeping(project):
+    (project / schema.FILE).write_text(
+        (project / schema.FILE).read_text().replace('"Promo"', '"Hand"')
+    )
+    result = tools.execute_tool(
+        "edit_file",
+        {"path": "assets/generated/a.txt", "edits": [{"old_string": "", "new_string": "x"}]},
+        session_id = "s",
+    )
+    assert "Note:" in result and "changed creative.json" in result
+
+
+# --- over HTTP -------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    folder = tmp_path / "http-project"
+    folder.mkdir()
+    _project_row("creative-http")
+    monkeypatch.setattr(creative_routes, "_workdir", lambda project_id: os.path.realpath(folder))
+    app = FastAPI()
+    app.include_router(creative_routes.router, prefix = "/api/creative")
+    app.dependency_overrides[get_current_subject] = lambda: "unsloth"
+    app.dependency_overrides[authenticated_via_api_key] = lambda: False
+    yield TestClient(app), folder, app
+    _unregister("creative-http")
+
+
+def test_the_whole_project_over_http(client, tmp_path):
+    http, folder, _app = client
+    assert http.get("/api/creative/projects/creative-http").status_code == 404
+    made = http.post("/api/creative/projects/creative-http", json = {"title": "Spot"}).json()
+    assert made["document"]["title"] == "Spot" and made["problems"] == []
+    assert (folder / "assets" / "source").is_dir() and schema.FILE in made["made"]
+    sha = made["sha256"]
+    clip = tmp_path / "clip.mp4"
+    clip.write_bytes(b"clip")
+    added = http.post(
+        "/api/creative/projects/creative-http/originals", json = {"expect": sha, "paths": [str(clip)]}
+    ).json()
+    assert added["added"][0]["path"] == "assets/source/clip.mp4"
+    assert added["originals"]["ok"] == ["assets/source/clip.mp4"]
+    sha = added["sha256"]
+    stale = http.patch(
+        "/api/creative/projects/creative-http",
+        json = {"expect": "0" * 64, "changes": {"brief": {"goal": "x"}}},
+    )
+    assert stale.status_code == 409
+    wrong = http.patch(
+        "/api/creative/projects/creative-http",
+        json = {"expect": sha, "changes": {"scenes": [{"id": "s1", "assets": ["nope"]}]}},
+    )
+    assert wrong.status_code == 422
+    assert (
+        http.patch(
+            "/api/creative/projects/creative-http", json = {"expect": sha, "changes": {"assets": []}}
+        ).status_code
+        == 422
+    )
+    brief = {
+        "goal": "Launch",
+        "audience": "Makers",
+        "duration_seconds": 20,
+        "formats": ["16:9"],
+        "notes": "",
+    }
+    ok = http.patch(
+        "/api/creative/projects/creative-http", json = {"expect": sha, "changes": {"brief": brief}}
+    )
+    assert ok.status_code == 200 and ok.json()["document"]["brief"]["goal"] == "Launch"
+    assert ok.json()["changes"] == {"changed": [], "added": [], "removed": []}
+    (folder / "media.json").write_text(
+        json.dumps(
+            {"output": "renders/spot.mp4", "clips": [{"file": "assets/source/clip.mp4", "end": 2}]}
+        )
+    )
+    assert http.get("/api/creative/projects/creative-http/changes").json()["added"] == [
+        "media.json"
+    ]
+    built = http.post("/api/creative/projects/creative-http/timeline/from-media", json = {})
+    assert built.status_code == 200 and built.json()["tracks"] == ["V1", "A1"]
+    assert otio.read(str(folder / "timeline" / "main.otio"))["OTIO_SCHEMA"] == "Timeline.1"
+    again = http.post("/api/creative/projects/creative-http/timeline/from-media", json = {})
+    assert again.status_code == 409
+    into_originals = http.post(
+        "/api/creative/projects/creative-http/timeline/from-media",
+        json = {"otio": "assets/source/t.otio"},
+    )
+    assert into_originals.status_code == 422
+    out = http.post(
+        "/api/creative/projects/creative-http/timeline/from-media", json = {"otio": "../t.otio"}
+    )
+    assert out.status_code == 422
+    assert http.post("/api/creative/projects/creative-http/originals/verify", json = {}).json()[
+        "ok"
+    ] == ["assets/source/clip.mp4"]
+
+
+def test_only_the_owner_in_the_app_changes_a_creative_project(client, monkeypatch):
+    http, _folder, app = client
+    app.dependency_overrides[authenticated_via_api_key] = lambda: True
+    assert http.post("/api/creative/projects/creative-http", json = {}).status_code == 403
+    app.dependency_overrides[authenticated_via_api_key] = lambda: False
+    monkeypatch.setattr(creative_routes, "is_owner_context", lambda: False)
+    assert http.post("/api/creative/projects/creative-http", json = {}).status_code == 403
+    assert http.get("/api/creative/projects/creative-http").status_code == 403

@@ -1447,8 +1447,41 @@ def _software_launch(plan: ToolLaunchPlan, record: ToolExecutionRecord) -> Prepa
     )
 
 
+def creative_read_only_paths(workdir: str) -> tuple[str, ...]:
+    """The originals folders (core/creative/protect.py) a sandbox in ``workdir`` mounts read-only, after
+    the writable workdir. Refuses, as an unsafe workdir, originals laid out so read-only would not hold."""
+    from core.creative import protect
+    try:
+        return protect.sandbox_read_only_paths(workdir)
+    except protect.SourceUnsafeError as exc:
+        raise WorkdirUnsafeError(str(exc)) from exc
+
+
+def _creative_needs_isolation(plan: ToolLaunchPlan) -> ToolLaunchPlan:
+    """In, above or below a Creative Studio project, a launch always runs in the OS sandbox: only there
+    are the user's originals mounted read-only. Full access, software safeguards and auto's fallback to
+    them would leave them writable."""
+    if plan.requested_mode == "required":
+        return plan
+    try:
+        from core.creative import protect
+        related = protect.related_to_creative(plan.workdir)
+    except Exception:  # noqa: BLE001 - never decide a launch on a fault here
+        logger.warning("creative check failed for %s", plan.workdir, exc_info = True)
+        return plan
+    if not related:
+        return plan
+    logger.info(
+        "creative project: %s launch runs in the OS sandbox (asked: %s)",
+        plan.execution_kind,
+        plan.requested_mode,
+    )
+    return replace(plan, requested_mode = "required")
+
+
 def prepare_tool_launch(plan: ToolLaunchPlan) -> PreparedSandboxLaunch:
     """Unavailable hosts fall back in auto; unsafe workdirs and build failures refuse."""
+    plan = _creative_needs_isolation(plan)
     if plan.cancel_event is not None and plan.cancel_event.is_set():
         raise SandboxBuildError("execution cancelled before sandbox preparation")
     if plan.requested_mode not in TOOL_EXECUTION_MODES:

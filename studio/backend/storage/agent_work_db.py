@@ -280,6 +280,9 @@ def ensure_tables(conn: sqlite3.Connection) -> None:
     from .project_facts_db import ensure_schema as ensure_project_facts
 
     ensure_project_facts(conn)
+    from .creative_db import ensure_schema as ensure_creative
+
+    ensure_creative(conn)
     job_statuses = ", ".join(f"'{status}'" for status in JOB_STATUSES)
     # AUTOINCREMENT: a job id (bg7) the model read in an old message never names a newer job.
     conn.execute(

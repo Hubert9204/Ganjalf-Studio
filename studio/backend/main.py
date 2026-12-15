@@ -491,6 +491,7 @@ from routes.systemone import MCP_PATH as DECISIONS_MCP_PATH, RequireStudioAuth
 from routes.systemone import router as systemone_router
 from routes.prompts import router as prompts_router
 from routes.agent_work import router as agent_work_router
+from routes.creative import router as creative_router
 from routes.live import router as live_router
 from routes.devices import link_router as device_link_router, router as devices_router
 from routes.scheduled_tasks import router as scheduled_tasks_router
@@ -2267,6 +2268,7 @@ app.include_router(computer_use_router, prefix = "/api/computer-use", tags = ["c
 app.include_router(prompts_router, prefix = "/api/prompts", tags = ["prompts"])
 app.include_router(scheduled_tasks_router, prefix = "/api/scheduled-tasks", tags = ["scheduled-tasks"])
 app.include_router(agent_work_router, prefix = "/api/agent-work", tags = ["agent-work"])
+app.include_router(creative_router, prefix = "/api/creative", tags = ["creative"])
 app.include_router(live_router, prefix = "/api/live", tags = ["live"])
 # First: its names are not ids of devices.
 app.include_router(device_link_router, prefix = "/api/devices", tags = ["devices"])

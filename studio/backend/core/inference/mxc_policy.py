@@ -447,6 +447,13 @@ def build_launch_request(
     runtime_roots = _runtime_read_roots(selected_runtime, _trusted_terminal_path_dirs(plan))
     readonly = _without_nested(runtime_roots + _model_read_roots(workdir, runtime_roots))
     _reject_grants_over_dacl_journal([workdir, *readonly])
+    # A Creative Studio project's originals (core/creative/protect.py): read-only inside the writable workdir.
+    # Not yet tried on Windows whether MXC lets the nested read-only entry win: said in the launch limitations.
+    from .os_sandbox import creative_read_only_paths
+
+    creative = [
+        _safe_canonical_path(path, directory = True) for path in creative_read_only_paths(workdir)
+    ]
     # Tier 3 walks every readonly tree per launch, so a one-time grant skips it. Read fresh: a grant on a stale cached on would outlive another process opt-out
     mxc_read_grants.refresh_saved_switches()
     if dacl_fallback_enabled():
@@ -483,7 +490,7 @@ def build_launch_request(
         },
         "filesystem": {
             "readwritePaths": [workdir],
-            "readonlyPaths": readonly,
+            "readonlyPaths": readonly + [path for path in creative if path not in readonly],
             "deniedPaths": [],
         },
         "network": {
@@ -511,6 +518,7 @@ def build_launch_request(
         "configBytes": canonical_config_bytes(config),
         "policyHash": compute_policy_hash(config),
         "requireCompleteScan": required,
-        "launchLimitations": limitations,
+        "launchLimitations": limitations
+        + (("creative_originals_nested_readonly_unverified",) if creative else ()),
     }
     return request

@@ -26,6 +26,7 @@ from .os_sandbox import (
     SandboxUnavailableError,
     ToolLaunchPlan,
     WorkdirUnsafeError,
+    creative_read_only_paths,
     editable_import_roots,
     editable_source_roots,
     model_library_roots,
@@ -487,6 +488,13 @@ def runtime_paths_under(workdir: str) -> tuple[str, ...]:
                 spelling = posixpath.join(other, relative)
                 if spelling not in inside:
                     inside.append(spelling)
+    # A Creative Studio project's originals (core/creative/protect.py): no write under any spelling.
+    for path in creative_read_only_paths(workdir):
+        relative = posixpath.relpath(os.path.realpath(path), canonical_root)
+        for other in roots:
+            spelling = posixpath.join(other, relative)
+            if spelling not in inside:
+                inside.append(spelling)
     return tuple(inside)
 
 

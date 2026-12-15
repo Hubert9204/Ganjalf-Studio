@@ -189,6 +189,16 @@ def _save(path: str, raw: dict) -> None:
         handle.write("\n")
 
 
+def _not_an_original(path: str) -> None:
+    """A Creative Studio project's originals are never written, not even by an export (core/creative)."""
+    from core.creative import protect
+    if protect.protected_root_of(path) is not None:
+        raise ProjectError(
+            f"{os.path.basename(path)} would be written in {protect.SOURCE}, where the user's originals "
+            "are; no tool may change them. Write it under renders/ or assets/generated/ instead"
+        )
+
+
 def _inside(workdir: str, path: str) -> str:
     root = os.path.realpath(workdir)
     full = os.path.realpath(os.path.join(root, path))
@@ -225,6 +235,7 @@ def run(
         full = _inside(workdir, path)
         if action == "versions":
             return _list(media.versions(workdir, path))
+        _not_an_original(full)
         if action == "restore":
             number = arguments.get("version")
             found = next((v for v in media.versions(workdir, path) if v["version"] == number), None)
@@ -243,6 +254,7 @@ def run(
         given = raw is not None
         raw = raw if given else _load(full)
         project = parse(raw)
+        _not_an_original(os.path.join(workdir, *project.output.split("/")))
         if given:
             _save(full, raw)
         result = media.render(project, raw, path, workdir, terminal)
