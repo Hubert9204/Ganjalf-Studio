@@ -3676,15 +3676,6 @@
       "file_sha256": "3eb694fdd2b1067830c63c403e0df9b03b59d1680104c407aecef402dbc113db"
     },
     {
-      "package": "scikit-learn",
-      "file": "sklearn/datasets/_openml.py",
-      "check": "C2 polling/beaconing loop detected",
-      "severity": "CRITICAL",
-      "evidence": "L100:             while True: sha256:270363bb66980201e477f9b94886e4023f7a3d21b5ce026b7603a8c249a50c5b",
-      "evidence_hash": "53edbe07c312d459068d38e537b5114e65685ac3d4487b0423fa4542b5df20fe",
-      "file_sha256": "656aed70447bc016fc9b5a85b7096f8247da0dca609368fb2a5cfcae74d429fe"
-    },
-    {
       "package": "transformers",
       "file": "transformers/cli/serving/utils.py",
       "check": "C2 polling/beaconing loop detected",
