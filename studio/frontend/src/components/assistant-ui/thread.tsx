@@ -302,6 +302,7 @@ import {
   recordAutoContinue,
   shouldAutoContinueMessage,
   AUTO_RESUME_AFTER_ERROR_DELAY_MS,
+  INTERRUPTED_REPLY_MESSAGE,
 } from "@/features/chat/utils/continuation";
 import {
   holdAutoContinueRun,
@@ -8036,6 +8037,10 @@ const LiveElsewhereNotice: FC = () => {
           <Spinner className="size-3.5" />
           <span>Generating on another device…</span>
         </>
+      ) : backendActive === false ? (
+        // Ganjalf (QA B-005): the server answered and is not generating it, so the reply was cut
+        // (a restart, or the page that ran it closed): say so, not "another device".
+        <span>{INTERRUPTED_REPLY_MESSAGE}</span>
       ) : (
         <span>The other device stopped generating. Reload the chat to continue from here.</span>
       )}

@@ -66,6 +66,15 @@ export function Notice({ title, text, children }: { title: string; text: ReactNo
   );
 }
 
+/** Ganjalf (QA O-020): an Eject or a closed page is not a server stop; the texts said it was. */
+export function interruptionCause(
+  error: string | null | undefined,
+): "reasonUnloaded" | "reasonChatClosed" | null {
+  if (error === "the model was unloaded") return "reasonUnloaded";
+  if (error === "the chat that ran the plan was closed") return "reasonChatClosed";
+  return null;
+}
+
 /** `onResume` puts the request in a chat's message box; without it, `goToChat` leads to one. */
 export function InterruptedPlan({
   run,
@@ -84,13 +93,20 @@ export function InterruptedPlan({
   const { busy, act } = useWorkAction(onChanged);
   const { done, total } = progress(run);
   const asks = run.question;
+  const because = interruptionCause(run.error);
   return (
     <Notice
       title={t(asks ? "agentWork.question.title" : "agentWork.interrupted.plan", { goal: headline(run.goal) })}
       text={
         asks ? (
           <p className="whitespace-pre-wrap break-words text-foreground">{asks}</p>
-        ) : total === 0
+        ) : because
+          ? t("agentWork.interrupted.planTextBecause", {
+              reason: t(`agentWork.interrupted.${because}`),
+              done,
+              total,
+            })
+          : total === 0
           ? t("agentWork.interrupted.planningText")
           : done === total
             ? t("agentWork.interrupted.reviewText", { total })
