@@ -26,6 +26,7 @@ from .os_sandbox import (
     SandboxUnavailableError,
     ToolLaunchPlan,
     WorkdirUnsafeError,
+    checked_read_only_paths,
     creative_read_only_paths,
     editable_import_roots,
     editable_source_roots,
@@ -747,9 +748,12 @@ def prepare(plan: ToolLaunchPlan) -> PreparedSandboxLaunch:
             except OSError:
                 logger.warning("Could not start the sandbox egress proxy", exc_info = True)
         egress_url = f"http://127.0.0.1:{proxy.port}" if proxy else None
-        runtime_paths = tuple(
-            path for path in runtime_read_paths(workdir) if not _within(path, workdir)
-        ) + ((rc_dir,) if proxy else ())
+        runtime_paths = (
+            tuple(path for path in runtime_read_paths(workdir) if not _within(path, workdir))
+            + ((rc_dir,) if proxy else ())
+            # A creative app's own folders: readable, and like every runtime path never writable.
+            + checked_read_only_paths(plan)
+        )
         try:
             profile = build_profile(
                 workdir = workdir,
@@ -781,7 +785,8 @@ def prepare(plan: ToolLaunchPlan) -> PreparedSandboxLaunch:
             close_fds = plan.close_fds,
             terminate_descendants = plan.terminate_descendants,
             cleanup_callbacks = [proxy.close] if proxy else [],
-            launch_limitations = workdir_limitations,
+            launch_limitations = workdir_limitations
+            + (("gpu_not_granted_on_this_platform",) if plan.gpu else ()),
             egress_proxy = egress_url,
         )
     except Exception:

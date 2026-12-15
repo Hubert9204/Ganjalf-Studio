@@ -34,6 +34,27 @@ def ensure_schema(conn: sqlite3.Connection) -> None:
         )
         """
     )
+    # What the user granted each creative app, and every change of it, so a grant can be checked later.
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS creative_app_grants (
+            app TEXT NOT NULL PRIMARY KEY,
+            gpu INTEGER NOT NULL DEFAULT 0,
+            outside_project TEXT NOT NULL DEFAULT '[]',
+            updated_at INTEGER NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS creative_app_grant_log (
+            seq INTEGER PRIMARY KEY AUTOINCREMENT,
+            app TEXT NOT NULL,
+            change TEXT NOT NULL,
+            at INTEGER NOT NULL
+        )
+        """
+    )
 
 
 def _connect(begin: Optional[str] = None):
@@ -118,3 +139,62 @@ def forget_snapshot_paths(project_id: str, paths: Iterable[str]) -> None:
             "DELETE FROM creative_snapshots WHERE project_id = ? AND path = ?",
             [(project_id, path) for path in paths],
         )
+
+
+def grants(app: str) -> dict:
+    """What the user granted ``app``: off unless granted."""
+    import json
+
+    try:
+        with _connect() as conn:
+            row = conn.execute(
+                "SELECT gpu, outside_project, updated_at FROM creative_app_grants WHERE app = ?",
+                (app,),
+            ).fetchone()
+    except sqlite3.OperationalError:
+        row = None
+    if row is None:
+        return {"app": app, "gpu": False, "outsideProject": [], "updatedAt": None}
+    return {
+        "app": app,
+        "gpu": bool(row[0]),
+        "outsideProject": json.loads(row[1] or "[]"),
+        "updatedAt": row[2],
+    }
+
+
+def set_grants(
+    app: str,
+    *,
+    gpu: Optional[bool] = None,
+    outside_project: Optional[list[str]] = None,
+) -> dict:
+    import json
+
+    current = grants(app)
+    gpu_now = current["gpu"] if gpu is None else bool(gpu)
+    outside_now = current["outsideProject"] if outside_project is None else list(outside_project)
+    stamp = _now()
+    with _connect("BEGIN IMMEDIATE") as conn:
+        conn.execute(
+            "INSERT INTO creative_app_grants (app, gpu, outside_project, updated_at) VALUES (?, ?, ?, ?) "
+            "ON CONFLICT(app) DO UPDATE SET gpu = excluded.gpu, outside_project = excluded.outside_project, "
+            "updated_at = excluded.updated_at",
+            (app, int(gpu_now), json.dumps(outside_now), stamp),
+        )
+        change = {"gpu": gpu_now, "outsideProject": outside_now}
+        conn.execute(
+            "INSERT INTO creative_app_grant_log (app, change, at) VALUES (?, ?, ?)",
+            (app, json.dumps(change), stamp),
+        )
+    return grants(app)
+
+
+def grant_log(app: str, limit: int = 50) -> list[dict]:
+    import json
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT change, at FROM creative_app_grant_log WHERE app = ? ORDER BY seq DESC LIMIT ?",
+            (app, limit),
+        ).fetchall()
+    return [{**json.loads(row[0]), "at": row[1]} for row in rows]

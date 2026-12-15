@@ -1,0 +1,156 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Ganjalf: one call for a capability, whatever app serves it. What the ``creative_app`` tool runs.
+
+The app is the one asked for, if it can serve the capability now; otherwise the first in order of
+preference that can (the project's ``extra.apps.prefer`` in creative.json, else FilmCraft, then FFmpeg).
+Only in a Creative Studio project: elsewhere there are no originals to protect and no app project.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from typing import Any, Optional
+
+from .. import layout, protect
+from . import contract, registry
+from .contract import CapabilityError, Result
+
+DEFAULT_ORDER = ("filmcraft", "ffmpeg")
+
+TOOL = {
+    "type": "function",
+    "function": {
+        "name": "creative_app",
+        "description": (
+            "Use a creative app on this Creative Studio project, through one contract that every app "
+            "follows: the same call works with FilmCraft or FFmpeg. Capabilities: timeline.import_otio "
+            "(load timeline/main.otio into the app's project file), timeline.export_otio, timeline.edit "
+            "(titles over clips), frame.render (one frame to a PNG, to look at it), media.export (the film, "
+            "into renders/). Apps run in the sandbox: they write only inside the project, never in "
+            "assets/source (the user's originals). Leave 'app' out to let Ganjalf pick one that can do it."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "capability": {"type": "string", "enum": list(contract.CAPABILITIES)},
+                "app": {"type": "string", "enum": list(DEFAULT_ORDER)},
+                "params": {
+                    "type": "object",
+                    "description": (
+                        "project (the app's project file; default apps/<app>/main.*), otio, replace, "
+                        "ops [{op: 'title', clip: index, text}], seconds, out, format ('h264'), hardware_encoding"
+                    ),
+                },
+            },
+            "required": ["capability"],
+        },
+    },
+}
+
+
+def _preference(workdir: str) -> tuple[str, ...]:
+    try:
+        doc, _, _ = layout.read(workdir)
+        prefer = ((doc.get("extra") or {}).get("apps") or {}).get("prefer")
+        if isinstance(prefer, list) and all(isinstance(p, str) for p in prefer):
+            return tuple(
+                dict.fromkeys([*[p for p in prefer if p in DEFAULT_ORDER], *DEFAULT_ORDER])
+            )
+    except Exception:  # noqa: BLE001 - no readable preference: the default order
+        pass
+    return DEFAULT_ORDER
+
+
+def choose(
+    capability: str,
+    workdir: str,
+    wanted: Optional[str] = None,
+    found: Optional[dict] = None,
+) -> str:
+    found = found if found is not None else registry.apps()
+    if wanted:
+        entry = (found.get(wanted) or {}).get("capabilities", {}).get(capability)
+        if entry is None:
+            raise CapabilityError(f"there is no app {wanted!r}")
+        if not entry["ok"]:
+            raise CapabilityError(f"{wanted} cannot do {capability} now: {entry['reason']}")
+        return wanted
+    reasons = []
+    for name in _preference(workdir):
+        entry = (found.get(name) or {}).get("capabilities", {}).get(capability)
+        if entry and entry["ok"]:
+            return name
+        reasons.append(f"{name}: {entry['reason'] if entry else 'unknown'}")
+    raise CapabilityError(f"no app can do {capability} now ({'; '.join(reasons)})")
+
+
+def adapter(name: str, workdir: str):
+    if name == "filmcraft":
+        from .filmcraft import FilmCraft
+
+        cli, _ = registry.filmcraft_cli()
+        if cli is None:
+            raise CapabilityError("FilmCraft is not installed")
+        return FilmCraft(workdir, cli)
+    if name == "ffmpeg":
+        from .ffmpeg import Ffmpeg
+        return Ffmpeg(workdir)
+    raise CapabilityError(f"there is no app {name!r}")
+
+
+METHODS = {
+    "timeline.import_otio": "import_otio",
+    "timeline.export_otio": "export_otio",
+    "timeline.edit": "edit",
+    "frame.render": "render_frame",
+    "media.export": "export",
+}
+
+
+def run(
+    capability: str,
+    params: Any,
+    workdir: str,
+    *,
+    app: Optional[str] = None,
+    found: Optional[dict] = None,
+) -> Result:
+    """The capability's result; a Result with ok False, never an exception, for what could not run."""
+    name = app or "?"
+    try:
+        if not protect.is_creative(workdir):
+            raise CapabilityError("this is not a Creative Studio project")
+        checked = contract.check(capability, params if params is not None else {})
+        name = choose(capability, workdir, app or (params or {}).get("app"), found)
+        return getattr(adapter(name, workdir), METHODS[capability])(checked)
+    except CapabilityError as exc:
+        return Result(False, capability, name, error = str(exc))
+    except Exception as exc:  # noqa: BLE001 - an app's fault is the caller's answer, not a crash
+        from core.inference.os_sandbox import SandboxUnavailableError
+        if isinstance(exc, SandboxUnavailableError):
+            return Result(
+                False, capability, name, error = f"the app cannot start in the sandbox here: {exc}"
+            )
+        return Result(False, capability, name, error = f"{type(exc).__name__}: {exc}")
+
+
+def tool(arguments: Any, workdir: str) -> str:
+    """The creative_app tool."""
+    if isinstance(arguments, str):
+        try:
+            arguments = json.loads(arguments)
+        except ValueError:
+            return "Error: creative_app arguments are not valid JSON"
+    if not isinstance(arguments, dict):
+        return "Error: creative_app needs an object with a capability"
+    params = arguments.get("params") or {}
+    result = run(str(arguments.get("capability") or ""), params, workdir, app = arguments.get("app"))
+    return result.text()
+
+
+def offered(workdir: Optional[str]) -> bool:
+    try:
+        return bool(workdir) and os.path.isdir(workdir) and protect.is_creative(workdir)
+    except Exception:  # noqa: BLE001 - no tool rather than a broken chat
+        return False

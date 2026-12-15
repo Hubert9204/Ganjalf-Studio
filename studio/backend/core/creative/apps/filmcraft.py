@@ -1,0 +1,302 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Ganjalf: the FilmCraft adapter. Headless (``filmcraft-cli mcp``), always in the OS sandbox.
+
+Each capability is one session: FilmCraft starts on the project file, the commands run, the file is
+saved, FilmCraft ends. Every command is classified with its arguments first (commands.py). Saving checks
+that nobody changed the project file since the session read it; if someone did, nothing is saved and the
+caller hears why, so a person's edit in FilmCraft's window is never overwritten.
+
+OTIO carries Ganjalf's clip titles only in its metadata, which FilmCraft does not read: importing a
+timeline adds each title as FilmCraft graphics over its clip, so the film shows them.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import tempfile
+from typing import Optional
+
+from .. import otio
+from . import commands, launch, locks, mcp, paths
+from .contract import CapabilityError, Result
+
+TICKS = 254_016_000_000
+DEFAULT_PROJECT = "apps/filmcraft/main.fcproj"
+
+
+def _sha(path: str) -> Optional[str]:
+    try:
+        with open(path, "rb") as handle:
+            return hashlib.sha256(handle.read()).hexdigest()
+    except OSError:
+        return None
+
+
+class FilmCraft:
+    name = "filmcraft"
+
+    def __init__(self, workdir: str, cli: str) -> None:
+        self.workdir = os.path.realpath(workdir)
+        self.cli = cli
+
+    # --- sessions and commands -------------------------------------------------------------------
+    def _launch_options(self) -> dict:
+        from storage import creative_db
+
+        from .registry import app_read_only
+
+        grants = creative_db.grants(self.name)
+        return {
+            "read_only": app_read_only(self.cli) + paths.granted_folders(self.name),
+            "gpu": grants["gpu"],
+        }
+
+    def _session(self, project: Optional[str] = None) -> mcp.Session:
+        argv = [self.cli, "mcp", *(["--project", project] if project else [])]
+        options = self._launch_options()
+        launched = launch.start(argv, self.workdir, app = self.name, **options)
+        self.last_launch = {"gpu": launched.gpu, "limitations": list(launched.limitations)}
+        return mcp.Session(launched)
+
+    def _command(
+        self,
+        session: mcp.Session,
+        command: str,
+        params: dict,
+        timeout: float = 600,
+    ) -> object:
+        decision = commands.classify(command, params, self.workdir, app = self.name)
+        if not decision.allowed:
+            raise CapabilityError(decision.refusal())
+        try:
+            found, _ = session.call("command_run", {"id": command, "params": params}, timeout)
+        except mcp.McpError as exc:
+            raise CapabilityError(f"FilmCraft refused {command}: {exc}") from None
+        return found
+
+    def _project(self, given: Optional[str], *, must_exist: bool) -> str:
+        return paths.resolve(
+            self.workdir,
+            given or DEFAULT_PROJECT,
+            write = True,
+            app = self.name,
+            suffixes = (".fcproj",),
+            must_exist = must_exist,
+        )
+
+    def _picture_clips(self, session: mcp.Session) -> tuple[list[dict], dict]:
+        seq, _ = session.call("sequence_inspect", {})
+        seq = seq if isinstance(seq, dict) else {}
+        tracks = seq.get("video") or []
+        clips = sorted(
+            (tracks[0].get("items") or []) if tracks else [], key = lambda c: c.get("startFrame", 0)
+        )
+        return clips, seq
+
+    @staticmethod
+    def _frame_of(timeline: dict) -> dict:
+        """width, height and fps the timeline asks for (Ganjalf's metadata, else its rate)."""
+        media = ((timeline.get("metadata") or {}).get(otio.KEY) or {}).get("media") or {}
+        out: dict = {}
+        size = str(media.get("size") or "")
+        if "x" in size:
+            width, _, height = size.partition("x")
+            if width.isdigit() and height.isdigit():
+                out.update(width = int(width), height = int(height))
+        rate = (timeline.get("global_start_time") or {}).get("rate") or media.get("fps")
+        if rate:
+            out["fps"] = float(rate)
+        return out
+
+    def _add_titles(self, session: mcp.Session, titles: list[tuple[int, str]]) -> list[str]:
+        clips, seq = self._picture_clips(session)
+        settings = seq.get("settings") or {}
+        rate = settings.get("frame_rate") or {"num": 30, "den": 1}
+        fps = float(rate.get("num", 30)) / float(rate.get("den", 1) or 1)
+        width, height = settings.get("width", 1280), settings.get("height", 720)
+        warnings = []
+        for index, text in titles:
+            if index >= len(clips):
+                warnings.append(f"there is no clip {index} for the title {text!r}")
+                continue
+            clip = clips[index]
+            start = int(clip.get("start") or round(clip.get("startFrame", 0) / fps * TICKS))
+            seconds = clip.get("durationFrames", fps * 3) / fps
+            self._command(
+                session,
+                "graphics.newText",
+                {
+                    "text": text,
+                    "time": start,
+                    "seconds": round(seconds, 3),
+                    "size": max(24, int(height / 14)),
+                    "position": [int(width * 0.06), int(height * 0.9)],
+                },
+            )
+        return warnings
+
+    def _save(self, session: mcp.Session, project: str, read_sha: Optional[str]) -> None:
+        if read_sha is not None and _sha(project) != read_sha:
+            raise CapabilityError(
+                f"{paths.project_relative(self.workdir, project)} was changed by someone else while this ran "
+                "(by hand, or in FilmCraft's window); nothing was saved over it. Run it again on the new file"
+            )
+        self._command(session, "file.saveAs", {"path": project})
+
+    def _result(
+        self, capability: str, outputs: list[str], warnings: list[str], **details
+    ) -> Result:
+        rel = [paths.project_relative(self.workdir, p) for p in outputs]
+        return Result(
+            True,
+            capability,
+            self.name,
+            rel,
+            warnings,
+            {**details, "launch": getattr(self, "last_launch", {})},
+        )
+
+    # --- capabilities ---------------------------------------------------------------------------
+    def import_otio(self, params: dict) -> Result:
+        timeline = paths.resolve(
+            self.workdir,
+            params["otio"],
+            write = False,
+            app = self.name,
+            suffixes = (".otio",),
+            must_exist = True,
+        )
+        project = self._project(params["project"], must_exist = False)
+        if os.path.exists(project) and not params["replace"]:
+            raise CapabilityError(
+                f"{paths.project_relative(self.workdir, project)} exists; send replace to load the timeline over it"
+            )
+        titles = []
+        loaded = otio.read(timeline)
+        frame = self._frame_of(loaded)
+        clips = [t for t in loaded["tracks"]["children"] if t.get("kind") == "Video"][:1]
+        for index, item in enumerate(
+            c
+            for c in (clips[0]["children"] if clips else [])
+            if c.get("OTIO_SCHEMA") in ("Clip.1", "Clip.2")
+        ):
+            text = ((item.get("metadata") or {}).get(otio.KEY) or {}).get("text")
+            if text:
+                titles.append((index, text))
+        with locks.hold(project) as waited:
+            before = _sha(project)
+            os.makedirs(os.path.dirname(project), exist_ok = True)
+            session = self._session()
+            try:
+                found = self._command(session, "file.import", {"paths": [timeline]})
+                warnings = []
+                for doc in (found or {}).get("documents", []) if isinstance(found, dict) else []:
+                    if doc.get("offlineMedia"):
+                        warnings.append(
+                            f"{len(doc['offlineMedia'])} media file(s) of the timeline were not found"
+                        )
+                # The timeline's own frame size and rate, and its pictures fitted to it, as FFmpeg makes them.
+                if frame:
+                    self._command(session, "sequence.settings", frame)
+                picture, _ = self._picture_clips(session)
+                if picture:
+                    self._command(
+                        session, "clip.fitToFrame", {"clips": [c["clip"] for c in picture]}
+                    )
+                warnings += self._add_titles(session, titles)
+                self._save(session, project, before)
+            finally:
+                session.close()
+        return self._result(
+            "timeline.import_otio", [project], warnings, titles = len(titles), waited = round(waited, 2)
+        )
+
+    def export_otio(self, params: dict) -> Result:
+        project = self._project(params["project"], must_exist = True)
+        target = paths.resolve(
+            self.workdir, params["otio"], write = True, app = self.name, suffixes = (".otio",)
+        )
+        if os.path.exists(target) and not params["replace"]:
+            raise CapabilityError(f"{params['otio']} exists; send replace to write over it")
+        with locks.hold(project) as waited:
+            session = self._session(project)
+            try:
+                self._command(session, "file.exportOtio", {"path": target})
+            finally:
+                session.close()
+        return self._result("timeline.export_otio", [target], [], waited = round(waited, 2))
+
+    def edit(self, params: dict) -> Result:
+        project = self._project(params["project"], must_exist = True)
+        with locks.hold(project) as waited:
+            before = _sha(project)
+            session = self._session(project)
+            try:
+                warnings = self._add_titles(
+                    session, [(op["clip"], op["text"]) for op in params["ops"]]
+                )
+                self._save(session, project, before)
+            finally:
+                session.close()
+        return self._result("timeline.edit", [project], warnings, waited = round(waited, 2))
+
+    def render_frame(self, params: dict) -> Result:
+        project = self._project(params["project"], must_exist = True)
+        target = paths.resolve(
+            self.workdir, params["out"], write = True, app = self.name, suffixes = (".png",)
+        )
+        with locks.hold(project) as waited:
+            session = self._session(project)
+            try:
+                _, images = session.call("render_frame", {"seconds": params["seconds"]}, 300)
+            except mcp.McpError as exc:
+                raise CapabilityError(f"FilmCraft could not render the frame: {exc}") from None
+            finally:
+                session.close()
+        if not images:
+            raise CapabilityError("FilmCraft rendered no picture")
+        os.makedirs(os.path.dirname(target), exist_ok = True)
+        fd, tmp = tempfile.mkstemp(dir = os.path.dirname(target), prefix = ".frame.", suffix = ".png")
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(images[0])
+        os.replace(tmp, target)
+        return self._result(
+            "frame.render", [target], [], seconds = params["seconds"], waited = round(waited, 2)
+        )
+
+    def export(self, params: dict) -> Result:
+        project = self._project(params["project"], must_exist = True)
+        target = paths.resolve(
+            self.workdir, params["out"], write = True, app = self.name, suffixes = (".mp4",)
+        )
+        os.makedirs(os.path.dirname(target), exist_ok = True)
+        with locks.hold(project) as waited:
+            session = self._session(project)
+            try:
+                self._command(
+                    session,
+                    "file.exportMedia",
+                    {
+                        "path": target,
+                        "format": params["format"],
+                        "wait": True,
+                        # The GPU's encoder only where the user granted the GPU; FilmCraft falls back otherwise.
+                        "hardwareEncoding": "auto" if params["hardware_encoding"] else "off",
+                    },
+                    timeout = 3600,
+                )
+            finally:
+                session.close()
+        if not os.path.isfile(target):
+            raise CapabilityError("FilmCraft reported the export done, but the file is not there")
+        warnings = []
+        if params["hardware_encoding"] and not self.last_launch.get("gpu"):
+            warnings.append("the GPU is not granted to FilmCraft, so it encoded on the CPU")
+        return self._result(
+            "media.export",
+            [target],
+            warnings,
+            hardware_encoding = params["hardware_encoding"],
+            waited = round(waited, 2),
+        )

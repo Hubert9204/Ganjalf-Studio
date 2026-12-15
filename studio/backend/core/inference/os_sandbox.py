@@ -208,6 +208,12 @@ class ToolLaunchPlan:
     cancel_event: Any = None
     # Network only through a per-call proxy that refuses metadata and local addresses; unhonoured if unsupported.
     egress_proxy: bool = False
+    # Set by the trusted tool owner (a creative app's adapter), never from model args: folders outside the
+    # workdir the launch reads but never writes, such as the app's own installation.
+    read_only_paths: tuple[str, ...] = ()
+    # The GPU's device nodes, for an app the user granted the GPU to (core/creative/apps/permissions.py).
+    # Linux only for now; elsewhere the launch says it went without.
+    gpu: bool = False
 
 
 @dataclass
@@ -1455,6 +1461,39 @@ def creative_read_only_paths(workdir: str) -> tuple[str, ...]:
         return protect.sandbox_read_only_paths(workdir)
     except protect.SourceUnsafeError as exc:
         raise WorkdirUnsafeError(str(exc)) from exc
+
+
+def checked_read_only_paths(plan: ToolLaunchPlan) -> tuple[str, ...]:
+    """The plan's extra read-only folders, resolved; refuses one that is relative, missing, holds
+    Studio's own state, or overlaps the workdir (where it would hide or expose the project)."""
+    out: list[str] = []
+    workdir = os.path.realpath(plan.workdir)
+    for given in plan.read_only_paths:
+        if not os.path.isabs(given):
+            raise SandboxBuildError(f"a read-only folder must be absolute: {given}")
+        real = os.path.realpath(given)
+        if not os.path.exists(real):
+            raise SandboxBuildError(f"a read-only folder is missing: {given}")
+        inside = real == workdir or real.startswith(workdir.rstrip(os.sep) + os.sep)
+        around = workdir.startswith(real.rstrip(os.sep) + os.sep)
+        if inside or around:
+            raise SandboxBuildError(f"a read-only folder overlaps the workdir: {given}")
+        if overlaps_studio_state(real):
+            raise SandboxBuildError(f"a read-only folder holds Studio's own state: {given}")
+        if real not in out:
+            out.append(real)
+    return tuple(out)
+
+
+def gpu_device_paths() -> tuple[str, ...]:
+    """The device nodes a granted GPU needs on Linux: NVIDIA's and the DRM render nodes."""
+    import glob
+
+    found = [
+        *sorted(glob.glob("/dev/nvidia*")),
+        *(("/dev/dri",) if os.path.isdir("/dev/dri") else ()),
+    ]
+    return tuple(path for path in found if os.path.exists(path))
 
 
 def _creative_needs_isolation(plan: ToolLaunchPlan) -> ToolLaunchPlan:

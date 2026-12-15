@@ -1,0 +1,230 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Ganjalf: which creative apps are on this machine and what each one can do right now.
+
+Nothing is assumed from a version number: the app is asked, in the sandbox, for its version, its command
+list and its MCP tools, and a capability is on only if every command and tool it uses is there and the
+version is in the range Ganjalf was tested with. Each capability that is off says why.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import tempfile
+import threading
+import time
+from typing import Callable, Optional
+
+from . import install
+from .contract import CAPABILITIES
+
+# What each FilmCraft capability uses: commands, and MCP tools.
+FILMCRAFT_NEEDS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
+    "timeline.import_otio": (
+        ("file.import", "file.saveAs", "graphics.newText"),
+        ("command_run", "sequence_inspect"),
+    ),
+    "timeline.export_otio": (("file.exportOtio",), ("command_run",)),
+    "timeline.edit": (("graphics.newText", "file.save"), ("command_run", "sequence_inspect")),
+    "frame.render": ((), ("render_frame",)),
+    "media.export": (("file.exportMedia",), ("command_run",)),
+}
+_CACHE_SECONDS = 60.0
+_lock = threading.Lock()
+_cache: dict[str, tuple[float, dict]] = {}
+
+
+def _version_tuple(text: str) -> tuple[int, ...]:
+    found = re.search(r"(\d+)\.(\d+)\.(\d+)", text or "")
+    return tuple(int(x) for x in found.groups()) if found else ()
+
+
+def in_range(version: str, spec: str) -> bool:
+    """'>=0.21.0,<0.22.0' style ranges."""
+    have = _version_tuple(version)
+    if not have:
+        return False
+    for part in spec.split(","):
+        part = part.strip()
+        op = re.match(r"(>=|<=|<|>|==)", part)
+        if not op:
+            continue
+        want = _version_tuple(part)
+        sign = op.group(1)
+        if not {
+            ">=": have >= want,
+            "<=": have <= want,
+            "<": have < want,
+            ">": have > want,
+            "==": have == want,
+        }[sign]:
+            return False
+    return True
+
+
+def _scratch() -> str:
+    os.makedirs(install.apps_root(), exist_ok = True)
+    return tempfile.mkdtemp(prefix = ".probe-", dir = install.apps_root())
+
+
+def filmcraft_cli() -> tuple[Optional[str], str]:
+    """(path, where it comes from): Ganjalf's own pinned install first, else one on the system PATH."""
+    manifest = install.installed("filmcraft")
+    if manifest is not None:
+        return os.path.join(install.folder("filmcraft"), manifest["cli"]), "ganjalf"
+    found = shutil.which("filmcraft-cli")
+    return (os.path.realpath(found), "system") if found else (None, "")
+
+
+def app_read_only(cli: str) -> tuple[str, ...]:
+    """The folder the sandbox mounts read-only so the app can run: where the program is."""
+    return (os.path.dirname(os.path.realpath(cli)),)
+
+
+def _probe_filmcraft(cli: str) -> dict:
+    """Version, commands and MCP tools, asked of the app itself in the sandbox."""
+    from . import launch, mcp
+
+    work = _scratch()
+    try:
+        ro = app_read_only(cli)
+        code, out, err = launch.run(
+            [cli, "--version"], work, app = "filmcraft", read_only = ro, timeout = 60
+        )
+        if code != 0:
+            raise RuntimeError(f"--version failed: {(err or out).strip()[-300:]}")
+        version = out.strip().split()[-1] if out.strip() else ""
+        code, out, err = launch.run(
+            [cli, "commands", "--json"], work, app = "filmcraft", read_only = ro, timeout = 120
+        )
+        if code != 0:
+            raise RuntimeError(f"commands failed: {(err or out).strip()[-300:]}")
+        commands = sorted(
+            {item["id"] for item in json.loads(out) if isinstance(item, dict) and item.get("id")}
+        )
+        session = mcp.Session(launch.start([cli, "mcp"], work, app = "filmcraft", read_only = ro))
+        try:
+            tools = session.tools()
+        finally:
+            session.close()
+        return {"version": version, "commands": commands, "tools": tools}
+    finally:
+        shutil.rmtree(work, ignore_errors = True)
+
+
+Prober = Callable[[str], dict]
+
+
+def filmcraft(prober: Optional[Prober] = None) -> dict:
+    from storage import creative_db
+
+    cli, source = filmcraft_cli()
+    entry: dict = {
+        "app": "filmcraft",
+        "available": False,
+        "source": source,
+        "path": cli,
+        "tested": install.PINNED["filmcraft"]["tested"],
+        "capabilities": {},
+        "grants": creative_db.grants("filmcraft"),
+        "problems": [],
+    }
+    if cli is None:
+        entry["problems"].append(
+            "FilmCraft is not installed; Ganjalf can install the pinned version"
+        )
+        entry["capabilities"] = {
+            cap: {"ok": False, "reason": "FilmCraft is not installed"} for cap in FILMCRAFT_NEEDS
+        }
+        return entry
+    if source == "ganjalf":
+        check = install.verify("filmcraft")
+        if not check.get("intact"):
+            entry["problems"].append(
+                "the installed FilmCraft changed since Ganjalf installed it; reinstall it"
+            )
+            entry["capabilities"] = {
+                cap: {"ok": False, "reason": "the program changed after install"}
+                for cap in FILMCRAFT_NEEDS
+            }
+            return entry
+    try:
+        found = (prober or _probe_filmcraft)(cli)
+    except Exception as exc:  # noqa: BLE001 - the reason is the answer
+        entry["problems"].append(f"FilmCraft could not be asked what it can do: {exc}")
+        entry["capabilities"] = {
+            cap: {"ok": False, "reason": "FilmCraft did not answer in the sandbox"}
+            for cap in FILMCRAFT_NEEDS
+        }
+        return entry
+    entry.update(
+        version = found["version"], commandCount = len(found["commands"]), tools = found["tools"]
+    )
+    tested = in_range(found["version"], entry["tested"])
+    commands, tools = set(found["commands"]), set(found["tools"])
+    for cap, (need_commands, need_tools) in FILMCRAFT_NEEDS.items():
+        missing = [c for c in need_commands if c not in commands] + [
+            t for t in need_tools if t not in tools
+        ]
+        if missing:
+            entry["capabilities"][cap] = {
+                "ok": False,
+                "reason": f"FilmCraft {found['version']} lacks {', '.join(missing)}",
+            }
+        elif not tested:
+            entry["capabilities"][cap] = {
+                "ok": False,
+                "reason": (
+                    f"FilmCraft {found['version']} is outside the versions Ganjalf was tested with ({entry['tested']})"
+                ),
+            }
+        else:
+            entry["capabilities"][cap] = {"ok": True, "reason": ""}
+    entry["available"] = any(c["ok"] for c in entry["capabilities"].values())
+    return entry
+
+
+def ffmpeg() -> dict:
+    from core.media import tools as media_tools
+
+    entry: dict = {
+        "app": "ffmpeg",
+        "available": False,
+        "source": "system",
+        "path": shutil.which("ffmpeg"),
+        "capabilities": {},
+        "problems": [],
+    }
+    if not media_tools.available():
+        entry["problems"].append("FFmpeg and ffprobe are not installed on the server")
+        entry["capabilities"] = {
+            cap: {"ok": False, "reason": "FFmpeg is not installed"} for cap in CAPABILITIES
+        }
+        return entry
+    entry["capabilities"] = {cap: {"ok": True, "reason": ""} for cap in CAPABILITIES}
+    entry["available"] = True
+    return entry
+
+
+def apps(*, fresh: bool = False, prober: Optional[Prober] = None) -> dict[str, dict]:
+    with _lock:
+        cached = _cache.get("apps")
+        if (
+            cached
+            and not fresh
+            and prober is None
+            and time.monotonic() - cached[0] < _CACHE_SECONDS
+        ):
+            return cached[1]
+    found = {"filmcraft": filmcraft(prober), "ffmpeg": ffmpeg()}
+    if prober is None:
+        with _lock:
+            _cache["apps"] = (time.monotonic(), found)
+    return found
+
+
+def forget() -> None:
+    with _lock:
+        _cache.clear()

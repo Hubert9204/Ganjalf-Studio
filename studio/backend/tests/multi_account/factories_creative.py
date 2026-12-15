@@ -21,5 +21,6 @@ SKIPPED: dict[str, str] = {
         ("POST", "/projects/{project_id}/originals/verify"),
         ("GET", "/projects/{project_id}/changes"),
         ("POST", "/projects/{project_id}/timeline/from-media"),
+        ("POST", "/projects/{project_id}/apps/run"),
     )
 }

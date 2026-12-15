@@ -454,6 +454,13 @@ def build_launch_request(
     creative = [
         _safe_canonical_path(path, directory = True) for path in creative_read_only_paths(workdir)
     ]
+    # A creative app's own installation (core/creative/apps): read-only outside the workdir.
+    from .os_sandbox import checked_read_only_paths
+
+    app_folders = [
+        _safe_canonical_path(path, directory = os.path.isdir(path))
+        for path in checked_read_only_paths(plan)
+    ]
     # Tier 3 walks every readonly tree per launch, so a one-time grant skips it. Read fresh: a grant on a stale cached on would outlive another process opt-out
     mxc_read_grants.refresh_saved_switches()
     if dacl_fallback_enabled():
@@ -490,7 +497,8 @@ def build_launch_request(
         },
         "filesystem": {
             "readwritePaths": [workdir],
-            "readonlyPaths": readonly + [path for path in creative if path not in readonly],
+            "readonlyPaths": readonly
+            + [path for path in [*app_folders, *creative] if path not in readonly],
             "deniedPaths": [],
         },
         "network": {
@@ -519,6 +527,7 @@ def build_launch_request(
         "policyHash": compute_policy_hash(config),
         "requireCompleteScan": required,
         "launchLimitations": limitations
-        + (("creative_originals_nested_readonly_unverified",) if creative else ()),
+        + (("creative_originals_nested_readonly_unverified",) if creative else ())
+        + (("gpu_not_granted_on_this_platform",) if getattr(plan, "gpu", False) else ()),
     }
     return request

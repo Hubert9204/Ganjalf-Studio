@@ -134,6 +134,17 @@ def media_tools(agent: dict, task: str, workdir: str) -> list[dict]:
     return [] if agent.get("tools") else list(media.TOOLS)
 
 
+def creative_tools(agent: dict, workdir: str) -> list[dict]:
+    """creative_app for agents that build, in a Creative Studio project."""
+    from core.creative.apps import service
+
+    from .supervisor import is_read_only
+
+    if is_read_only(agent) or agent.get("tools") or not service.offered(workdir):
+        return []
+    return [service.TOOL]
+
+
 def refuse(name: str, arguments: dict, given: Iterable[str]) -> Optional[str]:
     """Why this call of an assigned tool does not run; None lets it."""
     if not name.startswith(MCP_PREFIX) or name not in given:

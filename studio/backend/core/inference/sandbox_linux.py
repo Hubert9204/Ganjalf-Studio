@@ -32,7 +32,9 @@ from .os_sandbox import (
     ToolLaunchPlan,
     WorkdirUnsafeError,
     cache_share_hazard,
+    checked_read_only_paths,
     creative_read_only_paths,
+    gpu_device_paths,
     directory_witness_matches,
     editable_source_roots,
     scan_workdir_for_host_channels,
@@ -1007,6 +1009,9 @@ def prepare(plan: ToolLaunchPlan) -> PreparedSandboxLaunch:
     workdir_runtime_paths = _runtime_paths_under(workdir)
     # A Creative Studio project's originals: read-only like the runtime, mounted after the writable workdir.
     creative_paths = creative_read_only_paths(workdir)
+    # A creative app's own folders (its installation): read, never written.
+    app_paths = checked_read_only_paths(plan)
+    gpu_paths = gpu_device_paths() if plan.gpu else ()
 
     # --disable-userns writes /proc/sys/user/max_user_namespaces inside, which an empty /proc lacks:
     # there the seccomp filter refuses nested user namespaces instead, as on bwrap 0.6.1.
@@ -1060,6 +1065,12 @@ def prepare(plan: ToolLaunchPlan) -> PreparedSandboxLaunch:
         ]
         for root in system_roots:
             argv += ["--ro-bind-try", root, root]
+        for path in app_paths:
+            if not (_within(path, "/tmp") or _within(path, "/dev/shm")):
+                argv += ["--ro-bind", path, path]
+        # Granted by the user for this app only: the GPU's device nodes, nothing else of /dev.
+        for path in gpu_paths:
+            argv += ["--dev-bind-try", path, path]
         # -try: a missing model folder must not fail the launch.
         # A root under /tmp or /dev/shm is bound after their tmpfs, which would otherwise hide it.
         tmp_silent_roots = tuple(
@@ -1089,6 +1100,10 @@ def prepare(plan: ToolLaunchPlan) -> PreparedSandboxLaunch:
             argv += ["--ro-bind", path, path]
         for root in tmp_silent_roots:
             argv += ["--ro-bind-try", root, root]
+        # An app folder under /tmp or /dev/shm goes after their tmpfs, which would otherwise hide it.
+        for path in app_paths:
+            if _within(path, "/tmp") or _within(path, "/dev/shm"):
+                argv += ["--ro-bind", path, path]
         argv += ["--bind", workdir, inner]
         if inner != workdir:
             argv += ["--bind", workdir, workdir]
@@ -1156,7 +1171,13 @@ def prepare(plan: ToolLaunchPlan) -> PreparedSandboxLaunch:
             close_fds = plan.close_fds,
             terminate_descendants = plan.terminate_descendants,
             cleanup_callbacks = [egress[1].close] if egress else [],
-            launch_limitations = workdir_limitations,
+            launch_limitations = workdir_limitations
+            # Said per launch, so a granted GPU can be checked: which nodes, or that none were found.
+            + (
+                (("gpu_devices_granted",) if gpu_paths else ("gpu_granted_but_no_devices",))
+                if plan.gpu
+                else ()
+            ),
             egress_proxy = egress_url,
         )
     except Exception:

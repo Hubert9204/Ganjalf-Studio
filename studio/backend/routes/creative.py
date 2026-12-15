@@ -309,3 +309,122 @@ def timeline_from_media(
         raise HTTPException(status_code = 422, detail = str(exc)) from None
     changes.record(project_id, workdir)
     return {"written": body.otio, "tracks": [t["name"] for t in built["tracks"]["children"]]}
+
+
+# --- creative apps (core/creative/apps) ------------------------------------------------------------
+
+
+class GrantRequest(BaseModel):
+    model_config = ConfigDict(extra = "forbid")
+
+    gpu: Optional[bool] = None
+    outsideProject: Optional[list[str]] = Field(default = None, max_length = 50)
+
+
+class RunRequest(BaseModel):
+    model_config = ConfigDict(extra = "forbid")
+
+    capability: str = Field(max_length = 64)
+    app: Optional[str] = Field(default = None, max_length = 32)
+    params: dict[str, Any] = Field(default_factory = dict)
+
+
+_APPS = ("filmcraft", "ffmpeg")
+
+
+def _app(app: str) -> str:
+    if app not in _APPS:
+        raise HTTPException(status_code = 404, detail = f"No creative app {app!r}")
+    return app
+
+
+@router.get("/apps")
+def list_apps(fresh: bool = False, current_subject: str = Depends(get_current_subject)) -> dict:
+    """Each app: installed or not, version, where from, its capabilities now and why one is off, grants."""
+    _owner()
+    from core.creative.apps import contract, registry
+
+    return {"contract": contract.VERSION, "apps": registry.apps(fresh = fresh)}
+
+
+@router.post("/apps/{app}/install")
+def install_app(
+    app: str,
+    current_subject: str = Depends(get_current_subject),
+    via_api_key: Annotated[bool, Depends(authenticated_via_api_key)] = False,
+) -> dict:
+    """Download the pinned version, check its SHA-256, unpack it outside every project."""
+    _owner(via_api_key, change = True)
+    from core.creative.apps import install, registry
+
+    if _app(app) not in install.PINNED:
+        raise HTTPException(
+            status_code = 409, detail = f"{app} comes with the system; Ganjalf does not install it"
+        )
+    try:
+        manifest = install.install(app)
+    except install.InstallError as exc:
+        raise HTTPException(status_code = 422, detail = str(exc)) from None
+    except OSError as exc:
+        raise HTTPException(status_code = 502, detail = f"the download failed: {exc}") from None
+    registry.forget()
+    return {"installed": manifest, "verify": install.verify(app)}
+
+
+@router.get("/apps/{app}/grants")
+def read_grants(app: str, current_subject: str = Depends(get_current_subject)) -> dict:
+    """What the user granted the app, and every change of it, newest first."""
+    _owner()
+    from storage import creative_db
+
+    return {**creative_db.grants(_app(app)), "log": creative_db.grant_log(app)}
+
+
+@router.put("/apps/{app}/grants")
+def change_grants(
+    app: str,
+    body: GrantRequest,
+    current_subject: str = Depends(get_current_subject),
+    via_api_key: Annotated[bool, Depends(authenticated_via_api_key)] = False,
+) -> dict:
+    """Grant or revoke the GPU, and the folders outside projects the app may read (never write)."""
+    _owner(via_api_key, change = True)
+    from core.creative.apps import registry
+    from core.inference.os_sandbox import overlaps_studio_state
+    from storage import creative_db
+
+    folders = None
+    if body.outsideProject is not None:
+        folders = []
+        home = os.path.realpath(os.path.expanduser("~"))
+        for given in body.outsideProject:
+            real = os.path.realpath(os.path.expanduser(given))
+            if not os.path.isabs(given) or not os.path.isdir(real):
+                raise HTTPException(
+                    status_code = 422, detail = f"{given} is not a folder on this machine"
+                )
+            if real in (os.path.dirname(real), home) or overlaps_studio_state(real):
+                raise HTTPException(
+                    status_code = 422, detail = f"{given} is too broad, or holds Ganjalf's own state"
+                )
+            folders.append(real)
+    changed = creative_db.set_grants(_app(app), gpu = body.gpu, outside_project = folders)
+    registry.forget()
+    return {**changed, "log": creative_db.grant_log(app)}
+
+
+@router.post("/projects/{project_id}/apps/run")
+def run_capability(
+    project_id: str,
+    body: RunRequest,
+    current_subject: str = Depends(get_current_subject),
+    via_api_key: Annotated[bool, Depends(authenticated_via_api_key)] = False,
+) -> dict:
+    """Run one capability on the project with the app Ganjalf picks, or the one named."""
+    _owner(via_api_key, change = True)
+    from core.creative.apps import service
+
+    workdir = _registered(project_id)
+    result = service.run(body.capability, body.params, workdir, app = body.app)
+    changes.record(project_id, workdir)
+    return result.as_dict()

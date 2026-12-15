@@ -5080,6 +5080,19 @@ def _media_tools(payload) -> list[dict]:
         return []
 
 
+def _creative_tools(payload) -> list[dict]:
+    """creative_app, in a Creative Studio project (core/creative/apps/service.py)."""
+    try:
+        from core.creative.apps import service as creative_apps
+        from core.inference.tools import _get_workdir
+
+        workdir = _get_workdir(getattr(payload, "session_id", None))
+        return [creative_apps.TOOL] if creative_apps.offered(workdir) else []
+    except Exception as exc:  # noqa: BLE001 -- the chat still has its other tools
+        logger.warning("Creative app tool unavailable: %s", exc)
+        return []
+
+
 def _check_page_offered(tool: dict) -> bool:
     """check_page only where the server has Playwright and Chromium; any other tool passes."""
     if tool.get("function", {}).get("name") != "check_page":

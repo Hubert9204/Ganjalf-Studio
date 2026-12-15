@@ -30,7 +30,15 @@ _inside: contextvars.ContextVar[bool] = contextvars.ContextVar(
     "creative_tool_inside", default = False
 )
 WRITING_TOOLS = frozenset(
-    {"terminal", "python", "edit_file", "generate_image", "generate_video", "edit_media"}
+    {
+        "terminal",
+        "python",
+        "edit_file",
+        "generate_image",
+        "generate_video",
+        "edit_media",
+        "creative_app",
+    }
 )
 
 

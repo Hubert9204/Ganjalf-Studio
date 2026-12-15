@@ -16023,6 +16023,12 @@ def _execute_tool_unhooked(
                 check_page(arguments, _get_workdir(session_id), cancel_event, website_policy),
                 name,
             )
+    if name == "creative_app":
+        from core.creative.apps import service as creative_apps
+        with _session_in_flight(session_id):
+            return _fit_result_to_room(
+                creative_apps.tool(arguments, _get_workdir(session_id)), name
+            )
     if name in ("edit_media", "check_media"):
         from core.media.tools import run as run_media
         with _session_in_flight(session_id):

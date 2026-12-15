@@ -757,6 +757,7 @@ def _run_agent(
     tools += [
         *agent_toolset.page_tool(agent, task, workdir),
         *agent_toolset.media_tools(agent, task, workdir),
+        *agent_toolset.creative_tools(agent, workdir),
         *given,
     ]
     guidance = agent_toolset.page_hint(tools)

@@ -1,0 +1,730 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Ganjalf Creative Studio M2 (core/creative/apps): the capability contract, the app registry, the
+command classifier, the sandboxed launch with read-only app folders and a revocable GPU grant, the
+FilmCraft and FFmpeg adapters, the per-project lock and the creative_app tool.
+
+The tests that run FilmCraft itself need its pinned archive: GANJALF_TEST_FILMCRAFT_ARCHIVE names the
+file (filmcraft-0.21.1-linux-x86_64.tar.gz). The ones that run FFmpeg need ffmpeg and ffprobe. Both need
+a working bubblewrap. Where any is missing they are skipped and say so.
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tarfile
+import threading
+import time
+from pathlib import Path
+
+import pytest
+
+_BACKEND_ROOT = Path(__file__).resolve().parents[1]
+if str(_BACKEND_ROOT) not in sys.path:
+    sys.path.insert(0, str(_BACKEND_ROOT))
+
+from core.creative import assets, layout, otio, protect  # noqa: E402
+from core.creative.apps import commands, contract, install, launch, locks, paths, registry, service  # noqa: E402
+from core.inference import os_sandbox  # noqa: E402
+from core.inference.os_sandbox import SandboxBuildError, ToolLaunchPlan  # noqa: E402
+from storage import creative_db, studio_db  # noqa: E402
+
+PROJECT = "creative-apps-p1"
+ARCHIVE = os.environ.get("GANJALF_TEST_FILMCRAFT_ARCHIVE", "")
+
+
+def _bwrap_works() -> bool:
+    if sys.platform != "linux" or shutil.which("bwrap") is None:
+        return False
+    try:
+        return (
+            subprocess.run(
+                ["bwrap", "--ro-bind", "/", "/", "--unshare-user", "true"],
+                capture_output = True,
+                timeout = 20,
+            ).returncode
+            == 0
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
+BWRAP = _bwrap_works()
+FFMPEG = shutil.which("ffmpeg") is not None and shutil.which("ffprobe") is not None
+needs_ffmpeg = pytest.mark.skipif(
+    not (BWRAP and FFMPEG), reason = "needs bubblewrap, ffmpeg and ffprobe"
+)
+needs_filmcraft = pytest.mark.skipif(
+    not (BWRAP and FFMPEG and os.path.isfile(ARCHIVE)),
+    reason = "needs bubblewrap, ffmpeg and GANJALF_TEST_FILMCRAFT_ARCHIVE",
+)
+
+
+def _clip(path: Path, source: str) -> None:
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-loglevel",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            f"{source}=s=640x360:r=30:d=4",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=f=440:d=4",
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "aac",
+            "-shortest",
+            str(path),
+        ],
+        check = True,
+    )
+
+
+@pytest.fixture
+def apps_home(tmp_path, monkeypatch):
+    home = tmp_path / "apps"
+    monkeypatch.setenv("GANJALF_APPS_HOME", str(home))
+    registry.forget()
+    yield home
+    registry.forget()
+    with studio_db.get_connection() as conn:
+        conn.execute("DELETE FROM creative_app_grants")
+        conn.execute("DELETE FROM creative_app_grant_log")
+        conn.commit()
+
+
+@pytest.fixture
+def project(tmp_path, apps_home):
+    root = tmp_path / "promo"
+    root.mkdir()
+    with studio_db.get_connection() as conn:
+        conn.execute(
+            "INSERT OR IGNORE INTO chat_projects (id, name, created_at, updated_at) VALUES (?, ?, 1, 1)",
+            (PROJECT, PROJECT),
+        )
+        conn.commit()
+    doc, sha, _ = layout.init(str(root), "Promo")
+    creative_db.register(PROJECT, os.path.realpath(root))
+    protect.forget_cache()
+    if FFMPEG:
+        source = tmp_path / "in"
+        source.mkdir()
+        _clip(source / "a.mp4", "testsrc2")
+        _clip(source / "b.mp4", "smptebars")
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-loglevel",
+                "error",
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "color=c=orange:s=200x100",
+                "-frames:v",
+                "1",
+                str(source / "logo.png"),
+            ],
+            check = True,
+        )
+        assets.import_files(
+            str(root), doc, [str(source / n) for n in ("a.mp4", "logo.png", "b.mp4")]
+        )
+        layout.write(str(root), doc, expect = sha)
+        raw = {
+            "output": "renders/main.mp4",
+            "size": "640x360",
+            "fps": 30,
+            "clips": [
+                {"file": "assets/source/a.mp4", "start": 1, "end": 3, "text": "Ganjalf"},
+                {"file": "assets/source/logo.png"},
+                {"file": "assets/source/b.mp4", "start": 0, "end": 2},
+            ],
+        }
+        otio.write(str(root / "timeline" / "main.otio"), otio.from_media(raw, {}))
+    yield root
+    with studio_db.get_connection() as conn:
+        conn.execute("DELETE FROM creative_snapshots WHERE project_id = ?", (PROJECT,))
+        conn.execute("DELETE FROM creative_projects WHERE project_id = ?", (PROJECT,))
+        conn.commit()
+    protect.forget_cache()
+
+
+# --- the contract --------------------------------------------------------------------------------
+
+
+def test_the_contract_checks_its_parameters():
+    assert contract.check("media.export", {})["out"] == "renders/main.mp4"
+    assert (
+        contract.check("timeline.edit", {"ops": [{"op": "title", "clip": 0, "text": " Hi "}]})[
+            "ops"
+        ][0]["text"]
+        == "Hi"
+    )
+    for capability, params, words in [
+        ("nope", {}, "unknown capability"),
+        ("timeline.edit", {"ops": []}, "1 to 100"),
+        ("timeline.edit", {"ops": [{"op": "zoom", "clip": 0, "text": "x"}]}, "must be one of"),
+        ("frame.render", {"out": "a.jpg"}, ".png"),
+        ("media.export", {"format": "gif"}, "format"),
+        ("media.export", {"bogus": 1}, "unknown parameters"),
+        ("timeline.export_otio", {}, "otio is the"),
+    ]:
+        with pytest.raises(contract.CapabilityError, match = words):
+            contract.check(capability, params)
+
+
+# --- the classifier --------------------------------------------------------------------------------
+
+
+def test_commands_are_judged_by_their_arguments_too(project, tmp_path):
+    w = str(project)
+    assert commands.classify(
+        "file.exportMedia", {"path": str(project / "renders" / "a.mp4")}, w
+    ).allowed
+    into_originals = commands.classify("file.exportMedia", {"path": "assets/source/a.mp4"}, w)
+    assert not into_originals.allowed and "original" in into_originals.reason
+    outside = commands.classify("file.saveAs", {"path": str(tmp_path / "elsewhere.fcproj")}, w)
+    assert not outside.allowed and "outside the project" in outside.reason
+    sneaky = commands.classify("file.saveAs", {"path": "renders/../../escape.fcproj"}, w)
+    assert not sneaky.allowed
+    hidden = commands.classify(
+        "graphics.set", {"props": {"image": str(tmp_path / "secret.png")}}, w
+    )
+    assert not hidden.allowed and "not granted" in hidden.reason
+    assert not commands.classify("totally.new", {}, w).allowed
+    destructive = commands.classify("prefs.reset", {}, w)
+    assert not destructive.allowed and "confirmation" in destructive.reason
+    assert commands.classify("prefs.reset", {}, w, confirmed = True).allowed
+    assert commands.classify("graphics.newText", {"text": "Hi / there ../ ~", "time": 0}, w).allowed
+
+
+def test_a_granted_folder_is_for_reading_only(project, tmp_path):
+    library = tmp_path / "library"
+    library.mkdir()
+    (library / "music.wav").write_bytes(b"x")
+    w = str(project)
+    assert not commands.classify("file.import", {"paths": [str(library / "music.wav")]}, w).allowed
+    creative_db.set_grants("filmcraft", outside_project = [str(library)])
+    read = commands.classify("file.import", {"paths": [str(library / "music.wav")]}, w)
+    assert read.allowed and read.reads_outside == [str(library / "music.wav")]
+    assert not commands.classify("file.exportMedia", {"path": str(library / "out.mp4")}, w).allowed
+    assert not commands.classify(
+        "file.import", {"paths": [str(library / "music.wav")]}, w, app = "ffmpeg"
+    ).allowed
+
+
+# --- the sandbox launch ----------------------------------------------------------------------------
+
+
+def test_read_only_folders_must_be_safe(tmp_path):
+    work = tmp_path / "work"
+    work.mkdir()
+    for bad in (
+        "relative/dir",
+        str(work),
+        str(work / "sub"),
+        str(tmp_path),
+        str(tmp_path / "missing"),
+    ):
+        if bad == str(work / "sub"):
+            (work / "sub").mkdir()
+        with pytest.raises(SandboxBuildError):
+            os_sandbox.checked_read_only_paths(
+                ToolLaunchPlan(argv = ("true",), workdir = str(work), env = {}, read_only_paths = (bad,))
+            )
+
+
+@pytest.mark.skipif(not BWRAP, reason = "needs bubblewrap")
+def test_the_app_folder_is_read_only_and_the_gpu_only_when_granted(tmp_path, monkeypatch):
+    from core.inference import sandbox_linux
+
+    app = tmp_path / "app"
+    app.mkdir()
+    (app / "tool.sh").write_text("echo ran\n")
+    work = tmp_path / "work"
+    work.mkdir()
+    monkeypatch.setattr(sandbox_linux, "gpu_device_paths", lambda: ("/dev/null",))
+    for gpu in (False, True):
+        prepared = sandbox_linux.prepare(
+            ToolLaunchPlan(
+                argv = ("/bin/sh", "-c", f"sh {app}/tool.sh; echo x > {app}/tool.sh; echo $?"),
+                workdir = str(work),
+                env = {"PATH": "/usr/bin:/bin"},
+                requested_mode = "required",
+                read_only_paths = (str(app),),
+                gpu = gpu,
+            )
+        )
+        try:
+            argv = list(prepared.argv)
+            granted = [argv[i : i + 3] for i, a in enumerate(argv) if a == "--dev-bind-try"]
+            assert granted == ([["--dev-bind-try", "/dev/null", "/dev/null"]] if gpu else [])
+            assert ("gpu_devices_granted" in prepared.launch_limitations) is gpu
+            done = subprocess.run(
+                prepared.argv,
+                pass_fds = prepared.pass_fds,
+                capture_output = True,
+                text = True,
+                timeout = 60,
+                cwd = prepared.workdir,
+                env = prepared.env,
+            )
+        finally:
+            prepared.cleanup()
+        assert done.stdout.splitlines()[0] == "ran"
+        assert (app / "tool.sh").read_text() == "echo ran\n"
+
+
+def test_gpu_grants_start_off_can_be_revoked_and_are_logged(apps_home):
+    assert creative_db.grants("filmcraft")["gpu"] is False
+    creative_db.set_grants("filmcraft", gpu = True)
+    assert creative_db.grants("filmcraft")["gpu"] is True
+    creative_db.set_grants("filmcraft", gpu = False)
+    assert creative_db.grants("filmcraft")["gpu"] is False
+    assert [entry["gpu"] for entry in creative_db.grant_log("filmcraft")] == [False, True]
+    assert creative_db.grants("ffmpeg")["gpu"] is False
+
+
+@needs_ffmpeg
+def test_an_app_cannot_write_outside_the_project_even_past_the_checks(project, tmp_path):
+    """Acceptance 3: the classifier refuses first; if it were wrong, the sandbox still refuses: the
+    file never reaches the host, wherever outside the project it is aimed."""
+    targets = [tmp_path / "escaped.png", Path.home() / f".ganjalf-m2-escape-{os.getpid()}.png"]
+    try:
+        for target in targets:
+            launch.run(
+                [
+                    "ffmpeg",
+                    "-loglevel",
+                    "error",
+                    "-y",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "color=c=red:s=16x16",
+                    "-frames:v",
+                    "1",
+                    str(target),
+                ],
+                str(project),
+                app = "ffmpeg",
+                timeout = 60,
+            )
+            assert not target.exists(), target
+        made = launch.run(
+            [
+                "ffmpeg",
+                "-loglevel",
+                "error",
+                "-y",
+                "-f",
+                "lavfi",
+                "-i",
+                "color=c=red:s=16x16",
+                "-frames:v",
+                "1",
+                "renders/inside.png",
+            ],
+            str(project),
+            app = "ffmpeg",
+            timeout = 60,
+        )
+        assert made[0] == 0 and (project / "renders" / "inside.png").exists()
+    finally:
+        for target in targets:
+            target.unlink(missing_ok = True)
+
+
+# --- install and registry --------------------------------------------------------------------------
+
+
+def test_install_refuses_a_wrong_hash_and_a_tar_that_leaves_its_folder(
+    apps_home, tmp_path, monkeypatch
+):
+    fake = tmp_path / "fake.tar.gz"
+    with tarfile.open(fake, "w:gz") as tf:
+        data = b"#!/bin/sh\n"
+        info = tarfile.TarInfo("../../evil")
+        info.size = len(data)
+        tf.addfile(info, io.BytesIO(data))
+    monkeypatch.setattr(install, "host", lambda: ("linux", "x86_64"))
+    with pytest.raises(install.InstallError, match = "not the pinned"):
+        install.install("filmcraft", archive = str(fake))
+    name, _ = install.PINNED["filmcraft"]["assets"][("linux", "x86_64")]
+    pins = {
+        **install.PINNED["filmcraft"]["assets"],
+        ("linux", "x86_64"): (name, install._sha256(str(fake))),
+    }
+    monkeypatch.setitem(install.PINNED["filmcraft"], "assets", pins)
+    with pytest.raises(install.InstallError, match = "does not unpack"):
+        install.install("filmcraft", archive = str(fake))
+    assert not (tmp_path / "evil").exists() and install.installed("filmcraft") is None
+
+
+def _found(
+    commands_list,
+    tools_list = ("command_run", "sequence_inspect", "render_frame"),
+    version = "0.21.1",
+):
+    return lambda cli: {
+        "version": version,
+        "commands": list(commands_list),
+        "tools": list(tools_list),
+    }
+
+
+def test_the_registry_turns_off_a_capability_whose_command_is_missing(apps_home, monkeypatch):
+    monkeypatch.setattr(registry, "filmcraft_cli", lambda: ("/usr/bin/filmcraft-cli", "system"))
+    everything = {c for needs in registry.FILMCRAFT_NEEDS.values() for c in needs[0]}
+    full = registry.filmcraft(_found(everything))
+    assert (
+        all(entry["ok"] for entry in full["capabilities"].values()) and full["version"] == "0.21.1"
+    )
+    missing = registry.filmcraft(_found(everything - {"file.exportMedia"}))
+    assert missing["capabilities"]["media.export"] == {
+        "ok": False,
+        "reason": "FilmCraft 0.21.1 lacks file.exportMedia",
+    }
+    assert missing["capabilities"]["timeline.import_otio"]["ok"]
+    no_render = registry.filmcraft(_found(everything, ("command_run", "sequence_inspect")))
+    assert not no_render["capabilities"]["frame.render"]["ok"]
+    newer = registry.filmcraft(_found(everything, version = "0.22.0"))
+    assert (
+        not newer["available"]
+        and "outside the versions" in newer["capabilities"]["timeline.edit"]["reason"]
+    )
+    found = {
+        "filmcraft": missing,
+        "ffmpeg": {"capabilities": {c: {"ok": True, "reason": ""} for c in contract.CAPABILITIES}},
+    }
+    assert service.choose("media.export", str(apps_home), found = found) == "ffmpeg"
+    with pytest.raises(contract.CapabilityError, match = "lacks file.exportMedia"):
+        service.choose("media.export", str(apps_home), "filmcraft", found)
+
+
+def test_the_version_range():
+    assert registry.in_range("filmcraft-cli 0.21.1", ">=0.21.0,<0.22.0")
+    assert not registry.in_range("0.22.0", ">=0.21.0,<0.22.0")
+    assert not registry.in_range("nightly", ">=0.21.0,<0.22.0")
+
+
+# --- the lock --------------------------------------------------------------------------------------
+
+
+def test_two_tasks_on_one_project_file_take_turns(tmp_path):
+    """Acceptance 4: the second waits for the first, they never overlap."""
+    target = tmp_path / "main.fcproj"
+    target.write_text("{}")
+    inside, overlap, waits = [], [], []
+
+    def task(name):
+        with locks.hold(str(target)) as waited:
+            waits.append(waited)
+            if inside:
+                overlap.append(name)
+            inside.append(name)
+            time.sleep(0.3)
+            inside.remove(name)
+
+    threads = [threading.Thread(target = task, args = (n,)) for n in ("a", "b")]
+    for t in threads:
+        t.start()
+    time.sleep(0.05)
+    assert (
+        locks.waiting(str(tmp_path / "." / "main.fcproj")) == 1
+    )  # another spelling, the same lock
+    for t in threads:
+        t.join()
+    assert not overlap and max(waits) >= 0.2
+
+
+# --- the adapters ----------------------------------------------------------------------------------
+
+
+def _frames(path: Path) -> float:
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
+        capture_output = True,
+        text = True,
+        check = True,
+    ).stdout
+    return round(float(out), 1)
+
+
+CALLS = [
+    ("timeline.import_otio", {}),
+    ("timeline.edit", {"ops": [{"op": "title", "clip": 2, "text": "Fine"}]}),
+    ("frame.render", {"seconds": 1.0, "out": "qc/{app}.png"}),
+    ("media.export", {"out": "renders/{app}.mp4"}),
+    ("timeline.export_otio", {"otio": "timeline/{app}.otio"}),
+]
+
+
+def _same_cut(project: Path, app: str, found: dict) -> None:
+    for capability, params in CALLS:
+        given = {k: (v.format(app = app) if isinstance(v, str) else v) for k, v in params.items()}
+        result = service.run(capability, given, str(project), app = app, found = found)
+        assert result.ok, (capability, result.error)
+    assert _frames(project / "renders" / f"{app}.mp4") == 8.0
+    assert (project / "qc" / f"{app}.png").read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+    back = otio.to_media(otio.read(str(project / "timeline" / f"{app}.otio")))
+    assert [c["file"] for c in back["clips"]] == [
+        "assets/source/a.mp4",
+        "assets/source/logo.png",
+        "assets/source/b.mp4",
+    ]
+    doc, _, _ = layout.read(str(project))
+    assert assets.verify(str(project), doc)["ok"] == [
+        "assets/source/a.mp4",
+        "assets/source/logo.png",
+        "assets/source/b.mp4",
+    ]
+
+
+@needs_ffmpeg
+def test_the_test_cut_with_ffmpeg(project):
+    found = {"filmcraft": {"capabilities": {}}, "ffmpeg": registry.ffmpeg()}
+    _same_cut(project, "ffmpeg", found)
+    saved = json.loads((project / "apps" / "ffmpeg" / "main.json").read_text())
+    assert saved["clips"][0]["text"] == "Ganjalf" and saved["clips"][2]["text"] == "Fine"
+
+
+@needs_filmcraft
+def test_the_same_cut_with_filmcraft_installed_by_ganjalf(project):
+    """Acceptance 1: the caller's calls are the same; only the app changes."""
+    manifest = install.install("filmcraft", archive = ARCHIVE)
+    assert install.verify("filmcraft")["intact"] and manifest["version"] == "0.21.1"
+    found = registry.apps(fresh = True)
+    assert found["filmcraft"]["version"] == "0.21.1" and found["filmcraft"]["available"]
+    _same_cut(project, "filmcraft", found)
+    _same_cut(project, "ffmpeg", found)
+
+
+@needs_filmcraft
+def test_filmcraft_does_not_save_over_a_project_changed_meanwhile(project, monkeypatch):
+    install.install("filmcraft", archive = ARCHIVE)
+    found = registry.apps(fresh = True)
+    assert service.run("timeline.import_otio", {}, str(project), app = "filmcraft", found = found).ok
+    from core.creative.apps import filmcraft as fc
+
+    real = fc.FilmCraft._add_titles
+
+    def meanwhile(self, session, titles):
+        (project / "apps" / "filmcraft" / "main.fcproj").write_text("edited by hand")
+        return real(self, session, titles)
+
+    monkeypatch.setattr(fc.FilmCraft, "_add_titles", meanwhile)
+    result = service.run(
+        "timeline.edit",
+        {"ops": [{"op": "title", "clip": 0, "text": "X"}]},
+        str(project),
+        app = "filmcraft",
+        found = found,
+    )
+    assert not result.ok and "changed by someone else" in result.error
+    assert (project / "apps" / "filmcraft" / "main.fcproj").read_text() == "edited by hand"
+
+
+@needs_ffmpeg
+def test_ffmpeg_does_not_save_over_a_project_changed_meanwhile(project, monkeypatch):
+    found = {"filmcraft": {"capabilities": {}}, "ffmpeg": registry.ffmpeg()}
+    assert service.run("timeline.import_otio", {}, str(project), app = "ffmpeg", found = found).ok
+    from core.creative.apps import ffmpeg as ff
+
+    real = ff.Ffmpeg._load
+
+    def meanwhile(self, path):
+        raw = real(self, path)
+        Path(path).write_text(Path(path).read_text().replace("Ganjalf", "Mine"))
+        return raw
+
+    monkeypatch.setattr(ff.Ffmpeg, "_load", meanwhile)
+    result = service.run(
+        "timeline.edit",
+        {"ops": [{"op": "title", "clip": 0, "text": "X"}]},
+        str(project),
+        app = "ffmpeg",
+        found = found,
+    )
+    assert not result.ok and "changed by someone else" in result.error
+    assert "Mine" in (project / "apps" / "ffmpeg" / "main.json").read_text()
+
+
+@needs_ffmpeg
+def test_two_edits_at_once_both_land(project, monkeypatch):
+    """Acceptance 4 with the adapter: in turn, so the second reads what the first saved."""
+    found = {"filmcraft": {"capabilities": {}}, "ffmpeg": registry.ffmpeg()}
+    assert service.run("timeline.import_otio", {}, str(project), app = "ffmpeg", found = found).ok
+    from core.creative.apps import ffmpeg as ff
+
+    real = ff.Ffmpeg._load
+
+    def slow(self, path):
+        raw = real(self, path)
+        time.sleep(0.4)  # a window in which, without the lock, the other edit would be lost
+        return raw
+
+    monkeypatch.setattr(ff.Ffmpeg, "_load", slow)
+    results = []
+
+    def edit(clip, text):
+        results.append(
+            service.run(
+                "timeline.edit",
+                {"ops": [{"op": "title", "clip": clip, "text": text}]},
+                str(project),
+                app = "ffmpeg",
+                found = found,
+            )
+        )
+
+    threads = [threading.Thread(target = edit, args = a) for a in ((1, "Logo"), (2, "Fine"))]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert all(r.ok for r in results), [r.error for r in results]
+    assert max(r.details["waited"] for r in results) >= 0.3
+    saved = json.loads((project / "apps" / "ffmpeg" / "main.json").read_text())
+    assert [c.get("text") for c in saved["clips"]] == ["Ganjalf", "Logo", "Fine"]
+
+
+@needs_ffmpeg
+def test_an_export_into_the_originals_is_refused(project):
+    found = {"filmcraft": {"capabilities": {}}, "ffmpeg": registry.ffmpeg()}
+    assert service.run("timeline.import_otio", {}, str(project), app = "ffmpeg", found = found).ok
+    result = service.run(
+        "media.export", {"out": "assets/source/a.mp4"}, str(project), app = "ffmpeg", found = found
+    )
+    assert not result.ok and "original" in result.error
+
+
+# --- the tool and permissions ----------------------------------------------------------------------
+
+
+def test_the_tool_is_offered_only_in_creative_projects(project, tmp_path):
+    assert service.offered(str(project))
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    assert not service.offered(str(plain))
+    assert "not a Creative Studio project" in service.tool(
+        {"capability": "media.export"}, str(plain)
+    )
+
+
+def test_in_ask_mode_an_export_asks_first():
+    """Acceptance 3: Ask asks before every creative_app call, the export included."""
+    from state.tool_policy import needs_tool_confirmation
+
+    export = {"capability": "media.export", "params": {"out": "renders/a.mp4"}}
+    assert needs_tool_confirmation(
+        confirm_tool_calls = True,
+        bypass_permissions = False,
+        permission_mode = "ask",
+        name = "creative_app",
+        arguments = export,
+    )
+    assert needs_tool_confirmation(
+        confirm_tool_calls = True,
+        bypass_permissions = False,
+        permission_mode = "auto",
+        name = "creative_app",
+        arguments = export,
+    )
+
+
+def test_creative_app_counts_as_a_writing_tool_for_the_users_edits():
+    from core.creative import changes
+    assert "creative_app" in changes.WRITING_TOOLS
+
+
+# --- over HTTP -------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def http(project, monkeypatch):
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from auth.authentication import authenticated_via_api_key, get_current_subject
+    from routes import creative as creative_routes
+
+    monkeypatch.setattr(creative_routes, "_workdir", lambda project_id: os.path.realpath(project))
+    app = FastAPI()
+    app.include_router(creative_routes.router, prefix = "/api/creative")
+    app.dependency_overrides[get_current_subject] = lambda: "unsloth"
+    app.dependency_overrides[authenticated_via_api_key] = lambda: False
+    return TestClient(app), app
+
+
+def test_grants_over_http_are_checked_and_logged(http, tmp_path):
+    from auth.authentication import authenticated_via_api_key
+
+    client, app = http
+    assert client.get("/api/creative/apps/filmcraft/grants").json()["gpu"] is False
+    assert client.get("/api/creative/apps/blender/grants").status_code == 404
+    on = client.put("/api/creative/apps/filmcraft/grants", json = {"gpu": True}).json()
+    assert on["gpu"] is True and on["log"][0]["gpu"] is True
+    off = client.put("/api/creative/apps/filmcraft/grants", json = {"gpu": False}).json()
+    assert off["gpu"] is False and [e["gpu"] for e in off["log"]] == [False, True]
+    for too_broad in ("/", str(Path.home()), "relative", str(tmp_path / "missing")):
+        assert (
+            client.put(
+                "/api/creative/apps/filmcraft/grants", json = {"outsideProject": [too_broad]}
+            ).status_code
+            == 422
+        )
+    library = tmp_path / "library"
+    library.mkdir()
+    ok = client.put("/api/creative/apps/filmcraft/grants", json = {"outsideProject": [str(library)]})
+    assert ok.json()["outsideProject"] == [os.path.realpath(library)]
+    app.dependency_overrides[authenticated_via_api_key] = lambda: True
+    assert client.put("/api/creative/apps/filmcraft/grants", json = {"gpu": True}).status_code == 403
+    assert client.post("/api/creative/apps/filmcraft/install").status_code == 403
+
+
+def test_apps_over_http(http, monkeypatch):
+    client, _ = http
+    everything = {c for needs in registry.FILMCRAFT_NEEDS.values() for c in needs[0]}
+    monkeypatch.setattr(registry, "filmcraft_cli", lambda: ("/usr/bin/filmcraft-cli", "system"))
+    monkeypatch.setattr(registry, "_probe_filmcraft", _found(everything - {"file.exportOtio"}))
+    listed = client.get("/api/creative/apps", params = {"fresh": True}).json()
+    caps = listed["apps"]["filmcraft"]["capabilities"]
+    assert (
+        listed["contract"] == contract.VERSION
+        and not caps["timeline.export_otio"]["ok"]
+        and caps["media.export"]["ok"]
+    )
+    assert client.post("/api/creative/apps/ffmpeg/install").status_code == 409
+
+
+@needs_ffmpeg
+def test_a_capability_over_http(http, project):
+    client, _ = http
+    done = client.post(
+        f"/api/creative/projects/{PROJECT}/apps/run",
+        json = {"capability": "timeline.import_otio", "app": "ffmpeg"},
+    ).json()
+    assert (
+        done["ok"]
+        and done["outputs"] == ["apps/ffmpeg/main.json"]
+        and done["contract"] == contract.VERSION
+    )
+    refused = client.post(
+        f"/api/creative/projects/{PROJECT}/apps/run",
+        json = {"capability": "media.export", "app": "ffmpeg", "params": {"out": "../x.mp4"}},
+    ).json()
+    assert not refused["ok"] and "outside the project" in refused["error"]
