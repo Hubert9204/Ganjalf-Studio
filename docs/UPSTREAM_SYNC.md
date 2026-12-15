@@ -21,6 +21,17 @@ Controllo fatto in chat con git anonimo (tag e commit): l'API GitHub e le pagine
 di `unslothai/llama.cpp` e `ggml-org/llama.cpp` non sono raggiungibili dalle sessioni. Asset,
 manifest e issue **non sono stati verificati da qui**: il controllo dei binari spetta all'utente.
 
+**Verifica degli asset (15/12, pomeriggio):** scaricati direttamente dalla release (gli URL di
+download funzionano dalla sessione, l'API no).
+- Il manifest elenca gli stessi 39 pacchetti di `b12966-mix-e49c75f`, per le stesse piattaforme;
+  `llama-prebuilt-sha256.json` ha 42 voci come prima.
+- Sha256 controllati: `linux-x64-cpu`, `linux-x64-cuda12-newer`, `linux-x64-cuda13-newer`, tutti
+  uguali a quelli del file dei checksum. I pacchetti CUDA 12/13 `newer`, `older` e `portable`
+  coprono sm_89 (RTX 4060).
+- `llama-server --version` del pacchetto CPU: `build 13171, commit d967bd480`. `libllama` contiene
+  l'architettura `qwen4`, sia nel pacchetto CPU sia in quello CUDA 13.
+- Non provato qui: l'avvio sulla GPU, che si vede solo sul PC dell'utente.
+
 - Tra i due tag: 205 commit upstream (b12966..b13171) e 115 patch Unsloth in più nel `pr-set`
   (da 49 a 146). Nessuna patch del pin manca nella candidata: l'unica tolta è `model: qwen4`
   (ggml-org #33626), ora parte di upstream. Le correzioni della regressione Windows CUDA 12
