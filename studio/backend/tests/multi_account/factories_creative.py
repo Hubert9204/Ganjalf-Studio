@@ -22,5 +22,9 @@ SKIPPED: dict[str, str] = {
         ("GET", "/projects/{project_id}/changes"),
         ("POST", "/projects/{project_id}/timeline/from-media"),
         ("POST", "/projects/{project_id}/apps/run"),
+        ("GET", "/projects/{project_id}/desktop"),
+        ("PUT", "/projects/{project_id}/desktop"),
+        ("POST", "/projects/{project_id}/desktop/start"),
+        ("POST", "/projects/{project_id}/desktop/stop"),
     )
 }

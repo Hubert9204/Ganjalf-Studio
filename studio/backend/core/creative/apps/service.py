@@ -17,6 +17,8 @@ from . import contract, registry
 from .contract import CapabilityError, Result
 
 DEFAULT_ORDER = ("filmcraft", "ffmpeg")
+# Asked for by name only: it acts in a window the user may be looking at.
+DESKTOP = "filmcraft-desktop"
 
 TOOL = {
     "type": "function",
@@ -27,14 +29,16 @@ TOOL = {
             "follows: the same call works with FilmCraft or FFmpeg. Capabilities: timeline.import_otio "
             "(load timeline/main.otio into the app's project file), timeline.export_otio, timeline.edit "
             "(titles over clips), frame.render (one frame to a PNG, to look at it), media.export (the film, "
-            "into renders/). Apps run in the sandbox: they write only inside the project, never in "
+            "into renders/). With app 'filmcraft-desktop', in the FilmCraft window the user opened "
+            "through the desktop bridge, also app.screenshot and app.state. Headless apps run in the "
+            "sandbox: they write only inside the project, never in "
             "assets/source (the user's originals). Leave 'app' out to let Ganjalf pick one that can do it."
         ),
         "parameters": {
             "type": "object",
             "properties": {
                 "capability": {"type": "string", "enum": list(contract.CAPABILITIES)},
-                "app": {"type": "string", "enum": list(DEFAULT_ORDER)},
+                "app": {"type": "string", "enum": [*DEFAULT_ORDER, DESKTOP]},
                 "params": {
                     "type": "object",
                     "description": (
@@ -105,6 +109,8 @@ METHODS = {
     "timeline.edit": "edit",
     "frame.render": "render_frame",
     "media.export": "export",
+    "app.screenshot": "screenshot",
+    "app.state": "state",
 }
 
 
@@ -122,7 +128,22 @@ def run(
         if not protect.is_creative(workdir):
             raise CapabilityError("this is not a Creative Studio project")
         checked = contract.check(capability, params if params is not None else {})
-        name = choose(capability, workdir, app or (params or {}).get("app"), found)
+        wanted = app or (params or {}).get("app")
+        if wanted == DESKTOP:
+            from storage import creative_db
+
+            from .desktop import FilmCraftDesktop
+
+            name = DESKTOP
+            project_id = creative_db.project_for_workdir(os.path.realpath(workdir))
+            if project_id is None:
+                raise CapabilityError("this project is not registered as a Creative Studio project")
+            return getattr(FilmCraftDesktop(workdir, project_id), METHODS[capability])(checked)
+        if capability in contract.DESKTOP_ONLY:
+            raise CapabilityError(
+                f"{capability} needs an app with a window: ask for app {DESKTOP!r}"
+            )
+        name = choose(capability, workdir, wanted, found)
         return getattr(adapter(name, workdir), METHODS[capability])(checked)
     except CapabilityError as exc:
         return Result(False, capability, name, error = str(exc))

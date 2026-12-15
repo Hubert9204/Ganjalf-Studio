@@ -428,3 +428,100 @@ def run_capability(
     result = service.run(body.capability, body.params, workdir, app = body.app)
     changes.record(project_id, workdir)
     return result.as_dict()
+
+
+# --- the desktop bridge (core/creative/apps/desktop.py) ---------------------------------------------
+
+
+class DesktopRequest(BaseModel):
+    model_config = ConfigDict(extra = "forbid")
+
+    device: Optional[str] = Field(default = None, max_length = 200)
+    root: str = Field(default = "", max_length = 64)
+    folder: str = Field(default = "", max_length = 1024)
+
+
+class DesktopStart(BaseModel):
+    model_config = ConfigDict(extra = "forbid")
+
+    project: Optional[str] = Field(default = None, max_length = 500)
+
+
+@router.get("/projects/{project_id}/desktop")
+def read_desktop(project_id: str, current_subject: str = Depends(get_current_subject)) -> dict:
+    """Where the project is on a desktop, whether that device is connected and opened its bridge."""
+    _owner()
+    _registered(project_id)
+    from core.creative.apps import desktop
+
+    return desktop.describe(project_id)
+
+
+@router.put("/projects/{project_id}/desktop")
+def link_desktop(
+    project_id: str,
+    body: DesktopRequest,
+    current_subject: str = Depends(get_current_subject),
+    via_api_key: Annotated[bool, Depends(authenticated_via_api_key)] = False,
+) -> dict:
+    """Link the project to a folder of a connected device (``device`` null unlinks it). The folder must
+    be one the user allowed there, and must hold this very project."""
+    _owner(via_api_key, change = True)
+    _registered(project_id)
+    from core.creative.apps import desktop
+    from core.devices import links
+    from core.devices.ganjalf_device import Refused, check_path
+    from storage import creative_db
+    from utils.account_context import current_account_id
+
+    if body.device is None:
+        creative_db.set_desktop(project_id, None)
+        return desktop.describe(project_id)
+    link = links.live(body.device)
+    if link is None or link.account.account_id != current_account_id():
+        raise HTTPException(status_code = 409, detail = "That device is not connected now")
+    if not any(root["id"] == body.root and root["there"] for root in link.roots):
+        raise HTTPException(status_code = 422, detail = "That folder is not one the device allows")
+    if body.folder:
+        try:
+            check_path(body.folder)
+        except Refused as exc:
+            raise HTTPException(status_code = 422, detail = str(exc)) from None
+    creative_db.set_desktop(project_id, body.device, body.root, body.folder)
+    return desktop.describe(project_id)
+
+
+@router.post("/projects/{project_id}/desktop/start")
+def start_desktop(
+    project_id: str,
+    body: DesktopStart,
+    current_subject: str = Depends(get_current_subject),
+    via_api_key: Annotated[bool, Depends(authenticated_via_api_key)] = False,
+) -> dict:
+    """Have the desktop open FilmCraft on this project, through its bridge."""
+    _owner(via_api_key, change = True)
+    workdir = _registered(project_id)
+    from core.creative.apps.contract import CapabilityError
+    from core.creative.apps.desktop import FilmCraftDesktop
+
+    try:
+        return FilmCraftDesktop(workdir, project_id).start(body.project)
+    except CapabilityError as exc:
+        raise HTTPException(status_code = 409, detail = str(exc)) from None
+
+
+@router.post("/projects/{project_id}/desktop/stop")
+def stop_desktop(
+    project_id: str,
+    current_subject: str = Depends(get_current_subject),
+    via_api_key: Annotated[bool, Depends(authenticated_via_api_key)] = False,
+) -> dict:
+    _owner(via_api_key, change = True)
+    workdir = _registered(project_id)
+    from core.creative.apps.contract import CapabilityError
+    from core.creative.apps.desktop import FilmCraftDesktop
+
+    try:
+        return FilmCraftDesktop(workdir, project_id).stop()
+    except CapabilityError as exc:
+        raise HTTPException(status_code = 409, detail = str(exc)) from None

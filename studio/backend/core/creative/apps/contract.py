@@ -24,7 +24,11 @@ CAPABILITIES: dict[str, tuple[str, str]] = {
     "timeline.edit": ("Change the app project: titles over clips", "write"),
     "frame.render": ("Render one frame of the app project to a PNG in the project", "write"),
     "media.export": ("Export the app project as a film in the project", "export"),
+    # Only an app with a window on the desktop (FilmCraft through the desktop bridge).
+    "app.screenshot": ("A screenshot of the app's window, as a PNG in the project", "write"),
+    "app.state": ("What the app's window has open, and whether it has unsaved changes", "read"),
 }
+DESKTOP_ONLY = ("app.screenshot", "app.state")
 EDIT_OPS = ("title",)
 EXPORT_FORMATS = {"h264": ".mp4"}
 
@@ -138,6 +142,11 @@ def check(capability: str, params: Any) -> dict:
         out["out"] = _text(params, "out", "renders/main" + EXPORT_FORMATS[fmt])
         if not out["out"].lower().endswith(EXPORT_FORMATS[fmt]):
             raise CapabilityError(f"out must end with {EXPORT_FORMATS[fmt]}")
+    elif capability == "app.screenshot":
+        allowed |= {"out"}
+        out["out"] = _text(params, "out", "qc/desktop.png")
+        if not out["out"].lower().endswith(".png"):
+            raise CapabilityError("out must be a .png file")
     unknown = sorted(set(params) - allowed - {"app"})
     if unknown:
         raise CapabilityError(f"unknown parameters: {', '.join(unknown)}")

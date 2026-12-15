@@ -45,6 +45,18 @@ def ensure_schema(conn: sqlite3.Connection) -> None:
         )
         """
     )
+    # Where a creative project is on a desktop the bridge reaches: a device, one of its allowed folders.
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS creative_desktop (
+            project_id TEXT NOT NULL PRIMARY KEY REFERENCES creative_projects(project_id) ON DELETE CASCADE,
+            device TEXT NOT NULL,
+            root TEXT NOT NULL,
+            folder TEXT NOT NULL DEFAULT '',
+            updated_at INTEGER NOT NULL
+        )
+        """
+    )
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS creative_app_grant_log (
@@ -198,3 +210,38 @@ def grant_log(app: str, limit: int = 50) -> list[dict]:
             (app, limit),
         ).fetchall()
     return [{**json.loads(row[0]), "at": row[1]} for row in rows]
+
+
+def desktop(project_id: str) -> Optional[dict]:
+    try:
+        with _connect() as conn:
+            row = conn.execute(
+                "SELECT device, root, folder, updated_at FROM creative_desktop WHERE project_id = ?",
+                (project_id,),
+            ).fetchone()
+    except sqlite3.OperationalError:
+        return None
+    return (
+        None
+        if row is None
+        else {"device": row[0], "root": row[1], "folder": row[2], "updatedAt": row[3]}
+    )
+
+
+def set_desktop(
+    project_id: str,
+    device: Optional[str],
+    root: str = "",
+    folder: str = "",
+) -> Optional[dict]:
+    with _connect("BEGIN IMMEDIATE") as conn:
+        if device is None:
+            conn.execute("DELETE FROM creative_desktop WHERE project_id = ?", (project_id,))
+        else:
+            conn.execute(
+                "INSERT INTO creative_desktop (project_id, device, root, folder, updated_at) VALUES (?, ?, ?, ?, ?) "
+                "ON CONFLICT(project_id) DO UPDATE SET device = excluded.device, root = excluded.root, "
+                "folder = excluded.folder, updated_at = excluded.updated_at",
+                (project_id, device, root, folder, _now()),
+            )
+    return desktop(project_id)

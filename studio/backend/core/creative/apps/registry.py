@@ -18,7 +18,9 @@ import time
 from typing import Callable, Optional
 
 from . import install
-from .contract import CAPABILITIES
+from .contract import CAPABILITIES, DESKTOP_ONLY
+
+HEADLESS = tuple(cap for cap in CAPABILITIES if cap not in DESKTOP_ONLY)
 
 # What each FilmCraft capability uses: commands, and MCP tools.
 FILMCRAFT_NEEDS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {

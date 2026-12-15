@@ -7,6 +7,7 @@
     python3 ganjalf-device.py allow PATH   let Ganjalf work in another folder
     python3 ganjalf-device.py deny PATH    stop that
     python3 ganjalf-device.py status | log | forget | autostart on|off
+    python3 ganjalf-device.py bridge on|off filmcraft [--program PATH] [--port N]
 
 Python 3.9 or later, nothing to install. What it does, and what it cannot do:
 
@@ -18,6 +19,11 @@ Python 3.9 or later, nothing to install. What it does, and what it cannot do:
 * Every order from Ganjalf is signed with a key that only the two have. The key is made from the code
   you typed and never travels.
 * What it replaces or deletes is kept for a week in the trash of its own folder (see `status`).
+* The desktop bridge is off until you turn it on for one app (`bridge on filmcraft`). Then Ganjalf may
+  start that app here, on a project in an allowed folder, and send it commands. The app is started by
+  this program with a key that stays here; each command is checked here too, with every argument:
+  only known commands, paths only inside that project and never in its originals (assets/source),
+  nothing that removes or resets without your confirmation, and no clicks or keys.
 
 The server imports this file too, so both sides have the same rules for paths.
 """
@@ -868,6 +874,7 @@ class Device:
         self._told: dict[tuple, tuple[str, dict]] = {}
         self._work: "queue.Queue[dict]" = queue.Queue()
         self._roots_seen = ""
+        self.bridge = Bridge(config, self.journal)
 
     # -- the link ---------------------------------------------------------------------------------
 
@@ -880,6 +887,7 @@ class Device:
                 "version": VERSION,
                 "protocol": PROTOCOL,
                 "roots": self.roots(),
+                "bridge": self.bridge.enabled(),
             }
         )
         key = self.config.key
@@ -928,8 +936,8 @@ class Device:
                     )
                     self.journal.add("connected")
                 while not self.stop.is_set():
-                    roots = json.dumps(self.roots())
-                    news = {} if roots == self._roots_seen else {"roots": json.loads(roots)}
+                    roots = json.dumps({"roots": self.roots(), "bridge": self.bridge.enabled()})
+                    news = {} if roots == self._roots_seen else json.loads(roots)
                     raw = self.client.signed(
                         "/api/devices/link/poll", json.dumps(news).encode("utf-8"), timeout = 40
                     )
@@ -1001,6 +1009,7 @@ class Device:
             "change": self.change,
             "folders": self.folders,
             "create": self.create,
+            "app": self.app,
         }.get(str(order.get("do")))
         if do is None:
             raise Refused("this version does not know that order")
@@ -1119,6 +1128,10 @@ class Device:
                         names.append(item.name)
         return {"folders": sorted(names, key = str.lower)[:2000]}
 
+    def app(self, order: dict) -> "dict | bytes":
+        """The desktop bridge: a command for a creative app, on a project in an allowed folder."""
+        return self.bridge.order(order, self.folder(order).root)
+
     def create(self, order: dict) -> dict:
         """A new folder in an allowed one; an existing one is taken as it is."""
         name = check_path(order.get("name"), writing = True)
@@ -1127,6 +1140,470 @@ class Device:
         folder.make_folder(name)
         self.journal.add("created folder", path = os.path.join(folder.root, name))
         return {"created": fresh}
+
+
+# --- the desktop bridge --------------------------------------------------------------------------
+
+# What a creative app on this desktop may be asked through the bridge. The server imports these
+# tables (core/creative/apps/commands.py), so both sides judge a command by the same rules.
+BRIDGE_APPS = {
+    "filmcraft": {
+        "port": 9886,
+        "programs": ("filmcraft", "filmcraft.exe", "FilmCraft.exe"),
+        "token_env": "FILMCRAFT_CONTROL_TOKEN",
+    },
+}
+# Only these: engine commands go through the classifier below, and no click, drag or key, which would
+# reach any menu or dialog without it.
+BRIDGE_METHODS = frozenset(
+    {
+        "app.start",
+        "app.status",
+        "app.stop",
+        "engine.execute",
+        "engine.commands",
+        "ui.inspect",
+        "ui.screenshot",
+    }
+)
+ORIGINALS = "assets/source"
+FILMCRAFT_COMMANDS = {
+    "read": frozenset(
+        {
+            "file.import",
+            "graphics.newFromFile",
+            "sequence.inspect",
+            "project.inspect",
+            "graphics.list",
+            "media.status",
+            "mixer.inspect",
+            "essentialSound.inspect",
+            "trim.monitor",
+            "color.spaces",
+            "lut.list",
+            "shortcuts.list",
+            "perf.stats",
+            "timeline.slipPreview",
+            "clip.audioPeak",
+            "effects.list",
+            "export.presets.get",
+            "prefs.get",
+        }
+    ),
+    "edit": frozenset(
+        {
+            "file.newSequence",
+            "file.newBin",
+            "timeline.place",
+            "timeline.razor",
+            "timeline.move",
+            "edit.rippleDelete",
+            "edit.rippleDeleteHead",
+            "graphics.newText",
+            "graphics.setText",
+            "graphics.set",
+            "graphics.newShape",
+            "graphics.newRectangle",
+            "graphics.align",
+            "sequence.applyVideoTransition",
+            "sequence.applyAudioTransition",
+            "sequence.setTransition",
+            "clip.audioGain",
+            "effects.setParam",
+            "effects.apply",
+            "captions.setText",
+            "sequence.colorSettings",
+            "lumetri.setSection",
+            "mixer.setStrip",
+            "mixer.setValue",
+            "sequence.settings",
+            "clip.fitToFrame",
+        }
+    ),
+    "write": frozenset(
+        {
+            "file.save",
+            "file.saveAs",
+            "file.saveCopy",
+            "file.exportOtio",
+            "lumetri.exportCube",
+            "file.exportFrame",
+        }
+    ),
+    "export": frozenset({"file.exportMedia"}),
+    "destructive": frozenset(
+        {
+            "file.revert",
+            "file.closeProject",
+            "media.makeOffline",
+            "markers.clearAll",
+            "effects.reset",
+            "sequence.removeTransition",
+            "graphics.deleteLayer",
+            "lut.remove",
+            "shortcuts.clear",
+            "shortcuts.import",
+            "prefs.set",
+            "prefs.reset",
+            "file.recover",
+        }
+    ),
+}
+# Arguments that name files; others are checked when they are unmistakably a path.
+BRIDGE_PATH_KEYS = frozenset(
+    {
+        "path",
+        "paths",
+        "location",
+        "file",
+        "files",
+        "folder",
+        "directory",
+        "dir",
+        "out",
+        "output",
+        "target",
+        "fileName",
+        "quickPath",
+        "source",
+        "destination",
+        "project",
+    }
+)
+# Words for people, never paths, whatever characters they hold.
+BRIDGE_TEXT_KEYS = frozenset(
+    {"text", "name", "label", "title", "caption", "speaker", "query", "description"}
+)
+BRIDGE_WRITE_KINDS = frozenset({"write", "export"})
+MAX_SCREENSHOT_BYTES = 20 * 1024 * 1024
+
+
+def command_kind(table: dict, command: str) -> str:
+    for kind, ids in table.items():
+        if command in ids:
+            return kind
+    return "unknown"
+
+
+def looks_like_path(value: str) -> bool:
+    """Outside the path arguments: only what is unmistakably a path (absolute, home, a drive, '..')."""
+    parts = value.replace("\\", "/").split("/")
+    return (
+        os.path.isabs(value)
+        or value.startswith("~")
+        or ".." in parts
+        or (len(value) > 2 and value[1] == ":" and value[2] in "/\\")
+    )
+
+
+def _strings(value: Any, key: Optional[str] = None) -> Iterator[tuple[Optional[str], str]]:
+    if isinstance(value, str):
+        yield key, value
+    elif isinstance(value, dict):
+        for k, v in value.items():
+            yield from _strings(v, str(k))
+    elif isinstance(value, (list, tuple)):
+        for v in value:
+            yield from _strings(v, key)
+
+
+def _replace_strings(
+    value: Any,
+    swap: Callable[[Optional[str], str], str],
+    key: Optional[str] = None,
+) -> Any:
+    if isinstance(value, str):
+        return swap(key, value)
+    if isinstance(value, dict):
+        return {k: _replace_strings(v, swap, str(k)) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_replace_strings(v, swap, key) for v in value]
+    return value
+
+
+def _within_root(path: str, root: str) -> bool:
+    root = os.path.normcase(os.path.realpath(root))
+    real = os.path.normcase(os.path.realpath(path))
+    return real == root or real.startswith(root.rstrip(os.sep) + os.sep)
+
+
+def bridge_path(project: str, rel: str, *, writing: bool) -> str:
+    """The desktop path of a path of the project, written relative as the server sends it. Refused when
+    it leaves the project, goes through a link out of it, or (writing) lands in the originals."""
+    check_path(rel, writing = writing)
+    full = os.path.join(project, *rel.split("/"))
+    if not _within_root(full, project):
+        raise Refused(f"{rel} leads out of the project")
+    if writing and (
+        rel == ORIGINALS
+        or rel.startswith(ORIGINALS + "/")
+        or _within_root(full, os.path.join(project, *ORIGINALS.split("/")))
+    ):
+        raise Refused(f"{rel} is one of the user's originals; nothing is written there")
+    if writing:
+        # The app writes the file; its folder in the project may not be there yet on this side.
+        os.makedirs(os.path.dirname(full), exist_ok = True)
+        if not _within_root(full, project):
+            raise Refused(f"{rel} leads out of the project")
+    return full
+
+
+def installed_by_ganjalf(app: str) -> Optional[str]:
+    """The app as Ganjalf installs it on this computer (core/creative/apps/install.py, apps_root): its
+    newest version. This program stands alone, so the folder rule is repeated here."""
+    override = (os.environ.get("GANJALF_APPS_HOME") or "").strip()
+    if override:
+        root = Path(override).expanduser()
+    elif os.name == "nt":
+        root = (
+            Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+            / "Ganjalf"
+            / "apps"
+        )
+    elif sys.platform == "darwin":
+        root = Path.home() / "Library" / "Application Support" / "Ganjalf" / "apps"
+    else:
+        root = (
+            Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+            / "ganjalf"
+            / "apps"
+        )
+
+    def version(folder: Path) -> tuple:
+        return tuple(int(part) if part.isdigit() else 0 for part in folder.name.split("."))
+
+    with contextlib.suppress(OSError):
+        for folder in sorted((root / app).iterdir(), key = version, reverse = True):
+            for name in BRIDGE_APPS[app]["programs"]:
+                found = next((p for p in folder.rglob(name) if p.is_file()), None)
+                if found is not None:
+                    return str(found)
+    return None
+
+
+class Bridge:
+    """The apps this program started for Ganjalf, and the commands it passes them."""
+
+    def __init__(self, config: Config, journal: "Journal") -> None:
+        self.config, self.journal = config, journal
+        self.running: dict[str, dict] = {}
+        self._seen: "dict[str, None]" = {}
+
+    def enabled(self) -> list[str]:
+        self.config.reload()
+        return sorted(
+            app
+            for app, entry in (self.config.values.get("bridge") or {}).items()
+            if isinstance(entry, dict) and entry.get("on") and app in BRIDGE_APPS
+        )
+
+    def _entry(self, app: str) -> dict:
+        self.config.reload()
+        entry = (self.config.values.get("bridge") or {}).get(app)
+        if app not in BRIDGE_APPS:
+            raise Refused(f"the bridge does not know the app {app!r}")
+        if not isinstance(entry, dict) or not entry.get("on"):
+            raise Refused(
+                f"the desktop bridge for {app} is off on this device (`bridge on {app}` turns it on)"
+            )
+        return entry
+
+    def order(self, order: dict, project: str) -> "dict | bytes":
+        app = str(order.get("app") or "")
+        entry = self._entry(app)
+        number = str(order.get("id") or "")
+        if not number or number in self._seen:
+            raise Refused("this order was already carried out")
+        self._seen[number] = None
+        while len(self._seen) > 2000:
+            self._seen.pop(next(iter(self._seen)))
+        method = str(order.get("method") or "")
+        if method not in BRIDGE_METHODS:
+            raise Refused(f"the bridge does not pass {method!r}")
+        if method == "app.start":
+            return self.start(app, entry, project, order.get("project"))
+        if method == "app.status":
+            return self.status(app, project)
+        if method == "app.stop":
+            return self.stop(app)
+        run = self.running.get(app)
+        same = run is not None and (
+            os.path.normcase(os.path.realpath(project))
+            == os.path.normcase(os.path.realpath(run["root"]))
+        )
+        if run is None or run["proc"].poll() is not None or not same:
+            raise Refused(
+                f"{app} is not running here on this project; start it through Ganjalf first"
+            )
+        params = order.get("params") if isinstance(order.get("params"), dict) else {}
+        if method == "engine.execute":
+            command = str(order.get("command") or "")
+            kind = command_kind(FILMCRAFT_COMMANDS, command)
+            if kind == "unknown":
+                raise Refused(f"{command} is not a command the bridge knows")
+            if kind == "destructive" and order.get("confirmed") is not True:
+                raise Refused(f"{command} removes or resets something; it needs your confirmation")
+            params = self._paths(project, params, writing = kind in BRIDGE_WRITE_KINDS)
+            self.journal.add("app command", app = app, command = command, kind = kind)
+            reply = self.control(
+                run,
+                "engine.execute",
+                {"command": command, "params": params},
+                timeout = 3600 if kind == "export" else 120,
+            )
+            return {"result": reply}
+        if method == "ui.screenshot":
+            rel = str(params.get("path") or "qc/desktop.png")
+            if not rel.lower().endswith(".png"):
+                raise Refused("a screenshot is a .png file")
+            target = bridge_path(project, rel, writing = True)
+            os.makedirs(os.path.dirname(target), exist_ok = True)
+            self.control(run, "ui.screenshot", {"path": target}, timeout = 60)
+            with open(target, "rb") as handle:
+                data = handle.read(MAX_SCREENSHOT_BYTES + 1)
+            if len(data) > MAX_SCREENSHOT_BYTES:
+                raise Refused("the screenshot is too large to send")
+            return pack([({"ok": True, "path": rel, "bytes": len(data)}, data)])
+        reply = self.control(run, method, {}, timeout = 60)
+        return {"result": reply}
+
+    def _paths(self, project: str, params: dict, *, writing: bool) -> dict:
+        def swap(key: Optional[str], text: str) -> str:
+            if key in BRIDGE_TEXT_KEYS:
+                return text
+            if key in BRIDGE_PATH_KEYS:
+                return bridge_path(project, text, writing = writing)
+            if looks_like_path(text):
+                raise Refused(f"{text!r} is a path outside the project")
+            return text
+
+        return _replace_strings(params, swap)
+
+    def control(
+        self,
+        run: dict,
+        method: str,
+        params: dict,
+        timeout: float = 120,
+    ) -> Any:
+        """One request on the app's loopback control channel, with the key only this program has."""
+        import socket
+
+        request = {"id": 1, "token": run["token"], "method": method, "params": params}
+        with socket.create_connection(("127.0.0.1", run["port"]), timeout = 10) as sock:
+            sock.settimeout(timeout)
+            sock.sendall((json.dumps(request) + "\n").encode("utf-8"))
+            data = b""
+            while not data.endswith(b"\n"):
+                chunk = sock.recv(65536)
+                if not chunk:
+                    break
+                data += chunk
+                if len(data) > 64 * 1024 * 1024:
+                    raise Refused("the app's answer is too large")
+        try:
+            reply = json.loads(data.decode("utf-8"))
+        except ValueError:
+            raise Refused("the app gave an answer that cannot be read") from None
+        if not reply.get("ok"):
+            raise Refused(f"{run['app']}: {str(reply.get('error') or 'refused')[:300]}")
+        return reply.get("result")
+
+    def start(self, app: str, entry: dict, project: str, given: Any) -> dict:
+        import socket
+        import subprocess
+
+        run = self.running.get(app)
+        if run is not None and run["proc"].poll() is None:
+            raise Refused(f"{app} is already running for Ganjalf; stop it first")
+        program = (
+            entry.get("program")
+            or next(
+                (found for name in BRIDGE_APPS[app]["programs"] if (found := shutil.which(name))),
+                None,
+            )
+            or installed_by_ganjalf(app)
+        )
+        if not program or not os.path.isfile(program):
+            raise Refused(
+                f"{app} is not installed here (`bridge on {app} --program PATH` names it)"
+            )
+        port = int(entry.get("port") or BRIDGE_APPS[app]["port"])
+        with contextlib.suppress(OSError), socket.create_connection(("127.0.0.1", port), timeout = 1):
+            raise Refused(
+                f"something already listens on port {port}; close it or pick another port"
+            )
+        argv = [program, "--control", str(port), "--no-recover"]
+        project_file = None
+        if given:
+            if not str(given).lower().endswith(".fcproj"):
+                raise Refused("the project to open must be a .fcproj file")
+            project_file = bridge_path(project, str(given), writing = False)
+            argv.append(project_file)
+        token = secrets.token_hex(32)
+        env = {**os.environ, BRIDGE_APPS[app]["token_env"]: token}
+        proc = subprocess.Popen(
+            argv,
+            cwd = project,
+            env = env,
+            stdin = subprocess.DEVNULL,
+            stdout = subprocess.DEVNULL,
+            stderr = subprocess.DEVNULL,
+        )
+        run = {
+            "app": app,
+            "proc": proc,
+            "port": port,
+            "token": token,
+            "root": project,
+            "project": str(given or ""),
+        }
+        deadline = time.monotonic() + 60
+        while time.monotonic() < deadline:
+            if proc.poll() is not None:
+                raise Refused(f"{app} ended at start (exit {proc.returncode})")
+            try:
+                self.control(run, "ui.inspect", {}, timeout = 10)
+                break
+            except (OSError, Refused):
+                time.sleep(0.5)
+        else:
+            proc.terminate()
+            raise Refused(f"{app} did not open its control channel within a minute")
+        self.running[app] = run
+        self.journal.add("app started", app = app, project = run["project"])
+        return {"started": True, "project": run["project"]}
+
+    def status(self, app: str, project: str) -> dict:
+        run = self.running.get(app)
+        alive = run is not None and run["proc"].poll() is None
+        sha = None
+        with contextlib.suppress(OSError):
+            with open(os.path.join(project, "creative.json"), "rb") as handle:
+                sha = hashlib.sha256(handle.read()).hexdigest()
+        here = alive and os.path.normcase(os.path.realpath(run["root"])) == os.path.normcase(
+            os.path.realpath(project)
+        )
+        return {
+            "running": alive,
+            "thisProject": bool(here),
+            "project": run["project"] if here else None,
+            "creativeSha256": sha,
+        }
+
+    def stop(self, app: str) -> dict:
+        run = self.running.pop(app, None)
+        if run is None or run["proc"].poll() is not None:
+            return {"stopped": False}
+        with contextlib.suppress(OSError, Refused):
+            # Quits without the save prompt; unsaved changes stay in the app's recovery journal.
+            self.control(run, "app.quit", {}, timeout = 20)
+        with contextlib.suppress(Exception):
+            run["proc"].wait(timeout = 20)
+        if run["proc"].poll() is None:
+            run["proc"].terminate()
+        self.journal.add("app stopped", app = app)
+        return {"stopped": True}
 
 
 # --- commands ------------------------------------------------------------------------------------
@@ -1226,6 +1703,14 @@ def show_status(config: Config) -> None:
     say("Folders Ganjalf may use:", "Cartelle che Ganjalf può usare:")
     for root in values["roots"]:
         print(f"  {root['path']}")
+    bridge = {
+        app: entry for app, entry in (values.get("bridge") or {}).items() if isinstance(entry, dict)
+    }
+    on = [app for app, entry in bridge.items() if entry.get("on")]
+    say(
+        f"Desktop bridge: {', '.join(on) if on else 'off'}",
+        f"Ponte desktop: {', '.join(on) if on else 'spento'}",
+    )
     say(f"Log: {Journal().path}", f"Registro: {Journal().path}")
     say(f"Trash: {Trash().path}", f"Cestino: {Trash().path}")
 
@@ -1250,6 +1735,13 @@ def main(argv: Optional[list[str]] = None) -> int:
     commands.add_parser("autostart", help = "start at sign-in").add_argument(
         "state", choices = ["on", "off"]
     )
+    bridge = commands.add_parser(
+        "bridge", help = "let Ganjalf drive a creative app here (off by default)"
+    )
+    bridge.add_argument("state", choices = ["on", "off"])
+    bridge.add_argument("app", choices = sorted(BRIDGE_APPS))
+    bridge.add_argument("--program", default = "", help = "the app's program, when it is not on PATH")
+    bridge.add_argument("--port", type = int, default = 0, help = "its local control port")
     options = parser.parse_args(argv)
     config = Config()
     try:
@@ -1278,6 +1770,27 @@ def main(argv: Optional[list[str]] = None) -> int:
             return 0 if found else 1
         elif options.command == "status":
             show_status(config)
+            return 0
+        elif options.command == "bridge":
+            entries = config.values.setdefault("bridge", {})
+            if options.state == "off":
+                entries.pop(options.app, None)
+            else:
+                program = (
+                    os.path.realpath(os.path.expanduser(options.program)) if options.program else ""
+                )
+                if program and not os.path.isfile(program):
+                    raise Refused(f"{options.program} is not a file")
+                entries[options.app] = {
+                    "on": True,
+                    "program": program,
+                    "port": options.port or BRIDGE_APPS[options.app]["port"],
+                }
+            config.save()
+            say(
+                f"Desktop bridge for {options.app}: {options.state}",
+                f"Ponte desktop per {options.app}: {'acceso' if options.state == 'on' else 'spento'}",
+            )
             return 0
         elif options.command == "log":
             with contextlib.suppress(OSError):

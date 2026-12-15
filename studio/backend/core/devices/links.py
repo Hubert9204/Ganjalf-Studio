@@ -254,6 +254,8 @@ class Link:
         self.account, self.device, self.session, self.key = account, device, session, key
         self.version = str(facts.get("version") or "")[:20]
         self.roots = _roots(facts.get("roots"))
+        # The creative apps the user opened to the desktop bridge there (`bridge on APP`); none by default.
+        self.bridge = _bridge(facts.get("bridge"))
         self.closed = ""
         self._seen: "OrderedDict[int, None]" = OrderedDict()
         self._highest = 0
@@ -300,6 +302,8 @@ class Link:
         orders then wait for its next question."""
         if "roots" in news:
             self.roots = _roots(news["roots"])
+        if "bridge" in news:
+            self.bridge = _bridge(news["bridge"])
         loop = asyncio.get_running_loop()
         ready: asyncio.Future = loop.create_future()
         with _lock:
@@ -411,4 +415,11 @@ def _roots(raw: Any) -> list[dict]:
         }
         for root in (raw if isinstance(raw, list) else [])[:50]
         if isinstance(root, dict)
+    ]
+
+
+def _bridge(raw: Any) -> list[str]:
+    """The apps the device opened to the desktop bridge, as it says."""
+    return [
+        str(app)[:40] for app in (raw if isinstance(raw, list) else [])[:20] if isinstance(app, str)
     ]

@@ -18,97 +18,16 @@ import os
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
+from core.devices import ganjalf_device as _device
+
 from . import paths
 
-# FilmCraft 0.21 command ids, by what they do. Only these run; a new command needs a line here first.
-FILMCRAFT = {
-    "read": {
-        "file.import",
-        "graphics.newFromFile",
-        "sequence.inspect",
-        "project.inspect",
-        "graphics.list",
-        "media.status",
-        "mixer.inspect",
-        "essentialSound.inspect",
-        "trim.monitor",
-        "color.spaces",
-        "lut.list",
-        "shortcuts.list",
-        "perf.stats",
-        "sequence.settings",
-        "timeline.slipPreview",
-        "clip.audioPeak",
-        "effects.list",
-        "export.presets.get",
-        "prefs.get",
-    },
-    "edit": {
-        "file.newSequence",
-        "file.newBin",
-        "timeline.place",
-        "timeline.razor",
-        "timeline.move",
-        "edit.rippleDelete",
-        "edit.rippleDeleteHead",
-        "graphics.newText",
-        "graphics.setText",
-        "graphics.set",
-        "graphics.newShape",
-        "graphics.newRectangle",
-        "graphics.align",
-        "sequence.applyVideoTransition",
-        "sequence.applyAudioTransition",
-        "sequence.setTransition",
-        "clip.audioGain",
-        "effects.setParam",
-        "effects.apply",
-        "captions.setText",
-        "sequence.colorSettings",
-        "lumetri.setSection",
-        "mixer.setStrip",
-        "mixer.setValue",
-        "sequence.settings",
-        "clip.fitToFrame",
-    },
-    "write": {"file.save", "file.saveAs", "file.saveCopy", "file.exportOtio", "lumetri.exportCube"},
-    "export": {"file.exportMedia"},
-    "destructive": {
-        "file.revert",
-        "file.closeProject",
-        "media.makeOffline",
-        "markers.clearAll",
-        "effects.reset",
-        "sequence.removeTransition",
-        "graphics.deleteLayer",
-        "lut.remove",
-        "shortcuts.clear",
-        "shortcuts.import",
-        "prefs.set",
-        "prefs.reset",
-        "file.recover",
-    },
-}
-# Arguments that name files. Others are checked too when they look like a path.
-PATH_KEYS = {
-    "path",
-    "paths",
-    "location",
-    "file",
-    "files",
-    "folder",
-    "directory",
-    "dir",
-    "out",
-    "output",
-    "target",
-    "fileName",
-    "quickPath",
-    "source",
-    "destination",
-    "project",
-}
-WRITE_KINDS = {"write", "export"}
+# FilmCraft 0.21 command ids by what they do, the path arguments and the text arguments: one table for
+# both sides of the desktop bridge, kept in the device program that runs there (core/devices).
+FILMCRAFT = {kind: set(ids) for kind, ids in _device.FILMCRAFT_COMMANDS.items()}
+PATH_KEYS = set(_device.BRIDGE_PATH_KEYS)
+TEXT_KEYS = set(_device.BRIDGE_TEXT_KEYS)
+WRITE_KINDS = set(_device.BRIDGE_WRITE_KINDS)
 
 
 @dataclass
@@ -130,19 +49,7 @@ def kind_of(table: dict[str, set[str]], command: str) -> str:
     return "unknown"
 
 
-# Arguments that are words for people, never paths, whatever characters they hold.
-TEXT_KEYS = {"text", "name", "label", "title", "caption", "speaker", "query", "description"}
-
-
-def _looks_like_path(value: str) -> bool:
-    """Outside PATH_KEYS: only what is unmistakably a path (absolute, home, a drive, a '..' step)."""
-    parts = value.replace("\\", "/").split("/")
-    return (
-        os.path.isabs(value)
-        or value.startswith("~")
-        or ".." in parts
-        or (len(value) > 2 and value[1] == ":" and value[2] in "/\\")
-    )
+_looks_like_path = _device.looks_like_path
 
 
 def _strings(value: Any, key: Optional[str] = None):
