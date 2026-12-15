@@ -75,11 +75,7 @@ export const CompactionDivider: FC<
   const divider = (
     <DividerRule
       className={lostToolResults ? "" : className}
-      label={
-        lostToolResults
-          ? `${lostToolResults} tool result${lostToolResults === 1 ? "" : "s"} dropped`
-          : COMPACTION_NOTICE_LABEL[kind]
-      }
+      label={COMPACTION_NOTICE_LABEL[kind]}
       kind={kind}
       warning={lostToolResults > 0}
     >

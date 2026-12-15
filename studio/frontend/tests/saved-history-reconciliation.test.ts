@@ -23,6 +23,9 @@ const {
 } = await import(
   "../src/features/chat/utils/saved-history-reconciliation.ts"
 );
+const { INTERRUPTED_REPLY_MESSAGE } = await import("../src/features/chat/utils/continuation.ts");
+// Ganjalf (QA B-005): a saved interruption says what happened instead of a bare error.
+const INTERRUPTED = { type: "incomplete", reason: "error", error: INTERRUPTED_REPLY_MESSAGE };
 const { subscribeGenerationRecoveryTriggers } = await import(
   "../src/features/chat/utils/chat-generation-recovery.ts"
 );
@@ -110,7 +113,7 @@ test("a saved interruption becomes visible without a new text delta", () => {
   );
 
   assert.equal(changed, true);
-  assert.deepEqual(messages[0].message.status, { type: "incomplete", reason: "error" });
+  assert.deepEqual(messages[0].message.status, INTERRUPTED);
   assert.deepEqual(messages[0].message.metadata.custom?.incomplete, stored.metadata.incomplete);
 });
 
@@ -158,7 +161,7 @@ test("another device's stream that went quiet shows as the interruption it is", 
   );
 
   assert.equal(changed, true);
-  assert.deepEqual(messages[0].message.status, { type: "incomplete", reason: "error" });
+  assert.deepEqual(messages[0].message.status, INTERRUPTED);
   assert.equal(messages[0].message.metadata.custom?.liveElsewhere, undefined);
 });
 
@@ -248,7 +251,7 @@ for (const runningAtRead of [true, false]) {
     assert.equal(changed, !runningAtRead);
     assert.deepEqual(
       imported?.messages[0].message.status,
-      runningAtRead ? undefined : { type: "incomplete", reason: "error" },
+      runningAtRead ? undefined : INTERRUPTED,
     );
   });
 }
