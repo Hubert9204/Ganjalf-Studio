@@ -102,7 +102,7 @@ export const PERMISSION_MODE_OPTIONS: readonly {
   {
     value: "off",
     label: "Run automatically",
-    description: "Never ask, but keep code in the sandbox",
+    description: "Ask only before a push or a release; keep code in the sandbox",
     icon: SparklesGlyph,
   },
   {

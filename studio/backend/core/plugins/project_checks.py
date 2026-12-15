@@ -236,11 +236,19 @@ def run_all(
     commands = [item["command"] for item in known or []]
     covered = {*commands, *(item.get("instead") for item in known or [])}
     commands += [command for command in detect(workdir) if command not in covered]
+    split_before = {item["command"] for item in known or [] if item.get("split")}
     results: list[dict] = []
     for command in commands[:MAX_COMMANDS]:
         if stopped():
             break
+        if command == PYTEST and command in split_before:
+            # It hung before the work: file by file again, without waiting for the whole suite first.
+            results.append(run_split(workdir, run_tool, stopped) or run(command, run_tool))
+            continue
         result = run(command, run_tool)
+        if command == PYTEST and _timed_out(result):
+            # O-009: one test that never ends must not cost the whole comparison.
+            result = run_split(workdir, run_tool, stopped) or result
         if (
             result["passed"] is None
             and command == PYTEST
@@ -251,6 +259,72 @@ def run_all(
             result = {**plain, "instead": command} if plain["passed"] is not None else result
         results.append(result)
     return results
+
+
+SPLIT_MAX_FILES = 40
+SPLIT_FILE_SECONDS = 120
+
+
+def _timed_out(result: dict) -> bool:
+    # The terminal says "Execution timed out after N seconds."; a background job's outcome says the other.
+    return bool(re.search(r"timed out|did not end within", str(result.get("why") or ""), re.I))
+
+
+def _python_test_files(workdir: str) -> list[str]:
+    from core.inference.agent_tools import _walk
+    names = sorted(
+        os.path.relpath(path, workdir).replace(os.sep, "/")
+        for path in _walk(workdir, include_skipped = False)
+    )
+    return [name for name in names if re.search(r"(?:^|/)(?:test_[^/]*|[^/]*_test)\.py$", name)]
+
+
+def run_split(
+    workdir: str,
+    run_tool: Callable[..., str],
+    stopped: Callable[[], bool] = lambda: False,
+) -> Optional[dict]:
+    """The pytest suite one file at a time, each with its own shorter limit. A file that does not end
+    becomes one named failure, so it fails before and after alike and the rest still compares.
+    None when no file ran a test."""
+    files = _python_test_files(workdir)[:SPLIT_MAX_FILES]
+    limit = min(seconds(), SPLIT_FILE_SECONDS)
+    failures: list[str] = []
+    total, ran, started, hung = 0, False, time.monotonic(), []
+    for name in files:
+        if stopped():
+            break
+        quoted = "'" + name.replace("'", "'\\''") + "'"
+        result = run(
+            f"{PYTEST} {quoted}", lambda tool, args, timeout: run_tool(tool, args, timeout = limit)
+        )
+        if _timed_out(result):
+            hung.append(name)
+            failures.append(f"{name} (did not end within {limit} seconds)")
+            ran = True
+            continue
+        if result["passed"] is None:
+            continue
+        ran = True
+        total += result["total"] or 0
+        if not result["passed"]:
+            failures += result["failures"] or [f"{name} (exit code {result['exitCode']})"]
+    if not ran:
+        return None
+    if hung:
+        logger.info("Project tests that did not end, run file by file: %s", ", ".join(hung))
+    return {
+        "command": PYTEST,
+        "passed": not failures,
+        "exitCode": 0 if not failures else 1,
+        "failures": failures[:MAX_FAILURES],
+        "total": total or None,
+        "seconds": round(time.monotonic() - started, 1),
+        "why": None,
+        "output": "",
+        "split": True,
+        "hung": hung,
+    }
 
 
 def run_after(
@@ -362,6 +436,8 @@ def describe(before: "list[dict] | None", after: "list[dict] | None" = None) -> 
         if item["passed"] is None:
             return f"- `{item['command']}`: not run ({item['why']})"
         count = f", {item['total']} tests" if item["total"] is not None else ""
+        if item.get("split"):
+            count += ", file by file because the whole suite did not end"
         if item["passed"]:
             return f"- `{item['command']}`: passed{count}"
         names = ", ".join(item["failures"][:12]) + (" ..." if len(item["failures"]) > 12 else "")

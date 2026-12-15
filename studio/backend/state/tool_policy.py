@@ -126,7 +126,8 @@ def tool_call_may_prompt(
     if not confirm_tool_calls or bypass_permissions:
         return False
     if permission_mode == "off":
-        return off_mode_still_gates(name, sandbox_level, session_id)
+        # A push or a release can ask in "off" too (see _publishes_from_sandbox).
+        return name == "terminal" or off_mode_still_gates(name, sandbox_level, session_id)
     if permission_mode == "auto":
         from core.inference.tools import is_always_safe_tool
         return not is_always_safe_tool(name)
@@ -163,12 +164,25 @@ def needs_tool_confirmation(
         # Per conversation: a project's chats share session_id, and each asks for itself.
         return computer_policy.needs_confirmation(arguments, thread_id or session_id)
     if permission_mode == "off":
+        if _publishes_from_sandbox(name, arguments):
+            return True
         return off_mode_still_gates(name, sandbox_level, session_id) and _classify(
             is_high_risk, name, arguments, sandbox_level
         )
     if permission_mode == "auto":
         return _classify(is_high_risk, name, arguments, sandbox_level)
     return True
+
+
+def _publishes_from_sandbox(name: str, arguments) -> bool:
+    """Ganjalf (QA SEC-04): the sandbox keeps the network (tool calls download models), so it does not
+    contain a `git push`, a pull request or a published package. "Run automatically" asks for those, as
+    Auto does; only Full access, or a rule the user saved, lets them run unasked."""
+    if name != "terminal" or not isinstance(arguments, dict):
+        return False
+    from core.inference.tools import _publishes_outward
+
+    return _publishes_outward(str(arguments.get("command") or ""))
 
 
 def _classify(is_high_risk, name: str, arguments, sandbox_level: Optional[str]) -> bool:

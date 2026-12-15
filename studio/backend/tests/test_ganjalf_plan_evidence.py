@@ -599,3 +599,32 @@ def test_a_plan_the_review_keeps_refusing_says_so_first(project, monkeypatch):
     assert run["error"] == reasons[0] and "1 findings left" in reasons[0]
     # What the tests said still follows.
     assert reasons[1].startswith("failed before the work and still does")
+
+
+def test_a_test_that_never_ends_costs_only_its_own_file(project, monkeypatch):
+    """O-009: a suite cut at the time limit is run file by file, so the rest still compares."""
+    monkeypatch.setenv("GANJALF_CHECK_SECONDS", "12")
+    monkeypatch.setattr(checks, "SPLIT_FILE_SECONDS", 4)
+    write(
+        project,
+        conftest_py = "",
+        test_ok_py = "def test_ok():\n    assert 1 + 1 == 2\n",
+        test_bad_py = "def test_bad():\n    assert 1 == 2\n",
+        test_hang_py = "import time\n\n\ndef test_hang():\n    time.sleep(120)\n",
+    )
+    before = checks.run_all(str(project), run_tool)
+    (item,) = before
+    if item["passed"] is None and "not installed" in str(item["why"]):
+        pytest.skip(str(item["why"]))
+    assert item["split"] is True and item["hung"] == ["test_hang.py"]
+    assert "test_hang.py (did not end within 4 seconds)" in item["failures"]
+    assert "test_bad.py::test_bad" in item["failures"] and item["total"] == 2
+    started = time.monotonic()
+    (project / "test_ok.py").write_text("def test_ok():\n    assert 1 + 1 == 3\n")
+    after, comparison = checks.run_after(str(project), run_tool, before)
+    # Straight to file by file: the hung suite is not waited for a second time.
+    assert time.monotonic() - started < 40
+    assert comparison["ran"] is True
+    assert comparison["regressions"] == ["test_ok.py::test_ok"]
+    assert "test_hang.py (did not end within 4 seconds)" in comparison["preexisting"]
+    assert "file by file" in checks.describe(before, after)

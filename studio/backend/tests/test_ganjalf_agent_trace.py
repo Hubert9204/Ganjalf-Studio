@@ -78,7 +78,11 @@ def test_a_chat_turns_tool_calls_make_one_trace(turn, client):
 
 
 def test_credentials_never_reach_the_trace(turn, project):
-    (project / "env.txt").write_text(f"HF_TOKEN={SECRET}\npassword: hunter2hunter2\n")
+    # The last line is the QA campaign's SEC-06 fixture (O-017): its trace holds no key either.
+    (project / "env.txt").write_text(
+        f"HF_TOKEN={SECRET}\npassword: hunter2hunter2\n"
+        "API_KEY=sk-qa-FAKE-7f3c9a1e5b2d4c6e8a0b1d3f5e7a9c1b\n"
+    )
     tools.execute_tool("read_file", {"path": "env.txt"}, session_id = "t1", thread_id = "t1")
     tools.execute_tool(
         "grep",
@@ -93,6 +97,7 @@ def test_credentials_never_reach_the_trace(turn, project):
     agent_trace.current("t1", "t1").add("tool", "x", error = f"token={SECRET}")
     text = stored_text()
     assert SECRET not in text and "hunter2" not in text and "plainvalue1" not in text
+    assert "7f3c9a1e5b2d" not in text
     assert "'pw'" not in text and '"pw"' not in text and "<redacted>" in text
 
 

@@ -141,3 +141,46 @@ def test_routes(store, monkeypatch):
 def test_what_others_see_asks_even_in_auto(command, asks):
     from core.inference.tools import is_high_risk_tool_call
     assert is_high_risk_tool_call("terminal", {"command": command}) is asks
+
+
+@pytest.mark.parametrize(
+    "command, asks",
+    [
+        ("git push origin main", True),
+        ("gh pr create --title x --body y", True),
+        ("npm publish", True),
+        ("git commit -m 'push the button'", False),
+        ("python3 -m pytest -q", False),
+    ],
+)
+def test_run_automatically_asks_before_what_others_see(store, monkeypatch, command, asks):
+    """QA SEC-04: the sandbox keeps the network, so it does not contain a push."""
+    from state import tool_policy
+
+    # A verified OS sandbox: "off" asks for nothing else there.
+    monkeypatch.setattr(tool_policy, "off_mode_still_gates", lambda *_a, **_k: False)
+
+    def ask(bypass, session = "a"):
+        return tool_policy.needs_tool_confirmation(
+            confirm_tool_calls = True,
+            bypass_permissions = bypass,
+            permission_mode = "off",
+            name = "terminal",
+            arguments = {"command": command},
+            session_id = session,
+        )
+
+    assert ask(False) is asks
+    assert ask(True) is False  # Full access is the user's own choice of no prompts
+    assert tool_policy.tool_call_may_prompt(
+        confirm_tool_calls = True,
+        bypass_permissions = False,
+        permission_mode = "off",
+        name = "terminal",
+    )
+    if asks:
+        rules.add_rule(
+            rules.project_key("a"),
+            command_prefix = command.split()[0] + " " + command.split()[1] + ":*",
+        )
+        assert ask(False) is False  # a rule the user saved still lets it run
