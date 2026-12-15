@@ -36261,12 +36261,22 @@ class LlamaCppBackend:
                     self._gpu_offload_layers is not None
                     and 0 < self._gpu_offload_layers[0] < self._gpu_offload_layers[1]
                 ):
-                    logger.warning(
-                        "llama-server offloaded %d of %d layers to GPU; the rest run on "
-                        "CPU, which is much slower for a dense model.",
-                        self._gpu_offload_layers[0],
-                        self._gpu_offload_layers[1],
-                    )
+                    # Ganjalf (QA O-013): a MoE keeps its experts in RAM on purpose; calling it a
+                    # dense model on the CPU misread the normal placement as a problem.
+                    if getattr(self, "n_moe_layers", None):
+                        logger.info(
+                            "llama-server offloaded %d of %d layers to GPU; this is a MoE model, "
+                            "so the routed experts in RAM are the expected placement.",
+                            self._gpu_offload_layers[0],
+                            self._gpu_offload_layers[1],
+                        )
+                    else:
+                        logger.warning(
+                            "llama-server offloaded %d of %d layers to GPU; the rest run on "
+                            "CPU, which is much slower for a dense model.",
+                            self._gpu_offload_layers[0],
+                            self._gpu_offload_layers[1],
+                        )
                 if self._gpu_offload_active is False and not _deliberate_cpu_only:
                     logger.warning(
                         "llama-server appears to have loaded the model entirely "

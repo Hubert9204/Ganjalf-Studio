@@ -8025,7 +8025,10 @@ const LiveElsewhereNotice: FC = () => {
   }, [flagged, threadId]);
 
   if (!flagged) return null;
-  const alive = streamHeartbeatIsFresh(custom, now) || backendActive === true;
+  // The backend's list wins when it answers: after a server restart it is empty, and a heartbeat
+  // written just before the restart would otherwise keep the spinner on for 90 s (QA B-005).
+  const alive =
+    backendActive === true || (backendActive === null && streamHeartbeatIsFresh(custom, now));
   return (
     <div className="mt-2 flex items-center gap-2 text-muted-foreground text-sm">
       {alive ? (
@@ -8543,6 +8546,9 @@ const ReadSkillToolUIConfirmable = withToolConfirmation((props) => (
   <ReadSkillToolUI {...props} />
 ));
 const ToolFallbackConfirmable = withToolConfirmation(ToolFallback);
+// Ganjalf: in Ask mode a file read waits for an answer too; without the controls the turn hung on
+// "Waiting for approval" with nothing to press (QA B-026).
+const CodeLookupToolUIConfirmable = withToolConfirmation(CodeLookupToolUI);
 
 /**
  * Module scope on purpose: `MessagePrimitivePartByIndex` compares `components.tools` by
@@ -8572,11 +8578,11 @@ const ASSISTANT_PART_COMPONENTS = {
       exit_plan_mode: PlanToolUI,
       run_plan: withToolConfirmation(RunPlanToolUI),
       ask_user: AskUserToolUI,
-      read_file: CodeLookupToolUI,
-      grep: CodeLookupToolUI,
-      glob: CodeLookupToolUI,
-      terminal_output: CodeLookupToolUI,
-      terminal_kill: CodeLookupToolUI,
+      read_file: CodeLookupToolUIConfirmable,
+      grep: CodeLookupToolUIConfirmable,
+      glob: CodeLookupToolUIConfirmable,
+      terminal_output: CodeLookupToolUIConfirmable,
+      terminal_kill: CodeLookupToolUIConfirmable,
     },
     Fallback: ToolFallbackConfirmable,
   },

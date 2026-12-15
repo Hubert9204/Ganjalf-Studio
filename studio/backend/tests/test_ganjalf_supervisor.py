@@ -662,6 +662,97 @@ def test_a_plan_whose_model_is_unloaded_stops_as_interrupted_and_is_resumed(monk
     assert "3/3 tasks completed" in call({"resume": stored["id"]})
 
 
+def test_an_unload_that_cancels_a_foreground_plan_interrupts_it(monkeypatch):
+    """On a real run (QA B-008) Eject under a plan run in the foreground cancelled its chat, and the
+    plan read as "cancelled, stopped by the user" instead of interrupted and resumable."""
+    from core.inference import unload_intent
+
+    unload_intent.clear()
+    stop = threading.Event()
+    fake = FakeAgents(seconds = 5)
+    monkeypatch.setattr(agents, "run_agent", fake)
+
+    def eject():
+        unload_intent.mark()  # what the unload route does before it cancels the chats
+        stop.set()
+
+    threading.Timer(0.2, eject).start()
+    try:
+        report = call({"goal": "g", "tasks": [task("a"), task("b", ["a"])]}, cancel_event = stop)
+    finally:
+        unload_intent.clear()
+    (stored,) = db.list_runs()
+    assert stored["status"] == "interrupted"
+    assert "the model was unloaded" in report and "stopped by the user" not in report
+    assert "3/3" not in report and fake.keys() == ["a"]
+
+
+def test_a_stop_with_no_unload_is_still_the_users():
+    from core.inference import unload_intent
+
+    unload_intent.clear()
+    stop = threading.Event()
+    threading.Timer(0.2, stop.set).start()
+    sup = run(plan(task("a")), FakeAgents(seconds = 5), cancel_event = stop)
+    assert not sup.model_gone and sup.by_user and "stopped by the user" in sup.report()
+
+
+def test_a_closed_chat_page_interrupts_a_foreground_plan(monkeypatch):
+    """On a real run (QA B-025) leaving the page of a chat with browser use on cancelled the plan it
+    ran as "stopped by the user"; nobody had pressed Stop."""
+    from core.inference import unload_intent
+
+    unload_intent.clear()
+    monkeypatch.setattr(supervisor, "CLIENT_LEFT_GRACE_S", 0.2)
+    stop = threading.Event()
+    fake = FakeAgents(seconds = 5)
+    monkeypatch.setattr(agents, "run_agent", fake)
+
+    def page_closed():
+        stop.ganjalf_client_gone = True  # what the disconnect watcher does
+        stop.set()
+
+    threading.Timer(0.2, page_closed).start()
+    report = call({"goal": "g", "tasks": [task("a"), task("b", ["a"])]}, cancel_event = stop)
+    (stored,) = db.list_runs()
+    assert stored["status"] == "interrupted"
+    assert "the chat that ran the plan was closed" in report and "stopped by the user" not in report
+
+
+def test_a_stop_pressed_as_the_page_closes_is_still_the_users(monkeypatch):
+    """The browser aborts the stream and posts the Stop together: the Stop wins."""
+    monkeypatch.setattr(supervisor, "CLIENT_LEFT_GRACE_S", 1.0)
+    stop = threading.Event()
+
+    def stop_pressed():
+        stop.ganjalf_client_gone = True
+        stop.set()
+        time.sleep(0.1)
+        stop.ganjalf_stop_requested = True  # POST /inference/cancel arrives a moment later
+
+    threading.Timer(0.2, stop_pressed).start()
+    sup = run(plan(task("a")), FakeAgents(seconds = 5), cancel_event = stop)
+    assert sup.by_user and not sup.client_gone and "stopped by the user" in sup.report()
+
+
+def test_the_cancel_routes_tag_what_ended_the_request():
+    import routes.inference as inference
+
+    gone, stopped = threading.Event(), threading.Event()
+    inference.mark_client_gone(gone)
+    inference.mark_stop_requested(stopped)
+    assert gone.ganjalf_client_gone and stopped.ganjalf_stop_requested
+
+
+def test_the_unload_note_expires():
+    from core.inference import unload_intent
+
+    unload_intent.mark()
+    assert unload_intent.recent() and not unload_intent.recent(window_s = -1)
+    unload_intent.clear()
+    assert not unload_intent.recent()
+
+
 def test_a_free_task_that_waits_for_another_writing_its_files_says_why_once():
     """On a real run nothing said why one of two independent tasks waited with a slot free."""
     writer = "general-purpose"

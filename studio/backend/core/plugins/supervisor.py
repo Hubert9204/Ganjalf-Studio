@@ -560,6 +560,8 @@ class Supervisor:
         self.server_stopping = False
         # The model was unloaded under the plan (a restart, a switch): the rest waits for a resume.
         self.model_gone = False
+        # The chat's page went away (closed, reloaded) without a Stop: interrupted, not cancelled.
+        self.client_gone = False
         self.records: list[AgentRecord] = []
         self.reviews: list[dict] = []
         # What the plan is held to: its files and the project's tests from before it began.
@@ -576,15 +578,31 @@ class Supervisor:
 
     @property
     def by_user(self) -> bool:
-        return self.cancelled and not self.server_stopping
+        return (
+            self.cancelled
+            and not self.server_stopping
+            and not self.model_gone
+            and not self.client_gone
+        )
 
     def _check_stop(self) -> bool:
         if not self.stop.is_set():
             if self.cancelled:
                 self.server_stopping = _server_stopping()
-                self.stop_reason = (
-                    "the server stopped" if self.server_stopping else "stopped by the user"
-                )
+                if self.server_stopping:
+                    self.stop_reason = "the server stopped"
+                elif _model_unloading():
+                    # Ganjalf: an unload cancels the chat a foreground plan runs in; that is not the
+                    # user stopping the plan, and the plan can be resumed once a model is back.
+                    self.model_gone = True
+                    self.stop_reason = "the model was unloaded"
+                elif _client_left(self.cancel_event):
+                    # Ganjalf (QA B-025): the page that ran the chat was closed or reloaded. Nobody
+                    # pressed Stop: the plan is interrupted and can be resumed from the chat or Lavori.
+                    self.client_gone = True
+                    self.stop_reason = "the chat that ran the plan was closed"
+                else:
+                    self.stop_reason = "stopped by the user"
             elif time.monotonic() > self.deadline:
                 self.stop_reason = "the plan's time limit was reached"
             if self.stop_reason:
@@ -1180,6 +1198,29 @@ def verification(supervisor: "Supervisor", verdict: Optional[dict], reviewing: b
     return {"state": state, "reasons": reasons}
 
 
+# How long a cancel that came from the client going away waits for the Stop that may follow it: the
+# browser aborts the stream and posts /inference/cancel at the same moment, in no fixed order.
+CLIENT_LEFT_GRACE_S = 1.5
+
+
+def _client_left(cancel_event) -> bool:
+    """The cancel came from the client disconnecting, and no explicit Stop named the request."""
+    if not getattr(cancel_event, "ganjalf_client_gone", False):
+        return False
+    deadline = time.monotonic() + CLIENT_LEFT_GRACE_S
+    while time.monotonic() < deadline:
+        if getattr(cancel_event, "ganjalf_stop_requested", False):
+            return False
+        time.sleep(0.05)
+    return not getattr(cancel_event, "ganjalf_stop_requested", False)
+
+
+def _model_unloading() -> bool:
+    """An unload began moments ago: the cancel came from it, not from the user."""
+    from core.inference import unload_intent
+    return unload_intent.recent()
+
+
 def _server_stopping() -> bool:
     from core.inference.background_jobs import server_stopping
     from utils.process_lifetime import is_process_shutting_down
@@ -1528,10 +1569,10 @@ def _run(
         proof = (
             verification(supervisor, verdict, reviewing) if writes and supervisor.finished else None
         )
-        if supervisor.cancelled:
-            status = "cancelled" if supervisor.by_user else "interrupted"
-        elif supervisor.model_gone:
+        if supervisor.model_gone or supervisor.client_gone:
             status = "interrupted"
+        elif supervisor.cancelled:
+            status = "cancelled" if supervisor.by_user else "interrupted"
         elif supervisor.question:
             # Stopped, not failed: it goes on with the answer.
             status, supervisor.stop_reason = "interrupted", ASKS + supervisor.question

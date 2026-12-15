@@ -30,6 +30,23 @@ _RECENT_CANCELS: dict[object, float] = {}
 _RECENT_CANCEL_TTL_S = 900.0
 
 
+def mark_client_gone(event) -> None:
+    """Ganjalf: the client went away (tab closed, page reloaded) rather than pressing Stop. A plan run
+    in the foreground reads it as interrupted and resumable, not as stopped by the user (QA B-025)."""
+    try:
+        event.ganjalf_client_gone = True
+    except Exception:  # noqa: BLE001 -- an event that takes no attribute just loses the hint
+        pass
+
+
+def mark_stop_requested(event) -> None:
+    """Ganjalf: an explicit Stop (POST /inference/cancel) named this request."""
+    try:
+        event.ganjalf_stop_requested = True
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def _prune_pending(now: float) -> None:
     for k in [k for k, ts in _PENDING_CANCELS.items() if now - ts > _PENDING_CANCEL_TTL_S]:
         _PENDING_CANCELS.pop(k, None)
@@ -145,6 +162,7 @@ def _cancel_by_keys(keys) -> int:
             if bucket:
                 events.update(bucket)
     for ev in events:
+        mark_stop_requested(ev)
         ev.set()
     return len(events)
 
@@ -164,6 +182,7 @@ def _cancel_by_cancel_id_or_stash(cancel_id: str) -> int:
         else:
             _PENDING_CANCELS[cancel_id] = now
     for ev in events:
+        mark_stop_requested(ev)
         ev.set()
     return len(events)
 
@@ -186,6 +205,7 @@ async def _await_disconnect_then_close(request, resp, cancel_event) -> None:
     try:
         while not await request.is_disconnected():
             await asyncio.sleep(0.1)
+        mark_client_gone(cancel_event)
         cancel_event.set()
         try:
             await resp.aclose()
@@ -200,6 +220,7 @@ async def _await_disconnect_then_cancel(request, cancel_event) -> None:
     try:
         while not await request.is_disconnected():
             await asyncio.sleep(0.1)
+        mark_client_gone(cancel_event)
         cancel_event.set()
     except asyncio.CancelledError:
         return
@@ -263,6 +284,7 @@ async def _await_cancel_or_disconnect_then_close_client(
                 break
             if request is not None and await request.is_disconnected():
                 if cancel_event is not None:
+                    mark_client_gone(cancel_event)
                     cancel_event.set()
                 break
             await asyncio.sleep(0.1)

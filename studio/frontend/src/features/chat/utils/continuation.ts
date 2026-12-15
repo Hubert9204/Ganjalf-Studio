@@ -126,8 +126,16 @@ export function restoredAssistantStatus(
   if (!incomplete) {
     return { type: "complete", reason: "unknown" };
   }
+  if (incomplete.reason === "interrupted") {
+    // Ganjalf (QA B-005): say what happened instead of the generic "An error occurred".
+    return { type: "incomplete", reason: "error", error: INTERRUPTED_REPLY_MESSAGE };
+  }
   return { type: "incomplete", reason: STATUS_REASON[incomplete.reason] };
 }
+
+/** Shown on a reply that stopped without a Stop: the server restarted or the page that ran it closed. */
+export const INTERRUPTED_REPLY_MESSAGE =
+  "Response interrupted before it finished: the server restarted, or the page that was running it was closed. Retry to answer again.";
 
 const INCOMPLETE_LABELS: Record<IncompleteReason, string> = {
   length: "Response hit the Max Tokens limit",

@@ -8,7 +8,7 @@ import { registerBundlerResolver } from "./helpers/kit.ts";
 
 registerBundlerResolver();
 
-const { readIncompleteInfo, restoredAssistantStatus } = await import(
+const { INTERRUPTED_REPLY_MESSAGE, readIncompleteInfo, restoredAssistantStatus } = await import(
   "../src/features/chat/utils/continuation.ts"
 );
 const {
@@ -88,6 +88,7 @@ test("stored assistant status remains truthful after reload", () => {
   assert.deepEqual(restoredAssistantStatus(interrupted), {
     type: "incomplete",
     reason: "error",
+    error: INTERRUPTED_REPLY_MESSAGE,
   });
   assert.deepEqual(readIncompleteInfo(interrupted), { reason: "interrupted" });
 

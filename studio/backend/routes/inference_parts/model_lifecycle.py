@@ -415,6 +415,11 @@ async def load_model(
 
     GGUF models load via llama-server (llama.cpp) instead of Unsloth.
     """
+    # Ganjalf: a load replaces the model a foreground plan may be running on; its cancel is a switch,
+    # not the user stopping the plan.
+    from core.inference import unload_intent
+
+    unload_intent.mark()
     named = request.model_path
     if _resolve_trained_run_request(request):
         # keeps the job's name as the served id, so chat and /v1/models answer to it
@@ -4378,6 +4383,11 @@ async def unload_model(request: UnloadRequest, current_subject: str = Depends(ge
 
 async def _unload_model_impl(request: UnloadRequest, current_subject: str):
     """Routes the unload to llama-server for GGUF models and to Unsloth otherwise."""
+    if request.cancel_load_request_id is None:
+        # Ganjalf: before anything is cancelled, so a plan stopped by it is interrupted, not "stopped
+        # by the user".
+        from core.inference import unload_intent
+        unload_intent.mark()
     extra = (
         await _route_to_extra_slot(request.model_path, touch = False)
         if request.cancel_load_request_id is None

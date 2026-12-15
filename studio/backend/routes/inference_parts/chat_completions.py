@@ -3154,6 +3154,7 @@ async def _proxy_to_external_provider(
             async def _watch_disconnect() -> None:
                 while not cancel_event.is_set():
                     if await request.is_disconnected():
+                        mark_client_gone(cancel_event)
                         cancel_event.set()
                         return
                     await asyncio.sleep(0.1)
