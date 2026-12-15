@@ -10614,6 +10614,8 @@ _PEFT_MOE_NAMED_NOT_FUSED = frozenset(
         "granitemoehybrid",
         "granitemoeshared",
         "qwen3_5_moe_text",
+        # transformers main (December 2026) maps the Qwen4 MoE text model to a dense pattern too.
+        "qwen4_moe_text",
         # Keyed by class name: transformers (main, October 2026) aliases the Qwen3-Omni MoE
         # thinker classes to the dense Qwen2.5-Omni thinker, which peft does not rewrite.
         "Qwen3OmniMoeThinkerForConditionalGeneration",

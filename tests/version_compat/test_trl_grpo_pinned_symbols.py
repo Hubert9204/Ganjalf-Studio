@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 import pytest
 
@@ -451,10 +452,16 @@ def test_trl_grpo_quantized_model_cast_contract(tag: str):
         pytest.skip(f"{tag}: pre-1.7.0 spells the cast differently (is_loaded_in_4bit)")
     src = fetch_text("huggingface/trl", tag, "trl/trainer/grpo_trainer.py")
     assert src is not None
-    assert "if _is_quantized_model:" in src, (
+    # TRL main (December 2026) made the cast conditional on bf16; rl.py neutralizes both spellings.
+    spellings = ("if _is_quantized_model:", "if _is_quantized_model and args.bf16:")
+    assert any(spelling in src for spelling in spellings), (
         f"{tag}: `if _is_quantized_model:` gone; unsloth/models/rl.py cannot "
         f"neutralize TRL's hardcoded QLoRA bf16 cast and it runs under Unsloth"
     )
+    rl_py = (Path(__file__).resolve().parents[2] / "unsloth" / "models" / "rl.py").read_text()
+    for spelling in spellings:
+        if spelling in src:
+            assert f'"{spelling}"' in rl_py, f"{tag}: rl.py does not neutralize `{spelling}`"
 
 
 def test_trl_grpo_aux_loss_enabled_contract(tag: str):

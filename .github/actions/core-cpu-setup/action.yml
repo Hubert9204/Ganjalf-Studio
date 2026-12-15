@@ -99,7 +99,7 @@ runs:
         pip install \
           python-multipart aiofiles sqlalchemy cryptography \
           pyyaml jinja2 mammoth unpdf requests typer \
-          'numpy<3' pytest==9.0.3 pytest-asyncio pytest-xdist pytest-timeout httpx \
+          'numpy<3' pytest==9.0.3 pytest-asyncio 'pytest-xdist<3.9' pytest-timeout httpx \
           protobuf sentencepiece triton \
           psutil packaging tqdm safetensors datasets \
           'peft>=0.18,<0.20' 'accelerate>=0.34,<2' \

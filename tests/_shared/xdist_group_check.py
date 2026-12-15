@@ -33,8 +33,8 @@ def check(config: Any, items: list) -> None:
 
     message = (
         "--dist loadgroup did not tag this xdist_group test, so its group can run on different workers. This "
-        "pytest / pytest-xdist pair drops the group suffix; keep pytest below the release that breaks it (CI pins "
-        "pytest<9.2)."
+        "pytest / pytest-xdist pair drops the group suffix; keep both below the releases that break it (CI pins "
+        "pytest<9.2 and pytest-xdist<3.9)."
     )
 
     def _fail(*args, **kwargs):

@@ -56,7 +56,7 @@ jobs:
         # reads a starred element in a tuple inside a comprehension, valid since 3.5
         # (`[p for p in (a, *rest)]`), as PEP 798 and fails 79 backend files at 3.15.
         # Move the pin deliberately, after the floor step passes on main with it.
-        run: pip install pyyaml==6.0.2 pytest==9.0.3 pytest-xdist vermin==1.8.0
+        run: pip install pyyaml==6.0.2 pytest==9.0.3 'pytest-xdist<3.9' vermin==1.8.0
 
       - name: Lint workflow triggers + cache keys
         run: python3 scripts/lint_workflow_triggers.py

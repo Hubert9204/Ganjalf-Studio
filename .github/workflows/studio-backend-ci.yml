@@ -252,7 +252,7 @@ jobs:
           "$UV" pip install --system \
             python-multipart aiofiles sqlalchemy cryptography psutil \
             pyyaml jinja2 mammoth unpdf requests \
-            'numpy<3' 'pytest<9.2' pytest-asyncio pytest-xdist pytest-timeout httpx \
+            'numpy<3' 'pytest<9.2' pytest-asyncio 'pytest-xdist<3.9' pytest-timeout httpx \
             soundfile librosa
           # pytest 9.2.0 deletes torch config keys when undoing monkeypatch.setattr (reads the old value
           # from __dict__, which torch's ConfigModule does not use), breaking every later config read.
@@ -454,7 +454,7 @@ jobs:
           uv pip install --system \
             python-multipart aiofiles sqlalchemy cryptography psutil \
             pyyaml jinja2 mammoth unpdf requests typer \
-            'numpy<3' 'pytest<9.2' pytest-asyncio pytest-xdist pytest-timeout httpx
+            'numpy<3' 'pytest<9.2' pytest-asyncio 'pytest-xdist<3.9' pytest-timeout httpx
           # pytest<9.2: see the first install step. pytest-timeout names a hung test instead of a `cancelled` job.
           # torchvision: unsloth_zoo.vision_utils imports it at module scope.
           uv pip install --system --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple \

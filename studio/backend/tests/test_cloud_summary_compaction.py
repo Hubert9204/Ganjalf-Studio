@@ -312,6 +312,14 @@ def test_a_cut_off_summary_is_not_asked_for_again_until_compact():
 
 
 def test_a_timed_out_summary_is_not_asked_for_again_until_compact(monkeypatch):
+    patient = {
+        name: getattr(cloud_compaction, name)
+        for name in (
+            "SUMMARY_IDLE_TIMEOUT_S",
+            "SUMMARY_FIRST_LINE_TIMEOUT_S",
+            "SUMMARY_MIN_PREFILL_TOKENS_PER_S",
+        )
+    }
     monkeypatch.setattr(cloud_compaction, "SUMMARY_IDLE_TIMEOUT_S", 0.2)
     monkeypatch.setattr(cloud_compaction, "SUMMARY_FIRST_LINE_TIMEOUT_S", 0.2)
     monkeypatch.setattr(cloud_compaction, "SUMMARY_MIN_PREFILL_TOKENS_PER_S", 1e9)
@@ -330,6 +338,10 @@ def test_a_timed_out_summary_is_not_asked_for_again_until_compact(monkeypatch):
     [truncation] = _truncations(chunks)
     assert truncation["summary_failed"] is True and "summarized" not in truncation
 
+    # The answering provider is quick, but a loaded CI runner is not: only the stalled calls above
+    # need the 0.2 s timeouts, and they made the summary below time out on a busy runner.
+    for name, value in patient.items():
+        monkeypatch.setattr(cloud_compaction, name, value)
     _, summaries, _ = _bodies(_SummarisingHandler, messages = later, model = "b-model", **options)
     assert summaries
 

@@ -4255,6 +4255,11 @@ def _patch_trl_rl_trainers_impl(trainer_file = "grpo_trainer"):
         "if _is_quantized_model:",
         "if False:",
     )
+    # TRL main (December 2026) casts only under bf16; the cast still overrides patch_model_and_tokenizer.
+    RLTrainer_source = RLTrainer_source.replace(
+        "if _is_quantized_model and args.bf16:",
+        "if False:",
+    )
 
     if RLTrainer_name == "SFTTrainer":
         original_text = (
