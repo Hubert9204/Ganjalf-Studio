@@ -53,7 +53,8 @@ STAND_IN = textwrap.dedent('''\
         if method == "ui.inspect":
             return {"control": {"listening": True, "port": port}}
         if method == "ui.screenshot":
-            open(params["path"], "wb").write(PNG)
+            big = os.path.exists(log + ".big")  # a large screen
+            open(params["path"], "wb").write(PNG + (b"\\0" * (21 * 1024 * 1024) if big else b""))
             return {"path": params["path"]}
         if method == "app.quit":
             raise SystemExit
@@ -79,6 +80,8 @@ STAND_IN = textwrap.dedent('''\
         if command == "graphics.newText":
             state["titles"].append(p["text"])
             return {"clip": 99}
+        if command == "file.exportFrame" and p.get("target") not in ("source", "program"):
+            raise ValueError("target must be source or program")
         if command in ("file.exportFrame", "file.exportMedia", "file.exportOtio"):
             open(p["path"], "wb").write(PNG)
             return {"path": p["path"]}
@@ -306,6 +309,10 @@ def test_the_same_capabilities_through_the_bridge(desktop):
     assert run("media.export", {"out": "renders/d.mp4"}).ok
     shot = run("app.screenshot", {"out": "qc/window.png"})
     assert shot.ok and (root / "qc" / "window.png").read_bytes()[:4] == b"\x89PNG"
+    # A screenshot larger than the link carries stays in the project, which Ganjalf sees here.
+    Path(str(desktop["log"]) + ".big").write_text("")
+    big = run("app.screenshot", {"out": "qc/big.png"})
+    assert big.ok and big.details["bytes"] > 21 * 1024 * 1024, big.error
     state = run("app.state", {})
     assert state.ok and state.details["open"] == "main.fcproj" and state.details["running"]
     asked = _asked(desktop)
@@ -419,6 +426,8 @@ def test_filmcraft_on_the_desktop_shows_the_clip_and_the_project_moves_to_headle
         assert imported.ok, imported.error
         shot = run("app.screenshot", {"out": "qc/window.png"})
         assert shot.ok and (root / "qc" / "window.png").stat().st_size > 10_000
+        frame = run("frame.render", {"seconds": 1, "out": "qc/frame.png"})
+        assert frame.ok and (root / "qc" / "frame.png").stat().st_size > 1000, frame.error
         state = run("app.state", {})
         assert state.details["open"] == "main.fcproj" and state.details["dirty"] is False
         adapter.stop()

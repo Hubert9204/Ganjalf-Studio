@@ -88,11 +88,21 @@ class FilmCraftDesktop:
         about, data = items[0]
         return about, data
 
-    def _relative(self, params: Any, kind: str) -> Any:
+    def _relative(
+        self,
+        params: Any,
+        kind: str,
+        command: str = "",
+    ) -> Any:
         """Ganjalf's paths in the arguments, as the project's relative ones the desktop resolves."""
+        from core.devices.ganjalf_device import is_word
 
         def swap(key: Optional[str], text: str) -> str:
-            if key in commands.TEXT_KEYS or key not in commands.PATH_KEYS:
+            if (
+                key in commands.TEXT_KEYS
+                or key not in commands.PATH_KEYS
+                or is_word(command, key, text)
+            ):
                 return text
             full = paths.resolve(self.workdir, text, write = kind in commands.WRITE_KINDS, app = APP)
             rel = paths.project_relative(self.workdir, full)
@@ -120,7 +130,7 @@ class FilmCraftDesktop:
             "engine.execute",
             seconds = seconds,
             command = command,
-            params = self._relative(params, decision.kind),
+            params = self._relative(params, decision.kind, command),
         )
         return about.get("result")
 
@@ -328,6 +338,10 @@ class FilmCraftDesktop:
         target = paths.resolve(self.workdir, params["out"], write = True, app = APP, suffixes = (".png",))
         rel = paths.project_relative(self.workdir, target)
         about, data = self._order("ui.screenshot", seconds = 60, params = {"path": rel})
+        if not data and not os.path.exists(target):
+            raise CapabilityError(
+                f"the screenshot is on the desktop, in {rel} ({about.get('bytes')} bytes), too large to send here"
+            )
         if data and not os.path.exists(target):
             # Ganjalf and the desktop do not share the folder: keep the picture here too.
             os.makedirs(os.path.dirname(target), exist_ok = True)

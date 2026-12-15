@@ -85,7 +85,9 @@ def classify(
         )
     reads_outside: list[str] = []
     for key, text in _strings(params or {}):
-        if key in TEXT_KEYS or (key not in PATH_KEYS and not _looks_like_path(text)):
+        if key in TEXT_KEYS or _device.is_word(command, key, text):
+            continue
+        if key not in PATH_KEYS and not _looks_like_path(text):
             continue
         write = kind in WRITE_KINDS and key in PATH_KEYS
         try:

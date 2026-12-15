@@ -1275,6 +1275,15 @@ BRIDGE_TEXT_KEYS = frozenset(
     {"text", "name", "label", "title", "caption", "speaker", "query", "description"}
 )
 BRIDGE_WRITE_KINDS = frozenset({"write", "export"})
+# A path key that, for one command, takes one of a few words and no path: file.exportFrame's target is
+# the source or the program monitor. Only these exact words pass as they are; anything else is a path.
+BRIDGE_WORDS = {"file.exportFrame": {"target": frozenset({"source", "program"})}}
+
+
+def is_word(command: str, key: Optional[str], text: str) -> bool:
+    return text in BRIDGE_WORDS.get(command, {}).get(key or "", ())
+
+
 MAX_SCREENSHOT_BYTES = 20 * 1024 * 1024
 
 
@@ -1443,7 +1452,9 @@ class Bridge:
                 raise Refused(f"{command} is not a command the bridge knows")
             if kind == "destructive" and order.get("confirmed") is not True:
                 raise Refused(f"{command} removes or resets something; it needs your confirmation")
-            params = self._paths(project, params, writing = kind in BRIDGE_WRITE_KINDS)
+            params = self._paths(
+                project, params, writing = kind in BRIDGE_WRITE_KINDS, command = command
+            )
             self.journal.add("app command", app = app, command = command, kind = kind)
             reply = self.control(
                 run,
@@ -1459,17 +1470,27 @@ class Bridge:
             target = bridge_path(project, rel, writing = True)
             os.makedirs(os.path.dirname(target), exist_ok = True)
             self.control(run, "ui.screenshot", {"path": target}, timeout = 60)
-            with open(target, "rb") as handle:
-                data = handle.read(MAX_SCREENSHOT_BYTES + 1)
-            if len(data) > MAX_SCREENSHOT_BYTES:
-                raise Refused("the screenshot is too large to send")
-            return pack([({"ok": True, "path": rel, "bytes": len(data)}, data)])
+            size = os.path.getsize(target)
+            # It is in the project here in any case; the bytes travel too when they are not too many, for a
+            # Ganjalf that does not see this folder.
+            data = b""
+            if size <= MAX_SCREENSHOT_BYTES:
+                with open(target, "rb") as handle:
+                    data = handle.read(MAX_SCREENSHOT_BYTES + 1)
+            return pack([({"ok": True, "path": rel, "bytes": size, "sent": bool(data)}, data)])
         reply = self.control(run, method, {}, timeout = 60)
         return {"result": reply}
 
-    def _paths(self, project: str, params: dict, *, writing: bool) -> dict:
+    def _paths(
+        self,
+        project: str,
+        params: dict,
+        *,
+        writing: bool,
+        command: str = "",
+    ) -> dict:
         def swap(key: Optional[str], text: str) -> str:
-            if key in BRIDGE_TEXT_KEYS:
+            if key in BRIDGE_TEXT_KEYS or is_word(command, key, text):
                 return text
             if key in BRIDGE_PATH_KEYS:
                 return bridge_path(project, text, writing = writing)
