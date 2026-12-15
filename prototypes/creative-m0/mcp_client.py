@@ -11,35 +11,55 @@ import time
 
 
 class McpClient:
-    def __init__(self, argv, env=None, cwd=None, log=None, spawn=None, **popen_kwargs):
+    def __init__(
+        self,
+        argv,
+        env = None,
+        cwd = None,
+        log = None,
+        spawn = None,
+        **popen_kwargs,
+    ):
         popen = spawn or subprocess.Popen
         self.proc = popen(
             argv,
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=log or subprocess.DEVNULL,
-            env=env,
-            cwd=cwd,
-            text=True,
-            bufsize=1,
+            stdin = subprocess.PIPE,
+            stdout = subprocess.PIPE,
+            stderr = log or subprocess.DEVNULL,
+            env = env,
+            cwd = cwd,
+            text = True,
+            bufsize = 1,
             **popen_kwargs,
         )
         self.next_id = 0
-        self.request("initialize", {
-            "protocolVersion": "2025-06-18",
-            "capabilities": {},
-            "clientInfo": {"name": "ganjalf-m0", "version": "0"},
-        })
+        self.request(
+            "initialize",
+            {
+                "protocolVersion": "2025-06-18",
+                "capabilities": {},
+                "clientInfo": {"name": "ganjalf-m0", "version": "0"},
+            },
+        )
         self.notify("notifications/initialized", {})
 
     def notify(self, method, params):
-        self.proc.stdin.write(json.dumps({"jsonrpc": "2.0", "method": method, "params": params}) + "\n")
+        self.proc.stdin.write(
+            json.dumps({"jsonrpc": "2.0", "method": method, "params": params}) + "\n"
+        )
         self.proc.stdin.flush()
 
-    def request(self, method, params, timeout=600):
+    def request(
+        self,
+        method,
+        params,
+        timeout = 600,
+    ):
         self.next_id += 1
         rid = self.next_id
-        self.proc.stdin.write(json.dumps({"jsonrpc": "2.0", "id": rid, "method": method, "params": params}) + "\n")
+        self.proc.stdin.write(
+            json.dumps({"jsonrpc": "2.0", "id": rid, "method": method, "params": params}) + "\n"
+        )
         self.proc.stdin.flush()
         deadline = time.time() + timeout
         while time.time() < deadline:
@@ -56,7 +76,13 @@ class McpClient:
     def tools(self):
         return self.request("tools/list", {})["tools"]
 
-    def call(self, name, arguments, timeout=600, image_path=None):
+    def call(
+        self,
+        name,
+        arguments,
+        timeout = 600,
+        image_path = None,
+    ):
         result = self.request("tools/call", {"name": name, "arguments": arguments}, timeout)
         if image_path:
             import base64
@@ -78,7 +104,7 @@ class McpClient:
     def close(self):
         try:
             self.proc.stdin.close()
-            self.proc.wait(timeout=20)
+            self.proc.wait(timeout = 20)
         except Exception:
             self.proc.kill()
 

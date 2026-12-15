@@ -21,16 +21,30 @@ import time
 
 
 class Control:
-    def __init__(self, host, port, token, timeout=30):
-        self.sock = socket.create_connection((host, port), timeout=timeout)
-        self.file = self.sock.makefile("rw", encoding="utf-8")
+    def __init__(
+        self,
+        host,
+        port,
+        token,
+        timeout = 30,
+    ):
+        self.sock = socket.create_connection((host, port), timeout = timeout)
+        self.file = self.sock.makefile("rw", encoding = "utf-8")
         self.token = token
         self.next_id = 0
 
-    def call(self, method, params=None):
+    def call(
+        self,
+        method,
+        params = None,
+    ):
         self.next_id += 1
-        self.file.write(json.dumps({"id": self.next_id, "token": self.token,
-                                    "method": method, "params": params or {}}) + "\n")
+        self.file.write(
+            json.dumps(
+                {"id": self.next_id, "token": self.token, "method": method, "params": params or {}}
+            )
+            + "\n"
+        )
         self.file.flush()
         line = self.file.readline()
         if not line:
@@ -46,29 +60,45 @@ def timed(rows, name, fn):
     try:
         reply = fn()
         ok = isinstance(reply, dict) and reply.get("ok") is True
-        rows.append({"step": name, "ok": ok, "ms": round((time.monotonic() - start) * 1000, 1),
-                     "error": None if ok else str(reply)[:300]})
+        rows.append(
+            {
+                "step": name,
+                "ok": ok,
+                "ms": round((time.monotonic() - start) * 1000, 1),
+                "error": None if ok else str(reply)[:300],
+            }
+        )
         return reply.get("result") if ok else None
     except Exception as error:
-        rows.append({"step": name, "ok": False, "ms": round((time.monotonic() - start) * 1000, 1),
-                     "error": str(error)[:300]})
+        rows.append(
+            {
+                "step": name,
+                "ok": False,
+                "ms": round((time.monotonic() - start) * 1000, 1),
+                "error": str(error)[:300],
+            }
+        )
         return None
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=9886)
-    parser.add_argument("--clip", required=True, help="absolute path of a clip, as the desktop sees it")
-    parser.add_argument("--out", required=True)
-    parser.add_argument("--desktop-out", default="", help="the --out folder as the desktop sees it (default: same)")
+    parser.add_argument("--host", default = "127.0.0.1")
+    parser.add_argument("--port", type = int, default = 9886)
+    parser.add_argument(
+        "--clip", required = True, help = "absolute path of a clip, as the desktop sees it"
+    )
+    parser.add_argument("--out", required = True)
+    parser.add_argument(
+        "--desktop-out", default = "", help = "the --out folder as the desktop sees it (default: same)"
+    )
     args = parser.parse_args()
 
     token = os.environ.get("FILMCRAFT_CONTROL_TOKEN", "")
     if len(token) != 64:
-        print("FILMCRAFT_CONTROL_TOKEN is missing or not 64 hex characters", file=sys.stderr)
+        print("FILMCRAFT_CONTROL_TOKEN is missing or not 64 hex characters", file = sys.stderr)
         return 2
-    os.makedirs(args.out, exist_ok=True)
+    os.makedirs(args.out, exist_ok = True)
     desktop_out = args.desktop_out or os.path.abspath(args.out)
     rows = []
     result = {"host": args.host, "port": args.port, "steps": rows}
@@ -78,9 +108,9 @@ def main():
         control = Control(args.host, args.port, token)
     except OSError as error:
         result["connect_error"] = str(error)
-        print(json.dumps(result, indent=2))
+        print(json.dumps(result, indent = 2))
         with open(os.path.join(args.out, "m0_desktop.json"), "w") as f:
-            json.dump(result, f, indent=2)
+            json.dump(result, f, indent = 2)
         return 1
     result["connect_ms"] = round((time.monotonic() - start) * 1000, 1)
 
@@ -89,16 +119,37 @@ def main():
         result["control_state"] = inspect.get("control")
     commands = timed(rows, "engine.commands", lambda: control.call("engine.commands"))
     result["command_count"] = len(commands) if isinstance(commands, list) else None
-    imported = timed(rows, "file.import", lambda: control.call(
-        "engine.execute", {"command": "file.import", "params": {"paths": [args.clip]}}))
+    imported = timed(
+        rows,
+        "file.import",
+        lambda: control.call(
+            "engine.execute", {"command": "file.import", "params": {"paths": [args.clip]}}
+        ),
+    )
     items = (imported or {}).get("items") or []
-    timed(rows, "file.newSequence", lambda: control.call(
-        "engine.execute", {"command": "file.newSequence",
-                           "params": {"name": "M0 desktop", "width": 1280, "height": 720, "fps": 30}}))
+    timed(
+        rows,
+        "file.newSequence",
+        lambda: control.call(
+            "engine.execute",
+            {
+                "command": "file.newSequence",
+                "params": {"name": "M0 desktop", "width": 1280, "height": 720, "fps": 30},
+            },
+        ),
+    )
     if items:
-        timed(rows, "timeline.place", lambda: control.call(
-            "engine.execute", {"command": "timeline.place",
-                               "params": {"item": items[0], "track": "V1", "seconds": 0}}))
+        timed(
+            rows,
+            "timeline.place",
+            lambda: control.call(
+                "engine.execute",
+                {
+                    "command": "timeline.place",
+                    "params": {"item": items[0], "track": "V1", "seconds": 0},
+                },
+            ),
+        )
     shot = os.path.join(desktop_out, "m0_desktop.png")
     timed(rows, "ui.screenshot", lambda: control.call("ui.screenshot", {"path": shot}))
 
@@ -110,9 +161,11 @@ def main():
         if reply.get("ok"):
             samples.append((time.monotonic() - t0) * 1000)
     samples.sort()
-    result["inspect_ms"] = {"n": len(samples),
-                            "median": round(samples[len(samples) // 2], 1) if samples else None,
-                            "max": round(samples[-1], 1) if samples else None}
+    result["inspect_ms"] = {
+        "n": len(samples),
+        "median": round(samples[len(samples) // 2], 1) if samples else None,
+        "max": round(samples[-1], 1) if samples else None,
+    }
     control.close()
 
     # a wrong token must be refused
@@ -126,8 +179,8 @@ def main():
         result["wrong_token_note"] = str(error)[:200]
 
     with open(os.path.join(args.out, "m0_desktop.json"), "w") as f:
-        json.dump(result, f, indent=2)
-    print(json.dumps(result, indent=2))
+        json.dump(result, f, indent = 2)
+    print(json.dumps(result, indent = 2))
     return 0 if all(r["ok"] for r in rows) and result.get("wrong_token_refused") else 1
 
 

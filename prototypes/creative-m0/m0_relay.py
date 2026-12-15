@@ -59,7 +59,11 @@ class Verifier:
         self.key, self.seen, self.lock = key, {}, threading.Lock()
 
     def ok(self, headers, body):
-        ts, nonce, sig = headers.get("X-M0-Ts", ""), headers.get("X-M0-Nonce", ""), headers.get("X-M0-Sig", "")
+        ts, nonce, sig = (
+            headers.get("X-M0-Ts", ""),
+            headers.get("X-M0-Nonce", ""),
+            headers.get("X-M0-Sig", ""),
+        )
         if not ts.isdigit() or abs(time.time() - int(ts)) > MAX_SKEW or not nonce:
             return False
         want = hmac.new(self.key, f"{ts}.{nonce}.".encode() + body, hashlib.sha256).hexdigest()
@@ -74,13 +78,24 @@ class Verifier:
         return True
 
 
-def post(url, key, payload, timeout=40):
+def post(
+    url,
+    key,
+    payload,
+    timeout = 40,
+):
     body = json.dumps(payload).encode()
-    req = urllib.request.Request(url, data=body, method="POST",
-                                 headers={"Content-Type": "application/json", **sign(key, body)})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
+    req = urllib.request.Request(
+        url,
+        data = body,
+        method = "POST",
+        headers = {"Content-Type": "application/json", **sign(key, body)},
+    )
+    with urllib.request.urlopen(req, timeout = timeout) as resp:
         raw = resp.read()
-        verifier_headers = {k: resp.headers.get(k, "") for k in ("X-M0-Ts", "X-M0-Nonce", "X-M0-Sig")}
+        verifier_headers = {
+            k: resp.headers.get(k, "") for k in ("X-M0-Ts", "X-M0-Nonce", "X-M0-Sig")
+        }
     return raw, verifier_headers
 
 
@@ -113,7 +128,10 @@ def serve(args):
                 return self.reply(401, {"error": "bad signature"})
             msg = json.loads(body or b"{}")
             if self.path == "/job":  # the agent side
-                if self.client_address[0] not in ("127.0.0.1", "::1") and not args.allow_remote_jobs:
+                if (
+                    self.client_address[0] not in ("127.0.0.1", "::1")
+                    and not args.allow_remote_jobs
+                ):
                     return self.reply(403, {"error": "jobs only from loopback"})
                 job_id = secrets.token_hex(8)
                 event = threading.Event()
@@ -127,7 +145,7 @@ def serve(args):
                     return self.reply(200, results.pop(job_id))
             if self.path == "/poll":  # the desktop side, long poll
                 try:
-                    return self.reply(200, jobs.get(timeout=25))
+                    return self.reply(200, jobs.get(timeout = 25))
                 except queue.Empty:
                     return self.reply(200, {"job": None})
             if self.path == "/result":
@@ -140,7 +158,7 @@ def serve(args):
             return self.reply(404, {"error": "unknown path"})
 
     server = ThreadingHTTPServer((args.bind, args.port), Handler)
-    print(f"serve: listening on {args.bind}:{args.port}", flush=True)
+    print(f"serve: listening on {args.bind}:{args.port}", flush = True)
     server.serve_forever()
 
 
@@ -159,10 +177,12 @@ def desktop(args):
         for attempt in (1, 2):
             try:
                 if conn["file"] is None:
-                    sock = socket.create_connection(("127.0.0.1", args.port), timeout=120)
-                    conn["file"] = sock.makefile("rw", encoding="utf-8")
+                    sock = socket.create_connection(("127.0.0.1", args.port), timeout = 120)
+                    conn["file"] = sock.makefile("rw", encoding = "utf-8")
                 f = conn["file"]
-                f.write(json.dumps({"id": 1, "token": token, "method": method, "params": params}) + "\n")
+                f.write(
+                    json.dumps({"id": 1, "token": token, "method": method, "params": params}) + "\n"
+                )
                 f.flush()
                 line = f.readline()
                 if line:
@@ -172,12 +192,12 @@ def desktop(args):
                 conn["file"] = None
         return {"ok": False, "error": "FilmCraft control channel unreachable"}
 
-    print(f"desktop: polling {args.server}", flush=True)
+    print(f"desktop: polling {args.server}", flush = True)
     while True:
         try:
             raw, headers = post(args.server + "/poll", key, {"desktop": socket.gethostname()})
             if not verifier.ok(headers, raw):
-                print("desktop: unsigned reply from server, ignored", file=sys.stderr)
+                print("desktop: unsigned reply from server, ignored", file = sys.stderr)
                 time.sleep(2)
                 continue
             job = json.loads(raw)
@@ -186,7 +206,7 @@ def desktop(args):
             reply = control(job["method"], job.get("params", {}))
             post(args.server + "/result", key, {"job": job["job"], "reply": reply})
         except OSError as error:
-            print(f"desktop: {error}; retrying", file=sys.stderr)
+            print(f"desktop: {error}; retrying", file = sys.stderr)
             time.sleep(2)
 
 
@@ -196,22 +216,40 @@ def client(args):
     verifier = Verifier(key)
     rows = []
 
-    def job(method, params=None):
+    def job(method, params = None):
         t0 = time.monotonic()
         raw, headers = post(args.server + "/job", key, {"method": method, "params": params or {}})
         ms = round((time.monotonic() - t0) * 1000, 1)
         reply = json.loads(raw)
-        rows.append({"method": method, "ok": reply.get("ok"), "ms": ms, "signed": verifier.ok(headers, raw),
-                     "error": None if reply.get("ok") else str(reply)[:200]})
+        rows.append(
+            {
+                "method": method,
+                "ok": reply.get("ok"),
+                "ms": ms,
+                "signed": verifier.ok(headers, raw),
+                "error": None if reply.get("ok") else str(reply)[:200],
+            }
+        )
         return reply
 
     job("ui.inspect")
     imported = job("engine.execute", {"command": "file.import", "params": {"paths": [args.clip]}})
     items = (imported.get("result") or {}).get("items") or []
-    job("engine.execute", {"command": "file.newSequence",
-                           "params": {"name": "M0 bridge", "width": 1280, "height": 720, "fps": 30}})
+    job(
+        "engine.execute",
+        {
+            "command": "file.newSequence",
+            "params": {"name": "M0 bridge", "width": 1280, "height": 720, "fps": 30},
+        },
+    )
     if items:
-        job("engine.execute", {"command": "timeline.place", "params": {"item": items[0], "track": "V1", "seconds": 0}})
+        job(
+            "engine.execute",
+            {
+                "command": "timeline.place",
+                "params": {"item": items[0], "track": "V1", "seconds": 0},
+            },
+        )
     job("app.quit")  # must be refused by the desktop side
     samples = []
     for _ in range(20):
@@ -221,20 +259,30 @@ def client(args):
     samples.sort()
     # a forged request must be refused by serve
     body = json.dumps({"method": "ui.inspect"}).encode()
-    forged = urllib.request.Request(args.server + "/job", data=body, method="POST",
-                                    headers={"X-M0-Ts": str(int(time.time())), "X-M0-Nonce": "x", "X-M0-Sig": "0" * 64})
+    forged = urllib.request.Request(
+        args.server + "/job",
+        data = body,
+        method = "POST",
+        headers = {"X-M0-Ts": str(int(time.time())), "X-M0-Nonce": "x", "X-M0-Sig": "0" * 64},
+    )
     try:
-        urllib.request.urlopen(forged, timeout=10)
+        urllib.request.urlopen(forged, timeout = 10)
         forged_refused = False
     except urllib.error.HTTPError as error:
         forged_refused = error.code == 401
-    result = {"steps": rows, "round_trip_ms": {"n": len(samples), "median": round(samples[10], 1),
-                                                 "max": round(samples[-1], 1)},
-              "forged_refused": forged_refused}
-    print(json.dumps(result, indent=2))
+    result = {
+        "steps": rows,
+        "round_trip_ms": {
+            "n": len(samples),
+            "median": round(samples[10], 1),
+            "max": round(samples[-1], 1),
+        },
+        "forged_refused": forged_refused,
+    }
+    print(json.dumps(result, indent = 2))
     if args.out:
         with open(args.out, "w") as f:
-            json.dump(result, f, indent=2)
+            json.dump(result, f, indent = 2)
     quit_refused = any(r["method"] == "app.quit" and r["ok"] is False for r in rows)
     others_ok = all(r["ok"] for r in rows if r["method"] != "app.quit")
     return 0 if quit_refused and others_ok and forged_refused else 1
@@ -242,18 +290,18 @@ def client(args):
 
 def main():
     parser = argparse.ArgumentParser()
-    sub = parser.add_subparsers(dest="role", required=True)
+    sub = parser.add_subparsers(dest = "role", required = True)
     s = sub.add_parser("serve")
-    s.add_argument("--bind", default="127.0.0.1")
-    s.add_argument("--port", type=int, default=8899)
-    s.add_argument("--allow-remote-jobs", action="store_true")
+    s.add_argument("--bind", default = "127.0.0.1")
+    s.add_argument("--port", type = int, default = 8899)
+    s.add_argument("--allow-remote-jobs", action = "store_true")
     d = sub.add_parser("desktop")
-    d.add_argument("--server", required=True)
-    d.add_argument("--port", type=int, default=9886, help="FilmCraft control port on this desktop")
+    d.add_argument("--server", required = True)
+    d.add_argument("--port", type = int, default = 9886, help = "FilmCraft control port on this desktop")
     c = sub.add_parser("client")
-    c.add_argument("--server", default="http://127.0.0.1:8899")
-    c.add_argument("--clip", required=True)
-    c.add_argument("--out", default="")
+    c.add_argument("--server", default = "http://127.0.0.1:8899")
+    c.add_argument("--clip", required = True)
+    c.add_argument("--out", default = "")
     args = parser.parse_args()
     return {"serve": serve, "desktop": desktop, "client": client}[args.role](args) or 0
 
