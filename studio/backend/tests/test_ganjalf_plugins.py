@@ -742,7 +742,8 @@ def test_built_in_agents_are_always_listed_and_explore_is_read_only(studio, tmp_
         )
     finally:
         server.shutdown()
-    assert seen_tools[0] == ["glob", "grep", "read_file"]
+    # O-011: explore also has a terminal, which only runs commands that read.
+    assert seen_tools[0] == ["glob", "grep", "read_file", "terminal"]
     assert report.startswith("Agent explore finished (1 tool call).")
     assert "app.py:1:def answer():" in report
 

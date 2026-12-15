@@ -69,6 +69,8 @@ MAX_PARALLEL = 4
 
 _TOOL_MAP = {
     "bash": ("terminal", "python"),
+    # Ganjalf (QA O-011): the terminal alone, for an agent that only reads (see agent_toolset.reads_only).
+    "terminal": ("terminal",),
     "read": ("read_file",),
     "grep": ("grep",),
     "glob": ("glob",),
@@ -92,15 +94,18 @@ BUILT_IN_AGENTS = (
         "read_only": True,
         "description": (
             "Read-only. Finds files, definitions and facts in the project and reports them with paths "
-            "and line numbers. Use it to survey a large codebase or answer 'where is X / how does Y "
-            "work' without filling your own context."
+            "and line numbers, and counts them with commands that read (wc, grep, find). Use it to "
+            "survey a large codebase or answer 'where is X / how does Y work / how many' without "
+            "filling your own context."
         ),
-        "tools": ["Read", "Grep", "Glob"],
+        "tools": ["Read", "Grep", "Glob", "Terminal"],
         "body": (
             "You explore a codebase to answer a question. Use glob to see the layout, grep to find "
-            "where things are defined and used, and read_file to read only the parts that matter. "
-            "Never guess: every claim in your report points to a file and line you read. You cannot "
-            "change files."
+            "where things are defined and used, and read_file to read only the parts that matter. For "
+            "counts and sizes use the terminal with commands that only read, joined with pipes "
+            "(`find . -name '*.py' | wc -l`, `grep -rc TODO src`, `du -sh`): it runs nothing that "
+            "writes, and no git. Never guess: every claim in your report points to a file and line you "
+            "read or a command you ran. You cannot change files."
         ),
     },
     {
@@ -769,7 +774,9 @@ def _run_agent(
 
     guard = Guard()
     sampling = agent_sampling(model_name)
-    writes = any(tool["function"]["name"] in _WORK_TOOLS for tool in tools)
+    writes = not agent.get("read_only") and any(
+        tool["function"]["name"] in _WORK_TOOLS for tool in tools
+    )
     rounds = MAX_WORK_ROUNDS if writes else MAX_ROUNDS
     seconds = MAX_WORK_SECONDS if writes else MAX_SECONDS
     me = resources.AtWork(agent["id"], current_account_id(), model = record.model)
@@ -900,6 +907,8 @@ def _rounds(
             elif call_args is None:
                 result = "Error: the arguments were not valid JSON; call again with a JSON object."
             elif (refusal := guard.refuse(name, call_args, workdir)) is not None:
+                result = refusal
+            elif (refusal := agent_toolset.refuse_for_reader(agent, name, call_args)) is not None:
                 result = refusal
             elif (refusal := agent_toolset.refuse(name, call_args, allowed)) is not None:
                 result = refusal

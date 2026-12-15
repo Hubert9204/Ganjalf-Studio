@@ -157,3 +157,130 @@ PAGE_HINT = (
 
 def page_hint(tools: list[dict]) -> str:
     return PAGE_HINT if any(tool["function"]["name"] == CHECK_PAGE for tool in tools) else ""
+
+
+# --- a terminal that only reads (QA O-011) ---------------------------------------------------------
+
+# explore runs without asking because it cannot change anything. Its terminal keeps that true: only
+# these programs, no redirection into a file, no command substitution, no option that writes or runs
+# another program. git is left out: a project's own .git/config can make it run commands.
+READING_PROGRAMS = frozenset(
+    {
+        "wc",
+        "grep",
+        "egrep",
+        "fgrep",
+        "rg",
+        "ls",
+        "cat",
+        "head",
+        "tail",
+        "sort",
+        "uniq",
+        "cut",
+        "tr",
+        "nl",
+        "du",
+        "df",
+        "stat",
+        "file",
+        "tree",
+        "pwd",
+        "echo",
+        "printf",
+        "basename",
+        "dirname",
+        "realpath",
+        "readlink",
+        "diff",
+        "cmp",
+        "md5sum",
+        "sha256sum",
+        "true",
+        "test",
+        "column",
+        "comm",
+        "fold",
+        "rev",
+        "tac",
+        "seq",
+        "expr",
+        "which",
+        "find",
+    }
+)
+# Options (or their prefixes) that write a file or run a program.
+_WRITING_OPTIONS = {
+    "find": ("-exec", "-execdir", "-ok", "-okdir", "-delete", "-fprint", "-fls"),
+    "sort": ("-o", "--output", "--compress-program"),
+    "rg": ("--pre",),
+    "grep": ("--open-files-in-pager",),
+    "tree": ("-o",),
+    "file": ("-C", "--compile"),
+    "diff": ("--to-file",),
+}
+
+
+def reads_only(command: str) -> bool:
+    """Whether a terminal command only reads: every part of it is one of READING_PROGRAMS."""
+    import re
+    import shlex
+
+    text = str(command or "").replace("2>&1", " ").replace("2>/dev/null", " ")
+    # Redirection into a file, command and process substitution, background jobs, here-docs.
+    if re.search(r">|\$\(|`|<\(|<<|(?<!&)&(?!&)", text):
+        return False
+    try:
+        lexer = shlex.shlex(text, posix = True, punctuation_chars = ";&|")
+        lexer.whitespace_split = True
+        tokens = list(lexer)
+    except ValueError:
+        return False
+    parts: list[list[str]] = [[]]
+    for token in tokens:
+        if token in {";", "&&", "||", "|"}:
+            parts.append([])
+        elif set(token) <= set(";&|"):
+            return False
+        else:
+            parts[-1].append(token)
+    for part in parts:
+        if not part:
+            continue
+        # cd moves within the sandbox and changes nothing.
+        if part[0] == "cd" and len(part) <= 2:
+            continue
+        program = part[0].rsplit("/", 1)[-1]
+        if program not in READING_PROGRAMS or "=" in part[0]:
+            return False
+        args = part[1:]
+        if any(
+            arg.startswith(option) for arg in args for option in _WRITING_OPTIONS.get(program, ())
+        ):
+            return False
+        # uniq IN OUT writes OUT.
+        if program == "uniq" and len([arg for arg in args if not arg.startswith("-")]) > 1:
+            return False
+    return True
+
+
+READ_ONLY_TERMINAL_REFUSAL = (
+    "Error: not run. You only read: your terminal runs commands that read (wc, grep, rg, find, ls, cat, "
+    "head, tail, sort, uniq, du and the like) joined with pipes, without writing to a file and without "
+    "git. Write the command that way, or use read_file, grep and glob."
+)
+
+
+def refuse_for_reader(agent: dict, name: str, arguments: dict) -> Optional[str]:
+    """Why a read-only agent may not run this call; None lets it."""
+    if not agent.get("read_only"):
+        return None
+    if name == "terminal":
+        return (
+            None
+            if reads_only(str((arguments or {}).get("command") or ""))
+            else READ_ONLY_TERMINAL_REFUSAL
+        )
+    if name in ("python", "edit_file"):
+        return f"Error: not run. You only read, and {name} can change files."
+    return None

@@ -60,10 +60,24 @@ class PlanFiles:
         return None if found is None else [c["path"] for c in found if task in c["tasks"]]
 
 
+# Ganjalf (QA O-005): the chat's own notes, written by the chat and not by a task of the plan.
+_NOT_THE_PLANS = (".ganjalf/memory/",)
+
+
+def _the_plans(path: str) -> bool:
+    return (
+        not str(path)
+        .replace("\\", "/")
+        .lstrip("./")
+        .startswith(tuple(prefix.lstrip("./") for prefix in _NOT_THE_PLANS))
+    )
+
+
 def changes(plan_id: str) -> Optional[list[dict]]:
     """[{path, change, tasks}] since the plan began; None when that is not known."""
     try:
-        return file_history.store().plan_changes(plan_id, _walk)
+        found = file_history.store().plan_changes(plan_id, _walk)
+        return [item for item in found if _the_plans(item["path"])]
     except LookupError:
         return None
     except Exception:  # noqa: BLE001

@@ -228,3 +228,19 @@ def test_anthropic_offers_tools(choice, expected):
 
     payload = SimpleNamespace(tools = [{"name": "x"}], enable_tools = None, tool_choice = choice)
     assert _anthropic_offers_tools(payload) is expected
+
+
+def test_the_rules_for_what_qwen_did_in_the_qa_campaign():
+    """O-015/O-016 language, O-007 added limits in a plan's goal, O-019 'does not exist' in the sandbox."""
+    text = ap.agentic_protocol("unsloth/Qwen4-35B-A3B-GGUF", 35)
+    assert "Reply in the language of the user's latest message" in text
+    assert "do not slip in words from other languages" in text
+    assert "Do not add goals, limits or prohibitions they did not ask for" in text
+    assert "say that you cannot see it from here, not that it does not exist" in text
+    assert "drift into English" in text
+    # The other families get the shared rules, not Qwen's note.
+    gemma = ap.agentic_protocol("unsloth/gemma-4-26B-A4B-it-GGUF", 26)
+    assert (
+        "Reply in the language of the user's latest message" in gemma
+        and "drift into English" not in gemma
+    )

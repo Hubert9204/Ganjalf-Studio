@@ -436,6 +436,21 @@ def test_every_change_has_its_author(project, monkeypatch):
     assert "-a = 1\n+a = 2\n" in diff and "+c = 2" in diff
 
 
+def test_the_chats_own_notes_are_not_a_change_of_the_plan(monkeypatch):
+    """O-005: .ganjalf/memory/MEMORY.md is written by the chat, not by a task, so it is not listed."""
+
+    class History:
+        def plan_changes(self, plan_id, walk):
+            return [
+                {"path": ".ganjalf/memory/MEMORY.md", "change": "created", "tasks": []},
+                {"path": "a.py", "change": "modified", "tasks": ["one"]},
+                {"path": ".ganjalf/checks.txt", "change": "created", "tasks": ["one"]},
+            ]
+
+    monkeypatch.setattr(file_history, "store", lambda: History())
+    assert [c["path"] for c in plan_files.changes("p")] == ["a.py", ".ganjalf/checks.txt"]
+
+
 def test_a_file_outside_a_tasks_own_is_a_decision_and_is_reported(project, monkeypatch):
     write(project, a_py = "a = 1\n", b_py = "b = 1\n")
     work = file_history.Work("p", "one", ("a.py",))
