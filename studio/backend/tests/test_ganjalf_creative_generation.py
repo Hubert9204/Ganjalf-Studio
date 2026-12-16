@@ -739,3 +739,30 @@ def test_the_voice_runner_unloads_the_voice_model_before_loading_the_chat_back(
         ("unload", "chat"),
         ("reload", "qwen", {"kv": 1}),
     ]
+
+
+def test_the_generation_routes_are_the_owners_alone(http, monkeypatch):
+    """Another account gets 403 on every generation route, before the project id is read."""
+    client, _app = http
+    monkeypatch.setattr(creative_routes, "is_owner_context", lambda: False)
+    base = f"/api/creative/projects/{PROJECT}/generation"
+    body = {"kind": "image", "params": {"prompt": "x"}}
+    for method, path, payload in (
+        ("get", f"{base}/settings", None),
+        ("put", f"{base}/settings", {"limits": {"project_usd": 5}}),
+        ("post", f"{base}/estimate", body),
+        ("post", f"{base}/run", body),
+        ("get", f"{base}/confirmations", None),
+        ("post", f"{base}/confirmations/any", {"approve": True}),
+        ("get", "/api/creative/generation/settings", None),
+        ("put", "/api/creative/generation/settings", {"limits": {"month_usd": 5}}),
+        ("get", "/api/creative/generation/spending", None),
+    ):
+        response = getattr(client, method)(
+            path, **({"json": payload} if payload is not None else {})
+        )
+        assert response.status_code == 403, (method, path, response.status_code)
+    assert gen_settings.project_settings(PROJECT)["limits"] == {
+        "project_usd": 0.0,
+        "month_usd": 0.0,
+    }

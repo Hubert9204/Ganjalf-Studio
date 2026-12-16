@@ -2,7 +2,9 @@
 
 They are owner-only: any other account gets 403 before the project id is read, and the owner's
 creative projects are folders on the owner's machine. Their behaviour is covered by
-tests/test_ganjalf_creative.py (test_only_the_owner_in_the_app_changes_a_creative_project).
+tests/test_ganjalf_creative.py (test_only_the_owner_in_the_app_changes_a_creative_project) and, for
+the generation routes (M5), tests/test_ganjalf_creative_generation.py
+(test_the_generation_routes_are_the_owners_alone).
 """
 
 FACTORIES: dict = {}
@@ -26,5 +28,11 @@ SKIPPED: dict[str, str] = {
         ("PUT", "/projects/{project_id}/desktop"),
         ("POST", "/projects/{project_id}/desktop/start"),
         ("POST", "/projects/{project_id}/desktop/stop"),
+        ("GET", "/projects/{project_id}/generation/settings"),
+        ("PUT", "/projects/{project_id}/generation/settings"),
+        ("POST", "/projects/{project_id}/generation/estimate"),
+        ("POST", "/projects/{project_id}/generation/run"),
+        ("GET", "/projects/{project_id}/generation/confirmations"),
+        ("POST", "/projects/{project_id}/generation/confirmations/{confirmation_id}"),
     )
 }
