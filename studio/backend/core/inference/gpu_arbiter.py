@@ -129,6 +129,12 @@ def _evict_chat() -> None:
 
     unload_extra_models(strict = True)
     llama = get_llama_cpp_backend()
+    # Inside a GPU reservation (a generation loading its model), the queue loads the chat back after.
+    try:
+        from core.inference.gpu_coordinator import chat_displaced
+        chat_displaced(llama)
+    except Exception as exc:  # noqa: BLE001 - never block an eviction on it
+        logger.debug("gpu_arbiter: coordinator note failed: %s", exc)
     # is_active, not is_loaded: a model still starting holds VRAM. chat_load_active covers HF GGUF downloads.
     if llama.is_active or chat_load_active():
         # unload_model clears the identity, so read it first for the pre-swap KV save.
@@ -687,6 +693,40 @@ def acquire_for_request(
 
 
 def acquire_for(
+    owner: str,
+    register: Optional[Callable[[], Any]] = None,
+    **kwargs,
+) -> Any:
+    """``_acquire_for``, after any render or encoder job on the GPU (gpu_coordinator) has ended when this
+    is a load: none starts while the model loads."""
+    from core.inference import gpu_coordinator
+
+    loading = register is not None or bool(kwargs.get("replacing"))
+    with gpu_coordinator.model_load(owner, loading):
+        return _acquire_for(owner, register, **kwargs)
+
+
+def evict_resident(owner: str) -> bool:
+    """Unload ``owner`` for GPU work beside the models (gpu_coordinator). Refused while another account
+    is generating; False when it was not resident."""
+    if owner not in _EVICTORS:
+        raise ValueError(f"unknown GPU owner: {owner!r}")
+    with _lock:
+        _sync_from_view()
+        if owner not in _residents:
+            return False
+        from utils.account_context import current_account_id
+
+        busy = other_accounts_active(current_account_id())
+        if busy:
+            raise GpuBusyForAnotherAccountError(owner, busy)
+        logger.info("gpu_arbiter: unloading %s for other GPU work", owner)
+        _EVICTORS[owner]()
+        _drop_resident(owner)
+    return True
+
+
+def _acquire_for(
     owner: str,
     register: Optional[Callable[[], Any]] = None,
     *,

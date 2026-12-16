@@ -43,6 +43,7 @@ from auth.authentication import (
 )
 from core.inference.model_ids import public_model_id
 from hub.dependencies import get_hf_token
+from core.inference.gpu_coordinator import coordinated_generation
 from hub.services.models import account_access
 from hub.services.models.account_access import media_link_account, media_link_target
 from utils.account_context import AccountContext, arun_as, current_account, run_as
@@ -728,6 +729,7 @@ def _generation_hidden(backend, started_by = _UNREAD) -> bool:
 
 @router.post("/video/generate", response_model = VideoGenerateResponse)
 @account_access.gpu_busy_route
+@coordinated_generation("video")
 async def generate_video(
     request: VideoGenerateRequest,
     current_subject: str = Depends(get_current_subject),

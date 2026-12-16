@@ -105,6 +105,19 @@ class BwrapUntrustedError(SandboxUnavailableError):
         self.hidden_root = hidden_root
 
 
+# What NVIDIA's user-space driver reads beside the device nodes (PCI topology, the module's version):
+# bound read-only only for an app the user granted the GPU.
+GPU_DRIVER_READS = (
+    "/sys/devices",
+    "/sys/bus/pci",
+    "/sys/class/drm",
+    "/sys/dev/char",
+    "/sys/module/nvidia",
+    "/sys/module/nvidia_uvm",
+    "/sys/module/nvidia_drm",
+)
+
+
 def _unmapped_uid() -> int | None:
     """The overflow uid when a user namespace hides host owners (root shows as it), else None."""
     try:
@@ -1068,9 +1081,15 @@ def prepare(plan: ToolLaunchPlan) -> PreparedSandboxLaunch:
         for path in app_paths:
             if not (_within(path, "/tmp") or _within(path, "/dev/shm")):
                 argv += ["--ro-bind", path, path]
-        # Granted by the user for this app only: the GPU's device nodes, nothing else of /dev.
+        # Granted by the user for this app only: the GPU's device nodes, nothing else of /dev, and what
+        # the driver reads about them (read-only): without it CUDA and the encoder do not start.
         for path in gpu_paths:
             argv += ["--dev-bind-try", path, path]
+        if gpu_paths:
+            for path in GPU_DRIVER_READS:
+                argv += ["--ro-bind-try", path, path]
+            if empty_proc:
+                argv += ["--ro-bind-try", "/proc/driver/nvidia", "/proc/driver/nvidia"]
         # -try: a missing model folder must not fail the launch.
         # A root under /tmp or /dev/shm is bound after their tmpfs, which would otherwise hide it.
         tmp_silent_roots = tuple(

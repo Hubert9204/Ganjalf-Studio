@@ -728,3 +728,86 @@ def test_a_capability_over_http(http, project):
         json = {"capability": "media.export", "app": "ffmpeg", "params": {"out": "../x.mp4"}},
     ).json()
     assert not refused["ok"] and "outside the project" in refused["error"]
+
+
+@needs_filmcraft
+def test_an_export_with_the_gpus_encoder_takes_its_turn_on_the_gpu(project, monkeypatch):
+    """M4: FilmCraft gets the GPU only for an export with the GPU's encoder, where the user granted it,
+    and only in its turn (gpu_coordinator): here the chat is unloaded to make room and comes back.
+    Every other FilmCraft session runs without the GPU's devices."""
+    from core.inference import gpu_coordinator as gc
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from gpu_stand_ins import Card, Models
+
+    install.install("filmcraft", archive = ARCHIVE)
+    found = registry.apps(fresh = True)
+    assert service.run("timeline.import_otio", {}, str(project), app = "filmcraft", found = found).ok
+    card = Card()
+    models = Models(card, chat = 7600)
+    coordinator = gc.Coordinator(meter = card, residents = models)
+    gc.reset_for_tests(coordinator)
+    seen = []
+    from core.creative.apps import launch
+
+    real_start = launch.start
+    monkeypatch.setattr(
+        launch, "start", lambda *a, **k: seen.append(k.get("gpu")) or real_start(*a, **k)
+    )
+    try:
+        cpu = service.run(
+            "media.export", {"out": "renders/cpu.mp4"}, str(project), app = "filmcraft", found = found
+        )
+        assert cpu.ok and seen[-1] is False and models.log == []
+        assert "not granted" in " ".join(
+            service.run(
+                "media.export",
+                {"out": "renders/nogrant.mp4", "hardware_encoding": True},
+                str(project),
+                app = "filmcraft",
+                found = found,
+            ).warnings
+        )
+        assert seen[-1] is False
+        creative_db.set_grants("filmcraft", gpu = True)
+        gpu = service.run(
+            "media.export",
+            {"out": "renders/gpu.mp4", "hardware_encoding": True},
+            str(project),
+            app = "filmcraft",
+            found = found,
+        )
+        assert gpu.ok, gpu.error
+        assert seen[-1] is True
+        assert gpu.details["gpu"]["unloaded"] == ["chat: Qwen3.6-35B-A3B"]
+        assert gpu.details["gpu"]["state"] == "done"
+        _wait(lambda: ("reload", "chat") in models.log)
+        assert coordinator.status()["recent"][0]["label"].startswith("reload")
+        # No room at all: it encodes on the CPU and says so.
+        card.used = 8188 - 50
+        models.mib.clear()
+        squeezed = service.run(
+            "media.export",
+            {"out": "renders/squeezed.mp4", "hardware_encoding": True},
+            str(project),
+            app = "filmcraft",
+            found = found,
+        )
+        assert (
+            squeezed.ok
+            and "no room on the GPU" in " ".join(squeezed.warnings)
+            and seen[-1] is False
+        )
+    finally:
+        gc.reset_for_tests(None)
+
+
+def _wait(check, seconds = 10.0):
+    import time
+
+    ends = time.monotonic() + seconds
+    while time.monotonic() < ends:
+        if check():
+            return
+        time.sleep(0.05)
+    raise AssertionError("it did not happen in time")

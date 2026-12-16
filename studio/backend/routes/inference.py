@@ -50,6 +50,7 @@ import json
 import re
 import httpx
 from hub.services.models import account_access
+from core.inference.gpu_coordinator import coordinated_generation
 from hub.services.models.account_access import media_link_account, media_link_target
 from utils.account_context import (
     OWNER_ACCOUNT_ID,

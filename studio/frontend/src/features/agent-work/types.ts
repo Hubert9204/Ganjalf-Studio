@@ -260,12 +260,31 @@ export interface RestoreReport {
   undo_turn_id: string | null;
 }
 
+export interface GpuJob {
+  id: number;
+  kind: "model" | "render" | "generation" | "ffmpeg";
+  state: "waiting" | "running" | "done" | "failed" | "cancelled";
+  label: string | null;
+  startedAt?: number | null;
+  askedAt?: number;
+}
+
+export interface GpuQueue {
+  measured: boolean;
+  gpu: { name: string; totalMib: number; usedMib: number; freeMib: number } | null;
+  models: string[];
+  running: GpuJob[];
+  waiting: GpuJob[];
+  chatUnloaded: string | null;
+}
+
 export interface MachineNow {
   memory: { totalGb: number; freeGb: number };
   cpuPercent: number;
   gpus: { name: string | null; totalGb: number | null; usedGb: number | null }[];
   models: { id: string; slots: number; busy: number | null; waiting: number | null }[];
   agents: number;
+  gpuQueue?: GpuQueue;
   atWork: {
     agent: string;
     planId: string | null;

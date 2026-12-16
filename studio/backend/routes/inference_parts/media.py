@@ -1737,6 +1737,7 @@ async def _enhance_generate_prompts(
 
 @studio_router.post("/images/generate", response_model = DiffusionGenerateResponse)
 @account_access.gpu_busy_route
+@coordinated_generation("diffusion")
 async def generate_diffusion_image(
     request: DiffusionGenerateRequest,
     http_request: Request,

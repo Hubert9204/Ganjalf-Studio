@@ -6535,6 +6535,14 @@ export const it = {
       model: "{model}: {busy} su {slots} al lavoro, {waiting} in attesa",
       agents: "Agenti al lavoro: {count}",
       silent: "nessun segno da {time}",
+      gpuQueue: {
+        holds: "Sulla GPU: {jobs}",
+        waiting: "In coda per la GPU: {jobs}",
+        chatOut: "{model} è stato scaricato per fare spazio; torna quando la coda è vuota",
+        unmeasured: "Qui non si legge la memoria della GPU: i lavori sulla GPU vanno uno alla volta",
+        other: "lavoro di un altro account",
+        since: "da {time}",
+      },
     },
     filter: {
       all: "Tutti",

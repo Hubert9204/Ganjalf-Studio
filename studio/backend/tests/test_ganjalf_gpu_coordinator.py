@@ -1,0 +1,383 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Ganjalf Creative Studio M4: one queue for the GPU (core/inference/gpu_coordinator.py).
+
+The driver and the resident models are stand-ins with the numbers of an 8 GB card: a reading that
+moves as jobs take and give back memory, and models that free theirs when unloaded. A job that
+would push the card past its memory is recorded as an out-of-memory error.
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+
+import pytest
+
+from core.inference import gpu_coordinator as gc
+
+import sys  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from gpu_stand_ins import TOTAL, Card, Models  # noqa: E402
+
+
+@pytest.fixture
+def queue():
+    card = Card()
+    models = Models(card, chat = 7400)
+    coordinator = gc.Coordinator(meter = card, residents = models)
+    gc.reset_for_tests(coordinator)
+    yield coordinator, card, models
+    gc.reset_for_tests(None)
+
+
+def _until(check, seconds = 10.0):
+    ends = time.monotonic() + seconds
+    while time.monotonic() < ends:
+        if check():
+            return True
+        time.sleep(0.02)
+    raise AssertionError("it did not happen in time")
+
+
+def _job(
+    coordinator,
+    card,
+    kind,
+    label,
+    need,
+    order,
+    *,
+    hold = 0.2,
+    **options,
+):
+    """A job as an app would run it: take its turn, use the memory, give it back."""
+
+    def run():
+        with coordinator.reserve(kind, label, need_mib = need, **options):
+            order.append(("start", label))
+            if need:
+                card.take(label, need)
+            time.sleep(hold)
+            if need:
+                card.give(need)
+            order.append(("end", label))
+
+    thread = threading.Thread(target = run)
+    thread.start()
+    return thread
+
+
+def test_on_8_gb_qwen_a_generation_and_a_render_take_turns_and_qwen_comes_back(queue):
+    """Acceptance (with stand-ins for the card): Qwen loaded, then a video generation and a FilmCraft
+    render asked together. No memory overflow, the render first (higher priority), the chat context
+    saved and Qwen loaded back at the end."""
+    coordinator, card, models = queue
+    order: list = []
+    blocker = coordinator.begin(
+        gc.MODEL, "a load in progress"
+    )  # both are asked while the GPU is taken
+    generation = _job(coordinator, card, gc.GENERATION, "video generation", 0, order, hold = 0.4)
+    _until(lambda: len(coordinator.status()["waiting"]) == 1)
+    render = _job(coordinator, card, gc.RENDER, "FilmCraft export", 384, order)
+    _until(lambda: len(coordinator.status()["waiting"]) == 2)
+    assert [x["label"] for x in coordinator.status()["waiting"]] == [
+        "FilmCraft export",
+        "video generation",
+    ]
+    coordinator.end(blocker)
+    render.join(10)
+    generation.join(10)
+    _until(lambda: ("reload", "chat") in models.log)
+    _until(coordinator.idle)
+    assert [step for step in order if step[0] == "start"] == [
+        ("start", "FilmCraft export"),
+        ("start", "video generation"),
+    ]
+    assert models.log == [("unload", "chat"), ("reload", "chat")]
+    assert card.overflows == []
+    recent = coordinator.status()["recent"]
+    unloaded = next(x for x in recent if x["label"] == "FilmCraft export")
+    assert (
+        unloaded["unloaded"] == ["chat: Qwen3.6-35B-A3B"]
+        and "unload chat: Qwen3.6-35B-A3B" in unloaded["timings"]
+    )
+    reload = next(x for x in recent if x["label"].startswith("reload"))
+    assert "reload chat: Qwen3.6-35B-A3B" in reload["timings"]
+
+
+def test_a_render_that_fits_runs_beside_the_chat_and_nothing_is_unloaded(queue):
+    coordinator, card, models = queue
+    card.used -= 1000  # a smaller chat model: 1.3 GB free
+    with coordinator.reserve(gc.RENDER, "export", need_mib = 384):
+        pass
+    assert models.log == []
+
+
+def test_a_chat_that_is_answering_is_waited_for_never_cut(queue):
+    coordinator, card, models = queue
+    models.busy_now.add("chat")
+    order: list = []
+    render = _job(coordinator, card, gc.RENDER, "export", 384, order)
+    time.sleep(0.6)
+    assert order == [] and models.log == []  # still answering: the render waits
+    models.busy_now.clear()
+    render.join(10)
+    assert order[0] == ("start", "export") and models.log[0] == ("unload", "chat")
+
+
+def test_media_models_give_their_memory_back_before_the_chat(queue):
+    coordinator, card, models = queue
+    models.mib["video"] = 400
+    card.used += 400
+    with coordinator.reserve(gc.RENDER, "export", need_mib = 384):
+        pass
+    assert models.log[0] == ("unload", "video")
+    with coordinator.reserve(gc.RENDER, "export 2", need_mib = 384):
+        pass
+    assert ("unload", "chat") in models.log
+
+
+def test_a_running_render_is_not_stopped_for_anything(queue):
+    coordinator, card, models = queue
+    card.used -= 2000
+    order: list = []
+    render = _job(coordinator, card, gc.RENDER, "export", 384, order, hold = 0.8)
+    _until(lambda: ("start", "export") in order)
+    # Lower and higher priority alike wait for it.
+    low = _job(coordinator, card, gc.GENERATION, "generation", 0, order)
+    high = _job(coordinator, card, gc.MODEL, "load chat", 0, order, priority = 99)
+    time.sleep(0.3)
+    assert order == [("start", "export")]
+    for thread in (render, low, high):
+        thread.join(10)
+    assert order[1] == ("end", "export")
+    assert order[2] == ("start", "load chat")
+
+
+def test_equal_priorities_go_in_the_order_they_were_asked(queue):
+    coordinator, card, models = queue
+    card.used -= 5000
+    order: list = []
+    blocker = coordinator.begin(gc.GENERATION, "busy")
+    threads = []
+    for name in ("first", "second", "third"):
+        threads.append(_job(coordinator, card, gc.RENDER, name, 100, order, hold = 0.05))
+        _until(lambda n = name: any(x["label"] == n for x in coordinator.status()["waiting"]))
+    coordinator.end(blocker)
+    for thread in threads:
+        thread.join(10)
+    assert [label for step, label in order if step == "start"] == ["first", "second", "third"]
+
+
+def test_no_room_even_with_every_model_unloaded(queue):
+    coordinator, card, models = queue
+    card.used = TOTAL - 100  # something outside Ganjalf holds the card
+    models.mib.clear()
+    with pytest.raises(gc.NoRoom, match = "needs about 384 MiB"):
+        coordinator.begin(gc.RENDER, "export", need_mib = 384)
+    assert coordinator.idle()
+
+
+def test_without_a_reading_jobs_run_one_at_a_time(queue):
+    coordinator, card, models = queue
+    card.readable = False
+    order: list = []
+    one = _job(coordinator, card, gc.RENDER, "one", 384, order, hold = 0.4)
+    _until(lambda: ("start", "one") in order)
+    two = _job(coordinator, card, gc.RENDER, "two", 384, order)
+    time.sleep(0.2)
+    assert ("start", "two") not in order
+    one.join(10)
+    two.join(10)
+    assert order.index(("end", "one")) < order.index(("start", "two"))
+    assert models.log == []  # nothing is unloaded on a guess
+
+
+def test_waiting_too_long_gives_up_and_leaves_the_queue(queue):
+    coordinator, card, models = queue
+    blocker = coordinator.begin(gc.GENERATION, "busy")
+    with pytest.raises(gc.WaitedTooLong):
+        coordinator.begin(gc.RENDER, "export", need_mib = 10, wait = 0.3)
+    assert coordinator.status()["waiting"] == []
+    coordinator.end(blocker)
+
+
+def test_the_measured_use_of_a_process_and_its_children(queue, monkeypatch):
+    coordinator, card, models = queue
+    card.used -= 2000
+    monkeypatch.setattr(gc, "_descendants", lambda pids: pids | {4242})
+
+    def read():
+        reading = Card.read(card)
+        reading.processes = {4242: 190, 777: 5000}
+        return reading
+
+    card.read = read
+    with coordinator.reserve(gc.RENDER, "export", need_mib = 384) as r:
+        r.attach(4000)
+        coordinator._sample(r)
+    done = coordinator.status()["recent"][0]
+    assert done["measuredMib"] == 190
+
+
+# --- the arbiter's side ------------------------------------------------------------------------------
+
+
+def test_a_model_load_waits_for_a_render_and_goes_straight_on_otherwise(queue):
+    coordinator, card, models = queue
+    card.used -= 2000
+    seen: list = []
+    with gc.model_load("chat", True):
+        seen.append("no queue: straight on")
+    r = coordinator.begin(gc.RENDER, "export", need_mib = 100)
+
+    def load():
+        with gc.model_load("chat", True):
+            seen.append("loaded")
+
+    thread = threading.Thread(target = load)
+    thread.start()
+    time.sleep(0.4)
+    assert seen == ["no queue: straight on"]
+    coordinator.end(r)
+    thread.join(10)
+    assert seen[-1] == "loaded"
+    # Inside a reservation (a generation loading its model) a load never waits.
+    g = coordinator.begin(gc.GENERATION, "generation")
+    token = gc.enter(g)
+    try:
+        with gc.model_load("video", True):
+            seen.append("inside")
+    finally:
+        gc._inside.reset(token)
+        coordinator.end(g)
+    assert seen[-1] == "inside"
+
+
+def test_a_chat_the_arbiter_unloads_inside_a_generation_comes_back_after(queue, monkeypatch):
+    coordinator, card, models = queue
+    monkeypatch.setattr(gc, "_chat_snapshot", lambda: type("Snap", (), {"model": "Qwen"})())
+    restored: list = []
+    monkeypatch.setattr(models, "restore", lambda saved, account: restored.append(saved) or True)
+    gc.chat_displaced(object())  # outside any reservation: nothing changes
+    assert coordinator.status()["chatUnloaded"] is None
+    g = coordinator.begin(gc.GENERATION, "video generation")
+    token = gc.enter(g)
+    try:
+        gc.chat_displaced(object())
+    finally:
+        gc._inside.reset(token)
+    assert coordinator.status()["chatUnloaded"] == "chat: Qwen"
+    coordinator.end(g)
+    _until(lambda: restored)
+    _until(coordinator.idle)
+
+
+def test_the_arbiter_routes_loads_through_the_queue(monkeypatch):
+    from core.inference import gpu_arbiter
+
+    calls = []
+
+    class Gate:
+        def __init__(self, owner, loading):
+            calls.append((owner, loading))
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+    monkeypatch.setattr(gc, "model_load", Gate)
+    monkeypatch.setattr(gpu_arbiter, "_acquire_for", lambda owner, register, **kw: "done")
+    assert gpu_arbiter.acquire_for("chat", lambda: None) == "done"
+    assert gpu_arbiter.acquire_for("chat") == "done"
+    assert calls == [("chat", True), ("chat", False)]
+
+
+# --- the sandbox -------------------------------------------------------------------------------------
+
+
+def test_the_driver_reads_its_sys_entries_only_where_the_gpu_is_granted(tmp_path, monkeypatch):
+    """Read-only, and a launch with the GPU still runs (the entries that are missing are skipped)."""
+    import subprocess
+
+    from core.inference import sandbox_linux
+    from core.inference.os_sandbox import ToolLaunchPlan
+
+    monkeypatch.setattr(sandbox_linux, "gpu_device_paths", lambda: ("/dev/null",))
+    for gpu in (False, True):
+        prepared = sandbox_linux.prepare(
+            ToolLaunchPlan(
+                argv = (
+                    "/bin/sh",
+                    "-c",
+                    "ls /sys/devices >/dev/null 2>&1 && echo sys || echo nosys; touch /sys/devices/x 2>/dev/null || echo ro",
+                ),
+                workdir = str(tmp_path),
+                env = {"PATH": "/usr/bin:/bin"},
+                requested_mode = "required",
+                gpu = gpu,
+            )
+        )
+        try:
+            argv = list(prepared.argv)
+            binds = [
+                argv[i + 1]
+                for i, a in enumerate(argv)
+                if a == "--ro-bind-try" and argv[i + 1].startswith("/sys/")
+            ]
+            assert set(binds) == (set(sandbox_linux.GPU_DRIVER_READS) if gpu else set())
+            done = subprocess.run(
+                prepared.argv,
+                pass_fds = prepared.pass_fds,
+                capture_output = True,
+                text = True,
+                timeout = 60,
+                cwd = prepared.workdir,
+                env = prepared.env,
+            )
+        finally:
+            prepared.cleanup()
+        lines = done.stdout.split()
+        assert lines[0] == (
+            "sys" if gpu and __import__("os").path.isdir("/sys/devices") else "nosys"
+        ), done.stderr
+        assert lines[-1] == "ro"
+
+
+# --- the Lavori page ----------------------------------------------------------------------------------
+
+
+def test_the_lavori_page_shows_the_queue_to_the_owner_and_only_counts_to_others(queue, monkeypatch):
+    from routes import agent_work
+
+    coordinator, card, models = queue
+    r = coordinator.begin(gc.GENERATION, "video generation of promo")
+    try:
+        monkeypatch.setattr("utils.account_context.is_owner_context", lambda: True)
+        mine = agent_work._gpu_queue()
+        assert mine["running"][0]["label"] == "video generation of promo"
+        assert mine["models"] == ["chat: Qwen3.6-35B-A3B"] and mine["gpu"]["totalMib"] == TOTAL
+        monkeypatch.setattr("utils.account_context.is_owner_context", lambda: False)
+        other = agent_work._gpu_queue()
+        assert other["running"] == [
+            {"id": r.id, "kind": "generation", "state": "running", "label": None}
+        ]
+        assert other["recent"] == []
+    finally:
+        coordinator.end(r)
+
+
+def test_a_generation_waits_for_a_chat_that_is_answering(queue):
+    coordinator, card, models = queue
+    models.busy_now.add("chat")
+    order: list = []
+    generation = _job(coordinator, card, gc.GENERATION, "video generation", 0, order)
+    time.sleep(0.5)
+    assert order == []
+    models.busy_now.clear()
+    generation.join(10)
+    assert order[0] == ("start", "video generation")

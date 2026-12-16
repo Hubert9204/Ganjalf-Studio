@@ -19,8 +19,12 @@ from typing import Optional
 
 from .. import otio
 from . import commands, launch, locks, mcp, paths
+from core.inference import gpu_coordinator
+
 from .contract import CapabilityError, Result
 
+# What an export with the GPU's encoder takes, with room to spare: 184 MiB measured at 1280x720 (M0).
+EXPORT_GPU_MIB = 384
 TICKS = 254_016_000_000
 DEFAULT_PROJECT = "apps/filmcraft/main.fcproj"
 
@@ -41,20 +45,23 @@ class FilmCraft:
         self.cli = cli
 
     # --- sessions and commands -------------------------------------------------------------------
-    def _launch_options(self) -> dict:
-        from storage import creative_db
-
+    def _launch_options(self, gpu: bool) -> dict:
         from .registry import app_read_only
-
-        grants = creative_db.grants(self.name)
         return {
             "read_only": app_read_only(self.cli) + paths.granted_folders(self.name),
-            "gpu": grants["gpu"],
+            "gpu": gpu,
         }
 
-    def _session(self, project: Optional[str] = None) -> mcp.Session:
+    def _session(
+        self,
+        project: Optional[str] = None,
+        *,
+        gpu: bool = False,
+    ) -> mcp.Session:
+        """The GPU only for the work that takes its turn for it (an export with the GPU's encoder): every
+        other session runs on the CPU, so nothing uses the GPU outside the queue (gpu_coordinator)."""
         argv = [self.cli, "mcp", *(["--project", project] if project else [])]
-        options = self._launch_options()
+        options = self._launch_options(gpu)
         launched = launch.start(argv, self.workdir, app = self.name, **options)
         self.last_launch = {"gpu": launched.gpu, "limitations": list(launched.limitations)}
         return mcp.Session(launched)
@@ -271,8 +278,12 @@ class FilmCraft:
             self.workdir, params["out"], write = True, app = self.name, suffixes = (".mp4",)
         )
         os.makedirs(os.path.dirname(target), exist_ok = True)
+        warnings: list[str] = []
         with locks.hold(project) as waited:
-            session = self._session(project)
+            turn = self._gpu_turn(params, target, warnings)
+            session = self._session(project, gpu = turn is not None)
+            if turn is not None:
+                turn.attach(session.proc.pid)
             try:
                 self._command(
                     session,
@@ -288,15 +299,37 @@ class FilmCraft:
                 )
             finally:
                 session.close()
+                if turn is not None:
+                    gpu_coordinator.get().end(turn)
         if not os.path.isfile(target):
             raise CapabilityError("FilmCraft reported the export done, but the file is not there")
-        warnings = []
-        if params["hardware_encoding"] and not self.last_launch.get("gpu"):
-            warnings.append("the GPU is not granted to FilmCraft, so it encoded on the CPU")
+        details_gpu = turn.as_dict() if turn is not None else None
         return self._result(
             "media.export",
             [target],
             warnings,
             hardware_encoding = params["hardware_encoding"],
             waited = round(waited, 2),
+            gpu = details_gpu,
         )
+
+    def _gpu_turn(self, params: dict, target: str, warnings: list[str]):
+        """The GPU's turn for an export with its encoder, where the user granted the GPU to FilmCraft:
+        None (and a warning) when it encodes on the CPU instead."""
+        from storage import creative_db
+
+        if not params["hardware_encoding"]:
+            return None
+        if not creative_db.grants(self.name)["gpu"]:
+            warnings.append("the GPU is not granted to FilmCraft, so it encoded on the CPU")
+            return None
+        try:
+            return gpu_coordinator.get().begin(
+                gpu_coordinator.RENDER,
+                f"FilmCraft export {paths.project_relative(self.workdir, target)}",
+                need_mib = EXPORT_GPU_MIB,
+                project = self.workdir,
+            )
+        except (gpu_coordinator.NoRoom, gpu_coordinator.WaitedTooLong) as exc:
+            warnings.append(f"no room on the GPU ({exc}), so it encoded on the CPU")
+            return None

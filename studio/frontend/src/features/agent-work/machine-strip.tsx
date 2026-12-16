@@ -8,6 +8,7 @@ import { ACTIVE_POLL_MS, useLive, useNow } from "./live";
 import { formatDuration } from "./plan-steps";
 import { useAgentName } from "./plan-timeline";
 import { modelName } from "./trace-groups";
+import type { GpuQueue } from "./types";
 
 const QUIET_MS = 10_000;
 // An agent that has not done anything for this long is worth a look; a long command takes minutes.
@@ -17,9 +18,11 @@ export function MachineStrip() {
   const t = useT();
   const locale = useLocale();
   const agentName = useAgentName();
-  const { data } = useLive("machine", getMachine, (now) => (now?.agents ? ACTIVE_POLL_MS : QUIET_MS));
+  const { data } = useLive("machine", getMachine, (now) =>
+    now?.agents || gpuBusy(now?.gpuQueue) ? ACTIVE_POLL_MS : QUIET_MS,
+  );
   const working = (data?.atWork?.length ?? 0) > 0;
-  const now = useNow(working);
+  const now = useNow(working || gpuBusy(data?.gpuQueue));
   if (!data?.memory) return null;
   const gb = (value: number | null) =>
     value === null ? "?" : value.toLocaleString(locale, { maximumFractionDigits: 1 });
@@ -53,6 +56,7 @@ export function MachineStrip() {
           <span key={fact}>{fact}</span>
         ))}
       </p>
+      <GpuQueueLine queue={data.gpuQueue} now={now} />
       {working ? (
         <ul className="space-y-1">
           {data.atWork.map((agent) => {
@@ -85,5 +89,46 @@ export function MachineStrip() {
         </ul>
       ) : null}
     </section>
+  );
+}
+
+function gpuBusy(queue?: GpuQueue): boolean {
+  return Boolean(queue && (queue.running.length > 0 || queue.waiting.length > 0));
+}
+
+/** Who has the GPU and who waits for it: Ganjalf's models and the work queued beside them. */
+function GpuQueueLine({ queue, now }: { queue?: GpuQueue; now: number }) {
+  const t = useT();
+  if (!queue) {
+    return null;
+  }
+  const name = (label: string | null) => label ?? t("agentWork.resources.gpuQueue.other");
+  const holding = [
+    ...queue.running.map((job) =>
+      job.startedAt
+        ? `${name(job.label)} (${t("agentWork.resources.gpuQueue.since", {
+            time: formatDuration(Math.max(0, now - job.startedAt)),
+          })})`
+        : name(job.label),
+    ),
+    ...queue.models,
+  ];
+  const lines = [
+    holding.length > 0 ? t("agentWork.resources.gpuQueue.holds", { jobs: holding.join(" · ") }) : null,
+    queue.waiting.length > 0
+      ? t("agentWork.resources.gpuQueue.waiting", { jobs: queue.waiting.map((job) => name(job.label)).join(" → ") })
+      : null,
+    queue.chatUnloaded ? t("agentWork.resources.gpuQueue.chatOut", { model: queue.chatUnloaded }) : null,
+    !queue.measured && gpuBusy(queue) ? t("agentWork.resources.gpuQueue.unmeasured") : null,
+  ].filter((line): line is string => Boolean(line));
+  if (lines.length === 0) {
+    return null;
+  }
+  return (
+    <ul aria-label="GPU" className="space-y-0.5 text-muted-foreground">
+      {lines.map((line) => (
+        <li key={line}>{line}</li>
+      ))}
+    </ul>
   );
 }

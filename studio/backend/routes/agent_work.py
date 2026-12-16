@@ -498,6 +498,31 @@ def get_resources(current_subject: str = Depends(get_current_subject)) -> dict:
             }
             for me in mine
         ],
+        "gpuQueue": _gpu_queue(),
+    }
+
+
+def _gpu_queue() -> dict:
+    """Who has the GPU and who waits for it (core/inference/gpu_coordinator). Its jobs name the owner's
+    projects and files: other accounts see only how many there are."""
+    from core.inference import gpu_coordinator
+    from utils.account_context import is_owner_context
+
+    status = gpu_coordinator.get().status()
+    if is_owner_context():
+        return status
+
+    def hidden(items: list) -> list:
+        return [
+            {"id": x["id"], "kind": x["kind"], "state": x["state"], "label": None} for x in items
+        ]
+
+    return {
+        **status,
+        "running": hidden(status["running"]),
+        "waiting": hidden(status["waiting"]),
+        "recent": [],
+        "chatUnloaded": None,
     }
 
 
