@@ -811,3 +811,60 @@ def _wait(check, seconds = 10.0):
             return
         time.sleep(0.05)
     raise AssertionError("it did not happen in time")
+
+
+# --- timeline.inspect (contract 2, M6) -------------------------------------------------------------
+
+LONG_TITLE = "A very long title that will certainly not fit in the frame at all, really"
+
+
+def _inspect_after_titles(project: Path, app: str, found: dict) -> dict:
+    assert service.run("timeline.import_otio", {}, str(project), app = app, found = found).ok
+    edited = service.run(
+        "timeline.edit",
+        {"ops": [{"op": "title", "clip": 2, "text": LONG_TITLE}]},
+        str(project),
+        app = app,
+        found = found,
+    )
+    assert edited.ok, edited.error
+    result = service.run("timeline.inspect", {}, str(project), app = app, found = found)
+    assert result.ok, result.error
+    return result.details["timeline"]
+
+
+def _check_layout(seen: dict) -> None:
+    assert seen["seconds"] == pytest.approx(8.0, abs = 0.05) and seen["size"] == [640, 360]
+    assert [round(c["duration"], 1) for c in seen["clips"]] == [2.0, 4.0, 2.0]
+    by_clip = {t["clip"]: t for t in seen["titles"]}
+    short, long = by_clip[0], by_clip[2]
+    assert short["text"] == "Ganjalf" and long["text"] == LONG_TITLE
+    # The short title is inside the frame; the long one runs past its right edge.
+    assert 0 <= short["bounds"][0] and short["bounds"][2] <= 640
+    assert long["bounds"][2] > 640
+    assert seen["audio"], "the clips' own sound is on the timeline"
+
+
+@needs_ffmpeg
+def test_inspect_reads_the_titles_where_ffmpeg_draws_them(project):
+    found = {"filmcraft": {"capabilities": {}}, "ffmpeg": registry.ffmpeg()}
+    seen = _inspect_after_titles(project, "ffmpeg", found)
+    _check_layout(seen)
+    assert seen["measured"] in ("font", "estimated")
+
+
+@needs_filmcraft
+def test_inspect_reads_the_titles_where_filmcraft_draws_them(project):
+    install.install("filmcraft", archive = ARCHIVE)
+    found = registry.apps(fresh = True)
+    assert found["filmcraft"]["capabilities"]["timeline.inspect"]["ok"]
+    seen = _inspect_after_titles(project, "filmcraft", found)
+    _check_layout(seen)
+    assert seen["measured"] == "app"
+
+
+def test_inspect_takes_no_parameters_but_the_project():
+    assert contract.check("timeline.inspect", {}) == {"project": None}
+    with pytest.raises(contract.CapabilityError, match = "unknown parameters"):
+        contract.check("timeline.inspect", {"seconds": 1})
+    assert contract.VERSION == 2 and contract.CAPABILITIES["timeline.inspect"][1] == "read"

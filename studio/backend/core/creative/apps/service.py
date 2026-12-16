@@ -109,6 +109,7 @@ METHODS = {
     "timeline.edit": "edit",
     "frame.render": "render_frame",
     "media.export": "export",
+    "timeline.inspect": "inspect",
     "app.screenshot": "screenshot",
     "app.state": "state",
 }
@@ -138,13 +139,19 @@ def run(
             project_id = creative_db.project_for_workdir(os.path.realpath(workdir))
             if project_id is None:
                 raise CapabilityError("this project is not registered as a Creative Studio project")
-            return getattr(FilmCraftDesktop(workdir, project_id), METHODS[capability])(checked)
+            served = getattr(FilmCraftDesktop(workdir, project_id), METHODS[capability], None)
+            if served is None:
+                raise CapabilityError(f"{DESKTOP} does not serve {capability}")
+            return served(checked)
         if capability in contract.DESKTOP_ONLY:
             raise CapabilityError(
                 f"{capability} needs an app with a window: ask for app {DESKTOP!r}"
             )
         name = choose(capability, workdir, wanted, found)
-        return getattr(adapter(name, workdir), METHODS[capability])(checked)
+        served = getattr(adapter(name, workdir), METHODS[capability], None)
+        if served is None:
+            raise CapabilityError(f"{name} does not serve {capability}")
+        return served(checked)
     except CapabilityError as exc:
         return Result(False, capability, name, error = str(exc))
     except Exception as exc:  # noqa: BLE001 - an app's fault is the caller's answer, not a crash

@@ -29,6 +29,42 @@ def _sha(path: str) -> Optional[str]:
         return None
 
 
+def _font_file() -> Optional[str]:
+    """The file fontconfig gives FFmpeg's drawtext for its default font."""
+    import shutil
+    import subprocess
+
+    if shutil.which("fc-match") is None:
+        return None
+    try:
+        found = subprocess.run(
+            ["fc-match", "-f", "%{file}", "Sans"], capture_output = True, text = True, timeout = 10
+        ).stdout.strip()
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return found if found and os.path.isfile(found) else None
+
+
+def _title_bounds(text: str, width: int, height: int) -> list[float]:
+    """Where drawtext puts a title: x=(w-text_w)/2, y=h-text_h-h/10, fontsize h/14, border 3. Without a
+    font to measure, 0.6 em a character, which errs wide."""
+    size = height / 14.0
+    measured = None
+    font = _font_file()
+    if font:
+        try:
+            from PIL import ImageFont
+            box = ImageFont.truetype(font, int(round(size))).getbbox(text)
+            measured = (box[2] - box[0], box[3] - box[1])
+        except Exception:  # noqa: BLE001 - the estimate below
+            measured = None
+    text_w, text_h = measured or (0.6 * size * len(text), size)
+    text_w += 6  # the border, both sides
+    x = (width - text_w) / 2.0
+    y = height - text_h - height / 10.0
+    return [round(x, 1), round(y, 1), round(x + text_w, 1), round(y + text_h, 1)]
+
+
 class Ffmpeg:
     name = "ffmpeg"
 
@@ -174,6 +210,88 @@ class Ffmpeg:
                 }
             self._write(project, raw, before)
         return self._result("timeline.edit", [project], warnings, waited = round(waited, 2))
+
+    def inspect(self, params: dict) -> Result:
+        """The timeline the media project makes. A title is drawn as core/media/project.py draws it
+        (centred, h/14, h/10 above the bottom edge); its width is measured with the font FFmpeg uses,
+        so a title wider than the frame shows as cut."""
+        from core.media import project as media, render
+
+        project = self._project(params["project"], must_exist = True)
+        with locks.hold(project) as waited:
+            raw = self._load(project)
+            parsed = media.parse(raw)
+            facts = {}
+            for path in media.sources(parsed):
+                facts[path] = render.probe(path, self._run)
+        try:
+            seconds = media.lengths(parsed, facts)
+        except media.ProjectError as exc:
+            raise CapabilityError(str(exc)) from None
+        width, height = parsed.width, parsed.height
+        clips, titles, at = [], [], 0.0
+        for index, (clip, length) in enumerate(zip(parsed.clips, seconds)):
+            clips.append(
+                {
+                    "index": index,
+                    "name": os.path.basename(clip.file),
+                    "start": round(at, 3),
+                    "duration": round(length, 3),
+                    "file": clip.file,
+                }
+            )
+            if clip.text:
+                titles.append(
+                    {
+                        "text": clip.text,
+                        "clip": index,
+                        "start": round(at, 3),
+                        "duration": round(length, 3),
+                        "bounds": _title_bounds(clip.text, width, height),
+                        "canvas": [width, height],
+                        "overflow": False,
+                    }
+                )
+            at += length
+        audio = []
+        for clip in parsed.audio:
+            have = (facts.get(clip.file) or {}).get("seconds")
+            end = clip.end if clip.end is not None else have
+            audio.append(
+                {
+                    "name": os.path.basename(clip.file),
+                    "file": clip.file,
+                    "start": round(clip.at, 3),
+                    "duration": round((end or 0) - clip.start, 3) if end else None,
+                }
+            )
+        for clip, length in zip(clips, seconds):
+            source = facts.get(clip["file"]) or {}
+            if source.get("audio") and not parsed.clips[clip["index"]].kind == "image":
+                audio.append(
+                    {
+                        "name": clip["name"],
+                        "file": clip["file"],
+                        "start": clip["start"],
+                        "duration": clip["duration"],
+                        "from_clip": clip["index"],
+                    }
+                )
+        return self._result(
+            "timeline.inspect",
+            [],
+            [],
+            timeline = {
+                "seconds": round(at, 3),
+                "fps": parsed.fps,
+                "size": [width, height],
+                "clips": clips,
+                "audio": audio,
+                "titles": titles,
+                "measured": "font" if titles and titles[0]["bounds"] else "estimated",
+            },
+            waited = round(waited, 2),
+        )
 
     def render_frame(self, params: dict) -> Result:
         from core.media.project import quoted

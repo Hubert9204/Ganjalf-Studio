@@ -4,6 +4,7 @@
 A caller asks for a capability by name with plain parameters, and gets the same result whatever app
 served it. Adding an app means writing an adapter for the capabilities it can serve; the caller does
 not change. Version 1 is what a short promo needs; later versions add capabilities, never change these.
+Version 2 (M6) adds ``timeline.inspect``, which the quality checks read.
 """
 
 from __future__ import annotations
@@ -11,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
-VERSION = 1
+VERSION = 2
 
 # capability -> (what it does, kind). The kind drives permissions: "write" stays in the project,
 # "export" makes a deliverable (asked for in Ask mode, as every tool is).
@@ -24,6 +25,11 @@ CAPABILITIES: dict[str, tuple[str, str]] = {
     "timeline.edit": ("Change the app project: titles over clips", "write"),
     "frame.render": ("Render one frame of the app project to a PNG in the project", "write"),
     "media.export": ("Export the app project as a film in the project", "export"),
+    "timeline.inspect": (
+        "Read the app project's timeline: its length and frame, the clips, and each title with the "
+        "rectangle it is drawn in",
+        "read",
+    ),
     # Only an app with a window on the desktop (FilmCraft through the desktop bridge).
     "app.screenshot": ("A screenshot of the app's window, as a PNG in the project", "write"),
     "app.state": ("What the app's window has open, and whether it has unsaved changes", "read"),
@@ -142,6 +148,8 @@ def check(capability: str, params: Any) -> dict:
         out["out"] = _text(params, "out", "renders/main" + EXPORT_FORMATS[fmt])
         if not out["out"].lower().endswith(EXPORT_FORMATS[fmt]):
             raise CapabilityError(f"out must end with {EXPORT_FORMATS[fmt]}")
+    elif capability == "timeline.inspect":
+        pass
     elif capability == "app.screenshot":
         allowed |= {"out"}
         out["out"] = _text(params, "out", "qc/desktop.png")

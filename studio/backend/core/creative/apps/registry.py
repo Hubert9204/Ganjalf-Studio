@@ -32,6 +32,7 @@ FILMCRAFT_NEEDS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "timeline.edit": (("graphics.newText", "file.save"), ("command_run", "sequence_inspect")),
     "frame.render": ((), ("render_frame",)),
     "media.export": (("file.exportMedia",), ("command_run",)),
+    "timeline.inspect": (("graphics.list",), ("command_run", "sequence_inspect")),
 }
 _CACHE_SECONDS = 60.0
 _lock = threading.Lock()

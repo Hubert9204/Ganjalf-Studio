@@ -248,6 +248,107 @@ class FilmCraft:
                 session.close()
         return self._result("timeline.edit", [project], warnings, waited = round(waited, 2))
 
+    def inspect(self, params: dict) -> Result:
+        """The timeline as FilmCraft lays it out: the picture clips of the first video track, the audio
+        clips, and every text layer of the graphics above with the rectangle FilmCraft draws it in."""
+        project = self._project(params["project"], must_exist = True)
+        with locks.hold(project) as waited:
+            session = self._session(project)
+            try:
+                seq, _ = session.call("sequence_inspect", {})
+                seq = seq if isinstance(seq, dict) else {}
+                settings = seq.get("settings") or {}
+                rate = settings.get("frame_rate") or {"num": 30, "den": 1}
+                fps = float(rate.get("num", 30)) / float(rate.get("den", 1) or 1)
+                tracks = seq.get("video") or []
+                picture = sorted(
+                    (tracks[0].get("items") or []) if tracks else [],
+                    key = lambda c: c.get("startFrame", 0),
+                )
+                titles = []
+                for track in tracks[1:]:
+                    for item in track.get("items") or []:
+                        if item.get("enabled") is False or track.get("enabled") is False:
+                            continue
+                        try:
+                            listed = self._command(session, "graphics.list", {"clip": item["clip"]})
+                        except CapabilityError:
+                            continue  # a picture above the first track, not a graphic
+                        canvas = (listed or {}).get("canvas") or [
+                            settings.get("width"),
+                            settings.get("height"),
+                        ]
+                        for layer in (listed or {}).get("layers") or []:
+                            if layer.get("kind") != "text" or not layer.get("enabled", True):
+                                continue
+                            quad = layer.get("quad") or []
+                            bounds = (
+                                [
+                                    min(p[0] for p in quad),
+                                    min(p[1] for p in quad),
+                                    max(p[0] for p in quad),
+                                    max(p[1] for p in quad),
+                                ]
+                                if quad
+                                else None
+                            )
+                            titles.append(
+                                {
+                                    "text": layer.get("text") or "",
+                                    "start": round(item.get("startFrame", 0) / fps, 3),
+                                    "duration": round(item.get("durationFrames", 0) / fps, 3),
+                                    "bounds": [round(v, 1) for v in bounds] if bounds else None,
+                                    "canvas": canvas,
+                                    # Paragraph text hides what does not fit its box.
+                                    "overflow": bool(layer.get("overflow")),
+                                }
+                            )
+            finally:
+                session.close()
+        clips = [
+            {
+                "index": index,
+                "name": clip.get("name"),
+                "start": round(clip.get("startFrame", 0) / fps, 3),
+                "duration": round(clip.get("durationFrames", 0) / fps, 3),
+            }
+            for index, clip in enumerate(picture)
+        ]
+        audio = [
+            {
+                "name": item.get("name"),
+                "start": round(item.get("startFrame", 0) / fps, 3),
+                "duration": round(item.get("durationFrames", 0) / fps, 3),
+            }
+            for track in seq.get("audio") or []
+            for item in track.get("items") or []
+            if item.get("enabled", True)
+        ]
+        for title in titles:
+            title["clip"] = next(
+                (
+                    c["index"]
+                    for c in clips
+                    if c["start"] - 0.001 <= title["start"] < c["start"] + c["duration"] - 0.001
+                ),
+                None,
+            )
+        return self._result(
+            "timeline.inspect",
+            [],
+            [],
+            timeline = {
+                "seconds": round(seq.get("durationFrames", 0) / fps, 3),
+                "fps": fps,
+                "size": [settings.get("width"), settings.get("height")],
+                "clips": clips,
+                "audio": audio,
+                "titles": titles,
+                "measured": "app",
+            },
+            waited = round(waited, 2),
+        )
+
     def render_frame(self, params: dict) -> Result:
         project = self._project(params["project"], must_exist = True)
         target = paths.resolve(
