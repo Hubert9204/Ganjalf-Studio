@@ -623,18 +623,37 @@ def test_audio_length_is_read_from_the_wav():
     assert runners._wav_seconds(b"not a wav") is None
 
 
-def test_the_agents_tool_is_not_held_back_by_its_own_chat_turn(project, machine):
+def test_the_agents_tool_is_not_held_back_by_its_own_chat_turn(project, machine, monkeypatch):
     """The chat turn that calls creative_generate waits for it: the queue does not wait for that turn
     to end (it never would), and the tool returns once the chat it unloaded is back."""
     card = machine["card"]
     models = Models(card, chat = 7400)
     models.busy_now.add("chat")
     models.turns = lambda: 1
-    gc.reset_for_tests(gc.Coordinator(meter = card, residents = models))
+    queue = gc.Coordinator(meter = card, residents = models)
+    gc.reset_for_tests(queue)
+    restore = models.restore
+
+    def slow_restore(saved, account):
+        time.sleep(1.0)
+        return restore(saved, account)
+
+    models.restore = slow_restore
+
+    async def local_image(params, model, ctx):
+        # The image model's load unloads the chat, as the arbiter does inside a reservation.
+        queue.note_chat_displaced(models.evict("chat"), "chat: Qwen")
+        path = os.path.join(ctx.scratch, "out.png")
+        Path(path).write_bytes(PNG)
+        return runners.Output(path, "png", {}, {"images": 1})
+
+    monkeypatch.setitem(runners.LOCAL, "image", local_image)
     _settings(image = {"local_model": "flux"})
     text = service.tool({"kind": "image", "params": {"prompt": "x"}}, project)
     assert text.startswith("Generated assets/generated/images/")
-    assert machine["calls"][0][:4] == ("local", "image", "flux", True)
+    # Live, the tool returned while Qwen was still loading back and the turn's next round failed
+    # ("Invalid port: 'None'"): it returns once the chat is back.
+    assert models.log == [("unload", "chat"), ("reload", "chat")] and not queue.chat_out()
 
 
 def test_every_name_the_real_runners_import_exists():

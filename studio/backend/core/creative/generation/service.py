@@ -243,18 +243,17 @@ def _on_loop(
         # A stopped run still ends its own cleanup (unloading its model, loading the chat back).
 
 
-def _chat_back(coordinator, seconds: float = 300.0) -> None:
-    """A tool call returns to its chat turn, which goes on answering on the chat model: wait for the
-    queue to load back the chat it unloaded (when nothing else is queued, it does so at once)."""
+def _chat_back(
+    coordinator,
+    cancel: Optional[threading.Event],
+    seconds: float = 900.0,
+) -> None:
+    """A tool call returns to its chat turn, which goes on answering on the chat model: wait until
+    the queue has loaded back the chat it unloaded (at once when nothing else is queued, else after
+    the jobs ahead). Live, returning earlier failed the turn's next round (no chat server yet)."""
     deadline = time.monotonic() + seconds
-    while time.monotonic() < deadline:
-        with coordinator._cond:  # noqa: SLF001
-            pending = coordinator._restoring or (  # noqa: SLF001
-                coordinator._chat_out is not None  # noqa: SLF001
-                and not coordinator._waiting  # noqa: SLF001
-                and not coordinator._running  # noqa: SLF001
-            )
-        if not pending:
+    while coordinator.chat_out() and time.monotonic() < deadline:
+        if cancel is not None and cancel.is_set():
             return
         time.sleep(0.25)
 
@@ -303,7 +302,7 @@ def _run_local(
     finally:
         coordinator.end(reservation, failed = failed)
         if in_turn:
-            _chat_back(coordinator)
+            _chat_back(coordinator, cancel)
     seconds = round(time.monotonic() - started, 2)
     info = reservation.as_dict()
     # The card's highest use while the generation held it (the chat it unloaded is not in it).

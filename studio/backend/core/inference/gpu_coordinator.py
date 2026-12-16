@@ -581,6 +581,15 @@ class Coordinator:
             if self._chat_out is None:
                 self._chat_out = (saved, current_account(), label)
 
+    def chat_out(self) -> bool:
+        """A chat this queue unloaded is not back yet: still out, or being loaded back now."""
+        with self._cond:
+            return (
+                self._chat_out is not None
+                or self._restoring
+                or any(getattr(x, "restores_chat", False) for x in self._running.values())
+            )
+
     def _maybe_restore(self) -> None:
         with self._cond:
             if self._chat_out is None or self._waiting or self._running or self._restoring:
@@ -596,6 +605,7 @@ class Coordinator:
             from utils.account_context import run_as
 
             r = run_as(account, self._new, MODEL, f"reload {label}", None, True, None, None, None)
+            r.restores_chat = True
             with self._cond:
                 self._chat_out = None
                 self._waiting.append(r)
