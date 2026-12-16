@@ -1,0 +1,480 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Ganjalf Creative Studio M6: the quality checks of a film, measured, not judged.
+
+What is checked, and who fixes what it finds:
+- length: the exported film against the brief's length, and against the app's timeline (editor);
+- sound: there is an audio track, not silent, at the loudness of the project's rules (editor, voice);
+- cuts: a frame on each side of every cut, kept in qc/frames/ to look at; a black one is a defect
+  (editor);
+- titles: every title inside the frame (a cut title is a defect) and inside the title-safe margin
+  (graphics);
+- the storyboard: as many clips as scenes, each about as long as its scene (editor);
+- the project's style rules: those written ``name: value`` with a name below are measured; the others
+  are listed for the quality-control specialist to check by eye.
+
+FFmpeg and ffprobe run in the OS sandbox as the FFmpeg adapter runs them; the app's own layout comes
+from ``timeline.inspect``, so it is the same check whichever app made the film. The report goes to
+qc/report.json and qc/report.md.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+import re
+import time
+from typing import Any, Optional
+
+EDITOR = "creative-editor"
+GRAPHICS = "creative-graphics"
+VOICE = "creative-voice"
+
+# Rules a project can set in style.rules as "name: value"; the defaults otherwise.
+RULES = {
+    "loudness": -16.0,  # LUFS, integrated: what web video aims at
+    "loudness_tolerance": 3.0,
+    "title_safe": 5.0,  # per cent of the frame on each side
+    "max_title_chars": 60.0,
+    "duration_tolerance": 10.0,  # per cent of the brief's length, at least one second
+    "min_scene_seconds": 0.5,
+    "max_scene_seconds": 60.0,
+}
+_RULE = re.compile(r"^\s*([a-z_]+)\s*[:=]\s*(-?\d+(?:\.\d+)?)\s*(%|lufs|s)?\s*$", re.IGNORECASE)
+SILENT_LUFS = -50.0
+BLACK_LUMA = 0.06
+EDGE_SECONDS = 0.05
+MAX_CUTS = 60
+
+
+class QcError(ValueError):
+    """The checks cannot run, in words for the caller."""
+
+
+def rules_of(style: dict) -> tuple[dict, list[str]]:
+    """The measured rules (defaults where unset) and the rules left to be checked by eye."""
+    values = dict(RULES)
+    by_eye: list[str] = []
+    for raw in (style or {}).get("rules") or []:
+        text = str(raw)
+        found = _RULE.match(text)
+        if found and found.group(1).lower() in RULES:
+            values[found.group(1).lower()] = float(found.group(2))
+        elif text.strip():
+            by_eye.append(text.strip())
+    return values, by_eye
+
+
+def _defect(check: str, owner: str, message: str, **where) -> dict:
+    return {"check": check, "severity": "defect", "owner": owner, "message": message, **where}
+
+
+def _warning(check: str, owner: str, message: str, **where) -> dict:
+    return {"check": check, "severity": "warning", "owner": owner, "message": message, **where}
+
+
+def _loudness(film: str, run) -> Optional[float]:
+    """Integrated loudness in LUFS (EBU R128), None when FFmpeg cannot say."""
+    from core.media.project import quoted
+
+    said = run(
+        quoted(
+            [
+                "ffmpeg",
+                "-hide_banner",
+                "-nostats",
+                "-i",
+                film,
+                "-af",
+                "ebur128=framelog=quiet",
+                "-f",
+                "null",
+                "-",
+            ]
+        ),
+        600,
+    )
+    found = re.findall(r"I:\s+(-?\d+(?:\.\d+)?|-inf)\s+LUFS", said)
+    if not found:
+        return None
+    value = found[-1]
+    return -math.inf if value == "-inf" else float(value)
+
+
+def _luma(path: str) -> Optional[float]:
+    try:
+        from PIL import Image, ImageStat
+        with Image.open(path) as image:
+            return ImageStat.Stat(image.convert("L")).mean[0] / 255.0
+    except Exception:  # noqa: BLE001 - a frame that cannot be read is reported as such
+        return None
+
+
+def _frame(film: str, seconds: float, out: str, run) -> bool:
+    from core.media.project import quoted
+    said = run(
+        quoted(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-y",
+                "-ss",
+                f"{max(0.0, seconds):.3f}",
+                "-i",
+                film,
+                "-frames:v",
+                "1",
+                out,
+            ]
+        ),
+        120,
+    )
+    return not said.startswith("Exit code")
+
+
+def newest_film(workdir: str) -> Optional[str]:
+    """The newest .mp4 in deliver/ or renders/, relative to the project."""
+    best = None
+    for folder in ("deliver", "renders"):
+        root = os.path.join(workdir, folder)
+        if not os.path.isdir(root):
+            continue
+        for name in os.listdir(root):
+            if name.lower().endswith(".mp4") and not name.startswith("."):
+                path = os.path.join(root, name)
+                stamp = os.path.getmtime(path)
+                if best is None or stamp > best[0]:
+                    best = (stamp, f"{folder}/{name}")
+    return best[1] if best else None
+
+
+def check(
+    workdir: str,
+    *,
+    film: Optional[str] = None,
+    app: Optional[str] = None,
+    runner = None,
+    inspected: Optional[dict] = None,
+) -> dict:
+    """Every check on ``film`` (a path in the project; the newest export when None). ``runner`` and
+    ``inspected`` stand in for FFmpeg and the app in tests."""
+    from core.creative import layout
+    from core.creative.apps import paths, service
+    from core.creative.apps.ffmpeg import Ffmpeg
+    from core.media import render
+
+    workdir = os.path.realpath(workdir)
+    doc, _, _ = layout.read(workdir)
+    film = film or newest_film(workdir)
+    if not film:
+        raise QcError(
+            "there is no exported film in deliver/ or renders/ to check: export one first"
+        )
+    real = paths.resolve(
+        workdir, film, write = False, app = "ffmpeg", suffixes = (".mp4",), must_exist = True
+    )
+    film = paths.project_relative(workdir, real)
+    run = runner or Ffmpeg(workdir)._run
+    rules, by_eye = rules_of(doc.get("style") or {})
+    findings: list[dict] = []
+    facts: dict[str, Any] = {"film": film}
+
+    # The app's own timeline.
+    if inspected is None:
+        result = service.run("timeline.inspect", {}, workdir, app = app)
+        if not result.ok:
+            raise QcError(f"the app's timeline could not be read: {result.error}")
+        inspected, facts["app"] = result.details["timeline"], result.app
+    timeline = inspected
+    facts["timeline_seconds"] = timeline.get("seconds")
+
+    # Length.
+    probed = render.probe(film, run)
+    seconds = probed.get("seconds") or 0.0
+    facts["film_seconds"] = round(seconds, 3)
+    wanted = (doc.get("brief") or {}).get("duration_seconds")
+    if wanted:
+        slack = max(1.0, wanted * rules["duration_tolerance"] / 100.0)
+        facts["brief_seconds"] = wanted
+        if abs(seconds - wanted) > slack:
+            findings.append(
+                _defect(
+                    "length",
+                    EDITOR,
+                    f"the film is {seconds:.1f} s and the brief asks for {wanted:g} s (± {slack:.1f} s)",
+                )
+            )
+    if timeline.get("seconds") and abs(seconds - timeline["seconds"]) > 0.5:
+        findings.append(
+            _warning(
+                "length",
+                EDITOR,
+                f"the film is {seconds:.1f} s but the app's timeline is {timeline['seconds']:.1f} s: "
+                "export again after the last change",
+            )
+        )
+
+    # Sound.
+    if not probed.get("audio"):
+        findings.append(_defect("sound", EDITOR, "the film has no sound track"))
+    else:
+        level = _loudness(film, run)
+        facts["loudness_lufs"] = (
+            None if level is None else ("-inf" if level == -math.inf else round(level, 1))
+        )
+        target, slack = rules["loudness"], rules["loudness_tolerance"]
+        if level is None:
+            findings.append(_warning("sound", EDITOR, "the loudness could not be measured"))
+        elif level <= SILENT_LUFS:
+            findings.append(_defect("sound", VOICE, "the sound track is silent"))
+        elif abs(level - target) > slack:
+            findings.append(
+                _defect(
+                    "sound",
+                    EDITOR,
+                    f"the film is {level:.1f} LUFS; the project asks for {target:g} LUFS (± {slack:g}): "
+                    "change the clips' volume",
+                )
+            )
+
+    # Cuts: a frame either side of every cut, and the first and last.
+    frames_dir = os.path.join(workdir, "qc", "frames")
+    os.makedirs(frames_dir, exist_ok = True)
+    for old in os.listdir(frames_dir):
+        if old.endswith(".png"):
+            os.remove(os.path.join(frames_dir, old))
+    cuts = [c["start"] for c in (timeline.get("clips") or [])][1:MAX_CUTS]
+    points = [("start", 0.0 + EDGE_SECONDS)]
+    for index, at in enumerate(cuts, start = 1):
+        points += [
+            (f"cut{index}-before", at - EDGE_SECONDS),
+            (f"cut{index}-after", at + EDGE_SECONDS),
+        ]
+    points.append(("end", max(0.0, seconds - 2 * EDGE_SECONDS)))
+    frames = []
+    for name, at in points:
+        rel = f"qc/frames/{name}.png"
+        if not _frame(film, at, rel, run):
+            findings.append(_warning("cuts", EDITOR, f"no frame could be taken at {at:.2f} s"))
+            continue
+        luma = _luma(os.path.join(workdir, *rel.split("/")))
+        frames.append(
+            {
+                "name": name,
+                "seconds": round(at, 3),
+                "path": rel,
+                "luma": None if luma is None else round(luma, 3),
+            }
+        )
+        if luma is not None and luma < BLACK_LUMA:
+            findings.append(
+                _defect(
+                    "cuts",
+                    EDITOR,
+                    f"the frame at {at:.2f} s ({name}) is black",
+                    seconds = round(at, 3),
+                    frame = rel,
+                )
+            )
+    facts["frames"] = frames
+
+    # Titles.
+    safe = rules["title_safe"] / 100.0
+    for title in timeline.get("titles") or []:
+        text, box = title.get("text") or "", title.get("bounds")
+        canvas = title.get("canvas") or timeline.get("size") or [0, 0]
+        where = {"title": text, "clip": title.get("clip"), "seconds": title.get("start")}
+        if len(text) > rules["max_title_chars"]:
+            findings.append(
+                _defect(
+                    "titles",
+                    GRAPHICS,
+                    f"the title {text!r} has {len(text)} characters; the project allows "
+                    f"{rules['max_title_chars']:g}",
+                    **where,
+                )
+            )
+        if title.get("overflow"):
+            findings.append(
+                _defect(
+                    "titles", GRAPHICS, f"the title {text!r} does not fit its text box", **where
+                )
+            )
+        if not box or not canvas[0]:
+            continue
+        width, height = canvas
+        if box[0] < 0 or box[1] < 0 or box[2] > width or box[3] > height:
+            findings.append(
+                _defect(
+                    "titles",
+                    GRAPHICS,
+                    f"the title {text!r} is cut: it is drawn from x {box[0]:.0f} to {box[2]:.0f} in a "
+                    f"frame {width} px wide; shorten it or split it",
+                    **where,
+                )
+            )
+        elif (
+            box[0] < width * safe
+            or box[2] > width * (1 - safe)
+            or box[1] < height * safe
+            or box[3] > height * (1 - safe)
+        ):
+            findings.append(
+                _warning(
+                    "titles",
+                    GRAPHICS,
+                    f"the title {text!r} is outside the title-safe area ({rules['title_safe']:g}% each "
+                    "side)",
+                    **where,
+                )
+            )
+
+    # The storyboard against the timeline.
+    scenes = doc.get("scenes") or []
+    clips = timeline.get("clips") or []
+    if scenes:
+        if len(clips) != len(scenes):
+            findings.append(
+                _defect(
+                    "storyboard",
+                    EDITOR,
+                    f"the storyboard has {len(scenes)} scenes and the timeline {len(clips)} clips",
+                )
+            )
+        for scene, clip in zip(scenes, clips):
+            want = scene.get("duration_seconds")
+            if want and abs(clip["duration"] - want) > max(0.5, want * 0.2):
+                findings.append(
+                    _warning(
+                        "storyboard",
+                        EDITOR,
+                        f"scene {scene.get('id')} should last about {want:g} s; its clip lasts "
+                        f"{clip['duration']:.1f} s",
+                        scene = scene.get("id"),
+                    )
+                )
+    for clip in clips:
+        if (
+            clip["duration"] < rules["min_scene_seconds"]
+            or clip["duration"] > rules["max_scene_seconds"]
+        ):
+            findings.append(
+                _warning(
+                    "storyboard",
+                    EDITOR,
+                    f"clip {clip['index']} lasts {clip['duration']:.1f} s, outside "
+                    f"{rules['min_scene_seconds']:g}-{rules['max_scene_seconds']:g} s",
+                    clip = clip["index"],
+                )
+            )
+
+    defects = [f for f in findings if f["severity"] == "defect"]
+    report = {
+        "checked_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "film": film,
+        "passed": not defects,
+        "defects": len(defects),
+        "warnings": len(findings) - len(defects),
+        "findings": findings,
+        "rules": rules,
+        "rules_to_check_by_eye": by_eye,
+        "facts": facts,
+    }
+    _write_report(workdir, report)
+    return report
+
+
+def _write_report(workdir: str, report: dict) -> None:
+    folder = os.path.join(workdir, "qc")
+    os.makedirs(folder, exist_ok = True)
+    with open(os.path.join(folder, "report.json"), "w", encoding = "utf-8") as handle:
+        json.dump(report, handle, ensure_ascii = False, indent = 2)
+        handle.write("\n")
+    lines = [
+        f"# Quality check of {report['film']}",
+        "",
+        f"Checked {report['checked_at']}: **{'passed' if report['passed'] else 'not passed'}**, "
+        f"{report['defects']} defect(s), {report['warnings']} warning(s).",
+        "",
+    ]
+    for finding in report["findings"]:
+        lines.append(
+            f"- {finding['severity']} ({finding['check']}, for {finding['owner']}): "
+            f"{finding['message']}"
+        )
+    if report["rules_to_check_by_eye"]:
+        lines += ["", "Rules to check by eye:"] + [
+            f"- {r}" for r in report["rules_to_check_by_eye"]
+        ]
+    frames = report["facts"].get("frames") or []
+    if frames:
+        lines += ["", "Frames at the cuts:"] + [f"- {f['path']} ({f['seconds']} s)" for f in frames]
+    with open(os.path.join(folder, "report.md"), "w", encoding = "utf-8") as handle:
+        handle.write("\n".join(lines) + "\n")
+
+
+TOOL = {
+    "type": "function",
+    "function": {
+        "name": "creative_check",
+        "description": (
+            "Check the exported film of this Creative Studio project, measuring instead of judging: its "
+            "length against the brief, the sound (present, loudness), a frame each side of every cut "
+            "(black frames; the frames are kept in qc/frames/ to look at), every title inside the frame "
+            "and the title-safe area, the timeline against the storyboard, and the project's style "
+            "rules. Each finding names the specialist who fixes it. Writes qc/report.json and "
+            "qc/report.md. Export the film first (creative_app media.export)."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "film": {
+                    "type": "string",
+                    "description": "The .mp4 to check; the newest export when left out.",
+                },
+                "app": {
+                    "type": "string",
+                    "description": "The app whose project made the film (filmcraft or ffmpeg).",
+                },
+            },
+        },
+    },
+}
+
+
+def tool(arguments: Any, workdir: str) -> str:
+    if isinstance(arguments, str):
+        try:
+            arguments = json.loads(arguments or "{}")
+        except ValueError:
+            return "Error: creative_check arguments are not valid JSON"
+    arguments = arguments if isinstance(arguments, dict) else {}
+    try:
+        from core.creative import protect
+        if not protect.is_creative(workdir):
+            return "Error: this chat's folder is not a Creative Studio project"
+        report = check(
+            workdir, film = arguments.get("film") or None, app = arguments.get("app") or None
+        )
+    except QcError as exc:
+        return f"Error: {exc}"
+    except Exception as exc:  # noqa: BLE001 - an FFmpeg or app failure is the caller's answer
+        from core.creative.apps.contract import CapabilityError
+        from core.media.project import ProjectError
+
+        if isinstance(exc, (CapabilityError, ProjectError)):
+            return f"Error: the check could not run: {exc}"
+        raise
+    head = ("Quality check passed" if report["passed"] else "Quality check NOT passed") + (
+        f": {report['defects']} defect(s), {report['warnings']} warning(s). Report: qc/report.md"
+    )
+    lines = [head] + [
+        f"- {f['severity']} for {f['owner']}: {f['message']}" for f in report["findings"]
+    ]
+    if report["rules_to_check_by_eye"]:
+        lines.append(
+            "Rules to check by eye (look at the frames in qc/frames/): "
+            + "; ".join(report["rules_to_check_by_eye"])
+        )
+    return "\n".join(lines)

@@ -16029,6 +16029,29 @@ def _execute_tool_unhooked(
             return _fit_result_to_room(
                 creative_apps.tool(arguments, _get_workdir(session_id)), name
             )
+    if name == "creative_pipeline":
+        from core.creative.pipeline import director as creative_director
+        with _session_in_flight(session_id):
+            return _fit_result_to_room(
+                creative_director.tool(
+                    arguments,
+                    _get_workdir(session_id),
+                    session_id = session_id,
+                    cancel_event = cancel_event,
+                    conversation_branch = conversation_branch,
+                    disable_sandbox = disable_sandbox,
+                    website_policy = website_policy,
+                ),
+                name,
+            )
+    if name == "creative_scene":
+        from core.creative.pipeline import specialists as creative_specialists
+        with _session_in_flight(session_id):
+            return creative_specialists.scene_tool(arguments, _get_workdir(session_id))
+    if name == "creative_check":
+        from core.creative.pipeline import qc as creative_qc
+        with _session_in_flight(session_id):
+            return _fit_result_to_room(creative_qc.tool(arguments, _get_workdir(session_id)), name)
     if name == "creative_generate":
         from core.creative.generation import service as creative_generation
         with _session_in_flight(session_id):

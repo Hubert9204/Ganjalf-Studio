@@ -1,0 +1,271 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Ganjalf Creative Studio M6: the specialists the director gives work to.
+
+Four agents, offered only in a Creative Studio project (core/plugins/agents.available_agents): editing,
+graphics and titles, voice, quality control. They ask for capabilities, never for an app's commands: the
+part of their instructions about the apps is written from what the apps on this machine can do now, as
+the registry read it from each app's own command list (core/creative/apps/registry.py), so an app that
+is replaced or updated changes the instructions, not the agents.
+
+``creative_scene`` is how a specialist changes the storyboard after the user approved it, and only in
+what the approval leaves to them: the picture a scene uses, where a video starts, a title's wording, the
+voice line and the volumes. Each change is written in the phase's history.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+from typing import Any, Optional
+
+from . import state
+
+EDITOR = "creative-editor"
+GRAPHICS = "creative-graphics"
+VOICE = "creative-voice"
+QC = "creative-qc"
+
+_COMMON = (
+    "You work on one task of a Creative Studio project, a short film. The project's description is "
+    "creative.json (brief, style, scenes = the storyboard the user approved, assets); read it first. "
+    "Never touch assets/source/: those are the user's originals. Use the tools you are given; you "
+    "cannot run commands or edit files directly. Change a scene only with creative_scene. Work only on "
+    "the scenes your task names, and report what you did with the asset ids and the scene ids."
+)
+
+SPECIALISTS: tuple[dict, ...] = (
+    {
+        "id": EDITOR,
+        "name": EDITOR,
+        "builtin": True,
+        "creative": True,
+        "description": "Creative Studio: editing. Timing of the scenes, which part of a video a scene uses, the volumes.",
+        "tools": ["Read", "Glob", "CreativeApp", "CreativeScene", "CreativeCheck"],
+        "body": (
+            "You are the editor. You decide where each video scene starts (creative_scene start, seconds "
+            "into the video) so the best part of it is seen, and the volumes (creative_scene volume for "
+            "the scene's own sound, voice_volume for its voice line; 1 is unchanged). To see the film as "
+            "it is, use creative_app timeline.inspect, or creative_check after an export."
+        ),
+    },
+    {
+        "id": GRAPHICS,
+        "name": GRAPHICS,
+        "builtin": True,
+        "creative": True,
+        "description": "Creative Studio: graphics and titles. Pictures generated for the scenes, the titles over them.",
+        "tools": [
+            "Read",
+            "Glob",
+            "CreativeApp",
+            "CreativeGenerate",
+            "CreativeScene",
+            "CreativeCheck",
+        ],
+        "body": (
+            "You are the graphics and titles specialist. For a scene that needs a picture, generate it "
+            "with creative_generate (kind image, the scene's prompt, width 1280 and height 720 unless the "
+            "task says otherwise), then give it to the scene: creative_scene with the asset id the "
+            "result names. A title must be read whole: after a change look at the titles with "
+            "creative_app timeline.inspect; a title whose rectangle goes past the frame is cut. Shorten "
+            "such a title (creative_scene title_text) keeping its meaning and its language."
+        ),
+    },
+    {
+        "id": VOICE,
+        "name": VOICE,
+        "builtin": True,
+        "creative": True,
+        "description": "Creative Studio: voice. The voice-over lines of the scenes, generated and given to them.",
+        "tools": ["Read", "Glob", "CreativeGenerate", "CreativeScene"],
+        "body": (
+            "You are the voice specialist. For each scene of your task with a voice line (voice_text), "
+            "generate it with creative_generate (kind voice, text = the line, the language and the voice "
+            "your task gives), then give it to the scene: creative_scene voice_asset with the asset id "
+            "the result names. A line must fit its scene: if the generated audio is longer than the "
+            "scene, shorten the line (creative_scene voice_text) and generate it again."
+        ),
+    },
+    {
+        "id": QC,
+        "name": QC,
+        "builtin": True,
+        "creative": True,
+        "description": "Creative Studio: quality control. Measures the exported film and says what is wrong and who fixes it.",
+        "tools": ["Read", "Glob", "CreativeCheck", "CreativeApp"],
+        "body": (
+            "You are quality control. You change nothing in the film. Run creative_check on the export; "
+            "read qc/report.md. For each style rule left to check by eye, look at the frames in "
+            "qc/frames/ (read_file shows a picture) and say whether it holds. Report every defect with "
+            "the specialist who fixes it, exactly as the check names them."
+        ),
+    },
+)
+
+
+def capabilities_text(workdir: Optional[str]) -> str:
+    """What the apps on this machine can do now, from their own command lists."""
+    try:
+        from core.creative.apps import registry
+        from core.creative.apps.contract import CAPABILITIES, DESKTOP_ONLY
+        found = registry.apps()
+    except Exception:  # noqa: BLE001 - the agent works without the list
+        return ""
+    lines = [
+        "The creative_app capabilities on this machine now (ask for these, never for commands):"
+    ]
+    for capability, (what, _kind) in CAPABILITIES.items():
+        if capability in DESKTOP_ONLY:
+            continue
+        able = [
+            name
+            for name, entry in found.items()
+            if ((entry.get("capabilities") or {}).get(capability) or {}).get("ok")
+        ]
+        lines.append(
+            f"- {capability}: {what}. "
+            + (f"Served by: {', '.join(able)}." if able else "No app can do it now.")
+        )
+    return "\n".join(lines)
+
+
+def agents_for(workdir: Optional[str]) -> list[dict]:
+    """The specialists, with today's capabilities in their instructions; none outside a creative project."""
+    from core.creative.apps import service
+
+    if not service.offered(workdir):
+        return []
+    caps = capabilities_text(workdir)
+    out = []
+    for agent in SPECIALISTS:
+        body = "\n\n".join(filter(None, (agent["body"], _COMMON, caps)))
+        out.append({**agent, "body": body})
+    return out
+
+
+# --- creative_scene ----------------------------------------------------------------------------------
+
+TOOL = {
+    "type": "function",
+    "function": {
+        "name": "creative_scene",
+        "description": (
+            "Change one scene of the approved storyboard (creative.json), in what is left to the "
+            "specialists: asset (the id of the picture, image or video, it shows), start (seconds into "
+            "that video), title_text, voice_text, voice_asset (the id of its generated voice line), "
+            "volume, voice_volume (1 is unchanged). Its length, description and order belong to the "
+            "user's approval and cannot be changed here."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "scene": {"type": "string", "description": "The scene's id."},
+                "asset": {"type": "string"},
+                "start": {"type": "number"},
+                "title_text": {"type": "string"},
+                "voice_text": {"type": "string"},
+                "voice_asset": {"type": "string"},
+                "volume": {"type": "number"},
+                "voice_volume": {"type": "number"},
+            },
+            "required": ["scene"],
+        },
+    },
+}
+
+
+class SceneError(ValueError):
+    pass
+
+
+def _number(value: Any, name: str, low: float, high: float) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        raise SceneError(f"{name} must be a number")
+    if not low <= value <= high:
+        raise SceneError(f"{name} must be between {low:g} and {high:g}")
+    return float(value)
+
+
+def change_scene(
+    workdir: str,
+    arguments: dict,
+    by: str = "specialist",
+) -> dict:
+    """Apply a creative_scene call; the scene as it is now."""
+    scene_id = str(arguments.get("scene") or "").strip()
+    if not scene_id:
+        raise SceneError("scene is the scene's id")
+    unknown = set(arguments) - {"scene", *state.PRODUCTION_FIELDS}
+    if unknown:
+        raise SceneError(
+            f"{', '.join(sorted(unknown))} cannot be changed here: only {', '.join(state.PRODUCTION_FIELDS)}"
+        )
+    changes = {k: v for k, v in arguments.items() if k != "scene"}
+    if not changes:
+        raise SceneError("say what to change")
+
+    def apply(doc: dict) -> dict:
+        scene = state.scene_by_id(doc, scene_id)
+        if scene is None:
+            raise SceneError(f"there is no scene {scene_id!r}")
+        clean: dict = {}
+        for key, value in changes.items():
+            if key in ("asset", "voice_asset"):
+                asset = state.asset_by_id(doc, str(value))
+                if asset is None:
+                    raise SceneError(f"there is no asset {value!r} in creative.json")
+                want = ("image", "video") if key == "asset" else ("audio",)
+                if asset.get("kind") not in want:
+                    raise SceneError(
+                        f"asset {value!r} is {asset.get('kind')}, not {' or '.join(want)}"
+                    )
+                clean[key] = asset["id"]
+            elif key == "start":
+                clean[key] = _number(value, "start", 0, 4 * 3600)
+            elif key in ("volume", "voice_volume"):
+                clean[key] = _number(value, key, 0, 4)
+            else:
+                text = str(value).strip()
+                if len(text) > 1000:
+                    raise SceneError(f"{key} is longer than 1000 characters")
+                clean[key] = text
+        before = {k: scene.get(k) for k in clean}
+        scene.update(clean)
+        approved = state.phase(doc, "storyboard").get("status") == "done"
+        state.note(
+            state.phase(doc, _current_phase(doc)),
+            "scene changed after the approval" if approved else "scene changed",
+            scene = scene_id,
+            by = by,
+            changes = {k: {"from": before[k], "to": clean[k]} for k in clean},
+        )
+        return dict(scene)
+
+    return state.update(workdir, apply)
+
+
+def _current_phase(doc: dict) -> str:
+    for name in state.PHASES:
+        if state.phase(doc, name).get("status") in ("in_progress", "failed"):
+            return name
+    return "storyboard"
+
+
+def scene_tool(arguments: Any, workdir: str) -> str:
+    if isinstance(arguments, str):
+        try:
+            arguments = json.loads(arguments)
+        except ValueError:
+            return "Error: creative_scene arguments are not valid JSON"
+    if not isinstance(arguments, dict):
+        return "Error: creative_scene takes an object with the scene's id and what to change"
+    from core.creative import protect
+
+    if not workdir or not os.path.isdir(workdir) or not protect.is_creative(workdir):
+        return "Error: this chat's folder is not a Creative Studio project"
+    try:
+        scene = change_scene(workdir, arguments)
+    except SceneError as exc:
+        return f"Error: {exc}"
+    return "Scene changed: " + json.dumps(scene, ensure_ascii = False)

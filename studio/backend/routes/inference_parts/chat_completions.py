@@ -5085,12 +5085,18 @@ def _creative_tools(payload) -> list[dict]:
     try:
         from core.creative.apps import service as creative_apps
         from core.creative.generation import service as creative_generation
+        from core.creative.pipeline import director as creative_director, qc as creative_qc
         from core.inference.tools import _get_workdir
 
         workdir = _get_workdir(getattr(payload, "session_id", None))
         if not creative_apps.offered(workdir):
             return []
-        return [creative_apps.TOOL, creative_generation.TOOL]
+        return [
+            creative_director.TOOL,
+            creative_apps.TOOL,
+            creative_generation.TOOL,
+            creative_qc.TOOL,
+        ]
     except Exception as exc:  # noqa: BLE001 -- the chat still has its other tools
         logger.warning("Creative app tool unavailable: %s", exc)
         return []

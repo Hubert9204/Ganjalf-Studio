@@ -135,15 +135,28 @@ def media_tools(agent: dict, task: str, workdir: str) -> list[dict]:
 
 
 def creative_tools(agent: dict, workdir: str) -> list[dict]:
-    """creative_app and creative_generate for agents that build, in a Creative Studio project."""
+    """In a Creative Studio project: a specialist's own creative tools; creative_app, creative_generate
+    and creative_check for the other agents that build."""
     from core.creative.apps import service
     from core.creative.generation import service as generation
+    from core.creative.pipeline import qc, specialists
 
+    from .agents import _TOOL_MAP
     from .supervisor import is_read_only
 
-    if is_read_only(agent) or agent.get("tools") or not service.offered(workdir):
+    if not service.offered(workdir):
         return []
-    return [service.TOOL, generation.TOOL]
+    every = {
+        t["function"]["name"]: t for t in (service.TOOL, generation.TOOL, qc.TOOL, specialists.TOOL)
+    }
+    if agent.get("creative"):
+        wanted = [
+            m for name in agent.get("tools") or [] for m in _TOOL_MAP.get(str(name).lower(), ())
+        ]
+        return [every[name] for name in dict.fromkeys(wanted) if name in every]
+    if is_read_only(agent) or agent.get("tools"):
+        return []
+    return [service.TOOL, generation.TOOL, qc.TOOL]
 
 
 def refuse(name: str, arguments: dict, given: Iterable[str]) -> Optional[str]:

@@ -1,0 +1,149 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Ganjalf Creative Studio M6: the timeline made from the storyboard, the same way every time.
+
+Each scene is one clip, in order, as long as the scene: its picture (an image held for the scene, or a
+video from the scene's ``start``), its title, and its voice line placed where the scene begins. The
+result is timeline/main.media.json (to read and edit by hand) and timeline/main.otio, which the app
+loads in place of its project (``timeline.import_otio``). Nothing here is judged: the specialists choose
+the pictures, the words and the voice; this only lays them out.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import wave
+from typing import Optional
+
+from core.creative import otio
+
+from . import state
+
+MEDIA = "timeline/main.media.json"
+OTIO = "timeline/main.otio"
+DEFAULT_SIZE = (1280, 720)
+FPS = 30
+_SIZE = re.compile(r"^\s*(\d{3,4})\s*[x×]\s*(\d{3,4})\s*$")
+
+
+class AssemblyError(ValueError):
+    """The storyboard cannot be laid out yet, in words for whoever fixes it (and who that is)."""
+
+    def __init__(
+        self,
+        message: str,
+        owner: str = "creative-editor",
+    ) -> None:
+        super().__init__(message)
+        self.owner = owner
+
+
+def frame_size(doc: dict) -> tuple[int, int]:
+    for text in (doc.get("brief") or {}).get("formats") or []:
+        found = _SIZE.match(str(text))
+        if found:
+            return int(found.group(1)), int(found.group(2))
+        if "9:16" in str(text):
+            return 720, 1280
+        if "1:1" in str(text):
+            return 1080, 1080
+    return DEFAULT_SIZE
+
+
+def _audio_seconds(workdir: str, asset: dict) -> Optional[float]:
+    known = ((asset.get("generation") or {}).get("output") or {}).get("seconds")
+    if isinstance(known, (int, float)) and known > 0:
+        return float(known)
+    path = os.path.join(workdir, *str(asset["path"]).split("/"))
+    try:
+        with wave.open(path, "rb") as handle:
+            return handle.getnframes() / float(handle.getframerate())
+    except (wave.Error, OSError, EOFError, ZeroDivisionError):
+        return None
+
+
+def media_project(workdir: str, doc: dict) -> dict:
+    """The media.json of the storyboard. AssemblyError names what is missing."""
+    scenes = doc.get("scenes") or []
+    if not scenes:
+        raise AssemblyError("the storyboard has no scenes", owner = "director")
+    width, height = frame_size(doc)
+    clips, audio, at = [], [], 0.0
+    for scene in scenes:
+        sid = scene.get("id")
+        seconds = scene.get("duration_seconds")
+        if not seconds:
+            raise AssemblyError(f"scene {sid} has no length", owner = "director")
+        asset = state.asset_by_id(doc, scene.get("asset") or "")
+        if asset is None:
+            raise AssemblyError(
+                f"scene {sid} has no picture yet: generate one from its prompt or choose an asset",
+                owner = "creative-graphics",
+            )
+        if asset.get("kind") not in ("image", "video"):
+            raise AssemblyError(
+                f"scene {sid}: asset {asset['id']} is {asset.get('kind')}, not a picture"
+            )
+        clip: dict = {"file": asset["path"]}
+        if asset["kind"] == "video":
+            start = float(scene.get("start") or 0.0)
+            clip.update(start = start, end = round(start + float(seconds), 3))
+        else:
+            clip["end"] = float(seconds)
+        if scene.get("volume") is not None:
+            clip["volume"] = float(scene["volume"])
+        if scene.get("title_text"):
+            clip["text"] = str(scene["title_text"])
+        clips.append(clip)
+        voice = state.asset_by_id(doc, scene.get("voice_asset") or "")
+        if voice is not None:
+            length = _audio_seconds(workdir, voice)
+            if length is None:
+                raise AssemblyError(
+                    f"scene {sid}: the length of voice {voice['id']} cannot be read",
+                    owner = "creative-voice",
+                )
+            line = {"file": voice["path"], "at": round(at, 3), "end": round(length, 3)}
+            if scene.get("voice_volume") is not None:
+                line["volume"] = float(scene["voice_volume"])
+            audio.append(line)
+        at += float(seconds)
+    return {
+        "output": "renders/draft.mp4",
+        "size": f"{width}x{height}",
+        "fps": FPS,
+        "clips": clips,
+        "audio": audio,
+    }
+
+
+def write_timeline(workdir: str, doc: dict) -> dict:
+    """timeline/main.media.json and timeline/main.otio from the storyboard; the media project."""
+    from core.media import project as media
+
+    raw = media_project(workdir, doc)
+    try:
+        media.parse(raw)
+    except media.ProjectError as exc:
+        raise AssemblyError(f"the timeline is not valid: {exc}") from None
+    os.makedirs(os.path.join(workdir, "timeline"), exist_ok = True)
+    with open(os.path.join(workdir, *MEDIA.split("/")), "w", encoding = "utf-8") as handle:
+        json.dump(raw, handle, ensure_ascii = False, indent = 2)
+        handle.write("\n")
+    try:
+        built = otio.from_media(raw, {}, otio_dir = "timeline")
+    except (otio.OtioError, media.ProjectError, ValueError) as exc:
+        raise AssemblyError(f"the timeline cannot become OTIO: {exc}") from None
+    otio.write(os.path.join(workdir, *OTIO.split("/")), built)
+    return raw
+
+
+def load_into_app(workdir: str, app: Optional[str] = None) -> dict:
+    """The app's project replaced by timeline/main.otio; the capability's result."""
+    from core.creative.apps import service
+
+    result = service.run("timeline.import_otio", {"otio": OTIO, "replace": True}, workdir, app = app)
+    if not result.ok:
+        raise AssemblyError(f"the app could not load the timeline: {result.error}")
+    return result.as_dict()

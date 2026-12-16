@@ -81,7 +81,14 @@ _TOOL_MAP = {
     "notebookedit": ("edit_file",),
     "websearch": ("web_search",),
     "webfetch": ("web_search",),
+    # Creative Studio specialists (core/creative/pipeline/specialists.py).
+    "creativeapp": ("creative_app",),
+    "creativegenerate": ("creative_generate",),
+    "creativecheck": ("creative_check",),
+    "creativescene": ("creative_scene",),
 }
+# Tools that change a creative project, for is_read_only.
+CREATIVE_WRITING_TOOLS = frozenset({"creative_app", "creative_generate", "creative_scene"})
 _WORK_TOOLS = frozenset({"terminal", "python", "edit_file"})
 _DEFAULT_TOOLS = ("terminal", "python", "edit_file", "read_file", "grep", "glob", "web_search")
 
@@ -145,12 +152,19 @@ BUILT_IN_AGENTS = (
 )
 
 
-def available_agents() -> list[dict]:
-    """The built-in agents, then the agents of enabled plugins as ``plugin:agent``."""
+def available_agents(workdir: Optional[str] = None) -> list[dict]:
+    """The built-in agents, the Creative Studio specialists in a creative project's ``workdir``, then
+    the agents of enabled plugins as ``plugin:agent``."""
     from .inspect import PluginError, inspect_plugin
     from .manager import enabled_records, plugin_dir
 
     agents = [dict(agent) for agent in BUILT_IN_AGENTS]
+    if workdir:
+        try:
+            from core.creative.pipeline import specialists
+            agents += specialists.agents_for(workdir)
+        except Exception:  # noqa: BLE001 - the other agents still work
+            logger.warning("creative specialists not listed", exc_info = True)
     for record in enabled_records():
         if not record.get("agents"):
             continue
@@ -698,7 +712,9 @@ def _run_agent(
     task = str(arguments.get("task") or "").strip()
     if not wanted or not task:
         return "Error: give both 'agent' (an id from the list) and 'task'."
-    agents = available_agents()
+    from core.inference.tools import _get_workdir as _workdir_of
+
+    agents = available_agents(_workdir_of(session_id))
     agent = find_agent(wanted, agents)
     if agent is None:
         return unknown_agent_message(wanted, agents)
@@ -716,9 +732,11 @@ def _run_agent(
     from .model_router import readable, remote_now
 
     connection = remote_now() if server is None else None
+    follow_local = False
     if connection is not None:
         server, context_tokens = connection, None
     elif server is None:
+        follow_local = True
         try:
             from routes.inference import get_llama_cpp_backend
 
@@ -801,10 +819,23 @@ def _run_agent(
             cancel_event = cancel_event,
             disable_sandbox = disable_sandbox,
             website_policy = website_policy,
+            follow_local = follow_local,
         )
     if record.status == "completed":
         project_facts.keep_learned(session_id, record.report, me.plan_id)
     return reply
+
+
+def _local_server(base_url: str, headers: Optional[dict]) -> tuple[str, Optional[dict]]:
+    """Where the loaded llama-server answers now; the old address when none is loaded."""
+    try:
+        from routes.inference import get_llama_cpp_backend
+        backend = get_llama_cpp_backend()
+        if backend.is_loaded and backend.base_url and backend.base_url != base_url:
+            return backend.base_url, backend._auth_headers
+    except Exception:  # noqa: BLE001 - the turn says what is wrong
+        pass
+    return base_url, headers
 
 
 def _rounds(
@@ -826,8 +857,11 @@ def _rounds(
     cancel_event,
     disable_sandbox: bool,
     website_policy: Optional[dict],
+    follow_local: bool = False,
 ) -> str:
-    """The agent's turns: the model answers, its calls run, until it reports or has to."""
+    """The agent's turns: the model answers, its calls run, until it reports or has to.
+    ``follow_local``: the model is Ganjalf's loaded llama-server, which a tool call can unload and load
+    back (a Creative Studio generation, M5): on another port, so each turn asks where it is now."""
     from core.inference.llama_tool_schema import llama_grammar_tools
     from core.inference.tools import _get_workdir, execute_tool
 
@@ -837,6 +871,8 @@ def _rounds(
     for round_number in range(rounds):
         if cancel_event is not None and cancel_event.is_set():
             return CANCELLED
+        if follow_local:
+            base_url, headers = _local_server(base_url, headers)
         me.did("thinking")
         record.trimmed_results += trim_history(messages, budget)
         record.rounds = round_number + 1

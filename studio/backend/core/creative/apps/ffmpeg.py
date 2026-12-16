@@ -38,7 +38,12 @@ def _font_file() -> Optional[str]:
         return None
     try:
         found = subprocess.run(
-            ["fc-match", "-f", "%{file}", "Sans"], capture_output = True, text = True, timeout = 10
+            ["fc-match", "-f", "%{file}", "Sans"],
+            capture_output = True,
+            text = True,
+            encoding = "utf-8",
+            errors = "replace",
+            timeout = 10,
         ).stdout.strip()
     except (OSError, subprocess.TimeoutExpired):
         return None

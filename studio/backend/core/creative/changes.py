@@ -39,6 +39,9 @@ WRITING_TOOLS = frozenset(
         "edit_media",
         "creative_app",
         "creative_generate",
+        "creative_check",
+        "creative_scene",
+        "creative_pipeline",
     }
 )
 

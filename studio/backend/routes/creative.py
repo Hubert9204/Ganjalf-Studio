@@ -721,3 +721,39 @@ def read_spending(current_subject: str = Depends(get_current_subject)) -> dict:
         "limits": gen_settings.account_settings()["limits"],
         "recent": creative_db.generations(limit = 50),
     }
+
+
+# --- pipeline (M6, core/creative/pipeline/) --------------------------------------------------------
+
+
+class StoryboardApproval(BaseModel):
+    model_config = ConfigDict(extra = "forbid")
+
+    code: str = Field(max_length = 16)
+
+
+@router.get("/projects/{project_id}/pipeline")
+def read_pipeline(project_id: str, current_subject: str = Depends(get_current_subject)) -> dict:
+    _owner()
+    workdir = _registered(project_id)
+    from core.creative.pipeline import director
+
+    return director.status(workdir)
+
+
+@router.post("/projects/{project_id}/pipeline/approve")
+def approve_storyboard(
+    project_id: str,
+    body: StoryboardApproval,
+    current_subject: str = Depends(get_current_subject),
+    via_api_key: Annotated[bool, Depends(authenticated_via_api_key)] = False,
+) -> dict:
+    """The user approves the storyboard from the app (the interface of M7). Never with an API key."""
+    _owner(via_api_key, change = True)
+    workdir = _registered(project_id)
+    from core.creative.pipeline import director
+
+    try:
+        return {"approved": director.approve(workdir, body.code, by = "user (app)", via_app = True)}
+    except director.PipelineError as exc:
+        raise HTTPException(status_code = 409, detail = str(exc)) from None

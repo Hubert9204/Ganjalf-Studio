@@ -188,7 +188,9 @@ def is_read_only(agent: dict) -> bool:
         for name in names
         for tool in agents_module._TOOL_MAP.get(str(name).strip().lower(), ())
     }
-    return bool(mapped) and not mapped & {"terminal", "python", "edit_file"}
+    return bool(mapped) and not mapped & (
+        {"terminal", "python", "edit_file"} | agents_module.CREATIVE_WRITING_TOOLS
+    )
 
 
 def _strings(value: Any) -> list[str]:
@@ -1325,11 +1327,13 @@ def run_plan(
     session_id: Optional[str],
     cancel_event = None,
     server: Optional[tuple[str, Optional[dict]]] = None,
+    plan_id: Optional[str] = None,
     **agent_kwargs: Any,
 ) -> str:
-    """The run_plan tool: a new plan or ``resume`` of a stopped one, here or in the background."""
+    """The run_plan tool: a new plan or ``resume`` of a stopped one, here or in the background.
+    ``plan_id`` names a new plan for a caller that resumes it later (the Creative Studio director)."""
     arguments = arguments if isinstance(arguments, dict) else {}
-    agents = agents_module.available_agents()
+    agents = agents_module.available_agents(_workdir(session_id))
     goal = str(arguments.get("goal") or "").strip()
     resume = str(arguments.get("resume") or "").strip()
     given = arguments.get("tasks")
@@ -1366,7 +1370,7 @@ def run_plan(
     shared_slot = background and server is None and model_slots() <= 1
     if shared_slot:
         background = False
-    run_id = resume or uuid.uuid4().hex[:10]
+    run_id = resume or plan_id or uuid.uuid4().hex[:10]
 
     def work(cancel, emit: Optional[Callable[[str], None]] = None) -> str:
         return _run(

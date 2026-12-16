@@ -1,0 +1,569 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Ganjalf Creative Studio M6: quality checks, the director's gated pipeline and the specialists.
+
+The quality checks run the real FFmpeg (and FilmCraft, with GANJALF_TEST_FILMCRAFT_ARCHIVE) on a small
+test cut; the pipeline's agents are replaced by stand-ins where a model would run.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import sys
+from pathlib import Path
+
+import pytest
+
+_BACKEND_ROOT = Path(__file__).resolve().parents[1]
+if str(_BACKEND_ROOT) not in sys.path:
+    sys.path.insert(0, str(_BACKEND_ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from core.creative import layout  # noqa: E402
+from core.creative.apps import registry, service  # noqa: E402
+from core.creative.pipeline import qc  # noqa: E402
+from test_ganjalf_creative_apps import (  # noqa: E402,F401 - fixtures
+    ARCHIVE,
+    PROJECT,
+    apps_home,
+    needs_ffmpeg,
+    needs_filmcraft,
+    project,
+)
+
+LONG_TITLE = "A very long title that will certainly not fit in the frame at all, really"
+
+
+def _ffmpeg_found() -> dict:
+    return {"filmcraft": {"capabilities": {}}, "ffmpeg": registry.ffmpeg()}
+
+
+def _cut(
+    root: Path,
+    app: str,
+    found: dict,
+    *,
+    title: str = "Fine",
+) -> None:
+    for capability, params in (
+        ("timeline.import_otio", {}),
+        ("timeline.edit", {"ops": [{"op": "title", "clip": 2, "text": title}]}),
+        ("media.export", {"out": "renders/main.mp4"}),
+    ):
+        result = service.run(capability, params, str(root), app = app, found = found)
+        assert result.ok, (capability, result.error)
+
+
+def _brief(root: Path, **brief) -> None:
+    doc, sha, _ = layout.read(str(root))
+    doc["brief"].update(brief)
+    layout.write(str(root), doc, expect = sha)
+
+
+def test_style_rules_are_read_as_measures_or_left_for_the_eye():
+    rules, by_eye = qc.rules_of(
+        {
+            "rules": [
+                "loudness: -14 LUFS",
+                "title_safe = 8%",
+                "max_title_chars: 30",
+                "Warm colours only",
+            ]
+        }
+    )
+    assert rules["loudness"] == -14 and rules["title_safe"] == 8 and rules["max_title_chars"] == 30
+    assert rules["loudness_tolerance"] == qc.RULES["loudness_tolerance"]
+    assert by_eye == ["Warm colours only"]
+
+
+@needs_ffmpeg
+def test_the_check_finds_a_cut_title_and_passes_once_it_is_fixed(project, monkeypatch):
+    """Acceptance 3, the measuring part: a title made too long on purpose is found, with the
+    specialist who fixes it; once shortened, the film passes."""
+    found = _ffmpeg_found()
+    monkeypatch.setattr(registry, "apps", lambda fresh = False, prober = None: found)
+    _brief(project, duration_seconds = 8)
+    doc, sha, _ = layout.read(str(project))
+    doc["style"]["rules"] = ["loudness: -20", "loudness_tolerance: 10"]
+    layout.write(str(project), doc, expect = sha)
+    _cut(project, "ffmpeg", found, title = LONG_TITLE)
+    report = qc.check(str(project), app = "ffmpeg")
+    cut = [f for f in report["findings"] if f["check"] == "titles" and "is cut" in f["message"]]
+    assert not report["passed"] and cut and cut[0]["owner"] == qc.GRAPHICS
+    assert cut[0]["severity"] == "defect" and cut[0]["clip"] == 2
+    # Fixed by the graphics specialist: a shorter title on the same clip.
+    assert service.run(
+        "timeline.edit",
+        {"ops": [{"op": "title", "clip": 2, "text": "Fine"}]},
+        str(project),
+        app = "ffmpeg",
+        found = found,
+    ).ok
+    assert service.run(
+        "media.export", {"out": "renders/main.mp4"}, str(project), app = "ffmpeg", found = found
+    ).ok
+    again = qc.check(str(project), app = "ffmpeg")
+    assert again["passed"], again["findings"]
+    facts = again["facts"]
+    assert facts["film_seconds"] == pytest.approx(8.0, abs = 0.1)
+    assert isinstance(facts["loudness_lufs"], float)
+    names = [f["name"] for f in facts["frames"]]
+    assert names == ["start", "cut1-before", "cut1-after", "cut2-before", "cut2-after", "end"]
+    assert all((project / f["path"]).is_file() for f in facts["frames"])
+    saved = json.loads((project / "qc" / "report.json").read_text())
+    assert saved["passed"] and (project / "qc" / "report.md").read_text().startswith(
+        "# Quality check"
+    )
+
+
+@needs_ffmpeg
+def test_the_check_measures_length_sound_and_black_frames(project, monkeypatch):
+    found = _ffmpeg_found()
+    monkeypatch.setattr(registry, "apps", lambda fresh = False, prober = None: found)
+    _brief(project, duration_seconds = 15)
+    _cut(project, "ffmpeg", found)
+    report = qc.check(str(project), app = "ffmpeg")
+    by_check = {f["check"]: f for f in report["findings"] if f["severity"] == "defect"}
+    assert "8.0 s and the brief asks for 15 s" in by_check["length"]["message"]
+    assert by_check["length"]["owner"] == qc.EDITOR
+    # The test clips' sine tone is far from -16 LUFS: a loudness defect, for the editor.
+    assert by_check["sound"]["owner"] == qc.EDITOR and "LUFS" in by_check["sound"]["message"]
+    # A black frame at a cut is a defect: the measuring is shown with a frame made black.
+    from PIL import Image
+
+    black = project / "qc" / "black.png"
+    Image.new("RGB", (64, 36)).save(black)
+    assert qc._luma(str(black)) < qc.BLACK_LUMA
+
+
+@needs_filmcraft
+def test_the_check_reads_filmcrafts_own_layout(project):
+    from core.creative.apps import install
+
+    install.install("filmcraft", archive = ARCHIVE)
+    found = registry.apps(fresh = True)
+    _cut(project, "filmcraft", found, title = LONG_TITLE)
+    result = service.run("timeline.inspect", {}, str(project), app = "filmcraft", found = found)
+    report = qc.check(str(project), inspected = result.details["timeline"])
+    cut = [f for f in report["findings"] if f["check"] == "titles" and "is cut" in f["message"]]
+    assert cut and cut[0]["clip"] == 2 and cut[0]["severity"] == "defect"
+
+
+def test_the_check_says_when_there_is_nothing_to_check(project):
+    with pytest.raises(qc.QcError, match = "no exported film"):
+        qc.check(str(project))
+    assert qc.tool({}, str(project)).startswith("Error: there is no exported film")
+
+
+# --- the director -------------------------------------------------------------------------------
+
+import io  # noqa: E402
+import wave  # noqa: E402
+
+from core.creative.pipeline import director, specialists, state  # noqa: E402
+from utils.account_context import AccountContext, OWNER, run_as  # noqa: E402
+
+
+def _add_asset(root: Path, rel: str, kind: str, data: bytes, **extra) -> str:
+    from core.creative import assets as creative_assets
+
+    path = root / rel
+    path.parent.mkdir(parents = True, exist_ok = True)
+    path.write_bytes(data)
+
+    def apply(doc: dict) -> str:
+        asset_id = creative_assets._asset_id(doc, path.name)
+        st = path.stat()
+        doc["assets"].append(
+            {
+                "id": asset_id,
+                "path": rel,
+                "origin": "generated",
+                "kind": kind,
+                "sha256": creative_assets.sha256_of(str(path)),
+                "bytes": st.st_size,
+                "mtime_ns": st.st_mtime_ns,
+                "added": state.now(),
+                "by": "test",
+                **extra,
+            }
+        )
+        return asset_id
+
+    return state.update(str(root), apply)
+
+
+def _png() -> bytes:
+    from PIL import Image
+
+    buffer = io.BytesIO()
+    Image.new("RGB", (320, 180), (40, 120, 200)).save(buffer, "PNG")
+    return buffer.getvalue()
+
+
+def _wav(seconds: float) -> bytes:
+    import math as _math
+
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as handle:
+        handle.setnchannels(1)
+        handle.setsampwidth(2)
+        handle.setframerate(24000)
+        frames = bytearray()
+        for i in range(int(24000 * seconds)):
+            frames += int(9000 * _math.sin(2 * _math.pi * 220 * i / 24000)).to_bytes(
+                2, "little", signed = True
+            )
+        handle.writeframes(bytes(frames))
+    return buffer.getvalue()
+
+
+class Specialists:
+    """Stand-ins for the specialists' plans: each does with the real tools what its task asks."""
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        self.calls: list = []
+        self.fail_once: set = set()
+
+    def __call__(
+        self,
+        arguments,
+        *,
+        session_id,
+        cancel_event,
+        plan_id = None,
+        **kw,
+    ):
+        tasks = arguments.get("tasks") or [{"id": "resumed", "agent": "?", "task": ""}]
+        self.calls.append((plan_id or arguments.get("resume"), [t["id"] for t in tasks], arguments))
+        for task in tasks:
+            if task["id"] in self.fail_once:
+                self.fail_once.discard(task["id"])
+                raise RuntimeError("the model was ejected")
+            getattr(self, task["id"].replace("-", "_"))(task)
+        return "Plan done."
+
+    def _scenes(self) -> list:
+        return layout.read(str(self.root))[0]["scenes"]
+
+    def pictures(self, task):
+        for scene in self._scenes():
+            if scene.get("prompt") and not scene.get("asset"):
+                asset = _add_asset(
+                    self.root, f"assets/generated/images/{scene['id']}.png", "image", _png()
+                )
+                assert specialists.scene_tool(
+                    {"scene": scene["id"], "asset": asset}, str(self.root)
+                ).startswith("Scene changed")
+
+    def timing(self, task):
+        for scene in self._scenes():
+            if scene["id"] == "s1":
+                specialists.change_scene(
+                    str(self.root), {"scene": "s1", "start": 0.5}, by = specialists.EDITOR
+                )
+
+    def voice(self, task):
+        for scene in self._scenes():
+            if scene.get("voice_text"):
+                asset = _add_asset(
+                    self.root,
+                    f"assets/generated/voice/{scene['id']}.wav",
+                    "audio",
+                    _wav(1.5),
+                    generation = {"output": {"seconds": 1.5}},
+                )
+                specialists.change_scene(
+                    str(self.root),
+                    {"scene": scene["id"], "voice_asset": asset},
+                    by = specialists.VOICE,
+                )
+
+    def fix_graphics(self, task):
+        assert "is cut" in task["task"] and "scene s3" in task["task"]
+        specialists.change_scene(
+            str(self.root), {"scene": "s3", "title_text": "Ganjalf Studio"}, by = specialists.GRAPHICS
+        )
+
+    def by_eye(self, task):
+        pass
+
+
+def _brief_and_storyboard(root: Path, title3: str = LONG_TITLE) -> str:
+    director.set_brief(
+        str(root),
+        {
+            "goal": "A short promo of Ganjalf",
+            "duration_seconds": 8,
+            "formats": ["640x360"],
+            "language": "it",
+            "style": {"rules": ["loudness: -20", "loudness_tolerance: 40", "Blue tones"]},
+        },
+    )
+    doc = layout.read(str(root))[0]
+    ids = {a["path"].rsplit("/", 1)[-1]: a["id"] for a in doc["assets"]}
+    made = director.set_storyboard(
+        str(root),
+        {
+            "scenes": [
+                {
+                    "id": "s1",
+                    "title": "Opening",
+                    "description": "the test pattern",
+                    "duration_seconds": 3,
+                    "asset": ids["a.mp4"],
+                    "title_text": "Ganjalf",
+                    "voice_text": "Benvenuti",
+                },
+                {
+                    "id": "s2",
+                    "title": "Picture",
+                    "description": "a generated sky",
+                    "duration_seconds": 2,
+                    "prompt": "a blue sky",
+                },
+                {
+                    "id": "s3",
+                    "title": "End",
+                    "description": "the logo",
+                    "duration_seconds": 3,
+                    "asset": ids["logo.png"],
+                    "title_text": title3,
+                },
+            ]
+        },
+        [{"role": "user", "content": "make the storyboard"}],
+    )
+    return made["code"]
+
+
+def _user_says(text: str) -> list:
+    return [
+        {"role": "user", "content": "make the storyboard"},
+        {"role": "assistant", "content": "..."},
+        {"role": "user", "content": text},
+    ]
+
+
+def test_the_storyboard_stops_the_pipeline_until_the_user_approves_it(project):
+    """Acceptance 1: from the brief to the storyboard the pipeline stops and asks; without the user's
+    approval nothing is built, and the model cannot approve in the user's place."""
+    code = _brief_and_storyboard(project)
+    doc = layout.read(str(project))[0]
+    assert state.phase(doc, "storyboard")["status"] == "waiting_approval"
+    assert (project / "storyboard.md").read_text().startswith("# Storyboard")
+    with pytest.raises(director.PipelineError, match = "not approved"):
+        director.run(str(project), session_id = None, plan_runner = Specialists(project))
+    tool = lambda branch: director.tool(
+        {"action": "approve", "code": code}, str(project), conversation_branch = branch
+    )  # noqa: E731
+    # The model saying it, or the user saying something else, or the code in the same turn: refused.
+    assert "only the user approves" in tool(_user_says("ok, go on"))
+    assert "new message" in tool([{"role": "user", "content": "make the storyboard"}])
+    assert "not the code" in director.tool(
+        {"action": "approve", "code": "AAAAAA"},
+        str(project),
+        conversation_branch = _user_says(f"approvo {code}"),
+    )
+    api = AccountContext(OWNER.account_id, OWNER.username, OWNER.role, via_api_key = True)
+    assert "API key" in run_as(api, tool, _user_says(f"approvo {code}"))
+    assert state.phase(layout.read(str(project))[0], "storyboard")["status"] == "waiting_approval"
+    assert tool(_user_says(f"Approvo {code.lower()}, perfetto")).startswith("Storyboard approved")
+    doc = layout.read(str(project))[0]
+    board = state.phase(doc, "storyboard")
+    assert board["status"] == "done" and board["approved"]["by"] == "user (chat)"
+    assert all(s["status"] == "approved" for s in doc["scenes"])
+
+
+@needs_ffmpeg
+def test_the_pipeline_builds_checks_fixes_and_delivers(project, monkeypatch):
+    """Acceptance 3 end to end with stand-ins for the specialists: the title made too long on purpose
+    is measured as cut, sent to graphics, shortened, and the film passes and is delivered."""
+    found = _ffmpeg_found()
+    monkeypatch.setattr(registry, "apps", lambda fresh = False, prober = None: found)
+    code = _brief_and_storyboard(project)
+    director.approve(str(project), code, by = "user (chat)", user_text = f"approvo {code}")
+    team = Specialists(project)
+    result = director.run(str(project), session_id = None, plan_runner = team, app = "ffmpeg")
+    assert result.get("done"), result
+    asked = [ids for _, ids, _ in team.calls]
+    assert asked == [["pictures"], ["timing"], ["voice"], ["fix-graphics"], ["by-eye"]]
+    doc = layout.read(str(project))[0]
+    assert [state.phase(doc, p)["status"] for p in state.PHASES] == ["done"] * 6
+    film = result["delivery"]["film"]
+    assert film == "deliver/promo-v1.mp4" and (project / film).is_file()
+    assert result["delivery"]["qc"]["passed"]
+    # Recorded: the delivered film as an asset and a version, with what changed after the approval.
+    assert any(a["path"] == film and a["origin"] == "render" for a in doc["assets"])
+    version = doc["versions"][-1]
+    changed = {(c["scene"], c["by"]) for c in version["changed_after_approval"]}
+    assert ("s3", specialists.GRAPHICS) in changed and ("s2", "specialist") in changed
+    qc_history = [h["event"] for h in state.phase(doc, "qc")["history"]]
+    assert "measured" in qc_history and "measured again after fix 1" in qc_history
+    timeline = json.loads((project / "timeline" / "main.media.json").read_text())
+    assert [c.get("text") for c in timeline["clips"]] == ["Ganjalf", None, "Ganjalf Studio"]
+    assert timeline["clips"][0]["start"] == 0.5 and timeline["audio"][0]["at"] == 0.0
+    # Done means done: a second run does nothing again.
+    again = director.run(str(project), session_id = None, plan_runner = team, app = "ffmpeg")
+    assert again["done"] and len(team.calls) == 5
+
+
+@needs_ffmpeg
+def test_a_stopped_run_goes_on_without_redoing_what_is_done(project, monkeypatch):
+    """Acceptance 2 (stand-ins): the model ejected in the middle of the sound phase. The next run does
+    not do the build again; it goes on from the voice, and the project stays consistent."""
+    found = _ffmpeg_found()
+    monkeypatch.setattr(registry, "apps", lambda fresh = False, prober = None: found)
+    code = _brief_and_storyboard(project, title3 = "Fine")
+    director.approve(str(project), code, by = "user (chat)", user_text = f"approvo {code}")
+    team = Specialists(project)
+    team.fail_once.add("voice")
+    first = director.run(str(project), session_id = None, plan_runner = team, app = "ffmpeg")
+    assert first["stopped_at"] == "sound" and "ejected" in first["reason"]
+    doc = layout.read(str(project))[0]
+    assert state.phase(doc, "build")["status"] == "done"
+    assert state.phase(doc, "sound")["status"] == "failed"
+    second = director.run(str(project), session_id = None, plan_runner = team, app = "ffmpeg")
+    assert second.get("done"), second
+    asked = [ids for _, ids, _ in team.calls]
+    assert (
+        asked.count(["pictures"]) == 1
+        and asked.count(["timing"]) == 1
+        and asked.count(["voice"]) == 2
+    )
+    doc = layout.read(str(project))[0]
+    history = [h["event"] for h in state.phase(doc, "sound")["history"]]
+    assert "resumed" not in history[:1] and any(e.startswith("stopped") for e in history)
+
+
+def test_a_stopped_plan_is_resumed_not_started_again(project, monkeypatch):
+    from storage import agent_work_db
+
+    run = director.Run(str(project), session_id = None, plan_runner = None)
+    seen = []
+    run.plan_runner = lambda arguments, **kw: seen.append((arguments, kw.get("plan_id"))) or "ok"
+    run.plan(
+        "build",
+        "pictures",
+        "goal",
+        [{"id": "pictures", "agent": specialists.GRAPHICS, "task": "t"}],
+    )
+    first_id = seen[0][1]
+    assert first_id.startswith("cs-") and "tasks" in seen[0][0]
+    monkeypatch.setattr(
+        agent_work_db, "get_run", lambda rid: {"status": "interrupted"} if rid == first_id else None
+    )
+    run.plan(
+        "build",
+        "pictures",
+        "goal",
+        [{"id": "pictures", "agent": specialists.GRAPHICS, "task": "t"}],
+    )
+    assert seen[1] == ({"resume": first_id}, None)
+
+
+def test_a_storyboard_changed_by_hand_after_the_approval_is_asked_again(project):
+    code = _brief_and_storyboard(project, title3 = "Fine")
+    director.approve(str(project), code, by = "user (chat)", user_text = f"approvo {code}")
+
+    def longer(doc):
+        doc["scenes"][1]["duration_seconds"] = 4
+
+    state.update(str(project), longer)
+    with pytest.raises(director.PipelineError, match = "changed since the user approved"):
+        director.run(str(project), session_id = None, plan_runner = Specialists(project))
+    assert director.status(str(project))["storyboard_changed_since_approval"]
+
+
+def test_the_storyboard_is_checked_before_it_is_shown(project):
+    director.set_brief(str(project), {"goal": "x", "duration_seconds": 10})
+    with pytest.raises(director.PipelineError, match = "add up"):
+        director.set_storyboard(
+            str(project), {"scenes": [{"id": "a", "duration_seconds": 3, "prompt": "p"}]}, []
+        )
+    with pytest.raises(director.PipelineError, match = "asset .* or a prompt"):
+        director.set_storyboard(str(project), {"scenes": [{"id": "a", "duration_seconds": 10}]}, [])
+    with pytest.raises(director.PipelineError, match = "no picture asset"):
+        director.set_storyboard(
+            str(project), {"scenes": [{"id": "a", "duration_seconds": 10, "asset": "nope"}]}, []
+        )
+
+
+# --- the specialists ----------------------------------------------------------------------------
+
+
+def test_the_specialists_are_offered_in_creative_projects_only(project, tmp_path):
+    from core.plugins import agent_toolset, agents as agents_module
+    from core.plugins.supervisor import is_read_only
+
+    listed = {a["id"]: a for a in agents_module.available_agents(str(project))}
+    for name in (specialists.EDITOR, specialists.GRAPHICS, specialists.VOICE, specialists.QC):
+        assert name in listed and "creative_app capabilities" in listed[name]["body"]
+        assert not is_read_only(listed[name])
+    assert specialists.EDITOR not in {
+        a["id"] for a in agents_module.available_agents(str(tmp_path))
+    }
+    assert specialists.EDITOR not in {a["id"] for a in agents_module.available_agents()}
+    tools = lambda aid: [
+        t["function"]["name"] for t in agent_toolset.creative_tools(listed[aid], str(project))
+    ]  # noqa: E731
+    assert tools(specialists.GRAPHICS) == [
+        "creative_app",
+        "creative_generate",
+        "creative_scene",
+        "creative_check",
+    ]
+    assert tools(specialists.VOICE) == ["creative_generate", "creative_scene"]
+    assert "creative_scene" not in tools(specialists.QC)
+
+
+def test_a_specialist_changes_only_what_the_approval_leaves_to_it(project):
+    code = _brief_and_storyboard(project, title3 = "Fine")
+    for bad, message in (
+        ({"scene": "s1", "duration_seconds": 5}, "cannot be changed here"),
+        ({"scene": "s1", "description": "x"}, "cannot be changed here"),
+        ({"scene": "zz", "title_text": "x"}, "no scene"),
+        ({"scene": "s1", "asset": "nope"}, "no asset"),
+        ({"scene": "s1", "volume": 9}, "between"),
+    ):
+        assert message in specialists.scene_tool(bad, str(project))
+    director.approve(str(project), code, by = "user (chat)", user_text = f"approvo {code}")
+    before = state.fingerprint(layout.read(str(project))[0])
+    assert specialists.scene_tool({"scene": "s1", "title_text": "Ciao"}, str(project)).startswith(
+        "Scene changed"
+    )
+    doc = layout.read(str(project))[0]
+    # A production change keeps what the user approved, and is written in the history.
+    assert state.scene_by_id(doc, "s1")["title_text"] == "Ciao" and state.fingerprint(doc) == before
+    assert any(
+        h["event"] == "scene changed after the approval" and h["scene"] == "s1"
+        for p in doc["phases"]
+        for h in p.get("history") or []
+    )
+
+
+def test_an_agent_follows_the_model_server_when_a_generation_loads_it_back(monkeypatch):
+    """M5 in a plan: a specialist's image generation unloads Qwen and loads it back on another port;
+    the specialist's next turn goes to the new port, not the old one."""
+    import routes.inference as inference
+    from core.plugins import agents as agents_module
+
+    class Backend:
+        is_loaded = True
+        base_url = "http://127.0.0.1:41001"
+        _auth_headers = {"Authorization": "Bearer x"}
+
+    backend = Backend()
+    monkeypatch.setattr(inference, "get_llama_cpp_backend", lambda: backend)
+    assert agents_module._local_server("http://127.0.0.1:41001", {}) == (
+        "http://127.0.0.1:41001",
+        {},
+    )
+    backend.base_url = "http://127.0.0.1:41777"
+    assert agents_module._local_server("http://127.0.0.1:41001", {}) == (
+        "http://127.0.0.1:41777",
+        {"Authorization": "Bearer x"},
+    )
+    backend.is_loaded = False  # being loaded back: the old address, and the turn says what is wrong
+    assert agents_module._local_server("http://127.0.0.1:41001", {})[0] == "http://127.0.0.1:41001"

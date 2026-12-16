@@ -34,5 +34,7 @@ SKIPPED: dict[str, str] = {
         ("POST", "/projects/{project_id}/generation/run"),
         ("GET", "/projects/{project_id}/generation/confirmations"),
         ("POST", "/projects/{project_id}/generation/confirmations/{confirmation_id}"),
+        ("GET", "/projects/{project_id}/pipeline"),
+        ("POST", "/projects/{project_id}/pipeline/approve"),
     )
 }

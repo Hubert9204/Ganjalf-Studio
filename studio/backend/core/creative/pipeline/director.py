@@ -1,0 +1,955 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Ganjalf Creative Studio M6: the director, a pipeline of gated phases over run_plan.
+
+brief -> storyboard -> (the user's approval) -> build -> sound -> qc -> delivery.
+
+* The chat's model is the director: it writes the brief and the storyboard with this tool
+  (``creative_pipeline``); the rest it starts with ``run`` and follows with ``status``.
+* The storyboard stops the pipeline until the user approves it. Only the user can: the approval is a
+  code the storyboard step gives, which the user writes in their own message ("approvo CODE"). The
+  server reads that message itself, so the model cannot approve in the user's place; an API key never
+  approves. The app's API approves too (routes/creative.py), for the interface of M7.
+* ``run`` does the phases in order. The work that needs judgment goes to the specialists
+  (specialists.py) as small tasks of a run_plan; what does not (laying the timeline out, loading it in
+  the app, exporting, measuring) is done here, the same way every time, and every phase ends with a
+  check of its outputs. QC sends each defect it measures to the specialist who fixes it, and checks
+  again.
+* Resuming: a phase that is done is never done again; a phase that stopped (a restart, the model
+  ejected, an error) goes on from its steps already done, and its plan resumes from the tasks already
+  completed (run_plan keeps them). The app's project is always the saved file, so a stopped task starts
+  from what it saved.
+* Every step is in the phase's history in creative.json, and in the chat's trace.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+import secrets
+import time
+import uuid
+from typing import Any, Callable, Optional
+
+from core.creative import layout
+
+from . import assemble, qc, specialists, state
+
+MAX_FIX_ROUNDS = 2
+APPROVE_WORD = "approvo"
+_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+MAX_SCENES = 40
+
+
+class PipelineError(ValueError):
+    """What the director cannot do now, in words for the model and the user."""
+
+
+def _sha(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _text_of(message: dict) -> str:
+    content = message.get("content")
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return " ".join(str(part.get("text") or "") for part in content if isinstance(part, dict))
+    return ""
+
+
+def last_user_text(branch: Optional[list]) -> str:
+    """The user's own last message in this turn's conversation (what they typed, not a tool result)."""
+    for message in reversed(branch or []):
+        if isinstance(message, dict) and message.get("role") == "user":
+            return _text_of(message)
+    return ""
+
+
+def _trace(session_id: Optional[str], phase: str, status: str, **detail) -> None:
+    try:
+        from core.inference import agent_trace
+        agent_trace.current(session_id).add("creative_phase", phase, status = status, **detail)
+    except Exception:  # noqa: BLE001 - the trace is a record, never a reason to stop
+        pass
+
+
+# --- reading the pipeline ------------------------------------------------------------------------
+
+
+def status(workdir: str) -> dict:
+    doc, _, _ = layout.read(workdir)
+    phases = []
+    for name in state.PHASES:
+        entry = state.phase(doc, name)
+        phases.append(
+            {
+                "phase": name,
+                "status": entry.get("status"),
+                "updated": entry.get("updated"),
+                "steps": entry.get("steps") or [],
+                "last": (entry.get("history") or [{}])[-1],
+            }
+        )
+    board = state.phase(doc, "storyboard")
+    approved = board.get("approved") or {}
+    changed = bool(approved) and approved.get("fingerprint") != state.fingerprint(doc)
+    return {
+        "title": doc.get("title"),
+        "phases": phases,
+        "next": _next_step(doc, changed),
+        "storyboard_changed_since_approval": changed,
+        "scenes": len(doc.get("scenes") or []),
+    }
+
+
+def _next_step(doc: dict, changed: bool) -> str:
+    get = lambda name: state.phase(doc, name).get("status")  # noqa: E731
+    if get("brief") != "done":
+        return "write the brief (action brief)"
+    if get("storyboard") in ("pending", "failed", "in_progress"):
+        return "write the storyboard (action storyboard)"
+    if get("storyboard") == "waiting_approval":
+        return "the user approves the storyboard: they write 'approvo CODE' with the code shown to them"
+    if changed:
+        return (
+            "the storyboard changed since the user approved it: show it again (action storyboard)"
+        )
+    for name in ("build", "sound", "qc", "delivery"):
+        if get(name) not in ("done", "skipped"):
+            return f"run the pipeline (action run): next phase {name}"
+    return "done: the film is delivered"
+
+
+# --- brief and storyboard ------------------------------------------------------------------------
+
+
+def set_brief(workdir: str, arguments: dict) -> dict:
+    goal = str(arguments.get("goal") or "").strip()
+    seconds = arguments.get("duration_seconds")
+    if not goal:
+        raise PipelineError("the brief needs its goal")
+    if (
+        isinstance(seconds, bool)
+        or not isinstance(seconds, (int, float))
+        or not 3 <= seconds <= 600
+    ):
+        raise PipelineError("duration_seconds must be the film's length, 3 to 600 seconds")
+    style_in = arguments.get("style") or {}
+    if not isinstance(style_in, dict):
+        raise PipelineError("style must be an object")
+
+    def apply(doc: dict) -> dict:
+        brief = doc.setdefault("brief", {})
+        brief.update(
+            {
+                "goal": goal[:4000],
+                "audience": str(arguments.get("audience") or "").strip()[:2000],
+                "duration_seconds": float(seconds),
+                "formats": [str(f)[:40] for f in arguments.get("formats") or []][:5],
+                "notes": str(arguments.get("notes") or "").strip()[:4000],
+            }
+        )
+        for key in ("language", "voice"):
+            if arguments.get(key):
+                brief[key] = str(arguments[key]).strip()[:200]
+        style = doc.setdefault("style", {})
+        for key in ("tone",):
+            if style_in.get(key):
+                style[key] = str(style_in[key])[:2000]
+        for key in ("palette", "fonts", "rules"):
+            if style_in.get(key):
+                style[key] = [str(v)[:400] for v in style_in[key]][:30]
+        entry = state.phase(doc, "brief")
+        state.set_status(entry, "done", "brief written")
+        board = state.phase(doc, "storyboard")
+        if board.get("status") in ("done", "waiting_approval"):
+            # A new brief makes the storyboard and its approval old.
+            board.pop("approval_request", None)
+            state.set_status(board, "pending", "brief changed: storyboard to write again")
+        return dict(brief)
+
+    return state.update(workdir, apply)
+
+
+def _code() -> str:
+    return "".join(secrets.choice(_CODE_ALPHABET) for _ in range(6))
+
+
+def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dict:
+    scenes_in = arguments.get("scenes")
+    if not isinstance(scenes_in, list) or not scenes_in or len(scenes_in) > MAX_SCENES:
+        raise PipelineError(f"scenes must be a list of 1 to {MAX_SCENES} scenes")
+    code = _code()
+
+    def apply(doc: dict) -> dict:
+        if state.phase(doc, "brief").get("status") != "done":
+            raise PipelineError("write the brief first")
+        wanted = float((doc.get("brief") or {}).get("duration_seconds") or 0)
+        scenes, seen, total = [], set(), 0.0
+        for index, raw in enumerate(scenes_in, start = 1):
+            if not isinstance(raw, dict):
+                raise PipelineError(f"scene {index} is not an object")
+            sid = (
+                re.sub(r"[^A-Za-z0-9_.-]", "-", str(raw.get("id") or f"s{index}"))[:40]
+                or f"s{index}"
+            )
+            if sid in seen:
+                raise PipelineError(f"two scenes have the id {sid}")
+            seen.add(sid)
+            seconds = raw.get("duration_seconds")
+            if (
+                isinstance(seconds, bool)
+                or not isinstance(seconds, (int, float))
+                or not 0.5 <= seconds <= 120
+            ):
+                raise PipelineError(f"scene {sid}: duration_seconds must be 0.5 to 120")
+            total += float(seconds)
+            asset_id, prompt = raw.get("asset"), str(raw.get("prompt") or "").strip()
+            if asset_id:
+                asset = state.asset_by_id(doc, str(asset_id))
+                if asset is None or asset.get("kind") not in ("image", "video"):
+                    raise PipelineError(f"scene {sid}: there is no picture asset {asset_id!r}")
+            elif not prompt:
+                raise PipelineError(
+                    f"scene {sid}: give an asset (an image or video of the project) or a prompt to generate one"
+                )
+            previous = state.scene_by_id(doc, sid) or {}
+            scene = {
+                "id": sid,
+                "title": str(raw.get("title") or f"Scene {index}")[:300],
+                "description": str(raw.get("description") or "").strip()[:2000],
+                "duration_seconds": float(seconds),
+                "status": "planned",
+                "assets": [],
+            }
+            if prompt:
+                scene["prompt"] = prompt[:2000]
+            if asset_id:
+                scene["asset"] = str(asset_id)
+                scene["assets"] = [str(asset_id)]
+            elif previous.get("asset") and previous.get("prompt") == prompt:
+                scene["asset"] = previous["asset"]  # the picture already made for the same prompt
+                scene["assets"] = [previous["asset"]]
+            for key in ("title_text", "voice_text"):
+                if raw.get(key):
+                    scene[key] = str(raw[key]).strip()[:1000]
+            if isinstance(raw.get("start"), (int, float)) and not isinstance(
+                raw.get("start"), bool
+            ):
+                scene["start"] = float(raw["start"])
+            if previous.get("voice_asset") and previous.get("voice_text") == scene.get(
+                "voice_text"
+            ):
+                scene["voice_asset"] = previous["voice_asset"]
+            scenes.append(scene)
+        if wanted and abs(total - wanted) > max(1.0, wanted * 0.1):
+            raise PipelineError(
+                f"the scenes last {total:g} s and the brief asks for {wanted:g} s: make them add up"
+            )
+        doc["scenes"] = scenes
+        board = state.phase(doc, "storyboard")
+        board["approval_request"] = {
+            "code_sha": _sha(code),
+            "fingerprint": state.fingerprint(doc),
+            "asked_turn": _sha(last_user_text(branch)),
+            "asked_at": state.now(),
+        }
+        board.pop("approved", None)
+        state.set_status(
+            board,
+            "waiting_approval",
+            "storyboard written: waiting for the user's approval",
+            scenes = len(scenes),
+            seconds = total,
+        )
+        for name in ("build", "sound", "qc", "delivery"):
+            entry = state.phase(doc, name)
+            if entry.get("status") not in ("pending",):
+                state.set_status(entry, "pending", "storyboard written again")
+                entry.pop("steps", None)
+        return {"scenes": scenes, "seconds": total}
+
+    out = state.update(workdir, apply)
+    _write_storyboard_md(workdir)
+    out["code"] = code
+    return out
+
+
+def _write_storyboard_md(workdir: str) -> None:
+    doc, _, _ = layout.read(workdir)
+    brief = doc.get("brief") or {}
+    lines = [
+        f"# Storyboard: {doc.get('title')}",
+        "",
+        f"Goal: {brief.get('goal')}",
+        f"Length: {brief.get('duration_seconds')} s",
+        "",
+    ]
+    at = 0.0
+    for scene in doc.get("scenes") or []:
+        lines.append(
+            f"## {scene['id']} - {scene.get('title')} ({at:g}-{at + scene['duration_seconds']:g} s)"
+        )
+        at += scene["duration_seconds"]
+        lines.append(scene.get("description") or "")
+        if scene.get("asset"):
+            lines.append(f"- Picture: asset {scene['asset']}")
+        if scene.get("prompt"):
+            lines.append(f"- Picture to generate: {scene['prompt']}")
+        if scene.get("title_text"):
+            lines.append(f"- Title: {scene['title_text']}")
+        if scene.get("voice_text"):
+            lines.append(f"- Voice: {scene['voice_text']}")
+        lines.append("")
+    with open(os.path.join(workdir, "storyboard.md"), "w", encoding = "utf-8") as handle:
+        handle.write("\n".join(lines))
+
+
+# --- the user's approval ------------------------------------------------------------------------
+
+
+def approve(
+    workdir: str,
+    code: str,
+    *,
+    by: str,
+    user_text: Optional[str] = None,
+    via_app: bool = False,
+) -> dict:
+    """Record the user's approval. ``user_text`` is the user's own message (chat); ``via_app`` the app's
+    API, where the user's session itself is the proof."""
+    from utils.account_context import current_account
+
+    account = current_account()
+    if account.via_api_key:
+        raise PipelineError("an API key cannot approve a storyboard: the user approves it")
+    if not account.is_owner:
+        raise PipelineError("only the owner of the project approves its storyboard")
+    code = str(code or "").strip().upper()
+
+    def apply(doc: dict) -> dict:
+        board = state.phase(doc, "storyboard")
+        asked = board.get("approval_request")
+        if board.get("status") != "waiting_approval" or not asked:
+            raise PipelineError("no storyboard is waiting for approval")
+        if _sha(code) != asked.get("code_sha"):
+            raise PipelineError("that is not the code of this storyboard")
+        if asked.get("fingerprint") != state.fingerprint(doc):
+            raise PipelineError(
+                "the storyboard changed since it was shown: show it again (action storyboard)"
+            )
+        if not via_app:
+            said = user_text or ""
+            if _sha(said) == asked.get("asked_turn"):
+                raise PipelineError("the approval must come in a new message of the user")
+            if not re.search(rf"\b{APPROVE_WORD}\s+{re.escape(code)}\b", said, re.IGNORECASE):
+                raise PipelineError(
+                    f"the user's message does not say '{APPROVE_WORD} {code}': only the user approves"
+                )
+        board.pop("approval_request", None)
+        board["approved"] = {"at": state.now(), "by": by, "fingerprint": state.fingerprint(doc)}
+        for scene in doc.get("scenes") or []:
+            scene["status"] = "approved"
+        state.set_status(board, "done", "storyboard approved by the user", by = by)
+        return dict(board["approved"])
+
+    return state.update(workdir, apply)
+
+
+def ask_changes(workdir: str, notes: str) -> None:
+    def apply(doc: dict) -> None:
+        board = state.phase(doc, "storyboard")
+        board.pop("approval_request", None)
+        board.pop("approved", None)
+        state.set_status(board, "pending", "the user asked for changes", notes = notes[:2000])
+
+    state.update(workdir, apply)
+
+
+# --- running the phases ------------------------------------------------------------------------
+
+
+class Run:
+    """One ``run``: what the phases need from the chat (its session, to start the specialists' plans)."""
+
+    def __init__(
+        self,
+        workdir: str,
+        *,
+        session_id: Optional[str],
+        cancel_event = None,
+        plan_runner: Optional[Callable[..., str]] = None,
+        app: Optional[str] = None,
+        **plan_kwargs: Any,
+    ) -> None:
+        self.workdir = workdir
+        self.session_id = session_id
+        self.cancel_event = cancel_event
+        self.plan_runner = plan_runner
+        self.plan_kwargs = plan_kwargs
+        self.app = app
+        self.log: list[str] = []
+
+    # helpers
+    def doc(self) -> dict:
+        return layout.read(self.workdir)[0]
+
+    def stopped(self) -> bool:
+        return bool(self.cancel_event is not None and self.cancel_event.is_set())
+
+    def mark(
+        self,
+        name: str,
+        status: Optional[str] = None,
+        event: Optional[str] = None,
+        step: Optional[str] = None,
+        **detail,
+    ) -> None:
+        def apply(doc: dict) -> None:
+            entry = state.phase(doc, name)
+            if step:
+                steps = entry.setdefault("steps", [])
+                if step not in steps:
+                    steps.append(step)
+            if status:
+                state.set_status(entry, status, event, **detail)
+            elif event:
+                state.note(entry, event, **detail)
+
+        state.update(self.workdir, apply)
+        _trace(self.session_id, name, status or "step", event = event, step = step)
+        if event:
+            self.log.append(f"{name}: {event}")
+
+    def steps(self, name: str) -> list[str]:
+        return list(state.phase(self.doc(), name).get("steps") or [])
+
+    def plan(self, name: str, step: str, goal: str, tasks: list[dict]) -> str:
+        """The specialists' tasks of a step, as a run_plan; resumed when a plan of this step stopped."""
+        from storage import agent_work_db
+
+        doc = self.doc()
+        entry = state.phase(doc, name)
+        plans = entry.get("plans") or {}
+        previous = plans.get(step)
+        arguments: dict
+        if previous:
+            run = None
+            try:
+                run = agent_work_db.get_run(previous)
+            except Exception:  # noqa: BLE001
+                run = None
+            if run is not None and run.get("status") in ("interrupted", "running", "cancelled"):
+                arguments = {"resume": previous}
+                self.mark(name, event = f"{step}: resuming the specialists' plan", plan = previous)
+            else:
+                previous = None
+        if not previous:
+            previous = f"cs-{uuid.uuid4().hex[:8]}"
+            arguments = {"goal": goal, "tasks": tasks}
+
+            def keep(doc: dict) -> None:
+                state.phase(doc, name).setdefault("plans", {})[step] = previous
+
+            state.update(self.workdir, keep)
+            self.mark(
+                name,
+                event = f"{step}: specialists at work",
+                agents = sorted({t["agent"] for t in tasks}),
+                plan = previous,
+            )
+        runner = self.plan_runner
+        if runner is None:
+            from core.plugins.supervisor import run_plan as runner
+        report = runner(
+            arguments,
+            session_id = self.session_id,
+            cancel_event = self.cancel_event,
+            plan_id = None if "resume" in arguments else previous,
+            **self.plan_kwargs,
+        )
+        return str(report or "")
+
+    # the phases
+    def build(self) -> None:
+        name = "build"
+        doc = self.doc()
+        scenes = doc.get("scenes") or []
+        if "pictures" not in self.steps(name):
+            missing = [s for s in scenes if not state.asset_by_id(doc, s.get("asset") or "")]
+            if missing:
+                table = "\n".join(
+                    f"- scene {s['id']} ({s['duration_seconds']:g} s): {s.get('prompt')}"
+                    for s in missing
+                )
+                width, height = assemble.frame_size(doc)
+                self.plan(
+                    name,
+                    "pictures",
+                    "Pictures for the storyboard's scenes",
+                    [
+                        {
+                            "id": "pictures",
+                            "agent": specialists.GRAPHICS,
+                            "task": (
+                                f"Generate one picture for each of these scenes with creative_generate (kind image, "
+                                f"width {width}, height {height}, the prompt given), and after each one give it to "
+                                f"its scene with creative_scene (scene, asset = the asset id the result names):\n{table}"
+                            ),
+                        }
+                    ],
+                )
+                doc = self.doc()
+                still = [
+                    s["id"]
+                    for s in doc.get("scenes") or []
+                    if not state.asset_by_id(doc, s.get("asset") or "")
+                ]
+                if still:
+                    raise PipelineError(f"these scenes still have no picture: {', '.join(still)}")
+            self.mark(name, step = "pictures", event = "every scene has its picture")
+        if "timing" not in self.steps(name):
+            doc = self.doc()
+            videos = []
+            for scene in doc.get("scenes") or []:
+                asset = state.asset_by_id(doc, scene.get("asset") or "")
+                if asset and asset.get("kind") == "video" and scene.get("start") is None:
+                    videos.append((scene, asset))
+            if videos:
+                lengths = self._lengths([a for _, a in videos])
+                table = "\n".join(
+                    f"- scene {s['id']} ({s['duration_seconds']:g} s, {s.get('description') or s.get('title')}): "
+                    f"video {a['path']}, {lengths.get(a['path'], '?')} s long"
+                    for s, a in videos
+                )
+                self.plan(
+                    name,
+                    "timing",
+                    "Where each video scene starts",
+                    [
+                        {
+                            "id": "timing",
+                            "agent": specialists.EDITOR,
+                            "task": (
+                                "For each of these scenes choose the second of its video where the scene starts, so "
+                                "the scene shows the best part and does not run past the video's end (start + "
+                                "the scene's length <= the video's length). Set it with creative_scene (scene, "
+                                f"start):\n{table}"
+                            ),
+                        }
+                    ],
+                )
+                doc = self.doc()
+                for scene in doc.get("scenes") or []:
+                    asset = state.asset_by_id(doc, scene.get("asset") or "")
+                    if asset and asset.get("kind") == "video" and scene.get("start") is None:
+                        # Not chosen: from the beginning, said in the history.
+                        self.mark(name, event = f"scene {scene['id']}: no start chosen, from 0 s")
+            self.mark(name, step = "timing", event = "each video scene has where it starts")
+        self._assemble(name, "rough cut loaded in the app")
+        doc = self.doc()
+
+        def built(doc: dict) -> None:
+            for scene in doc.get("scenes") or []:
+                scene["status"] = "built"
+                if scene.get("asset") and scene["asset"] not in (scene.get("assets") or []):
+                    scene.setdefault("assets", []).append(scene["asset"])
+
+        state.update(self.workdir, built)
+
+    def _lengths(self, assets: list[dict]) -> dict:
+        from core.creative.apps.ffmpeg import Ffmpeg
+        from core.media import render
+
+        out = {}
+        runner = Ffmpeg(self.workdir)._run
+        for asset in assets:
+            try:
+                out[asset["path"]] = round(render.probe(asset["path"], runner)["seconds"] or 0, 2)
+            except Exception:  # noqa: BLE001 - the editor is told it is not known
+                out[asset["path"]] = "?"
+        return out
+
+    def _assemble(self, name: str, event: str) -> None:
+        doc = self.doc()
+        assemble.write_timeline(self.workdir, doc)
+        loaded = assemble.load_into_app(self.workdir, self.app)
+        self.mark(name, step = "assembled", event = event, app = loaded.get("app"))
+
+    def sound(self) -> None:
+        name = "sound"
+        doc = self.doc()
+        lines = [s for s in doc.get("scenes") or [] if s.get("voice_text")]
+        if not lines:
+            self.mark(name, "skipped", "no scene has a voice line")
+            return
+        if "voice" not in self.steps(name):
+            missing = [s for s in lines if not state.asset_by_id(doc, s.get("voice_asset") or "")]
+            if missing:
+                brief = doc.get("brief") or {}
+                language = brief.get("language") or "it"
+                voice = brief.get("voice")
+                table = "\n".join(
+                    f"- scene {s['id']} ({s['duration_seconds']:g} s): {s['voice_text']}"
+                    for s in missing
+                )
+                self.plan(
+                    name,
+                    "voice",
+                    "The voice-over lines",
+                    [
+                        {
+                            "id": "voice",
+                            "agent": specialists.VOICE,
+                            "task": (
+                                f"Generate the voice line of each of these scenes with creative_generate (kind voice, "
+                                f"text = the line, language {language!r}"
+                                + (f", voice {voice!r}" if voice else "")
+                                + "), and give it to its scene with creative_scene (scene, voice_asset = the asset id "
+                                f"the result names). A line longer than its scene must be shortened first:\n{table}"
+                            ),
+                        }
+                    ],
+                )
+                doc = self.doc()
+                still = [
+                    s["id"]
+                    for s in doc.get("scenes") or []
+                    if s.get("voice_text")
+                    and not state.asset_by_id(doc, s.get("voice_asset") or "")
+                ]
+                if still:
+                    raise PipelineError(
+                        f"these scenes still have no voice line: {', '.join(still)}"
+                    )
+            self.mark(name, step = "voice", event = "every voice line is generated")
+        self._assemble(name, "voice lines placed in the timeline and loaded in the app")
+
+    def quality(self) -> dict:
+        name = "qc"
+        report: dict = {}
+        for round_no in range(MAX_FIX_ROUNDS + 1):
+            if self.stopped():
+                raise PipelineError("stopped")
+            self._export("renders/draft.mp4")
+            report = qc.check(self.workdir, film = "renders/draft.mp4", app = self.app)
+            self.mark(
+                name,
+                event = "measured" if round_no == 0 else f"measured again after fix {round_no}",
+                passed = report["passed"],
+                defects = report["defects"],
+                warnings = report["warnings"],
+            )
+            if report["passed"]:
+                break
+            if round_no == MAX_FIX_ROUNDS:
+                raise PipelineError(
+                    f"after {MAX_FIX_ROUNDS} rounds of fixes the film still has {report['defects']} defect(s): "
+                    "see qc/report.md"
+                )
+            self._fix(name, round_no + 1, report)
+            self._assemble(name, f"fixes of round {round_no + 1} loaded in the app")
+        if report.get("rules_to_check_by_eye") and "by_eye" not in self.steps(name):
+            self.plan(
+                name,
+                "by_eye",
+                "The style rules checked by eye",
+                [
+                    {
+                        "id": "by-eye",
+                        "agent": specialists.QC,
+                        "task": (
+                            "The film renders/draft.mp4 passed the measured checks. Look at the frames in qc/frames/ "
+                            "and say for each of these style rules whether it holds, and why:\n"
+                            + "\n".join(f"- {r}" for r in report["rules_to_check_by_eye"])
+                        ),
+                    }
+                ],
+            )
+            self.mark(name, step = "by_eye", event = "style rules looked at by quality control")
+        return report
+
+    def _fix(self, name: str, round_no: int, report: dict) -> None:
+        by_owner: dict[str, list[dict]] = {}
+        for finding in report["findings"]:
+            if finding["severity"] == "defect":
+                by_owner.setdefault(finding["owner"], []).append(finding)
+        tasks = []
+        doc = self.doc()
+        for owner, found in by_owner.items():
+            if owner not in (specialists.EDITOR, specialists.GRAPHICS, specialists.VOICE):
+                raise PipelineError(
+                    "a defect for the director: " + "; ".join(f["message"] for f in found)
+                )
+            lines = []
+            for f in found:
+                where = []
+                if f.get("clip") is not None and f["clip"] < len(doc.get("scenes") or []):
+                    where.append(f"scene {doc['scenes'][f['clip']]['id']}")
+                lines.append(f"- {f['message']}" + (f" ({', '.join(where)})" if where else ""))
+            hint = ""
+            if owner == specialists.EDITOR and any(f["check"] == "sound" for f in found):
+                level = report["facts"].get("loudness_lufs")
+                target = report["rules"]["loudness"]
+                if isinstance(level, (int, float)):
+                    factor = round(10 ** ((target - level) / 20.0), 2)
+                    hint = (
+                        f" To reach {target:g} LUFS multiply every scene's volume and voice_volume "
+                        f"(1 when unset) by {factor:g}."
+                    )
+            tasks.append(
+                {
+                    "id": f"fix-{owner.split('-')[-1]}",
+                    "agent": owner,
+                    "task": "Quality control measured these defects in the film; fix each one with creative_scene, "
+                    "on the scenes named:\n" + "\n".join(lines) + hint,
+                }
+            )
+        self.plan(name, f"fix{round_no}", f"Fixes from quality control, round {round_no}", tasks)
+        self.mark(name, event = f"fix round {round_no} done by " + ", ".join(sorted(by_owner)))
+
+    def _export(self, out: str) -> dict:
+        from core.creative.apps import service
+
+        result = service.run("media.export", {"out": out}, self.workdir, app = self.app)
+        if not result.ok:
+            raise PipelineError(f"the export did not run: {result.error}")
+        return result.as_dict()
+
+    def delivery(self) -> dict:
+        name = "delivery"
+        doc = self.doc()
+        slug = (
+            re.sub(r"[^a-z0-9]+", "-", str(doc.get("title") or "film").lower()).strip("-")[:40]
+            or "film"
+        )
+        os.makedirs(os.path.join(self.workdir, "deliver"), exist_ok = True)
+        number = 1 + sum(
+            1
+            for f in os.listdir(os.path.join(self.workdir, "deliver"))
+            if f.startswith(slug + "-v") and f.endswith(".mp4")
+        )
+        out = f"deliver/{slug}-v{number}.mp4"
+        self._export(out)
+        report = qc.check(self.workdir, film = out, app = self.app)
+        if not report["passed"]:
+            raise PipelineError(f"the delivered film did not pass the checks: see qc/report.md")
+        from core.creative import assets
+
+        path = os.path.join(self.workdir, *out.split("/"))
+        digest = assets.sha256_of(path)
+
+        def record(doc: dict) -> dict:
+            asset_id = assets._asset_id(doc, f"{slug}-v{number}")  # noqa: SLF001
+            st = os.stat(path)
+            doc.setdefault("assets", []).append(
+                {
+                    "id": asset_id,
+                    "path": out,
+                    "origin": "render",
+                    "kind": "video",
+                    "sha256": digest,
+                    "bytes": st.st_size,
+                    "mtime_ns": st.st_mtime_ns,
+                    "added": state.now(),
+                    "by": "director",
+                }
+            )
+            after = [
+                h
+                for p in doc.get("phases") or []
+                for h in p.get("history") or []
+                if h.get("event") == "scene changed after the approval"
+            ]
+            doc.setdefault("versions", []).append(
+                {
+                    "id": f"v{number}",
+                    "at": state.now(),
+                    "files": {out: digest},
+                    "note": "delivered by the pipeline",
+                    "changed_after_approval": [
+                        {"scene": h.get("scene"), "by": h.get("by"), "changes": h.get("changes")}
+                        for h in after
+                    ],
+                }
+            )
+            return {"asset": asset_id, "changed_after_approval": len(after)}
+
+        recorded = state.update(self.workdir, record)
+        self.mark(
+            name,
+            step = "delivered",
+            event = f"delivered {out}",
+            film = out,
+            seconds = report["facts"].get("film_seconds"),
+        )
+        return {"film": out, **recorded, "qc": report}
+
+
+PHASE_RUNNERS = ("build", "sound", "qc", "delivery")
+
+
+def run(workdir: str, **options: Any) -> dict:
+    """Do the phases that are not done, in order, after the approval. Stops at the first that cannot
+    finish, saying why; a later ``run`` goes on from there."""
+    doc, _, _ = layout.read(workdir)
+    board = state.phase(doc, "storyboard")
+    if state.phase(doc, "brief").get("status") != "done":
+        raise PipelineError("write the brief first (action brief)")
+    if board.get("status") != "done" or not board.get("approved"):
+        raise PipelineError(
+            "the storyboard is not approved by the user: nothing is built before the approval"
+        )
+    if board["approved"].get("fingerprint") != state.fingerprint(doc):
+        raise PipelineError(
+            "the storyboard changed since the user approved it: show it again (action storyboard) "
+            "and wait for the approval"
+        )
+    runner = Run(workdir, **options)
+    done: dict = {}
+    for name in PHASE_RUNNERS:
+        entry = state.phase(runner.doc(), name)
+        if entry.get("status") in ("done", "skipped"):
+            continue
+        runner.mark(name, "in_progress", "started" if not entry.get("steps") else "resumed")
+        try:
+            if name == "build":
+                runner.build()
+            elif name == "sound":
+                runner.sound()
+            elif name == "qc":
+                done["qc"] = runner.quality()
+            else:
+                done["delivery"] = runner.delivery()
+        except (PipelineError, assemble.AssemblyError, qc.QcError) as exc:
+            runner.mark(name, "failed", f"stopped: {exc}")
+            return {"stopped_at": name, "reason": str(exc), "log": runner.log, **done}
+        except Exception as exc:  # noqa: BLE001 - stays resumable, and says why
+            runner.mark(name, "failed", f"stopped: {type(exc).__name__}: {exc}")
+            return {
+                "stopped_at": name,
+                "reason": f"{type(exc).__name__}: {exc}",
+                "log": runner.log,
+                **done,
+            }
+        if state.phase(runner.doc(), name).get("status") != "skipped":
+            runner.mark(name, "done", "done")
+    return {"done": True, "log": runner.log, **done}
+
+
+# --- the tool ------------------------------------------------------------------------------------
+
+TOOL = {
+    "type": "function",
+    "function": {
+        "name": "creative_pipeline",
+        "description": (
+            "The Creative Studio pipeline of this project, which you direct: brief -> storyboard -> the "
+            "user's approval -> build -> sound -> quality control -> delivery. Actions: "
+            "status (where it stands and what is next); "
+            "brief (goal, audience, duration_seconds, formats like '1280x720', notes, language, voice = a "
+            "saved voice id, style {tone, palette, fonts, rules}); "
+            "storyboard (scenes: [{id, title, description, duration_seconds, asset = a picture of the "
+            "project OR prompt = a picture to generate, title_text, voice_text}], adding up to the "
+            "brief's length): it returns a code; show the storyboard to the user and ask them to reply "
+            "'approvo CODE' to approve, or to say what to change. You cannot approve for the user; "
+            "approve (code): records the approval, and only works when the user's own last message says "
+            "'approvo CODE'; "
+            "changes (notes): the user asked for changes, write the storyboard again; "
+            "run: builds, adds the sound, checks quality (each defect goes to the specialist who fixes it) "
+            "and delivers, phase by phase; a phase already done is not done again, and a run that stopped "
+            "goes on from where it stopped."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "action": {
+                    "type": "string",
+                    "enum": ["status", "brief", "storyboard", "approve", "changes", "run"],
+                },
+                "goal": {"type": "string"},
+                "audience": {"type": "string"},
+                "duration_seconds": {"type": "number"},
+                "formats": {"type": "array", "items": {"type": "string"}},
+                "notes": {"type": "string"},
+                "language": {"type": "string"},
+                "voice": {"type": "string"},
+                "style": {"type": "object"},
+                "scenes": {"type": "array", "items": {"type": "object"}},
+                "code": {"type": "string"},
+            },
+            "required": ["action"],
+        },
+    },
+}
+
+
+def tool(
+    arguments: Any,
+    workdir: str,
+    *,
+    session_id: Optional[str] = None,
+    cancel_event = None,
+    conversation_branch: Optional[list] = None,
+    **plan_kwargs: Any,
+) -> str:
+    if isinstance(arguments, str):
+        try:
+            arguments = json.loads(arguments)
+        except ValueError:
+            return "Error: creative_pipeline arguments are not valid JSON"
+    if not isinstance(arguments, dict):
+        return "Error: creative_pipeline takes an object with an action"
+    from core.creative import protect
+
+    if not workdir or not os.path.isdir(workdir) or not protect.is_creative(workdir):
+        return "Error: this chat's folder is not a Creative Studio project"
+    workdir = os.path.realpath(workdir)
+    action = str(arguments.get("action") or "status")
+    try:
+        if action == "status":
+            return json.dumps(status(workdir), ensure_ascii = False)
+        if action == "brief":
+            brief = set_brief(workdir, arguments)
+            return "Brief written. Next: the storyboard.\n" + json.dumps(brief, ensure_ascii = False)
+        if action == "storyboard":
+            made = set_storyboard(workdir, arguments, conversation_branch)
+            return (
+                f"Storyboard written ({len(made['scenes'])} scenes, {made['seconds']:g} s; storyboard.md). "
+                "The pipeline now WAITS for the user. Show them the storyboard, scene by scene, and tell them: "
+                f"to approve it they reply exactly: {APPROVE_WORD} {made['code']} . Or they say what to change. "
+                "Stop here and wait for their answer; do not call approve yourself."
+            )
+        if action == "approve":
+            from utils.account_context import current_account
+
+            done = approve(
+                workdir,
+                str(arguments.get("code") or ""),
+                by = "user (chat)",
+                user_text = last_user_text(conversation_branch),
+            )
+            _trace(session_id, "storyboard", "approved", by = done.get("by"))
+            return "Storyboard approved by the user. Next: creative_pipeline run."
+        if action == "changes":
+            ask_changes(workdir, str(arguments.get("notes") or ""))
+            return "Noted: write the storyboard again with the user's changes (action storyboard)."
+        if action == "run":
+            result = run(workdir, session_id = session_id, cancel_event = cancel_event, **plan_kwargs)
+            if result.get("done"):
+                delivered = result.get("delivery") or {}
+                return (
+                    f"Pipeline done. Film: {delivered.get('film')} (asset {delivered.get('asset')}); quality "
+                    f"control passed. Scenes changed after the approval: {delivered.get('changed_after_approval', 0)}.\n"
+                    + "\n".join(result["log"])
+                )
+            return (
+                f"Pipeline stopped in phase {result['stopped_at']}: {result['reason']}\n"
+                + "\n".join(result["log"])
+                + "\nA later run goes on from here."
+            )
+        return f"Error: unknown action {action!r}"
+    except (PipelineError, specialists.SceneError) as exc:
+        return f"Error: {exc}"
