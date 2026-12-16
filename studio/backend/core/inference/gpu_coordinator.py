@@ -304,6 +304,8 @@ class Reservation:
     evicted: list = field(default_factory = list)
     timings: dict = field(default_factory = dict)
     note: str = ""
+    # The order the queue started it in.
+    start_order: Optional[int] = None
 
     def attach(self, pid: Optional[int]) -> None:
         """The process doing the work, for reading what it uses."""
@@ -323,6 +325,7 @@ class Reservation:
             "state": self.state,
             "askedAt": round(self.asked_at * 1000),
             "startedAt": round(self.started_at * 1000) if self.started_at else None,
+            "startOrder": self.start_order,
             "endedAt": round(self.ended_at * 1000) if self.ended_at else None,
             "waitedSeconds": round((self.started_at or time.time()) - self.asked_at, 2)
             if self.state != "cancelled"
@@ -354,6 +357,7 @@ class Coordinator:
         self.residents = residents if residents is not None else ArbiterResidents()
         self._cond = threading.Condition()
         self._ids = itertools.count(1)
+        self._starts = itertools.count(1)
         self._waiting: list[Reservation] = []
         self._running: dict[int, Reservation] = {}
         self._history: deque = deque(maxlen = HISTORY)
@@ -522,6 +526,7 @@ class Coordinator:
     def _start(self, r: Reservation) -> None:
         self._waiting.remove(r)
         r.state, r.started_at = "running", time.time()
+        r.start_order = next(self._starts)
         reading = self.meter.read() if r.need_mib else None
         r.used_before_mib = reading.used_mib if reading else None
         self._running[r.id] = r
@@ -781,6 +786,9 @@ def coordinated_generation(owner: str):
         async def wrapped(*args, **kwargs):
             import asyncio
 
+            from core.inference.media_chat_tools import remember_server_loop
+
+            remember_server_loop(asyncio.get_running_loop())
             coordinator = get()
             with coordinator._cond:
                 beside = any(x.kind == GENERATION for x in coordinator._running.values())

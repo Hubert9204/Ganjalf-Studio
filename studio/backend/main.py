@@ -909,6 +909,10 @@ async def lifespan(app: FastAPI):
 
     _install_key_pair = start_key_pair()
     clear_compiled_cache_unless_shared(app)
+    # Work that runs in threads (the GPU queue loading the chat back) reaches the server's loop here.
+    from core.inference.media_chat_tools import remember_server_loop
+
+    remember_server_loop(asyncio.get_running_loop())
 
     # Without a catch-all the engine paths answer 405, read as 'exists'.
     if not getattr(app.state, "frontend_mounted", False):

@@ -168,7 +168,12 @@ def test_equal_priorities_go_in_the_order_they_were_asked(queue):
     coordinator.end(blocker)
     for thread in threads:
         thread.join(10)
-    assert [label for step, label in order if step == "start"] == ["first", "second", "third"]
+    # By when the queue started them (the threads themselves may wake in any order).
+    started = sorted(
+        (x for x in coordinator.status()["recent"] if x["label"] in ("first", "second", "third")),
+        key = lambda x: x["startOrder"],
+    )
+    assert [x["label"] for x in started] == ["first", "second", "third"]
 
 
 def test_no_room_even_with_every_model_unloaded(queue):
