@@ -6548,6 +6548,14 @@ export const zhTW = {
       model: "{model}：{slots} 個中有 {busy} 個在工作，{waiting} 個等待",
       agents: "正在工作的代理：{count}",
       silent: "已 {time} 沒有動靜",
+      gpuQueue: {
+        holds: "GPU 上: {jobs}",
+        waiting: "等待 GPU: {jobs}",
+        chatOut: "已卸載 {model} 以騰出空間；佇列清空後會重新載入",
+        unmeasured: "此處無法讀取 GPU 記憶體：GPU 工作逐一執行",
+        other: "其他帳戶的工作",
+        since: "已 {time}",
+      },
     },
     filter: {
       all: "全部",

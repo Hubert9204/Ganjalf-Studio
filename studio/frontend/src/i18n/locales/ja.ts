@@ -6419,6 +6419,14 @@ export const ja = {
       model: "{model}：{slots} 件中 {busy} 件が作業中、{waiting} 件が待機中",
       agents: "作業中のエージェント：{count}",
       silent: "{time} 反応なし",
+      gpuQueue: {
+        holds: "GPU 使用中: {jobs}",
+        waiting: "GPU 待ち: {jobs}",
+        chatOut: "空きを作るため {model} をアンロードしました。キューが空になると戻ります",
+        unmeasured: "ここでは GPU メモリを読み取れません: GPU ジョブは 1 つずつ実行されます",
+        other: "別のアカウントの作業",
+        since: "{time} 前から",
+      },
     },
     filter: {
       all: "すべて",

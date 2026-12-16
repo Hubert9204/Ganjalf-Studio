@@ -6457,6 +6457,14 @@ export const ko = {
       model: "{model}: {slots}개 중 {busy}개 작업 중, {waiting}개 대기 중",
       agents: "작업 중인 에이전트: {count}",
       silent: "{time} 동안 반응 없음",
+      gpuQueue: {
+        holds: "GPU 사용 중: {jobs}",
+        waiting: "GPU 대기 중: {jobs}",
+        chatOut: "공간을 만들기 위해 {model}을(를) 언로드했습니다. 대기열이 비면 다시 로드됩니다",
+        unmeasured: "여기서는 GPU 메모리를 읽을 수 없습니다: GPU 작업은 하나씩 실행됩니다",
+        other: "다른 계정의 작업",
+        since: "{time} 전부터",
+      },
     },
     filter: {
       all: "전체",

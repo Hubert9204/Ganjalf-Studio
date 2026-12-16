@@ -6872,6 +6872,14 @@ export const tr = {
       model: "{model}: {slots} yuvadan {busy} çalışıyor, {waiting} bekliyor",
       agents: "Çalışan ajanlar: {count}",
       silent: "{time} süredir işaret yok",
+      gpuQueue: {
+        holds: "GPU'da: {jobs}",
+        waiting: "GPU'yu bekliyor: {jobs}",
+        chatOut: "Yer açmak için {model} kaldırıldı; kuyruk boşalınca geri gelecek",
+        unmeasured: "GPU belleği burada okunamıyor: GPU işleri tek tek çalışıyor",
+        other: "başka bir hesabın işi",
+        since: "{time} süredir",
+      },
     },
     filter: {
       all: "Tümü",

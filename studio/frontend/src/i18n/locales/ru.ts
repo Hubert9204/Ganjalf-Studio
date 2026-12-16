@@ -6496,6 +6496,14 @@ export const ru = {
       model: "{model}: работают {busy} из {slots}, ждут {waiting}",
       agents: "Агентов за работой: {count}",
       silent: "нет признаков активности {time}",
+      gpuQueue: {
+        holds: "На GPU: {jobs}",
+        waiting: "Ждут GPU: {jobs}",
+        chatOut: "{model} выгружена, чтобы освободить место; вернётся, когда очередь опустеет",
+        unmeasured: "Здесь нельзя прочитать память GPU: задачи на GPU выполняются по одной",
+        other: "работа другой учётной записи",
+        since: "уже {time}",
+      },
     },
     filter: {
       all: "Все",

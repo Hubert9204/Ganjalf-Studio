@@ -6497,6 +6497,14 @@ export const ptBR = {
       model: "{model}: {busy} de {slots} trabalhando, {waiting} aguardando",
       agents: "Agentes trabalhando: {count}",
       silent: "sem sinal há {time}",
+      gpuQueue: {
+        holds: "Na GPU: {jobs}",
+        waiting: "Aguardando a GPU: {jobs}",
+        chatOut: "{model} foi descarregado para abrir espaço; volta quando a fila esvaziar",
+        unmeasured: "A memória da GPU não pode ser lida aqui: os trabalhos na GPU rodam um de cada vez",
+        other: "trabalho de outra conta",
+        since: "há {time}",
+      },
     },
     filter: {
       all: "Todos",

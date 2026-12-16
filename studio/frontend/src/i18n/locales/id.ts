@@ -6877,6 +6877,14 @@ export const id = {
       model: "{model}: {busy} dari {slots} bekerja, {waiting} menunggu",
       agents: "Agen yang bekerja: {count}",
       silent: "tidak ada tanda selama {time}",
+      gpuQueue: {
+        holds: "Di GPU: {jobs}",
+        waiting: "Menunggu GPU: {jobs}",
+        chatOut: "{model} dilepas untuk memberi ruang; akan kembali saat antrean kosong",
+        unmeasured: "Memori GPU tidak dapat dibaca di sini: pekerjaan GPU berjalan satu per satu",
+        other: "pekerjaan akun lain",
+        since: "selama {time}",
+      },
     },
     filter: {
       all: "Semua",

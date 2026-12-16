@@ -91,6 +91,8 @@ class NvidiaMeter:
                 [_nvidia_smi_executable(), *args],
                 capture_output = True,
                 text = True,
+                encoding = "utf-8",
+                errors = "replace",
                 timeout = 5,
             )
         except FileNotFoundError:

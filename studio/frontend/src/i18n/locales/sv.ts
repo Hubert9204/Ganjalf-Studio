@@ -6711,6 +6711,14 @@ export const sv = {
       model: "{model}: {busy} av {slots} arbetar, {waiting} väntar",
       agents: "Agenter i arbete: {count}",
       silent: "inget livstecken på {time}",
+      gpuQueue: {
+        holds: "På GPU:n: {jobs}",
+        waiting: "Väntar på GPU:n: {jobs}",
+        chatOut: "{model} laddades ur för att frigöra plats; den kommer tillbaka när kön är tom",
+        unmeasured: "GPU-minnet kan inte läsas här: GPU-jobb körs ett i taget",
+        other: "arbete från ett annat konto",
+        since: "i {time}",
+      },
     },
     filter: {
       all: "Alla",

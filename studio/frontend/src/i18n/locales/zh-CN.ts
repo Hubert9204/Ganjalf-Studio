@@ -6368,6 +6368,14 @@ export const zhCN = {
       model: "{model}：{slots} 个中有 {busy} 个在工作，{waiting} 个等待",
       agents: "正在工作的智能体：{count}",
       silent: "已 {time} 没有动静",
+      gpuQueue: {
+        holds: "GPU 上: {jobs}",
+        waiting: "等待 GPU: {jobs}",
+        chatOut: "已卸载 {model} 以腾出空间；队列清空后会重新加载",
+        unmeasured: "此处无法读取 GPU 显存：GPU 任务逐个运行",
+        other: "其他账户的任务",
+        since: "已 {time}",
+      },
     },
     filter: {
       all: "全部",

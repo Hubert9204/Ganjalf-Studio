@@ -6920,6 +6920,14 @@ export const uk = {
       model: "{model}: працюють {busy} з {slots}, чекають {waiting}",
       agents: "Агентів за роботою: {count}",
       silent: "немає ознак активності {time}",
+      gpuQueue: {
+        holds: "На GPU: {jobs}",
+        waiting: "Чекають на GPU: {jobs}",
+        chatOut: "{model} вивантажено, щоб звільнити місце; повернеться, коли черга спорожніє",
+        unmeasured: "Тут неможливо прочитати пам'ять GPU: завдання на GPU виконуються по одному",
+        other: "робота іншого облікового запису",
+        since: "вже {time}",
+      },
     },
     filter: {
       all: "Усі",

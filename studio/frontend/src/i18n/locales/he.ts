@@ -6568,6 +6568,14 @@ export const he = {
       model: "{model}: {busy} מתוך {slots} בעבודה, {waiting} ממתינים",
       agents: "סוכנים בעבודה: {count}",
       silent: "אין סימן כבר {time}",
+      gpuQueue: {
+        holds: "על ה-GPU: {jobs}",
+        waiting: "ממתינים ל-GPU: {jobs}",
+        chatOut: "{model} נפרק כדי לפנות מקום; הוא יחזור כשהתור יתרוקן",
+        unmeasured: "לא ניתן לקרוא כאן את זיכרון ה-GPU: משימות GPU רצות אחת אחרי השנייה",
+        other: "עבודה של חשבון אחר",
+        since: "כבר {time}",
+      },
     },
     filter: {
       all: "הכול",

@@ -6596,6 +6596,14 @@ export const th = {
       model: "{model}: ทำงาน {busy} จาก {slots} รออยู่ {waiting}",
       agents: "เอเจนต์ที่กำลังทำงาน: {count}",
       silent: "ไม่มีสัญญาณมา {time}",
+      gpuQueue: {
+        holds: "บน GPU: {jobs}",
+        waiting: "รอ GPU: {jobs}",
+        chatOut: "ยกเลิกการโหลด {model} เพื่อเพิ่มพื้นที่ จะกลับมาเมื่อคิวว่าง",
+        unmeasured: "อ่านหน่วยความจำ GPU ที่นี่ไม่ได้: งาน GPU ทำทีละงาน",
+        other: "งานของบัญชีอื่น",
+        since: "มา {time}",
+      },
     },
     filter: {
       all: "ทั้งหมด",

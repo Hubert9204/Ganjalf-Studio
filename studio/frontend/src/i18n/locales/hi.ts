@@ -6479,6 +6479,14 @@ export const hi = {
       model: "{model}: {slots} में से {busy} काम पर, {waiting} प्रतीक्षा में",
       agents: "काम कर रहे एजेंट: {count}",
       silent: "{time} से कोई संकेत नहीं",
+      gpuQueue: {
+        holds: "GPU पर: {jobs}",
+        waiting: "GPU की प्रतीक्षा में: {jobs}",
+        chatOut: "जगह बनाने के लिए {model} हटाया गया; कतार खाली होने पर वापस आएगा",
+        unmeasured: "यहाँ GPU मेमोरी पढ़ी नहीं जा सकती: GPU कार्य एक-एक करके चलते हैं",
+        other: "किसी दूसरे खाते का कार्य",
+        since: "{time} से",
+      },
     },
     filter: {
       all: "सभी",

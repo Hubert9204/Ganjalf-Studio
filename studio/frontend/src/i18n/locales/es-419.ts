@@ -6971,6 +6971,14 @@ export const es419 = {
       model: "{model}: {busy} de {slots} trabajando, {waiting} en espera",
       agents: "Agentes trabajando: {count}",
       silent: "sin señales desde hace {time}",
+      gpuQueue: {
+        holds: "En la GPU: {jobs}",
+        waiting: "Esperando la GPU: {jobs}",
+        chatOut: "Se descargó {model} para hacer espacio; vuelve cuando la cola esté vacía",
+        unmeasured: "Aquí no se puede leer la memoria de la GPU: los trabajos en la GPU corren de uno en uno",
+        other: "trabajo de otra cuenta",
+        since: "desde hace {time}",
+      },
     },
     filter: {
       all: "Todos",

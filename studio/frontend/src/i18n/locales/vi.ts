@@ -6875,6 +6875,14 @@ export const vi = {
       model: "{model}: {busy} trên {slots} đang làm việc, {waiting} đang chờ",
       agents: "Tác tử đang làm việc: {count}",
       silent: "không có dấu hiệu trong {time}",
+      gpuQueue: {
+        holds: "Trên GPU: {jobs}",
+        waiting: "Đang chờ GPU: {jobs}",
+        chatOut: "Đã gỡ {model} để giải phóng chỗ; sẽ quay lại khi hàng đợi trống",
+        unmeasured: "Không đọc được bộ nhớ GPU ở đây: các tác vụ GPU chạy lần lượt",
+        other: "công việc của tài khoản khác",
+        since: "trong {time}",
+      },
     },
     filter: {
       all: "Tất cả",

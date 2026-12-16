@@ -6468,6 +6468,14 @@ export const ar = {
       model: "{model}: يعمل {busy} من {slots}، وينتظر {waiting}",
       agents: "الوكلاء العاملون: {count}",
       silent: "لا إشارة منذ {time}",
+      gpuQueue: {
+        holds: "على وحدة GPU: {jobs}",
+        waiting: "بانتظار وحدة GPU: {jobs}",
+        chatOut: "تم إلغاء تحميل {model} لإفساح المجال؛ سيعود عندما تفرغ قائمة الانتظار",
+        unmeasured: "لا يمكن قراءة ذاكرة GPU هنا: تعمل مهام GPU واحدة تلو الأخرى",
+        other: "عمل حساب آخر",
+        since: "منذ {time}",
+      },
     },
     filter: {
       all: "الكل",

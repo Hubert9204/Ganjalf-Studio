@@ -6897,6 +6897,14 @@ export const cs = {
       model: "{model}: pracuje {busy} z {slots}, čeká {waiting}",
       agents: "Pracující agenti: {count}",
       silent: "bez známky činnosti {time}",
+      gpuQueue: {
+        holds: "Na GPU: {jobs}",
+        waiting: "Čeká na GPU: {jobs}",
+        chatOut: "{model} byl uvolněn, aby se udělalo místo; vrátí se, až bude fronta prázdná",
+        unmeasured: "Paměť GPU zde nelze přečíst: úlohy na GPU běží jedna po druhé",
+        other: "práce jiného účtu",
+        since: "po dobu {time}",
+      },
     },
     filter: {
       all: "Vše",

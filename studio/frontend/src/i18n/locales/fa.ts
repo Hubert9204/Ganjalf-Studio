@@ -6851,6 +6851,14 @@ export const fa = {
       model: "{model}: {busy} از {slots} مشغول، {waiting} در انتظار",
       agents: "عامل‌های مشغول: {count}",
       silent: "{time} بدون نشانه",
+      gpuQueue: {
+        holds: "روی GPU: {jobs}",
+        waiting: "در انتظار GPU: {jobs}",
+        chatOut: "{model} برای باز کردن جا تخلیه شد؛ وقتی صف خالی شود برمی‌گردد",
+        unmeasured: "حافظهٔ GPU اینجا خوانده نمی‌شود: کارهای GPU یکی‌یکی اجرا می‌شوند",
+        other: "کار یک حساب دیگر",
+        since: "از {time} پیش",
+      },
     },
     filter: {
       all: "همه",

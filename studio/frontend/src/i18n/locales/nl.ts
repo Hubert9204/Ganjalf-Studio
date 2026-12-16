@@ -6934,6 +6934,14 @@ export const nl = {
       model: "{model}: {busy} van {slots} aan het werk, {waiting} wachten",
       agents: "Agenten aan het werk: {count}",
       silent: "geen teken sinds {time}",
+      gpuQueue: {
+        holds: "Op de GPU: {jobs}",
+        waiting: "Wacht op de GPU: {jobs}",
+        chatOut: "{model} is ontladen om ruimte te maken; het komt terug als de wachtrij leeg is",
+        unmeasured: "Het GPU-geheugen kan hier niet worden gelezen: GPU-taken lopen één voor één",
+        other: "werk van een ander account",
+        since: "sinds {time}",
+      },
     },
     filter: {
       all: "Alle",
