@@ -16029,6 +16029,12 @@ def _execute_tool_unhooked(
             return _fit_result_to_room(
                 creative_apps.tool(arguments, _get_workdir(session_id)), name
             )
+    if name == "creative_generate":
+        from core.creative.generation import service as creative_generation
+        with _session_in_flight(session_id):
+            return _fit_result_to_room(
+                creative_generation.tool(arguments, _get_workdir(session_id), cancel_event), name
+            )
     if name in ("edit_media", "check_media"):
         from core.media.tools import run as run_media
         with _session_in_flight(session_id):

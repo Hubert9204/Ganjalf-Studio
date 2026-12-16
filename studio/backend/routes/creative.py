@@ -525,3 +525,199 @@ def stop_desktop(
         return FilmCraftDesktop(workdir, project_id).stop()
     except CapabilityError as exc:
         raise HTTPException(status_code = 409, detail = str(exc)) from None
+
+
+# --- generation (M5, core/creative/generation/) ------------------------------------------------------
+
+
+class GenerationSettingsRequest(BaseModel):
+    model_config = ConfigDict(extra = "forbid")
+
+    kinds: Optional[dict[str, Any]] = None
+    limits: Optional[dict[str, Any]] = None
+
+
+class GenerateRequest(BaseModel):
+    model_config = ConfigDict(extra = "forbid")
+
+    kind: str = Field(max_length = 16)
+    params: dict[str, Any]
+    local: bool = False
+    confirmation: Optional[str] = Field(default = None, max_length = 64)
+
+
+class EstimateRequest(BaseModel):
+    model_config = ConfigDict(extra = "forbid")
+
+    kind: str = Field(max_length = 16)
+    params: dict[str, Any]
+    local: bool = False
+
+
+class ConfirmationAnswer(BaseModel):
+    model_config = ConfigDict(extra = "forbid")
+
+    approve: bool
+
+
+def _check_providers(body: GenerationSettingsRequest) -> None:
+    """A remote setting names a connection the user already configured in Ganjalf."""
+    from storage import providers_db
+    for kind, values in (body.kinds or {}).items():
+        remote = values.get("remote") if isinstance(values, dict) else None
+        if isinstance(remote, dict) and remote.get("provider_id"):
+            if providers_db.get_provider(str(remote["provider_id"])) is None:
+                raise HTTPException(
+                    status_code = 422,
+                    detail = f"kinds.{kind}.remote: no connection {remote['provider_id']!r} is configured",
+                )
+
+
+def _save_generation_settings(scope: str, body: GenerationSettingsRequest) -> dict:
+    from core.creative.generation import settings as gen_settings
+    _check_providers(body)
+    try:
+        return gen_settings.save(scope, body.model_dump(exclude_none = True))
+    except gen_settings.SettingsError as exc:
+        raise HTTPException(status_code = 422, detail = str(exc)) from None
+
+
+@router.get("/generation/settings")
+def read_generation_settings(current_subject: str = Depends(get_current_subject)) -> dict:
+    _owner()
+    from core.creative.generation import settings as gen_settings
+    return {
+        "settings": gen_settings.account_settings(),
+        "stored": gen_settings.stored(gen_settings.GLOBAL),
+    }
+
+
+@router.put("/generation/settings")
+def change_generation_settings(
+    body: GenerationSettingsRequest,
+    current_subject: str = Depends(get_current_subject),
+    via_api_key: Annotated[bool, Depends(authenticated_via_api_key)] = False,
+) -> dict:
+    """The account's generation settings: mode and model per kind, the provider, the limits."""
+    _owner(via_api_key, change = True)
+    from core.creative.generation import settings as gen_settings
+
+    return {"settings": _save_generation_settings(gen_settings.GLOBAL, body)}
+
+
+@router.get("/projects/{project_id}/generation/settings")
+def read_project_generation_settings(
+    project_id: str, current_subject: str = Depends(get_current_subject)
+) -> dict:
+    _owner()
+    _registered(project_id)
+    from core.creative.generation import settings as gen_settings
+
+    return {
+        "settings": gen_settings.project_settings(project_id),
+        "stored": gen_settings.stored(project_id),
+    }
+
+
+@router.put("/projects/{project_id}/generation/settings")
+def change_project_generation_settings(
+    project_id: str,
+    body: GenerationSettingsRequest,
+    current_subject: str = Depends(get_current_subject),
+    via_api_key: Annotated[bool, Depends(authenticated_via_api_key)] = False,
+) -> dict:
+    """This project's own settings, over the account's; the month limit stays the account's."""
+    _owner(via_api_key, change = True)
+    _registered(project_id)
+    return {"settings": _save_generation_settings(project_id, body)}
+
+
+@router.post("/projects/{project_id}/generation/estimate")
+def estimate_generation(
+    project_id: str,
+    body: EstimateRequest,
+    current_subject: str = Depends(get_current_subject),
+) -> dict:
+    _owner()
+    _registered(project_id)
+    from core.creative.generation import service
+
+    try:
+        return service.estimate(project_id, body.kind, body.params, force_local = body.local)
+    except service.GenerationError as exc:
+        raise HTTPException(status_code = 422, detail = str(exc)) from None
+
+
+@router.post("/projects/{project_id}/generation/run")
+def run_generation(
+    project_id: str,
+    body: GenerateRequest,
+    current_subject: str = Depends(get_current_subject),
+    via_api_key: Annotated[bool, Depends(authenticated_via_api_key)] = False,
+) -> dict:
+    """Generate one image or voice line into the project, by the same rules as the agent's tool."""
+    _owner(via_api_key, change = True)
+    workdir = _registered(project_id)
+    from core.creative.generation import service
+
+    try:
+        return service.generate(
+            project_id,
+            workdir,
+            body.kind,
+            body.params,
+            confirmation = body.confirmation,
+            force_local = body.local,
+            by = "user",
+        )
+    except service.GenerationError as exc:
+        raise HTTPException(status_code = 422, detail = str(exc)) from None
+
+
+@router.get("/projects/{project_id}/generation/confirmations")
+def list_confirmations(
+    project_id: str,
+    state: Optional[str] = None,
+    current_subject: str = Depends(get_current_subject),
+) -> dict:
+    _owner()
+    _registered(project_id)
+    from storage import creative_db
+
+    return {"confirmations": creative_db.confirmations(project_id = project_id, state = state)}
+
+
+@router.post("/projects/{project_id}/generation/confirmations/{confirmation_id}")
+def answer_confirmation(
+    project_id: str,
+    confirmation_id: str,
+    body: ConfirmationAnswer,
+    current_subject: str = Depends(get_current_subject),
+    via_api_key: Annotated[bool, Depends(authenticated_via_api_key)] = False,
+) -> dict:
+    """The user approves or declines a cost over the limits. From the app only: never an API key."""
+    _owner(via_api_key, change = True)
+    _registered(project_id)
+    from core.creative.generation import service
+
+    try:
+        return {
+            "confirmation": service.decide_confirmation(project_id, confirmation_id, body.approve)
+        }
+    except service.GenerationError as exc:
+        raise HTTPException(status_code = 409, detail = str(exc)) from None
+
+
+@router.get("/generation/spending")
+def read_spending(current_subject: str = Depends(get_current_subject)) -> dict:
+    _owner()
+    from core.creative.generation import service, settings as gen_settings
+    from storage import creative_db
+
+    month = service.month_now()
+    return {
+        "month": month,
+        "spent_month_usd": creative_db.spent_usd(month = month),
+        "limits": gen_settings.account_settings()["limits"],
+        "recent": creative_db.generations(limit = 50),
+    }

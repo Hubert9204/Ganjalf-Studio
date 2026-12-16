@@ -5081,13 +5081,16 @@ def _media_tools(payload) -> list[dict]:
 
 
 def _creative_tools(payload) -> list[dict]:
-    """creative_app, in a Creative Studio project (core/creative/apps/service.py)."""
+    """creative_app and creative_generate, in a Creative Studio project (core/creative/)."""
     try:
         from core.creative.apps import service as creative_apps
+        from core.creative.generation import service as creative_generation
         from core.inference.tools import _get_workdir
 
         workdir = _get_workdir(getattr(payload, "session_id", None))
-        return [creative_apps.TOOL] if creative_apps.offered(workdir) else []
+        if not creative_apps.offered(workdir):
+            return []
+        return [creative_apps.TOOL, creative_generation.TOOL]
     except Exception as exc:  # noqa: BLE001 -- the chat still has its other tools
         logger.warning("Creative app tool unavailable: %s", exc)
         return []

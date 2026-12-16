@@ -135,14 +135,15 @@ def media_tools(agent: dict, task: str, workdir: str) -> list[dict]:
 
 
 def creative_tools(agent: dict, workdir: str) -> list[dict]:
-    """creative_app for agents that build, in a Creative Studio project."""
+    """creative_app and creative_generate for agents that build, in a Creative Studio project."""
     from core.creative.apps import service
+    from core.creative.generation import service as generation
 
     from .supervisor import is_read_only
 
     if is_read_only(agent) or agent.get("tools") or not service.offered(workdir):
         return []
-    return [service.TOOL]
+    return [service.TOOL, generation.TOOL]
 
 
 def refuse(name: str, arguments: dict, given: Iterable[str]) -> Optional[str]:

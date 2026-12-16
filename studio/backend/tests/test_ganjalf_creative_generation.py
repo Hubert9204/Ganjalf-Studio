@@ -1,0 +1,623 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Ganjalf Creative Studio M5: local and remote generation, estimates and spending limits.
+
+The runners that load a model or reach a provider are replaced by stand-ins here: these tests check
+the rules (where a generation runs, what it may cost, who may approve a cost, what is recorded), the
+GPU queue they go through and the project files they write. The real runners are tried on a real
+machine (docs/creative-studio/M5_RAPPORTO.md).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import io
+import json
+import os
+import sys
+import threading
+import time
+import wave
+from pathlib import Path
+
+import pytest
+
+_BACKEND_ROOT = Path(__file__).resolve().parents[1]
+if str(_BACKEND_ROOT) not in sys.path:
+    sys.path.insert(0, str(_BACKEND_ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from fastapi import FastAPI  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
+
+from auth.authentication import authenticated_via_api_key, get_current_subject  # noqa: E402
+from core.creative import layout, protect  # noqa: E402
+from core.creative.generation import decide as rules  # noqa: E402
+from core.creative.generation import runners, service  # noqa: E402
+from core.creative.generation import settings as gen_settings  # noqa: E402
+from core.inference import gpu_coordinator as gc  # noqa: E402
+from gpu_stand_ins import Card, Models  # noqa: E402
+from routes import creative as creative_routes  # noqa: E402
+from storage import creative_db, studio_db  # noqa: E402
+
+PROJECT = "creative-gen-p1"
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+
+
+def _wav(seconds: float, rate: int = 8000) -> bytes:
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as handle:
+        handle.setnchannels(1)
+        handle.setsampwidth(2)
+        handle.setframerate(rate)
+        handle.writeframes(b"\x00\x00" * int(rate * seconds))
+    return buffer.getvalue()
+
+
+def _clear_db() -> None:
+    with studio_db.get_connection() as conn:
+        for table in (
+            "creative_generation_settings",
+            "creative_generations",
+            "creative_cost_confirmations",
+        ):
+            conn.execute(f"DELETE FROM {table}")
+        conn.commit()
+
+
+@pytest.fixture
+def project(tmp_path):
+    root = tmp_path / "spot"
+    root.mkdir()
+    with studio_db.get_connection() as conn:
+        conn.execute(
+            "INSERT OR IGNORE INTO chat_projects (id, name, created_at, updated_at) VALUES (?, ?, 1, 1)",
+            (PROJECT, PROJECT),
+        )
+        conn.commit()
+    layout.init(str(root), "Spot")
+    creative_db.register(PROJECT, os.path.realpath(root))
+    protect.forget_cache()
+    _clear_db()
+    yield os.path.realpath(root)
+    _clear_db()
+    with studio_db.get_connection() as conn:
+        conn.execute("DELETE FROM creative_snapshots WHERE project_id = ?", (PROJECT,))
+        conn.execute("DELETE FROM creative_projects WHERE project_id = ?", (PROJECT,))
+        conn.commit()
+    protect.forget_cache()
+
+
+@pytest.fixture
+def machine(monkeypatch):
+    """The server loop, the GPU queue on an 8 GB card, and stand-in runners that log their calls."""
+    from core.inference import chat_media_swap, media_chat_tools
+
+    loop = asyncio.new_event_loop()
+    thread = threading.Thread(target = loop.run_forever, daemon = True)
+    thread.start()
+    before = media_chat_tools._server_loop
+    media_chat_tools.remember_server_loop(loop)
+    card = Card()
+    coordinator = gc.Coordinator(meter = card, residents = Models(card))
+    gc.reset_for_tests(coordinator)
+    monkeypatch.setattr(chat_media_swap, "_media_busy", lambda: False)
+    calls: list = []
+    state = {"offline": False, "remote_seconds": 3.0}
+
+    async def local_image(params, model, ctx):
+        calls.append(("local", "image", model, gc.holding() is not None, time.monotonic()))
+        path = os.path.join(ctx.scratch, "out.png")
+        Path(path).write_bytes(PNG)
+        return runners.Output(
+            path, "png", {"width": 1024, "height": 1024, "seed": 7}, {"images": 1}
+        )
+
+    async def local_voice(params, model, ctx):
+        calls.append(("local", "voice", model, gc.holding() is not None, time.monotonic()))
+        path = os.path.join(ctx.scratch, "out.wav")
+        Path(path).write_bytes(_wav(2.0))
+        return runners.Output(
+            path, "wav", {"seconds": 2.0}, {"seconds": 2.0, "chars": len(params["text"])}
+        )
+
+    async def remote_image(params, provider, model, ctx):
+        calls.append(
+            ("remote", "image", f"{provider}/{model}", gc.holding() is not None, time.monotonic())
+        )
+        if state["offline"]:
+            raise runners.Unreachable("Could not reach the image endpoint.")
+        path = os.path.join(ctx.scratch, "out.png")
+        Path(path).write_bytes(PNG)
+        return runners.Output(path, "png", {"width": 1024, "height": 1024}, {"images": 1})
+
+    async def remote_voice(params, provider, model, ctx):
+        calls.append(
+            ("remote", "voice", f"{provider}/{model}", gc.holding() is not None, time.monotonic())
+        )
+        if state["offline"]:
+            raise runners.Unreachable("Could not reach the speech endpoint.")
+        seconds = state["remote_seconds"]
+        path = os.path.join(ctx.scratch, "out.wav")
+        Path(path).write_bytes(_wav(seconds))
+        return runners.Output(
+            path, "wav", {"seconds": seconds}, {"seconds": seconds, "chars": len(params["text"])}
+        )
+
+    monkeypatch.setitem(runners.LOCAL, "image", local_image)
+    monkeypatch.setitem(runners.LOCAL, "voice", local_voice)
+    monkeypatch.setitem(runners.REMOTE, "image", remote_image)
+    monkeypatch.setitem(runners.REMOTE, "voice", remote_voice)
+    yield {"calls": calls, "state": state, "coordinator": coordinator, "card": card}
+    gc.reset_for_tests(None)
+    media_chat_tools.remember_server_loop(before)
+    loop.call_soon_threadsafe(loop.stop)
+    thread.join(5)
+
+
+REMOTE_IMAGE = {
+    "provider_id": "prov-1",
+    "model": "img-model",
+    "price": {"usd": 0.04, "per": "image"},
+}
+
+
+def _settings(**kinds):
+    gen_settings.save(gen_settings.GLOBAL, {"kinds": kinds})
+
+
+def _hold_gpu(coordinator, seconds: float):
+    """Another job holds the GPU for a while: a render a user asked for first, say."""
+    r = coordinator.begin(gc.RENDER, "render the user asked for", need_mib = 1000)
+
+    def later():
+        time.sleep(seconds)
+        coordinator.end(r)
+
+    threading.Thread(target = later, daemon = True).start()
+    return r
+
+
+# --- settings ---------------------------------------------------------------------------------------
+
+
+def test_the_defaults_are_local_only_and_zero_limits(project):
+    conf = gen_settings.project_settings(PROJECT)
+    assert all(conf["kinds"][k]["mode"] == "local_only" for k in gen_settings.KINDS)
+    assert conf["limits"] == {"project_usd": 0.0, "month_usd": 0.0}
+    assert all(conf["kinds"][k]["remote"] is None for k in gen_settings.KINDS)
+
+
+def test_settings_are_checked_and_layered(project):
+    with pytest.raises(gen_settings.SettingsError):
+        gen_settings.save(gen_settings.GLOBAL, {"kinds": {"image": {"mode": "cheapest"}}})
+    with pytest.raises(gen_settings.SettingsError):
+        gen_settings.save(gen_settings.GLOBAL, {"limits": {"project_usd": -1}})
+    with pytest.raises(gen_settings.SettingsError):
+        gen_settings.save(
+            gen_settings.GLOBAL, {"kinds": {"image": {"remote": {"provider_id": "p"}}}}
+        )
+    with pytest.raises(gen_settings.SettingsError):
+        gen_settings.save(
+            gen_settings.GLOBAL,
+            {"kinds": {"image": {"remote": {**REMOTE_IMAGE, "price": {"usd": 1, "per": "token"}}}}},
+        )
+    # The month limit is the account's: a project cannot raise it for itself.
+    with pytest.raises(gen_settings.SettingsError):
+        gen_settings.save(PROJECT, {"limits": {"month_usd": 100}})
+    gen_settings.save(
+        gen_settings.GLOBAL,
+        {
+            "kinds": {"image": {"local_model": "unsloth/FLUX.2-klein-4B"}},
+            "limits": {"month_usd": 5},
+        },
+    )
+    gen_settings.save(
+        PROJECT, {"kinds": {"image": {"mode": "local_then_remote"}}, "limits": {"project_usd": 1}}
+    )
+    conf = gen_settings.project_settings(PROJECT)
+    assert conf["kinds"]["image"] == {
+        "mode": "local_then_remote",
+        "local_model": "unsloth/FLUX.2-klein-4B",
+        "remote": None,
+    }
+    assert conf["limits"] == {"project_usd": 1.0, "month_usd": 5.0}
+    assert gen_settings.account_settings()["kinds"]["image"]["mode"] == "local_only"
+
+
+# --- the rules ----------------------------------------------------------------------------------------
+
+LIMITS = {"project_usd": 1.0, "month_usd": 1.0}
+
+
+def _decide(
+    mode,
+    *,
+    busy,
+    remote = REMOTE_IMAGE,
+    model = "flux",
+    limits = LIMITS,
+    spent = 0.0,
+    force_local = False,
+):
+    return rules.decide(
+        kind = "image",
+        kind_settings = {"mode": mode, "local_model": model, "remote": remote},
+        limits = limits,
+        gpu_busy = busy,
+        spent_project = spent,
+        spent_month = spent,
+        units = {"images": 1},
+        force_local = force_local,
+    )
+
+
+def test_local_only_never_goes_remote():
+    for busy in (False, True):
+        assert _decide("local_only", busy = busy).route == "local"
+    assert _decide("local_only", busy = True, model = None).route == "refuse"
+
+
+def test_local_then_remote_goes_remote_only_with_the_gpu_taken_and_under_the_limit():
+    assert _decide("local_then_remote", busy = False).route == "local"
+    going = _decide("local_then_remote", busy = True)
+    assert going.route == "remote" and going.fallback_local and going.estimate.usd == 0.04
+    over = _decide("local_then_remote", busy = True, spent = 0.97)
+    assert over.route == "confirm" and "over its limit" in over.reason
+    assert (
+        _decide("local_then_remote", busy = True, limits = {"project_usd": 0, "month_usd": 0}).route
+        == "confirm"
+    )
+    # No provider set: it waits for the GPU.
+    assert _decide("local_then_remote", busy = True, remote = None).route == "local"
+    # No local model: the provider, by the same limits.
+    assert _decide("local_then_remote", busy = False, model = None).route == "remote"
+
+
+def test_a_cost_ganjalf_cannot_work_out_always_asks():
+    remote = {**REMOTE_IMAGE, "price": None}
+    decision = _decide(
+        "remote_first", busy = False, remote = remote, limits = {"project_usd": 1000, "month_usd": 1000}
+    )
+    assert decision.route == "confirm" and "not known" in decision.reason
+
+
+def test_remote_first_and_forcing_local():
+    assert _decide("remote_first", busy = False).route == "remote"
+    assert _decide("remote_first", busy = False, spent = 1.0).route == "confirm"
+    assert _decide("remote_first", busy = False, force_local = True).route == "local"
+    assert _decide("remote_first", busy = False, remote = None).route == "local"
+
+
+def test_voice_estimates_by_the_unit_the_provider_bills():
+    units = rules.units_for("voice", {"text": "x" * 300})
+    assert units == {"chars": 300, "seconds": 20.0}
+    per_second = rules.remote_cost({"price": {"usd": 0.01, "per": "second"}}, units)
+    assert per_second.usd == pytest.approx(0.2) and "estimated" in per_second.basis
+    per_chars = rules.remote_cost({"price": {"usd": 0.015, "per": "1k_chars"}}, units)
+    assert per_chars.usd == pytest.approx(0.0045)
+    assert rules.remote_cost({"price": {"usd": 0.04, "per": "image"}}, units).usd is None
+
+
+def test_local_estimates_come_from_earlier_runs():
+    assert rules.local_estimate([])["seconds"] is None
+    view = rules.local_estimate(
+        [{"seconds": 10, "peak_mib": 5000}, {"seconds": 30, "peak_mib": 6000}, {"seconds": 12}]
+    )
+    assert view["seconds"] == 12 and view["peak_mib"] == 6000 and view["runs"] == 3
+
+
+# --- generating ---------------------------------------------------------------------------------------
+
+
+def test_a_local_image_is_generated_into_the_project_and_recorded(project, machine):
+    _settings(image = {"local_model": "unsloth/FLUX.2-klein-4B"})
+    result = service.generate(
+        PROJECT, project, "image", {"prompt": "a lighthouse at dusk", "width": 1024}, by = "agent"
+    )
+    assert result["status"] == "done"
+    asset = result["asset"]
+    assert asset["path"].startswith("assets/generated/images/") and asset["origin"] == "generated"
+    assert Path(project, asset["path"]).read_bytes() == PNG
+    gen = asset["generation"]
+    assert (
+        gen["route"] == "local" and gen["model"] == "unsloth/FLUX.2-klein-4B" and gen["usd"] == 0.0
+    )
+    assert (
+        gen["params"] == {"prompt": "a lighthouse at dusk", "width": 1024} and gen["by"] == "agent"
+    )
+    doc, _, _ = layout.read(project)
+    assert [a["id"] for a in doc["assets"]] == [asset["id"]]
+    assert doc["assets"][0]["generation"]["ledger"] == gen["ledger"]
+    # It ran inside its own GPU reservation, which is over now.
+    assert machine["calls"][0][:4] == ("local", "image", "unsloth/FLUX.2-klein-4B", True)
+    recent = machine["coordinator"].status()["recent"][0]
+    assert (
+        recent["kind"] == gc.GENERATION
+        and recent["project"] == PROJECT
+        and recent["state"] == "done"
+    )
+    ledger = creative_db.generations(project_id = PROJECT)
+    assert ledger[0]["route"] == "local" and ledger[0]["asset_path"] == asset["path"]
+    # The next estimate knows how long it took.
+    assert service.estimate(PROJECT, "image", {"prompt": "x"})["local"]["runs"] == 1
+
+
+def test_local_only_waits_for_the_gpu_and_never_goes_remote(project, machine):
+    _settings(image = {"mode": "local_only", "local_model": "flux", "remote": REMOTE_IMAGE})
+    gen_settings.save(gen_settings.GLOBAL, {"limits": {"project_usd": 10, "month_usd": 10}})
+    held = _hold_gpu(machine["coordinator"], 1.5)
+    result = service.generate(PROJECT, project, "image", {"prompt": "x"})
+    assert result["status"] == "done" and result["asset"]["generation"]["route"] == "local"
+    assert [c[0] for c in machine["calls"]] == ["local"]
+    assert machine["calls"][0][4] >= 0  # ran
+    assert held.ended_at is not None and result["asset"]["generation"]["waited_seconds"] >= 1.0
+
+
+def test_with_the_gpu_taken_it_goes_remote_under_the_limit_and_records_the_cost(project, machine):
+    _settings(image = {"mode": "local_then_remote", "local_model": "flux", "remote": REMOTE_IMAGE})
+    gen_settings.save(gen_settings.GLOBAL, {"limits": {"project_usd": 1, "month_usd": 1}})
+    _hold_gpu(machine["coordinator"], 2.0)
+    result = service.generate(PROJECT, project, "image", {"prompt": "x"})
+    gen = result["asset"]["generation"]
+    assert gen["route"] == "remote" and gen["provider"] == "prov-1" and gen["model"] == "img-model"
+    assert gen["usd"] == pytest.approx(0.04) and gen["usd_source"] == "configured_price"
+    # A remote generation does not take the GPU.
+    assert machine["calls"] == [machine["calls"][0]] and machine["calls"][0][:4] == (
+        "remote",
+        "image",
+        "prov-1/img-model",
+        False,
+    )
+    assert creative_db.spent_usd(project_id = PROJECT) == pytest.approx(0.04)
+    assert creative_db.spent_usd(month = service.month_now()) == pytest.approx(0.04)
+
+
+def test_over_the_limit_it_asks_and_only_the_user_approves(project, machine):
+    _settings(image = {"mode": "local_then_remote", "local_model": "flux", "remote": REMOTE_IMAGE})
+    held = _hold_gpu(machine["coordinator"], 30)
+    try:
+        asked = service.generate(PROJECT, project, "image", {"prompt": "x"})
+    finally:
+        machine["coordinator"].end(held)
+    assert asked["status"] == "needs_confirmation" and asked["estimate"]["usd"] == pytest.approx(
+        0.04
+    )
+    assert asked["local_alternative"] and machine["calls"] == []
+    cid = asked["confirmation"]
+    # Not approved yet: nothing runs.
+    with pytest.raises(service.GenerationError, match = "not approved"):
+        service.generate(PROJECT, project, "image", {"prompt": "x"}, confirmation = cid)
+    service.decide_confirmation(PROJECT, cid, True)
+    # The approval is for exactly this request.
+    with pytest.raises(service.GenerationError, match = "different request"):
+        service.generate(PROJECT, project, "image", {"prompt": "y"}, confirmation = cid)
+    done = service.generate(PROJECT, project, "image", {"prompt": "x"}, confirmation = cid)
+    gen = done["asset"]["generation"]
+    assert (
+        gen["route"] == "remote"
+        and gen["confirmation"] == cid
+        and gen["usd"] == pytest.approx(0.04)
+    )
+    with pytest.raises(service.GenerationError, match = "used"):
+        service.generate(PROJECT, project, "image", {"prompt": "x"}, confirmation = cid)
+    # The approved spend is counted: the next one asks again.
+    assert creative_db.spent_usd(project_id = PROJECT) == pytest.approx(0.04)
+
+
+def test_a_declined_cost_is_never_spent(project, machine):
+    _settings(image = {"mode": "remote_first", "remote": REMOTE_IMAGE})
+    asked = service.generate(PROJECT, project, "image", {"prompt": "x"})
+    service.decide_confirmation(PROJECT, asked["confirmation"], False)
+    with pytest.raises(service.GenerationError, match = "declined"):
+        service.generate(
+            PROJECT, project, "image", {"prompt": "x"}, confirmation = asked["confirmation"]
+        )
+    assert machine["calls"] == []
+
+
+def test_with_the_network_off_the_project_goes_on_locally(project, machine):
+    _settings(image = {"mode": "remote_first", "local_model": "flux", "remote": REMOTE_IMAGE})
+    gen_settings.save(gen_settings.GLOBAL, {"limits": {"project_usd": 1, "month_usd": 1}})
+    machine["state"]["offline"] = True
+    result = service.generate(PROJECT, project, "image", {"prompt": "x"})
+    assert result["status"] == "done" and result["asset"]["generation"]["route"] == "local"
+    assert [c[0] for c in machine["calls"]] == ["remote", "local"]
+    assert "could not be reached" in result["notes"][0]
+    assert creative_db.spent_usd(project_id = PROJECT) == 0
+    # Without a local model there is nothing to fall back on: it says so, and costs nothing.
+    _settings(image = {"local_model": None})
+    failed = service.generate(PROJECT, project, "image", {"prompt": "x"})
+    assert failed["status"] == "failed" and "could not be reached" in failed["reason"]
+
+
+def test_the_recorded_cost_is_the_providers_price_for_what_it_made(project, machine):
+    remote = {"provider_id": "prov-1", "model": "tts", "price": {"usd": 0.01, "per": "second"}}
+    _settings(voice = {"mode": "remote_first", "remote": remote})
+    gen_settings.save(gen_settings.GLOBAL, {"limits": {"project_usd": 1, "month_usd": 1}})
+    machine["state"]["remote_seconds"] = 4.5
+    result = service.generate(
+        PROJECT, project, "voice", {"text": "Benvenuti a bordo", "voice": "alloy"}
+    )
+    gen = result["asset"]["generation"]
+    assert gen["route"] == "remote" and gen["usd"] == pytest.approx(0.045)
+    assert "4.5 s" in gen["usd_basis"] and "estimated" not in gen["usd_basis"]
+    assert (
+        result["asset"]["path"].startswith("assets/generated/voice/")
+        and result["asset"]["kind"] == "audio"
+    )
+    assert creative_db.generations(project_id = PROJECT)[0]["usd"] == pytest.approx(0.045)
+
+
+def test_a_local_voice_line_runs_in_the_gpu_queue(project, machine):
+    _settings(voice = {"local_model": "Chatterbox-GGUF"})
+    result = service.generate(PROJECT, project, "voice", {"text": "Ciao", "language": "it"})
+    assert result["status"] == "done" and result["asset"]["generation"]["output"] == {
+        "seconds": 2.0
+    }
+    assert machine["calls"][0][:4] == ("local", "voice", "Chatterbox-GGUF", True)
+
+
+def test_bad_requests_are_refused_before_anything_runs(project, machine):
+    for kind, params in (
+        ("video", {"prompt": "x"}),
+        ("image", {}),
+        ("image", {"prompt": "x", "width": 100}),
+        ("image", {"prompt": "x", "steps": 4}),
+        ("voice", {"text": ""}),
+    ):
+        with pytest.raises(service.GenerationError):
+            service.generate(PROJECT, project, kind, params)
+    assert service.generate(PROJECT, project, "image", {"prompt": "x"})["status"] == "refused"
+    assert machine["calls"] == []
+
+
+# --- the agent's tool --------------------------------------------------------------------------------
+
+
+def test_the_tool_tells_the_agent_to_ask_the_user(project, machine):
+    _settings(image = {"mode": "remote_first", "remote": REMOTE_IMAGE})
+    text = service.tool({"kind": "image", "params": {"prompt": "x"}}, project)
+    assert (
+        text.startswith("Not generated: the user must approve") and "approve it in the app" in text
+    )
+    # The tool has no way to approve: only confirmation ids the user approved run.
+    assert "approve" not in service.TOOL["function"]["parameters"]["properties"]
+    pending = creative_db.confirmations(project_id = PROJECT, state = "pending")
+    assert len(pending) == 1 and machine["calls"] == []
+    done = service.tool({"kind": "image", "params": {"prompt": "x"}, "local": True}, project)
+    assert done.startswith("Error: not generated: no local model")
+    estimate = json.loads(
+        service.tool(
+            {"kind": "image", "params": {"prompt": "x"}, "estimate_only": True}, project
+        ).split("\n", 1)[0]
+    )
+    assert estimate["status"] == "estimate" and estimate["route"] == "confirm"
+
+
+def test_the_tool_is_offered_in_creative_projects_only(project, tmp_path):
+    from core.plugins import agent_toolset
+
+    names = [
+        t["function"]["name"] for t in agent_toolset.creative_tools({"id": "builder"}, project)
+    ]
+    assert "creative_generate" in names
+    assert agent_toolset.creative_tools({"id": "builder"}, str(tmp_path)) == []
+    assert service.tool({"kind": "image", "params": {"prompt": "x"}}, str(tmp_path)).startswith(
+        "Error:"
+    )
+
+
+def test_creative_generate_asks_in_ask_and_auto_modes():
+    from state.tool_policy import needs_tool_confirmation
+    for mode in ("ask", "auto"):
+        assert needs_tool_confirmation(
+            confirm_tool_calls = True,
+            bypass_permissions = False,
+            permission_mode = mode,
+            name = "creative_generate",
+            arguments = {"kind": "image", "params": {"prompt": "x"}},
+        )
+
+
+# --- over HTTP ----------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def http(project, monkeypatch):
+    monkeypatch.setattr(creative_routes, "_workdir", lambda project_id: project)
+    app = FastAPI()
+    app.include_router(creative_routes.router, prefix = "/api/creative")
+    app.dependency_overrides[get_current_subject] = lambda: "unsloth"
+    app.dependency_overrides[authenticated_via_api_key] = lambda: False
+    yield TestClient(app), app
+
+
+def test_settings_and_approvals_come_from_the_app_only(http, machine, monkeypatch):
+    client, app = http
+    from storage import providers_db
+
+    monkeypatch.setattr(
+        providers_db, "get_provider", lambda pid: {"id": pid} if pid == "prov-1" else None
+    )
+    base = f"/api/creative/projects/{PROJECT}/generation"
+    read = client.get(f"{base}/settings").json()
+    assert read["settings"]["limits"] == {"project_usd": 0.0, "month_usd": 0.0}
+    missing = client.put(
+        f"{base}/settings",
+        json = {"kinds": {"image": {"remote": {"provider_id": "nope", "model": "m"}}}},
+    )
+    assert missing.status_code == 422
+    ok = client.put(
+        f"{base}/settings",
+        json = {"kinds": {"image": {"mode": "remote_first", "remote": REMOTE_IMAGE}}},
+    )
+    assert (
+        ok.status_code == 200 and ok.json()["settings"]["kinds"]["image"]["mode"] == "remote_first"
+    )
+    asked = client.post(f"{base}/run", json = {"kind": "image", "params": {"prompt": "x"}}).json()
+    assert asked["status"] == "needs_confirmation"
+    cid = asked["confirmation"]
+    listed = client.get(f"{base}/confirmations?state=pending").json()["confirmations"]
+    assert [c["id"] for c in listed] == [cid]
+    # An API key can neither approve a cost nor change the settings or the limits.
+    app.dependency_overrides[authenticated_via_api_key] = lambda: True
+    assert client.post(f"{base}/confirmations/{cid}", json = {"approve": True}).status_code == 403
+    assert client.put(f"{base}/settings", json = {"limits": {"project_usd": 100}}).status_code == 403
+    assert (
+        client.put(
+            "/api/creative/generation/settings", json = {"limits": {"month_usd": 100}}
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(f"{base}/run", json = {"kind": "image", "params": {"prompt": "x"}}).status_code
+        == 403
+    )
+    app.dependency_overrides[authenticated_via_api_key] = lambda: False
+    assert creative_db.confirmations(project_id = PROJECT)[0]["state"] == "pending"
+    approved = client.post(f"{base}/confirmations/{cid}", json = {"approve": True})
+    assert approved.status_code == 200 and approved.json()["confirmation"]["state"] == "approved"
+    assert client.post(f"{base}/confirmations/{cid}", json = {"approve": False}).status_code == 409
+    done = client.post(
+        f"{base}/run", json = {"kind": "image", "params": {"prompt": "x"}, "confirmation": cid}
+    ).json()
+    assert done["status"] == "done" and done["asset"]["generation"]["usd"] == pytest.approx(0.04)
+    spending = client.get("/api/creative/generation/spending").json()
+    assert (
+        spending["spent_month_usd"] == pytest.approx(0.04)
+        and spending["recent"][0]["route"] == "remote"
+    )
+    assert client.put(f"{base}/settings", json = {"limits": {"month_usd": 5}}).status_code == 422
+
+
+# --- the real runners' own helpers ------------------------------------------------------------------
+
+
+def test_an_unreachable_provider_is_told_apart_from_a_refusal():
+    import httpx
+    from fastapi import HTTPException
+
+    try:
+        try:
+            raise httpx.ConnectError("no route to host")
+        except httpx.HTTPError as exc:
+            raise HTTPException(
+                status_code = 502, detail = "Could not reach the image endpoint."
+            ) from exc
+    except HTTPException as wrapped:
+        assert runners._network_failure(wrapped)
+    request = httpx.Request("POST", "https://example.invalid")
+    try:
+        try:
+            raise httpx.HTTPStatusError(
+                "bad", request = request, response = httpx.Response(400, request = request)
+            )
+        except httpx.HTTPStatusError as exc:
+            raise HTTPException(status_code = 502, detail = "endpoint returned HTTP 400") from exc
+    except HTTPException as wrapped:
+        assert not runners._network_failure(wrapped)
+
+
+def test_audio_length_is_read_from_the_wav():
+    assert runners._wav_seconds(_wav(1.25)) == pytest.approx(1.25)
+    assert runners._wav_seconds(b"not a wav") is None

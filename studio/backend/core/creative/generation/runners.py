@@ -1,0 +1,337 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Ganjalf Creative Studio M5: what actually generates an image or a voice line, locally or through a
+provider already configured in Ganjalf.
+
+Each runner is a coroutine run on the server loop, and returns an ``Output``: a file in a scratch
+folder, which the service moves into the project. They reuse Ganjalf's own paths, so nothing here
+loads a model or reaches a provider in a way Ganjalf did not already:
+
+- local image: the image model chosen for the project is loaded through the same load route the image
+  auto-switch uses (it saves the chat's KV and unloads the chat through the arbiter), the image is
+  rendered by the same core as the Images page, and the model this runner loaded is unloaded after;
+- local voice: the TTS model loads in the chat slot through /audio/speech with this request allowed to
+  switch; the chat model loaded before is snapshotted with its KV first and loaded back after;
+- remote image and voice: /images/generate and /audio/speech with ``provider_id``, the paths the
+  Images and Audio pages use for a saved connection.
+
+The local runners run inside a GPU reservation the service takes (core/inference/gpu_coordinator.py),
+so the queue orders them with renders, exports and other generations.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import io
+import logging
+import os
+import shutil
+import tempfile
+import threading
+import wave
+from dataclasses import dataclass, field
+from typing import Any, Awaitable, Callable, Optional
+
+logger = logging.getLogger(__name__)
+
+
+class RunnerError(RuntimeError):
+    """The generation failed; the message is for the user."""
+
+
+class Unreachable(RunnerError):
+    """The provider could not be reached (no network, DNS, a timeout, a 5xx from the gateway)."""
+
+
+@dataclass
+class Output:
+    path: str
+    ext: str
+    meta: dict = field(default_factory = dict)
+    # Units the provider is paid by: images, seconds of audio, characters of text.
+    units: dict = field(default_factory = dict)
+
+
+@dataclass
+class Context:
+    subject: str
+    scratch: str
+    cancel: threading.Event = field(default_factory = threading.Event)
+    on_stop: list = field(default_factory = list)
+    # What the user should know about a generation that still succeeded.
+    notes: list = field(default_factory = list)
+
+    def stopped(self) -> bool:
+        return self.cancel.is_set()
+
+
+def _http_text(exc: Exception) -> str:
+    detail = getattr(exc, "detail", None)
+    if isinstance(detail, dict):
+        error = detail.get("error")
+        detail = detail.get("message") or (
+            error.get("message") if isinstance(error, dict) else error
+        )
+    return str(detail or exc)
+
+
+def _network_failure(exc: Optional[BaseException]) -> bool:
+    """A provider we could not reach (no network, DNS, a refused connection, a timeout), as opposed to
+    one that answered with an error. Ganjalf's routes answer both with a 502, so the cause decides."""
+    import socket
+
+    try:
+        import httpx
+        unreachable: tuple = (httpx.TransportError, httpx.TimeoutException)
+    except ImportError:  # pragma: no cover
+        unreachable = ()
+    seen = 0
+    while exc is not None and seen < 8:
+        if unreachable and isinstance(exc, unreachable):
+            return True
+        if isinstance(exc, (ConnectionError, TimeoutError, socket.gaierror)):
+            return True
+        exc, seen = exc.__cause__ or exc.__context__, seen + 1
+    return False
+
+
+def _wav_seconds(data: bytes) -> Optional[float]:
+    try:
+        with wave.open(io.BytesIO(data), "rb") as handle:
+            frames, rate = handle.getnframes(), handle.getframerate()
+        return round(frames / float(rate), 3) if rate else None
+    except (wave.Error, EOFError):
+        return None
+
+
+def _write(ctx: Context, data: bytes, ext: str) -> str:
+    fd, path = tempfile.mkstemp(dir = ctx.scratch, suffix = "." + ext)
+    with os.fdopen(fd, "wb") as handle:
+        handle.write(data)
+    return path
+
+
+def _copy_gallery_image(ctx: Context, image) -> str:
+    from core.inference import image_gallery
+
+    source = image_gallery.image_path(image.id)
+    if source is None:
+        raise RunnerError("the generated image is missing from the gallery")
+    fd, path = tempfile.mkstemp(dir = ctx.scratch, suffix = ".png")
+    os.close(fd)
+    shutil.copyfile(source, path)
+    return path
+
+
+# --- images ----------------------------------------------------------------------------------------
+
+
+async def local_image(params: dict, model: str, ctx: Context) -> Output:
+    from fastapi import HTTPException
+
+    from core.inference.chat_media_swap import StudioImage, SwapStopped, SwapUnavailable
+    from core.inference.generate_image_tool import _build_request, _generate, offers_txt2img
+    from core.inference.generation_ticket import GenerationTicket
+    from core.inference.gpu_arbiter import DIFFUSION
+    from core.inference.media_chat_tools import media_chat_status
+    from core.inference.media_model_index import resident_is_pick
+    from core.inference.media_switch_backends import backend_for
+
+    ticket = GenerationTicket()
+    ctx.on_stop.append(ticket.stop)
+    image = StudioImage(ctx.subject, render = None)  # type: ignore[arg-type]
+    try:
+        await image.prepare(model)
+    except SwapUnavailable as exc:
+        raise RunnerError(str(exc).removeprefix("Error: ")) from None
+    pick = image._prepared[1]  # noqa: SLF001
+    status = await asyncio.to_thread(backend_for(DIFFUSION).status) or {}
+    loaded_here = False
+    if not (status.get("loaded") and resident_is_pick(status, model, pick)):
+        try:
+            await image.load(model, ctx.stopped)
+        except SwapStopped:
+            raise RunnerError("stopped") from None
+        except HTTPException as exc:
+            raise RunnerError(f"the image model did not load: {_http_text(exc)}") from None
+        loaded_here = True
+    try:
+        status = await asyncio.to_thread(media_chat_status, "text-to-image")
+        if status is None:
+            raise RunnerError("the image model is not loaded")
+        if not offers_txt2img(status):
+            raise RunnerError(f"{model} only edits images")
+        try:
+            request = _build_request(params, params["prompt"], status)
+        except (TypeError, ValueError) as exc:
+            raise RunnerError(f"invalid image parameters: {exc}") from None
+        if ctx.stopped():
+            raise RunnerError("stopped")
+        try:
+            response = await _generate(request, ticket)
+        except HTTPException as exc:
+            raise RunnerError(_http_text(exc)) from None
+        if not response.images:
+            raise RunnerError("the image model returned no image")
+        picture = response.images[0]
+        path = await asyncio.to_thread(_copy_gallery_image, ctx, picture)
+        return Output(
+            path = path,
+            ext = "png",
+            meta = {"width": picture.width, "height": picture.height, "seed": picture.seed},
+            units = {"images": 1},
+        )
+    finally:
+        if loaded_here:
+            try:
+                await image.unload()
+            except Exception as exc:  # noqa: BLE001 - the next load evicts it anyway
+                logger.warning("creative generation: image model unload failed: %s", exc)
+
+
+async def remote_image(params: dict, provider_id: str, model: str, ctx: Context) -> Output:
+    from fastapi import HTTPException
+
+    from core.inference.chat_media_swap import _in_process_request
+    from models.inference import DiffusionGenerateRequest
+    from routes.inference_parts.media import _external_image_generation
+
+    fields: dict[str, Any] = {
+        "prompt": params["prompt"],
+        "provider_id": provider_id,
+        "model": model,
+    }
+    for name in ("width", "height"):
+        if params.get(name) is not None:
+            fields[name] = int(params[name])
+    try:
+        body = DiffusionGenerateRequest(**fields)
+    except (TypeError, ValueError) as exc:
+        raise RunnerError(f"invalid image parameters: {exc}") from None
+    try:
+        response = await _external_image_generation(body, _in_process_request())
+    except HTTPException as exc:
+        if _network_failure(exc):
+            raise Unreachable(_http_text(exc)) from None
+        raise RunnerError(_http_text(exc)) from None
+    except Exception as exc:  # noqa: BLE001
+        if _network_failure(exc):
+            raise Unreachable(str(exc)) from None
+        raise
+    if not response.images:
+        raise RunnerError("the provider returned no image")
+    picture = response.images[0]
+    path = await asyncio.to_thread(_copy_gallery_image, ctx, picture)
+    return Output(
+        path = path,
+        ext = "png",
+        meta = {"width": picture.width, "height": picture.height},
+        units = {"images": 1},
+    )
+
+
+# --- voice -----------------------------------------------------------------------------------------
+
+
+def _speech_body(params: dict, **extra):
+    from models.inference import AudioSpeechRequest
+
+    fields: dict[str, Any] = {"input": params["text"], "response_format": "wav", **extra}
+    for name in ("language", "voice", "instructions"):
+        if params.get(name):
+            fields[name] = params[name]
+    try:
+        return AudioSpeechRequest(**fields)
+    except (TypeError, ValueError) as exc:
+        raise RunnerError(f"invalid voice parameters: {exc}") from None
+
+
+def _voice_output(ctx: Context, response, text: str) -> Output:
+    data = getattr(response, "body", None)
+    if not isinstance(data, (bytes, bytearray)) or not data:
+        raise RunnerError("the voice model returned no audio")
+    seconds = _wav_seconds(bytes(data))
+    if seconds is None:
+        raise RunnerError("the voice model did not return a WAV file")
+    return Output(
+        path = _write(ctx, bytes(data), "wav"),
+        ext = "wav",
+        meta = {"seconds": seconds},
+        units = {"seconds": seconds, "chars": len(text)},
+    )
+
+
+async def local_voice(params: dict, model: str, ctx: Context) -> Output:
+    from fastapi import HTTPException
+
+    from core.inference.chat_media_swap import (
+        StudioChat,
+        SwapUnavailable,
+        _in_process_request,
+    )
+    from core.inference.llama_keepwarm import end_in_process_request
+    from routes.inference import allow_model_switch_for_request
+    from routes.inference_parts.audio_tts import openai_audio_speech
+
+    body = _speech_body(params, model = model)
+    chat = StudioChat(ctx.subject)
+    try:
+        snap = await chat.snapshot()
+    except SwapUnavailable as exc:
+        raise RunnerError(str(exc).removeprefix("Error: ")) from None
+    kv = await chat.save_kv(snap, ctx.stopped) if snap is not None else None
+    request = _in_process_request()
+    allow_model_switch_for_request(request.scope)
+    answered = False
+    try:
+        try:
+            response = await openai_audio_speech(body, request, ctx.subject)
+            answered = True
+        except HTTPException as exc:
+            raise RunnerError(_http_text(exc)) from None
+        return await asyncio.to_thread(_voice_output, ctx, response, params["text"])
+    finally:
+        end_in_process_request(request.scope, answered = answered)
+        if snap is not None:
+            if await chat.is_resident(snap):
+                await chat.discard_kv(kv)
+            else:
+                last = None
+                for attempt in range(2):
+                    try:
+                        await chat.reload(snap, kv if attempt == 0 else None)
+                        last = None
+                        break
+                    except Exception as exc:  # noqa: BLE001
+                        last = exc
+                if last is not None:
+                    logger.warning("creative generation: chat model not loaded back: %s", last)
+                    ctx.notes.append(
+                        f"the chat model could not be loaded back ({last}); load it again"
+                    )
+
+
+async def remote_voice(params: dict, provider_id: str, model: str, ctx: Context) -> Output:
+    from fastapi import HTTPException
+
+    from core.inference.chat_media_swap import _in_process_request
+    from routes.inference_parts.audio_tts import openai_audio_speech
+
+    body = _speech_body(params, model = model, provider_id = provider_id)
+    try:
+        response = await openai_audio_speech(body, _in_process_request(), ctx.subject)
+    except HTTPException as exc:
+        if _network_failure(exc):
+            raise Unreachable(_http_text(exc)) from None
+        raise RunnerError(_http_text(exc)) from None
+    except Exception as exc:  # noqa: BLE001
+        if _network_failure(exc):
+            raise Unreachable(str(exc)) from None
+        raise
+    return await asyncio.to_thread(_voice_output, ctx, response, params["text"])
+
+
+LocalRunner = Callable[[dict, str, Context], Awaitable[Output]]
+RemoteRunner = Callable[[dict, str, str, Context], Awaitable[Output]]
+
+LOCAL: dict[str, LocalRunner] = {"image": local_image, "voice": local_voice}
+REMOTE: dict[str, RemoteRunner] = {"image": remote_image, "voice": remote_voice}

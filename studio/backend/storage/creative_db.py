@@ -67,6 +67,56 @@ def ensure_schema(conn: sqlite3.Connection) -> None:
         )
         """
     )
+    # M5: how each kind of content is generated, and what it may cost. Here and not in creative.json,
+    # so an agent cannot raise its own spending limit by editing the project.
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS creative_generation_settings (
+            scope TEXT NOT NULL PRIMARY KEY,
+            data TEXT NOT NULL,
+            updated_at INTEGER NOT NULL
+        )
+        """
+    )
+    # Every generation, local or remote: what it cost (and how that is known), how long it took and
+    # what it used of the GPU. Month and project totals for the limits, timings for the estimates.
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS creative_generations (
+            seq INTEGER PRIMARY KEY AUTOINCREMENT,
+            project_id TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            route TEXT NOT NULL,
+            provider TEXT,
+            model TEXT NOT NULL,
+            usd REAL NOT NULL DEFAULT 0,
+            usd_source TEXT NOT NULL,
+            seconds REAL,
+            peak_mib INTEGER,
+            asset_path TEXT,
+            month TEXT NOT NULL,
+            at INTEGER NOT NULL
+        )
+        """
+    )
+    # A cost over the limit waits here for the user; an agent can only ask, never answer.
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS creative_cost_confirmations (
+            id TEXT NOT NULL PRIMARY KEY,
+            project_id TEXT NOT NULL,
+            kind TEXT NOT NULL,
+            provider TEXT,
+            model TEXT NOT NULL,
+            estimate_usd REAL,
+            reason TEXT NOT NULL,
+            request TEXT NOT NULL,
+            state TEXT NOT NULL,
+            created_at INTEGER NOT NULL,
+            decided_at INTEGER
+        )
+        """
+    )
 
 
 def _connect(begin: Optional[str] = None):
@@ -245,3 +295,199 @@ def set_desktop(
                 (project_id, device, root, folder, _now()),
             )
     return desktop(project_id)
+
+
+# --- M5: generation settings, the ledger and cost confirmations --------------------------------------
+
+
+def generation_settings(scope: str) -> Optional[dict]:
+    import json
+    try:
+        with _connect() as conn:
+            row = conn.execute(
+                "SELECT data FROM creative_generation_settings WHERE scope = ?", (scope,)
+            ).fetchone()
+    except sqlite3.OperationalError:
+        return None
+    return json.loads(row[0]) if row else None
+
+
+def set_generation_settings(scope: str, data: Optional[dict]) -> None:
+    import json
+    with _connect("BEGIN IMMEDIATE") as conn:
+        if data is None:
+            conn.execute("DELETE FROM creative_generation_settings WHERE scope = ?", (scope,))
+        else:
+            conn.execute(
+                "INSERT INTO creative_generation_settings (scope, data, updated_at) VALUES (?, ?, ?) "
+                "ON CONFLICT(scope) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at",
+                (scope, json.dumps(data, sort_keys = True), _now()),
+            )
+
+
+def record_generation(entry: dict) -> int:
+    fields = (
+        "project_id",
+        "kind",
+        "route",
+        "provider",
+        "model",
+        "usd",
+        "usd_source",
+        "seconds",
+        "peak_mib",
+        "asset_path",
+        "month",
+        "at",
+    )
+    with _connect("BEGIN IMMEDIATE") as conn:
+        cur = conn.execute(
+            f"INSERT INTO creative_generations ({', '.join(fields)}) VALUES ({', '.join('?' * len(fields))})",
+            tuple(entry.get(f) for f in fields),
+        )
+        return int(cur.lastrowid)
+
+
+def spent_usd(*, project_id: Optional[str] = None, month: Optional[str] = None) -> float:
+    where, args = ["route = 'remote'"], []
+    if project_id is not None:
+        where.append("project_id = ?")
+        args.append(project_id)
+    if month is not None:
+        where.append("month = ?")
+        args.append(month)
+    try:
+        with _connect() as conn:
+            row = conn.execute(
+                f"SELECT COALESCE(SUM(usd), 0) FROM creative_generations WHERE {' AND '.join(where)}",
+                args,
+            ).fetchone()
+    except sqlite3.OperationalError:
+        return 0.0
+    return float(row[0] or 0.0)
+
+
+def generations(
+    *,
+    kind: Optional[str] = None,
+    model: Optional[str] = None,
+    route: Optional[str] = None,
+    project_id: Optional[str] = None,
+    limit: int = 50,
+) -> list[dict]:
+    where, args = [], []
+    for name, value in (
+        ("kind", kind),
+        ("model", model),
+        ("route", route),
+        ("project_id", project_id),
+    ):
+        if value is not None:
+            where.append(f"{name} = ?")
+            args.append(value)
+    sql = (
+        "SELECT seq, project_id, kind, route, provider, model, usd, usd_source, seconds, peak_mib, "
+        "asset_path, month, at FROM creative_generations"
+    )
+    if where:
+        sql += " WHERE " + " AND ".join(where)
+    sql += " ORDER BY seq DESC LIMIT ?"
+    try:
+        with _connect() as conn:
+            rows = conn.execute(sql, (*args, limit)).fetchall()
+    except sqlite3.OperationalError:
+        return []
+    keys = (
+        "seq",
+        "project_id",
+        "kind",
+        "route",
+        "provider",
+        "model",
+        "usd",
+        "usd_source",
+        "seconds",
+        "peak_mib",
+        "asset_path",
+        "month",
+        "at",
+    )
+    return [dict(zip(keys, row)) for row in rows]
+
+
+def add_confirmation(entry: dict) -> None:
+    import json
+    with _connect("BEGIN IMMEDIATE") as conn:
+        conn.execute(
+            "INSERT INTO creative_cost_confirmations (id, project_id, kind, provider, model, estimate_usd, "
+            "reason, request, state, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)",
+            (
+                entry["id"],
+                entry["project_id"],
+                entry["kind"],
+                entry.get("provider"),
+                entry["model"],
+                entry.get("estimate_usd"),
+                entry["reason"],
+                json.dumps(entry["request"], sort_keys = True),
+                _now(),
+            ),
+        )
+
+
+def confirmations(*, project_id: Optional[str] = None, state: Optional[str] = None) -> list[dict]:
+    import json
+
+    where, args = [], []
+    if project_id is not None:
+        where.append("project_id = ?")
+        args.append(project_id)
+    if state is not None:
+        where.append("state = ?")
+        args.append(state)
+    sql = (
+        "SELECT id, project_id, kind, provider, model, estimate_usd, reason, request, state, created_at, "
+        "decided_at FROM creative_cost_confirmations"
+    )
+    if where:
+        sql += " WHERE " + " AND ".join(where)
+    sql += " ORDER BY created_at DESC LIMIT 200"
+    try:
+        with _connect() as conn:
+            rows = conn.execute(sql, args).fetchall()
+    except sqlite3.OperationalError:
+        return []
+    keys = (
+        "id",
+        "projectId",
+        "kind",
+        "provider",
+        "model",
+        "estimateUsd",
+        "reason",
+        "request",
+        "state",
+        "createdAt",
+        "decidedAt",
+    )
+    out = []
+    for row in rows:
+        item = dict(zip(keys, row))
+        item["request"] = json.loads(item["request"])
+        out.append(item)
+    return out
+
+
+def decide_confirmation(
+    confirmation_id: str,
+    state: str,
+    *,
+    expect: str = "pending",
+) -> bool:
+    """Move a confirmation from ``expect`` to ``state``; False when it was not in ``expect``."""
+    with _connect("BEGIN IMMEDIATE") as conn:
+        cur = conn.execute(
+            "UPDATE creative_cost_confirmations SET state = ?, decided_at = ? WHERE id = ? AND state = ?",
+            (state, _now(), confirmation_id, expect),
+        )
+        return cur.rowcount == 1
