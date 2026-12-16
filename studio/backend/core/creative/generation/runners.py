@@ -295,6 +295,15 @@ async def local_voice(params: dict, model: str, ctx: Context) -> Output:
             if await chat.is_resident(snap):
                 await chat.discard_kv(kv)
             else:
+                # The voice model now holds the chat slot (an audio.cpp model loads in the audio
+                # worker): a reload-only request would find a model loaded and load nothing, so
+                # unload it first. Only the voice model this request switched to is in that slot.
+                from core.inference import gpu_arbiter
+
+                try:
+                    await asyncio.to_thread(gpu_arbiter.evict_resident, "chat")
+                except Exception as exc:  # noqa: BLE001 - the reload below says what is wrong
+                    logger.warning("creative generation: voice model not unloaded: %s", exc)
                 last = None
                 for attempt in range(2):
                     try:

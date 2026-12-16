@@ -664,3 +664,59 @@ def test_a_runner_bug_is_reported_not_raised(project, machine, monkeypatch):
     result = service.generate(PROJECT, project, "voice", {"text": "Ciao"})
     assert result["status"] == "failed" and "NameError" in result["reason"]
     assert gc.get().idle()
+
+
+def test_the_voice_runner_unloads_the_voice_model_before_loading_the_chat_back(
+    tmp_path, monkeypatch
+):
+    """Live, Chatterbox (an audio.cpp model) stayed in the chat slot and Qwen was not loaded back: a
+    reload-only request finds a model loaded and loads nothing. The voice model is unloaded first."""
+    from core.inference import chat_media_swap, gpu_arbiter, llama_keepwarm
+    from fastapi.responses import Response
+    import routes.inference as inference
+
+    log: list = []
+
+    class Chat:
+        def __init__(self, subject):
+            pass
+
+        async def snapshot(self):
+            return "qwen"
+
+        async def save_kv(self, snap, should_abort):
+            log.append("save kv")
+            return {"kv": 1}
+
+        async def is_resident(self, snap):
+            return False
+
+        async def reload(self, snap, kv):
+            log.append(("reload", snap, kv))
+
+        async def discard_kv(self, kv):
+            log.append("discard")
+
+    async def speech(body, request, subject):
+        log.append(("speech", body.model, body.voice))
+        return Response(content = _wav(1.5), media_type = "audio/wav")
+
+    monkeypatch.setattr(chat_media_swap, "StudioChat", Chat)
+    monkeypatch.setattr(inference, "openai_audio_speech", speech)
+    monkeypatch.setattr(
+        inference, "allow_model_switch_for_request", lambda scope: log.append("allow switch")
+    )
+    monkeypatch.setattr(llama_keepwarm, "end_in_process_request", lambda scope, answered: None)
+    monkeypatch.setattr(
+        gpu_arbiter, "evict_resident", lambda owner: log.append(("unload", owner)) or True
+    )
+    ctx = runners.Context(subject = "unsloth", scratch = str(tmp_path))
+    output = asyncio.run(runners.local_voice({"text": "Ciao", "voice": "v1"}, "chatterbox", ctx))
+    assert output.meta == {"seconds": 1.5} and ctx.notes == []
+    assert log == [
+        "save kv",
+        "allow switch",
+        ("speech", "chatterbox", "v1"),
+        ("unload", "chat"),
+        ("reload", "qwen", {"kv": 1}),
+    ]
