@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import sys
+import time
 import threading
 from contextlib import contextmanager, nullcontext
 from contextvars import ContextVar
@@ -198,6 +199,7 @@ def _evict_diffusion() -> None:
     get_active_diffusion_engine().unload()
     _stop_prompt_upsampler()
     _release_mask_segmenter("image model evicted", handover = True)
+    _give_back_torch_cache("image")
 
 
 def _cancel_prompt_upsampler_warm_start() -> None:
@@ -320,6 +322,51 @@ def _release_idle_decision_worker() -> None:
 def _evict_video() -> None:
     from core.inference.video import get_video_backend
     get_video_backend().unload()
+    _give_back_torch_cache("video")
+
+
+def _give_back_torch_cache(label: str, wait_s: float = 4.0) -> None:
+    """After a media model's teardown, clear torch's cache again until it stops shrinking.
+
+    The teardown clears it once, but what a generation that has just ended still referenced is
+    freed only a moment later, and then stays in torch's cache: the driver does not see it free, so
+    the next load (the chat coming back, the next video model) finds the GPU short by that much,
+    measured on an 8 GB card at about 1.1 GB. Stops at once when the cache is empty, after a second
+    without shrinking (what is left is live), or after ``wait_s``."""
+    torch = sys.modules.get("torch")
+    try:
+        if torch is None or not torch.cuda.is_available():
+            return
+        count = torch.cuda.device_count()
+
+        def reserved() -> int:
+            return sum(torch.cuda.memory_reserved(i) for i in range(count))
+
+        before = last = reserved()
+        if before == 0:
+            return
+        from utils.hardware.hardware import clear_gpu_cache
+
+        deadline = time.monotonic() + wait_s
+        unchanged = 0
+        while time.monotonic() < deadline:
+            clear_gpu_cache()
+            now = reserved()
+            if now == 0:
+                break
+            unchanged = unchanged + 1 if now >= last else 0
+            if unchanged >= 4:
+                break
+            last = now
+            time.sleep(0.25)
+        logger.info(
+            "gpu_arbiter: %s unload: torch cache %d MiB -> %d MiB",
+            label,
+            before // 2**20,
+            reserved() // 2**20,
+        )
+    except Exception as exc:  # noqa: BLE001 - an unload never fails on this
+        logger.debug("gpu_arbiter: torch cache not cleared after the %s unload: %s", label, exc)
 
 
 def _evict_decisions() -> None:

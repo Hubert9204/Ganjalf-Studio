@@ -386,3 +386,63 @@ def test_a_generation_waits_for_a_chat_that_is_answering(queue):
     models.busy_now.clear()
     generation.join(10)
     assert order[0] == ("start", "video generation")
+
+
+# --- the memory a media unload leaves in torch's cache ----------------------------------------------
+
+
+class _Torch:
+    """torch's CUDA side as the arbiter reads it: a cache that empties as references die."""
+
+    def __init__(self, reserved_mib: list[int]):
+        self.readings = list(reserved_mib)
+        self.cleared = 0
+        outer = self
+
+        class Cuda:
+            @staticmethod
+            def is_available():
+                return True
+
+            @staticmethod
+            def device_count():
+                return 1
+
+            @staticmethod
+            def memory_reserved(index):
+                return outer.readings[0] * 2**20
+
+        self.cuda = Cuda()
+
+    def clear(self):
+        self.cleared += 1
+        if len(self.readings) > 1:
+            self.readings.pop(0)
+
+
+def test_a_media_unload_gives_back_what_torch_still_caches(monkeypatch):
+    from core.inference import gpu_arbiter
+    from utils.hardware import hardware
+
+    fake = _Torch([1100, 1100, 300, 0])
+    monkeypatch.setitem(__import__("sys").modules, "torch", fake)
+    monkeypatch.setattr(hardware, "clear_gpu_cache", fake.clear)
+    gpu_arbiter._give_back_torch_cache("video", wait_s = 5)
+    assert fake.readings == [0] and fake.cleared == 3
+
+
+def test_what_stays_live_is_not_waited_for_long(monkeypatch):
+    from core.inference import gpu_arbiter
+    from utils.hardware import hardware
+
+    fake = _Torch([900])  # another model's tensors in the same process: never shrinks
+    monkeypatch.setitem(__import__("sys").modules, "torch", fake)
+    monkeypatch.setattr(hardware, "clear_gpu_cache", fake.clear)
+    started = time.monotonic()
+    gpu_arbiter._give_back_torch_cache("video", wait_s = 5)
+    assert time.monotonic() - started < 2.5 and fake.cleared == 4
+    # Nothing cached: nothing to do.
+    empty = _Torch([0])
+    monkeypatch.setitem(__import__("sys").modules, "torch", empty)
+    gpu_arbiter._give_back_torch_cache("video")
+    assert empty.cleared == 0
