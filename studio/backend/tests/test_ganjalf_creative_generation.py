@@ -621,3 +621,17 @@ def test_an_unreachable_provider_is_told_apart_from_a_refusal():
 def test_audio_length_is_read_from_the_wav():
     assert runners._wav_seconds(_wav(1.25)) == pytest.approx(1.25)
     assert runners._wav_seconds(b"not a wav") is None
+
+
+def test_the_agents_tool_is_not_held_back_by_its_own_chat_turn(project, machine):
+    """The chat turn that calls creative_generate waits for it: the queue does not wait for that turn
+    to end (it never would), and the tool returns once the chat it unloaded is back."""
+    card = machine["card"]
+    models = Models(card, chat = 7400)
+    models.busy_now.add("chat")
+    models.turns = lambda: 1
+    gc.reset_for_tests(gc.Coordinator(meter = card, residents = models))
+    _settings(image = {"local_model": "flux"})
+    text = service.tool({"kind": "image", "params": {"prompt": "x"}}, project)
+    assert text.startswith("Generated assets/generated/images/")
+    assert machine["calls"][0][:4] == ("local", "image", "flux", True)

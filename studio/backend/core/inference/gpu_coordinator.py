@@ -204,6 +204,11 @@ class ArbiterResidents:
                 return True
         return False
 
+    def turns(self) -> int:
+        """Chat turns running now, a turn waiting on a tool call included."""
+        from state import active_generations
+        return active_generations.count()
+
     def evict(self, owner: str) -> Any:
         """Unload ``owner``. For chat, what it takes to load it back (or None: it is not unloaded)."""
         from core.inference import gpu_arbiter
@@ -308,6 +313,9 @@ class Reservation:
     note: str = ""
     # The order the queue started it in.
     start_order: Optional[int] = None
+    # Chat turns this reservation belongs to: a tool call waits inside its own turn, which is not
+    # streaming meanwhile, so that turn does not count as a chat answering.
+    beside_turns: int = 0
 
     def attach(self, pid: Optional[int]) -> None:
         """The process doing the work, for reading what it uses."""
@@ -398,9 +406,11 @@ class Coordinator:
         project: Optional[str] = None,
         wait: float = WAIT_SECONDS,
         cancelled: Optional[Callable[[], bool]] = None,
+        beside_turns: int = 0,
     ) -> Reservation:
         """Wait for the GPU and take it; ``end`` gives it back. Raises NoRoom or WaitedTooLong."""
         r = self._new(kind, label, need_mib, exclusive, priority, seconds, project)
+        r.beside_turns = max(0, int(beside_turns))
         deadline = time.monotonic() + wait
         with self._cond:
             self._waiting.append(r)
@@ -491,11 +501,7 @@ class Coordinator:
             return "wait"
         if self._conflicts(r):
             return "wait"
-        if (
-            r.kind == GENERATION
-            and "chat" in self.residents.present()
-            and self.residents.busy("chat")
-        ):
+        if r.kind == GENERATION and "chat" in self.residents.present() and self._chat_answering(r):
             # Its model load would unload the chat: never in the middle of an answer.
             return "wait"
         if r.exclusive or not r.need_mib:
@@ -512,6 +518,13 @@ class Coordinator:
             if self.residents.evictable(owner):
                 return ("evict", owner)
         return "wait" if self._running else "noroom"
+
+    def _chat_answering(self, r: Reservation) -> bool:
+        """A chat turn is streaming, other than the turns ``r`` was asked from (a tool call's own)."""
+        turns = getattr(self.residents, "turns", None)
+        if r.beside_turns and turns is not None:
+            return turns() > r.beside_turns
+        return self.residents.busy("chat")
 
     def _no_room_text(self, r: Reservation) -> str:
         reading = self.meter.read()

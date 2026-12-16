@@ -446,3 +446,24 @@ def test_what_stays_live_is_not_waited_for_long(monkeypatch):
     monkeypatch.setitem(__import__("sys").modules, "torch", empty)
     gpu_arbiter._give_back_torch_cache("video")
     assert empty.cleared == 0
+
+
+def test_a_tool_calls_own_turn_does_not_hold_back_its_generation(queue):
+    """M5: creative_generate runs inside a chat turn that waits for it. That turn is not answering, so
+    the generation goes on; another chat answering still makes it wait."""
+    coordinator, _card, models = queue
+    models.busy_now.add("chat")
+    running = {"turns": 1}
+    models.turns = lambda: running["turns"]
+    r = coordinator.begin(gc.GENERATION, "image for Spot", beside_turns = 1, wait = 2)
+    coordinator.end(r)
+    # The same request from the app (no turn of its own) waits for the answering chat.
+    with pytest.raises(gc.WaitedTooLong):
+        coordinator.begin(gc.GENERATION, "image from the app", wait = 0.6)
+    # A second chat answering beside the tool's own turn: the tool's generation waits too.
+    running["turns"] = 2
+    with pytest.raises(gc.WaitedTooLong):
+        coordinator.begin(gc.GENERATION, "image for Spot", beside_turns = 1, wait = 0.6)
+    running["turns"] = 1
+    r = coordinator.begin(gc.GENERATION, "image for Spot", beside_turns = 1, wait = 2)
+    coordinator.end(r)

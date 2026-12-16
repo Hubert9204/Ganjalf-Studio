@@ -238,8 +238,33 @@ def _on_loop(
         # A stopped run still ends its own cleanup (unloading its model, loading the chat back).
 
 
+def _chat_back(coordinator, seconds: float = 300.0) -> None:
+    """A tool call returns to its chat turn, which goes on answering on the chat model: wait for the
+    queue to load back the chat it unloaded (when nothing else is queued, it does so at once)."""
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        with coordinator._cond:  # noqa: SLF001
+            pending = coordinator._restoring or (  # noqa: SLF001
+                coordinator._chat_out is not None  # noqa: SLF001
+                and not coordinator._waiting  # noqa: SLF001
+                and not coordinator._running  # noqa: SLF001
+            )
+        if not pending:
+            return
+        time.sleep(0.25)
+
+
 def _run_local(
-    kind: str, params: dict, model: str, *, label: str, project_id: str, account, ctx, cancel
+    kind: str,
+    params: dict,
+    model: str,
+    *,
+    label: str,
+    project_id: str,
+    account,
+    ctx,
+    cancel,
+    in_turn: bool = False,
 ):
     from core.inference import gpu_coordinator
     from storage import creative_db
@@ -255,6 +280,7 @@ def _run_local(
             project = project_id,
             seconds = expected["seconds"],
             cancelled = (cancel.is_set if cancel is not None else None),
+            beside_turns = 1 if in_turn else 0,
         )
     except (gpu_coordinator.NoRoom, gpu_coordinator.WaitedTooLong) as exc:
         raise runners.RunnerError(f"the GPU did not become free: {exc}") from None
@@ -271,9 +297,12 @@ def _run_local(
         failed = False
     finally:
         coordinator.end(reservation, failed = failed)
+        if in_turn:
+            _chat_back(coordinator)
     seconds = round(time.monotonic() - started, 2)
     info = reservation.as_dict()
-    peak = info.get("gpuUsedDeltaMib") or info.get("measuredMib")
+    # The card's highest use while the generation held it (the chat it unloaded is not in it).
+    peak = reservation.peak_used_mib
     return output, {
         "seconds": seconds,
         "peak_mib": int(peak) if isinstance(peak, (int, float)) and peak > 0 else None,
@@ -374,7 +403,9 @@ def generate(
     by: str = "agent",
     cancel: Optional[threading.Event] = None,
     account: Any = None,
+    in_turn: bool = False,
 ) -> dict:
+    """``in_turn``: asked by a tool call, inside a chat turn that waits for it."""
     from storage import creative_db
     from utils.account_context import current_account
 
@@ -470,6 +501,7 @@ def generate(
                     account = account,
                     ctx = ctx,
                     cancel = cancel,
+                    in_turn = in_turn,
                 )
             except runners.RunnerError as exc:
                 return {"status": "failed", "kind": kind, "reason": str(exc), "notes": notes}
@@ -625,6 +657,7 @@ def tool(
                 force_local = bool(arguments.get("local")),
                 by = "agent",
                 cancel = cancel,
+                in_turn = True,
             )
     except GenerationError as exc:
         return f"Error: {exc}"

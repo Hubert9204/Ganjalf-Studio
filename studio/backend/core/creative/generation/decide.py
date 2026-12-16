@@ -77,7 +77,8 @@ def remote_cost(
 
 
 def local_estimate(history: list[dict]) -> dict:
-    """Time and GPU memory from this model's earlier local runs; unknown before the first."""
+    """Time and GPU memory from this model's earlier local runs; unknown before the first. The memory
+    is the card's peak use while the generation held the GPU."""
     seconds = [h["seconds"] for h in history if h.get("seconds")]
     peaks = [h["peak_mib"] for h in history if h.get("peak_mib")]
     return {
