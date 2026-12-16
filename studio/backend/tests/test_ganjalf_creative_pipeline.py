@@ -567,3 +567,14 @@ def test_an_agent_follows_the_model_server_when_a_generation_loads_it_back(monke
     )
     backend.is_loaded = False  # being loaded back: the old address, and the turn says what is wrong
     assert agents_module._local_server("http://127.0.0.1:41001", {})[0] == "http://127.0.0.1:41001"
+
+
+def test_a_changed_title_is_measured_at_once(project):
+    """Live (M6): the graphics specialist checked its shorter title with timeline.inspect, which still
+    showed the old one until the director loaded the timeline again; creative_scene now measures it."""
+    _brief_and_storyboard(project, title3 = "Fine")
+    said = specialists.scene_tool({"scene": "s3", "title_text": LONG_TITLE}, str(project))
+    assert "does NOT fit" in said and "Shorten it to about" in said
+    assert "The title fits" in specialists.scene_tool(
+        {"scene": "s3", "title_text": "Ganjalf Studio"}, str(project)
+    )

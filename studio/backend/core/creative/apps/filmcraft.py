@@ -143,6 +143,51 @@ class FilmCraft:
             )
         return warnings
 
+    def _apply_volumes(self, session: mcp.Session, loaded: dict) -> list[str]:
+        """OTIO carries each clip's volume in Ganjalf's metadata, which FilmCraft does not read: the
+        volumes other than 1 become FilmCraft's clip gain, track by track and clip by clip."""
+        import math
+
+        wanted = []
+        for track in loaded["tracks"]["children"]:
+            if track.get("kind") != "Audio":
+                continue
+            wanted.append(
+                [
+                    float(
+                        ((item.get("metadata") or {}).get(otio.KEY) or {}).get("volume", 1.0) or 0.0
+                    )
+                    for item in track.get("children") or []
+                    if item.get("OTIO_SCHEMA") in ("Clip.1", "Clip.2")
+                ]
+            )
+        if not any(abs(v - 1.0) > 1e-6 for volumes in wanted for v in volumes):
+            return []
+        seq, _ = session.call("sequence_inspect", {})
+        tracks = (seq or {}).get("audio") or [] if isinstance(seq, dict) else []
+        warnings = []
+        for index, volumes in enumerate(wanted):
+            items = (
+                sorted(tracks[index].get("items") or [], key = lambda c: c.get("startFrame", 0))
+                if index < len(tracks)
+                else []
+            )
+            for position, volume in enumerate(volumes):
+                if abs(volume - 1.0) <= 1e-6:
+                    continue
+                if position >= len(items):
+                    warnings.append(
+                        f"audio track {index + 1}: no clip {position + 1} for its volume {volume:g}"
+                    )
+                    continue
+                db = -60.0 if volume <= 0.001 else max(-60.0, min(15.0, 20 * math.log10(volume)))
+                self._command(
+                    session,
+                    "clip.audioGain",
+                    {"clips": [items[position]["clip"]], "mode": "set", "db": round(db, 2)},
+                )
+        return warnings
+
     def _save(self, session: mcp.Session, project: str, read_sha: Optional[str]) -> None:
         if read_sha is not None and _sha(project) != read_sha:
             raise CapabilityError(
@@ -212,6 +257,7 @@ class FilmCraft:
                         session, "clip.fitToFrame", {"clips": [c["clip"] for c in picture]}
                     )
                 warnings += self._add_titles(session, titles)
+                warnings += self._apply_volumes(session, loaded)
                 self._save(session, project, before)
             finally:
                 session.close()

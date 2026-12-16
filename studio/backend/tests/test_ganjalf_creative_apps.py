@@ -868,3 +868,39 @@ def test_inspect_takes_no_parameters_but_the_project():
     with pytest.raises(contract.CapabilityError, match = "unknown parameters"):
         contract.check("timeline.inspect", {"seconds": 1})
     assert contract.VERSION == 2 and contract.CAPABILITIES["timeline.inspect"][1] == "read"
+
+
+@needs_filmcraft
+def test_filmcraft_takes_the_timelines_volumes_as_clip_gain(project):
+    """Live (M6): a quality-control fix raised the volumes in the timeline and the film did not get
+    louder, because FilmCraft does not read Ganjalf's metadata in the OTIO."""
+    import math
+
+    install.install("filmcraft", archive = ARCHIVE)
+    found = registry.apps(fresh = True)
+    raw = {
+        "output": "renders/main.mp4",
+        "size": "640x360",
+        "fps": 30,
+        "clips": [
+            {"file": "assets/source/a.mp4", "start": 1, "end": 3, "volume": 2.0},
+            {"file": "assets/source/b.mp4", "start": 0, "end": 2},
+        ],
+    }
+    otio.write(str(project / "timeline" / "main.otio"), otio.from_media(raw, {}))
+    result = service.run(
+        "timeline.import_otio", {"replace": True}, str(project), app = "filmcraft", found = found
+    )
+    assert result.ok, result.error
+    from core.creative.apps.filmcraft import FilmCraft
+
+    fc = service.adapter("filmcraft", str(project))
+    session = fc._session(str(project / "apps" / "filmcraft" / "main.fcproj"))
+    try:
+        seq, _ = session.call("sequence_inspect", {})
+    finally:
+        session.close()
+    gains = [
+        item["gainDb"] for item in sorted(seq["audio"][0]["items"], key = lambda c: c["startFrame"])
+    ]
+    assert gains[0] == pytest.approx(20 * math.log10(2.0), abs = 0.05) and gains[1] == 0

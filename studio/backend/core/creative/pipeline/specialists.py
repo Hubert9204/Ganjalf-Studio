@@ -69,7 +69,9 @@ SPECIALISTS: tuple[dict, ...] = (
             "task says otherwise), then give it to the scene: creative_scene with the asset id the "
             "result names. A title must be read whole: after a change look at the titles with "
             "creative_app timeline.inspect; a title whose rectangle goes past the frame is cut. Shorten "
-            "such a title (creative_scene title_text) keeping its meaning and its language."
+            "such a title (creative_scene title_text) keeping its meaning and its language: creative_scene "
+            "measures the new title at once and says whether it fits (the app's project shows the change "
+            "only after the director loads the timeline again, so timeline.inspect still shows the old title)."
         ),
     },
     {
@@ -252,6 +254,32 @@ def _current_phase(doc: dict) -> str:
     return "storyboard"
 
 
+# A title fits when it is at most this share of the frame's width: FilmCraft starts it at 6% of the
+# width, FFmpeg centres it; with the 5% title-safe margin on the right, 0.88 fits both.
+TITLE_SHARE = 0.88
+
+
+def title_fit(workdir: str, text: str) -> str:
+    """Whether ``text`` fits the frame as a title, measured with the font FFmpeg draws it in."""
+    from core.creative import layout
+    from core.creative.apps.ffmpeg import _title_bounds
+
+    from . import assemble
+
+    doc, _, _ = layout.read(workdir)
+    width, height = assemble.frame_size(doc)
+    box = _title_bounds(text, width, height)
+    drawn = box[2] - box[0]
+    room = width * TITLE_SHARE
+    if drawn <= room:
+        return f"The title fits: about {drawn:.0f} px of the {room:.0f} px it may take."
+    keep = max(1, int(len(text) * room / drawn))
+    return (
+        f"The title does NOT fit: about {drawn:.0f} px, and it may take {room:.0f} px. Shorten it to about "
+        f"{keep} characters and set it again."
+    )
+
+
 def scene_tool(arguments: Any, workdir: str) -> str:
     if isinstance(arguments, str):
         try:
@@ -265,7 +293,25 @@ def scene_tool(arguments: Any, workdir: str) -> str:
     if not workdir or not os.path.isdir(workdir) or not protect.is_creative(workdir):
         return "Error: this chat's folder is not a Creative Studio project"
     try:
-        scene = change_scene(workdir, arguments)
+        scene = change_scene(workdir, arguments, by = _agent_now())
     except SceneError as exc:
         return f"Error: {exc}"
-    return "Scene changed: " + json.dumps(scene, ensure_ascii = False)
+    text = "Scene changed: " + json.dumps(scene, ensure_ascii = False)
+    if arguments.get("title_text"):
+        try:
+            text += "\n" + title_fit(workdir, str(scene.get("title_text") or ""))
+        except Exception:  # noqa: BLE001 - the quality check measures it anyway
+            pass
+    return text
+
+
+def _agent_now() -> str:
+    """The specialist making the call, when a plan's agent is at work in this thread."""
+    try:
+        from core.plugins import resources
+        plan_id, task = resources.plan_task.get()
+        if task:
+            return f"specialist ({task})"
+    except Exception:  # noqa: BLE001
+        pass
+    return "specialist"
