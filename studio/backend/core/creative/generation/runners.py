@@ -193,7 +193,7 @@ async def remote_image(params: dict, provider_id: str, model: str, ctx: Context)
 
     from core.inference.chat_media_swap import _in_process_request
     from models.inference import DiffusionGenerateRequest
-    from routes.inference_parts.media import _external_image_generation
+    from routes.inference import _external_image_generation
 
     fields: dict[str, Any] = {
         "prompt": params["prompt"],
@@ -270,7 +270,7 @@ async def local_voice(params: dict, model: str, ctx: Context) -> Output:
     )
     from core.inference.llama_keepwarm import end_in_process_request
     from routes.inference import allow_model_switch_for_request
-    from routes.inference_parts.audio_tts import openai_audio_speech
+    from routes.inference import openai_audio_speech
 
     body = _speech_body(params, model = model)
     chat = StudioChat(ctx.subject)
@@ -314,7 +314,7 @@ async def remote_voice(params: dict, provider_id: str, model: str, ctx: Context)
     from fastapi import HTTPException
 
     from core.inference.chat_media_swap import _in_process_request
-    from routes.inference_parts.audio_tts import openai_audio_speech
+    from routes.inference import openai_audio_speech
 
     body = _speech_body(params, model = model, provider_id = provider_id)
     try:

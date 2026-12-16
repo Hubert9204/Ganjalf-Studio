@@ -225,6 +225,11 @@ def _on_loop(
             return future.result(timeout = 0.25)
         except concurrent.futures.TimeoutError:
             pass
+        except runners.RunnerError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - a bug: logged in full, told to the caller
+            logger.exception("creative generation: the runner failed")
+            raise runners.RunnerError(f"unexpected error: {type(exc).__name__}: {exc}") from None
         if not stopped and (
             (cancel is not None and cancel.is_set()) or time.monotonic() > deadline
         ):

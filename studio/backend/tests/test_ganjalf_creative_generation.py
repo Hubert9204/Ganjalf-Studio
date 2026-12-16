@@ -635,3 +635,32 @@ def test_the_agents_tool_is_not_held_back_by_its_own_chat_turn(project, machine)
     text = service.tool({"kind": "image", "params": {"prompt": "x"}}, project)
     assert text.startswith("Generated assets/generated/images/")
     assert machine["calls"][0][:4] == ("local", "image", "flux", True)
+
+
+def test_every_name_the_real_runners_import_exists():
+    """The runners import lazily, so a wrong name only fails at the first real generation (it did on
+    the first live voice test: the audio routes are a part of routes.inference, not a module)."""
+    import ast
+    import importlib
+
+    tree = ast.parse(Path(runners.__file__).read_text(encoding = "utf-8"))
+    checked = 0
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom) and node.module and node.level == 0:
+            module = importlib.import_module(node.module)
+            for alias in node.names:
+                if not hasattr(module, alias.name):
+                    importlib.import_module(f"{node.module}.{alias.name}")  # a submodule
+                checked += 1
+    assert checked >= 15
+
+
+def test_a_runner_bug_is_reported_not_raised(project, machine, monkeypatch):
+    async def broken(params, model, ctx):
+        raise NameError("name 'Optional' is not defined")
+
+    monkeypatch.setitem(runners.LOCAL, "voice", broken)
+    _settings(voice = {"local_model": "tts"})
+    result = service.generate(PROJECT, project, "voice", {"text": "Ciao"})
+    assert result["status"] == "failed" and "NameError" in result["reason"]
+    assert gc.get().idle()
