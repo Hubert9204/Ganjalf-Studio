@@ -127,10 +127,34 @@ was then installed and tested on the same physical machine:
   that ordinary vision and all browser-panel turns necessarily stop. The 83
   targeted localization, personalization and durability tests passed.
 
-Remaining acceptance: explicit declined image swap with the opt-in swap mode
-enabled, and independent physical LAN client/network drop. The image swap
-setting is backend-controlled (UNSLOTH_CHAT_IMAGE_SWAP or chat_image_swap);
-the explicit decline path is covered by automated regression tests but has not
-been exercised on this physical installation. LAN access was off during the
-live tests and was not changed. Neither this branch nor NemoChonk has been
-merged to main.
+On the next installed build (remote 29a7d6db0c065d44eb4d9b6b7b1a88687bc6b40d),
+Qwen Q6 was loaded from the local cache and ran a coding-only media-manifest
+exercise. The Python tool created a test file and a real terminal invocation
+reported all five asserts passed and EXIT_OK. The reply reached
+QA-SWAP-CODE-06-COMPLETED without an observed model switch. The user also
+reported accessing Ganjalf from their phone while testing was underway, without
+seeing the former device-lock message; no independently observed phone stream
+or controlled network interruption is claimed.
+
+The attempted explicit image request revealed an additional integration gap:
+the server supports opt-in nonresident image swaps, but the client only offered
+the Images pill and sent generate_image when a diffusion model was already
+resident. The model correctly reported the tool was unavailable and did not
+switch. The diffusion status now publishes a scoped chat_swap_available
+capability (false by default, respecting credential and resident visibility).
+The client considers that capability only for an unloaded image model, without
+turning on the Images preference; image tool admission still requires a user
+approval before an actual swap. Unit and route regression tests cover this
+handshake, hidden residents, restricted credentials, and the disabled pill.
+In the capability follow-up, 61 focused frontend tests, type checking and
+Ruff passed; 210 backend tests passed across the swap, diffusion routes and video
+tool suites. The other 25 diffusion-precision tests failed because PyTorch is
+absent in the QA shell; running those exact 25 on the unchanged main
+(aa06837) produced the same 25 missing-PyTorch errors.
+
+Remaining acceptance: on the capability follow-up build, enable the opt-in
+swap (UNSLOTH_CHAT_IMAGE_SWAP or chat_image_swap), turn on the Images pill,
+ask for an image and explicitly decline the proposed switch. Verify chat remains
+resident; a real affirmative render/restoration and controlled independent LAN
+network interruption have not been performed. The LAN settings were not changed
+by the QA agent. Neither this branch nor NemoChonk has been merged to main.

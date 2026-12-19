@@ -3746,6 +3746,25 @@ def test_an_image_unload_naming_a_load_not_started_yet_refuses_that_load(token_c
     assert backend.unloads == 0 and not backend.loaded
 
 
+def test_image_status_reports_chat_swap_only_when_unloaded(client, monkeypatch):
+    from core.inference import chat_media_swap
+
+    monkeypatch.setattr(chat_media_swap, "chat_can_swap", lambda: False)
+    body = client.get("/api/inference/images/status").json()
+    assert body["loaded"] is False
+    assert body["chat_swap_available"] is False
+    monkeypatch.setattr(chat_media_swap, "chat_can_swap", lambda: True)
+    body = client.get("/api/inference/images/status").json()
+    assert body["loaded"] is False
+    assert body["chat_swap_available"] is True
+    import core.inference.diffusion_engine_router as engine_router
+
+    engine_router.get_active_diffusion_engine().loaded = True
+    body = client.get("/api/inference/images/status").json()
+    assert body["loaded"] is True
+    assert body["chat_swap_available"] is False
+
+
 def test_image_status_names_the_load_an_unload_can_name(token_client):
     client, backend = token_client
     assert _load_with_token(client, "t1").status_code == 200

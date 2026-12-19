@@ -525,13 +525,34 @@ class StudioImage:
         )
 
 
+def _credential_can_swap(account) -> bool:
+    from core.inference.load_policy import LoadPolicy
+
+    try:
+        policy = LoadPolicy(getattr(account, "load_policy", LoadPolicy.NEVER))
+    except ValueError:
+        return False
+    # A beside-only credential cannot evict chat. Keyless API access cannot swap.
+    return policy is LoadPolicy.ANY and not (
+        getattr(account, "via_api_key", False) and getattr(account, "key_id", None) is None
+    )
+
+
 def chat_can_swap() -> bool:
-    """Runs on the event loop: no model index scan here."""
+    """Cheap capability for the tool catalog and composer, not authorization to evict."""
     if not swap_enabled():
         return False
     try:
+        from hub.services.models import account_access
         from routes.inference import get_llama_cpp_backend
-        return bool(get_llama_cpp_backend().is_loaded)
+        from utils.account_context import current_account
+
+        return bool(
+            _credential_can_swap(current_account())
+            and not account_access.resident_hidden("chat")
+            and not account_access.resident_hidden("diffusion")
+            and get_llama_cpp_backend().is_loaded
+        )
     except Exception:  # noqa: BLE001
         return False
 
@@ -571,18 +592,9 @@ def run_in_tool(
     if active_generations.count() > 1:
         return ERR_BUSY
     subject = getattr(account, "username", None) or "unsloth"
-    from core.inference.load_policy import LoadPolicy
-
-    try:
-        load_policy = LoadPolicy(getattr(account, "load_policy", LoadPolicy.NEVER))
-    except ValueError:
-        load_policy = LoadPolicy.NEVER
     # Only a credential allowed any load: a torch "cpu" device does not prove the image load stays off
     # the GPU (MLX, a Vulkan / CUDA sd.cpp build), so a beside-only key could still evict chat.
-    if load_policy is not LoadPolicy.ANY:
-        return ERR_LOAD_POLICY
-    # Keyless API access (no key row) may be barred from loading models; it never swaps.
-    if getattr(account, "via_api_key", False) and getattr(account, "key_id", None) is None:
+    if not _credential_can_swap(account):
         return ERR_LOAD_POLICY
     from core.inference.media_switch_backends import load_takes_the_gpu
 

@@ -492,6 +492,30 @@ def test_tool_offered_when_swap_can_load_default(monkeypatch):
     assert [t["function"]["name"] for t in offered] == ["generate_image"]
 
 
+def test_chat_swap_capability_respects_credentials_and_residency(monkeypatch):
+    from dataclasses import replace
+    from types import SimpleNamespace
+
+    import routes.inference as routes
+    from hub.services.models import account_access
+    from utils.account_context import run_as
+
+    backend = SimpleNamespace(is_loaded = True)
+    monkeypatch.setattr(routes, "get_llama_cpp_backend", lambda: backend)
+    monkeypatch.setattr(account_access, "resident_hidden", lambda modality: False)
+    monkeypatch.setenv(swap.SWAP_ENV, "0")
+    assert not run_as(OWNER, swap.chat_can_swap)
+    monkeypatch.setenv(swap.SWAP_ENV, "1")
+    assert run_as(OWNER, swap.chat_can_swap)
+    assert not run_as(replace(OWNER, load_policy = "never"), swap.chat_can_swap)
+    assert not run_as(replace(OWNER, via_api_key = True), swap.chat_can_swap)
+    backend.is_loaded = False
+    assert not run_as(OWNER, swap.chat_can_swap)
+    backend.is_loaded = True
+    monkeypatch.setattr(account_access, "resident_hidden", lambda modality: modality == "diffusion")
+    assert not run_as(OWNER, swap.chat_can_swap)
+
+
 def test_default_image_model_order(monkeypatch):
     monkeypatch.delenv(swap.SWAP_MODEL_ENV, raising = False)
     monkeypatch.setattr(swap, "_last_image_model", {})

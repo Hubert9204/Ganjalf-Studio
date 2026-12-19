@@ -36,6 +36,8 @@ export interface DiffusionResolvedControl {
 
 export interface DiffusionStatus {
   loaded: boolean;
+  /** Opt-in chat swap can be requested; the backend still requires explicit approval. */
+  chat_swap_available?: boolean;
   // False when the resident model belongs to another account; the response then carries nothing else.
   yours?: boolean;
   repo_id: string | null;
