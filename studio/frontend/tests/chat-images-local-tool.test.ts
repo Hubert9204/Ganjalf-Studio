@@ -204,4 +204,22 @@ test("a hidden or edit-only resident is not ready; one this account may use is",
     image: false,
     video: false,
   });
+  const ready = localMediaReadyFromStatus({ loaded: false, chat_swap_available: true }, null);
+  assert.deepEqual(ready, { image: true, video: false });
+  assert.deepEqual(
+    localMediaToolsForTurn({ ...LOCAL, localImageModelReady: ready.image, imageToolsEnabled: false }),
+    [],
+  );
+  assert.deepEqual(
+    localMediaToolsForTurn({ ...LOCAL, localImageModelReady: ready.image, imageToolsEnabled: true }),
+    ["generate_image"],
+  );
+  assert.deepEqual(
+    localMediaReadyFromStatus({ loaded: false, yours: false, chat_swap_available: true }, null),
+    { image: false, video: false },
+  );
+  assert.deepEqual(
+    localMediaReadyFromStatus({ loaded: true, workflows: ["edit"], chat_swap_available: true }, null),
+    { image: false, video: false },
+  );
 });

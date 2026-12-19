@@ -128,7 +128,7 @@ const liveElsewhereRuntime = (text: string, heartbeat: number) => {
   };
 };
 
-test("a newer checkpoint of another device's live stream stays live, not an error", () => {
+test("a fresh checkpoint is not proof of liveness on another device", () => {
   const now = Date.now();
   const stored = {
     ...storedAssistant("assistant-1", "Partial reply, more"),
@@ -141,11 +141,11 @@ test("a newer checkpoint of another device's live stream stays live, not an erro
   );
 
   assert.equal(changed, true);
-  assert.deepEqual(messages[0].message.status, { type: "complete", reason: "unknown" });
+  assert.deepEqual(messages[0].message.status, INTERRUPTED);
   const custom = messages[0].message.metadata.custom ?? {};
-  assert.equal(custom.incomplete, undefined);
-  assert.equal(custom.liveElsewhere, true);
-  assert.equal(custom.streamHeartbeatAt, now);
+  assert.deepEqual(custom.incomplete, { reason: "interrupted" });
+  assert.equal(custom.liveElsewhere, undefined);
+  assert.equal(custom.streamHeartbeatAt, undefined);
 });
 
 test("another device's stream that went quiet shows as the interruption it is", () => {

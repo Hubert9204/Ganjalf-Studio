@@ -3585,7 +3585,7 @@ export const pl = {
       keepRunningWhenTabClosedDescription:
         "Odpowiedzi, wyszukiwanie w sieci i Dogłębne badanie są kontynuowane na serwerze po zamknięciu karty. Wyłącz, aby je zamiast tego zatrzymywać.",
       keepRunningWhenTabClosedHint:
-        "Otwórz ponownie czat na dowolnym urządzeniu, aby wrócić do kontynuowanego przebiegu. Po wyłączeniu przebieg zatrzymuje się w ciągu około minuty od zamknięcia ostatniej karty, więc ponowne wczytanie strony go nie zatrzymuje. Dotyczy przebiegów rozpoczętych po zmianie tego ustawienia. Czaty tymczasowe, odpowiedzi modeli API lub na załączniki oraz tury używające panelu przeglądarki zawsze zatrzymują się razem z kartą.",
+        "Otwórz ponownie czat na dowolnym urządzeniu, aby wrócić do kontynuowanego przebiegu. Po wyłączeniu przebieg zatrzymuje się w ciągu około minuty od zamknięcia ostatniej karty, więc ponowne wczytanie strony go nie zatrzymuje. Dotyczy przebiegów rozpoczętych po zmianie tego ustawienia. Czaty tymczasowe zatrzymują się po zamknięciu karty. Przebiegi bez obsługi pracy w tle również mogą się zatrzymać.",
       keepRunningWhenTabClosedKeywords:
         "background tab close closed leave keep running continue stop cancel deep research web search resume reconnect device phone tło karta zamknij kontynuuj zatrzymaj anuluj wznów urządzenie telefon",
       firstTokenLabel: "Limit oczekiwania na pierwszy token",

@@ -19,7 +19,7 @@ if str(_BACKEND_ROOT) not in sys.path:
     sys.path.insert(0, str(_BACKEND_ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from core.creative import layout  # noqa: E402
+from core.creative import assets as creative_assets, layout  # noqa: E402
 from core.creative.apps import registry, service  # noqa: E402
 from core.creative.pipeline import qc  # noqa: E402
 from test_ganjalf_creative_apps import (  # noqa: E402,F401 - fixtures
@@ -290,6 +290,24 @@ class Specialists:
         pass
 
 
+@pytest.fixture
+def storyboard_project(request, monkeypatch):
+    """Pure director tests use real image assets without depending on FFmpeg or bubblewrap."""
+    import test_ganjalf_creative_apps as app_tests
+    from PIL import Image
+
+    monkeypatch.setattr(app_tests, "FFMPEG", False)
+    root = request.getfixturevalue("project")
+    source = root.parent / "storyboard-fixtures"
+    source.mkdir()
+    for name, colour in (("a.png", "blue"), ("logo.png", "orange")):
+        Image.new("RGB", (200, 100), colour).save(source / name)
+    doc, sha, _ = layout.read(str(root))
+    creative_assets.import_files(str(root), doc, [str(source / n) for n in ("a.png", "logo.png")])
+    layout.write(str(root), doc, expect = sha)
+    return root
+
+
 def _brief_and_storyboard(root: Path, title3: str = LONG_TITLE) -> str:
     director.set_brief(
         str(root),
@@ -312,7 +330,7 @@ def _brief_and_storyboard(root: Path, title3: str = LONG_TITLE) -> str:
                     "title": "Opening",
                     "description": "the test pattern",
                     "duration_seconds": 3,
-                    "asset": ids["a.mp4"],
+                    "asset": ids["a.mp4"] if "a.mp4" in ids else ids["a.png"],
                     "title_text": "Ganjalf",
                     "voice_text": "Benvenuti",
                 },
@@ -346,9 +364,10 @@ def _user_says(text: str) -> list:
     ]
 
 
-def test_the_storyboard_stops_the_pipeline_until_the_user_approves_it(project):
+def test_the_storyboard_stops_the_pipeline_until_the_user_approves_it(storyboard_project):
     """Acceptance 1: from the brief to the storyboard the pipeline stops and asks; without the user's
     approval nothing is built, and the model cannot approve in the user's place."""
+    project = storyboard_project
     code = _brief_and_storyboard(project)
     doc = layout.read(str(project))[0]
     assert state.phase(doc, "storyboard")["status"] == "waiting_approval"
@@ -463,7 +482,8 @@ def test_a_stopped_plan_is_resumed_not_started_again(project, monkeypatch):
     assert seen[1] == ({"resume": first_id}, None)
 
 
-def test_a_storyboard_changed_by_hand_after_the_approval_is_asked_again(project):
+def test_a_storyboard_changed_by_hand_after_the_approval_is_asked_again(storyboard_project):
+    project = storyboard_project
     code = _brief_and_storyboard(project, title3 = "Fine")
     director.approve(str(project), code, by = "user (chat)", user_text = f"approvo {code}")
 
@@ -518,7 +538,8 @@ def test_the_specialists_are_offered_in_creative_projects_only(project, tmp_path
     assert "creative_scene" not in tools(specialists.QC)
 
 
-def test_a_specialist_changes_only_what_the_approval_leaves_to_it(project):
+def test_a_specialist_changes_only_what_the_approval_leaves_to_it(storyboard_project):
+    project = storyboard_project
     code = _brief_and_storyboard(project, title3 = "Fine")
     for bad, message in (
         ({"scene": "s1", "duration_seconds": 5}, "cannot be changed here"),
@@ -569,12 +590,59 @@ def test_an_agent_follows_the_model_server_when_a_generation_loads_it_back(monke
     assert agents_module._local_server("http://127.0.0.1:41001", {})[0] == "http://127.0.0.1:41001"
 
 
-def test_a_changed_title_is_measured_at_once(project):
+def test_a_changed_title_is_measured_at_once(storyboard_project):
     """Live (M6): the graphics specialist checked its shorter title with timeline.inspect, which still
     showed the old one until the director loaded the timeline again; creative_scene now measures it."""
+    project = storyboard_project
     _brief_and_storyboard(project, title3 = "Fine")
     said = specialists.scene_tool({"scene": "s3", "title_text": LONG_TITLE}, str(project))
     assert "does NOT fit" in said and "Shorten it to about" in said
     assert "The title fits" in specialists.scene_tool(
         {"scene": "s3", "title_text": "Ganjalf Studio"}, str(project)
     )
+
+
+def test_quality_reloads_current_scene_settings_before_measuring(storyboard_project, monkeypatch):
+    """The editor can be stale after a restart; the first QC export must use creative.json."""
+    root = storyboard_project
+    code = _brief_and_storyboard(root, title3 = "Fine")
+    director.approve(str(root), code, by = "user (chat)", user_text = f"approvo {code}")
+    specialists.change_scene(str(root), {"scene": "s1", "voice_volume": 2.04}, by = specialists.EDITOR)
+    runner = director.Run(str(root), session_id = None)
+    calls = []
+
+    def assemble_current(workdir, doc):
+        calls.append(("timeline", doc["scenes"][0]["voice_volume"]))
+
+    def load_current(workdir, app):
+        calls.append(("load", app))
+        return {"app": "fake"}
+
+    def export_current(path):
+        calls.append(("export", path))
+
+    monkeypatch.setattr(director.assemble, "write_timeline", assemble_current)
+    monkeypatch.setattr(director.assemble, "load_into_app", load_current)
+    monkeypatch.setattr(runner, "_export", export_current)
+    monkeypatch.setattr(qc, "check", lambda *a, **k: {"passed": True, "defects": 0, "warnings": 0})
+    assert runner.quality()["passed"]
+    assert calls == [("timeline", 2.04), ("load", None), ("export", "renders/draft.mp4")]
+
+
+def test_delivery_reloads_current_scene_settings_before_export(storyboard_project, monkeypatch):
+    root = storyboard_project
+    code = _brief_and_storyboard(root)
+    director.approve(str(root), code, by = "user (chat)", user_text = f"approvo {code}")
+    runner = director.Run(str(root), session_id = None)
+    calls = []
+    monkeypatch.setattr(runner, "_assemble", lambda name, event: calls.append(("assemble", name)))
+
+    def fail_export(path):
+        calls.append(("export", path))
+        raise director.PipelineError("export failed")
+
+    monkeypatch.setattr(runner, "_export", fail_export)
+    with pytest.raises(director.PipelineError, match = "export failed"):
+        runner.delivery()
+    assert calls == [("assemble", "delivery"), ("export", "deliver/promo-v1.mp4")]
+    assert not layout.read(str(root))[0].get("versions")

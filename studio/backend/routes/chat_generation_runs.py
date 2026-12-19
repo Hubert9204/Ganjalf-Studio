@@ -78,9 +78,9 @@ _EXTERNAL_ROUTING_FIELDS = {
     "encrypted_api_key",
     "provider_base_url",
 }
-# Attachments the composer sends inline. Durable replay has no representation for them.
+# Audio/video and tool-only image inputs still need their own replay support. Normal vision
+# inputs are detached into the supervisor before the request is stored.
 _MEDIA_FIELDS = {
-    "image_base64",
     "audio_base64",
     "extra_audio_base64",
     "video_base64",
@@ -233,7 +233,6 @@ def _sanitize_request(
     # Without this an unservable part is queued at 202 and fails where the caller cannot see it.
     from routes.inference import (
         _admit_tool_access,
-        _messages_have_embedded_image,
         _messages_have_input_audio,
         _reject_unsupported_content_parts,
         _request_has_video,
@@ -262,15 +261,10 @@ def _sanitize_request(
     external = any(raw.get(field) not in (None, "") for field in _EXTERNAL_ROUTING_FIELDS)
     if external:
         _admit_saved_connection(raw, http_request)
-    # This turn's media stays legacy; images of earlier turns are detached before the request persists.
-    latest_user = max(
-        (index for index, message in enumerate(request.messages) if message.role == "user"),
-        default = 0,
-    )
+    # Vision images (including this turn) are detached before persisting a run.
     if (
         any(raw.get(field) not in (None, "") for field in _MEDIA_FIELDS)
         or _messages_have_input_audio(request.messages)
-        or _messages_have_embedded_image(request.messages[latest_user:])
         or _request_has_video(request)
     ):
         raise HTTPException(
@@ -463,7 +457,7 @@ async def create_chat_generation_run(
 def active_chat_generation_runs(
     thread_id: str = Query(alias = "threadId"), current_subject: str = Depends(get_current_subject)
 ):
-    return {"runs": db.list_active(thread_id)}
+    return {"runs": db.list_active(thread_id), "browserActionClaims": True}
 
 
 @router.get("/{run_id}")

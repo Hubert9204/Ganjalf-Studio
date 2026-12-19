@@ -894,3 +894,18 @@ def test_a_link_swapped_in_after_the_checks_is_not_read(workspace, monkeypatch, 
     else:
         assert b"secret" not in __import__("base64").b64decode(request["data"])
         pytest.fail("a swapped link was opened")
+
+
+def test_browser_action_replay_claim_is_one_shot_and_account_scoped():
+    slot = browser_actions.begin_browser_action("replay", "s1", "acct", 60)
+    try:
+        assert browser_actions.claim_browser_action("replay", "s2", "acct") is None
+        assert browser_actions.claim_browser_action("replay", "s1", "other") is None
+        remaining = browser_actions.claim_browser_action("replay", "s1", "acct")
+        assert 0 < remaining <= 60
+        assert browser_actions.claim_browser_action("replay", "s1", "acct") is None
+        assert browser_actions.resolve_browser_action("replay", {"ok": True}, "s1", "acct")
+        assert browser_actions.claim_browser_action("replay", "s1", "acct") is None
+    finally:
+        browser_actions.discard_browser_action("replay", slot)
+    assert browser_actions.claim_browser_action("replay", "s1", "acct") is None

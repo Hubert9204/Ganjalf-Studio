@@ -1171,8 +1171,8 @@ type LocalMediaToolState = Pick<
 >;
 
 /**
- * The Images pill runs on the image or video model loaded in Unsloth: the chat
- * model calls Unsloth tools and one of them is resident. A hosted image model
+ * The Images pill runs on a resident media model, or requests an opt-in image
+ * swap requiring approval. A hosted image model
  * keeps its own image_generation, so it wins.
  */
 export function localImageTool(s: LocalMediaToolState): boolean {
@@ -1208,6 +1208,7 @@ export function localMediaToolsForTurn(
 
 type MediaStatusSnapshot = {
   loaded?: boolean;
+  chat_swap_available?: boolean;
   /** False when the resident model belongs to another account this one may not use. */
   yours?: boolean;
   workflows?: string[] | null;
@@ -1215,7 +1216,7 @@ type MediaStatusSnapshot = {
 } | null;
 
 /**
- * Whether the image and video status responses leave a model this account can render on.
+ * Whether the image and video status responses offer a render or an approved swap.
  * A hidden resident answers `{loaded: true, yours: false}`; the backend never offers the
  * tool for it, so it is not ready here either. An edit-only image model is not ready.
  */
@@ -1225,9 +1226,11 @@ export function localMediaReadyFromStatus(
 ): { image: boolean; video: boolean } {
   return {
     image: Boolean(
-      image?.loaded &&
+      image &&
         image.yours !== false &&
-        (!image.workflows || image.workflows.includes("txt2img")),
+        (image.loaded
+          ? !image.workflows || image.workflows.includes("txt2img")
+          : image.chat_swap_available === true),
     ),
     // Ref2VA needs reference media the chat tool never sends.
     video: Boolean(
@@ -2608,7 +2611,7 @@ type ChatRuntimeStore = {
   supportsBuiltinWebFetch: boolean;
   /** mirrors the backend Settings switch "Keep multiple models loaded". */
   keepModelsLoaded: boolean;
-  /** A text-to-image model is loaded in Unsloth, so the Images pill can offer generate_image. Not persisted. */
+  /** A text-to-image model is resident or an opt-in approved swap is available. Not persisted. */
   localImageModelReady: boolean;
   /** A video model is loaded in Unsloth, so the Images pill can offer generate_video. Not persisted. */
   localVideoModelReady: boolean;

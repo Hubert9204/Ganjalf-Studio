@@ -3205,7 +3205,7 @@ export const it = {
       keepRunningWhenTabClosedDescription:
         "Risposte, ricerca web e Deep Research continuano sul server dopo la chiusura della scheda. Disattiva per fermarle invece.",
       keepRunningWhenTabClosedHint:
-        "Riapri la chat su qualsiasi dispositivo per riprendere un'esecuzione che è andata avanti. Se disattivato, un'esecuzione si ferma circa un minuto dopo la chiusura della sua ultima scheda, quindi un ricaricamento non la ferma. Vale per le esecuzioni avviate dopo la modifica. Le chat temporanee, le risposte dei modelli API o agli allegati e i turni che usano il pannello del browser si fermano sempre con la loro scheda.",
+        "Riapri la chat su qualsiasi dispositivo per riprendere un'esecuzione che è andata avanti. Se disattivato, un'esecuzione si ferma circa un minuto dopo la chiusura della sua ultima scheda, quindi un ricaricamento non la ferma. Vale per le esecuzioni avviate dopo la modifica. Le chat temporanee si fermano quando chiudi la loro scheda. Anche le esecuzioni che non supportano il lavoro in background possono fermarsi.",
       keepRunningWhenTabClosedKeywords:
         "background scheda chiudere chiusa uscire continuare fermare annullare ricerca web dispositivo telefono tab close keep running continue stop cancel deep research web search resume",
       firstTokenLabel: "Limite di attesa del primo token",

@@ -247,11 +247,12 @@ def fetch_latest_release_assets(
 UPDATE_CHECK_ENV = "GANJALF_LLAMA_UPDATE_CHECK"
 
 
-def update_checks_enabled() -> bool:
-    """Ganjalf takes no automatic updates from llama.cpp, whisper.cpp or audio.cpp releases: with
-    GANJALF_LLAMA_UPDATE_CHECK unset nothing asks GitHub for a newer release, so no banner offers
-    one. =1 restores the check. The installed builds and a manual install are untouched."""
-    return (os.environ.get(UPDATE_CHECK_ENV) or "").strip().lower() in ("1", "true", "yes", "on")
+def update_checks_enabled(repo: str) -> bool:
+    """By default check llama.cpp releases only. The existing switch can enable all or disable all."""
+    override = os.environ.get(UPDATE_CHECK_ENV)
+    if override is None:
+        return repo.strip().lower() == "unslothai/llama.cpp"
+    return override.strip().lower() in ("1", "true", "yes", "on")
 
 
 def latest_published_release(
@@ -265,7 +266,7 @@ def latest_published_release(
     failed_at: Optional[dict[str, float]] = None,
 ) -> Optional[str]:
     """Latest release tag with optional short-lived failure caching. Successes use the 24h memory and disk cache; supplying ``failed_at`` also caches failures for ``RELEASE_FAILURE_CACHE_TTL_SECONDS``, while omitting it keeps retry-on-every-call behavior."""
-    if not repo or not update_checks_enabled():
+    if not repo or not update_checks_enabled(repo):
         return None
     # Success timestamps persist to disk and need wall time. Failure timestamps are process-local and use monotonic time so clock changes cannot extend them.
     wall_now = time.time()
@@ -312,7 +313,7 @@ def latest_release_assets(
     fetch: Callable[[str], Optional[dict[str, int]]],
 ) -> Optional[dict[str, int]]:
     """Newest-release asset sizes for `repo`, memoized (24h TTL). None when offline and never fetched. In-memory only, so a restart re-fetches."""
-    if not repo or not update_checks_enabled():
+    if not repo or not update_checks_enabled(repo):
         return None
     now = time.time()
     if not force_refresh:

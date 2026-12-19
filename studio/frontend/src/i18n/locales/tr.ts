@@ -3547,7 +3547,7 @@ export const tr = {
       keepRunningWhenTabClosedDescription:
         "Yanıtlar, web araması ve Derin Araştırma, sekme kapandıktan sonra sunucuda devam eder. Bunun yerine durdurmak için kapatın.",
       keepRunningWhenTabClosedHint:
-        "Devam eden bir çalıştırmayı sürdürmek için sohbeti herhangi bir cihazda yeniden açın. Kapalıyken bir çalıştırma, son sekmesi kapandıktan yaklaşık bir dakika içinde durur; bu nedenle sayfayı yeniden yüklemek onu durdurmaz. Bu ayarı değiştirdikten sonra başlatılan çalıştırmalar için geçerlidir. Geçici sohbetler, API modellerinden gelen veya eklere verilen yanıtlar ve tarayıcı panelini kullanan turlar her zaman sekmeleriyle birlikte durur.",
+        "Devam eden bir çalıştırmayı sürdürmek için sohbeti herhangi bir cihazda yeniden açın. Kapalıyken bir çalıştırma, son sekmesi kapandıktan yaklaşık bir dakika içinde durur; bu nedenle sayfayı yeniden yüklemek onu durdurmaz. Bu ayarı değiştirdikten sonra başlatılan çalıştırmalar için geçerlidir. Geçici sohbetler sekme kapatıldığında durur. Arka planda yürütmeyi desteklemeyen çalıştırmalar da durabilir.",
       keepRunningWhenTabClosedKeywords:
         "arka plan sekme kapat kapandı ayrıl çalışmaya devam et sürdür durdur iptal derin araştırma web araması devam ettir yeniden bağlan cihaz telefon background",
       firstTokenLabel: "İlk token bekleme sınırı",

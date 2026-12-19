@@ -30,27 +30,36 @@ Il commit locale viene da `GANJALF_STUDIO_REVISION`, poi dal file `.ganjalf-revi
 
 L'app desktop (Tauri), se la compili, cerca gli aggiornamenti tra le release di questo fork e non tra quelle di Unsloth. Le release devono essere firmate con la chiave indicata in `studio/src-tauri/tauri.conf.json`: finché il fork non ne pubblica, l'app non trova aggiornamenti.
 
-Restano verso Unsloth solo cose che non installano Ganjalf: i binari precompilati di llama.cpp, audio.cpp e whisper.cpp, il pacchetto `unsloth-zoo`, le note di rilascio e la documentazione di Unsloth. Per llama.cpp la versione la decide Ganjalf (sezione sotto).
+Restano verso Unsloth solo cose che non installano Ganjalf: i binari precompilati di llama.cpp, audio.cpp e whisper.cpp, il pacchetto `unsloth-zoo`, le note di rilascio e la documentazione di Unsloth. Per llama.cpp torna disponibile il normale aggiornamento dei binari (sezione sotto).
 
 ## La versione di llama.cpp
 
 Il fork non contiene codice di llama.cpp: l'installer (`studio/install_llama_prebuilt.py`) scarica un binario già compilato dalle release di [`unslothai/llama.cpp`](https://github.com/unslothai/llama.cpp/releases), e lo salva in `~/.ganjalf-studio/llama.cpp` con un file `UNSLOTH_PREBUILT_INFO.json` che registra il `release_tag` installato.
 
-Il launcher imposta `UNSLOTH_LLAMA_KEEP_PREBUILT=1`, quindi una reinstallazione non cambia il llama.cpp già presente. Da solo questo lo lascerebbe fermo per sempre: un modello con una nuova architettura o un nuovo pre-tokenizer non si caricherebbe (è successo con Qwen4: `unknown pre-tokenizer type: 'qwen4'`). Per questo il launcher **fissa anche la release da installare**:
+Il launcher non impone più una versione predefinita né il blocco della build installata.
+L'installazione e le reinstallazioni usano la selezione di una release compatibile già prevista
+dall'installer Unsloth; quando Studio è in esecuzione il controllo di aggiornamento di llama.cpp
+è abilitato di default, così l'interfaccia può offrire l'aggiornamento. Il controllo non sostituisce
+il motore mentre sta generando e non provoca una reinstallazione a ogni avvio.
 
-- il valore predefinito è in `scripts/ganjalf-launch.sh` (`GANJALF_LLAMA_RELEASE_TAG`); oggi è `b13171-mix-fb9792b`, cioè upstream b13171 (che contiene già `model: qwen4`, [ggml-org/llama.cpp#33626](https://github.com/ggml-org/llama.cpp/pull/33626), arrivata upstream in b12969) più le ottimizzazioni CUDA e MoE di Unsloth;
-- il tag fa parte del marker di installazione: cambiandolo, al lancio successivo parte una sola reinstallazione, che sostituisce un llama.cpp con `release_tag` diverso e mantiene quello che coincide;
-- a ogni avvio il launcher stampa quale build è installata e avvisa se non coincide con il pin (per esempio se il download è fallito: in quel caso l'installer tiene la build precedente).
+Ganjalf non contiene una propria copia modificata dei sorgenti C++: le personalizzazioni
+di caricamento, cache MoE, routing e strumenti sono nel livello Python/shell. Il motore continua
+a provenire dalle release Unsloth, con le loro ottimizzazioni e i controlli dell'installer.
+La politica di aggiornamento di Ganjalf, unsloth-zoo, audio.cpp e whisper.cpp non cambia.
 
 | Variabile | Effetto |
 |---|---|
-| `GANJALF_LLAMA_RELEASE_TAG=<tag>` | usa quella release pubblicata, anche più vecchia (rollback: `b12966-mix-e49c75f`) |
-| `GANJALF_LLAMA_RELEASE_TAG=` (vuota) | nessun pin: resta la build installata, come prima |
-| `UNSLOTH_LLAMA_RELEASE_TAG=<tag>` | se già impostata, ha la precedenza sul valore del launcher |
+| `GANJALF_LLAMA_RELEASE_TAG=<tag>` | installa una specifica release pubblicata, anche più vecchia (rollback: `b12966-mix-e49c75f`) |
+| `GANJALF_LLAMA_RELEASE_TAG=` (vuota o non impostata) | nessun pin: normale selezione della release compatibile |
+| `UNSLOTH_LLAMA_RELEASE_TAG=<tag>` | se impostata, ha la precedenza sul valore del launcher |
+| `UNSLOTH_LLAMA_KEEP_PREBUILT=1` | conserva una build GPU compatibile durante una reinstallazione, salvo pin incompatibile |
+| `GANJALF_LLAMA_UPDATE_CHECK=0` | disabilita i controlli sulle release |
+| `GANJALF_LLAMA_UPDATE_CHECK=1` | abilita esplicitamente anche i controlli di audio.cpp e whisper.cpp, come prima |
 
-**Per passare a una build più recente** (per esempio per un nuovo modello): scegli il tag in [releases](https://github.com/unslothai/llama.cpp/releases), cambia il valore predefinito nel launcher e fai `git pull && bash scripts/ganjalf-launch.sh`. Prima di cambiarlo verifica che la release contenga la PR che ti serve, leggendone le note.
-
-La reinstallazione per il cambio di tag riesegue `install.sh --local` per intero (frontend e dipendenze compresi), non solo il download di llama.cpp. Se Studio è in esecuzione l'installer di llama.cpp si rifiuta di sostituire i binari: chiudilo prima.
+Il cambio del pin, incluso il ritorno alla selezione senza pin, modifica il marker di installazione
+e può comportare una reinstallazione completa una volta sola. Per gli aggiornamenti successivi,
+usa l'interfaccia di Studio o il normale installer. Chiudi Studio prima di una reinstallazione
+manuale che sostituisce i binari.
 
 Il launcher cerca la build installata in `~/.ganjalf-studio/llama.cpp` e poi in `~/.unsloth/llama.cpp`. Se `GANJALF_HOME` è diverso, vale la cartella `llama.cpp` dentro `GANJALF_HOME`.
 

@@ -11,7 +11,7 @@ import type { ThreadMessage } from "@assistant-ui/react";
 
 import type { MessageRecord } from "../src/features/chat/types.ts";
 import { readSrc } from "./helpers/kit.ts";
-import { unmarkLiveElsewhere } from "../src/features/chat/utils/remote-live-stream.ts";
+import { stripLegacyStreamMetadata } from "../src/features/chat/utils/remote-live-stream.ts";
 
 const PROVIDER = readSrc("features/chat/runtime-provider.tsx");
 const SYNC = readSrc("features/chat/utils/delete-thread-message.ts");
@@ -47,8 +47,7 @@ function loadToThreadMessage(): (m: MessageRecord) => ThreadMessage {
     cloneAttachments: () => [],
     restoredAssistantStatus: () => ({ type: "complete", reason: "stop" }),
     generationIsCorroboratedLive: () => false,
-    isLiveElsewhere: () => false,
-    markLiveElsewhere: (custom: Record<string, unknown>) => custom,
+    stripLegacyStreamMetadata,
     Date,
   });
 }
@@ -65,7 +64,7 @@ function loadExportedItemToRecord(): (
   );
   return run(source, "globalThis.__fn = exportedItemToRecord;", {
     Date,
-    unmarkLiveElsewhere,
+    stripLegacyStreamMetadata,
   });
 }
 

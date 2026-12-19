@@ -542,3 +542,15 @@ test("Stop before admission resolves still reaches the server", () => {
     postLegacyCancel: false,
   });
 });
+
+test("browser-enabled durability is negotiated, not assumed for an older backend", async () => {
+  let supported = false;
+  globalThis.fetch = (async () => new Response(JSON.stringify({
+    runs: [],
+    ...(supported ? { browserActionClaims: true } : {}),
+  }), { status: 200, headers: { "content-type": "application/json" } })) as typeof fetch;
+  assert.equal(await supportsChatGenerationRuns("thread-1"), true);
+  assert.equal(await supportsChatGenerationRuns("thread-1", undefined, { requiresBrowserActionClaims: true }), false);
+  supported = true;
+  assert.equal(await supportsChatGenerationRuns("thread-1", undefined, { requiresBrowserActionClaims: true }), true);
+});

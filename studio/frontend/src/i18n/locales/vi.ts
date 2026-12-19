@@ -3548,7 +3548,7 @@ export const vi = {
       keepRunningWhenTabClosedDescription:
         "Câu trả lời, tìm kiếm trên web và Nghiên cứu chuyên sâu tiếp tục chạy trên máy chủ sau khi đóng thẻ. Tắt để dừng chúng thay vào đó.",
       keepRunningWhenTabClosedHint:
-        "Mở lại cuộc trò chuyện trên bất kỳ thiết bị nào để tiếp tục một lượt chạy vẫn đang diễn ra. Khi tắt, lượt chạy dừng trong khoảng một phút sau khi thẻ cuối cùng của nó đóng, nên tải lại trang sẽ không làm nó dừng. Áp dụng cho các lượt chạy bắt đầu sau khi bạn thay đổi cài đặt này. Cuộc trò chuyện tạm thời, câu trả lời từ mô hình API hoặc cho tệp đính kèm, và các lượt dùng bảng trình duyệt luôn dừng cùng thẻ của chúng.",
+        "Mở lại cuộc trò chuyện trên bất kỳ thiết bị nào để tiếp tục một lượt chạy vẫn đang diễn ra. Khi tắt, lượt chạy dừng trong khoảng một phút sau khi thẻ cuối cùng của nó đóng, nên tải lại trang sẽ không làm nó dừng. Áp dụng cho các lượt chạy bắt đầu sau khi bạn thay đổi cài đặt này. Cuộc trò chuyện tạm thời dừng khi đóng thẻ. Các lượt chạy không hỗ trợ chạy nền cũng có thể dừng.",
       keepRunningWhenTabClosedKeywords:
         "background tab close closed leave keep running continue stop cancel deep research web search resume reconnect device phone chạy nền thẻ đóng tiếp tục dừng hủy nghiên cứu chuyên sâu tìm kiếm kết nối lại thiết bị điện thoại",
       firstTokenLabel: "Giới hạn chờ token đầu tiên",

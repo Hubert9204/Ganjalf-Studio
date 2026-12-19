@@ -1088,12 +1088,12 @@ def execute_browser_tool(
     except ValueError:
         return "Error: the website access policy could not be read, so the browser stays closed."
     action_id = new_action_id()
-    slot = begin_browser_action(action_id, session_id, current_account_id())
     wait = (
         _ACTION_TIMEOUT_S
         if timeout is None
         else max(_MIN_ACTION_TIMEOUT_S, min(float(timeout), _ACTION_TIMEOUT_S))
     )
+    slot = begin_browser_action(action_id, session_id, current_account_id(), wait)
     try:
         output_callback(
             {

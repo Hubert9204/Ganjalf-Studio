@@ -3549,7 +3549,7 @@ export const id = {
       keepRunningWhenTabClosedDescription:
         "Balasan, pencarian web, dan Riset Mendalam terus berjalan di server setelah tab ditutup. Nonaktifkan untuk menghentikannya.",
       keepRunningWhenTabClosedHint:
-        "Buka kembali chat di perangkat apa pun untuk melanjutkan proses yang tetap berjalan. Jika nonaktif, proses berhenti dalam sekitar satu menit setelah tab terakhirnya ditutup, sehingga memuat ulang tidak menghentikannya. Berlaku untuk proses yang dimulai setelah Anda mengubah ini. Chat sementara, balasan dari model API atau untuk lampiran, dan giliran yang menggunakan panel browser selalu berhenti bersama tabnya.",
+        "Buka kembali chat di perangkat apa pun untuk melanjutkan proses yang tetap berjalan. Jika nonaktif, proses berhenti dalam sekitar satu menit setelah tab terakhirnya ditutup, sehingga memuat ulang tidak menghentikannya. Berlaku untuk proses yang dimulai setelah Anda mengubah ini. Chat sementara berhenti saat tabnya ditutup. Proses yang tidak mendukung eksekusi di latar belakang juga dapat berhenti.",
       keepRunningWhenTabClosedKeywords:
         "background tab close closed leave keep running continue stop cancel deep research web search resume reconnect device phone latar belakang tutup tetap berjalan lanjutkan hentikan riset ponsel",
       firstTokenLabel: "Batas waktu tunggu token pertama",

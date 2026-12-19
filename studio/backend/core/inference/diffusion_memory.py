@@ -1457,6 +1457,13 @@ def _settle_delay(delay_s: float) -> float:
         return delay_s  # a typo in the env must not change production behaviour
 
 
+def _settle_sleep(delay_s: float) -> None:
+    """Wait between GPU memory samples without coupling test doubles to other threads."""
+    import time
+
+    time.sleep(delay_s)
+
+
 def settled_snapshot_device_memory(
     target: Any,
     attempts: int = 3,
@@ -1495,8 +1502,7 @@ def settled_snapshot_device_memory(
         if attempt == 0 and can_stop is not None and can_stop(best):
             break
         try:
-            import time
-            time.sleep(delay_s)
+            _settle_sleep(delay_s)
         except Exception:  # noqa: BLE001
             break
         nxt = snapshot_device_memory(target)

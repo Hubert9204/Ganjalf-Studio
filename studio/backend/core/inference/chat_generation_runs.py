@@ -444,12 +444,25 @@ def detach_embedded_images(request_payload: dict[str, Any]) -> dict[str, str]:
             digest = hashlib.sha256(url.encode("utf-8")).hexdigest()
             images[digest] = url
             image_url["url"] = digest
+    # The local composer also sends the newest image as a top-level base64
+    # field. Keep it out of request_json just like the images in message parts.
+    raw = request_payload.get("image_base64")
+    if isinstance(raw, str) and raw:
+        digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()
+        images[digest] = raw
+        request_payload["image_base64"] = f"sha256:{digest}"
     return images
 
 
 def _attach_embedded_images(request_payload: dict[str, Any], images: dict[str, str]) -> None:
     for image_url in _image_urls(request_payload):
         image_url["url"] = images.get(image_url.get("url"), image_url.get("url"))
+    raw = request_payload.get("image_base64")
+    if isinstance(raw, str) and raw.startswith("sha256:"):
+        original = images.get(raw.removeprefix("sha256:"))
+        if original is None:
+            raise RuntimeError("The original vision input is no longer available")
+        request_payload["image_base64"] = original
 
 
 class ChatGenerationSupervisor:

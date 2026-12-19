@@ -587,6 +587,9 @@ async function recoverRun(
     restoredAssistantStatus: () => ({ type: "complete", reason: "stop" }),
     isTerminalChatGenerationRun: () => !options.stallBefore,
     forgetServerActiveGenerationRun() {},
+    ownsBrowserRun: () => false,
+    forgetBrowserRun() {},
+    AbortController,
     ChatGenerationStalledError,
   });
   vm.runInContext(executable, context);

@@ -266,6 +266,7 @@ export async function supportsChatGenerationRuns(
   options: {
     isHidden?: () => boolean;
     delay?: (failures: number) => number;
+    requiresBrowserActionClaims?: boolean;
   } = {},
 ): Promise<boolean> {
   const query = new URLSearchParams({ threadId });
@@ -279,8 +280,8 @@ export async function supportsChatGenerationRuns(
         { signal },
       );
       if (response.status === 404 || response.status === 405) return false;
-      await json<{ runs: ChatGenerationRun[] }>(response);
-      return true;
+      const capability = await json<{ runs: ChatGenerationRun[]; browserActionClaims?: boolean }>(response);
+      return !options.requiresBrowserActionClaims || capability.browserActionClaims === true;
     } catch (error) {
       if (signal?.aborted || isPermanent(error)) throw error;
       failures += 1;

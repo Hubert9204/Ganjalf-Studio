@@ -474,7 +474,12 @@ def test_tool_uses_swap_only_when_enabled(monkeypatch, tmp_path):
     )
     assert calls == []
     monkeypatch.setenv(swap.SWAP_ENV, "1")
-    assert tool.run_generate_image({"prompt": "a cat"}, workdir = str(tmp_path)) == "swapped"
+    result = tool.run_generate_image({"prompt": "a cat"}, workdir = str(tmp_path))
+    assert "explicit user approval" in result
+    assert calls == []
+    assert tool.run_generate_image(
+        {"prompt": "a cat"}, workdir = str(tmp_path), swap_approved = True
+    ) == "swapped"
     assert len(calls) == 1 and callable(calls[0]["render"]) and callable(calls[0]["stop_render"])
 
 
@@ -485,6 +490,30 @@ def test_tool_offered_when_swap_can_load_default(monkeypatch):
     monkeypatch.setattr(swap, "chat_can_swap", lambda: True)
     offered = media_chat_tools.offered_media_chat_tools({"generate_image", "generate_video"})
     assert [t["function"]["name"] for t in offered] == ["generate_image"]
+
+
+def test_chat_swap_capability_respects_credentials_and_residency(monkeypatch):
+    from dataclasses import replace
+    from types import SimpleNamespace
+
+    import routes.inference as routes
+    from hub.services.models import account_access
+    from utils.account_context import run_as
+
+    backend = SimpleNamespace(is_loaded = True)
+    monkeypatch.setattr(routes, "get_llama_cpp_backend", lambda: backend)
+    monkeypatch.setattr(account_access, "resident_hidden", lambda modality: False)
+    monkeypatch.setenv(swap.SWAP_ENV, "0")
+    assert not run_as(OWNER, swap.chat_can_swap)
+    monkeypatch.setenv(swap.SWAP_ENV, "1")
+    assert run_as(OWNER, swap.chat_can_swap)
+    assert not run_as(replace(OWNER, load_policy = "never"), swap.chat_can_swap)
+    assert not run_as(replace(OWNER, via_api_key = True), swap.chat_can_swap)
+    backend.is_loaded = False
+    assert not run_as(OWNER, swap.chat_can_swap)
+    backend.is_loaded = True
+    monkeypatch.setattr(account_access, "resident_hidden", lambda modality: modality == "diffusion")
+    assert not run_as(OWNER, swap.chat_can_swap)
 
 
 def test_default_image_model_order(monkeypatch):
@@ -750,20 +779,16 @@ def test_cleanup_unloads_only_the_load_this_swap_admitted(monkeypatch):
     assert _studio_image_unload(monkeypatch, admitted = True, status = {"loaded": False}) == 1
 
 
-def test_tool_description_unchanged_while_swap_is_off(monkeypatch):
-    """With the swap off, the schema text matches the one before the swap existed."""
+def test_tool_description_distinguishes_generation_from_code_and_swap(monkeypatch):
     from core.inference import generate_image_tool as tool
 
     monkeypatch.setattr(swap, "swap_enabled", lambda: False)
     off = tool.generate_image_schema({})["function"]["description"]
-    assert off == (
-        "Generate one image with the image model loaded in Unsloth Studio. Write the full prompt "
-        "yourself from the user's request: subject, setting, style, lighting and composition. Steps "
-        "and guidance follow the loaded model's own defaults; the size defaults to 1024x1024. It "
-        "never loads or unloads a model."
-    )
+    assert "explicitly requests an actual generated image" in off
+    assert "never loads or unloads a model" in off
     monkeypatch.setattr(swap, "swap_enabled", lambda: True)
     on = tool.generate_image_schema({})["function"]["description"]
+    assert "requires the user to approve" in on
     assert "never loads or unloads" not in on
 
 
@@ -846,3 +871,18 @@ def test_beside_load_kept_only_after_a_finished_render(stopped):
     names = [e[0] for e in log]
     assert ("image.unload" in names) is stopped
     assert result == (swap.ERR_STOPPED if stopped else result) and chat.resident
+
+
+@pytest.mark.parametrize("mode, bypass, confirm", [
+    ("auto", False, True), ("off", False, True), ("full", True, False),
+])
+def test_eviction_requires_consent_independent_of_permission_mode(monkeypatch, mode, bypass, confirm):
+    from state.tool_policy import needs_tool_confirmation, tool_call_may_prompt
+
+    monkeypatch.setattr(swap, "swap_enabled", lambda: True)
+    options = dict(permission_mode = mode, bypass_permissions = bypass,
+                   confirm_tool_calls = confirm, name = "generate_image")
+    assert tool_call_may_prompt(**options)
+    assert needs_tool_confirmation(**options, arguments = {"prompt": "cat"})
+    monkeypatch.setattr(swap, "swap_enabled", lambda: False)
+    assert not needs_tool_confirmation(**options, arguments = {"prompt": "cat"})

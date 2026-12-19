@@ -9,11 +9,7 @@ import {
   restoredAssistantStatus,
 } from "./continuation";
 import { resolveSavedBranchHead } from "./message-order";
-import {
-  LIVE_ELSEWHERE_KEY,
-  carryLiveElsewhere,
-  liveViewOfStored,
-} from "./remote-live-stream";
+import { stripLegacyStreamMetadata } from "./remote-live-stream";
 import {
   generationNeedsRecovery,
   generationRawContent,
@@ -64,7 +60,7 @@ export function shouldReconcileOrdinaryStoredAssistant(options: {
     return false;
   }
 
-  const storedMeta = (stored.metadata ?? {}) as Record<string, unknown>;
+  const storedMeta = stripLegacyStreamMetadata((stored.metadata ?? {}) as Record<string, unknown>);
   const storedRunId = storedMeta.generationRunId;
   if (typeof storedRunId === "string") {
     if (isLiveGenerationRun(storedRunId)) {
@@ -90,6 +86,7 @@ export function shouldReconcileOrdinaryStoredAssistant(options: {
   const runtimeKey = contentProjectionKey(runtime.content);
   return (
     storedKey !== runtimeKey ||
+    stripLegacyStreamMetadata(runtimeMeta) !== runtimeMeta ||
     readIncompleteInfo({ custom: storedMeta })?.reason !==
       readIncompleteInfo({ custom: runtimeMeta })?.reason
   );
@@ -128,24 +125,20 @@ export function reconcileOrdinarySavedMessagesInExport(
     }
 
     const custom = runtimeCustom(item.message);
-    // Read the stored stamp the way a fresh load would: another device's live stream is not
-    // an interruption (see remote-live-stream.ts).
-    const storedView = liveViewOfStored(
-      stored.metadata as Record<string, unknown> | undefined,
+    const storedView = stripLegacyStreamMetadata(
+      (stored.metadata ?? {}) as Record<string, unknown>,
     );
     const incomplete = readIncompleteInfo({ custom: storedView });
+    const clean = stripLegacyStreamMetadata(custom);
     const statusChanged =
       incomplete?.reason !== readIncompleteInfo({ custom })?.reason ||
-      (storedView[LIVE_ELSEWHERE_KEY] === true) !== (custom[LIVE_ELSEWHERE_KEY] === true);
+      clean !== custom;
     if (!statusChanged && contentProjectionKey(imported) === runtimeKey) {
       return item;
     }
 
     changed = true;
-    const nextCustom = carryLiveElsewhere(
-      statusChanged ? { ...custom, incomplete: incomplete ?? undefined } : custom,
-      storedView,
-    );
+    const nextCustom = statusChanged ? { ...clean, incomplete: incomplete ?? undefined } : clean;
     const status = restoredAssistantStatus({ custom: nextCustom });
     return {
       ...item,

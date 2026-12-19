@@ -498,6 +498,7 @@ import {
   ChatGenerationStalledError,
   chatGenerationStopPlan,
   isLegacyFallbackChatGenerationAdmissionError,
+  isTerminalChatGenerationRun,
   type ChatGenerationRun,
   type ChatGenerationStatus,
   createChatGenerationRunUntilAbort,
@@ -506,6 +507,7 @@ import {
   supportsChatGenerationRuns,
 } from "./chat-generation-api";
 import { isDurableRunCandidate, turnRequiresLegacyStream } from "./durable-gate";
+import { rememberBrowserRun, forgetBrowserRun } from "../utils/browser-generation-recovery";
 import {
   evictedSlotsFrom,
   resyncEvicted,
@@ -5835,8 +5837,7 @@ export function createOpenAIStreamAdapter(
           : generationUserMessage?.id,
       );
 
-      // The durability gate keys on THIS turn's attachments only, so an old screenshot does not keep
-      // every later text turn off the durable path.
+      // Only this turn's unsupported attachments can require a legacy stream.
       const currentTurnMessages = [generationUserMessage] as unknown as Parameters<
         typeof findLatestUserImageBase64
       >[0];
@@ -5847,9 +5848,9 @@ export function createOpenAIStreamAdapter(
         throw new Error("Attach only one image for MCP tools per message.");
       }
       const currentTurnCarriesMedia = Boolean(
-        // A tool-only image needs the live stream to ask before it is sent.
+        // Ordinary vision input is detached into the durable supervisor. Tool-only
+        // images and audio/video inputs still have specialised stream paths.
         mcpImage ||
-          findLatestUserImageBase64(currentTurnMessages) ||
           findLatestUserAudioBase64(currentTurnMessages, !queuedRunSettings && !continuation) ||
           findLatestUserVideoBase64(currentTurnMessages),
       );
@@ -5857,7 +5858,7 @@ export function createOpenAIStreamAdapter(
         // A saved key is resolved by the server; buildExternalRoutingFields sends headers only with a browser key.
         externalKeyInBrowser: isExternalRequest && externalApiKey !== "",
         modelIsAudio: activeModel?.isAudio,
-        loadedIsDiffusion: runtime.loadedIsDiffusion,
+        loadedIsDiffusion: !isExternalRequest && runtime.loadedIsDiffusion,
         // Turn-scoped, not thread-scoped: see currentTurnCarriesMedia above.
         turnCarriesMedia: currentTurnCarriesMedia,
         // Yield the partial first so autosave lands before admission, which 409s substantive placeholders.
@@ -7338,67 +7339,66 @@ export function createOpenAIStreamAdapter(
             await ThreadAutosaveHandle.awaitFirstSave(resolvedThreadId);
             if (generationDecision === "pending") {
               // Keyed on `enabled_tools`, never `requestPayload.tools`: see durable-gate.ts.
-              if (turnRequiresLegacyStream(requestPayload)) {
-                // Only a tool chain the BROWSER must execute needs the live tab; everything else is durable.
+              const needsBrowserClaims = turnRequiresLegacyStream(requestPayload);
+              const admission = explicitStopSignal(runSignal);
+              const supported = await supportsChatGenerationRuns(
+                resolvedThreadId!,
+                admission.signal,
+                { requiresBrowserActionClaims: needsBrowserClaims },
+              ).finally(admission.dispose);
+              if (!supported) {
                 generationDecision = "legacy";
               } else {
-                const admission = explicitStopSignal(runSignal);
-                const supported = await supportsChatGenerationRuns(
-                  resolvedThreadId!,
-                  admission.signal,
-                ).finally(admission.dispose);
-                if (!supported) {
-                  generationDecision = "legacy";
-                } else {
-                  generationDecision = "durable";
-                  // Claim before admission: the run is visible through /active as soon as the POST lands.
-                  claimLiveGenerationRun(cancelId, resolvedThreadId!, {
-                    provisional: true,
-                  });
-                  try {
-                    generationRun = await createChatGenerationRunUntilAbort(
-                      {
-                        runId: cancelId,
-                        threadId: resolvedThreadId!,
-                        userMessageId: generationUserMessage!.id,
-                        assistantMessageId: unstable_assistantMessageId!,
-                        requestPayload,
-                        ...tabCloseRunFields(
-                          runtime.keepRunningWhenTabClosed,
-                        ),
-                      },
-                      runSignal,
-                    );
-                  } catch (error) {
-                    if (!isLegacyFallbackChatGenerationAdmissionError(error)) {
-                      throw error;
-                    }
-                    // Durable recovery cannot replay server-side tool events yet, so use the legacy stream.
-                    generationDecision = "legacy";
-                    // Release now: a lingering claim would let the cap fire on a checkpoint-only stream.
-                    releaseLiveGenerationRun(cancelId);
+                generationDecision = "durable";
+                if (needsBrowserClaims) rememberBrowserRun(cancelId);
+                // Claim before admission: the run is visible through /active as soon as the POST lands.
+                claimLiveGenerationRun(cancelId, resolvedThreadId!, {
+                  provisional: true,
+                });
+                try {
+                  generationRun = await createChatGenerationRunUntilAbort(
+                    {
+                      runId: cancelId,
+                      threadId: resolvedThreadId!,
+                      userMessageId: generationUserMessage!.id,
+                      assistantMessageId: unstable_assistantMessageId!,
+                      requestPayload,
+                      ...tabCloseRunFields(
+                        runtime.keepRunningWhenTabClosed,
+                      ),
+                    },
+                    runSignal,
+                  );
+                } catch (error) {
+                  if (!isLegacyFallbackChatGenerationAdmissionError(error)) {
+                    throw error;
                   }
-                  if (!generationRun) {
-                    // Null on a Stop race or an unparsable 2xx body; a bare return settles both as complete.
-                    if (generationDecision === "durable") {
-                      if (runSignal.aborted) {
-                        throw runSignal.reason ??
-                          new DOMException("Aborted", "AbortError");
-                      }
-                      throw new Error(
-                        "The server accepted the request without starting a generation run",
-                      );
+                  // An older server or unsupported input requires its legacy path.
+                  generationDecision = "legacy";
+                  forgetBrowserRun(cancelId);
+                  // Release now: a lingering claim would let the cap fire on a checkpoint-only stream.
+                  releaseLiveGenerationRun(cancelId);
+                }
+                if (!generationRun) {
+                  // Null on a Stop race or an unparsable 2xx body; a bare return settles both as complete.
+                  if (generationDecision === "durable") {
+                    if (runSignal.aborted) {
+                      throw runSignal.reason ??
+                        new DOMException("Aborted", "AbortError");
                     }
-                  } else {
-                    generationRunId = generationRun.id;
-                    // Re-claimed in case the server echoes a different id; both are released in the finally.
-                    claimLiveGenerationRun(generationRunId, resolvedThreadId!);
-                    generationStatus = generationRun.status;
-                    if (generationStopRequested) {
-                      void cancelChatGenerationRun(generationRun.id).catch(
-                        () => {},
-                      );
-                    }
+                    throw new Error(
+                      "The server accepted the request without starting a generation run",
+                    );
+                  }
+                } else {
+                  generationRunId = generationRun.id;
+                  // Re-claimed in case the server echoes a different id; both are released in the finally.
+                  claimLiveGenerationRun(generationRunId, resolvedThreadId!);
+                  generationStatus = generationRun.status;
+                  if (generationStopRequested) {
+                    void cancelChatGenerationRun(generationRun.id).catch(
+                      () => {},
+                    );
                   }
                 }
               }
@@ -7797,12 +7797,16 @@ export function createOpenAIStreamAdapter(
                             useChatRuntimeStore.getState().chatFullAccessGrants, liveThreadKey(serverCancel), cancelId,
                           ),
                           temporary: browserTemporary,
+                          claim: generationDecision === "durable",
                           signal: runSignal,
                         });
                       }
                     },
                     // A stale chunk after an update: answer now rather than leave the tool waiting.
                     () => {
+                      // Durable recovery may still claim the action, so do not answer
+                      // for an action this tab never claimed.
+                      if (generationDecision === "durable") return;
                       const raw = (request ?? {}) as Record<string, unknown>;
                       if (typeof raw.id !== "string") return;
                       void authFetch("/api/inference/browser-action-result", {
@@ -9450,7 +9454,12 @@ export function createOpenAIStreamAdapter(
         // serverCancel narrows both clears: runs with no resolved thread id share the "__default" key.
         runtime.setThreadRunning(cleanupKey, false, { owner: serverCancel });
         runtime.clearThreadServerCancel(cleanupKey, serverCancel);
-        if (browserTools.length > 0) endBrowserAgentRun(cancelId);
+        if (browserTools.length > 0) {
+          if (generationDecision === "legacy" || (generationRun && isTerminalChatGenerationRun(generationRun))) {
+            forgetBrowserRun(cancelId);
+          }
+          endBrowserAgentRun(cancelId);
+        }
       }
     },
   } satisfies ChatModelAdapter;

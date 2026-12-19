@@ -629,6 +629,13 @@ class Run:
 
     def quality(self) -> dict:
         name = "qc"
+        # A stopped run may leave the editor's saved project behind creative.json
+        # (e.g. scene gains were persisted just before the process was ejected).
+        # Rebuild from the approved project's current scenes before measuring, not
+        # from a possibly stale app document. Assets and completed phases are reused.
+        if self.stopped():
+            raise PipelineError("stopped")
+        self._assemble(name, "current scene settings loaded in the app before quality control")
         report: dict = {}
         for round_no in range(MAX_FIX_ROUNDS + 1):
             if self.stopped():
@@ -720,6 +727,11 @@ class Run:
 
     def delivery(self) -> dict:
         name = "delivery"
+        # Delivery may itself be resumed after an app/backend restart. Export the
+        # authoritative timeline and measure this exact file again before recording it.
+        if self.stopped():
+            raise PipelineError("stopped")
+        self._assemble(name, "current scene settings loaded in the app before delivery")
         doc = self.doc()
         slug = (
             re.sub(r"[^a-z0-9]+", "-", str(doc.get("title") or "film").lower()).strip("-")[:40]
@@ -942,7 +954,7 @@ def tool(
                 delivered = result.get("delivery") or {}
                 return (
                     f"Pipeline done. Film: {delivered.get('film')} (asset {delivered.get('asset')}); quality "
-                    f"control passed. Scenes changed after the approval: {delivered.get('changed_after_approval', 0)}.\n"
+                    f"control passed. Scene edits recorded after the approval: {delivered.get('changed_after_approval', 0)}.\n"
                     + "\n".join(result["log"])
                 )
             return (

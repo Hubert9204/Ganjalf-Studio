@@ -31,8 +31,7 @@ _backend_root = Path(__file__).resolve().parent.parent
 if str(_backend_root) not in sys.path:
     sys.path.insert(0, str(_backend_root))
 
-# Ganjalf: no automatic llama.cpp release checks by default (utils/prebuilt/freshness_flow.py);
-# the update-check code stays, so its tests run with the check on.
+# Ganjalf defaults to llama.cpp release checks only. Tests exercise all runtime update checks.
 os.environ.setdefault("GANJALF_LLAMA_UPDATE_CHECK", "1")
 
 # Import the real loggers package first: test stubs without __path__ break

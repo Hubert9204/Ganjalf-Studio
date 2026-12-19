@@ -125,6 +125,6 @@ test("a failed whole-chat save keeps later checkpoints whole until one lands", (
   const provider = readSrc("features/chat/runtime-provider.tsx");
   assert.match(
     provider,
-    /const partial = replyOnly && !fullSaveDueRef\.current\.has\(threadId\);\s*if \(!partial\) fullSaveDueRef\.current\.add\(threadId\);\s*await syncExportedRepositoryToBackend\(remoteId, exported, \{\s*replyOnly: partial,[^}]*heartbeat: replyOnly,\s*\}\);\s*if \(!partial\) fullSaveDueRef\.current\.delete\(threadId\);/,
+    /const partial = replyOnly && !fullSaveDueRef\.current\.has\(threadId\);\s*if \(!partial\) fullSaveDueRef\.current\.add\(threadId\);\s*await syncExportedRepositoryToBackend\(remoteId, exported, \{\s*replyOnly: partial,\s*\}\);\s*if \(!partial\) fullSaveDueRef\.current\.delete\(threadId\);/,
   );
 });

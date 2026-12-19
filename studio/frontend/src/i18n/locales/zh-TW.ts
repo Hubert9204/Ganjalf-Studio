@@ -3394,7 +3394,7 @@ export const zhTW = {
       keepRunningWhenTabClosedDescription:
         "關閉分頁後，回覆、網頁搜尋和深度研究會在伺服器上繼續進行。關閉此選項則會改為停止它們。",
       keepRunningWhenTabClosedHint:
-        "在任何裝置上重新開啟聊天，即可接續仍在進行的執行。關閉此選項時，執行會在最後一個分頁關閉後約一分鐘內停止，因此重新載入不會使其停止。僅適用於變更此設定後才開始的執行。暫時聊天、API 模型的回覆或針對附件的回覆，以及使用瀏覽器面板的回合，一律會隨分頁關閉而停止。",
+        "在任何裝置上重新開啟聊天，即可接續仍在進行的執行。關閉此選項時，執行會在最後一個分頁關閉後約一分鐘內停止，因此重新載入不會使其停止。僅適用於變更此設定後才開始的執行。暫時聊天會在分頁關閉時停止。不支援背景執行的工作也可能停止。",
       keepRunningWhenTabClosedKeywords:
         "背景 分頁 關閉 離開 繼續執行 繼續 停止 取消 深度研究 網頁搜尋 接續 重新連線 裝置 手機 background tab close closed leave keep running continue stop cancel deep research web search resume reconnect device phone",
       firstTokenLabel: "首個 token 等待上限",

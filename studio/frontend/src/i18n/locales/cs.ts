@@ -3565,7 +3565,7 @@ export const cs = {
       keepRunningWhenTabClosedDescription:
         "Odpovědi, vyhledávání na webu a Hloubkový výzkum pokračují po zavření karty na serveru. Vypnutím je místo toho zastavíte.",
       keepRunningWhenTabClosedHint:
-        "Chcete-li navázat na běh, který pokračoval, otevřete chat znovu v libovolném zařízení. Když je vypnuto, běh se zastaví zhruba do minuty po zavření jeho poslední karty, takže ho opětovné načtení stránky nezastaví. Platí pro běhy spuštěné po změně tohoto nastavení. Dočasné chaty, odpovědi modelů API nebo odpovědi na přílohy a výměny, které používají panel prohlížeče, se vždy zastaví spolu se svou kartou.",
+        "Chcete-li navázat na běh, který pokračoval, otevřete chat znovu v libovolném zařízení. Když je vypnuto, běh se zastaví zhruba do minuty po zavření jeho poslední karty, takže ho opětovné načtení stránky nezastaví. Platí pro běhy spuštěné po změně tohoto nastavení. Dočasné chaty se při zavření karty zastaví; totéž může platit pro běhy bez podpory práce na pozadí.",
       keepRunningWhenTabClosedKeywords:
         "pozadí karta zavřít zavřená opustit pokračovat zastavit zrušit hloubkový výzkum vyhledávání na webu obnovit znovu připojit zařízení telefon background tab close closed leave keep running continue stop cancel deep research web search resume reconnect device phone",
       firstTokenLabel: "Limit čekání na první token",

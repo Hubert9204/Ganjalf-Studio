@@ -5,6 +5,7 @@ import { readGenerationProgress } from "./lib/generation-progress";
 import { NewChatNonceContext } from "./query-draft";
 import { useAppShellReadySignal } from "@/components/app-readiness";
 import { authFetch, getAuthSessionEpoch } from "@/features/auth";
+import { getAuthSessionMark } from "@/features/auth/session";
 import { isMcpToolOnly, mcpImageMappingsEnabled, projectMcpServers } from "./api/mcp-image";
 import { listMcpServers } from "./api/mcp-servers-api";
 import {
@@ -244,6 +245,7 @@ import {
   getStoredChatThread,
   getStoredChatThreadReadResult,
   isExpectedBackgroundChatStorageError,
+  isThreadIncognito,
   listStoredChatMessages,
   readStoredChatMessages,
   listStoredChatThreads,
@@ -300,7 +302,9 @@ import {
   createRunCheckpointScheduler,
   saveUntilStored,
 } from "./utils/run-checkpoint-scheduler";
-import { isLiveElsewhere, markLiveElsewhere } from "./utils/remote-live-stream";
+import { stripLegacyStreamMetadata } from "./utils/remote-live-stream";
+import { browserRecoveryUserText, ownsBrowserRun, forgetBrowserRun } from "./utils/browser-generation-recovery";
+import { currentDraftChatEntry, rememberSavedDraftChat } from "./utils/draft-chat-recovery";
 import { isAssistantLocalThreadId } from "./utils/thread-ids";
 import { sanitizeThreadScopedSettings } from "./utils/thread-scoped-settings";
 import { VideoAttachmentAdapter } from "./video-attachment-adapter";
@@ -1450,7 +1454,7 @@ function toThreadMessage(m: MessageRecord): ThreadMessage {
       },
     };
   }
-  const custom = (m.metadata as Record<string, unknown>) ?? {};
+  const custom = stripLegacyStreamMetadata((m.metadata as Record<string, unknown>) ?? {});
   const savedTiming = custom.timing as
     | import("@assistant-ui/react").MessageTiming
     | undefined;
@@ -1474,10 +1478,7 @@ function toThreadMessage(m: MessageRecord): ThreadMessage {
     !needsGenerationRecovery &&
     custom.incomplete === undefined
       ? { ...custom, incomplete: { reason: "interrupted" as const } }
-      : // Another tab's legacy stream: its provisional stamp is not a failure while it heartbeats.
-        isLiveElsewhere(custom)
-        ? markLiveElsewhere(custom)
-        : custom;
+      : custom;
   const restoredStatus = restoredAssistantStatus({ custom: restoredCustom });
   return {
     id: m.id,
@@ -1722,9 +1723,13 @@ function scheduleGenerationRecovery(
       let identityValidated = false;
       // Catch the follower's no-progress deadline throw here, or the message stays running forever.
       let followStalled = false;
+      const browserOwner = ownsBrowserRun(runId);
+      const browserRecoveryAbort = new AbortController();
       try {
         for await (const update of followChatGenerationRun(runId, {
-          replayFrom: toolRecovery.replayFrom,
+          // A pending action could already be represented by the persisted cursor.
+          // Replay it only in its owning tab; the server grants at most one claim.
+          replayFrom: browserOwner ? 0 : toolRecovery.replayFrom,
         })) {
           if (!identityValidated) {
             if (
@@ -1776,7 +1781,24 @@ function scheduleGenerationRecovery(
             typeof toolRecovery.apply
           >;
           if (update.event?.type === "chunk") {
-            recoveredProviderCompaction = toolRecovery.apply(
+            const event = (update.event.payload as { _toolEvent?: { type?: string; browser_action?: unknown } })._toolEvent;
+            if (browserOwner && !isTerminalChatGenerationRun(update.run) &&
+                event?.type === "tool_output" && event.browser_action) {
+              const browserAction = event.browser_action;
+              const userText = browserRecoveryUserText(update.run.requestPayload.messages);
+              void import("@/features/browser/agent/executor").then(({ parseBrowserAction, runBrowserAction }) => {
+                const action = parseBrowserAction(browserAction);
+                if (action && !browserRecoveryAbort.signal.aborted) {
+                  void runBrowserAction(action, {
+                    runKey: runId, scope: threadId, userText, claim: true,
+                    signal: browserRecoveryAbort.signal,
+                    // Temporary Full Access is not restored from the run journal.
+                    fullAccess: false,
+                  });
+                }
+              }).catch(() => undefined);
+            }
+            if (update.event.seq > toolRecovery.replayFrom) recoveredProviderCompaction = toolRecovery.apply(
               update.event.payload,
               raw.length,
               update.event.seq,
@@ -1952,16 +1974,19 @@ function scheduleGenerationRecovery(
           if (isTerminalChatGenerationRun(update.run)) {
             // Disarm in the finally covers every exit; a stale mapping would cap later streams.
             forgetServerActiveGenerationRun(runId);
+            if (browserOwner) forgetBrowserRun(runId);
           }
         }
       } catch (error) {
         if (!(error instanceof ChatGenerationStalledError)) throw error;
         followStalled = true;
+      } finally {
+        browserRecoveryAbort.abort();
       }
       if (followStalled || generationNeedsRecovery(currentMetadata)) {
-        // Fence the run server-side, or create_run 409s Continue and the next message.
-        serverCancel();
-        // The follow hit its no-progress deadline; settle the reply, keeping replayed content.
+        // The follower is only a reader. A slow or lost HTTP connection cannot
+        // cancel the producer; the server's own lease reaps genuinely stuck runs.
+        // Save the cursor so an active run can be reattached on the next history read.
         await commit(
           {
             ...currentMetadata,
@@ -2565,7 +2590,28 @@ function useStudioRuntimeAdapters(
       }
       // False only when the server copy was never read, so the remote watcher retries.
       return readStoredChatMessages(remoteId)
-        .then(({ messages, fromBackend }) => {
+        .then(async ({ messages, fromBackend }) => {
+          // A disconnected follower may have stored a local interruption while
+          // the producer is still working. An authoritative active-run read
+          // clears that local marker and lets the existing recovery path rejoin.
+          if (fromBackend && messages.some((message) =>
+            message.metadata?.generationLocallyInterrupted === true &&
+            typeof message.metadata.generationRunId === "string")) {
+            try {
+              const active = await getActiveChatGenerationRuns(remoteId);
+              if (isSavedHistoryReconciliationSuperseded(remoteId, generation)) return true;
+              syncServerActiveGenerationRuns(remoteId, active.map((run) => run.id));
+              const activeIds = new Set(active.map((run) => run.id));
+              for (const message of messages) {
+                if (typeof message.metadata?.generationRunId === "string" &&
+                    activeIds.has(message.metadata.generationRunId)) {
+                  message.metadata = { ...message.metadata, generationLocallyInterrupted: false };
+                }
+              }
+            } catch {
+              markServerActiveGenerationRunsUnknown(remoteId);
+            }
+          }
           if (isSavedHistoryReconciliationSuperseded(remoteId, generation)) {
             return true;
           }
@@ -3033,6 +3079,10 @@ function useStudioRuntimeAdapters(
 
       append({ parentId, message }: ExportedMessageRepositoryItem) {
         const localThreadId = aui.threadListItem().getState().id;
+        const draftEntry = message.role === "user" &&
+          modelType === "base" && !pairId && !backgroundedRef?.current
+          ? currentDraftChatEntry(getAuthSessionMark())
+          : null;
         const historyClearGeneration = chatHistoryClearBoundary.capture();
         const throwIfHistoryWasCleared = async (remoteId: string) => {
           if (chatHistoryClearBoundary.capture() === historyClearGeneration) {
@@ -3144,6 +3194,15 @@ function useStudioRuntimeAdapters(
             createdAt,
           });
           await throwIfHistoryWasCleared(remoteId);
+          // A slow save must never point a different conversation's history
+          // entry at this thread, and a temporary chat leaves no resume record.
+          if (draftEntry && !isThreadIncognito(remoteId) &&
+            !backgroundedRef?.current &&
+            useChatRuntimeStore.getState().activeThreadId === remoteId) {
+            rememberSavedDraftChat(
+              draftEntry, currentDraftChatEntry(getAuthSessionMark()), remoteId,
+            );
+          }
         })();
         return trackHistoryAppend(message.id, write);
       },
@@ -4303,8 +4362,6 @@ function ThreadBackendAutosave({
       if (!partial) fullSaveDueRef.current.add(threadId);
       await syncExportedRepositoryToBackend(remoteId, exported, {
         replyOnly: partial,
-        // replyOnly comes only from the mid-stream checkpoint: it is the heartbeat other devices read.
-        heartbeat: replyOnly,
       });
       if (!partial) fullSaveDueRef.current.delete(threadId);
       if (isChatThreadDeleted(remoteId)) {

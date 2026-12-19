@@ -6520,6 +6520,11 @@ class DiffusionStatusResponse(BaseModel):
         "back to), and the process's dynamo frame and graph-break totals; null when nothing is loaded.",
     )
     loaded: bool = Field(False, description = "Whether a diffusion model is loaded")
+    chat_swap_available: bool = Field(
+        False,
+        description = "No resident image model; this account can request an opt-in chat image swap. "
+        "A model switch still requires explicit approval and runtime admission.",
+    )
     evicted: List[str] = Field(
         default_factory = list,
         description = "Models this load unloaded to make room. Filled only on the load answer.",

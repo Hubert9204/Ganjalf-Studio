@@ -853,7 +853,7 @@ def test_event_cursor_rejects_values_outside_sqlite_integer_range():
         _event_cursor(None, "9" * 4301)
 
 
-@pytest.mark.parametrize("field", ["image_base64", "audio_base64", "video_base64"])
+@pytest.mark.parametrize("field", ["audio_base64", "video_base64"])
 def test_request_sanitization_rejects_inline_media(field):
     """Inline media is refused on the durable path, since request_json would persist the base64 blob."""
     with pytest.raises(Exception, match = "legacy streaming path"):
@@ -959,14 +959,33 @@ def test_a_different_image_is_a_different_stored_request():
     assert first != second
 
 
-def test_an_image_on_the_latest_turn_stays_legacy():
+def test_an_image_on_the_latest_turn_is_durable_without_persisting_the_blob():
+    from core.inference.chat_generation_runs import detach_embedded_images, _attach_embedded_images
     messages = [
         {"role": "user", "content": "hello"},
         {"role": "assistant", "content": "hi"},
         {"role": "user", "content": [{"type": "text", "text": "what is this?"}, _INLINE_PNG_PART]},
     ]
-    with pytest.raises(Exception, match = "Media chat runs use the legacy streaming path"):
-        _sanitize_request(_model(messages = messages))
+    sanitized = _sanitize_request(_model(messages = messages))
+    images = detach_embedded_images(sanitized)
+    url = _INLINE_PNG_PART["image_url"]["url"]
+    assert url not in json.dumps(sanitized)
+    _attach_embedded_images(sanitized, images)
+    assert sanitized["messages"][-1]["content"][-1]["image_url"]["url"] == url
+
+
+def test_top_level_vision_input_is_detached_and_restored():
+    from core.inference.chat_generation_runs import detach_embedded_images, _attach_embedded_images
+
+    raw = "iVBORw0KGgo="
+    payload = _sanitize_request(_model(image_base64 = raw))
+    images = detach_embedded_images(payload)
+    assert raw not in json.dumps(payload)
+    assert payload["image_base64"].startswith("sha256:")
+    with pytest.raises(RuntimeError, match = "vision input"):
+        _attach_embedded_images(payload, {})
+    _attach_embedded_images(payload, images)
+    assert payload["image_base64"] == raw
 
 
 def test_a_remote_image_url_does_not_force_a_turn_off_the_durable_path():

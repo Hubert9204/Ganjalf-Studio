@@ -9,6 +9,10 @@
 # scripts/inference_split/check_names.py checks that the names resolve.
 
 
+from fastapi import HTTPException
+from pydantic import Field
+
+
 @studio_router.post("/cancel")
 async def cancel_inference(request: Request, current_subject: str = Depends(get_current_subject)):
     """Cancel in-flight inference requests.
@@ -102,6 +106,24 @@ async def sudo_password(
     if not resolve_prompt(body.prompt_id, body.session_id, current_account_id(), body.password):
         raise HTTPException(status_code = 404, detail = "No pending password request")
     return {"resolved": True}
+
+
+class BrowserActionClaimRequest(BaseModel):
+    action_id: str = Field(min_length = 1, max_length = 64)
+    session_id: Optional[str] = None
+
+
+@studio_router.post("/browser-action-claim")
+async def browser_action_claim(
+    body: BrowserActionClaimRequest, current_subject: str = Depends(get_current_subject)
+):
+    from state.browser_actions import claim_browser_action
+    from utils.account_context import current_account_id
+
+    remaining = claim_browser_action(body.action_id, body.session_id, current_account_id())
+    if remaining is None:
+        raise HTTPException(status_code = 404, detail = "No unclaimed browser action")
+    return {"remaining_s": remaining}
 
 
 @studio_router.post("/browser-action-result")
