@@ -3594,7 +3594,7 @@ export const es419 = {
       keepRunningWhenTabClosedDescription:
         "Las respuestas, la búsqueda web y Deep Research siguen en el servidor después de cerrar la pestaña. Desactívalo para detenerlas.",
       keepRunningWhenTabClosedHint:
-        "Vuelve a abrir el chat en cualquier dispositivo para retomar una ejecución que siguió en marcha. Si está desactivado, una ejecución se detiene aproximadamente un minuto después de cerrarse su última pestaña, así que recargar no la detiene. Se aplica a las ejecuciones iniciadas después de cambiar esta opción. Los chats temporales, las respuestas de modelos de API o a archivos adjuntos y los turnos que usan el panel del navegador siempre se detienen con su pestaña.",
+        "Vuelve a abrir el chat en cualquier dispositivo para retomar una ejecución que siguió en marcha. Si está desactivado, una ejecución se detiene aproximadamente un minuto después de cerrarse su última pestaña, así que recargar no la detiene. Se aplica a las ejecuciones iniciadas después de cambiar esta opción. Los chats temporales se detienen al cerrar la pestaña. Las ejecuciones que no admiten el funcionamiento en segundo plano también pueden detenerse.",
       keepRunningWhenTabClosedKeywords:
         "segundo plano pestaña cerrar cerrada salir seguir ejecutando continuar detener cancelar investigación búsqueda web reanudar reconectar dispositivo celular teléfono background tab close closed leave keep running continue stop cancel deep research web search resume reconnect device phone",
       firstTokenLabel: "Límite de espera del primer token",

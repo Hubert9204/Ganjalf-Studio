@@ -3291,7 +3291,7 @@ export const ko = {
       keepRunningWhenTabClosedDescription:
         "탭을 닫은 후에도 응답, 웹 검색, Deep Research가 서버에서 계속됩니다. 끄면 대신 중지됩니다.",
       keepRunningWhenTabClosedHint:
-        "계속 실행된 작업은 어느 기기에서든 채팅을 다시 열어 이어서 볼 수 있습니다. 끄면 마지막 탭이 닫히고 약 1분 안에 실행이 중지되므로 새로고침으로는 중지되지 않습니다. 변경한 뒤 시작한 실행에 적용됩니다. 임시 채팅, API 모델의 응답이나 첨부 파일에 대한 응답, 브라우저 패널을 사용하는 턴은 항상 탭과 함께 중지됩니다.",
+        "계속 실행된 작업은 어느 기기에서든 채팅을 다시 열어 이어서 볼 수 있습니다. 끄면 마지막 탭이 닫히고 약 1분 안에 실행이 중지되므로 새로고침으로는 중지되지 않습니다. 변경한 뒤 시작한 실행에 적용됩니다. 임시 채팅은 탭을 닫으면 중지됩니다. 백그라운드 실행을 지원하지 않는 작업도 중지될 수 있습니다.",
       keepRunningWhenTabClosedKeywords:
         "백그라운드 탭 닫기 닫힘 나가기 계속 실행 중지 취소 웹 검색 기기 휴대폰 background tab close keep running continue stop cancel deep research web search resume",
       firstTokenLabel: "첫 토큰 대기 한도",

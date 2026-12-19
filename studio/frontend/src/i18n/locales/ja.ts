@@ -3286,7 +3286,7 @@ export const ja = {
       keepRunningWhenTabClosedDescription:
         "タブを閉じた後も、応答、ウェブ検索、Deep Research はサーバーで続行されます。オフにすると代わりに停止します。",
       keepRunningWhenTabClosedHint:
-        "続行された実行は、どのデバイスでもチャットを開き直すと確認できます。オフの場合、最後のタブが閉じてから約 1 分以内に実行が停止するため、再読み込みでは停止しません。変更後に開始した実行に適用されます。一時チャット、API モデルからの応答や添付ファイルへの応答、ブラウザーパネルを使うターンは常にタブと一緒に停止します。",
+        "続行された実行は、どのデバイスでもチャットを開き直すと確認できます。オフの場合、最後のタブが閉じてから約 1 分以内に実行が停止するため、再読み込みでは停止しません。変更後に開始した実行に適用されます。一時チャットはタブを閉じると停止します。バックグラウンド実行に対応していない処理も停止する場合があります。",
       keepRunningWhenTabClosedKeywords:
         "バックグラウンド タブ 閉じる 離れる 実行を続ける 継続 停止 キャンセル ウェブ検索 デバイス スマートフォン background tab close keep running continue stop cancel deep research web search resume",
       firstTokenLabel: "最初のトークンの待機上限",

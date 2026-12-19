@@ -105,10 +105,32 @@ The saved-draft recovery now records the saved thread ID only after the user
 message persists, bound to the current tab's history entry and auth session;
 the next load redirects to the normal thread route. It does not navigate
 while the first turn is executing, save temporary-chat IDs, or redirect
-another entry or account. Targeted tests and type checking passed; this
-follow-up has not yet been installed and tested on the physical machine.
+another entry or account. Targeted tests and type checking passed.
+
+The follow-up build (remote commit e8a3de0c52b1c0803b4a22e2a24d816cdb90da5b)
+was then installed and tested on the same physical machine:
+
+- First-message recovery: the new chat automatically redirected to its saved
+  thread after F5 during prefill. The same turn kept running; its final marker
+  QA-AUTO-REOPEN-03-COMPLETED appeared in the reply and remained on reopening.
+- Inline vision: pasted a synthetic red-left/blue-right PNG, sent a turn,
+  refreshed during inference, and saw the same attachment and active Stop
+  control. Qwen correctly identified both colors and positions. The final marker
+  QA-VISION-RECONNECT-04-COMPLETED and attachment survived a subsequent F5.
+- Full client detachment: a long text-only turn was still decoding (1,452
+  tokens) when its dedicated browser tab was closed. No remaining browser tab
+  was displaying that thread. After more than one minute with no client on
+  that conversation, reopening it showed the completed reply and final marker
+  QA-DETACH-05-COMPLETED. No second request was sent.
+- Updated the 25 localized settings hints: temporary chats stop when their tab
+  closes, and unsupported run types may also stop. Removed the obsolete claim
+  that ordinary vision and all browser-panel turns necessarily stop. The 83
+  targeted localization, personalization and durability tests passed.
 
 Remaining acceptance: explicit declined image swap with the opt-in swap mode
-enabled, image input reconnect, independent physical LAN client/network drop,
-and first-message automatic reopen on the follow-up build. No change to LAN
-or security settings. Neither this branch nor NemoChonk has been merged to main.
+enabled, and independent physical LAN client/network drop. The image swap
+setting is backend-controlled (UNSLOTH_CHAT_IMAGE_SWAP or chat_image_swap);
+the explicit decline path is covered by automated regression tests but has not
+been exercised on this physical installation. LAN access was off during the
+live tests and was not changed. Neither this branch nor NemoChonk has been
+merged to main.

@@ -3590,7 +3590,7 @@ export const nl = {
       keepRunningWhenTabClosedDescription:
         "Antwoorden, zoeken op het web en Diepgaand onderzoek gaan door op de server nadat het tabblad is gesloten. Schakel dit uit om ze in plaats daarvan te stoppen.",
       keepRunningWhenTabClosedHint:
-        "Open de chat opnieuw op een willekeurig apparaat om verder te gaan met een run die doorliep. Als dit uit staat, stopt een run binnen ongeveer een minuut nadat het laatste tabblad is gesloten, zodat herladen hem niet stopt. Geldt voor runs die zijn gestart nadat je dit hebt gewijzigd. Tijdelijke chats, antwoorden van API-modellen of op bijlagen, en beurten die het browserpaneel gebruiken, stoppen altijd met hun tabblad.",
+        "Open de chat opnieuw op een willekeurig apparaat om verder te gaan met een run die doorliep. Als dit uit staat, stopt een run binnen ongeveer een minuut nadat het laatste tabblad is gesloten, zodat herladen hem niet stopt. Geldt voor runs die zijn gestart nadat je dit hebt gewijzigd. Tijdelijke chats stoppen wanneer hun tabblad wordt gesloten. Runs zonder ondersteuning voor uitvoering op de achtergrond kunnen ook stoppen.",
       keepRunningWhenTabClosedKeywords:
         "achtergrond tabblad sluiten gesloten verlaten blijven draaien doorgaan stoppen annuleren diepgaand onderzoek zoeken op het web hervatten opnieuw verbinden apparaat telefoon background tab close keep running deep research web search resume",
       firstTokenLabel: "Wachtlimiet voor eerste token",

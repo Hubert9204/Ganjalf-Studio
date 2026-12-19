@@ -3255,7 +3255,7 @@ export const zhCN = {
       keepRunningWhenTabClosedDescription:
         "关闭标签页后，回复、网页搜索和 Deep Research 会继续在服务器上运行。关闭此项则改为停止它们。",
       keepRunningWhenTabClosedHint:
-        "在任意设备上重新打开聊天即可查看继续运行的任务。关闭此项时，任务会在最后一个标签页关闭后约一分钟内停止，因此刷新页面不会停止它。仅适用于更改后开始的任务。临时聊天、API 模型的回复或针对附件的回复，以及使用浏览器面板的回合，始终随标签页一起停止。",
+        "在任意设备上重新打开聊天即可查看继续运行的任务。关闭此项时，任务会在最后一个标签页关闭后约一分钟内停止，因此刷新页面不会停止它。仅适用于更改后开始的任务。临时聊天会在标签页关闭时停止。不支持后台执行的任务也可能停止。",
       keepRunningWhenTabClosedKeywords:
         "后台 标签页 关闭 离开 继续运行 停止 取消 网页搜索 设备 手机 background tab close keep running continue stop cancel deep research web search resume",
       firstTokenLabel: "首个 token 等待上限",
