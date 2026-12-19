@@ -83,6 +83,8 @@ export type ActionContext = {
   temporary?: boolean;
   userText: string;
   fullAccess?: boolean;
+  /** Durable events may replay. Claim once at the server before performing an action. */
+  claim?: boolean;
   signal?: AbortSignal;
 };
 
@@ -261,6 +263,30 @@ export function runBrowserAction(action: BrowserAction, actionContext: ActionCon
   // The server's wait starts when it sends the action, not when an earlier one lets this one run.
   const expires = action.timeoutS ? Date.now() + (action.timeoutS - 2) * 1000 : null;
   const next = session.queue.then(async () => {
+    let actionExpiry = expires;
+    if (context.claim) {
+      // An old event or an action claimed before F5 cannot execute again. Never
+      // retry a lost claim response; the server will let that one time out.
+      if (context.signal?.aborted) return;
+      try {
+        const claimStarted = Date.now();
+        const response = await authFetch("/api/inference/browser-action-claim", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action_id: action.id, session_id: action.sessionId }),
+          signal: AbortSignal.timeout(POST_TIMEOUT_MS),
+        });
+        if (!response.ok) return;
+        const { remaining_s } = await response.json() as { remaining_s?: number };
+        if (typeof remaining_s !== "number" || !Number.isFinite(remaining_s) || remaining_s <= 2) return;
+        // Subtract the whole request round trip conservatively. Do not execute
+        // a delayed replay after the backend has stopped waiting for it.
+        actionExpiry = claimStarted + (remaining_s - 2) * 1000;
+        if (actionExpiry <= Date.now()) return;
+      } catch {
+        return;
+      }
+    }
     // Ends with the chat run, with Stop, or when the server stops waiting: a question still open
     // then must not be answerable, or a late Allow would act for nobody.
     const controller = new AbortController();
@@ -273,8 +299,8 @@ export function runBrowserAction(action: BrowserAction, actionContext: ActionCon
       expired = true;
       abort();
     };
-    if (expires !== null && expires <= Date.now()) expire();
-    const deadline = expires !== null ? setTimeout(expire, Math.max(0, expires - Date.now())) : null;
+    if (actionExpiry !== null && actionExpiry <= Date.now()) expire();
+    const deadline = actionExpiry !== null ? setTimeout(expire, Math.max(0, actionExpiry - Date.now())) : null;
     setActiveAction(chat, controller);
     let result: Result;
     try {

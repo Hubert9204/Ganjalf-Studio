@@ -19,7 +19,7 @@ import {
   hasResearchMetadata,
   reconcileServerManagedMessages,
 } from "./research-message-sync";
-import { unmarkLiveElsewhere, withStreamHeartbeat } from "./remote-live-stream";
+import { stripLegacyStreamMetadata } from "./remote-live-stream";
 import { withMessageRevision } from "./saved-context-usage";
 
 function snapshotContent(
@@ -80,8 +80,8 @@ export function exportedItemToRecord(
       createdAt: toEpochMillis(message.createdAt),
     };
   }
-  // A reply another device is streaming is shown flagged; store the owner's stamp, not the flag.
-  const custom = unmarkLiveElsewhere(
+  // Never persist obsolete view-only liveness flags.
+  const custom = stripLegacyStreamMetadata(
     (message.metadata?.custom ?? {}) as Record<string, unknown>,
   );
   return {
@@ -123,16 +123,10 @@ export async function syncExportedRepositoryToBackend(
     pruneMissing?: boolean;
     deletedMessageIds?: string[];
     replyOnly?: boolean;
-    /** A mid-stream checkpoint: stamp the streaming reply so other devices see it as live. */
-    heartbeat?: boolean;
   } = {},
 ): Promise<void> {
-  const toRecord = (parentId: string | null, message: ThreadMessage) => {
-    const record = exportedItemToRecord(remoteId, parentId, message);
-    return options.heartbeat && record.role === "assistant" && message.id === exp.headId
-      ? { ...record, metadata: withStreamHeartbeat(record.metadata ?? {}) }
-      : record;
-  };
+  const toRecord = (parentId: string | null, message: ThreadMessage) =>
+    exportedItemToRecord(remoteId, parentId, message);
   const reply = options.replyOnly
     ? exp.messages.find(
         ({ message }) => message.id === exp.headId && message.role === "assistant",

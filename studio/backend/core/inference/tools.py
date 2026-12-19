@@ -6932,7 +6932,8 @@ _ALWAYS_SAFE_TOOLS = frozenset(
         # Gated in the chat tab instead, which knows what each ref on the live page is: submits,
         # purchases, sign-ins and new sites ask there, in every permission mode.
         *BROWSER_TOOL_NAMES,
-        # Render on the resident image/video model; never load/unload a model or reach the network.
+        # Render on a resident model. The potentially evicting image swap has a separate
+        # mandatory consent check in tool_policy and the image executor.
         *MEDIA_CHAT_TOOLS,
     }
 )
@@ -16091,8 +16092,10 @@ def _execute_tool_unhooked(
     if name in MEDIA_CHAT_TOOLS:
         if name == "generate_image":
             from .generate_image_tool import run_generate_image as run_media_tool
+            media_options = {"swap_approved": host_access_approved}
         else:
             from .generate_video_tool import run_generate_video as run_media_tool
+            media_options = {}
         with _session_in_flight(session_id):
             return _fit_result_to_room(
                 run_media_tool(
@@ -16100,6 +16103,7 @@ def _execute_tool_unhooked(
                     workdir = _get_workdir(session_id),
                     cancel_event = cancel_event,
                     timeout = effective_timeout,
+                    **media_options,
                 ),
                 name,
             )

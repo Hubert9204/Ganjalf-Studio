@@ -113,6 +113,19 @@ def off_mode_still_gates(
     return cached_tool_isolation(name) is not True or workdir_scan_overran(session_id)
 
 
+def _image_swap_may_evict(name: str) -> bool:
+    """An enabled swap may evict chat even if the image model is resident right now.
+
+    Check again at execution (the image model can disappear between classification and use).
+    Neither a remembered permission mode nor a model's generated arguments are user consent.
+    """
+    if name != "generate_image":
+        return False
+    from core.inference.chat_media_swap import swap_enabled
+
+    return swap_enabled()
+
+
 def tool_call_may_prompt(
     *,
     confirm_tool_calls: bool,
@@ -123,6 +136,8 @@ def tool_call_may_prompt(
     session_id: Optional[str] = None,
 ) -> bool:
     """Before the arguments are known: whether a call to ``name`` could stop and ask."""
+    if _image_swap_may_evict(name):
+        return True
     if not confirm_tool_calls or bypass_permissions:
         return False
     if permission_mode == "off":
@@ -151,6 +166,8 @@ def needs_tool_confirmation(
         from core.inference import tools
         is_high_risk = is_high_risk or tools.is_high_risk_tool_call
         never_needs = never_needs or tools.never_needs_approval
+    if _image_swap_may_evict(name):
+        return True
     if not confirm_tool_calls or bypass_permissions or never_needs(name):
         return False
     # Ganjalf: "always allow" rules the user saved for this project (core/inference/permission_rules.py).

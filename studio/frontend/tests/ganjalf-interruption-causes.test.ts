@@ -21,6 +21,9 @@ test("an interrupted plan names its real cause when the backend gave one", () =>
 });
 
 test("a reply the server is not generating says it was interrupted", () => {
-  assert.match(THREAD, /\) : backendActive === false \? \(/);
-  assert.match(THREAD, /<span>\{INTERRUPTED_REPLY_MESSAGE\}<\/span>/);
+  const continuation = readSrc("features/chat/utils/continuation.ts");
+  const runtime = readSrc("features/chat/runtime-provider.tsx");
+  assert.doesNotMatch(THREAD, /Generating on another device|LiveElsewhereNotice/);
+  assert.match(runtime, /stripLegacyStreamMetadata\(\(m.metadata/);
+  assert.match(continuation, /reason: "error", error: INTERRUPTED_REPLY_MESSAGE/);
 });

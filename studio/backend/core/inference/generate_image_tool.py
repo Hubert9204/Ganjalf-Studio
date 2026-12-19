@@ -34,7 +34,7 @@ ERR_OTHER_ACCOUNT = (
 ERR_NO_LOOP = "Error: Unsloth Studio could not reach its server loop to run this tool. Try again."
 
 _DESCRIPTION = (
-    "Generate one image with the image model loaded in Unsloth Studio. Write the full prompt "
+    "Generate one image with the image model loaded in Unsloth Studio. Only use when the user explicitly requests an actual generated image, not for writing, testing or explaining code. Write the full prompt "
     "yourself from the user's request: subject, setting, style, lighting and composition. Steps "
     "and guidance follow the loaded model's own defaults; the size defaults to 1024x1024."
 )
@@ -90,7 +90,10 @@ def generate_image_schema(status: dict) -> dict:
         }
     from core.inference.chat_media_swap import swap_enabled
 
-    description = _DESCRIPTION if swap_enabled() else _DESCRIPTION + _NO_SWAP_NOTE
+    description = (
+        _DESCRIPTION + " Loading the image model in place of the chat model requires the user to approve this call."
+        if swap_enabled() else _DESCRIPTION + _NO_SWAP_NOTE
+    )
     hint = status.get("prompt_hint")
     if hint:
         description += " " + str(hint)
@@ -198,7 +201,7 @@ def _save_to_workdir(image, workdir: str, account) -> dict:
     return {"name": name, "size": os.path.getsize(target)}
 
 
-def _run(arguments: dict, workdir: str, cancel_event, timeout: Optional[float]) -> str:
+def _run(arguments: dict, workdir: str, cancel_event, timeout: Optional[float], *, swap_approved: bool = False) -> str:
     import asyncio
 
     from fastapi import HTTPException
@@ -221,6 +224,8 @@ def _run(arguments: dict, workdir: str, cancel_event, timeout: Optional[float]) 
         from core.inference import chat_media_swap
         if not chat_media_swap.swap_enabled():
             return ERR_NOT_LOADED
+        if not swap_approved:
+            return "Error: switching from the chat model to an image model requires explicit user approval. Continue without generating an image unless the user requested one."
         return _run_with_swap(arguments, prompt, workdir, cancel_event, timeout, account, loop)
     if not offers_txt2img(status):
         return ERR_EDIT_ONLY
@@ -328,11 +333,13 @@ def run_generate_image(
     workdir: str,
     cancel_event = None,
     timeout: Optional[float] = None,
+    swap_approved: bool = False,
 ) -> str:
     """Generate one image into ``workdir``; always a string, an ``Error: ...`` one on failure."""
     try:
         return _run(
-            arguments if isinstance(arguments, dict) else {}, workdir, cancel_event, timeout
+            arguments if isinstance(arguments, dict) else {}, workdir, cancel_event, timeout,
+            swap_approved = swap_approved,
         )
     except Exception as exc:  # noqa: BLE001 - a tool result, never a crashed turn
         logger.warning("generate_image failed: %s", exc, exc_info = True)

@@ -2,8 +2,9 @@
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
 /**
- * Browser-executed tools need this tab alive, so a turn using one stays on the subscriber-owned
- * stream; server-run tools stream durably. Spelled out to avoid a barrel-cycle import of
+ * Browser-executed tools need a panel to answer individual actions. With the new claim
+ * protocol the server-owned run survives even if no panel is attached; older servers still
+ * require the subscriber-owned path. Spelled out to avoid a barrel-cycle import of
  * features/browser/agent/tools.ts; tests/browser-agent-gate.test.ts keeps them equal.
  */
 export const BROWSER_EXECUTED_TOOLS: ReadonlySet<string> = new Set<string>([
@@ -29,7 +30,8 @@ export const BROWSER_EXECUTED_TOOLS: ReadonlySet<string> = new Set<string>([
  * Keys on `enabled_tools`, the resolved server-executed tool list. `requestPayload.tools` is absent
  * locally and is a server-executed catalog on passthrough, so keying on it was wrong both ways.
  */
-export function turnRequiresLegacyStream(requestPayload: unknown): boolean {
+export function turnRequiresLegacyStream(requestPayload: unknown, supportsClaims = false): boolean {
+  if (supportsClaims) return false;
   const enabled = (requestPayload as { enabled_tools?: unknown } | undefined)?.enabled_tools;
   return Array.isArray(enabled) && enabled.some((name) => BROWSER_EXECUTED_TOOLS.has(String(name)));
 }
@@ -42,8 +44,8 @@ export type DurableRunCandidate = {
   modelIsAudio?: boolean;
   /** A diffusion model is loaded: that path has no durable run to join. */
   loadedIsDiffusion?: boolean;
-  /** THIS turn carries an attachment (image/audio/video), scanned out of the current turn's message alone.
-   * A media turn stays on the subscriber-owned stream; a text follow-up to an earlier screenshot does not. */
+  /** THIS turn carries an input still unsupported by the durable supervisor (audio/video or a
+   * tool-only image). Ordinary vision inputs use the durable path. */
   turnCarriesMedia?: boolean;
   /** The seeded partial is autosaved first and admission 409s a placeholder with content. */
   continuation?: unknown;

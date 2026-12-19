@@ -412,7 +412,7 @@ test("the recovery follower settles when the follow throws a stall", () => {
   const provider = readText("../src/features/chat/runtime-provider.tsx");
   assert.match(
     provider,
-    /catch \(error\) \{\s*if \(!\(error instanceof ChatGenerationStalledError\)\) throw error;\s*followStalled = true;\s*\}/,
+    /catch \(error\) \{\s*if \(!\(error instanceof ChatGenerationStalledError\)\) throw error;\s*followStalled = true;\s*\} finally/,
     "the deadline throw must reach the settlement block, not the outer no-op catch",
   );
   assert.match(
@@ -492,7 +492,7 @@ test("the marker is cleared when the server corroborates the run", () => {
 
 test("a legacy fallback releases the durable claim at once", () => {
   const adapter = readText("../src/features/chat/api/chat-adapter.ts");
-  const fallback = adapter.indexOf('generationDecision = "legacy";\n                    //');
+  const fallback = adapter.search(/generationDecision = "legacy";\s*forgetBrowserRun\(cancelId\);/);
   assert.ok(fallback > 0, "the legacy-fallback branch moved");
   const release = adapter.indexOf("releaseLiveGenerationRun(cancelId);", fallback);
   const nextClaim = adapter.indexOf("claimLiveGenerationRun(", fallback);
@@ -795,16 +795,12 @@ test("a frozen stamp does not rearm across SSE reconnects", async () => {
   }
 });
 
-test("a stalled follower fences the server run before offering Continue", () => {
-  // create_run refuses a thread with an active generation, so the server row must settle too.
+test("a stalled follower never cancels the independent server run", () => {
   const provider = readText("../src/features/chat/runtime-provider.tsx");
   const settle = provider.indexOf("followStalled || generationNeedsRecovery(currentMetadata)");
   assert.ok(settle > 0, "the stall settle branch moved");
   const commit = provider.indexOf("incomplete: { reason: \"interrupted\" as const }", settle);
   assert.ok(commit > settle, "the interrupted commit moved");
   const cancel = provider.indexOf("serverCancel();", settle);
-  assert.ok(
-    cancel > settle && cancel < commit,
-    "the run must be fenced server-side BEFORE the reply is presented as resumable",
-  );
+  assert.ok(cancel === -1 || cancel > commit, "loss of a follower must not stop the producer");
 });

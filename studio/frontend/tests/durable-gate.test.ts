@@ -133,3 +133,10 @@ test("a connection turn whose key the server holds is a durable-run candidate", 
 test("the gate reads the turn's own media, never the thread's history", () => {
   assert.equal(isDurableRunCandidate({ ...durableTurn, turnCarriesMedia: false }), true);
 });
+
+
+test("a server with one-shot browser action claims keeps browser-enabled coding turns durable", () => {
+  const request = { enable_tools: true, enabled_tools: ["terminal", "edit_file", "browser_navigate"] };
+  assert.equal(turnRequiresLegacyStream(request, false), true);
+  assert.equal(turnRequiresLegacyStream(request, true), false);
+});
