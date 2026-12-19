@@ -152,9 +152,25 @@ tool suites. The other 25 diffusion-precision tests failed because PyTorch is
 absent in the QA shell; running those exact 25 on the unchanged main
 (aa06837) produced the same 25 missing-PyTorch errors.
 
-Remaining acceptance: on the capability follow-up build, enable the opt-in
-swap (UNSLOTH_CHAT_IMAGE_SWAP or chat_image_swap), turn on the Images pill,
-ask for an image and explicitly decline the proposed switch. Verify chat remains
-resident; a real affirmative render/restoration and controlled independent LAN
-network interruption have not been performed. The LAN settings were not changed
-by the QA agent. Neither this branch nor NemoChonk has been merged to main.
+Real acceptance on remote capability commit
+054bc154e50a54ac49fdbf46a79e6e3fa1a3e7a5 (Linux/Brave, Qwen Q6):
+
+- After the server restart, loaded the existing Qwen model. The composer offered
+  Images without any resident image model. Activating that pill did not switch
+  the model.
+- Sent a request for one synthetic image. The model called generate_image and
+  the UI showed Waiting for approval: generate_image with Allow, Always allow,
+  and Deny. Selected Deny. The tool card reported Image not generated, the
+  same Qwen model completed the turn with QA-SWAP-DENIED-07, and the model
+  selector still explicitly displayed Loaded (UD-Q6_K_XL).
+- The visible server log during the request confirmed a successful tool-confirm
+  POST (200) and no matching unload, eviction, eject, swap or image-load events.
+  Restored the Images preference to off after the test.
+
+The original three reported regressions have now passed their focused live
+acceptance scenarios. An affirmative real image render/restoration and a
+controlled independent LAN network interruption have not been performed; the
+user's phone observation above is reported separately. Incognito and specialized
+legacy run exclusions remain as documented. The QA agent did not change LAN
+settings or test the separate NemoChonk branch. At the time of this report,
+main was unchanged; this branch is a candidate for PR/CI review and merge.
