@@ -6,12 +6,12 @@ Ogni sezione tiene per esteso solo gli ultimi 3 controlli; quelli più vecchi so
 ## llama.cpp
 
 Ganjalf non contiene il codice di llama.cpp: `studio/install_llama_prebuilt.py` scarica una
-release `bNNNNN-mix-<hash>` di `unslothai/llama.cpp`, e il launcher sceglie quale con il valore
-predefinito di `GANJALF_LLAMA_PIN` in `scripts/ganjalf-launch.sh`. Spiegazione completa in
+release `bNNNNN-mix-<hash>` di `unslothai/llama.cpp`. Il launcher può scegliere un tag esplicito,
+ma per default usa la selezione compatibile dell’installer. Spiegazione completa in
 `studio/GANJALF_UPDATES.md`, sezione "La versione di llama.cpp".
 
 - **Ultima release esaminata:** `b13171-mix-fb9792b` (12-13 dicembre 2026)
-- **Pin attuale:** `b13171-mix-fb9792b` (dal 15 dicembre 2026; rollback: `GANJALF_LLAMA_RELEASE_TAG=b12966-mix-e49c75f`)
+- **Pin attuale:** nessuno per default (dal 19 dicembre 2026; precedente: `b13171-mix-fb9792b`; rollback: `GANJALF_LLAMA_RELEASE_TAG=b12966-mix-e49c75f`). Il controllo aggiornamenti di llama.cpp è di nuovo attivo; non è stata verificata una nuova specifica release su GPU.
 
 ### Controllo del 15 dicembre 2026
 

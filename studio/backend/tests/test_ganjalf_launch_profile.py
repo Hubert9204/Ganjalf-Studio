@@ -27,7 +27,7 @@ _FAKE_INSTALL = """#!/usr/bin/env bash
 {
   echo "args=$*"
   for name in UNSLOTH_NO_TORCH UNSLOTH_SKIP_LLAMA_INSTALL UNSLOTH_SKIP_WHISPER_INSTALL \\
-              UNSLOTH_SKIP_AUDIO_CPP_INSTALL; do
+              UNSLOTH_SKIP_AUDIO_CPP_INSTALL UNSLOTH_LLAMA_KEEP_PREBUILT UNSLOTH_LLAMA_RELEASE_TAG; do
     echo "$name=${!name:-}"
   done
 } >> "$INSTALL_LOG"
@@ -88,11 +88,26 @@ def test_the_default_profile_installs_everything(checkout, tmp_path):
     assert runs[0]["args"] == "--local"
     assert runs[0]["UNSLOTH_NO_TORCH"] == "" and runs[0]["UNSLOTH_SKIP_LLAMA_INSTALL"] == ""
     assert (tmp_path / "studio-home" / ".ganjalf-profile").read_text().strip() == "local"
-    # A local install records the pinned llama.cpp release, so a new pin installs again.
+    # A normal local install does not pin the engine, but permits future compatible releases.
     marker = (tmp_path / "studio-home" / ".ganjalf-installed").read_text().strip()
-    assert marker.startswith("unknown llama=") and len(marker) > len("unknown llama=")
+    assert marker == "unknown"
+    assert runs[0]["UNSLOTH_LLAMA_KEEP_PREBUILT"] == "0"
+    assert runs[0]["UNSLOTH_LLAMA_RELEASE_TAG"] == ""
     # Nothing changed: no second install.
     assert len(_launch(checkout, tmp_path)) == 1
+
+
+def test_an_explicit_pin_and_rollback_install_only_once(checkout, tmp_path):
+    for index, tag in enumerate(("b13171-mix-fb9792b", "b12966-mix-e49c75f"), 1):
+        runs = _launch(checkout, tmp_path, GANJALF_LLAMA_RELEASE_TAG = tag)
+        assert len(runs) == index
+        assert runs[-1]["UNSLOTH_LLAMA_RELEASE_TAG"] == tag
+        assert (tmp_path / "studio-home" / ".ganjalf-installed").read_text().strip() == f"unknown llama={tag}"
+        assert len(_launch(checkout, tmp_path, GANJALF_LLAMA_RELEASE_TAG = tag)) == index
+    runs = _launch(checkout, tmp_path, UNSLOTH_LLAMA_KEEP_PREBUILT = "1")
+    assert len(runs) == 3 and runs[-1]["UNSLOTH_LLAMA_KEEP_PREBUILT"] == "1"
+    assert runs[-1]["UNSLOTH_LLAMA_RELEASE_TAG"] == ""
+    assert len(_launch(checkout, tmp_path)) == 3
 
 
 def test_an_empty_llama_pin_keeps_the_plain_local_marker(checkout, tmp_path):

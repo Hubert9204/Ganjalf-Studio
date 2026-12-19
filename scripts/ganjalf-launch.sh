@@ -37,29 +37,18 @@
 #   UNSLOTH_NO_TORCH=1      first run only: skip PyTorch (GGUF-only, much smaller install)
 #   ROLLING_INSTRUCTION_PIN_GROUPS=<n>  user messages kept in the prompt when the context
 #                           window rolls (default here: 2; 0 turns it off, as upstream does)
-#   UNSLOTH_LLAMA_KEEP_PREBUILT=0  let a reinstall replace the installed llama.cpp with the newest
-#                           release (default here: keep it; Ganjalf takes no automatic updates)
-#   GANJALF_LLAMA_RELEASE_TAG=<tag>  the published llama.cpp build this launcher installs (default:
-#                           the tag set below). A different tag installs once on the next launch,
-#                           an older one included. Empty leaves the installed build alone.
-#   GANJALF_LLAMA_UPDATE_CHECK=1   show the "new llama.cpp" banner again (default: off)
+#   UNSLOTH_LLAMA_KEEP_PREBUILT=1  keep the installed compatible llama.cpp on reinstall (default: 0)
+#   GANJALF_LLAMA_RELEASE_TAG=<tag>  optionally install an exact published release (including rollback)
+#   GANJALF_LLAMA_UPDATE_CHECK=0    disable the llama.cpp update banner (default: on for llama.cpp)
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-# Ganjalf follows its own path: a reinstall after `git pull` keeps the llama.cpp already
-# installed instead of fetching the newest upstream release, and unsloth-zoo is pinned in
-# install.sh. Updates come only from this repository.
-export UNSLOTH_LLAMA_KEEP_PREBUILT="${UNSLOTH_LLAMA_KEEP_PREBUILT:-1}"
-
-# The llama.cpp build is pinned here, so keeping the installed one never freezes it on an old
-# release: a new model architecture is a deliberate bump of this tag. With a pin set, an install
-# of any other release is replaced once (the installer's keep rule compares the release tag) and
-# the one that matches is kept. b13171-mix-fb9792b is upstream b13171, which carries model: qwen4
-# (ggml-org/llama.cpp#33626, the pre-tokenizer Qwen4-35B-A3B needs; upstream since b12969), plus
-# Unsloth's CUDA and MoE work. Rollback: GANJALF_LLAMA_RELEASE_TAG=b12966-mix-e49c75f.
-# Releases: https://github.com/unslothai/llama.cpp/releases
-GANJALF_LLAMA_PIN="${GANJALF_LLAMA_RELEASE_TAG-b13171-mix-fb9792b}"
+# Ganjalf itself and unsloth-zoo retain their own update policy. For llama.cpp,
+# use the latest compatible Unsloth release on install/reinstall; no default pin
+# can undo a user-requested engine update. An explicit tag still permits rollback.
+export UNSLOTH_LLAMA_KEEP_PREBUILT="${UNSLOTH_LLAMA_KEEP_PREBUILT:-0}"
+GANJALF_LLAMA_PIN="${GANJALF_LLAMA_RELEASE_TAG-}"
 if [ -n "$GANJALF_LLAMA_PIN" ] && [ -z "${UNSLOTH_LLAMA_RELEASE_TAG:-}" ]; then
   export UNSLOTH_LLAMA_RELEASE_TAG="$GANJALF_LLAMA_PIN"
 fi

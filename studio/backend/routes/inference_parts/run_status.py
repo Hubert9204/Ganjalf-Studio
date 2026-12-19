@@ -9,6 +9,10 @@
 # scripts/inference_split/check_names.py checks that the names resolve.
 
 
+from fastapi import HTTPException
+from pydantic import Field
+
+
 @studio_router.post("/cancel")
 async def cancel_inference(request: Request, current_subject: str = Depends(get_current_subject)):
     """Cancel in-flight inference requests.

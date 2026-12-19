@@ -81,19 +81,29 @@ def _report(tmp_path):
     return seen, prepared, kwargs
 
 
-def _alive(pid):
+def _proc_state(pid):
     try:
         with open(f"/proc/{pid}/stat") as f:
-            return f.read().rsplit(")", 1)[1].split()[0] != "Z"
+            fields = f.read().rsplit(")", 1)[1].split()
+            return fields[0], fields[19]  # state and start time (field 22)
     except OSError:
-        return False
+        return None
 
 
-def _gone(pid, budget = 5.0):
+def _alive(pid, identity = None):
+    state = _proc_state(pid)
+    return (
+        state is not None
+        and state[0] not in ("Z", "X", "x")
+        and (identity is None or state[1] == identity)
+    )
+
+
+def _gone(pid, budget = 5.0, *, identity = None):
     end = time.monotonic() + budget
-    while time.monotonic() < end and _alive(pid):
+    while time.monotonic() < end and _alive(pid, identity):
         time.sleep(0.05)
-    return not _alive(pid)
+    return not _alive(pid, identity)
 
 
 @_needs_shims
@@ -248,15 +258,45 @@ def test_the_tool_dies_with_a_killed_server(tmp_path):
         parent.stdout.close()
 
 
+_GROUP_COMMAND = 'sleep 100 & first=$!; sleep 100 & second=$!; printf "%s %s\n" "$first" "$second"; wait'
+
+
+def _assert_group_killed(proc):
+    try:
+        children = [int(pid) for pid in proc.stdout.readline().split()]
+        assert len(children) == 2 and len(set(children)) == 2
+        pids = (proc.pid, *children)
+        assert all(os.getpgid(pid) == proc.pid for pid in pids)
+        identities = {pid: _proc_state(pid) for pid in pids}
+        assert all(state is not None and state[0] not in ("Z", "X", "x") for state in identities.values())
+        tools._kill_process_tree(proc)
+        proc.wait(timeout = 10)
+        survivors = [
+            pid for pid, state in identities.items() if not _gone(pid, 10.0, identity = state[1])
+        ]
+        assert not survivors, {pid: _proc_state(pid) for pid in survivors}
+    finally:
+        if proc.poll() is None:
+            tools._kill_process_tree(proc)
+            proc.wait(timeout = 10)
+        proc.stdout.close()
+
+
 @_needs_shims
 def test_kill_tree_takes_the_whole_group(tmp_path):
-    proc, _, _ = _launch(tmp_path, ["bash", "-c", "sleep 100 & sleep 100 & echo $(jobs -p); wait"])
-    children = [int(pid) for pid in proc.stdout.readline().split()]
-    assert children and all(os.getpgid(pid) == proc.pid for pid in children)
-    tools._kill_process_tree(proc)
-    proc.wait()
-    proc.stdout.close()
-    assert all(_gone(pid) for pid in (proc.pid, *children))
+    proc, _, _ = _launch(tmp_path, ["bash", "-c", _GROUP_COMMAND])
+    _assert_group_killed(proc)
+
+
+def test_kill_tree_takes_a_plain_posix_group():
+    # Keep the process-group contract covered even on hosts without setpriv/prlimit.
+    proc = subprocess.Popen(
+        ["bash", "-c", _GROUP_COMMAND],
+        stdout = subprocess.PIPE,
+        text = True,
+        start_new_session = True,
+    )
+    _assert_group_killed(proc)
 
 
 def test_the_readiness_wait_outlasts_a_slow_setpriv(monkeypatch):

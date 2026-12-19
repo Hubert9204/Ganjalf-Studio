@@ -4,7 +4,6 @@
 """The pre-download auto denoiser planner settles the card once for both of its seed checks."""
 
 import itertools
-import time
 import types
 
 import pytest
@@ -30,7 +29,7 @@ class _Card:
         self.free_mib = free_mib
         self.total_mib = total_mib
         monkeypatch.setattr(dm, "snapshot_device_memory", self._read)
-        monkeypatch.setattr(time, "sleep", self._sleep)
+        monkeypatch.setattr(dm, "_settle_sleep", self._sleep)
 
     def _read(self, _target):
         self.reads += 1
