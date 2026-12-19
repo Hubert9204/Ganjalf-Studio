@@ -926,7 +926,7 @@ def test_a_relative_import_above_the_package_root_is_dropped(monkeypatch):
 def test_a_moe_named_model_that_is_not_fused_still_loads():
     """Only mixtral and qwen2_moe are rewritten, so refusing other MoE-named types by name broke loads."""
     stand_in = F._UnavailableConversionPatternMap()
-    for model_type in ("qwen3_5_moe_text", "granitemoehybrid", "granitemoeshared"):
+    for model_type in ("qwen3_5_moe_text", "granitemoehybrid", "granitemoeshared", "glm_moe_dsa"):
         assert stand_in.get(model_type) is None, model_type
         assert stand_in.get(model_type, "fallback") == "fallback", model_type
 

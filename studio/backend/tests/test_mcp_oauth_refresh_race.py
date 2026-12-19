@@ -8,7 +8,7 @@ import time
 from urllib.parse import parse_qs
 
 from mcp.client.auth import oauth2
-from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
+from mcp.shared.auth import OAuthClientInformationFull, OAuthMetadata, OAuthToken
 
 from core.inference import mcp_client
 
@@ -67,7 +67,16 @@ def _run_parallel_refresh(tmp_path, monkeypatch):
     monkeypatch.setattr(mcp_client, "_oauth_token_store", None)
 
     async def seed():
-        adapter = mcp_client._oauth(URL).token_storage_adapter
+        auth = mcp_client._oauth(URL)
+        adapter = auth.token_storage_adapter
+        # The real login discovers the issuer before storing tokens. MCP 2.4
+        # intentionally refuses an unbound refresh token with no known issuer.
+        issuer = "https://mcp.example.com"
+        auth.context.oauth_metadata = OAuthMetadata(
+            issuer = issuer,
+            authorization_endpoint = issuer + "/authorize",
+            token_endpoint = issuer + "/token",
+        )
         await adapter.set_client_info(
             OAuthClientInformationFull(
                 client_id = "client",
@@ -75,7 +84,13 @@ def _run_parallel_refresh(tmp_path, monkeypatch):
                 token_endpoint_auth_method = "none",
             )
         )
-        await adapter.set_tokens(OAuthToken(access_token = "stale", refresh_token = "r0", expires_in = 1))
+        binding = (
+            {"bound_issuer": issuer, "bound_client_id": "client"}
+            if "bound_issuer" in OAuthToken.model_fields else {}
+        )
+        await adapter.set_tokens(
+            OAuthToken(access_token = "stale", refresh_token = "r0", expires_in = 1, **binding)
+        )
 
     asyncio.run(seed())
     time.sleep(1.1)

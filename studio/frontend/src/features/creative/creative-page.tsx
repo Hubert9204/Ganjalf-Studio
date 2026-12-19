@@ -1,0 +1,252 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { Link, useParams } from "@tanstack/react-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { authFetch, useIsAccountOwner } from "@/features/auth";
+import { useChatProjects } from "@/features/chat";
+import { useLocale } from "@/i18n";
+import { Button } from "@/components/ui/button";
+import {
+  creative, CreativeHttpError, errorText, projectPath,
+  type Asset, type Confirmation, type Originals, type Pipeline, type ProjectState, type Quality, type Translate,
+} from "./api";
+import { Action, Field, inputClass, Notice, Panel } from "./ui";
+import { GenerationPanel, ApplicationsPanel } from "./settings-panels";
+
+type Tab = "storyboard" | "assets" | "generation" | "apps" | "quality";
+const PREVIEW_LIMIT = 128 * 1024 * 1024;
+
+function Media({ asset, path, tr }: { asset: Asset; path: string; tr: Translate }) {
+  const [open, setOpen] = useState(false);
+  const [url, setUrl] = useState("");
+  const [error, setError] = useState("");
+  const [type, setType] = useState("");
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    let objectUrl = "";
+    async function read() {
+      try {
+        const response = await authFetch("/api/creative" + path + "/assets/" + encodeURIComponent(asset.id) + "/file", { signal: controller.signal });
+        if (!response.ok) throw new Error(tr("Media unavailable", "Media non disponibile") + " (" + response.status + ")");
+        const size = Number(response.headers.get("content-length"));
+        if (!size || size > PREVIEW_LIMIT) {
+          await response.body?.cancel();
+          throw new Error(tr("File too large for browser preview; open the project folder.", "File troppo grande per l’anteprima; apri la cartella del progetto."));
+        }
+        const blob = await response.blob();
+        if (controller.signal.aborted) return;
+        objectUrl = URL.createObjectURL(blob);
+        setType(blob.type);
+        setUrl(objectUrl);
+      } catch (e) {
+        if (!controller.signal.aborted) setError(errorText(e));
+      }
+    }
+    void read();
+    return () => { controller.abort(); if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [open, asset.id, path, tr]);
+  if (!["image", "video", "audio"].includes(asset.kind)) return null;
+  if (!open) return <Action disabled={(asset.bytes ?? 0) > PREVIEW_LIMIT} onClick={() => setOpen(true)}>{tr("Preview / download", "Anteprima / scarica")}</Action>;
+  return <div className="space-y-2">
+    {error ? <Notice error>{error}</Notice> : !url ? <p className="text-sm text-muted-foreground">{tr("Loading media…", "Caricamento media…")}</p> :
+      <>
+        {type.startsWith("image/") && <img src={url} alt={asset.path} className="max-h-64 w-full rounded-md object-contain bg-muted" />}
+        {type.startsWith("video/") && <video src={url} controls playsInline className="max-h-64 w-full rounded-md bg-black" />}
+        {type.startsWith("audio/") && <audio src={url} controls className="w-full" />}
+        <a className="text-sm underline" href={url} download={asset.path.split("/").pop()}>{tr("Download", "Scarica")}</a>
+      </>}
+    <Action onClick={() => { setOpen(false); setUrl(""); setError(""); }}>{tr("Close preview", "Chiudi anteprima")}</Action>
+  </div>;
+}
+
+function AssetCard({ asset, path, tr }: { asset: Asset; path: string; tr: Translate }) {
+  return <article className="min-w-0 space-y-2 rounded-lg border p-3">
+    <div className="font-medium break-all text-sm">{asset.path.split("/").pop()}</div>
+    <p className="text-xs text-muted-foreground break-all">{asset.path}</p>
+    <p className="text-xs text-muted-foreground">{asset.origin} · {asset.kind}{asset.bytes !== undefined && " · " + (asset.bytes / 1024 / 1024).toFixed(2) + " MB"}</p>
+    {asset.generation && <p className="text-xs break-all">{asset.generation.route} {asset.generation.model} {asset.generation.usd != null && "· $" + asset.generation.usd}</p>}
+    <Media key={asset.sha256 ?? asset.path} asset={asset} path={path} tr={tr} />
+  </article>;
+}
+
+const phaseNames: Record<string, [string, string]> = {
+  brief: ["Brief", "Brief"], storyboard: ["Storyboard", "Storyboard"],
+  build: ["Build", "Montaggio"], sound: ["Sound", "Audio"], qc: ["Quality", "Qualità"], delivery: ["Delivery", "Consegna"],
+};
+const statusNames: Record<string, [string, string]> = {
+  done: ["Done", "Completato"], waiting_approval: ["Awaiting approval", "In attesa di approvazione"],
+  pending: ["Pending", "Da fare"], failed: ["Failed", "Non riuscito"], in_progress: ["In progress", "In corso"],
+};
+
+function Workspace({ id, title, tr }: { id: string; title: string; tr: Translate }) {
+  const path = projectPath(id);
+  const [state, setState] = useState<ProjectState | null>(null);
+  const [notRegistered, setNotRegistered] = useState(false);
+  const [pipeline, setPipeline] = useState<Pipeline | null>(null);
+  const [confirmations, setConfirmations] = useState<Confirmation[]>([]);
+  const [quality, setQuality] = useState<Quality | null>(null);
+  const [tab, setTab] = useState<Tab>("storyboard");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [paths, setPaths] = useState("");
+  const [verified, setVerified] = useState<{ sha: string | null; originals: Originals } | null>(null);
+  const mutation = useRef(false);
+  const active = useRef<AbortController | null>(null);
+
+  const refresh = useCallback(async () => {
+    if (active.current || mutation.current) return;
+    const controller = new AbortController();
+    active.current = controller;
+    try {
+      const current = await creative<ProjectState>(path, "GET", undefined, controller.signal);
+      if (controller.signal.aborted) return;
+      setState(current);
+      setNotRegistered(false);
+      if (!current.document || current.problems.length) {
+        setPipeline(null); setConfirmations([]); setQuality(null); return;
+      }
+      const result = await Promise.allSettled([
+        creative<Pipeline>(path + "/pipeline", "GET", undefined, controller.signal),
+        creative<{ confirmations: Confirmation[] }>(path + "/generation/confirmations?state=pending", "GET", undefined, controller.signal),
+        creative<{ report: Quality | null }>(path + "/qc", "GET", undefined, controller.signal),
+      ]);
+      if (controller.signal.aborted) return;
+      setPipeline(result[0].status === "fulfilled" ? result[0].value : null);
+      setConfirmations(result[1].status === "fulfilled" ? result[1].value.confirmations : []);
+      setQuality(result[2].status === "fulfilled" ? result[2].value.report : null);
+      setError(result.filter(r => r.status === "rejected").map(r => errorText(r.reason)).join(" · "));
+    } catch (e) {
+      if (controller.signal.aborted) return;
+      if (e instanceof CreativeHttpError && e.status === 404) {
+        setNotRegistered(true); setState(null); setPipeline(null); setConfirmations([]); setQuality(null); setError("");
+      } else setError(errorText(e));
+    } finally { if (active.current === controller) active.current = null; }
+  }, [path]);
+  useEffect(() => {
+    const initial = window.setTimeout(() => void refresh(), 0);
+    const interval = window.setInterval(() => { if (!document.hidden) void refresh(); }, 5000);
+    return () => { window.clearTimeout(initial); window.clearInterval(interval); active.current?.abort(); active.current = null; };
+  }, [refresh]);
+
+  async function change(operation: () => Promise<unknown>, message: string) {
+    if (mutation.current) return;
+    mutation.current = true;
+    active.current?.abort(); active.current = null;
+    setBusy(true); setError(""); setNotice("");
+    try { await operation(); setNotice(message); }
+    catch (e) { setNotice(tr("Operation failed: ", "Operazione non riuscita: ") + errorText(e)); }
+    finally { mutation.current = false; setBusy(false); await refresh(); }
+  }
+
+  const doc = state?.document;
+  const board = doc?.phases.find(p => p.id === "storyboard");
+  const originals = verified && verified.sha === state?.sha256 ? verified.originals : state?.originals;
+  const tabs: [Tab, string][] = [
+    ["storyboard", "Storyboard"], ["assets", tr("Assets", "Risorse")],
+    ["generation", tr("Generation", "Generazione") + (confirmations.length ? " (" + confirmations.length + ")" : "")],
+    ["apps", tr("Applications", "Applicazioni")], ["quality", tr("Quality & delivery", "Qualità e consegna")],
+  ];
+  return <main className="mx-auto w-full max-w-6xl space-y-5 px-4 py-6 sm:px-7">
+    <header className="flex flex-wrap items-start justify-between gap-3">
+      <div className="min-w-0"><p className="text-sm text-muted-foreground">Creative Studio</p><h1 className="text-2xl font-semibold break-words">{doc?.title ?? title}</h1>
+      {state && <p className="text-xs text-muted-foreground break-all">{state.folder}</p>}</div>
+      <div className="flex flex-wrap gap-2"><Action onClick={() => void refresh()} disabled={busy}>{tr("Refresh", "Aggiorna")}</Action>
+      <Button size="sm" asChild><Link to="/chat" search={{ project: id }}>{tr("Project chat", "Chat del progetto")}</Link></Button></div>
+    </header>
+    {error && <Notice error>{error}</Notice>}
+    {notice && <Notice>{notice}</Notice>}
+    {notRegistered && <Panel title={tr("Activate Creative Studio", "Attiva Creative Studio")}>
+      <p className="text-sm">{tr("Add the creative project structure to this existing project on the server. Existing files are not overwritten.", "Aggiungi la struttura creativa a questo progetto sul server. I file esistenti non vengono sovrascritti.")}</p>
+      <Action variant="default" disabled={busy} onClick={() => void change(() => creative(path, "POST", { title }), tr("Creative project enabled.", "Progetto creativo attivato."))}>{tr("Activate", "Attiva")}</Action>
+    </Panel>}
+    {!state && !notRegistered && !error && <Notice>{tr("Loading project…", "Caricamento progetto…")}</Notice>}
+    {state?.problems.length ? <Notice error>{state.problems.join(" · ")}</Notice> : null}
+    {state && !doc && <Action disabled={busy} onClick={() => void change(() => creative(path, "POST", { title }), tr("Project checked.", "Progetto verificato."))}>{tr("Repair missing project structure", "Ripristina struttura mancante")}</Action>}
+    {doc && !state?.problems.length && <>
+      {confirmations.length > 0 && tab !== "generation" && <Notice><div className="flex flex-wrap items-center justify-between gap-2">{tr("Remote generation needs your cost approval.", "Una generazione remota richiede la tua conferma di spesa.")}<Action onClick={() => setTab("generation")}>{tr("Review", "Esamina")}</Action></div></Notice>}
+      <nav aria-label="Creative Studio" className="flex flex-wrap gap-1 border-b pb-2">
+        {tabs.map(([key, label]) => <Button key={key} size="sm" variant={tab === key ? "secondary" : "ghost"} aria-pressed={tab === key} onClick={() => setTab(key)}>{label}</Button>)}
+      </nav>
+      {tab === "storyboard" && <>
+        <Panel title={tr("Production progress", "Avanzamento produzione")}>
+          <div className="grid gap-2 grid-cols-2 sm:grid-cols-3 lg:grid-cols-6">
+            {(pipeline?.phases ?? doc.phases.map(p => ({ phase: p.id, status: p.status }))).map(p => <div key={p.phase} className="rounded-lg border p-3">
+              <div className="text-sm font-medium">{phaseNames[p.phase] ? tr(...phaseNames[p.phase]) : p.phase}</div>
+              <p className={p.status === "done" ? "text-sm text-emerald-600 dark:text-emerald-400" : "text-sm text-muted-foreground"}>{statusNames[p.status] ? tr(...statusNames[p.status]) : p.status}</p>
+            </div>)}
+          </div>
+          {pipeline?.next && <p className="text-sm text-muted-foreground">{tr("Next:", "Prossimo passo:")} {pipeline.next}</p>}
+        </Panel>
+        <Panel title="Brief">
+          <div className="whitespace-pre-wrap text-sm">{doc.brief.goal || tr("Describe the brief in the project chat to start the director.", "Descrivi il brief nella chat del progetto per avviare il direttore.")}</div>
+          <div className="flex flex-wrap gap-4 text-sm text-muted-foreground">{doc.brief.audience && <span>{tr("Audience:", "Pubblico:")} {doc.brief.audience}</span>}{doc.brief.duration_seconds != null && <span>{doc.brief.duration_seconds} s</span>}{doc.style.tone && <span>{doc.style.tone}</span>}</div>
+          {doc.brief.notes && <p className="text-sm whitespace-pre-wrap">{doc.brief.notes}</p>}
+          {doc.style.rules?.map((rule, index) => <p key={index} className="text-sm">{rule}</p>)}
+        </Panel>
+        <Panel title="Storyboard">
+          {doc.scenes.length === 0 && <p className="text-sm text-muted-foreground">{tr("No scenes yet. Ask the director in chat to prepare the storyboard.", "Nessuna scena. Chiedi al direttore in chat di preparare lo storyboard.")}</p>}
+          {doc.scenes.length > 0 && <div className="flex h-9 gap-1 overflow-hidden rounded-md" aria-label={tr("Storyboard duration", "Durata storyboard")}>{doc.scenes.map(s => <div key={s.id} style={{ flex: Math.max(s.duration_seconds ?? 1, 0.1) }} title={s.title + " · " + s.duration_seconds + " s"} className="min-w-0 truncate bg-muted px-2 py-2 text-xs">{s.title ?? s.id}</div>)}</div>}
+          <div className="grid gap-3 md:grid-cols-2">{doc.scenes.map((scene, index) => <article key={scene.id} className="space-y-2 rounded-lg border p-3">
+            <div className="flex items-start justify-between gap-3"><h3 className="font-medium text-sm">{index + 1}. {scene.title ?? scene.id}</h3><span className="shrink-0 text-xs tabular-nums text-muted-foreground">{scene.duration_seconds} s</span></div>
+            {scene.description && <p className="whitespace-pre-wrap text-sm">{scene.description}</p>}
+            {scene.prompt && <p className="whitespace-pre-wrap text-sm text-muted-foreground">{tr("Visual:", "Visuale:")} {scene.prompt}</p>}
+            {scene.title_text && <p className="text-sm">{tr("Title:", "Titolo:")} {scene.title_text}</p>}
+            {scene.voice_text && <p className="text-sm">{tr("Voice:", "Voce:")} {scene.voice_text}</p>}
+            {doc.assets.filter(a => a.id === scene.asset || a.id === scene.voice_asset).map(a => <AssetCard key={a.id} asset={a} path={path} tr={tr} />)}
+          </article>)}</div>
+          {board?.status === "waiting_approval" && board.approval_request && <Notice>
+            <p className="mb-2">{tr("Review all scenes above. Approval applies only to this exact storyboard and does not authorize remote costs. Resume production in the project chat afterwards.", "Esamina tutte le scene. L’approvazione vale solo per questo storyboard e non autorizza spese remote. Riprendi poi la produzione nella chat del progetto.")}</p>
+            <Action variant="default" disabled={busy || !state?.sha256} onClick={() => void change(() => creative(path + "/pipeline/approve", "POST", { request_token: board.approval_request?.code_sha, expect: state?.sha256 }), tr("Storyboard approved.", "Storyboard approvato."))}>{tr("Approve storyboard", "Approva storyboard")}</Action>
+          </Notice>}
+          {pipeline?.storyboard_changed_since_approval && <Notice error>{tr("Storyboard changed since approval. Ask the director to submit it again.", "Storyboard modificato dopo l’approvazione. Chiedi al direttore di ripresentarlo.")}</Notice>}
+          {board?.approved && !pipeline?.storyboard_changed_since_approval && <p className="text-sm text-muted-foreground">{tr("Approved by", "Approvato da")} {board.approved.by} · {board.approved.at}</p>}
+        </Panel>
+      </>}
+      {tab === "assets" && <>
+        <Panel title={tr("Import originals", "Importa originali")}>
+          <Field label={tr("File paths on the server (one per line)", "Percorsi file sul server (uno per riga)")}><textarea rows={3} className={inputClass} value={paths} onChange={e => setPaths(e.target.value)} /></Field>
+          <Action disabled={busy || !paths.trim() || !state?.sha256} onClick={() => void change(async () => {
+            await creative(path + "/originals", "POST", { expect: state?.sha256, paths: paths.split(/\r?\n/).map(x => x.trim()).filter(Boolean) }); setPaths("");
+          }, tr("Originals imported.", "Originali importati."))}>{tr("Import copies", "Importa copie")}</Action>
+        </Panel>
+        <Panel title={tr("Original integrity", "Integrità originali")} action={<Action disabled={busy} onClick={() => void change(async () => {
+          const report = await creative<Originals>(path + "/originals/verify", "POST", { full: true });
+          setVerified({ sha: state?.sha256 ?? null, originals: report });
+        }, tr("SHA-256 verification complete.", "Verifica SHA-256 completata."))}>{tr("Verify checksums", "Verifica checksum")}</Action>}>
+          {originals && <div className="grid gap-2 text-sm">{(["ok", "missing", "changed", "unknown", "problems"] as const).map(k => <div key={k}><span className="font-medium">{k}: {originals[k]?.length ?? 0}</span>{k !== "ok" && originals[k]?.map((entry, i) => <p key={i} className="break-all text-muted-foreground">{entry}</p>)}</div>)}</div>}
+        </Panel>
+        <Panel title={tr("Project assets", "Risorse del progetto")}><div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">{doc.assets.map(a => <AssetCard key={a.id} asset={a} path={path} tr={tr} />)}</div>{!doc.assets.length && <p className="text-sm text-muted-foreground">{tr("No assets yet.", "Nessuna risorsa.")}</p>}</Panel>
+      </>}
+      {tab === "generation" && <GenerationPanel path={path} confirmations={confirmations} refresh={refresh} tr={tr} />}
+      {tab === "apps" && <ApplicationsPanel path={path} tr={tr} />}
+      {tab === "quality" && <>
+        <Panel title={tr("Quality report", "Rapporto qualità")}>
+          {!quality ? <p className="text-sm text-muted-foreground">{tr("No quality report available yet.", "Nessun rapporto qualità disponibile.")}</p> : <>
+            <Notice error={!quality.passed}>{quality.passed ? tr("Measured checks passed", "Controlli misurati superati") : tr("Checks failed", "Controlli non superati")} · {quality.defects} {tr("defects", "difetti")} · {quality.warnings} {tr("warnings", "avvisi")}</Notice>
+            <p className="text-sm break-all">{quality.film} · {quality.checked_at}</p>
+            {quality.findings?.map((f, index) => <p key={index} className="text-sm">{f.severity}: {f.message ?? f.rule ?? JSON.stringify(f)} {f.owner && "· " + f.owner}</p>)}
+            {quality.facts && <details className="text-sm"><summary>{tr("Measured facts", "Misurazioni")}</summary><pre className="mt-2 overflow-auto text-xs">{JSON.stringify(quality.facts, null, 2)}</pre></details>}
+            {quality.rules_to_check_by_eye != null && <details className="text-sm"><summary>{tr("Visual checks", "Controlli visivi")}</summary><pre className="mt-2 whitespace-pre-wrap text-xs">{JSON.stringify(quality.rules_to_check_by_eye, null, 2)}</pre></details>}
+          </>}
+        </Panel>
+        <Panel title={tr("Delivered versions", "Versioni consegnate")}>
+          {doc.versions.map(v => <div key={v.id} className="space-y-2 border-b pb-3 last:border-0"><p className="text-sm font-medium">{v.id} · {v.at}</p><p className="text-sm">{v.note}</p>{Boolean(v.changed_after_approval?.length) && <details className="text-sm"><summary>{tr("Changes after approval", "Modifiche dopo l’approvazione")}</summary><pre className="mt-2 whitespace-pre-wrap text-xs">{JSON.stringify(v.changed_after_approval, null, 2)}</pre></details>}{doc.assets.filter(a => a.path in (v.files ?? {})).map(a => <AssetCard key={a.id} asset={a} path={path} tr={tr} />)}</div>)}
+          {!doc.versions.length && <p className="text-sm text-muted-foreground">{tr("Nothing delivered yet.", "Nessuna consegna.")}</p>}
+        </Panel>
+      </>}
+    </>}
+  </main>;
+}
+
+export function CreativePage() {
+  const { projectId } = useParams({ from: "/creative/$projectId" });
+  const locale = useLocale();
+  const tr = useCallback<Translate>((english, italian) => locale === "it" ? italian : english, [locale]);
+  const owner = useIsAccountOwner();
+  const { projects, hasLoaded, loadFailed } = useChatProjects();
+  const project = projects.find(p => p.id === projectId);
+  if (!owner) return <div className="p-6"><Notice error>{tr("Creative Studio is available to the owner account.", "Creative Studio è disponibile per l’account proprietario.")}</Notice></div>;
+  if (!project) return <div className="p-6"><Notice error={hasLoaded || loadFailed}>{loadFailed ? tr("Could not load projects.", "Impossibile caricare i progetti.") : hasLoaded ? tr("Project not found.", "Progetto non trovato.") : tr("Loading projects…", "Caricamento progetti…")}</Notice></div>;
+  return <Workspace key={projectId} id={projectId} title={project.name} tr={tr} />;
+}

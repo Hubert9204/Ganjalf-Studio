@@ -729,3 +729,5 @@ export {
   planJustPresented,
   usePlanModeStore,
 } from "./stores/plan-mode-store";
+
+export { listProviderConfigs, type ProviderConfig } from "./api/providers-api";

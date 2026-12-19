@@ -11,6 +11,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useChatFavoritesStore } from "@/features/library/chats/favorites-store";
 import { useT } from "@/i18n";
+import { useIsAccountOwner } from "@/features/auth";
+import { useNavigate } from "@tanstack/react-router";
 import { Settings01Icon, StarPointedIcon, TrashIcon } from "@/lib/hugeicons-derived";
 import { isDownloadCancelled } from "@/lib/native-files";
 import { toast } from "@/lib/toast";
@@ -74,6 +76,8 @@ export function ProjectMenuItems({
   subClassName?: string;
 }) {
   const t = useT();
+  const owner = useIsAccountOwner();
+  const navigate = useNavigate();
   const pinned = usePinnedProjectsStore((s) => s.pinnedIds.includes(project.id));
   const togglePin = usePinnedProjectsStore((s) => s.togglePin);
   const favorite = useChatFavoritesStore((s) => s.projectIds.includes(project.id));
@@ -106,6 +110,13 @@ export function ProjectMenuItems({
           <OpenProjectFolderItem projectId={project.id} />
           <DropdownMenuSeparator />
         </>
+      )}
+      {owner && (
+        <Item icon={LayerIcon} onSelect={() => void navigate({
+          to: "/creative/$projectId", params: { projectId: project.id },
+        })}>
+          Creative Studio
+        </Item>
       )}
       <Item icon={Settings01Icon} onSelect={onEdit}>
         {t("library.chats.menu.edit")}

@@ -317,6 +317,8 @@ def approve(
     by: str,
     user_text: Optional[str] = None,
     via_app: bool = False,
+    request_token: Optional[str] = None,
+    expected_sha: Optional[str] = None,
 ) -> dict:
     """Record the user's approval. ``user_text`` is the user's own message (chat); ``via_app`` the app's
     API, where the user's session itself is the proof."""
@@ -334,7 +336,12 @@ def approve(
         asked = board.get("approval_request")
         if board.get("status") != "waiting_approval" or not asked:
             raise PipelineError("no storyboard is waiting for approval")
-        if _sha(code) != asked.get("code_sha"):
+        # The app displays the exact storyboard and sends its request token. The code
+        # itself is never persisted in plaintext; the chat approval path still needs it.
+        if via_app and request_token is not None:
+            if request_token != asked.get("code_sha"):
+                raise PipelineError("the approval request changed: review the current storyboard")
+        elif _sha(code) != asked.get("code_sha"):
             raise PipelineError("that is not the code of this storyboard")
         if asked.get("fingerprint") != state.fingerprint(doc):
             raise PipelineError(
@@ -352,10 +359,10 @@ def approve(
         board["approved"] = {"at": state.now(), "by": by, "fingerprint": state.fingerprint(doc)}
         for scene in doc.get("scenes") or []:
             scene["status"] = "approved"
-        state.set_status(board, "done", "storyboard approved by the user", by = by)
+        state.set_status(board, "done", "storyboard approved by the user", by=by)
         return dict(board["approved"])
 
-    return state.update(workdir, apply)
+    return state.update(workdir, apply, expected_sha = expected_sha if via_app else None)
 
 
 def ask_changes(workdir: str, notes: str) -> None:

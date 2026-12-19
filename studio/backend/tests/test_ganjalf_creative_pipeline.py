@@ -646,3 +646,26 @@ def test_delivery_reloads_current_scene_settings_before_export(storyboard_projec
         runner.delivery()
     assert calls == [("assemble", "delivery"), ("export", "deliver/promo-v1.mp4")]
     assert not layout.read(str(root))[0].get("versions")
+
+
+def test_app_approval_is_bound_to_the_displayed_request(storyboard_project):
+    project = str(storyboard_project)
+    _brief_and_storyboard(storyboard_project)
+    doc, _, _ = layout.read(project)
+    old = state.phase(doc, "storyboard")["approval_request"]["code_sha"]
+    _brief_and_storyboard(storyboard_project)
+    current = state.phase(layout.read(project)[0], "storyboard")["approval_request"]["code_sha"]
+    assert current != old
+    with pytest.raises(director.PipelineError, match="request changed"):
+        director.approve(project, "", by="user (app)", via_app=True, request_token=old)
+    with pytest.raises(director.PipelineError, match="not the code"):
+        director.approve(project, "", by="user (chat)", request_token=current)
+    api = AccountContext(OWNER.account_id, OWNER.username, OWNER.role, via_api_key=True)
+    with pytest.raises(director.PipelineError, match="API key"):
+        run_as(
+            api, director.approve, project, "", by="user (app)", via_app=True, request_token=current
+        )
+    result = director.approve(project, "", by="user (app)", via_app=True, request_token=current)
+    assert result["by"] == "user (app)"
+    with pytest.raises(director.PipelineError, match="no storyboard"):
+        director.approve(project, "", by="user (app)", via_app=True, request_token=current)

@@ -1633,6 +1633,13 @@ _ROUTER_AUX_LOSS_NON_REENTRANT_GC = (
 
 # Matches the one assignment of `self.aux_loss_enabled` in GRPOTrainer.__init__, whatever its RHS.
 # Read without importing by tests/version_compat.
+# TRL 1.4+ used an elif; newer GRPO uses a standalone multiline if for
+# non-zero-initialized adapters. Both end at the reference weight copy.
+_GRPO_PEFT_REF_ADAPTER_BLOCK = (
+    r"^[ \t]*(?:elif is_peft_model\(model\) and args\.beta != 0\.0:"
+    r"|if \(\s*is_peft_model\(model\)\s*and args\.beta != 0\.0\s*and \()"
+    r".*?^[ \t]*ref_param\.data\.copy_\(param\.data\)[ \t]*$"
+)
 _GRPO_AUX_LOSS_ENABLED_LINE = r"^([ \t]*)self\.aux_loss_enabled = [^\n]+$"
 _GRPO_AUX_LOSS_REJECT = (
     'if self.aux_loss_enabled: raise NotImplementedError("Unsloth GRPO does not compute the MoE router '
@@ -4192,19 +4199,13 @@ def _patch_trl_rl_trainers_impl(trainer_file = "grpo_trainer"):
         RLTrainer_source = re.sub(pattern, new_options, RLTrainer_source, flags = re.DOTALL)
 
         if trl_version >= Version("1.4.0"):
-            # The `elif is_peft_model(model) and args.beta != 0.0:` ref-adapter block exists from TRL 1.4.0 through 1.7.x. Anchored on the final ref_param copy so the following enable_input_require_grads() block is not swallowed.
-            peft_pattern = (
-                r"\s*elif is_peft_model\(model\) and args\.beta != 0\.0:"
-                r".*?"
-                r"ref_param\.data\.copy_\(param\.data\)"
-            )
-
-            replacement_comment = (
-                "\n        # PEFT initialization logic removed via script for trl >= 1.4.0\n"
-            )
-
+            # Preserve the grad-checkpoint and QLoRA blocks following the ref copy.
             RLTrainer_source = re.sub(
-                peft_pattern, replacement_comment, RLTrainer_source, flags = re.DOTALL
+                _GRPO_PEFT_REF_ADAPTER_BLOCK,
+                "        # PEFT reference adapter initialization removed by Unsloth",
+                RLTrainer_source,
+                count = 1,
+                flags = re.MULTILINE | re.DOTALL,
             )
 
             if trl_version >= Version("1.7.0"):

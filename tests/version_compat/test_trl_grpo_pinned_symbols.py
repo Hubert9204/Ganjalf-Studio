@@ -430,14 +430,11 @@ def test_trl_grpo_peft_ref_adapter_block_contract(tag: str):
         )
     src = fetch_text("huggingface/trl", tag, "trl/trainer/grpo_trainer.py")
     assert src is not None
-    assert "elif is_peft_model(model) and args.beta != 0.0:" in src, (
-        f"{tag}: PEFT ref-adapter `elif` anchor gone; unsloth/models/rl.py "
-        f"peft_pattern re.sub no-ops and TRL's ref adapter init runs under Unsloth"
-    )
-    assert "ref_param.data.copy_(param.data)" in src, (
-        f"{tag}: `ref_param.data.copy_(param.data)` end-anchor gone; "
-        f"unsloth/models/rl.py peft_pattern loses its DOTALL end match"
-    )
+    pattern = _rl_py_constant("_GRPO_PEFT_REF_ADAPTER_BLOCK")
+    patched, count = re.subn(pattern, "        # Removed", src, flags = re.MULTILINE | re.DOTALL)
+    assert count == 1, f"{tag}: PEFT reference adapter block no longer matches the production rewrite"
+    assert "ref_param.data.copy_(param.data)" not in patched, f"{tag}: reference initialization survived"
+    assert "enable_input_require_grads" in patched, f"{tag}: checkpointing block was swallowed"
     assert "enable_input_require_grads" in src, (
         f"{tag}: `enable_input_require_grads` block gone from grpo_trainer.py; "
         f"the tightened PR #6904 regex assumed it follows the ref-adapter block"

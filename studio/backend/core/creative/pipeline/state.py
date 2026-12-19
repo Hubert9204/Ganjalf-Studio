@@ -96,11 +96,15 @@ def update(
     workdir: str,
     change,
     attempts: int = 5,
+    *,
+    expected_sha: Optional[str] = None,
 ):
     """Apply ``change(doc)`` to creative.json and write it, reading again if someone wrote it meanwhile.
     Returns what ``change`` returned."""
     for attempt in range(attempts):
         doc, sha, _ = layout.read(workdir)
+        if expected_sha is not None and sha != expected_sha:
+            raise layout.ConflictError("creative.json changed since it was read; review it again")
         before = copy.deepcopy(doc)
         out = change(doc)
         if doc == before:

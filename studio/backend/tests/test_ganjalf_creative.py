@@ -714,3 +714,81 @@ def test_only_the_owner_in_the_app_changes_a_creative_project(client, monkeypatc
     monkeypatch.setattr(creative_routes, "is_owner_context", lambda: False)
     assert http.post("/api/creative/projects/creative-http", json = {}).status_code == 403
     assert http.get("/api/creative/projects/creative-http").status_code == 403
+
+
+def test_creative_media_and_quality_from_app(client, tmp_path, monkeypatch):
+    http, folder, _app = client
+    base = "/api/creative/projects/creative-http"
+    made = http.post(base, json={"title": "Spot"}).json()
+    clip = tmp_path / "clip.mp4"
+    clip.write_bytes(b"clip")
+    added = http.post(
+        base + "/originals", json={"expect": made["sha256"], "paths": [str(clip)]}
+    ).json()
+    aid = added["added"][0]["id"]
+    url = base + f"/assets/{aid}/file"
+    response = http.get(url)
+    assert response.status_code == 200 and response.content == b"clip"
+    assert response.headers["content-type"] == "video/mp4"
+    assert response.headers["cache-control"] == "no-store"
+    assert http.get(base + "/assets/absent/file").status_code == 404
+    assert http.get(base + "/qc").json() == {"report": None}
+    report = {"passed": True, "defects": 0}
+    (folder / "qc" / "report.json").write_text(json.dumps(report), encoding="utf-8")
+    assert http.get(base + "/qc").json() == {"report": report}
+    (folder / "qc" / "report.json").write_text("unfinished", encoding="utf-8")
+    assert http.get(base + "/qc").status_code == 409
+    monkeypatch.setattr(creative_routes, "is_owner_context", lambda: False)
+    assert http.get(url).status_code == 403
+    assert http.get(base + "/qc").status_code == 403
+
+
+@pytest.mark.skipif(os.name == "nt", reason="creating symlinks requires privileges on Windows")
+def test_creative_media_rejects_symlink(client, tmp_path):
+    http, folder, _app = client
+    base = "/api/creative/projects/creative-http"
+    http.post(base, json={"title": "Spot"})
+    outside = tmp_path / "other.mp4"
+    outside.write_bytes(b"not part of project")
+    link = folder / "assets" / "generated" / "linked.mp4"
+    link.symlink_to(outside)
+    doc, sha, _ = layout.read(str(folder))
+    doc["assets"].append(
+        {
+            "id": "linked",
+            "path": "assets/generated/linked.mp4",
+            "origin": "generated",
+            "kind": "video",
+        }
+    )
+    layout.write(str(folder), doc, expect=sha)
+    assert http.get(base + "/assets/linked/file").status_code == 422
+
+
+def test_storyboard_approval_http_requires_current_snapshot_and_owner(client):
+    from core.creative.pipeline import director, state
+
+    http, folder, app = client
+    base = "/api/creative/projects/creative-http"
+    assert http.post(base, json = {"title": "Spot"}).status_code == 200
+    director.set_brief(str(folder), {"goal": "Promo", "duration_seconds": 3})
+    director.set_storyboard(
+        str(folder), {"scenes": [{"duration_seconds": 3, "prompt": "Landscape"}]}, []
+    )
+    snap = http.get(base).json()
+    token = state.phase(snap["document"], "storyboard")["approval_request"]["code_sha"]
+    approval = base + "/pipeline/approve"
+    assert http.post(approval, json = {"request_token": token}).status_code == 422
+    body = {"request_token": token, "expect": snap["sha256"]}
+    app.dependency_overrides[authenticated_via_api_key] = lambda: True
+    assert http.post(approval, json = body).status_code == 403
+    app.dependency_overrides[authenticated_via_api_key] = lambda: False
+    # A production field is not part of the structural fingerprint, but changed
+    # since the user reviewed it: the exact document SHA must reject the old click.
+    doc, sha, _ = layout.read(str(folder))
+    doc["scenes"][0]["title_text"] = "New title"
+    layout.write(str(folder), doc, expect = sha)
+    assert http.post(approval, json = body).status_code == 409
+    body["expect"] = http.get(base).json()["sha256"]
+    assert http.post(approval, json = body).status_code == 200
+    assert http.post(approval, json = body).status_code == 409

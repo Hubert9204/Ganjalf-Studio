@@ -1,0 +1,219 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { useEffect, useRef, useState } from "react";
+import { useDevices } from "@/features/devices";
+import { listProviderConfigs, type ProviderConfig } from "@/features/chat";
+import { creative, errorText, kinds, type Confirmation, type Kind, type KindSettings, type Settings, type Translate } from "./api";
+import { Action, Field, inputClass, Notice, Panel } from "./ui";
+
+type Scope = "account" | "project";
+type SettingsResponse = { settings: Settings; stored: Partial<Settings> };
+const kindLabels: Record<Kind, [string, string]> = { image: ["Image", "Immagine"], video: ["Video", "Video"], voice: ["Voice", "Voce"], music: ["Music", "Musica"] };
+
+export function GenerationPanel({ path, confirmations, refresh, tr }: {
+  path: string; confirmations: Confirmation[]; refresh: () => Promise<void>; tr: Translate;
+}) {
+  const [scope, setScope] = useState<Scope>("project");
+  const [kind, setKind] = useState<Kind>("image");
+  const [generation, setGeneration] = useState<SettingsResponse | null>(null);
+  const [providers, setProviders] = useState<ProviderConfig[]>([]);
+  const [providerError, setProviderError] = useState("");
+  const [spending, setSpending] = useState<{ month: string; spent_month_usd: number } | null>(null);
+  const [edited, setDraft] = useState<KindSettings | null>(null);
+  const draft = edited ?? generation?.settings.kinds[kind] ?? null;
+  const [limits, setLimits] = useState({ project_usd: "", month_usd: "" });
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
+  const base = (scope === "project" ? path : "") + "/generation/settings";
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void creative<SettingsResponse>(base, "GET", undefined, controller.signal).then(result => {
+      if (!controller.signal.aborted) {
+        setGeneration(result);
+        setLimits({ project_usd: String(result.settings.limits.project_usd), month_usd: String(result.settings.limits.month_usd) });
+      }
+    }).catch(e => { if (!controller.signal.aborted) setError(errorText(e)); });
+    return () => controller.abort();
+  }, [base]);
+  useEffect(() => {
+    let alive = true;
+    void listProviderConfigs().then(p => { if (alive) setProviders(p); }).catch(e => { if (alive) setProviderError(errorText(e)); });
+    void creative<{ month: string; spent_month_usd: number }>("/generation/spending").then(s => { if (alive) setSpending(s); }).catch(e => { if (alive) setError(errorText(e)); });
+    return () => { alive = false; };
+  }, []);
+
+  async function mutate(fn: () => Promise<void>, success: string) {
+    if (lock.current) return;
+    lock.current = true; setBusy(true); setError(""); setMessage("");
+    try { await fn(); setMessage(success); }
+    catch (e) { setError(errorText(e)); }
+    finally { lock.current = false; setBusy(false); }
+  }
+  async function save(values: unknown) {
+    await creative(base, "PUT", values);
+    const r = await creative<SettingsResponse>(base);
+    setGeneration(r);
+    setDraft(null);
+    setLimits({ project_usd: String(r.settings.limits.project_usd), month_usd: String(r.settings.limits.month_usd) });
+  }
+  function updateRemote(update: Partial<NonNullable<KindSettings["remote"]>>) {
+    if (draft) setDraft({ ...draft, remote: { provider_id: "", model: "", price: null, ...draft.remote, ...update } });
+  }
+  return <div className="space-y-4">
+    <Panel title={tr("Cost approvals", "Conferme di spesa")}>
+      {confirmations.length === 0 && <p className="text-sm text-muted-foreground">{tr("No requests awaiting approval.", "Nessuna richiesta in attesa.")}</p>}
+      {confirmations.map(c => <div key={c.id} className="space-y-2 rounded-lg border p-3">
+        <p className="font-medium text-sm break-all">{c.kind} · {c.model} · {c.provider}</p>
+        <p className="text-sm">{c.reason}</p>
+        {c.request != null && <details className="text-sm"><summary>{tr("Exact request", "Richiesta esatta")}</summary><pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-all text-xs">{JSON.stringify(c.request, null, 2)}</pre></details>}
+        <p className="text-sm">{tr("Estimated cost:", "Costo stimato:")} {c.estimate_usd == null ? tr("Unknown", "Sconosciuto") : "$" + c.estimate_usd}</p>
+        <p className="text-xs text-muted-foreground">{tr("Approval authorizes only this request. Return to the chat to resume generation.", "La conferma autorizza solo questa richiesta. Torna nella chat per riprendere la generazione.")}</p>
+        <div className="flex flex-wrap gap-2">{([true, false] as const).map(approve => <Action key={String(approve)} disabled={busy} variant={approve ? "default" : "outline"} onClick={() => void mutate(async () => {
+          await creative(path + "/generation/confirmations/" + encodeURIComponent(c.id), "POST", { approve }); await refresh();
+        }, approve ? tr("Cost approved.", "Spesa approvata.") : tr("Request declined.", "Richiesta rifiutata."))}>{approve ? tr("Approve cost", "Approva spesa") : tr("Decline", "Rifiuta")}</Action>)}</div>
+      </div>)}
+    </Panel>
+    {error && <Notice error>{error}</Notice>}
+    {message && <Notice>{message}</Notice>}
+    <Panel title={tr("Generation settings", "Impostazioni generazione")} action={<select aria-label={tr("Settings scope", "Ambito impostazioni")} className={inputClass + " max-w-48"} value={scope} disabled={busy} onChange={e => { setGeneration(null); setDraft(null); setError(""); setMessage(""); setScope(e.target.value as Scope); }}><option value="project">{tr("This project", "Questo progetto")}</option><option value="account">{tr("Account defaults", "Predefinite account")}</option></select>}>
+      <div className="flex flex-wrap gap-2">{kinds.map(k => <Action key={k} disabled={busy} variant={kind === k ? "default" : "outline"} onClick={() => { setDraft(null); setKind(k); }}>{tr(...kindLabels[k])}</Action>)}</div>
+      {!draft ? <p className="text-sm text-muted-foreground">{tr("Loading settings…", "Caricamento impostazioni…")}</p> : <>
+        {scope === "project" && <p className="text-xs text-muted-foreground">{generation?.stored.kinds?.[kind] ? tr("Project override", "Personalizzazione progetto") : tr("Inherited from account. Saving creates a project override.", "Ereditata dall’account. Salvando crei una personalizzazione.")}</p>}
+        <div className="grid gap-3 md:grid-cols-2">
+          <Field label={tr("Routing mode", "Modalità di routing")}><select className={inputClass} value={draft.mode} disabled={busy} onChange={e => setDraft({ ...draft, mode: e.target.value as KindSettings["mode"] })}>
+            <option value="local_only">{tr("Local only", "Solo locale")}</option><option value="local_then_remote">{tr("Local, then remote", "Locale, poi remoto")}</option><option value="remote_first">{tr("Remote first", "Remoto preferito")}</option>
+          </select></Field>
+          <Field label={tr("Local model ID (optional)", "ID modello locale (facoltativo)")}><input className={inputClass} value={draft.local_model ?? ""} disabled={busy} onChange={e => setDraft({ ...draft, local_model: e.target.value || null })} /></Field>
+        </div>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.remote !== null} disabled={busy} onChange={e => setDraft({ ...draft, remote: e.target.checked ? { provider_id: "", model: "", price: null } : null })} />{tr("Configure remote provider", "Configura provider remoto")}</label>
+        {draft.remote && <>
+          {providerError && <Notice error>{providerError}</Notice>}
+          <div className="grid gap-3 md:grid-cols-2">
+            <Field label={tr("Saved connection", "Connessione salvata")}><select className={inputClass} value={draft.remote.provider_id} disabled={busy} onChange={e => updateRemote({ provider_id: e.target.value })}>
+              <option value="">{tr("Select connection", "Seleziona connessione")}</option>
+              {draft.remote.provider_id && !providers.some(p => p.id === draft.remote?.provider_id) && <option value={draft.remote.provider_id}>{draft.remote.provider_id}</option>}
+              {providers.map(p => <option key={p.id} value={p.id}>{p.display_name}{!p.is_enabled ? " (" + tr("disabled", "disattivata") + ")" : ""}</option>)}
+            </select></Field>
+            <Field label={tr("Remote model ID", "ID modello remoto")}><input className={inputClass} value={draft.remote.model} disabled={busy} onChange={e => updateRemote({ model: e.target.value })} /></Field>
+          </div>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={draft.remote.price !== null} disabled={busy} onChange={e => updateRemote({ price: e.target.checked ? { usd: Number.NaN, per: "image" } : null })} />{tr("Price is known", "Prezzo noto")}</label>
+          {draft.remote.price && <div className="grid gap-3 md:grid-cols-2">
+            <Field label={tr("Price (USD)", "Prezzo (USD)")}><input type="number" min="0" step="any" className={inputClass} value={Number.isFinite(draft.remote.price.usd) ? draft.remote.price.usd : ""} disabled={busy} onChange={e => updateRemote({ price: { per: draft.remote!.price!.per, usd: e.target.valueAsNumber } })} /></Field>
+            <Field label={tr("Billing unit", "Unità fatturazione")}><select className={inputClass} value={draft.remote.price.per} disabled={busy} onChange={e => updateRemote({ price: { usd: draft.remote!.price!.usd, per: e.target.value as "image" | "second" | "1k_chars" } })}><option value="image">{tr("Image", "Immagine")}</option><option value="second">{tr("Second", "Secondo")}</option><option value="1k_chars">{tr("1,000 characters", "1.000 caratteri")}</option></select></Field>
+          </div>}
+          <p className="text-xs text-muted-foreground">{tr("Use the provider’s published price. An unknown price always requires approval.", "Usa il prezzo pubblicato dal provider. Un prezzo sconosciuto richiede sempre conferma.")}</p>
+        </>}
+        <Action variant="default" disabled={busy || Boolean(draft.remote && (!draft.remote.provider_id || !draft.remote.model.trim() || (draft.remote.price && (!Number.isFinite(draft.remote.price.usd) || draft.remote.price.usd < 0))))} onClick={() => void mutate(() => save({ kinds: { [kind]: draft } }), tr("Generation settings saved.", "Impostazioni generazione salvate."))}>{tr("Save model settings", "Salva impostazioni modello")}</Action>
+      </>}
+    </Panel>
+    <Panel title={tr("Spending limits", "Limiti di spesa")}>
+      {spending && <p className="text-sm">{tr("Account spending", "Spesa account")} ({spending.month}): <strong>${spending.spent_month_usd.toFixed(4)} USD</strong></p>}
+      <div className="grid gap-3 md:grid-cols-2">
+        <Field label={tr("Per project (USD)", "Per progetto (USD)")}><input className={inputClass} type="number" min="0" step="any" value={limits.project_usd} disabled={busy || !generation} onChange={e => setLimits({ ...limits, project_usd: e.target.value })} /></Field>
+        <Field label={tr("Monthly account limit (USD)", "Limite mensile account (USD)")}><input className={inputClass} type="number" min="0" step="any" value={limits.month_usd} disabled={busy || !generation || scope === "project"} onChange={e => setLimits({ ...limits, month_usd: e.target.value })} /></Field>
+      </div>
+      <p className="text-xs text-muted-foreground">{tr("Above these limits the server asks for confirmation. Zero is the default; no automatic paid generations.", "Oltre questi limiti il server chiede conferma. Zero è il valore predefinito; nessuna generazione a pagamento automatica.")}</p>
+      <Action variant="default" disabled={busy || !generation || !limits.project_usd.trim() || !Number.isFinite(Number(limits.project_usd)) || Number(limits.project_usd) < 0 || (scope === "account" && (!limits.month_usd.trim() || !Number.isFinite(Number(limits.month_usd)) || Number(limits.month_usd) < 0))} onClick={() => void mutate(() => save({ limits: { project_usd: Number(limits.project_usd), ...(scope === "account" ? { month_usd: Number(limits.month_usd) } : {}) } }), tr("Limits saved.", "Limiti salvati."))}>{tr("Save limits", "Salva limiti")}</Action>
+    </Panel>
+  </div>;
+}
+
+interface AppInfo {
+  app: string; available: boolean; path?: string; version?: string; source?: string;
+  grants: { gpu: boolean; outsideProject: string[] }; problems: string[];
+  capabilities: Record<string, { ok: boolean; reason?: string }>;
+}
+interface Desktop {
+  linked: boolean; online?: boolean; ready?: boolean; device?: string; root?: string; folder?: string;
+}
+function AppCard({ app, update, busy, tr }: { app: AppInfo; update: (path: string, method: string, data?: unknown) => void; busy: boolean; tr: Translate }) {
+  const [folders, setFolders] = useState((app.grants.outsideProject ?? []).join("\n"));
+  const [gpu, setGpu] = useState(app.grants.gpu);
+  return <Panel title={app.app === "filmcraft" ? "FilmCraft" : "FFmpeg"} action={app.app === "filmcraft" && !app.available ? <Action disabled={busy} onClick={() => update("/apps/filmcraft/install", "POST")}>{tr("Install pinned version", "Installa versione verificata")}</Action> : undefined}>
+    <p className="text-sm">{app.available ? tr("Available", "Disponibile") : tr("Unavailable", "Non disponibile")} {app.version}</p>
+    {app.path && <p className="text-xs text-muted-foreground break-all">{app.path}</p>}
+    {app.problems?.map((p, i) => <Notice key={i}>{p}</Notice>)}
+    <div className="space-y-1 text-sm">{Object.entries(app.capabilities ?? {}).map(([cap, c]) => <div key={cap} className="flex flex-wrap gap-2 justify-between"><code className="break-all">{cap}</code><span className="text-muted-foreground">{c.ok ? tr("Ready", "Pronto") : c.reason ?? tr("Unavailable", "Non disponibile")}</span></div>)}</div>
+    <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={gpu} disabled={busy} onChange={e => setGpu(e.target.checked)} />{tr("Allow GPU for this app", "Consenti GPU a questa applicazione")}</label>
+    <Field label={tr("Additional server folders, read-only (one per line)", "Cartelle aggiuntive server, sola lettura (una per riga)")}><textarea rows={2} className={inputClass} value={folders} disabled={busy} onChange={e => setFolders(e.target.value)} /></Field>
+    <Action disabled={busy} onClick={() => update("/apps/" + app.app + "/grants", "PUT", { gpu, outsideProject: folders.split(/\r?\n/).map(x => x.trim()).filter(Boolean) })}>{tr("Save permissions", "Salva permessi")}</Action>
+  </Panel>;
+}
+
+export function ApplicationsPanel({ path, tr }: { path: string; tr: Translate }) {
+  const [apps, setApps] = useState<AppInfo[]>([]);
+  const { data: devices, error: deviceError } = useDevices();
+  const [desktop, setDesktop] = useState<Desktop | null>(null);
+  const [device, setDevice] = useState("");
+  const [root, setRoot] = useState("");
+  const selectedDevice = devices?.devices.find(d => d.id === device);
+  const [folder, setFolder] = useState("");
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(true);
+  const [loaded, setLoaded] = useState(false);
+  async function refresh(fresh = false, signal?: AbortSignal) {
+    const result = await Promise.allSettled([
+      creative<{ apps: Record<string, AppInfo> }>("/apps" + (fresh ? "?fresh=true" : ""), "GET", undefined, signal),
+      creative<Desktop>(path + "/desktop", "GET", undefined, signal),
+    ]);
+    if (signal?.aborted) return;
+    if (result[0].status === "fulfilled") { setApps(Object.values(result[0].value.apps)); setLoaded(true); }
+    if (result[1].status === "fulfilled") {
+      const d = result[1].value; setDesktop(d); setDevice(d.device ?? ""); setRoot(d.root ?? ""); setFolder(d.folder ?? "");
+    }
+    const errors = result.filter(r => r.status === "rejected").map(r => errorText(r.reason));
+    setError(errors.join(" · "));
+  }
+  useEffect(() => {
+    const controller = new AbortController();
+    const initial = window.setTimeout(() => {
+      void refresh(false, controller.signal).finally(() => { if (!controller.signal.aborted) setBusy(false); });
+    }, 0);
+    return () => { window.clearTimeout(initial); controller.abort(); };
+    // The parent keys this panel by project.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [path]);
+  async function update(url: string, method: string, data?: unknown) {
+    if (busy) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      await creative(url, method, data);
+      await refresh();
+      setMessage(tr("Operation completed.", "Operazione completata."));
+    } catch (e) { setError(errorText(e)); }
+    finally { setBusy(false); }
+  }
+  return <div className="space-y-4">
+    {error && <Notice error>{error}</Notice>}{message && <Notice>{message}</Notice>}
+    <div className="flex justify-end"><Action disabled={busy} onClick={() => { setBusy(true); void refresh(true).finally(() => setBusy(false)); }}>{tr("Check apps and desktop", "Verifica app e desktop")}</Action></div>
+    {!loaded && busy && <Notice>{tr("Checking installed applications…", "Verifica applicazioni installate…")}</Notice>}
+    {apps.map(app => <AppCard key={app.app + JSON.stringify(app.grants)} app={app} tr={tr} busy={busy} update={(url, method, data) => void update(url, method, data)} />)}
+    <Panel title={tr("Desktop bridge", "Ponte desktop")}>
+      {deviceError && <Notice error>{deviceError}</Notice>}
+      <p className="text-sm">{desktop?.linked ? desktop.ready ? tr("Desktop connected, bridge ready.", "Desktop connesso, ponte pronto.") : desktop.online ? tr("Device online, bridge unavailable.", "Dispositivo online, ponte non disponibile.") : tr("Linked device offline.", "Dispositivo associato offline.") : tr("No linked desktop.", "Nessun desktop associato.")}</p>
+      <p className="text-xs text-muted-foreground">{tr("Choose a connected device and an allowed folder containing this same project. No additional network ports are opened.", "Seleziona un dispositivo connesso e una cartella autorizzata che contiene questo stesso progetto. Non vengono aperte porte aggiuntive.")}</p>
+      <div className="grid gap-3 md:grid-cols-3">
+        <Field label={tr("Device", "Dispositivo")}><select className={inputClass} value={device} disabled={busy} onChange={e => { setDevice(e.target.value); setRoot(""); setFolder(""); }}>
+          <option value="">{tr("Choose a device", "Scegli un dispositivo")}</option>
+          {device && !selectedDevice && <option value={device}>{device}</option>}
+          {devices?.devices.map(d => <option key={d.id} value={d.id} disabled={!d.online}>{d.name}{!d.online && " (offline)"}</option>)}
+        </select></Field>
+        <Field label={tr("Allowed folder", "Cartella autorizzata")}><select className={inputClass} value={root} disabled={busy || !selectedDevice?.online} onChange={e => { setRoot(e.target.value); setFolder(""); }}>
+          <option value="">{tr("Choose a folder", "Scegli una cartella")}</option>
+          {root && !selectedDevice?.roots.some(r => r.id === root) && <option value={root}>{root}</option>}
+          {selectedDevice?.roots.map(r => <option key={r.id} value={r.id}>{r.name} · {r.path}</option>)}
+        </select></Field>
+        <Field label={tr("Relative folder", "Cartella relativa")}><input className={inputClass} value={folder} disabled={busy} onChange={e => setFolder(e.target.value)} /></Field>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Action disabled={busy || !selectedDevice?.online || !selectedDevice.roots.some(r => r.id === root)} onClick={() => void update(path + "/desktop", "PUT", { device: device.trim(), root: root.trim(), folder: folder.trim() })}>{tr("Link desktop", "Associa desktop")}</Action>
+        <Action disabled={busy || !desktop?.linked} onClick={() => void update(path + "/desktop", "PUT", { device: null })}>{tr("Unlink", "Disassocia")}</Action>
+        <Action disabled={busy || !desktop?.ready} onClick={() => void update(path + "/desktop/start", "POST", {})}>{tr("Open FilmCraft", "Apri FilmCraft")}</Action>
+        <Action disabled={busy || !desktop?.ready} onClick={() => void update(path + "/desktop/stop", "POST")}>{tr("Stop bridge session", "Termina sessione ponte")}</Action>
+      </div>
+    </Panel>
+  </div>;
+}
