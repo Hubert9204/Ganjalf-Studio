@@ -70,3 +70,45 @@ work cannot be executed on a closed local panel; do not retry an uncertain
 side-effecting action automatically. Server restart is distinct from page
 refresh: a terminated inference process cannot keep decoding; the persisted
 run journal records its interrupted state.
+
+## Real local QA (2026-12-19, Linux/Brave, Qwen 35B)
+
+Tested the first published branch build through the actual chat UI, with browser
+tools enabled. Two new isolated chats, no changes to existing projects.
+
+- A long code-only response survived refresh during prefill, a switch to an
+  existing conversation, refresh during reasoning and output, and a second
+  browser tab following the same account and thread. Both tabs displayed an
+  active Stop control; no "generating on another device" message. The response
+  reached its requested final marker and retained it after a final reload.
+- Two parallel turns continued on the same loaded chat model. A separate
+  sandbox coding request mentioning images and audio (but requiring only
+  HTML/CSS/JS) survived a refresh during edit_file, created its file, and
+  check_page returned real desktop results (counts 3, 2, 1, 3; no JS errors,
+  screenshot returned). No unapproved image generation was observed. The
+  visible recent server log had no matching unload/swap events; older historical
+  reports have not been attributed to this particular code path.
+- The model opened the file preview via browser_navigate. Refresh during a
+  browser action did not cancel its persisted turn. The next tool result was
+  an error about a missing open page; subsequent tool calls continued. The
+  model made several attempts to test its responsive layout; its final mobile
+  test harness had a JavaScript error, so this is not a mobile acceptance pass.
+  Explicit Stop successfully ended this test turn. The temporary loopback HTTP
+  server started by the model was stopped separately via the job UI.
+- Backend logs showed successful browser-action claims and rejected stale
+  claims after reconnection; no assumption that a browser action already
+  underway can be resumed exactly at its interrupted instruction.
+
+A separate first-message routing gap was found: F5 from a bare/new chat URL
+could show a fresh composer despite the turn still running on the server.
+The saved-draft recovery now records the saved thread ID only after the user
+message persists, bound to the current tab's history entry and auth session;
+the next load redirects to the normal thread route. It does not navigate
+while the first turn is executing, save temporary-chat IDs, or redirect
+another entry or account. Targeted tests and type checking passed; this
+follow-up has not yet been installed and tested on the physical machine.
+
+Remaining acceptance: explicit declined image swap with the opt-in swap mode
+enabled, image input reconnect, independent physical LAN client/network drop,
+and first-message automatic reopen on the follow-up build. No change to LAN
+or security settings. Neither this branch nor NemoChonk has been merged to main.

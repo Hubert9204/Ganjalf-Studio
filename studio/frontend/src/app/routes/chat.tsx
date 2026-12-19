@@ -2,6 +2,8 @@
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
 import { validateChatSearch } from "@/features/chat/chat-search";
+import { getAuthSessionMark } from "@/features/auth/session";
+import { draftChatEntry, recoverSavedDraftChat } from "@/features/chat/utils/draft-chat-recovery";
 import {
   rememberQueryDraftToResume,
   seedQueryDraft,
@@ -17,7 +19,7 @@ export const Route = createRoute({
   getParentRoute: () => rootRoute,
   path: "/chat",
   staticData: { titleKey: "routes.chat" },
-  beforeLoad: async ({ search, preload, abortController }) => {
+  beforeLoad: async ({ search, location, preload, abortController }) => {
     try {
       await requireAuth(search.q);
     } catch (signIn) {
@@ -26,6 +28,19 @@ export const Route = createRoute({
     }
     if (preload || abortController.signal.aborted) return;
     if (!search.q) {
+      const saved = recoverSavedDraftChat(draftChatEntry(
+        getAuthSessionMark(), location.state.__TSR_key,
+        location.pathname, location.searchStr,
+      ));
+      if (saved) {
+        // The normal thread route validates that this row still exists and is
+        // readable by the signed-in account; never restore private draft data.
+        throw redirect({
+          to: "/chat",
+          search: { thread: saved, ...(search.project ? { project: search.project } : {}) },
+          replace: true,
+        });
+      }
       const bare = !search.new && !search.thread && !search.compare && !search.project;
       const resume = bare ? takeQueryDraftToResume() : null;
       if (resume) throw redirect({ to: "/chat", search: { new: resume }, replace: true });

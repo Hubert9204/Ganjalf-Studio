@@ -5,6 +5,7 @@ import { readGenerationProgress } from "./lib/generation-progress";
 import { NewChatNonceContext } from "./query-draft";
 import { useAppShellReadySignal } from "@/components/app-readiness";
 import { authFetch, getAuthSessionEpoch } from "@/features/auth";
+import { getAuthSessionMark } from "@/features/auth/session";
 import { isMcpToolOnly, mcpImageMappingsEnabled, projectMcpServers } from "./api/mcp-image";
 import { listMcpServers } from "./api/mcp-servers-api";
 import {
@@ -244,6 +245,7 @@ import {
   getStoredChatThread,
   getStoredChatThreadReadResult,
   isExpectedBackgroundChatStorageError,
+  isThreadIncognito,
   listStoredChatMessages,
   readStoredChatMessages,
   listStoredChatThreads,
@@ -302,6 +304,7 @@ import {
 } from "./utils/run-checkpoint-scheduler";
 import { stripLegacyStreamMetadata } from "./utils/remote-live-stream";
 import { browserRecoveryUserText, ownsBrowserRun, forgetBrowserRun } from "./utils/browser-generation-recovery";
+import { currentDraftChatEntry, rememberSavedDraftChat } from "./utils/draft-chat-recovery";
 import { isAssistantLocalThreadId } from "./utils/thread-ids";
 import { sanitizeThreadScopedSettings } from "./utils/thread-scoped-settings";
 import { VideoAttachmentAdapter } from "./video-attachment-adapter";
@@ -3076,6 +3079,10 @@ function useStudioRuntimeAdapters(
 
       append({ parentId, message }: ExportedMessageRepositoryItem) {
         const localThreadId = aui.threadListItem().getState().id;
+        const draftEntry = message.role === "user" &&
+          modelType === "base" && !pairId && !backgroundedRef?.current
+          ? currentDraftChatEntry(getAuthSessionMark())
+          : null;
         const historyClearGeneration = chatHistoryClearBoundary.capture();
         const throwIfHistoryWasCleared = async (remoteId: string) => {
           if (chatHistoryClearBoundary.capture() === historyClearGeneration) {
@@ -3187,6 +3194,15 @@ function useStudioRuntimeAdapters(
             createdAt,
           });
           await throwIfHistoryWasCleared(remoteId);
+          // A slow save must never point a different conversation's history
+          // entry at this thread, and a temporary chat leaves no resume record.
+          if (draftEntry && !isThreadIncognito(remoteId) &&
+            !backgroundedRef?.current &&
+            useChatRuntimeStore.getState().activeThreadId === remoteId) {
+            rememberSavedDraftChat(
+              draftEntry, currentDraftChatEntry(getAuthSessionMark()), remoteId,
+            );
+          }
         })();
         return trackHistoryAppend(message.id, write);
       },
