@@ -600,3 +600,49 @@ def test_a_changed_title_is_measured_at_once(storyboard_project):
     assert "The title fits" in specialists.scene_tool(
         {"scene": "s3", "title_text": "Ganjalf Studio"}, str(project)
     )
+
+
+def test_quality_reloads_current_scene_settings_before_measuring(storyboard_project, monkeypatch):
+    """The editor can be stale after a restart; the first QC export must use creative.json."""
+    root = storyboard_project
+    code = _brief_and_storyboard(root, title3 = "Fine")
+    director.approve(str(root), code, by = "user (chat)", user_text = f"approvo {code}")
+    specialists.change_scene(str(root), {"scene": "s1", "voice_volume": 2.04}, by = specialists.EDITOR)
+    runner = director.Run(str(root), session_id = None)
+    calls = []
+
+    def assemble_current(workdir, doc):
+        calls.append(("timeline", doc["scenes"][0]["voice_volume"]))
+
+    def load_current(workdir, app):
+        calls.append(("load", app))
+        return {"app": "fake"}
+
+    def export_current(path):
+        calls.append(("export", path))
+
+    monkeypatch.setattr(director.assemble, "write_timeline", assemble_current)
+    monkeypatch.setattr(director.assemble, "load_into_app", load_current)
+    monkeypatch.setattr(runner, "_export", export_current)
+    monkeypatch.setattr(qc, "check", lambda *a, **k: {"passed": True, "defects": 0, "warnings": 0})
+    assert runner.quality()["passed"]
+    assert calls == [("timeline", 2.04), ("load", None), ("export", "renders/draft.mp4")]
+
+
+def test_delivery_reloads_current_scene_settings_before_export(storyboard_project, monkeypatch):
+    root = storyboard_project
+    code = _brief_and_storyboard(root)
+    director.approve(str(root), code, by = "user (chat)", user_text = f"approvo {code}")
+    runner = director.Run(str(root), session_id = None)
+    calls = []
+    monkeypatch.setattr(runner, "_assemble", lambda name, event: calls.append(("assemble", name)))
+
+    def fail_export(path):
+        calls.append(("export", path))
+        raise director.PipelineError("export failed")
+
+    monkeypatch.setattr(runner, "_export", fail_export)
+    with pytest.raises(director.PipelineError, match = "export failed"):
+        runner.delivery()
+    assert calls == [("assemble", "delivery"), ("export", "deliver/promo-v1.mp4")]
+    assert not layout.read(str(root))[0].get("versions")
