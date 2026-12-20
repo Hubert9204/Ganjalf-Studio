@@ -903,7 +903,7 @@ TOOL = {
             "user's approval -> build -> sound -> quality control -> delivery. Actions: "
             "status (where it stands and what is next); "
             "brief (goal, audience, duration_seconds, formats like '1280x720', notes, language, voice = a "
-            "saved voice id, style {tone, palette, fonts, rules}); "
+            "saved voice id or 'saved:Exact voice name' for local generation, style {tone, palette, fonts, rules}); "
             "storyboard (scenes: [{id, title, description, duration_seconds, asset = a picture of the "
             "project OR prompt = a picture to generate, start, title_text, voice_text, volume, voice_volume}], optional "
             "music {asset = registered audio id, start = source offset, at = timeline offset, duration_seconds, volume = linear gain}; "

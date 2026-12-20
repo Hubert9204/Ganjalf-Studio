@@ -1123,7 +1123,12 @@ class AudioCppBackend:
         ):
             body["reference_text"] = transcript
         if language and str(language).strip():
-            chosen = language_name(language) if clone.language_names else str(language).strip()
+            # Chatterbox's multilingual tokenizer takes ISO codes ("it"), not the
+            # display names used by Qwen3-TTS and the Audio page's language selector.
+            if model.family == "chatterbox":
+                chosen = language_code(language)
+            else:
+                chosen = language_name(language) if clone.language_names else str(language).strip()
             if chosen:
                 body["language"] = chosen
         if clone.speed and speed is not None:

@@ -603,7 +603,7 @@ TOOL = {
                     "type": "object",
                     "description": (
                         "image: prompt (the full prompt), width, height (256-2048), seed, negative_prompt. "
-                        "voice: text, language (e.g. 'it'), voice (a saved voice), instructions."
+                        "voice: text, language (e.g. 'it'), voice (a saved voice id or, for local generation, 'saved:Exact voice name'), instructions."
                     ),
                 },
                 "local": {"type": "boolean"},

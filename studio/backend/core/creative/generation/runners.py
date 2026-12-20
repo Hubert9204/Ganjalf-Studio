@@ -260,6 +260,26 @@ def _voice_output(ctx: Context, response, text: str) -> Output:
     )
 
 
+def _resolve_saved_voice(params: dict) -> dict:
+    """Resolve an explicitly named saved local voice in the current account, never a remote voice.
+
+    Keep plain IDs and model-native voice arguments unchanged. The prefix avoids accidentally
+    selecting a user's saved voice when a built-in voice happens to have the same name.
+    """
+    voice = params.get("voice")
+    if not isinstance(voice, str) or not voice.startswith("saved:"):
+        return params
+    from core.inference import audio_voices
+
+    name = voice.removeprefix("saved:").strip()
+    matches = [item["id"] for item in audio_voices.list_voices() if item["name"] == name]
+    if len(matches) != 1:
+        raise RunnerError(
+            "saved voice name is not unique; use its id" if matches else "saved voice not found"
+        )
+    return {**params, "voice": matches[0]}
+
+
 async def local_voice(params: dict, model: str, ctx: Context) -> Output:
     from fastapi import HTTPException
 
@@ -272,7 +292,7 @@ async def local_voice(params: dict, model: str, ctx: Context) -> Output:
     from routes.inference import allow_model_switch_for_request
     from routes.inference import openai_audio_speech
 
-    body = _speech_body(params, model = model)
+    body = _speech_body(await asyncio.to_thread(_resolve_saved_voice, params), model = model)
     chat = StudioChat(ctx.subject)
     try:
         snap = await chat.snapshot()

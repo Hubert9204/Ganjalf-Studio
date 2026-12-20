@@ -516,7 +516,7 @@ def chat_switch(route, monkeypatch):
 
     monkeypatch.setattr(route, "_load_model_impl", load)
 
-    async def reject(*_args):
+    async def reject(*_args, **_kwargs):
         pass
 
     monkeypatch.setattr(route, "_reject_unservable_model", reject)
