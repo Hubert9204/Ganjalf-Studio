@@ -463,14 +463,14 @@ class Run:
     def steps(self, name: str) -> list[str]:
         return list(state.phase(self.doc(), name).get("steps") or [])
 
-    def plan(self, name: str, step: str, goal: str, tasks: list[dict]) -> str:
+    def plan(self, name: str, step: str, goal: str, tasks: list[dict], *, fresh: bool = False) -> str:
         """The specialists' tasks of a step, as a run_plan; resumed when a plan of this step stopped."""
         from storage import agent_work_db
 
         doc = self.doc()
         entry = state.phase(doc, name)
         plans = entry.get("plans") or {}
-        previous = plans.get(step)
+        previous = None if fresh else plans.get(step)
         arguments: dict
         if previous:
             run = None
@@ -676,6 +676,7 @@ class Run:
         # from a possibly stale app document. Assets and completed phases are reused.
         if self.stopped():
             raise PipelineError("stopped")
+        state.update(self.workdir, lambda doc: state.phase(doc, name).pop("verified_draft", None))
         self._assemble(name, "current scene settings loaded in the app before quality control")
         report: dict = {}
         for round_no in range(MAX_FIX_ROUNDS + 1):
@@ -699,24 +700,49 @@ class Run:
                 )
             self._fix(name, round_no + 1, report)
             self._assemble(name, f"fixes of round {round_no + 1} loaded in the app")
-        if report.get("rules_to_check_by_eye") and "by_eye" not in self.steps(name):
-            self.plan(
-                name,
-                "by_eye",
-                "The style rules checked by eye",
-                [
-                    {
-                        "id": "by-eye",
-                        "agent": specialists.QC,
-                        "task": (
-                            "The film renders/draft.mp4 passed the measured checks. Look at the frames in qc/frames/ "
-                            "and say for each of these style rules whether it holds, and why:\n"
-                            + "\n".join(f"- {r}" for r in report["rules_to_check_by_eye"])
-                        ),
-                    }
-                ],
-            )
-            self.mark(name, step = "by_eye", event = "style rules looked at by quality control")
+        from core.creative import assets
+
+        draft = os.path.join(self.workdir, "renders", "draft.mp4")
+        draft_hash = assets.sha256_of(draft) if os.path.isfile(draft) else None
+        production = self._production_digest()
+        rules = report.get("rules_to_check_by_eye") or []
+        if rules:
+            sheets = report.get("facts", {}).get("review_sheets") or []
+            if not sheets:
+                visual = {"status": "incomplete", "reason": "no complete set of review frames", "checks": []}
+            else:
+                verdict = self.plan(
+                    name, "by_eye", "Visual review of the exported film",
+                    [{"id": "by-eye", "agent": specialists.QC, "task": (
+                        "Open every contact sheet with view_image: " + ", ".join(sheets) + ". "
+                        "These are frames from the measured draft; look at full-size cut frames if needed. "
+                        "Review the rules below. Output exactly one line VISUAL_QC: followed by a JSON "
+                        "array of objects with integer id, status (passed/failed/unverified), and reason "
+                        "(cite the frame or limitation). End with RESULT: done if the review was performed, "
+                        "even when it found defects. Never claim that a rule was checked without evidence.\n"
+                        + "\n".join(f"{i}. {rule}" for i, rule in enumerate(rules, 1))
+                    )}],
+                    fresh = True,
+                )
+                visual = qc.visual_result(verdict, rules)
+            report["visual_review"] = visual
+            report["technical_passed"] = True
+            report["passed"] = visual["status"] == "passed"
+            qc._write_report(self.workdir, report)
+            if not report["passed"]:
+                self.mark(name, event = "visual review " + visual["status"], visual_review = visual)
+                raise PipelineError("visual review " + visual["status"] + ": see qc/report.md; the measured draft is preserved")
+            self.mark(name, step = "by_eye", event = "visual review passed")
+        # Certify the exact reviewed bytes and manifest, so delivery need not render a different movie.
+        if draft_hash:
+            if not os.path.isfile(draft) or draft_hash != assets.sha256_of(draft) or production != self._production_digest():
+                raise PipelineError("the draft or production settings changed during quality control")
+            certificate = {
+                "sha256": draft_hash,
+                "manifest": production,
+                "visual_review": report.get("visual_review", {"status": "not_required", "checks": []}),
+            }
+            state.update(self.workdir, lambda doc: state.phase(doc, name).update(verified_draft = certificate))
         return report
 
     def _fix(self, name: str, round_no: int, report: dict) -> None:
@@ -747,6 +773,9 @@ class Run:
                         f" To reach {target:g} LUFS multiply every scene's volume and voice_volume "
                         f"(1 when unset) by {factor:g}."
                     )
+            if owner == specialists.VOICE:
+                brief = doc.get("brief") or {}
+                hint += f" Regenerate using language {brief.get('language') or 'it'!r} and voice {brief.get('voice')!r}."
             tasks.append(
                 {
                     "id": f"fix-{owner.split('-')[-1]}",
@@ -766,10 +795,17 @@ class Run:
             raise PipelineError(f"the export did not run: {result.error}")
         return result.as_dict()
 
+    def _production_digest(self) -> str:
+        doc = self.doc()
+        return hashlib.sha256(json.dumps({
+            "brief": doc.get("brief"), "style": doc.get("style"), "scenes": doc.get("scenes"),
+            "assets": doc.get("assets"), "music": (doc.get("timeline") or {}).get("music"),
+        }, sort_keys = True, ensure_ascii = False).encode()).hexdigest()
+
     def delivery(self) -> dict:
         name = "delivery"
-        # Delivery may itself be resumed after an app/backend restart. Export the
-        # authoritative timeline and measure this exact file again before recording it.
+        # Delivery may be resumed after a restart. Copy the certified draft bytes; never
+        # silently substitute another export for the film the reviewer actually saw.
         if self.stopped():
             raise PipelineError("stopped")
         self._assemble(name, "current scene settings loaded in the app before delivery")
@@ -785,8 +821,46 @@ class Run:
             if f.startswith(slug + "-v") and f.endswith(".mp4")
         )
         out = f"deliver/{slug}-v{number}.mp4"
-        self._export(out)
+        certificate = state.phase(doc, "qc").get("verified_draft")
+        if not certificate:
+            self.mark("qc", "failed", "review certificate missing")
+            raise PipelineError("review certificate missing; run quality control again")
+        import shutil
+        import tempfile
+        from core.creative import assets
+        from core.creative.apps import paths
+
+        try:
+            source = paths.resolve(self.workdir, "renders/draft.mp4", write=False, app="ffmpeg", must_exist=True)
+        except paths.PathError as exc:
+            self.mark("qc", "failed", "reviewed draft missing or inaccessible")
+            raise PipelineError("the reviewed draft is missing; run quality control again") from exc
+        target = paths.resolve(self.workdir, out, write=True, app="ffmpeg")
+        if (
+            certificate.get("manifest") != self._production_digest()
+            or certificate.get("sha256") != assets.sha256_of(source)
+            or certificate.get("visual_review", {}).get("status") not in ("passed", "not_required")
+        ):
+            self.mark("qc", "failed", "the reviewed draft or production settings changed")
+            raise PipelineError("the reviewed draft changed, run quality control again")
+        if paths.project_relative(self.workdir, source) != "renders/draft.mp4":
+            raise PipelineError("the reviewed draft is not inside the project")
+        temporary = None
+        try:
+            with tempfile.NamedTemporaryFile(dir=os.path.dirname(target), delete=False) as handle:
+                temporary = handle.name
+                with open(source, "rb") as source_file:
+                    shutil.copyfileobj(source_file, handle)
+            if assets.sha256_of(temporary) != certificate["sha256"]:
+                raise PipelineError("the delivered copy differs from the verified draft")
+            os.replace(temporary, target)
+        finally:
+            if temporary and os.path.exists(temporary):
+                os.unlink(temporary)
         report = qc.check(self.workdir, film = out, app = self.app)
+        report["visual_review"] = certificate["visual_review"]
+        report["technical_passed"] = report["passed"]
+        qc._write_report(self.workdir, report)
         if not report["passed"]:
             raise PipelineError(f"the delivered film did not pass the checks: see qc/report.md")
         from core.creative import assets
@@ -865,7 +939,9 @@ def run(workdir: str, **options: Any) -> dict:
     for name in PHASE_RUNNERS:
         entry = state.phase(runner.doc(), name)
         if entry.get("status") in ("done", "skipped"):
-            continue
+            if not (name == "qc" and not entry.get("verified_draft")
+                    and state.phase(runner.doc(), "delivery").get("status") != "done"):
+                continue
         runner.mark(name, "in_progress", "started" if not entry.get("steps") else "resumed")
         try:
             if name == "build":

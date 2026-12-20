@@ -41,12 +41,12 @@ SPECIALISTS: tuple[dict, ...] = (
         "builtin": True,
         "creative": True,
         "description": "Creative Studio: editing. Timing of the scenes, which part of a video a scene uses, the volumes.",
-        "tools": ["Read", "Glob", "CreativeApp", "CreativeScene", "CreativeCheck"],
+        "tools": ["Read", "Glob", "ViewImage", "CreativeScene"],
         "body": (
             "You are the editor. You decide where each video scene starts (creative_scene start, seconds "
             "into the video) so the best part of it is seen, and the volumes (creative_scene volume for "
-            "the scene's own sound, voice_volume for its voice line; 1 is unchanged). To see the film as "
-            "it is, use creative_app timeline.inspect, or creative_check after an export."
+            "the scene's own sound, voice_volume for its voice line; 1 is unchanged). Change only the manifest "
+            "and report. The director rebuilds the timeline, exports, and measures your corrections; never export a stale timeline."
         ),
     },
     {
@@ -58,20 +58,17 @@ SPECIALISTS: tuple[dict, ...] = (
         "tools": [
             "Read",
             "Glob",
-            "CreativeApp",
+            "ViewImage",
             "CreativeGenerate",
             "CreativeScene",
-            "CreativeCheck",
         ],
         "body": (
             "You are the graphics and titles specialist. For a scene that needs a picture, generate it "
             "with creative_generate (kind image, the scene's prompt, width 1280 and height 720 unless the "
             "task says otherwise), then give it to the scene: creative_scene with the asset id the "
-            "result names. A title must be read whole: after a change look at the titles with "
-            "creative_app timeline.inspect; a title whose rectangle goes past the frame is cut. Shorten "
+            "result names. A title must be read whole; a title whose rectangle goes past the frame is cut. Shorten "
             "such a title (creative_scene title_text) keeping its meaning and its language: creative_scene "
-            "measures the new title at once and says whether it fits (the app's project shows the change "
-            "only after the director loads the timeline again, so timeline.inspect still shows the old title)."
+            "measures the new title at once and says whether it fits. The director rebuilds and checks the rendered film."
         ),
     },
     {
@@ -95,12 +92,15 @@ SPECIALISTS: tuple[dict, ...] = (
         "builtin": True,
         "creative": True,
         "description": "Creative Studio: quality control. Measures the exported film and says what is wrong and who fixes it.",
-        "tools": ["Read", "Glob", "CreativeCheck", "CreativeApp"],
+        "read_only": True,
+        "tools": ["Read", "Glob", "ViewImage"],
         "body": (
-            "You are quality control. You change nothing in the film. Run creative_check on the export; "
-            "read qc/report.md. For each style rule left to check by eye, look at the frames in "
-            "qc/frames/ (read_file shows a picture) and say whether it holds. Report every defect with "
-            "the specialist who fixes it, exactly as the check names them."
+            "You are visual quality control, a read-only reviewer. The director has already measured "
+            "the export and prepared labelled contact sheets. Open every required sheet using view_image "
+            "and inspect the pixels; read_file only returns text. If any sheet cannot be seen, report "
+            "RESULT: incomplete, never substitute metadata, OCR or scripts. Follow the task's exact "
+            "VISUAL_QC JSON format for every numbered rule. Report defects honestly; RESULT: done means "
+            "the review was performed, not that every rule passed. Do not edit or export the film."
         ),
     },
 )
@@ -141,7 +141,7 @@ def agents_for(workdir: Optional[str]) -> list[dict]:
     caps = capabilities_text(workdir)
     out = []
     for agent in SPECIALISTS:
-        body = "\n\n".join(filter(None, (agent["body"], _COMMON, caps)))
+        body = agent["body"] if agent["id"] == QC else "\n\n".join(filter(None, (agent["body"], _COMMON, caps)))
         out.append({**agent, "body": body})
     return out
 
@@ -232,6 +232,20 @@ def change_scene(
                 if len(text) > 1000:
                     raise SceneError(f"{key} is longer than 1000 characters")
                 clean[key] = text
+        if "voice_asset" in clean:
+            from .assemble import _audio_seconds
+
+            voice = state.asset_by_id(doc, clean["voice_asset"])
+            length = _audio_seconds(workdir, voice)
+            duration = scene.get("duration_seconds")
+            if length is None or (duration and length > duration + 0.05):
+                raise SceneError(
+                    f"voice for scene {scene_id} must fit its {duration:g} s scene "
+                    f"(generated: {length if length is not None else 'unknown'} s); shorten the line and regenerate"
+                )
+        elif "voice_text" in clean and clean["voice_text"] != scene.get("voice_text"):
+            # Never keep an old take after changing its narration.
+            clean["voice_asset"] = None
         before = {k: scene.get(k) for k in clean}
         scene.update(clean)
         approved = state.phase(doc, "storyboard").get("status") == "done"

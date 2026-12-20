@@ -242,6 +242,10 @@ class Specialists:
                 self.fail_once.discard(task["id"])
                 raise RuntimeError("the model was ejected")
             getattr(self, task["id"].replace("-", "_"))(task)
+        if any(t["id"] == "by-eye" for t in tasks):
+            report = json.loads((self.root / "qc" / "report.json").read_text())
+            verdict = [{"id": i, "status": "passed", "reason": "test stand-in"} for i, _ in enumerate(report["rules_to_check_by_eye"], 1)]
+            return "Plan test: 1/1 tasks completed.\nVISUAL_QC: " + json.dumps(verdict) + "\nRESULT: done"
         return "Plan done."
 
     def _scenes(self) -> list:
@@ -654,8 +658,9 @@ def test_the_specialists_are_offered_in_creative_projects_only(project, tmp_path
 
     listed = {a["id"]: a for a in agents_module.available_agents(str(project))}
     for name in (specialists.EDITOR, specialists.GRAPHICS, specialists.VOICE, specialists.QC):
-        assert name in listed and "creative_app capabilities" in listed[name]["body"]
-        assert not is_read_only(listed[name])
+        assert name in listed
+        assert ("creative_app capabilities" in listed[name]["body"]) == (name != specialists.QC)
+        assert is_read_only(listed[name]) == (name == specialists.QC)
     assert specialists.EDITOR not in {
         a["id"] for a in agents_module.available_agents(str(tmp_path))
     }
@@ -663,12 +668,9 @@ def test_the_specialists_are_offered_in_creative_projects_only(project, tmp_path
     tools = lambda aid: [
         t["function"]["name"] for t in agent_toolset.creative_tools(listed[aid], str(project))
     ]  # noqa: E731
-    assert tools(specialists.GRAPHICS) == [
-        "creative_app",
-        "creative_generate",
-        "creative_scene",
-        "creative_check",
-    ]
+    assert tools(specialists.GRAPHICS) == ["creative_generate", "creative_scene"]
+    assert tools(specialists.EDITOR) == ["creative_scene"]
+    assert tools(specialists.QC) == []
     assert tools(specialists.VOICE) == ["creative_generate", "creative_scene"]
     assert "creative_scene" not in tools(specialists.QC)
 
@@ -766,7 +768,7 @@ def test_quality_reloads_current_scene_settings_before_measuring(storyboard_proj
     assert calls == [("timeline", 2.04), ("load", None), ("export", "renders/draft.mp4")]
 
 
-def test_delivery_reloads_current_scene_settings_before_export(storyboard_project, monkeypatch):
+def test_delivery_requires_a_review_certificate_before_creating_a_final_file(storyboard_project, monkeypatch):
     root = storyboard_project
     code = _brief_and_storyboard(root)
     director.approve(str(root), code, by = "user (chat)", user_text = f"approvo {code}")
@@ -779,9 +781,9 @@ def test_delivery_reloads_current_scene_settings_before_export(storyboard_projec
         raise director.PipelineError("export failed")
 
     monkeypatch.setattr(runner, "_export", fail_export)
-    with pytest.raises(director.PipelineError, match = "export failed"):
+    with pytest.raises(director.PipelineError, match = "certificate missing"):
         runner.delivery()
-    assert calls == [("assemble", "delivery"), ("export", "deliver/promo-v1.mp4")]
+    assert calls == [("assemble", "delivery")]
     assert not layout.read(str(root))[0].get("versions")
 
 
@@ -806,3 +808,146 @@ def test_app_approval_is_bound_to_the_displayed_request(storyboard_project):
     assert result["by"] == "user (app)"
     with pytest.raises(director.PipelineError, match = "no storyboard"):
         director.approve(project, "", by = "user (app)", via_app = True, request_token = current)
+
+
+def _visual_verdict(status="passed"):
+    return "Plan test: 1/1 tasks completed.\nVISUAL_QC: " + json.dumps(
+        [{"id": 1, "status": status, "reason": "observed the end frame"}]
+    )
+
+
+@pytest.mark.parametrize("reply,expected", [
+    (_visual_verdict(), "passed"),
+    (_visual_verdict("failed"), "failed"),
+    (_visual_verdict("unverified"), "incomplete"),
+    ("Plan test: 0/1 tasks completed.\n" + _visual_verdict(), "incomplete"),
+    ("Plan test: 1/1 tasks completed.\nRESULT: done", "incomplete"),
+    ("Plan test: 1/1 tasks completed.\nVISUAL_QC: [{\"id\": 2}]", "incomplete"),
+])
+def test_visual_review_requires_a_specific_complete_verdict(reply, expected):
+    assert qc.visual_result(reply, ["Readable title"])["status"] == expected
+
+
+def test_contact_sheets_contain_frames_from_the_export(project):
+    from PIL import Image
+
+    frames = []
+    for i, name in enumerate(("start", "cut1-after", "end")):
+        path = f"qc/frames/{name}.png"
+        (project / path).parent.mkdir(parents=True, exist_ok=True)
+        Image.new("RGB", (512, 288), (200, 20 * i, 50)).save(project / path)
+        frames.append({"name": name, "seconds": i, "path": path})
+    assert qc.review_sheets(str(project), frames) == ["qc/frames/review-1.jpg"]
+    with Image.open(project / "qc/frames/review-1.jpg") as sheet:
+        assert sheet.size == (1024, 624)
+        assert sheet.getpixel((256, 150))[0] > 170
+        assert sheet.getpixel((768, 150))[0] > 170
+
+
+@pytest.mark.parametrize("status", ["failed", "unverified", "passed"])
+def test_visual_gate_and_delivery_of_exact_reviewed_bytes(storyboard_project, monkeypatch, status):
+    root = storyboard_project
+    code = _brief_and_storyboard(root)
+    director.approve(str(root), code, by="user (chat)", user_text=f"approvo {code}")
+    runner = director.Run(str(root), session_id=None)
+    monkeypatch.setattr(runner, "_assemble", lambda *a: None)
+    export_calls = []
+    def export(path):
+        export_calls.append(path)
+        (root / path).write_bytes(b"the measured and reviewed film")
+
+    def measured(*a, **k):
+        return {"passed": True, "defects": 0, "warnings": 0, "findings": [],
+                "facts": {"review_sheets": ["qc/frames/review-1.jpg"]},
+                "rules_to_check_by_eye": ["Readable title"]}
+
+    monkeypatch.setattr(runner, "_export", export)
+    monkeypatch.setattr(qc, "check", measured)
+    monkeypatch.setattr(runner, "plan", lambda *a, **k: _visual_verdict(status))
+    monkeypatch.setattr(qc, "_write_report", lambda *a: None)
+    if status != "passed":
+        with pytest.raises(director.PipelineError, match="visual review"):
+            runner.quality()
+        assert not state.phase(runner.doc(), "qc").get("verified_draft")
+        assert (root / "renders/draft.mp4").exists()
+        return
+    assert runner.quality()["passed"]
+    assert state.phase(runner.doc(), "qc")["verified_draft"]["visual_review"]["status"] == "passed"
+    runner.delivery()
+    assert export_calls == ["renders/draft.mp4"]
+    assert next((root / "deliver").glob("*.mp4")).read_bytes() == (root / "renders/draft.mp4").read_bytes()
+    (root / "renders/draft.mp4").write_bytes(b"changed")
+    with pytest.raises(director.PipelineError, match="draft changed"):
+        runner.delivery()
+
+
+def test_voice_must_fit_the_scene_and_changing_text_invalidates_take(storyboard_project):
+    root = storyboard_project
+    _brief_and_storyboard(root)
+    too_long = _add_asset(root, "assets/generated/audio/long.wav", "audio", _wav(3.4))
+    with pytest.raises(specialists.SceneError, match="must fit"):
+        specialists.change_scene(str(root), {"scene": "s1", "voice_asset": too_long}, by=specialists.VOICE)
+    fits = _add_asset(root, "assets/generated/audio/short.wav", "audio", _wav(2.5))
+    specialists.change_scene(str(root), {"scene": "s1", "voice_asset": fits}, by=specialists.VOICE)
+    changed = specialists.change_scene(str(root), {"scene": "s1", "voice_text": "New words"}, by=specialists.VOICE)
+    assert changed["voice_asset"] is None
+
+
+def test_subagent_view_image_promotes_actual_pixels(project):
+    from core.inference.mcp_images import count_image_parts, split_images
+    from core.inference.view_image import view_image
+    from core.plugins.agents import _wire_messages
+
+    path = "qc/frame.png"
+    (project / path).write_bytes(_png())
+    result, pixels = split_images(view_image(path, str(project)))
+    assert pixels
+    messages = [
+        {"role": "assistant", "content": "", "tool_calls": [
+            {"id": "test", "type": "function", "function": {"name": "view_image", "arguments": json.dumps({"path": path})}}
+        ]},
+        {"role": "tool", "tool_call_id": "test", "content": result, "_agent_image": (path, pixels)},
+    ]
+    wire, seen = _wire_messages(messages, True)
+    assert count_image_parts(wire, "image_url") == 1 and seen == {path}
+    wire, seen = _wire_messages(messages, False)
+    assert count_image_parts(wire, "image_url") == 0 and not seen
+
+
+@pytest.mark.parametrize("vision", [True, False])
+def test_visual_specialist_sends_pixels_to_the_model_or_refuses(project, monkeypatch, vision):
+    from types import SimpleNamespace
+    from core.inference import tools
+    from core.inference.mcp_images import count_image_parts
+    from core.plugins import agents
+    import routes.inference as inference
+
+    path = "qc/review.png"
+    (project / path).write_bytes(_png())
+    monkeypatch.setattr(tools, "_get_workdir", lambda *a: str(project))
+    monkeypatch.setattr(inference, "get_llama_cpp_backend", lambda: SimpleNamespace(
+        is_loaded=True, is_vision=vision, base_url="http://localhost:12345",
+        _auth_headers={}, context_length=32768, model_identifier="mock",
+    ))
+    calls = []
+
+    def post(url, headers, payload, **kw):
+        calls.append(payload)
+        if len(calls) == 1:
+            assert "view_image" in [t["function"]["name"] for t in payload["tools"]]
+            return {"content": "", "tool_calls": [{"id": "image", "type": "function",
+                "function": {"name": "view_image", "arguments": json.dumps({"path": path})}}]}
+        assert count_image_parts(payload["messages"], "image_url") == 1
+        return {"content": "RESULT: done", "tool_calls": []}
+
+    monkeypatch.setattr(agents, "_post", post)
+    record = agents.AgentRecord()
+    reply = agents.run_agent({"agent": specialists.QC, "task": f"Look at {path}"},
+                             session_id=None, record=record)
+    if vision:
+        assert len(calls) == 2 and record.viewed_images == {path}
+        assert "RESULT: done" in reply
+        assert "__MCP_IMAGES__" not in repr(record.calls)
+    else:
+        assert not calls and not record.viewed_images
+        assert "needs an active vision model" in reply

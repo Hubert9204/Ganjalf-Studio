@@ -324,6 +324,7 @@ def test_the_same_capabilities_through_the_bridge(desktop):
         "sequence.settings",
         "clip.fitToFrame",
         "graphics.newText",
+        "graphics.set",
         "file.exportFrame",
         "file.exportMedia",
     }

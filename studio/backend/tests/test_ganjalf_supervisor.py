@@ -774,3 +774,25 @@ def test_a_free_task_that_waits_for_another_writing_its_files_says_why_once():
     held = [line for line in said if "waits for" in line]
     assert fake.most == 1
     assert held == ["[plan] restituisci waits for presta: they write the same files (cli.py)\n"]
+
+
+@pytest.mark.parametrize("seen,completed", [(False, False), (True, True)])
+def test_visual_specialist_needs_evidence_and_never_falls_back(seen, completed):
+    sheet = "qc/frames/review-1.jpg"
+    node = supervisor.Node("review", "creative-qc", f"Inspect {sheet}", read_only=True)
+    calls = []
+
+    def fake(arguments, *, record, **kwargs):
+        calls.append(arguments["agent"])
+        record.status, record.report = "completed", "RESULT: done"
+        if seen:
+            record.viewed_images.add(sheet)
+        return "RESULT: done"
+
+    sup = run([node], fake)
+    assert (node.status == "completed") == completed
+    assert calls == ["creative-qc"]
+    if completed:
+        assert node.history[-1]["evidence"]["viewedImages"] == [sheet]
+    else:
+        assert "contact sheet" in node.error

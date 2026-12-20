@@ -675,6 +675,11 @@ class Supervisor:
                 plan_files.set_busy(work, False)
         self.records.append(record)
         finished, problem = own_result(record, reply)
+        if finished and agent == "creative-qc":
+            # A visual QC task cannot succeed from a verbal claim or from text-only file reads.
+            required = set(re.findall(r"qc/frames/review-[0-9]+\.jpg", node.task))
+            if not required or not required <= record.viewed_images:
+                finished, problem = False, "visual QC did not receive every required contact sheet"
         changed = files.touched_by(node.key) if files and files.kept else None
         if finished:
             problem = unfounded(node, record, changed)
@@ -708,7 +713,7 @@ class Supervisor:
         self, node: Node, agent: str, problem: str, problems: list[str]
     ) -> Optional[str]:
         """Who tries again, or None when trying again is pointless."""
-        if self.stop.is_set() or node.attempts >= self.attempts:
+        if node.agent == "creative-qc" or self.stop.is_set() or node.attempts >= self.attempts:
             return None
         status = node.history[-1]["status"]
         if problem.startswith(ASKS):
@@ -719,7 +724,7 @@ class Supervisor:
             return None
         if problem in problems and status != "error":
             return None  # the same end twice: a third time would be the same
-        if node.read_only or agent == FALLBACK_AGENT or agent in BUILT_IN_AGENTS:
+        if node.read_only or node.agent.startswith("creative-") or agent == FALLBACK_AGENT or agent in BUILT_IN_AGENTS:
             return None if status == "invalid" else agent
         # A plugin's agent that cannot do it hands over for the last attempt.
         last = node.attempts + 1 >= self.attempts
@@ -852,6 +857,7 @@ class Supervisor:
             stuck = [n for n in self.nodes if n.status == "blocked" and not n.replaced]
             if (
                 not any(node.history for node in stuck)
+                or any(node.agent.startswith("creative-") for node in stuck)
                 or self._check_stop()
                 or self.question
                 or device_sync.unreachable(self.session_id)
@@ -1132,6 +1138,7 @@ def evidence(record: AgentRecord, changed: Optional[list[str]]) -> dict:
     return {
         "state": "checked" if passed else "done" if changed or ran else "claimed",
         "changed": (changed or [])[:100],
+        "viewedImages": sorted(record.viewed_images)[:100],
         "tests": [{"command": t["command"], "passed": t["passed"]} for t in tests[:20]],
     }
 

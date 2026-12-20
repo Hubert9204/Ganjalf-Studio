@@ -930,3 +930,31 @@ def test_filmcraft_takes_the_timelines_volumes_as_clip_gain(project):
         item["gainDb"] for item in sorted(seq["audio"][0]["items"], key = lambda c: c["startFrame"])
     ]
     assert gains[0] == pytest.approx(20 * math.log10(2.0), abs = 0.05) and gains[1] == 0
+
+
+def test_filmcraft_titles_have_high_contrast_and_separate_layers(project, monkeypatch):
+    from core.creative.apps import filmcraft
+
+    adapter = filmcraft.FilmCraft(str(project), "unused")
+    monkeypatch.setattr(adapter, "_picture_clips", lambda session: (
+        [{"start": 0, "durationFrames": 60}, {"start": 60, "durationFrames": 60}],
+        {"settings": {"width": 1280, "height": 720}},
+    ))
+    calls = []
+
+    def command(session, name, params):
+        calls.append((name, params))
+        assert commands.classify(name, params, str(project)).allowed
+        if name == "graphics.newText":
+            return {"clip": len(calls), "layer": 0}
+        return {}
+
+    monkeypatch.setattr(adapter, "_command", command)
+    assert adapter._add_titles(None, [(0, "A"), (1, "B")]) == []
+    assert [name for name, _ in calls] == ["graphics.newText", "graphics.set"] * 2
+    for new, style in ((calls[0][1], calls[1][1]), (calls[2][1], calls[3][1])):
+        assert new["newClip"] is True
+        assert style["props"]["stroke"] and style["props"]["stroke_color"] == "#000000"
+        assert style["props"]["fill_color"] == "#ffffff"
+        assert style["props"]["stroke_width"] >= 4
+    assert calls[1][1]["clip"] != calls[3][1]["clip"]

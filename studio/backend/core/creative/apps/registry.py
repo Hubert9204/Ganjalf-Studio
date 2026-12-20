@@ -25,11 +25,11 @@ HEADLESS = tuple(cap for cap in CAPABILITIES if cap not in DESKTOP_ONLY)
 # What each FilmCraft capability uses: commands, and MCP tools.
 FILMCRAFT_NEEDS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "timeline.import_otio": (
-        ("file.import", "file.saveAs", "graphics.newText"),
+        ("file.import", "file.saveAs", "graphics.newText", "graphics.set"),
         ("command_run", "sequence_inspect"),
     ),
     "timeline.export_otio": (("file.exportOtio",), ("command_run",)),
-    "timeline.edit": (("graphics.newText", "file.save"), ("command_run", "sequence_inspect")),
+    "timeline.edit": (("graphics.newText", "graphics.set", "file.save"), ("command_run", "sequence_inspect")),
     "frame.render": ((), ("render_frame",)),
     "media.export": (("file.exportMedia",), ("command_run",)),
     "timeline.inspect": (("graphics.list",), ("command_run", "sequence_inspect")),

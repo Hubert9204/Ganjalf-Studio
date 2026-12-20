@@ -22,6 +22,7 @@ from typing import Any, Optional
 from .. import otio
 from . import commands, locks, paths
 from .contract import CapabilityError, Result
+from .filmcraft import title_appearance
 
 TICKS = 254_016_000_000
 DEFAULT_PROJECT = "apps/filmcraft/main.fcproj"
@@ -198,16 +199,22 @@ class FilmCraftDesktop:
                 continue
             clip = clips[index]
             start = int(clip.get("start") or round(clip.get("startFrame", 0) / fps * TICKS))
-            self.command(
+            created = self.command(
                 "graphics.newText",
                 {
                     "text": text,
+                    "newClip": True,
                     "time": start,
                     "seconds": round(clip.get("durationFrames", fps * 3) / fps, 3),
                     "size": max(24, int(height / 14)),
                     "position": [int(width * 0.06), int(height * 0.9)],
                 },
             )
+            if not isinstance(created, dict) or created.get("clip") is None:
+                raise CapabilityError("FilmCraft did not identify the new title")
+            self.command("graphics.set", {
+                "clip": created["clip"], "layer": created.get("layer", 0), "props": title_appearance(height),
+            })
         return warnings
 
     def _save(self, project: str, read_sha: Optional[str]) -> None:

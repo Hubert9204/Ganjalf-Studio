@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -72,6 +73,7 @@ _TOOL_MAP = {
     # Ganjalf (QA O-011): the terminal alone, for an agent that only reads (see agent_toolset.reads_only).
     "terminal": ("terminal",),
     "read": ("read_file",),
+    "viewimage": ("view_image",),
     "grep": ("grep",),
     "glob": ("glob",),
     "ls": ("glob",),
@@ -329,6 +331,8 @@ class AgentRecord:
     trimmed_results: int = 0
     seconds: float = 0.0
     calls: list[dict] = field(default_factory = list)
+    # Paths whose pixels were actually included in a successful model turn.
+    viewed_images: set[str] = field(default_factory = set)
 
     def add_usage(self, usage: Any) -> None:
         if not isinstance(usage, dict):
@@ -424,7 +428,7 @@ def _post(
     # Ganjalf: a long prompt read on a slow machine took minutes in silence, past the read timeout,
     # and failed the task. llama-server's progress events keep the stream alive meanwhile.
     payload = remote.shape(payload) if remote else {**payload, "return_progress": True}
-    read = 300.0 if remote else LOCAL_READ_SECONDS
+    read = min(timeout, 300.0 if remote else LOCAL_READ_SECONDS)
     try:
         return _stream_turn(httpx, url, headers, payload, timeout, read, remote, cancel_event)
     except httpx.ReadTimeout as exc:
@@ -557,7 +561,8 @@ def trim_history(messages: list[dict], budget: int) -> int:
         stub = f"[older result shortened to save context; it was {len(old)} chars: {old[:200]}]"
         if len(stub) >= len(old):
             continue
-        messages[index] = {**messages[index], "content": stub}
+        messages[index] = {k: v for k, v in messages[index].items() if k != "_agent_image"}
+        messages[index]["content"] = stub
         total -= len(old) - len(stub)
         trimmed += 1
         if total <= budget:
@@ -604,10 +609,38 @@ def _clip_result(text: str) -> str:
 
 
 def _strip_images(result: str) -> str:
-    from core.inference.mcp_images import SENTINEL
-    if isinstance(result, str) and SENTINEL in result:
-        return result.split(SENTINEL, 1)[0].rstrip() + "\n(image omitted)"
-    return result if isinstance(result, str) else json.dumps(result)[:MAX_TOOL_RESULT_CHARS]
+    from core.inference.mcp_images import split_images
+
+    if not isinstance(result, str):
+        return json.dumps(result)[:MAX_TOOL_RESULT_CHARS]
+    text, images = split_images(result)
+    return text + ("\n(image returned)" if images else "")
+
+
+def _wire_messages(messages: list[dict], vision: bool) -> tuple[list[dict], set[str]]:
+    """Only real view_image results can become pixels. Keep base64 out of logs and text budgets.
+
+    Reuse the chat's provenance-aware image promotion, carrying at most the eight most recent
+    single-image results. The returned paths are evidence only after the model answers.
+    """
+    from core.inference.mcp_images import MAX_TOTAL_MODEL_IMAGES, SENTINEL, count_image_parts, promote_history
+
+    candidates = [i for i, m in enumerate(messages) if m.get("_agent_image")]
+    keep = set(candidates[-MAX_TOTAL_MODEL_IMAGES:]) if vision else set()
+    wire = []
+    paths = set()
+    for i, message in enumerate(messages):
+        copy = {k: v for k, v in message.items() if k != "_agent_image"}
+        if i in keep:
+            path, images = message["_agent_image"]
+            copy["content"] += "\n" + SENTINEL + json.dumps(images)
+            paths.add(path)
+        wire.append(copy)
+    promoted = promote_history(wire, vision = vision)
+    # Do not claim evidence when decoding, provenance or the provider's limit dropped any image.
+    if count_image_parts(promoted, "image_url") != len(keep):
+        paths.clear()
+    return promoted, paths
 
 
 def run_agent(
@@ -733,6 +766,7 @@ def _run_agent(
 
     connection = remote_now() if server is None else None
     follow_local = False
+    vision = False
     if connection is not None:
         server, context_tokens = connection, None
     elif server is None:
@@ -746,6 +780,7 @@ def _run_agent(
             server = (backend.base_url, backend._auth_headers)
             context_tokens = getattr(backend, "context_length", None)
             model_name = getattr(backend, "model_identifier", None)
+            vision = bool(getattr(backend, "is_vision", False) and not getattr(backend, "_disable_vision", False))
         except Exception as exc:
             return f"Error: run_agent needs a GGUF model running in llama.cpp ({exc})."
     else:
@@ -778,6 +813,13 @@ def _run_agent(
         *agent_toolset.creative_tools(agent, workdir),
         *given,
     ]
+    # Remote vision has not been negotiated by the role router; do not send project images there.
+    if not vision:
+        tools = [t for t in tools if t["function"]["name"] != "view_image"]
+    visual_qc = agent["id"] == "creative-qc"
+    if visual_qc and not any(t["function"]["name"] == "view_image" for t in tools):
+        record.status, record.detail = "invalid", "visual QC needs an active vision model with image input enabled"
+        return "Error: " + record.detail
     guidance = agent_toolset.page_hint(tools)
     from . import model_router, project_facts, project_outline
 
@@ -798,6 +840,8 @@ def _run_agent(
     )
     rounds = MAX_WORK_ROUNDS if writes else MAX_ROUNDS
     seconds = MAX_WORK_SECONDS if writes else MAX_SECONDS
+    if visual_qc:
+        rounds, seconds = 12, 180
     me = resources.AtWork(agent["id"], current_account_id(), model = record.model)
     me.plan_id, me.task = resources.plan_task.get()
     with resources.present(me):
@@ -820,6 +864,7 @@ def _run_agent(
             disable_sandbox = disable_sandbox,
             website_policy = website_policy,
             follow_local = follow_local,
+            vision = vision,
         )
     if record.status == "completed":
         project_facts.keep_learned(session_id, record.report, me.plan_id)
@@ -858,6 +903,7 @@ def _rounds(
     disable_sandbox: bool,
     website_policy: Optional[dict],
     follow_local: bool = False,
+    vision: bool = False,
 ) -> str:
     """The agent's turns: the model answers, its calls run, until it reports or has to.
     ``follow_local``: the model is Ganjalf's loaded llama-server, which a tool call can unload and load
@@ -876,9 +922,10 @@ def _rounds(
         me.did("thinking")
         record.trimmed_results += trim_history(messages, budget)
         record.rounds = round_number + 1
+        wire, viewed = _wire_messages(messages, vision)
         payload: dict = {
             "model": "ganjalf",
-            "messages": messages,
+            "messages": wire,
             "max_tokens": turn_tokens(context_tokens),
             **sampling,
         }
@@ -887,6 +934,10 @@ def _rounds(
             round_number >= MAX_ROUNDS - 1 or record.repeated_in_a_row >= STUCK_CALLS
         )
         if out_of_time or circling or round_number == rounds - 1:
+            # The QC task must not consume another unbounded turn after its budget.
+            if agent["id"] == "creative-qc":
+                _ended(record, "limit", "visual QC reached its review budget", "")
+                return _report(agent, steps, "", "did not finish the visual review")
             # The last round (or the time limit): no more tools, the report now.
             try:
                 content = _ask_for_report(base_url, headers, payload, messages, {}, cancel_event)
@@ -901,19 +952,25 @@ def _rounds(
             payload["tools"] = llama_grammar_tools(tools)
             payload["tool_choice"] = "auto"
         # Ganjalf: thinking may not eat the whole turn, or the agent ends with nothing to say.
-        payload["thinking_budget_tokens"] = SUBAGENT_THINKING_BUDGET
+        payload["thinking_budget_tokens"] = 512 if agent["id"] == "creative-qc" else SUBAGENT_THINKING_BUDGET
+        if agent["id"] == "creative-qc":
+            payload["max_tokens"] = 2048
         try:
-            reply = _turn(base_url, headers, payload, cancel_event)
+            if agent["id"] == "creative-qc":
+                reply = _post(base_url, headers, payload, timeout=max(1, min(120, seconds - (time.monotonic() - started))), cancel_event=cancel_event)
+            else:
+                reply = _turn(base_url, headers, payload, cancel_event)
         except _Stopped:
             return CANCELLED
         except Exception as exc:
             _ended(record, "error", f"the model call failed: {exc}", "")
             return _report(agent, steps, "", f"the model call failed: {exc}")
+        record.viewed_images.update(viewed)
         record.add_usage(reply.get("usage"))
         calls = [call for call in reply["tool_calls"] if call["function"]["name"]]
         content = reply["content"]
         if not calls:
-            if not content.strip():
+            if not content.strip() and agent["id"] != "creative-qc":
                 try:
                     content = _ask_for_report(
                         base_url, headers, payload, messages, reply, cancel_event
@@ -959,22 +1016,39 @@ def _rounds(
                     website_policy = website_policy,
                 )
             steps.append(name)
-            _record_call(record, name, raw, result, time.monotonic() - call_started)
+            from core.inference.mcp_images import split_images
+
+            plain, pictures = split_images(result) if isinstance(result, str) else (str(result), [])
+            # Never include an encoded frame in the stored trace or model's text result.
+            _record_call(record, name, raw, plain, time.monotonic() - call_started)
             if cancel_event is not None and cancel_event.is_set():
                 return CANCELLED
-            text = _clip_result(_strip_images(result))
+            text = _clip_result(plain)
+            if pictures and not (vision and name == "view_image"):
+                text += "\n(image not available to this agent)"
             if record.repeated_in_a_row == STUCK_CALLS - 1:
                 text += (
                     "\n\n[You have had this very answer to this very call before. Calling it again "
                     "changes nothing: try another way, or report what stops you.]"
                 )
+            image_result = {}
+            if vision and workdir and name == "view_image" and call_args and len(pictures) == 1:
+                path = os.path.realpath(os.path.join(workdir, str(call_args.get("path"))))
+                relative = os.path.relpath(path, workdir).replace(os.sep, "/")
+                image_result = {"_agent_image": (relative, pictures)}
             messages.append(
                 {
                     "role": "tool",
                     "tool_call_id": str(call.get("id") or f"call_{round_number}_{index}"),
                     "content": text,
+                    **image_result,
                 }
             )
+        from core.inference.mcp_images import MAX_TOTAL_MODEL_IMAGES
+
+        image_indices = [i for i, message in enumerate(messages) if message.get("_agent_image")]
+        for stale in image_indices[:-MAX_TOTAL_MODEL_IMAGES]:
+            messages[stale].pop("_agent_image", None)
         left = rounds - round_number - 2  # rounds that may still call tools
         if 0 <= left <= WRAP_UP_ROUNDS - 1 and messages[-1].get("role") == "tool":
             messages[-1] = {**messages[-1], "content": messages[-1]["content"] + wrap_up_note(left)}
@@ -1102,7 +1176,7 @@ def _ask_for_report(base_url, headers, payload, messages, reply, cancel_event) -
     asked = {key: value for key, value in payload.items() if key not in ("tools", "tool_choice")}
     asked.pop("thinking_budget_tokens", None)
     asked["chat_template_kwargs"] = {"enable_thinking": False}
-    asked["messages"] = [*messages, {"role": "user", "content": REPORT_NOW}]
+    asked["messages"] = [*payload["messages"], {"role": "user", "content": REPORT_NOW}]
     try:
         again = _post(base_url, headers, asked, timeout = 300, cancel_event = cancel_event)
         text = again["content"].strip()

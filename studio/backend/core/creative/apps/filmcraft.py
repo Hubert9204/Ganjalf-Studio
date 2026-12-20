@@ -29,6 +29,19 @@ TICKS = 254_016_000_000
 DEFAULT_PROJECT = "apps/filmcraft/main.fcproj"
 
 
+
+def title_appearance(height: int) -> dict:
+    """A light title with a dark outer stroke, readable on both rock/snow and dark footage."""
+    return {
+        "fill": True,
+        "fill_color": "#ffffff",
+        "stroke": True,
+        "stroke_color": "#000000",
+        "stroke_width": max(2, round(height / 180)),
+        "stroke_type": "outer",
+    }
+
+
 def _sha(path: str) -> Optional[str]:
     try:
         with open(path, "rb") as handle:
@@ -130,17 +143,23 @@ class FilmCraft:
             clip = clips[index]
             start = int(clip.get("start") or round(clip.get("startFrame", 0) / fps * TICKS))
             seconds = clip.get("durationFrames", fps * 3) / fps
-            self._command(
+            created = self._command(
                 session,
                 "graphics.newText",
                 {
                     "text": text,
+                    "newClip": True,
                     "time": start,
                     "seconds": round(seconds, 3),
                     "size": max(24, int(height / 14)),
                     "position": [int(width * 0.06), int(height * 0.9)],
                 },
             )
+            if not isinstance(created, dict) or created.get("clip") is None:
+                raise CapabilityError("FilmCraft did not identify the new title")
+            self._command(session, "graphics.set", {
+                "clip": created["clip"], "layer": created.get("layer", 0), "props": title_appearance(height),
+            })
         return warnings
 
     def _apply_volumes(self, session: mcp.Session, loaded: dict) -> list[str]:

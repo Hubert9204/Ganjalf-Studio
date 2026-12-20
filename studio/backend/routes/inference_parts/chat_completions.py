@@ -5086,6 +5086,7 @@ def _creative_tools(payload) -> list[dict]:
         from core.creative.apps import service as creative_apps
         from core.creative.generation import service as creative_generation
         from core.creative.pipeline import director as creative_director, qc as creative_qc
+        from core.creative.pipeline import specialists as creative_specialists
         from core.inference.tools import _get_workdir
 
         workdir = _get_workdir(getattr(payload, "session_id", None))
@@ -5093,6 +5094,7 @@ def _creative_tools(payload) -> list[dict]:
             return []
         return [
             creative_director.TOOL,
+            creative_specialists.TOOL,
             creative_apps.TOOL,
             creative_generation.TOOL,
             creative_qc.TOOL,
