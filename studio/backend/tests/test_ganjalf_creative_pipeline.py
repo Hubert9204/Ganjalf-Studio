@@ -490,7 +490,10 @@ def test_a_stopped_plan_is_resumed_not_started_again(project, monkeypatch):
     first_id = seen[0][1]
     assert first_id.startswith("cs-") and "tasks" in seen[0][0]
     monkeypatch.setattr(
-        agent_work_db, "get_run", lambda rid: {"status": "interrupted"} if rid == first_id else None
+        agent_work_db, "get_run", lambda rid: {
+            "status": "interrupted",
+            "tasks": [{"key": "pictures", "agent": specialists.GRAPHICS, "content": "t"}],
+        } if rid == first_id else None
     )
     run.plan(
         "build",
@@ -951,3 +954,58 @@ def test_visual_specialist_sends_pixels_to_the_model_or_refuses(project, monkeyp
     else:
         assert not calls and not record.viewed_images
         assert "needs an active vision model" in reply
+
+
+@pytest.mark.parametrize("old_plan", ["different-defect", "fallback-agent", "legacy", "fresh"])
+def test_director_never_resumes_an_obsolete_specialist_plan(storyboard_project, monkeypatch, old_plan):
+    from storage import agent_work_db
+
+    root = storyboard_project
+    seen = []
+    runner = director.Run(str(root), session_id=None,
+        plan_runner=lambda arguments, **kw: seen.append((arguments, kw.get("plan_id"))) or "ok")
+    task = {"id": "fix-voice", "agent": specialists.VOICE, "task": "Shorten scene s1"}
+    first = (
+        {"id": "fix-editor", "agent": specialists.EDITOR, "task": "Adjust loudness"}
+        if old_plan == "different-defect" else task
+    )
+    runner.plan("qc", "fix1", "Repair draft", [first])
+    first_id = seen[-1][1]
+    if old_plan == "legacy":
+        state.update(str(root), lambda doc: state.phase(doc, "qc").pop("plan_signatures"))
+    monkeypatch.setattr(agent_work_db, "get_run", lambda rid: {
+        "status": "cancelled",
+        "tasks": [{"key": first["id"], "agent": "general-purpose" if old_plan == "fallback-agent" else first["agent"],
+                   "content": first["task"]}],
+    })
+    runner.plan("qc", "fix1", "Repair draft", [task], fresh=old_plan == "fresh")
+    assert seen[-1][1] != first_id
+    assert seen[-1][0] == {"goal": "Repair draft", "tasks": [task]}
+
+
+def test_qc_uses_a_fresh_plan_for_each_new_report_and_stops_without_a_fix(storyboard_project, monkeypatch):
+    root = storyboard_project
+    _brief_and_storyboard(root)
+    runner = director.Run(str(root), session_id=None)
+    calls = []
+    monkeypatch.setattr(runner, "plan", lambda *a, **k: calls.append((a, k)) or "unchanged")
+    report = {"findings": [{"severity": "defect", "owner": specialists.VOICE,
+                             "check": "voice_duration", "message": "Voice too long", "clip": 0}]}
+    with pytest.raises(director.PipelineError, match="did not change any scene"):
+        runner._fix("qc", 1, report)
+    assert calls[0][1]["fresh"] is True
+    assert calls[0][0][3][0]["agent"] == specialists.VOICE
+
+
+def test_status_requires_new_qc_for_an_old_unverified_delivery(storyboard_project):
+    root = storyboard_project
+    code = _brief_and_storyboard(root)
+    director.approve(str(root), code, by="user (chat)", user_text=f"approvo {code}")
+    def prior(doc):
+        for name in ("build", "sound", "qc"):
+            state.phase(doc, name)["status"] = "done"
+        state.phase(doc, "delivery")["status"] = "failed"
+    state.update(str(root), prior)
+    result = director.status(str(root))
+    assert result["next"].endswith("next phase qc")
+    assert next(p for p in result["phases"] if p["phase"] == "qc")["status"] == "pending"

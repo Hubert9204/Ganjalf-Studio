@@ -156,3 +156,30 @@ e tempi, approvazione umana, hash originali e modifica desktop mantenuta.
 Nessuna pretesa di aver eseguito FilmCraft reale in questo ambiente.
 Non disattivare la LAN, la CI, gli aggiornamenti llama.cpp o i controlli
 della sandbox; non pubblicare asset personali del progetto.
+
+## Ripresa sul PC dopo il commit e0f34f7 (20 dicembre 2026)
+
+- Qwen Q6 locale con Vision attiva; dopo il riavvio storyboard approvato,
+  nove scene, cinque voci e colonna sonora sono rimasti persistenti.
+- Il direttore ha riaperto correttamente QC, creato i due contact sheet e
+  misurato un difetto reale: la voce di s7 era lunga 3,32 s su una scena
+  da 3 s. Nessuna consegna, zero avvisi. Quindi la nuova misurazione
+  della durata ha funzionato realmente, non solo nei test.
+- Difetto ulteriore: la chiave di piano `fix1` era riutilizzata tra
+  tentativi. `Run.plan` ha ripreso il piano interrotto per il loudness,
+  con lo specialista originario sostituito in precedenza da general-purpose,
+  anziché creare quello nuovo per creative-voice. La traccia del tentativo
+  documenta cinque chiamate di sola lettura; interrotto intenzionalmente
+  prima di qualsiasi modifica registrata da tale agente. Nessuna consegna.
+- Correzione: firma delle istruzioni e degli agenti associata al piano,
+  confronto con le attività effettivamente persistite prima della ripresa.
+  I piani legacy senza firma sono ricreati, riutilizzando gli asset già
+  presenti. Ogni round di correzione di un nuovo QC crea sempre un piano
+  nuovo e si ferma se non è cambiata nessuna scena, senza esportazioni
+  identiche ripetute. Anche action status indica QC da rifare quando il
+  controllo precedente è privo del certificato richiesto.
+- Verifica locale: 10 test mirati passati; 115 passati e 1 saltato nella
+  regressione pipeline/supervisore (harness FFmpeg diretto per i soli
+  fixture sintetici, stesso limite del sandbox cloud già documentato).
+  Ruff OK. Riprova reale necessaria per la rigenerazione vocale, la
+  revisione visiva e la consegna. Nessun materiale personale pubblicato.

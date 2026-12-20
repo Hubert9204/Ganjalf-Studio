@@ -78,6 +78,20 @@ def _trace(session_id: Optional[str], phase: str, status: str, **detail) -> None
 # --- reading the pipeline ------------------------------------------------------------------------
 
 
+def _phase_status(doc: dict, name: str) -> str:
+    entry = state.phase(doc, name)
+    status = entry.get("status")
+    if (
+        name == "qc"
+        and status in ("done", "skipped")
+        and not entry.get("verified_draft")
+        and state.phase(doc, "delivery").get("status") != "done"
+    ):
+        # An older QC pass had no evidence certificate. Do not promise delivery or resume it.
+        return "pending"
+    return status
+
+
 def status(workdir: str) -> dict:
     doc, _, _ = layout.read(workdir)
     phases = []
@@ -86,7 +100,7 @@ def status(workdir: str) -> dict:
         phases.append(
             {
                 "phase": name,
-                "status": entry.get("status"),
+                "status": _phase_status(doc, name),
                 "updated": entry.get("updated"),
                 "steps": entry.get("steps") or [],
                 "last": (entry.get("history") or [{}])[-1],
@@ -106,7 +120,7 @@ def status(workdir: str) -> dict:
 
 
 def _next_step(doc: dict, changed: bool) -> str:
-    get = lambda name: state.phase(doc, name).get("status")  # noqa: E731
+    get = lambda name: _phase_status(doc, name)  # noqa: E731
     if get("brief") != "done":
         return "write the brief (action brief)"
     if get("storyboard") in ("pending", "failed", "in_progress"):
@@ -464,13 +478,20 @@ class Run:
         return list(state.phase(self.doc(), name).get("steps") or [])
 
     def plan(self, name: str, step: str, goal: str, tasks: list[dict], *, fresh: bool = False) -> str:
-        """The specialists' tasks of a step, as a run_plan; resumed when a plan of this step stopped."""
+        """Resume only a plan for the exact same instructions and specialists.
+
+        Reusing the phase/step name alone can revive obsolete instructions from a different
+        defect, or a previous version's fallback agent. Legacy plans without a signature
+        are intentionally created anew; finished assets still live in creative.json.
+        """
         from storage import agent_work_db
 
         doc = self.doc()
         entry = state.phase(doc, name)
         plans = entry.get("plans") or {}
-        previous = None if fresh else plans.get(step)
+        signature = _sha(json.dumps({"goal": goal, "tasks": tasks}, sort_keys = True, ensure_ascii = False))
+        signatures = entry.get("plan_signatures") or {}
+        previous = plans.get(step) if not fresh and signatures.get(step) == signature else None
         arguments: dict
         if previous:
             run = None
@@ -478,7 +499,17 @@ class Run:
                 run = agent_work_db.get_run(previous)
             except Exception:  # noqa: BLE001
                 run = None
-            if run is not None and run.get("status") in ("interrupted", "running", "cancelled"):
+            wanted = {t["id"]: (t["agent"], t["task"]) for t in tasks}
+            existing = {
+                t["key"]: (t["agent"], t["content"])
+                for t in (run or {}).get("tasks", [])
+                if not t.get("replaced")
+            }
+            if (
+                run is not None
+                and run.get("status") in ("interrupted", "running", "cancelled")
+                and existing == wanted
+            ):
                 arguments = {"resume": previous}
                 self.mark(name, event = f"{step}: resuming the specialists' plan", plan = previous)
             else:
@@ -488,7 +519,9 @@ class Run:
             arguments = {"goal": goal, "tasks": tasks}
 
             def keep(doc: dict) -> None:
-                state.phase(doc, name).setdefault("plans", {})[step] = previous
+                entry = state.phase(doc, name)
+                entry.setdefault("plans", {})[step] = previous
+                entry.setdefault("plan_signatures", {})[step] = signature
 
             state.update(self.workdir, keep)
             self.mark(
@@ -775,7 +808,11 @@ class Run:
                     )
             if owner == specialists.VOICE:
                 brief = doc.get("brief") or {}
-                hint += f" Regenerate using language {brief.get('language') or 'it'!r} and voice {brief.get('voice')!r}."
+                hint += f" Regenerate using language {brief.get('language') or 'it'!r}."
+                if brief.get("voice"):
+                    hint += f" Use voice {brief['voice']!r}."
+                else:
+                    hint += " Omit the voice argument to use the configured local default."
             tasks.append(
                 {
                     "id": f"fix-{owner.split('-')[-1]}",
@@ -784,7 +821,14 @@ class Run:
                     "on the scenes named:\n" + "\n".join(lines) + hint,
                 }
             )
-        self.plan(name, f"fix{round_no}", f"Fixes from quality control, round {round_no}", tasks)
+        # A new measured draft can have completely different findings from an earlier round
+        # with the same number. Never resume that old correction plan.
+        before = doc.get("scenes")
+        self.plan(name, f"fix{round_no}", f"Fixes from quality control, round {round_no}", tasks, fresh = True)
+        if self.stopped():
+            raise PipelineError("stopped")
+        if self.doc().get("scenes") == before:
+            raise PipelineError("the specialists did not change any scene; the measured draft is preserved")
         self.mark(name, event = f"fix round {round_no} done by " + ", ".join(sorted(by_owner)))
 
     def _export(self, out: str) -> dict:
@@ -937,11 +981,10 @@ def run(workdir: str, **options: Any) -> dict:
     runner = Run(workdir, **options)
     done: dict = {}
     for name in PHASE_RUNNERS:
-        entry = state.phase(runner.doc(), name)
-        if entry.get("status") in ("done", "skipped"):
-            if not (name == "qc" and not entry.get("verified_draft")
-                    and state.phase(runner.doc(), "delivery").get("status") != "done"):
-                continue
+        current = runner.doc()
+        entry = state.phase(current, name)
+        if _phase_status(current, name) in ("done", "skipped"):
+            continue
         runner.mark(name, "in_progress", "started" if not entry.get("steps") else "resumed")
         try:
             if name == "build":
