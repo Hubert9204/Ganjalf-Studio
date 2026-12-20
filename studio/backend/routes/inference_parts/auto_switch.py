@@ -1022,7 +1022,10 @@ def _innermost_indexed_owner(path: str) -> Optional[str]:
 
 
 async def _reject_unservable_model(
-    requested_model: Optional[str], fastapi_request: Optional[Request]
+    requested_model: Optional[str],
+    fastapi_request: Optional[Request],
+    *,
+    switch_kind: str = "audio",
 ) -> None:
     """Namespace decides nothing: refuses only an explicit quant or a model present locally."""
     from core.inference.openai_auto_download import (
@@ -1078,8 +1081,10 @@ async def _reject_unservable_model(
         # The resolver and the Hub id check never see these ids; without this the route
         # answers a bare "load a model first".
         from core.inference.ensure_model import not_resident_with_switch_off
+
         path = getattr(getattr(fastapi_request, "url", None), "path", None)
-        raise not_resident_with_switch_off("audio", requested_model).http_exception(path)
+        kind = "tts" if switch_kind == "tts" else "audio"
+        raise not_resident_with_switch_off(kind, requested_model).http_exception(path)
 
     still_indexing = torn = trained = False
     try:
@@ -1827,7 +1832,7 @@ async def _maybe_auto_switch_model(
     # configured, not effective: residency zeroes the TTL, and the stash still has to restore.
     if not auto_switch_on and not idle_unload_is_configured():
         # Reject before claiming the slot.
-        await _reject_unservable_model(requested_model, fastapi_request)
+        await _reject_unservable_model(requested_model, fastapi_request, switch_kind = switch_kind)
         await _refuse_foreign_resident()
         # Auto-switch off: this non-preview turn uses the resident model, claim it.
         if claim_resident:
@@ -1850,7 +1855,9 @@ async def _maybe_auto_switch_model(
     if auto_switch_on and keyless_held_back:
         auto_switch_on = False
         if not idle_unload_is_configured():
-            await _reject_unservable_model(requested_model, fastapi_request)
+            await _reject_unservable_model(
+                requested_model, fastapi_request, switch_kind = switch_kind
+            )
             return
 
     from core.inference.npu_backend import is_npu_model_path
@@ -1933,6 +1940,21 @@ async def _maybe_auto_switch_model(
                     require_speech = require_speech,
                     current_subject = current_subject,
                     rejection_prefix = rejection_prefix,
+                )
+            if (
+                auto_switch_on
+                and not reload_only
+                and _names_audio_cpp_model(requested_model)
+                and isinstance(_swap_scope, dict)
+                and _swap_scope.get(_NO_AUTO_DOWNLOAD_SCOPE_KEY)
+                and not await asyncio.to_thread(_loaded_satisfies, requested_model)
+            ):
+                # A trusted local-only request has already tried the cache. Do not resurrect
+                # an unrelated model or tell the owner to enable the global API switch.
+                from core.inference.ensure_model import needs_download
+                kind = "tts" if switch_kind == "tts" else "audio"
+                raise needs_download(kind, requested_model).http_exception(
+                    getattr(getattr(fastapi_request, "url", None), "path", None)
                 )
             # Reload exactly what idle-unload freed (path, quant, advertised id), keying the override by advertised id so an alias stays servable.
             last = get_last_unloaded_model()
@@ -2567,7 +2589,7 @@ async def _maybe_auto_switch_model(
             ) from exc
         raise
     # The switch may have missed, so refuse rather than answer as whatever is resident.
-    await _reject_unservable_model(requested_model, fastapi_request)
+    await _reject_unservable_model(requested_model, fastapi_request, switch_kind = switch_kind)
     await _refuse_foreign_resident()
 
 
