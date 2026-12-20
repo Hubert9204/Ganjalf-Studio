@@ -308,7 +308,11 @@ def storyboard_project(request, monkeypatch):
     return root
 
 
-def _brief_and_storyboard(root: Path, title3: str = LONG_TITLE) -> str:
+def _brief_and_storyboard(
+    root: Path,
+    title3: str = LONG_TITLE,
+    music = None,
+) -> str:
     director.set_brief(
         str(root),
         {
@@ -349,7 +353,8 @@ def _brief_and_storyboard(root: Path, title3: str = LONG_TITLE) -> str:
                     "asset": ids["logo.png"],
                     "title_text": title3,
                 },
-            ]
+            ],
+            "music": music,
         },
         [{"role": "user", "content": "make the storyboard"}],
     )
@@ -401,7 +406,10 @@ def test_the_pipeline_builds_checks_fixes_and_delivers(project, monkeypatch):
     is measured as cut, sent to graphics, shortened, and the film passes and is delivered."""
     found = _ffmpeg_found()
     monkeypatch.setattr(registry, "apps", lambda fresh = False, prober = None: found)
-    code = _brief_and_storyboard(project)
+    song = _add_asset(project, "assets/generated/music.wav", "audio", _wav(10))
+    code = _brief_and_storyboard(
+        project, music = {"asset": song, "start": 1, "duration_seconds": 8, "volume": 0.15}
+    )
     director.approve(str(project), code, by = "user (chat)", user_text = f"approvo {code}")
     team = Specialists(project)
     result = director.run(str(project), session_id = None, plan_runner = team, app = "ffmpeg")
@@ -423,6 +431,13 @@ def test_the_pipeline_builds_checks_fixes_and_delivers(project, monkeypatch):
     timeline = json.loads((project / "timeline" / "main.media.json").read_text())
     assert [c.get("text") for c in timeline["clips"]] == ["Ganjalf", None, "Ganjalf Studio"]
     assert timeline["clips"][0]["start"] == 0.5 and timeline["audio"][0]["at"] == 0.0
+    assert timeline["audio"][1] == {
+        "file": "assets/generated/music.wav",
+        "start": 1,
+        "end": 9,
+        "at": 0,
+        "volume": 0.15,
+    }
     # Done means done: a second run does nothing again.
     again = director.run(str(project), session_id = None, plan_runner = team, app = "ffmpeg")
     assert again["done"] and len(team.calls) == 5
@@ -480,6 +495,126 @@ def test_a_stopped_plan_is_resumed_not_started_again(project, monkeypatch):
         [{"id": "pictures", "agent": specialists.GRAPHICS, "task": "t"}],
     )
     assert seen[1] == ({"resume": first_id}, None)
+
+
+def test_approved_soundtrack_persists_in_every_assembly(storyboard_project):
+    from core.creative import otio
+    from core.creative.pipeline import assemble
+
+    root = storyboard_project
+    song = _add_asset(root, "assets/generated/song.wav", "audio", _wav(12))
+    voice = _add_asset(root, "assets/generated/narration.wav", "audio", _wav(2))
+    music = {"asset": song, "start": 2, "at": 1, "duration_seconds": 6, "volume": 0.18}
+    code = _brief_and_storyboard(root, title3 = "Fine", music = music)
+    assert song == director.status(str(root))["music"]["asset"]
+    assert "Music: assets/generated/song.wav" in (root / "storyboard.md").read_text()
+    director.approve(str(root), code, by = "user (chat)", user_text = f"approvo {code}")
+
+    def picture_and_voice(doc):
+        doc["scenes"][1]["asset"] = doc["scenes"][0]["asset"]
+        doc["scenes"][0]["voice_asset"] = voice
+
+    state.update(str(root), picture_and_voice)
+    doc = layout.read(str(root))[0]
+    for _ in range(2):
+        made = assemble.write_timeline(str(root), doc)
+        assert len(made["audio"]) == 2
+        expected = {
+            "file": "assets/generated/song.wav",
+            "start": 2,
+            "end": 8,
+            "at": 1,
+            "volume": 0.18,
+        }
+        assert made["audio"][1] == expected
+        saved = otio.to_media(otio.read(str(root / assemble.OTIO)))
+        assert all(saved["audio"][1][k] == v for k, v in expected.items())
+    assert not director.status(str(root))["storyboard_changed_since_approval"]
+
+    def louder(doc):
+        doc["timeline"]["music"]["volume"] = 0.5
+
+    state.update(str(root), louder)
+    assert director.status(str(root))["storyboard_changed_since_approval"]
+    with pytest.raises(director.PipelineError, match = "changed since the user approved"):
+        director.run(str(root), session_id = None, plan_runner = Specialists(root))
+
+
+@needs_ffmpeg
+def test_the_soundtrack_is_audible_only_in_its_timeline_range(storyboard_project):
+    """Render the media command with synthetic inputs, independently of the OS sandbox."""
+    import math
+    import struct
+    import subprocess
+
+    from core.creative.pipeline import assemble
+    from core.media import project as media
+
+    root = storyboard_project
+    song = _add_asset(root, "assets/generated/song.wav", "audio", _wav(5))
+    _brief_and_storyboard(
+        root,
+        title3 = "Fine",
+        music = {"asset": song, "start": 1, "at": 3, "duration_seconds": 2, "volume": 0.4},
+    )
+
+    def pictures(doc):
+        doc["scenes"][1]["asset"] = doc["scenes"][0]["asset"]
+
+    state.update(str(root), pictures)
+    doc = layout.read(str(root))[0]
+    raw = assemble.media_project(str(root), doc)
+    project = media.parse(raw)
+    facts = {c.file: {"seconds": None, "video": True, "audio": False} for c in project.clips}
+    facts[project.audio[0].file] = {"seconds": 5, "video": False, "audio": True}
+    out = root / "renders" / "soundtrack.mp4"
+    subprocess.run(
+        media.command(project, facts, {}, str(out)), cwd = root, check = True, capture_output = True
+    )
+    decoded = subprocess.check_output(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-i",
+            str(out),
+            "-vn",
+            "-ac",
+            "1",
+            "-ar",
+            "8000",
+            "-f",
+            "s16le",
+            "-",
+        ]
+    )
+    samples = [v[0] for v in struct.iter_unpack("<h", decoded)]
+
+    def rms(second):
+        window = samples[int(second * 8000) : int((second + 0.5) * 8000)]
+        return math.sqrt(sum(v * v for v in window) / len(window))
+
+    assert rms(1) < 10
+    assert rms(3.2) > 500
+    assert rms(6) < 10
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"asset": "missing", "duration_seconds": 3},
+        {"duration_seconds": 0},
+        {"duration_seconds": 8, "at": 1},
+        {"duration_seconds": 3, "volume": float("nan")},
+        {"duration_seconds": 3, "start": -1},
+    ],
+)
+def test_soundtrack_is_validated_before_approval(storyboard_project, bad):
+    root = storyboard_project
+    song = _add_asset(root, "assets/generated/song.wav", "audio", _wav(10))
+    with pytest.raises(director.PipelineError, match = "music"):
+        _brief_and_storyboard(root, music = {"asset": song, "duration_seconds": 3, **bad})
+    assert director.status(str(root))["phases"][1]["status"] == "pending"
 
 
 def test_a_storyboard_changed_by_hand_after_the_approval_is_asked_again(storyboard_project):

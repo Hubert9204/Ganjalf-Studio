@@ -16,7 +16,7 @@ import re
 import wave
 from typing import Optional
 
-from core.creative import otio
+from core.creative import otio, schema
 
 from . import state
 
@@ -109,6 +109,22 @@ def media_project(workdir: str, doc: dict) -> dict:
                 line["volume"] = float(scene["voice_volume"])
             audio.append(line)
         at += float(seconds)
+    music = (doc.get("timeline") or {}).get("music")
+    if music is not None:
+        try:
+            music = schema.soundtrack(music, doc["assets"], at)
+        except schema.SchemaError as exc:
+            raise AssemblyError(str(exc), owner = "director") from None
+        asset = state.asset_by_id(doc, music["asset"])
+        audio.append(
+            {
+                "file": asset["path"],
+                "start": music["start"],
+                "end": round(music["start"] + music["duration_seconds"], 3),
+                "at": music["at"],
+                "volume": music["volume"],
+            }
+        )
     return {
         "output": "renders/draft.mp4",
         "size": f"{width}x{height}",

@@ -32,7 +32,7 @@ import time
 import uuid
 from typing import Any, Callable, Optional
 
-from core.creative import layout
+from core.creative import layout, schema
 
 from . import assemble, qc, specialists, state
 
@@ -101,6 +101,7 @@ def status(workdir: str) -> dict:
         "next": _next_step(doc, changed),
         "storyboard_changed_since_approval": changed,
         "scenes": len(doc.get("scenes") or []),
+        "music": (doc.get("timeline") or {}).get("music"),
     }
 
 
@@ -239,6 +240,16 @@ def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dic
                 raw.get("start"), bool
             ):
                 scene["start"] = float(raw["start"])
+            for key in ("volume", "voice_volume"):
+                if key in raw:
+                    value = raw[key]
+                    if (
+                        isinstance(value, bool)
+                        or not isinstance(value, (int, float))
+                        or not 0 <= value <= 8
+                    ):
+                        raise PipelineError(f"scene {sid}: {key} must be a number from 0 to 8")
+                    scene[key] = float(value)
             if previous.get("voice_asset") and previous.get("voice_text") == scene.get(
                 "voice_text"
             ):
@@ -248,6 +259,15 @@ def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dic
             raise PipelineError(
                 f"the scenes last {total:g} s and the brief asks for {wanted:g} s: make them add up"
             )
+        timeline = doc.setdefault("timeline", {})
+        music = arguments.get("music", timeline.get("music"))
+        if music is not None:
+            try:
+                timeline["music"] = schema.soundtrack(music, doc["assets"], total)
+            except schema.SchemaError as exc:
+                raise PipelineError(str(exc)) from None
+        else:
+            timeline.pop("music", None)
         doc["scenes"] = scenes
         board = state.phase(doc, "storyboard")
         board["approval_request"] = {
@@ -269,7 +289,7 @@ def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dic
             if entry.get("status") not in ("pending",):
                 state.set_status(entry, "pending", "storyboard written again")
                 entry.pop("steps", None)
-        return {"scenes": scenes, "seconds": total}
+        return {"scenes": scenes, "seconds": total, "music": timeline.get("music")}
 
     out = state.update(workdir, apply)
     _write_storyboard_md(workdir)
@@ -287,6 +307,16 @@ def _write_storyboard_md(workdir: str) -> None:
         f"Length: {brief.get('duration_seconds')} s",
         "",
     ]
+    music = (doc.get("timeline") or {}).get("music")
+    if music:
+        asset = state.asset_by_id(doc, music["asset"])
+        lines.extend(
+            [
+                f"Music: {asset['path']} ({music['start']:g} s source, {music['at']:g} s timeline, "
+                f"{music['duration_seconds']:g} s duration, gain {music['volume']:g})",
+                "",
+            ]
+        )
     at = 0.0
     for scene in doc.get("scenes") or []:
         lines.append(
@@ -589,8 +619,12 @@ class Run:
         name = "sound"
         doc = self.doc()
         lines = [s for s in doc.get("scenes") or [] if s.get("voice_text")]
+        music = (doc.get("timeline") or {}).get("music")
         if not lines:
-            self.mark(name, "skipped", "no scene has a voice line")
+            if music:
+                self._assemble(name, "approved soundtrack loaded in the app")
+            else:
+                self.mark(name, "skipped", "no scene has a voice line or soundtrack")
             return
         if "voice" not in self.steps(name):
             missing = [s for s in lines if not state.asset_by_id(doc, s.get("voice_asset") or "")]
@@ -632,7 +666,7 @@ class Run:
                         f"these scenes still have no voice line: {', '.join(still)}"
                     )
             self.mark(name, step = "voice", event = "every voice line is generated")
-        self._assemble(name, "voice lines placed in the timeline and loaded in the app")
+        self._assemble(name, "voice lines and any approved soundtrack loaded in the app")
 
     def quality(self) -> dict:
         name = "qc"
@@ -871,7 +905,9 @@ TOOL = {
             "brief (goal, audience, duration_seconds, formats like '1280x720', notes, language, voice = a "
             "saved voice id, style {tone, palette, fonts, rules}); "
             "storyboard (scenes: [{id, title, description, duration_seconds, asset = a picture of the "
-            "project OR prompt = a picture to generate, title_text, voice_text}], adding up to the "
+            "project OR prompt = a picture to generate, start, title_text, voice_text, volume, voice_volume}], optional "
+            "music {asset = registered audio id, start = source offset, at = timeline offset, duration_seconds, volume = linear gain}; "
+            "music null removes the soundtrack; scenes add up to the "
             "brief's length): it returns a code; show the storyboard to the user and ask them to reply "
             "'approvo CODE' to approve, or to say what to change. You cannot approve for the user; "
             "approve (code): records the approval, and only works when the user's own last message says "
@@ -897,6 +933,17 @@ TOOL = {
                 "voice": {"type": "string"},
                 "style": {"type": "object"},
                 "scenes": {"type": "array", "items": {"type": "object"}},
+                "music": {
+                    "type": ["object", "null"],
+                    "properties": {
+                        "asset": {"type": "string"},
+                        "start": {"type": "number"},
+                        "at": {"type": "number"},
+                        "duration_seconds": {"type": "number"},
+                        "volume": {"type": "number"},
+                    },
+                    "required": ["asset", "duration_seconds"],
+                },
                 "code": {"type": "string"},
             },
             "required": ["action"],
@@ -937,7 +984,7 @@ def tool(
             made = set_storyboard(workdir, arguments, conversation_branch)
             return (
                 f"Storyboard written ({len(made['scenes'])} scenes, {made['seconds']:g} s; storyboard.md). "
-                "The pipeline now WAITS for the user. Show them the storyboard, scene by scene, and tell them: "
+                "The pipeline now WAITS for the user. Show them the storyboard, scene by scene, including any soundtrack, and tell them: "
                 f"to approve it they reply exactly: {APPROVE_WORD} {made['code']} . Or they say what to change. "
                 "Stop here and wait for their answer; do not call approve yourself."
             )

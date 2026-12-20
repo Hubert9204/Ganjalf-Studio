@@ -195,6 +195,11 @@ function Workspace({ id, title, tr }: { id: string; title: string; tr: Translate
             {scene.voice_text && <p className="text-sm">{tr("Voice:", "Voce:")} {scene.voice_text}</p>}
             {doc.assets.filter(a => a.id === scene.asset || a.id === scene.voice_asset).map(a => <AssetCard key={a.id} asset={a} path={path} tr={tr} />)}
           </article>)}</div>
+          {doc.timeline.music && <div className="space-y-2 rounded-lg border p-3">
+            <h3 className="font-medium text-sm">{tr("Soundtrack", "Colonna sonora")}</h3>
+            <p className="text-sm">{tr("Source offset", "Inizio nel brano")}: {doc.timeline.music.start} s · {tr("Timeline offset", "Inizio nel montaggio")}: {doc.timeline.music.at} s · {doc.timeline.music.duration_seconds} s · {tr("Gain", "Volume")}: {Math.round(doc.timeline.music.volume * 100)}%</p>
+            {doc.assets.filter(a => a.id === doc.timeline.music?.asset).map(a => <AssetCard key={a.id} asset={a} path={path} tr={tr} />)}
+          </div>}
           {board?.status === "waiting_approval" && board.approval_request && <Notice>
             <p className="mb-2">{tr("Review all scenes above. Approval applies only to this exact storyboard and does not authorize remote costs. Resume production in the project chat afterwards.", "Esamina tutte le scene. L’approvazione vale solo per questo storyboard e non autorizza spese remote. Riprendi poi la produzione nella chat del progetto.")}</p>
             <Action variant="default" disabled={busy || !state?.sha256} onClick={() => void change(() => creative(path + "/pipeline/approve", "POST", { request_token: board.approval_request?.code_sha, expect: state?.sha256 }), tr("Storyboard approved.", "Storyboard approvato."))}>{tr("Approve storyboard", "Approva storyboard")}</Action>

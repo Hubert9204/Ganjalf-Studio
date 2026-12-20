@@ -81,11 +81,15 @@ def fingerprint(doc: dict) -> str:
     scenes = [
         {key: scene.get(key) for key in STRUCTURE_FIELDS} for scene in doc.get("scenes") or []
     ]
+    data = {
+        "brief": {k: brief.get(k) for k in ("goal", "audience", "duration_seconds", "formats")},
+        "scenes": scenes,
+    }
+    music = (doc.get("timeline") or {}).get("music")
+    if music is not None:
+        data["music"] = music
     payload = json.dumps(
-        {
-            "brief": {k: brief.get(k) for k in ("goal", "audience", "duration_seconds", "formats")},
-            "scenes": scenes,
-        },
+        data,
         sort_keys = True,
         ensure_ascii = False,
     )

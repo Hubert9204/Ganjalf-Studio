@@ -33,7 +33,7 @@ export interface Document {
   title: string; brief: { goal?: string; audience?: string; duration_seconds?: number; notes?: string };
   style: { tone?: string; palette?: string[]; rules?: string[] };
   scenes: Scene[]; assets: Asset[]; phases: { id: string; status: string; approval_request?: { code_sha: string }; approved?: { at: string; by: string } }[];
-  timeline: { otio?: string; media?: string }; versions: { id: string; at: string; files?: Record<string, string>; note?: string; changed_after_approval?: { scene?: string; by?: string; changes?: unknown }[] }[];
+  timeline: { otio?: string; media?: string; music?: { asset: string; start: number; at: number; duration_seconds: number; volume: number } }; versions: { id: string; at: string; files?: Record<string, string>; note?: string; changed_after_approval?: { scene?: string; by?: string; changes?: unknown }[] }[];
 }
 export type Originals = Record<"ok" | "changed" | "missing" | "unknown" | "problems", string[]>;
 export interface ProjectState {

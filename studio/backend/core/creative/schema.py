@@ -144,6 +144,37 @@ def _relative(value: Any, where: str, problems: list[str]) -> None:
         problems.append(f"{where} must stay inside the project: {value!r}")
 
 
+def soundtrack(raw: Any, assets: list, seconds: float) -> dict:
+    """Canonical soundtrack for the approved storyboard, not a path or a generation request."""
+    if not isinstance(raw, dict):
+        raise SchemaError("music must be an object with an audio asset")
+    aid = raw.get("asset")
+    if not isinstance(aid, str) or not any(
+        isinstance(a, dict) and a.get("id") == aid and a.get("kind") == "audio" for a in assets
+    ):
+        raise SchemaError("music.asset must name a registered audio asset")
+    out = {"asset": aid}
+    for key, low, high, default in (
+        ("start", 0, 14400, 0),
+        ("at", 0, seconds, 0),
+        ("duration_seconds", 0.1, seconds, None),
+        ("volume", 0.001, 8, 0.2),
+    ):
+        value = raw.get(key, default)
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not low <= value <= high
+        ):
+            raise SchemaError(f"music.{key} must be a number from {low:g} to {high:g}")
+        out[key] = round(float(value), 3)
+    if out["at"] + out["duration_seconds"] > seconds + 0.001:
+        raise SchemaError("music extends past the storyboard")
+    if out["start"] + out["duration_seconds"] > 14400:
+        raise SchemaError("music source range exceeds four hours")
+    return out
+
+
 def validate(doc: Any) -> list[str]:
     """Everything wrong with a VERSION document, as sentences. Empty when it is right."""
     problems: list[str] = []
@@ -259,6 +290,22 @@ def validate(doc: Any) -> list[str]:
             _relative(timeline.get("otio"), "timeline.otio", problems)
         if timeline.get("media") is not None:
             _relative(timeline.get("media"), "timeline.media", problems)
+        if timeline.get("music") is not None:
+            seconds = sum(
+                float(scene["duration_seconds"])
+                for scene in scenes
+                if isinstance(scene, dict)
+                and isinstance(scene.get("duration_seconds"), (int, float))
+                and not isinstance(scene["duration_seconds"], bool)
+                and 0 < scene["duration_seconds"] <= 4 * 3600
+            )
+            try:
+                if timeline["music"] != soundtrack(timeline["music"], assets, seconds):
+                    problems.append(
+                        "timeline.music must contain its canonical asset, start, at, duration_seconds and volume"
+                    )
+            except SchemaError as exc:
+                problems.append(str(exc))
 
     phases = doc.get("phases")
     if not isinstance(phases, list):
