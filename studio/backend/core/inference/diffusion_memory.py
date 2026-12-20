@@ -1460,7 +1460,6 @@ def _settle_delay(delay_s: float) -> float:
 def _settle_sleep(delay_s: float) -> None:
     """Wait between GPU memory samples without coupling test doubles to other threads."""
     import time
-
     time.sleep(delay_s)
 
 

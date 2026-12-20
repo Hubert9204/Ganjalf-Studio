@@ -91,8 +91,10 @@ def generate_image_schema(status: dict) -> dict:
     from core.inference.chat_media_swap import swap_enabled
 
     description = (
-        _DESCRIPTION + " Loading the image model in place of the chat model requires the user to approve this call."
-        if swap_enabled() else _DESCRIPTION + _NO_SWAP_NOTE
+        _DESCRIPTION
+        + " Loading the image model in place of the chat model requires the user to approve this call."
+        if swap_enabled()
+        else _DESCRIPTION + _NO_SWAP_NOTE
     )
     hint = status.get("prompt_hint")
     if hint:
@@ -201,7 +203,14 @@ def _save_to_workdir(image, workdir: str, account) -> dict:
     return {"name": name, "size": os.path.getsize(target)}
 
 
-def _run(arguments: dict, workdir: str, cancel_event, timeout: Optional[float], *, swap_approved: bool = False) -> str:
+def _run(
+    arguments: dict,
+    workdir: str,
+    cancel_event,
+    timeout: Optional[float],
+    *,
+    swap_approved: bool = False,
+) -> str:
     import asyncio
 
     from fastapi import HTTPException
@@ -222,6 +231,7 @@ def _run(arguments: dict, workdir: str, cancel_event, timeout: Optional[float], 
     status = media_chat_status("text-to-image")
     if status is None:
         from core.inference import chat_media_swap
+
         if not chat_media_swap.swap_enabled():
             return ERR_NOT_LOADED
         if not swap_approved:
@@ -338,7 +348,10 @@ def run_generate_image(
     """Generate one image into ``workdir``; always a string, an ``Error: ...`` one on failure."""
     try:
         return _run(
-            arguments if isinstance(arguments, dict) else {}, workdir, cancel_event, timeout,
+            arguments if isinstance(arguments, dict) else {},
+            workdir,
+            cancel_event,
+            timeout,
             swap_approved = swap_approved,
         )
     except Exception as exc:  # noqa: BLE001 - a tool result, never a crashed turn

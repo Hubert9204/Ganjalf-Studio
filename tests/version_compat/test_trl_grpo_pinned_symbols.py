@@ -432,8 +432,12 @@ def test_trl_grpo_peft_ref_adapter_block_contract(tag: str):
     assert src is not None
     pattern = _rl_py_constant("_GRPO_PEFT_REF_ADAPTER_BLOCK")
     patched, count = re.subn(pattern, "        # Removed", src, flags = re.MULTILINE | re.DOTALL)
-    assert count == 1, f"{tag}: PEFT reference adapter block no longer matches the production rewrite"
-    assert "ref_param.data.copy_(param.data)" not in patched, f"{tag}: reference initialization survived"
+    assert (
+        count == 1
+    ), f"{tag}: PEFT reference adapter block no longer matches the production rewrite"
+    assert (
+        "ref_param.data.copy_(param.data)" not in patched
+    ), f"{tag}: reference initialization survived"
     assert "enable_input_require_grads" in patched, f"{tag}: checkpointing block was swallowed"
     assert "enable_input_require_grads" in src, (
         f"{tag}: `enable_input_require_grads` block gone from grpo_trainer.py; "

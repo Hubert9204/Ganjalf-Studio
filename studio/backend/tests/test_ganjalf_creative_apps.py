@@ -711,6 +711,32 @@ def test_apps_over_http(http, monkeypatch):
     assert client.post("/api/creative/apps/ffmpeg/install").status_code == 409
 
 
+@pytest.mark.parametrize("available", [True, False])
+def test_ffmpeg_listing_includes_current_permissions(http, monkeypatch, tmp_path, available):
+    from core.media import tools as media_tools
+
+    client, _ = http
+    monkeypatch.setattr(registry, "filmcraft_cli", lambda: (None, "system"))
+    monkeypatch.setattr(media_tools, "available", lambda: available)
+    library = tmp_path / "library"
+    library.mkdir()
+    listed = client.get("/api/creative/apps").json()["apps"]
+    for entry in listed.values():
+        assert entry["grants"]["app"] == entry["app"]
+        assert entry["grants"]["gpu"] is False
+        assert entry["grants"]["outsideProject"] == []
+    assert listed["ffmpeg"]["available"] is available
+    grant = client.put(
+        "/api/creative/apps/ffmpeg/grants",
+        json = {"gpu": True, "outsideProject": [str(library)]},
+    )
+    assert grant.status_code == 200
+    updated = client.get("/api/creative/apps").json()["apps"]
+    assert updated["ffmpeg"]["grants"]["gpu"] is True
+    assert updated["ffmpeg"]["grants"]["outsideProject"] == [os.path.realpath(library)]
+    assert updated["filmcraft"]["grants"] == listed["filmcraft"]["grants"]
+
+
 @needs_ffmpeg
 def test_a_capability_over_http(http, project):
     client, _ = http

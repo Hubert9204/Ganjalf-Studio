@@ -191,6 +191,7 @@ def filmcraft(prober: Optional[Prober] = None) -> dict:
 
 def ffmpeg() -> dict:
     from core.media import tools as media_tools
+    from storage import creative_db
 
     entry: dict = {
         "app": "ffmpeg",
@@ -198,6 +199,7 @@ def ffmpeg() -> dict:
         "source": "system",
         "path": shutil.which("ffmpeg"),
         "capabilities": {},
+        "grants": creative_db.grants("ffmpeg"),
         "problems": [],
     }
     if not media_tools.available():

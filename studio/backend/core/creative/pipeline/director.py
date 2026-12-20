@@ -359,7 +359,7 @@ def approve(
         board["approved"] = {"at": state.now(), "by": by, "fingerprint": state.fingerprint(doc)}
         for scene in doc.get("scenes") or []:
             scene["status"] = "approved"
-        state.set_status(board, "done", "storyboard approved by the user", by=by)
+        state.set_status(board, "done", "storyboard approved by the user", by = by)
         return dict(board["approved"])
 
     return state.update(workdir, apply, expected_sha = expected_sha if via_app else None)

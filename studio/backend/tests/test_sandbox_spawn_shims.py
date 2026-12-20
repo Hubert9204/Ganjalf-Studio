@@ -99,7 +99,12 @@ def _alive(pid, identity = None):
     )
 
 
-def _gone(pid, budget = 5.0, *, identity = None):
+def _gone(
+    pid,
+    budget = 5.0,
+    *,
+    identity = None,
+):
     end = time.monotonic() + budget
     while time.monotonic() < end and _alive(pid, identity):
         time.sleep(0.05)
@@ -258,7 +263,9 @@ def test_the_tool_dies_with_a_killed_server(tmp_path):
         parent.stdout.close()
 
 
-_GROUP_COMMAND = 'sleep 100 & first=$!; sleep 100 & second=$!; printf "%s %s\n" "$first" "$second"; wait'
+_GROUP_COMMAND = (
+    'sleep 100 & first=$!; sleep 100 & second=$!; printf "%s %s\n" "$first" "$second"; wait'
+)
 
 
 def _assert_group_killed(proc):
@@ -268,7 +275,9 @@ def _assert_group_killed(proc):
         pids = (proc.pid, *children)
         assert all(os.getpgid(pid) == proc.pid for pid in pids)
         identities = {pid: _proc_state(pid) for pid in pids}
-        assert all(state is not None and state[0] not in ("Z", "X", "x") for state in identities.values())
+        assert all(
+            state is not None and state[0] not in ("Z", "X", "x") for state in identities.values()
+        )
         tools._kill_process_tree(proc)
         proc.wait(timeout = 10)
         survivors = [

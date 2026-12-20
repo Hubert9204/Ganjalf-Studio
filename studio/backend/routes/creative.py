@@ -729,9 +729,9 @@ def read_spending(current_subject: str = Depends(get_current_subject)) -> dict:
 class StoryboardApproval(BaseModel):
     model_config = ConfigDict(extra = "forbid")
 
-    code: str = Field(default="", max_length=16)
-    request_token: Optional[str] = Field(default=None, min_length=64, max_length=64)
-    expect: Optional[str] = Field(default=None, min_length=64, max_length=64)
+    code: str = Field(default = "", max_length = 16)
+    request_token: Optional[str] = Field(default = None, min_length = 64, max_length = 64)
+    expect: Optional[str] = Field(default = None, min_length = 64, max_length = 64)
 
 
 @router.get("/projects/{project_id}/pipeline")
@@ -751,7 +751,7 @@ def approve_storyboard(
     via_api_key: Annotated[bool, Depends(authenticated_via_api_key)] = False,
 ) -> dict:
     """The user approves the storyboard from the app (the interface of M7). Never with an API key."""
-    _owner(via_api_key, change=True)
+    _owner(via_api_key, change = True)
     workdir = _registered(project_id)
     from core.creative.pipeline import director
 
@@ -762,14 +762,14 @@ def approve_storyboard(
             "approved": director.approve(
                 workdir,
                 body.code,
-                by="user (app)",
-                via_app=True,
-                request_token=body.request_token,
-                expected_sha=body.expect,
+                by = "user (app)",
+                via_app = True,
+                request_token = body.request_token,
+                expected_sha = body.expect,
             )
         }
     except (director.PipelineError, layout.ConflictError) as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from None
+        raise HTTPException(status_code = 409, detail = str(exc)) from None
 
 
 # --- project media and quality report (M7) ---------------------------------------------------------
@@ -794,7 +794,9 @@ _MEDIA_TYPES = {
 
 @router.get("/projects/{project_id}/assets/{asset_id}/file")
 def creative_asset_file(
-    project_id: str, asset_id: str, current_subject: str = Depends(get_current_subject)
+    project_id: str,
+    asset_id: str,
+    current_subject: str = Depends(get_current_subject),
 ) -> FileResponse:
     """Serve only registered media, never arbitrary workspace paths or linked files."""
     _owner()
@@ -802,28 +804,28 @@ def creative_asset_file(
     try:
         doc, _, _ = layout.read(workdir)
     except (FileNotFoundError, schema.SchemaError) as exc:
-        raise HTTPException(status_code=409, detail=str(exc)) from None
+        raise HTTPException(status_code = 409, detail = str(exc)) from None
     if schema.validate(doc):
         raise HTTPException(status_code = 409, detail = "The creative project is not valid")
     asset = next((item for item in doc.get("assets", []) if item.get("id") == asset_id), None)
     if asset is None:
-        raise HTTPException(status_code=404, detail="No such asset")
+        raise HTTPException(status_code = 404, detail = "No such asset")
     rel = asset["path"].replace("\\", "/")
     if not rel.startswith(("assets/source/", "assets/generated/", "renders/", "deliver/")):
-        raise HTTPException(status_code=422, detail="Not a creative media path")
+        raise HTTPException(status_code = 422, detail = "Not a creative media path")
     path = _inside(workdir, rel)
     if path != os.path.abspath(os.path.join(workdir, *rel.split("/"))):
-        raise HTTPException(status_code=422, detail="Linked media is not served")
+        raise HTTPException(status_code = 422, detail = "Linked media is not served")
     kind = _MEDIA_TYPES.get(os.path.splitext(path)[1].lower())
     if not kind:
-        raise HTTPException(status_code=415, detail="This media format cannot be previewed")
+        raise HTTPException(status_code = 415, detail = "This media format cannot be previewed")
     if not os.path.isfile(path):
-        raise HTTPException(status_code=404, detail="The asset is missing")
+        raise HTTPException(status_code = 404, detail = "The asset is missing")
     return FileResponse(
         path,
-        media_type=kind,
-        filename=os.path.basename(path),
-        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+        media_type = kind,
+        filename = os.path.basename(path),
+        headers = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
     )
 
 
@@ -835,18 +837,18 @@ def creative_quality_report(
     workdir = _registered(project_id)
     path = _inside(workdir, "qc/report.json")
     if path != os.path.join(workdir, "qc", "report.json"):
-        raise HTTPException(status_code=422, detail="Linked quality reports are not served")
+        raise HTTPException(status_code = 422, detail = "Linked quality reports are not served")
     try:
         with open(path, "rb") as handle:
             raw = handle.read(1024 * 1024 + 1)
     except FileNotFoundError:
         return {"report": None}
     if len(raw) > 1024 * 1024:
-        raise HTTPException(status_code=422, detail="The quality report is too large")
+        raise HTTPException(status_code = 422, detail = "The quality report is too large")
     try:
         report = json.loads(raw)
         if not isinstance(report, dict):
             raise ValueError("not an object")
     except (ValueError, UnicodeError) as exc:
-        raise HTTPException(status_code=409, detail="The quality report is not valid yet") from exc
+        raise HTTPException(status_code = 409, detail = "The quality report is not valid yet") from exc
     return {"report": report}

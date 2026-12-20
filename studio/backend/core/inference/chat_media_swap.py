@@ -527,7 +527,6 @@ class StudioImage:
 
 def _credential_can_swap(account) -> bool:
     from core.inference.load_policy import LoadPolicy
-
     try:
         policy = LoadPolicy(getattr(account, "load_policy", LoadPolicy.NEVER))
     except ValueError:

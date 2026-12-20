@@ -5521,6 +5521,14 @@ export function AppSidebar() {
             <HugeiconsIcon icon={ProjectIcon} strokeWidth={1.75} className="size-icon" />
             <span>Project home</span>
           </P.Item>
+          {isOwner && (
+            <P.Item onSelect={() => void navigate({
+              to: "/creative/$projectId", params: { projectId: project.id },
+            })}>
+              <HugeiconsIcon icon={LayerIcon} strokeWidth={1.75} className="size-icon" />
+              <span>Creative Studio</span>
+            </P.Item>
+          )}
           <P.Item onSelect={() => toggleProjectPin(project.id)}>
             <HugeiconsIcon icon={isProjectPinned ? PinOffIcon : PinIcon} strokeWidth={1.75} className="size-icon" />
             <span>{isProjectPinned ? "Unpin" : "Pin"}</span>

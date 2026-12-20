@@ -122,23 +122,25 @@ export function GenerationPanel({ path, confirmations, refresh, tr }: {
 
 interface AppInfo {
   app: string; available: boolean; path?: string; version?: string; source?: string;
-  grants: { gpu: boolean; outsideProject: string[] }; problems: string[];
+  grants?: { gpu: boolean; outsideProject: string[] }; problems: string[];
   capabilities: Record<string, { ok: boolean; reason?: string }>;
 }
 interface Desktop {
   linked: boolean; online?: boolean; ready?: boolean; device?: string; root?: string; folder?: string;
 }
 function AppCard({ app, update, busy, tr }: { app: AppInfo; update: (path: string, method: string, data?: unknown) => void; busy: boolean; tr: Translate }) {
-  const [folders, setFolders] = useState((app.grants.outsideProject ?? []).join("\n"));
-  const [gpu, setGpu] = useState(app.grants.gpu);
+  const [folders, setFolders] = useState((app.grants?.outsideProject ?? []).join("\n"));
+  const [gpu, setGpu] = useState(app.grants?.gpu ?? false);
   return <Panel title={app.app === "filmcraft" ? "FilmCraft" : "FFmpeg"} action={app.app === "filmcraft" && !app.available ? <Action disabled={busy} onClick={() => update("/apps/filmcraft/install", "POST")}>{tr("Install pinned version", "Installa versione verificata")}</Action> : undefined}>
     <p className="text-sm">{app.available ? tr("Available", "Disponibile") : tr("Unavailable", "Non disponibile")} {app.version}</p>
     {app.path && <p className="text-xs text-muted-foreground break-all">{app.path}</p>}
     {app.problems?.map((p, i) => <Notice key={i}>{p}</Notice>)}
     <div className="space-y-1 text-sm">{Object.entries(app.capabilities ?? {}).map(([cap, c]) => <div key={cap} className="flex flex-wrap gap-2 justify-between"><code className="break-all">{cap}</code><span className="text-muted-foreground">{c.ok ? tr("Ready", "Pronto") : c.reason ?? tr("Unavailable", "Non disponibile")}</span></div>)}</div>
+    {app.grants ? <>
     <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={gpu} disabled={busy} onChange={e => setGpu(e.target.checked)} />{tr("Allow GPU for this app", "Consenti GPU a questa applicazione")}</label>
     <Field label={tr("Additional server folders, read-only (one per line)", "Cartelle aggiuntive server, sola lettura (una per riga)")}><textarea rows={2} className={inputClass} value={folders} disabled={busy} onChange={e => setFolders(e.target.value)} /></Field>
     <Action disabled={busy} onClick={() => update("/apps/" + app.app + "/grants", "PUT", { gpu, outsideProject: folders.split(/\r?\n/).map(x => x.trim()).filter(Boolean) })}>{tr("Save permissions", "Salva permessi")}</Action>
+    </> : <Notice>{tr("Permissions unavailable. Refresh the application list before editing permissions.", "Permessi non disponibili. Aggiorna la lista delle applicazioni prima di modificarli.")}</Notice>}
   </Panel>;
 }
 

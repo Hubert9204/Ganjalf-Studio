@@ -719,11 +719,11 @@ def test_only_the_owner_in_the_app_changes_a_creative_project(client, monkeypatc
 def test_creative_media_and_quality_from_app(client, tmp_path, monkeypatch):
     http, folder, _app = client
     base = "/api/creative/projects/creative-http"
-    made = http.post(base, json={"title": "Spot"}).json()
+    made = http.post(base, json = {"title": "Spot"}).json()
     clip = tmp_path / "clip.mp4"
     clip.write_bytes(b"clip")
     added = http.post(
-        base + "/originals", json={"expect": made["sha256"], "paths": [str(clip)]}
+        base + "/originals", json = {"expect": made["sha256"], "paths": [str(clip)]}
     ).json()
     aid = added["added"][0]["id"]
     url = base + f"/assets/{aid}/file"
@@ -734,20 +734,20 @@ def test_creative_media_and_quality_from_app(client, tmp_path, monkeypatch):
     assert http.get(base + "/assets/absent/file").status_code == 404
     assert http.get(base + "/qc").json() == {"report": None}
     report = {"passed": True, "defects": 0}
-    (folder / "qc" / "report.json").write_text(json.dumps(report), encoding="utf-8")
+    (folder / "qc" / "report.json").write_text(json.dumps(report), encoding = "utf-8")
     assert http.get(base + "/qc").json() == {"report": report}
-    (folder / "qc" / "report.json").write_text("unfinished", encoding="utf-8")
+    (folder / "qc" / "report.json").write_text("unfinished", encoding = "utf-8")
     assert http.get(base + "/qc").status_code == 409
     monkeypatch.setattr(creative_routes, "is_owner_context", lambda: False)
     assert http.get(url).status_code == 403
     assert http.get(base + "/qc").status_code == 403
 
 
-@pytest.mark.skipif(os.name == "nt", reason="creating symlinks requires privileges on Windows")
+@pytest.mark.skipif(os.name == "nt", reason = "creating symlinks requires privileges on Windows")
 def test_creative_media_rejects_symlink(client, tmp_path):
     http, folder, _app = client
     base = "/api/creative/projects/creative-http"
-    http.post(base, json={"title": "Spot"})
+    http.post(base, json = {"title": "Spot"})
     outside = tmp_path / "other.mp4"
     outside.write_bytes(b"not part of project")
     link = folder / "assets" / "generated" / "linked.mp4"
@@ -761,7 +761,7 @@ def test_creative_media_rejects_symlink(client, tmp_path):
             "kind": "video",
         }
     )
-    layout.write(str(folder), doc, expect=sha)
+    layout.write(str(folder), doc, expect = sha)
     assert http.get(base + "/assets/linked/file").status_code == 422
 
 

@@ -67,3 +67,38 @@ Il collegamento desktop non trasferisce automaticamente gli originali.
   del browser dell'utente in questa sessione. Le prove UI reali sulla macchina,
   inclusi impaginazione, media, riconnessione mobile e FilmCraft, restano da fare.
   Non dichiarare conclusa la verifica end-to-end di M7 prima di queste prove.
+
+## Collaudo reale sul PC (20 dicembre) — integrazione al rapporto sopra
+
+- QA-CREATIVE-1 (M6, progetto già consegnato): tutte e sei le fasi completate.
+  Riprodotti dal browser immagine 1024×576, audio 3,4 s e consegna MP4 1280×720,
+  15,018 s. QC senza difetti né avvisi, -16 LUFS; verifica originali 3/3
+  integri. Nessuna modifica al progetto preesistente.
+- QA-CREATIVE-M7: attivazione da zero, importazione di una risorsa, rifiuto
+  dell'import da una cartella sorgenti protetta di un altro progetto, impostazione
+  generazione immagini ereditata da FLUX locale e nessuna spesa remota.
+  Qwen4-35B-A3B ha registrato brief e storyboard da 4 s con una scena e si è
+  fermato in attesa di approvazione (senza generare o renderizzare). Il pulsante
+  «Approva storyboard» ha completato la fase, con audit `user (app)` e
+  prossima fase build; nuova lettura dopo Aggiorna ha mantenuto lo stato.
+- Generazione: visibili i quattro tipi di media; distinzione fra impostazioni
+  account e progetto, con limite mensile non modificabile nel progetto.
+- Applicazioni: trovato crash reale (FFmpeg non forniva grants, AppCard leggeva
+  outsideProject senza controlli). Corretto registro backend per restituire
+  i permessi effettivi anche se FFmpeg non è disponibile; UI non permette
+  di modificare permessi assenti. Aggiunte prove HTTP con FFmpeg disponibile
+  e non, aggiornamento grant e test di rendering senza grant e con grant.
+- Aggiunta voce Creative Studio nel menu del progetto in sidebar, solo owner,
+  oltre a quella già presente nella home. Nessuna modifica all'accesso LAN.
+- CI M7: vecchi shard backend a-f, g-l e m-r riusciti. Tre controlli residui:
+  matrice account non censiva due nuovi GET owner-only (test HTTP esistenti
+  coprono esplicitamente il 403); test contratto visibilità confondeva il
+  controllo draft con la successiva pubblicazione della chat; 15 file con
+  formattazione non canonica. Corrette le prime due cause e formattati i file
+  con ruff upstream 0.6.9 e gli script di stile del repository (wheel fork
+  pinned non scaricabile nel container). AST invariati nei 15 file. Il
+  fixed-point esatto va verificato da GitHub Actions.
+- Test mirati 4 backend/repo e 4 frontend passati. Da riprovare con backend
+  aggiornato: tab Applicazioni, voce sidebar, collegamento desktop effettivo.
+  Nel nuovo progetto non è stata avviata la fase build o render, come chiesto
+  nel prompt di collaudo; la consegna reale verificata è quella di M6.

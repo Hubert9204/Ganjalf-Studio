@@ -34,9 +34,12 @@ def test_llama_release_checks_are_on_by_default(monkeypatch):
     assert calls == ["unslothai/llama.cpp"]
     monkeypatch.setenv("GANJALF_LLAMA_UPDATE_CHECK", "0")
     assert flow.latest_published_release("unslothai/llama.cpp", **kwargs) is None
-    assert flow.latest_release_assets(
-        "unslothai/llama.cpp", force_refresh = True, memo = {}, fetch = lambda r: {"a": 1}
-    ) is None
+    assert (
+        flow.latest_release_assets(
+            "unslothai/llama.cpp", force_refresh = True, memo = {}, fetch = lambda r: {"a": 1}
+        )
+        is None
+    )
     monkeypatch.setenv("GANJALF_LLAMA_UPDATE_CHECK", "1")
     assert flow.latest_published_release("unslothai/whisper.cpp", **kwargs) == "b1"
 

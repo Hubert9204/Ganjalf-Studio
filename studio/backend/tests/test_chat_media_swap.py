@@ -477,9 +477,10 @@ def test_tool_uses_swap_only_when_enabled(monkeypatch, tmp_path):
     result = tool.run_generate_image({"prompt": "a cat"}, workdir = str(tmp_path))
     assert "explicit user approval" in result
     assert calls == []
-    assert tool.run_generate_image(
-        {"prompt": "a cat"}, workdir = str(tmp_path), swap_approved = True
-    ) == "swapped"
+    assert (
+        tool.run_generate_image({"prompt": "a cat"}, workdir = str(tmp_path), swap_approved = True)
+        == "swapped"
+    )
     assert len(calls) == 1 and callable(calls[0]["render"]) and callable(calls[0]["stop_render"])
 
 
@@ -873,15 +874,26 @@ def test_beside_load_kept_only_after_a_finished_render(stopped):
     assert result == (swap.ERR_STOPPED if stopped else result) and chat.resident
 
 
-@pytest.mark.parametrize("mode, bypass, confirm", [
-    ("auto", False, True), ("off", False, True), ("full", True, False),
-])
-def test_eviction_requires_consent_independent_of_permission_mode(monkeypatch, mode, bypass, confirm):
+@pytest.mark.parametrize(
+    "mode, bypass, confirm",
+    [
+        ("auto", False, True),
+        ("off", False, True),
+        ("full", True, False),
+    ],
+)
+def test_eviction_requires_consent_independent_of_permission_mode(
+    monkeypatch, mode, bypass, confirm
+):
     from state.tool_policy import needs_tool_confirmation, tool_call_may_prompt
 
     monkeypatch.setattr(swap, "swap_enabled", lambda: True)
-    options = dict(permission_mode = mode, bypass_permissions = bypass,
-                   confirm_tool_calls = confirm, name = "generate_image")
+    options = dict(
+        permission_mode = mode,
+        bypass_permissions = bypass,
+        confirm_tool_calls = confirm,
+        name = "generate_image",
+    )
     assert tool_call_may_prompt(**options)
     assert needs_tool_confirmation(**options, arguments = {"prompt": "cat"})
     monkeypatch.setattr(swap, "swap_enabled", lambda: False)

@@ -19,7 +19,12 @@ def new_action_id() -> str:
     return secrets.token_urlsafe(16)
 
 
-def begin_browser_action(action_id: str, session_id: Optional[str], account_id: str, timeout: Optional[float] = None) -> dict:
+def begin_browser_action(
+    action_id: str,
+    session_id: Optional[str],
+    account_id: str,
+    timeout: Optional[float] = None,
+) -> dict:
     slot = {
         "event": threading.Event(),
         "result": None,
@@ -33,8 +38,9 @@ def begin_browser_action(action_id: str, session_id: Optional[str], account_id: 
     return slot
 
 
-
-def claim_browser_action(action_id: str, session_id: Optional[str], account_id: str) -> Optional[float]:
+def claim_browser_action(
+    action_id: str, session_id: Optional[str], account_id: str
+) -> Optional[float]:
     """Claim a pending action once, before touching the browser.
 
     A durable event can be replayed after F5 or on a second device. A completed,
@@ -53,6 +59,7 @@ def claim_browser_action(action_id: str, session_id: Optional[str], account_id: 
             return None
         slot["claimed"] = True
         return remaining
+
 
 def discard_browser_action(action_id: str, slot: dict) -> None:
     """Drop a slot that will never be waited on (the stream closed before the tab was asked)."""

@@ -961,6 +961,7 @@ def test_a_different_image_is_a_different_stored_request():
 
 def test_an_image_on_the_latest_turn_is_durable_without_persisting_the_blob():
     from core.inference.chat_generation_runs import detach_embedded_images, _attach_embedded_images
+
     messages = [
         {"role": "user", "content": "hello"},
         {"role": "assistant", "content": "hi"},

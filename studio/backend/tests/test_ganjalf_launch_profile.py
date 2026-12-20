@@ -102,7 +102,9 @@ def test_an_explicit_pin_and_rollback_install_only_once(checkout, tmp_path):
         runs = _launch(checkout, tmp_path, GANJALF_LLAMA_RELEASE_TAG = tag)
         assert len(runs) == index
         assert runs[-1]["UNSLOTH_LLAMA_RELEASE_TAG"] == tag
-        assert (tmp_path / "studio-home" / ".ganjalf-installed").read_text().strip() == f"unknown llama={tag}"
+        assert (
+            tmp_path / "studio-home" / ".ganjalf-installed"
+        ).read_text().strip() == f"unknown llama={tag}"
         assert len(_launch(checkout, tmp_path, GANJALF_LLAMA_RELEASE_TAG = tag)) == index
     runs = _launch(checkout, tmp_path, UNSLOTH_LLAMA_KEEP_PREBUILT = "1")
     assert len(runs) == 3 and runs[-1]["UNSLOTH_LLAMA_KEEP_PREBUILT"] == "1"

@@ -86,7 +86,8 @@ def _run_parallel_refresh(tmp_path, monkeypatch):
         )
         binding = (
             {"bound_issuer": issuer, "bound_client_id": "client"}
-            if "bound_issuer" in OAuthToken.model_fields else {}
+            if "bound_issuer" in OAuthToken.model_fields
+            else {}
         )
         await adapter.set_tokens(
             OAuthToken(access_token = "stale", refresh_token = "r0", expires_in = 1, **binding)

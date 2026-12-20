@@ -1138,7 +1138,12 @@ def test_the_history_adapters_publish_stands_down_with_the_autosaves():
         "runtime, which is the one thing the shared provider must never do"
     )
 
-    assert "await awaitStoredChatThreadWrites(remoteId);" in append
-    assert append.index("await awaitStoredChatThreadWrites(remoteId);") < append.index(
-        "!backgroundedRef?.current"
-    ), "persisting a background run's message must not sit behind the visibility guard"
+    # Draft capture also reads the visibility ref, before the write, but only to
+    # associate a visible user's draft with this message. Trace the publish gate
+    # specifically, not the first read of the ref.
+    publish = append.index("store.setActiveThreadId(remoteId);")
+    gate = append.rindex("!backgroundedRef?.current &&", 0, publish)
+    assert (
+        append.index("await awaitStoredChatThreadWrites(remoteId);") < gate < publish
+    ), "persisting a background run's message must not sit behind the publication guard"
+    assert "!switchInFlight" in append[gate:publish]
