@@ -212,9 +212,14 @@ class FilmCraftDesktop:
             )
             if not isinstance(created, dict) or created.get("clip") is None:
                 raise CapabilityError("FilmCraft did not identify the new title")
-            self.command("graphics.set", {
-                "clip": created["clip"], "layer": created.get("layer", 0), "props": title_appearance(height),
-            })
+            self.command(
+                "graphics.set",
+                {
+                    "clip": created["clip"],
+                    "layer": created.get("layer", 0),
+                    "props": title_appearance(height),
+                },
+            )
         return warnings
 
     def _save(self, project: str, read_sha: Optional[str]) -> None:

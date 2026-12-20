@@ -244,8 +244,15 @@ class Specialists:
             getattr(self, task["id"].replace("-", "_"))(task)
         if any(t["id"] == "by-eye" for t in tasks):
             report = json.loads((self.root / "qc" / "report.json").read_text())
-            verdict = [{"id": i, "status": "passed", "reason": "test stand-in"} for i, _ in enumerate(report["rules_to_check_by_eye"], 1)]
-            return "Plan test: 1/1 tasks completed.\nVISUAL_QC: " + json.dumps(verdict) + "\nRESULT: done"
+            verdict = [
+                {"id": i, "status": "passed", "reason": "test stand-in"}
+                for i, _ in enumerate(report["rules_to_check_by_eye"], 1)
+            ]
+            return (
+                "Plan test: 1/1 tasks completed.\nVISUAL_QC: "
+                + json.dumps(verdict)
+                + "\nRESULT: done"
+            )
         return "Plan done."
 
     def _scenes(self) -> list:
@@ -490,10 +497,14 @@ def test_a_stopped_plan_is_resumed_not_started_again(project, monkeypatch):
     first_id = seen[0][1]
     assert first_id.startswith("cs-") and "tasks" in seen[0][0]
     monkeypatch.setattr(
-        agent_work_db, "get_run", lambda rid: {
+        agent_work_db,
+        "get_run",
+        lambda rid: {
             "status": "interrupted",
             "tasks": [{"key": "pictures", "agent": specialists.GRAPHICS, "content": "t"}],
-        } if rid == first_id else None
+        }
+        if rid == first_id
+        else None,
     )
     run.plan(
         "build",
@@ -771,7 +782,9 @@ def test_quality_reloads_current_scene_settings_before_measuring(storyboard_proj
     assert calls == [("timeline", 2.04), ("load", None), ("export", "renders/draft.mp4")]
 
 
-def test_delivery_requires_a_review_certificate_before_creating_a_final_file(storyboard_project, monkeypatch):
+def test_delivery_requires_a_review_certificate_before_creating_a_final_file(
+    storyboard_project, monkeypatch
+):
     root = storyboard_project
     code = _brief_and_storyboard(root)
     director.approve(str(root), code, by = "user (chat)", user_text = f"approvo {code}")
@@ -813,20 +826,23 @@ def test_app_approval_is_bound_to_the_displayed_request(storyboard_project):
         director.approve(project, "", by = "user (app)", via_app = True, request_token = current)
 
 
-def _visual_verdict(status="passed"):
+def _visual_verdict(status = "passed"):
     return "Plan test: 1/1 tasks completed.\nVISUAL_QC: " + json.dumps(
         [{"id": 1, "status": status, "reason": "observed the end frame"}]
     )
 
 
-@pytest.mark.parametrize("reply,expected", [
-    (_visual_verdict(), "passed"),
-    (_visual_verdict("failed"), "failed"),
-    (_visual_verdict("unverified"), "incomplete"),
-    ("Plan test: 0/1 tasks completed.\n" + _visual_verdict(), "incomplete"),
-    ("Plan test: 1/1 tasks completed.\nRESULT: done", "incomplete"),
-    ("Plan test: 1/1 tasks completed.\nVISUAL_QC: [{\"id\": 2}]", "incomplete"),
-])
+@pytest.mark.parametrize(
+    "reply,expected",
+    [
+        (_visual_verdict(), "passed"),
+        (_visual_verdict("failed"), "failed"),
+        (_visual_verdict("unverified"), "incomplete"),
+        ("Plan test: 0/1 tasks completed.\n" + _visual_verdict(), "incomplete"),
+        ("Plan test: 1/1 tasks completed.\nRESULT: done", "incomplete"),
+        ('Plan test: 1/1 tasks completed.\nVISUAL_QC: [{"id": 2}]', "incomplete"),
+    ],
+)
 def test_visual_review_requires_a_specific_complete_verdict(reply, expected):
     assert qc.visual_result(reply, ["Readable title"])["status"] == expected
 
@@ -837,7 +853,7 @@ def test_contact_sheets_contain_frames_from_the_export(project):
     frames = []
     for i, name in enumerate(("start", "cut1-after", "end")):
         path = f"qc/frames/{name}.png"
-        (project / path).parent.mkdir(parents=True, exist_ok=True)
+        (project / path).parent.mkdir(parents = True, exist_ok = True)
         Image.new("RGB", (512, 288), (200, 20 * i, 50)).save(project / path)
         frames.append({"name": name, "seconds": i, "path": path})
     assert qc.review_sheets(str(project), frames) == ["qc/frames/review-1.jpg"]
@@ -851,25 +867,31 @@ def test_contact_sheets_contain_frames_from_the_export(project):
 def test_visual_gate_and_delivery_of_exact_reviewed_bytes(storyboard_project, monkeypatch, status):
     root = storyboard_project
     code = _brief_and_storyboard(root)
-    director.approve(str(root), code, by="user (chat)", user_text=f"approvo {code}")
-    runner = director.Run(str(root), session_id=None)
+    director.approve(str(root), code, by = "user (chat)", user_text = f"approvo {code}")
+    runner = director.Run(str(root), session_id = None)
     monkeypatch.setattr(runner, "_assemble", lambda *a: None)
     export_calls = []
+
     def export(path):
         export_calls.append(path)
         (root / path).write_bytes(b"the measured and reviewed film")
 
     def measured(*a, **k):
-        return {"passed": True, "defects": 0, "warnings": 0, "findings": [],
-                "facts": {"review_sheets": ["qc/frames/review-1.jpg"]},
-                "rules_to_check_by_eye": ["Readable title"]}
+        return {
+            "passed": True,
+            "defects": 0,
+            "warnings": 0,
+            "findings": [],
+            "facts": {"review_sheets": ["qc/frames/review-1.jpg"]},
+            "rules_to_check_by_eye": ["Readable title"],
+        }
 
     monkeypatch.setattr(runner, "_export", export)
     monkeypatch.setattr(qc, "check", measured)
     monkeypatch.setattr(runner, "plan", lambda *a, **k: _visual_verdict(status))
     monkeypatch.setattr(qc, "_write_report", lambda *a: None)
     if status != "passed":
-        with pytest.raises(director.PipelineError, match="visual review"):
+        with pytest.raises(director.PipelineError, match = "visual review"):
             runner.quality()
         assert not state.phase(runner.doc(), "qc").get("verified_draft")
         assert (root / "renders/draft.mp4").exists()
@@ -878,9 +900,12 @@ def test_visual_gate_and_delivery_of_exact_reviewed_bytes(storyboard_project, mo
     assert state.phase(runner.doc(), "qc")["verified_draft"]["visual_review"]["status"] == "passed"
     runner.delivery()
     assert export_calls == ["renders/draft.mp4"]
-    assert next((root / "deliver").glob("*.mp4")).read_bytes() == (root / "renders/draft.mp4").read_bytes()
+    assert (
+        next((root / "deliver").glob("*.mp4")).read_bytes()
+        == (root / "renders/draft.mp4").read_bytes()
+    )
     (root / "renders/draft.mp4").write_bytes(b"changed")
-    with pytest.raises(director.PipelineError, match="draft changed"):
+    with pytest.raises(director.PipelineError, match = "draft changed"):
         runner.delivery()
 
 
@@ -888,11 +913,15 @@ def test_voice_must_fit_the_scene_and_changing_text_invalidates_take(storyboard_
     root = storyboard_project
     _brief_and_storyboard(root)
     too_long = _add_asset(root, "assets/generated/audio/long.wav", "audio", _wav(3.4))
-    with pytest.raises(specialists.SceneError, match="must fit"):
-        specialists.change_scene(str(root), {"scene": "s1", "voice_asset": too_long}, by=specialists.VOICE)
+    with pytest.raises(specialists.SceneError, match = "must fit"):
+        specialists.change_scene(
+            str(root), {"scene": "s1", "voice_asset": too_long}, by = specialists.VOICE
+        )
     fits = _add_asset(root, "assets/generated/audio/short.wav", "audio", _wav(2.5))
-    specialists.change_scene(str(root), {"scene": "s1", "voice_asset": fits}, by=specialists.VOICE)
-    changed = specialists.change_scene(str(root), {"scene": "s1", "voice_text": "New words"}, by=specialists.VOICE)
+    specialists.change_scene(str(root), {"scene": "s1", "voice_asset": fits}, by = specialists.VOICE)
+    changed = specialists.change_scene(
+        str(root), {"scene": "s1", "voice_text": "New words"}, by = specialists.VOICE
+    )
     assert changed["voice_asset"] is None
 
 
@@ -906,9 +935,17 @@ def test_subagent_view_image_promotes_actual_pixels(project):
     result, pixels = split_images(view_image(path, str(project)))
     assert pixels
     messages = [
-        {"role": "assistant", "content": "", "tool_calls": [
-            {"id": "test", "type": "function", "function": {"name": "view_image", "arguments": json.dumps({"path": path})}}
-        ]},
+        {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+                {
+                    "id": "test",
+                    "type": "function",
+                    "function": {"name": "view_image", "arguments": json.dumps({"path": path})},
+                }
+            ],
+        },
         {"role": "tool", "tool_call_id": "test", "content": result, "_agent_image": (path, pixels)},
     ]
     wire, seen = _wire_messages(messages, True)
@@ -928,25 +965,42 @@ def test_visual_specialist_sends_pixels_to_the_model_or_refuses(project, monkeyp
     path = "qc/review.png"
     (project / path).write_bytes(_png())
     monkeypatch.setattr(tools, "_get_workdir", lambda *a: str(project))
-    monkeypatch.setattr(inference, "get_llama_cpp_backend", lambda: SimpleNamespace(
-        is_loaded=True, is_vision=vision, base_url="http://localhost:12345",
-        _auth_headers={}, context_length=32768, model_identifier="mock",
-    ))
+    monkeypatch.setattr(
+        inference,
+        "get_llama_cpp_backend",
+        lambda: SimpleNamespace(
+            is_loaded = True,
+            is_vision = vision,
+            base_url = "http://localhost:12345",
+            _auth_headers = {},
+            context_length = 32768,
+            model_identifier = "mock",
+        ),
+    )
     calls = []
 
     def post(url, headers, payload, **kw):
         calls.append(payload)
         if len(calls) == 1:
             assert "view_image" in [t["function"]["name"] for t in payload["tools"]]
-            return {"content": "", "tool_calls": [{"id": "image", "type": "function",
-                "function": {"name": "view_image", "arguments": json.dumps({"path": path})}}]}
+            return {
+                "content": "",
+                "tool_calls": [
+                    {
+                        "id": "image",
+                        "type": "function",
+                        "function": {"name": "view_image", "arguments": json.dumps({"path": path})},
+                    }
+                ],
+            }
         assert count_image_parts(payload["messages"], "image_url") == 1
         return {"content": "RESULT: done", "tool_calls": []}
 
     monkeypatch.setattr(agents, "_post", post)
     record = agents.AgentRecord()
-    reply = agents.run_agent({"agent": specialists.QC, "task": f"Look at {path}"},
-                             session_id=None, record=record)
+    reply = agents.run_agent(
+        {"agent": specialists.QC, "task": f"Look at {path}"}, session_id = None, record = record
+    )
     if vision:
         assert len(calls) == 2 and record.viewed_images == {path}
         assert "RESULT: done" in reply
@@ -956,42 +1010,127 @@ def test_visual_specialist_sends_pixels_to_the_model_or_refuses(project, monkeyp
         assert "needs an active vision model" in reply
 
 
+def test_visual_specialist_reserves_a_tool_free_verdict(project, monkeypatch):
+    from types import SimpleNamespace
+    from core.inference import tools
+    from core.inference.mcp_images import count_image_parts
+    from core.plugins import agents
+    import routes.inference as inference
+
+    paths = ["qc/frames/review-1.jpg", "qc/frames/review-2.jpg", "qc/frames/start.png"]
+    for path in paths:
+        target = project / path
+        target.parent.mkdir(parents = True, exist_ok = True)
+        target.write_bytes(_png())
+    monkeypatch.setattr(tools, "_get_workdir", lambda *a: str(project))
+    monkeypatch.setattr(
+        inference,
+        "get_llama_cpp_backend",
+        lambda: SimpleNamespace(
+            is_loaded = True,
+            is_vision = True,
+            base_url = "http://localhost:12345",
+            _auth_headers = {},
+            context_length = 32768,
+            model_identifier = "mock",
+        ),
+    )
+    calls = []
+
+    def post(url, headers, payload, **kw):
+        calls.append(payload)
+        if len(calls) <= 2:
+            assert [t["function"]["name"] for t in payload["tools"]] == ["view_image"]
+            chosen = paths[:2] if len(calls) == 1 else paths[2:]
+            return {
+                "content": "",
+                "tool_calls": [
+                    {
+                        "id": f"image-{path}",
+                        "type": "function",
+                        "function": {"name": "view_image", "arguments": json.dumps({"path": path})},
+                    }
+                    for path in chosen
+                ],
+            }
+        assert len(calls) == 3 and "tools" not in payload and "tool_choice" not in payload
+        assert count_image_parts(payload["messages"], "image_url") == 3
+        assert "VISUAL_QC" in payload["messages"][-1]["content"]
+        return {"content": "VISUAL_QC: []\nRESULT: done", "tool_calls": []}
+
+    monkeypatch.setattr(agents, "_post", post)
+    record = agents.AgentRecord()
+    result = agents.run_agent(
+        {"agent": specialists.QC, "task": "Inspect " + ", ".join(paths[:2])},
+        session_id = None,
+        record = record,
+    )
+    assert len(calls) == 3 and record.viewed_images == set(paths) and record.status == "completed"
+    assert "VISUAL_QC" in result
+
+
 @pytest.mark.parametrize("old_plan", ["different-defect", "fallback-agent", "legacy", "fresh"])
-def test_director_never_resumes_an_obsolete_specialist_plan(storyboard_project, monkeypatch, old_plan):
+def test_director_never_resumes_an_obsolete_specialist_plan(
+    storyboard_project, monkeypatch, old_plan
+):
     from storage import agent_work_db
 
     root = storyboard_project
     seen = []
-    runner = director.Run(str(root), session_id=None,
-        plan_runner=lambda arguments, **kw: seen.append((arguments, kw.get("plan_id"))) or "ok")
+    runner = director.Run(
+        str(root),
+        session_id = None,
+        plan_runner = lambda arguments, **kw: seen.append((arguments, kw.get("plan_id"))) or "ok",
+    )
     task = {"id": "fix-voice", "agent": specialists.VOICE, "task": "Shorten scene s1"}
     first = (
         {"id": "fix-editor", "agent": specialists.EDITOR, "task": "Adjust loudness"}
-        if old_plan == "different-defect" else task
+        if old_plan == "different-defect"
+        else task
     )
     runner.plan("qc", "fix1", "Repair draft", [first])
     first_id = seen[-1][1]
     if old_plan == "legacy":
         state.update(str(root), lambda doc: state.phase(doc, "qc").pop("plan_signatures"))
-    monkeypatch.setattr(agent_work_db, "get_run", lambda rid: {
-        "status": "cancelled",
-        "tasks": [{"key": first["id"], "agent": "general-purpose" if old_plan == "fallback-agent" else first["agent"],
-                   "content": first["task"]}],
-    })
-    runner.plan("qc", "fix1", "Repair draft", [task], fresh=old_plan == "fresh")
+    monkeypatch.setattr(
+        agent_work_db,
+        "get_run",
+        lambda rid: {
+            "status": "cancelled",
+            "tasks": [
+                {
+                    "key": first["id"],
+                    "agent": "general-purpose" if old_plan == "fallback-agent" else first["agent"],
+                    "content": first["task"],
+                }
+            ],
+        },
+    )
+    runner.plan("qc", "fix1", "Repair draft", [task], fresh = old_plan == "fresh")
     assert seen[-1][1] != first_id
     assert seen[-1][0] == {"goal": "Repair draft", "tasks": [task]}
 
 
-def test_qc_uses_a_fresh_plan_for_each_new_report_and_stops_without_a_fix(storyboard_project, monkeypatch):
+def test_qc_uses_a_fresh_plan_for_each_new_report_and_stops_without_a_fix(
+    storyboard_project, monkeypatch
+):
     root = storyboard_project
     _brief_and_storyboard(root)
-    runner = director.Run(str(root), session_id=None)
+    runner = director.Run(str(root), session_id = None)
     calls = []
     monkeypatch.setattr(runner, "plan", lambda *a, **k: calls.append((a, k)) or "unchanged")
-    report = {"findings": [{"severity": "defect", "owner": specialists.VOICE,
-                             "check": "voice_duration", "message": "Voice too long", "clip": 0}]}
-    with pytest.raises(director.PipelineError, match="did not change any scene"):
+    report = {
+        "findings": [
+            {
+                "severity": "defect",
+                "owner": specialists.VOICE,
+                "check": "voice_duration",
+                "message": "Voice too long",
+                "clip": 0,
+            }
+        ]
+    }
+    with pytest.raises(director.PipelineError, match = "did not change any scene"):
         runner._fix("qc", 1, report)
     assert calls[0][1]["fresh"] is True
     assert calls[0][0][3][0]["agent"] == specialists.VOICE
@@ -1000,12 +1139,61 @@ def test_qc_uses_a_fresh_plan_for_each_new_report_and_stops_without_a_fix(storyb
 def test_status_requires_new_qc_for_an_old_unverified_delivery(storyboard_project):
     root = storyboard_project
     code = _brief_and_storyboard(root)
-    director.approve(str(root), code, by="user (chat)", user_text=f"approvo {code}")
+    director.approve(str(root), code, by = "user (chat)", user_text = f"approvo {code}")
+
     def prior(doc):
         for name in ("build", "sound", "qc"):
             state.phase(doc, name)["status"] = "done"
         state.phase(doc, "delivery")["status"] = "failed"
+
     state.update(str(root), prior)
     result = director.status(str(root))
     assert result["next"].endswith("next phase qc")
     assert next(p for p in result["phases"] if p["phase"] == "qc")["status"] == "pending"
+
+
+@pytest.mark.parametrize(
+    "brief_voice, prior_voice, expected",
+    [
+        (None, "saved:Original narrator", "Use voice 'saved:Original narrator'"),
+        ("approved-speaker", "saved:Original narrator", "Use voice 'approved-speaker'"),
+        (None, None, "Do not pick a different saved voice"),
+    ],
+)
+def test_qc_voice_repair_preserves_the_existing_speaker(
+    storyboard_project, monkeypatch, brief_voice, prior_voice, expected
+):
+    root = storyboard_project
+    _brief_and_storyboard(root)
+    take = _add_asset(
+        root,
+        "assets/generated/voice/old.wav",
+        "audio",
+        _wav(3.4),
+        generation = {"params": {"voice": prior_voice, "language": "it"}},
+    )
+
+    def previous(doc):
+        doc["scenes"][0]["voice_asset"] = take
+        if brief_voice:
+            doc["brief"]["voice"] = brief_voice
+
+    state.update(str(root), previous)
+    runner = director.Run(str(root), session_id = None)
+    calls = []
+    monkeypatch.setattr(runner, "plan", lambda *a, **k: calls.append(a[3][0]["task"]))
+    report = {
+        "findings": [
+            {
+                "severity": "defect",
+                "owner": specialists.VOICE,
+                "check": "voice_duration",
+                "message": "Voice too long",
+                "clip": 0,
+            }
+        ]
+    }
+    with pytest.raises(director.PipelineError, match = "did not change any scene"):
+        runner._fix("qc", 1, report)
+    assert expected in calls[0]
+    assert "language 'it'" in calls[0]

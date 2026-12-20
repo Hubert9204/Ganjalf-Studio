@@ -779,7 +779,7 @@ def test_a_free_task_that_waits_for_another_writing_its_files_says_why_once():
 @pytest.mark.parametrize("seen,completed", [(False, False), (True, True)])
 def test_visual_specialist_needs_evidence_and_never_falls_back(seen, completed):
     sheet = "qc/frames/review-1.jpg"
-    node = supervisor.Node("review", "creative-qc", f"Inspect {sheet}", read_only=True)
+    node = supervisor.Node("review", "creative-qc", f"Inspect {sheet}", read_only = True)
     calls = []
 
     def fake(arguments, *, record, **kwargs):

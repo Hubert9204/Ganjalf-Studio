@@ -133,7 +133,9 @@ def _frame(film: str, seconds: float, out: str, run) -> bool:
     return not said.startswith("Exit code")
 
 
-TITLE_LEGIBILITY = "All titles are legible, with adequate contrast against their actual backgrounds."
+TITLE_LEGIBILITY = (
+    "All titles are legible, with adequate contrast against their actual backgrounds."
+)
 
 
 def review_sheets(workdir: str, frames: list[dict]) -> list[str]:
@@ -145,29 +147,84 @@ def review_sheets(workdir: str, frames: list[dict]) -> list[str]:
     selected = [f for f in frames if f["name"] in ("start", "end") or f["name"].endswith("-after")]
     paths = []
     for offset in range(0, len(selected), 6):
-        group = selected[offset:offset + 6]
+        group = selected[offset : offset + 6]
         sheet = Image.new("RGB", (1024, ((len(group) + 1) // 2) * 312), "#202020")
         draw = ImageDraw.Draw(sheet)
         for index, frame in enumerate(group):
             x, y = (index % 2) * 512, (index // 2) * 312
-            source = app_paths.resolve(workdir, frame["path"], write=False, app="ffmpeg", must_exist=True)
+            source = app_paths.resolve(
+                workdir, frame["path"], write = False, app = "ffmpeg", must_exist = True
+            )
             if app_paths.project_relative(workdir, source) != frame["path"]:
                 raise QcError("review frame is not inside the project")
             with Image.open(source) as opened:
                 image = opened.convert("RGB")
                 image.thumbnail((512, 288))
                 sheet.paste(image, (x + (512 - image.width) // 2, y + (288 - image.height) // 2))
-            draw.text((x + 8, y + 290), f"{frame['name']}  {frame['seconds']:g}s", fill="white")
+            draw.text((x + 8, y + 290), f"{frame['name']}  {frame['seconds']:g}s", fill = "white")
         rel = f"qc/frames/review-{offset // 6 + 1}.jpg"
-        sheet.save(app_paths.resolve(workdir, rel, write=True, app="ffmpeg"), quality=88)
+        sheet.save(app_paths.resolve(workdir, rel, write = True, app = "ffmpeg"), quality = 88)
         paths.append(rel)
     return paths
+
+
+def review_context(doc: dict, report: dict) -> str:
+    """Give the reviewer the evidence map without requiring multiple manifest/report reads.
+
+    The settings are provenance, not proof of what can be seen or heard in the result.
+    """
+    from . import state
+
+    facts = report.get("facts") or {}
+    frames = {f["name"]: f["path"] for f in facts.get("frames") or []}
+    scenes = []
+    for index, scene in enumerate(doc.get("scenes") or []):
+        asset = state.asset_by_id(doc, scene.get("asset") or "") or {}
+        voice = state.asset_by_id(doc, scene.get("voice_asset") or "") or {}
+        generation = voice.get("generation") or {}
+        params = generation.get("params") or {}
+        name = "start" if index == 0 else f"cut{index}-after"
+        scenes.append(
+            {
+                "id": scene.get("id"),
+                "title": scene.get("title"),
+                "seconds": scene.get("duration_seconds"),
+                "frame": frames.get(name),
+                "source": asset.get("path"),
+                "origin": asset.get("origin"),
+                "picture_prompt": scene.get("prompt"),
+                "title_text": scene.get("title_text"),
+                "voice_text": scene.get("voice_text"),
+                "voice_model": generation.get("model"),
+                "voice_route": generation.get("route"),
+                "voice_language": params.get("language"),
+                "volume": scene.get("volume"),
+                "voice_volume": scene.get("voice_volume"),
+            }
+        )
+    data = {
+        "approved_brief_notes": (doc.get("brief") or {}).get("notes"),
+        "scenes": scenes,
+        "music_settings": (doc.get("timeline") or {}).get("music"),
+        "film_seconds": facts.get("film_seconds"),
+        "loudness_lufs": facts.get("loudness_lufs"),
+    }
+    return (
+        "Production context (settings and measured facts, not sensory evidence):\n"
+        + json.dumps(data, ensure_ascii = False)
+        + "\nInspect the actual pixels for visual claims; still frames cannot establish audio quality, motion, "
+        "or facts not established by this context. Mark any such unsupported rule unverified."
+    )
 
 
 def visual_result(plan: str, rules: list[str]) -> dict:
     """A completed review is not the same as a passed review. Require an explicit verdict per rule."""
     if not re.match(r"^Plan [^\n]+: 1/1 tasks completed\.", plan):
-        return {"status": "incomplete", "reason": "visual review plan did not complete", "checks": []}
+        return {
+            "status": "incomplete",
+            "reason": "visual review plan did not complete",
+            "checks": [],
+        }
     lines = re.findall(r"^VISUAL_QC:\s*(\[.*\])\s*$", plan, re.M)
     if len(lines) != 1:
         return {"status": "incomplete", "reason": "missing structured visual verdict", "checks": []}
@@ -180,19 +237,32 @@ def visual_result(plan: str, rules: list[str]) -> dict:
         if {c.get("id") for c in checks} != set(range(1, len(rules) + 1)):
             raise ValueError()
         if any(
-            type(c.get("id")) is not int or c.get("status") not in ("passed", "failed", "unverified")
-            or not isinstance(c.get("reason"), str) or not c["reason"].strip()
+            type(c.get("id")) is not int
+            or c.get("status") not in ("passed", "failed", "unverified")
+            or not isinstance(c.get("reason"), str)
+            or not c["reason"].strip()
             for c in checks
         ):
             raise ValueError()
     except (ValueError, TypeError):
-        return {"status": "incomplete", "reason": "invalid or incomplete visual verdict", "checks": []}
+        return {
+            "status": "incomplete",
+            "reason": "invalid or incomplete visual verdict",
+            "checks": [],
+        }
     checks = [
-        {"id": c["id"], "rule": rules[c["id"] - 1], "status": c["status"], "reason": c["reason"][:1000]}
+        {
+            "id": c["id"],
+            "rule": rules[c["id"] - 1],
+            "status": c["status"],
+            "reason": c["reason"][:1000],
+        }
         for c in checks
     ]
-    status = "failed" if any(c["status"] == "failed" for c in checks) else (
-        "incomplete" if any(c["status"] == "unverified" for c in checks) else "passed"
+    status = (
+        "failed"
+        if any(c["status"] == "failed" for c in checks)
+        else ("incomplete" if any(c["status"] == "unverified" for c in checks) else "passed")
     )
     return {"status": status, "checks": checks}
 
@@ -303,7 +373,7 @@ def check(
             )
 
     # Cuts: a frame either side of every cut, and the first and last.
-    frames_dir = paths.resolve(workdir, "qc/frames", write=True, app="ffmpeg")
+    frames_dir = paths.resolve(workdir, "qc/frames", write = True, app = "ffmpeg")
     if paths.project_relative(workdir, frames_dir) != "qc/frames":
         raise QcError("the review frames directory is not the project's qc/frames")
     os.makedirs(frames_dir, exist_ok = True)
@@ -348,7 +418,9 @@ def check(
         by_eye.append(TITLE_LEGIBILITY)
     if by_eye:
         try:
-            facts["review_sheets"] = review_sheets(workdir, frames) if len(frames) == len(points) else []
+            facts["review_sheets"] = (
+                review_sheets(workdir, frames) if len(frames) == len(points) else []
+            )
         except (OSError, ValueError, QcError):
             facts["review_sheets"] = []
 
@@ -452,11 +524,14 @@ def check(
         wanted = scene.get("duration_seconds")
         if length is None or (wanted and length > wanted + 0.05):
             message = (
-                f"scene {scene['id']} voice duration could not be verified" if length is None else
-                f"scene {scene['id']} voice lasts {length:.2f} s for a {wanted:g} s scene: "
+                f"scene {scene['id']} voice duration could not be verified"
+                if length is None
+                else f"scene {scene['id']} voice lasts {length:.2f} s for a {wanted:g} s scene: "
                 "shorten the line and regenerate the whole voice, do not truncate it"
             )
-            findings.append(_defect("voice_duration", VOICE, message, clip=index, scene=scene["id"]))
+            findings.append(
+                _defect("voice_duration", VOICE, message, clip = index, scene = scene["id"])
+            )
 
     defects = [f for f in findings if f["severity"] == "defect"]
     report = {
@@ -562,9 +637,11 @@ def tool(arguments: Any, workdir: str) -> str:
         if isinstance(exc, (CapabilityError, ProjectError)):
             return f"Error: the check could not run: {exc}"
         raise
-    head = ("Technical quality check passed" if report["passed"] else "Technical quality check NOT passed") + (
-        f": {report['defects']} defect(s), {report['warnings']} warning(s). Report: qc/report.md"
-    )
+    head = (
+        "Technical quality check passed"
+        if report["passed"]
+        else "Technical quality check NOT passed"
+    ) + (f": {report['defects']} defect(s), {report['warnings']} warning(s). Report: qc/report.md")
     lines = [head] + [
         f"- {f['severity']} for {f['owner']}: {f['message']}" for f in report["findings"]
     ]

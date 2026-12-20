@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass, field
@@ -623,7 +624,12 @@ def _wire_messages(messages: list[dict], vision: bool) -> tuple[list[dict], set[
     Reuse the chat's provenance-aware image promotion, carrying at most the eight most recent
     single-image results. The returned paths are evidence only after the model answers.
     """
-    from core.inference.mcp_images import MAX_TOTAL_MODEL_IMAGES, SENTINEL, count_image_parts, promote_history
+    from core.inference.mcp_images import (
+        MAX_TOTAL_MODEL_IMAGES,
+        SENTINEL,
+        count_image_parts,
+        promote_history,
+    )
 
     candidates = [i for i, m in enumerate(messages) if m.get("_agent_image")]
     keep = set(candidates[-MAX_TOTAL_MODEL_IMAGES:]) if vision else set()
@@ -780,7 +786,10 @@ def _run_agent(
             server = (backend.base_url, backend._auth_headers)
             context_tokens = getattr(backend, "context_length", None)
             model_name = getattr(backend, "model_identifier", None)
-            vision = bool(getattr(backend, "is_vision", False) and not getattr(backend, "_disable_vision", False))
+            vision = bool(
+                getattr(backend, "is_vision", False)
+                and not getattr(backend, "_disable_vision", False)
+            )
         except Exception as exc:
             return f"Error: run_agent needs a GGUF model running in llama.cpp ({exc})."
     else:
@@ -817,13 +826,22 @@ def _run_agent(
     if not vision:
         tools = [t for t in tools if t["function"]["name"] != "view_image"]
     visual_qc = agent["id"] == "creative-qc"
+    if visual_qc:
+        # The director supplies the relevant settings and measurements. A reviewer
+        # should inspect the frames, not spend the visual budget exploring the project.
+        tools = [t for t in tools if t["function"]["name"] == "view_image"]
     if visual_qc and not any(t["function"]["name"] == "view_image" for t in tools):
-        record.status, record.detail = "invalid", "visual QC needs an active vision model with image input enabled"
+        record.status, record.detail = (
+            "invalid",
+            "visual QC needs an active vision model with image input enabled",
+        )
         return "Error: " + record.detail
     guidance = agent_toolset.page_hint(tools)
     from . import model_router, project_facts, project_outline
 
-    known = project_facts.for_agent(session_id, task, model_router.role_of(agent))
+    known = (
+        "" if visual_qc else project_facts.for_agent(session_id, task, model_router.role_of(agent))
+    )
     if agent["id"] == "explore":
         # It would spend its first rounds on finding this out.
         known = "\n\n".join(filter(None, (project_outline.outline(workdir), known)))
@@ -914,6 +932,12 @@ def _rounds(
     workdir = _get_workdir(session_id)
     started = time.monotonic()
     steps: list[str] = []
+    visual_qc = agent["id"] == "creative-qc"
+    required = (
+        set(re.findall(r"qc/frames/review-[0-9]+\.jpg", str(messages[1]["content"])))
+        if visual_qc
+        else set()
+    )
     for round_number in range(rounds):
         if cancel_event is not None and cancel_event.is_set():
             return CANCELLED
@@ -930,12 +954,26 @@ def _rounds(
             **sampling,
         }
         out_of_time = time.monotonic() - started > seconds
+        # Once the model has seen all sheets, allow at most one optional batch of
+        # larger frames, then reserve a bounded, tool-free turn for the verdict.
+        # When time is short, go straight to the report with the current evidence.
+        review_final = bool(
+            required
+            and required <= (record.viewed_images | viewed)
+            and (
+                required <= record.viewed_images
+                or seconds - (time.monotonic() - started) <= 70
+                or round_number >= rounds - 2
+            )
+        )
         circling = record.repeated_calls >= CIRCLING_CALLS and (
             round_number >= MAX_ROUNDS - 1 or record.repeated_in_a_row >= STUCK_CALLS
         )
-        if out_of_time or circling or round_number == rounds - 1:
+        if (out_of_time or circling or round_number == rounds - 1) and not (
+            review_final and not out_of_time
+        ):
             # The QC task must not consume another unbounded turn after its budget.
-            if agent["id"] == "creative-qc":
+            if visual_qc:
                 _ended(record, "limit", "visual QC reached its review budget", "")
                 return _report(agent, steps, "", "did not finish the visual review")
             # The last round (or the time limit): no more tools, the report now.
@@ -948,16 +986,38 @@ def _rounds(
             limit = f"{seconds // 60} minutes" if out_of_time else f"{round_number + 1} rounds"
             _ended(record, "limit", f"it reached the {limit} limit", content)
             return _report(agent, steps, content, None, limit = limit)
-        if tools:
+        if review_final:
+            payload["messages"] = [
+                *wire,
+                {
+                    "role": "user",
+                    "content": (
+                        "Write the requested VISUAL_QC JSON verdict for every rule now, with its evidence "
+                        "or limitation, followed by RESULT: done. No further tool calls."
+                    ),
+                },
+            ]
+            payload["chat_template_kwargs"] = {"enable_thinking": False}
+        elif tools:
             payload["tools"] = llama_grammar_tools(tools)
             payload["tool_choice"] = "auto"
         # Ganjalf: thinking may not eat the whole turn, or the agent ends with nothing to say.
-        payload["thinking_budget_tokens"] = 512 if agent["id"] == "creative-qc" else SUBAGENT_THINKING_BUDGET
+        payload["thinking_budget_tokens"] = (
+            512 if agent["id"] == "creative-qc" else SUBAGENT_THINKING_BUDGET
+        )
         if agent["id"] == "creative-qc":
             payload["max_tokens"] = 2048
+        if review_final:
+            payload.pop("thinking_budget_tokens", None)
         try:
             if agent["id"] == "creative-qc":
-                reply = _post(base_url, headers, payload, timeout=max(1, min(120, seconds - (time.monotonic() - started))), cancel_event=cancel_event)
+                reply = _post(
+                    base_url,
+                    headers,
+                    payload,
+                    timeout = max(1, min(120, seconds - (time.monotonic() - started))),
+                    cancel_event = cancel_event,
+                )
             else:
                 reply = _turn(base_url, headers, payload, cancel_event)
         except _Stopped:
@@ -969,6 +1029,9 @@ def _rounds(
         record.add_usage(reply.get("usage"))
         calls = [call for call in reply["tool_calls"] if call["function"]["name"]]
         content = reply["content"]
+        if review_final and calls:
+            _ended(record, "invalid", "visual QC did not return its final verdict", "")
+            return _report(agent, steps, "", record.detail)
         if not calls:
             if not content.strip() and agent["id"] != "creative-qc":
                 try:

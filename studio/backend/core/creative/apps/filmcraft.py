@@ -29,7 +29,6 @@ TICKS = 254_016_000_000
 DEFAULT_PROJECT = "apps/filmcraft/main.fcproj"
 
 
-
 def title_appearance(height: int) -> dict:
     """A light title with a dark outer stroke, readable on both rock/snow and dark footage."""
     return {
@@ -157,9 +156,15 @@ class FilmCraft:
             )
             if not isinstance(created, dict) or created.get("clip") is None:
                 raise CapabilityError("FilmCraft did not identify the new title")
-            self._command(session, "graphics.set", {
-                "clip": created["clip"], "layer": created.get("layer", 0), "props": title_appearance(height),
-            })
+            self._command(
+                session,
+                "graphics.set",
+                {
+                    "clip": created["clip"],
+                    "layer": created.get("layer", 0),
+                    "props": title_appearance(height),
+                },
+            )
         return warnings
 
     def _apply_volumes(self, session: mcp.Session, loaded: dict) -> list[str]:

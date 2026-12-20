@@ -936,10 +936,14 @@ def test_filmcraft_titles_have_high_contrast_and_separate_layers(project, monkey
     from core.creative.apps import filmcraft
 
     adapter = filmcraft.FilmCraft(str(project), "unused")
-    monkeypatch.setattr(adapter, "_picture_clips", lambda session: (
-        [{"start": 0, "durationFrames": 60}, {"start": 60, "durationFrames": 60}],
-        {"settings": {"width": 1280, "height": 720}},
-    ))
+    monkeypatch.setattr(
+        adapter,
+        "_picture_clips",
+        lambda session: (
+            [{"start": 0, "durationFrames": 60}, {"start": 60, "durationFrames": 60}],
+            {"settings": {"width": 1280, "height": 720}},
+        ),
+    )
     calls = []
 
     def command(session, name, params):

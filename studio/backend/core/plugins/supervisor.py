@@ -724,7 +724,12 @@ class Supervisor:
             return None
         if problem in problems and status != "error":
             return None  # the same end twice: a third time would be the same
-        if node.read_only or node.agent.startswith("creative-") or agent == FALLBACK_AGENT or agent in BUILT_IN_AGENTS:
+        if (
+            node.read_only
+            or node.agent.startswith("creative-")
+            or agent == FALLBACK_AGENT
+            or agent in BUILT_IN_AGENTS
+        ):
             return None if status == "invalid" else agent
         # A plugin's agent that cannot do it hands over for the last attempt.
         last = node.attempts + 1 >= self.attempts

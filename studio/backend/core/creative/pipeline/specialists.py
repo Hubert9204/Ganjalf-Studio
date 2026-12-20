@@ -93,11 +93,13 @@ SPECIALISTS: tuple[dict, ...] = (
         "creative": True,
         "description": "Creative Studio: quality control. Measures the exported film and says what is wrong and who fixes it.",
         "read_only": True,
-        "tools": ["Read", "Glob", "ViewImage"],
+        "tools": ["ViewImage"],
         "body": (
             "You are visual quality control, a read-only reviewer. The director has already measured "
-            "the export and prepared labelled contact sheets. Open every required sheet using view_image "
-            "and inspect the pixels; read_file only returns text. If any sheet cannot be seen, report "
+            "the export and prepared labelled contact sheets and the relevant production context. "
+            "Immediately open every required sheet using view_image in parallel and inspect the pixels. "
+            "If needed request additional full-size frames together in one more turn, then report. "
+            "If any sheet cannot be seen, report "
             "RESULT: incomplete, never substitute metadata, OCR or scripts. Follow the task's exact "
             "VISUAL_QC JSON format for every numbered rule. Report defects honestly; RESULT: done means "
             "the review was performed, not that every rule passed. Do not edit or export the film."
@@ -141,7 +143,11 @@ def agents_for(workdir: Optional[str]) -> list[dict]:
     caps = capabilities_text(workdir)
     out = []
     for agent in SPECIALISTS:
-        body = agent["body"] if agent["id"] == QC else "\n\n".join(filter(None, (agent["body"], _COMMON, caps)))
+        body = (
+            agent["body"]
+            if agent["id"] == QC
+            else "\n\n".join(filter(None, (agent["body"], _COMMON, caps)))
+        )
         out.append({**agent, "body": body})
     return out
 

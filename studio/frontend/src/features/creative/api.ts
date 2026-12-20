@@ -62,7 +62,13 @@ export interface Settings {
 export interface Quality {
   checked_at: string; film: string; passed: boolean; defects: number; warnings: number;
   findings: { severity: string; message?: string; owner?: string; rule?: string }[];
-  rules_to_check_by_eye?: unknown; facts?: Record<string, unknown>;
+  rules_to_check_by_eye?: string[]; facts?: Record<string, unknown>;
+  technical_passed?: boolean;
+  visual_review?: {
+    status: "passed" | "failed" | "incomplete" | "not_required";
+    reason?: string;
+    checks: { id: number; status: "passed" | "failed" | "unverified"; reason: string }[];
+  };
 }
 export type Translate = (english: string, italian: string) => string;
 

@@ -477,7 +477,15 @@ class Run:
     def steps(self, name: str) -> list[str]:
         return list(state.phase(self.doc(), name).get("steps") or [])
 
-    def plan(self, name: str, step: str, goal: str, tasks: list[dict], *, fresh: bool = False) -> str:
+    def plan(
+        self,
+        name: str,
+        step: str,
+        goal: str,
+        tasks: list[dict],
+        *,
+        fresh: bool = False,
+    ) -> str:
         """Resume only a plan for the exact same instructions and specialists.
 
         Reusing the phase/step name alone can revive obsolete instructions from a different
@@ -489,7 +497,9 @@ class Run:
         doc = self.doc()
         entry = state.phase(doc, name)
         plans = entry.get("plans") or {}
-        signature = _sha(json.dumps({"goal": goal, "tasks": tasks}, sort_keys = True, ensure_ascii = False))
+        signature = _sha(
+            json.dumps({"goal": goal, "tasks": tasks}, sort_keys = True, ensure_ascii = False)
+        )
         signatures = entry.get("plan_signatures") or {}
         previous = plans.get(step) if not fresh and signatures.get(step) == signature else None
         arguments: dict
@@ -742,19 +752,36 @@ class Run:
         if rules:
             sheets = report.get("facts", {}).get("review_sheets") or []
             if not sheets:
-                visual = {"status": "incomplete", "reason": "no complete set of review frames", "checks": []}
+                visual = {
+                    "status": "incomplete",
+                    "reason": "no complete set of review frames",
+                    "checks": [],
+                }
             else:
                 verdict = self.plan(
-                    name, "by_eye", "Visual review of the exported film",
-                    [{"id": "by-eye", "agent": specialists.QC, "task": (
-                        "Open every contact sheet with view_image: " + ", ".join(sheets) + ". "
-                        "These are frames from the measured draft; look at full-size cut frames if needed. "
-                        "Review the rules below. Output exactly one line VISUAL_QC: followed by a JSON "
-                        "array of objects with integer id, status (passed/failed/unverified), and reason "
-                        "(cite the frame or limitation). End with RESULT: done if the review was performed, "
-                        "even when it found defects. Never claim that a rule was checked without evidence.\n"
-                        + "\n".join(f"{i}. {rule}" for i, rule in enumerate(rules, 1))
-                    )}],
+                    name,
+                    "by_eye",
+                    "Visual review of the exported film",
+                    [
+                        {
+                            "id": "by-eye",
+                            "agent": specialists.QC,
+                            "task": (
+                                "Open every contact sheet with view_image: "
+                                + ", ".join(sheets)
+                                + ". "
+                                "These are frames from the measured draft; request any necessary full-size frames "
+                                "together in one additional turn, using the paths in the context below. "
+                                "Review the rules below. Output exactly one line VISUAL_QC: followed by a JSON "
+                                "array of objects with integer id, status (passed/failed/unverified), and reason "
+                                "(cite the frame or limitation). End with RESULT: done if the review was performed, "
+                                "even when it found defects. Never claim that a rule was checked without evidence.\n"
+                                + "\n".join(f"{i}. {rule}" for i, rule in enumerate(rules, 1))
+                                + "\n\n"
+                                + qc.review_context(self.doc(), report)
+                            ),
+                        }
+                    ],
                     fresh = True,
                 )
                 visual = qc.visual_result(verdict, rules)
@@ -764,18 +791,32 @@ class Run:
             qc._write_report(self.workdir, report)
             if not report["passed"]:
                 self.mark(name, event = "visual review " + visual["status"], visual_review = visual)
-                raise PipelineError("visual review " + visual["status"] + ": see qc/report.md; the measured draft is preserved")
+                raise PipelineError(
+                    "visual review "
+                    + visual["status"]
+                    + ": see qc/report.md; the measured draft is preserved"
+                )
             self.mark(name, step = "by_eye", event = "visual review passed")
         # Certify the exact reviewed bytes and manifest, so delivery need not render a different movie.
         if draft_hash:
-            if not os.path.isfile(draft) or draft_hash != assets.sha256_of(draft) or production != self._production_digest():
-                raise PipelineError("the draft or production settings changed during quality control")
+            if (
+                not os.path.isfile(draft)
+                or draft_hash != assets.sha256_of(draft)
+                or production != self._production_digest()
+            ):
+                raise PipelineError(
+                    "the draft or production settings changed during quality control"
+                )
             certificate = {
                 "sha256": draft_hash,
                 "manifest": production,
-                "visual_review": report.get("visual_review", {"status": "not_required", "checks": []}),
+                "visual_review": report.get(
+                    "visual_review", {"status": "not_required", "checks": []}
+                ),
             }
-            state.update(self.workdir, lambda doc: state.phase(doc, name).update(verified_draft = certificate))
+            state.update(
+                self.workdir, lambda doc: state.phase(doc, name).update(verified_draft = certificate)
+            )
         return report
 
     def _fix(self, name: str, round_no: int, report: dict) -> None:
@@ -793,9 +834,26 @@ class Run:
             lines = []
             for f in found:
                 where = []
-                if f.get("clip") is not None and f["clip"] < len(doc.get("scenes") or []):
-                    where.append(f"scene {doc['scenes'][f['clip']]['id']}")
-                lines.append(f"- {f['message']}" + (f" ({', '.join(where)})" if where else ""))
+                scene = None
+                if f.get("clip") is not None and 0 <= f["clip"] < len(doc.get("scenes") or []):
+                    scene = doc["scenes"][f["clip"]]
+                    where.append(f"scene {scene['id']}")
+                line = f"- {f['message']}" + (f" ({', '.join(where)})" if where else "")
+                if owner == specialists.VOICE:
+                    # Preserve the speaker of the take being replaced. Clone-only models
+                    # cannot generate with a nameless default, and picking another saved
+                    # voice would change the speaker without the user's direction.
+                    brief = doc.get("brief") or {}
+                    take = state.asset_by_id(doc, (scene or {}).get("voice_asset") or "") or {}
+                    params = (take.get("generation") or {}).get("params") or {}
+                    language = brief.get("language") or params.get("language") or "it"
+                    voice = brief.get("voice") or params.get("voice")
+                    line += f" Regenerate using language {language!r}."
+                    if voice:
+                        line += f" Use voice {voice!r}."
+                    else:
+                        line += " Omit the voice argument; if the model requires a reference, report that it needs a user-selected voice. Do not pick a different saved voice."
+                lines.append(line)
             hint = ""
             if owner == specialists.EDITOR and any(f["check"] == "sound" for f in found):
                 level = report["facts"].get("loudness_lufs")
@@ -806,13 +864,6 @@ class Run:
                         f" To reach {target:g} LUFS multiply every scene's volume and voice_volume "
                         f"(1 when unset) by {factor:g}."
                     )
-            if owner == specialists.VOICE:
-                brief = doc.get("brief") or {}
-                hint += f" Regenerate using language {brief.get('language') or 'it'!r}."
-                if brief.get("voice"):
-                    hint += f" Use voice {brief['voice']!r}."
-                else:
-                    hint += " Omit the voice argument to use the configured local default."
             tasks.append(
                 {
                     "id": f"fix-{owner.split('-')[-1]}",
@@ -824,11 +875,19 @@ class Run:
         # A new measured draft can have completely different findings from an earlier round
         # with the same number. Never resume that old correction plan.
         before = doc.get("scenes")
-        self.plan(name, f"fix{round_no}", f"Fixes from quality control, round {round_no}", tasks, fresh = True)
+        self.plan(
+            name,
+            f"fix{round_no}",
+            f"Fixes from quality control, round {round_no}",
+            tasks,
+            fresh = True,
+        )
         if self.stopped():
             raise PipelineError("stopped")
         if self.doc().get("scenes") == before:
-            raise PipelineError("the specialists did not change any scene; the measured draft is preserved")
+            raise PipelineError(
+                "the specialists did not change any scene; the measured draft is preserved"
+            )
         self.mark(name, event = f"fix round {round_no} done by " + ", ".join(sorted(by_owner)))
 
     def _export(self, out: str) -> dict:
@@ -841,10 +900,19 @@ class Run:
 
     def _production_digest(self) -> str:
         doc = self.doc()
-        return hashlib.sha256(json.dumps({
-            "brief": doc.get("brief"), "style": doc.get("style"), "scenes": doc.get("scenes"),
-            "assets": doc.get("assets"), "music": (doc.get("timeline") or {}).get("music"),
-        }, sort_keys = True, ensure_ascii = False).encode()).hexdigest()
+        return hashlib.sha256(
+            json.dumps(
+                {
+                    "brief": doc.get("brief"),
+                    "style": doc.get("style"),
+                    "scenes": doc.get("scenes"),
+                    "assets": doc.get("assets"),
+                    "music": (doc.get("timeline") or {}).get("music"),
+                },
+                sort_keys = True,
+                ensure_ascii = False,
+            ).encode()
+        ).hexdigest()
 
     def delivery(self) -> dict:
         name = "delivery"
@@ -875,11 +943,13 @@ class Run:
         from core.creative.apps import paths
 
         try:
-            source = paths.resolve(self.workdir, "renders/draft.mp4", write=False, app="ffmpeg", must_exist=True)
+            source = paths.resolve(
+                self.workdir, "renders/draft.mp4", write = False, app = "ffmpeg", must_exist = True
+            )
         except paths.PathError as exc:
             self.mark("qc", "failed", "reviewed draft missing or inaccessible")
             raise PipelineError("the reviewed draft is missing; run quality control again") from exc
-        target = paths.resolve(self.workdir, out, write=True, app="ffmpeg")
+        target = paths.resolve(self.workdir, out, write = True, app = "ffmpeg")
         if (
             certificate.get("manifest") != self._production_digest()
             or certificate.get("sha256") != assets.sha256_of(source)
@@ -891,7 +961,7 @@ class Run:
             raise PipelineError("the reviewed draft is not inside the project")
         temporary = None
         try:
-            with tempfile.NamedTemporaryFile(dir=os.path.dirname(target), delete=False) as handle:
+            with tempfile.NamedTemporaryFile(dir = os.path.dirname(target), delete = False) as handle:
                 temporary = handle.name
                 with open(source, "rb") as source_file:
                     shutil.copyfileobj(source_file, handle)
