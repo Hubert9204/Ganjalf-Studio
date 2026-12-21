@@ -103,6 +103,15 @@ rimostrarlo e approvarlo di nuovo. Vale anche per i progetti di prova.
 - Con un solo slot del modello gli specialisti lavorano uno alla volta.
 - Le varianti verticali con `contain` lasciano ampie bande nere.
 
+## Video HDR (trovato sul tuo trailer di 30 secondi)
+
+Gli otto video del progetto Test Trailer sono HDR (HLG/Dolby Vision) e venivano
+montati senza conversione: immagine sbiadita e cielo bruciato, non rilevati dal
+controllo visivo. Ora il montaggio usa una copia a gamma normale in
+`renders/sdr`, senza toccare gli originali (commit `ae0ba9e`). Provato in cloud
+su un campione sintetico, **non ancora sui tuoi video**. 1396 test passati, 7
+saltati.
+
 ## Aggiornamenti di llama.cpp
 
 Confermato: li hai chiesti tu, restano attivi (commit `7a0d29a`). Il 22/12 sul

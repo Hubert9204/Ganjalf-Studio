@@ -79,6 +79,15 @@ non è provato; non inventare benchmark; nessun segreto nei commit; non limitare
 LAN, accesso remoto, dispositivi e provider esistenti; nessun provider remoto o
 chiamata a pagamento per Creative Studio; commit direttamente su `main`.
 
+## HDR e trailer da 90 s (22/12, 01:00)
+
+- `ae0ba9e`: i video HLG/PQ vengono convertiti (`assemble.sdr_source`) prima del
+  montaggio. Chi costruisce una timeline deve passare `run=` a `media_project`.
+  Da verificare sul PC dopo `git pull`.
+- Test Trailer: 107 s di riprese in otto video (più due immagini). 90 s è
+  possibile ma stretto. L'utente ha indicato quel progetto per il trailer;
+  lo storyboard lo approva lui (progetto vero).
+
 ## Aggiornamenti di llama.cpp
 
 Attivi per scelta dell'utente (confermato il 22/12): vuole il supporto ai modelli
