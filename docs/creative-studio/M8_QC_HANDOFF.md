@@ -189,3 +189,18 @@ per M9 mantenere distinta la correzione di stile persistente
 dall'editing diretto nell'applicazione. Annotare anche l'occasionale
 errore del browser su chunk JS di una build precedente dopo aggiornamento,
 risolto da refresh; verificare eventualmente un gestore di stale chunks.
+
+## Accettazione del risultato da parte del proprietario
+
+Il proprietario ha visionato il trailer v1 e lo ritiene accettabile,
+precisando che il risultato è uguale ai filmati di prova già condivisi.
+Non attribuire a questa prova un miglioramento estetico o della voce
+rispetto alle prove precedenti: l'accettazione è generale, non una
+valutazione separata di ogni componente audiovisivo.
+
+M8 chiusa per consegna reale e accettazione umana del risultato.
+Resta da provare separatamente il nuovo stile contrast tramite MCP
+FilmCraft sul PC reale, senza modificare o sovrascrivere v1.
+Al momento della chiusura, CI del runtime d349a6a: 13 workflow
+riusciti, 1 saltato (Mac), Core ancora in corso, nessun fallimento.
+M9 è il prossimo passaggio; non è inclusa in questa chiusura.
