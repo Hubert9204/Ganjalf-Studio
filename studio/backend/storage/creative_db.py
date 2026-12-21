@@ -113,6 +113,17 @@ def ensure_schema(conn: sqlite3.Connection) -> None:
         )
         """
     )
+    # Owner permission to use a saved/clone voice in this project's exact recorded takes.
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS creative_voice_consents (
+            project_id TEXT NOT NULL REFERENCES creative_projects(project_id) ON DELETE CASCADE,
+            scope TEXT NOT NULL,
+            decided_at INTEGER NOT NULL,
+            PRIMARY KEY (project_id, scope)
+        )
+        """
+    )
     # A cost over the limit waits here for the user; an agent can only ask, never answer.
     conn.execute(
         """
@@ -550,3 +561,24 @@ def attest_qc_review(project_id: str, token: str, evidence: dict) -> bool:
             (json.dumps(evidence, ensure_ascii = False), _now(), project_id, token),
         )
         return result.rowcount == 1
+
+
+def voice_consent(project_id: str, scope: str) -> Optional[int]:
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT decided_at FROM creative_voice_consents WHERE project_id = ? AND scope = ?",
+            (project_id, scope),
+        ).fetchone()
+    return row[0] if row else None
+
+
+def record_voice_consent(project_id: str, scope: str) -> int:
+    with _connect("BEGIN IMMEDIATE") as conn:
+        conn.execute(
+            "INSERT OR IGNORE INTO creative_voice_consents (project_id, scope, decided_at) VALUES (?, ?, ?)",
+            (project_id, scope, _now()),
+        )
+        return conn.execute(
+            "SELECT decided_at FROM creative_voice_consents WHERE project_id = ? AND scope = ?",
+            (project_id, scope),
+        ).fetchone()[0]

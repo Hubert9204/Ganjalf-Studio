@@ -70,6 +70,9 @@ export interface Quality {
     checks: { id: number; status: "passed" | "failed" | "unverified"; reason: string; review_source?: "model" | "human" }[];
   };
 }
+export interface VoiceConsentRequest {
+  scope: string; selections: string[]; takes: number; answered: boolean; decided_at: number | null;
+}
 export interface ReviewRequest {
   token: string; draft_sha: string; answered: boolean;
   pending: { id: number; rule: string; reason: string }[];

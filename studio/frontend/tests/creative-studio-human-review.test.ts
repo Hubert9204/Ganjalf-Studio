@@ -5,11 +5,12 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as jsxRuntime from "react/jsx-runtime";
 import { loadWithStubs } from "./helpers/module-stubs.ts";
-import type { ReviewRequest } from "../src/features/creative/api";
+import type { ReviewRequest, VoiceConsentRequest } from "../src/features/creative/api";
 
-function renderReview(evidence: Record<number, string>, answered = false, busy = false) {
+function loadUi(evidence: Record<number, string> = {}) {
   let first = true;
-  const ui = loadWithStubs<{
+  return loadWithStubs<{
+    VoiceConsent: (props: { request: VoiceConsentRequest; tr: (en: string) => string; busy: boolean; submit: () => void }) => ReactNode;
     HumanReview: (props: { request: ReviewRequest; path: string; tr: (en: string) => string; busy: boolean; submit: (value: Record<number, string>) => void }) => ReactNode;
   }>(new URL("../src/features/creative/creative-page.tsx", import.meta.url), {
     "react/jsx-runtime": jsxRuntime,
@@ -37,6 +38,10 @@ function renderReview(evidence: Record<number, string>, answered = false, busy =
       inputClass: "",
     },
   });
+}
+
+function renderReview(evidence: Record<number, string>, answered = false, busy = false) {
+  const ui = loadUi(evidence);
   return renderToStaticMarkup(createElement(ui.HumanReview, {
     request: {
       token: "sealed", draft_sha: "hash", answered,
@@ -60,4 +65,19 @@ test("answered evidence asks the owner to resume rather than confirm again", () 
   const html = renderReview({}, true);
   assert.match(html, /Evidence recorded/);
   assert.doesNotMatch(html, /Confirm my evidence for this draft|<textarea/);
+});
+
+
+test("saved voice authorization is explicit and independent of quality approval", () => {
+  const ui = loadUi();
+  const render = (answered: boolean, busy = false) => renderToStaticMarkup(createElement(ui.VoiceConsent, {
+    request: { scope: "scope", selections: ["saved:Test voice"], takes: 5, answered, decided_at: answered ? 1 : null },
+    tr: en => en, busy, submit: () => {},
+  }));
+  assert.match(render(false), /Test voice · 5 recorded takes/);
+  assert.match(render(false), /not approval of any quality check/);
+  assert.match(render(false), /<button>I authorize these voice takes for this project<\/button>/);
+  assert.match(render(false, true), /<button disabled="">I authorize/);
+  assert.match(render(true), /Authorization recorded for these takes/);
+  assert.doesNotMatch(render(true), /<button/);
 });

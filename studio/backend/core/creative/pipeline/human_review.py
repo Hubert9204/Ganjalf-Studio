@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import secrets
 
 from core.creative import assets, layout
@@ -46,7 +47,11 @@ def project_id(workdir: str):
 def _path(workdir: str, rel: str) -> str:
     root = os.path.realpath(workdir)
     path = os.path.join(root, *rel.split("/"))
-    if os.path.realpath(path) != path or not os.path.isfile(path):
+    if (
+        os.path.commonpath((root, path)) != root
+        or os.path.realpath(path) != path
+        or not os.path.isfile(path)
+    ):
         raise ReviewError("The reviewed project file is missing or linked")
     return path
 
@@ -236,3 +241,72 @@ def delivery_valid(workdir: str, certificate: dict) -> bool:
         and candidate["machine_verdict"] == human.get("machine_verdict")
         and _merged_visual(candidate) == certificate.get("visual_review")
     )
+
+
+def voice_consent_request(workdir: str, *, verify_files: bool = False) -> dict | None:
+    """Saved local voice permission is separate from the model's evaluation of a film.
+
+    Bind approval to the actual takes used by this project, not the voice's display
+    name alone, nor any claim written by an agent in the manifest or chat.
+    """
+    doc, _, _ = layout.read(workdir)
+    takes = {}
+    for scene in doc.get("scenes") or []:
+        asset = state.asset_by_id(doc, scene.get("voice_asset") or "") or {}
+        generation = asset.get("generation") or {}
+        selection = (generation.get("params") or {}).get("voice")
+        if generation.get("route") != "local" or not isinstance(selection, str):
+            continue
+        # The local runner accepts explicitly named saved voices and saved voice UUIDs.
+        if not (selection.startswith("saved:") or re.fullmatch(r"[a-f0-9]{32}", selection)):
+            continue
+        item = {
+            "id": asset["id"],
+            "path": asset["path"],
+            "sha256": asset.get("sha256"),
+            "selection": selection,
+            "model": generation.get("model"),
+            "ledger": generation.get("ledger"),
+        }
+        if verify_files and (
+            not item["sha256"] or assets.sha256_of(_path(workdir, item["path"])) != item["sha256"]
+        ):
+            raise ReviewError("A saved voice take is missing or changed; verify the project assets")
+        takes[item["id"]] = item
+    if not takes:
+        return None
+    items = sorted(takes.values(), key = lambda item: item["id"])
+    scope = hashlib.sha256(
+        json.dumps(items, sort_keys = True, ensure_ascii = False).encode()
+    ).hexdigest()
+    pid = project_id(workdir)
+    if not pid:
+        raise ReviewError("Register the creative project before authorizing a saved voice")
+    decided_at = creative_db.voice_consent(pid, scope)
+    return {
+        "scope": scope,
+        "selections": sorted({item["selection"] for item in items}),
+        "takes": len(items),
+        "decided_at": decided_at,
+        "answered": decided_at is not None,
+    }
+
+
+def attest_voice_consent(workdir: str, scope: str) -> dict:
+    from utils.account_context import current_account
+
+    account = current_account()
+    if account.via_api_key or not account.is_owner:
+        raise ReviewError("Only the project owner in the app can authorize use of a saved voice")
+    request = voice_consent_request(workdir, verify_files = True)
+    if not request or request["scope"] != scope:
+        raise ReviewError("The saved voice takes changed; refresh the project")
+    decided_at = creative_db.record_voice_consent(project_id(workdir), scope)
+    return {**request, "decided_at": decided_at, "answered": True}
+
+
+def verified_voice_consent(workdir: str) -> dict | None:
+    request = voice_consent_request(workdir, verify_files = True)
+    if request and not request["answered"]:
+        raise ReviewError("Authorize use of the recorded saved voice takes in Quality & delivery")
+    return request

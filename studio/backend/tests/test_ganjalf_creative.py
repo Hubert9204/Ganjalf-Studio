@@ -930,3 +930,115 @@ def test_human_qc_evidence_is_owner_only_and_bound_to_the_exact_draft(client, mo
     delivered = run.delivery()
     assert (folder / delivered["film"]).read_bytes() == old
     assert delivered["qc"]["human_review"]["machine_verdict"]["status"] == "incomplete"
+
+
+def test_saved_voice_authorization_is_separate_from_qc_and_bound_to_recorded_takes(
+    client, monkeypatch
+):
+    from core.creative.pipeline import director, human_review, qc
+
+    http, folder, app = client
+    base = "/api/creative/projects/creative-http"
+    assert http.post(base, json = {"title": "Spot"}).status_code == 200
+    director.set_brief(str(folder), {"goal": "Promo", "duration_seconds": 3})
+    storyboard = director.set_storyboard(
+        str(folder),
+        {"scenes": [{"duration_seconds": 3, "prompt": "Landscape", "voice_text": "Ciao"}]},
+        [],
+    )
+    director.approve(str(folder), storyboard["code"], by = "user (app)", via_app = True)
+    rel = "assets/generated/take.wav"
+    take = folder / rel
+    take.write_bytes(b"synthetic take")
+    doc, sha, _ = layout.read(str(folder))
+    doc["assets"].append(
+        {
+            "id": "take",
+            "path": rel,
+            "origin": "generated",
+            "kind": "audio",
+            "sha256": assets.sha256_of(str(take)),
+            "generation": {
+                "route": "local",
+                "model": "chatterbox",
+                "ledger": 17,
+                "params": {"voice": "saved:Test voice", "language": "it", "text": "Ciao"},
+            },
+        }
+    )
+    doc["scenes"][0]["voice_asset"] = "take"
+    layout.write(str(folder), doc, expect = sha)
+    run = director.Run(str(folder), session_id = None)
+    request = http.get(base + "/qc").json()["voice_consent"]
+    assert request["selections"] == ["saved:Test voice"] and request["takes"] == 1
+    assert request["answered"] is False
+    endpoint = base + "/qc/voice-consent"
+    body = {"scope": request["scope"], "authorize": True}
+    monkeypatch.setattr(run, "_export", lambda *_: pytest.fail("must wait before exporting"))
+    with pytest.raises(director.HumanReviewPending, match = "Authorize use"):
+        run.quality()
+    assert http.post(endpoint, json = {**body, "authorize": False}).status_code == 422
+    app.dependency_overrides[authenticated_via_api_key] = lambda: True
+    assert http.post(endpoint, json = body).status_code == 403
+    app.dependency_overrides[authenticated_via_api_key] = lambda: False
+    monkeypatch.setattr(creative_routes, "is_owner_context", lambda: False)
+    assert http.post(endpoint, json = body).status_code == 403
+    monkeypatch.setattr(creative_routes, "is_owner_context", lambda: True)
+    take.write_bytes(b"tampered")
+    assert http.post(endpoint, json = body).status_code == 409
+    take.write_bytes(b"synthetic take")
+    assert http.post(endpoint, json = {**body, "scope": "0" * 64}).status_code == 409
+    assert http.post(endpoint, json = body).status_code == 200
+    permission = human_review.verified_voice_consent(str(folder))
+    assert permission["answered"] and permission["decided_at"]
+    assert http.get(base + "/qc").json()["voice_consent"] == permission
+    context = qc.review_context(run.doc(), {}, voice_consent = permission)
+    assert '"owner_saved_voice_consent": {' in context
+    assert '"answered": true' in context
+    # Even with consent, a genuine failed requirement still blocks the final film.
+    monkeypatch.setattr(run, "_assemble", lambda *_: None)
+    monkeypatch.setattr(run, "_export", lambda path: (folder / path).write_bytes(b"synthetic film"))
+
+    def measured(*args, **kwargs):
+        return {
+            "film": "renders/draft.mp4",
+            "checked_at": "2026-01-01",
+            "passed": True,
+            "defects": 0,
+            "warnings": 0,
+            "findings": [],
+            "facts": {"review_sheets": ["qc/frames/sheet.jpg"]},
+            "rules_to_check_by_eye": ["Voice, language and consent"],
+        }
+
+    monkeypatch.setattr(qc, "check", measured)
+    verdict = ["failed"]
+
+    def review(name, step, goal, tasks, **kwargs):
+        assert '"owner_saved_voice_consent": {' in tasks[0]["task"]
+        assert '"answered": true' in tasks[0]["task"]
+        return "Plan test: 1/1 tasks completed.\nVISUAL_QC: " + json.dumps(
+            [{"id": 1, "status": verdict[0], "reason": "Synthetic test verdict"}]
+        )
+
+    monkeypatch.setattr(run, "plan", review)
+    with pytest.raises(director.PipelineError, match = "visual review failed"):
+        run.quality()
+    assert "review_request" not in http.get(base + "/qc").json()
+    from core.creative.pipeline import state
+
+    assert not state.phase(run.doc(), "qc").get("verified_draft")
+    verdict[0] = "passed"
+    result = run.quality()
+    assert result["passed"] and result["voice_consent"] == permission
+    assert state.phase(run.doc(), "qc").get("verified_draft")
+    assert not run.doc()["versions"]
+    take.write_bytes(b"new take")
+    with pytest.raises(director.HumanReviewPending, match = "changed"):
+        run._voice_permission()
+    doc, sha, _ = layout.read(str(folder))
+    doc["assets"][0]["sha256"] = assets.sha256_of(str(take))
+    layout.write(str(folder), doc, expect = sha)
+    new_request = http.get(base + "/qc").json()["voice_consent"]
+    assert new_request["scope"] != request["scope"] and not new_request["answered"]
+    assert http.post(endpoint, json = body).status_code == 409

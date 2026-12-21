@@ -7,7 +7,7 @@ import { useLocale } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import {
   creative, CreativeHttpError, errorText, projectPath,
-  type Asset, type Confirmation, type Originals, type Pipeline, type ProjectState, type Quality, type ReviewRequest, type Translate,
+  type Asset, type Confirmation, type Originals, type Pipeline, type ProjectState, type Quality, type ReviewRequest, type VoiceConsentRequest, type Translate,
 } from "./api";
 import { Action, Field, inputClass, Notice, Panel } from "./ui";
 import { GenerationPanel, ApplicationsPanel } from "./settings-panels";
@@ -69,6 +69,16 @@ function AssetCard({ asset, path, tr }: { asset: Asset; path: string; tr: Transl
   </article>;
 }
 
+export function VoiceConsent({ request, tr, busy, submit }: { request: VoiceConsentRequest; tr: Translate; busy: boolean; submit: () => void }) {
+  return <Panel title={tr("Saved voice authorization", "Autorizzazione voce salvata")}>
+    <p className="text-sm">{request.selections.map(selection => selection.replace(/^saved:/, "")).join(", ")} · {request.takes} {tr("recorded takes", "take registrati")}</p>
+    {request.answered ? <Notice>{tr("Authorization recorded for these takes. Resume quality control if it is waiting.", "Autorizzazione registrata per questi take. Riprendi il controllo qualità se è in attesa.")}</Notice> : <>
+      <p className="text-sm">{tr("Confirm that you own these voice recordings or have permission to use them for this project. This authorization is not approval of any quality check.", "Conferma di essere titolare di queste registrazioni vocali o di avere il permesso di utilizzarle per questo progetto. L’autorizzazione non approva alcun controllo qualità.")}</p>
+      <Action variant="default" disabled={busy} onClick={submit}>{tr("I authorize these voice takes for this project", "Autorizzo questi take vocali per questo progetto")}</Action>
+    </>}
+  </Panel>;
+}
+
 export function HumanReview({ request, path, tr, busy, submit }: { request: ReviewRequest; path: string; tr: Translate; busy: boolean; submit: (evidence: Record<number, string>) => void }) {
   const [evidence, setEvidence] = useState<Record<number, string>>({});
   return <Panel title={tr("Owner – missing evidence", "Proprietario – evidenze mancanti")}>
@@ -102,6 +112,7 @@ function Workspace({ id, title, tr }: { id: string; title: string; tr: Translate
   const [confirmations, setConfirmations] = useState<Confirmation[]>([]);
   const [quality, setQuality] = useState<Quality | null>(null);
   const [reviewRequest, setReviewRequest] = useState<ReviewRequest | null>(null);
+  const [voiceConsent, setVoiceConsent] = useState<VoiceConsentRequest | null>(null);
   const [tab, setTab] = useState<Tab>("storyboard");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -121,23 +132,24 @@ function Workspace({ id, title, tr }: { id: string; title: string; tr: Translate
       setState(current);
       setNotRegistered(false);
       if (!current.document || current.problems.length) {
-        setPipeline(null); setConfirmations([]); setQuality(null); setReviewRequest(null); return;
+        setPipeline(null); setConfirmations([]); setQuality(null); setReviewRequest(null); setVoiceConsent(null); return;
       }
       const result = await Promise.allSettled([
         creative<Pipeline>(path + "/pipeline", "GET", undefined, controller.signal),
         creative<{ confirmations: Confirmation[] }>(path + "/generation/confirmations?state=pending", "GET", undefined, controller.signal),
-        creative<{ report: Quality | null; review_request?: ReviewRequest }>(path + "/qc", "GET", undefined, controller.signal),
+        creative<{ report: Quality | null; review_request?: ReviewRequest; voice_consent?: VoiceConsentRequest }>(path + "/qc", "GET", undefined, controller.signal),
       ]);
       if (controller.signal.aborted) return;
       setPipeline(result[0].status === "fulfilled" ? result[0].value : null);
       setConfirmations(result[1].status === "fulfilled" ? result[1].value.confirmations : []);
       setQuality(result[2].status === "fulfilled" ? result[2].value.report : null);
       setReviewRequest(result[2].status === "fulfilled" ? result[2].value.review_request ?? null : null);
+      setVoiceConsent(result[2].status === "fulfilled" ? result[2].value.voice_consent ?? null : null);
       setError(result.filter(r => r.status === "rejected").map(r => errorText(r.reason)).join(" · "));
     } catch (e) {
       if (controller.signal.aborted) return;
       if (e instanceof CreativeHttpError && e.status === 404) {
-        setNotRegistered(true); setState(null); setPipeline(null); setConfirmations([]); setQuality(null); setReviewRequest(null); setError("");
+        setNotRegistered(true); setState(null); setPipeline(null); setConfirmations([]); setQuality(null); setReviewRequest(null); setVoiceConsent(null); setError("");
       } else setError(errorText(e));
     } finally { if (active.current === controller) active.current = null; }
   }, [path]);
@@ -259,6 +271,7 @@ function Workspace({ id, title, tr }: { id: string; title: string; tr: Translate
             {quality.rules_to_check_by_eye != null && <details className="text-sm"><summary>{tr("Rules requiring review", "Regole da verificare")}</summary><pre className="mt-2 whitespace-pre-wrap text-xs">{JSON.stringify(quality.rules_to_check_by_eye, null, 2)}</pre></details>}
           </>}
         </Panel>
+        {voiceConsent && <VoiceConsent key={voiceConsent.scope} request={voiceConsent} tr={tr} busy={busy} submit={() => void change(() => creative(path + "/qc/voice-consent", "POST", { scope: voiceConsent.scope, authorize: true }), tr("Voice authorization recorded.", "Autorizzazione vocale registrata."))} />}
         {reviewRequest && <HumanReview key={reviewRequest.token} request={reviewRequest} path={path} tr={tr} busy={busy} submit={evidence => void change(() => creative(path + "/qc/evidence", "POST", { token: reviewRequest.token, evidence }), tr("Evidence recorded.", "Evidenze registrate."))} />}
         <Panel title={tr("Delivered versions", "Versioni consegnate")}>
           {doc.versions.map(v => <div key={v.id} className="space-y-2 border-b pb-3 last:border-0"><p className="text-sm font-medium">{v.id} · {v.at}</p><p className="text-sm">{v.note}</p>{Boolean(v.changed_after_approval?.length) && <details className="text-sm"><summary>{tr("Changes after approval", "Modifiche dopo l’approvazione")}</summary><pre className="mt-2 whitespace-pre-wrap text-xs">{JSON.stringify(v.changed_after_approval, null, 2)}</pre></details>}{doc.assets.filter(a => a.path in (v.files ?? {})).map(a => <AssetCard key={a.id} asset={a} path={path} tr={tr} />)}</div>)}

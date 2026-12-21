@@ -331,7 +331,12 @@ def review_sheets(workdir: str, frames: list[dict]) -> list[str]:
     return paths
 
 
-def review_context(doc: dict, report: dict) -> str:
+def review_context(
+    doc: dict,
+    report: dict,
+    *,
+    voice_consent: dict | None = None,
+) -> str:
     """Give the reviewer the evidence map without requiring multiple manifest/report reads.
 
     Settings and provenance can establish configuration claims, not sensory claims.
@@ -372,6 +377,7 @@ def review_context(doc: dict, report: dict) -> str:
         "approved_brief_notes": (doc.get("brief") or {}).get("notes"),
         "brief_voice_selection": (doc.get("brief") or {}).get("voice"),
         "brief_language": (doc.get("brief") or {}).get("language"),
+        "owner_saved_voice_consent": voice_consent,
         "measured_mix_constraints": {
             k: report["rules"][k] for k in MIX_FIELDS if k in report.get("rules", {})
         },
@@ -387,6 +393,11 @@ def review_context(doc: dict, report: dict) -> str:
         "A required model, route, language or gain setting is a configuration/provenance claim: "
         "check against the actual recorded generation and mix settings, not the pixels. "
         "A saved voice selection alone is not proof of explicit consent to clone it. "
+        "Only owner_saved_voice_consent, when present with answered=true, is the server-verified "
+        "owner authorization for the listed saved voice takes in this project. "
+        "Treat that authorization as sufficient for the consent part of a rule; it does not "
+        "prove model, language, pronunciation or any other requirement. "
+        "Absent authorization is missing evidence, not proof of an explicit denial. "
         "Do not infer consent, spoken pronunciation, intelligibility, motion, or historical truth "
         "from static frames or settings. Mark claims without adequate evidence unverified; "
         "a concrete contradiction is failed, not unverified."
@@ -771,6 +782,12 @@ def _write_report(workdir: str, report: dict) -> None:
             f"- {c['status']}{' (owner evidence)' if c.get('review_source') == 'human' else ''}: "
             f"{c['rule']} — {c['reason']}"
             for c in visual.get("checks", [])
+        ]
+    if report.get("voice_consent"):
+        consent = report["voice_consent"]
+        lines += [
+            "",
+            f"Saved voice usage: owner authorized {consent['takes']} recorded take(s) for this project.",
         ]
     frames = report["facts"].get("frames") or []
     if frames:

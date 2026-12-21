@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 import os
-from typing import Annotated, Any, Optional
+from typing import Annotated, Any, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import FileResponse
@@ -835,6 +835,13 @@ def creative_quality_report(
 ) -> dict:
     _owner()
     workdir = _registered(project_id)
+    from core.creative.pipeline import human_review
+
+    try:
+        consent = human_review.voice_consent_request(workdir)
+    except human_review.ReviewError as exc:
+        raise HTTPException(status_code = 409, detail = str(exc)) from None
+    response = {"voice_consent": consent} if consent else {}
     path = _inside(workdir, "qc/report.json")
     if path != os.path.join(workdir, "qc", "report.json"):
         raise HTTPException(status_code = 422, detail = "Linked quality reports are not served")
@@ -842,7 +849,7 @@ def creative_quality_report(
         with open(path, "rb") as handle:
             raw = handle.read(1024 * 1024 + 1)
     except FileNotFoundError:
-        return {"report": None}
+        return {**response, "report": None}
     if len(raw) > 1024 * 1024:
         raise HTTPException(status_code = 422, detail = "The quality report is too large")
     try:
@@ -851,12 +858,11 @@ def creative_quality_report(
             raise ValueError("not an object")
     except (ValueError, UnicodeError) as exc:
         raise HTTPException(status_code = 409, detail = "The quality report is not valid yet") from exc
-    from core.creative.pipeline import human_review
-
     found = human_review.current(workdir, verify_draft = False)
     if found and found[1] == report:
         candidate, _ = found
         return {
+            **response,
             "report": report,
             "review_request": {
                 "token": candidate["token"],
@@ -865,7 +871,30 @@ def creative_quality_report(
                 "answered": bool(candidate.get("evidence")),
             },
         }
-    return {"report": report}
+    return {**response, "report": report}
+
+
+class VoiceConsent(BaseModel):
+    model_config = ConfigDict(extra = "forbid")
+    scope: str = Field(min_length = 64, max_length = 64)
+    authorize: Literal[True]
+
+
+@router.post("/projects/{project_id}/qc/voice-consent")
+def submit_voice_consent(
+    project_id: str,
+    body: VoiceConsent,
+    current_subject: str = Depends(get_current_subject),
+    via_api_key: Annotated[bool, Depends(authenticated_via_api_key)] = False,
+) -> dict:
+    _owner(via_api_key, change = True)
+    from core.creative.pipeline import human_review
+    try:
+        return {
+            "voice_consent": human_review.attest_voice_consent(_registered(project_id), body.scope)
+        }
+    except (human_review.ReviewError, OSError) as exc:
+        raise HTTPException(status_code = 409, detail = str(exc)) from None
 
 
 class HumanEvidence(BaseModel):

@@ -94,3 +94,27 @@ riusciti, 1 saltato, nessun fallimento. Nuova CI da controllare.
 M8 ancora aperta: ripetere QC sul PC, chiedere le attestazioni reali
 al proprietario dopo l'anteprima, verificare export finale e report.
 M9 non iniziata. Non pubblicare materiali personali o evidenze private.
+
+## 21 dicembre — autorizzazione distinta dal verdetto
+
+Nuovo test reale dopo 7b8f88d: zero difetti/avvisi tecnici, cinque regole
+su sei superate; il revisore ha classificato l'assenza del consenso
+vocale registrato come fallimento invece che come evidenza mancante.
+Il report e il draft sono rimasti intatti. Non convertire il verdetto
+fallito in passato. Il proprietario ha fornito esplicita autorizzazione
+nella conversazione esterna, ma il server non riceve quella conversazione.
+
+Ora la UI Qualità e consegna mostra una autorizzazione vocale separata,
+anche quando manca un report QC o un controllo è fallito. L'attestazione
+è consentita solo dall'account proprietario nell'app e risiede nel DB,
+vincolata alle selezioni locali salvate e agli hash delle tracce effettive
+del progetto. Un take sostituito o manomesso necessita di verifica e
+nuova autorizzazione. La pipeline sospende QC prima dell'export se manca
+questa autorizzazione; la verifica di consegna la ricontrolla. Il
+revisore riceve la conferma dal server come evidenza di solo consenso,
+non come approvazione della qualità del film. Un vero fallimento del
+revisore resta bloccante. Il report finale conserva la conferma.
+I quattro test backend mirati e tre test UI sono passati, Ruff e typecheck OK.
+Regressione backend: 100 passati, 2 saltati, 2 esclusi (probe Bubblewrap cloud già noto); nuova CI da verificare.
+Serve registrare l'autorizzazione nell'app, ripetere QC e verificare
+ascolto e consegna; M8 non è ancora chiusa.

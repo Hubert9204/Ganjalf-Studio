@@ -136,7 +136,7 @@ def _next_step(doc: dict, changed: bool) -> str:
             "the storyboard changed since the user approved it: show it again (action storyboard)"
         )
     for name in ("build", "sound", "qc", "delivery"):
-        if name == "qc" and get(name) == "waiting_approval":
+        if name in ("qc", "delivery") and get(name) == "waiting_approval":
             return "supply missing human evidence in Quality & delivery, then run the pipeline"
         if get(name) not in ("done", "skipped"):
             return f"run the pipeline (action run): next phase {name}"
@@ -717,6 +717,12 @@ class Run:
             self.mark(name, step = "voice", event = "every voice line is generated")
         self._assemble(name, "voice lines and any approved soundtrack loaded in the app")
 
+    def _voice_permission(self) -> dict | None:
+        try:
+            return human_review.verified_voice_consent(self.workdir)
+        except human_review.ReviewError as exc:
+            raise HumanReviewPending(str(exc)) from exc
+
     def quality(self) -> dict:
         name = "qc"
         # A stopped run may leave the editor's saved project behind creative.json
@@ -725,12 +731,15 @@ class Run:
         # from a possibly stale app document. Assets and completed phases are reused.
         if self.stopped():
             raise PipelineError("stopped")
+        voice_consent = self._voice_permission()
         existing = human_review.current(self.workdir)
         if existing:
             candidate, report = existing
             if not candidate.get("evidence"):
                 raise HumanReviewPending("supply the missing human evidence in Quality & delivery")
             report = human_review.combined(candidate, report)
+            if voice_consent:
+                report["voice_consent"] = voice_consent
             certificate = {
                 "sha256": candidate["draft_sha"],
                 "manifest": candidate["manifest"],
@@ -781,6 +790,9 @@ class Run:
         draft = os.path.join(self.workdir, "renders", "draft.mp4")
         draft_hash = assets.sha256_of(draft) if os.path.isfile(draft) else None
         production = self._production_digest()
+        voice_consent = self._voice_permission()
+        if voice_consent:
+            report["voice_consent"] = voice_consent
         rules = report.get("rules_to_check_by_eye") or []
         if rules:
             sheets = report.get("facts", {}).get("review_sheets") or []
@@ -813,7 +825,7 @@ class Run:
                                 "even when it found defects. Never claim that a rule was checked without evidence.\n"
                                 + "\n".join(f"{i}. {rule}" for i, rule in enumerate(rules, 1))
                                 + "\n\n"
-                                + qc.review_context(self.doc(), report)
+                                + qc.review_context(self.doc(), report, voice_consent = voice_consent)
                             ),
                         }
                     ],
@@ -837,6 +849,8 @@ class Run:
                 )
             self.mark(name, step = "by_eye", event = "visual review passed")
         # Certify the exact reviewed bytes and manifest, so delivery need not render a different movie.
+        if voice_consent:
+            qc._write_report(self.workdir, report)
         if draft_hash:
             if (
                 not os.path.isfile(draft)
@@ -963,6 +977,7 @@ class Run:
             if f.startswith(slug + "-v") and f.endswith(".mp4")
         )
         out = f"deliver/{slug}-v{number}.mp4"
+        voice_consent = self._voice_permission()
         certificate = state.phase(doc, "qc").get("verified_draft")
         if not certificate:
             self.mark("qc", "failed", "review certificate missing")
@@ -1006,6 +1021,8 @@ class Run:
         report["visual_review"] = certificate["visual_review"]
         if certificate.get("human_review"):
             report["human_review"] = certificate["human_review"]
+        if voice_consent:
+            report["voice_consent"] = voice_consent
         report["technical_passed"] = report["passed"]
         qc._write_report(self.workdir, report)
         if not report["passed"]:
@@ -1141,6 +1158,7 @@ TOOL = {
             "run: builds, adds the sound, checks quality (each defect goes to the specialist who fixes it) "
             "and delivers, phase by phase. If review requires human evidence, the owner supplies it in "
             "Quality & delivery for the sealed draft; never supply it on their behalf. "
+            "Saved local voice takes require separate owner authorization in the app before quality control or delivery. "
             "A phase already done is not done again, and a run that stopped "
             "goes on from where it stopped."
         ),
