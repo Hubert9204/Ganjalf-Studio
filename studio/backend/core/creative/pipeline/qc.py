@@ -474,6 +474,23 @@ def newest_film(workdir: str) -> Optional[str]:
     return best[1] if best else None
 
 
+def _asks_for_silence(doc: dict) -> bool:
+    """A storyboard of still pictures with no voice line and no music has nothing to be heard.
+    A video clip may carry its own sound, so it does not count."""
+    from . import state
+
+    scenes = doc.get("scenes") or []
+    if not scenes or (doc.get("timeline") or {}).get("music") is not None:
+        return False
+    for scene in scenes:
+        if scene.get("voice_text") or scene.get("voice_asset"):
+            return False
+        asset = state.asset_by_id(doc, str(scene.get("asset") or ""))
+        if asset is None or asset.get("kind") != "image":
+            return False
+    return True
+
+
 def check(
     workdir: str,
     *,
@@ -559,13 +576,23 @@ def check(
         )
 
     # Sound.
-    if not probed.get("audio"):
-        findings.append(_defect("sound", EDITOR, "the film has no sound track"))
-    else:
-        level = _loudness(film, run)
+    level = _loudness(film, run) if probed.get("audio") else None
+    if probed.get("audio"):
         facts["loudness_lufs"] = (
             None if level is None else ("-inf" if level == -math.inf else round(level, 1))
         )
+    inaudible = not probed.get("audio") or (level is not None and level <= SILENT_LUFS)
+    if inaudible and _asks_for_silence(doc):
+        findings.append(
+            _warning(
+                "sound",
+                EDITOR,
+                "the film is silent, as its storyboard asks: it has no voice line and no music",
+            )
+        )
+    elif not probed.get("audio"):
+        findings.append(_defect("sound", EDITOR, "the film has no sound track"))
+    else:
         target, slack = rules["loudness"], rules["loudness_tolerance"]
         if level is None:
             findings.append(_defect("sound", EDITOR, "the loudness could not be measured"))

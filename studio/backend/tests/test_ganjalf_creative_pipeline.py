@@ -7,6 +7,7 @@ test cut; the pipeline's agents are replaced by stand-ins where a model would ru
 
 from __future__ import annotations
 
+import subprocess
 import json
 import os
 import sys
@@ -1784,3 +1785,40 @@ def test_three_specialists_editing_at_once_keep_each_others_work(storyboard_proj
     doc = layout.read(project)[0]
     for scene, _, key, values in edits:
         assert state.scene_by_id(doc, scene)[key] == values[-1]
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize(
+    "extra, expected",
+    [
+        ({}, "warning"),
+        ({"voice_text": "Benvenuti"}, "defect"),
+    ],
+    ids = ["nothing to hear in the storyboard", "a voice line was approved"],
+)
+@pytest.mark.parametrize("track", ["silent track", "no track"])
+def test_silence_is_a_defect_only_when_the_storyboard_has_sound(project, track, extra, expected):
+    """Found on the user's PC: a film approved without voice or music failed quality control for being
+    silent, and the voice specialist then tried to invent spoken lines for it."""
+    picture = _add_asset(project, "assets/generated/images/a.png", "image", _png())
+
+    def apply(doc: dict) -> None:
+        doc["scenes"] = [{"id": "s1", "duration_seconds": 2.0, "asset": picture, **extra}]
+        doc.setdefault("timeline", {}).pop("music", None)
+
+    state.update(str(project), apply)
+    sound = ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"] if track == "silent track" else []
+    (project / "renders").mkdir(exist_ok = True)
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=blue:s=320x180:r=30:d=2"]
+        + sound
+        + ["-t", "2", "-c:v", "libx264", "-pix_fmt", "yuv420p"]
+        + (["-c:a", "aac"] if sound else [])
+        + [str(project / "renders" / "draft.mp4")],
+        check = True,
+    )
+
+    report = qc.check(str(project), film = "renders/draft.mp4", inspected = {"seconds": 2.0})
+
+    said = [f for f in report["findings"] if f["check"] == "sound"]
+    assert [f["severity"] for f in said] == [expected], said
