@@ -17,7 +17,7 @@ import secrets
 from core.creative import assets, layout
 from storage import creative_db
 
-from . import state
+from . import approvals, state
 
 
 class ReviewError(ValueError):
@@ -40,8 +40,7 @@ def production_digest(doc: dict) -> str:
     ).hexdigest()
 
 
-def project_id(workdir: str):
-    return creative_db.project_for_workdir(os.path.realpath(workdir))
+project_id = approvals.project_id
 
 
 def _path(workdir: str, rel: str) -> str:
@@ -139,12 +138,9 @@ def current(workdir: str, *, verify_draft: bool = True):
         return None
     try:
         doc, _, _ = layout.read(workdir)
-        board = state.phase(doc, "storyboard")
-        if (
-            board.get("status") != "done"
-            or (board.get("approved") or {}).get("fingerprint") != state.fingerprint(doc)
-            or candidate["manifest"] != production_digest(doc)
-        ):
+        if not approvals.storyboard_approved(workdir, doc) or candidate[
+            "manifest"
+        ] != production_digest(doc):
             return None
         report, report_sha = _report(workdir)
         if report_sha != candidate["report_sha"] or _unverified(report) != candidate["pending"]:

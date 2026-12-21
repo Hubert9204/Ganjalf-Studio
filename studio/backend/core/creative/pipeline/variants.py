@@ -12,7 +12,7 @@ from core.creative import assets, layout, otio
 from core.creative.apps import paths, service
 from core.media import project as media
 
-from . import assemble, human_review, state
+from . import approvals, assemble, human_review, state
 
 
 class VariantError(ValueError):
@@ -153,10 +153,7 @@ def render(
     except media.ProjectError as exc:
         raise VariantError(str(exc)) from exc
     doc, _, _ = layout.read(workdir)
-    board = state.phase(doc, "storyboard")
-    if board.get("status") != "done" or (board.get("approved") or {}).get(
-        "fingerprint"
-    ) != state.fingerprint(doc):
+    if not approvals.storyboard_approved(workdir, doc):
         raise VariantError("approve the current storyboard before creating a variant")
     formats = {f"{w}x{h}": (w, h) for w, h in assemble.frame_sizes(doc)}
     aliases = {"16:9": "1280x720", "9:16": "720x1280", "1:1": "1080x1080"}

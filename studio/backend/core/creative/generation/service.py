@@ -378,17 +378,18 @@ def _record(
         "by": by,
         "generation": generation,
     }
-    for attempt in range(5):
-        doc, sha, _ = layout.read(workdir)
-        doc.setdefault("assets", []).append(entry)
-        doc["updated"] = schema.now()
-        try:
-            layout.write(workdir, doc, expect = sha)
-            break
-        except layout.ConflictError:
-            if attempt == 4:
-                raise
-            time.sleep(0.05)
+    with layout.lock(workdir):
+        for attempt in range(5):
+            doc, sha, _ = layout.read(workdir)
+            doc.setdefault("assets", []).append(entry)
+            doc["updated"] = schema.now()
+            try:
+                layout.write(workdir, doc, expect = sha)
+                break
+            except layout.ConflictError:
+                if attempt == 4:
+                    raise
+                time.sleep(0.05)
     changes.record(project_id, workdir)
     return entry
 

@@ -34,7 +34,7 @@ from typing import Any, Callable, Optional
 
 from core.creative import layout, schema
 
-from . import assemble, human_review, qc, specialists, state, variants
+from . import approvals, assemble, human_review, qc, specialists, state, variants
 
 MAX_FIX_ROUNDS = 2
 APPROVE_WORD = "approvo"
@@ -112,7 +112,7 @@ def status(workdir: str) -> dict:
         )
     board = state.phase(doc, "storyboard")
     approved = board.get("approved") or {}
-    changed = bool(approved) and approved.get("fingerprint") != state.fingerprint(doc)
+    changed = bool(approved) and not approvals.storyboard_approved(workdir, doc)
     return {
         "title": doc.get("title"),
         "phases": phases,
@@ -204,6 +204,8 @@ def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dic
         raise PipelineError(f"scenes must be a list of 1 to {MAX_SCENES} scenes")
     code = _code()
 
+    request: dict = {}
+
     def apply(doc: dict) -> dict:
         if state.phase(doc, "brief").get("status") != "done":
             raise PipelineError("write the brief first")
@@ -294,6 +296,10 @@ def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dic
             timeline.pop("music", None)
         doc["scenes"] = scenes
         board = state.phase(doc, "storyboard")
+        request.clear()
+        request.update(
+            code_sha = _sha(code), fingerprint = state.fingerprint(doc)
+        )
         board["approval_request"] = {
             "code_sha": _sha(code),
             "fingerprint": state.fingerprint(doc),
@@ -316,6 +322,8 @@ def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dic
         return {"scenes": scenes, "seconds": total, "music": timeline.get("music")}
 
     out = state.update(workdir, apply)
+    approvals.withdraw(workdir)
+    approvals.record_request(workdir, request)
     _write_storyboard_md(workdir)
     out["code"] = code
     return out
@@ -384,6 +392,10 @@ def approve(
     if not account.is_owner:
         raise PipelineError("only the owner of the project approves its storyboard")
     code = str(code or "").strip().upper()
+    if not approvals.project_id(workdir):
+        raise PipelineError(
+            "this folder is not registered as a Creative Studio project: enable it from the project first"
+        )
 
     def apply(doc: dict) -> dict:
         board = state.phase(doc, "storyboard")
@@ -401,6 +413,10 @@ def approve(
             raise PipelineError(
                 "the storyboard changed since it was shown: show it again (action storyboard)"
             )
+        if not approvals.request_recorded(workdir, asked):
+            raise PipelineError(
+                "Ganjalf has no record of showing this storyboard: show it again (action storyboard)"
+            )
         if not via_app:
             said = user_text or ""
             if _sha(said) == asked.get("asked_turn"):
@@ -416,7 +432,9 @@ def approve(
         state.set_status(board, "done", "storyboard approved by the user", by = by)
         return dict(board["approved"])
 
-    return state.update(workdir, apply, expected_sha = expected_sha if via_app else None)
+    approved = state.update(workdir, apply, expected_sha = expected_sha if via_app else None)
+    approvals.record_approval(workdir, approved["fingerprint"])
+    return approved
 
 
 def ask_changes(workdir: str, notes: str) -> None:
@@ -427,6 +445,7 @@ def ask_changes(workdir: str, notes: str) -> None:
         state.set_status(board, "pending", "the user asked for changes", notes = notes[:2000])
 
     state.update(workdir, apply)
+    approvals.withdraw(workdir)
 
 
 # --- running the phases ------------------------------------------------------------------------
@@ -757,6 +776,7 @@ class Run:
             state.update(
                 self.workdir, lambda doc: state.phase(doc, name).update(verified_draft = certificate)
             )
+            approvals.record_certificate(self.workdir, certificate)
             self.mark(
                 name, step = "by_eye", event = "human evidence recorded for the exact reviewed draft"
             )
@@ -765,6 +785,7 @@ class Run:
         if pid:
             from storage import creative_db
             creative_db.clear_qc_review(pid)
+            creative_db.clear_seals(pid, approvals.CERTIFICATE)
         state.update(self.workdir, lambda doc: state.phase(doc, name).pop("verified_draft", None))
         rules, _ = qc.rules_of(self.doc().get("style") or {})
         for edit in qc.mix_corrections(self.doc(), rules):
@@ -879,6 +900,7 @@ class Run:
             state.update(
                 self.workdir, lambda doc: state.phase(doc, name).update(verified_draft = certificate)
             )
+            approvals.record_certificate(self.workdir, certificate)
         return report
 
     def _fix(self, name: str, round_no: int, report: dict) -> None:
@@ -1014,6 +1036,7 @@ class Run:
             or certificate.get("sha256") != assets.sha256_of(source)
             or certificate.get("visual_review", {}).get("status") not in ("passed", "not_required")
             or not human_review.delivery_valid(self.workdir, certificate)
+            or not approvals.certificate_recorded(self.workdir, certificate)
         ):
             self.mark("qc", "failed", "the reviewed draft or production settings changed")
             raise PipelineError("the reviewed draft changed, run quality control again")
@@ -1111,6 +1134,11 @@ def run(workdir: str, **options: Any) -> dict:
         raise PipelineError(
             "the storyboard changed since the user approved it: show it again (action storyboard) "
             "and wait for the approval"
+        )
+    if not approvals.storyboard_approved(workdir, doc):
+        raise PipelineError(
+            "the storyboard is not approved by the user as far as Ganjalf recorded: show it again "
+            "(action storyboard) and wait for the approval"
         )
     runner = Run(workdir, **options)
     done: dict = {}

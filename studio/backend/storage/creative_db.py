@@ -124,6 +124,19 @@ def ensure_schema(conn: sqlite3.Connection) -> None:
         )
         """
     )
+    # What a gate of the pipeline rests on (the user's approval, quality control's certificate).
+    # creative.json only tells it: an agent can edit that file, it cannot write here.
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS creative_seals (
+            project_id TEXT NOT NULL REFERENCES creative_projects(project_id) ON DELETE CASCADE,
+            kind TEXT NOT NULL,
+            digest TEXT NOT NULL,
+            at INTEGER NOT NULL,
+            PRIMARY KEY (project_id, kind)
+        )
+        """
+    )
     # A cost over the limit waits here for the user; an agent can only ask, never answer.
     conn.execute(
         """
@@ -582,3 +595,29 @@ def record_voice_consent(project_id: str, scope: str) -> int:
             "SELECT decided_at FROM creative_voice_consents WHERE project_id = ? AND scope = ?",
             (project_id, scope),
         ).fetchone()[0]
+
+
+def set_seal(project_id: str, kind: str, digest: str) -> None:
+    with _connect("BEGIN IMMEDIATE") as conn:
+        conn.execute(
+            "INSERT INTO creative_seals (project_id, kind, digest, at) VALUES (?, ?, ?, ?) "
+            "ON CONFLICT(project_id, kind) DO UPDATE SET digest = excluded.digest, at = excluded.at",
+            (project_id, kind, digest, _now()),
+        )
+
+
+def seal_digest(project_id: str, kind: str) -> Optional[str]:
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT digest FROM creative_seals WHERE project_id = ? AND kind = ?",
+            (project_id, kind),
+        ).fetchone()
+    return row[0] if row else None
+
+
+def clear_seals(project_id: str, *kinds: str) -> None:
+    with _connect("BEGIN IMMEDIATE") as conn:
+        for kind in kinds:
+            conn.execute(
+                "DELETE FROM creative_seals WHERE project_id = ? AND kind = ?", (project_id, kind)
+            )

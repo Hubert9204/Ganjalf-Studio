@@ -1642,3 +1642,77 @@ def test_variant_ffmpeg_exports_actual_vertical_dimensions(
     )
     assert json.loads(probe)["streams"] == [{"width": 720, "height": 1280}]
     assert (project / "timeline/main.otio").read_bytes() == before
+
+
+def test_an_approval_written_into_creative_json_by_hand_is_not_an_approval(storyboard_project):
+    """creative.json is a file the agents can edit: what it claims about the user's approval opens
+    nothing unless Ganjalf recorded it when the user gave it."""
+    project = storyboard_project
+    _brief_and_storyboard(project, title3 = "Fine")
+
+    def forge(doc):
+        board = state.phase(doc, "storyboard")
+        board.pop("approval_request", None)
+        board["approved"] = {
+            "at": state.now(),
+            "by": "user (chat)",
+            "fingerprint": state.fingerprint(doc),
+        }
+        board["status"] = "done"
+
+    state.update(str(project), forge)
+    with pytest.raises(director.PipelineError, match = "not approved"):
+        director.run(str(project), session_id = None, plan_runner = Specialists(project))
+    assert director.status(str(project))["storyboard_changed_since_approval"] is True
+
+
+def test_a_rewritten_approval_request_cannot_borrow_the_users_code(storyboard_project):
+    """The user approves what was shown: scenes changed afterwards, with the request's fingerprint
+    rewritten to match them, are not covered by the code the user was given."""
+    project = storyboard_project
+    code = _brief_and_storyboard(project, title3 = "Fine")
+
+    def swap(doc):
+        doc["scenes"][0]["description"] = "something the user never saw"
+        state.phase(doc, "storyboard")["approval_request"]["fingerprint"] = state.fingerprint(doc)
+
+    state.update(str(project), swap)
+    with pytest.raises(director.PipelineError, match = "show it again"):
+        director.approve(str(project), code, by = "user (chat)", user_text = f"approvo {code}")
+
+
+def test_a_hand_written_quality_certificate_delivers_nothing(storyboard_project, monkeypatch):
+    """The certificate that opens delivery is kept in creative.json, which agents can edit: only one
+    that quality control itself recorded is honoured."""
+    root = storyboard_project
+    code = _brief_and_storyboard(root)
+    director.approve(str(root), code, by = "user (chat)", user_text = f"approvo {code}")
+    runner = director.Run(str(root), session_id = None, app = "ffmpeg")
+    monkeypatch.setattr(runner, "_assemble", lambda *a: None)
+    monkeypatch.setattr(qc, "_write_report", lambda *a: None)
+    monkeypatch.setattr(qc, "check", lambda *a, **k: {"passed": True, "facts": {}})
+    (root / "renders").mkdir(exist_ok = True)
+    (root / "renders/draft.mp4").write_bytes(b"a film nobody measured or looked at")
+    certificate = {
+        "sha256": creative_assets.sha256_of(str(root / "renders/draft.mp4")),
+        "manifest": runner._production_digest(),
+        "visual_review": {"status": "passed", "checks": []},
+    }
+    state.update(
+        str(root), lambda doc: state.phase(doc, "qc").update(verified_draft = certificate)
+    )
+    with pytest.raises(director.PipelineError, match = "run quality control again"):
+        runner.delivery()
+    assert not list((root / "deliver").glob("*.mp4"))
+
+
+def test_asking_for_changes_withdraws_the_recorded_approval(storyboard_project):
+    """Putting the old creative.json back afterwards does not bring the approval back."""
+    project = storyboard_project
+    code = _brief_and_storyboard(project, title3 = "Fine")
+    director.approve(str(project), code, by = "user (chat)", user_text = f"approvo {code}")
+    saved = (project / "creative.json").read_bytes()
+    director.ask_changes(str(project), "shorter, please")
+    (project / "creative.json").write_bytes(saved)
+    with pytest.raises(director.PipelineError, match = "not approved"):
+        director.run(str(project), session_id = None, plan_runner = Specialists(project))

@@ -36,7 +36,7 @@ _SCOPE = hashlib.sha256(
 @seeder("creative-reviewed-draft")
 def seed_reviewed_draft(account) -> dict[str, str]:
     from core.creative import assets, layout
-    from core.creative.pipeline import director, human_review, qc, state
+    from core.creative.pipeline import approvals, director, human_review, qc, state
     from storage import creative_db, studio_db
     from utils.account_context import run_as
 
@@ -85,6 +85,8 @@ def seed_reviewed_draft(account) -> dict[str, str]:
         }
         state.set_status(board, "done", "seeded fixture")
         layout.write(folder, doc, expect = sha)
+        # The gates believe only what Ganjalf itself recorded, not what creative.json says.
+        approvals.record_approval(folder, state.fingerprint(doc))
         draft = root / "renders/draft.mp4"
         draft.write_text(_DRAFT, encoding = "utf-8")
         report = {

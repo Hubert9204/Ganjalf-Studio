@@ -106,23 +106,25 @@ def update(
 ):
     """Apply ``change(doc)`` to creative.json and write it, reading again if someone wrote it meanwhile.
     Returns what ``change`` returned."""
-    for attempt in range(attempts):
-        doc, sha, _ = layout.read(workdir)
-        if expected_sha is not None and sha != expected_sha:
-            raise layout.ConflictError("creative.json changed since it was read; review it again")
-        before = copy.deepcopy(doc)
-        out = change(doc)
-        if doc == before:
-            return out
-        doc["updated"] = now()
-        try:
-            layout.write(workdir, doc, expect = sha)
-            return out
-        except layout.ConflictError:
-            if attempt == attempts - 1:
-                raise
-            time.sleep(0.05)
-    return None
+    # Read, change and write as one step among Ganjalf's own writers.
+    with layout.lock(workdir):
+        for attempt in range(attempts):
+            doc, sha, _ = layout.read(workdir)
+            if expected_sha is not None and sha != expected_sha:
+                raise layout.ConflictError("creative.json changed since it was read; review it again")
+            before = copy.deepcopy(doc)
+            out = change(doc)
+            if doc == before:
+                return out
+            doc["updated"] = now()
+            try:
+                layout.write(workdir, doc, expect = sha)
+                return out
+            except layout.ConflictError:
+                if attempt == attempts - 1:
+                    raise
+                time.sleep(0.05)
+        return None
 
 
 def scene_by_id(doc: dict, scene_id: str) -> Optional[dict]:

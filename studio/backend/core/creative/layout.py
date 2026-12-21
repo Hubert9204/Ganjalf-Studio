@@ -13,6 +13,7 @@ import hashlib
 import json
 import os
 import tempfile
+import threading
 from typing import Optional
 
 from . import schema
@@ -45,14 +46,34 @@ def read(workdir: str) -> tuple[dict, str, bool]:
     return doc, _digest(data), migrated
 
 
+_locks_guard = threading.Lock()
+_locks: dict[str, threading.RLock] = {}
+
+
+def lock(workdir: str) -> threading.RLock:
+    """One lock per project folder, for the writers inside Ganjalf (specialists at once, chat, app).
+
+    The sha check alone is not enough between threads: two of them can both pass it and the second
+    replace drops the first one's change. A hand edit or an outside program is still only detected.
+    """
+    key = os.path.normcase(os.path.realpath(workdir))
+    with _locks_guard:
+        return _locks.setdefault(key, threading.RLock())
+
+
 def write(workdir: str, doc: dict, *, expect: Optional[str]) -> str:
     """Write ``doc`` atomically; ``expect`` is the sha256 the file must still have (None: must not exist).
     Returns the new sha256."""
     problems = schema.validate(doc)
     if problems:
         raise schema.SchemaError("; ".join(problems))
-    target = path_of(workdir)
     data = (json.dumps(doc, ensure_ascii = False, indent = 2) + "\n").encode("utf-8")
+    with lock(workdir):
+        return _replace(workdir, data, expect)
+
+
+def _replace(workdir: str, data: bytes, expect: Optional[str]) -> str:
+    target = path_of(workdir)
     try:
         with open(target, "rb") as handle:
             current: Optional[str] = _digest(handle.read())

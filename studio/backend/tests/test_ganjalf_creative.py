@@ -1136,3 +1136,35 @@ def test_variant_preview_rejects_linked_movie_and_manifest(client, tmp_path):
     (root / "manifest.json").unlink()
     (root / "manifest.json").symlink_to(external_manifest)
     assert http.get(base).json()["variants"] == []
+
+
+def test_three_writers_at_once_lose_no_change(tmp_path):
+    """Specialists work on the same project at the same time: each change to creative.json must
+    survive the others', whichever finishes first."""
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from core.creative import layout
+    from core.creative.pipeline import state
+
+    root = tmp_path / "shared"
+    root.mkdir()
+    layout.init(str(root), "Shared")
+    names = ("editor", "graphics", "voice")
+    rounds = 25
+    together = Barrier(len(names))
+
+    def work(name: str) -> None:
+        for number in range(rounds):
+            together.wait(timeout = 30)
+            state.update(
+                str(root),
+                lambda doc: doc.setdefault("extra", {}).update({f"{name}-{number}": number}),
+            )
+
+    with ThreadPoolExecutor(max_workers = len(names)) as pool:
+        for future in [pool.submit(work, name) for name in names]:
+            future.result(timeout = 60)
+    extra = layout.read(str(root))[0]["extra"]
+    lost = [f"{n}-{i}" for n in names for i in range(rounds) if f"{n}-{i}" not in extra]
+    assert not lost, lost
