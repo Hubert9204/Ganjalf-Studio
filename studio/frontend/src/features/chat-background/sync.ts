@@ -14,6 +14,7 @@ import {
 	applyServerBackground,
 	backgroundRevision,
 	hydrateBackground,
+	isDefaultBackground,
 	readBackgroundSync,
 	recordUploadedImage,
 	setBackgroundChangeListener,
@@ -70,11 +71,19 @@ async function pull() {
 		loadChatBackground(),
 		readBackgroundSync(),
 	]);
-	const local = useBackgroundStore.getState().value;
+	const shown = useBackgroundStore.getState().value;
+	// The built-in picture is not this browser's own: the account's choice always wins over it.
+	const isDefault = isDefaultBackground(shown);
+	const local = isDefault ? null : shown;
+	const stamp = { updatedAt: remote.updatedAt, sha256: remote.image?.sha256 ?? null };
+	if (isDefault && remote.saved && !remote.image) {
+		// Removed from another device: the built-in picture must not come back.
+		if (changes === started) await applyServerBackground(null, stamp, revision);
+		return;
+	}
 	const plan = planBackgroundPull(remote, sync, Boolean(local));
 	if (plan === "push") return push();
 	if (plan === "keep") return;
-	const stamp = { updatedAt: remote.updatedAt, sha256: remote.image?.sha256 ?? null };
 	if (plan === "clear" || !remote.image) {
 		if (changes === started) await applyServerBackground(null, stamp, revision);
 		return;

@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import { accountDatabaseName } from "@/lib/account-transition";
 import {
+	DEFAULT_ADJUSTMENTS,
 	sanitizeAdjustments,
 	type ChatBackgroundValue,
 	type BackgroundAdjustments,
@@ -93,6 +94,26 @@ function currentDatabase() {
 	}
 	return database;
 }
+// The picture everyone starts with, until they choose their own or remove it. Held in memory only:
+// nothing is saved or sent, so it never counts as the user's choice.
+let defaultBlob: Blob | null = null;
+export function isDefaultBackground(value: ChatBackgroundValue | null): boolean {
+	return value !== null && value.blob === defaultBlob;
+}
+async function loadDefault(db: Dexie): Promise<ChatBackgroundValue | null> {
+	try {
+		// A sync row means this browser already saw a choice, a removal included.
+		if (await db.table("backgrounds").get("sync")) return null;
+		const response = await fetch(
+			new URL("../../assets/default-chat-background.webp", import.meta.url),
+		);
+		if (!response.ok) return null;
+		defaultBlob = await response.blob();
+		return { ...DEFAULT_ADJUSTMENTS, blob: defaultBlob };
+	} catch {
+		return null;
+	}
+}
 export function hydrateBackground(): Promise<void> {
 	const db = currentDatabase();
 	if (!hydration) {
@@ -100,7 +121,7 @@ export function hydrateBackground(): Promise<void> {
 		hydration = db
 			.table("backgrounds")
 			.get("current")
-			.then((row) => {
+			.then(async (row) => {
 				if (ticket !== revision) return;
 				committed =
 					row?.value?.blob instanceof Blob
@@ -108,7 +129,9 @@ export function hydrateBackground(): Promise<void> {
 						: null;
 				committedSha =
 					committed && typeof row?.sha256 === "string" ? row.sha256 : null;
-				useBackgroundStore.setState({ value: committed, ready: true });
+				const value = committed ?? (row ? null : await loadDefault(db));
+				if (ticket !== revision) return;
+				useBackgroundStore.setState({ value, ready: true });
 			})
 			.catch(() => {
 				if (ticket === revision)
