@@ -7,9 +7,12 @@ L'utente vuole ogni comunicazione **in italiano**.
 
 - M9 **aperta**. Ultimo tuo commit `8705686`: CI verde (Mac saltato).
 - Commit miei: `0c1ef09` (cancelli e scritture), `2955d7f` (compiti a gruppi,
-  varianti interrotte), `3d65078` (sfondo di default), più quello dei documenti.
-  Controlla la loro CI: non era conclusa quando ho scritto.
-- Il PC non è aggiornato ai miei commit: serve `git pull` e riavvio.
+  varianti interrotte), `3d65078` (sfondo di default), `f83b9de` (film muto),
+  più quelli dei documenti. Controlla la CI degli ultimi.
+- Il PC ha i commit fino a `12e04f2`; per `f83b9de` serve `git pull` e riavvio.
+- Provati sul PC: rifiuto della vecchia approvazione, nuova approvazione,
+  montaggio, variante 9:16 `cover` con FilmCraft (`m9f-filmcraft-cover`), titolo
+  `contrast` via FilmCraft. Il motore di QA-CREATIVE-M8 è tornato `ffmpeg`.
 
 ## Invarianti nuove: non romperle
 
@@ -24,18 +27,17 @@ L'utente vuole ogni comunicazione **in italiano**.
 4. Ogni lettura-modifica-scrittura di `creative.json` passa da `state.update` o
    sta dentro `layout.lock(workdir)`.
 5. Compiti per specialisti su più scene: usa `director._tasks` (8 scene).
-6. Non approvare tu storyboard, permessi o voce per conto dell'utente, nemmeno
-   "per prova": chiedigli di farlo.
+6. Non approvare storyboard, permessi o voce per conto dell'utente. Il 22/12 ha
+   autorizzato Claude ad approvare gli storyboard dei soli **progetti di prova**;
+   per te chiedi a lui.
 
 ## Da fare, in ordine
 
-1. **Sul PC dopo l'aggiornamento** (l'utente fa l'accesso):
-   - rimostrare lo storyboard di un progetto di prova e farlo approvare
-     all'utente (le approvazioni precedenti non valgono più);
-   - varianti `framing=cover` con FilmCraft e FFmpeg, ispezionando i fotogrammi;
-   - sfondo di default in un browser senza sfondo scelto, poi rimozione e
-     ricarica (non deve tornare);
-   - stile titolo `contrast` via MCP FilmCraft (residuo di M8).
+1. **Sul PC dopo l'aggiornamento:**
+   - `action=run` su QA-CREATIVE-M8: il controllo qualità non deve più bocciare
+     il silenzio (solo avviso) né chiamare lo specialista voce;
+   - sfondo di default su un account senza sfondo salvato (quello dell'utente ne
+     ha uno suo: non rimuoverlo senza chiedere), poi rimozione e ricarica.
 2. **Tre specialisti veri in parallelo**: servono almeno 3 slot del modello.
    Controlla la VRAM (RTX 4060 8 GB) prima di alzarli.
 3. **Trailer di 90 s**: materiali e approvazione dell'utente, spesa 0 €, tutto
@@ -46,6 +48,15 @@ L'utente vuole ogni comunicazione **in italiano**.
    provenienza transitiva; un effetto animato reale.
 5. Consenso voce: legarlo a un dato lato server (il registro
    `creative_generations` non salva la voce scelta).
+
+## Aperti, visti nel collaudo
+
+- Il selettore rapido ha caricato Qwen con 8.192 token (`requested_context_length`
+  0) con 128.000 nel profilo salvato: da riprodurre.
+- A finestra piena il risultato dello strumento è omesso (il codice di
+  approvazione si perde) e la chat mostra `INTERRUPTED_REPLY_MESSAGE`
+  (server riavviato / pagina chiusa), che è fuorviante.
+- Variante `cover`: titolo a sinistra con FilmCraft, centrato con FFmpeg.
 
 ## Comandi
 

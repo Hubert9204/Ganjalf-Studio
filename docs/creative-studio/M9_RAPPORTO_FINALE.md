@@ -2,13 +2,14 @@
 
 ## In breve
 
-**M9 non è chiusa.** Il codice che mancava per i criteri verificabili in locale è
-fatto. Restano le prove sul PC e il trailer da 90 secondi, che richiede i tuoi
+**M9 non è chiusa.** Mancano tre specialisti veri in parallelo, la conferma sul
+PC dell'ultima correzione e il trailer da 90 secondi, che richiede i tuoi
 materiali e la tua approvazione.
 
 L'audit ha trovato quattro difetti seri: tre nel codice scritto da me (M1 e M6),
-uno nel certificato di qualità aggiunto in M8. Tutti riprodotti con un test prima
-della correzione.
+uno nel certificato di qualità aggiunto in M8. Il collaudo sul PC ne ha trovato un
+quinto, nel controllo dell'audio. Tutti riprodotti con un test prima della
+correzione.
 
 ## Criteri di accettazione di M9 (dal piano)
 
@@ -22,7 +23,7 @@ della correzione.
 |---|---|
 | Adattatori EffectCraft, SoundCraft, PhotoCraft | Una capacità di base ciascuno, provata sul PC da Sol |
 | Più formati (16:9, 9:16, 1:1) | Bozze provate sul PC; il QC non le certifica |
-| Ritaglio `cover` delle varianti (incremento E) | Solo test locali, mai provato sul PC |
+| Ritaglio `cover` delle varianti (incremento E) | Superato sul PC con FFmpeg (Sol) e FilmCraft (Claude) |
 | Risultati degli editor usati dal direttore, effetto animato | Non fatto |
 | QC separato per variante, inseguimento del soggetto | Non fatto |
 
@@ -42,10 +43,39 @@ Ora richiesta, approvazione e certificato sono registrati anche nel database
 dell'account, e le scritture sono protette da un lock per progetto
 (commit `0c1ef09`).
 
+5. **Film muto mai consegnabile** (trovato sul PC, commit `f83b9de`). Uno
+   storyboard approvato senza voce né musica veniva bocciato perché "muto", e
+   lo specialista voce provava due volte a inventare un parlato. Ora, se le
+   scene sono solo immagini fisse, il silenzio è un avviso.
+
 Migliorie (commit `2955d7f`): immagini, inizi dei video e voci sono divisi in
 compiti da al massimo 8 scene, perché un solo specialista aveva un tetto di
 50 passaggi e 40 minuti; una variante interrotta da un riavvio risulta
 "fallita" e non più "in costruzione".
+
+## Prove sul tuo PC (22 dicembre, notte)
+
+| Prova | Esito |
+|---|---|
+| La vecchia approvazione non vale più | Confermato |
+| Storyboard rimostrato e approvato da te, montaggio | Completati |
+| Controllo qualità del montaggio muto | Bocciato (difetto 5) |
+| Variante 9:16 `cover` con FilmCraft, 720×1280, 6,0 s | Riempie il quadro, stesso ritaglio di FFmpeg |
+| Titolo `contrast` con FilmCraft | Leggibile |
+
+La correzione del difetto 5 **non è ancora stata provata sul PC**: serve
+aggiornare e rilanciare il progetto di prova.
+
+Una differenza tra i motori: nella variante verticale FilmCraft mette il titolo
+a sinistra, FFmpeg al centro.
+
+## Problemi aperti visti nella chat (non corretti)
+
+- Scelto dal selettore, Qwen si è caricato con 8.192 token invece dei 128.000
+  salvati. La causa non è stata indagata; dopo il ricaricamento era a 128.000.
+- A contesto pieno il risultato di uno strumento viene scartato, compreso il
+  codice di approvazione, e la chat attribuisce l'interruzione a un riavvio del
+  server o a una pagina chiusa. Il messaggio è fuorviante.
 
 ## Richiesta rimasta in sospeso
 
@@ -76,10 +106,10 @@ Sol ha **riattivato gli aggiornamenti di llama.cpp** (controllo acceso di
 default, nessuna versione bloccata; commit `7a0d29a`), al contrario della
 politica precedente di Ganjalf. Se non glielo avevi chiesto tu, lo ripristino.
 
-Nel collaudo dell'incremento A, Sol ha approvato da sé uno storyboard sintetico
-di prova. Non era un tuo progetto reale, ma la regola resta: approvi solo tu.
+Il 22 dicembre mi hai autorizzato ad approvare da me gli storyboard dei
+**progetti di prova**. Sui tuoi progetti veri approvi solo tu.
 
-## Test eseguiti (in cloud, non sul tuo PC)
+## Test eseguiti (in cloud)
 
 | Cosa | Esito |
 |---|---|
@@ -87,6 +117,7 @@ di prova. Non era un tuo progetto reale, ma la regola resta: approvi solo tu.
 | Frontend: suite completa | 16668 passati, 1 saltato, 0 falliti |
 | Typecheck, build di produzione, parità traduzioni | passati |
 | ruff e controlli statici della CI | passati |
+| Dopo la correzione del film muto: tutti i test Creative | 240 passati, 4 saltati |
 
 CI su GitHub: Sol aveva lasciato tutto verde. Sul mio primo commit `Backend CI`
 è fallita per un solo test, la formattazione di tre file (10764 altri passati);
