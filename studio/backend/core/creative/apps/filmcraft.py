@@ -20,6 +20,7 @@ from typing import Optional
 from .. import otio
 from . import commands, launch, locks, mcp, paths
 from core.inference import gpu_coordinator
+from core.media.project import TITLE_STYLES
 
 from .contract import CapabilityError, Result
 
@@ -29,9 +30,11 @@ TICKS = 254_016_000_000
 DEFAULT_PROJECT = "apps/filmcraft/main.fcproj"
 
 
-def title_appearance(height: int) -> dict:
-    """A light title with a dark outer stroke, readable on both rock/snow and dark footage."""
-    return {
+def title_appearance(height: int, style: str = "outline") -> dict:
+    """A light title with an outer stroke, optionally on a dark translucent backplate."""
+    if style not in TITLE_STYLES:
+        raise CapabilityError("title_style must be outline or contrast")
+    props = {
         "fill": True,
         "fill_color": "#ffffff",
         "stroke": True,
@@ -39,6 +42,15 @@ def title_appearance(height: int) -> dict:
         "stroke_width": max(2, round(height / 180)),
         "stroke_type": "outer",
     }
+    if style == "contrast":
+        props.update(
+            stroke_width = max(3, round(height / 120)),
+            background = True,
+            background_color = "#000000",
+            background_opacity = 65,
+            background_size = max(12, round(height / 26)),
+        )
+    return props
 
 
 def _sha(path: str) -> Optional[str]:
@@ -128,14 +140,14 @@ class FilmCraft:
             out["fps"] = float(rate)
         return out
 
-    def _add_titles(self, session: mcp.Session, titles: list[tuple[int, str]]) -> list[str]:
+    def _add_titles(self, session: mcp.Session, titles: list[tuple[int, str, str]]) -> list[str]:
         clips, seq = self._picture_clips(session)
         settings = seq.get("settings") or {}
         rate = settings.get("frame_rate") or {"num": 30, "den": 1}
         fps = float(rate.get("num", 30)) / float(rate.get("den", 1) or 1)
         width, height = settings.get("width", 1280), settings.get("height", 720)
         warnings = []
-        for index, text in titles:
+        for index, text, style in titles:
             if index >= len(clips):
                 warnings.append(f"there is no clip {index} for the title {text!r}")
                 continue
@@ -162,7 +174,7 @@ class FilmCraft:
                 {
                     "clip": created["clip"],
                     "layer": created.get("layer", 0),
-                    "props": title_appearance(height),
+                    "props": title_appearance(height, style),
                 },
             )
         return warnings
@@ -257,9 +269,9 @@ class FilmCraft:
             for c in (clips[0]["children"] if clips else [])
             if c.get("OTIO_SCHEMA") in ("Clip.1", "Clip.2")
         ):
-            text = ((item.get("metadata") or {}).get(otio.KEY) or {}).get("text")
-            if text:
-                titles.append((index, text))
+            meta = (item.get("metadata") or {}).get(otio.KEY) or {}
+            if meta.get("text"):
+                titles.append((index, meta["text"], meta.get("title_style", "outline")))
         with locks.hold(project) as waited:
             before = _sha(project)
             os.makedirs(os.path.dirname(project), exist_ok = True)
@@ -311,7 +323,11 @@ class FilmCraft:
             session = self._session(project)
             try:
                 warnings = self._add_titles(
-                    session, [(op["clip"], op["text"]) for op in params["ops"]]
+                    session,
+                    [
+                        (op["clip"], op["text"], op.get("title_style", "outline"))
+                        for op in params["ops"]
+                    ],
                 )
                 self._save(session, project, before)
             finally:

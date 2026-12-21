@@ -186,14 +186,14 @@ class FilmCraftDesktop:
         )
         return clips, (seq if isinstance(seq, dict) else {})
 
-    def _add_titles(self, titles: list[tuple[int, str]]) -> list[str]:
+    def _add_titles(self, titles: list[tuple[int, str, str]]) -> list[str]:
         clips, seq = self._picture_clips()
         settings = seq.get("settings") or {}
         rate = settings.get("frame_rate") or {"num": 30, "den": 1}
         fps = float(rate.get("num", 30)) / float(rate.get("den", 1) or 1)
         width, height = settings.get("width", 1280), settings.get("height", 720)
         warnings = []
-        for index, text in titles:
+        for index, text, style in titles:
             if index >= len(clips):
                 warnings.append(f"there is no clip {index} for the title {text!r}")
                 continue
@@ -217,7 +217,7 @@ class FilmCraftDesktop:
                 {
                     "clip": created["clip"],
                     "layer": created.get("layer", 0),
-                    "props": title_appearance(height),
+                    "props": title_appearance(height, style),
                 },
             )
         return warnings
@@ -267,9 +267,9 @@ class FilmCraftDesktop:
             for c in (video[0]["children"] if video else [])
             if c.get("OTIO_SCHEMA") in ("Clip.1", "Clip.2")
         ):
-            text = ((item.get("metadata") or {}).get(otio.KEY) or {}).get("text")
-            if text:
-                titles.append((index, text))
+            meta = (item.get("metadata") or {}).get(otio.KEY) or {}
+            if meta.get("text"):
+                titles.append((index, meta["text"], meta.get("title_style", "outline")))
         with locks.hold(project) as waited:
             before = _sha(project)
             self.check_same_project()
@@ -306,7 +306,9 @@ class FilmCraftDesktop:
         with locks.hold(project) as waited:
             before = _sha(project)
             self._require_open(project)
-            warnings = self._add_titles([(op["clip"], op["text"]) for op in params["ops"]])
+            warnings = self._add_titles(
+                [(op["clip"], op["text"], op.get("title_style", "outline")) for op in params["ops"]]
+            )
             self._save(project, before)
         return self._result("timeline.edit", [project], warnings, waited = round(waited, 2))
 

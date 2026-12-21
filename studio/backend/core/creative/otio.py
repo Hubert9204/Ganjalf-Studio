@@ -244,6 +244,8 @@ def from_media(
     picture, sound = [], []
     for c, length in zip(project.clips, lengths):
         meta = {KEY: {"volume": c.volume, "text": c.text, "kind": c.kind}}
+        if c.title_style != "outline":
+            meta[KEY]["title_style"] = c.title_style
         picture.append(clip(_url(c.file, otio_dir), c.start, length, rate, meta))
         if c.kind == "image" or project.sound_only:
             sound.append(gap(length, rate))
@@ -335,6 +337,8 @@ def to_media(doc: dict, otio_dir: str = "timeline") -> dict:
             found["volume"] = meta["volume"]
         if meta.get("text"):
             found["text"] = meta["text"]
+        if "title_style" in meta:
+            found["title_style"] = meta["title_style"]
         if at:
             found["at"] = round(at, 6)
         return found

@@ -13,6 +13,8 @@ import datetime as _dt
 import re
 from typing import Any, Callable
 
+from core.media.project import TITLE_STYLES
+
 SCHEMA = "ganjalf.creative"
 VERSION = 1
 FILE = "creative.json"
@@ -265,6 +267,8 @@ def validate(doc: Any) -> list[str]:
             scene_ids.add(sid)
         _text(scene.get("title"), f"{where}.title", problems, 300)
         _text(scene.get("description"), f"{where}.description", problems)
+        if scene.get("title_style", "outline") not in TITLE_STYLES:
+            problems.append(f"{where}.title_style must be outline or contrast")
         seconds = scene.get("duration_seconds")
         if seconds is not None and (
             not isinstance(seconds, (int, float))

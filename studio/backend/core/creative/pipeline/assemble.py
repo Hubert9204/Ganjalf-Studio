@@ -95,6 +95,8 @@ def media_project(workdir: str, doc: dict) -> dict:
             clip["volume"] = float(scene["volume"])
         if scene.get("title_text"):
             clip["text"] = str(scene["title_text"])
+            if scene.get("title_style"):
+                clip["title_style"] = scene["title_style"]
         clips.append(clip)
         voice = state.asset_by_id(doc, scene.get("voice_asset") or "")
         if voice is not None:

@@ -12,6 +12,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
+from core.media.project import TITLE_STYLES
+
 VERSION = 2
 
 # capability -> (what it does, kind). The kind drives permissions: "write" stays in the project,
@@ -115,6 +117,11 @@ def check(capability: str, params: Any) -> dict:
         for index, op in enumerate(ops):
             if not isinstance(op, dict) or op.get("op") not in EDIT_OPS:
                 raise CapabilityError(f"ops[{index}].op must be one of {', '.join(EDIT_OPS)}")
+            unknown = set(op) - {"op", "clip", "text", "title_style"}
+            if unknown:
+                raise CapabilityError(
+                    f"ops[{index}] unknown parameters: {', '.join(sorted(unknown))}"
+                )
             clip = op.get("clip")
             if not isinstance(clip, int) or isinstance(clip, bool) or clip < 0:
                 raise CapabilityError(
@@ -123,7 +130,12 @@ def check(capability: str, params: Any) -> dict:
             text = op.get("text")
             if not isinstance(text, str) or not text.strip() or len(text) > 300:
                 raise CapabilityError(f"ops[{index}].text must be 1 to 300 characters")
-            checked.append({"op": "title", "clip": clip, "text": text.strip()})
+            item = {"op": "title", "clip": clip, "text": text.strip()}
+            if "title_style" in op:
+                if op["title_style"] not in TITLE_STYLES:
+                    raise CapabilityError(f"ops[{index}].title_style must be outline or contrast")
+                item["title_style"] = op["title_style"]
+            checked.append(item)
         out["ops"] = checked
     elif capability == "frame.render":
         allowed |= {"seconds", "out"}

@@ -1401,3 +1401,28 @@ def test_quality_restores_explicit_mix_before_assembly_without_new_storyboard(
     assert calls == [1.0]
     assert state.fingerprint(runner.doc()) == before
     assert runner.doc()["scenes"][0]["voice_asset"] == voice
+
+
+def test_contrast_title_style_persists_across_qc_rebuild_without_reapproval(storyboard_project):
+    from core.creative import otio
+    from core.creative.pipeline import assemble, human_review
+
+    root = storyboard_project
+    code = _brief_and_storyboard(root, title3 = "Fine")
+    director.approve(str(root), code, by = "user (chat)", user_text = f"approvo {code}")
+    state.update(str(root), lambda doc: doc["scenes"][1].update(asset = doc["scenes"][0]["asset"]))
+    before = layout.read(str(root))[0]
+    with pytest.raises(specialists.SceneError, match = "title_style"):
+        specialists.change_scene(str(root), {"scene": "s1", "title_style": "invalid"})
+    specialists.change_scene(str(root), {"scene": "s1", "title_style": "contrast"})
+    after = layout.read(str(root))[0]
+    assert state.fingerprint(before) == state.fingerprint(after)
+    assert human_review.production_digest(before) != human_review.production_digest(after)
+    assert not director.status(str(root))["storyboard_changed_since_approval"]
+    for _ in range(2):
+        made = assemble.write_timeline(str(root), layout.read(str(root))[0])
+        assert made["clips"][0]["title_style"] == "contrast"
+        assert "title_style" not in made["clips"][2]
+        restored = otio.to_media(otio.read(str(root / assemble.OTIO)))
+        assert restored["clips"][0]["title_style"] == "contrast"
+        assert "title_style" not in restored["clips"][2]

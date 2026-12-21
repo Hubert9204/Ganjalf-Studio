@@ -256,6 +256,10 @@ def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dic
             for key in ("title_text", "voice_text"):
                 if raw.get(key):
                     scene[key] = str(raw[key]).strip()[:1000]
+            if "title_style" in raw:
+                if raw["title_style"] not in schema.TITLE_STYLES:
+                    raise PipelineError(f"scene {sid}: title_style must be outline or contrast")
+                scene["title_style"] = raw["title_style"]
             if isinstance(raw.get("start"), (int, float)) and not isinstance(
                 raw.get("start"), bool
             ):
@@ -1147,7 +1151,8 @@ TOOL = {
             "brief (goal, audience, duration_seconds, formats like '1280x720', notes, language, voice = a "
             "saved voice id or 'saved:Exact voice name' for local generation, style {tone, palette, fonts, rules (numeric linear mix gains: video_gain_min, video_gain_max, voice_gain, music_gain; use name: value)}); "
             "storyboard (scenes: [{id, title, description, duration_seconds, asset = a picture of the "
-            "project OR prompt = a picture to generate, start, title_text, voice_text, volume, voice_volume}], optional "
+            "project OR prompt = a picture to generate, start, title_text, title_style (outline or contrast), "
+            "voice_text, volume, voice_volume}], optional "
             "music {asset = registered audio id, start = source offset, at = timeline offset, duration_seconds, volume = linear gain}; "
             "music null removes the soundtrack; scenes add up to the "
             "brief's length): it returns a code; show the storyboard to the user and ask them to reply "

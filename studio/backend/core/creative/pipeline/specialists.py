@@ -19,6 +19,8 @@ import math
 import os
 from typing import Any, Optional
 
+from core.media.project import TITLE_STYLES
+
 from . import state
 
 EDITOR = "creative-editor"
@@ -68,7 +70,9 @@ SPECIALISTS: tuple[dict, ...] = (
             "task says otherwise), then give it to the scene: creative_scene with the asset id the "
             "result names. A title must be read whole; a title whose rectangle goes past the frame is cut. Shorten "
             "such a title (creative_scene title_text) keeping its meaning and its language: creative_scene "
-            "measures the new title at once and says whether it fits. The director rebuilds and checks the rendered film."
+            "measures the new title at once and says whether it fits. For poor contrast, set creative_scene "
+            "title_style=contrast (dark translucent backplate and stronger outline). Do not edit the app file: "
+            "the director rebuilds from the current scenes and checks the rendered film."
         ),
     },
     {
@@ -163,7 +167,8 @@ TOOL = {
         "description": (
             "Change one scene of the approved storyboard (creative.json), in what is left to the "
             "specialists: asset (the id of the picture, image or video, it shows), start (seconds into "
-            "that video), title_text, voice_text, voice_asset (the id of its generated voice line), "
+            "that video), title_text, title_style (outline or contrast; persistent across rebuilds), "
+            "voice_text, voice_asset (the id of its generated voice line), "
             "volume, voice_volume (1 is unchanged). Its length, description and order belong to the "
             "user's approval and cannot be changed here."
         ),
@@ -174,6 +179,7 @@ TOOL = {
                 "asset": {"type": "string"},
                 "start": {"type": "number"},
                 "title_text": {"type": "string"},
+                "title_style": {"type": "string", "enum": list(TITLE_STYLES)},
                 "voice_text": {"type": "string"},
                 "voice_asset": {"type": "string"},
                 "volume": {"type": "number"},
@@ -233,6 +239,10 @@ def change_scene(
                 clean[key] = asset["id"]
             elif key == "start":
                 clean[key] = _number(value, "start", 0, 4 * 3600)
+            elif key == "title_style":
+                if value not in TITLE_STYLES:
+                    raise SceneError("title_style must be outline or contrast")
+                clean[key] = value
             elif key in ("volume", "voice_volume"):
                 clean[key] = _number(value, key, 0, 4)
             else:

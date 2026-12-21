@@ -29,6 +29,7 @@ PRODUCTION_FIELDS = (
     "asset",
     "start",
     "title_text",
+    "title_style",
     "voice_text",
     "voice_asset",
     "volume",

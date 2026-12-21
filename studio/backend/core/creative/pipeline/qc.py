@@ -362,6 +362,7 @@ def review_context(
                 "origin": asset.get("origin"),
                 "picture_prompt": scene.get("prompt"),
                 "title_text": scene.get("title_text"),
+                "title_style": scene.get("title_style", "outline"),
                 "voice_text": scene.get("voice_text"),
                 "voice_model": generation.get("model"),
                 "voice_route": generation.get("route"),
@@ -400,7 +401,10 @@ def review_context(
         "Absent authorization is missing evidence, not proof of an explicit denial. "
         "Do not infer consent, spoken pronunciation, intelligibility, motion, or historical truth "
         "from static frames or settings. Mark claims without adequate evidence unverified; "
-        "a concrete contradiction is failed, not unverified."
+        "a concrete contradiction is failed, not unverified. Distinguish prohibitions on claiming an identity, "
+        "date or attribution from positive claims about reality: inspect what the film says or displays to "
+        "check whether it makes a prohibited claim. Do not invent a requirement to prove the opposite factual "
+        "claim. A separate affirmative historical or geographic claim still needs reliable evidence."
     )
 
 

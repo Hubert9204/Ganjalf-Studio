@@ -212,6 +212,7 @@ class Ffmpeg:
                 clips[op["clip"]] = {
                     **({"file": item} if isinstance(item, str) else item),
                     "text": op["text"],
+                    **({"title_style": op["title_style"]} if "title_style" in op else {}),
                 }
             self._write(project, raw, before)
         return self._result("timeline.edit", [project], warnings, waited = round(waited, 2))

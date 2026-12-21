@@ -177,6 +177,16 @@ def test_the_contract_checks_its_parameters():
         ("nope", {}, "unknown capability"),
         ("timeline.edit", {"ops": []}, "1 to 100"),
         ("timeline.edit", {"ops": [{"op": "zoom", "clip": 0, "text": "x"}]}, "must be one of"),
+        (
+            "timeline.edit",
+            {"ops": [{"op": "title", "clip": 0, "text": "x", "style": {}}]},
+            "unknown parameters",
+        ),
+        (
+            "timeline.edit",
+            {"ops": [{"op": "title", "clip": 0, "text": "x", "title_style": "bad"}]},
+            "title_style",
+        ),
         ("frame.render", {"out": "a.jpg"}, ".png"),
         ("media.export", {"format": "gif"}, "format"),
         ("media.export", {"bogus": 1}, "unknown parameters"),
@@ -954,7 +964,7 @@ def test_filmcraft_titles_have_high_contrast_and_separate_layers(project, monkey
         return {}
 
     monkeypatch.setattr(adapter, "_command", command)
-    assert adapter._add_titles(None, [(0, "A"), (1, "B")]) == []
+    assert adapter._add_titles(None, [(0, "A", "outline"), (1, "B", "contrast")]) == []
     assert [name for name, _ in calls] == ["graphics.newText", "graphics.set"] * 2
     for new, style in ((calls[0][1], calls[1][1]), (calls[2][1], calls[3][1])):
         assert new["newClip"] is True
@@ -962,3 +972,111 @@ def test_filmcraft_titles_have_high_contrast_and_separate_layers(project, monkey
         assert style["props"]["fill_color"] == "#ffffff"
         assert style["props"]["stroke_width"] >= 4
     assert calls[1][1]["clip"] != calls[3][1]["clip"]
+    assert not calls[1][1]["props"].get("background")
+    assert calls[3][1]["props"]["background"] is True
+    assert calls[3][1]["props"]["background_opacity"] == 65
+    assert calls[3][1]["props"]["stroke_width"] >= 6
+
+
+def test_title_style_survives_otio_and_changes_ffmpeg_render():
+    from core.media import project as media
+
+    raw = {
+        "output": "renders/a.mp4",
+        "clips": [
+            {"file": "assets/source/a.png", "end": 2, "text": "A", "title_style": "contrast"},
+            {"file": "assets/source/b.png", "end": 2, "text": "B"},
+        ],
+    }
+    restored = otio.to_media(otio.from_media(raw, {}))
+    parsed = media.parse(restored)
+    assert [c.title_style for c in parsed.clips] == ["contrast", "outline"]
+    facts = {c.file: {"seconds": 2, "audio": False, "video": True} for c in parsed.clips}
+    cmd = media.command(parsed, facts, {0: "a.txt", 1: "b.txt"}, "renders/m.mp4")
+    graph = cmd[cmd.index("-filter_complex") + 1]
+    assert graph.count("box=1:boxcolor=black@0.65") == 1
+    assert (
+        contract.check(
+            "timeline.edit",
+            {"ops": [{"op": "title", "clip": 0, "text": "A", "title_style": "contrast"}]},
+        )["ops"][0]["title_style"]
+        == "contrast"
+    )
+    raw["clips"][0]["title_style"] = "bad"
+    with pytest.raises(media.ProjectError, match = "title_style"):
+        media.parse(raw)
+
+
+def test_desktop_adapter_uses_same_contrast_style(monkeypatch):
+    from core.creative.apps import desktop, filmcraft
+
+    adapter = object.__new__(desktop.FilmCraftDesktop)
+    monkeypatch.setattr(
+        adapter,
+        "_picture_clips",
+        lambda: (
+            [{"start": 0, "durationFrames": 60}],
+            {"settings": {"width": 1280, "height": 720}},
+        ),
+    )
+    calls = []
+
+    def command(name, params):
+        calls.append((name, params))
+        return {"clip": 1, "layer": 0} if name == "graphics.newText" else {}
+
+    monkeypatch.setattr(adapter, "command", command)
+    assert adapter._add_titles([(0, "A", "contrast")]) == []
+    assert calls[-1] == (
+        "graphics.set",
+        {"clip": 1, "layer": 0, "props": filmcraft.title_appearance(720, "contrast")},
+    )
+
+
+@pytest.mark.skipif(not FFMPEG, reason = "needs ffmpeg")
+def test_contrast_style_darkens_bright_pixels_in_real_ffmpeg_render(tmp_path):
+    from PIL import Image
+    from core.media import project as media
+
+    filters = subprocess.run(
+        ["ffmpeg", "-hide_banner", "-filters"], capture_output = True, check = True
+    )
+    if b"drawtext" not in filters.stdout:
+        pytest.skip("needs ffmpeg with drawtext")
+    Image.new("RGB", (640, 360), "white").save(tmp_path / "bright.png")
+    (tmp_path / "title.txt").write_text("Contrast")
+    for style in ("outline", "contrast"):
+        raw = {
+            "output": f"{style}.mp4",
+            "size": "640x360",
+            "fps": 10,
+            "clips": [{"file": "bright.png", "end": 1, "text": "Contrast", "title_style": style}],
+        }
+        args = media.command(
+            media.parse(raw),
+            {"bright.png": {"video": True, "audio": False, "seconds": 1}},
+            {0: "title.txt"},
+            f"{style}.mp4",
+        )
+        subprocess.run(args, cwd = tmp_path, check = True, capture_output = True)
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-y",
+                "-ss",
+                "0.5",
+                "-i",
+                f"{style}.mp4",
+                "-frames:v",
+                "1",
+                f"{style}.png",
+            ],
+            cwd = tmp_path,
+            check = True,
+            capture_output = True,
+        )
+    before = Image.open(tmp_path / "outline.png").convert("L")
+    after = Image.open(tmp_path / "contrast.png").convert("L")
+    assert sum(a >= 220 and b <= 150 for a, b in zip(before.tobytes(), after.tobytes())) > 500

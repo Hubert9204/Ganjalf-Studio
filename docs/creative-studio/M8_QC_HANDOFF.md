@@ -130,3 +130,62 @@ con autenticazione reale: proprietario su risorsa propria, proprietario
 su risorsa altrui, account corrispondente non proprietario, altro
 account, non autenticato e disattivato. Tutti i 19 test mirati passati,
 Ruff e formatter OK. Nessun cambio al runtime o alle policy di accesso.
+
+## 21 dicembre — consegna reale v1 e persistenza dello stile
+
+Test sul PC del proprietario, dalla UI Brave. Autorizzazione vocale
+registrata nell'app e ancora presente dopo riapertura (cinque take);
+il revisore ha verificato il consenso specifico, senza attribuirgli
+valore di ascolto. Il primo nuovo controllo ha superato quattro
+regole su sei: contrasto del secondo titolo insufficiente secondo
+il revisore, attribuzione geografica non verificata per una lettura
+troppo forte del divieto di identificare il lago. Nessun bypass o
+modifica del rapporto. Il direttore ha tentato un edit di stile:
+timeline.edit ha restituito successo ignorando i parametri sconosciuti.
+Ha quindi provato un backplate direttamente sul progetto FilmCraft
+(con backup), misurando e confrontando frame reali. Quel cambiamento
+non era garantito alla ricostruzione dell'OTIO dal manifest.
+
+La successiva prova completa sullo stesso runtime ha prodotto v1
+direttamente dalla pipeline: 0 difetti tecnici, 0 avvisi, 6/6 criteri
+superati, 30,016 s, 1280x720, 72,72 MB. L'anteprima privata in-app
+ha caricato il video con readyState=4 e senza errori. Il nuovo
+revisore ha accettato il contrasto del titolo; non assumere che il
+backplate manuale sia persistito (la pipeline ricarica il manifest).
+Nei diversi run il verdetto sul contrasto è variato. La riproduzione
+vocale era configurata in locale in italiano, con consenso verificato,
+ma né il revisore né l'assistente esterno hanno ascoltato l'audio.
+Il proprietario deve ancora giudicare pronuncia, mix, ritmo e montaggio.
+M8: consegna tecnica reale raggiunta, accettazione umana ancora aperta.
+Non fare una nuova consegna per sovrascrivere v1.
+
+Correzione strutturale indipendente dal film consegnato: title_style
+outline (compatibile/default) o contrast (backplate scuro + stroke
+più forte), validato in creative_scene, media JSON e OTIO. La scelta
+è della singola scena, registrata nella produzione, non cambia
+la struttura approvata; invalida invece una precedente certificazione
+QC. FilmCraft headless e desktop usano gli stessi parametri; FFmpeg
+disegna un box semitrasparente. Il contratto timeline.edit ora accetta
+title_style e rifiuta argomenti non supportati invece di ignorarli.
+Chiarito al revisore il significato dei divieti di attribuzione senza
+trasformarli in richieste di prova del contrario; non è un via libera
+per affermazioni storiche non supportate. Nessun nuovo costo remoto.
+
+Sette regressioni mirate passate, incluso render reale FFmpeg su
+sfondo luminoso e adapter desktop/headless simulati. Ruff OK.
+Regressione con Bubblewrap attestato: 125 superati, 7 saltati, 7 falliti
+per il probe socket del runner cloud (OS_ISOLATION_UNAVAILABLE).
+La suite più ampia nel cloud presenta limiti di Bubblewrap/socket
+e dipendenze del bridge; non dichiararla verde. In particolare,
+il nuovo backplate tramite MCP FilmCraft va ancora provato sul PC
+reale dopo aggiornamento; non alterare v1 per questa prova.
+CI precedente c025939: tutta Backend CI verde, Core ancora in corso
+al momento del controllo. La nuova CI non ha ancora un verdetto.
+Nessun dato personale, immagine o traccia vocale pubblicata.
+
+Nota per Claude: la consegna v1 è un vero export, non un report
+simulato. Prima di chiudere M8 chiedere la valutazione del proprietario;
+per M9 mantenere distinta la correzione di stile persistente
+dall'editing diretto nell'applicazione. Annotare anche l'occasionale
+errore del browser su chunk JS di una build precedente dopo aggiornamento,
+risolto da refresh; verificare eventualmente un gestore di stale chunks.

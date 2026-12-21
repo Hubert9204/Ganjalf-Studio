@@ -27,6 +27,7 @@ MAX_CLIPS = 60
 MAX_SECONDS = 4 * 3600
 IMAGE_SECONDS = 4.0
 RATE = 48000
+TITLE_STYLES = ("outline", "contrast")
 # A name goes into a command line that bash or cmd reads.
 _UNSAFE = re.compile(r"[\"`$%!\\\x00-\x1f]|^-")
 
@@ -43,6 +44,7 @@ class Clip:
     volume: float = 1.0
     text: str = ""
     at: float = 0.0
+    title_style: str = "outline"
 
     @property
     def kind(self) -> str:
@@ -101,12 +103,16 @@ def _clip(raw: Any, name: str, kinds: frozenset) -> Clip:
         raw = {"file": raw}
     if not isinstance(raw, dict):
         raise ProjectError(f"{name} must be an object with a file")
+    title_style = raw.get("title_style", "outline")
+    if title_style not in TITLE_STYLES:
+        raise ProjectError(f"{name}: title_style must be outline or contrast")
     clip = Clip(
         file = path_in(raw.get("file"), f"{name}: file", kinds),
         start = _number(raw.get("start"), f"{name}: start", 0, MAX_SECONDS, 0.0),
         volume = _number(raw.get("volume"), f"{name}: volume", 0, 8, 1.0),
         text = str(raw.get("text") or "").strip()[:300],
         at = _number(raw.get("at"), f"{name}: at", 0, MAX_SECONDS, 0.0),
+        title_style = title_style,
     )
     seconds = raw.get("seconds")
     if seconds is not None:
@@ -222,10 +228,14 @@ def command(
         if not project.sound_only:
             title = ""
             if index in texts:
+                contrast = clip.title_style == "contrast"
+                border = max(3, round(project.height / 120)) if contrast else 3
                 title = (
-                    f",drawtext=textfile='{texts[index]}':expansion=none:fontcolor=white:fontsize=h/14:borderw=3"
+                    f",drawtext=textfile='{texts[index]}':expansion=none:fontcolor=white:fontsize=h/14:borderw={border}"
                     ":bordercolor=black@0.7:x=(w-text_w)/2:y=h-text_h-h/10"
                 )
+                if contrast:
+                    title += f":box=1:boxcolor=black@0.65:boxborderw={max(6, round(project.height / 52))}"
             graph.append(
                 f"[{source}:v:0]scale={project.width}:{project.height}:force_original_aspect_ratio=decrease,"
                 f"pad={project.width}:{project.height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={project.fps:g}"
