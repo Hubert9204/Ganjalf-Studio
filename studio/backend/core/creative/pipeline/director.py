@@ -720,6 +720,9 @@ class Run:
         if self.stopped():
             raise PipelineError("stopped")
         state.update(self.workdir, lambda doc: state.phase(doc, name).pop("verified_draft", None))
+        rules, _ = qc.rules_of(self.doc().get("style") or {})
+        for edit in qc.mix_corrections(self.doc(), rules):
+            specialists.change_scene(self.workdir, edit, by = "qc-mix")
         self._assemble(name, "current scene settings loaded in the app before quality control")
         report: dict = {}
         for round_no in range(MAX_FIX_ROUNDS + 1):
@@ -761,7 +764,7 @@ class Run:
                 verdict = self.plan(
                     name,
                     "by_eye",
-                    "Visual review of the exported film",
+                    "Evidence review of the exported film",
                     [
                         {
                             "id": "by-eye",
@@ -772,7 +775,9 @@ class Run:
                                 + ". "
                                 "These are frames from the measured draft; request any necessary full-size frames "
                                 "together in one additional turn, using the paths in the context below. "
-                                "Review the rules below. Output exactly one line VISUAL_QC: followed by a JSON "
+                                "Review the rules below using the appropriate evidence: pixels for visuals, "
+                                "recorded settings and generation provenance for configuration. "
+                                "Output exactly one line VISUAL_QC: followed by a JSON "
                                 "array of objects with integer id, status (passed/failed/unverified), and reason "
                                 "(cite the frame or limitation). End with RESULT: done if the review was performed, "
                                 "even when it found defects. Never claim that a rule was checked without evidence.\n"
@@ -854,22 +859,16 @@ class Run:
                     else:
                         line += " Omit the voice argument; if the model requires a reference, report that it needs a user-selected voice. Do not pick a different saved voice."
                 lines.append(line)
-            hint = ""
             if owner == specialists.EDITOR and any(f["check"] == "sound" for f in found):
-                level = report["facts"].get("loudness_lufs")
-                target = report["rules"]["loudness"]
-                if isinstance(level, (int, float)):
-                    factor = round(10 ** ((target - level) / 20.0), 2)
-                    hint = (
-                        f" To reach {target:g} LUFS multiply every scene's volume and voice_volume "
-                        f"(1 when unset) by {factor:g}."
-                    )
+                raise PipelineError(
+                    "audio mastering did not satisfy QC; preserve the mix and inspect the draft"
+                )
             tasks.append(
                 {
                     "id": f"fix-{owner.split('-')[-1]}",
                     "agent": owner,
                     "task": "Quality control measured these defects in the film; fix each one with creative_scene, "
-                    "on the scenes named:\n" + "\n".join(lines) + hint,
+                    "on the scenes named:\n" + "\n".join(lines),
                 }
             )
         # A new measured draft can have completely different findings from an earlier round
@@ -896,6 +895,16 @@ class Run:
         result = service.run("media.export", {"out": out}, self.workdir, app = self.app)
         if not result.ok:
             raise PipelineError(f"the export did not run: {result.error}")
+        rules, _ = qc.rules_of(self.doc().get("style") or {})
+        try:
+            mastering = qc.master_audio(self.workdir, out, rules)
+        except qc.QcError as exc:
+            # QC measures the preserved, unmastered export too; never leave an old
+            # report claiming a new draft passed after an audio processing failure.
+            self.mark("qc", event = "audio mastering unsuccessful", reason = str(exc))
+            mastering = None
+        if mastering:
+            self.mark("qc", event = "combined audio mastered", **mastering)
         return result.as_dict()
 
     def _production_digest(self) -> str:
@@ -1092,7 +1101,7 @@ TOOL = {
             "user's approval -> build -> sound -> quality control -> delivery. Actions: "
             "status (where it stands and what is next); "
             "brief (goal, audience, duration_seconds, formats like '1280x720', notes, language, voice = a "
-            "saved voice id or 'saved:Exact voice name' for local generation, style {tone, palette, fonts, rules}); "
+            "saved voice id or 'saved:Exact voice name' for local generation, style {tone, palette, fonts, rules (numeric linear mix gains: video_gain_min, video_gain_max, voice_gain, music_gain; use name: value)}); "
             "storyboard (scenes: [{id, title, description, duration_seconds, asset = a picture of the "
             "project OR prompt = a picture to generate, start, title_text, voice_text, volume, voice_volume}], optional "
             "music {asset = registered audio id, start = source offset, at = timeline offset, duration_seconds, volume = linear gain}; "

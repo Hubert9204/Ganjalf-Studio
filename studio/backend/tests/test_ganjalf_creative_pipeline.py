@@ -1197,3 +1197,207 @@ def test_qc_voice_repair_preserves_the_existing_speaker(
         runner._fix("qc", 1, report)
     assert expected in calls[0]
     assert "language 'it'" in calls[0]
+
+
+def test_mix_rules_are_technical_constraints_and_recover_the_previous_mix():
+    rules, review = qc.rules_of(
+        {
+            "rules": [
+                "Video originale a volume 0.08-0.12, narrazione 1.0, musica 0.35",
+                "Voice in Italian",
+            ]
+        }
+    )
+    assert review == ["Voice in Italian"]
+    assert {key: rules[key] for key in qc.MIX_FIELDS} == {
+        "video_gain_min": 0.08,
+        "video_gain_max": 0.12,
+        "voice_gain": 1.0,
+        "music_gain": 0.35,
+    }
+    doc = {
+        "assets": [{"id": "clip", "kind": "video"}, {"id": "picture", "kind": "image"}],
+        "scenes": [
+            {
+                "id": "s1",
+                "asset": "clip",
+                "volume": 0.224,
+                "voice_asset": "take",
+                "voice_volume": 2.24,
+            },
+            {"id": "s2", "asset": "picture", "volume": 0.8},
+            {"id": "s3", "asset": "clip", "volume": 0.08},
+        ],
+        "timeline": {"music": {"volume": 0.35}},
+        "phases": [
+            {
+                "id": "qc",
+                "history": [
+                    {
+                        "scene": "s1",
+                        "changes": {
+                            "volume": {"from": 0.1, "to": 0.224},
+                            "voice_volume": {"from": 1.0, "to": 2.24},
+                        },
+                    }
+                ],
+            }
+        ],
+    }
+    assert qc.mix_corrections(doc, rules) == [{"scene": "s1", "volume": 0.1, "voice_volume": 1.0}]
+    assert qc.mix_findings(doc, rules)[0]["check"] == "mix"
+    doc["scenes"][0].update(volume = 0.1, voice_volume = 1)
+    assert not qc.mix_corrections(doc, rules)
+    assert not qc.mix_findings(doc, rules)
+    doc["timeline"]["music"]["volume"] = 0.7
+    assert qc.mix_findings(doc, rules)[0]["owner"] == "director"
+
+
+def test_invalid_or_conflicting_mix_constraints_do_not_get_overridden():
+    for style in (
+        ["video_gain_min: 0.5", "video_gain_max: 0.1"],
+        ["voice_gain: 1", "voice_gain: 2"],
+        ["music_gain: -1"],
+    ):
+        with pytest.raises(qc.QcError):
+            qc.rules_of({"rules": style})
+    # Ambiguous prose is still presented to the reviewer, never silently dropped.
+    assert qc.rules_of({"rules": ["Keep speech above music"]})[1] == ["Keep speech above music"]
+
+
+def test_reviewer_distinguishes_generation_provenance_from_sensory_evidence():
+    doc = {
+        "scenes": [{"id": "s1", "voice_asset": "take", "voice_text": "Ciao"}],
+        "assets": [
+            {
+                "id": "take",
+                "generation": {
+                    "ledger": 12,
+                    "route": "local",
+                    "model": "chatterbox",
+                    "params": {"language": "it", "text": "Ciao", "voice": "saved:Test voice"},
+                },
+            }
+        ],
+    }
+    context = qc.review_context(doc, {"facts": {}})
+    assert '"voice_generation_ledger": 12' in context
+    assert '"voice_language": "it"' in context
+    assert '"voice_text_generated": "Ciao"' in context
+    assert "not proof of explicit consent" in context
+    assert "intelligibility" in context
+
+
+def test_master_audio_keeps_video_and_corrects_only_the_combined_audio(tmp_path):
+    """Real FFmpeg on a generated test signal, not the user's assets or a sandbox integration test."""
+    import shutil
+    import subprocess
+
+    if not shutil.which("ffmpeg"):
+        pytest.skip("needs ffmpeg")
+    from core.media.project import quoted
+
+    root = tmp_path
+    output = root / "draft.mp4"
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "testsrc2=s=160x90:r=15:d=3",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=440:duration=3",
+            "-c:v",
+            "libx264",
+            "-c:a",
+            "aac",
+            "-shortest",
+            str(output),
+        ],
+        check = True,
+    )
+
+    def run(command, seconds):
+        result = subprocess.run(
+            command, cwd = root, shell = True, capture_output = True, text = True, timeout = seconds
+        )
+        return (
+            ("Exit code " + str(result.returncode) + ": " if result.returncode else "")
+            + result.stdout
+            + result.stderr
+        )
+
+    def video_hash():
+        return run(
+            quoted(
+                [
+                    "ffmpeg",
+                    "-v",
+                    "error",
+                    "-i",
+                    "draft.mp4",
+                    "-map",
+                    "0:v:0",
+                    "-c",
+                    "copy",
+                    "-f",
+                    "hash",
+                    "-",
+                ]
+            ),
+            30,
+        )
+
+    before = video_hash()
+    rules = {**qc.RULES, "loudness": -16.0, "loudness_tolerance": 1.0}
+    result = qc.master_audio(str(root), "draft.mp4", rules, runner = run)
+    assert result and result["master_gain"] > 1
+    assert abs(result["after_lufs"] - rules["loudness"]) <= rules["loudness_tolerance"]
+    assert video_hash() == before
+    assert qc.master_audio(str(root), "draft.mp4", rules, runner = run) is None
+    assert not list(root.glob(".master-*"))
+    # Failed mastering never replaces the draft.
+    original = output.read_bytes()
+
+    def failed(command, seconds):
+        if "alimiter" in command:
+            return "Exit code 1: forced failure"
+        return run(command, seconds)
+
+    with pytest.raises(qc.QcError, match = "mastering failed"):
+        qc.master_audio(str(root), "draft.mp4", {**rules, "loudness": -24.0}, runner = failed)
+    assert output.read_bytes() == original
+    assert not list(root.glob(".master-*"))
+
+
+def test_quality_restores_explicit_mix_before_assembly_without_new_storyboard(
+    storyboard_project, monkeypatch
+):
+    root = storyboard_project
+    code = _brief_and_storyboard(root, title3 = "Fine")
+    director.approve(str(root), code, by = "user (chat)", user_text = f"approvo {code}")
+    # Generated audio associated with scene; no real inference for this unit test.
+    voice = _add_asset(root, "assets/generated/voice.wav", "audio", _wav(1))
+
+    def explicit_mix(doc):
+        doc["style"]["rules"].append("voice_gain: 1")
+
+    state.update(str(root), explicit_mix)
+    specialists.change_scene(str(root), {"scene": "s1", "voice_asset": voice, "voice_volume": 2.24})
+    runner = director.Run(str(root), session_id = None)
+    before = state.fingerprint(runner.doc())
+    calls = []
+    monkeypatch.setattr(
+        runner, "_assemble", lambda *a: calls.append(runner.doc()["scenes"][0]["voice_volume"])
+    )
+    monkeypatch.setattr(runner, "_export", lambda path: None)
+    monkeypatch.setattr(qc, "check", lambda *a, **k: {"passed": True, "defects": 0, "warnings": 0})
+    assert runner.quality()["passed"]
+    assert calls == [1.0]
+    assert state.fingerprint(runner.doc()) == before
+    assert runner.doc()["scenes"][0]["voice_asset"] == voice

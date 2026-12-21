@@ -228,17 +228,17 @@ function Workspace({ id, title, tr }: { id: string; title: string; tr: Translate
       {tab === "quality" && <>
         <Panel title={tr("Quality report", "Rapporto qualità")}>
           {!quality ? <p className="text-sm text-muted-foreground">{tr("No quality report available yet.", "Nessun rapporto qualità disponibile.")}</p> : <>
-            <Notice error={!(quality.technical_passed ?? quality.passed)}>{(quality.technical_passed ?? quality.passed) ? tr("Measured checks passed", "Controlli misurati superati") : tr("Measured checks failed", "Controlli misurati non superati")} · {quality.defects} {tr("defects", "difetti")} · {quality.warnings} {tr("warnings", "avvisi")}</Notice>
+            <Notice error={!(quality.technical_passed ?? quality.passed)}>{(quality.technical_passed ?? quality.passed) ? tr("Technical checks passed", "Controlli tecnici superati") : tr("Technical checks failed", "Controlli tecnici non superati")} · {quality.defects} {tr("defects", "difetti")} · {quality.warnings} {tr("warnings", "avvisi")}</Notice>
             {quality.visual_review && quality.visual_review.status !== "not_required" && <Notice error={quality.visual_review.status !== "passed"}>
-              {quality.visual_review.status === "passed" ? tr("Visual review passed", "Revisione visiva superata") : quality.visual_review.status === "failed" ? tr("Visual review failed — delivery blocked", "Revisione visiva non superata — consegna bloccata") : tr("Visual review incomplete — delivery blocked", "Revisione visiva incompleta — consegna bloccata")}
+              {quality.visual_review.status === "passed" ? tr("Evidence review passed", "Revisione delle evidenze superata") : quality.visual_review.status === "failed" ? tr("Evidence review failed — delivery blocked", "Revisione delle evidenze non superata — consegna bloccata") : tr("Evidence review incomplete — delivery blocked", "Revisione delle evidenze incompleta — consegna bloccata")}
               {quality.visual_review.reason && <p className="mt-1 text-sm">{quality.visual_review.reason}</p>}
               {quality.visual_review.checks?.map(check => <p key={check.id} className="mt-1 text-sm">{quality.rules_to_check_by_eye?.[check.id - 1] ?? check.id}: {check.status === "passed" ? tr("Passed", "Superato") : check.status === "failed" ? tr("Failed", "Non superato") : tr("Unverified", "Non verificato")} · {check.reason}</p>)}
             </Notice>}
-            {!quality.visual_review && Boolean(quality.rules_to_check_by_eye?.length) && <Notice>{tr("Visual review not completed yet.", "Revisione visiva non ancora completata.")}</Notice>}
+            {!quality.visual_review && Boolean(quality.rules_to_check_by_eye?.length) && <Notice>{tr("Evidence review not completed yet.", "Revisione delle evidenze non ancora completata.")}</Notice>}
             <p className="text-sm break-all">{quality.film} · {quality.checked_at}</p>
             {quality.findings?.map((f, index) => <p key={index} className="text-sm">{f.severity}: {f.message ?? f.rule ?? JSON.stringify(f)} {f.owner && "· " + f.owner}</p>)}
             {quality.facts && <details className="text-sm"><summary>{tr("Measured facts", "Misurazioni")}</summary><pre className="mt-2 overflow-auto text-xs">{JSON.stringify(quality.facts, null, 2)}</pre></details>}
-            {quality.rules_to_check_by_eye != null && <details className="text-sm"><summary>{tr("Visual checks", "Controlli visivi")}</summary><pre className="mt-2 whitespace-pre-wrap text-xs">{JSON.stringify(quality.rules_to_check_by_eye, null, 2)}</pre></details>}
+            {quality.rules_to_check_by_eye != null && <details className="text-sm"><summary>{tr("Rules requiring review", "Regole da verificare")}</summary><pre className="mt-2 whitespace-pre-wrap text-xs">{JSON.stringify(quality.rules_to_check_by_eye, null, 2)}</pre></details>}
           </>}
         </Panel>
         <Panel title={tr("Delivered versions", "Versioni consegnate")}>

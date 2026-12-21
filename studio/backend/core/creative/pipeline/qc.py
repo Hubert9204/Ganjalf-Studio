@@ -10,7 +10,7 @@ What is checked, and who fixes what it finds:
   (graphics);
 - the storyboard: as many clips as scenes, each about as long as its scene (editor);
 - the project's style rules: those written ``name: value`` with a name below are measured; the others
-  are listed for the quality-control specialist to check by eye.
+  are reviewed using the appropriate evidence (pixels, production settings, provenance).
 
 FFmpeg and ffprobe run in the OS sandbox as the FFmpeg adapter runs them; the app's own layout comes
 from ``timeline.inspect``, so it is the same check whichever app made the film. The report goes to
@@ -41,6 +41,15 @@ RULES = {
     "max_scene_seconds": 60.0,
 }
 _RULE = re.compile(r"^\s*([a-z_]+)\s*[:=]\s*(-?\d+(?:\.\d+)?)\s*(%|lufs|s)?\s*$", re.IGNORECASE)
+# Optional explicit mix constraints (linear gains, before mastering). Older briefs can
+# contain the equivalent unambiguous human-readable Italian/English range.
+MIX_FIELDS = ("video_gain_min", "video_gain_max", "voice_gain", "music_gain")
+_LEGACY_MIX = re.compile(
+    r"^(?:Video originale a volume|Original video (?:at )?volume)\s+(\d+(?:\.\d+)?)\s*[-–]\s*"
+    r"(\d+(?:\.\d+)?),\s*(?:narrazione|narration)\s+(\d+(?:\.\d+)?),\s*"
+    r"(?:musica|music)\s+(\d+(?:\.\d+)?)\.?$",
+    re.IGNORECASE,
+)
 SILENT_LUFS = -50.0
 BLACK_LUMA = 0.06
 EDGE_SECONDS = 0.05
@@ -58,11 +67,89 @@ def rules_of(style: dict) -> tuple[dict, list[str]]:
     for raw in (style or {}).get("rules") or []:
         text = str(raw)
         found = _RULE.match(text)
-        if found and found.group(1).lower() in RULES:
-            values[found.group(1).lower()] = float(found.group(2))
-        elif text.strip():
-            by_eye.append(text.strip())
+        legacy = _LEGACY_MIX.fullmatch(text.strip())
+        if legacy:
+            explicit = dict(zip(MIX_FIELDS, map(float, legacy.groups())))
+        elif found and found.group(1).lower() in MIX_FIELDS and found.group(3) is None:
+            explicit = {found.group(1).lower(): float(found.group(2))}
+        else:
+            explicit = {}
+            if found and found.group(1).lower() in RULES:
+                values[found.group(1).lower()] = float(found.group(2))
+            elif text.strip():
+                by_eye.append(text.strip())
+        for key, value in explicit.items():
+            if not 0 <= value <= 4 or (key in values and values[key] != value):
+                raise QcError(f"invalid or conflicting mix rule: {key}")
+            values[key] = value
+    if values.get("video_gain_min", 0) > values.get("video_gain_max", 4):
+        raise QcError("video_gain_min exceeds video_gain_max")
     return values, by_eye
+
+
+def mix_corrections(doc: dict, rules: dict) -> list[dict]:
+    """Only restore scene gains outside explicit constraints, never change the approved music.
+
+    Prefer a compliant previous value from QC history over inventing a new mix.
+    """
+    from . import state
+
+    history = next((p.get("history", []) for p in doc.get("phases", []) if p.get("id") == "qc"), [])
+    edits = []
+    for scene in doc.get("scenes", []):
+        asset = state.asset_by_id(doc, scene.get("asset") or "") or {}
+        bounds = {}
+        if asset.get("kind") == "video" and any(k in rules for k in MIX_FIELDS[:2]):
+            bounds["volume"] = (rules.get("video_gain_min", 0), rules.get("video_gain_max", 4))
+        if scene.get("voice_asset") and "voice_gain" in rules:
+            bounds["voice_volume"] = (rules["voice_gain"], rules["voice_gain"])
+        edit = {"scene": scene["id"]}
+        for key, (low, high) in bounds.items():
+            current = scene.get(key)
+            if current is None:
+                current = 1.0
+            if low <= current <= high:
+                continue
+            value = max(low, min(high, current))
+            for event in reversed(history):
+                change = (event.get("changes") or {}).get(key) or {}
+                old = change.get("from")
+                if (
+                    event.get("scene") == scene["id"]
+                    and change.get("to") == current
+                    and isinstance(old, (int, float))
+                    and low <= old <= high
+                ):
+                    value = old
+                    break
+            edit[key] = value
+        if len(edit) > 1:
+            edits.append(edit)
+    return edits
+
+
+def mix_findings(doc: dict, rules: dict) -> list[dict]:
+    findings = [
+        _defect(
+            "mix",
+            EDITOR,
+            f"scene {edit['scene']} mix settings violate the explicit gain constraints",
+            scene = edit["scene"],
+        )
+        for edit in mix_corrections(doc, rules)
+    ]
+    if "music_gain" in rules:
+        music = (doc.get("timeline") or {}).get("music")
+        if not music or not math.isclose(music.get("volume", 1), rules["music_gain"], abs_tol = 1e-6):
+            findings.append(
+                _defect(
+                    "mix",
+                    "director",
+                    "the approved soundtrack is missing or its gain "
+                    "does not match music_gain; review the soundtrack with the user",
+                )
+            )
+    return findings
 
 
 def _defect(check: str, owner: str, message: str, **where) -> dict:
@@ -94,11 +181,87 @@ def _loudness(film: str, run) -> Optional[float]:
         ),
         600,
     )
+    if said.startswith("Exit code"):
+        return None
     found = re.findall(r"I:\s+(-?\d+(?:\.\d+)?|-inf)\s+LUFS", said)
     if not found:
         return None
     value = found[-1]
     return -math.inf if value == "-inf" else float(value)
+
+
+def master_audio(
+    workdir: str,
+    film: str,
+    rules: dict,
+    runner = None,
+) -> Optional[dict]:
+    """Normalize the *combined* audio, not the approved track mix. Copy video without re-encoding.
+
+    Keep the original export if mastering fails. Actual output is measured again by check().
+    """
+    import tempfile
+    from core.creative.apps import paths
+    from core.creative.apps.ffmpeg import Ffmpeg
+    from core.media.project import quoted
+
+    source = paths.resolve(
+        workdir, film, write = True, app = "ffmpeg", suffixes = (".mp4",), must_exist = True
+    )
+    if paths.project_relative(workdir, source) != film:
+        raise QcError("mastering requires a project-local export")
+    run = runner or Ffmpeg(workdir)._run
+    level = _loudness(film, run)
+    target, tolerance = rules["loudness"], rules["loudness_tolerance"]
+    if level is None or level <= SILENT_LUFS or abs(level - target) <= tolerance:
+        return None
+    if not -70 <= target <= -5:
+        raise QcError("master loudness target must be between -70 and -5 LUFS")
+    factor = 10 ** ((target - level) / 20)
+    fd, temporary = tempfile.mkstemp(prefix = ".master-", suffix = ".mp4", dir = os.path.dirname(source))
+    os.close(fd)
+    try:
+        temporary_rel = paths.project_relative(workdir, temporary)
+        said = run(
+            quoted(
+                [
+                    "ffmpeg",
+                    "-v",
+                    "error",
+                    "-y",
+                    "-i",
+                    film,
+                    "-map",
+                    "0:v:0",
+                    "-map",
+                    "0:a:0",
+                    "-c:v",
+                    "copy",
+                    "-af",
+                    f"volume={factor:.8f},alimiter=limit=0.84:level=false:latency=true",
+                    "-c:a",
+                    "aac",
+                    "-b:a",
+                    "192k",
+                    "-movflags",
+                    "+faststart",
+                    temporary_rel,
+                ]
+            ),
+            600,
+        )
+        if said.startswith("Exit code") or not os.path.getsize(temporary):
+            raise QcError(f"audio mastering failed: {said[-300:]}")
+        measured = _loudness(temporary_rel, run)
+        if measured is None or measured <= SILENT_LUFS or abs(measured - target) > tolerance:
+            raise QcError(
+                "mastered audio does not meet the loudness target; original export preserved"
+            )
+        os.replace(temporary, source)
+        return {"before_lufs": level, "after_lufs": measured, "master_gain": factor}
+    finally:
+        if os.path.exists(temporary):
+            os.unlink(temporary)
 
 
 def _luma(path: str) -> Optional[float]:
@@ -171,7 +334,7 @@ def review_sheets(workdir: str, frames: list[dict]) -> list[str]:
 def review_context(doc: dict, report: dict) -> str:
     """Give the reviewer the evidence map without requiring multiple manifest/report reads.
 
-    The settings are provenance, not proof of what can be seen or heard in the result.
+    Settings and provenance can establish configuration claims, not sensory claims.
     """
     from . import state
 
@@ -198,22 +361,35 @@ def review_context(doc: dict, report: dict) -> str:
                 "voice_model": generation.get("model"),
                 "voice_route": generation.get("route"),
                 "voice_language": params.get("language"),
-                "volume": scene.get("volume"),
-                "voice_volume": scene.get("voice_volume"),
+                "voice_text_generated": params.get("text"),
+                "voice_selection": params.get("voice"),
+                "voice_generation_ledger": generation.get("ledger"),
+                "volume": scene.get("volume", 1),
+                "voice_volume": scene.get("voice_volume", 1),
             }
         )
     data = {
         "approved_brief_notes": (doc.get("brief") or {}).get("notes"),
+        "brief_voice_selection": (doc.get("brief") or {}).get("voice"),
+        "brief_language": (doc.get("brief") or {}).get("language"),
+        "measured_mix_constraints": {
+            k: report["rules"][k] for k in MIX_FIELDS if k in report.get("rules", {})
+        },
         "scenes": scenes,
         "music_settings": (doc.get("timeline") or {}).get("music"),
         "film_seconds": facts.get("film_seconds"),
         "loudness_lufs": facts.get("loudness_lufs"),
     }
     return (
-        "Production context (settings and measured facts, not sensory evidence):\n"
+        "Production context (configuration, generation provenance and measurements):\n"
         + json.dumps(data, ensure_ascii = False)
-        + "\nInspect the actual pixels for visual claims; still frames cannot establish audio quality, motion, "
-        "or facts not established by this context. Mark any such unsupported rule unverified."
+        + "\nUse the appropriate evidence for each rule. Inspect actual pixels for visual claims. "
+        "A required model, route, language or gain setting is a configuration/provenance claim: "
+        "check against the actual recorded generation and mix settings, not the pixels. "
+        "A saved voice selection alone is not proof of explicit consent to clone it. "
+        "Do not infer consent, spoken pronunciation, intelligibility, motion, or historical truth "
+        "from static frames or settings. Mark claims without adequate evidence unverified; "
+        "a concrete contradiction is failed, not unverified."
     )
 
 
@@ -313,6 +489,20 @@ def check(
     rules, by_eye = rules_of(doc.get("style") or {})
     findings: list[dict] = []
     facts: dict[str, Any] = {"film": film}
+    findings.extend(mix_findings(doc, rules))
+    facts["mix_constraints"] = {k: rules[k] for k in MIX_FIELDS if k in rules}
+    if facts["mix_constraints"]:
+        facts["mix_settings"] = {
+            "scenes": [
+                {
+                    "id": scene["id"],
+                    "volume": scene.get("volume", 1),
+                    "voice_volume": scene.get("voice_volume", 1),
+                }
+                for scene in doc.get("scenes", [])
+            ],
+            "music_volume": ((doc.get("timeline") or {}).get("music") or {}).get("volume"),
+        }
 
     # The app's own timeline.
     if inspected is None:
@@ -359,7 +549,7 @@ def check(
         )
         target, slack = rules["loudness"], rules["loudness_tolerance"]
         if level is None:
-            findings.append(_warning("sound", EDITOR, "the loudness could not be measured"))
+            findings.append(_defect("sound", EDITOR, "the loudness could not be measured"))
         elif level <= SILENT_LUFS:
             findings.append(_defect("sound", VOICE, "the sound track is silent"))
         elif abs(level - target) > slack:
@@ -368,7 +558,7 @@ def check(
                     "sound",
                     EDITOR,
                     f"the film is {level:.1f} LUFS; the project asks for {target:g} LUFS (± {slack:g}): "
-                    "change the clips' volume",
+                    "master the combined audio without changing the mix",
                 )
             )
 
@@ -569,12 +759,12 @@ def _write_report(workdir: str, report: dict) -> None:
             f"{finding['message']}"
         )
     if report["rules_to_check_by_eye"]:
-        lines += ["", "Rules to check by eye:"] + [
+        lines += ["", "Rules requiring review:"] + [
             f"- {r}" for r in report["rules_to_check_by_eye"]
         ]
     visual = report.get("visual_review") or {}
     if visual:
-        lines += ["", f"Visual review: **{visual['status']}**."]
+        lines += ["", f"Evidence review: **{visual['status']}**."]
         if visual.get("reason"):
             lines.append(visual["reason"])
         lines += [f"- {c['status']}: {c['rule']} — {c['reason']}" for c in visual.get("checks", [])]
