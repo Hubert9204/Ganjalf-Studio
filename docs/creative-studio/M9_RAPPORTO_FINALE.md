@@ -2,9 +2,8 @@
 
 ## In breve
 
-**M9 non è chiusa.** Mancano tre specialisti veri in parallelo, la conferma sul
-PC dell'ultima correzione e il trailer da 90 secondi, che richiede i tuoi
-materiali e la tua approvazione.
+**M9 non è chiusa.** Mancano tre specialisti veri in parallelo e il trailer da
+90 secondi, che richiede i tuoi materiali e la tua approvazione.
 
 L'audit ha trovato quattro difetti seri: tre nel codice scritto da me (M1 e M6),
 uno nel certificato di qualità aggiunto in M8. Il collaudo sul PC ne ha trovato un
@@ -63,16 +62,20 @@ compiti da al massimo 8 scene, perché un solo specialista aveva un tetto di
 | Variante 9:16 `cover` con FilmCraft, 720×1280, 6,0 s | Riempie il quadro, stesso ritaglio di FFmpeg |
 | Titolo `contrast` con FilmCraft | Leggibile |
 
-La correzione del difetto 5 **non è ancora stata provata sul PC**: serve
-aggiornare e rilanciare il progetto di prova.
+Dopo il tuo aggiornamento (ore 00:30) la correzione del difetto 5 è stata
+**confermata**: controllo tecnico superato con il solo avviso di silenzio,
+revisione visiva superata, film di prova consegnato. È il primo giro completo
+storyboard, approvazione, montaggio, controllo e consegna con queste correzioni;
+il film dura 6 secondi, non è il trailer da 90.
 
 Una differenza tra i motori: nella variante verticale FilmCraft mette il titolo
 a sinistra, FFmpeg al centro.
 
 ## Problemi aperti visti nella chat (non corretti)
 
-- Scelto dal selettore, Qwen si è caricato con 8.192 token invece dei 128.000
-  salvati. La causa non è stata indagata; dopo il ricaricamento era a 128.000.
+- Al primo caricamento dal selettore Qwen è partito con 8.192 token invece di
+  128.000. Dopo il riavvio lo stesso percorso ha caricato 128.000: non
+  riprodotto.
 - A contesto pieno il risultato di uno strumento viene scartato, compreso il
   codice di approvazione, e la chat attribuisce l'interruzione a un riavvio del
   server o a una pagina chiusa. Il messaggio è fuorviante.
@@ -100,11 +103,12 @@ rimostrarlo e approvarlo di nuovo. Vale anche per i progetti di prova.
 - Con un solo slot del modello gli specialisti lavorano uno alla volta.
 - Le varianti verticali con `contain` lasciano ampie bande nere.
 
-## Da confermare
+## Aggiornamenti di llama.cpp
 
-Sol ha **riattivato gli aggiornamenti di llama.cpp** (controllo acceso di
-default, nessuna versione bloccata; commit `7a0d29a`), al contrario della
-politica precedente di Ganjalf. Se non glielo avevi chiesto tu, lo ripristino.
+Confermato: li hai chiesti tu, restano attivi (commit `7a0d29a`). Il 22/12 sul
+tuo PC è installata l'ultima versione rilevata, `b13171-mix-036ab38`, e il
+controllo è acceso. L'aggiornamento non si installa da solo: quando compare
+l'avviso nell'interfaccia va confermato.
 
 Il 22 dicembre mi hai autorizzato ad approvare da me gli storyboard dei
 **progetti di prova**. Sui tuoi progetti veri approvi solo tu.

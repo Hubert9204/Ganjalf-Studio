@@ -9,7 +9,8 @@ L'utente vuole ogni comunicazione **in italiano**.
 - Commit miei: `0c1ef09` (cancelli e scritture), `2955d7f` (compiti a gruppi,
   varianti interrotte), `3d65078` (sfondo di default), `f83b9de` (film muto),
   più quelli dei documenti. Controlla la CI degli ultimi.
-- Il PC ha i commit fino a `12e04f2`; per `f83b9de` serve `git pull` e riavvio.
+- Il PC è aggiornato (22/12, 00:30): su QA-CREATIVE-M8 controllo tecnico (solo
+  avviso di silenzio), revisione visiva e consegna superati.
 - Provati sul PC: rifiuto della vecchia approvazione, nuova approvazione,
   montaggio, variante 9:16 `cover` con FilmCraft (`m9f-filmcraft-cover`), titolo
   `contrast` via FilmCraft. Il motore di QA-CREATIVE-M8 è tornato `ffmpeg`.
@@ -33,11 +34,9 @@ L'utente vuole ogni comunicazione **in italiano**.
 
 ## Da fare, in ordine
 
-1. **Sul PC dopo l'aggiornamento:**
-   - `action=run` su QA-CREATIVE-M8: il controllo qualità non deve più bocciare
-     il silenzio (solo avviso) né chiamare lo specialista voce;
-   - sfondo di default su un account senza sfondo salvato (quello dell'utente ne
-     ha uno suo: non rimuoverlo senza chiedere), poi rimozione e ricarica.
+1. **Sul PC:** sfondo di default su un account senza sfondo salvato (quello
+   dell'utente ne ha uno suo: non rimuoverlo senza chiedere), poi rimozione e
+   ricarica.
 2. **Tre specialisti veri in parallelo**: servono almeno 3 slot del modello.
    Controlla la VRAM (RTX 4060 8 GB) prima di alzarli.
 3. **Trailer di 90 s**: materiali e approvazione dell'utente, spesa 0 €, tutto
@@ -51,8 +50,8 @@ L'utente vuole ogni comunicazione **in italiano**.
 
 ## Aperti, visti nel collaudo
 
-- Il selettore rapido ha caricato Qwen con 8.192 token (`requested_context_length`
-  0) con 128.000 nel profilo salvato: da riprodurre.
+- Una volta il selettore rapido ha caricato Qwen con 8.192 token
+  (`requested_context_length` 0); dopo il riavvio 128.000. Non riprodotto.
 - A finestra piena il risultato dello strumento è omesso (il codice di
   approvazione si perde) e la chat mostra `INTERRUPTED_REPLY_MESSAGE`
   (server riavviato / pagina chiusa), che è fuorviante.
@@ -80,6 +79,7 @@ non è provato; non inventare benchmark; nessun segreto nei commit; non limitare
 LAN, accesso remoto, dispositivi e provider esistenti; nessun provider remoto o
 chiamata a pagamento per Creative Studio; commit direttamente su `main`.
 
-## Domanda aperta per l'utente
+## Aggiornamenti di llama.cpp
 
-La riattivazione degli aggiornamenti di llama.cpp (`7a0d29a`) è voluta?
+Attivi per scelta dell'utente (confermato il 22/12): vuole il supporto ai modelli
+nuovi. Non ripristinare pin o blocchi.
