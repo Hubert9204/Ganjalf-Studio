@@ -315,6 +315,20 @@ def _fixture_png(file: Path) -> None:
     )
 
 
+def _reported_version(banner: str) -> str:
+    """Extract the first full version, not the last word of a build banner.
+
+    Some pinned CLIs append their platform, architecture, commit or build date.
+    Preserve prerelease/build suffixes so an unpinned version is not accepted
+    just because it starts with the expected release number.
+    """
+    match = re.search(
+        r"(?<![\w.])v?(\d+\.\d+\.\d+(?:-[\w.-]+)?(?:\+[\w.-]+)?)(?![\w.])",
+        banner,
+    )
+    return match.group(1) if match else ""
+
+
 def probe(app: str, cli: str) -> dict:
     """Probe the actual version, and execute exactly the supported capability on synthetic inputs."""
     os.makedirs(install.apps_root(), exist_ok = True)
@@ -327,10 +341,11 @@ def probe(app: str, cli: str) -> dict:
             read_only = (install.folder(app),),
             timeout = 30,
         )
-        version = out.strip().split()[-1] if out.strip() else ""
+        version = _reported_version(out)
         if code != 0 or version != install.PINNED[app]["version"]:
             raise CapabilityError(
-                f"expected version {install.PINNED[app]['version']}, got {version or (err or out)[-200:]}"
+                f"expected version {install.PINNED[app]['version']}, exit {code}, "
+                f"got {version or (err or out).strip()[-200:]}"
             )
         layout.init(workdir, "Synthetic specialty probe")
         root = Path(workdir)

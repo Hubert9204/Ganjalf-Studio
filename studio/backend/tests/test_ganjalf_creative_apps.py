@@ -1119,6 +1119,48 @@ def test_specialty_contract_refuses_unbounded_or_arbitrary_commands(capability, 
 
 
 @pytest.mark.parametrize(
+    "banner,version",
+    [
+        ("soundcraft-cli 0.21.0 (linux x86_64)\n", "0.21.0"),
+        ("PhotoCraft CLI v0.24.6 (build 2026-12-10)", "0.24.6"),
+        ("effectcraft-cli 0.27.0", "0.27.0"),
+        ("0.27.0\n", "0.27.0"),
+        ("soundcraft-cli 0.21.0-rc.1 (linux x86_64)", "0.21.0-rc.1"),
+        ("photocraft-cli 0.24.60 (build 2026-12-10)", "0.24.60"),
+        ("effectcraft-cli 0.27.0+custom", "0.27.0+custom"),
+        ("unknown build 2026-12-10", ""),
+        ("soundcraft-cli malformed 0.21.0.1", ""),
+    ],
+)
+def test_specialty_reports_complete_version_from_vendor_banner(banner, version):
+    from core.creative.apps import specialty
+    assert specialty._reported_version(banner) == version
+
+
+@pytest.mark.parametrize(
+    "app,banner,exit_code",
+    [
+        ("soundcraft", "soundcraft-cli 0.21.0-rc.1", 0),
+        ("photocraft", "PhotoCraft CLI 0.24.60 (2026-12-10)", 0),
+        ("effectcraft", "effectcraft-cli 0.27.0", 1),
+    ],
+)
+def test_specialty_probe_still_rejects_wrong_version_or_exit(
+    apps_home, monkeypatch, app, banner, exit_code
+):
+    from core.creative.apps import specialty
+
+    monkeypatch.setattr(specialty.launch, "run", lambda *args, **kwargs: (exit_code, banner, ""))
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("unvalidated binary reached the media operation")
+
+    monkeypatch.setattr(specialty, "execute", unexpected)
+    with pytest.raises(contract.CapabilityError, match = "expected version"):
+        specialty.probe(app, "/fake/cli")
+
+
+@pytest.mark.parametrize(
     "app,capability",
     [
         ("soundcraft", "audio.mix"),

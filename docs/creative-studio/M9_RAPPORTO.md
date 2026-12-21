@@ -175,13 +175,41 @@ proprietà nobody/nogroup e non è ritenuto affidabile dal runtime; nessuna
 deroga alla sicurezza introdotta. Dieci test UI passati, ESLint, TypeScript,
 Ruff e formatter OK. CI GitHub da verificare sul nuovo commit.
 
+### Collaudo reale incremento C — 21 dicembre 2026
+
+Sul PC, scheda Sistema: 74,7 GB liberi prima dell'installazione.
+Sono state installate dalla scheda Applicazioni le tre release ufficiali;
+il registro ha confermato i rispettivi percorsi CLI nel proprio spazio.
+EffectCraft 0.27.0 ha superato il probe sandbox con titolo trasparente.
+SoundCraft e PhotoCraft non sono ancora pronte: il probe si fermava
+prima dell'operazione perché leggeva l'ultima parola del banner
+`--version` (rispettivamente `x86_64)` e `2026-12-10)`) anziché la versione.
+
+In QA-CREATIVE-M8 Qwen UD-Q6_K_XL ha chiamato una volta
+`creative_app graphics.title_card` con EffectCraft esplicito, senza fallback.
+Risultato tool: successo, `assets/generated/effectcraft-qa-m9c-title/title.ecproj`
+(32.472 byte), `title.png` (13.873 byte), dimensioni 640×360.
+Un successivo comando di sola lettura ha verificato entrambi i file e
+Pillow ha riportato PNG RGBA. Questo prova il percorso reale app/tool,
+non l'adozione del titolo nella timeline; nessun controllo percettivo
+del titolo. Nessuna modifica al trailer Drogo.
+
+Correzione: estrazione della versione semantica completa dal banner,
+mantenendo il confronto esatto con il pin e il controllo dell'exit code;
+prerelease, build custom e release diverse rifiutate. I test su banner
+sono fixture rappresentative dei suffissi osservati, non copie esatte
+dell'output upstream. 25 test specialty passati, tre prove con archivio
+ufficiale saltate sul cloud. Ruff OK. Serve riavviare il backend e
+verificare nuovamente entrambe le app; gli archivi sono già installati
+e non devono essere riscaricati. Non dichiarare pronto SoundCraft o
+PhotoCraft finché il probe non supera la vera operazione di media.
+
 ### Prossimi passi M9 (per Claude o GPT)
 
-1. Verificare spazio su disco prima di installare le tre release sul PC
-   (circa 355 MB di soli archivi Linux x86_64, più l'estrazione). Provare
-   ogni app con sandbox e input sintetici, correggere incompatibilità
-   effettive prima di dichiararla funzionante. Provare gli stessi
-   comandi con Qwen, mantenendo intatti gli originali.
+1. Installazione completata. Ripetere i probe SoundCraft/PhotoCraft
+   dopo la correzione del parser, poi collaudare i comandi con Qwen su
+   input sintetici mantenendo intatti gli originali. EffectCraft
+   già collaudato per il titolo statico; controllarne anche la resa.
 2. Integrare l'adozione esplicita dei nuovi asset e la provenienza nel
    direttore, il mix di voce e musica autorizzate e almeno un effetto
    animato reale. Migliorare il reframing verticale e confrontare
