@@ -731,7 +731,7 @@ def test_ffmpeg_listing_includes_current_permissions(http, monkeypatch, tmp_path
     library = tmp_path / "library"
     library.mkdir()
     listed = client.get("/api/creative/apps").json()["apps"]
-    for entry in listed.values():
+    for entry in (listed["filmcraft"], listed["ffmpeg"]):
         assert entry["grants"]["app"] == entry["app"]
         assert entry["grants"]["gpu"] is False
         assert entry["grants"]["outsideProject"] == []
@@ -903,7 +903,7 @@ def test_inspect_takes_no_parameters_but_the_project():
     assert contract.check("timeline.inspect", {}) == {"project": None}
     with pytest.raises(contract.CapabilityError, match = "unknown parameters"):
         contract.check("timeline.inspect", {"seconds": 1})
-    assert contract.VERSION == 2 and contract.CAPABILITIES["timeline.inspect"][1] == "read"
+    assert contract.VERSION == 3 and contract.CAPABILITIES["timeline.inspect"][1] == "read"
 
 
 @needs_filmcraft
@@ -1097,3 +1097,258 @@ def test_timeline_inspection_tool_exposes_structured_read_only_evidence(project,
     # Export/GPU/process metadata is not exposed indiscriminately.
     result = contract.Result(True, "media.export", "ffmpeg", details = {"private": "not output"})
     assert result.text() == "media.export done with ffmpeg."
+
+
+# --- M9c: specialty adapters ----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "capability, params",
+    [
+        ("audio.mix", {"name": "mix", "seconds": 1, "tracks": [{"file": "a.wav", "gain_db": 100}]}),
+        ("audio.mix", {"name": "../x", "seconds": 1, "tracks": [{"file": "a.wav"}]}),
+        ("audio.mix", {"name": "mix", "seconds": 1, "tracks": [{"file": "a.wav", "at": 1}]}),
+        ("photo.sharpen", {"name": "photo", "file": "a.png", "out": "assets/source/a.png"}),
+        ("graphics.title_card", {"name": "title", "text": "QA", "width": 100000}),
+        ("graphics.title_card", {"name": "title", "text": "QA", "command": "file.import"}),
+    ],
+)
+def test_specialty_contract_refuses_unbounded_or_arbitrary_commands(capability, params):
+    with pytest.raises(contract.CapabilityError):
+        contract.check(capability, params)
+
+
+@pytest.mark.parametrize(
+    "app,capability",
+    [
+        ("soundcraft", "audio.mix"),
+        ("photocraft", "photo.sharpen"),
+        ("effectcraft", "graphics.title_card"),
+    ],
+)
+def test_specialty_is_not_ready_without_successful_sandbox_probe(
+    apps_home, monkeypatch, app, capability
+):
+    from core.creative.apps import specialty
+
+    entry = registry.specialty_app(app)
+    assert not entry["available"] and not entry["installed"]
+    assert entry["restricted"] and not entry["capabilities"][capability]["ok"]
+    assert capability not in registry.ffmpeg()["capabilities"]
+    monkeypatch.setattr(install, "installed", lambda name: {"cli": "cli"})
+    monkeypatch.setattr(
+        install, "verify", lambda name: {"intact": True, "cli": "/fake/cli", "sha256": "a" * 64}
+    )
+
+    def fail(*args):
+        raise RuntimeError("actual render failed")
+
+    monkeypatch.setattr(specialty, "probe", fail)
+    entry = registry.specialty_app(app, fresh = True)
+    assert entry["installed"] and not entry["available"]
+    assert "actual render failed" in entry["capabilities"][capability]["reason"]
+    calls = []
+
+    def ok(*args):
+        calls.append(args)
+        return {"version": install.PINNED[app]["version"], "evidence": {"sample": True}}
+
+    monkeypatch.setattr(specialty, "probe", ok)
+    entry = registry.specialty_app(app, fresh = True)
+    assert entry["available"] and entry["capabilities"][capability]["ok"]
+    assert registry.specialty_app(app)["available"] and len(calls) == 1
+    assert service.choose(capability, str(apps_home), found = {app: entry}) == app
+
+
+def test_specialty_bundle_commands_use_fixed_paths_and_preserve_sources(tmp_path, monkeypatch):
+    from PIL import Image
+    from core.creative.apps import specialty
+    import wave
+
+    root = tmp_path / "creative"
+    root.mkdir()
+    layout.init(str(root), "Specialty QA")
+    source = root / "assets/source/photo.png"
+    specialty._fixture_png(source)
+    audio = root / "assets/source/tone.wav"
+    with wave.open(str(audio), "wb") as w:
+        w.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+        w.writeframes(b"\x01\x02" * 16000)
+    before = {p: p.read_bytes() for p in (source, audio)}
+    calls = []
+
+    class FakeSession:
+        def __init__(self, app, target):
+            self.app, self.target = app, target
+
+        def tools(self):
+            return specialty.NEEDS[self.app]
+
+        def call(self, tool, args, timeout):
+            calls.append((self.app, tool, args))
+            if tool in ("save_session", "save_project", "doc_save"):
+                Path(args["path"]).write_text("editable")
+            elif tool == "bounce_mix":
+                with wave.open(args["path"], "wb") as w:
+                    w.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+                    w.writeframes(b"\x01\x02" * int(args["end"]["seconds"] * 16000))
+                return {"peak_db": -6.0}, []
+            elif tool == "doc_export":
+                Image.new("RGB", (32, 32)).save(args["path"])
+            elif tool == "render_frame":
+                Image.new("RGBA", (320, 160)).save(args["path"])
+            return {}, []
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(
+        specialty, "_session", lambda cli, workdir, app, target: FakeSession(app, target)
+    )
+    requests = {
+        "audio.mix": {
+            "name": "a",
+            "seconds": 1,
+            "tracks": [{"file": "assets/source/tone.wav", "gain_db": -9}],
+        },
+        "photo.sharpen": {"name": "p", "file": "assets/source/photo.png", "amount": 30},
+        "graphics.title_card": {"name": "g", "text": "QA", "width": 320, "height": 160},
+    }
+    for capability, params in requests.items():
+        app = specialty.CAPABILITY_APPS[capability]
+        checked = contract.check(capability, params)
+        result = specialty.execute(app, "/fake/cli", str(root), checked)
+        assert result.ok and all((root / p).is_file() for p in result.outputs)
+        assert all(p.startswith("assets/generated/" + app + "-") for p in result.outputs)
+        with pytest.raises(contract.CapabilityError, match = "already exists"):
+            specialty.execute(app, "/fake/cli", str(root), checked)
+    assert any(
+        tool == "execute" and args.get("params", {}).get("db") == -9 for _, tool, args in calls
+    )
+    assert any(
+        tool == "command_run" and args["id"] == "filter.sharpen.smartSharpen"
+        for _, tool, args in calls
+    )
+    assert any(tool == "render_frame" and args["transparent"] is True for _, tool, args in calls)
+    assert all(p.read_bytes() == old for p, old in before.items())
+    # No approved storyboard or main timeline is touched.
+    assert not (root / "timeline/main.otio").exists()
+    with pytest.raises(contract.CapabilityError):
+        specialty.execute(
+            "photocraft",
+            "/fake/cli",
+            str(root),
+            contract.check(
+                "photo.sharpen", {"name": "outside", "file": str(tmp_path / "elsewhere.png")}
+            ),
+        )
+    if os.name != "nt":
+        link = root / "assets/generated/alias.png"
+        link.symlink_to(source)
+        with pytest.raises(contract.CapabilityError):
+            specialty.execute(
+                "photocraft",
+                "/fake/cli",
+                str(root),
+                contract.check(
+                    "photo.sharpen", {"name": "linked", "file": "assets/generated/alias.png"}
+                ),
+            )
+
+
+def test_specialty_launch_uses_both_sandbox_and_narrow_mcp_roots(tmp_path, monkeypatch):
+    from core.creative.apps import specialty
+
+    output = tmp_path / "output"
+    output.mkdir()
+    captured = []
+
+    class FakeLaunch:
+        def close(self):
+            captured.append("closed")
+
+    launch_handle = FakeLaunch()
+
+    def start(args, workdir, **kwargs):
+        captured.append((args, workdir, kwargs))
+        return launch_handle
+
+    monkeypatch.setattr(launch, "start", start)
+    monkeypatch.setattr(
+        specialty.mcp, "Session", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("init failed"))
+    )
+    with pytest.raises(RuntimeError, match = "init failed"):
+        specialty._session("/fake/effectcraft-cli", str(tmp_path), "effectcraft", output)
+    args, workdir, kw = captured[0]
+    assert args == [
+        "/fake/effectcraft-cli",
+        "mcp",
+        "--headless",
+        "--automation-read-root",
+        str(tmp_path),
+        "--automation-write-root",
+        str(output),
+    ]
+    assert kw["gpu"] is False and kw["read_only"]
+    assert captured[-1] == "closed"
+
+
+def test_specialty_install_endpoint_owner_and_pinned_names(http, monkeypatch):
+    from auth.authentication import authenticated_via_api_key
+
+    client, app = http
+    calls = []
+    monkeypatch.setattr(
+        install,
+        "install",
+        lambda name: calls.append(name) or {"version": install.PINNED[name]["version"]},
+    )
+    monkeypatch.setattr(install, "verify", lambda name: {"intact": True})
+    for name in ("soundcraft", "effectcraft", "photocraft"):
+        assert client.post(f"/api/creative/apps/{name}/install").status_code == 200
+        assert client.get(f"/api/creative/apps/{name}/grants").status_code == 404
+    assert calls == ["soundcraft", "effectcraft", "photocraft"]
+    assert client.post("/api/creative/apps/unrecognized/install").status_code == 404
+    app.dependency_overrides[authenticated_via_api_key] = lambda: True
+    assert client.post("/api/creative/apps/soundcraft/install").status_code == 403
+    assert len(calls) == 3
+
+
+def test_specialty_install_manifest_cannot_point_outside_pinned_folder(
+    apps_home, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(install, "host", lambda: ("linux", "x86_64"))
+    app = "soundcraft"
+    root = Path(install.folder(app))
+    root.mkdir(parents = True)
+    cli = tmp_path / "soundcraft-cli"
+    cli.write_bytes(b"not an executable")
+    name, digest = install.PINNED[app]["assets"][install.host()]
+    manifest = {
+        "app": app,
+        "version": install.PINNED[app]["version"],
+        "archive": name,
+        "archiveSha256": digest,
+        "cli": os.path.relpath(cli, root),
+        "cliSha256": install._sha256(str(cli)),
+    }
+    (root / install.MANIFEST).write_text(json.dumps(manifest))
+    assert install.installed(app) is None
+    local = root / "soundcraft-cli"
+    local.write_bytes(cli.read_bytes())
+    manifest["cli"] = local.name
+    (root / install.MANIFEST).write_text(json.dumps(manifest))
+    assert install.verify(app)["intact"]
+    manifest["archiveSha256"] = "0" * 64
+    (root / install.MANIFEST).write_text(json.dumps(manifest))
+    assert install.installed(app) is None
+
+
+@pytest.mark.parametrize("app", ["soundcraft", "effectcraft", "photocraft"])
+def test_specialty_real_sandbox_probe_if_archive_is_provided(apps_home, app):
+    archive = os.environ.get("GANJALF_TEST_" + app.upper() + "_ARCHIVE", "")
+    if not BWRAP or not os.path.isfile(archive):
+        pytest.skip("needs working bubblewrap and the official pinned release archive")
+    install.install(app, archive = archive)
+    report = registry.specialty_app(app, fresh = True)
+    assert report["available"], report["problems"]

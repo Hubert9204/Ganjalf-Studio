@@ -332,6 +332,7 @@ class RunRequest(BaseModel):
 
 
 _APPS = ("filmcraft", "ffmpeg")
+_SPECIALTY_APPS = ("soundcraft", "photocraft", "effectcraft")
 
 
 def _app(app: str) -> str:
@@ -359,7 +360,9 @@ def install_app(
     _owner(via_api_key, change = True)
     from core.creative.apps import install, registry
 
-    if _app(app) not in install.PINNED:
+    if app not in (*_APPS, *_SPECIALTY_APPS):
+        raise HTTPException(status_code = 404, detail = f"No creative app {app!r}")
+    if app not in install.PINNED:
         raise HTTPException(
             status_code = 409, detail = f"{app} comes with the system; Ganjalf does not install it"
         )

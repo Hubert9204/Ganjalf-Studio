@@ -4,7 +4,8 @@
 A caller asks for a capability by name with plain parameters, and gets the same result whatever app
 served it. Adding an app means writing an adapter for the capabilities it can serve; the caller does
 not change. Version 1 is what a short promo needs; later versions add capabilities, never change these.
-Version 2 (M6) adds ``timeline.inspect``, which the quality checks read.
+Version 2 (M6) adds ``timeline.inspect``, which the quality checks read. Version 3 adds
+independent specialization operations; no change to the timeline contract.
 """
 
 from __future__ import annotations
@@ -15,7 +16,7 @@ from typing import Any, Optional
 
 from core.media.project import TITLE_STYLES
 
-VERSION = 2
+VERSION = 3
 
 # capability -> (what it does, kind). The kind drives permissions: "write" stays in the project,
 # "export" makes a deliverable (asked for in Ask mode, as every tool is).
@@ -33,6 +34,12 @@ CAPABILITIES: dict[str, tuple[str, str]] = {
         "rectangle it is drawn in",
         "read",
     ),
+    "audio.mix": ("Mix project audio tracks into a new WAV and editable session", "write"),
+    "photo.sharpen": (
+        "Sharpen a project image non-destructively; save a project and PNG copy",
+        "write",
+    ),
+    "graphics.title_card": ("Create a transparent title PNG and editable composition", "write"),
     # Only an app with a window on the desktop (FilmCraft through the desktop bridge).
     "app.screenshot": ("A screenshot of the app's window, as a PNG in the project", "write"),
     "app.state": ("What the app's window has open, and whether it has unsaved changes", "read"),
@@ -85,6 +92,13 @@ class Result:
                 + "\nTimeline: "
                 + json.dumps(self.details["timeline"], ensure_ascii = False)
             )
+        if (
+            self.capability in ("audio.mix", "photo.sharpen", "graphics.title_card")
+            and self.details
+        ):
+            return (
+                head + made + notes + "\nEvidence: " + json.dumps(self.details, ensure_ascii = False)
+            )
         return head + made + notes
 
 
@@ -107,6 +121,9 @@ def check(capability: str, params: Any) -> dict:
         )
     if not isinstance(params, dict):
         raise CapabilityError("params must be an object")
+    if capability in ("audio.mix", "photo.sharpen", "graphics.title_card"):
+        from . import specialty
+        return specialty.check(capability, params)
     out: dict = {"project": _text(params, "project")}
     allowed = {"project"}
     if capability == "timeline.import_otio":

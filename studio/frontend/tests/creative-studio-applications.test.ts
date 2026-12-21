@@ -6,10 +6,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import * as jsxRuntime from "react/jsx-runtime";
 import { loadWithStubs } from "./helpers/module-stubs.ts";
 
-function renderApps(grants?: { gpu: boolean; outsideProject: string[] }, engine?: "auto" | "filmcraft" | "ffmpeg") {
+function renderApps(grants?: { gpu: boolean; outsideProject: string[] }, engine?: "auto" | "filmcraft" | "ffmpeg", specialty?: { app: string; installed: boolean; installable: boolean; restricted: boolean; available: boolean }) {
   const app = {
     app: "ffmpeg", available: true, capabilities: {},
-    problems: [], ...(grants ? { grants } : {}),
+    problems: [], ...(grants ? { grants } : {}), ...specialty,
   };
   let firstState = true;
   const ui = loadWithStubs<{
@@ -28,8 +28,8 @@ function renderApps(grants?: { gpu: boolean; outsideProject: string[] }, engine?
     "@/features/chat": {},
     "./api": {},
     "./ui": {
-      Panel: ({ title, children }: { title: string; children: ReactNode }) =>
-        createElement("section", null, title, children),
+      Panel: ({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) =>
+        createElement("section", null, title, action, children),
       Notice: ({ children }: { children: ReactNode }) => createElement("p", null, children),
       Field: ({ label, children }: { label: string; children: ReactNode }) =>
         createElement("label", null, label, children),
@@ -63,4 +63,18 @@ test("timeline engine selector displays the saved project preference", () => {
   assert.match(html, /Timeline engine/);
   assert.match(html, /<option value="ffmpeg" selected="">FFmpeg<\/option>/);
   assert.match(html, /no silent fallback/);
+});
+
+
+test("specialty apps have real labels and install buttons but no broad grants", () => {
+  for (const app of ["SoundCraft", "PhotoCraft", "EffectCraft"]) {
+    const html = renderApps(undefined, undefined, {app: app.toLowerCase(), installed: false, installable: true, restricted: true, available: false});
+    assert.match(html, new RegExp(app));
+    assert.match(html, /Install pinned version/);
+    assert.match(html, /project media only/);
+    assert.doesNotMatch(html, /Save permissions|Allow GPU for this app/);
+    const failed = renderApps(undefined, undefined, {app: app.toLowerCase(), installed: true, installable: true, restricted: true, available: false});
+    assert.match(failed, /Unavailable/);
+    assert.doesNotMatch(failed, /Install pinned version/);
+  }
 });

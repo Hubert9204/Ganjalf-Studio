@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Ganjalf: creative apps that Ganjalf installs itself, pinned to a version and its SHA-256.
 
-The download is checked against the hash written here (taken from the release's SHA256SUMS.txt), unpacked
+The download is checked against the hash written here (taken from the release's published asset digest or SHA256SUMS.txt), unpacked
 without letting any entry leave its folder, and kept outside every project and outside Ganjalf's own
 state: the sandbox mounts it read-only for the app, so no agent can change the program it runs.
 Updating means a new pin here, tested first; nothing updates by itself.
@@ -50,6 +50,90 @@ PINNED = {
         },
         "url": "https://github.com/storytold/filmcraft/releases/download/v{version}/{name}",
         "cli": ("filmcraft-cli", "filmcraft-cli.exe"),
+    },
+    "soundcraft": {
+        "version": "0.21.0",
+        "tested": "==0.21.0",
+        "assets": {
+            ("linux", "x86_64"): (
+                "soundcraft-0.21.0-linux-x86_64.tar.gz",
+                "865c004305f8704fc5568b94a28db6f6ce5c2809a0a3ce34a02f62c07fdacf98",
+            ),
+            ("linux", "aarch64"): (
+                "soundcraft-0.21.0-linux-aarch64.tar.gz",
+                "82959ccc812deb78e841d362047f18cd67318a54b3984c7aeb66508e52b6a9e5",
+            ),
+            ("windows", "x86_64"): (
+                "soundcraft-0.21.0-windows-x64-portable.zip",
+                "52d35b6977e48404110b3a70f5b817191543d51906da609e12940d0abd89ae90",
+            ),
+            ("windows", "aarch64"): (
+                "soundcraft-0.21.0-windows-arm64-portable.zip",
+                "6c0e6886adcbc5a850fc38db9eca0b1ad5ed502e92dc3092c2e0ecd991ceadb4",
+            ),
+            ("darwin", "universal"): (
+                "soundcraft-cli-0.21.0-macos-universal.zip",
+                "8f765ae92917254b5231d75e89acf903f7258f23d1604305385fbe93efcdb6a7",
+            ),
+        },
+        "url": "https://github.com/storytold/soundcraft/releases/download/v{version}/{name}",
+        "cli": ("soundcraft-cli", "soundcraft-cli.exe"),
+    },
+    "photocraft": {
+        "version": "0.24.6",
+        "tested": "==0.24.6",
+        "assets": {
+            ("linux", "x86_64"): (
+                "photocraft-0.24.6-linux-x86_64.tar.gz",
+                "b4fe2594df1481a3c24348ecfaab2611e8594f757373b70975f5802635a27859",
+            ),
+            ("linux", "aarch64"): (
+                "photocraft-0.24.6-linux-aarch64.tar.gz",
+                "329099cdee20a8bb7938d80e80cf1d19c0b70be1ba359d653aaeb598bad44e7f",
+            ),
+            ("windows", "x86_64"): (
+                "photocraft-0.24.6-windows-x64-portable.zip",
+                "1ea07afe59fc0e750f3d6bc529fce1834fe36f7985e214e160e84cbe6300b5eb",
+            ),
+            ("windows", "aarch64"): (
+                "photocraft-0.24.6-windows-arm64-portable.zip",
+                "4097142edec8c9ac410a45528dcce4f19daaa99efde74b0f4d66ce4d2c6618cd",
+            ),
+            ("darwin", "universal"): (
+                "photocraft-cli-0.24.6-macos-universal.zip",
+                "5550efeeae6c8998746de67816a5ad5d350a0ac9db20456f6da773810fbf530a",
+            ),
+        },
+        "url": "https://github.com/storytold/photocraft/releases/download/v{version}/{name}",
+        "cli": ("photocraft-cli", "photocraft-cli.exe"),
+    },
+    "effectcraft": {
+        "version": "0.27.0",
+        "tested": "==0.27.0",
+        "assets": {
+            ("linux", "x86_64"): (
+                "effectcraft-0.27.0-linux-x86_64.tar.gz",
+                "dc9374a70cc151a4a00ceea2dbfa0e90181c6fa89d74d111890794a62c0cb285",
+            ),
+            ("linux", "aarch64"): (
+                "effectcraft-0.27.0-linux-aarch64.tar.gz",
+                "68d91e20820680220d8d4a90dbd1f7d54fbe3a2b7387e457b4aa7b22baec42d4",
+            ),
+            ("windows", "x86_64"): (
+                "effectcraft-0.27.0-windows-x64-portable.zip",
+                "304bb6a717a4776baaa6aebe8356d669fae64ba3e029f831bec70584c08bcb23",
+            ),
+            ("windows", "aarch64"): (
+                "effectcraft-0.27.0-windows-arm64-portable.zip",
+                "888bed2ac19c6301531060c3c8d4c932f97a7f34e7bfb7b5f90729a723397a8b",
+            ),
+            ("darwin", "universal"): (
+                "effectcraft-cli-0.27.0-macos-universal.zip",
+                "b09123f6c7e2e2a1fcc43ce07b43ea93b2a79948e531b61f0f531d587a1c49d6",
+            ),
+        },
+        "url": "https://github.com/storytold/effectcraft/releases/download/v{version}/{name}",
+        "cli": ("effectcraft-cli", "effectcraft-cli.exe"),
     },
 }
 MANIFEST = "ganjalf-app.json"
@@ -110,8 +194,31 @@ def installed(app: str) -> Optional[dict]:
             manifest = json.load(handle)
     except (OSError, ValueError):
         return None
-    cli = os.path.join(folder(app), manifest.get("cli", ""))
-    return manifest if os.path.isfile(cli) else None
+    if not isinstance(manifest, dict):
+        return None
+    pin = PINNED[app]
+    asset = pin["assets"].get(host())
+    rel = manifest.get("cli")
+    if (
+        not isinstance(rel, str)
+        or not rel
+        or os.path.isabs(rel)
+        or os.path.basename(rel) not in pin["cli"]
+        or manifest.get("version") != pin["version"]
+        or asset is None
+        or (manifest.get("archive"), manifest.get("archiveSha256")) != asset
+        or not isinstance(manifest.get("cliSha256"), str)
+        or len(manifest["cliSha256"]) != 64
+    ):
+        return None
+    root = os.path.realpath(folder(app))
+    cli = os.path.realpath(os.path.join(root, rel))
+    try:
+        if os.path.commonpath([root, cli]) != root or not os.path.isfile(cli):
+            return None
+    except ValueError:
+        return None
+    return manifest
 
 
 def verify(app: str) -> dict:

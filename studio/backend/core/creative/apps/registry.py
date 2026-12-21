@@ -20,7 +20,11 @@ from typing import Callable, Optional
 from . import install
 from .contract import CAPABILITIES, DESKTOP_ONLY
 
-HEADLESS = tuple(cap for cap in CAPABILITIES if cap not in DESKTOP_ONLY)
+HEADLESS = tuple(
+    cap
+    for cap in CAPABILITIES
+    if cap not in DESKTOP_ONLY and cap.split(".")[0] in ("timeline", "frame", "media")
+)
 
 # What each FilmCraft capability uses: commands, and MCP tools.
 FILMCRAFT_NEEDS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
@@ -48,6 +52,7 @@ FILMCRAFT_NEEDS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
 _CACHE_SECONDS = 60.0
 _lock = threading.Lock()
 _cache: dict[str, tuple[float, dict]] = {}
+_specialty_cache: dict[str, tuple[str, dict]] = {}
 
 
 def _version_tuple(text: str) -> tuple[int, ...]:
@@ -224,6 +229,53 @@ def ffmpeg() -> dict:
     return entry
 
 
+def specialty_app(app: str, *, fresh: bool = False) -> dict:
+    from . import specialty
+
+    capability = specialty.APP_CAPABILITIES[app]
+    pin = install.PINNED[app]
+    entry = {
+        "app": app,
+        "available": False,
+        "installed": False,
+        "installable": install.host() in pin["assets"],
+        "source": "",
+        "path": None,
+        "tested": pin["tested"],
+        "capabilities": {capability: {"ok": False, "reason": "Not installed"}},
+        "problems": [],
+        "restricted": True,
+    }
+    try:
+        manifest = install.installed(app)
+        if manifest is None:
+            entry["problems"].append("Install the pinned build before testing the capability.")
+            return entry
+        entry.update(installed = True, source = "ganjalf")
+        checked = install.verify(app)
+        if not checked.get("intact"):
+            raise RuntimeError("The installed CLI changed after installation.")
+        cli = checked["cli"]
+        entry["path"] = cli
+        with _lock:
+            cached = _specialty_cache.get(app)
+            if not fresh and cached and cached[0] == checked["sha256"]:
+                evidence = cached[1]
+            else:
+                evidence = None
+        if evidence is None:
+            evidence = specialty.probe(app, cli)
+            with _lock:
+                _specialty_cache[app] = (checked["sha256"], evidence)
+        entry.update(version = evidence["version"], available = True, evidence = evidence["evidence"])
+        entry["capabilities"][capability] = {"ok": True, "reason": ""}
+    except Exception as exc:
+        reason = f"Sandboxed capability probe did not pass: {exc}"
+        entry["capabilities"][capability] = {"ok": False, "reason": reason}
+        entry["problems"].append(reason)
+    return entry
+
+
 def apps(*, fresh: bool = False, prober: Optional[Prober] = None) -> dict[str, dict]:
     with _lock:
         cached = _cache.get("apps")
@@ -234,7 +286,10 @@ def apps(*, fresh: bool = False, prober: Optional[Prober] = None) -> dict[str, d
             and time.monotonic() - cached[0] < _CACHE_SECONDS
         ):
             return cached[1]
+    from .specialty import APP_CAPABILITIES
+
     found = {"filmcraft": filmcraft(prober), "ffmpeg": ffmpeg()}
+    found.update({app: specialty_app(app, fresh = fresh) for app in APP_CAPABILITIES})
     if prober is None:
         with _lock:
             _cache["apps"] = (time.monotonic(), found)
@@ -244,3 +299,4 @@ def apps(*, fresh: bool = False, prober: Optional[Prober] = None) -> dict[str, d
 def forget() -> None:
     with _lock:
         _cache.clear()
+        _specialty_cache.clear()

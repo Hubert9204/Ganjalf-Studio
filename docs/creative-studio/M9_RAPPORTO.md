@@ -1,4 +1,4 @@
-# M9 — estensione Creative Studio: incrementi A e B (motore e varianti)
+# M9 — estensione Creative Studio: incrementi A, B e C
 
 ## Stato e consegna al prossimo agente
 
@@ -113,23 +113,83 @@ qualità estetica o sul parallelismo di tre specialisti.
 - Test mirati: 3 backend (catalogo, integrità, ispezione), 6 casi di
   isolamento dell'endpoint, 3 verifiche della copertura delle rotte,
   9 test UI/API; tutti passati. Ruff e formatter OK.
-  La nuova interfaccia va ancora aperta e verificata sul PC.
+  La nuova interfaccia è stata verificata sul PC nel collaudo seguente.
+
+### Collaudo reale incremento B — 21 dicembre 2026
+
+Sul PC, nella scheda Varianti di QA-CREATIVE-M8, tutte e quattro le bozze
+sono elencate correttamente come non certificate. Aperta ogni anteprima:
+il video del browser ha raggiunto readyState=4 con le rispettive dimensioni
+attese e durata di 6 secondi (FilmCraft 6,016 s). Ispezionati i primi frame:
+il materiale orizzontale nelle varianti verticali conserva l'inquadratura,
+ma lascia ampie bande nere. Il risultato non è un vero reframing verticale
+di qualità. Non dichiarare superata la revisione artistica.
+
+In una nuova chat Qwen, due chiamate in sola lettura a timeline.inspect
+hanno restituito nel testo del tool dati effettivi: 720×1280 a 30 fps,
+due clip da tre secondi, due titoli con bounding box e overflow=false,
+nessuna traccia audio. Misurazione FilmCraft dall'app, FFmpeg dal font.
+Qwen ha riportato correttamente entrambi gli esiti e non ha scritto file.
+Il progetto reale del trailer resta invariato.
+
+### Incremento C — primi adattatori specializzati
+
+Release ufficiali fissate e digest SHA-256 degli asset rilevati dalla
+metadata API GitHub per Linux x86_64/aarch64, Windows x64/arm64, macOS
+universale. Documentazione MCP e codice delle release consultati:
+
+- [SoundCraft 0.21.0](https://github.com/storytold/soundcraft/releases/tag/v0.21.0):
+  `audio.mix`, da 1 a 8 tracce, livelli e posizione temporale, mix WAV
+  e sessione modificabile .scraft.
+- [PhotoCraft 0.24.6](https://github.com/storytold/photocraft/releases/tag/v0.24.6):
+  `photo.sharpen`, intensità controllata, PNG e documento .pcraft.
+- [EffectCraft 0.27.0](https://github.com/storytold/effectcraft/releases/tag/v0.27.0):
+  `graphics.title_card`, titolo statico trasparente PNG e progetto .ecproj.
+
+Installazione esplicita nella scheda Applicazioni, riservata al proprietario,
+archivio verificato contro digest pinned, manifest e percorso CLI controllati.
+Il router non confonde questi comandi con il motore timeline. Niente
+comandi MCP arbitrari, niente fallback, niente concessioni GPU o cartelle
+esterne. Input obbligatoriamente media regolari del progetto, rifiuto
+di link e output omonimi; ogni nuovo risultato in una propria cartella
+in assets/generated. OS sandbox obbligatorio, cartella applicazione in sola
+lettura e MCP limitato a radice di lettura del progetto e radice di scrittura
+del singolo risultato. Il probe esegue davvero l'operazione su un progetto
+sintetico temporaneo e verifica l'output (mix non silenzioso, PNG modificato,
+titolo non vuoto con trasparenza). L'app non si dichiara utilizzabile se il
+probe fallisce, anche se il pacchetto è installato.
+
+Queste sono prime capacità specifiche, non integrazioni complete degli
+editor: il risultato non è ancora adottato automaticamente nel manifesto
+creative.json o nello storyboard approvato. Un'operazione fallita può lasciare
+un bundle parziale per diagnosi, non riutilizzato silenziosamente.
+Nessuna decorazione animata o integrazione audio con il direttore è
+certificata. Nessuna app nuova è stata ancora installata sul PC:
+le prove con MCP simulato non sono equivalenti al collaudo reale.
+
+Test locali: 141 passati, 10 saltati (inclusi i tre probe con archivi
+ufficiali, opt-in), 9 deselezionati per precedenti incompatibilità
+sandbox del cloud. Tre fallimenti ulteriori riguardano il controllo
+positivo del sistema sandbox: /usr/bin/bwrap in questa macchina è di
+proprietà nobody/nogroup e non è ritenuto affidabile dal runtime; nessuna
+deroga alla sicurezza introdotta. Dieci test UI passati, ESLint, TypeScript,
+Ruff e formatter OK. CI GitHub da verificare sul nuovo commit.
 
 ### Prossimi passi M9 (per Claude o GPT)
 
-1. Collaudare sul PC la nuova scheda Varianti e la lettura strutturata
-   dell'ispezione. Confrontare percettivamente titoli e audio dei due
-   motori, includendo voce e musica autorizzate.
-2. Integrare EffectCraft, SoundCraft e PhotoCraft attraverso capacità
-   tipizzate, non tramite comandi arbitrari dell'agente. Verificare release
-   e checksum, capacità, contratto MCP in headless, isolamento degli
-   originali e permessi minimi di lettura/scrittura prima di pubblicizzare
-   ogni app come funzionante. Nessuna installazione fittizia o sostituzione
-   silenziosa della suite.
+1. Verificare spazio su disco prima di installare le tre release sul PC
+   (circa 355 MB di soli archivi Linux x86_64, più l'estrazione). Provare
+   ogni app con sandbox e input sintetici, correggere incompatibilità
+   effettive prima di dichiararla funzionante. Provare gli stessi
+   comandi con Qwen, mantenendo intatti gli originali.
+2. Integrare l'adozione esplicita dei nuovi asset e la provenienza nel
+   direttore, il mix di voce e musica autorizzate e almeno un effetto
+   animato reale. Migliorare il reframing verticale e confrontare
+   percettivamente titoli e audio dei motori.
 3. Espandere la gestione delle sequenze: edit indipendente, QC e
    certificato per ciascun draft, recupero dei draft in building dopo
-   arresto. Le varianti si producono dalla chat e si osservano nella nuova
-   scheda; non sono consegne approvate.
+   arresto. Le varianti si producono dalla chat e si osservano nella
+   nuova scheda; non sono consegne approvate.
 4. Provare tre specialisti concorrenti (non solo due render contemporanei),
    integrazione delle nuove applicazioni e trailer da 90 secondi con
    formati 16:9, 9:16 e 1:1. Solo allora chiudere M9 e registrare i dati reali.

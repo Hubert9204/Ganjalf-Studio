@@ -14,7 +14,7 @@ import os
 from typing import Any, Optional
 
 from .. import layout, protect
-from . import contract, registry
+from . import contract, registry, specialty, install
 from .contract import CapabilityError, Result
 
 DEFAULT_ORDER = ("filmcraft", "ffmpeg")
@@ -35,19 +35,27 @@ TOOL = {
             "for persistent storyboard edits use creative_scene), frame.render (one frame to a PNG, to look at it), media.export (the film, "
             "into renders/), timeline.inspect (read timeline, frame, clips and title bounds). With app 'filmcraft-desktop', in the FilmCraft window the user opened "
             "through the desktop bridge, also app.screenshot and app.state. Headless apps run in the "
-            "sandbox: they write only inside the project, never in "
+            "sandbox. Specialty capabilities use the matching app, independent of the timeline preference: "
+            "audio.mix (SoundCraft; name, seconds, tracks [{file, gain_db, at}]), "
+            "photo.sharpen (PhotoCraft; name, file, amount), graphics.title_card (EffectCraft; name, text, width, height, font_size). "
+            "Each creates a new editable project and media under assets/generated, not an approved delivery. "
+            "Headless apps write only inside the project, never in "
             "assets/source (the user's originals). Leave 'app' out to use the project's engine preference, or automatic selection."
         ),
         "parameters": {
             "type": "object",
             "properties": {
                 "capability": {"type": "string", "enum": list(contract.CAPABILITIES)},
-                "app": {"type": "string", "enum": [*DEFAULT_ORDER, DESKTOP]},
+                "app": {
+                    "type": "string",
+                    "enum": [*DEFAULT_ORDER, *specialty.APP_CAPABILITIES, DESKTOP],
+                },
                 "params": {
                     "type": "object",
                     "description": (
                         "project (the app's project file; default apps/<app>/main.*), otio, replace, "
-                        "ops [{op: 'title', clip: index, text}], seconds, out, format ('h264'), hardware_encoding"
+                        "ops [{op: 'title', clip: index, text}], seconds, out, format ('h264'), hardware_encoding; "
+                        "specialty operations: name, tracks, file, amount, text, width, height, font_size"
                     ),
                 },
             },
@@ -85,7 +93,12 @@ def choose(
     found: Optional[dict] = None,
 ) -> str:
     found = found if found is not None else registry.apps()
-    wanted = wanted or _selected(workdir) or choose_timeline(workdir, found = found)
+    wanted = (
+        wanted
+        or specialty.CAPABILITY_APPS.get(capability)
+        or _selected(workdir)
+        or choose_timeline(workdir, found = found)
+    )
     entry = (found.get(wanted) or {}).get("capabilities", {}).get(capability)
     if entry is None:
         raise CapabilityError(f"{wanted} does not serve {capability}")
@@ -160,6 +173,8 @@ def run(
         checked = contract.check(capability, params if params is not None else {})
         wanted = app or (params or {}).get("app")
         if wanted == DESKTOP:
+            if capability in specialty.CAPABILITY_APPS:
+                raise CapabilityError(f"{DESKTOP} does not serve {capability}")
             from storage import creative_db
 
             from .desktop import FilmCraftDesktop
@@ -177,6 +192,13 @@ def run(
                 f"{capability} needs an app with a window: ask for app {DESKTOP!r}"
             )
         name = choose(capability, workdir, wanted, found)
+        if capability in specialty.CAPABILITY_APPS:
+            if name != specialty.CAPABILITY_APPS[capability]:
+                raise CapabilityError(f"{name} does not serve {capability}")
+            checked_install = install.verify(name)
+            if not checked_install.get("intact"):
+                raise CapabilityError(f"{name} pinned installation is unavailable or changed")
+            return specialty.execute(name, checked_install["cli"], workdir, checked)
         served = getattr(adapter(name, workdir), METHODS[capability], None)
         if served is None:
             raise CapabilityError(f"{name} does not serve {capability}")
