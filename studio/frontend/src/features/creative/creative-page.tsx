@@ -254,7 +254,10 @@ function Workspace({ id, title, tr }: { id: string; title: string; tr: Translate
         <Panel title={tr("Project assets", "Risorse del progetto")}><div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">{doc.assets.map(a => <AssetCard key={a.id} asset={a} path={path} tr={tr} />)}</div>{!doc.assets.length && <p className="text-sm text-muted-foreground">{tr("No assets yet.", "Nessuna risorsa.")}</p>}</Panel>
       </>}
       {tab === "generation" && <GenerationPanel path={path} confirmations={confirmations} refresh={refresh} tr={tr} />}
-      {tab === "apps" && <ApplicationsPanel path={path} tr={tr} />}
+      {tab === "apps" && <ApplicationsPanel path={path} tr={tr} engine={doc.extra?.apps?.engine ?? "auto"} preferenceBusy={busy || !state?.sha256} onEngineChange={engine => void change(
+        () => creative(path, "PATCH", { expect: state?.sha256, changes: { extra: { ...doc.extra, apps: { ...doc.extra?.apps, engine } } } }),
+        tr("Timeline engine saved.", "Motore di montaggio salvato."),
+      )} />}
       {tab === "quality" && <>
         <Panel title={tr("Quality report", "Rapporto qualità")}>
           {!quality ? <p className="text-sm text-muted-foreground">{tr("No quality report available yet.", "Nessun rapporto qualità disponibile.")}</p> : <>

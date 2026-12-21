@@ -343,6 +343,11 @@ def validate(doc: Any) -> list[str]:
 
     if not isinstance(doc.get("extra", {}), dict):
         problems.append("extra must be an object")
+    else:
+        apps = (doc.get("extra") or {}).get("apps")
+        if isinstance(apps, dict) and "engine" in apps:
+            if apps["engine"] not in ("auto", "filmcraft", "ffmpeg"):
+                problems.append("extra.apps.engine must be auto, filmcraft or ffmpeg")
     return problems
 
 

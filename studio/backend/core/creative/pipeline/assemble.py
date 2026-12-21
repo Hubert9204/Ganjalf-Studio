@@ -39,16 +39,29 @@ class AssemblyError(ValueError):
         self.owner = owner
 
 
-def frame_size(doc: dict) -> tuple[int, int]:
-    for text in (doc.get("brief") or {}).get("formats") or []:
-        found = _SIZE.match(str(text))
+def frame_sizes(doc: dict) -> list[tuple[int, int]]:
+    """Recognized brief formats, in their declared order, without duplicates."""
+    sizes = []
+    for value in (doc.get("brief") or {}).get("formats") or []:
+        text = str(value)
+        found = _SIZE.match(text)
         if found:
-            return int(found.group(1)), int(found.group(2))
-        if "9:16" in str(text):
-            return 720, 1280
-        if "1:1" in str(text):
-            return 1080, 1080
-    return DEFAULT_SIZE
+            size = int(found.group(1)), int(found.group(2))
+        elif "16:9" in text:
+            size = DEFAULT_SIZE
+        elif "9:16" in text:
+            size = (720, 1280)
+        elif "1:1" in text:
+            size = (1080, 1080)
+        else:
+            continue
+        if size not in sizes:
+            sizes.append(size)
+    return sizes or [DEFAULT_SIZE]
+
+
+def frame_size(doc: dict) -> tuple[int, int]:
+    return frame_sizes(doc)[0]
 
 
 def _audio_seconds(workdir: str, asset: dict) -> Optional[float]:
@@ -63,12 +76,18 @@ def _audio_seconds(workdir: str, asset: dict) -> Optional[float]:
         return None
 
 
-def media_project(workdir: str, doc: dict) -> dict:
+def media_project(
+    workdir: str,
+    doc: dict,
+    *,
+    size: Optional[tuple[int, int]] = None,
+    output: str = "renders/draft.mp4",
+) -> dict:
     """The media.json of the storyboard. AssemblyError names what is missing."""
     scenes = doc.get("scenes") or []
     if not scenes:
         raise AssemblyError("the storyboard has no scenes", owner = "director")
-    width, height = frame_size(doc)
+    width, height = size or frame_size(doc)
     clips, audio, at = [], [], 0.0
     for scene in scenes:
         sid = scene.get("id")
@@ -128,7 +147,7 @@ def media_project(workdir: str, doc: dict) -> dict:
             }
         )
     return {
-        "output": "renders/draft.mp4",
+        "output": output,
         "size": f"{width}x{height}",
         "fps": FPS,
         "clips": clips,
@@ -161,7 +180,13 @@ def load_into_app(workdir: str, app: Optional[str] = None) -> dict:
     """The app's project replaced by timeline/main.otio; the capability's result."""
     from core.creative.apps import service
 
-    result = service.run("timeline.import_otio", {"otio": OTIO, "replace": True}, workdir, app = app)
+    try:
+        selected = app or service.choose_timeline(workdir)
+    except service.CapabilityError as exc:
+        raise AssemblyError(str(exc)) from exc
+    result = service.run(
+        "timeline.import_otio", {"otio": OTIO, "replace": True}, workdir, app = selected
+    )
     if not result.ok:
         raise AssemblyError(f"the app could not load the timeline: {result.error}")
     return result.as_dict()

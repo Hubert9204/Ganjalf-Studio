@@ -6,14 +6,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import * as jsxRuntime from "react/jsx-runtime";
 import { loadWithStubs } from "./helpers/module-stubs.ts";
 
-function renderApps(grants?: { gpu: boolean; outsideProject: string[] }) {
+function renderApps(grants?: { gpu: boolean; outsideProject: string[] }, engine?: "auto" | "filmcraft" | "ffmpeg") {
   const app = {
     app: "ffmpeg", available: true, capabilities: {},
     problems: [], ...(grants ? { grants } : {}),
   };
   let firstState = true;
   const ui = loadWithStubs<{
-    ApplicationsPanel: (props: { path: string; tr: (en: string) => string }) => ReactNode;
+    ApplicationsPanel: (props: { path: string; tr: (en: string) => string; engine?: "auto" | "filmcraft" | "ffmpeg"; onEngineChange?: () => void }) => ReactNode;
   }>(new URL("../src/features/creative/settings-panels.tsx", import.meta.url), {
     "react/jsx-runtime": jsxRuntime,
     react: {
@@ -39,7 +39,7 @@ function renderApps(grants?: { gpu: boolean; outsideProject: string[] }) {
     },
   });
   return renderToStaticMarkup(createElement(ui.ApplicationsPanel, {
-    path: "/projects/p", tr: en => en,
+    path: "/projects/p", tr: en => en, engine, onEngineChange: engine ? () => {} : undefined,
   }));
 }
 
@@ -56,4 +56,11 @@ test("application listing with persisted grants shows actual values", () => {
   assert.match(html, /type="checkbox"[^>]*checked=""/);
   assert.match(html, /\/media\/library/);
   assert.doesNotMatch(html, /Permissions unavailable/);
+});
+
+test("timeline engine selector displays the saved project preference", () => {
+  const html = renderApps(undefined, "ffmpeg");
+  assert.match(html, /Timeline engine/);
+  assert.match(html, /<option value="ffmpeg" selected="">FFmpeg<\/option>/);
+  assert.match(html, /no silent fallback/);
 });

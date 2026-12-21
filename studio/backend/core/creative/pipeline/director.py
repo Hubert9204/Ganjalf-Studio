@@ -34,7 +34,7 @@ from typing import Any, Callable, Optional
 
 from core.creative import layout, schema
 
-from . import assemble, human_review, qc, specialists, state
+from . import assemble, human_review, qc, specialists, state, variants
 
 MAX_FIX_ROUNDS = 2
 APPROVE_WORD = "approvo"
@@ -666,6 +666,7 @@ class Run:
         doc = self.doc()
         assemble.write_timeline(self.workdir, doc)
         loaded = assemble.load_into_app(self.workdir, self.app)
+        self.app = loaded.get("app") or self.app
         self.mark(name, step = "assembled", event = event, app = loaded.get("app"))
 
     def sound(self) -> None:
@@ -750,6 +751,8 @@ class Run:
                 "visual_review": report["visual_review"],
                 "human_review": report["human_review"],
             }
+            if report.get("facts", {}).get("app"):
+                certificate["app"] = report["facts"]["app"]
             qc._write_report(self.workdir, report)
             state.update(
                 self.workdir, lambda doc: state.phase(doc, name).update(verified_draft = certificate)
@@ -871,6 +874,8 @@ class Run:
                     "visual_review", {"status": "not_required", "checks": []}
                 ),
             }
+            if self.app:
+                certificate["app"] = self.app
             state.update(
                 self.workdir, lambda doc: state.phase(doc, name).update(verified_draft = certificate)
             )
@@ -968,6 +973,11 @@ class Run:
         # silently substitute another export for the film the reviewer actually saw.
         if self.stopped():
             raise PipelineError("stopped")
+        doc = self.doc()
+        certificate = state.phase(doc, "qc").get("verified_draft") or {}
+        # A changed UI preference applies to the next draft, not an already reviewed one.
+        if certificate.get("app") in ("filmcraft", "ffmpeg", "filmcraft-desktop"):
+            self.app = certificate["app"]
         self._assemble(name, "current scene settings loaded in the app before delivery")
         doc = self.doc()
         slug = (
@@ -1165,14 +1175,22 @@ TOOL = {
             "Quality & delivery for the sealed draft; never supply it on their behalf. "
             "Saved local voice takes require separate owner authorization in the app before quality control or delivery. "
             "A phase already done is not done again, and a run that stopped "
-            "goes on from where it stopped."
+            "goes on from where it stopped. variant (sequence, format): render an independent draft from the approved storyboard and existing assets, without replacing the main edit or certifying the variant. Only use a format approved in the brief."
         ),
         "parameters": {
             "type": "object",
             "properties": {
                 "action": {
                     "type": "string",
-                    "enum": ["status", "brief", "storyboard", "approve", "changes", "run"],
+                    "enum": [
+                        "status",
+                        "brief",
+                        "storyboard",
+                        "approve",
+                        "changes",
+                        "run",
+                        "variant",
+                    ],
                 },
                 "goal": {"type": "string"},
                 "audience": {"type": "string"},
@@ -1195,6 +1213,8 @@ TOOL = {
                     "required": ["asset", "duration_seconds"],
                 },
                 "code": {"type": "string"},
+                "sequence": {"type": "string"},
+                "format": {"type": "string"},
             },
             "required": ["action"],
         },
@@ -1252,6 +1272,11 @@ def tool(
         if action == "changes":
             ask_changes(workdir, str(arguments.get("notes") or ""))
             return "Noted: write the storyboard again with the user's changes (action storyboard)."
+        if action == "variant":
+            result = variants.render(workdir, arguments.get("sequence"), arguments.get("format"))
+            return "Independent draft, NOT quality-certified or delivered: " + json.dumps(
+                result, ensure_ascii = False
+            )
         if action == "run":
             result = run(workdir, session_id = session_id, cancel_event = cancel_event, **plan_kwargs)
             if result.get("done"):
@@ -1267,5 +1292,5 @@ def tool(
                 + "\nA later run goes on from here."
             )
         return f"Error: unknown action {action!r}"
-    except (PipelineError, specialists.SceneError) as exc:
+    except (PipelineError, specialists.SceneError, variants.VariantError) as exc:
         return f"Error: {exc}"

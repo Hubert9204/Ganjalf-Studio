@@ -500,6 +500,10 @@ def check(
         workdir, film, write = False, app = "ffmpeg", suffixes = (".mp4",), must_exist = True
     )
     film = paths.project_relative(workdir, real)
+    if film.startswith("renders/variants/"):
+        raise QcError(
+            "variant drafts require independent quality control; the main project report cannot be used"
+        )
     run = runner or Ffmpeg(workdir)._run
     rules, by_eye = rules_of(doc.get("style") or {})
     findings: list[dict] = []

@@ -25,7 +25,15 @@ HEADLESS = tuple(cap for cap in CAPABILITIES if cap not in DESKTOP_ONLY)
 # What each FilmCraft capability uses: commands, and MCP tools.
 FILMCRAFT_NEEDS: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "timeline.import_otio": (
-        ("file.import", "file.saveAs", "graphics.newText", "graphics.set"),
+        (
+            "file.import",
+            "file.saveAs",
+            "graphics.newText",
+            "graphics.set",
+            "sequence.settings",
+            "clip.fitToFrame",
+            "clip.audioGain",
+        ),
         ("command_run", "sequence_inspect"),
     ),
     "timeline.export_otio": (("file.exportOtio",), ("command_run",)),
@@ -208,10 +216,10 @@ def ffmpeg() -> dict:
     if not media_tools.available():
         entry["problems"].append("FFmpeg and ffprobe are not installed on the server")
         entry["capabilities"] = {
-            cap: {"ok": False, "reason": "FFmpeg is not installed"} for cap in CAPABILITIES
+            cap: {"ok": False, "reason": "FFmpeg is not installed"} for cap in HEADLESS
         }
         return entry
-    entry["capabilities"] = {cap: {"ok": True, "reason": ""} for cap in CAPABILITIES}
+    entry["capabilities"] = {cap: {"ok": True, "reason": ""} for cap in HEADLESS}
     entry["available"] = True
     return entry
 

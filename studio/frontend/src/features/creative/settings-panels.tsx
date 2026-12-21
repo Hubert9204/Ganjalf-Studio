@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useDevices } from "@/features/devices";
 import { listProviderConfigs, type ProviderConfig } from "@/features/chat";
-import { creative, errorText, kinds, type Confirmation, type Kind, type KindSettings, type Settings, type Translate } from "./api";
+import { creative, errorText, kinds, type Confirmation, type Kind, type KindSettings, type Settings, type TimelineEngine, type Translate } from "./api";
 import { Action, Field, inputClass, Notice, Panel } from "./ui";
 
 type Scope = "account" | "project";
@@ -144,7 +144,7 @@ function AppCard({ app, update, busy, tr }: { app: AppInfo; update: (path: strin
   </Panel>;
 }
 
-export function ApplicationsPanel({ path, tr }: { path: string; tr: Translate }) {
+export function ApplicationsPanel({ path, tr, engine = "auto", onEngineChange, preferenceBusy }: { path: string; tr: Translate; engine?: TimelineEngine; onEngineChange?: (engine: TimelineEngine) => void; preferenceBusy?: boolean }) {
   const [apps, setApps] = useState<AppInfo[]>([]);
   const { data: devices, error: deviceError } = useDevices();
   const [desktop, setDesktop] = useState<Desktop | null>(null);
@@ -191,6 +191,13 @@ export function ApplicationsPanel({ path, tr }: { path: string; tr: Translate })
   return <div className="space-y-4">
     {error && <Notice error>{error}</Notice>}{message && <Notice>{message}</Notice>}
     <div className="flex justify-end"><Action disabled={busy} onClick={() => { setBusy(true); void refresh(true).finally(() => setBusy(false)); }}>{tr("Check apps and desktop", "Verifica app e desktop")}</Action></div>
+    {onEngineChange && <Panel title={tr("Timeline engine", "Motore di montaggio")}>
+      <Field label={tr("Project preference", "Preferenza del progetto")}><select className={inputClass} value={engine} disabled={preferenceBusy} onChange={e => onEngineChange(e.target.value as TimelineEngine)}>
+        <option value="auto">{tr("Automatic (complete pipeline)", "Automatico (pipeline completa)")}</option>
+        <option value="filmcraft">FilmCraft</option><option value="ffmpeg">FFmpeg</option>
+      </select></Field>
+      <p className="text-xs text-muted-foreground">{tr("Applies to the next draft. A selected engine must be available; there is no silent fallback. Reviewed drafts keep their original engine.", "Si applica alla prossima bozza. Il motore selezionato deve essere disponibile: non viene sostituito automaticamente. Le bozze già revisionate mantengono il loro motore.")}</p>
+    </Panel>}
     {!loaded && busy && <Notice>{tr("Checking installed applications…", "Verifica applicazioni installate…")}</Notice>}
     {apps.map(app => <AppCard key={app.app + JSON.stringify(app.grants)} app={app} tr={tr} busy={busy} update={(url, method, data) => void update(url, method, data)} />)}
     <Panel title={tr("Desktop bridge", "Ponte desktop")}>

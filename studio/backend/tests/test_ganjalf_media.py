@@ -201,3 +201,38 @@ def test_a_chat_about_a_film_is_offered_them(tmp_path, monkeypatch):
 
     assert offered("Cut the three clips into one film, please") == ["edit_media", "check_media"]
     assert offered("Why does this loop never end?") == []
+
+
+def test_concurrent_exports_have_separate_title_files(tmp_path, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    (tmp_path / "source.png").write_bytes(b"fixture")
+    barrier = Barrier(2)
+    observed = {}
+    monkeypatch.setattr(render, "probe", lambda *a: {})
+    monkeypatch.setattr(render, "lengths", lambda *a: None)
+
+    def command(project, facts, texts, partial):
+        # Both exports wrote their title files before either reads them.
+        barrier.wait(timeout = 10)
+        observed[project.output] = (texts[0], (tmp_path / texts[0]).read_text())
+        (tmp_path / partial).write_bytes(b"fixture render")
+        barrier.wait(timeout = 10)
+        return ["fixture"]
+
+    monkeypatch.setattr(render, "command", command)
+    monkeypatch.setattr(render, "check", lambda *a: {"passed": True, "facts": {}, "problems": []})
+
+    def one(name):
+        raw = {"output": f"{name}.mp4", "clips": [{"file": "source.png", "text": name}]}
+        return render.render(parse(raw), raw, f"{name}.json", str(tmp_path), lambda *_: "")
+
+    with ThreadPoolExecutor(max_workers = 2) as pool:
+        results = list(pool.map(one, ["first", "second"]))
+    assert all(r["passed"] for r in results)
+    assert observed["first.mp4"][0] != observed["second.mp4"][0]
+    assert observed["first.mp4"][1] == "first"
+    assert observed["second.mp4"][1] == "second"
+    assert not list(tmp_path.glob("*.part-*"))
+    assert not list(tmp_path.glob(".ganjalf/media/title-*"))

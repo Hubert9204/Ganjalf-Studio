@@ -29,7 +29,9 @@ export interface Scene {
   id: string; title?: string; description?: string; duration_seconds?: number; status?: string;
   asset?: string; prompt?: string; title_text?: string; voice_text?: string; voice_asset?: string;
 }
+export type TimelineEngine = "auto" | "filmcraft" | "ffmpeg";
 export interface Document {
+  extra?: { apps?: { engine?: TimelineEngine; [key: string]: unknown }; [key: string]: unknown };
   title: string; brief: { goal?: string; audience?: string; duration_seconds?: number; notes?: string };
   style: { tone?: string; palette?: string[]; rules?: string[] };
   scenes: Scene[]; assets: Asset[]; phases: { id: string; status: string; approval_request?: { code_sha: string }; approved?: { at: string; by: string } }[];

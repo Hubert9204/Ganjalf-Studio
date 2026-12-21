@@ -868,7 +868,7 @@ def test_visual_gate_and_delivery_of_exact_reviewed_bytes(storyboard_project, mo
     root = storyboard_project
     code = _brief_and_storyboard(root)
     director.approve(str(root), code, by = "user (chat)", user_text = f"approvo {code}")
-    runner = director.Run(str(root), session_id = None)
+    runner = director.Run(str(root), session_id = None, app = "ffmpeg")
     monkeypatch.setattr(runner, "_assemble", lambda *a: None)
     export_calls = []
 
@@ -898,7 +898,11 @@ def test_visual_gate_and_delivery_of_exact_reviewed_bytes(storyboard_project, mo
         return
     assert runner.quality()["passed"]
     assert state.phase(runner.doc(), "qc")["verified_draft"]["visual_review"]["status"] == "passed"
+    assert state.phase(runner.doc(), "qc")["verified_draft"]["app"] == "ffmpeg"
+    state.update(str(root), lambda doc: doc["extra"].update(apps = {"engine": "filmcraft"}))
+    runner.app = "filmcraft"  # simulate a resumed run under a different preference
     runner.delivery()
+    assert runner.app == "ffmpeg"
     assert export_calls == ["renders/draft.mp4"]
     assert (
         next((root / "deliver").glob("*.mp4")).read_bytes()
@@ -1426,3 +1430,186 @@ def test_contrast_title_style_persists_across_qc_rebuild_without_reapproval(stor
         restored = otio.to_media(otio.read(str(root / assemble.OTIO)))
         assert restored["clips"][0]["title_style"] == "contrast"
         assert "title_style" not in restored["clips"][2]
+
+
+def _engine_registry(missing = None):
+    return {
+        name: {
+            "capabilities": {
+                cap: {
+                    "ok": not (name == "filmcraft" and cap == missing),
+                    "reason": "missing command",
+                }
+                for cap in service.PIPELINE_CAPABILITIES
+            }
+        }
+        for name in ("filmcraft", "ffmpeg")
+    }
+
+
+def test_complete_engine_selection_and_strict_per_project_preference(storyboard_project):
+    from core.creative import schema
+
+    root = str(storyboard_project)
+    found = _engine_registry("media.export")
+    assert service.choose_timeline(root, found = found) == "ffmpeg"
+    assert service.choose("timeline.import_otio", root, found = found) == "ffmpeg"
+    assert service.choose("media.export", root, found = found) == "ffmpeg"
+    assert service.choose_timeline(root, found = _engine_registry()) == "filmcraft"
+
+    def engine(value):
+        state.update(root, lambda doc: doc["extra"].update(apps = {"engine": value}))
+
+    engine("filmcraft")
+    with pytest.raises(service.CapabilityError, match = "media.export"):
+        service.choose_timeline(root, found = found)
+    with pytest.raises(service.CapabilityError, match = "missing command"):
+        service.choose("media.export", root, found = found)
+    engine("ffmpeg")
+    assert service.choose_timeline(root, found = _engine_registry()) == "ffmpeg"
+    assert service.choose("timeline.import_otio", root, found = _engine_registry()) == "ffmpeg"
+    with pytest.raises(schema.SchemaError, match = "extra.apps.engine"):
+        engine("some-other-engine")
+
+
+def test_director_pins_import_engine_for_subsequent_assemblies(storyboard_project, monkeypatch):
+    root = str(storyboard_project)
+    runner = director.Run(root, session_id = None)
+    calls = []
+    monkeypatch.setattr(director.assemble, "write_timeline", lambda *a: None)
+
+    def load(workdir, app):
+        calls.append(app)
+        return {"app": app or "ffmpeg"}
+
+    monkeypatch.setattr(director.assemble, "load_into_app", load)
+    runner._assemble("build", "initial")
+    state.update(root, lambda doc: doc["extra"].update(apps = {"engine": "filmcraft"}))
+    runner._assemble("qc", "rebuild")
+    assert calls == [None, "ffmpeg"]
+    assert runner.app == "ffmpeg"
+
+
+def _variant_storyboard(root):
+    director.set_brief(
+        str(root),
+        {
+            "goal": "three formats",
+            "duration_seconds": 3,
+            "formats": ["16:9", "9:16", "1:1", "vertical 9:16"],
+        },
+    )
+    doc = layout.read(str(root))[0]
+    asset = next(a for a in doc["assets"] if a["kind"] == "image")
+    return director.set_storyboard(
+        str(root),
+        {"scenes": [{"duration_seconds": 3, "asset": asset["id"], "title_text": "Format test"}]},
+        [],
+    )["code"]
+
+
+def test_independent_variant_drafts_do_not_change_main_or_approval(storyboard_project, monkeypatch):
+    from core.creative import otio
+    from core.creative.apps.contract import Result
+    from core.creative.pipeline import variants
+
+    root = storyboard_project
+    code = _variant_storyboard(root)
+    with pytest.raises(variants.VariantError, match = "approve"):
+        variants.render(str(root), "vertical", "9:16")
+    director.approve(str(root), code, by = "user (chat)", user_text = f"approvo {code}")
+    doc = layout.read(str(root))[0]
+    assert director.assemble.frame_sizes(doc) == [(1280, 720), (720, 1280), (1080, 1080)]
+    assert director.assemble.frame_size(doc) == (1280, 720)
+    manifest_before = (root / "creative.json").read_bytes()
+    main_before = (
+        (root / "timeline/main.otio").read_bytes()
+        if (root / "timeline/main.otio").exists()
+        else None
+    )
+    calls = []
+    monkeypatch.setattr(service, "choose_timeline", lambda *a, **k: "ffmpeg")
+
+    def serve(capability, params, workdir, *, app):
+        calls.append((capability, params, app))
+        if capability == "media.export":
+            (root / params["out"]).write_bytes(b"fixture video")
+        return Result(True, capability, app)
+
+    monkeypatch.setattr(service, "run", serve)
+    for name, fmt, size in (("vertical", "9:16", "720x1280"), ("square", "1:1", "1080x1080")):
+        result = variants.render(str(root), name, fmt)
+        assert result["status"] == "draft" and result["qc"] == "not_reviewed"
+        assert result["size"] == size
+        roundtrip = otio.to_media(
+            otio.read(str(root / result["timeline"])), otio_dir = f"renders/variants/{name}"
+        )
+        assert roundtrip["size"] == size and roundtrip["clips"][0]["file"] == next(
+            a["path"] for a in doc["assets"] if a["id"] == doc["scenes"][0]["asset"]
+        )
+        assert (root / result["film"]).is_file()
+        with pytest.raises(qc.QcError, match = "independent quality control"):
+            qc.check(str(root), film = result["film"])
+        assert calls[-2][1]["project"] == calls[-1][1]["project"] == result["project"]
+        assert calls[-2][2] == calls[-1][2] == "ffmpeg"
+    with pytest.raises(variants.VariantError, match = "already exists"):
+        variants.render(str(root), "vertical", "9:16")
+    with pytest.raises(variants.VariantError, match = "format must be approved"):
+        variants.render(str(root), "other", "1920x1080")
+    with pytest.raises(variants.VariantError, match = "sequence must be"):
+        variants.render(str(root), "../escape", "9:16")
+    assert (root / "creative.json").read_bytes() == manifest_before
+    if main_before is not None:
+        assert (root / "timeline/main.otio").read_bytes() == main_before
+    else:
+        assert not (root / "timeline/main.otio").exists()
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("sandboxed", [True, False], ids = ["sandbox", "synthetic-fixture-runner"])
+def test_variant_ffmpeg_exports_actual_vertical_dimensions(project, monkeypatch, sandboxed):
+    import subprocess
+    from core.creative.pipeline import variants
+
+    code = _variant_storyboard(project)
+    director.approve(str(project), code, by = "user (chat)", user_text = f"approvo {code}")
+    monkeypatch.setattr(registry, "apps", lambda **kwargs: _ffmpeg_found())
+    if not sandboxed:
+        # Exercise the real media encoder on generated test fixtures independently of
+        # OS sandbox availability. The sandboxed parameter tests the real launch path.
+        from core.creative.apps.ffmpeg import Ffmpeg
+        def fixture_runner(self, command, seconds):
+            completed = subprocess.run(
+                command,
+                shell = True,
+                cwd = str(project),
+                capture_output = True,
+                text = True,
+                timeout = seconds,
+            )
+            return (
+                (completed.stdout + completed.stderr)
+                if completed.returncode == 0
+                else f"Exit code {completed.returncode}: {completed.stderr}"
+            )
+
+        monkeypatch.setattr(Ffmpeg, "_run", fixture_runner)
+    before = (project / "timeline/main.otio").read_bytes()
+    result = variants.render(str(project), "vertical-real", "9:16")
+    probe = subprocess.check_output(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-select_streams",
+            "v:0",
+            "-show_entries",
+            "stream=width,height",
+            "-of",
+            "json",
+            str(project / result["film"]),
+        ],
+        text = True,
+    )
+    assert json.loads(probe)["streams"] == [{"width": 720, "height": 1280}]
+    assert (project / "timeline/main.otio").read_bytes() == before

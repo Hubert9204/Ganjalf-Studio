@@ -8,6 +8,7 @@ import json
 import os
 import re
 import time
+import uuid
 from typing import Callable, Optional
 
 from .project import IMAGE, Project, ProjectError, command, lengths, quoted, sources
@@ -180,11 +181,13 @@ def render(project: Project, raw: dict, name: str, workdir: str, run: Run) -> di
     os.makedirs(os.path.dirname(os.path.join(root, project.output)) or root, exist_ok = True)
     texts: dict[int, str] = {}
     stem, suffix = os.path.splitext(project.output)
-    partial = f"{stem}.part{suffix}"
+    # Separate temporary files for concurrent exports within the same project.
+    render_id = uuid.uuid4().hex
+    partial = f"{stem}.part-{render_id}{suffix}"
     try:
         for index, clip in enumerate(project.clips):
             if clip.text and not project.sound_only:
-                texts[index] = f"{KEPT}/title-{index}.txt"
+                texts[index] = f"{KEPT}/title-{render_id}-{index}.txt"
                 with open(os.path.join(root, texts[index]), "w", encoding = "utf-8") as handle:
                     handle.write(clip.text)
         said = run(quoted(command(project, facts, texts, partial)), RENDER_SECONDS)

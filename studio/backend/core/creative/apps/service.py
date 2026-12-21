@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """Ganjalf: one call for a capability, whatever app serves it. What the ``creative_app`` tool runs.
 
-The app is the one asked for, if it can serve the capability now; otherwise the first in order of
-preference that can (the project's ``extra.apps.prefer`` in creative.json, else FilmCraft, then FFmpeg).
+An explicitly requested app serves the capability if it can. Otherwise the project's strict
+engine preference or the first complete pipeline engine is selected (legacy extra.apps.prefer,
+then FilmCraft and FFmpeg). An unavailable capability never silently switches editors.
 Only in a Creative Studio project: elsewhere there are no originals to protect and no app project.
 """
 
@@ -17,6 +18,8 @@ from . import contract, registry
 from .contract import CapabilityError, Result
 
 DEFAULT_ORDER = ("filmcraft", "ffmpeg")
+# A pipeline may not import into one editor and inspect or export another editor's project.
+PIPELINE_CAPABILITIES = ("timeline.import_otio", "media.export", "timeline.inspect")
 # Asked for by name only: it acts in a window the user may be looking at.
 DESKTOP = "filmcraft-desktop"
 
@@ -33,7 +36,7 @@ TOOL = {
             "into renders/). With app 'filmcraft-desktop', in the FilmCraft window the user opened "
             "through the desktop bridge, also app.screenshot and app.state. Headless apps run in the "
             "sandbox: they write only inside the project, never in "
-            "assets/source (the user's originals). Leave 'app' out to let Ganjalf pick one that can do it."
+            "assets/source (the user's originals). Leave 'app' out to use the project's engine preference, or automatic selection."
         ),
         "parameters": {
             "type": "object",
@@ -54,10 +57,18 @@ TOOL = {
 }
 
 
-def _preference(workdir: str) -> tuple[str, ...]:
+def _settings(workdir: str) -> dict:
     try:
         doc, _, _ = layout.read(workdir)
-        prefer = ((doc.get("extra") or {}).get("apps") or {}).get("prefer")
+        settings = (doc.get("extra") or {}).get("apps")
+        return settings if isinstance(settings, dict) else {}
+    except Exception:  # noqa: BLE001 - no readable project: use automatic selection
+        return {}
+
+
+def _preference(workdir: str) -> tuple[str, ...]:
+    try:
+        prefer = _settings(workdir).get("prefer")
         if isinstance(prefer, list) and all(isinstance(p, str) for p in prefer):
             return tuple(
                 dict.fromkeys([*[p for p in prefer if p in DEFAULT_ORDER], *DEFAULT_ORDER])
@@ -74,20 +85,37 @@ def choose(
     found: Optional[dict] = None,
 ) -> str:
     found = found if found is not None else registry.apps()
-    if wanted:
-        entry = (found.get(wanted) or {}).get("capabilities", {}).get(capability)
-        if entry is None:
-            raise CapabilityError(f"there is no app {wanted!r}")
-        if not entry["ok"]:
-            raise CapabilityError(f"{wanted} cannot do {capability} now: {entry['reason']}")
-        return wanted
+    wanted = wanted or _selected(workdir) or choose_timeline(workdir, found = found)
+    entry = (found.get(wanted) or {}).get("capabilities", {}).get(capability)
+    if entry is None:
+        raise CapabilityError(f"{wanted} does not serve {capability}")
+    if not entry["ok"]:
+        raise CapabilityError(f"{wanted} cannot do {capability} now: {entry['reason']}")
+    return wanted
+
+
+def _selected(workdir: str) -> Optional[str]:
+    engine = _settings(workdir).get("engine")
+    return engine if engine in DEFAULT_ORDER else None
+
+
+def choose_timeline(workdir: str, *, found: Optional[dict] = None) -> str:
+    """Resolve the complete pipeline once; an explicit preference never silently falls back."""
+    found = found if found is not None else registry.apps()
+    selected = _selected(workdir)
+    order = (selected,) if selected else _preference(workdir)
     reasons = []
-    for name in _preference(workdir):
-        entry = (found.get(name) or {}).get("capabilities", {}).get(capability)
-        if entry and entry["ok"]:
+    for name in order:
+        capabilities = (found.get(name) or {}).get("capabilities", {})
+        missing = []
+        for cap in PIPELINE_CAPABILITIES:
+            entry = capabilities.get(cap) or {}
+            if not entry.get("ok"):
+                missing.append(f"{cap}: {entry.get('reason') or 'not available'}")
+        if not missing:
             return name
-        reasons.append(f"{name}: {entry['reason'] if entry else 'unknown'}")
-    raise CapabilityError(f"no app can do {capability} now ({'; '.join(reasons)})")
+        reasons.append(f"{name}: {', '.join(missing)}")
+    raise CapabilityError(f"no complete timeline engine is available ({'; '.join(reasons)})")
 
 
 def adapter(name: str, workdir: str):
