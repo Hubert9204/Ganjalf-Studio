@@ -266,17 +266,82 @@ con MCP simulato, inclusi rifiuti di input non registrato, voce derivata,
 modifiche degli input e bandiera non booleana. Collaudo reale del flag
 da eseguire dopo l'aggiornamento; verificare anche la resa delle bozze.
 
+### Prova reale D — 21 dicembre, dopo aggiornamento
+
+In QA-CREATIVE-M8 (non nel trailer reale), dall'interfaccia locale
+Brave, Qwen UD-Q6_K_XL ha chiamato tutti e tre gli editor con
+`register_asset: true`, senza fallback. Due toni sintetici preesistenti
+sono stati importati come originali di prova tramite Risorse; non era
+voce clonata.
+
+| Asset | App/versione | Output verificato |
+|---|---|---|
+| photocraft-qa-m9d-photo | PhotoCraft 0.24.6 | PNG 1024×576, 854409 byte |
+| effectcraft-qa-m9d-title | EffectCraft 0.27.0 | PNG 640×360, 9894 byte |
+| soundcraft-qa-m9d-mix | SoundCraft 0.21.0 | WAV stereo 1 s, 192690 byte, -20.93 LUFS, picco -18.14 dB |
+
+Dai risultati effettivi dei tool e dalla console Python di sola
+lettura: nove SHA-256 concordanti (3 media, 3 progetti editabili, 3
+input); nessun asset assegnato alle scene. In Risorse: provenienza e
+ID visibili per tutti e tre; entrambe le immagini decodificate alle
+dimensioni attese e WAV con duration=1, readyState=4. Verifica
+originali separata: ok 4, missing/changed/unknown/problems tutti 0.
+Nessuna valutazione di ascolto o qualità estetica è certificata.
+
+### Incremento E — reframing esplicito delle varianti
+
+`creative_pipeline action=variant` accetta `framing=contain|cover`.
+Il default rimane contain e conserva la resa delle bozze esistenti.
+Cover è un ritaglio centrale deliberato (non riconoscimento del
+soggetto né tracking), che riempie il frame senza stretching. Il
+formato deve comunque essere approvato. Titoli e audio rimangono
+indipendenti dal ritaglio. Il montaggio principale non cambia.
+La scelta viaggia da media.json a OTIO, progetto editabile e manifesto
+della variante; in UI appare Adatta al fotogramma / Ritaglio centrale.
+Le vecchie varianti senza il campo vengono lette come contain.
+
+- FFmpeg: crop al rapporto visibile (SAR incluso) prima di scalare
+  alla risoluzione finale, così non si creano frame intermedi enormi.
+- FilmCraft: usa il comando nativo `clip.fillFrame`, presente nel
+  sorgente del tag v0.21.1; stessa classificazione edit di
+  `clip.fitToFrame` e stesso controllo in headless e desktop.
+  Se l'app non supporta il comando, non avviene un fallback silenzioso.
+- Il test sintetico confronta pixel reali di due film FFmpeg, con
+  bande nere nel contain e centro colorato a tutta altezza nel cover.
+  Test degli adattatori FilmCraft headless e desktop con MCP simulato.
+  Collaudo reale FilmCraft/FFmpeg sul PC da fare dopo aggiornamento,
+  senza certificare automaticamente i draft.
+
+Correzione indipendente FFmpeg: `test_a_film_is_cut_checked_and_kept`
+falliva anche con il file di main verificato allo SHA remoto
+(30.183 anziché 30 fps medi con FFmpeg 7.1.6). Il concat può produrre
+timestamp non costanti anche quando ogni clip passa da un filtro fps;
+ora l'encoder video riceve esplicitamente il frame rate richiesto
+dopo il concat. Il test originale, invariato, passa.
+
+Verifiche locali: regressione Creative Studio 163 passati, 11 skip,
+11 deselezionati per vincoli sandbox noti; 6 errori di setup desktop
+per dipendenza diceware mancante, poi risolti installando la versione
+dichiarata dal progetto (6 passati, 1 skip nel rerun desktop).
+Dopo la correzione CFR, 22/22 test media e 9/9 test mirati framing,
+inclusi i due export FFmpeg completi su fixture sintetiche,
+passati. 9 test UI, ESLint, TypeScript, Ruff e formatter OK.
+Nessuno skip o filtro è stato aggiunto a GitHub CI; i test sandbox
+completi e FilmCraft reale rimangono da eseguire.
+
 ### Prossimi passi M9 (per Claude o GPT)
 
-1. Installazione e prove base dei tre editor completate. Collaudare
-   il nuovo flag register_asset da Qwen e la scheda Risorse.
+1. Installazione e prove base dei tre editor completate; anche
+   registrazione reale Qwen e anteprime verificate.
+   Collaudare le nuove varianti cover sul PC, con i due motori.
    Provare la scelta del media registrato in una nuova scena sintetica,
    senza alterare la consegna esistente. Per SoundCraft usare originali
    di test importati, non take vocali generati.
 2. Integrare nel direttore la scelta degli asset lavorati, la provenienza
    transitiva e il consenso per il mix di voce e musica autorizzate e
-   almeno un effetto animato reale. Migliorare il reframing verticale
-   e confrontare percettivamente titoli e audio dei motori.
+   almeno un effetto animato reale. Il primo reframing centrale è
+   implementato; restano tracking del soggetto e confronto percettivo
+   di titoli e audio dei motori.
 3. Espandere la gestione delle sequenze: edit indipendente, QC e
    certificato per ciascun draft, recupero dei draft in building dopo
    arresto. Le varianti si producono dalla chat e si osservano nella

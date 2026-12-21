@@ -259,6 +259,7 @@ class FilmCraftDesktop:
                 f"{paths.project_relative(self.workdir, project)} exists; send replace to load the timeline over it"
             )
         loaded = otio.read(timeline)
+        framing = otio.framing(loaded)
         frame = FilmCraft._frame_of(loaded)
         video = [t for t in loaded["tracks"]["children"] if t.get("kind") == "Video"][:1]
         titles = []
@@ -284,7 +285,10 @@ class FilmCraftDesktop:
                 self.command("sequence.settings", frame)
             picture, _ = self._picture_clips()
             if picture:
-                self.command("clip.fitToFrame", {"clips": [c["clip"] for c in picture]})
+                self.command(
+                    "clip.fillFrame" if framing == "cover" else "clip.fitToFrame",
+                    {"clips": [c["clip"] for c in picture]},
+                )
             warnings += self._add_titles(titles)
             self._save(project, before)
         return self._result("timeline.import_otio", [project], warnings, waited = round(waited, 2))

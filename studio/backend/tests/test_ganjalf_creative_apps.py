@@ -1520,3 +1520,122 @@ def test_specialty_real_sandbox_probe_if_archive_is_provided(apps_home, app):
     install.install(app, archive = archive)
     report = registry.specialty_app(app, fresh = True)
     assert report["available"], report["problems"]
+
+
+@pytest.mark.parametrize(
+    "framing,command_id", [("contain", "clip.fitToFrame"), ("cover", "clip.fillFrame")]
+)
+@pytest.mark.parametrize("engine", ["headless", "desktop"])
+def test_filmcraft_import_uses_requested_framing(project, monkeypatch, framing, command_id, engine):
+    from types import SimpleNamespace
+    from core.creative.apps import desktop, filmcraft
+
+    raw = {
+        "output": "renders/a.mp4",
+        "size": "720x1280",
+        "framing": framing,
+        "clips": [{"file": "assets/source/a.png", "end": 1}],
+    }
+    timeline = otio.from_media(raw, {})
+    otio.write(str(project / "timeline/main.otio"), timeline)
+    calls = []
+
+    def call(name, params):
+        assert commands.classify(name, params, str(project)).allowed
+        calls.append((name, params))
+        return {}
+
+    if engine == "headless":
+        adapter = filmcraft.FilmCraft(str(project), "unused")
+        monkeypatch.setattr(adapter, "_session", lambda: SimpleNamespace(close = lambda: None))
+        monkeypatch.setattr(adapter, "_command", lambda session, name, params: call(name, params))
+        monkeypatch.setattr(adapter, "_picture_clips", lambda session: ([{"clip": 7}], {}))
+        monkeypatch.setattr(adapter, "_add_titles", lambda *args: [])
+        monkeypatch.setattr(adapter, "_apply_volumes", lambda *args: [])
+    else:
+        adapter = object.__new__(desktop.FilmCraftDesktop)
+        adapter.workdir = str(project)
+        monkeypatch.setattr(adapter, "command", call)
+        monkeypatch.setattr(adapter, "_picture_clips", lambda: ([{"clip": 7}], {}))
+        monkeypatch.setattr(adapter, "_add_titles", lambda *args: [])
+        monkeypatch.setattr(adapter, "check_same_project", lambda: {})
+        monkeypatch.setattr(adapter, "_save", lambda *args: None)
+    monkeypatch.setattr(
+        adapter,
+        "_result",
+        lambda *args, **kwargs: contract.Result(True, "timeline.import_otio", adapter.name),
+    )
+    result = adapter.import_otio(
+        {"otio": "timeline/main.otio", "project": "apps/filmcraft/framing.fcproj", "replace": False}
+    )
+    assert result.ok
+    assert [(name, params) for name, params in calls if name.startswith("clip.")] == [
+        (command_id, {"clips": [7]})
+    ]
+    assert ("sequence.settings", {"width": 720, "height": 1280, "fps": 30.0}) in calls
+
+
+@pytest.mark.skipif(not FFMPEG, reason = "needs ffmpeg")
+def test_centre_crop_fills_vertical_picture_in_real_ffmpeg_render(tmp_path):
+    from PIL import Image, ImageDraw
+    from core.media import project as media
+
+    picture = Image.new("RGB", (640, 360), "red")
+    ImageDraw.Draw(picture).rectangle((220, 0, 420, 359), fill = "green")
+    picture.save(tmp_path / "source.png")
+    raw = {
+        "output": "renders/a.mp4",
+        "size": "180x320",
+        "fps": 10,
+        "clips": [{"file": "source.png", "end": 1}],
+    }
+    for framing in ("contain", "cover"):
+        raw["framing"] = framing
+        restored = otio.to_media(otio.from_media(raw, {}))
+        parsed = media.parse(restored)
+        assert parsed.framing == framing
+        cmd = media.command(
+            parsed,
+            {"source.png": {"video": True, "audio": False, "seconds": 1}},
+            {},
+            f"{framing}.mp4",
+        )
+        subprocess.run(cmd, cwd = tmp_path, check = True, capture_output = True)
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-y",
+                "-ss",
+                "0.5",
+                "-i",
+                f"{framing}.mp4",
+                "-frames:v",
+                "1",
+                f"{framing}.png",
+            ],
+            cwd = tmp_path,
+            check = True,
+            capture_output = True,
+        )
+    fitted = Image.open(tmp_path / "contain.png").convert("RGB")
+    cropped = Image.open(tmp_path / "cover.png").convert("RGB")
+    assert fitted.size == cropped.size == (180, 320)
+    assert max(fitted.getpixel((90, 8))) < 20
+    # The green central portion fills the top and bottom; the red sides are cropped.
+    for x, y in ((90, 8), (90, 310), (90, 160), (10, 160), (170, 160)):
+        r, g, b = cropped.getpixel((x, y))
+        assert g > 80 and r < 30 and b < 30
+
+
+def test_invalid_framing_is_rejected_by_both_media_and_otio():
+    from core.media import project as media
+    raw = {"output": "a.mp4", "clips": [{"file": "a.png", "end": 1}]}
+    for invalid in ("stretch", None, [], {}, 1):
+        with pytest.raises(media.ProjectError, match = "framing"):
+            media.parse({**raw, "framing": invalid})
+        timeline = otio.from_media(raw, {})
+        timeline["metadata"][otio.KEY]["media"]["framing"] = invalid
+        with pytest.raises(otio.OtioError, match = "framing"):
+            otio.to_media(timeline)

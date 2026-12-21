@@ -28,6 +28,7 @@ MAX_SECONDS = 4 * 3600
 IMAGE_SECONDS = 4.0
 RATE = 48000
 TITLE_STYLES = ("outline", "contrast")
+FRAMINGS = ("contain", "cover")
 # A name goes into a command line that bash or cmd reads.
 _UNSAFE = re.compile(r"[\"`$%!\\\x00-\x1f]|^-")
 
@@ -61,6 +62,7 @@ class Project:
     height: int = 720
     fps: float = 30.0
     fade: float = 0.0
+    framing: str = "contain"
 
     @property
     def sound_only(self) -> bool:
@@ -126,11 +128,17 @@ def _clip(raw: Any, name: str, kinds: frozenset) -> Clip:
     return clip
 
 
+def parse_framing(value: Any) -> str:
+    if value not in FRAMINGS:
+        raise ProjectError("framing must be contain or cover")
+    return value
+
+
 def parse(raw: Any) -> Project:
     """The project from its JSON. ProjectError says what is wrong with it."""
     if not isinstance(raw, dict):
         raise ProjectError("the project must be an object with clips and output")
-    unknown = set(raw) - {"output", "clips", "audio", "size", "fps", "fade"}
+    unknown = set(raw) - {"output", "clips", "audio", "size", "fps", "fade", "framing"}
     if unknown:
         raise ProjectError(f"unknown field: {', '.join(sorted(unknown))}")
     project = Project(output = path_in(raw.get("output"), "output", set(OUTPUTS)))
@@ -159,6 +167,7 @@ def parse(raw: Any) -> Project:
         raise ProjectError("size is larger than 4096")
     project.fps = _number(raw.get("fps"), "fps", 1, 120, 30.0)
     project.fade = _number(raw.get("fade"), "fade", 0, 10, 0.0)
+    project.framing = parse_framing(raw.get("framing", "contain"))
     return project
 
 
@@ -236,9 +245,22 @@ def command(
                 )
                 if contrast:
                     title += f":box=1:boxcolor=black@0.65:boxborderw={max(6, round(project.height / 52))}"
+            width, height = project.width, project.height
+            if project.framing == "cover":
+                # Crop at the source's display aspect ratio (including SAR), before scaling.
+                # This avoids huge intermediate frames when the input is very wide or tall.
+                framing = (
+                    f"crop=w='max(1,trunc(min(iw,iw*{width}/({height}*dar))))':"
+                    f"h='max(1,trunc(min(ih,ih*{height}*dar/{width})))':exact=1,"
+                    f"scale={width}:{height},setsar=1"
+                )
+            else:
+                framing = (
+                    f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
+                    f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1"
+                )
             graph.append(
-                f"[{source}:v:0]scale={project.width}:{project.height}:force_original_aspect_ratio=decrease,"
-                f"pad={project.width}:{project.height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={project.fps:g}"
+                f"[{source}:v:0]{framing},fps={project.fps:g}"
                 f",format=yuv420p{title},trim=duration={length:.3f},setpts=PTS-STARTPTS[v{index}]"
             )
         if facts[clip.file]["audio"] and clip.kind != "image":
@@ -283,7 +305,9 @@ def command(
             )
     args += ["-filter_complex", ";".join(graph)]
     if not project.sound_only:
-        args += ["-map", "[shown]" if fade > 0 else "[picture]"]
+        # concat can produce variable timestamps even when each clip was set to fps.
+        # Enforce the requested constant rate at the final encoder, not just per input.
+        args += ["-map", "[shown]" if fade > 0 else "[picture]", "-r", f"{project.fps:g}"]
     args += ["-map", last, *OUTPUTS[os.path.splitext(project.output)[1].lower()]]
     return [*args, "-t", f"{total:.3f}", partial]
 

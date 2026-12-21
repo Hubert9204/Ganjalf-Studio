@@ -1175,7 +1175,7 @@ TOOL = {
             "Quality & delivery for the sealed draft; never supply it on their behalf. "
             "Saved local voice takes require separate owner authorization in the app before quality control or delivery. "
             "A phase already done is not done again, and a run that stopped "
-            "goes on from where it stopped. variant (sequence, format): render an independent draft from the approved storyboard and existing assets, without replacing the main edit or certifying the variant. Only use a format approved in the brief."
+            "goes on from where it stopped. variant (sequence, format, framing): render an independent draft from the approved storyboard and existing assets, without replacing the main edit or certifying the variant. Only use a format approved in the brief. framing defaults to contain (all picture visible, possible black bars); cover is a centred crop to fill the frame, which can cut off subjects at the sides. Use cover when the user requests it or explicitly delegates framing."
         ),
         "parameters": {
             "type": "object",
@@ -1215,6 +1215,7 @@ TOOL = {
                 "code": {"type": "string"},
                 "sequence": {"type": "string"},
                 "format": {"type": "string"},
+                "framing": {"type": "string", "enum": ["contain", "cover"]},
             },
             "required": ["action"],
         },
@@ -1273,7 +1274,12 @@ def tool(
             ask_changes(workdir, str(arguments.get("notes") or ""))
             return "Noted: write the storyboard again with the user's changes (action storyboard)."
         if action == "variant":
-            result = variants.render(workdir, arguments.get("sequence"), arguments.get("format"))
+            result = variants.render(
+                workdir,
+                arguments.get("sequence"),
+                arguments.get("format"),
+                arguments.get("framing", "contain"),
+            )
             return "Independent draft, NOT quality-certified or delivered: " + json.dumps(
                 result, ensure_ascii = False
             )

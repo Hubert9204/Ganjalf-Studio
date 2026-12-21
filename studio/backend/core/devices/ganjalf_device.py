@@ -1218,6 +1218,7 @@ FILMCRAFT_COMMANDS = {
             "mixer.setValue",
             "sequence.settings",
             "clip.fitToFrame",
+            "clip.fillFrame",
         }
     ),
     "write": frozenset(

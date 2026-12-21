@@ -87,10 +87,12 @@ test("saved voice authorization is explicit and independent of quality approval"
 test("independent variants have previews but never quality certification", () => {
   const ui = loadUi();
   const draft: VariantDraft = { sequence: "vertical", size: "720x1280", app: "filmcraft", status: "draft", qc: "not_reviewed", stale: true, preview: true, film: "renders/variants/vertical/draft.mp4", bytes: 42, sha256: "hash" };
-  const failed: VariantDraft = { ...draft, sequence: "square", status: "failed", stale: false, preview: false, error: "Render unavailable" };
+  const failed: VariantDraft = { ...draft, sequence: "square", framing: "cover", status: "failed", stale: false, preview: false, error: "Render unavailable" };
   const html = renderToStaticMarkup(createElement(ui.VariantsPanel, { path: "/projects/p", tr: en => en, drafts: [draft, failed] }));
   assert.match(html, /FilmCraft/);
   assert.match(html, /720x1280/);
+  assert.match(html, /Fit to frame/);
+  assert.match(html, /Centre crop/);
   assert.match(html, /Draft — not quality-certified/);
   assert.match(html, /From earlier production settings/);
   assert.match(html, /Render unavailable/);

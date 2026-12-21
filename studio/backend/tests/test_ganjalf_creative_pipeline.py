@@ -1537,13 +1537,19 @@ def test_independent_variant_drafts_do_not_change_main_or_approval(storyboard_pr
         return Result(True, capability, app)
 
     monkeypatch.setattr(service, "run", serve)
-    for name, fmt, size in (("vertical", "9:16", "720x1280"), ("square", "1:1", "1080x1080")):
-        result = variants.render(str(root), name, fmt)
+    for name, fmt, size, framing in (
+        ("vertical", "9:16", "720x1280", "contain"),
+        ("square", "1:1", "1080x1080", "contain"),
+        ("vertical-fill", "9:16", "720x1280", "cover"),
+    ):
+        result = variants.render(str(root), name, fmt, framing)
+        assert result["framing"] == framing
         assert result["status"] == "draft" and result["qc"] == "not_reviewed"
         assert result["size"] == size
         roundtrip = otio.to_media(
             otio.read(str(root / result["timeline"])), otio_dir = f"renders/variants/{name}"
         )
+        assert roundtrip.get("framing", "contain") == framing
         assert roundtrip["size"] == size and roundtrip["clips"][0]["file"] == next(
             a["path"] for a in doc["assets"] if a["id"] == doc["scenes"][0]["asset"]
         )
@@ -1552,6 +1558,22 @@ def test_independent_variant_drafts_do_not_change_main_or_approval(storyboard_pr
             qc.check(str(root), film = result["film"])
         assert calls[-2][1]["project"] == calls[-1][1]["project"] == result["project"]
         assert calls[-2][2] == calls[-1][2] == "ffmpeg"
+    entries = {item["sequence"]: item for item in variants.catalog(str(root), doc)}
+    assert entries["vertical-fill"]["framing"] == "cover"
+    # Previously published drafts did not have this field.
+    old_manifest = root / "renders/variants/vertical/manifest.json"
+    old = json.loads(old_manifest.read_text())
+    old.pop("framing")
+    old_manifest.write_text(json.dumps(old))
+    assert (
+        next(item for item in variants.catalog(str(root), doc) if item["sequence"] == "vertical")[
+            "framing"
+        ]
+        == "contain"
+    )
+    with pytest.raises(variants.VariantError, match = "framing"):
+        variants.render(str(root), "bad-framing", "9:16", "stretch")
+    assert not (root / "renders/variants/bad-framing").exists()
     with pytest.raises(variants.VariantError, match = "already exists"):
         variants.render(str(root), "vertical", "9:16")
     with pytest.raises(variants.VariantError, match = "format must be approved"):
@@ -1567,7 +1589,10 @@ def test_independent_variant_drafts_do_not_change_main_or_approval(storyboard_pr
 
 @needs_ffmpeg
 @pytest.mark.parametrize("sandboxed", [True, False], ids = ["sandbox", "synthetic-fixture-runner"])
-def test_variant_ffmpeg_exports_actual_vertical_dimensions(project, monkeypatch, sandboxed):
+@pytest.mark.parametrize("framing", ["contain", "cover"])
+def test_variant_ffmpeg_exports_actual_vertical_dimensions(
+    project, monkeypatch, sandboxed, framing
+):
     import subprocess
     from core.creative.pipeline import variants
 
@@ -1595,7 +1620,11 @@ def test_variant_ffmpeg_exports_actual_vertical_dimensions(project, monkeypatch,
 
         monkeypatch.setattr(Ffmpeg, "_run", fixture_runner)
     before = (project / "timeline/main.otio").read_bytes()
-    result = variants.render(str(project), "vertical-real", "9:16")
+    result = variants.render(str(project), "vertical-real", "9:16", framing)
+    assert result["framing"] == framing
+    assert (
+        json.loads((project / result["project"]).read_text()).get("framing", "contain") == framing
+    )
     probe = subprocess.check_output(
         [
             "ffprobe",

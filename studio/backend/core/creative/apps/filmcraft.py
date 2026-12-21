@@ -262,6 +262,7 @@ class FilmCraft:
             )
         titles = []
         loaded = otio.read(timeline)
+        framing = otio.framing(loaded)
         frame = self._frame_of(loaded)
         clips = [t for t in loaded["tracks"]["children"] if t.get("kind") == "Video"][:1]
         for index, item in enumerate(
@@ -290,7 +291,9 @@ class FilmCraft:
                 picture, _ = self._picture_clips(session)
                 if picture:
                     self._command(
-                        session, "clip.fitToFrame", {"clips": [c["clip"] for c in picture]}
+                        session,
+                        "clip.fillFrame" if framing == "cover" else "clip.fitToFrame",
+                        {"clips": [c["clip"] for c in picture]},
                     )
                 warnings += self._add_titles(session, titles)
                 warnings += self._apply_volumes(session, loaded)

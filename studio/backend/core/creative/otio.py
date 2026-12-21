@@ -305,7 +305,18 @@ def from_media(
             }
         }
     }
+    if project.framing != "contain":
+        meta[KEY]["media"]["framing"] = project.framing
     return timeline(name, tracks, rate, meta)
+
+
+def framing(doc: dict) -> str:
+    from core.media.project import ProjectError, parse_framing
+    settings = ((doc.get("metadata") or {}).get(KEY) or {}).get("media") or {}
+    try:
+        return parse_framing(settings.get("framing", "contain"))
+    except ProjectError as exc:
+        raise OtioError(str(exc)) from exc
 
 
 def to_media(doc: dict, otio_dir: str = "timeline") -> dict:
@@ -322,6 +333,10 @@ def to_media(doc: dict, otio_dir: str = "timeline") -> dict:
         "clips": [],
         "audio": [],
     }
+
+    mode = framing(doc)
+    if mode != "contain":
+        out["framing"] = mode
 
     def entry(item: dict, at: Optional[float] = None) -> dict:
         rng = item["source_range"]

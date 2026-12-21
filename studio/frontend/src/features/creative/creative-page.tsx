@@ -81,7 +81,7 @@ export function VariantsPanel({ drafts, path, tr }: { drafts: VariantDraft[]; pa
     {!drafts.length && <p className="text-sm text-muted-foreground">{tr("No variants yet. Ask the director in the project chat to render an approved format.", "Nessuna variante. Chiedi al direttore nella chat del progetto di esportare un formato approvato.")}</p>}
     <div className="grid gap-3 md:grid-cols-2">{drafts.map(draft => <article key={draft.sequence} className="min-w-0 space-y-2 rounded-lg border p-3">
       <h3 className="font-medium break-all">{draft.sequence}</h3>
-      <p className="text-sm">{draft.size} · {draft.app === "filmcraft" ? "FilmCraft" : "FFmpeg"}</p>
+      <p className="text-sm">{draft.size} · {draft.app === "filmcraft" ? "FilmCraft" : "FFmpeg"} · {draft.framing === "cover" ? tr("Centre crop", "Ritaglio centrale") : tr("Fit to frame", "Adatta al fotogramma")}</p>
       <p className="text-sm text-muted-foreground">{draft.status === "draft" ? tr("Draft — not quality-certified", "Bozza — qualità non certificata") : draft.status === "building" ? tr("Rendering or interrupted", "In esportazione o interrotta") : tr("Render failed", "Esportazione non riuscita")}</p>
       {draft.stale && <Notice>{tr("From earlier production settings.", "Creata con impostazioni di produzione precedenti.")}</Notice>}
       {draft.error && <Notice error>{draft.error}</Notice>}

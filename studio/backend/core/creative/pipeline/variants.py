@@ -59,6 +59,7 @@ def _manifest(directory: Path) -> dict:
         or manifest.get("sequence") != directory.name
         or manifest.get("app") not in service.DEFAULT_ORDER
         or manifest.get("status") not in ("building", "draft", "failed")
+        or manifest.get("framing", "contain") not in media.FRAMINGS
         or not isinstance(manifest.get("size"), str)
         or not re.fullmatch(r"[0-9]{2,4}x[0-9]{2,4}", manifest["size"])
         or not isinstance(manifest.get("production"), str)
@@ -101,7 +102,12 @@ def catalog(workdir: str, doc: dict) -> list[dict]:
             continue
         item = {key: manifest[key] for key in ("sequence", "size", "app", "status")}
         # Never present draft metadata as a quality certification.
-        item.update(qc = "not_reviewed", stale = production != manifest["production"], preview = False)
+        item.update(
+            framing = manifest.get("framing", "contain"),
+            qc = "not_reviewed",
+            stale = production != manifest["production"],
+            preview = False,
+        )
         if manifest["status"] == "failed" and isinstance(manifest.get("error"), str):
             item["error"] = manifest["error"][:1000]
         try:
@@ -131,12 +137,21 @@ def preview_file(workdir: str, sequence: str) -> Path:
     return film
 
 
-def render(workdir: str, sequence: str, format: str) -> dict:
+def render(
+    workdir: str,
+    sequence: str,
+    format: str,
+    framing: str = "contain",
+) -> dict:
     """Create one immutable-name draft bundle using an approved frame size and existing assets."""
     if not _valid_sequence(sequence):
         raise VariantError(
             "sequence must be 1–40 lowercase letters, digits, hyphens or underscores"
         )
+    try:
+        framing = media.parse_framing(framing)
+    except media.ProjectError as exc:
+        raise VariantError(str(exc)) from exc
     doc, _, _ = layout.read(workdir)
     board = state.phase(doc, "storyboard")
     if board.get("status") != "done" or (board.get("approved") or {}).get(
@@ -162,6 +177,8 @@ def render(workdir: str, sequence: str, format: str) -> dict:
             raise VariantError("variant path must not be redirected")
         output = f"{prefix}/draft.mp4"
         raw = assemble.media_project(workdir, doc, size = formats[format], output = output)
+        if framing != "contain":
+            raw["framing"] = framing
         parsed = media.parse(raw)
         if (parsed.width, parsed.height) != formats[format]:
             raise VariantError("the format must have even width and height for H.264")
@@ -183,6 +200,7 @@ def render(workdir: str, sequence: str, format: str) -> dict:
     manifest = {
         "sequence": sequence,
         "size": format,
+        "framing": framing,
         "app": app,
         "production": human_review.production_digest(doc),
         "status": "building",
