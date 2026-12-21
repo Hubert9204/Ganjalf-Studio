@@ -6,8 +6,9 @@
 fatto. Restano le prove sul PC e il trailer da 90 secondi, che richiede i tuoi
 materiali e la tua approvazione.
 
-L'audit ha trovato quattro difetti seri, tre dei quali nati nella mia M6. Tutti
-riprodotti con un test prima della correzione.
+L'audit ha trovato quattro difetti seri: tre nel codice scritto da me (M1 e M6),
+uno nel certificato di qualità aggiunto in M8. Tutti riprodotti con un test prima
+della correzione.
 
 ## Criteri di accettazione di M9 (dal piano)
 
