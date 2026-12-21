@@ -1822,3 +1822,51 @@ def test_silence_is_a_defect_only_when_the_storyboard_has_sound(project, track, 
 
     said = [f for f in report["findings"] if f["check"] == "sound"]
     assert [f["severity"] for f in said] == [expected], said
+
+
+@needs_ffmpeg
+def test_an_hdr_video_is_cut_from_a_normal_range_copy(project):
+    """Found on the user's PC: iPhone footage (HLG) was laid out as it was, so the film came out pale
+    with burnt skies. HLG puts reference white at 75% of the signal, which must end up near white."""
+    from core.creative.apps.ffmpeg import Ffmpeg
+    from core.creative.pipeline import assemble
+
+    clip = project / "assets" / "source" / "phone.mov"
+    clip.parent.mkdir(parents = True, exist_ok = True)
+    subprocess.run(
+        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=0xBFBFBF:s=320x180:r=30:d=1"]
+        + ["-c:v", "libx264", "-pix_fmt", "yuv420p10le", "-color_primaries", "bt2020"]
+        + ["-color_trc", "arib-std-b67", "-colorspace", "bt2020nc", str(clip)],
+        check = True,
+    )
+    hdr = _add_asset(project, "assets/source/phone.mov", "video", clip.read_bytes())
+    doc = state.update(
+        str(project),
+        lambda doc: doc.update(scenes = [{"id": "s1", "duration_seconds": 1.0, "asset": hdr}]),
+    )
+    doc = layout.read(str(project))[0]
+    before = clip.read_bytes()
+    run = Ffmpeg(str(project))._run
+
+    used = assemble.media_project(str(project), doc, run = run)["clips"][0]["file"]
+
+    assert used.startswith("renders/sdr/") and clip.read_bytes() == before
+    made = project / used
+    transfer = subprocess.run(
+        ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries"]
+        + ["stream=color_transfer", "-of", "default=nw=1:nk=1", str(made)],
+        capture_output = True,
+        text = True,
+        check = True,
+    ).stdout.strip()
+    assert transfer == "bt709"
+    pixel = subprocess.run(
+        ["ffmpeg", "-v", "error", "-i", str(made), "-frames:v", "1", "-vf", "crop=2:2:100:100"]
+        + ["-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+        capture_output = True,
+        check = True,
+    ).stdout
+    assert 215 <= pixel[0] <= 250, pixel[0]
+    stamp = made.stat().st_mtime_ns
+    assert assemble.media_project(str(project), doc, run = run)["clips"][0]["file"] == used
+    assert made.stat().st_mtime_ns == stamp  # made once

@@ -14,7 +14,7 @@ import json
 import os
 import re
 import wave
-from typing import Optional
+from typing import Callable, Optional
 
 from core.creative import otio, schema
 
@@ -24,6 +24,16 @@ MEDIA = "timeline/main.media.json"
 OTIO = "timeline/main.otio"
 DEFAULT_SIZE = (1280, 720)
 FPS = 30
+SDR_DIR = "renders/sdr"
+# HLG (iPhone, Dolby Vision 8.4) and PQ. Laid out as they are, they come out pale and burnt.
+HDR_TRANSFERS = ("arib-std-b67", "smpte2084")
+# 203 nits is reference white (BT.2408): below the knee the picture is unchanged, highlights roll off.
+_TONEMAP = (
+    "scale=w='if(gt(iw,ih),min(1920,iw),-2)':h='if(gt(iw,ih),-2,min(1920,ih))',"
+    "zscale=t=linear:npl=203,format=gbrpf32le,zscale=p=bt709,"
+    "tonemap=tonemap=mobius:param=0.6:desat=0:peak=4.93,"
+    "zscale=t=bt709:m=bt709:r=tv,format=yuv420p"
+)
 _SIZE = re.compile(r"^\s*(\d{3,4})\s*[x×]\s*(\d{3,4})\s*$")
 
 
@@ -76,12 +86,99 @@ def _audio_seconds(workdir: str, asset: dict) -> Optional[float]:
         return None
 
 
+def sdr_source(workdir: str, asset: dict, run: Callable[[str, int], str]) -> str:
+    """The file a video scene is cut from: the original, or for an HDR one a copy in normal range,
+    made once per content. The original is not touched."""
+    from core.media.project import quoted
+
+    path = str(asset["path"])
+    said = run(
+        quoted(
+            [
+                "ffprobe",
+                "-v",
+                "error",
+                "-select_streams",
+                "v:0",
+                "-show_entries",
+                "stream=color_transfer",
+                "-of",
+                "default=nw=1:nk=1",
+                path,
+            ]
+        ),
+        60,
+    )
+    if said.strip().rstrip(",") not in HDR_TRANSFERS:
+        return path
+    out = f"{SDR_DIR}/{str(asset['sha256'])[:24]}.mp4"
+    final = os.path.join(workdir, *out.split("/"))
+    if os.path.isfile(final):
+        return out
+    os.makedirs(os.path.dirname(final), exist_ok = True)
+    partial = out[:-4] + ".part.mp4"
+    said = run(
+        quoted(
+            [
+                "ffmpeg",
+                "-hide_banner",
+                "-nostdin",
+                "-v",
+                "error",
+                "-y",
+                "-i",
+                path,
+                "-map",
+                "0:v:0",
+                "-map",
+                "0:a:0?",
+                "-vf",
+                _TONEMAP,
+                "-c:v",
+                "libx264",
+                "-preset",
+                "fast",
+                "-crf",
+                "18",
+                "-color_primaries",
+                "bt709",
+                "-color_trc",
+                "bt709",
+                "-colorspace",
+                "bt709",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "192k",
+                "-movflags",
+                "+faststart",
+                partial,
+            ]
+        ),
+        3600,
+    )
+    temporary = os.path.join(workdir, *partial.split("/"))
+    if (
+        said.startswith("Exit code")
+        or not os.path.isfile(temporary)
+        or not os.path.getsize(temporary)
+    ):
+        if os.path.exists(temporary):
+            os.unlink(temporary)
+        raise AssemblyError(
+            f"{path} is an HDR video and FFmpeg here could not convert it: {said.strip()[-300:]}"
+        )
+    os.replace(temporary, final)
+    return out
+
+
 def media_project(
     workdir: str,
     doc: dict,
     *,
     size: Optional[tuple[int, int]] = None,
     output: str = "renders/draft.mp4",
+    run: Optional[Callable[[str, int], str]] = None,
 ) -> dict:
     """The media.json of the storyboard. AssemblyError names what is missing."""
     scenes = doc.get("scenes") or []
@@ -105,6 +202,8 @@ def media_project(
                 f"scene {sid}: asset {asset['id']} is {asset.get('kind')}, not a picture"
             )
         clip: dict = {"file": asset["path"]}
+        if asset["kind"] == "video" and run is not None:
+            clip["file"] = sdr_source(workdir, asset, run)
         if asset["kind"] == "video":
             start = float(scene.get("start") or 0.0)
             clip.update(start = start, end = round(start + float(seconds), 3))
@@ -157,9 +256,10 @@ def media_project(
 
 def write_timeline(workdir: str, doc: dict) -> dict:
     """timeline/main.media.json and timeline/main.otio from the storyboard; the media project."""
+    from core.creative.apps.ffmpeg import Ffmpeg
     from core.media import project as media
 
-    raw = media_project(workdir, doc)
+    raw = media_project(workdir, doc, run = Ffmpeg(workdir)._run)
     try:
         media.parse(raw)
     except media.ProjectError as exc:

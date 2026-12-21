@@ -10,6 +10,7 @@ from pathlib import Path
 
 from core.creative import assets, layout, otio
 from core.creative.apps import paths, service
+from core.creative.apps.ffmpeg import Ffmpeg
 from core.media import project as media
 
 from . import approvals, assemble, human_review, state
@@ -184,7 +185,9 @@ def render(
         if paths.project_relative(workdir, str(directory)) != prefix:
             raise VariantError("variant path must not be redirected")
         output = f"{prefix}/draft.mp4"
-        raw = assemble.media_project(workdir, doc, size = formats[format], output = output)
+        raw = assemble.media_project(
+            workdir, doc, size = formats[format], output = output, run = Ffmpeg(workdir)._run
+        )
         if framing != "contain":
             raw["framing"] = framing
         parsed = media.parse(raw)
