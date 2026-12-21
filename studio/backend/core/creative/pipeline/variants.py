@@ -82,6 +82,10 @@ def _declared_movie(directory: Path, manifest: dict) -> Path:
     return film
 
 
+# Draft folders being rendered by this process.
+_rendering: set[str] = set()
+
+
 def catalog(workdir: str, doc: dict) -> list[dict]:
     """Metadata for the owner UI; never trust a manifest-provided path to a movie."""
     root = Path(workdir).resolve() / "renders" / "variants"
@@ -101,6 +105,13 @@ def catalog(workdir: str, doc: dict) -> list[dict]:
         except VariantError:
             continue
         item = {key: manifest[key] for key in ("sequence", "size", "app", "status")}
+        # A render cut short by a restart leaves "building" behind: say so, not that it still runs.
+        interrupted = item["status"] == "building" and str(directory) not in _rendering
+        if interrupted:
+            item.update(
+                status = "failed",
+                error = "interrupted before it finished; render it again with a new sequence name",
+            )
         # Never present draft metadata as a quality certification.
         item.update(
             framing = manifest.get("framing", "contain"),
@@ -215,6 +226,7 @@ def render(
         )
         os.replace(temporary, directory / "manifest.json")
 
+    _rendering.add(str(directory.resolve()))
     try:
         save()
         (directory / "timeline.media.json").write_text(
@@ -246,3 +258,5 @@ def render(
         manifest.update(status = "failed", error = str(exc))
         save()
         raise VariantError(str(exc)) from exc
+    finally:
+        _rendering.discard(str(directory.resolve()))

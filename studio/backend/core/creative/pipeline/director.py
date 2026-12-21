@@ -40,6 +40,20 @@ MAX_FIX_ROUNDS = 2
 APPROVE_WORD = "approvo"
 _CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 MAX_SCENES = 40
+# A specialist has a bounded number of turns and minutes: a long film is split so every task ends.
+SCENES_PER_TASK = 8
+
+
+def _tasks(name: str, agent: str, instructions: str, lines: list[str]) -> list[dict]:
+    """One task per group of scenes; independent, so free model slots work on them at once."""
+    return [
+        {
+            "id": name if first == 0 else f"{name}-{first // SCENES_PER_TASK + 1}",
+            "agent": agent,
+            "task": instructions + "\n".join(lines[first : first + SCENES_PER_TASK]),
+        }
+        for first in range(0, len(lines), SCENES_PER_TASK)
+    ]
 
 
 class PipelineError(ValueError):
@@ -589,26 +603,25 @@ class Run:
         if "pictures" not in self.steps(name):
             missing = [s for s in scenes if not state.asset_by_id(doc, s.get("asset") or "")]
             if missing:
-                table = "\n".join(
+                lines = [
                     f"- scene {s['id']} ({s['duration_seconds']:g} s): {s.get('prompt')}"
                     for s in missing
-                )
+                ]
                 width, height = assemble.frame_size(doc)
                 self.plan(
                     name,
                     "pictures",
                     "Pictures for the storyboard's scenes",
-                    [
-                        {
-                            "id": "pictures",
-                            "agent": specialists.GRAPHICS,
-                            "task": (
-                                f"Generate one picture for each of these scenes with creative_generate (kind image, "
-                                f"width {width}, height {height}, the prompt given), and after each one give it to "
-                                f"its scene with creative_scene (scene, asset = the asset id the result names):\n{table}"
-                            ),
-                        }
-                    ],
+                    _tasks(
+                        "pictures",
+                        specialists.GRAPHICS,
+                        (
+                            f"Generate one picture for each of these scenes with creative_generate (kind image, "
+                            f"width {width}, height {height}, the prompt given), and after each one give it to "
+                            f"its scene with creative_scene (scene, asset = the asset id the result names):\n"
+                        ),
+                        lines,
+                    ),
                 )
                 doc = self.doc()
                 still = [
@@ -628,27 +641,26 @@ class Run:
                     videos.append((scene, asset))
             if videos:
                 lengths = self._lengths([a for _, a in videos])
-                table = "\n".join(
+                scene_lines = [
                     f"- scene {s['id']} ({s['duration_seconds']:g} s, {s.get('description') or s.get('title')}): "
                     f"video {a['path']}, {lengths.get(a['path'], '?')} s long"
                     for s, a in videos
-                )
+                ]
                 self.plan(
                     name,
                     "timing",
                     "Where each video scene starts",
-                    [
-                        {
-                            "id": "timing",
-                            "agent": specialists.EDITOR,
-                            "task": (
-                                "For each of these scenes choose the second of its video where the scene starts, so "
-                                "the scene shows the best part and does not run past the video's end (start + "
-                                "the scene's length <= the video's length). Set it with creative_scene (scene, "
-                                f"start):\n{table}"
-                            ),
-                        }
-                    ],
+                    _tasks(
+                        "timing",
+                        specialists.EDITOR,
+                        (
+                            "For each of these scenes choose the second of its video where the scene starts, so "
+                            "the scene shows the best part and does not run past the video's end (start + "
+                            "the scene's length <= the video's length). Set it with creative_scene (scene, "
+                            "start):\n"
+                        ),
+                        scene_lines,
+                    ),
                 )
                 doc = self.doc()
                 for scene in doc.get("scenes") or []:
@@ -705,27 +717,26 @@ class Run:
                 brief = doc.get("brief") or {}
                 language = brief.get("language") or "it"
                 voice = brief.get("voice")
-                table = "\n".join(
+                voice_lines = [
                     f"- scene {s['id']} ({s['duration_seconds']:g} s): {s['voice_text']}"
                     for s in missing
-                )
+                ]
                 self.plan(
                     name,
                     "voice",
                     "The voice-over lines",
-                    [
-                        {
-                            "id": "voice",
-                            "agent": specialists.VOICE,
-                            "task": (
-                                f"Generate the voice line of each of these scenes with creative_generate (kind voice, "
-                                f"text = the line, language {language!r}"
-                                + (f", voice {voice!r}" if voice else "")
-                                + "), and give it to its scene with creative_scene (scene, voice_asset = the asset id "
-                                f"the result names). A line longer than its scene must be shortened first:\n{table}"
-                            ),
-                        }
-                    ],
+                    _tasks(
+                        "voice",
+                        specialists.VOICE,
+                        (
+                            f"Generate the voice line of each of these scenes with creative_generate (kind voice, "
+                            f"text = the line, language {language!r}"
+                            + (f", voice {voice!r}" if voice else "")
+                            + "), and give it to its scene with creative_scene (scene, voice_asset = the asset id "
+                            f"the result names). A line longer than its scene must be shortened first:\n"
+                        ),
+                        voice_lines,
+                    ),
                 )
                 doc = self.doc()
                 still = [

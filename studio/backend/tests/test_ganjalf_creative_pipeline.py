@@ -1716,3 +1716,73 @@ def test_asking_for_changes_withdraws_the_recorded_approval(storyboard_project):
     (project / "creative.json").write_bytes(saved)
     with pytest.raises(director.PipelineError, match = "not approved"):
         director.run(str(project), session_id = None, plan_runner = Specialists(project))
+
+
+def test_a_long_film_is_split_into_tasks_a_specialist_can_finish():
+    """30 scenes are four independent tasks, none over the per-task size, none lost or repeated."""
+    lines = [f"- scene s{n}" for n in range(1, 31)]
+    tasks = director._tasks("pictures", specialists.GRAPHICS, "Do these:\n", lines)  # noqa: SLF001
+    assert [t["id"] for t in tasks] == ["pictures", "pictures-2", "pictures-3", "pictures-4"]
+    assert not any("depends_on" in t for t in tasks)
+    given = [line for t in tasks for line in t["task"].split("\n")[1:]]
+    assert given == lines
+    assert max(len(t["task"].split("\n")) - 1 for t in tasks) == director.SCENES_PER_TASK
+    short = director._tasks("voice", specialists.VOICE, "Do these:\n", lines[:3])  # noqa: SLF001
+    assert [t["id"] for t in short] == ["voice"]
+
+
+def test_a_variant_cut_short_is_not_shown_as_still_rendering(storyboard_project):
+    project = storyboard_project
+    _brief_and_storyboard(project, title3 = "Fine")
+    folder = project / "renders" / "variants" / "broken"
+    folder.mkdir(parents = True)
+    (folder / "manifest.json").write_text(
+        json.dumps(
+            {
+                "sequence": "broken",
+                "size": "640x360",
+                "app": "ffmpeg",
+                "status": "building",
+                "qc": "not_reviewed",
+                "production": "0" * 64,
+                "media": "renders/variants/broken/timeline.media.json",
+                "timeline": "renders/variants/broken/timeline.otio",
+                "project": "renders/variants/broken/edit.json",
+            }
+        ),
+        encoding = "utf-8",
+    )
+    doc, _, _ = layout.read(str(project))
+    (item,) = director.variants.catalog(str(project), doc)
+    assert item["status"] == "failed" and "interrupted" in item["error"]
+
+
+def test_three_specialists_editing_at_once_keep_each_others_work(storyboard_project):
+    """M9: editor, graphics and voice change the same project at the same moment, through the very
+    function their tool uses."""
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    project = str(storyboard_project)
+    _brief_and_storyboard(storyboard_project, title3 = "Fine")
+    together = Barrier(3)
+    edits = [
+        ("s1", specialists.EDITOR, "volume", [0.1 * n for n in range(1, 13)]),
+        ("s2", specialists.GRAPHICS, "title_text", [f"Title {n}" for n in range(1, 13)]),
+        ("s3", specialists.VOICE, "voice_text", [f"Line {n}" for n in range(1, 13)]),
+    ]
+
+    def work(scene: str, agent: str, key: str, values: list) -> None:
+        for value in values:
+            together.wait(timeout = 30)
+            specialists.change_scene(project, {"scene": scene, key: value}, by = agent)
+            # Its own last change is still there, whatever the others wrote meanwhile.
+            current = state.scene_by_id(layout.read(project)[0], scene)
+            assert current[key] == value
+
+    with ThreadPoolExecutor(max_workers = 3) as pool:
+        for future in [pool.submit(work, *edit) for edit in edits]:
+            future.result(timeout = 60)
+    doc = layout.read(project)[0]
+    for scene, _, key, values in edits:
+        assert state.scene_by_id(doc, scene)[key] == values[-1]
