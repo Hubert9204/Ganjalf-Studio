@@ -139,6 +139,7 @@ def _state(project_id: str, workdir: str) -> dict:
             "originals": None,
             "changes": changes.since(project_id, workdir),
         }
+    from core.creative.pipeline import variants
     return {
         "projectId": project_id,
         "folder": workdir,
@@ -147,6 +148,7 @@ def _state(project_id: str, workdir: str) -> dict:
         "migrated": migrated,
         "problems": schema.validate(doc),
         "originals": assets.verify(workdir, doc, full = False),
+        "variants": variants.catalog(workdir, doc),
         "changes": changes.since(project_id, workdir),
     }
 
@@ -825,6 +827,29 @@ def creative_asset_file(
         path,
         media_type = kind,
         filename = os.path.basename(path),
+        headers = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+    )
+
+
+@router.get("/projects/{project_id}/variants/{sequence}/file")
+def creative_variant_file(
+    project_id: str,
+    sequence: str,
+    current_subject: str = Depends(get_current_subject),
+) -> FileResponse:
+    """Owner-only preview of an exact independent draft, never arbitrary project files."""
+    _owner()
+    workdir = _registered(project_id)
+    from core.creative.pipeline import variants
+
+    try:
+        file = variants.preview_file(workdir, sequence)
+    except variants.VariantError as exc:
+        raise HTTPException(status_code = 409, detail = str(exc)) from None
+    return FileResponse(
+        str(file),
+        media_type = "video/mp4",
+        filename = f"{sequence}.mp4",
         headers = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
     )
 

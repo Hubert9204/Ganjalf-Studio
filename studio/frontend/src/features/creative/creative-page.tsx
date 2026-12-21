@@ -7,12 +7,12 @@ import { useLocale } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import {
   creative, CreativeHttpError, errorText, projectPath,
-  type Asset, type Confirmation, type Originals, type Pipeline, type ProjectState, type Quality, type ReviewRequest, type VoiceConsentRequest, type Translate,
+  type Asset, type Confirmation, type Originals, type Pipeline, type ProjectState, type Quality, type ReviewRequest, type VoiceConsentRequest, type VariantDraft, type Translate,
 } from "./api";
 import { Action, Field, inputClass, Notice, Panel } from "./ui";
 import { GenerationPanel, ApplicationsPanel } from "./settings-panels";
 
-type Tab = "storyboard" | "assets" | "generation" | "apps" | "quality";
+type Tab = "storyboard" | "assets" | "generation" | "apps" | "variants" | "quality";
 const PREVIEW_LIMIT = 128 * 1024 * 1024;
 
 function Media({ asset, path, tr, endpoint }: { asset: Asset; path: string; tr: Translate; endpoint?: string }) {
@@ -67,6 +67,20 @@ function AssetCard({ asset, path, tr }: { asset: Asset; path: string; tr: Transl
     {asset.generation && <p className="text-xs break-all">{asset.generation.route} {asset.generation.model} {asset.generation.usd != null && "· $" + asset.generation.usd}</p>}
     <Media key={asset.sha256 ?? asset.path} asset={asset} path={path} tr={tr} />
   </article>;
+}
+
+export function VariantsPanel({ drafts, path, tr }: { drafts: VariantDraft[]; path: string; tr: Translate }) {
+  return <Panel title={tr("Independent drafts", "Bozze indipendenti")}>
+    {!drafts.length && <p className="text-sm text-muted-foreground">{tr("No variants yet. Ask the director in the project chat to render an approved format.", "Nessuna variante. Chiedi al direttore nella chat del progetto di esportare un formato approvato.")}</p>}
+    <div className="grid gap-3 md:grid-cols-2">{drafts.map(draft => <article key={draft.sequence} className="min-w-0 space-y-2 rounded-lg border p-3">
+      <h3 className="font-medium break-all">{draft.sequence}</h3>
+      <p className="text-sm">{draft.size} · {draft.app === "filmcraft" ? "FilmCraft" : "FFmpeg"}</p>
+      <p className="text-sm text-muted-foreground">{draft.status === "draft" ? tr("Draft — not quality-certified", "Bozza — qualità non certificata") : draft.status === "building" ? tr("Rendering or interrupted", "In esportazione o interrotta") : tr("Render failed", "Esportazione non riuscita")}</p>
+      {draft.stale && <Notice>{tr("From earlier production settings.", "Creata con impostazioni di produzione precedenti.")}</Notice>}
+      {draft.error && <Notice error>{draft.error}</Notice>}
+      {draft.preview && draft.film ? <Media key={draft.sha256 ?? draft.sequence} path={path} tr={tr} endpoint={"/variants/" + encodeURIComponent(draft.sequence) + "/file"} asset={{ id: draft.sequence, path: draft.film, kind: "video", origin: "render", bytes: draft.bytes, sha256: draft.sha256 }} /> : draft.status === "draft" && <Notice error>{tr("Draft movie unavailable.", "File della bozza non disponibile.")}</Notice>}
+    </article>)}</div>
+  </Panel>;
 }
 
 export function VoiceConsent({ request, tr, busy, submit }: { request: VoiceConsentRequest; tr: Translate; busy: boolean; submit: () => void }) {
@@ -175,7 +189,7 @@ function Workspace({ id, title, tr }: { id: string; title: string; tr: Translate
   const tabs: [Tab, string][] = [
     ["storyboard", "Storyboard"], ["assets", tr("Assets", "Risorse")],
     ["generation", tr("Generation", "Generazione") + (confirmations.length ? " (" + confirmations.length + ")" : "")],
-    ["apps", tr("Applications", "Applicazioni")], ["quality", tr("Quality & delivery", "Qualità e consegna")],
+    ["apps", tr("Applications", "Applicazioni")], ["variants", tr("Variants", "Varianti") + ((state?.variants?.length ?? 0) ? " (" + state?.variants?.length + ")" : "")], ["quality", tr("Quality & delivery", "Qualità e consegna")],
   ];
   return <main className="mx-auto w-full max-w-6xl space-y-5 px-4 py-6 sm:px-7">
     <header className="flex flex-wrap items-start justify-between gap-3">
@@ -258,6 +272,7 @@ function Workspace({ id, title, tr }: { id: string; title: string; tr: Translate
         () => creative(path, "PATCH", { expect: state?.sha256, changes: { extra: { ...doc.extra, apps: { ...doc.extra?.apps, engine } } } }),
         tr("Timeline engine saved.", "Motore di montaggio salvato."),
       )} />}
+      {tab === "variants" && <VariantsPanel drafts={state?.variants ?? []} path={path} tr={tr} />}
       {tab === "quality" && <>
         <Panel title={tr("Quality report", "Rapporto qualità")}>
           {!quality ? <p className="text-sm text-muted-foreground">{tr("No quality report available yet.", "Nessun rapporto qualità disponibile.")}</p> : <>

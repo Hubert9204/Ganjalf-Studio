@@ -1,4 +1,4 @@
-# M9 — estensione Creative Studio: incremento A (motore e varianti)
+# M9 — estensione Creative Studio: incrementi A e B (motore e varianti)
 
 ## Stato e consegna al prossimo agente
 
@@ -63,21 +63,73 @@ di qualità o un'autorizzazione.
   runtime M8 d349a6a2 era completa: 14 workflow riusciti, 1 saltato.
   Controllare i workflow di questo nuovo commit prima di dichiarare verde.
 
+### Collaudo reale incremento A — 21 dicembre 2026
+
+Sul PC, tramite Brave e Ganjalf, con Qwen e lo stesso storyboard sintetico
+del progetto QA-CREATIVE-M8 (due immagini da tre secondi, titoli, nessuna
+musica/voce). Il tester GPT ha approvato **solo lo storyboard sintetico**
+come operazione di QA autorizzata; non è una revisione personale dell'utente.
+Il trailer Drogo consegnato non è stato modificato. L'importazione incrociata
+degli originali protetti è stata correttamente rifiutata; la prova usa due
+immagini generate già disponibili. Entrambi gli adattatori risultavano
+utilizzabili, FilmCraft 0.21.1 e FFmpeg.
+
+Il solo cambio della preferenza di progetto, senza indicare l'app nella
+chiamata `creative_pipeline action=variant`, ha prodotto questi quattro
+file effettivamente verificati con ffprobe e SHA-256:
+
+| Sequenza | Motore | Risoluzione | Durata | Codec | SHA-256 (prefisso) |
+| --- | --- | --- | --- | --- | --- |
+| m9-filmcraft-v | FilmCraft | 720×1280 | 6.016 s | H.264 + AAC | e009e749c168 |
+| m9-ffmpeg-v | FFmpeg | 720×1280 | 6.000 s | H.264 + AAC | 5188147d4333 |
+| m9-ffmpeg-square | FFmpeg | 1080×1080 | 6.000 s | H.264 + AAC | 508e36b5c9e2 |
+| m9-ffmpeg-landscape | FFmpeg | 1280×720 | 6.000 s | H.264 + AAC | 82c623d1c855 |
+
+Tutti i manifest hanno lo stesso digest di produzione:
+`1c5a79f79d0a6bbae04bad3d485d9b6367e58b75db77abbd9aa26909c9cd7346`.
+L'hash FilmCraft è rimasto invariato anche dopo i render FFmpeg; i due hash
+delle immagini originali della prova coincidono con quelli registrati
+prima del test. Storyboard approvato, montaggio/audio/QC/consegna principali
+rimasti in sospeso. I quattro output sono bozze non certificate.
+Non è stato svolto un controllo percettivo dei titoli/audio né un collaudo
+della voce o della musica con questo storyboard. Nessuna conclusione sulla
+qualità estetica o sul parallelismo di tre specialisti.
+
+### Incremento B — elenco e anteprima delle varianti
+
+- Scheda Varianti separata da Qualità e consegna, con motore, dimensioni,
+  stato, errori, segnalazione della produzione precedente e anteprima delle
+  bozze. Anche un manifest che afferma di essere certificato resta
+  non revisionato.
+- Nuovo endpoint autenticato e riservato al proprietario, con nome di
+  sequenza validato, percorso obbligatorio della bozza, rifiuto di symlink
+  e hardlink, controllo SHA-256 prima della risposta, no-store. Il catalogo
+  non esegue hash completi ad ogni polling. L'anteprima riutilizza il limite
+  esistente di 128 MiB del browser; per file più grandi usare la cartella.
+- La chiamata reale di Qwen a timeline.inspect restituiva solo un messaggio
+  di successo, benché Result.details contenesse l'ispezione strutturata:
+  ora il testo del tool include i dati della timeline. Non espone
+  indiscriminatamente il contenuto di details di altri comandi.
+- Test mirati: 3 backend (catalogo, integrità, ispezione), 6 casi di
+  isolamento dell'endpoint, 3 verifiche della copertura delle rotte,
+  9 test UI/API; tutti passati. Ruff e formatter OK.
+  La nuova interfaccia va ancora aperta e verificata sul PC.
+
 ### Prossimi passi M9 (per Claude o GPT)
 
-1. Collaudare su PC il cambio di sola preferenza FilmCraft/FFmpeg sul
-   medesimo storyboard, con due sequenze separate, confrontare risoluzione,
-   durate, audio e titoli. Non cambiare agenti o pipeline per farlo riuscire.
+1. Collaudare sul PC la nuova scheda Varianti e la lettura strutturata
+   dell'ispezione. Confrontare percettivamente titoli e audio dei due
+   motori, includendo voce e musica autorizzate.
 2. Integrare EffectCraft, SoundCraft e PhotoCraft attraverso capacità
    tipizzate, non tramite comandi arbitrari dell'agente. Verificare release
    e checksum, capacità, contratto MCP in headless, isolamento degli
    originali e permessi minimi di lettura/scrittura prima di pubblicizzare
    ogni app come funzionante. Nessuna installazione fittizia o sostituzione
    silenziosa della suite.
-3. Espandere la gestione delle sequenze: elenco/anteprima nell'interfaccia,
-   edit indipendente, QC e certificato per ciascun draft, recupero dei draft
-   in building dopo arresto. Attualmente le varianti si producono dalla chat
-   e si guardano dalla cartella del progetto; non sono consegne approvate.
+3. Espandere la gestione delle sequenze: edit indipendente, QC e
+   certificato per ciascun draft, recupero dei draft in building dopo
+   arresto. Le varianti si producono dalla chat e si osservano nella nuova
+   scheda; non sono consegne approvate.
 4. Provare tre specialisti concorrenti (non solo due render contemporanei),
    integrazione delle nuove applicazioni e trailer da 90 secondi con
    formati 16:9, 9:16 e 1:1. Solo allora chiudere M9 e registrare i dati reali.

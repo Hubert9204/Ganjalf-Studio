@@ -38,7 +38,13 @@ export interface Document {
   timeline: { otio?: string; media?: string; music?: { asset: string; start: number; at: number; duration_seconds: number; volume: number } }; versions: { id: string; at: string; files?: Record<string, string>; note?: string; changed_after_approval?: { scene?: string; by?: string; changes?: unknown }[] }[];
 }
 export type Originals = Record<"ok" | "changed" | "missing" | "unknown" | "problems", string[]>;
+export interface VariantDraft {
+  sequence: string; size: string; app: "filmcraft" | "ffmpeg";
+  status: "building" | "draft" | "failed"; qc: "not_reviewed";
+  stale: boolean; preview: boolean; bytes?: number; film?: string; sha256?: string; error?: string;
+}
 export interface ProjectState {
+  variants?: VariantDraft[];
   document: Document | null; sha256: string | null; folder: string; problems: string[];
   originals: Originals | null; changes: unknown;
 }

@@ -9,6 +9,7 @@ Version 2 (M6) adds ``timeline.inspect``, which the quality checks read.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
@@ -74,6 +75,16 @@ class Result:
         head = f"{self.capability} done with {self.app}."
         made = f" Wrote: {', '.join(self.outputs)}." if self.outputs else ""
         notes = (" Note: " + " ".join(self.warnings)) if self.warnings else ""
+        # The timeline is read-only structured evidence, not merely a success
+        # acknowledgement. QC consumes it internally; agents need the same data.
+        if self.capability == "timeline.inspect" and isinstance(self.details.get("timeline"), dict):
+            return (
+                head
+                + made
+                + notes
+                + "\nTimeline: "
+                + json.dumps(self.details["timeline"], ensure_ascii = False)
+            )
         return head + made + notes
 
 

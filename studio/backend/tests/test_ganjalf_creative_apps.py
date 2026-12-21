@@ -1080,3 +1080,20 @@ def test_contrast_style_darkens_bright_pixels_in_real_ffmpeg_render(tmp_path):
     before = Image.open(tmp_path / "outline.png").convert("L")
     after = Image.open(tmp_path / "contrast.png").convert("L")
     assert sum(a >= 220 and b <= 150 for a, b in zip(before.tobytes(), after.tobytes())) > 500
+
+
+def test_timeline_inspection_tool_exposes_structured_read_only_evidence(project, monkeypatch):
+    timeline = {"seconds": 6, "width": 720, "height": 1280, "clips": [{"title": "QA"}]}
+    monkeypatch.setattr(
+        service,
+        "run",
+        lambda *args, **kwargs: contract.Result(
+            True, "timeline.inspect", "filmcraft", details = {"timeline": timeline}
+        ),
+    )
+    said = service.tool({"capability": "timeline.inspect"}, str(project))
+    assert said.startswith("timeline.inspect done with filmcraft.")
+    assert json.loads(said.split("\nTimeline: ", 1)[1]) == timeline
+    # Export/GPU/process metadata is not exposed indiscriminately.
+    result = contract.Result(True, "media.export", "ffmpeg", details = {"private": "not output"})
+    assert result.text() == "media.export done with ffmpeg."

@@ -1042,3 +1042,97 @@ def test_saved_voice_authorization_is_separate_from_qc_and_bound_to_recorded_tak
     new_request = http.get(base + "/qc").json()["voice_consent"]
     assert new_request["scope"] != request["scope"] and not new_request["answered"]
     assert http.post(endpoint, json = body).status_code == 409
+
+
+def _variant_fixture(
+    folder,
+    sequence = "vertical",
+    status = "draft",
+):
+    from core.creative.pipeline import human_review
+
+    root = folder / "renders" / "variants" / sequence
+    root.mkdir(parents = True)
+    film = root / "draft.mp4"
+    film.write_bytes(b"synthetic QA variant")
+    doc = layout.read(str(folder))[0]
+    manifest = {
+        "sequence": sequence,
+        "size": "720x1280",
+        "app": "ffmpeg",
+        "status": status,
+        "qc": "passed",  # Even a tampered manifest cannot certify the draft.
+        "production": human_review.production_digest(doc),
+        "film": f"renders/variants/{sequence}/draft.mp4",
+        "sha256": assets.sha256_of(str(film)),
+    }
+    (root / "manifest.json").write_text(json.dumps(manifest), encoding = "utf-8")
+    return root, film, manifest
+
+
+def test_variant_catalog_and_preview_are_separate_from_main_delivery(client, monkeypatch):
+    http, folder, _app = client
+    base = "/api/creative/projects/creative-http"
+    assert http.post(base, json = {}).status_code == 200
+    before = (folder / "creative.json").read_bytes()
+    root, film, manifest = _variant_fixture(folder)
+    _variant_fixture(folder, "interrupted", status = "building")
+    current = http.get(base).json()
+    variants = {v["sequence"]: v for v in current["variants"]}
+    assert variants["vertical"]["qc"] == "not_reviewed"
+    assert variants["vertical"]["preview"] and not variants["vertical"]["stale"]
+    assert not variants["interrupted"]["preview"]
+    url = base + "/variants/vertical/file"
+    response = http.get(url)
+    assert response.status_code == 200 and response.content == film.read_bytes()
+    assert response.headers["content-type"] == "video/mp4"
+    assert response.headers["cache-control"] == "no-store"
+    assert http.get(base + "/variants/interrupted/file").status_code == 409
+    assert (folder / "creative.json").read_bytes() == before
+    assert http.get(base + "/qc").json() == {"report": None}
+    # Changed production settings mark the older draft, not the current QC.
+    assert (
+        http.patch(
+            base,
+            json = {
+                "expect": current["sha256"],
+                "changes": {"brief": {**current["document"]["brief"], "goal": "New"}},
+            },
+        ).status_code
+        == 200
+    )
+    assert next(v for v in http.get(base).json()["variants"] if v["sequence"] == "vertical")[
+        "stale"
+    ]
+    # A changed film cannot be served under its recorded hash.
+    film.write_bytes(b"tampered bytes")
+    assert http.get(url).status_code == 409
+    film.write_bytes(b"synthetic QA variant")
+    # Ignore manifest attempts to point at another file.
+    manifest["film"] = "deliver/private.mp4"
+    (root / "manifest.json").write_text(json.dumps(manifest))
+    assert http.get(url).status_code == 409
+    monkeypatch.setattr(creative_routes, "is_owner_context", lambda: False)
+    assert http.get(base).status_code == 403
+    assert http.get(url).status_code == 403
+
+
+@pytest.mark.skipif(os.name == "nt", reason = "creating symlinks requires privileges on Windows")
+def test_variant_preview_rejects_linked_movie_and_manifest(client, tmp_path):
+    http, folder, _app = client
+    base = "/api/creative/projects/creative-http"
+    assert http.post(base, json = {}).status_code == 200
+    root, film, manifest = _variant_fixture(folder)
+    outside = tmp_path / "outside.mp4"
+    outside.write_bytes(film.read_bytes())  # Identical hash alone is not sufficient.
+    film.unlink()
+    film.symlink_to(outside)
+    assert http.get(base + "/variants/vertical/file").status_code == 409
+    film.unlink()
+    os.link(outside, film)
+    assert http.get(base + "/variants/vertical/file").status_code == 409
+    external_manifest = tmp_path / "external.json"
+    external_manifest.write_text(json.dumps(manifest))
+    (root / "manifest.json").unlink()
+    (root / "manifest.json").symlink_to(external_manifest)
+    assert http.get(base).json()["variants"] == []

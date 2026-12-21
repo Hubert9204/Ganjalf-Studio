@@ -19,9 +19,121 @@ class VariantError(ValueError):
     pass
 
 
+_SEQUENCE = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
+_SHA256 = re.compile(r"[0-9a-f]{64}")
+_MANIFEST_LIMIT = 64 * 1024
+
+
+def _valid_sequence(sequence: str) -> bool:
+    return isinstance(sequence, str) and _SEQUENCE.fullmatch(sequence) is not None
+
+
+def _directory(workdir: str, sequence: str) -> Path:
+    if not _valid_sequence(sequence):
+        raise VariantError("invalid sequence name")
+    return Path(workdir).resolve() / "renders" / "variants" / sequence
+
+
+def _regular(path: Path) -> bool:
+    """Do not serve symlinks, linked parents or outside hard links as project media."""
+    try:
+        return path.resolve(strict = True) == path and path.is_file() and path.stat().st_nlink == 1
+    except (OSError, RuntimeError):
+        return False
+
+
+def _manifest(directory: Path) -> dict:
+    file = directory / "manifest.json"
+    if not _regular(file):
+        raise VariantError("sequence manifest is missing or linked")
+    try:
+        with file.open("rb") as handle:
+            raw = handle.read(_MANIFEST_LIMIT + 1)
+        if len(raw) > _MANIFEST_LIMIT:
+            raise VariantError("sequence manifest is too large")
+        manifest = json.loads(raw)
+    except (OSError, ValueError) as exc:
+        raise VariantError("sequence manifest is invalid") from exc
+    if (
+        not isinstance(manifest, dict)
+        or manifest.get("sequence") != directory.name
+        or manifest.get("app") not in service.DEFAULT_ORDER
+        or manifest.get("status") not in ("building", "draft", "failed")
+        or not isinstance(manifest.get("size"), str)
+        or not re.fullmatch(r"[0-9]{2,4}x[0-9]{2,4}", manifest["size"])
+        or not isinstance(manifest.get("production"), str)
+        or not _SHA256.fullmatch(manifest["production"])
+    ):
+        raise VariantError("sequence manifest is invalid")
+    return manifest
+
+
+def _declared_movie(directory: Path, manifest: dict) -> Path:
+    film = directory / "draft.mp4"
+    if (
+        manifest["status"] != "draft"
+        or manifest.get("film") != f"renders/variants/{directory.name}/draft.mp4"
+        or not isinstance(manifest.get("sha256"), str)
+        or not _SHA256.fullmatch(manifest["sha256"])
+        or not _regular(film)
+    ):
+        raise VariantError("sequence movie is not available")
+    return film
+
+
+def catalog(workdir: str, doc: dict) -> list[dict]:
+    """Metadata for the owner UI; never trust a manifest-provided path to a movie."""
+    root = Path(workdir).resolve() / "renders" / "variants"
+    try:
+        if root.resolve(strict = True) != root or not root.is_dir():
+            return []
+        directories = sorted(root.iterdir(), key = lambda path: path.name)
+    except (OSError, RuntimeError):
+        return []
+    production = human_review.production_digest(doc)
+    entries = []
+    for directory in directories:
+        if not _valid_sequence(directory.name):
+            continue
+        try:
+            manifest = _manifest(directory)
+        except VariantError:
+            continue
+        item = {key: manifest[key] for key in ("sequence", "size", "app", "status")}
+        # Never present draft metadata as a quality certification.
+        item.update(qc = "not_reviewed", stale = production != manifest["production"], preview = False)
+        if manifest["status"] == "failed" and isinstance(manifest.get("error"), str):
+            item["error"] = manifest["error"][:1000]
+        try:
+            film = _declared_movie(directory, manifest)
+            item.update(
+                preview = True,
+                bytes = film.stat().st_size,
+                sha256 = manifest["sha256"],
+                film = f"renders/variants/{directory.name}/draft.mp4",
+            )
+        except (VariantError, OSError):
+            pass
+        entries.append(item)
+    return entries
+
+
+def preview_file(workdir: str, sequence: str) -> Path:
+    """Resolve and verify exactly the bytes reported by a completed draft."""
+    directory = _directory(workdir, sequence)
+    manifest = _manifest(directory)
+    film = _declared_movie(directory, manifest)
+    try:
+        if assets.sha256_of(str(film)) != manifest["sha256"]:
+            raise VariantError("sequence movie changed after rendering")
+    except OSError as exc:
+        raise VariantError("sequence movie is unavailable") from exc
+    return film
+
+
 def render(workdir: str, sequence: str, format: str) -> dict:
     """Create one immutable-name draft bundle using an approved frame size and existing assets."""
-    if not isinstance(sequence, str) or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,39}", sequence):
+    if not _valid_sequence(sequence):
         raise VariantError(
             "sequence must be 1–40 lowercase letters, digits, hyphens or underscores"
         )

@@ -129,6 +129,45 @@ def seed_reviewed_draft(account) -> dict[str, str]:
     return params
 
 
+@seeder("creative-variant")
+def seed_variant(account) -> dict[str, str]:
+    from pathlib import Path
+
+    from core.creative import assets, layout
+    from core.creative.pipeline import human_review
+    from storage import creative_db, studio_db
+    from utils.account_context import run_as
+
+    params = call_seeder("project", account, "right")
+    pid = params["project_id"]
+
+    def seed():
+        folder = studio_db.ensure_chat_project_workspace(pid)["sandboxPath"]
+        doc, _, _ = layout.init(folder, "Matrix variant")
+        creative_db.register(pid, folder)
+        root = Path(folder) / "renders/variants/matrix"
+        root.mkdir(parents = True, exist_ok = True)
+        film = root / "draft.mp4"
+        film.write_text(_DRAFT, encoding = "utf-8")
+        (root / "manifest.json").write_text(
+            json.dumps(
+                {
+                    "sequence": "matrix",
+                    "size": "720x1280",
+                    "app": "ffmpeg",
+                    "status": "draft",
+                    "production": human_review.production_digest(doc),
+                    "film": "renders/variants/matrix/draft.mp4",
+                    "sha256": assets.sha256_of(str(film)),
+                }
+            ),
+            encoding = "utf-8",
+        )
+
+    run_as(account, seed)
+    return {**params, "sequence": "matrix"}
+
+
 _QC_OWNER = {
     "right": (403,),
     "wrong": (403,),
@@ -136,6 +175,9 @@ _QC_OWNER = {
     "absent": _DRAFT,
 }
 FACTORIES = {
+    "routes.creative:GET:/projects/{project_id}/variants/{sequence}/file": Factory(
+        "creative-variant", **_QC_OWNER
+    ),
     "routes.creative:GET:/projects/{project_id}/qc/draft": Factory(
         "creative-reviewed-draft", query = {"token": _TOKEN}, **_QC_OWNER
     ),

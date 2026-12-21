@@ -33,7 +33,7 @@ TOOL = {
             "(load timeline/main.otio into the app's project file), timeline.export_otio, timeline.edit "
             "(titles over clips; op title, clip index, text, optional title_style outline or contrast; "
             "for persistent storyboard edits use creative_scene), frame.render (one frame to a PNG, to look at it), media.export (the film, "
-            "into renders/). With app 'filmcraft-desktop', in the FilmCraft window the user opened "
+            "into renders/), timeline.inspect (read timeline, frame, clips and title bounds). With app 'filmcraft-desktop', in the FilmCraft window the user opened "
             "through the desktop bridge, also app.screenshot and app.state. Headless apps run in the "
             "sandbox: they write only inside the project, never in "
             "assets/source (the user's originals). Leave 'app' out to use the project's engine preference, or automatic selection."

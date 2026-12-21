@@ -5,18 +5,19 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as jsxRuntime from "react/jsx-runtime";
 import { loadWithStubs } from "./helpers/module-stubs.ts";
-import type { ReviewRequest, VoiceConsentRequest } from "../src/features/creative/api";
+import type { ReviewRequest, VariantDraft, VoiceConsentRequest } from "../src/features/creative/api";
 
 function loadUi(evidence: Record<number, string> = {}) {
   let first = true;
   return loadWithStubs<{
+    VariantsPanel: (props: { drafts: VariantDraft[]; path: string; tr: (en: string) => string }) => ReactNode;
     VoiceConsent: (props: { request: VoiceConsentRequest; tr: (en: string) => string; busy: boolean; submit: () => void }) => ReactNode;
     HumanReview: (props: { request: ReviewRequest; path: string; tr: (en: string) => string; busy: boolean; submit: (value: Record<number, string>) => void }) => ReactNode;
   }>(new URL("../src/features/creative/creative-page.tsx", import.meta.url), {
     "react/jsx-runtime": jsxRuntime,
     react: {
       useState: (initial: unknown) => {
-        const value = first ? evidence : initial;
+        const value = first && typeof initial === "object" ? evidence : initial;
         first = false;
         return [value, () => {}];
       },
@@ -80,4 +81,18 @@ test("saved voice authorization is explicit and independent of quality approval"
   assert.match(render(false, true), /<button disabled="">I authorize/);
   assert.match(render(true), /Authorization recorded for these takes/);
   assert.doesNotMatch(render(true), /<button/);
+});
+
+test("independent variants have previews but never quality certification", () => {
+  const ui = loadUi();
+  const draft: VariantDraft = { sequence: "vertical", size: "720x1280", app: "filmcraft", status: "draft", qc: "not_reviewed", stale: true, preview: true, film: "renders/variants/vertical/draft.mp4", bytes: 42, sha256: "hash" };
+  const failed: VariantDraft = { ...draft, sequence: "square", status: "failed", stale: false, preview: false, error: "Render unavailable" };
+  const html = renderToStaticMarkup(createElement(ui.VariantsPanel, { path: "/projects/p", tr: en => en, drafts: [draft, failed] }));
+  assert.match(html, /FilmCraft/);
+  assert.match(html, /720x1280/);
+  assert.match(html, /Draft — not quality-certified/);
+  assert.match(html, /From earlier production settings/);
+  assert.match(html, /Render unavailable/);
+  assert.equal((html.match(/Preview \/ download/g) ?? []).length, 1);
+  assert.doesNotMatch(html, /Confirm my evidence|Delivered versions/);
 });
