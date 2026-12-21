@@ -792,3 +792,141 @@ def test_storyboard_approval_http_requires_current_snapshot_and_owner(client):
     body["expect"] = http.get(base).json()["sha256"]
     assert http.post(approval, json = body).status_code == 200
     assert http.post(approval, json = body).status_code == 409
+
+
+def test_human_qc_evidence_is_owner_only_and_bound_to_the_exact_draft(client, monkeypatch):
+    from core.creative.pipeline import director, human_review, qc, state
+
+    http, folder, app = client
+    base = "/api/creative/projects/creative-http"
+    assert http.post(base, json = {"title": "Spot"}).status_code == 200
+    director.set_brief(str(folder), {"goal": "Promo", "duration_seconds": 3})
+    storyboard = director.set_storyboard(
+        str(folder), {"scenes": [{"duration_seconds": 3, "prompt": "Landscape"}]}, []
+    )
+    director.approve(str(folder), storyboard["code"], by = "user (app)", via_app = True)
+    draft = folder / "renders" / "draft.mp4"
+    draft.write_bytes(b"synthetic immutable reviewed draft")
+    report = {
+        "film": "renders/draft.mp4",
+        "checked_at": "2026-01-01",
+        "passed": False,
+        "technical_passed": True,
+        "defects": 0,
+        "warnings": 0,
+        "findings": [],
+        "facts": {},
+        "rules_to_check_by_eye": ["Titles readable", "Verify voice consent", "Check facts"],
+        "visual_review": {
+            "status": "incomplete",
+            "checks": [
+                {"id": 1, "rule": "Titles readable", "status": "passed", "reason": "visible"},
+                {
+                    "id": 2,
+                    "rule": "Verify voice consent",
+                    "status": "unverified",
+                    "reason": "no consent record",
+                },
+                {"id": 3, "rule": "Check facts", "status": "unverified", "reason": "no source"},
+            ],
+        },
+    }
+    qc._write_report(str(folder), report)
+    assert "review_request" not in http.get(base + "/qc").json()  # legacy/unsealed report
+    run = director.Run(str(folder), session_id = None)
+
+    def seal():
+        return human_review.seal(
+            str(folder), report, assets.sha256_of(str(draft)), run._production_digest()
+        )
+
+    # A failed requirement cannot be resolved through owner evidence.
+    report["visual_review"]["checks"][0]["status"] = "failed"
+    qc._write_report(str(folder), report)
+    assert not seal()
+    report["visual_review"]["checks"][0]["status"] = "passed"
+    qc._write_report(str(folder), report)
+    assert seal()
+    request = http.get(base + "/qc").json()["review_request"]
+    token = request["token"]
+    assert {item["id"] for item in request["pending"]} == {2, 3}
+    endpoint = base + "/qc/evidence"
+    body = {
+        "token": token,
+        "evidence": {"2": "Owner's own synthetic test voice", "3": "Test source checked"},
+    }
+    app.dependency_overrides[authenticated_via_api_key] = lambda: True
+    assert http.post(endpoint, json = body).status_code == 403
+    app.dependency_overrides[authenticated_via_api_key] = lambda: False
+    monkeypatch.setattr(creative_routes, "is_owner_context", lambda: False)
+    assert http.post(endpoint, json = body).status_code == 403
+    assert http.get(base + "/qc/draft", params = {"token": token}).status_code == 403
+    monkeypatch.setattr(creative_routes, "is_owner_context", lambda: True)
+    assert http.get(base + "/qc/draft", params = {"token": token}).content == draft.read_bytes()
+    assert (
+        http.post(endpoint, json = {"token": token, "evidence": {"2": "partial"}}).status_code == 409
+    )
+    assert (
+        http.post(
+            endpoint, json = {"token": token, "evidence": {"1": "override", **body["evidence"]}}
+        ).status_code
+        == 409
+    )
+    old = draft.read_bytes()
+    draft.write_bytes(b"changed")
+    assert http.post(endpoint, json = body).status_code == 409
+    assert http.get(base + "/qc/draft", params = {"token": token}).status_code == 409
+    draft.write_bytes(old)
+    doc, sha, _ = layout.read(str(folder))
+    doc["scenes"][0]["title_text"] = "Changed production"
+    layout.write(str(folder), doc, expect = sha)
+    assert http.post(endpoint, json = body).status_code == 409
+    del doc["scenes"][0]["title_text"]
+    layout.write(str(folder), doc, expect = layout.read(str(folder))[1])
+    assert human_review.current(str(folder))
+    report_path = folder / "qc" / "report.json"
+    original_report = report_path.read_bytes()
+    report_path.write_bytes(original_report + b"\n")
+    assert http.post(endpoint, json = body).status_code == 409
+    report_path.write_bytes(original_report)
+    monkeypatch.setattr(
+        run, "_export", lambda *_: pytest.fail("pending draft must not be re-exported")
+    )
+    with pytest.raises(director.HumanReviewPending):
+        run.quality()
+    assert http.post(endpoint, json = body).status_code == 200
+    assert http.post(endpoint, json = body).status_code == 409
+    assert http.get(base + "/qc").json()["review_request"]["answered"]
+    # No re-export or new review occurs: deliver the original sealed bytes.
+    monkeypatch.setattr(
+        run, "_export", lambda *_: pytest.fail("reviewed draft must not be re-exported")
+    )
+    result = run.quality()
+    assert result["passed"] and result["human_review"]["machine_verdict"]["status"] == "incomplete"
+    assert [c["review_source"] for c in result["visual_review"]["checks"]] == [
+        "model",
+        "human",
+        "human",
+    ]
+    certificate = state.phase(run.doc(), "qc")["verified_draft"]
+    assert human_review.delivery_valid(str(folder), certificate)
+    assert certificate["sha256"] == assets.sha256_of(str(draft))
+    # No agent-editable certificate can invent evidence for this request.
+    certificate["human_review"]["evidence"]["2"] = "invented"
+    assert not human_review.delivery_valid(str(folder), certificate)
+    # Delivery repeats technical checks, and copies rather than rendering new bytes.
+    monkeypatch.setattr(run, "_assemble", lambda *_: None)
+    monkeypatch.setattr(
+        qc,
+        "check",
+        lambda workdir, film, **kwargs: {
+            **report,
+            "film": film,
+            "passed": True,
+            "defects": 0,
+            "warnings": 0,
+        },
+    )
+    delivered = run.delivery()
+    assert (folder / delivered["film"]).read_bytes() == old
+    assert delivered["qc"]["human_review"]["machine_verdict"]["status"] == "incomplete"

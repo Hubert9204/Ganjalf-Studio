@@ -67,8 +67,12 @@ export interface Quality {
   visual_review?: {
     status: "passed" | "failed" | "incomplete" | "not_required";
     reason?: string;
-    checks: { id: number; status: "passed" | "failed" | "unverified"; reason: string }[];
+    checks: { id: number; status: "passed" | "failed" | "unverified"; reason: string; review_source?: "model" | "human" }[];
   };
+}
+export interface ReviewRequest {
+  token: string; draft_sha: string; answered: boolean;
+  pending: { id: number; rule: string; reason: string }[];
 }
 export type Translate = (english: string, italian: string) => string;
 

@@ -7,7 +7,7 @@ import { useLocale } from "@/i18n";
 import { Button } from "@/components/ui/button";
 import {
   creative, CreativeHttpError, errorText, projectPath,
-  type Asset, type Confirmation, type Originals, type Pipeline, type ProjectState, type Quality, type Translate,
+  type Asset, type Confirmation, type Originals, type Pipeline, type ProjectState, type Quality, type ReviewRequest, type Translate,
 } from "./api";
 import { Action, Field, inputClass, Notice, Panel } from "./ui";
 import { GenerationPanel, ApplicationsPanel } from "./settings-panels";
@@ -15,7 +15,7 @@ import { GenerationPanel, ApplicationsPanel } from "./settings-panels";
 type Tab = "storyboard" | "assets" | "generation" | "apps" | "quality";
 const PREVIEW_LIMIT = 128 * 1024 * 1024;
 
-function Media({ asset, path, tr }: { asset: Asset; path: string; tr: Translate }) {
+function Media({ asset, path, tr, endpoint }: { asset: Asset; path: string; tr: Translate; endpoint?: string }) {
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
@@ -26,7 +26,7 @@ function Media({ asset, path, tr }: { asset: Asset; path: string; tr: Translate 
     let objectUrl = "";
     async function read() {
       try {
-        const response = await authFetch("/api/creative" + path + "/assets/" + encodeURIComponent(asset.id) + "/file", { signal: controller.signal });
+        const response = await authFetch("/api/creative" + path + (endpoint ?? "/assets/" + encodeURIComponent(asset.id) + "/file"), { signal: controller.signal });
         if (!response.ok) throw new Error(tr("Media unavailable", "Media non disponibile") + " (" + response.status + ")");
         const size = Number(response.headers.get("content-length"));
         if (!size || size > PREVIEW_LIMIT) {
@@ -44,7 +44,7 @@ function Media({ asset, path, tr }: { asset: Asset; path: string; tr: Translate 
     }
     void read();
     return () => { controller.abort(); if (objectUrl) URL.revokeObjectURL(objectUrl); };
-  }, [open, asset.id, path, tr]);
+  }, [open, asset.id, path, tr, endpoint]);
   if (!["image", "video", "audio"].includes(asset.kind)) return null;
   if (!open) return <Action disabled={(asset.bytes ?? 0) > PREVIEW_LIMIT} onClick={() => setOpen(true)}>{tr("Preview / download", "Anteprima / scarica")}</Action>;
   return <div className="space-y-2">
@@ -69,6 +69,22 @@ function AssetCard({ asset, path, tr }: { asset: Asset; path: string; tr: Transl
   </article>;
 }
 
+export function HumanReview({ request, path, tr, busy, submit }: { request: ReviewRequest; path: string; tr: Translate; busy: boolean; submit: (evidence: Record<number, string>) => void }) {
+  const [evidence, setEvidence] = useState<Record<number, string>>({});
+  return <Panel title={tr("Owner – missing evidence", "Proprietario – evidenze mancanti")}>
+    <p className="text-sm">{tr("Review this exact draft. Provide specific evidence for each unverified rule. Failed checks cannot be approved here.", "Verifica esattamente questo draft. Inserisci evidenze specifiche per ciascuna regola non verificata. I controlli falliti non possono essere approvati qui.")}</p>
+    <Media path={path} tr={tr} endpoint={"/qc/draft?token=" + encodeURIComponent(request.token)} asset={{ id: "draft", path: "renders/draft.mp4", origin: "render", kind: "video", sha256: request.draft_sha }} />
+    {request.answered ? <Notice>{tr("Evidence recorded. Resume the pipeline to deliver the checked draft.", "Evidenze registrate. Riprendi la produzione per consegnare il draft verificato.")}</Notice> : <>
+      {request.pending.map(item => <label key={item.id} className="block space-y-1">
+        <span className="block text-sm font-medium">{item.rule}</span>
+        <span className="block text-sm text-muted-foreground">{item.reason}</span>
+        <textarea className={inputClass} rows={3} maxLength={2000} value={evidence[item.id] ?? ""} onChange={event => setEvidence(previous => ({ ...previous, [item.id]: event.target.value }))} placeholder={tr("What did you verify, and how?", "Che cosa hai verificato, e come?")} />
+      </label>)}
+      <Action variant="default" disabled={busy || request.pending.some(item => !evidence[item.id]?.trim())} onClick={() => submit(evidence)}>{tr("Confirm my evidence for this draft", "Conferma le mie evidenze per questo draft")}</Action>
+    </>}
+  </Panel>;
+}
+
 const phaseNames: Record<string, [string, string]> = {
   brief: ["Brief", "Brief"], storyboard: ["Storyboard", "Storyboard"],
   build: ["Build", "Montaggio"], sound: ["Sound", "Audio"], qc: ["Quality", "Qualità"], delivery: ["Delivery", "Consegna"],
@@ -85,6 +101,7 @@ function Workspace({ id, title, tr }: { id: string; title: string; tr: Translate
   const [pipeline, setPipeline] = useState<Pipeline | null>(null);
   const [confirmations, setConfirmations] = useState<Confirmation[]>([]);
   const [quality, setQuality] = useState<Quality | null>(null);
+  const [reviewRequest, setReviewRequest] = useState<ReviewRequest | null>(null);
   const [tab, setTab] = useState<Tab>("storyboard");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -104,22 +121,23 @@ function Workspace({ id, title, tr }: { id: string; title: string; tr: Translate
       setState(current);
       setNotRegistered(false);
       if (!current.document || current.problems.length) {
-        setPipeline(null); setConfirmations([]); setQuality(null); return;
+        setPipeline(null); setConfirmations([]); setQuality(null); setReviewRequest(null); return;
       }
       const result = await Promise.allSettled([
         creative<Pipeline>(path + "/pipeline", "GET", undefined, controller.signal),
         creative<{ confirmations: Confirmation[] }>(path + "/generation/confirmations?state=pending", "GET", undefined, controller.signal),
-        creative<{ report: Quality | null }>(path + "/qc", "GET", undefined, controller.signal),
+        creative<{ report: Quality | null; review_request?: ReviewRequest }>(path + "/qc", "GET", undefined, controller.signal),
       ]);
       if (controller.signal.aborted) return;
       setPipeline(result[0].status === "fulfilled" ? result[0].value : null);
       setConfirmations(result[1].status === "fulfilled" ? result[1].value.confirmations : []);
       setQuality(result[2].status === "fulfilled" ? result[2].value.report : null);
+      setReviewRequest(result[2].status === "fulfilled" ? result[2].value.review_request ?? null : null);
       setError(result.filter(r => r.status === "rejected").map(r => errorText(r.reason)).join(" · "));
     } catch (e) {
       if (controller.signal.aborted) return;
       if (e instanceof CreativeHttpError && e.status === 404) {
-        setNotRegistered(true); setState(null); setPipeline(null); setConfirmations([]); setQuality(null); setError("");
+        setNotRegistered(true); setState(null); setPipeline(null); setConfirmations([]); setQuality(null); setReviewRequest(null); setError("");
       } else setError(errorText(e));
     } finally { if (active.current === controller) active.current = null; }
   }, [path]);
@@ -232,7 +250,7 @@ function Workspace({ id, title, tr }: { id: string; title: string; tr: Translate
             {quality.visual_review && quality.visual_review.status !== "not_required" && <Notice error={quality.visual_review.status !== "passed"}>
               {quality.visual_review.status === "passed" ? tr("Evidence review passed", "Revisione delle evidenze superata") : quality.visual_review.status === "failed" ? tr("Evidence review failed — delivery blocked", "Revisione delle evidenze non superata — consegna bloccata") : tr("Evidence review incomplete — delivery blocked", "Revisione delle evidenze incompleta — consegna bloccata")}
               {quality.visual_review.reason && <p className="mt-1 text-sm">{quality.visual_review.reason}</p>}
-              {quality.visual_review.checks?.map(check => <p key={check.id} className="mt-1 text-sm">{quality.rules_to_check_by_eye?.[check.id - 1] ?? check.id}: {check.status === "passed" ? tr("Passed", "Superato") : check.status === "failed" ? tr("Failed", "Non superato") : tr("Unverified", "Non verificato")} · {check.reason}</p>)}
+              {quality.visual_review.checks?.map(check => <p key={check.id} className="mt-1 text-sm">{quality.rules_to_check_by_eye?.[check.id - 1] ?? check.id}: {check.status === "passed" ? tr("Passed", "Superato") : check.status === "failed" ? tr("Failed", "Non superato") : tr("Unverified", "Non verificato")} {check.review_source === "human" && tr("(Owner evidence)", "(Evidenza del proprietario)")} · {check.reason}</p>)}
             </Notice>}
             {!quality.visual_review && Boolean(quality.rules_to_check_by_eye?.length) && <Notice>{tr("Evidence review not completed yet.", "Revisione delle evidenze non ancora completata.")}</Notice>}
             <p className="text-sm break-all">{quality.film} · {quality.checked_at}</p>
@@ -241,6 +259,7 @@ function Workspace({ id, title, tr }: { id: string; title: string; tr: Translate
             {quality.rules_to_check_by_eye != null && <details className="text-sm"><summary>{tr("Rules requiring review", "Regole da verificare")}</summary><pre className="mt-2 whitespace-pre-wrap text-xs">{JSON.stringify(quality.rules_to_check_by_eye, null, 2)}</pre></details>}
           </>}
         </Panel>
+        {reviewRequest && <HumanReview key={reviewRequest.token} request={reviewRequest} path={path} tr={tr} busy={busy} submit={evidence => void change(() => creative(path + "/qc/evidence", "POST", { token: reviewRequest.token, evidence }), tr("Evidence recorded.", "Evidenze registrate."))} />}
         <Panel title={tr("Delivered versions", "Versioni consegnate")}>
           {doc.versions.map(v => <div key={v.id} className="space-y-2 border-b pb-3 last:border-0"><p className="text-sm font-medium">{v.id} · {v.at}</p><p className="text-sm">{v.note}</p>{Boolean(v.changed_after_approval?.length) && <details className="text-sm"><summary>{tr("Changes after approval", "Modifiche dopo l’approvazione")}</summary><pre className="mt-2 whitespace-pre-wrap text-xs">{JSON.stringify(v.changed_after_approval, null, 2)}</pre></details>}{doc.assets.filter(a => a.path in (v.files ?? {})).map(a => <AssetCard key={a.id} asset={a} path={path} tr={tr} />)}</div>)}
           {!doc.versions.length && <p className="text-sm text-muted-foreground">{tr("Nothing delivered yet.", "Nessuna consegna.")}</p>}

@@ -767,7 +767,11 @@ def _write_report(workdir: str, report: dict) -> None:
         lines += ["", f"Evidence review: **{visual['status']}**."]
         if visual.get("reason"):
             lines.append(visual["reason"])
-        lines += [f"- {c['status']}: {c['rule']} — {c['reason']}" for c in visual.get("checks", [])]
+        lines += [
+            f"- {c['status']}{' (owner evidence)' if c.get('review_source') == 'human' else ''}: "
+            f"{c['rule']} — {c['reason']}"
+            for c in visual.get("checks", [])
+        ]
     frames = report["facts"].get("frames") or []
     if frames:
         lines += ["", "Frames at the cuts:"] + [f"- {f['path']} ({f['seconds']} s)" for f in frames]

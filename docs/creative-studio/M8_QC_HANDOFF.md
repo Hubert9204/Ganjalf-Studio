@@ -60,3 +60,37 @@ Correzione:
 M8 ancora in corso. Non approvare al posto dell'utente né trasformare
 un controllo non verificato in un successo; in particolare l'ascolto e
 l'approvazione umana del film vanno provati separatamente.
+
+## 21 dicembre — terzo collaudo di ripresa e verifica umana
+
+Sul PC reale il draft FilmCraft (30,016 s) ha raggiunto -16,8 LUFS,
+zero difetti e zero avvisi. I guadagni approvati sono stati preservati.
+Il revisore ha concluso in circa due minuti: quattro regole verificate,
+due non verificabili senza evidenza umana (consenso all'uso della voce;
+fonte storica e ascolto/pronuncia). Nessuna consegna dichiarata.
+Il riferimento storico generale è riscontrabile nelle comunicazioni A2A
+sulla centrale di San Bernardo e il bacino del Truzzo dal 1928; non è
+una identificazione automatica delle riprese.
+
+Il nuovo passaggio QC consente esclusivamente al proprietario autenticato
+dall'app di fornire evidenza per le singole regole non verificate, mai
+per regole fallite o difetti tecnici. La richiesta e l'attestazione vivono
+nel DB account, vincolate all'hash del draft, al report e al manifest
+approvato. Le API key non possono attestare. Variazioni del draft, del
+report o del manifest invalidano la richiesta. L'anteprima serve solo il
+draft esatto; il direttore riprende la consegna senza rigenerarlo quando
+le evidenze sono valide, conservando il verdetto macchina originale e
+la provenienza delle evidenze nel report. Il report precedente non viene
+sigillato retroattivamente: serve un nuovo passaggio QC.
+
+Regressione locale: 170 passati, 2 saltati, 2 falliti per il probe
+bubblewrap reale del runner cloud (eseguibile non attestabile come
+root-owned). Harness FFmpeg limitato alle fixture sintetiche di test,
+nessuna modifica alla sandbox di produzione. Ultimi 4 test backend
+mirati passati (inclusi attestazione e consegna dello stesso draft),
+6 test UI passati, typecheck OK. CI del commit 587cf0d: 16 workflow
+riusciti, 1 saltato, nessun fallimento. Nuova CI da controllare.
+
+M8 ancora aperta: ripetere QC sul PC, chiedere le attestazioni reali
+al proprietario dopo l'anteprima, verificare export finale e report.
+M9 non iniziata. Non pubblicare materiali personali o evidenze private.

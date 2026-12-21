@@ -851,4 +851,60 @@ def creative_quality_report(
             raise ValueError("not an object")
     except (ValueError, UnicodeError) as exc:
         raise HTTPException(status_code = 409, detail = "The quality report is not valid yet") from exc
+    from core.creative.pipeline import human_review
+
+    found = human_review.current(workdir, verify_draft = False)
+    if found and found[1] == report:
+        candidate, _ = found
+        return {
+            "report": report,
+            "review_request": {
+                "token": candidate["token"],
+                "draft_sha": candidate["draft_sha"],
+                "pending": candidate["pending"],
+                "answered": bool(candidate.get("evidence")),
+            },
+        }
     return {"report": report}
+
+
+class HumanEvidence(BaseModel):
+    model_config = ConfigDict(extra = "forbid")
+    token: str = Field(min_length = 64, max_length = 64)
+    evidence: dict[int, str] = Field(min_length = 1, max_length = 40)
+
+
+@router.post("/projects/{project_id}/qc/evidence")
+def submit_human_evidence(
+    project_id: str,
+    body: HumanEvidence,
+    current_subject: str = Depends(get_current_subject),
+    via_api_key: Annotated[bool, Depends(authenticated_via_api_key)] = False,
+) -> dict:
+    _owner(via_api_key, change = True)
+    from core.creative.pipeline import human_review
+    try:
+        return {"review": human_review.attest(_registered(project_id), body.token, body.evidence)}
+    except human_review.ReviewError as exc:
+        raise HTTPException(status_code = 409, detail = str(exc)) from None
+
+
+@router.get("/projects/{project_id}/qc/draft")
+def preview_reviewed_draft(
+    project_id: str,
+    token: str,
+    current_subject: str = Depends(get_current_subject),
+) -> FileResponse:
+    _owner()
+    from core.creative.pipeline import human_review
+
+    try:
+        path = human_review.preview(_registered(project_id), token)
+    except human_review.ReviewError as exc:
+        raise HTTPException(status_code = 409, detail = str(exc)) from None
+    return FileResponse(
+        path,
+        media_type = "video/mp4",
+        filename = "draft.mp4",
+        headers = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+    )

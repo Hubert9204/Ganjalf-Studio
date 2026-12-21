@@ -34,7 +34,7 @@ from typing import Any, Callable, Optional
 
 from core.creative import layout, schema
 
-from . import assemble, qc, specialists, state
+from . import assemble, human_review, qc, specialists, state
 
 MAX_FIX_ROUNDS = 2
 APPROVE_WORD = "approvo"
@@ -44,6 +44,10 @@ MAX_SCENES = 40
 
 class PipelineError(ValueError):
     """What the director cannot do now, in words for the model and the user."""
+
+
+class HumanReviewPending(PipelineError):
+    """The owner must supply evidence for the sealed draft."""
 
 
 def _sha(text: str) -> str:
@@ -132,6 +136,8 @@ def _next_step(doc: dict, changed: bool) -> str:
             "the storyboard changed since the user approved it: show it again (action storyboard)"
         )
     for name in ("build", "sound", "qc", "delivery"):
+        if name == "qc" and get(name) == "waiting_approval":
+            return "supply missing human evidence in Quality & delivery, then run the pipeline"
         if get(name) not in ("done", "skipped"):
             return f"run the pipeline (action run): next phase {name}"
     return "done: the film is delivered"
@@ -719,6 +725,30 @@ class Run:
         # from a possibly stale app document. Assets and completed phases are reused.
         if self.stopped():
             raise PipelineError("stopped")
+        existing = human_review.current(self.workdir)
+        if existing:
+            candidate, report = existing
+            if not candidate.get("evidence"):
+                raise HumanReviewPending("supply the missing human evidence in Quality & delivery")
+            report = human_review.combined(candidate, report)
+            certificate = {
+                "sha256": candidate["draft_sha"],
+                "manifest": candidate["manifest"],
+                "visual_review": report["visual_review"],
+                "human_review": report["human_review"],
+            }
+            qc._write_report(self.workdir, report)
+            state.update(
+                self.workdir, lambda doc: state.phase(doc, name).update(verified_draft = certificate)
+            )
+            self.mark(
+                name, step = "by_eye", event = "human evidence recorded for the exact reviewed draft"
+            )
+            return report
+        pid = human_review.project_id(self.workdir)
+        if pid:
+            from storage import creative_db
+            creative_db.clear_qc_review(pid)
         state.update(self.workdir, lambda doc: state.phase(doc, name).pop("verified_draft", None))
         rules, _ = qc.rules_of(self.doc().get("style") or {})
         for edit in qc.mix_corrections(self.doc(), rules):
@@ -796,6 +826,10 @@ class Run:
             qc._write_report(self.workdir, report)
             if not report["passed"]:
                 self.mark(name, event = "visual review " + visual["status"], visual_review = visual)
+                if draft_hash and human_review.seal(self.workdir, report, draft_hash, production):
+                    raise HumanReviewPending(
+                        "supply the missing human evidence in Quality & delivery"
+                    )
                 raise PipelineError(
                     "visual review "
                     + visual["status"]
@@ -908,20 +942,7 @@ class Run:
         return result.as_dict()
 
     def _production_digest(self) -> str:
-        doc = self.doc()
-        return hashlib.sha256(
-            json.dumps(
-                {
-                    "brief": doc.get("brief"),
-                    "style": doc.get("style"),
-                    "scenes": doc.get("scenes"),
-                    "assets": doc.get("assets"),
-                    "music": (doc.get("timeline") or {}).get("music"),
-                },
-                sort_keys = True,
-                ensure_ascii = False,
-            ).encode()
-        ).hexdigest()
+        return human_review.production_digest(self.doc())
 
     def delivery(self) -> dict:
         name = "delivery"
@@ -963,6 +984,7 @@ class Run:
             certificate.get("manifest") != self._production_digest()
             or certificate.get("sha256") != assets.sha256_of(source)
             or certificate.get("visual_review", {}).get("status") not in ("passed", "not_required")
+            or not human_review.delivery_valid(self.workdir, certificate)
         ):
             self.mark("qc", "failed", "the reviewed draft or production settings changed")
             raise PipelineError("the reviewed draft changed, run quality control again")
@@ -982,6 +1004,8 @@ class Run:
                 os.unlink(temporary)
         report = qc.check(self.workdir, film = out, app = self.app)
         report["visual_review"] = certificate["visual_review"]
+        if certificate.get("human_review"):
+            report["human_review"] = certificate["human_review"]
         report["technical_passed"] = report["passed"]
         qc._write_report(self.workdir, report)
         if not report["passed"]:
@@ -1074,6 +1098,9 @@ def run(workdir: str, **options: Any) -> dict:
                 done["qc"] = runner.quality()
             else:
                 done["delivery"] = runner.delivery()
+        except HumanReviewPending as exc:
+            runner.mark(name, "waiting_approval", str(exc))
+            return {"stopped_at": name, "reason": str(exc), "log": runner.log, **done}
         except (PipelineError, assemble.AssemblyError, qc.QcError) as exc:
             runner.mark(name, "failed", f"stopped: {exc}")
             return {"stopped_at": name, "reason": str(exc), "log": runner.log, **done}
@@ -1112,7 +1139,9 @@ TOOL = {
             "'approvo CODE'; "
             "changes (notes): the user asked for changes, write the storyboard again; "
             "run: builds, adds the sound, checks quality (each defect goes to the specialist who fixes it) "
-            "and delivers, phase by phase; a phase already done is not done again, and a run that stopped "
+            "and delivers, phase by phase. If review requires human evidence, the owner supplies it in "
+            "Quality & delivery for the sealed draft; never supply it on their behalf. "
+            "A phase already done is not done again, and a run that stopped "
             "goes on from where it stopped."
         ),
         "parameters": {

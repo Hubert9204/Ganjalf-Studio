@@ -99,6 +99,20 @@ def ensure_schema(conn: sqlite3.Connection) -> None:
         )
         """
     )
+    # Human evidence is kept outside the editable project manifest. A new review
+    # replaces the previous request and invalidates its evidence.
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS creative_qc_reviews (
+            project_id TEXT NOT NULL PRIMARY KEY
+                REFERENCES creative_projects(project_id) ON DELETE CASCADE,
+            token TEXT NOT NULL,
+            candidate TEXT NOT NULL,
+            evidence TEXT,
+            decided_at INTEGER
+        )
+        """
+    )
     # A cost over the limit waits here for the user; an agent can only ask, never answer.
     conn.execute(
         """
@@ -491,3 +505,48 @@ def decide_confirmation(
             (state, _now(), confirmation_id, expect),
         )
         return cur.rowcount == 1
+
+
+def qc_review(project_id: str) -> Optional[dict]:
+    import json
+
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT token, candidate, evidence, decided_at FROM creative_qc_reviews WHERE project_id = ?",
+            (project_id,),
+        ).fetchone()
+    if row is None:
+        return None
+    return {
+        "token": row[0],
+        **json.loads(row[1]),
+        "evidence": json.loads(row[2]) if row[2] else None,
+        "decided_at": row[3],
+    }
+
+
+def set_qc_review(project_id: str, token: str, candidate: dict) -> None:
+    import json
+    with _connect("BEGIN IMMEDIATE") as conn:
+        conn.execute(
+            "INSERT INTO creative_qc_reviews (project_id, token, candidate) VALUES (?, ?, ?) "
+            "ON CONFLICT(project_id) DO UPDATE SET token = excluded.token, candidate = excluded.candidate, "
+            "evidence = NULL, decided_at = NULL",
+            (project_id, token, json.dumps(candidate, ensure_ascii = False)),
+        )
+
+
+def clear_qc_review(project_id: str) -> None:
+    with _connect("BEGIN IMMEDIATE") as conn:
+        conn.execute("DELETE FROM creative_qc_reviews WHERE project_id = ?", (project_id,))
+
+
+def attest_qc_review(project_id: str, token: str, evidence: dict) -> bool:
+    import json
+    with _connect("BEGIN IMMEDIATE") as conn:
+        result = conn.execute(
+            "UPDATE creative_qc_reviews SET evidence = ?, decided_at = ? "
+            "WHERE project_id = ? AND token = ? AND evidence IS NULL",
+            (json.dumps(evidence, ensure_ascii = False), _now(), project_id, token),
+        )
+        return result.rowcount == 1
