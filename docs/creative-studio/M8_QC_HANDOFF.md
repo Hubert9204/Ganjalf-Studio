@@ -118,3 +118,15 @@ I quattro test backend mirati e tre test UI sono passati, Ruff e typecheck OK.
 Regressione backend: 100 passati, 2 saltati, 2 esclusi (probe Bubblewrap cloud già noto); nuova CI da verificare.
 Serve registrare l'autorizzazione nell'app, ripetere QC e verificare
 ascolto e consegna; M8 non è ancora chiusa.
+
+## 21 dicembre — copertura multi-account QC
+
+La CI del commit 7b8f88d ha segnalato esclusivamente due endpoint QC
+non censiti nella matrice di isolamento degli account (test
+`test_object_route_factory_completeness`). Aggiunti tre factory per
+anteprima draft, attestazione evidenze e autorizzazione voce, con
+fixture sintetiche di progetto, draft sigillato e consenso. Provati
+con autenticazione reale: proprietario su risorsa propria, proprietario
+su risorsa altrui, account corrispondente non proprietario, altro
+account, non autenticato e disattivato. Tutti i 19 test mirati passati,
+Ruff e formatter OK. Nessun cambio al runtime o alle policy di accesso.
