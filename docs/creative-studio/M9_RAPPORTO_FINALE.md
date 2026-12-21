@@ -1,0 +1,99 @@
+# M9 e audit: rapporto finale (22 dicembre 2026)
+
+## In breve
+
+**M9 non è chiusa.** Il codice che mancava per i criteri verificabili in locale è
+fatto. Restano le prove sul PC e il trailer da 90 secondi, che richiede i tuoi
+materiali e la tua approvazione.
+
+L'audit ha trovato quattro difetti seri, tre dei quali nati nella mia M6. Tutti
+riprodotti con un test prima della correzione.
+
+## Criteri di accettazione di M9 (dal piano)
+
+| Criterio | Stato |
+|---|---|
+| Passare da FilmCraft a FFmpeg cambiando solo la preferenza | Superato sul PC (prova di Sol, incremento A) |
+| Tre specialisti insieme senza sovrascriversi | Difetto trovato e corretto; provato con 3 scritture parallele, **non** con 3 agenti veri sul PC |
+| Il trailer di 90 secondi passa il controllo qualità | **Non fatto** |
+
+| Lavoro previsto | Stato |
+|---|---|
+| Adattatori EffectCraft, SoundCraft, PhotoCraft | Una capacità di base ciascuno, provata sul PC da Sol |
+| Più formati (16:9, 9:16, 1:1) | Bozze provate sul PC; il QC non le certifica |
+| Ritaglio `cover` delle varianti (incremento E) | Solo test locali, mai provato sul PC |
+| Risultati degli editor usati dal direttore, effetto animato | Non fatto |
+| QC separato per variante, inseguimento del soggetto | Non fatto |
+
+## Difetti trovati e corretti
+
+1. **Approvazione falsificabile.** Lo stato "approvato" stava solo in
+   `creative.json`, che un agente può modificare: scrivendolo a mano la
+   produzione partiva.
+2. **Codice di approvazione riutilizzabile.** Cambiando le scene e l'impronta
+   della richiesta, il tuo "approvo CODICE" valeva per scene mai viste.
+3. **Certificato QC falsificabile.** Un certificato scritto a mano consegnava un
+   film che nessuno aveva misurato né guardato.
+4. **Modifiche perse in parallelo.** Con tre scritture contemporanee su
+   `creative.json` una parte spariva senza errori.
+
+Ora richiesta, approvazione e certificato sono registrati anche nel database
+dell'account, e le scritture sono protette da un lock per progetto
+(commit `0c1ef09`).
+
+Migliorie (commit `2955d7f`): immagini, inizi dei video e voci sono divisi in
+compiti da al massimo 8 scene, perché un solo specialista aveva un tetto di
+50 passaggi e 40 minuti; una variante interrotta da un riavvio risulta
+"fallita" e non più "in costruzione".
+
+## Richiesta rimasta in sospeso
+
+Lo sfondo di default della chat che mi avevi chiesto la settimana scorsa non era
+stato fatto. Ora c'è (commit `3d65078`): vale finché non scegli o togli uno
+sfondo dalle impostazioni, e la scelta salvata sull'account ha sempre la
+precedenza. Chi aveva già tolto lo sfondo da questo browser non lo vede tornare.
+
+## Conseguenza da sapere
+
+I progetti con storyboard approvato **prima** di questo aggiornamento devono
+rimostrarlo e approvarlo di nuovo. Vale anche per i progetti di prova.
+
+## Rischi e limiti rimasti
+
+- Una chat in **accesso completo** può scrivere qualunque file, database
+  compreso: le nuove registrazioni non proteggono da quella modalità.
+- Il consenso per la voce salvata si basa sui metadati dell'asset in
+  `creative.json`: un agente che li alterasse potrebbe eludere la richiesta.
+- Per un film lungo la revisione visiva ha al massimo 12 passaggi e 3 minuti:
+  con 5 o più fogli di fotogrammi può risultare "incompleta".
+- Con un solo slot del modello gli specialisti lavorano uno alla volta.
+- Le varianti verticali con `contain` lasciano ampie bande nere.
+
+## Da confermare
+
+Sol ha **riattivato gli aggiornamenti di llama.cpp** (controllo acceso di
+default, nessuna versione bloccata; commit `7a0d29a`), al contrario della
+politica precedente di Ganjalf. Se non glielo avevi chiesto tu, lo ripristino.
+
+Nel collaudo dell'incremento A, Sol ha approvato da sé uno storyboard sintetico
+di prova. Non era un tuo progetto reale, ma la regola resta: approvi solo tu.
+
+## Test eseguiti (in cloud, non sul tuo PC)
+
+| Cosa | Esito |
+|---|---|
+| Backend: Creative, isolamento fra account, media, supervisore, chat, browser, sandbox, aggiornamenti (FilmCraft 0.21.1 vero) | 1752 passati, 7 saltati |
+| Frontend: suite completa | 16668 passati, 1 saltato, 0 falliti |
+| Typecheck, build di produzione, parità traduzioni | passati |
+| ruff e controlli statici della CI | passati |
+
+CI su GitHub: Sol aveva lasciato tutto verde. Sul mio primo commit `Backend CI`
+è fallita per un solo test, la formattazione di tre file (10764 altri passati);
+l'ho corretta nel commit di questi documenti. L'esito di quest'ultimo commit
+**non era ancora disponibile** quando ho scritto.
+
+Le altre modifiche di Sol a permessi, sostituzione del modello immagine, azioni
+del browser e test di sandbox sono state lette: non ho trovato test indeboliti
+né skip aggiunti per nascondere errori (quelli nuovi dipendono da strumenti
+assenti). Non ho rivisto riga per riga i nuovi adattatori in `specialty.py`, la
+pagina Creative e il recupero delle chat.

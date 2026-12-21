@@ -1698,9 +1698,7 @@ def test_a_hand_written_quality_certificate_delivers_nothing(storyboard_project,
         "manifest": runner._production_digest(),
         "visual_review": {"status": "passed", "checks": []},
     }
-    state.update(
-        str(root), lambda doc: state.phase(doc, "qc").update(verified_draft = certificate)
-    )
+    state.update(str(root), lambda doc: state.phase(doc, "qc").update(verified_draft = certificate))
     with pytest.raises(director.PipelineError, match = "run quality control again"):
         runner.delivery()
     assert not list((root / "deliver").glob("*.mp4"))

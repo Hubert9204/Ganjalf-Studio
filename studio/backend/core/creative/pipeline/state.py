@@ -111,7 +111,9 @@ def update(
         for attempt in range(attempts):
             doc, sha, _ = layout.read(workdir)
             if expected_sha is not None and sha != expected_sha:
-                raise layout.ConflictError("creative.json changed since it was read; review it again")
+                raise layout.ConflictError(
+                    "creative.json changed since it was read; review it again"
+                )
             before = copy.deepcopy(doc)
             out = change(doc)
             if doc == before:

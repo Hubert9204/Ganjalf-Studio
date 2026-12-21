@@ -311,9 +311,7 @@ def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dic
         doc["scenes"] = scenes
         board = state.phase(doc, "storyboard")
         request.clear()
-        request.update(
-            code_sha = _sha(code), fingerprint = state.fingerprint(doc)
-        )
+        request.update(code_sha = _sha(code), fingerprint = state.fingerprint(doc))
         board["approval_request"] = {
             "code_sha": _sha(code),
             "fingerprint": state.fingerprint(doc),
