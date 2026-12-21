@@ -34,12 +34,18 @@ CAPABILITIES: dict[str, tuple[str, str]] = {
         "rectangle it is drawn in",
         "read",
     ),
-    "audio.mix": ("Mix project audio tracks into a new WAV and editable session", "write"),
-    "photo.sharpen": (
-        "Sharpen a project image non-destructively; save a project and PNG copy",
+    "audio.mix": (
+        "Mix project audio tracks into a new WAV and editable session; register_asset for imported originals",
         "write",
     ),
-    "graphics.title_card": ("Create a transparent title PNG and editable composition", "write"),
+    "photo.sharpen": (
+        "Sharpen a project image non-destructively; save a project and PNG copy; optional register_asset",
+        "write",
+    ),
+    "graphics.title_card": (
+        "Create a transparent title PNG and editable composition; optional register_asset",
+        "write",
+    ),
     # Only an app with a window on the desktop (FilmCraft through the desktop bridge).
     "app.screenshot": ("A screenshot of the app's window, as a PNG in the project", "write"),
     "app.state": ("What the app's window has open, and whether it has unsaved changes", "read"),

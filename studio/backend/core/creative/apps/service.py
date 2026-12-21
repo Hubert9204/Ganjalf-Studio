@@ -39,6 +39,10 @@ TOOL = {
             "audio.mix (SoundCraft; name, seconds, tracks [{file, gain_db, at}]), "
             "photo.sharpen (PhotoCraft; name, file, amount), graphics.title_card (EffectCraft; name, text, width, height, font_size). "
             "Each creates a new editable project and media under assets/generated, not an approved delivery. "
+            "Pass register_asset: true to append the verified result as a new project asset with input "
+            "provenance and return asset_id. Requires registered inputs; audio registration currently "
+            "accepts imported audio originals only (not generated voices). Registration never assigns "
+            "an asset to a scene and may invalidate previous QC evidence. "
             "Headless apps write only inside the project, never in "
             "assets/source (the user's originals). Leave 'app' out to use the project's engine preference, or automatic selection."
         ),
@@ -55,7 +59,7 @@ TOOL = {
                     "description": (
                         "project (the app's project file; default apps/<app>/main.*), otio, replace, "
                         "ops [{op: 'title', clip: index, text}], seconds, out, format ('h264'), hardware_encoding; "
-                        "specialty operations: name, tracks, file, amount, text, width, height, font_size"
+                        "specialty operations: name, tracks, file, amount, text, width, height, font_size, register_asset (boolean)"
                     ),
                 },
             },

@@ -5,11 +5,12 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import * as jsxRuntime from "react/jsx-runtime";
 import { loadWithStubs } from "./helpers/module-stubs.ts";
-import type { ReviewRequest, VariantDraft, VoiceConsentRequest } from "../src/features/creative/api";
+import type { Asset, ReviewRequest, VariantDraft, VoiceConsentRequest } from "../src/features/creative/api";
 
 function loadUi(evidence: Record<number, string> = {}) {
   let first = true;
   return loadWithStubs<{
+    AssetCard: (props: { asset: Asset; path: string; tr: (en: string) => string }) => ReactNode;
     VariantsPanel: (props: { drafts: VariantDraft[]; path: string; tr: (en: string) => string }) => ReactNode;
     VoiceConsent: (props: { request: VoiceConsentRequest; tr: (en: string) => string; busy: boolean; submit: () => void }) => ReactNode;
     HumanReview: (props: { request: ReviewRequest; path: string; tr: (en: string) => string; busy: boolean; submit: (value: Record<number, string>) => void }) => ReactNode;
@@ -95,4 +96,21 @@ test("independent variants have previews but never quality certification", () =>
   assert.match(html, /Render unavailable/);
   assert.equal((html.match(/Preview \/ download/g) ?? []).length, 1);
   assert.doesNotMatch(html, /Confirm my evidence|Delivered versions/);
+});
+
+
+test("registered specialty media displays provenance and editable project", () => {
+  const ui = loadUi();
+  const asset: Asset = {
+    id: "photocraft-qa", path: "assets/generated/photocraft-qa/image.png",
+    kind: "image", origin: "generated",
+    processing: { app: "photocraft", version: "0.24.6", capability: "photo.sharpen",
+      editable: "assets/generated/photocraft-qa/image.pcraft", inputs: [] },
+  };
+  const html = renderToStaticMarkup(createElement(ui.AssetCard, { asset, path: "/projects/p", tr: en => en }));
+  assert.match(html, /Processed with.*photocraft.*0.24.6/);
+  assert.match(html, /photo.sharpen/);
+  assert.match(html, /Editable project.*image.pcraft/);
+  assert.match(html, /Asset ID.*photocraft-qa/);
+  assert.match(html, /Preview \/ download/);
 });

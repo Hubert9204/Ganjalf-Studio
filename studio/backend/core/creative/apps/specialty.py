@@ -20,8 +20,8 @@ import zlib
 from pathlib import Path
 from typing import Any
 
-from .. import layout
-from . import install, launch, mcp, paths
+from .. import assets, layout, schema
+from . import install, launch, locks, mcp, paths
 from .contract import CapabilityError, Result
 
 APP_CAPABILITIES = {
@@ -55,7 +55,10 @@ def check(capability: str, params: dict) -> dict:
     name = params.get("name")
     if not isinstance(name, str) or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,39}", name):
         raise CapabilityError("name must be 1–40 lowercase letters, digits, hyphens or underscores")
-    out = {"name": name}
+    register_asset = params.get("register_asset", False)
+    if type(register_asset) is not bool:
+        raise CapabilityError("register_asset must be a boolean")
+    out = {"name": name, "register_asset": register_asset}
     if capability == "audio.mix":
         seconds = _number(params.get("seconds"), "seconds", 0.1, 600)
         tracks = params.get("tracks")
@@ -152,6 +155,114 @@ def _verify_output(file: Path) -> None:
         raise CapabilityError(f"app did not produce regular output {file.name}")
 
 
+def _registered_inputs(workdir: str, app: str, sources: list[str]) -> list[dict]:
+    """Bind the inputs to existing project assets before running an opt-in registration.
+
+    Audio registration deliberately accepts only imported originals for now. Generated
+    audio may contain a saved voice and needs consent-aware lineage before it may be
+    reused as a new mix asset. Rendering a standalone, unregistered mix is unchanged.
+    """
+    doc, _, _ = layout.read(workdir)
+    records = []
+    for source in sources:
+        rel = paths.project_relative(workdir, source)
+        matches = [a for a in doc["assets"] if a.get("path") == rel]
+        if len(matches) != 1:
+            raise CapabilityError(f"register_asset needs a uniquely registered input: {rel}")
+        asset = matches[0]
+        if app == "soundcraft" and (
+            asset.get("origin") != "source"
+            or asset.get("kind") != "audio"
+            or not rel.startswith("assets/source/")
+        ):
+            raise CapabilityError(
+                "register_asset for audio.mix currently needs imported audio originals; "
+                "generated voice mixes need consent-aware lineage"
+            )
+        if app == "photocraft" and asset.get("kind") != "image":
+            raise CapabilityError(f"registered input is not an image: {rel}")
+        _verify_output(Path(source))
+        digest = assets.sha256_of(source)
+        if digest != asset.get("sha256"):
+            raise CapabilityError(f"registered input changed: {rel}")
+        records.append({"id": asset["id"], "path": rel, "sha256": digest})
+    return records
+
+
+def _register_result(workdir: str, result: Result, params: dict, inputs: list[dict]) -> dict:
+    """Append one verified asset; never attach it to a scene or replace a delivery."""
+    from ..pipeline import state
+
+    root = Path(workdir)
+    project, output = (root / rel for rel in result.outputs)
+    for artifact in (project, output):
+        _verify_output(artifact)
+    st = output.stat()
+    digest = assets.sha256_of(str(output))
+    project_digest = assets.sha256_of(str(project))
+    clean_params = {k: v for k, v in params.items() if k != "register_asset"}
+    if result.app == "soundcraft":
+        clean_params["tracks"] = [
+            {**track, "file": item["path"]} for track, item in zip(params["tracks"], inputs)
+        ]
+    elif result.app == "photocraft":
+        clean_params["file"] = inputs[0]["path"]
+
+    def append(doc):
+        for item in inputs:
+            current = state.asset_by_id(doc, item["id"])
+            source = root / item["path"]
+            _verify_output(source)
+            if (
+                not current
+                or current.get("path") != item["path"]
+                or current.get("sha256") != item["sha256"]
+                or assets.sha256_of(str(source)) != item["sha256"]
+                or (
+                    result.app == "soundcraft"
+                    and (current.get("origin") != "source" or current.get("kind") != "audio")
+                )
+            ):
+                raise CapabilityError(f"input changed during operation: {item['path']}")
+        if any(a.get("path") == result.outputs[1] for a in doc["assets"]):
+            raise CapabilityError("this output is already registered")
+        _verify_output(output)
+        _verify_output(project)
+        if (
+            assets.sha256_of(str(output)) != digest
+            or assets.sha256_of(str(project)) != project_digest
+        ):
+            raise CapabilityError("the app result changed before registration")
+        entry = {
+            "id": assets._asset_id(doc, result.app + "-" + params["name"]),  # noqa: SLF001
+            "path": result.outputs[1],
+            "origin": "generated",
+            "kind": "audio" if result.app == "soundcraft" else "image",
+            "sha256": digest,
+            "bytes": st.st_size,
+            "mtime_ns": st.st_mtime_ns,
+            "added": schema.now(),
+            "by": "creative_app",
+            "processing": {
+                "app": result.app,
+                "version": install.PINNED[result.app]["version"],
+                "capability": result.capability,
+                "params": clean_params,
+                "inputs": inputs,
+                "editable": result.outputs[0],
+                "editable_sha256": project_digest,
+                "evidence": result.details,
+            },
+        }
+        doc["assets"].append(entry)
+        return entry
+
+    # Serialize registrations from multiple specialists; state.update also checks
+    # for edits since the manifest was read, and retries rather than overwriting.
+    with locks.hold(layout.path_of(workdir)):
+        return state.update(workdir, append)
+
+
 def _session(cli: str, workdir: str, app: str, directory: Path) -> mcp.Session:
     args = [cli, "mcp"]
     if app != "soundcraft":
@@ -175,6 +286,7 @@ def execute(app: str, cli: str, workdir: str, params: dict) -> Result:
         sources = [_source(workdir, track["file"], app, _AUDIO) for track in params["tracks"]]
     elif app == "photocraft":
         sources = [_source(workdir, params["file"], app, _IMAGE)]
+    inputs = _registered_inputs(workdir, app, sources) if params.get("register_asset") else []
     directory = _output_dir(workdir, app, params["name"])
     session = _session(cli, workdir, app, directory)
     try:
@@ -286,7 +398,7 @@ def execute(app: str, cli: str, workdir: str, params: dict) -> Result:
             if details["size"] != (params["width"], params["height"]):
                 raise CapabilityError("title image size differs from the request")
         _verify_output(project)
-        return Result(
+        result = Result(
             True,
             capability,
             app,
@@ -295,6 +407,17 @@ def execute(app: str, cli: str, workdir: str, params: dict) -> Result:
         )
     finally:
         session.close()
+    if params.get("register_asset"):
+        entry = _register_result(workdir, result, params, inputs)
+        result.details = {
+            **result.details,
+            "asset_id": entry["id"],
+            "asset_sha256": entry["sha256"],
+        }
+        result.warnings.append(
+            "Asset registered, not assigned to a scene. Existing QC evidence and variant drafts may be stale."
+        )
+    return result
 
 
 def _fixture_png(file: Path) -> None:

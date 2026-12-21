@@ -1111,6 +1111,7 @@ def test_timeline_inspection_tool_exposes_structured_read_only_evidence(project,
         ("photo.sharpen", {"name": "photo", "file": "a.png", "out": "assets/source/a.png"}),
         ("graphics.title_card", {"name": "title", "text": "QA", "width": 100000}),
         ("graphics.title_card", {"name": "title", "text": "QA", "command": "file.import"}),
+        ("graphics.title_card", {"name": "title", "text": "QA", "register_asset": "false"}),
     ],
 )
 def test_specialty_contract_refuses_unbounded_or_arbitrary_commands(capability, params):
@@ -1273,6 +1274,49 @@ def test_specialty_bundle_commands_use_fixed_paths_and_preserve_sources(tmp_path
     )
     assert any(tool == "render_frame" and args["transparent"] is True for _, tool, args in calls)
     assert all(p.read_bytes() == old for p, old in before.items())
+    assert layout.read(str(root))[0]["assets"] == []  # registration is opt-in
+
+    from core.creative.pipeline import human_review, state
+
+    doc, sha, _ = layout.read(str(root))
+    assets.adopt_unknown(str(root), doc)
+    layout.write(str(root), doc, expect = sha)
+    approved_structure = state.fingerprint(doc)
+    old_production = human_review.production_digest(doc)
+    old_assets = list(doc["assets"])
+    for capability, params in requests.items():
+        app = specialty.CAPABILITY_APPS[capability]
+        checked = contract.check(
+            capability, {**params, "name": params["name"] + "-registered", "register_asset": True}
+        )
+        result = specialty.execute(app, "/fake/cli", str(root), checked)
+        assert result.ok and "asset_id" in result.details
+        latest, _, _ = layout.read(str(root))
+        entry = state.asset_by_id(latest, result.details["asset_id"])
+        assert entry["path"] == result.outputs[1]
+        assert entry["sha256"] == assets.sha256_of(str(root / result.outputs[1]))
+        assert entry["processing"]["editable_sha256"] == assets.sha256_of(
+            str(root / result.outputs[0])
+        )
+        assert entry["processing"]["app"] == app
+        assert entry["processing"]["capability"] == capability
+        assert entry["processing"]["version"] == install.PINNED[app]["version"]
+        assert entry["processing"]["editable"] == result.outputs[0]
+        if app != "effectcraft":
+            original = next(a for a in old_assets if a["kind"] == entry["kind"])
+            assert entry["processing"]["inputs"] == [
+                {k: original[k] for k in ("id", "path", "sha256")}
+            ]
+        else:
+            assert entry["processing"]["inputs"] == []
+        assert state.fingerprint(latest) == approved_structure
+        assert latest["assets"][: len(old_assets)] == old_assets
+        assert latest["scenes"] == doc["scenes"]
+        assert latest["phases"] == doc["phases"]
+        assert latest["timeline"] == doc["timeline"]
+        assert human_review.production_digest(latest) != old_production
+    assert all(p.read_bytes() == old for p, old in before.items())
+    assert len(latest["assets"]) == len(old_assets) + 3
     # No approved storyboard or main timeline is touched.
     assert not (root / "timeline/main.otio").exists()
     with pytest.raises(contract.CapabilityError):
@@ -1296,6 +1340,88 @@ def test_specialty_bundle_commands_use_fixed_paths_and_preserve_sources(tmp_path
                     "photo.sharpen", {"name": "linked", "file": "assets/generated/alias.png"}
                 ),
             )
+
+
+def test_specialty_registration_refuses_untracked_inputs_and_derived_voice(tmp_path, monkeypatch):
+    from core.creative.apps import specialty
+
+    root = tmp_path / "creative"
+    root.mkdir()
+    doc, sha, _ = layout.init(str(root), "Registration guard")
+    source = root / "assets/generated/voice.wav"
+    source.write_bytes(b"synthetic stand-in")
+    params = contract.check(
+        "audio.mix",
+        {
+            "name": "mix",
+            "seconds": 1,
+            "tracks": [{"file": "assets/generated/voice.wav"}],
+            "register_asset": True,
+        },
+    )
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("unvalidated inputs reached the media operation")
+
+    monkeypatch.setattr(specialty, "_session", unexpected)
+    with pytest.raises(contract.CapabilityError, match = "uniquely registered"):
+        specialty.execute("soundcraft", "/fake/cli", str(root), params)
+    doc["assets"].append(
+        {
+            "id": "voice",
+            "path": "assets/generated/voice.wav",
+            "kind": "audio",
+            "origin": "generated",
+            "sha256": assets.sha256_of(str(source)),
+            "generation": {"route": "local", "params": {"voice": "saved:QA"}},
+        }
+    )
+    layout.write(str(root), doc, expect = sha)
+    with pytest.raises(contract.CapabilityError, match = "consent-aware lineage"):
+        specialty.execute("soundcraft", "/fake/cli", str(root), params)
+    assert not (root / "assets/generated/soundcraft-mix").exists()
+
+
+def test_specialty_registration_refuses_changed_input(tmp_path):
+    from core.creative.apps import specialty
+
+    root = tmp_path / "creative"
+    root.mkdir()
+    doc, sha, _ = layout.init(str(root), "Registration guard")
+    source = root / "assets/source/photo.png"
+    specialty._fixture_png(source)
+    entry = {
+        "id": "photo",
+        "path": "assets/source/photo.png",
+        "kind": "image",
+        "origin": "source",
+        "sha256": assets.sha256_of(str(source)),
+    }
+    doc["assets"].append(entry)
+    layout.write(str(root), doc, expect = sha)
+    inputs = specialty._registered_inputs(str(root), "photocraft", [str(source)])
+    source.write_bytes(b"changed")
+    out = root / "assets/generated/photocraft-test"
+    out.mkdir()
+    (out / "image.pcraft").write_bytes(b"project")
+    specialty._fixture_png(out / "image.png")
+    result = contract.Result(
+        True,
+        "photo.sharpen",
+        "photocraft",
+        outputs = [
+            "assets/generated/photocraft-test/image.pcraft",
+            "assets/generated/photocraft-test/image.png",
+        ],
+    )
+    with pytest.raises(contract.CapabilityError, match = "input changed during operation"):
+        specialty._register_result(
+            str(root),
+            result,
+            {"name": "test", "file": entry["path"], "register_asset": True},
+            inputs,
+        )
+    assert layout.read(str(root))[0]["assets"] == [entry]
 
 
 def test_specialty_launch_uses_both_sandbox_and_narrow_mcp_roots(tmp_path, monkeypatch):

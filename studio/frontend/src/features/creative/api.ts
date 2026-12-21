@@ -24,6 +24,7 @@ export async function creative<T>(path: string, method = "GET", data?: unknown, 
 export interface Asset {
   id: string; path: string; origin: string; kind: string; bytes?: number; sha256?: string;
   generation?: { route?: string; model?: string; provider?: string; usd?: number };
+  processing?: { app: string; version: string; capability: string; editable: string; inputs: { id: string; path: string; sha256: string }[] };
 }
 export interface Scene {
   id: string; title?: string; description?: string; duration_seconds?: number; status?: string;

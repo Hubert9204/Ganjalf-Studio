@@ -59,12 +59,19 @@ function Media({ asset, path, tr, endpoint }: { asset: Asset; path: string; tr: 
   </div>;
 }
 
-function AssetCard({ asset, path, tr }: { asset: Asset; path: string; tr: Translate }) {
+export function AssetCard({ asset, path, tr }: { asset: Asset; path: string; tr: Translate }) {
+  const processing = asset.processing;
+  const hasProcessing = processing && [processing.app, processing.version, processing.capability, processing.editable].every(value => typeof value === "string");
   return <article className="min-w-0 space-y-2 rounded-lg border p-3">
     <div className="font-medium break-all text-sm">{asset.path.split("/").pop()}</div>
     <p className="text-xs text-muted-foreground break-all">{asset.path}</p>
     <p className="text-xs text-muted-foreground">{asset.origin} · {asset.kind}{asset.bytes !== undefined && " · " + (asset.bytes / 1024 / 1024).toFixed(2) + " MB"}</p>
     {asset.generation && <p className="text-xs break-all">{asset.generation.route} {asset.generation.model} {asset.generation.usd != null && "· $" + asset.generation.usd}</p>}
+    {hasProcessing && <div className="space-y-1 text-xs break-all">
+      <p>{tr("Processed with", "Elaborato con")} {processing.app} {processing.version} · {processing.capability}</p>
+      <p className="text-muted-foreground">{tr("Editable project", "Progetto modificabile")}: {processing.editable}</p>
+      <p className="text-muted-foreground">{tr("Asset ID", "ID risorsa")}: {asset.id}</p>
+    </div>}
     <Media key={asset.sha256 ?? asset.path} asset={asset} path={path} tr={tr} />
   </article>;
 }

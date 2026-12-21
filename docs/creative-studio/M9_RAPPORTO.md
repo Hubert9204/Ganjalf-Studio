@@ -1,4 +1,4 @@
-# M9 — estensione Creative Studio: incrementi A, B e C
+# M9 — estensione Creative Studio: incrementi A, B, C e D
 
 ## Stato e consegna al prossimo agente
 
@@ -204,16 +204,79 @@ verificare nuovamente entrambe le app; gli archivi sono già installati
 e non devono essere riscaricati. Non dichiarare pronto SoundCraft o
 PhotoCraft finché il probe non supera la vera operazione di media.
 
+### Collaudo reale C dopo la correzione del parser — 21 dicembre 2026
+
+Commit in esecuzione sul PC: dd406708. I tre probe in sandbox mostrano
+Pronto (SoundCraft 0.21.0, PhotoCraft 0.24.6, EffectCraft 0.27.0).
+Con Qwen UD-Q6_K_XL nella chat di QA-CREATIVE-M8:
+
+- SoundCraft: due toni sintetici, 440 e 660 Hz, PCM mono 16 kHz, di un
+  secondo, livelli -6 e -12 dB. Il vero tool `audio.mix` ha prodotto
+  `assets/generated/soundcraft-qa-m9c-mix/mix.scraft` e `mix.wav`.
+  Misure del tool: 1.0 s, 2 canali, -20.93 LUFS, -18.14 dB peak.
+  Verifica letta direttamente dal tool terminale: WAV 192690 byte,
+  stereo s16le 48 kHz, max abs 4061, 95936 campioni non nulli.
+  Il primo script di controllo assumeva erroneamente mono; il secondo
+  ha verificato il file con il numero di canali corretto.
+- PhotoCraft: `photo.sharpen`, intensità 30 sulla prima PNG sintetica
+  del progetto, ha scritto `assets/generated/photocraft-qa-m9c-sharpen/image.pcraft`
+  (2518247 byte) e `image.png` (854409 byte). PNG RGB 1024×576,
+  252999/589824 pixel diversi dall'originale (mean diff 0.7051, max 34),
+  verificati direttamente dalla console di sola lettura.
+- EffectCraft: già passato nel test precedente. Entrambi i nuovi
+  tool hanno restituito il successo con l'app richiesta, senza fallback.
+
+Tutte e tre le **capacità di base** sono collaudate su PC e accessibili da
+Qwen. Nessuna valutazione estetica fotografica né controllo d'ascolto
+del mix, nessun asset adottato automaticamente, nessun cambiamento
+al trailer reale. Nessuna conclusione sulla produzione parallela.
+
+### Incremento D — registrazione esplicita di risultati specializzati
+
+Il parametro opzionale booleano `register_asset: true` di
+`creative_app` permette di registrare il media esportato come nuovo
+asset con ID, tipo, hash, dimensione e provenienza `processing`:
+editor/versione, capacità, parametri, ID/percorso/hash di ogni input,
+percorso/hash del progetto modificabile ed evidenze misurate dal tool.
+Si aggiunge un unico asset dopo il render verificato e la chiusura
+dell'app; l'output modificabile rimane nello stesso bundle.
+Le operazioni senza il flag continuano a produrre copie non registrate.
+I registri concorrenti sono serializzati, con il controllo di versione
+del manifesto; input cambiati o non registrati sono rifiutati.
+Il flag non modifica scene, timeline, fasi, approvazioni o consegna;
+l'aggiunta al catalogo modifica conservativamente il digest usato dalle
+verifiche di produzione, quindi può invalidare QC e bozze precedenti.
+Per usarlo nello storyboard serve una scelta separata dell'asset ID.
+
+Il mix registrato accetta soltanto audio originali importati, non
+audio generati o derivati: la futura adozione di mix contenenti voce
+generata dovrà tenere la provenienza di ogni take e le autorizzazioni.
+Il mix indipendente non registrato rimane disponibile. Non va aggirata
+questa restrizione importando come originali take clonati per eludere
+l'autorizzazione. Il titolo PNG è disponibile come immagine, non è
+ancora una sovrapposizione animata alla timeline.
+
+Nella scheda Risorse si vedono l'editor, la versione, la capacità,
+il percorso del progetto modificabile e l'ID del nuovo asset. Test
+mirati: 28 passati, 3 skip (archivi opt-in); 9 test UI, ESLint,
+TypeScript, Ruff e formatter OK. Regressione Creative Studio più ampia:
+157 passati, 10 skip, 11 deselezionati per i test sandbox già falliti
+sul cloud (nessuna modifica alle protezioni o ai test CI). Le prove con registrazione dei tre bundle sono eseguite
+con MCP simulato, inclusi rifiuti di input non registrato, voce derivata,
+modifiche degli input e bandiera non booleana. Collaudo reale del flag
+da eseguire dopo l'aggiornamento; verificare anche la resa delle bozze.
+
 ### Prossimi passi M9 (per Claude o GPT)
 
-1. Installazione completata. Ripetere i probe SoundCraft/PhotoCraft
-   dopo la correzione del parser, poi collaudare i comandi con Qwen su
-   input sintetici mantenendo intatti gli originali. EffectCraft
-   già collaudato per il titolo statico; controllarne anche la resa.
-2. Integrare l'adozione esplicita dei nuovi asset e la provenienza nel
-   direttore, il mix di voce e musica autorizzate e almeno un effetto
-   animato reale. Migliorare il reframing verticale e confrontare
-   percettivamente titoli e audio dei motori.
+1. Installazione e prove base dei tre editor completate. Collaudare
+   il nuovo flag register_asset da Qwen e la scheda Risorse.
+   Provare la scelta del media registrato in una nuova scena sintetica,
+   senza alterare la consegna esistente. Per SoundCraft usare originali
+   di test importati, non take vocali generati.
+2. Integrare nel direttore la scelta degli asset lavorati, la provenienza
+   transitiva e il consenso per il mix di voce e musica autorizzate e
+   almeno un effetto animato reale. Migliorare il reframing verticale
+   e confrontare percettivamente titoli e audio dei motori.
 3. Espandere la gestione delle sequenze: edit indipendente, QC e
    certificato per ciascun draft, recupero dei draft in building dopo
    arresto. Le varianti si producono dalla chat e si osservano nella
