@@ -766,3 +766,128 @@ def test_the_generation_routes_are_the_owners_alone(http, monkeypatch):
         "project_usd": 0.0,
         "month_usd": 0.0,
     }
+
+
+# --- music ------------------------------------------------------------------------------------------
+
+
+def test_a_song_is_generated_alone_with_the_default_music_model(project, machine, monkeypatch):
+    """A request for just a song: no brief, storyboard or chosen model is needed."""
+    seen: list = []
+
+    async def local_music(params, model, ctx):
+        seen.append((params, model, gc.holding() is not None))
+        path = os.path.join(ctx.scratch, "out.wav")
+        Path(path).write_bytes(_wav(12.0))
+        return runners.Output(path, "wav", {"seconds": 12.0, "seed": 3}, {"seconds": 12.0})
+
+    monkeypatch.setitem(runners.LOCAL, "music", local_music)
+    result = service.generate(
+        PROJECT,
+        project,
+        "music",
+        {"prompt": " lo-fi piano ", "instrumental": True, "duration_seconds": 12},
+    )
+    assert result["status"] == "done", result
+    assert seen == [
+        (
+            {"prompt": "lo-fi piano", "instrumental": True, "duration_seconds": 12.0},
+            service.DEFAULT_MUSIC_MODEL,
+            True,
+        )
+    ]
+    asset = result["asset"]
+    assert asset["kind"] == "audio" and asset["path"].startswith("assets/generated/music/")
+    assert (Path(project) / asset["path"]).is_file()
+    assert creative_db.generations(kind = "music")[0]["model"] == service.DEFAULT_MUSIC_MODEL
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {},
+        {"prompt": "x", "duration_seconds": 2},
+        {"prompt": "x", "duration_seconds": True},
+        {"prompt": "x", "instrumental": "yes"},
+        {"prompt": "x", "lyrics": 4},
+        {"prompt": "x", "seed": -1},
+        {"prompt": "x", "text": "no"},
+    ],
+)
+def test_bad_music_requests_are_refused(params):
+    with pytest.raises(service.GenerationError):
+        service.clean_params("music", params)
+
+
+@pytest.mark.parametrize("stop", [False, True])
+def test_the_music_runner_runs_the_audio_page_and_loads_the_chat_back(tmp_path, monkeypatch, stop):
+    from fastapi import HTTPException
+
+    from core.inference import audio_gallery, chat_media_swap, gpu_arbiter, llama_keepwarm
+    from models.inference import AudioRunResponse
+    import routes.inference as inference
+
+    log: list = []
+    cancelled = threading.Event()
+    clip_file = tmp_path / "clip.wav"
+    clip_file.write_bytes(_wav(3.0))
+
+    class Chat:
+        def __init__(self, subject):
+            pass
+
+        async def snapshot(self):
+            return "qwen"
+
+        async def save_kv(self, snap, should_abort):
+            return None
+
+        async def is_resident(self, snap):
+            return False
+
+        async def reload(self, snap, kv):
+            log.append(("reload", snap))
+
+        async def discard_kv(self, kv):
+            pass
+
+    async def dispatch(body, request, subject):
+        log.append((body.workflow, body.mode, body.model, body.text, body.duration_s))
+        if stop:
+            for _ in range(100):
+                if cancelled.is_set():
+                    raise HTTPException(status_code = 499, detail = "Audio generation cancelled")
+                await asyncio.sleep(0.05)
+        return AudioRunResponse(
+            clips = [
+                {
+                    "id": "a1",
+                    "url": "/x",
+                    "sample_rate": 8000,
+                    "duration_s": 3.0,
+                    "workflow": "music",
+                    "seed": 9,
+                }
+            ],
+            model = "ace",
+            warnings = ["shortened"],
+        )
+
+    monkeypatch.setattr(chat_media_swap, "StudioChat", Chat)
+    monkeypatch.setattr(inference, "_dispatch_audio_run", dispatch)
+    monkeypatch.setattr(inference, "_cancel_by_cancel_id_or_stash", lambda key: cancelled.set())
+    monkeypatch.setattr(inference, "allow_model_switch_for_request", lambda scope: None)
+    monkeypatch.setattr(llama_keepwarm, "end_in_process_request", lambda scope, answered: None)
+    monkeypatch.setattr(gpu_arbiter, "evict_resident", lambda owner: True)
+    monkeypatch.setattr(audio_gallery, "audio_path", lambda clip_id: clip_file)
+    ctx = runners.Context(subject = "unsloth", scratch = str(tmp_path))
+    params = {"prompt": "drums", "duration_seconds": 30.0}
+    if stop:
+        ctx.cancel.set()
+        with pytest.raises(runners.RunnerError, match = "stopped"):
+            asyncio.run(runners.local_music(params, "ace", ctx))
+    else:
+        output = asyncio.run(runners.local_music(params, "ace", ctx))
+        assert output.meta == {"seconds": 3.0, "seed": 9} and ctx.notes == ["shortened"]
+        assert Path(output.path).read_bytes() == clip_file.read_bytes()
+    assert log == [("music", "song", "ace", "drums", 30.0), ("reload", "qwen")]

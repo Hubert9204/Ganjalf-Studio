@@ -21,12 +21,14 @@ so the queue orders them with renders, exports and other generations.
 from __future__ import annotations
 
 import asyncio
+import base64
 import io
 import logging
 import os
 import shutil
 import tempfile
 import threading
+import uuid
 import wave
 from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable, Optional
@@ -280,9 +282,12 @@ def _resolve_saved_voice(params: dict) -> dict:
     return {**params, "voice": matches[0]}
 
 
-async def local_voice(params: dict, model: str, ctx: Context) -> Output:
-    from fastapi import HTTPException
+async def _in_chat_slot(ctx: Context, run: Callable[[Any], Awaitable[Any]]) -> Any:
+    """Run an audio model in the chat slot, and load back the chat model that was there.
 
+    ``run(request)`` gets an in-process request allowed to switch models. The chat model is
+    snapshotted with its KV first and restored after, whatever happens.
+    """
     from core.inference.chat_media_swap import (
         StudioChat,
         SwapUnavailable,
@@ -290,9 +295,7 @@ async def local_voice(params: dict, model: str, ctx: Context) -> Output:
     )
     from core.inference.llama_keepwarm import end_in_process_request
     from routes.inference import allow_model_switch_for_request
-    from routes.inference import openai_audio_speech
 
-    body = _speech_body(await asyncio.to_thread(_resolve_saved_voice, params), model = model)
     chat = StudioChat(ctx.subject)
     try:
         snap = await chat.snapshot()
@@ -303,12 +306,9 @@ async def local_voice(params: dict, model: str, ctx: Context) -> Output:
     allow_model_switch_for_request(request.scope)
     answered = False
     try:
-        try:
-            response = await openai_audio_speech(body, request, ctx.subject)
-            answered = True
-        except HTTPException as exc:
-            raise RunnerError(_http_text(exc)) from None
-        return await asyncio.to_thread(_voice_output, ctx, response, params["text"])
+        result = await run(request)
+        answered = True
+        return result
     finally:
         end_in_process_request(request.scope, answered = answered)
         if snap is not None:
@@ -339,6 +339,103 @@ async def local_voice(params: dict, model: str, ctx: Context) -> Output:
                     )
 
 
+async def local_voice(params: dict, model: str, ctx: Context) -> Output:
+    from fastapi import HTTPException
+
+    from routes.inference import openai_audio_speech
+
+    body = _speech_body(await asyncio.to_thread(_resolve_saved_voice, params), model = model)
+
+    async def speak(request):
+        try:
+            return await openai_audio_speech(body, request, ctx.subject)
+        except HTTPException as exc:
+            raise RunnerError(_http_text(exc)) from None
+
+    response = await _in_chat_slot(ctx, speak)
+    return await asyncio.to_thread(_voice_output, ctx, response, params["text"])
+
+
+# --- music -----------------------------------------------------------------------------------------
+
+
+def _music_body(params: dict, model: str, cancel_id: str):
+    from models.inference import AudioRunRequest
+
+    fields: dict[str, Any] = {
+        "workflow": "music",
+        "mode": "song",
+        "model": model,
+        "text": params["prompt"],
+        "instrumental": bool(params.get("instrumental")),
+        "cancel_id": cancel_id,
+    }
+    if params.get("lyrics"):
+        fields["lyrics"] = params["lyrics"]
+    if params.get("duration_seconds"):
+        fields["duration_s"] = params["duration_seconds"]
+    if params.get("seed") is not None:
+        fields["seed"] = params["seed"]
+    try:
+        return AudioRunRequest(**fields)
+    except (TypeError, ValueError) as exc:
+        raise RunnerError(f"invalid music parameters: {exc}") from None
+
+
+def _music_output(ctx: Context, response) -> Output:
+    """The first clip of a music run: from Audio history, or inline when it could not be kept."""
+    from core.inference import audio_gallery
+
+    seed = None
+    if response.clips:
+        clip = response.clips[0]
+        source = audio_gallery.audio_path(clip.id)
+        if source is None:
+            raise RunnerError("the generated music is missing from the audio history")
+        data = source.read_bytes()
+        seed = clip.seed
+    elif response.audio is not None:
+        data = base64.b64decode(response.audio.data)
+        seed = response.audio.seed
+    else:
+        raise RunnerError("the music model returned no audio")
+    seconds = _wav_seconds(data)
+    if seconds is None:
+        raise RunnerError("the music model did not return a WAV file")
+    ctx.notes.extend(response.warnings)
+    return Output(
+        path = _write(ctx, data, "wav"),
+        ext = "wav",
+        meta = {"seconds": seconds, **({"seed": seed} if seed is not None else {})},
+        units = {"seconds": seconds},
+    )
+
+
+async def local_music(params: dict, model: str, ctx: Context) -> Output:
+    from fastapi import HTTPException
+
+    from routes.inference import _cancel_by_cancel_id_or_stash, _dispatch_audio_run
+
+    cancel_id = uuid.uuid4().hex
+    body = _music_body(params, model, cancel_id)
+
+    async def compose(request):
+        task = asyncio.ensure_future(_dispatch_audio_run(body, request, ctx.subject))
+        stopped = False
+        while not task.done():
+            await asyncio.wait({task}, timeout = 0.5)
+            if ctx.stopped() and not stopped and not task.done():
+                stopped = True
+                _cancel_by_cancel_id_or_stash(("audio", cancel_id))
+        try:
+            return task.result()
+        except HTTPException as exc:
+            raise RunnerError("stopped" if stopped else _http_text(exc)) from None
+
+    response = await _in_chat_slot(ctx, compose)
+    return await asyncio.to_thread(_music_output, ctx, response)
+
+
 async def remote_voice(params: dict, provider_id: str, model: str, ctx: Context) -> Output:
     from fastapi import HTTPException
 
@@ -362,5 +459,9 @@ async def remote_voice(params: dict, provider_id: str, model: str, ctx: Context)
 LocalRunner = Callable[[dict, str, Context], Awaitable[Output]]
 RemoteRunner = Callable[[dict, str, str, Context], Awaitable[Output]]
 
-LOCAL: dict[str, LocalRunner] = {"image": local_image, "voice": local_voice}
+LOCAL: dict[str, LocalRunner] = {
+    "image": local_image,
+    "voice": local_voice,
+    "music": local_music,
+}
 REMOTE: dict[str, RemoteRunner] = {"image": remote_image, "voice": remote_voice}

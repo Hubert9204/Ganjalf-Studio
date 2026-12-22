@@ -30,8 +30,14 @@ from . import settings as gen_settings
 
 logger = logging.getLogger(__name__)
 
-KINDS = ("image", "voice")
-ASSET = {"image": ("image", "images"), "voice": ("audio", "voice")}
+KINDS = ("image", "voice", "music")
+ASSET = {
+    "image": ("image", "images"),
+    "voice": ("audio", "voice"),
+    "music": ("audio", "music"),
+}
+# Used when the user has not chosen one: the small ACE-Step that audio.cpp serves.
+DEFAULT_MUSIC_MODEL = "audiocpp-ace-step-1.5-turbo"
 MAX_PROMPT = 4000
 MAX_TEXT = 5000
 RUN_SECONDS = 1800.0
@@ -77,6 +83,36 @@ def clean_params(kind: str, params: Any) -> dict:
             if not isinstance(negative, str) or len(negative) > MAX_PROMPT:
                 raise GenerationError("negative_prompt must be text")
             out["negative_prompt"] = negative.strip()
+    elif kind == "music":
+        allowed = {"prompt", "lyrics", "instrumental", "duration_seconds", "seed"}
+        prompt = params.get("prompt")
+        if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > MAX_PROMPT:
+            raise GenerationError(f"music needs a prompt of at most {MAX_PROMPT} characters")
+        out["prompt"] = prompt.strip()
+        lyrics = params.get("lyrics")
+        if lyrics is not None:
+            if not isinstance(lyrics, str) or len(lyrics) > MAX_TEXT:
+                raise GenerationError(f"lyrics must be text of at most {MAX_TEXT} characters")
+            out["lyrics"] = lyrics.strip()
+        instrumental = params.get("instrumental")
+        if instrumental is not None:
+            if not isinstance(instrumental, bool):
+                raise GenerationError("instrumental must be true or false")
+            out["instrumental"] = instrumental
+        duration = params.get("duration_seconds")
+        if duration is not None:
+            if (
+                isinstance(duration, bool)
+                or not isinstance(duration, (int, float))
+                or not 5 <= duration <= 600
+            ):
+                raise GenerationError("duration_seconds must be a number from 5 to 600")
+            out["duration_seconds"] = float(duration)
+        seed = params.get("seed")
+        if seed is not None:
+            if isinstance(seed, bool) or not isinstance(seed, int) or not 0 <= seed < 2**31 - 1:
+                raise GenerationError("seed must be a whole number from 0 to 2147483646")
+            out["seed"] = seed
     else:
         allowed = {"text", "language", "voice", "instructions"}
         text = params.get("text")
@@ -115,6 +151,9 @@ def _situation(
 
     conf = gen_settings.project_settings(project_id)
     kind_settings = conf["kinds"][kind]
+    if kind == "music" and not kind_settings.get("local_model"):
+        kind_settings = {**kind_settings, "local_model": DEFAULT_MUSIC_MODEL}
+        conf = {**conf, "kinds": {**conf["kinds"], kind: kind_settings}}
     units = rules.units_for(kind, params)
     decision = rules.decide(
         kind = kind,
@@ -587,7 +626,9 @@ TOOL = {
     "function": {
         "name": "creative_generate",
         "description": (
-            "Generate an image or a voice line for this Creative Studio project. It goes into "
+            "Generate an image, a voice line or a piece of music (a song or an instrumental) for this "
+            "Creative Studio project. When the user asks for only one of these, call this and give "
+            "them the file: no brief, storyboard or film is needed. It goes into "
             "assets/generated/ and is recorded in creative.json with the model, the parameters and the "
             "cost. Where it runs (this machine's GPU or a remote provider) follows the user's settings; "
             "a cost over the user's limits is never spent without the user: the result then says "
@@ -604,7 +645,8 @@ TOOL = {
                     "type": "object",
                     "description": (
                         "image: prompt (the full prompt), width, height (256-2048), seed, negative_prompt. "
-                        "voice: text, language (e.g. 'it'), voice (a saved voice id or, for local generation, 'saved:Exact voice name'), instructions."
+                        "voice: text, language (e.g. 'it'), voice (a saved voice id or, for local generation, 'saved:Exact voice name'), instructions. "
+                        "music: prompt (genre, mood, instruments, tempo), lyrics (optional, with [verse] / [chorus] lines), instrumental, duration_seconds (5-600), seed."
                     ),
                 },
                 "local": {"type": "boolean"},
