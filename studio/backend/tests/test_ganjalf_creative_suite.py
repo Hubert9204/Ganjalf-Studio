@@ -362,3 +362,55 @@ def test_motion_layout_and_photo_apps_make_files_and_keep_their_work(project):
     later = run("lightcraft", ("query_photos", {}))["steps"][0]["result"]
     assert "photo.jpg" in later and '"edited": true' in later, later
     assert photo.read_bytes() == original
+
+
+def test_a_command_named_as_a_tool_runs_and_the_other_way_round(project):
+    root = str(Path(project).resolve())
+    for app, runner, key in (
+        ("soundcraft", "execute", "command"),
+        ("photocraft", "command_run", "id"),
+        ("effectcraft", "execute_command", "command"),
+    ):
+        steps = [{"tool": "track.new", "arguments": {"name": "Voce"}}]
+        assert suite.check_steps(app, steps, root) == [
+            (runner, {key: "track.new", "params": {"name": "Voce"}})
+        ]
+    swapped = [
+        {"tool": "execute", "arguments": {"command": "new_document", "params": {"width": 9}}},
+        {"tool": "execute", "arguments": {"id": "frame.create"}},
+    ]
+    assert suite.check_steps("designcraft", swapped, root) == [
+        ("new_document", {"width": 9}),
+        ("execute", {"command": "frame.create", "params": {}}),
+    ]
+    with pytest.raises(CapabilityError):  # a path in it is still checked
+        suite.check_steps(
+            "photocraft", [{"tool": "file.save", "arguments": {"path": "../../x.png"}}], root
+        )
+
+
+def test_a_search_with_several_words_finds_the_commands_of_each():
+    listed = [
+        {"id": "mix.volume", "label": "Volume", "params": "{track, db}"},
+        {"id": "edit.fades_create", "label": "Create Fades", "params": "{}"},
+        {"id": "view.zoom", "label": "Zoom", "params": "volume of nothing"},
+    ]
+    found = suite._matches(listed, "gain volume fade")["commands"]
+    assert [c["id"] for c in found[:2]] == ["mix.volume", "edit.fades_create"]
+    assert suite._matches(listed, "")["families"] == {"mix": 1, "edit": 1, "view": 1}
+
+
+@needs_apps
+def test_a_failed_step_says_what_the_command_takes(project):
+    root = str(Path(project).resolve())
+    for app in suite.APPS:
+        name = install.PINNED[app]["assets"][("linux", "x86_64")][0]
+        install.install(app, archive = os.path.join(ARCHIVES, app, name))
+        runner, key = suite._runner(app)
+        steps = [{"tool": runner, "arguments": {key: "file.nothing_like_this", "params": {}}}]
+        answer = suite.tool({"app": app, "action": "run", "steps": steps}, root)
+        assert "similar ones: " in answer and "file." in answer.split("similar ones")[1], answer
+    wrong = {"command": "swatch.create", "params": {"name": "a", "value": "#fff"}}
+    steps = [{"tool": "new_document"}, {"tool": "execute", "arguments": wrong}]
+    answer = suite.tool({"app": "designcraft", "action": "run", "steps": steps}, root)
+    assert "swatch.create takes: " in answer and "color" in answer, answer

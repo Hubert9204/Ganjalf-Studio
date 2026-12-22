@@ -96,9 +96,9 @@ def test_what_the_tool_refuses(project, tmp_path, apps_home, monkeypatch):
     plain = tmp_path / "plain"
     plain.mkdir()
     assert "not a Creative Studio" in service.tool({"action": "guide"}, str(plain))
-    out = Path(root, "assets", "generated", "cad")
-    out.mkdir(parents = True)
-    (out / "bad").symlink_to(tmp_path)
+    out = Path(root, "assets", "generated")
+    out.mkdir(parents = True, exist_ok = True)
+    (out / "cad-bad").symlink_to(tmp_path)
     assert "Error" in service.tool({"action": "build", "name": "bad", "code": "1"}, root)
 
 
@@ -148,7 +148,7 @@ def test_what_the_guide_teaches_works(cad, line):
     for part in made["parts"]:
         assert part["volume_cm3"] > 0
         for name in part["files"]:
-            assert Path(cad.root, service.OUTPUT, "guide", name).stat().st_size > 100
+            assert Path(cad.root, service.OUTPUT + "guide", name).stat().st_size > 100
 
 
 @needs_cad
@@ -156,6 +156,14 @@ def test_a_model_is_changed_through_its_script_and_mistakes_are_explained(cad):
     first = cad("box", "side = 20\nparts = {'cube': Box(side, side, side)}", formats = ["stl"])
     assert first["parts"][0]["size_mm"] == [20, 20, 20] and "view_image" in first["next"]
     script = Path(cad.root, first["script"])
+    from core.inference.tools import _MAX_SANDBOX_PATH_SEGMENTS
+
+    for name in [
+        *first["files"],
+        first["preview"],
+        first["script"],
+    ]:  # else the chat cannot open it
+        assert len(name.split("/")) <= _MAX_SANDBOX_PATH_SEGMENTS
     script.write_text(script.read_text().replace("side = 20", "side = 30"))
     assert cad("box", formats = ["stl"])["parts"][0]["size_mm"] == [30, 30, 30]
     wrong = cad("box", "a = Box(10, 10, 10)\nb = fillet(a.edges(), 9)\n")
@@ -183,7 +191,7 @@ def test_drawings_flat_shapes_and_existing_files(cad):
     plate = "parts={'plate': Box(60,40,5) - [Pos(x,0,0)*Cylinder(3,5) for x in (-20,20)]}"
     drawn = cad("plate", plate, formats = ["svg", "dxf", "3mf", "glb", "stl", "step"])
     assert len(drawn["files"]) == 6 and not drawn["problems"], drawn
-    out = Path(cad.root, service.OUTPUT, "plate")
+    out = Path(cad.root, service.OUTPUT + "plate")
     assert (out / "plate-drawing.svg").read_text().count("<path") > 10
     flat = cad("gasket", "parts={'gasket': Circle(30) - Circle(20)}")
     assert {Path(f).suffix for f in flat["files"]} == {".svg", ".dxf"}

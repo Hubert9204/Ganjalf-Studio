@@ -9,6 +9,7 @@ arguments are checked before the app sees them.
 
 from __future__ import annotations
 
+import difflib
 import json
 import os
 import re
@@ -288,7 +289,7 @@ TOOL = {
                 "action": {"type": "string", "enum": ["tools", "commands", "run"]},
                 "query": {
                     "type": "string",
-                    "description": "commands: words that the command must mention, e.g. 'blur'",
+                    "description": "commands: words in English, e.g. 'gaussian blur'; none: the families of commands",
                 },
                 "project": {
                     "type": "string",
@@ -374,6 +375,10 @@ def _checked(
     return _project_path(workdir, value, app = app, write = write)
 
 
+def _usable(app: str) -> tuple[str, ...]:
+    return (*APPS[app]["tools"], *(own["name"] for own in APPS[app].get("own", ())))
+
+
 def check_steps(app: str, steps: Any, workdir: str) -> list[tuple[str, dict]]:
     if not isinstance(steps, list) or not 1 <= len(steps) <= MAX_STEPS:
         raise CapabilityError(f"steps must be a list of 1 to {MAX_STEPS} calls")
@@ -382,8 +387,8 @@ def check_steps(app: str, steps: Any, workdir: str) -> list[tuple[str, dict]]:
     for step in steps:
         if not isinstance(step, dict) or set(step) - {"tool", "arguments"}:
             raise CapabilityError("each step is {tool, arguments}")
-        name, arguments = step.get("tool"), step.get("arguments") or {}
-        usable = (*spec["tools"], *(own["name"] for own in spec.get("own", ())))
+        name, arguments = _as_meant(app, step.get("tool"), step.get("arguments") or {})
+        usable = _usable(app)
         if name not in usable:
             raise CapabilityError(
                 f"{app} has no tool {name!r} here; use one of: {', '.join(usable)}"
@@ -463,29 +468,97 @@ def _describe(tool: dict) -> dict:
     }
 
 
-def _matches(listed: Any, query: str) -> Any:
+def _commands(listed: Any) -> list[dict]:
     items = listed.get("commands") if isinstance(listed, dict) else listed
-    if not isinstance(items, list):
+    return [item for item in items if isinstance(item, dict)] if isinstance(items, list) else []
+
+
+def _matches(listed: Any, query: str) -> Any:
+    """The commands that fit the words best; without words, the families of commands there are."""
+    items = _commands(listed)
+    if not items:
         return str(listed)[:4000]
     words = query.lower().split()
-    found = []
+    if not words:
+        families: dict[str, int] = {}
+        for item in items:
+            family = str(item.get("id")).split(".")[0]
+            families[family] = families.get(family, 0) + 1
+        return {"families": families, "next": "search with one of these, or with words, as query"}
+    scored = []
     for item in items:
-        if not all(word in json.dumps(item).lower() for word in words):
-            continue
-        if isinstance(item, dict):
-            item = {
-                k: (v[:240] if isinstance(v, str) else v)
+        name = f"{item.get('id')} {item.get('label')}".lower()
+        rest = str(item.get("params") or "").lower()
+        # One word in the name outweighs all of them in the description.
+        score = sum((10 if word in name else 1 if word in rest else 0) for word in words)
+        if score:
+            scored.append((-score, len(name), item))
+    scored.sort(key = lambda entry: entry[:2])
+    found = []
+    for index, (_, _, item) in enumerate(scored[:25]):
+        room = 900 if index < 6 else 160
+        found.append(
+            {
+                k: (v[:room] if isinstance(v, str) else v)
                 for k, v in item.items()
                 if k in ("id", "label", "params")
             }
-        found.append(item)
+        )
+    return {"matching": len(scored), "commands": found}
 
-    def aside(item: Any) -> bool:
-        name = f"{item.get('id')} {item.get('label')}" if isinstance(item, dict) else str(item)
-        return not all(word in name.lower() for word in words)
 
-    found.sort(key = aside)
-    return {"matching": len(found), "commands": found[:25]}
+def _runner(app: str) -> tuple[str, str]:
+    """The app's tool that runs a command by id, and what it calls the id."""
+    tools = APPS[app]["tools"]
+    for name, key in (
+        ("execute_command", "command"),
+        ("command_run", "id"),
+        ("execute", "command"),
+    ):
+        if name in tools:
+            return name, key
+    raise CapabilityError(f"{app} runs no commands")
+
+
+def _as_meant(app: str, name: Any, arguments: Any) -> tuple[Any, Any]:
+    """A command named as a tool, or a tool named as a command, is what the step says it is."""
+    runner, key = _runner(app)
+    usable = _usable(app)
+    if isinstance(name, str) and name not in usable and "." in name and isinstance(arguments, dict):
+        inner = arguments.get("params")
+        return runner, {key: name, "params": inner if isinstance(inner, dict) else arguments}
+    if name == runner and isinstance(arguments, dict):
+        given = arguments.get(key) or arguments.get("command") or arguments.get("id")
+        params = arguments.get("params") or {}
+        if given in usable and given != runner and isinstance(params, dict):
+            return given, params
+        if isinstance(given, str) and key not in arguments:
+            return runner, {key: given, "params": params}
+    return name, arguments
+
+
+def _help(app: str, session: mcp.Session, name: str, arguments: dict) -> str:
+    """What the failed step should have looked like, from the app's own descriptions."""
+    try:
+        runner, key = _runner(app)
+        if name != runner:
+            for tool in _offered(app, session):
+                if tool.get("name") == name:
+                    return f"{name} takes: {json.dumps(_describe(tool)['arguments'])[:900]}"
+            return ""
+        items = _commands(session.call(APPS[app]["list"], {}, timeout = 60)[0])
+        given = str(arguments.get(key) or "")
+        for item in items:
+            if item.get("id") == given:
+                return f"{given} takes: {str(item.get('params'))[:1500]}"
+        ids = [str(item.get("id")) for item in items]
+        near = difflib.get_close_matches(given, ids, 5, 0.5)
+        words = " ".join(re.split(r"[^a-z]+", re.sub(r"([A-Z])", r" \1", given).lower())).strip()
+        found = _matches(items, words) if words else {}
+        near += [c["id"] for c in found.get("commands", [])[:8] if c["id"] not in near]
+        return f"there is no command {given}; similar ones: {', '.join(near)}" if near else ""
+    except Exception:  # noqa: BLE001 - the app's own message is still there
+        return ""
 
 
 def _files(directory: Path) -> dict[Path, int]:
@@ -622,6 +695,9 @@ def _run_steps(
             reply, images = call(name, arguments)
         except mcp.McpError as exc:
             failed = {"step": index, "tool": name, "error": str(exc)[:600]}
+            hint = _help(app, session, name, arguments)
+            if hint:
+                failed["help"] = hint
             break
         if index == 0:
             continue
@@ -683,8 +759,6 @@ def run(
     workdir = str(Path(workdir).resolve())
     if not protect.is_creative(workdir):
         raise CapabilityError("this is not a Creative Studio project")
-    if action == "commands" and not (isinstance(query, str) and query.strip()):
-        raise CapabilityError("commands needs a query, e.g. 'blur' or 'export'")
     checked = check_steps(app, steps, workdir) if action == "run" else []
     cli = _cli(app)
     directory = _output_dir(workdir)

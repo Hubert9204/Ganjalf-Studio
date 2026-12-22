@@ -21,6 +21,8 @@ MARK = "@@GANJALF-CAD@@"
 COMMON_BED = 220.0
 VIEWS = {
     "3D view": (1.0, -1.3, 0.9),
+    "From behind and below": (-1.0, 1.3, -0.7),
+    "From behind": (-1.0, 1.3, 0.9),
     "Front": (0.0, -1.0, 0.0),
     "Right": (1.0, 0.0, 0.0),
     "Top": (0.0, 0.0, 1.0),
@@ -564,13 +566,13 @@ def build(job: dict) -> dict:
         if corners is not None and len(corners) and len(tiles) < 12:
             colours = np.tile(np.array(PALETTE[index % len(PALETTE)], float), (len(corners), 1))
             size = " x ".join(f"{v:g}" for v in facts["size_mm"])
-            chosen = VIEWS if len(parts) == 1 and not placed else {"3D view": VIEWS["3D view"]}
+            chosen = VIEWS if len(parts) == 1 else {"3D view": VIEWS["3D view"]}
             if found is None:
                 chosen = {"Top": VIEWS["Top"]}
             for label, view in chosen.items():
                 text = f"{name}: {size} mm" if len(chosen) == 1 else f"{label} - {size} mm"
                 tiles.append((text, picture(corners, normal, colours, view)))
-    if placed:
+    if len(placed) > 1:
         problems += crossings(placed)
         groups = [mesh(shape, 0.1) for shape in placed.values()]
         corners = np.concatenate([points[faces] for points, faces in groups])
@@ -591,7 +593,7 @@ def build(job: dict) -> dict:
     preview = None
     if tiles:
         preview = os.path.join(out, "preview.png")
-        sheet(tiles, preview, columns = 2 if len(tiles) < 7 else 3)
+        sheet(tiles, preview, columns = 2 if len(tiles) < 5 else 3)
     return {
         "ok": True,
         "parts": listed,

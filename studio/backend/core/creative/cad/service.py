@@ -22,7 +22,8 @@ from ..apps import launch, locks, paths
 from ..apps.contract import CapabilityError
 from . import install
 
-OUTPUT = "assets/generated/cad"
+# One folder deep: files further down are not shown or opened by the chat and the library.
+OUTPUT = "assets/generated/cad-"
 FORMATS = ("stl", "step", "3mf", "glb", "svg", "dxf")
 RUNNER = Path(__file__).with_name("runner.py")
 _MARK = "@@GANJALF-CAD@@"
@@ -78,7 +79,7 @@ TOOL = {
             "thin walls, overhangs, colliding parts), exported and drawn from several sides. Action "
             "'guide' first: how to write the script. 'reference' with a query: the exact call of any "
             "function, and standard screws, nuts, bearings, gears and their sizes. 'build' with name "
-            f"and code: files go to {OUTPUT}/<name>/, the script beside them as <name>.py. To change "
+            f"and code: files go to {OUTPUT}<name>/, the script beside them as <name>.py. To change "
             "a model later, edit that script and call build with only its name. Then look at the "
             "preview with view_image and compare it with the request."
         ),
@@ -197,9 +198,9 @@ def run(action: str, workdir: str, arguments: dict) -> dict:
     code = arguments.get("code")
     if code is not None and (not isinstance(code, str) or len(code) > _MAX_CODE):
         raise CapabilityError("code must be the script's text")
-    directory = Path(paths.resolve(workdir, f"{OUTPUT}/{name}", write = True, app = install.APP))
-    if directory != Path(workdir, *OUTPUT.split("/"), name):
-        raise CapabilityError(f"{OUTPUT}/{name} is linked")
+    directory = Path(paths.resolve(workdir, f"{OUTPUT}{name}", write = True, app = install.APP))
+    if directory != Path(workdir, *f"{OUTPUT}{name}".split("/")):
+        raise CapabilityError(f"{OUTPUT}{name} is linked")
     script = directory / f"{name}.py"
     if script.is_symlink():
         raise CapabilityError(f"{script.name} is linked")
@@ -209,7 +210,7 @@ def run(action: str, workdir: str, arguments: dict) -> dict:
             script.write_text(code, encoding = "utf-8")
         elif not script.is_file():
             raise CapabilityError(
-                f"there is no saved script {OUTPUT}/{name}/{name}.py: give the code"
+                f"there is no saved script {OUTPUT}{name}/{name}.py: give the code"
             )
         job = {
             "action": "build",
