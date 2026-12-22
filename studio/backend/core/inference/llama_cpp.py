@@ -40092,12 +40092,15 @@ class LlamaCppBackend:
                 )
                 if self._died_of_gpu_oom(proc):
                     self._note_gpu_oom_strike(intent)
+                self._recovering = True
                 try:
                     with _automatic_recovery_load():
                         started = bool(self.load_model(intent))
                 except Exception as exc:
                     logger.error(f"Failed to respawn llama-server: {exc}")
                     return False
+                finally:
+                    self._recovering = False
                 if started and self._unload_epoch != epoch:
                     # load_model cleared _cancel_event, so the epoch is the only unload evidence.
                     logger.info("Respawn undone: the model was unloaded during the reload.")
@@ -40266,6 +40269,11 @@ class LlamaCppBackend:
     def _note_respawn(self, intent) -> None:
         times = [*self._recent_respawns(intent), time.monotonic()]
         self._respawns = (self._metal_oom_key(intent), times)
+
+    @property
+    def recovering(self) -> bool:
+        """Whether a crashed llama-server is being restarted right now."""
+        return getattr(self, "_recovering", False)
 
     def recovery_blocked_reason(self) -> Optional[str]:
         """Why a dead llama-server was left down; None unless a restart has been refused.

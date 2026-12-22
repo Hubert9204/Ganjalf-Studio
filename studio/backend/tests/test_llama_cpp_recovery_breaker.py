@@ -87,3 +87,19 @@ def test_messages_are_unchanged_without_a_crash_loop(monkeypatch):
     monkeypatch.setattr(inference, "get_llama_cpp_backend", lambda: MagicMock())
     assert inference._friendly_error(httpx.ConnectError("x")) == inference._LOST_CONNECTION_MSG
     assert inference._no_model_loaded_detail("No model loaded.").startswith("No model loaded.")
+
+
+def test_no_model_loaded_says_it_is_restarting(monkeypatch):
+    backend, _ = _crashed_backend([READY, *OTHER_CRASH], INTENT)
+    monkeypatch.setattr(inference, "get_llama_cpp_backend", lambda: backend)
+    seen = []
+
+    def slow_load(intent):
+        # What a request arriving during the restart is told.
+        seen.append(inference._no_model_loaded_detail("No model loaded."))
+        return True
+
+    backend.load_model = slow_load
+    assert backend._respawn_if_dead()
+    assert "restarting" in seen[0]
+    assert not backend.recovering

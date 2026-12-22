@@ -341,6 +341,8 @@ def _no_model_loaded_detail(base: str) -> str:
     # Ganjalf: "no model loaded" would hide that it was left down after crashing.
     if blocked := _recovery_blocked_reason():
         return blocked
+    if getattr(get_llama_cpp_backend(), "recovering", False) is True:
+        return "The model server crashed and is restarting. Try again in a few seconds."
     if get_openai_auto_switch_enabled():
         return base
     return base + (

@@ -8033,7 +8033,9 @@ async def produce_openai_chat_completions(
                             param = "messages",
                         ),
                     )
-                raise HTTPException(status_code = 500, detail = safe_error_detail(e))
+                raise HTTPException(
+                    status_code = 500, detail = _recovery_blocked_reason() or safe_error_detail(e)
+                )
             finally:
                 if admission_lease is not None:
                     admission_lease.release()
@@ -8703,7 +8705,9 @@ async def produce_openai_chat_completions(
                             param = "messages",
                         ),
                     )
-                raise HTTPException(status_code = 500, detail = safe_error_detail(e))
+                raise HTTPException(
+                    status_code = 500, detail = _recovery_blocked_reason() or safe_error_detail(e)
+                )
             finally:
                 if admission_lease is not None:
                     admission_lease.release()
