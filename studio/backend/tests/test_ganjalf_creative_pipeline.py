@@ -1827,7 +1827,8 @@ def test_silence_is_a_defect_only_when_the_storyboard_has_sound(project, track, 
 @needs_ffmpeg
 def test_an_hdr_video_is_cut_from_a_normal_range_copy(project):
     """Found on the user's PC: iPhone footage (HLG) was laid out as it was, so the film came out pale
-    with burnt skies. HLG puts reference white at 75% of the signal, which must end up near white."""
+    with burnt skies. HLG puts reference white at 75% of the signal: the filmic curve keeps it a light
+    grey, with room above it for skies and highlights."""
     from core.creative.apps.ffmpeg import Ffmpeg
     from core.creative.pipeline import assemble
 
@@ -1866,7 +1867,7 @@ def test_an_hdr_video_is_cut_from_a_normal_range_copy(project):
         capture_output = True,
         check = True,
     ).stdout
-    assert 215 <= pixel[0] <= 250, pixel[0]
+    assert 175 <= pixel[0] <= 205, pixel[0]
     stamp = made.stat().st_mtime_ns
     assert assemble.media_project(str(project), doc, run = run)["clips"][0]["file"] == used
     assert made.stat().st_mtime_ns == stamp  # made once

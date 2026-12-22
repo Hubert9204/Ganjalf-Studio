@@ -10,6 +10,7 @@ the pictures, the words and the voice; this only lays them out.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -27,11 +28,12 @@ FPS = 30
 SDR_DIR = "renders/sdr"
 # HLG (iPhone, Dolby Vision 8.4) and PQ. Laid out as they are, they come out pale and burnt.
 HDR_TRANSFERS = ("arib-std-b67", "smpte2084")
-# 203 nits is reference white (BT.2408): below the knee the picture is unchanged, highlights roll off.
+# Picked by eye on real iPhone footage (forest, sky, lake): a filmic curve keeps the highlights that
+# a knee-only curve (mobius) bleached. 203 nits is reference white (BT.2408) and comes out light grey.
 _TONEMAP = (
     "scale=w='if(gt(iw,ih),min(1920,iw),-2)':h='if(gt(iw,ih),-2,min(1920,ih))',"
     "zscale=t=linear:npl=203,format=gbrpf32le,zscale=p=bt709,"
-    "tonemap=tonemap=mobius:param=0.6:desat=0:peak=4.93,"
+    "tonemap=tonemap=hable:desat=0:peak=2.5,"
     "zscale=t=bt709:m=bt709:r=tv,format=yuv420p"
 )
 _SIZE = re.compile(r"^\s*(\d{3,4})\s*[x×]\s*(\d{3,4})\s*$")
@@ -111,7 +113,9 @@ def sdr_source(workdir: str, asset: dict, run: Callable[[str, int], str]) -> str
     )
     if said.strip().rstrip(",") not in HDR_TRANSFERS:
         return path
-    out = f"{SDR_DIR}/{str(asset['sha256'])[:24]}.mp4"
+    # The recipe is part of the name: a copy made with an earlier one is not reused.
+    recipe = hashlib.sha256(_TONEMAP.encode()).hexdigest()[:8]
+    out = f"{SDR_DIR}/{str(asset['sha256'])[:24]}-{recipe}.mp4"
     final = os.path.join(workdir, *out.split("/"))
     if os.path.isfile(final):
         return out
