@@ -257,3 +257,30 @@ def test_work_is_kept_and_continued_in_a_later_call(project):
         root,
     )
     assert broken.startswith("Error") and "Nothing was saved" in broken
+
+
+def test_a_hand_edit_of_an_export_points_to_its_project(project):
+    root = str(Path(project).resolve())
+    out = suite._output_dir(root)
+    (out / "logo.svg").write_text("<svg/>")
+    assert suite.export_note(root, f"{suite.OUTPUT}/logo.svg") == ""
+    (out / "logo.vectorcraft").write_text("x")
+    assert "logo.vectorcraft" in suite.export_note(root, f"{suite.OUTPUT}/logo.svg")
+    assert suite.export_note(root, "creative.json") == ""
+
+
+@needs_apps
+def test_the_page_is_fitted_around_the_drawing(project):
+    name = install.PINNED["vectorcraft"]["assets"][("linux", "x86_64")][0]
+    install.install("vectorcraft", archive = os.path.join(ARCHIVES, "vectorcraft", name))
+    root = str(Path(project).resolve())
+    shape = {"shape": "ellipse", "x": 100, "y": 50, "width": 80, "height": 40, "stroke": "none"}
+    steps = [
+        {"tool": "draw_shape", "arguments": shape},
+        {"tool": "fit_page", "arguments": {"margin": 10}},
+        {"tool": "export", "arguments": {"path": "dot.svg"}},
+    ]
+    answer = suite.tool({"app": "vectorcraft", "action": "run", "steps": steps}, root)
+    assert json.loads(answer)["project"].endswith("dot.vectorcraft")
+    svg = Path(root, *suite.OUTPUT.split("/"), "dot.svg").read_text()
+    assert 'width="100"' in svg and 'height="60"' in svg, svg[:400]

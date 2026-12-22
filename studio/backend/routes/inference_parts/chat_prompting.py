@@ -356,7 +356,9 @@ _TOOL_CREATIVE_SUITE_TIP = (
     "code. Drawings, logos, icons and illustrations: vectorcraft. Photos, posters, social posts "
     "and other raster images: photocraft. Editing or mixing existing audio: soundcraft. New "
     "pictures from a description, voice, music or video: creative_generate. Write SVG or image "
-    "files by code only if the user asks for code or the app cannot do it, and say so. Name as "
+    "files by code only if the user asks for code or the app cannot do it, and say so. To change "
+    "something made earlier, continue its editable project with creative_suite, never edit the "
+    "exported file by hand. Name as "
     "made only the files a tool reported."
 )
 

@@ -46,11 +46,19 @@ _PICTURES = ("photocraft", "vectorcraft")  # their work is looked at before it i
 # These run any command, so a path in their arguments can be either way.
 _GENERIC = frozenset({"command_run", "command_batch", "execute", "batch"})
 
+# Ganjalf's own step: the app needs three calls and arithmetic for it, which small models get wrong.
+_FIT_PAGE = {
+    "name": "fit_page",
+    "description": "Resize the page (artboard) to the drawing, with a margin on every side.",
+    "inputSchema": {"properties": {"margin": {"type": "number"}}},
+}
+
 APPS: dict[str, dict] = {
     "soundcraft": {
         "about": "audio editing and mixing: tracks, clips, effects, volume, export",
         "list": "list_commands",
         "project": (".scraft", "open_session", "save_session", {"replace": True}),
+        "tips": "Find effect and volume commands with action 'commands' and run them with execute.",
         "writes": frozenset({"save_session", "bounce_mix"}),
         "tools": (
             "list_commands",
@@ -69,6 +77,10 @@ APPS: dict[str, dict] = {
         "about": "photo and raster image editing: layers, filters, adjustments, text, export",
         "list": "command_list",
         "project": (".pcraft", "doc_open", "doc_save", {}),
+        "tips": (
+            "Size a placed logo or picture for the canvas (a main element usually fills a third to "
+            "two thirds of it) and pick colours that stand out from the background."
+        ),
         "writes": frozenset({"doc_save", "doc_export", "doc_export_layers"}),
         "tools": (
             "command_list",
@@ -110,6 +122,13 @@ APPS: dict[str, dict] = {
             "save_file",
             "export",
             "render_preview",
+        ),
+        "own": (_FIT_PAGE,),
+        "tips": (
+            "A new document is a 612x792 page. Before exporting a logo, icon or illustration use "
+            "fit_page, so the page ends around the drawing. Shapes get a black outline unless "
+            "stroke is 'none'. To centre text on a shape: point text with justify center and x at "
+            "the shape's centre."
         ),
         "headless": True,
     },
@@ -230,9 +249,10 @@ def check_steps(app: str, steps: Any, workdir: str) -> list[tuple[str, dict]]:
         if not isinstance(step, dict) or set(step) - {"tool", "arguments"}:
             raise CapabilityError("each step is {tool, arguments}")
         name, arguments = step.get("tool"), step.get("arguments") or {}
-        if name not in spec["tools"]:
+        usable = (*spec["tools"], *(own["name"] for own in spec.get("own", ())))
+        if name not in usable:
             raise CapabilityError(
-                f"{app} has no tool {name!r} here; use one of: {', '.join(spec['tools'])}"
+                f"{app} has no tool {name!r} here; use one of: {', '.join(usable)}"
             )
         if not isinstance(arguments, dict):
             raise CapabilityError(f"the arguments of {name} must be an object")
@@ -356,6 +376,44 @@ def _preview(directory: Path, workdir: str, images: list[bytes]) -> str:
     return saved
 
 
+def _fit_page(session: mcp.Session, arguments: dict) -> dict:
+    """VectorCraft's page around the art on it, plus a margin (default 6% of the longer side)."""
+    session.call("command_run", {"id": "artboard.fitToArt", "params": {"index": 0}}, timeout = 60)
+    found, _ = session.call("inspect_document", {}, timeout = 60)
+    page = found["artboards"][0]
+    margin = arguments.get("margin")
+    if isinstance(margin, bool) or not isinstance(margin, (int, float)) or not 0 <= margin <= 5000:
+        margin = round(0.06 * max(page["width"], page["height"]), 1)
+    sized = {
+        "x": page["x"] - margin,
+        "y": page["y"] - margin,
+        "width": page["width"] + 2 * margin,
+        "height": page["height"] + 2 * margin,
+    }
+    params = {"index": 0, **sized}
+    session.call("command_run", {"id": "artboard.setProps", "params": params}, timeout = 60)
+    return sized
+
+
+def export_note(workdir: str, path: Any) -> str:
+    """What to say after a hand edit of an exported file whose editable project is beside it."""
+    if not isinstance(path, str) or not path:
+        return ""
+    full = Path(os.path.realpath(os.path.join(workdir, path)))
+    if full.parent != Path(os.path.realpath(workdir), *OUTPUT.split("/")):
+        return ""
+    for app, spec in APPS.items():
+        kept = full.with_suffix(spec["project"][0])
+        if kept != full and kept.is_file():
+            return (
+                f"Note: {full.name} is an export of {OUTPUT}/{kept.name}, which does not have this "
+                "change, so the next export will lose it. Unless the user asked for a code edit, "
+                f"make the change with creative_suite (app {app}, action run, project "
+                f"{OUTPUT}/{kept.name}) and export again."
+            )
+    return ""
+
+
 def _run_steps(
     app: str,
     session: mcp.Session,
@@ -370,6 +428,8 @@ def _run_steps(
     deadline = time.monotonic() + _RUN_SECONDS
 
     def call(name: str, arguments: dict) -> tuple[Any, list[bytes]]:
+        if name == _FIT_PAGE["name"]:
+            return _fit_page(session, arguments), []
         left = max(1.0, min(180.0, deadline - time.monotonic()))
         return session.call(name, arguments, timeout = left)
 
@@ -415,7 +475,8 @@ def _run_steps(
                 out["check"] = (
                     f"Before answering, open {preview} with view_image: is every text readable "
                     "against its background, and are the main elements large enough and well "
-                    "placed? If not, fix it with another run on this project."
+                    "placed, without a mostly empty page? If not, fix it with another run on this "
+                    "project, not by editing the exported file."
                 )
     elif resumed:
         out["project"] = project
@@ -451,7 +512,12 @@ def run(
         session = _session(app, cli, workdir, directory)
         try:
             if action == "tools":
-                return {"app": app, "tools": [_describe(t) for t in _offered(app, session)]}
+                offered = [*_offered(app, session), *APPS[app].get("own", ())]
+                return {
+                    "app": app,
+                    "tips": APPS[app]["tips"],
+                    "tools": [_describe(t) for t in offered],
+                }
             if action == "commands":
                 listed, _ = session.call(APPS[app]["list"], {}, timeout = 120)
                 return {"app": app, "result": _matches(listed, query)}

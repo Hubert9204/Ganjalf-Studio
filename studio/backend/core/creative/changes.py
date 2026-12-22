@@ -179,4 +179,9 @@ def around_tool(name: str, arguments: dict, workdir: Optional[str], run: Callabl
     finally:
         _inside.reset(token)
         record(project_id, workdir)
+    if name == "edit_file" and isinstance(arguments, dict) and not str(result).startswith("Error"):
+        from .apps import suite
+        exported = suite.export_note(workdir, arguments.get("path"))
+        if exported:
+            result = f"{result}\n\n{exported}"
     return f"{note}\n\n{result}" if note else result
