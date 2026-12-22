@@ -39,10 +39,9 @@ L'utente vuole ogni comunicazione **in italiano**.
    ricarica.
 2. **Tre specialisti veri in parallelo**: servono almeno 3 slot del modello.
    Controlla la VRAM (RTX 4060 8 GB) prima di alzarli.
-3. **Trailer di 90 s**: materiali e approvazione dell'utente, spesa 0 €, tutto
-   locale. Tieni d'occhio la revisione visiva (`agents.py`: `visual_qc` = 12
-   passaggi, 180 s); se risulta incompleta, scala il limite col numero di fogli
-   in `qc/frames/review-*.jpg`, con un test.
+3. **Trailer di 90 s: fatto** (vedi sotto). La revisione visiva resta fragile
+   (`agents.py`: `visual_qc` = 12 passaggi, 180 s; 120 s per risposta del
+   modello).
 4. QC e certificato per variante; asset degli editor scelti dal direttore con
    provenienza transitiva; un effetto animato reale.
 5. Consenso voce: legarlo a un dato lato server (il registro
