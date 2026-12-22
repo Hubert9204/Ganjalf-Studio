@@ -560,10 +560,22 @@ def _music_output(ctx: Context, response) -> Output:
     )
 
 
+def audio_model_downloaded(model: str) -> bool:
+    """Whether an audio.cpp model is on this machine. Read from the Hugging Face cache: the local
+    model index does not key the folders of the audio.cpp repository."""
+    from core.inference import audio_cpp_files
+    from core.inference.audio_cpp_models import resolve
+
+    try:
+        found = resolve(model, network = False)
+    except Exception:  # noqa: BLE001 - not resolvable from the cache: not downloaded
+        return False
+    return found is not None and audio_cpp_files.is_downloaded(found)
+
+
 def _music_model_missing(model: str) -> bool:
     """A downloadable audio.cpp model that is not on this machine."""
-    from core.inference.local_model_resolver import resolve_local_gguf
-    return model.startswith("audio-cpp/") and resolve_local_gguf(model) is None
+    return model.startswith("audio-cpp/") and not audio_model_downloaded(model)
 
 
 async def local_music(params: dict, model: str, ctx: Context) -> Output:

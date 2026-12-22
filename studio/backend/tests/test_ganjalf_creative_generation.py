@@ -36,6 +36,7 @@ from core.creative.generation import runners, service  # noqa: E402
 from core.creative.generation import settings as gen_settings  # noqa: E402
 from core.inference import gpu_coordinator as gc  # noqa: E402
 from gpu_stand_ins import Card, Models  # noqa: E402
+from test_audio_cpp_umbrella_ids import _add_snapshot, hub  # noqa: E402, F401
 from routes import creative as creative_routes  # noqa: E402
 from storage import creative_db, studio_db  # noqa: E402
 
@@ -896,14 +897,14 @@ def test_the_music_runner_runs_the_audio_page_and_loads_the_chat_back(tmp_path, 
 def test_a_music_model_that_is_not_downloaded_is_said_before_anything_unloads(
     tmp_path, monkeypatch
 ):
-    from core.inference import chat_media_swap, local_model_resolver
+    from core.inference import chat_media_swap
 
     class Chat:
         def __init__(self, subject):
             raise AssertionError("the chat model is left alone")
 
     monkeypatch.setattr(chat_media_swap, "StudioChat", Chat)
-    monkeypatch.setattr(local_model_resolver, "resolve_local_gguf", lambda model: None)
+    monkeypatch.setattr(runners, "audio_model_downloaded", lambda model: False)
     ctx = runners.Context(subject = "unsloth", scratch = str(tmp_path))
     with pytest.raises(runners.RunnerError, match = "not downloaded"):
         asyncio.run(runners.local_music({"prompt": "x"}, service.DEFAULT_MUSIC_MODEL, ctx))
@@ -1046,3 +1047,19 @@ def test_the_video_runner_loads_renders_and_unloads(tmp_path, monkeypatch, stop)
         assert output.meta == {"seconds": 2.0, "size": "832x480"}
         assert Path(output.path).read_bytes() == b"movie"
     assert log == ["load", ("create", "a kite", "2", "832x480"), "unload"]
+
+
+def test_a_downloaded_audio_model_is_found_in_the_hugging_face_cache(hub):  # noqa: F811
+    """Live, ACE-Step was downloaded and listed, and Creative Studio still said it was not."""
+    assert not runners.audio_model_downloaded(service.DEFAULT_MUSIC_MODEL)
+    _add_snapshot(
+        hub,
+        "b" * 40,
+        {"ACE-Step1.5-GGUF/turbo/ace-step-1.5-turbo-q8_0.gguf": "ace_step"},
+        main = True,
+    )
+    from core.inference import audio_cpp_models
+
+    audio_cpp_models.forget()
+    assert runners.audio_model_downloaded(service.DEFAULT_MUSIC_MODEL)
+    assert service._default_model("music") == service.DEFAULT_MUSIC_MODEL

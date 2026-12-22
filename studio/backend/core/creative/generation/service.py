@@ -216,8 +216,7 @@ def _situation(
 def _default_model(kind: str) -> Optional[str]:
     """The model for a kind the user has chosen none for: only music and video have one."""
     if kind == "music":
-        from core.inference.local_model_resolver import resolve_local_gguf
-        found = next((m for m in MUSIC_MODELS if resolve_local_gguf(m) is not None), None)
+        found = next((m for m in MUSIC_MODELS if runners.audio_model_downloaded(m)), None)
         # None on this machine: the runner then says which one to download.
         return found or DEFAULT_MUSIC_MODEL
     if kind == "video":
