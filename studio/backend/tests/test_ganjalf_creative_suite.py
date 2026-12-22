@@ -373,6 +373,27 @@ def test_motion_layout_and_photo_apps_make_files_and_keep_their_work(project):
     assert f"{suite.OUTPUT}/title.mp4" in film["files"] and "view_image" in film["check"]
     assert "Ciao" in str(run("effectcraft", ("get_comp", {}), project = film["project"])["steps"])
 
+    from PIL import Image
+
+    big = {"text": "5", "name": "five", "size": 100, "fill": "#ffffff"}
+    pop = [{"time": 0, "value": 0}, {"time": 0.5, "value": 100}]
+    for extra, middle in (({}, (160, 90)), ({"at": [80, 60]}, (80, 60))):
+        shown = run(
+            "effectcraft",
+            (
+                "execute_command",
+                {"command": "comp.new", "params": {**comp, "background": "#000000"}},
+            ),
+            ("execute_command", {"command": "layer.newText", "params": big}),
+            ("center_layers", {"layers": ["five"], **extra}),
+            ("add_keyframe", {"layer": "five", "path": "transform/opacity", "keys": pop}),
+            ("render_preview", {"time": 0.8, "max_side": 0}),
+        )
+        picture = Image.open(os.path.join(root, shown["steps"][-1]["preview"])).convert("L")
+        left, top, right, bottom = picture.point(lambda v: 255 * (v > 90)).getbbox()
+        assert abs((left + right) / 2 - middle[0]) <= 2, (left, right)
+        assert abs((top + bottom) / 2 - middle[1]) <= 2, (top, bottom)
+
     page = run(
         "designcraft",
         ("new_document", {"width": 400, "height": 300}),

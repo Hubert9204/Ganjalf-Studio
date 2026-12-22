@@ -121,6 +121,21 @@ _BOX = {
         "required": ["rect", "color"],
     },
 }
+_CENTER = {
+    "name": "center_layers",
+    "description": (
+        "Put the exact middle of each layer (text, shape, picture) at one point, the composition's "
+        "centre by default; it then also scales and turns around its middle. Do this right after "
+        "making the layers, before animating them."
+    ),
+    "inputSchema": {
+        "properties": {
+            "layers": {"type": "list of layer names or ids"},
+            "at": {"type": "[x, y]"},
+        },
+        "required": ["layers"],
+    },
+}
 _VIDEO_FORMATS = {".mp4": "h264", ".webm": "webm", ".mov": "prores", ".gif": "gif"}
 
 APPS: dict[str, dict] = {
@@ -225,14 +240,15 @@ APPS: dict[str, dict] = {
             "open_project",
             "save_project",
         ),
-        "own": (_RENDER_VIDEO,),
+        "own": (_RENDER_VIDEO, _CENTER),
         "properties": frozenset({"get_layer", "get_property", "set_property", "add_keyframe"}),
         "tips": (
             "Start with execute_command comp.new {width, height, frameRate, duration, background}, "
             "then layer.newText {text, size, fill, position}, layer.newSolid, or a picture "
             "(PNG, JPEG, SVG): file.import {paths}, then layer.addItem {item, position, duration}. "
-            "Text starts at its position; to centre it there, and to scale or turn it around its "
-            "middle: layer.centerAnchor {layers: [id]}, then set_property transform/position. "
+            "Give each layer a name when you make it: every later step of the same call can use the "
+            "name as layer. Text starts at its position instead of being centred on it: use center_layers {layers, "
+            "at} for exact placing, never pixels guessed from a picture. "
             "Animate with add_keyframe, e.g. path transform/opacity, keys [{time, value}]. Finish "
             "with render_video."
         ),
@@ -859,6 +875,25 @@ def _write_block(session: mcp.Session, arguments: dict, made: dict) -> dict:
     return out
 
 
+def _center_layers(session: mcp.Session, arguments: dict) -> dict:
+    layers, at = arguments.get("layers"), arguments.get("at")
+    if not isinstance(layers, list) or not layers:
+        raise mcp.McpError("center_layers needs layers: the ids the layer commands returned")
+    if at is None:
+        comp, _ = session.call("get_comp", {}, timeout = 60)
+        size = comp.get("size") or [comp.get("width"), comp.get("height")]
+        at = [size[0] / 2, size[1] / 2]
+    run = {"command": "layer.centerAnchor", "params": {"layers": layers}}
+    session.call("execute_command", run, timeout = 60)
+    for layer in layers:
+        place = {"layer": layer, "path": "transform/position"}
+        now, _ = session.call("get_property", place, timeout = 60)
+        if now.get("animated"):
+            raise mcp.McpError(f"the position of layer {layer} is animated: centre it before that")
+        session.call("set_property", {**place, "value": at}, timeout = 60)
+    return {"layers": layers, "middle_at": at}
+
+
 def _render_video(session: mcp.Session, arguments: dict, timeout: float) -> dict:
     path = arguments.get("path")
     kind = _VIDEO_FORMATS.get(Path(path).suffix.lower()) if isinstance(path, str) else None
@@ -923,6 +958,8 @@ def _run_steps(
     def call(name: str, arguments: dict) -> tuple[Any, list[bytes]]:
         if name == _FIT_PAGE["name"]:
             return _fit_page(session, arguments), []
+        if name == _CENTER["name"]:
+            return _center_layers(session, arguments), []
         margins = arguments.get("margins")
         if name == "new_document" and isinstance(margins, list) and len(margins) == 4:
             sides = dict(zip(("top", "outside", "bottom", "inside"), margins))
