@@ -1137,7 +1137,7 @@ def test_an_audio_cpp_song_loads_runs_on_the_loaded_model_and_unloads(tmp_path, 
 
     async def dispatch(body, request, subject):
         log.append(("run", body.model))
-        return AudioRunResponse(clips = [], model = "ace", audio = {"data": data})
+        return AudioRunResponse(clips = [], model = "ace", audio = {"data": data, "sample_rate": 8000})
 
     data = base64.b64encode(clip_file.read_bytes()).decode()
     monkeypatch.setattr(chat_media_swap, "StudioChat", Chat)
