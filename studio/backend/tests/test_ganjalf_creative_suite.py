@@ -58,6 +58,8 @@ def test_paths_stay_in_the_project_and_writes_in_their_folder(project, tmp_path)
         out, "card.png"
     )
     assert _one("photocraft", "doc_open", {"path": "assets/source/a.png"}, root)["path"] == source
+    kept = _one("designcraft", "render_page", {"page": 0, "path": "menu-p1.png"}, root)
+    assert kept["path"] == os.path.join(out, "menu-p1.png")
     for bad in ("../x.png", "/etc/passwd", str(tmp_path / "x.png")):
         with pytest.raises(CapabilityError):
             _one("photocraft", "doc_open", {"path": bad}, root)

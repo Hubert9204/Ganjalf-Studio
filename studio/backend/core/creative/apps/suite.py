@@ -404,7 +404,10 @@ def _checked(
         return value
     if (generic or not named) and not _LOOKS_LIKE_FILE.search(value):
         return value
-    write = None if generic else tool_name in APPS[app]["writes"]
+    write: Optional[bool] = tool_name in APPS[app]["writes"]
+    # Previews and the like can also keep their picture: only what opens a file needs it to exist.
+    if generic or not (write or re.search("open|import|place", tool_name)):
+        write = None
     return _project_path(workdir, value, app = app, write = write)
 
 
