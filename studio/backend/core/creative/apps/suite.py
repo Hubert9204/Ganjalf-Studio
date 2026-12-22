@@ -231,7 +231,9 @@ APPS: dict[str, dict] = {
             "Start with execute_command comp.new {width, height, frameRate, duration, background}, "
             "then layer.newText {text, size, fill, position}, layer.newSolid, or a picture "
             "(PNG, JPEG, SVG): file.import {paths}, then layer.addItem {item, position, duration}. "
-            "Animate with add_keyframe, e.g. path transform.opacity, keys [{time, value}]. Finish "
+            "Text starts at its position; to centre it there, and to scale or turn it around its "
+            "middle: layer.centerAnchor {layers: [id]}, then set_property transform/position. "
+            "Animate with add_keyframe, e.g. path transform/opacity, keys [{time, value}]. Finish "
             "with render_video."
         ),
         "headless": True,
@@ -495,13 +497,38 @@ def _offered(app: str, session: mcp.Session) -> list[dict]:
     return [tool for tool in found if tool.get("name") in APPS[app]["tools"]]
 
 
-def _describe(tool: dict) -> dict:
+def _kind(spec: Any) -> str:
+    """An argument's type as a few words: its choices, or how many of what a list holds."""
+    if not isinstance(spec, dict):
+        return "any"
+    choices = spec.get("enum")
+    if isinstance(choices, list) and choices:
+        return "|".join(str(c) for c in choices if c is not None)[:160]
+    kind = spec.get("type")
+    if kind is None:
+        options = [_kind(o) for o in spec.get("anyOf") or spec.get("oneOf") or []]
+        return " or ".join(dict.fromkeys(o for o in options if o != "null"))[:160] or "any"
+    names = [k for k in (kind if isinstance(kind, list) else [kind]) if k != "null"]
+    if "array" in names:
+        inside = _kind(spec.get("items"))
+        count = spec.get("minItems")
+        exact = f"{count} " if count and count == spec.get("maxItems") else ""
+        names[names.index("array")] = f"list of {exact}{inside}"
+    return " or ".join(names) or "any"
+
+
+def _describe(tool: dict, *, full: bool = False) -> dict:
     schema = tool.get("inputSchema") or {}
     required = set(schema.get("required") or [])
     arguments = {}
     for name, spec in (schema.get("properties") or {}).items():
-        kind = spec.get("type") if isinstance(spec, dict) else None
-        arguments[name + ("*" if name in required else "")] = kind or "any"
+        kind = _kind(spec)
+        about = (
+            " ".join(str(spec.get("description") or "").split()) if isinstance(spec, dict) else ""
+        )
+        arguments[name + ("*" if name in required else "")] = (
+            f"{kind}: {about[:140]}" if full and about else kind
+        )
     return {
         "tool": tool.get("name"),
         "what": " ".join(str(tool.get("description") or "").split())[:200],
@@ -585,10 +612,10 @@ def _help(app: str, session: mcp.Session, name: str, arguments: dict) -> str:
         if name != runner:
             for tool in _offered(app, session):
                 if tool.get("name") == name:
-                    return f"{name} takes: {json.dumps(_describe(tool)['arguments'])[:900]}"
+                    return f"{name} takes: {json.dumps(_describe(tool, full = True)['arguments'])[:2500]}"
             for own in APPS[app].get("own", ()):
                 if own["name"] == name:
-                    return f"{name} takes: {json.dumps(_describe(own)['arguments'])[:900]}"
+                    return f"{name} takes: {json.dumps(_describe(own)['arguments'])[:1500]}"
             return ""
         items = _commands(session.call(APPS[app]["list"], {}, timeout = 60)[0])
         given = str(arguments.get(key) or "")

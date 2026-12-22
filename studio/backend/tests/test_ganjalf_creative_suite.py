@@ -501,3 +501,30 @@ def test_styled_text_and_boxes_on_any_page(project):
     crossed = suite.tool({**call, "steps": [{"tool": "text_block", "arguments": over}]}, root)
     assert "overlap by 30 pt" in crossed, crossed
     assert document.count('"<text frame>"') <= 1 and f'"id": {block},' not in document
+
+
+def test_arguments_are_described_with_their_shape():
+    schema = {
+        "properties": {
+            "center": {
+                "type": ["array", "null"],
+                "items": {"type": "number"},
+                "minItems": 2,
+                "maxItems": 2,
+            },
+            "mode": {"enum": ["area", "onPath"]},
+            "color": {
+                "anyOf": [{"type": "string"}, {"type": "array", "items": {"type": "number"}}]
+            },
+            "fit": {"type": ["boolean", "null"], "description": "Place at a centred size."},
+        },
+        "required": ["mode"],
+    }
+    assert suite._describe({"name": "a", "inputSchema": schema})["arguments"] == {
+        "center": "list of 2 number",
+        "mode*": "area|onPath",
+        "color": "string or list of number",
+        "fit": "boolean",
+    }
+    full = suite._describe({"name": "a", "inputSchema": schema}, full = True)["arguments"]
+    assert full["fit"] == "boolean: Place at a centred size."
