@@ -331,7 +331,8 @@ def apps(*, fresh: bool = False, prober: Optional[Prober] = None) -> dict[str, d
 
     found = {"filmcraft": filmcraft(prober), "ffmpeg": ffmpeg()}
     found.update({app: specialty_app(app, fresh = fresh) for app in APP_CAPABILITIES})
-    found["vectorcraft"] = suite_app("vectorcraft", fresh = fresh)
+    for app in ("vectorcraft", "designcraft", "lightcraft"):
+        found[app] = suite_app(app, fresh = fresh)
     if prober is None:
         with _lock:
             _cache["apps"] = (time.monotonic(), found)

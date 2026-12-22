@@ -164,6 +164,62 @@ PINNED = {
         "url": "https://github.com/storytold/vectorcraft/releases/download/v{version}/{name}",
         "cli": ("vectorcraft-cli", "vectorcraft-cli.exe"),
     },
+    "lightcraft": {
+        "version": "0.23.0",
+        "tested": "==0.23.0",
+        "assets": {
+            ("linux", "x86_64"): (
+                "lightcraft-0.23.0-linux-x86_64.tar.gz",
+                "228e148d98f8efc39ff762b5266d44aea65a302778018f871b617c5ce017f16b",
+            ),
+            ("linux", "aarch64"): (
+                "lightcraft-0.23.0-linux-aarch64.tar.gz",
+                "16a5f003f32078f1d626a979689ddf0346c09ea2f4ee377228dac57d1f6f65d5",
+            ),
+            ("windows", "x86_64"): (
+                "lightcraft-0.23.0-windows-x64-portable.zip",
+                "e2098447cfe78dbbf4e0a52e73ea63f75eaa543b93ee5a3571cbbb0373965fe6",
+            ),
+            ("windows", "aarch64"): (
+                "lightcraft-0.23.0-windows-arm64-portable.zip",
+                "443ba684c7325e8cd5368388a2545aa9b9c207c256c8fba358edcb97bc946d00",
+            ),
+            ("darwin", "universal"): (
+                "lightcraft-cli-0.23.0-macos-universal.zip",
+                "bfbc70891314a1f6486d23c1e2f0264d3b6b294cd0531041be4097fadc76b0ba",
+            ),
+        },
+        "url": "https://github.com/storytold/lightcraft/releases/download/v{version}/{name}",
+        "cli": ("lightcraft-cli", "lightcraft-cli.exe"),
+    },
+    "designcraft": {
+        "version": "0.23.0",
+        "tested": "==0.23.0",
+        "assets": {
+            ("linux", "x86_64"): (
+                "designcraft-0.23.0-linux-x86_64.tar.gz",
+                "571fbaac477cabaf8f4d65a9a03e00d14fd355dbaccbd54107c9c56ded4f5c14",
+            ),
+            ("linux", "aarch64"): (
+                "designcraft-0.23.0-linux-aarch64.tar.gz",
+                "39d7a6bdb8f9835b8eda9e8c1fa27167c4622efc8104265ad9f3bf9d41fdc6d5",
+            ),
+            ("windows", "x86_64"): (
+                "designcraft-0.23.0-windows-x64-portable.zip",
+                "e03b9799bfb778c29c17e7fa39c3763095597701bc243fd988bfda85900a0f47",
+            ),
+            ("windows", "aarch64"): (
+                "designcraft-0.23.0-windows-arm64-portable.zip",
+                "ad6470e9e3d35bf55ab3f0e5b17f9cb631ef3885b40b7274517811b0e7a2adf0",
+            ),
+            ("darwin", "universal"): (
+                "designcraft-cli-0.23.0-macos-universal.zip",
+                "c8ebd8a51514d32f5947359c9b7acd9d00832525d7448b7ecedddab7d009cabf",
+            ),
+        },
+        "url": "https://github.com/storytold/designcraft/releases/download/v{version}/{name}",
+        "cli": ("designcraft-cli", "designcraft-cli.exe"),
+    },
 }
 MANIFEST = "ganjalf-app.json"
 

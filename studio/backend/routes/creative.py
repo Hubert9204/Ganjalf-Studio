@@ -332,7 +332,14 @@ class RunRequest(BaseModel):
 
 
 _APPS = ("filmcraft", "ffmpeg")
-_SPECIALTY_APPS = ("soundcraft", "photocraft", "effectcraft", "vectorcraft")
+_SPECIALTY_APPS = (
+    "soundcraft",
+    "photocraft",
+    "effectcraft",
+    "vectorcraft",
+    "designcraft",
+    "lightcraft",
+)
 
 
 def _app(app: str) -> str:

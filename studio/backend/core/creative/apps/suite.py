@@ -40,11 +40,35 @@ _LOOKING = frozenset(
         "doc_inspect",
         "inspect_document",
         "render_preview",
+        "render_page",
+        "get_project",
+        "get_comp",
+        "get_layer",
+        "get_property",
+        "describe_command",
+        "list_effects",
+        "list_fonts",
+        "list_controls",
+        "get_develop",
+        "query_photos",
     }
 )
-_PICTURES = ("photocraft", "vectorcraft")  # their work is looked at before it is called done
+_PICTURES = (
+    "photocraft",
+    "vectorcraft",
+    "effectcraft",
+    "designcraft",
+    "lightcraft",
+)  # their work is looked at before it is called done
 # These run any command, so a path in their arguments can be either way.
-_GENERIC = frozenset({"command_run", "command_batch", "execute", "batch"})
+_GENERIC = frozenset({"command_run", "command_batch", "execute", "execute_command", "batch"})
+# In EffectCraft a "path" is mostly a property ("transform.opacity", "text/sourceText"): there a
+# generic command's path is a file only when it is written like one.
+_A_FILE_PATH = re.compile(
+    r"^(/|~|assets/|renders/)|\.\.|\.(ecprojx?|mp4|mov|webm|mkv|avi|gif|png|jpe?g|webp|tiff?|exr|tga|svg|pdf|"
+    r"psd|ai|wav|aiff?|mp3|flac|ogg|m4a|json|lottie|aepx?|xml|fcpxml|otio|edl|srt|txt|py)$",
+    re.IGNORECASE,
+)
 
 # Ganjalf's own step: the app needs three calls and arithmetic for it, which small models get wrong.
 _FIT_PAGE = {
@@ -52,6 +76,16 @@ _FIT_PAGE = {
     "description": "Resize the page (artboard) to the drawing, with a margin on every side.",
     "inputSchema": {"properties": {"margin": {"type": "number"}}},
 }
+
+_RENDER_VIDEO = {
+    "name": "render_video",
+    "description": "Render a composition to a video file (.mp4, .webm, .mov or .gif).",
+    "inputSchema": {
+        "properties": {"path": {"type": "string"}, "comp": {"type": "any"}},
+        "required": ["path"],
+    },
+}
+_VIDEO_FORMATS = {".mp4": "h264", ".webm": "webm", ".mov": "prores", ".gif": "gif"}
 
 APPS: dict[str, dict] = {
     "soundcraft": {
@@ -131,6 +165,97 @@ APPS: dict[str, dict] = {
             "the shape's centre."
         ),
         "headless": True,
+    },
+    "effectcraft": {
+        "about": "motion graphics: animated titles, logo animations, effects, short video renders",
+        "list": "list_commands",
+        "project": (".ecproj", "open_project", "save_project", {}),
+        "writes": frozenset({"save_project", "render_video"}),
+        "tools": (
+            "list_commands",
+            "describe_command",
+            "execute_command",
+            "batch",
+            "get_project",
+            "get_comp",
+            "get_layer",
+            "get_property",
+            "set_property",
+            "add_keyframe",
+            "add_effect",
+            "list_effects",
+            "list_fonts",
+            "render_preview",
+            "open_project",
+            "save_project",
+        ),
+        "own": (_RENDER_VIDEO,),
+        "properties": frozenset({"get_layer", "get_property", "set_property", "add_keyframe"}),
+        "tips": (
+            "Start with execute_command comp.new {width, height, frameRate, duration, background}, "
+            "then layer.newText {text, size, fill, position}, layer.newSolid or file.import {paths}. "
+            "Animate with add_keyframe, e.g. path transform.opacity, keys [{time, value}]. Finish "
+            "with render_video."
+        ),
+        "headless": True,
+    },
+    "designcraft": {
+        "about": "page layout: flyers, brochures, posters, menus, multi-page documents, PDF export",
+        "list": "list_commands",
+        "project": (".designcraft", "open_document", "save_document", {}),
+        "writes": frozenset({"save_document", "export_png"}),
+        "tools": (
+            "list_commands",
+            "execute",
+            "batch",
+            "inspect_document",
+            "get_story",
+            "set_story_text",
+            "new_document",
+            "open_document",
+            "save_document",
+            "place_image",
+            "render_page",
+            "export_png",
+        ),
+        "preview": "render_page",
+        "tips": (
+            "Sizes are in points (A4 is 595x842). Start with new_document, add text with execute "
+            "frame.create {rect: [left, top, right, bottom], content: 'text'} and set_story_text, "
+            "pictures with place_image. PDF: execute file.exportPdf {path}."
+        ),
+        "headless": True,
+    },
+    "lightcraft": {
+        "about": "photo developing: exposure, colour, white balance, crop, presets, raw files",
+        "list": "command_list",
+        "project": None,  # its edits live in one library per Creative Studio project
+        "writes": frozenset({"export"}),
+        "tools": (
+            "command_list",
+            "command_run",
+            "command_batch",
+            "doc_inspect",
+            "render_preview",
+            "import",
+            "query_photos",
+            "select_photos",
+            "list_controls",
+            "get_develop",
+            "set_develop",
+            "apply_preset",
+            "crop",
+            "export",
+        ),
+        # The rest of import copies or moves files around.
+        "only": {"import": frozenset({"paths", "album"})},
+        "tips": (
+            "import {paths} a photo once, then set_develop {values: {'light.exposure': 0.5}} (ids "
+            "from list_controls) and export {path}. Edits are kept: later calls find the photo with "
+            "query_photos and choose it with select_photos."
+        ),
+        "headless": True,
+        "roots": False,  # it has no such options: the sandbox alone confines it
     },
 }
 
@@ -233,7 +358,11 @@ def _checked(
     named = lowered in _FILE_KEYS or lowered.endswith(("path", "dir"))
     if not named and lowered not in _MAYBE_KEYS:
         return value
+    if tool_name in APPS[app].get("properties", ()):
+        return value
     generic = tool_name in _GENERIC
+    if generic and app == "effectcraft" and not _A_FILE_PATH.search(value.strip()):
+        return value
     if (generic or not named) and not _LOOKS_LIKE_FILE.search(value):
         return value
     write = None if generic else tool_name in APPS[app]["writes"]
@@ -256,6 +385,12 @@ def check_steps(app: str, steps: Any, workdir: str) -> list[tuple[str, dict]]:
             )
         if not isinstance(arguments, dict):
             raise CapabilityError(f"the arguments of {name} must be an object")
+        extra = sorted(set(arguments) - spec.get("only", {}).get(name, set(arguments)))
+        if extra:
+            raise CapabilityError(f"{name} does not take {', '.join(extra)} here")
+        if app == "lightcraft" and name == "export":
+            if not (arguments.get("path") or arguments.get("dir")):
+                raise CapabilityError("export needs a path")
         out.append((name, _checked(arguments, workdir, app = app, tool_name = name)))
     return out
 
@@ -282,7 +417,12 @@ def _session(app: str, cli: str, workdir: str, directory: Path) -> mcp.Session:
     args = [cli, "mcp"]
     if APPS[app]["headless"]:
         args.append("--headless")
-    args += ["--automation-read-root", workdir, "--automation-write-root", str(directory)]
+    if APPS[app].get("roots", True):
+        args += ["--automation-read-root", workdir, "--automation-write-root", str(directory)]
+    if APPS[app]["project"] is None:
+        library = Path(workdir, *launch.APP_ENV_DIR.split("/"), app, "library")
+        library.parent.mkdir(parents = True, exist_ok = True)
+        args += ["--library", str(library)]
     launched = launch.start(
         args,
         workdir,
@@ -352,7 +492,9 @@ def _files(directory: Path) -> dict[Path, int]:
 
 
 def _project_file(app: str, given: str, steps: list[tuple[str, dict]]) -> str:
-    """The editable project of a run, relative to the project folder."""
+    """The editable project of a run, relative to the project folder; "" for an app with a library."""
+    if APPS[app]["project"] is None:
+        return ""
     ext = APPS[app]["project"][0]
     name = given.strip().replace("\\", "/").rsplit("/", 1)[-1]
     if not name:
@@ -395,6 +537,33 @@ def _fit_page(session: mcp.Session, arguments: dict) -> dict:
     return sized
 
 
+def _render_video(session: mcp.Session, arguments: dict, timeout: float) -> dict:
+    path = arguments.get("path")
+    kind = _VIDEO_FORMATS.get(Path(path).suffix.lower()) if isinstance(path, str) else None
+    if kind is None:
+        raise mcp.McpError(f"render_video needs a path ending in {', '.join(_VIDEO_FORMATS)}")
+    item = {"format": kind, "output": path}
+    if arguments.get("comp") is not None:
+        item["comp"] = arguments["comp"]
+    session.call("execute_command", {"command": "renderQueue.add", "params": item}, timeout = 60)
+    run_it = {"command": "renderQueue.render", "params": {}}
+    done, _ = session.call("execute_command", run_it, timeout = timeout)
+    if not isinstance(done, dict) or done.get("failed") or not os.path.isfile(path):
+        raise mcp.McpError(f"the render failed: {json.dumps(done)[:400]}")
+    last = (done.get("items") or [{}])[-1]
+    return {"path": path, "frames": last.get("frames"), "bytes": os.path.getsize(path)}
+
+
+def _look(app: str, session: mcp.Session, timeout: float) -> list[bytes]:
+    """The app's picture of the work; for an animation, three moments of it side by side."""
+    arguments = {}
+    if app == "effectcraft":
+        comp, _ = session.call("get_comp", {}, timeout = timeout)
+        length = float(comp.get("duration") or 1)
+        arguments = {"times": [round(length * part, 3) for part in (0.1, 0.5, 0.9)]}
+    return session.call(APPS[app].get("preview", "render_preview"), arguments, timeout = timeout)[1]
+
+
 def export_note(workdir: str, path: Any) -> str:
     """What to say after a hand edit of an exported file whose editable project is beside it."""
     if not isinstance(path, str) or not path:
@@ -403,6 +572,8 @@ def export_note(workdir: str, path: Any) -> str:
     if full.parent != Path(os.path.realpath(workdir), *OUTPUT.split("/")):
         return ""
     for app, spec in APPS.items():
+        if spec["project"] is None:
+            continue
         kept = full.with_suffix(spec["project"][0])
         if kept != full and kept.is_file():
             return (
@@ -423,18 +594,21 @@ def _run_steps(
     project: str,
 ) -> dict:
     """Open the project if it exists, run the steps, then keep the work and show it."""
-    _, opener, saver, save_extra = APPS[app]["project"]
-    full = paths.resolve(workdir, project, write = True, app = app)
+    _, opener, saver, save_extra = APPS[app]["project"] or ("", "", "", {})
+    full = paths.resolve(workdir, project, write = True, app = app) if project else ""
     deadline = time.monotonic() + _RUN_SECONDS
 
     def call(name: str, arguments: dict) -> tuple[Any, list[bytes]]:
         if name == _FIT_PAGE["name"]:
             return _fit_page(session, arguments), []
-        left = max(1.0, min(180.0, deadline - time.monotonic()))
+        left = max(1.0, deadline - time.monotonic())
+        if name == _RENDER_VIDEO["name"]:
+            return _render_video(session, arguments, left), []
+        left = min(180.0, left)
         return session.call(name, arguments, timeout = left)
 
     done, failed, preview = [], None, ""
-    resumed = os.path.isfile(full)
+    resumed = bool(full) and os.path.isfile(full)
     todo = ([(0, opener, {"path": full})] if resumed else []) + [
         (index, name, arguments) for index, (name, arguments) in enumerate(steps, 1)
     ]
@@ -458,17 +632,20 @@ def _run_steps(
     if failed:
         out["note"] = (
             "Nothing was saved from this call and the app is closed: send all the new steps again."
+            if project
+            else "The steps before this one are kept: go on from the one that failed."
         )
     elif changed:
         try:
-            call(saver, {"path": full, **save_extra})
-            out["project"] = project
+            if project:
+                call(saver, {"path": full, **save_extra})
+                out["project"] = project
         except mcp.McpError as exc:
             out["note"] = f"The editable project was not saved: {str(exc)[:300]}"
         if app in _PICTURES:
             if not preview:
                 try:
-                    preview = _preview(directory, workdir, call("render_preview", {})[1])
+                    preview = _preview(directory, workdir, _look(app, session, 120))
                 except mcp.McpError:
                     pass
             if preview:

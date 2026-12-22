@@ -284,3 +284,81 @@ def test_the_page_is_fitted_around_the_drawing(project):
     assert json.loads(answer)["project"].endswith("dot.vectorcraft")
     svg = Path(root, *suite.OUTPUT.split("/"), "dot.svg").read_text()
     assert 'width="100"' in svg and 'height="60"' in svg, svg[:400]
+
+
+def test_effectcraft_property_paths_are_not_files(project):
+    root = str(Path(project).resolve())
+    out = os.path.join(root, *suite.OUTPUT.split("/"))
+    prop = {"layer": 1, "path": "text/sourceText", "value": "x"}
+    assert _one("effectcraft", "set_property", prop, root) == prop
+    generic = {"command": "prop.set", "params": {"path": "transform.opacity"}}
+    assert _one("effectcraft", "execute_command", generic, root) == generic
+    queue = {"command": "renderQueue.add", "params": {"output": "a.mp4"}}
+    assert _one("effectcraft", "execute_command", queue, root)["params"]["output"] == (
+        os.path.join(out, "a.mp4")
+    )
+    with pytest.raises(CapabilityError):
+        _one("effectcraft", "execute_command", {"params": {"path": "../../a.mp4"}}, root)
+
+
+def test_lightcraft_import_cannot_move_files(project):
+    root = str(Path(project).resolve())
+    with pytest.raises(CapabilityError, match = "does not take mode"):
+        _one("lightcraft", "import", {"paths": ["a.jpg"], "mode": "move"}, root)
+    with pytest.raises(CapabilityError, match = "needs a path"):
+        _one("lightcraft", "export", {}, root)
+
+
+@needs_apps
+def test_motion_layout_and_photo_apps_make_files_and_keep_their_work(project):
+    for app in ("effectcraft", "designcraft", "lightcraft"):
+        name = install.PINNED[app]["assets"][("linux", "x86_64")][0]
+        install.install(app, archive = os.path.join(ARCHIVES, app, name))
+        assert suite.probe(app, install.verify(app)["cli"])["tools"]
+    root = str(Path(project).resolve())
+    photo = Path(root, "assets", "source", "photo.jpg")
+    photo.parent.mkdir(parents = True, exist_ok = True)
+    subprocess.run(
+        ["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=640x480:d=1"]
+        + ["-frames:v", "1", str(photo)],
+        check = True,
+    )
+    original = photo.read_bytes()
+
+    def run(app, *steps, **extra):
+        calls = [{"tool": t, "arguments": a} for t, a in steps]
+        answer = suite.tool({"app": app, "action": "run", "steps": calls, **extra}, root)
+        assert not answer.startswith("Error"), answer
+        return json.loads(answer)
+
+    comp = {"name": "M", "width": 320, "height": 180, "frameRate": 25, "duration": 1}
+    fade = [{"time": 0, "value": 0}, {"time": 0.5, "value": 100}]
+    film = run(
+        "effectcraft",
+        ("execute_command", {"command": "comp.new", "params": comp}),
+        ("execute_command", {"command": "layer.newText", "params": {"text": "Ciao"}}),
+        ("add_keyframe", {"layer": 1, "path": "transform.opacity", "keys": fade}),
+        ("render_video", {"path": "title.mp4"}),
+    )
+    assert f"{suite.OUTPUT}/title.mp4" in film["files"] and "view_image" in film["check"]
+    assert "Ciao" in str(run("effectcraft", ("get_comp", {}), project = film["project"])["steps"])
+
+    page = run(
+        "designcraft",
+        ("new_document", {"width": 400, "height": 300}),
+        ("place_image", {"path": "assets/source/photo.jpg", "x": 50, "y": 50, "width": 100}),
+        ("execute", {"command": "file.exportPdf", "params": {"path": "flyer.pdf"}}),
+    )
+    assert f"{suite.OUTPUT}/flyer.pdf" in page["files"] and "view_image" in page["check"]
+    assert run("designcraft", ("inspect_document", {}), project = page["project"])["ok"]
+
+    shot = run(
+        "lightcraft",
+        ("import", {"paths": ["assets/source/photo.jpg"]}),
+        ("set_develop", {"values": {"light.exposure": 0.7}}),
+        ("export", {"path": "bright.jpg"}),
+    )
+    assert f"{suite.OUTPUT}/bright.jpg" in shot["files"] and shot["project"] is None
+    later = run("lightcraft", ("query_photos", {}))["steps"][0]["result"]
+    assert "photo.jpg" in later and '"edited": true' in later, later
+    assert photo.read_bytes() == original

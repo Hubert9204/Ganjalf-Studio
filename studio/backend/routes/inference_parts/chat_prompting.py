@@ -353,8 +353,10 @@ def _tool_action_nudge_text(
 # Ganjalf: offered only in Creative Studio projects, where small models otherwise hand-write SVG.
 _TOOL_CREATIVE_SUITE_TIP = (
     "This is a Creative Studio project: do visual and audio work with creative_suite, not with "
-    "code. Drawings, logos, icons and illustrations: vectorcraft. Photos, posters, social posts "
-    "and other raster images: photocraft. Editing or mixing existing audio: soundcraft. New "
+    "code. Drawings, logos, icons and illustrations: vectorcraft. Social posts, photo montage and "
+    "other raster images: photocraft. Correcting a photo's light or colour: lightcraft. Flyers, "
+    "menus, brochures and PDF pages: designcraft. Animated titles and logos: effectcraft. Editing "
+    "or mixing existing audio: soundcraft. New "
     "pictures from a description, voice, music or video: creative_generate. Write SVG or image "
     "files by code only if the user asks for code or the app cannot do it, and say so. To change "
     "something made earlier, continue its editable project with creative_suite, never edit the "
