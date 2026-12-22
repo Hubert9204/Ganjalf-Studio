@@ -37,7 +37,7 @@ ASSET = {
     "music": ("audio", "music"),
 }
 # Used when the user has not chosen one: the small ACE-Step that audio.cpp serves.
-DEFAULT_MUSIC_MODEL = "audiocpp-ace-step-1.5-turbo"
+DEFAULT_MUSIC_MODEL = "audio-cpp/audio.cpp-gguf/ACE-Step1.5-GGUF"
 MAX_PROMPT = 4000
 MAX_TEXT = 5000
 RUN_SECONDS = 1800.0

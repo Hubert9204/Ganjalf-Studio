@@ -411,6 +411,12 @@ def _music_output(ctx: Context, response) -> Output:
     )
 
 
+def _music_model_missing(model: str) -> bool:
+    """A downloadable audio.cpp model that is not on this machine."""
+    from core.inference.local_model_resolver import resolve_local_gguf
+    return model.startswith("audio-cpp/") and resolve_local_gguf(model) is None
+
+
 async def local_music(params: dict, model: str, ctx: Context) -> Output:
     from fastapi import HTTPException
 
@@ -418,6 +424,13 @@ async def local_music(params: dict, model: str, ctx: Context) -> Output:
 
     cancel_id = uuid.uuid4().hex
     body = _music_body(params, model, cancel_id)
+    # Said before anything is unloaded: an absent model would only surface as a confusing refusal
+    # from whatever model is loaded.
+    if await asyncio.to_thread(_music_model_missing, model):
+        raise RunnerError(
+            f"the music model is not downloaded: download {model} from the model picker "
+            "(audio.cpp, ACE-Step 1.5), then ask again"
+        )
 
     async def compose(request):
         task = asyncio.ensure_future(_dispatch_audio_run(body, request, ctx.subject))

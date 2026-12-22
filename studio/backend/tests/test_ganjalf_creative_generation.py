@@ -891,3 +891,19 @@ def test_the_music_runner_runs_the_audio_page_and_loads_the_chat_back(tmp_path, 
         assert output.meta == {"seconds": 3.0, "seed": 9} and ctx.notes == ["shortened"]
         assert Path(output.path).read_bytes() == clip_file.read_bytes()
     assert log == [("music", "song", "ace", "drums", 30.0), ("reload", "qwen")]
+
+
+def test_a_music_model_that_is_not_downloaded_is_said_before_anything_unloads(
+    tmp_path, monkeypatch
+):
+    from core.inference import chat_media_swap, local_model_resolver
+
+    class Chat:
+        def __init__(self, subject):
+            raise AssertionError("the chat model is left alone")
+
+    monkeypatch.setattr(chat_media_swap, "StudioChat", Chat)
+    monkeypatch.setattr(local_model_resolver, "resolve_local_gguf", lambda model: None)
+    ctx = runners.Context(subject = "unsloth", scratch = str(tmp_path))
+    with pytest.raises(runners.RunnerError, match = "not downloaded"):
+        asyncio.run(runners.local_music({"prompt": "x"}, service.DEFAULT_MUSIC_MODEL, ctx))
