@@ -20,6 +20,7 @@ import tarfile
 import tempfile
 import urllib.request
 import zipfile
+from pathlib import Path
 from typing import Optional
 
 PINNED = {
@@ -135,6 +136,34 @@ PINNED = {
         "url": "https://github.com/storytold/effectcraft/releases/download/v{version}/{name}",
         "cli": ("effectcraft-cli", "effectcraft-cli.exe"),
     },
+    "vectorcraft": {
+        "version": "0.27.0",
+        "tested": "==0.27.0",
+        "assets": {
+            ("linux", "x86_64"): (
+                "vectorcraft-0.27.0-linux-x86_64.tar.gz",
+                "1d1beaa36fb701c503a2b4973bd9d9a402f355779b6b688e3755a8483a2e18f7",
+            ),
+            ("linux", "aarch64"): (
+                "vectorcraft-0.27.0-linux-aarch64.tar.gz",
+                "1a4a3195b8cc8e9a141ad398745ccd4326cb928d5a3fb64200eb3defd7e10ef8",
+            ),
+            ("windows", "x86_64"): (
+                "vectorcraft-0.27.0-windows-x64-portable.zip",
+                "266fddfe5984af7d2d67183237dae39714e0439e0dcc752afadce85b6728f1e3",
+            ),
+            ("windows", "aarch64"): (
+                "vectorcraft-0.27.0-windows-arm64-portable.zip",
+                "64127c3a87cf5d1305d20902a9268528304e01a88df22773f2bca3f588752033",
+            ),
+            ("darwin", "universal"): (
+                "vectorcraft-cli-0.27.0-macos-universal.zip",
+                "b9ec8f70eeb06ce7f3cab01f6018d52cab72d0b0c2f3839ab284138ab82b3329",
+            ),
+        },
+        "url": "https://github.com/storytold/vectorcraft/releases/download/v{version}/{name}",
+        "cli": ("vectorcraft-cli", "vectorcraft-cli.exe"),
+    },
 }
 MANIFEST = "ganjalf-app.json"
 
@@ -177,13 +206,25 @@ def _sha256(path: str) -> str:
     return digest.hexdigest()
 
 
+def _completion(path: str) -> bool:
+    """A shell completion script: some packages ship one named exactly like the program."""
+    return "completions" in Path(path).parts[:-1]
+
+
 def find_cli(app: str, top: str) -> Optional[str]:
+    """The program in the unpacked package: the one in ``bin`` when there are several."""
     names = PINNED[app]["cli"]
-    for base, _dirs, files in os.walk(top):
-        for name in files:
-            if name in names:
-                return os.path.join(base, name)
-    return None
+    found = [
+        os.path.join(base, name)
+        for base, _dirs, files in os.walk(top)
+        for name in files
+        if name in names and not _completion(os.path.relpath(os.path.join(base, name), top))
+    ]
+    return min(
+        found,
+        key = lambda f: (os.path.basename(os.path.dirname(f)) != "bin", f.count(os.sep), f),
+        default = None,
+    )
 
 
 def installed(app: str) -> Optional[dict]:
@@ -204,6 +245,7 @@ def installed(app: str) -> Optional[dict]:
         or not rel
         or os.path.isabs(rel)
         or os.path.basename(rel) not in pin["cli"]
+        or _completion(rel)
         or manifest.get("version") != pin["version"]
         or asset is None
         or (manifest.get("archive"), manifest.get("archiveSha256")) != asset
@@ -287,6 +329,15 @@ def _read_only(top: str) -> None:
             os.chmod(full, mode & ~(stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH))
 
 
+def _recorded_a_completion_script(target: str) -> bool:
+    try:
+        with open(os.path.join(target, MANIFEST), encoding = "utf-8") as handle:
+            rel = json.load(handle).get("cli")
+    except (OSError, ValueError, AttributeError):
+        return False
+    return isinstance(rel, str) and _completion(rel)
+
+
 def install(app: str, *, archive: Optional[str] = None) -> dict:
     """Download (or take ``archive``), check the SHA-256, unpack, record. Returns the manifest."""
     if app not in PINNED:
@@ -334,6 +385,8 @@ def install(app: str, *, archive: Optional[str] = None) -> dict:
             json.dump(manifest, handle, indent = 2)
         _read_only(unpacked)
         target = folder(app)
+        if _recorded_a_completion_script(target):
+            shutil.rmtree(target)  # an earlier Ganjalf recorded the wrong file; our own download
         if os.path.exists(target):
             raise InstallError(
                 f"{target} exists but is not a complete install; remove it and retry"

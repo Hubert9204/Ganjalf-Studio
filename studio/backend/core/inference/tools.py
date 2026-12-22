@@ -16054,6 +16054,12 @@ def _execute_tool_unhooked(
             return _fit_result_to_room(
                 creative_apps.tool(arguments, _get_workdir(session_id)), name
             )
+    if name == "creative_suite":
+        from core.creative.apps import suite as creative_suite
+        with _session_in_flight(session_id):
+            return _fit_result_to_room(
+                creative_suite.tool(arguments, _get_workdir(session_id)), name
+            )
     if name == "creative_pipeline":
         from core.creative.pipeline import director as creative_director
         with _session_in_flight(session_id):

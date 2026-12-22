@@ -86,12 +86,15 @@ _TOOL_MAP = {
     "webfetch": ("web_search",),
     # Creative Studio specialists (core/creative/pipeline/specialists.py).
     "creativeapp": ("creative_app",),
+    "creativesuite": ("creative_suite",),
     "creativegenerate": ("creative_generate",),
     "creativecheck": ("creative_check",),
     "creativescene": ("creative_scene",),
 }
 # Tools that change a creative project, for is_read_only.
-CREATIVE_WRITING_TOOLS = frozenset({"creative_app", "creative_generate", "creative_scene"})
+CREATIVE_WRITING_TOOLS = frozenset(
+    {"creative_app", "creative_suite", "creative_generate", "creative_scene"}
+)
 _WORK_TOOLS = frozenset({"terminal", "python", "edit_file"})
 _DEFAULT_TOOLS = ("terminal", "python", "edit_file", "read_file", "grep", "glob", "web_search")
 

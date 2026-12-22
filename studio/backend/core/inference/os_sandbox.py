@@ -208,6 +208,9 @@ class ToolLaunchPlan:
     cancel_event: Any = None
     # Network only through a per-call proxy that refuses metadata and local addresses; unhonoured if unsupported.
     egress_proxy: bool = False
+    # No network at all. Unsupported backends leave PreparedSandboxLaunch.offline False, and the owner
+    # refuses to start (core/creative/apps/launch.py).
+    offline: bool = False
     # Set by the trusted tool owner (a creative app's adapter), never from model args: folders outside the
     # workdir the launch reads but never writes, such as the app's own installation.
     read_only_paths: tuple[str, ...] = ()
@@ -236,6 +239,8 @@ class PreparedSandboxLaunch:
     launch_limitations: tuple[str, ...] = ()
     # The proxy URL when the launch honoured ToolLaunchPlan.egress_proxy.
     egress_proxy: str | None = None
+    # True when the launch honoured ToolLaunchPlan.offline.
+    offline: bool = False
 
     def cleanup(self) -> None:
         while self.cleanup_callbacks:

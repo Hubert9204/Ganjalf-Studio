@@ -38,6 +38,7 @@ WRITING_TOOLS = frozenset(
         "generate_video",
         "edit_media",
         "creative_app",
+        "creative_suite",
         "creative_generate",
         "creative_check",
         "creative_scene",

@@ -276,6 +276,47 @@ def specialty_app(app: str, *, fresh: bool = False) -> dict:
     return entry
 
 
+def suite_app(app: str, *, fresh: bool = False) -> dict:
+    """An app only ``creative_suite`` uses: installed, unchanged, and answering offline."""
+    from . import suite
+
+    pin = install.PINNED[app]
+    entry = {
+        "app": app,
+        "available": False,
+        "installed": False,
+        "installable": install.host() in pin["assets"],
+        "source": "",
+        "path": None,
+        "tested": pin["tested"],
+        "capabilities": {"creative_suite": {"ok": False, "reason": "Not installed"}},
+        "problems": [],
+        "restricted": True,
+    }
+    try:
+        if install.installed(app) is None:
+            entry["problems"].append("Install the pinned build to let the agent use this app.")
+            return entry
+        entry.update(installed = True, source = "ganjalf", version = pin["version"])
+        checked = install.verify(app)
+        if not checked.get("intact"):
+            raise RuntimeError("The installed CLI changed after installation.")
+        entry["path"] = checked["cli"]
+        with _lock:
+            cached = _specialty_cache.get(app)
+        if fresh or not cached or cached[0] != checked["sha256"]:
+            found = suite.probe(app, checked["cli"])
+            with _lock:
+                _specialty_cache[app] = (checked["sha256"], found)
+        entry["available"] = True
+        entry["capabilities"]["creative_suite"] = {"ok": True, "reason": ""}
+    except Exception as exc:  # noqa: BLE001 - the reason is the answer
+        reason = f"Sandboxed check did not pass: {exc}"
+        entry["capabilities"]["creative_suite"] = {"ok": False, "reason": reason}
+        entry["problems"].append(reason)
+    return entry
+
+
 def apps(*, fresh: bool = False, prober: Optional[Prober] = None) -> dict[str, dict]:
     with _lock:
         cached = _cache.get("apps")
@@ -290,6 +331,7 @@ def apps(*, fresh: bool = False, prober: Optional[Prober] = None) -> dict[str, d
 
     found = {"filmcraft": filmcraft(prober), "ffmpeg": ffmpeg()}
     found.update({app: specialty_app(app, fresh = fresh) for app in APP_CAPABILITIES})
+    found["vectorcraft"] = suite_app("vectorcraft", fresh = fresh)
     if prober is None:
         with _lock:
             _cache["apps"] = (time.monotonic(), found)

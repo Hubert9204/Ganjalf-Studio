@@ -1042,7 +1042,11 @@ def prepare(plan: ToolLaunchPlan) -> PreparedSandboxLaunch:
         raise
     egress = None
     try:
-        egress = _start_egress(bwrap, empty_proc) if plan.egress_proxy else None
+        if plan.offline and not _private_network_works(bwrap, empty_proc):
+            raise SandboxUnavailableError("this host cannot start a program without a network")
+        egress = None
+        if plan.egress_proxy and not plan.offline:
+            egress = _start_egress(bwrap, empty_proc)
         argv: list[str] = [
             bwrap,
             "--die-with-parent",
@@ -1054,7 +1058,7 @@ def prepare(plan: ToolLaunchPlan) -> PreparedSandboxLaunch:
             "--unshare-uts",
             "--unshare-cgroup",
             # Proxied calls get loopback only: the relay below is their one way out.
-            *(("--unshare-net",) if egress else ()),
+            *(("--unshare-net",) if egress or plan.offline else ()),
             # bwrap 0.6.1 lacks this; the seccomp filter refuses nested user namespaces there.
             *(("--disable-userns",) if disable_userns else ()),
             "--cap-drop",
@@ -1198,6 +1202,7 @@ def prepare(plan: ToolLaunchPlan) -> PreparedSandboxLaunch:
                 else ()
             ),
             egress_proxy = egress_url,
+            offline = plan.offline,
         )
     except Exception:
         seccomp.close()

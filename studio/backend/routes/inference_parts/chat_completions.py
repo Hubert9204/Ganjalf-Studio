@@ -5083,7 +5083,7 @@ def _media_tools(payload) -> list[dict]:
 def _creative_tools(payload) -> list[dict]:
     """creative_app and creative_generate, in a Creative Studio project (core/creative/)."""
     try:
-        from core.creative.apps import service as creative_apps
+        from core.creative.apps import service as creative_apps, suite as creative_suite
         from core.creative.generation import service as creative_generation
         from core.creative.pipeline import director as creative_director, qc as creative_qc
         from core.creative.pipeline import specialists as creative_specialists
@@ -5096,6 +5096,7 @@ def _creative_tools(payload) -> list[dict]:
             creative_director.TOOL,
             creative_specialists.TOOL,
             creative_apps.TOOL,
+            creative_suite.TOOL,
             creative_generation.TOOL,
             creative_qc.TOOL,
         ]

@@ -1,0 +1,414 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Ganjalf: the agent drives a Craft app through the app's own MCP tools. What ``creative_suite`` runs.
+
+The app lives for one call, in the OS sandbox with no network and no GPU, the project's originals
+read-only. Its own automation roots let it read the project and write only in ``OUTPUT``. Only the
+tools listed here are offered: document work, never the ones that drive a window. Paths in the
+arguments are checked before the app sees them.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import tempfile
+import time
+from pathlib import Path
+from typing import Any, Optional
+
+from .. import layout, protect
+from . import install, launch, locks, mcp, paths
+from .contract import CapabilityError
+
+OUTPUT = "assets/generated/suite"
+MAX_STEPS = 30
+_STEP_TEXT = 1500
+_RUN_SECONDS = 600
+# Argument names that hold a file. The second group also names other things in some commands
+# ("output": "newLayer"), so there only a value that looks like a file is one.
+_FILE_KEYS = frozenset({"path", "paths", "dir"})
+_MAYBE_KEYS = frozenset({"file", "files", "folder", "out", "output", "destination", "src"})
+_LOOKS_LIKE_FILE = re.compile(r"[/\\]|\.[A-Za-z0-9]{1,8}$")
+# These run any command, so a path in their arguments can be either way.
+_GENERIC = frozenset({"command_run", "command_batch", "execute", "batch"})
+
+APPS: dict[str, dict] = {
+    "soundcraft": {
+        "about": "audio editing and mixing: tracks, clips, effects, volume, export",
+        "list": "list_commands",
+        "writes": frozenset({"save_session", "bounce_mix"}),
+        "tools": (
+            "list_commands",
+            "execute",
+            "batch",
+            "inspect_session",
+            "new_session",
+            "open_session",
+            "save_session",
+            "import_audio",
+            "bounce_mix",
+        ),
+        "headless": False,
+    },
+    "photocraft": {
+        "about": "photo and raster image editing: layers, filters, adjustments, text, export",
+        "list": "command_list",
+        "writes": frozenset({"doc_save", "doc_export", "doc_export_layers"}),
+        "tools": (
+            "command_list",
+            "command_run",
+            "command_batch",
+            "doc_new",
+            "doc_open",
+            "doc_place",
+            "doc_inspect",
+            "doc_select",
+            "doc_save",
+            "doc_export",
+            "doc_export_layers",
+            "doc_close",
+            "render_preview",
+        ),
+        "headless": True,
+    },
+    "vectorcraft": {
+        "about": "vector drawing: logos, icons, illustrations, shapes, text, SVG/PDF export",
+        "list": "command_list",
+        "writes": frozenset({"save_file", "export"}),
+        "tools": (
+            "command_list",
+            "command_run",
+            "command_batch",
+            "doc_inspect",
+            "inspect_document",
+            "draw_shape",
+            "draw_path",
+            "set_paint",
+            "add_text",
+            "apply_effect",
+            "pathfinder",
+            "transform",
+            "undo",
+            "redo",
+            "open_file",
+            "save_file",
+            "export",
+            "render_preview",
+        ),
+        "headless": True,
+    },
+}
+
+TOOL = {
+    "type": "function",
+    "function": {
+        "name": "creative_suite",
+        "description": (
+            "Work with a creative app of the ArtCraft suite on this Creative Studio project, using the "
+            "app's own tools. "
+            + " ".join(f"{name}: {spec['about']}." for name, spec in APPS.items())
+            + " First action 'tools' (the app's tools and their arguments), then 'commands' with a "
+            "query to find command ids for the generic execute/command_run tools, then 'run' with "
+            "steps [{tool, arguments}]. The app is started for one call and closed after it: create "
+            "or open, edit, and save or export in the SAME 'run'. Paths are relative to the project; "
+            f"saved and exported files go under {OUTPUT}/ (a bare file name lands there). Files in "
+            "assets/source are the user's originals: read them, never write them. No network."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "app": {"type": "string", "enum": list(APPS)},
+                "action": {"type": "string", "enum": ["tools", "commands", "run"]},
+                "query": {
+                    "type": "string",
+                    "description": "commands: words that the command must mention, e.g. 'blur'",
+                },
+                "steps": {
+                    "type": "array",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "tool": {"type": "string"},
+                            "arguments": {"type": "object"},
+                        },
+                        "required": ["tool"],
+                    },
+                    "description": f"run: up to {MAX_STEPS} calls, in order; stops at the first error",
+                },
+            },
+            "required": ["app", "action"],
+        },
+    },
+}
+
+
+def _project_path(workdir: str, given: str, *, app: str, write: Optional[bool]) -> str:
+    """The absolute path for a path argument, inside the project; writes only under OUTPUT.
+
+    ``write`` None: a file that does not exist yet is one to be written.
+    """
+    root = Path(workdir)
+    text = given.strip()
+    if not os.path.isabs(text):
+        normal = text.replace("\\", "/")
+        here, under = (root / normal).exists(), f"{OUTPUT}/{normal}"
+        if write is None:
+            write = not here and not (root / under).exists()
+        if not here and not normal.startswith("assets/") and (write or (root / under).exists()):
+            text = under
+    elif write is None:
+        write = not os.path.exists(text)
+    full = paths.resolve(workdir, text, write = bool(write), app = app)
+    base = os.path.join(workdir, *(OUTPUT.split("/") if write else ()))
+    if full != base and not full.startswith(base + os.sep):
+        where = f"saved files go under {OUTPUT}/" if write else "only project files can be used"
+        raise CapabilityError(f"{given}: {where}")
+    return full
+
+
+def _checked(
+    value: Any,
+    workdir: str,
+    *,
+    app: str,
+    tool_name: str,
+    key: str = "",
+) -> Any:
+    """``value`` with every path argument checked and made absolute, however deeply it is nested."""
+    if isinstance(value, dict):
+        return {
+            k: _checked(v, workdir, app = app, tool_name = tool_name, key = str(k))
+            for k, v in value.items()
+        }
+    if isinstance(value, list):
+        return [_checked(v, workdir, app = app, tool_name = tool_name, key = key) for v in value]
+    # A "path" can also be a list of points or of layer indexes: only text is a file.
+    if not isinstance(value, str) or not value.strip():
+        return value
+    lowered = key.lower()
+    named = lowered in _FILE_KEYS or lowered.endswith(("path", "dir"))
+    if not named and lowered not in _MAYBE_KEYS:
+        return value
+    generic = tool_name in _GENERIC
+    if (generic or not named) and not _LOOKS_LIKE_FILE.search(value):
+        return value
+    write = None if generic else tool_name in APPS[app]["writes"]
+    return _project_path(workdir, value, app = app, write = write)
+
+
+def check_steps(app: str, steps: Any, workdir: str) -> list[tuple[str, dict]]:
+    if not isinstance(steps, list) or not 1 <= len(steps) <= MAX_STEPS:
+        raise CapabilityError(f"steps must be a list of 1 to {MAX_STEPS} calls")
+    spec = APPS[app]
+    out = []
+    for step in steps:
+        if not isinstance(step, dict) or set(step) - {"tool", "arguments"}:
+            raise CapabilityError("each step is {tool, arguments}")
+        name, arguments = step.get("tool"), step.get("arguments") or {}
+        if name not in spec["tools"]:
+            raise CapabilityError(
+                f"{app} has no tool {name!r} here; use one of: {', '.join(spec['tools'])}"
+            )
+        if not isinstance(arguments, dict):
+            raise CapabilityError(f"the arguments of {name} must be an object")
+        out.append((name, _checked(arguments, workdir, app = app, tool_name = name)))
+    return out
+
+
+def _output_dir(workdir: str) -> Path:
+    directory = Path(workdir).joinpath(*OUTPUT.split("/"))
+    directory.mkdir(parents = True, exist_ok = True)
+    if directory.resolve() != directory:
+        raise CapabilityError(f"{OUTPUT} is linked")
+    return directory
+
+
+def _cli(app: str) -> str:
+    checked = install.verify(app)
+    if not checked.get("intact"):
+        raise CapabilityError(
+            f"{app} is not installed or changed after install; the user installs it in Creative "
+            "Studio, Applications"
+        )
+    return checked["cli"]
+
+
+def _session(app: str, cli: str, workdir: str, directory: Path) -> mcp.Session:
+    args = [cli, "mcp"]
+    if APPS[app]["headless"]:
+        args.append("--headless")
+    args += ["--automation-read-root", workdir, "--automation-write-root", str(directory)]
+    launched = launch.start(
+        args,
+        workdir,
+        app = app,
+        read_only = (install.folder(app),),
+        gpu = False,
+        timeout = _RUN_SECONDS,
+        offline = True,
+    )
+    try:
+        return mcp.Session(launched, timeout = 30)
+    except BaseException:
+        launched.close()
+        raise
+
+
+def _offered(app: str, session: mcp.Session) -> list[dict]:
+    found = session.request("tools/list", {}, 60).get("tools") or []
+    return [tool for tool in found if tool.get("name") in APPS[app]["tools"]]
+
+
+def _describe(tool: dict) -> dict:
+    schema = tool.get("inputSchema") or {}
+    required = set(schema.get("required") or [])
+    arguments = {}
+    for name, spec in (schema.get("properties") or {}).items():
+        kind = spec.get("type") if isinstance(spec, dict) else None
+        arguments[name + ("*" if name in required else "")] = kind or "any"
+    return {
+        "tool": tool.get("name"),
+        "what": " ".join(str(tool.get("description") or "").split())[:200],
+        "arguments": arguments,
+    }
+
+
+def _matches(listed: Any, query: str) -> Any:
+    items = listed.get("commands") if isinstance(listed, dict) else listed
+    if not isinstance(items, list):
+        return str(listed)[:4000]
+    words = query.lower().split()
+    found = []
+    for item in items:
+        if not all(word in json.dumps(item).lower() for word in words):
+            continue
+        if isinstance(item, dict):
+            item = {
+                k: (v[:240] if isinstance(v, str) else v)
+                for k, v in item.items()
+                if k in ("id", "label", "params")
+            }
+        found.append(item)
+
+    def aside(item: Any) -> bool:
+        name = f"{item.get('id')} {item.get('label')}" if isinstance(item, dict) else str(item)
+        return not all(word in name.lower() for word in words)
+
+    found.sort(key = aside)
+    return {"matching": len(found), "commands": found[:25]}
+
+
+def _files(directory: Path) -> dict[Path, int]:
+    return {
+        item: item.stat().st_mtime_ns
+        for item in directory.rglob("*")
+        if item.is_file() and not item.is_symlink()
+    }
+
+
+def run(
+    app: str,
+    action: str,
+    workdir: str,
+    *,
+    query: str = "",
+    steps: Any = None,
+) -> dict:
+    """The answer to one creative_suite call. CapabilityError for what may not run."""
+    if app not in APPS:
+        raise CapabilityError(f"app must be one of: {', '.join(APPS)}")
+    if action not in ("tools", "commands", "run"):
+        raise CapabilityError("action must be tools, commands or run")
+    workdir = str(Path(workdir).resolve())
+    if not protect.is_creative(workdir):
+        raise CapabilityError("this is not a Creative Studio project")
+    if action == "commands" and not (isinstance(query, str) and query.strip()):
+        raise CapabilityError("commands needs a query, e.g. 'blur' or 'export'")
+    checked = check_steps(app, steps, workdir) if action == "run" else []
+    cli = _cli(app)
+    directory = _output_dir(workdir)
+    # One app at a time in this folder, so what a call reports as new is its own.
+    with locks.hold(str(directory), timeout = _RUN_SECONDS):
+        before = _files(directory)
+        session = _session(app, cli, workdir, directory)
+        try:
+            if action == "tools":
+                return {"app": app, "tools": [_describe(t) for t in _offered(app, session)]}
+            if action == "commands":
+                listed, _ = session.call(APPS[app]["list"], {}, timeout = 120)
+                return {"app": app, **{"result": _matches(listed, query)}}
+            done, failed, previews = [], None, 0
+            deadline = time.monotonic() + _RUN_SECONDS
+            for index, (name, arguments) in enumerate(checked, 1):
+                try:
+                    left = max(1.0, min(180.0, deadline - time.monotonic()))
+                    reply, images = session.call(name, arguments, timeout = left)
+                except mcp.McpError as exc:
+                    failed = {"step": index, "tool": name, "error": str(exc)[:600]}
+                    break
+                text = reply if isinstance(reply, str) else json.dumps(reply, ensure_ascii = False)
+                entry = {"step": index, "tool": name, "result": text[:_STEP_TEXT]}
+                for data in images:
+                    previews += 1
+                    target = directory / f"preview-{time.time_ns()}-{previews}.png"
+                    target.write_bytes(data)
+                    entry["preview"] = paths.project_relative(workdir, str(target))
+                done.append(entry)
+        finally:
+            session.close()
+        files = sorted(
+            paths.project_relative(workdir, str(item))
+            for item, stamp in _files(directory).items()
+            if before.get(item) != stamp
+        )
+    return {"app": app, "ok": failed is None, "steps": done, "failed": failed, "files": files}
+
+
+def tool(arguments: Any, workdir: str) -> str:
+    """The creative_suite tool."""
+    if isinstance(arguments, str):
+        try:
+            arguments = json.loads(arguments)
+        except ValueError:
+            return "Error: creative_suite arguments are not valid JSON"
+    if not isinstance(arguments, dict):
+        return "Error: creative_suite needs an object with app and action"
+    try:
+        result = run(
+            str(arguments.get("app") or ""),
+            str(arguments.get("action") or ""),
+            workdir,
+            query = str(arguments.get("query") or ""),
+            steps = arguments.get("steps"),
+        )
+    except (CapabilityError, mcp.McpError, install.InstallError, locks.LockTimeout) as exc:
+        return f"Error: {exc}"
+    except Exception as exc:  # noqa: BLE001 - an app's fault is the caller's answer, not a crash
+        from core.inference.os_sandbox import SandboxUnavailableError
+        if isinstance(exc, SandboxUnavailableError):
+            return f"Error: the app cannot start in the sandbox here: {exc}"
+        return f"Error: {type(exc).__name__}: {exc}"
+    text = json.dumps(result, ensure_ascii = False)
+    return f"Error: {text}" if result.get("ok") is False else text
+
+
+def probe(app: str, cli: str) -> dict:
+    """The installed app starts offline in the sandbox and offers the tools Ganjalf uses."""
+    os.makedirs(install.apps_root(), exist_ok = True)
+    workdir = tempfile.mkdtemp(prefix = ".suite-probe-", dir = install.apps_root())
+    try:
+        workdir = str(Path(workdir).resolve())
+        layout.init(workdir, "Suite probe")
+        session = _session(app, cli, workdir, _output_dir(workdir))
+        try:
+            names = {t.get("name") for t in _offered(app, session)}
+        finally:
+            session.close()
+        missing = sorted(set(APPS[app]["tools"]) - names)
+        if missing:
+            raise CapabilityError(f"{app} does not offer {', '.join(missing)}")
+        return {"tools": len(names)}
+    finally:
+        shutil.rmtree(workdir, ignore_errors = True)

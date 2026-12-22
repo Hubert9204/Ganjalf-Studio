@@ -1,0 +1,192 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Ganjalf: creative_suite, the agent's way into the Craft apps' own MCP tools.
+
+The real apps run when GANJALF_TEST_CRAFT_ARCHIVES names a folder with one subfolder per app holding
+its pinned Linux x86_64 archive.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, os.path.dirname(__file__))
+
+from core.creative.apps import install, launch, suite  # noqa: E402
+from core.creative.apps.contract import CapabilityError  # noqa: E402
+from core.inference import os_sandbox  # noqa: E402
+from test_ganjalf_creative_apps import (  # noqa: E402,F401 - fixtures
+    BWRAP,
+    apps_home,
+    project,
+)
+
+ARCHIVES = os.environ.get("GANJALF_TEST_CRAFT_ARCHIVES", "")
+needs_bwrap = pytest.mark.skipif(not BWRAP, reason = "needs bubblewrap")
+needs_apps = pytest.mark.skipif(
+    not (BWRAP and ARCHIVES and os.path.isdir(ARCHIVES)),
+    reason = "needs bubblewrap and GANJALF_TEST_CRAFT_ARCHIVES",
+)
+
+
+def _one(app: str, tool: str, arguments: dict, workdir: str) -> dict:
+    return suite.check_steps(app, [{"tool": tool, "arguments": arguments}], workdir)[0][1]
+
+
+def test_only_the_listed_tools_run(project):
+    with pytest.raises(CapabilityError, match = "has no tool"):
+        suite.check_steps("vectorcraft", [{"tool": "open_window"}], str(project))
+    with pytest.raises(CapabilityError, match = "1 to"):
+        suite.check_steps("vectorcraft", [{"tool": "undo"}] * 31, str(project))
+    with pytest.raises(CapabilityError, match = "each step"):
+        suite.check_steps("vectorcraft", [{"tool": "undo", "x": 1}], str(project))
+
+
+def test_paths_stay_in_the_project_and_writes_in_their_folder(project, tmp_path):
+    root = str(Path(project).resolve())
+    out = os.path.join(root, *suite.OUTPUT.split("/"))
+    source = os.path.join(root, "assets", "source", "a.png")
+    Path(source).parent.mkdir(parents = True, exist_ok = True)
+    Path(source).write_bytes(b"x")
+
+    assert _one("photocraft", "doc_export", {"path": "card.png"}, root)["path"] == os.path.join(
+        out, "card.png"
+    )
+    assert _one("photocraft", "doc_open", {"path": "assets/source/a.png"}, root)["path"] == source
+    for bad in ("../x.png", "/etc/passwd", str(tmp_path / "x.png")):
+        with pytest.raises(CapabilityError):
+            _one("photocraft", "doc_open", {"path": bad}, root)
+    with pytest.raises(CapabilityError, match = "originals"):
+        _one("photocraft", "doc_export", {"path": "assets/source/a.png"}, root)
+    with pytest.raises(CapabilityError, match = "go under"):
+        _one("photocraft", "doc_export", {"path": "assets/other.png"}, root)
+    with pytest.raises(CapabilityError):
+        _one("photocraft", "command_run", {"id": "x", "params": {"path": "../../x.png"}}, root)
+
+
+def test_words_that_only_look_like_paths_are_left_alone(project):
+    root = str(Path(project).resolve())
+    points = {"path": [[0, 0], [1, 1]]}
+    assert _one("vectorcraft", "draw_path", points, root) == points
+    named = {"id": "select.mask", "params": {"output": "newLayer", "path": "Path 1"}}
+    assert _one("photocraft", "command_run", named, root) == named
+    nested = {"id": "file.export", "params": {"path": "a.png"}}
+    assert _one("photocraft", "command_run", nested, root)["params"]["path"] == os.path.join(
+        root, *suite.OUTPUT.split("/"), "a.png"
+    )
+
+
+def test_commands_that_name_the_words_come_first():
+    listed = [
+        {"id": "view.rulers", "label": "Rulers", "params": "for a new document"},
+        {"id": "file.new", "label": "New document"},
+    ]
+    found = suite._matches({"commands": listed}, "new document")
+    assert [c["id"] for c in found["commands"]] == ["file.new", "view.rulers"]
+
+
+def test_a_sandbox_that_cannot_cut_the_network_refuses(project, monkeypatch):
+    cleaned = []
+
+    class Prepared:
+        offline = False
+
+        def cleanup(self):
+            cleaned.append(True)
+
+    monkeypatch.setattr(os_sandbox, "prepare_tool_launch", lambda plan: Prepared())
+    with pytest.raises(os_sandbox.SandboxUnavailableError, match = "without a network"):
+        launch.start(["/bin/true"], str(project), app = "photocraft", offline = True)
+    assert cleaned
+
+
+@needs_bwrap
+def test_an_offline_launch_has_no_network(project):
+    launched = launch.start(
+        ["/bin/cat", "/proc/net/dev"], str(project), app = "photocraft", offline = True, timeout = 30
+    )
+    try:
+        out, _ = launched.proc.communicate(timeout = 30)
+    finally:
+        launched.close()
+    text = out if isinstance(out, str) else out.decode()
+    names = [line.split(":")[0].strip() for line in text.splitlines()[2:]]
+    assert names == ["lo"]
+
+
+def test_the_suite_tool_asks_first_and_counts_as_writing():
+    from core.creative import changes
+    from state.tool_policy import needs_tool_confirmation
+
+    for mode in ("ask", "auto"):
+        assert needs_tool_confirmation(
+            confirm_tool_calls = True,
+            bypass_permissions = False,
+            permission_mode = mode,
+            name = "creative_suite",
+            arguments = {"app": "photocraft", "action": "run", "steps": []},
+        )
+    assert "creative_suite" in changes.WRITING_TOOLS
+
+
+def test_not_installed_says_who_installs_it(project):
+    answer = suite.tool({"app": "vectorcraft", "action": "tools"}, str(project))
+    assert answer.startswith("Error:") and "not installed" in answer
+
+
+def test_a_completion_script_is_not_the_program(tmp_path):
+    top = tmp_path / "pack"
+    for rel in ("share/bash-completion/completions", "bin"):
+        (top / rel).mkdir(parents = True)
+        (top / rel / "soundcraft-cli").write_text("x")
+    assert install.find_cli("soundcraft", str(top)) == str(top / "bin" / "soundcraft-cli")
+
+
+@needs_apps
+def test_the_three_apps_make_files_through_their_own_tools(project):
+    for app in suite.APPS:
+        name = install.PINNED[app]["assets"][("linux", "x86_64")][0]
+        install.install(app, archive = os.path.join(ARCHIVES, app, name))
+    root = str(Path(project).resolve())
+    Path(root, "assets", "source").mkdir(parents = True, exist_ok = True)
+    subprocess.run(
+        ["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i", "sine=f=440:d=2"]
+        + [os.path.join(root, "assets", "source", "tone.wav")],
+        check = True,
+    )
+
+    def run(app, *steps):
+        answer = suite.tool(
+            {
+                "app": app,
+                "action": "run",
+                "steps": [{"tool": t, "arguments": a} for t, a in steps],
+            },
+            root,
+        )
+        assert not answer.startswith("Error"), answer
+        return json.loads(answer)["files"]
+
+    assert f"{suite.OUTPUT}/mix.wav" in run(
+        "soundcraft",
+        ("new_session", {}),
+        ("import_audio", {"path": "assets/source/tone.wav"}),
+        ("bounce_mix", {"path": "mix.wav"}),
+    )
+    assert f"{suite.OUTPUT}/card.png" in run(
+        "photocraft",
+        ("doc_new", {"width": 320, "height": 200}),
+        ("doc_export", {"path": "card.png"}),
+    )
+    assert f"{suite.OUTPUT}/logo.svg" in run(
+        "vectorcraft",
+        ("draw_shape", {"shape": "ellipse", "x": 8, "y": 8, "width": 64, "height": 64}),
+        ("export", {"path": "logo.svg", "format": "svg"}),
+    )
+    listed = suite.tool({"app": "photocraft", "action": "commands", "query": "gaussian"}, root)
+    assert "filter.blur.gaussianBlur" in listed

@@ -75,6 +75,7 @@ def start(
     gpu: bool = False,
     timeout: Optional[int] = None,
     pipes: bool = True,
+    offline: bool = False,
 ) -> Launched:
     """Start ``argv`` in the sandbox. Raises os_sandbox.SandboxUnavailableError where none can run."""
     from core.inference import os_sandbox, tools
@@ -87,8 +88,14 @@ def start(
         timeout_seconds = timeout,
         read_only_paths = tuple(read_only),
         gpu = gpu,
+        offline = offline,
     )
     prepared = os_sandbox.prepare_tool_launch(plan)
+    if offline and not prepared.offline:
+        prepared.cleanup()
+        raise os_sandbox.SandboxUnavailableError(
+            "this app runs only without a network, which this sandbox cannot provide"
+        )
     kwargs: dict = {}
     if pipes:
         kwargs.update(stdin = subprocess.PIPE, stdout = subprocess.PIPE, stderr = subprocess.PIPE)
