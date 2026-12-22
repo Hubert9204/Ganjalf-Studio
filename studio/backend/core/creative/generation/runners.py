@@ -506,6 +506,22 @@ async def _in_chat_slot(ctx: Context, run: Callable[[Any], Awaitable[Any]]) -> A
                     )
 
 
+def _saved_voices_hint(ctx: Context) -> str:
+    """Which saved voices could be named: an agent cannot list them by itself."""
+    from core.inference import audio_voices
+
+    names = [f"'saved:{item['name']}'" for item in audio_voices.list_voices()[:20]]
+    if not names:
+        return ""
+    hint = f" Saved voices: {', '.join(names)}."
+    if ctx.in_turn:
+        hint += (
+            " Ask the user which one to use and pass it as 'voice'. Do not choose for them, "
+            "and do not use another speech synthesizer instead."
+        )
+    return hint
+
+
 def _require_only_this_turn() -> None:
     from core.inference.chat_media_swap import ERR_BUSY, ERR_LOAD_POLICY, _credential_can_swap
     from state import active_generations
@@ -528,7 +544,10 @@ async def local_voice(params: dict, model: str, ctx: Context) -> Output:
         try:
             return await openai_audio_speech(body, request, ctx.subject)
         except HTTPException as exc:
-            raise RunnerError(_http_text(exc)) from None
+            message = _http_text(exc)
+            if not params.get("voice") and "cloned from a recording" in message:
+                message += await asyncio.to_thread(_saved_voices_hint, ctx)
+            raise RunnerError(message) from None
 
     response = await _in_chat_slot(ctx, speak)
     return await asyncio.to_thread(_voice_output, ctx, response, params["text"])

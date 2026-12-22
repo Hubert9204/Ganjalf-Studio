@@ -743,6 +743,30 @@ def test_the_voice_runner_unloads_the_voice_model_before_loading_the_chat_back(
     ]
 
 
+@pytest.mark.parametrize("in_turn", [False, True])
+def test_a_cloning_voice_model_names_the_saved_voices(tmp_path, monkeypatch, in_turn):
+    """Without a voice the agent is told which exist and to ask, never to pick one."""
+    from fastapi import HTTPException
+
+    from core.inference import audio_voices
+    import routes.inference as inference
+
+    async def speech(body, request, subject):
+        raise HTTPException(status_code = 400, detail = "X speaks in a voice cloned from a recording.")
+
+    async def slot(ctx, run):
+        return await run(None)
+
+    monkeypatch.setattr(inference, "openai_audio_speech", speech)
+    monkeypatch.setattr(runners, "_in_chat_slot", slot)
+    monkeypatch.setattr(audio_voices, "list_voices", lambda: [{"id": "v1", "name": "Mia"}])
+    ctx = runners.Context(subject = "unsloth", scratch = str(tmp_path), in_turn = in_turn)
+    with pytest.raises(runners.RunnerError) as failed:
+        asyncio.run(runners.local_voice({"text": "Ciao"}, "chatterbox", ctx))
+    assert "Saved voices: 'saved:Mia'." in str(failed.value)
+    assert ("Ask the user" in str(failed.value)) is in_turn
+
+
 def test_the_generation_routes_are_the_owners_alone(http, monkeypatch):
     """Another account gets 403 on every generation route, before the project id is read."""
     client, _app = http
