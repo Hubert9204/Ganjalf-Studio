@@ -89,12 +89,14 @@ _RENDER_VIDEO = {
 _TEXT_BLOCK = {
     "name": "text_block",
     "description": (
-        "Put styled text on a page: one entry per line or paragraph, each with its own size, colour "
+        "Put styled text on a page, or with 'id' replace a text block that is there (same place "
+        "unless you give rect): one entry per line or paragraph, each with its own size, colour "
         "and alignment. 'right' is text set at the right edge of the same line (a price, a page "
         "number, a time). Says how much did not fit."
     ),
     "inputSchema": {
         "properties": {
+            "id": {"type": "number"},
             "page": {"type": "number, first is 1"},
             "rect": {"type": "[left, top, right, bottom] on the page, points"},
             "paragraphs": {
@@ -102,7 +104,7 @@ _TEXT_BLOCK = {
                 "left|center|right|justify, space_after?, leader? '.'}]"
             },
         },
-        "required": ["rect", "paragraphs"],
+        "required": ["paragraphs"],
     },
 }
 _BOX = {
@@ -259,7 +261,8 @@ APPS: dict[str, dict] = {
             "height, pages, margins}, then box for backgrounds, place_image for pictures and "
             "text_block for all text. Plan each page before drawing: one large title, clear groups, "
             "even margins, the content spread over the whole page. Look at every page with "
-            "render_page {page} (there the first page is 0). To restyle: inspect_document gives "
+            "render_page {page} (there the first page is 0). To change a text, text_block with its "
+            "id; to remove something, edit.clear {ids: [id]}. inspect_document gives the "
             "ids, transform.set {ids: [id], x, y, width, height} moves or resizes. PDF: execute "
             "file.exportPdf {path}."
         ),
@@ -706,6 +709,62 @@ def _box(session: mcp.Session, arguments: dict) -> dict:
 
 
 def _text_block(session: mcp.Session, arguments: dict) -> dict:
+    """A text frame with its styles, or nothing: a block that fails half way is taken away."""
+    old = arguments.get("id")
+    if old is not None:
+        arguments = {**_place(session, old), **arguments}
+    made: dict = {}
+    try:
+        out = _write_block(session, arguments, made)
+    except mcp.McpError:
+        if made:
+            _execute(session, "edit.clear", {"ids": [made["id"]]})
+        raise
+    if old is not None:
+        _execute(session, "edit.clear", {"ids": [old]})
+    return out
+
+
+def _place(session: mcp.Session, item: Any) -> dict:
+    """The page and rect of an object, as text_block takes them."""
+    found, _ = session.call("inspect_document", {}, timeout = 60)
+    for spread in found.get("spreads") or []:
+        for one in spread.get("items") or []:
+            if one.get("id") != item:
+                continue
+            left, top, right, bottom = one["bounds"]
+            pages = spread["pages"]
+            page = next((p for p in pages if p["bounds"][0] <= left < p["bounds"][2]), pages[0])
+            x, y = page["bounds"][:2]
+            return {"page": page["index"] + 1, "rect": [left - x, top - y, right - x, bottom - y]}
+    raise mcp.McpError(f"there is no object with id {item}")
+
+
+def _crossing_texts(session: mcp.Session) -> list[str]:
+    """Text frames that lie on each other, which nobody wants on a page."""
+    try:
+        found, _ = session.call("inspect_document", {}, timeout = 60)
+        out = []
+        for spread in found.get("spreads") or []:
+            texts = [
+                (item["id"], item["bounds"])
+                for item in spread.get("items") or []
+                if item.get("story") is not None and not item.get("hidden")
+            ]
+            for index, (one, a) in enumerate(texts):
+                for two, b in texts[index + 1 :]:
+                    wide = min(a[2], b[2]) - max(a[0], b[0])
+                    high = min(a[3], b[3]) - max(a[1], b[1])
+                    if wide > 3 and high > 3:
+                        out.append(
+                            f"text blocks {one} and {two} overlap by {high:.0f} pt: move one"
+                        )
+        return out[:8]
+    except (mcp.McpError, KeyError, TypeError, AttributeError):
+        return []
+
+
+def _write_block(session: mcp.Session, arguments: dict, made: dict) -> dict:
     given = arguments.get("paragraphs")
     if isinstance(given, str):
         given = [given]
@@ -718,7 +777,7 @@ def _text_block(session: mcp.Session, arguments: dict) -> dict:
     for line in lines:
         text = " ".join(line["text"].split())
         texts.append(f"{text}\t{line['right']}" if line.get("right") not in (None, "") else text)
-    made = _on_page(session, arguments, "text", text = "\n".join(texts))
+    made.update(_on_page(session, arguments, "text", text = "\n".join(texts)))
     width = arguments["rect"][2] - arguments["rect"][0]
     at, warnings = 0, []
     for line, text in zip(lines, texts):
@@ -760,7 +819,10 @@ def _text_block(session: mcp.Session, arguments: dict) -> dict:
             "smaller"
         )
     if warnings:
-        out["warnings"] = sorted(set(warnings))
+        out["fonts"] = (
+            f"{'; '.join(sorted(set(warnings)))}. The replacement is fine unless the user asked for "
+            "that font; execute font.list shows what there is"
+        )
     return out
 
 
@@ -862,20 +924,34 @@ def _run_steps(
         done.append(entry)
 
     out: dict = {"app": app, "ok": failed is None, "failed": failed, "project": None}
-    changed = any(name not in _LOOKING for name, _ in steps)
-    if failed:
-        out["note"] = (
-            "Nothing was saved from this call and the app is closed: send all the new steps again."
-            if project
-            else "The steps before this one are kept: go on from the one that failed."
-        )
-    elif changed:
+    ran = [name for name, _ in steps[: len(done)]]
+    changed = any(name not in _LOOKING for name in ran)
+    # A batch that failed may be half done: what it left behind is not worth keeping.
+    broken = failed is not None and failed["tool"] in ("batch", "command_batch")
+    if changed and not broken:
         try:
             if project:
                 call(saver, {"path": full, **save_extra})
                 out["project"] = project
         except mcp.McpError as exc:
             out["note"] = f"The editable project was not saved: {str(exc)[:300]}"
+    elif resumed and not failed:
+        out["project"] = project
+    if failed:
+        at = failed["step"]
+        if changed and not broken and "note" not in out:
+            where = f" in {project}: pass it as project" if project else ""
+            out["note"] = (
+                f"Steps 1 to {at - 1} are done and saved{where}. Do not repeat them: send step {at} "
+                "corrected and the ones after it."
+            )
+        elif "note" not in out:
+            out["note"] = "Nothing was changed by this call: send the steps again, corrected."
+    elif changed:
+        if app == "designcraft":
+            crossing = _crossing_texts(session)
+            if crossing:
+                out["overlaps"] = crossing
         if app in _PICTURES:
             if not preview:
                 try:
@@ -889,8 +965,6 @@ def _run_steps(
                     "placed, without a mostly empty page? If not, fix it with another run on this "
                     "project, not by editing the exported file."
                 )
-    elif resumed:
-        out["project"] = project
     out["steps"] = done
     return out
 

@@ -258,7 +258,20 @@ def test_work_is_kept_and_continued_in_a_later_call(project):
         },
         root,
     )
-    assert broken.startswith("Error") and "Nothing was saved" in broken
+    assert broken.startswith("Error") and "Nothing was changed" in broken
+    half = {
+        "app": "vectorcraft",
+        "action": "run",
+        "project": "half",
+        "steps": [
+            {"tool": "draw_shape", "arguments": ellipse},
+            {"tool": "draw_shape", "arguments": {"shape": "ellipse", "cx": 1}},
+        ],
+    }
+    kept = json.loads(suite.tool(half, root).removeprefix("Error: "))
+    assert kept["project"] and "Steps 1 to 1 are done" in kept["note"], kept
+    after = run("vectorcraft", [{"tool": "inspect_document"}], project = "half")
+    assert '"Ellipse"' in after["steps"][0]["result"]
 
 
 def test_a_hand_edit_of_an_export_points_to_its_project(project):
@@ -455,3 +468,18 @@ def test_styled_text_and_boxes_on_any_page(project):
     ]
     answer = suite.tool({"app": "designcraft", "action": "run", "steps": steps}, root)
     assert "there is no page 9" in answer and "box takes" in answer, answer
+    first = {"rect": [40, 40, 380, 90], "page": 2, "paragraphs": ["prima", "seconda"]}
+    bad = {"rect": [0, 0, 99, 99], "paragraphs": [{"text": "a", "color": "verde"}]}
+    steps = [steps[0], *({"tool": "text_block", "arguments": a} for a in (first, bad))]
+    call = {"app": "designcraft", "action": "run", "steps": steps, "project": "again"}
+    answer = json.loads(suite.tool(call, root).removeprefix("Error: "))
+    block = json.loads(answer["steps"][1]["result"])["id"]
+    swap = {"id": block, "paragraphs": [{"text": "nuova", "font": "Georgia"}]}
+    steps = [{"tool": "text_block", "arguments": swap}, {"tool": "inspect_document"}]
+    answer = json.loads(suite.tool({**call, "steps": steps}, root))
+    assert "replacement is fine" in answer["steps"][0]["result"]
+    document = answer["steps"][1]["result"]
+    over = {"page": 2, "rect": [50, 60, 300, 120], "paragraphs": ["sopra"]}
+    crossed = suite.tool({**call, "steps": [{"tool": "text_block", "arguments": over}]}, root)
+    assert "overlap by 30 pt" in crossed, crossed
+    assert document.count('"<text frame>"') <= 1 and f'"id": {block},' not in document
