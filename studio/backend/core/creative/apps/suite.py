@@ -86,6 +86,38 @@ _RENDER_VIDEO = {
         "required": ["path"],
     },
 }
+_TEXT_BLOCK = {
+    "name": "text_block",
+    "description": (
+        "Put styled text on a page: one entry per line or paragraph, each with its own size, colour "
+        "and alignment. 'right' is text set at the right edge of the same line (a price, a page "
+        "number, a time). Says how much did not fit."
+    ),
+    "inputSchema": {
+        "properties": {
+            "page": {"type": "number, first is 1"},
+            "rect": {"type": "[left, top, right, bottom] on the page, points"},
+            "paragraphs": {
+                "type": "[{text, right?, size?, color? '#rrggbb', bold?, italic?, font?, align? "
+                "left|center|right|justify, space_after?, leader? '.'}]"
+            },
+        },
+        "required": ["rect", "paragraphs"],
+    },
+}
+_BOX = {
+    "name": "box",
+    "description": "Put a coloured rectangle or ellipse on a page: a background, a band, a line.",
+    "inputSchema": {
+        "properties": {
+            "page": {"type": "number, first is 1"},
+            "rect": {"type": "[left, top, right, bottom] on the page, points"},
+            "color": {"type": "'#rrggbb'"},
+            "shape": {"type": "rectangle|ellipse"},
+        },
+        "required": ["rect", "color"],
+    },
+}
 _VIDEO_FORMATS = {".mp4": "h264", ".webm": "webm", ".mov": "prores", ".gif": "gif"}
 
 APPS: dict[str, dict] = {
@@ -221,14 +253,15 @@ APPS: dict[str, dict] = {
             "export_png",
         ),
         "preview": "render_page",
+        "own": (_TEXT_BLOCK, _BOX),
         "tips": (
-            "Sizes are in points (A4 is 595x842). Start with new_document, add text with execute "
-            "frame.create {rect: [left, top, right, bottom], content: 'text'} and set_story_text, "
-            "pictures with place_image. Style text: swatch.create {name, color: '#12306b'}, text.select "
-            "{story, anchor: 0, focus: length}, type.char {attrs: {size, fill: swatch name, "
-            "fontStyle: 'Bold'}}, type.para {align: 'center'}. Move or resize a frame: "
-            "transform.set {ids: [id], x, y, width, height}. Spread the content over the whole "
-            "page, with the main message large. PDF: execute file.exportPdf {path}."
+            "Sizes are in points (A4 is 595x842, A5 420x595). Start with new_document {width, "
+            "height, pages, margins}, then box for backgrounds, place_image for pictures and "
+            "text_block for all text. Plan each page before drawing: one large title, clear groups, "
+            "even margins, the content spread over the whole page. Look at every page with "
+            "render_page {page} (there the first page is 0). To restyle: inspect_document gives "
+            "ids, transform.set {ids: [id], x, y, width, height} moves or resizes. PDF: execute "
+            "file.exportPdf {path}."
         ),
         "headless": True,
     },
@@ -545,6 +578,9 @@ def _help(app: str, session: mcp.Session, name: str, arguments: dict) -> str:
             for tool in _offered(app, session):
                 if tool.get("name") == name:
                     return f"{name} takes: {json.dumps(_describe(tool)['arguments'])[:900]}"
+            for own in APPS[app].get("own", ()):
+                if own["name"] == name:
+                    return f"{name} takes: {json.dumps(_describe(own)['arguments'])[:900]}"
             return ""
         items = _commands(session.call(APPS[app]["list"], {}, timeout = 60)[0])
         given = str(arguments.get(key) or "")
@@ -615,6 +651,115 @@ def _fit_page(session: mcp.Session, arguments: dict) -> dict:
     return sized
 
 
+def _page_corner(session: mcp.Session, page: Any) -> tuple[int, float, float]:
+    """(spread, x, y) of a page's top left corner; facing pages share one spread."""
+    number = page if isinstance(page, int) and not isinstance(page, bool) else 1
+    found, _ = session.call("inspect_document", {}, timeout = 60)
+    for spread in found.get("spreads") or []:
+        for one in spread.get("pages") or []:
+            if one.get("index") == number - 1:
+                return spread["index"], one["bounds"][0], one["bounds"][1]
+    raise mcp.McpError(f"there is no page {number}: the first one is 1 of {found.get('pageCount')}")
+
+
+def _on_page(session: mcp.Session, arguments: dict, content: str, **more: Any) -> dict:
+    rect = arguments.get("rect")
+    if (
+        not isinstance(rect, list)
+        or len(rect) != 4
+        or any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in rect)
+        or rect[2] <= rect[0]
+        or rect[3] <= rect[1]
+    ):
+        raise mcp.McpError("rect is [left, top, right, bottom], right and bottom being larger")
+    spread, x, y = _page_corner(session, arguments.get("page"))
+    placed = [rect[0] + x, rect[1] + y, rect[2] + x, rect[3] + y]
+    params = {"spread": spread, "rect": placed, "content": content, **more}
+    return _execute(session, "frame.create", params)
+
+
+def _execute(session: mcp.Session, command: str, params: dict) -> Any:
+    return session.call("execute", {"command": command, "params": params}, timeout = 60)[0]
+
+
+def _swatch(session: mcp.Session, colour: Any) -> str:
+    if not isinstance(colour, str) or not re.fullmatch(r"#?[0-9a-fA-F]{6}", colour.strip()):
+        raise mcp.McpError(f"a colour is written '#rrggbb', not {colour!r}")
+    value = "#" + colour.strip().lstrip("#").lower()
+    try:
+        made = _execute(session, "swatch.create", {"name": f"c{value[1:]}", "color": value})
+        return made["name"]
+    except mcp.McpError:  # it is there from an earlier step
+        return f"c{value[1:]}"
+
+
+def _box(session: mcp.Session, arguments: dict) -> dict:
+    fill = _swatch(session, arguments.get("color"))
+    shape = "ellipse" if arguments.get("shape") == "ellipse" else "rectangle"
+    made = _on_page(session, arguments, "unassigned", shape = shape)
+    _execute(session, "object.fill", {"ids": [made["id"]], "swatch": fill})
+    return {"id": made["id"]}
+
+
+def _text_block(session: mcp.Session, arguments: dict) -> dict:
+    given = arguments.get("paragraphs")
+    if isinstance(given, str):
+        given = [given]
+    if not isinstance(given, list) or not given:
+        raise mcp.McpError("paragraphs is a list of {text, size, color, bold, align, ...}")
+    lines = [{"text": item} if isinstance(item, str) else item for item in given]
+    if any(not isinstance(line, dict) or not isinstance(line.get("text"), str) for line in lines):
+        raise mcp.McpError("each paragraph needs a text")
+    texts = []
+    for line in lines:
+        text = " ".join(line["text"].split())
+        texts.append(f"{text}\t{line['right']}" if line.get("right") not in (None, "") else text)
+    made = _on_page(session, arguments, "text", text = "\n".join(texts))
+    width = arguments["rect"][2] - arguments["rect"][0]
+    at, warnings = 0, []
+    for line, text in zip(lines, texts):
+        size = len(text.encode("utf-8"))
+        where = {"story": made["story"], "anchor": at, "focus": at + size}
+        at += size + 1
+        if not size:
+            continue
+        _execute(session, "text.select", where)
+        letters: dict[str, Any] = {}
+        if isinstance(line.get("size"), (int, float)):
+            letters["size"] = line["size"]
+        if line.get("color"):
+            letters["fill"] = _swatch(session, line["color"])
+        if isinstance(line.get("font"), str):
+            letters["fontFamily"] = line["font"]
+        style = " ".join(n for n, k in (("Bold", "bold"), ("Italic", "italic")) if line.get(k))
+        if style:
+            letters["fontStyle"] = style
+        if letters:
+            said = _execute(session, "type.char", {"attrs": letters})
+            warnings += (said or {}).get("warnings") or []
+        block: dict[str, Any] = {"hyphenate": False}
+        if line.get("align") in ("left", "center", "right", "justify"):
+            block["align"] = line["align"]
+        if isinstance(line.get("space_after"), (int, float)):
+            block["spaceAfter"] = line["space_after"]
+        if "\t" in text:
+            stop = {"position": width - 1, "align": "right"}
+            if line.get("leader"):
+                stop["leader"] = str(line["leader"])[:8]
+            block.update(tabs = [stop], align = "left")
+        _execute(session, "type.para", {"attrs": block})
+    story, _ = session.call("get_story", {"story": made["story"]}, timeout = 60)
+    out = {"id": made["id"], "story": made["story"], "lines": story.get("lines")}
+    if story.get("overset") is not None:
+        out["does_not_fit"] = (
+            f"{story.get('oversetChars')} characters are cut off: make the rect taller or the text "
+            "smaller"
+        )
+    if warnings:
+        out["warnings"] = sorted(set(warnings))
+    return out
+
+
 def _render_video(session: mcp.Session, arguments: dict, timeout: float) -> dict:
     path = arguments.get("path")
     kind = _VIDEO_FORMATS.get(Path(path).suffix.lower()) if isinstance(path, str) else None
@@ -679,6 +824,10 @@ def _run_steps(
     def call(name: str, arguments: dict) -> tuple[Any, list[bytes]]:
         if name == _FIT_PAGE["name"]:
             return _fit_page(session, arguments), []
+        if name == _TEXT_BLOCK["name"]:
+            return _text_block(session, arguments), []
+        if name == _BOX["name"]:
+            return _box(session, arguments), []
         left = max(1.0, deadline - time.monotonic())
         if name == _RENDER_VIDEO["name"]:
             return _render_video(session, arguments, left), []

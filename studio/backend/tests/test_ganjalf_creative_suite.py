@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -414,3 +415,39 @@ def test_a_failed_step_says_what_the_command_takes(project):
     steps = [{"tool": "new_document"}, {"tool": "execute", "arguments": wrong}]
     answer = suite.tool({"app": "designcraft", "action": "run", "steps": steps}, root)
     assert "swatch.create takes: " in answer and "color" in answer, answer
+
+
+@needs_apps
+def test_styled_text_and_boxes_on_any_page(project):
+    name = install.PINNED["designcraft"]["assets"][("linux", "x86_64")][0]
+    install.install("designcraft", archive = os.path.join(ARCHIVES, "designcraft", name))
+    root = str(Path(project).resolve())
+    lines = [
+        {"text": "Città & caffè — più buono", "size": 30, "color": "#aa2211", "bold": True},
+        {"text": "Espresso", "right": "€ 1,20", "leader": ".", "size": 12},
+        "una riga semplice",
+        {"text": "in fondo", "align": "center", "italic": True, "color": "#aa2211"},
+    ]
+    steps = [
+        {"tool": "new_document", "arguments": {"width": 420, "height": 595, "pages": 3}},
+        {"tool": "box", "arguments": {"page": 3, "rect": [0, 0, 420, 200], "color": "#ffeecc"}},
+        {
+            "tool": "text_block",
+            "arguments": {"page": 3, "rect": [40, 40, 380, 260], "paragraphs": lines},
+        },
+        {"tool": "text_block", "arguments": {"rect": [40, 40, 90, 50], "paragraphs": lines}},
+        {"tool": "render_page", "arguments": {"page": 2}},
+    ]
+    answer = suite.tool({"app": "designcraft", "action": "run", "steps": steps}, root)
+    assert not answer.startswith("Error"), answer
+    done = json.loads(answer)["steps"]
+    assert "does_not_fit" not in done[2]["result"] and "warnings" not in done[2]["result"], done[2]
+    assert "does_not_fit" in done[3]["result"]
+    if os.environ.get("GANJALF_TEST_KEEP"):
+        shutil.copy(os.path.join(root, done[4]["preview"]), os.environ["GANJALF_TEST_KEEP"])
+    steps = [
+        steps[0],
+        {"tool": "box", "arguments": {"page": 9, "rect": [0, 0, 9, 9], "color": "#fff000"}},
+    ]
+    answer = suite.tool({"app": "designcraft", "action": "run", "steps": steps}, root)
+    assert "there is no page 9" in answer and "box takes" in answer, answer
