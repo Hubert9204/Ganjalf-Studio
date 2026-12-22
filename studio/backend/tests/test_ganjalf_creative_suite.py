@@ -314,6 +314,21 @@ def test_the_page_is_fitted_around_the_drawing(project):
     ]
     answer = suite.tool({"app": "vectorcraft", "action": "run", "steps": steps}, root)
     assert json.loads(answer)["project"].endswith("dot.vectorcraft")
+    text = {"text": "Ciao", "x": 140, "y": 75, "size": 12, "justify": "center"}
+    more = [
+        {"tool": "add_text", "arguments": text},
+        {"tool": "export", "arguments": {"path": "word.svg"}},
+        {"tool": "export", "arguments": {"path": "word.png"}},
+        {"tool": "export", "arguments": {"path": "white.png", "options": {"background": "white"}}},
+    ]
+    answer = suite.tool({"app": "vectorcraft", "action": "run", "steps": steps[:2] + more}, root)
+    assert not answer.startswith("Error"), answer
+    from PIL import Image
+
+    out = Path(root, *suite.OUTPUT.split("/"))
+    assert "<text" not in (out / "word.svg").read_text()
+    assert Image.open(out / "word.png").convert("RGBA").getpixel((1, 1))[3] == 0
+    assert Image.open(out / "white.png").convert("RGBA").getpixel((1, 1)) == (255, 255, 255, 255)
     svg = Path(root, *suite.OUTPUT.split("/"), "dot.svg").read_text()
     assert 'width="100"' in svg and 'height="60"' in svg, svg[:400]
 

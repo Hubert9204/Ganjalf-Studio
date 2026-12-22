@@ -213,7 +213,9 @@ APPS: dict[str, dict] = {
             "A new document is a 612x792 page. Before exporting a logo, icon or illustration use "
             "fit_page, so the page ends around the drawing. Shapes get a black outline unless "
             "stroke is 'none'. To centre text on a shape: point text with justify center and x at "
-            "the shape's centre."
+            "the shape's centre. Exports are made for use elsewhere: SVG text becomes shapes "
+            "(outlineText false keeps it as text), PNG has no background unless you draw one or "
+            "give options {background: 'white'}."
         ),
         "headless": True,
     },
@@ -875,6 +877,20 @@ def _write_block(session: mcp.Session, arguments: dict, made: dict) -> dict:
     return out
 
 
+def _portable(arguments: dict) -> dict:
+    """An export that looks the same in the other apps: letters as shapes, no white behind a PNG. The
+    text stays text in the editable project."""
+    path = str(arguments.get("path") or "")
+    kind = str(arguments.get("format") or Path(path).suffix.lstrip(".")).lower()
+    if kind in ("svg", "svgz"):
+        return {"outlineText": True, **arguments}
+    if kind in ("png", "webp"):
+        given = arguments.get("options")
+        options = given if isinstance(given, dict) else {}
+        return {**arguments, "options": {"background": "transparent", **options}}
+    return arguments
+
+
 def _center_layers(session: mcp.Session, arguments: dict) -> dict:
     layers, at = arguments.get("layers"), arguments.get("at")
     if not isinstance(layers, list) or not layers:
@@ -961,6 +977,8 @@ def _run_steps(
             return _fit_page(session, arguments), []
         if name == _CENTER["name"]:
             return _center_layers(session, arguments), []
+        if app == "vectorcraft" and name == "export":
+            arguments = _portable(arguments)
         margins = arguments.get("margins")
         if name == "new_document" and isinstance(margins, list) and len(margins) == 4:
             sides = dict(zip(("top", "outside", "bottom", "inside"), margins))
