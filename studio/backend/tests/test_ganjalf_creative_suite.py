@@ -287,6 +287,8 @@ def test_work_is_kept_and_continued_in_a_later_call(project):
             {"app": "vectorcraft", "action": "fix", "steps": [good]}, root
         )
     assert '"Ellipse"' in after["steps"][0]["result"]
+    assert "already there" in after["continued"]  # by its name
+    assert "continued" not in second  # by the path an earlier result gave
 
 
 def test_a_hand_edit_of_an_export_points_to_its_project(project):
@@ -376,6 +378,7 @@ def test_motion_layout_and_photo_apps_make_files_and_keep_their_work(project):
     from PIL import Image
 
     big = {"text": "5", "name": "five", "size": 100, "fill": "#ffffff"}
+    time = {"layers": ["five"], "in": 0.2, "out": 0.9}
     pop = [{"time": 0, "value": 0}, {"time": 0.5, "value": 100}]
     for extra, middle in (({}, (160, 90)), ({"at": [80, 60]}, (80, 60))):
         shown = run(
@@ -387,8 +390,11 @@ def test_motion_layout_and_photo_apps_make_files_and_keep_their_work(project):
             ("execute_command", {"command": "layer.newText", "params": big}),
             ("center_layers", {"layers": ["five"], **extra}),
             ("add_keyframe", {"layer": "five", "path": "transform/opacity", "keys": pop}),
+            ("execute_command", {"command": "layer.timing", "params": time}),
+            ("get_layer", {"layer": "five", "depth": 1}),
             ("render_preview", {"time": 0.8, "max_side": 0}),
         )
+        assert '"in": 0.2' in shown["steps"][-2]["result"], shown["steps"][-2]
         picture = Image.open(os.path.join(root, shown["steps"][-1]["preview"])).convert("L")
         left, top, right, bottom = picture.point(lambda v: 255 * (v > 90)).getbbox()
         assert abs((left + right) / 2 - middle[0]) <= 2, (left, right)

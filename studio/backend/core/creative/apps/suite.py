@@ -247,7 +247,7 @@ APPS: dict[str, dict] = {
             "then layer.newText {text, size, fill, position}, layer.newSolid, or a picture "
             "(PNG, JPEG, SVG): file.import {paths}, then layer.addItem {item, position, duration}. "
             "Give each layer a name when you make it: every later step of the same call can use the "
-            "name as layer. Text starts at its position instead of being centred on it: use center_layers {layers, "
+            "name as layer. When a layer shows: layer.timing {layers, in, out} in seconds. Text starts at its position instead of being centred on it: use center_layers {layers, "
             "at} for exact placing, never pixels guessed from a picture. "
             "Animate with add_keyframe, e.g. path transform/opacity, keys [{time, value}]. Finish "
             "with render_video."
@@ -949,6 +949,7 @@ def _run_steps(
     directory: Path,
     steps: list[tuple[str, dict]],
     project: str,
+    given: str = "",
 ) -> dict:
     """Open the project if it exists, run the steps, then keep the work and show it."""
     _, opener, saver, save_extra = APPS[app]["project"] or ("", "", "", {})
@@ -1012,6 +1013,12 @@ def _run_steps(
         done.append(entry)
 
     out: dict = {"app": app, "ok": failed is None, "failed": failed, "project": None}
+    if resumed and not given.strip().lower().endswith(APPS[app]["project"][0]):
+        # Named, not pointed at: it may be another job's, of another day.
+        out["continued"] = (
+            f"{project} was already there, so this call went on from what it holds. If the user asked "
+            "for something new, start again with another project name."
+        )
     ran = [name for name, _ in steps[: len(done)]]
     changed = any(name not in _LOOKING for name in ran)
     # A batch that failed may be half done: what it left behind is not worth keeping.
@@ -1107,7 +1114,7 @@ def run(
                 listed, _ = session.call(APPS[app]["list"], {}, timeout = 120)
                 return {"app": app, "result": _matches(listed, query)}
             target = _project_file(app, project, checked)
-            result = _run_steps(app, session, workdir, directory, checked, target)
+            result = _run_steps(app, session, workdir, directory, checked, target, project)
         finally:
             session.close()
         files = sorted(
