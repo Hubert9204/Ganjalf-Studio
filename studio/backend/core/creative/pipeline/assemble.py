@@ -18,8 +18,10 @@ import wave
 from typing import Callable, Optional
 
 from core.creative import otio, schema
+from core.creative.apps import cards
+from core.creative.apps.contract import CapabilityError
 
-from . import state
+from . import look, state
 
 MEDIA = "timeline/main.media.json"
 OTIO = "timeline/main.otio"
@@ -197,7 +199,15 @@ def media_project(
         seconds = scene.get("duration_seconds")
         if not seconds:
             raise AssemblyError(f"scene {sid} has no length", owner = "director")
-        asset = state.asset_by_id(doc, scene.get("asset") or "")
+        if scene.get("card"):
+            # The card is drawn at the size of this film, so each format has one that fits it.
+            try:
+                made = cards.film(workdir, scene["card"], (width, height), float(seconds), FPS)
+            except CapabilityError as exc:
+                raise AssemblyError(f"scene {sid}: {exc}", owner = "director") from None
+            asset = {"id": f"{sid}-card", "kind": "video", "path": made, "card": True}
+        else:
+            asset = state.asset_by_id(doc, scene.get("asset") or "")
         if asset is None:
             raise AssemblyError(
                 f"scene {sid} has no picture yet: generate one from its prompt or choose an asset",
@@ -208,10 +218,25 @@ def media_project(
                 f"scene {sid}: asset {asset['id']} is {asset.get('kind')}, not a picture"
             )
         clip: dict = {"file": asset["path"]}
-        if asset["kind"] == "video" and run is not None:
+        start = 0.0 if asset.get("card") else float(scene.get("start") or 0.0)
+        if asset["kind"] == "video" and run is not None and not asset.get("card"):
             clip["file"] = sdr_source(workdir, asset, run)
+        if scene.get("look") and run is not None and not asset.get("card"):
+            try:
+                clip["file"] = look.graded(
+                    workdir,
+                    clip["file"],
+                    str(asset["sha256"]),
+                    asset["kind"],
+                    scene["look"],
+                    start,
+                    float(seconds),
+                    run,
+                )
+            except look.LookError as exc:
+                raise AssemblyError(f"scene {sid}: {exc}") from None
+            start = 0.0  # the copy is that part of the video, from its beginning
         if asset["kind"] == "video":
-            start = float(scene.get("start") or 0.0)
             clip.update(start = start, end = round(start + float(seconds), 3))
         else:
             clip["end"] = float(seconds)

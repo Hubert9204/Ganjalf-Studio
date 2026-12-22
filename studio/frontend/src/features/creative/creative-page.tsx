@@ -242,6 +242,7 @@ function Workspace({ id, title, tr }: { id: string; title: string; tr: Translate
             <div className="flex items-start justify-between gap-3"><h3 className="font-medium text-sm">{index + 1}. {scene.title ?? scene.id}</h3><span className="shrink-0 text-xs tabular-nums text-muted-foreground">{scene.duration_seconds} s</span></div>
             {scene.description && <p className="whitespace-pre-wrap text-sm">{scene.description}</p>}
             {scene.prompt && <p className="whitespace-pre-wrap text-sm text-muted-foreground">{tr("Visual:", "Visuale:")} {scene.prompt}</p>}
+            {scene.card && <p className="text-sm">{tr("Animated card:", "Scheda animata:")} {[scene.card.title, scene.card.line].filter(Boolean).join(" · ") || scene.card.logo}</p>}
             {scene.title_text && <p className="text-sm">{tr("Title:", "Titolo:")} {scene.title_text}</p>}
             {scene.voice_text && <p className="text-sm">{tr("Voice:", "Voce:")} {scene.voice_text}</p>}
             {doc.assets.filter(a => a.id === scene.asset || a.id === scene.voice_asset).map(a => <AssetCard key={a.id} asset={a} path={path} tr={tr} />)}

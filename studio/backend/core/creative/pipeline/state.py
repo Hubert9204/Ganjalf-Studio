@@ -34,6 +34,8 @@ PRODUCTION_FIELDS = (
     "voice_asset",
     "volume",
     "voice_volume",
+    "card",
+    "look",
 )
 SCENE_FIELDS = STRUCTURE_FIELDS + PRODUCTION_FIELDS + ("status",)
 MAX_HISTORY = 60

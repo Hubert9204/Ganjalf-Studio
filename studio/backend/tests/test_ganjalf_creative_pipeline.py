@@ -677,7 +677,7 @@ def test_the_storyboard_is_checked_before_it_is_shown(project):
         director.set_storyboard(
             str(project), {"scenes": [{"id": "a", "duration_seconds": 3, "prompt": "p"}]}, []
         )
-    with pytest.raises(director.PipelineError, match = "asset .* or a prompt"):
+    with pytest.raises(director.PipelineError, match = "asset .* a prompt"):
         director.set_storyboard(str(project), {"scenes": [{"id": "a", "duration_seconds": 10}]}, [])
     with pytest.raises(director.PipelineError, match = "no picture asset"):
         director.set_storyboard(

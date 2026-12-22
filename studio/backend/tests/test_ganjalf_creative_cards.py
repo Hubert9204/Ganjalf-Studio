@@ -1,0 +1,235 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Ganjalf: endings. Animated cards, sound that fades, and the colour of a film's scenes."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, os.path.dirname(__file__))
+
+from core.creative import assets, layout  # noqa: E402
+from core.creative.apps import cards, install, service, suite  # noqa: E402
+from core.creative.apps.contract import CapabilityError  # noqa: E402
+from core.creative.apps.ffmpeg import Ffmpeg  # noqa: E402
+from core.creative.pipeline import assemble, director, look, qc, specialists, state  # noqa: E402
+from test_ganjalf_creative_apps import ARCHIVE, apps_home, needs_ffmpeg, project  # noqa: E402,F401
+from test_ganjalf_creative_suite import ARCHIVES, needs_apps  # noqa: E402
+
+LOGO = (
+    '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300">'
+    '<circle cx="150" cy="150" r="140" fill="#e0a030"/></svg>'
+)
+
+
+def _ff(*args: str) -> None:
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", *args], check = True)
+
+
+def _level(film: Path, start: float, seconds: float) -> float:
+    said = subprocess.run(
+        ["ffmpeg", "-hide_banner", "-ss", str(start), "-t", str(seconds), "-i", str(film)]
+        + ["-af", "volumedetect", "-f", "null", "-"],
+        capture_output = True,
+        text = True,
+        check = True,
+    ).stderr
+    return float(re.search(r"mean_volume: (-?[\d.]+) dB", said).group(1))
+
+
+def _frame(film: Path, at: float):
+    from PIL import Image
+
+    out = film.with_suffix(f".{at}.png")
+    _ff("-ss", str(at), "-i", str(film), "-frames:v", "1", str(out))
+    return Image.open(out).convert("RGB")
+
+
+def _spread(picture) -> int:
+    """How far the lightest and darkest greys are: near 0 on a bare background."""
+    low, high = picture.convert("L").getextrema()
+    return high - low
+
+
+def test_a_card_can_be_read_and_is_checked():
+    card = cards.clean({"title": " Luna ", "background": "#FAF5E6", "color": "#ffffff"})
+    assert card["title"] == "Luna" and card["color"] == "#141414"  # white on cream is not text
+    assert cards.clean({"title": "x"})["color"] == "#ffffff"
+    for bad in ({}, {"line": "x"}, {"title": "x", "size": 3}, {"title": "x", "color": "red"}):
+        with pytest.raises(CapabilityError):
+            cards.clean(bad)
+    with pytest.raises(CapabilityError):
+        cards.clean({"title": "x", "logo": "film.mp4"})
+
+
+def test_looks_are_names_corrections_or_both():
+    assert look.clean("natural") is None and look.clean({"warmth": 0}) is None
+    assert look.clean("Black and white") == {"name": "black_and_white"}
+    assert look.clean({"name": "warm", "brightness": 0.2}) == {"name": "warm", "brightness": 0.2}
+    for bad in ("sepia", {"warmth": 3}, {"warmth": True}, {"gamma": 1}, {"warmth": float("nan")}):
+        with pytest.raises(look.LookError):
+            look.clean(bad)
+
+
+def _install() -> None:
+    name = install.PINNED["effectcraft"]["assets"][("linux", "x86_64")][0]
+    install.install("effectcraft", archive = os.path.join(ARCHIVES, "effectcraft", name))
+
+
+def _run(root: Path, *steps, **extra) -> dict:
+    calls = [{"tool": t, "arguments": a} for t, a in steps]
+    answer = suite.tool({"app": "effectcraft", "action": "run", "steps": calls, **extra}, str(root))
+    assert not answer.startswith("Error"), answer
+    return json.loads(answer)
+
+
+@needs_apps
+def test_a_spot_ends_with_its_card_and_the_music_fades(project):
+    _install()
+    root = Path(project).resolve()
+    made = root / "assets" / "generated"
+    made.mkdir(parents = True, exist_ok = True)
+    _ff("-f", "lavfi", "-i", "sine=f=330:d=20", str(made / "song.wav"))
+    _ff("-f", "lavfi", "-i", "testsrc2=s=640x360:d=1", "-frames:v", "1", str(made / "shot.png"))
+    (made / "logo.svg").write_text(LOGO)
+    comp = {"name": "Spot", "width": 640, "height": 360, "frameRate": 25, "duration": 3}
+    files = [f"assets/generated/{n}" for n in ("song.wav", "shot.png")]
+    first = _run(
+        root,
+        ("execute_command", {"command": "comp.new", "params": comp}),
+        ("execute_command", {"command": "file.import", "params": {"paths": files}}),
+        ("execute_command", {"command": "layer.addItem", "params": {"item": "song.wav"}}),
+        ("execute_command", {"command": "layer.addItem", "params": {"item": "shot.png"}}),
+        ("render_video", {"path": "spot.mp4"}),
+    )
+    assert "closing" in first["steps"][-1]["result"]
+    film = root / suite.OUTPUT / "spot.mp4"
+    assert _level(film, 0.5, 0.5) - _level(film, 2.8, 0.2) > 20
+
+    card = {"title": "Lume Lento", "line": "Ai mercatini fino al 24", "seconds": 4}
+    card["logo"] = "assets/generated/logo.svg"
+    for title, seconds in (("Lume Lento", 4), ("Lume Lento, candele artigianali", 5)):
+        step = _run(
+            root,
+            ("closing", {**card, "title": title, "seconds": seconds}),
+            ("render_video", {"path": "spot.mp4"}),
+            project = first["project"],
+        )
+        said = json.loads(step["steps"][0]["result"])
+        assert said["film_ends"] == 3 and said["duration"] == 3 + seconds
+        assert said["sound_fades"] == ["song.wav"]
+        # The fade of the shorter version is gone: the music plays through to the new end.
+        assert abs(_level(film, 0.5, 0.5) - _level(film, 3.2, 0.5)) < 1
+        assert _level(film, 0.5, 0.5) - _level(film, 2.8 + seconds, 0.2) > 20
+        assert _spread(_frame(film, 3 + seconds * 0.65)) > 150
+        assert max(_frame(film, 2.96 + seconds).convert("L").getextrema()) < 12
+
+
+@needs_apps
+def test_a_film_scene_can_be_a_card_in_every_format(project):
+    root = Path(project).resolve()
+    storyboard = {
+        "scenes": [
+            {"id": "a", "duration_seconds": 2, "prompt": "x"},
+            {"id": "end", "duration_seconds": 3, "card": {"title": "Fine", "line": "Grazie"}},
+        ]
+    }
+    director.set_brief(str(root), {"goal": "x", "duration_seconds": 5, "formats": ["640x360"]})
+    with pytest.raises(director.PipelineError, match = "EffectCraft"):
+        director.set_storyboard(str(root), storyboard, None)
+    _install()
+    out = director.set_storyboard(str(root), storyboard, None)
+    assert "ending" not in out and "Fine / Grazie" in (root / "storyboard.md").read_text()
+    without = {"scenes": [{**storyboard["scenes"][0], "id": i} for i in "ab"]}
+    without["scenes"][1]["duration_seconds"] = 3
+    assert "closing card" in director.set_storyboard(str(root), without, None)["ending"]
+    card = out["scenes"][1]["card"]
+    for size in ((640, 360), (360, 640)):
+        rel = cards.film(str(root), card, size, 3.0)
+        assert cards.film(str(root), card, size, 3.0) == rel
+        shown = _frame(root / rel, 2)
+        assert shown.size == size and _spread(shown) > 150
+        left, _, right, _ = shown.convert("L").point(lambda v: 255 * (v > 100)).getbbox()
+        assert abs((left + right) / 2 - size[0] / 2) <= 3
+
+
+@needs_ffmpeg
+def test_a_look_changes_a_copy_and_only_the_part_shown(project):
+    root = Path(project).resolve()
+    outside = root.parent / "looks"
+    outside.mkdir()
+    grey = "color=0x808080:s=320x180"
+    _ff("-f", "lavfi", "-i", f"{grey}:d=4:r=25", "-pix_fmt", "yuv420p", str(outside / "grey.mp4"))
+    _ff("-f", "lavfi", "-i", grey, "-frames:v", "1", str(outside / "still.png"))
+    doc, sha, _ = layout.read(str(root))
+    clip, still = assets.import_files(
+        str(root), doc, [str(outside / "grey.mp4"), str(outside / "still.png")]
+    )
+    doc["scenes"] = [
+        {"id": "a", "duration_seconds": 1, "asset": clip["id"], "start": 2, "look": {"warmth": 1}},
+        {"id": "b", "duration_seconds": 1, "asset": still["id"], "look": {"brightness": -0.8}},
+        {"id": "c", "duration_seconds": 1, "asset": clip["id"], "start": 2},
+    ]
+    layout.write(str(root), doc, expect = sha)
+    before = (root / clip["path"]).read_bytes()
+    raw = assemble.media_project(str(root), doc, run = Ffmpeg(str(root))._run)
+    warm, dark, plain = raw["clips"]
+    assert warm["file"].startswith(look.DIR) and (warm["start"], warm["end"]) == (0, 1)
+    assert plain["file"] == clip["path"] and plain["start"] == 2
+    red, _, blue = _frame(root / warm["file"], 0.5).getpixel((160, 90))
+    assert red - blue > 40
+    assert _frame(root / dark["file"], 0).getpixel((160, 90))[0] < 100
+    assert (root / clip["path"]).read_bytes() == before
+    changed = specialists.change_scene(str(root), {"scene": "c", "look": "cinematic"})
+    assert changed["look"] == {"name": "cinematic"}
+    with pytest.raises(specialists.SceneError, match = "not a title card"):
+        specialists.change_scene(str(root), {"scene": "c", "card": {"title": "x"}})
+
+
+def test_an_approval_given_before_cards_still_holds():
+    scene = {"id": "a", "title": "A", "duration_seconds": 1}
+    plain = {"brief": {"goal": "x"}, "scenes": [scene]}
+    assert state.fingerprint(plain) == state.fingerprint(
+        {**plain, "scenes": [{**scene, "look": {"name": "warm"}}]}
+    )
+
+
+@needs_apps
+@needs_ffmpeg
+@pytest.mark.parametrize("app", ["ffmpeg", "filmcraft"])
+def test_a_directors_film_is_graded_and_ends_with_its_card(project, app):
+    if app == "filmcraft":
+        if not (ARCHIVE and os.path.isfile(ARCHIVE)):
+            pytest.skip("needs GANJALF_TEST_FILMCRAFT_ARCHIVE")
+        install.install("filmcraft", archive = ARCHIVE)
+    _install()
+    root = Path(project).resolve()
+    outside = root.parent / "film"
+    outside.mkdir()
+    _ff("-f", "lavfi", "-i", "color=0x808080:s=640x360", "-frames:v", "1", str(outside / "g.png"))
+    doc, sha, _ = layout.read(str(root))
+    (still,) = assets.import_files(str(root), doc, [str(outside / "g.png")])
+    layout.write(str(root), doc, expect = sha)
+    director.set_brief(str(root), {"goal": "x", "duration_seconds": 6, "formats": ["640x360"]})
+    scenes = [
+        {"id": "a", "duration_seconds": 3, "asset": still["id"]},
+        {"id": "end", "duration_seconds": 3, "card": {"title": "Fine", "background": "#000000"}},
+    ]
+    director.set_storyboard(str(root), {"look": {"warmth": 1}, "scenes": scenes}, None)
+    made = assemble.write_timeline(str(root), layout.read(str(root))[0])
+    assert [clip["end"] for clip in made["clips"]] == [3, 3]
+    assemble.load_into_app(str(root), app)
+    out = service.run("media.export", {"out": "renders/film.mp4"}, str(root), app = app)
+    assert out.ok, out.error
+    film = root / "renders" / "film.mp4"
+    red, _, blue = _frame(film, 1.5).getpixel((320, 180))
+    assert red - blue > 25
+    assert _spread(_frame(film, 4.4)) > 150
+    report = qc.check(str(root), app = app)
+    assert not [f for f in report["findings"] if "black" in f["message"]], report["findings"]

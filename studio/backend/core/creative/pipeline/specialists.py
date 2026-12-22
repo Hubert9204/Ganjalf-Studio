@@ -19,9 +19,10 @@ import math
 import os
 from typing import Any, Optional
 
+from core.creative.apps import cards
 from core.media.project import TITLE_STYLES
 
-from . import state
+from . import look, state
 
 EDITOR = "creative-editor"
 GRAPHICS = "creative-graphics"
@@ -168,6 +169,10 @@ TOOL = {
             "Change one scene of the approved storyboard (creative.json), in what is left to the "
             "specialists: asset (the id of the picture, image or video, it shows), start (seconds into "
             "that video), title_text, title_style (outline or contrast; persistent across rebuilds), "
+            "look (the scene's colour: a name such as warm, cool, cinematic, natural, or an object with "
+            "name, brightness, contrast, saturation, warmth, numbers from -1 to 1: use it when a scene is "
+            "too dark, too pale or does not match the others), card (a title card scene's {title, line, "
+            "logo, background, color, accent}), "
             "voice_text, voice_asset (the id of its generated voice line), "
             "volume, voice_volume (1 is unchanged). Its length, description and order belong to the "
             "user's approval and cannot be changed here."
@@ -180,6 +185,8 @@ TOOL = {
                 "start": {"type": "number"},
                 "title_text": {"type": "string"},
                 "title_style": {"type": "string", "enum": list(TITLE_STYLES)},
+                "look": {"type": ["string", "object"]},
+                "card": {"type": "object"},
                 "voice_text": {"type": "string"},
                 "voice_asset": {"type": "string"},
                 "volume": {"type": "number"},
@@ -239,6 +246,16 @@ def change_scene(
                 clean[key] = asset["id"]
             elif key == "start":
                 clean[key] = _number(value, "start", 0, 4 * 3600)
+            elif key in ("card", "look"):
+                if bool(scene.get("card")) != (key == "card"):
+                    raise SceneError(
+                        f"scene {scene_id} is {'a title card' if key == 'look' else 'not a title card'}: "
+                        f"{key} is not for it"
+                    )
+                try:
+                    clean[key] = cards.clean(value) if key == "card" else look.clean(value)
+                except (cards.CapabilityError, look.LookError) as exc:
+                    raise SceneError(str(exc)) from None
             elif key == "title_style":
                 if value not in TITLE_STYLES:
                     raise SceneError("title_style must be outline or contrast")

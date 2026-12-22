@@ -33,8 +33,10 @@ import uuid
 from typing import Any, Callable, Optional
 
 from core.creative import layout, schema
+from core.creative.apps import cards
+from core.creative.apps.contract import CapabilityError
 
-from . import approvals, assemble, human_review, qc, specialists, state, variants
+from . import approvals, assemble, human_review, look, qc, specialists, state, variants
 
 MAX_FIX_ROUNDS = 2
 APPROVE_WORD = "approvo"
@@ -248,10 +250,34 @@ def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dic
                 asset = state.asset_by_id(doc, str(asset_id))
                 if asset is None or asset.get("kind") not in ("image", "video"):
                     raise PipelineError(f"scene {sid}: there is no picture asset {asset_id!r}")
-            elif not prompt:
+            elif not prompt and not raw.get("card"):
                 raise PipelineError(
-                    f"scene {sid}: give an asset (an image or video of the project) or a prompt to generate one"
+                    f"scene {sid}: give an asset (an image or video of the project), a prompt to "
+                    "generate one, or a card (an animated title card)"
                 )
+            try:
+                card = cards.clean(raw["card"]) if raw.get("card") else None
+                film_look = look.clean(raw.get("look", arguments.get("look")))
+            except (CapabilityError, look.LookError) as exc:
+                raise PipelineError(f"scene {sid}: {exc}") from None
+            if card:
+                missing = cards.available()
+                if missing:
+                    raise PipelineError(f"scene {sid}: {missing}")
+                if asset_id or prompt:
+                    raise PipelineError(
+                        f"scene {sid}: a card is a scene of its own, without asset or prompt"
+                    )
+                if seconds < cards.MIN_SECONDS:
+                    raise PipelineError(
+                        f"scene {sid}: a card needs at least {cards.MIN_SECONDS:g} s to be read"
+                    )
+                logo = card.get("logo")
+                known = state.asset_by_id(doc, logo or "")
+                if known:
+                    card["logo"] = known["path"]
+                elif logo and not os.path.isfile(os.path.join(workdir, *logo.split("/"))):
+                    raise PipelineError(f"scene {sid}: there is no logo {logo!r} in the project")
             previous = state.scene_by_id(doc, sid) or {}
             scene = {
                 "id": sid,
@@ -261,6 +287,10 @@ def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dic
                 "status": "planned",
                 "assets": [],
             }
+            if card:
+                scene["card"] = card
+            elif film_look:
+                scene["look"] = film_look
             if prompt:
                 scene["prompt"] = prompt[:2000]
             if asset_id:
@@ -338,6 +368,12 @@ def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dic
     approvals.record_request(workdir, request)
     _write_storyboard_md(workdir)
     out["code"] = code
+    if len(out["scenes"]) > 1 and not out["scenes"][-1].get("card"):
+        out["ending"] = (
+            "The last scene is not a closing card. Viewers find a film without one cut off: unless "
+            "the user asked for none, write the storyboard again with a last scene that has a card "
+            "{title, line, logo} of 3 to 4 seconds, within the same total length."
+        )
     return out
 
 
@@ -372,6 +408,12 @@ def _write_storyboard_md(workdir: str) -> None:
             lines.append(f"- Picture: asset {scene['asset']}")
         if scene.get("prompt"):
             lines.append(f"- Picture to generate: {scene['prompt']}")
+        if scene.get("card"):
+            card = scene["card"]
+            shown = [card.get(key) for key in ("logo", "title", "line") if card.get(key)]
+            lines.append(f"- Animated card: {' / '.join(shown)}")
+        if scene.get("look"):
+            lines.append(f"- Colour: {json.dumps(scene['look'])}")
         if scene.get("title_text"):
             lines.append(f"- Title: {scene['title_text']}")
         if scene.get("voice_text"):
@@ -599,7 +641,11 @@ class Run:
         doc = self.doc()
         scenes = doc.get("scenes") or []
         if "pictures" not in self.steps(name):
-            missing = [s for s in scenes if not state.asset_by_id(doc, s.get("asset") or "")]
+            missing = [
+                s
+                for s in scenes
+                if not s.get("card") and not state.asset_by_id(doc, s.get("asset") or "")
+            ]
             if missing:
                 lines = [
                     f"- scene {s['id']} ({s['duration_seconds']:g} s): {s.get('prompt')}"
@@ -625,7 +671,7 @@ class Run:
                 still = [
                     s["id"]
                     for s in doc.get("scenes") or []
-                    if not state.asset_by_id(doc, s.get("asset") or "")
+                    if not s.get("card") and not state.asset_by_id(doc, s.get("asset") or "")
                 ]
                 if still:
                     raise PipelineError(f"these scenes still have no picture: {', '.join(still)}")
@@ -1200,9 +1246,12 @@ TOOL = {
             "brief (goal, audience, duration_seconds, formats like '1280x720', notes, language, voice = a "
             "saved voice id or 'saved:Exact voice name' for local generation, style {tone, palette, fonts, rules (numeric linear mix gains: video_gain_min, video_gain_max, voice_gain, music_gain; use name: value)}); "
             "storyboard (scenes: [{id, title, description, duration_seconds, asset = a picture of the "
-            "project OR prompt = a picture to generate, start, title_text, title_style (outline or contrast), "
+            "project OR prompt = a picture to generate OR card = an animated title card {title, line, logo = an asset id or image path, background, color, accent}, look, start, title_text, title_style (outline or contrast), "
             "voice_text, volume, voice_volume}], optional "
             "music {asset = registered audio id, start = source offset, at = timeline offset, duration_seconds, volume = linear gain}; "
+            "look = the film's colour, for every scene or for one: natural, warm, cool, vivid, soft, cinematic, vintage, black_and_white, "
+            "or {name, brightness, contrast, saturation, warmth} with numbers from -1 to 1; "
+            "end the film with a card of 3 to 4 seconds unless the user wants none, and open with one when it suits; "
             "music null removes the soundtrack; scenes add up to the "
             "brief's length): it returns a code; show the storyboard to the user and ask them to reply "
             "'approvo CODE' to approve, or to say what to change. You cannot approve for the user; "
@@ -1240,6 +1289,7 @@ TOOL = {
                 "voice": {"type": "string"},
                 "style": {"type": "object"},
                 "scenes": {"type": "array", "items": {"type": "object"}},
+                "look": {"type": ["string", "object"]},
                 "music": {
                     "type": ["object", "null"],
                     "properties": {

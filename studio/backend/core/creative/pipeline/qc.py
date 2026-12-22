@@ -361,6 +361,8 @@ def review_context(
                 "source": asset.get("path"),
                 "origin": asset.get("origin"),
                 "picture_prompt": scene.get("prompt"),
+                "animated_card": scene.get("card"),
+                "look": scene.get("look"),
                 "title_text": scene.get("title_text"),
                 "title_style": scene.get("title_style", "outline"),
                 "voice_text": scene.get("voice_text"),
@@ -489,6 +491,8 @@ def _asks_for_silence(doc: dict) -> bool:
     for scene in scenes:
         if scene.get("voice_text") or scene.get("voice_asset"):
             return False
+        if scene.get("card"):
+            continue
         asset = state.asset_by_id(doc, str(scene.get("asset") or ""))
         if asset is None or asset.get("kind") != "image":
             return False
@@ -621,11 +625,23 @@ def check(
         if old.endswith(".png") or (old.startswith("review-") and old.endswith(".jpg")):
             os.remove(os.path.join(frames_dir, old))
     cuts = [c["start"] for c in (timeline.get("clips") or [])][1:MAX_CUTS]
-    points = [("start", 0.0 + EDGE_SECONDS)]
+    # A title card starts as its bare background, dark on purpose: it is judged once it can be read.
+    is_card = [bool(scene.get("card")) for scene in doc.get("scenes") or []]
+    lasts = [float(scene.get("duration_seconds") or 0) for scene in doc.get("scenes") or []]
+
+    def inside(index: int) -> float:
+        card = index < len(is_card) and is_card[index]
+        return max(EDGE_SECONDS, lasts[index] * 0.6) if card else EDGE_SECONDS
+
+    dark = {"start"} if is_card[:1] == [True] else set()
+    dark |= {f"cut{i}-after" for i, card in enumerate(is_card) if card}
+    dark |= {f"cut{i + 1}-before" for i, card in enumerate(is_card) if card}
+    dark |= {"end"} if is_card[-1:] == [True] else set()
+    points = [("start", inside(0))]
     for index, at in enumerate(cuts, start = 1):
         points += [
             (f"cut{index}-before", at - EDGE_SECONDS),
-            (f"cut{index}-after", at + EDGE_SECONDS),
+            (f"cut{index}-after", at + inside(index)),
         ]
     from . import assemble
 
@@ -647,7 +663,7 @@ def check(
                 "luma": None if luma is None else round(luma, 3),
             }
         )
-        if luma is not None and luma < BLACK_LUMA:
+        if luma is not None and luma < BLACK_LUMA and name not in dark:
             findings.append(
                 _defect(
                     "cuts",

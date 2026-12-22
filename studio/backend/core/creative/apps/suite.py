@@ -20,7 +20,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from .. import layout, protect
-from . import install, launch, locks, mcp, paths
+from . import cards, install, launch, locks, mcp, paths
 from .contract import CapabilityError
 
 OUTPUT = "assets/generated/suite"
@@ -30,7 +30,7 @@ _LOOK_TEXT = 7000  # a step that only looks was asked for its answer
 _RUN_SECONDS = 600
 # Argument names that hold a file. The second group also names other things in some commands
 # ("output": "newLayer"), so there only a value that looks like a file is one.
-_FILE_KEYS = frozenset({"path", "paths", "dir"})
+_FILE_KEYS = frozenset({"path", "paths", "dir", "logo"})
 _MAYBE_KEYS = frozenset({"file", "files", "folder", "out", "output", "destination", "src"})
 _LOOKS_LIKE_FILE = re.compile(r"[/\\]|\.[A-Za-z0-9]{1,8}$")
 # Steps that change nothing: a run of only these has nothing to keep.
@@ -81,9 +81,16 @@ _FIT_PAGE = {
 
 _RENDER_VIDEO = {
     "name": "render_video",
-    "description": "Render a composition to a video file (.mp4, .webm, .mov or .gif).",
+    "description": (
+        "Render a composition to a video file (.mp4, .webm, .mov or .gif). Sound still playing at "
+        "the end fades out, unless sound_end is 'cut' (a loop)."
+    ),
     "inputSchema": {
-        "properties": {"path": {"type": "string"}, "comp": {"type": "any"}},
+        "properties": {
+            "path": {"type": "string"},
+            "comp": {"type": "any"},
+            "sound_end": {"type": "fade|cut"},
+        },
         "required": ["path"],
     },
 }
@@ -134,6 +141,27 @@ _CENTER = {
             "at": {"type": "[x, y]"},
         },
         "required": ["layers"],
+    },
+}
+_CLOSING = {
+    "name": "closing",
+    "description": (
+        "Add an animated closing card after the end of the open composition, which gets longer by "
+        "'seconds': the picture crosses to a plain background, then logo, title and line come in, "
+        "stay to be read and fade out with the music. Do it last, before render_video. Doing it "
+        "again replaces the card."
+    ),
+    "inputSchema": {
+        "properties": {
+            "title": {"type": "string, the name to remember"},
+            "line": {"type": "string, what to do or where: address, site, date, thanks"},
+            "logo": {"type": "path of a picture of the project"},
+            "seconds": {"type": "number, 3.5 if not given"},
+            "background": {"type": "'#rrggbb'"},
+            "color": {"type": "'#rrggbb', the texts"},
+            "accent": {"type": "'#rrggbb', the thin line"},
+            "font": {"type": "string"},
+        },
     },
 }
 _VIDEO_FORMATS = {".mp4": "h264", ".webm": "webm", ".mov": "prores", ".gif": "gif"}
@@ -242,7 +270,7 @@ APPS: dict[str, dict] = {
             "open_project",
             "save_project",
         ),
-        "own": (_RENDER_VIDEO, _CENTER),
+        "own": (_RENDER_VIDEO, _CENTER, _CLOSING),
         "properties": frozenset({"get_layer", "get_property", "set_property", "add_keyframe"}),
         "tips": (
             "Start with execute_command comp.new {width, height, frameRate, duration, background}, "
@@ -251,8 +279,11 @@ APPS: dict[str, dict] = {
             "Give each layer a name when you make it: every later step of the same call can use the "
             "name as layer. When a layer shows: layer.timing {layers, in, out} in seconds. Text starts at its position instead of being centred on it: use center_layers {layers, "
             "at} for exact placing, never pixels guessed from a picture. "
-            "Animate with add_keyframe, e.g. path transform/opacity, keys [{time, value}]. Finish "
-            "with render_video."
+            "Animate with add_keyframe, e.g. path transform/opacity, keys [{time, value}]. "
+            "A film with a story or a message (an ad, a trailer, a greeting, a presentation) must "
+            "not stop at its last picture: give it closing {title, line, logo} and count its "
+            "seconds in the length asked for. A logo animation, a loop, a countdown or a background "
+            "does not need it. Finish with render_video."
         ),
         "headless": True,
     },
@@ -484,7 +515,14 @@ def _cli(app: str) -> str:
     return checked["cli"]
 
 
-def _session(app: str, cli: str, workdir: str, directory: Path) -> mcp.Session:
+def open_session(
+    app: str,
+    workdir: str,
+    directory: Path,
+    cli: str = "",
+) -> mcp.Session:
+    """The app, started in its sandbox without network, able to write only in ``directory``."""
+    cli = cli or _cli(app)
     args = [cli, "mcp"]
     if APPS[app]["headless"]:
         args.append("--headless")
@@ -910,14 +948,20 @@ def _center_layers(session: mcp.Session, arguments: dict) -> dict:
     return {"layers": layers, "middle_at": at}
 
 
-def _render_video(session: mcp.Session, arguments: dict, timeout: float) -> dict:
-    path = arguments.get("path")
+def render(
+    session: mcp.Session,
+    path: str,
+    comp: Any = None,
+    *,
+    timeout: float,
+) -> dict:
+    """Render to ``path``; EffectCraft's own word that it is done, and the file there."""
     kind = _VIDEO_FORMATS.get(Path(path).suffix.lower()) if isinstance(path, str) else None
     if kind is None:
         raise mcp.McpError(f"render_video needs a path ending in {', '.join(_VIDEO_FORMATS)}")
     item = {"format": kind, "output": path}
-    if arguments.get("comp") is not None:
-        item["comp"] = arguments["comp"]
+    if comp is not None:
+        item["comp"] = comp
     session.call("execute_command", {"command": "renderQueue.add", "params": item}, timeout = 60)
     run_it = {"command": "renderQueue.render", "params": {}}
     done, _ = session.call("execute_command", run_it, timeout = timeout)
@@ -925,6 +969,23 @@ def _render_video(session: mcp.Session, arguments: dict, timeout: float) -> dict
         raise mcp.McpError(f"the render failed: {json.dumps(done)[:400]}")
     last = (done.get("items") or [{}])[-1]
     return {"path": path, "frames": last.get("frames"), "bytes": os.path.getsize(path)}
+
+
+def _render_video(session: mcp.Session, arguments: dict, timeout: float) -> dict:
+    comp, path = arguments.get("comp"), arguments.get("path")
+    faded = []
+    # Another composition than the open one: its layers are not the ones seen from here.
+    if comp is None and arguments.get("sound_end") != "cut":
+        faded = cards.fade_sound(session)
+    out = render(session, path, comp, timeout = timeout)
+    if faded:
+        out["sound_fades_at_the_end"] = faded
+        if not cards.has_closing(session):
+            out["ending"] = (
+                "It has music and no closing card. If it is an ad, a trailer, a greeting or a "
+                "presentation, add closing {title, line, logo} and render again."
+            )
+    return out
 
 
 def _look(app: str, session: mcp.Session, timeout: float) -> list[bytes]:
@@ -975,6 +1036,8 @@ def _run_steps(
     def call(name: str, arguments: dict) -> tuple[Any, list[bytes]]:
         if name == _FIT_PAGE["name"]:
             return _fit_page(session, arguments), []
+        if name == _CLOSING["name"]:
+            return cards.closing(session, arguments), []
         if name == _CENTER["name"]:
             return _center_layers(session, arguments), []
         if app == "vectorcraft" and name == "export":
@@ -1114,12 +1177,12 @@ def run(
     if not protect.is_creative(workdir):
         raise CapabilityError("this is not a Creative Studio project")
     checked = check_steps(app, steps, workdir) if action == "run" else []
-    cli = _cli(app)
+    _cli(app)
     directory = _output_dir(workdir)
     # One app at a time in this folder, so what a call reports as new is its own.
     with locks.hold(str(directory), timeout = _RUN_SECONDS):
         before = _files(directory)
-        session = _session(app, cli, workdir, directory)
+        session = open_session(app, workdir, directory)
         try:
             if action == "tools":
                 offered = [*_offered(app, session), *APPS[app].get("own", ())]
@@ -1193,7 +1256,7 @@ def probe(app: str, cli: str) -> dict:
     try:
         workdir = str(Path(workdir).resolve())
         layout.init(workdir, "Suite probe")
-        session = _session(app, cli, workdir, _output_dir(workdir))
+        session = open_session(app, workdir, _output_dir(workdir), cli)
         try:
             names = {t.get("name") for t in _offered(app, session)}
         finally:

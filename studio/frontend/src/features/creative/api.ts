@@ -29,6 +29,7 @@ export interface Asset {
 export interface Scene {
   id: string; title?: string; description?: string; duration_seconds?: number; status?: string;
   asset?: string; prompt?: string; title_text?: string; voice_text?: string; voice_asset?: string;
+  card?: { title?: string; line?: string; logo?: string };
 }
 export type TimelineEngine = "auto" | "filmcraft" | "ffmpeg";
 export interface Document {
