@@ -81,12 +81,15 @@ chiamata a pagamento per Creative Studio; commit direttamente su `main`.
 
 ## HDR e trailer da 90 s (22/12, 01:00)
 
-- `ae0ba9e`: i video HLG/PQ vengono convertiti (`assemble.sdr_source`) prima del
-  montaggio. Chi costruisce una timeline deve passare `run=` a `media_project`.
-  Da verificare sul PC dopo `git pull`.
-- Test Trailer: 107 s di riprese in otto video (più due immagini). 90 s è
-  possibile ma stretto. L'utente ha indicato quel progetto per il trailer;
-  lo storyboard lo approva lui (progetto vero).
+- `ae0ba9e` + `182f794`: i video HLG/PQ vengono convertiti (`assemble.sdr_source`)
+  prima del montaggio, con curva `hable` (picco 2.5) scelta a occhio sul girato
+  vero: `mobius` bruciava cieli e fogliame. Chi costruisce una timeline deve
+  passare `run=` a `media_project`.
+- Test Trailer: la cartella ha **46 video (circa 20 minuti)**, non solo gli otto
+  importati (errore mio corretto). Fogli a contatto in `qc/survey/`.
+- Storyboard 90 s / 22 scene approvato il 22/12 (l'utente ha autorizzato
+  l'approvazione per conto suo su questo lavoro). Build da rieseguire con
+  `run` dopo `git pull` e riavvio. Il 30 s resta in `deliver/`.
 
 ## Aggiornamenti di llama.cpp
 
