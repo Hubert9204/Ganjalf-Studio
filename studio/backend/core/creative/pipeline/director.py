@@ -29,6 +29,7 @@ import os
 import re
 import secrets
 import time
+import unicodedata
 import uuid
 from typing import Any, Callable, Optional
 
@@ -188,7 +189,8 @@ def set_brief(workdir: str, arguments: dict) -> dict:
                 "notes": str(arguments.get("notes") or "").strip()[:4000],
             }
         )
-        for key in ("language", "voice"):
+        brief.pop("title", None)  # an earlier film's
+        for key in ("title", "language", "voice"):
             if arguments.get(key):
                 brief[key] = str(arguments[key]).strip()[:200]
         style = doc.setdefault("style", {})
@@ -258,16 +260,13 @@ def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dic
             try:
                 card = cards.clean(raw["card"]) if raw.get("card") else None
                 film_look = look.clean(raw.get("look", arguments.get("look")))
+                motion = look.motion_of(raw.get("motion"), index - 1)
             except (CapabilityError, look.LookError) as exc:
                 raise PipelineError(f"scene {sid}: {exc}") from None
             if card:
                 missing = cards.available()
                 if missing:
                     raise PipelineError(f"scene {sid}: {missing}")
-                if asset_id or prompt:
-                    raise PipelineError(
-                        f"scene {sid}: a card is a scene of its own, without asset or prompt"
-                    )
                 if seconds < cards.MIN_SECONDS:
                     raise PipelineError(
                         f"scene {sid}: a card needs at least {cards.MIN_SECONDS:g} s to be read"
@@ -289,8 +288,11 @@ def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dic
             }
             if card:
                 scene["card"] = card
-            elif film_look:
+            if film_look and (asset_id or prompt):
                 scene["look"] = film_look
+            picture = state.asset_by_id(doc, str(asset_id or "")) or {}
+            if (prompt or picture) and picture.get("kind") != "video":
+                scene["motion"] = motion
             if prompt:
                 scene["prompt"] = prompt[:2000]
             if asset_id:
@@ -338,6 +340,7 @@ def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dic
                 raise PipelineError(str(exc)) from None
         else:
             timeline.pop("music", None)
+        timeline["opening"] = "cut" if arguments.get("opening") == "cut" else "fade"
         doc["scenes"] = scenes
         board = state.phase(doc, "storyboard")
         request.clear()
@@ -644,7 +647,8 @@ class Run:
             missing = [
                 s
                 for s in scenes
-                if not s.get("card") and not state.asset_by_id(doc, s.get("asset") or "")
+                if (s.get("prompt") or not s.get("card"))
+                and not state.asset_by_id(doc, s.get("asset") or "")
             ]
             if missing:
                 lines = [
@@ -671,7 +675,8 @@ class Run:
                 still = [
                     s["id"]
                     for s in doc.get("scenes") or []
-                    if not s.get("card") and not state.asset_by_id(doc, s.get("asset") or "")
+                    if (s.get("prompt") or not s.get("card"))
+                    and not state.asset_by_id(doc, s.get("asset") or "")
                 ]
                 if still:
                     raise PipelineError(f"these scenes still have no picture: {', '.join(still)}")
@@ -1057,10 +1062,9 @@ class Run:
             self.app = certificate["app"]
         self._assemble(name, "current scene settings loaded in the app before delivery")
         doc = self.doc()
-        slug = (
-            re.sub(r"[^a-z0-9]+", "-", str(doc.get("title") or "film").lower()).strip("-")[:40]
-            or "film"
-        )
+        named = str((doc.get("brief") or {}).get("title") or doc.get("title") or "film")
+        plain = unicodedata.normalize("NFKD", named).encode("ascii", "ignore").decode().lower()
+        slug = re.sub(r"[^a-z0-9]+", "-", plain)[:40].strip("-") or "film"
         os.makedirs(os.path.join(self.workdir, "deliver"), exist_ok = True)
         number = 1 + sum(
             1
@@ -1243,15 +1247,17 @@ TOOL = {
             "The Creative Studio pipeline of this project, which you direct: brief -> storyboard -> the "
             "user's approval -> build -> sound -> quality control -> delivery. Actions: "
             "status (where it stands and what is next); "
-            "brief (goal, audience, duration_seconds, formats like '1280x720', notes, language, voice = a "
+            "brief (title = the film's own name, which names its file, goal, audience, duration_seconds, formats like '1280x720', notes, language, voice = a "
             "saved voice id or 'saved:Exact voice name' for local generation, style {tone, palette, fonts, rules (numeric linear mix gains: video_gain_min, video_gain_max, voice_gain, music_gain; use name: value)}); "
             "storyboard (scenes: [{id, title, description, duration_seconds, asset = a picture of the "
-            "project OR prompt = a picture to generate OR card = an animated title card {title, line, logo = an asset id or image path, background, color, accent}, look, start, title_text, title_style (outline or contrast), "
+            "project OR prompt = a picture to generate OR card = an animated title card {title, line, logo = an asset id or image path, background, color, accent}: alone it is on a plain background, with an asset or prompt it is over that picture (the way to open a film; title_text is only a small caption), look, start, title_text, title_style (outline or contrast), "
             "voice_text, volume, voice_volume}], optional "
             "music {asset = registered audio id, start = source offset, at = timeline offset, duration_seconds, volume = linear gain}; "
             "look = the film's colour, for every scene or for one: natural, warm, cool, vivid, soft, cinematic, vintage, black_and_white, "
             "or {name, brightness, contrast, saturation, warmth} with numbers from -1 to 1; "
-            "end the film with a card of 3 to 4 seconds unless the user wants none, and open with one when it suits; "
+            "end the film with a plain card of 3 to 4 seconds unless the user wants none, and open with one when it suits; "
+            "motion = the slow camera move on a still picture: zoom_in, zoom_out, left, right, up, down, or still for a "
+            "screenshot, a chart or a logo (moves alternate when not given); the film comes in from black unless opening is 'cut'; "
             "music null removes the soundtrack; scenes add up to the "
             "brief's length): it returns a code; show the storyboard to the user and ask them to reply "
             "'approvo CODE' to approve, or to say what to change. You cannot approve for the user; "
@@ -1280,6 +1286,7 @@ TOOL = {
                         "variant",
                     ],
                 },
+                "title": {"type": "string"},
                 "goal": {"type": "string"},
                 "audience": {"type": "string"},
                 "duration_seconds": {"type": "number"},
@@ -1290,6 +1297,7 @@ TOOL = {
                 "style": {"type": "object"},
                 "scenes": {"type": "array", "items": {"type": "object"}},
                 "look": {"type": ["string", "object"]},
+                "opening": {"type": "string", "enum": ["fade", "cut"]},
                 "music": {
                     "type": ["object", "null"],
                     "properties": {

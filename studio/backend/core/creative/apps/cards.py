@@ -25,6 +25,7 @@ DEFAULT_SECONDS, MIN_SECONDS, MAX_SECONDS = 3.5, 2.0, 15.0
 CROSS, OUT = 0.6, 0.8  # seconds the card comes in over, and the film goes out over
 SOUND_FADE = 1.5
 SILENT_DB = -60.0
+_VEIL = 45  # percent of the card's background over a picture
 CARDS_DIR = "renders/cards"
 CARD_FIELDS = ("title", "line", "logo", "background", "color", "accent", "font")
 _VERSION = "1"  # part of a card's file name: a card made by an earlier recipe is not reused
@@ -142,9 +143,11 @@ def draw(
     *,
     over: bool,
     goes_out: bool,
+    under: str = "",
 ) -> None:
     """The card on top of the open composition, from ``start`` to ``end``. ``over``: it comes in over
-    what was there. ``goes_out``: it ends in black."""
+    what was there. ``goes_out``: it ends in black. ``under``: a video or picture of the film's size
+    that shows behind the words, darkened so they can be read."""
     width, height = size
     unit = min(width, height)
     layers = []
@@ -155,7 +158,14 @@ def draw(
 
     paper = solid(f"{MARK}background", card["background"], width, height)
     layers.append(paper)
-    if over:
+    if under:
+        _command(session, "file.import", {"paths": [under]})
+        shot = max(_items(session), key = lambda item: item["id"])
+        layer = _add(session, "layer.addItem", {"item": shot["id"]}, f"{MARK}picture")
+        layers.append(layer)
+        _command(session, "layer.arrange", {"layers": [paper], "to": "front"})
+        _keys(session, paper, "transform/opacity", (start, 0), (start + 1.2, _VEIL))
+    elif over:
         _keys(session, paper, "transform/opacity", (start, 0), (start + CROSS, 100))
     # What is on it, from the top down: (layer, height it takes, scale in %, air above it).
     stack: list[tuple[int, float, list[float], float]] = []
@@ -319,8 +329,11 @@ def film(
     size: tuple[int, int],
     seconds: float,
     fps: int = 30,
+    *,
+    under: str = "",
 ) -> str:
-    """A card as a silent video in the project, made once for each card, size and length."""
+    """A card as a video in the project, made once for each card, size and length. ``under``: a
+    video of the project, of that size, behind the words."""
     from . import paths, suite
 
     logo = ""
@@ -328,7 +341,9 @@ def film(
         logo = paths.resolve(workdir, card["logo"], write = False, app = "effectcraft")
         if not os.path.isfile(logo):
             raise CapabilityError(f"the card's logo is not there: {card['logo']}")
-    recipe = json.dumps([_VERSION, card, list(size), seconds, fps], sort_keys = True).encode()
+    # The name of a graded copy says what is in it, so the name is enough here.
+    parts = [_VERSION, card, list(size), seconds, fps, under]
+    recipe = json.dumps(parts, sort_keys = True).encode()
     if logo:
         recipe += Path(logo).read_bytes()
     name = f"{hashlib.sha256(recipe).hexdigest()[:24]}.mp4"
@@ -354,7 +369,9 @@ def film(
         }
         _command(session, "comp.new", comp)
         drawn = {**card, "logo": logo} if logo else card
-        draw(session, drawn, size, 0.0, float(seconds), over = False, goes_out = False)
+        behind = paths.resolve(workdir, under, write = False, app = "effectcraft") if under else ""
+        end = float(seconds)
+        draw(session, drawn, size, 0.0, end, over = False, goes_out = False, under = behind)
         suite.render(session, str(partial), timeout = 600)
         os.replace(partial, final)
     except mcp.McpError as exc:

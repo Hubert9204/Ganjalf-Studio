@@ -194,12 +194,14 @@ def media_project(
         raise AssemblyError("the storyboard has no scenes", owner = "director")
     width, height = size or frame_size(doc)
     clips, audio, at = [], [], 0.0
+    opens = look.OPENING_FADE if (doc.get("timeline") or {}).get("opening") == "fade" else 0.0
     for scene in scenes:
         sid = scene.get("id")
         seconds = scene.get("duration_seconds")
         if not seconds:
             raise AssemblyError(f"scene {sid} has no length", owner = "director")
-        if scene.get("card"):
+        backed = bool(scene.get("card") and (scene.get("asset") or scene.get("prompt")))
+        if scene.get("card") and not backed:
             # The card is drawn at the size of this film, so each format has one that fits it.
             try:
                 made = cards.film(workdir, scene["card"], (width, height), float(seconds), FPS)
@@ -221,22 +223,45 @@ def media_project(
         start = 0.0 if asset.get("card") else float(scene.get("start") or 0.0)
         if asset["kind"] == "video" and run is not None and not asset.get("card"):
             clip["file"] = sdr_source(workdir, asset, run)
-        if scene.get("look") and run is not None and not asset.get("card"):
+        kind, move = asset["kind"], ""
+        opening = opens if not clips else 0.0
+        if backed and run is not None:
+            # Words over a picture: under them goes a copy of the film's size and length.
+            motion = scene.get("motion", "still")
+            move = look.camera(motion, (width, height), float(seconds), FPS)
+        elif kind == "image" and run is not None and scene.get("motion", "still") != "still":
+            if look.fills(os.path.join(workdir, *asset["path"].split("/")), (width, height)):
+                move = look.camera(scene["motion"], (width, height), float(seconds), FPS)
+        # A still picture stays a picture: only a moving one can come in from black.
+        opening = opening if kind == "video" or move else 0.0
+        changed = scene.get("look") or move or opening
+        if changed and run is not None and not asset.get("card"):
             try:
                 clip["file"] = look.graded(
                     workdir,
                     clip["file"],
                     str(asset["sha256"]),
-                    asset["kind"],
-                    scene["look"],
+                    kind,
+                    scene.get("look"),
                     start,
                     float(seconds),
                     run,
+                    move = move,
+                    opening = opening,
+                    fps = FPS,
                 )
             except look.LookError as exc:
                 raise AssemblyError(f"scene {sid}: {exc}") from None
             start = 0.0  # the copy is that part of the video, from its beginning
-        if asset["kind"] == "video":
+        if backed and run is not None:
+            under, long = clip["file"], float(seconds)
+            try:
+                clip["file"] = cards.film(
+                    workdir, scene["card"], (width, height), long, FPS, under = under
+                )
+            except CapabilityError as exc:
+                raise AssemblyError(f"scene {sid}: {exc}", owner = "director") from None
+        if kind == "video" or move:
             clip.update(start = start, end = round(start + float(seconds), 3))
         else:
             clip["end"] = float(seconds)

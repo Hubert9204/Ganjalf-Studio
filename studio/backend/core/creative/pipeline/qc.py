@@ -363,6 +363,7 @@ def review_context(
                 "picture_prompt": scene.get("prompt"),
                 "animated_card": scene.get("card"),
                 "look": scene.get("look"),
+                "motion": scene.get("motion"),
                 "title_text": scene.get("title_text"),
                 "title_style": scene.get("title_style", "outline"),
                 "voice_text": scene.get("voice_text"),
@@ -625,6 +626,8 @@ def check(
         if old.endswith(".png") or (old.startswith("review-") and old.endswith(".jpg")):
             os.remove(os.path.join(frames_dir, old))
     cuts = [c["start"] for c in (timeline.get("clips") or [])][1:MAX_CUTS]
+    from . import look
+
     # A title card starts as its bare background, dark on purpose: it is judged once it can be read.
     is_card = [bool(scene.get("card")) for scene in doc.get("scenes") or []]
     lasts = [float(scene.get("duration_seconds") or 0) for scene in doc.get("scenes") or []]
@@ -637,7 +640,8 @@ def check(
     dark |= {f"cut{i}-after" for i, card in enumerate(is_card) if card}
     dark |= {f"cut{i + 1}-before" for i, card in enumerate(is_card) if card}
     dark |= {"end"} if is_card[-1:] == [True] else set()
-    points = [("start", inside(0))]
+    opens = (doc.get("timeline") or {}).get("opening") == "fade"
+    points = [("start", max(inside(0), look.OPENING_FADE if opens else 0.0))]
     for index, at in enumerate(cuts, start = 1):
         points += [
             (f"cut{index}-before", at - EDGE_SECONDS),

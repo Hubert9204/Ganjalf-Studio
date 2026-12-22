@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Ganjalf Creative Studio: the colour of a film's scenes.
+"""Ganjalf Creative Studio: the colour of a film's scenes, and the camera on its still pictures.
 
 A look is a name, or a name with corrections, or corrections alone. It is applied to a copy of the
 part of the picture or video that the scene shows, so both timeline apps get the same colours and the
-original stays as it is.
+original stays as it is. The same copy gives a still picture a slow camera move, and the film's
+first shot its way in from black.
 """
 
 from __future__ import annotations
@@ -32,8 +33,68 @@ LOOKS: dict[str, tuple[tuple[float, float, float, float], str]] = {
 }
 
 
+MOTIONS = ("zoom_in", "zoom_out", "right", "left", "down", "up", "still")
+# What the scenes of a film get when nobody says: neighbours do not move the same way.
+_TURNS = ("zoom_in", "right", "zoom_out", "left")
+OPENING_FADE = 0.8
+# A picture of another shape than the film is shown whole and still: moving in it would cut it.
+_SAME_SHAPE = 0.15
+
+
 class LookError(ValueError):
     pass
+
+
+def motion_of(value: Any, index: int) -> str:
+    """The camera move of a still picture: the one asked for, or one that alternates."""
+    if value in (None, ""):
+        return _TURNS[index % len(_TURNS)]
+    name = str(value).strip().lower().replace("-", "_").replace(" ", "_")
+    if name not in MOTIONS:
+        raise LookError(f"motion must be one of {', '.join(MOTIONS)}, not {value!r}")
+    return name
+
+
+def fills(path: str, size: tuple[int, int]) -> bool:
+    """The picture has nearly the shape of the film."""
+    from PIL import Image
+
+    try:
+        with Image.open(path) as picture:
+            width, height = picture.size
+            if picture.getexif().get(274, 1) >= 5:  # a phone's photo, turned when shown
+                width, height = height, width
+    except (OSError, ValueError):
+        return False
+    return abs((width / height) / (size[0] / size[1]) - 1) <= _SAME_SHAPE
+
+
+def camera(motion: str, size: tuple[int, int], seconds: float, fps: int) -> str:
+    """A slow move over a picture. ``perspective`` works between pixels, so it does not shake as
+    zoompan does."""
+    width, height = size
+    fill = (
+        f"scale={width}:{height}:force_original_aspect_ratio=increase:flags=lanczos,"
+        f"crop={width}:{height},setsar=1"
+    )
+    if motion == "still":
+        return fill
+    reach = min(0.12, max(0.03, seconds * 0.018))
+    part = f"min(on/{max(1, round(seconds * fps) - 1)},1)"
+    if motion in ("zoom_in", "zoom_out"):
+        edge = f"{reach / 2:.5f}*{part if motion == 'zoom_in' else f'(1-{part})'}"
+        left = top = edge
+        right = bottom = f"(1-{edge})"
+    else:
+        there = f"{reach:.5f}*{part if motion in ('right', 'down') else f'(1-{part})'}"
+        still = f"{reach / 2:.5f}"
+        left, top = (there, still) if motion in ("right", "left") else (still, there)
+        right, bottom = f"({left}+{1 - reach:.5f})", f"({top}+{1 - reach:.5f})"
+    corners = [(left, top), (right, top), (left, bottom), (right, bottom)]
+    where = ":".join(f"x{i}='W*{x}':y{i}='H*{y}'" for i, (x, y) in enumerate(corners))
+    return (
+        f"{fill},format=yuv444p," f"perspective={where}:interpolation=cubic:sense=source:eval=frame"
+    )
 
 
 def clean(raw: Any) -> Optional[dict]:
@@ -91,17 +152,25 @@ def graded(
     path: str,
     sha: str,
     kind: str,
-    look: dict,
+    look: Optional[dict],
     start: float,
     seconds: float,
     run: Callable[[str, int], str],
+    *,
+    move: str = "",
+    opening: float = 0.0,
+    fps: int = 30,
 ) -> str:
-    """The copy of ``path`` with the look: the picture, or that part of the video. Made once."""
+    """The copy of ``path`` with the look: the picture, or that part of the video. ``move`` (from
+    ``camera``) makes the picture a video. Made once."""
     from core.media.project import quoted
 
-    chain = filters(look)
+    chain = ",".join(part for part in (filters(look) if look else "", move) if part)
+    if opening:
+        chain += f"{',' if chain else ''}fade=t=in:d={opening:.3f}"
+    moving = kind == "video" or bool(move)
     recipe = json.dumps([sha, path, chain, start if kind == "video" else 0, seconds]).encode()
-    ending = ".mp4" if kind == "video" else ".png"
+    ending = ".mp4" if moving else ".png"
     out = f"{DIR}/{hashlib.sha256(recipe).hexdigest()[:24]}{ending}"
     final = os.path.join(workdir, *out.split("/"))
     if os.path.isfile(final):
@@ -109,8 +178,11 @@ def graded(
     os.makedirs(os.path.dirname(final), exist_ok = True)
     partial = f"{out[: -len(ending)]}.part{ending}"
     args = ["ffmpeg", "-hide_banner", "-nostdin", "-v", "error", "-y"]
-    if kind == "video":
-        args += ["-ss", f"{start:.3f}", "-t", f"{seconds:.3f}", "-i", path]
+    if moving:
+        if kind == "video":
+            args += ["-ss", f"{start:.3f}", "-t", f"{seconds:.3f}", "-i", path]
+        else:
+            args += ["-loop", "1", "-framerate", str(fps), "-t", f"{seconds:.3f}", "-i", path]
         args += ["-map", "0:v:0", "-map", "0:a:0?", "-vf", f"{chain},format=yuv420p"]
         args += ["-c:v", "libx264", "-preset", "fast", "-crf", "16"]
         args += ["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"]

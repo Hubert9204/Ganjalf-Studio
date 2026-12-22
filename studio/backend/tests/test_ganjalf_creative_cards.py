@@ -234,3 +234,66 @@ def test_a_directors_film_is_graded_and_ends_with_its_card(project, app):
     assert _spread(_frame(film, 4.4)) > 150
     report = qc.check(str(root), app = app)
     assert not [f for f in report["findings"] if "black" in f["message"]], report["findings"]
+
+
+@needs_ffmpeg
+def test_still_pictures_move_slowly_and_the_film_comes_in_from_black(project):
+    from PIL import Image, ImageChops, ImageStat
+
+    root = Path(project).resolve()
+    outside = root.parent / "moving"
+    outside.mkdir()
+    _ff("-f", "lavfi", "-i", "testsrc2=s=1280x720", "-frames:v", "1", str(outside / "wide.png"))
+    Image.new("RGB", (300, 600), "teal").save(outside / "tall.png")
+    doc, sha, _ = layout.read(str(root))
+    wide, tall = assets.import_files(
+        str(root), doc, [str(outside / "wide.png"), str(outside / "tall.png")]
+    )
+    layout.write(str(root), doc, expect = sha)
+    director.set_brief(str(root), {"goal": "x", "duration_seconds": 8, "formats": ["640x360"]})
+    scenes = [
+        {"id": "a", "asset": wide["id"]},
+        {"id": "b", "asset": wide["id"]},
+        {"id": "c", "asset": wide["id"], "motion": "still"},
+        {"id": "d", "asset": tall["id"]},
+    ]
+    scenes = [{**scene, "duration_seconds": 2} for scene in scenes]
+    out = director.set_storyboard(str(root), {"scenes": scenes}, None)
+    assert [s["motion"] for s in out["scenes"]] == ["zoom_in", "right", "still", "left"]
+    doc = layout.read(str(root))[0]
+    run = Ffmpeg(str(root))._run
+    first, second, still, upright = assemble.media_project(str(root), doc, run = run)["clips"]
+    assert still["file"] == wide["path"] and upright["file"] == tall["path"]
+    assert max(_frame(root / first["file"], 0).convert("L").getextrema()) < 20
+    for clip in (first, second):
+        film = root / clip["file"]
+        early, late = _frame(film, 1), _frame(film, 1.9)
+        assert early.size == (640, 360)
+        assert ImageStat.Stat(ImageChops.difference(early, late).convert("L")).mean[0] > 1
+    with pytest.raises(director.PipelineError, match = "motion"):
+        director.set_storyboard(str(root), {"scenes": [{**scenes[0], "motion": "spin"}]}, None)
+
+
+@needs_apps
+@needs_ffmpeg
+def test_a_title_can_be_over_a_moving_picture(project):
+    _install()
+    root = Path(project).resolve()
+    outside = root.parent / "titled"
+    outside.mkdir()
+    _ff("-f", "lavfi", "-i", "color=0x3060c0:s=1280x720", "-frames:v", "1", str(outside / "b.png"))
+    doc, sha, _ = layout.read(str(root))
+    (blue,) = assets.import_files(str(root), doc, [str(outside / "b.png")])
+    layout.write(str(root), doc, expect = sha)
+    brief = {"title": "Sotto la neve", "goal": "x", "duration_seconds": 3, "formats": ["640x360"]}
+    assert director.set_brief(str(root), brief)["title"] == "Sotto la neve"
+    scene = {"id": "a", "duration_seconds": 3, "asset": blue["id"], "card": {"title": "Neve"}}
+    director.set_storyboard(str(root), {"scenes": [scene]}, None)
+    doc = layout.read(str(root))[0]
+    (clip,) = assemble.media_project(str(root), doc, run = Ffmpeg(str(root))._run)["clips"]
+    assert clip["file"].startswith(cards.CARDS_DIR) and (clip["start"], clip["end"]) == (0, 3)
+    film = root / clip["file"]
+    assert max(_frame(film, 0).convert("L").getextrema()) < 20
+    shown = _frame(film, 2.5)
+    red, _, corner = shown.getpixel((20, 20))
+    assert corner - red > 40 and max(shown.convert("L").getextrema()) > 220

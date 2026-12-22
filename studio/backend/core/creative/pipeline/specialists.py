@@ -171,7 +171,7 @@ TOOL = {
             "that video), title_text, title_style (outline or contrast; persistent across rebuilds), "
             "look (the scene's colour: a name such as warm, cool, cinematic, natural, or an object with "
             "name, brightness, contrast, saturation, warmth, numbers from -1 to 1: use it when a scene is "
-            "too dark, too pale or does not match the others), card (a title card scene's {title, line, "
+            "too dark, too pale or does not match the others), motion (the camera on a still picture), card (a title card scene's {title, line, "
             "logo, background, color, accent}), "
             "voice_text, voice_asset (the id of its generated voice line), "
             "volume, voice_volume (1 is unchanged). Its length, description and order belong to the "
@@ -186,6 +186,7 @@ TOOL = {
                 "title_text": {"type": "string"},
                 "title_style": {"type": "string", "enum": list(TITLE_STYLES)},
                 "look": {"type": ["string", "object"]},
+                "motion": {"type": "string", "enum": list(look.MOTIONS)},
                 "card": {"type": "object"},
                 "voice_text": {"type": "string"},
                 "voice_asset": {"type": "string"},
@@ -247,14 +248,18 @@ def change_scene(
             elif key == "start":
                 clean[key] = _number(value, "start", 0, 4 * 3600)
             elif key in ("card", "look"):
-                if bool(scene.get("card")) != (key == "card"):
-                    raise SceneError(
-                        f"scene {scene_id} is {'a title card' if key == 'look' else 'not a title card'}: "
-                        f"{key} is not for it"
-                    )
+                if key == "card" and not scene.get("card"):
+                    raise SceneError(f"scene {scene_id} is not a title card")
                 try:
                     clean[key] = cards.clean(value) if key == "card" else look.clean(value)
                 except (cards.CapabilityError, look.LookError) as exc:
+                    raise SceneError(str(exc)) from None
+            elif key == "motion":
+                if value in (None, ""):
+                    raise SceneError(f"motion is one of {', '.join(look.MOTIONS)}")
+                try:
+                    clean[key] = look.motion_of(value, 0)
+                except look.LookError as exc:
                     raise SceneError(str(exc)) from None
             elif key == "title_style":
                 if value not in TITLE_STYLES:

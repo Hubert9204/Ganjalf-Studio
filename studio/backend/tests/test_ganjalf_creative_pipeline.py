@@ -463,7 +463,9 @@ def test_the_pipeline_builds_checks_fixes_and_delivers(project, monkeypatch):
     assert "measured" in qc_history and "measured again after fix 1" in qc_history
     timeline = json.loads((project / "timeline" / "main.media.json").read_text())
     assert [c.get("text") for c in timeline["clips"]] == ["Ganjalf", None, "Ganjalf Studio"]
-    assert timeline["clips"][0]["start"] == 0.5 and timeline["audio"][0]["at"] == 0.0
+    # The first shot is a copy of that part of the video, coming in from black.
+    assert timeline["clips"][0]["file"].startswith("renders/look/")
+    assert timeline["clips"][0]["start"] == 0.0 and timeline["audio"][0]["at"] == 0.0
     assert timeline["audio"][1] == {
         "file": "assets/generated/music.wav",
         "start": 1,
