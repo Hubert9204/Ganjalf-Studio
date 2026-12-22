@@ -2,15 +2,20 @@
 # Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
 import asyncio
+import sys
 import json
 import threading
 import time
+from pathlib import Path
 from urllib.parse import parse_qs
 
 from mcp.client.auth import oauth2
 from mcp.shared.auth import OAuthClientInformationFull, OAuthMetadata, OAuthToken
 
 from core.inference import mcp_client
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from mcp_oauth_stand_ins import serve_discovery  # noqa: E402
 
 URL = "https://mcp.example.com/mcp"
 http = getattr(oauth2, "httpx2", None) or oauth2.httpx
@@ -65,6 +70,11 @@ async def _connect(server):
 def _run_parallel_refresh(tmp_path, monkeypatch):
     monkeypatch.setenv("UNSLOTH_STUDIO_HOME", str(tmp_path))
     monkeypatch.setattr(mcp_client, "_oauth_token_store", None)
+    serve_discovery(
+        monkeypatch,
+        issuer = "https://mcp.example.com",
+        token_endpoint = "https://mcp.example.com/token",
+    )
 
     async def seed():
         auth = mcp_client._oauth(URL)

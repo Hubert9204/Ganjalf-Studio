@@ -4,12 +4,17 @@
 """A later connection must refresh at the server's advertised token endpoint, not at <origin>/token."""
 
 import asyncio
+import sys
 import time
+from pathlib import Path
 
 from mcp.client.auth import oauth2
 from mcp.shared.auth import OAuthClientInformationFull, OAuthMetadata, OAuthToken
 
 from core.inference import mcp_client
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from mcp_oauth_stand_ins import serve_discovery  # noqa: E402
 
 URL = "https://mcp.example.com/mcp"
 TOKEN_ENDPOINT = "https://mcp.example.com/api/auth/oauth2/token"
@@ -54,6 +59,9 @@ def _studio(tmp_path, monkeypatch):
 
 def test_refresh_uses_the_discovered_token_endpoint(tmp_path, monkeypatch):
     _studio(tmp_path, monkeypatch)
+    serve_discovery(
+        monkeypatch, issuer = "https://mcp.example.com/api/auth", token_endpoint = TOKEN_ENDPOINT
+    )
     asyncio.run(_sign_in())
     time.sleep(1.1)
 
