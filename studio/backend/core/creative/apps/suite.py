@@ -698,6 +698,7 @@ def _box(session: mcp.Session, arguments: dict) -> dict:
     shape = "ellipse" if arguments.get("shape") == "ellipse" else "rectangle"
     made = _on_page(session, arguments, "unassigned", shape = shape)
     _execute(session, "object.fill", {"ids": [made["id"]], "swatch": fill})
+    _execute(session, "object.stroke", {"ids": [made["id"]], "swatch": "[None]"})
     return {"id": made["id"]}
 
 

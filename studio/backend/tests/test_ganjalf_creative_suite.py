@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -443,8 +442,11 @@ def test_styled_text_and_boxes_on_any_page(project):
     done = json.loads(answer)["steps"]
     assert "does_not_fit" not in done[2]["result"] and "warnings" not in done[2]["result"], done[2]
     assert "does_not_fit" in done[3]["result"]
-    if os.environ.get("GANJALF_TEST_KEEP"):
-        shutil.copy(os.path.join(root, done[4]["preview"]), os.environ["GANJALF_TEST_KEEP"])
+    from PIL import Image
+
+    page = Image.open(os.path.join(root, done[4]["preview"])).convert("RGB")
+    edge = page.getpixel((page.width // 2, round(page.height * 200 / 595) - 1))
+    assert min(edge) > 180, edge  # no outline around a box
     steps = [
         steps[0],
         {"tool": "box", "arguments": {"page": 9, "rect": [0, 0, 9, 9], "color": "#fff000"}},
