@@ -416,11 +416,15 @@ def visual_result(plan: str, rules: list[str]) -> dict:
             "reason": "visual review plan did not complete",
             "checks": [],
         }
-    lines = re.findall(r"^VISUAL_QC:\s*(\[.*\])\s*$", plan, re.M)
-    if len(lines) != 1:
+    markers = list(re.finditer(r"^VISUAL_QC:\s*(?=\[)", plan, re.M))
+    if len(markers) != 1:
         return {"status": "incomplete", "reason": "missing structured visual verdict", "checks": []}
     try:
-        checks = json.loads(lines[0])
+        # Local models often indent the array over several lines; it is read as far as it closes,
+        # and nothing else may follow it on its last line.
+        checks, end = json.JSONDecoder().raw_decode(plan, markers[0].end())
+        if plan[end:].split("\n", 1)[0].strip():
+            raise ValueError()
         if not isinstance(checks, list) or len(checks) != len(rules):
             raise ValueError()
         if any(not isinstance(c, dict) for c in checks):

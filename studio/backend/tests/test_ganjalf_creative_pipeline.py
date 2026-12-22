@@ -1871,3 +1871,15 @@ def test_an_hdr_video_is_cut_from_a_normal_range_copy(project):
     stamp = made.stat().st_mtime_ns
     assert assemble.media_project(str(project), doc, run = run)["clips"][0]["file"] == used
     assert made.stat().st_mtime_ns == stamp  # made once
+
+
+def test_an_indented_visual_verdict_is_read():
+    """Found on the user's PC: the local reviewer pretty-printed its array and was not understood."""
+    from core.creative.pipeline import qc
+
+    head = "Plan cs-1: 1/1 tasks completed.\n\nIts report:\nVISUAL_QC: "
+    verdict = '[\n  {\n    "id": 1,\n    "status": "passed",\n    "reason": "cut1"\n  }\n]'
+
+    assert qc.visual_result(head + verdict + "\nRESULT: done", ["r"])["status"] == "passed"
+    assert qc.visual_result(head + verdict + " but not really", ["r"])["status"] == "incomplete"
+    assert qc.visual_result(head + verdict[:-1] + "\nRESULT: done", ["r"])["status"] == "incomplete"
