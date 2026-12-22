@@ -193,7 +193,8 @@ APPS: dict[str, dict] = {
         "properties": frozenset({"get_layer", "get_property", "set_property", "add_keyframe"}),
         "tips": (
             "Start with execute_command comp.new {width, height, frameRate, duration, background}, "
-            "then layer.newText {text, size, fill, position}, layer.newSolid or file.import {paths}. "
+            "then layer.newText {text, size, fill, position}, layer.newSolid, or a picture "
+            "(PNG, JPEG, SVG): file.import {paths}, then layer.addItem {item, position, duration}. "
             "Animate with add_keyframe, e.g. path transform.opacity, keys [{time, value}]. Finish "
             "with render_video."
         ),
@@ -222,7 +223,11 @@ APPS: dict[str, dict] = {
         "tips": (
             "Sizes are in points (A4 is 595x842). Start with new_document, add text with execute "
             "frame.create {rect: [left, top, right, bottom], content: 'text'} and set_story_text, "
-            "pictures with place_image. PDF: execute file.exportPdf {path}."
+            "pictures with place_image. Style text: swatch.create {name, color: '#12306b'}, text.select "
+            "{story, anchor: 0, focus: length}, type.char {attrs: {size, fill: swatch name, "
+            "fontStyle: 'Bold'}}, type.para {align: 'center'}. Move or resize a frame: "
+            "transform.set {ids: [id], x, y, width, height}. Spread the content over the whole "
+            "page, with the main message large. PDF: execute file.exportPdf {path}."
         ),
         "headless": True,
     },
