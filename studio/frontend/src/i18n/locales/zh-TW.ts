@@ -6548,6 +6548,7 @@ export const zhTW = {
       model: "{model}：{slots} 個中有 {busy} 個在工作，{waiting} 個等待",
       agents: "正在工作的代理：{count}",
       silent: "已 {time} 沒有動靜",
+      swap: "交換空間：磁碟 {disk} GB，zram {zram} GB",
       gpuQueue: {
         holds: "GPU 上: {jobs}",
         waiting: "等待 GPU: {jobs}",

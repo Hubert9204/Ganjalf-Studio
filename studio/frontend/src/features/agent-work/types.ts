@@ -281,6 +281,7 @@ export interface GpuQueue {
 export interface MachineNow {
   memory: { totalGb: number; freeGb: number };
   cpuPercent: number;
+  swap?: { diskUsedGb: number; zramUsedGb: number } | null;
   gpus: { name: string | null; totalGb: number | null; usedGb: number | null }[];
   models: { id: string; slots: number; busy: number | null; waiting: number | null }[];
   agents: number;

@@ -6596,6 +6596,7 @@ export const th = {
       model: "{model}: ทำงาน {busy} จาก {slots} รออยู่ {waiting}",
       agents: "เอเจนต์ที่กำลังทำงาน: {count}",
       silent: "ไม่มีสัญญาณมา {time}",
+      swap: "Swap: บนดิสก์ {disk} GB, ใน zram {zram} GB",
       gpuQueue: {
         holds: "บน GPU: {jobs}",
         waiting: "รอ GPU: {jobs}",

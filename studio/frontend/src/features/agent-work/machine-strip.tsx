@@ -28,6 +28,9 @@ export function MachineStrip() {
     value === null ? "?" : value.toLocaleString(locale, { maximumFractionDigits: 1 });
   const facts = [
     t("agentWork.resources.memory", { free: gb(data.memory.freeGb), total: gb(data.memory.totalGb) }),
+    ...(data.swap
+      ? [t("agentWork.resources.swap", { disk: gb(data.swap.diskUsedGb), zram: gb(data.swap.zramUsedGb) })]
+      : []),
     ...data.gpus.map((gpu) =>
       t("agentWork.resources.gpu", {
         name: gpu.name ?? "GPU",

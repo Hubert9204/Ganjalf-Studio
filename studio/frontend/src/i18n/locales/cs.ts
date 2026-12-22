@@ -6897,6 +6897,7 @@ export const cs = {
       model: "{model}: pracuje {busy} z {slots}, čeká {waiting}",
       agents: "Pracující agenti: {count}",
       silent: "bez známky činnosti {time}",
+      swap: "Swap: {disk} GB na disku, {zram} GB v zram",
       gpuQueue: {
         holds: "Na GPU: {jobs}",
         waiting: "Čeká na GPU: {jobs}",

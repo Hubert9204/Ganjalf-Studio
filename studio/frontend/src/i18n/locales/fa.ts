@@ -6851,6 +6851,7 @@ export const fa = {
       model: "{model}: {busy} از {slots} مشغول، {waiting} در انتظار",
       agents: "عامل‌های مشغول: {count}",
       silent: "{time} بدون نشانه",
+      swap: "حافظهٔ مبادله: {disk} گیگابایت روی دیسک، {zram} گیگابایت در zram",
       gpuQueue: {
         holds: "روی GPU: {jobs}",
         waiting: "در انتظار GPU: {jobs}",

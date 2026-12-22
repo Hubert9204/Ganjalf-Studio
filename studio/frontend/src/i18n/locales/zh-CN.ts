@@ -6368,6 +6368,7 @@ export const zhCN = {
       model: "{model}：{slots} 个中有 {busy} 个在工作，{waiting} 个等待",
       agents: "正在工作的智能体：{count}",
       silent: "已 {time} 没有动静",
+      swap: "交换空间：磁盘 {disk} GB，zram {zram} GB",
       gpuQueue: {
         holds: "GPU 上: {jobs}",
         waiting: "等待 GPU: {jobs}",

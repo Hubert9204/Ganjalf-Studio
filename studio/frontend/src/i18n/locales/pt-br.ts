@@ -6497,6 +6497,7 @@ export const ptBR = {
       model: "{model}: {busy} de {slots} trabalhando, {waiting} aguardando",
       agents: "Agentes trabalhando: {count}",
       silent: "sem sinal há {time}",
+      swap: "Swap: {disk} GB em disco, {zram} GB em zram",
       gpuQueue: {
         holds: "Na GPU: {jobs}",
         waiting: "Aguardando a GPU: {jobs}",

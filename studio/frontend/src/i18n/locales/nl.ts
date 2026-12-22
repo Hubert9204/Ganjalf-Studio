@@ -6934,6 +6934,7 @@ export const nl = {
       model: "{model}: {busy} van {slots} aan het werk, {waiting} wachten",
       agents: "Agenten aan het werk: {count}",
       silent: "geen teken sinds {time}",
+      swap: "Swap: {disk} GB op schijf, {zram} GB in zram",
       gpuQueue: {
         holds: "Op de GPU: {jobs}",
         waiting: "Wacht op de GPU: {jobs}",

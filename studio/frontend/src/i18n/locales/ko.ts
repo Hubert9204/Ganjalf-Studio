@@ -6457,6 +6457,7 @@ export const ko = {
       model: "{model}: {slots}개 중 {busy}개 작업 중, {waiting}개 대기 중",
       agents: "작업 중인 에이전트: {count}",
       silent: "{time} 동안 반응 없음",
+      swap: "스왑: 디스크 {disk} GB, zram {zram} GB",
       gpuQueue: {
         holds: "GPU 사용 중: {jobs}",
         waiting: "GPU 대기 중: {jobs}",

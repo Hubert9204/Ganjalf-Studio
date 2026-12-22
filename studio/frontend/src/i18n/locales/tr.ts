@@ -6872,6 +6872,7 @@ export const tr = {
       model: "{model}: {slots} yuvadan {busy} çalışıyor, {waiting} bekliyor",
       agents: "Çalışan ajanlar: {count}",
       silent: "{time} süredir işaret yok",
+      swap: "Takas: diskte {disk} GB, zram'da {zram} GB",
       gpuQueue: {
         holds: "GPU'da: {jobs}",
         waiting: "GPU'yu bekliyor: {jobs}",

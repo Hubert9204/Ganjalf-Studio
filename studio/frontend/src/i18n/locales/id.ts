@@ -6877,6 +6877,7 @@ export const id = {
       model: "{model}: {busy} dari {slots} bekerja, {waiting} menunggu",
       agents: "Agen yang bekerja: {count}",
       silent: "tidak ada tanda selama {time}",
+      swap: "Swap: {disk} GB di disk, {zram} GB di zram",
       gpuQueue: {
         holds: "Di GPU: {jobs}",
         waiting: "Menunggu GPU: {jobs}",

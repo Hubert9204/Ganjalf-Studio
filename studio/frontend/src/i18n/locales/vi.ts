@@ -6875,6 +6875,7 @@ export const vi = {
       model: "{model}: {busy} trên {slots} đang làm việc, {waiting} đang chờ",
       agents: "Tác tử đang làm việc: {count}",
       silent: "không có dấu hiệu trong {time}",
+      swap: "Swap: {disk} GB trên đĩa, {zram} GB trong zram",
       gpuQueue: {
         holds: "Trên GPU: {jobs}",
         waiting: "Đang chờ GPU: {jobs}",

@@ -6568,6 +6568,7 @@ export const he = {
       model: "{model}: {busy} מתוך {slots} בעבודה, {waiting} ממתינים",
       agents: "סוכנים בעבודה: {count}",
       silent: "אין סימן כבר {time}",
+      swap: "Swap: {disk} GB בדיסק, {zram} GB ב-zram",
       gpuQueue: {
         holds: "על ה-GPU: {jobs}",
         waiting: "ממתינים ל-GPU: {jobs}",

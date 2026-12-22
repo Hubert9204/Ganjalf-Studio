@@ -6535,6 +6535,7 @@ export const it = {
       model: "{model}: {busy} su {slots} al lavoro, {waiting} in attesa",
       agents: "Agenti al lavoro: {count}",
       silent: "nessun segno da {time}",
+      swap: "Swap: {disk} GB su disco, {zram} GB in zram",
       gpuQueue: {
         holds: "Sulla GPU: {jobs}",
         waiting: "In coda per la GPU: {jobs}",

@@ -6496,6 +6496,7 @@ export const ru = {
       model: "{model}: работают {busy} из {slots}, ждут {waiting}",
       agents: "Агентов за работой: {count}",
       silent: "нет признаков активности {time}",
+      swap: "Подкачка: {disk} ГБ на диске, {zram} ГБ в zram",
       gpuQueue: {
         holds: "На GPU: {jobs}",
         waiting: "Ждут GPU: {jobs}",

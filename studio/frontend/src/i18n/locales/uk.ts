@@ -6920,6 +6920,7 @@ export const uk = {
       model: "{model}: працюють {busy} з {slots}, чекають {waiting}",
       agents: "Агентів за роботою: {count}",
       silent: "немає ознак активності {time}",
+      swap: "Підкачка: {disk} ГБ на диску, {zram} ГБ у zram",
       gpuQueue: {
         holds: "На GPU: {jobs}",
         waiting: "Чекають на GPU: {jobs}",

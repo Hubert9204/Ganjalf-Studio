@@ -6928,6 +6928,7 @@ export const pl = {
       model: "{model}: pracuje {busy} z {slots}, czeka {waiting}",
       agents: "Pracujący agenci: {count}",
       silent: "brak oznak życia od {time}",
+      swap: "Swap: {disk} GB na dysku, {zram} GB w zram",
       gpuQueue: {
         holds: "Na GPU: {jobs}",
         waiting: "Czeka na GPU: {jobs}",

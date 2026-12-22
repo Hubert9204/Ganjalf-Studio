@@ -6971,6 +6971,7 @@ export const es419 = {
       model: "{model}: {busy} de {slots} trabajando, {waiting} en espera",
       agents: "Agentes trabajando: {count}",
       silent: "sin señales desde hace {time}",
+      swap: "Swap: {disk} GB en disco, {zram} GB en zram",
       gpuQueue: {
         holds: "En la GPU: {jobs}",
         waiting: "Esperando la GPU: {jobs}",

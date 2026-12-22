@@ -6468,6 +6468,7 @@ export const ar = {
       model: "{model}: يعمل {busy} من {slots}، وينتظر {waiting}",
       agents: "الوكلاء العاملون: {count}",
       silent: "لا إشارة منذ {time}",
+      swap: "ملف التبديل: {disk} غيغابايت على القرص، {zram} غيغابايت في zram",
       gpuQueue: {
         holds: "على وحدة GPU: {jobs}",
         waiting: "بانتظار وحدة GPU: {jobs}",

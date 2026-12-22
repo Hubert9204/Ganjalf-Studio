@@ -164,6 +164,22 @@ def _models() -> list[dict]:
     return found
 
 
+def _swap(path: str = "/proc/swaps") -> dict | None:
+    """Swap in use, split: zram is compressed RAM, the rest is written to a disk. None off Linux."""
+    try:
+        with open(path, encoding = "utf-8") as handle:
+            lines = handle.read().splitlines()[1:]
+    except OSError:
+        return None
+    used = {"disk": 0, "zram": 0}
+    for line in lines:
+        fields = line.split()
+        if len(fields) >= 4 and fields[3].isdigit():
+            used["zram" if "zram" in fields[0] else "disk"] += int(fields[3])
+    # /proc/swaps counts KiB.
+    return {f"{kind}UsedGb": round(kib / 1024**2, 2) for kind, kib in used.items()}
+
+
 def snapshot(fresh: bool = False) -> dict:
     """The machine now; a reading serves for FRESH_SECONDS. What cannot be read is None or left out."""
     global _latest
@@ -177,6 +193,7 @@ def snapshot(fresh: bool = False) -> dict:
         "cpuPercent": psutil.cpu_percent(interval = None),
         "cpuCount": psutil.cpu_count() or 1,
         "gpus": _gpus(),
+        "swap": _swap(),
         "models": [],
         "agents": len(agents_at_work()),
     }
