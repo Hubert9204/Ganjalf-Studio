@@ -10,6 +10,7 @@ machine (docs/creative-studio/M5_RAPPORTO.md).
 from __future__ import annotations
 
 import asyncio
+import base64
 import io
 import json
 import os
@@ -1062,4 +1063,92 @@ def test_a_downloaded_audio_model_is_found_in_the_hugging_face_cache(hub):  # no
 
     audio_cpp_models.forget()
     assert runners.audio_model_downloaded(service.DEFAULT_MUSIC_MODEL)
-    assert service._default_model("music") == service.DEFAULT_MUSIC_MODEL
+    assert service._default_model("music", {}) == service.DEFAULT_MUSIC_MODEL
+
+
+@pytest.mark.parametrize(
+    "params, first",
+    [
+        ({"instrumental": True}, 1),
+        ({"instrumental": True, "duration_seconds": 200.0}, 0),
+        ({"lyrics": "la", "instrumental": True}, 0),
+        ({}, 0),
+    ],
+)
+def test_the_default_music_model_follows_the_request(monkeypatch, params, first):
+    monkeypatch.setattr(runners, "audio_model_downloaded", lambda model: True)
+    assert service._default_model("music", params) == service.MUSIC_MODELS[first]
+
+
+@pytest.mark.parametrize("short", [False, True])
+def test_a_music_model_too_big_for_the_gpu_runs_on_the_processor(tmp_path, monkeypatch, short):
+    """Live, ACE-Step needs 12 GB and the card has 8: the load is refused, then done on the CPU."""
+    from types import SimpleNamespace
+
+    from fastapi import HTTPException
+
+    from core.inference import audio_cpp_models
+    import routes.inference as inference
+
+    log: list = []
+
+    async def load(request, fastapi_request, subject):
+        log.append((request.model_path, request.gguf_variant, request.audio_device))
+        if short and request.audio_device is None:
+            raise HTTPException(status_code = 400, detail = {"code": "out_of_memory"})
+
+    monkeypatch.setattr(inference, "load_model_gated", load)
+    monkeypatch.setattr(
+        audio_cpp_models,
+        "resolve",
+        lambda model, network = False: SimpleNamespace(variant = SimpleNamespace(key = "q8")),
+    )
+    ctx = runners.Context(subject = "unsloth", scratch = str(tmp_path))
+    model = service.DEFAULT_MUSIC_MODEL
+    asyncio.run(runners._load_music_model(model, None, ctx))
+    if short:
+        assert log == [(model, "q8", None), (model, "q8", "cpu")]
+        assert "processor" in ctx.notes[0]
+    else:
+        assert log == [(model, "q8", None)] and ctx.notes == []
+
+
+def test_an_audio_cpp_song_loads_runs_on_the_loaded_model_and_unloads(tmp_path, monkeypatch):
+    from core.inference import audio_gallery, chat_media_swap, llama_keepwarm
+    from models.inference import AudioRunResponse
+    import routes.inference as inference
+
+    log: list = []
+    clip_file = tmp_path / "clip.wav"
+    clip_file.write_bytes(_wav(3.0))
+
+    class Chat:
+        def __init__(self, subject):
+            pass
+
+        async def snapshot(self):
+            return None
+
+    async def load(model, request, ctx):
+        log.append("load")
+
+    async def unload(model, ctx):
+        log.append("unload")
+
+    async def dispatch(body, request, subject):
+        log.append(("run", body.model))
+        return AudioRunResponse(clips = [], model = "ace", audio = {"data": data})
+
+    data = base64.b64encode(clip_file.read_bytes()).decode()
+    monkeypatch.setattr(chat_media_swap, "StudioChat", Chat)
+    monkeypatch.setattr(inference, "_dispatch_audio_run", dispatch)
+    monkeypatch.setattr(inference, "allow_model_switch_for_request", lambda scope: None)
+    monkeypatch.setattr(llama_keepwarm, "end_in_process_request", lambda scope, answered: None)
+    monkeypatch.setattr(audio_gallery, "audio_path", lambda clip_id: clip_file)
+    monkeypatch.setattr(runners, "audio_model_downloaded", lambda model: True)
+    monkeypatch.setattr(runners, "_load_music_model", load)
+    monkeypatch.setattr(runners, "_unload_music_model", unload)
+    ctx = runners.Context(subject = "unsloth", scratch = str(tmp_path))
+    output = asyncio.run(runners.local_music({"prompt": "drums"}, service.DEFAULT_MUSIC_MODEL, ctx))
+    assert output.meta == {"seconds": 3.0}
+    assert log == ["load", ("run", None), "unload"]

@@ -508,17 +508,18 @@ async def local_voice(params: dict, model: str, ctx: Context) -> Output:
 # --- music -----------------------------------------------------------------------------------------
 
 
-def _music_body(params: dict, model: str, cancel_id: str):
+def _music_body(params: dict, model: Optional[str], cancel_id: str):
     from models.inference import AudioRunRequest
 
     fields: dict[str, Any] = {
         "workflow": "music",
         "mode": "song",
-        "model": model,
         "text": params["prompt"],
         "instrumental": bool(params.get("instrumental")),
         "cancel_id": cancel_id,
     }
+    if model:
+        fields["model"] = model
     if params.get("lyrics"):
         fields["lyrics"] = params["lyrics"]
     if params.get("duration_seconds"):
@@ -578,13 +579,57 @@ def _music_model_missing(model: str) -> bool:
     return model.startswith("audio-cpp/") and not audio_model_downloaded(model)
 
 
+async def _load_music_model(model: str, request, ctx: Context) -> None:
+    """Load an audio.cpp music model: on the GPU, else on the processor when it does not fit."""
+    from fastapi import HTTPException
+
+    from core.inference.audio_cpp_models import resolve
+    from models.inference import LoadRequest
+    from routes.inference import load_model_gated
+
+    found = await asyncio.to_thread(resolve, model, network = False)
+    variant = found.variant.key if found is not None else None
+
+    async def load(device: Optional[str]) -> None:
+        await load_model_gated(
+            LoadRequest(model_path = model, gguf_variant = variant, audio_device = device),
+            request,
+            ctx.subject,
+        )
+
+    try:
+        try:
+            await load(None)
+        except HTTPException as exc:
+            if not (isinstance(exc.detail, dict) and exc.detail.get("code") == "out_of_memory"):
+                raise
+            await load("cpu")
+            ctx.notes.append(
+                "the music model does not fit in the free GPU memory: it ran on the processor, "
+                "which takes longer"
+            )
+    except HTTPException as exc:
+        raise RunnerError(f"the music model did not load: {_http_text(exc)}") from None
+
+
+async def _unload_music_model(model: str, ctx: Context) -> None:
+    from models.inference import UnloadRequest
+    from routes.inference import _unload_model_impl
+    try:
+        await _unload_model_impl(UnloadRequest(model_path = model), ctx.subject)
+    except Exception as exc:  # noqa: BLE001 - the chat model's reload evicts it anyway
+        logger.warning("creative generation: music model unload failed: %s", exc)
+
+
 async def local_music(params: dict, model: str, ctx: Context) -> Output:
     from fastapi import HTTPException
 
     from routes.inference import _cancel_by_cancel_id_or_stash, _dispatch_audio_run
 
     cancel_id = uuid.uuid4().hex
-    body = _music_body(params, model, cancel_id)
+    # An audio.cpp model is loaded here and the run uses the loaded one.
+    ours = model.startswith("audio-cpp/")
+    body = _music_body(params, None if ours else model, cancel_id)
     # Said before anything is unloaded: an absent model would only surface as a confusing refusal
     # from whatever model is loaded.
     if await asyncio.to_thread(_music_model_missing, model):
@@ -594,6 +639,17 @@ async def local_music(params: dict, model: str, ctx: Context) -> Output:
         )
 
     async def compose(request):
+        if not ours:
+            return await run(request)
+        await _load_music_model(model, request, ctx)
+        try:
+            if ctx.stopped():
+                raise RunnerError("stopped")
+            return await run(request)
+        finally:
+            await _unload_music_model(model, ctx)
+
+    async def run(request):
         task = asyncio.ensure_future(_dispatch_audio_run(body, request, ctx.subject))
         stopped = False
         while not task.done():

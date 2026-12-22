@@ -193,7 +193,7 @@ def _situation(
 
     conf = gen_settings.project_settings(project_id)
     kind_settings = conf["kinds"][kind]
-    default = None if kind_settings.get("local_model") else _default_model(kind)
+    default = None if kind_settings.get("local_model") else _default_model(kind, params)
     if default:
         kind_settings = {**kind_settings, "local_model": default}
         conf = {**conf, "kinds": {**conf["kinds"], kind: kind_settings}}
@@ -213,10 +213,18 @@ def _situation(
     return conf, decision, units
 
 
-def _default_model(kind: str) -> Optional[str]:
+def _default_model(kind: str, params: dict) -> Optional[str]:
     """The model for a kind the user has chosen none for: only music and video have one."""
     if kind == "music":
-        found = next((m for m in MUSIC_MODELS if runners.audio_model_downloaded(m)), None)
+        models = MUSIC_MODELS
+        # Stable Audio Small is far faster on a small card, but plays only, up to 120 s.
+        if (
+            params.get("instrumental")
+            and not params.get("lyrics")
+            and params.get("duration_seconds", 60) <= 120
+        ):
+            models = MUSIC_MODELS[::-1]
+        found = next((m for m in models if runners.audio_model_downloaded(m)), None)
         # None on this machine: the runner then says which one to download.
         return found or DEFAULT_MUSIC_MODEL
     if kind == "video":
@@ -711,7 +719,7 @@ TOOL = {
                         "image: prompt (the full prompt), width, height (256-2048), seed, negative_prompt. "
                         "video: prompt, negative_prompt, seconds (1-30, short is much faster), width and height together, seed. "
                         "voice: text, language (e.g. 'it'), voice (a saved voice id or, for local generation, 'saved:Exact voice name'), instructions. "
-                        "music: prompt (genre, mood, instruments, tempo), lyrics (optional, with [verse] / [chorus] lines), instrumental, duration_seconds (5-600), seed."
+                        "music: prompt (genre, mood, instruments, tempo), lyrics (optional, with [verse] / [chorus] lines; write them for a sung song), instrumental (true when nobody sings), duration_seconds (5-600), seed."
                     ),
                 },
                 "local": {"type": "boolean"},
