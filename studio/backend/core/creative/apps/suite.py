@@ -973,10 +973,10 @@ def render(
 
 def _render_video(session: mcp.Session, arguments: dict, timeout: float) -> dict:
     comp, path = arguments.get("comp"), arguments.get("path")
-    faded = []
-    # Another composition than the open one: its layers are not the ones seen from here.
-    if comp is None and arguments.get("sound_end") != "cut":
-        faded = cards.fade_sound(session)
+    if comp is not None:  # its layers are the ones looked at from here on
+        opened = {"command": "comp.open", "params": {"comp": comp}}
+        session.call("execute_command", opened, timeout = 60)
+    faded = [] if arguments.get("sound_end") == "cut" else cards.fade_sound(session)
     out = render(session, path, comp, timeout = timeout)
     if faded:
         out["sound_fades_at_the_end"] = faded

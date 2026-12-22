@@ -106,7 +106,8 @@ def test_a_spot_ends_with_its_card_and_the_music_fades(project):
         ("execute_command", {"command": "file.import", "params": {"paths": files}}),
         ("execute_command", {"command": "layer.addItem", "params": {"item": "song.wav"}}),
         ("execute_command", {"command": "layer.addItem", "params": {"item": "shot.png"}}),
-        ("render_video", {"path": "spot.mp4"}),
+        ("execute_command", {"command": "comp.new", "params": {**comp, "name": "Other"}}),
+        ("render_video", {"path": "spot.mp4", "comp": "Spot"}),
     )
     assert "closing" in first["steps"][-1]["result"]
     film = root / suite.OUTPUT / "spot.mp4"
