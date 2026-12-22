@@ -305,6 +305,8 @@ def from_media(
             }
         }
     }
+    if project.fade_out:
+        meta[KEY]["media"]["fade_out"] = project.fade_out
     if project.framing != "contain":
         meta[KEY]["media"]["framing"] = project.framing
     return timeline(name, tracks, rate, meta)
@@ -330,6 +332,7 @@ def to_media(doc: dict, otio_dir: str = "timeline") -> dict:
         "size": settings.get("size") or "1280x720",
         "fps": settings.get("fps") or 30,
         "fade": settings.get("fade") or 0,
+        "fade_out": settings.get("fade_out") or 0,
         "clips": [],
         "audio": [],
     }

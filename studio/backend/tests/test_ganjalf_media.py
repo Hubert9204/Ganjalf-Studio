@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+import array
 import json
 import shutil
 import subprocess
+import wave
 
 import pytest
+from PIL import Image
 
 from core.inference import tools
 from core.media import project as media_project, render, tools as media_tools
@@ -91,6 +94,31 @@ def test_other_kinds_of_files(studio, output, codec):
     said = call(action = "render", project = {"output": output, "clips": clips, "size": "160x120"})
     # An encoder fills its last frame, so a little over two seconds is right.
     assert f"{output}: 2.0" in said and codec in said and media_tools.CHECKED in said, said
+
+
+@needs_ffmpeg
+def test_a_closing_fade_ends_in_black_and_quiet_without_opening_from_black(studio):
+    clips = [{"file": "p.png", "seconds": 4}]
+    film = {"output": "out/end.mp4", "size": "160x120", "clips": clips, "fade_out": 1.5}
+    film["audio"] = [{"file": "music.wav", "end": 4}]
+    said = call(action = "render", project = film)
+    if said.startswith("Error") and "Blocked" in said:
+        pytest.skip(said)
+    assert media_tools.CHECKED in said, said
+
+    def red(at):
+        make(studio / "f.png", "-ss", str(at), "-i", str(studio / "out/end.mp4"), "-frames:v", "1")
+        return Image.open(studio / "f.png").convert("RGB").getpixel((80, 60))[0]
+
+    assert red(0.05) > 200 and red(2.0) > 200 and red(3.9) < 40
+
+    def loudness(at):
+        make(studio / "f.wav", "-ss", str(at), "-t", "0.1", "-i", str(studio / "out/end.mp4"))
+        with wave.open(str(studio / "f.wav")) as sound:
+            frames = sound.readframes(sound.getnframes())
+        return max(abs(value) for value in array.array("h", frames))
+
+    assert loudness(3.85) < loudness(2.0) / 4
 
 
 @needs_ffmpeg

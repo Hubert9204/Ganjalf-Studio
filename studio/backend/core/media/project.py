@@ -62,6 +62,7 @@ class Project:
     height: int = 720
     fps: float = 30.0
     fade: float = 0.0
+    fade_out: float = 0.0
     framing: str = "contain"
 
     @property
@@ -138,7 +139,7 @@ def parse(raw: Any) -> Project:
     """The project from its JSON. ProjectError says what is wrong with it."""
     if not isinstance(raw, dict):
         raise ProjectError("the project must be an object with clips and output")
-    unknown = set(raw) - {"output", "clips", "audio", "size", "fps", "fade", "framing"}
+    unknown = set(raw) - {"output", "clips", "audio", "size", "fps", "fade", "fade_out", "framing"}
     if unknown:
         raise ProjectError(f"unknown field: {', '.join(sorted(unknown))}")
     project = Project(output = path_in(raw.get("output"), "output", set(OUTPUTS)))
@@ -167,6 +168,7 @@ def parse(raw: Any) -> Project:
         raise ProjectError("size is larger than 4096")
     project.fps = _number(raw.get("fps"), "fps", 1, 120, 30.0)
     project.fade = _number(raw.get("fade"), "fade", 0, 10, 0.0)
+    project.fade_out = _number(raw.get("fade_out"), "fade_out", 0, 10, 0.0)
     project.framing = parse_framing(raw.get("framing", "contain"))
     return project
 
@@ -293,21 +295,26 @@ def command(
             "alimiter=limit=0.97[mixed]"
         )
         last = "[mixed]"
-    fade = min(project.fade, total / 2)
-    if fade > 0:
-        graph.append(
-            f"{last}afade=t=in:d={fade:.3f},afade=t=out:st={total - fade:.3f}:d={fade:.3f}[faded]"
-        )
+    fade_in = min(project.fade, total / 2)
+    # `fade_out` closes the film without also opening it from black.
+    fade_out = min(max(project.fade, project.fade_out), total / 2)
+    sound_fades, picture_fades = [], []
+    if fade_in > 0:
+        sound_fades.append(f"afade=t=in:d={fade_in:.3f}")
+        picture_fades.append(f"fade=t=in:d={fade_in:.3f}")
+    if fade_out > 0:
+        sound_fades.append(f"afade=t=out:st={total - fade_out:.3f}:d={fade_out:.3f}")
+        picture_fades.append(f"fade=t=out:st={total - fade_out:.3f}:d={fade_out:.3f}")
+    if sound_fades:
+        graph.append(f"{last}{','.join(sound_fades)}[faded]")
         last = "[faded]"
         if not project.sound_only:
-            graph.append(
-                f"[picture]fade=t=in:d={fade:.3f},fade=t=out:st={total - fade:.3f}:d={fade:.3f}[shown]"
-            )
+            graph.append(f"[picture]{','.join(picture_fades)}[shown]")
     args += ["-filter_complex", ";".join(graph)]
     if not project.sound_only:
         # concat can produce variable timestamps even when each clip was set to fps.
         # Enforce the requested constant rate at the final encoder, not just per input.
-        args += ["-map", "[shown]" if fade > 0 else "[picture]", "-r", f"{project.fps:g}"]
+        args += ["-map", "[shown]" if sound_fades else "[picture]", "-r", f"{project.fps:g}"]
     args += ["-map", last, *OUTPUTS[os.path.splitext(project.output)[1].lower()]]
     return [*args, "-t", f"{total:.3f}", partial]
 

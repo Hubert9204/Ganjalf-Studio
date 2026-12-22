@@ -627,7 +627,11 @@ def check(
             (f"cut{index}-before", at - EDGE_SECONDS),
             (f"cut{index}-after", at + EDGE_SECONDS),
         ]
-    points.append(("end", max(0.0, seconds - 2 * EDGE_SECONDS)))
+    from . import assemble
+
+    # The last picture to judge is the one before the closing fade, which is meant to reach black.
+    end = seconds - assemble.closing_fade(workdir) - 2 * EDGE_SECONDS
+    points.append(("end", max(0.0, end)))
     frames = []
     for name, at in points:
         rel = f"qc/frames/{name}.png"

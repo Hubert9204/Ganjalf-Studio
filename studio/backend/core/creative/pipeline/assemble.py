@@ -25,6 +25,8 @@ MEDIA = "timeline/main.media.json"
 OTIO = "timeline/main.otio"
 DEFAULT_SIZE = (1280, 720)
 FPS = 30
+# A film that stops dead on its last frame reads as cut off: picture and sound fade out together.
+CLOSING_FADE = 1.5
 SDR_DIR = "renders/sdr"
 # HLG (iPhone, Dolby Vision 8.4) and PQ. Laid out as they are, they come out pale and burnt.
 HDR_TRANSFERS = ("arib-std-b67", "smpte2084")
@@ -253,9 +255,20 @@ def media_project(
         "output": output,
         "size": f"{width}x{height}",
         "fps": FPS,
+        "fade_out": CLOSING_FADE,
         "clips": clips,
         "audio": audio,
     }
+
+
+def closing_fade(workdir: str) -> float:
+    """Seconds the storyboard's film fades out over, never more than CLOSING_FADE; 0 if unknown."""
+    try:
+        with open(os.path.join(workdir, *MEDIA.split("/")), encoding = "utf-8") as handle:
+            seconds = float(json.load(handle).get("fade_out") or 0.0)
+    except (OSError, ValueError, TypeError, AttributeError):
+        return 0.0
+    return min(max(seconds, 0.0), CLOSING_FADE)
 
 
 def write_timeline(workdir: str, doc: dict) -> dict:

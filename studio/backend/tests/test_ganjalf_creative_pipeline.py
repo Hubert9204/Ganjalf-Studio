@@ -10,6 +10,7 @@ from __future__ import annotations
 import subprocess
 import json
 import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -22,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from core.creative import assets as creative_assets, layout  # noqa: E402
 from core.creative.apps import registry, service  # noqa: E402
-from core.creative.pipeline import qc  # noqa: E402
+from core.creative.pipeline import assemble, qc  # noqa: E402
 from test_ganjalf_creative_apps import (  # noqa: E402,F401 - fixtures
     ARCHIVE,
     PROJECT,
@@ -59,6 +60,26 @@ def _brief(root: Path, **brief) -> None:
     doc, sha, _ = layout.read(str(root))
     doc["brief"].update(brief)
     layout.write(str(root), doc, expect = sha)
+
+
+def test_a_storyboard_film_closes_with_a_fade_the_check_does_not_call_black(project, monkeypatch):
+    if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
+        pytest.skip("needs FFmpeg and ffprobe")
+    found = _ffmpeg_found()
+    monkeypatch.setattr(registry, "apps", lambda fresh = False, prober = None: found)
+    assert assemble.closing_fade(str(project)) == 0.0
+    timeline = project / "timeline" / "main.media.json"
+    timeline.parent.mkdir(exist_ok = True)
+    # A hand-made length cannot push the check's last frame far from the end.
+    timeline.write_text(json.dumps({"fade_out": 10}))
+    assert assemble.closing_fade(str(project)) == assemble.CLOSING_FADE
+    _cut(project, "ffmpeg", found)
+    report = qc.check(str(project), app = "ffmpeg")
+    last = report["frames"][-1] if "frames" in report else report["facts"]["frames"][-1]
+    assert last["name"] == "end"
+    assert last["seconds"] == pytest.approx(
+        8.0 - assemble.CLOSING_FADE - 2 * qc.EDGE_SECONDS, abs = 0.1
+    )
 
 
 def test_style_rules_are_read_as_measures_or_left_for_the_eye():
