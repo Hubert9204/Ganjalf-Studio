@@ -2,8 +2,9 @@
 
 ## In breve
 
-**M9 non è chiusa.** Mancano tre specialisti veri in parallelo e il trailer da
-90 secondi, che richiede i tuoi materiali e la tua approvazione.
+**M9 non è chiusa.** Manca un solo criterio: tre specialisti veri in parallelo.
+Il trailer da 90 secondi è stato consegnato il 22/12 con il controllo qualità
+superato.
 
 L'audit ha trovato quattro difetti seri: tre nel codice scritto da me (M1 e M6),
 uno nel certificato di qualità aggiunto in M8. Il collaudo sul PC ne ha trovato un
@@ -16,7 +17,7 @@ correzione.
 |---|---|
 | Passare da FilmCraft a FFmpeg cambiando solo la preferenza | Superato sul PC (prova di Sol, incremento A) |
 | Tre specialisti insieme senza sovrascriversi | Difetto trovato e corretto; provato con 3 scritture parallele, **non** con 3 agenti veri sul PC |
-| Il trailer di 90 secondi passa il controllo qualità | **Non fatto** |
+| Il trailer di 90 secondi passa il controllo qualità | **Superato sul PC** (`deliver/test-trailer-v2.mp4`) |
 
 | Lavoro previsto | Stato |
 |---|---|
@@ -105,12 +106,28 @@ rimostrarlo e approvarlo di nuovo. Vale anche per i progetti di prova.
 
 ## Video HDR (trovato sul tuo trailer di 30 secondi)
 
-Gli otto video del progetto Test Trailer sono HDR (HLG/Dolby Vision) e venivano
-montati senza conversione: immagine sbiadita e cielo bruciato, non rilevati dal
-controllo visivo. Ora il montaggio usa una copia a gamma normale in
-`renders/sdr`, senza toccare gli originali (commit `ae0ba9e`). Provato in cloud
-su un campione sintetico, **non ancora sui tuoi video**. 1396 test passati, 7
-saltati.
+I video del progetto Test Trailer sono HDR (HLG/Dolby Vision) e venivano montati
+senza conversione: immagine sbiadita, non rilevata dal controllo visivo. Ora il
+montaggio usa una copia a gamma normale in `renders/sdr`, senza toccare gli
+originali. La prima curva bruciava ancora le alte luci sul girato vero ed è stata
+sostituita (`182f794`); verificata a occhio sul film consegnato.
+
+## Trailer da 90 secondi (22/12)
+
+- 22 scene scelte da un sopralluogo di tutti i 46 video (circa 20 minuti).
+  90,0 s, 1280x720, -16,4 LUFS, 0 difetti, revisione visiva 6 regole su 6.
+- L'audio è stato misurato, **non ascoltato** da me.
+- La mappa è stata spostata a un punto senza la scritta "Diga del Truzzo", che
+  contraddiceva una regola del brief.
+
+Problemi emersi, da risolvere:
+
+- Qwen e la voce non stanno insieme nella memoria video: Chatterbox chiede circa
+  6,1 GB e ne restavano 0,8. Aggirato caricando Qwen su processore per la sola
+  fase voce; Ganjalf dovrebbe gestirlo da sé.
+- Su processore la revisione visiva va in timeout (nessuna risposta in 120 s).
+- Il verdetto visivo su più righe non veniva letto (corretto, `4d09412`, attivo
+  dopo il prossimo `git pull`).
 
 ## Aggiornamenti di llama.cpp
 
@@ -120,7 +137,8 @@ controllo è acceso. L'aggiornamento non si installa da solo: quando compare
 l'avviso nell'interfaccia va confermato.
 
 Il 22 dicembre mi hai autorizzato ad approvare da me gli storyboard dei
-**progetti di prova**. Sui tuoi progetti veri approvi solo tu.
+progetti di prova e, per il trailer da 90 secondi, anche quello di Test Trailer.
+L'autorizzazione all'uso della tua voce l'hai data tu.
 
 ## Test eseguiti (in cloud)
 

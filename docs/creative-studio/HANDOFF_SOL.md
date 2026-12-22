@@ -87,9 +87,10 @@ chiamata a pagamento per Creative Studio; commit direttamente su `main`.
   passare `run=` a `media_project`.
 - Test Trailer: la cartella ha **46 video (circa 20 minuti)**, non solo gli otto
   importati (errore mio corretto). Fogli a contatto in `qc/survey/`.
-- Storyboard 90 s / 22 scene approvato il 22/12 (l'utente ha autorizzato
-  l'approvazione per conto suo su questo lavoro). Build da rieseguire con
-  `run` dopo `git pull` e riavvio. Il 30 s resta in `deliver/`.
+- **Fatto:** `deliver/test-trailer-v2.mp4` (90 s) consegnato il 22/12, QC
+  superato. Resta di M9 solo: tre specialisti veri in parallelo.
+- Da risolvere: conflitto di VRAM tra LLM e Chatterbox durante la fase voce;
+  timeout di 120 s del revisore visivo quando l'LLM gira su CPU.
 
 ## Aggiornamenti di llama.cpp
 
