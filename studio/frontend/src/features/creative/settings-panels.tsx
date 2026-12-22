@@ -131,7 +131,7 @@ interface Desktop {
 function AppCard({ app, update, busy, tr }: { app: AppInfo; update: (path: string, method: string, data?: unknown) => void; busy: boolean; tr: Translate }) {
   const [folders, setFolders] = useState((app.grants?.outsideProject ?? []).join("\n"));
   const [gpu, setGpu] = useState(app.grants?.gpu ?? false);
-  const names: Record<string, string> = { filmcraft: "FilmCraft", ffmpeg: "FFmpeg", soundcraft: "SoundCraft", photocraft: "PhotoCraft", effectcraft: "EffectCraft", vectorcraft: "VectorCraft", designcraft: "DesignCraft", lightcraft: "LightCraft" };
+  const names: Record<string, string> = { filmcraft: "FilmCraft", ffmpeg: "FFmpeg", soundcraft: "SoundCraft", photocraft: "PhotoCraft", effectcraft: "EffectCraft", vectorcraft: "VectorCraft", designcraft: "DesignCraft", lightcraft: "LightCraft", build123d: "build123d (3D / CAD)" };
   const canInstall = app.app === "filmcraft" ? !app.available : app.installable && !app.installed;
   return <Panel title={names[app.app] ?? app.app} action={canInstall ? <Action disabled={busy} onClick={() => update("/apps/" + app.app + "/install", "POST")}>{tr("Install pinned version", "Installa versione verificata")}</Action> : undefined}>
     <p className="text-sm">{app.available ? tr("Available", "Disponibile") : tr("Unavailable", "Non disponibile")} {app.version}</p>

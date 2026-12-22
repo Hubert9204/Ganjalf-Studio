@@ -1,0 +1,262 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Ganjalf: the ``creative_cad`` tool. The agent describes any object as a build123d script; Ganjalf
+builds it in the sandbox (no network, no GPU, originals read-only), checks it, exports it and draws it.
+
+The script is the editable source: it stays beside the files it makes, and changing a model is
+changing its script.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any, Optional
+
+from .. import protect
+from ..apps import install as apps_install
+from ..apps import launch, locks, paths
+from ..apps.contract import CapabilityError
+from . import install
+
+OUTPUT = "assets/generated/cad"
+FORMATS = ("stl", "step", "3mf", "glb", "svg", "dxf")
+RUNNER = Path(__file__).with_name("runner.py")
+_MARK = "@@GANJALF-CAD@@"
+_SECONDS = 600
+_MAX_CODE = 200_000
+
+GUIDE = """\
+Units are millimetres, Z is up. `from build123d import *` is already done. End the script with:
+  parts = {"name": shape, ...}      one entry per separate object, each lying as it will be printed
+  assembly = {"name": placed_shape} optional: the parts in their working position; overlaps are found
+Put the dimensions in named variables at the top, so the model is easy to change.
+
+Solids (algebra): + joins, - cuts, & intersects.
+  Box(60, 40, 5)  Cylinder(radius=10, height=30)  Cone(10, 5, 20)  Sphere(8)  Torus(20, 4)
+  all are centred; align=(Align.CENTER, Align.CENTER, Align.MIN) puts the base on Z=0
+  Pos(10, 0, 5) * shape moves it, Rot(0, 90, 0) * shape turns it (degrees), mirror(shape, about=Plane.YZ)
+  plate = Box(60, 40, 5) - [Pos(x, 0, 0) * Cylinder(1.7, 5) for x in (-20, 20)]
+From a flat shape:
+  extrude(Rectangle(40, 20) - Circle(5), 10)        extrude(..., 10, taper=5)
+  revolve(Pos(20, 0, 0) * Circle(4), Axis.Y)         a ring; the profile stays on one side of the axis
+  loft([Plane.XY * Circle(20), Plane.XY.offset(30) * Rectangle(15, 15)])
+  path = Spline((0, 0, 0), (20, 0, 20), (40, 0, 20)); sweep(Plane(path @ 0, z_dir=path % 0) * Circle(3), path=path)
+  outline: make_face(Polyline((0, 0), (40, 0), (20, 30), (0, 0)))   RectangleRounded(40, 20, 4)
+  RegularPolygon(10, 6)  SlotOverall(30, 8)  Text("ABC", font_size=12)  Ellipse(20, 10)
+Choosing edges and faces, then finishing:
+  fillet(s.edges().filter_by(Axis.Z), 3)    chamfer(s.faces().sort_by(Axis.Z)[-1].edges(), 1)
+  hollow with one open face: offset(s, -2, openings=s.faces().sort_by(Axis.Z)[-1])
+  on a face: Plane(s.faces().sort_by(Axis.X)[-1]) * Pos(0, 0, -5) * Cylinder(2, 10)
+  if a fillet fails use a smaller radius, or round before cutting holes
+Repeats: [loc * shape for loc in GridLocations(20, 20, 3, 2)]   PolarLocations(25, 6)
+The builder style (with BuildPart() as p: ...; result p.part) works too.
+Lettering: Plane(face) * Text(...) reads correctly from outside that face, on the underside too; extrude
+  it and add or cut. Check in the preview that it is not mirrored.
+Existing files: import_step("assets/source/a.step"), Mesher().read("assets/source/a.stl")[0],
+  import_svg("assets/source/logo.svg") (then make_face and extrude)
+Standard hardware (bd_warehouse; use action 'reference' for names and sizes):
+  from bd_warehouse.fastener import SocketHeadCapScrew, HexNut   SocketHeadCapScrew("M3-0.5", length=10)
+  from bd_warehouse.bearing import SingleRowDeepGrooveBallBearing
+  from bd_warehouse.gear import SpurGear   SpurGear(module=1, tooth_count=20, pressure_angle=20, thickness=6)
+  from bd_warehouse.thread import IsoThread
+For 3D printing: clearance about 0.2 mm for a tight fit and 0.4 mm for a moving one; screw holes about
+0.4 mm over the screw; walls 1.2 mm or more; a flat base; split what is larger than the bed and give the
+pieces pegs, screws or dovetails. A flat part for laser or CNC cutting: make parts a 2D shape."""
+
+TOOL = {
+    "type": "function",
+    "function": {
+        "name": "creative_cad",
+        "description": (
+            "Design any solid object or technical drawing: parts to 3D print, mechanical pieces, "
+            "enclosures, gears, mounts, models, whole assemblies, flat shapes to laser cut. You write "
+            "a build123d (Python) script; it is built offline, checked (closed solid, size, bed fit, "
+            "thin walls, overhangs, colliding parts), exported and drawn from several sides. Action "
+            "'guide' first: how to write the script. 'reference' with a query: the exact call of any "
+            "function, and standard screws, nuts, bearings, gears and their sizes. 'build' with name "
+            f"and code: files go to {OUTPUT}/<name>/, the script beside them as <name>.py. To change "
+            "a model later, edit that script and call build with only its name. Then look at the "
+            "preview with view_image and compare it with the request."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["guide", "reference", "build"]},
+                "query": {"type": "string", "description": "reference: what to look for"},
+                "name": {"type": "string", "description": "build: a short name for the model"},
+                "code": {
+                    "type": "string",
+                    "description": "build: the whole script; leave out to build the saved one again",
+                },
+                "formats": {
+                    "type": "array",
+                    "items": {"type": "string", "enum": list(FORMATS)},
+                    "description": (
+                        "default: stl and step for solids, dxf and svg for flat shapes. svg or dxf "
+                        "of a solid is a drawing with front, right and top views and overall sizes"
+                    ),
+                },
+                "bed": {
+                    "type": "array",
+                    "items": {"type": "number"},
+                    "description": "the user's printer: [x, y, z] in mm, to check that parts fit",
+                },
+            },
+            "required": ["action"],
+        },
+    },
+}
+
+
+def _run(job: dict, workdir: str) -> dict:
+    """One job in the sandbox."""
+    launched = launch.start(
+        [sys.executable, "-I", "-S", str(RUNNER), install.site()],
+        workdir,
+        app = install.APP,
+        read_only = (install.folder(), str(RUNNER.parent)),
+        gpu = False,
+        timeout = _SECONDS,
+        offline = True,
+    )
+    try:
+        out, err = launched.proc.communicate(json.dumps(job).encode("utf-8"), timeout = _SECONDS)
+    except subprocess.TimeoutExpired:
+        launched.proc.kill()
+        launched.proc.communicate()
+        raise CapabilityError(
+            f"the model took more than {_SECONDS // 60} minutes to build: simplify it (fewer threads, "
+            "text or repeated details)"
+        ) from None
+    finally:
+        launched.close()
+    text = out.decode("utf-8", "replace")
+    if _MARK not in text:
+        detail = err.decode("utf-8", "replace").strip()[-500:]
+        raise CapabilityError(
+            f"the model builder stopped (exit {launched.proc.returncode}): {detail}"
+        )
+    return json.loads(text.rsplit(_MARK, 1)[1].strip())
+
+
+def probe(workdir: str) -> dict:
+    found = _run({"action": "reference", "query": "box"}, workdir)
+    if not found.get("found"):
+        raise CapabilityError("build123d does not answer")
+    return {"ok": True}
+
+
+def _slug(name: str) -> str:
+    return re.sub(r"[^\w-]+", "-", name.strip().rsplit("/", 1)[-1].removesuffix(".py")).strip("-")[
+        :60
+    ]
+
+
+def _bed(value: Any) -> Optional[list[float]]:
+    if value in (None, [], ""):
+        return None
+    if (
+        not isinstance(value, (list, tuple))
+        or len(value) != 3
+        or any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in value)
+        or any(not 1 <= v <= 10_000 for v in value)
+    ):
+        raise CapabilityError("bed is the printer's room in mm: [x, y, z]")
+    return [float(v) for v in value]
+
+
+def run(action: str, workdir: str, arguments: dict) -> dict:
+    if action not in ("guide", "reference", "build"):
+        raise CapabilityError("action must be guide, reference or build")
+    workdir = str(Path(workdir).resolve())
+    if not protect.is_creative(workdir):
+        raise CapabilityError("this is not a Creative Studio project")
+    if action == "guide":
+        return {"ok": True, "guide": GUIDE}
+    if install.installed() is None:
+        raise CapabilityError(
+            "build123d is not installed; the user installs it in Creative Studio, Applications"
+        )
+    if action == "reference":
+        query = str(arguments.get("query") or "").strip()
+        if not query:
+            raise CapabilityError("reference needs a query, e.g. 'thread' or 'ball bearing'")
+        return _run({"action": "reference", "query": query[:200]}, workdir)
+
+    name = _slug(str(arguments.get("name") or ""))
+    if not name:
+        raise CapabilityError("build needs a name")
+    formats = arguments.get("formats") or []
+    if not isinstance(formats, list) or any(f not in FORMATS for f in formats):
+        raise CapabilityError(f"formats can be: {', '.join(FORMATS)}")
+    bed = _bed(arguments.get("bed"))
+    code = arguments.get("code")
+    if code is not None and (not isinstance(code, str) or len(code) > _MAX_CODE):
+        raise CapabilityError("code must be the script's text")
+    directory = Path(paths.resolve(workdir, f"{OUTPUT}/{name}", write = True, app = install.APP))
+    if directory != Path(workdir, *OUTPUT.split("/"), name):
+        raise CapabilityError(f"{OUTPUT}/{name} is linked")
+    script = directory / f"{name}.py"
+    if script.is_symlink():
+        raise CapabilityError(f"{script.name} is linked")
+    with locks.hold(str(script), timeout = _SECONDS):
+        if code and code.strip():
+            directory.mkdir(parents = True, exist_ok = True)
+            script.write_text(code, encoding = "utf-8")
+        elif not script.is_file():
+            raise CapabilityError(
+                f"there is no saved script {OUTPUT}/{name}/{name}.py: give the code"
+            )
+        job = {
+            "action": "build",
+            "script": str(script),
+            "out": str(directory),
+            "name": name,
+            "formats": formats,
+            "bed": bed,
+        }
+        result = _run(job, workdir)
+    result["script"] = paths.project_relative(workdir, str(script))
+    if not result.get("ok"):
+        result["next"] = (
+            f"Nothing was exported. Fix {result['script']} with edit_file and build again with only "
+            "the name."
+        )
+        return result
+    result["files"] = [paths.project_relative(workdir, f) for f in result["files"]]
+    if result.get("preview"):
+        result["preview"] = paths.project_relative(workdir, result["preview"])
+        result["next"] = (
+            f"Open {result['preview']} with view_image and compare it with the request: is every "
+            "asked feature there, in the right place and proportion? Fix the problems listed here. "
+            "Tell the user about the warnings that matter for their use."
+        )
+    return result
+
+
+def tool(arguments: Any, workdir: str) -> str:
+    """The creative_cad tool."""
+    if isinstance(arguments, str):
+        try:
+            arguments = json.loads(arguments)
+        except ValueError:
+            return "Error: creative_cad arguments are not valid JSON"
+    if not isinstance(arguments, dict):
+        return "Error: creative_cad needs an object with an action"
+    try:
+        result = run(str(arguments.get("action") or ""), workdir, arguments)
+    except (CapabilityError, apps_install.InstallError, locks.LockTimeout) as exc:
+        return f"Error: {exc}"
+    except Exception as exc:  # noqa: BLE001 - a fault here is the caller's answer, not a crash
+        from core.inference.os_sandbox import SandboxUnavailableError
+        if isinstance(exc, SandboxUnavailableError):
+            return f"Error: the model builder cannot start in the sandbox here: {exc}"
+        return f"Error: {type(exc).__name__}: {exc}"
+    if "guide" in result:
+        return result["guide"]
+    text = json.dumps(result, ensure_ascii = False)
+    return f"Error: {text}" if result.get("ok") is False else text

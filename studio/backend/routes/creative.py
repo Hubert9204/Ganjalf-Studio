@@ -367,6 +367,17 @@ def install_app(
     _owner(via_api_key, change = True)
     from core.creative.apps import install, registry
 
+    if app == "build123d":
+        from core.creative.cad import install as cad_install
+
+        try:
+            manifest = cad_install.install()
+        except install.InstallError as exc:
+            raise HTTPException(status_code = 422, detail = str(exc)) from None
+        except OSError as exc:
+            raise HTTPException(status_code = 502, detail = f"the install failed: {exc}") from None
+        registry.forget()
+        return {"installed": manifest}
     if app not in (*_APPS, *_SPECIALTY_APPS):
         raise HTTPException(status_code = 404, detail = f"No creative app {app!r}")
     if app not in install.PINNED:

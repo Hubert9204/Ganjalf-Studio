@@ -317,6 +317,50 @@ def suite_app(app: str, *, fresh: bool = False) -> dict:
     return entry
 
 
+def cad_app(*, fresh: bool = False) -> dict:
+    """build123d, which only ``creative_cad`` uses."""
+    from ..cad import install as cad_install
+    from ..cad import service as cad_service
+
+    reason = cad_install.supported()
+    entry = {
+        "app": cad_install.APP,
+        "available": False,
+        "installed": False,
+        "installable": reason is None,
+        "source": "",
+        "path": None,
+        "tested": f"=={cad_install.VERSION}",
+        "capabilities": {"creative_cad": {"ok": False, "reason": reason or "Not installed"}},
+        "problems": [reason] if reason else [],
+        "restricted": True,
+    }
+    try:
+        done = cad_install.installed()
+        if done is None:
+            if not reason:
+                entry["problems"].append("Install it to let the agent design solid objects.")
+            return entry
+        entry.update(installed = True, source = "ganjalf", version = cad_install.VERSION)
+        entry["path"] = cad_install.folder()
+        with _lock:
+            cached = _specialty_cache.get(cad_install.APP)
+        if fresh or not cached or cached[0] != done["lockSha256"]:
+            with tempfile.TemporaryDirectory(
+                prefix = ".cad-probe-", dir = install.apps_root()
+            ) as workdir:
+                found = cad_service.probe(os.path.realpath(workdir))
+            with _lock:
+                _specialty_cache[cad_install.APP] = (done["lockSha256"], found)
+        entry["available"] = True
+        entry["capabilities"]["creative_cad"] = {"ok": True, "reason": ""}
+    except Exception as exc:  # noqa: BLE001 - the reason is the answer
+        reason = f"Sandboxed check did not pass: {exc}"
+        entry["capabilities"]["creative_cad"] = {"ok": False, "reason": reason}
+        entry["problems"].append(reason)
+    return entry
+
+
 def apps(*, fresh: bool = False, prober: Optional[Prober] = None) -> dict[str, dict]:
     with _lock:
         cached = _cache.get("apps")
@@ -333,6 +377,7 @@ def apps(*, fresh: bool = False, prober: Optional[Prober] = None) -> dict[str, d
     found.update({app: specialty_app(app, fresh = fresh) for app in APP_CAPABILITIES})
     for app in ("vectorcraft", "designcraft", "lightcraft"):
         found[app] = suite_app(app, fresh = fresh)
+    found["build123d"] = cad_app(fresh = fresh)
     if prober is None:
         with _lock:
             _cache["apps"] = (time.monotonic(), found)

@@ -85,6 +85,7 @@ studio = [
     # Copied into Unreal projects by Studio, never imported by it.
     "backend/integrations/unreal/*.py",
     "backend/plugins/**/*",
+    "backend/core/creative/cad/requirements.lock.txt",
     "backend/assets/**/*.jinja",
     "backend/assets/**/*.html",
     # Served locally instead of from a CDN; without them /docs and /redoc render blank.
