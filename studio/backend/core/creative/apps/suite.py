@@ -26,6 +26,7 @@ from .contract import CapabilityError
 OUTPUT = "assets/generated/suite"
 MAX_STEPS = 30
 _STEP_TEXT = 1500
+_LOOK_TEXT = 7000  # a step that only looks was asked for its answer
 _RUN_SECONDS = 600
 # Argument names that hold a file. The second group also names other things in some commands
 # ("output": "newLayer"), so there only a value that looks like a file is one.
@@ -917,7 +918,13 @@ def _run_steps(
         if index == 0:
             continue
         text = reply if isinstance(reply, str) else json.dumps(reply, ensure_ascii = False)
-        entry = {"step": index, "tool": name, "result": text[:_STEP_TEXT]}
+        entry = {
+            "step": index,
+            "tool": name,
+            "result": text[: _LOOK_TEXT if name in _LOOKING else _STEP_TEXT],
+        }
+        if len(text) > len(entry["result"]):
+            entry["cut"] = f"{len(text)} characters in all"
         shown = _preview(directory, workdir, images)
         if shown:
             entry["preview"] = preview = shown
