@@ -31,6 +31,18 @@ _RUN_SECONDS = 600
 _FILE_KEYS = frozenset({"path", "paths", "dir"})
 _MAYBE_KEYS = frozenset({"file", "files", "folder", "out", "output", "destination", "src"})
 _LOOKS_LIKE_FILE = re.compile(r"[/\\]|\.[A-Za-z0-9]{1,8}$")
+# Steps that change nothing: a run of only these has nothing to keep.
+_LOOKING = frozenset(
+    {
+        "list_commands",
+        "command_list",
+        "inspect_session",
+        "doc_inspect",
+        "inspect_document",
+        "render_preview",
+    }
+)
+_PICTURES = ("photocraft", "vectorcraft")  # their work is looked at before it is called done
 # These run any command, so a path in their arguments can be either way.
 _GENERIC = frozenset({"command_run", "command_batch", "execute", "batch"})
 
@@ -38,6 +50,7 @@ APPS: dict[str, dict] = {
     "soundcraft": {
         "about": "audio editing and mixing: tracks, clips, effects, volume, export",
         "list": "list_commands",
+        "project": (".scraft", "open_session", "save_session", {"replace": True}),
         "writes": frozenset({"save_session", "bounce_mix"}),
         "tools": (
             "list_commands",
@@ -55,6 +68,7 @@ APPS: dict[str, dict] = {
     "photocraft": {
         "about": "photo and raster image editing: layers, filters, adjustments, text, export",
         "list": "command_list",
+        "project": (".pcraft", "doc_open", "doc_save", {}),
         "writes": frozenset({"doc_save", "doc_export", "doc_export_layers"}),
         "tools": (
             "command_list",
@@ -68,7 +82,6 @@ APPS: dict[str, dict] = {
             "doc_save",
             "doc_export",
             "doc_export_layers",
-            "doc_close",
             "render_preview",
         ),
         "headless": True,
@@ -76,6 +89,7 @@ APPS: dict[str, dict] = {
     "vectorcraft": {
         "about": "vector drawing: logos, icons, illustrations, shapes, text, SVG/PDF export",
         "list": "command_list",
+        "project": (".vectorcraft", "open_file", "save_file", {}),
         "writes": frozenset({"save_file", "export"}),
         "tools": (
             "command_list",
@@ -106,13 +120,15 @@ TOOL = {
     "function": {
         "name": "creative_suite",
         "description": (
-            "Work with a creative app of the ArtCraft suite on this Creative Studio project, using the "
-            "app's own tools. "
+            "Draw, design and edit images and audio with the real creative apps of this Creative "
+            "Studio project, using their own tools, instead of writing SVG or image code. "
             + " ".join(f"{name}: {spec['about']}." for name, spec in APPS.items())
             + " First action 'tools' (the app's tools and their arguments), then 'commands' with a "
             "query to find command ids for the generic execute/command_run tools, then 'run' with "
-            "steps [{tool, arguments}]. The app is started for one call and closed after it: create "
-            "or open, edit, and save or export in the SAME 'run'. Paths are relative to the project; "
+            "steps [{tool, arguments}]. The app is closed after each call, and its work is saved by "
+            "itself as an editable project (result 'project'): to change it later, pass that as "
+            "'project' and send only the new steps. Export what the user asked for in the same "
+            "'run'. Paths are relative to the project; "
             f"saved and exported files go under {OUTPUT}/ (a bare file name lands there). Files in "
             "assets/source are the user's originals: read them, never write them. No network."
         ),
@@ -124,6 +140,13 @@ TOOL = {
                 "query": {
                     "type": "string",
                     "description": "commands: words that the command must mention, e.g. 'blur'",
+                },
+                "project": {
+                    "type": "string",
+                    "description": (
+                        "run: the editable project to continue (from an earlier result), or a short "
+                        "name for a new one"
+                    ),
                 },
                 "steps": {
                     "type": "array",
@@ -308,6 +331,98 @@ def _files(directory: Path) -> dict[Path, int]:
     }
 
 
+def _project_file(app: str, given: str, steps: list[tuple[str, dict]]) -> str:
+    """The editable project of a run, relative to the project folder."""
+    ext = APPS[app]["project"][0]
+    name = given.strip().replace("\\", "/").rsplit("/", 1)[-1]
+    if not name:
+        exported = [a.get("path") for t, a in steps if t in APPS[app]["writes"]]
+        name = next(
+            (Path(path).stem for path in exported if isinstance(path, str)),
+            f"{app}-{time.strftime('%Y%m%d-%H%M%S')}",
+        )
+    if name.lower().endswith(ext):
+        name = name[: -len(ext)]
+    name = re.sub(r"[^\w .-]+", "-", name).strip(" .-")[:80] or app
+    return f"{OUTPUT}/{name}{ext}"
+
+
+def _preview(directory: Path, workdir: str, images: list[bytes]) -> str:
+    saved = ""
+    for index, data in enumerate(images, 1):
+        target = directory / f"preview-{time.time_ns()}-{index}.png"
+        target.write_bytes(data)
+        saved = paths.project_relative(workdir, str(target))
+    return saved
+
+
+def _run_steps(
+    app: str,
+    session: mcp.Session,
+    workdir: str,
+    directory: Path,
+    steps: list[tuple[str, dict]],
+    project: str,
+) -> dict:
+    """Open the project if it exists, run the steps, then keep the work and show it."""
+    _, opener, saver, save_extra = APPS[app]["project"]
+    full = paths.resolve(workdir, project, write = True, app = app)
+    deadline = time.monotonic() + _RUN_SECONDS
+
+    def call(name: str, arguments: dict) -> tuple[Any, list[bytes]]:
+        left = max(1.0, min(180.0, deadline - time.monotonic()))
+        return session.call(name, arguments, timeout = left)
+
+    done, failed, preview = [], None, ""
+    resumed = os.path.isfile(full)
+    todo = ([(0, opener, {"path": full})] if resumed else []) + [
+        (index, name, arguments) for index, (name, arguments) in enumerate(steps, 1)
+    ]
+    for index, name, arguments in todo:
+        try:
+            reply, images = call(name, arguments)
+        except mcp.McpError as exc:
+            failed = {"step": index, "tool": name, "error": str(exc)[:600]}
+            break
+        if index == 0:
+            continue
+        text = reply if isinstance(reply, str) else json.dumps(reply, ensure_ascii = False)
+        entry = {"step": index, "tool": name, "result": text[:_STEP_TEXT]}
+        shown = _preview(directory, workdir, images)
+        if shown:
+            entry["preview"] = preview = shown
+        done.append(entry)
+
+    out: dict = {"app": app, "ok": failed is None, "failed": failed, "project": None}
+    changed = any(name not in _LOOKING for name, _ in steps)
+    if failed:
+        out["note"] = (
+            "Nothing was saved from this call and the app is closed: send all the new steps again."
+        )
+    elif changed:
+        try:
+            call(saver, {"path": full, **save_extra})
+            out["project"] = project
+        except mcp.McpError as exc:
+            out["note"] = f"The editable project was not saved: {str(exc)[:300]}"
+        if app in _PICTURES:
+            if not preview:
+                try:
+                    preview = _preview(directory, workdir, call("render_preview", {})[1])
+                except mcp.McpError:
+                    pass
+            if preview:
+                out["check"] = (
+                    f"Before answering, open {preview} with view_image: is every text readable "
+                    "against its background, and are the main elements large enough and well "
+                    "placed? If not, fix it with another run on this project."
+                )
+    elif resumed:
+        out["project"] = project
+    out["steps"] = done
+    return out
+
+
 def run(
     app: str,
     action: str,
@@ -315,6 +430,7 @@ def run(
     *,
     query: str = "",
     steps: Any = None,
+    project: str = "",
 ) -> dict:
     """The answer to one creative_suite call. CapabilityError for what may not run."""
     if app not in APPS:
@@ -338,24 +454,9 @@ def run(
                 return {"app": app, "tools": [_describe(t) for t in _offered(app, session)]}
             if action == "commands":
                 listed, _ = session.call(APPS[app]["list"], {}, timeout = 120)
-                return {"app": app, **{"result": _matches(listed, query)}}
-            done, failed, previews = [], None, 0
-            deadline = time.monotonic() + _RUN_SECONDS
-            for index, (name, arguments) in enumerate(checked, 1):
-                try:
-                    left = max(1.0, min(180.0, deadline - time.monotonic()))
-                    reply, images = session.call(name, arguments, timeout = left)
-                except mcp.McpError as exc:
-                    failed = {"step": index, "tool": name, "error": str(exc)[:600]}
-                    break
-                text = reply if isinstance(reply, str) else json.dumps(reply, ensure_ascii = False)
-                entry = {"step": index, "tool": name, "result": text[:_STEP_TEXT]}
-                for data in images:
-                    previews += 1
-                    target = directory / f"preview-{time.time_ns()}-{previews}.png"
-                    target.write_bytes(data)
-                    entry["preview"] = paths.project_relative(workdir, str(target))
-                done.append(entry)
+                return {"app": app, "result": _matches(listed, query)}
+            target = _project_file(app, project, checked)
+            result = _run_steps(app, session, workdir, directory, checked, target)
         finally:
             session.close()
         files = sorted(
@@ -363,7 +464,9 @@ def run(
             for item, stamp in _files(directory).items()
             if before.get(item) != stamp
         )
-    return {"app": app, "ok": failed is None, "steps": done, "failed": failed, "files": files}
+    # What exists comes before the step log, so a cut reply still says it.
+    log = result.pop("steps")
+    return {**result, "files": files, "steps": log}
 
 
 def tool(arguments: Any, workdir: str) -> str:
@@ -382,6 +485,7 @@ def tool(arguments: Any, workdir: str) -> str:
             workdir,
             query = str(arguments.get("query") or ""),
             steps = arguments.get("steps"),
+            project = str(arguments.get("project") or ""),
         )
     except (CapabilityError, mcp.McpError, install.InstallError, locks.LockTimeout) as exc:
         return f"Error: {exc}"

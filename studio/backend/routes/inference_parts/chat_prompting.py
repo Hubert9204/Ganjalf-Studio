@@ -336,6 +336,8 @@ def _tool_action_nudge_text(
             tool_tip_parts.append(_full_access_tip(code_tools))
         if folder_tip:
             tool_tip_parts.append(folder_tip)
+    if "creative_suite" in tool_names:
+        tool_tip_parts.append(_TOOL_CREATIVE_SUITE_TIP)
     if has_artifact:
         tool_tip_parts.append(_TOOL_ARTIFACT_TIP)
     if has_research:
@@ -347,6 +349,16 @@ def _tool_action_nudge_text(
     # the date rides on the system prompt instead, so a tool-less chat is not left date-blind.
     return with_protocol(protocol, _TOOL_BASE_NUDGE + " " + " ".join(tool_tip_parts))
 
+
+# Ganjalf: offered only in Creative Studio projects, where small models otherwise hand-write SVG.
+_TOOL_CREATIVE_SUITE_TIP = (
+    "This is a Creative Studio project: do visual and audio work with creative_suite, not with "
+    "code. Drawings, logos, icons and illustrations: vectorcraft. Photos, posters, social posts "
+    "and other raster images: photocraft. Editing or mixing existing audio: soundcraft. New "
+    "pictures from a description, voice, music or video: creative_generate. Write SVG or image "
+    "files by code only if the user asks for code or the app cannot do it, and say so. Name as "
+    "made only the files a tool reported."
+)
 
 # Ground answers in attached documents, not model memory; used when the RAG tool is active.
 _RAG_GROUNDING_NUDGE = (

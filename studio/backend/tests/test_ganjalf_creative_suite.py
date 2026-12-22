@@ -190,3 +190,70 @@ def test_the_three_apps_make_files_through_their_own_tools(project):
     )
     listed = suite.tool({"app": "photocraft", "action": "commands", "query": "gaussian"}, root)
     assert "filter.blur.gaussianBlur" in listed
+
+
+def test_the_editable_project_gets_a_name_of_its_own():
+    steps = [("export", {"path": "/w/assets/generated/suite/logo.svg"})]
+    assert suite._project_file("vectorcraft", "", steps) == f"{suite.OUTPUT}/logo.vectorcraft"
+    assert suite._project_file("photocraft", "../../My post!.pcraft", []) == (
+        f"{suite.OUTPUT}/My post.pcraft"
+    )
+    assert suite._project_file("soundcraft", "", []).startswith(f"{suite.OUTPUT}/soundcraft-")
+
+
+@needs_apps
+def test_work_is_kept_and_continued_in_a_later_call(project):
+    for app in suite.APPS:
+        name = install.PINNED[app]["assets"][("linux", "x86_64")][0]
+        install.install(app, archive = os.path.join(ARCHIVES, app, name))
+    root = str(Path(project).resolve())
+    out = Path(root, *suite.OUTPUT.split("/"))
+    ellipse = {"shape": "ellipse", "x": 8, "y": 8, "width": 64, "height": 64}
+
+    def run(app, steps, **extra):
+        answer = suite.tool({"app": app, "action": "run", "steps": steps, **extra}, root)
+        assert not answer.startswith("Error"), answer
+        return json.loads(answer)
+
+    first = run("vectorcraft", [{"tool": "draw_shape", "arguments": ellipse}], project = "luna")
+    assert first["project"] == f"{suite.OUTPUT}/luna.vectorcraft"
+    assert (out / "luna.vectorcraft").stat().st_size > 0
+    assert "view_image" in first["check"]
+    # the second call finds the first drawing and adds to it, saving over the same project
+    second = run(
+        "vectorcraft",
+        [
+            {"tool": "draw_shape", "arguments": {**ellipse, "x": 90}},
+            {"tool": "inspect_document"},
+        ],
+        project = first["project"],
+    )
+    assert second["project"] == first["project"]
+    seen = second["steps"][-1]["result"]
+    assert seen.lower().count("ellipse") >= 2, seen
+
+    for app, steps, inspect in (
+        (
+            "photocraft",
+            [{"tool": "doc_new", "arguments": {"width": 64, "height": 48}}],
+            "doc_inspect",
+        ),
+        ("soundcraft", [{"tool": "new_session"}], "inspect_session"),
+    ):
+        once = run(app, steps, project = "keep")
+        assert once["project"], once
+        looked = run(app, [{"tool": inspect}], project = once["project"])
+        assert looked["project"] == once["project"] and looked["ok"]
+        again = run(app, steps, project = once["project"])  # saving over it works
+        assert again["project"] == once["project"], again
+
+    broken = suite.tool(
+        {
+            "app": "vectorcraft",
+            "action": "run",
+            "project": "luna",
+            "steps": [{"tool": "draw_shape", "arguments": {"shape": "ellipse", "cx": 1}}],
+        },
+        root,
+    )
+    assert broken.startswith("Error") and "Nothing was saved" in broken
