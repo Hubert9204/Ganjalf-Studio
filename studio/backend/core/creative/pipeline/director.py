@@ -1192,7 +1192,7 @@ TOOL = {
     "function": {
         "name": "creative_pipeline",
         "description": (
-            "For a film only. A request for just a song, a picture or a spoken line does not go through "
+            "For a film only. A request for just a song, a picture, a clip or a spoken line does not go through "
             "here: use creative_generate and give the user the file. "
             "The Creative Studio pipeline of this project, which you direct: brief -> storyboard -> the "
             "user's approval -> build -> sound -> quality control -> delivery. Actions: "

@@ -459,7 +459,7 @@ def test_a_local_voice_line_runs_in_the_gpu_queue(project, machine):
 
 def test_bad_requests_are_refused_before_anything_runs(project, machine):
     for kind, params in (
-        ("video", {"prompt": "x"}),
+        ("hologram", {"prompt": "x"}),
         ("image", {}),
         ("image", {"prompt": "x", "width": 100}),
         ("image", {"prompt": "x", "steps": 4}),
@@ -907,3 +907,142 @@ def test_a_music_model_that_is_not_downloaded_is_said_before_anything_unloads(
     ctx = runners.Context(subject = "unsloth", scratch = str(tmp_path))
     with pytest.raises(runners.RunnerError, match = "not downloaded"):
         asyncio.run(runners.local_music({"prompt": "x"}, service.DEFAULT_MUSIC_MODEL, ctx))
+
+
+# --- video ------------------------------------------------------------------------------------------
+
+
+def test_a_clip_alone_uses_the_first_video_model_on_this_machine(project, machine, monkeypatch):
+    """No picture, storyboard or chosen model: the small downloaded video model renders it."""
+    from core.inference import media_model_index
+
+    seen: list = []
+
+    async def local_video(params, model, ctx):
+        seen.append((params, model))
+        path = os.path.join(ctx.scratch, "out.mp4")
+        Path(path).write_bytes(b"\x00\x00\x00\x18ftypmp42")
+        return runners.Output(path, "mp4", {"seconds": 3.0}, {"seconds": 3.0})
+
+    monkeypatch.setitem(runners.LOCAL, "video", local_video)
+    monkeypatch.setattr(
+        media_model_index,
+        "resolve_local_media_model",
+        lambda name, task = None: object() if name == service.VIDEO_MODELS[1] else None,
+    )
+    result = service.generate(PROJECT, project, "video", {"prompt": "a kite", "seconds": 3})
+    assert result["status"] == "done", result
+    assert seen == [({"prompt": "a kite", "seconds": 3.0}, service.VIDEO_MODELS[1])]
+    asset = result["asset"]
+    assert asset["kind"] == "video" and asset["path"].startswith("assets/generated/video/")
+
+
+def test_a_clip_with_no_video_model_is_refused(project, machine, monkeypatch):
+    from core.inference import media_model_index
+
+    monkeypatch.setattr(media_model_index, "resolve_local_media_model", lambda *a, **k: None)
+    result = service.generate(PROJECT, project, "video", {"prompt": "a kite"})
+    assert result["status"] == "refused" and "video" in result["reason"]
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"prompt": "x", "seconds": 90},
+        {"prompt": "x", "width": 640},
+        {"prompt": "x", "width": 64, "height": 64},
+        {"prompt": "x", "frames": 3},
+    ],
+)
+def test_bad_video_requests_are_refused(params):
+    with pytest.raises(service.GenerationError):
+        service.clean_params("video", params)
+
+
+@pytest.mark.parametrize("stop", [False, True])
+def test_the_video_runner_loads_renders_and_unloads(tmp_path, monkeypatch, stop):
+    from types import SimpleNamespace
+
+    from core.inference import (
+        media_auto_switch,
+        media_keepwarm,
+        media_model_index,
+        media_switch_backends,
+        video,
+        video_gallery,
+    )
+    import routes.video as video_routes
+
+    log: list = []
+    state = {"loaded": False, "cancelled": False}
+    clip = tmp_path / "clip.mp4"
+    clip.write_bytes(b"movie")
+
+    class Backend:
+        def status(self):
+            return {"loaded": state["loaded"], "repo_id": "wan"}
+
+        def load_progress(self):
+            return {"phase": "ready"}
+
+        def unload(self):
+            state["loaded"] = False
+            log.append("unload")
+
+        def loading_repo_ids(self):
+            return ()
+
+        def cancel_generate(self, **kwargs):
+            state["cancelled"] = True
+
+    backend = Backend()
+
+    async def start_load(owner, pick, subject):
+        state["loaded"] = True
+        log.append("load")
+
+    async def create(body, reference, subject, token):
+        log.append(("create", body.prompt, body.seconds, body.size))
+        return SimpleNamespace(id = "video_1")
+
+    def lookup(video_id):
+        if stop and not state["cancelled"]:
+            return SimpleNamespace(status = "in_progress", error = None)
+        if stop:
+            return None
+        return SimpleNamespace(status = "completed", seconds = "2", size = "832x480", error = None)
+
+    async def begin(owner):
+        pass
+
+    monkeypatch.setattr(media_auto_switch, "_resolve_pick", lambda owner, name, task: "pick")
+    monkeypatch.setattr(media_auto_switch, "_start_load", start_load)
+    monkeypatch.setattr(
+        media_model_index, "resident_is_pick", lambda status, name, pick: status["loaded"]
+    )
+    monkeypatch.setattr(media_switch_backends, "backend_for", lambda owner: backend)
+    monkeypatch.setattr(video, "get_video_backend", lambda: backend)
+    monkeypatch.setattr(media_keepwarm, "begin_request", begin)
+    monkeypatch.setattr(media_keepwarm, "end_request", lambda owner, counted: None)
+    monkeypatch.setattr(video_routes, "_create_openai_video", create)
+    monkeypatch.setattr(video_routes, "_lookup_video", lookup)
+    monkeypatch.setattr(video_gallery, "owned_video_path", lambda video_id: clip)
+    ctx = runners.Context(subject = "unsloth", scratch = str(tmp_path))
+    params = {"prompt": "a kite", "seconds": 2.0, "width": 832, "height": 480}
+    if stop:
+        real_create = create
+
+        async def create_then_stop(*args):
+            job = await real_create(*args)
+            ctx.cancel.set()
+            return job
+
+        monkeypatch.setattr(video_routes, "_create_openai_video", create_then_stop)
+        with pytest.raises(runners.RunnerError, match = "stopped"):
+            asyncio.run(runners.local_video(params, "wan", ctx))
+        assert state["cancelled"]
+    else:
+        output = asyncio.run(runners.local_video(params, "wan", ctx))
+        assert output.meta == {"seconds": 2.0, "size": "832x480"}
+        assert Path(output.path).read_bytes() == b"movie"
+    assert log == ["load", ("create", "a kite", "2", "832x480"), "unload"]

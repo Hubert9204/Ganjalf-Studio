@@ -30,17 +30,22 @@ from . import settings as gen_settings
 
 logger = logging.getLogger(__name__)
 
-KINDS = ("image", "voice", "music")
+KINDS = ("image", "video", "voice", "music")
 ASSET = {
     "image": ("image", "images"),
+    "video": ("video", "video"),
     "voice": ("audio", "voice"),
     "music": ("audio", "music"),
 }
-# Used when the user has not chosen one: the small ACE-Step that audio.cpp serves.
+# Used when the user has not chosen a model: the first of these that is on this machine. ACE-Step
+# sings lyrics; Stable Audio Small is instrumental and fits a small card.
 DEFAULT_MUSIC_MODEL = "audio-cpp/audio.cpp-gguf/ACE-Step1.5-GGUF"
+MUSIC_MODELS = (DEFAULT_MUSIC_MODEL, "audio-cpp/audio.cpp-gguf/Stable-Audio-3-Small-Music-GGUF")
+VIDEO_MODELS = ("Wan-AI/Wan2.1-T2V-1.3B-Diffusers", "unsloth/Wan2.2-TI2V-5B-FP8")
 MAX_PROMPT = 4000
 MAX_TEXT = 5000
 RUN_SECONDS = 1800.0
+VIDEO_RUN_SECONDS = 3600.0
 
 
 class GenerationError(ValueError):
@@ -83,6 +88,43 @@ def clean_params(kind: str, params: Any) -> dict:
             if not isinstance(negative, str) or len(negative) > MAX_PROMPT:
                 raise GenerationError("negative_prompt must be text")
             out["negative_prompt"] = negative.strip()
+    elif kind == "video":
+        allowed = {"prompt", "negative_prompt", "seconds", "width", "height", "seed"}
+        prompt = params.get("prompt")
+        if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > MAX_PROMPT:
+            raise GenerationError(f"a video needs a prompt of at most {MAX_PROMPT} characters")
+        out["prompt"] = prompt.strip()
+        negative = params.get("negative_prompt")
+        if negative is not None:
+            if not isinstance(negative, str) or len(negative) > MAX_PROMPT:
+                raise GenerationError("negative_prompt must be text")
+            out["negative_prompt"] = negative.strip()
+        seconds = params.get("seconds")
+        if seconds is not None:
+            if (
+                isinstance(seconds, bool)
+                or not isinstance(seconds, (int, float))
+                or not 1 <= seconds <= 30
+            ):
+                raise GenerationError("seconds must be a number from 1 to 30")
+            out["seconds"] = float(seconds)
+        if (params.get("width") is None) != (params.get("height") is None):
+            raise GenerationError("give width and height together")
+        for name in ("width", "height"):
+            value = params.get(name)
+            if value is not None:
+                if (
+                    isinstance(value, bool)
+                    or not isinstance(value, int)
+                    or not 128 <= value <= 2048
+                ):
+                    raise GenerationError(f"{name} must be a whole number from 128 to 2048")
+                out[name] = value
+        seed = params.get("seed")
+        if seed is not None:
+            if isinstance(seed, bool) or not isinstance(seed, int) or not 0 <= seed < 2**32:
+                raise GenerationError("seed must be a whole number from 0 to 4294967295")
+            out["seed"] = seed
     elif kind == "music":
         allowed = {"prompt", "lyrics", "instrumental", "duration_seconds", "seed"}
         prompt = params.get("prompt")
@@ -151,8 +193,9 @@ def _situation(
 
     conf = gen_settings.project_settings(project_id)
     kind_settings = conf["kinds"][kind]
-    if kind == "music" and not kind_settings.get("local_model"):
-        kind_settings = {**kind_settings, "local_model": DEFAULT_MUSIC_MODEL}
+    default = None if kind_settings.get("local_model") else _default_model(kind)
+    if default:
+        kind_settings = {**kind_settings, "local_model": default}
         conf = {**conf, "kinds": {**conf["kinds"], kind: kind_settings}}
     units = rules.units_for(kind, params)
     decision = rules.decide(
@@ -168,6 +211,21 @@ def _situation(
         remote_runner = kind in runners.REMOTE,
     )
     return conf, decision, units
+
+
+def _default_model(kind: str) -> Optional[str]:
+    """The model for a kind the user has chosen none for: only music and video have one."""
+    if kind == "music":
+        from core.inference.local_model_resolver import resolve_local_gguf
+        found = next((m for m in MUSIC_MODELS if resolve_local_gguf(m) is not None), None)
+        # None on this machine: the runner then says which one to download.
+        return found or DEFAULT_MUSIC_MODEL
+    if kind == "video":
+        from core.inference.media_model_index import VIDEO_TASK, resolve_local_media_model
+        return next(
+            (m for m in VIDEO_MODELS if resolve_local_media_model(m, task = VIDEO_TASK)), None
+        )
+    return None
 
 
 def _local_view(kind: str, model: Optional[str]) -> dict:
@@ -236,7 +294,13 @@ def estimate(
 
 
 def _on_loop(
-    coro_factory, *, account, reservation, ctx: runners.Context, cancel: Optional[threading.Event]
+    coro_factory,
+    *,
+    account,
+    reservation,
+    ctx: runners.Context,
+    cancel: Optional[threading.Event],
+    seconds: float = RUN_SECONDS,
 ):
     """Run a runner on the server loop, as this account and inside the GPU reservation; stop it when
     ``cancel`` is set."""
@@ -257,7 +321,7 @@ def _on_loop(
                 gpu_coordinator._inside.reset(token)  # noqa: SLF001
 
     future = asyncio.run_coroutine_threadsafe(arun_as(account, inside()), loop)
-    deadline = time.monotonic() + RUN_SECONDS
+    deadline = time.monotonic() + seconds
     stopped = False
     while True:
         try:
@@ -336,6 +400,7 @@ def _run_local(
             reservation = reservation,
             ctx = ctx,
             cancel = cancel,
+            seconds = VIDEO_RUN_SECONDS if kind == "video" else RUN_SECONDS,
         )
         failed = False
     finally:
@@ -626,8 +691,8 @@ TOOL = {
     "function": {
         "name": "creative_generate",
         "description": (
-            "Generate an image, a voice line or a piece of music (a song or an instrumental) for this "
-            "Creative Studio project. When the user asks for only one of these, call this and give "
+            "Generate an image, a short video clip from a description (no pictures needed), a voice "
+            "line or a piece of music (a song or an instrumental) for this Creative Studio project. When the user asks for only one of these, call this and give "
             "them the file: no brief, storyboard or film is needed. It goes into "
             "assets/generated/ and is recorded in creative.json with the model, the parameters and the "
             "cost. Where it runs (this machine's GPU or a remote provider) follows the user's settings; "
@@ -645,6 +710,7 @@ TOOL = {
                     "type": "object",
                     "description": (
                         "image: prompt (the full prompt), width, height (256-2048), seed, negative_prompt. "
+                        "video: prompt, negative_prompt, seconds (1-30, short is much faster), width and height together, seed. "
                         "voice: text, language (e.g. 'it'), voice (a saved voice id or, for local generation, 'saved:Exact voice name'), instructions. "
                         "music: prompt (genre, mood, instruments, tempo), lyrics (optional, with [verse] / [chorus] lines), instrumental, duration_seconds (5-600), seed."
                     ),

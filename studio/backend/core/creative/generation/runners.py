@@ -28,12 +28,15 @@ import os
 import shutil
 import tempfile
 import threading
+import time
 import uuid
 import wave
 from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable, Optional
 
 logger = logging.getLogger(__name__)
+
+VIDEO_LOAD_SECONDS = 900.0
 
 
 class RunnerError(RuntimeError):
@@ -229,6 +232,152 @@ async def remote_image(params: dict, provider_id: str, model: str, ctx: Context)
         meta = {"width": picture.width, "height": picture.height},
         units = {"images": 1},
     )
+
+
+# --- video -----------------------------------------------------------------------------------------
+
+
+async def _load_video_model(model: str, ctx: Context) -> bool:
+    """Load ``model`` on the video backend. True when this call loaded it, so it unloads it after."""
+    from fastapi import HTTPException
+
+    from core.inference.gpu_arbiter import VIDEO
+    from core.inference.media_auto_switch import _resolve_pick, _start_load
+    from core.inference.media_model_index import VIDEO_TASK, resident_is_pick
+    from core.inference.media_switch_backends import backend_for
+
+    pick = await asyncio.to_thread(_resolve_pick, VIDEO, model, VIDEO_TASK)
+    if pick is None:
+        raise RunnerError(f"no downloaded video model matches '{model}': download it first")
+    backend = backend_for(VIDEO)
+    status = await asyncio.to_thread(backend.status) or {}
+    if status.get("loaded") and resident_is_pick(status, model, pick):
+        return False
+    try:
+        await _start_load(VIDEO, pick, ctx.subject)
+    except HTTPException as exc:
+        raise RunnerError(f"the video model did not load: {_http_text(exc)}") from None
+    deadline = time.monotonic() + VIDEO_LOAD_SECONDS
+    while True:
+        if ctx.stopped():
+            await _unload_video_model()
+            raise RunnerError("stopped")
+        progress = await asyncio.to_thread(backend.load_progress) or {}
+        phase = progress.get("phase")
+        if phase == "error":
+            raise RunnerError(f"the video model did not load: {progress.get('error')}")
+        if phase in (None, "ready"):
+            status = await asyncio.to_thread(backend.status) or {}
+            if resident_is_pick(status, model, pick):
+                return True
+            raise RunnerError("the video model was replaced by another load")
+        if time.monotonic() >= deadline:
+            await _unload_video_model()
+            raise RunnerError("the video model took too long to load")
+        await asyncio.sleep(0.25)
+
+
+async def _unload_video_model() -> None:
+    from core.inference.gpu_arbiter import VIDEO, release_if
+    from core.inference.media_switch_backends import backend_for
+
+    backend = backend_for(VIDEO)
+    try:
+        await asyncio.to_thread(backend.unload)
+        await asyncio.to_thread(
+            release_if,
+            VIDEO,
+            lambda: not backend.loading_repo_ids() and not backend.status()["loaded"],
+        )
+    except Exception as exc:  # noqa: BLE001 - the next load evicts it anyway
+        logger.warning("creative generation: video model unload failed: %s", exc)
+
+
+def _video_body(params: dict):
+    from models.inference import VideoJobCreateRequest
+
+    fields: dict[str, Any] = {"prompt": params["prompt"]}
+    if params.get("seconds"):
+        fields["seconds"] = f"{params['seconds']:g}"
+    if params.get("width"):
+        fields["size"] = f"{params['width']}x{params['height']}"
+    for name in ("seed", "negative_prompt"):
+        if params.get(name) is not None and params.get(name) != "":
+            fields[name] = params[name]
+    try:
+        return VideoJobCreateRequest(**fields)
+    except (TypeError, ValueError) as exc:
+        raise RunnerError(f"invalid video parameters: {exc}") from None
+
+
+async def _render_video(body, ctx: Context) -> Output:
+    """One job on the loaded video model; it is also listed on the Video page."""
+    from fastapi import HTTPException
+
+    from core.inference import media_keepwarm, video_gallery
+    from core.inference.gpu_arbiter import VIDEO
+    from core.inference.video import get_video_backend
+    from routes.video import _create_openai_video, _lookup_video
+    from utils.account_context import current_account
+
+    await media_keepwarm.begin_request(VIDEO)
+    created = False
+    try:
+        job = await _create_openai_video(body, None, ctx.subject, None)
+        created = True
+    except HTTPException as exc:
+        raise RunnerError(_http_text(exc)) from None
+    finally:
+        media_keepwarm.end_request(VIDEO, counted = created)
+    stopped = False
+    while True:
+        view = await asyncio.to_thread(_lookup_video, job.id)
+        if view is None:
+            raise RunnerError("stopped" if stopped else "the video was removed before it finished")
+        if view.status == "completed":
+            break
+        if view.status == "failed":
+            reason = view.error.message if view.error else "video generation failed"
+            raise RunnerError("stopped" if stopped else reason)
+        if ctx.stopped() and not stopped:
+            stopped = True
+            account = current_account()
+            try:
+                await asyncio.to_thread(
+                    get_video_backend().cancel_generate,
+                    expected_video_id = job.id,
+                    expected_account = account.account_id,
+                )
+            except Exception as exc:  # noqa: BLE001
+                logger.warning("creative generation: video job not stopped: %s", exc)
+        await asyncio.sleep(1.0)
+    source = await asyncio.to_thread(video_gallery.owned_video_path, job.id)
+    if source is None:
+        raise RunnerError("the finished video is missing from the Video page")
+    target = os.path.join(ctx.scratch, "out.mp4")
+    await asyncio.to_thread(shutil.copyfile, source, target)
+    try:
+        seconds = float(view.seconds)
+    except (TypeError, ValueError):
+        seconds = 0.0
+    return Output(
+        path = target,
+        ext = "mp4",
+        meta = {"seconds": seconds, "size": view.size},
+        units = {"seconds": seconds},
+    )
+
+
+async def local_video(params: dict, model: str, ctx: Context) -> Output:
+    body = _video_body(params)
+    loaded_here = await _load_video_model(model, ctx)
+    try:
+        if ctx.stopped():
+            raise RunnerError("stopped")
+        return await _render_video(body, ctx)
+    finally:
+        if loaded_here:
+            await _unload_video_model()
 
 
 # --- voice -----------------------------------------------------------------------------------------
@@ -474,6 +623,7 @@ RemoteRunner = Callable[[dict, str, str, Context], Awaitable[Output]]
 
 LOCAL: dict[str, LocalRunner] = {
     "image": local_image,
+    "video": local_video,
     "voice": local_voice,
     "music": local_music,
 }

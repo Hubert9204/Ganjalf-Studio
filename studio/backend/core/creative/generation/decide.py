@@ -46,6 +46,8 @@ def units_for(kind: str, params: dict) -> dict:
     if kind == "voice":
         chars = len(str(params.get("text") or ""))
         return {"chars": chars, "seconds": round(chars / CHARS_PER_SECOND, 2)}
+    if kind == "video":
+        return {"seconds": float(params.get("seconds") or 5.0)}
     if kind == "music":
         return {"seconds": float(params.get("duration_seconds") or 60.0)}
     return {"images": 1}
