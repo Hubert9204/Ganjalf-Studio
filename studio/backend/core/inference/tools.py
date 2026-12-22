@@ -10405,6 +10405,28 @@ def _completion_reason(proc, timed_out: bool, cancel_event) -> str:
     return "finished"
 
 
+_SANDBOX_FILE_LIMIT_BYTES = 100 * 1024 * 1024
+
+
+def _file_limit_note(proc, output: str) -> str:
+    """Ganjalf: say why a write stopped at the sandbox file limit; the raw error reads as a crash."""
+    if proc.returncode == 0:
+        return ""
+    # A child killed by SIGXFSZ (or bash reporting one), or Python, which ignores the signal and
+    # gets EFBIG instead.
+    xfsz = getattr(signal, "SIGXFSZ", None)
+    hit = (xfsz is not None and proc.returncode in (-xfsz, 128 + xfsz)) or any(
+        marker in (output or "") for marker in ("File size limit exceeded", "[Errno 27]")
+    )
+    if not hit:
+        return ""
+    return (
+        f"Stopped: a file reached the sandbox limit of {_SANDBOX_FILE_LIMIT_BYTES // 1024**2} MB "
+        "per file, so it is truncated and unusable. Write a smaller file (lower bitrate or "
+        "resolution) or split it into parts under the limit; do not just repeat the command.\n"
+    )
+
+
 def _memory_exceeded_note(proc) -> str:
     low = getattr(proc, "_ganjalf_low_memory", None)
     if low:
@@ -10459,7 +10481,9 @@ def _sandbox_preexec():
         except (ValueError, OSError, AttributeError):
             pass
         try:
-            _resource.setrlimit(_resource.RLIMIT_FSIZE, (100 * 1024 * 1024, 100 * 1024 * 1024))
+            _resource.setrlimit(
+                _resource.RLIMIT_FSIZE, (_SANDBOX_FILE_LIMIT_BYTES, _SANDBOX_FILE_LIMIT_BYTES)
+            )
         except (ValueError, OSError):
             pass
         try:
@@ -10601,7 +10625,7 @@ def _sandbox_rlimit_args() -> "list[str] | None":
         )
     except ValueError:
         pass
-    wanted.append(("fsize", _resource.RLIMIT_FSIZE, 100 * 1024 * 1024))
+    wanted.append(("fsize", _resource.RLIMIT_FSIZE, _SANDBOX_FILE_LIMIT_BYTES))
     if _sandbox_as_bytes is not None:
         wanted.append(("as", _resource.RLIMIT_AS, _sandbox_as_bytes))
     try:
@@ -25391,7 +25415,7 @@ def _python_exec(
                 else ""
             )
 
-        result = _memory_exceeded_note(proc) + (output or "")
+        result = _memory_exceeded_note(proc) + _file_limit_note(proc, output) + (output or "")
         if proc.returncode != 0:
             result = f"Exit code {proc.returncode}:\n{result}"
         # Detect on full output (truncation may hide it), append after truncation; use the real workdir.
@@ -25775,7 +25799,7 @@ def _bash_exec(
                 else ""
             )
 
-        result = _memory_exceeded_note(proc) + (output or "")
+        result = _memory_exceeded_note(proc) + _file_limit_note(proc, output) + (output or "")
         if proc.returncode != 0:
             result = f"Exit code {proc.returncode}:\n{result}"
         # Same missing-path healing as _python_exec.
