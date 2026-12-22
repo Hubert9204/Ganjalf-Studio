@@ -315,7 +315,8 @@ TOOL = {
             "steps [{tool, arguments}]. The app is closed after each call, and its work is saved by "
             "itself as an editable project (result 'project'): to change it later, pass that as "
             "'project' and send only the new steps. Export what the user asked for in the same "
-            "'run'. Paths are relative to the project; "
+            "'run'. If a step fails, do not write the others again: action 'fix' with only the corrected "
+            "step goes on from there. Paths are relative to the project; "
             f"saved and exported files go under {OUTPUT}/ (a bare file name lands there). Files in "
             "assets/source are the user's originals: read them, never write them. No network."
         ),
@@ -323,7 +324,7 @@ TOOL = {
             "type": "object",
             "properties": {
                 "app": {"type": "string", "enum": list(APPS)},
-                "action": {"type": "string", "enum": ["tools", "commands", "run"]},
+                "action": {"type": "string", "enum": ["tools", "commands", "run", "fix"]},
                 "query": {
                     "type": "string",
                     "description": "commands: words in English, e.g. 'gaussian blur'; none: the families of commands",
@@ -602,6 +603,10 @@ def _help(app: str, session: mcp.Session, name: str, arguments: dict) -> str:
         return f"there is no command {given}; similar ones: {', '.join(near)}" if near else ""
     except Exception:  # noqa: BLE001 - the app's own message is still there
         return ""
+
+
+# The steps after a failed one, per project and app, until the next call that works.
+_waiting: dict[tuple[str, str], dict] = {}
 
 
 def _files(directory: Path) -> dict[Path, int]:
@@ -891,6 +896,10 @@ def _run_steps(
     def call(name: str, arguments: dict) -> tuple[Any, list[bytes]]:
         if name == _FIT_PAGE["name"]:
             return _fit_page(session, arguments), []
+        margins = arguments.get("margins")
+        if name == "new_document" and isinstance(margins, list) and len(margins) == 4:
+            sides = dict(zip(("top", "outside", "bottom", "inside"), margins))
+            arguments = {**arguments, "margins": sides}
         if app == "designcraft" and isinstance(arguments.get("page"), int):
             if name in (
                 "render_page",
@@ -996,9 +1005,23 @@ def run(
     """The answer to one creative_suite call. CapabilityError for what may not run."""
     if app not in APPS:
         raise CapabilityError(f"app must be one of: {', '.join(APPS)}")
-    if action not in ("tools", "commands", "run"):
-        raise CapabilityError("action must be tools, commands or run")
+    if action not in ("tools", "commands", "run", "fix"):
+        raise CapabilityError("action must be tools, commands, run or fix")
     workdir = str(Path(workdir).resolve())
+    if action == "fix":
+        kept = _waiting.get((workdir, app))
+        if kept is None:
+            raise CapabilityError(f"no failed {app} call is waiting: use action run")
+        if not isinstance(steps, list) or not steps:
+            raise CapabilityError(
+                "fix needs steps: the corrected step (or the ones that replace it)"
+            )
+        action, project = "run", kept["project"]
+        steps = [*steps, *kept["after"]]
+        if len(steps) > MAX_STEPS:
+            raise CapabilityError(
+                f"at most {MAX_STEPS} steps in all, {len(kept['after'])} are waiting"
+            )
     if not protect.is_creative(workdir):
         raise CapabilityError("this is not a Creative Studio project")
     checked = check_steps(app, steps, workdir) if action == "run" else []
@@ -1028,6 +1051,18 @@ def run(
             for item, stamp in _files(directory).items()
             if before.get(item) != stamp
         )
+    failed = result.get("failed")
+    if failed and result.get("project") is None and failed["step"] > 1 and target:
+        _waiting.pop((workdir, app), None)  # what ran before it is lost: nothing to go on from
+    elif failed:
+        after = list(steps)[failed["step"] :] if failed["step"] > 0 else []
+        _waiting[(workdir, app)] = {"project": target, "after": after}
+        result["note"] += (
+            f" Quickest: action 'fix' with only the corrected step; the {len(after)} after it are kept "
+            "and run by themselves."
+        )
+    else:
+        _waiting.pop((workdir, app), None)
     # What exists comes before the step log, so a cut reply still says it.
     log = result.pop("steps")
     return {**result, "files": files, "steps": log}

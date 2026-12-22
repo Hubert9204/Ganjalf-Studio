@@ -271,6 +271,21 @@ def test_work_is_kept_and_continued_in_a_later_call(project):
     kept = json.loads(suite.tool(half, root).removeprefix("Error: "))
     assert kept["project"] and "Steps 1 to 1 are done" in kept["note"], kept
     after = run("vectorcraft", [{"tool": "inspect_document"}], project = "half")
+    assert "no failed" in suite.tool({"app": "photocraft", "action": "fix", "steps": [{}]}, root)
+    wrong = {"tool": "draw_shape", "arguments": {"shape": "ellipse", "cx": 1}}
+    good = {"tool": "draw_shape", "arguments": {**ellipse, "x": 200}}
+    for steps, count in (([wrong, good, good], 2), ([good, wrong, good], 1)):
+        call = {"app": "vectorcraft", "action": "run", "project": f"fix{count}", "steps": steps}
+        assert "action 'fix'" in suite.tool(call, root)
+        answer = suite.tool({"app": "vectorcraft", "action": "fix", "steps": [good]}, root)
+        fixed = json.loads(answer)
+        assert fixed["project"].endswith(f"fix{count}.vectorcraft")
+        assert len(fixed["steps"]) == count + 1, fixed
+        look = run("vectorcraft", [{"tool": "inspect_document"}], project = fixed["project"])
+        assert look["steps"][0]["result"].count('"kind": "Ellipse"') == 3
+        assert "no failed" in suite.tool(
+            {"app": "vectorcraft", "action": "fix", "steps": [good]}, root
+        )
     assert '"Ellipse"' in after["steps"][0]["result"]
 
 
@@ -443,7 +458,10 @@ def test_styled_text_and_boxes_on_any_page(project):
         {"text": "in fondo", "align": "center", "italic": True, "color": "#aa2211"},
     ]
     steps = [
-        {"tool": "new_document", "arguments": {"width": 420, "height": 595, "pages": 3}},
+        {
+            "tool": "new_document",
+            "arguments": {"width": 420, "height": 595, "pages": 3, "margins": [9, 9, 9, 9]},
+        },
         {"tool": "box", "arguments": {"page": 3, "rect": [0, 0, 420, 200], "color": "#ffeecc"}},
         {
             "tool": "text_block",
