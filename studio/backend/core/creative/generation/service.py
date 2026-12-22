@@ -572,7 +572,7 @@ def generate(
     notes: list[str] = []
     title = _title(workdir)
     with tempfile.TemporaryDirectory(prefix = "ganjalf-gen-") as scratch:
-        ctx = runners.Context(subject = subject, scratch = scratch)
+        ctx = runners.Context(subject = subject, scratch = scratch, in_turn = in_turn)
         if decision.route == "remote":
             try:
                 output, timing = _run_remote(

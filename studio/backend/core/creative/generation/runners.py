@@ -64,6 +64,8 @@ class Context:
     on_stop: list = field(default_factory = list)
     # What the user should know about a generation that still succeeded.
     notes: list = field(default_factory = list)
+    # Asked by a tool call: the chat turn that asked is itself an active generation.
+    in_turn: bool = False
 
     def stopped(self) -> bool:
         return self.cancel.is_set()
@@ -436,6 +438,10 @@ async def _in_chat_slot(ctx: Context, run: Callable[[Any], Awaitable[Any]]) -> A
 
     ``run(request)`` gets an in-process request allowed to switch models. The chat model is
     snapshotted with its KV first and restored after, whatever happens.
+
+    Inside a chat turn the chat model is also unloaded first, as for an image: a load over a
+    resident chat model is refused while that very turn counts as generating. Never when another
+    chat is generating too.
     """
     from core.inference.chat_media_swap import (
         StudioChat,
@@ -450,11 +456,23 @@ async def _in_chat_slot(ctx: Context, run: Callable[[Any], Awaitable[Any]]) -> A
         snap = await chat.snapshot()
     except SwapUnavailable as exc:
         raise RunnerError(str(exc).removeprefix("Error: ")) from None
+    take_down = snap is not None and ctx.in_turn
+    if take_down:
+        _require_only_this_turn()
     kv = await chat.save_kv(snap, ctx.stopped) if snap is not None else None
     request = _in_process_request()
     allow_model_switch_for_request(request.scope)
     answered = False
     try:
+        if take_down:
+            from core.inference import gpu_arbiter
+
+            # Again after the KV save: another chat may have started meanwhile.
+            _require_only_this_turn()
+            try:
+                await asyncio.to_thread(gpu_arbiter.evict_resident, "chat")
+            except Exception as exc:  # noqa: BLE001 - another account is generating
+                raise RunnerError(f"the chat model could not make room: {exc}") from None
         result = await run(request)
         answered = True
         return result
@@ -486,6 +504,17 @@ async def _in_chat_slot(ctx: Context, run: Callable[[Any], Awaitable[Any]]) -> A
                     ctx.notes.append(
                         f"the chat model could not be loaded back ({last}); load it again"
                     )
+
+
+def _require_only_this_turn() -> None:
+    from core.inference.chat_media_swap import ERR_BUSY, ERR_LOAD_POLICY, _credential_can_swap
+    from state import active_generations
+    from utils.account_context import current_account
+
+    if active_generations.count() > 1:
+        raise RunnerError(ERR_BUSY.removeprefix("Error: "))
+    if not _credential_can_swap(current_account()):
+        raise RunnerError(ERR_LOAD_POLICY.removeprefix("Error: "))
 
 
 async def local_voice(params: dict, model: str, ctx: Context) -> Output:

@@ -895,6 +895,62 @@ def test_the_music_runner_runs_the_audio_page_and_loads_the_chat_back(tmp_path, 
     assert log == [("music", "song", "ace", "drums", 30.0), ("reload", "qwen")]
 
 
+@pytest.mark.parametrize("others", [0, 1])
+def test_inside_a_chat_turn_the_chat_model_makes_room_first(tmp_path, monkeypatch, others):
+    """A load over a resident chat model is refused while the asking turn counts as generating."""
+    from core.inference import chat_media_swap, gpu_arbiter, llama_keepwarm
+    import routes.inference as inference
+    from state import active_generations
+
+    log: list = []
+
+    class Chat:
+        def __init__(self, subject):
+            pass
+
+        async def snapshot(self):
+            return "qwen"
+
+        async def save_kv(self, snap, should_abort):
+            log.append("save kv")
+
+        async def is_resident(self, snap):
+            return False
+
+        async def reload(self, snap, kv):
+            log.append(("reload", snap))
+
+        async def discard_kv(self, kv):
+            pass
+
+    async def run(request):
+        log.append("run")
+        return "done"
+
+    monkeypatch.setattr(chat_media_swap, "StudioChat", Chat)
+    monkeypatch.setattr(chat_media_swap, "_credential_can_swap", lambda account: True)
+    monkeypatch.setattr(active_generations, "count", lambda *a, **k: 1 + others)
+    monkeypatch.setattr(inference, "allow_model_switch_for_request", lambda scope: None)
+    monkeypatch.setattr(llama_keepwarm, "end_in_process_request", lambda scope, answered: None)
+    monkeypatch.setattr(
+        gpu_arbiter, "evict_resident", lambda owner: log.append(("unload", owner)) or True
+    )
+    ctx = runners.Context(subject = "unsloth", scratch = str(tmp_path), in_turn = True)
+    if others:
+        with pytest.raises(runners.RunnerError, match = "another chat is generating"):
+            asyncio.run(runners._in_chat_slot(ctx, run))
+        assert log == []
+    else:
+        assert asyncio.run(runners._in_chat_slot(ctx, run)) == "done"
+        assert log == [
+            "save kv",
+            ("unload", "chat"),
+            "run",
+            ("unload", "chat"),
+            ("reload", "qwen"),
+        ]
+
+
 def test_a_music_model_that_is_not_downloaded_is_said_before_anything_unloads(
     tmp_path, monkeypatch
 ):
