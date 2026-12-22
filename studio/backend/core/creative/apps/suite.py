@@ -262,7 +262,7 @@ APPS: dict[str, dict] = {
             "height, pages, margins}, then box for backgrounds, place_image for pictures and "
             "text_block for all text. Plan each page before drawing: one large title, clear groups, "
             "even margins, the content spread over the whole page. Look at every page with "
-            "render_page {page} (there the first page is 0). To change a text, text_block with its "
+            "render_page {page}; the first page is 1 everywhere. To change a text, text_block with its "
             "id; to remove something, edit.clear {ids: [id]}. inspect_document gives the "
             "ids, transform.set {ids: [id], x, y, width, height} moves or resizes. PDF: execute "
             "file.exportPdf {path}."
@@ -891,6 +891,14 @@ def _run_steps(
     def call(name: str, arguments: dict) -> tuple[Any, list[bytes]]:
         if name == _FIT_PAGE["name"]:
             return _fit_page(session, arguments), []
+        if app == "designcraft" and isinstance(arguments.get("page"), int):
+            if name in (
+                "render_page",
+                "export_png",
+            ):  # the app counts these from 0, all else from 1
+                if arguments["page"] < 1:
+                    raise mcp.McpError("the first page is 1")
+                arguments = {**arguments, "page": arguments["page"] - 1}
         if name == _TEXT_BLOCK["name"]:
             return _text_block(session, arguments), []
         if name == _BOX["name"]:

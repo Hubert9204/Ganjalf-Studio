@@ -147,3 +147,43 @@ def test_a_first_reply_that_echoes_itself_is_kept_as_cut(monkeypatch):
         max_tokens = 4096,
     )
     assert len(payloads) == 1
+
+
+def _creative_loop():
+    from core.inference.tool_loop_controller import ToolLoopController
+
+    names = ("view_image", "creative_suite", "creative_cad")
+    tools = [{"type": "function", "function": {"name": n, "parameters": {}}} for n in names]
+    loop = ToolLoopController(tools = tools, auto_heal_tool_calls = True)
+
+    def go(name, arguments):
+        import json
+
+        function = {"name": name, "arguments": json.dumps(arguments)}
+        call = loop.prepare_call({"id": "a", "type": "function", "function": function})
+        if call.action == "execute":
+            loop.record_result(call, "ok")
+        else:
+            loop.record_noop(call)
+        return call
+
+    return loop, go
+
+
+def test_a_picture_can_be_looked_at_again_after_each_creative_change():
+    loop, go = _creative_loop()
+    for step in range(5):
+        assert go("creative_suite", {"steps": [step]}).action == "execute"
+        assert go("view_image", {"path": "page.png"}).action == "execute"
+    assert go("view_image", {"path": "page.png"}).action == "duplicate"  # nothing new to see
+    assert not loop.force_final_answer
+
+
+def test_one_wrong_tool_name_does_not_end_the_work():
+    loop, go = _creative_loop()
+    first = go("render_page", {"page": 1})
+    assert first.action == "disabled" and "creative_suite" in first.noop_result
+    assert not loop.force_final_answer
+    go("render_page", {"page": 1})
+    assert "final answer" in go("render_page", {"page": 1}).noop_result
+    assert loop.force_final_answer

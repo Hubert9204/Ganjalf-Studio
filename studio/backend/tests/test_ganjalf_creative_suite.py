@@ -450,7 +450,7 @@ def test_styled_text_and_boxes_on_any_page(project):
             "arguments": {"page": 3, "rect": [40, 40, 380, 260], "paragraphs": lines},
         },
         {"tool": "text_block", "arguments": {"rect": [40, 40, 90, 50], "paragraphs": lines}},
-        {"tool": "render_page", "arguments": {"page": 2}},
+        {"tool": "render_page", "arguments": {"page": 3}},
     ]
     answer = suite.tool({"app": "designcraft", "action": "run", "steps": steps}, root)
     assert not answer.startswith("Error"), answer

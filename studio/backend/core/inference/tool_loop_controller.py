@@ -1210,7 +1210,19 @@ _WORKSPACE_TOOLS = _SANDBOX_TOOLS | {
     "glob",
     "terminal_output",
     "terminal_kill",
+    # Ganjalf: they make files too, so a picture is worth another look after them.
+    "creative_app",
+    "creative_suite",
+    "creative_cad",
+    "creative_generate",
+    "creative_scene",
+    "creative_pipeline",
+    "creative_check",
 }
+
+# Ganjalf: in a creative project, many steps long, an app's step called as a tool is answered with the
+# right names, and only the third ends the rounds. Elsewhere the first does.
+CREATIVE_WRONG_NAMES = 3
 
 
 def _reruns_after_new_work(tool_name: Any) -> bool:
@@ -1328,6 +1340,7 @@ def _noop_result(
     tool_name: str,
     *,
     final: bool = False,
+    names: Collection[str] = (),
 ) -> str:
     if reason == "duplicate":
         follow_up = (
@@ -1362,6 +1375,12 @@ def _noop_result(
             f"One earlier request to call tool '{tool_name}' in this batch was "
             "not executed because it does not match the required tool choice. "
             "Call the required tool instead."
+        )
+    if names and not final:
+        return (
+            f"One earlier request to call tool '{tool_name}' in this batch was not executed because "
+            f"that tool is not enabled for this request. The tools here are: {', '.join(names)}. "
+            "Call the one that fits, with its own arguments, and go on with the work."
         )
     return (
         f"One earlier request to call tool '{tool_name}' in this batch was "
@@ -1424,6 +1443,7 @@ class ToolLoopController:
         # `_workspace_novel_at[key]` is the distinct-call count when `key` last ran.
         self._workspace_ran: set[str] = set()
         self._workspace_novel = 0
+        self._disabled_noops = 0
         self._workspace_novel_at: dict[str, int] = {}
         self._duplicate_noop_counts: dict[str, int] = {}
         self._duplicate_noop_limit = max(1, duplicate_noop_limit)
@@ -1594,7 +1614,12 @@ class ToolLoopController:
             noop = PLAN_MODE_TOOL_OFF.format(name = tool_name)
         elif self._restrict_to_allowed and tool_name not in self._allowed_tool_names:
             action = "disabled"
-            noop = _noop_result("disabled", tool_name)
+            noop = _noop_result(
+                "disabled",
+                tool_name,
+                final = self._disabled_noops + 1 >= self._wrong_name_limit(),
+                names = sorted(self._allowed_tool_names),
+            )
         elif (
             self._deduplicate_tool_calls
             and key in self._successful_keys
@@ -1775,6 +1800,9 @@ class ToolLoopController:
             return True
         return False
 
+    def _wrong_name_limit(self) -> int:
+        return CREATIVE_WRONG_NAMES if "creative_suite" in self._allowed_tool_names else 1
+
     def record_noop(self, decision: ToolCallDecision) -> ToolCallCompletion:
         """Record a controller no-op without creating visible tool output."""
         self._history.append(
@@ -1791,8 +1819,12 @@ class ToolLoopController:
             self._duplicate_noop_counts[decision.key] = duplicate_count
             if duplicate_count >= self._duplicate_noop_limit:
                 self._force_final_answer = True
-        elif decision.action in ("disabled", "render_html_repeat"):
+        elif decision.action == "render_html_repeat":
             self._force_final_answer = True
+        elif decision.action == "disabled":
+            self._disabled_noops += 1
+            if self._disabled_noops >= self._wrong_name_limit():
+                self._force_final_answer = True
         elif decision.action == "retired":
             # Still calling it after it was taken away: no-ops add no tool round, so end here.
             self._retired_noops += 1
