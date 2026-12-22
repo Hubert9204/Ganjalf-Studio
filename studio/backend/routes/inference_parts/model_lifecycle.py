@@ -305,13 +305,7 @@ def _remember_hub_access_warning(response, token_rejections) -> None:
 
 def _status_load_warning(llama_backend) -> Optional[str]:
     """The running GGUF's load warning as its load response carried it."""
-    blocked = getattr(llama_backend, "recovery_blocked_reason", None)
-    notices = (
-        llama_backend.last_load_warning,
-        getattr(llama_backend, "hub_access_warning", None),
-        # Ganjalf: the server died too often to be restarted; the status says so.
-        blocked() if blocked else None,
-    )
+    notices = (llama_backend.last_load_warning, getattr(llama_backend, "hub_access_warning", None))
     return " ".join(notice for notice in notices if notice) or None
 
 

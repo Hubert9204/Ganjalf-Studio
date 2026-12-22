@@ -9377,6 +9377,7 @@ class LlamaCppBackend:
         # (load key, count) of mid-session GPU OOM deaths, and the child that logged one.
         self._gpu_oom_strikes = None
         self._respawns = None
+        self._recovery_blocked = None
         self._gpu_oom_process = None
         self._stdout_lines: list[str] = []
         self._stdout_thread: Optional[threading.Thread] = None
@@ -21882,6 +21883,7 @@ class LlamaCppBackend:
         self._metal_oom_terminal_key = None
         self._gpu_oom_strikes = None
         self._respawns = None
+        self._recovery_blocked = None
         # Record the applied split and reset the other knobs so status and reload dedup agree.
         self._gpu_memory_mode = gpu_memory_mode if manual_ngl is not None else "auto"
         self._gpu_layers = manual_ngl if manual_ngl is not None else -1
@@ -25913,6 +25915,9 @@ class LlamaCppBackend:
             # so any in-flight load has drained) instead of using a half-swapped one.
             if getattr(self, "_llama_update_in_progress", False):
                 raise RuntimeError("llama.cpp is updating; try again in a moment.")
+            if not getattr(_AUTO_RECOVERY_LOAD, "active", False):
+                # Ganjalf: the user is loading again, so the last crash loop is over.
+                self._recovery_blocked = None
 
             intent = self._preserve_cpu_fallback_intent(intent)
             tensor_parallel = intent.tensor_parallel
@@ -36208,6 +36213,7 @@ class LlamaCppBackend:
                     self._metal_oom_terminal_key = None
                     self._gpu_oom_strikes = None
                     self._respawns = None
+                    self._recovery_blocked = None
                 self._mtp_runtime_fallback_active = _mtp_active_for_launched_server
                 self._start_mtp_crash_watchdog()
 
@@ -37150,6 +37156,7 @@ class LlamaCppBackend:
             self._metal_oom_terminal_key = None
             self._gpu_oom_strikes = None
             self._respawns = None
+            self._recovery_blocked = None
             self._hf_variant = None
             self._is_vision = False
             self._disable_vision = False
@@ -40063,11 +40070,19 @@ class LlamaCppBackend:
                             "it ran out of Metal memory twice with these settings."
                         )
                         return False
-                    blocked = self.recovery_blocked_reason()
-                    if blocked:
-                        logger.error(blocked)
+                    if len(self._recent_respawns(intent)) >= _RESPAWN_BREAKER_LIMIT:
+                        # No model name: it can be a path on this computer, and this reaches clients.
+                        self._recovery_blocked = (
+                            "The model server crashed again after "
+                            f"{_RESPAWN_BREAKER_LIMIT} automatic restarts in "
+                            f"{int(_RESPAWN_BREAKER_WINDOW_S // 60)} minutes, so it was not "
+                            "restarted. Load the model again; if it keeps crashing, use fewer "
+                            "GPU layers or a smaller context."
+                        )
+                        logger.error(self._recovery_blocked)
                         self._healthy = False
                         return False
+                    self._recovery_blocked = None
                     self._note_respawn(intent)
                     epoch = self._unload_epoch
                     self._healthy = False
@@ -40253,21 +40268,11 @@ class LlamaCppBackend:
         self._respawns = (self._metal_oom_key(intent), times)
 
     def recovery_blocked_reason(self) -> Optional[str]:
-        """Why a dead llama-server is no longer restarted on its own; None while it still is.
+        """Why a dead llama-server was left down; None unless a restart has been refused.
 
-        Open after the limit of restarts of the same load inside the window. A load asked by a
-        caller, or an unload, closes it; so does the window passing.
+        Set by ``_respawn_if_dead``; a load asked by a caller, or an unload, clears it.
         """
-        intent = getattr(self, "_last_load_intent", None)
-        if len(self._recent_respawns(intent)) < _RESPAWN_BREAKER_LIMIT:
-            return None
-        return (
-            f"llama-server for '{self._model_identifier}' crashed again after "
-            f"{_RESPAWN_BREAKER_LIMIT} automatic restarts in "
-            f"{int(_RESPAWN_BREAKER_WINDOW_S // 60)} minutes, so it is not being restarted. "
-            "Load the model again, with fewer GPU layers or a smaller context if it keeps "
-            "crashing."
-        )
+        return getattr(self, "_recovery_blocked", None)
 
     def _died_of_gpu_oom(self, proc) -> bool:
         """Whether the dead served child logged a GPU out-of-memory error before exiting."""

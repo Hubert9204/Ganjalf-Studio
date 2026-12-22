@@ -362,6 +362,13 @@ _LOST_CONNECTION_MSG = (
 )
 
 
+def _recovery_blocked_reason() -> Optional[str]:
+    """Ganjalf: why llama-server was left down after crashing repeatedly, if it was."""
+    reason = getattr(get_llama_cpp_backend(), "recovery_blocked_reason", None)
+    text = reason() if callable(reason) else None
+    return text if isinstance(text, str) else None
+
+
 _OVERSIZE_TOKENS_RE = _re.compile(
     r"request \((\d+) tokens?\) exceeds the available context size \((\d+) tokens?\)"
 )
@@ -393,14 +400,17 @@ def _friendly_error(exc: Exception) -> str:
         return "Timed out communicating with the model server. Try again shortly."
     # Any httpx RequestError means llama-server is unreachable: crashed or still starting.
     if isinstance(exc, httpx.RequestError):
-        return _LOST_CONNECTION_MSG
+        return _recovery_blocked_reason() or _LOST_CONNECTION_MSG
     msg = str(exc)
     m = _OVERSIZE_TOKENS_RE.search(msg)
     if m:
         # llama-server only knows the prompt total; let the fit's diagnosis pick the wording.
         return context_refusal.describe_oversize(int(m.group(1)), int(m.group(2)))
+    blocked = _recovery_blocked_reason()
+    if blocked and msg == blocked:
+        return blocked
     if "Lost connection to llama-server" in msg:
-        return _LOST_CONNECTION_MSG
+        return blocked or _LOST_CONNECTION_MSG
     template_msg = _template_raise_message(msg, _loaded_chat_template())
     if template_msg:
         return f"An internal error occurred: {template_msg}"

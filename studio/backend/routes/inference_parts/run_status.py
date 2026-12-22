@@ -1012,7 +1012,9 @@ async def _slot_status(current_subject: str):
             mlx_fast_verify_requested = model_info.get("mlx_fast_verify_requested"),
             mlx_fast_verify_reason = model_info.get("mlx_fast_verify_reason"),
             mlx_offload = model_info.get("mlx_offload"),
-            memory_warning = _mlx_offload_warning(model_info),
+            # Ganjalf: with nothing loaded, say if a crashing llama-server is the reason.
+            memory_warning = _mlx_offload_warning(model_info)
+            or (None if _active else _recovery_blocked_reason()),
             chat_template_override = model_info.get("chat_template_override_requested"),
             chat_template_override_reason = model_info.get("chat_template_override_reason"),
             loading = _loading_models,

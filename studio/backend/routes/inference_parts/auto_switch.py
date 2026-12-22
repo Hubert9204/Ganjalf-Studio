@@ -338,6 +338,9 @@ def _no_model_loaded_detail(base: str) -> str:
     """Appends the auto-switch hint only when the toggle is off; with it on the hint would mislead."""
     from utils.openai_auto_switch_settings import get_openai_auto_switch_enabled
 
+    # Ganjalf: "no model loaded" would hide that it was left down after crashing.
+    if blocked := _recovery_blocked_reason():
+        return blocked
     if get_openai_auto_switch_enabled():
         return base
     return base + (
