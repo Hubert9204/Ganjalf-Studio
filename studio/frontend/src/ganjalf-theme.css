@@ -33,6 +33,7 @@ html.light:not([data-palette]) {
   --sidebar-primary: #3b6fd4;
   --sidebar-primary-foreground: #f8fafc;
   --sidebar-accent: #dbe4f3;
+  --nav-surface-hover-base: #e9eef8;
   --sidebar-accent-foreground: #1e293b;
   --sidebar-border: #d3dae6;
   --sidebar-ring: #6c93df;
@@ -67,6 +68,7 @@ html.dark:not([data-palette]) {
   --sidebar-primary: #7ea6f0;
   --sidebar-primary-foreground: #0b1220;
   --sidebar-accent: #1d2a47;
+  --nav-surface-hover-base: #18233d;
   --sidebar-accent-foreground: #e6ebf4;
   --sidebar-border: #223049;
   --sidebar-ring: #7ea6f0;
@@ -258,4 +260,101 @@ html.dark:not([data-palette]) {
       transform: translate(-1px, -6px);
     }
   }
+}
+
+/* Signals that something is at work: the status box, a running tool, the thinking badge, the end of a
+   reply being written. Opacity only, except the bar, so nothing on the page moves for them. */
+@keyframes ganjalf-breathe {
+	50% {
+		opacity: 0.35;
+	}
+}
+@keyframes ganjalf-load-slide {
+	from {
+		transform: translateX(-100%);
+	}
+	to {
+		transform: translateX(300%);
+	}
+}
+.ganjalf-status-busy {
+	animation: ganjalf-breathe 1.4s ease-in-out infinite;
+}
+.ganjalf-load-bar > span {
+	transition: width 0.6s ease-out;
+}
+.ganjalf-load-bar[data-indeterminate] > span {
+	width: 33%;
+	animation: ganjalf-load-slide 1.5s ease-in-out infinite;
+}
+
+/* The badge is painted behind the row, so it comes and goes without shifting the reply. */
+.ganjalf-thinking[data-active] {
+	position: relative;
+	isolation: isolate;
+}
+.ganjalf-thinking[data-active]::before {
+	content: "";
+	position: absolute;
+	z-index: -1;
+	inset: -5px -10px;
+	border-radius: 999px;
+	border: 1px solid color-mix(in oklab, var(--primary) 45%, transparent);
+	background: color-mix(in oklab, var(--primary) 14%, transparent);
+	animation: ganjalf-breathe 2.2s ease-in-out infinite;
+}
+
+/* The writing cursor takes no room of its own: a zero-width box with the bar drawn beside it. */
+.ganjalf-stream[data-status="running"] > div > :last-child:is(p, h1, h2, h3, h4)::after,
+.ganjalf-stream[data-status="running"] > div > :last-child > :last-child:is(p, h1, h2, h3, h4)::after,
+.ganjalf-stream[data-status="running"] > div > :last-child:is(ul, ol) > li:last-child::after,
+.ganjalf-stream[data-status="running"] > div > :last-child > :last-child:is(ul, ol) > li:last-child::after {
+	content: "";
+	display: inline-block;
+	width: 0;
+	height: 1em;
+	vertical-align: -0.15em;
+	box-shadow: 3px 0 0 1px var(--primary);
+	animation: ganjalf-breathe 1s ease-in-out infinite;
+}
+
+/* "Reduce motion" in the app's own settings is on from the start, and it would freeze all of these:
+   like the spinners in index.css they are the only sign of work in flight, so they keep going. */
+html.force-reduced-motion .ganjalf-status-busy {
+	animation-duration: 1.4s !important;
+	animation-iteration-count: infinite !important;
+}
+html.force-reduced-motion .ganjalf-load-bar[data-indeterminate] > span {
+	animation-duration: 1.5s !important;
+	animation-iteration-count: infinite !important;
+}
+html.force-reduced-motion .ganjalf-thinking[data-active]::before {
+	animation-duration: 2.2s !important;
+	animation-iteration-count: infinite !important;
+}
+html.force-reduced-motion .ganjalf-stream[data-status="running"] *::after {
+	animation-duration: 1s !important;
+	animation-iteration-count: infinite !important;
+}
+html.force-reduced-motion .ganjalf-working :is(.gw-turn, .gw-leaf) {
+	animation-duration: var(--gw-turn) !important;
+	animation-iteration-count: infinite !important;
+}
+html.force-reduced-motion .ganjalf-working :is(.gw-ember, .gw-wisp, .gw-puff) {
+	animation-duration: var(--gw-smoke) !important;
+	animation-iteration-count: infinite !important;
+}
+
+/* Asked of the whole computer, reduced motion stops them all; colour and words still say the state. */
+@media (prefers-reduced-motion: reduce) {
+	.ganjalf-status-busy,
+	.ganjalf-thinking[data-active]::before,
+	.ganjalf-stream[data-status="running"] *::after,
+	.ganjalf-load-bar[data-indeterminate] > span {
+		animation: none !important;
+	}
+	.ganjalf-load-bar[data-indeterminate] > span {
+		width: 100%;
+		opacity: 0.4;
+	}
 }

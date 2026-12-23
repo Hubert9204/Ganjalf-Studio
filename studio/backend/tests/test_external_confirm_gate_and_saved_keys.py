@@ -388,7 +388,7 @@ def test_a_keyless_caller_never_unlocks_a_saved_connection(monkeypatch):
 
 
 def test_an_interactive_session_still_uses_its_saved_connection(monkeypatch):
-    """Unsloth's own chat sends a session JWT and no API key at all."""
+    """Ganjalf's own chat sends a session JWT and no API key at all."""
     from routes import inference as inf
 
     seen: list[bool] = []

@@ -40,7 +40,7 @@ from studio.backend.utils.pid_records import (
     recorded_start,
 )
 
-studio_app = typer.Typer(help = "Unsloth Studio commands.")
+studio_app = typer.Typer(help = "Ganjalf Studio commands.")
 
 
 def _enable_verbose_access_logs() -> None:
@@ -322,13 +322,13 @@ def _studio_runtime_launch_guard(*, inherited: bool = False, wait: bool = False)
         acquired = guard.__enter__()
     except _studio_runtime_gate.StudioRuntimeGateBusy:
         typer.echo(
-            "Error: Unsloth installation is modifying the managed environment. "
+            "Error: Ganjalf installation is modifying the managed environment. "
             "Wait for it to finish, then try again.",
             err = True,
         )
         raise typer.Exit(1)
     except OSError as exc:
-        typer.echo(f"Error: could not coordinate the Unsloth launch: {exc}", err = True)
+        typer.echo(f"Error: could not coordinate the Ganjalf launch: {exc}", err = True)
         raise typer.Exit(1)
 
     try:
@@ -718,7 +718,7 @@ def _load_run_module():
 
     spec = importlib.util.spec_from_file_location("studio.backend.run", run_py)
     if spec is None or spec.loader is None:
-        raise ImportError(f"Could not load Unsloth backend from {run_py}")
+        raise ImportError(f"Could not load Ganjalf backend from {run_py}")
     module = importlib.util.module_from_spec(spec)
     sys.modules["studio.backend.run"] = module
     try:
@@ -1221,7 +1221,7 @@ def _deadline_sentence() -> str:
     """Say only what happens: BOOTSTRAP_TIMEOUT=0 arms no deadline, so promising one misleads."""
     if _bootstrap_deadline_active():
         return (
-            "Unsloth shuts down after the bootstrap deadline "
+            "Ganjalf shuts down after the bootstrap deadline "
             "(UNSLOTH_STUDIO_BOOTSTRAP_TIMEOUT, default 1h) unless the password "
             "is changed."
         )
@@ -1338,7 +1338,7 @@ def _apply_supplied_password_before_launch(supplied_password: "str | None") -> N
         conn = _connect_auth_db()
     except (OSError, sqlite3.Error) as exc:
         typer.echo(
-            f"Error: --password could not open the Unsloth auth database ({exc}); not starting.",
+            f"Error: --password could not open the Ganjalf auth database ({exc}); not starting.",
             err = True,
         )
         raise typer.Exit(1)
@@ -1358,7 +1358,7 @@ def _apply_supplied_password_before_launch(supplied_password: "str | None") -> N
             raise typer.Exit(1)
         if not row[2]:
             typer.echo(
-                "Error: an Unsloth admin password is already set; --password only sets "
+                "Error: a Ganjalf admin password is already set; --password only sets "
                 "the initial password. Change it in the UI, or run `unsloth studio "
                 "reset-password` for a new one.",
                 err = True,
@@ -1380,7 +1380,7 @@ def _apply_supplied_password_before_launch(supplied_password: "str | None") -> N
     except (OSError, sqlite3.Error) as exc:
         # Fail closed on any DB failure (typer.Exit from the branches above propagates).
         typer.echo(
-            f"Error: --password could not update the Unsloth auth database ({exc}); not starting.",
+            f"Error: --password could not update the Ganjalf auth database ({exc}); not starting.",
             err = True,
         )
         raise typer.Exit(1)
@@ -1396,9 +1396,9 @@ def _strip_seeded_bootstrap_password_or_exit(*, context: str) -> None:
         bootstrap_file.unlink(missing_ok = True)
     except OSError as exc:
         typer.echo(
-            "Error: refusing to publish Unsloth on a public Cloudflare URL: "
+            "Error: refusing to publish Ganjalf on a public Cloudflare URL: "
             f"could not remove the seeded bootstrap password file ({exc}), so an "
-            f"older Unsloth child could still serve the default credential ({context}). "
+            f"older Ganjalf child could still serve the default credential ({context}). "
             "Delete it manually or change the admin password (run `unsloth studio` "
             "locally with a terminal attached, or `unsloth studio reset-password`), "
             "then retry.",
@@ -1422,7 +1422,7 @@ def _require_servable_frontend_or_exit(
             return frontend
         typer.echo(
             "Error: --frontend points at a directory with no index.html, so a "
-            "public Unsloth launch would have no login page to change the seeded "
+            "public Ganjalf launch would have no login page to change the seeded "
             "admin password. Point --frontend at a built dist, rebuild it (re-run "
             "install.sh), or use --api-only.",
             err = True,
@@ -1432,7 +1432,7 @@ def _require_servable_frontend_or_exit(
     if resolved is not None:
         return resolved
     typer.echo(
-        "Error: the Unsloth frontend is not built, so a public launch would have "
+        "Error: the Ganjalf frontend is not built, so a public launch would have "
         "no login page to change the seeded admin password. Build it (re-run "
         "install.sh), pass --frontend PATH to a built dist, or use --api-only.",
         err = True,
@@ -1455,8 +1455,8 @@ def _validate_inproc_backend_before_strip(
         _load_run_module()
     except Exception as exc:
         typer.echo(
-            f"Error: the Unsloth backend could not be loaded ({exc}); refusing to "
-            "expose Unsloth publicly before it is confirmed runnable. Re-run: "
+            f"Error: the Ganjalf backend could not be loaded ({exc}); refusing to "
+            "expose Ganjalf publicly before it is confirmed runnable. Re-run: "
             "unsloth studio setup",
             err = True,
         )
@@ -1543,8 +1543,8 @@ def _enforce_password_change_before_exposure(
     except (OSError, sqlite3.Error) as exc:
         # Cannot confirm a committed admin exists; a transient lock clears on retry.
         typer.echo(
-            f"Error: refusing to expose Unsloth {exposure}: could "
-            f"not open the Unsloth auth database ({exc}) to confirm the admin "
+            f"Error: refusing to expose Ganjalf {exposure}: could "
+            f"not open the Ganjalf auth database ({exc}) to confirm the admin "
             "password was changed. Retry (a transient database lock clears), or "
             "change the password first (run `unsloth studio` locally with a "
             "terminal attached, or `unsloth studio reset-password`).",
@@ -1563,8 +1563,8 @@ def _enforce_password_change_before_exposure(
             except OSError:
                 pass
             typer.echo(
-                f"Error: refusing to expose Unsloth {exposure}: could "
-                f"not initialize the admin account ({exc}), so a re-exec'd Unsloth "
+                f"Error: refusing to expose Ganjalf {exposure}: could "
+                f"not initialize the admin account ({exc}), so a re-exec'd Ganjalf "
                 "child could regenerate and serve a default credential. Retry (a "
                 "transient database lock clears), or change the password first (run "
                 "`unsloth studio` locally with a terminal attached, or `unsloth "
@@ -1584,7 +1584,7 @@ def _enforce_password_change_before_exposure(
                 return
             # The admin is committed, so an old child will not regenerate; strip anyway and fail closed.
             typer.echo(
-                f"Warning: could not read the Unsloth admin state back ({exc}); "
+                f"Warning: could not read the Ganjalf admin state back ({exc}); "
                 "removing the seeded bootstrap password before public exposure.",
                 err = True,
             )
@@ -1596,7 +1596,7 @@ def _enforce_password_change_before_exposure(
             # Only proceed headless if the bootstrap deadline protects the launch: it never arms for api-only, and TIMEOUT=0 disables it.
             if api_only or not _bootstrap_deadline_active():
                 typer.echo(
-                    "Error: refusing to publish Unsloth on a public Cloudflare "
+                    "Error: refusing to publish Ganjalf on a public Cloudflare "
                     "URL: the default admin password was never changed, no "
                     "terminal is attached to change it here, and the bootstrap "
                     "shutdown deadline does not apply to this launch (api-only, "
@@ -1609,12 +1609,12 @@ def _enforce_password_change_before_exposure(
             if child_self_suppresses:
                 # The child is this install's own backend and never serves the seeded credential publicly, so skip the strip and keep the file for LOCAL recovery.
                 typer.echo(
-                    "Warning: Unsloth is being exposed publicly while the admin "
+                    "Warning: Ganjalf is being exposed publicly while the admin "
                     "account still uses its auto-generated bootstrap password. The "
                     "login page forces a change and the credential is never served "
                     "on the public page. Set a new password by running `unsloth "
                     "studio` locally with a terminal attached, or `unsloth studio "
-                    "reset-password`; Unsloth shuts down after ~1h if the password "
+                    "reset-password`; Ganjalf shuts down after ~1h if the password "
                     "stays unchanged (UNSLOTH_STUDIO_BOOTSTRAP_TIMEOUT).",
                     err = True,
                 )
@@ -1622,7 +1622,7 @@ def _enforce_password_change_before_exposure(
             # On --secure the bind is loopback, so with cloudflared provably unavailable stripping the only recovery credential would just lock the user out.
             if secure and _tunnel_binary_confirmed_unavailable():
                 typer.echo(
-                    "Error: refusing to expose Unsloth: the Cloudflare tunnel binary "
+                    "Error: refusing to expose Ganjalf: the Cloudflare tunnel binary "
                     "(cloudflared) is unavailable and could not be downloaded, so no "
                     "public URL can start. The seeded bootstrap password is preserved "
                     "for recovery; fix connectivity and retry, or change the password "
@@ -1634,11 +1634,11 @@ def _enforce_password_change_before_exposure(
             # An OLD studio-venv child would serve the seeded credential from disk, so delete it here in the parent; must_change_password stays set.
             _strip_seeded_bootstrap_password_or_exit(context = "no terminal to change it")
             typer.echo(
-                "Warning: Unsloth is being exposed publicly while the admin account "
+                "Warning: Ganjalf is being exposed publicly while the admin account "
                 "still uses its auto-generated bootstrap password. The seeded password "
                 "file has been removed so it is not served on the public page. Set a new "
                 "password by running `unsloth studio` locally with a terminal attached, "
-                "or `unsloth studio reset-password`; Unsloth shuts down after ~1h if the "
+                "or `unsloth studio reset-password`; Ganjalf shuts down after ~1h if the "
                 "password stays unchanged (UNSLOTH_STUDIO_BOOTSTRAP_TIMEOUT).",
                 err = True,
             )
@@ -1651,7 +1651,7 @@ def _enforce_password_change_before_exposure(
             )
 
         typer.echo(
-            f"Unsloth Studio will be reachable {exposure}, so set a password now. "
+            f"Ganjalf Studio will be reachable {exposure}, so set a password now. "
             "Ctrl+C to abort.",
             err = True,
         )
@@ -1663,7 +1663,7 @@ def _enforce_password_change_before_exposure(
             )
         except _password_prompt.PromptUnattended:
             typer.echo(
-                "Warning: no response at the terminal, so Unsloth is starting with "
+                "Warning: no response at the terminal, so Ganjalf is starting with "
                 "the auto-generated admin password on a bind that is reachable from "
                 f"the network. {_deadline_sentence()} Change it by logging in, or "
                 "with `unsloth studio reset-password`.",
@@ -1675,7 +1675,7 @@ def _enforce_password_change_before_exposure(
         except (KeyboardInterrupt, EOFError):
             # An abort needs the non-interactive hatch more than the old warn did.
             typer.echo(
-                "\nError: password change aborted; refusing to expose Unsloth "
+                "\nError: password change aborted; refusing to expose Ganjalf "
                 "with the default admin password. Re-run and set a password, or "
                 "pass one with --password / UNSLOTH_STUDIO_PASSWORD, or "
                 + (
@@ -1839,9 +1839,9 @@ def _engine_install_notice(engine: str, row: dict) -> Optional[str]:
     if wsl.get("state") == "restart_required":
         return "Restart Windows to finish turning on WSL2, then run this command again."
     if wsl.get("state") == "ready" and wsl.get("distro"):
-        return f"On Windows, {engine} runs inside Unsloth Studio's private WSL2 environment."
+        return f"On Windows, {engine} runs inside Ganjalf Studio's private WSL2 environment."
     return (
-        f"On Windows, {engine} runs inside WSL2 (Windows Subsystem for Linux). Unsloth Studio will turn "
+        f"On Windows, {engine} runs inside WSL2 (Windows Subsystem for Linux). Ganjalf Studio will turn "
         "on WSL2 and set up its own private Ubuntu environment for engines; your existing Linux "
         "distributions are not touched. Windows will show one administrator (UAC) prompt, and "
         "may ask you to restart before the installation can finish. Nothing changes unless you "
@@ -1879,7 +1879,7 @@ def _export_models_dirs(models_dir: Optional[List[Path]]) -> None:
         if os.pathsep in resolved_path:
             typer.echo(
                 f"Error: --models-dir {raw} contains '{os.pathsep}', which cannot be passed "
-                "to Unsloth Studio. Rename the folder or add it from Custom Folders in the model picker.",
+                "to Ganjalf Studio. Rename the folder or add it from Custom Folders in the model picker.",
                 err = True,
             )
             raise typer.Exit(2)
@@ -1909,14 +1909,14 @@ def studio_default(
         max = _PARALLEL_MAX,
         help = (
             f"llama-server parallel decode slots ({_PARALLEL_MIN}..{_PARALLEL_MAX}). "
-            f"Default {_PARALLEL_DEFAULT_PLAIN}. The Unsloth run settings "
+            f"Default {_PARALLEL_DEFAULT_PLAIN}. The Ganjalf run settings "
             "(Parallel Slots) override it per load."
         ),
     ),
     cloudflare: Optional[bool] = typer.Option(
         None,
         "--cloudflare/--no-cloudflare",
-        help = "Expose Unsloth on a PUBLIC internet URL via a free Cloudflare HTTPS "
+        help = "Expose Ganjalf on a PUBLIC internet URL via a free Cloudflare HTTPS "
         "tunnel, for non-api-only wildcard binds (0.0.0.0 or ::). Off by default; "
         "pass --cloudflare to enable it (--secure implies it). The Remote access "
         "'Start automatically' setting also starts one on every launch, on any host. "
@@ -1982,7 +1982,7 @@ def studio_default(
     models_dir: Optional[List[Path]] = typer.Option(
         None,
         "--models-dir",
-        help = "Add a folder of local models to Unsloth Studio (repeatable). It is saved as a "
+        help = "Add a folder of local models to Ganjalf Studio (repeatable). It is saved as a "
         "Custom Folder, so its models show up in the Chat and Train model pickers on this "
         "and later launches; remove it from Custom Folders in the model picker.",
     ),
@@ -2127,7 +2127,7 @@ def studio_default(
         studio_python = _studio_venv_python()
         run_py = _find_run_py()
         if not (studio_python and run_py):
-            typer.echo("Unsloth Studio not set up. Run install.sh first.")
+            typer.echo("Ganjalf Studio not set up. Run install.sh first.")
             raise typer.Exit(1)
         # A public UI launch needs a servable login page before the gate strips the seeded password.
         resolved_frontend = _require_servable_frontend_or_exit(
@@ -2169,7 +2169,7 @@ def studio_default(
     if not in_studio_venv:
         if studio_python and run_py:
             if not silent:
-                typer.echo("Launching Unsloth Studio... Please wait...")
+                typer.echo("Launching Ganjalf Studio... Please wait...")
             args = [
                 str(studio_python),
                 str(run_py),
@@ -2218,7 +2218,7 @@ def studio_default(
                     rc = proc.wait()
                 if rc != 0:
                     typer.echo(
-                        f"\nError: Unsloth server exited unexpectedly (code {rc}).",
+                        f"\nError: Ganjalf server exited unexpectedly (code {rc}).",
                         err = True,
                     )
                     typer.echo(
@@ -2230,7 +2230,7 @@ def studio_default(
             else:
                 os.execvp(str(studio_python), args)
         else:
-            typer.echo("Unsloth Studio not set up. Run install.sh first.")
+            typer.echo("Ganjalf Studio not set up. Run install.sh first.")
             raise typer.Exit(1)
 
     with _studio_runtime_launch_guard(
@@ -2244,7 +2244,7 @@ def studio_default(
         if not silent:
             launch_host = _openable_host_for_bind(run_mod, host)
             scheme = "https" if ssl_certfile is not None else "http"
-            typer.echo(f"Starting Unsloth Studio on {scheme}://{_url_host(launch_host)}:{port}")
+            typer.echo(f"Starting Ganjalf Studio on {scheme}://{_url_host(launch_host)}:{port}")
 
         run_kwargs = dict(
             host = host,
@@ -2429,7 +2429,7 @@ def run(
         "--gpu-memory-mode",
         rich_help_panel = _RUN_PANEL_MODEL,
         help = (
-            "GPU memory strategy for GGUF models. Auto lets Unsloth select GPUs "
+            "GPU memory strategy for GGUF models. Auto lets Ganjalf select GPUs "
             "and cap context to fit VRAM. Manual with default layers and context "
             "delegates placement and sizing to llama.cpp --fit."
         ),
@@ -2440,7 +2440,7 @@ def run(
         rich_help_panel = _RUN_PANEL_MODEL,
         help = (
             "Speculative decoding mode for GGUF models. DSpark automatically uses a "
-            "matching dspark-*.gguf sidecar when available. Default: unset (Unsloth auto)."
+            "matching dspark-*.gguf sidecar when available. Default: unset (Ganjalf auto)."
         ),
     ),
     spec_draft_n_max: Optional[int] = typer.Option(
@@ -2478,7 +2478,7 @@ def run(
         help = (
             "Force server-side tools (web search, code execution) on or off for "
             "every request. Default: on for every bind, with a request's own "
-            "enable_tools: false (what the Unsloth UI sends) honored. /v1/messages "
+            "enable_tools: false (what the Ganjalf UI sends) honored. /v1/messages "
             "takes the on direction per request (enable_tools) because it has no "
             "confirmation channel; the off direction still applies everywhere."
         ),
@@ -2582,7 +2582,7 @@ def run(
             "loaded model and one KV cache of the full context "
             "(--kv-unified), so a single request can use all of it. "
             "llama.cpp builds without --kv-unified fall back to one slot. "
-            "The Unsloth run settings (Parallel Slots) can override it per "
+            "The Ganjalf run settings (Parallel Slots) can override it per "
             "load."
         ),
     ),
@@ -2590,7 +2590,7 @@ def run(
         None,
         "--cloudflare/--no-cloudflare",
         rich_help_panel = _RUN_PANEL_SERVER,
-        help = "Expose Unsloth on a PUBLIC internet URL via a free Cloudflare HTTPS "
+        help = "Expose Ganjalf on a PUBLIC internet URL via a free Cloudflare HTTPS "
         "tunnel, for non-api-only wildcard binds (0.0.0.0 or ::). Off by default; "
         "pass --cloudflare to enable it (--secure implies it). The Remote access "
         "'Start automatically' setting also starts one on every launch, on any host. "
@@ -2625,7 +2625,7 @@ def run(
         "--engine",
         rich_help_panel = _RUN_PANEL_MODEL,
         help = (
-            "Serve a safetensors model with vLLM or SGLang instead of Unsloth Studio's default "
+            "Serve a safetensors model with vLLM or SGLang instead of Ganjalf Studio's default "
             "backend. Installed on first use after a confirmation (--yes skips it); "
             "Linux NVIDIA, or Windows through WSL2."
         ),
@@ -2667,7 +2667,7 @@ def run(
         rich_help_panel = _RUN_PANEL_MODEL,
         help = (
             "Comma-separated GPU indices to load the model on, for example 0,1 (the "
-            "Unsloth Studio GPU picker). Default: automatic selection."
+            "Ganjalf Studio GPU picker). Default: automatic selection."
         ),
     ),
 ):
@@ -2855,7 +2855,7 @@ def run(
         typer.echo(
             f"Error: re-launched through {studio_venv_dir} but still running from "
             f"{sys.prefix}, so not re-launching again. Check that UNSLOTH_STUDIO_HOME "
-            "points at the Unsloth Studio install, or re-run: unsloth studio setup",
+            "points at the Ganjalf Studio install, or re-run: unsloth studio setup",
             err = True,
         )
         raise typer.Exit(1)
@@ -2864,14 +2864,14 @@ def run(
     if not in_studio_venv:
         studio_python = _studio_venv_python()
         if not studio_python:
-            typer.echo("Unsloth Studio not set up. Run install.sh first.")
+            typer.echo("Ganjalf Studio not set up. Run install.sh first.")
             raise typer.Exit(1)
         # Re-exec via the studio venv's console script. On Windows quarantine deletes the stub from a working venv, so the package answers for it.
         studio_bin = studio_python.parent / (
             "unsloth.exe" if platform.system() == "Windows" else "unsloth"
         )
         if not studio_bin.is_file() and not _managed_cli_package_present(studio_python):
-            typer.echo("Unsloth venv missing 'unsloth' entry point. Re-run: unsloth studio setup")
+            typer.echo("Ganjalf venv missing 'unsloth' entry point. Re-run: unsloth studio setup")
             raise typer.Exit(1)
         resolved_frontend = _require_servable_frontend_or_exit(
             frontend = frontend,
@@ -3032,7 +3032,7 @@ def run(
             typer.echo("Error: server did not expose its bound address.", err = True)
             raise typer.Exit(1)
         if not silent:
-            typer.echo("Starting Unsloth Studio...")
+            typer.echo("Starting Ganjalf Studio...")
         if not _wait_for_server(actual_port, request_host = request_host):
             typer.echo("Error: server did not become healthy within 30 seconds.", err = True)
             raise typer.Exit(1)
@@ -3143,10 +3143,10 @@ def run(
         typer.echo("")
         typer.echo("=" * 56)
         if secure and _cf_url:
-            typer.echo(f"  Unsloth Studio running (secure) at {_cf_url}")
+            typer.echo(f"  Ganjalf Studio running (secure) at {_cf_url}")
             typer.echo(f"  On this machine only: {base_url}")
         else:
-            typer.echo(f"  Unsloth Studio running at {base_url}")
+            typer.echo(f"  Ganjalf Studio running at {base_url}")
             _emit_run_cloudflare_notice(run_mod, host, display_host, actual_port, secure)
         typer.echo(f"  Model loaded: {loaded_model}{display_variant}")
         if context_length_line:
@@ -3375,7 +3375,7 @@ def stop():
             # Reporting success would be a lie: the servers behind the unreadable records are still serving.
             _report_unreadable(unreadable)
             raise typer.Exit(1)
-        typer.echo("No running Unsloth server found (no PID file).")
+        typer.echo("No running Ganjalf server found (no PID file).")
         raise typer.Exit(0)
 
     signalled, failed, unverified = [], [], []
@@ -3391,16 +3391,16 @@ def stop():
                 continue
             unverified.append(pid)
             typer.echo(
-                f"Could not verify Unsloth server identity (PID {pid}); kept its PID files.",
+                f"Could not verify Ganjalf server identity (PID {pid}); kept its PID files.",
                 err = True,
             )
             continue
         error = _signal_stop(pid)
         if error is not None:
             failed.append((pid, error))
-            typer.echo(f"Failed to stop Unsloth server (PID {pid}): {error}", err = True)
+            typer.echo(f"Failed to stop Ganjalf server (PID {pid}): {error}", err = True)
             continue
-        typer.echo(f"Sent shutdown signal to Unsloth server (PID {pid}).")
+        typer.echo(f"Sent shutdown signal to Ganjalf server (PID {pid}).")
         signalled.append((pid, paths))
 
     if not signalled and not failed:
@@ -3409,7 +3409,7 @@ def stop():
         if unreadable:
             _report_unreadable(unreadable)
             raise typer.Exit(1)
-        typer.echo("No running Unsloth server found (cleaned up stale PID files).")
+        typer.echo("No running Ganjalf server found (cleaned up stale PID files).")
         raise typer.Exit(0)
 
     pending = list(signalled)
@@ -3429,9 +3429,9 @@ def stop():
 
     stopped = len(signalled) - len(pending)
     if stopped:
-        typer.echo(f"Unsloth server{'s' if stopped > 1 else ''} stopped ({stopped}).")
+        typer.echo(f"Ganjalf server{'s' if stopped > 1 else ''} stopped ({stopped}).")
     for pid, _paths in pending:
-        typer.echo(f"Unsloth server (PID {pid}) is shutting down (may take a few seconds).")
+        typer.echo(f"Ganjalf server (PID {pid}) is shutting down (may take a few seconds).")
     if unreadable:
         _report_unreadable(unreadable)
     if failed or unreadable or unverified:
@@ -4354,7 +4354,7 @@ def _fail_if_install_damaged(package_name: str = "unsloth") -> None:
         typer.echo("The file check cannot safely choose between these records.", err = True)
         typer.echo("The installer could not repair its managed package metadata.", err = True)
         typer.echo(
-            "Recreate the managed environment before running the Unsloth installer again.", err = True
+            "Recreate the managed environment before running the Ganjalf installer again.", err = True
         )
         typer.echo("", err = True)
         typer.echo(
@@ -4368,7 +4368,7 @@ def _fail_if_install_damaged(package_name: str = "unsloth") -> None:
         for entry in other_conflicts:
             typer.echo(f"  {entry}", err = True)
         typer.echo("", err = True)
-        typer.echo("Unsloth skipped file verification for these packages.", err = True)
+        typer.echo("Ganjalf skipped file verification for these packages.", err = True)
         typer.echo(
             "Reinstall the intended version from its original package source, or use a clean environment.",
             err = True,
@@ -4382,7 +4382,7 @@ def _fail_if_install_damaged(package_name: str = "unsloth") -> None:
         typer.echo(f"  {entry}", err = True)
     typer.echo("", err = True)
     typer.echo("An update cannot repair these. pip sees intact package metadata and", err = True)
-    typer.echo("reinstalls nothing, so Unsloth will keep failing to start. Reinstall", err = True)
+    typer.echo("reinstalls nothing, so Ganjalf will keep failing to start. Reinstall", err = True)
     typer.echo("over the top:", err = True)
     # Carry the custom root and the recorded install mode, or the reinstall builds a fresh ~/.unsloth/studio and pulls the whole PyTorch stack. No root argument: recorded_no_torch reads the VENV.
     no_torch = False
@@ -4472,7 +4472,7 @@ def update(
             else Path(__file__).resolve().parents[2]
         )
         if not (repo_root / "pyproject.toml").is_file():
-            typer.echo("Error: --local needs an Unsloth checkout to install from.", err = True)
+            typer.echo("Error: --local needs a Ganjalf checkout to install from.", err = True)
             typer.echo(f"  no pyproject.toml under: {repo_root}", err = True)
             typer.echo("  This CLI is running from an installed copy, not a source tree.", err = True)
             typer.echo("", err = True)
@@ -4703,7 +4703,7 @@ class _WindowsLauncherUpdateTransaction:
         except OSError:
             lock_file.close()
             typer.echo(
-                "Error: another Unsloth Studio update is already running for this environment.",
+                "Error: another Ganjalf Studio update is already running for this environment.",
                 err = True,
             )
             raise typer.Exit(1)
@@ -4771,7 +4771,7 @@ class _WindowsLauncherUpdateTransaction:
             os.replace(self.launcher, self.stale)
         except OSError as exc:
             # Not fatal, but say what it costs: the pip fallback drops --upgrade-package, leaving unsloth at its old version.
-            typer.echo(f"Warning: could not move the Unsloth launcher aside: {exc}", err = True)
+            typer.echo(f"Warning: could not move the Ganjalf launcher aside: {exc}", err = True)
             typer.echo(
                 "  unsloth itself may not be upgraded. Close anything holding "
                 f"{self.launcher} and re-run the update.",
@@ -4809,7 +4809,7 @@ class _WindowsLauncherUpdateTransaction:
                 if attempt + 1 < self._RESTORE_ATTEMPTS:
                     time.sleep(0.1)
         if last_error is not None:
-            typer.echo(f"Error: could not restore the Unsloth launcher: {last_error}", err = True)
+            typer.echo(f"Error: could not restore the Ganjalf launcher: {last_error}", err = True)
         return False
 
     def _restore_runnable(self) -> bool:
@@ -4940,7 +4940,7 @@ class _WindowsLauncherUpdateTransaction:
             if not self._is_valid_pe(self.launcher):
                 # Warn, do not exit: the previous updater could leave no launcher and no .deleteme, and refusing would strand those users.
                 typer.echo(
-                    f"Warning: the managed Unsloth launcher is missing or invalid: {self.launcher}",
+                    f"Warning: the managed Ganjalf launcher is missing or invalid: {self.launcher}",
                     err = True,
                 )
                 typer.echo("Continuing; setup may reinstall it.", err = True)
@@ -4952,7 +4952,7 @@ class _WindowsLauncherUpdateTransaction:
                     self._atomic_copy(self.launcher, self.backup)
                 except OSError as exc:
                     # A backup is a safety net, not a precondition.
-                    typer.echo(f"Warning: could not back up the Unsloth launcher: {exc}", err = True)
+                    typer.echo(f"Warning: could not back up the Ganjalf launcher: {exc}", err = True)
                     self.backup = None
             self._move_launcher_aside()
         except BaseException:
@@ -4974,7 +4974,7 @@ class _WindowsLauncherUpdateTransaction:
                 # Absence names no cause (#9804); any other error is the published launcher's own and must win over the restored copy's.
                 cause = reason if error is self._LAUNCHER_ABSENT else None
                 typer.echo(
-                    f"Error: Unsloth Studio update failed because {cause or error}.",
+                    f"Error: Ganjalf Studio update failed because {cause or error}.",
                     err = True,
                 )
                 if restored:
@@ -5228,10 +5228,10 @@ def verify_install(
         raise typer.Exit(0 if state["ok"] else 1)
 
     if state["ok"]:
-        typer.echo("Unsloth Studio install is complete.")
+        typer.echo("Ganjalf Studio install is complete.")
         raise typer.Exit(0)
 
-    typer.echo(f"Unsloth Studio install is incomplete ({state['reason']}).")
+    typer.echo(f"Ganjalf Studio install is incomplete ({state['reason']}).")
     if state["missing"]:
         typer.echo(f"  missing packages: {', '.join(state['missing'])}")
     typer.echo("  repair with: unsloth studio update")
@@ -5267,7 +5267,8 @@ def _reset_password_username(conn: sqlite3.Connection, username: Optional[str]) 
     if target == DEFAULT_ADMIN_USERNAME:
         _ensure_cli_default_admin(conn)
     elif conn.execute("SELECT 1 FROM auth_user WHERE username = ?", (target,)).fetchone() is None:
-        if _owner_login_alias(conn) != target:
+        # "ganjalf" always names the owner (auth/storage.py OWNER_LOGIN_NAME).
+        if target != "ganjalf" and _owner_login_alias(conn) != target:
             typer.echo("Error: account not found.", err = True)
             raise typer.Exit(1)
         target = DEFAULT_ADMIN_USERNAME
@@ -5289,7 +5290,7 @@ def reset_password(
         typer.echo(
             f"Error: could not open the auth database ({exc}). Check that "
             f"{STUDIO_HOME / 'auth'} is writable; if auth.db itself is unreadable, stop "
-            "Unsloth, delete it, and start again to re-seed.",
+            "Ganjalf, delete it, and start again to re-seed.",
             err = True,
         )
         raise typer.Exit(1)
@@ -5308,6 +5309,6 @@ def reset_password(
     signs_in_as = f" (also signs in as '{alias}')" if alias else ""
     typer.echo(f"New password for '{target}'{signs_in_as}: {new_password}")
     typer.echo(
-        "Sessions and API keys revoked. A running Unsloth takes it on the next request, "
+        "Sessions and API keys revoked. A running Ganjalf takes it on the next request, "
         "though repeated failed logins can hold the rate limit shut for up to a minute."
     )

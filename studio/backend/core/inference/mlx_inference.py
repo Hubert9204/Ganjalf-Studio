@@ -2030,7 +2030,7 @@ def _load_offloading(load, source, load_kwargs, offload):
         return load(source, **load_kwargs)
     except ValueError as exc:
         # unsloth_zoo's offload refusals all open so.
-        if not offload["kwargs"] or not str(exc).startswith("Unsloth: offload "):
+        if not offload["kwargs"] or not str(exc).startswith("Ganjalf: offload "):
             raise
         logger.info("MLX offload not applied to %s: %s", source, exc)
         offload["reason"] = str(exc)
@@ -2170,11 +2170,11 @@ def _temporary_mlx_adapter_state(model, use_adapter):
         return
     if isinstance(use_adapter, str):
         raise NotImplementedError(
-            "Unsloth MLX: named adapter selection is not supported; use True for "
+            "Ganjalf MLX: named adapter selection is not supported; use True for "
             "the loaded adapter or False for the base model."
         )
     if use_adapter is not True and use_adapter is not False:
-        raise TypeError("Unsloth MLX: use_adapter must be None, True, False, or a string.")
+        raise TypeError("Ganjalf MLX: use_adapter must be None, True, False, or a string.")
 
     adapters, unsupported = _mlx_adapter_modules(model)
     if use_adapter is True:
@@ -2184,7 +2184,7 @@ def _temporary_mlx_adapter_state(model, use_adapter):
         return
     if unsupported:
         raise RuntimeError(
-            "Unsloth MLX: cannot disable adapter layers without their base modules: "
+            "Ganjalf MLX: cannot disable adapter layers without their base modules: "
             + ", ".join(unsupported[:5])
         )
     if not adapters:
@@ -3303,7 +3303,7 @@ def _mlx_rng_key_words():
         return None
     if len(words) != 2:
         logger.warning(
-            "MLX exposes a %d-word random key; Unsloth can only rewind the "
+            "MLX exposes a %d-word random key; Ganjalf can only rewind the "
             "two-word form, so sizing a load will not restore the PRNG and "
             "sampling after a load may differ from an unsized run.",
             len(words),
@@ -6958,12 +6958,12 @@ class MLXInferenceBackend:
         )
         if is_distributed and parallel_mode not in ("pipeline", "tensor"):
             raise ValueError(
-                "Unsloth: distributed MLX inference requires parallel_mode='pipeline' "
+                "Ganjalf: distributed MLX inference requires parallel_mode='pipeline' "
                 "or parallel_mode='tensor'."
             )
         if is_distributed and is_lora:
             raise ValueError(
-                "Unsloth: distributed MLX inference for LoRA adapter repos "
+                "Ganjalf: distributed MLX inference for LoRA adapter repos "
                 "is not supported yet. Merge/export the adapter into an MLX model "
                 "before distributed inference."
             )
@@ -6972,7 +6972,7 @@ class MLXInferenceBackend:
             from unsloth_zoo.mlx.loader import FastMLXModel
         except ImportError as e:
             raise ImportError(
-                "Unsloth: MLX inference requires unsloth-zoo with the MLX modules "
+                "Ganjalf: MLX inference requires unsloth-zoo with the MLX modules "
                 "(unsloth_zoo.mlx.loader). Reinstall via install.sh on Apple Silicon."
             ) from e
 

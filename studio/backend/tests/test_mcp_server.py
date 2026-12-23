@@ -144,7 +144,7 @@ def test_a_turned_off_tool_is_hidden_and_refused_in_process(fresh_access):
     listed = [tool.name for tool in asyncio.run(mcp.list_tools())]
     assert listed == [name for name in tool_names() if name not in {"cancel", "chat"}]
     with pytest.raises(
-        ToolError, match = r"^\[tool_disabled\] chat is turned off in Unsloth Studio\."
+        ToolError, match = r"^\[tool_disabled\] chat is turned off in Ganjalf Studio\."
     ):
         asyncio.run(mcp.call_tool("chat", {"prompt": "hi"}))
 

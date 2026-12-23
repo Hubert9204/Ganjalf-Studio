@@ -85,9 +85,8 @@ windows:
     pr: false
 
 windows_container_install:
-  # Consumer path: studio/setup.ps1 comes from the released wheel.
-  - overlay: false
-    pr: false
+  # Ganjalf: no leg for the released wheel. That is Unsloth's package on PyPI, which Ganjalf never
+  # installs, and its faults turned the nightly run red.
   # This ref's setup.ps1 via UNSLOTH_CI_SOURCE_OVERLAY; without it a setup.ps1 change proves nothing.
   - overlay: true
     pr: true

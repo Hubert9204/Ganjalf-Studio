@@ -339,7 +339,7 @@ def test_catalog_skips_audio_rows_the_catalog_refuses(monkeypatch):
         "task": "",
         "workflows": [],
         "size_bytes": 1000,
-        "unsupported_reason": "Unsloth Studio does not support this model family yet.",
+        "unsupported_reason": "Ganjalf Studio does not support this model family yet.",
     }
     routes = {**PAYLOADS, ("GET", AUDIO_ROUTE): {"models": [*AUDIO["models"], refused]}}
     models, _paths = _catalog(monkeypatch, {"kind": "audio"}, routes = routes)

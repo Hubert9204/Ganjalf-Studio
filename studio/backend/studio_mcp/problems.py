@@ -100,7 +100,7 @@ def loads_kind(kind: Optional[str], tools: frozenset[str]) -> bool:
 def _ask_user_load(kind: str, model: Optional[str] = None) -> str:
     page = PAGES.get(kind, "Chat")
     what = f"'{model}'" if model else f"a {WHAT.get(kind, 'model')}"
-    return f"Ask the user to load {what} on the {page} page in Unsloth Studio, then try again."
+    return f"Ask the user to load {what} on the {page} page in Ganjalf Studio, then try again."
 
 
 def download_hint(kind: str, model: Optional[str], tools: frozenset[str]) -> str:
@@ -123,7 +123,7 @@ def load_hint(kind: str, tools: frozenset[str]) -> str:
         listed = (
             "list_models(source='catalog')"
             if "list_models" in tools
-            else "the Unsloth Studio catalog"
+            else "the Ganjalf Studio catalog"
         )
         return (
             f"Load {article} {WHAT.get(kind, 'model')} with load_model(model=<its id in {listed}>) "
@@ -150,7 +150,7 @@ def unload_hint(kind: Optional[str], tools: frozenset[str]) -> str:
             )
         return f"Call unload_model(kind='{unload}') to free the GPU; retrying won't help."
     return (
-        "Ask the user to unload the model it names in Unsloth Studio, or to choose When they fit; "
+        "Ask the user to unload the model it names in Ganjalf Studio, or to choose When they fit; "
         "retrying won't help."
     )
 
@@ -195,11 +195,11 @@ def audio_hint(code: str, smaller_variants: list[str], tools: frozenset[str]) ->
             )
         return (
             "Retry once; if it fails again, ask the user to reload the audio model in "
-            "Unsloth Studio."
+            "Ganjalf Studio."
         )
     if code in ("out_of_memory", "gpu_unavailable"):
         if not loads:
-            return "Ask the user to reload the audio model on the CPU in Unsloth Studio."
+            return "Ask the user to reload the audio model on the CPU in Ganjalf Studio."
         variants = (
             f", or a smaller variant with load_model(variant=...): {', '.join(smaller_variants)}"
             if code == "out_of_memory" and smaller_variants

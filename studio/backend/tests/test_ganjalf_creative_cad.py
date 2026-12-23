@@ -54,7 +54,7 @@ def cad(project, monkeypatch):
 
 
 def test_the_lock_has_a_hash_for_every_package():
-    text = install.LOCK.read_text()
+    text = install.LOCK.read_text(encoding = "utf-8")
     assert "build123d==0.13.0" in text and "bd-warehouse==0.4.0" in text
     for block in text.split("\n# ")[-1].split("\n"):
         if "==" in block and not block.startswith((" ", "#")):

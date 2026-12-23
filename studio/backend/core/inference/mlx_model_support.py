@@ -18,13 +18,13 @@ _UPSTREAM_UNSUPPORTED = re.compile(r"Model type ([A-Za-z0-9_.\-]+) not supported
 
 _FAMILY_HINTS = {
     "inkling2_loop": (
-        "Inkling 2 Mini cannot run on MLX in Unsloth yet: it needs a newer mlx-vlm than the one installed. "
+        "Inkling 2 Mini cannot run on MLX in Ganjalf yet: it needs a newer mlx-vlm than the one installed. "
         "Use the GGUF build instead: unsloth/Inkling-2-Mini-GGUF."
     ),
 }
 # Kept clear of routes.inference._NOT_SUPPORTED_HINTS, which would wrap this message in a generic one.
 _GENERIC_HINT = (
-    "Update Unsloth once a newer mlx-vlm or mlx-lm adds it, or use a GGUF build of this model."
+    "Update Ganjalf once a newer mlx-vlm or mlx-lm adds it, or use a GGUF build of this model."
 )
 
 
@@ -86,7 +86,7 @@ def unsupported_model_type_message(model_type: str, model_name: Optional[str] = 
     who = f"{model_name} uses" if model_name else "This model uses"
     hint = _FAMILY_HINTS.get(str(model_type).lower(), _GENERIC_HINT)
     return (
-        f"{who} the '{model_type}' architecture, which the MLX runtime in this Unsloth install "
+        f"{who} the '{model_type}' architecture, which the MLX runtime in this Ganjalf install "
         f"(mlx-vlm {_version('mlx-vlm')}, mlx-lm {_version('mlx-lm')}) cannot load. {hint}"
     )
 

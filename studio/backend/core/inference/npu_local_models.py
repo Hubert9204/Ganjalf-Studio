@@ -152,7 +152,7 @@ def _base_for(folder: Path) -> tuple[Optional[str], Optional[str]]:
         source = json.loads((folder / SOURCE_FILE).read_text(encoding = "utf-8"))
     except (OSError, ValueError):
         return None, (
-            "This folder was converted before Unsloth Studio recorded its source model. "
+            "This folder was converted before Ganjalf Studio recorded its source model. "
             "Convert the GGUF to Q4NX again to load it on the NPU."
         )
     if not isinstance(source, dict):

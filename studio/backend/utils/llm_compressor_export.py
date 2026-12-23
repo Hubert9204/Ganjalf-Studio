@@ -57,7 +57,7 @@ def probe_llm_compressor_for_compressed_export() -> Dict[str, Any]:
         ready = False
         consent_kind = "shadow"
         install_summary = (
-            f"Unsloth will provision a one-time llm-compressor runtime at "
+            f"Ganjalf will provision a one-time llm-compressor runtime at "
             f"{_VENV_LLMCOMPRESSOR_DIR} (pinned packages, your torch is not upgraded)."
         )
     elif workspace_ok:
@@ -66,7 +66,7 @@ def probe_llm_compressor_for_compressed_export() -> Dict[str, Any]:
         ready = False
         consent_kind = "workspace"
         install_summary = (
-            "Unsloth will install a pinned llm-compressor into this Unsloth Studio Python "
+            "Ganjalf will install a pinned llm-compressor into this Ganjalf Studio Python "
             "environment (torch and transformers stay pinned to your current versions)."
         )
     else:

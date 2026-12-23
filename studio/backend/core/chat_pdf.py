@@ -236,7 +236,7 @@ def render_chat_pdf(
                     fontsize = 8,
                     color = (0.38, 0.39, 0.4),
                 )
-        pdf.set_metadata({"title": " ".join(title.split()), "creator": "Unsloth"})
+        pdf.set_metadata({"title": " ".join(title.split()), "creator": "Ganjalf"})
         for number, group in itertools.groupby(links, key = lambda link: link[0]):
             page = pdf[number]
             for _, uri, rect in group:

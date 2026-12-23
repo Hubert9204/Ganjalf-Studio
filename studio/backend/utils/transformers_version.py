@@ -1541,7 +1541,7 @@ target_dir, model_name = sys.argv[1], sys.argv[2]
 if target_dir:  # empty = probe the ambient (default-tier) transformers, no sidecar prepend
     sys.path.insert(0, target_dir)
 try:
-    # Unsloth is never imported here, and the sidecars below 5.5.0 need its LightGlue back-port
+    # Ganjalf is never imported here, and the sidecars below 5.5.0 need its LightGlue back-port
     # for trust_remote_code=False to hold; failing to install it fails the parse.
     _install_transformers_backports()
     from transformers import AutoConfig

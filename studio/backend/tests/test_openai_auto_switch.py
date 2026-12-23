@@ -12837,7 +12837,7 @@ def test_speech_switch_admission(monkeypatch, audio_type, context, text, instruc
     "workflow, speech_type, workflows, admitted, message",
     [
         ("separate", None, ["separate"], True, None),
-        ("separate", None, [], False, "Separate (separate). Unsloth Studio has no Audio page"),
+        ("separate", None, [], False, "Separate (separate). Ganjalf Studio has no Audio page"),
         ("clone", "audiocpp_tts", ["speak"], False, "Clone (clone). It runs on Text to Speech"),
         ("clone", "audiocpp_tts", ["speak", "clone"], True, None),
     ],

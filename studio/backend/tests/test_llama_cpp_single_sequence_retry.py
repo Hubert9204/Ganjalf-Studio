@@ -76,7 +76,7 @@ def test_the_reported_launch_becomes_one_slot_with_no_unified_cache():
 
 
 def test_a_parallel_surviving_in_the_extras_tail_is_rewritten_too():
-    """llama.cpp is last-wins and extras are appended after Unsloth's flags."""
+    """llama.cpp is last-wins and extras are appended after Ganjalf's flags."""
     cmd = ["llama-server", "--parallel", "4", "--kv-unified", "-np", "8"]
 
     out = LlamaCppBackend._with_single_sequence(cmd)

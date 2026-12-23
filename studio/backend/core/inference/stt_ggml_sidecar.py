@@ -995,7 +995,7 @@ class GgmlSttSidecar:
                 # No shutdown step stops this sidecar, so refuse to spawn once shutdown has begun.
                 if is_process_shutting_down():
                     raise SttLoadCancelledError(
-                        "Unsloth is shutting down; not starting whisper-server."
+                        "Ganjalf is shutting down; not starting whisper-server."
                     )
                 process = subprocess.Popen(
                     command,
@@ -1017,7 +1017,7 @@ class GgmlSttSidecar:
                         process.wait(timeout = 10)
                     forget_pid(process.pid)
                     raise SttLoadCancelledError(
-                        "Unsloth is shutting down; not starting whisper-server."
+                        "Ganjalf is shutting down; not starting whisper-server."
                     )
                 try:
                     self._wait_for_server(process, port, cancel_event, route = route)

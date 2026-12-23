@@ -192,7 +192,7 @@ def _require_enabled() -> None:
         raise _error(
             404,
             "api_usage_error",
-            "The Decision API is off. The Unsloth owner can turn it on in Settings > API.",
+            "The Decision API is off. The Ganjalf owner can turn it on in Settings > API.",
         )
 
 
@@ -562,7 +562,7 @@ def _build_decisions_mcp():
                 return []
             return await call_next(context)
 
-    mcp = FastMCP("Unsloth Decisions")
+    mcp = FastMCP("Ganjalf Decisions")
     mcp.add_middleware(DecisionsAvailability())
     mcp.tool(decide)
     return mcp

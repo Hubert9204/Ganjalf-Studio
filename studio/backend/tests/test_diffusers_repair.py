@@ -189,7 +189,7 @@ def test_a_peer_that_started_during_a_slow_prefetch_stops_startup(monkeypatch, t
     recorded = []
     monkeypatch.setattr(dr, "_record_failure", lambda *a: recorded.append(True))
     monkeypatch.setattr(dr, "_peer_holds_pass", lambda: True)
-    with pytest.raises(dr.PeerInstallInProgress, match = "Start Unsloth Studio again"):
+    with pytest.raises(dr.PeerInstallInProgress, match = "Start Ganjalf Studio again"):
         dr._run_repair(lambda _line: None)
     assert started == ["--prefetch-diffusers-main"]
     assert recorded == [], "the peer's manifest is not ours to mark"
@@ -202,7 +202,7 @@ def test_our_own_install_stopped_at_the_deadline_stops_startup(monkeypatch, tmp_
     pid_file, started = _slow_installer(monkeypatch, tmp_path, timeout_s = 2)
     recorded = []
     monkeypatch.setattr(dr, "_record_failure", lambda *a: recorded.append(True))
-    with pytest.raises(dr.InstallInterrupted, match = "Start Unsloth Studio again"):
+    with pytest.raises(dr.InstallInterrupted, match = "Start Ganjalf Studio again"):
         dr._run_repair(lambda _line: None, prefetch = False)
     assert started == ["--repair-diffusers-main"]
     assert recorded == [], "the next start has to retry, not skip, a half-finished install"
@@ -217,7 +217,7 @@ def test_a_peer_still_in_the_pass_at_the_deadline_stops_startup_in_time(monkeypa
     monkeypatch.setattr(dr, "_record_failure", lambda *a: recorded.append(True))
     monkeypatch.setattr(dr, "_peer_holds_pass", lambda: True)
     started = time.monotonic()
-    with pytest.raises(dr.PeerInstallInProgress, match = "Start Unsloth Studio again"):
+    with pytest.raises(dr.PeerInstallInProgress, match = "Start Ganjalf Studio again"):
         dr._run_repair(lambda _line: None, prefetch = False)
     assert time.monotonic() - started < 2 + 40
     assert recorded == []
@@ -305,7 +305,7 @@ def test_a_start_during_a_peers_pass_waits_it_out(monkeypatch):
     monkeypatch.setattr(dr.subprocess, "Popen", lambda argv, **kw: started.append(argv) or _Proc(1))
     assert dr.repair_diffusers_before_imports(lines.append) is False
     assert started and started[0][-1] == "--repair-diffusers-main"
-    assert lines == ["  - waiting for another Unsloth install or update to finish..."]
+    assert lines == ["  - waiting for another Ganjalf install or update to finish..."]
 
 
 def _manifest(monkeypatch, manifest):
@@ -343,7 +343,7 @@ def test_a_skipped_start_still_waits_out_a_peers_pass(monkeypatch):
     monkeypatch.setattr(dr.subprocess, "Popen", lambda argv, **kw: started.append(argv) or _Proc(1))
     assert dr.repair_diffusers_before_imports(lines.append) is False
     assert started
-    assert lines == ["  - waiting for another Unsloth install or update to finish..."]
+    assert lines == ["  - waiting for another Ganjalf install or update to finish..."]
 
 
 def test_the_python_floor_matches_the_installer():

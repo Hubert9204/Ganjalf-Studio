@@ -1639,13 +1639,13 @@ def _checked_project_folder(path: str) -> tuple[str, tuple[int, int]]:
         if is_path_within(path, reserved, allow_root = True):
             raise HTTPException(
                 status_code = 400,
-                detail = "Unsloth's own folders cannot be used as a project folder.",
+                detail = "Ganjalf's own folders cannot be used as a project folder.",
             )
         if is_path_within(reserved, path):
             raise HTTPException(
                 status_code = 400,
                 detail = (
-                    "This folder contains Unsloth's own data, so it cannot be a project folder. "
+                    "This folder contains Ganjalf's own data, so it cannot be a project folder. "
                     "Choose a folder inside it instead."
                 ),
             )

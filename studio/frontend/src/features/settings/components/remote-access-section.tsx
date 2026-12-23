@@ -361,7 +361,7 @@ export function RemoteAccessSection() {
 
       <StatusMessage
         message={remoteAccessErrorMessage(status?.error)}
-        destructive={true}
+        destructive={status?.state !== "starting"}
       />
       <StatusMessage message={blockMessage} />
       <RemoteUrlPanel url={status?.url ?? null} />

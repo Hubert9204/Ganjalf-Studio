@@ -512,7 +512,7 @@ def test_the_download_interlock_is_not_relaxed_by_the_vision_switch(tmp_path):
 def test_a_user_pinned_projector_is_not_charged_against_vram(tmp_path):
     """--no-mmproj-offload puts the projector in host RAM, so its bytes are not on
     the card. Charging them anyway shrank the context and spilled layers to make
-    room for VRAM nothing occupies, which is worse placement than Unsloth's own."""
+    room for VRAM nothing occupies, which is worse placement than Ganjalf's own."""
     backend, gguf = _backend(tmp_path, memory = [(0, 7_600, 8_192)])
 
     cmd = _launch(backend, gguf, extra_args = ["--no-mmproj-offload"])["cmd"]
@@ -887,7 +887,7 @@ def test_the_negative_environment_spelling_pins_on_presence_alone(tmp_path, monk
 )
 def test_the_resolved_placement_follows_arg_cpps_own_precedence(extras, env, expected):
     """Environment is read first and argv overrides it; the negative spelling short-circuits on
-    presence. Otherwise Unsloth budgets for a placement the child does not run."""
+    presence. Otherwise Ganjalf budgets for a placement the child does not run."""
     assert _resolved_mmproj_offload(extras, env) is expected
 
 

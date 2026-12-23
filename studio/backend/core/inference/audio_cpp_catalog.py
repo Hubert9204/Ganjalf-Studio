@@ -38,8 +38,8 @@ _DEGRADED_TTL_SECONDS = 30.0
 _FAMILY_RE = re.compile(r"^[a-z0-9_]+$")
 _STATUSES = frozenset(("supported", "community", "experimental", "testing", "wip"))
 _TASKS = frozenset(("tts", "music", "asr", "sep"))
-_NO_FAMILY = "Unsloth Studio could not tell which model family this is."
-_NO_PAGE = "Unsloth Studio has no Audio page for this model yet."
+_NO_FAMILY = "Ganjalf Studio could not tell which model family this is."
+_NO_PAGE = "Ganjalf Studio has no Audio page for this model yet."
 
 _cache_lock = threading.Lock()
 _build_lock = threading.Lock()
@@ -300,7 +300,7 @@ def _row(
             )
         except Exception as exc:  # noqa: BLE001 - a malformed spec refuses its row, not the list
             logger.debug("audio.cpp catalog: policy of %s failed: %s", family, exc)
-            reason = "Unsloth Studio could not read this model's spec."
+            reason = "Ganjalf Studio could not read this model's spec."
     languages = spec.get("languages")
     if isinstance(languages, list):
         languages = [x for x in languages if isinstance(x, str) and x][:32] or None

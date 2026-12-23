@@ -22,7 +22,7 @@ const SIZES: Record<AvatarSize, string> = {
 const UNSLOTH_OWNER_LOGO: ProviderLogo = {
   id: "unsloth",
   name: "Unsloth",
-  logoPath: "/rounded.png",
+  logoPath: "/hub/profile/logo/unsloth.png",
   treatment: "original",
   background: "transparent",
   fit: "cover",

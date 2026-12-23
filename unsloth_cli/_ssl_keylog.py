@@ -20,7 +20,7 @@ def drop_unwritable_ssl_keylog_file():
         os.environ.pop("SSLKEYLOGFILE", None)
         try:
             print(
-                f"Unsloth: ignoring SSLKEYLOGFILE={path!r}, which this process cannot "
+                f"Ganjalf: ignoring SSLKEYLOGFILE={path!r}, which this process cannot "
                 f"write ({type(exc).__name__}); TLS key logging is off.",
                 file = sys.stderr,
             )

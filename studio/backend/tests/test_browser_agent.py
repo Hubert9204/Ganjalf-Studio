@@ -76,7 +76,7 @@ def test_navigate_refuses_the_port_this_studio_listens_on(monkeypatch):
     monkeypatch.setitem(
         sys.modules, "main", types.SimpleNamespace(app = types.SimpleNamespace(state = state))
     )
-    with pytest.raises(ValueError, match = "Unsloth's own address"):
+    with pytest.raises(ValueError, match = "Ganjalf's own address"):
         _request("browser_navigate", {"url": "http://localhost:8000/api/auth/me"})
     out = browser_agent.format_result(
         "browser_click", {"ok": True, "url": "http://127.0.0.1:8000/", "text": "secret"}, None
@@ -445,7 +445,7 @@ def test_a_stream_that_is_gone_leaves_no_slot_behind():
 
 
 def test_without_a_chat_tab_the_tool_says_so():
-    assert "only available in an Unsloth chat" in tools_mod.execute_tool("browser_snapshot", {})
+    assert "only available in a Ganjalf chat" in tools_mod.execute_tool("browser_snapshot", {})
 
 
 def test_another_session_or_account_cannot_answer():

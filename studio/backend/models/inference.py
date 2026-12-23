@@ -115,11 +115,11 @@ class LoadRequest(BaseModel):
         ge = 0.05,
         le = 0.99,
         description = "Upper bound on the share of each selected GPU the managed engine may claim "
-        "(vLLM --gpu-memory-utilization). Unset lets Unsloth size it from free memory.",
+        "(vLLM --gpu-memory-utilization). Unset lets Ganjalf size it from free memory.",
     )
     engine: Literal["auto", "vllm", "sglang"] = Field(
         "auto",
-        description = "Inference engine to use. 'auto' selects Unsloth's default backend; "
+        description = "Inference engine to use. 'auto' selects Ganjalf's default backend; "
         "'vllm' and 'sglang' require an installed optional engine.",
     )
     model_path: str = Field(..., description = "Model identifier or local path")
@@ -523,7 +523,7 @@ class LoadRequest(BaseModel):
     gpu_memory_mode: Literal["auto", "manual"] = Field(
         "auto",
         description = (
-            "GPU memory strategy for GGUF models. 'auto' (default): Unsloth "
+            "GPU memory strategy for GGUF models. 'auto' (default): Ganjalf "
             "selects GPUs and caps context to fit VRAM. 'manual': you own the "
             "offload. Leave gpu_layers at -1 (Auto) to hand memory management to "
             "llama.cpp's --fit (no device masking, no context auto-reduce, no "
@@ -779,7 +779,7 @@ class ValidateModelRequest(BaseModel):
         ge = 0.05,
         le = 0.99,
         description = "Upper bound on the share of each selected GPU the managed engine may claim "
-        "(vLLM --gpu-memory-utilization). Unset lets Unsloth size it from free memory.",
+        "(vLLM --gpu-memory-utilization). Unset lets Ganjalf size it from free memory.",
     )
     engine: Literal["auto", "vllm", "sglang"] = "auto"
     model_path: str = Field(..., description = "Model identifier or local path")
@@ -961,13 +961,13 @@ class TransformersUpgradeInfo(BaseModel):
     )
     supported_in_pypi: bool = Field(
         False,
-        description = "True if the latest PyPI release ships this model_type; Unsloth can "
+        description = "True if the latest PyPI release ships this model_type; Ganjalf can "
         "install it into a persistent sidecar after user consent.",
     )
     supported_in_main: bool = Field(
         False,
         description = "True if transformers GitHub main ships this model_type; with main_version "
-        "set, Unsloth can install main into the persistent sidecar after user consent.",
+        "set, Ganjalf can install main into the persistent sidecar after user consent.",
     )
     main_version: Optional[str] = Field(
         None, description = "transformers main __version__ (a .devN string) at check time"
@@ -1736,7 +1736,7 @@ class _InferenceRuntimeFields(BaseModel):
     engine_gpu_memory_utilization: Optional[float] = None
     engine: Literal["auto", "vllm", "sglang"] = Field(
         "auto",
-        description = "Active inference engine. 'auto' denotes Unsloth's default backend; "
+        description = "Active inference engine. 'auto' denotes Ganjalf's default backend; "
         "'vllm' and 'sglang' denote optional managed engines.",
     )
 
@@ -2199,7 +2199,7 @@ class _InferenceRuntimeFields(BaseModel):
     gpu_backend_unavailable: bool = Field(
         False,
         description = (
-            "Unsloth detected a GPU for this load but llama.cpp's own device table "
+            "Ganjalf detected a GPU for this load but llama.cpp's own device table "
             "reported none, meaning its GPU backend did not initialise. Separates a "
             "backend failure from a fit that placed no layers; both log 0/M."
         ),
@@ -2443,7 +2443,7 @@ class LlamaFlagCatalogResponse(BaseModel):
     )
     managed: list[str] = Field(
         default_factory = list,
-        description = "Flags Unsloth Studio owns; validate_extra_args rejects these outright",
+        description = "Flags Ganjalf Studio owns; validate_extra_args rejects these outright",
     )
     switch_flags: list[str] = Field(
         default_factory = list,
@@ -3083,7 +3083,7 @@ class ChatCompletionRequest(BaseModel):
         None,
         description = (
             "OpenAI function-tool definitions. When provided without `enable_tools=true`, "
-            "Unsloth forwards the tools to the backend so the model returns structured "
+            "Ganjalf forwards the tools to the backend so the model returns structured "
             "tool_calls for the client to execute (standard OpenAI function calling)."
         ),
     )
@@ -3331,7 +3331,7 @@ class ChatCompletionRequest(BaseModel):
         description = (
             "[x-unsloth] How a local GGUF or MLX chat compacts once context_overflow is "
             "truncate_oldest. 'checkpoint' resets to the latest turn plus standing "
-            "instructions (Unsloth default). 'rolling' drops oldest complete turns. "
+            "instructions (Ganjalf default). 'rolling' drops oldest complete turns. "
             "Unset uses UNSLOTH_CONTEXT_POLICY. On MLX only Unsloth-tool chats start a "
             "reset."
         ),
@@ -3351,7 +3351,7 @@ class ChatCompletionRequest(BaseModel):
     compact_context: Optional[bool] = Field(
         None,
         description = (
-            "[x-unsloth] Compact now (Unsloth's /compact). A local GGUF or MLX chat starts "
+            "[x-unsloth] Compact now (Ganjalf's /compact). A local GGUF or MLX chat starts "
             "a checkpoint on this request even when it still fits: older turns are "
             "archived and searchable, and the model keeps the newest turn plus standing "
             "instructions until the chat outgrows the window again. Needs "
@@ -3364,7 +3364,7 @@ class ChatCompletionRequest(BaseModel):
     studio_tool_history: Optional[bool] = Field(
         None,
         description = (
-            "[x-unsloth] The replayed tool calls were produced by Unsloth's local "
+            "[x-unsloth] The replayed tool calls were produced by Ganjalf's local "
             "tool loop rather than by an OpenAI-compatible client tool contract."
         ),
     )
@@ -3381,12 +3381,12 @@ class ChatCompletionRequest(BaseModel):
     run_tools_locally: Optional[bool] = Field(
         None,
         description = (
-            "[x-unsloth] Execute the selected tools on the Unsloth host instead of "
+            "[x-unsloth] Execute the selected tools on the Ganjalf host instead of "
             "asking the provider to run its own hosted builtins. Only meaningful "
             "for providers that ship hosted tools of the same name (OpenAI, "
             "Gemini, Kimi, OpenRouter), where 'web_search' alone is ambiguous: "
             "the same request means hosted search to a client written before "
-            "Unsloth ran tools for external providers. Omitted keeps the hosted "
+            "Ganjalf ran tools for external providers. Omitted keeps the hosted "
             "behaviour, so an older client is unaffected."
         ),
     )
@@ -3541,7 +3541,7 @@ class ChatCompletionRequest(BaseModel):
             "is not enabled` is retried without it.\n"
             "Both cap the trigger at 200k unless compaction_uncapped is set.\n"
             "Every other provider and model ignores it unless context_overflow "
-            "is truncate_oldest, in which case Unsloth asks the same model to "
+            "is truncate_oldest, in which case Ganjalf asks the same model to "
             "summarise the oldest turns, keeps the recent ones verbatim and "
             "reuses the summary on later turns of a saved thread, so the prompt "
             "and the reply fit within it before forwarding. If the summary call "
@@ -3564,7 +3564,7 @@ class ChatCompletionRequest(BaseModel):
         le = 100,
         description = (
             "[x-unsloth] The connection's \"Auto-compact at\" share of the model's window, in "
-            "percent. Where Unsloth reads the window from a self-hosted server (no "
+            "percent. Where Ganjalf reads the window from a self-hosted server (no "
             "compaction_threshold, or Ollama's loaded num_ctx), it replaces the 75% default."
         ),
     )
@@ -3586,7 +3586,7 @@ class ChatCompletionRequest(BaseModel):
         ge = 1,
         description = (
             "[x-unsloth] The external model's context window, in tokens. When "
-            "Unsloth drops the oldest turns for a compaction_threshold, the prompt "
+            "Ganjalf drops the oldest turns for a compaction_threshold, the prompt "
             "also leaves room for max_tokens within it, and max_tokens is lowered "
             "if it would leave the prompt less than half of the window. With "
             "context_overflow=truncate_oldest and no compaction_threshold, three "
@@ -3858,7 +3858,7 @@ class ChatCountTokensRequest(ReasoningControlsRequest):
         None,
         description = (
             "[x-unsloth] Mirrors ChatCompletionRequest: the replayed tool calls came from "
-            "Unsloth's local tool loop, so _takes_tool_passthrough routes the count the way "
+            "Ganjalf's local tool loop, so _takes_tool_passthrough routes the count the way "
             "it routes the completion. Declared rather than left to extra='allow', which "
             "coerces nothing and would read the string 'false' as a claim of ownership."
         ),
@@ -6718,7 +6718,7 @@ class DiffusionStatusResponse(BaseModel):
     )
     negative_prompt_min_guidance: Optional[float] = Field(
         None,
-        description = "The guidance Unsloth passes a negative prompt above (1 for classifier-free guidance, 0 "
+        description = "The guidance Ganjalf passes a negative prompt above (1 for classifier-free guidance, 0 "
         "for Z-Image and Krea 2 on diffusers); null when guidance does not gate it. Drives the Negative prompt hint.",
     )
     supports_guidance: bool = Field(
@@ -7343,7 +7343,7 @@ class AudioRunResponse(BaseModel):
     )
     applied: Dict[str, Any] = Field(
         default_factory = dict,
-        description = "Values Unsloth Studio used for settings it can change, e.g. duration_s",
+        description = "Values Ganjalf Studio used for settings it can change, e.g. duration_s",
     )
     warnings: List[str] = Field(default_factory = list)
 
@@ -7576,7 +7576,7 @@ class VideoJobCreateRequest(BaseModel):
         None,
         ge = 0,
         le = 2**53 - 1,
-        description = "Seed for a repeatable take. Omitted: Unsloth Studio draws one and returns "
+        description = "Seed for a repeatable take. Omitted: Ganjalf Studio draws one and returns "
         "it on the job.",
     )
     negative_prompt: Optional[str] = Field(
@@ -7619,7 +7619,7 @@ class VideoJobCreateRequest(BaseModel):
         None,
         max_length = 3,
         description = "Voice or score references, at most 3 of up to 24 MB each: a file upload, a "
-        'base64 data URL or an Unsloth Studio audio id {"input_id" | "clip_id" | "voice_id": ...}. '
+        'base64 data URL or a Ganjalf Studio audio id {"input_id" | "clip_id" | "voice_id": ...}. '
         "The prompt calls them <Audio 1>, <Audio 2>, ... in order. They need a reference image "
         "to go with. Inline audio counts toward the request body's 32 MB, so send larger or "
         "several clips as ids (POST /v1/audio/inputs stores one).",

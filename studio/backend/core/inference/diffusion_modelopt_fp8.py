@@ -156,11 +156,11 @@ def modelopt_problem(config: Optional[dict]) -> Optional[str]:
     algo = str(config.get("quant_algo") or "").upper() if isinstance(config, dict) else ""
     if algo != "FP8":
         return (
-            f"its ModelOpt quantization is {algo or 'undeclared'}; Unsloth loads only ModelOpt FP8 (per-tensor "
+            f"its ModelOpt quantization is {algo or 'undeclared'}; Ganjalf loads only ModelOpt FP8 (per-tensor "
             "e4m3 weights and activations) checkpoints"
         )
     if config.get("weight_only"):
-        return "it is a ModelOpt weight-only FP8 build; Unsloth loads only the W8A8 FP8_FP8 format"
+        return "it is a ModelOpt weight-only FP8 build; Ganjalf loads only the W8A8 FP8_FP8 format"
     for key in ("block_quantize", "channel_quantize"):
         if config.get(key):
             return f"it declares ModelOpt {key} = {config.get(key)!r}; only per-tensor FP8 scales are supported"

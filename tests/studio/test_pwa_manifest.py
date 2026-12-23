@@ -20,17 +20,24 @@ def png_size(path: Path) -> tuple[int, int]:
     return struct.unpack(">II", data[16:24])
 
 
+def built_file(address: str) -> Path:
+    """The file behind an address, whose ?v= only makes browsers drop an older copy."""
+    path, _, version = address.partition("?")
+    assert version == "" or re.fullmatch(r"v=\d+", version), address
+    return PUBLIC / path.lstrip("/")
+
+
 def test_index_links_install_icons():
     html = (FRONTEND / "index.html").read_text(encoding = "utf-8")
     links = re.findall(r'<link\s+rel="manifest"\s+href="([^"]+)"', html)
-    assert links == ["/manifest.webmanifest"]
+    assert [built_file(link).name for link in links] == ["manifest.webmanifest"]
 
     apple_icons = re.findall(
         r'<link\s+rel="apple-touch-icon"\s+sizes="180x180"\s+href="([^"]+)"',
         html,
     )
-    assert apple_icons == ["/apple-touch-icon.png"]
-    icon = PUBLIC / apple_icons[0].lstrip("/")
+    assert [built_file(link).name for link in apple_icons] == ["apple-touch-icon.png"]
+    icon = built_file(apple_icons[0])
     assert png_size(icon) == (180, 180)
     # iOS paints transparent touch-icon pixels black; PNG colour type 2 = RGB, no alpha.
     assert icon.read_bytes()[25] == 2
@@ -46,7 +53,7 @@ def test_manifest_meets_install_criteria():
     sizes = set()
     for icon in manifest["icons"]:
         assert icon["src"].startswith("/") and icon["type"] == "image/png"
-        width, height = png_size(PUBLIC / icon["src"].lstrip("/"))
+        width, height = png_size(built_file(icon["src"]))
         assert icon["sizes"] == f"{width}x{height}"
         sizes.add(width)
     assert {192, 512} <= sizes

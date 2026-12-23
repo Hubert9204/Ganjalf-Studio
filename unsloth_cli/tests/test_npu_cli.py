@@ -259,7 +259,7 @@ def test_a_lost_studio_connection_is_a_cli_error(error):
     def _request(*_args):
         raise error
 
-    with pytest.raises(NpuCliError, match = "Lost the connection to Unsloth Studio"):
+    with pytest.raises(NpuCliError, match = "Lost the connection to Ganjalf Studio"):
         prepare_npu_model(_request, "lemonade:qwen3-0.6b-FLM", print)
 
 
@@ -346,12 +346,12 @@ def test_chat_needs_a_running_studio_for_an_npu_model(monkeypatch):
     monkeypatch.setattr(chat_mod, "connect_studio_server", lambda *_a, **_k: None)
     result = CliRunner().invoke(app, ["chat", "qwen3-0.6b-FLM"])
     assert result.exit_code == 1
-    assert "runs on the AMD NPU inside Unsloth Studio" in result.output
+    assert "runs on the AMD NPU inside Ganjalf Studio" in result.output
 
 
 @pytest.mark.parametrize(
     ("flags", "words"),
-    [([], "runs on the AMD NPU inside Unsloth Studio"), (["--no-server"], "drop --no-server")],
+    [([], "runs on the AMD NPU inside Ganjalf Studio"), (["--no-server"], "drop --no-server")],
 )
 def test_inference_needs_a_running_studio_for_an_npu_model(monkeypatch, flags, words):
     # Without a Studio the id fell through to a local load and a Hugging Face lookup.
@@ -557,7 +557,7 @@ def test_list_without_studio_reports_a_missing_runtime(monkeypatch):
 def test_list_without_studio_on_a_ready_npu_asks_for_studio(monkeypatch):
     result = _list(monkeypatch, server = None, local = _READY)
     assert result.exit_code == 1
-    assert "Unsloth Studio isn't running. Start it with `unsloth studio`" in result.output
+    assert "Ganjalf Studio isn't running. Start it with `unsloth studio`" in result.output
 
 
 def test_list_with_a_lost_studio_is_one_line(monkeypatch):
@@ -566,7 +566,7 @@ def test_list_with_a_lost_studio_is_one_line(monkeypatch):
 
     result = _list(monkeypatch, studio = _request)
     assert result.exit_code == 1
-    assert "Lost the connection to Unsloth Studio" in result.output
+    assert "Lost the connection to Ganjalf Studio" in result.output
 
 
 def test_local_npu_status_never_starts_the_runtime(monkeypatch, tmp_path):

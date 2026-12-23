@@ -359,7 +359,7 @@ def attempt_mlx_repair(*, timeout: int = _REPAIR_TIMEOUT_S) -> bool:
         )
         if cmd is None:
             logger.warning(
-                "MLX self-heal requires uv so Unsloth can apply dependency overrides; "
+                "MLX self-heal requires uv so Ganjalf can apply dependency overrides; "
                 "staying chat-only. Run `unsloth studio update` to restore uv."
             )
             return False
@@ -393,7 +393,7 @@ def attempt_mlx_repair(*, timeout: int = _REPAIR_TIMEOUT_S) -> bool:
         if _UNRESOLVED_PYTHON_MARKER in (result.stdout or ""):
             _environment_mutated = False
             logger.warning(
-                "MLX self-heal could not use the Unsloth environment at %s: uv did not "
+                "MLX self-heal could not use the Ganjalf environment at %s: uv did not "
                 "recognise it as a virtual environment. This usually means the venv's "
                 "bin/python points at an interpreter that has since been upgraded or "
                 "removed. Train/Export stay disabled until the environment is rebuilt: "

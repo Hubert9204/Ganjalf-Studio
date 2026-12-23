@@ -35,7 +35,7 @@ LEGACY_STORED = [
 
 @pytest.mark.parametrize("stored", LEGACY_STORED)
 def test_a_stored_flag_denied_after_the_fact_is_dropped_not_kept(stored):
-    with pytest.raises(ValueError, match = "managed by Unsloth Studio"):
+    with pytest.raises(ValueError, match = "managed by Ganjalf Studio"):
         _lsa.validate_extra_args(stored)
 
 
@@ -504,7 +504,7 @@ def test_a_padded_flag_is_carried_over_by_dropping_it_with_its_value():
 
 @pytest.mark.parametrize("flag", ["--parallel", "-np", "--n-parallel"])
 def test_parallel_denials_point_at_the_supported_knob(flag):
-    with pytest.raises(ValueError, match = "managed by Unsloth Studio.*n_parallel"):
+    with pytest.raises(ValueError, match = "managed by Ganjalf Studio.*n_parallel"):
         _lsa.validate_extra_args([flag, "1"])
 
 

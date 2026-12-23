@@ -169,7 +169,12 @@ def _worker_is_current(
 
 
 def remote_access_status(app_state) -> dict:
-    from cloudflare_tunnel import get_studio_tunnel_control_token, get_studio_tunnel_status
+    from cloudflare_tunnel import (
+        NEVER_PUBLISHED,
+        WAITING_FOR_PUBLICATION,
+        get_studio_tunnel_control_token,
+        get_studio_tunnel_status,
+    )
 
     status = get_studio_tunnel_status()
     current = get_studio_tunnel_control_token()
@@ -221,6 +226,8 @@ def remote_access_status(app_state) -> dict:
         "cloudflared exited",
         # Why Start is blocked: the connector's exit was never confirmed
         "cloudflared could not be stopped",
+        WAITING_FOR_PUBLICATION,
+        NEVER_PUBLISHED,
     }:
         error = "Cloudflare tunnel failed"
     return {

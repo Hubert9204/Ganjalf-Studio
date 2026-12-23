@@ -303,7 +303,7 @@ class TestSaving:
         home.mkdir()
         monkeypatch.setenv("UNSLOTH_STUDIO_HOME", str(home))
         for value in (home, scratch):
-            with pytest.raises(ValueError, match = "Unsloth"):
+            with pytest.raises(ValueError, match = "Ganjalf"):
                 trusted.set_trusted_tool_folders([str(value)])
         assert store == {}
 
@@ -321,7 +321,7 @@ class TestSaving:
         home = scratch / "studio-home"
         (home / "auth").mkdir(parents = True)
         monkeypatch.setenv("UNSLOTH_STUDIO_HOME", str(home))
-        with pytest.raises(ValueError, match = "Unsloth"):
+        with pytest.raises(ValueError, match = "Ganjalf"):
             trusted.set_trusted_tool_folders([str(scratch / "STUDIO-HOME")])
         assert os_sandbox.grantable_trusted_roots((str(scratch / "STUDIO-HOME"),)) == ()
         assert store == {}

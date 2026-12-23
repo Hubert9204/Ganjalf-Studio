@@ -108,7 +108,7 @@ def test_the_attached_value_form_is_refused():
         validate_extra_args(["--top-k=20"])
     assert validate_extra_args(["--top-k", "20"]) == ["--top-k", "20"]
     assert validate_extra_args(["--ctx_size", "4096"]) == ["--ctx_size", "4096"]
-    with pytest.raises(ValueError, match = "managed by Unsloth Studio"):
+    with pytest.raises(ValueError, match = "managed by Ganjalf Studio"):
         validate_extra_args(["--parallel=8"])
     assert validate_extra_args(["--override-kv", "a=int:2"]) == ["--override-kv", "a=int:2"]
 

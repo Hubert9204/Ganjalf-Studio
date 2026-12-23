@@ -110,7 +110,7 @@ def validate_load(engine: str, request) -> list[int]:
     # The engine's CUDA_VISIBLE_DEVICES replaces Studio's, so an omitted selection is the first GPU Studio sees.
     gpu_ids = resolve_requested_gpu_ids(gpu_ids) if gpu_ids else resolve_requested_gpu_ids(None)[:1]
     if not gpu_ids:
-        raise ValueError("Unsloth has no GPU it can assign to this engine.")
+        raise ValueError("Ganjalf has no GPU it can assign to this engine.")
     from . import wsl_host
 
     if len(gpu_ids) > 1 and wsl_host.active() and profile(engine)["platform"] == "rocm":
@@ -130,7 +130,7 @@ def validate_load(engine: str, request) -> list[int]:
             mask = None
         if mask:
             raise ValueError(
-                f"{ENGINE_NAMES[engine]} cannot select AMD GPUs while Unsloth runs with {mask}. "
+                f"{ENGINE_NAMES[engine]} cannot select AMD GPUs while Ganjalf runs with {mask}. "
                 "Use only HIP_VISIBLE_DEVICES or only ROCR_VISIBLE_DEVICES instead."
             )
     mig_rows = _mig_rows(gpu_ids)
@@ -891,7 +891,7 @@ class ManagedEngine:
                 )
                 adopt_pid(self.process.pid)
                 if is_process_shutting_down():
-                    raise RuntimeError("Unsloth is shutting down")
+                    raise RuntimeError("Ganjalf is shutting down")
                 self._reader = threading.Thread(
                     target = self._drain,
                     args = (self.process, attempt_log, secrets_to_redact),
@@ -1302,7 +1302,7 @@ class ManagedEngine:
             )
         if params.get("videos"):
             raise ValueError(
-                "Video input is not yet supported by the Unsloth managed engine transport."
+                "Video input is not yet supported by the Ganjalf managed engine transport."
             )
         from .orchestrator import _encoded_images, InferenceOrchestrator
 

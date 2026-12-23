@@ -254,12 +254,12 @@ def _profile_step() -> dict:
 
 def test_every_platform_carries_a_budget():
     """A matrix entry without one would profile and assert nothing."""
-    entries = _profile_job()["strategy"]["matrix"]["include"]
-    assert entries, "the matrix no longer lists platforms by include"
-    for entry in entries:
-        budget = entry.get("max_healthz_seconds")
-        assert budget, f"{entry.get('os')} has no max_healthz_seconds"
-        assert float(budget) > 0
+    matrix = _profile_job()["strategy"]["matrix"]
+    (budgets,) = matrix["max_healthz_seconds"]
+    assert matrix["os"], "the matrix no longer lists platforms"
+    for platform in matrix["os"]:
+        assert budgets.get(platform), f"{platform} has no max_healthz_seconds"
+        assert float(budgets[platform]) > 0
 
 
 def test_the_profile_step_passes_the_budget():

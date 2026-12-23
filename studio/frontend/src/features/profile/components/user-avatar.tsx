@@ -2,12 +2,14 @@
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
 import { cn } from "@/lib/utils";
-import { avatarBgStyle, initialsFromName } from "../utils/avatar-initials";
+import { publicAssetUrl } from "@/components/mascot-img";
+import { ownPicture } from "../utils/own-picture";
 import {
   useUserProfileStore,
   type AvatarShape,
 } from "../stores/user-profile-store";
 
+/** The user's own picture, else Ganjalf's logo: the one default for every account. */
 type UserAvatarProps = {
   name: string;
   imageUrl: string | null;
@@ -17,9 +19,9 @@ type UserAvatarProps = {
 };
 
 const SIZE: Record<"sm" | "md" | "lg", string> = {
-  sm: "size-9 text-xs",
-  md: "size-11 text-sm",
-  lg: "size-[calc(106px*var(--ui-space-scale,1))] text-[calc(1.65rem*var(--ui-font-scale,1))]",
+  sm: "size-9",
+  md: "size-11",
+  lg: "size-[calc(106px*var(--ui-space-scale,1))]",
 };
 
 const SHAPE: Record<AvatarShape, string> = {
@@ -34,37 +36,26 @@ export function UserAvatar({
   className,
   shape,
 }: UserAvatarProps) {
-  const label = initialsFromName(name);
   const storedShape = useUserProfileStore((s) => s.avatarShape);
-  const shapeClass = SHAPE[shape ?? storedShape];
-
-  if (imageUrl) {
-    return (
-      <span
-        className={cn(
-          "relative inline-flex shrink-0 overflow-hidden bg-transparent",
-          shapeClass,
-          SIZE[size],
-          className,
-        )}
-      >
-        <img src={imageUrl} alt="" className="size-full object-cover" />
-      </span>
-    );
-  }
+  const own = ownPicture(imageUrl);
 
   return (
     <span
-      style={avatarBgStyle()}
       className={cn(
-        "inline-flex shrink-0 items-center justify-center font-semibold",
-        shapeClass,
+        "relative inline-flex shrink-0 overflow-hidden bg-transparent",
+        SHAPE[shape ?? storedShape],
         SIZE[size],
         className,
       )}
-      aria-hidden
+      title={name || undefined}
     >
-      {label}
+      {/* The logo without its rounded corners, so it fills a round frame too. */}
+      <img
+        src={own ?? publicAssetUrl("/apple-touch-icon.png")}
+        alt=""
+        draggable={false}
+        className="size-full object-cover"
+      />
     </span>
   );
 }

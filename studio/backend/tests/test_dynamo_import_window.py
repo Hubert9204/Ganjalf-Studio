@@ -236,7 +236,7 @@ def test_the_dynamo_failure_is_rewritten_into_something_actionable():
         "(most likely due to a circular import)"
     )
     msg = dynamo_partial_init_message(exc)
-    assert msg and "Restart Unsloth" in msg
+    assert msg and "Restart Ganjalf" in msg
     assert "torch._dynamo" in msg, "name the module so the log and the toast can be tied together"
 
 

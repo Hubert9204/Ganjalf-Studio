@@ -262,9 +262,11 @@ def test_catalog_driver_runs_on_a_catalog_only_change(name):
     job = workflow["jobs"][job_name]
     assert "if" not in job
     if leg:
-        assert any(
-            leg.items() <= include.items() for include in job["strategy"]["matrix"]["include"]
+        matrix = job["strategy"]["matrix"]
+        assert all(
+            value in matrix[key] for key, value in leg.items()
         ), f"{filename} is missing the matrix leg {leg}"
+        assert leg not in matrix.get("exclude", []), f"{filename} never runs {leg}"
     assert any(
         step.get("if") == condition
         and command in (line.strip() for line in step.get("run", "").splitlines())

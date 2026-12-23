@@ -1796,7 +1796,7 @@ def update_tool_result_limit(
     if tool_result_limit.locked_by_environment():
         raise HTTPException(
             status_code = 409,
-            detail = f"{tool_result_limit.MAX_CHARS_ENV} is set in the environment Unsloth runs in, which decides this.",
+            detail = f"{tool_result_limit.MAX_CHARS_ENV} is set in the environment Ganjalf runs in, which decides this.",
         )
     try:
         max_chars = tool_result_limit.set_max_chars(payload.max_chars)
@@ -4851,7 +4851,7 @@ def _require_ui_session_for_keyless(via_api_key: bool = Depends(authenticated_vi
     if via_api_key:
         raise HTTPException(
             status_code = 403,
-            detail = "Keyless API access can only be changed from the Unsloth UI.",
+            detail = "Keyless API access can only be changed from the Ganjalf UI.",
         )
 
 
@@ -4897,7 +4897,7 @@ def _require_ui_session_for_mcp(via_api_key: bool = Depends(authenticated_via_ap
     """MCP admits API keys, so a key (or a keyless caller) must not be the thing that opens it."""
     if via_api_key:
         raise HTTPException(
-            status_code = 403, detail = "Agent access (MCP) can only be changed from the Unsloth UI."
+            status_code = 403, detail = "Agent access (MCP) can only be changed from the Ganjalf UI."
         )
 
 
@@ -6208,7 +6208,7 @@ async def update_sandbox_settings(
     if memory_fields and sandbox_memory_limit.locked_by_environment():
         raise HTTPException(
             status_code = 409,
-            detail = f"{sandbox_memory_limit.MEMORY_LIMIT_ENV} is set in the environment Unsloth runs in, which decides this.",
+            detail = f"{sandbox_memory_limit.MEMORY_LIMIT_ENV} is set in the environment Ganjalf runs in, which decides this.",
         )
     if sys.platform != "win32" and not memory_fields:
         raise HTTPException(status_code = 409, detail = "These settings only apply on Windows.")
@@ -6220,7 +6220,7 @@ async def update_sandbox_settings(
         if value is not None and saved.locked_by_environment(env):
             raise HTTPException(
                 status_code = 409,
-                detail = f"{env} is set in the environment Unsloth runs in, which decides this.",
+                detail = f"{env} is set in the environment Ganjalf runs in, which decides this.",
             )
     try:
         restored = await asyncio.to_thread(_sandbox_apply, payload)
@@ -6267,7 +6267,7 @@ async def start_sandbox_prepare(
         raise HTTPException(
             status_code = 403,
             detail = (
-                "Prepare this PC from the computer running Unsloth: the Windows administrator "
+                "Prepare this PC from the computer running Ganjalf: the Windows administrator "
                 "prompt appears there, not in this browser."
             ),
         )
@@ -6341,7 +6341,7 @@ async def start_sandbox_setup(
         raise HTTPException(
             status_code = 403,
             detail = (
-                "Set up the sandbox from the computer running Unsloth: the password or administrator "
+                "Set up the sandbox from the computer running Ganjalf: the password or administrator "
                 "prompt appears there, not in this browser."
             ),
         )
@@ -6365,7 +6365,7 @@ async def start_sandbox_setup(
         raise HTTPException(
             status_code = 409,
             detail = (
-                f"{mxc_policy.DACL_FALLBACK_ENV} is set in the environment Unsloth runs in, "
+                f"{mxc_policy.DACL_FALLBACK_ENV} is set in the environment Ganjalf runs in, "
                 "which decides this."
             ),
         )

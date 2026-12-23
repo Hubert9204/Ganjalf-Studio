@@ -77,7 +77,7 @@ def public_url(caller: Caller, path: str) -> str:
     """An absolute Unsloth Studio URL for a media route, from a path or from a URL a route built for itself."""
     parts = urlsplit(path)
     if not parts.path.startswith(MEDIA_PREFIXES):
-        raise ToolError("Unsloth Studio returned a media link this tool cannot share")
+        raise ToolError("Ganjalf Studio returned a media link this tool cannot share")
     query = f"?{parts.query}" if parts.query else ""
     return f"{_base(caller)}{parts.path}{query}"
 

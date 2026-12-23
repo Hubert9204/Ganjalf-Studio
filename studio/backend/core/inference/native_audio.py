@@ -726,7 +726,7 @@ def native_audio_download_plan(model_name: str, hf_token: Optional[str] = None) 
     audio_type = _native_audio_type(normalized)
     if audio_type in PYTHON310_AUDIO_TYPES and sys.version_info < (3, 10):
         family = "Higgs TTS" if audio_type.startswith("higgs_") else "MiniMax Music 3"
-        raise ValueError(f"{family} requires Python 3.10 or newer in Unsloth.")
+        raise ValueError(f"{family} requires Python 3.10 or newer in Ganjalf.")
     if local_checkpoint and audio_type is None:
         return {
             "entries": [],
@@ -1004,7 +1004,7 @@ class NativeAudioBackend:
                     "its official local runtime does not support AMD ROCm."
                 )
         if audio_type == "minimax_music3" and sys.version_info < (3, 10):
-            raise RuntimeError("MiniMax Music 3 requires Python 3.10 or newer in Unsloth.")
+            raise RuntimeError("MiniMax Music 3 requires Python 3.10 or newer in Ganjalf.")
 
         if model_name in self.models:
             self.active_model_name = model_name
@@ -1090,8 +1090,8 @@ class NativeAudioBackend:
         # Read the guard's sentinel, not sys.platform: the env var overrides the platform default.
         if "sentencepiece" in sys.modules and sys.modules["sentencepiece"] is None:
             raise RuntimeError(
-                "MOSS-TTS-Nano requires SentencePiece, which is disabled in this Unsloth "
-                "process. Restart Unsloth with UNSLOTH_DISABLE_SENTENCEPIECE=0 to enable "
+                "MOSS-TTS-Nano requires SentencePiece, which is disabled in this Ganjalf "
+                "process. Restart Ganjalf with UNSLOTH_DISABLE_SENTENCEPIECE=0 to enable "
                 "its native tokenizer."
             )
 

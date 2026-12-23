@@ -291,7 +291,7 @@ class TestAPassThroughZeroContext:
 
 
 class TestTheEmittedCommand:
-    """Extras come after Unsloth's -c and win, so a surviving -c 0 would undo the floor."""
+    """Extras come after Ganjalf's -c and win, so a surviving -c 0 would undo the floor."""
 
     def test_a_zero_override_does_not_outlive_the_floor(self, tmp_path, monkeypatch):
         cmd, _ = _launch(tmp_path, monkeypatch, extra_args = ["-c", "0", "--top-k", "5"])

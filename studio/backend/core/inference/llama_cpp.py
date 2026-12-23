@@ -8513,25 +8513,25 @@ _CARVEOUT_NOMINAL_SLACK_GB = 0.5
 # One string so the three call sites describe the override the same way.
 _PAGEABLE_OVERRIDE_NOTE = (
     " This model was set to load without memory mapping, which reads every byte into "
-    "RAM up front and cannot complete at this size, so Unsloth loaded it with memory "
+    "RAM up front and cannot complete at this size, so Ganjalf loaded it with memory "
     "mapping instead."
 )
 # The override where nobody chose the mode (auto is none on an iGPU); lazy and fit flags are logged.
 _PAGEABLE_AUTO_OVERRIDE_NOTE = (
-    " Unsloth turned on memory mapping, which llama.cpp leaves off by default on this "
+    " Ganjalf turned on memory mapping, which llama.cpp leaves off by default on this "
     "integrated GPU."
 )
 # The override is reported, not undone: the running server is already memory-mapped.
 _PAGEABLE_OVERRIDE_TEXT_ONLY_NOTICE = (
     "This model was set to load without memory mapping, and with its vision projector "
-    "in system RAM it was too large to load that way, so Unsloth loaded it with memory "
+    "in system RAM it was too large to load that way, so Ganjalf loaded it with memory "
     "mapping instead. The projector then failed to start and this session is text-only, "
     "which the weights alone would have fit. The running server keeps the memory "
     "mapping it started with; load the model again to run it as you asked."
 )
 _PAGEABLE_AUTO_OVERRIDE_TEXT_ONLY_NOTICE = (
     "With its vision projector in system RAM this model could run out of memory without "
-    "memory mapping, llama.cpp's default on this integrated GPU, so Unsloth loaded it with "
+    "memory mapping, llama.cpp's default on this integrated GPU, so Ganjalf loaded it with "
     "memory mapping instead. The projector then failed to start and this session is "
     "text-only, which the weights alone would have fit. The running server keeps the "
     "memory mapping it started with."
@@ -11227,7 +11227,7 @@ class LlamaCppBackend:
             if hit:
                 return hit
             logger.warning(
-                "The custom llama.cpp folder selected in Unsloth no longer contains "
+                "The custom llama.cpp folder selected in Ganjalf no longer contains "
                 "%s; not falling back to another runtime",
                 binary_name,
             )
@@ -17913,7 +17913,7 @@ class LlamaCppBackend:
         free_gb = math.floor(max(0.0, free_budget_mib) / 1024)
         return (
             f"A context of {requested_ctx:,} tokens needs about {need_gb} GB of unified "
-            f"memory, more than the {free_gb} GB Unsloth budgets from the memory free right "
+            f"memory, more than the {free_gb} GB Ganjalf budgets from the memory free right "
             "now. It fits under the GPU's wired memory limit, so it is loading anyway, but "
             "macOS may have to compress or swap other apps to make room and generation may "
             "slow down. Lower the context or free memory to avoid that."
@@ -23148,7 +23148,7 @@ class LlamaCppBackend:
                 return (
                     f"This is a '{arch}' speech-recognition GGUF (parakeet.cpp / LocalAI), which "
                     "llama.cpp cannot load. Updating llama.cpp will not help. For Parakeet in "
-                    "Unsloth, open the Audio page and use the curated audio.cpp model "
+                    "Ganjalf, open the Audio page and use the curated audio.cpp model "
                     "(Parakeet-TDT-0.6B-v3-GGUF)."
                 )
             if is_speech_gguf_architecture(arch):
@@ -23161,7 +23161,7 @@ class LlamaCppBackend:
             if arch in self._UNRUNNABLE_MEDIA_ARCHES:
                 return (
                     f"This is an image / video generation GGUF (architecture '{arch}'), "
-                    "which cannot run as a chat model. Unsloth Studio cannot run this "
+                    "which cannot run as a chat model. Ganjalf Studio cannot run this "
                     "architecture at all: neither the Images page nor the Video page "
                     "accepts it."
                 )
@@ -23174,7 +23174,7 @@ class LlamaCppBackend:
                     )
                 return (
                     f"This is a text-to-video GGUF (architecture '{arch}'), which cannot "
-                    "run as a chat model. Unsloth cannot assemble this particular model "
+                    "run as a chat model. Ganjalf cannot assemble this particular model "
                     "from a GGUF, so the Video page does not list it either."
                 )
             if arch in self._IMAGE_ARCHES:
@@ -23187,7 +23187,7 @@ class LlamaCppBackend:
                     f"This is an image-generation GGUF (architecture '{arch}'), which "
                     "cannot run as a chat model. No image engine installed here can build "
                     "this model family, so the Images page does not list it either. "
-                    "Updating Unsloth may add support for it."
+                    "Updating Ganjalf may add support for it."
                 )
             if arch in self._AMBIGUOUS_IMAGE_ARCHES:
                 if self._ambiguous_image_arch_is_pickable(gguf_path, self._model_identifier):
@@ -23197,7 +23197,7 @@ class LlamaCppBackend:
                     )
                 return (
                     f"This is an image-generation GGUF (architecture '{arch}'), which "
-                    "cannot run as a chat model. Unsloth could not tell which model family "
+                    "cannot run as a chat model. Ganjalf could not tell which model family "
                     f"this file belongs to -- '{arch}' is shared by several -- so the "
                     "Images page cannot assemble it either."
                 )
@@ -23222,7 +23222,7 @@ class LlamaCppBackend:
                     )
                 return (
                     "This is a text-to-video model, not a chat model, and its GGUF carries "
-                    "no llama.cpp model metadata. Unsloth cannot assemble this particular "
+                    "no llama.cpp model metadata. Ganjalf cannot assemble this particular "
                     "model from a GGUF either, so the Video page does not list it."
                 )
         except Exception as e:  # noqa: BLE001 -- naming the page is a nicety, never a gate
@@ -23238,7 +23238,7 @@ class LlamaCppBackend:
                     )
                 return (
                     "This is an image-generation model, not a chat model, and its GGUF "
-                    "carries no llama.cpp model metadata. Unsloth cannot assemble this "
+                    "carries no llama.cpp model metadata. Ganjalf cannot assemble this "
                     "particular model from a GGUF either, so the Images page does not list "
                     "it."
                 )
@@ -23312,7 +23312,7 @@ class LlamaCppBackend:
         if LlamaCppBackend._is_bundled_llama_library(lib):
             if LlamaCppBackend._is_unsloth_managed_binary(binary):
                 return (
-                    f"llama-server could not start: {lib} is part of Unsloth's own "
+                    f"llama-server could not start: {lib} is part of Ganjalf's own "
                     "llama.cpp runtime and is missing from the install. Run "
                     "`unsloth studio update` to reinstall it, then load the model "
                     "again."
@@ -23320,7 +23320,7 @@ class LlamaCppBackend:
             return (
                 f"llama-server could not start: {lib} is part of the llama.cpp "
                 "runtime that the llama-server binary in use was built with. That "
-                "binary is a custom install Unsloth does not manage, so reinstall "
+                "binary is a custom install Ganjalf does not manage, so reinstall "
                 "or rebuild that llama.cpp, then load the model again."
             )
         # A pathname was opened directly, so no package will put that exact file there.
@@ -23352,7 +23352,7 @@ class LlamaCppBackend:
         if LlamaCppBackend._is_bundled_llama_library(lib):
             if LlamaCppBackend._is_unsloth_managed_binary(binary):
                 return (
-                    f"llama-server could not start: {lib}, part of Unsloth's own "
+                    f"llama-server could not start: {lib}, part of Ganjalf's own "
                     f"llama.cpp runtime, could not be loaded{detail}. The install "
                     "is incomplete or mismatched. Run `unsloth studio update` to "
                     "reinstall it, then load the model again."
@@ -23361,7 +23361,7 @@ class LlamaCppBackend:
                 f"llama-server could not start: {lib}, part of the llama.cpp "
                 "runtime that the llama-server binary in use was built with, "
                 f"could not be loaded{detail}. That binary is a custom install "
-                "Unsloth does not manage, so reinstall or rebuild that "
+                "Ganjalf does not manage, so reinstall or rebuild that "
                 "llama.cpp, then load the model again."
             )
         return (
@@ -23771,7 +23771,7 @@ class LlamaCppBackend:
 
         if "failed to open gguf file" in lowered:
             return LlamaCppBackend._with_startup_diagnostics(
-                "Couldn't open a model file. Check it exists and Unsloth has permission to read it.",
+                "Couldn't open a model file. Check it exists and Ganjalf has permission to read it.",
                 output,
                 log_path,
                 secrets,
@@ -23802,13 +23802,13 @@ class LlamaCppBackend:
             if is_audio_cpp_gguf_architecture(arch):
                 return (
                     "This is an audio GGUF (speech, music or transcription), which llama-server "
-                    "cannot run as a chat/completion model. Open it from Unsloth's Audio page instead."
+                    "cannot run as a chat/completion model. Open it from Ganjalf's Audio page instead."
                 )
             if is_foreign_asr_gguf_architecture(arch):
                 return (
                     f"'{arch}' is a speech-recognition GGUF for parakeet.cpp / LocalAI, which "
                     "llama-server cannot run as a chat/completion model. Updating llama.cpp will "
-                    "not add support for it. For Parakeet in Unsloth, open the Audio page and use "
+                    "not add support for it. For Parakeet in Ganjalf, open the Audio page and use "
                     "the curated audio.cpp model (Parakeet-TDT-0.6B-v3-GGUF)."
                 )
             if is_speech_gguf_architecture(arch):
@@ -23816,12 +23816,12 @@ class LlamaCppBackend:
                 return (
                     f"'{arch}' is a text-to-speech GGUF, which llama-server cannot run as a "
                     "chat/completion model. Run the model's Transformers build (for example "
-                    "unsloth/csm-1b) from Unsloth's Audio page instead."
+                    "unsloth/csm-1b) from Ganjalf's Audio page instead."
                 )
             if arch in LlamaCppBackend._UNRUNNABLE_MEDIA_ARCHES:
                 return (
                     f"'{arch}' is an image / video generation GGUF, which llama-server "
-                    "cannot run as a chat/completion model. Unsloth Studio cannot run "
+                    "cannot run as a chat/completion model. Ganjalf Studio cannot run "
                     "this architecture at all: neither the Images page nor the Video "
                     "page accepts it."
                 )
@@ -23830,11 +23830,11 @@ class LlamaCppBackend:
                     return (
                         f"'{arch}' is a text-to-video GGUF, which llama-server "
                         "cannot run as a chat/completion model. Open it from "
-                        "Unsloth's Video page instead of a chat."
+                        "Ganjalf's Video page instead of a chat."
                     )
                 return (
                     f"'{arch}' is a text-to-video GGUF, which llama-server cannot run as "
-                    "a chat/completion model. Unsloth cannot assemble this particular "
+                    "a chat/completion model. Ganjalf cannot assemble this particular "
                     "model from a GGUF, so the Video page does not list it either."
                 )
             if (
@@ -23847,21 +23847,21 @@ class LlamaCppBackend:
                 return (
                     f"'{arch}' is a diffusion (image-generation) GGUF, which "
                     "llama-server cannot run as a chat/completion model. Use "
-                    "Unsloth's Images page to generate with local diffusion "
+                    "Ganjalf's Images page to generate with local diffusion "
                     "GGUFs such as FLUX and Qwen-Image."
                 )
             if arch in LlamaCppBackend._IMAGE_ARCHES:
                 return (
                     f"'{arch}' is a diffusion (image-generation) GGUF, which "
                     "llama-server cannot run as a chat/completion model. No image engine "
-                    "installed here can build this model family, so Unsloth's Images page "
-                    "does not list it either. Updating Unsloth may add support for it."
+                    "installed here can build this model family, so Ganjalf's Images page "
+                    "does not list it either. Updating Ganjalf may add support for it."
                 )
             if arch in LlamaCppBackend._AMBIGUOUS_IMAGE_ARCHES:
                 # Unresolved shared archs are hidden from the Images picker.
                 return (
                     f"'{arch}' is a diffusion (image-generation) GGUF, which "
-                    "llama-server cannot run as a chat/completion model. Unsloth Studio "
+                    "llama-server cannot run as a chat/completion model. Ganjalf Studio "
                     f"could not tell which model family this file is -- '{arch}' is "
                     "shared by several -- so the Images page cannot assemble it either."
                 )
@@ -25692,7 +25692,7 @@ class LlamaCppBackend:
         backend = next((name for name in ("cuda", "hip", "vulkan") if name in backends), None)
         if backend == "vulkan":
             return base + (
-                "This build uses Vulkan, which Unsloth selects when it detects an "
+                "This build uses Vulkan, which Ganjalf selects when it detects an "
                 "Intel or AMD GPU. Older integrated GPUs and their drivers can fault "
                 "inside Vulkan device initialization. Update your Vulkan driver (Mesa "
                 "on Linux), or reinstall llama.cpp on CPU with "
@@ -25703,14 +25703,14 @@ class LlamaCppBackend:
             return base + (
                 "This often means an unsupported secondary GPU; on AMD/ROCm, hide it "
                 f"with {var} (e.g. {var}=0 exposes only the first GPU) before "
-                "launching Unsloth Studio."
+                "launching Ganjalf Studio."
             )
         if backend == "cuda":
             return base + (
                 "This often means an unsupported secondary GPU or a driver/CUDA "
                 "runtime mismatch; hide the extra GPU with CUDA_VISIBLE_DEVICES (e.g. "
                 "CUDA_VISIBLE_DEVICES=0 exposes only the first GPU) before launching "
-                "Unsloth Studio, or update the NVIDIA driver."
+                "Ganjalf Studio, or update the NVIDIA driver."
             )
         return base + (
             "Check the llama-server log and your GPU driver, and make sure the "
@@ -30808,7 +30808,7 @@ class LlamaCppBackend:
                         # _detected_gpus, not gpus: Manual modes empty gpus on purpose.
                         # gpu_ids is pinned for the child below; the arch gate warns better.
                         logger.warning(
-                            "Unsloth could not enumerate any GPU, so this load was planned "
+                            "Ganjalf could not enumerate any GPU, so this load was planned "
                             "without device information: %s",
                             LlamaCppBackend._explain_empty_gpu_probe(binary),
                         )
@@ -32976,7 +32976,7 @@ class LlamaCppBackend:
                 _denied_scrubbed = scrub_denied_env(env)
                 if _denied_scrubbed:
                     logger.info(
-                        "dropped inherited %s: managed by Unsloth Studio",
+                        "dropped inherited %s: managed by Ganjalf Studio",
                         ", ".join(_denied_scrubbed),
                     )
                 # After the scrub, which drops an inherited LLAMA_API_KEY.
@@ -34363,7 +34363,7 @@ class LlamaCppBackend:
                         ):
                             logger.warning(
                                 "llama-server crashed during startup (exit code %s) "
-                                "with the default memory-fit step enabled; Unsloth "
+                                "with the default memory-fit step enabled; Ganjalf "
                                 "already verified the model fits, retrying once "
                                 "with --fit off. Crash log: %s",
                                 _crashed_proc.returncode,
@@ -35912,7 +35912,7 @@ class LlamaCppBackend:
                                     "llama-server could not start with this model's vision "
                                     "projector (--mmproj), including the CPU-projector "
                                     "recovery when available. Retrying text-only for this "
-                                    "session; check memory, GPU/driver logs, or update Unsloth."
+                                    "session; check memory, GPU/driver logs, or update Ganjalf."
                                 )
                                 self._mmproj_fallback_reason = "projector_startup_failure"
                             cmd = self._strip_mmproj_args(_vision_gpu_cmd)
@@ -36294,11 +36294,11 @@ class LlamaCppBackend:
                 if self._gpu_offload_active is False and not _deliberate_cpu_only:
                     logger.warning(
                         "llama-server appears to have loaded the model entirely "
-                        "on CPU even though Unsloth detected at least one GPU. "
+                        "on CPU even though Ganjalf detected at least one GPU. "
                         "This usually means the prebuilt binary's GPU backend "
                         "failed to load -- on Windows, cudart64_X.dll / "
                         "cublas64_X.dll could not be resolved. Reinstall the "
-                        "Unsloth llama.cpp prebuilt or install a matching CUDA "
+                        "Ganjalf llama.cpp prebuilt or install a matching CUDA "
                         "toolkit (issue unslothai/unsloth#5106).",
                     )
 
@@ -36826,7 +36826,7 @@ class LlamaCppBackend:
                 logger.info(
                     "Auto: MLA embedded-MTP model detected; llama.cpp's MLA/DSA "
                     "MTP path is slower than no speculation, so using ngram-mod "
-                    "instead. Override via the Unsloth Speculative Decoding "
+                    "instead. Override via the Ganjalf Speculative Decoding "
                     "dropdown or UNSLOTH_MLA_MTP_ENABLED=1."
                 )
                 _emit_ngram_mod()
@@ -36854,7 +36854,7 @@ class LlamaCppBackend:
                     f"MTP GGUF detected but model size {_mtp_size_b:.1f}B "
                     "is below the 3B speedup threshold; using ngram-mod "
                     "only (zero-VRAM, no draft head). Override via "
-                    "--spec-type or the Unsloth Speculative Decoding "
+                    "--spec-type or the Ganjalf Speculative Decoding "
                     "dropdown."
                 )
                 _emit_ngram_mod()

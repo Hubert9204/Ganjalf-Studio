@@ -50,6 +50,8 @@ type AuthFormProps = {
 };
 
 const HIDDEN_LOGIN_USERNAME = "unsloth";
+/** What a password manager saves the owner under; the server takes it beside the name above. */
+const SHOWN_LOGIN_USERNAME = "ganjalf";
 
 export function AuthForm({ mode }: AuthFormProps): ReactElement | null {
   const signalReady = useAppShellReadySignal();
@@ -385,7 +387,11 @@ export function AuthForm({ mode }: AuthFormProps): ReactElement | null {
             type="text"
             name="username"
             autoComplete="username"
-            value={passwordManagerUsername}
+            value={
+              passwordManagerUsername === HIDDEN_LOGIN_USERNAME
+                ? SHOWN_LOGIN_USERNAME
+                : passwordManagerUsername
+            }
             readOnly
             tabIndex={-1}
             aria-hidden="true"

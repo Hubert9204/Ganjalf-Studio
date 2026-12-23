@@ -294,13 +294,13 @@ def test_secure_banner_bytes_and_shared_url_survive_account_creation(monkeypatch
     monkeypatch.setattr(startup_banner, "stdout_supports_color", lambda: False)
     divider = "─" * 52
     expected = (
-        "\n🦥 Unsloth Studio is running (secure)\n"
+        "\n🧙 Ganjalf Studio is running (secure)\n"
         f"{divider}\n"
         "  Secure link access via Cloudflare: https://shared.trycloudflare.com\n"
         "  On this machine only: http://127.0.0.1:8888/\n"
         f"{divider}\n"
         "Server-side tools are DISABLED (--disable-tools).\n"
-        "\n  To stop Unsloth Studio: press Ctrl+C (Control+C, not Command+C, on macOS).\n"
+        "\n  To stop Ganjalf Studio: press Ctrl+C (Control+C, not Command+C, on macOS).\n"
         f"{divider}\n\n"
     ).encode()
     run._emit_secure_startup_output(8888, enable_tools = False)

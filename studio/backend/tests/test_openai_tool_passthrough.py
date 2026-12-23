@@ -143,7 +143,7 @@ class TestFriendlyUpstreamError:
         raw = '{"error":{"code":400,"message":"Failed to initialize samplers: failed to parse grammar","type":"invalid_request_error"}}'
         msg = _friendly_upstream_error(raw)
         assert "failed to parse grammar" not in msg
-        assert "compile a grammar" in msg and "Update Unsloth" in msg
+        assert "compile a grammar" in msg and "Update Ganjalf" in msg
 
     def test_sampler_failure_without_a_grammar_keeps_its_own_text(self):
         # llama-server prefixes every sampler failure alike, so a bad penalty looks like a schema error.
@@ -1717,7 +1717,7 @@ class TestChatCompletionRequestToolFields:
                 raise AssertionError("client tools must use passthrough")
 
             def generate_chat_completion_with_tools(self, **_kwargs):
-                raise AssertionError("Unsloth tool loop must stay disabled")
+                raise AssertionError("Ganjalf tool loop must stay disabled")
 
         async def fake_passthrough(llama_backend, payload, model_name, **kwargs):
             captured["body"] = inference_route._build_openai_passthrough_body(
@@ -1773,7 +1773,7 @@ class TestChatCompletionRequestToolFields:
                 raise AssertionError("client tools must use passthrough")
 
             def generate_chat_completion_with_tools(self, **_kwargs):
-                raise AssertionError("Unsloth tool loop must stay disabled")
+                raise AssertionError("Ganjalf tool loop must stay disabled")
 
         async def fake_passthrough(llama_backend, payload, model_name, **kwargs):
             inference_route.api_monitor.finish(kwargs.get("monitor_id"))
@@ -1906,7 +1906,7 @@ class TestChatCompletionRequestToolFields:
                 raise AssertionError("client tools must use passthrough")
 
             def generate_chat_completion_with_tools(self, **_kwargs):
-                raise AssertionError("Unsloth tool loop cannot run on a non-tool backend")
+                raise AssertionError("Ganjalf tool loop cannot run on a non-tool backend")
 
         async def fake_passthrough(llama_backend, payload, model_name, **kwargs):
             captured["body"] = inference_route._build_openai_passthrough_body(
@@ -5601,7 +5601,7 @@ class TestGgufVisionToolRouting:
             raise AssertionError("plain GGUF path should not be used")
 
         def _tools(**_kwargs):
-            raise AssertionError("Unsloth tool loop should not steal response_format")
+            raise AssertionError("Ganjalf tool loop should not steal response_format")
 
         backend = SimpleNamespace(
             is_loaded = True,
@@ -5670,7 +5670,7 @@ class TestGgufVisionToolRouting:
             raise AssertionError("plain GGUF path should not be used")
 
         def _tools(**_kwargs):
-            raise AssertionError("Unsloth tool loop should not replace client tools")
+            raise AssertionError("Ganjalf tool loop should not replace client tools")
 
         backend = SimpleNamespace(
             is_loaded = True,
@@ -5738,7 +5738,7 @@ class TestGgufVisionToolRouting:
             yield "plain response"
 
         def _tools(**_kwargs):
-            raise AssertionError("tool_choice='none' must not start Unsloth's tool loop")
+            raise AssertionError("tool_choice='none' must not start Ganjalf's tool loop")
 
         backend = SimpleNamespace(
             is_loaded = True,
@@ -5788,7 +5788,7 @@ class TestGgufVisionToolRouting:
             raise AssertionError("plain GGUF path should not be used")
 
         def _tools(**_kwargs):
-            raise AssertionError("enabled_tools alone must not start Unsloth's tool loop")
+            raise AssertionError("enabled_tools alone must not start Ganjalf's tool loop")
 
         backend = SimpleNamespace(
             is_loaded = True,
@@ -5848,7 +5848,7 @@ class TestGgufVisionToolRouting:
             raise AssertionError("plain GGUF path should not be used")
 
         def _tools(**_kwargs):
-            raise AssertionError("enabled_tools alone must not start Unsloth's tool loop")
+            raise AssertionError("enabled_tools alone must not start Ganjalf's tool loop")
 
         backend = SimpleNamespace(
             is_loaded = True,

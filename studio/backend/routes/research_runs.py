@@ -344,7 +344,7 @@ def _sanitize_config(
         ):
             raise HTTPException(
                 status_code = 400,
-                detail = "Durable research requires a saved connection whose provider supports Unsloth tools",
+                detail = "Durable research requires a saved connection whose provider supports Ganjalf tools",
             )
         provider = providers_db.get_provider(provider_id)
         if provider is None:
@@ -361,7 +361,7 @@ def _sanitize_config(
         ):
             raise HTTPException(
                 status_code = 400,
-                detail = "Durable research requires an enabled connection whose provider supports Unsloth tools",
+                detail = "Durable research requires an enabled connection whose provider supports Ganjalf tools",
             )
         request["providerType"] = saved_provider_type
 

@@ -176,17 +176,18 @@ function warnMissingEnglishMessage(key: string): void {
   }
 }
 
-// Ganjalf Studio shows its own name wherever a catalog says "Unsloth", except in credit lines:
-// "Unsloth AI" and "the Unsloth team" keep the original name, and so does every message under
-// an about, license or attribution key (the upstream notices must stay intact).
-const UPSTREAM_BRAND_PATTERN = /Unsloth(?! (?:AI|team|Team)\b)/g;
+// The catalogs say "Ganjalf"; this gives that name to messages that come from upstream later too,
+// except in credit lines: "Unsloth AI", "the Unsloth team" and the "Unsloth Core" library keep the
+// original name, and so does every message under a license or attribution key (those notices must
+// stay intact).
+const UPSTREAM_BRAND_PATTERN = /Unsloth(?! (?:AI|team|Team|Core)\b)/g;
 const CREDIT_KEY_PATTERN =
-  /(?:^|\.)(?:about|attribution|acknowledg\w*|copyright|credits?|legal|licen[cs]e\w*|notice)(?:\.|$)/i;
+  /(?:^|\.)(?:attribution|acknowledg\w*|copyright|credits?|legal|licen[cs]e\w*|notice)(?:\.|$)/i;
 
 // "an Unsloth" (English) and "d'Unsloth" / "qu'Unsloth" (French) elide before the vowel; Ganjalf
 // starts with a consonant, so the article comes back in full.
 const ELIDED_BRAND_PATTERN =
-  /\b(?:([Aa])n |(d|qu)['’])Unsloth(?! (?:AI|team|Team)\b)/g;
+  /\b(?:([Aa])n |(d|qu)['’])Unsloth(?! (?:AI|team|Team|Core)\b)/g;
 
 // Applied to the template, before interpolation, so values passed in (model names, paths) are never touched.
 export function rebrand(key: string, text: string): string {

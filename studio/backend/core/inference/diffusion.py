@@ -1003,7 +1003,7 @@ def dynamo_partial_init_message(exc: BaseException) -> Optional[str]:
         if _DYNAMO_PARTIAL_RE.search(str(exc)):
             return (
                 "PyTorch's compiler module (torch._dynamo) ended up half-initialised in this "
-                "process, so the image model could not finish loading. Restart Unsloth and load "
+                "process, so the image model could not finish loading. Restart Ganjalf and load "
                 "it again; this state does not clear on its own."
             )
         # Stops at `raise ... from None`: the hidden inner error is unrelated; restart advice would misfire.
@@ -1635,12 +1635,12 @@ def _repo_access_message(repo: str, *, gated: bool) -> str:
         return (
             f"'{repo}' is gated on Hugging Face and this model cannot be downloaded without it. "
             f"Accept its licence at {url}, then add a Hugging Face token that has access in "
-            "Unsloth settings and try again."
+            "Ganjalf settings and try again."
         )
     return (
         f"'{repo}' could not be read from Hugging Face (private, renamed or removed) and this "
         f"model cannot be downloaded without it. Check {url}, then add a Hugging Face token that "
-        "has access in Unsloth settings and try again."
+        "has access in Ganjalf settings and try again."
     )
 
 
@@ -17882,13 +17882,13 @@ def _lora_load_block_reason(pipe: Any) -> Optional[str]:
     """Why this load's transformer cannot carry adapters whatever the family and quant allow, or None."""
     if _small_host_int8(pipe):
         return (
-            "LoRA is not available on this load: system RAM was too small for the dense model, so Unsloth "
+            "LoRA is not available on this load: system RAM was too small for the dense model, so Ganjalf "
             "stored the transformer as int8 weights (small-host route), which cannot carry adapters. Use a host "
-            "with more RAM, or name the LoRA in the API load request (Unsloth then keeps the dense transformer)."
+            "with more RAM, or name the LoRA in the API load request (Ganjalf then keeps the dense transformer)."
         )
     if small_host_mapped_denoiser(pipe):
         return (
-            "LoRA is not available on this load: system RAM was too small for the dense model, so Unsloth reads "
+            "LoRA is not available on this load: system RAM was too small for the dense model, so Ganjalf reads "
             "the transformer's weights from the file and casts them per layer (small-host route), which cannot "
             "carry adapters. Use a host with more RAM, or name the LoRA in the API load request."
         )
@@ -17896,7 +17896,7 @@ def _lora_load_block_reason(pipe: Any) -> Optional[str]:
         return (
             "LoRA is not available on this load: the ComfyUI file's nvfp4 / mxfp8 layers run on their own "
             "quantized Linears, which cannot carry adapters. Set UNSLOTH_DIFFUSION_COMFY_NVFP4=0 / "
-            "UNSLOTH_DIFFUSION_COMFY_MXFP8=0, or name the LoRA in the API load request (Unsloth then dequantizes "
+            "UNSLOTH_DIFFUSION_COMFY_MXFP8=0, or name the LoRA in the API load request (Ganjalf then dequantizes "
             "those layers)."
         )
     from .diffusion_grouped_int8 import GROUPED_PACKED_ENV, grouped_packed_layers
@@ -17906,19 +17906,19 @@ def _lora_load_block_reason(pipe: Any) -> Optional[str]:
         return (
             "LoRA is not available on this load: the file's W4A8 / W6A8 layers are kept packed and decoded per "
             f"layer, which cannot carry adapters. Set {GROUPED_PACKED_ENV}=0, or name the LoRA in the API load "
-            "request (Unsloth then decodes those layers at load)."
+            "request (Ganjalf then decodes those layers at load)."
         )
     if packed_block_layers(getattr(pipe, "transformer", None)):
         return (
             "LoRA is not available on this load: the file's nvfp4 / mxfp8 layers are kept packed and "
             f"widened per layer (no native runtime on this GPU), which cannot carry adapters. Set {PACKED_BLOCK_ENV}=0, "
-            "or name the LoRA in the API load request (Unsloth then dequantizes those layers at load)."
+            "or name the LoRA in the API load request (Ganjalf then dequantizes those layers at load)."
         )
     if fp8_stored_layers(getattr(pipe, "transformer", None)):
         return (
             "LoRA is not available on this load: the file's fp8 layers are stored as fp8 and widened per layer "
             "(this GPU has no fp8 GEMM), which cannot carry adapters. Set UNSLOTH_DIFFUSION_FP8_STORAGE=0, or name "
-            "the LoRA in the API load request (Unsloth then widens those layers at load)."
+            "the LoRA in the API load request (Ganjalf then widens those layers at load)."
         )
     return None
 

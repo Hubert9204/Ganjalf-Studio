@@ -1973,7 +1973,7 @@ def test_load_config_reads_the_same_cache_root_as_the_checkpoint(monkeypatch, tm
 
 
 def test_the_config_follows_the_checkpoint_into_the_other_cache_root(monkeypatch, tmp_path):
-    """``_resolve_checkpoint_path`` can answer from huggingface_hub's import-time root while Unsloth
+    """``_resolve_checkpoint_path`` can answer from huggingface_hub's import-time root while Ganjalf
     pins its live one, so a config pinned to the live root misses in exactly the cache-moved case
     the checkpoint lookup just accepted -- silently, as the raise becomes a None return."""
     import torch

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
-import { publicAssetUrl } from "@/components/mascot-img";
 import { SegmentedPill } from "@/components/segmented-control";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,9 +22,9 @@ import {
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useEffect, useId, useRef, useState } from "react";
-import { SLOTH_AVATARS } from "../sloth-avatars";
 import { loginDisplayName } from "../hooks/use-effective-profile";
 import { decodeJwtSubject } from "../utils/jwt-subject";
+import { ownPicture } from "../utils/own-picture";
 import { resizeImageFileToDataUrl } from "../utils/resize-image-file";
 import {
   PROFILE_TEXT_MAX_LENGTH,
@@ -34,8 +33,6 @@ import {
 import { UserAvatar } from "./user-avatar";
 
 const PROFILE_STORAGE_KEY = "unsloth_user_profile";
-const SLOTH_NAME = /^large\s+/i;
-const PNG_SUFFIX = /\.png$/i;
 
 function readPersistedProfile(): {
   displayName: string;
@@ -180,7 +177,9 @@ export function ProfilePersonalizationPanel() {
   const [pendingAvatar, setPendingAvatar] = useState<{
     value: string | null;
   } | null>(null);
-  const shownAvatar = pendingAvatar ? pendingAvatar.value : avatarDataUrl;
+  const shownAvatar = ownPicture(
+    pendingAvatar ? pendingAvatar.value : avatarDataUrl,
+  );
 
   useEffect(() => {
     if (pendingAvatar && avatarDataUrl === pendingAvatar.value) {
@@ -308,48 +307,6 @@ export function ProfilePersonalizationPanel() {
                     strokeWidth={2}
                   />
                 </Button>
-              </div>
-
-              <div className="flex flex-col gap-2">
-                <span className="text-ui-11 font-medium uppercase tracking-wide text-muted-foreground">
-                  {t("settings.profile.chooseSloth")}
-                </span>
-                <div className="grid grid-cols-7 gap-2 max-[400px]:grid-cols-6">
-                  {SLOTH_AVATARS.map((path) => {
-                    const url = publicAssetUrl(path);
-                    const selected = shownAvatar === url;
-                    const label =
-                      path
-                        .split("/")
-                        .pop()
-                        ?.replace(PNG_SUFFIX, "")
-                        .replace(SLOTH_NAME, "")
-                        .trim() ?? "sloth";
-                    return (
-                      <button
-                        key={path}
-                        type="button"
-                        onClick={() => pickAvatarValue(url)}
-                        aria-pressed={selected}
-                        aria-label={label}
-                        title={label}
-                        className={cn(
-                          // No transition: animating the ring makes the old selection border linger.
-                          "relative aspect-square overflow-hidden rounded-full bg-muted ring-1 ring-border hover:ring-ring focus-visible:outline-none focus-visible:ring-ring",
-                          selected &&
-                            "ring-2 ring-ring-strong hover:ring-ring-strong",
-                        )}
-                      >
-                        <img
-                          src={url}
-                          alt=""
-                          loading="lazy"
-                          className="size-full object-cover"
-                        />
-                      </button>
-                    );
-                  })}
-                </div>
               </div>
             </PopoverContent>
           </Popover>

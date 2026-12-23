@@ -25,7 +25,11 @@ from utils.paths import auth_db_path, ensure_dir
 logger = logging.getLogger(__name__)
 
 DB_PATH = auth_db_path()
+# The owner's identity in the database: sessions, API keys, chats and folders hang on it, so it
+# stays as it is in every install. It is not what the owner has to type.
 DEFAULT_ADMIN_USERNAME = "unsloth"
+# What the owner signs in as. Always accepted beside the name above, never written anywhere.
+OWNER_LOGIN_NAME = "ganjalf"
 
 # Keep in sync with models/auth.py ChangePasswordRequest and the unsloth_cli mirror.
 MIN_PASSWORD_LENGTH = 8
@@ -685,7 +689,7 @@ def validate_account_username(username: str) -> str:
     username = username.casefold()
     if re.fullmatch(r"[a-z0-9_-]{3,32}", username) is None:
         raise ValueError("Username must contain 3 to 32 letters, digits, underscores or hyphens")
-    if username in {"unsloth", "owner", "admin", "root", "system"}:
+    if username in {DEFAULT_ADMIN_USERNAME, OWNER_LOGIN_NAME, "owner", "admin", "root", "system"}:
         raise ValueError("This username is reserved")
     return username
 
@@ -864,17 +868,25 @@ def resolve_login_username(username: str) -> str:
             "AND NOT EXISTS (SELECT 1 FROM auth_user WHERE username = ?)",
             (username, username),
         ).fetchone()
+        # An account really called that, made before the name was the owner's, keeps it.
+        if (
+            row is None
+            and username == OWNER_LOGIN_NAME
+            and conn.execute("SELECT 1 FROM auth_user WHERE username = ?", (username,)).fetchone()
+            is None
+        ):
+            return DEFAULT_ADMIN_USERNAME
     finally:
         conn.close()
     return row["username"] if row else username
 
 
 def set_owner_login_alias(alias: Optional[str]) -> Optional[str]:
-    """None, blank or "unsloth" clears it."""
+    """None, blank, "unsloth" or "ganjalf" clears it: those two always work."""
     alias = (alias or "").strip()
     alias = (
         None
-        if alias.casefold() in ("", DEFAULT_ADMIN_USERNAME)
+        if alias.casefold() in ("", DEFAULT_ADMIN_USERNAME, OWNER_LOGIN_NAME)
         else validate_account_username(alias)
     )
     conn = get_connection()

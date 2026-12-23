@@ -926,7 +926,7 @@ def test_a_relative_import_above_the_package_root_is_dropped(monkeypatch):
 def test_a_moe_named_model_that_is_not_fused_still_loads():
     """Only mixtral and qwen2_moe are rewritten, so refusing other MoE-named types by name broke loads."""
     stand_in = F._UnavailableConversionPatternMap()
-    for model_type in ("qwen3_5_moe_text", "granitemoehybrid", "granitemoeshared", "glm_moe_dsa"):
+    for model_type in ("qwen3_5_moe_text", "granitemoehybrid", "granitemoeshared"):
         assert stand_in.get(model_type) is None, model_type
         assert stand_in.get(model_type, "fallback") == "fallback", model_type
 
@@ -976,7 +976,13 @@ def test_the_not_fused_list_matches_upstream():
     named = {k: v for k, v in pairs.items() if "moe" in k.lower() or "mixtral" in k.lower()}
     if not named:
         pytest.skip("upstream map shape changed")
-    not_fused = {k for k, v in named.items() if v not in ("mixtral", "qwen2_moe")}
+    # A type main moved to a family of its own (glm_moe_dsa, December 2026) is still converted by
+    # every release, so the snapshot goes on refusing it: a refusal is safer than a wrong adapter.
+    not_fused = {
+        k
+        for k, v in named.items()
+        if v not in ("mixtral", "qwen2_moe") and k not in F._PEFT_MOE_CONVERSION_PATTERNS
+    }
     assert not_fused == set(F._PEFT_MOE_NAMED_NOT_FUSED), (
         f"upstream MoE-named non-fused types moved: "
         f"{not_fused ^ set(F._PEFT_MOE_NAMED_NOT_FUSED)}"

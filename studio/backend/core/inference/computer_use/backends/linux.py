@@ -56,7 +56,7 @@ def _session_problem() -> Optional[str]:
             "Sign in with an X11 (Xorg) session to use computer use."
         )
     if not os.environ.get("DISPLAY"):
-        return "Unsloth has no desktop session here (no DISPLAY), so there is no screen to control."
+        return "Ganjalf has no desktop session here (no DISPLAY), so there is no screen to control."
     return None
 
 
@@ -125,7 +125,7 @@ class LinuxBackend(Backend):
         if not x11_name or not xtst_name:
             return (
                 "The X11 input libraries are missing. Install libx11-6 and libxtst6 "
-                "(Debian, Ubuntu) or libX11 and libXtst (Fedora), then restart Unsloth."
+                "(Debian, Ubuntu) or libX11 and libXtst (Fedora), then restart Ganjalf."
             )
         x11, xtst = ctypes.CDLL(x11_name), ctypes.CDLL(xtst_name)
         ref, long, ulong, cint, uint = (
@@ -217,7 +217,7 @@ class LinuxBackend(Backend):
         return None
 
     def _lost(self, _display: Any, _data: Any) -> None:
-        self._problem = "The X display went away. Restart Unsloth to use computer use again."
+        self._problem = "The X display went away. Restart Ganjalf to use computer use again."
 
     def unavailable_reason(self) -> Optional[str]:
         return self._problem

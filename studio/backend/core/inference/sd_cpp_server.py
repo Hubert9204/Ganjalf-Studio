@@ -319,7 +319,7 @@ class SdCppServer:
                 # Nothing in _graceful_shutdown unloads this engine, so gate every spawn on shutdown.
                 if is_process_shutting_down():
                     self._spawn_error = RuntimeError(
-                        "Unsloth is shutting down; not starting sd-server"
+                        "Ganjalf is shutting down; not starting sd-server"
                     )
                     spawned.set()
                     return
@@ -360,7 +360,7 @@ class SdCppServer:
                         )
                     self._process = None
                     self._spawn_error = RuntimeError(
-                        "Unsloth is shutting down; not starting sd-server"
+                        "Ganjalf is shutting down; not starting sd-server"
                     )
                     spawned.set()
                     return

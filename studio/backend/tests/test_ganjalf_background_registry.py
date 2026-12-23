@@ -53,6 +53,10 @@ def server(cancel, append, _timeout):
 
 
 def ends_with(result, printed = ""):
+    # A job that ends at once is answered as soon as it has. On a loaded machine that can take longer
+    # than the short wait the other tests need; the fixture puts it back.
+    jobs.START_WAIT_S = 30
+
     def run(_cancel, append, _timeout):
         if printed:
             append(printed)
@@ -237,6 +241,7 @@ def test_deleting_a_project_keeps_the_record_of_a_running_job():
             "INSERT INTO chat_projects (id, name, created_at, updated_at) VALUES ('p1', 'p', 1, 1)"
         )
     ended = job_id(jobs.start("a", "project-p1", ends_with("fine")))
+    jobs.START_WAIT_S = 0.3
     live = job_id(jobs.start("b", "project-p1", server))
     studio_db.delete_chat_project("p1")
     assert [job["id"] for job in db.list_jobs()] == [live] != [ended]

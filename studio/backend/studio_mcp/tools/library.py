@@ -171,7 +171,7 @@ async def _voice_list(caller: Caller) -> list[VoiceRow]:
 
 
 async def list_media(
-    kind: Annotated[MediaKind, Field(description = "Which Unsloth Studio library to list.")],
+    kind: Annotated[MediaKind, Field(description = "Which Ganjalf Studio library to list.")],
     limit: Annotated[int, Field(ge = 1, le = 50, description = "Items per page.")] = 20,
     cursor: Annotated[
         Optional[str], Field(description = "next_cursor from the previous page of the same kind.")
@@ -241,7 +241,7 @@ async def voices(
         return VoicesResult(action = action, voice = _voice(caller, saved))
     if voice_id is None or not _ID.match(voice_id):
         raise ToolError(
-            f"{action} needs voice_id, an Unsloth Studio voice id from list_media(kind='voice')."
+            f"{action} needs voice_id, a Ganjalf Studio voice id from list_media(kind='voice')."
         )
     if action == "rename":
         changes = present(name = name, transcript = transcript, language = language)

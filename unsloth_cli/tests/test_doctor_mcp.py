@@ -53,7 +53,7 @@ def _facts(**kw):
         (_facts(mcp = "refused", mcp_detail = "Workflow keys cannot use"), "Workflow keys cannot use"),
         (_facts(mcp = "error", mcp_detail = "timed out"), "timed out"),
         (_facts(key = "unsent"), "UNSLOTH_STUDIO_URL"),
-        (_facts(key = "unverified"), "did not prove it is this machine's Unsloth Studio"),
+        (_facts(key = "unverified"), "did not prove it is this machine's Ganjalf Studio"),
     ],
 )
 def test_verdict_problems(facts, needle):
@@ -188,7 +188,7 @@ def test_doctor_mcp_skips_gpus_and_exits_1_on_problems(env, monkeypatch):
     monkeypatch.setattr(doctor_mod, "_gpu_checks", lambda t: pytest.fail("GPU checks ran"))
     result = CliRunner().invoke(_cli(), ["--mcp"])
     assert result.exit_code == 1, result.output
-    assert "=== Unsloth Studio MCP ===" in result.output
+    assert "=== Ganjalf Studio MCP ===" in result.output
     assert "API key (UNSLOTH_API_KEY): set, accepted" in result.output
     assert "Verdict: PROBLEMS FOUND" in result.output
     assert "LEAKCANARY" not in result.output and "sk-unsloth" not in result.output

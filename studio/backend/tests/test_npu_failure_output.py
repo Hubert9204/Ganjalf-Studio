@@ -247,11 +247,11 @@ def test_the_lemonade_log_says_what_was_asked_and_how_it_ended(tmp_path, monkeyp
     first = tmp_path / "logs" / "lemonade"
     texts = {p.name: p.read_text(encoding = "utf-8") for p in first.glob("lemonade-*.log")}
     assert any(
-        "(Unsloth Studio) Starting Lemonade: lemond --port 4242" in t for t in texts.values()
+        "(Ganjalf Studio) Starting Lemonade: lemond --port 4242" in t for t in texts.values()
     )
     current = texts[server.log_path.name]
-    assert f"(Unsloth Studio) Loading {_MODEL} with a" in current
-    assert "(Unsloth Studio) Request failed: " + summary in current
+    assert f"(Ganjalf Studio) Loading {_MODEL} with a" in current
+    assert "(Ganjalf Studio) Request failed: " + summary in current
     assert "exit code 1" in current
     assert log.fields["lemonade_log"] == server.log_path.name
 

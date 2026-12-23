@@ -1134,7 +1134,7 @@ def test_find_sd_cpp_binary_honors_studio_home(tmp_path, monkeypatch):
 
 
 def test_managed_root_is_under_the_studio_home_like_every_other_component(tmp_path, monkeypatch):
-    """sd.cpp installs under the Unsloth home like other components, not in the home's parent."""
+    """sd.cpp installs under the Ganjalf home like other components, not in the home's parent."""
     from core.inference import sd_cpp_engine as eng
 
     studio_home = tmp_path / "sxs" / "studio_a"

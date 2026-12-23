@@ -850,8 +850,8 @@ def ltx25_te_outcome(client: Any) -> Any:
 def sidecar_missing_message(venv_dir: str) -> str:
     return (
         "LTX-2.5's text encoder is a Gemma 4 model (Gemma4UnifiedForConditionalGeneration) that needs transformers "
-        f">= {TEXT_ENCODER_MIN_TRANSFORMERS}. Unsloth keeps that in its transformers 5.10 sidecar at '{venv_dir}', "
-        "which is missing and could not be installed. Re-run the Unsloth installer (or check the network so Unsloth "
+        f">= {TEXT_ENCODER_MIN_TRANSFORMERS}. Ganjalf keeps that in its transformers 5.10 sidecar at '{venv_dir}', "
+        "which is missing and could not be installed. Re-run the Ganjalf installer (or check the network so Ganjalf "
         "can rebuild the sidecar), then load LTX-2.5 again."
     )
 
@@ -1271,7 +1271,7 @@ class Ltx25TextEncoderClient:
         # A quit during an LTX-2.5 load must not start an encoder worker the shutdown sweep has already passed.
         if is_process_shutting_down():
             raise TextEncoderWorkerError(
-                "Unsloth is shutting down; not starting the LTX-2.5 text encoder worker."
+                "Ganjalf is shutting down; not starting the LTX-2.5 text encoder worker."
             )
         ctx = mp.get_context("spawn")
         cache_env = get_hf_cache_paths().child_env({})
@@ -1313,7 +1313,7 @@ class Ltx25TextEncoderClient:
             except Exception:  # noqa: BLE001 -- the reap is best-effort
                 pass
             raise TextEncoderWorkerError(
-                "Unsloth is shutting down; stopped the LTX-2.5 text encoder worker it had just started."
+                "Ganjalf is shutting down; stopped the LTX-2.5 text encoder worker it had just started."
             )
         logger.info("video.ltx25_te: started the Gemma 4 encoder worker (pid %s)", proc.pid)
 

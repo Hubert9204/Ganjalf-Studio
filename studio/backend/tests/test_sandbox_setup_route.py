@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
-"""Route policy for /api/settings/sandbox/setup: owner, UI session, and the computer running Unsloth."""
+"""Route policy for /api/settings/sandbox/setup: owner, UI session, and the computer running Ganjalf."""
 
 from pathlib import Path
 import sys
@@ -332,7 +332,7 @@ def test_a_remote_browser_is_refused_a_setup_that_prompts(host, linux, monkeypat
     saved["elevation"] = elevation
     with _client(OWNER) as client:
         response = client.post("/sandbox/setup", json = {"operation": "linux-install"})
-    assert response.status_code == 403 and "computer running Unsloth" in response.json()["detail"]
+    assert response.status_code == 403 and "computer running Ganjalf" in response.json()["detail"]
     assert calls["start"] == []
 
 

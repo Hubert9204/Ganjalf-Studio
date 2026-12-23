@@ -31,23 +31,23 @@ def test_windows_icons_use_resource_aware_tauri(crate, minimum) -> None:
 
 
 def test_supplied_icons_are_not_regenerated() -> None:
-    # SHA-256 of the supplied design export; artwork must stay byte-for-byte.
+    # SHA-256 of Ganjalf's icons, drawn from public/favicon.svg; artwork must stay byte-for-byte.
     expected = {
-        "32x32.png": "908b71cd54669a88ad6559c9325aa28e7517fea14f71b07a42bd597318758952",
-        "128x128.png": "9274f7e007422b1de4066167c960f548a9bf0651ed7b421cb4a918bfcc26c503",
-        "128x128@2x.png": "e3eed82d6c2f0802c588e0e419a32fb1d558aa8bb508caa5fc8e8151c532e6b1",
-        "icon.png": "9cc5a39c109d588fa9d1f57562cf8f49926f611fe490d9863787be3a0011a61b",
-        "icon.ico": "2cb4995d79005aeb1a62eb66e20e8d27817772a865fb363343375a40ad08fbfe",
-        "linux/16x16.png": "b61159c19a7ec8c5cc0f5d51ba72f968569ad1778f0988a8723829f843ddf5ce",
-        "linux/22x22.png": "93097997606ccc085aa0081046a868bb046e20ade901f8f4e538ad191d2ab72a",
-        "linux/24x24.png": "785dbb08ab468db67dc9958f2edf8550553857bc388a2091a2b40a31397029ea",
-        "linux/32x32.png": "908b71cd54669a88ad6559c9325aa28e7517fea14f71b07a42bd597318758952",
-        "linux/48x48.png": "439ee16198b9e28741787e348604a97b21a3edf39f333c51888fae4bec3af7c9",
-        "linux/64x64.png": "4319bb0f45b1a5e73aa72b7922478ce9d8221bf92e4cfa593844c3578677d68c",
-        "linux/96x96.png": "bb2ef84b4aa6ff574102c39d1e580d529fc26b731fffa6541356ac67e031b83d",
-        "linux/128x128.png": "9274f7e007422b1de4066167c960f548a9bf0651ed7b421cb4a918bfcc26c503",
-        "linux/256x256.png": "e3eed82d6c2f0802c588e0e419a32fb1d558aa8bb508caa5fc8e8151c532e6b1",
-        "linux/512x512.png": "ab9caf2566f3bb98c38cb69595566a4ae50b59639ed258be5b9e68b337bd1f92",
+        "32x32.png": "b8223c4930e237f2bc0f4f523f4b9b1cef7bd774d71bd34b2da1312e50840f58",
+        "128x128.png": "f4464ac3e493007c710463eeb2a3c8840a4ec10aebde104c05c62cb708225f32",
+        "128x128@2x.png": "bafa32c571b5a3ea61eb907598de2cd95c31a2221e579b2fb77c4b53fe4908c3",
+        "icon.png": "3529ccefb25917fdfa66340af49b0cd1feedf126593d8d18cec026247a4dd843",
+        "icon.ico": "8c5d24d60256ccc4beecbf85a5386acef90d0ba9ab93c4de157b43c77e3cc33a",
+        "linux/16x16.png": "3e720085056dc8d0481bc9a6a2fb82ffa5d5eed4a8187ada9d63c63d200b81f8",
+        "linux/22x22.png": "f3040d2c7f7ba89160da2e337bc57ed7df21cbe861b1546d1cd4feaf9d43fa0c",
+        "linux/24x24.png": "bef01449a09d4e8c304cd9807666bd37288ef1cb0f67d276f4617e1735b9b02c",
+        "linux/32x32.png": "b8223c4930e237f2bc0f4f523f4b9b1cef7bd774d71bd34b2da1312e50840f58",
+        "linux/48x48.png": "380616be422372fb3826a5ab47e6d2a0cfd943636d491b6dd0ca12f0775574c7",
+        "linux/64x64.png": "e787192ae525d16536cae1685c52f730dc5897e36ad810f3d09302a047edbe80",
+        "linux/96x96.png": "a9bae9320b5bb212cd676039aac3729d7ef7cf658824864071b99adb82bdfaa0",
+        "linux/128x128.png": "f4464ac3e493007c710463eeb2a3c8840a4ec10aebde104c05c62cb708225f32",
+        "linux/256x256.png": "bafa32c571b5a3ea61eb907598de2cd95c31a2221e579b2fb77c4b53fe4908c3",
+        "linux/512x512.png": "a6c3c27b26948ab1fbbc363565971ade2dfb85e29c7b61b92e6234282876d0ae",
     }
     for name, digest in expected.items():
         assert hashlib.sha256((TAURI / "icons" / name).read_bytes()).hexdigest() == digest, name
@@ -55,11 +55,11 @@ def test_supplied_icons_are_not_regenerated() -> None:
 
 def test_macos_and_color_trays_keep_original_artwork() -> None:
     expected = {
-        "macos/32x32.png": "791d080e9e7d2f3bf2164bdbeea7ba416b7f9e6c4c06e892ade72b06563fd0fc",
-        "macos/128x128.png": "216dcc4b8b6113bbf93b9483d039188965c01b398020d184dd89fd75cb1b1eed",
-        "tray-icon-color.png": "791d080e9e7d2f3bf2164bdbeea7ba416b7f9e6c4c06e892ade72b06563fd0fc",
-        "icon.icns": "6d4887812a19e536981f4c1e58b4248d73889b2f176284d3b533e6fefa1de919",
-        "tray-icon@2x.png": "7fd387bb458e46b97e177071f3d200790637caab21a2b0ed8f10ab8877b2844e",
+        "macos/32x32.png": "b8223c4930e237f2bc0f4f523f4b9b1cef7bd774d71bd34b2da1312e50840f58",
+        "macos/128x128.png": "f4464ac3e493007c710463eeb2a3c8840a4ec10aebde104c05c62cb708225f32",
+        "tray-icon-color.png": "b8223c4930e237f2bc0f4f523f4b9b1cef7bd774d71bd34b2da1312e50840f58",
+        "icon.icns": "298895b016811cfd64baacbc4c1f55a9befbdde3636eb1ab9e1097c2c9c9c2e3",
+        "tray-icon@2x.png": "99f151f9bd7a18d7c63e3a6a9162932dbf99a362fe6afec3ea8636979581f2a9",
     }
     for name, digest in expected.items():
         assert hashlib.sha256((TAURI / "icons" / name).read_bytes()).hexdigest() == digest, name

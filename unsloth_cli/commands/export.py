@@ -26,7 +26,7 @@ def list_checkpoints(
         Path("./outputs"),
         "--outputs-dir",
         help = (
-            "Directory that holds training runs, inside Unsloth's outputs folder. "
+            "Directory that holds training runs, inside Ganjalf's outputs folder. "
             "A relative path is resolved there."
         ),
     ),

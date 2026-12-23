@@ -35,6 +35,14 @@
       "reason": "Job module and target come from Studio's own spawn spec (account_process_spec callers), not a request."
     },
     {
+      "file": "studio/backend/core/creative/cad/runner.py",
+      "rule": "dynamic-import",
+      "sink": "import_module",
+      "digest": "8a43c55c018acccf",
+      "count": 1,
+      "reason": "Name built from pkgutil over the installed bd_warehouse package only, inside the sandboxed CAD process; nothing from a request."
+    },
+    {
       "file": "studio/backend/core/export/reap.py",
       "rule": "dynamic-import",
       "sink": "spec_from_file_location",

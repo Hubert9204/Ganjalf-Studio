@@ -112,7 +112,7 @@ def test_legacy_diffusion_gemma_type_and_odd_inputs():
 
 @_needs_torch
 def test_mirror_matches_the_core_registry():
-    """Same names, same model_types / architectures, same order as Unsloth's own profile registry."""
+    """Same names, same model_types / architectures, same order as Ganjalf's own profile registry."""
     profiles_mod = pytest.importorskip("unsloth.models.diffusion_profiles")
     core = [
         (p.name, tuple(p.model_types), tuple(p.architectures))

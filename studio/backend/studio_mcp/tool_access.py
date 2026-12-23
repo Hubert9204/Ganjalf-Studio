@@ -19,7 +19,7 @@ TAG = "tool_disabled"
 
 
 def disabled_message(name: str) -> str:
-    return f"{name} is turned off in Unsloth Studio. The owner can turn it on in Settings > Agents."
+    return f"{name} is turned off in Ganjalf Studio. The owner can turn it on in Settings > Agents."
 
 
 async def _disabled() -> Optional[frozenset[str]]:
@@ -59,7 +59,7 @@ class StudioToolAccess(Middleware):
         off = _prompt_off(name, await _disabled())
         if off:
             raise PromptError(
-                f"[{TAG}] The {name} prompt needs {', '.join(off)}, turned off in Unsloth Studio. "
+                f"[{TAG}] The {name} prompt needs {', '.join(off)}, turned off in Ganjalf Studio. "
                 "The owner can turn them on in Settings > Agents."
             )
         return await call_next(context)

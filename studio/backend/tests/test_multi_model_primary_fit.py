@@ -40,7 +40,7 @@ class FakeOrchestrator:
 
 @pytest.fixture
 def env(monkeypatch):
-    """Primary-only Unsloth Studio with spies on everything that could unload a model."""
+    """Primary-only Ganjalf Studio with spies on everything that could unload a model."""
     monkeypatch.setattr(inf, "_llama_cpp_backend", FakeLlama("org/A-GGUF", "Q4_K_M"))
     monkeypatch.setattr(orchestrator, "_inference_backend", FakeOrchestrator())
     monkeypatch.setattr(model_slots, "slots", [])
@@ -189,7 +189,7 @@ def test_always_refuses_a_managed_account_with_the_plain_copy(env):
     env.policy, env.errors = "always", [_short()]
     message = _refused(BOB)
     assert "GB" not in message
-    assert "the image model org/Img, which Unsloth Studio is set to keep loaded" in message
+    assert "the image model org/Img, which Ganjalf Studio is set to keep loaded" in message
     assert env.free_calls == []
     _nothing_unloaded(env)
 
@@ -435,7 +435,7 @@ def test_an_mlx_load_is_credited_what_it_replaces_and_more_rows_reprice_it():
     import inspect
 
     source = inspect.getsource(inf._load_model_impl)
-    shortcut = source.index('logger.info(f"Model already loaded (Unsloth)')
+    shortcut = source.index('logger.info(f"Model already loaded (Ganjalf)')
     assert (
         "not _mlx_slots_outgrow_price(backend, _n_parallel)" in source[shortcut - 1200 : shortcut]
     )

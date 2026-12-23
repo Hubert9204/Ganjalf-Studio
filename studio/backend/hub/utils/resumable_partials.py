@@ -93,7 +93,7 @@ def _probe_dir(hub_cache: Optional[Path | str] = None) -> Optional[Path]:
             from utils.hf_cache_settings import active_hf_hub_cache
             root = Path(active_hf_hub_cache())
         except Exception as exc:  # noqa: BLE001 - outside Unsloth, use the library's own view
-            logger.debug("resumable partials: no Unsloth cache setting (%s)", exc)
+            logger.debug("resumable partials: no Ganjalf cache setting (%s)", exc)
     if root is None:
         try:
             from huggingface_hub import constants

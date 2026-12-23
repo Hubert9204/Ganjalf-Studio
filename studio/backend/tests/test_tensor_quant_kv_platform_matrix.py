@@ -230,7 +230,7 @@ def test_a_config_saved_by_a_pre_23792_studio_still_loads(tmp_path, monkeypatch)
 
 
 def test_the_load_intent_gained_no_field(tmp_path):
-    """The load intent must gain no field, so an older Unsloth can still read a newer config."""
+    """The load intent must gain no field, so an older Ganjalf can still read a newer config."""
     from dataclasses import fields
 
     from core.inference.llama_cpp import GgufLoadIntent

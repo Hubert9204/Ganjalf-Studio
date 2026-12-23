@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
-"""No child may outlive the Unsloth process that spawned it, so kill paths must reap the tree."""
+"""No child may outlive the Ganjalf process that spawned it, so kill paths must reap the tree."""
 
 import json
 import os
@@ -125,7 +125,7 @@ def test_update_gate_blocks_on_a_single_orphan(tmp_path):
 
 @pytest.mark.skipif(IS_WINDOWS, reason = "contrast case for POSIX")
 def test_update_gate_is_a_noop_on_posix(tmp_path):
-    """On Linux/macOS nothing checks for a running Unsloth before an update."""
+    """On Linux/macOS nothing checks for a running Ganjalf before an update."""
     from unsloth_cli import _studio_runtime_gate
     _studio_runtime_gate.ensure_managed_environment_is_idle(tmp_path / "anything")
 
@@ -208,7 +208,7 @@ def test_liveness_probe_does_not_kill_what_it_probes():
 
 
 def test_a_second_studio_does_not_erase_the_first_record(tmp_path, monkeypatch):
-    """Two Unsloth instances can share a home; one record per owner keeps both tracked."""
+    """Two Ganjalf instances can share a home; one record per owner keeps both tracked."""
     from utils import process_lifetime as pl
 
     records = tmp_path / "children"
@@ -237,7 +237,7 @@ def test_a_second_studio_does_not_erase_the_first_record(tmp_path, monkeypatch):
 
 
 def test_a_live_owner_is_never_reaped(tmp_path, monkeypatch):
-    """Two Unsloth instances at once must not kill each other's children."""
+    """Two Ganjalf instances at once must not kill each other's children."""
     from utils import process_lifetime as pl
 
     monkeypatch.setenv("UNSLOTH_STUDIO_CHILD_RECORD", str(tmp_path / "children"))
@@ -499,7 +499,7 @@ def test_a_confirmed_shutdown_still_clears_the_record(tmp_path, monkeypatch):
 
 
 def test_a_live_owner_survives_an_unreadable_identity(tmp_path, monkeypatch):
-    """A transient ps failure must not cost a running Unsloth its sidecars."""
+    """A transient ps failure must not cost a running Ganjalf its sidecars."""
     from utils import process_lifetime as pl
 
     directory = tmp_path / "children"

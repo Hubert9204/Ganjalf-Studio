@@ -1974,3 +1974,109 @@ def test_download_later_attempts_get_only_the_remaining_time(monkeypatch, tmp_pa
         is False
     )
     assert timeouts == [60.0, 48.5, 35.5]
+
+
+def _late_tunnel(
+    monkeypatch,
+    answers,
+    verdicts,
+    running = lambda: True,
+):
+    """A registered tunnel whose name public DNS learns late: one DNS answer and one verdict per ask."""
+
+    class _Stub:
+        def __init__(
+            self,
+            port,
+            binary,
+            protocol = None,
+            origin_host = "localhost",
+        ):
+            self.url, self.origin_host, self.stops = None, origin_host, 0
+            started.append(self)
+
+        def start(self):
+            self.url = "https://words.trycloudflare.com"
+
+        def wait_for_ready(self, timeout):
+            return self.url
+
+        def is_running(self):
+            return running()
+
+        def stop(self):
+            self.stops += 1
+
+    started = []
+    ct.stop_studio_tunnel()  # one left online by an earlier test would answer for this one
+    monkeypatch.setattr(ct, "ensure_cloudflared", lambda: "/bin/cloudflared")
+    monkeypatch.setattr(ct, "CloudflareTunnel", _Stub)
+    monkeypatch.setattr(ct, "_dns_published", lambda host: answers.pop(0))
+    monkeypatch.setattr(ct, "verify_public_url", lambda url, **kw: verdicts.pop(0))
+    monkeypatch.setattr(ct, "_PUBLICATION_POLL_DELAY", 0.0)
+    return started
+
+
+def test_a_tunnel_is_kept_until_cloudflare_publishes_its_name(monkeypatch):
+    seen = []
+    started = _late_tunnel(monkeypatch, [False, False, False, True], [False, True])
+    wait = ct._wait_before_retry
+    monkeypatch.setattr(
+        ct,
+        "_wait_before_retry",
+        lambda delay: seen.append(ct.get_studio_tunnel_status()) or wait(delay),
+    )
+    assert ct.start_studio_tunnel(8080, managed_by = "settings") == "https://words.trycloudflare.com"
+    assert len(started) == 1 and started[0].stops == 0
+    assert {s["state"] for s in seen} == {"starting"}
+    assert {s["error"] for s in seen} == {ct.WAITING_FOR_PUBLICATION}
+    status = ct.get_studio_tunnel_status()
+    assert (status["state"], status["error"]) == ("online", None)
+
+
+def test_a_name_cloudflare_never_publishes_is_blamed_on_cloudflare(monkeypatch):
+    started = _late_tunnel(monkeypatch, [False], [False])
+    monkeypatch.setattr(ct, "_PUBLICATION_WAIT_MAX", 0.0)
+    assert ct.start_studio_tunnel(8080, managed_by = "settings") is None
+    assert started[0].stops == 1
+    assert ct.get_studio_tunnel_status()["error"] == ct.NEVER_PUBLISHED
+
+
+def test_a_published_name_that_does_not_answer_is_not_waited_for(monkeypatch):
+    _late_tunnel(monkeypatch, [True], [False])
+    assert ct.start_studio_tunnel(8080, managed_by = "settings") is None
+    assert ct.get_studio_tunnel_status()["error"] == "Cloudflare URL was not reachable"
+
+
+def test_a_launch_never_waits_for_publication(monkeypatch):
+    _late_tunnel(monkeypatch, [], [False])
+    assert ct.start_studio_tunnel(8080) is None
+    assert ct.get_studio_tunnel_status()["error"] == "Cloudflare URL was not reachable"
+
+
+def test_stop_ends_the_wait_for_publication(monkeypatch):
+    started = _late_tunnel(monkeypatch, [False], [False])
+    monkeypatch.setattr(ct, "_wait_before_retry", lambda delay: ct.stop_studio_tunnel() or True)
+    assert ct.start_studio_tunnel(8080, managed_by = "settings") is None
+    assert started[0].stops >= 1
+    status = ct.get_studio_tunnel_status()
+    assert (status["state"], status["error"]) == ("off", None)
+
+
+@pytest.mark.parametrize(
+    "body, known",
+    [
+        (b'{"Status": 3}', False),
+        (b'{"Status": 0, "Answer": [{"data": "104.16.0.1"}]}', True),
+        (b'{"Status": 2}', None),
+        (b"<html>", None),
+    ],
+)
+def test_public_dns_is_asked_about_the_name(monkeypatch, body, known):
+    import urllib.request
+
+    class _Answer(io.BytesIO):
+        pass
+
+    monkeypatch.setattr(urllib.request, "urlopen", lambda request, timeout: _Answer(body))
+    assert ct._dns_published("words.trycloudflare.com") is known

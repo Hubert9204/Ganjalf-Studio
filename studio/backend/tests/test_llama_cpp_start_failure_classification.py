@@ -66,7 +66,7 @@ class TestDiffusionArchitectures:
         out = "error loading model: unknown model architecture: 'qwen_image21'"
         msg = _classify(out, "/models/qwen-image-2.1-Q4_K_M.gguf", "unsloth/Qwen-Image-2.1-GGUF")
         assert "qwen_image21" in msg
-        assert "Use Unsloth's Images page to generate" not in msg
+        assert "Use Ganjalf's Images page to generate" not in msg
         assert "does not list it either" in msg
 
     # A video arch must name the VIDEO page: Images cannot run it either.

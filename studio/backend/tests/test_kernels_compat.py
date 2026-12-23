@@ -233,7 +233,7 @@ def test_heal_hides_kernels_already_imported_even_after_a_repair(monkeypatch):
     log = _Logger()
     assert kc.heal_kernels_conflict(log).startswith("hidden:")
     assert run.pip() and sys.modules["kernels"] is None
-    assert any("after Unsloth restarts" in w for w in log.warnings)
+    assert any("after Ganjalf restarts" in w for w in log.warnings)
 
 
 def test_heal_leaves_a_working_pair_alone(monkeypatch):

@@ -36,7 +36,7 @@ DEFAULT_TOP_K = 10
 # The chat route takes 128 MiB of base64 images per request.
 MAX_CHAT_IMAGE_BYTES = 128 * 1024 * 1024 * 3 // 4
 EMBED_DOWNLOAD_HINT = (
-    "Download the embedding model in Unsloth Studio first (Settings), or load an embedding GGUF with "
+    "Download the embedding model in Ganjalf Studio first (Settings), or load an embedding GGUF with "
     "load_model(kind='llm') and call embed again."
 )
 
@@ -148,7 +148,7 @@ async def chat(
         payload = await route_json("POST", "/v1/chat/completions", json_body = body)
     choices = payload.get("choices") if isinstance(payload, dict) else None
     if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
-        raise ToolError("Unsloth Studio returned no reply")
+        raise ToolError("Ganjalf Studio returned no reply")
     message = choices[0].get("message") if isinstance(choices[0].get("message"), dict) else {}
     usage = payload.get("usage") if isinstance(payload.get("usage"), dict) else None
     answered = opt_text(payload.get("model"))
@@ -224,7 +224,7 @@ async def embed(
         key = lambda row: integer(row.get("index")) or 0,
     )
     if len(rows) != len(inputs):
-        raise ToolError(f"Unsloth Studio returned {len(rows)} embeddings for {len(inputs)} texts")
+        raise ToolError(f"Ganjalf Studio returned {len(rows)} embeddings for {len(inputs)} texts")
     embeddings = [[float(value) for value in row["embedding"]] for row in rows]
     model_name = opt_text(payload.get("model"))
     if query is None:
@@ -307,7 +307,7 @@ async def system_one(
     payload = raise_for_route(response, hints = {404: DECISION_API_OFF_HINT})
     answers = payload.get("answers") if isinstance(payload, dict) else None
     if not isinstance(answers, dict):
-        raise ToolError("Unsloth Studio returned no answers")
+        raise ToolError("Ganjalf Studio returned no answers")
     return SystemOneResult(
         model = opt_text(payload.get("model")),
         answers = {str(k): _answer(v) for k, v in answers.items() if isinstance(v, dict)},

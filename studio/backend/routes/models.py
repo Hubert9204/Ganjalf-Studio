@@ -1712,7 +1712,7 @@ def _build_browse_allowlist(
         _add(outputs_root())
         _add(exports_root())
     except Exception as exc:  # noqa: BLE001 -- best-effort
-        logger.debug("browse-folders: Unsloth roots unavailable: %s", exc)
+        logger.debug("browse-folders: Ganjalf roots unavailable: %s", exc)
     try:
         for folder in list_scan_folders():
             p = folder.get("path")
@@ -1917,7 +1917,7 @@ def _resolve_browse_target(
                 raise HTTPException(
                     status_code = 403,
                     detail = (
-                        "That folder is outside the places Unsloth can browse. Pick one under "
+                        "That folder is outside the places Ganjalf can browse. Pick one under "
                         "your home folder, or add it as a custom model folder first."
                     ),
                 )
@@ -1954,7 +1954,7 @@ def _resolve_browse_target(
     raise HTTPException(
         status_code = 403,
         detail = (
-            "That folder is outside the places Unsloth can browse. Pick one under "
+            "That folder is outside the places Ganjalf can browse. Pick one under "
             "your home folder, or add it as a custom model folder first."
         ),
     )
@@ -2012,7 +2012,7 @@ def browse_folders(
             "Directory to list. If omitted, defaults to the current user's "
             "home directory. Tilde (`~`) and relative paths are expanded. "
             "Must resolve inside the allowlist of browseable roots (HOME, "
-            "HF cache, Unsloth dirs, registered scan folders, well-known "
+            "HF cache, Ganjalf dirs, registered scan folders, well-known "
             "model dirs)."
         ),
     ),
@@ -2227,7 +2227,7 @@ def create_browse_folder(
 
     # The picker is the only caller: an API key has no folder dialog to create one from.
     if via_api_key_context():
-        raise HTTPException(status_code = 403, detail = "Folders are created from the Unsloth UI.")
+        raise HTTPException(status_code = 403, detail = "Folders are created from the Ganjalf UI.")
     name = payload.name
     if not _valid_new_folder_name(name) or contains_sensitive_path_component(name):
         raise HTTPException(status_code = 400, detail = "That folder name cannot be used.")
@@ -2240,7 +2240,7 @@ def create_browse_folder(
         if inside_studio and not saves_here:
             raise HTTPException(
                 status_code = 403,
-                detail = "Folders cannot be created inside Unsloth's own data folder.",
+                detail = "Folders cannot be created inside Ganjalf's own data folder.",
             )
     try:
         os.mkdir(created)
@@ -3618,14 +3618,14 @@ async def delete_finetuned_model(
         if not _is_path_under_lexically(delete_path, allowed_root):
             raise HTTPException(
                 status_code = 400,
-                detail = "Model path is outside Unsloth storage",
+                detail = "Model path is outside Ganjalf storage",
             )
         if export_type == "gguf" and gguf_variant:
             target_path = delete_path.resolve()
             if not _is_path_under(target_path, allowed_root):
                 raise HTTPException(
                     status_code = 400,
-                    detail = "Model path is outside Unsloth storage",
+                    detail = "Model path is outside Ganjalf storage",
                 )
         else:
             target_path = delete_path
@@ -3638,7 +3638,7 @@ async def delete_finetuned_model(
     if should_check_resolved_path and not _is_path_under(target_path, allowed_root):
         raise HTTPException(
             status_code = 400,
-            detail = "Model path is outside Unsloth storage",
+            detail = "Model path is outside Ganjalf storage",
         )
     if target_path == allowed_root:
         raise HTTPException(

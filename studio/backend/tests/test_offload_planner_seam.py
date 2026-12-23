@@ -339,7 +339,7 @@ def test_an_abstaining_plan_emits_no_flags():
 
 
 def test_a_plan_that_already_fits_emits_no_flags():
-    """The planner disagreeing with Unsloth ("it fits after all") is not licence
+    """The planner disagreeing with Ganjalf ("it fits after all") is not licence
     to pin every layer and turn the fitter off."""
     got = _plan(_Stub(), free_mib = 200 * 1024)
     assert got is not None and not got.spills_anything

@@ -73,7 +73,7 @@ export const tr = {
     materialLiquid3d: "Liquid Glass 3D",
     materialMacos: "macOS sistem camı",
     materialMacosNote: "macOS’un yarı saydam pencere malzemesini kullanır, böylece masaüstünüz arkadan görünür.",
-    materialNativeFailed: "Unsloth Desktop’ın bu sürümü macOS malzemesini kullanamıyor. Açmak için uygulamayı güncelleyin.",
+    materialNativeFailed: "Ganjalf Desktop’ın bu sürümü macOS malzemesini kullanamıyor. Açmak için uygulamayı güncelleyin.",
     glassTheme: "Cam teması",
     materialStyle: "Stil",
     materialMenus: "Cam menüler",
@@ -86,18 +86,18 @@ export const tr = {
     lensShrink: "Küçült",
   },
   linkMenu: {
-    openInBrowser: "Unsloth tarayıcısında aç",
+    openInBrowser: "Ganjalf tarayıcısında aç",
     openExternal: "Harici tarayıcıda aç",
     copyLink: "Bağlantıyı kopyala",
     saveLinkAs: "Bağlantıyı farklı kaydet…",
-    alwaysInBrowser: "Bağlantıları her zaman Unsloth tarayıcısında aç",
+    alwaysInBrowser: "Bağlantıları her zaman Ganjalf tarayıcısında aç",
     linkCopied: "Bağlantı kopyalandı",
     copyFailed: "Kopyalanamadı.",
     saveFailed: "Dosya kaydedilemedi.",
     openFile: "Dosyayı aç",
     openDefaultApp: "Varsayılan uygulamada aç",
     openWith: "Birlikte aç",
-    unslothBrowser: "Unsloth tarayıcısı",
+    unslothBrowser: "Ganjalf tarayıcısı",
     newChat: "Yeni sohbet",
     browserTab: "Yeni tarayıcı sekmesi",
     saveAs: "Farklı kaydet…",
@@ -185,22 +185,22 @@ export const tr = {
       siteInvalid: "example.com veya *.example.com gibi bir site girin.",
     },
     agent: {
-      working: "Unsloth bu sekmede geziniyor",
-      waiting: "Unsloth tarayıcıda yanıtınızı bekliyor (sohbet: {chat})",
+      working: "Ganjalf bu sekmede geziniyor",
+      waiting: "Ganjalf tarayıcıda yanıtınızı bekliyor (sohbet: {chat})",
       otherChat: "başka bir sohbet",
       show: "Göster",
       stop: "Durdur",
       allow: "İzin ver",
       deny: "Reddet",
       ask: {
-        open: "Unsloth şu siteyi açsın mı: {host}?",
-        signIn: "Unsloth şu sitede oturum açsın mı: {host}?",
-        submit: "Unsloth bu formu şu sitede göndersin mi: {host}?",
-        click: "Unsloth şu sitede “{name}” öğesine tıklasın mı: {host}?",
-        history: "Unsloth tarama geçmişinizi okusun mu?",
-        script: "Unsloth bu betiği şu sitede çalıştırsın mı: {host}?",
+        open: "Ganjalf şu siteyi açsın mı: {host}?",
+        signIn: "Ganjalf şu sitede oturum açsın mı: {host}?",
+        submit: "Ganjalf bu formu şu sitede göndersin mi: {host}?",
+        click: "Ganjalf şu sitede “{name}” öğesine tıklasın mı: {host}?",
+        history: "Ganjalf tarama geçmişinizi okusun mu?",
+        script: "Ganjalf bu betiği şu sitede çalıştırsın mı: {host}?",
         pointer:
-          "Unsloth şu sitenin tuval gibi etiketsiz bölümlerine tıklasın mı: {host}?",
+          "Ganjalf şu sitenin tuval gibi etiketsiz bölümlerine tıklasın mı: {host}?",
       },
       step: {
         open: "Açılıyor: {detail}",
@@ -304,7 +304,7 @@ export const tr = {
     openLinksSettingDescription:
       "Sohbetteki bağlantıların açılacağı yer: varsayılan tarayıcınız veya konuşmanın yanındaki tarayıcıda bir sekme. Yerel adreslere giden bağlantılar her zaman varsayılan tarayıcınızda açılır.",
     linkDestinationDefault: "Varsayılan tarayıcı",
-    linkDestinationPanel: "Unsloth tarayıcısı",
+    linkDestinationPanel: "Ganjalf tarayıcısı",
     openFilesSetting: "Dosyaları tarayıcıda aç",
     openFilesSettingDescription:
       "Eklediğiniz PDF, Office dosyaları, HTML ve metin gibi belgeler önizleme penceresi yerine konuşmanın yanındaki bir tarayıcı sekmesinde açılır.",
@@ -361,7 +361,7 @@ export const tr = {
     importBookmarksDoneMany: "{count} yer imi içe aktarıldı.",
     importBookmarksNone: "Bu dosyada yeni yer imi yok.",
     importBookmarksPartial:
-      "{count} yer imi içe aktarıldı, ancak {leftOut} tanesi sığmadı: Unsloth en fazla {max} yer imi saklar.",
+      "{count} yer imi içe aktarıldı, ancak {leftOut} tanesi sığmadı: Ganjalf en fazla {max} yer imi saklar.",
     importBookmarksFailed:
       "Bu dosya okunamadı. Bir tarayıcıdan dışa aktarılmış yer imi HTML dosyası seçin.",
     downloadsTitle: "İndirilenler",
@@ -410,7 +410,7 @@ export const tr = {
     importHistoryDoneOne: "{count} ziyaret içe aktarıldı.",
     importHistoryDoneMany: "{count} ziyaret içe aktarıldı.",
     importHistoryNone: "Bu dosyada yeni ziyaret yok.",
-    importHistoryPartial: "{count} içe aktarıldı, ancak daha eski {leftOut} ziyaret dışarıda bırakıldı: Unsloth'un sakladığı süreyi veya ziyaret sayısını aşıyorlar.",
+    importHistoryPartial: "{count} içe aktarıldı, ancak daha eski {leftOut} ziyaret dışarıda bırakıldı: Ganjalf'un sakladığı süreyi veya ziyaret sayısını aşıyorlar.",
     importHistoryFailed: "Dosya okunamadı. Safari veya Google Takeout'tan dışa aktarılmış bir History.json dosyası seçin.",
     downloadSiteAllow: "Her zaman izin ver",
     downloadSiteAllowAll: "Programlara da izin ver",
@@ -459,7 +459,7 @@ export const tr = {
     annotationScreenshotsNever: "Hiçbir zaman ekleme",
     clearDataSetting: "Tarama verilerini temizle",
     clearDataSettingDescription:
-      "Tarama geçmişini, indirme geçmişini ve önbelleğe alınmış sayfaları temizler. Sayfalar, çerezleri ve site verilerini yalnızca Unsloth yeniden yüklenene kadar saklar.",
+      "Tarama geçmişini, indirme geçmişini ve önbelleğe alınmış sayfaları temizler. Sayfalar, çerezleri ve site verilerini yalnızca Ganjalf yeniden yüklenene kadar saklar.",
     manage: "Yönet",
     fullView: {
       enter: "Tam görünüme geç",
@@ -553,7 +553,7 @@ export const tr = {
       openFailed: "Açılamadı: {name}",
       wrap: "Satırları kaydır",
       reactNeedsNode:
-        "React önizlemeleri için Node.js 20.19 veya daha yeni bir sürüm gerekir. Yüklü değilse kurun, ardından Unsloth kurulumunu yeniden çalıştırın.",
+        "React önizlemeleri için Node.js 20.19 veya daha yeni bir sürüm gerekir. Yüklü değilse kurun, ardından Ganjalf kurulumunu yeniden çalıştırın.",
       reactFailed:
         "Bu önizleme hazırlanamadı. Yeniden denemek için tekrar çalıştırın.",
     },
@@ -661,7 +661,7 @@ export const tr = {
         "{host}, ziyaretçilerden insan olduklarını kanıtlamalarını istiyor; uygulama içi görünüm bunu burada yapamaz. Bunun yerine tarayıcınızda açın.",
       botCheckDescriptionWeb:
         "{host}, ziyaretçilerden insan olduklarını kanıtlamalarını istiyor; uygulama içi görünüm bunu burada yapamaz. Tarayıcınızda veya sayfayı açabilen {app} uygulamasında açın.",
-      desktopApp: "Unsloth Desktop",
+      desktopApp: "Ganjalf Desktop",
       resubmit:
         "Bu sayfa bir formdan geldi. Yeniden yüklemek formu tekrar gönderir ve yaptığı işlemi yineleyebilir.",
       upload:
@@ -684,7 +684,7 @@ export const tr = {
       blockedLocal:
         "Bu yerel adres burada açılamaz. Açmak için adres çubuğuna yazın.",
       studioAddress:
-        "Bu, Unsloth'un kendi adresi olduğundan tarayıcı panelinde açılamaz.",
+        "Bu, Ganjalf'un kendi adresi olduğundan tarayıcı panelinde açılamaz.",
       clearDataSettingDescription:
         "Tarama geçmişini, indirme geçmişini, önbelleğe alınmış sayfaları ve sayfaların sakladığı çerezlerle site verilerini temizler; bu da sitelerdeki oturumlarınızı kapatır.",
       clearDataDescription:
@@ -713,15 +713,15 @@ export const tr = {
       anyApp: "Bilgisayar kullanımı",
       anyAppDescription: "Modellerin ekranı görmesine ve <b>fareyi ve klavyeyi</b> kontrol etmesine izin verin. Sohbetler başlamadan, yeni bir uygulama kullanmadan ve riskli bir işlemden önce izin ister. Ekran görüntüleri sohbet ettiğiniz modele gönderilir.",
       browser: "Tarayıcı",
-      desktopOnlyDescription: "Bilgisayar kullanımı Unsloth masaüstü uygulamasında çalışır. Açmak için bu ayarları orada açın.",
-      browserDescription: "Modellerin Unsloth'un tarayıcı panelinde sayfaları açmasına, okumasına ve sizin yerinize tıklayıp yazmasına izin verin.",
+      desktopOnlyDescription: "Bilgisayar kullanımı Ganjalf masaüstü uygulamasında çalışır. Açmak için bu ayarları orada açın.",
+      browserDescription: "Modellerin Ganjalf'un tarayıcı panelinde sayfaları açmasına, okumasına ve sizin yerinize tıklayıp yazmasına izin verin.",
       screen: "Ekranı görme",
       screenDescription: "macOS bunu \"Screen & System Audio Recording\" altında ister.",
       input: "Fareyi ve klavyeyi kullanma",
       inputDescription: "macOS bunu \"Erişilebilirlik\" altında ister.",
       allowed: "İzin verildi",
       allow: "İzin ver",
-      restartNote: "Sistem Ayarları'nda ikisine de izin verdikten sonra Unsloth'u yeniden başlatın.",
+      restartNote: "Sistem Ayarları'nda ikisine de izin verdikten sonra Ganjalf'u yeniden başlatın.",
       coordinates: "Model nasıl işaret eder",
       coordinatesDescription: "Otomatik, model ailesine göre seçer. Tıklamalar yanlış yere denk geliyorsa değiştirin.",
       coordinatesAuto: "Otomatik",
@@ -785,7 +785,7 @@ export const tr = {
       "Motorun rastgele tohumunu ayarlar. Eşzamanlı sohbetler örneklenen yanıtları yine de değiştirebilir.",
     default: "Varsayılan",
     installRequired: "kurulum gerekli",
-    ownerRequired: "Bu motoru kurması için Unsloth sahibine başvurun.",
+    ownerRequired: "Bu motoru kurması için Ganjalf sahibine başvurun.",
     cancelInstall: "Kurulumu iptal et",
     installed: "Kurulu: {version}",
     repair: "Onar",
@@ -800,8 +800,8 @@ export const tr = {
     confirmSized:
       "{engine} {version} kurulsun mu? İndirme boyutu yaklaşık {size}.",
     wslSetup:
-      "Windows'ta {engine}, Unsloth'un kurduğu özel bir WSL2 ortamında çalışır. Bir kez yönetici izni isteği ve muhtemelen yeniden başlatma bekleyin.",
-    wslReady: "Windows'ta {engine}, Unsloth'un özel WSL2 ortamında çalışır.",
+      "Windows'ta {engine}, Ganjalf'un kurduğu özel bir WSL2 ortamında çalışır. Bir kez yönetici izni isteği ve muhtemelen yeniden başlatma bekleyin.",
+    wslReady: "Windows'ta {engine}, Ganjalf'un özel WSL2 ortamında çalışır.",
     wslRestart:
       "WSL2'yi açmayı tamamlamak için Windows'u yeniden başlatın, ardından yeniden Kur'a tıklayın.",
     background: "Arka planda kurulur.",
@@ -825,12 +825,12 @@ export const tr = {
     copied: "Komut kopyalandı",
     copyFailed: "Komut kopyalanamadı",
     copiedRunIt:
-      "Komut kopyalandı. Unsloth'u çalıştıran bilgisayarda bir terminalde çalıştırın, ardından Yüksek'e geçin.",
-    ownerOnly: "Yalnızca sahip, Unsloth'u çalıştıran bilgisayardan kurabilir.",
+      "Komut kopyalandı. Ganjalf'u çalıştıran bilgisayarda bir terminalde çalıştırın, ardından Yüksek'e geçin.",
+    ownerOnly: "Yalnızca sahip, Ganjalf'u çalıştıran bilgisayardan kurabilir.",
     windowsNote:
       "Her yeniden başlatmadan sonra bir yönetici adımı gerekir. MXC bir önizlemedir, güvenlik sınırı değildir.",
     running:
-      "Kuruluyor. Unsloth'u çalıştıran bilgisayardaki parola veya yönetici izni isteğini onaylayın…",
+      "Kuruluyor. Ganjalf'u çalıştıran bilgisayardaki parola veya yönetici izni isteğini onaylayın…",
     succeeded:
       "İşletim sistemi korumalı alanı hazır. Korumalı alan Yüksek açık.",
     stillUnavailable:
@@ -1073,6 +1073,23 @@ export const tr = {
     shutdown: "Kapat",
   },
   shell: {
+    toolState: {
+      running: "Çalışıyor",
+      waiting: "Sizi bekliyor",
+      done: "Tamamlandı",
+      failed: "Hata",
+      cancelled: "İptal edildi",
+    },
+    statusBox: {
+      label: "Sistem durumu",
+      offline: "Sunucuya ulaşılamıyor",
+      connecting: "Bağlanıyor…",
+      loading: "Model yükleniyor",
+      generating: "Yanıt yazıyor",
+      ready: "Hazır",
+      noModel: "Yüklü sohbet modeli yok",
+      open: "Kaynakları aç",
+    },
     helpMenu: {
       documentation: "Belgeler",
       keyboardShortcuts: "Klavye Kısayolları",
@@ -1080,7 +1097,7 @@ export const tr = {
       troubleshooting: "Sorun Giderme",
       systemStatus: "Sistem Durumu",
       sendFeedback: "Geri Bildirim Gönder",
-      about: "Unsloth Hakkında",
+      about: "Ganjalf Hakkında",
     },
     find: {
       label: "Sayfada bul",
@@ -1100,7 +1117,7 @@ export const tr = {
     },
     beta: "BETA",
     brand: "unsloth",
-    product: "Unsloth",
+    product: "Ganjalf",
     accountMenu: "Hesap menüsü: {name}",
     updateAvailable: "Güncelleme var",
     resize: {
@@ -1109,7 +1126,7 @@ export const tr = {
       drag: "Yeniden boyutlandırmak için sürükleyin",
     },
     aria: {
-      home: "Unsloth ana sayfası",
+      home: "Ganjalf ana sayfası",
       closeSidebar: "Kenar çubuğunu kapat",
       openSidebar: "Kenar çubuğunu aç",
       resizeSidebar: "Kenar çubuğunu yeniden boyutlandır veya daralt",
@@ -1317,7 +1334,7 @@ export const tr = {
       signInNameSave: "Adı kaydet",
       title: "Hesaplar",
       description:
-        "Özel Unsloth hesapları oluşturun. Yeni kullanıcılar tek kullanımlık bir kurulum koduyla oturum açar ve bir parola seçer.",
+        "Özel Ganjalf hesapları oluşturun. Yeni kullanıcılar tek kullanımlık bir kurulum koduyla oturum açar ve bir parola seçer.",
       username: "Kullanıcı adı",
       create: "Hesap oluştur",
       createDescription:
@@ -1373,7 +1390,7 @@ export const tr = {
     title: "Ayarlar",
     dialog: {
       title: "Ayarlar",
-      description: "Unsloth tercihlerinizi yönetin.",
+      description: "Ganjalf tercihlerinizi yönetin.",
       closeAriaLabel: "Ayarları kapat",
       searchPlaceholder: "Ayarlarda ara…",
       searchNoResults: "Ayar bulunamadı.",
@@ -1422,7 +1439,7 @@ export const tr = {
       showGeneratedMediaDescription:
         "Görseller, Video ve Ses sayfalarından gelen görseller, videolar ve sesler.",
       showFineTunesDescription:
-        "Unsloth'ta eğittiğiniz veya dışa aktardığınız modeller.",
+        "Ganjalf'ta eğittiğiniz veya dışa aktardığınız modeller.",
       deletingSection: "Silme",
       confirmDelete: "Silmeden önce onayla",
       confirmDeleteDescription:
@@ -1449,14 +1466,14 @@ export const tr = {
       storageError: "Kitaplık depolama alanı okunamadı.",
       locationsSection: "Diskteki dosyalar",
       locationsDescription:
-        "Unsloth'un her dosya türünü nerede sakladığı. Kitaplık klasörleri diskteki klasörler değil, Unsloth içindeki etiketlerdir. İnce ayarlı modeller ve dışa aktarmalar, eğitim ve sohbetler bunlara yol üzerinden başvurduğu için oldukları yerde kalır.",
+        "Ganjalf'un her dosya türünü nerede sakladığı. Kitaplık klasörleri diskteki klasörler değil, Ganjalf içindeki etiketlerdir. İnce ayarlı modeller ve dışa aktarmalar, eğitim ve sohbetler bunlara yol üzerinden başvurduğu için oldukları yerde kalır.",
       locationUploads: "Kitaplık yüklemeleri",
       locationExports: "Dışa aktarmalar",
       revealFailed: "Dosya yöneticisi açılamadı",
       locationReset: "Sıfırla",
       locationMoveTitle: "Yeni bir klasöre taşı: {name}",
       locationMoveDescription:
-        "Herhangi bir klasör seçin. Klasörde zaten dosyalar varsa Unsloth içinde kendi klasörünü oluşturur. Burada bulunan her şey de taşınır.",
+        "Herhangi bir klasör seçin. Klasörde zaten dosyalar varsa Ganjalf içinde kendi klasörünü oluşturur. Burada bulunan her şey de taşınır.",
       locationMoveAction: "Buraya taşı",
       locationMoving: "Taşınıyor: {name}…",
       locationMoved: "Taşındı: {name}",
@@ -1570,7 +1587,7 @@ export const tr = {
         },
         logOut: {
           label: "Oturumu kapat",
-          description: "Unsloth oturumunuzu kapatın",
+          description: "Ganjalf oturumunuzu kapatın",
         },
         approveToolRequest: {
           label: "İsteği onayla",
@@ -1784,14 +1801,14 @@ export const tr = {
       osIsolation: "İşletim sistemi korumalı alanı ({backend})",
       softwareSafeguards: "Yazılım güvenlik önlemleri",
       noReason:
-        "Burada henüz hiçbir işletim sistemi korumalı alanı çalışmıyor, bu yüzden Unsloth bunun yerine her çağrıyı denetler.",
+        "Burada henüz hiçbir işletim sistemi korumalı alanı çalışmıyor, bu yüzden Ganjalf bunun yerine her çağrıyı denetler.",
       runsInCmd:
         "Git Bash Windows korumalı alanında başlatılamadığı için cmd.exe içinde çalışır.",
       loadError: "Korumalı alan durumu yüklenemedi",
       saveError: "Korumalı alan ayarı kaydedilemedi",
       prepareError: "Bu bilgisayar hazırlanamadı",
       unsupported:
-        "Bu Unsloth sunucusu henüz korumalı alan durumunu bildirmiyor. Buradan yönetmek için Unsloth'u güncelleyin.",
+        "Bu Ganjalf sunucusu henüz korumalı alan durumunu bildirmiyor. Buradan yönetmek için Ganjalf'u güncelleyin.",
       windowsSection: "Windows korumalı alanı (önizleme)",
       windowsDescription:
         "Microsoft'un MXC korumalı alanı. Windows'a yerleşik kapsayıcıyı veya kapsayıcı içermeyen Windows sürümlerinde bir yedek çözümü kullanır.",
@@ -1805,11 +1822,11 @@ export const tr = {
       optInNotNeeded:
         "Yerleşik kapsayıcı çalıştığı için bu bilgisayarda gerekli değil.",
       disclosure:
-        "Yedek çözüm, her yeniden başlatmadan sonra tekrarlanması gereken tek seferlik bir yönetici adımı (Bu bilgisayarı hazırla) gerektirir. Bir araç çalışırken Unsloth ona gereken klasörlere geçici erişim verir. MXC hâlâ bir önizlemedir, bir güvenlik sınırı değildir.",
+        "Yedek çözüm, her yeniden başlatmadan sonra tekrarlanması gereken tek seferlik bir yönetici adımı (Bu bilgisayarı hazırla) gerektirir. Bir araç çalışırken Ganjalf ona gereken klasörlere geçici erişim verir. MXC hâlâ bir önizlemedir, bir güvenlik sınırı değildir.",
       lockedDacl: "UNSLOTH_MXC_ALLOW_DACL_FALLBACK tarafından ayarlandı",
       grantsLabel: "Daha hızlı araç başlatma",
       grantsDescription:
-        "Unsloth'un kendi çalışma zamanı klasörlerine salt okunur erişimi çağrılar arasında korur. Kapalıyken her çağrı birkaç saniye daha yavaş başlar.",
+        "Ganjalf'un kendi çalışma zamanı klasörlerine salt okunur erişimi çağrılar arasında korur. Kapalıyken her çağrı birkaç saniye daha yavaş başlar.",
       lockedGrants: "UNSLOTH_MXC_PERSISTENT_READ_GRANTS tarafından ayarlandı",
       memoryLabel: "Bellek sınırı",
       memoryDescription:
@@ -1829,7 +1846,7 @@ export const tr = {
       prepDeclined: "Yönetici izni isteği reddedildi.",
       prepFailed: "Hazırlama başarısız oldu.",
       setupLabel: "İşletim sistemi korumalı alanı",
-      setupCommandHint: "Bunu Unsloth'u çalıştıran bilgisayarda çalıştırın:",
+      setupCommandHint: "Bunu Ganjalf'u çalıştıran bilgisayarda çalıştırın:",
       macosBuiltIn:
         "macOS'ta yerleşik bir korumalı alan bulunduğundan yüklenecek bir şey yok.",
       setupKeywords:
@@ -1865,7 +1882,7 @@ export const tr = {
         "Tam erişim korumalı alanı kapatır. Başka bir düzey seçtiğinizde bu ayar yeniden geçerli olur.",
       learnMore: "Daha fazla bilgi",
       managedNote:
-        "İşletim sistemi korumalı alanını bu Unsloth sunucusunun sahibi ayarlar.",
+        "İşletim sistemi korumalı alanını bu Ganjalf sunucusunun sahibi ayarlar.",
       trustedFoldersTitle: "Güvenilen klasörler",
       trustedFoldersLabel: "Sormadan çalıştır",
       trustedFoldersDescription: "Python ve Terminal bu klasörlerdeki dosyaları onay istemeden okuyabilir ve çalıştırabilir, yalnızca kendi sohbetlerinizde. Bu klasörlere yazmak yine onay ister. Her satıra bir klasör.",
@@ -1874,7 +1891,7 @@ export const tr = {
       trustedFoldersSaveError: "Güvenilen klasörler kaydedilemedi.",
     },
     debugging: {
-      description: "Unsloth günlüklerini uygulamadan çıkmadan okuyun.",
+      description: "Ganjalf günlüklerini uygulamadan çıkmadan okuyun.",
       logSection: "Günlük dosyası",
       source: "Günlük dosyası",
       sourceHint:
@@ -1924,9 +1941,9 @@ export const tr = {
       openLogsFolderFailed: "Günlükler klasörü açılamadı.",
       exportFailed: "Günlükler indirilemedi.",
       exportTooOld:
-        "Çalışan Unsloth arka ucu günlükleri dışa aktarmak için çok eski. Bu arka ucu güncelleyip yeniden başlatın.",
+        "Çalışan Ganjalf arka ucu günlükleri dışa aktarmak için çok eski. Bu arka ucu güncelleyip yeniden başlatın.",
       exportForbidden:
-        "Tüm günlükleri indirmek için oturum açılmış bir Unsloth oturumu gerekir. API anahtarı yeterli değildir.",
+        "Tüm günlükleri indirmek için oturum açılmış bir Ganjalf oturumu gerekir. API anahtarı yeterli değildir.",
       keywords:
         "hata ayıklama günlük günlükler hata hatalar çökme sorun giderme tanılama başarısız debug log logs error crash traceback stack trace",
     },
@@ -1936,15 +1953,15 @@ export const tr = {
       dictation: {
         audioUploadTitle: "Kayıtla dikte et",
         audioUploadDescription:
-          "Tarayıcınız, doğrudan Unsloth içinde kayıt yapmak için güvenli bir bağlantı (HTTPS) gerektiriyor. Bu HTTP bağlantısında bunun yerine telefonunuzun ses kaydedicisini kullanın veya kayıtlı bir ses kaydı seçin. Unsloth sunucunuz sesi metne dönüştürür ve metni mesajınıza ekler.",
+          "Tarayıcınız, doğrudan Ganjalf içinde kayıt yapmak için güvenli bir bağlantı (HTTPS) gerektiriyor. Bu HTTP bağlantısında bunun yerine telefonunuzun ses kaydedicisini kullanın veya kayıtlı bir ses kaydı seçin. Ganjalf sunucunuz sesi metne dönüştürür ve metni mesajınıza ekler.",
         audioUploadChooseFile: "Kayıt seç",
         audioUploadRecord: "Ses kaydet",
         audioUploadIphoneHint:
           "iPhone'da Sesli Notlar'dan veya başka bir kayıt uygulamasından bir kayıt kaydedin, ardından burada seçin.",
         audioUploadServerModelNote:
-          "Normal dikte farklı bir motor kullansa bile bu kayıt, Unsloth sunucusunda yukarıda gösterilen yerel modeli kullanır.",
+          "Normal dikte farklı bir motor kullansa bile bu kayıt, Ganjalf sunucusunda yukarıda gösterilen yerel modeli kullanır.",
         audioUploadAutomatic: "Otomatik",
-        audioUploadModelReady: "Bu Unsloth sunucusunda hazır",
+        audioUploadModelReady: "Bu Ganjalf sunucusunda hazır",
         audioUploadRetryTitle: "Metne dönüştürülemedi: {file}",
         audioUploadRetry: "Metne dönüştürmeyi yeniden dene",
         audioUploadChooseModel:
@@ -2047,7 +2064,7 @@ export const tr = {
           "Aygıt adlarını göstermek için mikrofon erişimine izin verin",
         allowMicrophone: "Mikrofona izin ver",
         micAccessBlocked:
-          "Mikrofon erişimi engellendi. Bu Unsloth sayfası için mikrofon erişimine izin verin ve yeniden deneyin.",
+          "Mikrofon erişimi engellendi. Bu Ganjalf sayfası için mikrofon erişimine izin verin ve yeniden deneyin.",
         micAccessBlockedDesktop:
           "Mikrofon erişimi engellendi. Yeniden deneyip İzin Ver'i seçin veya sistem gizlilik ayarlarınızda mikrofonu etkinleştirin.",
         micAccessUnsupported:
@@ -2123,7 +2140,7 @@ export const tr = {
         engineStudioDescription:
           "Ses › Metinden Konuşmaya bölümünde yüklenen bir modelle konuşur",
         engineSystem: "Sistem sesleri",
-        engineStudio: "Unsloth modeli",
+        engineStudio: "Ganjalf modeli",
         engineCustom: "Özel uç nokta",
         engineCustomDescription:
           "Bağlantılarınızdaki OpenAI uyumlu bir TTS sunucusu (ör. Kokoro)",
@@ -2164,7 +2181,7 @@ export const tr = {
     },
     general: {
       title: "Genel",
-      description: "Unsloth için genel tercihler.",
+      description: "Ganjalf için genel tercihler.",
       account: "Hesap",
       huggingFaceToken: "Hugging Face token'ı",
       huggingFaceTokenDescription:
@@ -2175,7 +2192,7 @@ export const tr = {
       checkingToken: "Token denetleniyor...",
       tokenValidated: "Token doğrulandı",
       password: "Parola",
-      passwordDescription: "Bu Unsloth hesabının parolasını değiştirin.",
+      passwordDescription: "Bu Ganjalf hesabının parolasını değiştirin.",
       passwordDialog: {
         trigger: "Parolayı değiştir",
         title: "Parolayı değiştir",
@@ -2184,7 +2201,7 @@ export const tr = {
         setTrigger: "Uzak parolayı ayarla",
         setTitle: "Uzak parolayı ayarla",
         setDescription:
-          "Uzak tarayıcıların unsloth olarak oturum açarken kullanacağı parolayı seçin (en az {minLength} karakter). Unsloth Desktop App otomatik olarak oturum açmaya devam eder.",
+          "Uzak tarayıcıların unsloth olarak oturum açarken kullanacağı parolayı seçin (en az {minLength} karakter). Ganjalf Desktop App otomatik olarak oturum açmaya devam eder.",
         setSubmit: "Parolayı ayarla",
         setting: "Ayarlanıyor...",
         setDone: "Parola ayarlandı.",
@@ -2207,7 +2224,7 @@ export const tr = {
       mlWarmup: {
         sectionTitle: "Başlangıç performansı",
         description: "Seçilen özellikleri ilk kullanımın daha hızlı olması için hazırlayın. Tüm seçenekler varsayılan olarak kapalıdır. Seçenekler ortak bağımlılıkları yükleyebilir ve boşta daha fazla RAM kullanabilir.",
-        restartRequired: "Değişiklikler Unsloth yeniden başlatıldıktan sonra uygulanır.",
+        restartRequired: "Değişiklikler Ganjalf yeniden başlatıldıktan sonra uygulanır.",
         hardwareLabel: "Donanım algılama",
         hardwareDescription: "GPU'ları algılayın ve PyTorch'u hazırlayın.",
         textLabel: "Metin modelleri",
@@ -2286,7 +2303,7 @@ export const tr = {
           "kv cache context swap resume image video önbellek bağlam devam görüntü",
         apiOnly: "Yalnızca API tarafından yüklenen modelleri bellekten kaldır",
         apiOnlyDescription:
-          "Boştayken bellekten kaldırma, Unsloth'tan yüklediğiniz modeli bellekte bırakır ve yalnızca bir API isteğinin yüklediklerini boşaltır.",
+          "Boştayken bellekten kaldırma, Ganjalf'tan yüklediğiniz modeli bellekte bırakır ve yalnızca bir API isteğinin yüklediklerini boşaltır.",
       },
       modelAliases: {
         sectionTitle: "Model takma adları (OpenAI API)",
@@ -2381,16 +2398,16 @@ export const tr = {
       },
       startup: {
         sectionTitle: "Başlangıç",
-        launchAtLogin: "Oturum açıldığında Unsloth'u çalıştır",
+        launchAtLogin: "Oturum açıldığında Ganjalf'u çalıştır",
         launchAtLoginDescription:
-          "Oturum açtığınızda Unsloth'u arka planda başlatın. Siz açana kadar menü çubuğunda veya sistem tepsisinde kalır.",
+          "Oturum açtığınızda Ganjalf'u arka planda başlatın. Siz açana kadar menü çubuğunda veya sistem tepsisinde kalır.",
         closeToTray: "Kapatınca sistem tepsisine küçült",
         closeToTrayDescription:
-          "Ana pencereyi kapattığınızda Unsloth'un ve sunucusunun arka planda çalışmaya devam etmesini sağlayın.",
+          "Ana pencereyi kapattığınızda Ganjalf'un ve sunucusunun arka planda çalışmaya devam etmesini sağlayın.",
         closeToTraySaveError: "Sistem tepsisine küçültme ayarı güncellenemedi.",
         menuBarIcon: "Menü çubuğunda göster",
         menuBarIconDescription:
-          "Unsloth simgesini macOS menü çubuğunda gösterin. Gizlendiğinde Unsloth, oturum açılışında başladığında da dahil olmak üzere bunun yerine Dock'ta kalır.",
+          "Ganjalf simgesini macOS menü çubuğunda gösterin. Gizlendiğinde Ganjalf, oturum açılışında başladığında da dahil olmak üzere bunun yerine Dock'ta kalır.",
         menuBarIconSaveError: "Menü çubuğu simgesi ayarı güncellenemedi.",
         loadError: "Oturum açıldığında başlatma ayarı yüklenemedi.",
         saveError: "Oturum açıldığında başlatma ayarı güncellenemedi.",
@@ -2399,7 +2416,7 @@ export const tr = {
         sectionTitle: "Güç",
         keepAwake: "Bilgisayarı uyanık tut",
         keepAwakeDescription:
-          "Unsloth çalışırken bu bilgisayarın kendiliğinden uyku moduna geçmesini engeller. Ekran yine de kapanabilir.",
+          "Ganjalf çalışırken bu bilgisayarın kendiliğinden uyku moduna geçmesini engeller. Ekran yine de kapanabilir.",
         keepAwakeKeywords: "uyku askıya alma bekleme hazırda bekletme güç sleep caffeinate",
         loadError: "Bilgisayarı uyanık tut ayarı yüklenemedi.",
         saveError: "Bilgisayarı uyanık tut ayarı güncellenemedi.",
@@ -2409,10 +2426,10 @@ export const tr = {
         sourceDescription:
           "Model merkezinin arama ve indirme yaptığı yer. Ağınızda Hugging Face engelliyse veya yavaşsa ModelScope'u seçin.",
         sourceFallback:
-          "ModelScope başlatılamadığı için Hugging Face kullanılıyor. Unsloth günlüklerini kontrol edin.",
+          "ModelScope başlatılamadığı için Hugging Face kullanılıyor. Ganjalf günlüklerini kontrol edin.",
         autoSourceTitle: "Model kaynağı ModelScope olarak değiştirildi",
         autoSourceDescription:
-          "Hugging Face bölgenizde sık sık yavaş veya engelli olduğundan Unsloth artık modelleri ModelScope'tan indiriyor.",
+          "Hugging Face bölgenizde sık sık yavaş veya engelli olduğundan Ganjalf artık modelleri ModelScope'tan indiriyor.",
         autoSourceAction: "Model kaynağı ayarlarını aç",
         sectionTitle: "Model merkezi",
         endpoint: "Hugging Face uç noktası",
@@ -2538,19 +2555,19 @@ export const tr = {
         menuSubtitle: "Dosya aramasını destekler",
         device: "Gömme aygıtı",
         deviceDescription:
-          "Gömme modelinin çalıştığı yer (tüm modeller için). GPU büyük belge kümelerini daha hızlı dizinler ancak Unsloth yeniden başlatılana kadar bir miktar VRAM'i kullanımda tutar.",
+          "Gömme modelinin çalıştığı yer (tüm modeller için). GPU büyük belge kümelerini daha hızlı dizinler ancak Ganjalf yeniden başlatılana kadar bir miktar VRAM'i kullanımda tutar.",
         deviceAuto: "Otomatik",
         deviceCpu: "CPU",
         deviceGpu: "GPU",
         deviceLocked: "Şunun tarafından ayarlandı: {name}",
         deviceSaveError: "Gömme aygıtı değiştirilemedi",
         offlineDocs: {
-          folderLabel: "Çevrimdışı Unsloth belgeleri",
-          folderDescription: "Unsloth belgelerinin tamamını bir klasöre kaydedin, internet olmadan da kullanın.",
-          folderHint: "Unsloth, unsloth.ai/docs/llms-full.txt dosyasını bu klasöre \"Unsloth Docs LLMs Full Text [Documentation] (date).md\" adıyla indirir ve önceki kopyanın yerine koyar. Belgelerde çevrimdışıyken sohbette arama yapmak için klasörü bir bilgi tabanına bağlayın. Klasör güncellemelerde korunur.",
+          folderLabel: "Çevrimdışı Ganjalf belgeleri",
+          folderDescription: "Ganjalf belgelerinin tamamını bir klasöre kaydedin, internet olmadan da kullanın.",
+          folderHint: "Ganjalf, unsloth.ai/docs/llms-full.txt dosyasını bu klasöre \"Ganjalf Docs LLMs Full Text [Documentation] (date).md\" adıyla indirir ve önceki kopyanın yerine koyar. Belgelerde çevrimdışıyken sohbette arama yapmak için klasörü bir bilgi tabanına bağlayın. Klasör güncellemelerde korunur.",
           choose: "Seç",
           autoUpdateLabel: "Belgeleri her sürümde güncelle",
-          autoUpdateDescription: "Yeni bir Unsloth sürümü ilk kez başladığında yeni bir kopya indirir.",
+          autoUpdateDescription: "Yeni bir Ganjalf sürümü ilk kez başladığında yeni bir kopya indirir.",
           downloadNow: "Şimdi indir",
           downloading: "Belgeler indiriliyor…",
           notDownloaded: "Henüz indirilmedi",
@@ -2607,19 +2624,19 @@ export const tr = {
         action: "Tercihleri sıfırla",
         confirmTitle: "Tüm yerel tercihler sıfırlansın mı?",
         confirmDescription:
-          "Yalnızca yerel tercihleri temizler ve Unsloth'u yeniden yükler. Sohbetler, API erişimi ve veritabanında tutulan ayarlar korunur.",
+          "Yalnızca yerel tercihleri temizler ve Ganjalf'u yeniden yükler. Sohbetler, API erişimi ve veritabanında tutulan ayarlar korunur.",
         confirmAction: "Sıfırla ve yeniden yükle",
       },
     },
     profile: {
       title: "Profil",
-      description: "Profilinizin Unsloth'ta nasıl göründüğü.",
+      description: "Profilinizin Ganjalf'ta nasıl göründüğü.",
       changePicture: "Profil resmini değiştir",
       uploadPhoto: "Fotoğraf yükle",
       removePhoto: "Kaldır",
       pictureOptions: "Profil resmi seçenekleri",
       displayName: "Görünen ad",
-      nickname: "Unsloth size nasıl hitap etsin?",
+      nickname: "Ganjalf size nasıl hitap etsin?",
       nicknamePlaceholder: "Takma ad",
       nicknameSaved: "Tercih edilen ad kaydedildi",
       avatarShape: "Avatar şekli",
@@ -2634,7 +2651,6 @@ export const tr = {
       greetingTextDescription: "Yerleşik karşılamaları kullanmak için boş bırakın.",
       greetingFileError: "10 MB'den küçük bir PNG, JPEG, WebP veya GIF seçin.",
       greetingImageError: "Bu görsel kullanılamadı. Daha küçük bir görsel deneyin.",
-      chooseSloth: "Veya bir tembel hayvan seçin",
       noPicture: "Profil resmi yok",
       noneLabel: "Yok",
       nameSaved: "Profil adı kaydedildi",
@@ -2650,12 +2666,12 @@ export const tr = {
       stats: {
         title: "İstatistikleriniz",
         subtitle:
-          "Aşağıdaki her şey kendi geçmişinizden hesaplanır. Hiçbir şey toplanmaz veya Unsloth'a gönderilmez.",
+          "Aşağıdaki her şey kendi geçmişinizden hesaplanır. Hiçbir şey toplanmaz veya Ganjalf'a gönderilmez.",
         retry: "Yeniden dene",
         exportCsv: "CSV olarak dışa aktar",
         exportError: "Token kullanımınız dışa aktarılamadı",
         privacyNote:
-          "İstatistikler, Unsloth kurulumunuzda tutulan yerel sohbet, API kullanımı ve eğitim geçmişinden hesaplanır. API istemleri, yanıtları ve anahtarları istatistikler için asla saklanmaz. Hiçbir şey Unsloth'a veya herhangi bir üçüncü tarafa gönderilmez.",
+          "İstatistikler, Ganjalf kurulumunuzda tutulan yerel sohbet, API kullanımı ve eğitim geçmişinden hesaplanır. API istemleri, yanıtları ve anahtarları istatistikler için asla saklanmaz. Hiçbir şey Ganjalf'a veya herhangi bir üçüncü tarafa gönderilmez.",
         emptyChats:
           "Henüz sohbet veya API kullanımı yok. Bir sohbet başlatın veya kimliği doğrulanmış bir yerel API isteği yapın; istatistikleriniz burada görünecek.",
         lifetimeTokens: "Toplam token",
@@ -2687,7 +2703,7 @@ export const tr = {
         tokensIn: "Gönderilen token",
         tokensOut: "Üretilen token",
         totalTokens: "Toplam token",
-        studioChatTokens: "Unsloth Sohbet token'ları",
+        studioChatTokens: "Ganjalf Sohbet token'ları",
         apiTokens: "API token'ları",
         cachedTokens: "Önbelleğe alınmış token",
         cachedValue: "{tokens} (girdinin %{percent} kadarı)",
@@ -2718,7 +2734,7 @@ export const tr = {
     },
     appearance: {
       title: "Görünüm",
-      description: "Unsloth'un bu cihazda nasıl görüneceği.",
+      description: "Ganjalf'un bu cihazda nasıl görüneceği.",
       themeFile: {
         title: "Tema dosyası",
         importLabel: "Tema içe aktar",
@@ -2746,7 +2762,7 @@ export const tr = {
         undone: "Önceki görünüm geri yüklendi",
         undoneWithoutBackground: "Önceki görünüm geri yüklendi ancak arka plan resmi geri getirilemedi.",
         fileTooLarge: "Bu dosya bir tema olamayacak kadar büyük.",
-        fileInvalid: "Bu dosya geçerli bir Unsloth teması değil.",
+        fileInvalid: "Bu dosya geçerli bir Ganjalf teması değil.",
         change: {
           palette: "Renk teması",
           colors: "Renkler ve kontrast",
@@ -2759,7 +2775,7 @@ export const tr = {
           background: "Arka plan görseli",
         },
         warning: {
-          newerVersion: "Daha yeni bir Unsloth sürümüyle oluşturulmuş. Bu sürümün tanımadığı ayarlar atlandı.",
+          newerVersion: "Daha yeni bir Ganjalf sürümüyle oluşturulmuş. Bu sürümün tanımadığı ayarlar atlandı.",
           unknownPalette: "Bilinmeyen renk teması “{palette}”, bunun yerine Standart kullanılıyor.",
           unknown: "Bilinmeyen ayar atlandı: {path}",
           invalid: "Geçersiz bir değer değiştirildi: {path}",
@@ -2771,26 +2787,26 @@ export const tr = {
         sectionTitle: "İşleme",
         label: "GPU ile işleme",
         description:
-          "Unsloth'u ekran kartınızla çizin. Otomatik, yalnızca sorunsuz çalıştığı bilinen sistemlerde kullanır. Değişiklikler Unsloth yeniden başlatıldıktan sonra uygulanır.",
+          "Ganjalf'u ekran kartınızla çizin. Otomatik, yalnızca sorunsuz çalıştığı bilinen sistemlerde kullanır. Değişiklikler Ganjalf yeniden başlatıldıktan sonra uygulanır.",
         auto: "Otomatik",
         on: "Açık",
         off: "Kapalı",
         oldWebkitWarning:
-          "Wayland üzerinde WebKitGTK {version}: Kesirli ölçekleme kullanılan NVIDIA sistemlerinde GPU ile işleme başlatma sırasında çökebilir (WebKit hatası 280210). Böyle olursa Unsloth kendiliğinden CPU ile işlemeye geri döner. WebKitGTK 2.50.4 üzerinde ölçülebilir bir hızlanma sağlamadı (her iki durumda da 8 fps), bu nedenle burada Açık önerilmez.",
+          "Wayland üzerinde WebKitGTK {version}: Kesirli ölçekleme kullanılan NVIDIA sistemlerinde GPU ile işleme başlatma sırasında çökebilir (WebKit hatası 280210). Böyle olursa Ganjalf kendiliğinden CPU ile işlemeye geri döner. WebKitGTK 2.50.4 üzerinde ölçülebilir bir hızlanma sağlamadı (her iki durumda da 8 fps), bu nedenle burada Açık önerilmez.",
         oldDriverWarning:
-          "X11 üzerinde NVIDIA sürücüsü {version}: Sürücü 590 veya daha yeni olana kadar Unsloth GPU ile işlemeyi kapalı tutar. Eski sürücüler her karede bir dosya tanımlayıcısı sızdırır ve pencere birkaç dakika içinde çizim yapmayı durdurur.",
+          "X11 üzerinde NVIDIA sürücüsü {version}: Sürücü 590 veya daha yeni olana kadar Ganjalf GPU ile işlemeyi kapalı tutar. Eski sürücüler her karede bir dosya tanımlayıcısı sızdırır ve pencere birkaç dakika içinde çizim yapmayı durdurur.",
         fallbackNote:
-          "GPU ile işleme bu sistemde başlatma sırasında çöktüğü için Unsloth CPU ile işleme kullanıyor.",
+          "GPU ile işleme bu sistemde başlatma sırasında çöktüğü için Ganjalf CPU ile işleme kullanıyor.",
         tryAgain: "GPU'yu yeniden dene",
         envOverride:
           "{name} ortam değişkeniyle ayarlandı. Bu değişken kaldırılana kadar bu ayarın etkisi yoktur.",
         macNote:
           "macOS her zaman GPU ile işler. WebKit'te bunu kapatmak için desteklenen bir seçenek yoktur.",
-        restartPending: "Uygulamak için Unsloth'u yeniden başlatın.",
+        restartPending: "Uygulamak için Ganjalf'u yeniden başlatın.",
         restartNow: "Şimdi yeniden başlat",
         loadError: "GPU ile işleme ayarı yüklenemedi.",
         saveError: "GPU ile işleme ayarı kaydedilemedi.",
-        restartError: "Unsloth yeniden başlatılamadı.",
+        restartError: "Ganjalf yeniden başlatılamadı.",
       },
       theme: {
         title: "Görsel stil",
@@ -2802,7 +2818,7 @@ export const tr = {
       },
       palette: {
         label: "Tema",
-        description: "Unsloth genelinde açık ve koyu modda kullanılan renkler.",
+        description: "Ganjalf genelinde açık ve koyu modda kullanılan renkler.",
         standard: "Standart",
         moreThemes: "Diğer temalar",
       },
@@ -2896,7 +2912,7 @@ export const tr = {
         uiFontSize: {
           label: "Arayüz yazı tipi boyutu",
           description:
-            "Unsloth arayüzü için kullanılan temel boyutu ayarlayın.",
+            "Ganjalf arayüzü için kullanılan temel boyutu ayarlayın.",
         },
         codeFontSize: {
           label: "Kod yazı tipi boyutu",
@@ -2929,7 +2945,7 @@ export const tr = {
       language: {
         title: "Dil",
         label: "Görüntüleme dili",
-        description: "Unsloth tarafından kullanılan dil.",
+        description: "Ganjalf tarafından kullanılan dil.",
         autoDetect: "Otomatik algıla",
         search: "Dillerde ara",
         noResults: "Eşleşen dil yok",
@@ -2962,12 +2978,12 @@ export const tr = {
     resources: {
       title: "Sistem ve Motor",
       description:
-        "Bu Unsloth sunucusunun donanımını ve depolama alanını izleyin.",
+        "Bu Ganjalf sunucusunun donanımını ve depolama alanını izleyin.",
       liveUpdates: "Canlı güncellemeler",
       floatingWindow: "Kayan pencere",
       showFloatingWindow: "Kayan pencereyi göster",
       showFloatingWindowDescription:
-        "CPU, RAM ve GPU kullanımını Unsloth'un üzerinde ekranda tutun.",
+        "CPU, RAM ve GPU kullanımını Ganjalf'un üzerinde ekranda tutun.",
       liveMonitor: {
         title: "Canlı izleyici",
         apiTitle: "API izleyici",
@@ -2982,15 +2998,15 @@ export const tr = {
         refreshRate: "Yenileme hızı",
         refreshRateDescription: "Kayan monitör açıkken bellek ve GPU kullanımını ne sıklıkla okur.",
         refreshEvery: "Her {seconds} sn",
-        unsloth: "Unsloth",
+        unsloth: "Ganjalf",
         otherApps: "Diğer uygulamalar",
         otherInUse: "Diğer kullanım",
         freeLabel: "Boş",
-        unslothApp: "Unsloth uygulaması",
-        unslothShare: "Unsloth'un payını göster",
-        unslothShareDescription: "Belleği Unsloth'un kullandığı, diğer uygulamaların kullandığı ve boş olan kısımlara ayırır.",
+        unslothApp: "Ganjalf uygulaması",
+        unslothShare: "Ganjalf'un payını göster",
+        unslothShareDescription: "Belleği Ganjalf'un kullandığı, diğer uygulamaların kullandığı ve boş olan kısımlara ayırır.",
         modelBreakdown: "Modele göre ayır",
-        modelBreakdownDescription: "Bellek çubuğundaki Unsloth payını yüklü her modele ve uygulamanın geri kalanına ayırır.",
+        modelBreakdownDescription: "Bellek çubuğundaki Ganjalf payını yüklü her modele ve uygulamanın geri kalanına ayırır.",
         autoOpen: "Kayan izleyici otomatik açılır",
         autoOpenDescription: "API trafiği geldiğinde küçük bir panel açar.",
         cpu: "CPU",
@@ -3082,7 +3098,7 @@ export const tr = {
           hint: "llama-server dosyasını içeren llama.cpp klasörünü veya bu dosyanın build/bin altında bulunduğu bir derlemeyi seçin. Özel çalışma zamanı GGUF sohbeti, gömmeler ve desteklenen ses modelleri için kullanılır. Ortam değişkenleri yine önceliklidir.",
           automatic: "Otomatik (paketle gelen)",
           bundled:
-            "Unsloth tarafından kurulan llama.cpp çalışma zamanını kullanır.",
+            "Ganjalf tarafından kurulan llama.cpp çalışma zamanını kullanır.",
           active:
             "Bir sonraki model yüklemesinde özel llama-server'ınız kullanılacak.",
           environmentManaged:
@@ -3111,7 +3127,7 @@ export const tr = {
           notInstalled:
             "Yönetilen bir llama.cpp kurulumu bulunamadı, bu nedenle değiştirilecek bir arka uç yok.",
           localLink:
-            "llama.cpp sizin bağladığınız yerel bir dizin olduğundan Unsloth onu değiştirmeyecek.",
+            "llama.cpp sizin bağladığınız yerel bir dizin olduğundan Ganjalf onu değiştirmeyecek.",
           sourceBuild:
             "Bu llama.cpp kaynaktan derlendiği için arka ucu buradan değiştirilemez.",
           customPath:
@@ -3147,12 +3163,12 @@ export const tr = {
         multiModelDescriptionAlways:
           "Bir model yüklemek hiçbir zaman başka bir modeli bellekten kaldırmaz. Sığmayan bir model yüklenmez. Boşta otomatik bellekten kaldırma ve eğitim yine de bellek boşaltır.",
         multiModelHint:
-          "Sohbet, konuşma, görüntü ve video modellerini kapsar. Yüklü her sohbet modeli, kendi adını belirten istekleri yanıtlar. Birden fazla GPU varsa Unsloth yeni bir modeli başka hiçbir modelin kullanmadığı bir GPU'ya yerleştirmeye çalışır. “Sığdıklarında” yaklaşık 1 GB boş alan bırakır. Diğerlerinin yanına yüklenen bir model, onların boş bıraktığı belleği alır; bu nedenle daha kısa bir bağlamla başlayabilir. “Sığdıklarında” ve “Her zaman” başka bir GPU'daki modeli hiçbir zaman bellekten kaldırmaz.",
+          "Sohbet, konuşma, görüntü ve video modellerini kapsar. Yüklü her sohbet modeli, kendi adını belirten istekleri yanıtlar. Birden fazla GPU varsa Ganjalf yeni bir modeli başka hiçbir modelin kullanmadığı bir GPU'ya yerleştirmeye çalışır. “Sığdıklarında” yaklaşık 1 GB boş alan bırakır. Diğerlerinin yanına yüklenen bir model, onların boş bıraktığı belleği alır; bu nedenle daha kısa bir bağlamla başlayabilir. “Sığdıklarında” ve “Her zaman” başka bir GPU'daki modeli hiçbir zaman bellekten kaldırmaz.",
         allowOversizedLoad: "Aşırı büyük model yüklemelerine izin ver",
         allowOversizedLoadDescription:
           "Bellek denetimi sığmayacaklarını söylese bile görüntü ve video modellerini yükleyin.",
         allowOversizedLoadHint:
-          "CPU ve GPU'nun tek bir bellek havuzunu paylaştığı sistemlerde (Apple Silicon, tümleşik GPU'lar) geçerlidir. Model ağırlıklarına ilişkin tahmini, işletim sistemine yer ayrıldıktan sonra kalan bellekten büyük olduğunda Unsloth yüklemeyi reddeder. Bu seçenek açıkken bu yüklemeler yine de denenir. Tahmin her iki yönde de yanlış olabilir: aşırı büyük bir yükleme başarısız olabilir, tüm belleği tüketebilir, bilgisayarın yoğun şekilde disk belleği kullanmasına veya yanıt vermemesine ya da Unsloth'un durmasına neden olabilir. Varsayılan olarak kapalıdır.",
+          "CPU ve GPU'nun tek bir bellek havuzunu paylaştığı sistemlerde (Apple Silicon, tümleşik GPU'lar) geçerlidir. Model ağırlıklarına ilişkin tahmini, işletim sistemine yer ayrıldıktan sonra kalan bellekten büyük olduğunda Ganjalf yüklemeyi reddeder. Bu seçenek açıkken bu yüklemeler yine de denenir. Tahmin her iki yönde de yanlış olabilir: aşırı büyük bir yükleme başarısız olabilir, tüm belleği tüketebilir, bilgisayarın yoğun şekilde disk belleği kullanmasına veya yanıt vermemesine ya da Ganjalf'un durmasına neden olabilir. Varsayılan olarak kapalıdır.",
         mediaIdleUnloadDescription:
           "Görüntü ve video modellerini bu kadar saniye boşta kaldıktan sonra bellekten kaldırarak VRAM'i boşaltın. 0 modelleri yüklü tutar, en az 60.",
         mlockVetoed:
@@ -3212,7 +3228,7 @@ export const tr = {
           label: "Önbellek dosyaları",
           description:
             "Önbelleklerde {size} var; bunun {reclaimable} kadarı şimdi temizlenebilir.",
-          hint: "Unsloth'un gerektiğinde yeniden oluşturduğu paket indirmeleri, derlenmiş çekirdekler ve aktarım önbellekleri. İndirilen modeller, projeler, sohbetler, ayarlar ve Hugging Face tokenınız burada asla temizlenmez.",
+          hint: "Ganjalf'un gerektiğinde yeniden oluşturduğu paket indirmeleri, derlenmiş çekirdekler ve aktarım önbellekleri. İndirilen modeller, projeler, sohbetler, ayarlar ve Hugging Face tokenınız burada asla temizlenmez.",
           keywords:
             "önbellek önbellekler temizle sil arındır boş alan disk uv pip npm bun triton inductor cuda numba matplotlib vllm derlenmiş xet geçici cache",
           measuring: "Önbellek boyutları ölçülüyor...",
@@ -3234,7 +3250,7 @@ export const tr = {
           confirmDescription: "Bu işlem yaklaşık {size} alan boşaltır.",
           confirmOneTitle: "{name} temizlensin mi?",
           safety:
-            "Unsloth bir önbelleği bir sonraki ihtiyaç duyduğunda yeniden oluşturur. İndirilen modellere, projelere, sohbetlere, ayarlara ve Hugging Face tokenınıza dokunulmaz.",
+            "Ganjalf bir önbelleği bir sonraki ihtiyaç duyduğunda yeniden oluşturur. İndirilen modellere, projelere, sohbetlere, ayarlara ve Hugging Face tokenınıza dokunulmaz.",
           hubCost:
             "Bu, model önbelleğidir. Temizlerseniz bu modeller bir sonraki kullanımınızda yeniden indirilir.",
           datasetsCost:
@@ -3257,7 +3273,7 @@ export const tr = {
             numba: "Numba derleme önbelleği",
             matplotlib: "Matplotlib yazı tipi önbelleği",
             vllm: "vLLM önbelleği",
-            unslothCompiled: "Unsloth derlenmiş modülleri",
+            unslothCompiled: "Ganjalf derlenmiş modülleri",
             hfXet: "Hugging Face aktarım önbelleği",
             hfAssets: "Hugging Face varlık önbelleği",
             hfDatasets: "Hugging Face veri kümesi önbelleği",
@@ -3297,7 +3313,7 @@ export const tr = {
       vscodeNote:
         "VS Code bir istisnadır: bu komut, sunulan modeli VS Code'un Copilot Chat model listesine (chatLanguageModels.json) ekler.",
       intro:
-        "Claude Code, Codex, DeepSeek Harness, Hermes, OpenClaw, OpenCode ve diğer ajanları, Unsloth'un yerel olarak sunduğu bir modele tamamen çevrimdışı bağlar. OpenAI uyumlu bir sunucu çalıştırır ve ajanınızın yapılandırma dosyalarına asla dokunmaz.",
+        "Claude Code, Codex, DeepSeek Harness, Hermes, OpenClaw, OpenCode ve diğer ajanları, Ganjalf'un yerel olarak sunduğu bir modele tamamen çevrimdışı bağlar. OpenAI uyumlu bir sunucu çalıştırır ve ajanınızın yapılandırma dosyalarına asla dokunmaz.",
       readDocs: "Belgeleri okuyun",
       copy: "Kopyala",
       copied: "Kopyalandı",
@@ -3322,17 +3338,17 @@ export const tr = {
       agentDocs: "{agent} kurulum belgelerini aç",
       copyGeneratedCommand: "Oluşturulan komutu kopyala",
       automaticSettingsNote:
-        "Herhangi bir bayrak ayarlamadıysanız Unsloth modelin önerilen ayarlarını otomatik olarak uygular.",
+        "Herhangi bir bayrak ayarlamadıysanız Ganjalf modelin önerilen ayarlarını otomatik olarak uygular.",
       configurationNote:
         "Herhangi bir yapılandırmayı da değiştirebilirsiniz. Bayraklar için aşağıya veya",
       configurationDocs: "belgelere",
       configurationFlagsSuffix: "göz atın.",
       modelNote:
-        "Claude Code ve Codex, llama-server tarafından sunulan bir GGUF modeli veya bir MLX modeli gerektirir. Diğer ajanlar transformer tabanlı modelleri de kullanabilir; Unsloth'ta zaten yüklü olan modeli kullanmak için --model seçeneğini kaldırın.",
+        "Claude Code ve Codex, llama-server tarafından sunulan bir GGUF modeli veya bir MLX modeli gerektirir. Diğer ajanlar transformer tabanlı modelleri de kullanabilir; Ganjalf'ta zaten yüklü olan modeli kullanmak için --model seçeneğini kaldırın.",
       subagent: {
         title: "Yerel bir modeli alt ajan olarak kullanın",
         description:
-          "{agent} ajanını mevcut modelinde tutun ve seçtiğiniz görevleri bu yerel Unsloth modeline devredin.",
+          "{agent} ajanını mevcut modelinde tutun ve seçtiğiniz görevleri bu yerel Ganjalf modeline devredin.",
         setupCommand: "Kurulum komutu",
         copySetupCommand: "Alt ajan kurulum komutunu kopyala",
         usagePrompt: "Ardından {agent} içinde şunu yazın:",
@@ -3343,7 +3359,7 @@ export const tr = {
       quickstart: {
         title: "Komut oluştur",
         description:
-          "Unsloth'ta şu anda yüklü olan modelle bir ajan başlatın. Önce bir model yükleyin, ardından claude yerine aşağıdaki desteklenen ajanlardan herhangi birini yazın.",
+          "Ganjalf'ta şu anda yüklü olan modelle bir ajan başlatın. Önce bir model yükleyin, ardından claude yerine aşağıdaki desteklenen ajanlardan herhangi birini yazın.",
         noneDetected: "PATH üzerinde desteklenen bir ajan CLI'ı bulunamadı.",
         installed: "Kurulu",
       },
@@ -3362,9 +3378,9 @@ export const tr = {
       options: {
         title: "Sık kullanılan seçenekler",
         description:
-          "Önce Unsloth bayrakları ayrıştırılır; tanınmayan her şey doğrudan ajana iletilir.",
+          "Önce Ganjalf bayrakları ayrıştırılır; tanınmayan her şey doğrudan ajana iletilir.",
         model:
-          "Bir model seçin. --model belirtilmezse unsloth start, Unsloth'ta şu anda yüklü olan modeli kullanır ve yüklü model yoksa hata verir.",
+          "Bir model seçin. --model belirtilmezse unsloth start, Ganjalf'ta şu anda yüklü olan modeli kullanır ve yüklü model yoksa hata verir.",
         contextLength:
           "İstenen bağlam uzunluğunu ayarlayın (diğer adı: --max-seq-length).",
         ggufVariant: "GGUF niceleme varyantını seçin.",
@@ -3375,11 +3391,11 @@ export const tr = {
         serve: "Otomatik yerel sunucuyu etkinleştirin veya devre dışı bırakın.",
         launch: "Ajanı başlatın veya yalnızca komutu ve ortamı yazdırın.",
         persist:
-          "Unsloth tarafından yönetilen ajan depolamasını çalıştırmalar arasında koruyun.",
+          "Ganjalf tarafından yönetilen ajan depolamasını çalıştırmalar arasında koruyun.",
         asSubagent:
-          "Üst ajanı mevcut modelinde tutun ve Unsloth'u yerel bir alt ajan olarak kaydedin (Claude Code, Codex, OpenCode ve Pi).",
+          "Üst ajanı mevcut modelinde tutun ve Ganjalf'u yerel bir alt ajan olarak kaydedin (Claude Code, Codex, OpenCode ve Pi).",
         apiKey:
-          "Unsloth API anahtarınızı girin (veya UNSLOTH_API_KEY değişkenini ayarlayın).",
+          "Ganjalf API anahtarınızı girin (veya UNSLOTH_API_KEY değişkenini ayarlayın).",
         reasoning:
           "Sohbette akıl yürütmeyi kullanın: on, off veya auto. auto, modelin sohbet şablonunu izler; bu genellikle açık anlamına gelir.",
         reasoningEffort:
@@ -3387,14 +3403,14 @@ export const tr = {
         yolo: "Onay istemlerini atlayın. Yalnızca güvenilir ortamlarda kullanın.",
       },
       remote: {
-        title: "Uzak bir Unsloth'a bağlanın",
+        title: "Uzak bir Ganjalf'a bağlanın",
         description:
-          "Başlatmadan önce bunları ayarlayarak unsloth start komutunu başka bir yerde çalışan bir Unsloth örneğine yönlendirin (veya --api-key seçeneğini doğrudan iletin):",
+          "Başlatmadan önce bunları ayarlayarak unsloth start komutunu başka bir yerde çalışan bir Ganjalf örneğine yönlendirin (veya --api-key seçeneğini doğrudan iletin):",
       },
       passthrough: {
         title: "Ajan bağımsız değişkenlerini iletme",
         description:
-          "Unsloth bayraklarından sonraki bağımsız değişkenler ajanın kendisine iletilir, böylece resume gibi yerel komutlar çalışmaya devam eder:",
+          "Ganjalf bayraklarından sonraki bağımsız değişkenler ajanın kendisine iletilir, böylece resume gibi yerel komutlar çalışmaya devam eder:",
       },
       dryRun: {
         title: "Başlatmadan önizleyin",
@@ -3496,9 +3512,9 @@ export const tr = {
         "kaydır kaydırma otomatik kaydırma izle takip et alta yapış atla akış oluşturma görünüm kilitle tut otomatik elle scroll autoscroll",
       replyNotification: "Yanıt tamamlandığında bildir",
       replyNotificationDescription:
-        "Unsloth simge durumundayken veya arka plandayken bir yanıt tamamlandığında sistem bildirimi gösterin.",
+        "Ganjalf simge durumundayken veya arka plandayken bir yanıt tamamlandığında sistem bildirimi gösterin.",
       replyNotificationBlocked:
-        "Bildirimler engellenmiş. Tarayıcınızın veya sisteminizin ayarlarından Unsloth için bildirimlere izin verin, ardından yeniden deneyin.",
+        "Bildirimler engellenmiş. Tarayıcınızın veya sisteminizin ayarlarından Ganjalf için bildirimlere izin verin, ardından yeniden deneyin.",
       replyNotificationKeywords:
         "bildir bildirim uyarı bitti tamamlandı hazır yanıt cevap arka plan simge durumu masaüstü ses notification",
       showLinkPreviews: "Bağlantı önizlemeleri",
@@ -3568,7 +3584,7 @@ export const tr = {
       toolResultLimitDescription:
         "Modelin okuduğu tek bir Python, Terminal veya MCP araç sonucunun karakter sayısı. Varsayılan: {count}.",
       toolResultLimitHint:
-        "Daha uzun Python ve Terminal çıktısı, modelin parça parça okuyabileceği bir dosyaya kaydedilir. Daha yüksek bir sınır Unsloth'ta çalışan modellere uygulanır ve küçük bağlam pencereleri yine daha azını alır. API modelleri, siz düşürmediğiniz sürece varsayılanı korur.",
+        "Daha uzun Python ve Terminal çıktısı, modelin parça parça okuyabileceği bir dosyaya kaydedilir. Daha yüksek bir sınır Ganjalf'ta çalışan modellere uygulanır ve küçük bağlam pencereleri yine daha azını alır. API modelleri, siz düşürmediğiniz sürece varsayılanı korur.",
       toolResultLimitDefault: "{count} (varsayılan)",
       toolResultLimitLocked:
         "UNSLOTH_TOOL_RESULT_MAX_CHARS tarafından ayarlandı",
@@ -3692,7 +3708,7 @@ export const tr = {
       importFailed: "İçe aktarma başarısız oldu.",
       importFromSource: "{source} kaynağından içe aktar",
       importFromSourceDescription:
-        "{source} sohbetlerinizi, ait oldukları projeye göre gruplandırarak Unsloth'a kopyalayın.",
+        "{source} sohbetlerinizi, ait oldukları projeye göre gruplandırarak Ganjalf'a kopyalayın.",
       importingAction: "İçe aktarılıyor...",
       importedSourceOneChat: "{source} kaynağından 1 sohbet içe aktarıldı.",
       importedSourceChatCount:
@@ -3914,11 +3930,11 @@ export const tr = {
     remoteLan: {
       title: "Uzak ve LAN",
       description:
-        "Bu Unsloth'a diğer cihazlarınızdan yerel ağınız veya geçici bir herkese açık URL üzerinden erişin.",
+        "Bu Ganjalf'a diğer cihazlarınızdan yerel ağınız veya geçici bir herkese açık URL üzerinden erişin.",
     },
     apiKeys: {
       title: "API",
-      description: "Unsloth'a OpenAI ve Anthropic uyumlu API üzerinden erişin.",
+      description: "Ganjalf'a OpenAI ve Anthropic uyumlu API üzerinden erişin.",
       readDocs: "API belgelerini okuyun",
       noAccess: "Henüz API erişimi yok.",
       accessTokens: "Erişim tokenları",
@@ -3939,7 +3955,7 @@ export const tr = {
       expiresInDaysHint: "{n} gün içinde süresi dolar",
       accessFull: "Tam erişim",
       accessInference: "Yalnızca çıkarım",
-      accessFullHint: "Modelleri yükleme, indirme ve silme dahil tüm Unsloth API'sini kullanabilir",
+      accessFullHint: "Modelleri yükleme, indirme ve silme dahil tüm Ganjalf API'sini kullanabilir",
       accessInferenceHint: "Yüklü modellerle sohbet edebilir ve onları listeleyebilir, ancak model yükleyemez, kaldıramaz, indiremez veya ayarları değiştiremez",
       accessInferenceBadge: "Çıkarım",
       accessError: "Bu anahtarın erişimi değiştirilemedi",
@@ -3965,7 +3981,7 @@ export const tr = {
       osWindows: "Windows",
       secureHttps: "Güvenli HTTPS",
       secureHttpsHint:
-        "0.0.0.0 bağlantı noktasına hâlâ her yerden erişilebilir. Tam güvenlik için Unsloth'u yalnızca bu HTTPS bağlantısını açığa çıkaracak şekilde --secure ile başlatın.",
+        "0.0.0.0 bağlantı noktasına hâlâ her yerden erişilebilir. Tam güvenlik için Ganjalf'u yalnızca bu HTTPS bağlantısını açığa çıkaracak şekilde --secure ile başlatın.",
       copyTunnelUrl: "Tünel URL'sini kopyala",
       copySnippet: "Kod parçacığını kopyala",
       copy: "Kopyala",
@@ -4107,36 +4123,36 @@ export const tr = {
       mcp: {
         title: "Ajan erişimi (MCP)",
         description:
-          "Claude Code ve Codex gibi kodlama ajanlarının Unsloth'u MCP üzerinden kullanmasına izin verin.",
+          "Claude Code ve Codex gibi kodlama ajanlarının Ganjalf'u MCP üzerinden kullanmasına izin verin.",
         enable: "Ajan bağlantılarına izin ver",
         enableDescription:
-          "/mcp/ uç noktasını Unsloth API anahtarı taşıyan isteklere sunar.",
+          "/mcp/ uç noktasını Ganjalf API anahtarı taşıyan isteklere sunar.",
         lockedByEnv: "{name} tarafından ayarlandı.",
         loadError: "Ajan erişimi ayarları yüklenemedi.",
         saveError: "Ajan erişimi ayarı kaydedilemedi.",
         agent: "Ajan",
         exportKeyHint:
-          "Ajanı başlatmadan önce {name} değişkenini bir Unsloth API anahtarına ayarlayın.",
+          "Ajanı başlatmadan önce {name} değişkenini bir Ganjalf API anahtarına ayarlayın.",
         configFileHint: "Bunu şu dosyaya ekleyin: {path}",
         keywords:
           "mcp model context protocol model bağlam protokolü ajanlar agents claude codex araçlar tools",
       },
     },
     mcp: {
-      title: "Unsloth MCP",
-      keyHint: "Ajanlar bir Unsloth API anahtarıyla oturum açar.",
+      title: "Ganjalf MCP",
+      keyHint: "Ajanlar bir Ganjalf API anahtarıyla oturum açar.",
       createKey: "API anahtarı oluştur",
       tools: {
         title: "Araçlar",
         count: "{total} araçtan {on} tanesi açık",
         choose: "Araçları seç",
-        dialogTitle: "Unsloth MCP araçları",
+        dialogTitle: "Ganjalf MCP araçları",
         allTools: "Tüm araçlar",
         selectAll: "Tümünü seç",
         selectNone: "Hiçbirini seçme",
         description:
           "Açık bıraktığın her araç, ajanların başlamadan önce okuduğu şeye eklenir, bu yüzden ihtiyacın olmayanları kapat. Ajanlar kapalı bir aracı asla görmez ve ona yapılan çağrılar reddedilir. Zaten bağlı olan ajanlar değişikliği yeniden bağlandıklarında görür.",
-        saveError: "Unsloth MCP araç ayarı kaydedilemedi.",
+        saveError: "Ganjalf MCP araç ayarı kaydedilemedi.",
         chatNote: "Sohbet hiçbir zaman {tools} almaz.",
         groups: {
           models: "Modeller",
@@ -4207,7 +4223,7 @@ export const tr = {
       title: "Hakkında",
       description:
         "Belgeler, sürüm notları, geri bildirim ve derleme bilgileri.",
-      studioVersion: "Unsloth Sürümü",
+      studioVersion: "Ganjalf Sürümü",
       packageVersion: "Paket Sürümü",
       desktopAppVersion: "Masaüstü Uygulaması Sürümü",
       desktopAppVersionUnavailable: "Kullanılamıyor",
@@ -4220,7 +4236,7 @@ export const tr = {
       engines: {
         title: "Motorlar",
         description:
-          "Unsloth'un modelleri çalıştırmak için kullandığı çalışma zamanları. Güncellemeler arka planda, yeniden başlatma gerekmeden kurulur.",
+          "Ganjalf'un modelleri çalıştırmak için kullandığı çalışma zamanları. Güncellemeler arka planda, yeniden başlatma gerekmeden kurulur.",
         updatesLabel: "Motor güncellemeleri",
         notInstalled: "Kurulu değil",
         available: "{version} kullanılabilir",
@@ -4228,7 +4244,7 @@ export const tr = {
         updatesAvailable: "Güncellemeler var",
         checking: "Güncellemeler denetleniyor...",
         checkFailed: "Güncellemeler denetlenemedi. Daha sonra yeniden deneyin.",
-        unsupported: "Bu kurulumun motorları Unsloth dışında yönetiliyor.",
+        unsupported: "Bu kurulumun motorları Ganjalf dışında yönetiliyor.",
         checkForUpdates: "Güncellemeleri denetle",
         update: "Güncelle",
         updating: "Güncelleniyor...",
@@ -4250,7 +4266,7 @@ export const tr = {
       reportIssue: "Sorun bildir",
       license: {
         sectionTitle: "Lisans",
-        studioLabel: "Unsloth",
+        studioLabel: "Ganjalf",
         studioLicense: "AGPL-3.0",
         studioDescription: "GNU AGPL v3.0 kapsamında açık kaynak.",
         libraryLabel: "Unsloth Core",
@@ -4258,19 +4274,19 @@ export const tr = {
         libraryDescription: "Apache 2.0 kapsamında lisanslanmıştır.",
       },
       dangerZone: "Tehlikeli bölge",
-      shutDownStudio: "Unsloth'u kapat",
+      shutDownStudio: "Ganjalf'u kapat",
       shutDownStudioDescription:
-        "Unsloth sunucusunu durdurur ve oturumunuzu sonlandırır.",
+        "Ganjalf sunucusunu durdurur ve oturumunuzu sonlandırır.",
       shutDown: "Kapat",
       update: {
-        title: "Unsloth'u güncelle",
+        title: "Ganjalf'u güncelle",
         commandText: "{label} metni",
         copied: "Kopyalandı",
         copyCommand: "Komutu kopyala",
         commandCopied: "{label} kopyalandı",
         copyNamedCommand: "Kopyala: {label}",
-        checkingInstall: "Unsloth'un nasıl kurulduğu denetleniyor...",
-        installIntro: "Unsloth'u kurmak veya güncellemek için:",
+        checkingInstall: "Ganjalf'un nasıl kurulduğu denetleniyor...",
+        installIntro: "Ganjalf'u kurmak veya güncellemek için:",
         localUpdateHeading: "Yerel güncelleme",
         installCommandUnix: "macOS/Linux kurulum komutu",
         installCommandWindows: "Windows kurulum komutu",
@@ -4284,7 +4300,7 @@ export const tr = {
           "Kaynak veya VCS paketi kurulumu algılandı. Orijinal yerel yoldan veya Git URL'sinden yeniden kurun.",
         repoCheckoutFallback:
           "Depo checkout'u hâlâ duruyorsa yerel yükleyiciyi oradan çalıştırın:",
-        restartAfterUpdate: "Güncellemeden sonra Unsloth'u yeniden başlatın.",
+        restartAfterUpdate: "Güncellemeden sonra Ganjalf'u yeniden başlatın.",
         desktopReady: "Masaüstü uygulaması güncellemeleri",
         desktopReadyDescription:
           "Daha yeni bir masaüstü uygulaması sürümü olup olmadığını denetleyin.",
@@ -4294,7 +4310,7 @@ export const tr = {
         desktopAvailableDescription:
           "Şimdi güncelleyin; işlem bittiğinde masaüstü uygulaması yeniden başlar.",
         desktopExternalServer:
-          "Bu uygulamanın başlatmadığı, {port} numaralı bağlantı noktasındaki bir Unsloth sunucusuna bağlı; örneğin bir terminaldeki `unsloth studio`. Güncellemek için sunucuyu başlatıldığı yerden durdurun, ardından uygulamadan çıkıp yeniden açın.",
+          "Bu uygulamanın başlatmadığı, {port} numaralı bağlantı noktasındaki bir Ganjalf sunucusuna bağlı; örneğin bir terminaldeki `unsloth studio`. Güncellemek için sunucuyu başlatıldığı yerden durdurun, ardından uygulamadan çıkıp yeniden açın.",
         desktopManualInstall:
           "En son Linux paketini kurmak için sürüm sayfasını açın.",
         desktopCheckFailed: "Güncellemeler denetlenemedi",
@@ -4302,7 +4318,7 @@ export const tr = {
           "Bağlantınızı kontrol edip yeniden deneyin.",
         desktopCurrent: "Masaüstü uygulaması güncel",
         desktopCurrentDescription:
-          "Unsloth otomatik olarak denetlemeye devam edecek.",
+          "Ganjalf otomatik olarak denetlemeye devam edecek.",
         checkForUpdates: "Güncellemeleri denetle",
         checkAgain: "Yeniden denetle",
         retryCheck: "Yeniden dene",
@@ -4310,7 +4326,7 @@ export const tr = {
         updateNow: "Şimdi güncelle",
         openReleasePage: "Sürüm sayfasını aç",
         unknownInstall:
-          "Unsloth'un nasıl kurulduğu algılanamadı. Yükleyici veya PyPI kurulumları için yukarıdaki komutları kullanın.",
+          "Ganjalf'un nasıl kurulduğu algılanamadı. Yükleyici veya PyPI kurulumları için yukarıdaki komutları kullanın.",
         localCheckout:
           "Yerel checkout kurulumlarında yerel yükleyiciyi o checkout'tan çalıştırın:",
         docs: "Kurulum belgeleri:",
@@ -4908,7 +4924,7 @@ export const tr = {
         decisionColumnsMissing:
           "Karar modelleri için state, questions ve gold (veya answers) sütunları gerekir. Eksik: {columns}.",
         decisionOwnerOnly:
-          "Karar modellerine yalnızca Unsloth sahibi ince ayar yapabilir.",
+          "Karar modellerine yalnızca Ganjalf sahibi ince ayar yapabilir.",
         hfDatasetRequired: "Önce bir Hugging Face veri kümesi seçin.",
         hfDatasetSplitRequired: "Önce bir eğitim bölümü seçin veya girin.",
         localDatasetRequired: "Önce yerel bir veri kümesi seçin.",
@@ -4916,7 +4932,7 @@ export const tr = {
       },
       startFailed: "Eğitim başlatılamadı",
       startUnconfirmed:
-        "Unsloth eğitimin başlayıp başlamadığını doğrulayamadı. Durum arka planda denetleniyor.",
+        "Ganjalf eğitimin başlayıp başlamadığını doğrulayamadı. Durum arka planda denetleniyor.",
       stopFailed: "Eğitim durdurulamadı",
       trainingStillActiveTitle: "Eğitim hâlâ etkin",
       stopBeforeConfig: "Önce eğitimi durdurun, ardından yapılandırmaya dönün.",
@@ -5208,7 +5224,7 @@ export const tr = {
     clearSearch: "Aramayı temizle",
     readOnlyClaude:
       "Salt okunur: ~/.claude/skills içinde bulundu. Dosyayı orada düzenleyin.",
-    readOnlyBundled: "Salt okunur: Unsloth ile birlikte gelir.",
+    readOnlyBundled: "Salt okunur: Ganjalf ile birlikte gelir.",
     readOnlyLinked:
       "Salt okunur: bu öğe bir bağlantıdır. Dosyaları bulundukları yerde düzenleyin.",
     characters: "{count} karakter",
@@ -5225,7 +5241,7 @@ export const tr = {
     sectionClaudeHint:
       "~/.claude/skills içinde bulundu. Burada salt okunur; dosyaları orada düzenleyin.",
     sectionBundled: "Yerleşik",
-    sectionBundledHint: "Unsloth ile birlikte gelir. Salt okunur.",
+    sectionBundledHint: "Ganjalf ile birlikte gelir. Salt okunur.",
     linked: "Bağlantı",
     discardTitle: "Değişiklikler atılsın mı?",
     discardDescription:
@@ -5445,15 +5461,15 @@ export const tr = {
       modelLoaded: "Hangi model yüklüyse",
       modelOnDevice: "Bu cihazda",
       modelNote:
-        "Görev çalıştığında bu model yüklü değilse Unsloth önce size sorar.",
+        "Görev çalıştığında bu model yüklü değilse Ganjalf önce size sorar.",
       modelNoteAllowed:
-        "Bu modeli yalnızca siz Unsloth'tan uzaktayken yükler, ardından önceki modelinizi geri getirir.",
+        "Bu modeli yalnızca siz Ganjalf'tan uzaktayken yükler, ardından önceki modelinizi geri getirir.",
       modelEmpty:
         "Başka bir model seçmek için Model merkezinden bir model indirin veya bir bağlantı ekleyin.",
       modelMissing: "{model} (bu cihazda değil)",
       allowLoad: "Uzaktayken otomatik olarak geçiş yap",
       allowLoadHint:
-        "Bu görevin zamanı geldiğinde ve Unsloth'u 5 dakikadır kullanmadıysanız, bu modeli sormadan yükler, görevi çalıştırır ve ardından önceki modelinize geri döner. O sırada Unsloth'u kullanıyor veya eğitim yapıyorsanız çalıştırma atlanır ve modelinize dokunulmaz. Kapalıyken Unsloth yüklemeden önce sorar.",
+        "Bu görevin zamanı geldiğinde ve Ganjalf'u 5 dakikadır kullanmadıysanız, bu modeli sormadan yükler, görevi çalıştırır ve ardından önceki modelinize geri döner. O sırada Ganjalf'u kullanıyor veya eğitim yapıyorsanız çalıştırma atlanır ve modelinize dokunulmaz. Kapalıyken Ganjalf yüklemeden önce sorar.",
       reasoning: "Düşünme düzeyi",
       reasoningDefault: "Varsayılan",
       reasoningOff: "Kapalı",
@@ -5474,12 +5490,12 @@ export const tr = {
       modelLoadFailed:
         "Görevin modeli yüklenemedi. Modelin Model merkezinde hâlâ indirilmiş olduğundan emin olun.",
       modelBusy:
-        "Siz Unsloth'u kullanırken atlandı, bu nedenle modelinize dokunulmadı.",
+        "Siz Ganjalf'u kullanırken atlandı, bu nedenle modelinize dokunulmadı.",
       connectionUnavailable:
         "Görevin bağlantısı eksik veya kapalı. Bağlantılar bölümünden kontrol edin.",
       timeout: "Modelin yanıt vermesi çok uzun sürdü.",
       cancelled: "Çalıştırma bitmeden durduruldu.",
-      interrupted: "Unsloth, çalıştırma bitmeden kapandı.",
+      interrupted: "Ganjalf, çalıştırma bitmeden kapandı.",
       empty: "Model boş bir yanıt döndürdü.",
       unknown: "Çalıştırma başarısız oldu.",
       saveFailed: "Görev kaydedilemedi",
@@ -5491,7 +5507,7 @@ export const tr = {
       title: "{model} yüklensin mi?",
       description:
         "“{title}” görevi şu anda yüklü olmayan {model} modelinde çalışır. Çalıştırmak, görev bitene kadar {model} modelini yükler, ardından önceki modelinizi geri getirir.",
-      always: "Bir daha sorma. Yalnızca ben Unsloth'tan uzaktayken geçiş yap.",
+      always: "Bir daha sorma. Yalnızca ben Ganjalf'tan uzaktayken geçiş yap.",
       notNow: "Şimdi değil",
       load: "Yükle ve çalıştır",
     },
@@ -5503,7 +5519,7 @@ export const tr = {
       view: "Görüntüle",
     },
     notificationBody:
-      "Zamanlanmış göreviniz tamamlandı. Yanıtı okumak için Unsloth'u açın.",
+      "Zamanlanmış göreviniz tamamlandı. Yanıtı okumak için Ganjalf'u açın.",
   },
   library: {
     tabs: {
@@ -5667,7 +5683,7 @@ export const tr = {
         "Ses sayfasında oluşturduğunuz konuşmalar, müzikler ve ayrıştırılmış parçalar burada görünür.",
       modelsTitle: "Henüz ince ayarlı model yok",
       modelsDescription:
-        "Unsloth'ta eğittiğiniz veya dışa aktardığınız modeller burada görünür.",
+        "Ganjalf'ta eğittiğiniz veya dışa aktardığınız modeller burada görünür.",
       createFolder: "Klasör oluştur",
       generateImage: "Görsel oluştur",
       generateVideo: "Video oluştur",
@@ -6159,7 +6175,7 @@ export const tr = {
     signInToChange:
       "Parolayı değiştirmek için önceden tanımlanmış kimlik bilgileriyle bir kez oturum açın.",
     alreadyUpdated: "Parola zaten güncellendi. Giriş ekranını kullanın.",
-    busy: "Unsloth meşgul. Birazdan tekrar deneyin.",
+    busy: "Ganjalf meşgul. Birazdan tekrar deneyin.",
     updateFailed: "Parola güncellenemedi.",
     loadFailed: "Yüklenemedi.",
     failed: "Kimlik doğrulama başarısız oldu.",
@@ -6247,7 +6263,7 @@ export const tr = {
   },
   desktopStartup: {
     checking: "Denetleniyor...",
-    installPrompt: "Unsloth'u kurmak için Başlayın'a tıklayın.",
+    installPrompt: "Ganjalf'u kurmak için Başlayın'a tıklayın.",
     getStarted: "Başlayın",
     chatOnly: "Yalnızca sohbet: daha küçük kurulum, eğitim yok",
     installLocation: "Kurulum konumu:",
@@ -6266,7 +6282,7 @@ export const tr = {
       preparingDetail: "Bu bilgisayarın neye ihtiyacı olduğu denetleniyor.",
       downloading: "Gerekli bileşenler indiriliyor...",
       downloadingDetail: "Yerel ortamınız oluşturuluyor.",
-      installing: "Unsloth kuruluyor...",
+      installing: "Ganjalf kuruluyor...",
       installingDetail: "Yerel yapay zeka araçları ayarlanıyor...",
       finishing: "Kurulum tamamlanıyor...",
       finishingDetail: "Her şey hazırlanıyor.",
@@ -6291,7 +6307,7 @@ export const tr = {
       upgradeFailed: "Tam kuruluma yükseltilemedi",
       updateFailed: "Güncelleme başarısız oldu",
     },
-    closing: "Unsloth Desktop kapatılıyor...",
+    closing: "Ganjalf Desktop kapatılıyor...",
     closingDetail: "Arka uç kapatılıyor.",
     diskFull: "Yeterli disk alanı yok",
     setupFailed: "Kurulumda bir sorun oluştu",
@@ -6302,7 +6318,7 @@ export const tr = {
       packages: "Aşağıdaki sistem paketlerinin kurulması gerekiyor:",
       allow: "İzin ver",
     },
-    starting: "Unsloth başlatılıyor...",
+    starting: "Ganjalf başlatılıyor...",
     loadingProjects: "Projeler yükleniyor...",
     loadingModels: "Modeller yükleniyor...",
     nearlyDone: "Neredeyse bitti...",
@@ -6335,7 +6351,7 @@ export const tr = {
     banner: {
       dismiss: "Uygulama güncelleme bildirimini kapat",
       failedTitle: "Uygulama güncellemesi başarısız oldu",
-      newVersion: "Yeni Unsloth sürümü",
+      newVersion: "Yeni Ganjalf sürümü",
       backendRecovered:
         "Arka uç kurtarıldı. Tanılama bilgileri hâlâ kullanılabilir.",
       linuxManual: "Linux paketini kurmak için GitHub sürüm sayfasını açın",
@@ -6387,9 +6403,9 @@ export const tr = {
     newBackend: "Yeni çalışma zamanı arka ucu",
     newUpdate: "Yeni çalışma zamanı güncellemesi",
     hideUpdate:
-      "Unsloth yeniden açılana kadar {component} güncellemesini gizle",
+      "Ganjalf yeniden açılana kadar {component} güncellemesini gizle",
     hideUpdates:
-      "Unsloth yeniden açılana kadar {components} güncellemelerini gizle",
+      "Ganjalf yeniden açılana kadar {components} güncellemelerini gizle",
     whatsNew: "Yenilikler",
     hideWhatsNew: "Yenilikleri gizle",
     later: "Daha sonra",
@@ -6453,7 +6469,7 @@ export const tr = {
     },
   },
   onboarding: {
-    dialogTitle: "Unsloth’u kurun",
+    dialogTitle: "Ganjalf’u kurun",
     close: "Kapat",
     back: "Geri",
     continue: "Devam",
@@ -6461,15 +6477,14 @@ export const tr = {
     getStarted: "Başlayın",
     progress: "Adım {current} / {total}",
     welcome: {
-      title: "Unsloth’a hoş geldiniz",
+      title: "Ganjalf’a hoş geldiniz",
       titleName: "Hoş geldiniz, {name}",
       body: "Açık modelleri doğrudan bilgisayarınızda çalıştırın ve eğitin.",
     },
     profile: {
       label: "Adınız",
       placeholder: "Size nasıl hitap edelim?",
-      initials: "Baş harfler",
-      sloth: "Tembel hayvan",
+      defaultPicture: "Ganjalf logosu",
       upload: "Yükle",
       uploading: "Yükleniyor…",
       yours: "Fotoğrafınız",

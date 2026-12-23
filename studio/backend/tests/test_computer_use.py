@@ -1547,7 +1547,7 @@ def test_each_chord_goes_to_the_app_then_in_front(desktop):
 
     desktop.key = to_unsloth
     refused = run({"action": "key", "keys": "tab", "repeat": 3}, approved = True)
-    assert "Unsloth's own window" in refused and sent == ["tab"]
+    assert "Ganjalf's own window" in refused and sent == ["tab"]
 
 
 def test_blocking_wins_over_always_allowed(desktop):

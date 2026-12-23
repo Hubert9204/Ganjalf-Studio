@@ -20,8 +20,8 @@ from studio_mcp.forward import forward
 from studio_mcp.media import image_gallery_path, video_frame_path, video_gallery_path
 
 PATH_REMOTE = (
-    "File paths work only when the agent runs on the Unsloth Studio computer. "
-    "Send data_url/data_base64 or an Unsloth Studio id instead."
+    "File paths work only when the agent runs on the Ganjalf Studio computer. "
+    "Send data_url/data_base64 or a Ganjalf Studio id instead."
 )
 MAX_IMAGE_BYTES = 32 * 1024 * 1024 * 3 // 4
 IMAGE_MIMES = ("image/png", "image/jpeg", "image/webp")
@@ -48,7 +48,7 @@ class ImageInput(BaseModel):
         if self.frame is not None and self.video_id is None:
             raise ValueError("frame goes with video_id.")
         if self.video_id is not None and not _MEDIA_ID.match(self.video_id):
-            raise ValueError("Unsloth Studio video ids are letters, digits, - and _.")
+            raise ValueError("Ganjalf Studio video ids are letters, digits, - and _.")
         return self
 
 
@@ -187,7 +187,7 @@ class AudioInput(BaseModel):
             raise ValueError("end_s must be after start_s.")
         for value in (self.input_id, self.clip_id, self.voice_id, self.video_id):
             if value is not None and not _AUDIO_ID.match(value):
-                raise ValueError("Unsloth Studio audio ids are letters, digits, - and _.")
+                raise ValueError("Ganjalf Studio audio ids are letters, digits, - and _.")
         return self
 
     @property
@@ -211,7 +211,7 @@ async def upload_audio(caller: Caller, data: bytes, name: str) -> str:
     )
     record = raise_for_route(response)
     if not isinstance(record, dict) or not isinstance(record.get("id"), str):
-        raise ToolError("Unsloth Studio did not store the audio")
+        raise ToolError("Ganjalf Studio did not store the audio")
     return record["id"]
 
 
@@ -231,7 +231,7 @@ async def audio_ref(caller: Caller, audio: AudioInput) -> dict[str, str]:
         )
         record = raise_for_route(response)
         if not isinstance(record, dict) or not isinstance(record.get("id"), str):
-            raise ToolError("Unsloth Studio did not store the video's audio")
+            raise ToolError("Ganjalf Studio did not store the video's audio")
         return {"input_id": record["id"]}
     for key in ("input_id", "clip_id", "voice_id"):
         value = getattr(audio, key)

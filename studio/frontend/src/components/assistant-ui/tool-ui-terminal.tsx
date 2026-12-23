@@ -13,6 +13,7 @@ import {
   ToolFallbackRoot,
   ToolFallbackTrigger,
 } from "./tool-fallback";
+import { toolState } from "./tool-state";
 import { isToolCallRunning, toolArgText } from "./tool-arg-text";
 import { CopyBtn, ToolCodeCell } from "./tool-code-cell";
 import { ToolLiveOutput } from "./tool-live-output";
@@ -76,6 +77,7 @@ const TerminalToolUIImpl: ToolCallMessagePartComponent = ({
         toolName={command ? `$ ${command.slice(0, 60)}` : "Terminal"}
         status={status}
         icon={TerminalIcon}
+        state={toolState(status, result, awaitingApproval)}
       />
       <ToolFallbackContent>
         {command && (

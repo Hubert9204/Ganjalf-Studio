@@ -842,7 +842,7 @@ class SdCppEngine:
         t0 = time.time()
         # A generation admitted before quit can reach Popen after the shutdown sweep snapshot; sd-cli would then run unreaped, holding VRAM past exit.
         if is_process_shutting_down():
-            raise SdCppCancelled("Unsloth is shutting down; not starting sd-cli.")
+            raise SdCppCancelled("Ganjalf is shutting down; not starting sd-cli.")
         proc = subprocess.Popen(
             cmd,
             stdout = subprocess.PIPE,
@@ -862,7 +862,7 @@ class SdCppEngine:
         if is_process_shutting_down():
             logger.info("shutdown began during the spawn; killing the new sd-cli")
             _terminate(proc)
-            raise SdCppCancelled("Unsloth is shutting down; not starting sd-cli.")
+            raise SdCppCancelled("Ganjalf is shutting down; not starting sd-cli.")
         # Drains stdout on a thread so the timeout holds even if the child hangs without printing.
         tail: deque[str] = deque(maxlen = 200)
         line_q: "queue.Queue[Optional[str]]" = queue.Queue()

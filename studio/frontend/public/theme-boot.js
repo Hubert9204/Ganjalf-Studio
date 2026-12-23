@@ -3,11 +3,11 @@
 
 // Apply the stored theme before first paint. External classic script since CSP is script-src 'self'.
 try {
-  // Guarded reads so blocked localStorage still falls back to the OS preference.
-  var theme = "system";
+  // Guarded reads so blocked localStorage still falls back to the default, which is dark.
+  var theme = "dark";
   var palette = null;
   try {
-    theme = localStorage.getItem("theme") || "system";
+    theme = localStorage.getItem("theme") || "dark";
     palette = localStorage.getItem("palette");
   } catch (e) {}
   var dark =

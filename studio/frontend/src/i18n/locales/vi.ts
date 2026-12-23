@@ -73,7 +73,7 @@ export const vi = {
     materialLiquid3d: "Liquid Glass 3D",
     materialMacos: "Kính hệ thống macOS",
     materialMacosNote: "Dùng chất liệu cửa sổ trong mờ của macOS nên màn hình nền sẽ hiện qua.",
-    materialNativeFailed: "Phiên bản Unsloth Desktop này không thể dùng chất liệu macOS. Hãy cập nhật ứng dụng để bật.",
+    materialNativeFailed: "Phiên bản Ganjalf Desktop này không thể dùng chất liệu macOS. Hãy cập nhật ứng dụng để bật.",
     glassTheme: "Giao diện kính",
     materialStyle: "Kiểu",
     materialMenus: "Menu kính",
@@ -86,18 +86,18 @@ export const vi = {
     lensShrink: "Thu nhỏ",
   },
   linkMenu: {
-    openInBrowser: "Mở trong trình duyệt Unsloth",
+    openInBrowser: "Mở trong trình duyệt Ganjalf",
     openExternal: "Mở trong trình duyệt bên ngoài",
     copyLink: "Sao chép liên kết",
     saveLinkAs: "Lưu liên kết thành…",
-    alwaysInBrowser: "Luôn mở liên kết trong trình duyệt Unsloth",
+    alwaysInBrowser: "Luôn mở liên kết trong trình duyệt Ganjalf",
     linkCopied: "Đã sao chép liên kết",
     copyFailed: "Không thể sao chép.",
     saveFailed: "Không thể lưu tệp.",
     openFile: "Mở tệp",
     openDefaultApp: "Mở bằng ứng dụng mặc định",
     openWith: "Mở bằng",
-    unslothBrowser: "Trình duyệt Unsloth",
+    unslothBrowser: "Trình duyệt Ganjalf",
     newChat: "Cuộc trò chuyện mới",
     browserTab: "Thẻ trình duyệt mới",
     saveAs: "Lưu thành…",
@@ -185,22 +185,22 @@ export const vi = {
       siteInvalid: "Nhập một trang web như example.com hoặc *.example.com.",
     },
     agent: {
-      working: "Unsloth đang duyệt web trong thẻ này",
-      waiting: "Unsloth cần bạn trả lời trong trình duyệt cho {chat}",
+      working: "Ganjalf đang duyệt web trong thẻ này",
+      waiting: "Ganjalf cần bạn trả lời trong trình duyệt cho {chat}",
       otherChat: "một cuộc trò chuyện khác",
       show: "Hiển thị",
       stop: "Dừng",
       allow: "Cho phép",
       deny: "Từ chối",
       ask: {
-        open: "Cho phép Unsloth mở {host}?",
-        signIn: "Cho phép Unsloth đăng nhập trên {host}?",
-        submit: "Cho phép Unsloth gửi biểu mẫu này trên {host}?",
-        click: "Cho phép Unsloth nhấp vào “{name}” trên {host}?",
-        history: "Cho phép Unsloth đọc lịch sử duyệt web của bạn?",
-        script: "Cho phép Unsloth chạy tập lệnh này trên {host}?",
+        open: "Cho phép Ganjalf mở {host}?",
+        signIn: "Cho phép Ganjalf đăng nhập trên {host}?",
+        submit: "Cho phép Ganjalf gửi biểu mẫu này trên {host}?",
+        click: "Cho phép Ganjalf nhấp vào “{name}” trên {host}?",
+        history: "Cho phép Ganjalf đọc lịch sử duyệt web của bạn?",
+        script: "Cho phép Ganjalf chạy tập lệnh này trên {host}?",
         pointer:
-          "Cho phép Unsloth nhấp vào các phần không có nhãn của {host}, chẳng hạn như canvas?",
+          "Cho phép Ganjalf nhấp vào các phần không có nhãn của {host}, chẳng hạn như canvas?",
       },
       step: {
         open: "Đang mở {detail}",
@@ -304,7 +304,7 @@ export const vi = {
     openLinksSettingDescription:
       "Nơi mở liên kết trong cuộc trò chuyện: trình duyệt mặc định của bạn hoặc một thẻ trong trình duyệt bên cạnh cuộc trò chuyện. Liên kết đến địa chỉ cục bộ luôn mở trong trình duyệt mặc định của bạn.",
     linkDestinationDefault: "Trình duyệt mặc định",
-    linkDestinationPanel: "Trình duyệt Unsloth",
+    linkDestinationPanel: "Trình duyệt Ganjalf",
     openFilesSetting: "Mở tệp trong trình duyệt",
     openFilesSettingDescription:
       "Tài liệu bạn đính kèm, như PDF, tệp Office, HTML và văn bản, sẽ mở trong một thẻ trình duyệt bên cạnh cuộc trò chuyện thay vì cửa sổ xem trước.",
@@ -362,7 +362,7 @@ export const vi = {
     importBookmarksDoneMany: "Đã nhập {count} dấu trang.",
     importBookmarksNone: "Tệp đó không có dấu trang mới nào.",
     importBookmarksPartial:
-      "Đã nhập {count}, nhưng {leftOut} dấu trang khác không vừa: Unsloth lưu tối đa {max} dấu trang.",
+      "Đã nhập {count}, nhưng {leftOut} dấu trang khác không vừa: Ganjalf lưu tối đa {max} dấu trang.",
     importBookmarksFailed:
       "Không thể đọc tệp đó. Hãy chọn một tệp HTML dấu trang được xuất từ trình duyệt.",
     downloadsTitle: "Tải xuống",
@@ -411,7 +411,7 @@ export const vi = {
     importHistoryDoneOne: "Đã nhập {count} lượt truy cập.",
     importHistoryDoneMany: "Đã nhập {count} lượt truy cập.",
     importHistoryNone: "Không có lượt truy cập mới trong tệp đó.",
-    importHistoryPartial: "Đã nhập {count}, nhưng {leftOut} lượt truy cập cũ hơn bị bỏ qua: chúng vượt quá khoảng thời gian hoặc số lượt truy cập mà Unsloth lưu giữ.",
+    importHistoryPartial: "Đã nhập {count}, nhưng {leftOut} lượt truy cập cũ hơn bị bỏ qua: chúng vượt quá khoảng thời gian hoặc số lượt truy cập mà Ganjalf lưu giữ.",
     importHistoryFailed: "Không đọc được tệp đó. Hãy chọn tệp History.json được xuất từ Safari hoặc Google Takeout.",
     downloadSiteAllow: "Luôn cho phép",
     downloadSiteAllowAll: "Cho phép cả chương trình",
@@ -459,7 +459,7 @@ export const vi = {
     annotationScreenshotsNever: "Không bao giờ đính kèm",
     clearDataSetting: "Xóa dữ liệu duyệt web",
     clearDataSettingDescription:
-      "Xóa lịch sử duyệt web, lịch sử tải xuống và các trang được lưu trong bộ nhớ đệm. Trang chỉ giữ cookie và dữ liệu trang web cho đến khi Unsloth được tải lại.",
+      "Xóa lịch sử duyệt web, lịch sử tải xuống và các trang được lưu trong bộ nhớ đệm. Trang chỉ giữ cookie và dữ liệu trang web cho đến khi Ganjalf được tải lại.",
     manage: "Quản lý",
     fullView: {
       enter: "Vào chế độ toàn màn hình",
@@ -553,7 +553,7 @@ export const vi = {
       openFailed: "Không thể mở {name}.",
       wrap: "Ngắt dòng",
       reactNeedsNode:
-        "Bản xem trước React cần Node.js 20.19 trở lên. Hãy cài đặt nếu còn thiếu, rồi chạy lại trình thiết lập Unsloth.",
+        "Bản xem trước React cần Node.js 20.19 trở lên. Hãy cài đặt nếu còn thiếu, rồi chạy lại trình thiết lập Ganjalf.",
       reactFailed:
         "Không thể chuẩn bị bản xem trước này. Hãy chạy lại để thử lại.",
     },
@@ -662,7 +662,7 @@ export const vi = {
         "{host} yêu cầu khách truy cập chứng minh họ là người thật, điều mà chế độ xem trong ứng dụng không thể làm ở đây. Hãy mở trang trong trình duyệt của bạn.",
       botCheckDescriptionWeb:
         "{host} yêu cầu khách truy cập chứng minh họ là người thật, điều mà chế độ xem trong ứng dụng không thể làm ở đây. Hãy mở trang trong trình duyệt của bạn hoặc trong {app}, nơi có thể mở trang này.",
-      desktopApp: "Unsloth Desktop",
+      desktopApp: "Ganjalf Desktop",
       resubmit:
         "Trang này được tạo từ một biểu mẫu. Tải lại trang sẽ gửi lại biểu mẫu, có thể lặp lại thao tác mà biểu mẫu đã thực hiện.",
       upload:
@@ -685,7 +685,7 @@ export const vi = {
       blockedLocal:
         "Không thể mở địa chỉ cục bộ này ở đây. Hãy nhập địa chỉ vào thanh địa chỉ để mở.",
       studioAddress:
-        "Đây là địa chỉ của chính Unsloth, nên không thể mở trong bảng trình duyệt.",
+        "Đây là địa chỉ của chính Ganjalf, nên không thể mở trong bảng trình duyệt.",
       clearDataSettingDescription:
         "Xóa lịch sử duyệt web, lịch sử tải xuống, các trang trong bộ nhớ đệm, cùng cookie và dữ liệu trang web mà các trang lưu giữ, khiến bạn bị đăng xuất khỏi các trang web.",
       clearDataDescription:
@@ -714,15 +714,15 @@ export const vi = {
       anyApp: "Sử dụng máy tính",
       anyAppDescription: "Cho phép mô hình nhìn thấy màn hình và điều khiển <b>chuột và bàn phím</b>. Các cuộc trò chuyện sẽ xin phép trước khi bắt đầu, trước khi dùng một ứng dụng mới và trước mọi thao tác rủi ro. Ảnh chụp màn hình được gửi đến mô hình bạn đang trò chuyện.",
       browser: "Trình duyệt",
-      desktopOnlyDescription: "Sử dụng máy tính chạy trong ứng dụng Unsloth trên máy tính. Mở phần cài đặt này ở đó để bật.",
-      browserDescription: "Cho phép mô hình mở trang trong bảng trình duyệt của Unsloth, đọc trang, rồi nhấp và nhập thay bạn.",
+      desktopOnlyDescription: "Sử dụng máy tính chạy trong ứng dụng Ganjalf trên máy tính. Mở phần cài đặt này ở đó để bật.",
+      browserDescription: "Cho phép mô hình mở trang trong bảng trình duyệt của Ganjalf, đọc trang, rồi nhấp và nhập thay bạn.",
       screen: "Xem màn hình",
       screenDescription: "macOS yêu cầu quyền này trong \"Screen & System Audio Recording\".",
       input: "Dùng chuột và bàn phím",
       inputDescription: "macOS yêu cầu quyền này trong \"Trợ năng\".",
       allowed: "Đã cho phép",
       allow: "Cho phép",
-      restartNote: "Sau khi cho phép cả hai trong Cài đặt hệ thống, hãy khởi động lại Unsloth.",
+      restartNote: "Sau khi cho phép cả hai trong Cài đặt hệ thống, hãy khởi động lại Ganjalf.",
       coordinates: "Cách mô hình trỏ",
       coordinatesDescription: "Tự động chọn theo họ mô hình. Hãy đổi nếu cú nhấp rơi sai vị trí.",
       coordinatesAuto: "Tự động",
@@ -786,7 +786,7 @@ export const vi = {
       "Đặt seed ngẫu nhiên của công cụ chạy. Các cuộc trò chuyện đồng thời vẫn có thể làm thay đổi câu trả lời được lấy mẫu.",
     default: "Mặc định",
     installRequired: "cần cài đặt",
-    ownerRequired: "Hãy nhờ chủ sở hữu Unsloth cài đặt công cụ chạy này.",
+    ownerRequired: "Hãy nhờ chủ sở hữu Ganjalf cài đặt công cụ chạy này.",
     cancelInstall: "Hủy cài đặt",
     installed: "Đã cài đặt {version}",
     repair: "Sửa chữa",
@@ -800,9 +800,9 @@ export const vi = {
     confirm: "Cài đặt {engine} {version}? Có thể cần tải xuống vài GB.",
     confirmSized: "Cài đặt {engine} {version}? Cần tải xuống khoảng {size}.",
     wslSetup:
-      "Trên Windows, {engine} chạy trong một môi trường WSL2 riêng do Unsloth thiết lập. Bạn sẽ thấy một yêu cầu cấp quyền quản trị viên và có thể cần khởi động lại.",
+      "Trên Windows, {engine} chạy trong một môi trường WSL2 riêng do Ganjalf thiết lập. Bạn sẽ thấy một yêu cầu cấp quyền quản trị viên và có thể cần khởi động lại.",
     wslReady:
-      "Trên Windows, {engine} chạy bên trong môi trường WSL2 riêng của Unsloth.",
+      "Trên Windows, {engine} chạy bên trong môi trường WSL2 riêng của Ganjalf.",
     wslRestart:
       "Hãy khởi động lại Windows để hoàn tất việc bật WSL2, rồi nhấp lại vào Cài đặt.",
     background: "Cài đặt ở chế độ nền.",
@@ -826,13 +826,13 @@ export const vi = {
     copied: "Đã sao chép lệnh",
     copyFailed: "Không thể sao chép lệnh",
     copiedRunIt:
-      "Đã sao chép lệnh. Hãy chạy lệnh trong terminal trên máy tính đang chạy Unsloth, rồi chuyển sang mức Cao.",
+      "Đã sao chép lệnh. Hãy chạy lệnh trong terminal trên máy tính đang chạy Ganjalf, rồi chuyển sang mức Cao.",
     ownerOnly:
-      "Chỉ chủ sở hữu mới có thể cài đặt, từ máy tính đang chạy Unsloth.",
+      "Chỉ chủ sở hữu mới có thể cài đặt, từ máy tính đang chạy Ganjalf.",
     windowsNote:
       "Cần một bước quản trị viên sau mỗi lần khởi động lại. MXC là bản xem trước, không phải ranh giới bảo mật.",
     running:
-      "Đang thiết lập. Hãy chấp thuận yêu cầu nhập mật khẩu hoặc cấp quyền quản trị viên trên máy tính đang chạy Unsloth…",
+      "Đang thiết lập. Hãy chấp thuận yêu cầu nhập mật khẩu hoặc cấp quyền quản trị viên trên máy tính đang chạy Ganjalf…",
     succeeded: "Sandbox của hệ điều hành đã sẵn sàng. Sandbox mức Cao đã bật.",
     stillUnavailable:
       "Đã thiết lập xong, nhưng sandbox của hệ điều hành vẫn không vượt qua bước kiểm tra.",
@@ -1078,6 +1078,23 @@ export const vi = {
     shutdown: "Tắt",
   },
   shell: {
+    toolState: {
+      running: "Đang chạy",
+      waiting: "Đang chờ bạn",
+      done: "Xong",
+      failed: "Lỗi",
+      cancelled: "Đã hủy",
+    },
+    statusBox: {
+      label: "Trạng thái hệ thống",
+      offline: "Không kết nối được máy chủ",
+      connecting: "Đang kết nối…",
+      loading: "Đang tải mô hình",
+      generating: "Đang viết câu trả lời",
+      ready: "Sẵn sàng",
+      noModel: "Chưa tải mô hình trò chuyện nào",
+      open: "Mở tài nguyên",
+    },
     helpMenu: {
       documentation: "Tài liệu",
       keyboardShortcuts: "Phím tắt",
@@ -1085,7 +1102,7 @@ export const vi = {
       troubleshooting: "Khắc phục sự cố",
       systemStatus: "Trạng thái hệ thống",
       sendFeedback: "Gửi phản hồi",
-      about: "Giới thiệu về Unsloth",
+      about: "Giới thiệu về Ganjalf",
     },
     find: {
       label: "Tìm trong trang",
@@ -1105,7 +1122,7 @@ export const vi = {
     },
     beta: "BETA",
     brand: "unsloth",
-    product: "Unsloth",
+    product: "Ganjalf",
     accountMenu: "Menu tài khoản của {name}",
     updateAvailable: "Có bản cập nhật",
     resize: {
@@ -1114,7 +1131,7 @@ export const vi = {
       drag: "Kéo để đổi kích thước",
     },
     aria: {
-      home: "Trang chủ Unsloth",
+      home: "Trang chủ Ganjalf",
       closeSidebar: "Đóng thanh bên",
       openSidebar: "Mở thanh bên",
       resizeSidebar: "Đổi kích thước hoặc thu gọn thanh bên",
@@ -1321,7 +1338,7 @@ export const vi = {
       signInNameSave: "Lưu tên",
       title: "Tài khoản",
       description:
-        "Tạo tài khoản Unsloth riêng tư. Người dùng mới đăng nhập bằng mã thiết lập dùng một lần và tự chọn mật khẩu.",
+        "Tạo tài khoản Ganjalf riêng tư. Người dùng mới đăng nhập bằng mã thiết lập dùng một lần và tự chọn mật khẩu.",
       username: "Tên người dùng",
       create: "Tạo tài khoản",
       createDescription: "Chia sẻ mã thiết lập để họ có thể tự chọn mật khẩu.",
@@ -1377,7 +1394,7 @@ export const vi = {
     title: "Cài đặt",
     dialog: {
       title: "Cài đặt",
-      description: "Quản lý tùy chọn Unsloth của bạn.",
+      description: "Quản lý tùy chọn Ganjalf của bạn.",
       closeAriaLabel: "Đóng cài đặt",
       searchPlaceholder: "Tìm kiếm cài đặt…",
       searchNoResults: "Không tìm thấy cài đặt nào.",
@@ -1427,7 +1444,7 @@ export const vi = {
       showGeneratedMediaDescription:
         "Hình ảnh, video và âm thanh từ các trang Hình ảnh, Video và Âm thanh.",
       showFineTunesDescription:
-        "Các mô hình bạn đã huấn luyện hoặc xuất trong Unsloth.",
+        "Các mô hình bạn đã huấn luyện hoặc xuất trong Ganjalf.",
       deletingSection: "Xóa",
       confirmDelete: "Xác nhận trước khi xóa",
       confirmDeleteDescription:
@@ -1453,14 +1470,14 @@ export const vi = {
       storageError: "Không thể đọc dung lượng lưu trữ của Thư viện.",
       locationsSection: "Tệp trên ổ đĩa",
       locationsDescription:
-        "Nơi Unsloth lưu từng loại tệp. Thư mục trong Thư viện chỉ là nhãn bên trong Unsloth, không phải thư mục trên ổ đĩa. Các mô hình tinh chỉnh và bản xuất được giữ nguyên vị trí, vì quá trình huấn luyện và các cuộc trò chuyện tham chiếu đến chúng theo đường dẫn.",
+        "Nơi Ganjalf lưu từng loại tệp. Thư mục trong Thư viện chỉ là nhãn bên trong Ganjalf, không phải thư mục trên ổ đĩa. Các mô hình tinh chỉnh và bản xuất được giữ nguyên vị trí, vì quá trình huấn luyện và các cuộc trò chuyện tham chiếu đến chúng theo đường dẫn.",
       locationUploads: "Tệp tải lên Thư viện",
       locationExports: "Bản xuất",
       revealFailed: "Không thể mở trình quản lý tệp",
       locationReset: "Đặt lại",
       locationMoveTitle: "Di chuyển {name} sang thư mục mới",
       locationMoveDescription:
-        "Chọn bất kỳ thư mục nào. Nếu thư mục đó đã có tệp, Unsloth sẽ tạo thư mục riêng bên trong. Mọi thứ hiện có ở đây cũng sẽ được di chuyển.",
+        "Chọn bất kỳ thư mục nào. Nếu thư mục đó đã có tệp, Ganjalf sẽ tạo thư mục riêng bên trong. Mọi thứ hiện có ở đây cũng sẽ được di chuyển.",
       locationMoveAction: "Di chuyển đến đây",
       locationMoving: "Đang di chuyển {name}…",
       locationMoved: "Đã di chuyển {name}",
@@ -1575,7 +1592,7 @@ export const vi = {
         },
         logOut: {
           label: "Đăng xuất",
-          description: "Đăng xuất khỏi Unsloth",
+          description: "Đăng xuất khỏi Ganjalf",
         },
         approveToolRequest: {
           label: "Phê duyệt yêu cầu",
@@ -1792,14 +1809,14 @@ export const vi = {
       osIsolation: "Sandbox hệ điều hành ({backend})",
       softwareSafeguards: "Biện pháp bảo vệ bằng phần mềm",
       noReason:
-        "Chưa có sandbox hệ điều hành nào hoạt động ở đây, nên Unsloth sẽ kiểm tra từng lệnh gọi thay thế.",
+        "Chưa có sandbox hệ điều hành nào hoạt động ở đây, nên Ganjalf sẽ kiểm tra từng lệnh gọi thay thế.",
       runsInCmd:
         "Chạy trong cmd.exe, vì Git Bash không thể khởi động trong sandbox của Windows.",
       loadError: "Không thể tải trạng thái sandbox",
       saveError: "Không thể lưu cài đặt sandbox",
       prepareError: "Không thể chuẩn bị máy tính này",
       unsupported:
-        "Máy chủ Unsloth này chưa báo cáo trạng thái sandbox. Hãy cập nhật Unsloth để quản lý tại đây.",
+        "Máy chủ Ganjalf này chưa báo cáo trạng thái sandbox. Hãy cập nhật Ganjalf để quản lý tại đây.",
       windowsSection: "Sandbox của Windows (bản xem trước)",
       windowsDescription:
         "Sandbox MXC của Microsoft. Sandbox này dùng container tích hợp sẵn trong Windows, hoặc một phương án dự phòng trên các phiên bản Windows không có container đó.",
@@ -1813,11 +1830,11 @@ export const vi = {
       optInNotNeeded:
         "Không cần thiết trên máy tính này, vì container tích hợp sẵn hoạt động.",
       disclosure:
-        "Phương án dự phòng cần một bước quản trị viên một lần, Chuẩn bị máy tính này, và phải lặp lại sau mỗi lần khởi động lại. Khi một công cụ chạy, Unsloth cấp cho nó quyền truy cập tạm thời vào các thư mục cần thiết. MXC vẫn là bản xem trước, không phải là ranh giới bảo mật.",
+        "Phương án dự phòng cần một bước quản trị viên một lần, Chuẩn bị máy tính này, và phải lặp lại sau mỗi lần khởi động lại. Khi một công cụ chạy, Ganjalf cấp cho nó quyền truy cập tạm thời vào các thư mục cần thiết. MXC vẫn là bản xem trước, không phải là ranh giới bảo mật.",
       lockedDacl: "Được đặt bởi UNSLOTH_MXC_ALLOW_DACL_FALLBACK",
       grantsLabel: "Khởi động công cụ nhanh hơn",
       grantsDescription:
-        "Giữ quyền truy cập chỉ đọc vào các thư mục runtime của chính Unsloth giữa các lệnh gọi. Khi tắt, mỗi lệnh gọi sẽ khởi động chậm hơn vài giây.",
+        "Giữ quyền truy cập chỉ đọc vào các thư mục runtime của chính Ganjalf giữa các lệnh gọi. Khi tắt, mỗi lệnh gọi sẽ khởi động chậm hơn vài giây.",
       lockedGrants: "Được đặt bởi UNSLOTH_MXC_PERSISTENT_READ_GRANTS",
       memoryLabel: "Giới hạn bộ nhớ",
       memoryDescription:
@@ -1837,7 +1854,7 @@ export const vi = {
       prepDeclined: "Yêu cầu cấp quyền quản trị viên đã bị từ chối.",
       prepFailed: "Chuẩn bị không thành công.",
       setupLabel: "Sandbox hệ điều hành",
-      setupCommandHint: "Chạy lệnh này trên máy tính đang chạy Unsloth:",
+      setupCommandHint: "Chạy lệnh này trên máy tính đang chạy Ganjalf:",
       macosBuiltIn: "macOS có sẵn sandbox tích hợp, nên không cần cài đặt gì.",
       setupKeywords:
         "cài đặt thiết lập install setup bubblewrap bwrap seatbelt mxc sudo pkexec apparmor uac",
@@ -1873,7 +1890,7 @@ export const vi = {
         "Toàn quyền truy cập sẽ tắt sandbox. Cài đặt này sẽ áp dụng lại khi bạn chọn mức khác.",
       learnMore: "Tìm hiểu thêm",
       managedNote:
-        "Chủ sở hữu máy chủ Unsloth này thiết lập sandbox hệ điều hành.",
+        "Chủ sở hữu máy chủ Ganjalf này thiết lập sandbox hệ điều hành.",
       trustedFoldersTitle: "Thư mục tin cậy",
       trustedFoldersLabel: "Chạy không cần hỏi",
       trustedFoldersDescription: "Python và Terminal có thể đọc và chạy tệp trong các thư mục này mà không cần xin phê duyệt, chỉ trong các cuộc trò chuyện của riêng bạn. Ghi vào các thư mục này vẫn cần hỏi. Mỗi dòng một thư mục.",
@@ -1882,7 +1899,7 @@ export const vi = {
       trustedFoldersSaveError: "Không thể lưu các thư mục tin cậy.",
     },
     debugging: {
-      description: "Đọc nhật ký Unsloth mà không cần rời khỏi ứng dụng.",
+      description: "Đọc nhật ký Ganjalf mà không cần rời khỏi ứng dụng.",
       logSection: "Tệp nhật ký",
       source: "Tệp nhật ký",
       sourceHint:
@@ -1932,9 +1949,9 @@ export const vi = {
       openLogsFolderFailed: "Không thể mở thư mục nhật ký.",
       exportFailed: "Không thể tải xuống nhật ký.",
       exportTooOld:
-        "Backend Unsloth đang chạy quá cũ để xuất nhật ký. Hãy cập nhật backend đó và khởi động lại.",
+        "Backend Ganjalf đang chạy quá cũ để xuất nhật ký. Hãy cập nhật backend đó và khởi động lại.",
       exportForbidden:
-        "Tải xuống tất cả nhật ký cần một phiên Unsloth đã đăng nhập. Khóa API là không đủ.",
+        "Tải xuống tất cả nhật ký cần một phiên Ganjalf đã đăng nhập. Khóa API là không đủ.",
       keywords:
         "gỡ lỗi nhật ký lỗi sự cố treo khắc phục chẩn đoán thất bại debug debugging log logs error errors crash traceback stack trace troubleshoot diagnostics failed",
     },
@@ -1945,15 +1962,15 @@ export const vi = {
       dictation: {
         audioUploadTitle: "Đọc chính tả bằng bản ghi âm",
         audioUploadDescription:
-          "Trình duyệt của bạn yêu cầu kết nối bảo mật (HTTPS) để ghi âm trực tiếp trong Unsloth. Trên kết nối HTTP này, hãy dùng ứng dụng ghi âm trên điện thoại hoặc chọn một bản ghi âm đã lưu. Máy chủ Unsloth của bạn sẽ chép lời âm thanh và thêm văn bản vào tin nhắn của bạn.",
+          "Trình duyệt của bạn yêu cầu kết nối bảo mật (HTTPS) để ghi âm trực tiếp trong Ganjalf. Trên kết nối HTTP này, hãy dùng ứng dụng ghi âm trên điện thoại hoặc chọn một bản ghi âm đã lưu. Máy chủ Ganjalf của bạn sẽ chép lời âm thanh và thêm văn bản vào tin nhắn của bạn.",
         audioUploadChooseFile: "Chọn bản ghi âm",
         audioUploadRecord: "Ghi âm",
         audioUploadIphoneHint:
           "Trên iPhone, hãy lưu bản ghi âm từ Ghi âm hoặc một ứng dụng ghi âm khác, rồi chọn bản ghi đó tại đây.",
         audioUploadServerModelNote:
-          "Bản ghi âm này dùng mô hình cục bộ hiển thị ở trên trên máy chủ Unsloth, ngay cả khi đọc chính tả thông thường dùng công cụ khác.",
+          "Bản ghi âm này dùng mô hình cục bộ hiển thị ở trên trên máy chủ Ganjalf, ngay cả khi đọc chính tả thông thường dùng công cụ khác.",
         audioUploadAutomatic: "Tự động",
-        audioUploadModelReady: "Đã sẵn sàng trên máy chủ Unsloth này",
+        audioUploadModelReady: "Đã sẵn sàng trên máy chủ Ganjalf này",
         audioUploadRetryTitle: "Không thể chép lời {file}",
         audioUploadRetry: "Thử chép lời lại",
         audioUploadChooseModel:
@@ -2057,7 +2074,7 @@ export const vi = {
           "Cho phép truy cập micrô để hiển thị tên thiết bị",
         allowMicrophone: "Cho phép micrô",
         micAccessBlocked:
-          "Quyền truy cập micrô đã bị chặn. Hãy cho phép truy cập micrô cho trang Unsloth này, rồi thử lại.",
+          "Quyền truy cập micrô đã bị chặn. Hãy cho phép truy cập micrô cho trang Ganjalf này, rồi thử lại.",
         micAccessBlockedDesktop:
           "Quyền truy cập micrô đã bị chặn. Hãy thử lại và chọn Cho phép, hoặc bật micrô trong cài đặt quyền riêng tư của hệ thống.",
         micAccessUnsupported:
@@ -2133,7 +2150,7 @@ export const vi = {
         engineStudioDescription:
           "Đọc bằng mô hình đã nạp trong Âm thanh › Chuyển văn bản thành giọng nói",
         engineSystem: "Giọng nói hệ thống",
-        engineStudio: "Mô hình Unsloth",
+        engineStudio: "Mô hình Ganjalf",
         engineCustom: "Endpoint tùy chỉnh",
         engineCustomDescription:
           "Một máy chủ TTS tương thích OpenAI trong các kết nối của bạn (ví dụ: Kokoro)",
@@ -2174,7 +2191,7 @@ export const vi = {
     },
     general: {
       title: "Chung",
-      description: "Tùy chọn chung cho Unsloth.",
+      description: "Tùy chọn chung cho Ganjalf.",
       account: "Tài khoản",
       huggingFaceToken: "Token Hugging Face",
       huggingFaceTokenDescription:
@@ -2185,7 +2202,7 @@ export const vi = {
       checkingToken: "Đang kiểm tra token...",
       tokenValidated: "Token đã được xác thực",
       password: "Mật khẩu",
-      passwordDescription: "Thay đổi mật khẩu cho tài khoản Unsloth này.",
+      passwordDescription: "Thay đổi mật khẩu cho tài khoản Ganjalf này.",
       passwordDialog: {
         trigger: "Đổi mật khẩu",
         title: "Đổi mật khẩu",
@@ -2194,7 +2211,7 @@ export const vi = {
         setTrigger: "Đặt mật khẩu từ xa",
         setTitle: "Đặt mật khẩu từ xa",
         setDescription:
-          "Chọn mật khẩu mà các trình duyệt từ xa dùng để đăng nhập với tên unsloth (ít nhất {minLength} ký tự). Ứng dụng Unsloth Desktop vẫn tự động đăng nhập.",
+          "Chọn mật khẩu mà các trình duyệt từ xa dùng để đăng nhập với tên ganjalf (ít nhất {minLength} ký tự). Ứng dụng Ganjalf Desktop vẫn tự động đăng nhập.",
         setSubmit: "Đặt mật khẩu",
         setting: "Đang đặt...",
         setDone: "Đã đặt mật khẩu.",
@@ -2217,7 +2234,7 @@ export const vi = {
       mlWarmup: {
         sectionTitle: "Hiệu suất khởi động",
         description: "Chuẩn bị trước các tính năng đã chọn để sử dụng lần đầu nhanh hơn. Mặc định tất cả đều tắt. Khi bật, các tùy chọn có thể tải các thư viện phụ thuộc dùng chung và tăng mức sử dụng RAM khi không hoạt động.",
-        restartRequired: "Thay đổi có hiệu lực sau khi khởi động lại Unsloth.",
+        restartRequired: "Thay đổi có hiệu lực sau khi khởi động lại Ganjalf.",
         hardwareLabel: "Phát hiện phần cứng",
         hardwareDescription: "Phát hiện GPU và chuẩn bị PyTorch.",
         textLabel: "Mô hình văn bản",
@@ -2296,7 +2313,7 @@ export const vi = {
           "bộ nhớ đệm ngữ cảnh hoán đổi tiếp tục hình ảnh kv cache context swap resume image video",
         apiOnly: "Chỉ gỡ các mô hình được nạp bởi API",
         apiOnlyDescription:
-          "Việc gỡ khi không hoạt động sẽ giữ lại trong bộ nhớ mô hình bạn đã nạp từ Unsloth, và chỉ giải phóng các mô hình do yêu cầu API nạp.",
+          "Việc gỡ khi không hoạt động sẽ giữ lại trong bộ nhớ mô hình bạn đã nạp từ Ganjalf, và chỉ giải phóng các mô hình do yêu cầu API nạp.",
       },
       modelAliases: {
         sectionTitle: "Bí danh mô hình (OpenAI API)",
@@ -2390,17 +2407,17 @@ export const vi = {
       },
       startup: {
         sectionTitle: "Khởi động",
-        launchAtLogin: "Chạy Unsloth khi đăng nhập",
+        launchAtLogin: "Chạy Ganjalf khi đăng nhập",
         launchAtLoginDescription:
-          "Khởi động Unsloth ở chế độ nền khi bạn đăng nhập. Ứng dụng ở trên thanh menu hoặc khay hệ thống cho đến khi bạn mở.",
+          "Khởi động Ganjalf ở chế độ nền khi bạn đăng nhập. Ứng dụng ở trên thanh menu hoặc khay hệ thống cho đến khi bạn mở.",
         closeToTray: "Thu nhỏ vào khay hệ thống khi đóng",
         closeToTrayDescription:
-          "Giữ Unsloth và máy chủ của nó chạy ở chế độ nền khi bạn đóng cửa sổ chính.",
+          "Giữ Ganjalf và máy chủ của nó chạy ở chế độ nền khi bạn đóng cửa sổ chính.",
         closeToTraySaveError:
           "Không thể cập nhật cài đặt thu nhỏ vào khay hệ thống khi đóng.",
         menuBarIcon: "Hiển thị trên thanh menu",
         menuBarIconDescription:
-          "Hiển thị biểu tượng Unsloth trên thanh menu của macOS. Khi bị ẩn, Unsloth sẽ ở trong Dock, kể cả khi khởi động lúc đăng nhập.",
+          "Hiển thị biểu tượng Ganjalf trên thanh menu của macOS. Khi bị ẩn, Ganjalf sẽ ở trong Dock, kể cả khi khởi động lúc đăng nhập.",
         menuBarIconSaveError:
           "Không thể cập nhật cài đặt biểu tượng trên thanh menu.",
         loadError: "Không thể tải cài đặt khởi chạy khi đăng nhập.",
@@ -2410,7 +2427,7 @@ export const vi = {
         sectionTitle: "Nguồn điện",
         keepAwake: "Giữ máy tính luôn thức",
         keepAwakeDescription:
-          "Ngăn máy tính tự chuyển sang chế độ ngủ khi Unsloth đang chạy. Màn hình vẫn có thể tắt.",
+          "Ngăn máy tính tự chuyển sang chế độ ngủ khi Ganjalf đang chạy. Màn hình vẫn có thể tắt.",
         keepAwakeKeywords: "ngủ tạm ngưng chờ ngủ đông nguồn sleep caffeinate",
         loadError: "Không thể tải cài đặt giữ máy tính luôn thức.",
         saveError: "Không thể cập nhật cài đặt giữ máy tính luôn thức.",
@@ -2420,10 +2437,10 @@ export const vi = {
         sourceDescription:
           "Nơi Trung tâm mô hình tìm kiếm và tải xuống. Chọn ModelScope nếu Hugging Face bị chặn hoặc chậm trên mạng của bạn.",
         sourceFallback:
-          "Không thể khởi động ModelScope, nên đang dùng Hugging Face. Hãy kiểm tra nhật ký Unsloth.",
+          "Không thể khởi động ModelScope, nên đang dùng Hugging Face. Hãy kiểm tra nhật ký Ganjalf.",
         autoSourceTitle: "Nguồn mô hình đã chuyển sang ModelScope",
         autoSourceDescription:
-          "Hugging Face thường chậm hoặc bị chặn ở khu vực của bạn, nên Unsloth hiện tải mô hình từ ModelScope.",
+          "Hugging Face thường chậm hoặc bị chặn ở khu vực của bạn, nên Ganjalf hiện tải mô hình từ ModelScope.",
         autoSourceAction: "Mở cài đặt Nguồn mô hình",
         sectionTitle: "Trung tâm mô hình",
         endpoint: "Endpoint Hugging Face",
@@ -2548,19 +2565,19 @@ export const vi = {
         menuSubtitle: "Hỗ trợ tìm kiếm tệp",
         device: "Thiết bị nhúng",
         deviceDescription:
-          "Nơi mô hình nhúng chạy, áp dụng cho mọi mô hình. GPU lập chỉ mục bộ tài liệu lớn nhanh hơn nhưng giữ một phần VRAM cho đến khi Unsloth khởi động lại.",
+          "Nơi mô hình nhúng chạy, áp dụng cho mọi mô hình. GPU lập chỉ mục bộ tài liệu lớn nhanh hơn nhưng giữ một phần VRAM cho đến khi Ganjalf khởi động lại.",
         deviceAuto: "Tự động",
         deviceCpu: "CPU",
         deviceGpu: "GPU",
         deviceLocked: "Được đặt bởi {name}.",
         deviceSaveError: "Không thể thay đổi thiết bị nhúng",
         offlineDocs: {
-          folderLabel: "Tài liệu Unsloth ngoại tuyến",
-          folderDescription: "Lưu toàn bộ tài liệu Unsloth vào một thư mục để dùng khi không có internet.",
-          folderHint: "Unsloth tải unsloth.ai/docs/llms-full.txt vào thư mục này với tên \"Unsloth Docs LLMs Full Text [Documentation] (date).md\" và thay thế bản trước. Liên kết thư mục với một cơ sở tri thức để tìm trong tài liệu khi trò chuyện ngoại tuyến. Thư mục được giữ lại qua các bản cập nhật.",
+          folderLabel: "Tài liệu Ganjalf ngoại tuyến",
+          folderDescription: "Lưu toàn bộ tài liệu Ganjalf vào một thư mục để dùng khi không có internet.",
+          folderHint: "Ganjalf tải unsloth.ai/docs/llms-full.txt vào thư mục này với tên \"Ganjalf Docs LLMs Full Text [Documentation] (date).md\" và thay thế bản trước. Liên kết thư mục với một cơ sở tri thức để tìm trong tài liệu khi trò chuyện ngoại tuyến. Thư mục được giữ lại qua các bản cập nhật.",
           choose: "Chọn",
           autoUpdateLabel: "Cập nhật tài liệu mỗi bản phát hành",
-          autoUpdateDescription: "Tải bản mới lần đầu một phiên bản Unsloth mới khởi động.",
+          autoUpdateDescription: "Tải bản mới lần đầu một phiên bản Ganjalf mới khởi động.",
           downloadNow: "Tải ngay",
           downloading: "Đang tải tài liệu…",
           notDownloaded: "Chưa tải",
@@ -2617,19 +2634,19 @@ export const vi = {
         action: "Đặt lại tùy chọn",
         confirmTitle: "Đặt lại tất cả tùy chọn cục bộ?",
         confirmDescription:
-          "Xóa các tùy chọn chỉ lưu cục bộ và tải lại Unsloth. Cuộc trò chuyện, quyền truy cập API và các cài đặt lưu trong cơ sở dữ liệu được giữ nguyên.",
+          "Xóa các tùy chọn chỉ lưu cục bộ và tải lại Ganjalf. Cuộc trò chuyện, quyền truy cập API và các cài đặt lưu trong cơ sở dữ liệu được giữ nguyên.",
         confirmAction: "Đặt lại và tải lại",
       },
     },
     profile: {
       title: "Hồ sơ",
-      description: "Cách hồ sơ của bạn hiển thị trong Unsloth.",
+      description: "Cách hồ sơ của bạn hiển thị trong Ganjalf.",
       changePicture: "Thay đổi ảnh hồ sơ",
       uploadPhoto: "Tải ảnh lên",
       removePhoto: "Xóa",
       pictureOptions: "Tùy chọn ảnh hồ sơ",
       displayName: "Tên hiển thị",
-      nickname: "Unsloth nên gọi bạn là gì?",
+      nickname: "Ganjalf nên gọi bạn là gì?",
       nicknamePlaceholder: "Biệt danh",
       nicknameSaved: "Đã lưu tên ưa thích",
       avatarShape: "Hình dạng ảnh đại diện",
@@ -2644,7 +2661,6 @@ export const vi = {
       greetingTextDescription: "Để trống để dùng lời chào có sẵn.",
       greetingFileError: "Chọn ảnh PNG, JPEG, WebP hoặc GIF dưới 10 MB.",
       greetingImageError: "Không thể dùng hình ảnh này. Hãy thử ảnh nhỏ hơn.",
-      chooseSloth: "Hoặc chọn một chú lười",
       noPicture: "Không có ảnh hồ sơ",
       noneLabel: "Không có",
       nameSaved: "Đã lưu tên hồ sơ",
@@ -2660,12 +2676,12 @@ export const vi = {
       stats: {
         title: "Thống kê của bạn",
         subtitle:
-          "Mọi số liệu bên dưới đều được tính từ lịch sử của chính bạn. Không có gì được thu thập hay gửi đến Unsloth.",
+          "Mọi số liệu bên dưới đều được tính từ lịch sử của chính bạn. Không có gì được thu thập hay gửi đến Ganjalf.",
         retry: "Thử lại",
         exportCsv: "Xuất CSV",
         exportError: "Không thể xuất mức sử dụng token của bạn",
         privacyNote:
-          "Thống kê được tính từ lịch sử trò chuyện, mức sử dụng API và huấn luyện cục bộ do bản cài đặt Unsloth của bạn lưu giữ. Lời nhắc, phản hồi và khóa API không bao giờ được lưu cho mục đích thống kê. Không có gì được gửi đến Unsloth hay bất kỳ bên thứ ba nào.",
+          "Thống kê được tính từ lịch sử trò chuyện, mức sử dụng API và huấn luyện cục bộ do bản cài đặt Ganjalf của bạn lưu giữ. Lời nhắc, phản hồi và khóa API không bao giờ được lưu cho mục đích thống kê. Không có gì được gửi đến Ganjalf hay bất kỳ bên thứ ba nào.",
         emptyChats:
           "Chưa có hoạt động trò chuyện hoặc sử dụng API nào. Hãy bắt đầu một cuộc trò chuyện hoặc gửi một yêu cầu API cục bộ đã xác thực, thống kê của bạn sẽ hiển thị tại đây.",
         lifetimeTokens: "Tổng số token từ trước đến nay",
@@ -2697,7 +2713,7 @@ export const vi = {
         tokensIn: "Token đã gửi",
         tokensOut: "Token đã tạo",
         totalTokens: "Tổng số token",
-        studioChatTokens: "Token trò chuyện Unsloth",
+        studioChatTokens: "Token trò chuyện Ganjalf",
         apiTokens: "Token API",
         cachedTokens: "Token đã lưu đệm",
         cachedValue: "{tokens} ({percent}% đầu vào)",
@@ -2728,7 +2744,7 @@ export const vi = {
     },
     appearance: {
       title: "Giao diện",
-      description: "Giao diện của Unsloth trên thiết bị này.",
+      description: "Giao diện của Ganjalf trên thiết bị này.",
       themeFile: {
         title: "Tệp chủ đề",
         importLabel: "Nhập chủ đề",
@@ -2756,7 +2772,7 @@ export const vi = {
         undone: "Đã khôi phục giao diện trước đó",
         undoneWithoutBackground: "Đã khôi phục giao diện trước đó, nhưng không thể khôi phục ảnh nền.",
         fileTooLarge: "Tệp này quá lớn để là một chủ đề.",
-        fileInvalid: "Tệp này không phải là chủ đề Unsloth hợp lệ.",
+        fileInvalid: "Tệp này không phải là chủ đề Ganjalf hợp lệ.",
         change: {
           palette: "Chủ đề màu",
           colors: "Màu sắc và độ tương phản",
@@ -2769,7 +2785,7 @@ export const vi = {
           background: "Ảnh nền",
         },
         warning: {
-          newerVersion: "Được tạo bằng phiên bản Unsloth mới hơn. Các cài đặt mà phiên bản này không hiểu đã bị bỏ qua.",
+          newerVersion: "Được tạo bằng phiên bản Ganjalf mới hơn. Các cài đặt mà phiên bản này không hiểu đã bị bỏ qua.",
           unknownPalette: "Chủ đề màu “{palette}” không xác định, sẽ dùng chủ đề Tiêu chuẩn thay thế.",
           unknown: "Đã bỏ qua cài đặt không xác định: {path}",
           invalid: "Đã thay thế giá trị không hợp lệ: {path}",
@@ -2781,26 +2797,26 @@ export const vi = {
         sectionTitle: "Kết xuất",
         label: "Kết xuất bằng GPU",
         description:
-          "Vẽ Unsloth bằng card đồ họa của bạn. Tự động chỉ dùng GPU ở những nơi đã biết là hoạt động tốt. Thay đổi có hiệu lực sau khi Unsloth khởi động lại.",
+          "Vẽ Ganjalf bằng card đồ họa của bạn. Tự động chỉ dùng GPU ở những nơi đã biết là hoạt động tốt. Thay đổi có hiệu lực sau khi Ganjalf khởi động lại.",
         auto: "Tự động",
         on: "Bật",
         off: "Tắt",
         oldWebkitWarning:
-          "WebKitGTK {version} trên Wayland: kết xuất bằng GPU có thể gây sập khi khởi chạy trên NVIDIA với tỷ lệ phóng to lẻ (lỗi WebKit 280210). Nếu xảy ra, Unsloth sẽ tự chuyển về kết xuất bằng CPU. Trên WebKitGTK 2.50.4, tùy chọn này không cho thấy tốc độ cải thiện đo được (8 fps ở cả hai chế độ), nên không khuyến nghị chọn Bật ở đây.",
+          "WebKitGTK {version} trên Wayland: kết xuất bằng GPU có thể gây sập khi khởi chạy trên NVIDIA với tỷ lệ phóng to lẻ (lỗi WebKit 280210). Nếu xảy ra, Ganjalf sẽ tự chuyển về kết xuất bằng CPU. Trên WebKitGTK 2.50.4, tùy chọn này không cho thấy tốc độ cải thiện đo được (8 fps ở cả hai chế độ), nên không khuyến nghị chọn Bật ở đây.",
         oldDriverWarning:
-          "Trình điều khiển NVIDIA {version} trên X11: Unsloth giữ tắt kết xuất bằng GPU cho đến khi trình điều khiển là bản 590 trở lên. Các trình điều khiển cũ hơn rò rỉ một bộ mô tả tệp mỗi khung hình và cửa sổ sẽ ngừng vẽ trong vài phút.",
+          "Trình điều khiển NVIDIA {version} trên X11: Ganjalf giữ tắt kết xuất bằng GPU cho đến khi trình điều khiển là bản 590 trở lên. Các trình điều khiển cũ hơn rò rỉ một bộ mô tả tệp mỗi khung hình và cửa sổ sẽ ngừng vẽ trong vài phút.",
         fallbackNote:
-          "Kết xuất bằng GPU đã gây sập khi khởi chạy trên hệ thống này, nên Unsloth đang dùng kết xuất bằng CPU.",
+          "Kết xuất bằng GPU đã gây sập khi khởi chạy trên hệ thống này, nên Ganjalf đang dùng kết xuất bằng CPU.",
         tryAgain: "Thử lại GPU",
         envOverride:
           "Được đặt bởi biến môi trường {name}. Cài đặt này không có tác dụng cho đến khi biến đó được xóa.",
         macNote:
           "macOS luôn kết xuất bằng GPU. WebKit không có tùy chọn được hỗ trợ để tắt tính năng này.",
-        restartPending: "Khởi động lại Unsloth để áp dụng.",
+        restartPending: "Khởi động lại Ganjalf để áp dụng.",
         restartNow: "Khởi động lại ngay",
         loadError: "Không thể tải cài đặt kết xuất bằng GPU.",
         saveError: "Không thể lưu cài đặt kết xuất bằng GPU.",
-        restartError: "Không thể khởi động lại Unsloth.",
+        restartError: "Không thể khởi động lại Ganjalf.",
       },
       theme: {
         title: "Phong cách hiển thị",
@@ -2813,7 +2829,7 @@ export const vi = {
       palette: {
         label: "Chủ đề",
         description:
-          "Màu sắc dùng trong toàn bộ Unsloth, ở chế độ sáng và tối.",
+          "Màu sắc dùng trong toàn bộ Ganjalf, ở chế độ sáng và tối.",
         standard: "Tiêu chuẩn",
         moreThemes: "Thêm chủ đề",
       },
@@ -2906,7 +2922,7 @@ export const vi = {
         },
         uiFontSize: {
           label: "Cỡ chữ giao diện",
-          description: "Điều chỉnh cỡ chữ cơ sở dùng cho giao diện Unsloth.",
+          description: "Điều chỉnh cỡ chữ cơ sở dùng cho giao diện Ganjalf.",
         },
         codeFontSize: {
           label: "Cỡ chữ mã",
@@ -2939,7 +2955,7 @@ export const vi = {
       language: {
         title: "Ngôn ngữ",
         label: "Ngôn ngữ hiển thị",
-        description: "Ngôn ngữ mà Unsloth sử dụng.",
+        description: "Ngôn ngữ mà Ganjalf sử dụng.",
         autoDetect: "Tự động phát hiện",
         search: "Tìm ngôn ngữ",
         noResults: "Không có ngôn ngữ phù hợp",
@@ -2970,12 +2986,12 @@ export const vi = {
     resources: {
       title: "Hệ thống và công cụ chạy",
       description:
-        "Theo dõi phần cứng và dung lượng lưu trữ của máy chủ Unsloth này.",
+        "Theo dõi phần cứng và dung lượng lưu trữ của máy chủ Ganjalf này.",
       liveUpdates: "Cập nhật trực tiếp",
       floatingWindow: "Cửa sổ nổi",
       showFloatingWindow: "Hiển thị cửa sổ nổi",
       showFloatingWindowDescription:
-        "Luôn hiển thị mức sử dụng CPU, RAM và GPU trên màn hình, phía trên Unsloth.",
+        "Luôn hiển thị mức sử dụng CPU, RAM và GPU trên màn hình, phía trên Ganjalf.",
       liveMonitor: {
         title: "Giám sát trực tiếp",
         apiTitle: "Giám sát API",
@@ -2990,15 +3006,15 @@ export const vi = {
         refreshRate: "Tần suất làm mới",
         refreshRateDescription: "Tần suất màn hình nổi đọc mức dùng bộ nhớ và GPU khi đang mở.",
         refreshEvery: "Mỗi {seconds} giây",
-        unsloth: "Unsloth",
+        unsloth: "Ganjalf",
         otherApps: "Ứng dụng khác",
         otherInUse: "Đang dùng khác",
         freeLabel: "Trống",
-        unslothApp: "Ứng dụng Unsloth",
-        unslothShare: "Hiện phần của Unsloth",
-        unslothShareDescription: "Chia bộ nhớ thành phần Unsloth dùng, phần các ứng dụng khác dùng và phần còn trống.",
+        unslothApp: "Ứng dụng Ganjalf",
+        unslothShare: "Hiện phần của Ganjalf",
+        unslothShareDescription: "Chia bộ nhớ thành phần Ganjalf dùng, phần các ứng dụng khác dùng và phần còn trống.",
         modelBreakdown: "Chia theo mô hình",
-        modelBreakdownDescription: "Chia phần của Unsloth trên thanh bộ nhớ thành từng mô hình đã tải và phần còn lại của ứng dụng.",
+        modelBreakdownDescription: "Chia phần của Ganjalf trên thanh bộ nhớ thành từng mô hình đã tải và phần còn lại của ứng dụng.",
         autoOpen: "Tự động mở trình giám sát nổi",
         autoOpenDescription: "Mở một bảng nhỏ khi có lưu lượng API.",
         cpu: "CPU",
@@ -3089,7 +3105,7 @@ export const vi = {
           description: "Dùng bản dựng llama-server của riêng bạn.",
           hint: "Chọn thư mục llama.cpp chứa llama-server, hoặc một bản dựng có llama-server nằm trong build/bin. Môi trường chạy tùy chỉnh được dùng cho trò chuyện GGUF, embedding và các mô hình giọng nói được hỗ trợ. Biến môi trường vẫn được ưu tiên.",
           automatic: "Tự động (đi kèm)",
-          bundled: "Dùng môi trường chạy llama.cpp do Unsloth cài đặt.",
+          bundled: "Dùng môi trường chạy llama.cpp do Ganjalf cài đặt.",
           active:
             "llama-server tùy chỉnh của bạn sẽ được dùng ở lần nạp mô hình tiếp theo.",
           environmentManaged: "Được quản lý bởi biến môi trường {variable}.",
@@ -3116,7 +3132,7 @@ export const vi = {
           notInstalled:
             "Không tìm thấy bản cài đặt llama.cpp được quản lý, nên không có backend nào để chuyển.",
           localLink:
-            "llama.cpp là một thư mục cục bộ do bạn tự liên kết, nên Unsloth sẽ không thay thế nó.",
+            "llama.cpp là một thư mục cục bộ do bạn tự liên kết, nên Ganjalf sẽ không thay thế nó.",
           sourceBuild:
             "Bản llama.cpp này được dựng từ mã nguồn, nên không thể chuyển backend của nó từ đây.",
           customPath:
@@ -3152,12 +3168,12 @@ export const vi = {
         multiModelDescriptionAlways:
           "Nạp một mô hình không bao giờ gỡ mô hình khác. Mô hình không đủ chỗ sẽ không được nạp. Tính năng tự động gỡ khi nhàn rỗi và việc huấn luyện vẫn giải phóng bộ nhớ.",
         multiModelHint:
-          "Áp dụng cho mô hình trò chuyện, giọng nói, hình ảnh và video. Mỗi mô hình trò chuyện đã nạp trả lời các yêu cầu chỉ định nó. Với nhiều GPU, Unsloth cố gắng đặt mô hình mới lên GPU chưa có mô hình nào khác dùng. “Khi đủ chỗ” chừa lại khoảng 1 GB. Mô hình được nạp cạnh các mô hình khác sẽ nhận phần bộ nhớ còn trống, nên có thể bắt đầu với ngữ cảnh ngắn hơn. “Khi đủ chỗ” và “Luôn luôn” không bao giờ gỡ mô hình trên GPU khác.",
+          "Áp dụng cho mô hình trò chuyện, giọng nói, hình ảnh và video. Mỗi mô hình trò chuyện đã nạp trả lời các yêu cầu chỉ định nó. Với nhiều GPU, Ganjalf cố gắng đặt mô hình mới lên GPU chưa có mô hình nào khác dùng. “Khi đủ chỗ” chừa lại khoảng 1 GB. Mô hình được nạp cạnh các mô hình khác sẽ nhận phần bộ nhớ còn trống, nên có thể bắt đầu với ngữ cảnh ngắn hơn. “Khi đủ chỗ” và “Luôn luôn” không bao giờ gỡ mô hình trên GPU khác.",
         allowOversizedLoad: "Cho phép nạp mô hình quá cỡ",
         allowOversizedLoadDescription:
           "Nạp mô hình hình ảnh và video ngay cả khi kiểm tra bộ nhớ cho biết chúng sẽ không vừa.",
         allowOversizedLoadHint:
-          "Áp dụng khi CPU và GPU dùng chung một vùng bộ nhớ (Apple Silicon, GPU tích hợp). Unsloth từ chối nạp khi ước tính kích thước trọng số mô hình lớn hơn bộ nhớ còn lại sau khi đã chừa chỗ cho hệ điều hành. Khi bật tùy chọn này, các lần nạp đó vẫn được thử. Ước tính có thể sai theo cả hai hướng: nạp quá cỡ có thể thất bại, dùng hết bộ nhớ, khiến máy tính hoán đổi bộ nhớ nhiều hoặc ngừng phản hồi, hoặc làm Unsloth dừng. Tắt theo mặc định.",
+          "Áp dụng khi CPU và GPU dùng chung một vùng bộ nhớ (Apple Silicon, GPU tích hợp). Ganjalf từ chối nạp khi ước tính kích thước trọng số mô hình lớn hơn bộ nhớ còn lại sau khi đã chừa chỗ cho hệ điều hành. Khi bật tùy chọn này, các lần nạp đó vẫn được thử. Ước tính có thể sai theo cả hai hướng: nạp quá cỡ có thể thất bại, dùng hết bộ nhớ, khiến máy tính hoán đổi bộ nhớ nhiều hoặc ngừng phản hồi, hoặc làm Ganjalf dừng. Tắt theo mặc định.",
         mediaIdleUnloadDescription:
           "Giải phóng VRAM bằng cách gỡ các mô hình hình ảnh và video sau số giây nhàn rỗi này. 0 giữ chúng luôn được nạp, tối thiểu 60.",
         mlockVetoed:
@@ -3215,7 +3231,7 @@ export const vi = {
           label: "Tệp bộ nhớ đệm",
           description:
             "{size} trong bộ nhớ đệm, trong đó có thể xóa ngay {reclaimable}.",
-          hint: "Các gói đã tải xuống, kernel đã biên dịch và bộ nhớ đệm truyền tải mà Unsloth sẽ dựng lại khi cần. Mô hình đã tải xuống, dự án, cuộc trò chuyện, cài đặt và token Hugging Face của bạn không bao giờ bị xóa ở đây.",
+          hint: "Các gói đã tải xuống, kernel đã biên dịch và bộ nhớ đệm truyền tải mà Ganjalf sẽ dựng lại khi cần. Mô hình đã tải xuống, dự án, cuộc trò chuyện, cài đặt và token Hugging Face của bạn không bao giờ bị xóa ở đây.",
           keywords:
             "cache caches purge prune clear clean free space disk uv pip npm bun triton inductor cuda numba matplotlib vllm compiled xet temporary bộ nhớ đệm xóa dọn dẹp giải phóng dung lượng ổ đĩa đã biên dịch tạm thời",
           measuring: "Đang đo kích thước bộ nhớ đệm...",
@@ -3237,7 +3253,7 @@ export const vi = {
           confirmDescription: "Thao tác này giải phóng khoảng {size}.",
           confirmOneTitle: "Xóa {name}?",
           safety:
-            "Unsloth sẽ dựng lại bộ nhớ đệm vào lần tiếp theo cần đến. Mô hình đã tải xuống, dự án, cuộc trò chuyện, cài đặt và token Hugging Face của bạn không bị ảnh hưởng.",
+            "Ganjalf sẽ dựng lại bộ nhớ đệm vào lần tiếp theo cần đến. Mô hình đã tải xuống, dự án, cuộc trò chuyện, cài đặt và token Hugging Face của bạn không bị ảnh hưởng.",
           hubCost:
             "Đây là bộ nhớ đệm mô hình. Xóa nó sẽ khiến các mô hình đó được tải xuống lại vào lần tới bạn dùng.",
           datasetsCost:
@@ -3260,7 +3276,7 @@ export const vi = {
             numba: "Bộ nhớ đệm biên dịch Numba",
             matplotlib: "Bộ nhớ đệm phông chữ Matplotlib",
             vllm: "Bộ nhớ đệm vLLM",
-            unslothCompiled: "Mô-đun đã biên dịch của Unsloth",
+            unslothCompiled: "Mô-đun đã biên dịch của Ganjalf",
             hfXet: "Bộ nhớ đệm truyền tải Hugging Face",
             hfAssets: "Bộ nhớ đệm tài nguyên Hugging Face",
             hfDatasets: "Bộ nhớ đệm tập dữ liệu Hugging Face",
@@ -3300,7 +3316,7 @@ export const vi = {
       vscodeNote:
         "VS Code là ngoại lệ: lệnh này thêm mô hình đang phục vụ vào danh sách mô hình Copilot Chat của VS Code (chatLanguageModels.json).",
       intro:
-        "kết nối Claude Code, Codex, DeepSeek Harness, Hermes, OpenClaw, OpenCode và các tác tử khác với một mô hình do Unsloth phục vụ cục bộ, hoàn toàn ngoại tuyến. Lệnh này chạy một máy chủ tương thích OpenAI và không bao giờ đụng đến các tệp cấu hình của tác tử.",
+        "kết nối Claude Code, Codex, DeepSeek Harness, Hermes, OpenClaw, OpenCode và các tác tử khác với một mô hình do Ganjalf phục vụ cục bộ, hoàn toàn ngoại tuyến. Lệnh này chạy một máy chủ tương thích OpenAI và không bao giờ đụng đến các tệp cấu hình của tác tử.",
       readDocs: "Đọc tài liệu",
       copy: "Sao chép",
       copied: "Đã sao chép",
@@ -3325,17 +3341,17 @@ export const vi = {
       agentDocs: "Mở tài liệu thiết lập {agent}",
       copyGeneratedCommand: "Sao chép lệnh đã tạo",
       automaticSettingsNote:
-        "Unsloth tự động áp dụng các cài đặt được khuyến nghị cho mô hình nếu bạn chưa đặt cờ nào.",
+        "Ganjalf tự động áp dụng các cài đặt được khuyến nghị cho mô hình nếu bạn chưa đặt cờ nào.",
       configurationNote:
         "Bạn cũng có thể điều chỉnh mọi cấu hình. Xem thêm bên dưới hoặc",
       configurationDocs: "tài liệu",
       configurationFlagsSuffix: "để biết các cờ.",
       modelNote:
-        "Claude Code và Codex yêu cầu mô hình GGUF do llama-server phục vụ, hoặc mô hình MLX. Các tác tử khác cũng có thể dùng mô hình chạy bằng transformers; bỏ --model để dùng mô hình đã nạp sẵn trong Unsloth.",
+        "Claude Code và Codex yêu cầu mô hình GGUF do llama-server phục vụ, hoặc mô hình MLX. Các tác tử khác cũng có thể dùng mô hình chạy bằng transformers; bỏ --model để dùng mô hình đã nạp sẵn trong Ganjalf.",
       subagent: {
         title: "Dùng mô hình cục bộ làm tác tử phụ",
         description:
-          "Giữ {agent} ở mô hình hiện tại và giao các tác vụ được chọn cho mô hình Unsloth cục bộ này.",
+          "Giữ {agent} ở mô hình hiện tại và giao các tác vụ được chọn cho mô hình Ganjalf cục bộ này.",
         setupCommand: "Lệnh thiết lập",
         copySetupCommand: "Sao chép lệnh thiết lập tác tử phụ",
         usagePrompt: "Sau đó trong {agent}, nhập:",
@@ -3347,7 +3363,7 @@ export const vi = {
       quickstart: {
         title: "Tạo lệnh",
         description:
-          "Khởi chạy một tác tử với mô hình hiện đang nạp trong Unsloth. Hãy nạp mô hình trước, sau đó thay claude bằng bất kỳ tác tử được hỗ trợ nào bên dưới.",
+          "Khởi chạy một tác tử với mô hình hiện đang nạp trong Ganjalf. Hãy nạp mô hình trước, sau đó thay claude bằng bất kỳ tác tử được hỗ trợ nào bên dưới.",
         noneDetected:
           "Không tìm thấy CLI tác tử được hỗ trợ nào trong PATH của bạn.",
         installed: "Đã cài đặt",
@@ -3367,9 +3383,9 @@ export const vi = {
       options: {
         title: "Tùy chọn thường dùng",
         description:
-          "Các cờ của Unsloth được phân tích trước; mọi thứ Unsloth không nhận ra sẽ được chuyển thẳng đến tác tử.",
+          "Các cờ của Ganjalf được phân tích trước; mọi thứ Ganjalf không nhận ra sẽ được chuyển thẳng đến tác tử.",
         model:
-          "Chọn mô hình. Nếu không có --model, unsloth start dùng mô hình hiện đang nạp trong Unsloth và báo lỗi nếu chưa nạp mô hình nào.",
+          "Chọn mô hình. Nếu không có --model, unsloth start dùng mô hình hiện đang nạp trong Ganjalf và báo lỗi nếu chưa nạp mô hình nào.",
         contextLength:
           "Đặt độ dài ngữ cảnh yêu cầu (bí danh: --max-seq-length).",
         ggufVariant: "Chọn biến thể lượng tử hóa GGUF.",
@@ -3377,10 +3393,10 @@ export const vi = {
         tensorParallel: "Bật/tắt song song tensor trên nhiều GPU.",
         serve: "Bật hoặc tắt máy chủ cục bộ tự động.",
         launch: "Khởi chạy tác tử, hoặc chỉ in ra lệnh và biến môi trường.",
-        persist: "Giữ dữ liệu tác tử do Unsloth quản lý giữa các lần chạy.",
+        persist: "Giữ dữ liệu tác tử do Ganjalf quản lý giữa các lần chạy.",
         asSubagent:
-          "Giữ tác tử chính ở mô hình hiện tại và đăng ký Unsloth làm tác tử phụ cục bộ (Claude Code, Codex, OpenCode và Pi).",
-        apiKey: "Cung cấp khóa API Unsloth của bạn (hoặc đặt UNSLOTH_API_KEY).",
+          "Giữ tác tử chính ở mô hình hiện tại và đăng ký Ganjalf làm tác tử phụ cục bộ (Claude Code, Codex, OpenCode và Pi).",
+        apiKey: "Cung cấp khóa API Ganjalf của bạn (hoặc đặt UNSLOTH_API_KEY).",
         reasoning:
           "Dùng suy luận trong cuộc trò chuyện: on, off hoặc auto. Auto theo mẫu trò chuyện của mô hình, thường có nghĩa là bật.",
         reasoningEffort:
@@ -3388,14 +3404,14 @@ export const vi = {
         yolo: "Bỏ qua lời nhắc phê duyệt. Chỉ dùng trong môi trường đáng tin cậy.",
       },
       remote: {
-        title: "Kết nối với Unsloth từ xa",
+        title: "Kết nối với Ganjalf từ xa",
         description:
-          "Trỏ unsloth start đến một phiên bản Unsloth đang chạy ở nơi khác bằng cách đặt các biến sau trước khi khởi chạy (hoặc truyền trực tiếp --api-key):",
+          "Trỏ unsloth start đến một phiên bản Ganjalf đang chạy ở nơi khác bằng cách đặt các biến sau trước khi khởi chạy (hoặc truyền trực tiếp --api-key):",
       },
       passthrough: {
         title: "Truyền đối số cho tác tử",
         description:
-          "Các đối số sau cờ của Unsloth được chuyển tiếp đến chính tác tử, nên các lệnh gốc như resume vẫn hoạt động:",
+          "Các đối số sau cờ của Ganjalf được chuyển tiếp đến chính tác tử, nên các lệnh gốc như resume vẫn hoạt động:",
       },
       dryRun: {
         title: "Xem trước mà không khởi chạy",
@@ -3497,9 +3513,9 @@ export const vi = {
         "scroll autoscroll auto-scroll follow stick bottom jump streaming generating viewport lock hold auto manual cuộn tự động thủ công theo dõi cuối trang đang tạo",
       replyNotification: "Thông báo khi trả lời xong",
       replyNotificationDescription:
-        "Hiển thị thông báo hệ thống khi một câu trả lời hoàn tất trong lúc Unsloth đang thu nhỏ hoặc chạy nền.",
+        "Hiển thị thông báo hệ thống khi một câu trả lời hoàn tất trong lúc Ganjalf đang thu nhỏ hoặc chạy nền.",
       replyNotificationBlocked:
-        "Thông báo đang bị chặn. Hãy cho phép thông báo của Unsloth trong cài đặt trình duyệt hoặc hệ thống, rồi thử lại.",
+        "Thông báo đang bị chặn. Hãy cho phép thông báo của Ganjalf trong cài đặt trình duyệt hoặc hệ thống, rồi thử lại.",
       replyNotificationKeywords:
         "notify notification alert done finished complete ready response reply background minimized desktop sound thông báo cảnh báo xong hoàn tất sẵn sàng trả lời chạy nền thu nhỏ âm thanh",
       showLinkPreviews: "Xem trước liên kết",
@@ -3569,7 +3585,7 @@ export const vi = {
       toolResultLimitDescription:
         "Số ký tự của một kết quả công cụ Python, Terminal hoặc MCP mà mô hình đọc. Mặc định là {count}.",
       toolResultLimitHint:
-        "Đầu ra Python và Terminal dài hơn được lưu vào một tệp mà mô hình có thể đọc từng phần. Giới hạn cao hơn áp dụng cho các mô hình chạy trong Unsloth, và cửa sổ ngữ cảnh nhỏ vẫn nhận ít hơn. Mô hình API giữ mức mặc định trừ khi bạn hạ thấp.",
+        "Đầu ra Python và Terminal dài hơn được lưu vào một tệp mà mô hình có thể đọc từng phần. Giới hạn cao hơn áp dụng cho các mô hình chạy trong Ganjalf, và cửa sổ ngữ cảnh nhỏ vẫn nhận ít hơn. Mô hình API giữ mức mặc định trừ khi bạn hạ thấp.",
       toolResultLimitDefault: "{count} (mặc định)",
       toolResultLimitLocked: "Được đặt bởi UNSLOTH_TOOL_RESULT_MAX_CHARS",
       toolResultLimitLoadError: "Không thể tải độ dài đầu ra công cụ.",
@@ -3690,7 +3706,7 @@ export const vi = {
       importFailed: "Nhập thất bại.",
       importFromSource: "Nhập từ {source}",
       importFromSourceDescription:
-        "Sao chép các cuộc trò chuyện {source} của bạn vào Unsloth, được nhóm theo dự án mà chúng thuộc về.",
+        "Sao chép các cuộc trò chuyện {source} của bạn vào Ganjalf, được nhóm theo dự án mà chúng thuộc về.",
       importingAction: "Đang nhập...",
       importedSourceOneChat: "Đã nhập 1 cuộc trò chuyện từ {source}.",
       importedSourceChatCount: "Đã nhập {count} cuộc trò chuyện từ {source}.",
@@ -3916,11 +3932,11 @@ export const vi = {
     remoteLan: {
       title: "Từ xa và LAN",
       description:
-        "Truy cập Unsloth này từ các thiết bị khác của bạn, qua mạng cục bộ hoặc một URL công khai tạm thời.",
+        "Truy cập Ganjalf này từ các thiết bị khác của bạn, qua mạng cục bộ hoặc một URL công khai tạm thời.",
     },
     apiKeys: {
       title: "API",
-      description: "Truy cập Unsloth qua API tương thích OpenAI và Anthropic.",
+      description: "Truy cập Ganjalf qua API tương thích OpenAI và Anthropic.",
       readDocs: "Đọc tài liệu API",
       noAccess: "Chưa có quyền truy cập API.",
       accessTokens: "Token truy cập",
@@ -3941,7 +3957,7 @@ export const vi = {
       expiresInDaysHint: "Hết hạn sau {n} ngày",
       accessFull: "Toàn quyền",
       accessInference: "Chỉ suy luận",
-      accessFullHint: "Có thể dùng toàn bộ API của Unsloth, bao gồm tải, tải xuống và xóa mô hình",
+      accessFullHint: "Có thể dùng toàn bộ API của Ganjalf, bao gồm tải, tải xuống và xóa mô hình",
       accessInferenceHint: "Có thể trò chuyện với các mô hình đã tải và liệt kê chúng, nhưng không thể tải, gỡ tải hoặc tải xuống mô hình hay thay đổi cài đặt",
       accessInferenceBadge: "Suy luận",
       accessError: "Không thể thay đổi quyền truy cập của khóa này",
@@ -3967,7 +3983,7 @@ export const vi = {
       osWindows: "Windows",
       secureHttps: "HTTPS bảo mật",
       secureHttpsHint:
-        "Cổng 0.0.0.0 vẫn có thể truy cập từ mọi nơi. Để bảo mật hoàn toàn, hãy khởi chạy Unsloth với --secure để chỉ công khai liên kết HTTPS này.",
+        "Cổng 0.0.0.0 vẫn có thể truy cập từ mọi nơi. Để bảo mật hoàn toàn, hãy khởi chạy Ganjalf với --secure để chỉ công khai liên kết HTTPS này.",
       copyTunnelUrl: "Sao chép URL đường hầm",
       copySnippet: "Sao chép đoạn mã",
       copy: "Sao chép",
@@ -4110,36 +4126,36 @@ export const vi = {
       mcp: {
         title: "Quyền truy cập của tác tử (MCP)",
         description:
-          "Cho phép các tác tử lập trình như Claude Code và Codex dùng Unsloth qua MCP.",
+          "Cho phép các tác tử lập trình như Claude Code và Codex dùng Ganjalf qua MCP.",
         enable: "Cho phép tác tử kết nối",
         enableDescription:
-          "Phục vụ /mcp/ cho các yêu cầu có kèm khóa API Unsloth.",
+          "Phục vụ /mcp/ cho các yêu cầu có kèm khóa API Ganjalf.",
         lockedByEnv: "Được đặt bởi {name}.",
         loadError: "Không thể tải cài đặt quyền truy cập của tác tử.",
         saveError: "Không thể lưu cài đặt quyền truy cập của tác tử.",
         agent: "Tác tử",
         exportKeyHint:
-          "Đặt {name} thành một khóa API Unsloth trước khi bạn khởi động tác tử.",
+          "Đặt {name} thành một khóa API Ganjalf trước khi bạn khởi động tác tử.",
         configFileHint: "Thêm nội dung này vào {path}.",
         keywords:
           "mcp model context protocol agents claude codex tools giao thức ngữ cảnh mô hình tác tử công cụ",
       },
     },
     mcp: {
-      title: "Unsloth MCP",
-      keyHint: "Tác tử đăng nhập bằng khóa API Unsloth.",
+      title: "Ganjalf MCP",
+      keyHint: "Tác tử đăng nhập bằng khóa API Ganjalf.",
       createKey: "Tạo khóa API",
       tools: {
         title: "Công cụ",
         count: "Đã bật {on}/{total}",
         choose: "Chọn công cụ",
-        dialogTitle: "Công cụ Unsloth MCP",
+        dialogTitle: "Công cụ Ganjalf MCP",
         allTools: "Tất cả công cụ",
         selectAll: "Chọn tất cả",
         selectNone: "Không chọn gì",
         description:
           "Mỗi công cụ bạn bật sẽ thêm vào những gì agent đọc trước khi bắt đầu, vì vậy hãy tắt những công cụ bạn không cần. Agent không bao giờ thấy công cụ đã tắt và các lệnh gọi đến nó bị từ chối. Agent đã kết nối sẽ thấy thay đổi khi kết nối lại.",
-        saveError: "Không thể lưu cài đặt công cụ Unsloth MCP.",
+        saveError: "Không thể lưu cài đặt công cụ Ganjalf MCP.",
         chatNote: "Cuộc trò chuyện không bao giờ nhận được {tools}.",
         groups: {
           models: "Mô hình",
@@ -4210,7 +4226,7 @@ export const vi = {
       title: "Giới thiệu",
       description:
         "Tài liệu, ghi chú phát hành, phản hồi và thông tin bản dựng.",
-      studioVersion: "Phiên bản Unsloth",
+      studioVersion: "Phiên bản Ganjalf",
       packageVersion: "Phiên bản gói",
       desktopAppVersion: "Phiên bản ứng dụng máy tính",
       desktopAppVersionUnavailable: "Không khả dụng",
@@ -4223,7 +4239,7 @@ export const vi = {
       engines: {
         title: "Công cụ chạy",
         description:
-          "Các môi trường chạy mà Unsloth dùng để chạy mô hình. Bản cập nhật được cài đặt ngầm, không cần khởi động lại.",
+          "Các môi trường chạy mà Ganjalf dùng để chạy mô hình. Bản cập nhật được cài đặt ngầm, không cần khởi động lại.",
         updatesLabel: "Cập nhật công cụ chạy",
         notInstalled: "Chưa cài đặt",
         available: "Đã có {version}",
@@ -4232,7 +4248,7 @@ export const vi = {
         checking: "Đang kiểm tra bản cập nhật...",
         checkFailed: "Không thể kiểm tra bản cập nhật. Hãy thử lại sau.",
         unsupported:
-          "Các công cụ chạy của bản cài đặt này được quản lý bên ngoài Unsloth.",
+          "Các công cụ chạy của bản cài đặt này được quản lý bên ngoài Ganjalf.",
         checkForUpdates: "Kiểm tra bản cập nhật",
         update: "Cập nhật",
         updating: "Đang cập nhật...",
@@ -4254,7 +4270,7 @@ export const vi = {
       reportIssue: "Báo cáo sự cố",
       license: {
         sectionTitle: "Giấy phép",
-        studioLabel: "Unsloth",
+        studioLabel: "Ganjalf",
         studioLicense: "AGPL-3.0",
         studioDescription: "Mã nguồn mở theo giấy phép GNU AGPL v3.0.",
         libraryLabel: "Unsloth Core",
@@ -4262,19 +4278,19 @@ export const vi = {
         libraryDescription: "Được cấp phép theo Apache 2.0.",
       },
       dangerZone: "Vùng nguy hiểm",
-      shutDownStudio: "Tắt Unsloth",
+      shutDownStudio: "Tắt Ganjalf",
       shutDownStudioDescription:
-        "Dừng máy chủ Unsloth và kết thúc phiên của bạn.",
+        "Dừng máy chủ Ganjalf và kết thúc phiên của bạn.",
       shutDown: "Tắt",
       update: {
-        title: "Cập nhật Unsloth",
+        title: "Cập nhật Ganjalf",
         commandText: "Văn bản {label}",
         copied: "Đã sao chép",
         copyCommand: "Sao chép lệnh",
         commandCopied: "Đã sao chép {label}",
         copyNamedCommand: "Sao chép {label}",
-        checkingInstall: "Đang kiểm tra cách Unsloth được cài đặt...",
-        installIntro: "Để cài đặt hoặc cập nhật Unsloth:",
+        checkingInstall: "Đang kiểm tra cách Ganjalf được cài đặt...",
+        installIntro: "Để cài đặt hoặc cập nhật Ganjalf:",
         localUpdateHeading: "Cập nhật cục bộ",
         installCommandUnix: "Lệnh cài đặt cho macOS/Linux",
         installCommandWindows: "Lệnh cài đặt cho Windows",
@@ -4288,7 +4304,7 @@ export const vi = {
           "Phát hiện bản cài đặt từ mã nguồn hoặc gói VCS. Hãy cài đặt lại từ đường dẫn cục bộ hoặc URL Git ban đầu.",
         repoCheckoutFallback:
           "Nếu bạn vẫn còn bản checkout của kho mã, hãy chạy trình cài đặt cục bộ từ đó:",
-        restartAfterUpdate: "Khởi động lại Unsloth sau khi cập nhật.",
+        restartAfterUpdate: "Khởi động lại Ganjalf sau khi cập nhật.",
         desktopReady: "Cập nhật ứng dụng máy tính",
         desktopReadyDescription:
           "Kiểm tra xem có phiên bản ứng dụng máy tính mới hơn không.",
@@ -4298,13 +4314,13 @@ export const vi = {
         desktopAvailableDescription:
           "Cập nhật ngay, ứng dụng máy tính sẽ khởi động lại khi hoàn tất.",
         desktopExternalServer:
-          "Đang kết nối với một máy chủ Unsloth trên cổng {port} mà ứng dụng này không khởi động, ví dụ `unsloth studio` trong terminal. Hãy dừng máy chủ tại nơi đã khởi động nó, rồi thoát và mở lại ứng dụng để cập nhật.",
+          "Đang kết nối với một máy chủ Ganjalf trên cổng {port} mà ứng dụng này không khởi động, ví dụ `unsloth studio` trong terminal. Hãy dừng máy chủ tại nơi đã khởi động nó, rồi thoát và mở lại ứng dụng để cập nhật.",
         desktopManualInstall:
           "Mở trang phát hành để cài đặt gói Linux mới nhất.",
         desktopCheckFailed: "Không thể kiểm tra bản cập nhật",
         desktopCheckFailedDescription: "Hãy kiểm tra kết nối rồi thử lại.",
         desktopCurrent: "Ứng dụng máy tính đã được cập nhật",
-        desktopCurrentDescription: "Unsloth sẽ tiếp tục tự động kiểm tra.",
+        desktopCurrentDescription: "Ganjalf sẽ tiếp tục tự động kiểm tra.",
         checkForUpdates: "Kiểm tra bản cập nhật",
         checkAgain: "Kiểm tra lại",
         retryCheck: "Thử lại",
@@ -4312,7 +4328,7 @@ export const vi = {
         updateNow: "Cập nhật ngay",
         openReleasePage: "Mở trang phát hành",
         unknownInstall:
-          "Không thể xác định cách Unsloth được cài đặt. Với bản cài đặt bằng trình cài đặt hoặc PyPI, hãy dùng các lệnh ở trên.",
+          "Không thể xác định cách Ganjalf được cài đặt. Với bản cài đặt bằng trình cài đặt hoặc PyPI, hãy dùng các lệnh ở trên.",
         localCheckout:
           "Với bản cài đặt từ checkout cục bộ, hãy chạy trình cài đặt cục bộ từ bản checkout đó:",
         docs: "Tài liệu cài đặt:",
@@ -4903,7 +4919,7 @@ export const vi = {
         decisionColumnsMissing:
           "Mô hình quyết định cần các cột state, questions và gold (hoặc answers). Còn thiếu: {columns}.",
         decisionOwnerOnly:
-          "Chỉ chủ sở hữu Unsloth mới có thể tinh chỉnh mô hình quyết định.",
+          "Chỉ chủ sở hữu Ganjalf mới có thể tinh chỉnh mô hình quyết định.",
         hfDatasetRequired: "Hãy chọn tập dữ liệu Hugging Face trước.",
         hfDatasetSplitRequired:
           "Hãy chọn hoặc nhập phần chia huấn luyện trước.",
@@ -4912,7 +4928,7 @@ export const vi = {
       },
       startFailed: "Không thể bắt đầu huấn luyện",
       startUnconfirmed:
-        "Unsloth không thể xác nhận quá trình huấn luyện đã bắt đầu hay chưa. Đang kiểm tra trạng thái ở chế độ nền.",
+        "Ganjalf không thể xác nhận quá trình huấn luyện đã bắt đầu hay chưa. Đang kiểm tra trạng thái ở chế độ nền.",
       stopFailed: "Không thể dừng huấn luyện",
       trainingStillActiveTitle: "Quá trình huấn luyện vẫn đang chạy",
       stopBeforeConfig:
@@ -5125,7 +5141,7 @@ export const vi = {
       preparing: "Đang chuẩn bị",
       left: "Còn {eta}",
       downloaded: "Đã tải xuống {size}",
-      terminalStart: "> Unsloth bắt đầu huấn luyện...",
+      terminalStart: "> Ganjalf bắt đầu huấn luyện...",
       preparingResources: "> Đang chuẩn bị mô hình và tập dữ liệu...",
       gettingReady:
         "> Chúng tôi đang chuẩn bị mọi thứ cho lượt chạy của bạn...",
@@ -5207,7 +5223,7 @@ export const vi = {
     clearSearch: "Xóa tìm kiếm",
     readOnlyClaude:
       "Chỉ đọc: tìm thấy trong ~/.claude/skills. Hãy sửa tệp tại đó.",
-    readOnlyBundled: "Chỉ đọc: đi kèm với Unsloth.",
+    readOnlyBundled: "Chỉ đọc: đi kèm với Ganjalf.",
     readOnlyLinked:
       "Chỉ đọc: mục này là một liên kết. Hãy sửa tệp tại vị trí gốc của chúng.",
     characters: "{count} ký tự",
@@ -5224,7 +5240,7 @@ export const vi = {
     sectionClaudeHint:
       "Tìm thấy trong ~/.claude/skills. Chỉ đọc tại đây; hãy sửa tệp tại đó.",
     sectionBundled: "Đi kèm",
-    sectionBundledHint: "Được cung cấp cùng Unsloth. Chỉ đọc.",
+    sectionBundledHint: "Được cung cấp cùng Ganjalf. Chỉ đọc.",
     linked: "Liên kết",
     discardTitle: "Hủy bỏ thay đổi?",
     discardDescription: "Các chỉnh sửa chưa lưu của {name} sẽ bị mất.",
@@ -5442,15 +5458,15 @@ export const vi = {
       modelLoaded: "Mô hình bất kỳ đang được nạp",
       modelOnDevice: "Trên thiết bị này",
       modelNote:
-        "Nếu mô hình này chưa được nạp khi tác vụ chạy, Unsloth sẽ hỏi bạn trước.",
+        "Nếu mô hình này chưa được nạp khi tác vụ chạy, Ganjalf sẽ hỏi bạn trước.",
       modelNoteAllowed:
-        "Chỉ nạp mô hình này khi bạn không dùng Unsloth, sau đó khôi phục lại mô hình bạn đang dùng.",
+        "Chỉ nạp mô hình này khi bạn không dùng Ganjalf, sau đó khôi phục lại mô hình bạn đang dùng.",
       modelEmpty:
         "Tải xuống một mô hình trong Trung tâm mô hình hoặc thêm kết nối để chọn mô hình khác.",
       modelMissing: "{model} (không có trên thiết bị này)",
       allowLoad: "Tự động chuyển khi tôi không dùng",
       allowLoadHint:
-        "Khi đến giờ chạy tác vụ và bạn đã không dùng Unsloth trong 5 phút, Unsloth sẽ nạp mô hình này mà không hỏi, chạy tác vụ, rồi chuyển lại mô hình bạn đang dùng. Nếu lúc đó bạn đang dùng Unsloth hoặc đang huấn luyện, lượt chạy sẽ bị bỏ qua và mô hình của bạn được giữ nguyên. Khi tắt, Unsloth sẽ hỏi trước khi nạp.",
+        "Khi đến giờ chạy tác vụ và bạn đã không dùng Ganjalf trong 5 phút, Ganjalf sẽ nạp mô hình này mà không hỏi, chạy tác vụ, rồi chuyển lại mô hình bạn đang dùng. Nếu lúc đó bạn đang dùng Ganjalf hoặc đang huấn luyện, lượt chạy sẽ bị bỏ qua và mô hình của bạn được giữ nguyên. Khi tắt, Ganjalf sẽ hỏi trước khi nạp.",
       reasoning: "Mức độ suy nghĩ",
       reasoningDefault: "Mặc định",
       reasoningOff: "Tắt",
@@ -5471,12 +5487,12 @@ export const vi = {
       modelLoadFailed:
         "Không thể nạp mô hình của tác vụ. Hãy đảm bảo mô hình vẫn còn được tải xuống trong Trung tâm mô hình.",
       modelBusy:
-        "Đã bỏ qua vì bạn đang dùng Unsloth, nên mô hình của bạn được giữ nguyên.",
+        "Đã bỏ qua vì bạn đang dùng Ganjalf, nên mô hình của bạn được giữ nguyên.",
       connectionUnavailable:
         "Kết nối của tác vụ bị thiếu hoặc đã bị tắt. Hãy kiểm tra trong Kết nối.",
       timeout: "Mô hình mất quá nhiều thời gian để trả lời.",
       cancelled: "Lượt chạy đã bị dừng trước khi hoàn tất.",
-      interrupted: "Unsloth đã đóng trước khi lượt chạy hoàn tất.",
+      interrupted: "Ganjalf đã đóng trước khi lượt chạy hoàn tất.",
       empty: "Mô hình trả về câu trả lời trống.",
       unknown: "Lượt chạy thất bại.",
       saveFailed: "Không thể lưu tác vụ",
@@ -5488,7 +5504,7 @@ export const vi = {
       title: "Nạp {model}?",
       description:
         "“{title}” chạy trên {model}, mô hình này chưa được nạp. Khi chạy, {model} sẽ được nạp cho đến khi hoàn tất, sau đó khôi phục lại mô hình bạn đang dùng.",
-      always: "Không hỏi lại. Chỉ chuyển khi tôi không dùng Unsloth.",
+      always: "Không hỏi lại. Chỉ chuyển khi tôi không dùng Ganjalf.",
       notNow: "Để sau",
       load: "Nạp và chạy",
     },
@@ -5500,7 +5516,7 @@ export const vi = {
       view: "Xem",
     },
     notificationBody:
-      "Tác vụ theo lịch của bạn đã hoàn tất. Mở Unsloth để đọc câu trả lời.",
+      "Tác vụ theo lịch của bạn đã hoàn tất. Mở Ganjalf để đọc câu trả lời.",
   },
   library: {
     tabs: {
@@ -5665,7 +5681,7 @@ export const vi = {
         "Giọng nói, nhạc và các stem bạn tạo trên trang Âm thanh sẽ hiển thị tại đây.",
       modelsTitle: "Chưa có mô hình tinh chỉnh nào",
       modelsDescription:
-        "Các mô hình bạn huấn luyện hoặc xuất trong Unsloth sẽ hiển thị tại đây.",
+        "Các mô hình bạn huấn luyện hoặc xuất trong Ganjalf sẽ hiển thị tại đây.",
       createFolder: "Tạo thư mục",
       generateImage: "Tạo hình ảnh",
       generateVideo: "Tạo video",
@@ -6163,7 +6179,7 @@ export const vi = {
     signInToChange:
       "Đăng nhập một lần bằng thông tin đăng nhập được tạo sẵn để đổi mật khẩu.",
     alreadyUpdated: "Mật khẩu đã được cập nhật. Hãy dùng màn hình đăng nhập.",
-    busy: "Unsloth đang bận. Hãy thử lại sau giây lát.",
+    busy: "Ganjalf đang bận. Hãy thử lại sau giây lát.",
     updateFailed: "Cập nhật mật khẩu thất bại.",
     loadFailed: "Không thể tải.",
     failed: "Xác thực thất bại.",
@@ -6252,7 +6268,7 @@ export const vi = {
   },
   desktopStartup: {
     checking: "Đang kiểm tra...",
-    installPrompt: "Để cài đặt Unsloth, hãy nhấp vào Bắt đầu.",
+    installPrompt: "Để cài đặt Ganjalf, hãy nhấp vào Bắt đầu.",
     getStarted: "Bắt đầu",
     chatOnly: "Chỉ trò chuyện: bản cài đặt nhỏ hơn, không có huấn luyện",
     installLocation: "Vị trí cài đặt:",
@@ -6271,7 +6287,7 @@ export const vi = {
       preparingDetail: "Đang kiểm tra những gì máy tính này cần.",
       downloading: "Đang tải xuống các thành phần cần thiết...",
       downloadingDetail: "Đang tạo môi trường cục bộ của bạn.",
-      installing: "Đang cài đặt Unsloth...",
+      installing: "Đang cài đặt Ganjalf...",
       installingDetail: "Đang thiết lập các công cụ AI cục bộ...",
       finishing: "Đang hoàn tất thiết lập...",
       finishingDetail: "Đang chuẩn bị mọi thứ.",
@@ -6296,7 +6312,7 @@ export const vi = {
       upgradeFailed: "Không thể nâng cấp lên bản cài đặt đầy đủ",
       updateFailed: "Cập nhật thất bại",
     },
-    closing: "Đang đóng Unsloth Desktop...",
+    closing: "Đang đóng Ganjalf Desktop...",
     closingDetail: "Đang tắt backend.",
     diskFull: "Không đủ dung lượng ổ đĩa",
     setupFailed: "Quá trình thiết lập gặp sự cố",
@@ -6307,7 +6323,7 @@ export const vi = {
       packages: "Cần cài đặt các gói hệ thống sau:",
       allow: "Cho phép",
     },
-    starting: "Đang khởi động Unsloth...",
+    starting: "Đang khởi động Ganjalf...",
     loadingProjects: "Đang tải dự án...",
     loadingModels: "Đang tải mô hình...",
     nearlyDone: "Sắp xong...",
@@ -6340,7 +6356,7 @@ export const vi = {
     banner: {
       dismiss: "Đóng thông báo cập nhật ứng dụng",
       failedTitle: "Cập nhật ứng dụng thất bại",
-      newVersion: "Phiên bản Unsloth mới",
+      newVersion: "Phiên bản Ganjalf mới",
       backendRecovered:
         "Backend đã khôi phục. Thông tin chẩn đoán vẫn còn khả dụng.",
       linuxManual: "Mở trang phát hành trên GitHub để cài đặt gói Linux",
@@ -6391,8 +6407,8 @@ export const vi = {
     bundleTitle: "{count} bản cập nhật runtime",
     newBackend: "Backend runtime mới",
     newUpdate: "Bản cập nhật runtime mới",
-    hideUpdate: "Ẩn bản cập nhật {component} cho đến khi mở lại Unsloth",
-    hideUpdates: "Ẩn các bản cập nhật {components} cho đến khi mở lại Unsloth",
+    hideUpdate: "Ẩn bản cập nhật {component} cho đến khi mở lại Ganjalf",
+    hideUpdates: "Ẩn các bản cập nhật {components} cho đến khi mở lại Ganjalf",
     whatsNew: "Có gì mới",
     hideWhatsNew: "Ẩn mục Có gì mới",
     later: "Để sau",
@@ -6456,7 +6472,7 @@ export const vi = {
     },
   },
   onboarding: {
-    dialogTitle: "Thiết lập Unsloth",
+    dialogTitle: "Thiết lập Ganjalf",
     close: "Đóng",
     back: "Quay lại",
     continue: "Tiếp tục",
@@ -6464,15 +6480,14 @@ export const vi = {
     getStarted: "Bắt đầu",
     progress: "Bước {current}/{total}",
     welcome: {
-      title: "Chào mừng đến với Unsloth",
+      title: "Chào mừng đến với Ganjalf",
       titleName: "Chào mừng, {name}",
       body: "Chạy và huấn luyện mô hình mở ngay trên máy tính của bạn.",
     },
     profile: {
       label: "Tên của bạn",
       placeholder: "Chúng tôi nên gọi bạn là gì?",
-      initials: "Chữ cái đầu",
-      sloth: "Con lười",
+      defaultPicture: "Logo Ganjalf",
       upload: "Tải lên",
       uploading: "Đang tải lên…",
       yours: "Ảnh của bạn",

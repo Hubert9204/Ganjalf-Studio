@@ -1554,7 +1554,7 @@ class PromptUpsamplerSidecar:
             cmd += _vulkan_device_args(binary, ordinal, retry_empty = not self._warming) or []
         sock.close()
         if is_process_shutting_down():
-            raise UpsamplerUnavailableError("Unsloth is shutting down.")
+            raise UpsamplerUnavailableError("Ganjalf is shutting down.")
         from core.inference.llama_cpp import (
             LlamaCppBackend,
             _llama_server_api_key_enabled,
@@ -1602,7 +1602,7 @@ class PromptUpsamplerSidecar:
             adopt_pid(process.pid)
             if is_process_shutting_down():
                 _reap(process)
-                raise UpsamplerUnavailableError("Unsloth is shutting down.")
+                raise UpsamplerUnavailableError("Ganjalf is shutting down.")
             try:
                 ready = _wait_for_server(process, port, self._load_cancel)
             finally:

@@ -239,7 +239,7 @@ def _require_ui_for_studio_tools(via_api_key, no_credential = False) -> None:
     if via_api_key or no_credential:
         raise HTTPException(
             status_code = 403,
-            detail = "The Unsloth Studio tools server can only be added from the Unsloth Studio UI, "
+            detail = "The Ganjalf Studio tools server can only be added from the Ganjalf Studio UI, "
             "not with an API key.",
         )
 
@@ -273,7 +273,7 @@ def list_builtins(
         ]
         for item in items:
             item.available = False
-            item.unavailable_reason = f"An authenticated Unsloth Studio UI session is required for {item.display_name} MCP."
+            item.unavailable_reason = f"An authenticated Ganjalf Studio UI session is required for {item.display_name} MCP."
         return items
     return [
         blender.catalog_item(_builtin_row(), detect = wanted("blender")),

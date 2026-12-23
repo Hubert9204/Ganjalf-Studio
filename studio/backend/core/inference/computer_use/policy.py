@@ -65,7 +65,7 @@ _BROWSERS = frozenset(
         "company.thebrowser.browser", "com.operasoftware.opera", "com.vivaldi.vivaldi",
     }
 )  # fmt: skip
-_OWN_TITLE_RE = re.compile(r"(?:^|[-–—|] )Unsloth(?: [-–—|]|$)")
+_OWN_TITLE_RE = re.compile(r"(?:^|[-–—|] )(?:Unsloth|Ganjalf)(?: Studio)?(?: [-–—|]|$)")
 _OWN_APP_IDS = ("ai.unsloth.studio",)
 
 # Nothing a task needs, and each takes the screen away from the user.
@@ -150,7 +150,7 @@ def allow_app(name: Any) -> dict:
     if kind:
         raise ValueError(f"{cleaned[0]} is {kind}, so it asks every time.")
     if is_own_window(FrontWindow(app = cleaned[0], title = "-")):
-        raise ValueError("Unsloth's own window is never controlled.")
+        raise ValueError("Ganjalf's own window is never controlled.")
     current = settings()
     if is_blocked(cleaned[0], current):
         raise ValueError(f"{cleaned[0]} is blocked. Remove it from the blocked apps first.")

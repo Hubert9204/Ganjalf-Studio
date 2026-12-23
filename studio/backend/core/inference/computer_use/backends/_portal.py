@@ -72,7 +72,7 @@ def probe() -> tuple[Optional[str], int]:
     except ImportError:
         return (
             "This is a Wayland session, and computer use there needs a component this install "
-            "of Unsloth is missing. Update Unsloth, then restart it."
+            "of Ganjalf is missing. Update Ganjalf, then restart it."
         ), 0
     if not os.environ.get("DBUS_SESSION_BUS_ADDRESS") and not os.environ.get("XDG_RUNTIME_DIR"):
         return _NO_PORTAL.format(what = "there is no desktop session bus to reach it on"), 0

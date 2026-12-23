@@ -1748,7 +1748,7 @@ def test_the_marker_survives_a_cache_clear(tmp_path, monkeypatch):
 
 
 def test_an_unrelated_cache_named_folder_in_the_cwd_is_not_ours(tmp_path, monkeypatch):
-    """Unsloth runs from any working directory, so a name alone cannot license an rmtree."""
+    """Ganjalf runs from any working directory, so a name alone cannot license an rmtree."""
     launch_dir = tmp_path / "someproject"
     cache = launch_dir / "unsloth_compiled_cache"
     cache.mkdir(parents = True)

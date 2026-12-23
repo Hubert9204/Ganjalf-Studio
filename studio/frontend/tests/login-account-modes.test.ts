@@ -254,7 +254,7 @@ for (const mode of ["single", "multi"] as const) {
     );
     assert.equal(savedUsernames.length, 1);
     if (mode === "single") {
-      assert.equal(savedUsernames[0].props.value, "unsloth");
+      assert.equal(savedUsernames[0].props.value, "ganjalf");
       assert.equal(savedUsernames[0].props.readOnly, true);
     }
     const password = elements(tree).find(
@@ -678,7 +678,7 @@ test("a busy refresh during a password change keeps the session and asks to retr
   assert.equal(session.refresh, true);
   assert.equal(session.clears ?? 0, 0);
   assert.ok(!requests.some((path) => path.endsWith("/api/auth/change-password")));
-  assert.match(textContent(tree), /Unsloth is busy/);
+  assert.match(textContent(tree), /Ganjalf is busy/);
 });
 
 test("a rejected refresh during a password change still drops the stored session", async (t) => {

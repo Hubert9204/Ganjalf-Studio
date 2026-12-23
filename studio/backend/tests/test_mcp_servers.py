@@ -1223,7 +1223,7 @@ def test_clear_oauth_tokens_swallows_constructor_errors(tmp_path, monkeypatch):
 
 def test_tool_xml_parser_handles_hyphenated_function_names():
     """Hyphenated tool names like `mcp__srv__list-issues` must parse, else the
-    model can call the tool but Unsloth can't dispatch."""
+    model can call the tool but Ganjalf can't dispatch."""
     import json as _json
 
     from core.inference.tool_call_parser import parse_tool_calls_from_text
@@ -1345,7 +1345,7 @@ def test_disabled_decision_api_hides_saved_decisions_tools(tmp_path, monkeypatch
     monkeypatch.setattr(mcp_client, "_tool_cache", {})
     mcp_servers_db.create_server(
         id = "decisions",
-        display_name = "Unsloth Decisions",
+        display_name = "Ganjalf Decisions",
         url = "http://127.0.0.1:8888/mcp/decisions/",
         is_enabled = True,
     )

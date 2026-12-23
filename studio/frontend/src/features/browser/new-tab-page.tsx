@@ -29,20 +29,20 @@ import { useBrowserStore } from "./store";
 
 type Site = { title: string; url: string; icon?: string };
 
-// Unsloth's sites have no /favicon.ico, so they use Studio's own sticker.
+// Unsloth's sites have no /favicon.ico; the engine's makers keep their own picture.
 const UNSLOTH_SITES: Site[] = [
-  { title: "Unsloth", url: "https://unsloth.ai", icon: "/sticker.png" },
+  { title: "Unsloth", url: "https://unsloth.ai", icon: "/hub/profile/logo/unsloth.png" },
   {
     title: "Unsloth Docs",
     url: "https://unsloth.ai/docs",
-    icon: "/sticker.png",
+    icon: "/hub/profile/logo/unsloth.png",
   },
 ];
 
 const OTHER_SITES: Site[] = [
   {
-    title: "Unsloth on GitHub",
-    url: "https://github.com/unslothai/unsloth",
+    title: "Ganjalf on GitHub",
+    url: "https://github.com/Hubert9204/Ganjalf-Studio",
     icon: "https://github.com/fluidicon.png",
   },
   { title: "Hugging Face", url: "https://huggingface.co/unsloth" },
@@ -52,7 +52,7 @@ const KNOWN_SITES = [...UNSLOTH_SITES, ...OTHER_SITES];
 
 // The proxied view keeps the docs; the unsloth.ai home page stays blocked.
 const PROXIED_SITES: Site[] = [
-  { title: "Unsloth Docs", url: "https://unsloth.ai/docs", icon: "/sticker.png" },
+  { title: "Unsloth Docs", url: "https://unsloth.ai/docs", icon: "/hub/profile/logo/unsloth.png" },
   ...OTHER_SITES,
 ];
 

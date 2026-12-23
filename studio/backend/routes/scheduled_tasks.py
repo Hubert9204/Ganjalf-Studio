@@ -187,7 +187,7 @@ def _require_ui_session(via_api_key: bool) -> None:
     if via_api_key:
         raise HTTPException(
             status_code = 403,
-            detail = "Scheduled tasks can only be changed from the Unsloth app, not with an API key.",
+            detail = "Scheduled tasks can only be changed from the Ganjalf app, not with an API key.",
         )
 
 

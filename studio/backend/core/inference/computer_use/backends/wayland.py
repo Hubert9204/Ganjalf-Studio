@@ -63,7 +63,7 @@ def _capture_problem() -> Optional[str]:
     try:
         from ._pipewire import available
     except ImportError:
-        return "This install of Unsloth can't capture a Wayland screen. Update Unsloth, then restart it."
+        return "This install of Ganjalf can't capture a Wayland screen. Update Ganjalf, then restart it."
     return available()
 
 

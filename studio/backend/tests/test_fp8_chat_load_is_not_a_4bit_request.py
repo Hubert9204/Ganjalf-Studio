@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
-"""Chat and export loads must not pass `load_in_4bit = True`: Unsloth reads a passed flag as an
+"""Chat and export loads must not pass `load_in_4bit = True`: Ganjalf reads a passed flag as an
 explicit request to requantize fp8 checkpoints to NF4, and the chat UI always sends True."""
 
 from __future__ import annotations

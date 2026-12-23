@@ -833,7 +833,7 @@ def _studio_prepare_for_http(
         try:
             from loggers import get_logger
             get_logger(__name__).debug(
-                "Unsloth prepare_cache_for_transport failed for %s: %s", repo_id, exc
+                "Ganjalf prepare_cache_for_transport failed for %s: %s", repo_id, exc
             )
         except ModuleNotFoundError as logger_exc:
             if logger_exc.name != "loggers":

@@ -19,10 +19,10 @@ from loggers import get_logger
 logger = get_logger(__name__)
 
 NOT_LOADED_MSG = (
-    "Error: no video model is loaded in Unsloth Studio. "
+    "Error: no video model is loaded in Ganjalf Studio. "
     "Load one on the Video page, then try again."
 )
-BUSY_MSG = "Error: another video is rendering in Unsloth Studio; try again when it finishes."
+BUSY_MSG = "Error: another video is rendering in Ganjalf Studio; try again when it finishes."
 STOPPED_MSG = "Error: video generation was stopped."
 STILL_RENDERING_MSG = (
     "Error: the video is still rendering; find it on the Video page when it finishes."
@@ -30,7 +30,7 @@ STILL_RENDERING_MSG = (
 OTHER_ACCOUNT_MSG = (
     "Error: another account is generating on the video model. Try again when it finishes."
 )
-NO_LOOP_MSG = "Error: Unsloth Studio could not reach its server loop to run this tool. Try again."
+NO_LOOP_MSG = "Error: Ganjalf Studio could not reach its server loop to run this tool. Try again."
 NO_PROMPT_MSG = "Error: generate_video needs a prompt."
 
 _DEFAULT_TIMEOUT_S = 900.0
@@ -39,7 +39,7 @@ _STOP_WAIT_S = 30.0
 _POLL_S = 1.0
 
 _DESCRIPTION = (
-    "Generate one short video clip with the video model loaded in Unsloth Studio. Write the full "
+    "Generate one short video clip with the video model loaded in Ganjalf Studio. Write the full "
     "prompt yourself from the user's request: subject, motion, setting, style and camera. Length "
     "and size default to the loaded model's own settings. It never loads or unloads a model."
 )

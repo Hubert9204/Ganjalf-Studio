@@ -61,7 +61,7 @@ async def confirm_tool_call(
     ):
         raise HTTPException(
             status_code = 403,
-            detail = "Full access is only available to the installation owner in the Unsloth UI "
+            detail = "Full access is only available to the installation owner in the Ganjalf UI "
             "(API callers require UNSLOTH_STUDIO_ALLOW_API_FULL_ACCESS=1).",
         )
     # Approving a host-path call unsandboxes it: like Full access, the UI's choice, not an API key's. Deny stays open.
@@ -73,7 +73,7 @@ async def confirm_tool_call(
         raise HTTPException(
             status_code = 403,
             detail = "This tool call reaches files outside the sandbox, and API keys cannot approve "
-            "that: approve it in the Unsloth UI, or set UNSLOTH_STUDIO_ALLOW_API_FULL_ACCESS=1 on "
+            "that: approve it in the Ganjalf UI, or set UNSLOTH_STUDIO_ALLOW_API_FULL_ACCESS=1 on "
             "the server to allow it.",
         )
     matched = resolve_tool_decision(

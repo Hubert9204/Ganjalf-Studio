@@ -188,7 +188,7 @@ def test_codex_writes_once_then_reports_unchanged(home):
     path = home / "codex" / "config.toml"
     result = _add("codex", "--url", "http://127.0.0.1:18799")
     assert result.exit_code == 0, result.output
-    assert "Unsloth Studio MCP set up for codex" in result.output
+    assert "Ganjalf Studio MCP set up for codex" in result.output
     assert _mode(path) == 0o600
     assert tomllib.loads(path.read_text())["mcp_servers"]["unsloth-studio"] == {
         "url": URL,

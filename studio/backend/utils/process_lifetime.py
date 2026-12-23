@@ -1649,7 +1649,7 @@ def _reap_one_record(path, timeout: float) -> "tuple[list[int], bool]":
         try:
             import logging
             logging.getLogger(__name__).warning(
-                "Reaped %d orphaned child process(es) left by a previous Unsloth: %s",
+                "Reaped %d orphaned child process(es) left by a previous Ganjalf: %s",
                 len(killed),
                 killed,
             )

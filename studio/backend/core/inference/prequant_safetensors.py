@@ -252,7 +252,7 @@ def save_prequant_safetensors(path: str, *, fmt: str, state_dict: Any, metadata:
         raise ValueError(
             f"{exc}. This torchao ({_torchao_version() or 'unknown'}) still quantises to a legacy "
             "tensor subclass that cannot be written to safetensors; torchao >= 0.18 produces the "
-            "flattenable subclasses for every scheme Unsloth ships. Upgrade torchao to build this "
+            "flattenable subclasses for every scheme Ganjalf ships. Upgrade torchao to build this "
             "artifact, or write it as a .pt checkpoint."
         ) from exc
 

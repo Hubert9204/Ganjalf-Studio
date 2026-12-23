@@ -29,7 +29,7 @@ def resolve_i2v_pipeline_class(name: str) -> type:
     if cls is None:
         raise ValueError(
             f"This diffusers build has no {name}, which image-to-video for this model needs. "
-            "Update Unsloth to get a newer diffusers."
+            "Update Ganjalf to get a newer diffusers."
         )
     return cls
 

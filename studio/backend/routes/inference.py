@@ -460,7 +460,7 @@ def _friendly_upstream_error(text: str) -> str:
             "json_schema is forwarded as sent, so it must compile in llama-server as written. "
             "Otherwise a tool or response_format schema in the request may carry a constraint "
             "llama-server's grammar engine cannot compile, "
-            "which does not depend on the model or quant. Update Unsloth, which drops the "
+            "which does not depend on the model or quant. Update Ganjalf, which drops the "
             "constraints known to break it, and report the schemas if it still fails."
         )
     return f"llama-server error: {text}"
@@ -621,7 +621,7 @@ def _reject_unresumable_thought(payload, llama_backend, reject) -> None:
         raise reject(
             400,
             "This llama.cpp build cannot resume a response that stopped mid-thought. "
-            "Update Unsloth Studio for a newer llama.cpp, or use Retry.",
+            "Update Ganjalf Studio for a newer llama.cpp, or use Retry.",
         )
 
 

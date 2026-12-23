@@ -725,7 +725,7 @@ class ChatGenerationSupervisor:
                     worker_token = worker_token,
                     status = "failed" if shutting_down else "cancelled",
                     finish_reason = "interrupted" if shutting_down else "cancelled",
-                    error = "Unsloth shut down during generation" if shutting_down else None,
+                    error = "Ganjalf shut down during generation" if shutting_down else None,
                 )
                 return
             # Covers the lifecycle gate too: a queued run's lease ages with nothing renewing it.
@@ -739,7 +739,7 @@ class ChatGenerationSupervisor:
                         worker_token = worker_token,
                         status = "failed" if shutting_down else "cancelled",
                         finish_reason = "interrupted" if shutting_down else "cancelled",
-                        error = "Unsloth shut down during generation" if shutting_down else None,
+                        error = "Ganjalf shut down during generation" if shutting_down else None,
                     )
                     return
                 if not await asyncio.to_thread(db.mark_running, run_id, worker_token):
@@ -871,7 +871,7 @@ class ChatGenerationSupervisor:
             if run_id in self._shutdown_runs:
                 status = "failed"
                 finish_reason = "interrupted"
-                error = "Unsloth shut down during generation"
+                error = "Ganjalf shut down during generation"
             elif current["cancelRequested"] or (stopped and error is None):
                 # The streaming paths set this event after an in-band error too, so a parsed failure outranks it.
                 status = "cancelled"
@@ -927,7 +927,7 @@ class ChatGenerationSupervisor:
                     error = (
                         None
                         if cancelled
-                        else "Unsloth shut down during generation"
+                        else "Ganjalf shut down during generation"
                         if shutting_down
                         else _exception_text(exc)[:1000]
                     ),

@@ -308,7 +308,7 @@ def validate_extra_args(args: Optional[Iterable[str]]) -> list[str]:
         flag = _flag_name(token)
         if flag is not None and flag in _DENYLIST:
             message = (
-                f"llama-server flag '{flag}' is managed by Unsloth Studio "
+                f"llama-server flag '{flag}' is managed by Ganjalf Studio "
                 f"and cannot be passed as an extra arg"
             )
             # Users capping predictions with --parallel 1 get no pointer to n_parallel, so name the knob here.

@@ -149,9 +149,9 @@ class MacBackend(Backend):
             else ("use the mouse and keyboard", "Accessibility")
         )
         raise BackendError(
-            f"macOS has not let Unsloth {what}. Ask the user to allow it in System Settings > "
-            f"Privacy & Security > {pane} (Unsloth's Settings > Computer use has a button), then "
-            "restart Unsloth."
+            f"macOS has not let Ganjalf {what}. Ask the user to allow it in System Settings > "
+            f"Privacy & Security > {pane} (Ganjalf's Settings > Computer use has a button), then "
+            "restart Ganjalf."
         )
 
     def displays(self) -> list[Display]:

@@ -2427,7 +2427,7 @@ class TestAnActiveFitterVoidsTheAllLayersVerdict:
 
 class TestTheEffectiveFitterState:
     """fit_is_enabled_in answers for the extras; this answers for the child, so
-    Unsloth's own --fit counts and llama.cpp's ON default is respected."""
+    Ganjalf's own --fit counts and llama.cpp's ON default is respected."""
 
     @pytest.mark.parametrize(
         ("args", "env", "expected"),

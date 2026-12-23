@@ -270,11 +270,11 @@ async def managed_tool_chat(
         else []
     )
     if tools and api._wants_multiple_choices(payload):
-        raise reject("Multiple choices are unavailable when Unsloth executes tools.")
+        raise reject("Multiple choices are unavailable when Ganjalf executes tools.")
     if tools and api._response_format_constrains_decoding(payload):
         # The tool loop never forwards response_format; refuse rather than violate it (as GGUF does).
         message = (
-            "response_format is not supported with Unsloth tool execution; send the request "
+            "response_format is not supported with Ganjalf tool execution; send the request "
             "without enable_tools or mcp_enabled to use guided decoding."
         )
         api.api_monitor.fail(monitor_id, message)

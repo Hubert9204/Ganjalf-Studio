@@ -115,7 +115,7 @@ def _check_names(names: Iterable[str]) -> None:
     known = set(tool_names())
     for name in names:
         if name not in known:
-            raise UnknownMcpToolError(f"Unknown Unsloth Studio MCP tool: {name}")
+            raise UnknownMcpToolError(f"Unknown Ganjalf Studio MCP tool: {name}")
 
 
 def set_mcp_settings(

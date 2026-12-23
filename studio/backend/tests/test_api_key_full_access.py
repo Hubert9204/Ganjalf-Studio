@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
-"""Full access (no sandbox) is the Unsloth UI's to grant: an API key or keyless caller is refused unless the operator opts in."""
+"""Full access (no sandbox) is the Ganjalf UI's to grant: an API key or keyless caller is refused unless the operator opts in."""
 
 import asyncio
 import secrets

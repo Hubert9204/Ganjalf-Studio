@@ -935,7 +935,7 @@ def _run_llama_phase(
             message += (
                 " The CUDA runtime llama.cpp needs could not be installed, so it will run on the "
                 "CPU. Use Repair installation in Settings in the desktop app, or re-run the "
-                "Unsloth installer."
+                "Ganjalf installer."
             )
         return {
             "runs_on_cpu": bool(runs_on_cpu),
@@ -1055,7 +1055,7 @@ def _plan_llama_phase(backend_request: Optional[str] = None) -> dict:
                 "reason": "custom_path",
                 "message": (
                     "llama.cpp is using the custom folder selected in Settings; "
-                    "Unsloth won't replace it. Update that build yourself or restore "
+                    "Ganjalf won't replace it. Update that build yourself or restore "
                     "the bundled runtime first."
                 ),
             },
@@ -1069,7 +1069,7 @@ def _plan_llama_phase(backend_request: Optional[str] = None) -> dict:
                 "reason": "local_link",
                 "message": (
                     "llama.cpp is a local directory linked with --with-llama-cpp-dir; "
-                    "Unsloth won't replace it. Update your own llama.cpp checkout instead."
+                    "Ganjalf won't replace it. Update your own llama.cpp checkout instead."
                 ),
             },
         }
@@ -1133,7 +1133,7 @@ def _plan_llama_phase(backend_request: Optional[str] = None) -> dict:
                 "started": False,
                 "reason": "not_prebuilt",
                 "message": (
-                    "This llama.cpp install was not made from an Unsloth prebuilt, so "
+                    "This llama.cpp install was not made from a Ganjalf prebuilt, so "
                     "its backend cannot be switched from here."
                 ),
             },
@@ -1214,7 +1214,7 @@ def start_update() -> dict:
             "reason": "update_checks_disabled",
             "message": (
                 "Update checks are disabled (UNSLOTH_DISABLE_UPDATE_CHECK=1). "
-                "Unset it and restart Unsloth to update llama.cpp from here."
+                "Unset it and restart Ganjalf to update llama.cpp from here."
             ),
             "job": job,
         }
@@ -1230,7 +1230,7 @@ def start_backend_switch(backend: str) -> dict:
         return {
             "started": False,
             "reason": "unknown_backend",
-            "message": f"{backend!r} is not a llama.cpp backend Unsloth can install.",
+            "message": f"{backend!r} is not a llama.cpp backend Ganjalf can install.",
             "job": job,
         }
     env_backend = _env_backend_override()
@@ -1242,7 +1242,7 @@ def start_backend_switch(backend: str) -> dict:
             "reason": "environment_override",
             "message": (
                 f"llama.cpp is controlled by the {env_backend} environment override. "
-                "Unset it and restart Unsloth before switching backends here."
+                "Unset it and restart Ganjalf before switching backends here."
             ),
             "job": job,
         }

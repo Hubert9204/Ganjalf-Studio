@@ -1073,7 +1073,7 @@ def transformers_refusal(installed: Optional[str]) -> str:
     return (
         f"MOSS-Image needs transformers >= {MIN_TRANSFORMERS} for its Qwen3.5 text encoder "
         f"(transformers.Qwen3_5Model), but this environment has transformers {installed or 'unknown'}. "
-        "Update Unsloth Studio (or run: pip install -U 'transformers>=5.3') and restart it."
+        "Update Ganjalf Studio (or run: pip install -U 'transformers>=5.3') and restart it."
     )
 
 

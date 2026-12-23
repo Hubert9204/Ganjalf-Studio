@@ -298,7 +298,7 @@ def _linux_plan() -> SetupPlan:
             platform = sys.platform,
             reason = (
                 f"{shutil.which('bwrap')} comes first on PATH but is not a root-owned system copy, "
-                f"so Unsloth will not run it. Remove it, or put {os.path.dirname(trusted_system_binary('bwrap'))} "
+                f"so Ganjalf will not run it. Remove it, or put {os.path.dirname(trusted_system_binary('bwrap'))} "
                 "ahead of it on PATH; nothing needs installing."
             ),
         )
@@ -466,7 +466,7 @@ def _windows_plan() -> SetupPlan:
             platform = sys.platform,
             manual_command = manual,
             reason = (
-                f"{mxc_policy.DACL_FALLBACK_ENV} is set in the environment Unsloth runs in and keeps "
+                f"{mxc_policy.DACL_FALLBACK_ENV} is set in the environment Ganjalf runs in and keeps "
                 "MXC's AppContainer tier off."
             ),
         )
@@ -489,7 +489,7 @@ def _windows_plan() -> SetupPlan:
             else "this PC still needs its one-time administrator step"
         )
     elif installed and missing is None:
-        parts.append("Unsloth could not tell whether this PC had its administrator step")
+        parts.append("Ganjalf could not tell whether this PC had its administrator step")
     return SetupPlan(
         platform = sys.platform,
         action = WINDOWS_SETUP,

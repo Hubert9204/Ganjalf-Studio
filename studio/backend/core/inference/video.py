@@ -1726,7 +1726,7 @@ def assert_first_frame_pipeline_available(fam: VideoFamily) -> None:
     if video_family_uses_i2v_pipeline(fam) and not _i2v_pipeline_available(fam.i2v_pipeline_class):
         raise ValueError(
             f"{fam.name} needs diffusers' {fam.i2v_pipeline_class} for a first frame, which this "
-            "install does not have. Update Unsloth to get a newer diffusers."
+            "install does not have. Update Ganjalf to get a newer diffusers."
         )
 
 
@@ -1916,7 +1916,7 @@ def _ensure_mp4_encoder_available() -> None:
     except Exception as exc:  # noqa: BLE001 -- any import failure means no encoder
         raise ValueError(
             "Video generation needs the 'av' package (PyAV) to encode MP4s, and this install "
-            "is missing it. Update Unsloth to restore it (in the desktop app: Settings, Check for "
+            "is missing it. Update Ganjalf to restore it (in the desktop app: Settings, Check for "
             "updates; from a terminal: unsloth studio update). On a plain pip install: "
             "pip install av"
         ) from exc
@@ -6438,8 +6438,8 @@ class VideoBackend:
                 import diffusers
                 if not hasattr(diffusers, fam.transformer_class):
                     raise ValueError(
-                        "MiniMax-H3 needs the Diffusers revision bundled with this Unsloth "
-                        "version. Reinstall Unsloth dependencies and retry."
+                        "MiniMax-H3 needs the Diffusers revision bundled with this Ganjalf "
+                        "version. Reinstall Ganjalf dependencies and retry."
                     )
         # A lone .safetensors file is trusted per file, from any repo (diffusion_single_file_trust).
         if kind != "gguf" and not single_file_load_allowed(
@@ -6495,7 +6495,7 @@ class VideoBackend:
             raise ValueError(
                 f"'{fam.name}' is a dual-expert model: a single {kind} file covers only "
                 f"one of its two transformers. Pick one expert of a high_noise / low_noise pair "
-                f"(Unsloth loads its partner from the same folder), or load the diffusers "
+                f"(Ganjalf loads its partner from the same folder), or load the diffusers "
                 f"pipeline repo ('{fam.base_repo}')."
             )
         # A missing local checkpoint must fail HERE, before the route evicts a resident model.
@@ -11795,7 +11795,7 @@ class VideoBackend:
             transformer_quant_decline = (
                 f"this GPU's memory plan moves the DiT ({_video_plan_label(plan)}), and "
                 f"'{normalize_transformer_quant(transformer_quant)}' is built as torchao weights here, "
-                "which Unsloth keeps on a resident DiT only; int8 runs torchao-free under offload. Pick "
+                "which Ganjalf keeps on a resident DiT only; int8 runs torchao-free under offload. Pick "
                 "int8, or a resident memory mode (Fast) on a card that holds the quantised DiT"
             )
         elif (
@@ -12998,7 +12998,7 @@ class VideoBackend:
                 )
             ):
                 raise RuntimeError(
-                    f"{Path(comfy_checkpoint).name} needs Unsloth's {comfy_scheme} runtime, which this "
+                    f"{Path(comfy_checkpoint).name} needs Ganjalf's {comfy_scheme} runtime, which this "
                     f"device does not run; dequantized, the denoiser would be the 40 GB bfloat16 model. "
                     f"Load '{fam.base_repo}' instead."
                 )
@@ -13027,7 +13027,7 @@ class VideoBackend:
             if engaged is None and comfy_scheme is not None and not dense_pin:
                 del transformer
                 raise RuntimeError(
-                    f"{Path(comfy_checkpoint).name} needs Unsloth's {comfy_scheme} runtime, which this "
+                    f"{Path(comfy_checkpoint).name} needs Ganjalf's {comfy_scheme} runtime, which this "
                     f"device does not run; dequantized, the denoiser would be the 40 GB bfloat16 model. "
                     f"Load '{fam.base_repo}' instead."
                 )

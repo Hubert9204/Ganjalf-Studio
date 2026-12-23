@@ -720,7 +720,7 @@ _SEPARATION_FAMILIES: tuple[AudioCppFamily, ...] = (
 # Table families can be newer than some runtimes, so the runtime check still applies to them.
 _RUNTIME_GATED_FAMILIES = frozenset(("mira_tts", "sopro_tts", "xtts_v2", "zonos3"))
 
-_MULTI_FILE_PACKAGE = "This model ships as a multi-file package Unsloth Studio cannot load yet."
+_MULTI_FILE_PACKAGE = "This model ships as a multi-file package Ganjalf Studio cannot load yet."
 PACKAGE_INCOMPLETE = "This repository does not publish every file this model package needs."
 LOCAL_PACKAGE_INCOMPLETE = "This model needs the other files of its package in the same folder."
 
@@ -974,7 +974,7 @@ _FAMILY_LIST: tuple[AudioCppFamily, ...] = (
     # Tasks Studio has no page for.
     *(
         AudioCppFamily(
-            name, "", unsupported = f"{what} models are not supported in Unsloth Studio yet."
+            name, "", unsupported = f"{what} models are not supported in Ganjalf Studio yet."
         )
         for names, what in (
             (("qwen3_forced_aligner", "mms_forced_aligner"), "Forced-alignment"),
@@ -989,7 +989,7 @@ _FAMILY_LIST: tuple[AudioCppFamily, ...] = (
     AudioCppFamily(
         "samsone",
         "",
-        unsupported = "SAMSONE describes audio rather than transcribing speech, so Unsloth Studio "
+        unsupported = "SAMSONE describes audio rather than transcribing speech, so Ganjalf Studio "
         "does not offer it for transcription.",
     ),
 )
@@ -1099,16 +1099,16 @@ def _family_from_spec_tasks(
     if tokens:
         what = _TASK_NAMES.get(tokens[0])
         if tokens[0] in ("vc", "svc"):
-            message = "Unsloth Studio doesn't support voice conversion models yet."
+            message = "Ganjalf Studio doesn't support voice conversion models yet."
         elif what:
-            message = f"{what} models are not supported in Unsloth Studio yet."
+            message = f"{what} models are not supported in Ganjalf Studio yet."
         else:
-            message = f"Unsloth Studio does not support the '{tokens[0]}' task yet."
+            message = f"Ganjalf Studio does not support the '{tokens[0]}' task yet."
         return AudioCppFamily(family, "", unsupported = message)
     return AudioCppFamily(
         family,
         "",
-        unsupported = f"Unsloth Studio does not know what the model family '{family}' does.",
+        unsupported = f"Ganjalf Studio does not know what the model family '{family}' does.",
     )
 
 
@@ -2777,7 +2777,7 @@ def _resolve_uncached(
             (t for t in tags if _TAG_FAMILY_RE.match(t) and t in FAMILIES), None
         ) or family_from_names(names)
     if not family:
-        reason = "Unsloth Studio could not tell which model family this audio GGUF is."
+        reason = "Ganjalf Studio could not tell which model family this audio GGUF is."
         variant = AudioCppVariant(quant_label(ggufs[0].path), (ggufs[0],), ggufs[0].path)
         return AudioCppModel(
             id = ref.id,

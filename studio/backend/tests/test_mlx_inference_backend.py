@@ -1206,7 +1206,7 @@ def test_mlx_load_offloads_what_unsloth_zoo_applies_and_says_why_not(monkeypatch
         )
         model, tokenizer = stock(*args, **kwargs)
         if refused:
-            raise ValueError("Unsloth: offload reads the checkpoint's tensors as stored")
+            raise ValueError("Ganjalf: offload reads the checkpoint's tensors as stored")
         if (offload or {}).get("experts") and has_experts["on"]:
             model._unsloth_offload = {"experts": {"on_disk_bytes": 7}}
         return model, tokenizer
@@ -1299,7 +1299,7 @@ def test_mlx_load_offloads_what_unsloth_zoo_applies_and_says_why_not(monkeypatch
     refusal["on"] = True
     sent, record = load("off", 1.0)
     assert sent == {} and len(calls) == 2 and record["experts"]["applied"] is None
-    assert record["experts"]["reason"].startswith("Unsloth: offload reads")
+    assert record["experts"]["reason"].startswith("Ganjalf: offload reads")
     sent, record = load(None, None)
     assert sent == {} and not (record["experts"]["applied"] or record["experts"]["reason"])
     assert steps[-1] is None
@@ -4659,7 +4659,7 @@ def _audio_processor(sr = 16000, extractor = True):
     ],
 )
 def test_mlx_audio_classification(monkeypatch, processor, renders, capable, expected):
-    """Unsloth keeps the rate and rendering gates; the checkpoint answer is zoo's."""
+    """Ganjalf keeps the rate and rendering gates; the checkpoint answer is zoo's."""
     from core.inference import mlx_inference
 
     seen = {}

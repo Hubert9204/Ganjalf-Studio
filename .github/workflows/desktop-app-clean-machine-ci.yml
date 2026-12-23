@@ -86,9 +86,11 @@ env:
 jobs:
   # ── macOS: .dmg, Apple Silicon ────────────────────────────────────────────
   macos:
+    # Ganjalf: macOS runners are opt-in (repo variable GANJALF_MACOS_CI=true); hosted macOS
+    # capacity often leaves these jobs unassigned until they are cancelled.
     # Fork PR tokens are read-only whatever the workflow declares, so they cannot list review
     # drafts; skip rather than fail, since that is a property of the trigger, not a broken release.
-    if: (github.event.pull_request.head.repo.fork != true) && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
+    if: vars.GANJALF_MACOS_CI == 'true' && (github.event.pull_request.head.repo.fork != true) && (github.event_name != 'pull_request' || !github.event.pull_request.draft)
     name: desktop macOS ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45

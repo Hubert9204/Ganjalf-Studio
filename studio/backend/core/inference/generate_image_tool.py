@@ -20,21 +20,21 @@ logger = logging.getLogger(__name__)
 GENERATE_IMAGE_TOOL_NAME = "generate_image"
 
 ERR_NO_PROMPT = "Error: generate_image needs a prompt."
-ERR_NOT_LOADED = "Error: no image model is loaded in Unsloth Studio. Load one on the Images page, then try again."
+ERR_NOT_LOADED = "Error: no image model is loaded in Ganjalf Studio. Load one on the Images page, then try again."
 ERR_EDIT_ONLY = (
-    "Error: the image model loaded in Unsloth Studio only edits images. "
+    "Error: the image model loaded in Ganjalf Studio only edits images. "
     "Load a text-to-image model on the Images page."
 )
-ERR_BUSY = "Error: another image is generating in Unsloth Studio. Try again when it finishes."
+ERR_BUSY = "Error: another image is generating in Ganjalf Studio. Try again when it finishes."
 ERR_STOPPED = "Error: image generation was stopped."
 ERR_TIMEOUT = "Error: image generation took too long and was stopped."
 ERR_OTHER_ACCOUNT = (
     "Error: another account is generating on the image model. Try again when it finishes."
 )
-ERR_NO_LOOP = "Error: Unsloth Studio could not reach its server loop to run this tool. Try again."
+ERR_NO_LOOP = "Error: Ganjalf Studio could not reach its server loop to run this tool. Try again."
 
 _DESCRIPTION = (
-    "Generate one image with the image model loaded in Unsloth Studio. Only use when the user explicitly requests an actual generated image, not for writing, testing or explaining code. Write the full prompt "
+    "Generate one image with the image model loaded in Ganjalf Studio. Only use when the user explicitly requests an actual generated image, not for writing, testing or explaining code. Write the full prompt "
     "yourself from the user's request: subject, setting, style, lighting and composition. Steps "
     "and guidance follow the loaded model's own defaults; the size defaults to 1024x1024."
 )

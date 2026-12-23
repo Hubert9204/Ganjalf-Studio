@@ -366,7 +366,7 @@ def test_a_code_execution_with_run_tools_locally_still_reaches_the_provider(monk
 
 @pytest.mark.parametrize("provider_type", SELF_HOSTED_PROVIDERS)
 def test_a_self_hosted_provider_still_runs_studios_own_web_search(monkeypatch, provider_type):
-    """Self-hosted servers have no hosted tools, so the request means Unsloth's local loop."""
+    """Self-hosted servers have no hosted tools, so the request means Ganjalf's local loop."""
     assert provider_hosted_tools(provider_type) == frozenset()
     inf = _install(monkeypatch, provider_type)
     with pytest.raises(LoopEntered):
@@ -415,7 +415,7 @@ def test_a_malformed_enabled_tools_is_not_a_hosted_request(bad):
 
 
 def test_a_codex_declares_no_hosted_tools():
-    """Codex's `web_search` is Unsloth's own tool run by the Codex loop, so the
+    """Codex's `web_search` is Ganjalf's own tool run by the Codex loop, so the
     hosted check must never fire there."""
     assert provider_hosted_tools("openai_codex") == frozenset()
 

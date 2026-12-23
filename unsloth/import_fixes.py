@@ -10613,8 +10613,6 @@ _PEFT_MOE_NAMED_NOT_FUSED = frozenset(
     (
         "granitemoehybrid",
         "granitemoeshared",
-        # Upstream maps GLM MoE DSA to a non-fused conversion family.
-        "glm_moe_dsa",
         "qwen3_5_moe_text",
         # transformers main (December 2026) maps the Qwen4 MoE text model to a dense pattern too.
         "qwen4_moe_text",

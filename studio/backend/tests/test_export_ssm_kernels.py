@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
-"""Export installs the SSM kernels a checkpoint needs before Unsloth and its modeling import, as a
+"""Export installs the SSM kernels a checkpoint needs before Ganjalf and its modeling import, as a
 training or chat load does: setup no longer installs them, and Nemotron-H's remote modeling code
 cannot even import without mamba-ssm."""
 

@@ -37,8 +37,8 @@ def test_disabled_sentencepiece_fails_before_runtime_import_and_preserves_guard(
     with pytest.raises(RuntimeError, match = "MOSS-TTS-Nano requires SentencePiece") as error:
         backend._load_moss_nano(entry, "OpenMOSS-Team/MOSS-TTS-Nano-100M", None, True)
 
-    assert "disabled in this Unsloth process" in str(error.value)
-    assert "Restart Unsloth with UNSLOTH_DISABLE_SENTENCEPIECE=0" in str(error.value)
+    assert "disabled in this Ganjalf process" in str(error.value)
+    assert "Restart Ganjalf with UNSLOTH_DISABLE_SENTENCEPIECE=0" in str(error.value)
     assert "Windows" not in str(error.value)
     assert imported == []
     assert entry == {}

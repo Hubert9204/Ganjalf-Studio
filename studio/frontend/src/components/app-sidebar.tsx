@@ -286,6 +286,7 @@ import type {
 } from "@/features/settings";
 import { useEffectiveProfile, UserAvatar } from "@/features/profile";
 import { placeNavRows, resolveNavRowState } from "@/components/nav-row-state";
+import { SidebarStatus } from "@/components/sidebar-status";
 import { createNavigationCoalescer } from "@/components/sidebar-navigation";
 import { fetchDeviceType, usePlatformStore } from "@/config/env";
 import { videoNavHint } from "@/config/hardware-verdict";
@@ -6452,6 +6453,12 @@ export function AppSidebar() {
               </button>
             </SidebarMenuItem>
           )}
+          <SidebarMenuItem>
+            <SidebarStatus
+              generating={anyChatRunning}
+              onOpen={closeMobileIfOpen}
+            />
+          </SidebarMenuItem>
           {/* Collapsed rail has no room for the cog on the profile row, so it
               sits above the avatar instead. */}
           <NavItem

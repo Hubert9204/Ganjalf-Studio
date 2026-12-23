@@ -519,7 +519,7 @@ def test_remote_password_refuses_credentials_that_are_not_the_desktop_app():
             json = {"new_password": "remote-password-123"},
         )
         assert response.status_code == 403
-        assert response.json()["detail"] == "This action requires the Unsloth desktop app."
+        assert response.json()["detail"] == "This action requires the Ganjalf desktop app."
     assert storage.requires_password_change(storage.DEFAULT_ADMIN_USERNAME) is True
 
 
@@ -734,7 +734,7 @@ def test_health_response_reports_desktop_capability_fields(monkeypatch):
 
     systemone_module.MCP_PATH = "/mcp/decisions"
     systemone_module.RequireStudioAuth = lambda app: app
-    systemone_module.decisions_mcp = FastMCP("Unsloth Decisions")
+    systemone_module.decisions_mcp = FastMCP("Ganjalf Decisions")
     browser_module = ModuleType("routes.browser")
     browser_module.router = APIRouter()
     browser_module.BROWSER_FRAME_PATH = "/api/browser/frame"

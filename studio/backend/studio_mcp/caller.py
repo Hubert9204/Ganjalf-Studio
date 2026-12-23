@@ -66,5 +66,5 @@ def current_caller() -> Caller:
         # An HTTP request always answers for itself, so /mcp never sees a bound caller.
         caller = caller_from_scope(request.scope)
     if caller is None:
-        raise RuntimeError("Unsloth Studio MCP tools need a caller admitted by the /mcp gate.")
+        raise RuntimeError("Ganjalf Studio MCP tools need a caller admitted by the /mcp gate.")
     return caller

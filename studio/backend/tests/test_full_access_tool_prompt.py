@@ -56,7 +56,7 @@ def test_full_access_descriptions_drop_the_isolation_claim(tool):
     # Outright false with the sandbox off.
     assert "do not exist" not in description
     assert "sandbox is disabled" in description
-    assert "wherever Unsloth Studio is running" in description
+    assert "wherever Ganjalf Studio is running" in description
     # Docker deployments see only mounted paths, so reach is the process's, not the machine's.
     assert "container with only some paths mounted" in description
     # Remote modes (--secure, -H 0.0.0.0) run tools on the server, not the user's device.
@@ -93,7 +93,7 @@ def test_the_substitutions_land_on_every_platform(monkeypatch, platform, tool_na
     assert "sandbox is disabled" in full
     assert "do resolve" in full
     assert "user's own machine" not in full
-    assert "wherever Unsloth Studio is running" in full
+    assert "wherever Ganjalf Studio is running" in full
     # sitecustomize stays on PYTHONPATH under Full access, so python (not a plain shell) still
     # remaps missing-parent paths onto the workdir; the split is per tool, not per OS.
     if tool_name == "python":
@@ -247,7 +247,7 @@ def test_nudge_is_unchanged_without_full_access():
 
 def test_nudge_states_the_environment_under_full_access():
     nudge = _build_tool_action_nudge(tools = _CODE_TOOLS, model_name = "test-8B", full_access = True)
-    assert "where Unsloth Studio is running" in nudge
+    assert "where Ganjalf Studio is running" in nudge
     assert "code sandbox and the approval prompts disabled" in nudge
     assert "whatever that process can reach" in nudge
     assert "container that mounts only some" in nudge
@@ -305,7 +305,7 @@ def test_full_access_only_is_empty_when_it_does_not_apply(kwargs):
 def test_full_access_tip_needs_a_code_tool():
     """web_search alone runs nothing locally, so a sandbox sentence would be false noise."""
     nudge = _build_tool_action_nudge(tools = _WEB_ONLY, model_name = "test-8B", full_access = True)
-    assert "where Unsloth Studio is running" not in nudge
+    assert "where Ganjalf Studio is running" not in nudge
     assert nudge == _build_tool_action_nudge(tools = _WEB_ONLY, model_name = "test-8B")
 
 
@@ -331,7 +331,7 @@ def test_a_chosen_project_folder_is_named_in_every_mode(full_access):
     assert "if a read fails or is denied, say what failed" in nudge
     # Additive: nothing the nudge said before is dropped.
     assert nudge == plain + " " + _project_folder_tip({"python", "terminal"})
-    assert ("where Unsloth Studio is running" in nudge) == full_access
+    assert ("where Ganjalf Studio is running" in nudge) == full_access
 
 
 @pytest.mark.parametrize("names", [{"web_search"}, {"edit_file"}, {"web_search", "edit_file"}])
@@ -370,7 +370,7 @@ def test_the_studio_tool_loop_paths_carry_the_folder_sentence(full_access):
     )
     assert _FOLDER_MARKER in only
     assert "Tools are available when they materially improve" not in only
-    assert ("where Unsloth Studio is running" in only) == full_access
+    assert ("where Ganjalf Studio is running" in only) == full_access
 
 
 def test_every_nudge_call_site_passes_the_folder_flag():

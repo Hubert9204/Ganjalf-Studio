@@ -205,7 +205,7 @@ def test_negative_prompt_follows_the_model_family(supports):
     assert ("negative_prompt" in schema["parameters"]["properties"]) is supports
     assert schema["parameters"]["required"] == ["prompt"]
     assert schema["description"].endswith(" Use tags.")
-    assert "Unsloth Studio" in schema["description"]
+    assert "Ganjalf Studio" in schema["description"]
 
 
 def test_managed_account_run_lands_in_its_own_gallery(

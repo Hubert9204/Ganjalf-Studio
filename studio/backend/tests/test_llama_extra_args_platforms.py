@@ -181,7 +181,7 @@ def test_a_denied_flag_is_refused_identically_everywhere(
     from core.inference.llama_server_args import validate_extra_args
     _apply_platform(monkeypatch, platform)
     for denied in (["--agent"], ["--mcp-servers-json", "{}"], ["--log-file", "x"]):
-        with pytest.raises(ValueError, match = "managed by Unsloth Studio"):
+        with pytest.raises(ValueError, match = "managed by Ganjalf Studio"):
             validate_extra_args(denied)
 
 

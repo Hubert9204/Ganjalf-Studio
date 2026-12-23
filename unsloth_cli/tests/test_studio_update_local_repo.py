@@ -69,7 +69,7 @@ def test_site_packages_is_refused_with_an_actionable_message(monkeypatch, tmp_pa
     result = CliRunner().invoke(studio.studio_app, ["update", "--local"])
     assert result.exit_code == 2, result.output
     out = result.output
-    assert "needs an Unsloth checkout" in out
+    assert "needs a Ganjalf checkout" in out
     assert "no pyproject.toml under" in out
     assert "STUDIO_LOCAL_REPO=" in out
     assert "unsloth studio update" in out

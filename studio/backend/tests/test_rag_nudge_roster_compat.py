@@ -38,7 +38,7 @@ def _more(out):
 @pytest.fixture
 def fresh_process(monkeypatch):
     """rag_home resets _schema_ready but not _extension_loaded, and rag_available()
-    short-circuits on the latter. Reset both, which is what an Unsloth start looks like."""
+    short-circuits on the latter. Reset both, which is what a Ganjalf start looks like."""
     from storage import rag_db
 
     monkeypatch.setattr(rag_db, "_extension_loaded", False)
@@ -191,7 +191,7 @@ def test_roster_is_quiet_when_the_vector_extension_is_missing(rag_home, monkeypa
 
 
 def test_roster_ignores_columns_and_tables_it_does_not_know(rag_conn):
-    """A9. Forwards compatibility: a newer Unsloth's extra columns must not confuse it."""
+    """A9. Forwards compatibility: a newer Ganjalf's extra columns must not confuse it."""
     _doc(rag_conn, "project_p1", "d1", "future.pdf")
     rag_conn.execute("ALTER TABLE documents ADD COLUMN some_future_column TEXT")
     rag_conn.execute("CREATE TABLE some_future_table (x TEXT)")

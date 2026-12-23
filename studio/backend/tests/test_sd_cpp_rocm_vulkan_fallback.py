@@ -1700,7 +1700,7 @@ def test_a_singleton_match_does_not_answer_for_a_position_it_cannot_hold(monkeyp
 
 
 def test_the_fingerprint_reads_the_root_that_owns_the_binary(monkeypatch):
-    """A build served out of the legacy tree beside the Unsloth home must not be recorded under the default root's tag, or nothing can ever retire the record."""
+    """A build served out of the legacy tree beside the Ganjalf home must not be recorded under the default root's tag, or nothing can ever retire the record."""
     from pathlib import Path
 
     from core.inference import sd_cpp_backend

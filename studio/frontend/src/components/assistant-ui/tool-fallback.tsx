@@ -79,6 +79,8 @@ import {
   syncToolActivityPreference,
   toolActivityOpen,
 } from "./tool-activity-open-state";
+import { type ToolState, toolParamsSummary, toolState } from "./tool-state";
+import { ToolStateChip } from "./tool-state-chip";
 
 const ANIMATION_DURATION = 200;
 
@@ -220,10 +222,16 @@ function ToolFallbackTrigger({
   icon: ToolIcon,
   singleLine = false,
   detail,
+  params,
+  state,
   className,
   ...props
 }: ComponentProps<typeof CollapsibleTrigger> & {
   detail?: string;
+  /** The call's arguments in one line, for a name that does not already say them. */
+  params?: string;
+  /** Read from the result when the caller has it; else from the status alone. */
+  state?: ToolState;
   // Relayed verbatim from provider SSE, so a non-string name lands here; formatMcpToolName needs a string.
   toolName: unknown;
   mcpServer?: string;
@@ -306,6 +314,15 @@ function ToolFallbackTrigger({
           </span>
         )}
       </span>
+      {params ? (
+        <span
+          data-slot="tool-fallback-trigger-params"
+          className="min-w-0 shrink-[2] truncate font-mono text-ui-11 leading-normal text-muted-foreground group-data-[state=open]/trigger:hidden"
+        >
+          {params}
+        </span>
+      ) : null}
+      <ToolStateChip state={state ?? toolState(status, undefined)} />
       <HugeiconsIcon
         icon={ChevronDownStandardIcon}
         data-slot="tool-fallback-trigger-chevron"
@@ -580,6 +597,10 @@ const ToolFallbackImpl: ToolCallMessagePartComponent = ({
             : undefined
         }
         singleLine={computerSteps.length > 0}
+        params={
+          computerSteps.length > 0 ? undefined : toolParamsSummary(argsText)
+        }
+        state={toolState(status, shown, awaitingApproval)}
       />
       {!isCancelled && widget && (
         <ToolFallbackMcpApp

@@ -42,7 +42,7 @@ from utils.allocator_conf import normalize_allocator_conf as _normalize_allocato
 
 for _name, _old, _new in _normalize_allocator_conf():
     print(
-        f"Unsloth: {_name}={_old!r} has noncanonical boolean casing, which PyTorch rejects; "
+        f"Ganjalf: {_name}={_old!r} has noncanonical boolean casing, which PyTorch rejects; "
         f"using {_new!r}.",
         file = sys.stderr,
     )
@@ -884,7 +884,7 @@ def bootstrap_banner_lines(
     else:
         lines.append(f"    password: {password}")
         lines.append(f"    also saved to: {bootstrap_path}")
-    lines.append("    Open the Unsloth UI to sign in and change it.")
+    lines.append("    Open the Ganjalf UI to sign in and change it.")
     lines.append("=" * 60)
     return lines
 
@@ -1255,7 +1255,7 @@ async def lifespan(app: FastAPI):
 app = FastAPI(
     title = "Unsloth UI Backend",
     version = UNSLOTH_VERSION,
-    description = "Backend API for Unsloth UI - Training and Model Management",
+    description = "Backend API for Ganjalf UI - Training and Model Management",
     lifespan = lifespan,
     # Docs UIs re-registered on vendored assets: the CDN copies would run on the token origin.
     docs_url = None,
@@ -1324,7 +1324,7 @@ app.add_middleware(FirstResponseGateMiddleware, event = _first_response_sent)
 if os.environ.get("UNSLOTH_STUDIO_MCP_TOKEN", "").strip():
     logger.warning(
         "UNSLOTH_STUDIO_MCP_TOKEN is no longer used and /mcp refuses it. "
-        "Agents connect with an Unsloth Studio API key (sk-unsloth-…) from Settings > API."
+        "Agents connect with a Ganjalf Studio API key (sk-unsloth-…) from Settings > API."
     )
 
 

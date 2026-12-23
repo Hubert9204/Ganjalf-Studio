@@ -453,6 +453,27 @@ def test_unstoppable_connector_reports_why_start_is_blocked(monkeypatch):
     )
 
 
+@pytest.mark.parametrize(
+    "state, error",
+    [
+        ("starting", cloudflare_tunnel.WAITING_FOR_PUBLICATION),
+        ("error", cloudflare_tunnel.NEVER_PUBLISHED),
+    ],
+)
+def test_a_name_cloudflare_is_late_to_publish_is_reported_as_such(monkeypatch, state, error):
+    """Settings showed "Cloudflare tunnel failed" while the tunnel was up and only waiting."""
+    _shared_setup_1(monkeypatch)
+    monkeypatch.setattr(
+        cloudflare_tunnel,
+        "get_studio_tunnel_status",
+        lambda: {"state": state, "url": None, "error": error, "managed_by": "settings"},
+    )
+    status = remote_access.remote_access_status(_state())
+    assert (status["state"], status["error"]) == (state, error)
+    screen = Path(__file__).parents[2] / "frontend/src/features/settings/api/remote-access-state.ts"
+    assert f'case "{error}":' in screen.read_text(encoding = "utf-8")
+
+
 def test_stop_does_not_wait_forever_on_a_start_that_never_claims_ownership(monkeypatch):
     hold = threading.Event()
     foreign_start = threading.Thread(target = hold.wait, daemon = True)

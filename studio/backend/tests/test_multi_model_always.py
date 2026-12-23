@@ -563,7 +563,7 @@ def test_a_preview_refused_under_always_gets_the_preview_503(fake_slot, monkeypa
             )
         )
     assert excinfo.value.status_code == 503 and excinfo.value.headers.get("Retry-After")
-    assert excinfo.value.detail.startswith("Unsloth is using the GPU")
+    assert excinfo.value.detail.startswith("Ganjalf is using the GPU")
     assert inf._get_preview_resident() is None
 
 

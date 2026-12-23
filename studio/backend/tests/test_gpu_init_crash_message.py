@@ -297,7 +297,7 @@ class TestGpuInitCrashMessage:
 
 
 class TestPlatformMatrix:
-    """Every OS and runtime Unsloth ships, so recovery cannot leak into a working path."""
+    """Every OS and runtime Ganjalf ships, so recovery cannot leak into a working path."""
 
     # (platform, library prefix, library suffix, binary name)
     OSES = {

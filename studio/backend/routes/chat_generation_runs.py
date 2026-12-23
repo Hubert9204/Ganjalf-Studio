@@ -189,7 +189,7 @@ def _admit_saved_connection(raw: dict[str, Any], request: Request | None) -> Non
     if request_admitted_without_credential(request):
         raise HTTPException(
             status_code = 403,
-            detail = "External providers can only be used from the Unsloth UI or with an API key.",
+            detail = "External providers can only be used from the Ganjalf UI or with an API key.",
         )
     if not _request_may_use_saved_provider_key(request):
         raise HTTPException(status_code = 400, detail = EXTERNAL_LEGACY_DETAIL)
@@ -208,7 +208,7 @@ def _admit_saved_connection(raw: dict[str, Any], request: Request | None) -> Non
     ):
         raise HTTPException(
             status_code = 403,
-            detail = "ChatGPT subscriptions are available only to Unsloth UI and internal workflows.",
+            detail = "ChatGPT subscriptions are available only to Ganjalf UI and internal workflows.",
         )
     account_access.require_connection_model_allowed(provider, external_model)
 

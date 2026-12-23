@@ -119,7 +119,7 @@ def _assert_safe(env, payload):
     assert str(env["tmp"]) not in text
     assert not re.search(r'"(/|[A-Za-z]:\\\\)[^"]*"', text)
     for m in payload.models:
-        assert not re.search(r"(?<!Unsloth )Studio", m.unsupported_reason or "")
+        assert not re.search(r"(?<!Ganjalf )Studio", m.unsupported_reason or "")
         assert (m.unsupported_reason is None) == bool(m.workflows)
 
 

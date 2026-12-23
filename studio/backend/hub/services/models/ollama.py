@@ -394,7 +394,7 @@ def _ollama_model_info_from_manifest(
         rendered_layers = ", ".join(unsupported_layers)
         if reject_unsupported_layers:
             raise ValueError(
-                "Ollama manifest contains unsupported runtime layers that Unsloth cannot preserve: "
+                "Ollama manifest contains unsupported runtime layers that Ganjalf cannot preserve: "
                 f"{rendered_layers}"
             )
         logger.debug(

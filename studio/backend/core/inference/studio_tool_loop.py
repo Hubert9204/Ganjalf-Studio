@@ -127,11 +127,11 @@ from state.tool_approvals import (
 
 
 _TOOL_BUDGET_EXHAUSTED = (
-    "Unsloth did not execute this tool call because the per-message tool-call limit was reached. "
+    "Ganjalf did not execute this tool call because the per-message tool-call limit was reached. "
     "Continue with the available results and answer without calling another tool."
 )
 
-_TOOL_DISABLED = "Unsloth did not execute this tool call because the tool is disabled."
+_TOOL_DISABLED = "Ganjalf did not execute this tool call because the tool is disabled."
 
 _TOOL_CANCELLED = (
     "Unsloth stopped this tool call before it returned, so there is no result. "
@@ -139,21 +139,21 @@ _TOOL_CANCELLED = (
 )
 
 _TOOL_TRUNCATED = (
-    "Unsloth did not execute this tool call because the provider stopped mid-call at its "
+    "Ganjalf did not execute this tool call because the provider stopped mid-call at its "
     "output limit."
 )
 
 _TOOL_CHOICE_NONE = (
-    "Unsloth did not execute this tool call because tool calls are turned off for this request "
+    "Ganjalf did not execute this tool call because tool calls are turned off for this request "
     '(tool_choice is "none").'
 )
 
 # Card text for a call the controller skipped. The client already painted a card from the provider's own tool_calls
 # delta, so it needs a short result; the long model-facing nudge stays in the conversation.
 _TOOL_SKIPPED = {
-    "duplicate": "Unsloth did not run this call because an identical one had already completed.",
+    "duplicate": "Ganjalf did not run this call because an identical one had already completed.",
     "disabled": _TOOL_DISABLED,
-    "render_html_repeat": "Unsloth did not run this call because render_html already ran.",
+    "render_html_repeat": "Ganjalf did not run this call because render_html already ran.",
     "retired": "Not run: the same task list was sent several times in a row.",
     "satisfied": "Not run: already installed on this computer.",
 }
@@ -2029,7 +2029,7 @@ async def _stream_with_studio_tools(
                         call.get("card_id") or call.get("stream_id") or decision.tool_call_id
                     ),
                     arguments = decision.arguments,
-                    result = _TOOL_SKIPPED.get(decision.action, "Unsloth did not run this call."),
+                    result = _TOOL_SKIPPED.get(decision.action, "Ganjalf did not run this call."),
                     provenance = decision.provenance,
                 ):
                     yield card_line

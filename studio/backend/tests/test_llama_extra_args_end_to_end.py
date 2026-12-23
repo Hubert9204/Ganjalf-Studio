@@ -80,7 +80,7 @@ def test_extra_args_come_after_unsloths_own(tmp_path):
     cmd = _cmd(tmp_path, extra_args = ["--top-k", "20"])
     managed = [i for i, token in enumerate(cmd) if token in {"--model", "-m", "--port"}]
 
-    assert managed, "expected Unsloth's own flags in the command"
+    assert managed, "expected Ganjalf's own flags in the command"
     assert cmd.index("--top-k") > max(managed)
 
 
@@ -193,7 +193,7 @@ def test_unknown_and_repeated_extra_args_remain_verbatim_and_last(tmp_path):
     ],
 )
 def test_a_denied_flag_never_reaches_the_child(tmp_path, denied):
-    with pytest.raises(ValueError, match = "managed by Unsloth Studio"):
+    with pytest.raises(ValueError, match = "managed by Ganjalf Studio"):
         from core.inference.llama_server_args import validate_extra_args
         validate_extra_args(denied)
 

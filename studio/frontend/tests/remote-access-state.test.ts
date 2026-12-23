@@ -343,6 +343,8 @@ test("every connector error the backend reports gets a next step", () => {
     "cloudflared is unavailable",
     "cloudflared did not produce a URL",
     "Cloudflare URL was not reachable",
+    "Cloudflare has not published the URL yet",
+    "Cloudflare never published the URL",
     "cloudflared did not register a connection",
     "cloudflared exited",
     "cloudflared could not be stopped",

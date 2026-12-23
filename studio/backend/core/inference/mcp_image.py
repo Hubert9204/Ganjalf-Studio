@@ -269,7 +269,7 @@ def public_tool(server: dict, tool: dict) -> dict:
         "enum": [ATTACHED_IMAGE],
         "description": (
             f'Pass "{ATTACHED_IMAGE}" to send the image the user attached to their latest '
-            "message. Unsloth Studio inserts it after the user approves; never pass image data, a "
+            "message. Ganjalf Studio inserts it after the user approves; never pass image data, a "
             "path or a URL."
         ),
     }

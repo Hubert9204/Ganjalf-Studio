@@ -45,14 +45,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        suite: [browsers, safari]
+        # Ganjalf: macOS runners are opt-in (repo variable GANJALF_MACOS_CI=true); hosted macOS
+        # capacity often leaves these jobs unassigned until they are cancelled.
+        exclude:
+          - os: ${{ vars.GANJALF_MACOS_CI == 'true' && 'none' || 'macos-latest' }}
           - os: ubuntu-latest
-            suite: browsers
-          - os: macos-latest
-            suite: browsers
+            suite: safari
           - os: windows-latest
-            suite: browsers
-          - os: macos-latest
             suite: safari
     defaults:
       run:

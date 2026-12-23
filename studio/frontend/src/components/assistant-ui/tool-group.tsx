@@ -39,6 +39,9 @@ import {
 import { useDetachThreadFromBottom } from "@/components/assistant-ui/use-intent-aware-autoscroll";
 import { useCollapseScrollLock } from "@/hooks/use-collapse-scroll-lock";
 import { cn } from "@/lib/utils";
+import { toolRunSummary } from "@/components/assistant-ui/tool-state";
+import { ToolStateChip } from "@/components/assistant-ui/tool-state-chip";
+import { formatMcpToolName } from "@/features/chat/utils/mcp-tool-name";
 import { GanjalfWorkingMark } from "@/components/ganjalf-working-mark";
 import { awaitsConfirmation, holdsOwnOutput } from "./tool-fold-exemptions";
 import {
@@ -167,11 +170,19 @@ function ToolGroupRoot({
 function ToolGroupTrigger({
   count,
   active = false,
+  current,
+  params,
+  failed = 0,
   className,
   ...props
 }: React.ComponentProps<typeof CollapsibleTrigger> & {
   count: number;
   active?: boolean;
+  /** The call running now and its arguments, which a folded run would otherwise hide. */
+  current?: string;
+  params?: string;
+  /** Finished calls that failed. */
+  failed?: number;
 }) {
   const label = `${count} tool ${count === 1 ? "call" : "calls"}`;
 
@@ -215,6 +226,21 @@ function ToolGroupTrigger({
           </span>
         )}
       </span>
+      {active && current ? (
+        <span
+          data-slot="tool-group-trigger-current"
+          className="min-w-0 truncate leading-normal group-data-[state=open]/trigger:hidden"
+        >
+          {formatMcpToolName(current) ?? current}
+          {params ? (
+            <span className="ml-2 font-mono text-ui-11 text-muted-foreground">
+              {params}
+            </span>
+          ) : null}
+        </span>
+      ) : null}
+      {active ? <ToolStateChip state="running" /> : null}
+      {failed > 0 ? <ToolStateChip state="failed" count={failed} /> : null}
       <HugeiconsIcon
         icon={ChevronDownStandardIcon}
         data-slot="tool-group-trigger-chevron"
@@ -304,6 +330,18 @@ const ToolGroupImpl: FC<
         ),
     [startIndex, endIndex],
   );
+  const runSummary = useMessageMemo(
+    (message) =>
+      JSON.stringify(
+        toolRunSummary(
+          message.parts.slice(startIndex, endIndex + 1) as Parameters<
+            typeof toolRunSummary
+          >[0],
+          message.status?.type === "running",
+        ),
+      ),
+    [startIndex, endIndex],
+  );
   // Only collapsed suppresses the forced opens below. Auto and expanded want it open anyway.
   // A "Collapse all" counts as collapsed, so live output does not reopen what it just closed.
   const bulkMode = useBulkCollapseStore((s) => s.mode);
@@ -375,7 +413,11 @@ const ToolGroupImpl: FC<
       <>{children}</>
     ) : (
       <ToolGroupRoot open={forceOpen ? true : undefined} defaultOpen={groupRunning}>
-        <ToolGroupTrigger count={toolCount} />
+        <ToolGroupTrigger
+          count={toolCount}
+          active={groupRunning}
+          {...(JSON.parse(runSummary) as ReturnType<typeof toolRunSummary>)}
+        />
         <ToolGroupContent>{children}</ToolGroupContent>
       </ToolGroupRoot>
     );

@@ -626,7 +626,7 @@ def test_cli_single_account_default_output_and_desktop_cleanup_unchanged(auth_en
     assert result.exit_code == 0, result.output
     assert result.output == (
         "New password for 'unsloth': reset-password\n"
-        "Sessions and API keys revoked. A running Unsloth takes it on the next request, "
+        "Sessions and API keys revoked. A running Ganjalf takes it on the next request, "
         "though repeated failed logins can hold the rate limit shut for up to a minute.\n"
     )
     assert storage.validate_desktop_secret(desktop) is None
@@ -1054,7 +1054,9 @@ def test_account_list_shows_each_profile_name_and_avatar_without_creating_databa
     assert not bob_db.exists()
 
 
-@pytest.mark.parametrize("alias,stored", [("  Riley  ", "riley"), ("   ", None), ("UNSLOTH", None)])
+@pytest.mark.parametrize(
+    "alias,stored", [("  Riley  ", "riley"), ("   ", None), ("UNSLOTH", None), ("Ganjalf", None)]
+)
 def test_owner_sign_in_name_trims_and_unsloth_or_blank_clears_it(auth_env, alias, stored):
     client, _, _ = auth_env
     set_alias(client, "before")

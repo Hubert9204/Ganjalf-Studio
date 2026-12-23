@@ -73,5 +73,5 @@ if __name__ == "__main__":
     try:
         main(sys.argv)
     except Exception as exc:
-        sys.stderr.write(f"Unsloth sandbox: could not start the network relay: {exc}\n")
+        sys.stderr.write(f"Ganjalf sandbox: could not start the network relay: {exc}\n")
         sys.exit(126)
