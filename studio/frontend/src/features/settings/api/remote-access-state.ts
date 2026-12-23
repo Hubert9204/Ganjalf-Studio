@@ -141,6 +141,10 @@ export function remoteAccessErrorMessage(
       return "Cloudflare couldn't connect. A firewall or VPN may be blocking it.";
     case "Cloudflare URL was not reachable":
       return "The URL was created but didn't respond. Try again.";
+    case "Cloudflare has not published the URL yet":
+      return "Cloudflare is slow to publish the new URL. Ganjalf keeps trying for 10 minutes; there's nothing to do on your side.";
+    case "Cloudflare never published the URL":
+      return "Cloudflare created the URL but never published it. The fault is on Cloudflare's side; try again later. LAN access isn't affected.";
     case "cloudflared exited":
       return "The Cloudflare tunnel stopped unexpectedly. Start it again.";
     case "cloudflared could not be stopped":

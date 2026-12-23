@@ -61,6 +61,13 @@ _EDGE_WAIT_MAX = 15.0
 # A network that blocks the edge blocks every attempt, so stop spending the wait.
 _EDGE_MAX_UNREACHABLE = 2
 
+# Ganjalf: Cloudflare can take minutes to put a new hostname in its own DNS (cloudflared#1835, from
+# December 2026). The tunnel is up all along, and a new one only starts the wait over.
+_PUBLICATION_WAIT_MAX = 600.0
+_PUBLICATION_POLL_DELAY = 10.0
+WAITING_FOR_PUBLICATION = "Cloudflare has not published the URL yet"
+NEVER_PUBLISHED = "Cloudflare never published the URL"
+
 
 def _windows_hidden_kwargs() -> dict:
     """Suppress a child console window on Windows; no-op elsewhere."""
@@ -331,6 +338,26 @@ def _wait_for_dns(host: str, deadline: float) -> None:
         if remaining <= 0:
             return
         time.sleep(min(_DNS_POLL_DELAY, remaining))
+
+
+def _dns_published(host: str) -> Optional[bool]:
+    """Whether public DNS knows the hostname; None when it cannot be asked. Never the OS resolver,
+    which would remember a miss."""
+    import json
+    import urllib.request
+
+    try:
+        req = urllib.request.Request(
+            _DOH_URL.format(host = host),
+            headers = {"Accept": "application/dns-json", "User-Agent": "unsloth-studio"},
+        )
+        with urllib.request.urlopen(req, timeout = 5) as response:
+            answer = json.loads(response.read(65536))
+    except Exception:
+        return None
+    if answer.get("Status") == 3:
+        return False
+    return True if answer.get("Answer") else None
 
 
 def _edge_addresses() -> list:
@@ -802,6 +829,33 @@ def _wait_before_retry(delay: float) -> bool:
     return _cancel_retry.wait(delay)
 
 
+def _await_publication(tunnel: "CloudflareTunnel", url: str, generation: int) -> Optional[bool]:
+    """Keep a registered tunnel while Cloudflare publishes its name. True once it answers, False when
+    it never did or the tunnel ended, None when the missing name was not what kept it from answering."""
+    global _tunnel_error
+    from urllib.parse import urlsplit
+
+    host = urlsplit(url).hostname
+    if not host or _dns_published(host) is not False:
+        return None
+    logging.getLogger(__name__).warning(
+        "Cloudflare has not published the tunnel's hostname yet; keeping the tunnel and waiting"
+    )
+    deadline = time.monotonic() + _PUBLICATION_WAIT_MAX
+    while True:
+        with _active_lock:
+            if _shutdown_requested or generation != _tunnel_generation:
+                return False
+            _tunnel_error = WAITING_FOR_PUBLICATION
+        remaining = deadline - time.monotonic()
+        if remaining <= 0 or not tunnel.is_running():
+            return False
+        if _wait_before_retry(min(_PUBLICATION_POLL_DELAY, remaining)):
+            return False
+        if _dns_published(host) and verify_public_url(url):
+            return True
+
+
 def start_studio_tunnel(
     port: int,
     timeout: float = _READY_TIMEOUT,
@@ -886,12 +940,17 @@ def start_studio_tunnel(
                         _tunnel_error = "cloudflared could not be stopped"
                 return None
             registered = False
+            published: Optional[bool] = None
             try:
                 tunnel.start()
                 url = tunnel.wait_for_ready(timeout)
                 registered = url is not None
                 if url and not verify_public_url(url):
-                    url = None
+                    # A launch blocks on this call, so only the settings worker can afford to wait.
+                    if managed_by == "settings":
+                        published = _await_publication(tunnel, url, generation)
+                    if not published:
+                        url = None
             except Exception:
                 url = None
             if url:
@@ -983,7 +1042,12 @@ def start_studio_tunnel(
                 _set_failed(generation, managed_by, port, "cloudflared did not produce a URL")
                 return None
             if registered:
-                _set_failed(generation, managed_by, port, "Cloudflare URL was not reachable")
+                _set_failed(
+                    generation,
+                    managed_by,
+                    port,
+                    NEVER_PUBLISHED if published is False else "Cloudflare URL was not reachable",
+                )
                 return None
             protocols.pop(0)
         _set_failed(generation, managed_by, port, "cloudflared did not register a connection")
