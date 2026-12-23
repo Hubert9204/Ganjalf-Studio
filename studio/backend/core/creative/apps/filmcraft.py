@@ -20,7 +20,7 @@ from typing import Optional
 from .. import otio
 from . import commands, launch, locks, mcp, paths
 from core.inference import gpu_coordinator
-from core.media.project import TITLE_STYLES
+from core.media.project import TITLE_STYLES, title_foot, title_measure
 
 from .contract import CapabilityError, Result
 
@@ -162,8 +162,8 @@ class FilmCraft:
                     "newClip": True,
                     "time": start,
                     "seconds": round(seconds, 3),
-                    "size": max(24, int(height / 14)),
-                    "position": [int(width * 0.06), int(height * 0.9)],
+                    "size": max(24, int(title_measure(width, height) / 14)),
+                    "position": [int(width * 0.06), int(height * title_foot(width, height))],
                 },
             )
             if not isinstance(created, dict) or created.get("clip") is None:
@@ -174,7 +174,7 @@ class FilmCraft:
                 {
                     "clip": created["clip"],
                     "layer": created.get("layer", 0),
-                    "props": title_appearance(height, style),
+                    "props": title_appearance(round(title_measure(width, height)), style),
                 },
             )
         return warnings

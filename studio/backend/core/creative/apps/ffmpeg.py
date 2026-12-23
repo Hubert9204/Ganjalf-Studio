@@ -51,9 +51,11 @@ def _font_file() -> Optional[str]:
 
 
 def _title_bounds(text: str, width: int, height: int) -> list[float]:
-    """Where drawtext puts a title: x=(w-text_w)/2, y=h-text_h-h/10, fontsize h/14, border 3. Without a
+    """Where drawtext puts a title: centred, ending at title_foot, a 14th of title_measure. Without a
     font to measure, 0.6 em a character, which errs wide."""
-    size = height / 14.0
+    from core.media.project import title_foot, title_measure
+
+    size = title_measure(width, height) / 14.0
     measured = None
     font = _font_file()
     if font:
@@ -66,7 +68,7 @@ def _title_bounds(text: str, width: int, height: int) -> list[float]:
     text_w, text_h = measured or (0.6 * size * len(text), size)
     text_w += 6  # the border, both sides
     x = (width - text_w) / 2.0
-    y = height - text_h - height / 10.0
+    y = height * title_foot(width, height) - text_h
     return [round(x, 1), round(y, 1), round(x + text_w, 1), round(y + text_h, 1)]
 
 
@@ -219,7 +221,7 @@ class Ffmpeg:
 
     def inspect(self, params: dict) -> Result:
         """The timeline the media project makes. A title is drawn as core/media/project.py draws it
-        (centred, h/14, h/10 above the bottom edge); its width is measured with the font FFmpeg uses,
+        (_title_bounds); its width is measured with the font FFmpeg uses,
         so a title wider than the frame shows as cut."""
         from core.media import project as media, render
 

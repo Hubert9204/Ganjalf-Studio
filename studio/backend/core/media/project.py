@@ -82,6 +82,18 @@ def _number(value: Any, name: str, low: float, high: float, default: float) -> f
     return number
 
 
+def title_measure(width: int, height: int) -> float:
+    """What a caption's size is a share of: the height, or in an upright film a little over the
+    width, or its words would not fit."""
+    return min(float(height), width * 1.15)
+
+
+def title_foot(width: int, height: int) -> float:
+    """How far down a caption ends, as a share of the height: higher in an upright film, whose foot
+    is under the buttons of the phone apps that show it."""
+    return 0.78 if height > width * 1.3 else 0.9
+
+
 def path_in(value: Any, name: str, kinds: "frozenset[str] | set[str]") -> str:
     """A path inside the project folder, with forward slashes."""
     path = str(value or "").strip().replace("\\", "/")
@@ -240,13 +252,15 @@ def command(
             title = ""
             if index in texts:
                 contrast = clip.title_style == "contrast"
-                border = max(3, round(project.height / 120)) if contrast else 3
+                across = title_measure(project.width, project.height)
+                foot = title_foot(project.width, project.height)
+                border = max(3, round(across / 120)) if contrast else 3
                 title = (
-                    f",drawtext=textfile='{texts[index]}':expansion=none:fontcolor=white:fontsize=h/14:borderw={border}"
-                    ":bordercolor=black@0.7:x=(w-text_w)/2:y=h-text_h-h/10"
+                    f",drawtext=textfile='{texts[index]}':expansion=none:fontcolor=white:fontsize={across / 14:.2f}:borderw={border}"
+                    f":bordercolor=black@0.7:x=(w-text_w)/2:y=h*{foot:g}-text_h"
                 )
                 if contrast:
-                    title += f":box=1:boxcolor=black@0.65:boxborderw={max(6, round(project.height / 52))}"
+                    title += f":box=1:boxcolor=black@0.65:boxborderw={max(6, round(across / 52))}"
             width, height = project.width, project.height
             if project.framing == "cover":
                 # Crop at the source's display aspect ratio (including SAR), before scaling.

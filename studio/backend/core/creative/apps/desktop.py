@@ -22,6 +22,8 @@ from typing import Any, Optional
 from .. import otio
 from . import commands, locks, paths
 from .contract import CapabilityError, Result
+from core.media.project import title_foot, title_measure
+
 from .filmcraft import title_appearance
 
 TICKS = 254_016_000_000
@@ -206,8 +208,8 @@ class FilmCraftDesktop:
                     "newClip": True,
                     "time": start,
                     "seconds": round(clip.get("durationFrames", fps * 3) / fps, 3),
-                    "size": max(24, int(height / 14)),
-                    "position": [int(width * 0.06), int(height * 0.9)],
+                    "size": max(24, int(title_measure(width, height) / 14)),
+                    "position": [int(width * 0.06), int(height * title_foot(width, height))],
                 },
             )
             if not isinstance(created, dict) or created.get("clip") is None:
@@ -217,7 +219,7 @@ class FilmCraftDesktop:
                 {
                     "clip": created["clip"],
                     "layer": created.get("layer", 0),
-                    "props": title_appearance(height, style),
+                    "props": title_appearance(round(title_measure(width, height)), style),
                 },
             )
         return warnings

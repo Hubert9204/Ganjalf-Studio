@@ -401,3 +401,39 @@ def test_scenes_dissolve_without_moving_anything(project):
     director.set_brief(str(root), {"goal": "x", "duration_seconds": 6, "formats": ["640x360"]})
     out = director.set_storyboard(str(root), {"scenes": quick}, None)
     assert out["scenes"][1]["transition"] == "cut"
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("app", ["ffmpeg", "filmcraft"])
+def test_a_caption_fits_an_upright_film(project, app, monkeypatch):
+    if app == "filmcraft":
+        if not (ARCHIVE and os.path.isfile(ARCHIVE)):
+            pytest.skip("needs GANJALF_TEST_FILMCRAFT_ARCHIVE")
+        install.install("filmcraft", archive = ARCHIVE)
+    root = Path(project).resolve()
+    outside = root.parent / "upright"
+    outside.mkdir()
+    grey = "color=0x606060:s=540x960"
+    _ff("-f", "lavfi", "-i", grey, "-frames:v", "1", str(outside / "g.png"))
+    doc, sha, _ = layout.read(str(root))
+    (still,) = assets.import_files(str(root), doc, [str(outside / "g.png")])
+    layout.write(str(root), doc, expect = sha)
+    director.set_brief(str(root), {"goal": "x", "duration_seconds": 3, "formats": ["540x960"]})
+    scene = {
+        "id": "a",
+        "duration_seconds": 3,
+        "asset": still["id"],
+        "title_text": "Zucchero Filato",
+    }
+    director.set_storyboard(str(root), {"scenes": [{**scene, "title_style": "contrast"}]}, None)
+    assemble.write_timeline(str(root), layout.read(str(root))[0])
+    assemble.load_into_app(str(root), app)
+    out = service.run("media.export", {"out": "renders/film.mp4"}, str(root), app = app)
+    assert out.ok, out.error
+    shown = _frame(root / "renders" / "film.mp4", 1.3).convert("L")
+    if os.environ.get("GANJALF_TEST_KEEP"):
+        shown.save(os.path.join(os.environ["GANJALF_TEST_KEEP"], f"{app}.png"))
+    left, top, right, bottom = shown.point(lambda v: 255 * (v > 200)).getbbox()
+    assert left > 540 * 0.04 and right < 540 * 0.96, (left, right)
+    assert right - left > 540 * 0.4 and bottom < 960 * 0.82, (left, top, right, bottom)
+    assert not [f for f in qc.check(str(root), app = app)["findings"] if f["check"] == "titles"]
