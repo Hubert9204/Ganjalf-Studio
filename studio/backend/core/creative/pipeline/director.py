@@ -235,6 +235,25 @@ def _code() -> str:
     return "".join(secrets.choice(_CODE_ALPHABET) for _ in range(6))
 
 
+def _title_scene(doc: dict, scenes: list[dict]) -> None:
+    """A first scene captioned with the film's own name is its title: animated over the picture, not
+    in a small box. Any other caption (a place, a date) stays one."""
+    first = scenes[0]
+    text = str(first.get("title_text") or "")
+    names = [(doc.get("brief") or {}).get("title"), (scenes[-1].get("card") or {}).get("title")]
+    if (
+        len(scenes) < 2
+        or first.get("card")
+        or first["duration_seconds"] < cards.MIN_SECONDS
+        or text.casefold() not in [str(name).casefold() for name in names if name]
+        or cards.available()
+    ):
+        return
+    first["card"] = cards.clean({"title": text})
+    del first["title_text"]
+    first.pop("title_style", None)
+
+
 def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dict:
     scenes_in = arguments.get("scenes")
     if not isinstance(scenes_in, list) or not scenes_in or len(scenes_in) > MAX_SCENES:
@@ -346,6 +365,7 @@ def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dic
             ):
                 scene["voice_asset"] = previous["voice_asset"]
             scenes.append(scene)
+        _title_scene(doc, scenes)
         for index, (raw, scene) in enumerate(zip(scenes_in, scenes)):
             asked = raw.get("transition", arguments.get("transition"))
             try:

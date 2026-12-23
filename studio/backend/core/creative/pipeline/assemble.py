@@ -233,6 +233,8 @@ def media_project(
         elif kind == "image" and run is not None and scene.get("motion", "still") != "still":
             if look.fills(os.path.join(workdir, *asset["path"].split("/")), (width, height)):
                 move = look.camera(scene["motion"], (width, height), float(seconds), FPS)
+        elif kind == "video" and run is not None and asset.get("origin") == "generated":
+            move = look.filling(clip["file"], (width, height), run)
         # A still picture stays a picture: only a moving one can come in from black.
         opening = opening if kind == "video" or move else 0.0
         changed = scene.get("look") or move or opening

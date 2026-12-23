@@ -468,3 +468,41 @@ def test_the_volumes_of_one_film_do_not_bind_the_next(project):
     assert layout.read(str(project))[0]["style"]["rules"] == rules
     director.set_brief(str(project), given)
     assert layout.read(str(project))[0]["style"]["rules"] == ["Blue tones", "loudness: -16"]
+
+
+@needs_ffmpeg
+def test_a_generated_clip_of_nearly_the_films_shape_fills_it(project):
+    root = Path(project).resolve()
+    made = root / "assets" / "generated" / "video"
+    made.mkdir(parents = True)
+    clips = {"near": "832x480", "exact": "1280x720", "upright": "480x832"}
+    doc, sha, _ = layout.read(str(root))
+    for name, size in clips.items():
+        source = f"color=0xc0c0c0:s={size}:d=2:r=16"
+        _ff("-f", "lavfi", "-i", source, "-pix_fmt", "yuv420p", str(made / f"{name}.mp4"))
+        entry = {"id": name, "path": f"assets/generated/video/{name}.mp4", "kind": "video"}
+        doc["assets"].append({**entry, "origin": "generated", "sha256": name})
+    doc["scenes"] = [{"id": n, "asset": n, "duration_seconds": 1} for n in clips]
+    raw = assemble.media_project(str(root), doc, run = Ffmpeg(str(root))._run)["clips"]
+    near, exact, upright = (clip["file"] for clip in raw)
+    assert exact.endswith("exact.mp4") and upright.endswith("upright.mp4")
+    shown = _frame(root / near, 0.5)
+    assert shown.size == (1280, 720) and min(shown.getpixel((1, 360))) > 150
+
+
+def test_the_films_name_on_the_first_scene_is_its_title(monkeypatch):
+    monkeypatch.setattr(cards, "available", lambda: None)
+
+    def first(text, name = "La Quercia Vecchia"):
+        scenes = [
+            {"id": "a", "duration_seconds": 5, "title_text": text, "title_style": "contrast"},
+            {"id": "b", "duration_seconds": 4, "card": {"title": name}},
+        ]
+        director._title_scene({"brief": {}}, scenes)
+        return scenes[0]
+
+    assert first("la quercia vecchia")["card"]["title"] == "la quercia vecchia"
+    assert "title_text" not in first("La Quercia Vecchia")
+    assert first("Umbria, ore 7")["title_text"] == "Umbria, ore 7"
+    monkeypatch.setattr(cards, "available", lambda: "no EffectCraft")
+    assert "card" not in first("La Quercia Vecchia")

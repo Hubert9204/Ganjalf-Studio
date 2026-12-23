@@ -13,6 +13,7 @@ import hashlib
 import json
 import math
 import os
+import re
 from typing import Any, Callable, Optional
 
 DIR = "renders/look"
@@ -83,6 +84,20 @@ def fills(path: str, size: tuple[int, int]) -> bool:
     except (OSError, ValueError):
         return False
     return abs((width / height) / (size[0] / size[1]) - 1) <= _SAME_SHAPE
+
+
+def filling(path: str, size: tuple[int, int], run: Callable[[str, int], str]) -> str:
+    """The filter that makes a generated clip fill the film when it nearly has its shape: 832x480 in
+    a 16:9 film left a thin black line on each side. Empty when it fits already or is far from it."""
+    from core.media.project import quoted
+
+    ask = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries"]
+    said = run(quoted([*ask, "stream=width,height", "-of", "csv=p=0", path]), 60)
+    found = re.match(r"\s*(\d+),(\d+)", said)
+    if not found:
+        return ""
+    apart = abs((int(found[1]) / int(found[2])) / (size[0] / size[1]) - 1)
+    return camera("still", size, 0, 0) if 0.002 < apart <= _SAME_SHAPE else ""
 
 
 def camera(motion: str, size: tuple[int, int], seconds: float, fps: int) -> str:
