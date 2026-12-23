@@ -528,6 +528,13 @@ def ask_changes(workdir: str, notes: str) -> None:
 # --- running the phases ------------------------------------------------------------------------
 
 
+def _film_name(doc: dict) -> str:
+    """The film's own name: said in the brief, or the title it shows; the project's name last."""
+    first = (doc.get("scenes") or [{}])[0]
+    shown = (first.get("card") or {}).get("title") or first.get("title_text")
+    return str((doc.get("brief") or {}).get("title") or shown or doc.get("title") or "film")
+
+
 class Run:
     """One ``run``: what the phases need from the chat (its session, to start the specialists' plans)."""
 
@@ -1082,7 +1089,7 @@ class Run:
             self.app = certificate["app"]
         self._assemble(name, "current scene settings loaded in the app before delivery")
         doc = self.doc()
-        named = str((doc.get("brief") or {}).get("title") or doc.get("title") or "film")
+        named = _film_name(doc)
         plain = unicodedata.normalize("NFKD", named).encode("ascii", "ignore").decode().lower()
         slug = re.sub(r"[^a-z0-9]+", "-", plain)[:40].strip("-") or "film"
         os.makedirs(os.path.join(self.workdir, "deliver"), exist_ok = True)

@@ -338,3 +338,10 @@ def test_style_rules_keep_their_numbers_however_they_are_written(project):
     director.set_brief(str(project), {**given, "style": {"rules": []}})
     assert layout.read(str(project))[0]["style"]["rules"] == []
     assert qc.rules_of({"rules": ["music_gain", "Blue tones"]})[1] == ["Blue tones"]
+
+
+def test_a_film_is_named_after_itself():
+    doc = {"title": "Project", "brief": {}, "scenes": [{"title_text": "Inverno"}]}
+    assert director._film_name(doc) == "Inverno"
+    assert director._film_name({**doc, "brief": {"title": "Neve"}}) == "Neve"
+    assert director._film_name({"title": "Project", "scenes": [{}]}) == "Project"

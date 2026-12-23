@@ -452,7 +452,7 @@ def test_the_pipeline_builds_checks_fixes_and_delivers(project, monkeypatch):
     doc = layout.read(str(project))[0]
     assert [state.phase(doc, p)["status"] for p in state.PHASES] == ["done"] * 6
     film = result["delivery"]["film"]
-    assert film == "deliver/promo-v1.mp4" and (project / film).is_file()
+    assert film == "deliver/ganjalf-v1.mp4" and (project / film).is_file()
     assert result["delivery"]["qc"]["passed"]
     # Recorded: the delivered film as an asset and a version, with what changed after the approval.
     assert any(a["path"] == film and a["origin"] == "render" for a in doc["assets"])
