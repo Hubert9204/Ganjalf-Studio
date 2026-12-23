@@ -145,7 +145,8 @@ def _veil(session: mcp.Session, card: dict, at: float) -> int:
         middle = picture.convert("RGB").crop(
             (width // 8, height // 5, width * 7 // 8, height * 4 // 5)
         )
-        spots = sorted(middle.resize((32, 18)).getdata(), key = sum)
+        data = middle.resize((32, 18)).tobytes()
+    spots = sorted((data[i : i + 3] for i in range(0, len(data), 3)), key = sum)
     # The part most like the words, leaving out the odd lamp or speck.
     light = _light(card["color"]) > _light(card["background"])
     worst = spots[int(len(spots) * (0.95 if light else 0.05))]

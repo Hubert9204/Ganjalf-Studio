@@ -335,4 +335,6 @@ def test_style_rules_keep_their_numbers_however_they_are_written(project):
         values, by_eye = qc.rules_of(style)
         assert (values["music_gain"], values["video_gain_min"], by_eye) == (1, 0.9, [])
         assert style["palette"] == ["blue"]
+    director.set_brief(str(project), {**given, "style": {"rules": []}})
+    assert layout.read(str(project))[0]["style"]["rules"] == []
     assert qc.rules_of({"rules": ["music_gain", "Blue tones"]})[1] == ["Blue tones"]

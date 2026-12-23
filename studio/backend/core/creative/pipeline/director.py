@@ -211,7 +211,7 @@ def set_brief(workdir: str, arguments: dict) -> dict:
             if style_in.get(key):
                 style[key] = str(style_in[key])[:2000]
         for key in ("palette", "fonts", "rules"):
-            if style_in.get(key):
+            if style_in.get(key) is not None:  # an empty list takes the old ones away
                 style[key] = _entries(style_in[key])
         entry = state.phase(doc, "brief")
         state.set_status(entry, "done", "brief written")
