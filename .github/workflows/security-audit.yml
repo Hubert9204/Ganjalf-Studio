@@ -624,13 +624,13 @@ jobs:
         shard:
           - name: 'pip scan-packages :: hf-stack'
             id: hf-stack
-            files: 'unsloth-deps no-torch-runtime'
+            files: 'installed unsloth-deps no-torch-runtime'
           - name: 'pip scan-packages :: studio'
             id: studio
-            files: 'studio overrides extras-no-deps audio-torch210'
+            files: 'installed studio overrides extras-no-deps audio-torch210'
           - name: 'pip scan-packages :: extras'
             id: extras
-            files: 'extras'
+            files: 'installed extras'
           # scan_packages.py keeps the first requirement per package name, so each torchcodec line
           # needs its own shard.
           - name: 'pip scan-packages :: audio-torch290'
@@ -716,6 +716,19 @@ jobs:
               print(spec)
           PY
           done
+          # Ganjalf: install.sh holds torch and unsloth-zoo at versions of its own. Scanning the
+          # newest release instead reads code nobody gets, and goes red whenever upstream publishes.
+          python <<'PY' > audit-reqs/installed.txt
+          import re
+          text = open("install.sh", encoding="utf-8").read()
+          torch = re.search(r'^_CU130_NEW_INSTALL_TORCH="(torch[^"]+)"', text, re.M)
+          zoo = re.search(r"a fixed unsloth-zoo \((\d+\.\d+\.\d+)\)", text)
+          if not torch or not zoo:
+              raise SystemExit("install.sh no longer says which torch and unsloth-zoo it installs")
+          print("# Auto-generated from install.sh by security-audit.yml.")
+          print(torch.group(1))
+          print(f"unsloth-zoo=={zoo.group(1)}")
+          PY
           for f in studio.txt extras.txt extras-no-deps.txt \
                    no-torch-runtime.txt overrides.txt triton-kernels.txt; do
             python <<PY > "audit-reqs/$f"
