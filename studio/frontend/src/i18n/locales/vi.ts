@@ -1098,7 +1098,7 @@ export const vi = {
       loading: "Đang tải mô hình",
       generating: "Đang viết câu trả lời",
       ready: "Sẵn sàng",
-      noModel: "Chưa tải mô hình nào",
+      noModel: "Chưa tải mô hình trò chuyện nào",
       open: "Mở tài nguyên",
     },
     helpMenu: {

@@ -1097,7 +1097,7 @@ export const id = {
       loading: "Memuat model",
       generating: "Menulis jawaban",
       ready: "Siap",
-      noModel: "Tidak ada model yang dimuat",
+      noModel: "Tidak ada model obrolan yang dimuat",
       open: "Buka sumber daya",
     },
     helpMenu: {

@@ -997,7 +997,7 @@ export const ja = {
       loading: "モデルを読み込み中",
       generating: "返信を作成中",
       ready: "準備完了",
-      noModel: "モデルが読み込まれていません",
+      noModel: "チャットモデルが読み込まれていません",
       open: "リソースを開く",
     },
     helpMenu: {

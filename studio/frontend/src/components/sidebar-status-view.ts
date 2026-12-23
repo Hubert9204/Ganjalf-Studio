@@ -31,7 +31,9 @@ export type SidebarStatusView = {
   percent: number | null;
 };
 
-export function sidebarStatusView(input: SidebarStatusInput): SidebarStatusView {
+export function sidebarStatusView(
+  input: SidebarStatusInput,
+): SidebarStatusView {
   const model = input.remoteModel ?? input.loadedModels[0] ?? null;
   const others = Math.max(
     0,
@@ -56,10 +58,29 @@ export function sidebarStatusView(input: SidebarStatusInput): SidebarStatusView 
 
 /** A load's share done, or null while there is nothing honest to show. */
 export function loadPercentOf(
-  progress: { phase: string | null; fraction: number; bytes_total: number } | null,
+  progress: {
+    phase: string | null;
+    fraction: number;
+    bytes_total: number;
+  } | null,
 ): number | null {
   if (!progress || progress.bytes_total <= 0) return null;
   if (progress.phase === "ready") return 100;
   if (!(progress.fraction > 0)) return null;
   return Math.min(99, Math.round(progress.fraction * 100));
+}
+
+/** Memory a model coming or going moves at least, in GB; readings drift by less on their own. */
+const MODEL_SIZED_GB = 0.3;
+
+/** Whether held memory moved enough for a model to have come or gone since `before`. */
+export function memoryMovedLikeAModel(
+  before: readonly (number | null)[],
+  now: readonly (number | null)[],
+): boolean {
+  return now.some((value, index) => {
+    const old = before[index] ?? null;
+    if (value === null || old === null) return value !== old;
+    return Math.abs(value - old) >= MODEL_SIZED_GB;
+  });
 }

@@ -1103,7 +1103,7 @@ export const es419 = {
       loading: "Cargando el modelo",
       generating: "Escribiendo una respuesta",
       ready: "Listo",
-      noModel: "Ningún modelo cargado",
+      noModel: "Ningún modelo de chat cargado",
       open: "Abrir los recursos",
     },
     helpMenu: {

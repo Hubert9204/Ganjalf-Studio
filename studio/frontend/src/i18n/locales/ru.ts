@@ -998,7 +998,7 @@ export const ru = {
       loading: "Загрузка модели",
       generating: "Пишет ответ",
       ready: "Готово",
-      noModel: "Модель не загружена",
+      noModel: "Модель чата не загружена",
       open: "Открыть ресурсы",
     },
     helpMenu: {

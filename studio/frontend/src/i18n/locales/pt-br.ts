@@ -998,7 +998,7 @@ export const ptBR = {
       loading: "Carregando o modelo",
       generating: "Escrevendo uma resposta",
       ready: "Pronto",
-      noModel: "Nenhum modelo carregado",
+      noModel: "Nenhum modelo de chat carregado",
       open: "Abrir os recursos",
     },
     helpMenu: {

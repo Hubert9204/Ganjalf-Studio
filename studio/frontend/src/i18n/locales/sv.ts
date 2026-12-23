@@ -1049,7 +1049,7 @@ export const sv = {
       loading: "Läser in modellen",
       generating: "Skriver ett svar",
       ready: "Klar",
-      noModel: "Ingen modell inläst",
+      noModel: "Ingen chattmodell inläst",
       open: "Öppna resurser",
     },
     helpMenu: {

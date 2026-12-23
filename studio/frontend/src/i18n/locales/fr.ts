@@ -999,7 +999,7 @@ export const fr = {
       loading: "Chargement du modèle",
       generating: "Rédige une réponse",
       ready: "Prêt",
-      noModel: "Aucun modèle chargé",
+      noModel: "Aucun modèle de chat chargé",
       open: "Ouvrir les ressources",
     },
     helpMenu: {

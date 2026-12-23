@@ -1091,7 +1091,7 @@ export const fa = {
       loading: "در حال بارگذاری مدل",
       generating: "در حال نوشتن پاسخ",
       ready: "آماده",
-      noModel: "مدلی بارگذاری نشده است",
+      noModel: "مدل گفتگویی بارگذاری نشده است",
       open: "باز کردن منابع",
     },
     helpMenu: {

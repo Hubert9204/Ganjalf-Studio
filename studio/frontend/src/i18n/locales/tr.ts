@@ -1093,7 +1093,7 @@ export const tr = {
       loading: "Model yükleniyor",
       generating: "Yanıt yazıyor",
       ready: "Hazır",
-      noModel: "Yüklü model yok",
+      noModel: "Yüklü sohbet modeli yok",
       open: "Kaynakları aç",
     },
     helpMenu: {

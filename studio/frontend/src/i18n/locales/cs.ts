@@ -1098,7 +1098,7 @@ export const cs = {
       loading: "Načítání modelu",
       generating: "Píše odpověď",
       ready: "Připraveno",
-      noModel: "Není načten žádný model",
+      noModel: "Není načten žádný chatovací model",
       open: "Otevřít prostředky",
     },
     helpMenu: {

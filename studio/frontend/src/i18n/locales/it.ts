@@ -868,7 +868,7 @@ export const it = {
       loading: "Caricamento del modello",
       generating: "Sta rispondendo",
       ready: "Pronto",
-      noModel: "Nessun modello caricato",
+      noModel: "Nessun modello di chat caricato",
       open: "Apri le risorse",
     },
     helpMenu: {

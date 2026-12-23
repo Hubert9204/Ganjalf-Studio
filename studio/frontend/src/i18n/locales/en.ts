@@ -1041,7 +1041,7 @@ export const en = {
       loading: "Loading the model",
       generating: "Writing a reply",
       ready: "Ready",
-      noModel: "No model loaded",
+      noModel: "No chat model loaded",
       open: "Open the resources",
     },
     helpMenu: {

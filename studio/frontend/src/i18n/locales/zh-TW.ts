@@ -1043,7 +1043,7 @@ export const zhTW = {
       loading: "正在載入模型",
       generating: "正在回覆",
       ready: "就緒",
-      noModel: "未載入模型",
+      noModel: "未載入聊天模型",
       open: "開啟資源",
     },
     helpMenu: {

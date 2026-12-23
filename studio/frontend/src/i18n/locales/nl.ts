@@ -1109,7 +1109,7 @@ export const nl = {
       loading: "Model wordt geladen",
       generating: "Schrijft een antwoord",
       ready: "Gereed",
-      noModel: "Geen model geladen",
+      noModel: "Geen chatmodel geladen",
       open: "Bronnen openen",
     },
     helpMenu: {

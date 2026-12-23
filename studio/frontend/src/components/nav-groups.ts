@@ -5,8 +5,16 @@ import type { TranslationKey } from "@/i18n";
 
 /** The sidebar's sections, in the order they are drawn. Settings has its own rows, not ids. */
 export const NAV_GROUPS = [
-  { id: "chat", label: "shell.navSections.chat", items: ["work", "tasks", "projects"] },
-  { id: "models", label: "shell.navSections.models", items: ["hub", "api", "export"] },
+  {
+    id: "chat",
+    label: "shell.navSections.chat",
+    items: ["work", "tasks", "projects"],
+  },
+  {
+    id: "models",
+    label: "shell.navSections.models",
+    items: ["hub", "api", "export"],
+  },
   {
     id: "tools",
     label: "shell.navSections.tools",

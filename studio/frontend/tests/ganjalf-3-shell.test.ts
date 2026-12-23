@@ -15,6 +15,7 @@ import {
 } from "../src/components/nav-groups.ts";
 import {
   loadPercentOf,
+  memoryMovedLikeAModel,
   sidebarStatusView,
 } from "../src/components/sidebar-status-view.ts";
 import { ownPicture } from "../src/features/profile/utils/own-picture.ts";
@@ -84,7 +85,10 @@ test("the status box names the most urgent thing first", () => {
     loadingModel: "Gemma 4",
     loadPercent: 40,
   });
-  assert.deepEqual([swap.state, swap.model, swap.percent], ["loading", "Gemma 4", 40]);
+  assert.deepEqual(
+    [swap.state, swap.model, swap.percent],
+    ["loading", "Gemma 4", 40],
+  );
   assert.equal(
     sidebarStatusView({ ...loaded, loadingModel: "Gemma 4", offline: true })
       .state,
@@ -107,15 +111,20 @@ test("a load shows a share only when the server knows one", () => {
   assert.equal(loadPercentOf(null), null);
 });
 
+test("models are read again when memory jumps, not on a timer", () => {
+  assert.equal(memoryMovedLikeAModel([null, null], [null, null]), false);
+  assert.equal(memoryMovedLikeAModel([null, null], [1.2, 0.9]), true);
+  assert.equal(memoryMovedLikeAModel([1.2, 0.9], [1.35, 1.1]), false);
+  assert.equal(memoryMovedLikeAModel([1.2, 0.9], [6.4, 0.9]), true);
+  assert.equal(memoryMovedLikeAModel([6.4, 0.9], [1.2, 0.9]), true);
+});
+
 test("a tool row says whether the call runs, waits, worked or failed", () => {
   assert.equal(toolState({ type: "running" }, undefined), "running");
   assert.equal(toolState({ type: "running" }, undefined, true), "waiting");
   assert.equal(toolState({ type: "complete" }, "42 files"), "done");
   assert.equal(toolState(undefined, { text: "ok" }), "done");
-  assert.equal(
-    toolState({ type: "complete" }, "Exit code 1:\nboom"),
-    "failed",
-  );
+  assert.equal(toolState({ type: "complete" }, "Exit code 1:\nboom"), "failed");
   assert.equal(
     toolState({ type: "complete" }, { text: "Error: no such file" }),
     "failed",
@@ -153,7 +162,9 @@ test("a call's arguments fit on its row", () => {
   );
   assert.equal(toolParamsSummary('{"path":"src/a'), "");
   assert.equal(toolParamsSummary("[1,2]"), "");
-  assert.ok(toolParamsSummary(JSON.stringify({ q: "x".repeat(500) })).length < 60);
+  assert.ok(
+    toolParamsSummary(JSON.stringify({ q: "x".repeat(500) })).length < 60,
+  );
 });
 
 test("a folded run names the call under way and counts the ones that failed", () => {
@@ -178,7 +189,10 @@ test("everyone starts with the logo, and only a picture of one's own replaces it
     ownPicture("data:image/png;base64,AA=="),
     "data:image/png;base64,AA==",
   );
-  assert.equal(readdirSync(new URL("../public", import.meta.url)).includes("Sloth emojis"), false);
+  assert.equal(
+    readdirSync(new URL("../public", import.meta.url)).includes("Sloth emojis"),
+    false,
+  );
 });
 
 test("Ganjalf opens dark until told otherwise, before and after the first paint", () => {
@@ -201,7 +215,10 @@ test("brand icons carry a version, so browsers drop the old ones", () => {
     "apple-touch-icon.png",
     "manifest.webmanifest",
   ]) {
-    assert.match(html, new RegExp(`href="/${file.replace(".", "\\.")}\\?v=\\d+"`));
+    assert.match(
+      html,
+      new RegExp(`href="/${file.replace(".", "\\.")}\\?v=\\d+"`),
+    );
   }
   const manifest = JSON.parse(read("public/manifest.webmanifest"));
   for (const icon of manifest.icons) assert.match(icon.src, /\?v=\d+$/);
@@ -209,7 +226,15 @@ test("brand icons carry a version, so browsers drop the old ones", () => {
 
 test("signals of work keep moving under the app's setting and stop under the computer's", () => {
   const css = readSrc("ganjalf-theme.css");
-  assert.match(css, /html\.force-reduced-motion \.ganjalf-status-busy \{\s*animation-duration: 1\.4s !important;/);
-  const still = css.slice(css.lastIndexOf("@media (prefers-reduced-motion: reduce)"));
-  assert.match(still, /\.ganjalf-status-busy,[\s\S]*animation: none !important;/);
+  assert.match(
+    css,
+    /html\.force-reduced-motion \.ganjalf-status-busy \{\s*animation-duration: 1\.4s !important;/,
+  );
+  const still = css.slice(
+    css.lastIndexOf("@media (prefers-reduced-motion: reduce)"),
+  );
+  assert.match(
+    still,
+    /\.ganjalf-status-busy,[\s\S]*animation: none !important;/,
+  );
 });

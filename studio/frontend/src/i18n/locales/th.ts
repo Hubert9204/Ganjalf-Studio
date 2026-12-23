@@ -1046,7 +1046,7 @@ export const th = {
       loading: "กำลังโหลดโมเดล",
       generating: "กำลังเขียนคำตอบ",
       ready: "พร้อม",
-      noModel: "ยังไม่ได้โหลดโมเดล",
+      noModel: "ยังไม่ได้โหลดโมเดลแชท",
       open: "เปิดทรัพยากร",
     },
     helpMenu: {

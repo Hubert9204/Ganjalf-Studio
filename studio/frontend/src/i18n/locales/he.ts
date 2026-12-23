@@ -1032,7 +1032,7 @@ export const he = {
       loading: "המודל נטען",
       generating: "כותב תשובה",
       ready: "מוכן",
-      noModel: "לא נטען מודל",
+      noModel: "לא נטען מודל צ'אט",
       open: "פתיחת המשאבים",
     },
     helpMenu: {

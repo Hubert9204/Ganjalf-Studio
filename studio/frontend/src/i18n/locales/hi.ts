@@ -999,7 +999,7 @@ export const hi = {
       loading: "मॉडल लोड हो रहा है",
       generating: "जवाब लिख रहा है",
       ready: "तैयार",
-      noModel: "कोई मॉडल लोड नहीं है",
+      noModel: "कोई चैट मॉडल लोड नहीं है",
       open: "संसाधन खोलें",
     },
     helpMenu: {

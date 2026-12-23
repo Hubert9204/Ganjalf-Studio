@@ -23,7 +23,8 @@ export function toolState(
   if (isToolCallCancelled(status)) return "cancelled";
   if (awaitingApproval) return "waiting";
   if (isToolCallRunning(status)) return "running";
-  if (status?.type === "incomplete" && status.reason === "error") return "failed";
+  if (status?.type === "incomplete" && status.reason === "error")
+    return "failed";
   return FAILED_RESULT.test(resultText(result)) ? "failed" : "done";
 }
 
@@ -39,7 +40,8 @@ export function toolParamsSummary(argsText: string | undefined): string {
   } catch {
     return "";
   }
-  if (typeof args !== "object" || args === null || Array.isArray(args)) return "";
+  if (typeof args !== "object" || args === null || Array.isArray(args))
+    return "";
   const shown: string[] = [];
   for (const [name, value] of Object.entries(args)) {
     if (shown.length === MAX_PARAMS) break;

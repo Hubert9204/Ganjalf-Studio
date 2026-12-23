@@ -10,6 +10,20 @@
   ],
   "entries": [
     {
+      "file": "studio/backend/core/creative/cad/runner.py",
+      "sink": "compile",
+      "digest": "4aba243679414376",
+      "count": 1,
+      "reason": "Runs inside the sandboxed CAD process (prepare_tool_launch): compiling the project's own 3D script is what the runner is for."
+    },
+    {
+      "file": "studio/backend/core/creative/cad/runner.py",
+      "sink": "exec",
+      "digest": "7476f88205c25878",
+      "count": 1,
+      "reason": "Runs inside the sandboxed CAD process (prepare_tool_launch): compiling the project's own 3D script is what the runner is for."
+    },
+    {
       "file": "studio/backend/core/inference/diffusion_autoopt/patches.py",
       "sink": "compile",
       "digest": "5ae0e330a5c3c7ad",

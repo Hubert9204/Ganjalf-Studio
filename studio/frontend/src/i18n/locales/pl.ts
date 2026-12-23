@@ -1104,7 +1104,7 @@ export const pl = {
       loading: "Wczytywanie modelu",
       generating: "Pisze odpowiedź",
       ready: "Gotowe",
-      noModel: "Brak wczytanego modelu",
+      noModel: "Brak wczytanego modelu czatu",
       open: "Otwórz zasoby",
     },
     helpMenu: {

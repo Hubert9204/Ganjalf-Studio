@@ -995,7 +995,7 @@ export const ar = {
       loading: "جارٍ تحميل النموذج",
       generating: "يكتب ردًا",
       ready: "جاهز",
-      noModel: "لا يوجد نموذج محمّل",
+      noModel: "لا يوجد نموذج دردشة محمّل",
       open: "فتح الموارد",
     },
     helpMenu: {

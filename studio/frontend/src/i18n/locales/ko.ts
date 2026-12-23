@@ -995,7 +995,7 @@ export const ko = {
       loading: "모델 불러오는 중",
       generating: "답변 작성 중",
       ready: "준비됨",
-      noModel: "불러온 모델 없음",
+      noModel: "불러온 채팅 모델 없음",
       open: "리소스 열기",
     },
     helpMenu: {

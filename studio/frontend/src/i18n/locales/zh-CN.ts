@@ -993,7 +993,7 @@ export const zhCN = {
       loading: "正在加载模型",
       generating: "正在回复",
       ready: "就绪",
-      noModel: "未加载模型",
+      noModel: "未加载聊天模型",
       open: "打开资源",
     },
     helpMenu: {
