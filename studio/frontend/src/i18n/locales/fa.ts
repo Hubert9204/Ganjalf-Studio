@@ -1071,6 +1071,29 @@ export const fa = {
     shutdown: "خاموش کردن",
   },
   shell: {
+    toolState: {
+      running: "در حال اجرا",
+      waiting: "منتظر شما",
+      done: "انجام شد",
+      failed: "ناموفق",
+      cancelled: "لغو شد",
+    },
+    navSections: {
+      chat: "گفتگو و هماهنگی",
+      models: "مدل‌ها و مسیریاب",
+      tools: "عامل‌ها و ابزارها",
+      system: "تنظیمات و سیستم",
+    },
+    statusBox: {
+      label: "وضعیت سیستم",
+      offline: "سرور در دسترس نیست",
+      connecting: "در حال اتصال…",
+      loading: "در حال بارگذاری مدل",
+      generating: "در حال نوشتن پاسخ",
+      ready: "آماده",
+      noModel: "مدلی بارگذاری نشده است",
+      open: "باز کردن منابع",
+    },
     helpMenu: {
       documentation: "مستندات",
       keyboardShortcuts: "میان‌برهای صفحه‌کلید",

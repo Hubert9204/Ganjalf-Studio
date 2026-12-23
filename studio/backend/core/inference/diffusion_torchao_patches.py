@@ -129,7 +129,7 @@ def _patch_torchao_intmm_module(mod):
     if missing:
         if "input.__repr__()" not in missing:
             logger.warning(
-                "Ganjalf: torchao's safe_int_mm still probes input.__repr__() but its body "
+                "Unsloth: torchao's safe_int_mm still probes input.__repr__() but its body "
                 "changed (%s missing), so the capture-safe replacement was not installed. "
                 "Eager int8 keeps syncing the device on every linear.",
                 ", ".join(missing),
@@ -357,11 +357,11 @@ def _guard_peft_torchao_dispatcher(original):
             warned[0] = True
             kept = ", ".join(cls.__name__ for cls in classes) or "none of them"
             logger.warning(
-                f"Ganjalf Studio: This torchao no longer ships "
+                f"Unsloth Studio: This torchao no longer ships "
                 f"{' and '.join(missing) or 'a tensor subclass'}, which peft's "
                 f"torchao LoRA dispatcher imports to run one isinstance check "
                 f"({message}), so that dispatcher raised for every LoRA layer. "
-                f"Ganjalf now runs the same check against the subclasses this "
+                f"Unsloth now runs the same check against the subclasses this "
                 f"torchao does ship ({kept}), so weights of those types still get "
                 f"peft's torchao LoRA layer and everything else gets an ordinary "
                 f"one. Only weights of the removed subclass cannot be matched; "

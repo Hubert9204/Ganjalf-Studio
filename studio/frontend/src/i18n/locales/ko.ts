@@ -975,6 +975,29 @@ export const ko = {
     shutdown: "종료",
   },
   shell: {
+    toolState: {
+      running: "실행 중",
+      waiting: "응답 대기 중",
+      done: "완료",
+      failed: "실패",
+      cancelled: "취소됨",
+    },
+    navSections: {
+      chat: "채팅 및 오케스트레이션",
+      models: "모델 및 라우터",
+      tools: "에이전트 및 도구",
+      system: "설정 및 시스템",
+    },
+    statusBox: {
+      label: "시스템 상태",
+      offline: "서버에 연결할 수 없음",
+      connecting: "연결 중…",
+      loading: "모델 불러오는 중",
+      generating: "답변 작성 중",
+      ready: "준비됨",
+      noModel: "불러온 모델 없음",
+      open: "리소스 열기",
+    },
     helpMenu: {
       documentation: "문서",
       keyboardShortcuts: "키보드 단축키",

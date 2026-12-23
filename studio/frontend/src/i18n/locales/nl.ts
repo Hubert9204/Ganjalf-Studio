@@ -1089,6 +1089,29 @@ export const nl = {
     shutdown: "Afsluiten",
   },
   shell: {
+    toolState: {
+      running: "Bezig",
+      waiting: "Wacht op jou",
+      done: "Klaar",
+      failed: "Mislukt",
+      cancelled: "Geannuleerd",
+    },
+    navSections: {
+      chat: "Chat en orkestratie",
+      models: "Modellen en router",
+      tools: "Agents en tools",
+      system: "Instellingen en systeem",
+    },
+    statusBox: {
+      label: "Systeemstatus",
+      offline: "Server niet bereikbaar",
+      connecting: "Verbinden…",
+      loading: "Model wordt geladen",
+      generating: "Schrijft een antwoord",
+      ready: "Gereed",
+      noModel: "Geen model geladen",
+      open: "Bronnen openen",
+    },
     helpMenu: {
       documentation: "Documentatie",
       keyboardShortcuts: "Sneltoetsen",

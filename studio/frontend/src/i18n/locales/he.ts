@@ -1012,6 +1012,29 @@ export const he = {
     shutdown: "כיבוי",
   },
   shell: {
+    toolState: {
+      running: "פועל",
+      waiting: "ממתין לך",
+      done: "הושלם",
+      failed: "נכשל",
+      cancelled: "בוטל",
+    },
+    navSections: {
+      chat: "צ'אט ותזמור",
+      models: "מודלים ונתב",
+      tools: "סוכנים וכלים",
+      system: "הגדרות ומערכת",
+    },
+    statusBox: {
+      label: "מצב המערכת",
+      offline: "אין גישה לשרת",
+      connecting: "מתחבר…",
+      loading: "המודל נטען",
+      generating: "כותב תשובה",
+      ready: "מוכן",
+      noModel: "לא נטען מודל",
+      open: "פתיחת המשאבים",
+    },
     helpMenu: {
       documentation: "תיעוד",
       keyboardShortcuts: "קיצורי מקלדת",

@@ -1084,6 +1084,29 @@ export const uk = {
     shutdown: "Вимкнути",
   },
   shell: {
+    toolState: {
+      running: "Виконується",
+      waiting: "Чекає на вас",
+      done: "Готово",
+      failed: "Помилка",
+      cancelled: "Скасовано",
+    },
+    navSections: {
+      chat: "Чат і оркестрація",
+      models: "Моделі та маршрутизатор",
+      tools: "Агенти та інструменти",
+      system: "Налаштування та система",
+    },
+    statusBox: {
+      label: "Стан системи",
+      offline: "Сервер недоступний",
+      connecting: "Підключення…",
+      loading: "Завантаження моделі",
+      generating: "Пише відповідь",
+      ready: "Готово",
+      noModel: "Модель не завантажено",
+      open: "Відкрити ресурси",
+    },
     helpMenu: {
       documentation: "Документація",
       keyboardShortcuts: "Сполучення клавіш",

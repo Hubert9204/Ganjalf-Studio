@@ -17,10 +17,10 @@ function block(source: string, start: string, end: string): string {
 }
 
 test("an unpinned Images row opens its workflows from More", () => {
-  const more = block(SIDEBAR, "{overflowNavIds.map((id) => {", "<MoreMenuItem");
+  const more = block(SIDEBAR, "{overflowNavIds.map((id, index) => {", "<MoreMenuItem");
   assert.match(
     more,
-    /<ImagesMoreSubmenu\s+key=\{id\}\s+\{\.\.\.submenu\}\s+onPick=\{pickImagesWorkflow\}/,
+    /<ImagesMoreSubmenu\s+\{\.\.\.submenu\}\s+onPick=\{pickImagesWorkflow\}/,
   );
 
   const images = block(

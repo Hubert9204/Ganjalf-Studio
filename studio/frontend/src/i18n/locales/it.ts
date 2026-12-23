@@ -848,6 +848,29 @@ export const it = {
     shutdown: "Arresta",
   },
   shell: {
+    toolState: {
+      running: "In corso",
+      waiting: "Attende te",
+      done: "Completato",
+      failed: "Errore",
+      cancelled: "Annullato",
+    },
+    navSections: {
+      chat: "Chat e orchestrazione",
+      models: "Modelli e router",
+      tools: "Agenti e strumenti",
+      system: "Impostazioni e sistema",
+    },
+    statusBox: {
+      label: "Stato del sistema",
+      offline: "Server non raggiungibile",
+      connecting: "Collegamento…",
+      loading: "Caricamento del modello",
+      generating: "Sta rispondendo",
+      ready: "Pronto",
+      noModel: "Nessun modello caricato",
+      open: "Apri le risorse",
+    },
     helpMenu: {
       documentation: "Documentazione",
       keyboardShortcuts: "Scorciatoie da tastiera",

@@ -236,7 +236,7 @@ def test_unsupported_messages_say_unsloth_studio():
     messages.append(acm.PACKAGE_INCOMPLETE)
     assert "Ganjalf Studio doesn't support voice conversion models yet." in messages
     for message in messages:
-        assert message and re.search(r"(?<!Unsloth )Studio", message) is None, message
+        assert message and re.search(r"(?<!Ganjalf )Studio", message) is None, message
 
 
 def test_recommended_gguf_files():

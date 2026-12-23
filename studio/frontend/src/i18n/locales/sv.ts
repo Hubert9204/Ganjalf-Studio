@@ -1029,6 +1029,29 @@ export const sv = {
     shutdown: "Stäng av",
   },
   shell: {
+    toolState: {
+      running: "Pågår",
+      waiting: "Väntar på dig",
+      done: "Klar",
+      failed: "Misslyckades",
+      cancelled: "Avbruten",
+    },
+    navSections: {
+      chat: "Chatt och orkestrering",
+      models: "Modeller och router",
+      tools: "Agenter och verktyg",
+      system: "Inställningar och system",
+    },
+    statusBox: {
+      label: "Systemstatus",
+      offline: "Servern kan inte nås",
+      connecting: "Ansluter…",
+      loading: "Läser in modellen",
+      generating: "Skriver ett svar",
+      ready: "Klar",
+      noModel: "Ingen modell inläst",
+      open: "Öppna resurser",
+    },
     helpMenu: {
       documentation: "Dokumentation",
       keyboardShortcuts: "Kortkommandon",

@@ -1078,6 +1078,29 @@ export const vi = {
     shutdown: "Tắt",
   },
   shell: {
+    toolState: {
+      running: "Đang chạy",
+      waiting: "Đang chờ bạn",
+      done: "Xong",
+      failed: "Lỗi",
+      cancelled: "Đã hủy",
+    },
+    navSections: {
+      chat: "Trò chuyện và điều phối",
+      models: "Mô hình và bộ định tuyến",
+      tools: "Tác tử và công cụ",
+      system: "Cài đặt và hệ thống",
+    },
+    statusBox: {
+      label: "Trạng thái hệ thống",
+      offline: "Không kết nối được máy chủ",
+      connecting: "Đang kết nối…",
+      loading: "Đang tải mô hình",
+      generating: "Đang viết câu trả lời",
+      ready: "Sẵn sàng",
+      noModel: "Chưa tải mô hình nào",
+      open: "Mở tài nguyên",
+    },
     helpMenu: {
       documentation: "Tài liệu",
       keyboardShortcuts: "Phím tắt",

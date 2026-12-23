@@ -1739,7 +1739,7 @@ function MarkdownTextRenderer({
       value={messageHasRenderableRenderHtmlTool}
     >
       <SearchImagesContext.Provider value={searchImages}>
-        <div data-status={statusType} className="min-w-0 max-w-full">
+        <div data-status={statusType} className="ganjalf-stream min-w-0 max-w-full">
           <Streamdown
             key={`${messageId}:${incrementalCache.renderGeneration}:${renderKey}:${sandboxScopeKey}:${cut}`}
             mode="streaming"

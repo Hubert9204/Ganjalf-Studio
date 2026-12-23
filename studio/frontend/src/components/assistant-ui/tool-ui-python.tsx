@@ -35,6 +35,7 @@ import {
   ToolFallbackRoot,
   ToolFallbackTrigger,
 } from "./tool-fallback";
+import { toolState } from "./tool-state";
 import { ToolLiveOutput } from "./tool-live-output";
 import { ToolResultOutput } from "./tool-result-output";
 
@@ -151,6 +152,7 @@ const PythonToolUIImpl: ToolCallMessagePartComponent = ({
         toolName={firstLine ? `Python: ${firstLine}` : "Python"}
         status={status}
         icon={CodeGlyph}
+        state={toolState(status, result, awaitingApproval)}
       />
       {!collapseByDefault && scriptCell}
       <ToolFallbackContent>

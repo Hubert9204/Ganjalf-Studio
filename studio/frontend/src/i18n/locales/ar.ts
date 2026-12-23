@@ -975,6 +975,29 @@ export const ar = {
     shutdown: "إيقاف التشغيل",
   },
   shell: {
+    toolState: {
+      running: "قيد التنفيذ",
+      waiting: "بانتظارك",
+      done: "اكتمل",
+      failed: "فشل",
+      cancelled: "أُلغي",
+    },
+    navSections: {
+      chat: "الدردشة والتنسيق",
+      models: "النماذج والموجّه",
+      tools: "الوكلاء والأدوات",
+      system: "الإعدادات والنظام",
+    },
+    statusBox: {
+      label: "حالة النظام",
+      offline: "تعذّر الوصول إلى الخادم",
+      connecting: "جارٍ الاتصال…",
+      loading: "جارٍ تحميل النموذج",
+      generating: "يكتب ردًا",
+      ready: "جاهز",
+      noModel: "لا يوجد نموذج محمّل",
+      open: "فتح الموارد",
+    },
     helpMenu: {
       documentation: "الوثائق",
       keyboardShortcuts: "اختصارات لوحة المفاتيح",

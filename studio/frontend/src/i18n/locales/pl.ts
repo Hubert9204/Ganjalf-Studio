@@ -1084,6 +1084,29 @@ export const pl = {
     shutdown: "Zamknij",
   },
   shell: {
+    toolState: {
+      running: "W toku",
+      waiting: "Czeka na ciebie",
+      done: "Gotowe",
+      failed: "Błąd",
+      cancelled: "Anulowano",
+    },
+    navSections: {
+      chat: "Czat i orkiestracja",
+      models: "Modele i router",
+      tools: "Agenci i narzędzia",
+      system: "Ustawienia i system",
+    },
+    statusBox: {
+      label: "Stan systemu",
+      offline: "Serwer nieosiągalny",
+      connecting: "Łączenie…",
+      loading: "Wczytywanie modelu",
+      generating: "Pisze odpowiedź",
+      ready: "Gotowe",
+      noModel: "Brak wczytanego modelu",
+      open: "Otwórz zasoby",
+    },
     helpMenu: {
       documentation: "Dokumentacja",
       keyboardShortcuts: "Skróty klawiaturowe",

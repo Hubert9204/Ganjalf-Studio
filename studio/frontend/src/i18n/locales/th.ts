@@ -1026,6 +1026,29 @@ export const th = {
     shutdown: "ปิดระบบ",
   },
   shell: {
+    toolState: {
+      running: "กำลังทำงาน",
+      waiting: "กำลังรอคุณ",
+      done: "เสร็จแล้ว",
+      failed: "ล้มเหลว",
+      cancelled: "ยกเลิกแล้ว",
+    },
+    navSections: {
+      chat: "แชทและการประสานงาน",
+      models: "โมเดลและเราเตอร์",
+      tools: "เอเจนต์และเครื่องมือ",
+      system: "การตั้งค่าและระบบ",
+    },
+    statusBox: {
+      label: "สถานะระบบ",
+      offline: "ติดต่อเซิร์ฟเวอร์ไม่ได้",
+      connecting: "กำลังเชื่อมต่อ…",
+      loading: "กำลังโหลดโมเดล",
+      generating: "กำลังเขียนคำตอบ",
+      ready: "พร้อม",
+      noModel: "ยังไม่ได้โหลดโมเดล",
+      open: "เปิดทรัพยากร",
+    },
     helpMenu: {
       documentation: "เอกสาร",
       keyboardShortcuts: "แป้นพิมพ์ลัด",

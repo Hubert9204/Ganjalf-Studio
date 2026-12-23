@@ -977,6 +977,29 @@ export const ja = {
     shutdown: "シャットダウン",
   },
   shell: {
+    toolState: {
+      running: "実行中",
+      waiting: "確認待ち",
+      done: "完了",
+      failed: "失敗",
+      cancelled: "キャンセル",
+    },
+    navSections: {
+      chat: "チャットとオーケストレーション",
+      models: "モデルとルーター",
+      tools: "エージェントとツール",
+      system: "設定とシステム",
+    },
+    statusBox: {
+      label: "システムの状態",
+      offline: "サーバーに接続できません",
+      connecting: "接続中…",
+      loading: "モデルを読み込み中",
+      generating: "返信を作成中",
+      ready: "準備完了",
+      noModel: "モデルが読み込まれていません",
+      open: "リソースを開く",
+    },
     helpMenu: {
       documentation: "ドキュメント",
       keyboardShortcuts: "キーボードショートカット",

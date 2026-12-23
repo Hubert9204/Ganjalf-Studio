@@ -285,7 +285,9 @@ import type {
   SidebarNavItemPref,
 } from "@/features/settings";
 import { useEffectiveProfile, UserAvatar } from "@/features/profile";
+import { groupNavRows, navHeadingAt } from "@/components/nav-groups";
 import { placeNavRows, resolveNavRowState } from "@/components/nav-row-state";
+import { SidebarStatus } from "@/components/sidebar-status";
 import { createNavigationCoalescer } from "@/components/sidebar-navigation";
 import { fetchDeviceType, usePlatformStore } from "@/config/env";
 import { videoNavHint } from "@/config/hardware-verdict";
@@ -716,6 +718,24 @@ function NavItem({
       {flyout ? flyout(row) : row}
       {children}
     </SidebarMenuItem>
+  );
+}
+
+/** A section's name in the menu. The collapsed rail has room for a rule only. */
+function NavHeading({ label, first }: { label: string; first: boolean }) {
+  return (
+    <li
+      data-nav-heading=""
+      className={cn(
+        "sidebar-nav-heading px-3 pb-[calc(4px*var(--ui-space-scale,1))] text-ui-11 leading-ui-17 font-medium text-muted-foreground select-none",
+        "group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:my-1 group-data-[collapsible=icon]:h-px group-data-[collapsible=icon]:w-5 group-data-[collapsible=icon]:overflow-hidden group-data-[collapsible=icon]:bg-border group-data-[collapsible=icon]:p-0 group-data-[collapsible=icon]:text-transparent",
+        first
+          ? "pt-[calc(4px*var(--ui-space-scale,1))]"
+          : "pt-[calc(10px*var(--ui-space-scale,1))]",
+      )}
+    >
+      {label}
+    </li>
   );
 }
 
@@ -1277,9 +1297,10 @@ export function AppSidebar() {
   const sidebarMenu = useAppearanceCustomStore(
     (s) => s.customization.sidebarMenu,
   );
-  const sidebarNav = useAppearanceCustomStore(
+  const storedSidebarNav = useAppearanceCustomStore(
     (s) => s.customization.sidebarNav,
   );
+  const sidebarNav = useMemo(() => groupNavRows(storedSidebarNav), [storedSidebarNav]);
   const sidebarNavAuto = useAppearanceCustomStore(
     (s) => s.customization.sidebarNavAuto,
   );
@@ -6022,12 +6043,14 @@ export function AppSidebar() {
             <SidebarMenu>
               {/* Order and pin state come from Settings -> Appearance ->
                   Sidebar navigation. */}
-              {inlineNavIds.map((id) => {
+              {inlineNavIds.map((id, index) => {
                 const row = navRows[id];
                 const rowState = resolveNavRowState(row);
+                const heading = navHeadingAt(inlineNavIds, index);
                 return (
+                  <Fragment key={id}>
+                  {heading && <NavHeading label={t(heading)} first={index === 0} />}
                   <NavItem
-                    key={id}
                     icon={row.icon}
                     label={row.label}
                     badge={row.badge}
@@ -6107,6 +6130,7 @@ export function AppSidebar() {
                       row.children
                     )}
                   </NavItem>
+                  </Fragment>
                 );
               })}
               {/* Unpinned destinations, behind one row. */}
@@ -6188,7 +6212,13 @@ export function AppSidebar() {
                         });
                       }}
                     >
-                      {overflowNavIds.map((id) => {
+                      {overflowNavIds.map((id, index) => {
+                        const label = navHeadingAt(overflowNavIds, index);
+                        const heading = label && (
+                          <DropdownMenuLabel className="px-2 pt-2 pb-1 text-ui-11 font-medium text-muted-foreground">
+                            {t(label)}
+                          </DropdownMenuLabel>
+                        );
                         const row = navRows[id];
                         const rowState = resolveNavRowState(row);
                         if (id === "images" || id === "audio") {
@@ -6211,23 +6241,27 @@ export function AppSidebar() {
                               ...moreHover.content,
                             },
                           };
-                          return id === "images" ? (
-                            <ImagesMoreSubmenu
-                              key={id}
-                              {...submenu}
-                              onPick={pickImagesWorkflow}
-                            />
-                          ) : (
-                            <AudioMoreSubmenu
-                              key={id}
-                              {...submenu}
-                              onPick={pickAudioWorkflow}
-                            />
+                          return (
+                            <Fragment key={id}>
+                              {heading}
+                              {id === "images" ? (
+                                <ImagesMoreSubmenu
+                                  {...submenu}
+                                  onPick={pickImagesWorkflow}
+                                />
+                              ) : (
+                                <AudioMoreSubmenu
+                                  {...submenu}
+                                  onPick={pickAudioWorkflow}
+                                />
+                              )}
+                            </Fragment>
                           );
                         }
                         return (
+                          <Fragment key={id}>
+                          {heading}
                           <MoreMenuItem
-                            key={id}
                             icon={row.icon}
                             label={row.label}
                             badge={row.badge}
@@ -6245,6 +6279,7 @@ export function AppSidebar() {
                             onSelect={row.onClick}
                             onIntent={row.onIntent}
                           />
+                          </Fragment>
                         );
                       })}
                       {/* Way out of the flyout: jump straight to the control that
@@ -6270,6 +6305,17 @@ export function AppSidebar() {
                   </DropdownMenu>
                 </SidebarMenuItem>
               )}
+              <NavHeading label={t("shell.navSections.system")} first={false} />
+              <NavItem
+                icon={Settings01Icon}
+                label={t("shell.navigation.settings")}
+                active={false}
+                testId="nav-row-settings"
+                onClick={() => {
+                  useSettingsDialogStore.getState().openDialog();
+                  closeMobileIfOpen();
+                }}
+              />
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
@@ -6452,18 +6498,12 @@ export function AppSidebar() {
               </button>
             </SidebarMenuItem>
           )}
-          {/* Collapsed rail has no room for the cog on the profile row, so it
-              sits above the avatar instead. */}
-          <NavItem
-            className="hidden group-data-[collapsible=icon]:block"
-            icon={Settings01Icon}
-            label={t("shell.navigation.settings")}
-            active={false}
-            onClick={() => {
-              useSettingsDialogStore.getState().openDialog();
-              closeMobileIfOpen();
-            }}
-          />
+          <SidebarMenuItem>
+            <SidebarStatus
+              generating={anyChatRunning}
+              onOpen={closeMobileIfOpen}
+            />
+          </SidebarMenuItem>
           <SidebarMenuItem>
             <NonModalDropdownMenu
               side="top"

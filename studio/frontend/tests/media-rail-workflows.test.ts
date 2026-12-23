@@ -17,7 +17,7 @@ function block(source: string, start: string, end: string): string {
 }
 
 test("the collapsed rail opens the Images and Audio workflows from their icons", () => {
-  const inline = block(SIDEBAR, "{inlineNavIds.map((id) => {", "{/* Unpinned destinations");
+  const inline = block(SIDEBAR, "{inlineNavIds.map((id, index) => {", "{/* Unpinned destinations");
   const flyout = block(inline, "flyout={", "\n                  >");
   // Only the collapsed rail, where the workflow rows under the icon are not listed.
   assert.match(flyout, /sidebarRowsLabelled \|\|/);

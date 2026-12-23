@@ -142,7 +142,7 @@ test("Settings shows the loaded speech model and, under Off, how to keep both", 
 
 test("read-aloud and memory copy is clear in every language", () => {
   // The engine is a choice, not an action, and the row no longer states the bug as policy.
-  assert.match(en, /engineStudio: "Unsloth model",/);
+  assert.match(en, /engineStudio: "Ganjalf model",/);
   assert.match(
     en,
     /multiModelDescription: "Loading a chat, speech, image or video model unloads the other ones\.",/,
@@ -170,10 +170,10 @@ test("read-aloud and memory copy is clear in every language", () => {
       assert.match(block, new RegExp(`\\b${key}:`), `${file} ${key}`);
     }
     assert.match(block, /modelLoaded:[^\n]*\{model\}/, file);
-    // "Unsloth", never "Studio" alone or "Unsloth Studio": Desktop shows these strings too
+    // "Ganjalf", never "Studio" alone or "Ganjalf Studio": Desktop shows these strings too
     // (tests/studio/test_tauri_branding_contract.py).
     const engine = block.match(/engineStudio: "([^"]*)"/)?.[1] ?? "";
-    assert.match(engine, /Unsloth/, file);
+    assert.match(engine, /Ganjalf/, file);
     assert.doesNotMatch(engine, /Studio/, file);
   }
 });

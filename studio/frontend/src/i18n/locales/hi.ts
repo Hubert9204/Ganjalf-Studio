@@ -979,6 +979,29 @@ export const hi = {
     shutdown: "शटडाउन",
   },
   shell: {
+    toolState: {
+      running: "चल रहा है",
+      waiting: "आपका इंतज़ार है",
+      done: "पूरा हुआ",
+      failed: "विफल",
+      cancelled: "रद्द किया गया",
+    },
+    navSections: {
+      chat: "चैट और संयोजन",
+      models: "मॉडल और राउटर",
+      tools: "एजेंट और टूल",
+      system: "सेटिंग और सिस्टम",
+    },
+    statusBox: {
+      label: "सिस्टम की स्थिति",
+      offline: "सर्वर तक पहुँच नहीं है",
+      connecting: "कनेक्ट हो रहा है…",
+      loading: "मॉडल लोड हो रहा है",
+      generating: "जवाब लिख रहा है",
+      ready: "तैयार",
+      noModel: "कोई मॉडल लोड नहीं है",
+      open: "संसाधन खोलें",
+    },
     helpMenu: {
       documentation: "दस्तावेज़",
       keyboardShortcuts: "कीबोर्ड शॉर्टकट",

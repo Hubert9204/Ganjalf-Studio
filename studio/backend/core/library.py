@@ -1785,9 +1785,9 @@ def _prepare_target(target: Path, key: str, current: Path) -> Path:
         with tempfile.NamedTemporaryFile(prefix = ".unsloth-write-test-", dir = target):
             pass
     except PermissionError as exc:
-        raise ValueError("Unsloth cannot write to that folder.") from exc
+        raise ValueError("Ganjalf cannot write to that folder.") from exc
     except OSError as exc:
-        raise ValueError(f"Unsloth cannot use that folder: {exc.strerror or exc}") from exc
+        raise ValueError(f"Ganjalf cannot use that folder: {exc.strerror or exc}") from exc
     return target
 
 
@@ -1797,12 +1797,12 @@ def _refuse_overlap(target: Path, key: str, final: bool) -> None:
     others = [_location_path(other) for other in _LOCATIONS if other != key]
     others.append(_SOURCE_ROOTS["sandbox"]())
     if any(_inside(target, root) for root in (*others, current)):
-        raise ValueError("That folder is inside another Unsloth folder.")
+        raise ValueError("That folder is inside another Ganjalf folder.")
     home = storage_roots.studio_root()
     if _inside(target, home) and not _inside(target, _location_default(key)):
-        raise ValueError("That folder is inside Unsloth's own folder. Choose one outside it.")
+        raise ValueError("That folder is inside Ganjalf's own folder. Choose one outside it.")
     if final and any(_inside(root, target) for root in (*others, current, home)):
-        raise ValueError("That folder holds Unsloth's own folders. Choose another folder.")
+        raise ValueError("That folder holds Ganjalf's own folders. Choose another folder.")
 
 
 def _readable_size(size: int) -> str:

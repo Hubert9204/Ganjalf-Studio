@@ -1078,6 +1078,29 @@ export const cs = {
     shutdown: "Vypnout",
   },
   shell: {
+    toolState: {
+      running: "Probíhá",
+      waiting: "Čeká na vás",
+      done: "Hotovo",
+      failed: "Chyba",
+      cancelled: "Zrušeno",
+    },
+    navSections: {
+      chat: "Chat a orchestrace",
+      models: "Modely a router",
+      tools: "Agenti a nástroje",
+      system: "Nastavení a systém",
+    },
+    statusBox: {
+      label: "Stav systému",
+      offline: "Server není dostupný",
+      connecting: "Připojování…",
+      loading: "Načítání modelu",
+      generating: "Píše odpověď",
+      ready: "Připraveno",
+      noModel: "Není načten žádný model",
+      open: "Otevřít prostředky",
+    },
     helpMenu: {
       documentation: "Dokumentace",
       keyboardShortcuts: "Klávesové zkratky",

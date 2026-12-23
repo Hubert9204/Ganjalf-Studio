@@ -10,6 +10,7 @@ import {
   useAppearanceCustomStore,
 } from "@/features/settings/stores/appearance-custom-store";
 import {
+  DEFAULT_THEME,
   type Palette,
   type Theme,
   isPalette,
@@ -208,7 +209,7 @@ function hasLocalSettings(
       profile.avatarShape !== "circle" ||
       !profile.showGreetingSloth ||
       !isDefaultCustomGreeting(profile) ||
-      theme !== "system" ||
+      theme !== DEFAULT_THEME ||
       palette !== "standard" ||
       !isDefaultCustomization(customization) ||
       language !== DEFAULT_LOCALE_PREFERENCE,

@@ -1021,6 +1021,29 @@ export const en = {
     shutdown: "Shutdown",
   },
   shell: {
+    toolState: {
+      running: "Running",
+      waiting: "Waiting for you",
+      done: "Done",
+      failed: "Failed",
+      cancelled: "Cancelled",
+    },
+    navSections: {
+      chat: "Chat and orchestration",
+      models: "Models and router",
+      tools: "Agents and tools",
+      system: "Settings and system",
+    },
+    statusBox: {
+      label: "System status",
+      offline: "Server not reachable",
+      connecting: "Connecting…",
+      loading: "Loading the model",
+      generating: "Writing a reply",
+      ready: "Ready",
+      noModel: "No model loaded",
+      open: "Open the resources",
+    },
     helpMenu: {
       documentation: "Documentation",
       keyboardShortcuts: "Keyboard Shortcuts",

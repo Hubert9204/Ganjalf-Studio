@@ -1073,6 +1073,29 @@ export const tr = {
     shutdown: "Kapat",
   },
   shell: {
+    toolState: {
+      running: "Çalışıyor",
+      waiting: "Sizi bekliyor",
+      done: "Tamamlandı",
+      failed: "Hata",
+      cancelled: "İptal edildi",
+    },
+    navSections: {
+      chat: "Sohbet ve düzenleme",
+      models: "Modeller ve yönlendirici",
+      tools: "Ajanlar ve araçlar",
+      system: "Ayarlar ve sistem",
+    },
+    statusBox: {
+      label: "Sistem durumu",
+      offline: "Sunucuya ulaşılamıyor",
+      connecting: "Bağlanıyor…",
+      loading: "Model yükleniyor",
+      generating: "Yanıt yazıyor",
+      ready: "Hazır",
+      noModel: "Yüklü model yok",
+      open: "Kaynakları aç",
+    },
     helpMenu: {
       documentation: "Belgeler",
       keyboardShortcuts: "Klavye Kısayolları",

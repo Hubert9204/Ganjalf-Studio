@@ -100,11 +100,11 @@ test("a pinned Audio row lists its workflows and hands picks to the page as requ
 });
 
 test("More opens Audio's workflows in a submenu that keeps the flyout open on the way in", () => {
-  const more = block(SIDEBAR, "{overflowNavIds.map((id) => {", "<MoreMenuItem");
+  const more = block(SIDEBAR, "{overflowNavIds.map((id, index) => {", "<MoreMenuItem");
   assert.match(more, /if \(id === "images" \|\| id === "audio"\) \{/);
   assert.match(
     more,
-    /<AudioMoreSubmenu\s+key=\{id\}\s+\{\.\.\.submenu\}\s+onPick=\{pickAudioWorkflow\}/,
+    /<AudioMoreSubmenu\s+\{\.\.\.submenu\}\s+onPick=\{pickAudioWorkflow\}/,
   );
   assert.match(more, /disabled: rowState\.disabled,/);
   assert.match(more, /\.\.\.sidebarSubmenuOffsets,/);
@@ -154,7 +154,7 @@ test("clicking Audio in More opens the page, and the open page keeps the row out
   );
   assert.doesNotMatch(submenu, /onKeyDown/);
 
-  const more = block(SIDEBAR, "{overflowNavIds.map((id) => {", "<MoreMenuItem");
+  const more = block(SIDEBAR, "{overflowNavIds.map((id, index) => {", "<MoreMenuItem");
   assert.match(
     more,
     /onOpen: \(\) => \{\s*setMoreOpen\(false\);\s*row\.onClick\(\);\s*\},/,
@@ -196,7 +196,7 @@ test("a nav row's New pill sits beside its label, clear of the trailing disclosu
   assert.match(item, /\{overlay\}/);
   const more = block(
     SIDEBAR,
-    "{overflowNavIds.map((id) => {",
+    "{overflowNavIds.map((id, index) => {",
     "<DropdownMenuSeparator",
   );
   assert.match(more, /badge: row\.badge,/);

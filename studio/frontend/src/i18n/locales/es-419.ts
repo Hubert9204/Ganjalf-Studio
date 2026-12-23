@@ -1083,6 +1083,29 @@ export const es419 = {
     shutdown: "Apagar",
   },
   shell: {
+    toolState: {
+      running: "En curso",
+      waiting: "Esperando tu respuesta",
+      done: "Completado",
+      failed: "Error",
+      cancelled: "Cancelado",
+    },
+    navSections: {
+      chat: "Chat y orquestación",
+      models: "Modelos y router",
+      tools: "Agentes y herramientas",
+      system: "Configuración y sistema",
+    },
+    statusBox: {
+      label: "Estado del sistema",
+      offline: "No se puede acceder al servidor",
+      connecting: "Conectando…",
+      loading: "Cargando el modelo",
+      generating: "Escribiendo una respuesta",
+      ready: "Listo",
+      noModel: "Ningún modelo cargado",
+      open: "Abrir los recursos",
+    },
     helpMenu: {
       documentation: "Documentación",
       keyboardShortcuts: "Atajos de teclado",

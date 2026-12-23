@@ -978,6 +978,29 @@ export const ru = {
     shutdown: "Выключить",
   },
   shell: {
+    toolState: {
+      running: "Выполняется",
+      waiting: "Ждёт вас",
+      done: "Готово",
+      failed: "Ошибка",
+      cancelled: "Отменено",
+    },
+    navSections: {
+      chat: "Чат и оркестрация",
+      models: "Модели и маршрутизатор",
+      tools: "Агенты и инструменты",
+      system: "Настройки и система",
+    },
+    statusBox: {
+      label: "Состояние системы",
+      offline: "Сервер недоступен",
+      connecting: "Подключение…",
+      loading: "Загрузка модели",
+      generating: "Пишет ответ",
+      ready: "Готово",
+      noModel: "Модель не загружена",
+      open: "Открыть ресурсы",
+    },
     helpMenu: {
       documentation: "Документация",
       keyboardShortcuts: "Сочетания клавиш",

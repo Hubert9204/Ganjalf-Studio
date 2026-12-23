@@ -20,6 +20,7 @@ import {
   ToolFallbackRoot,
   ToolFallbackTrigger,
 } from "./tool-fallback";
+import { toolState } from "./tool-state";
 import { useToolActivityOpen } from "./use-tool-activity-open";
 import { ScrollPane } from "./scroll-pane";
 import { CopyBtn } from "./tool-code-cell";
@@ -140,6 +141,7 @@ const CodeExecutionToolUIImpl: ToolCallMessagePartComponent = ({
         toolName={isRunning ? runningLabel : completedLabel}
         status={status}
         icon={Icon}
+        state={toolState(status, result, awaitingApproval)}
       />
       <ToolFallbackContent>
         {isRunning ? (

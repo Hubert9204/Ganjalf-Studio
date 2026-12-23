@@ -973,6 +973,29 @@ export const zhCN = {
     shutdown: "关闭服务",
   },
   shell: {
+    toolState: {
+      running: "运行中",
+      waiting: "等待你确认",
+      done: "已完成",
+      failed: "失败",
+      cancelled: "已取消",
+    },
+    navSections: {
+      chat: "聊天与编排",
+      models: "模型与路由",
+      tools: "智能体与工具",
+      system: "设置与系统",
+    },
+    statusBox: {
+      label: "系统状态",
+      offline: "无法连接服务器",
+      connecting: "正在连接…",
+      loading: "正在加载模型",
+      generating: "正在回复",
+      ready: "就绪",
+      noModel: "未加载模型",
+      open: "打开资源",
+    },
     helpMenu: {
       documentation: "文档",
       keyboardShortcuts: "键盘快捷键",

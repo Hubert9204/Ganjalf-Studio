@@ -979,6 +979,29 @@ export const fr = {
     shutdown: "Arrêter",
   },
   shell: {
+    toolState: {
+      running: "En cours",
+      waiting: "En attente de votre accord",
+      done: "Terminé",
+      failed: "Échec",
+      cancelled: "Annulé",
+    },
+    navSections: {
+      chat: "Chat et orchestration",
+      models: "Modèles et routeur",
+      tools: "Agents et outils",
+      system: "Réglages et système",
+    },
+    statusBox: {
+      label: "État du système",
+      offline: "Serveur injoignable",
+      connecting: "Connexion…",
+      loading: "Chargement du modèle",
+      generating: "Rédige une réponse",
+      ready: "Prêt",
+      noModel: "Aucun modèle chargé",
+      open: "Ouvrir les ressources",
+    },
     helpMenu: {
       documentation: "Documentation",
       keyboardShortcuts: "Raccourcis clavier",

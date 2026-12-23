@@ -1077,6 +1077,29 @@ export const id = {
     shutdown: "Matikan",
   },
   shell: {
+    toolState: {
+      running: "Berjalan",
+      waiting: "Menunggu Anda",
+      done: "Selesai",
+      failed: "Gagal",
+      cancelled: "Dibatalkan",
+    },
+    navSections: {
+      chat: "Obrolan dan orkestrasi",
+      models: "Model dan router",
+      tools: "Agen dan alat",
+      system: "Pengaturan dan sistem",
+    },
+    statusBox: {
+      label: "Status sistem",
+      offline: "Server tidak dapat dijangkau",
+      connecting: "Menghubungkan…",
+      loading: "Memuat model",
+      generating: "Menulis jawaban",
+      ready: "Siap",
+      noModel: "Tidak ada model yang dimuat",
+      open: "Buka sumber daya",
+    },
     helpMenu: {
       documentation: "Dokumentasi",
       keyboardShortcuts: "Pintasan Keyboard",

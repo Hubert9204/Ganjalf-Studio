@@ -978,6 +978,29 @@ export const ptBR = {
     shutdown: "Desligar",
   },
   shell: {
+    toolState: {
+      running: "Em andamento",
+      waiting: "Aguardando você",
+      done: "Concluído",
+      failed: "Falhou",
+      cancelled: "Cancelado",
+    },
+    navSections: {
+      chat: "Chat e orquestração",
+      models: "Modelos e roteador",
+      tools: "Agentes e ferramentas",
+      system: "Configurações e sistema",
+    },
+    statusBox: {
+      label: "Status do sistema",
+      offline: "Servidor inacessível",
+      connecting: "Conectando…",
+      loading: "Carregando o modelo",
+      generating: "Escrevendo uma resposta",
+      ready: "Pronto",
+      noModel: "Nenhum modelo carregado",
+      open: "Abrir os recursos",
+    },
     helpMenu: {
       documentation: "Documentação",
       keyboardShortcuts: "Atalhos de teclado",

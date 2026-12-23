@@ -32,17 +32,20 @@ const STORED_PALETTE = Object.fromEntries(
   COLOR_THEME_IDS.map((id) => [id, id]),
 ) as Record<Palette, Palette>;
 
+// Ganjalf opens dark until the user picks something else. theme-boot.js holds the same default.
+export const DEFAULT_THEME: Theme = "dark";
+
 function readStoredTheme(): Theme {
-  if (typeof window === "undefined") return "system";
+  if (typeof window === "undefined") return DEFAULT_THEME;
   let stored: string | null = null;
   try {
     stored = window.localStorage.getItem(STORAGE_KEY);
   } catch {
-    return "system";
+    return DEFAULT_THEME;
   }
   if (stored === "light" || stored === "dark" || stored === "system")
     return stored;
-  return "system";
+  return DEFAULT_THEME;
 }
 
 function readStoredPalette(): Palette {
@@ -165,7 +168,7 @@ function getSnapshot(): Theme {
 }
 
 function getServerSnapshot(): Theme {
-  return "system";
+  return DEFAULT_THEME;
 }
 
 // Under "system" the theme string never changes when the OS flips, so snapshot the resolved mode.
