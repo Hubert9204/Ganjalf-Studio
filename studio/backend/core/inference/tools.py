@@ -13283,6 +13283,31 @@ def _edit_file_replace_all(value: object) -> "bool | None":
     return None
 
 
+# Shorter than this, writing it again costs less than explaining where it was kept.
+_EDIT_FILE_KEEP_CHARS = 1500
+
+
+def _edit_file_keep(target: str, text: str, workdir: "str | None") -> str:
+    """Ganjalf: a long text refused because its file exists is kept beside, so a model that took ten
+    minutes to write it only has to move it. Says where, or nothing when it could not be kept."""
+    if workdir is None or len(text) < _EDIT_FILE_KEEP_CHARS:
+        return ""
+    root = os.path.realpath(workdir)
+    leaf = os.path.basename(target)
+    kept = os.path.join(root, ".ganjalf", "unsaved", f"{uuid.uuid4().hex[:6]}-{leaf}")
+    if _edit_file_create(kept, text, leaf, "\n", root).startswith("Error"):
+        return ""
+    relative = os.path.relpath(target, root)
+    if relative.startswith(os.pardir):
+        relative = target
+    source = shlex.quote(os.path.relpath(kept, root))
+    return (
+        " Nothing is lost: your text is saved in "
+        f"{os.path.relpath(kept, root)}. To replace the whole file with it, run in the terminal: "
+        f"mv {source} {shlex.quote(relative)}"
+    )
+
+
 def _edit_file_created_sentinel(target: str, workdir: str) -> str:
     """The ``__FILES__`` row for a file edit_file just created, so its card offers the download
     python and terminal cards do. Only files the download route can serve: inside the workdir,
@@ -13375,10 +13400,17 @@ def _edit_file_create(
         st = None
     # Refused: a FIFO reports size 0 and opening it with no writer blocks forever.
     if st is None or not S_ISREG(st.st_mode) or st.st_size:
+        # Ganjalf: a sample file of a new game is there to be rewritten.
+        from core.games.samples import untouched
+
+        sample = untouched(target, workdir)
+        if sample is not None:
+            error = _edit_file_write(target, new, newline, "", expect = sample, workdir = workdir)
+            return error or _created_receipt(name, new)
         return (
             f"Error: '{name}' already exists. An empty 'old_string' only "
             "creates a new file; to change this one, pass the exact text to "
-            "replace."
+            "replace." + _edit_file_keep(target, new, workdir)
         )
     # Guarded like any other edit, so a chat that filled it in is not clobbered.
     error = _edit_file_write(target, new, newline, "", expect = b"", workdir = workdir)

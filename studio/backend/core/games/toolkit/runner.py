@@ -191,7 +191,16 @@ def new(job: dict) -> dict:
             for part in KIT_PARTS
             for p in sorted((game / part).glob("*"))
         }
-        (game / ".ganjalf" / "kit.json").write_text(json.dumps(marks), encoding = "utf-8")
+    else:
+        marks = {}
+        (game / ".ganjalf").mkdir(exist_ok = True)
+    # Files that are there to be rewritten: edit_file may replace them whole (core/games/samples.py).
+    marks["samples"] = {
+        name: digest((game / name).read_bytes())
+        for name in ("game.json", "world.json", "game/game.gd", "main.gd", "main.tscn")
+        if (game / name).is_file()
+    }
+    (game / ".ganjalf" / "kit.json").write_text(json.dumps(marks), encoding = "utf-8")
     (game / ".gitignore").write_text(".godot/\n.ganjalf/\nbuild/\npictures/\n", encoding = "utf-8")
     return {"files": sorted(str(p.relative_to(game)) for p in game.rglob("*") if p.is_file())}
 

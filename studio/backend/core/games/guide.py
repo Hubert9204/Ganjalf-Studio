@@ -11,7 +11,8 @@ How a game is made here (the engine is Godot 4.8, the language is GDScript):
    racing, puzzle, space. There you write scenes and scripts yourself; library models (action find) are
    copied in when a script or a scene names their "load" path.
 2. Read the guides you need: world, game, rules, models, test.
-3. Write world.json and game.json. Keep the names of places the same in both.
+3. Write world.json and game.json, whole, with edit_file and an empty old_string: the samples may be
+   replaced that way once; after that change them piece by piece. Keep the names of places the same in both.
 4. check: builds the world, imports everything and runs the game. Fix what it reports.
 5. look: photographs places and moments. Open the sheet with view_image and judge it as a player
    would: is it what the user asked for, is anything floating, buried, empty or too dark?

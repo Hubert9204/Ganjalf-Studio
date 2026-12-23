@@ -432,6 +432,24 @@ def test_a_game_made_earlier_gets_the_kits_corrections_but_keeps_its_own_changes
     assert runner.refresh_kit(game) == []
 
 
+def test_a_sample_can_be_rewritten_whole_and_a_refused_text_is_kept(tmp_path):
+    from core.inference import tools
+
+    runner = toolkit("runner")
+    runner.new({"game": str(tmp_path / "isola"), "kind": "open_world"})
+    target = str(tmp_path / "isola" / "game.json")
+    mine = json.dumps({"title": "x" * 3000})
+    assert "Error" not in tools._edit_file_create(target, mine, "game.json", "\n", str(tmp_path))
+    assert Path(target).read_text(encoding = "utf-8") == mine
+    # Now it is the author's own: refused, but the ten minutes of writing are not thrown away.
+    other = json.dumps({"title": "y" * 3000})
+    said = tools._edit_file_create(target, other, "game.json", "\n", str(tmp_path))
+    assert said.startswith("Error") and Path(target).read_text(encoding = "utf-8") == mine
+    source, destination = re.search(r"mv (\S+) (\S+)$", said).groups()
+    assert (tmp_path / source).read_text(encoding = "utf-8") == other
+    assert destination == "isola/game.json"
+
+
 def test_a_downloaded_file_cannot_be_put_outside_the_game(tmp_path):
     runner = toolkit("runner")
     game = tmp_path / "isola"
