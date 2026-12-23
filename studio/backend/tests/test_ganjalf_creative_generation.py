@@ -1232,3 +1232,60 @@ def test_an_audio_cpp_song_loads_runs_on_the_loaded_model_and_unloads(tmp_path, 
     output = asyncio.run(runners.local_music({"prompt": "drums"}, service.DEFAULT_MUSIC_MODEL, ctx))
     assert output.meta == {"seconds": 3.0}
     assert log == ["load", ("run", None), "unload"]
+
+
+@pytest.mark.parametrize(
+    ("asked", "made"),
+    [
+        ((1920, 1080), (832, 480)),
+        ((1080, 1920), (480, 832)),
+        ((832, 480), (832, 480)),
+        ((1000, 1000), None),
+    ],
+)
+def test_a_size_the_video_model_does_not_make_becomes_its_nearest(asked, made):
+    from types import SimpleNamespace
+
+    ctx = SimpleNamespace(notes = [])
+    params = {"prompt": "sea", "width": asked[0], "height": asked[1]}
+    out = runners._fitting_size(params, "Wan-AI/Wan2.1-T2V-1.3B-Diffusers", ctx)
+    size = (out["width"], out["height"])
+    assert size == made if made else size in ((832, 480), (480, 832))
+    assert bool(ctx.notes) == (size != asked)
+
+
+@pytest.mark.parametrize(
+    ("answers", "loads", "fails"),
+    [
+        (["room", "room", True], 3, None),
+        (["room"] * 5, 3, "available VRAM"),
+        (["broken", True], 1, "broken"),
+    ],
+)
+def test_a_video_refused_while_the_card_empties_is_tried_again(monkeypatch, answers, loads, fails):
+    import asyncio
+    from types import SimpleNamespace
+
+    from core.inference.video import video_offload_shortfall_message
+
+    room = video_offload_shortfall_message(
+        family = "wan", floor_mib = 2458, available_mib = 3800, placement = "streamed"
+    )
+    asked = []
+
+    async def once(model, ctx):
+        answer = answers[len(asked)]
+        asked.append(model)
+        if answer is True:
+            return True
+        raise runners.RunnerError(room if answer == "room" else "broken")
+
+    monkeypatch.setattr(runners, "_load_video_model_once", once)
+    monkeypatch.setattr(runners, "VIDEO_SETTLE_SECONDS", 0)
+    ctx = SimpleNamespace(stopped = lambda: False)
+    if fails:
+        with pytest.raises(runners.RunnerError, match = fails):
+            asyncio.run(runners._load_video_model("wan", ctx))
+    else:
+        assert asyncio.run(runners._load_video_model("wan", ctx)) is True
+    assert len(asked) == loads

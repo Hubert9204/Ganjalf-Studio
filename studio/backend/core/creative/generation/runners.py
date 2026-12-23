@@ -24,6 +24,7 @@ import asyncio
 import base64
 import io
 import logging
+import math
 import os
 import shutil
 import tempfile
@@ -239,7 +240,27 @@ async def remote_image(params: dict, provider_id: str, model: str, ctx: Context)
 # --- video -----------------------------------------------------------------------------------------
 
 
+# The words of a load refused for want of memory (core/inference/video.py).
+_NO_ROOM = "GiB of available VRAM"
+VIDEO_LOAD_TRIES = 3
+VIDEO_SETTLE_SECONDS = 4.0
+
+
 async def _load_video_model(model: str, ctx: Context) -> bool:
+    """Load ``model``, again when it was refused for memory: for some seconds after the chat model is
+    unloaded the card still reads as partly full, and a clip that fits was refused for it."""
+    for left in range(VIDEO_LOAD_TRIES - 1, -1, -1):
+        try:
+            return await _load_video_model_once(model, ctx)
+        except RunnerError as exc:
+            if not left or _NO_ROOM not in str(exc) or ctx.stopped():
+                raise
+            logger.info("creative generation: %s; trying again", exc)
+            await asyncio.sleep(VIDEO_SETTLE_SECONDS)
+    raise AssertionError("unreachable")
+
+
+async def _load_video_model_once(model: str, ctx: Context) -> bool:
     """Load ``model`` on the video backend. True when this call loaded it, so it unloads it after."""
     from fastapi import HTTPException
 
@@ -370,8 +391,42 @@ async def _render_video(body, ctx: Context) -> Output:
     )
 
 
+def _fitting_size(params: dict, model: str, ctx: Context) -> dict:
+    """A size the video model was not trained for becomes its nearest one: the shape asked for first,
+    then the number of pixels. Asking for Full HD is not a reason to have no video."""
+    from core.inference.video_families import (
+        VideoShapeError,
+        detect_video_family,
+        validate_video_request_shape,
+    )
+
+    width, height = params.get("width"), params.get("height")
+    family = detect_video_family(model) if width and height else None
+    if family is None:
+        return params
+    try:
+        validate_video_request_shape(family, width, height)
+        return params
+    except VideoShapeError:
+        pass
+    sizes = [(int(w), int(h)) for w, h in family.resolution_presets]
+    if not sizes:
+        return params
+
+    def far(size: tuple[int, int]) -> tuple[float, int]:
+        shape = abs(math.log((size[0] / size[1]) / (width / height)))
+        return round(shape, 1), abs(size[0] * size[1] - width * height)
+
+    best = min(sizes, key = far)
+    ctx.notes.append(
+        f"{width}x{height} is not a size this video model makes: the clip is {best[0]}x{best[1]}. "
+        "A film fits it to its own frame."
+    )
+    return {**params, "width": best[0], "height": best[1]}
+
+
 async def local_video(params: dict, model: str, ctx: Context) -> Output:
-    body = _video_body(params)
+    body = _video_body(_fitting_size(params, model, ctx))
     loaded_here = await _load_video_model(model, ctx)
     try:
         if ctx.stopped():
