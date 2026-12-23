@@ -437,3 +437,34 @@ def test_a_caption_fits_an_upright_film(project, app, monkeypatch):
     assert left > 540 * 0.04 and right < 540 * 0.96, (left, right)
     assert right - left > 540 * 0.4 and bottom < 960 * 0.82, (left, top, right, bottom)
     assert not [f for f in qc.check(str(root), app = app)["findings"] if f["check"] == "titles"]
+
+
+def test_music_against_the_briefs_own_rule_is_said_before_the_approval(project):
+    import wave
+
+    root = Path(project).resolve()
+    tune = root.parent / "tune.wav"
+    with wave.open(str(tune), "wb") as handle:
+        handle.setparams((1, 2, 8000, 0, "NONE", ""))
+        handle.writeframes(bytes(16000 * 4))
+    doc, sha, _ = layout.read(str(root))
+    (song,) = assets.import_files(str(root), doc, [str(tune)])
+    layout.write(str(root), doc, expect = sha)
+    brief = {"goal": "x", "duration_seconds": 4, "style": {"rules": {"music_gain": 0.5}}}
+    director.set_brief(str(root), brief)
+    scenes = [{"id": "a", "duration_seconds": 4, "prompt": "x"}]
+    music = {"asset": song["id"], "duration_seconds": 4}
+    for wrong in ({**music, "volume": 0.9}, None):
+        with pytest.raises(director.PipelineError, match = "music_gain 0.5"):
+            director.set_storyboard(str(root), {"scenes": scenes, "music": wrong}, None)
+    out = director.set_storyboard(str(root), {"scenes": scenes, "music": music}, None)
+    assert out["music"]["volume"] == 0.5
+
+
+def test_the_volumes_of_one_film_do_not_bind_the_next(project):
+    given = {"goal": "x", "duration_seconds": 5}
+    rules = ["music_gain: 0.5", "voice_gain = 1", "Blue tones", "loudness: -16"]
+    director.set_brief(str(project), {**given, "style": {"rules": rules}})
+    assert layout.read(str(project))[0]["style"]["rules"] == rules
+    director.set_brief(str(project), given)
+    assert layout.read(str(project))[0]["style"]["rules"] == ["Blue tones", "loudness: -16"]

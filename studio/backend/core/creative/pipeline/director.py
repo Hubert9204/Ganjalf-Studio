@@ -210,6 +210,12 @@ def set_brief(workdir: str, arguments: dict) -> dict:
         for key in ("tone",):
             if style_in.get(key):
                 style[key] = str(style_in[key])[:2000]
+        # The look of a project stays from film to film; the volumes were one film's.
+        style["rules"] = [
+            rule
+            for rule in style.get("rules") or []
+            if str(rule).split(":")[0].split("=")[0].strip().lower() not in qc.MIX_FIELDS
+        ]
         for key in ("palette", "fonts", "rules"):
             if style_in.get(key) is not None:  # an empty list takes the old ones away
                 style[key] = _entries(style_in[key])
@@ -354,6 +360,20 @@ def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dic
             )
         timeline = doc.setdefault("timeline", {})
         music = arguments.get("music", timeline.get("music"))
+        # What quality control will hold the film to: said now, not after the user has approved it.
+        gain = qc.rules_of(doc.get("style") or {})[0].get("music_gain")
+        if gain is not None:
+            if isinstance(music, dict) and music.get("volume") is None:
+                music = {**music, "volume": gain}
+            volume = music.get("volume") if isinstance(music, dict) else None
+            if music is None or (
+                isinstance(volume, (int, float)) and abs(round(volume, 3) - gain) > 1e-6
+            ):
+                now = "there is no music" if music is None else f"music.volume is {volume:g}"
+                raise PipelineError(
+                    f"the brief's rules ask for music_gain {gain:g} and {now}: make them agree, "
+                    "here or by writing the brief again with other rules"
+                )
         if music is not None:
             try:
                 timeline["music"] = schema.soundtrack(music, doc["assets"], total)
