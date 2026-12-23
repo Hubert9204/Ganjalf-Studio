@@ -777,7 +777,10 @@ jobs:
             echo "[security-audit] shard ${{ matrix.shard.id }}: no PyPI specs, nothing to scan" \
               | tee "$LOG"
           else
+            # Ganjalf: what only depends on torch gets the installed one too, also when the set
+            # does not resolve together and every line is resolved by itself.
             python scripts/scan_packages.py --with-deps "${REQ_ARGS[@]}" \
+              --constraint audit-reqs/installed.txt \
               2>&1 | tee "$LOG"
             rc=${PIPESTATUS[0]}
           fi

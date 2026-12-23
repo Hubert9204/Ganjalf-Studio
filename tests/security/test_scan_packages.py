@@ -2753,3 +2753,36 @@ def test_a_site_that_was_never_reviewed_gets_no_line(tmp_path):
         ],
     )
     assert report.strip() == "", report
+
+
+def test_a_constraint_narrows_versions_and_cannot_swap_the_artifact(tmp_path, monkeypatch):
+    """Ganjalf scans the torch and unsloth-zoo it installs, not each newest release."""
+    flags = list(sp._PIP_DOWNLOAD_PIN_FLAGS)
+    monkeypatch.setattr(sp, "_PIP_DOWNLOAD_PIN_FLAGS", flags)
+    good = tmp_path / "installed.txt"
+    good.write_text(
+        "# from install.sh\ntorch>=2.13.0,<2.14.0\nunsloth-zoo==2026.11.13\n", encoding = "utf-8"
+    )
+    before = list(flags)
+    sp._use_constraint(str(good))
+    assert flags == [*before, "--constraint", str(good)]
+    for line in (
+        "torch @ https://example.org/torch.whl",
+        "https://example.org/torch.whl",
+        "../torch.whl",
+        "-r other.txt",
+        "--index-url https://example.org/simple",
+    ):
+        bad = tmp_path / "bad.txt"
+        bad.write_text(line + "\n", encoding = "utf-8")
+        with pytest.raises(SystemExit, match = "only index packages"):
+            sp._use_constraint(str(bad))
+
+
+def test_the_audit_reads_the_installed_versions_from_install_sh():
+    root = Path(sp.__file__).resolve().parents[1]
+    workflow = (root / ".github/workflows/security-audit.yml").read_text(encoding = "utf-8")
+    assert "--constraint audit-reqs/installed.txt" in workflow
+    text = (root / "install.sh").read_text(encoding = "utf-8")
+    assert re.search(r'^_CU130_NEW_INSTALL_TORCH="torch[^"]+"', text, re.M)
+    assert re.search(r"a fixed unsloth-zoo \(\d+\.\d+\.\d+\)", text)

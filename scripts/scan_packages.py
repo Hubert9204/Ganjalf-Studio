@@ -1721,6 +1721,19 @@ _PIP_DOWNLOAD_PIN_FLAGS = [
 ]
 
 
+def _use_constraint(path: str) -> None:
+    """Adds a pip constraints file to every download. Its lines may only narrow the versions of index
+    packages: a URL, a path or an option there could swap the artifact that gets scanned."""
+    with open(path, encoding = "utf-8") as handle:
+        lines = [line.split("#", 1)[0].strip() for line in handle]
+    for line in filter(None, lines):
+        if not _RE_INDEX_SPEC.fullmatch(line):
+            raise SystemExit(
+                f"{path}: only index packages with a version are allowed, not {line!r}"
+            )
+    _PIP_DOWNLOAD_PIN_FLAGS.extend(["--constraint", os.path.abspath(path)])
+
+
 # Keeps specs like `../../etc/foo==1.0` from escaping `dest` via os.path.join.
 _RE_PKG_NAME_SANITIZE = re.compile(r"[^A-Za-z0-9._-]")
 
@@ -2999,7 +3012,18 @@ def main() -> int:
             "then exit 0. Review every entry before committing it."
         ),
     )
+    parser.add_argument(
+        "--constraint",
+        metavar = "FILE",
+        default = None,
+        help = (
+            "Hold packages at the versions in FILE wherever they are pulled in, for a product that "
+            "installs those. Index specs only; everything resolved is still scanned."
+        ),
+    )
     args = parser.parse_args()
+    if args.constraint:
+        _use_constraint(args.constraint)
 
     req_files = list(args.requirements)
     for scan_dir in args.scan_dir:
