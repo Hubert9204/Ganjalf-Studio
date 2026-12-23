@@ -296,7 +296,7 @@ def test_the_schema_names_the_tool_and_appends_the_prompt_hint(backend):
     assert fn["name"] == "generate_video" and fn["parameters"]["required"] == ["prompt"]
     assert fn["description"].startswith("Generate one short video clip with the video model")
     assert fn["description"].endswith(" Say the camera move.")
-    assert "Studio" not in fn["description"].replace("Unsloth Studio", "")
+    assert "Studio" not in fn["description"].replace("Ganjalf Studio", "")
 
 
 def test_a_managed_accounts_job_resolves_under_that_account(

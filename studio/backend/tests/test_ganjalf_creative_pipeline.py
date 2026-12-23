@@ -539,6 +539,7 @@ def test_a_stopped_plan_is_resumed_not_started_again(project, monkeypatch):
     assert seen[1] == ({"resume": first_id}, None)
 
 
+@needs_ffmpeg
 def test_approved_soundtrack_persists_in_every_assembly(storyboard_project):
     from core.creative import otio
     from core.creative.pipeline import assemble
@@ -1431,6 +1432,7 @@ def test_quality_restores_explicit_mix_before_assembly_without_new_storyboard(
     assert runner.doc()["scenes"][0]["voice_asset"] == voice
 
 
+@needs_ffmpeg
 def test_contrast_title_style_persists_across_qc_rebuild_without_reapproval(storyboard_project):
     from core.creative import otio
     from core.creative.pipeline import assemble, human_review

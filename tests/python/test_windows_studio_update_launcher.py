@@ -608,7 +608,7 @@ def test_a_failed_move_aside_warns_that_unsloth_may_not_upgrade(
 
     assert ran == [True]
     err = capsys.readouterr().err
-    assert "could not move the Unsloth launcher aside" in err
+    assert "could not move the Ganjalf launcher aside" in err
     assert "may not be upgraded" in err
     assert "could not back up" not in err
     assert seen["backup"] == ORIGINAL_LAUNCHER

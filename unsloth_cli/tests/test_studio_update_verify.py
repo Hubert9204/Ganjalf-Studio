@@ -430,6 +430,9 @@ def _run_update(monkeypatch, argv, verified):
     monkeypatch.setattr(
         studio, "_fail_if_install_damaged", lambda package: verified.append(package)
     )
+    # Ganjalf: update pulls the checkout it runs from. Here that is this very repository, which a
+    # test must neither move nor need the network for.
+    monkeypatch.setattr(studio, "_ganjalf_checkout", lambda: None)
     return CliRunner().invoke(studio.studio_app, ["update", *argv])
 
 

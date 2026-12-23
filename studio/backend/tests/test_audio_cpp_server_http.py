@@ -404,7 +404,7 @@ def test_a_gpu_init_failure_says_so_instead_of_blaming_the_model(
         srv.AudioCppServer.start(CANARY, str(tmp_path / "m.gguf"))
     message = str(raised.value)
     assert "incomplete" not in message
-    assert "CUDA backend" in message and "Unsloth Studio" in message
+    assert "CUDA backend" in message and "Ganjalf Studio" in message
     assert "UNSLOTH_AUDIO_CPP_BACKEND=cpu" in message
     assert "has no device 0" in message
 
