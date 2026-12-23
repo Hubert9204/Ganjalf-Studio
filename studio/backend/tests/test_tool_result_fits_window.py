@@ -964,7 +964,7 @@ class TestAProjectIsBoundedAsOneWorkspace:
 
 class TestDeletingAChatIsNotBlockedByItsSpills:
     def test_a_sandbox_holding_only_spills_is_still_removable(self, tmp_path):
-        """Spills are Unsloth's own, so counting them as user files would block deleting the chat."""
+        """Spills are Ganjalf's own, so counting them as user files would block deleting the chat."""
         tools._truncate(
             "\n".join(str(i) for i in range(5_000)),
             200,
@@ -1033,7 +1033,7 @@ class TestTheNativePathIsBoundedWithoutATokenizer:
 
 
 class TestOwnershipIsNotKeptWhereToolCodeCanWriteIt:
-    """Ownership is recorded in Unsloth's own storage, never in the sandbox the model can rewrite."""
+    """Ownership is recorded in Ganjalf's own storage, never in the sandbox the model can rewrite."""
 
     def test_nothing_about_ownership_is_written_into_the_sandbox(self, tmp_path):
         out = tools._truncate("\n".join(str(i) for i in range(5_000)), 200, workdir = str(tmp_path))
@@ -1206,7 +1206,7 @@ class TestARemovedSandboxTakesItsRecordWithIt:
         assert not os.path.exists(record)
 
     def test_a_sandbox_that_stays_keeps_its_record(self, tmp_path, monkeypatch):
-        """Control: user files keep the sandbox and its record of Unsloth's own spills."""
+        """Control: user files keep the sandbox and its record of Ganjalf's own spills."""
         workdir, record = self._sandbox(tmp_path, monkeypatch, "__LOCALID_spill333")
         open(os.path.join(workdir, "game.html"), "w").close()
 

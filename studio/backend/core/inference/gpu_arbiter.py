@@ -104,8 +104,8 @@ def always_refusal_message(
             "Unload that model first, or choose When they fit."
         )
     return (
-        f"Loading this model would unload {what}, which Unsloth Studio is set to keep loaded. "
-        "Unload that model first, or ask the Unsloth Studio owner."
+        f"Loading this model would unload {what}, which Ganjalf Studio is set to keep loaded. "
+        "Unload that model first, or ask the Ganjalf Studio owner."
     )
 
 

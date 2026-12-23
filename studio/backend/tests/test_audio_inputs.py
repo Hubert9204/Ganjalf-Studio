@@ -209,7 +209,7 @@ def test_an_oversize_body_is_refused_while_streaming():
             "Audio is longer than 0 minutes.",
         ),
         ({}, lambda: b"", 400, "Audio is empty."),
-        ({}, lambda: b"not audio " * 120, 400, "This file is not audio Unsloth can read."),
+        ({}, lambda: b"not audio " * 120, 400, "This file is not audio Ganjalf can read."),
         ({}, _video_without_audio, 400, "This file has no audio stream."),
     ],
 )

@@ -69,7 +69,7 @@ def unsupported_ltx_version(*names: Optional[str]) -> Optional[str]:
 
 def unsupported_ltx_message(version: str, subject: str) -> str:
     return (
-        f"{subject} is LTX-{version}, which Unsloth does not support yet. Unsloth runs LTX-2.0 / LTX-2.3 "
+        f"{subject} is LTX-{version}, which Ganjalf does not support yet. Ganjalf runs LTX-2.0 / LTX-2.3 "
         "(Lightricks/LTX-2.3 or unsloth/LTX-2.3-GGUF) and LTX-2.5 (Lightricks/LTX-2.5-Diffusers or "
         "unsloth/LTX-2.5-GGUF)."
     )
@@ -359,7 +359,7 @@ _LTX_VIDEO_09_RE = (
     r"(?=.*(?<![a-z0-9])ltx(?:[-_ ]?video|v)(?:$|[-_ /.](?!2(?:$|[-_ /.]|\.\d))))"
 )
 _LTX_VIDEO_09_REFUSAL = (
-    "This is an LTX-Video 0.9.x checkpoint, a different architecture from LTX-2 that Unsloth does not "
+    "This is an LTX-Video 0.9.x checkpoint, a different architecture from LTX-2 that Ganjalf does not "
     "run. Load LTX-2 or LTX-2.3 instead (for example unsloth/LTX-2.3-GGUF)."
 )
 # Last path segment of each identifier only: an owner or parent folder named i2v does not make a checkpoint I2V.
@@ -371,19 +371,19 @@ _LTX_VIDEO_09_REFUSAL = (
 _H3_PDD_WITHOUT_HEADS_RE = r"(?<![a-z0-9])pdd(?![a-z])[^/\\|]*without[-_ ]?heads"
 H3_PDD_WITHOUT_HEADS_REFUSAL = (
     "This MiniMax-H3 PDD checkpoint has no head bank: it keeps the single original output heads and needs the "
-    "external PDD head bank applied per step by a custom node, which Unsloth does not have, so it would render "
+    "external PDD head bank applied per step by a custom node, which Ganjalf does not have, so it would render "
     "wrong output. Load the matching '..._pdd_acc_8step_baked_with_heads_...' checkpoint instead, which carries "
     "the 32 video and audio heads in the file."
 )
 _H3_PDD_BANK_RE = r"(?<![a-z0-9])pdd(?![a-z])[^/\\|]*(?:lora|_comfyui\.safetensors$)"
 _H3_PDD_BANK_REFUSAL = (
     "This is a MiniMax-H3 PDD acceleration LoRA with an external head bank for a companion custom node, not a "
-    "denoiser Unsloth can load. Load a '..._pdd_acc_8step_baked_with_heads_...' checkpoint instead."
+    "denoiser Ganjalf can load. Load a '..._pdd_acc_8step_baked_with_heads_...' checkpoint instead."
 )
 _HV15_I2V_RE = r"(?<![a-z0-9])i2v(?![a-z0-9])(?=[^/\\|]*[/\\]*\s*(?:$|\|))"
 _HV15_I2V_REFUSAL = (
     "This is a HunyuanVideo-1.5 image-to-video checkpoint. It needs its own image-conditioned "
-    "transformer and SigLIP image encoder, which Unsloth does not load yet. Load a HunyuanVideo-1.5 "
+    "transformer and SigLIP image encoder, which Ganjalf does not load yet. Load a HunyuanVideo-1.5 "
     "text-to-video checkpoint (hunyuanvideo-community/HunyuanVideo-1.5-Diffusers-480p_t2v or "
     "720p_t2v) instead."
 )
@@ -1198,7 +1198,7 @@ _UNSUPPORTED_VIDEO_CHECKPOINTS: tuple[tuple[str, str], ...] = (
         r"(?:^|[/\\])(?=[^/\\]*(?<![a-z0-9])fastwan(?![a-z]))"
         r"(?!(?![^/\\]*(?:gguf|safetensors))[^/\\]*(?<![a-z0-9])"
         r"fastwan-?2-(?:2-ti2v-5b-fullattn|1-t2v-1-3b)(?![a-z0-9]))[^/\\]*[/\\]*$",
-        "This is a FastVideo FastWan checkpoint Unsloth cannot run faithfully: the sparse-attention releases need "
+        "This is a FastVideo FastWan checkpoint Ganjalf cannot run faithfully: the sparse-attention releases need "
         "FastVideo's own attention kernels, and the dense-attention DMD students load only as their Diffusers "
         "repos. Load FastVideo/FastWan2.2-TI2V-5B-FullAttn-Diffusers or FastVideo/FastWan2.1-T2V-1.3B-Diffusers "
         "(3-step students) or Wan-AI/Wan2.1-T2V-1.3B-Diffusers instead.",
@@ -1207,7 +1207,7 @@ _UNSUPPORTED_VIDEO_CHECKPOINTS: tuple[tuple[str, str], ...] = (
         r"(?:^|[/\\])(?=[^/\\]*(?<![a-z0-9])anyflow(?![a-z]))[^/\\]*[/\\]*$",
         "This is an NVIDIA AnyFlow checkpoint. AnyFlow is a flow-map distillation of Wan2.1 whose "
         "transformer takes a second (delta) timestep and samples through AnyFlowPipeline with "
-        "FlowMapEulerDiscreteScheduler, so the Wan text-to-video pipeline Unsloth loads cannot run it "
+        "FlowMapEulerDiscreteScheduler, so the Wan text-to-video pipeline Ganjalf loads cannot run it "
         "faithfully. Load Wan-AI/Wan2.1-T2V-1.3B-Diffusers or Wan-AI/Wan2.1-T2V-14B-Diffusers instead.",
     ),
     (
@@ -1217,7 +1217,7 @@ _UNSUPPORTED_VIDEO_CHECKPOINTS: tuple[tuple[str, str], ...] = (
         r"[^/\\]*[/\\]*$",
         "This is a Wan2.1 image-to-video checkpoint (I2V-14B 480P / 720P or FLF2V). It generates "
         "from a start frame through its own image-conditioned transformer and a CLIP vision "
-        "encoder, which Unsloth does not load yet; image-to-video support is coming. Load a Wan2.1 "
+        "encoder, which Ganjalf does not load yet; image-to-video support is coming. Load a Wan2.1 "
         "text-to-video checkpoint (Wan-AI/Wan2.1-T2V-1.3B-Diffusers or "
         "Wan-AI/Wan2.1-T2V-14B-Diffusers) instead.",
     ),
@@ -1229,7 +1229,7 @@ _UNSUPPORTED_VIDEO_CHECKPOINTS: tuple[tuple[str, str], ...] = (
         r"(?![a-z0-9]))[^/\\]*[/\\]*$",
         "This is a Wan2.1 conditioning variant (VACE, Fun, MAGREF, Phantom, talking-head, "
         "ControlNet or ReCamMaster). Its transformer takes extra control inputs the text-to-video "
-        "pipeline does not provide, so Unsloth cannot run it. Load a plain Wan2.1 text-to-video "
+        "pipeline does not provide, so Ganjalf cannot run it. Load a plain Wan2.1 text-to-video "
         "checkpoint instead.",
     ),
     # Cosmos3 non-generators: here, not on the family rows, so detection names no family for them.

@@ -24,25 +24,25 @@ MOUNT = "/mcp"
 HF_TOKEN_HEADER = b"x-unsloth-hf-token"
 HF_TOKEN_MAX_LENGTH = 512
 
-NEED_KEY = "Unsloth Studio MCP needs an Unsloth Studio API key (sk-unsloth-…). Create one in Settings > API."
+NEED_KEY = "Ganjalf Studio MCP needs a Ganjalf Studio API key (sk-unsloth-…). Create one in Settings > API."
 ONE_HEADER = "Send one Authorization header"
 INVALID_KEY = "Invalid or expired API key"
-WORKFLOW_KEY = "Workflow keys cannot use Unsloth Studio MCP"
-INFERENCE_ONLY_KEY = "Inference only API keys cannot use Unsloth Studio MCP; use a full access key"
+WORKFLOW_KEY = "Workflow keys cannot use Ganjalf Studio MCP"
+INFERENCE_ONLY_KEY = "Inference only API keys cannot use Ganjalf Studio MCP; use a full access key"
 RETIRED_TOKEN = (
-    "The MCP static token is no longer supported; use an Unsloth Studio API key (sk-unsloth-…)"
+    "The MCP static token is no longer supported; use a Ganjalf Studio API key (sk-unsloth-…)"
 )
 # Sent only to a valid full-access key while the switch is off; everyone else gets the bare 404.
 OFF_HINT = (
-    "Unsloth Studio MCP is off. The owner turns it on in Settings > Agents > Allow agent connections, "
-    "or starts Unsloth Studio with UNSLOTH_STUDIO_ENABLE_MCP=1."
+    "Ganjalf Studio MCP is off. The owner turns it on in Settings > Agents > Allow agent connections, "
+    "or starts Ganjalf Studio with UNSLOTH_STUDIO_ENABLE_MCP=1."
 )
 # The mcp SDK refuses bodies over 4 MiB from 1.29 on, as a bare 413 before any tool runs. Holding
 # every version to it here keeps the limit the same everywhere and says what to send instead.
 MAX_REQUEST_BYTES = 4 * 1024 * 1024
 TOO_LARGE = (
-    "Unsloth Studio MCP requests are limited to 4 MiB. Send larger media as an Unsloth Studio id "
-    "(gallery_id, input_id, clip_id or voice_id) or, from the Unsloth Studio computer, as a file path."
+    "Ganjalf Studio MCP requests are limited to 4 MiB. Send larger media as a Ganjalf Studio id "
+    "(gallery_id, input_id, clip_id or voice_id) or, from the Ganjalf Studio computer, as a file path."
 )
 
 
@@ -200,7 +200,7 @@ class StudioMcpGate:
 
         headers = scope.get("headers") or []
         if _origin_refused(scope, headers):
-            await send_json(send, 403, {"detail": "Origin not allowed for Unsloth Studio MCP"})
+            await send_json(send, 403, {"detail": "Origin not allowed for Ganjalf Studio MCP"})
             return
 
         authorization = [value for name, value in headers if name.lower() == b"authorization"]

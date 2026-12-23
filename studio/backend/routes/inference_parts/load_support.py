@@ -682,7 +682,7 @@ async def _preflight_native_audio_placement(
     if audio_type in ("higgs_tts2", "higgs_tts3") and sys.version_info < (3, 10):
         raise HTTPException(
             status_code = 400,
-            detail = "Higgs TTS requires Python 3.10 or newer in Unsloth.",
+            detail = "Higgs TTS requires Python 3.10 or newer in Ganjalf.",
         )
 
     # Before every VRAM question: sizing a CPU load refuses it on a full GPU.
@@ -718,7 +718,7 @@ async def _preflight_native_audio_placement(
                     "MiniMax Music 3 requires an NVIDIA CUDA GPU in its official local runtime."
                 )
             if sys.version_info < (3, 10):
-                raise ValueError("MiniMax Music 3 requires Python 3.10 or newer in Unsloth.")
+                raise ValueError("MiniMax Music 3 requires Python 3.10 or newer in Ganjalf.")
         if device not in (hardware.DeviceType.CUDA, hardware.DeviceType.XPU):
             if placement.requested_gpu_ids:
                 raise ValueError(
@@ -1097,7 +1097,7 @@ def _gpu_quant_inference_message(fmt: str) -> str:
 
 # Users cannot pip install into Studio's environment, so give our own message.
 _COMPRESSED_TENSORS_INFERENCE_UNSUPPORTED_MESSAGE = (
-    "This model is quantized with compressed-tensors, which Unsloth cannot run yet. "
+    "This model is quantized with compressed-tensors, which Ganjalf cannot run yet. "
     "Installing compressed-tensors will not help. Try a GGUF or a bitsandbytes 4-bit "
     "build of this model instead."
 )

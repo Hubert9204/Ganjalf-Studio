@@ -133,7 +133,7 @@ def system_prompt(task: dict, now_ms: int) -> str:
     local = _local_time(task, now_ms)
     when = f"{local:%A}, {local:%B} {local.day}, {local.year} at {local:%H:%M}"
     return (
-        f"This is a scheduled task the user set up in Unsloth Studio, running on {when} "
+        f"This is a scheduled task the user set up in Ganjalf Studio, running on {when} "
         f"({task['timezone']}). The user is not watching this chat and will read your reply "
         "later, so complete the task directly and do not ask follow-up questions."
     )

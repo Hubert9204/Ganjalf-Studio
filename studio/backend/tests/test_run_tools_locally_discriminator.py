@@ -138,7 +138,7 @@ def test_code_execution_beside_a_selected_stand_in_still_takes_the_loop(provider
 
 @pytest.mark.parametrize("provider_type", HOSTED_PROVIDERS)
 def test_a_mixed_selection_with_the_flag_still_takes_the_loop(provider_type):
-    """One name Unsloth can run is enough; the hosted one rides along as a flag."""
+    """One name Ganjalf can run is enough; the hosted one rides along as a flag."""
     from routes.inference import _selects_only_provider_hosted_tools
 
     payload = _payload(
@@ -166,7 +166,7 @@ def test_the_field_defaults_to_absent_not_false():
 
 @pytest.mark.parametrize("provider_type", HOSTED_PROVIDERS)
 def test_armed_research_is_never_a_purely_hosted_selection(provider_type):
-    """deep_research is Unsloth's own and bypasses enabled_tools; armed turns must not look hosted-only."""
+    """deep_research is Ganjalf's own and bypasses enabled_tools; armed turns must not look hosted-only."""
     from routes.inference import _selects_only_provider_hosted_tools
 
     payload = _payload(enabled_tools = ["web_search"], deep_research_armed = True)

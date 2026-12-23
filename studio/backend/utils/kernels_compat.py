@@ -297,7 +297,7 @@ def _heal(logger: Any) -> Optional[str]:
             "%s; Hugging Face hub kernels are disabled in this process%s. To repair, run: "
             "python -m pip install --no-deps '%s'",
             reason,
-            " (the repaired version takes effect after Unsloth restarts)" if ok else "",
+            " (the repaired version takes effect after Ganjalf restarts)" if ok else "",
             spec,
         )
     return f"hidden: {reason}"

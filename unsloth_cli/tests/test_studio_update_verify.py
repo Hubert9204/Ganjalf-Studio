@@ -301,7 +301,7 @@ def test_duplicate_metadata_gets_its_own_actionable_failure(monkeypatch, capsys)
     assert "Recreate the managed environment before" in err
     assert "pip install" not in err
     assert "installed files are damaged" not in err
-    assert "Unsloth will keep failing to start" not in err
+    assert "Ganjalf will keep failing to start" not in err
 
 
 @pytest.mark.parametrize("package", ["typer", "torch"])

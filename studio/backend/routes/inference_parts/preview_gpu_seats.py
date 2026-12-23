@@ -499,7 +499,7 @@ async def load_model_for_preview(
                     untrack_current_request(scope)
                     raise HTTPException(
                         status_code = 503,
-                        detail = "Unsloth already has a different model loaded. Unload it before using this preview.",
+                        detail = "Ganjalf already has a different model loaded. Unload it before using this preview.",
                         headers = {"Retry-After": "10"},
                     )
 
@@ -536,7 +536,7 @@ async def load_model_for_preview(
                     raise HTTPException(
                         status_code = 503,
                         detail = (
-                            "Unsloth is using the GPU for image or video generation. "
+                            "Ganjalf is using the GPU for image or video generation. "
                             "Unload that model before using this preview."
                         ),
                         headers = {"Retry-After": "10"},
@@ -565,7 +565,7 @@ async def load_model_for_preview(
                     raise HTTPException(
                         status_code = 503,
                         detail = (
-                            "Unsloth is using the GPU for image or video generation. "
+                            "Ganjalf is using the GPU for image or video generation. "
                             "Unload that model before using this preview."
                         ),
                         headers = {"Retry-After": "10"},

@@ -169,7 +169,7 @@ MERGE_REFUSAL = (
 # The diffusion loader keeps the plain transformers model, which has no Unsloth merged-save path.
 MERGE_REFUSAL_GENERIC = (
     "Merged export is not available for text-diffusion models ({profile}) yet. Export the LoRA adapter "
-    "instead; it loads on top of the base model with Unsloth or PEFT."
+    "instead; it loads on top of the base model with Ganjalf or PEFT."
 )
 
 
@@ -214,7 +214,7 @@ def require_diffusion_api(name: str):
             obj = None
     if obj is None:
         raise RuntimeError(
-            f"Unsloth: this Unsloth Studio build trains text-diffusion models but the installed Unsloth has no "
+            f"Ganjalf: this Ganjalf Studio build trains text-diffusion models but the installed Ganjalf has no "
             f"`{name}`. Update with `unsloth studio update` (or `pip install -U unsloth unsloth_zoo`)."
         )
     return obj

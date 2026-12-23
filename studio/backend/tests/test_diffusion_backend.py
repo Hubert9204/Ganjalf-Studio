@@ -1534,7 +1534,7 @@ class _Resident:
 
 
 class _RecastingPipeline:
-    """``from_pipe`` as every diffusers Unsloth can install implements it: reuse the resident
+    """``from_pipe`` as every diffusers Ganjalf can install implements it: reuse the resident
     components, then cast them in name order to float32 unless the caller named a dtype."""
 
     seen: dict = {}
@@ -7125,7 +7125,7 @@ def _other_root_base_snapshot(
     *,
     register_root = False,
 ):
-    """A base repo cached ONLY under the other cache root, with Unsloth's live root empty: what
+    """A base repo cached ONLY under the other cache root, with Ganjalf's live root empty: what
     a mid-session cache-folder change leaves behind, handed back as ``_base_local_dir``. Sparse."""
     _live, other = _split_cache_roots(tmp_path, monkeypatch, register_root = register_root)
     snapshot = other / "models--bfl--base" / "snapshots" / ("a" * 40)

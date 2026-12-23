@@ -407,7 +407,7 @@ class WhisperWorker:
         # Refuse to spawn once shutdown has begun; no shutdown step unloads this sidecar.
         if is_process_shutting_down():
             raise SttWorkerSpawnError(
-                "Unsloth is shutting down; not starting the dictation worker."
+                "Ganjalf is shutting down; not starting the dictation worker."
             )
         cache_env = get_hf_cache_paths().child_env({})
         try:
@@ -457,7 +457,7 @@ class WhisperWorker:
             self._process = None
             self._close_queues()
             raise SttWorkerSpawnError(
-                "Unsloth is shutting down; not starting the dictation worker."
+                "Ganjalf is shutting down; not starting the dictation worker."
             )
         logger.info(
             "STT worker started (pid=%s) for %s on %s", _spawned_proc.pid, snapshot_path, device

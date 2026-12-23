@@ -136,7 +136,7 @@ PROVIDER_REGISTRY: dict[str, dict[str, Any]] = {
         "auth_prefix": "Bearer ",
         "extra_headers": {
             "HTTP-Referer": "https://unsloth.ai",
-            "X-Title": "Unsloth Studio",
+            "X-Title": "Ganjalf Studio",
         },
         "notes": "Unified gateway to 300+ models across all major providers. HTTP-Referer and X-Title headers sent for attribution.",
     },

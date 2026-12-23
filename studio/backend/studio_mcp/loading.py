@@ -192,7 +192,7 @@ def outcome(job: LoadJob) -> LoadResult:
         return job.result
     if job.status == "cancelled":
         raise ToolError(f"The load of {job.model} was cancelled")
-    raise ToolError(job.error or f"Unsloth Studio did not load {job.model}")
+    raise ToolError(job.error or f"Ganjalf Studio did not load {job.model}")
 
 
 async def wait_load(ctx: Optional[Context], job: LoadJob, deadline: float) -> LoadResult:
@@ -459,7 +459,7 @@ async def load_llm(
                 raise
             raise tool_error(str(error), hint) from error
         if not isinstance(payload, dict):
-            raise ToolError("Unsloth Studio did not confirm the load")
+            raise ToolError("Ganjalf Studio did not confirm the load")
         loaded = opt_text(payload.get("model")) or model
         chat = before.get("llm") or []
         # Serving only: a model merely held in memory behind the new primary no longer serves.
@@ -517,13 +517,13 @@ async def _watch_llm(
             # A failed read is skipped; only a run of them ends the follow.
             misses += 1
             if misses >= _IDLE_POLLS:
-                raise ToolError(f"Unsloth Studio stopped answering while loading {model}")
+                raise ToolError(f"Ganjalf Studio stopped answering while loading {model}")
             continue
         misses = 0
         if not any(_same(name, model) for name in strings(status.get("loading"))):
             if any(_same_id(name, model) for name in strings(status.get("serving"))):
                 return await finish_load(caller, kind, model, before, {})
-            raise ToolError(f"Unsloth Studio stopped loading {model} before it was ready")
+            raise ToolError(f"Ganjalf Studio stopped loading {model} before it was ready")
         try:
             progress = await asyncio.wait_for(poll(), timeout = READ_S)
         except Exception:
@@ -767,7 +767,7 @@ async def _media_ready(
             idle += 1
             if idle >= _IDLE_POLLS:
                 raise ToolError(
-                    f"Unsloth Studio stopped reporting the {kind} load without loading {model}. "
+                    f"Ganjalf Studio stopped reporting the {kind} load without loading {model}. "
                     "Another model load or a training run may be using the GPU; check studio_status and try again."
                 )
         else:
@@ -778,7 +778,7 @@ async def _media_ready(
         await asyncio.sleep(POLL_INTERVAL_S)
     status = await route_json("GET", routes["status"], caller = caller)
     if not _resident_matches(status, model, body):
-        raise ToolError(f"Unsloth Studio did not finish loading {model} as the {kind} model")
+        raise ToolError(f"Ganjalf Studio did not finish loading {model} as the {kind} model")
     return status
 
 
@@ -819,7 +819,7 @@ async def _unload_media(caller: Caller, kind: str) -> UnloadResult:
         before = as_dict(status_read.result())
     except asyncio.TimeoutError:
         raise ToolError(
-            f"Unsloth Studio did not answer the {kind} status read within {READ_S:.0f} s. Loads this "
+            f"Ganjalf Studio did not answer the {kind} status read within {READ_S:.0f} s. Loads this "
             f"call stopped were ended, but a resident {kind} model may still be loaded; try unload_model again."
         ) from None
     model = (
@@ -836,7 +836,7 @@ async def _unload_media(caller: Caller, kind: str) -> UnloadResult:
         # while it read): an unconditional unload could end a load admitted since, so none is sent.
         if not unloaded:
             raise ToolError(
-                f"Unsloth Studio could not identify the loaded {kind} model while loads were changing; "
+                f"Ganjalf Studio could not identify the loaded {kind} model while loads were changing; "
                 "nothing was unloaded. Try unload_model again."
             )
     elif resident is None:
@@ -1049,7 +1049,7 @@ async def download_stt(
             return
         if model in strings(as_dict(state).get("downloaded_models")):
             return
-        raise ToolError(f"Unsloth Studio stopped downloading {model} before it finished")
+        raise ToolError(f"Ganjalf Studio stopped downloading {model} before it finished")
 
 
 async def load_stt(
@@ -1081,7 +1081,7 @@ async def load_stt(
     resident = opt_text(loaded.get("loaded_model")) if isinstance(loaded, dict) else None
     if resident is None:
         raise ToolError(
-            f"Unsloth Studio did not keep {model} loaded; another load may have replaced it"
+            f"Ganjalf Studio did not keep {model} loaded; another load may have replaced it"
         )
     return LoadResult(kind = "stt", model = resident)
 
@@ -1170,7 +1170,7 @@ async def unload_all(caller: Caller) -> UnloadAllResult:
         try:
             return await asyncio.wait_for(_llm_resident(caller), READ_S)
         except asyncio.TimeoutError:
-            raise ToolError("Unsloth Studio did not say which chat models are loaded") from None
+            raise ToolError("Ganjalf Studio did not say which chat models are loaded") from None
 
     unloaded: list[SlotModel] = []
     try:

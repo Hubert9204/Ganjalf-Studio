@@ -280,7 +280,7 @@ async def _read_download(caller: Caller, job_id: Optional[str], **_unused: Any) 
 async def _cancel_download(caller: Caller, job_id: Optional[str], save: bool) -> Stop:
     stopped, state = await model_downloads.cancel_parts(caller, job_id)
     if stopped:
-        return Stop(True, "Unsloth Studio is stopping the download.", job_id)
+        return Stop(True, "Ganjalf Studio is stopping the download.", job_id)
     return Stop(False, f"Nothing to stop: the download is {state or 'not found'}.", job_id)
 
 

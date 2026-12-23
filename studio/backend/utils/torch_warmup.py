@@ -351,7 +351,7 @@ def close_dynamo_import_window(log) -> bool:
         return True
     log.warning(
         "torch._dynamo is not importable in this process; "
-        "if this load fails on a dynamo import, restart Unsloth"
+        "if this load fails on a dynamo import, restart Ganjalf"
     )
     return False
 

@@ -369,7 +369,7 @@ def test_optional_loader_retries_with_gpu_init_disabled(monkeypatch):
         seen = os.environ.get("UNSLOTH_ZOO_DISABLE_GPU_INIT")
         attempts.append(seen)
         if seen != "1":
-            raise NotImplementedError("Unsloth cannot find any torch accelerator? You need a GPU.")
+            raise NotImplementedError("Ganjalf cannot find any torch accelerator? You need a GPU.")
         return sentinel
 
     monkeypatch.setattr(importlib, "import_module", _fake_import)

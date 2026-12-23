@@ -234,7 +234,7 @@ def test_unsupported_messages_say_unsloth_studio():
     for spec in ({"tasks": t} for t in (["vc"], ["svc"], ["s2s"], ["turn"], ["odd"], [])):
         messages.append(acm._family_from_spec_tasks("new_x", spec).unsupported)
     messages.append(acm.PACKAGE_INCOMPLETE)
-    assert "Unsloth Studio doesn't support voice conversion models yet." in messages
+    assert "Ganjalf Studio doesn't support voice conversion models yet." in messages
     for message in messages:
         assert message and re.search(r"(?<!Unsloth )Studio", message) is None, message
 

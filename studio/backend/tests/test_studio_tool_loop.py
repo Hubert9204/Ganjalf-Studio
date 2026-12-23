@@ -1945,7 +1945,7 @@ def test_a_skipped_duplicate_closes_the_card_the_provider_already_painted(execut
     ends = _events(lines, "tool_end")
     assert len(ends) == 2
     assert [end["tool_call_id"] for end in ends] == ["call_a", "call_a"]
-    assert ends[1]["result"].startswith("Unsloth did not run this call")
+    assert ends[1]["result"].startswith("Ganjalf did not run this call")
     # Announce the card first: a second tool_end on a retired id is dropped by the client.
     starts = _events(lines, "tool_start")
     assert [start["tool_call_id"] for start in starts] == ["call_a", "call_a"]

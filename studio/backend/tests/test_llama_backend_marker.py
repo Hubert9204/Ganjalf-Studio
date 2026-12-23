@@ -90,7 +90,7 @@ def test_the_api_offers_exactly_the_requestable_backends():
 
 
 def test_the_api_reports_an_unreadable_newer_backend_request_verbatim():
-    """An unreadable backend request from a newer Unsloth is reported verbatim, never coerced to auto."""
+    """An unreadable backend request from a newer Ganjalf is reported verbatim, never coerced to auto."""
     from routes.llama import LlamaBackendStatusResponse
 
     response = LlamaBackendStatusResponse(backend_request = "sycl")

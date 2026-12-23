@@ -345,7 +345,7 @@ def test_wait_returns_once_the_download_finishes():
     ctx = wait(studio, model = "org/repo", variant = "Q4_K_M")
     assert queries(studio, STATUS) == [{"repo_id": "org/repo", "gguf_variant": "Q4_K_M"}] * 3
     follow = 'get_job(kind="download", id="org/repo::Q4_K_M")'
-    assert ctx.messages == [f"Waiting for Unsloth Studio's download; follow it with {follow}"] * 2
+    assert ctx.messages == [f"Waiting for Ganjalf Studio's download; follow it with {follow}"] * 2
 
 
 def test_wait_with_no_budget_left_tells_the_agent_to_follow_the_download():
@@ -355,7 +355,7 @@ def test_wait_with_no_budget_left_tells_the_agent_to_follow_the_download():
     with pytest.raises(ToolError) as raised:
         wait(studio, model = GGUF, budget_s = 0)
     assert str(raised.value) == (
-        f"Unsloth Studio is still downloading {GGUF}. "
+        f"Ganjalf Studio is still downloading {GGUF}. "
         f'Follow it with get_job(kind="download", id="{GGUF}::Q4_K_M"), then call load_model again.'
     )
 

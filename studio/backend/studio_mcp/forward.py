@@ -39,7 +39,7 @@ def checked_path(url: httpx.URL) -> str:
     path = url.path
     segments = path.split("/")
     if not path.startswith(ALLOWED_PREFIXES) or any(s in (".", "..") for s in segments):
-        raise RuntimeError(f"Unsloth Studio MCP does not forward to {path!r}")
+        raise RuntimeError(f"Ganjalf Studio MCP does not forward to {path!r}")
     return path
 
 

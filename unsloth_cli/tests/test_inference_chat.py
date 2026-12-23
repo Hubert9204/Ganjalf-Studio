@@ -2664,7 +2664,7 @@ def test_chat_server_mode_compare_toggles_the_resident_adapter(monkeypatch):
         return io.BytesIO(sse.encode())
 
     def no_second_load(*a, **k):
-        raise AssertionError("compare loaded a second model next to the Unsloth server")
+        raise AssertionError("compare loaded a second model next to the Ganjalf server")
 
     monkeypatch.setattr(HttpChatBackend, "_request", fake_request)
     monkeypatch.setattr(chatmod, "resolve_model_config", lambda *a, **k: _FakeConfig())

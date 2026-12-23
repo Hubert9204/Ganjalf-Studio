@@ -461,5 +461,5 @@ def test_a_krea2_gguf_this_host_cannot_build_promises_no_page(tmp_path, monkeypa
         None,
     )
     assert "krea2" in text
-    assert "Use Unsloth's Images page to generate" not in text
+    assert "Use Ganjalf's Images page to generate" not in text
     assert "does not list it either" in text

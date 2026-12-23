@@ -59,7 +59,7 @@ def print_studio_stop_hint() -> None:
             [
                 "",
                 style(
-                    "  To stop Unsloth Studio: press Ctrl+C "
+                    "  To stop Ganjalf Studio: press Ctrl+C "
                     "(Control+C, not Command+C, on macOS).",
                     stop_hint_style,
                 ),
@@ -122,7 +122,7 @@ def print_studio_access_banner(
 
     lines: list[str] = [
         "",
-        style("🦥 Unsloth Studio is running", title),
+        style("🧙 Ganjalf Studio is running", title),
         style("─" * 52, dim),
         style("  On this machine -- open this in your browser:", dim),
         style(f"    {primary_url}", local_url_style),
@@ -205,7 +205,7 @@ def print_studio_access_banner(
         if lan_addresses or not remote_access_starting:
             lines.append(
                 style(
-                    "  Only on trusted networks -- anyone who reaches this machine can use Unsloth.",
+                    "  Only on trusted networks -- anyone who reaches this machine can use Ganjalf.",
                     secondary,
                 )
             )
@@ -215,7 +215,7 @@ def print_studio_access_banner(
             [
                 "",
                 style(
-                    "  To stop Unsloth Studio: press Ctrl+C "
+                    "  To stop Ganjalf Studio: press Ctrl+C "
                     "(Control+C, not Command+C, on macOS).",
                     stop_hint_style,
                 ),

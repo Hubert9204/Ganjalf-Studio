@@ -429,7 +429,7 @@ async def artifact_preview_page(token: str):
     if entry is None or time.monotonic() - entry[0] > _ARTIFACT_PAGE_TTL_SECONDS:
         _artifact_pages.pop(token, None)
         return Response(
-            content = "This preview has expired. Open it again from the chat in Unsloth Studio.",
+            content = "This preview has expired. Open it again from the chat in Ganjalf Studio.",
             status_code = 404,
             media_type = "text/plain; charset=utf-8",
             headers = {"Cache-Control": "no-store"},

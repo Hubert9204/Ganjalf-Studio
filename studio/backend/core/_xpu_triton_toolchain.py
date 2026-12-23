@@ -234,6 +234,6 @@ def _prepare(log: logging.Logger) -> None:
         "Intel XPU Triton on Windows also needs the Level Zero SDK, which the GPU driver does not "
         "include, and it could not be downloaded: unzip level-zero-win-sdk-%s.zip from "
         "https://github.com/oneapi-src/level-zero/releases and set LEVEL_ZERO_V1_SDK_PATH to that "
-        "folder, then restart Unsloth.",
+        "folder, then restart Ganjalf.",
         _L0_VERSION,
     )

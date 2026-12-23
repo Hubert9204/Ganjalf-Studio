@@ -319,10 +319,10 @@ def test_an_unknown_family_follows_its_spec_tasks_or_is_refused(hub):
 
 def test_unsupported_task_tokens_are_refused_by_a_readable_name(hub):
     for family, tasks, message in (
-        ("smart_turn", ["turn"], "Turn detection models are not supported in Unsloth Studio yet."),
-        ("new_svc", ["svc"], "Unsloth Studio doesn't support voice conversion models yet."),
-        ("new_s2s", ["s2s"], "Speech-to-speech models are not supported in Unsloth Studio yet."),
-        ("new_odd", ["odd_task"], "Unsloth Studio does not support the 'odd_task' task yet."),
+        ("smart_turn", ["turn"], "Turn detection models are not supported in Ganjalf Studio yet."),
+        ("new_svc", ["svc"], "Ganjalf Studio doesn't support voice conversion models yet."),
+        ("new_s2s", ["s2s"], "Speech-to-speech models are not supported in Ganjalf Studio yet."),
+        ("new_odd", ["odd_task"], "Ganjalf Studio does not support the 'odd_task' task yet."),
     ):
         repo = f"someone/{family}-GGUF"
         _put(_snapshot(hub, repo), "m-q8_0.gguf", _gguf_bytes(family = family, spec = {"tasks": tasks}))

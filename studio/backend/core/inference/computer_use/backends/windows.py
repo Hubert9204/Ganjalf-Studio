@@ -197,7 +197,7 @@ class WindowsBackend(Backend):
         if self._kernel32.ProcessIdToSessionId(os.getpid(), ctypes.byref(session)) and (
             session.value == 0
         ):
-            return "Unsloth is running as a Windows service, which has no desktop to control."
+            return "Ganjalf is running as a Windows service, which has no desktop to control."
         return None
 
     def displays(self) -> list[Display]:
@@ -256,7 +256,7 @@ class WindowsBackend(Backend):
         if sent != len(inputs):
             raise BackendError(
                 "Windows blocked the input. The window in front may be running as administrator, "
-                "which Unsloth can't control."
+                "which Ganjalf can't control."
             )
 
     def _mouse_input(

@@ -2094,7 +2094,7 @@ def test_download_plan_surfaces_a_gated_base_as_a_400(client, monkeypatch):
         "'black-forest-labs/FLUX.1-dev' is gated on Hugging Face and this model cannot be "
         "downloaded without it. Accept its licence at "
         "https://huggingface.co/black-forest-labs/FLUX.1-dev, then add a Hugging Face token "
-        "that has access in Unsloth settings and try again."
+        "that has access in Ganjalf settings and try again."
     )
 
     def _plan(model_path, **kwargs):

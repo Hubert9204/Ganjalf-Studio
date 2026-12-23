@@ -416,7 +416,7 @@ def test_missing_jeepney_is_a_reason(tmp_path, monkeypatch):
         raise ImportError("jeepney")
 
     monkeypatch.setattr(_portal, "_jeepney", missing)
-    assert "Update Unsloth" in _backend(tmp_path).unavailable_reason()
+    assert "Update Ganjalf" in _backend(tmp_path).unavailable_reason()
 
 
 @pytest.mark.parametrize(

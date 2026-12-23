@@ -254,7 +254,7 @@ for (const mode of ["single", "multi"] as const) {
     );
     assert.equal(savedUsernames.length, 1);
     if (mode === "single") {
-      assert.equal(savedUsernames[0].props.value, "unsloth");
+      assert.equal(savedUsernames[0].props.value, "ganjalf");
       assert.equal(savedUsernames[0].props.readOnly, true);
     }
     const password = elements(tree).find(

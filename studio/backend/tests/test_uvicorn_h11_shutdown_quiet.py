@@ -24,7 +24,7 @@ REQUEST = b"GET /api/inference/status HTTP/1.1\r\nHost: 127.0.0.1\r\n\r\n"
 
 @pytest.fixture
 def patched_protocol_class(monkeypatch):
-    """The protocol Unsloth installs when uvicorn would otherwise use plain h11."""
+    """The protocol Ganjalf installs when uvicorn would otherwise use plain h11."""
     import uvicorn.protocols.http.auto as auto
 
     monkeypatch.setattr(auto, "AutoHTTPProtocol", H11Protocol)

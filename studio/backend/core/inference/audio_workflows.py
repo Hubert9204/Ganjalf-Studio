@@ -71,6 +71,6 @@ def pages_sentence(workflows) -> str:
     runs = set(workflows or ())
     names = [f"{AUDIO_WORKFLOW_LABELS[wf]} ({wf})" for wf in AUDIO_WORKFLOW_IDS if wf in runs]
     if not names:
-        return "Unsloth Studio has no Audio page for it yet."
+        return "Ganjalf Studio has no Audio page for it yet."
     pages = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
     return f"It runs on {pages}."

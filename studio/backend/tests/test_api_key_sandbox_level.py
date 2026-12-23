@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
-"""Sandbox Low (python/terminal without the OS sandbox) is the Unsloth UI's to pick, like full access."""
+"""Sandbox Low (python/terminal without the OS sandbox) is the Ganjalf UI's to pick, like full access."""
 
 import pytest
 from fastapi import FastAPI, HTTPException

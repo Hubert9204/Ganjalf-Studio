@@ -73,7 +73,7 @@ def test_active_install_is_local_link(tmp_path: Path) -> None:
 
 
 def test_a_link_into_the_studio_app_tree_is_not_a_local_link(tmp_path: Path, monkeypatch) -> None:
-    """Image links into UNSLOTH_STUDIO_APP are Unsloth's own install, so the in-app update must stay on."""
+    """Image links into UNSLOTH_STUDIO_APP are Ganjalf's own install, so the in-app update must stay on."""
     app = tmp_path / "app"
     home = tmp_path / "home"
     home.mkdir()

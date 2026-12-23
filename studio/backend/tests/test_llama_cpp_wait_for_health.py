@@ -599,7 +599,7 @@ class TestRetryLogFilenameUnique:
 
 
 class TestFitOffRetryEligible:
-    """The --fit off retry needs Unsloth's VRAM math to have placed the model and no explicit fit mode."""
+    """The --fit off retry needs Ganjalf's VRAM math to have placed the model and no explicit fit mode."""
 
     def test_eligible_for_plain_ngl_launch(self):
         cmd = ["llama-server", "-m", "x.gguf", "-ngl", "-1", "--jinja"]

@@ -22,7 +22,7 @@ from utils.mcp_access import (
 
 from .mcp_harness import isolated_auth, owner_auth  # noqa: F401  (fixtures)
 
-UI_ONLY = "Agent access (MCP) can only be changed from the Unsloth UI."
+UI_ONLY = "Agent access (MCP) can only be changed from the Ganjalf UI."
 URL = "/api/settings/mcp-access"
 pytestmark = pytest.mark.usefixtures("owner_auth")
 
@@ -212,7 +212,7 @@ def test_a_bad_body_is_a_422_and_writes_nothing(client, body):
     assert response.status_code == 422, response.text
     assert _stored() == {}
     if "nope" in str(body) and "disabled_tools" in body:
-        assert response.json()["detail"] == "Unknown Unsloth Studio MCP tool: nope"
+        assert response.json()["detail"] == "Unknown Ganjalf Studio MCP tool: nope"
 
 
 @pytest.mark.parametrize("body", [{"disabled_tools": ["chat"]}, {"tool_states": {"chat": False}}])

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
-"""Approving a call that names host paths runs it without the OS sandbox: the Unsloth UI's choice, not an API key's."""
+"""Approving a call that names host paths runs it without the OS sandbox: the Ganjalf UI's choice, not an API key's."""
 
 import asyncio
 import json

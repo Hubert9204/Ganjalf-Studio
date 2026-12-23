@@ -183,7 +183,7 @@ def test_an_absent_or_malformed_selection_is_not_a_crash():
 
 @pytest.mark.parametrize("provider_type", ["openai", "gemini"])
 def test_images_plus_a_studio_tool_still_reaches_the_provider(monkeypatch, provider_type):
-    """The regression in one line: Images plus Code took the Unsloth loop, and the
+    """The regression in one line: Images plus Code took the Ganjalf loop, and the
     loop used to withhold every hosted name, so image_generation vanished while
     its toggle stayed on."""
     transport = _loop_transport(

@@ -40,13 +40,13 @@ def list_npu_models():
         # The -FLM catalog comes from the NPU runtime, which only a running Studio starts.
         _fail(
             problem
-            or "Unsloth Studio isn't running. Start it with `unsloth studio` and run this again."
+            or "Ganjalf Studio isn't running. Start it with `unsloth studio` and run this again."
         )
     if not is_loopback_url(base) or not verify_studio_identity(base):
-        _fail(f"Can't read the NPU models from {base}: it isn't this machine's Unsloth Studio.")
+        _fail(f"Can't read the NPU models from {base}: it isn't this machine's Ganjalf Studio.")
     token = _studio_token()
     if not token:
-        _fail("Couldn't sign in to Unsloth Studio (is Unsloth set up here?).")
+        _fail("Couldn't sign in to Ganjalf Studio (is Ganjalf set up here?).")
     backend = HttpChatBackend(base, token)
     try:
         status, models = fetch_npu_models(

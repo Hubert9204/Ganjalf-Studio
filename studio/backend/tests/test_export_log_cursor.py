@@ -75,7 +75,7 @@ def test_sse_default_cursor_catches_all_current_run_lines(orchestrator) -> None:
     run_start = orchestrator.get_run_start_seq()
 
     # worker emits early lines BEFORE the SSE connects
-    _append(orchestrator, "Importing Unsloth...")
+    _append(orchestrator, "Importing Ganjalf...")
     _append(orchestrator, "Loading checkpoint: /foo/bar")
     _append(orchestrator, "Starting export...")
 
@@ -83,7 +83,7 @@ def test_sse_default_cursor_catches_all_current_run_lines(orchestrator) -> None:
 
     lines = [e["line"] for e in entries]
     assert lines == [
-        "Importing Unsloth...",
+        "Importing Ganjalf...",
         "Loading checkpoint: /foo/bar",
         "Starting export...",
     ]

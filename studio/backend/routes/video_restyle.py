@@ -116,7 +116,7 @@ async def _require_restyle_installer(current_subject: str = Depends(get_current_
     if not policy.full_access_permitted() or policy.api_full_access_refused():
         raise HTTPException(
             status_code = 403,
-            detail = "Set up Restyle from the Unsloth UI as the installation owner.",
+            detail = "Set up Restyle from the Ganjalf UI as the installation owner.",
         )
 
 

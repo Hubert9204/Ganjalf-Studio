@@ -77,7 +77,7 @@ def test_a_builder_failure_answers_503_without_its_text(client, monkeypatch):
     _builder(monkeypatch, build)
     response = client.get("/api/inference/audio/catalog")
     assert response.status_code == 503
-    assert "Unsloth Studio could not list audio models right now." in response.text
+    assert "Ganjalf Studio could not list audio models right now." in response.text
     assert "exploded" not in response.text and "/home/me" not in response.text
 
 

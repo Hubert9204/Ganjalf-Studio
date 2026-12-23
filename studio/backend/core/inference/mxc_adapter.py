@@ -149,7 +149,7 @@ def completion_result(proc) -> dict:
     reason = getattr(proc, "_unsloth_completion_reason", None)
     if reason not in {"finished", "timed_out", "cancelled"}:
         raise MxcAdapterError(
-            "wxc-exec.exe exited without a trusted Unsloth completion state",
+            "wxc-exec.exe exited without a trusted Ganjalf completion state",
             stage = "completion",
             may_have_started = True,
         )

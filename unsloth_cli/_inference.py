@@ -480,7 +480,7 @@ def image_part(path) -> dict:
             image_format = picture.format
             picture.verify()
     except Exception:
-        raise ValueError(f"{file} is not an image file Unsloth can read") from None
+        raise ValueError(f"{file} is not an image file Ganjalf can read") from None
     mime = _IMAGE_MIME_TYPES.get(image_format) or Image.MIME.get(image_format, "image/png")
     encoded = base64.b64encode(data).decode("ascii")
     return {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{encoded}"}}
@@ -691,7 +691,7 @@ class ChatBackend:
     ):
         if self._kind != "unsloth" or not hasattr(self._backend, "share_distributed_object"):
             raise RuntimeError(
-                "Distributed MLX chat requires the Unsloth MLX backend; "
+                "Distributed MLX chat requires the Ganjalf MLX backend; "
                 f"backend '{self._kind}' cannot broadcast chat turns."
             )
         return self._backend.share_distributed_object(obj, timeout = timeout)
@@ -1151,7 +1151,7 @@ class HttpChatBackend:
         llama_extra_args: Optional[List[str]] = None,
         trust_remote_code: bool = False,
     ) -> None:
-        typer.echo(f"Loading {model} on the Unsloth server", err = True)
+        typer.echo(f"Loading {model} on the Ganjalf server", err = True)
         status = self._inference_status()
         payload = {"model_path": model, "hf_token": hf_token}
         if max_seq_length is not None:
@@ -1358,7 +1358,7 @@ def connect_studio_server(
         if not explicit:
             return None
         typer.echo(
-            f"Can't attach to the Unsloth server at {base_url}: {reason} Run Unsloth "
+            f"Can't attach to the Ganjalf server at {base_url}: {reason} Run Ganjalf "
             "on this machine, or unset UNSLOTH_STUDIO_URL to load the model locally.",
             err = True,
         )
@@ -1367,7 +1367,7 @@ def connect_studio_server(
     # Only hand the self-issued JWT to loopback: a remote URL is unverified.
     if not is_loopback_url(base_url):
         return _refuse(
-            "it isn't a local Unsloth, so a self-issued token can't "
+            "it isn't a local Ganjalf, so a self-issued token can't "
             "authenticate to it and must not be sent to it."
         )
     # Confirm the loopback responder is really our Unsloth (not a port squatter).
@@ -1378,7 +1378,7 @@ def connect_studio_server(
         )
     token = _studio_token()
     if not token:
-        return _refuse("couldn't self-issue an Unsloth token (is Unsloth set up here?).")
+        return _refuse("couldn't self-issue a Ganjalf token (is Ganjalf set up here?).")
     backend = HttpChatBackend(base_url, token)
     from unsloth_cli._npu import npu_model_path, prepare_npu_model
 

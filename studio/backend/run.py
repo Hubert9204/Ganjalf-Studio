@@ -28,6 +28,22 @@ def _normalize_standard_streams():
 _normalize_standard_streams()
 
 
+def _adopt_ganjalf_environment(environ = os.environ) -> list[str]:
+    """``GANJALF_STUDIO_X`` works as ``UNSLOTH_STUDIO_X``. The old name wins when both are set, so no
+    existing script, container or service changes what it does. Returns the names taken over."""
+    taken = []
+    own = {"GANJALF_STUDIO_REVISION"}  # Ganjalf's own, with no older twin
+    for name in [n for n in environ if n.startswith("GANJALF_STUDIO_") and n not in own]:
+        old = "UNSLOTH_STUDIO_" + name[len("GANJALF_STUDIO_") :]
+        if old not in environ:
+            environ[old] = environ[name]
+            taken.append(old)
+    return taken
+
+
+_adopt_ganjalf_environment()
+
+
 def _is_tegra():
     """utils.tegra.is_tegra, inlined: this runs before the backend is on sys.path."""
     try:
@@ -212,7 +228,7 @@ def _install_uvicorn_startup_log_rewrite(bind_host: str) -> None:
     new_suffix = "(To stop: press Ctrl+C -- on macOS, Control+C not Command+C)"
     old_suffix_re = re.compile(r"\(Press CTRL\+C to quit\)")
     old_prefix = "Uvicorn running on "
-    new_prefix = "Unsloth Studio running on "
+    new_prefix = "Ganjalf Studio running on "
 
     def _rewrite(text: str) -> str:
         if text.startswith(old_prefix):
@@ -326,8 +342,8 @@ def _print_localhost_ipv6_mismatch_warning(local_url: str, port: int) -> None:
     reset = "\033[0m" if use_color else ""
 
     print(
-        f"{warn_c}  Warning: localhost resolves to IPv6 (::1), but Unsloth "
-        f"Unsloth is listening on 127.0.0.1 only. Open {local_url} instead of "
+        f"{warn_c}  Warning: localhost resolves to IPv6 (::1), but Ganjalf "
+        f"Ganjalf is listening on 127.0.0.1 only. Open {local_url} instead of "
         f"{_url_scheme}://localhost:{port}.{reset}",
         flush = True,
     )
@@ -475,7 +491,7 @@ def _verify_global_reachability(
             local_url = _working_local_url(port)
             if local_url:
                 print(
-                    f"{local_url_c}  You can access Unsloth Studio locally "
+                    f"{local_url_c}  You can access Ganjalf Studio locally "
                     f"in the meantime: {local_url}{reset}",
                     flush = True,
                 )
@@ -611,7 +627,7 @@ def _tool_policy_notice(host: str, secure: bool, enable_tools: "Optional[bool]")
         return "Server-side tools are DISABLED (--disable-tools)."
     if enable_tools is None:
         return (
-            "Server-side tools follow each request's enable_tools; the Unsloth UI's "
+            "Server-side tools follow each request's enable_tools; the Ganjalf UI's "
             "tool toggles decide. Pass --enable-tools to force them on for every "
             "request."
         )
@@ -640,7 +656,7 @@ def _emit_tool_policy_notice(host: str, secure: bool, enable_tools: "Optional[bo
 def _emit_secure_startup_output(port: int, enable_tools: "Optional[bool]" = None) -> None:
     """Secure-mode banner: only the Cloudflare link (loopback has no public raw URL)."""
     print("")
-    print("🦥 Unsloth Studio is running (secure)")
+    print("🧙 Ganjalf Studio is running (secure)")
     print("─" * 52)
     _print_cloudflare_line(secure = True)
     print(f"  On this machine only: http://127.0.0.1:{port}/")
@@ -717,15 +733,15 @@ def _print_cloudflare_line(
                     "  Cloudflare tunnel: ON. This Cloudflare URL is PUBLIC, and the "
                     "raw port is also publicly reachable. --no-cloudflare disables "
                     f"only the Cloudflare URL; bind {loopback_host} or close firewall "
-                    "access to keep Unsloth private.",
+                    "access to keep Ganjalf private.",
                     warn,
                 )
             else:
                 _emit(
                     "  Cloudflare tunnel: ON. This is a PUBLIC internet URL: anyone "
-                    "who has it can reach this Unsloth. Relaunch with --no-cloudflare "
+                    "who has it can reach this Ganjalf. Relaunch with --no-cloudflare "
                     f"to disable the Cloudflare URL; bind {loopback_host} or close "
-                    "firewall access to keep Unsloth private.",
+                    "firewall access to keep Ganjalf private.",
                     warn,
                 )
         return
@@ -735,7 +751,7 @@ def _print_cloudflare_line(
             _emit(
                 "  The raw port is also reachable from the public internet (see the "
                 "reachability check above): --no-cloudflare skips only the Cloudflare URL; "
-                f"bind {loopback_host} or close firewall access to keep Unsloth private.",
+                f"bind {loopback_host} or close firewall access to keep Ganjalf private.",
                 warn,
             )
         return
@@ -744,12 +760,12 @@ def _print_cloudflare_line(
             _emit(
                 "  Cloudflare tunnel: requested but failed to start. The raw port is "
                 "still reachable from the public internet (see the reachability check "
-                "above): anyone who can reach it can access this Unsloth.",
+                "above): anyone who can reach it can access this Ganjalf.",
                 warn,
             )
         elif _public_reachable is False:
             _emit(
-                "  Cloudflare tunnel: requested but failed to start. Unsloth is reachable "
+                "  Cloudflare tunnel: requested but failed to start. Ganjalf is reachable "
                 "on your local network only (no public link).",
                 warn,
             )
@@ -757,7 +773,7 @@ def _print_cloudflare_line(
             _emit(
                 "  Cloudflare tunnel: requested but failed to start. There is no "
                 "Cloudflare public link. Raw port reachability was not verified; "
-                f"bind {loopback_host} or close firewall access to keep Unsloth private.",
+                f"bind {loopback_host} or close firewall access to keep Ganjalf private.",
                 warn,
             )
     elif _cloudflare_flag:
@@ -765,19 +781,19 @@ def _print_cloudflare_line(
             _emit(
                 "  Cloudflare tunnel: OFF for this mode. The raw port is still "
                 "reachable from the public internet (see the reachability check above): "
-                "anyone who can reach it can access this Unsloth.",
+                "anyone who can reach it can access this Ganjalf.",
                 warn,
             )
         elif _public_reachable is False:
             _emit(
-                "  Cloudflare tunnel: OFF for this mode. Unsloth is reachable on your "
+                "  Cloudflare tunnel: OFF for this mode. Ganjalf is reachable on your "
                 "local network only (no public link)."
             )
         else:
             _emit(
                 "  Cloudflare tunnel: OFF for this mode. There is no Cloudflare public "
                 "link. Raw port reachability was not verified; "
-                f"bind {loopback_host} or close firewall access to keep Unsloth private.",
+                f"bind {loopback_host} or close firewall access to keep Ganjalf private.",
                 warn,
             )
     elif _cloudflare_flag is False or _cloudflare_flag is None:
@@ -788,12 +804,12 @@ def _print_cloudflare_line(
                 f"  Cloudflare tunnel: OFF ({_reason}). The raw port is still "
                 "reachable from the public internet (see the reachability check above): "
                 "pass --cloudflare to also expose a public Cloudflare HTTPS link, or "
-                f"bind {loopback_host} to keep Unsloth private.",
+                f"bind {loopback_host} to keep Ganjalf private.",
                 warn,
             )
         elif _public_reachable is False:
             _emit(
-                f"  Cloudflare tunnel: OFF ({_reason}). Unsloth is reachable on your "
+                f"  Cloudflare tunnel: OFF ({_reason}). Ganjalf is reachable on your "
                 "local network only. Pass --cloudflare to expose a public "
                 "Cloudflare HTTPS link."
             )
@@ -802,7 +818,7 @@ def _print_cloudflare_line(
                 f"  Cloudflare tunnel: OFF ({_reason}). There is no Cloudflare "
                 "public link. Raw port reachability was not verified; pass --cloudflare "
                 "to expose a public Cloudflare HTTPS link, or "
-                f"bind {loopback_host} or close firewall access to keep Unsloth private.",
+                f"bind {loopback_host} or close firewall access to keep Ganjalf private.",
                 warn,
             )
 
@@ -1306,7 +1322,7 @@ def _resolve_port(
 
 def _abort_already_running(pid: int, port: int) -> "NoReturn":
     print(
-        f"Error: Unsloth Studio is already running on port {port} (PID {pid}). Run "
+        f"Error: Ganjalf Studio is already running on port {port} (PID {pid}). Run "
         "`unsloth studio stop` first, or start this one on a different --port.",
         file = sys.stderr,
         flush = True,
@@ -2123,7 +2139,7 @@ def _terminal_password_gate(
         )
         if not deadline_arms:
             print(
-                "Refusing to publish Unsloth on a public Cloudflare URL: the "
+                "Refusing to publish Ganjalf on a public Cloudflare URL: the "
                 "default admin password was never changed, no terminal is "
                 "attached to change it here, and the bootstrap shutdown "
                 "deadline does not apply to this launch (api-only, or "
@@ -2139,11 +2155,11 @@ def _terminal_password_gate(
 
         print(
             "  WARNING: the default admin password is still active while "
-            "Unsloth is about to be published on a public Cloudflare URL, and "
+            "Ganjalf is about to be published on a public Cloudflare URL, and "
             "no terminal is attached to change it here. The public page will "
             "NOT auto-fill the bootstrap credential. Set a new password by "
             "running `unsloth studio` locally with a terminal attached, or "
-            f"`{_reset_password_command()}`. Unsloth shuts down after the "
+            f"`{_reset_password_command()}`. Ganjalf shuts down after the "
             "bootstrap deadline (UNSLOTH_STUDIO_BOOTSTRAP_TIMEOUT, default 1h) "
             "unless the password is changed.",
             file = sys.stderr,
@@ -2189,7 +2205,7 @@ def _terminal_password_gate(
     )
     if deadline_arms:
         tail = (
-            "Unsloth shuts down after the bootstrap deadline "
+            "Ganjalf shuts down after the bootstrap deadline "
             "(UNSLOTH_STUDIO_BOOTSTRAP_TIMEOUT, default 1h) unless the password "
             "is changed."
         )
@@ -2227,7 +2243,7 @@ def _apply_supplied_password(password_value: "Optional[str]") -> None:
     _auth_storage.ensure_default_admin()
     if not _auth_storage.requires_password_change(_admin):
         print(
-            "Error: an Unsloth admin password is already set; --password only sets "
+            "Error: a Ganjalf admin password is already set; --password only sets "
             "the initial password. Change it in the UI, or run `unsloth studio "
             "reset-password` for a new one.",
             file = sys.stderr,
@@ -2429,7 +2445,7 @@ def run_server(
     try:
         reaped = reap_recorded_children()
         if reaped:
-            logger.warning("Reaped %d orphan(s) from a previous Unsloth: %s", len(reaped), reaped)
+            logger.warning("Reaped %d orphan(s) from a previous Ganjalf: %s", len(reaped), reaped)
     except Exception as e:
         logger.warning("Could not sweep orphans from a previous run: %s", e)
 
@@ -2467,7 +2483,7 @@ def run_server(
     # Import is silent for minutes; flush the heads-up because piped stdout is block-buffered.
     if not silent:
         print(
-            "Loading Unsloth Studio, please wait... (this can take a few minutes)",
+            "Loading Ganjalf Studio, please wait... (this can take a few minutes)",
             flush = True,
         )
 
@@ -2522,7 +2538,7 @@ def run_server(
     ensure_studio_directories()
 
     logger.info(
-        "Ensured Unsloth directories in %.1fms",
+        "Ensured Ganjalf directories in %.1fms",
         (time.perf_counter() - boot_started) * 1000,
     )
 
@@ -2541,7 +2557,7 @@ def run_server(
                 print(f"Port {original_port} is already in use by {name} (PID {pid}).")
             else:
                 print(f"Port {original_port} is already in use.")
-            print(f"Unsloth Studio will use port {port} instead.")
+            print(f"Ganjalf Studio will use port {port} instead.")
             print(f"Open {_url_scheme}://localhost:{port} in your browser.")
             print("=" * 50)
             print("")
@@ -2585,7 +2601,7 @@ def run_server(
                 installer_bin = home / "unsloth_studio" / "bin" / "unsloth"
             tried_lines = "\n".join(f"  - {p}" for p in attempted) or "  (none)"
             raise SystemExit(
-                "[ERROR] Unsloth frontend build not found.\n"
+                "[ERROR] Ganjalf frontend build not found.\n"
                 f"Tried:\n{tried_lines}\n"
                 "\n"
                 "Likely cause: another 'unsloth' on PATH is shadowing the "
@@ -2768,12 +2784,12 @@ def run_server(
     if not _pw_proceed:
         # A raw bind passed neither flag, so naming them is a no-op for it.
         print(
-            "Not starting Unsloth; set a new admin password first, or pass one "
+            "Not starting Ganjalf; set a new admin password first, or pass one "
             "non-interactively with --password / UNSLOTH_STUDIO_PASSWORD. "
             + (
                 "Launch without --secure/--cloudflare to stay off the public internet."
                 if _launch_tunnel_managed
-                else "Launch with -H 127.0.0.1 to keep Unsloth off the network."
+                else "Launch with -H 127.0.0.1 to keep Ganjalf off the network."
             ),
             file = sys.stderr,
             flush = True,
@@ -2950,7 +2966,7 @@ def run_server(
                 logger = logger,
             )
             logger.info(
-                "Unsloth will shut down in %ds unless the default admin password is changed.",
+                "Ganjalf will shut down in %ds unless the default admin password is changed.",
                 _bootstrap_timeout,
             )
     except Exception as e:  # best-effort: never block startup on the timeout
@@ -3021,12 +3037,12 @@ def _build_arg_parser():
         "--cloudflare",
         action = argparse.BooleanOptionalAction,
         default = None,
-        help = "Expose Unsloth on a PUBLIC internet URL via a free Cloudflare HTTPS "
+        help = "Expose Ganjalf on a PUBLIC internet URL via a free Cloudflare HTTPS "
         "tunnel, for non-api-only wildcard binds (0.0.0.0 or ::). Off by default; "
         "pass --cloudflare to enable it (--secure implies it). The Remote access "
         "'Start automatically' setting also starts one on every launch, on any host. "
         "--no-cloudflare forces both off. It does not change a raw wildcard bind. If the admin "
-        "password was never changed, Unsloth asks for a new one in the terminal "
+        "password was never changed, Ganjalf asks for a new one in the terminal "
         "before publishing the URL.",
     )
     parser.add_argument(
@@ -3036,7 +3052,7 @@ def _build_arg_parser():
         help = "Expose ONLY a Cloudflare HTTPS link: bind localhost and fail closed "
         "if the tunnel can't start. Without it, --no-secure also serves the raw "
         "0.0.0.0 port, which is reachable from anywhere on the network. If the "
-        "admin password was never changed, Unsloth asks for a new one in the "
+        "admin password was never changed, Ganjalf asks for a new one in the "
         "terminal before publishing the URL.",
     )
     # Back-compat: accept --not-secure as a hidden alias for --no-secure.
@@ -3082,7 +3098,7 @@ def _build_arg_parser():
         default = _PARALLEL_DEFAULT_PLAIN,
         help = (
             f"llama-server parallel decode slots ({_PARALLEL_MIN}..{_PARALLEL_MAX}). "
-            f"Default {_PARALLEL_DEFAULT_PLAIN}. The Unsloth run settings "
+            f"Default {_PARALLEL_DEFAULT_PLAIN}. The Ganjalf run settings "
             "(Parallel Slots) override it per load."
         ),
     )
@@ -3148,7 +3164,7 @@ if __name__ == "__main__":
     except Exception:
         sys.stderr.write("\n")
         sys.stderr.write("=" * 60 + "\n")
-        sys.stderr.write("ERROR: Unsloth Studio failed to start.\n")
+        sys.stderr.write("ERROR: Ganjalf Studio failed to start.\n")
         sys.stderr.write("=" * 60 + "\n")
         traceback.print_exc(file = sys.stderr)
         sys.stderr.write("\n")

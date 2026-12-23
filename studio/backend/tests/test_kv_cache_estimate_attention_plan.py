@@ -177,7 +177,7 @@ class TestTheOtherTwoLayoutKnobs:
         assert unified["kv_bytes"] != split["kv_bytes"]
 
     def test_a_single_slot_resolves_to_the_launch_default(self, monkeypatch, ragged):
-        """Unsloth asks for a unified cache only to serve more than one slot."""
+        """Ganjalf asks for a unified cache only to serve more than one slot."""
         default = _call_route(monkeypatch, path = ragged, n_parallel = 1)
         assert (
             default["kv_bytes"]

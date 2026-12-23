@@ -510,13 +510,13 @@ def doctor(
     mcp: bool = typer.Option(
         False,
         "--mcp",
-        help = "Check the Unsloth Studio MCP server, the API key and agent timeouts. "
+        help = "Check the Ganjalf Studio MCP server, the API key and agent timeouts. "
         "Skips the GPU checks unless --gpus is also given.",
     ),
     env_var: str = typer.Option(
         "UNSLOTH_API_KEY",
         "--env-var",
-        help = "With --mcp: the environment variable that holds the Unsloth Studio API key.",
+        help = "With --mcp: the environment variable that holds the Ganjalf Studio API key.",
     ),
     timeout: float = typer.Option(
         60.0,

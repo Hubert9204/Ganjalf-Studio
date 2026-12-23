@@ -39,7 +39,7 @@ ACTIVE = ("running", "cancelling")
 # Worst first: one failed part fails the whole download.
 PRECEDENCE = ("failed", "cancelling", "running", "cancelled", "idle", "completed")
 STATES = {"complete": "completed", "error": "failed"}
-WAITING = "Waiting for Unsloth Studio's download"
+WAITING = "Waiting for Ganjalf Studio's download"
 # How long a load job waits on a download before it fails and names the download to follow.
 MAX_LOAD_WAIT_S = 3600.0
 READ_TIMEOUT_S = 30.0
@@ -145,7 +145,7 @@ async def _default_variant(
         return None
     if chosen is None:
         raise ToolError(
-            f"Unsloth Studio found no GGUF variant of {model} to download. "
+            f"Ganjalf Studio found no GGUF variant of {model} to download. "
             f"Pass variant (one of: {', '.join(quants) or 'none listed'})."
         )
     return chosen
@@ -183,7 +183,7 @@ async def _plan_parts(
     if plan.get("plan_failed"):
         raise ToolError(
             render(
-                f"Unsloth Studio could not list the files {model} needs, so it can't download them ahead of time. "
+                f"Ganjalf Studio could not list the files {model} needs, so it can't download them ahead of time. "
                 "<<load_model: Call load_model, which downloads while it loads. | Loading it downloads it.>>",
                 caller_tools(),
             )
@@ -256,7 +256,7 @@ async def start(
             )
             if answer.get("accepted") is False and answer.get("attached") is not True:
                 raise ToolError(
-                    f"Unsloth Studio did not start downloading {body['repo_id']}: "
+                    f"Ganjalf Studio did not start downloading {body['repo_id']}: "
                     f"another download of it is {opt_text(answer.get('state')) or 'in progress'}."
                 )
             generation = answer.get("generation")
@@ -308,7 +308,7 @@ async def status(caller: Caller, download_id: str) -> JobStatus:
         if generation is not None and isinstance(current, int) and current not in (0, generation):
             # A newer run of the same repo replaced the one this id names: report that, not its state.
             stale = stale or (
-                f"Unsloth Studio started a newer download of {part[0]} after this one; "
+                f"Ganjalf Studio started a newer download of {part[0]} after this one; "
                 f'follow it with get_job(kind="download", id="{format_id([part], [current])}").'
             )
             answer = None
@@ -428,7 +428,7 @@ async def wait_for_managed(
         if left is not None and left <= 0:
             raise ToolError(
                 render(
-                    f"Unsloth Studio is still downloading {model}. "
+                    f"Ganjalf Studio is still downloading {model}. "
                     f'Follow it with get_job(kind="download", id="{format_id(keys)}")'
                     "<<load_model: , then call load_model again>>.",
                     caller_tools(),

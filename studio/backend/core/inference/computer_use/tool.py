@@ -34,7 +34,7 @@ _SECURITY_PROMPT = (
     "user to deal with it."
 )
 _BLOCKED_APP = (
-    "{app} is blocked in Unsloth's settings, so nothing is done in it. Do not try again; tell "
+    "{app} is blocked in Ganjalf's settings, so nothing is done in it. Do not try again; tell "
     "the user."
 )
 
@@ -264,7 +264,7 @@ class _Run:
                 )
         if policy.is_own_window(front) and action["op"] in ("type", "key"):
             raise _Halt(
-                "Unsloth's own window is in front, so the keys would go into this chat. Click "
+                "Ganjalf's own window is in front, so the keys would go into this chat. Click "
                 "the window you mean first, or use open_app."
             )
         return front
@@ -351,8 +351,8 @@ class _Run:
         gx, gy = frame.to_desktop(ix, iy)
         if guard and self._on_own_window(gx, gy, front):
             raise _Halt(
-                "that point is on Unsloth's own window, which this tool does not control. Use "
-                "open_app, or click a window that is not Unsloth."
+                "that point is on Ganjalf's own window, which this tool does not control. Use "
+                "open_app, or click a window that is not Ganjalf."
             )
         return gx, gy
 
@@ -427,7 +427,7 @@ class _Run:
                 self._moved(x, y)
             elif self._on_own_window(*backend.cursor(), front):
                 raise _Halt(
-                    "the pointer is over Unsloth's own window. Give x and y of the window to "
+                    "the pointer is over Ganjalf's own window. Give x and y of the window to "
                     "scroll."
                 )
             else:
@@ -592,7 +592,7 @@ def execute_computer_tool(
     from state import computer_use as state
 
     if not policy.settings()["enabled"]:
-        return "Error: computer use is turned off in Unsloth's settings, so nothing was done."
+        return "Error: computer use is turned off in Ganjalf's settings, so nothing was done."
     backend = get_backend()
     problem = policy.unavailable_reason(backend)
     if problem:

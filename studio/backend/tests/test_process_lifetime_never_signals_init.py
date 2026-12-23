@@ -46,7 +46,7 @@ def test_unsignalable_values_are_rejected(pid):
 
 def test_the_public_name_is_the_internal_one():
     """Other modules import the public spelling. If the two ever come apart, the
-    floor stops meaning one thing across Unsloth, which is how a site gets missed."""
+    floor stops meaning one thing across Ganjalf, which is how a site gets missed."""
     assert pl._signalable is pl.is_signalable_pid
 
 
@@ -301,7 +301,7 @@ def test_llama_pidfile_reaper_refuses_init(tmp_path, monkeypatch, recorded_signa
     Every check behind the floor is stubbed to say yes, deliberately. Leave them
     real and this test passes with the floor removed, because `_pid_is_llama_server(1)`
     is False on a normal box and it is the cmdline check, not the floor, doing the
-    work. #7894 established Unsloth can run as a container entrypoint, and a
+    work. #7894 established Ganjalf can run as a container entrypoint, and a
     container whose entrypoint is llama-server has a process at pid 1 that answers
     yes to all of them.
     """
@@ -324,7 +324,7 @@ def test_llama_pidfile_reaper_refuses_init(tmp_path, monkeypatch, recorded_signa
 
 @pytest.mark.skipif(sys.platform != "linux", reason = "the procfs scan only runs on Linux")
 def test_llama_orphan_sweep_skips_init(tmp_path, monkeypatch):
-    """Pid 1 must never be signalled: Unsloth can run as a container entrypoint (issue 7894)."""
+    """Pid 1 must never be signalled: Ganjalf can run as a container entrypoint (issue 7894)."""
     from core.inference import llama_cpp as llama_cpp_module
     from core.inference.llama_cpp import LlamaCppBackend
 

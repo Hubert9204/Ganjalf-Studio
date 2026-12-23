@@ -107,7 +107,7 @@ def layout_problem(config: dict, layers: list) -> Optional[str]:
         }
     )
     if unsupported:
-        return f"it has layers Unsloth Studio cannot preserve: {', '.join(unsupported)}"
+        return f"it has layers Ganjalf Studio cannot preserve: {', '.join(unsupported)}"
     json_layers = _json_layers(layers)
     if "config.json" not in json_layers:
         return "it has no config.json"
@@ -451,7 +451,7 @@ def materialize(
     manifest = json.loads(manifest_bytes)
     problem = layout_problem(ollama_config, manifest.get("layers") or [])
     if problem is not None:
-        raise ValueError(f"Unsloth Studio cannot load this Ollama MLX model: {problem}")
+        raise ValueError(f"Ganjalf Studio cannot load this Ollama MLX model: {problem}")
     name = _checkpoint_name(model_id)
     build = tag_dir / f"mlx-{hashlib.sha256(_BUILD_LAYOUT + manifest_bytes).hexdigest()[:16]}"
     if _checkpoint_model_id(build / name) != model_id:

@@ -108,7 +108,7 @@ function error(value: unknown): string {
 function nativeErrorText(message: string): string {
   if (/public web/i.test(message)) return t("browser.native.blocked");
   if (/local addresses/i.test(message)) return t("browser.native.blockedLocal");
-  if (/Unsloth's own/i.test(message)) return t("browser.native.studioAddress");
+  if (/(?:Ganjalf|Unsloth)'s own/i.test(message)) return t("browser.native.studioAddress");
   return message;
 }
 

@@ -698,7 +698,7 @@ def _install_latest_transformers_locked(version: str, before_swap = None) -> dic
         return {
             "success": False,
             "version": version,
-            "message": "Cannot install: Unsloth is in offline mode.",
+            "message": "Cannot install: Ganjalf is in offline mode.",
         }
     # Re-verify against a live snapshot (a release may land within the TTL).
     global _memory_snapshot
@@ -756,7 +756,7 @@ def _install_latest_transformers_locked(version: str, before_swap = None) -> dic
                 "version": version,
                 "message": "Cannot install transformers "
                 f"{version}: this environment does not satisfy {', '.join(blockers)}. "
-                "An Unsloth update is required first.",
+                "A Ganjalf update is required first.",
             }
         installed = ensure_latest_transformers_venv(
             version, extra_packages, before_swap = before_swap
@@ -765,7 +765,7 @@ def _install_latest_transformers_locked(version: str, before_swap = None) -> dic
         return {
             "success": False,
             "version": version,
-            "message": f"Installing transformers {version} failed; see the Unsloth logs.",
+            "message": f"Installing transformers {version} failed; see the Ganjalf logs.",
         }
     _invalidate_capability_caches()
     return {

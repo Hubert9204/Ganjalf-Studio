@@ -116,7 +116,7 @@ async def follow(
         result = await asyncio.wait_for(read(rows), timeout = first)
     except asyncio.TimeoutError:
         raise ToolError(
-            f"Unsloth Studio did not report on the {name} job within {first:g} s; call get_job again"
+            f"Ganjalf Studio did not report on the {name} job within {first:g} s; call get_job again"
         ) from None
     start = _moment(result.structured_content)
     # A listing has nothing to wait on.

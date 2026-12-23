@@ -322,7 +322,7 @@ def test_dspark_composed_argv_respects_placement_fit_decision(tmp_path, use_fit)
 
 
 def test_dspark_keeps_a_user_fit_flag(tmp_path):
-    """The sidecar loads under either --fit value, so Unsloth must not rewrite a user's --fit."""
+    """The sidecar loads under either --fit value, so Ganjalf must not rewrite a user's --fit."""
     backend, gguf = _backend(tmp_path, vulkan = False, memory = [(0, 24_000, 24_000)])
     sidecar = tmp_path / "dspark-model-Q8_0.gguf"
     sidecar.write_bytes(b"draft")
@@ -2920,7 +2920,7 @@ def test_an_oversized_igpu_load_left_on_auto_is_mapped_and_streams_its_table(
     assert _modes(cmd, "--fit-target")[-1:] == (["16384"] if windows else []), cmd
     warning = backend.last_load_warning or ""
     assert warning.endswith(
-        " Unsloth turned on memory mapping, which llama.cpp leaves off by default on this "
+        " Ganjalf turned on memory mapping, which llama.cpp leaves off by default on this "
         "integrated GPU."
     ), warning
     assert "was set to load without memory mapping" not in warning

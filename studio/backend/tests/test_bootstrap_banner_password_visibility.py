@@ -41,7 +41,7 @@ def test_every_banner_names_the_account_and_what_to_do_next():
 
         assert "DEFAULT ADMIN ACCOUNT CREATED" in body
         assert "username: unsloth" in body
-        assert "Open the Unsloth UI to sign in and change it." in body
+        assert "Open the Ganjalf UI to sign in and change it." in body
 
 
 def _banner_guard():

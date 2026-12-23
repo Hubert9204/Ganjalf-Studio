@@ -227,7 +227,7 @@ def _acquire_lock(model: FlmModelFiles) -> BinaryIO:
         handle.close()
         owner = f" (PID {owner})" if owner.isdigit() else ""
         raise FlmDownloadError(
-            f"This model is already downloading in another Unsloth Studio process{owner}."
+            f"This model is already downloading in another Ganjalf Studio process{owner}."
         ) from None
     handle.seek(0)
     handle.truncate()

@@ -151,5 +151,5 @@ def test_a_builder_failure_answers_503_without_its_text(client, monkeypatch):
     monkeypatch.setattr(media_catalog, "media_catalog_payload", build)
     response = client.get("/api/inference/media/catalog")
     assert response.status_code == 503
-    assert "Unsloth Studio could not list image and video models right now." in response.text
+    assert "Ganjalf Studio could not list image and video models right now." in response.text
     assert "exploded" not in response.text

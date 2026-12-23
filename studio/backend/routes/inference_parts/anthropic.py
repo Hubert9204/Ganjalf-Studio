@@ -439,7 +439,7 @@ async def _anthropic_messages_via_connection(
     if _anthropic_requested_studio_tools(payload.tools) or payload.enable_tools is True:
         raise HTTPException(
             status_code = 400,
-            detail = "Unsloth server tools are not available with a Connection model.",
+            detail = "Ganjalf server tools are not available with a Connection model.",
         )
     # Keep every turn's thinking: _build_external_messages drops it for providers that must not get it,
     # and DeepSeek answers 400 when tools ride on a history without it.

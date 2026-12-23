@@ -2044,7 +2044,7 @@ def _intel_xpu_pin_hint(vendors: "set[str]") -> str:
     if vendors != {"intel"} or platform.system() != "Linux":
         return ""
     return (
-        "On Linux the Unsloth installer installs the Intel XPU build only when asked: re-run "
+        "On Linux the Ganjalf installer installs the Intel XPU build only when asked: re-run "
         "it with UNSLOTH_TORCH_INDEX_FAMILY=xpu set."
     )
 
@@ -2173,7 +2173,7 @@ def _gpu_present_but_unusable_message(
         vendors = {str(vendor).lower() for vendor in CHAT_ONLY_MISMATCH_VENDORS}
         repair = _intel_xpu_pin_hint(vendors) or (
             "Reinstall the GPU build: use Repair installation in Settings in the desktop app, "
-            "or re-run the Unsloth installer."
+            "or re-run the Ganjalf installer."
         )
         return (
             f"This host has a GPU, but the installed PyTorch is a CPU-only build{installed}, "
@@ -2183,7 +2183,7 @@ def _gpu_present_but_unusable_message(
         f"This host has a GPU, but the installed PyTorch{installed} cannot initialise it, so "
         f"{feature} cannot use it. This is usually a driver or runtime mismatch; reinstalling "
         f"a matching PyTorch build fixes it. Use Repair installation in Settings in the "
-        f"desktop app, or re-run the Unsloth installer." + (f" {node_hint}" if node_hint else "")
+        f"desktop app, or re-run the Ganjalf installer." + (f" {node_hint}" if node_hint else "")
         # Appended, not substituted: the wheel is still the repair; the node stays closed and ROCm needs it.
     )
 
@@ -2212,7 +2212,7 @@ def export_capability() -> dict:
         reason = "detection_failed"
         message = (
             "Hardware detection failed on this host, so export is disabled. The server log records "
-            "the underlying error; restart Unsloth Studio to retry detection."
+            "the underlying error; restart Ganjalf Studio to retry detection."
         )
     elif verdict[0] == "no_torch" and trains_on_cpu("no_torch"):
         # The full install would train here on CPU only, so it does not bring export either.
@@ -2228,7 +2228,7 @@ def export_capability() -> dict:
             f"Export on this Mac needs MLX, which requires {blocker}."
             if blocker
             else "This install was set up without the training stack (--no-torch), so export is "
-            "disabled. Reinstall Unsloth Studio without --no-torch to enable export."
+            "disabled. Reinstall Ganjalf Studio without --no-torch to enable export."
         )
     elif is_apple_silicon():
         reason = "mlx_unavailable"
@@ -2239,7 +2239,7 @@ def export_capability() -> dict:
     elif platform.system() == "Darwin" and _running_under_rosetta():
         reason = "rosetta"
         message = (
-            "Unsloth is running under Rosetta (x86_64 Python), so export is disabled. Re-run the installer from a "
+            "Ganjalf is running under Rosetta (x86_64 Python), so export is disabled. Re-run the installer from a "
             "native arm64 terminal to enable export."
         )
     elif _gpu_present_but_unusable_message("export", verdict) is not None:
@@ -2256,7 +2256,7 @@ def export_capability() -> dict:
         reason = "no_accelerator"
         message = (
             "Export requires an NVIDIA, AMD, or Intel GPU, or Apple Silicon (MLX). No supported "
-            "accelerator was found on this host. (PyTorch is installed, but Unsloth cannot export "
+            "accelerator was found on this host. (PyTorch is installed, but Ganjalf cannot export "
             "on CPU only.)"
         )
     return {
@@ -2279,7 +2279,7 @@ def _video_cpu_opt_in() -> bool:
 
 _VIDEO_NO_TORCH_INSTALL_MESSAGE = (
     "This install was set up without PyTorch (--no-torch), so video generation is disabled. "
-    "Reinstall Unsloth Studio without --no-torch to enable it."
+    "Reinstall Ganjalf Studio without --no-torch to enable it."
 )
 
 
@@ -2314,7 +2314,7 @@ def _video_capability_verdict() -> dict:
         reason = "detection_failed"
         message = (
             "Hardware detection failed on this host, so video generation is disabled. The server "
-            "log records the underlying error; restart Unsloth Studio to retry detection."
+            "log records the underlying error; restart Ganjalf Studio to retry detection."
         )
     elif is_apple_silicon() or get_device() == DeviceType.MLX:
         # The MLX arm covers an Apple host whose platform probe somehow disagrees.
@@ -2348,7 +2348,7 @@ def _video_capability_verdict() -> dict:
     elif platform.system() == "Darwin" and _running_under_rosetta():
         reason = "rosetta"
         message = (
-            "Unsloth is running under Rosetta (x86_64 Python), which has no Metal (MPS) device for the "
+            "Ganjalf is running under Rosetta (x86_64 Python), which has no Metal (MPS) device for the "
             "video pipelines. Re-run the installer from a native arm64 terminal to enable video generation."
         )
     elif platform.system() == "Darwin":
@@ -7118,8 +7118,8 @@ def reject_gpu_ids_without_torch_kernels(gpu_ids) -> None:
         return
     built_for = ", ".join(_torch_kernel_arch_tokens()) or "other GPU architectures"
     raise ValueError(
-        f"{', '.join(_describe_rocm_gpus(uncovered))} cannot run the PyTorch build this Unsloth Studio installed, "
-        f"which has kernels for {built_for} only. Pick another GPU, or reinstall Unsloth "
+        f"{', '.join(_describe_rocm_gpus(uncovered))} cannot run the PyTorch build this Ganjalf Studio installed, "
+        f"which has kernels for {built_for} only. Pick another GPU, or reinstall Ganjalf "
         f"Studio for that card."
     )
 

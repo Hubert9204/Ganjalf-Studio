@@ -612,7 +612,7 @@ def _usable_or_discard_managed(binary: str) -> bool:
     if not is_managed_binary(binary):
         logger.warning(
             "sd.cpp binary %s is not runnable; leaving it alone (not an Unsloth-owned install we may "
-            "replace). Delete its directory to have Unsloth reinstall the prebuilt.",
+            "replace). Delete its directory to have Ganjalf reinstall the prebuilt.",
             binary,
         )
         return True  # not ours to replace; the router's own probe still refuses it
@@ -1298,7 +1298,7 @@ def _h3_replacement_hint(binary: str) -> str:
             Path(binary).resolve().relative_to(root.resolve())
         except (OSError, ValueError):
             continue
-        return f", or move {root} aside so Unsloth can install the pinned prebuilt there"
+        return f", or move {root} aside so Ganjalf can install the pinned prebuilt there"
     return ""
 
 

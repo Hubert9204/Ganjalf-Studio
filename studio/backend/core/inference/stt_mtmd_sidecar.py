@@ -1105,7 +1105,7 @@ class MtmdSttSidecar:
             # Refuse to spawn once shutdown has begun; no shutdown step stops this sidecar.
             if is_process_shutting_down():
                 raise SttLoadCancelledError(
-                    "Unsloth is shutting down; not starting the MTMD server."
+                    "Ganjalf is shutting down; not starting the MTMD server."
                 )
             from core.inference.llama_cpp import (
                 LlamaCppBackend,
@@ -1143,7 +1143,7 @@ class MtmdSttSidecar:
             if is_process_shutting_down():
                 _reap(process)
                 raise SttLoadCancelledError(
-                    "Unsloth is shutting down; not starting the MTMD server."
+                    "Ganjalf is shutting down; not starting the MTMD server."
                 )
             try:
                 ready = self._wait_for_server(process, port, cancel_event)

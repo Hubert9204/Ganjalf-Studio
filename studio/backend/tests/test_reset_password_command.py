@@ -143,7 +143,7 @@ def test_the_console_warnings_name_the_absolute_command(monkeypatch, tmp_path):
         "a user ever sees"
     )
     assert (
-        "`unsloth studio reset-password`. Unsloth shuts down" not in run_py
+        "`unsloth studio reset-password`. Ganjalf shuts down" not in run_py
     ), "the public-bind warning is back to the bare PATH form"
 
 

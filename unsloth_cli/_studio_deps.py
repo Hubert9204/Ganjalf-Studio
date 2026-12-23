@@ -741,6 +741,6 @@ def studio_backend_imports(feature: str = "This command", *, studio_only: bool =
         if not from_studio:
             typer.echo(f"  Install it:      pip install {needed}", err = True)
         if from_studio or others:
-            typer.echo("  Unsloth install:  unsloth studio update", err = True)
+            typer.echo("  Ganjalf install:  unsloth studio update", err = True)
             typer.echo('  Plain pip:       pip install "unsloth[studio]"', err = True)
         raise typer.Exit(code = 1) from None

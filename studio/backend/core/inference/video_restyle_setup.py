@@ -144,7 +144,7 @@ def hardware_plan(
             return {
                 "weights": None,
                 "vram_gib": None,
-                "refusal": "Restyle on a Mac needs Apple Silicon and a native (arm64) Unsloth install.",
+                "refusal": "Restyle on a Mac needs Apple Silicon and a native (arm64) Ganjalf install.",
             }
         # The working set (2/3 to 3/4 of RAM) bounds the whole footprint, measured at 121 frames in bf16 on an M3 Max:
         # 29.2 GiB on Metal + 11.1 GiB for a CPU-side VAE, or 41.4 GiB all on Metal with an IM2COL_3D build.

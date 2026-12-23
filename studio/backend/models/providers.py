@@ -202,7 +202,7 @@ class ProviderRegistryEntry(BaseModel):
     )
     supports_studio_tools: bool = Field(
         False,
-        description = "Whether Unsloth runs its own tool loop (search/code/MCP/RAG) against this provider",
+        description = "Whether Ganjalf runs its own tool loop (search/code/MCP/RAG) against this provider",
     )
     hidden: bool = Field(
         False,

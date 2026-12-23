@@ -73,7 +73,7 @@ export const id = {
     materialLiquid3d: "Liquid Glass 3D",
     materialMacos: "Kaca sistem macOS",
     materialMacosNote: "Menggunakan material jendela tembus cahaya macOS, sehingga desktop Anda terlihat di baliknya.",
-    materialNativeFailed: "Versi Unsloth Desktop ini tidak dapat menggunakan material macOS. Perbarui aplikasi untuk mengaktifkannya.",
+    materialNativeFailed: "Versi Ganjalf Desktop ini tidak dapat menggunakan material macOS. Perbarui aplikasi untuk mengaktifkannya.",
     glassTheme: "Tema kaca",
     materialStyle: "Gaya",
     materialMenus: "Menu kaca",
@@ -86,18 +86,18 @@ export const id = {
     lensShrink: "Perkecil",
   },
   linkMenu: {
-    openInBrowser: "Buka di browser Unsloth",
+    openInBrowser: "Buka di browser Ganjalf",
     openExternal: "Buka di browser eksternal",
     copyLink: "Salin tautan",
     saveLinkAs: "Simpan tautan sebagai…",
-    alwaysInBrowser: "Selalu buka tautan di browser Unsloth",
+    alwaysInBrowser: "Selalu buka tautan di browser Ganjalf",
     linkCopied: "Tautan disalin",
     copyFailed: "Tidak dapat menyalin.",
     saveFailed: "Tidak dapat menyimpan file.",
     openFile: "Buka file",
     openDefaultApp: "Buka di aplikasi default",
     openWith: "Buka dengan",
-    unslothBrowser: "Browser Unsloth",
+    unslothBrowser: "Browser Ganjalf",
     newChat: "Chat baru",
     browserTab: "Tab browser baru",
     saveAs: "Simpan sebagai…",
@@ -185,22 +185,22 @@ export const id = {
       siteInvalid: "Masukkan situs seperti example.com atau *.example.com.",
     },
     agent: {
-      working: "Unsloth sedang menjelajah di tab ini",
-      waiting: "Unsloth memerlukan jawaban Anda di browser untuk {chat}",
+      working: "Ganjalf sedang menjelajah di tab ini",
+      waiting: "Ganjalf memerlukan jawaban Anda di browser untuk {chat}",
       otherChat: "chat lain",
       show: "Tampilkan",
       stop: "Hentikan",
       allow: "Izinkan",
       deny: "Tolak",
       ask: {
-        open: "Izinkan Unsloth membuka {host}?",
-        signIn: "Izinkan Unsloth masuk di {host}?",
-        submit: "Izinkan Unsloth mengirim formulir ini di {host}?",
-        click: "Izinkan Unsloth mengklik “{name}” di {host}?",
-        history: "Izinkan Unsloth membaca riwayat penjelajahan Anda?",
-        script: "Izinkan Unsloth menjalankan skrip ini di {host}?",
+        open: "Izinkan Ganjalf membuka {host}?",
+        signIn: "Izinkan Ganjalf masuk di {host}?",
+        submit: "Izinkan Ganjalf mengirim formulir ini di {host}?",
+        click: "Izinkan Ganjalf mengklik “{name}” di {host}?",
+        history: "Izinkan Ganjalf membaca riwayat penjelajahan Anda?",
+        script: "Izinkan Ganjalf menjalankan skrip ini di {host}?",
         pointer:
-          "Izinkan Unsloth mengklik bagian tanpa label di {host}, seperti kanvas?",
+          "Izinkan Ganjalf mengklik bagian tanpa label di {host}, seperti kanvas?",
       },
       step: {
         open: "Membuka {detail}",
@@ -305,7 +305,7 @@ export const id = {
     openLinksSettingDescription:
       "Tempat tautan di chat dibuka: browser default Anda, atau tab di browser di samping percakapan. Tautan ke alamat lokal selalu dibuka di browser default Anda.",
     linkDestinationDefault: "Browser default",
-    linkDestinationPanel: "Browser Unsloth",
+    linkDestinationPanel: "Browser Ganjalf",
     openFilesSetting: "Buka file di browser",
     openFilesSettingDescription:
       "Dokumen yang Anda lampirkan, seperti PDF, file Office, HTML, dan teks, dibuka di tab browser di samping percakapan, bukan di jendela pratinjau.",
@@ -362,7 +362,7 @@ export const id = {
     importBookmarksDoneMany: "{count} bookmark diimpor.",
     importBookmarksNone: "Tidak ada bookmark baru di file tersebut.",
     importBookmarksPartial:
-      "{count} diimpor, tetapi {leftOut} lainnya tidak muat: Unsloth menyimpan hingga {max} bookmark.",
+      "{count} diimpor, tetapi {leftOut} lainnya tidak muat: Ganjalf menyimpan hingga {max} bookmark.",
     importBookmarksFailed:
       "Tidak dapat membaca file tersebut. Pilih file HTML bookmark yang diekspor dari browser.",
     downloadsTitle: "Unduhan",
@@ -411,7 +411,7 @@ export const id = {
     importHistoryDoneOne: "{count} kunjungan diimpor.",
     importHistoryDoneMany: "{count} kunjungan diimpor.",
     importHistoryNone: "Tidak ada kunjungan baru di file itu.",
-    importHistoryPartial: "{count} diimpor, tetapi {leftOut} kunjungan lama dilewati: melewati periode atau jumlah kunjungan yang disimpan Unsloth.",
+    importHistoryPartial: "{count} diimpor, tetapi {leftOut} kunjungan lama dilewati: melewati periode atau jumlah kunjungan yang disimpan Ganjalf.",
     importHistoryFailed: "File itu tidak dapat dibaca. Pilih file History.json yang diekspor dari Safari atau Google Takeout.",
     downloadSiteAllow: "Selalu izinkan",
     downloadSiteAllowAll: "Izinkan program juga",
@@ -459,7 +459,7 @@ export const id = {
     annotationScreenshotsNever: "Jangan pernah sertakan",
     clearDataSetting: "Hapus data penjelajahan",
     clearDataSettingDescription:
-      "Hapus riwayat penjelajahan, riwayat unduhan, dan halaman yang di-cache. Halaman menyimpan cookie dan data situs hanya sampai Unsloth dimuat ulang.",
+      "Hapus riwayat penjelajahan, riwayat unduhan, dan halaman yang di-cache. Halaman menyimpan cookie dan data situs hanya sampai Ganjalf dimuat ulang.",
     manage: "Kelola",
     fullView: {
       enter: "Masuk ke tampilan penuh",
@@ -553,7 +553,7 @@ export const id = {
       openFailed: "Tidak dapat membuka {name}.",
       wrap: "Bungkus baris",
       reactNeedsNode:
-        "Pratinjau React memerlukan Node.js 20.19 atau yang lebih baru. Instal jika belum ada, lalu jalankan ulang penyiapan Unsloth.",
+        "Pratinjau React memerlukan Node.js 20.19 atau yang lebih baru. Instal jika belum ada, lalu jalankan ulang penyiapan Ganjalf.",
       reactFailed:
         "Tidak dapat menyiapkan pratinjau ini. Jalankan lagi untuk mencoba ulang.",
     },
@@ -661,7 +661,7 @@ export const id = {
         "{host} meminta pengunjung membuktikan bahwa mereka manusia, yang tidak dapat dilakukan tampilan dalam aplikasi di sini. Buka di browser Anda.",
       botCheckDescriptionWeb:
         "{host} meminta pengunjung membuktikan bahwa mereka manusia, yang tidak dapat dilakukan tampilan dalam aplikasi di sini. Buka di browser Anda, atau di {app}, yang dapat membukanya.",
-      desktopApp: "Unsloth Desktop",
+      desktopApp: "Ganjalf Desktop",
       resubmit:
         "Halaman ini berasal dari formulir. Memuatnya lagi akan mengirim formulir lagi, yang dapat mengulangi tindakannya.",
       upload:
@@ -684,7 +684,7 @@ export const id = {
       blockedLocal:
         "Alamat lokal ini tidak dapat dibuka di sini. Ketik di bilah alamat untuk membukanya.",
       studioAddress:
-        "Ini adalah alamat Unsloth sendiri, sehingga tidak dapat dibuka di panel browser.",
+        "Ini adalah alamat Ganjalf sendiri, sehingga tidak dapat dibuka di panel browser.",
       clearDataSettingDescription:
         "Hapus riwayat penjelajahan, riwayat unduhan, halaman yang di-cache, serta cookie dan data situs yang disimpan halaman, sehingga Anda akan keluar dari situs.",
       clearDataDescription:
@@ -713,15 +713,15 @@ export const id = {
       anyApp: "Penggunaan komputer",
       anyAppDescription: "Izinkan model melihat layar dan mengendalikan <b>mouse serta keyboard</b>. Obrolan meminta izin sebelum mulai, sebelum menggunakan aplikasi baru, dan sebelum tindakan berisiko. Tangkapan layar dikirim ke model yang Anda ajak mengobrol.",
       browser: "Browser",
-      desktopOnlyDescription: "Penggunaan komputer berjalan di aplikasi desktop Unsloth. Buka pengaturan ini di sana untuk menyalakannya.",
-      browserDescription: "Izinkan model membuka halaman di panel browser Unsloth, membacanya, serta mengklik dan mengetik untuk Anda.",
+      desktopOnlyDescription: "Penggunaan komputer berjalan di aplikasi desktop Ganjalf. Buka pengaturan ini di sana untuk menyalakannya.",
+      browserDescription: "Izinkan model membuka halaman di panel browser Ganjalf, membacanya, serta mengklik dan mengetik untuk Anda.",
       screen: "Melihat layar",
       screenDescription: "macOS memintanya di \"Screen & System Audio Recording\".",
       input: "Menggunakan mouse dan keyboard",
       inputDescription: "macOS memintanya di \"Aksesibilitas\".",
       allowed: "Diizinkan",
       allow: "Izinkan",
-      restartNote: "Setelah mengizinkan keduanya di Pengaturan Sistem, mulai ulang Unsloth.",
+      restartNote: "Setelah mengizinkan keduanya di Pengaturan Sistem, mulai ulang Ganjalf.",
       coordinates: "Cara model menunjuk",
       coordinatesDescription: "Otomatis memilih berdasarkan keluarga model. Ubah jika klik mengenai tempat yang salah.",
       coordinatesAuto: "Otomatis",
@@ -785,7 +785,7 @@ export const id = {
       "Mengatur seed acak engine. Chat yang berjalan bersamaan tetap dapat mengubah balasan hasil sampling.",
     default: "Default",
     installRequired: "perlu diinstal",
-    ownerRequired: "Minta pemilik Unsloth untuk menginstal engine ini.",
+    ownerRequired: "Minta pemilik Ganjalf untuk menginstal engine ini.",
     cancelInstall: "Batalkan instalasi",
     installed: "{version} terinstal",
     repair: "Perbaiki",
@@ -799,9 +799,9 @@ export const id = {
     confirm: "Instal {engine} {version}? Ini dapat mengunduh beberapa GB.",
     confirmSized: "Instal {engine} {version}? Sekitar {size} untuk diunduh.",
     wslSetup:
-      "Di Windows, {engine} berjalan di lingkungan WSL2 pribadi yang disiapkan Unsloth. Akan ada satu permintaan izin administrator dan mungkin perlu memulai ulang.",
+      "Di Windows, {engine} berjalan di lingkungan WSL2 pribadi yang disiapkan Ganjalf. Akan ada satu permintaan izin administrator dan mungkin perlu memulai ulang.",
     wslReady:
-      "Di Windows, {engine} berjalan di dalam lingkungan WSL2 pribadi Unsloth.",
+      "Di Windows, {engine} berjalan di dalam lingkungan WSL2 pribadi Ganjalf.",
     wslRestart:
       "Mulai ulang Windows untuk menyelesaikan pengaktifan WSL2, lalu klik Instal lagi.",
     background: "Diinstal di latar belakang.",
@@ -824,13 +824,13 @@ export const id = {
     copied: "Perintah disalin",
     copyFailed: "Tidak dapat menyalin perintah",
     copiedRunIt:
-      "Perintah disalin. Jalankan di terminal pada komputer yang menjalankan Unsloth, lalu beralih ke Tinggi.",
+      "Perintah disalin. Jalankan di terminal pada komputer yang menjalankan Ganjalf, lalu beralih ke Tinggi.",
     ownerOnly:
-      "Hanya pemilik yang dapat menginstalnya, dari komputer yang menjalankan Unsloth.",
+      "Hanya pemilik yang dapat menginstalnya, dari komputer yang menjalankan Ganjalf.",
     windowsNote:
       "Memerlukan langkah administrator setiap kali komputer dimulai ulang. MXC adalah pratinjau, bukan batas keamanan.",
     running:
-      "Menyiapkan. Setujui permintaan kata sandi atau izin administrator di komputer yang menjalankan Unsloth…",
+      "Menyiapkan. Setujui permintaan kata sandi atau izin administrator di komputer yang menjalankan Ganjalf…",
     succeeded: "Sandbox OS siap. Sandbox Tinggi aktif.",
     stillUnavailable:
       "Penyiapan selesai, tetapi sandbox OS masih belum lolos pemeriksaan.",
@@ -1084,7 +1084,7 @@ export const id = {
       troubleshooting: "Pemecahan Masalah",
       systemStatus: "Status Sistem",
       sendFeedback: "Kirim Masukan",
-      about: "Tentang Unsloth",
+      about: "Tentang Ganjalf",
     },
     find: {
       label: "Cari di halaman",
@@ -1104,7 +1104,7 @@ export const id = {
     },
     beta: "BETA",
     brand: "unsloth",
-    product: "Unsloth",
+    product: "Ganjalf",
     accountMenu: "Menu akun {name}",
     updateAvailable: "Pembaruan tersedia",
     resize: {
@@ -1113,7 +1113,7 @@ export const id = {
       drag: "Seret untuk mengubah ukuran",
     },
     aria: {
-      home: "Beranda Unsloth",
+      home: "Beranda Ganjalf",
       closeSidebar: "Tutup bilah sisi",
       openSidebar: "Buka bilah sisi",
       resizeSidebar: "Ubah ukuran atau ciutkan bilah sisi",
@@ -1320,7 +1320,7 @@ export const id = {
       signInNameSave: "Simpan nama",
       title: "Akun",
       description:
-        "Buat akun Unsloth pribadi. Pengguna baru masuk dengan kode penyiapan sekali pakai dan memilih kata sandi.",
+        "Buat akun Ganjalf pribadi. Pengguna baru masuk dengan kode penyiapan sekali pakai dan memilih kata sandi.",
       username: "Nama pengguna",
       create: "Buat akun",
       createDescription:
@@ -1377,7 +1377,7 @@ export const id = {
     title: "Pengaturan",
     dialog: {
       title: "Pengaturan",
-      description: "Kelola preferensi Unsloth Anda.",
+      description: "Kelola preferensi Ganjalf Anda.",
       closeAriaLabel: "Tutup pengaturan",
       searchPlaceholder: "Cari pengaturan…",
       searchNoResults: "Pengaturan tidak ditemukan.",
@@ -1425,7 +1425,7 @@ export const id = {
       showGeneratedMedia: "Media yang dihasilkan",
       showGeneratedMediaDescription:
         "Gambar, video, dan audio dari halaman Gambar, Video, dan Audio.",
-      showFineTunesDescription: "Model yang Anda latih atau ekspor di Unsloth.",
+      showFineTunesDescription: "Model yang Anda latih atau ekspor di Ganjalf.",
       deletingSection: "Penghapusan",
       confirmDelete: "Konfirmasi sebelum menghapus",
       confirmDeleteDescription:
@@ -1451,14 +1451,14 @@ export const id = {
       storageError: "Tidak dapat membaca penyimpanan Pustaka.",
       locationsSection: "File di disk",
       locationsDescription:
-        "Tempat Unsloth menyimpan setiap jenis file. Folder Pustaka adalah label di dalam Unsloth, bukan folder di disk. Hasil fine-tune dan ekspor tetap berada di tempatnya, karena pelatihan dan chat merujuknya melalui jalur.",
+        "Tempat Ganjalf menyimpan setiap jenis file. Folder Pustaka adalah label di dalam Ganjalf, bukan folder di disk. Hasil fine-tune dan ekspor tetap berada di tempatnya, karena pelatihan dan chat merujuknya melalui jalur.",
       locationUploads: "Unggahan Pustaka",
       locationExports: "Ekspor",
       revealFailed: "Tidak dapat membuka pengelola file",
       locationReset: "Atur ulang",
       locationMoveTitle: "Pindahkan {name} ke folder baru",
       locationMoveDescription:
-        "Pilih folder mana pun. Jika folder tersebut sudah berisi file, Unsloth akan membuat foldernya sendiri di dalamnya. Semua yang sudah ada di sini juga akan dipindahkan.",
+        "Pilih folder mana pun. Jika folder tersebut sudah berisi file, Ganjalf akan membuat foldernya sendiri di dalamnya. Semua yang sudah ada di sini juga akan dipindahkan.",
       locationMoveAction: "Pindahkan ke sini",
       locationMoving: "Memindahkan {name}…",
       locationMoved: "{name} dipindahkan",
@@ -1573,7 +1573,7 @@ export const id = {
         },
         logOut: {
           label: "Keluar",
-          description: "Keluar dari Unsloth",
+          description: "Keluar dari Ganjalf",
         },
         approveToolRequest: {
           label: "Setujui permintaan",
@@ -1786,14 +1786,14 @@ export const id = {
       osIsolation: "Sandbox OS ({backend})",
       softwareSafeguards: "Pengaman perangkat lunak",
       noReason:
-        "Belum ada sandbox OS yang berfungsi di sini, jadi Unsloth memeriksa setiap panggilan sebagai gantinya.",
+        "Belum ada sandbox OS yang berfungsi di sini, jadi Ganjalf memeriksa setiap panggilan sebagai gantinya.",
       runsInCmd:
         "Berjalan di cmd.exe, karena Git Bash tidak dapat dimulai di sandbox Windows.",
       loadError: "Gagal memuat status sandbox",
       saveError: "Gagal menyimpan pengaturan sandbox",
       prepareError: "Gagal menyiapkan PC ini",
       unsupported:
-        "Server Unsloth ini belum melaporkan status sandbox. Perbarui Unsloth untuk mengelolanya di sini.",
+        "Server Ganjalf ini belum melaporkan status sandbox. Perbarui Ganjalf untuk mengelolanya di sini.",
       windowsSection: "Sandbox Windows (pratinjau)",
       windowsDescription:
         "Sandbox MXC dari Microsoft. Sandbox ini menggunakan kontainer bawaan Windows, atau cadangan pada versi Windows yang tidak memilikinya.",
@@ -1807,11 +1807,11 @@ export const id = {
       optInNotNeeded:
         "Tidak diperlukan di PC ini, karena kontainer bawaan berfungsi.",
       disclosure:
-        "Sandbox cadangan memerlukan langkah administrator satu kali, Siapkan PC ini, yang harus diulangi setiap kali komputer dimulai ulang. Saat alat berjalan, Unsloth memberinya akses sementara ke folder yang diperlukannya. MXC masih berupa pratinjau, bukan batas keamanan.",
+        "Sandbox cadangan memerlukan langkah administrator satu kali, Siapkan PC ini, yang harus diulangi setiap kali komputer dimulai ulang. Saat alat berjalan, Ganjalf memberinya akses sementara ke folder yang diperlukannya. MXC masih berupa pratinjau, bukan batas keamanan.",
       lockedDacl: "Diatur oleh UNSLOTH_MXC_ALLOW_DACL_FALLBACK",
       grantsLabel: "Alat dimulai lebih cepat",
       grantsDescription:
-        "Mempertahankan akses hanya-baca ke folder runtime milik Unsloth di antara panggilan. Jika nonaktif, setiap panggilan dimulai beberapa detik lebih lambat.",
+        "Mempertahankan akses hanya-baca ke folder runtime milik Ganjalf di antara panggilan. Jika nonaktif, setiap panggilan dimulai beberapa detik lebih lambat.",
       lockedGrants: "Diatur oleh UNSLOTH_MXC_PERSISTENT_READ_GRANTS",
       memoryLabel: "Batas memori",
       memoryDescription:
@@ -1831,7 +1831,7 @@ export const id = {
       prepDeclined: "Permintaan izin administrator ditolak.",
       prepFailed: "Penyiapan gagal.",
       setupLabel: "Sandbox OS",
-      setupCommandHint: "Jalankan ini di komputer yang menjalankan Unsloth:",
+      setupCommandHint: "Jalankan ini di komputer yang menjalankan Ganjalf:",
       macosBuiltIn:
         "macOS memiliki sandbox bawaan, jadi tidak ada yang perlu diinstal.",
       setupKeywords:
@@ -1868,7 +1868,7 @@ export const id = {
       levelFullAccessNote:
         "Akses penuh menonaktifkan sandbox. Pengaturan ini berlaku lagi saat Anda memilih tingkat lain.",
       learnMore: "Pelajari lebih lanjut",
-      managedNote: "Pemilik server Unsloth ini yang menyiapkan sandbox OS.",
+      managedNote: "Pemilik server Ganjalf ini yang menyiapkan sandbox OS.",
       trustedFoldersTitle: "Folder tepercaya",
       trustedFoldersLabel: "Jalankan tanpa bertanya",
       trustedFoldersDescription: "Python dan Terminal dapat membaca dan menjalankan file di folder ini tanpa meminta persetujuan, hanya di chat Anda sendiri. Menulis ke folder ini tetap meminta persetujuan. Satu folder per baris.",
@@ -1877,7 +1877,7 @@ export const id = {
       trustedFoldersSaveError: "Tidak dapat menyimpan folder tepercaya.",
     },
     debugging: {
-      description: "Baca log Unsloth tanpa meninggalkan aplikasi.",
+      description: "Baca log Ganjalf tanpa meninggalkan aplikasi.",
       logSection: "File log",
       source: "File log",
       sourceHint:
@@ -1928,9 +1928,9 @@ export const id = {
       openLogsFolderFailed: "Tidak dapat membuka folder log.",
       exportFailed: "Tidak dapat mengunduh log.",
       exportTooOld:
-        "Backend Unsloth yang berjalan terlalu lama untuk mengekspor log. Perbarui backend tersebut dan mulai ulang.",
+        "Backend Ganjalf yang berjalan terlalu lama untuk mengekspor log. Perbarui backend tersebut dan mulai ulang.",
       exportForbidden:
-        "Mengunduh semua log memerlukan sesi Unsloth yang sudah masuk. Kunci API saja tidak cukup.",
+        "Mengunduh semua log memerlukan sesi Ganjalf yang sudah masuk. Kunci API saja tidak cukup.",
       keywords:
         "debug debugging log logs error errors crash traceback stack trace troubleshoot diagnostics failed kesalahan galat mogok diagnostik gagal pemecahan masalah",
     },
@@ -1940,15 +1940,15 @@ export const id = {
       dictation: {
         audioUploadTitle: "Dikte dengan rekaman",
         audioUploadDescription:
-          "Browser Anda memerlukan koneksi aman (HTTPS) untuk merekam langsung di Unsloth. Pada koneksi HTTP ini, gunakan perekam di ponsel Anda atau pilih rekaman yang tersimpan. Server Unsloth Anda akan mentranskripsikan audio dan menambahkan teksnya ke pesan Anda.",
+          "Browser Anda memerlukan koneksi aman (HTTPS) untuk merekam langsung di Ganjalf. Pada koneksi HTTP ini, gunakan perekam di ponsel Anda atau pilih rekaman yang tersimpan. Server Ganjalf Anda akan mentranskripsikan audio dan menambahkan teksnya ke pesan Anda.",
         audioUploadChooseFile: "Pilih rekaman",
         audioUploadRecord: "Rekam audio",
         audioUploadIphoneHint:
           "Di iPhone, simpan rekaman dari Memo Suara atau aplikasi perekam lain, lalu pilih di sini.",
         audioUploadServerModelNote:
-          "Rekaman ini menggunakan model lokal yang ditampilkan di atas pada server Unsloth, meskipun dikte biasa menggunakan engine yang berbeda.",
+          "Rekaman ini menggunakan model lokal yang ditampilkan di atas pada server Ganjalf, meskipun dikte biasa menggunakan engine yang berbeda.",
         audioUploadAutomatic: "Otomatis",
-        audioUploadModelReady: "Siap di server Unsloth ini",
+        audioUploadModelReady: "Siap di server Ganjalf ini",
         audioUploadRetryTitle: "Tidak dapat mentranskripsikan {file}",
         audioUploadRetry: "Coba lagi transkripsi",
         audioUploadChooseModel:
@@ -2052,7 +2052,7 @@ export const id = {
           "Izinkan akses mikrofon untuk menampilkan nama perangkat",
         allowMicrophone: "Izinkan mikrofon",
         micAccessBlocked:
-          "Akses mikrofon diblokir. Izinkan akses mikrofon untuk halaman Unsloth ini, lalu coba lagi.",
+          "Akses mikrofon diblokir. Izinkan akses mikrofon untuk halaman Ganjalf ini, lalu coba lagi.",
         micAccessBlockedDesktop:
           "Akses mikrofon diblokir. Coba lagi dan pilih Izinkan, atau aktifkan mikrofon di pengaturan privasi sistem Anda.",
         micAccessUnsupported:
@@ -2127,7 +2127,7 @@ export const id = {
         engineStudioDescription:
           "Berbicara dengan model yang dimuat di Audio › Teks ke Ucapan",
         engineSystem: "Suara sistem",
-        engineStudio: "Model Unsloth",
+        engineStudio: "Model Ganjalf",
         engineCustom: "Endpoint kustom",
         engineCustomDescription:
           "Server TTS yang kompatibel dengan OpenAI dari koneksi Anda (mis. Kokoro)",
@@ -2168,7 +2168,7 @@ export const id = {
     },
     general: {
       title: "Umum",
-      description: "Preferensi global untuk Unsloth.",
+      description: "Preferensi global untuk Ganjalf.",
       account: "Akun",
       huggingFaceToken: "Token Hugging Face",
       huggingFaceTokenDescription:
@@ -2179,7 +2179,7 @@ export const id = {
       checkingToken: "Memeriksa token...",
       tokenValidated: "Token tervalidasi",
       password: "Kata sandi",
-      passwordDescription: "Ubah kata sandi untuk akun Unsloth ini.",
+      passwordDescription: "Ubah kata sandi untuk akun Ganjalf ini.",
       passwordDialog: {
         trigger: "Ubah kata sandi",
         title: "Ubah kata sandi",
@@ -2188,7 +2188,7 @@ export const id = {
         setTrigger: "Atur kata sandi jarak jauh",
         setTitle: "Atur kata sandi jarak jauh",
         setDescription:
-          "Pilih kata sandi yang digunakan browser jarak jauh untuk masuk sebagai unsloth (minimal {minLength} karakter). Aplikasi Unsloth Desktop tetap masuk secara otomatis.",
+          "Pilih kata sandi yang digunakan browser jarak jauh untuk masuk sebagai ganjalf (minimal {minLength} karakter). Aplikasi Ganjalf Desktop tetap masuk secara otomatis.",
         setSubmit: "Atur kata sandi",
         setting: "Mengatur...",
         setDone: "Kata sandi telah diatur.",
@@ -2212,7 +2212,7 @@ export const id = {
       mlWarmup: {
         sectionTitle: "Performa startup",
         description: "Siapkan fitur yang dipilih agar lebih cepat saat pertama kali digunakan. Semua opsi nonaktif secara default. Mengaktifkannya dapat memuat dependensi bersama dan menambah penggunaan RAM saat tidak ada aktivitas.",
-        restartRequired: "Perubahan berlaku setelah Unsloth dimulai ulang.",
+        restartRequired: "Perubahan berlaku setelah Ganjalf dimulai ulang.",
         hardwareLabel: "Deteksi perangkat keras",
         hardwareDescription: "Deteksi GPU dan siapkan PyTorch.",
         textLabel: "Model teks",
@@ -2291,7 +2291,7 @@ export const id = {
           "kv cache context swap resume image video konteks lanjutkan gambar",
         apiOnly: "Hanya lepas model yang dimuat oleh API",
         apiOnlyDescription:
-          "Pelepasan saat tidak aktif membiarkan model yang Anda muat dari Unsloth tetap di memori, dan hanya membebaskan model yang dimuat oleh permintaan API.",
+          "Pelepasan saat tidak aktif membiarkan model yang Anda muat dari Ganjalf tetap di memori, dan hanya membebaskan model yang dimuat oleh permintaan API.",
       },
       modelAliases: {
         sectionTitle: "Alias model (API OpenAI)",
@@ -2386,17 +2386,17 @@ export const id = {
       },
       startup: {
         sectionTitle: "Startup",
-        launchAtLogin: "Jalankan Unsloth saat masuk",
+        launchAtLogin: "Jalankan Ganjalf saat masuk",
         launchAtLoginDescription:
-          "Mulai Unsloth di latar belakang saat Anda masuk. Unsloth tetap berada di bilah menu atau baki sistem hingga Anda membukanya.",
+          "Mulai Ganjalf di latar belakang saat Anda masuk. Ganjalf tetap berada di bilah menu atau baki sistem hingga Anda membukanya.",
         closeToTray: "Tutup ke baki sistem",
         closeToTrayDescription:
-          "Biarkan Unsloth dan servernya tetap berjalan di latar belakang saat Anda menutup jendela utama.",
+          "Biarkan Ganjalf dan servernya tetap berjalan di latar belakang saat Anda menutup jendela utama.",
         closeToTraySaveError:
           "Gagal memperbarui pengaturan tutup ke baki sistem.",
         menuBarIcon: "Tampilkan di bilah menu",
         menuBarIconDescription:
-          "Tampilkan ikon Unsloth di bilah menu macOS. Jika disembunyikan, Unsloth tetap berada di Dock, termasuk saat dimulai ketika masuk.",
+          "Tampilkan ikon Ganjalf di bilah menu macOS. Jika disembunyikan, Ganjalf tetap berada di Dock, termasuk saat dimulai ketika masuk.",
         menuBarIconSaveError: "Gagal memperbarui pengaturan ikon bilah menu.",
         loadError: "Gagal memuat pengaturan jalankan saat masuk.",
         saveError: "Gagal memperbarui pengaturan jalankan saat masuk.",
@@ -2405,7 +2405,7 @@ export const id = {
         sectionTitle: "Daya",
         keepAwake: "Biarkan komputer tetap aktif",
         keepAwakeDescription:
-          "Mencegah komputer ini masuk mode tidur dengan sendirinya selama Unsloth berjalan. Layar tetap bisa mati.",
+          "Mencegah komputer ini masuk mode tidur dengan sendirinya selama Ganjalf berjalan. Layar tetap bisa mati.",
         keepAwakeKeywords: "tidur suspend siaga hibernasi daya sleep caffeinate",
         loadError: "Gagal memuat pengaturan biarkan komputer tetap aktif.",
         saveError: "Gagal memperbarui pengaturan biarkan komputer tetap aktif.",
@@ -2415,10 +2415,10 @@ export const id = {
         sourceDescription:
           "Tempat hub model mencari dan mengunduh. Pilih ModelScope jika Hugging Face diblokir atau lambat di jaringan Anda.",
         sourceFallback:
-          "ModelScope tidak dapat dimulai, jadi Hugging Face yang digunakan. Periksa log Unsloth.",
+          "ModelScope tidak dapat dimulai, jadi Hugging Face yang digunakan. Periksa log Ganjalf.",
         autoSourceTitle: "Sumber model dialihkan ke ModelScope",
         autoSourceDescription:
-          "Hugging Face sering lambat atau diblokir di wilayah Anda, jadi Unsloth sekarang mengunduh model dari ModelScope.",
+          "Hugging Face sering lambat atau diblokir di wilayah Anda, jadi Ganjalf sekarang mengunduh model dari ModelScope.",
         autoSourceAction: "Buka pengaturan Sumber model",
         sectionTitle: "Hub model",
         endpoint: "Endpoint Hugging Face",
@@ -2543,19 +2543,19 @@ export const id = {
         menuSubtitle: "Mendukung pencarian file",
         device: "Perangkat embedding",
         deviceDescription:
-          "Tempat model embedding berjalan, untuk setiap model. GPU mengindeks kumpulan dokumen besar lebih cepat tetapi tetap menggunakan sebagian VRAM hingga Unsloth dimulai ulang.",
+          "Tempat model embedding berjalan, untuk setiap model. GPU mengindeks kumpulan dokumen besar lebih cepat tetapi tetap menggunakan sebagian VRAM hingga Ganjalf dimulai ulang.",
         deviceAuto: "Otomatis",
         deviceCpu: "CPU",
         deviceGpu: "GPU",
         deviceLocked: "Diatur oleh {name}.",
         deviceSaveError: "Tidak dapat mengubah perangkat embedding",
         offlineDocs: {
-          folderLabel: "Dokumentasi Unsloth offline",
-          folderDescription: "Simpan dokumentasi Unsloth lengkap ke folder agar bisa dipakai tanpa internet.",
-          folderHint: "Unsloth mengunduh unsloth.ai/docs/llms-full.txt ke folder ini sebagai \"Unsloth Docs LLMs Full Text [Documentation] (date).md\" dan mengganti salinan sebelumnya. Tautkan folder ke basis pengetahuan untuk mencari dokumentasi di chat saat offline. Folder tetap tersimpan saat pembaruan.",
+          folderLabel: "Dokumentasi Ganjalf offline",
+          folderDescription: "Simpan dokumentasi Ganjalf lengkap ke folder agar bisa dipakai tanpa internet.",
+          folderHint: "Ganjalf mengunduh unsloth.ai/docs/llms-full.txt ke folder ini sebagai \"Ganjalf Docs LLMs Full Text [Documentation] (date).md\" dan mengganti salinan sebelumnya. Tautkan folder ke basis pengetahuan untuk mencari dokumentasi di chat saat offline. Folder tetap tersimpan saat pembaruan.",
           choose: "Pilih",
           autoUpdateLabel: "Perbarui dokumentasi setiap rilis",
-          autoUpdateDescription: "Unduh salinan baru saat versi Unsloth baru pertama kali dijalankan.",
+          autoUpdateDescription: "Unduh salinan baru saat versi Ganjalf baru pertama kali dijalankan.",
           downloadNow: "Unduh sekarang",
           downloading: "Mengunduh dokumentasi…",
           notDownloaded: "Belum diunduh",
@@ -2612,19 +2612,19 @@ export const id = {
         action: "Atur ulang preferensi",
         confirmTitle: "Atur ulang semua preferensi lokal?",
         confirmDescription:
-          "Menghapus preferensi yang hanya tersimpan lokal dan memuat ulang Unsloth. Chat, akses API, dan pengaturan yang tersimpan di DB tetap dipertahankan.",
+          "Menghapus preferensi yang hanya tersimpan lokal dan memuat ulang Ganjalf. Chat, akses API, dan pengaturan yang tersimpan di DB tetap dipertahankan.",
         confirmAction: "Atur ulang dan muat ulang",
       },
     },
     profile: {
       title: "Profil",
-      description: "Tampilan profil Anda di Unsloth.",
+      description: "Tampilan profil Anda di Ganjalf.",
       changePicture: "Ubah foto profil",
       uploadPhoto: "Unggah foto",
       removePhoto: "Hapus",
       pictureOptions: "Opsi foto profil",
       displayName: "Nama tampilan",
-      nickname: "Unsloth harus memanggil Anda apa?",
+      nickname: "Ganjalf harus memanggil Anda apa?",
       nicknamePlaceholder: "Nama panggilan",
       nicknameSaved: "Nama panggilan disimpan",
       avatarShape: "Bentuk avatar",
@@ -2639,7 +2639,6 @@ export const id = {
       greetingTextDescription: "Kosongkan untuk memakai sapaan bawaan.",
       greetingFileError: "Pilih PNG, JPEG, WebP, atau GIF di bawah 10 MB.",
       greetingImageError: "Gambar ini tidak dapat digunakan. Coba yang lebih kecil.",
-      chooseSloth: "Atau pilih sloth",
       noPicture: "Tidak ada foto profil",
       noneLabel: "Tidak ada",
       nameSaved: "Nama profil disimpan",
@@ -2657,12 +2656,12 @@ export const id = {
       stats: {
         title: "Statistik Anda",
         subtitle:
-          "Semua yang di bawah ini dihitung dari riwayat Anda sendiri. Tidak ada yang dikumpulkan atau dikirim ke Unsloth.",
+          "Semua yang di bawah ini dihitung dari riwayat Anda sendiri. Tidak ada yang dikumpulkan atau dikirim ke Ganjalf.",
         retry: "Coba lagi",
         exportCsv: "Ekspor CSV",
         exportError: "Tidak dapat mengekspor penggunaan token Anda",
         privacyNote:
-          "Statistik dihitung dari riwayat chat, penggunaan API, dan pelatihan lokal yang disimpan oleh instalasi Unsloth Anda. Prompt, respons, dan kunci API tidak pernah disimpan untuk statistik. Tidak ada yang dikirim ke Unsloth atau pihak ketiga mana pun.",
+          "Statistik dihitung dari riwayat chat, penggunaan API, dan pelatihan lokal yang disimpan oleh instalasi Ganjalf Anda. Prompt, respons, dan kunci API tidak pernah disimpan untuk statistik. Tidak ada yang dikirim ke Ganjalf atau pihak ketiga mana pun.",
         emptyChats:
           "Belum ada penggunaan chat atau API. Mulai percakapan atau buat permintaan API lokal yang diautentikasi, dan statistik Anda akan muncul di sini.",
         lifetimeTokens: "Total token sepanjang waktu",
@@ -2694,7 +2693,7 @@ export const id = {
         tokensIn: "Token dikirim",
         tokensOut: "Token dihasilkan",
         totalTokens: "Total token",
-        studioChatTokens: "Token Chat Unsloth",
+        studioChatTokens: "Token Chat Ganjalf",
         apiTokens: "Token API",
         cachedTokens: "Token yang di-cache",
         cachedValue: "{tokens} ({percent}% dari input)",
@@ -2725,7 +2724,7 @@ export const id = {
     },
     appearance: {
       title: "Tampilan",
-      description: "Tampilan Unsloth di perangkat ini.",
+      description: "Tampilan Ganjalf di perangkat ini.",
       themeFile: {
         title: "File tema",
         importLabel: "Impor tema",
@@ -2753,7 +2752,7 @@ export const id = {
         undone: "Tampilan sebelumnya dipulihkan",
         undoneWithoutBackground: "Tampilan sebelumnya dipulihkan, tetapi gambar latar tidak dapat dikembalikan.",
         fileTooLarge: "File ini terlalu besar untuk menjadi tema.",
-        fileInvalid: "File ini bukan tema Unsloth yang valid.",
+        fileInvalid: "File ini bukan tema Ganjalf yang valid.",
         change: {
           palette: "Tema warna",
           colors: "Warna dan kontras",
@@ -2766,7 +2765,7 @@ export const id = {
           background: "Gambar latar",
         },
         warning: {
-          newerVersion: "Dibuat dengan versi Unsloth yang lebih baru. Pengaturan yang tidak dikenali versi ini dilewati.",
+          newerVersion: "Dibuat dengan versi Ganjalf yang lebih baru. Pengaturan yang tidak dikenali versi ini dilewati.",
           unknownPalette: "Tema warna “{palette}” tidak dikenal, menggunakan Standar sebagai gantinya.",
           unknown: "Melewati pengaturan yang tidak dikenal: {path}",
           invalid: "Mengganti nilai yang tidak valid: {path}",
@@ -2778,26 +2777,26 @@ export const id = {
         sectionTitle: "Rendering",
         label: "Rendering GPU",
         description:
-          "Gambar Unsloth dengan kartu grafis Anda. Otomatis menggunakannya jika diketahui berfungsi. Perubahan berlaku setelah Unsloth dimulai ulang.",
+          "Gambar Ganjalf dengan kartu grafis Anda. Otomatis menggunakannya jika diketahui berfungsi. Perubahan berlaku setelah Ganjalf dimulai ulang.",
         auto: "Otomatis",
         on: "Aktif",
         off: "Nonaktif",
         oldWebkitWarning:
-          "WebKitGTK {version} di Wayland: rendering GPU dapat mogok saat diluncurkan di NVIDIA dengan penskalaan pecahan (bug WebKit 280210). Jika terjadi, Unsloth akan kembali ke rendering CPU dengan sendirinya. Di WebKitGTK 2.50.4, tidak ada peningkatan kecepatan yang terukur (8 fps dalam kedua kasus), jadi Aktif tidak disarankan di sini.",
+          "WebKitGTK {version} di Wayland: rendering GPU dapat mogok saat diluncurkan di NVIDIA dengan penskalaan pecahan (bug WebKit 280210). Jika terjadi, Ganjalf akan kembali ke rendering CPU dengan sendirinya. Di WebKitGTK 2.50.4, tidak ada peningkatan kecepatan yang terukur (8 fps dalam kedua kasus), jadi Aktif tidak disarankan di sini.",
         oldDriverWarning:
-          "Driver NVIDIA {version} di X11: Unsloth menonaktifkan rendering GPU hingga driver versi 590 atau yang lebih baru. Driver lama membocorkan satu file descriptor per frame, dan jendela berhenti menggambar dalam hitungan menit.",
+          "Driver NVIDIA {version} di X11: Ganjalf menonaktifkan rendering GPU hingga driver versi 590 atau yang lebih baru. Driver lama membocorkan satu file descriptor per frame, dan jendela berhenti menggambar dalam hitungan menit.",
         fallbackNote:
-          "Rendering GPU mogok saat diluncurkan di sistem ini, jadi Unsloth menggunakan rendering CPU.",
+          "Rendering GPU mogok saat diluncurkan di sistem ini, jadi Ganjalf menggunakan rendering CPU.",
         tryAgain: "Coba GPU lagi",
         envOverride:
           "Diatur oleh variabel lingkungan {name}. Pengaturan ini tidak berpengaruh hingga variabel tersebut dihapus.",
         macNote:
           "macOS selalu merender dengan GPU. WebKit tidak memiliki opsi yang didukung untuk menonaktifkannya.",
-        restartPending: "Mulai ulang Unsloth untuk menerapkan.",
+        restartPending: "Mulai ulang Ganjalf untuk menerapkan.",
         restartNow: "Mulai ulang sekarang",
         loadError: "Tidak dapat memuat pengaturan rendering GPU.",
         saveError: "Tidak dapat menyimpan pengaturan rendering GPU.",
-        restartError: "Tidak dapat memulai ulang Unsloth.",
+        restartError: "Tidak dapat memulai ulang Ganjalf.",
       },
       theme: {
         title: "Gaya visual",
@@ -2810,7 +2809,7 @@ export const id = {
       palette: {
         label: "Tema",
         description:
-          "Warna yang digunakan di seluruh Unsloth, dalam mode terang dan gelap.",
+          "Warna yang digunakan di seluruh Ganjalf, dalam mode terang dan gelap.",
         standard: "Standar",
         moreThemes: "Tema lainnya",
       },
@@ -2904,7 +2903,7 @@ export const id = {
         uiFontSize: {
           label: "Ukuran font UI",
           description:
-            "Sesuaikan ukuran dasar yang digunakan untuk UI Unsloth.",
+            "Sesuaikan ukuran dasar yang digunakan untuk UI Ganjalf.",
         },
         codeFontSize: {
           label: "Ukuran font kode",
@@ -2937,7 +2936,7 @@ export const id = {
       language: {
         title: "Bahasa",
         label: "Bahasa tampilan",
-        description: "Bahasa yang digunakan oleh Unsloth.",
+        description: "Bahasa yang digunakan oleh Ganjalf.",
         autoDetect: "Deteksi otomatis",
         search: "Cari bahasa",
         noResults: "Tidak ada bahasa yang cocok",
@@ -2968,12 +2967,12 @@ export const id = {
     },
     resources: {
       title: "Sistem dan Engine",
-      description: "Pantau perangkat keras dan penyimpanan server Unsloth ini.",
+      description: "Pantau perangkat keras dan penyimpanan server Ganjalf ini.",
       liveUpdates: "Pembaruan langsung",
       floatingWindow: "Jendela mengambang",
       showFloatingWindow: "Tampilkan jendela mengambang",
       showFloatingWindowDescription:
-        "Tampilkan penggunaan CPU, RAM, dan GPU di layar di atas Unsloth.",
+        "Tampilkan penggunaan CPU, RAM, dan GPU di layar di atas Ganjalf.",
       liveMonitor: {
         title: "Pemantau langsung",
         apiTitle: "Pemantau API",
@@ -2988,15 +2987,15 @@ export const id = {
         refreshRate: "Laju penyegaran",
         refreshRateDescription: "Seberapa sering monitor mengambang membaca penggunaan memori dan GPU saat terbuka.",
         refreshEvery: "Setiap {seconds} dtk",
-        unsloth: "Unsloth",
+        unsloth: "Ganjalf",
         otherApps: "Aplikasi lain",
         otherInUse: "Penggunaan lain",
         freeLabel: "Kosong",
-        unslothApp: "Aplikasi Unsloth",
-        unslothShare: "Tampilkan bagian Unsloth",
-        unslothShareDescription: "Bagi memori menjadi yang dipakai Unsloth, yang dipakai aplikasi lain, dan yang kosong.",
+        unslothApp: "Aplikasi Ganjalf",
+        unslothShare: "Tampilkan bagian Ganjalf",
+        unslothShareDescription: "Bagi memori menjadi yang dipakai Ganjalf, yang dipakai aplikasi lain, dan yang kosong.",
         modelBreakdown: "Rinci per model",
-        modelBreakdownDescription: "Bagi bagian Unsloth di bilah memori menjadi tiap model yang dimuat dan sisa aplikasi.",
+        modelBreakdownDescription: "Bagi bagian Ganjalf di bilah memori menjadi tiap model yang dimuat dan sisa aplikasi.",
         autoOpen: "Pemantau mengambang terbuka otomatis",
         autoOpenDescription: "Membuka panel kecil saat ada lalu lintas API.",
         cpu: "CPU",
@@ -3089,7 +3088,7 @@ export const id = {
           description: "Gunakan build llama-server Anda sendiri.",
           hint: "Pilih folder llama.cpp yang berisi llama-server, atau build yang menyimpannya di build/bin. Runtime kustom digunakan untuk chat GGUF, embedding, dan model suara yang didukung. Variabel lingkungan tetap diprioritaskan.",
           automatic: "Otomatis (bawaan)",
-          bundled: "Menggunakan runtime llama.cpp yang diinstal oleh Unsloth.",
+          bundled: "Menggunakan runtime llama.cpp yang diinstal oleh Ganjalf.",
           active:
             "llama-server kustom Anda akan digunakan pada pemuatan model berikutnya.",
           environmentManaged: "Dikelola oleh variabel lingkungan {variable}.",
@@ -3117,7 +3116,7 @@ export const id = {
           notInstalled:
             "Tidak ditemukan instalasi llama.cpp terkelola, jadi tidak ada backend yang dapat dialihkan.",
           localLink:
-            "llama.cpp adalah direktori lokal yang Anda tautkan sendiri, jadi Unsloth tidak akan menggantinya.",
+            "llama.cpp adalah direktori lokal yang Anda tautkan sendiri, jadi Ganjalf tidak akan menggantinya.",
           sourceBuild:
             "llama.cpp ini dibuat dari kode sumber, jadi backend-nya tidak dapat dialihkan dari sini.",
           customPath:
@@ -3153,12 +3152,12 @@ export const id = {
         multiModelDescriptionAlways:
           "Memuat model tidak pernah melepas model lain. Model yang tidak muat tidak akan dimuat. Lepas otomatis saat tidak aktif dan pelatihan tetap membebaskan memori.",
         multiModelHint:
-          "Mencakup model chat, ucapan, gambar, dan video. Setiap model chat yang dimuat menjawab permintaan yang menyebut namanya. Dengan beberapa GPU, Unsloth mencoba menempatkan model baru di GPU yang tidak digunakan model lain. “Saat muat” menyisakan sekitar 1 GB. Model yang dimuat bersama model lain mendapatkan memori yang tersisa, sehingga mungkin dimulai dengan konteks lebih pendek. “Saat muat” dan “Selalu” tidak pernah melepas model di GPU lain.",
+          "Mencakup model chat, ucapan, gambar, dan video. Setiap model chat yang dimuat menjawab permintaan yang menyebut namanya. Dengan beberapa GPU, Ganjalf mencoba menempatkan model baru di GPU yang tidak digunakan model lain. “Saat muat” menyisakan sekitar 1 GB. Model yang dimuat bersama model lain mendapatkan memori yang tersisa, sehingga mungkin dimulai dengan konteks lebih pendek. “Saat muat” dan “Selalu” tidak pernah melepas model di GPU lain.",
         allowOversizedLoad: "Izinkan pemuatan model yang terlalu besar",
         allowOversizedLoadDescription:
           "Muat model gambar dan video meskipun pemeriksaan memori menyatakan model tersebut tidak akan muat.",
         allowOversizedLoadHint:
-          "Berlaku jika CPU dan GPU berbagi satu kumpulan memori (Apple Silicon, GPU terintegrasi). Unsloth menolak pemuatan jika perkiraan bobot model lebih besar daripada memori yang tersisa setelah menyisakan ruang untuk sistem operasi. Jika opsi ini aktif, pemuatan tersebut tetap dicoba. Perkiraan dapat meleset ke dua arah: pemuatan yang terlalu besar dapat gagal, menghabiskan seluruh memori, membuat komputer melakukan swap berat atau berhenti merespons, atau menghentikan Unsloth. Nonaktif secara default.",
+          "Berlaku jika CPU dan GPU berbagi satu kumpulan memori (Apple Silicon, GPU terintegrasi). Ganjalf menolak pemuatan jika perkiraan bobot model lebih besar daripada memori yang tersisa setelah menyisakan ruang untuk sistem operasi. Jika opsi ini aktif, pemuatan tersebut tetap dicoba. Perkiraan dapat meleset ke dua arah: pemuatan yang terlalu besar dapat gagal, menghabiskan seluruh memori, membuat komputer melakukan swap berat atau berhenti merespons, atau menghentikan Ganjalf. Nonaktif secara default.",
         mediaIdleUnloadDescription:
           "Bebaskan VRAM dengan melepas model gambar dan video setelah sekian detik tidak aktif. 0 membuat model tetap dimuat, minimum 60.",
         mlockVetoed:
@@ -3217,7 +3216,7 @@ export const id = {
           label: "File cache",
           description:
             "{size} di cache, {reclaimable} di antaranya dapat dihapus sekarang.",
-          hint: "Unduhan paket, kernel yang dikompilasi, dan cache transfer yang dibuat ulang oleh Unsloth saat diperlukan. Model yang diunduh, proyek, chat, pengaturan, dan token Hugging Face Anda tidak pernah dihapus di sini.",
+          hint: "Unduhan paket, kernel yang dikompilasi, dan cache transfer yang dibuat ulang oleh Ganjalf saat diperlukan. Model yang diunduh, proyek, chat, pengaturan, dan token Hugging Face Anda tidak pernah dihapus di sini.",
           keywords:
             "cache caches purge prune clear clean free space disk uv pip npm bun triton inductor cuda numba matplotlib vllm compiled xet temporary hapus bersihkan ruang kosong sementara dikompilasi",
           measuring: "Mengukur ukuran cache...",
@@ -3239,7 +3238,7 @@ export const id = {
           confirmDescription: "Tindakan ini membebaskan sekitar {size}.",
           confirmOneTitle: "Hapus {name}?",
           safety:
-            "Unsloth membuat ulang cache saat berikutnya diperlukan. Model yang diunduh, proyek, chat, pengaturan, dan token Hugging Face Anda tidak disentuh.",
+            "Ganjalf membuat ulang cache saat berikutnya diperlukan. Model yang diunduh, proyek, chat, pengaturan, dan token Hugging Face Anda tidak disentuh.",
           hubCost:
             "Ini adalah cache model. Menghapusnya akan membuat model tersebut diunduh lagi saat Anda menggunakannya berikutnya.",
           datasetsCost:
@@ -3262,7 +3261,7 @@ export const id = {
             numba: "Cache kompilasi Numba",
             matplotlib: "Cache font Matplotlib",
             vllm: "Cache vLLM",
-            unslothCompiled: "Modul terkompilasi Unsloth",
+            unslothCompiled: "Modul terkompilasi Ganjalf",
             hfXet: "Cache transfer Hugging Face",
             hfAssets: "Cache aset Hugging Face",
             hfDatasets: "Cache dataset Hugging Face",
@@ -3302,7 +3301,7 @@ export const id = {
       vscodeNote:
         "VS Code adalah pengecualian: perintah ini menambahkan model yang dilayani ke daftar model Copilot Chat di VS Code (chatLanguageModels.json).",
       intro:
-        "menghubungkan Claude Code, Codex, DeepSeek Harness, Hermes, OpenClaw, OpenCode, dan agen lainnya ke model yang dilayani secara lokal oleh Unsloth, sepenuhnya offline. Perintah ini menjalankan server yang kompatibel dengan OpenAI dan tidak pernah menyentuh file konfigurasi agen Anda.",
+        "menghubungkan Claude Code, Codex, DeepSeek Harness, Hermes, OpenClaw, OpenCode, dan agen lainnya ke model yang dilayani secara lokal oleh Ganjalf, sepenuhnya offline. Perintah ini menjalankan server yang kompatibel dengan OpenAI dan tidak pernah menyentuh file konfigurasi agen Anda.",
       readDocs: "Baca dokumentasi",
       copy: "Salin",
       copied: "Disalin",
@@ -3327,17 +3326,17 @@ export const id = {
       agentDocs: "Buka dokumentasi penyiapan {agent}",
       copyGeneratedCommand: "Salin perintah yang dihasilkan",
       automaticSettingsNote:
-        "Unsloth secara otomatis menerapkan pengaturan yang disarankan model jika Anda belum mengatur flag apa pun.",
+        "Ganjalf secara otomatis menerapkan pengaturan yang disarankan model jika Anda belum mengatur flag apa pun.",
       configurationNote:
         "Anda juga dapat menyesuaikan konfigurasi apa pun. Lihat di bawah atau",
       configurationDocs: "dokumentasi",
       configurationFlagsSuffix: "untuk flag.",
       modelNote:
-        "Claude Code dan Codex memerlukan model GGUF yang dilayani oleh llama-server, atau model MLX. Agen lain juga dapat menggunakan model berbasis transformer; hapus --model untuk menggunakan model yang sudah dimuat di Unsloth.",
+        "Claude Code dan Codex memerlukan model GGUF yang dilayani oleh llama-server, atau model MLX. Agen lain juga dapat menggunakan model berbasis transformer; hapus --model untuk menggunakan model yang sudah dimuat di Ganjalf.",
       subagent: {
         title: "Gunakan model lokal sebagai subagen",
         description:
-          "Biarkan {agent} tetap menggunakan model saat ini dan delegasikan tugas tertentu ke model Unsloth lokal ini.",
+          "Biarkan {agent} tetap menggunakan model saat ini dan delegasikan tugas tertentu ke model Ganjalf lokal ini.",
         setupCommand: "Perintah penyiapan",
         copySetupCommand: "Salin perintah penyiapan subagen",
         usagePrompt: "Lalu di {agent}, ketik:",
@@ -3349,7 +3348,7 @@ export const id = {
       quickstart: {
         title: "Buat perintah",
         description:
-          "Luncurkan agen dengan model yang sedang dimuat di Unsloth. Muat model terlebih dahulu, lalu ganti claude dengan agen yang didukung di bawah.",
+          "Luncurkan agen dengan model yang sedang dimuat di Ganjalf. Muat model terlebih dahulu, lalu ganti claude dengan agen yang didukung di bawah.",
         noneDetected: "Tidak ditemukan CLI agen yang didukung di PATH Anda.",
         installed: "Terinstal",
       },
@@ -3368,9 +3367,9 @@ export const id = {
       options: {
         title: "Opsi umum",
         description:
-          "Flag Unsloth diurai terlebih dahulu; apa pun yang tidak dikenalinya diteruskan langsung ke agen.",
+          "Flag Ganjalf diurai terlebih dahulu; apa pun yang tidak dikenalinya diteruskan langsung ke agen.",
         model:
-          "Pilih model. Tanpa --model, unsloth start menggunakan model yang sedang dimuat di Unsloth dan menampilkan kesalahan jika tidak ada yang dimuat.",
+          "Pilih model. Tanpa --model, unsloth start menggunakan model yang sedang dimuat di Ganjalf dan menampilkan kesalahan jika tidak ada yang dimuat.",
         contextLength:
           "Atur panjang konteks yang diminta (alias: --max-seq-length).",
         ggufVariant: "Pilih varian kuantisasi GGUF.",
@@ -3379,10 +3378,10 @@ export const id = {
         serve: "Aktifkan atau nonaktifkan server lokal otomatis.",
         launch: "Luncurkan agen, atau hanya cetak perintah dan lingkungannya.",
         persist:
-          "Pertahankan penyimpanan agen yang dikelola Unsloth di antara proses.",
+          "Pertahankan penyimpanan agen yang dikelola Ganjalf di antara proses.",
         asSubagent:
-          "Biarkan induk tetap menggunakan model saat ini dan daftarkan Unsloth sebagai subagen lokal (Claude Code, Codex, OpenCode, dan Pi).",
-        apiKey: "Berikan kunci API Unsloth Anda (atau atur UNSLOTH_API_KEY).",
+          "Biarkan induk tetap menggunakan model saat ini dan daftarkan Ganjalf sebagai subagen lokal (Claude Code, Codex, OpenCode, dan Pi).",
+        apiKey: "Berikan kunci API Ganjalf Anda (atau atur UNSLOTH_API_KEY).",
         reasoning:
           "Gunakan penalaran di chat: on, off, atau auto. Auto mengikuti template chat model, yang biasanya berarti on.",
         reasoningEffort:
@@ -3390,14 +3389,14 @@ export const id = {
         yolo: "Lewati permintaan persetujuan. Gunakan hanya di lingkungan tepercaya.",
       },
       remote: {
-        title: "Hubungkan ke Unsloth jarak jauh",
+        title: "Hubungkan ke Ganjalf jarak jauh",
         description:
-          "Arahkan unsloth start ke instans Unsloth yang berjalan di tempat lain dengan mengatur ini sebelum meluncurkan (atau berikan --api-key secara langsung):",
+          "Arahkan unsloth start ke instans Ganjalf yang berjalan di tempat lain dengan mengatur ini sebelum meluncurkan (atau berikan --api-key secara langsung):",
       },
       passthrough: {
         title: "Meneruskan argumen agen",
         description:
-          "Argumen setelah flag Unsloth diteruskan ke agen itu sendiri, sehingga perintah bawaan seperti resume tetap berfungsi:",
+          "Argumen setelah flag Ganjalf diteruskan ke agen itu sendiri, sehingga perintah bawaan seperti resume tetap berfungsi:",
       },
       dryRun: {
         title: "Pratinjau tanpa meluncurkan",
@@ -3498,9 +3497,9 @@ export const id = {
         "scroll autoscroll auto-scroll follow stick bottom jump streaming generating viewport lock hold auto manual gulir otomatis ikuti bawah",
       replyNotification: "Beri tahu saat balasan selesai",
       replyNotificationDescription:
-        "Tampilkan notifikasi sistem saat balasan selesai ketika Unsloth diperkecil atau berada di latar belakang.",
+        "Tampilkan notifikasi sistem saat balasan selesai ketika Ganjalf diperkecil atau berada di latar belakang.",
       replyNotificationBlocked:
-        "Notifikasi diblokir. Izinkan notifikasi untuk Unsloth di pengaturan browser atau sistem Anda, lalu coba lagi.",
+        "Notifikasi diblokir. Izinkan notifikasi untuk Ganjalf di pengaturan browser atau sistem Anda, lalu coba lagi.",
       replyNotificationKeywords:
         "notify notification alert done finished complete ready response reply background minimized desktop sound notifikasi pemberitahuan selesai balasan latar belakang suara",
       showLinkPreviews: "Pratinjau tautan",
@@ -3572,7 +3571,7 @@ export const id = {
       toolResultLimitDescription:
         "Jumlah karakter dari satu hasil alat Python, Terminal, atau MCP yang dibaca model. Default-nya {count}.",
       toolResultLimitHint:
-        "Output Python dan Terminal yang lebih panjang disimpan ke file yang dapat dibaca model per bagian. Batas yang lebih tinggi berlaku untuk model yang berjalan di Unsloth, dan jendela konteks kecil tetap mendapatkan lebih sedikit. Model API tetap menggunakan default kecuali Anda menurunkannya.",
+        "Output Python dan Terminal yang lebih panjang disimpan ke file yang dapat dibaca model per bagian. Batas yang lebih tinggi berlaku untuk model yang berjalan di Ganjalf, dan jendela konteks kecil tetap mendapatkan lebih sedikit. Model API tetap menggunakan default kecuali Anda menurunkannya.",
       toolResultLimitDefault: "{count} (default)",
       toolResultLimitLocked: "Diatur oleh UNSLOTH_TOOL_RESULT_MAX_CHARS",
       toolResultLimitLoadError: "Gagal memuat panjang output alat.",
@@ -3693,7 +3692,7 @@ export const id = {
       importFailed: "Impor gagal.",
       importFromSource: "Impor dari {source}",
       importFromSourceDescription:
-        "Salin percakapan {source} Anda ke Unsloth, dikelompokkan berdasarkan proyeknya.",
+        "Salin percakapan {source} Anda ke Ganjalf, dikelompokkan berdasarkan proyeknya.",
       importingAction: "Mengimpor...",
       importedSourceOneChat: "1 percakapan diimpor dari {source}.",
       importedSourceChatCount: "{count} percakapan diimpor dari {source}.",
@@ -3915,12 +3914,12 @@ export const id = {
     remoteLan: {
       title: "Jarak jauh & LAN",
       description:
-        "Akses Unsloth ini dari perangkat Anda yang lain, melalui jaringan lokal atau URL publik sementara.",
+        "Akses Ganjalf ini dari perangkat Anda yang lain, melalui jaringan lokal atau URL publik sementara.",
     },
     apiKeys: {
       title: "API",
       description:
-        "Akses Unsloth melalui API yang kompatibel dengan OpenAI dan Anthropic.",
+        "Akses Ganjalf melalui API yang kompatibel dengan OpenAI dan Anthropic.",
       readDocs: "Baca dokumentasi API",
       noAccess: "Belum ada akses API.",
       accessTokens: "Token akses",
@@ -3941,7 +3940,7 @@ export const id = {
       expiresInDaysHint: "Kedaluwarsa dalam {n} hari",
       accessFull: "Akses penuh",
       accessInference: "Hanya inferensi",
-      accessFullHint: "Dapat menggunakan seluruh API Unsloth, termasuk memuat, mengunduh, dan menghapus model",
+      accessFullHint: "Dapat menggunakan seluruh API Ganjalf, termasuk memuat, mengunduh, dan menghapus model",
       accessInferenceHint: "Dapat mengobrol dengan model yang dimuat dan melihat daftarnya, tetapi tidak dapat memuat, melepas, atau mengunduh model, atau mengubah pengaturan",
       accessInferenceBadge: "Inferensi",
       accessError: "Tidak dapat mengubah akses kunci ini",
@@ -3967,7 +3966,7 @@ export const id = {
       osWindows: "Windows",
       secureHttps: "HTTPS aman",
       secureHttpsHint:
-        "Port 0.0.0.0 masih dapat dijangkau secara global. Untuk keamanan penuh, luncurkan Unsloth dengan --secure agar hanya tautan HTTPS ini yang terekspos.",
+        "Port 0.0.0.0 masih dapat dijangkau secara global. Untuk keamanan penuh, luncurkan Ganjalf dengan --secure agar hanya tautan HTTPS ini yang terekspos.",
       copyTunnelUrl: "Salin URL tunnel",
       copySnippet: "Salin cuplikan",
       copy: "Salin",
@@ -4110,36 +4109,36 @@ export const id = {
       mcp: {
         title: "Akses agen (MCP)",
         description:
-          "Izinkan agen coding seperti Claude Code dan Codex menggunakan Unsloth melalui MCP.",
+          "Izinkan agen coding seperti Claude Code dan Codex menggunakan Ganjalf melalui MCP.",
         enable: "Izinkan koneksi agen",
         enableDescription:
-          "Melayani /mcp/ untuk permintaan yang membawa kunci API Unsloth.",
+          "Melayani /mcp/ untuk permintaan yang membawa kunci API Ganjalf.",
         lockedByEnv: "Diatur oleh {name}.",
         loadError: "Tidak dapat memuat pengaturan akses agen.",
         saveError: "Tidak dapat menyimpan pengaturan akses agen.",
         agent: "Agen",
         exportKeyHint:
-          "Atur {name} ke kunci API Unsloth sebelum Anda memulai agen.",
+          "Atur {name} ke kunci API Ganjalf sebelum Anda memulai agen.",
         configFileHint: "Tambahkan ini ke {path}.",
         keywords:
           "mcp model context protocol agents claude codex tools agen alat",
       },
     },
     mcp: {
-      title: "Unsloth MCP",
-      keyHint: "Agen masuk dengan kunci API Unsloth.",
+      title: "Ganjalf MCP",
+      keyHint: "Agen masuk dengan kunci API Ganjalf.",
       createKey: "Buat kunci API",
       tools: {
         title: "Alat",
         count: "{on} dari {total} aktif",
         choose: "Pilih alat",
-        dialogTitle: "Alat Unsloth MCP",
+        dialogTitle: "Alat Ganjalf MCP",
         allTools: "Semua alat",
         selectAll: "Pilih semua",
         selectNone: "Jangan pilih apa pun",
         description:
           "Setiap alat yang aktif menambah apa yang dibaca agen sebelum mulai, jadi nonaktifkan yang tidak Anda perlukan. Agen tidak pernah melihat alat yang nonaktif, dan panggilan ke alat itu ditolak. Agen yang sudah terhubung melihat perubahannya saat terhubung ulang.",
-        saveError: "Tidak dapat menyimpan pengaturan alat Unsloth MCP.",
+        saveError: "Tidak dapat menyimpan pengaturan alat Ganjalf MCP.",
         chatNote: "Chat tidak pernah mendapatkan {tools}.",
         groups: {
           models: "Model",
@@ -4209,7 +4208,7 @@ export const id = {
     about: {
       title: "Tentang",
       description: "Dokumentasi, catatan rilis, masukan, dan info build.",
-      studioVersion: "Versi Unsloth",
+      studioVersion: "Versi Ganjalf",
       packageVersion: "Versi Paket",
       desktopAppVersion: "Versi Aplikasi Desktop",
       desktopAppVersionUnavailable: "Tidak tersedia",
@@ -4222,7 +4221,7 @@ export const id = {
       engines: {
         title: "Engine",
         description:
-          "Runtime yang digunakan Unsloth untuk menjalankan model. Pembaruan diinstal di latar belakang, tanpa mulai ulang.",
+          "Runtime yang digunakan Ganjalf untuk menjalankan model. Pembaruan diinstal di latar belakang, tanpa mulai ulang.",
         updatesLabel: "Pembaruan engine",
         notInstalled: "Tidak terinstal",
         available: "{version} tersedia",
@@ -4230,7 +4229,7 @@ export const id = {
         updatesAvailable: "Pembaruan tersedia",
         checking: "Memeriksa pembaruan...",
         checkFailed: "Tidak dapat memeriksa pembaruan. Coba lagi nanti.",
-        unsupported: "Engine instalasi ini dikelola di luar Unsloth.",
+        unsupported: "Engine instalasi ini dikelola di luar Ganjalf.",
         checkForUpdates: "Periksa pembaruan",
         update: "Perbarui",
         updating: "Memperbarui...",
@@ -4252,7 +4251,7 @@ export const id = {
       reportIssue: "Laporkan masalah",
       license: {
         sectionTitle: "Lisensi",
-        studioLabel: "Unsloth",
+        studioLabel: "Ganjalf",
         studioLicense: "AGPL-3.0",
         studioDescription: "Sumber terbuka di bawah GNU AGPL v3.0.",
         libraryLabel: "Unsloth Core",
@@ -4260,19 +4259,19 @@ export const id = {
         libraryDescription: "Dilisensikan di bawah Apache 2.0.",
       },
       dangerZone: "Zona berbahaya",
-      shutDownStudio: "Matikan Unsloth",
+      shutDownStudio: "Matikan Ganjalf",
       shutDownStudioDescription:
-        "Menghentikan server Unsloth dan mengakhiri sesi Anda.",
+        "Menghentikan server Ganjalf dan mengakhiri sesi Anda.",
       shutDown: "Matikan",
       update: {
-        title: "Perbarui Unsloth",
+        title: "Perbarui Ganjalf",
         commandText: "Teks {label}",
         copied: "Disalin",
         copyCommand: "Salin perintah",
         commandCopied: "{label} disalin",
         copyNamedCommand: "Salin {label}",
-        checkingInstall: "Memeriksa cara Unsloth diinstal...",
-        installIntro: "Untuk menginstal atau memperbarui Unsloth:",
+        checkingInstall: "Memeriksa cara Ganjalf diinstal...",
+        installIntro: "Untuk menginstal atau memperbarui Ganjalf:",
         localUpdateHeading: "Pembaruan lokal",
         installCommandUnix: "Perintah instalasi macOS/Linux",
         installCommandWindows: "Perintah instalasi Windows",
@@ -4286,7 +4285,7 @@ export const id = {
           "Instalasi dari kode sumber atau paket VCS terdeteksi. Instal ulang dari jalur lokal asli atau URL Git.",
         repoCheckoutFallback:
           "Jika Anda masih memiliki checkout repo, jalankan penginstal lokal dari sana:",
-        restartAfterUpdate: "Mulai ulang Unsloth setelah memperbarui.",
+        restartAfterUpdate: "Mulai ulang Ganjalf setelah memperbarui.",
         desktopReady: "Pembaruan aplikasi desktop",
         desktopReadyDescription:
           "Periksa apakah versi aplikasi desktop yang lebih baru tersedia.",
@@ -4296,14 +4295,14 @@ export const id = {
         desktopAvailableDescription:
           "Perbarui sekarang dan aplikasi desktop akan dimulai ulang setelah selesai.",
         desktopExternalServer:
-          "Terhubung ke server Unsloth di port {port} yang tidak dijalankan oleh aplikasi ini, seperti `unsloth studio` di terminal. Hentikan server itu di tempat ia dijalankan, lalu tutup dan buka kembali aplikasi untuk memperbarui.",
+          "Terhubung ke server Ganjalf di port {port} yang tidak dijalankan oleh aplikasi ini, seperti `unsloth studio` di terminal. Hentikan server itu di tempat ia dijalankan, lalu tutup dan buka kembali aplikasi untuk memperbarui.",
         desktopManualInstall:
           "Buka halaman rilis untuk menginstal paket Linux terbaru.",
         desktopCheckFailed: "Tidak dapat memeriksa pembaruan",
         desktopCheckFailedDescription: "Periksa koneksi Anda dan coba lagi.",
         desktopCurrent: "Aplikasi desktop sudah terbaru",
         desktopCurrentDescription:
-          "Unsloth akan terus memeriksa secara otomatis.",
+          "Ganjalf akan terus memeriksa secara otomatis.",
         checkForUpdates: "Periksa pembaruan",
         checkAgain: "Periksa lagi",
         retryCheck: "Coba lagi",
@@ -4311,7 +4310,7 @@ export const id = {
         updateNow: "Perbarui sekarang",
         openReleasePage: "Buka halaman rilis",
         unknownInstall:
-          "Tidak dapat mendeteksi cara Unsloth diinstal. Untuk instalasi melalui penginstal atau PyPI, gunakan perintah di atas.",
+          "Tidak dapat mendeteksi cara Ganjalf diinstal. Untuk instalasi melalui penginstal atau PyPI, gunakan perintah di atas.",
         localCheckout:
           "Untuk instalasi dari checkout lokal, jalankan penginstal lokal dari checkout tersebut:",
         docs: "Dokumentasi instalasi:",
@@ -4908,7 +4907,7 @@ export const id = {
         decisionColumnsMissing:
           "Model keputusan memerlukan kolom state, questions, dan gold (atau answers). Tidak ada: {columns}.",
         decisionOwnerOnly:
-          "Hanya pemilik Unsloth yang dapat melakukan fine-tune model keputusan.",
+          "Hanya pemilik Ganjalf yang dapat melakukan fine-tune model keputusan.",
         hfDatasetRequired: "Pilih dataset Hugging Face terlebih dahulu.",
         hfDatasetSplitRequired:
           "Pilih atau masukkan split pelatihan terlebih dahulu.",
@@ -4917,7 +4916,7 @@ export const id = {
       },
       startFailed: "Gagal memulai pelatihan",
       startUnconfirmed:
-        "Unsloth tidak dapat mengonfirmasi apakah pelatihan sudah dimulai. Memeriksa status di latar belakang.",
+        "Ganjalf tidak dapat mengonfirmasi apakah pelatihan sudah dimulai. Memeriksa status di latar belakang.",
       stopFailed: "Gagal menghentikan pelatihan",
       trainingStillActiveTitle: "Pelatihan masih aktif",
       stopBeforeConfig:
@@ -5211,7 +5210,7 @@ export const id = {
     clearSearch: "Hapus pencarian",
     readOnlyClaude:
       "Hanya-baca: ditemukan di ~/.claude/skills. Edit file di sana.",
-    readOnlyBundled: "Hanya-baca: bawaan Unsloth.",
+    readOnlyBundled: "Hanya-baca: bawaan Ganjalf.",
     readOnlyLinked:
       "Hanya-baca: entri ini adalah tautan. Edit file di lokasi aslinya.",
     characters: "{count} karakter",
@@ -5228,7 +5227,7 @@ export const id = {
     sectionClaudeHint:
       "Ditemukan di ~/.claude/skills. Hanya-baca di sini; edit file di sana.",
     sectionBundled: "Bawaan",
-    sectionBundledHint: "Disertakan dengan Unsloth. Hanya-baca.",
+    sectionBundledHint: "Disertakan dengan Ganjalf. Hanya-baca.",
     linked: "Tautan",
     discardTitle: "Buang perubahan?",
     discardDescription:
@@ -5449,15 +5448,15 @@ export const id = {
       modelLoaded: "Model apa pun yang sedang dimuat",
       modelOnDevice: "Di perangkat ini",
       modelNote:
-        "Jika model ini belum dimuat saat tugas dijalankan, Unsloth akan bertanya terlebih dahulu.",
+        "Jika model ini belum dimuat saat tugas dijalankan, Ganjalf akan bertanya terlebih dahulu.",
       modelNoteAllowed:
-        "Memuat model ini hanya saat Anda tidak menggunakan Unsloth, lalu mengembalikan model yang sebelumnya Anda gunakan.",
+        "Memuat model ini hanya saat Anda tidak menggunakan Ganjalf, lalu mengembalikan model yang sebelumnya Anda gunakan.",
       modelEmpty:
         "Unduh model di Hub model atau tambahkan koneksi untuk memilih model lain.",
       modelMissing: "{model} (tidak ada di perangkat ini)",
       allowLoad: "Beralih otomatis saat saya tidak ada",
       allowLoadHint:
-        "Saat tugas ini jatuh tempo dan Anda belum menggunakan Unsloth selama 5 menit, Unsloth memuat model ini tanpa bertanya, menjalankan tugas, lalu beralih kembali ke model yang sebelumnya Anda gunakan. Jika Anda sedang menggunakan Unsloth atau melatih model pada saat itu, proses dilewati dan model Anda tidak diubah. Jika nonaktif, Unsloth bertanya sebelum memuat.",
+        "Saat tugas ini jatuh tempo dan Anda belum menggunakan Ganjalf selama 5 menit, Ganjalf memuat model ini tanpa bertanya, menjalankan tugas, lalu beralih kembali ke model yang sebelumnya Anda gunakan. Jika Anda sedang menggunakan Ganjalf atau melatih model pada saat itu, proses dilewati dan model Anda tidak diubah. Jika nonaktif, Ganjalf bertanya sebelum memuat.",
       reasoning: "Upaya berpikir",
       reasoningDefault: "Default",
       reasoningOff: "Nonaktif",
@@ -5478,12 +5477,12 @@ export const id = {
       modelLoadFailed:
         "Tidak dapat memuat model tugas. Pastikan model masih diunduh di Hub model.",
       modelBusy:
-        "Dilewati karena Anda sedang menggunakan Unsloth, sehingga model Anda tidak diubah.",
+        "Dilewati karena Anda sedang menggunakan Ganjalf, sehingga model Anda tidak diubah.",
       connectionUnavailable:
         "Koneksi tugas tidak ada atau dinonaktifkan. Periksa di Koneksi.",
       timeout: "Model terlalu lama menjawab.",
       cancelled: "Proses dihentikan sebelum selesai.",
-      interrupted: "Unsloth ditutup sebelum proses selesai.",
+      interrupted: "Ganjalf ditutup sebelum proses selesai.",
       empty: "Model mengembalikan jawaban kosong.",
       unknown: "Proses gagal.",
       saveFailed: "Tidak dapat menyimpan tugas",
@@ -5496,7 +5495,7 @@ export const id = {
       description:
         "“{title}” berjalan di {model}, yang belum dimuat. Menjalankannya akan memuat {model} hingga selesai, lalu mengembalikan model yang sebelumnya Anda gunakan.",
       always:
-        "Jangan tanya lagi. Beralih hanya saat saya tidak menggunakan Unsloth.",
+        "Jangan tanya lagi. Beralih hanya saat saya tidak menggunakan Ganjalf.",
       notNow: "Jangan sekarang",
       load: "Muat dan jalankan",
     },
@@ -5508,7 +5507,7 @@ export const id = {
       view: "Lihat",
     },
     notificationBody:
-      "Tugas terjadwal Anda telah selesai. Buka Unsloth untuk membaca jawabannya.",
+      "Tugas terjadwal Anda telah selesai. Buka Ganjalf untuk membaca jawabannya.",
   },
   library: {
     tabs: {
@@ -5670,7 +5669,7 @@ export const id = {
         "Ucapan, musik, dan stem yang Anda buat di halaman Audio muncul di sini.",
       modelsTitle: "Belum ada model hasil fine-tune",
       modelsDescription:
-        "Model yang Anda latih atau ekspor di Unsloth muncul di sini.",
+        "Model yang Anda latih atau ekspor di Ganjalf muncul di sini.",
       createFolder: "Buat folder",
       generateImage: "Buat gambar",
       generateVideo: "Buat video",
@@ -6164,7 +6163,7 @@ export const id = {
     signInToChange:
       "Masuk sekali dengan kredensial awal untuk mengubah kata sandi.",
     alreadyUpdated: "Kata sandi sudah diperbarui. Gunakan layar masuk.",
-    busy: "Unsloth sedang sibuk. Coba lagi sebentar lagi.",
+    busy: "Ganjalf sedang sibuk. Coba lagi sebentar lagi.",
     updateFailed: "Pembaruan kata sandi gagal.",
     loadFailed: "Gagal memuat.",
     failed: "Autentikasi gagal.",
@@ -6252,7 +6251,7 @@ export const id = {
   },
   desktopStartup: {
     checking: "Memeriksa...",
-    installPrompt: "Untuk menginstal Unsloth, klik Mulai.",
+    installPrompt: "Untuk menginstal Ganjalf, klik Mulai.",
     getStarted: "Mulai",
     chatOnly: "Hanya chat: instalasi lebih kecil, tanpa pelatihan",
     installLocation: "Lokasi instalasi:",
@@ -6271,7 +6270,7 @@ export const id = {
       preparingDetail: "Memeriksa apa yang dibutuhkan komputer ini.",
       downloading: "Mengunduh komponen yang diperlukan...",
       downloadingDetail: "Membuat lingkungan lokal Anda.",
-      installing: "Menginstal Unsloth...",
+      installing: "Menginstal Ganjalf...",
       installingDetail: "Menyiapkan alat AI lokal...",
       finishing: "Menyelesaikan penyiapan...",
       finishingDetail: "Menyiapkan semuanya.",
@@ -6297,7 +6296,7 @@ export const id = {
       upgradeFailed: "Tidak dapat meningkatkan ke instalasi lengkap",
       updateFailed: "Pembaruan gagal",
     },
-    closing: "Menutup Unsloth Desktop...",
+    closing: "Menutup Ganjalf Desktop...",
     closingDetail: "Mematikan backend.",
     diskFull: "Ruang disk tidak cukup",
     setupFailed: "Penyiapan mengalami masalah",
@@ -6308,7 +6307,7 @@ export const id = {
       packages: "Paket sistem berikut perlu diinstal:",
       allow: "Izinkan",
     },
-    starting: "Memulai Unsloth...",
+    starting: "Memulai Ganjalf...",
     loadingProjects: "Memuat proyek...",
     loadingModels: "Memuat model...",
     nearlyDone: "Hampir selesai...",
@@ -6341,7 +6340,7 @@ export const id = {
     banner: {
       dismiss: "Tutup notifikasi pembaruan aplikasi",
       failedTitle: "Pembaruan aplikasi gagal",
-      newVersion: "Versi Unsloth baru",
+      newVersion: "Versi Ganjalf baru",
       backendRecovered: "Backend pulih. Diagnostik masih tersedia.",
       linuxManual: "Buka halaman rilis GitHub untuk menginstal paket Linux",
       available: "Pembaruan aplikasi baru tersedia",
@@ -6392,9 +6391,9 @@ export const id = {
     newBackend: "Backend runtime baru",
     newUpdate: "Pembaruan runtime baru",
     hideUpdate:
-      "Sembunyikan pembaruan {component} hingga Unsloth dibuka kembali",
+      "Sembunyikan pembaruan {component} hingga Ganjalf dibuka kembali",
     hideUpdates:
-      "Sembunyikan pembaruan {components} hingga Unsloth dibuka kembali",
+      "Sembunyikan pembaruan {components} hingga Ganjalf dibuka kembali",
     whatsNew: "Yang baru",
     hideWhatsNew: "Sembunyikan yang baru",
     later: "Nanti",
@@ -6458,7 +6457,7 @@ export const id = {
     },
   },
   onboarding: {
-    dialogTitle: "Siapkan Unsloth",
+    dialogTitle: "Siapkan Ganjalf",
     close: "Tutup",
     back: "Kembali",
     continue: "Lanjutkan",
@@ -6466,15 +6465,14 @@ export const id = {
     getStarted: "Mulai",
     progress: "Langkah {current} dari {total}",
     welcome: {
-      title: "Selamat datang di Unsloth",
+      title: "Selamat datang di Ganjalf",
       titleName: "Selamat datang, {name}",
       body: "Jalankan dan latih model terbuka, langsung di komputer Anda.",
     },
     profile: {
       label: "Nama Anda",
       placeholder: "Kami harus memanggil Anda apa?",
-      initials: "Inisial",
-      sloth: "Kungkang",
+      defaultPicture: "Logo Ganjalf",
       upload: "Unggah",
       uploading: "Mengunggah…",
       yours: "Foto Anda",

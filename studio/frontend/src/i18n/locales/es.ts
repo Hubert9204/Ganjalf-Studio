@@ -73,7 +73,7 @@ export const es = {
     materialLiquid3d: "Liquid Glass 3D",
     materialMacos: "Vidrio del sistema macOS",
     materialMacosNote: "Usa el material de ventana translúcido de macOS, así que se ve tu escritorio a través.",
-    materialNativeFailed: "Esta versión de Unsloth Desktop no puede usar el material de macOS. Actualiza la aplicación para activarlo.",
+    materialNativeFailed: "Esta versión de Ganjalf Desktop no puede usar el material de macOS. Actualiza la aplicación para activarlo.",
     glassTheme: "Tema de cristal",
     materialStyle: "Estilo",
     materialMenus: "Menús de vidrio",
@@ -87,18 +87,18 @@ export const es = {
   },
 
   linkMenu: {
-    openInBrowser: "Abrir en el navegador de Unsloth",
+    openInBrowser: "Abrir en el navegador de Ganjalf",
     openExternal: "Abrir en el navegador externo",
     copyLink: "Copiar enlace",
     saveLinkAs: "Guardar enlace como…",
-    alwaysInBrowser: "Abrir siempre los enlaces en el navegador de Unsloth",
+    alwaysInBrowser: "Abrir siempre los enlaces en el navegador de Ganjalf",
     linkCopied: "Enlace copiado",
     copyFailed: "No se pudo copiar.",
     saveFailed: "No se pudo guardar el archivo.",
     openFile: "Abrir archivo",
     openDefaultApp: "Abrir en la app predeterminada",
     openWith: "Abrir con",
-    unslothBrowser: "Navegador de Unsloth",
+    unslothBrowser: "Navegador de Ganjalf",
     newChat: "Nuevo chat",
     browserTab: "Nueva pestaña del navegador",
     saveAs: "Guardar como…",
@@ -178,21 +178,21 @@ export const es = {
       siteInvalid: "Escribe un sitio como example.com o *.example.com.",
     },
     agent: {
-      working: "Unsloth está navegando en esta pestaña",
-      waiting: "Unsloth necesita tu respuesta en el navegador para {chat}",
+      working: "Ganjalf está navegando en esta pestaña",
+      waiting: "Ganjalf necesita tu respuesta en el navegador para {chat}",
       otherChat: "otro chat",
       show: "Mostrar",
       stop: "Detener",
       allow: "Permitir",
       deny: "Denegar",
       ask: {
-        open: "¿Permitir que Unsloth abra {host}?",
-        signIn: "¿Permitir que Unsloth inicie sesión en {host}?",
-        submit: "¿Permitir que Unsloth envíe este formulario en {host}?",
-        click: "¿Permitir que Unsloth haga clic en «{name}» en {host}?",
-        history: "¿Permitir que Unsloth lea tu historial de navegación?",
-        script: "¿Permitir que Unsloth ejecute este script en {host}?",
-        pointer: "¿Permitir que Unsloth haga clic en partes sin etiqueta de {host}, como un lienzo?",
+        open: "¿Permitir que Ganjalf abra {host}?",
+        signIn: "¿Permitir que Ganjalf inicie sesión en {host}?",
+        submit: "¿Permitir que Ganjalf envíe este formulario en {host}?",
+        click: "¿Permitir que Ganjalf haga clic en «{name}» en {host}?",
+        history: "¿Permitir que Ganjalf lea tu historial de navegación?",
+        script: "¿Permitir que Ganjalf ejecute este script en {host}?",
+        pointer: "¿Permitir que Ganjalf haga clic en partes sin etiqueta de {host}, como un lienzo?",
       },
       step: {
         open: "Abriendo {detail}",
@@ -292,7 +292,7 @@ export const es = {
     openLinksSetting: "Abrir enlaces en",
     openLinksSettingDescription: "Dónde se abren los enlaces del chat: en tu navegador predeterminado o en una pestaña del navegador junto a la conversación. Los enlaces a direcciones locales siempre se abren en tu navegador predeterminado.",
     linkDestinationDefault: "Navegador predeterminado",
-    linkDestinationPanel: "Navegador de Unsloth",
+    linkDestinationPanel: "Navegador de Ganjalf",
     openFilesSetting: "Abrir archivos en el navegador",
     openFilesSettingDescription: "Los documentos adjuntos, como PDF, archivos de Office, HTML y texto, se abren en una pestaña junto a la conversación en lugar de una ventana de vista previa.",
     searchEngineSetting: "Motor de búsqueda",
@@ -332,7 +332,7 @@ export const es = {
     importBookmarksDoneOne: "Se importó {count} marcador.",
     importBookmarksDoneMany: "Se importaron {count} marcadores.",
     importBookmarksNone: "No hay marcadores nuevos en ese archivo.",
-    importBookmarksPartial: "Se importaron {count}, pero {leftOut} más no cupieron: Unsloth guarda hasta {max} marcadores.",
+    importBookmarksPartial: "Se importaron {count}, pero {leftOut} más no cupieron: Ganjalf guarda hasta {max} marcadores.",
     importBookmarksFailed: "No se pudo leer ese archivo. Elige un archivo HTML de marcadores exportado desde un navegador.",
     downloadsTitle: "Descargas",
     askWhereToSaveSetting: "Preguntar dónde guardar cada archivo",
@@ -375,7 +375,7 @@ export const es = {
     importHistoryDoneOne: "Se ha importado {count} visita.",
     importHistoryDoneMany: "Se han importado {count} visitas.",
     importHistoryNone: "No hay visitas nuevas en ese archivo.",
-    importHistoryPartial: "Se han importado {count}, pero se han omitido {leftOut} visitas más antiguas: superan el periodo o el número de visitas que Unsloth conserva.",
+    importHistoryPartial: "Se han importado {count}, pero se han omitido {leftOut} visitas más antiguas: superan el periodo o el número de visitas que Ganjalf conserva.",
     importHistoryFailed: "No se ha podido leer ese archivo. Elige un archivo History.json exportado de Safari o Google Takeout.",
     downloadSiteAllow: "Permitir siempre",
     downloadSiteAllowAll: "Permitir también programas",
@@ -415,7 +415,7 @@ export const es = {
     annotationScreenshotsAlways: "Incluir siempre",
     annotationScreenshotsNever: "No incluir nunca",
     clearDataSetting: "Borrar datos de navegación",
-    clearDataSettingDescription: "Borra el historial de navegación, el historial de descargas y las páginas en caché. Las páginas guardan cookies y datos de sitios solo hasta que se recarga Unsloth.",
+    clearDataSettingDescription: "Borra el historial de navegación, el historial de descargas y las páginas en caché. Las páginas guardan cookies y datos de sitios solo hasta que se recarga Ganjalf.",
     manage: "Administrar",
     fullView: {
       enter: "Vista completa",
@@ -529,7 +529,7 @@ export const es = {
       pathCopied: "Ruta copiada",
       openFailed: "No se pudo abrir {name}.",
       wrap: "Ajustar líneas",
-      reactNeedsNode: "Las vistas previas de React necesitan Node.js 20.19 o posterior. Instálalo si falta y vuelve a ejecutar la configuración de Unsloth.",
+      reactNeedsNode: "Las vistas previas de React necesitan Node.js 20.19 o posterior. Instálalo si falta y vuelve a ejecutar la configuración de Ganjalf.",
       reactFailed: "No se pudo preparar esta vista previa. Vuelve a ejecutarla para reintentarlo.",
     },
     pages: {
@@ -609,7 +609,7 @@ export const es = {
       botCheckTitle: "Este sitio comprueba que usas un navegador real",
       botCheckDescription: "{host} pide a los visitantes que demuestren que son personas, y la vista de la app no puede hacerlo aquí. Ábrelo en tu navegador.",
       botCheckDescriptionWeb: "{host} pide a los visitantes que demuestren que son personas, y la vista de la app no puede hacerlo aquí. Ábrelo en tu navegador o en la app {app}, que sí puede abrirlo.",
-      desktopApp: "Unsloth Desktop",
+      desktopApp: "Ganjalf Desktop",
       resubmit: "Esta página proviene de un formulario. Volver a cargarla envía el formulario de nuevo, lo que podría repetir lo que hizo.",
       upload: "Las subidas de archivos no funcionan en esta vista. Abre la página en el navegador del sistema para enviarla.",
       scriptNavigation: "Esta página intentó ir a otra dirección mediante un script, algo que esta vista no puede seguir. Ábrela en el navegador del sistema.",
@@ -624,7 +624,7 @@ export const es = {
       notMarked: "{name} se guardó, pero no se pudo marcar como descargado de internet, así que tu sistema no avisará antes de abrirlo.",
       blocked: "Esta dirección no se puede abrir en el panel del navegador. Solo abre sitios web públicos.",
       blockedLocal: "Esta dirección local no se puede abrir aquí. Escríbela en la barra de direcciones para abrirla.",
-      studioAddress: "Esta es la dirección del propio Unsloth, así que no se puede abrir en el panel del navegador.",
+      studioAddress: "Esta es la dirección del propio Ganjalf, así que no se puede abrir en el panel del navegador.",
       clearDataSettingDescription: "Borra el historial de navegación, el historial de descargas, las páginas en caché y las cookies y datos de sitios, lo que cierra tu sesión en los sitios.",
       clearDataDescription: "Esto borra el historial de navegación, el historial de descargas, las páginas en caché y las cookies y datos de sitios, lo que cierra tu sesión en los sitios. Los archivos descargados se quedan en tu equipo.",
       clearDataFailed: "No se pudieron borrar los datos de sitios. Inténtalo de nuevo.",
@@ -651,15 +651,15 @@ export const es = {
       anyApp: "Uso del ordenador",
       anyAppDescription: "Permite que los modelos vean la pantalla y controlen el <b>ratón y el teclado</b>. Los chats piden permiso antes de empezar, antes de usar una app nueva y antes de cualquier acción arriesgada. Las capturas de pantalla se envían al modelo con el que chateas.",
       browser: "Navegador",
-      desktopOnlyDescription: "El uso del ordenador funciona en la aplicación de escritorio de Unsloth. Abre estos ajustes allí para activarlo.",
-      browserDescription: "Permite que los modelos abran páginas en el panel del navegador de Unsloth, las lean y hagan clic y escriban por ti.",
+      desktopOnlyDescription: "El uso del ordenador funciona en la aplicación de escritorio de Ganjalf. Abre estos ajustes allí para activarlo.",
+      browserDescription: "Permite que los modelos abran páginas en el panel del navegador de Ganjalf, las lean y hagan clic y escriban por ti.",
       screen: "Ver la pantalla",
       screenDescription: "macOS lo pide en «Grabación de pantalla y audio del sistema».",
       input: "Usar el ratón y el teclado",
       inputDescription: "macOS lo pide en «Accesibilidad».",
       allowed: "Permitido",
       allow: "Permitir",
-      restartNote: "Después de permitir ambos en Ajustes del Sistema, reinicia Unsloth.",
+      restartNote: "Después de permitir ambos en Ajustes del Sistema, reinicia Ganjalf.",
       coordinates: "Cómo apunta el modelo",
       coordinatesDescription: "Automático elige según la familia del modelo. Cámbialo si los clics caen en el lugar equivocado.",
       coordinatesAuto: "Automático",
@@ -715,7 +715,7 @@ export const es = {
     seedHelp: "Establece la semilla aleatoria del motor. Los chats simultáneos aún pueden cambiar las respuestas muestreadas.",
     default: "Predeterminado",
     installRequired: "requiere instalación",
-    ownerRequired: "Pide al propietario de Unsloth que instale este motor.",
+    ownerRequired: "Pide al propietario de Ganjalf que instale este motor.",
     cancelInstall: "Cancelar instalación",
     installed: "Instalado: {version}",
     repair: "Reparar",
@@ -728,8 +728,8 @@ export const es = {
     installAndLoad: "Instalar y cargar",
     confirm: "¿Instalar {engine} {version}? Puede descargar varios GB.",
     confirmSized: "¿Instalar {engine} {version}? Unos {size} de descarga.",
-    wslSetup: "En Windows, {engine} se ejecuta en un entorno WSL2 privado que configura Unsloth. Verás una solicitud de administrador y quizá tengas que reiniciar.",
-    wslReady: "En Windows, {engine} se ejecuta dentro del entorno WSL2 privado de Unsloth.",
+    wslSetup: "En Windows, {engine} se ejecuta en un entorno WSL2 privado que configura Ganjalf. Verás una solicitud de administrador y quizá tengas que reiniciar.",
+    wslReady: "En Windows, {engine} se ejecuta dentro del entorno WSL2 privado de Ganjalf.",
     wslRestart: "Reinicia Windows para terminar de activar WSL2 y luego vuelve a hacer clic en Instalar.",
     background: "Se instala en segundo plano.",
     failed: "No se pudo instalar el motor. Vuelve a intentarlo o usa el motor predeterminado.",
@@ -748,10 +748,10 @@ export const es = {
     copyCommand: "Copiar comando",
     copied: "Comando copiado",
     copyFailed: "No se pudo copiar el comando",
-    copiedRunIt: "Comando copiado. Ejecútalo en una terminal del equipo donde se ejecuta Unsloth y cambia a Alto.",
-    ownerOnly: "Solo el propietario puede instalarlo, desde el equipo donde se ejecuta Unsloth.",
+    copiedRunIt: "Comando copiado. Ejecútalo en una terminal del equipo donde se ejecuta Ganjalf y cambia a Alto.",
+    ownerOnly: "Solo el propietario puede instalarlo, desde el equipo donde se ejecuta Ganjalf.",
     windowsNote: "Necesita un paso de administrador tras cada reinicio. MXC es una vista previa, no un límite de seguridad.",
-    running: "Configurando. Aprueba la solicitud de contraseña o de administrador en el equipo donde se ejecuta Unsloth…",
+    running: "Configurando. Aprueba la solicitud de contraseña o de administrador en el equipo donde se ejecuta Ganjalf…",
     succeeded: "El sandbox del sistema está listo. Sandbox Alto está activado.",
     stillUnavailable: "La configuración terminó, pero el sandbox del sistema todavía no supera su comprobación.",
     declined: "Se rechazó la solicitud de contraseña o de administrador.",
@@ -985,7 +985,7 @@ export const es = {
       troubleshooting: "Solución de problemas",
       systemStatus: "Estado del sistema",
       sendFeedback: "Enviar comentarios",
-      about: "Acerca de Unsloth",
+      about: "Acerca de Ganjalf",
     },
     find: {
       label: "Buscar en la página",
@@ -1005,7 +1005,7 @@ export const es = {
     },
     beta: "BETA",
     brand: "unsloth",
-    product: "Unsloth",
+    product: "Ganjalf",
     accountMenu: "Menú de cuenta de {name}",
     updateAvailable: "Actualización disponible",
     resize: {
@@ -1014,7 +1014,7 @@ export const es = {
       drag: "Arrastra para redimensionar",
     },
     aria: {
-      home: "Inicio de Unsloth",
+      home: "Inicio de Ganjalf",
       closeSidebar: "Cerrar barra lateral",
       openSidebar: "Abrir barra lateral",
       resizeSidebar: "Redimensionar o contraer la barra lateral",
@@ -1217,7 +1217,7 @@ export const es = {
       signInNameDescription: "El nombre que escribes para iniciar sesión cuando esta instalación tiene más de una cuenta. unsloth también funciona siempre. Déjalo vacío para usar solo unsloth.",
       signInNameSave: "Guardar nombre",
       title: "Cuentas",
-      description: "Crea cuentas privadas de Unsloth. Los nuevos usuarios inician sesión con un código de configuración de un solo uso y eligen una contraseña.",
+      description: "Crea cuentas privadas de Ganjalf. Los nuevos usuarios inician sesión con un código de configuración de un solo uso y eligen una contraseña.",
       username: "Nombre de usuario",
       create: "Crear cuenta",
       createDescription: "Comparte un código de configuración para que elija su propia contraseña.",
@@ -1266,7 +1266,7 @@ export const es = {
     title: "Configuración",
     dialog: {
       title: "Configuración",
-      description: "Gestiona tus preferencias de Unsloth.",
+      description: "Gestiona tus preferencias de Ganjalf.",
       closeAriaLabel: "Cerrar configuración",
       searchPlaceholder: "Buscar en la configuración…",
       searchNoResults: "No se encontró ninguna opción.",
@@ -1308,7 +1308,7 @@ export const es = {
       showChatToolFilesDescription: "Archivos que el código y las herramientas crearon en los chats.",
       showGeneratedMedia: "Contenido generado",
       showGeneratedMediaDescription: "Imágenes, videos y audio de las páginas Imágenes, Video y Audio.",
-      showFineTunesDescription: "Modelos que entrenaste o exportaste en Unsloth.",
+      showFineTunesDescription: "Modelos que entrenaste o exportaste en Ganjalf.",
       deletingSection: "Eliminación",
       confirmDelete: "Confirmar antes de eliminar",
       confirmDeleteDescription: "Preguntar antes de eliminar archivos y carpetas de la Biblioteca.",
@@ -1330,13 +1330,13 @@ export const es = {
       storageOpen: "Abrir",
       storageError: "No se pudo leer el almacenamiento de la Biblioteca.",
       locationsSection: "Archivos en el disco",
-      locationsDescription: "Dónde guarda Unsloth cada tipo de archivo. Las carpetas de la biblioteca son etiquetas dentro de Unsloth, no carpetas en el disco. Los ajustes finos y las exportaciones se quedan donde están, porque el entrenamiento y los chats los encuentran por su ruta.",
+      locationsDescription: "Dónde guarda Ganjalf cada tipo de archivo. Las carpetas de la biblioteca son etiquetas dentro de Ganjalf, no carpetas en el disco. Los ajustes finos y las exportaciones se quedan donde están, porque el entrenamiento y los chats los encuentran por su ruta.",
       locationUploads: "Archivos subidos a la biblioteca",
       locationExports: "Exportaciones",
       revealFailed: "No se pudo abrir el administrador de archivos",
       locationReset: "Restablecer",
       locationMoveTitle: "Mover {name} a una carpeta nueva",
-      locationMoveDescription: "Elige cualquier carpeta. Si ya tiene archivos, Unsloth crea su propia carpeta dentro. Todo lo que ya está aquí se mueve también.",
+      locationMoveDescription: "Elige cualquier carpeta. Si ya tiene archivos, Ganjalf crea su propia carpeta dentro. Todo lo que ya está aquí se mueve también.",
       locationMoveAction: "Mover aquí",
       locationMoving: "Moviendo {name}…",
       locationMoved: "{name} movido",
@@ -1443,7 +1443,7 @@ export const es = {
         },
         logOut: {
           label: "Cerrar sesión",
-          description: "Salir de Unsloth",
+          description: "Salir de Ganjalf",
         },
         approveToolRequest: {
           label: "Aprobar solicitud",
@@ -1650,12 +1650,12 @@ export const es = {
       terminal: "Terminal",
       osIsolation: "Sandbox del sistema ({backend})",
       softwareSafeguards: "Protecciones por software",
-      noReason: "Aquí todavía no funciona ningún sandbox del sistema, así que Unsloth revisa cada llamada.",
+      noReason: "Aquí todavía no funciona ningún sandbox del sistema, así que Ganjalf revisa cada llamada.",
       runsInCmd: "Se ejecuta en cmd.exe, porque Git Bash no puede iniciarse en el sandbox de Windows.",
       loadError: "No se pudo cargar el estado de la sandbox",
       saveError: "No se pudo guardar el ajuste de la sandbox",
       prepareError: "No se pudo preparar este PC",
-      unsupported: "Este servidor de Unsloth aún no informa del estado de la sandbox. Actualiza Unsloth para gestionarlo aquí.",
+      unsupported: "Este servidor de Ganjalf aún no informa del estado de la sandbox. Actualiza Ganjalf para gestionarlo aquí.",
       windowsSection: "Sandbox de Windows (versión preliminar)",
       windowsDescription: "El sandbox MXC de Microsoft. Usa el contenedor integrado en Windows o, en versiones de Windows sin él, una alternativa.",
       builtinLabel: "Contenedor integrado",
@@ -1664,10 +1664,10 @@ export const es = {
       optInLabel: "Usar el sandbox alternativo",
       optInDescription: "Para versiones de Windows sin el contenedor integrado. Así, Python y Terminal solo pueden modificar archivos en la carpeta del chat.",
       optInNotNeeded: "No hace falta en este PC, porque el contenedor integrado funciona.",
-      disclosure: "La alternativa requiere un paso único de administrador, Preparar este PC, que hay que repetir después de cada reinicio. Mientras se ejecuta una herramienta, Unsloth le da acceso temporal a las carpetas que necesita. MXC todavía es una versión preliminar, no una barrera de seguridad.",
+      disclosure: "La alternativa requiere un paso único de administrador, Preparar este PC, que hay que repetir después de cada reinicio. Mientras se ejecuta una herramienta, Ganjalf le da acceso temporal a las carpetas que necesita. MXC todavía es una versión preliminar, no una barrera de seguridad.",
       lockedDacl: "Definido por UNSLOTH_MXC_ALLOW_DACL_FALLBACK",
       grantsLabel: "Inicio más rápido de herramientas",
-      grantsDescription: "Mantiene el acceso de solo lectura a las carpetas de runtime propias de Unsloth entre llamadas. Si está desactivado, cada llamada tarda unos segundos más en iniciarse.",
+      grantsDescription: "Mantiene el acceso de solo lectura a las carpetas de runtime propias de Ganjalf entre llamadas. Si está desactivado, cada llamada tarda unos segundos más en iniciarse.",
       lockedGrants: "Definido por UNSLOTH_MXC_PERSISTENT_READ_GRANTS",
       memoryLabel: "Límite de memoria",
       memoryDescription: "Memoria máxima que puede reservar una llamada de Python o Terminal en el sandbox. Se aplica desde la próxima llamada. El valor predeterminado es {defaultSize} GB.",
@@ -1686,7 +1686,7 @@ export const es = {
       prepDeclined: "Se rechazó la solicitud de administrador.",
       prepFailed: "La preparación falló.",
       setupLabel: "Sandbox del sistema",
-      setupCommandHint: "Ejecuta esto en el equipo donde se ejecuta Unsloth:",
+      setupCommandHint: "Ejecuta esto en el equipo donde se ejecuta Ganjalf:",
       macosBuiltIn: "macOS tiene un sandbox integrado, así que no hay nada que instalar.",
       setupKeywords: "instalar configurar bubblewrap bwrap seatbelt mxc sudo pkexec apparmor uac",
       setupSucceeded: "El sandbox del sistema está listo.",
@@ -1713,7 +1713,7 @@ export const es = {
       levelLowShort: "Solo sandbox de software. El código riesgoso pregunta antes",
       levelFullAccessNote: "Acceso total desactiva el sandbox. Este ajuste vuelve a aplicarse cuando elijas otro nivel.",
       learnMore: "Más información",
-      managedNote: "El propietario de este servidor de Unsloth configura el sandbox del sistema.",
+      managedNote: "El propietario de este servidor de Ganjalf configura el sandbox del sistema.",
       trustedFoldersTitle: "Carpetas de confianza",
       trustedFoldersLabel: "Ejecutar sin preguntar",
       trustedFoldersDescription: "Python y el Terminal pueden leer y ejecutar archivos de estas carpetas sin pedir aprobación, solo en tus propios chats. Escribir en ellas sigue pidiendo aprobación. Una carpeta por línea.",
@@ -1722,7 +1722,7 @@ export const es = {
       trustedFoldersSaveError: "No se han podido guardar las carpetas de confianza.",
     },
     debugging: {
-      description: "Lee los registros de Unsloth sin salir de la aplicación.",
+      description: "Lee los registros de Ganjalf sin salir de la aplicación.",
       logSection: "Archivo de registro",
       source: "Archivo de registro",
       sourceHint: "Los ejecutores de modelos escriben sus propios registros, así que un fallo al cargar o al generar suele explicarse ahí y no en el registro del servidor.",
@@ -1764,8 +1764,8 @@ export const es = {
       openLogsFolder: "Abrir la carpeta de registros",
       openLogsFolderFailed: "No se pudo abrir la carpeta de registros.",
       exportFailed: "No se pudieron descargar los registros.",
-      exportTooOld: "El backend de Unsloth en ejecución es demasiado antiguo para exportar los registros. Actualízalo y reinícialo.",
-      exportForbidden: "Para descargar todos los registros hace falta una sesión de Unsloth iniciada. Una clave de API no basta.",
+      exportTooOld: "El backend de Ganjalf en ejecución es demasiado antiguo para exportar los registros. Actualízalo y reinícialo.",
+      exportForbidden: "Para descargar todos los registros hace falta una sesión de Ganjalf iniciada. Una clave de API no basta.",
       keywords: "depuracion depurar registro registros log logs error errores fallo traza diagnostico solucion de problemas debug",
     },
     voice: {
@@ -1774,15 +1774,15 @@ export const es = {
       dictation: {
         audioUploadTitle: "Dictar con una grabación",
         audioUploadDescription:
-          "Tu navegador necesita una conexión segura (HTTPS) para grabar directamente en Unsloth. Con esta conexión HTTP, usa la grabadora de tu teléfono o elige una grabación guardada. Tu servidor de Unsloth transcribirá el audio y añadirá el texto a tu mensaje.",
+          "Tu navegador necesita una conexión segura (HTTPS) para grabar directamente en Ganjalf. Con esta conexión HTTP, usa la grabadora de tu teléfono o elige una grabación guardada. Tu servidor de Ganjalf transcribirá el audio y añadirá el texto a tu mensaje.",
         audioUploadChooseFile: "Elegir grabación",
         audioUploadRecord: "Grabar audio",
         audioUploadIphoneHint:
           "En iPhone, guarda una grabación de Notas de Voz o de otra aplicación de grabación y elígela aquí.",
         audioUploadServerModelNote:
-          "Esta grabación usa el modelo local que se muestra arriba en el servidor de Unsloth, aunque el dictado normal use un motor diferente.",
+          "Esta grabación usa el modelo local que se muestra arriba en el servidor de Ganjalf, aunque el dictado normal use un motor diferente.",
         audioUploadAutomatic: "Automático",
-        audioUploadModelReady: "Listo en este servidor de Unsloth",
+        audioUploadModelReady: "Listo en este servidor de Ganjalf",
         audioUploadRetryTitle: "No se pudo transcribir {file}",
         audioUploadRetry: "Reintentar la transcripción",
         audioUploadChooseModel:
@@ -1889,7 +1889,7 @@ export const es = {
           "Permite el acceso al micrófono para ver los nombres de los dispositivos",
         allowMicrophone: "Permitir el acceso al micrófono",
         micAccessBlocked:
-          "Se bloqueó el acceso al micrófono. Permite el acceso al micrófono para esta página de Unsloth e inténtalo de nuevo.",
+          "Se bloqueó el acceso al micrófono. Permite el acceso al micrófono para esta página de Ganjalf e inténtalo de nuevo.",
         micAccessBlockedDesktop:
           "Se bloqueó el acceso al micrófono. Inténtalo de nuevo y elige Permitir, o activa el micrófono en la configuración de privacidad del sistema.",
         micAccessUnsupported:
@@ -1964,7 +1964,7 @@ export const es = {
         engineSystemDescription: "Voces integradas del dispositivo",
         engineStudioDescription: "Habla con un modelo cargado en Audio › Texto a voz",
         engineSystem: "Voces del sistema",
-        engineStudio: "Modelo de Unsloth",
+        engineStudio: "Modelo de Ganjalf",
         engineCustom: "Endpoint personalizado",
         engineCustomDescription:
           "Un servidor TTS compatible con OpenAI de tus conexiones (p. ej., Kokoro)",
@@ -2003,7 +2003,7 @@ export const es = {
     },
     general: {
       title: "General",
-      description: "Preferencias globales de Unsloth.",
+      description: "Preferencias globales de Ganjalf.",
       account: "Cuenta",
       huggingFaceToken: "Token de Hugging Face",
       huggingFaceTokenDescription:
@@ -2015,7 +2015,7 @@ export const es = {
       tokenValidated: "Token validado",
       password: "Contraseña",
       passwordDescription:
-        "Cambia la contraseña de esta cuenta de Unsloth.",
+        "Cambia la contraseña de esta cuenta de Ganjalf.",
       passwordDialog: {
         trigger: "Cambiar contraseña",
         title: "Cambiar contraseña",
@@ -2024,7 +2024,7 @@ export const es = {
         setTrigger: "Establecer contraseña remota",
         setTitle: "Establecer contraseña remota",
         setDescription:
-          "Elige la contraseña con la que los navegadores remotos inician sesión como unsloth (al menos {minLength} caracteres). La app de escritorio de Unsloth sigue iniciando sesión automáticamente.",
+          "Elige la contraseña con la que los navegadores remotos inician sesión como ganjalf (al menos {minLength} caracteres). La app de escritorio de Ganjalf sigue iniciando sesión automáticamente.",
         setSubmit: "Establecer contraseña",
         setting: "Estableciendo...",
         setDone: "Contraseña establecida.",
@@ -2051,7 +2051,7 @@ export const es = {
       mlWarmup: {
         sectionTitle: "Rendimiento al iniciar",
         description: "Prepara las funciones seleccionadas para acelerar su primer uso. Todas están desactivadas por defecto. Estas opciones pueden cargar dependencias compartidas y aumentar el uso de RAM en reposo.",
-        restartRequired: "Los cambios se aplican después de reiniciar Unsloth.",
+        restartRequired: "Los cambios se aplican después de reiniciar Ganjalf.",
         hardwareLabel: "Detección de hardware",
         hardwareDescription: "Detectar las GPU y preparar PyTorch.",
         textLabel: "Modelos de texto",
@@ -2124,7 +2124,7 @@ export const es = {
         keepKvKeywords: "kv cache contexto cambio reanudar imagen video",
         apiOnly: "Liberar solo los modelos cargados por la API",
         apiOnlyDescription:
-          "La liberación por inactividad mantiene en memoria el modelo que cargaste desde Unsloth y solo libera los que cargó una solicitud a la API.",
+          "La liberación por inactividad mantiene en memoria el modelo que cargaste desde Ganjalf y solo libera los que cargó una solicitud a la API.",
       },
       modelAliases: {
         sectionTitle: "Alias de modelos (OpenAI API)",
@@ -2206,19 +2206,19 @@ export const es = {
       },
       startup: {
         sectionTitle: "Inicio",
-        launchAtLogin: "Ejecutar Unsloth al iniciar sesión",
+        launchAtLogin: "Ejecutar Ganjalf al iniciar sesión",
         launchAtLoginDescription:
-          "Inicia Unsloth en segundo plano cuando inicias sesión. Permanece en la barra de menús o en la bandeja del sistema hasta que lo abras.",
+          "Inicia Ganjalf en segundo plano cuando inicias sesión. Permanece en la barra de menús o en la bandeja del sistema hasta que lo abras.",
 
         closeToTray: "Cerrar en la bandeja del sistema",
         closeToTrayDescription:
-          "Mantén Unsloth y su servidor ejecutándose en segundo plano al cerrar la ventana principal.",
+          "Mantén Ganjalf y su servidor ejecutándose en segundo plano al cerrar la ventana principal.",
         closeToTraySaveError:
           "No se pudo actualizar el ajuste de cierre en la bandeja del sistema.",
 
         menuBarIcon: "Mostrar en la barra de menús",
         menuBarIconDescription:
-          "Muestra el icono de Unsloth en la barra de menús de macOS. Cuando está oculto, Unsloth permanece en el Dock, incluso al iniciarse con el inicio de sesión.",
+          "Muestra el icono de Ganjalf en la barra de menús de macOS. Cuando está oculto, Ganjalf permanece en el Dock, incluso al iniciarse con el inicio de sesión.",
         menuBarIconSaveError:
           "No se pudo actualizar el ajuste del icono de la barra de menús.",
         loadError: "No se pudo cargar el ajuste de inicio automático.",
@@ -2228,7 +2228,7 @@ export const es = {
         sectionTitle: "Energía",
         keepAwake: "Mantener el equipo activo",
         keepAwakeDescription:
-          "Evita que este equipo entre en suspensión por sí solo mientras Unsloth está en ejecución. La pantalla puede apagarse igualmente.",
+          "Evita que este equipo entre en suspensión por sí solo mientras Ganjalf está en ejecución. La pantalla puede apagarse igualmente.",
         keepAwakeKeywords: "suspensión reposo hibernar energía sleep caffeinate",
         loadError: "No se pudo cargar la opción de mantener el equipo activo.",
         saveError: "No se pudo actualizar la opción de mantener el equipo activo.",
@@ -2236,9 +2236,9 @@ export const es = {
       hub: {
         source: "Origen de los modelos",
         sourceDescription: "Dónde busca y descarga el hub de modelos. Elige ModelScope si Hugging Face está bloqueado o es lento en tu red.",
-        sourceFallback: "No se pudo iniciar ModelScope, así que se usa Hugging Face. Revisa los registros de Unsloth.",
+        sourceFallback: "No se pudo iniciar ModelScope, así que se usa Hugging Face. Revisa los registros de Ganjalf.",
         autoSourceTitle: "Origen de modelos cambiado a ModelScope",
-        autoSourceDescription: "Hugging Face suele ser lento o estar bloqueado en tu región, así que Unsloth ahora descarga los modelos de ModelScope.",
+        autoSourceDescription: "Hugging Face suele ser lento o estar bloqueado en tu región, así que Ganjalf ahora descarga los modelos de ModelScope.",
         autoSourceAction: "Abrir la configuración del origen de los modelos",
         sectionTitle: "Hub de modelos",
         endpoint: "Endpoint de Hugging Face",
@@ -2356,19 +2356,19 @@ export const es = {
         menuSubtitle: "Para buscar en archivos",
         device: "Dispositivo de embeddings",
         deviceDescription:
-          "Dónde se ejecuta el modelo de embeddings, para todos los modelos. La GPU indexa grandes conjuntos de documentos más rápido, pero mantiene algo de VRAM en uso hasta que Unsloth se reinicie.",
+          "Dónde se ejecuta el modelo de embeddings, para todos los modelos. La GPU indexa grandes conjuntos de documentos más rápido, pero mantiene algo de VRAM en uso hasta que Ganjalf se reinicie.",
         deviceAuto: "Automático",
         deviceCpu: "CPU",
         deviceGpu: "GPU",
         deviceLocked: "Definido por {name}.",
         deviceSaveError: "No se pudo cambiar el dispositivo de embeddings",
         offlineDocs: {
-          folderLabel: "Documentación de Unsloth sin conexión",
-          folderDescription: "Guarda la documentación completa de Unsloth en una carpeta para usarla sin internet.",
-          folderHint: "Unsloth descarga unsloth.ai/docs/llms-full.txt en esta carpeta como \"Unsloth Docs LLMs Full Text [Documentation] (date).md\" y reemplaza la copia anterior. Vincula la carpeta a una base de conocimiento para buscar en la documentación desde el chat sin conexión. La carpeta se conserva entre actualizaciones.",
+          folderLabel: "Documentación de Ganjalf sin conexión",
+          folderDescription: "Guarda la documentación completa de Ganjalf en una carpeta para usarla sin internet.",
+          folderHint: "Ganjalf descarga unsloth.ai/docs/llms-full.txt en esta carpeta como \"Ganjalf Docs LLMs Full Text [Documentation] (date).md\" y reemplaza la copia anterior. Vincula la carpeta a una base de conocimiento para buscar en la documentación desde el chat sin conexión. La carpeta se conserva entre actualizaciones.",
           choose: "Elegir",
           autoUpdateLabel: "Actualizar la documentación con cada versión",
-          autoUpdateDescription: "Descarga una copia nueva la primera vez que se inicia una nueva versión de Unsloth.",
+          autoUpdateDescription: "Descarga una copia nueva la primera vez que se inicia una nueva versión de Ganjalf.",
           downloadNow: "Descargar ahora",
           downloading: "Descargando la documentación…",
           notDownloaded: "Aún no descargada",
@@ -2426,7 +2426,7 @@ export const es = {
         action: "Restablecer preferencias",
         confirmTitle: "¿Restablecer todas las preferencias locales?",
         confirmDescription:
-          "Borra las preferencias solo locales y recarga Unsloth. Se conservan los chats, el acceso a la API y la configuración almacenada en la base de datos.",
+          "Borra las preferencias solo locales y recarga Ganjalf. Se conservan los chats, el acceso a la API y la configuración almacenada en la base de datos.",
         confirmAction: "Restablecer y recargar",
       },
       permissions: {
@@ -2451,16 +2451,15 @@ export const es = {
     },
     profile: {
       title: "Perfil",
-      description: "Cómo aparece tu perfil en Unsloth.",
+      description: "Cómo aparece tu perfil en Ganjalf.",
       changePicture: "Cambiar foto de perfil",
       displayName: "Nombre visible",
-      nickname: "¿Cómo debería llamarte Unsloth?",
+      nickname: "¿Cómo debería llamarte Ganjalf?",
       nicknamePlaceholder: "Apodo",
       nicknameSaved: "Nombre preferido guardado",
       avatarShape: "Forma de la foto de perfil",
       avatarShapeCircle: "Círculo",
       avatarShapeRounded: "Redondeada",
-      chooseSloth: "O elige un perezoso",
       nameSaved: "Nombre de perfil guardado",
       namePersistErrorTitle: "No se pudo guardar el nombre de perfil",
       namePersistErrorDescription:
@@ -2488,12 +2487,12 @@ export const es = {
       stats: {
         title: "Tus estadísticas",
         subtitle:
-          "Todo lo que aparece a continuación se calcula a partir de tu propio historial. No se recopila ni se envía nada a Unsloth.",
+          "Todo lo que aparece a continuación se calcula a partir de tu propio historial. No se recopila ni se envía nada a Ganjalf.",
         retry: "Volver a intentar",
         exportCsv: "Exportar CSV",
         exportError: "No se pudo exportar el uso de tokens",
         privacyNote:
-          "Las estadísticas se calculan a partir del historial local de chats, uso de la API y entrenamientos de tu instalación de Unsloth. Nunca se guardan solicitudes, respuestas ni claves de API para las estadísticas. No se envía nada a Unsloth ni a terceros.",
+          "Las estadísticas se calculan a partir del historial local de chats, uso de la API y entrenamientos de tu instalación de Ganjalf. Nunca se guardan solicitudes, respuestas ni claves de API para las estadísticas. No se envía nada a Ganjalf ni a terceros.",
         emptyChats:
           "Todavía no hay uso de chats ni de la API. Empieza una conversación o haz una solicitud autenticada a la API local.",
         lifetimeTokens: "Tokens acumulados",
@@ -2525,7 +2524,7 @@ export const es = {
         tokensIn: "Tokens enviados",
         tokensOut: "Tokens generados",
         totalTokens: "Tokens totales",
-        studioChatTokens: "Tokens de Unsloth Chat",
+        studioChatTokens: "Tokens de Ganjalf Chat",
         apiTokens: "Tokens de la API",
         cachedTokens: "Tokens en caché",
         cachedValue: "{tokens} ({percent}% de la entrada)",
@@ -2556,7 +2555,7 @@ export const es = {
     },
     appearance: {
       title: "Apariencia",
-      description: "Cómo se ve Unsloth en este dispositivo.",
+      description: "Cómo se ve Ganjalf en este dispositivo.",
       themeFile: {
         title: "Archivo de tema",
         importLabel: "Importar un tema",
@@ -2584,7 +2583,7 @@ export const es = {
         undone: "Se restauró la apariencia anterior",
         undoneWithoutBackground: "Se ha restaurado el aspecto anterior, pero no se ha podido recuperar la imagen de fondo.",
         fileTooLarge: "Este archivo es demasiado grande para ser un tema.",
-        fileInvalid: "Este archivo no es un tema válido de Unsloth.",
+        fileInvalid: "Este archivo no es un tema válido de Ganjalf.",
         change: {
           palette: "Tema de color",
           colors: "Colores y contraste",
@@ -2597,7 +2596,7 @@ export const es = {
           background: "Imagen de fondo",
         },
         warning: {
-          newerVersion: "Creado con una versión más reciente de Unsloth. Se omitieron los ajustes que esta versión no reconoce.",
+          newerVersion: "Creado con una versión más reciente de Ganjalf. Se omitieron los ajustes que esta versión no reconoce.",
           unknownPalette: "Tema de color desconocido «{palette}»; se usará Estándar en su lugar.",
           unknown: "Se omitió un ajuste desconocido: {path}",
           invalid: "Se reemplazó un valor no válido: {path}",
@@ -2608,22 +2607,22 @@ export const es = {
       gpuRendering: {
         sectionTitle: "Renderizado",
         label: "Renderizado por GPU",
-        description: "Dibuja Unsloth con tu tarjeta gráfica. Auto la usa donde se sabe que funciona. Los cambios se aplican al reiniciar Unsloth.",
+        description: "Dibuja Ganjalf con tu tarjeta gráfica. Auto la usa donde se sabe que funciona. Los cambios se aplican al reiniciar Ganjalf.",
         auto: "Auto",
         on: "Activado",
         off: "Desactivado",
-        oldWebkitWarning: "WebKitGTK {version} en Wayland: el renderizado por GPU puede fallar al iniciar en NVIDIA con escalado fraccionario (WebKit bug 280210). Si ocurre, Unsloth vuelve por sí solo al renderizado por CPU. En WebKitGTK 2.50.4 no mostró ninguna mejora medible (8 fps en ambos casos), así que no se recomienda Activado aquí.",
+        oldWebkitWarning: "WebKitGTK {version} en Wayland: el renderizado por GPU puede fallar al iniciar en NVIDIA con escalado fraccionario (WebKit bug 280210). Si ocurre, Ganjalf vuelve por sí solo al renderizado por CPU. En WebKitGTK 2.50.4 no mostró ninguna mejora medible (8 fps en ambos casos), así que no se recomienda Activado aquí.",
         oldDriverWarning:
-          "Controlador NVIDIA {version} en X11: Unsloth mantiene desactivado el renderizado por GPU hasta que el controlador sea 590 o posterior. Los controladores anteriores pierden un descriptor de archivo por fotograma y la ventana deja de dibujarse en pocos minutos.",
-        fallbackNote: "El renderizado por GPU falló al iniciar en este sistema, así que Unsloth usa el renderizado por CPU.",
+          "Controlador NVIDIA {version} en X11: Ganjalf mantiene desactivado el renderizado por GPU hasta que el controlador sea 590 o posterior. Los controladores anteriores pierden un descriptor de archivo por fotograma y la ventana deja de dibujarse en pocos minutos.",
+        fallbackNote: "El renderizado por GPU falló al iniciar en este sistema, así que Ganjalf usa el renderizado por CPU.",
         tryAgain: "Probar la GPU de nuevo",
         envOverride: "Definido por la variable de entorno {name}. Este ajuste no tiene efecto hasta que se elimine.",
         macNote: "macOS siempre renderiza con la GPU. WebKit no ofrece ninguna opción compatible para desactivarlo.",
-        restartPending: "Reinicia Unsloth para aplicarlo.",
+        restartPending: "Reinicia Ganjalf para aplicarlo.",
         restartNow: "Reiniciar ahora",
         loadError: "No se pudo cargar el ajuste de renderizado por GPU.",
         saveError: "No se pudo guardar el ajuste de renderizado por GPU.",
-        restartError: "No se pudo reiniciar Unsloth.",
+        restartError: "No se pudo reiniciar Ganjalf.",
       },
       theme: {
         title: "Estilo visual",
@@ -2635,7 +2634,7 @@ export const es = {
       },
       palette: {
         label: "Tema",
-        description: "Colores usados en Unsloth, en modo claro y oscuro.",
+        description: "Colores usados en Ganjalf, en modo claro y oscuro.",
         standard: "Estándar",
         moreThemes: "Más temas",
       },
@@ -2728,7 +2727,7 @@ export const es = {
         },
         uiFontSize: {
           label: "Tamaño de fuente de la interfaz",
-          description: "Ajusta el tamaño base usado en la interfaz de Unsloth.",
+          description: "Ajusta el tamaño base usado en la interfaz de Ganjalf.",
         },
         codeFontSize: {
           label: "Tamaño de fuente del código",
@@ -2761,7 +2760,7 @@ export const es = {
       language: {
         title: "Idioma",
         label: "Idioma de la interfaz",
-        description: "El idioma que usa Unsloth.",
+        description: "El idioma que usa Ganjalf.",
         autoDetect: "Detección automática",
         search: "Buscar idiomas",
         noResults: "No hay idiomas que coincidan",
@@ -2793,11 +2792,11 @@ export const es = {
     resources: {
       title: "Sistema y motor",
       description:
-        "Monitorea el hardware y el almacenamiento de este servidor de Unsloth.",
+        "Monitorea el hardware y el almacenamiento de este servidor de Ganjalf.",
       liveUpdates: "Actualizaciones en vivo",
       floatingWindow: "Ventana flotante",
       showFloatingWindow: "Mostrar ventana flotante",
-      showFloatingWindowDescription: "Mantén a la vista el uso de CPU, RAM y GPU sobre Unsloth.",
+      showFloatingWindowDescription: "Mantén a la vista el uso de CPU, RAM y GPU sobre Ganjalf.",
       liveMonitor: {
         title: "Monitor en vivo",
         apiTitle: "Monitor de API",
@@ -2834,15 +2833,15 @@ export const es = {
         refreshRate: "Frecuencia de actualización",
         refreshRateDescription: "Con qué frecuencia el monitor flotante lee el uso de memoria y GPU mientras está abierto.",
         refreshEvery: "Cada {seconds} s",
-        unsloth: "Unsloth",
+        unsloth: "Ganjalf",
         otherApps: "Otras apps",
         otherInUse: "Otro uso",
         freeLabel: "Libre",
-        unslothApp: "App de Unsloth",
-        unslothShare: "Mostrar la parte de Unsloth",
-        unslothShareDescription: "Divide la memoria entre lo que usa Unsloth, lo que usan otras apps y lo libre.",
+        unslothApp: "App de Ganjalf",
+        unslothShare: "Mostrar la parte de Ganjalf",
+        unslothShareDescription: "Divide la memoria entre lo que usa Ganjalf, lo que usan otras apps y lo libre.",
         modelBreakdown: "Desglosar por modelo",
-        modelBreakdownDescription: "Divide la parte de Unsloth en la barra de memoria entre cada modelo cargado y el resto de la app.",
+        modelBreakdownDescription: "Divide la parte de Ganjalf en la barra de memoria entre cada modelo cargado y el resto de la app.",
       },
       gpu: {
         title: "Dispositivos GPU",
@@ -2907,7 +2906,7 @@ export const es = {
           description: "Usa tu propia compilación de llama-server.",
           hint: "Elige la carpeta de llama.cpp que contiene llama-server o una compilación donde esté en build/bin. El runtime personalizado se usa para chat GGUF, embeddings y modelos de voz compatibles. Las variables de entorno siguen teniendo prioridad.",
           automatic: "Automático (incluido)",
-          bundled: "Usa el runtime de llama.cpp instalado por Unsloth.",
+          bundled: "Usa el runtime de llama.cpp instalado por Ganjalf.",
           active: "Tu llama-server personalizado se usará la próxima vez que cargues un modelo.",
           environmentManaged: "Gestionado por la variable de entorno {variable}.",
           missingBinary: "llama-server ya no está disponible en esta carpeta. Elige otra carpeta o usa el runtime incluido.",
@@ -2930,7 +2929,7 @@ export const es = {
         },
         unsupported: {
           notInstalled: "No se encontró una instalación de llama.cpp gestionada, así que no hay backend que cambiar.",
-          localLink: "llama.cpp es un directorio local que enlazaste tú, así que Unsloth no lo reemplazará.",
+          localLink: "llama.cpp es un directorio local que enlazaste tú, así que Ganjalf no lo reemplazará.",
           sourceBuild: "Este llama.cpp se compiló desde el código fuente, así que su backend no se puede cambiar desde aquí.",
           customPath: "Hay una carpeta personalizada de llama.cpp seleccionada. Su compilación determina el backend de cómputo.",
           unresolved: "No se pudieron consultar los backends disponibles. Revisa tu conexión e inténtalo de nuevo.",
@@ -2958,10 +2957,10 @@ export const es = {
           "Al cargar un modelo, los demás se mantienen si caben. Si no caben, primero se descargan los que no se están usando y después el activo.",
         multiModelDescriptionAlways:
           "Al cargar un modelo nunca se descarga otro. Un modelo que no cabe no se carga. La descarga automática por inactividad y el entrenamiento siguen liberando memoria.",
-        multiModelHint: "Se aplica a los modelos de chat, voz, imagen y vídeo. Cada modelo de chat cargado responde a las solicitudes que lo nombran. Con varias GPU, Unsloth intenta colocar un modelo nuevo en una GPU que ningún otro modelo usa. «Cuando quepan» deja aproximadamente 1 GB libre. «Cuando quepan» y «Siempre» nunca descargan un modelo de otra GPU.",
+        multiModelHint: "Se aplica a los modelos de chat, voz, imagen y vídeo. Cada modelo de chat cargado responde a las solicitudes que lo nombran. Con varias GPU, Ganjalf intenta colocar un modelo nuevo en una GPU que ningún otro modelo usa. «Cuando quepan» deja aproximadamente 1 GB libre. «Cuando quepan» y «Siempre» nunca descargan un modelo de otra GPU.",
         allowOversizedLoad: "Permitir cargar modelos demasiado grandes",
         allowOversizedLoadDescription: "Cargar modelos de imagen y vídeo aunque la comprobación de memoria indique que no caben.",
-        allowOversizedLoadHint: "Se aplica cuando la CPU y la GPU comparten una sola memoria (Apple Silicon, GPU integradas). Unsloth rechaza la carga cuando su estimación de los pesos del modelo supera la memoria que queda tras reservar espacio para el sistema operativo. Con esta opción activada, se intenta cargar de todos modos. La estimación puede fallar en ambos sentidos: una carga demasiado grande puede fallar, agotar la memoria, hacer que el equipo use mucho la memoria de intercambio o deje de responder, o cerrar Unsloth. Desactivado de forma predeterminada.",
+        allowOversizedLoadHint: "Se aplica cuando la CPU y la GPU comparten una sola memoria (Apple Silicon, GPU integradas). Ganjalf rechaza la carga cuando su estimación de los pesos del modelo supera la memoria que queda tras reservar espacio para el sistema operativo. Con esta opción activada, se intenta cargar de todos modos. La estimación puede fallar en ambos sentidos: una carga demasiado grande puede fallar, agotar la memoria, hacer que el equipo use mucho la memoria de intercambio o deje de responder, o cerrar Ganjalf. Desactivado de forma predeterminada.",
         mediaIdleUnloadDescription:
           "Libera la VRAM descargando los modelos de imagen y vídeo después de este número de segundos de inactividad. El valor 0 los mantiene cargados; el mínimo es 60.",
         mlockVetoed: "--mlock permanece desactivado: fijar el modelo reservaría RAM para todo él. La descarga automática por inactividad sigue desactivada.",
@@ -3004,7 +3003,7 @@ export const es = {
           label: "Archivos de caché",
           description:
             "{size} en cachés, de los cuales {reclaimable} se pueden borrar ahora.",
-          hint: "Descargas de paquetes, kernels compilados y cachés de transferencia que Unsloth vuelve a crear cuando los necesita. Los modelos descargados, los proyectos, los chats, los ajustes y tu token de Hugging Face nunca se borran aquí.",
+          hint: "Descargas de paquetes, kernels compilados y cachés de transferencia que Ganjalf vuelve a crear cuando los necesita. Los modelos descargados, los proyectos, los chats, los ajustes y tu token de Hugging Face nunca se borran aquí.",
           keywords:
             "caché cachés borrar limpiar vaciar purgar liberar espacio disco temporal compilado cache caches purge prune clear clean free space disk uv pip npm bun triton inductor cuda numba matplotlib vllm compiled xet temporary",
           measuring: "Midiendo el tamaño de las cachés...",
@@ -3024,7 +3023,7 @@ export const es = {
           confirmDescription: "Esto libera unos {size}.",
           confirmOneTitle: "¿Borrar {name}?",
           safety:
-            "Unsloth vuelve a crear una caché la próxima vez que la necesita. Los modelos descargados, los proyectos, los chats, los ajustes y tu token de Hugging Face no se tocan.",
+            "Ganjalf vuelve a crear una caché la próxima vez que la necesita. Los modelos descargados, los proyectos, los chats, los ajustes y tu token de Hugging Face no se tocan.",
           hubCost:
             "Esta es la caché de modelos. Si la borras, esos modelos se descargarán de nuevo la próxima vez que los uses.",
           datasetsCost:
@@ -3047,7 +3046,7 @@ export const es = {
             numba: "Caché de compilación de Numba",
             matplotlib: "Caché de fuentes de Matplotlib",
             vllm: "Caché de vLLM",
-            unslothCompiled: "Módulos compilados de Unsloth",
+            unslothCompiled: "Módulos compilados de Ganjalf",
             hfXet: "Caché de transferencia de Hugging Face",
             hfAssets: "Caché de recursos de Hugging Face",
             hfDatasets: "Caché de conjuntos de datos de Hugging Face",
@@ -3097,7 +3096,7 @@ export const es = {
       vscodeNote:
         "VS Code es la excepción: este comando añade el modelo servido a la lista de modelos de Copilot Chat de VS Code (chatLanguageModels.json).",
       intro:
-        "conecta Claude Code, Codex, DeepSeek Harness, Hermes, OpenClaw, OpenCode y otros agentes a un modelo servido localmente por Unsloth, totalmente sin conexión. Ejecuta un servidor compatible con OpenAI y nunca modifica los archivos de configuración de tu agente.",
+        "conecta Claude Code, Codex, DeepSeek Harness, Hermes, OpenClaw, OpenCode y otros agentes a un modelo servido localmente por Ganjalf, totalmente sin conexión. Ejecuta un servidor compatible con OpenAI y nunca modifica los archivos de configuración de tu agente.",
       readDocs: "Leer la documentación",
       copy: "Copiar",
       copied: "Copiado",
@@ -3122,17 +3121,17 @@ export const es = {
       agentDocs: "Abrir la documentación de configuración de {agent}",
       copyGeneratedCommand: "Copiar el comando generado",
       automaticSettingsNote:
-        "Unsloth aplica automáticamente la configuración recomendada del modelo si no has definido ningún flag.",
+        "Ganjalf aplica automáticamente la configuración recomendada del modelo si no has definido ningún flag.",
       configurationNote:
         "También puedes ajustar cualquier configuración. Consulta más abajo o la",
       configurationDocs: "documentación",
       configurationFlagsSuffix: "para ver los flags.",
       modelNote:
-        "Claude Code y Codex requieren un modelo GGUF servido por llama-server o un modelo MLX. Otros agentes también pueden usar modelos basados en transformers; quita --model para usar el modelo ya cargado en Unsloth.",
+        "Claude Code y Codex requieren un modelo GGUF servido por llama-server o un modelo MLX. Otros agentes también pueden usar modelos basados en transformers; quita --model para usar el modelo ya cargado en Ganjalf.",
       subagent: {
         title: "Usar un modelo local como subagente",
         description:
-          "Mantén {agent} en su modelo actual y delega tareas concretas en este modelo local de Unsloth.",
+          "Mantén {agent} en su modelo actual y delega tareas concretas en este modelo local de Ganjalf.",
         setupCommand: "Comando de configuración",
         copySetupCommand: "Copiar el comando de configuración del subagente",
         usagePrompt: "Luego, en {agent}, escribe:",
@@ -3143,7 +3142,7 @@ export const es = {
       quickstart: {
         title: "Crear un comando",
         description:
-          "Inicia un agente con el modelo cargado actualmente en Unsloth. Carga primero un modelo y luego cambia claude por cualquiera de los agentes compatibles que aparecen abajo.",
+          "Inicia un agente con el modelo cargado actualmente en Ganjalf. Carga primero un modelo y luego cambia claude por cualquiera de los agentes compatibles que aparecen abajo.",
         noneDetected:
           "No se encontró ninguna CLI de agente compatible en tu PATH.",
         installed: "Instalado",
@@ -3163,9 +3162,9 @@ export const es = {
       options: {
         title: "Opciones comunes",
         description:
-          "Primero se procesan las opciones de Unsloth; todo lo que Unsloth no reconoce se pasa directamente al agente.",
+          "Primero se procesan las opciones de Ganjalf; todo lo que Ganjalf no reconoce se pasa directamente al agente.",
         model:
-          "Selecciona un modelo. Sin --model, unsloth start usa el modelo cargado actualmente en Unsloth y da error si no hay ninguno.",
+          "Selecciona un modelo. Sin --model, unsloth start usa el modelo cargado actualmente en Ganjalf y da error si no hay ninguno.",
         contextLength:
           "Define la longitud de contexto solicitada (alias: --max-seq-length).",
         ggufVariant: "Elige la variante de cuantización GGUF.",
@@ -3176,10 +3175,10 @@ export const es = {
         serve: "Activa o desactiva el servidor local automático.",
         launch: "Inicia el agente, o solo imprime el comando y el entorno.",
         persist:
-          "Conserva entre ejecuciones el almacenamiento de agentes que gestiona Unsloth.",
+          "Conserva entre ejecuciones el almacenamiento de agentes que gestiona Ganjalf.",
         asSubagent:
-          "Mantén el agente principal en su modelo actual y registra Unsloth como subagente local (Claude Code, Codex, OpenCode y Pi).",
-        apiKey: "Indica tu clave de API de Unsloth (o define UNSLOTH_API_KEY).",
+          "Mantén el agente principal en su modelo actual y registra Ganjalf como subagente local (Claude Code, Codex, OpenCode y Pi).",
+        apiKey: "Indica tu clave de API de Ganjalf (o define UNSLOTH_API_KEY).",
         reasoning:
           "Usar razonamiento en el chat: on, off o auto. Auto sigue la plantilla de chat del modelo, lo que suele significar on.",
         reasoningEffort:
@@ -3188,14 +3187,14 @@ export const es = {
           "Omite las solicitudes de aprobación. Úsalo solo en entornos de confianza.",
       },
       remote: {
-        title: "Conectar con un Unsloth remoto",
+        title: "Conectar con un Ganjalf remoto",
         description:
-          "Apunta unsloth start a un Unsloth que se ejecuta en otro lugar definiendo estas variables antes de iniciar el agente (o pasa --api-key directamente):",
+          "Apunta unsloth start a un Ganjalf que se ejecuta en otro lugar definiendo estas variables antes de iniciar el agente (o pasa --api-key directamente):",
       },
       passthrough: {
         title: "Pasar argumentos al agente",
         description:
-          "Los argumentos que van después de las opciones de Unsloth se reenvían al propio agente, así que comandos nativos como resume siguen funcionando:",
+          "Los argumentos que van después de las opciones de Ganjalf se reenvían al propio agente, así que comandos nativos como resume siguen funcionando:",
       },
       dryRun: {
         title: "Previsualizar sin iniciar",
@@ -3283,9 +3282,9 @@ export const es = {
         "desplazamiento desplazar automático seguir abajo saltar transmisión generar vista bloquear scroll autoscroll follow",
       replyNotification: "Avisar cuando termine una respuesta",
       replyNotificationDescription:
-        "Muestra una notificación del sistema cuando termina una respuesta mientras Unsloth está minimizado o en segundo plano.",
+        "Muestra una notificación del sistema cuando termina una respuesta mientras Ganjalf está minimizado o en segundo plano.",
       replyNotificationBlocked:
-        "Las notificaciones están bloqueadas. Permítelas para Unsloth en la configuración del navegador o del sistema y vuelve a intentarlo.",
+        "Las notificaciones están bloqueadas. Permítelas para Ganjalf en la configuración del navegador o del sistema y vuelve a intentarlo.",
       replyNotificationKeywords:
         "notificación avisar alerta terminado completado listo respuesta segundo plano minimizado notify notification alert done finished reply background",
       showLinkPreviews: "Vistas previas de enlaces",
@@ -3349,7 +3348,7 @@ export const es = {
       firstTokenKeywords: "tiempo de espera primer token procesamiento del prompt lento CPU toda la noche sin límite límite de espera timeout first token prefill slow CPU overnight unlimited waiting limit",
       toolResultLimit: "Longitud de la salida de herramientas",
       toolResultLimitDescription: "Caracteres de un resultado de Python, Terminal o herramienta MCP que lee el modelo. El valor predeterminado es {count}.",
-      toolResultLimitHint: "La salida más larga de Python y Terminal se guarda en un archivo que el modelo puede leer por partes. Un límite mayor se aplica a los modelos que se ejecutan en Unsloth, y las ventanas de contexto pequeñas siguen recibiendo menos. Los modelos de API mantienen el valor predeterminado salvo que lo bajes.",
+      toolResultLimitHint: "La salida más larga de Python y Terminal se guarda en un archivo que el modelo puede leer por partes. Un límite mayor se aplica a los modelos que se ejecutan en Ganjalf, y las ventanas de contexto pequeñas siguen recibiendo menos. Los modelos de API mantienen el valor predeterminado salvo que lo bajes.",
       toolResultLimitDefault: "{count} (predeterminado)",
       toolResultLimitLocked: "Definido por UNSLOTH_TOOL_RESULT_MAX_CHARS",
       toolResultLimitLoadError: "No se pudo cargar la longitud de la salida de herramientas.",
@@ -3461,7 +3460,7 @@ export const es = {
       importFailed: "La importación falló.",
       importFromSource: "Importar desde {source}",
       importFromSourceDescription:
-        "Copia tus conversaciones de {source} a Unsloth, agrupadas por proyecto.",
+        "Copia tus conversaciones de {source} a Ganjalf, agrupadas por proyecto.",
       importingAction: "Importando...",
       importedSourceOneChat: "Se importó 1 conversación desde {source}.",
       importedSourceChatCount:
@@ -3680,23 +3679,23 @@ export const es = {
     remoteLan: {
       title: "Remoto y LAN",
       description:
-        "Accede a este Unsloth desde tus otros dispositivos, por tu red local o mediante una URL pública temporal.",
+        "Accede a este Ganjalf desde tus otros dispositivos, por tu red local o mediante una URL pública temporal.",
     },
     mcp: {
-      title: "Unsloth MCP",
-      keyHint: "Los agentes inician sesión con una clave de API de Unsloth.",
+      title: "Ganjalf MCP",
+      keyHint: "Los agentes inician sesión con una clave de API de Ganjalf.",
       createKey: "Crear una clave de API",
       tools: {
         title: "Herramientas",
         count: "{on} de {total} activadas",
         choose: "Elegir herramientas",
-        dialogTitle: "Herramientas MCP de Unsloth",
+        dialogTitle: "Herramientas MCP de Ganjalf",
         allTools: "Todas las herramientas",
         selectAll: "Seleccionar todo",
         selectNone: "No seleccionar nada",
         description:
           "Cada herramienta activada se suma a lo que los agentes leen antes de empezar, así que desactiva las que no necesites. Los agentes nunca ven una herramienta desactivada y sus llamadas se rechazan. Los agentes ya conectados ven el cambio al volver a conectarse.",
-        saveError: "No se pudo guardar la configuración de la herramienta de Unsloth MCP.",
+        saveError: "No se pudo guardar la configuración de la herramienta de Ganjalf MCP.",
         groups: {
           models: "Modelos",
           generate: "Generar",
@@ -3765,7 +3764,7 @@ export const es = {
     },
     apiKeys: {
       title: "API",
-      description: "Accede a Unsloth mediante la API compatible con OpenAI.",
+      description: "Accede a Ganjalf mediante la API compatible con OpenAI.",
       readDocs: "Leer la documentación de la API",
       noAccess: "Aún no hay acceso a la API.",
       accessTokens: "Tokens de acceso",
@@ -3786,7 +3785,7 @@ export const es = {
       expiresInDaysHint: "Caduca en {n} días",
       accessFull: "Acceso completo",
       accessInference: "Solo inferencia",
-      accessFullHint: "Puede usar toda la API de Unsloth, incluido cargar, descargar y eliminar modelos",
+      accessFullHint: "Puede usar toda la API de Ganjalf, incluido cargar, descargar y eliminar modelos",
       accessInferenceHint: "Puede chatear con los modelos cargados y listarlos, pero no puede cargar, descargar ni descargar de memoria modelos ni cambiar los ajustes",
       accessInferenceBadge: "Inferencia",
       accessError: "No se pudo cambiar el acceso de esta clave",
@@ -3810,7 +3809,7 @@ export const es = {
       osWindows: "Windows",
       secureHttps: "HTTPS seguro",
       secureHttpsHint:
-        "El puerto 0.0.0.0 sigue siendo accesible globalmente. Para máxima seguridad, inicia Unsloth con --secure para exponer solo este enlace HTTPS.",
+        "El puerto 0.0.0.0 sigue siendo accesible globalmente. Para máxima seguridad, inicia Ganjalf con --secure para exponer solo este enlace HTTPS.",
       copyTunnelUrl: "Copiar URL del túnel",
       copySnippet: "Copiar fragmento",
       copy: "Copiar",
@@ -3935,14 +3934,14 @@ export const es = {
       },
       mcp: {
         title: "Acceso de agentes (MCP)",
-        description: "Permite que agentes de código como Claude Code y Codex usen Unsloth mediante MCP.",
+        description: "Permite que agentes de código como Claude Code y Codex usen Ganjalf mediante MCP.",
         enable: "Permitir conexiones de agentes",
-        enableDescription: "Sirve /mcp/ a las solicitudes que llevan una clave de API de Unsloth.",
+        enableDescription: "Sirve /mcp/ a las solicitudes que llevan una clave de API de Ganjalf.",
         lockedByEnv: "Definido por {name}.",
         loadError: "No se pudo cargar la configuración de acceso de agentes.",
         saveError: "No se pudo guardar la configuración de acceso de agentes.",
         agent: "Agente",
-        exportKeyHint: "Define {name} con una clave de API de Unsloth antes de iniciar el agente.",
+        exportKeyHint: "Define {name} con una clave de API de Ganjalf antes de iniciar el agente.",
         configFileHint: "Añade esto a {path}.",
         keywords: "mcp model context protocol agents claude codex tools agentes agente herramientas protocolo de contexto de modelo",
       },
@@ -3953,7 +3952,7 @@ export const es = {
       title: "Acerca de",
       description:
         "Documentación, notas de la versión, comentarios e información de compilación.",
-      studioVersion: "Versión de Unsloth",
+      studioVersion: "Versión de Ganjalf",
       packageVersion: "Versión del paquete",
       desktopAppVersion: "Versión de la app de escritorio",
       desktopAppVersionUnavailable: "No disponible",
@@ -3965,7 +3964,7 @@ export const es = {
       whisperCppVersion: "Versión de whisper.cpp",
       engines: {
         title: "Motores",
-        description: "Los entornos que usa Unsloth para ejecutar modelos. Las actualizaciones se instalan en segundo plano, sin reiniciar.",
+        description: "Los entornos que usa Ganjalf para ejecutar modelos. Las actualizaciones se instalan en segundo plano, sin reiniciar.",
         updatesLabel: "Actualizaciones de motores",
         notInstalled: "No instalado",
         available: "{version} disponible",
@@ -3973,7 +3972,7 @@ export const es = {
         updatesAvailable: "Hay actualizaciones",
         checking: "Buscando actualizaciones...",
         checkFailed: "No se pudieron buscar actualizaciones. Inténtalo más tarde.",
-        unsupported: "Los motores de esta instalación se gestionan fuera de Unsloth.",
+        unsupported: "Los motores de esta instalación se gestionan fuera de Ganjalf.",
         checkForUpdates: "Buscar actualizaciones",
         update: "Actualizar",
         updating: "Actualizando...",
@@ -3995,7 +3994,7 @@ export const es = {
       reportIssue: "Reportar un problema",
       license: {
         sectionTitle: "Licencia",
-        studioLabel: "Unsloth",
+        studioLabel: "Ganjalf",
         studioLicense: "AGPL-3.0",
         studioDescription: "Código abierto bajo la GNU AGPL v3.0.",
         libraryLabel: "Unsloth Core",
@@ -4003,19 +4002,19 @@ export const es = {
         libraryDescription: "Con licencia Apache 2.0.",
       },
       dangerZone: "Zona de peligro",
-      shutDownStudio: "Apagar Unsloth",
+      shutDownStudio: "Apagar Ganjalf",
       shutDownStudioDescription:
-        "Detiene el servidor de Unsloth y finaliza tu sesión.",
+        "Detiene el servidor de Ganjalf y finaliza tu sesión.",
       shutDown: "Apagar",
       update: {
-        title: "Actualizar Unsloth",
+        title: "Actualizar Ganjalf",
         commandText: "Texto de {label}",
         copied: "Copiado",
         copyCommand: "Copiar comando",
         commandCopied: "{label} copiado",
         copyNamedCommand: "Copiar {label}",
-        checkingInstall: "Comprobando cómo se instaló Unsloth...",
-        installIntro: "Para instalar o actualizar Unsloth:",
+        checkingInstall: "Comprobando cómo se instaló Ganjalf...",
+        installIntro: "Para instalar o actualizar Ganjalf:",
         localUpdateHeading: "Actualización local",
         installCommandUnix: "Comando de instalación para macOS/Linux",
         installCommandWindows: "Comando de instalación para Windows",
@@ -4029,7 +4028,7 @@ export const es = {
           "Instalación de paquete desde código fuente o VCS detectada. Reinstala desde la ruta local original o la URL de Git.",
         repoCheckoutFallback:
           "Si aún tienes el checkout del repositorio, ejecuta el instalador local desde él:",
-        restartAfterUpdate: "Reinicia Unsloth después de actualizar.",
+        restartAfterUpdate: "Reinicia Ganjalf después de actualizar.",
         desktopReady: "Actualizaciones de la app de escritorio",
         desktopReadyDescription:
           "Comprueba si hay disponible una versión más reciente de la app de escritorio.",
@@ -4040,7 +4039,7 @@ export const es = {
         desktopAvailableDescription:
           "Actualiza ahora y la app de escritorio se reiniciará cuando termine.",
         desktopExternalServer:
-          "Conectada a un servidor de Unsloth en el puerto {port} que esta aplicación no inició, como `unsloth studio` en un terminal. Detenlo donde se inició y luego cierra y vuelve a abrir la aplicación para actualizar.",
+          "Conectada a un servidor de Ganjalf en el puerto {port} que esta aplicación no inició, como `unsloth studio` en un terminal. Detenlo donde se inició y luego cierra y vuelve a abrir la aplicación para actualizar.",
         desktopManualInstall:
           "Abre la página de versiones para instalar el paquete más reciente para Linux.",
         desktopCheckFailed: "No se pudo buscar actualizaciones",
@@ -4048,7 +4047,7 @@ export const es = {
           "Comprueba la conexión e inténtalo de nuevo.",
         desktopCurrent: "La app de escritorio está actualizada",
         desktopCurrentDescription:
-          "Unsloth seguirá buscando actualizaciones automáticamente.",
+          "Ganjalf seguirá buscando actualizaciones automáticamente.",
         checkForUpdates: "Buscar actualizaciones",
         checkAgain: "Buscar de nuevo",
         retryCheck: "Intentarlo de nuevo",
@@ -4056,7 +4055,7 @@ export const es = {
         updateNow: "Actualizar ahora",
         openReleasePage: "Abrir la página de versiones",
         unknownInstall:
-          "No se pudo detectar cómo se instaló Unsloth. Para instalaciones con el instalador o desde PyPI, usa los comandos anteriores.",
+          "No se pudo detectar cómo se instaló Ganjalf. Para instalaciones con el instalador o desde PyPI, usa los comandos anteriores.",
         localCheckout:
           "Para instalaciones desde un checkout local, ejecuta el instalador local desde ese checkout:",
         docs: "Documentación de instalación:",
@@ -4661,7 +4660,7 @@ export const es = {
         decisionColumnsMissing:
           "Los modelos de decisión necesitan las columnas state, questions y gold (o answers). Faltan: {columns}.",
         decisionOwnerOnly:
-          "Solo el propietario de Unsloth puede ajustar modelos de decisión.",
+          "Solo el propietario de Ganjalf puede ajustar modelos de decisión.",
         hfDatasetRequired:
           "Selecciona primero un conjunto de datos de Hugging Face.",
         hfDatasetSplitRequired:
@@ -4671,7 +4670,7 @@ export const es = {
       },
       startFailed: "No se pudo iniciar el entrenamiento",
       startUnconfirmed:
-        "Unsloth no pudo confirmar si el entrenamiento se inició. Se está comprobando el estado en segundo plano.",
+        "Ganjalf no pudo confirmar si el entrenamiento se inició. Se está comprobando el estado en segundo plano.",
       stopFailed: "No se pudo detener el entrenamiento",
       trainingStillActiveTitle: "El entrenamiento sigue activo",
       stopBeforeConfig:
@@ -4946,7 +4945,7 @@ export const es = {
     noMatch: "Ninguna habilidad coincide con “{query}”",
     clearSearch: "Borrar búsqueda",
     readOnlyClaude: "Solo lectura: está en ~/.claude/skills. Edita el archivo allí.",
-    readOnlyBundled: "Solo lectura: incluida con Unsloth.",
+    readOnlyBundled: "Solo lectura: incluida con Ganjalf.",
     readOnlyLinked: "Solo lectura: esta entrada es un enlace. Edita los archivos donde residen.",
     characters: "{count} caracteres",
     unsaved: "cambios sin guardar",
@@ -4960,7 +4959,7 @@ export const es = {
     sectionClaude: "Habilidades de Claude",
     sectionClaudeHint: "Encontradas en ~/.claude/skills. Solo lectura aquí; edita los archivos allí.",
     sectionBundled: "Incluidas",
-    sectionBundledHint: "Vienen con Unsloth. Solo lectura.",
+    sectionBundledHint: "Vienen con Ganjalf. Solo lectura.",
     linked: "Enlace",
     discardTitle: "¿Descartar los cambios?",
     discardDescription: "Los cambios en {name} que no se hayan guardado se perderán.",
@@ -5175,13 +5174,13 @@ export const es = {
       model: "Modelo",
       modelLoaded: "El modelo que esté cargado",
       modelOnDevice: "En este dispositivo",
-      modelNote: "Si este modelo no está cargado cuando se ejecuta la tarea, Unsloth pregunta primero.",
-      modelNoteAllowed: "Cambia a este modelo solo mientras no usas Unsloth y luego vuelve al que tenías.",
+      modelNote: "Si este modelo no está cargado cuando se ejecuta la tarea, Ganjalf pregunta primero.",
+      modelNoteAllowed: "Cambia a este modelo solo mientras no usas Ganjalf y luego vuelve al que tenías.",
       modelEmpty: "Descarga un modelo en Model Hub o añade una conexión para elegir otro.",
       modelMissing: "{model} (no está en este dispositivo)",
       allowLoad: "Cambiar automáticamente cuando no esté",
       allowLoadHint:
-        "Cuando toca esta tarea y no has usado Unsloth en 5 minutos, carga este modelo sin preguntar, ejecuta la tarea y luego vuelve al modelo que tenías. Si estás usando Unsloth o entrenando en ese momento, la ejecución se omite y tu modelo no se toca. Si está desactivado, Unsloth pregunta antes de cargarlo.",
+        "Cuando toca esta tarea y no has usado Ganjalf en 5 minutos, carga este modelo sin preguntar, ejecuta la tarea y luego vuelve al modelo que tenías. Si estás usando Ganjalf o entrenando en ese momento, la ejecución se omite y tu modelo no se toca. Si está desactivado, Ganjalf pregunta antes de cargarlo.",
       reasoning: "Esfuerzo de pensamiento",
       reasoningDefault: "Predeterminado",
       reasoningOff: "Desactivado",
@@ -5197,11 +5196,11 @@ export const es = {
       noModel: "No había ningún modelo cargado. Carga un modelo en el chat y vuelve a ejecutar la tarea.",
       modelNotLoaded: "El modelo de la tarea no estaba cargado. Cárgalo en el chat y vuelve a ejecutar la tarea.",
       modelLoadFailed: "No se pudo cargar el modelo de la tarea. Comprueba que siga descargado en Model Hub.",
-      modelBusy: "Omitida mientras usabas Unsloth, así que tu modelo no se tocó.",
+      modelBusy: "Omitida mientras usabas Ganjalf, así que tu modelo no se tocó.",
       connectionUnavailable: "La conexión de la tarea no existe o está desactivada. Revísala en Conexiones.",
       timeout: "El modelo tardó demasiado en responder.",
       cancelled: "La ejecución se detuvo antes de terminar.",
-      interrupted: "Unsloth se cerró antes de que terminara la ejecución.",
+      interrupted: "Ganjalf se cerró antes de que terminara la ejecución.",
       empty: "El modelo devolvió una respuesta vacía.",
       unknown: "La ejecución falló.",
       saveFailed: "No se pudo guardar la tarea",
@@ -5212,7 +5211,7 @@ export const es = {
     loadPrompt: {
       title: "¿Cargar {model}?",
       description: "«{title}» usa {model}, que no está cargado. Ejecutarla cambia el chat a {model} hasta que termine y luego vuelve.",
-      always: "No volver a preguntar. Cambiar solo mientras no uso Unsloth.",
+      always: "No volver a preguntar. Cambiar solo mientras no uso Ganjalf.",
       notNow: "Ahora no",
       load: "Cargar y ejecutar",
     },
@@ -5223,7 +5222,7 @@ export const es = {
       open: "Abrir",
       view: "Ver",
     },
-    notificationBody: "Tu tarea programada terminó. Abre Unsloth para leer la respuesta.",
+    notificationBody: "Tu tarea programada terminó. Abre Ganjalf para leer la respuesta.",
   },
   library: {
     tabs: {
@@ -5367,7 +5366,7 @@ export const es = {
       audioTitle: "Aún no hay audio",
       audioDescription: "La voz, la música y las pistas que crees en la página Audio aparecen aquí.",
       modelsTitle: "Aún no hay modelos ajustados",
-      modelsDescription: "Los modelos que entrenes o exportes en Unsloth aparecen aquí.",
+      modelsDescription: "Los modelos que entrenes o exportes en Ganjalf aparecen aquí.",
       createFolder: "Crear carpeta",
       generateImage: "Generar una imagen",
       generateVideo: "Generar un vídeo",
@@ -5834,7 +5833,7 @@ export const es = {
     signInToChange:
       "Inicia sesión una vez con las credenciales iniciales para cambiar la contraseña.",
     alreadyUpdated: "La contraseña ya se cambió. Usa la pantalla de inicio de sesión.",
-    busy: "Unsloth está ocupado. Inténtalo de nuevo en un momento.",
+    busy: "Ganjalf está ocupado. Inténtalo de nuevo en un momento.",
     updateFailed: "No se pudo cambiar la contraseña.",
     loadFailed: "Error al cargar.",
     failed: "Error de autenticación.",
@@ -5920,7 +5919,7 @@ export const es = {
   },
   desktopStartup: {
     checking: "Comprobando...",
-    installPrompt: "Para instalar Unsloth, haz clic en Empezar.",
+    installPrompt: "Para instalar Ganjalf, haz clic en Empezar.",
     getStarted: "Empezar",
     chatOnly: "Solo chat: instalación más ligera, sin entrenamiento",
     installLocation: "Ubicación de instalación:",
@@ -5939,7 +5938,7 @@ export const es = {
       preparingDetail: "Comprobando qué necesita este equipo.",
       downloading: "Descargando los componentes necesarios...",
       downloadingDetail: "Creando tu entorno local.",
-      installing: "Instalando Unsloth...",
+      installing: "Instalando Ganjalf...",
       installingDetail: "Configurando herramientas de IA locales...",
       finishing: "Terminando la configuración...",
       finishingDetail: "Dejándolo todo listo.",
@@ -5964,7 +5963,7 @@ export const es = {
       upgradeFailed: "No se pudo pasar a la instalación completa",
       updateFailed: "Error en la actualización",
     },
-    closing: "Cerrando Unsloth Desktop...",
+    closing: "Cerrando Ganjalf Desktop...",
     closingDetail: "Deteniendo el backend.",
     diskFull: "No hay suficiente espacio en disco",
     setupFailed: "La configuración tuvo un problema",
@@ -5975,7 +5974,7 @@ export const es = {
       packages: "Hay que instalar los siguientes paquetes del sistema:",
       allow: "Permitir",
     },
-    starting: "Iniciando Unsloth...",
+    starting: "Iniciando Ganjalf...",
     loadingProjects: "Cargando proyectos...",
     loadingModels: "Cargando modelos...",
     nearlyDone: "Casi listo...",
@@ -6007,7 +6006,7 @@ export const es = {
     banner: {
       dismiss: "Descartar la notificación de actualización de la app",
       failedTitle: "Error al actualizar la app",
-      newVersion: "Nueva versión de Unsloth",
+      newVersion: "Nueva versión de Ganjalf",
       backendRecovered: "Backend recuperado. El diagnóstico sigue disponible.",
       linuxManual: "Abre la página de la versión en GitHub para instalar el paquete de Linux",
       available: "Hay una nueva actualización de la app disponible",
@@ -6057,8 +6056,8 @@ export const es = {
     bundleTitle: "{count} actualizaciones del runtime",
     newBackend: "Nuevo backend del runtime",
     newUpdate: "Nueva actualización del runtime",
-    hideUpdate: "Ocultar la actualización de {component} hasta que se vuelva a abrir Unsloth",
-    hideUpdates: "Ocultar las actualizaciones de {components} hasta que se vuelva a abrir Unsloth",
+    hideUpdate: "Ocultar la actualización de {component} hasta que se vuelva a abrir Ganjalf",
+    hideUpdates: "Ocultar las actualizaciones de {components} hasta que se vuelva a abrir Ganjalf",
     whatsNew: "Novedades",
     hideWhatsNew: "Ocultar novedades",
     later: "Más tarde",
@@ -6122,7 +6121,7 @@ export const es = {
     },
   },
   onboarding: {
-    dialogTitle: "Configurar Unsloth",
+    dialogTitle: "Configurar Ganjalf",
     close: "Cerrar",
     back: "Atrás",
     continue: "Continuar",
@@ -6130,15 +6129,14 @@ export const es = {
     getStarted: "Empezar",
     progress: "Paso {current} de {total}",
     welcome: {
-      title: "Te damos la bienvenida a Unsloth",
+      title: "Te damos la bienvenida a Ganjalf",
       titleName: "Hola, {name}",
       body: "Ejecuta y entrena modelos abiertos, directamente en tu ordenador.",
     },
     profile: {
       label: "Tu nombre",
       placeholder: "¿Cómo te llamamos?",
-      initials: "Iniciales",
-      sloth: "Perezoso",
+      defaultPicture: "Logotipo de Ganjalf",
       upload: "Subir",
       uploading: "Subiendo…",
       yours: "Tu foto",

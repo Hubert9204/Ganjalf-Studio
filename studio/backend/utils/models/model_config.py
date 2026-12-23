@@ -3486,7 +3486,7 @@ def _gguf_repo_unreadable_message(
 ) -> str:
     if error is None:
         return (
-            f"Could not load the GGUF repo '{repo_id}': Unsloth is offline and the repo is not "
+            f"Could not load the GGUF repo '{repo_id}': Ganjalf is offline and the repo is not "
             "in the local cache. Connect to the internet once to download it, then try again."
         )
     status = getattr(getattr(error, "response", None), "status_code", None)
@@ -3500,12 +3500,12 @@ def _gguf_repo_unreadable_message(
         # Anonymous access could not answer either: private, gated or missing without it.
         return (
             f"Could not read the GGUF repo '{repo_id}' from Hugging Face ({cause}). "
-            f"{HUB_TOKEN_REJECTED_ERROR} If Unsloth reaches the Hub through a proxy, mirror "
+            f"{HUB_TOKEN_REJECTED_ERROR} If Ganjalf reaches the Hub through a proxy, mirror "
             "or HF_ENDPOINT, check that as well."
         )
     return (
         f"Could not read the GGUF repo '{repo_id}' from Hugging Face ({cause}). "
-        "Unsloth needs the repo's file list to pick a GGUF file. Check the Hugging Face "
+        "Ganjalf needs the repo's file list to pick a GGUF file. Check the Hugging Face "
         "token in Settings (clear it if it is expired or revoked), your network, proxy "
         "or HF_ENDPOINT, then try again."
     )

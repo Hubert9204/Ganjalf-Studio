@@ -463,7 +463,7 @@ def _native_unavailable(checkpoint: Checkpoint, native: Checkpoint | None) -> st
     if binary is None:
         return "llama-server is not installed."
     if _binary_key(binary) in _incapable:
-        return "This llama.cpp build cannot serve decision models; update llama.cpp in Unsloth."
+        return "This llama.cpp build cannot serve decision models; update llama.cpp in Ganjalf."
     if (_binary_key(binary), native) in _unloadable:
         return "This llama.cpp build cannot load this GGUF export."
     return None

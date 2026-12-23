@@ -619,7 +619,7 @@ def test_the_cpu_fallback_drops_the_fits_load_mode(monkeypatch):
 
 
 def test_the_cpu_fallback_keeps_a_load_mode_the_user_asked_for(monkeypatch):
-    """Only Unsloth's own tokens are recorded, so a user's pick survives."""
+    """Only Ganjalf's own tokens are recorded, so a user's pick survives."""
     from core.inference import llama_cpp as lc
     from unittest import mock
 

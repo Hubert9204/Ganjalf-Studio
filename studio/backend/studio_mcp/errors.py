@@ -90,7 +90,7 @@ def tool_error(
     tag: Optional[str] = None,
 ) -> ToolError:
     """A scrubbed ToolError. ``hint`` is the tool's own guidance and goes on after the scrub, which would otherwise read a route like /v1/models as a path and drop it. ``tag`` (``code k=v``) leads the message in brackets."""
-    text = _scrub(_brief(message)).strip() or "Unsloth Studio returned an error"
+    text = _scrub(_brief(message)).strip() or "Ganjalf Studio returned an error"
     if len(text) > _MAX_MESSAGE_CHARS:
         text = text[:_MAX_MESSAGE_CHARS] + "…"
     if hint:

@@ -20,7 +20,7 @@ FILM_PAGES = {"audio": "music", "tts": "speak"}
 # GpuDevice reports GiB; sizes and fits_now use decimal GB.
 GIB_TO_GB = 1.073741824
 FALLBACK = (
-    "Unsloth Studio could not be read from here: call studio_status and "
+    "Ganjalf Studio could not be read from here: call studio_status and "
     'list_models(source="catalog") first.'
 )
 
@@ -38,8 +38,8 @@ def _gpu_line(studio: Any) -> str:
         name = f"GPU {device.index}" if device.index is not None else "GPU"
         devices.append(f"{name} {_gb(free)} free of {_gb(device.vram_total_gb * GIB_TO_GB)}")
     if not devices:
-        return "Unsloth Studio reports no GPU memory right now; check studio_status before loading."
-    return "Unsloth Studio free GPU memory: " + "; ".join(devices) + "."
+        return "Ganjalf Studio reports no GPU memory right now; check studio_status before loading."
+    return "Ganjalf Studio free GPU memory: " + "; ".join(devices) + "."
 
 
 def _loaded_line(studio: Any) -> str:
@@ -48,8 +48,8 @@ def _loaded_line(studio: Any) -> str:
     if studio.stt.model:
         loaded.append(studio.stt.model)
     if not loaded:
-        return "Unsloth Studio has no model loaded."
-    return "Unsloth Studio has loaded: " + ", ".join(loaded) + "."
+        return "Ganjalf Studio has no model loaded."
+    return "Ganjalf Studio has loaded: " + ", ".join(loaded) + "."
 
 
 def _catalog_line(
@@ -65,7 +65,7 @@ def _catalog_line(
     ]
     fitting.sort(key = lambda row: getattr(row, "size_bytes", None) or 0)
     if not fitting:
-        return f"- {kind}: no Unsloth Studio catalog model fits the free GPU memory now; unload a model or try a low_vram row."
+        return f"- {kind}: no Ganjalf Studio catalog model fits the free GPU memory now; unload a model or try a low_vram row."
     shown = []
     for row in fitting[:CANDIDATES]:
         size = getattr(row, "size_bytes", None)
@@ -77,7 +77,7 @@ def _catalog_line(
 def _local_line(kind: str, rows: Any) -> str:
     ids = [row.id + (" (loaded)" if row.loaded else "") for row in rows.models[:CANDIDATES]]
     if not ids:
-        return f"- {kind}: none downloaded in Unsloth Studio yet; start_training downloads a Hugging Face id."
+        return f"- {kind}: none downloaded in Ganjalf Studio yet; start_training downloads a Hugging Face id."
     return f"- {kind}: " + ", ".join(ids)
 
 
@@ -105,7 +105,7 @@ async def _facts(
         else [_gpu_line(studio), _loaded_line(studio)]
     )
     title = "Downloaded models" if local else "Catalog models that fit now, smallest first"
-    lines.append(f"{title} (Unsloth Studio, at most {CANDIDATES} each):")
+    lines.append(f"{title} (Ganjalf Studio, at most {CANDIDATES} each):")
     for kind, rows in zip(kinds, listings):
         if isinstance(rows, BaseException):
             lines.append(f'- {kind}: unknown; call list_models(kind="{kind}") yourself.')
@@ -134,29 +134,29 @@ async def make_short_film(idea: str, length_seconds: str = "20") -> str:
     facts = await _facts(("video", "audio", "tts"), pages = FILM_PAGES)
     length = length_seconds.strip() or "20"
     return _capped(
-        f"Make a short film of about {length} seconds with Unsloth Studio.\n"
+        f"Make a short film of about {length} seconds with Ganjalf Studio.\n"
         f"Idea: {_clip(idea)}\n\n"
-        f"What Unsloth Studio has now:\n{facts}\n\n"
+        f"What Ganjalf Studio has now:\n{facts}\n\n"
         "Steps:\n"
-        "1. Call studio_status to see the GPUs and what Unsloth Studio has loaded.\n"
+        "1. Call studio_status to see the GPUs and what Ganjalf Studio has loaded.\n"
         '2. Call list_models(source="catalog", kind="video") and pick a row with fits_now true, '
         "or a low_vram row on a small GPU.\n"
-        '3. Call load_model(model=<id>, kind="video"); Unsloth Studio downloads it first if needed.\n'
-        f"4. Write a shot list: Unsloth Studio video models make clips of a few seconds, so plan several "
+        '3. Call load_model(model=<id>, kind="video"); Ganjalf Studio downloads it first if needed.\n'
+        f"4. Write a shot list: Ganjalf Studio video models make clips of a few seconds, so plan several "
         f"short shots that add up to about {length} seconds.\n"
         "5. Call generate_video once per shot with a self-contained prompt, keeping characters, style "
         "and lighting the same in every shot.\n"
         '6. Poll get_job(kind="video", id=<job id>) until each shot is completed and keep its URL.\n'
-        '7. Call unload_model(kind="video") before loading an audio model, so Unsloth Studio has room.\n'
+        '7. Call unload_model(kind="video") before loading an audio model, so Ganjalf Studio has room.\n'
         '8. For music, load a list_models(source="catalog", kind="audio", workflow="music") row and call '
         'generate_audio(workflow="music", mode="song", instrumental=true, duration_s=<length>). '
-        'Not every music model makes an instrumental song: if Unsloth Studio refuses mode="song", the '
+        'Not every music model makes an instrumental song: if Ganjalf Studio refuses mode="song", the '
         'model makes sound effects only, so call mode="sfx" with text describing the sound or pick '
         "another row; if it says the model always sings, set instrumental=false and pass lyrics. "
         'For a voice-over, load a list_models(source="catalog", kind="tts", workflow="speak") row and '
         'call generate_audio(workflow="speak", text=<script>).\n'
         "9. Unload each model when you are done with it, then download the clips and audio from their "
-        "Unsloth Studio URLs and stitch them yourself, for example with ffmpeg.\n"
+        "Ganjalf Studio URLs and stitch them yourself, for example with ffmpeg.\n"
     )
 
 

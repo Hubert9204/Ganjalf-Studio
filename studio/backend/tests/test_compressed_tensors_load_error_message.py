@@ -16,7 +16,7 @@ from models.inference import LoadRequest, ValidateModelRequest
 _BACKEND_ROOT = Path(__file__).resolve().parent.parent
 
 EXPECTED = (
-    "This model is quantized with compressed-tensors, which Unsloth cannot run yet. "
+    "This model is quantized with compressed-tensors, which Ganjalf cannot run yet. "
     "Installing compressed-tensors will not help. Try a GGUF or a bitsandbytes 4-bit "
     "build of this model instead."
 )

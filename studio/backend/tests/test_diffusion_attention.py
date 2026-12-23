@@ -365,7 +365,7 @@ def test_a_hidden_xformers_is_not_reinstalled_in_the_same_process(monkeypatch):
 
     assert reason and "requires a different torch" in reason
     assert run.calls == []
-    assert any("restart Unsloth" in line for line in logger.lines)
+    assert any("restart Ganjalf" in line for line in logger.lines)
 
 
 def test_the_hidden_xformers_refusal_records_no_attempt(monkeypatch):
@@ -703,7 +703,7 @@ def test_kernels_hub_compatible_reads_hub_version(monkeypatch):
 
 def test_transient_resolution_failure_is_not_memoised(monkeypatch):
     """A probe that times out on a loaded box is transient. Caching it would turn one
-    hiccup into "no xFormers for the rest of this Unsloth session", so only DETERMINISTIC
+    hiccup into "no xFormers for the rest of this Ganjalf session", so only DETERMINISTIC
     answers (a URL, or a refusal that depends purely on the resident torch) are cached."""
     import utils.wheel_utils as wu
 

@@ -763,7 +763,7 @@ def _download_rows():
 
 
 def test_a_ui_session_download_is_not_marked_as_api_traffic(hub):
-    """Session-JWT downloads from Unsloth's own chat must not set via_api_key, or the overlay pops open."""
+    """Session-JWT downloads from Ganjalf's own chat must not set via_api_key, or the overlay pops open."""
     api_monitor.clear()
     with pytest.raises(HTTPException):
         _hook("unsloth/x-GGUF", _Req(), enabled = True, current_subject = "unsloth")

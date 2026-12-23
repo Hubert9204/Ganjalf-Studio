@@ -466,7 +466,7 @@ def test_the_override_skip_message_reads_as_a_sentence(monkeypatch, capsys):
     run = _Runner([], capability = "7 5")
     kernel_install.install_kernel("mamba_ssm", _COLAB, run = run, exists = lambda url: True)
     assert (
-        "Unsloth: skipping mamba_ssm, which UNSLOTH_MAMBA_PRE_AMPERE_FAST=0 turns off "
+        "Ganjalf: skipping mamba_ssm, which UNSLOTH_MAMBA_PRE_AMPERE_FAST=0 turns off "
         "(the best GPU is sm75)." in capsys.readouterr().out
     )
 

@@ -479,7 +479,7 @@ async def get_item_stream_url(
     if no_credential:
         raise HTTPException(
             status_code = 403,
-            detail = "Media links can only be created from the Unsloth UI or with an API key.",
+            detail = "Media links can only be created from the Ganjalf UI or with an API key.",
         )
     try:
         content_type = await run_in_threadpool(_stream_type, id)

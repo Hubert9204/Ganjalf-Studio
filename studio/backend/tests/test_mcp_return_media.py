@@ -165,7 +165,7 @@ def test_signed_url_keeps_only_the_token_and_rebuilds_the_path():
     "answer",
     [
         JSONResponse(
-            {"detail": "Image links can only be created from the Unsloth UI or with an API key."},
+            {"detail": "Image links can only be created from the Ganjalf UI or with an API key."},
             403,
         ),
         {"url": "/x/file-signed?token=a/../b"},

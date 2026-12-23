@@ -1381,7 +1381,7 @@ def _reject_unsupported_managed_kind(request, config) -> None:
         status_code = 400,
         detail = (
             f"This model was detected as {detected_kind}. "
-            f"The Unsloth {request.engine} integration currently supports text and vision checkpoints. "
+            f"The Ganjalf {request.engine} integration currently supports text and vision checkpoints. "
             "Choose Default for this model, or select a supported text checkpoint."
         ),
     )
@@ -1951,7 +1951,7 @@ async def _load_model_impl(
                 and not _mlx_slots_outgrow_price(backend, _n_parallel)
             ):
                 api_monitor.discard(_load_event)  # nothing loaded, no monitor row
-                logger.info(f"Model already loaded (Unsloth): {model_log_label}, skipping reload")
+                logger.info(f"Model already loaded (Ganjalf): {model_log_label}, skipping reload")
                 _note_mlx_slots(backend, backend.set_parallel_slots(_n_parallel))
                 # A no-op Unsloth load of a preview-owned checkpoint still claims it.
                 _set_preview_resident(None)
@@ -2190,8 +2190,8 @@ async def _load_model_impl(
             raise HTTPException(
                 status_code = 400,
                 detail = (
-                    "Unsloth does not support distributed MLX inference under "
-                    "mlx.launch. Use `mlx.launch ... unsloth chat` or run Unsloth "
+                    "Ganjalf does not support distributed MLX inference under "
+                    "mlx.launch. Use `mlx.launch ... unsloth chat` or run Ganjalf "
                     "without the distributed launcher."
                 ),
             )

@@ -308,12 +308,12 @@ def _register_command(app, name):
             start_app,
             name = "start",
             help = "Start a coding agent (Claude, Codex, OpenClaw, OpenCode, Hermes, Pi, dsh, Vibe, "
-            "VS Code) against Unsloth.",
+            "VS Code) against Ganjalf.",
         )
     elif name == "mcp":
         from unsloth_cli.commands.mcp import mcp_app
         app.add_typer(
-            mcp_app, name = "mcp", help = "Connect coding agents to the Unsloth Studio MCP server."
+            mcp_app, name = "mcp", help = "Connect coding agents to the Ganjalf Studio MCP server."
         )
     elif name == "connect":
         from unsloth_cli.commands.start import start_app
@@ -389,7 +389,7 @@ class _LazyCommands(_MutableMapping):
         return len(self._commands)
 
 
-app.add_typer(studio_app, name = "studio", help = "Unsloth Studio commands.")
+app.add_typer(studio_app, name = "studio", help = "Ganjalf Studio commands.")
 if _ArgvCapturingGroup is None:  # pragma: no cover - no group class to defer through
     for _name in _COMMAND_ORDER:
         if _name in _ACTIVE_LAZY_COMMANDS:

@@ -295,7 +295,7 @@ class LemonadeServer:
                 return
             self._stop_requested.clear()
             if is_process_shutting_down():
-                raise LemonadeUnavailable("Unsloth is shutting down; not starting the NPU runtime.")
+                raise LemonadeUnavailable("Ganjalf is shutting down; not starting the NPU runtime.")
             self.cache_dir.mkdir(parents = True, exist_ok = True)
             self.flm_model_dir.mkdir(parents = True, exist_ok = True)
             self._write_config()
@@ -313,7 +313,7 @@ class LemonadeServer:
                     )
                     if is_process_shutting_down():
                         raise LemonadeUnavailable(
-                            "Unsloth is shutting down; not starting the NPU runtime."
+                            "Ganjalf is shutting down; not starting the NPU runtime."
                         )
                     continue
                 if self.last_returncode is None and not self._stop_requested.is_set():
@@ -386,7 +386,7 @@ class LemonadeServer:
             # Shutdown may have swept children before this process was adopted.
             if is_process_shutting_down():
                 self._kill_locked()
-                raise LemonadeUnavailable("Unsloth is shutting down; not starting the NPU runtime.")
+                raise LemonadeUnavailable("Ganjalf is shutting down; not starting the NPU runtime.")
         except BaseException:
             self._close_log_file(log_file)
             raise
@@ -433,7 +433,7 @@ class LemonadeServer:
         """A line of Unsloth Studio's own in the Lemonade log, in lemond's format, so the file reads
         on its own: what was asked of Lemonade and how it ended."""
         stamp = time.strftime("%Y-%m-%d %H:%M:%S")
-        self._write_log(f"{stamp} [Info] (Unsloth Studio) {message}")
+        self._write_log(f"{stamp} [Info] (Ganjalf Studio) {message}")
 
     def _write_log(
         self,

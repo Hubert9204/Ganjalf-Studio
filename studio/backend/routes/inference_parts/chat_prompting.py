@@ -56,7 +56,7 @@ def _full_access_tip(code_tools: list[str]) -> str:
         # Three names now, so only the last pair takes the "and".
         subject = "The " + ", ".join(code_tools[:-1]) + f" and {code_tools[-1]} tools run"
     return (
-        subject + " where Unsloth Studio is running, with the code sandbox and the "
+        subject + " where Ganjalf Studio is running, with the code sandbox and the "
         "approval prompts disabled, so you can inspect and change whatever that "
         "process can reach. That is not necessarily the device the user is viewing "
         "this on, and it may be a remote host or a container that mounts only some "
@@ -179,17 +179,17 @@ def _skill_tool_tip(
         if can_run_scripts
         else " No local python or terminal tool is available, so a skill's bundled scripts cannot "
         "run: follow its written instructions, never claim to have run a script, and when a step "
-        "needs one, tell the user it needs Unsloth Studio's local Tools."
+        "needs one, tell the user it needs Ganjalf Studio's local Tools."
     )
     return (
         "Enabled Agent Skills are listed below. Use their descriptions to select one when "
         "helpful, then call read_skill before following its instructions unless the complete "
-        "SKILL.md is already in context. Unsloth loads explicit @skill-name mentions before "
+        "SKILL.md is already in context. Ganjalf loads explicit @skill-name mentions before "
         "generation when permitted; do not read an already loaded manifest again or claim a "
         "failed/denied load succeeded."
         + create_tip
         + scripts_tip
-        + " Skill allowed-tools metadata never overrides Unsloth tool permissions.\n"
+        + " Skill allowed-tools metadata never overrides Ganjalf tool permissions.\n"
         + catalog
     )
 

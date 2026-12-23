@@ -368,7 +368,7 @@ def resolve_model_id(model: Optional[str]) -> str:
     if _HF_REPO_ID.fullmatch(normalized):
         return normalized
     raise SttModelIdError(
-        "STT model must be one of Unsloth's defaults or a Hugging Face "
+        "STT model must be one of Ganjalf's defaults or a Hugging Face "
         "repository in 'owner/model' form."
     )
 

@@ -249,7 +249,7 @@ def _serves_alias_load_settings(switch):
             f"The alias '{alias['name']}' has its own load settings, and '{alias['model']}' is "
             "loaded with different ones. This request could not reload it: that needs 'Switch "
             "model by request' on under Settings > API and an API key that may load models. Or "
-            "load the model with these settings in Unsloth Studio.",
+            "load the model with these settings in Ganjalf Studio.",
         )
 
     return wrapper
@@ -449,16 +449,16 @@ async def _unavailable_model_message(requested_model: str) -> str:
             # `downloaded`, not catalog: resolver-withheld checkpoints never enter the catalog.
             return (
                 f"The model '{requested_model}' is not downloaded on this server, and none of "
-                "the downloaded models is a chat model. Download one in Unsloth Studio, "
+                "the downloaded models is a chat model. Download one in Ganjalf Studio, "
                 "or list what is here with GET /v1/models."
             )
         return (
             f"The model '{requested_model}' is not downloaded on this server, and no "
-            "models are downloaded yet. Download one in Unsloth Studio."
+            "models are downloaded yet. Download one in Ganjalf Studio."
         )
     return (
         f"The model '{requested_model}' is not downloaded on this server. "
-        f"Available models: {available}. Download more in Unsloth Studio, "
+        f"Available models: {available}. Download more in Ganjalf Studio, "
         "or list them with GET /v1/models."
     )
 
@@ -493,7 +493,7 @@ async def _no_model_loaded_error(
             if fastapi_request is not None and await _keyless_caller_held_back(fastapi_request):
                 return status, (
                     f"No model is loaded, and keyless API access cannot load '{named}' by "
-                    "request. Load it in Unsloth Studio, or send an Unsloth API key."
+                    "request. Load it in Ganjalf Studio, or send a Ganjalf API key."
                 )
             # Resolvable but unloaded: the switch failed, which the generic text covers.
             return status, _no_model_loaded_detail(base)
@@ -1064,7 +1064,7 @@ async def _reject_unservable_model(
         _loaded_satisfies, requested_model
     ):
         message = (
-            f"The NPU model '{requested_model}' is not loaded. Load it in Unsloth Studio, or turn "
+            f"The NPU model '{requested_model}' is not loaded. Load it in Ganjalf Studio, or turn "
             "on 'Switch model by request' under Settings > API to load it from a request."
         )
         path = getattr(getattr(fastapi_request, "url", None), "path", None)
@@ -1206,26 +1206,26 @@ async def _reject_unservable_model(
         status_code, code = 404, "model_not_found"
         message = (
             f"The model '{requested_model}' is downloaded but not loaded, and keyless API "
-            "access can only use the loaded model. Send an Unsloth API key to switch "
-            "models by request, or load it in Unsloth Studio."
+            "access can only use the loaded model. Send a Ganjalf API key to switch "
+            "models by request, or load it in Ganjalf Studio."
         )
     elif switchable:
         # On disk and switching allowed, so the swap failed: the resident model is wrong weights.
         status_code, code = 503, "model_switch_failed"
         message = (
             f"The model '{requested_model}' is downloaded, but this server could not "
-            "switch to it. Retry shortly, or load it in Unsloth Studio."
+            "switch to it. Retry shortly, or load it in Ganjalf Studio."
         )
     elif torn:
         status_code, code = 404, "model_not_found"
         message = (
             f"The model '{requested_model}' is only partly downloaded on this server, so it "
-            "cannot be served. Finish the download in Unsloth Studio."
+            "cannot be served. Finish the download in Ganjalf Studio."
         )
     elif trained:
         status_code, code = 404, "model_not_found"
         message = (
-            f"The fine-tuned model '{requested_model}' is not loaded. Load it in Unsloth "
+            f"The fine-tuned model '{requested_model}' is not loaded. Load it in Ganjalf "
             "Studio, or with POST /api/inference/load, then retry."
         )
     elif downloaded:
@@ -1233,7 +1233,7 @@ async def _reject_unservable_model(
         message = (
             f"The model '{requested_model}' is downloaded but not loaded, and "
             "'Switch model by request' is off, so this server can only serve the "
-            "loaded model. Turn it on in Unsloth Studio under Settings > API."
+            "loaded model. Turn it on in Ganjalf Studio under Settings > API."
         )
     else:
         status_code, code = 404, "model_not_found"
@@ -1604,11 +1604,11 @@ async def _npu_path_for_display_name(
     if may_load:
         message = (
             f"No NPU model is named '{requested_model}'. GET /api/npu/models lists them, "
-            "with the name Unsloth Studio shows in hf_repo."
+            "with the name Ganjalf Studio shows in hf_repo."
         )
     else:
         message = (
-            f"The NPU model '{requested_model}' is not loaded. Load it in Unsloth Studio, or turn "
+            f"The NPU model '{requested_model}' is not loaded. Load it in Ganjalf Studio, or turn "
             "on 'Switch model by request' under Settings > API to load it from a request."
         )
     raise _refuse(404, message, "model_not_found")
@@ -2198,7 +2198,7 @@ async def _maybe_auto_switch_model(
                 raise HTTPException(
                     status_code = 400,
                     detail = openai_error_body(
-                        "The requested text-to-speech model requires Python 3.10 or newer in Unsloth.",
+                        "The requested text-to-speech model requires Python 3.10 or newer in Ganjalf.",
                         status = 400,
                         code = "unsupported_runtime",
                         param = "model",

@@ -108,7 +108,7 @@ def needs_user_load(
     what = _WHAT.get(kind, "model")
     named = f"The {what} '{model}'" if model else f"A {what}"
     why, fix = reason or _why_it_would_unload()
-    on_page = f"load it on the {page} page in Unsloth Studio"
+    on_page = f"load it on the {page} page in Ganjalf Studio"
     ask = (
         f"Ask the user to {fix} and then try again, or to {on_page}."
         if fix
@@ -132,7 +132,7 @@ def needs_download(kind: str, model: str) -> Refusal:
         status = 404,
         message = (
             f"The {_WHAT.get(kind, 'model')} '{model}' is not downloaded yet. Download it first, "
-            f"or ask the user to load it on the {page} page in Unsloth Studio."
+            f"or ask the user to load it on the {page} page in Ganjalf Studio."
         ),
         kind = kind,
         model = model,
@@ -150,7 +150,7 @@ def not_resident_with_switch_off(kind: str, model: str) -> Refusal:
         status = 400,
         message = (
             f"The {_WHAT.get(kind, 'model')} '{model}' is not loaded, and 'Switch model by "
-            f"request' is off. Load it on the {page} page in Unsloth Studio, or turn on 'Switch "
+            f"request' is off. Load it on the {page} page in Ganjalf Studio, or turn on 'Switch "
             "model by request' under Settings > API to load it from a request."
         ),
         kind = kind,
@@ -229,7 +229,7 @@ def chat_kept_refusal(
         )
     elif not priced:
         reason = (
-            "Unsloth Studio cannot size it yet, so it cannot tell whether it fits beside the model serving "
+            "Ganjalf Studio cannot size it yet, so it cannot tell whether it fits beside the model serving "
             "this chat",
             None,
         )

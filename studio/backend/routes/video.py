@@ -1186,7 +1186,7 @@ async def get_gallery_video_signed_url(
     if no_credential:
         raise HTTPException(
             status_code = 403,
-            detail = "Video links can only be created from the Unsloth UI or with an API key.",
+            detail = "Video links can only be created from the Ganjalf UI or with an API key.",
         )
 
     from core.inference import video_gallery
@@ -2747,7 +2747,7 @@ async def _create_or_queue_openai_video(
         )
         raise _openai_video_error(
             429,
-            f"{full} in Unsloth Studio; create this one once some have started.",
+            f"{full} in Ganjalf Studio; create this one once some have started.",
             code = "rate_limit_exceeded",
         )
     entry = _QueuedVideo(
@@ -3070,7 +3070,7 @@ async def _require_guardrail_installer(current_subject: str = Depends(get_curren
     if not policy.full_access_permitted() or policy.api_full_access_refused():
         raise HTTPException(
             status_code = 403,
-            detail = "Install cosmos-guardrail from the Unsloth UI as the installation owner.",
+            detail = "Install cosmos-guardrail from the Ganjalf UI as the installation owner.",
         )
 
 

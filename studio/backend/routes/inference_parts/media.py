@@ -2596,7 +2596,7 @@ async def get_gallery_audio_signed_url(
     if request_admitted_without_credential(request):
         raise HTTPException(
             status_code = 403,
-            detail = "Audio links can only be created from the Unsloth UI or with an API key.",
+            detail = "Audio links can only be created from the Ganjalf UI or with an API key.",
         )
     from core.inference import audio_gallery
 
@@ -2882,7 +2882,7 @@ async def audio_catalog(current_subject: str = Depends(get_current_subject)):
         logger.debug("audio.cpp catalog failed", exc_info = True)
         raise HTTPException(
             status_code = 503,
-            detail = "Unsloth Studio could not list audio models right now.",
+            detail = "Ganjalf Studio could not list audio models right now.",
         ) from None
 
     def _estimate_rows() -> None:
@@ -2930,7 +2930,7 @@ async def media_catalog(current_subject: str = Depends(get_current_subject)):
         logger.debug("media catalog failed", exc_info = True)
         raise HTTPException(
             status_code = 503,
-            detail = "Unsloth Studio could not list image and video models right now.",
+            detail = "Ganjalf Studio could not list image and video models right now.",
         ) from None
     return MediaCatalogResponse(models = rows)
 
@@ -4228,7 +4228,7 @@ async def get_gallery_image_signed_url(
     if request_admitted_without_credential(request):
         raise HTTPException(
             status_code = 403,
-            detail = "Image links can only be created from the Unsloth UI or with an API key.",
+            detail = "Image links can only be created from the Ganjalf UI or with an API key.",
         )
     from core.inference import image_gallery
 

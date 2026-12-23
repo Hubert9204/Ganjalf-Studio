@@ -128,7 +128,7 @@ def _commands(
     # A remote start was allowed because nothing prompts; a desktop prompt would appear where nobody is.
     if not interactive and kind not in sandbox_setup_plan.PROMPTLESS_ELEVATION:
         raise SetupUnavailable(
-            "This setup needs the password prompt on the computer running Unsloth; start it there."
+            "This setup needs the password prompt on the computer running Ganjalf; start it there."
         )
     try:
         steps = sandbox_setup_plan.elevated_steps(plan.steps)
@@ -157,7 +157,7 @@ def _drain(job: SetupJob, proc: subprocess.Popen, tail: deque) -> int | None:
         # No timeout: a package manager or ACL helper stopped mid-run leaves the host half changed.
         return proc.wait()
     except Exception as exc:  # noqa: BLE001 - reported on the job, never raised into a thread
-        tail.append(f"Unsloth lost track of the setup run: {exc}")
+        tail.append(f"Ganjalf lost track of the setup run: {exc}")
         return None
 
 

@@ -3196,7 +3196,7 @@ def _sage_usable(
         _note_decline(_guard_missing_reason("sage"))
         if logger is not None:
             logger.warning(
-                "diffusion.attention: this diffusers build does not expose the sage backend the way Unsloth expects, "
+                "diffusion.attention: this diffusers build does not expose the sage backend the way Ganjalf expects, "
                 "so masked attention calls could not be routed around it; using the default backend"
             )
         return False
@@ -3369,7 +3369,7 @@ def _sage_hub_backend(
         _note_decline(_guard_missing_reason("sage_hub"))
         if logger is not None:
             logger.warning(
-                "diffusion.attention: this diffusers build does not expose the sage_hub backend the way Unsloth "
+                "diffusion.attention: this diffusers build does not expose the sage_hub backend the way Ganjalf "
                 "expects, so masked attention calls could not be routed around it; using the default backend"
             )
         return None
@@ -3446,7 +3446,7 @@ def _fa4_python_deps_plan() -> tuple[list[str], Optional[str]]:
             f"FlashAttention 4 from the kernels hub loads only with nvidia-cutlass-dsl 4.4.x or 4.5.x and {cutlass} is "
             "installed"
             + (f" (required by {', '.join(users)})" if users else "")
-            + "; Unsloth does not replace it"
+            + "; Ganjalf does not replace it"
         )
     if _dist_version("apache-tvm-ffi") is None:
         reqs.append(FA4_TVM_FFI_SPEC)
@@ -3472,7 +3472,7 @@ def _refresh_diffusers_kernels_version(logger: Any = None) -> None:
     if "kernels" in sys.modules:
         if logger is not None:
             logger.warning(
-                "diffusion.attention: kernels was upgraded to %s for FlashAttention 4 and takes effect after Unsloth "
+                "diffusion.attention: kernels was upgraded to %s for FlashAttention 4 and takes effect after Ganjalf "
                 "restarts; this load uses the default backend",
                 FA4_KERNELS_SPEC.split("==", 1)[1],
             )
@@ -3734,7 +3734,7 @@ def _ensure_backend_package(backend: str, logger: Any = None) -> Optional[str]:
             reason = hidden_reason() or reason
         if logger is not None:
             logger.warning(
-                "diffusion.attention: not installing %s for backend=%s: %s; restart Unsloth "
+                "diffusion.attention: not installing %s for backend=%s: %s; restart Ganjalf "
                 "once the installer has removed it. Using the default backend",
                 package,
                 backend,
@@ -4351,7 +4351,7 @@ def _apply_attention_backend_impl(
             _note_decline(_guard_missing_reason("flash"))
             if logger is not None:
                 logger.warning(
-                    "diffusion.attention: this diffusers build does not expose the flash backend the way Unsloth "
+                    "diffusion.attention: this diffusers build does not expose the flash backend the way Ganjalf "
                     "expects, so masked attention calls could not be routed around it; using the default backend"
                 )
             backend = None
@@ -4414,7 +4414,7 @@ def _apply_attention_backend_impl(
             if logger is not None:
                 logger.warning(
                     "diffusion.attention: this diffusers build does not expose the flash_4_hub backend the way "
-                    "Unsloth expects, so masked attention calls could not be routed around it; using the default "
+                    "Ganjalf expects, so masked attention calls could not be routed around it; using the default "
                     "backend"
                 )
             backend = None

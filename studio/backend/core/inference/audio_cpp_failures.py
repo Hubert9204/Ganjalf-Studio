@@ -54,15 +54,15 @@ _STATUS = {"file_incomplete": 422}  # else 503
 # Messages that already come from Unsloth Studio, so no runtime line is appended.
 _STUDIO_CODES = frozenset({"runtime_missing", "family_unknown_to_runtime", "espeak_missing"})
 
-_UPDATE = "Update it from the update banner in Unsloth Studio, or run `unsloth studio update`."
+_UPDATE = "Update it from the update banner in Ganjalf Studio, or run `unsloth studio update`."
 _MESSAGES = {
     "runtime_missing": "The audio runtime isn't installed. Install it from the update banner in "
-    "Unsloth Studio, or run `unsloth studio update`.",
+    "Ganjalf Studio, or run `unsloth studio update`.",
     "family_unknown_to_runtime": "{name} needs a newer audio runtime than the one installed. "
     + _UPDATE,
     "espeak_missing": "{name} needs an audio runtime built with eSpeak-ng. " + _UPDATE,
     "gpu_unavailable": "The audio runtime could not use the GPU. Set the audio device to CPU in "
-    "Unsloth Studio, or set UNSLOTH_AUDIO_CPP_BACKEND=cpu.",
+    "Ganjalf Studio, or set UNSLOTH_AUDIO_CPP_BACKEND=cpu.",
     "out_of_memory": "{name} ran out of memory. Free GPU memory, choose a smaller variant, or set "
     "the audio device to CPU.",
     "out_of_memory_cpu": "{name} ran out of memory. Close other apps to free RAM, or choose a "

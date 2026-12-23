@@ -1568,7 +1568,7 @@ class ResearchSupervisor:
             return f"http://127.0.0.1:{loopback_port}/v1/chat/completions"
         port = self._server_port()
         if port is None:
-            raise RuntimeError("Research is waiting for the Unsloth server port")
+            raise RuntimeError("Research is waiting for the Ganjalf server port")
         return f"http://{dial_host(self._server_host())}:{port}/v1/chat/completions"
 
     async def _wait_for_local_model(

@@ -44,7 +44,7 @@ OPENAI_CODEX_USER_AGENT = "unsloth-studio/1"
 # Live catalog checks with 0.162.1 include gpt-6.1-sol; 0.156.0 omits it.
 OPENAI_CODEX_CLIENT_VERSION = "0.162.1"
 OPENAI_CODEX_COMPATIBILITY_INSTRUCTIONS = (
-    "You are operating inside Unsloth Studio. Follow the user's instructions, "
+    "You are operating inside Ganjalf Studio. Follow the user's instructions, "
     "use only tools supplied in this request, and return concise, accurate results."
 )
 
@@ -399,9 +399,9 @@ async def _loopback_handler(
         if flow.consumed and flow.status == "pending":
             flow.status = "error"
             flow.message = str(exc) if isinstance(exc, CodexAuthError) else "Authorization failed."
-        message = "Authorization failed. Return to Unsloth Studio and try again."
+        message = "Authorization failed. Return to Ganjalf Studio and try again."
     body = (
-        "<!doctype html><meta charset=utf-8><title>Unsloth Studio</title>"
+        "<!doctype html><meta charset=utf-8><title>Ganjalf Studio</title>"
         + "<p>"
         + message.replace("&", "&amp;").replace("<", "&lt;")
         + "</p>"

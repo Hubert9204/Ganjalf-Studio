@@ -1035,7 +1035,7 @@ def _install(
     if release is None:
         return (
             False,
-            f"flashinfer not installed: {held}; Unsloth does not move installed packages",
+            f"flashinfer not installed: {held}; Ganjalf does not move installed packages",
             True,
         )
     version = release.version
@@ -1299,7 +1299,7 @@ def _ensure(
         ):
             return _finish(
                 False,
-                "flashinfer is not installed and Unsloth is in offline mode",
+                "flashinfer is not installed and Ganjalf is in offline mode",
                 logger,
                 status_cb,
             )

@@ -90,7 +90,7 @@ def check_placement(
 
 
 CPU_NEEDS_GGUF = (
-    "device='cpu' needs a GGUF model for kind='llm': Unsloth Studio places only GGUF "
+    "device='cpu' needs a GGUF model for kind='llm': Ganjalf Studio places only GGUF "
     "chat models on the CPU. Pick a GGUF repo or a variant."
 )
 

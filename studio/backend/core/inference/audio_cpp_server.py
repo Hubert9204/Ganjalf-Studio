@@ -257,7 +257,7 @@ def model_runtime_problem(model: AudioCppModel, binary: Optional[str] = None) ->
     if model.needs_espeak and not binary_has_espeak(binary):
         return (
             f"{model.display_name} needs an audio runtime built with eSpeak-ng, and the installed one "
-            "has none. Run `unsloth studio update` to install the Unsloth audio runtime."
+            "has none. Run `unsloth studio update` to install the Ganjalf audio runtime."
         )
     problem = stale_runtime_download_problem(model, binary)
     if problem:
@@ -570,7 +570,7 @@ class AudioCppServer:
             reservation.close()
             shutil.rmtree(config_dir, ignore_errors = True)
             raise AudioCppStartCancelledError(
-                "Unsloth is shutting down; not starting audiocpp_server."
+                "Ganjalf is shutting down; not starting audiocpp_server."
             )
         env = child_env(binary)
         if model.family in _NO_CUDA_GRAPH_FAMILIES:
@@ -601,7 +601,7 @@ class AudioCppServer:
         try:
             if is_process_shutting_down():
                 raise AudioCppStartCancelledError(
-                    "Unsloth is shutting down; not starting audiocpp_server."
+                    "Ganjalf is shutting down; not starting audiocpp_server."
                 )
             server._wait_until_ready(cancel_event)
         except AudioCppUnavailableError as exc:
@@ -646,7 +646,7 @@ class AudioCppServer:
                     raise AudioCppUnavailableError(
                         f"The audio runtime could not start on the {self.backend.upper()} backend "
                         "because no usable GPU is visible. Choose CPU for the audio device in "
-                        "Unsloth Studio, or set UNSLOTH_AUDIO_CPP_BACKEND=cpu." + last,
+                        "Ganjalf Studio, or set UNSLOTH_AUDIO_CPP_BACKEND=cpu." + last,
                         failure,
                     )
                 raise AudioCppUnavailableError(

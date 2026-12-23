@@ -145,7 +145,7 @@ def _split_authority(authority: str) -> tuple[str, int]:
 
 
 def _reply(sock: socket.socket, status: str, message: str) -> None:
-    body = f"Unsloth sandbox: {message}\n".encode("utf-8", "replace")
+    body = f"Ganjalf sandbox: {message}\n".encode("utf-8", "replace")
     try:
         sock.sendall(
             f"HTTP/1.1 {status}\r\nContent-Type: text/plain\r\nConnection: close\r\n"

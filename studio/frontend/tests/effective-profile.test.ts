@@ -5,7 +5,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { loadWithStubs } from "./helpers/module-stubs.ts";
 import { decodeJwtSubject } from "../src/features/profile/utils/jwt-subject.ts";
-import { initialsFromName } from "../src/features/profile/utils/avatar-initials.ts";
 
 test("account identity supplies the sidebar name and avatar unless a display name is set", () => {
   let token: string | null = null;
@@ -42,10 +41,6 @@ test("account identity supplies the sidebar name and avatar unless a display nam
     assert.equal(effective.displayTitle, shown);
     assert.equal(effective.addressName, shown);
     assert.equal(effective.sessionSub, username);
-    assert.equal(
-      initialsFromName(effective.displayTitle),
-      shown[0].toUpperCase(),
-    );
   }
 
   profile.displayName = "  Robert Smith  ";

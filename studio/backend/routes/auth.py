@@ -75,7 +75,7 @@ def _require_a_credential_of_its_own(what: str):
         if no_credential:
             raise HTTPException(
                 status_code = status.HTTP_403_FORBIDDEN,
-                detail = f"{what} can only be done from the Unsloth UI or with an existing API key.",
+                detail = f"{what} can only be done from the Ganjalf UI or with an existing API key.",
             )
 
     return dependency
@@ -431,11 +431,11 @@ def auth_status() -> AuthStatusResponse:
 def _login_failure_detail() -> str:
     """PATH form only: the body is unauthenticated, so it must not reveal the account or install layout."""
     command = _reset_password_command_on_path()
-    where = "in the environment Unsloth is installed in"
+    where = "in the environment Ganjalf is installed in"
     if policy.installation_is_multi_user():
         return (
             "Incorrect username, password or setup code. Ask the installation owner to reset "
-            f"the account, by running this on the Unsloth Studio host {where}: {command} "
+            f"the account, by running this on the Ganjalf Studio host {where}: {command} "
             "--username <name>"
         )
     return f"Incorrect password. To reset it, run this in your terminal, {where}: {command}"
@@ -462,8 +462,8 @@ def _check_login(username: str, password: str):
 async def login(payload: AuthLoginRequest, request: Request) -> Token:
     """Login with username/password. Per-account + per-IP rate-limited."""
     username = payload.username
-    if policy.installation_is_multi_user():
-        # Before the bucket key, so the owner's sign-in name and "unsloth" share one budget.
+    if policy.installation_is_multi_user() or username.casefold() == storage.OWNER_LOGIN_NAME:
+        # Before the bucket key, so all the owner's sign-in names share one budget.
         username = storage.resolve_login_username(username.casefold())
     key = _bucket_key(request, username)
     unknown_key = _unknown_user_key(request)
@@ -592,7 +592,7 @@ def refresh(payload: RefreshTokenRequest) -> Token:
         logger.warning("Token refresh deferred: auth.db is busy (%s)", exc)
         raise HTTPException(
             status_code = status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail = "Unsloth Studio is busy. Try again in a moment.",
+            detail = "Ganjalf Studio is busy. Try again in a moment.",
             headers = {"Retry-After": "2"},
         )
     if rotated is None:
@@ -629,7 +629,7 @@ async def set_desktop_initial_password(
     if not is_desktop or current_subject != storage.DEFAULT_ADMIN_USERNAME:
         raise HTTPException(
             status_code = status.HTTP_403_FORBIDDEN,
-            detail = "This action requires the Unsloth desktop app.",
+            detail = "This action requires the Ganjalf desktop app.",
         )
 
     record = storage.get_user_and_secret(current_subject)

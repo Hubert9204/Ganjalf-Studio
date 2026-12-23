@@ -23,7 +23,7 @@ for _name in (
         break
 else:
     # A vLLM that moved this again would silently reopen routes; refuse to start instead.
-    raise SystemExit("Unsloth: vLLM's API-key middleware changed; refusing to start unguarded.")
+    raise SystemExit("Ganjalf: vLLM's API-key middleware changed; refusing to start unguarded.")
 
 if __name__ == "__main__":
     module = sys.argv.pop(1)

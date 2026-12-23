@@ -89,7 +89,7 @@ async def run_generation(
     payload = await loading.with_progress(ctx, generate, _progress_poll(caller))
     rows = payload.get("images") if isinstance(payload, dict) else None
     if not isinstance(rows, list) or not rows:
-        raise ToolError("Unsloth Studio returned no images")
+        raise ToolError("Ganjalf Studio returned no images")
     items, contents = [], []
     for row in rows:
         if not isinstance(row, dict) or not opt_text(row.get("id")):

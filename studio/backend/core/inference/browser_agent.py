@@ -513,7 +513,7 @@ def _studio_port_problem(url: str) -> Optional[str]:
     except ValueError:
         return "the address has a bad port"
     if port in _STUDIO_PORTS or port >= _ASSIGNED_PORTS or port in _own_ports():
-        return f"{parsed.hostname}:{port} is Unsloth's own address"
+        return f"{parsed.hostname}:{port} is Ganjalf's own address"
     return None
 
 
@@ -1072,7 +1072,7 @@ def execute_browser_tool(
 
     if output_callback is None:
         return (
-            "Error: the browser is only available in an Unsloth chat, where the browser panel runs "
+            "Error: the browser is only available in a Ganjalf chat, where the browser panel runs "
             "these actions."
         )
     if not isinstance(arguments, dict):

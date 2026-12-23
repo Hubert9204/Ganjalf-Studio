@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
-"""Tests the Unsloth seam only; the Xet to HTTP policy matrix is tested once in unsloth_zoo."""
+"""Tests the Ganjalf seam only; the Xet to HTTP policy matrix is tested once in unsloth_zoo."""
 
 from __future__ import annotations
 
@@ -84,7 +84,7 @@ def test_child_should_disable_xet_truth_table():
 
 
 def test_shim_injects_studio_prepare_on_http_retry(monkeypatch):
-    """A Xet stall retries over HTTP and the shim runs Unsloth's marker-aware
+    """A Xet stall retries over HTTP and the shim runs Ganjalf's marker-aware
     ``prepare_cache_for_transport(..., 'http')`` before the retry."""
     _requires_shared()
     for var in ("UNSLOTH_DISABLE_XET", "UNSLOTH_STABLE_DOWNLOADS", "HF_HUB_DISABLE_XET"):
@@ -166,7 +166,7 @@ def test_shim_snapshot_injects_studio_prepare(monkeypatch):
 
 
 def test_degrades_gracefully_without_shared_helper(monkeypatch):
-    """On an older unsloth_zoo lacking the shared helper, the shim still imports (Unsloth
+    """On an older unsloth_zoo lacking the shared helper, the shim still imports (Ganjalf
     boots) and exposes stub API doing plain HF downloads with the watchdog disabled."""
 
     class _BlockShared:
@@ -402,7 +402,7 @@ def test_optional_loader_does_not_retry_under_light_gpu_init_on_an_accelerator_h
         if os.environ.get("UNSLOTH_ZOO_DISABLE_GPU_INIT") == "1":
             sys.modules["triton"] = _types.ModuleType("unsloth_zoo_triton_stub")
             return _types.ModuleType(name)
-        raise NotImplementedError("Unsloth cannot find any torch accelerator")
+        raise NotImplementedError("Ganjalf cannot find any torch accelerator")
 
     monkeypatch.setattr(importlib, "import_module", _fake_import)
     try:
@@ -515,7 +515,7 @@ def test_retries_under_light_gpu_init_when_import_fails(monkeypatch):
         ):
             if name == "unsloth_zoo":
                 seen_env.append(os.environ.get("UNSLOTH_ZOO_DISABLE_GPU_INIT"))
-                raise NotImplementedError("Unsloth cannot find any torch accelerator")
+                raise NotImplementedError("Ganjalf cannot find any torch accelerator")
             return None
 
     finder = _GpuGatedBlocker()
@@ -565,7 +565,7 @@ def test_a_worker_spawned_during_the_gpu_init_retry_does_not_inherit_the_overrid
         ):
             if name == "unsloth_zoo":
                 child_envs.append(utf8_child_env())
-                raise NotImplementedError("Unsloth cannot find any torch accelerator")
+                raise NotImplementedError("Ganjalf cannot find any torch accelerator")
             return None
 
     finder = _SpawnsAWorkerMidImport()
@@ -757,7 +757,7 @@ def test_start_watchdog_passes_everything_to_a_zoo_that_accepts_it(monkeypatch):
 
 
 def test_apply_xet_env_delegates_to_the_zoo(monkeypatch):
-    """One rule, in one place: Unsloth asks the zoo to size the worker rather than sizing it too."""
+    """One rule, in one place: Ganjalf asks the zoo to size the worker rather than sizing it too."""
     seen = {}
 
     def _apply(env, **kwargs):
@@ -1367,7 +1367,7 @@ class _ZooInitExplodes:
     ):
         if name == "unsloth_zoo":
             self.attempts.append(os.environ.get("UNSLOTH_ZOO_DISABLE_GPU_INIT"))
-            raise NotImplementedError("Unsloth cannot find any torch accelerator")
+            raise NotImplementedError("Ganjalf cannot find any torch accelerator")
         return None
 
 

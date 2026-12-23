@@ -275,7 +275,7 @@ def kernel_install_lock(
     try:
         handle = open(_kernel_lock_path(name), "a+b")
     except OSError as exc:
-        logger_message = f"Unsloth: cannot open the {name} install lock ({exc}); not installing it."
+        logger_message = f"Ganjalf: cannot open the {name} install lock ({exc}); not installing it."
         print(logger_message, file = sys.stderr)
         yield False
         return
@@ -297,7 +297,7 @@ def kernel_install_lock(
             except (OSError, ImportError) as exc:
                 if not isinstance(exc, OSError) or exc.errno not in _LOCK_CONTENDED:
                     print(
-                        f"Unsloth: cannot take the {name} install lock ({exc}); not installing it.",
+                        f"Ganjalf: cannot take the {name} install lock ({exc}); not installing it.",
                         file = sys.stderr,
                     )
                     break
@@ -592,12 +592,12 @@ def install_kernel(
     # A copy that already loads (a ROCm source build, a GPU-hidden image builder's earlier install)
     # is success whatever the wheel, GPU and network checks below would say.
     if not dry_run and _installed_version(distribution) is not None and _loads(check, run):
-        print(f"Unsloth: {name} already installed and loads.")
+        print(f"Ganjalf: {name} already installed and loads.")
         return 0
     # A dry run only prints the URL it would install, so it runs offline too.
     if not dry_run and package_installs_offline_env():
         return skip(
-            f"Unsloth: not installing {name} while offline "
+            f"Ganjalf: not installing {name} while offline "
             "(UV_OFFLINE / HF_HUB_OFFLINE / TRANSFORMERS_OFFLINE)."
         )
     # A callable env is probed only here, so a kernel that already loads costs no torch probe.
@@ -608,25 +608,25 @@ def install_kernel(
         capability = _gpu_capability(run)
         if capability is None and not install_without_gpu:
             return skip(
-                f"Unsloth: skipping {name}, which needs sm80 or newer (no CUDA GPU is visible; "
+                f"Ganjalf: skipping {name}, which needs sm80 or newer (no CUDA GPU is visible; "
                 "pass --without-gpu to install it for the GPU this image will run on)."
             )
         if capability is not None and capability < (8, 0):
             reason = _pre_ampere_skip_reason(name, capability, run)
             if reason is not None:
                 return skip(
-                    f"Unsloth: skipping {name}, which {reason} "
+                    f"Ganjalf: skipping {name}, which {reason} "
                     f"(the best GPU is sm{capability[0]}{capability[1]})."
                 )
     torch_desc = f"torch {env.get('torch_version')}" if env else "this environment"
     # Only a 404 proves nothing is published; an unreachable check falls through to the install.
     if url is None or exists(url) is False:
-        return skip(f"Unsloth: no prebuilt {name} for {torch_desc}; using the torch fallback.")
+        return skip(f"Ganjalf: no prebuilt {name} for {torch_desc}; using the torch fallback.")
     # mamba_ssm imports triton at load; on Windows that is triton-windows, which its metadata cannot name.
     if name == "mamba_ssm" and sys.platform == "win32" and not _loads("import triton", run):
         return skip(
-            "Unsloth: skipping mamba_ssm, which needs Triton on Windows; "
-            "install triton-windows first (Unsloth Studio setup does), then re-run."
+            "Ganjalf: skipping mamba_ssm, which needs Triton on Windows; "
+            "install triton-windows first (Ganjalf Studio setup does), then re-run."
         )
     # UNSLOTH_PYTORCH_MIRROR may carry credentials, and notebook output gets shared.
     shown = redact_url_credentials(url)
@@ -635,12 +635,12 @@ def install_kernel(
         return 0
     # Studio workers hold this lock: never install or remove the kernel under a running load.
     with kernel_install_lock(
-        name, on_wait = lambda: print(f"Unsloth: waiting for another process installing {name}...")
+        name, on_wait = lambda: print(f"Ganjalf: waiting for another process installing {name}...")
     ) as held:
         if not held:
-            return skip(f"Unsloth: could not take the {name} install lock; not installing it.")
+            return skip(f"Ganjalf: could not take the {name} install lock; not installing it.")
         if _loads(check, run):
-            print(f"Unsloth: {name} already installed and loads.")
+            print(f"Ganjalf: {name} already installed and loads.")
             return 0
         failures: list[subprocess.CompletedProcess] = []
         outcome = install_prebuilt(
@@ -655,7 +655,7 @@ def install_kernel(
         )
         if outcome == "failed":
             print(
-                f"Unsloth: installing {name} from {shown} failed; using the torch fallback.\n"
+                f"Ganjalf: installing {name} from {shown} failed; using the torch fallback.\n"
                 + failures[-1].stdout[-2000:].replace(url, shown)
             )
             return 1
@@ -667,10 +667,10 @@ def install_kernel(
                 else f"run `pip uninstall {distribution}`"
             )
             print(
-                f"Unsloth: {name} from {shown} does not load with {torch_desc}; {removed}, using the torch fallback."
+                f"Ganjalf: {name} from {shown} does not load with {torch_desc}; {removed}, using the torch fallback."
             )
             return 1
-        print(f"Unsloth: installed {name} ({shown.rsplit('/', 1)[-1]}).")
+        print(f"Ganjalf: installed {name} ({shown.rsplit('/', 1)[-1]}).")
         return 0
 
 
@@ -729,7 +729,7 @@ def main(argv: list[str] | None = None) -> int:
             ),
         )
     if skipped:
-        print(f"Unsloth: not installed on this machine: {', '.join(skipped)}.")
+        print(f"Ganjalf: not installed on this machine: {', '.join(skipped)}.")
         # A skip stays exit 0, as scripts running under `set -e` expect; --strict opts in.
         if args.strict and status == 0:
             status = 2

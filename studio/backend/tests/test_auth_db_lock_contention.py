@@ -145,7 +145,7 @@ def test_busy_auth_db_answers_retryable_503_and_keeps_the_token(client, owner, m
 
     assert busy.status_code == 503
     assert busy.headers["Retry-After"] == "2"
-    assert busy.json()["detail"] == "Unsloth Studio is busy. Try again in a moment."
+    assert busy.json()["detail"] == "Ganjalf Studio is busy. Try again in a moment."
 
     ok = _refresh(client, token)
     assert ok.status_code == 200

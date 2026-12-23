@@ -828,7 +828,7 @@ _VIDEO_INPUT_REFUSAL = (
 _VIDEO_NEEDS_FFMPEG_DETAIL = (
     "This model takes video, but ffmpeg and ffprobe were not found in llama-server's search path. "
     "Install FFmpeg so both are on PATH, or correct --video-ffmpeg-dir / "
-    "LLAMA_ARG_VIDEO_FFMPEG_DIR if configured. Then restart Unsloth and reload the model."
+    "LLAMA_ARG_VIDEO_FFMPEG_DIR if configured. Then restart Ganjalf and reload the model."
 )
 
 
@@ -2920,7 +2920,7 @@ async def _proxy_to_external_provider(
         if _request_has_api_key(request) and not _request_is_saved_credential_workflow(request):
             raise HTTPException(
                 status_code = 403,
-                detail = "ChatGPT subscriptions are available only to Unsloth UI and internal workflows.",
+                detail = "ChatGPT subscriptions are available only to Ganjalf UI and internal workflows.",
             )
         if not payload.provider_id or payload.encrypted_api_key:
             raise HTTPException(
@@ -5600,7 +5600,7 @@ async def openai_chat_completions(
     ):
         raise HTTPException(
             status_code = 403,
-            detail = "External providers can only be used from the Unsloth UI or with an API key.",
+            detail = "External providers can only be used from the Ganjalf UI or with an API key.",
         )
     # Ganjalf: this is the reply streamed straight to the browser (a generation run is the other
     # way); its turn's trace ends with the stream.
@@ -5689,7 +5689,7 @@ async def produce_openai_chat_completions(
         if request_admitted_without_credential(request):
             raise HTTPException(
                 status_code = 403,
-                detail = "External providers can only be used from the Unsloth UI or with an API key.",
+                detail = "External providers can only be used from the Ganjalf UI or with an API key.",
             )
         # Drop from keep-warm count or this stream would block local model switches.
         from core.inference.llama_keepwarm import untrack_current_request
@@ -6968,7 +6968,7 @@ async def produce_openai_chat_completions(
             raise _reject(
                 400,
                 openai_error_body(
-                    "response_format is not supported with Unsloth tool execution; "
+                    "response_format is not supported with Ganjalf tool execution; "
                     "send the request without enable_tools to use guided decoding.",
                     status = 400,
                     code = "unsupported_parameter",
@@ -6980,7 +6980,7 @@ async def produce_openai_chat_completions(
             raise _reject(
                 400,
                 openai_error_body(
-                    f"{_raw_param} is not supported with Unsloth tool execution; "
+                    f"{_raw_param} is not supported with Ganjalf tool execution; "
                     "send the request without enable_tools to use it.",
                     status = 400,
                     code = "unsupported_parameter",
@@ -9105,7 +9105,7 @@ async def produce_openai_chat_completions(
         raise _reject(
             400,
             openai_error_body(
-                "response_format is not supported with Unsloth tool execution; "
+                "response_format is not supported with Ganjalf tool execution; "
                 "send the request without enable_tools or mcp_enabled to use "
                 "guided decoding.",
                 status = 400,

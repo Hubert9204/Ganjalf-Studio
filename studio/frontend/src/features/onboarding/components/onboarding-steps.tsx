@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
-import { publicAssetUrl } from "@/components/mascot-img";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { UserAvatar } from "@/features/profile/components/user-avatar";
@@ -9,7 +8,7 @@ import {
   PROFILE_TEXT_MAX_LENGTH,
   useUserProfileStore,
 } from "@/features/profile/stores/user-profile-store";
-import { initialsFromName } from "@/features/profile/utils/avatar-initials";
+import { ownPicture } from "@/features/profile/utils/own-picture";
 import { resizeImageFileToDataUrl } from "@/features/profile/utils/resize-image-file";
 import { type TranslationKey, useT } from "@/i18n";
 import { ChipIcon } from "@/lib/hugeicons-derived";
@@ -27,21 +26,6 @@ import { greetingName } from "../lib/pages";
 import type { DeviceSummary } from "../use-device-summary";
 import { ConnectAccounts } from "./connect-accounts";
 import { Group, Mascot, Row, Tile } from "./onboarding-ui";
-
-const AVATARS = [
-  "Sloth emojis/large sloth wave.png",
-  "Sloth emojis/large sloth yay.png",
-  "Sloth emojis/large sloth glasses.png",
-  "Sloth emojis/sloth magnify final.png",
-  "Sloth emojis/Large sloth Question mark.png",
-  "Sloth emojis/large sloth thumbs.png",
-  "Sloth emojis/large sloth sad.png",
-  "Sloth emojis/UnSloth Sparkling large.png",
-  "Sloth emojis/sloth shy large.png",
-  "Sloth emojis/sloth sir large.png",
-  "Sloth emojis/large sloth drink.png",
-  "Sloth emojis/sloth huglove large.png",
-];
 
 function AvatarChoice({
   active,
@@ -75,14 +59,12 @@ export function WelcomeStep({ onSubmit }: { onSubmit: () => void }) {
   const t = useT();
   const displayName = useUserProfileStore((s) => s.displayName);
   const setDisplayName = useUserProfileStore((s) => s.setDisplayName);
-  const avatar = useUserProfileStore((s) => s.avatarDataUrl);
+  const avatar = ownPicture(useUserProfileStore((s) => s.avatarDataUrl));
   const setAvatar = useUserProfileStore((s) => s.setAvatarDataUrl);
   const name = greetingName(displayName);
   const fileInput = useRef<HTMLInputElement>(null);
   const [uploadError, setUploadError] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const custom =
-    avatar !== null && !AVATARS.some((path) => publicAssetUrl(path) === avatar);
   const onUpload = async (file: File | undefined) => {
     if (!file) return;
     setUploadError(false);
@@ -100,24 +82,17 @@ export function WelcomeStep({ onSubmit }: { onSubmit: () => void }) {
       <div className="flex flex-col items-center text-center">
         <motion.div
           className="flex size-24 items-center justify-center"
-          key={avatar ?? (displayName.trim() ? "initials" : "mascot")}
+          key={avatar ?? "default"}
           initial={{ opacity: 0.4 }}
           animate={{ opacity: 1 }}
           transition={{ type: "spring", stiffness: 380, damping: 22 }}
         >
-          {avatar === null && !displayName.trim() ? (
-            <Mascot
-              src="Sloth emojis/large sloth wave.png"
-              className="size-24"
-            />
-          ) : (
-            <UserAvatar
-              name={displayName.trim() || "?"}
-              imageUrl={avatar}
-              size="lg"
-              className="size-24 text-3xl"
-            />
-          )}
+          <UserAvatar
+            name={displayName.trim()}
+            imageUrl={avatar}
+            size="lg"
+            className="size-24"
+          />
         </motion.div>
         <h2 className="font-heading mt-6 max-w-full truncate text-[2rem] leading-[1.15] font-semibold tracking-[-0.025em]">
           {name
@@ -166,25 +141,7 @@ export function WelcomeStep({ onSubmit }: { onSubmit: () => void }) {
               strokeWidth={1.75}
             />
           </AvatarChoice>
-          {(custom && avatar ? AVATARS.slice(0, -1) : AVATARS).map((path) => {
-            const url = publicAssetUrl(path);
-            return (
-              <AvatarChoice
-                key={path}
-                active={avatar === url}
-                label={t("onboarding.profile.sloth")}
-                onPick={() => setAvatar(url)}
-              >
-                <img
-                  alt=""
-                  src={url}
-                  draggable={false}
-                  className="size-full object-cover"
-                />
-              </AvatarChoice>
-            );
-          })}
-          {custom && avatar ? (
+          {avatar ? (
             <AvatarChoice
               active={true}
               label={t("onboarding.profile.yours")}
@@ -200,12 +157,15 @@ export function WelcomeStep({ onSubmit }: { onSubmit: () => void }) {
           ) : null}
           <AvatarChoice
             active={avatar === null}
-            label={t("onboarding.profile.initials")}
+            label={t("onboarding.profile.defaultPicture")}
             onPick={() => setAvatar(null)}
           >
-            <span className="text-muted-foreground text-xs font-semibold">
-              {initialsFromName(displayName.trim() || "?")}
-            </span>
+            <UserAvatar
+              name=""
+              imageUrl={null}
+              size="md"
+              className="size-full"
+            />
           </AvatarChoice>
           <input
             ref={fileInput}

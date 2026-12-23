@@ -679,7 +679,7 @@ class LemonadeNpuBackend:
         if hardware.get("family") == "XDNA2" and hardware.get("enabled") is False:
             raise NpuError(
                 "The AMD NPU is turned off by UNSLOTH_STUDIO_ENABLE_NPU. Unset it or set it "
-                "to 1, then restart Unsloth Studio to use the NPU."
+                "to 1, then restart Ganjalf Studio to use the NPU."
             )
         if not hardware.get("supported"):
             raise NpuError(
@@ -777,7 +777,7 @@ class LemonadeNpuBackend:
         env["FLM_MODEL_PATH"] = str(self._flm_model_dir)
         env["FLM_DISABLE_UPDATE_CHECK"] = "1"
         if self._closing.is_set():
-            return {"ready": False, "problems": ["Unsloth is shutting down."]}
+            return {"ready": False, "problems": ["Ganjalf is shutting down."]}
         try:
             # On the lifetime thread: shutdown() kills it, and it dies with a crashed Studio.
             process = spawn_on_lifetime_thread(

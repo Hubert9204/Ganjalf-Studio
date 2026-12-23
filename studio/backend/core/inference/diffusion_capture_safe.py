@@ -374,7 +374,7 @@ _REWRITES: dict[str, tuple[str, Callable[[Callable], Callable]]] = {
 # One short read: a pick is blocked on this in the UI, so a slow Hub must not stall the picker, and a timeout is just another fail-open
 _UNCAPTURABLE: dict[str, str] = {
     "QwenImage21Transformer2DModel": "its pipeline passes the prefix KV cache as a Python object "
-    "on every step; the Unsloth fast step that replays decode steps from tensors is not installed",
+    "on every step; the Ganjalf fast step that replays decode steps from tensors is not installed",
 }
 
 _CACHE: dict = {}

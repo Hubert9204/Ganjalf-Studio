@@ -145,7 +145,7 @@ class ClefAgent:
         )
 
         if is_process_shutting_down():
-            raise ClefWorkerError("Unsloth is shutting down; the Clef worker was not started.")
+            raise ClefWorkerError("Ganjalf is shutting down; the Clef worker was not started.")
         self._lock = threading.Lock()
         self._broken: str | None = None
         self._conn, child = _CTX.Pipe()

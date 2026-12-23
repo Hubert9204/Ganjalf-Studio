@@ -250,11 +250,11 @@ def prompt_for_password_change(
     refusal = (
         "Ctrl+C to abort."
         if refusal_aborts
-        else "Ctrl+C to skip, and Unsloth starts with the auto-generated password."
+        else "Ctrl+C to skip, and Ganjalf starts with the auto-generated password."
     )
     out.write(
         "\n"
-        f"Unsloth Studio will be reachable {exposure}, so set a\n"
+        f"Ganjalf Studio will be reachable {exposure}, so set a\n"
         f"password now. {refusal}\n\n"
     )
     out.flush()
@@ -298,7 +298,7 @@ def prompt_for_password_change(
     except (KeyboardInterrupt, EOFError):
         # Must agree with the banner: a caller that continues cannot claim otherwise.
         out.write(
-            "Password change aborted; not exposing Unsloth.\n"
+            "Password change aborted; not exposing Ganjalf.\n"
             if refusal_aborts
             else "Password change skipped; leaving the auto-generated admin password in place.\n"
         )

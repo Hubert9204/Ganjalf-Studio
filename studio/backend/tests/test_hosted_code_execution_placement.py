@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
-"""Which side runs the code when a turn mixes the Tools pill with an Unsloth tool.
+"""Which side runs the code when a turn mixes the Tools pill with a Ganjalf tool.
 
 ``code_execution`` runs in the provider's sandbox; ``python`` / ``terminal`` run
-on the machine Unsloth is installed on. They are two trust boundaries, not two
+on the machine Ganjalf is installed on. They are two trust boundaries, not two
 spellings of one feature, so the request says which one it wants by name and
-this server forwards accordingly. Unsloth has no implementation of
+this server forwards accordingly. Ganjalf has no implementation of
 ``code_execution`` (``ALL_TOOLS`` is web_search / python / terminal / render_html
 / search_knowledge_base), so filtering it out as "locally replaced" does not
 substitute anything -- it drops the tool while its pill stays lit, and the model
@@ -30,7 +30,7 @@ def test_studio_really_has_no_local_code_execution():
 
 @pytest.mark.parametrize("provider_type", ["openai", "anthropic", "gemini"])
 def test_hosted_code_execution_rides_along_with_a_studio_tool(provider_type):
-    """RAG or MCP picks the Unsloth loop, but code_execution must not be dropped on the way."""
+    """RAG or MCP picks the Ganjalf loop, but code_execution must not be dropped on the way."""
     assert hosted_only_tools(provider_type, ["search_knowledge_base", "code_execution"]) == [
         "code_execution"
     ]

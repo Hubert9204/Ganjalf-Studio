@@ -19,7 +19,7 @@ PASSWORD = os.getenv("STUDIO_TEST_PASSWORD", "")
 # Skip when no live server / bootstrap password is available (e.g. CI).
 pytestmark = pytest.mark.skipif(
     not PASSWORD,
-    reason = "Integration test requires a running Unsloth server; set STUDIO_TEST_PASSWORD to enable.",
+    reason = "Integration test requires a running Ganjalf server; set STUDIO_TEST_PASSWORD to enable.",
 )
 
 _PROVIDER_CONFIGS: dict[str, tuple[str, str]] = {

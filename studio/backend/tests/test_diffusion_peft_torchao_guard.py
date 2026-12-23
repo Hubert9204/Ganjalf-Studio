@@ -23,7 +23,7 @@ _PATCH_MODULE = Path(patches.__file__)
 _REMOVED = "cannot import name 'LinearActivationQuantizedTensor' from 'torchao.quantization'"
 
 # the Studio copy differs from unsloth's only in the warning's speaker
-_WORDING = (("Unsloth Studio: ", "Unsloth: "), ("Studio now runs", "Unsloth now runs"))
+_WORDING = (("Unsloth Studio: ", "Unsloth: "), ("Studio now runs", "Ganjalf now runs"))
 
 
 def _function_dump(path: Path, name: str) -> str:

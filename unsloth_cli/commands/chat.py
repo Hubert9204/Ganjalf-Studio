@@ -216,13 +216,13 @@ def chat(
         "--context-length",
         help = "Runtime context length in tokens (0 = model default for GGUF and MLX; 2048 "
         "for hub models). --context-length works too. A value that differs from a running "
-        "Unsloth server's reloads the model; left unset, an NPU model it already has loaded "
+        "Ganjalf server's reloads the model; left unset, an NPU model it already has loaded "
         "keeps its context.",
     ),
     load_in_4bit: bool = typer.Option(
         True,
         "--load-in-4bit/--no-load-in-4bit",
-        help = "Load the model in 4-bit. Left unset, a running Unsloth server that already "
+        help = "Load the model in 4-bit. Left unset, a running Ganjalf server that already "
         "has this model loaded keeps its precision.",
     ),
     trust_remote_code: bool = typer.Option(
@@ -278,7 +278,7 @@ def chat(
     no_server: bool = typer.Option(
         False,
         "--no-server",
-        help = "Load the model in-process even if an Unsloth server is running.",
+        help = "Load the model in-process even if a Ganjalf server is running.",
     ),
 ):
     """Start an interactive chat with a model (loads once, stays warm)."""
@@ -399,7 +399,7 @@ def chat(
         raise typer.Exit(code = 1)
     if server_mode and should_print:
         console.print(
-            "(Unsloth server connected — model stays warm after /exit)",
+            "(Ganjalf server connected — model stays warm after /exit)",
             style = "bright_black",
         )
     else:

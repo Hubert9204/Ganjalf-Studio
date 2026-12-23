@@ -3398,7 +3398,7 @@ def _studio_auth_dir_markers() -> tuple:
 
 # Names neither the path nor the value: this string goes back to the model.
 _STUDIO_CREDENTIAL_BLOCKED = (
-    "Blocked for safety: Unsloth Studio's authentication directory holds this install's own "
+    "Blocked for safety: Ganjalf Studio's authentication directory holds this install's own "
     "credentials and is not readable by tools."
 )
 
@@ -13844,7 +13844,7 @@ _FULL_ACCESS_SUBSTITUTIONS = (
     # POSIX needs its own run-location sentence: a blanket denial or promise is wrong with sandbox off.
     (
         "; absolute paths like /mnt/data or /tmp/outputs do not exist.",
-        ". This runs wherever Unsloth Studio is running, which may be a remote host "
+        ". This runs wherever Ganjalf Studio is running, which may be a remote host "
         "or a container with only some paths mounted.{clause}",
     ),
     # Windows never denies absolute paths, so state the capability. Tools run on the host serving
@@ -13856,7 +13856,7 @@ _FULL_ACCESS_SUBSTITUTIONS = (
     ),
     (
         " You are on Windows, and this runs on the user's own machine.",
-        " You are on Windows, and this runs wherever Unsloth Studio is running, "
+        " You are on Windows, and this runs wherever Ganjalf Studio is running, "
         "which may be a remote host or a container with only some paths "
         "mounted.{clause}",
     ),
@@ -14109,7 +14109,7 @@ EDIT_FILE_TOOL = {
 # Appended: otherwise a model that thinks it cannot reach a checkout rewrites whole files.
 _EDIT_FILE_FULL_ACCESS_CLAUSE = (
     " The code sandbox is disabled, so an absolute path resolves as written and "
-    "edits the real file there, anywhere the Unsloth Studio process can reach."
+    "edits the real file there, anywhere the Ganjalf Studio process can reach."
 )
 
 EDIT_FILE_TOOL_FULL_ACCESS = {
@@ -25299,7 +25299,7 @@ def _python_exec(
     elif not _harden_parent_against_proc_env_leak():
         # Fail closed if the /proc/<parent>/environ path cannot be closed.
         return (
-            "Execution error: could not harden the Unsloth process against "
+            "Execution error: could not harden the Ganjalf process against "
             "/proc environment reads; refusing bypass execution."
         )
 
@@ -25659,7 +25659,7 @@ def _bash_exec(
     elif not _harden_parent_against_proc_env_leak():
         # Fail closed if the /proc/<parent>/environ path cannot be closed.
         return (
-            "Execution error: could not harden the Unsloth process against "
+            "Execution error: could not harden the Ganjalf process against "
             "/proc environment reads; refusing bypass execution."
         )
 

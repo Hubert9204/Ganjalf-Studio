@@ -886,7 +886,7 @@ class LlamaServerBackend:
         self._stdout_lines = []
         # No graceful-shutdown step covers this backend, so gate every spawn on the shutdown latch.
         if is_process_shutting_down():
-            raise RuntimeError("Unsloth is shutting down; not starting the embed server")
+            raise RuntimeError("Ganjalf is shutting down; not starting the embed server")
         proc = subprocess.Popen(
             cmd,
             stdout = subprocess.PIPE,
@@ -907,7 +907,7 @@ class LlamaServerBackend:
         if is_process_shutting_down():
             logger.info("shutdown began during the spawn; killing the new embed server")
             self._kill_process()
-            raise RuntimeError("Unsloth is shutting down; not starting the embed server")
+            raise RuntimeError("Ganjalf is shutting down; not starting the embed server")
         self._port = port
         self._stdout_thread = account_thread(
             target = self._drain_stdout,

@@ -113,12 +113,12 @@ def _enqueue(caller: Caller, body: dict, hints: Optional[dict]) -> QueuedVideo:
     waiting = _waiting.setdefault(caller.account_id, deque())
     if len(waiting) >= MAX_WAITING:
         raise ToolError(
-            f"{MAX_WAITING} videos are already queued for this account in Unsloth Studio; "
+            f"{MAX_WAITING} videos are already queued for this account in Ganjalf Studio; "
             "wait for one to start or cancel one."
         )
     if sum(len(queue) for queue in _waiting.values()) >= CAPACITY:
         raise ToolError(
-            f"{CAPACITY} videos are already queued in Unsloth Studio; try again once some have started."
+            f"{CAPACITY} videos are already queued in Ganjalf Studio; try again once some have started."
         )
     item = QueuedVideo(PREFIX + secrets.token_urlsafe(12), caller.account_id, caller, body, hints)
     waiting.append(item)
@@ -215,7 +215,7 @@ async def _submit(item: QueuedVideo) -> Optional[float]:
         return None
     video_id = opt_text(as_dict(job).get("id"))
     if video_id is None:
-        _settle(item, "failed", error = "Unsloth Studio returned no video job")
+        _settle(item, "failed", error = "Ganjalf Studio returned no video job")
         return None
     item.video_id = video_id
     _settle(item, "submitted")
@@ -239,7 +239,7 @@ async def _pump(account_id: str) -> None:
             except asyncio.CancelledError:
                 raise
             except Exception:
-                _settle(head, "failed", error = "Unsloth Studio could not start the queued video.")
+                _settle(head, "failed", error = "Ganjalf Studio could not start the queued video.")
         if caller is None:
             return
         # Follow the last clip it started to the end, so its record can be dropped once it is done.
@@ -274,7 +274,7 @@ async def _admit(caller: Caller, body: dict, hints: Optional[dict]) -> Union[dic
     if caller.call_scoped:
         # A queued clip is posted later with this caller's token, which is revoked when this call returns.
         raise tool_error(
-            "Unsloth Studio is making another video, so this one was not started. Try again once it finishes.",
+            "Ganjalf Studio is making another video, so this one was not started. Try again once it finishes.",
             tag = "gpu_busy",
         )
     item = _enqueue(caller, body, hints)

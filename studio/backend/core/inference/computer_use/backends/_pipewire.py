@@ -61,7 +61,7 @@ def available() -> Optional[str]:
     except OSError:
         return (
             "The PipeWire library is missing, which screen capture on Wayland needs. Install "
-            "pipewire (libpipewire-0.3-0 on Debian and Ubuntu), then restart Unsloth."
+            "pipewire (libpipewire-0.3-0 on Debian and Ubuntu), then restart Ganjalf."
         )
     return None
 

@@ -34,6 +34,7 @@
 #                           launches keep it until GANJALF_PROFILE=local, which installs the rest
 #                           over it. For the smallest install start in a new GANJALF_HOME.
 #                           Default: local (everything).
+#   GANJALF_STUDIO_<X>      the same as UNSLOTH_STUDIO_<X>, for every setting of that name
 #   UNSLOTH_NO_TORCH=1      first run only: skip PyTorch (GGUF-only, much smaller install)
 #   ROLLING_INSTRUCTION_PIN_GROUPS=<n>  user messages kept in the prompt when the context
 #                           window rolls (default here: 2; 0 turns it off, as upstream does)
@@ -43,6 +44,16 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+# GANJALF_STUDIO_X is the same as UNSLOTH_STUDIO_X; the old name wins when both are set.
+while IFS='=' read -r name _; do
+  case "$name" in
+    GANJALF_STUDIO_*)
+      old="UNSLOTH_STUDIO_${name#GANJALF_STUDIO_}"
+      [ -n "${!old+x}" ] || export "$old=${!name}"
+      ;;
+  esac
+done < <(env)
 
 # Ganjalf itself and unsloth-zoo retain their own update policy. For llama.cpp,
 # use the latest compatible Unsloth release on install/reinstall; no default pin

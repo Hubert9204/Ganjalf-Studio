@@ -212,7 +212,7 @@ def _studio_datasets_fallback() -> Optional[Path]:
         from utils.paths.storage_roots import cache_root
         return _safe_resolve(cache_root() / "hf-datasets")
     except Exception as exc:  # noqa: BLE001 - a broken root must not widen the list
-        logger.debug(f"Could not resolve the Unsloth dataset fallback cache: {exc}")
+        logger.debug(f"Could not resolve the Ganjalf dataset fallback cache: {exc}")
         return None
 
 
@@ -377,7 +377,7 @@ def _purge_unsloth_compiled() -> PurgeOutcome:
     with compiled_cache_lock() as lock_state:
         if lock_state == LOCK_BUSY:
             outcome.errors.append(
-                "Another Unsloth backend is using the compiled cache, so it was left in place."
+                "Another Ganjalf backend is using the compiled cache, so it was left in place."
             )
             return outcome
         refusal = _compiled_cache_refusal()

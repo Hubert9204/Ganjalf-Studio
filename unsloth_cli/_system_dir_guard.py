@@ -582,7 +582,7 @@ def blocked_message(
     rendered_argv = " ".join((f'"{arg}"' if " " in arg else arg) for arg in argv)
     retry = ("unsloth " + rendered_argv).rstrip()
     return (
-        f"Unsloth cannot run from {cwd}\n"
+        f"Ganjalf cannot run from {cwd}\n"
         "\n"
         "That is a Windows system folder. Windows blocks writes here, and any\n"
         "relative path you pass would resolve inside the Windows folder.\n"
@@ -626,7 +626,7 @@ def check_working_directory(
         # The launch directory is gone: say so rather than name a folder they were never in.
         return (
             (
-                "Unsloth cannot determine its current folder. It may have been deleted,\n"
+                "Ganjalf cannot determine its current folder. It may have been deleted,\n"
                 "or it may be on a drive that is no longer available.\n"
                 "Change to a folder that exists and run the command again."
             ),
@@ -693,10 +693,10 @@ def check_working_directory(
         # Named separately: blaming the user folder would mislead.
         return (
             (
-                f"Unsloth cannot run from {cwd}, and could not move out of it\n"
+                f"Ganjalf cannot run from {cwd}, and could not move out of it\n"
                 "without changing where one of its path settings points\n"
                 f"({type(unpinnable).__name__}: {unpinnable}).\n"
-                "Set that value to a full path, or start Unsloth from a normal folder."
+                "Set that value to a full path, or start Ganjalf from a normal folder."
             ),
             "red",
             True,
@@ -705,7 +705,7 @@ def check_working_directory(
         # Fail closed when nowhere usable exists outside the Windows tree; text goes to desktop logs, so describe that case, not a shell.
         return (
             (
-                f"Unsloth cannot run from {cwd}, and no folder outside {windir} was\n"
+                f"Ganjalf cannot run from {cwd}, and no folder outside {windir} was\n"
                 "available to run from instead. Check that the user profile for this\n"
                 "account exists and is writable."
             ),
@@ -715,9 +715,9 @@ def check_working_directory(
 
     return (
         (
-            f"Unsloth was started from {cwd}, which is a Windows system folder,\n"
+            f"Ganjalf was started from {cwd}, which is a Windows system folder,\n"
             f"so it switched to {target} instead.\n"
-            "This happens when Unsloth Desktop is started by 'Run Unsloth at login'."
+            "This happens when Ganjalf Desktop is started by 'Run Ganjalf at login'."
         ),
         "yellow",
         False,

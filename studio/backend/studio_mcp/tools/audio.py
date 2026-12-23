@@ -335,7 +335,7 @@ async def generate_audio(
         caller, body, variations = variations, cancel_id = cancel_id or f"mcp-{uuid.uuid4().hex}"
     )
     if not isinstance(payload, dict):
-        raise ToolError("Unsloth Studio returned no audio")
+        raise ToolError("Ganjalf Studio returned no audio")
     clips, contents = [], []
     for row in payload.get("clips") or []:
         if not isinstance(row, dict) or not opt_text(row.get("id")):
@@ -356,9 +356,9 @@ async def generate_audio(
         try:
             data = base64.b64decode(fallback["data"], validate = True)
         except (binascii.Error, ValueError):
-            raise ToolError("Unsloth Studio returned unreadable audio") from None
+            raise ToolError("Ganjalf Studio returned unreadable audio") from None
         too_large = (
-            f"Unsloth Studio could not save the clip to Audio history, and at "
+            f"Ganjalf Studio could not save the clip to Audio history, and at "
             f"{len(data) / (1024 * 1024):.1f} MiB it is too large to return inline."
         )
         if len(data) <= INLINE_CAP:
@@ -371,7 +371,7 @@ async def generate_audio(
         else:
             raise ToolError(too_large)
     if not clips and saved:
-        raise ToolError("Unsloth Studio returned no audio")
+        raise ToolError("Ganjalf Studio returned no audio")
     return media_result(contents, AudioResult.from_route(payload, clips = clips, saved = saved))
 
 
@@ -427,7 +427,7 @@ async def _download_then_retry(
     if model is None:
         model = _default_stt(status)
     if model is None:
-        raise ToolError("Unsloth Studio did not name a default speech-to-text model to download")
+        raise ToolError("Ganjalf Studio did not name a default speech-to-text model to download")
     engine = await loading.catalog_stt_engine(caller, status, model)
     await loading.download_stt(caller, ctx, model = model, engine = engine, hf_token = None)
 
@@ -466,7 +466,7 @@ async def _stt_model(caller: Caller, model: Optional[str]) -> tuple[str, str]:
                 return state["loaded_model"], engine
         model = _default_stt(status)
     if model is None:
-        raise ToolError("Unsloth Studio did not name a speech-to-text model; pass model.")
+        raise ToolError("Ganjalf Studio did not name a speech-to-text model; pass model.")
     return model, await loading.catalog_stt_engine(caller, status, model)
 
 
@@ -504,7 +504,7 @@ async def _transcribe_source(
         try:
             return response, ndjson_last(response.content)
         except ValueError:
-            raise ToolError("Unsloth Studio returned no transcript") from None
+            raise ToolError("Ganjalf Studio returned no transcript") from None
 
     response, payload = await send()
     # A missing model is refused as a 409 before the stream starts, or as an error line within it.
@@ -627,7 +627,7 @@ async def transcribe(
     hints = {400: TIMESTAMPS_HINT, 501: TIMESTAMPS_HINT} if untimed else None
     payload = raise_for_route(response, hints = hints)
     if not isinstance(payload, dict):
-        raise ToolError("Unsloth Studio returned no transcript")
+        raise ToolError("Ganjalf Studio returned no transcript")
     result = TranscriptResult(
         text = payload.get("text") if isinstance(payload.get("text"), str) else "",
         # This route answers with the text alone, so report what was asked for and what ran.
@@ -656,7 +656,7 @@ async def _resident_stt(
 
 
 ANALYZE_STT_HINT = (
-    "Run transcribe once to download Unsloth Studio's speech-to-text model, or leave out "
+    "Run transcribe once to download Ganjalf Studio's speech-to-text model, or leave out "
     "expected_text."
 )
 

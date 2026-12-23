@@ -1706,7 +1706,7 @@ _EXCLUDED_MODELS: tuple[tuple[str, str], ...] = (
         # "-3" scoped so a future HunyuanImage 2.x with a diffusers pipeline falls through normally
         "hunyuanimage-3",
         "HunyuanImage-3.0 has no diffusers pipeline (it is an 80B autoregressive MoE "
-        "that requires trust_remote_code), so Unsloth does not support it.",
+        "that requires trust_remote_code), so Ganjalf does not support it.",
     ),
 )
 
@@ -3064,14 +3064,14 @@ def in_tree_pipeline_refusal(pipeline_class: str, family_name: str) -> Optional[
         )
         return (
             f"'{family_name}' ({label}) needs transformers >= {min_transformers} for its {encoder}, but this "
-            f"environment has transformers {installed}. Update Unsloth Studio "
+            f"environment has transformers {installed}. Update Ganjalf Studio "
             f"(or run: pip install -U 'transformers>={min_transformers}') and restart it."
         )
     if pipeline_class == "MiniMaxH3ImagePipeline":
         import sys
 
         if sys.version_info < (3, 10):
-            return f"'{family_name}' ({label}) needs Python 3.10 or newer. Update Unsloth Studio and restart it."
+            return f"'{family_name}' ({label}) needs Python 3.10 or newer. Update Ganjalf Studio and restart it."
         if _diffusers_package_has_file(vae_file) is False:
             return (
                 f"'{family_name}' ({label}) needs a diffusers with the attention dispatcher (0.35 or newer). "
@@ -3111,12 +3111,12 @@ _DIFFUSERS_MAIN_COMMIT_RE = re.compile(
 
 # Leads every refusal: a desktop install has no terminal, so pip spellings come second.
 DIFFUSERS_UPDATE_REMEDY = (
-    "Update Unsloth to install it (in the desktop app: Settings, Check for updates; from a "
-    "terminal: unsloth studio update), then restart Unsloth."
+    "Update Ganjalf to install it (in the desktop app: Settings, Check for updates; from a "
+    "terminal: unsloth studio update), then restart Ganjalf."
 )
 DIFFUSERS_MAIN_RESTART_REMEDY = (
-    "Restart Unsloth: on start it installs this pinned build by itself when it can reach "
-    "github.com. If that still fails, update Unsloth (in the desktop app: Settings, Check for "
+    "Restart Ganjalf: on start it installs this pinned build by itself when it can reach "
+    "github.com. If that still fails, update Ganjalf (in the desktop app: Settings, Check for "
     "updates)."
 )
 
@@ -3124,7 +3124,7 @@ DIFFUSERS_MAIN_RESTART_REMEDY = (
 def _diffusers_main_archive_remedy() -> str:
     """Names the pinned commit and a zip install, since the git+https pin fails on hosts without git."""
     generic = (
-        f"{DIFFUSERS_MAIN_RESTART_REMEDY} On a pip or server install, re-run the Unsloth installer "
+        f"{DIFFUSERS_MAIN_RESTART_REMEDY} On a pip or server install, re-run the Ganjalf installer "
         "(leaving UNSLOTH_DIFFUSERS_MAIN unset), which installs it from a zip archive when git is "
         "missing."
     )
@@ -3165,16 +3165,16 @@ def _too_old_message(pipeline_class: str, family_name: str, installed: str) -> s
         # reinstall or archive can help: only a newer interpreter, or the release that carries it.
         return (
             f"'{family_name}' needs diffusers >= {minimum} ({pipeline_class}), which has not been "
-            f"released yet; this environment has diffusers {installed}. Unsloth installs a pinned "
+            f"released yet; this environment has diffusers {installed}. Ganjalf installs a pinned "
             "build of diffusers main for this, and that build needs Python 3.11 or newer; this "
-            f"is Python {sys.version_info[0]}.{sys.version_info[1]}. Reinstall Unsloth on Python "
+            f"is Python {sys.version_info[0]}.{sys.version_info[1]}. Reinstall Ganjalf on Python "
             "3.11+, or wait for the diffusers release that includes it."
         )
     if minimum in _UNRELEASED_MIN_DIFFUSERS:
         remedy = _diffusers_main_archive_remedy()
         return (
             f"'{family_name}' needs diffusers >= {minimum} ({pipeline_class}), which has not been "
-            f"released yet; this environment has diffusers {installed}. Unsloth installs a pinned "
+            f"released yet; this environment has diffusers {installed}. Ganjalf installs a pinned "
             "build of diffusers main for this and that build is not here, which almost always "
             "means the install had no working git (check with: git --version) or could not reach "
             f"github.com. {remedy}"
@@ -3186,7 +3186,7 @@ def _too_old_message(pipeline_class: str, family_name: str, installed: str) -> s
                 f"'{family_name}' needs diffusers >= {minimum} ({pipeline_class}); this "
                 f"environment has diffusers {installed}. That release needs Python 3.11 or newer "
                 f"and this is Python {sys.version_info[0]}.{sys.version_info[1]}, so updating "
-                "Unsloth cannot install it here. Reinstall Unsloth on Python 3.11+."
+                "Ganjalf cannot install it here. Reinstall Ganjalf on Python 3.11+."
             )
         return (
             f"'{family_name}' needs diffusers >= {minimum} ({pipeline_class}); this environment "
@@ -3871,7 +3871,7 @@ def flux3_variant_mismatch_reason(
         # silently wrong; refuse instead.
         return (
             f"'{filename}' is one of BFL's quantized FLUX.3 packages (variants/fp8r or variants/nvfp4), whose scale "
-            "layout Unsloth does not load. Load the bf16 checkpoint and pick a transformer precision instead."
+            "layout Ganjalf does not load. Load the bf16 checkpoint and pick a transformer precision instead."
         )
     flow_map = any(n.startswith(_FLUX3_FLOW_MAP_KEYS) for n in stripped)
     if flow_map and family_name == "flux.3-klein-base":

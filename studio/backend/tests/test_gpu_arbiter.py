@@ -495,7 +495,7 @@ def test_image_load_behind_an_in_flight_chat_load(cores, monkeypatch, policy):
         assert refused.value.status_code == 409
         detail = refused.value.detail
         assert detail["error"] == "gpu_busy" and detail["retry_after"] == 15
-        assert detail["message"].startswith("Unsloth Studio is loading a chat model")
+        assert detail["message"].startswith("Ganjalf Studio is loading a chat model")
         assert refused.value.headers == {"Retry-After": "15"}
         assert cores.calls == [] and set(arb.residents()) == {arb.CHAT}
     else:

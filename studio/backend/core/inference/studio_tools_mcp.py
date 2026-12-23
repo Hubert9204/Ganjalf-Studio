@@ -307,13 +307,13 @@ def call(
         return f"Error: MCP tool '{name}' cancelled"
     account = current_account()
     if keyless_caller(account):
-        return f"Error: MCP tool '{name}' failed: Unsloth Studio tools need an API key or a signed-in session."
+        return f"Error: MCP tool '{name}' failed: Ganjalf Studio tools need an API key or a signed-in session."
     root_path = _root_path.get()
     app = _studio_app
     loop = server_loop()
     if app is None or loop is None:
         return (
-            f"Error: MCP tool '{name}' failed: Unsloth Studio tools are not ready yet. Try again."
+            f"Error: MCP tool '{name}' failed: Ganjalf Studio tools are not ready yet. Try again."
         )
     limit = _DEFAULT_WAIT_S if timeout is None or timeout >= 9999 else max(1.0, float(timeout))
     limit = min(limit, _KEY_MAX_S - _KEY_GRACE_S)
@@ -321,7 +321,7 @@ def call(
         key, row = _mint(account, limit)
     except Exception as exc:  # noqa: BLE001
         logger.warning("Could not mint an Unsloth Studio chat tools key: %s", exc)
-        return f"Error: MCP tool '{name}' failed: Unsloth Studio could not authorize this call."
+        return f"Error: MCP tool '{name}' failed: Ganjalf Studio could not authorize this call."
     from core.inference.llama_keepwarm import current_request_counted
     from core.inference.load_policy import forget_counted_parent, note_counted_parent
 
@@ -379,7 +379,7 @@ def call(
         except concurrent.futures.CancelledError:
             return f"Error: MCP tool '{name}' cancelled"
         except Exception as exc:  # noqa: BLE001
-            logger.exception("Unsloth Studio chat tool %s failed", name)
+            logger.exception("Ganjalf Studio chat tool %s failed", name)
             return f"Error: MCP tool '{name}' failed: {exc}"
         if name == "generate_video" and cancel_event is not None and _still_running(result):
             _watch_turn(cancel_event, ticket)

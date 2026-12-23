@@ -3,7 +3,7 @@
 
 """Pre-tunnel terminal password gate: never publish a public Cloudflare URL
 while the seeded default admin password is active. Imports run.py directly,
-so run under the Unsloth venv."""
+so run under the Ganjalf venv."""
 
 from __future__ import annotations
 
@@ -457,8 +457,8 @@ def test_the_banner_never_promises_an_abort_the_caller_will_not_perform(monkeypa
     assert "Ctrl+C to skip" in banners[False], banners[False]
     assert "Ctrl+C to abort" not in banners[False], banners[False]
     # The post-interrupt line must agree with the banner.
-    assert "not exposing Unsloth" in banners[True], banners[True]
-    assert "not exposing Unsloth" not in banners[False], banners[False]
+    assert "not exposing Ganjalf" in banners[True], banners[True]
+    assert "not exposing Ganjalf" not in banners[False], banners[False]
     assert "leaving the auto-generated admin password in place" in banners[False], banners[False]
 
 
