@@ -43,6 +43,20 @@ def _level(film: Path, start: float, seconds: float) -> float:
     return float(re.search(r"mean_volume: (-?[\d.]+) dB", said).group(1))
 
 
+def _length(film: Path) -> float:
+    ask = [
+        "ffprobe",
+        "-v",
+        "error",
+        "-show_entries",
+        "format=duration",
+        "-of",
+        "csv=p=0",
+        str(film),
+    ]
+    return float(subprocess.run(ask, capture_output = True, text = True, check = True).stdout)
+
+
 def _frame(film: Path, at: float):
     from PIL import Image
 
@@ -345,3 +359,45 @@ def test_a_film_is_named_after_itself():
     assert director._film_name(doc) == "Inverno"
     assert director._film_name({**doc, "brief": {"title": "Neve"}}) == "Neve"
     assert director._film_name({"title": "Project", "scenes": [{}]}) == "Project"
+
+
+@needs_ffmpeg
+def test_scenes_dissolve_without_moving_anything(project):
+    from PIL import Image
+
+    root = Path(project).resolve()
+    outside = root.parent / "dissolves"
+    outside.mkdir()
+    for name, colour in (("red", "#c02020"), ("blue", "#2020c0")):
+        Image.new("RGB", (640, 360), colour).save(outside / f"{name}.png")
+    source = ["-f", "lavfi", "-i", "color=0x20a020:s=320x320:d=6:r=25"]
+    tone = ["-f", "lavfi", "-i", "sine=f=440:d=6"]
+    _ff(*source, *tone, "-pix_fmt", "yuv420p", "-shortest", str(outside / "green.mp4"))
+    doc, sha, _ = layout.read(str(root))
+    names = ("red.png", "blue.png", "green.mp4")
+    red, blue, green = assets.import_files(str(root), doc, [str(outside / n) for n in names])
+    layout.write(str(root), doc, expect = sha)
+    director.set_brief(str(root), {"goal": "x", "duration_seconds": 12, "formats": ["640x360"]})
+    scenes = [
+        {"id": "a", "duration_seconds": 4, "asset": red["id"], "motion": "still"},
+        {"id": "b", "duration_seconds": 4, "asset": blue["id"]},
+        {"id": "c", "duration_seconds": 4, "asset": green["id"], "start": 1},
+    ]
+    out = director.set_storyboard(str(root), {"scenes": scenes}, None)
+    assert [s.get("transition") for s in out["scenes"]] == [None, "dissolve", "dissolve"]
+    run = Ffmpeg(str(root))._run
+    doc = layout.read(str(root))[0]
+    clips = assemble.media_project(str(root), doc, run = run)["clips"]
+    assert [round(c["end"] - c.get("start", 0), 3) for c in clips] == [4, 4, 4]
+    second, third = (root / c["file"] for c in clips[1:])
+    middle = _frame(second, 0.35).getpixel((320, 180))
+    assert middle[0] > 60 and middle[2] > 60
+    done = _frame(second, 2).getpixel((320, 180))
+    assert done[0] < 50 and done[2] > 150
+    assert _frame(third, 0.05).getpixel((320, 180))[2] > 120
+    assert _level(third, 1, 1) > -40  # the video keeps its sound
+    assert abs(_length(second) - 4) < 0.05
+    quick = [{**s, "duration_seconds": 2} for s in scenes]
+    director.set_brief(str(root), {"goal": "x", "duration_seconds": 6, "formats": ["640x360"]})
+    out = director.set_storyboard(str(root), {"scenes": quick}, None)
+    assert out["scenes"][1]["transition"] == "cut"

@@ -41,6 +41,12 @@ OPENING_FADE = 0.8
 _SAME_SHAPE = 0.15
 
 
+TRANSITIONS = ("dissolve", "cut")
+DISSOLVE = 0.7
+# Below this average length a film is lively and is cut; above it, it breathes and dissolves.
+_CALM_SECONDS = 3.5
+
+
 class LookError(ValueError):
     pass
 
@@ -52,6 +58,16 @@ def motion_of(value: Any, index: int) -> str:
     name = str(value).strip().lower().replace("-", "_").replace(" ", "_")
     if name not in MOTIONS:
         raise LookError(f"motion must be one of {', '.join(MOTIONS)}, not {value!r}")
+    return name
+
+
+def transition_of(value: Any, average_seconds: float) -> str:
+    """How a scene comes in: as asked for, or as the pace of the film suggests."""
+    if value in (None, ""):
+        return "dissolve" if average_seconds >= _CALM_SECONDS else "cut"
+    name = str(value).strip().lower()
+    if name not in TRANSITIONS:
+        raise LookError(f"transition must be one of {', '.join(TRANSITIONS)}, not {value!r}")
     return name
 
 
@@ -189,6 +205,20 @@ def graded(
         args += ["-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", partial]
     else:
         args += ["-i", path, "-frames:v", "1", "-vf", f"{chain},format=rgb24", partial]
+    _make(workdir, args, partial, final, f"the look could not be applied to {path}", run)
+    return out
+
+
+def _make(
+    workdir: str,
+    args: list[str],
+    partial: str,
+    final: str,
+    trouble: str,
+    run: Callable[[str, int], str],
+) -> None:
+    from core.media.project import quoted
+
     said = run(quoted(args), 3600)
     temporary = os.path.join(workdir, *partial.split("/"))
     if (
@@ -198,6 +228,73 @@ def graded(
     ):
         if os.path.exists(temporary):
             os.unlink(temporary)
-        raise LookError(f"the look could not be applied to {path}: {said.strip()[-300:]}")
+        raise LookError(f"{trouble}: {said.strip()[-300:]}")
     os.replace(temporary, final)
-    return out
+
+
+def dissolved(
+    workdir: str,
+    before: dict,
+    clip: dict,
+    size: tuple[int, int],
+    run: Callable[[str, int], str],
+    *,
+    framing: str = "contain",
+    fps: int = 30,
+) -> dict:
+    """``clip`` (of a media project) as a copy that comes in over the last picture of ``before``. It
+    is as long as it was, so voices, music and the other scenes stay where they are."""
+    width, height = size
+    start, end = float(clip.get("start") or 0), float(clip["end"])
+    seconds = end - start
+    lasting = min(DISSOLVE, seconds / 3)
+
+    def still(file: str) -> bool:
+        return file.lower().endswith((".png", ".jpg", ".jpeg", ".webp", ".bmp"))
+
+    files = []
+    for part in (before, clip):
+        st = os.stat(os.path.join(workdir, *part["file"].split("/")))
+        files.append([part["file"], st.st_size, st.st_mtime_ns, part.get("start"), part["end"]])
+    recipe = json.dumps(["dissolve", files, size, framing, lasting, fps]).encode()
+    made = f"{DIR}/{hashlib.sha256(recipe).hexdigest()[:24]}.mp4"
+    copy = {k: v for k, v in clip.items() if k != "start"}
+    copy.update(file = made, start = 0.0, end = round(seconds, 3))
+    final = os.path.join(workdir, *made.split("/"))
+    if os.path.isfile(final):
+        return copy
+    os.makedirs(os.path.dirname(final), exist_ok = True)
+    partial = f"{made[:-4]}.part.mp4"
+    args = ["ffmpeg", "-hide_banner", "-nostdin", "-v", "error", "-y"]
+    if still(before["file"]):
+        args += ["-loop", "1", "-framerate", str(fps), "-t", f"{lasting:.3f}", "-i", before["file"]]
+        hold = ""
+    else:
+        # Its last tenth of a second, then its last picture held while the next one comes in.
+        args += ["-ss", f"{max(0.0, float(before['end']) - 0.1):.3f}", "-t", "0.1"]
+        args += ["-i", before["file"]]
+        hold = f",tpad=stop_mode=clone:stop_duration={lasting:.3f}"
+    if still(clip["file"]):
+        args += ["-loop", "1", "-framerate", str(fps), "-t", f"{seconds:.3f}"]
+    else:
+        args += ["-ss", f"{start:.3f}", "-t", f"{seconds:.3f}"]
+    args += ["-i", clip["file"]]
+    if framing == "cover":
+        shape = f"scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height}"
+    else:
+        shape = (
+            f"scale={width}:{height}:force_original_aspect_ratio=decrease,"
+            f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2"
+        )
+    same = f"{shape},setsar=1,fps={fps},format=yuv420p"
+    graph = (
+        f"[0:v:0]{same}{hold},trim=duration={lasting:.3f},setpts=PTS-STARTPTS,settb=1/{fps}[old];"
+        f"[1:v:0]{same},setpts=PTS-STARTPTS,settb=1/{fps}[new];"
+        f"[old][new]xfade=transition=fade:duration={lasting:.3f}:offset=0,format=yuv420p[shown]"
+    )
+    args += ["-filter_complex", graph, "-map", "[shown]", "-map", "1:a:0?"]
+    args += ["-c:v", "libx264", "-preset", "fast", "-crf", "16"]
+    args += ["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"]
+    args += ["-c:a", "aac", "-b:a", "256k", "-movflags", "+faststart", partial]
+    _make(workdir, args, partial, final, f"no dissolve could be made into {clip['file']}", run)
+    return copy

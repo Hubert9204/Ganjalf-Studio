@@ -186,7 +186,12 @@ def render(
             raise VariantError("variant path must not be redirected")
         output = f"{prefix}/draft.mp4"
         raw = assemble.media_project(
-            workdir, doc, size = formats[format], output = output, run = Ffmpeg(workdir)._run
+            workdir,
+            doc,
+            size = formats[format],
+            output = output,
+            run = Ffmpeg(workdir)._run,
+            framing = framing,
         )
         if framing != "contain":
             raw["framing"] = framing

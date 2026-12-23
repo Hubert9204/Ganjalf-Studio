@@ -37,6 +37,7 @@ PRODUCTION_FIELDS = (
     "card",
     "look",
     "motion",
+    "transition",
 )
 SCENE_FIELDS = STRUCTURE_FIELDS + PRODUCTION_FIELDS + ("status",)
 MAX_HISTORY = 60

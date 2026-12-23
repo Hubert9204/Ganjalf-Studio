@@ -187,6 +187,7 @@ def media_project(
     size: Optional[tuple[int, int]] = None,
     output: str = "renders/draft.mp4",
     run: Optional[Callable[[str, int], str]] = None,
+    framing: str = "contain",
 ) -> dict:
     """The media.json of the storyboard. AssemblyError names what is missing."""
     scenes = doc.get("scenes") or []
@@ -285,6 +286,23 @@ def media_project(
                 line["volume"] = float(scene["voice_volume"])
             audio.append(line)
         at += float(seconds)
+    if run is not None:
+        plain = list(clips)
+        for index in range(1, len(scenes)):
+            if scenes[index].get("transition") != "dissolve":
+                continue
+            try:
+                clips[index] = look.dissolved(
+                    workdir,
+                    plain[index - 1],
+                    plain[index],
+                    (width, height),
+                    run,
+                    framing = framing,
+                    fps = FPS,
+                )
+            except look.LookError as exc:
+                raise AssemblyError(f"scene {scenes[index].get('id')}: {exc}") from None
     music = (doc.get("timeline") or {}).get("music")
     if music is not None:
         try:

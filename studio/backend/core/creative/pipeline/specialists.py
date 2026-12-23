@@ -171,7 +171,7 @@ TOOL = {
             "that video), title_text, title_style (outline or contrast; persistent across rebuilds), "
             "look (the scene's colour: a name such as warm, cool, cinematic, natural, or an object with "
             "name, brightness, contrast, saturation, warmth, numbers from -1 to 1: use it when a scene is "
-            "too dark, too pale or does not match the others), motion (the camera on a still picture), card (a title card scene's {title, line, "
+            "too dark, too pale or does not match the others), motion (the camera on a still picture), transition (how the scene comes in: dissolve or cut), card (a title card scene's {title, line, "
             "logo, background, color, accent}), "
             "voice_text, voice_asset (the id of its generated voice line), "
             "volume, voice_volume (1 is unchanged). Its length, description and order belong to the "
@@ -187,6 +187,7 @@ TOOL = {
                 "title_style": {"type": "string", "enum": list(TITLE_STYLES)},
                 "look": {"type": ["string", "object"]},
                 "motion": {"type": "string", "enum": list(look.MOTIONS)},
+                "transition": {"type": "string", "enum": list(look.TRANSITIONS)},
                 "card": {"type": "object"},
                 "voice_text": {"type": "string"},
                 "voice_asset": {"type": "string"},
@@ -261,6 +262,10 @@ def change_scene(
                     clean[key] = look.motion_of(value, 0)
                 except look.LookError as exc:
                     raise SceneError(str(exc)) from None
+            elif key == "transition":
+                if value not in look.TRANSITIONS:
+                    raise SceneError(f"transition is one of {', '.join(look.TRANSITIONS)}")
+                clean[key] = value
             elif key == "title_style":
                 if value not in TITLE_STYLES:
                     raise SceneError("title_style must be outline or contrast")

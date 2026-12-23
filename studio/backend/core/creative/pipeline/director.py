@@ -340,6 +340,14 @@ def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dic
             ):
                 scene["voice_asset"] = previous["voice_asset"]
             scenes.append(scene)
+        for index, (raw, scene) in enumerate(zip(scenes_in, scenes)):
+            asked = raw.get("transition", arguments.get("transition"))
+            try:
+                kind = look.transition_of(asked, total / len(scenes))
+            except look.LookError as exc:
+                raise PipelineError(f"scene {scene['id']}: {exc}") from None
+            if index:
+                scene["transition"] = kind
         if wanted and abs(total - wanted) > max(1.0, wanted * 0.1):
             raise PipelineError(
                 f"the scenes last {total:g} s and the brief asks for {wanted:g} s: make them add up"
@@ -1285,6 +1293,7 @@ TOOL = {
             "end the film with a plain card of 3 to 4 seconds unless the user wants none, and open with one when it suits; "
             "motion = the slow camera move on a still picture: zoom_in, zoom_out, left, right, up, down, or still for a "
             "screenshot, a chart or a logo (moves alternate when not given); the film comes in from black unless opening is 'cut'; "
+            "transition = dissolve or cut, for the film or for how one scene comes in (by its pace when not given); "
             "music null removes the soundtrack; scenes add up to the "
             "brief's length): it returns a code; show the storyboard to the user and ask them to reply "
             "'approvo CODE' to approve, or to say what to change. You cannot approve for the user; "
@@ -1325,6 +1334,7 @@ TOOL = {
                 "scenes": {"type": "array", "items": {"type": "object"}},
                 "look": {"type": ["string", "object"]},
                 "opening": {"type": "string", "enum": ["fade", "cut"]},
+                "transition": {"type": "string", "enum": list(look.TRANSITIONS)},
                 "music": {
                     "type": ["object", "null"],
                     "properties": {
