@@ -71,7 +71,7 @@ class Screen:
             stderr = subprocess.DEVNULL,
         )
         os.close(write)
-        with os.fdopen(read) as pipe:
+        with os.fdopen(read, encoding = "utf-8") as pipe:
             number = pipe.readline().strip()
         if not number:
             raise Stop("the private screen did not start")
@@ -499,6 +499,7 @@ def model(job: dict) -> dict:
     try:
         done = subprocess.run(
             [sys.executable, "-c", code, str(HERE), str(script), str(temporary)],
+            env = {**os.environ, "PYTHONIOENCODING": "utf-8"},
             stdin = subprocess.DEVNULL,
             stdout = subprocess.PIPE,
             stderr = subprocess.STDOUT,

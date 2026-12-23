@@ -20,7 +20,8 @@ How a game is made here (the engine is Godot 4.8, the language is GDScript):
 Do not write a game as a Python script, and do not rewrite the engine kit (kit/, shaders/) unless a
 change is really needed there: then read the file first and change little.
 Invent: titles, people with something to say, places with a reason to be there, quests with a twist.
-Write every text the player reads in the user's language."""
+Write every text the player reads in the user's language, and keep talking to the user in it: these
+guides are in English only because the engine is."""
 
 WORLD = """\
 world.json, the land. The same file always makes the same world. Metres; x grows east, z grows south,
