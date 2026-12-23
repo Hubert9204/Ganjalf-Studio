@@ -232,8 +232,13 @@ def load_mentioned_skills(
     loadable = {s["name"] for s in known if s["valid"] and not s["shadowed"] and s["enabled"]}
     known_names = {s["name"] for s in known}
     names = [name for name in names if name in known_names]
+    # Ganjalf: a game has its own guides (game_studio); a long design document names data, scripts and
+    # tables too, which pick a skill that has nothing to do with it.
+    own_guides = "game_studio" in tool_names
     auto_names = (
-        suggest_skill_names(_request_text(messages), known, exclude = names) if loadable else []
+        suggest_skill_names(_request_text(messages), known, exclude = names)
+        if loadable and not own_guides
+        else []
     )
     if not names and not auto_names:
         return

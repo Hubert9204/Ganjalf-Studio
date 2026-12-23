@@ -34,6 +34,10 @@ NOISE = re.compile(
 )
 
 
+# Folders of an open world that come from here; the rest of the project is the game's own.
+KIT_PARTS = ("kit", "shaders")
+
+
 class Stop(Exception):
     """The job cannot go on; the message is for whoever asked."""
 
@@ -180,8 +184,42 @@ def new(job: dict) -> dict:
     settings.write_text(
         settings.read_text(encoding = "utf-8").replace('"New game"', quoted), encoding = "utf-8"
     )
+    if job["kind"] == "open_world":
+        (game / ".ganjalf").mkdir(exist_ok = True)
+        marks = {
+            f"{part}/{p.name}": digest(p.read_bytes())
+            for part in KIT_PARTS
+            for p in sorted((game / part).glob("*"))
+        }
+        (game / ".ganjalf" / "kit.json").write_text(json.dumps(marks), encoding = "utf-8")
     (game / ".gitignore").write_text(".godot/\n.ganjalf/\nbuild/\npictures/\n", encoding = "utf-8")
     return {"files": sorted(str(p.relative_to(game)) for p in game.rglob("*") if p.is_file())}
+
+
+def refresh_kit(game: Path) -> list[str]:
+    """Brings a game made earlier the kit's corrections, file by file, leaving alone every file that
+    somebody changed: only one still as it was copied is replaced. Returns what was replaced."""
+    note = game / ".ganjalf" / "kit.json"
+    known = json.loads(note.read_text(encoding = "utf-8")) if note.is_file() else None
+    if known is None:
+        return []
+    source = HERE.parent / "template" / "open_world"
+    replaced = []
+    for part in KIT_PARTS:
+        for fresh in sorted((source / part).glob("*")):
+            name = f"{part}/{fresh.name}"
+            data, target = fresh.read_bytes(), game / name
+            if target.is_file() and digest(target.read_bytes()) != known.get(name):
+                continue  # somebody's own version
+            if not target.is_file() and name in known:
+                continue  # taken away on purpose
+            if known.get(name) != digest(data):
+                target.write_bytes(data)
+                replaced.append(name)
+            known[name] = digest(data)
+    if replaced:
+        note.write_text(json.dumps(known), encoding = "utf-8")
+    return replaced
 
 
 def copy_new(source: Path, target: Path) -> None:
@@ -244,6 +282,8 @@ def build(job: dict) -> dict:
         import validate
         import worldgen
 
+        if fixed := refresh_kit(game):
+            report["kit_updated"] = fixed
         index = library()
         check = validate.Check(game, index)
         problems = check.run()

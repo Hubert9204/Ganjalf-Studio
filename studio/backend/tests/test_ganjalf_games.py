@@ -408,6 +408,30 @@ def test_a_new_project_never_covers_files_that_are_there(tmp_path):
         runner.new({"game": str(tmp_path / "isola"), "kind": "blank"})
 
 
+def test_a_game_made_earlier_gets_the_kits_corrections_but_keeps_its_own_changes(
+    tmp_path, monkeypatch
+):
+    runner = toolkit("runner")
+    game = tmp_path / "isola"
+    runner.new({"game": str(game), "kind": "open_world"})
+    assert runner.refresh_kit(game) == []
+    # A later Ganjalf: another template, with two corrected files.
+    later = tmp_path / "later" / "template" / "open_world"
+    import shutil
+
+    shutil.copytree(OPEN_WORLD, later)
+    for name in ("kit/actor.gd", "kit/hud.gd"):
+        with open(later / name, "a", encoding = "utf-8") as handle:
+            handle.write("# corrected\n")
+    with open(game / "kit/hud.gd", "a", encoding = "utf-8") as handle:
+        handle.write("# the agent's own\n")
+    monkeypatch.setattr(runner, "HERE", tmp_path / "later" / "toolkit")
+    assert runner.refresh_kit(game) == ["kit/actor.gd"]
+    assert "# corrected" in (game / "kit/actor.gd").read_text(encoding = "utf-8")
+    assert "# corrected" not in (game / "kit/hud.gd").read_text(encoding = "utf-8")
+    assert runner.refresh_kit(game) == []
+
+
 def test_a_downloaded_file_cannot_be_put_outside_the_game(tmp_path):
     runner = toolkit("runner")
     game = tmp_path / "isola"
@@ -555,6 +579,44 @@ def test_a_dungeon_a_shop_and_a_spell_work(workdir):
     assert played["ok"], played
     assert played["played"]["player"]["place"] == "Cripta del Vento"
     assert played["played"]["items"]["wand"] == 1 and played["played"]["items"]["coin"] == 10
+
+
+@needs_kit
+def test_the_role_playing_calls_work(workdir):
+    answer(workdir, action = "new", title = "Isola")
+    data = Path(workdir, "Isola", "game.json")
+    game = json.loads(data.read_text(encoding = "utf-8"))
+    game["player"]["targeting"] = True
+    game["creatures"]["skeleton"].update(level = 12, health = 5000)
+    data.write_text(json.dumps(game), encoding = "utf-8")
+    Path(workdir, "Isola", "game", "game.gd").write_text(
+        "extends Node\n"
+        "func started() -> void:\n"
+        '\tGame.hud.add_bar("mp", Color.BLUE, func() -> float: return 0.5)\n'
+        '\tGame.hud.set_hotbar([{"name": "Fuoco", "use": func() -> void: Game.flag("fired", true)}])\n'
+        "\tGame.player.glow(Color.BLUE, 2.0)\n"
+        "func strike(_amount: float, _foe: Actor) -> float:\n\treturn 100.0\n"
+        "func hurt(_amount: float, _from: Vector3) -> float:\n\treturn 0.0\n"
+        "func forge() -> void:\n"
+        '\tvar c := Game.hud.window("Fucina")\n\tGame.hud.row(c, "Incanta", func() -> void: pass)\n',
+        encoding = "utf-8",
+    )
+    played = answer(
+        workdir,
+        action = "check",
+        steps = [
+            {"do": "goto", "at": "Colle dei Morti"},
+            {"do": "wait", "seconds": 1},
+            {"do": "press", "key": "target"},
+            {"do": "call", "code": "Game.player.target.damage(1.0, Game.player.global_position)"},
+            {"do": "call", "code": "Game.player.target.health"},
+            {"do": "wait", "seconds": 4},
+            {"do": "call", "code": "Game.rules.forge()"},
+        ],
+    )
+    assert played["ok"], played
+    assert any("health = 4900" in str(n) for n in played["played"]["notes"]), played
+    assert played["played"]["player"]["health"] == 100
 
 
 @needs_kit

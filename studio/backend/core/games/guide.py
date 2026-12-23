@@ -117,6 +117,23 @@ Calls you have:
    ground(x, z), on_ground(x, z), place("Borgo") -> {name, x, y, z, radius}, free_spot(position, radius),
    put("tent", x, z, turn, size) -> Node3D, room("Cripta", -1) -> position, props["gate"] -> Node3D
  Sfx.play("quest")  or hit, chest, done, discover, deny, pickup, growl, clang, whoosh
+Role-playing games. Two functions of yours decide every blow: strike(amount: float, foe: Actor) -> float
+ (the player hits: add level, critical, soulshots) and hurt(amount: float, from: Vector3) -> float (the
+ player is hit: subtract armour, spend a shield; 0 is no damage). died(actor) gives experience and loot.
+ "player": {"targeting": true} in game.json makes Tab choose a target (ring, name and health on top):
+   Game.player.target -> Actor or null. "level" on a creature shows it over its head.
+ Actor: set_tag("Name Lv 12", Color.RED), hold(3.0) (stun, root), hold(8.0, true) (sleep: a blow wakes).
+ Game.player.glow(Color("4aa3ff"), 2.0) makes the weapon shine; most_health is yours to change.
+ Game.hud.add_bar("mp", Color("4a7fd8"), func() -> float: return mp / most_mp, func() -> String: return "MP")
+ Game.hud.set_hotbar([{"name": "Fuoco", "use": func() -> void: ..., "ready": func() -> float: ...}]): keys 1-9
+ Your own windows: var c := Game.hud.window("Fucina"); Game.hud.note(c, "text"); Game.hud.row(c, "Incanta",
+   func() -> void: ...); Game.hud.resume() closes. Call window() again to redraw it.
+ Keys: Game.bind("sheet", [KEY_C]), then in tick(): if Input.is_action_just_pressed("sheet"): ...
+   Taken: WASD, Space, Shift, Ctrl, E, I, Tab (bag, or target), M, J, F5, Esc, 1-9 with a hotbar.
+ Game.flags is saved with the game: keep level, experience and equipment there, as numbers, texts, lists and
+   dictionaries, and read them back in loaded(). Numbers come back as float.
+ Put tables (levels, grades, chances, prices) in a file of yours, game/balance.json, and read it with
+   JSON.parse_string(FileAccess.get_file_as_string("res://game/balance.json")).
 Something usable of your own: a script on a Node3D with prompt() -> String and use(), added to the
 group "usable". Example, a gate that opens for a key:
   func ready() -> void:

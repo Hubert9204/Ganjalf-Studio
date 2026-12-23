@@ -220,8 +220,11 @@ function ReasoningTrigger({
       >
         {active ? (
           <span>Thinking</span>
+        ) : duration ? (
+          <span>Worked for {formatWorkedFor(duration)}</span>
         ) : (
-          <span>Worked for {formatWorkedFor(duration ?? 0)}</span>
+          // Ganjalf: a page opened halfway through a run did not see these rounds pass: no made-up 0s.
+          <span>Thought</span>
         )}
         {active && (
           <span

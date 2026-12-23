@@ -513,3 +513,15 @@ def test_local_withdrawn_tools_skip_preload(mention_client, extra):
     assert backend.requests, response.text
     assert manifest.read_text() not in json.dumps(backend.requests[0]["messages"])
     assert '"type": "skill_load"' not in response.text
+
+
+def test_a_chat_with_game_studio_gets_no_other_guide_by_itself(mention_client, monkeypatch):
+    monkeypatch.setattr(mentions, "suggest_skill_names", lambda *_a, **_k: ["skill-creator"])
+    game = {"type": "function", "function": {"name": "game_studio"}}
+    _, events = _load("make a game with data tables")
+    assert [e["name"] for e in events if e["status"] == "loaded"] == ["skill-creator"]
+    _, events = _load("make a game with data tables", tools = [READ_SKILL_TOOL, game])
+    assert events == []
+    # Asked for by name it still loads.
+    _, events = _load("@skill-creator", tools = [READ_SKILL_TOOL, game])
+    assert [e["name"] for e in events if e["status"] == "loaded"] == ["skill-creator"]

@@ -54,6 +54,12 @@ func _enter_tree() -> void:
 	if kept is Dictionary:
 		settings.merge(kept, true)
 	_keys()
+	if data.get("player", {}).get("targeting", false):
+		bind("target", [KEY_TAB])
+	for action: String in data.get("keys", {}):
+		var wanted: Variant = data.keys[action]
+		var names: Array = wanted if wanted is Array else [wanted]
+		bind(action, names.map(func(n: Variant) -> Key: return OS.find_keycode_from_string(str(n))))
 
 
 func _read(path: String) -> Dictionary:
@@ -92,6 +98,26 @@ func _keys() -> void:
 		stick.axis = axis[1]
 		stick.axis_value = axis[2]
 		InputMap.action_add_event(axis[0], stick)
+
+
+## Gives an action its keys, and takes them from whatever used them: Game.bind("target", [KEY_TAB]).
+## A new name makes a new action, for Input.is_action_just_pressed and the like.
+func bind(action: String, keys: Array) -> void:
+	if not InputMap.has_action(action):
+		InputMap.add_action(action, 0.25)
+	for old: InputEvent in InputMap.action_get_events(action):
+		if old is InputEventKey:
+			InputMap.action_erase_event(action, old)
+	for code: Key in keys:
+		for other: StringName in InputMap.get_actions():
+			if String(other).begins_with("ui_"):
+				continue
+			for event: InputEvent in InputMap.action_get_events(other):
+				if event is InputEventKey and event.physical_keycode == code:
+					InputMap.action_erase_event(other, event)
+		var key := InputEventKey.new()
+		key.physical_keycode = code
+		InputMap.action_add_event(action, key)
 
 
 ## A text of the interface, in the language game.json asks for ("texts" there replaces any of them).

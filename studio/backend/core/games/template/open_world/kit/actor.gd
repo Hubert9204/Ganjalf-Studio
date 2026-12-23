@@ -32,6 +32,9 @@ var _struck := false
 var _angry := false
 var _bar: Node3D
 var _tall := 1.8
+var _tag: Label3D
+var _held := 0.0
+var _wakes := false
 
 
 func setup(new_id: String, entry: Dictionary, how: String) -> void:
@@ -69,6 +72,8 @@ func _ready() -> void:
 		_name_tag()
 	else:
 		add_to_group("creatures")
+		if about.has("level"):
+			set_tag("%s  Lv %d" % [about.get("name", id.capitalize()), int(about.level)])
 	_play("idle")
 	_timer = randf_range(1.0, 5.0)
 
@@ -120,8 +125,23 @@ func _play(what: String, speed := 1.0, again := false) -> float:
 	return _anim.get_animation(called).length / speed
 
 
+## Words over the head: a level, a rank, the colour of an outlaw. Call it again to change them.
+func set_tag(words: String, colour := Color(1, 0.95, 0.82)) -> void:
+	if _tag == null:
+		_name_tag()
+	_tag.text = words
+	_tag.modulate = colour
+
+
+## Cannot move or attack for some seconds: stun, root, sleep (``wakes``: the first blow ends it).
+func hold(seconds: float, wakes := false) -> void:
+	_held = maxf(_held, seconds)
+	_wakes = wakes
+
+
 func _name_tag() -> void:
 	var tag := Label3D.new()
+	_tag = tag
 	tag.text = about.get("name", id.capitalize())
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	tag.font_size = 40
@@ -155,10 +175,14 @@ func _physics_process(delta: float) -> void:
 		return
 	_busy = maxf(_busy - delta, 0.0)
 	_timer -= delta
+	_held = maxf(_held - delta, 0.0)
 	var speed := float(about.get("speed", 3.0))
 	var wish := Vector3.ZERO
 	var pace := 0.0
-	if _busy > 0.0:
+	if _held > 0.0:
+		_state = "idle"
+		_play("idle", 0.3)
+	elif _busy > 0.0:
 		if _state == "attack" and not _struck and _busy < float(about.get("windup", 0.45)):
 			_struck = true
 			if about.has("shot"):
@@ -249,10 +273,18 @@ func _face(where: Vector3, amount: float) -> void:
 
 
 ## Takes damage; ``from`` pushes it back. Creatures that were calm get angry.
+## game/game.gd may change the amount first: func strike(amount: float, foe: Actor) -> float
 func damage(amount: float, from: Vector3) -> void:
 	if not alive or behaviour == "person":
 		return
+	var said: Variant = Game.call_rule("strike", [amount, self])
+	if said is float or said is int:
+		amount = float(said)
+	if amount <= 0.0:
+		Game.hud.number(global_position + Vector3(0, _tall + 0.2, 0), "0")
+		return
 	health -= amount
+	_held = 0.0 if _wakes else _held
 	_angry = behaviour in ["hostile", "neutral"]
 	var push := (global_position - from).normalized()
 	velocity += Vector3(push.x, 0.25, push.z) * 5.0

@@ -21,6 +21,9 @@ var _said := {"lines": [], "at": 0, "choices": [], "then": Callable()}
 var _title_font := SystemFont.new()
 var _hurt: ColorRect
 var _banner_tween: Tween
+var _more: Dictionary = {}
+var _slots: Array = []
+var _hotbar: Control
 
 
 func _ready() -> void:
@@ -150,13 +153,68 @@ func _process(_delta: float) -> void:
 	var showing := Game.playing and _open == ""
 	for part: Control in [_bars, _compass, _tracker]:
 		part.visible = showing
+	if _hotbar:
+		_hotbar.visible = showing
+		_hotbar.queue_redraw()
 	if showing:
 		_bars.queue_redraw()
 		_compass.queue_redraw()
 
 
+## Another bar over health and stamina: mana, a shield, experience. ``value`` gives 0..1, ``words``
+## what is written on it. The same id again replaces it.
+##   Game.hud.add_bar("mp", Color("4a7fd8"), func() -> float: return mp / most_mp, func() -> String: return "%d" % mp)
+func add_bar(id: String, colour: Color, value: Callable, words := Callable()) -> void:
+	_more[id] = [colour, value, words]
+
+
+## Skills on keys 1 to 9, drawn at the bottom. Each slot: {"name": "Fuoco", "use": Callable,
+## "ready": Callable giving 0..1 (left out: always ready), "colour": Color}.
+func set_hotbar(slots: Array) -> void:
+	_slots = slots
+	if _hotbar == null:
+		_hotbar = Control.new()
+		_hotbar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+		_hotbar.draw.connect(_draw_hotbar)
+		_root.add_child(_hotbar)
+		_root.move_child(_hotbar, 1)
+
+
+func _draw_hotbar() -> void:
+	var font := ThemeDB.fallback_font
+	for i in _slots.size():
+		var slot: Dictionary = _slots[i]
+		var box := Rect2(-_slots.size() * 39.0 + i * 78.0, -104, 70, 70)
+		var full := clampf(float((slot.ready as Callable).call()), 0.0, 1.0) if slot.has("ready") else 1.0
+		_hotbar.draw_rect(box, Color(paper, 0.82))
+		_hotbar.draw_rect(Rect2(box.position + Vector2(0, 70.0 * (1.0 - full)), Vector2(70, 70.0 * full)), Color(slot.get("colour", accent), 0.34))
+		_hotbar.draw_rect(box, Color(accent, 0.9 if full >= 1.0 else 0.35), false, 2.0)
+		_hotbar.draw_string(font, box.position + Vector2(6, 19), str(i + 1), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, accent)
+		_hotbar.draw_multiline_string(font, box.position + Vector2(4, 40), str(slot.get("name", "")), HORIZONTAL_ALIGNMENT_CENTER, 62, 13, 2, ink)
+
+
+func _draw_target() -> void:
+	var foe := Game.player.target
+	if foe == null or not is_instance_valid(foe):
+		return
+	var font := ThemeDB.fallback_font
+	var words: String = foe._tag.text if foe._tag else str(foe.about.get("name", foe.id))
+	_compass.draw_rect(Rect2(-162, 94, 324, 46), Color(paper, 0.8))
+	_compass.draw_string(font, Vector2(-150, 113), words, HORIZONTAL_ALIGNMENT_LEFT, 300, 17, ink)
+	_compass.draw_rect(Rect2(-150, 121, 300, 10), Color(0, 0, 0, 0.6))
+	_compass.draw_rect(Rect2(-150, 121, 300.0 * clampf(foe.health / foe.most_health, 0.0, 1.0), 10), Color("c94438"))
+
+
 func _draw_bars() -> void:
 	var who := Game.player
+	var over := -30.0
+	for id: String in _more:
+		var one: Array = _more[id]
+		_bars.draw_rect(Rect2(-2, over - 2, 304, 20), Color(paper, 0.72))
+		_bars.draw_rect(Rect2(0, over, 300.0 * clampf(float((one[1] as Callable).call()), 0.0, 1.0), 16), one[0])
+		if (one[2] as Callable).is_valid():
+			_bars.draw_string(ThemeDB.fallback_font, Vector2(6, over + 13), str((one[2] as Callable).call()), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE)
+		over -= 24.0
 	for bar: Array in [[0, who.health / who.most_health, Color("c94438"), 300.0, 16.0], [26, who.stamina / 100.0, Color("8fb84f"), 240.0, 9.0]]:
 		var y: float = bar[0]
 		_bars.draw_rect(Rect2(-2, y - 2, float(bar[3]) + 4, float(bar[4]) + 4), Color(paper, 0.72))
@@ -168,6 +226,7 @@ func _draw_bars() -> void:
 
 
 func _draw_compass() -> void:
+	_draw_target()
 	var wide := 300.0
 	var way := -Game.player.camera.global_basis.z
 	var facing := atan2(way.x, -way.z)
@@ -389,6 +448,13 @@ func _input(event: InputEvent) -> void:
 			else:
 				show_screen(pair[1])
 			get_viewport().set_input_as_handled()
+	if event is InputEventKey and event.pressed and not event.echo and _open == "":
+		var number_: int = event.physical_keycode - KEY_1
+		if number_ >= 0 and number_ < _slots.size():
+			var slot: Dictionary = _slots[number_]
+			if not slot.has("ready") or float((slot.ready as Callable).call()) >= 1.0:
+				(slot.use as Callable).call()
+			get_viewport().set_input_as_handled()
 	if event.is_action_pressed("save") and _open == "":
 		Game.save_game()
 
@@ -433,6 +499,41 @@ func _middle(sheet: Control, wide: float) -> VBoxContainer:
 	column.add_theme_constant_override("separation", 12)
 	panel.add_child(column)
 	return column
+
+
+## A window of your own, with the game stopped behind it: a character sheet, a forge, a shop. Returns
+## its column; fill it with note() and row(). Esc closes it, or Game.hud.resume().
+##   var column := Game.hud.window("Fucina")
+##   Game.hud.note(column, "Successo: 66%")
+##   Game.hud.row(column, "Incanta", func() -> void: enchant())
+func window(title: String, wide := 620.0) -> VBoxContainer:
+	get_tree().paused = true
+	var column := _middle(_sheet("window"), wide)
+	column.add_child(_heading(title, 30, accent))
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(wide - 44.0, 480)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	column.add_child(scroll)
+	var inside := VBoxContainer.new()
+	inside.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	inside.add_theme_constant_override("separation", 8)
+	scroll.add_child(inside)
+	return inside
+
+
+func note(column: VBoxContainer, words: String, colour := Color.TRANSPARENT) -> Label:
+	var made := _plain(words)
+	if colour.a > 0.0:
+		made.add_theme_color_override("font_color", colour)
+	column.add_child(made)
+	return made
+
+
+func row(column: VBoxContainer, words: String, what: Callable, enabled := true) -> Button:
+	var made := _button(words, what)
+	made.disabled = not enabled
+	column.add_child(made)
+	return made
 
 
 func show_title() -> void:

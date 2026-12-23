@@ -30,6 +30,9 @@ var _step := 0.0
 var _air := 0.0
 var _playing := ""
 var _target: Node3D
+var target: Actor  ## the creature chosen with Tab, where game.json says "targeting": true
+var _ring: MeshInstance3D
+var _glow: OmniLight3D
 
 
 func _ready() -> void:
@@ -196,6 +199,7 @@ func _physics_process(delta: float) -> void:
 	global_position.z = clampf(global_position.z, -edge, edge)
 	_animate(way, running, blocking, delta)
 	_find_target()
+	_follow_target()
 	if free and _target and Input.is_action_just_pressed("use"):
 		_target.use()
 
@@ -249,6 +253,9 @@ func _attack() -> void:
 	var moves: Array = about.get("attacks", ["1H_Melee_Attack_Slice_Diagonal", "1H_Melee_Attack_Slice_Horizontal", "1H_Melee_Attack_Chop"] if weapon else ["Unarmed_Melee_Attack_Punch_A", "Unarmed_Melee_Attack_Punch_B", "Unarmed_Melee_Attack_Kick"])
 	var speed := float(about.get("speed", 1.35))
 	_look.rotation.y = _yaw + PI
+	if target and is_instance_valid(target):
+		var to := target.global_position - global_position
+		_look.rotation.y = atan2(to.x, to.z)
 	_busy = _show([moves[_combo % moves.size()]], speed, 0.08, true) * 0.72
 	_hit_at = _busy * 0.42
 	_combo += 1
@@ -257,11 +264,76 @@ func _attack() -> void:
 	Sfx.play("whoosh", global_position)
 
 
+## Chooses the next creature in sight, nearest to the middle of the view first.
+func next_target() -> void:
+	var near: Array = get_tree().get_nodes_in_group("creatures").filter(func(a: Actor) -> bool:
+		return a.alive and a.global_position.distance_to(global_position) < 45.0 and not camera.is_position_behind(a.global_position))
+	if near.is_empty():
+		target = null
+		return
+	near.sort_custom(func(a: Actor, b: Actor) -> bool: return a.global_position.distance_to(global_position) < b.global_position.distance_to(global_position))
+	target = near[(near.find(target) + 1) % near.size()]
+	Sfx.play("click")
+
+
+func _follow_target() -> void:
+	if Game.playing and InputMap.has_action("target") and Input.is_action_just_pressed("target"):
+		next_target()
+	if target and (not is_instance_valid(target) or not target.alive or target.global_position.distance_to(global_position) > 60.0):
+		target = null
+	if _ring == null:
+		if target == null:
+			return
+		_ring = MeshInstance3D.new()
+		var hoop := TorusMesh.new()
+		hoop.inner_radius = 0.72
+		hoop.outer_radius = 0.82
+		_ring.mesh = hoop
+		var look_ := StandardMaterial3D.new()
+		look_.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		look_.albedo_color = Color(1.0, 0.36, 0.25)
+		_ring.material_override = look_
+		_ring.top_level = true
+		add_child(_ring)
+	_ring.visible = target != null
+	if target:
+		_ring.global_position = target.global_position + Vector3(0, 0.08, 0)
+
+
+## Makes what the player holds shine: glow(Color("4aa3ff"), 2.0). Strength 0 puts it out.
+func glow(colour: Color, strength := 1.5) -> void:
+	if _look == null:
+		return
+	for slot: Node in _look.find_children("handslot*", "", true, false):
+		for held: Node in slot.find_children("*", "MeshInstance3D", true, false):
+			var mesh := held as MeshInstance3D
+			for i in mesh.mesh.get_surface_count():
+				var was := mesh.mesh.surface_get_material(i) as BaseMaterial3D
+				if was == null or strength <= 0.0:
+					mesh.set_surface_override_material(i, null)
+					continue
+				var now := was.duplicate() as BaseMaterial3D
+				now.emission_enabled = true
+				now.emission = colour
+				now.emission_energy_multiplier = strength
+				mesh.set_surface_override_material(i, now)
+	if _glow == null:
+		_glow = OmniLight3D.new()
+		_glow.omni_range = 4.0
+		_glow.position = Vector3(0.4, 1.0, 0.4)
+		add_child(_glow)
+	_glow.light_color = colour
+	_glow.light_energy = strength * 0.6
+
+
 func _strike() -> void:
 	var about: Dictionary = Game.data.get("items", {}).get(weapon, {})
 	if about.has("shot"):
 		var from := global_position + Vector3(0, 1.35, 0)
 		var far := camera.global_position - camera.global_basis.z * 60.0
+		if target and is_instance_valid(target):
+			Shot.fire(from, target.global_position + Vector3(0, 0.9, 0) - from, about.shot, float(about.get("damage", 10)), true)
+			return
 		var seen := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(camera.global_position, far, 5, [get_rid()]))
 		Shot.fire(from, (seen.get("position", far) as Vector3) - from, about.shot, float(about.get("damage", 10)), true)
 		return
@@ -296,6 +368,7 @@ func heal(amount: float) -> void:
 	health = minf(health + amount, most_health)
 
 
+## game/game.gd may change the amount first (armour, a shield): func hurt(amount: float, from: Vector3) -> float
 func damage(amount: float, from := Vector3.INF) -> void:
 	if not alive or _safe > 0.0 or not Game.playing:
 		return
@@ -308,6 +381,11 @@ func damage(amount: float, from := Vector3.INF) -> void:
 			_busy = 0.2
 			Sfx.play("clang", global_position)
 			return
+	var said: Variant = Game.call_rule("hurt", [amount, from])
+	if said is float or said is int:
+		amount = float(said)
+	if amount <= 0.0:
+		return
 	health -= amount
 	_safe = 0.35
 	Game.hurt.emit(amount)
