@@ -76,6 +76,8 @@ def rules_of(style: dict) -> tuple[dict, list[str]]:
             explicit = {}
             if found and found.group(1).lower() in RULES:
                 values[found.group(1).lower()] = float(found.group(2))
+            elif text.strip().lower() in (*MIX_FIELDS, *RULES):
+                continue  # a measure's name without its number asks for nothing
             elif text.strip():
                 by_eye.append(text.strip())
         for key, value in explicit.items():

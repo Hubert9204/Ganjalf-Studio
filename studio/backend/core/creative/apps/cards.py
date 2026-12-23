@@ -9,6 +9,7 @@ logo, a title, a thin line and a few words, which come in one after the other an
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import os
 import re
@@ -25,10 +26,11 @@ DEFAULT_SECONDS, MIN_SECONDS, MAX_SECONDS = 3.5, 2.0, 15.0
 CROSS, OUT = 0.6, 0.8  # seconds the card comes in over, and the film goes out over
 SOUND_FADE = 1.5
 SILENT_DB = -60.0
-_VEIL = 45  # percent of the card's background over a picture
+_VEILS = range(35, 91, 5)  # percent of the card's background over a picture
+_READABLE = 4.5  # contrast of the words with what is behind them (WCAG AA)
 CARDS_DIR = "renders/cards"
 CARD_FIELDS = ("title", "line", "logo", "background", "color", "accent", "font")
-_VERSION = "1"  # part of a card's file name: a card made by an earlier recipe is not reused
+_VERSION = "2"  # part of a card's file name: a card made by an earlier recipe is not reused
 
 
 def _command(session: mcp.Session, command: str, params: dict) -> Any:
@@ -130,6 +132,31 @@ def _words(
     return layer, scale, size * (1 + 1.2 * (lines - 1)) * scale
 
 
+def _veil(session: mcp.Session, card: dict, at: float) -> int:
+    """How much of the card's background the picture on screen needs for the words to be read: a
+    snowfield needs more than a night sky."""
+    from PIL import Image
+
+    shown = session.call("render_preview", {"time": round(at, 3)}, timeout = 120)[1]
+    if not shown:
+        return _VEILS[-1]
+    with Image.open(io.BytesIO(shown[0])) as picture:
+        width, height = picture.size
+        middle = picture.convert("RGB").crop(
+            (width // 8, height // 5, width * 7 // 8, height * 4 // 5)
+        )
+        spots = sorted(middle.resize((32, 18)).getdata(), key = sum)
+    # The part most like the words, leaving out the odd lamp or speck.
+    light = _light(card["color"]) > _light(card["background"])
+    worst = spots[int(len(spots) * (0.95 if light else 0.05))]
+    paper = [int(card["background"][i : i + 2], 16) for i in (1, 3, 5)]
+    for veil in _VEILS:
+        mixed = (round(s + (p - s) * veil / 100) for s, p in zip(worst, paper))
+        if _contrast(card["color"], "#" + "".join(f"{c:02x}" for c in mixed)) >= _READABLE:
+            return veil
+    return _VEILS[-1]
+
+
 def _wrap(text: str, width: int) -> str:
     return "\n".join(textwrap.wrap(text, width, break_long_words = False)) or text
 
@@ -163,8 +190,9 @@ def draw(
         shot = max(_items(session), key = lambda item: item["id"])
         layer = _add(session, "layer.addItem", {"item": shot["id"]}, f"{MARK}picture")
         layers.append(layer)
+        veil = _veil(session, card, start + (end - start) * 0.6)
         _command(session, "layer.arrange", {"layers": [paper], "to": "front"})
-        _keys(session, paper, "transform/opacity", (start, 0), (start + 1.2, _VEIL))
+        _keys(session, paper, "transform/opacity", (start, 0), (start + 1.2, veil))
     elif over:
         _keys(session, paper, "transform/opacity", (start, 0), (start + CROSS, 100))
     # What is on it, from the top down: (layer, height it takes, scale in %, air above it).

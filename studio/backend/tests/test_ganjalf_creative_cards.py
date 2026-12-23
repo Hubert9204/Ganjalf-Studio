@@ -297,3 +297,42 @@ def test_a_title_can_be_over_a_moving_picture(project):
     shown = _frame(film, 2.5)
     red, _, corner = shown.getpixel((20, 20))
     assert corner - red > 40 and max(shown.convert("L").getextrema()) > 220
+
+
+@needs_apps
+@needs_ffmpeg
+@pytest.mark.parametrize("behind", ["0xf4f7fa", "0x101830"])
+@pytest.mark.parametrize("ink", [{}, {"background": "#f0f0f0", "color": "#101010"}])
+def test_words_can_be_read_over_snow_and_over_the_night(project, behind, ink):
+    _install()
+    root = Path(project).resolve()
+    rel = "assets/generated/shot.mp4"
+    (root / rel).parent.mkdir(parents = True, exist_ok = True)
+    _ff(
+        "-f",
+        "lavfi",
+        "-i",
+        f"color={behind}:s=640x360:d=3:r=30",
+        "-pix_fmt",
+        "yuv420p",
+        str(root / rel),
+    )
+    card = cards.clean({"title": "FINE", **ink})
+    film = root / cards.film(str(root), card, (640, 360), 3, under = rel)
+    paper = "#%02x%02x%02x" % _frame(film, 2.5).getpixel((320, 60))
+    assert cards._contrast(card["color"], paper) >= 4.2
+
+
+def test_style_rules_keep_their_numbers_however_they_are_written(project):
+    given = {"goal": "x", "duration_seconds": 5}
+    for rules in (
+        {"music_gain": 1, "video_gain_min": 0.9},
+        ["music_gain: 1", "video_gain_min: 0.9"],
+        [{"music_gain": 1}, {"video_gain_min": 0.9}],
+    ):
+        director.set_brief(str(project), {**given, "style": {"rules": rules, "palette": "blue"}})
+        style = layout.read(str(project))[0]["style"]
+        values, by_eye = qc.rules_of(style)
+        assert (values["music_gain"], values["video_gain_min"], by_eye) == (1, 0.9, [])
+        assert style["palette"] == ["blue"]
+    assert qc.rules_of({"rules": ["music_gain", "Blue tones"]})[1] == ["Blue tones"]

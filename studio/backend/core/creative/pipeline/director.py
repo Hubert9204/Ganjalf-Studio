@@ -163,6 +163,19 @@ def _next_step(doc: dict, changed: bool) -> str:
 # --- brief and storyboard ------------------------------------------------------------------------
 
 
+def _entries(value: Any) -> list[str]:
+    """A list of the style, however it was written: ["loudness: -16"], {"loudness": -16}, one text."""
+    if isinstance(value, dict):
+        value = [{key: item} for key, item in value.items()]
+    elif not isinstance(value, (list, tuple)):
+        value = [value]
+    texts = []
+    for item in value:
+        pairs = item.items() if isinstance(item, dict) else [(None, item)]
+        texts += [str(v) if k is None else f"{k}: {v}" for k, v in pairs]
+    return [text[:400] for text in texts][:30]
+
+
 def set_brief(workdir: str, arguments: dict) -> dict:
     goal = str(arguments.get("goal") or "").strip()
     seconds = arguments.get("duration_seconds")
@@ -199,7 +212,7 @@ def set_brief(workdir: str, arguments: dict) -> dict:
                 style[key] = str(style_in[key])[:2000]
         for key in ("palette", "fonts", "rules"):
             if style_in.get(key):
-                style[key] = [str(v)[:400] for v in style_in[key]][:30]
+                style[key] = _entries(style_in[key])
         entry = state.phase(doc, "brief")
         state.set_status(entry, "done", "brief written")
         board = state.phase(doc, "storyboard")
@@ -371,6 +384,13 @@ def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dic
     approvals.record_request(workdir, request)
     _write_storyboard_md(workdir)
     out["code"] = code
+    first = out["scenes"][0]
+    if len(out["scenes"]) > 1 and first.get("title_text") and not first.get("card"):
+        out["opening"] = (
+            "The first scene's title_text is only a small caption in a corner. If it is the film's "
+            "title, write the storyboard again giving that scene a card {title, line} beside its "
+            "prompt or asset, without title_text: it appears animated over the picture."
+        )
     if len(out["scenes"]) > 1 and not out["scenes"][-1].get("card"):
         out["ending"] = (
             "The last scene is not a closing card. Viewers find a film without one cut off: unless "
