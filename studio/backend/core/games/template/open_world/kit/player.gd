@@ -1,0 +1,346 @@
+class_name Player
+extends CharacterBody3D
+## The player: moves, swims, fights, uses what is in front. Values come from "player" in game.json.
+
+const GRAVITY := 24.0
+
+var alive := true
+var health := 100.0
+var most_health := 100.0
+var stamina := 100.0
+var weapon := ""
+var camera: Camera3D
+var first_person := false
+var locked := false  ## true: the game holds the player still (cutscenes, dialogues)
+
+var _about: Dictionary = {}
+var _arm: SpringArm3D
+var _look: Node3D
+var _anim: AnimationPlayer
+var _hold: Array = []
+var _yaw := 0.0
+var _pitch := -0.22
+var _busy := 0.0
+var _hit_at := -1.0
+var _combo := 0
+var _rest := 0.0
+var _safe := 0.0
+var _swim := false
+var _step := 0.0
+var _air := 0.0
+var _playing := ""
+var _target: Node3D
+
+
+func _ready() -> void:
+	_about = Game.data.get("player", {})
+	most_health = float(_about.get("health", 100))
+	health = most_health
+	first_person = _about.get("camera", "third") == "first"
+	collision_layer = 2
+	collision_mask = 1 | 4
+	floor_max_angle = deg_to_rad(50)
+	floor_snap_length = 0.45
+	var body := CollisionShape3D.new()
+	var pill := CapsuleShape3D.new()
+	pill.radius = 0.4
+	pill.height = 1.9
+	body.shape = pill
+	body.position.y = 0.95
+	add_child(body)
+	_arm = SpringArm3D.new()
+	_arm.shape = SphereShape3D.new()
+	(_arm.shape as SphereShape3D).radius = 0.22
+	_arm.collision_mask = 1
+	_arm.spring_length = 0.0 if first_person else float(_about.get("camera_distance", 5.2))
+	_arm.position = Vector3(0, 1.75, 0)
+	_arm.top_level = false
+	add_child(_arm)
+	camera = Camera3D.new()
+	camera.fov = float(_about.get("fov", 68))
+	camera.near = 0.08
+	camera.far = 6000.0
+	_arm.add_child(camera)
+	camera.make_current()
+	set_model(_about.get("model", "adventurers/Knight"), _about.get("hold", []))
+
+
+## Changes the character the player sees. ``hold``: the meshes shown in the hands.
+func set_model(asset: String, hold: Array) -> void:
+	if _look:
+		_look.queue_free()
+	_hold = hold
+	_look = Actor.dress(asset, hold, _about.get("tint", ""))
+	if _look == null:
+		return
+	_look.scale = Vector3.ONE * float(_about.get("scale", 1.0)) * Game.model_scale(asset)
+	_look.visible = not first_person
+	_look.rotation.y = _yaw + PI
+	add_child(_look)
+	_anim = _look.find_child("AnimationPlayer", true, false)
+	if _anim:
+		for called: String in ["Idle", "Walking_A", "Running_A", "Jump_Idle", "Blocking", "Walking_Backwards", "Walk", "Run"]:
+			if _anim.has_animation(called):
+				_anim.get_animation(called).loop_mode = Animation.LOOP_LINEAR
+
+
+## Puts a weapon of game.json in the player's hands.
+func wield(id: String) -> void:
+	var about: Dictionary = Game.data.get("items", {}).get(id, {})
+	if about.is_empty() or Game.count(id) == 0:
+		return
+	weapon = id
+	var hold: Array = about.get("hold", _hold)
+	if _look:
+		for slot: Node in _look.find_children("handslot*", "", true, false):
+			for held: Node in slot.get_children():
+				if held is Node3D:
+					held.visible = held.name in hold
+	Game.item_changed.emit(id, Game.count(id))
+
+
+func _show(names: Array, speed := 1.0, blend := 0.16, again := false) -> float:
+	if _anim == null:
+		return 0.5
+	for called: String in names:
+		if _anim.has_animation(called):
+			if again or _playing != called or not _anim.is_playing():
+				if again:
+					_anim.stop(true)
+				_anim.play(called, blend, speed)
+				_playing = called
+			_anim.speed_scale = 1.0
+			return _anim.get_animation(called).length / absf(speed)
+	return 0.5
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not Game.playing or locked:
+		return
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		var speed := 0.0024 * float(Game.settings.mouse)
+		_yaw -= event.relative.x * speed
+		_pitch = clampf(_pitch - event.relative.y * speed, -1.35, 1.1)
+	elif event is InputEventMouseButton and event.pressed and not first_person:
+		if event.button_index == MOUSE_BUTTON_WHEEL_UP:
+			_arm.spring_length = maxf(_arm.spring_length - 0.5, 2.2)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			_arm.spring_length = minf(_arm.spring_length + 0.5, 9.0)
+
+
+## Turns the view: yaw and pitch in degrees.
+func look(yaw: float, pitch := -12.0) -> void:
+	_yaw = deg_to_rad(yaw)
+	_pitch = deg_to_rad(pitch)
+	if _look:
+		_look.rotation.y = _yaw + PI
+
+
+func _process(delta: float) -> void:
+	var stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
+	if stick.length() > 0.2 and Game.playing and not locked:
+		_yaw -= stick.x * delta * 2.6
+		_pitch = clampf(_pitch - stick.y * delta * 1.9, -1.35, 1.1)
+	_arm.global_rotation = Vector3(_pitch, _yaw, 0)
+	if first_person:
+		_arm.position = Vector3(0, 1.72, 0)
+
+
+func _physics_process(delta: float) -> void:
+	_busy = maxf(_busy - delta, 0.0)
+	_safe = maxf(_safe - delta, 0.0)
+	_rest = maxf(_rest - delta, 0.0)
+	var free := Game.playing and alive and not locked
+	var stick := Input.get_vector("left", "right", "forward", "back") if free else Vector2.ZERO
+	var way := Vector3(stick.x, 0, stick.y).rotated(Vector3.UP, _yaw)
+	var blocking := free and Input.is_action_pressed("block") and _busy <= 0.0
+	var running := free and Input.is_action_pressed("run") and stick != Vector2.ZERO and stamina > 1.0 and not blocking
+	var speed := float(_about.get("speed", 4.2)) * (1.75 if running else 1.0) * (0.45 if blocking else 1.0)
+	var land := Game.world.ground(global_position.x, global_position.z)
+	if Game.world.inside(global_position):
+		land = float(Game.world.place_at(global_position).get("inside", {}).get("y", 0.0))
+	_swim = land < -1.25 and global_position.y < -0.9
+	if _swim:
+		velocity.y = move_toward(velocity.y, (-1.25 - global_position.y) * 3.0, delta * 20.0)
+		speed *= 0.62
+	else:
+		velocity.y -= GRAVITY * delta
+	stamina = clampf(stamina + delta * (-13.0 if running else (16.0 if _rest <= 0.0 else 0.0)), 0.0, 100.0)
+	if free and _busy <= 0.0:
+		if Input.is_action_just_pressed("jump") and (is_on_floor() or _air < 0.12) and not _swim:
+			velocity.y = float(_about.get("jump", 8.4))
+			_air = 1.0
+			Sfx.play("jump", global_position)
+		elif Input.is_action_just_pressed("dodge") and stamina > 18.0 and is_on_floor():
+			_dodge(way)
+		elif Input.is_action_just_pressed("attack") and not _swim and stamina > 6.0:
+			_attack()
+	_air = 0.0 if is_on_floor() else _air + delta
+	if _hit_at >= 0.0:
+		_hit_at -= delta
+		if _hit_at < 0.0:
+			_strike()
+	var grip := 45.0 if is_on_floor() else 14.0
+	if _busy > 0.0 and _playing.begins_with("Dodge"):
+		grip = 4.0
+	elif _busy > 0.0:
+		way *= 0.25
+	velocity.x = move_toward(velocity.x, way.x * speed, delta * grip)
+	velocity.z = move_toward(velocity.z, way.z * speed, delta * grip)
+	move_and_slide()
+	if global_position.y < land - 1.0:
+		global_position.y = land + 0.2
+		velocity.y = 0.0
+	var edge := Game.world.half * 1.15
+	global_position.x = clampf(global_position.x, -edge, edge)
+	global_position.z = clampf(global_position.z, -edge, edge)
+	_animate(way, running, blocking, delta)
+	_find_target()
+	if free and _target and Input.is_action_just_pressed("use"):
+		_target.use()
+
+
+func _animate(way: Vector3, running: bool, blocking: bool, delta: float) -> void:
+	if _look == null:
+		return
+	var flat := Vector2(velocity.x, velocity.z).length()
+	if way.length() > 0.1 and _busy <= 0.0:
+		_look.rotation.y = lerp_angle(_look.rotation.y, atan2(way.x, way.z), delta * 12.0)
+	if not alive or _busy > 0.0:
+		return
+	if _swim:
+		_show(["Walking_C", "Walking_A", "Walk"], 0.7)
+	elif not is_on_floor() and _air > 0.12:
+		_show(["Jump_Idle", "Idle"])
+	elif blocking:
+		_look.rotation.y = lerp_angle(_look.rotation.y, _yaw + PI, delta * 12.0)
+		_show(["Blocking", "Idle"])
+	elif flat > 0.4:
+		if running:
+			_show(["Running_A", "Run"], clampf(flat / 6.4, 0.6, 1.5))
+		else:
+			_show(["Running_B", "Walking_A", "Walk"], clampf(flat / 4.6, 0.6, 1.4))
+		_step += delta * flat
+		if _step > (2.3 if running else 1.7):
+			_step = 0.0
+			Sfx.play("splash" if global_position.y < 0.15 else "step_run" if running else "step_walk", global_position)
+	else:
+		_show(["Idle", "Unarmed_Idle"])
+
+
+func _dodge(way: Vector3) -> void:
+	stamina -= 18.0
+	_rest = 0.6
+	if way.length() < 0.1:
+		way = -Vector3(sin(_look.rotation.y), 0, cos(_look.rotation.y))
+		_busy = _show(["Dodge_Backward"], 1.5, 0.05, true)
+	else:
+		_look.rotation.y = atan2(way.x, way.z)
+		_busy = _show(["Dodge_Forward"], 1.5, 0.05, true)
+	_busy = minf(_busy, 0.42)
+	_safe = 0.35
+	velocity.x = way.x * 11.0
+	velocity.z = way.z * 11.0
+	Sfx.play("whoosh", global_position)
+
+
+func _attack() -> void:
+	var about: Dictionary = Game.data.get("items", {}).get(weapon, {})
+	var moves: Array = about.get("attacks", ["1H_Melee_Attack_Slice_Diagonal", "1H_Melee_Attack_Slice_Horizontal", "1H_Melee_Attack_Chop"] if weapon else ["Unarmed_Melee_Attack_Punch_A", "Unarmed_Melee_Attack_Punch_B", "Unarmed_Melee_Attack_Kick"])
+	var speed := float(about.get("speed", 1.35))
+	_look.rotation.y = _yaw + PI
+	_busy = _show([moves[_combo % moves.size()]], speed, 0.08, true) * 0.72
+	_hit_at = _busy * 0.42
+	_combo += 1
+	stamina -= 7.0
+	_rest = 0.7
+	Sfx.play("whoosh", global_position)
+
+
+func _strike() -> void:
+	var about: Dictionary = Game.data.get("items", {}).get(weapon, {})
+	if about.has("shot"):
+		var from := global_position + Vector3(0, 1.35, 0)
+		var far := camera.global_position - camera.global_basis.z * 60.0
+		var seen := get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(camera.global_position, far, 5, [get_rid()]))
+		Shot.fire(from, (seen.get("position", far) as Vector3) - from, about.shot, float(about.get("damage", 10)), true)
+		return
+	var reach := float(about.get("reach", 2.5 if weapon else 1.7))
+	var facing := Vector3(sin(_look.rotation.y), 0, cos(_look.rotation.y))
+	for foe: Node in get_tree().get_nodes_in_group("creatures"):
+		var way: Vector3 = (foe as Node3D).global_position - global_position
+		if way.length() < reach + 0.5 and absf(way.y) < 2.5 and Vector3(way.x, 0, way.z).normalized().dot(facing) > 0.25:
+			foe.damage(float(about.get("damage", 6)) * randf_range(0.85, 1.15), global_position)
+
+
+## The nearest thing in front that can be used: people, items, chests, anything in group "usable"
+## with the functions prompt() and use().
+func _find_target() -> void:
+	_target = null
+	var best := 3.0
+	if Game.playing and alive and not locked:
+		var facing := -camera.global_basis.z
+		for node: Node in get_tree().get_nodes_in_group("usable"):
+			var one := node as Node3D
+			if one == null:
+				continue
+			var way := one.global_position + Vector3(0, 0.6, 0) - global_position - Vector3(0, 0.9, 0)
+			var far := way.length() - (0.6 if way.normalized().dot(facing) > 0.5 else 0.0)
+			if far < best and one.prompt() != "":
+				best = far
+				_target = one
+	Game.hud.prompt(_target.prompt() if _target else "")
+
+
+func heal(amount: float) -> void:
+	health = minf(health + amount, most_health)
+
+
+func damage(amount: float, from := Vector3.INF) -> void:
+	if not alive or _safe > 0.0 or not Game.playing:
+		return
+	if from != Vector3.INF and Input.is_action_pressed("block"):
+		var way := (from - global_position).normalized()
+		if way.dot(Vector3(sin(_look.rotation.y), 0, cos(_look.rotation.y))) > 0.2 and stamina > 8.0:
+			stamina -= 14.0
+			_rest = 0.8
+			_show(["Block_Hit"], 1.3, 0.05, true)
+			_busy = 0.2
+			Sfx.play("clang", global_position)
+			return
+	health -= amount
+	_safe = 0.35
+	Game.hurt.emit(amount)
+	Sfx.play("hurt", global_position)
+	if health <= 0.0:
+		_die()
+	elif _busy <= 0.0:
+		_busy = minf(_show(["Hit_A"], 1.6, 0.05, true), 0.3)
+
+
+func _die() -> void:
+	alive = false
+	health = 0.0
+	_show(["Death_A", "Death"], 1.0, 0.1, true)
+	Game.call_rule("player_died")
+	Game.when(2.2, func() -> void: Game.hud.show_death())
+
+
+## Back to life at the last place discovered, or where the game began.
+func revive() -> void:
+	var spot := Vector3(Game.world.layout.spawn[0], Game.world.layout.spawn[1], Game.world.layout.spawn[2])
+	var best := INF
+	for called: String in Game.seen:
+		var place := Game.world.place(called)
+		if place and place.kind in ["village", "camp", "castle"]:
+			var away := Vector2(place.x - global_position.x, place.z - global_position.z).length()
+			if away < best:
+				best = away
+				spot = Game.world.free_spot(Vector3(place.x, place.y, place.z), place.radius * 0.4, 3.0)
+	alive = true
+	health = most_health
+	stamina = 100.0
+	_busy = 0.0
+	velocity = Vector3.ZERO
+	global_position = spot + Vector3(0, 0.3, 0)
+	Game.world.stream(true)

@@ -361,6 +361,63 @@ def cad_app(*, fresh: bool = False) -> dict:
     return entry
 
 
+def game_kit() -> dict:
+    """Godot, Blender and the model library, which only ``game_studio`` uses (core/games/)."""
+    from core.games import install as game_install
+    from core.games import service as game_service
+
+    reason = game_install.supported()
+    doing = game_install.progress()
+    entry = {
+        "app": game_install.APP,
+        "available": False,
+        "installed": False,
+        "installable": reason is None and not doing,
+        "source": "",
+        "path": None,
+        "tested": f"Godot {game_install.GODOT}",
+        "capabilities": {"game_studio": {"ok": False, "reason": reason or "Not installed"}},
+        "problems": [reason] if reason else [],
+        "restricted": True,
+    }
+    if doing:
+        entry["installing"] = doing
+        return entry
+    done = game_install.installed()
+    if done is None and game_install.refreshable():
+        game_install.start()
+        entry["installing"] = game_install.progress()
+        return entry
+    if done is None:
+        if not reason:
+            entry["problems"].append(
+                "Install it to let the agent make 3D games: Godot, Blender and 950 free models, "
+                "about 900 MB to download."
+            )
+        if game_install.failure():
+            entry["problems"].append(f"The last try stopped: {game_install.failure()}")
+        return entry
+    entry.update(installed = True, source = "ganjalf", version = f"Godot {game_install.GODOT}")
+    entry["path"] = game_install.folder()
+    try:
+        with _lock:
+            cached = _specialty_cache.get(game_install.APP)
+        if not cached or cached[0] != done["made"]:
+            with tempfile.TemporaryDirectory(
+                prefix = ".game-probe-", dir = install.apps_root()
+            ) as workdir:
+                found = game_service.probe(os.path.realpath(workdir))
+            with _lock:
+                _specialty_cache[game_install.APP] = (done["made"], found)
+        entry["available"] = True
+        entry["capabilities"]["game_studio"] = {"ok": True, "reason": ""}
+    except Exception as exc:  # noqa: BLE001 - the reason is the answer
+        reason = f"Sandboxed check did not pass: {exc}"
+        entry["capabilities"]["game_studio"] = {"ok": False, "reason": reason}
+        entry["problems"].append(reason)
+    return entry
+
+
 def apps(*, fresh: bool = False, prober: Optional[Prober] = None) -> dict[str, dict]:
     with _lock:
         cached = _cache.get("apps")
@@ -370,7 +427,8 @@ def apps(*, fresh: bool = False, prober: Optional[Prober] = None) -> dict[str, d
             and prober is None
             and time.monotonic() - cached[0] < _CACHE_SECONDS
         ):
-            return cached[1]
+            # An install that goes on by itself is never old news.
+            return {**cached[1], "gamekit": game_kit()}
     from .specialty import APP_CAPABILITIES
 
     found = {"filmcraft": filmcraft(prober), "ffmpeg": ffmpeg()}
@@ -378,6 +436,7 @@ def apps(*, fresh: bool = False, prober: Optional[Prober] = None) -> dict[str, d
     for app in ("vectorcraft", "designcraft", "lightcraft"):
         found[app] = suite_app(app, fresh = fresh)
     found["build123d"] = cad_app(fresh = fresh)
+    found["gamekit"] = game_kit()
     if prober is None:
         with _lock:
             _cache["apps"] = (time.monotonic(), found)

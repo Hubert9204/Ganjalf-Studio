@@ -1,0 +1,68 @@
+{
+  "title": "Isola del Vento",
+  "subtitle": "Un'isola, un cristallo rubato, tre giorni di cammino",
+  "language": "it",
+  "player": {"model": "adventurers/Knight", "hold": ["1H_Sword", "Round_Shield"], "health": 100, "speed": 4.2, "camera": "third", "weapon": "sword", "items": {"sword": 1, "apple": 3}},
+  "items": {
+    "sword": {"name": "Spada del viaggiatore", "kind": "weapon", "damage": 16, "hold": ["1H_Sword", "Round_Shield"], "model": "adventurers/sword_1handed"},
+    "greatsword": {"name": "Spadone della Rocca", "kind": "weapon", "damage": 34, "speed": 1.0, "reach": 3.1, "hold": ["2H_Sword"], "attacks": ["2H_Melee_Attack_Slice", "2H_Melee_Attack_Chop", "2H_Melee_Attack_Spin"], "model": "adventurers/sword_2handed"},
+    "apple": {"name": "Pomodoro", "kind": "food", "heal": 25, "model": "restaurant/food_ingredient_tomato", "text": "Rimette in forze."},
+    "wand": {"name": "Verga di brace", "kind": "weapon", "damage": 22, "speed": 1.2, "hold": [], "attacks": ["Spellcast_Shoot"], "shot": {"colour": "#ff7a2a", "speed": 18, "blast": 2.4}, "model": "adventurers/wand", "text": "Scotta appena la sfiori."},
+    "coin": {"name": "Moneta d'argento", "model": "dungeon/coin"},
+    "crystal": {"name": "Cristallo del vento", "model": "dungeon/bottle_A_green", "text": "Vibra piano, come se respirasse."}
+  },
+  "characters": {
+    "ada": {"name": "Ada", "model": "adventurers/Mage", "place": "Borgo Vento", "offset": [4, 9], "hold": ["1H_Wand"], "lines": ["Il mare oggi è calmo. Non fidarti.", "Quando il cristallo brillava, il vento portava la pioggia al momento giusto."]},
+    "bruno": {"name": "Bruno il fabbro", "model": "adventurers/Barbarian", "place": "Borgo Vento", "offset": [-8, 4], "hold": ["Mug"], "lines": ["Il ferro buono arriva dalla Rocca, quando arriva."], "shop": {"apple": 4, "wand": 60}},
+    "guardia": {"name": "Capitana Isa", "model": "adventurers/Rogue_Hooded", "place": "Rocca Alta", "offset": [3, 8], "hold": ["Knife"], "lines": ["Dalla Rocca si vede tutta l'isola."]}
+  },
+  "creatures": {
+    "skeleton": {"name": "Scheletro", "model": "skeletons/Skeleton_Warrior", "behaviour": "hostile", "health": 45, "damage": 9, "speed": 3.4, "drops": {"coin": 0.6}},
+    "necromancer": {"name": "Il Senzavento", "model": "skeletons/Skeleton_Mage", "behaviour": "hostile", "health": 160, "damage": 14, "speed": 2.6, "scale": 1.5, "sight": 26, "animations": {"attack": "Spellcast_Shoot"}, "shot": {"colour": "#7a5cff", "speed": 12, "size": 0.28}, "rest": 1.4, "drops": {"coin": 1}},
+    "bandit": {"name": "Bandito", "model": "adventurers/Rogue", "hold": ["Knife"], "behaviour": "hostile", "health": 38, "damage": 7, "speed": 3.8, "drops": {"coin": 0.9, "apple": 0.4}},
+    "wolf": {"name": "Lupo", "model": "wolf", "behaviour": "hostile", "health": 28, "damage": 8, "speed": 5.2, "sight": 18, "radius": 0.45},
+    "deer": {"name": "Cervo", "model": "deer", "behaviour": "shy", "health": 25, "speed": 3.6, "sight": 24, "radius": 0.5},
+    "sheep": {"name": "Pecora", "model": "sheep", "behaviour": "calm", "health": 15, "speed": 1.2, "radius": 0.45}
+  },
+  "spawns": [
+    {"creature": "skeleton", "place": "Colle dei Morti", "count": 5, "radius": 20},
+    {"creature": "skeleton", "place": "Cripta del Vento", "count": 6, "radius": 40},
+    {"creature": "necromancer", "place": "Cripta del Vento", "room": -1, "count": 1},
+    {"creature": "bandit", "place": "Campo dei Lupi", "count": 4, "radius": 12, "respawn": 300},
+    {"creature": "sheep", "place": "Borgo Vento", "count": 5, "radius": 60},
+    {"creature": "deer", "count": 4, "respawn": 20},
+    {"creature": "wolf", "count": 3, "when": "night", "respawn": 60}
+  ],
+  "pickups": [
+    {"item": "apple", "place": "Borgo Vento", "count": 4},
+    {"item": "coin", "place": "Rovine Antiche", "count": 8}
+  ],
+  "chests": [
+    {"place": "Rovine Antiche", "items": {"coin": 12, "apple": 2}},
+    {"place": "Cripta del Vento", "room": -1, "items": {"crystal": 1, "wand": 1}, "model": "dungeon/chest_gold"}
+  ],
+  "quests": {
+    "vento": {
+      "name": "Il vento rubato",
+      "giver": "ada",
+      "intro": ["Sei arrivato dal mare, vero? Lo si vede dagli stivali.", "I morti del colle si sono alzati e hanno preso il Cristallo del vento. Senza, le barche non tornano.", "Riportamelo e il Borgo ti sarà debitore."],
+      "waiting": ["Il Colle dei Morti è lungo la strada. Vai di giorno, se puoi."],
+      "steps": [
+        {"kind": "reach", "target": "Colle dei Morti", "text": "Raggiungi il Colle dei Morti"},
+        {"kind": "kill", "target": "skeleton", "count": 3, "place": "Colle dei Morti", "text": "Sconfiggi gli scheletri"},
+        {"kind": "collect", "target": "crystal", "place": "Cripta del Vento", "text": "Trova il Cristallo in fondo alla Cripta del Vento"},
+        {"kind": "talk", "target": "ada", "text": "Riporta il cristallo ad Ada", "lines": ["Lo senti? Si è alzato il vento.", "Prendi questa. Era di chi difendeva il Borgo prima di te."]}
+      ],
+      "reward": {"greatsword": 1, "coin": 30},
+      "text": "Il vento è tornato a soffiare sul Borgo."
+    },
+    "banditi": {
+      "name": "Conti in sospeso",
+      "giver": "bruno",
+      "intro": ["Quelli del Campo dei Lupi mi hanno rubato mezza fucina.", "Falli correre e ti pago in argento."],
+      "steps": [{"kind": "kill", "target": "bandit", "count": 4, "place": "Campo dei Lupi", "text": "Caccia i banditi dal Campo dei Lupi"}, {"kind": "talk", "target": "bruno", "text": "Torna da Bruno", "lines": ["Ho sentito le urla fin qui. Bel lavoro."]}],
+      "reward": {"coin": 25}
+    }
+  },
+  "ending": {"after": "vento", "title": "Il vento è tornato", "text": "Le vele si gonfiano e le barche rientrano in porto. L'isola è di nuovo viva, e la strada davanti a te ancora lunga."}
+}

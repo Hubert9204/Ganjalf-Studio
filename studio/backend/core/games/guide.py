@@ -1,0 +1,197 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Ganjalf games: what the agent reads about making a game, one topic at a time."""
+
+START = """\
+How a game is made here (the engine is Godot 4.8, the language is GDScript):
+1. new: makes the project. kind "open_world" is already a whole playable 3D game: a large island or
+   land with forests, villages, castles, roads, day and night, weather, animated characters, sword
+   fights, talking, quests, bag, map, menus, sound and saving. You turn it into the user's game by
+   rewriting two files, world.json (the land) and game.json (who, what, which quests), and by adding
+   rules in game/game.gd. kind "blank" is an empty Godot project, for any other sort of game: 2D,
+   racing, puzzle, space. There you write scenes and scripts yourself; library models (action find) are
+   copied in when a script or a scene names their "load" path.
+2. Read the guides you need: world, game, rules, models, test.
+3. Write world.json and game.json. Keep the names of places the same in both.
+4. check: builds the world, imports everything and runs the game. Fix what it reports.
+5. look: photographs places and moments. Open the sheet with view_image and judge it as a player
+   would: is it what the user asked for, is anything floating, buried, empty or too dark?
+6. Improve and repeat: better places, own models, more quests. A good game takes several rounds.
+7. export: makes the program to start with a double click, for Linux and Windows.
+Do not write a game as a Python script, and do not rewrite the engine kit (kit/, shaders/) unless a
+change is really needed there: then read the file first and change little.
+Invent: titles, people with something to say, places with a reason to be there, quests with a twist.
+Write every text the player reads in the user's language."""
+
+WORLD = """\
+world.json, the land. The same file always makes the same world. Metres; x grows east, z grows south,
+[0, 0] is the middle; the sea is at height 0.
+{
+ "seed": 7,                      another number, another land
+ "size_km": 2,                   0.5 to 8. 1 is small, 2 good, 4 large, 8 huge (slower to check)
+ "terrain": {"coast": "island" or "inland", "hills": 0-200 (18), "mountains": 0-1200 (160),
+   "mountain_cover": 0-1 (0.35), "water_cover": 0-0.9 (0.15), "snow_above": metres (120; -100 for a
+   land all white), "dryness": 0-1 (0.1; 0.9 is a desert)},
+ "nature": {"forest": 0-1 (0.45),
+   "grass": false, or {"low": "#3b5921", "top": "#99bd52", "height": 0.62},
+   "species": [...]},            leave out for oaks, birches, pines, bushes, flowers and rocks
+ "sky": {"hour": 9, "day_minutes": 24 (0: time stands still), "weather": "clear"},
+ "places": [{"name": "Borgo", "kind": "village", "radius": 38, "near": "coast", "props": [...]}],
+ "roads": "auto" (all places), or [["A", "B"], ...],   "road_width": 4,
+ "start": "Borgo"                or [x, z]
+}
+Places. kind: village (38), castle (48), camp (13), ruins (20), graveyard (24), landmark (8, with
+"asset"), dungeon (12, "rooms": 2-24: an entrance, and rooms and corridors to explore inside), custom (16: only flat ground, everything comes from props). The number is the usual radius.
+Where: "at": [x, z], or "near": "coast", "mountains", "forest" or the name of an earlier place, or
+nothing (the best free spot). "road": false keeps it hidden.
+Props, added to any place: {"asset": "dungeon/barrel_large", "at": [x, z] from the place's middle or
+[x, up, z], "turn": degrees, "scale": 1, "id": "gate"}. With an id the game's code finds it in
+Game.world.props["gate"]. Models face south (+z) at turn 0.
+A species: {"assets": ["tree_pine_a"], "per_hectare": 170, "where": "forest", "meadow", "anywhere",
+"shore" or "rocky", "height": [low, high] metres, "max_slope": 0.75, "scale": [0.8, 1.25],
+"solid": trunk radius (0: walk through), "far": metres it is visible (420), "wind": 0-1}.
+Made for this: tree_oak_a/b/c, tree_birch_a/b, tree_pine_a/b/c, tree_autumn, tree_blossom, bush_a/b,
+fern, flowers_a/b/c, rock_a/b/c, rock_dry_a/b/c, cactus_a/b, palm_a/b, tree_pine_snow_a/b. Your own models work too (assets/models/x.glb).
+Buildings and things: house_a/b/c, castle_tower, castle_wall, keep, well, market_stall, cart, campfire,
+tent, fence, lamp_post, hay, woodpile, log_seat, ruin_arch, ruin_wall, ruin_column,
+ruin_column_broken, altar, standing_stone. Many more: action find.
+Moods: winter: snow_above -100, species of tree_pine_snow, weather snow, grass false. Desert: dryness 0.95,
+forest 0, water_cover 0.03, grass false, species of rock_dry and cactus ("where": "anywhere"), palms at the "shore". Autumn: tree_autumn, grass low #6b5a24 top
+#c9a544. Haunted: weather fog, hour 20, day_minutes 0, dead trees (halloween/tree_dead_large)."""
+
+GAME = """\
+game.json, everything that lives in the world.
+{
+ "title", "subtitle", "language": "it" or "en" (menus; "texts": {"play": "..."} replaces any label),
+ "look": {"accent": "#e0b354", "paper": "#12161d", "ink": "#f4ecdb"},
+ "player": {"model": "adventurers/Knight", "hold": ["1H_Sword", "Round_Shield"], "health": 100,
+   "speed": 4.2, "jump": 8.4, "camera": "third" or "first", "weapon": "sword", "items": {"sword": 1}},
+ "items": {"sword": {"name", "model", "text", "kind": "weapon", "damage": 16, "reach": 2.5,
+     "speed": 1.35, "hold": [...], "attacks": ["1H_Melee_Attack_Chop"]},
+   "bow": {..., "kind": "weapon", "damage": 14, "hold": ["2H_Crossbow"], "attacks": ["2H_Ranged_Shoot"],
+     "shot": {"model": "adventurers/arrow", "speed": 30, "heavy": 0.3}},
+   "wand": {..., "attacks": ["Spellcast_Shoot"], "shot": {"colour": "#ff7a2a", "speed": 18, "blast": 2.5}},
+   "bread": {"name", "model", "kind": "food", "heal": 25},  "key": {"name", "model"}},
+ "characters": {"ada": {"name", "model", "hold": [], "place": "Borgo", "offset": [4, 9], "roam": 5
+     (0: stands still), "tint": "#ffd0d0", "lines": ["one of these at a time", "..."],
+     "shop": {"bread": 5}}},     sells for "money" (an item's id, "coin" when left out)
+ "creatures": {"wolf": {"name", "model": "wolf", "behaviour": "hostile" (hunts), "neutral" (fights
+     back), "shy" (runs away) or "calm", "health": 28, "damage": 8, "speed": 5.2, "sight": 18,
+     "reach": 1.7, "scale": 1, "drops": {"coin": 0.6 (chance)}, "shot": {...} (it shoots, as above)}},
+ "spawns": [{"creature": "wolf", "place": "Colle", "count": 4, "radius": 16, "respawn": seconds (0:
+     never again), "when": "night"}],   without a place they appear in the wild around the player
+ "pickups": [{"item": "coin", "place": "Rovine", "count": 8, "radius": 14}],
+ "chests": [{"place": "Rovine", "offset": [0, -6], "items": {"coin": 12}, "needs": "key"}],
+ "quests": {"id": {"name", "giver": "ada", "intro": ["lines", "..."], "waiting": ["..."],
+     "after": "another quest", "auto": true (starts by itself, instead of a giver),
+     "steps": [{"kind": "reach", "target": "Colle"}, {"kind": "kill", "target": "wolf", "count": 3},
+       {"kind": "collect", "target": "coin", "count": 5, "give": true (hands them over)},
+       {"kind": "talk", "target": "ada", "lines": ["..."]}, {"kind": "custom"} (ends when
+       game/game.gd calls Game.finish_step("id"))], "reward": {"coin": 30}, "text": "in the journal"}},
+ "ending": {"after": "last quest", "title", "text"}
+}
+In a dungeon, "place" means its rooms: "room": 0 is the first, -1 the last (for a boss or a treasure),
+nothing means any. Give each dungeon creatures, a chest in the last room and a reason to go in.
+Every step has "text" (what the player must do) and may have "place", which the compass then shows.
+People: adventurers/Knight, Barbarian, Mage, Rogue, Rogue_Hooded; skeletons/Skeleton_Warrior, _Mage,
+_Rogue, _Minion. Hands: Knight 1H_Sword 2H_Sword Badge_Shield Rectangle_Shield Round_Shield
+Spike_Shield; Barbarian 1H_Axe 2H_Axe Barbarian_Round_Shield Mug; Mage 1H_Wand 2H_Staff Spellbook
+Spellbook_open; Rogue Knife 1H_Crossbow 2H_Crossbow Throwable. "tint" makes the same model someone else.
+Animals: deer, wolf, sheep, horse, bear, fox. Damage and health: a hit of 16 fells a creature of 45 in
+three; the player has 100. A boss: scale 1.8, health 300, damage 22, one spawn with count 1.
+Sounds are made by the kit; assets/sounds/<name>.ogg replaces one, assets/music/*.ogg is played."""
+
+RULES = """\
+game/game.gd, the rules data cannot say. The engine calls these when they exist: ready(), started(),
+entered(place_name), died(actor), talk(id) (return true to handle the talk yourself), quest_started(id),
+quest_finished(id), used_item(id), player_died(), loaded(), tick(delta).
+Calls you have:
+ Game.give("coin", 5)  Game.take("key") -> bool  Game.count("coin")  Game.flag("open", true)
+ Game.flag("open")  Game.start_quest(id)  Game.finish_step(id)  Game.quest_active(id)  Game.quest_done(id)
+ Game.spawn("wolf", position) -> Actor  Game.put_item("coin", position)  Game.when(2.0, func(): ...)
+ Game.say("text")  Game.hud.banner("Large", "small")
+ Game.hud.talk("Name", ["line", "line"], ["choice", "choice"], func(i: int) -> void: ...)
+ Game.player: health, heal(20), damage(10), wield("sword"), locked, global_position, set_model(name, hold)
+ Game.people["ada"] -> Actor.  Actor: id, health, alive, damage(n, from), behaviour, home
+ Shot.fire(from, way, {"colour": "#66ccff", "speed": 20, "blast": 3}, damage, true)
+ Game.world: hour, weather ("clear" "cloudy" "fog" "rain" "storm" "snow"), is_night(), day_minutes,
+   ground(x, z), on_ground(x, z), place("Borgo") -> {name, x, y, z, radius}, free_spot(position, radius),
+   put("tent", x, z, turn, size) -> Node3D, room("Cripta", -1) -> position, props["gate"] -> Node3D
+ Sfx.play("quest")  or hit, chest, done, discover, deny, pickup, growl, clang, whoosh
+Something usable of your own: a script on a Node3D with prompt() -> String and use(), added to the
+group "usable". Example, a gate that opens for a key:
+  func ready() -> void:
+      var gate := Lever.new()
+      Game.world.props["gate"].add_child(gate)
+  class Lever extends Node3D:
+      func _ready() -> void: add_to_group("usable")
+      func prompt() -> String: return "Apri il cancello"
+      func use() -> void:
+          if Game.take("key"): create_tween().tween_property(get_parent(), "position:y", -6.0, 2.0).as_relative()
+          else: Game.say("Serve una chiave")
+Indent GDScript with tabs, give variables types. More scripts go in game/. For a whole new system
+(ships, magic, building, driving) write it there too, on the same calls."""
+
+MODELS = """\
+Models. First look in the library: action find. When nothing fits, action model runs a Blender script
+(bpy 5.3) and puts the result in assets/models/<name>.glb, with a picture from three sides. Metres, Z
+is up, the front faces -Y, the feet are at z = 0. `kit` is ready, and so is all of bpy:
+  kit.box((w, d, h), (x, y, z of the base centre), "#colour", bevel=0.04, turn=0)
+  kit.cylinder(radius, height, (x, y, z of the base), "#c", top=None (0: a cone), sides=10)
+  kit.ball(size or (w, d, h), (x, y, z of the centre), "#c", detail=2, rough=0, smooth=True)
+  kit.beam(from, to, width, "#c", sides=4, taper=1)      posts, branches, handles
+  kit.solid(points, faces, "#c")   kit.gable(width, depth, height, at, "#c")   a tiled roof
+  kit.material("name", rough=0.85, metal=0, glow="#ffb347", glow_strength=3)   pass it as mat=
+  kit.window(at, w, h, turn=0, lit=True)   kit.door(at, w, h, turn=0)
+  kit.house(width, depth, floors, seed=1, walls="#", timber="#", roof="#", stone="#")
+  kit.tower(radius, height, stone="#", roof="#" or None)   kit.wall(length, height, thick)
+  kit.tree(seed, height, kind="oak", "birch", "pine" or "bush", leaves="#", shade="#", bark="#")
+  kit.palm(seed, height)   kit.cactus(seed, height)   kit.rock(seed, (w, d, h), "#c", moss="#" or None)   kit.fern(seed, size)   kit.flowers(seed, "#c")
+  kit.quadruped(length=1.5, height=1.1, bulk=0.5, neck=0.55, head=0.38, tail=0.3, colour="#", belly="#",
+     legs="#", horns=None, "antlers" or "curved", ears=0.16, snout=0.6, woolly=0)   with a skeleton and
+     Idle, Walk, Run, Attack, Death: any four-legged creature, use it as a creature's model
+  kit.mix("#a", "#b", 0.5)   kit.move(thing, (x, y, z), turn, scale)   kit.join([parts], "name")
+  kit.skeleton({bone: (head, tail, parent)}, body) and kit.animate(rig, "Open", [(frame, {bone:
+     {"turn": (x, y, z), "up": m, "back": m}})]) for a creature or a machine of your own
+A script: build parts, end with  model = [kit.join(parts, "name")]  (a list; leave it out to take
+everything). A windmill:
+  parts = [kit.cylinder(2.6, 8, (0, 0, 0), "#e4d9c0", top=1.9, sides=10), kit.cylinder(2.3, 2, (0, 0, 8), "#8a4a35", top=0.2, sides=10)]
+  for k in range(4):
+      import math; a = k * math.pi / 2 + 0.4
+      parts.append(kit.beam((0, -2.4, 8), (math.cos(a) * 5, -2.4, 8 + math.sin(a) * 5), 0.35, "#6a472c"))
+  parts.append(kit.door((0, -2.55, 0)))
+  model = [kit.join(parts, "windmill")]
+Chunky shapes, bevels and few clear colours match the library. Under 10,000 triangles for a building,
+1,500 for a thing. People: use the library's, with tint, scale and other things in their hands; do
+not try to sculpt faces. Use the model by its path: "assets/models/windmill.glb".
+Photographed materials, CC0, from Poly Haven: find with source "polyhaven", then add. With "ground":
+"grass", "forest", "dirt", "rock", "sand" or "snow" a texture becomes the world's ground: choose it to
+make a realistic land. Its models are realistic too: do not mix them with the library's toy style."""
+
+TEST = """\
+check runs the game without pictures: fast. look takes pictures: slower, so ask for the 2 to 6 that
+matter. Both take steps, done in order, in the open world:
+ {"do": "shot", "name": "a", "at": "Borgo" or [x, z] or a character's id, "from": 40 metres away,
+  "up": 14 metres high, "turn": 0-360 where from (0: south), "hour": 18, "weather": "fog"}
+ {"do": "shot", "name": "b", "view": "player"}        what the player sees, with the interface
+ {"do": "goto", "at": "Borgo"}   {"do": "look", "turn": 90, "pitch": -10}
+ {"do": "hold", "keys": ["forward", "run"], "seconds": 3}
+ {"do": "press", "key": "attack"}   also jump, dodge, use, block, save
+ {"do": "screen", "what": "bag"}   or journal, map, pause
+ {"do": "wait", "seconds": 2}
+ {"do": "call", "code": "Game.start_quest(\\"vento\\")"}   any expression; its value is reported
+ {"do": "model", "name": "m", "asset": "house_a", "animation": "Run"}
+A quest can be tried from start to end: call Game.start_quest, goto, press attack, call Game.quests.
+In a blank project the steps are shot (what the player sees), hold, press, click {"at": [x, y]}, wait,
+call (with `scene`, the main scene) and model.
+Without steps, look photographs the first places and what the player sees at the start.
+Errors come with file and line. Frames per second cannot be measured here (no graphics card is used);
+draw_calls under 3000 and triangles under 4 million run well on a common card."""
+
+TOPICS = {
+    "start": START,
+    "world": WORLD,
+    "game": GAME,
+    "rules": RULES,
+    "models": MODELS,
+    "test": TEST,
+}

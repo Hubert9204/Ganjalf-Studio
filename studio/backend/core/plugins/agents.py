@@ -91,10 +91,18 @@ _TOOL_MAP = {
     "creativegenerate": ("creative_generate",),
     "creativecheck": ("creative_check",),
     "creativescene": ("creative_scene",),
+    "gamestudio": ("game_studio",),
 }
 # Tools that change a creative project, for is_read_only.
 CREATIVE_WRITING_TOOLS = frozenset(
-    {"creative_app", "creative_suite", "creative_cad", "creative_generate", "creative_scene"}
+    {
+        "creative_app",
+        "creative_suite",
+        "creative_cad",
+        "creative_generate",
+        "creative_scene",
+        "game_studio",
+    }
 )
 _WORK_TOOLS = frozenset({"terminal", "python", "edit_file"})
 _DEFAULT_TOOLS = ("terminal", "python", "edit_file", "read_file", "grep", "glob", "web_search")

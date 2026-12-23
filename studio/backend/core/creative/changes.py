@@ -44,6 +44,7 @@ WRITING_TOOLS = frozenset(
         "creative_check",
         "creative_scene",
         "creative_pipeline",
+        "game_studio",
     }
 )
 

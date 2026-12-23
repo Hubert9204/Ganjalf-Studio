@@ -5080,6 +5080,27 @@ def _media_tools(payload) -> list[dict]:
         return []
 
 
+def _game_tools(payload) -> list[dict]:
+    """game_studio, where the chat is about a game or its folder holds one (core/games/)."""
+    try:
+        from core.games import service as games
+        from core.inference.skill_mentions import _request_text
+        from core.inference.tools import _get_workdir
+
+        asked = _request_text(
+            [
+                m.model_dump(include = {"role", "content"})
+                for m in payload.messages
+                if m.role == "user"
+            ]
+        )
+        workdir = _get_workdir(getattr(payload, "session_id", None))
+        return [games.TOOL] if games.offered(asked, workdir) else []
+    except Exception as exc:  # noqa: BLE001 -- the chat still has its other tools
+        logger.warning("Game tool unavailable: %s", exc)
+        return []
+
+
 def _creative_tools(payload) -> list[dict]:
     """creative_app and creative_generate, in a Creative Studio project (core/creative/)."""
     try:

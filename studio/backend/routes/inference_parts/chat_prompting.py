@@ -338,6 +338,8 @@ def _tool_action_nudge_text(
             tool_tip_parts.append(folder_tip)
     if "creative_suite" in tool_names:
         tool_tip_parts.append(_TOOL_CREATIVE_SUITE_TIP)
+    if "game_studio" in tool_names:
+        tool_tip_parts.append(_TOOL_GAME_TIP)
     if has_artifact:
         tool_tip_parts.append(_TOOL_ARTIFACT_TIP)
     if has_research:
@@ -363,6 +365,14 @@ _TOOL_CREATIVE_SUITE_TIP = (
     "something made earlier, continue its editable project with creative_suite, never edit the "
     "exported file by hand. Name as "
     "made only the files a tool reported."
+)
+
+# Ganjalf: small models otherwise answer "make a game" with one Python script of coloured boxes.
+_TOOL_GAME_TIP = (
+    "A video game is made with game_studio (the Godot engine, real 3D models, animations and "
+    "textures), not with a Python or HTML script, unless the user asks for a script or a web page. "
+    "Begin with its action guide. A game is finished when check reports no errors, you have looked "
+    "at its pictures, and export has made the program."
 )
 
 # Ground answers in attached documents, not model memory; used when the RAG tool is active.
@@ -755,7 +765,7 @@ async def _select_request_tools(
             _plan_tool = _supervisor_tool()
             if _plan_tool is not None:
                 tools = tools + [_plan_tool]
-        tools = tools + _media_tools(payload) + _creative_tools(payload)
+        tools = tools + _media_tools(payload) + _creative_tools(payload) + _game_tools(payload)
         # Ganjalf: Claude Code-style task list, file reading/search and background job tools.
         from core.inference.agent_tools import code_agent_tools
 

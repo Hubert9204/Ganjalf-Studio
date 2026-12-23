@@ -1218,6 +1218,7 @@ _WORKSPACE_TOOLS = _SANDBOX_TOOLS | {
     "creative_scene",
     "creative_pipeline",
     "creative_check",
+    "game_studio",
 }
 
 # Ganjalf: in a creative project, many steps long, an app's step called as a tool is answered with the

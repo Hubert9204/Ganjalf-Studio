@@ -378,6 +378,15 @@ def install_app(
             raise HTTPException(status_code = 502, detail = f"the install failed: {exc}") from None
         registry.forget()
         return {"installed": manifest}
+    if app == "gamekit":
+        from core.games import install as game_install
+
+        # Hundreds of megabytes: it goes on after this answer, and the list shows how far it is.
+        problem = game_install.start()
+        registry.forget()
+        if problem:
+            raise HTTPException(status_code = 422, detail = problem)
+        return {"installed": None, "started": True}
     if app not in (*_APPS, *_SPECIALTY_APPS):
         raise HTTPException(status_code = 404, detail = f"No creative app {app!r}")
     if app not in install.PINNED:

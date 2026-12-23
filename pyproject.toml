@@ -86,6 +86,8 @@ studio = [
     "backend/integrations/unreal/*.py",
     "backend/plugins/**/*",
     "backend/core/creative/cad/requirements.lock.txt",
+    "backend/core/games/template/**/*",
+    "backend/core/games/toolkit/*",
     "backend/assets/**/*.jinja",
     "backend/assets/**/*.html",
     # Served locally instead of from a CDN; without them /docs and /redoc render blank.

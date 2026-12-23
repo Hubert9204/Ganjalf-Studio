@@ -123,6 +123,7 @@ export function GenerationPanel({ path, confirmations, refresh, tr }: {
 interface AppInfo {
   app: string; available: boolean; installed?: boolean; installable?: boolean; restricted?: boolean; path?: string; version?: string; source?: string;
   grants?: { gpu: boolean; outsideProject: string[] }; problems: string[];
+  installing?: { stage: string; step: number; steps: number };
   capabilities: Record<string, { ok: boolean; reason?: string }>;
 }
 interface Desktop {
@@ -131,11 +132,12 @@ interface Desktop {
 function AppCard({ app, update, busy, tr }: { app: AppInfo; update: (path: string, method: string, data?: unknown) => void; busy: boolean; tr: Translate }) {
   const [folders, setFolders] = useState((app.grants?.outsideProject ?? []).join("\n"));
   const [gpu, setGpu] = useState(app.grants?.gpu ?? false);
-  const names: Record<string, string> = { filmcraft: "FilmCraft", ffmpeg: "FFmpeg", soundcraft: "SoundCraft", photocraft: "PhotoCraft", effectcraft: "EffectCraft", vectorcraft: "VectorCraft", designcraft: "DesignCraft", lightcraft: "LightCraft", build123d: "build123d (3D / CAD)" };
+  const names: Record<string, string> = { filmcraft: "FilmCraft", ffmpeg: "FFmpeg", soundcraft: "SoundCraft", photocraft: "PhotoCraft", effectcraft: "EffectCraft", vectorcraft: "VectorCraft", designcraft: "DesignCraft", lightcraft: "LightCraft", build123d: "build123d (3D / CAD)", gamekit: tr("Games (Godot + Blender)", "Giochi (Godot + Blender)") };
   const canInstall = app.app === "filmcraft" ? !app.available : app.installable && !app.installed;
   return <Panel title={names[app.app] ?? app.app} action={canInstall ? <Action disabled={busy} onClick={() => update("/apps/" + app.app + "/install", "POST")}>{tr("Install pinned version", "Installa versione verificata")}</Action> : undefined}>
     <p className="text-sm">{app.available ? tr("Available", "Disponibile") : tr("Unavailable", "Non disponibile")} {app.version}</p>
     {app.path && <p className="text-xs text-muted-foreground break-all">{app.path}</p>}
+    {app.installing && <Notice>{tr("Installing", "Installazione in corso")}: {app.installing.stage} ({app.installing.step}/{app.installing.steps})</Notice>}
     {app.problems?.map((p, i) => <Notice key={i}>{p}</Notice>)}
     <div className="space-y-1 text-sm">{Object.entries(app.capabilities ?? {}).map(([cap, c]) => <div key={cap} className="flex flex-wrap gap-2 justify-between"><code className="break-all">{cap}</code><span className="text-muted-foreground">{c.ok ? tr("Ready", "Pronto") : c.reason ?? tr("Unavailable", "Non disponibile")}</span></div>)}</div>
     {app.restricted ? <p className="text-xs text-muted-foreground">{tr("Headless CPU operation, project media only; no external folders or GPU.", "Operazioni headless su CPU, solo risorse del progetto; niente cartelle esterne o GPU.")}</p> : app.grants ? <>
@@ -180,6 +182,15 @@ export function ApplicationsPanel({ path, tr, engine = "auto", onEngineChange, p
     // The parent keys this panel by project.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path]);
+  // An install goes on in the server: ask how far it is until it ends.
+  const installing = apps.some(app => app.installing);
+  useEffect(() => {
+    if (!installing) return;
+    const timer = window.setInterval(() => {
+      creative<{ apps: Record<string, AppInfo> }>("/apps", "GET").then(r => setApps(Object.values(r.apps)), () => undefined);
+    }, 3000);
+    return () => window.clearInterval(timer);
+  }, [installing]);
   async function update(url: string, method: string, data?: unknown) {
     if (busy) return;
     setBusy(true); setError(""); setMessage("");

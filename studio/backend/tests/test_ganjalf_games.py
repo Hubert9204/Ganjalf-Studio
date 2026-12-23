@@ -1,0 +1,581 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Ganjalf games (core/games/): the tool, its pinned install, the project checks and the sample game.
+
+Tests that start Godot and Blender run only where the kit is installed: GANJALF_TEST_GAMEKIT names the
+folder given as GANJALF_APPS_HOME at install.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import io
+import json
+import os
+import re
+import struct
+import sys
+import zipfile
+from pathlib import Path
+
+import pytest
+
+from core.creative.apps.contract import CapabilityError
+from core.games import guide, install, polyhaven, service
+
+TEMPLATE = Path(install.__file__).parent / "template"
+OPEN_WORLD = TEMPLATE / "open_world"
+KIT = os.environ.get("GANJALF_TEST_GAMEKIT")
+needs_kit = pytest.mark.skipif(not KIT, reason = "the game kit is not installed here")
+
+
+def toolkit(name: str):
+    """A toolkit script as a module: they are run by path, not imported by the backend."""
+    spec = importlib.util.spec_from_file_location(f"games_{name}", install.TOOLKIT / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def sample_library() -> dict:
+    """Every model name the sample game, the layouts and the plants use."""
+    words = (OPEN_WORLD / "game.json").read_text(encoding = "utf-8")
+    words += (install.TOOLKIT / "worldgen.py").read_text(encoding = "utf-8")
+    names = set(re.findall(r'"([A-Za-z_]+/[A-Za-z0-9_]+|[a-z][A-Za-z_]+)"', words))
+    names |= {"dungeon/chest"} | {
+        f"halloween/{n}" for n in ("grave_A", "grave_B", "gravestone", "gravemarker_A")
+    }
+    # The dungeon's pieces are named without their pack there.
+    names |= {f"dungeon/{n}" for n in names if "/" not in n}
+    return {"packs": {}, "models": {n: {"scale": 1, "size": [1, 1, 1]} for n in names}}
+
+
+# ---------------------------------------------------------------- when it is offered
+
+
+@pytest.mark.parametrize(
+    "asked",
+    [
+        "crea un gioco open world",
+        "vorrei dei giochi 3D",
+        "fammi un videogioco di pirati",
+        "Make a 3D game with dragons",
+        "un gdr fantasy",
+        "progetto Godot",
+    ],
+)
+def test_a_chat_about_a_game_gets_the_tool(asked, tmp_path):
+    assert service.pertinent(asked, str(tmp_path))
+
+
+def test_other_chats_do_not_get_it_but_a_folder_with_a_game_does(tmp_path):
+    assert not service.pertinent("scrivi una funzione che ordina una lista", str(tmp_path))
+    (tmp_path / "isola").mkdir()
+    (tmp_path / "isola" / "project.godot").write_text("", encoding = "utf-8")
+    assert service.pertinent("sistema il bug", str(tmp_path))
+
+
+def test_the_prompt_says_games_are_not_python_scripts():
+    backend = Path(install.__file__).parents[2]
+    source = (backend / "routes/inference_parts/chat_prompting.py").read_text(encoding = "utf-8")
+    assert '"game_studio" in tool_names' in source and "not with a Python or HTML script" in source
+
+
+def test_without_the_kit_the_answer_says_where_to_install_it(tmp_path, monkeypatch):
+    monkeypatch.setenv("GANJALF_APPS_HOME", str(tmp_path / "apps"))
+    monkeypatch.setattr(install, "supported", lambda: None)
+    said = service.tool({"action": "new", "title": "Isola"}, str(tmp_path))
+    assert said.startswith("Error") and "Creative Studio, Applications" in said
+    # The guides are readable before that, so the agent can plan.
+    assert "world.json" in service.tool({"action": "guide", "topic": "world"}, str(tmp_path))
+
+
+def test_every_guide_topic_exists_and_names_only_real_actions():
+    actions = service.TOOL["function"]["parameters"]["properties"]["action"]["enum"]
+    for topic, text in guide.TOPICS.items():
+        assert len(text) > 500, topic
+        for named in re.findall(r"\baction (\w+)", text):
+            assert named in actions, (topic, named)
+
+
+# ---------------------------------------------------------------- arguments
+
+
+def test_steps_are_checked_before_the_engine_starts():
+    steps = service._steps(
+        [{"at": "Borgo"}, {"do": "hold", "keys": "forward", "seconds": 900}], pictures = True
+    )
+    assert steps[0]["do"] == "shot" and steps[0]["name"]
+    assert steps[1]["keys"] == ["forward"] and steps[1]["seconds"] == 60
+    with pytest.raises(CapabilityError, match = "no pictures"):
+        service._steps([{"do": "shot"}], pictures = False)
+    with pytest.raises(CapabilityError, match = "needs key"):
+        service._steps([{"do": "press"}], pictures = True)
+    with pytest.raises(CapabilityError, match = "at most 8 pictures"):
+        service._steps([{"do": "shot"}] * 9, pictures = True)
+
+
+def test_a_picture_name_cannot_leave_its_folder():
+    step = service._steps([{"do": "shot", "name": "../../etc/passwd"}], pictures = True)[0]
+    assert "/" not in step["name"] and ".." not in step["name"]
+
+
+def test_a_game_folder_that_is_a_link_is_refused(tmp_path):
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "project.godot").write_text("", encoding = "utf-8")
+    work = tmp_path / "work"
+    work.mkdir()
+    try:
+        (work / "isola").symlink_to(outside, target_is_directory = True)
+    except OSError:
+        pytest.skip("no links here")
+    with pytest.raises(CapabilityError):
+        service._game({"game": "isola"}, str(work))
+
+
+# ---------------------------------------------------------------- the install
+
+
+def test_every_piece_is_pinned():
+    lengths = {"sha256": 64, "sha512": 128}
+    for url, algorithm, digest in install.FILES.values():
+        assert url.startswith("https://") and re.fullmatch(
+            rf"[0-9a-f]{{{lengths[algorithm]}}}", digest
+        )
+    for _repo, commit, digest in install.PACKS.values():
+        assert re.fullmatch(r"[0-9a-f]{40}", commit) and re.fullmatch(r"[0-9a-f]{64}", digest)
+    lock = (install.TOOLKIT / "env-linux-64.lock").read_text(encoding = "utf-8").split("@EXPLICIT")[1]
+    lines = lock.split()
+    assert len(lines) > 50
+    for line in lines:
+        assert re.fullmatch(
+            r"https://conda\.anaconda\.org/conda-forge/(linux-64|noarch)/\S+#sha256:[0-9a-f]{64}",
+            line,
+        ), line
+
+
+def test_a_wrong_file_is_not_installed(tmp_path, monkeypatch):
+    class Answer(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return False
+
+    monkeypatch.setattr(
+        install.urllib.request, "urlopen", lambda *_a, **_k: Answer(b"something else")
+    )
+    with pytest.raises(install.InstallError, match = "not the pinned file"):
+        install._fetch("https://example.org/x.zip", tmp_path / "x.zip", "sha256", "0" * 64)
+    assert not (tmp_path / "x.zip").exists()
+
+
+def test_an_install_that_stops_leaves_nothing_behind(tmp_path, monkeypatch):
+    monkeypatch.setenv("GANJALF_APPS_HOME", str(tmp_path))
+    monkeypatch.setattr(install, "supported", lambda: None)
+    monkeypatch.setattr(install.shutil, "disk_usage", lambda _p: type("D", (), {"free": 1 << 40})())
+
+    def first(top, _work):
+        (top / "a").write_text("x", encoding = "utf-8")
+
+    def second(_top, _work):
+        raise install.InstallError("the download stopped")
+
+    monkeypatch.setattr(install, "_STEPS", (first, second))
+    with pytest.raises(install.InstallError, match = "the download stopped"):
+        install.install()
+    assert install.installed() is None and not Path(install.folder()).exists()
+    assert install.progress() == {}
+    monkeypatch.setattr(install, "_STEPS", (first,))
+    assert install.install()["version"] == install.VERSION
+    assert install.installed() is not None
+
+
+def test_new_models_of_ours_do_not_ask_for_the_downloads_again(tmp_path, monkeypatch):
+    monkeypatch.setenv("GANJALF_APPS_HOME", str(tmp_path))
+    monkeypatch.setattr(install, "supported", lambda: None)
+    monkeypatch.setattr(install.shutil, "disk_usage", lambda _p: type("D", (), {"free": 1 << 40})())
+    ran: list[str] = []
+    monkeypatch.setattr(install, "_make", lambda _top, _work: ran.append("make"))
+    monkeypatch.setattr(install, "_STEPS", (lambda _t, _w: ran.append("download"),))
+    install.install()
+    before = install._identity()
+    monkeypatch.setattr(install, "_identity", lambda: {**before, "made": "new"})
+    assert install.installed() is None and install.refreshable()
+    install.install()
+    assert ran == ["download", "make"] and install.installed()["made"] == "new"
+    monkeypatch.setattr(install, "_identity", lambda: {**before, "pins": "new"})
+    assert not install.refreshable()
+    install.install()
+    assert ran[-1] == "download"
+
+
+def test_only_the_needed_templates_are_taken_from_the_remote_zip(tmp_path, monkeypatch):
+    import hashlib
+
+    made = io.BytesIO()
+    wanted = {
+        "linux_release.x86_64": b"linux" * 500,
+        "windows_release_x86_64.exe": b"windows" * 500,
+    }
+    with zipfile.ZipFile(made, "w", zipfile.ZIP_DEFLATED) as packed:
+        packed.writestr("templates/other", os.urandom(90_000))
+        for name, data in wanted.items():
+            packed.writestr(f"templates/{name}", data)
+    remote, read = made.getvalue(), []
+
+    def part(_url, start, end):
+        read.append(end - start + 1)
+        return remote[max(start, 0) : end + 1], len(remote)
+
+    monkeypatch.setattr(install, "_range", part)
+    monkeypatch.setattr(
+        install, "TEMPLATES", {n: hashlib.sha256(d).hexdigest() for n, d in wanted.items()}
+    )
+    install._templates(tmp_path / "templates")
+    assert {p.name: p.read_bytes() for p in (tmp_path / "templates").iterdir()} == wanted
+    assert sum(read) < len(remote)
+    monkeypatch.setattr(install, "TEMPLATES", {"linux_release.x86_64": "0" * 64})
+    with pytest.raises(install.InstallError, match = "not the pinned one"):
+        install._templates(tmp_path / "again")
+
+
+def test_the_install_route_starts_it_and_the_list_shows_how_far_it_is(monkeypatch):
+    from core.creative.apps import registry
+
+    monkeypatch.setattr(install, "supported", lambda: None)
+    monkeypatch.setattr(install, "progress", lambda: {"stage": "Blender", "step": 4, "steps": 7})
+    entry = registry.game_kit()
+    assert entry["installing"] == {"stage": "Blender", "step": 4, "steps": 7}
+    assert entry["installable"] is False and entry["installed"] is False
+
+
+# ---------------------------------------------------------------- Poly Haven
+
+
+def fake_haven(
+    monkeypatch,
+    tmp_path,
+    listed: dict,
+    data: bytes = b"picture",
+) -> list[str]:
+    monkeypatch.setenv("GANJALF_APPS_HOME", str(tmp_path / "apps"))
+    catalogue = {
+        "forest_floor": {
+            "name": "Forest Floor",
+            "type": 1,
+            "tags": ["moss"],
+            "categories": [],
+            "authors": {"Rob": "All"},
+            "download_count": 9,
+        },
+        "old_barrel": {
+            "name": "Old Barrel",
+            "type": 2,
+            "tags": ["wood"],
+            "categories": [],
+            "authors": {},
+            "download_count": 5,
+        },
+    }
+    asked: list[str] = []
+
+    class Answer(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return False
+
+    def urlopen(request, timeout = None):
+        asked.append(request.full_url)
+        assert "Ganjalf" in request.get_header("User-agent")
+        if request.full_url.endswith("/assets"):
+            return Answer(json.dumps(catalogue).encode())
+        if "/files/" in request.full_url:
+            return Answer(json.dumps(listed).encode())
+        return Answer(data)
+
+    monkeypatch.setattr(polyhaven.urllib.request, "urlopen", urlopen)
+    return asked
+
+
+def test_a_texture_is_checked_and_becomes_the_ground(tmp_path, monkeypatch):
+    import hashlib
+
+    md5 = hashlib.md5(b"picture").hexdigest()
+    entry = lambda n: {
+        "1k": {"jpg": {"url": f"https://dl.polyhaven.org/{n}.jpg", "md5": md5, "size": 7}}
+    }
+    fake_haven(
+        monkeypatch, tmp_path, {"Diffuse": entry("d"), "nor_gl": entry("n"), "Rough": entry("r")}
+    )
+    assert polyhaven.find("moss forest")[0]["id"] == "forest_floor"
+    got = polyhaven.bring("forest_floor", "grass")
+    assert [t for _, t in got["files"]] == [
+        ".ganjalf/photos/grass_diff.jpg",
+        ".ganjalf/photos/grass_nor_gl.jpg",
+        ".ganjalf/photos/grass_rough.jpg",
+    ]
+    assert "Powered by Poly Haven" in got["credit"] and "Rob" in got["credit"]
+
+
+def test_poly_haven_cannot_point_elsewhere_or_out_of_the_folder(tmp_path, monkeypatch):
+    import hashlib
+
+    md5 = hashlib.md5(b"picture").hexdigest()
+    bad = {"Diffuse": {"1k": {"jpg": {"url": "https://evil.example/d.jpg", "md5": md5, "size": 7}}}}
+    fake_haven(monkeypatch, tmp_path, bad)
+    with pytest.raises(CapabilityError, match = "not its own server"):
+        polyhaven.bring("forest_floor")
+    ok = {"url": "https://dl.polyhaven.org/x.gltf", "md5": md5, "size": 7}
+    fake_haven(
+        monkeypatch, tmp_path, {"gltf": {"1k": {"gltf": {**ok, "include": {"../../x": ok}}}}}
+    )
+    with pytest.raises(CapabilityError, match = "outside its folder"):
+        polyhaven.bring("old_barrel")
+    damaged = {"Diffuse": {"1k": {"jpg": {**ok, "md5": "0" * 32}}}}
+    fake_haven(monkeypatch, tmp_path, damaged)
+    with pytest.raises(CapabilityError, match = "did not arrive whole"):
+        polyhaven.bring("forest_floor")
+
+
+# ---------------------------------------------------------------- the project's files
+
+
+def make_game(tmp_path: Path, **changes) -> Path:
+    game = tmp_path / "isola"
+    game.mkdir()
+    for name in ("game.json", "world.json"):
+        data = json.loads((OPEN_WORLD / name).read_text(encoding = "utf-8"))
+        for path, value in changes.get(name.split(".")[0], {}).items():
+            spot = data
+            *way, last = path.split("/")
+            for key in way:
+                spot = spot[int(key)] if isinstance(spot, list) else spot[key]
+            spot[int(last) if isinstance(spot, list) else last] = value
+        (game / name).write_text(json.dumps(data, ensure_ascii = False), encoding = "utf-8")
+    return game
+
+
+def test_the_sample_game_is_right(tmp_path):
+    check = toolkit("validate").Check(make_game(tmp_path), sample_library())
+    assert check.run() == []
+    assert "adventurers/Knight" in check.used
+
+
+@pytest.mark.parametrize(
+    "path, value, expected",
+    [
+        ("creatures/wolf/model", "wulf", "did you mean wolf"),
+        ("spawns/0/place", "Colle", 'no place in world.json called "Colle"'),
+        ("spawns/0/creature", "skeletron", "did you mean skeleton"),
+        ("quests/vento/steps/1/target", "drago", 'no creature "drago"'),
+        ("quests/vento/giver", "aida", "did you mean ada"),
+        ("ending/after", "fine", 'no quest "fine"'),
+        ("characters/ada/offset", [1], "offset is [x, z]"),
+        ("items", ["spada"], "items must be an object of objects"),
+    ],
+)
+def test_a_mistake_is_named_with_what_was_probably_meant(tmp_path, path, value, expected):
+    problems = (
+        toolkit("validate").Check(make_game(tmp_path, game = {path: value}), sample_library()).run()
+    )
+    assert any(expected in p for p in problems), problems
+
+
+def test_the_engines_complaints_become_one_line_each_with_the_place():
+    runner = toolkit("runner")
+    out = (
+        "ERROR: 4 RID allocations of type 'X' were leaked at exit.\n"
+        "SCRIPT ERROR: Invalid call. Nonexistent function 'x'.\n"
+        "          at: ready (res://game/game.gd:4)\n" * 2 + "WARNING: something mild\n"
+    )
+    assert runner.errors(out) == [
+        "Invalid call. Nonexistent function 'x'. (game/game.gd:4) [2 times]"
+    ]
+
+
+def test_a_new_project_never_covers_files_that_are_there(tmp_path):
+    runner = toolkit("runner")
+    made = runner.new({"game": str(tmp_path / "isola"), "kind": "open_world", "title": 'La "Rosa"'})
+    assert {"project.godot", "game.json", "world.json", "game/game.gd"} <= set(made["files"])
+    assert 'config/name="La \\"Rosa\\""' in (tmp_path / "isola" / "project.godot").read_text(
+        encoding = "utf-8"
+    )
+    with pytest.raises(runner.Stop, match = "already has files"):
+        runner.new({"game": str(tmp_path / "isola"), "kind": "blank"})
+
+
+def test_a_downloaded_file_cannot_be_put_outside_the_game(tmp_path):
+    runner = toolkit("runner")
+    game = tmp_path / "isola"
+    runner.new({"game": str(game), "kind": "blank"})
+    (tmp_path / "x.jpg").write_bytes(b"x")
+    with pytest.raises(runner.Stop, match = "outside the game"):
+        runner.bring({"game": str(game), "files": [[str(tmp_path / "x.jpg"), "../x2.jpg"]]})
+    runner.bring(
+        {
+            "game": str(game),
+            "files": [[str(tmp_path / "x.jpg"), "assets/x.jpg"]],
+            "credit": "- X, CC0",
+        }
+    )
+    assert "- X, CC0" in (game / "CREDITS.md").read_text(encoding = "utf-8")
+
+
+# ---------------------------------------------------------------- the land
+
+
+@pytest.fixture(scope = "module")
+def worldgen():
+    pytest.importorskip("numpy")
+    pytest.importorskip("scipy")
+    pytest.importorskip("PIL")
+    return toolkit("worldgen")
+
+
+def test_a_world_is_the_same_every_time_and_its_places_are_dry_and_joined(tmp_path, worldgen):
+    import hashlib
+
+    game = make_game(tmp_path, world = {"size_km": 1, "terrain/mountains": 60})
+    first = worldgen.build(game, sample_library())
+    names = [
+        p["name"] for p in json.loads((game / "world.json").read_text(encoding = "utf-8"))["places"]
+    ]
+    assert [p["name"] for p in first["places"]] == names
+    assert all(p["height"] >= 2 for p in first["places"])
+    assert first["plants"] > 500 and first["props"] > 80 and first["roads_m"] > 200
+    size = (game / "world" / "height.bin").stat().st_size
+    assert size == 1024 * 1024 * 4 == (game / "world" / "control.bin").stat().st_size
+    plants = (game / "world" / "plants.bin").read_bytes()
+    assert len(plants) == first["plants"] * struct.calcsize("<5f")
+    before = hashlib.sha256(plants).hexdigest()
+    assert worldgen.build(game, sample_library()) == first
+    assert hashlib.sha256((game / "world" / "plants.bin").read_bytes()).hexdigest() == before
+
+
+@pytest.mark.parametrize(
+    "path, value, expected",
+    [
+        ("size_km", 50, "size_km must be a number from 0.5 to 8"),
+        ("places/0/kind", "city", "kind must be one of"),
+        ("places/1/near", "Atlantide", "near is"),
+        ("places/0/props", [{"asset": "nave", "at": [0, 0]}], 'no model "nave"'),
+        ("start", "Atlantide", 'no place called "Atlantide"'),
+        ("roads", [["Borgo Vento", "Nulla"]], "not a pair of place names"),
+    ],
+)
+def test_an_impossible_world_says_why(tmp_path, worldgen, path, value, expected):
+    game = make_game(
+        tmp_path, world = {"size_km": 1, path: value} if path != "size_km" else {path: value}
+    )
+    with pytest.raises(worldgen.WorldError, match = re.escape(expected)):
+        worldgen.build(game, sample_library())
+
+
+# ---------------------------------------------------------------- the real engine
+
+
+@pytest.fixture
+def workdir(tmp_path, monkeypatch):
+    monkeypatch.setenv("GANJALF_APPS_HOME", KIT or "")
+    work = tmp_path / "work"
+    work.mkdir()
+    return str(work)
+
+
+def answer(workdir: str, **arguments) -> dict:
+    said = service.tool(arguments, workdir)
+    return json.loads(said.removeprefix("Error: "))
+
+
+@needs_kit
+def test_the_sample_quest_can_be_played_in_the_sandbox(workdir):
+    assert answer(workdir, action = "new", title = "Isola")["ok"]
+    played = answer(
+        workdir,
+        action = "check",
+        steps = [
+            {"do": "call", "code": 'Game.start_quest("vento")'},
+            {"do": "goto", "at": "Colle dei Morti"},
+            {"do": "wait", "seconds": 1},
+            *[{"do": "call", "code": 'Game._advance("kill", "skeleton", 1)'}] * 3,
+            {"do": "call", "code": 'Game.give("crystal")'},
+            {"do": "call", "code": "Game.quests"},
+        ],
+    )
+    assert played["ok"], played
+    assert played["played"]["quests"]["vento"]["step"] == 3
+    assert played["played"]["player"]["place"] == "Colle dei Morti"
+
+
+@needs_kit
+def test_a_script_mistake_comes_back_with_file_and_line(workdir):
+    answer(workdir, action = "new", title = "Isola")
+    rules = Path(workdir, "Isola", "game", "game.gd")
+    rules.write_text('extends Node\nfunc ready() -> void:\n\tvar x: int = "a"\n', encoding = "utf-8")
+    found = answer(workdir, action = "check")
+    assert found["ok"] is False and any("(game/game.gd:3)" in e for e in found["errors"])
+
+
+@needs_kit
+def test_a_blender_model_is_made_and_photographed(workdir):
+    answer(workdir, action = "new", game = "prova", kind = "blank")
+    made = answer(
+        workdir,
+        action = "model",
+        name = "cassa",
+        code = 'model = [kit.box((1, 1, 1), (0, 0, 0), "#aa7744")]',
+    )
+    assert made["ok"], made
+    assert made["about"]["size_m"] == {"wide": 1.0, "tall": 1.0, "deep": 1.0}
+    assert Path(workdir, made["pictures"][0]).stat().st_size > 5000
+
+
+@needs_kit
+def test_a_dungeon_a_shop_and_a_spell_work(workdir):
+    answer(workdir, action = "new", title = "Isola")
+    played = answer(
+        workdir,
+        action = "check",
+        steps = [
+            {"do": "goto", "at": "Cripta del Vento"},
+            {"do": "wait", "seconds": 1},
+            {"do": "call", "code": 'Game.give("coin", 70)'},
+            {"do": "call", "code": 'Game.open_shop("bruno")'},
+            {"do": "call", "code": "Game.hud._choose(1)"},
+            {"do": "call", "code": "Game.hud._choose(2)"},
+            {"do": "wait", "seconds": 0.3},
+            {"do": "call", "code": 'Game.player.wield("wand")'},
+            {"do": "press", "key": "attack"},
+        ],
+    )
+    assert played["ok"], played
+    assert played["played"]["player"]["place"] == "Cripta del Vento"
+    assert played["played"]["items"]["wand"] == 1 and played["played"]["items"]["coin"] == 10
+
+
+@needs_kit
+def test_a_land_without_grass_starts(workdir):
+    answer(workdir, action = "new", title = "Isola")
+    world = Path(workdir, "Isola", "world.json")
+    data = json.loads(world.read_text(encoding = "utf-8"))
+    data["nature"] = {
+        "forest": 0,
+        "grass": False,
+        "species": [{"assets": ["cactus_a"], "where": "anywhere"}],
+    }
+    world.write_text(json.dumps(data), encoding = "utf-8")
+    played = answer(workdir, action = "check")
+    assert played["ok"], played
+
+
+@needs_kit
+def test_the_exported_program_is_there_for_both_systems(workdir):
+    answer(workdir, action = "new", game = "prova", kind = "blank")
+    made = answer(workdir, action = "export")
+    assert made["ok"], made
+    assert {f["system"] for f in made["files"]} == {"linux", "windows"}
+    assert all(Path(workdir, f["zip"]).is_file() for f in made["files"])

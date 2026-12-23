@@ -1,0 +1,17 @@
+{
+  "seed": 7,
+  "size_km": 2,
+  "terrain": {"coast": "island", "hills": 18, "mountains": 160, "mountain_cover": 0.35, "water_cover": 0.15, "snow_above": 120, "dryness": 0.1},
+  "nature": {"forest": 0.45},
+  "sky": {"hour": 9, "day_minutes": 24, "weather": "clear"},
+  "places": [
+    {"name": "Borgo Vento", "kind": "village", "near": "coast"},
+    {"name": "Rocca Alta", "kind": "castle", "near": "mountains"},
+    {"name": "Campo dei Lupi", "kind": "camp", "near": "forest"},
+    {"name": "Rovine Antiche", "kind": "ruins"},
+    {"name": "Colle dei Morti", "kind": "graveyard"},
+    {"name": "Cripta del Vento", "kind": "dungeon", "near": "Colle dei Morti", "rooms": 7}
+  ],
+  "roads": "auto",
+  "start": "Borgo Vento"
+}

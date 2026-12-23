@@ -1,0 +1,306 @@
+class_name Actor
+extends CharacterBody3D
+## Anyone who is not the player: people who talk, creatures that hunt, animals that run away.
+## Built from an entry of "characters" or "creatures" in game.json.
+
+const NAMES := {
+	"idle": ["Idle", "Unarmed_Idle", "2H_Melee_Idle"],
+	"walk": ["Walking_A", "Walk", "Walking_B"],
+	"run": ["Running_A", "Run", "Running_B", "Walking_A"],
+	"attack": ["1H_Melee_Attack_Slice_Diagonal", "1H_Melee_Attack_Chop", "Attack", "Unarmed_Melee_Attack_Punch_A"],
+	"hit": ["Hit_A", "Hit_B"],
+	"death": ["Death_A", "Death", "Death_B"],
+}
+const LOOPS := ["idle", "walk", "run"]
+
+var id := ""
+var about: Dictionary = {}
+var behaviour := "person"  ## person, hostile, neutral (fights back), shy, calm
+var alive := true
+var health := 40.0
+var most_health := 40.0
+var home := Vector3.ZERO
+
+var _look: Node3D
+var _anim: AnimationPlayer
+var _names: Dictionary = {}
+var _state := "idle"
+var _timer := 0.0
+var _goal := Vector3.ZERO
+var _busy := 0.0
+var _struck := false
+var _angry := false
+var _bar: Node3D
+var _tall := 1.8
+
+
+func setup(new_id: String, entry: Dictionary, how: String) -> void:
+	id = new_id
+	about = entry
+	behaviour = how
+	most_health = float(entry.get("health", 40))
+	health = most_health
+
+
+func _ready() -> void:
+	collision_layer = 4
+	collision_mask = 1 | 2 | 4
+	floor_max_angle = deg_to_rad(52)
+	floor_snap_length = 0.5
+	var size := float(about.get("scale", 1.0))
+	_look = Actor.dress(about.get("model", "adventurers/Rogue"), about.get("hold", []), about.get("tint", ""))
+	if _look:
+		_look.scale = Vector3.ONE * size * Game.model_scale(about.get("model", ""))
+		add_child(_look)
+		_anim = _look.find_child("AnimationPlayer", true, false)
+		_names = Actor.match_names(_anim, about.get("animations", {}))
+		for mesh: MeshInstance3D in _look.find_children("*", "MeshInstance3D", true, false):
+			_tall = maxf(_tall, mesh.get_aabb().end.y * _look.scale.y)
+			mesh.visibility_range_end = 150.0
+	var body := CollisionShape3D.new()
+	var pill := CapsuleShape3D.new()
+	pill.radius = float(about.get("radius", 0.42)) * size
+	pill.height = maxf(minf(_tall, 2.0), pill.radius * 2.0 + 0.05)
+	body.shape = pill
+	body.position.y = pill.height * 0.5
+	add_child(body)
+	if behaviour == "person":
+		add_to_group("usable")
+		_name_tag()
+	else:
+		add_to_group("creatures")
+	_play("idle")
+	_timer = randf_range(1.0, 5.0)
+
+
+## A character model with only the named things in its hands. KayKit characters carry every weapon
+## they own as separate meshes ("1H_Sword", "Badge_Shield", "2H_Staff", "Mug"...).
+static func dress(asset: String, hold: Array, tint := "") -> Node3D:
+	var scene: PackedScene = Game.world.model(asset)
+	if scene == null:
+		return null
+	var node: Node3D = scene.instantiate()
+	for slot: Node in node.find_children("handslot*", "", true, false):
+		for held: Node in slot.get_children():
+			if held is Node3D:
+				held.visible = held.name in hold
+	if tint:
+		for mesh: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+			for i in mesh.mesh.get_surface_count():
+				var was := mesh.get_active_material(i) as BaseMaterial3D
+				if was:
+					var now := was.duplicate() as BaseMaterial3D
+					now.albedo_color = Color(tint)
+					mesh.set_surface_override_material(i, now)
+	return node
+
+
+static func match_names(anim: AnimationPlayer, own: Dictionary) -> Dictionary:
+	var found := {}
+	if anim == null:
+		return found
+	for wanted: String in NAMES:
+		for candidate: String in [own.get(wanted, "")] + NAMES[wanted]:
+			if candidate and anim.has_animation(candidate):
+				found[wanted] = candidate
+				if wanted in LOOPS:
+					anim.get_animation(candidate).loop_mode = Animation.LOOP_LINEAR
+				break
+	return found
+
+
+func _play(what: String, speed := 1.0, again := false) -> float:
+	var called: String = _names.get(what, "")
+	if called == "":
+		return 0.4
+	if again or _anim.current_animation != called:
+		if again:
+			_anim.stop(true)
+		_anim.play(called, 0.18, speed)
+	return _anim.get_animation(called).length / speed
+
+
+func _name_tag() -> void:
+	var tag := Label3D.new()
+	tag.text = about.get("name", id.capitalize())
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	tag.font_size = 40
+	tag.pixel_size = 0.005
+	tag.outline_size = 10
+	tag.position.y = _tall + 0.35
+	tag.modulate = Color(1, 0.95, 0.82)
+	tag.visibility_range_end = 18.0
+	add_child(tag)
+
+
+func prompt() -> String:
+	return Game.text("talk") % about.get("name", id.capitalize())
+
+
+func use() -> void:
+	_face(Game.player.global_position, 1.0)
+	_play("idle")
+	_state = "idle"
+	_timer = 6.0
+	Game.talk(id)
+
+
+func _physics_process(delta: float) -> void:
+	if not alive or Game.player == null:
+		return
+	var here := global_position
+	var foe := Game.player.global_position
+	var away := here.distance_to(foe)
+	if away > 95.0:
+		return
+	_busy = maxf(_busy - delta, 0.0)
+	_timer -= delta
+	var speed := float(about.get("speed", 3.0))
+	var wish := Vector3.ZERO
+	var pace := 0.0
+	if _busy > 0.0:
+		if _state == "attack" and not _struck and _busy < float(about.get("windup", 0.45)):
+			_struck = true
+			if about.has("shot"):
+				var mouth := here + Vector3(0, _tall * 0.6, 0)
+				Shot.fire(mouth, foe + Vector3(0, 1.0, 0) - mouth, about.shot, float(about.get("damage", 8)), false)
+			elif away < _reach() + 0.5 and Game.player.alive:
+				Game.player.damage(float(about.get("damage", 8)), here)
+	elif Game.playing:
+		var sight := float(about.get("sight", 20.0)) * (0.6 if Game.world.is_night() and behaviour == "shy" else 1.0)
+		var hunting: bool = (behaviour == "hostile" or _angry) and Game.player.alive and away < sight * (1.6 if _state == "chase" else 1.0) and here.distance_to(home) < 60.0
+		if hunting:
+			if _state != "chase" and _state != "attack":
+				Sfx.play("growl", here)
+			_state = "chase"
+			_face(foe, delta * 7.0)
+			if away < _reach():
+				if _timer <= 0.0:
+					_state = "attack"
+					_struck = false
+					_busy = _play("attack", float(about.get("attack_speed", 1.0)), true)
+					_timer = _busy + float(about.get("rest", 0.9))
+				else:
+					_play("idle")
+			else:
+				wish = _way(foe)
+				pace = speed
+		elif behaviour == "shy" and away < sight * 0.7:
+			_state = "flee"
+			wish = _way(here + (here - foe).normalized() * 10.0)
+			pace = speed * 1.9
+		elif _timer <= 0.0:
+			_timer = randf_range(2.5, 7.0)
+			var roam := float(about.get("roam", 5.0 if behaviour == "person" else 14.0))
+			if roam > 0.0 and randf() < 0.65:
+				_state = "walk"
+				_goal = Game.world.free_spot(home, roam)
+			else:
+				_state = "idle"
+		if _state == "walk":
+			if Vector2(_goal.x - here.x, _goal.z - here.z).length() < 0.7:
+				_state = "idle"
+			else:
+				wish = _way(_goal)
+				pace = minf(speed, 1.7)
+		if wish != Vector3.ZERO and not Game.world.inside(here) and Game.world.ground(here.x + wish.x * 1.5, here.z + wish.z * 1.5) < -0.4:
+			wish = Vector3.ZERO
+			_state = "idle"
+		if wish != Vector3.ZERO:
+			_face(here + wish, delta * 8.0)
+			_play("run" if pace > 2.3 else "walk", clampf(pace / (4.2 if pace > 2.3 else 1.6), 0.7, 1.7))
+		elif _state in ["idle", "walk"]:
+			_play("idle")
+	velocity.x = move_toward(velocity.x, wish.x * pace, delta * 18.0)
+	velocity.z = move_toward(velocity.z, wish.z * pace, delta * 18.0)
+	velocity.y -= 22.0 * delta
+	move_and_slide()
+	var floor_ := Game.world.ground(global_position.x, global_position.z)
+	if Game.world.inside(home):
+		floor_ = home.y - 0.2
+	if global_position.y < floor_ - 0.6:
+		global_position.y = floor_ + 0.1
+		velocity.y = 0.0
+
+
+func _reach() -> float:
+	if about.has("shot"):
+		return float(about.get("reach", 13.0))
+	return float(about.get("reach", 1.7)) * float(about.get("scale", 1.0))
+
+
+## The way to a goal, bent around whatever stands in front.
+func _way(goal: Vector3) -> Vector3:
+	var straight := Vector3(goal.x - global_position.x, 0, goal.z - global_position.z).normalized()
+	var space := get_world_3d().direct_space_state
+	var from := global_position + Vector3(0, 0.8, 0)
+	for turn: float in [0.0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9]:
+		var way := straight.rotated(Vector3.UP, turn * (1.0 if get_instance_id() % 2 else -1.0))
+		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + way * 1.9, 1))
+		if hit.is_empty() or hit.normal.y > 0.65:
+			return way
+	return -straight
+
+
+func _face(where: Vector3, amount: float) -> void:
+	var way := where - global_position
+	if Vector2(way.x, way.z).length() > 0.05:
+		rotation.y = lerp_angle(rotation.y, atan2(way.x, way.z), clampf(amount, 0.0, 1.0))
+
+
+## Takes damage; ``from`` pushes it back. Creatures that were calm get angry.
+func damage(amount: float, from: Vector3) -> void:
+	if not alive or behaviour == "person":
+		return
+	health -= amount
+	_angry = behaviour in ["hostile", "neutral"]
+	var push := (global_position - from).normalized()
+	velocity += Vector3(push.x, 0.25, push.z) * 5.0
+	Game.hud.number(global_position + Vector3(0, _tall + 0.2, 0), str(roundi(amount)))
+	Sfx.play("hit", global_position)
+	if health <= 0.0:
+		_die()
+	elif _state != "attack" or randf() < 0.5:
+		_state = "hit"
+		_busy = minf(_play("hit", 1.4, true), 0.45)
+	_show_bar()
+
+
+func _show_bar() -> void:
+	if _bar == null:
+		_bar = Node3D.new()
+		_bar.position.y = _tall + 0.3
+		for part: Array in [[Color(0, 0, 0, 0.6), 1.04, 0.12, 0], [Color(0.85, 0.2, 0.15), 1.0, 0.08, 1]]:
+			var strip := Sprite3D.new()
+			var dot := GradientTexture2D.new()
+			dot.width = 100
+			dot.height = 10
+			dot.gradient = Gradient.new()
+			dot.gradient.colors = PackedColorArray([Color.WHITE, Color.WHITE])
+			strip.texture = dot
+			strip.modulate = part[0]
+			strip.pixel_size = 0.01 * float(part[1])
+			strip.scale.y = float(part[2]) * 10.0
+			strip.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+			strip.render_priority = part[3]
+			strip.no_depth_test = true
+			strip.name = "fill" if part[3] else "back"
+			_bar.add_child(strip)
+		add_child(_bar)
+	var fill: Sprite3D = _bar.get_node("fill")
+	fill.region_enabled = true
+	fill.region_rect = Rect2(0, 0, 100.0 * clampf(health / most_health, 0.0, 1.0), 10)
+	_bar.visible = alive
+
+
+func _die() -> void:
+	alive = false
+	collision_layer = 0
+	remove_from_group("creatures")
+	_play("death", 1.0, true)
+	Sfx.play("fall", global_position)
+	Game.actor_died.emit(self)
+	var fade := create_tween()
+	fade.tween_interval(4.0)
+	fade.tween_property(self, "position:y", position.y - 1.6, 2.5)
+	fade.tween_callback(queue_free)
