@@ -1085,12 +1085,6 @@ export const vi = {
       failed: "Lỗi",
       cancelled: "Đã hủy",
     },
-    navSections: {
-      chat: "Trò chuyện và điều phối",
-      models: "Mô hình và bộ định tuyến",
-      tools: "Tác tử và công cụ",
-      system: "Cài đặt và hệ thống",
-    },
     statusBox: {
       label: "Trạng thái hệ thống",
       offline: "Không kết nối được máy chủ",

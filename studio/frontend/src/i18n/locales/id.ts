@@ -1084,12 +1084,6 @@ export const id = {
       failed: "Gagal",
       cancelled: "Dibatalkan",
     },
-    navSections: {
-      chat: "Obrolan dan orkestrasi",
-      models: "Model dan router",
-      tools: "Agen dan alat",
-      system: "Pengaturan dan sistem",
-    },
     statusBox: {
       label: "Status sistem",
       offline: "Server tidak dapat dijangkau",

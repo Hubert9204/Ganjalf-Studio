@@ -1028,12 +1028,6 @@ export const en = {
       failed: "Failed",
       cancelled: "Cancelled",
     },
-    navSections: {
-      chat: "Chat and orchestration",
-      models: "Models and router",
-      tools: "Agents and tools",
-      system: "Settings and system",
-    },
     statusBox: {
       label: "System status",
       offline: "Server not reachable",

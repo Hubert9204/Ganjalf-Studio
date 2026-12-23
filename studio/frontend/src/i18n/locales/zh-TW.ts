@@ -1030,12 +1030,6 @@ export const zhTW = {
       failed: "失敗",
       cancelled: "已取消",
     },
-    navSections: {
-      chat: "聊天與編排",
-      models: "模型與路由",
-      tools: "代理與工具",
-      system: "設定與系統",
-    },
     statusBox: {
       label: "系統狀態",
       offline: "無法連線至伺服器",

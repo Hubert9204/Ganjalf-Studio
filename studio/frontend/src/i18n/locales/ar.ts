@@ -982,12 +982,6 @@ export const ar = {
       failed: "فشل",
       cancelled: "أُلغي",
     },
-    navSections: {
-      chat: "الدردشة والتنسيق",
-      models: "النماذج والموجّه",
-      tools: "الوكلاء والأدوات",
-      system: "الإعدادات والنظام",
-    },
     statusBox: {
       label: "حالة النظام",
       offline: "تعذّر الوصول إلى الخادم",

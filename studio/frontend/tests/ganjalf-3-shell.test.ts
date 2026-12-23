@@ -9,11 +9,6 @@ import {
   toolState,
 } from "../src/components/assistant-ui/tool-state.ts";
 import {
-  groupNavRows,
-  NAV_GROUPS,
-  navHeadingAt,
-} from "../src/components/nav-groups.ts";
-import {
   loadPercentOf,
   memoryMovedLikeAModel,
   sidebarStatusView,
@@ -23,34 +18,6 @@ import { readSrc } from "./helpers/kit.ts";
 
 const read = (path: string) =>
   readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
-
-test("every destination belongs to exactly one section", () => {
-  const store = readSrc("features/settings/stores/appearance-custom-store.ts");
-  const list = store.slice(store.indexOf("SIDEBAR_NAV_ITEM_IDS = ["));
-  const ids = [...list.slice(0, list.indexOf("]")).matchAll(/"([a-z]+)"/g)].map(
-    (m) => m[1],
-  );
-  const grouped = NAV_GROUPS.flatMap((group) => [...group.items] as string[]);
-  assert.deepEqual([...grouped].sort(), [...ids].sort());
-});
-
-test("sections are fixed, the order inside them is the user's", () => {
-  const rows = (["audio", "hub", "images", "work", "projects"] as const).map(
-    (id) => ({ id }),
-  );
-  const ids = groupNavRows(rows).map((row) => row.id);
-  assert.deepEqual(ids, ["work", "projects", "hub", "audio", "images"]);
-  assert.deepEqual(
-    ids.map((_, index) => navHeadingAt(ids, index)),
-    [
-      "shell.navSections.chat",
-      null,
-      "shell.navSections.models",
-      "shell.navSections.tools",
-      null,
-    ],
-  );
-});
 
 const idle = {
   offline: false,
@@ -237,4 +204,11 @@ test("signals of work keep moving under the app's setting and stop under the com
     still,
     /\.ganjalf-status-busy,[\s\S]*animation: none !important;/,
   );
+});
+
+test("the sidebar is a plain list: no section titles, no settings row above the foot", () => {
+  const sidebar = readSrc("components/app-sidebar.tsx");
+  assert.doesNotMatch(sidebar, /NavHeading|navSections/);
+  const menu = sidebar.slice(0, sidebar.indexOf("<SidebarFooter"));
+  assert.doesNotMatch(menu, /label=\{t\("shell\.navigation\.settings"\)\}/);
 });

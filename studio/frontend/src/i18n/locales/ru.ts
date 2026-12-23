@@ -985,12 +985,6 @@ export const ru = {
       failed: "Ошибка",
       cancelled: "Отменено",
     },
-    navSections: {
-      chat: "Чат и оркестрация",
-      models: "Модели и маршрутизатор",
-      tools: "Агенты и инструменты",
-      system: "Настройки и система",
-    },
     statusBox: {
       label: "Состояние системы",
       offline: "Сервер недоступен",

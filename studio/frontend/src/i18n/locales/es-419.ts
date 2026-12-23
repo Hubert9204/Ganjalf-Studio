@@ -1090,12 +1090,6 @@ export const es419 = {
       failed: "Error",
       cancelled: "Cancelado",
     },
-    navSections: {
-      chat: "Chat y orquestación",
-      models: "Modelos y router",
-      tools: "Agentes y herramientas",
-      system: "Configuración y sistema",
-    },
     statusBox: {
       label: "Estado del sistema",
       offline: "No se puede acceder al servidor",

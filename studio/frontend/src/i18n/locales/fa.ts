@@ -1078,12 +1078,6 @@ export const fa = {
       failed: "ناموفق",
       cancelled: "لغو شد",
     },
-    navSections: {
-      chat: "گفتگو و هماهنگی",
-      models: "مدل‌ها و مسیریاب",
-      tools: "عامل‌ها و ابزارها",
-      system: "تنظیمات و سیستم",
-    },
     statusBox: {
       label: "وضعیت سیستم",
       offline: "سرور در دسترس نیست",

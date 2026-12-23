@@ -980,12 +980,6 @@ export const zhCN = {
       failed: "失败",
       cancelled: "已取消",
     },
-    navSections: {
-      chat: "聊天与编排",
-      models: "模型与路由",
-      tools: "智能体与工具",
-      system: "设置与系统",
-    },
     statusBox: {
       label: "系统状态",
       offline: "无法连接服务器",

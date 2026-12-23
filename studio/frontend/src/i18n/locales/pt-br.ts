@@ -985,12 +985,6 @@ export const ptBR = {
       failed: "Falhou",
       cancelled: "Cancelado",
     },
-    navSections: {
-      chat: "Chat e orquestração",
-      models: "Modelos e roteador",
-      tools: "Agentes e ferramentas",
-      system: "Configurações e sistema",
-    },
     statusBox: {
       label: "Status do sistema",
       offline: "Servidor inacessível",

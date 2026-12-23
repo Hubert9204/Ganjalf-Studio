@@ -1019,12 +1019,6 @@ export const he = {
       failed: "נכשל",
       cancelled: "בוטל",
     },
-    navSections: {
-      chat: "צ'אט ותזמור",
-      models: "מודלים ונתב",
-      tools: "סוכנים וכלים",
-      system: "הגדרות ומערכת",
-    },
     statusBox: {
       label: "מצב המערכת",
       offline: "אין גישה לשרת",

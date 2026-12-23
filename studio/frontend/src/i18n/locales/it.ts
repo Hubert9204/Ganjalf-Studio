@@ -855,12 +855,6 @@ export const it = {
       failed: "Errore",
       cancelled: "Annullato",
     },
-    navSections: {
-      chat: "Chat e orchestrazione",
-      models: "Modelli e router",
-      tools: "Agenti e strumenti",
-      system: "Impostazioni e sistema",
-    },
     statusBox: {
       label: "Stato del sistema",
       offline: "Server non raggiungibile",

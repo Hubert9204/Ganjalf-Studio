@@ -982,12 +982,6 @@ export const ko = {
       failed: "실패",
       cancelled: "취소됨",
     },
-    navSections: {
-      chat: "채팅 및 오케스트레이션",
-      models: "모델 및 라우터",
-      tools: "에이전트 및 도구",
-      system: "설정 및 시스템",
-    },
     statusBox: {
       label: "시스템 상태",
       offline: "서버에 연결할 수 없음",

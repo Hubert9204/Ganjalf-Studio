@@ -1091,12 +1091,6 @@ export const pl = {
       failed: "Błąd",
       cancelled: "Anulowano",
     },
-    navSections: {
-      chat: "Czat i orkiestracja",
-      models: "Modele i router",
-      tools: "Agenci i narzędzia",
-      system: "Ustawienia i system",
-    },
     statusBox: {
       label: "Stan systemu",
       offline: "Serwer nieosiągalny",

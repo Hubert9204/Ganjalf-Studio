@@ -1096,12 +1096,6 @@ export const nl = {
       failed: "Mislukt",
       cancelled: "Geannuleerd",
     },
-    navSections: {
-      chat: "Chat en orkestratie",
-      models: "Modellen en router",
-      tools: "Agents en tools",
-      system: "Instellingen en systeem",
-    },
     statusBox: {
       label: "Systeemstatus",
       offline: "Server niet bereikbaar",

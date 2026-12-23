@@ -1033,12 +1033,6 @@ export const th = {
       failed: "ล้มเหลว",
       cancelled: "ยกเลิกแล้ว",
     },
-    navSections: {
-      chat: "แชทและการประสานงาน",
-      models: "โมเดลและเราเตอร์",
-      tools: "เอเจนต์และเครื่องมือ",
-      system: "การตั้งค่าและระบบ",
-    },
     statusBox: {
       label: "สถานะระบบ",
       offline: "ติดต่อเซิร์ฟเวอร์ไม่ได้",

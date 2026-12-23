@@ -59,13 +59,15 @@ jobs:
       fail-fast: false
       matrix:
         # Slowest medians (1.4x floor source): ubuntu 3.52s, macos 5.52s, windows 5.55s.
-        include:
-          - os: ubuntu-latest
-            max_healthz_seconds: '6.5'
-          - os: macos-15
-            max_healthz_seconds: '8.0'
-          - os: windows-latest
-            max_healthz_seconds: '10.5'
+        max_healthz_seconds:
+          - ubuntu-latest: '6.5'
+            macos-15: '8.0'
+            windows-latest: '10.5'
+        os: [ubuntu-latest, macos-15, windows-latest]
+        # Ganjalf: macOS runners are opt-in (repo variable GANJALF_MACOS_CI=true); hosted macOS
+        # capacity often leaves these jobs unassigned until they are cancelled.
+        exclude:
+          - os: ${{ vars.GANJALF_MACOS_CI == 'true' && 'none' || 'macos-15' }}
 
     env:
       UNSLOTH_STUDIO_HOME: ${{ github.workspace }}/.studio-home
@@ -133,7 +135,7 @@ jobs:
             --python "$PY" \
             ${BIN:+--bin "$BIN"} \
             --repeats "$REPEATS" \
-            --max-healthz-seconds "${{ matrix.max_healthz_seconds }}" \
+            --max-healthz-seconds "${{ matrix.max_healthz_seconds[matrix.os] }}" \
             --json "startup-${{ matrix.os }}.json" 2>&1 | tee logs/profile.log
 
       - name: Summary

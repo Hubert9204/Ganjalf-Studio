@@ -1080,12 +1080,6 @@ export const tr = {
       failed: "Hata",
       cancelled: "İptal edildi",
     },
-    navSections: {
-      chat: "Sohbet ve düzenleme",
-      models: "Modeller ve yönlendirici",
-      tools: "Ajanlar ve araçlar",
-      system: "Ayarlar ve sistem",
-    },
     statusBox: {
       label: "Sistem durumu",
       offline: "Sunucuya ulaşılamıyor",

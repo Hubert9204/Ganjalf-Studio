@@ -986,12 +986,6 @@ export const fr = {
       failed: "Échec",
       cancelled: "Annulé",
     },
-    navSections: {
-      chat: "Chat et orchestration",
-      models: "Modèles et routeur",
-      tools: "Agents et outils",
-      system: "Réglages et système",
-    },
     statusBox: {
       label: "État du système",
       offline: "Serveur injoignable",

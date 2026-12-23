@@ -986,12 +986,6 @@ export const hi = {
       failed: "विफल",
       cancelled: "रद्द किया गया",
     },
-    navSections: {
-      chat: "चैट और संयोजन",
-      models: "मॉडल और राउटर",
-      tools: "एजेंट और टूल",
-      system: "सेटिंग और सिस्टम",
-    },
     statusBox: {
       label: "सिस्टम की स्थिति",
       offline: "सर्वर तक पहुँच नहीं है",

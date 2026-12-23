@@ -986,12 +986,6 @@ export const de = {
       failed: "Fehlgeschlagen",
       cancelled: "Abgebrochen",
     },
-    navSections: {
-      chat: "Chat und Orchestrierung",
-      models: "Modelle und Router",
-      tools: "Agenten und Werkzeuge",
-      system: "Einstellungen und System",
-    },
     statusBox: {
       label: "Systemstatus",
       offline: "Server nicht erreichbar",

@@ -984,12 +984,6 @@ export const ja = {
       failed: "失敗",
       cancelled: "キャンセル",
     },
-    navSections: {
-      chat: "チャットとオーケストレーション",
-      models: "モデルとルーター",
-      tools: "エージェントとツール",
-      system: "設定とシステム",
-    },
     statusBox: {
       label: "システムの状態",
       offline: "サーバーに接続できません",

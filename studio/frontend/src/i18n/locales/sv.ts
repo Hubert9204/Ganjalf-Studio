@@ -1036,12 +1036,6 @@ export const sv = {
       failed: "Misslyckades",
       cancelled: "Avbruten",
     },
-    navSections: {
-      chat: "Chatt och orkestrering",
-      models: "Modeller och router",
-      tools: "Agenter och verktyg",
-      system: "Inställningar och system",
-    },
     statusBox: {
       label: "Systemstatus",
       offline: "Servern kan inte nås",

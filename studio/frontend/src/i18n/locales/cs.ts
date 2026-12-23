@@ -1085,12 +1085,6 @@ export const cs = {
       failed: "Chyba",
       cancelled: "Zrušeno",
     },
-    navSections: {
-      chat: "Chat a orchestrace",
-      models: "Modely a router",
-      tools: "Agenti a nástroje",
-      system: "Nastavení a systém",
-    },
     statusBox: {
       label: "Stav systému",
       offline: "Server není dostupný",

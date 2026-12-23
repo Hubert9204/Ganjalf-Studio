@@ -1091,12 +1091,6 @@ export const uk = {
       failed: "Помилка",
       cancelled: "Скасовано",
     },
-    navSections: {
-      chat: "Чат і оркестрація",
-      models: "Моделі та маршрутизатор",
-      tools: "Агенти та інструменти",
-      system: "Налаштування та система",
-    },
     statusBox: {
       label: "Стан системи",
       offline: "Сервер недоступний",

@@ -213,10 +213,9 @@ export function SidebarStatus({
     : (entries.find((entry) => entry.loading)?.name ?? incoming);
   const loading = arriving === null ? null : modelDisplayName(arriving);
   const view = sidebarStatusView({
-    offline:
-      system.stale === true ||
-      (system.status !== "ready" && system.status !== "pending"),
-    connecting: system.status === "pending",
+    // Not answered yet is a server starting up; only one that answered before can be lost.
+    offline: system.stale === true,
+    connecting: system.status !== "ready",
     loadingModel: loading,
     loadPercent,
     generating,
