@@ -19,6 +19,7 @@ from collections import OrderedDict
 from datetime import datetime, timezone
 
 from storage import rag_db
+from storage.word_stems import query_stems
 
 from . import config, vec_cache
 
@@ -98,7 +99,8 @@ def _or_terms(tokens) -> str:
 def _match_query(query: str) -> str:
     """User text -> safe FTS5 OR-of-quoted-terms query; quoting defuses FTS5
     operators. "" (no tokens) means no lexical results."""
-    return _or_terms(_TOKEN.findall(query.lower()))
+    tokens = _TOKEN.findall(query.lower())
+    return " OR ".join(filter(None, [_or_terms(tokens), *(f'"{s}"' for s in query_stems(tokens))]))
 
 
 # Fixed list for reproducibility; 'no'/'not' deliberately excluded (they carry meaning).
@@ -442,7 +444,7 @@ def _insert_chunk(
     )
     conn.execute(
         "INSERT INTO chunks_fts(text, chunk_id, scope) VALUES(?,?,?)",
-        (rag_db.fts_text(chunk.text), chunk_id, scope),
+        (rag_db.fts_row_text(chunk.text), chunk_id, scope),
     )
     return cur.lastrowid
 
@@ -631,7 +633,7 @@ def _copy_chunk_rows(
     conn.executemany(
         "INSERT INTO chunks_fts(text, chunk_id, scope) VALUES(?,?,?)",
         [
-            (rag_db.fts_text(r["text"]), r["id"], r["scope"])
+            (rag_db.fts_row_text(r["text"]), r["id"], r["scope"])
             for r in conn.execute(
                 "SELECT text, id, scope FROM chunks WHERE document_id=?", (target_id,)
             ).fetchall()

@@ -77,7 +77,7 @@ def test_chat_unreadable_pdf_emits_error(
         captioner, "vision_endpoint", lambda: ("http://unused", "local") if vision_failure else None
     )
     monkeypatch.setattr(captioner, "_ocr_one", lambda *a: None)
-    monkeypatch.setattr(pdf_ocr, "ocr_pages", lambda *a: {})
+    monkeypatch.setattr(pdf_ocr, "ocr_pages", lambda *a, **k: {})
     pdf = tmp_path / "scan.pdf"
     scanned_pdf(pdf, mixed = True)
     doc_id, job_id = ingestion.start_ingestion(

@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import functools
 import logging
 import os
 
@@ -26,14 +27,45 @@ def unreadable_pages_error(page_numbers) -> PDFOCRError:
     return PDFOCRError(
         f"Could not read scanned PDF pages: {label}. "
         "Enable OCR and configure Tesseract language data (TESSDATA_PREFIX), "
-        "or upload a PDF with a searchable text layer. "
-        f"OCR is limited to {config.OCR_MAX_PAGES} scanned pages per upload."
+        "or upload a PDF with a searchable text layer."
     )
+
+
+# What Tesseract calls the languages the system may be set to.
+_LANGUAGES = {
+    "it": "ita", "es": "spa", "fr": "fra", "de": "deu", "pt": "por", "nl": "nld", "sv": "swe", "pl": "pol",
+    "cs": "ces", "tr": "tur", "ru": "rus", "uk": "ukr",
+}  # fmt: skip
+
+
+@functools.lru_cache(maxsize = 1)
+def ocr_languages() -> str:
+    """English and this computer's own language, if Tesseract has it: with English alone Italian notes lose
+    every accent. ``RAG_OCR_LANGUAGE`` names others ("ita+eng")."""
+    chosen = os.environ.get("RAG_OCR_LANGUAGE")
+    if chosen:
+        return chosen
+    system = next(
+        (value for name in ("LC_ALL", "LC_MESSAGES", "LANG") if (value := os.environ.get(name))), ""
+    )
+    own = _LANGUAGES.get(system[:2].lower())
+    folder = os.environ.get("TESSDATA_PREFIX")
+    if own and not folder:
+        try:
+            import pymupdf
+            folder = pymupdf.get_tessdata()
+        except Exception:  # noqa: BLE001 - no Tesseract here: English, whose failure is reported
+            folder = None
+    if own and folder and os.path.isfile(os.path.join(folder, f"{own}.traineddata")):
+        return f"{own}+eng"
+    if own:
+        logger.info("Tesseract has no data for %r: scanned pages are read as English", own)
+    return "eng"
 
 
 def _ocr_textpage(page):
     return page.get_textpage_ocr(
-        language = os.environ.get("RAG_OCR_LANGUAGE", "eng"),
+        language = ocr_languages(),
         dpi = config.OCR_DPI,
         full = True,
         tessdata = os.environ.get("TESSDATA_PREFIX") or None,
@@ -41,32 +73,33 @@ def _ocr_textpage(page):
 
 
 @mupdf_serialized
+def _ocr_page(path: str, number: int) -> str:
+    import pymupdf
+    with pymupdf.open(path) as doc:
+        page = doc[number - 1]
+        return page.get_text("text", textpage = _ocr_textpage(page)).strip()
+
+
 def ocr_pages(
     path: str,
     page_numbers,
     *,
     until = None,
 ) -> dict[int, str]:
-    """OCR the requested pages; ``until(number, out)`` returning True stops before that page."""
-    if not page_numbers:
-        return {}
-    import pymupdf
-
+    """OCR the requested pages; ``until(number, out)`` returning True stops before that page. MuPDF is held for
+    one page at a time: a scanned book takes many minutes, and nobody else could open a PDF meanwhile."""
     out: dict[int, str] = {}
-    with pymupdf.open(path) as doc:
-        for number in page_numbers:
-            if until is not None and until(number, out):
-                break
-            try:
-                page = doc[number - 1]
-                textpage = _ocr_textpage(page)
-                text = page.get_text("text", textpage = textpage).strip()
-            except Exception:
-                # A missing engine/language pack affects every page, so stop.
-                logger.warning("Local PDF OCR failed on page %s", number, exc_info = True)
-                break
-            if text:
-                out[number] = text
+    for number in page_numbers or ():
+        if until is not None and until(number, out):
+            break
+        try:
+            text = _ocr_page(path, number)
+        except Exception:
+            # A missing engine/language pack affects every page, so stop.
+            logger.warning("Local PDF OCR failed on page %s", number, exc_info = True)
+            break
+        if text:
+            out[number] = text
     return out
 
 

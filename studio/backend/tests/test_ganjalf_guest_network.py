@@ -7,6 +7,7 @@ from __future__ import annotations
 import http.server
 import json
 import os
+import re
 import socket
 import subprocess
 import sys
@@ -168,4 +169,7 @@ def test_check_page_opens_no_local_service_for_a_guest(service, tmp_path, monkey
     direct = run_as(GUEST, look, f"http://127.0.0.1:{service}/")
     assert direct.startswith("Error") and "private" not in direct
     page = run_as(GUEST, look, "index.html")
-    assert "fetch refused" in page and "socket 1008" in page and "private" not in page.lower()
+    # A recent Chromium refuses these by itself (1006); an older one leaves it to Ganjalf (1008).
+    assert "fetch refused" in page and re.search("socket 100[68]", page)
+    said = page.split("Visible text:")[1].split("</untrusted")[0]
+    assert "private" not in said and "FETCHED" not in said

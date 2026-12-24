@@ -37,6 +37,14 @@ def fts_text(text: str) -> str:
     return _CJK_CHAR.sub(r" \g<0> ", text)
 
 
+def fts_row_text(text: str) -> str:
+    """What chunks_fts holds of a chunk: its words, and the stems of an Italian one."""
+    from storage.word_stems import stems_of
+
+    stems = stems_of(text)
+    return f"{fts_text(text)}\n{stems}" if stems else fts_text(text)
+
+
 class RagExtensionUnavailable(RuntimeError):
     """sqlite-vec is installed but its native library will not load (a missing vec0 binary in the venv is the
     common macOS case). Subclasses RuntimeError so existing ``except RuntimeError`` callers are unaffected; it
@@ -303,6 +311,25 @@ def _ensure_schema(conn: sqlite3.Connection) -> None:
             ],
         )
         conn.execute("PRAGMA user_version = 1")
+    if conn.execute("PRAGMA user_version").fetchone()[0] < 2:
+        # Rows written before the Italian stems; read one at a time, as an archive can be large.
+        from storage.word_stems import stems_of
+
+        last = conn.execute("SELECT max(rowid) FROM chunks_fts").fetchone()[0] or 0
+        for start in range(0, last, 500):
+            found = conn.execute(
+                "SELECT rowid, text FROM chunks_fts WHERE rowid > ? AND rowid <= ?",
+                (start, start + 500),
+            ).fetchall()
+            conn.executemany(
+                "UPDATE chunks_fts SET text=? WHERE rowid=?",
+                [
+                    (f"{text}\n{stems}", rowid)
+                    for rowid, text in found
+                    if text and (stems := stems_of(text))
+                ],
+            )
+        conn.execute("PRAGMA user_version = 2")
     conn.commit()
 
 

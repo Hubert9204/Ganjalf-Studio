@@ -761,7 +761,35 @@ def _pdf_markdown(doc, pages: range | None = None) -> list[str] | None:
     expected_pages = doc.page_count if pages is None else len(pages)
     if not isinstance(chunks, list) or len(chunks) != expected_pages:
         return None
-    return [str(c.get("text") or "") for c in chunks]
+    return [_with_ligatures(str(c.get("text") or ""), doc, i) for c, i in zip(chunks, indices)]
+
+
+_LIGATURE = re.compile("ffi|ffl|ff|fi|fl")
+_LETTERS = re.compile(r"[^\W\d_]+")
+
+
+def _with_ligatures(markdown: str, doc, index: int) -> str:
+    """The table reader keeps one letter of a glyph that stands for two or three, so every table of a LaTeX
+    document said "Coefciente" and "Ofset": found by nobody, and quoted wrong. The page's plain text has them."""
+    if "|" not in markdown:
+        return markdown
+    try:
+        words = set(_LETTERS.findall(doc[index].get_text()))
+    except Exception:  # noqa: BLE001 - the text as it was read is better than none
+        return markdown
+    whole = {
+        cut: word
+        for word in words
+        if (cut := _LIGATURE.sub("f", word)) != word and cut not in words
+    }
+    if not whole:
+        return markdown
+    return "\n".join(
+        _LETTERS.sub(lambda m: whole.get(m.group(), m.group()), line)
+        if line.lstrip().startswith("|")
+        else line
+        for line in markdown.split("\n")
+    )
 
 
 def _pdf_form_field_lines(page) -> list[str]:

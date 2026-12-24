@@ -391,31 +391,35 @@ def _ocr_scanned_pages(
     required = {p.page_number for p in pages if p.needs_ocr}
     # Optional short/blank pages must not displace actual scans from the budget.
     scanned.sort(key = lambda number: number not in required)
-    if len(scanned) > config.OCR_MAX_PAGES:
-        logger.warning(
-            "OCR: %d scanned pages exceed OCR_MAX_PAGES=%d; pages past the cap stay "
-            "untranscribed (raise RAG_OCR_MAX_PAGES to cover them)",
-            len(scanned),
-            config.OCR_MAX_PAGES,
-        )
-    scanned = scanned[: config.OCR_MAX_PAGES]
+
+    def read_here(numbers: list[int]) -> dict[int, str]:
+        def progress(_number, done) -> bool:
+            # Raises when the document or its folder is gone, so a deleted book stops being read.
+            _progress(conn, job_id, "ocr", 0.25 + 0.15 * len(done) / max(1, len(numbers)))
+            return False
+
+        return pdf_ocr.ocr_pages(stored_path, numbers, until = progress)
+
     _progress(conn, job_id, "ocr", 0.25)
-    texts = {}
-    if captioner.vision_endpoint() is not None:
-        page_pngs = parsers.render_pdf_pages(stored_path, scanned, dpi = config.OCR_DPI)
-        texts = captioner.ocr_pages(
-            page_pngs,
-            on_progress = lambda done, total: _progress(
-                conn, job_id, "ocr", 0.25 + 0.15 * done / total
-            ),
+    texts: dict[int, str] = {}
+    if len(required) > config.OCR_MAX_PAGES:
+        # The cap is for the chat's model, which takes many seconds a page. A scanned book goes to Tesseract
+        # whole, and the model reads what is left: it used to fail for every page past the twentieth.
+        texts = read_here(sorted(required))
+    asked = [number for number in scanned if number not in texts][: config.OCR_MAX_PAGES]
+    if asked and captioner.vision_endpoint() is not None:
+        page_pngs = parsers.render_pdf_pages(stored_path, asked, dpi = config.OCR_DPI)
+        texts.update(
+            captioner.ocr_pages(
+                page_pngs,
+                on_progress = lambda done, total: _progress(
+                    conn, job_id, "ocr", 0.25 + 0.15 * done / total
+                ),
+            )
         )
-    # Keep the existing vision pass, but allow scanned PDFs with text-only models too.
-    local_pages = [
-        p.page_number
-        for p in pages
-        if p.needs_ocr and p.page_number in scanned and p.page_number not in texts
-    ]
-    texts.update(pdf_ocr.ocr_pages(stored_path, local_pages))
+    # Scanned PDFs are read with text-only models too.
+    if len(required) <= config.OCR_MAX_PAGES:
+        texts.update(read_here([n for n in asked if n in required and n not in texts]))
     if not texts:
         return pages, set()
 
@@ -585,13 +589,14 @@ def _run(
                 pages = captioner.splice_captions(pages, captions)
                 ocred.update(complete_captions)
 
-        if scanned_pages - ocred:
+        unread = scanned_pages - ocred
+        if len(unread) > len(pages) // 10:
             if _abort_if_document_deleted(conn, job_id, document_id):
                 return
             if not job_leases.renew_owned(conn, job_leases.INGESTION, job_id):
                 conn.rollback()
                 raise job_leases.JobLeaseLost("Ingestion job lease was reclaimed")
-            raise pdf_ocr.unreadable_pages_error(scanned_pages - ocred)
+            raise pdf_ocr.unreadable_pages_error(unread)
 
         _progress(conn, job_id, "chunking", 0.6)
         count = embeddings.token_counter(model_name)
@@ -646,7 +651,11 @@ def _run(
         # add_chunks committed and released the lock, so re-check for a delete in that gap.
         if _abort_if_document_deleted(conn, job_id, document_id):
             return
-        store.set_document_status(conn, document_id, "completed", num_chunks = len(chunks))
+        # A blank or ruined page does not cost the user the other three hundred, but is told.
+        note = f"Pages not read: {', '.join(map(str, sorted(unread)))}" if unread else None
+        store.set_document_status(
+            conn, document_id, "completed", num_chunks = len(chunks), error = note
+        )
         _replace_old_document(conn, replaces, stored_path, document_id)
 
         _set_job(conn, job_id, status = "completed", stage = "done", progress = 1.0)

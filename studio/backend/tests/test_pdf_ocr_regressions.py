@@ -106,7 +106,7 @@ def test_empty_result_cannot_fail_job_after_lease_reclaim(
         finally:
             conn.close()
 
-    def empty_ocr(*args):
+    def empty_ocr(*args, **kwargs):
         reclaim()
         return {}
 
@@ -117,7 +117,7 @@ def test_empty_result_cannot_fail_job_after_lease_reclaim(
     if phase == "ocr":
         monkeypatch.setattr(pdf_ocr, "ocr_pages", empty_ocr)
     else:
-        monkeypatch.setattr(pdf_ocr, "ocr_pages", lambda *a: {1: "Readable page text"})
+        monkeypatch.setattr(pdf_ocr, "ocr_pages", lambda *a, **k: {1: "Readable page text"})
         monkeypatch.setattr(chunking, "chunk_pages", empty_chunks)
     scope = store.thread_scope("reclaim")
     doc_id = store.create_document(
