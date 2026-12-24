@@ -4325,7 +4325,15 @@ async def estimate_memory(
                 # Outside Manual extras keep expert-placement flags (-ncmoe, -cmoe, -ot); /load strips them only on Manual, where the field owns them.
                 or (
                     request.gpu_memory_mode != "manual"
-                    and _args_place_tensors_on_cpu(request.llama_extra_args)
+                    and (
+                        _args_place_tensors_on_cpu(request.llama_extra_args)
+                        or _fitter_moves_experts(
+                            gguf_path,
+                            int(breakdown.gpu_bytes),
+                            request.llama_extra_args,
+                            request.selected_gpu_ids or None,
+                        )
+                    )
                 )
             ),
         )

@@ -334,7 +334,14 @@ export function MemoryEstimateRow({
           }
           bounded={bounded}
           tone={
-            MEMORY_VALUE_TONE[singleMemoryPool || cpuOnly ? totalFit : gpuFit]
+            MEMORY_VALUE_TONE[
+              singleMemoryPool || cpuOnly
+                ? totalFit
+                : // The experts in RAM are counted here too: the figure is a ceiling, not an overrun.
+                  estimate.moeOffloadUnmodelled
+                  ? "unknown"
+                  : gpuFit
+            ]
           }
         />
         {singleMemoryPool || cpuOnly ? null : (

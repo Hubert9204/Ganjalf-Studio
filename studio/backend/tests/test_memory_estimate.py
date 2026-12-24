@@ -1566,6 +1566,37 @@ class TestEstimateMemoryRoute:
         assert flagged(gpu_memory_mode = "manual", llama_extra_args = ["-ncmoe", "8"]) is False
         assert flagged(gpu_memory_mode = "manual", n_cpu_moe = 8) is True
 
+    def test_a_mixture_of_experts_larger_than_the_card_is_not_called_too_large(
+        self, monkeypatch, tmp_path
+    ):
+        """Ganjalf: --fit keeps its experts in RAM; Qwen4 35B-A3B runs on 8 GB and was shown in red."""
+        import sys
+
+        moe = _write_gguf(
+            tmp_path, "qwen3moe", {**_GQA_FIELDS, "expert_count": 64}, name = "moe.gguf"
+        )
+        dense = _write_gguf(tmp_path, "qwen3", _GQA_FIELDS, name = "dense.gguf")
+        monkeypatch.setattr(ri, "_gguf_resident_file_gb", lambda cfg, **kw: 30.0)
+
+        def flagged(
+            path,
+            card_gb = 8.0,
+            **kw,
+        ):
+            config = SimpleNamespace(identifier = "local/model", gguf_file = path, is_gguf = True)
+            monkeypatch.setattr(ri, "_cached_estimate_config", lambda *a, **k: config)
+            devices = [{"index": 0, "vram_total_gb": card_gb}]
+            system = SimpleNamespace(_system_gpu_cache = (0.0, ({}, {"devices": devices})))
+            monkeypatch.setitem(sys.modules, "main", system)
+            return _estimate(model_path = path, n_ctx = 8192, **kw).moe_offload_unmodelled
+
+        assert flagged(moe, gpu_memory_mode = "auto") is True
+        assert flagged(dense, gpu_memory_mode = "auto") is False
+        assert flagged(moe, card_gb = 48.0, gpu_memory_mode = "auto") is False
+        assert flagged(moe, gpu_memory_mode = "auto", llama_extra_args = ["--fit", "off"]) is False
+        assert flagged(moe, gpu_memory_mode = "manual") is False
+        assert flagged(moe, card_gb = 0, gpu_memory_mode = "auto") is False
+
     def test_the_device_count_uses_the_effective_split_mode(self, monkeypatch, gqa_gguf):
         config = SimpleNamespace(identifier = "local/model", gguf_file = gqa_gguf, is_gguf = True)
         monkeypatch.setattr(ri, "_cached_estimate_config", lambda *a, **kw: config)

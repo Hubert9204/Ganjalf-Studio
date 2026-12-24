@@ -1572,6 +1572,44 @@ def _cached_inference_devices() -> Optional[list[tuple[int, int, int]]]:
         return None
 
 
+def _dedicated_gpu_bytes(selected: Optional[list[int]] = None) -> int:
+    """The size of the cards in the snapshot (of ``selected``, when a load names them); 0 when unknown."""
+    try:
+        cached = getattr(sys.modules.get("main"), "_system_gpu_cache", None)
+        _, (_, inference_gpu) = cached
+        devices = (inference_gpu or {}).get("devices") or []
+        return sum(
+            int(float(device.get("vram_total_gb") or device.get("memory_total_gb") or 0) * 1024**3)
+            for i, device in enumerate(devices)
+            if not selected or int(device.get("index", i)) in selected
+        )
+    except Exception:
+        return 0
+
+
+def _fitter_moves_experts(
+    gguf_path: str,
+    gpu_bytes: int,
+    llama_extra_args: Optional[list[str]],
+    selected_gpu_ids: Optional[list[int]] = None,
+) -> bool:
+    """Under automatic placement ``--fit`` keeps a mixture-of-experts model's layers on the card and its
+    experts in RAM when the whole does not fit. Ganjalf: a 36 GB model that runs at 30 tok/s with 3 GB on
+    an 8 GB card was shown as "exceeds GPU memory, loading may still fail"."""
+    from core.inference.llama_server_args import fit_is_effectively_on
+    from utils.models.gguf_metadata import read_gguf_staged_dims
+
+    room = _dedicated_gpu_bytes(selected_gpu_ids)
+    if not room or gpu_bytes <= room:
+        return False
+    try:
+        if not fit_is_effectively_on(["--fit", "on", *(llama_extra_args or [])], os.environ):
+            return False
+        return bool((read_gguf_staged_dims(gguf_path) or {}).get("moe_layer_count"))
+    except Exception:
+        return False
+
+
 def _tensor_split_possible(requested_gpu_ids: Optional[list[int]]) -> bool:
     """Tensor split needs two usable GPUs, since load_model falls back to a layer split below that."""
     if requested_gpu_ids:
