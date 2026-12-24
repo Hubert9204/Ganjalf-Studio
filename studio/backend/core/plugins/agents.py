@@ -94,6 +94,9 @@ _TOOL_MAP = {
     "gamestudio": ("game_studio",),
 }
 # Tools that change a creative project, for is_read_only.
+# They change one scene, or add one file, in a single step: who only has these never breaks the work
+# of another at work in the same project.
+STEPWISE_TOOLS = frozenset({"creative_scene", "creative_generate"})
 CREATIVE_WRITING_TOOLS = frozenset(
     {
         "creative_app",
@@ -167,9 +170,9 @@ BUILT_IN_AGENTS = (
 )
 
 
-def available_agents(workdir: Optional[str] = None) -> list[dict]:
+def available_agents(workdir: Optional[str] = None, *, listing: bool = False) -> list[dict]:
     """The built-in agents, the Creative Studio specialists in a creative project's ``workdir``, then
-    the agents of enabled plugins as ``plugin:agent``."""
+    the agents of enabled plugins as ``plugin:agent``. ``listing``: to name them, not to run them."""
     from .inspect import PluginError, inspect_plugin
     from .manager import enabled_records, plugin_dir
 
@@ -177,7 +180,7 @@ def available_agents(workdir: Optional[str] = None) -> list[dict]:
     if workdir:
         try:
             from core.creative.pipeline import specialists
-            agents += specialists.agents_for(workdir)
+            agents += specialists.agents_for(workdir, listing = listing)
         except Exception:  # noqa: BLE001 - the other agents still work
             logger.warning("creative specialists not listed", exc_info = True)
     for record in enabled_records():
@@ -690,7 +693,11 @@ def run_agent(
     # Seen at work from here on: what it needs before its first turn can take a while too.
     me = resources.AtWork(wanted, current_account_id())
     me.plan_id, me.task = resources.plan_task.get()
-    with resources.present(me), agent_trace.within(span), _model_for(wanted, server, span):
+    with (
+        resources.present(me),
+        agent_trace.within(span),
+        _model_for(wanted, server, span, session_id),
+    ):
         reply = _run_agent(
             arguments,
             me,
@@ -724,9 +731,20 @@ def run_agent(
 
 
 @contextmanager
-def _model_for(wanted: str, server: Optional[tuple], span):
+def _model_for(
+    wanted: str,
+    server: Optional[tuple],
+    span,
+    session_id: Optional[str] = None,
+):
     """The loaded model the user gave this agent's role to (model_router.py), else the chat's."""
-    agent = find_agent(wanted, available_agents()) if server is None else None
+    from core.inference.tools import _get_workdir as _workdir_of
+
+    agent = (
+        find_agent(wanted, available_agents(_workdir_of(session_id), listing = True))
+        if server is None
+        else None
+    )
     if agent is None:
         yield
         return
@@ -953,11 +971,33 @@ def _rounds(
         if visual_qc
         else set()
     )
+    waited = 0.0
+
+    def ask(call, *args, **options):
+        """One request to the model. On the chat's own model it is a round of the GPU's queue: a
+        generation that unloads that model waits for it, and it waits for the generation."""
+        nonlocal base_url, headers, waited
+        if not follow_local:
+            return call(base_url, headers, *args, **options)
+        from core.inference import gpu_coordinator
+
+        try:
+            with gpu_coordinator.get().agent_round(
+                cancelled = cancel_event.is_set if cancel_event is not None else None,
+                waiting = lambda held: me.did(f"waiting for the GPU: {held}"),
+            ) as seconds_waited:
+                waited += seconds_waited
+                me.did("thinking")
+                base_url, headers = _local_server(base_url, headers)
+                return call(base_url, headers, *args, **options)
+        except gpu_coordinator.WaitedTooLong as exc:
+            if cancel_event is not None and cancel_event.is_set():
+                raise _Stopped() from exc
+            raise _ServerError(str(exc), again = False) from exc
+
     for round_number in range(rounds):
         if cancel_event is not None and cancel_event.is_set():
             return CANCELLED
-        if follow_local:
-            base_url, headers = _local_server(base_url, headers)
         me.did("thinking")
         record.trimmed_results += trim_history(messages, budget)
         record.rounds = round_number + 1
@@ -968,7 +1008,8 @@ def _rounds(
             "max_tokens": turn_tokens(context_tokens),
             **sampling,
         }
-        out_of_time = time.monotonic() - started > seconds
+        # Waiting for the GPU is not the agent's own time.
+        out_of_time = time.monotonic() - started - waited > seconds
         # Once the model has seen all sheets, allow at most one optional batch of
         # larger frames, then reserve a bounded, tool-free turn for the verdict.
         # When time is short, go straight to the report with the current evidence.
@@ -993,7 +1034,7 @@ def _rounds(
                 return _report(agent, steps, "", "did not finish the visual review")
             # The last round (or the time limit): no more tools, the report now.
             try:
-                content = _ask_for_report(base_url, headers, payload, messages, {}, cancel_event)
+                content = ask(_ask_for_report, payload, messages, {}, cancel_event)
             except _Stopped:
                 return CANCELLED
             if not content:
@@ -1026,15 +1067,14 @@ def _rounds(
             payload.pop("thinking_budget_tokens", None)
         try:
             if agent["id"] == "creative-qc":
-                reply = _post(
-                    base_url,
-                    headers,
+                reply = ask(
+                    _post,
                     payload,
                     timeout = max(1, min(120, seconds - (time.monotonic() - started))),
                     cancel_event = cancel_event,
                 )
             else:
-                reply = _turn(base_url, headers, payload, cancel_event)
+                reply = ask(_turn, payload, cancel_event)
         except _Stopped:
             return CANCELLED
         except Exception as exc:
@@ -1050,9 +1090,7 @@ def _rounds(
         if not calls:
             if not content.strip() and agent["id"] != "creative-qc":
                 try:
-                    content = _ask_for_report(
-                        base_url, headers, payload, messages, reply, cancel_event
-                    )
+                    content = ask(_ask_for_report, payload, messages, reply, cancel_event)
                 except _Stopped:
                     return CANCELLED
             _ended(record, "completed" if content.strip() else "no_report", "", content)

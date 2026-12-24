@@ -820,3 +820,54 @@ def test_visual_specialist_needs_evidence_and_never_falls_back(seen, completed):
         assert node.history[-1]["evidence"]["viewedImages"] == [sheet]
     else:
         assert "contact sheet" in node.error
+
+
+def test_specialists_that_change_one_scene_at_a_time_work_side_by_side(monkeypatch):
+    """Real specialists without a list of files never ran together: each counted as a writer of
+    everything. A general agent beside them still waits."""
+    from core.creative.pipeline import specialists
+    from core.plugins.agents import BUILT_IN_AGENTS
+
+    team = {a["id"]: a for a in (*specialists.SPECIALISTS, *BUILT_IN_AGENTS)}
+    assert [supervisor.is_stepwise(team[i]) for i in ("creative-graphics", "creative-voice")] == [
+        True,
+        True,
+    ]
+    assert supervisor.is_stepwise(team["creative-editor"])
+    assert not supervisor.is_stepwise(team["creative-qc"])
+    assert not supervisor.is_stepwise(team["general-purpose"])
+    fits = supervisor.Supervisor._fits
+    voice = supervisor.Node(key = "v", agent = "creative-voice", task = "t", stepwise = True)
+    cut = supervisor.Node(key = "c", agent = "creative-editor", task = "t", stepwise = True)
+    anyone = supervisor.Node(key = "g", agent = "general-purpose", task = "t")
+    assert (
+        fits(None, voice, [cut]) and not fits(None, anyone, [cut]) and not fits(None, cut, [anyone])
+    )
+
+
+def test_the_chat_of_a_creative_project_is_offered_its_specialists(monkeypatch, tmp_path):
+    """Asked for "one task per specialist", the model found only the general agents in the list. Naming
+    them asks no application what it can do: that could take long."""
+    from types import SimpleNamespace
+    from core.creative.apps import service
+    from core.creative.pipeline import specialists
+    from routes import inference
+
+    monkeypatch.setattr(tools, "_get_workdir", lambda _s: str(tmp_path))
+    monkeypatch.setattr(service, "offered", lambda workdir: workdir == str(tmp_path))
+    monkeypatch.setattr(specialists, "capabilities_text", lambda _w: pytest.fail("asked the apps"))
+    monkeypatch.setattr(
+        inference,
+        "get_llama_cpp_backend",
+        lambda: SimpleNamespace(is_loaded = True, context_length = 0),
+    )
+    offered = inference._plugin_agent_tool(SimpleNamespace(session_id = "s"))["function"]
+    names = offered["parameters"]["properties"]["agent"]["enum"]
+    assert {"creative-graphics", "creative-editor", "creative-voice"} <= set(names)
+    assert "creative-voice: " in offered["description"]
+    assert inference._supervisor_tool(SimpleNamespace(session_id = "s")) is not None
+    monkeypatch.setattr(service, "offered", lambda workdir: False)
+    offered = inference._plugin_agent_tool(SimpleNamespace(session_id = "s"))["function"]
+    assert not any(
+        n.startswith("creative-") for n in offered["parameters"]["properties"]["agent"]["enum"]
+    )

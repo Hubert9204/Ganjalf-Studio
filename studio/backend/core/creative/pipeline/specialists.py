@@ -148,12 +148,15 @@ def capabilities_text(workdir: Optional[str]) -> str:
     return "\n".join(lines)
 
 
-def agents_for(workdir: Optional[str]) -> list[dict]:
-    """The specialists, with today's capabilities in their instructions; none outside a creative project."""
+def agents_for(workdir: Optional[str], *, listing: bool = False) -> list[dict]:
+    """The specialists, with today's capabilities in their instructions; none outside a creative project.
+    ``listing``: only who they are, without asking any application anything."""
     from core.creative.apps import service
 
     if not service.offered(workdir):
         return []
+    if listing:
+        return [dict(agent) for agent in SPECIALISTS]
     caps = capabilities_text(workdir)
     out = []
     for agent in SPECIALISTS:

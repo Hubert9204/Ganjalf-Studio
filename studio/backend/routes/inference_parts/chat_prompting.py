@@ -758,11 +758,11 @@ async def _select_request_tools(
     ]
     # A plugin's agents ride with the local code tools, on a llama.cpp model (core/plugins/agents.py).
     if any(tool["function"]["name"] == "terminal" for tool in tools) and _agent_tools_fit():
-        _agent_tool = _plugin_agent_tool()
+        _agent_tool = _plugin_agent_tool(payload)
         if _agent_tool is not None:
             tools = tools + [_agent_tool]
             # Ganjalf: the supervisor runs a plan of those agents (core/plugins/supervisor.py).
-            _plan_tool = _supervisor_tool()
+            _plan_tool = _supervisor_tool(payload)
             if _plan_tool is not None:
                 tools = tools + [_plan_tool]
         tools = tools + _media_tools(payload) + _creative_tools(payload) + _game_tools(payload)

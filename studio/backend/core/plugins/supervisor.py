@@ -164,6 +164,8 @@ class Node:
     # Tools of MCP servers given to this task (core/plugins/agent_toolset.py).
     tools: list[str] = field(default_factory = list)
     read_only: bool = False
+    # Writes only through tools that change one scene or add one file in a single step.
+    stepwise: bool = False
     status: str = "pending"
     result: str = ""
     error: str = ""
@@ -194,6 +196,20 @@ def is_read_only(agent: dict) -> bool:
     return bool(mapped) and not mapped & (
         {"terminal", "python", "edit_file"} | agents_module.CREATIVE_WRITING_TOOLS
     )
+
+
+def is_stepwise(agent: dict) -> bool:
+    """Whether all the agent can change goes through tools that never disturb another's work: the
+    Creative Studio specialists change one scene at a time, under the project's lock."""
+    names = agent.get("tools")
+    if not names or agent.get("read_only"):
+        return False
+    writes = {
+        tool
+        for name in names
+        for tool in agents_module._TOOL_MAP.get(str(name).strip().lower(), ())
+    } & ({"terminal", "python", "edit_file"} | agents_module.CREATIVE_WRITING_TOOLS)
+    return bool(writes) and writes <= agents_module.STEPWISE_TOOLS
 
 
 def _strings(value: Any) -> list[str]:
@@ -264,6 +280,7 @@ def parse_tasks(
                 ],
                 tools = agent_toolset.wanted(item.get("tools")),
                 read_only = is_read_only(agent),
+                stepwise = is_stepwise(agent),
             )
         )
     known = {node.key for node in nodes} | set(done)
@@ -806,7 +823,8 @@ class Supervisor:
             return True
         writers = [other for other in running if not other.read_only]
         return all(
-            node.files and other.files and not _overlap(node.files, other.files)
+            (node.stepwise and other.stepwise)
+            or (node.files and other.files and not _overlap(node.files, other.files))
             for other in writers
         )
 
@@ -1356,6 +1374,7 @@ def _resumed(
                 tools = (run["config"].get("tools") or {}).get(task["key"]) or [],
                 # An agent that is gone counts as read-only: nothing with more rights takes its place.
                 read_only = agent is None or is_read_only(agent),
+                stepwise = agent is not None and is_stepwise(agent),
                 status = "completed" if done else "pending",
                 result = task["result"] or "",
                 history = task["history"],

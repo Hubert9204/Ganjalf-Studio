@@ -45,6 +45,7 @@ _CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 MAX_SCENES = 40
 # A specialist has a bounded number of turns and minutes: a long film is split so every task ends.
 SCENES_PER_TASK = 8
+MAX_PLAN_TASKS = 12  # core/plugins/supervisor.py takes no more in one plan
 
 
 def _tasks(name: str, agent: str, instructions: str, lines: list[str]) -> list[dict]:
@@ -713,85 +714,121 @@ class Run:
         )
         return str(report or "")
 
+    # what the specialists are given
+    @staticmethod
+    def _without_picture(doc: dict) -> list[dict]:
+        return [
+            s
+            for s in doc.get("scenes") or []
+            if (s.get("prompt") or not s.get("card"))
+            and not state.asset_by_id(doc, s.get("asset") or "")
+        ]
+
+    @staticmethod
+    def _without_start(doc: dict) -> list[tuple[dict, dict]]:
+        """(scene, its video) for the videos nobody has chosen the part of."""
+        found = []
+        for scene in doc.get("scenes") or []:
+            asset = state.asset_by_id(doc, scene.get("asset") or "")
+            if asset and asset.get("kind") == "video" and scene.get("start") is None:
+                found.append((scene, asset))
+        return found
+
+    @staticmethod
+    def _without_voice(doc: dict) -> list[dict]:
+        return [
+            s
+            for s in doc.get("scenes") or []
+            if s.get("voice_text") and not state.asset_by_id(doc, s.get("voice_asset") or "")
+        ]
+
+    def _picture_tasks(self, doc: dict) -> list[dict]:
+        width, height = assemble.frame_size(doc)
+        return _tasks(
+            "pictures",
+            specialists.GRAPHICS,
+            (
+                f"Generate one picture for each of these scenes with creative_generate (kind image, "
+                f"width {width}, height {height}, the prompt given), and after each one give it to "
+                f"its scene with creative_scene (scene, asset = the asset id the result names):\n"
+            ),
+            [
+                f"- scene {s['id']} ({s['duration_seconds']:g} s): {s.get('prompt')}"
+                for s in self._without_picture(doc)
+            ],
+        )
+
+    def _timing_tasks(self, doc: dict) -> list[dict]:
+        videos = self._without_start(doc)
+        lengths = self._lengths([a for _, a in videos]) if videos else {}
+        return _tasks(
+            "timing",
+            specialists.EDITOR,
+            (
+                "For each of these scenes choose the second of its video where the scene starts, so "
+                "the scene shows the best part and does not run past the video's end (start + "
+                "the scene's length <= the video's length). Set it with creative_scene (scene, "
+                "start):\n"
+            ),
+            [
+                f"- scene {s['id']} ({s['duration_seconds']:g} s, {s.get('description') or s.get('title')}): "
+                f"video {a['path']}, {lengths.get(a['path'], '?')} s long"
+                for s, a in videos
+            ],
+        )
+
+    def _voice_tasks(self, doc: dict) -> list[dict]:
+        brief = doc.get("brief") or {}
+        language = brief.get("language") or "it"
+        voice = brief.get("voice")
+        return _tasks(
+            "voice",
+            specialists.VOICE,
+            (
+                f"Generate the voice line of each of these scenes with creative_generate (kind voice, "
+                f"text = the line, language {language!r}"
+                + (f", voice {voice!r}" if voice else "")
+                + "), and give it to its scene with creative_scene (scene, voice_asset = the asset id "
+                f"the result names). A line longer than its scene must be shortened first:\n"
+            ),
+            [
+                f"- scene {s['id']} ({s['duration_seconds']:g} s): {s['voice_text']}"
+                for s in self._without_voice(doc)
+            ],
+        )
+
     # the phases
     def build(self) -> None:
         name = "build"
-        doc = self.doc()
-        scenes = doc.get("scenes") or []
         if "pictures" not in self.steps(name):
-            missing = [
-                s
-                for s in scenes
-                if (s.get("prompt") or not s.get("card"))
-                and not state.asset_by_id(doc, s.get("asset") or "")
-            ]
-            if missing:
-                lines = [
-                    f"- scene {s['id']} ({s['duration_seconds']:g} s): {s.get('prompt')}"
-                    for s in missing
-                ]
-                width, height = assemble.frame_size(doc)
+            doc = self.doc()
+            pictures = self._picture_tasks(doc)
+            # What does not wait for the pictures goes with them, in one plan: how many of these
+            # specialists work at once is the supervisor's decision, by the machine and its models.
+            # What does not fit in one plan is asked for by the later steps, as before.
+            beside = [*self._timing_tasks(doc), *self._voice_tasks(doc)]
+            beside = beside[: max(0, MAX_PLAN_TASKS - len(pictures))]
+            if pictures or len({t["agent"] for t in beside}) > 1:
+                both = bool(pictures and beside)
                 self.plan(
                     name,
-                    "pictures",
-                    "Pictures for the storyboard's scenes",
-                    _tasks(
-                        "pictures",
-                        specialists.GRAPHICS,
-                        (
-                            f"Generate one picture for each of these scenes with creative_generate (kind image, "
-                            f"width {width}, height {height}, the prompt given), and after each one give it to "
-                            f"its scene with creative_scene (scene, asset = the asset id the result names):\n"
-                        ),
-                        lines,
-                    ),
+                    "production" if beside else "pictures",
+                    "The film's pictures, cuts and voice-over"
+                    if both or not pictures
+                    else "Pictures for the storyboard's scenes",
+                    [*pictures, *beside],
                 )
-                doc = self.doc()
-                still = [
-                    s["id"]
-                    for s in doc.get("scenes") or []
-                    if (s.get("prompt") or not s.get("card"))
-                    and not state.asset_by_id(doc, s.get("asset") or "")
-                ]
+                still = [s["id"] for s in self._without_picture(self.doc())]
                 if still:
                     raise PipelineError(f"these scenes still have no picture: {', '.join(still)}")
             self.mark(name, step = "pictures", event = "every scene has its picture")
         if "timing" not in self.steps(name):
-            doc = self.doc()
-            videos = []
-            for scene in doc.get("scenes") or []:
-                asset = state.asset_by_id(doc, scene.get("asset") or "")
-                if asset and asset.get("kind") == "video" and scene.get("start") is None:
-                    videos.append((scene, asset))
-            if videos:
-                lengths = self._lengths([a for _, a in videos])
-                scene_lines = [
-                    f"- scene {s['id']} ({s['duration_seconds']:g} s, {s.get('description') or s.get('title')}): "
-                    f"video {a['path']}, {lengths.get(a['path'], '?')} s long"
-                    for s, a in videos
-                ]
-                self.plan(
-                    name,
-                    "timing",
-                    "Where each video scene starts",
-                    _tasks(
-                        "timing",
-                        specialists.EDITOR,
-                        (
-                            "For each of these scenes choose the second of its video where the scene starts, so "
-                            "the scene shows the best part and does not run past the video's end (start + "
-                            "the scene's length <= the video's length). Set it with creative_scene (scene, "
-                            "start):\n"
-                        ),
-                        scene_lines,
-                    ),
-                )
-                doc = self.doc()
-                for scene in doc.get("scenes") or []:
-                    asset = state.asset_by_id(doc, scene.get("asset") or "")
-                    if asset and asset.get("kind") == "video" and scene.get("start") is None:
-                        # Not chosen: from the beginning, said in the history.
-                        self.mark(name, event = f"scene {scene['id']}: no start chosen, from 0 s")
+            tasks = self._timing_tasks(self.doc())
+            if tasks:
+                self.plan(name, "timing", "Where each video scene starts", tasks)
+                for scene, _ in self._without_start(self.doc()):
+                    # Not chosen: from the beginning, said in the history.
+                    self.mark(name, event = f"scene {scene['id']}: no start chosen, from 0 s")
             self.mark(name, step = "timing", event = "each video scene has where it starts")
         self._assemble(name, "rough cut loaded in the app")
         doc = self.doc()
@@ -836,39 +873,10 @@ class Run:
                 self.mark(name, "skipped", "no scene has a voice line or soundtrack")
             return
         if "voice" not in self.steps(name):
-            missing = [s for s in lines if not state.asset_by_id(doc, s.get("voice_asset") or "")]
-            if missing:
-                brief = doc.get("brief") or {}
-                language = brief.get("language") or "it"
-                voice = brief.get("voice")
-                voice_lines = [
-                    f"- scene {s['id']} ({s['duration_seconds']:g} s): {s['voice_text']}"
-                    for s in missing
-                ]
-                self.plan(
-                    name,
-                    "voice",
-                    "The voice-over lines",
-                    _tasks(
-                        "voice",
-                        specialists.VOICE,
-                        (
-                            f"Generate the voice line of each of these scenes with creative_generate (kind voice, "
-                            f"text = the line, language {language!r}"
-                            + (f", voice {voice!r}" if voice else "")
-                            + "), and give it to its scene with creative_scene (scene, voice_asset = the asset id "
-                            f"the result names). A line longer than its scene must be shortened first:\n"
-                        ),
-                        voice_lines,
-                    ),
-                )
-                doc = self.doc()
-                still = [
-                    s["id"]
-                    for s in doc.get("scenes") or []
-                    if s.get("voice_text")
-                    and not state.asset_by_id(doc, s.get("voice_asset") or "")
-                ]
+            tasks = self._voice_tasks(doc)
+            if tasks:
+                self.plan(name, "voice", "The voice-over lines", tasks)
+                still = [s["id"] for s in self._without_voice(self.doc())]
                 if still:
                     raise PipelineError(
                         f"these scenes still have no voice line: {', '.join(still)}"

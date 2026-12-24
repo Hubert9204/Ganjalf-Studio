@@ -467,3 +467,116 @@ def test_a_tool_calls_own_turn_does_not_hold_back_its_generation(queue):
     running["turns"] = 1
     r = coordinator.begin(gc.GENERATION, "image for Spot", beside_turns = 1, wait = 2)
     coordinator.end(r)
+
+
+# --- agents that answer on the chat model beside agents that generate ----------------------------
+
+
+def _generation(
+    coordinator,
+    card,
+    models,
+    label,
+    order,
+    *,
+    take = 6000,
+    hold = 0.15,
+):
+    """A local generation asked by an agent inside the chat's turn: its model takes the chat's down."""
+
+    def run():
+        r = coordinator.begin(gc.GENERATION, label, displaces_chat = True, beside_turns = 1)
+        order.append(("start", label))
+        if "chat" in models.mib:
+            coordinator.note_chat_displaced(models.evict("chat"), "chat: Qwen")
+        card.take(label, take)
+        time.sleep(hold)
+        card.give(take)
+        order.append(("end", label))
+        coordinator.end(r)
+
+    thread = threading.Thread(target = run)
+    thread.start()
+    return thread
+
+
+def test_agents_rounds_overlap_and_a_generation_never_cuts_one(queue):
+    """Two specialists: one answers on the chat model while the other asks for a picture. Before, the
+    picture's model unloaded the chat model in the middle of the first one's answer."""
+    coordinator, card, models = queue
+    order: list = []
+    with coordinator.agent_round():
+        with coordinator.agent_round():  # a second agent, at the same time
+            assert coordinator.status()["agentRounds"] == 2
+            asked = _generation(coordinator, card, models, "picture", order)
+            time.sleep(0.6)
+            assert not order and "chat" in models.mib
+    asked.join(10)
+    assert order == [("start", "picture"), ("end", "picture")]
+    _until(coordinator.idle)
+    # The next round finds the chat model back.
+    with coordinator.agent_round() as waited:
+        assert "chat" in models.mib and waited >= 0
+    assert models.log == [("unload", "chat"), ("reload", "chat")] and not card.overflows
+
+
+def test_generations_asked_by_two_agents_run_in_a_row_with_one_unload(queue):
+    coordinator, card, models = queue
+    order: list = []
+    first = _generation(coordinator, card, models, "picture", order, hold = 0.5)
+    _until(lambda: order)
+    second = _generation(coordinator, card, models, "voice", order)
+    told: list = []
+    # A third agent wants to answer meanwhile: it waits, is told why, and goes on by itself.
+    with coordinator.agent_round(waiting = told.append) as waited:
+        assert waited > 0.4 and told == ["picture"] and "chat" in models.mib
+        assert [name for what, name in order if what == "end"] == ["picture", "voice"]
+    first.join(10), second.join(10)
+    assert models.log == [("unload", "chat"), ("reload", "chat")] and not card.overflows
+
+
+def test_with_room_for_both_models_nobody_waits(queue):
+    """A bigger card, or a generator elsewhere: the generation does not displace the chat model."""
+    coordinator, _card, _models = queue
+    r = coordinator.begin(gc.GENERATION, "picture on another card", beside_turns = 1)
+    with coordinator.agent_round() as waited:
+        assert waited < 0.3
+    coordinator.end(r)
+
+
+def test_an_agent_that_waits_can_be_stopped_and_a_busy_chat_does_not_hold_it(queue):
+    coordinator, card, models = queue
+    models.turns = lambda: 2  # the plan's own turn, and another chat that answers
+    order: list = []
+    asked = _generation(coordinator, card, models, "picture", order)
+    time.sleep(0.3)
+    # The generation waits for that chat, which may take long: agents go on meanwhile.
+    with coordinator.agent_round() as waited:
+        assert waited < 0.3 and not order
+    models.turns = lambda: 1
+    _until(lambda: order)
+    stop = threading.Event()
+    stop.set()
+    with pytest.raises(gc.WaitedTooLong), coordinator.agent_round(cancelled = stop.is_set):
+        pass
+    asked.join(10)
+    _until(coordinator.idle)
+    assert coordinator.status()["agentRounds"] == 0
+
+
+def test_which_generations_take_the_chat_model_down(queue, monkeypatch):
+    from core.creative.generation import service
+    from core.inference import gpu_arbiter, gpu_residency
+
+    _coordinator, card, _models = queue
+    monkeypatch.setattr(gpu_arbiter, "residents", lambda: {"chat": None})
+    monkeypatch.setattr(gpu_residency, "current_policy", lambda: "off")
+    assert service._displaces_chat("image", 3000) and service._displaces_chat("voice", None)
+    # More models kept when they fit: 488 MiB are free here, then 6000.
+    monkeypatch.setattr(gpu_residency, "current_policy", lambda: "fit")
+    assert service._displaces_chat("image", 3000)
+    card.used = TOTAL - 6000
+    assert not service._displaces_chat("image", 3000)
+    assert service._displaces_chat("image", None)  # never measured here
+    monkeypatch.setattr(gpu_arbiter, "residents", lambda: {})
+    assert not service._displaces_chat("image", 3000)

@@ -5029,7 +5029,15 @@ def _anthropic_offers_tools(payload) -> bool:
     return bool(getattr(payload, "tools", None)) or bool(getattr(payload, "enable_tools", None))
 
 
-def _plugin_agent_tool() -> Optional[dict]:
+def _agents_to_offer(payload) -> list[dict]:
+    """Who can be given work in this chat's folder: a creative project has its specialists too."""
+    from core.inference.tools import _get_workdir
+    from core.plugins.agents import available_agents
+
+    return available_agents(_get_workdir(getattr(payload, "session_id", None)), listing = True)
+
+
+def _plugin_agent_tool(payload = None) -> Optional[dict]:
     """run_agent (built-in explore and general-purpose agents, plus plugin agents) when a llama.cpp model is loaded."""
     try:
         from core.plugins.agents import tool_definition
@@ -5037,20 +5045,22 @@ def _plugin_agent_tool() -> Optional[dict]:
 
         if not get_llama_cpp_backend().is_loaded and not ready_without_local():
             return None
-        return tool_definition()
+        return tool_definition(_agents_to_offer(payload))
     except Exception as exc:
         logger.debug("Plugin agents unavailable: %s", exc)
         return None
 
 
-def _supervisor_tool() -> Optional[dict]:
+def _supervisor_tool(payload = None) -> Optional[dict]:
     """run_plan beside run_agent, where the window has room for a plan and its reports."""
     try:
         from core.plugins import supervisor
 
         context = int(get_llama_cpp_backend().context_length or 0)
         floor = int(os.environ.get("GANJALF_SUPERVISOR_MIN_CONTEXT") or supervisor.MIN_CONTEXT)
-        return None if 0 < context < floor else supervisor.tool_definition()
+        return (
+            None if 0 < context < floor else supervisor.tool_definition(_agents_to_offer(payload))
+        )
     except Exception as exc:  # noqa: BLE001 -- run_agent still works
         logger.debug("Supervisor unavailable: %s", exc)
         return None

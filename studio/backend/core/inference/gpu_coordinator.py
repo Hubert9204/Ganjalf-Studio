@@ -15,6 +15,10 @@ Admission:
 - a chat this queue unloaded is loaded back, with its context, once the queue is empty;
 - a generation or a model load has the GPU to itself (the arbiter places those models);
 - a job that is running is never stopped for another one, whatever its priority;
+- the agents at work on the chat model answer in rounds (``agent_round``): a generation that takes that
+  model down waits for the rounds under way and holds back the next ones, so agents whose rounds and
+  generations alternate work side by side, and the generations they ask for run in a row, with the
+  chat model unloaded and loaded back once;
 - without a reading of the memory (no NVIDIA driver here), jobs run one at a time.
 
 What the external apps use is read from the driver: they do not declare it.
@@ -316,6 +320,8 @@ class Reservation:
     # Chat turns this reservation belongs to: a tool call waits inside its own turn, which is not
     # streaming meanwhile, so that turn does not count as a chat answering.
     beside_turns: int = 0
+    # Its model cannot stay beside the chat's: the agents that use the chat model wait meanwhile.
+    displaces_chat: bool = False
 
     def attach(self, pid: Optional[int]) -> None:
         """The process doing the work, for reading what it uses."""
@@ -375,6 +381,7 @@ class Coordinator:
         # A chat this queue unloaded: (saved, account, label), loaded back once the queue is empty.
         self._chat_out: Optional[tuple] = None
         self._restoring = False
+        self._rounds = 0
         self._monitor: Optional[threading.Thread] = None
 
     # --- asking ------------------------------------------------------------------------------------
@@ -407,10 +414,12 @@ class Coordinator:
         wait: float = WAIT_SECONDS,
         cancelled: Optional[Callable[[], bool]] = None,
         beside_turns: int = 0,
+        displaces_chat: bool = False,
     ) -> Reservation:
         """Wait for the GPU and take it; ``end`` gives it back. Raises NoRoom or WaitedTooLong."""
         r = self._new(kind, label, need_mib, exclusive, priority, seconds, project)
         r.beside_turns = max(0, int(beside_turns))
+        r.displaces_chat = bool(displaces_chat)
         deadline = time.monotonic() + wait
         with self._cond:
             self._waiting.append(r)
@@ -504,6 +513,8 @@ class Coordinator:
         if r.kind == GENERATION and "chat" in self.residents.present() and self._chat_answering(r):
             # Its model load would unload the chat: never in the middle of an answer.
             return "wait"
+        if r.displaces_chat and self._rounds:
+            return "wait"  # an agent's round is under way; no other starts before this one
         if r.exclusive or not r.need_mib:
             return "go"
         reading = self.meter.read()
@@ -518,6 +529,49 @@ class Coordinator:
             if self.residents.evictable(owner):
                 return ("evict", owner)
         return "wait" if self._running else "noroom"
+
+    # --- the agents' rounds ------------------------------------------------------------------------
+    def _chat_held(self) -> str:
+        """Why an agent's next round on the chat model cannot start now; "" when it can."""
+        for x in self._running.values():
+            if x.displaces_chat or getattr(x, "restores_chat", False):
+                return x.label
+        head = self._head()
+        # Waiting for a chat that answers, it holds nobody back: that may take long.
+        if head is not None and head.displaces_chat and not self._chat_answering(head):
+            return head.label
+        return self._chat_out[2] if self._chat_out is not None else ""
+
+    @contextlib.contextmanager
+    def agent_round(
+        self,
+        cancelled: Optional[Callable[[], bool]] = None,
+        wait: float = WAIT_SECONDS,
+        waiting: Optional[Callable[[str], None]] = None,
+    ) -> Iterator[float]:
+        """Around one request of an agent to the loaded chat model. Yields the seconds it waited."""
+        started = time.monotonic()
+        told = False
+        while True:
+            with self._cond:
+                held = self._chat_held()
+                if not held:
+                    self._rounds += 1
+                    break
+                self._cond.wait(0.5)
+            if waiting is not None and not told:
+                told = True
+                waiting(held)
+            if cancelled is not None and cancelled():
+                raise WaitedTooLong("stopped while waiting for the model")
+            if time.monotonic() - started > wait:
+                raise WaitedTooLong(f"waited {round(wait)} s for the model: {held}")
+        try:
+            yield time.monotonic() - started
+        finally:
+            with self._cond:
+                self._rounds -= 1
+                self._cond.notify_all()
 
     def _chat_answering(self, r: Reservation) -> bool:
         """A chat turn is streaming, other than the turns ``r`` was asked from (a tool call's own)."""
@@ -684,6 +738,7 @@ class Coordinator:
                 "waiting": [x.as_dict() for x in waiting],
                 "recent": [x.as_dict() for x in list(self._history)[:10]],
                 "chatUnloaded": self._chat_out[2] if self._chat_out else None,
+                "agentRounds": self._rounds,
             }
         try:
             body["models"] = [self.residents.label(owner) for owner in self.residents.present()]

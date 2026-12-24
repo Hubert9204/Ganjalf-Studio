@@ -368,6 +368,22 @@ def _chat_back(
         time.sleep(0.25)
 
 
+def _displaces_chat(kind: str, peak_mib: Optional[int]) -> bool:
+    """Whether the local model for ``kind`` takes the loaded chat model down while it works. It does
+    where one model at a time is kept; with more kept (Settings, When they fit), only if this one is
+    known not to fit beside the others, or has never been measured here."""
+    from core.inference import gpu_arbiter, gpu_coordinator, gpu_residency
+
+    if kind in ("voice", "music"):
+        return True  # an audio model works in the chat's own slot
+    if gpu_arbiter.CHAT not in gpu_arbiter.residents():
+        return False
+    if gpu_residency.current_policy() == "off" or not peak_mib:
+        return True
+    reading = gpu_coordinator.get().meter.read()
+    return reading is None or reading.free_mib < peak_mib + gpu_residency.FIT_MARGIN_MIB
+
+
 def _run_local(
     kind: str,
     params: dict,
@@ -395,6 +411,7 @@ def _run_local(
             seconds = expected["seconds"],
             cancelled = (cancel.is_set if cancel is not None else None),
             beside_turns = 1 if in_turn else 0,
+            displaces_chat = _displaces_chat(kind, expected["peak_mib"]),
         )
     except (gpu_coordinator.NoRoom, gpu_coordinator.WaitedTooLong) as exc:
         raise runners.RunnerError(f"the GPU did not become free: {exc}") from None

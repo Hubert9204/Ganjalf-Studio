@@ -452,7 +452,14 @@ def test_the_pipeline_builds_checks_fixes_and_delivers(project, monkeypatch):
     result = director.run(str(project), session_id = None, plan_runner = team, app = "ffmpeg")
     assert result.get("done"), result
     asked = [ids for _, ids, _ in team.calls]
-    assert asked == [["pictures"], ["timing"], ["voice"], ["fix-graphics"], ["by-eye"]]
+    # Three specialists with work that does not depend on each other: one plan, so they can overlap.
+    assert asked == [["pictures", "timing", "voice"], ["fix-graphics"], ["by-eye"]]
+    assert {t["agent"] for t in team.calls[0][2]["tasks"]} == {
+        specialists.GRAPHICS,
+        specialists.EDITOR,
+        specialists.VOICE,
+    }
+    assert not any(t.get("depends_on") for t in team.calls[0][2]["tasks"])
     doc = layout.read(str(project))[0]
     assert [state.phase(doc, p)["status"] for p in state.PHASES] == ["done"] * 6
     film = result["delivery"]["film"]
@@ -479,13 +486,13 @@ def test_the_pipeline_builds_checks_fixes_and_delivers(project, monkeypatch):
     }
     # Done means done: a second run does nothing again.
     again = director.run(str(project), session_id = None, plan_runner = team, app = "ffmpeg")
-    assert again["done"] and len(team.calls) == 5
+    assert again["done"] and len(team.calls) == 3
 
 
 @needs_ffmpeg
 def test_a_stopped_run_goes_on_without_redoing_what_is_done(project, monkeypatch):
-    """Acceptance 2 (stand-ins): the model ejected in the middle of the sound phase. The next run does
-    not do the build again; it goes on from the voice, and the project stays consistent."""
+    """Acceptance 2 (stand-ins): the model ejected when the voice begins, with the pictures and the cuts
+    done. The next run asks only for the voice, and the project stays consistent."""
     found = _ffmpeg_found()
     monkeypatch.setattr(registry, "apps", lambda fresh = False, prober = None: found)
     monkeypatch.setattr(registry, "known", lambda wait = 0: found)
@@ -494,20 +501,16 @@ def test_a_stopped_run_goes_on_without_redoing_what_is_done(project, monkeypatch
     team = Specialists(project)
     team.fail_once.add("voice")
     first = director.run(str(project), session_id = None, plan_runner = team, app = "ffmpeg")
-    assert first["stopped_at"] == "sound" and "ejected" in first["reason"]
+    assert first["stopped_at"] == "build" and "ejected" in first["reason"]
     doc = layout.read(str(project))[0]
-    assert state.phase(doc, "build")["status"] == "done"
-    assert state.phase(doc, "sound")["status"] == "failed"
+    assert state.phase(doc, "build")["status"] == "failed"
+    assert all(s.get("asset") for s in doc["scenes"] if s.get("prompt"))
     second = director.run(str(project), session_id = None, plan_runner = team, app = "ffmpeg")
     assert second.get("done"), second
     asked = [ids for _, ids, _ in team.calls]
-    assert (
-        asked.count(["pictures"]) == 1
-        and asked.count(["timing"]) == 1
-        and asked.count(["voice"]) == 2
-    )
+    assert asked[:2] == [["pictures", "timing", "voice"], ["voice"]]
     doc = layout.read(str(project))[0]
-    history = [h["event"] for h in state.phase(doc, "sound")["history"]]
+    history = [h["event"] for h in state.phase(doc, "build")["history"]]
     assert "resumed" not in history[:1] and any(e.startswith("stopped") for e in history)
 
 
