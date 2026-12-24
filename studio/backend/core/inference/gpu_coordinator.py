@@ -542,6 +542,13 @@ class Coordinator:
             return head.label
         return self._chat_out[2] if self._chat_out is not None else ""
 
+    def set_aside(self) -> Optional[str]:
+        """The chat model that stepped aside for a generation and is coming back by itself."""
+        with self._cond:
+            if self._chat_out is None:
+                return None
+            return self._chat_out[2].removeprefix("chat: ") or "model"
+
     def rounds(self) -> int:
         with self._cond:
             return self._rounds
@@ -774,6 +781,11 @@ def reset_for_tests(coordinator: Optional[Coordinator] = None) -> None:
     global _coordinator
     with _make_lock:
         _coordinator = coordinator
+
+
+def chat_set_aside() -> Optional[str]:
+    """``Coordinator.set_aside`` of the running queue; None when nothing has used it yet."""
+    return _coordinator.set_aside() if _coordinator is not None else None
 
 
 def holding() -> Optional[Reservation]:

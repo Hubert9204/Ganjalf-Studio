@@ -25,7 +25,11 @@ _EVERY = 1.5  # seconds between two looks at a clip
 _STILL = 0.04  # a subject said to move less than this has not moved
 
 
-def moments(kind: str, seconds: float, most: int = 5) -> list[float]:
+def moments(
+    kind: str,
+    seconds: float,
+    most: int = 5,
+) -> list[float]:
     """When a scene is looked at, from its own beginning."""
     if kind != "video":
         return [0.0]
@@ -151,7 +155,7 @@ def question(shown: list[dict]) -> str:
         "someone or an animal is shown, the thing the scene is about otherwise; for a group, the middle "
         "of the group. Judge only what you see in the tile, do not suppose the middle.\n"
         + listed
-        + '\nThen write exactly one line SUBJECTS: followed by a JSON array, one object per tile: '
+        + "\nThen write exactly one line SUBJECTS: followed by a JSON array, one object per tile: "
         '{"tile": 1, "x": 3.5, "y": 4}. Leave out a tile with no subject. End with RESULT: done.'
     )
 

@@ -226,7 +226,12 @@ def finished(workdir: str, sequence: str, format: str, framing: str) -> dict | N
     return manifest if same else None
 
 
-def note_quality(workdir: str, sequence: str, qc: str, certificate: dict | None = None) -> None:
+def note_quality(
+    workdir: str,
+    sequence: str,
+    qc: str,
+    certificate: dict | None = None,
+) -> None:
     directory = _directory(workdir, sequence)
     manifest = _manifest(directory)
     manifest["qc"] = qc

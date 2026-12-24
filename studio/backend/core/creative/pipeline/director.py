@@ -266,7 +266,9 @@ def _the_rest(scenes: list, wanted: float) -> dict:
 
 
 def _film_slug(doc: dict) -> str:
-    plain = unicodedata.normalize("NFKD", _film_name(doc)).encode("ascii", "ignore").decode().lower()
+    plain = (
+        unicodedata.normalize("NFKD", _film_name(doc)).encode("ascii", "ignore").decode().lower()
+    )
     return re.sub(r"[^a-z0-9]+", "-", plain)[:40].strip("-") or "film"
 
 
@@ -307,9 +309,7 @@ def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dic
                 or not 0.5 <= seconds <= 120
             ):
                 said = "it is missing" if seconds is None else f"it is {seconds!r}"
-                raise PipelineError(
-                    f"scene {sid}: duration_seconds must be 0.5 to 120, and {said}"
-                )
+                raise PipelineError(f"scene {sid}: duration_seconds must be 0.5 to 120, and {said}")
             total += float(seconds)
             asset_id, prompt = raw.get("asset"), str(raw.get("prompt") or "").strip()
             if asset_id:
@@ -1133,12 +1133,7 @@ class Run:
         return report
 
     def _by_eye(
-        self,
-        name: str,
-        step: str,
-        report: dict,
-        rules: list[str],
-        voice_consent: Optional[dict],
+        self, name: str, step: str, report: dict, rules: list[str], voice_consent: Optional[dict]
     ) -> dict:
         """The rules nobody can measure, judged by a reviewer that sees the film's own frames."""
         sheets = report.get("facts", {}).get("review_sheets") or []
@@ -1158,9 +1153,7 @@ class Run:
                     "id": "by-eye",
                     "agent": specialists.QC,
                     "task": (
-                        "Open every contact sheet with view_image: "
-                        + ", ".join(sheets)
-                        + ". "
+                        "Open every contact sheet with view_image: " + ", ".join(sheets) + ". "
                         "These are frames from the measured draft; request any necessary full-size frames "
                         "together in one additional turn, using the paths in the context below. "
                         "Review the rules below using the appropriate evidence: pixels for visuals, "
@@ -1597,7 +1590,9 @@ def tool(
                 arguments.get("framing", "contain"),
             )
             if made["qc"] == "passed":
-                said = f"Variant delivered, with its own quality control passed: {made['delivered']}. "
+                said = (
+                    f"Variant delivered, with its own quality control passed: {made['delivered']}. "
+                )
             elif made["qc"] == "incomplete":
                 said = (
                     "The variant is a draft, NOT delivered: its review could not be finished. The same "

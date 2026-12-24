@@ -57,6 +57,17 @@ test("only an armed idle unload preserves an empty resident slot", () => {
   );
 });
 
+test("a chat model that made room for a generation stays selected", () => {
+  assert.equal(isIdleUnloadedStatus(status({ active_model: null, chat_set_aside: "Qwen" }), false), true);
+  assert.equal(
+    isIdleUnloadedStatus(
+      status({ active_model: "music", is_audio: true, audio_type: "snac", chat_set_aside: "Qwen" }),
+      false,
+    ),
+    true,
+  );
+});
+
 test("chat does not adopt the server's model when it only speaks", () => {
   const source = readText(
     "../src/features/chat/lib/apply-inference-status-to-store.ts",

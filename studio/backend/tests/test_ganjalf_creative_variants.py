@@ -152,7 +152,11 @@ def film(project, monkeypatch):
     return project
 
 
-def _reviewer(root: Path, seen: list, verdict: str = "passed"):
+def _reviewer(
+    root: Path,
+    seen: list,
+    verdict: str = "passed",
+):
     """Reads the red square from the tiles it is given, as a model that sees would."""
 
     def plan(self, name, step, goal, tasks, **_):
@@ -161,7 +165,8 @@ def _reviewer(root: Path, seen: list, verdict: str = "passed"):
         if step != "subjects":
             rules = len(re.findall(r"^\d+\. ", task, re.M))
             checks = [
-                {"id": i, "status": verdict, "reason": "frame cut1-after"} for i in range(1, rules + 1)
+                {"id": i, "status": verdict, "reason": "frame cut1-after"}
+                for i in range(1, rules + 1)
             ]
             return "Plan x: 1/1 tasks completed.\nVISUAL_QC: " + json.dumps(checks)
         doc = layout.read(str(root))[0]

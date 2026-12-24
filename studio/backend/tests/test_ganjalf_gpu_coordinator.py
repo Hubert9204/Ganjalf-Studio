@@ -580,3 +580,20 @@ def test_which_generations_take_the_chat_model_down(queue, monkeypatch):
     assert service._displaces_chat("image", None)  # never measured here
     monkeypatch.setattr(gpu_arbiter, "residents", lambda: {})
     assert not service._displaces_chat("image", 3000)
+
+
+def test_a_chat_that_made_room_is_said_to_come_back(queue, monkeypatch):
+    """The page kept telling that the model was gone and had to be picked again, during every picture."""
+    from models.inference import InferenceStatusResponse
+
+    coordinator, _card, models = queue
+    monkeypatch.setattr(gc, "_coordinator", coordinator)
+    assert InferenceStatusResponse().chat_set_aside is None
+    r = coordinator.begin(gc.GENERATION, "picture", displaces_chat = True)
+    coordinator.note_chat_displaced(models.evict("chat"), "chat: Qwen")
+    assert InferenceStatusResponse().chat_set_aside == "Qwen"
+    coordinator.end(r)
+    deadline = time.monotonic() + 10
+    while coordinator.set_aside() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    assert InferenceStatusResponse().chat_set_aside is None and "chat" in models.mib

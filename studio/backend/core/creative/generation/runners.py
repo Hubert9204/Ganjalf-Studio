@@ -588,7 +588,9 @@ def _resolve_ready_voice(params: dict) -> dict:
     return {**params, "voice": name}
 
 
-_GET_READY_VOICES = "the user can download Supertonic 3, once, from the Audio page (Text to Speech, choose a model)"
+_GET_READY_VOICES = (
+    "the user can download Supertonic 3, once, from the Audio page (Text to Speech, choose a model)"
+)
 
 
 def _saved_voices_hint(ctx: Context) -> str:

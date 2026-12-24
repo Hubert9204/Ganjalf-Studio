@@ -284,6 +284,7 @@ def _own_turns() -> int:
     """Ganjalf: the chat turns this load belongs to: a picture asked by a tool call is made inside
     its own turn, which waits for it. Read on the load's context."""
     from core.inference import gpu_coordinator
+
     held = gpu_coordinator.holding()
     return held.beside_turns if held is not None else 0
 

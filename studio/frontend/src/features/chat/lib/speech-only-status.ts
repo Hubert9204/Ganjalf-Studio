@@ -7,6 +7,7 @@ export type SpeechOnlyStatusInput = {
   active_model?: string | null;
   is_audio?: boolean;
   audio_type?: string | null;
+  chat_set_aside?: string | null;
 };
 
 /** Speech models are answered by synthesis, so chat must never adopt one. */
@@ -18,9 +19,11 @@ export function isSpeechOnlyStatus(status: SpeechOnlyStatusInput): boolean {
   );
 }
 
+/** The chat model is out for a moment and comes back by itself: the chat keeps it selected. */
 export function isIdleUnloadedStatus(
   status: SpeechOnlyStatusInput,
   idleUnloadArmed: boolean,
 ): boolean {
+  if (status.chat_set_aside) return true;
   return idleUnloadArmed && !status.active_model;
 }

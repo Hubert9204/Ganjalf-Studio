@@ -2494,9 +2494,21 @@ class LlamaFlagCatalogResponse(BaseModel):
     )
 
 
+def _chat_set_aside() -> Optional[str]:
+    from core.inference import gpu_coordinator
+    return gpu_coordinator.chat_set_aside()
+
+
 class InferenceStatusResponse(_InferenceRuntimeFields):
     """Current inference backend status"""
 
+    chat_set_aside: Optional[str] = Field(
+        default_factory = _chat_set_aside,
+        description = (
+            "The chat model that made room for a generation and is loaded back when it ends; null "
+            "when none is out. It is not gone: a chat keeps it selected."
+        ),
+    )
     resident_mib: Optional[int] = Field(
         None,
         description = "Best-effort memory the resident model holds, in MiB; null when unknown.",

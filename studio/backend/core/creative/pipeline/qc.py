@@ -303,7 +303,11 @@ TITLE_LEGIBILITY = (
 )
 
 
-def review_sheets(workdir: str, frames: list[dict], folder: str = "qc") -> list[str]:
+def review_sheets(
+    workdir: str,
+    frames: list[dict],
+    folder: str = "qc",
+) -> list[str]:
     """One labelled image per page (up to six scenes), using the actual exported film's frames."""
     from PIL import Image, ImageDraw
     from core.creative.apps import paths as app_paths
@@ -823,7 +827,11 @@ def check(
     return report
 
 
-def _write_report(workdir: str, report: dict, folder: str = "qc") -> None:
+def _write_report(
+    workdir: str,
+    report: dict,
+    folder: str = "qc",
+) -> None:
     folder = os.path.join(workdir, *folder.split("/"))
     os.makedirs(folder, exist_ok = True)
     with open(os.path.join(folder, "report.json"), "w", encoding = "utf-8") as handle:
