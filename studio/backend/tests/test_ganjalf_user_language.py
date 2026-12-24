@@ -52,14 +52,26 @@ def test_a_note_in_another_language_is_pointed_out():
     )
 
 
-def test_a_language_the_user_has_just_used_is_no_slip():
+def test_the_summary_of_a_long_chat_is_not_the_users_language():
+    """After a compaction a model went on in English for ten messages, and nobody told it."""
+    from core.inference import cloud_compaction
+
+    summary = cloud_compaction.summary_block(
+        "The user asked for a train and this is what is there."
+    )
     chat = [
-        {"role": "user", "content": REAL_REQUEST},
-        {"role": "assistant", "content": "Fatto."},
-        {"role": "user", "content": "This is what I get from the log and there is an error in it."},
+        {"role": "user", "content": summary},
+        {"role": "assistant", "content": cloud_compaction.SUMMARY_ACK},
+        {
+            "role": "user",
+            "content": "fai fare la revisione del gioco: e' davvero come te l'avevo chiesto?",
+        },
     ]
-    assert slipped_note("Ora passo al modulo, con le munizioni e il rinculo.", chat) is None
-    assert slipped_note("Ahora voy a poner las luces y el sonido, con una puerta más.", chat)
+    note = slipped_note("The mountain has now become a pointed peak with a large snow cap.", chat)
+    assert note and "Italian" in note
+    # Too short to tell: nothing is said, rather than taking the summary for the user.
+    chat[-1] = {"role": "user", "content": "ok vai"}
+    assert slipped_note("Ora la montagna ha una punta e la neve cade per davvero.", chat) is None
 
 
 def test_nothing_is_said_when_the_users_language_is_unknown():

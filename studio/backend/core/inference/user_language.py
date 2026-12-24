@@ -17,7 +17,9 @@ logger = logging.getLogger(__name__)
 # Words of every sentence that the other languages here do not have, or hardly.
 _WORDS = {
     "Italian": "il lo gli di della dalla sulla alla delle degli nella sono che per con una questo questa anche più perché ho hai "
-    "è ora poi non come dei dal alla sul adesso ogni quindi già cosa del nel le",
+    "è ora poi non come dei dal alla sul adesso ogni quindi già cosa del nel le fare fai fatto davvero tutto tutti "
+    "qualcosa qualcuno qualcun altro altra quello quella quando dove chi ancora senza ma ci ti avevo vorrei puoi "
+    "così molto dopo prima sempre",
     "English": "the and is are to of that this with for now it have has will be from what which you was were "
     "not let need should then next there can i'll i'm all",
     "Spanish": "el los las una para con que esta este pero también más porque ahora son del como está hay muy "
@@ -33,6 +35,7 @@ _SETS = {name: frozenset(words.split()) for name, words in _WORDS.items()}
 _CODE = re.compile(r"```.*?(?:```|\Z)|`[^`]*`|https?://\S+|\S*[/\\_]\S*", re.S)
 _TOKEN = re.compile(r"[^\W\d_]+(?:['’][^\W\d_]+)?")
 _FEWEST = 4
+_SUMMARY = "[Conversation summary]"  # cloud_compaction.SUMMARY_BLOCK_HEADER
 # What a model thinks is not said to anybody; most think in English.
 _THOUGHTS = re.compile(r"<think>.*?(?:</think>|\Z)|^.*?</think>", re.S)
 
@@ -51,20 +54,20 @@ def language_of(text: str) -> Optional[str]:
     return name if best >= _FEWEST and best >= second * 1.6 else None
 
 
-def _said_by_the_user(messages: Sequence[dict]) -> list[str]:
-    """The last two messages long enough to tell their language, newest first: "ok, vai" says nothing."""
-    said = []
+def _said_by_the_user(messages: Sequence[dict]) -> str:
+    """The last message long enough to tell its language: "ok, vai" says nothing. The summary of a long
+    chat stands in it as the user's, and its header is in English."""
     for message in reversed(messages):
         content = message.get("content")
         if message.get("role") != "user":
             continue
         if isinstance(content, list):
             content = " ".join(p.get("text", "") for p in content if isinstance(p, dict))
-        if isinstance(content, str) and language_of(content):
-            said.append(content)
-            if len(said) == 2:
-                break
-    return said
+        if not isinstance(content, str) or content.startswith(_SUMMARY):
+            continue
+        if language_of(content):
+            return content
+    return ""
 
 
 def _start(text: str) -> str:
@@ -79,12 +82,10 @@ def slipped_note(written: str, messages: Sequence[dict]) -> Optional[str]:
     if now is None:
         return None
     said = _said_by_the_user(messages)
-    # Who has just used that language reads it. A wrong note does harm: told that an Italian writes in
-    # English, a model went on in English.
-    if not said or now in [language_of(text) for text in said]:
+    wanted = language_of(said)
+    if wanted is None or wanted == now:
         return None
-    wanted = language_of(said[0])
-    wrote, asked = _start(written), _start(said[0])
+    wrote, asked = _start(written), _start(said)
     logger.info("language: wrote %r in %s to who wrote %r in %s", wrote, now, asked, wanted)
     return (
         f'Note: you just wrote to the user in {now} ("{wrote}"). They write in {wanted} ("{asked}"): '
