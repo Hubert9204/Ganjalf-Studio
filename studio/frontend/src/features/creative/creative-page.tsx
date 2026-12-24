@@ -321,6 +321,10 @@ function Workspace({ id, title, tr }: { id: string; title: string; tr: Translate
               {quality.visual_review.reason && <p className="mt-1 text-sm">{quality.visual_review.reason}</p>}
               {quality.visual_review.checks?.map(check => <p key={check.id} className="mt-1 text-sm">{ruleText(quality.rules_to_check_by_eye?.[check.id - 1] ?? String(check.id), tr)}: {check.status === "passed" ? tr("Passed", "Superato") : check.status === "failed" ? tr("Failed", "Non superato") : tr("Unverified", "Non verificato")} {check.review_source === "human" && tr("(Owner evidence)", "(Evidenza del proprietario)")} · {check.reason}</p>)}
             </Notice>}
+            {quality.look && <Notice error={quality.look.status === "failed"}>
+              {quality.look.status === "passed" ? tr("The film's frames were looked at and match the storyboard", "I fotogrammi del film sono stati guardati e corrispondono allo storyboard") : quality.look.status === "failed" ? tr("Looking at the film, something is not as it should be", "Guardando il film, qualcosa non è come dovrebbe") : tr("The film's frames were not looked at", "I fotogrammi del film non sono stati guardati")}
+              {quality.look.checks?.filter(check => check.status === "failed").map(check => <p key={check.id} className="mt-1 text-sm">{check.reason}</p>)}
+            </Notice>}
             {!quality.visual_review && Boolean(quality.rules_to_check_by_eye?.length) && <Notice>{tr("Evidence review not completed yet.", "Revisione delle evidenze non ancora completata.")}</Notice>}
             <p className="text-sm break-all">{quality.film} · {quality.checked_at}</p>
             {quality.findings?.map((f, index) => <p key={index} className="text-sm">{f.severity}: {f.message ?? f.rule ?? JSON.stringify(f)} {f.owner && "· " + f.owner}</p>)}

@@ -89,6 +89,46 @@ def rules_of(style: dict) -> tuple[dict, list[str]]:
     return values, by_eye
 
 
+def looks(doc: dict) -> list[str]:
+    """What is looked at in every film: each scene shows what the storyboard says, and nothing is broken."""
+    scenes = [s for s in doc.get("scenes") or [] if s.get("description")]
+    rules = [f"Scene {s.get('id')} shows: {str(s['description'])[:220]}" for s in scenes[:12]]
+    texts = [
+        str(t)
+        for s in doc.get("scenes") or []
+        for t in (s.get("title_text"), *((s.get("card") or {}).values()))
+        if t and not str(t).startswith("#")
+    ]
+    rules.append("No face, hand, body, animal or object is visibly deformed, cut badly or doubled")
+    if texts:
+        rules.append("These texts are whole, readable and well placed: " + " | ".join(texts)[:400])
+    return rules
+
+
+def look_text(workdir: str) -> str:
+    """For the director's answer: what the look at the finished film found."""
+    try:
+        with open(os.path.join(workdir, "qc", "report.json"), encoding = "utf-8") as handle:
+            look = json.load(handle).get("look")
+    except (OSError, ValueError):
+        return ""
+    if not look:
+        return ""
+    wrong = [c for c in look.get("checks") or [] if c["status"] == "failed"]
+    if wrong:
+        return (
+            "Looking at the finished film, the reviewer saw something wrong. Tell the user, and offer to "
+            "make those scenes again:\n"
+            + "\n".join(f"- {c['rule']}: {c['reason'][:300]}" for c in wrong)
+            + "\n"
+        )
+    if look.get("status") == "incomplete":
+        return (
+            f"The film's pictures were not reviewed ({look.get('reason')}): do not say they were.\n"
+        )
+    return "The finished film's frames were looked at and match the storyboard.\n"
+
+
 def mix_corrections(doc: dict, rules: dict) -> list[dict]:
     """Only restore scene gains outside explicit constraints, never change the approved music.
 
@@ -863,6 +903,11 @@ def _write_report(
             f"{c['rule']} — {c['reason']}"
             for c in visual.get("checks", [])
         ]
+    look = report.get("look") or {}
+    if look:
+        lines += ["", f"The film's frames, looked at (advice): **{look['status']}**."]
+        lines += [look["reason"]] if look.get("reason") else []
+        lines += [f"- {c['status']}: {c['rule']} — {c['reason']}" for c in look.get("checks", [])]
     if report.get("voice_consent"):
         consent = report["voice_consent"]
         lines += [

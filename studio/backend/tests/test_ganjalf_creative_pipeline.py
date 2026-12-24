@@ -10,6 +10,7 @@ from __future__ import annotations
 import subprocess
 import json
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
@@ -253,6 +254,7 @@ class Specialists:
         self.root = root
         self.calls: list = []
         self.fail_once: set = set()
+        self.sees_wrong = ""
 
     def __call__(
         self,
@@ -271,10 +273,14 @@ class Specialists:
                 raise RuntimeError("the model was ejected")
             getattr(self, task["id"].replace("-", "_"))(task)
         if any(t["id"] == "by-eye" for t in tasks):
-            report = json.loads((self.root / "qc" / "report.json").read_text())
+            asked = re.findall(r"^(\d+)\. (.*)", tasks[0]["task"], re.M)
             verdict = [
-                {"id": i, "status": "passed", "reason": "test stand-in"}
-                for i, _ in enumerate(report["rules_to_check_by_eye"], 1)
+                {
+                    "id": int(i),
+                    "status": "failed" if self.sees_wrong and self.sees_wrong in rule else "passed",
+                    "reason": "test stand-in",
+                }
+                for i, rule in asked
             ]
             return (
                 "Plan test: 1/1 tasks completed.\nVISUAL_QC: "
@@ -818,6 +824,43 @@ def test_quality_reloads_current_scene_settings_before_measuring(storyboard_proj
     monkeypatch.setattr(qc, "check", lambda *a, **k: {"passed": True, "defects": 0, "warnings": 0})
     assert runner.quality()["passed"]
     assert calls == [("timeline", 2.04), ("load", None), ("export", "renders/draft.mp4")]
+
+
+def test_a_film_without_rules_is_looked_at_and_what_is_wrong_is_told(
+    storyboard_project, monkeypatch
+):
+    """Two real films were delivered with nobody having looked at them: only their numbers were checked."""
+    root = storyboard_project
+    code = _brief_and_storyboard(root, title3 = "Fine")
+    director.approve(str(root), code, by = "user (chat)", user_text = f"approvo {code}")
+    team = Specialists(root)
+    team.sees_wrong = "Scene s2 shows"
+    runner = director.Run(str(root), session_id = None, plan_runner = team)
+    monkeypatch.setattr(runner, "_assemble", lambda name, event: None)
+    monkeypatch.setattr(runner, "_export", lambda path: None)
+    report = {
+        "film": "renders/draft.mp4",
+        "checked_at": "now",
+        "passed": True,
+        "defects": 0,
+        "warnings": 0,
+        "findings": [],
+        "rules_to_check_by_eye": [],
+        "facts": {"review_sheets": ["qc/frames/sheet-1.jpg"]},
+    }
+    monkeypatch.setattr(qc, "check", lambda *a, **k: json.loads(json.dumps(report)))
+    done = runner.quality()
+    assert done["passed"] and done["look"]["status"] == "failed"
+    told = qc.look_text(str(root))
+    assert "a generated sky" in told and "Tell the user" in told
+    assert "Ganjalf Studio" not in told  # what is right is not listed
+    team.sees_wrong = ""
+    assert runner.quality()["look"]["status"] == "passed"
+    assert "match the storyboard" in qc.look_text(str(root))
+    # Nobody could look: the answer may not say that somebody did.
+    runner.plan_runner = None
+    assert runner.quality()["look"]["status"] == "incomplete"
+    assert "do not say they were" in qc.look_text(str(root))
 
 
 def test_delivery_requires_a_review_certificate_before_creating_a_final_file(

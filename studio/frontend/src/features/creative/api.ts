@@ -79,6 +79,11 @@ export interface Quality {
     reason?: string;
     checks: { id: number; status: "passed" | "failed" | "unverified"; reason: string; review_source?: "model" | "human" }[];
   };
+  /** The finished film's frames looked at where no rule asked for it: advice, delivery goes on. */
+  look?: {
+    status: "passed" | "failed" | "incomplete"; reason?: string;
+    checks: { id: number; rule: string; status: "passed" | "failed" | "unverified"; reason: string }[];
+  };
 }
 export interface VoiceConsentRequest {
   scope: string; selections: string[]; takes: number; answered: boolean; decided_at: number | null;

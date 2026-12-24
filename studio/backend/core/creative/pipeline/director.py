@@ -328,6 +328,17 @@ def _not_as_asked(run: "Run", branch: Optional[list]) -> tuple[list[dict], bool]
     return wrong, again
 
 
+def _model_sees() -> bool:
+    try:
+        from core.plugins.model_router import remote_now
+        from routes.inference import get_llama_cpp_backend
+
+        backend = get_llama_cpp_backend()
+        return remote_now() is None and bool(getattr(backend, "is_vision", False))
+    except Exception:  # noqa: BLE001 - not known: the film is not looked at
+        return False
+
+
 def _the_rest(scenes: list, wanted: float) -> dict:
     """The one scene without a length gets what the others leave of the film's, or nothing."""
     lengths = [s.get("duration_seconds") if isinstance(s, dict) else 0 for s in scenes]
@@ -1182,6 +1193,10 @@ class Run:
                     + ": see qc/report.md; the measured draft is preserved"
                 )
             self.mark(name, step = "by_eye", event = "visual review passed")
+        else:
+            report["look"] = self._look(name, report, voice_consent)
+            if report.get("film"):
+                qc._write_report(self.workdir, report)
         # Certify the exact reviewed bytes and manifest, so delivery need not render a different movie.
         if voice_consent:
             qc._write_report(self.workdir, report)
@@ -1208,6 +1223,18 @@ class Run:
             )
             approvals.record_certificate(self.workdir, certificate)
         return report
+
+    def _look(self, name: str, report: dict, voice_consent: Optional[dict]) -> dict:
+        """A film without rules of its own was delivered with only its lengths and levels measured. Its
+        frames are looked at too: what is wrong is told to the user, and does not hold the film back."""
+        if self.plan_runner is None and not _model_sees():
+            return {"status": "incomplete", "reason": "the model cannot see images", "checks": []}
+        try:
+            return self._by_eye(name, "look", report, qc.looks(self.doc()), voice_consent)
+        except PipelineError as exc:
+            if self.stopped():
+                raise
+            return {"status": "incomplete", "reason": str(exc)[:300], "checks": []}
 
     def _by_eye(
         self, name: str, step: str, report: dict, rules: list[str], voice_consent: Optional[dict]
@@ -1713,6 +1740,7 @@ def tool(
                 return (
                     f"Pipeline done. Film: {delivered.get('film')} (asset {delivered.get('asset')}); quality "
                     f"control passed. Scene edits recorded after the approval: {delivered.get('changed_after_approval', 0)}.\n"
+                    + qc.look_text(workdir)
                     + "\n".join(result["log"])
                 )
             return (
