@@ -352,8 +352,12 @@ def review_sheets(
     from PIL import Image, ImageDraw
     from core.creative.apps import paths as app_paths
 
-    # Start of every scene and final frame. A reviewer can open the full-size cut frames when needed.
-    selected = [f for f in frames if f["name"] in ("start", "end") or f["name"].endswith("-after")]
+    # Every scene, and the final frame. A reviewer can open the full-size cut frames when needed.
+    selected = [
+        f
+        for f in frames
+        if f["name"] in ("start", "end") or f["name"].endswith("-after") or f.get("scene")
+    ]
     paths = []
     for offset in range(0, len(selected), 6):
         group = selected[offset : offset + 6]
@@ -391,6 +395,7 @@ def review_context(
 
     facts = report.get("facts") or {}
     frames = {f["name"]: f["path"] for f in facts.get("frames") or []}
+    shown = {f["scene"]: f["path"] for f in facts.get("scene_frames") or []}
     scenes = []
     for index, scene in enumerate(doc.get("scenes") or []):
         asset = state.asset_by_id(doc, scene.get("asset") or "") or {}
@@ -403,7 +408,7 @@ def review_context(
                 "id": scene.get("id"),
                 "title": scene.get("title"),
                 "seconds": scene.get("duration_seconds"),
-                "frame": frames.get(name),
+                "frame": shown.get(scene.get("id")) or frames.get(name),
                 "source": asset.get("path"),
                 "origin": asset.get("origin"),
                 "picture_prompt": scene.get("prompt"),
@@ -733,10 +738,35 @@ def check(
     facts["frames"] = frames
     if timeline.get("titles") and TITLE_LEGIBILITY not in by_eye:
         by_eye.append(TITLE_LEGIBILITY)
+    # What is looked at: each scene once it is there. Right after a cut that dissolves, the frame still
+    # shows the scene before, and a good film was said to have its pictures in the wrong scenes.
+    scenes = doc.get("scenes") or []
+    starts = [float(c["start"]) for c in timeline.get("clips") or []]
+    facts["scene_frames"] = in_scenes = []
+    if len(scenes) == len(starts) <= MAX_CUTS:
+        for index, (scene, start) in enumerate(zip(scenes, starts)):
+            until = starts[index + 1] if index + 1 < len(starts) else seconds
+            at = start + max(0.0, until - start) * 0.6
+            if at > end:  # a short last scene: between its dissolve and the closing fade
+                at = max(end, start + (until - start) * 0.5)
+            rel = f"{folder}/frames/scene-{index + 1}.png"
+            if _frame(film, at, rel, run):
+                name = f"scene {scene.get('id')}"
+                in_scenes.append(
+                    {
+                        "name": name,
+                        "scene": scene.get("id"),
+                        "seconds": round(at, 3),
+                        "path": rel,
+                    }
+                )
     # For the rules judged by eye, and for the look every film gets without any.
+    looked_at = in_scenes if in_scenes and len(in_scenes) == len(scenes) else frames
     try:
         facts["review_sheets"] = (
-            review_sheets(workdir, frames, folder) if frames and len(frames) == len(points) else []
+            review_sheets(workdir, looked_at, folder)
+            if frames and len(frames) == len(points)
+            else []
         )
     except (OSError, ValueError, QcError):
         facts["review_sheets"] = []

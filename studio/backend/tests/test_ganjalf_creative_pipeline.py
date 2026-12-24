@@ -7,6 +7,7 @@ test cut; the pipeline's agents are replaced by stand-ins where a model would ru
 
 from __future__ import annotations
 
+import io
 import subprocess
 import json
 import os
@@ -513,14 +514,22 @@ def test_a_film_without_rules_is_looked_at_with_real_frames_until_its_delivery(
         str(project),
         {"goal": "A walk", "duration_seconds": 4, "formats": ["640x360"], "language": "it"},
     )
-    ids = {a["path"].rsplit("/", 1)[-1]: a["id"] for a in layout.read(str(project))[0]["assets"]}
+    from PIL import Image
+
+    def picture(name, colour):
+        made = io.BytesIO()
+        Image.new("RGB", (640, 360), colour).save(made, "PNG")
+        return _add_asset(project, f"assets/generated/{name}.png", "image", made.getvalue())
+
+    ids = {"s1": picture("red", (200, 30, 30)), "s2": picture("blue", (30, 30, 200))}
     scenes = [
         {
             "id": f"s{i}",
             "title": "Walk",
             "description": "the test pattern",
             "duration_seconds": 2,
-            "asset": ids["logo.png"],
+            "asset": ids[f"s{i}"],
+            "transition": "dissolve",
         }
         for i in (1, 2)
     ]
@@ -533,6 +542,10 @@ def test_a_film_without_rules_is_looked_at_with_real_frames_until_its_delivery(
     asked = next(call[2]["tasks"][0]["task"] for call in team.calls if call[1] == ["by-eye"])
     sheet = re.search(r"qc/frames/review-1\.jpg", asked)
     assert sheet and (project / sheet[0]).is_file()
+    # Each scene is shown when it is there, not while the one before still dissolves into it.
+    with Image.open(project / sheet[0]) as opened:
+        first, second = (opened.convert("RGB").getpixel((x, 150)) for x in (256, 768))
+    assert first[0] > 4 * first[2] and second[2] > 2 * second[0], (first, second)
     report = json.loads((project / "qc" / "report.json").read_text(encoding = "utf-8"))
     assert report["film"].startswith("deliver/") and report["look"]["status"] == "failed"
     assert "Tell the user" in qc.look_text(str(project))
