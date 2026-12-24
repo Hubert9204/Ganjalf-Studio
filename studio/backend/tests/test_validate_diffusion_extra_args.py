@@ -60,9 +60,11 @@ class TestValidateDropsDiffusionExtraArgs(unittest.TestCase):
                 "_resolve_inherited_extra_args",
                 return_value = ["--ctx-size", "8192"],
             ),
-            patch.object(route, "_classify_diffusion_gguf", return_value = diffusion_kind),
+            patch.object(
+                route.memory_estimate, "_classify_diffusion_gguf", return_value = diffusion_kind
+            ),
             patch.object(route, "_resolve_gguf_gpu_ids_for_request", new = _noop_gpu_ids),
-            patch.object(route, "_effective_load_in_4bit", return_value = True),
+            patch.object(route.memory_estimate, "_effective_load_in_4bit", return_value = True),
             patch.object(route, "_guard_chat_load_against_training", new = _capture),
         ):
             asyncio.run(route.validate_model(request, current_subject = "test-user"))
@@ -121,9 +123,9 @@ class TestValidateJudgesTheListBeforeRewritingIt(unittest.TestCase):
             ),
             patch.object(route.ModelConfig, "from_identifier", return_value = config),
             patch.object(route, "_resolve_inherited_extra_args", return_value = list(extra_args)),
-            patch.object(route, "_classify_diffusion_gguf", return_value = False),
+            patch.object(route.memory_estimate, "_classify_diffusion_gguf", return_value = False),
             patch.object(route, "_resolve_gguf_gpu_ids_for_request", new = _noop_gpu_ids),
-            patch.object(route, "_effective_load_in_4bit", return_value = True),
+            patch.object(route.memory_estimate, "_effective_load_in_4bit", return_value = True),
             patch.object(route, "_guard_chat_load_against_training", new = lambda *a, **k: None),
         ):
             return asyncio.run(route.validate_model(request, current_subject = "test-user"))
@@ -192,9 +194,11 @@ class TestValidateTranslatesManualNgl(unittest.TestCase):
             ),
             patch.object(route.ModelConfig, "from_identifier", return_value = config),
             patch.object(route, "_resolve_inherited_extra_args", return_value = list(extra_args)),
-            patch.object(route, "_classify_diffusion_gguf", return_value = diffusion_kind),
+            patch.object(
+                route.memory_estimate, "_classify_diffusion_gguf", return_value = diffusion_kind
+            ),
             patch.object(route, "_resolve_gguf_gpu_ids_for_request", new = _noop_gpu_ids),
-            patch.object(route, "_effective_load_in_4bit", return_value = True),
+            patch.object(route.memory_estimate, "_effective_load_in_4bit", return_value = True),
             patch.object(route, "_guard_chat_load_against_training", new = _capture),
         ):
             asyncio.run(route.validate_model(request, current_subject = "test-user"))
@@ -239,9 +243,9 @@ class TestValidateTranslatesManualNgl(unittest.TestCase):
             ),
             patch.object(route.ModelConfig, "from_identifier", return_value = config),
             patch.object(route, "_resolve_inherited_extra_args", return_value = ["-ngl", "20"]),
-            patch.object(route, "_classify_diffusion_gguf", return_value = False),
+            patch.object(route.memory_estimate, "_classify_diffusion_gguf", return_value = False),
             patch.object(route, "_resolve_gguf_gpu_ids_for_request", new = _noop_gpu_ids),
-            patch.object(route, "_effective_load_in_4bit", return_value = True),
+            patch.object(route.memory_estimate, "_effective_load_in_4bit", return_value = True),
             patch.object(route, "_guard_chat_load_against_training", new = _capture),
         ):
             asyncio.run(route.validate_model(request, current_subject = "test-user"))
@@ -349,9 +353,9 @@ class TestValidateTranslatesManualTensorSplit(unittest.TestCase):
             ),
             patch.object(route.ModelConfig, "from_identifier", return_value = config),
             patch.object(route, "_resolve_inherited_extra_args", return_value = list(extra_args)),
-            patch.object(route, "_classify_diffusion_gguf", return_value = False),
+            patch.object(route.memory_estimate, "_classify_diffusion_gguf", return_value = False),
             patch.object(route, "_resolve_gguf_gpu_ids_for_request", new = _noop_gpu_ids),
-            patch.object(route, "_effective_load_in_4bit", return_value = True),
+            patch.object(route.memory_estimate, "_effective_load_in_4bit", return_value = True),
             patch.object(route, "_guard_chat_load_against_training", new = _capture),
         ):
             asyncio.run(route.validate_model(request, current_subject = "test-user"))
@@ -414,9 +418,11 @@ class TestValidateRefusesWhatLoadWouldRefuse(unittest.TestCase):
             ),
             patch.object(route.ModelConfig, "from_identifier", return_value = config),
             patch.object(route, "_resolve_inherited_extra_args", return_value = extra_args),
-            patch.object(route, "_classify_diffusion_gguf", return_value = diffusion_kind),
+            patch.object(
+                route.memory_estimate, "_classify_diffusion_gguf", return_value = diffusion_kind
+            ),
             patch.object(route, "_resolve_gguf_gpu_ids_for_request", new = _noop_gpu_ids),
-            patch.object(route, "_effective_load_in_4bit", return_value = True),
+            patch.object(route.memory_estimate, "_effective_load_in_4bit", return_value = True),
             patch.object(route, "_effective_parallel_slots", side_effect = lambda n, **_: n),
             patch.object(route, "_guard_chat_load_against_training", new = lambda *a, **k: None),
         ):
@@ -456,8 +462,8 @@ class TestEmbeddingSlotClampInTheBatchFloor(unittest.TestCase):
         **kwargs,
     ):
         config = SimpleNamespace(identifier = "someone/embed-gguf", gguf_file = None)
-        with patch.object(route, "_is_embedding_gguf", return_value = is_embedding):
-            return route._embedding_clamped_slots(
+        with patch.object(route.memory_estimate, "_is_embedding_gguf", return_value = is_embedding):
+            return route.memory_estimate._embedding_clamped_slots(
                 config,
                 slots,
                 extra_args = extra_args,
@@ -500,7 +506,7 @@ class TestEmbeddingSlotClampInTheBatchFloor(unittest.TestCase):
         # nothing is relaxed on a guess.
         route = _load_route_module("inf_route_embed_clamp_5")
         config = SimpleNamespace(identifier = "someone/gguf", gguf_file = None, gguf_hf_repo = None)
-        self.assertFalse(route._is_embedding_gguf(config))
+        self.assertFalse(route.memory_estimate._is_embedding_gguf(config))
 
     def test_an_uncached_embedding_identifier_stays_fail_closed(self):
         route = _load_route_module("inf_route_embed_clamp_6")
@@ -510,8 +516,8 @@ class TestEmbeddingSlotClampInTheBatchFloor(unittest.TestCase):
             gguf_hf_repo = "Qwen/Qwen3-Embedding-4B-GGUF",
             gguf_variant = "Q4_K_M",
         )
-        with patch.object(route, "_local_gguf_main_path", return_value = None):
-            self.assertFalse(route._is_embedding_gguf(config))
+        with patch.object(route.memory_estimate, "_local_gguf_main_path", return_value = None):
+            self.assertFalse(route.memory_estimate._is_embedding_gguf(config))
 
 
 class TestValidateAllowsTheEmbeddingClampedBatch(TestValidateRefusesWhatLoadWouldRefuse):
@@ -519,7 +525,7 @@ class TestValidateAllowsTheEmbeddingClampedBatch(TestValidateRefusesWhatLoadWoul
 
     def test_an_embedding_gguf_may_batch_at_its_micro_batch(self):
         route = _load_route_module("inf_route_validate_embed_1")
-        with patch.object(route, "_is_embedding_gguf", return_value = True):
+        with patch.object(route.memory_estimate, "_is_embedding_gguf", return_value = True):
             resp = self._validate(
                 route,
                 extra_args = ["-b", "2", "-ub", "2"],
@@ -530,7 +536,7 @@ class TestValidateAllowsTheEmbeddingClampedBatch(TestValidateRefusesWhatLoadWoul
     def test_a_chat_gguf_is_still_refused(self):
         route = _load_route_module("inf_route_validate_embed_2")
         with (
-            patch.object(route, "_is_embedding_gguf", return_value = False),
+            patch.object(route.memory_estimate, "_is_embedding_gguf", return_value = False),
             self.assertRaises(Exception) as caught,
         ):
             self._validate(route, extra_args = ["-b", "2", "-ub", "2"], n_parallel = 4)
@@ -541,7 +547,7 @@ class TestValidateAllowsTheEmbeddingClampedBatch(TestValidateRefusesWhatLoadWoul
         # llama-server aborts on a batch of 1 at any slot count.
         route = _load_route_module("inf_route_validate_embed_3")
         with (
-            patch.object(route, "_is_embedding_gguf", return_value = True),
+            patch.object(route.memory_estimate, "_is_embedding_gguf", return_value = True),
             self.assertRaises(Exception) as caught,
         ):
             self._validate(route, extra_args = ["-b", "1", "-ub", "1"], n_parallel = 4)

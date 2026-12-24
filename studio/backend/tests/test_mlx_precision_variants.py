@@ -482,17 +482,24 @@ def test_memory_estimate_prices_the_picked_folder(monkeypatch, tmp_path):
     folder = _cached_repo(monkeypatch, tmp_path, _REPO, "6-bit")
     (folder / "config.json").write_text(json.dumps({"model_type": "raon1_mini"}))
     (folder / "model.safetensors").write_bytes(b"x")
-    monkeypatch.setattr(ri, "_estimate_hf_cache_roots", lambda: [str(tmp_path / "hub")])
+    monkeypatch.setattr(
+        ri.memory_estimate, "_estimate_hf_cache_roots", lambda: [str(tmp_path / "hub")]
+    )
     config = SimpleNamespace(
         path = _REPO, identifier = _REPO, is_local = False, is_lora = False, is_gguf = False
     )
-    assert ri._local_mlx_model_dir(SimpleNamespace(**vars(config), gguf_variant = None)) is None
-    assert ri._local_mlx_model_dir(SimpleNamespace(**vars(config), gguf_variant = "6-bit")) == str(
-        folder
+    assert (
+        ri.memory_estimate._local_mlx_model_dir(SimpleNamespace(**vars(config), gguf_variant = None))
+        is None
     )
+    assert ri.memory_estimate._local_mlx_model_dir(
+        SimpleNamespace(**vars(config), gguf_variant = "6-bit")
+    ) == str(folder)
     (folder.parent / "config.json").write_text(json.dumps({"model_type": "qwen3"}))
     (folder.parent / "model.safetensors").write_bytes(b"x")
-    picked = ri._local_mlx_model_dir(SimpleNamespace(**vars(config), gguf_variant = "6-bit"))
+    picked = ri.memory_estimate._local_mlx_model_dir(
+        SimpleNamespace(**vars(config), gguf_variant = "6-bit")
+    )
     assert picked == str(folder)
     assert mlx_memory._snapshot_config(picked)["model_type"] == "raon1_mini"
 

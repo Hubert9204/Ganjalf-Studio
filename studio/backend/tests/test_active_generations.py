@@ -417,7 +417,9 @@ def _stub_standard_load_route(monkeypatch):
             )
         ),
     )
-    monkeypatch.setattr(inf_mod, "_effective_load_in_4bit", lambda config, requested: False)
+    monkeypatch.setattr(
+        inf_mod.memory_estimate, "_effective_load_in_4bit", lambda config, requested: False
+    )
     monkeypatch.setattr(inf_mod, "_resolve_inherited_extra_args", lambda *a, **k: None)
     monkeypatch.setattr(inf_mod, "_guard_chat_load_against_training", lambda *a, **k: None)
     return inf_mod

@@ -130,7 +130,7 @@ def test_a_drafter_budget_prices_the_largest_file_of_a_shared_basename(tmp_path,
     carries it: keeping one entry per name would charge whichever quant a frozenset yielded."""
     import huggingface_hub
 
-    from routes.inference import _cached_repo_gguf_bytes
+    from routes.memory_estimate import _cached_repo_gguf_bytes
     from utils.models import drafters
 
     repo = _cache_repo(

@@ -482,7 +482,7 @@ def test_admission_sizing_counts_companions_when_the_token_is_refused(monkeypatc
         )
 
     monkeypatch.setattr(huggingface_hub, "model_info", model_info)
-    sized = inference_routes._remote_gguf_companion_bytes(
+    sized = inference_routes.memory_estimate._remote_gguf_companion_bytes(
         "unsloth/Qwen3-VL-2B-Instruct-GGUF", hf_token = OAUTH, include_mmproj = True
     )
     assert sized == 800_000_000
@@ -537,7 +537,9 @@ def test_an_explicit_remote_drafter_is_sized_without_a_refused_token(monkeypatch
         )
 
     monkeypatch.setattr(huggingface_hub, "model_info", model_info)
-    sized = inference_routes._remote_drafter_repo_bytes("org/big-drafter-GGUF", hf_token = OAUTH)
+    sized = inference_routes.memory_estimate._remote_drafter_repo_bytes(
+        "org/big-drafter-GGUF", hf_token = OAUTH
+    )
     assert sized == 30 * 1024**3
 
 

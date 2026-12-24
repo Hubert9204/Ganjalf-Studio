@@ -302,8 +302,8 @@ def test_mlx_chat_need_prices_one_row_the_prompt_cache_and_a_batch_row_per_extra
     breakdown = SimpleNamespace(
         total_bytes = 3 * gib, weights_bytes = gib, kv_bytes = gib // 2, compute_bytes = gib // 4
     )
-    estimate = inf._MlxLoadEstimate(breakdown, None, (), True)
-    monkeypatch.setattr(inf, "_mlx_load_estimate", lambda *a: (None, estimate))
+    estimate = inf.memory_estimate._MlxLoadEstimate(breakdown, None, (), True)
+    monkeypatch.setattr(inf.memory_estimate, "_mlx_load_estimate", lambda *a: (None, estimate))
     from core.inference.mlx_memory import _PROMPT_CACHE_MIB
 
     cache_mib = lambda: 1024 if _PROMPT_CACHE_MIB.get() is None else _PROMPT_CACHE_MIB.get()
@@ -313,20 +313,23 @@ def test_mlx_chat_need_prices_one_row_the_prompt_cache_and_a_batch_row_per_extra
         lambda **k: (10 << 30) - k["retains_history"] * (cache_mib() << 20),
     )
     mlx = SimpleNamespace(is_gguf = False)
-    assert inf._mlx_chat_need(None, mlx, "m") is None  # not on Metal
+    assert inf.memory_estimate._mlx_chat_need(None, mlx, "m") is None  # not on Metal
     monkeypatch.setattr(inf, "_unified_metal_host", lambda: True)
-    need, growth = inf._mlx_chat_need(None, mlx, "m", 4)
+    need, growth = inf.memory_estimate._mlx_chat_need(None, mlx, "m", 4)
     assert (need, growth) == (4096 + 3 * 768, {"mib": 3072, "row_mib": 768, "slots": 4})
     # The prompt cache the load chose is reserved, not the default share.
-    assert inf._mlx_chat_need(SimpleNamespace(cache_ram = 0), mlx, "m", 4)[0] == 3072 + 3 * 768
+    assert (
+        inf.memory_estimate._mlx_chat_need(SimpleNamespace(cache_ram = 0), mlx, "m", 4)[0]
+        == 3072 + 3 * 768
+    )
     # A drafter that spent the prompt cache's share leaves the cache only the room the load caps it to.
     for room, reserved in ((256 << 20, 256), (4 * gib, 1024)):
         stretched = estimate._replace(cache_room = room)
-        monkeypatch.setattr(inf, "_mlx_load_estimate", lambda *a: (None, stretched))
-        assert inf._mlx_chat_need(None, mlx, "m", 4)[0] == 3072 + reserved + 3 * 768
+        monkeypatch.setattr(inf.memory_estimate, "_mlx_load_estimate", lambda *a: (None, stretched))
+        assert inf.memory_estimate._mlx_chat_need(None, mlx, "m", 4)[0] == 3072 + reserved + 3 * 768
     offloaded = estimate._replace(offloaded = True)
-    monkeypatch.setattr(inf, "_mlx_load_estimate", lambda *a: (None, offloaded))
-    assert inf._mlx_chat_need(None, mlx, "m", 4) is None
+    monkeypatch.setattr(inf.memory_estimate, "_mlx_load_estimate", lambda *a: (None, offloaded))
+    assert inf.memory_estimate._mlx_chat_need(None, mlx, "m", 4) is None
 
 
 def test_chat_fit_kwargs(monkeypatch):

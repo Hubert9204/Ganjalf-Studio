@@ -218,10 +218,10 @@ def _apply_cell(monkeypatch, platform_row, accelerator_row) -> None:
 @pytest.fixture(autouse = True)
 def _clear_estimate_caches():
     """Both module caches outlive a cell, so clear them each time or stale entries satisfy assertions."""
-    ri._estimate_files_cache.clear()
+    ri.memory_estimate._estimate_files_cache.clear()
     ri._estimate_config_cache.clear()
     yield
-    ri._estimate_files_cache.clear()
+    ri.memory_estimate._estimate_files_cache.clear()
     ri._estimate_config_cache.clear()
 
 
@@ -539,7 +539,7 @@ def test_platform_matrix_every_shape_is_internally_consistent(
 
     for shape in SHAPE_NAMES:
         for n_ctx in CONTEXTS:
-            ri._estimate_files_cache.clear()
+            ri.memory_estimate._estimate_files_cache.clear()
             response = _price(shapes, shape, n_ctx = n_ctx)
             _assert_core_invariants(response, cell = cell, shape = shape, note = f"n_ctx={n_ctx}")
 
@@ -556,7 +556,7 @@ def test_platform_matrix_weights_do_not_move_with_the_context_slider(
         weights: list[int] = []
         kv: list[int] = []
         for n_ctx in CONTEXTS:
-            ri._estimate_files_cache.clear()
+            ri.memory_estimate._estimate_files_cache.clear()
             response = _price(shapes, shape, n_ctx = n_ctx)
             weights.append(response.weights_bytes)
             kv.append(response.kv_bytes)
@@ -596,7 +596,7 @@ def test_platform_matrix_settings_do_not_break_the_itemization(
 
     for shape in ("gqa", "swa", "pure_ssm", "vision_projector", "mtp_drafter"):
         for note, kwargs in settings:
-            ri._estimate_files_cache.clear()
+            ri.memory_estimate._estimate_files_cache.clear()
             kwargs = {"n_ctx": 32768, **kwargs}
             response = _price(shapes, shape, **kwargs)
             _assert_core_invariants(response, cell = cell, shape = shape, note = note)
@@ -611,7 +611,7 @@ def test_platform_matrix_an_offloaded_byte_is_never_a_freed_byte(
     cell = f"{platform[0]}-{accelerator[0]}"
 
     for shape in ("gqa", "vision_projector", "mtp_drafter", "nextn_mtp"):
-        ri._estimate_files_cache.clear()
+        ri.memory_estimate._estimate_files_cache.clear()
         resident = _price(shapes, shape, n_ctx = 32768)
 
         for note, kwargs in (
@@ -620,7 +620,7 @@ def test_platform_matrix_an_offloaded_byte_is_never_a_freed_byte(
             ("no-mmproj-offload", dict(llama_extra_args = ["--no-mmproj-offload"])),
             ("cpu device", dict(llama_extra_args = ["--device", "none"])),
         ):
-            ri._estimate_files_cache.clear()
+            ri.memory_estimate._estimate_files_cache.clear()
             offloaded = _price(shapes, shape, n_ctx = 32768, **kwargs)
             _assert_core_invariants(offloaded, cell = cell, shape = shape, note = note)
 
@@ -646,7 +646,7 @@ def test_platform_matrix_a_probed_empty_inventory_shows_no_gpu_footprint(
     cpu_only = accelerator[0] == _CPU_ONLY
 
     for shape in ("gqa", "pure_ssm", "vision_projector"):
-        ri._estimate_files_cache.clear()
+        ri.memory_estimate._estimate_files_cache.clear()
         response = _price(shapes, shape, n_ctx = 32768)
         _assert_core_invariants(response, cell = cell, shape = shape)
 
@@ -672,7 +672,7 @@ def test_platform_matrix_an_unsizable_kv_still_carries_its_layer_count(
     _apply_cell(monkeypatch, platform, accelerator)
     cell = f"{platform[0]}-{accelerator[0]}"
 
-    ri._estimate_files_cache.clear()
+    ri.memory_estimate._estimate_files_cache.clear()
     response = _price(shapes, "pure_ssm", n_ctx = 131072)
     assert response.kv_estimable is False, f"[{cell}]"
     assert response.layer_count == 48, (
@@ -680,7 +680,7 @@ def test_platform_matrix_an_unsizable_kv_still_carries_its_layer_count(
         f"{response.layer_count}; without it the offload split has no denominator"
     )
 
-    ri._estimate_files_cache.clear()
+    ri.memory_estimate._estimate_files_cache.clear()
     pinned = _price(shapes, "pure_ssm", n_ctx = 131072, gpu_memory_mode = "manual", gpu_layers = 0)
     _assert_core_invariants(pinned, cell = cell, shape = "pure_ssm", note = "-ngl 0")
     assert (
@@ -696,7 +696,7 @@ def test_platform_matrix_an_unreadable_header_answers_without_inventing_a_cache(
     _apply_cell(monkeypatch, platform, accelerator)
     cell = f"{platform[0]}-{accelerator[0]}"
 
-    ri._estimate_files_cache.clear()
+    ri.memory_estimate._estimate_files_cache.clear()
     response = _price(shapes, "truncated_header", n_ctx = 131072)
     _assert_core_invariants(response, cell = cell, shape = "truncated_header")
     assert response.kv_estimable is False, f"[{cell}]"
@@ -708,13 +708,13 @@ def test_platform_matrix_the_itemization_is_five_terms_not_four(monkeypatch, sha
     """Four terms sum to the total only without a vision projector; projector_runtime_bytes is the fifth."""
     _apply_cell(monkeypatch, PLATFORMS[0], ACCELERATORS[0])
 
-    ri._estimate_files_cache.clear()
+    ri.memory_estimate._estimate_files_cache.clear()
     plain = _price(shapes, "gqa", n_ctx = 32768)
     four = plain.weights_bytes + plain.kv_bytes + plain.compute_bytes + plain.drafter_runtime_bytes
     assert plain.projector_runtime_bytes == 0
     assert four == plain.total_bytes
 
-    ri._estimate_files_cache.clear()
+    ri.memory_estimate._estimate_files_cache.clear()
     vision = _price(shapes, "vision_projector", n_ctx = 32768)
     four = (
         vision.weights_bytes + vision.kv_bytes + vision.compute_bytes + vision.drafter_runtime_bytes
@@ -755,7 +755,7 @@ def test_platform_matrix_the_metal_budget_is_never_reached(
                 dict(n_ctx = 0, llama_extra_args = ["-c", "0"]),
                 dict(n_ctx = 131072, gpu_memory_mode = "manual", gpu_layers = 0),
             ):
-                ri._estimate_files_cache.clear()
+                ri.memory_estimate._estimate_files_cache.clear()
                 _price(shapes, shape, **kwargs)
         if not apple:
             break
@@ -774,7 +774,7 @@ def test_platform_matrix_the_platform_label_alone_changes_nothing(monkeypatch, s
                 continue
             with pytest.MonkeyPatch.context() as patcher:
                 _apply_cell(patcher, platform_row, accelerator_row)
-                ri._estimate_files_cache.clear()
+                ri.memory_estimate._estimate_files_cache.clear()
                 response = _price(shapes, "gqa", n_ctx = 32768)
                 answers[(platform_row[0], accelerator_row[0])] = (
                     response.total_bytes,
@@ -817,11 +817,11 @@ def test_platform_matrix_the_probed_inventory_owns_the_split_on_a_vulkan_build(
         staticmethod(lambda gpu_indices = None: len(gpu_indices) if gpu_indices is not None else 0),
     )
 
-    ri._estimate_files_cache.clear()
+    ri.memory_estimate._estimate_files_cache.clear()
     unpinned = _price(shapes, "gqa", n_ctx = 32768, tensor_parallel = True)
     _assert_core_invariants(unpinned, cell = cell, shape = "gqa", note = "unpinned tensor")
 
-    ri._estimate_files_cache.clear()
+    ri.memory_estimate._estimate_files_cache.clear()
     pinned = _price(shapes, "gqa", n_ctx = 32768, tensor_parallel = True, selected_gpu_ids = [0, 1])
     _assert_core_invariants(pinned, cell = cell, shape = "gqa", note = "pinned tensor")
 
@@ -858,7 +858,7 @@ def test_platform_matrix_the_tensor_latch_lookup_runs_on_every_cell(
 
     monkeypatch.setattr(LlamaCppBackend, "_tensor_quant_kv_unsupported_binary", classmethod(_spy))
 
-    ri._estimate_files_cache.clear()
+    ri.memory_estimate._estimate_files_cache.clear()
     response = _price(
         shapes,
         "gqa",
@@ -884,7 +884,7 @@ def test_platform_matrix_a_manual_zero_offload_is_honoured_on_an_unreadable_head
     monkeypatch, shapes
 ):
     _apply_cell(monkeypatch, PLATFORMS[0], ACCELERATORS[0])
-    ri._estimate_files_cache.clear()
+    ri.memory_estimate._estimate_files_cache.clear()
     manual = dict(gpu_memory_mode = "manual", gpu_layers = 0)
     pinned = _price(shapes, "truncated_header", n_ctx = 32768, **manual)
     assert pinned.layer_count is None

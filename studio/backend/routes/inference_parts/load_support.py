@@ -91,7 +91,7 @@ async def _resolve_gguf_gpu_ids_for_request(
     llama_backend = get_llama_cpp_backend()
     is_vulkan_build = await asyncio.to_thread(llama_backend.is_vulkan_build)
     if diffusion_kind is _DIFFUSION_KIND_UNSET:
-        diffusion_kind = _classify_diffusion_gguf(config)
+        diffusion_kind = memory_estimate._classify_diffusion_gguf(config)
     confirmed_diffusion = diffusion_kind is True
     definitively_non_diffusion = diffusion_kind is False
     # Off-loop: get_device() waits on the detection lock, i.e. the cold torch import.
@@ -557,7 +557,7 @@ async def _prepare_load_placement(
     requested = request.gpu_ids or None
     if not config.is_gguf:
         return _LoadPlacement(requested, None, False, False)
-    diffusion_kind = _classify_diffusion_gguf(config)
+    diffusion_kind = memory_estimate._classify_diffusion_gguf(config)
     resolved, is_vulkan = await _resolve_gguf_gpu_ids_for_request(
         config, requested, diffusion_kind = diffusion_kind
     )

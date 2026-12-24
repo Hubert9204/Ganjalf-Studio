@@ -1,12 +1,85 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
-# Memory estimates for a load: GGUF runtime bytes, KV cache, drafters and projectors, disk residency, MLX estimates, embedding slot clamps, diffusion GGUF classification and the reasoning-budget preflight.
-#
-# A part of routes/inference.py, not a module (its folder has no __init__.py on purpose):
-# routes.inference runs this file with its own globals (see _run_part there), so every name used here
-# is defined or imported in routes/inference.py or an earlier part. Never import it;
-# scripts/inference_split/check_names.py checks that the names resolve.
+"""Memory estimates for a load: GGUF runtime bytes, KV cache, drafters and projectors, disk residency,
+MLX estimates, embedding slot clamps, diffusion GGUF classification and the reasoning-budget preflight.
+
+A module of its own: what it uses is imported here. The few things it asks of routes.inference (the
+running server, how the hub is asked) are the functions right below the imports, looked up when called
+because routes.inference imports this file.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib as _hashlib
+import json
+import os
+import re as _re
+import sys
+import threading
+import time
+from dataclasses import replace
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, NamedTuple, Optional
+
+from fastapi import HTTPException
+
+from core.inference.llama_cpp import (
+    LlamaCppBackend,
+    _emitted_n_batch,
+    _extra_args_n_ubatch,
+    _kv_bytes_per_elem,
+    _kv_unified_from_args,
+    _planned_flash_attn_state,
+    _planned_main_cache_types,
+    _planned_scratch_cache_type,
+    _reserved_flash_attn_state,
+    _swa_full_from_args_or_env,
+)
+from core.inference.llama_server_args import (
+    resolve_reasoning_budget,
+    resolve_reasoning_budget_message,
+)
+from hub.utils.hf_tokens import call_hub_with_anonymous_retry
+from loggers import get_logger
+from models.inference import LoadRequest, ValidateModelRequest
+from utils.models import ModelConfig
+from utils.models.checkpoints import is_full_finetune_output
+
+logger = get_logger(__name__)
+
+if TYPE_CHECKING:
+    from types import ModuleType
+
+
+def _inference() -> ModuleType:
+    from routes import inference
+    return inference
+
+
+def get_llama_cpp_backend() -> LlamaCppBackend:
+    return _inference().get_llama_cpp_backend()
+
+
+def _offline_guarded(targets, fn, /, *args, **kwargs):
+    return _inference()._offline_guarded(targets, fn, *args, **kwargs)
+
+
+def _discoverable_drafters(model_path: str) -> Optional[list]:
+    return _inference()._discoverable_drafters(model_path)
+
+
+def _effective_parallel_slots(n_parallel: int, *, diffusion_kind: Optional[bool] = None) -> int:
+    return _inference()._effective_parallel_slots(n_parallel, diffusion_kind = diffusion_kind)
+
+
+def _gpu_placement_paravirtual() -> Optional[bool]:
+    return _inference()._gpu_placement_paravirtual()
+
+
+def _unified_metal_host() -> bool:
+    return _inference()._unified_metal_host()
 
 
 def _effective_load_in_4bit(config: ModelConfig, requested: bool) -> bool:

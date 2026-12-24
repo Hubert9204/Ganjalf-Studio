@@ -3602,6 +3602,7 @@ async def _aiter_llama_stream_items(
                 raise asyncio.CancelledError()
 
 
+from routes import memory_estimate
 from models.inference import requested_thinking_budget
 from models.inference import (
     _InferenceRuntimeFields,
@@ -3985,6 +3986,7 @@ studio_router = APIRouter()
 # Parts of this module, kept in their own files. Each runs here, with this module's globals, in the
 # order it held in this file, so the module is the same as when they were inline: same names, same
 # route order, and patches on routes.inference.<name> reach them. See scripts/inference_split.
+# They are being made modules one at a time: routes/memory_estimate.py is one, called by its name.
 # ──────────────────────────────────────────────────────────────────────────
 
 
@@ -4005,7 +4007,6 @@ _run_part("switch_gate")
 _run_part("request_inputs")
 _run_part("auto_switch")
 _run_part("preview_gpu_seats")
-_run_part("memory_estimate")
 _run_part("load_support")
 _run_part("jobs_permissions")
 _run_part("model_lifecycle")

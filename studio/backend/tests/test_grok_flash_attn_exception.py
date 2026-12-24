@@ -225,7 +225,7 @@ class TestEverySeamHandsTheArchitectureOver:
     def test_the_memory_estimate_route_does(self):
         import routes.inference as ri
 
-        source = inspect.getsource(ri._gguf_runtime_bytes)
+        source = inspect.getsource(ri.memory_estimate._gguf_runtime_bytes)
         calls = _calls_to(source, "_planned_flash_attn_state")
         assert calls, "the estimate no longer resolves an attention plan"
         for call in calls:

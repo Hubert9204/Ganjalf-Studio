@@ -55,10 +55,10 @@ _QWEN3_FIELDS = {
 
 @pytest.fixture(autouse = True)
 def _clear_flash_attn_parity_caches():
-    ri._estimate_files_cache.clear()
+    ri.memory_estimate._estimate_files_cache.clear()
     ri._estimate_config_cache.clear()
     yield
-    ri._estimate_files_cache.clear()
+    ri.memory_estimate._estimate_files_cache.clear()
     ri._estimate_config_cache.clear()
 
 
@@ -119,7 +119,9 @@ def _kv_bytes(
     cache_type,
     slots = 1,
 ):
-    return ri._gguf_runtime_bytes(path, ctx, None, slots, cache_type, False).kv_bytes
+    return ri.memory_estimate._gguf_runtime_bytes(
+        path, ctx, None, slots, cache_type, False
+    ).kv_bytes
 
 
 @pytest.mark.parametrize("cache_type", ["q8_0", "q4_0", "q5_1", "iq4_nl"])
@@ -178,8 +180,10 @@ def test_a_cache_wider_than_f16_does_not_force_flash_attention(qwen3_shaped_gguf
 def test_a_quantized_v_in_the_extra_arguments_is_read_the_same_way(qwen3_shaped_gguf):
     """The panel field is not the only way to ask for one. An extras-supplied
     --cache-type-v must reach the same rule, because it reaches the same child."""
-    field = ri._gguf_runtime_bytes(qwen3_shaped_gguf, 4096, None, 1, "q4_0", False).kv_bytes
-    extras = ri._gguf_runtime_bytes(
+    field = ri.memory_estimate._gguf_runtime_bytes(
+        qwen3_shaped_gguf, 4096, None, 1, "q4_0", False
+    ).kv_bytes
+    extras = ri.memory_estimate._gguf_runtime_bytes(
         qwen3_shaped_gguf,
         4096,
         ["--cache-type-k", "q4_0", "--cache-type-v", "q4_0"],
@@ -195,10 +199,10 @@ def test_a_quantized_v_in_the_extra_arguments_is_read_the_same_way(qwen3_shaped_
 
 def test_a_cpu_only_manual_launch_is_not_charged_for_a_pinned_card(monkeypatch, qwen3_shaped_gguf):
     """A zero-layer manual launch is CPU-only and must not be charged for pinned cards."""
-    one = ri._gguf_runtime_bytes(
+    one = ri.memory_estimate._gguf_runtime_bytes(
         qwen3_shaped_gguf, 32768, None, 4, "f16", False, None, None, n_devices = 1
     )
-    two = ri._gguf_runtime_bytes(
+    two = ri.memory_estimate._gguf_runtime_bytes(
         qwen3_shaped_gguf, 32768, None, 4, "f16", False, None, None, n_devices = 2
     )
     assert (
@@ -211,7 +215,7 @@ def test_a_cpu_only_manual_launch_is_not_charged_for_a_pinned_card(monkeypatch, 
         seen["n_devices"] = kwargs.get("n_devices")
         raise RuntimeError("stop here; the argument is the whole assertion")
 
-    monkeypatch.setattr(ri, "_gguf_memory_breakdown", _spy)
+    monkeypatch.setattr(ri.memory_estimate, "_gguf_memory_breakdown", _spy)
     monkeypatch.setattr(
         ri,
         "_cached_estimate_config",
@@ -245,19 +249,19 @@ def test_an_inherited_gpu_layer_count_is_read_in_auto(monkeypatch, qwen3_shaped_
     layer policy the child sees and llama.cpp's fitter will not overrule it
     (common/fit.cpp:463, "n_gpu_layers already set by user")."""
     monkeypatch.delenv("LLAMA_ARG_N_GPU_LAYERS", raising = False)
-    assert ri._gguf_offloaded_layer_fraction("auto", None, 27, None) == 1.0
+    assert ri.memory_estimate._gguf_offloaded_layer_fraction("auto", None, 27, None) == 1.0
 
     monkeypatch.setenv("LLAMA_ARG_N_GPU_LAYERS", "0")
-    assert ri._gguf_offloaded_layer_fraction("auto", None, 27, None) == 0.0
+    assert ri.memory_estimate._gguf_offloaded_layer_fraction("auto", None, 27, None) == 0.0
 
     monkeypatch.setenv("LLAMA_ARG_N_GPU_LAYERS", "14")
-    half = ri._gguf_offloaded_layer_fraction("auto", None, 27, None)
+    half = ri.memory_estimate._gguf_offloaded_layer_fraction("auto", None, 27, None)
     assert 0.0 < half < 1.0, f"a partial inherited count priced {half}"
 
     # -1 and auto are llama.cpp's own default, so they are not an override
     for auto_value in ("-1", "auto", ""):
         monkeypatch.setenv("LLAMA_ARG_N_GPU_LAYERS", auto_value)
-        assert ri._gguf_offloaded_layer_fraction("auto", None, 27, None) == 1.0
+        assert ri.memory_estimate._gguf_offloaded_layer_fraction("auto", None, 27, None) == 1.0
 
 
 def test_an_explicit_ngl_in_the_extras_still_beats_the_inherited_count(
@@ -265,7 +269,9 @@ def test_an_explicit_ngl_in_the_extras_still_beats_the_inherited_count(
 ):
     """argv is parsed after the env and wins, so an extras -ngl beats LLAMA_ARG_N_GPU_LAYERS."""
     monkeypatch.setenv("LLAMA_ARG_N_GPU_LAYERS", "0")
-    assert ri._gguf_offloaded_layer_fraction("auto", None, 27, ["-ngl", "999"]) == 1.0
+    assert (
+        ri.memory_estimate._gguf_offloaded_layer_fraction("auto", None, 27, ["-ngl", "999"]) == 1.0
+    )
 
 
 def test_pass_through_adapters_are_charged_and_follow_the_base_placement(
@@ -292,8 +298,8 @@ def test_pass_through_adapters_are_charged_and_follow_the_base_placement(
         gguf_dspark_file = None,
         gguf_dflash_file = None,
     )
-    bare = ri._gguf_memory_breakdown(config, qwen3_shaped_gguf, n_ctx = 4096)
-    with_lora = ri._gguf_memory_breakdown(
+    bare = ri.memory_estimate._gguf_memory_breakdown(config, qwen3_shaped_gguf, n_ctx = 4096)
+    with_lora = ri.memory_estimate._gguf_memory_breakdown(
         config, qwen3_shaped_gguf, n_ctx = 4096, llama_extra_args = ["--lora", str(lora)]
     )
     assert bare is not None and with_lora is not None
@@ -303,7 +309,7 @@ def test_pass_through_adapters_are_charged_and_follow_the_base_placement(
     assert with_lora.total_bytes - bare.total_bytes == size
     assert not with_lora.adapters_unsized
 
-    missing = ri._gguf_memory_breakdown(
+    missing = ri.memory_estimate._gguf_memory_breakdown(
         config,
         qwen3_shaped_gguf,
         n_ctx = 4096,
@@ -315,7 +321,7 @@ def test_pass_through_adapters_are_charged_and_follow_the_base_placement(
 
 
 def _runtime(path, extras = None):
-    runtime = ri._gguf_runtime_bytes(path, 32768, extras, 1, None, False)
+    runtime = ri.memory_estimate._gguf_runtime_bytes(path, 32768, extras, 1, None, False)
     return runtime.kv_bytes, runtime.compute_bytes
 
 
@@ -369,7 +375,7 @@ def test_the_admission_estimate_keeps_the_no_flash_reserve(monkeypatch, ragged_s
     _flash_attn_caps(monkeypatch, True)
 
     def kv(extras = None, tensor_parallel = False):
-        return ri._gguf_runtime_bytes(
+        return ri.memory_estimate._gguf_runtime_bytes(
             ragged_swa_gguf,
             32768,
             extras,
@@ -381,7 +387,9 @@ def test_the_admission_estimate_keeps_the_no_flash_reserve(monkeypatch, ragged_s
 
     def panel(extras = None):
         """What the panel shows: the plan, not the reserve."""
-        return ri._gguf_runtime_bytes(ragged_swa_gguf, 32768, extras, 1, "f16", False).kv_bytes
+        return ri.memory_estimate._gguf_runtime_bytes(
+            ragged_swa_gguf, 32768, extras, 1, "f16", False
+        ).kv_bytes
 
     managed = kv()
     priced_off = kv(["--flash-attn", "off"])
