@@ -146,6 +146,18 @@ Difetti trovati in questa prova, tutti corretti:
 | Una versione verticale chiesta dopo obbligava a riscrivere il brief, quindi a riapprovare tutto | basta la misura; l'approvazione resta |
 | Il promemoria sulla lingua ha portato il modello a scrivere in inglese a un italiano | dice quali parole riguarda, e non scatta se l'utente usa quella lingua |
 | «nessun segno da 2 min» su un agente che aspettava la scheda; testi inglesi nella pagina Lavori | corretti, 25 lingue |
+| Dopo una voce Qwen era tornato con 23 livelli sulla scheda invece di 30 (con un'immagine per ultima, 30): la causa più probabile è la memoria della voce non ancora liberata | il ricaricamento aspetta che la memoria sia ferma, al massimo 3 s. Da confermare dal vivo |
 
-Aperto: dopo la prima immagine il motore delle immagini tiene circa mezzo GB di memoria video finché Ganjalf resta
-acceso, e Qwen torna con meno livelli sulla scheda (30 → 23).
+### Versione verticale dello stesso film
+
+Chiesta dopo la consegna («per le storie di Instagram»). Il controllo di qualità della variante ha funzionato: ha
+rifiutato due volte la bozza, perché la bambina e poi i pasticciotti erano tagliati al bordo. Il difetto era nostro:
+sui fogli a due colonne il modello leggeva il posto nel foglio e non nel riquadro.
+
+| Riquadri della farina (vera posizione: circa 6 su 10) | Letti |
+|---|---|
+| due colonne (com'era) | 5,0 · 7,2 · 2,5 · 6,5 |
+| una colonna, tre per foglio (com'è ora) | 5,3 · 6,1 · 6,0 · 6,2 |
+
+Per rimediare, il regista ha rigenerato immagini usate anche dal film principale: ora gli viene detto di mostrare
+l'immagine intera su sfondo sfocato, o di chiedere.

@@ -63,6 +63,9 @@ HISTORY = 50
 # it may keep the others waiting before one of them has its turn.
 NEXT_SECONDS = 3.0
 TURN_SECONDS = 300.0
+# How long the chat's reload waits for the memory of what was just unloaded, and what counts as still.
+SETTLE_SECONDS = 3.0
+SETTLED_MIB = 32
 
 
 class NoRoom(RuntimeError):
@@ -806,8 +809,23 @@ class Coordinator:
             finally:
                 _internal.reset(token)
 
+    def _settle(self) -> None:
+        """Until the card's memory stops going down. A process that was just ended gives it back a moment
+        later, and the chat model is placed by what is free when it loads: once it came back with 23 layers
+        on the card instead of 30, and every answer after was slower."""
+        ends = time.monotonic() + SETTLE_SECONDS
+        before = self.meter.read()
+        while before is not None and time.monotonic() < ends:
+            time.sleep(0.25)
+            now = self.meter.read()
+            if now is None or before.used_mib - now.used_mib < SETTLED_MIB:
+                return
+            before = now
+
     def _restore(self) -> None:
         self._clear_left()
+        if self._chat_out is not None:
+            self._settle()
         with self._cond:
             if self._chat_out is None:
                 self._restoring = False

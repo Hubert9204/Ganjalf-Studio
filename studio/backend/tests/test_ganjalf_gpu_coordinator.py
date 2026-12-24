@@ -536,6 +536,34 @@ def test_generations_asked_by_two_agents_run_in_a_row_with_one_unload(queue):
     assert models.log == [("unload", "chat"), ("reload", "chat")] and not card.overflows
 
 
+def test_the_chat_comes_back_once_the_memory_of_the_others_is_free(queue):
+    """Placed while a voice model's process was still giving its memory back, it got fewer layers."""
+    coordinator, card, models = queue
+    asked = _generation(coordinator, card, models, "voice", [])
+    seen: list = []
+    leaving = [2400, 1500, 600, 0, 0, 0, 0]  # what the ended process still holds, reading by reading
+    real, reload = card.read, models.restore
+
+    def read():
+        reading = real()
+        if "chat" not in models.mib and not coordinator._running and leaving:
+            seen.append(leaving.pop(0))
+            return type(reading)(
+                **{**vars(reading), "used_mib": reading.used_mib + seen[-1], "free_mib": 0}
+            )
+        return reading
+
+    def restore(saved, account):
+        assert seen[-1] == 0, seen
+        return reload(saved, account)
+
+    card.read, models.restore = read, restore
+    asked.join(10)
+    _until(lambda: ("reload", "chat") in models.log)
+    _until(coordinator.idle)
+    assert seen[:4] == [2400, 1500, 600, 0]
+
+
 def test_the_generations_of_one_message_go_in_a_row(queue):
     """The pictures and the voices of two specialists took turns, and the picture model was loaded again
     for each: 130 s for four pictures and five voices, of which about half were loads."""
