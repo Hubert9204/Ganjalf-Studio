@@ -113,3 +113,39 @@ giudizio è andato perso due volte per il difetto qui sopra. Da ripetere dopo l'
 
 Installer Windows settimanale: rilanciato a mano su 4113f39, verde (conferma la correzione della prova).
 Due test intermittenti corretti: usavano l'orologio e il motore video dell'intero processo.
+
+## Tre specialisti insieme (18:04, versione 323aeb0, Qwen con 3 posti)
+
+Progetto QA-TRE-SPECIALISTI, richiesta in parole semplici di chi ha una pasticceria (film di 25 s, 5 scene). Dopo
+l'approvazione un solo piano, tre agenti diversi, nessuna dipendenza:
+
+| Agente | Lavoro | Inizio | Fine | Durata |
+|---|---|---|---|---|
+| creative-editor | da dove parte la clip | 18:04:18 | 18:11:03 | 6 min 45 s |
+| creative-voice | 5 frasi di voce, assegnate alle scene | 18:04:18 | 18:12:14 | 7 min 56 s |
+| creative-graphics | 4 immagini, assegnate e riguardate | 18:04:18 | 18:12:15 | 7 min 57 s |
+
+- Sovrapposti tutti e tre per 6 min 45 s, di cui circa 2 min 25 s a ragionare nello stesso momento («3 su 3 al
+  lavoro, 0 in attesa»). Un solo modello per tutti: Qwen4-35B-A3B Q6_K_XL, contesto 128.000 condiviso.
+- Chat scaricata una volta e ricaricata una volta (7,2 s). RAM libera 43–54 GB, scheda video fino a 7,4 GB su 8.
+- Film consegnato alle 18:13:07: durata giusta, controlli tecnici superati, clip, immagini, voce, musica e nome finale.
+- Prima dell'approvazione: la clip e la musica non hanno fatto rileggere la chat (1 token riletto; prima 16.000).
+
+Con 3 posti Qwen tiene sulla scheda 32 livelli su 42 invece di 39: ogni agente è più lento. Non c'è una prova dello
+stesso film con 2 posti nelle stesse condizioni, quindi **non è dimostrato che tre insieme siano più veloci**.
+
+Difetti trovati in questa prova, tutti corretti:
+
+| Difetto | Correzione |
+|---|---|
+| Immagini e voci si alternavano e ogni volta si ricaricava il modello: 130 s per 4 immagini e 5 voci | le generazioni di uno stesso messaggio vanno in fila |
+| La prima risposta dopo «approvo» rileggeva 21.000 token (55 s): l'elenco degli agenti cambiava quando il progetto diventava creativo | elenco uguale dal primo messaggio |
+| Finito il piano, altri 21.600 token riletti: il contesto della chat andava perso con il motore | salvato prima, rimesso dopo |
+| L'«occhiata» al film finito non era mai avvenuta dal vivo: mancavano i fogli di fotogrammi, e la consegna cancellava l'esito. Il mio test usava un foglio finto | fogli sempre, esito conservato, test con fotogrammi veri |
+| Il revisore correggeva l'ortografia delle istruzioni alle immagini, che nessuno legge: due storyboard riscritti | non le giudica più |
+| Una versione verticale chiesta dopo obbligava a riscrivere il brief, quindi a riapprovare tutto | basta la misura; l'approvazione resta |
+| Il promemoria sulla lingua ha portato il modello a scrivere in inglese a un italiano | dice quali parole riguarda, e non scatta se l'utente usa quella lingua |
+| «nessun segno da 2 min» su un agente che aspettava la scheda; testi inglesi nella pagina Lavori | corretti, 25 lingue |
+
+Aperto: dopo la prima immagine il motore delle immagini tiene circa mezzo GB di memoria video finché Ganjalf resta
+acceso, e Qwen torna con meno livelli sulla scheda (30 → 23).
