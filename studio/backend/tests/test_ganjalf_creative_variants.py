@@ -177,10 +177,10 @@ def _reviewer(
         said = []
         for entry in shown:
             sheet = Image.open(root / entry["sheet"])
+            (width, height), margin = subjects._TILE, subjects._MARGIN
             place = (entry["tile"] - 1) % subjects.PER_SHEET
-            wide, high = 512 + 22, 288 + 44
-            box = ((place % 2) * wide + 22, (place // 2) * high + 22)
-            tile = sheet.crop((*box, box[0] + 512, box[1] + 288))
+            box = (margin, place * (height + 2 * margin) + margin)
+            tile = sheet.crop((*box, box[0] + width, box[1] + height))
             said.append({"tile": entry["tile"], "x": round(_red(tile) * 10, 1), "y": 5})
         return "Plan x: 1/1 tasks completed.\nSUBJECTS: " + json.dumps(said)
 
@@ -457,3 +457,21 @@ def test_a_draft_copied_among_the_deliveries_is_called_a_draft(film):
 
     state.update(str(film), certified)
     assert unchecked.note(str(film), {}) == ""
+
+
+@needs_tools
+@pytest.mark.parametrize("size, together", [((720, 1280), 3), ((2400, 600), 1)])
+def test_the_tiles_never_stand_beside_each_other_on_the_side_that_is_cut(film, size, together):
+    """In a two column sheet a real model gave the place of the subject in the sheet."""
+    from PIL import Image
+
+    doc = layout.read(str(film))[0]
+    shown = subjects.sheets(str(film), doc, size)
+    by_sheet: dict = {}
+    for entry in shown:
+        by_sheet.setdefault(entry["sheet"], []).append(entry["tile"])
+    assert len(shown) >= 3 and max(map(len, by_sheet.values())) == together
+    for sheet, tiles in by_sheet.items():
+        with Image.open(film / sheet) as opened:
+            assert opened.width == subjects._TILE[0] + subjects._MARGIN
+            assert opened.height == len(tiles) * (subjects._TILE[1] + 2 * subjects._MARGIN)

@@ -1736,7 +1736,10 @@ def tool(
             else:
                 said = (
                     "The variant is a draft, NOT delivered: its own quality control did not pass. Say what "
-                    "is wrong, correct it, and call variant again. "
+                    "is wrong, correct it, and call variant again. Where a subject is cut away at an edge, "
+                    "do not make new pictures for it: they would take the place of the main film's too. "
+                    "Call variant again with framing contain, which shows each picture whole on a blurred "
+                    "copy of itself, or ask the user which they prefer. "
                 )
             return said + json.dumps(made, ensure_ascii = False)
         if action == "run":

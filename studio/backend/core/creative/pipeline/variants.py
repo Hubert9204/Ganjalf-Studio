@@ -29,7 +29,8 @@ _MANIFEST_LIMIT = 64 * 1024
 _ALIASES = {"16:9": "1280x720", "9:16": "720x1280", "1:1": "1080x1080"}
 WHOLE_SUBJECT = (
     "The film was cut to another shape: in every scene the main subject is inside the frame, and its face "
-    "or the thing the scene is about is not cut away at an edge"
+    "or the thing the scene is about is not cut away at an edge. What is wider than the frame by nature (a "
+    "tray, a shop window, a crowd, a view) may go beyond it, as long as a good part of it is seen whole"
 )
 
 

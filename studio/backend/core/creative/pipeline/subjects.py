@@ -17,10 +17,13 @@ from typing import Any, Callable, Optional
 from . import look, qc, state
 
 DIR = "qc/subjects"
-TILES = 36
-PER_SHEET = 6
-_TILE = (512, 288)
-_MARGIN = 22
+TILES = 24
+# One above the other. In two columns the model gave the place in the sheet, not in the tile: flour falling
+# at 6 in all of four tiles was read at 5, 7.2, 2.5 and 6.5, and the girl of the last scene was cut out of
+# a vertical film. In one column the same four were read at 5.3, 6.1, 6 and 6.2.
+PER_SHEET = 3
+_TILE = (768, 432)
+_MARGIN = 24
 _EVERY = 1.5  # seconds between two looks at a clip
 _STILL = 0.04  # a subject said to move less than this has not moved
 
@@ -94,7 +97,7 @@ def sheets(
     if paths.project_relative(workdir, folder) != DIR:
         return []
     os.makedirs(folder, exist_ok = True)
-    shown, tiles = [], []
+    shown, tiles, across = [], [], True
     for scene, asset, path in wanted[:TILES]:
         start = float(scene.get("start") or 0.0)
         for at in moments(asset["kind"], float(scene["duration_seconds"]), max(2, most)):
@@ -109,6 +112,8 @@ def sheets(
                 tiles.append(_tile(source, number))
             except (OSError, ValueError):
                 continue
+            with Image.open(source) as opened:
+                across = across and opened.width * size[1] >= opened.height * size[0]
             shown.append(
                 {
                     "tile": number,
@@ -116,16 +121,19 @@ def sheets(
                     "seconds": at,
                     "title": str(scene.get("title") or "")[:120],
                     "description": str(scene.get("description") or "")[:200],
-                    "sheet": f"{DIR}/sheet-{(number - 1) // PER_SHEET + 1}.jpg",
                 }
             )
-    for offset in range(0, len(tiles), PER_SHEET):
-        group = tiles[offset : offset + PER_SHEET]
+    # Where the height is what is lost, tiles above each other would mix the places up again.
+    together = PER_SHEET if across else 1
+    for entry in shown:
+        entry["sheet"] = f"{DIR}/sheet-{(entry['tile'] - 1) // together + 1}.jpg"
+    for offset in range(0, len(tiles), together):
+        group = tiles[offset : offset + together]
         wide, high = group[0].size
-        sheet = Image.new("RGB", (2 * wide, ((len(group) + 1) // 2) * high), "#101010")
+        sheet = Image.new("RGB", (wide, len(group) * high), "#101010")
         for index, tile in enumerate(group):
-            sheet.paste(tile, ((index % 2) * wide, (index // 2) * high))
-        rel = f"{DIR}/sheet-{offset // PER_SHEET + 1}.jpg"
+            sheet.paste(tile, (0, index * high))
+        rel = f"{DIR}/sheet-{offset // together + 1}.jpg"
         sheet.save(paths.resolve(workdir, rel, write = True, app = "ffmpeg"), quality = 90)
     return shown
 
