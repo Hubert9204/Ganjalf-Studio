@@ -122,6 +122,7 @@ def film(project, monkeypatch):
 
     found = _ffmpeg_found()
     monkeypatch.setattr(registry, "apps", lambda fresh = False, prober = None: found)
+    monkeypatch.setattr(registry, "of", lambda *names, **kwargs: found)
     monkeypatch.setattr(registry, "known", lambda wait = 0: found)
     source = project.parent / "subjects"
     source.mkdir()

@@ -96,13 +96,10 @@ def choose(
     wanted: Optional[str] = None,
     found: Optional[dict] = None,
 ) -> str:
-    found = found if found is not None else registry.apps()
-    wanted = (
-        wanted
-        or specialty.CAPABILITY_APPS.get(capability)
-        or _selected(workdir)
-        or choose_timeline(workdir, found = found)
-    )
+    named = wanted or specialty.CAPABILITY_APPS.get(capability) or _selected(workdir)
+    if found is None:
+        found = registry.of(*((named,) if named else DEFAULT_ORDER))
+    wanted = named or choose_timeline(workdir, found = found)
     entry = (found.get(wanted) or {}).get("capabilities", {}).get(capability)
     if entry is None:
         raise CapabilityError(f"{wanted} does not serve {capability}")
@@ -118,7 +115,7 @@ def _selected(workdir: str) -> Optional[str]:
 
 def choose_timeline(workdir: str, *, found: Optional[dict] = None) -> str:
     """Resolve the complete pipeline once; an explicit preference never silently falls back."""
-    found = found if found is not None else registry.apps()
+    found = found if found is not None else registry.of(*DEFAULT_ORDER)
     selected = _selected(workdir)
     order = (selected,) if selected else _preference(workdir)
     reasons = []

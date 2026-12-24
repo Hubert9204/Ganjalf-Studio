@@ -556,6 +556,19 @@ def known(wait: float = 20.0) -> dict[str, dict]:
         time.sleep(0.1)
 
 
+def of(*names: str, wait: float = 60.0) -> dict[str, dict]:
+    """The answers an operation of these apps rests on. Another app that is slow or never answers is not
+    waited for: before, an export with FFmpeg stood still for as long as a drawing program was silent."""
+    deadline = time.monotonic() + wait
+    while True:
+        found = apps_now()
+        with _lock:
+            silent = [a for a in names if (found.get(a) or {}).get("checking") and a not in _latest]
+        if not silent or time.monotonic() >= deadline:
+            return found
+        time.sleep(0.05)
+
+
 def _ask_all(fresh: bool) -> None:
     try:
         apps(fresh = fresh)

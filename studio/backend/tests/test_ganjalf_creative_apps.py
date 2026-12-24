@@ -782,6 +782,40 @@ def test_an_app_that_hangs_does_not_hold_the_agents(monkeypatch):
     go_on.set()
 
 
+def test_an_operation_waits_only_for_the_app_it_uses(tmp_path, monkeypatch):
+    from core.creative.apps import service
+
+    go_on = threading.Event()
+    can = {c: {"ok": True} for c in service.PIPELINE_CAPABILITIES}
+    ready = {"app": "ffmpeg", "available": True, "problems": [], "capabilities": can}
+
+    def silent():
+        go_on.wait(30)
+        return {"app": "vectorcraft", "available": False, "problems": [], "capabilities": {}}
+
+    checks = {"filmcraft": lambda: {**ready, "capabilities": {}}, "ffmpeg": lambda: ready}
+    monkeypatch.setattr(
+        registry, "_checks", lambda fresh, prober = None: {**checks, "vectorcraft": silent}
+    )
+    monkeypatch.setattr(registry, "_latest", {})
+    # A sweep another test left going writes in its own places, not in these.
+    monkeypatch.setattr(registry, "_cache", {})
+    monkeypatch.setattr(registry, "_pending", set())
+    monkeypatch.setattr(registry, "_sweep", threading.Lock())
+    registry.forget()
+    try:
+        started = time.monotonic()
+        assert service.choose("media.export", str(tmp_path)) == "ffmpeg"
+        assert service.choose("media.export", str(tmp_path), "ffmpeg") == "ffmpeg"
+        assert time.monotonic() - started < 5
+        # The silent one is waited for only by who asks for it, and not for ever.
+        started = time.monotonic()
+        assert registry.of("vectorcraft", wait = 0.3)["vectorcraft"]["checking"]
+        assert time.monotonic() - started < 5
+    finally:
+        go_on.set()
+
+
 def test_apps_over_http(http, monkeypatch):
     client, _ = http
     everything = {c for needs in registry.FILMCRAFT_NEEDS.values() for c in needs[0]}
