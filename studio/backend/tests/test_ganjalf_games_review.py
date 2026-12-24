@@ -262,3 +262,33 @@ def test_who_is_played_is_told_by_somebody_who_does_not_know_who_it_should_be(tm
     assert "toy knight" in judge and "una ragazza con la spada" in judge
     # A witness that says nothing useful takes nothing away from the review.
     assert review.witness(game, lambda plan: "Error: no model") == ""
+
+
+def test_the_reviewer_sees_the_data_the_author_added(tmp_path):
+    """A game kept classes and loot in a file of its own: judged from game.json alone, all was missing."""
+    (tmp_path / "game").mkdir()
+
+    def write(name, value):
+        (tmp_path / name).write_text(json.dumps(value), encoding = "utf-8")
+
+    write("game.json", {"title": "V", "perks": {"rapida": {"dps": 1}}})
+    write("game/balance.json", {"sottoclassi": {"fuoco": {"x": 1}}, "rarita": ["comune", "exotic"]})
+    write("game/unused.json", {"astronave": 1})
+    write("package.json", {"kit": 1})
+    (tmp_path / "game" / "game.gd").write_text(
+        'var b = load_json("res://game/balance.json")\nfunc usa_super():\n\tpass\n',
+        encoding = "utf-8",
+    )
+    said = review.facts(tmp_path)
+    assert "rapida" in said and "fuoco" in said and "exotic" in said and "usa_super" in said
+    assert "astronave" not in said and "kit" not in said
+
+
+def test_a_long_table_shows_all_its_names(tmp_path):
+    table = {f"arma_{i}": {"descrizione": "x" * 60, "danno": i, "peso": i} for i in range(200)}
+    (tmp_path / "loot.json").write_text(
+        json.dumps({"armi": table, "ultima": {"exotic": 1}}), encoding = "utf-8"
+    )
+    (tmp_path / "a.gd").write_text('"loot.json"', encoding = "utf-8")
+    said = review.facts(tmp_path)
+    assert "arma_0" in said and "exotic" in said and len(said) < 10_000

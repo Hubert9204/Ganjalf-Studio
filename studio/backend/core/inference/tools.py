@@ -13590,6 +13590,81 @@ def _closest_text_note(text: str, wanted: str) -> str:
         return ""
 
 
+def _as_tabs(text: str) -> str:
+    """Leading spaces as tabs, four each."""
+    return re.sub(r"^(?: {4})+", lambda m: "\t" * (len(m[0]) // 4), text, flags = re.MULTILINE)
+
+
+def _fit_indentation(before: str, old: str, new: str) -> "tuple[str, str] | None":
+    """Ganjalf: the edit with the file's own indentation, where that is all that keeps it from fitting.
+
+    Whole lines, all off by the same amount, in one place only: anything less sure stays an error. Seen
+    live: eight edits refused for one tab, and ten minutes of writing them all again.
+    """
+    lines = before.split("\n")
+    if len(lines) > _CLOSEST_MAX_FILE_LINES or not old.strip():
+        return None
+    variants = [(old, new)]
+    if re.search(r"^\t", before, re.MULTILINE) and re.search(
+        r"^ {4}", old + "\n" + new, re.MULTILINE
+    ):
+        variants.append((_as_tabs(old), _as_tabs(new)))
+    found: "set[tuple[str, str]]" = set()
+    for old_text, new_text in variants:
+        ends = old_text.endswith("\n")
+        want = (old_text[:-1] if ends else old_text).split("\n")
+        lead = next(i for i, line in enumerate(want) if line.strip())
+        if want[lead].strip() not in before:
+            continue
+        for start in range(len(lines) - len(want) + 1):
+            there = lines[start : start + len(want)]
+            if there[lead].strip() != want[lead].strip():
+                continue
+            mine = want[lead][: len(want[lead]) - len(want[lead].lstrip())]
+            its = there[lead][: len(there[lead]) - len(there[lead].lstrip())]
+            if not (its.endswith(mine) or mine.endswith(its)):
+                continue
+            more = its[: len(its) - len(mine)]
+            less = mine[: len(mine) - len(its)]
+
+            def moved(line: str) -> "str | None":
+                if not line.strip():
+                    return line
+                return more + line[len(less) :] if line.startswith(less) else None
+
+            shifted = [moved(line) for line in want]
+            if any(
+                a is None or (a != b and (a.strip() or b.strip())) for a, b in zip(shifted, there)
+            ):
+                continue
+            changed = [moved(line) for line in new_text.split("\n")]
+            if None in changed:
+                return None
+            tail = "\n" if ends else ""
+            found.add(("\n".join(there) + tail, "\n".join(changed)))  # type: ignore[arg-type]
+    if len(found) != 1:
+        return None
+    (fitted,) = found
+    return fitted if before.count(fitted[0]) == 1 else None
+
+
+def _fit_edits(
+    before: str, edits: "list[tuple[str, str, bool]]"
+) -> "tuple[list[tuple[str, str, bool]], str]":
+    """The edits that can be placed, and what to tell the model about those that were moved."""
+    out, moved = [], []
+    for index, (old, new, replace_all) in enumerate(edits, 1):
+        fitted = _fit_indentation(before, old, new) if old and old not in before else None
+        if fitted:
+            moved.append(str(index))
+            old, new = fitted
+        out.append((old, new, replace_all))
+    if not moved:
+        return out, ""
+    which = f"Edit {', '.join(moved)} was" if len(moved) == 1 else f"Edits {', '.join(moved)} were"
+    return out, f"\n{which} indented differently from the file: placed with the file's indentation."
+
+
 def _edit_file_apply_all(
     before: str, edits: "list[tuple[str, str, bool]]", name: str
 ) -> "tuple[str, int, str, str, int, str]":
@@ -13846,7 +13921,9 @@ def _edit_file_apply(
         total, first_old, first_new, change_at = 1, before, after, 0
         if after == before:
             return f"Error: '{name}' already holds exactly this text; nothing to change."
+        moved_note = ""
     else:
+        edits, moved_note = _fit_edits(before, edits)
         after, total, first_old, first_new, change_at, error = _edit_file_apply_all(
             before, edits, name
         )
@@ -13882,6 +13959,7 @@ def _edit_file_apply(
                 change_at = change_at,
             )
         )
+        + moved_note
         + removed_definitions_note(name, before, after)
         + literal_newline_note(name, first_new)
         + cut_off_note(name, first_new)
