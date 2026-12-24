@@ -112,15 +112,14 @@ func _call(code: String, given: Dictionary) -> void:
 	var several := RegEx.create_from_string("[\\n;]|^\\s*(var|for|while|if|return|await)\\b|[^=!<>]=[^=]")
 	if several.search(code) == null:
 		var said := Expression.new()
-		if said.parse(code, given.keys()) != OK:
-			_notes.append("%s: %s" % [code, said.get_error_text()])
-			return
-		var result: Variant = said.execute(given.values(), self)
-		if said.has_execute_failed():
-			_notes.append("%s: %s" % [code, said.get_error_text()])
-		elif result != null:
-			_notes.append("%s = %s" % [code, str(result).left(300)])
-		return
+		if said.parse(code, given.keys()) == OK:
+			var result: Variant = said.execute(given.values(), self, false)
+			if not said.has_execute_failed():
+				if result != null:
+					_notes.append("%s = %s" % [code, str(result).left(300)])
+				return
+		# An expression does not know the engine's own names (JSON, Input): a script does.
+		code = "return " + code.strip_edges()
 	var script := GDScript.new()
 	var names: Array = given.keys().filter(func(n: String) -> bool: return n == "scene")
 	script.source_code = "extends RefCounted\n@warning_ignore_start(\"unused_parameter\")\nfunc get_tree() -> SceneTree:\n\treturn Engine.get_main_loop()\nfunc run(%s) -> Variant:\n\t%s\n\treturn null\n" % [", ".join(names), code.strip_edges().replace("\n", "\n\t")]
@@ -130,6 +129,8 @@ func _call(code: String, given: Dictionary) -> void:
 	var back: Variant = await script.new().callv("run", names.map(func(n: String) -> Variant: return given[n]))
 	if back != null:
 		_notes.append("%s = %s" % [code, str(back).left(300)])
+	elif "\n" in code or ";" in code:
+		_notes.append("%s: ran and gave nothing back; to see a value end with: return <value>" % code.left(120))
 
 
 func _picture(called: String) -> void:
