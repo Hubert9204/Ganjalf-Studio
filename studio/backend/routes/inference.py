@@ -2047,6 +2047,27 @@ def _openai_llama_admission_output_allowance(
     return allowance
 
 
+# What a conversation with tools may add before it is priced again, at its next round.
+_TOOL_LOOP_GROWTH_TOKENS = 8192
+
+
+def _tool_loop_reservation(
+    prompt_tokens: int, output_tokens: int, *, budget: int, capacity: int, can_yield: bool
+) -> int:
+    """Ganjalf: what a conversation with tools holds of the shared context. It held a slot's whole share,
+    half of the window with two slots, from its first word: beside a job of 80,000 tokens a small chat
+    that had tools at hand waited for the whole job. Now it holds what it fills, and room for a few
+    rounds of growth (a quarter of what it has, 8,192 at least), up to that share; each round prices it
+    again. Where a conversation that outgrows its place cannot step aside, or if the user asks for it
+    (GANJALF_TOOL_RESERVE=share), the share, as before."""
+    share = max(1, budget // max(1, capacity))
+    needed = prompt_tokens + max(0, output_tokens)
+    if capacity > 1 and can_yield and os.environ.get("GANJALF_TOOL_RESERVE") != "share":
+        growth = max(_TOOL_LOOP_GROWTH_TOKENS, prompt_tokens // 4)
+        return max(1, min(budget, max(needed, min(share, needed + growth))))
+    return max(1, min(budget, max(share, needed)))
+
+
 def _extra_args_image_max_tokens(extra_args) -> Optional[int]:
     """Return the effective ``--image-max-tokens`` value."""
     from core.inference.llama_server_args import extra_args_image_max_tokens
@@ -2307,6 +2328,7 @@ def _openai_llama_admission_tokens(
     counted_prompt_tokens: Optional[int] = None,
     vision: bool = True,
     messages_override = None,
+    can_yield: bool = False,
 ) -> Optional[int]:
     """Dense estimator (plain one undercounts CJK ~2x); equal cache share when there are no messages."""
     if not budget:
@@ -2354,8 +2376,9 @@ def _openai_llama_admission_tokens(
     # Keyed on resolved path, not payload.tools: Unsloth's own loops run without a client tools array.
     if tool_loop:
         # Not clamped to the share: a first round may use its full output before any re-cost.
-        share = max(1, budget // max(1, capacity))
-        return max(1, min(budget, max(share, prompt_tokens + output_tokens)))
+        return _tool_loop_reservation(
+            prompt_tokens, output_tokens, budget = budget, capacity = capacity, can_yield = can_yield
+        )
     # Clamped so an oversized request is admitted alone and llama-server refuses it clearly.
     return max(1, min(budget, prompt_tokens + output_tokens))
 
@@ -2384,6 +2407,7 @@ def _openai_llama_admission_estimate(
         context_window = _openai_llama_admission_context_window(llama_backend),
         vision = bool(getattr(llama_backend, "is_vision", False)),
         messages_override = messages_override,
+        can_yield = _openai_llama_admission_can_yield(llama_backend),
     )
 
 
@@ -2413,6 +2437,7 @@ def _openai_llama_admission_reserve(
             capacity = capacity,
             tool_loop = tool_loop,
             context_window = _openai_llama_admission_context_window(llama_backend),
+            can_yield = _openai_llama_admission_can_yield(llama_backend),
         )
     elif tokens is _TOKENS_UNSET:
         tokens = (
@@ -2688,7 +2713,13 @@ def _openai_llama_admission_recost(
             context_window = _openai_llama_admission_context_window(llama_backend),
             share = share,
         )
-        want = max(1, min(budget, max(share, prompt_tokens + max(0, output_tokens))))
+        want = _tool_loop_reservation(
+            prompt_tokens,
+            output_tokens,
+            budget = budget,
+            capacity = capacity,
+            can_yield = cache_is_empty or _openai_llama_admission_can_yield(llama_backend),
+        )
         lease.recost_waiting(
             want,
             cancel_event = cancel_event,
