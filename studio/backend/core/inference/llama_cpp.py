@@ -43714,8 +43714,10 @@ class LlamaCppBackend:
                 # ── Execute tool calls ──
                 # Ganjalf: the same sentence before every round is a loop (stall_guards).
                 tool_controller.note_preamble(content_accum)
-                # Progress made: reset stall counters and restore thinking.
+                # Progress made: reset stall counters and restore thinking. The cut call's too: two cuts
+                # with forty good calls in between ended a work of an hour and a half.
                 _length_continuations = 0
+                _cut_tool_retries = 0
                 _effective_enable_thinking = enable_thinking
                 _effective_reasoning_effort = reasoning_effort
                 # Captured before the reset: later records must merge into a resumed partial.

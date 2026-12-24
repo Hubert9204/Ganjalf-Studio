@@ -199,3 +199,8 @@ Super Sun Tos (ripreso alle 21:00 con «Verifica e riprendi»): Qwen ha riconosc
 il file principale. Un pezzo di codice si è fermato a metà riga: dentro `edits` il testo viaggia come JSON, e una virgoletta
 senza la sua barra lo chiude. L'avviso già esistente ha funzionato e Qwen ha ripreso dal punto giusto. Tolta la causa: una
 sostituzione lunga ora si manda come testo semplice (`old_string` e `new_string` fuori da `edits`), da riprovare dal vivo.
+
+Alle 22:31, a gioco già avviato senza errori, il turno si è chiuso con «The model stopped before completing its tool calls».
+Una chiamata era arrivata al limite di 8.192 token. Ganjalf la richiede, ma una volta sola per turno, e quella volta era già
+stata spesa all'inizio, un'ora e mezza e una quarantina di chiamate riuscite prima. Ora il tentativo torna disponibile dopo ogni passo riuscito, e
+la chiamata tagliata non compare più come «Completata». Perché quella chiamata fosse così lunga non si sa: il testo non resta.

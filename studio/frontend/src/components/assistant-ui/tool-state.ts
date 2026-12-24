@@ -7,7 +7,7 @@ export type ToolState = "running" | "waiting" | "done" | "failed" | "cancelled";
 
 /** How the server's own failures open: TOOL_ERROR_PREFIXES in core/inference/tool_call_parser.py. */
 const FAILED_RESULT =
-  /^\s*(?:Error[: ]|Search failed|Execution error|Blocked:|Exit code|Failed to (?:fetch|resolve)|No query provided)/;
+  /^\s*(?:Error[: ]|Search failed|Execution error|Blocked:|Exit code|Failed to (?:fetch|resolve)|No query provided|The model stopped before completing its tool calls|The tool call was cut off)/;
 
 function resultText(result: unknown): string {
   if (typeof result === "string") return result;

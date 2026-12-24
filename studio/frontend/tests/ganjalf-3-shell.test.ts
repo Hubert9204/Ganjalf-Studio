@@ -96,6 +96,14 @@ test("a tool row says whether the call runs, waits, worked or failed", () => {
     toolState({ type: "complete" }, { text: "Error: no such file" }),
     "failed",
   );
+  // Cut by the output limit, the call never ran: it said "Completed".
+  assert.equal(
+    toolState(
+      { type: "complete" },
+      "The model stopped before completing its tool calls. These tool calls were not run.",
+    ),
+    "failed",
+  );
   assert.equal(
     toolState({ type: "complete" }, "Errors were fixed in 3 files"),
     "done",

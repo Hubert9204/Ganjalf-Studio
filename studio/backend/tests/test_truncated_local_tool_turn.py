@@ -91,6 +91,26 @@ def test_gguf_a_tool_call_cut_twice_ends_the_turn(monkeypatch):
     assert text.endswith(TRUNCATED_TOOL_TURN_MESSAGE)
 
 
+def test_gguf_a_cut_after_new_work_is_asked_for_again(monkeypatch):
+    """Two cuts, with a call that ran in between, ended a long work at the second one."""
+    cut = [_sse({"content": _PARTIAL}), _finish("length"), _done()]
+    ran = [_sse({"content": _CLOSED}), _finish("stop"), _done()]
+    end = [_sse({"content": "Done."}), _finish("stop"), _done()]
+    backend, payloads = _backend_and_payloads(monkeypatch, [cut, ran, list(cut), end])
+    monkeypatch.setattr(backend, "count_chat_tokens", lambda *args, **kwargs: 100)
+    calls = _record_tool_calls(monkeypatch, "written")
+    events = _run_tool_loop(
+        backend,
+        [{"role": "user", "content": "Update app.py"}],
+        [tools.TERMINAL_TOOL],
+        permission_mode = "off",
+        max_tool_iterations = 4,
+        sandbox_level = "low",
+    )
+    assert len(calls) == 1 and len(payloads) == 4
+    assert [event["text"] for event in events if event["type"] == "content"][-1] == "Done."
+
+
 @pytest.mark.parametrize("heal", [True, False])
 @pytest.mark.parametrize("reason", ["stop", "tool_calls"])
 def test_gguf_complete_calls_still_run(monkeypatch, heal, reason):
