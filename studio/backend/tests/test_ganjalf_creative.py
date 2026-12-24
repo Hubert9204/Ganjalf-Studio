@@ -1253,3 +1253,23 @@ def test_three_writers_at_once_lose_no_change(tmp_path):
     extra = layout.read(str(root))[0]["extra"]
     lost = [f"{n}-{i}" for n in names for i in range(rounds) if f"{n}-{i}" not in extra]
     assert not lost, lost
+
+
+def test_a_step_that_breaks_the_projects_file_keeps_the_last_good_one(project):
+    from core.creative import changes
+
+    file = project / "creative.json"
+    good = file.read_bytes()
+
+    def breaks():
+        file.write_bytes(good + b"ROTTO")
+        return "done"
+
+    told = changes.around_tool("terminal", {"command": "x"}, str(project), breaks)
+    assert told.startswith("done") and "unreadable" in told and changes.KEPT in told
+    assert (project / changes.KEPT).read_bytes() == good
+    # Broken before the step: nothing new to say, and the good copy is not lost.
+    again = changes.around_tool("terminal", {"command": "true"}, str(project), lambda: "t")
+    assert "unreadable" not in again and (project / changes.KEPT).read_bytes() == good
+    file.write_bytes((project / changes.KEPT).read_bytes())
+    assert "unreadable" not in changes.around_tool("python", {}, str(project), lambda: "p")

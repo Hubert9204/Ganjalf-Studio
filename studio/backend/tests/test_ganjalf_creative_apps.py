@@ -741,6 +741,15 @@ def test_the_app_list_answers_at_once_and_fills_in(http, monkeypatch):
     assert len(calls) == 1
 
 
+def _no_check_left() -> None:
+    """A sweep still going would write its answers into the next test."""
+    until = time.monotonic() + 30
+    while registry._pending and time.monotonic() < until:
+        time.sleep(0.02)
+    with registry._sweep:
+        pass
+
+
 def test_an_app_that_hangs_does_not_hold_the_agents(monkeypatch):
     from core.creative.apps import service
     from core.creative.pipeline import specialists
@@ -780,6 +789,7 @@ def test_an_app_that_hangs_does_not_hold_the_agents(monkeypatch):
     again = specialists.capabilities_text("/x")
     assert time.monotonic() - started < 0.25 and "still being checked" not in again
     go_on.set()
+    _no_check_left()
 
 
 def test_an_operation_waits_only_for_the_app_it_uses(tmp_path, monkeypatch):
@@ -814,6 +824,7 @@ def test_an_operation_waits_only_for_the_app_it_uses(tmp_path, monkeypatch):
         assert time.monotonic() - started < 5
     finally:
         go_on.set()
+        _no_check_left()
 
 
 def test_apps_over_http(http, monkeypatch):

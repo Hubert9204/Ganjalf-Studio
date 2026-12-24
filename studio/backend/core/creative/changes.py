@@ -156,6 +156,44 @@ def _whole_replacement(name: str, arguments: dict) -> Optional[str]:
     return None
 
 
+KEPT = ".ganjalf/creative.last-good.json"
+
+
+def _readable(workdir: str) -> tuple[Optional[bytes], str]:
+    """creative.json as it is when it can be read, or why it cannot."""
+    from . import layout
+    try:
+        layout.read(workdir)
+        with open(os.path.join(workdir, schema.FILE), "rb") as handle:
+            return handle.read(), ""
+    except Exception as exc:  # noqa: BLE001 - whatever is wrong with it is the answer
+        return None, str(exc) or type(exc).__name__
+
+
+def _broken(workdir: str, before: Optional[bytes]) -> str:
+    """What to say when a step left creative.json unreadable: the terminal and scripts write past the
+    check edit_file has, and every tool after them failed far from the cause. The user may want it so
+    (it is their file): nothing is put back by itself, the last readable copy is kept."""
+    if before is None:
+        return ""
+    now, why = _readable(workdir)
+    if now is not None:
+        return ""
+    kept = os.path.join(workdir, KEPT)
+    try:
+        os.makedirs(os.path.dirname(kept), exist_ok = True)
+        with open(kept, "wb") as handle:
+            handle.write(before)
+    except OSError:
+        return f"Warning: this step left {schema.FILE} unreadable ({why}). Repair it now."
+    return (
+        f"Warning: this step left {schema.FILE} unreadable ({why}): the timeline, the render and the "
+        f"director stop working. As it was before the step it is in {KEPT}: copy it back over "
+        f"{schema.FILE}, then make the change with the creative tools or with edit_file. Leave it broken "
+        "only if the user asked for exactly this, and then say so."
+    )
+
+
 def around_tool(name: str, arguments: dict, workdir: Optional[str], run: Callable[[], str]) -> str:
     """Run a tool; in a creative project, tell about the user's edits first and record the files after."""
     if name not in WRITING_TOOLS or not workdir or _inside.get():
@@ -177,6 +215,7 @@ def around_tool(name: str, arguments: dict, workdir: Optional[str], run: Callabl
         )
     # The pipeline delivers with a certificate; a command or an app's export does not.
     by_hand = unchecked.films(workdir) if name != "creative_pipeline" else None
+    whole, _ = _readable(workdir)
     token = _inside.set(True)
     try:
         result = run()
@@ -188,6 +227,9 @@ def around_tool(name: str, arguments: dict, workdir: Optional[str], run: Callabl
         exported = suite.export_note(workdir, arguments.get("path"))
         if exported:
             result = f"{result}\n\n{exported}"
+    broken = _broken(workdir, whole)
+    if broken:
+        result = f"{result}\n\n{broken}"
     if by_hand is not None:
         loose = unchecked.note(workdir, by_hand)
         if loose:
