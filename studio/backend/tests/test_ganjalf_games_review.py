@@ -170,7 +170,7 @@ def test_a_repaired_game_is_judged_again(engine):
 def test_a_reviewer_that_cannot_work_does_not_hold_the_game_back(engine, answer):
     work, _game, _jobs = engine
     result, _ = export(work, answer)
-    assert result["ok"] and "sees pictures" in result["not_reviewed"]
+    assert result["ok"] and "once more" in result["not_reviewed"]
 
 
 def test_without_the_users_words_nothing_is_invented(engine):
@@ -192,3 +192,35 @@ def test_the_reviewers_sheet_is_taken_by_the_engine(workdir):
     assert result["asked_and_missing"][0]["found"] == KNIGHT[2]
     assert (Path(workdir) / "Isola" / review.SHEET).stat().st_size > 20_000
     assert "who-is-played" in seen[0] and "adventurers/Knight" in seen[0]
+
+
+def _png() -> bytes:
+    import io
+
+    from PIL import Image
+
+    out = io.BytesIO()
+    Image.new("RGB", (8, 8)).save(out, "PNG")
+    return out.getvalue()
+
+
+def test_why_there_is_no_verdict_is_said_as_it_is(tmp_path):
+    """A model that sees was told it could not: its verdict had only been cut off."""
+    game = tmp_path / "g"
+    game.mkdir()
+    (tmp_path / "p.png").write_bytes(_png())
+    judge = lambda report: review.judge(  # noqa: E731
+        str(tmp_path),
+        game,
+        ["una bambina con la spada"],
+        lambda steps: {"ok": True, "sheet": str(tmp_path / "p.png")},
+        [{"do": "shot", "name": "start"}],
+        lambda plan: report,
+    )["skipped"]
+    assert "cannot see" in judge(
+        "Error: visual QC needs an active vision model with image input enabled"
+    )
+    cut = (
+        'Plan p: 1/1 tasks completed.\nVISUAL_QC: [{"id": 1, "asked": "una bambina", "status": "fai'
+    )
+    assert "not complete" in judge(cut)

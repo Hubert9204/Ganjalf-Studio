@@ -1264,7 +1264,7 @@ class Run:
                         "recorded settings and generation provenance for configuration. "
                         "Output exactly one line VISUAL_QC: followed by a JSON "
                         "array of objects with integer id, status (passed/failed/unverified), and reason "
-                        "(cite the frame or limitation"
+                        "(at most 25 words: cite the frame or limitation"
                         + (f"; written in the language {language!r}" if language else "")
                         + "). End with RESULT: done if the review was performed, "
                         "even when it found defects. Never claim that a rule was checked without evidence.\n"

@@ -1080,7 +1080,8 @@ def _rounds(
             512 if visual_qc else int(agent.get("thinking") or SUBAGENT_THINKING_BUDGET)
         )
         if visual_qc:
-            payload["max_tokens"] = 2048
+            # Fourteen judged points in Italian were cut at 2048 and all of them were lost.
+            payload["max_tokens"] = 3072
         if review_final:
             payload.pop("thinking_budget_tokens", None)
         try:

@@ -190,7 +190,9 @@ def question(said: list[str], what: str, sheet: str, names: list[str]) -> str:
         "play).\n"
         "Write exactly one line VISUAL_QC: followed by a JSON array: "
         '[{"id": 1, "asked": "the hero is a girl", "status": "failed", "reason": "who-is-played shows a '
-        'man in armour"}]. Write "asked" and "reason" in the user\'s language. End with RESULT: done.'
+        'man in armour"}]. "asked" in at most eight words; "reason" only for what is not '
+        "passed, in at most twenty: a long answer is cut off and lost. Both in the user's language. End with "
+        "RESULT: done."
     )
 
 
@@ -245,7 +247,12 @@ def judge(
     )
     points = verdict(report)
     if points is None:
-        return {"skipped": "the reviewer did not finish (it needs a model that sees pictures)"}
+        blind = "needs an active vision model" in str(report)
+        return {
+            "skipped": "the model in use cannot see pictures"
+            if blind
+            else "the reviewer's answer was not complete; try the review once more"
+        }
     keep(game, mark, points)
     return {"points": points}
 
