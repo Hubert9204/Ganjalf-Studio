@@ -31,6 +31,7 @@ var _busy := 0.0
 var _struck := false
 var _angry := false
 var _bar: Node3D
+var girth := 0.42  ## how far its body reaches from the middle
 var _tall := 1.8
 var _tag: Label3D
 var _held := 0.0
@@ -62,7 +63,8 @@ func _ready() -> void:
 			mesh.visibility_range_end = 150.0
 	var body := CollisionShape3D.new()
 	var pill := CapsuleShape3D.new()
-	pill.radius = float(about.get("radius", 0.42)) * size
+	girth = float(about.get("radius", 1.35 if String(about.get("model", "")).begins_with("dragon") else 0.42)) * size
+	pill.radius = girth
 	pill.height = maxf(minf(_tall, 2.0), pill.radius * 2.0 + 0.05)
 	body.shape = pill
 	body.position.y = pill.height * 0.5
@@ -145,12 +147,17 @@ func _name_tag() -> void:
 	tag.text = about.get("name", id.capitalize())
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	tag.font_size = 40
-	tag.pixel_size = 0.005
+	tag.fixed_size = true  # as large from near as from far
+	tag.pixel_size = 0.00075
 	tag.outline_size = 10
-	tag.position.y = _tall + 0.35
+	tag.position.y = _tall + 0.62
 	tag.modulate = Color(1, 0.95, 0.82)
 	tag.visibility_range_end = 18.0
 	add_child(tag)
+
+
+func is_hunting() -> bool:
+	return alive and _state in ["chase", "attack"]
 
 
 func prompt() -> String:
@@ -185,10 +192,10 @@ func _physics_process(delta: float) -> void:
 	elif _busy > 0.0:
 		if _state == "attack" and not _struck and _busy < float(about.get("windup", 0.45)):
 			_struck = true
-			if about.has("shot"):
+			if about.has("shot") and away > _bite():
 				var mouth := here + Vector3(0, _tall * 0.6, 0)
 				Shot.fire(mouth, foe + Vector3(0, 1.0, 0) - mouth, about.shot, float(about.get("damage", 8)), false)
-			elif away < _reach() + 0.5 and Game.player.alive:
+			elif away < (_bite() if about.has("shot") else _reach()) + 0.5 and Game.player.alive:
 				Game.player.damage(float(about.get("damage", 8)), here)
 	elif Game.playing:
 		var sight := float(about.get("sight", 20.0)) * (0.6 if Game.world.is_night() and behaviour == "shy" else 1.0)
@@ -247,19 +254,28 @@ func _physics_process(delta: float) -> void:
 		velocity.y = 0.0
 
 
+## Who shoots also strikes what stands right in front.
+func _bite() -> float:
+	return girth + 1.6
+
+
 func _reach() -> float:
 	if about.has("shot"):
 		return float(about.get("reach", 13.0))
-	return float(about.get("reach", 1.7)) * float(about.get("scale", 1.0))
+	return maxf(float(about.get("reach", 1.7)) * float(about.get("scale", 1.0)), girth + 0.9)
 
 
 ## The way to a goal, bent around whatever stands in front.
 func _way(goal: Vector3) -> Vector3:
-	var straight := Vector3(goal.x - global_position.x, 0, goal.z - global_position.z).normalized()
-	var space := get_world_3d().direct_space_state
-	var from := global_position + Vector3(0, 0.8, 0)
+	return Actor.around(self, goal, 1.0 if get_instance_id() % 2 else -1.0)
+
+
+static func around(who: Node3D, goal: Vector3, side: float) -> Vector3:
+	var straight := Vector3(goal.x - who.global_position.x, 0, goal.z - who.global_position.z).normalized()
+	var space := who.get_world_3d().direct_space_state
+	var from := who.global_position + Vector3(0, 0.8, 0)
 	for turn: float in [0.0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9]:
-		var way := straight.rotated(Vector3.UP, turn * (1.0 if get_instance_id() % 2 else -1.0))
+		var way := straight.rotated(Vector3.UP, turn * side)
 		var hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, from + way * 1.9, 1))
 		if hit.is_empty() or hit.normal.y > 0.65:
 			return way

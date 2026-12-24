@@ -24,6 +24,7 @@ CHANGES_MAX = 500
 GIT_TIMEOUT_SECONDS = 5.0
 _MAX_SEGMENT = 255
 _MAX_RELATIVE_PATH = 4096
+TOOL_TEMP_DIRNAME = "unsloth-tmp"  # core/inference/os_sandbox.TOOL_TEMP_DIRNAME
 _SKIP_DIRS = frozenset({"node_modules", "__pycache__", ".ganjalf-copy"})
 _CONTROL_RE = re.compile(r"[\x00-\x1f\x7f]")
 _DRIVE_RE = re.compile(r"\A[A-Za-z]:")
@@ -104,7 +105,8 @@ def list_directory(
                     truncated = True
                     break
                 name = entry.name
-                hidden = name.startswith(".")
+                # The tools' scratch folder is nobody's work: shown only with the hidden files.
+                hidden = name.startswith(".") or (not parts and name == TOOL_TEMP_DIRNAME)
                 if name == ".git" or (hidden and not show_hidden) or _hidden_name(name):
                     continue
                 if not parts and name in skip_names:
@@ -195,7 +197,7 @@ def search_files(
                     truncated = True
                     break
                 name = entry.name
-                if name.startswith(".") or _hidden_name(name):
+                if name.startswith(".") or name == TOOL_TEMP_DIRNAME or _hidden_name(name):
                     continue
                 rel = f"{rel_dir}/{name}" if rel_dir else name
                 try:

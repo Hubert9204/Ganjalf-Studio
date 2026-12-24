@@ -177,9 +177,9 @@ def _run(
 
 
 def _slug(name: Any) -> str:
-    return re.sub(r"[^\w-]+", "-", str(name or "").strip().rstrip("/").rsplit("/", 1)[-1]).strip(
-        "-"
-    )[:60]
+    return re.sub(r"\W+", "-", str(name or "").strip().rstrip("/").rsplit("/", 1)[-1]).strip("-")[
+        :60
+    ]
 
 
 def _game(
@@ -490,7 +490,8 @@ def run(
         seen = result.get("sheet") or result["pictures"][0]
         result["next"] = (
             f"Open {seen} with view_image and compare it with what the user asked: is it their "
-            "game, does it look inhabited, is anything floating, buried, empty or too dark? Improve it."
+            "game, does it look inhabited, is anything floating, buried, empty or too dark? Improve it. "
+            "Photograph every window and effect of your own rules once too, before export."
         )
     return result
 

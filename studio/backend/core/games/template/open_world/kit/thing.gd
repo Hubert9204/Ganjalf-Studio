@@ -25,6 +25,8 @@ func _ready() -> void:
 			_look = scene.instantiate()
 			_look.scale = Vector3.ONE * Game.model_scale(asset)
 			add_child(_look)
+			if kind == "item":
+				_fit()
 	if kind == "item":
 		if _look == null:
 			var ball := MeshInstance3D.new()
@@ -61,6 +63,18 @@ func _process(_delta: float) -> void:
 		var t := Time.get_ticks_msec() * 0.001 + position.x
 		_look.position.y = 0.45 + sin(t * 2.0) * 0.1
 		_look.rotation.y = t
+
+
+## What lies on the ground to be taken is seen, not as large as a carpet or a wardrobe may be.
+func _fit() -> void:
+	var box := AABB()
+	for mesh: MeshInstance3D in _look.find_children("*", "MeshInstance3D", true, false):
+		var part := _look.global_transform.affine_inverse() * mesh.global_transform * mesh.get_aabb()
+		box = part if box.size == Vector3.ZERO else box.merge(part)
+	var largest := maxf(box.size.x, maxf(box.size.y, box.size.z)) * _look.scale.x
+	var most := 1.1 if Game.data.get("items", {}).get(item, {}).get("kind", "") == "weapon" else 0.55
+	if largest > most:
+		_look.scale *= most / largest
 
 
 ## The way in and out of a dungeon: darkness in a frame, that takes the player across.

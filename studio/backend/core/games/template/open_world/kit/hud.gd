@@ -26,6 +26,14 @@ var _slots: Array = []
 var _hotbar: Control
 
 
+const LEVELS: Array[String] = ["low", "medium", "high", "ultra"]
+
+var _opened := -1  ## the frame a window was opened in
+var _watched := 0.0  ## seconds of play since the speed was last judged
+var _frame := 0.0  ## seconds a frame takes, smoothed
+var _speed: Label  ## F3
+
+
 func _ready() -> void:
 	layer = 10
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -85,7 +93,7 @@ func _ready() -> void:
 	_banner.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
 	_banner.offset_left = -500
 	_banner.offset_right = 500
-	_banner.offset_top = 128
+	_banner.offset_top = 160  # under the target
 	_banner.modulate.a = 0.0
 	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(_banner)
@@ -149,7 +157,8 @@ func _button(words: String, what: Callable) -> Button:
 
 # ---------------------------------------------------------------- always there
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_watch_speed(delta)
 	var showing := Game.playing and _open == ""
 	for part: Control in [_bars, _compass, _tracker]:
 		part.visible = showing
@@ -159,6 +168,23 @@ func _process(_delta: float) -> void:
 	if showing:
 		_bars.queue_redraw()
 		_compass.queue_redraw()
+
+
+## Lowers the quality by itself while the game does not run smoothly, unless the player chose it.
+func _watch_speed(delta: float) -> void:
+	if _speed:
+		_speed.text = "%d fps · %s · %s · %d MB" % [Engine.get_frames_per_second(), RenderingServer.get_video_adapter_name(), Game.text(Game.settings.quality), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) >> 20]
+	if not Game.playing or _open != "" or Probe.active or not get_window().has_focus():
+		_watched = 0.0
+		return
+	_watched += delta
+	_frame = delta if _watched < 3.0 else lerpf(_frame, minf(delta, 0.2), 0.02)
+	var rank := LEVELS.find(Game.settings.quality)
+	if _watched > 9.0 and _frame > 1.0 / 40.0 and rank > 0 and not Game.settings.get("chosen", false):
+		_watched = 0.0
+		Game.settings.quality = LEVELS[rank - 1]
+		Game.apply_settings()
+		toast(Game.text("smoother") % Game.text(Game.settings.quality).to_lower())
 
 
 ## Another bar over health and stamina: mana, a shield, experience. ``value`` gives 0..1, ``words``
@@ -356,7 +382,8 @@ func number(where: Vector3, words: String) -> void:
 	var label := Label3D.new()
 	label.text = words
 	label.font_size = 64
-	label.pixel_size = 0.006
+	label.fixed_size = true
+	label.pixel_size = 0.0009
 	label.outline_size = 14
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
@@ -433,6 +460,15 @@ func _choose(which: int) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_F3:
+		if _speed:
+			_speed.queue_free()
+			_speed = null
+		else:
+			_speed = Label.new()
+			_speed.position = Vector2(20, 16)
+			_root.add_child(_speed)
+		return
 	if _box:
 		if event.is_action_pressed("use") or event.is_action_pressed("attack") and _said.choices.is_empty():
 			if _said.at < _said.lines.size() - 1 or _said.choices.is_empty():
@@ -441,6 +477,13 @@ func _input(event: InputEvent) -> void:
 		return
 	if not Game.playing:
 		return
+	if _open == "window":  # the key that opened it closes it too; a moment later, or it would open again
+		for action: String in Game.data.get("keys", {}):
+			if event.is_action_pressed(action):
+				get_tree().create_timer(0.06).timeout.connect(func() -> void:
+					if _open == "window":
+						resume())
+				return
 	for pair: Array in [["bag", "bag"], ["map", "map"], ["journal", "journal"], ["pause", "pause"]]:
 		if event.is_action_pressed(pair[0]):
 			if _open != "":
@@ -469,6 +512,8 @@ func close() -> void:
 
 
 func resume() -> void:
+	if _open == "window" and _opened == Engine.get_process_frames():
+		return  # called at the end of the function that has just filled the window: nobody would ever see it
 	close()
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -508,6 +553,7 @@ func _middle(sheet: Control, wide: float) -> VBoxContainer:
 ##   Game.hud.row(column, "Incanta", func() -> void: enchant())
 func window(title: String, wide := 620.0) -> VBoxContainer:
 	get_tree().paused = true
+	_opened = Engine.get_process_frames()
 	var column := _middle(_sheet("window"), wide)
 	column.add_child(_heading(title, 30, accent))
 	var scroll := ScrollContainer.new()
@@ -677,9 +723,9 @@ func _show_map() -> void:
 func show_options(back: Callable) -> void:
 	var column := _middle(_sheet("options"), 560)
 	column.add_child(_heading(Game.text("options"), 30, accent))
-	var levels := ["low", "medium", "high", "ultra"]
 	column.add_child(_button("%s:  %s" % [Game.text("quality"), Game.text(Game.settings.quality)], func() -> void:
-		Game.settings.quality = levels[(levels.find(Game.settings.quality) + 1) % 4]
+		Game.settings.quality = LEVELS[(LEVELS.find(Game.settings.quality) + 1) % 4]
+		Game.settings.chosen = true
 		Game.apply_settings()
 		show_options(back)))
 	column.add_child(_button("%s:  %s" % [Game.text("fullscreen"), Game.text("on" if Game.settings.fullscreen else "off")], func() -> void:

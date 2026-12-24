@@ -23,6 +23,7 @@ var _pitch := -0.22
 var _busy := 0.0
 var _hit_at := -1.0
 var _combo := 0
+var _engaged := false  ## striking the target until it falls
 var _rest := 0.0
 var _safe := 0.0
 var _swim := false
@@ -156,8 +157,23 @@ func _physics_process(delta: float) -> void:
 	var free := Game.playing and alive and not locked
 	var stick := Input.get_vector("left", "right", "forward", "back") if free else Vector2.ZERO
 	var way := Vector3(stick.x, 0, stick.y).rotated(Vector3.UP, _yaw)
+	var aimed := target != null and is_instance_valid(target) and target.alive
+	if free and _engaged and not aimed:
+		target = _attacker()  # the next of those who are upon the player
+		aimed = target != null
+	if free and aimed and Input.is_action_just_pressed("attack"):
+		_engaged = true
+	elif not free or not aimed or stick != Vector2.ZERO or Input.is_action_just_pressed("dodge") or Input.is_action_just_pressed("jump"):
+		_engaged = false
+	var gap := 0.0
+	if _engaged:  # walks up to its target by itself, then keeps striking
+		var to := target.global_position - global_position
+		gap = Vector2(to.x, to.z).length() - _range(target)
+		if gap > 0.0:
+			way = Actor.around(self, target.global_position, 1.0)
 	var blocking := free and Input.is_action_pressed("block") and _busy <= 0.0
 	var running := free and Input.is_action_pressed("run") and stick != Vector2.ZERO and stamina > 1.0 and not blocking
+	running = running or gap > 4.0 and stamina > 25.0
 	var speed := float(_about.get("speed", 4.2)) * (1.75 if running else 1.0) * (0.45 if blocking else 1.0)
 	var land := Game.world.ground(global_position.x, global_position.z)
 	if Game.world.inside(global_position):
@@ -176,7 +192,10 @@ func _physics_process(delta: float) -> void:
 			Sfx.play("jump", global_position)
 		elif Input.is_action_just_pressed("dodge") and stamina > 18.0 and is_on_floor():
 			_dodge(way)
-		elif Input.is_action_just_pressed("attack") and not _swim and stamina > 6.0:
+		elif _engaged:
+			if gap <= 0.0 and not _swim:
+				_attack()
+		elif not aimed and Input.is_action_pressed("attack") and not _swim and stamina > 6.0:
 			_attack()
 	_air = 0.0 if is_on_floor() else _air + delta
 	if _hit_at >= 0.0:
@@ -259,9 +278,27 @@ func _attack() -> void:
 	_busy = _show([moves[_combo % moves.size()]], speed, 0.08, true) * 0.72
 	_hit_at = _busy * 0.42
 	_combo += 1
-	stamina -= 7.0
+	if not _engaged:
+		stamina -= 7.0
 	_rest = 0.7
 	Sfx.play("whoosh", global_position)
+
+
+## How close the player must be to hit someone with what is in hand.
+func _range(foe: Actor) -> float:
+	var about: Dictionary = Game.data.get("items", {}).get(weapon, {})
+	if about.has("shot"):
+		return 20.0
+	return float(about.get("reach", 2.5 if weapon else 1.7)) * 0.8 + foe.girth - 0.42
+
+
+func _attacker() -> Actor:
+	var best: Actor = null
+	for foe: Actor in get_tree().get_nodes_in_group("creatures"):
+		var away := foe.global_position.distance_to(global_position)
+		if foe.is_hunting() and away < 7.0 and (best == null or away < best.global_position.distance_to(global_position)):
+			best = foe
+	return best
 
 
 ## Chooses the next creature in sight, nearest to the middle of the view first.
@@ -297,6 +334,7 @@ func _follow_target() -> void:
 		add_child(_ring)
 	_ring.visible = target != null
 	if target:
+		_ring.scale = Vector3.ONE * maxf(1.0, target.girth / 0.6)
 		_ring.global_position = target.global_position + Vector3(0, 0.08, 0)
 
 
@@ -339,9 +377,11 @@ func _strike() -> void:
 		return
 	var reach := float(about.get("reach", 2.5 if weapon else 1.7))
 	var facing := Vector3(sin(_look.rotation.y), 0, cos(_look.rotation.y))
-	for foe: Node in get_tree().get_nodes_in_group("creatures"):
-		var way: Vector3 = (foe as Node3D).global_position - global_position
-		if way.length() < reach + 0.5 and absf(way.y) < 2.5 and Vector3(way.x, 0, way.z).normalized().dot(facing) > 0.25:
+	for foe: Actor in get_tree().get_nodes_in_group("creatures"):
+		if target and is_instance_valid(target) and foe != target:
+			continue  # with a target only the target is struck, never who stands near
+		var way := foe.global_position - global_position
+		if way.length() < reach + 0.08 + foe.girth and absf(way.y) < 2.5 and Vector3(way.x, 0, way.z).normalized().dot(facing) > 0.25:
 			foe.damage(float(about.get("damage", 6)) * randf_range(0.85, 1.15), global_position)
 
 

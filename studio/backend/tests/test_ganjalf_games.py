@@ -616,7 +616,8 @@ def test_the_role_playing_calls_work(workdir):
         "func strike(_amount: float, _foe: Actor) -> float:\n\treturn 100.0\n"
         "func hurt(_amount: float, _from: Vector3) -> float:\n\treturn 0.0\n"
         "func forge() -> void:\n"
-        '\tvar c := Game.hud.window("Fucina")\n\tGame.hud.row(c, "Incanta", func() -> void: pass)\n',
+        '\tvar c := Game.hud.window("Fucina")\n\tGame.hud.row(c, "Incanta", func() -> void: pass)\n'
+        "\tGame.hud.resume()\n",  # a slip models make: it must not close what was just filled
         encoding = "utf-8",
     )
     played = answer(
@@ -628,12 +629,24 @@ def test_the_role_playing_calls_work(workdir):
             {"do": "press", "key": "target"},
             {"do": "call", "code": "Game.player.target.damage(1.0, Game.player.global_position)"},
             {"do": "call", "code": "Game.player.target.health"},
-            {"do": "wait", "seconds": 4},
+            {"do": "press", "key": "attack"},
+            {"do": "wait", "seconds": 6},
+            {"do": "call", "code": "return Game.player.target.health < 4900"},
             {"do": "call", "code": "Game.rules.forge()"},
+            {"do": "wait", "seconds": 0.2},
+            {"do": "call", "code": "Game.hud._open"},
+            {"do": "call", "code": "Game.hud.resume()"},
+            {"do": "wait", "seconds": 0.2},
+            {"do": "call", "code": 'Game.hud._open + "closed"'},
         ],
     )
     assert played["ok"], played
-    assert any("health = 4900" in str(n) for n in played["played"]["notes"]), played
+    notes = [str(n) for n in played["played"]["notes"]]
+    assert any("health = 4900" in n for n in notes), played
+    # One press of attack walks up to the target and goes on striking.
+    assert any("< 4900 = true" in n for n in notes), played
+    assert "Game.hud._open = window" in notes, played
+    assert 'Game.hud._open + "closed" = closed' in notes, played
     assert played["played"]["player"]["health"] == 100
 
 

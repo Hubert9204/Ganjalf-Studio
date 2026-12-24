@@ -626,3 +626,12 @@ def test_reuse_still_requires_the_owner(env, monkeypatch):
     with pytest.raises(HTTPException) as caught:
         _create(env, monkeypatch, "p2", True)
     assert caught.value.status_code == 403
+
+
+def test_the_tools_scratch_folder_is_shown_only_with_hidden_files(tmp_path):
+    (tmp_path / "unsloth-tmp").mkdir()
+    (tmp_path / "game").mkdir()
+    names = [e["name"] for e in project_files.list_directory(str(tmp_path), "")["entries"]]
+    assert names == ["game"]
+    every = project_files.list_directory(str(tmp_path), "", show_hidden = True)["entries"]
+    assert {e["name"]: e["hidden"] for e in every} == {"game": False, "unsloth-tmp": True}

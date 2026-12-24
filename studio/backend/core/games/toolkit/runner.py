@@ -564,7 +564,7 @@ def export(job: dict) -> dict:
     if not built["ok"]:
         return built
     game = project(job["game"])
-    slug = re.sub(r"[^\w-]+", "-", str(job.get("title") or game.name)).strip("-") or "game"
+    slug = re.sub(r"\W+", "-", str(job.get("title") or game.name)).strip("-") or "game"
     systems = {
         "linux": ("Linux", "linux_release.x86_64", f"{slug}.x86_64", ""),
         "windows": (

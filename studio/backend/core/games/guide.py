@@ -99,8 +99,8 @@ _Rogue, _Minion. Hands: Knight 1H_Sword 2H_Sword Badge_Shield Rectangle_Shield R
 Spike_Shield; Barbarian 1H_Axe 2H_Axe Barbarian_Round_Shield Mug; Mage 1H_Wand 2H_Staff Spellbook
 Spellbook_open; Rogue Knife 1H_Crossbow 2H_Crossbow Throwable. "tint" makes the same model someone else.
 Animals: deer, wolf, sheep, horse, bear, fox. Monsters: spider, spider_poison (poison green), slime,
-slime_blue, slime_red, dragon, dragon_green, dragon_frost (bosses eight metres long: scale 1, "reach": 5,
-"shot": {"colour": "#ff7a2a", "speed": 16, "blast": 3} for fire). A goblin: a Rogue at scale 0.75 with
+slime_blue, slime_red, dragon, dragon_green, dragon_frost (bosses eight metres long: scale 1, with
+"shot": {"colour": "#ff7a2a", "speed": 16, "blast": 3} it breathes fire from afar and bites from near). A goblin: a Rogue at scale 0.75 with
 "tint": "#8fc46a". Damage and health: a hit of 16 fells a creature of 45 in
 three; the player has 100. A boss: scale 1.8, health 300, damage 22, one spawn with count 1.
 Things for items: adventurers/sword_1handed, sword_2handed, dagger, axe_1handed, axe_2handed, staff, wand,
@@ -137,15 +137,17 @@ Role-playing games. Two functions of yours decide every blow: strike(amount: flo
  (the player hits: add level, critical, soulshots) and hurt(amount: float, from: Vector3) -> float (the
  player is hit: subtract armour, spend a shield; 0 is no damage). died(actor) gives experience and loot.
  "player": {"targeting": true} in game.json makes Tab choose a target (ring, name and health on top):
+   the attack key then walks up to it and strikes until it falls, and nobody else is hurt.
    Game.player.target -> Actor or null. "level" on a creature shows it over its head.
  Actor: set_tag("Name Lv 12", Color.RED), hold(3.0) (stun, root), hold(8.0, true) (sleep: a blow wakes).
  Game.player.glow(Color("4aa3ff"), 2.0) makes the weapon shine; most_health is yours to change.
  Game.hud.add_bar("mp", Color("4a7fd8"), func() -> float: return mp / most_mp, func() -> String: return "MP")
  Game.hud.set_hotbar([{"name": "Fuoco", "use": func() -> void: ..., "ready": func() -> float: ...}]): keys 1-9
  Your own windows: var c := Game.hud.window("Fucina"); Game.hud.note(c, "text"); Game.hud.row(c, "Incanta",
-   func() -> void: ...); Game.hud.resume() closes. Call window() again to redraw it.
+   func() -> void: ...); it stays open until Esc or the button
+   that calls Game.hud.resume(); call window() again to redraw it.
  Keys: "keys": {"sheet": "C"} at the top of game.json, then in tick(): if Input.is_action_just_pressed("sheet"): ...
-   Taken: WASD, Space, Shift, Ctrl, E, I, Tab (bag, or target), M, J, F5, Esc, 1-9 with a hotbar.
+   Taken: WASD, Space, Shift, Ctrl, E, I, Tab (bag, or target), M, J, F3 (speed), F5, Esc, 1-9 with a hotbar.
  Game.flags is saved with the game: keep level, experience and equipment there, as numbers, texts, lists and
    dictionaries, and read them back in loaded(). Numbers come back as float.
  Put tables (levels, grades, chances, prices) in a file of yours, game/balance.json, and read it with
@@ -215,6 +217,8 @@ matter. Both take steps, done in order, in the open world:
  {"do": "call", "code": "Game.start_quest(\\"vento\\")"}   an expression, whose value is reported, or
    several lines of GDScript, with return for what to report
  {"do": "model", "name": "m", "asset": "house_a", "animation": "Run"}
+Photograph every window and every effect you made: open it with call, then a shot with "view": "player".
+Rules that count right can still show nothing, or a wrong word.
 A quest can be tried from start to end: call Game.start_quest, goto, press attack, call Game.quests.
 In a blank project the steps are shot (what the player sees), hold, press, click {"at": [x, y]}, wait,
 call (with `scene`, the main scene) and model.
