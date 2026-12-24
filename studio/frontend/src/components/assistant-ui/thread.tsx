@@ -260,6 +260,7 @@ import {
   ingestResearchUpdate,
   useResearchRunStore,
 } from "@/features/chat/stores/research-run-store";
+import { engineFailureKey } from "@/features/chat/utils/engine-failure";
 import { researchReplyOwnsRun } from "@/features/chat/utils/research-run-binding";
 import {
   isExternalModelId,
@@ -8010,13 +8011,16 @@ const MessageError: FC = () => {
     ({ message }) =>
       message.status?.type === "incomplete" && message.status.error === INTERRUPTED_REPLY_MESSAGE,
   );
+  const failure = useAuiState(({ message }) =>
+    message.status?.type === "incomplete" ? engineFailureKey(message.status.error) : null,
+  );
   const researchRunId = useResearchMessageRunId();
   const researchActive = useThreadResearchActive();
   return (
     <MessagePrimitive.Error>
       <ErrorPrimitive.Root className="aui-message-error-root mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-destructive/10 p-3 text-destructive text-sm dark:bg-destructive/5 dark:text-red-200">
         <ErrorPrimitive.Message className="aui-message-error-message min-w-0 flex-1 whitespace-pre-wrap break-words">
-          {interrupted ? t("chatUi.interrupted") : undefined}
+          {interrupted ? t("chatUi.interrupted") : failure ? t(failure) : undefined}
         </ErrorPrimitive.Message>
         {!researchRunId && !researchActive && (
           <ActionBarPrimitive.Reload asChild={true}>
