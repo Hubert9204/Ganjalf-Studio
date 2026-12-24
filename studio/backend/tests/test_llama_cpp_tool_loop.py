@@ -463,9 +463,13 @@ def _patch_monotonic(monkeypatch, values: list[float]) -> None:
 
     it = iter(values)
     last = values[-1]
+    real, mine = llama_cpp_mod.time.monotonic, threading.get_ident()
 
     def fake_monotonic() -> float:
         nonlocal last
+        # The clock is the whole process's: a thread another test left running took these values.
+        if threading.get_ident() != mine:
+            return real()
         try:
             last = next(it)
         except StopIteration:
