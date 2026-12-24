@@ -188,9 +188,11 @@ def snapshot(fresh: bool = False) -> dict:
         return value
     import psutil
 
+    from utils import cpu_meter
+
     value = {
         "memory": _memory(),
-        "cpuPercent": psutil.cpu_percent(interval = None),
+        "cpuPercent": cpu_meter.percent(),
         "cpuCount": psutil.cpu_count() or 1,
         "gpus": _gpus(),
         "swap": _swap(),

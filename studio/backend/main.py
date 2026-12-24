@@ -63,43 +63,6 @@ _system_gpu_cache_lock = threading.Lock()
 _system_gpu_cache: Optional[tuple[float, tuple[dict[str, Any], dict[str, Any]]]] = None
 _system_gpu_probe_s = 0.0
 
-_CPU_PERCENT_MIN_WINDOW_S = 1.0
-_cpu_percent_lock = threading.Lock()
-_cpu_percent_reading: Optional[tuple[float, Optional[float]]] = None
-
-
-def _prime_cpu_percent() -> None:
-    global _cpu_percent_reading
-    try:
-        import psutil
-        psutil.cpu_percent(interval = None)
-    except Exception:
-        return
-    with _cpu_percent_lock:
-        _cpu_percent_reading = (time.monotonic(), None)
-
-
-def _cpu_usage_percent() -> float:
-    """cpu_percent(None) measures since anyone's last call: sample at most once per window."""
-    global _cpu_percent_reading
-    import psutil
-
-    with _cpu_percent_lock:
-        now = time.monotonic()
-        reading = _cpu_percent_reading
-        if (
-            reading is not None
-            and reading[1] is not None
-            and now - reading[0] < _CPU_PERCENT_MIN_WINDOW_S
-        ):
-            return reading[1]
-        value = psutil.cpu_percent(interval = None)
-        _cpu_percent_reading = (now, value)
-        return value
-
-
-_prime_cpu_percent()
-
 
 _PACKAGE_VERSIONS_TTL_S = 60.0
 _package_versions_cache: Optional[tuple] = None
@@ -3232,6 +3195,8 @@ def get_system_info(
 
     ml_packages = _ml_package_versions(pkg_version, PackageNotFoundError)
 
+    from utils import cpu_meter
+
     return {
         "memory_refreshed": refresh_memory,
         "platform": platform.platform(),
@@ -3242,7 +3207,7 @@ def get_system_info(
         "cpu": {
             "logical_count": psutil.cpu_count(logical = True),
             "physical_count": psutil.cpu_count(logical = False),
-            "usage_percent": _cpu_usage_percent(),
+            "usage_percent": cpu_meter.percent(),
             "frequency_mhz": cpu_freq_mhz,
         },
         "memory": {

@@ -128,35 +128,43 @@ def test_amd_smi_metric_stays_live_for_fit_and_after_failures(amd):
     assert len(calls) == 5
 
 
-def test_cpu_percent_is_sampled_at_most_once_per_window(monkeypatch):
-    psutil = pytest.importorskip("psutil")
+def test_the_processor_is_measured_once_a_window_and_alike_from_every_thread(monkeypatch):
+    """Ganjalf: psutil keeps its last reading per thread, so a page served by a pool showed ~0%."""
+    from concurrent.futures import ThreadPoolExecutor
 
-    import main
+    from utils import cpu_meter
 
-    clock = [100.0]
-    readings = iter([12.5, 40.0])
-    calls = []
+    clock, taken = [100.0], []
+    # 8 cores, 4 of them busy.
+    monkeypatch.setattr(
+        cpu_meter,
+        "_times",
+        lambda: taken.append(1) or (clock[0] * 4, clock[0] * 8),
+    )
+    monkeypatch.setattr(
+        cpu_meter,
+        "time",
+        types.SimpleNamespace(
+            monotonic = lambda: clock[0], sleep = lambda s: clock.__setitem__(0, clock[0] + s)
+        ),
+    )
+    monkeypatch.setattr(cpu_meter, "_last", None)
 
-    def cpu_percent(interval = None):
-        calls.append(interval)
-        return next(readings)
+    def elsewhere():
+        with ThreadPoolExecutor(max_workers = 1) as pool:
+            return pool.submit(cpu_meter.percent).result()
 
-    monkeypatch.setattr(psutil, "cpu_percent", cpu_percent)
-    monkeypatch.setattr(main, "time", types.SimpleNamespace(monotonic = lambda: clock[0]))
-    monkeypatch.setattr(main, "_cpu_percent_reading", (99.5, None))
-
-    assert main._cpu_usage_percent() == 12.5
+    assert elsewhere() == 50.0
     clock[0] += 0.4
-    assert main._cpu_usage_percent() == 12.5
-    clock[0] += 1.0
-    assert main._cpu_usage_percent() == 40.0
-    assert calls == [None, None]
+    assert elsewhere() == 50.0 and len(taken) == 2
+    clock[0] += 5.0
+    assert elsewhere() == 50.0 and len(taken) == 3
 
 
-def test_cpu_percent_is_primed_at_import():
+def test_the_processor_meter_reads_this_machine():
     pytest.importorskip("psutil")
-    import main
-    assert main._cpu_percent_reading is not None
+    from utils import cpu_meter
+    assert 0.0 <= cpu_meter.percent() <= 100.0
 
 
 def test_process_tree_memory_adds_children_and_skips_vanished_ones():
