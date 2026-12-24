@@ -275,6 +275,16 @@ jobs:
           if ($null -eq $code) { $code = -1 }
           Write-Host "second install exited $code"
 
+          # The installer hands the 30-40 s delete of the replaced environment to a hidden process, whose
+          # folder is named by the time and the process: photographed before it is done, it differed on
+          # every run. A folder still there after this wait is a leftover, and fails as before.
+          for ($i = 0; $i -lt 60; $i++) {
+            $left = @(Get-ChildItem -LiteralPath $studioHome -Filter 'unsloth_studio.rollback.*' -Force -ErrorAction SilentlyContinue)
+            if ($left.Count -eq 0) { break }
+            Start-Sleep -Seconds 5
+          }
+          Write-Host "replaced environments still there after $($i * 5) s: $($left.Count)"
+
           & (Join-Path $env:UNSLOTH_EVIDENCE_TOOLS 'Collect-InstallerEvidence.ps1') `
             -StudioHome $studioHome -StudioDataDir $studioData -OutDir $out -CompareAgainst $first
 
