@@ -200,7 +200,7 @@ jobs:
             pyproject.toml
             studio/backend/requirements/*.txt
 
-      - name: Install bubblewrap, so the sandbox tests run instead of skipping
+      - name: Install bubblewrap and FFmpeg, so the sandbox and film tests run instead of skipping
         # Bound apt retries; 25 minutes covers both calls' 1450s worst case.
         #
         # Background: apt (system packages) and the pip install below (this job's
@@ -215,7 +215,7 @@ jobs:
           RETRY_ATTEMPT_TIMEOUT: '300'
         run: |
           bash .github/scripts/retry-with-apt-lock.sh sudo sh -c \
-            'apt-get install -y --no-install-recommends bubblewrap || { apt-get update && apt-get install -y --no-install-recommends bubblewrap; }'
+            'apt-get install -y --no-install-recommends bubblewrap ffmpeg fonts-dejavu-core || { apt-get update && apt-get install -y --no-install-recommends bubblewrap ffmpeg fonts-dejavu-core; }'
           # Ubuntu 24.04 restricts user namespaces; load the bwrap AppArmor profile instead.
           if [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null || echo 0)" = "1" ]; then
             bash .github/scripts/retry-with-apt-lock.sh sudo sh -c \
