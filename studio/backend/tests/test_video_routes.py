@@ -2070,7 +2070,8 @@ def test_status_builds_the_backend_off_the_event_loop(client, monkeypatch):
     monkeypatch.setattr(video_module, "get_video_backend", backend)
     body = client.get("/api/inference/video/status").json()
     assert body["loaded"] is False
-    assert on_loop == [False]
+    # Another thread of the process (the GPU queue's) may ask for it meanwhile: never the event loop's.
+    assert on_loop and not any(on_loop)
 
 
 def _lora_catalog(monkeypatch, tmp_path, **families):
