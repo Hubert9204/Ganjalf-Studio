@@ -13705,6 +13705,14 @@ def _edit_file(
     return text
 
 
+def edit_file_direct(arguments: dict) -> "list[dict]":
+    """The one replacement sent outside ``edits``, as the list ``edits`` would be; empty if none was."""
+    if not isinstance(arguments.get("new_string"), str):
+        return []
+    # Without old_string this is not "create the file": the model is told what is missing.
+    return [{key: arguments.get(key) for key in ("old_string", "new_string", "replace_all")}]
+
+
 def _edit_file_apply(
     arguments: dict,
     session_id: "str | None",
@@ -13721,8 +13729,19 @@ def _edit_file_apply(
         return "Error: send 'content' (the whole file) or 'edits' (changes to it), not both."
     if content is not None and not isinstance(content, str):
         return "Error: 'content' is the text of the file: it must be a string."
+    direct = edit_file_direct(arguments)
+    if direct and (content is not None or arguments.get("edits")):
+        return (
+            "Error: send one replacement as 'old_string' and 'new_string', several as 'edits', or "
+            "the whole file as 'content': only one of the three."
+        )
     edits, error = _edit_file_parse_edits(
-        arguments.get("edits") if content is None else [{"old_string": "", "new_string": content}]
+        direct
+        or (
+            arguments.get("edits")
+            if content is None
+            else [{"old_string": "", "new_string": content}]
+        )
     )
     if error:
         return error
@@ -14208,10 +14227,22 @@ EDIT_FILE_TOOL = {
                         "to write again from start to end."
                     ),
                 },
+                # Same reason, for a long piece added to a file that exists.
+                "old_string": {
+                    "type": "string",
+                    "description": (
+                        "With new_string, one replacement in place of edits: use this pair to "
+                        "write a long piece of code."
+                    ),
+                },
+                "new_string": {
+                    "type": "string",
+                    "description": "Text to put in place of old_string.",
+                },
                 "edits": {
                     "type": "array",
                     "description": (
-                        "One or more replacements to apply together. A single "
+                        "Several short replacements to apply together. A single "
                         "entry whose old_string is empty creates a new file."
                     ),
                     "items": {

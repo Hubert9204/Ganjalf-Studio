@@ -133,6 +133,8 @@ def claude_tool(name: str, arguments: Any, workdir: Optional[str]) -> tuple[str,
         if isinstance(args.get("content"), str):
             return "Write", {"file_path": path, "content": args["content"]}
         edits = [edit for edit in args.get("edits") or [] if isinstance(edit, dict)]
+        if not edits and isinstance(args.get("new_string"), str):
+            edits = [args]
         if len(edits) == 1 and not edits[0].get("old_string"):
             return "Write", {"file_path": path, "content": str(edits[0].get("new_string") or "")}
         if len(edits) == 1:

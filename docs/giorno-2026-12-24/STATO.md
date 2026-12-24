@@ -194,3 +194,8 @@ Archibald Story: Qwen ha corretto nel codice i due pulsanti del prezzo («+20%»
 ha potuto provarli. La cartella si chiama `Valdane---Cronache-Hardcore`, e lo strumento dei giochi, dopo una modifica
 della notte, univa i tre trattini e non la trovava più: difetto nostro, non del modello. Corretto, da riprendere dopo
 l'aggiornamento (prova, revisione, file nuovi).
+
+Super Sun Tos (ripreso alle 21:00 con «Verifica e riprendi»): Qwen ha riconosciuto da solo che cosa era già fatto e ha scritto
+il file principale. Un pezzo di codice si è fermato a metà riga: dentro `edits` il testo viaggia come JSON, e una virgoletta
+senza la sua barra lo chiude. L'avviso già esistente ha funzionato e Qwen ha ripreso dal punto giusto. Tolta la causa: una
+sostituzione lunga ora si manda come testo semplice (`old_string` e `new_string` fuori da `edits`), da riprovare dal vivo.

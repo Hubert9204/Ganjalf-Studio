@@ -228,6 +228,26 @@ def test_a_text_cut_by_a_quote_is_told_with_the_way_to_go_on(tmp_path, monkeypat
     assert whole.startswith("Created c.gd (300 lines)") and "middle of a line" not in whole
 
 
+def test_one_replacement_is_sent_as_plain_text(tmp_path, monkeypatch):
+    """Added to a file with 'edits', 200 lines of a game stopped at the quote after ["C."""
+    from core.plugins.hooks import claude_tool
+
+    target = tmp_path / "main.gd"
+    target.write_text("start\n#__MORE__\n", encoding = "utf-8")
+    piece = 'var voices := [\n\t["C", "Class"],\n]\n'
+    one = {"path": "main.gd", "old_string": "#__MORE__\n", "new_string": piece}
+    assert _edited(tmp_path, monkeypatch, **one).startswith("Edited main.gd (1 replacement)")
+    assert target.read_text(encoding = "utf-8") == "start\n" + piece
+    named, sent = claude_tool("edit_file", one, None)
+    assert named == "Edit" and sent["new_string"] == piece
+    for extra in ({"content": "x"}, {"edits": [{"old_string": "a", "new_string": "b"}]}):
+        assert "only one of the three" in _edited(tmp_path, monkeypatch, **one, **extra)
+    # Nothing to replace was said: that is not "write the file again".
+    said = _edited(tmp_path, monkeypatch, path = "main.gd", new_string = "x")
+    assert said.startswith("Error") and "old_string" in said
+    assert target.read_text(encoding = "utf-8") == "start\n" + piece
+
+
 def test_a_whole_file_goes_in_content(tmp_path, monkeypatch):
     target = tmp_path / "main.gd"
     assert _edited(tmp_path, monkeypatch, path = "main.gd", content = "a\nb\n").startswith("Created")

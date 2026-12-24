@@ -253,8 +253,8 @@ def cut_off_note(path: str, text: str) -> str:
     return (
         f"\n[The text you sent stops in the middle of a line: {last[-120:]}\n"
         "A quote was probably left without its backslash, and the rest was lost. What is in the file "
-        "is good: do not write it all again. Go on from there with one more edit whose old_string is "
-        "that last line.]"
+        "is good: do not write it all again. Go on from there with one more edit: send that last line as "
+        "old_string and the rest as new_string, directly and not inside edits.]"
     )
 
 
