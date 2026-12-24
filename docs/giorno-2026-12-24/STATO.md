@@ -1,6 +1,7 @@
 # 24 dicembre 2026, giorno: stato dei lavori
 
-Seguito di `docs/notte-2026-12-24/RAPPORTO.md`. Versione installata sul PC durante le prove: `cf97dc4`.
+Seguito di `docs/notte-2026-12-24/RAPPORTO.md`. Versioni installate sul PC durante le prove: `cf97dc4`
+fino alle 15:55, poi `4113f39`.
 Ultimo commit pubblicato: vedi `git log`; il rapporto conclusivo sostituirà questo file.
 
 ## Verificato dal vivo (attraverso Ganjalf)
@@ -85,7 +86,7 @@ intermittente). Prove automatiche: `tests/test_ganjalf_gpu_coordinator.py`.
 | Sei voci di un agente | 9,4 s in tutto, una sola ricarica (7,2 s), Qwen torna |
 | Riquadro «In pausa: la scheda video sta generando» | visto; nessun avviso falso |
 | Risposta in inglese a metà lavoro | riportata in italiano dal promemoria, dopo un messaggio |
-| Le quattro immagini | 36 s la prima (con il caricamento), circa 8 s le altre |
+| Le quattro immagini | circa 28 s la prima (con il caricamento), circa 8 s le altre |
 
 Le quattro immagini erano state fatte dal regista in un solo messaggio e non dall'agente della grafica: il tempo
 non è confrontabile con quello di QA-SPECIALISTI-PRIMA. La prova di **tre** specialisti davvero sovrapposti resta
