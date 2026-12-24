@@ -812,3 +812,40 @@ def test_an_agent_that_starts_during_a_generation_waits_for_the_model(monkeypatc
     monkeypatch.setattr(gc, "chat_set_aside", aside)
     monkeypatch.setattr(inference, "get_llama_cpp_backend", lambda: backend)
     assert supervisor._server() == ("http://x", None)
+
+
+def test_the_context_is_saved_when_a_loading_model_takes_the_card(queue, monkeypatch):
+    """A clip's own load unloads the chat: without its context, 16,000 tokens were read again after it."""
+    coordinator, _card, _models = queue
+    monkeypatch.setattr(gc, "_coordinator", coordinator)
+    monkeypatch.setattr(gc, "_chat_snapshot", lambda: types.SimpleNamespace(model = "Qwen"))
+    r = coordinator.begin(gc.GENERATION, "clip")
+    token = gc._inside.set(r)
+    try:
+        gc.chat_displaced(types.SimpleNamespace(save_slots_for_resume = lambda stop: {"slots": [1]}))
+    finally:
+        gc._inside.reset(token)
+    assert coordinator._chat_out[0][1] == {"slots": [1]}
+    monkeypatch.setattr(coordinator.residents, "restore", lambda saved, account: True)
+    coordinator.end(r)
+    _until(coordinator.idle)
+
+
+def test_the_music_model_leaves_the_place_of_the_chat_that_asked(monkeypatch):
+    import asyncio
+
+    from core.creative.generation import runners
+    from core.inference import gpu_arbiter
+    from routes import inference
+
+    asked, evicted = [], []
+
+    async def unload(request, subject):
+        asked.append(request.model_path)  # refused while a chat generates, and the turn is one
+
+    monkeypatch.setattr(inference, "_unload_model_impl", unload)
+    monkeypatch.setattr(gpu_arbiter, "evict_resident", evicted.append)
+    for in_turn in (True, False):
+        ctx = runners.Context(subject = "u", scratch = "/tmp", in_turn = in_turn)
+        asyncio.run(runners._unload_music_model("audio-cpp/music", ctx))
+    assert evicted == ["chat"] and asked == ["audio-cpp/music"]

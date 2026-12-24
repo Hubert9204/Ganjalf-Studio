@@ -223,12 +223,8 @@ class ArbiterResidents:
         snap = _chat_snapshot()
         if snap is None:
             return None
-        kv = None
-        try:
-            from routes.inference import get_llama_cpp_backend
-            kv = get_llama_cpp_backend().save_slots_for_resume(lambda: False)
-        except Exception as exc:  # noqa: BLE001 - without it the next turn reprocesses the prompt
-            logger.info("gpu coordinator: chat context not saved: %s", exc)
+        from routes.inference import get_llama_cpp_backend
+        kv = _saved_context(get_llama_cpp_backend())
         gpu_arbiter.evict_resident("chat")
         return (snap, kv)
 
@@ -278,6 +274,15 @@ class ArbiterResidents:
             self.evict_left("chat")
             load(None)
         return True
+
+
+def _saved_context(llama) -> Optional[dict]:
+    """What the chat has read so far, on disk, so that it does not read it again when it is back."""
+    try:
+        return llama.save_slots_for_resume(lambda: False)
+    except Exception as exc:  # noqa: BLE001 - without it the next turn reprocesses the prompt
+        logger.info("gpu coordinator: chat context not saved: %s", exc)
+        return None
 
 
 def _chat_snapshot():
@@ -949,7 +954,9 @@ def chat_displaced(llama) -> None:
         return
     snap = _chat_snapshot()
     if snap is not None:
-        coordinator.note_chat_displaced((snap, None), "chat: " + str(snap.model or "model"))
+        coordinator.note_chat_displaced(
+            (snap, _saved_context(llama)), "chat: " + str(snap.model or "model")
+        )
 
 
 def generation_begin(label: str) -> Reservation:
