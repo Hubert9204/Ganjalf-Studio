@@ -57,6 +57,7 @@ import {
 import { toolRunIsExempt } from "@/components/assistant-ui/tool-fold-exemptions";
 import { useDetachThreadFromBottom } from "@/components/assistant-ui/use-intent-aware-autoscroll";
 import { useCollapseScrollLock } from "@/hooks/use-collapse-scroll-lock";
+import { useT } from "@/i18n";
 import { formatWorkedFor } from "@/lib/format-worked-for";
 import { inputPointerHeld } from "@/lib/input-pointer-state";
 import { cn } from "@/lib/utils";
@@ -197,6 +198,7 @@ function ReasoningTrigger({
   duration?: number;
   foldedToolCount?: number;
 }) {
+  const t = useT();
   const foldedSummary = foldedToolSummary(foldedToolCount);
   const Trigger = GRID_COLLAPSE_REASONING_ENABLED
     ? UnmeasuredCollapsibleTrigger
@@ -219,12 +221,12 @@ function ReasoningTrigger({
         className="aui-reasoning-trigger-label-wrapper relative inline-block whitespace-nowrap leading-none"
       >
         {active ? (
-          <span>Thinking</span>
+          <span>{t("chatUi.thinking")}</span>
         ) : duration ? (
-          <span>Worked for {formatWorkedFor(duration)}</span>
+          <span>{t("chatUi.workedFor", { time: formatWorkedFor(duration) })}</span>
         ) : (
           // Ganjalf: a page opened halfway through a run did not see these rounds pass: no made-up 0s.
-          <span>Thought</span>
+          <span>{t("chatUi.thought")}</span>
         )}
         {active && (
           <span
@@ -232,7 +234,7 @@ function ReasoningTrigger({
             data-slot="reasoning-trigger-shimmer"
             className="aui-reasoning-trigger-shimmer shimmer pointer-events-none absolute inset-0 motion-reduce:animate-none"
           >
-            Thinking
+            {t("chatUi.thinking")}
           </span>
         )}
       </span>

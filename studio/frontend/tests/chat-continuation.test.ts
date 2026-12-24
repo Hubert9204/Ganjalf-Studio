@@ -417,12 +417,12 @@ test("the bar offers the way out in place of a Continue that cannot help", () =>
   );
   assert.match(
     thread,
-    /\{incompleteLabel\(reason\)\}\.\{remedy \? ` \$\{remedy\}\.` : ""\}/,
+    /\{translate\(INCOMPLETE_LABEL_KEYS\[reason\]\)\}\.\{remedy \? ` \$\{remedy\}\.` : ""\}/,
     "the way out is no longer rendered beside the reason",
   );
   assert.match(
     thread,
-    /\{remedy \? null : \([\s\S]{0,700}<span>Resume<\/span>\n\s*<\/Button>/,
+    /\{remedy \? null : \([\s\S]{0,700}<span>\{translate\("chatUi\.resume"\)\}<\/span>\n\s*<\/Button>/,
     "the resume button is offered again for a cut it cannot help",
   );
 });
@@ -2665,4 +2665,22 @@ test("a length error refines the length the terminal chunk latched", () => {
 
 test("the adapter's error path asks the length error which limit it was", () => {
   assert.match(CHAT_ADAPTER, ERROR_PATH_REASON);
+});
+
+test("the chat's labels for a reply that ended early say what the English ones say", async () => {
+  const { incompleteLabel, INTERRUPTED_REPLY_MESSAGE } = await import(
+    "../src/features/chat/utils/continuation.ts"
+  );
+  const { en } = await import("../src/i18n/locales/en.ts");
+  const thread = readFileSync(
+    new URL("../src/components/assistant-ui/thread.tsx", import.meta.url),
+    "utf8",
+  );
+  const block = thread.slice(thread.indexOf("const INCOMPLETE_LABEL_KEYS"));
+  const keys = [...block.slice(0, block.indexOf("};")).matchAll(/(\w+): "chatUi\.(\w+)"/g)];
+  assert.equal(keys.length, 6);
+  for (const [, reason, key] of keys) {
+    assert.equal(en.chatUi[key as keyof typeof en.chatUi], incompleteLabel(reason as never));
+  }
+  assert.equal(en.chatUi.interrupted, INTERRUPTED_REPLY_MESSAGE);
 });

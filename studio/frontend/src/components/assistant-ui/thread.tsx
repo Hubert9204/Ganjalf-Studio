@@ -284,7 +284,8 @@ import {
   CONTINUATION_RUN_CONFIG_KEY,
   type ContinuationRequest,
   carriedThought,
-  incompleteLabel,
+  type IncompleteReason,
+  INTERRUPTED_REPLY_MESSAGE,
   incompleteRemedy,
   isContinuableContent,
   isProviderReportedReason,
@@ -6383,7 +6384,7 @@ const Composer: FC<{
                 id={inputId}
                 submitMode="none"
                 placeholder={
-                  overlay ? "Type your edits for your image" : "Ask anything"
+                  overlay ? "Type your edits for your image" : translate("chatUi.askAnything")
                 }
                 ref={composerSurfaceRef}
                 data-type-to-activate="composer"
@@ -6848,7 +6849,7 @@ const WebSearchToggle: FC = () => {
       <PillGlyph>
         <InternetGlyph className="size-[calc(15px*var(--ui-space-scale,1))]" />
       </PillGlyph>
-      <span>Search</span>
+      <span>{translate("common.search")}</span>
     </button>
   );
 };
@@ -6885,7 +6886,7 @@ const CodeToolsToggle: FC = () => {
           strokeWidth={2}
         />
       </PillGlyph>
-      <span>Tools</span>
+      <span>{translate("chatUi.tools")}</span>
     </button>
   );
 };
@@ -6913,7 +6914,7 @@ const PlanModeToggle: FC = () => {
           strokeWidth={2}
         />
       </PillGlyph>
-      <span>Plan</span>
+      <span>{translate("chatUi.plan")}</span>
     </button>
   );
 };
@@ -7993,13 +7994,30 @@ const ComposerRightControls: FC<{
   );
 };
 
+/** Why a reply ended early, in the user's language (English: utils/continuation.ts). */
+const INCOMPLETE_LABEL_KEYS: Record<IncompleteReason, TranslationKey> = {
+  length: "chatUi.tokenLimit",
+  cancelled: "chatUi.stopped",
+  interrupted: "chatUi.interruptedShort",
+  context_window: "chatUi.contextFull",
+  empty: "chatUi.emptyReply",
+  quote_cut: "chatUi.quoteCut",
+};
+
 const MessageError: FC = () => {
+  const t = useT();
+  const interrupted = useAuiState(
+    ({ message }) =>
+      message.status?.type === "incomplete" && message.status.error === INTERRUPTED_REPLY_MESSAGE,
+  );
   const researchRunId = useResearchMessageRunId();
   const researchActive = useThreadResearchActive();
   return (
     <MessagePrimitive.Error>
       <ErrorPrimitive.Root className="aui-message-error-root mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg bg-destructive/10 p-3 text-destructive text-sm dark:bg-destructive/5 dark:text-red-200">
-        <ErrorPrimitive.Message className="aui-message-error-message min-w-0 flex-1 whitespace-pre-wrap break-words" />
+        <ErrorPrimitive.Message className="aui-message-error-message min-w-0 flex-1 whitespace-pre-wrap break-words">
+          {interrupted ? t("chatUi.interrupted") : undefined}
+        </ErrorPrimitive.Message>
         {!researchRunId && !researchActive && (
           <ActionBarPrimitive.Reload asChild={true}>
             <button
@@ -8421,7 +8439,7 @@ const ContinueMessageBarForLastMessage: FC = () => {
     return (
       <div className="aui-continue-bar mt-2 flex items-center gap-2 rounded-lg border border-border/70 bg-muted/50 p-2.5 text-sm text-muted-foreground">
         <Loader2Icon className="size-3.5 animate-spin" strokeWidth={1.75} />
-        Continuing automatically.
+        {translate("chatUi.continuing")}
       </div>
     );
   }
@@ -8429,7 +8447,7 @@ const ContinueMessageBarForLastMessage: FC = () => {
   return (
     <div className="aui-continue-bar mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border/70 bg-muted/50 p-2.5 text-sm">
       <span className="min-w-0 flex-1 text-muted-foreground">
-        {incompleteLabel(reason)}.{remedy ? ` ${remedy}.` : ""}
+        {translate(INCOMPLETE_LABEL_KEYS[reason])}.{remedy ? ` ${remedy}.` : ""}
       </span>
       {remedy ? null : (
         <Button
@@ -8443,7 +8461,7 @@ const ContinueMessageBarForLastMessage: FC = () => {
         >
           <QueueResumeIcon className="size-3.5" />
           {/* Not bare text: as the last element the icon lost its margin to the message's reset. */}
-          <span>Resume</span>
+          <span>{translate("chatUi.resume")}</span>
         </Button>
       )}
     </div>

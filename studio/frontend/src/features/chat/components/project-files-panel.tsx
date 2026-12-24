@@ -5,10 +5,14 @@ import { Spinner } from "@/components/ui/spinner";
 import { ChevronRightStandardIcon } from "@/lib/chevron-icons";
 import { Copy01Icon } from "@/lib/copy-icon";
 import { copyToClipboard } from "@/lib/copy-to-clipboard";
+import { saveSandboxFile } from "@/components/assistant-ui/sandbox-download";
+import { isDownloadCancelled } from "@/lib/native-files";
+import { useT } from "@/i18n";
 import { Folder02Icon, FolderOpenIcon } from "@/lib/folder-icons";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import {
+  Download01Icon,
   File01Icon,
   PlusSignIcon,
   Refresh01Icon,
@@ -104,12 +108,15 @@ function RowActions({
   file,
   onCopy,
   onAdd,
+  onSave,
 }: {
   path: string;
   file: boolean;
   onCopy: (path: string) => void;
   onAdd: (path: string) => void;
+  onSave: (path: string) => void;
 }): ReactElement {
+  const t = useT();
   return (
     <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 [@media(hover:none)]:opacity-100">
       {file && (
@@ -117,6 +124,13 @@ function RowActions({
           label="Add to chat"
           icon={PlusSignIcon}
           onClick={() => onAdd(path)}
+        />
+      )}
+      {file && (
+        <IconButton
+          label={t("chatUi.saveFile")}
+          icon={Download01Icon}
+          onClick={() => onSave(path)}
         />
       )}
       <IconButton
@@ -179,11 +193,13 @@ function FlatFileRow({
   leading,
   onCopy,
   onAdd,
+  onSave,
 }: {
   path: string;
   leading?: ReactNode;
   onCopy: (path: string) => void;
   onAdd: (path: string) => void;
+  onSave: (path: string) => void;
 }): ReactElement {
   return (
     <div className={ROW_CLASS}>
@@ -196,7 +212,7 @@ function FlatFileRow({
         />
         <PathLabel path={path} />
       </div>
-      <RowActions path={path} file={true} onCopy={onCopy} onAdd={onAdd} />
+      <RowActions path={path} file={true} onCopy={onCopy} onAdd={onAdd} onSave={onSave} />
     </div>
   );
 }
@@ -357,6 +373,15 @@ export function ProjectFilesPanel({
     });
   }, []);
 
+  // Someone who cannot open the folder on the Ganjalf computer still gets the finished file.
+  const saveFile = useCallback(
+    (path: string) => {
+      saveSandboxFile(`project-${projectId}`, path, splitProjectPath(path).name).catch((error) => {
+        if (!isDownloadCancelled(error)) toast.error(errorMessage(error));
+      });
+    },
+    [projectId],
+  );
   const addToChat = useCallback((path: string) => {
     useChatArtifactsStore.getState().stageFixPrompt(addToChatText(path));
     toast.success("Added to the message");
@@ -397,6 +422,7 @@ export function ProjectFilesPanel({
                 path={result.path}
                 onCopy={copyPath}
                 onAdd={addToChat}
+                onSave={saveFile}
               />
             ))
           )}
@@ -422,6 +448,7 @@ export function ProjectFilesPanel({
               leading={<ChangeStatusLabel status={change.status} />}
               onCopy={copyPath}
               onAdd={addToChat}
+              onSave={saveFile}
             />
           ))
         )}
@@ -501,6 +528,7 @@ export function ProjectFilesPanel({
               file={false}
               onCopy={copyPath}
               onAdd={addToChat}
+              onSave={saveFile}
             />
           </div>
         );
@@ -532,6 +560,7 @@ export function ProjectFilesPanel({
             file={true}
             onCopy={copyPath}
             onAdd={addToChat}
+            onSave={saveFile}
           />
         </div>
       );

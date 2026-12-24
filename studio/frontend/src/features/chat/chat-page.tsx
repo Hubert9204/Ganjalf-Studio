@@ -2089,6 +2089,7 @@ function ProjectLanding({
   // The provider is hoisted above the view switch, so its owner reports reload readiness down.
   runtimeReady: boolean;
 }): ReactElement {
+  const t = useT();
   const signalReady = useAppShellReadySignal();
   const navigate = useNavigate();
   const active = useChatActive();
@@ -2489,7 +2490,7 @@ function ProjectLanding({
 
             <ProjectComposer
               disabled={Boolean(pendingNewThreadId)}
-              placeholder={`New chat in ${projectName}`}
+              placeholder={t("chatUi.newChatIn", { project: projectName })}
             />
 
             <div className="mt-9 flex items-center gap-2">
@@ -2499,7 +2500,7 @@ function ProjectLanding({
                 data-active={projectTab === "chats"}
                 className="h-10 rounded-full px-5 text-ui-14 font-semibold transition-colors data-[active=true]:bg-muted data-[active=true]:text-foreground data-[active=false]:text-muted-foreground data-[active=false]:hover:bg-nav-surface-hover"
               >
-                Chats
+                {t("chatUi.chats")}
               </button>
               <button
                 type="button"
@@ -2507,7 +2508,7 @@ function ProjectLanding({
                 data-active={projectTab === "sources"}
                 className="h-10 rounded-full px-5 text-ui-14 font-semibold transition-colors data-[active=true]:bg-muted data-[active=true]:text-foreground data-[active=false]:text-muted-foreground data-[active=false]:hover:bg-nav-surface-hover"
               >
-                Sources
+                {t("chatUi.sources")}
               </button>
               <button
                 type="button"
@@ -2515,7 +2516,7 @@ function ProjectLanding({
                 data-active={projectTab === "files"}
                 className="h-10 rounded-full px-5 text-ui-14 font-semibold transition-colors data-[active=true]:bg-muted data-[active=true]:text-foreground data-[active=false]:text-muted-foreground data-[active=false]:hover:bg-nav-surface-hover"
               >
-                Files
+                {t("chatUi.files")}
               </button>
             </div>
 

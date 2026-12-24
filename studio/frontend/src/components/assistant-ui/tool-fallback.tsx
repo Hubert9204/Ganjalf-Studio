@@ -3,6 +3,7 @@
 
 "use client";
 
+import { useT } from "@/i18n";
 import { ChevronDownStandardIcon } from "@/lib/chevron-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -73,7 +74,6 @@ import {
   isToolCallRunning,
   plainBrowserResult,
   toolArgText,
-  toolFallbackLabel,
 } from "./tool-arg-text";
 import {
   syncToolActivityPreference,
@@ -246,7 +246,10 @@ function ToolFallbackTrigger({
   const isRunning = isToolCallRunning(status);
   const isCancelled = isToolCallCancelled(status);
 
-  const label = toolFallbackLabel(status);
+  const t = useT();
+  const label = isCancelled
+    ? t("chatUi.cancelledTool")
+    : t(isRunning ? "chatUi.usingTool" : "chatUi.usedTool");
   const name = toolArgText(toolName);
   const StatusIcon =
     statusType === "complete"

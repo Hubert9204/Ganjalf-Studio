@@ -6842,9 +6842,9 @@ export function AppSidebar() {
         if (!open) setProjectCreateMoveTarget(null);
       }}
       title={
-        projectCreateMoveTarget ? "Move to new project" : "Create project"
+        projectCreateMoveTarget ? "Move to new project" : undefined
       }
-      submitLabel={projectCreateMoveTarget ? "Create and move" : "Create project"}
+      submitLabel={projectCreateMoveTarget ? "Create and move" : undefined}
       onCreated={afterCreateProject}
     />
     <SectionNameDialog

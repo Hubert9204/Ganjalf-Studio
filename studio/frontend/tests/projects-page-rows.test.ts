@@ -145,7 +145,7 @@ test("a finished run says how long it worked, in units that read", () => {
 
 test("the reasoning header says Worked for", async () => {
   const reasoning = await readSrcAsync("components/assistant-ui/reasoning.tsx");
-  assert.match(reasoning, /\) : duration \? \(\s*<span>Worked for \{formatWorkedFor\(duration\)\}/);
+  assert.match(reasoning, /\) : duration \? \(\s*<span>\{t\("chatUi\.workedFor", \{ time: formatWorkedFor\(duration\) \}\)\}/);
   assert.ok(!reasoning.includes("Thought for"), "the old label is still rendered");
 });
 

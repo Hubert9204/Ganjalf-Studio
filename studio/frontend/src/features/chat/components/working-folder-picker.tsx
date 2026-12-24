@@ -22,7 +22,7 @@ import { Alert02Icon, GitBranchIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { useProjectFolderAccess } from "../hooks/use-project-folder-access";
-import { MANAGED_FOLDER_LABEL } from "../utils/project-folder-state";
+import { useT } from "@/i18n";
 
 const FolderBrowser = lazy(() =>
   import(
@@ -60,6 +60,7 @@ export function WorkingFolderPicker({
   const supported = useNativePathLeasesSupported();
   const mounted = useRef(true);
   const pending = useRef(false);
+  const t = useT();
   const [picking, setPicking] = useState(false);
   useEffect(() => {
     mounted.current = true;
@@ -105,10 +106,10 @@ export function WorkingFolderPicker({
   const problem = detail?.problem && !needsReselect ? detail.problem : null;
 
   return (
-    <section className="min-w-0 space-y-2" aria-label="Working folder">
-      <h3 className="text-ui-15 font-medium text-foreground">Working folder</h3>
+    <section className="min-w-0 space-y-2" aria-label={t("chatUi.workingFolder")}>
+      <h3 className="text-ui-15 font-medium text-foreground">{t("chatUi.workingFolder")}</h3>
       <p className="text-ui-13 text-muted-foreground">
-        Where code and file tools run for every chat in this project.
+        {t("chatUi.workingFolderHint")}
       </p>
       <div
         className={cn(FOLDER_CARD_CLASS, problem && "border-amber-500/60")}
@@ -134,7 +135,7 @@ export function WorkingFolderPicker({
               title={detail?.path ?? value ?? undefined}
               dir={chosen && detail?.path ? "rtl" : undefined}
             >
-              <bdi dir="ltr">{value ?? MANAGED_FOLDER_LABEL}</bdi>
+              <bdi dir="ltr">{value ?? t("chatUi.managedFolder")}</bdi>
             </span>
             {problem ? (
               <span
@@ -147,7 +148,7 @@ export function WorkingFolderPicker({
               <span className="truncate text-ui-12 text-muted-foreground">
                 {chosen
                   ? "Tools read and write files here."
-                  : "Ganjalf keeps this project's files in a folder of its own."}
+                  : t("chatUi.managedFolderHint")}
               </span>
             )}
           </div>
@@ -214,7 +215,7 @@ export function WorkingFolderPicker({
             disabled={!available || disabled || picking}
             onClick={() => void change(true)}
           >
-            {picking ? "Choosing…" : value ? "Change folder" : "Choose folder"}
+            {picking ? "Choosing…" : value ? "Change folder" : t("chatUi.chooseFolder")}
           </Button>
         </div>
       </div>

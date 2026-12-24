@@ -42,6 +42,7 @@ import {
 import { type ProjectLocation, ProjectLocationChoice } from "./project-location";
 import { createChatProject } from "../hooks/use-chat-projects";
 import { useChatRuntimeStore } from "../stores/chat-runtime-store";
+import { useT } from "@/i18n";
 import type { ProjectRecord } from "../types";
 import {
   imeOwnsInputKeydown,
@@ -57,8 +58,8 @@ function currentRoute(): string {
 export function NewProjectDialog({
   open,
   onOpenChange,
-  title = "Create project",
-  submitLabel = "Create project",
+  title,
+  submitLabel,
   onCreated,
 }: {
   open: boolean;
@@ -70,6 +71,7 @@ export function NewProjectDialog({
     context: { stayedOnRoute: boolean },
   ) => void | Promise<void>;
 }) {
+  const t = useT();
   const navigate = useNavigate();
   const [name, setName] = useState("");
   const [staged, setStaged] = useState<StagedSource[]>([]);
@@ -271,7 +273,7 @@ export function NewProjectDialog({
     >
       <DialogContent className="corner-squircle dialog-soft-surface grid-cols-[minmax(0,1fr)] gap-5 sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle className="text-ui-21">{title}</DialogTitle>
+          <DialogTitle className="text-ui-21">{title ?? t("chatUi.createProject")}</DialogTitle>
         </DialogHeader>
         <div className="flex min-h-14 items-stretch overflow-hidden rounded-full border border-border bg-background transition-colors focus-within:border-ring has-[input:disabled]:opacity-50 dark:border-transparent dark:bg-[rgb(255_255_255_/_calc(0.06*var(--contrast-wash-gain,1)))]">
           <span className="flex shrink-0 items-center pl-5 text-muted-foreground">
@@ -373,7 +375,7 @@ export function NewProjectDialog({
                 ? "Choosing folder…"
                 : stagingDrop || pickingFolder
                   ? "Adding sources…"
-                  : submitLabel}
+                  : (submitLabel ?? t("chatUi.createProject"))}
           </Button>
         </DialogFooter>
       </DialogContent>
