@@ -56,3 +56,21 @@ giochi; correttivo linguistico caricato da solo.
 
 `memory_estimate` è un modulo vero (`routes/memory_estimate.py`): importazioni esplicite, sei richieste a
 `routes.inference` dichiarate in testa. I test hanno trovato un'importazione persa durante il taglio, corretta.
+
+## Due specialisti che generano a turno (14:15, corretto in 4113f39, da riprovare dal vivo)
+
+Prova "prima" su cf97dc4, progetto QA-SPECIALISTI-PRIMA (film di 25 s, 6 scene). Grafica e montaggio hanno
+lavorato insieme circa 72 s su 2 posti di 2; poi è partita la voce mentre la grafica generava. Dopo 267 s il piano
+si è fermato con 1 attività su 3. Sequenza dal registro:
+
+| Ora (UTC) | Evento |
+|---|---|
+| 13:14:27 – 13:16:28 | tre immagini, chat ricaricata dopo ognuna (6,4–6,9 s) |
+| 13:17:08 – 13:17:27 | quarta immagine |
+| 13:17:27 | parte la voce, subito dopo, con la chat ancora fuori |
+| 13:17:35 | la voce finisce e resta al posto della chat; il ricaricamento della chat trova un modello e non carica niente |
+| 13:17:35 | il turno chiede a un indirizzo senza porta: "An internal error occurred" |
+
+Correzioni: il posto della chat viene liberato e il caricamento ritentato; un turno aspetta la chat messa da parte;
+l'ultima chiamata di un messaggio aspetta la chat caricata, non l'inizio del caricamento (corsa trovata da un test
+intermittente). Prove automatiche: `tests/test_ganjalf_gpu_coordinator.py`.
