@@ -296,6 +296,33 @@ def test_edit_file_refuses_originals_in_every_mode(project):
     )
 
 
+@pytest.mark.parametrize(
+    "old, new",
+    [
+        ('"schema": "ganjalf.creative"', '"schema": "ganjalf.creative",,'),
+        ('"schema": "ganjalf.creative"', '"schema": "something else"'),
+    ],
+)
+def test_an_edit_that_would_break_the_manifest_is_refused(project, old, new):
+    """Every phase and every other agent reads creative.json: a slip in it stopped the whole project."""
+    from core.inference import tools
+
+    path = os.path.join(project, "creative.json")
+    before = Path(path).read_bytes()
+    said = tools.execute_tool(
+        "edit_file",
+        {"path": path, "edits": [{"old_string": old, "new_string": new}]},
+        disable_sandbox = True,
+    )
+    assert said.startswith("Error: nothing was written") and Path(path).read_bytes() == before
+    fine = tools.execute_tool(
+        "edit_file",
+        {"path": path, "edits": [{"old_string": old, "new_string": old + " "}]},
+        disable_sandbox = True,
+    )
+    assert fine.startswith("Edited"), fine
+
+
 def test_agents_still_read_the_originals(project):
     """Live QA, 15/12: the refusal sat in the path resolver that read_file shares; reading is fine."""
     (project / "assets" / "source" / "notes.txt").write_text("the brief\n")

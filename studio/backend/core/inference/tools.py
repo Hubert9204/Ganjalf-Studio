@@ -13085,6 +13085,28 @@ def _creative_original_refusal(path: str) -> "str | None":
         return None
 
 
+def _creative_manifest_refusal(path: str, before: str, text: str) -> "str | None":
+    """The error for an edit that would leave a Creative Studio project's creative.json unreadable: every
+    phase, and every other agent at work, reads it."""
+    if os.path.basename(path) != "creative.json" or '"ganjalf.creative"' not in before:
+        return None
+    try:
+        from core.creative import schema
+        problems = schema.validate(json.loads(text))
+    except ValueError as exc:
+        problems = [f"not valid JSON: {exc}"]
+    except Exception:  # noqa: BLE001 - a fault here must not stop every edit
+        logger.warning("creative manifest check failed for %s", path, exc_info = True)
+        return None
+    if not problems:
+        return None
+    return (
+        "Error: nothing was written, creative.json would no longer be a valid project: "
+        + "; ".join(str(p) for p in problems[:5])
+        + ". Correct the edit, or change scenes with creative_scene."
+    )
+
+
 def _edit_file_decode(data: bytes, path: str) -> "tuple[str, str, str, str]":
     """Text is normalized to newlines so plain-newline snippets match CRLF files; the original line-ending style is returned so writes restore it."""
     bom = ""
@@ -13769,6 +13791,9 @@ def _edit_file_apply(
     if error:
         return error
     after, total, first_old, first_new, change_at, error = _edit_file_apply_all(before, edits, name)
+    if error:
+        return error
+    error = _creative_manifest_refusal(target, before, after)
     if error:
         return error
     error = _edit_file_write(
