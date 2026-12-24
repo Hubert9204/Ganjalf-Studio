@@ -16,6 +16,11 @@ ROUTES = Path(__file__).resolve().parents[1] / "routes"
 def inference_source() -> str:
     lines = []
     for line in (ROUTES / "inference.py").read_text(encoding = "utf-8").split("\n"):
+        # What left the shared namespace is read where it is imported.
+        module = re.fullmatch(r"from routes import (memory_estimate)", line)
+        if module:
+            lines.append((ROUTES / f"{module.group(1)}.py").read_text(encoding = "utf-8"))
+            continue
         part = re.fullmatch(r'_run_part\("(\w+)"\)', line)
         lines.append(
             (ROUTES / "inference_parts" / f"{part.group(1)}.py").read_text(encoding = "utf-8")

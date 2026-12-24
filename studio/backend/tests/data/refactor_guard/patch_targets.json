@@ -1239,11 +1239,6 @@
   "routes.inference._kept_slot_reports": [
     "tests/test_gpu_residency_coexistence.py"
   ],
-  "routes.inference._remote_gguf_companion_bytes": [
-    "tests/test_mmproj_placement_policy.py",
-    "tests/test_mmproj_placement_policy.py",
-    "tests/test_mmproj_placement_policy.py"
-  ],
   "routes.inference._selected_gpu_ordinal": [
     "tests/test_diffusion_engine_load_contract.py",
     "tests/test_mlx_diffusion_backend.py",
@@ -1273,6 +1268,11 @@
   ],
   "routes.inference.logger": [
     "tests/test_local_generation_error_is_logged.py"
+  ],
+  "routes.memory_estimate._remote_gguf_companion_bytes": [
+    "tests/test_mmproj_placement_policy.py",
+    "tests/test_mmproj_placement_policy.py",
+    "tests/test_mmproj_placement_policy.py"
   ],
   "routes.models._cached_repo_task": [
     "tests/test_cached_gguf_routes.py"
