@@ -161,3 +161,18 @@ sui fogli a due colonne il modello leggeva il posto nel foglio e non nel riquadr
 
 Per rimediare, il regista ha rigenerato immagini usate anche dal film principale: ora gli viene detto di mostrare
 l'immagine intera su sfondo sfocato, o di chiedere.
+
+## Verifica della sera (versione 977f781, stesso film in QA-FILM-SERA, 3 posti)
+
+| Correzione | Prima | Adesso |
+|---|---|---|
+| 5 voci e 4 immagini chieste da due agenti insieme | 130 s, un modello ricaricato ogni volta | 69 s, prima tutte le voci e poi tutte le immagini |
+| Risposta dopo «approvo» | circa 55 s di rilettura | meno di 3 s |
+| Ripresa della chat finito il piano | 21.600 token, 55 s | 478 token, 2,4 s |
+| Storyboard | tre versioni | una, con una sola revisione |
+| Risposta in inglese a metà lavoro | il promemoria la confermava | un messaggio, poi di nuovo italiano |
+| Sguardo ai fotogrammi del film | mai avvenuto | avvenuto, esito nella pagina e nella risposta |
+
+Difetto nuovo: quello sguardo ha segnalato tre scene «sbagliate» che erano giuste. Guardava il fotogramma subito dopo
+il taglio, quando la dissolvenza mostra ancora la scena prima. Il modello se n'è accorto da solo controllando a metà
+scena, in circa tre minuti. Corretto: ora si guarda ogni scena quando è già in scena (c5d2fbb, da riprovare).
