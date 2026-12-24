@@ -10,6 +10,7 @@ from __future__ import annotations
 import importlib.util
 import io
 import json
+import math
 import os
 import re
 import struct
@@ -532,6 +533,39 @@ def test_a_world_is_the_same_every_time_and_its_places_are_dry_and_joined(tmp_pa
     assert hashlib.sha256((game / "world" / "plants.bin").read_bytes()).hexdigest() == before
 
 
+@pytest.mark.parametrize("seed", [3, 11, 21, 40])
+def test_a_place_on_a_hilltop_is_above_what_surrounds_it(tmp_path, worldgen, seed):
+    """Asked for by a user: "una in cima alla collina"."""
+    import numpy as np
+
+    game = make_game(
+        tmp_path,
+        world = {
+            "size_km": 1.5,
+            "seed": seed,
+            "terrain/hills": 60,
+            "places/1/near": "hilltop",
+            "places/1/kind": "custom",
+        },
+    )
+    built = worldgen.build(game, sample_library())
+    name = json.loads((game / "world.json").read_text(encoding = "utf-8"))["places"][1]["name"]
+    hill = next(p for p in built["places"] if p["name"] == name)
+    n = built.get("size") or 1024
+    height = np.frombuffer((game / "world" / "height.bin").read_bytes(), "<f4").reshape(n, n)
+    spacing = 1500 / (n - 1)
+    row, col = (int((hill["at"][k] + 750) / spacing) for k in (1, 0))
+    ring = [
+        height[
+            min(max(int(row + 130 / spacing * math.sin(a)), 0), n - 1),
+            min(max(int(col + 130 / spacing * math.cos(a)), 0), n - 1),
+        ]
+        for a in np.linspace(0, 2 * math.pi, 24, endpoint = False)
+    ]
+    assert hill["height"] > float(np.median(ring)) + 6
+    assert sum(hill["height"] > h for h in ring) >= 18
+
+
 @pytest.mark.parametrize(
     "path, value, expected",
     [
@@ -585,6 +619,30 @@ def test_the_sample_quest_can_be_played_in_the_sandbox(workdir):
     assert played["ok"], played
     assert played["played"]["quests"]["vento"]["step"] == 3
     assert played["played"]["player"]["place"] == "Colle dei Morti"
+
+
+@needs_kit
+def test_a_conversation_is_played_line_by_line_and_test_code_may_wait(workdir):
+    """Seen on a real run: a model pressed the key by guess and called get_tree(), which was not there."""
+    assert answer(workdir, action = "new", title = "Isola")["ok"]
+    played = answer(
+        workdir,
+        action = "check",
+        steps = [
+            {"do": "talk", "to": "ada", "choice": 0},
+            {"do": "call", "code": 'return Game.quest_active("vento")'},
+            {"do": "call", "code": "await get_tree().process_frame\nreturn get_tree().paused"},
+            {"do": "talk", "to": "nessuno"},
+        ],
+    )
+    assert played["ok"], played
+    notes = "\n".join(played["played"].get("notes") or played.get("notes") or [])
+    assert "Sei arrivato dal mare" in notes and "> Ci penso io" in notes
+    assert "= true" in notes and "= false" in notes
+    assert "nobody is called nessuno" in notes
+    assert "needs to" in service.tool(
+        {"action": "check", "game": "Isola", "steps": [{"do": "talk"}]}, workdir
+    )
 
 
 @needs_kit

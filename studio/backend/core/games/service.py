@@ -264,6 +264,7 @@ def _steps(value: Any, *, pictures: bool) -> list[dict]:
             "press": "key",
             "call": "code",
             "goto": "at",
+            "talk": "to",
             "model": "asset",
             "screen": "what",
             "click": "at",

@@ -130,6 +130,8 @@ func _step(step: Dictionary) -> void:
 			await _pass(float(step.get("seconds", 0.5)))
 		"wait":
 			await _pass(float(step.get("seconds", 1.0)))
+		"talk":
+			await _talk(str(step.to), int(step.get("choice", 0)))
 		"screen":
 			Game.hud.show_screen(step.what)
 		"call":
@@ -137,6 +139,29 @@ func _step(step: Dictionary) -> void:
 			await _pass(0.1)
 		_:
 			_notes.append("unknown step: %s" % step.do)
+
+
+## A whole conversation, as the player would have it: every line, then the choice.
+func _talk(id: String, choice: int) -> void:
+	if not Game.people.has(id):
+		_notes.append("talk: nobody is called %s" % id)
+		return
+	Game.player.global_position = Game.world.free_spot(Game.people[id].global_position, 3.0, 1.0) + Vector3(0, 0.3, 0)
+	await _pass(0.3)
+	Game.talk(id)
+	var said: Array = []
+	for i in 60:
+		if not Game.hud._box:
+			break
+		var now: Dictionary = Game.hud._said
+		said.append(str(now.lines[now.at]))
+		if now.at >= now.lines.size() - 1 and not now.choices.is_empty():
+			said.append("> %s" % now.choices[clampi(choice, 0, now.choices.size() - 1)])
+			Game.hud._choose(clampi(choice, 0, now.choices.size() - 1))
+		else:
+			Game.hud._next_line()
+		await _pass(0.15)
+	_notes.append("%s: %s" % [id, " / ".join(said) if said else "opened no conversation"])
 
 
 ## Runs a line of code, or several (parted by newlines or by ";"), and notes what they give back.
@@ -155,7 +180,7 @@ func _call(code: String, given: Dictionary) -> void:
 		return
 	var script := GDScript.new()
 	var names: Array = given.keys().filter(func(n: String) -> bool: return n == "scene")
-	script.source_code = "extends RefCounted\n@warning_ignore_start(\"unused_parameter\")\nfunc run(%s) -> Variant:\n\t%s\n\treturn null\n" % [", ".join(names), code.strip_edges().replace("\n", "\n\t")]
+	script.source_code = "extends RefCounted\n@warning_ignore_start(\"unused_parameter\")\nfunc get_tree() -> SceneTree:\n\treturn Engine.get_main_loop()\nfunc run(%s) -> Variant:\n\t%s\n\treturn null\n" % [", ".join(names), code.strip_edges().replace("\n", "\n\t")]
 	if script.reload() != OK:
 		_notes.append("%s: does not compile, see the errors" % code)
 		return

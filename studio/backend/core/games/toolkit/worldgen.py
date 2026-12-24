@@ -262,9 +262,15 @@ class World:
                     score = score - np.clip(coarse, 0, 90) * 0.7
                 elif near == "forest":
                     score = score - self._woods(cx, cz) * 30
+                elif near == "hilltop":
+                    # The highest ground of its surroundings, but not up in the mountains.
+                    top = ndimage.maximum_filter(coarse, 15)
+                    rise = coarse - ndimage.uniform_filter(coarse, 25)
+                    score = score - slope * 100 + (top - coarse) * 6 - np.clip(rise, 0, 40) * 1.5
+                    score = score + np.clip(coarse - 80, 0, None) * 0.5
                 elif near and near not in {p["name"] for p in self.places}:
                     raise WorldError(
-                        f'{name}: near is "coast", "mountains", "forest" or an earlier place'
+                        f'{name}: near is "coast", "mountains", "forest", "hilltop" or an earlier place'
                     )
                 for other in self.places:
                     away = np.hypot(cx - other["x"], cz - other["z"])

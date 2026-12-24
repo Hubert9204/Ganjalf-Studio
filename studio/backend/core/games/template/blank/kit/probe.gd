@@ -123,7 +123,7 @@ func _call(code: String, given: Dictionary) -> void:
 		return
 	var script := GDScript.new()
 	var names: Array = given.keys().filter(func(n: String) -> bool: return n == "scene")
-	script.source_code = "extends RefCounted\n@warning_ignore_start(\"unused_parameter\")\nfunc run(%s) -> Variant:\n\t%s\n\treturn null\n" % [", ".join(names), code.strip_edges().replace("\n", "\n\t")]
+	script.source_code = "extends RefCounted\n@warning_ignore_start(\"unused_parameter\")\nfunc get_tree() -> SceneTree:\n\treturn Engine.get_main_loop()\nfunc run(%s) -> Variant:\n\t%s\n\treturn null\n" % [", ".join(names), code.strip_edges().replace("\n", "\n\t")]
 	if script.reload() != OK:
 		_notes.append("%s: does not compile, see the errors" % code)
 		return

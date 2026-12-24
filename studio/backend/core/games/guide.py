@@ -71,8 +71,8 @@ world.json, the land. The same file always makes the same world. Metres; x grows
 }
 Places. kind: village (38), castle (48), camp (13), ruins (20), graveyard (24), landmark (8, with
 "asset"), dungeon (12, "rooms": 2-24: an entrance, and rooms and corridors to explore inside), custom (16: only flat ground, everything comes from props). The number is the usual radius.
-Where: "at": [x, z], or "near": "coast", "mountains", "forest" or the name of an earlier place, or
-nothing (the best free spot). "road": false keeps it hidden.
+Where: "at": [x, z], or "near": "coast", "mountains", "forest", "hilltop" (the top of a hill) or the
+name of an earlier place, or nothing (the best free spot). "road": false keeps it hidden.
 Props, added to any place: {"asset": "dungeon/barrel_large", "at": [x, z] from the place's middle or
 [x, up, z], "turn": degrees, "scale": 1, "id": "gate"}. With an id the game's code finds it in
 Game.world.props["gate"]. Models face south (+z) at turn 0.
@@ -93,7 +93,7 @@ game.json, everything that lives in the world.
 {
  "title", "subtitle", "language": "it" or "en" (menus; "texts": {"play": "..."} replaces any label),
  "look": {"accent": "#e0b354", "paper": "#12161d", "ink": "#f4ecdb"},
- "player": {"model": "adventurers/Knight", "hold": ["1H_Sword", "Round_Shield"], "health": 100,
+ "player": {"model": "adventurers/Knight", "hold": ["1H_Sword", "Round_Shield"], "tint", "health": 100,
    "speed": 4.2, "jump": 8.4, "camera": "third" or "first", "weapon": "sword", "items": {"sword": 1}},
  "items": {"sword": {"name", "model", "text", "kind": "weapon", "damage": 16, "reach": 2.5,
      "speed": 1.35, "hold": [...], "attacks": ["1H_Melee_Attack_Chop"]},
@@ -115,12 +115,15 @@ game.json, everything that lives in the world.
      "after": "another quest", "auto": true (starts by itself, instead of a giver),
      "steps": [{"kind": "reach", "target": "Colle"}, {"kind": "kill", "target": "wolf", "count": 3},
        {"kind": "collect", "target": "coin", "count": 5, "give": true (hands them over)},
-       {"kind": "talk", "target": "ada", "lines": ["..."]}, {"kind": "custom"} (ends when
-       game/game.gd calls Game.finish_step("id"))], "reward": {"coin": 30}, "text": "in the journal"}},
+       {"kind": "talk", "target": "ada", "lines": ["..."]}, {"kind": "custom"}], "reward": {"coin": 30}, "text": "in the journal"}},
  "ending": {"after": "last quest", "title", "text"}
 }
 In a dungeon, "place" means its rooms: "room": 0 is the first, -1 the last (for a boss or a treasure),
 nothing means any. Give each dungeon creatures, a chest in the last room and a reason to go in.
+Steps go in order. "collect" counts what is already in the bag, so what was found too early is not
+lost. "custom" ends when game/game.gd calls Game.finish_step("the quest's id"), which ends only the
+step it is at. A single thing in an exact spot is a pickup with "count": 1 and "offset": [0, 0]; one that a
+foe leaves is Game.put_item("id", actor.global_position) in died(actor).
 Every step has "text" (what the player must do) and may have "place", which the compass then shows.
 People: adventurers/Knight, Barbarian, Mage, Rogue, Rogue_Hooded; skeletons/Skeleton_Warrior, _Mage,
 _Rogue, _Minion. Hands: Knight 1H_Sword 2H_Sword Badge_Shield Rectangle_Shield Round_Shield
@@ -270,6 +273,7 @@ matter. Both take steps, done in order, in the open world:
  {"do": "goto", "at": "Borgo"}   {"do": "look", "turn": 90, "pitch": -10}
  {"do": "hold", "keys": ["forward", "run"], "seconds": 3}
  {"do": "press", "key": "attack"}   also jump, dodge, use, block, save
+ {"do": "talk", "to": "ada", "choice": 0}   the whole conversation, up to that choice; says its lines
  {"do": "screen", "what": "bag"}   or journal, map, pause
  {"do": "wait", "seconds": 2}
  {"do": "call", "code": "Game.start_quest(\\"vento\\")"}   an expression, whose value is reported, or
@@ -277,7 +281,8 @@ matter. Both take steps, done in order, in the open world:
  {"do": "model", "name": "m", "asset": "house_a", "animation": "Run"}
 Photograph every window and every effect you made: open it with call, then a shot with "view": "player".
 Rules that count right can still show nothing, or a wrong word.
-A quest can be tried from start to end: call Game.start_quest, goto, press attack, call Game.quests.
+A quest can be tried from start to end, and should be: talk to its giver, goto, press attack, talk
+again, call Game.quests.
 In a blank project the steps are shot (what the player sees), hold, press, click {"at": [x, y]}, wait,
 call (with `scene`, the main scene) and model.
 Without steps, look photographs the first places and what the player sees at the start.
