@@ -16209,7 +16209,16 @@ def _execute_tool_unhooked(
         from core.games import service as games
         with _session_in_flight(session_id):
             return _fit_result_to_room(
-                games.tool(arguments, _get_workdir(session_id), cancel_event), name
+                games.tool(
+                    arguments,
+                    _get_workdir(session_id),
+                    cancel_event,
+                    session_id = session_id,
+                    conversation_branch = conversation_branch,
+                    disable_sandbox = disable_sandbox,
+                    website_policy = website_policy,
+                ),
+                name,
             )
     if name == "creative_pipeline":
         from core.creative.pipeline import director as creative_director

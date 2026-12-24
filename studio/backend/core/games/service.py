@@ -6,19 +6,22 @@ graphics card, only the chat's own folder writable)."""
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import subprocess
 import threading
 import time
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Callable, Optional
 
 from core.creative.apps import install as apps_install
 from core.creative.apps import launch, locks, paths
 from core.creative.apps.contract import CapabilityError
 
-from . import guide, install, polyhaven, real
+from . import guide, install, polyhaven, real, review
+
+logger = logging.getLogger(__name__)
 
 RUNNER = install.TOOLKIT / "runner.py"
 _MARK = "@@GANJALF-GAMES@@"
@@ -62,15 +65,19 @@ TOOL = {
             "models, animations and photographed textures; 'add' (id) brings one from Poly Haven. "
             "'model' (game, name, code) makes a model with a Blender script. Write the project's "
             "files with edit_file. 'check' (game, steps) builds and plays it and reports errors; "
-            "'look' (game, steps) also takes pictures to open with view_image; 'export' (game) "
-            "makes the finished program for Linux and Windows."
+            "'look' (game, steps) also takes pictures to open with view_image; 'review' (game) has someone else "
+            "compare the game with everything the user asked, point by point; 'export' (game) makes the "
+            "finished program for Linux and Windows, after that same review."
         ),
         "parameters": {
             "type": "object",
             "properties": {
                 "action": {
                     "type": "string",
-                    "enum": ["guide", "new", "find", "add", "model", "check", "look", "export"],
+                    "enum": [
+                        *("guide", "new", "find", "add", "model", "check", "look", "review"),
+                        "export",
+                    ],
                 },
                 "topic": {"type": "string", "enum": list(guide.TOPICS), "description": "guide"},
                 "game": {
@@ -104,6 +111,13 @@ TOOL = {
                     "type": "array",
                     "items": {"type": "object"},
                     "description": "check, look: what to do and photograph (guide, topic test)",
+                },
+                "anyway": {
+                    "type": "string",
+                    "description": (
+                        "export: why what the review found missing stays so (the user wants it that way, "
+                        "or it cannot be done). The user must be told"
+                    ),
                 },
                 "systems": {
                     "type": "array",
@@ -418,14 +432,17 @@ def run(
     workdir: str,
     arguments: dict,
     cancel_event: Optional[threading.Event] = None,
+    conversation: Optional[list] = None,
+    ask: Optional[Callable[[dict], str]] = None,
 ) -> dict:
+    """``conversation``: the chat's messages, for what the user asked. ``ask`` runs a plan of agents."""
     if action == "guide":
         topic = str(arguments.get("topic") or "start")
         if topic not in guide.TOPICS:
             raise CapabilityError(f"topic is one of {', '.join(guide.TOPICS)}")
         return {"ok": True, "guide": guide.TOPICS[topic]}
     if action not in TOOL["function"]["parameters"]["properties"]["action"]["enum"]:
-        raise CapabilityError("action is guide, new, find, add, model, check, look or export")
+        raise CapabilityError("action is guide, new, find, add, model, check, look, review or export")
     if install.refreshable() and not install.progress():
         install.install()  # an update of Ganjalf changed our own models: seconds, no download
     if install.installed() is None:
@@ -458,6 +475,7 @@ def run(
             cancel_event,
         )
         if result.get("ok"):
+            review.remember(game, conversation)
             result = {
                 "ok": True,
                 "game": game.name,
@@ -472,6 +490,7 @@ def run(
             )
         return result
     game = _game(arguments, workdir)
+    said = review.remember(game, conversation)
     with locks.hold(str(game / "project.godot"), timeout = 1500):
         if action == "add":
             ground = str(arguments.get("ground") or "")
@@ -522,6 +541,22 @@ def run(
             if not isinstance(systems, list) or any(s not in SYSTEMS for s in systems):
                 raise CapabilityError(f"systems can be {' and '.join(SYSTEMS)}")
             title = str(arguments.get("title") or "")[:80]
+            anyway = str(arguments.get("anyway") or "").strip()
+            judged = _judged(workdir, game, said, cancel_event, ask)
+            if judged.get("broken"):
+                return {**judged["broken"], "next": "Fix these, check again, then export."}
+            told = review.tell(judged["points"]) if judged.get("points") else {}
+            if told.get("asked_and_missing") and not anyway:
+                return {
+                    "ok": False,
+                    "not_exported": "the game is not yet what the user asked for",
+                    **told,
+                    "next": (
+                        "Repair every point in asked_and_missing in the game itself, look at it, and export "
+                        "again. If a point is wrong or cannot be done, export with anyway, saying why, and "
+                        "tell the user."
+                    ),
+                }
             result = _run(
                 {"do": "export", "game": str(game), "title": title, "systems": systems},
                 workdir,
@@ -547,7 +582,28 @@ def run(
                     )
                     + "Tell the user where the program is, how to start it (double click; it is already executable) and the controls."
                 )
+                if told:
+                    result["reviewed"] = told
+                    if told.get("asked_and_missing"):
+                        result["next"] += " Say plainly what is missing (asked_and_missing), and why."
+                    if told.get("only_the_user_can_say"):
+                        result["next"] += " Ask them to try what only they can say."
+                else:
+                    result["not_reviewed"] = judged.get("skipped")
             return _tidy(result, workdir)
+        if action == "review":
+            judged = _judged(workdir, game, said, cancel_event, ask)
+            if judged.get("broken"):
+                return {**judged["broken"], "next": "Fix these, then review again."}
+            if not judged.get("points"):
+                raise CapabilityError(f"no review: {judged.get('skipped')}")
+            told = review.tell(judged["points"])
+            told["next"] = (
+                "Repair every point in asked_and_missing in the game itself, look at it, and review again."
+                if told.get("asked_and_missing")
+                else "All that could be judged is there: export."
+            )
+            return {"ok": True, **told}
         pictures = action == "look"
         steps = _steps(arguments.get("steps"), pictures = pictures)
         if pictures and not any(s["do"] in ("shot", "model") for s in steps):
@@ -568,6 +624,30 @@ def run(
     return result
 
 
+def _judged(
+    workdir: str,
+    game: Path,
+    said: list[str],
+    cancel_event: Optional[threading.Event],
+    ask: Optional[Callable[[dict], str]],
+) -> dict:
+    """review.judge with this engine and these agents; a review that cannot be made stops nothing."""
+    if ask is None:
+        return {"skipped": "there is no reviewer here"}
+
+    def take(steps: list[dict]) -> dict:
+        job = {"do": "probe", "game": str(game), "steps": _steps(steps, pictures = True)}
+        return _tidy(_run(job, workdir, 1800, cancel_event), workdir)
+
+    try:
+        return review.judge(workdir, game, said, take, _first_pictures(game), ask)
+    except CapabilityError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - the game itself is not at fault
+        logger.warning("game review failed", exc_info = True)
+        return {"skipped": f"the review could not be made: {type(exc).__name__}"}
+
+
 def probe(workdir: str) -> dict:
     """The kit works here, sandbox and all: an empty game is made, imported and started."""
     game = Path(workdir, "probe")
@@ -585,6 +665,10 @@ def tool(
     arguments: Any,
     workdir: str,
     cancel_event: Optional[threading.Event] = None,
+    *,
+    session_id: Optional[str] = None,
+    conversation_branch: Optional[list] = None,
+    **plan_kwargs: Any,
 ) -> str:
     """The game_studio tool."""
     if isinstance(arguments, str):
@@ -595,7 +679,26 @@ def tool(
     if not isinstance(arguments, dict):
         return "Error: game_studio needs an object with an action"
     try:
-        result = run(str(arguments.get("action") or ""), workdir, arguments, cancel_event)
+        ask = None
+        if session_id is not None:
+
+            def ask(plan: dict) -> str:
+                from core.plugins.supervisor import run_plan
+                return str(
+                    run_plan(
+                        plan, session_id = session_id, cancel_event = cancel_event, **plan_kwargs
+                    )
+                    or ""
+                )
+
+        result = run(
+            str(arguments.get("action") or ""),
+            workdir,
+            arguments,
+            cancel_event,
+            conversation = conversation_branch,
+            ask = ask,
+        )
     except (CapabilityError, apps_install.InstallError, locks.LockTimeout) as exc:
         return f"Error: {exc}"
     except Exception as exc:  # noqa: BLE001 - a fault here is the caller's answer, not a crash

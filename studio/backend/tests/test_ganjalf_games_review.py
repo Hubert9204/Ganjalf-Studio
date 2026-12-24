@@ -1,0 +1,175 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Ganjalf games: a game is compared with the user's own words before it is made into a program."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from core.games import install, review, service  # noqa: E402
+from core.plugins import agents  # noqa: E402
+from test_ganjalf_games import make_game as made_game, needs_kit, workdir  # noqa: E402,F401
+
+SAID = [
+    {"role": "user", "content": "vorrei un gioco: una ragazza cerca tre campane su un'isola"},
+    {"role": "assistant", "content": "Comincio."},
+    {"role": "user", "content": "ok"},
+    {"role": "user", "content": [{"type": "text", "text": "anzi, le campane fanne quattro"}]},
+]
+
+
+def make_game(tmp_path: Path) -> Path:
+    game = made_game(tmp_path)
+    (game / "project.godot").write_text("", "utf-8")
+    return game
+
+
+def reply(*points) -> str:
+    items = [
+        {"id": i, "asked": asked, "status": status, "reason": reason}
+        for i, (asked, status, reason) in enumerate(points, 1)
+    ]
+    return (
+        "Plan p: 1/1 tasks completed.\nVISUAL_QC: "
+        + json.dumps(items, ensure_ascii = False)
+        + "\nRESULT: done"
+    )
+
+
+KNIGHT = ("è una ragazza", "failed", "si vede un cavaliere in armatura")
+BELLS = ("quattro campane", "passed", "nei dati ce ne sono quattro")
+FUN = ("divertente", "unverified", "")
+
+
+def test_the_users_words_are_kept_with_the_game(tmp_path):
+    game = make_game(tmp_path)
+    said = review.remember(game, SAID)
+    assert said == ["vorrei un gioco: una ragazza cerca tre campane su un'isola", "anzi, le campane fanne quattro"]
+    # Another chat, days later: it knows only its own message.
+    later = [{"role": "user", "content": "aggiungi un cane che segue la protagonista"}]
+    assert review.remember(game, later) == [*said, later[0]["content"]]
+    assert review.remember(game, None)[0] == said[0]
+
+
+def test_only_a_finished_verdict_is_read():
+    assert review.verdict(reply(KNIGHT))[0]["reason"] == KNIGHT[2]
+    assert review.verdict(reply(KNIGHT).replace("1/1", "0/1")) is None
+    assert review.verdict("Plan p: 1/1 tasks completed.\nit looks fine") is None
+    assert review.verdict(reply(("", "passed", "x"), ("b", "perfect", "x"))) is None
+
+
+def test_the_reviewer_is_there_only_where_there_is_a_game(tmp_path):
+    assert review.agent_for(str(tmp_path)) == [] and review.agent_for(None) == []
+    make_game(tmp_path)
+    assert review.AGENT in {a["id"] for a in agents.available_agents(str(tmp_path))}
+    assert review.AGENT not in {a["id"] for a in agents.available_agents(str(tmp_path), listing = True)}
+    assert review.AGENT in agents.VISUAL_REVIEWERS
+
+
+def test_the_sheet_a_reviewer_must_open_is_recognised():
+    task = review.question(["x"], "{}", f"isola/{review.SHEET}", ["start"])
+    assert agents.sheets_named(task) == {f"isola/{review.SHEET}"}
+    assert agents.sheets_named("Open renders/variants/v-1/qc/frames/review-2.jpg now") == {
+        "renders/variants/v-1/qc/frames/review-2.jpg"
+    }
+    assert agents.sheets_named("Open every sheet: qc/subjects/sheet-1.jpg, qc/subjects/sheet-2.jpg.") == {
+        "qc/subjects/sheet-1.jpg",
+        "qc/subjects/sheet-2.jpg",
+    }
+
+
+@pytest.fixture
+def engine(tmp_path, monkeypatch):
+    """The game tools without the engine: what is asked of it, and a picture for every shot."""
+    from PIL import Image
+
+    game = make_game(tmp_path)
+    jobs: list[dict] = []
+
+    def run(job, workdir, seconds, cancel_event = None):
+        jobs.append(job)
+        if job["do"] == "export":
+            return {"ok": True, "files": []}
+        out = game / "pictures"
+        out.mkdir(exist_ok = True)
+        Image.new("RGB", (640, 360), "green").save(out / "sheet.png")
+        named = [str(out / f"{s['name']}.png") for s in job["steps"] if s.get("name")]
+        return {"ok": True, "pictures": named, "sheet": str(out / "sheet.png")}
+
+    monkeypatch.setattr(service, "_run", run)
+    monkeypatch.setattr(install, "installed", lambda: {"version": "x"})
+    monkeypatch.setattr(install, "refreshable", lambda: False)
+    return tmp_path, game, jobs
+
+
+def export(work: Path, answer, conversation = SAID, **arguments) -> tuple[dict, list[dict]]:
+    asked: list[dict] = []
+
+    def ask(plan: dict) -> str:
+        asked.append(plan)
+        return answer
+
+    result = service.run(
+        "export", str(work), {**arguments}, conversation = conversation, ask = ask
+    )
+    return result, asked
+
+
+def test_what_was_not_asked_for_is_not_exported_until_it_is_said_why(engine):
+    work, game, jobs = engine
+    result, asked = export(work, reply(KNIGHT, BELLS, FUN))
+    assert result["ok"] is False and "not_exported" in result
+    assert result["asked_and_missing"] == [{"asked": KNIGHT[0], "found": KNIGHT[2]}]
+    task = asked[0]["tasks"][0]
+    assert task["agent"] == review.AGENT and "tre campane" in task["task"] and "quattro" in task["task"]
+    assert [j["do"] for j in jobs] == ["probe"]
+    assert jobs[0]["steps"][0]["do"] == "model"  # who is played, from all sides
+    # The same game again: the verdict stands, nobody is asked twice.
+    result, asked = export(work, "", anyway = "la modella la vuole lui così")
+    assert not asked and result["ok"] and result["reviewed"]["asked_and_missing"]
+    assert "Say plainly what is missing" in result["next"] and "only they can say" in result["next"]
+    assert [j["do"] for j in jobs] == ["probe", "export"]
+
+
+def test_a_repaired_game_is_judged_again(engine):
+    work, game, _jobs = engine
+    assert export(work, reply(KNIGHT))[0]["ok"] is False
+    data = json.loads((game / "game.json").read_text("utf-8"))
+    data["player"]["model"] = "adventurers/Rogue"
+    (game / "game.json").write_text(json.dumps(data), "utf-8")
+    result, asked = export(work, reply((KNIGHT[0], "passed", "ora si vede una ragazza"), BELLS))
+    assert asked and result["ok"] and "asked_and_missing" not in result["reviewed"]
+
+
+@pytest.mark.parametrize("answer", ["Error: no model", "Plan p: 0/1 tasks completed."])
+def test_a_reviewer_that_cannot_work_does_not_hold_the_game_back(engine, answer):
+    work, _game, _jobs = engine
+    result, _ = export(work, answer)
+    assert result["ok"] and "sees pictures" in result["not_reviewed"]
+
+
+def test_without_the_users_words_nothing_is_invented(engine):
+    work, _game, jobs = engine
+    result, asked = export(work, reply(KNIGHT), conversation = None)
+    assert result["ok"] and not asked and [j["do"] for j in jobs] == ["export"]
+
+
+@needs_kit
+def test_the_reviewers_sheet_is_taken_by_the_engine(workdir):
+    seen: list[str] = []
+
+    def ask(plan: dict) -> str:
+        seen.append(plan["tasks"][0]["task"])
+        return reply(KNIGHT)
+
+    service.run("new", workdir, {"title": "Isola"}, conversation = SAID)
+    result = service.run("review", workdir, {}, conversation = SAID, ask = ask)
+    assert result["asked_and_missing"][0]["found"] == KNIGHT[2]
+    assert (Path(workdir) / "Isola" / review.SHEET).stat().st_size > 20_000
+    assert "who-is-played" in seen[0] and "adventurers/Knight" in seen[0]

@@ -1,0 +1,300 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Ganjalf games: is it the game the user asked for?
+
+The engine can say that a game starts and has no errors; it cannot say that a girl was asked for and a
+knight was delivered. So before the program is made, a reviewer that did not write the game gets the
+user's own words, the game's own data and pictures taken by the engine. It writes down what was asked,
+point by point, and says of each point whether the game has it. What is missing stops the export, once:
+the author repairs it, or says why not and the user is told.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import re
+from pathlib import Path
+from typing import Any, Callable, Optional
+
+AGENT = "game-review"
+REQUEST = ".ganjalf/request.json"
+VERDICT = ".ganjalf/review.json"
+SHEET = "pictures/review-1.jpg"
+MOST_POINTS = 14
+_LEAST_WORDS = 12  # letters: "ok", "vai" ask for nothing
+_FACTS = 9000
+
+DEFINITION = {
+    "id": AGENT,
+    "name": AGENT,
+    "builtin": True,
+    "description": "Games: compares a finished game with what the user asked, point by point.",
+    "read_only": True,
+    "tools": ["ViewImage"],
+    "body": (
+        "You review a video game somebody else made. You get the user's own words, the game's data and a "
+        "sheet of pictures the engine took. Open the sheet with view_image first. Judge only what the "
+        "pictures and the data show: names and descriptions in the data are the author's intentions, the "
+        "pictures are what the player gets. When the two disagree, the picture is right. Be fair and exact: "
+        "do not ask for what the user did not, and do not let pass what is missing or different."
+    ),
+}
+
+
+def agent_for(workdir: Optional[str]) -> list[dict]:
+    try:
+        here = bool(workdir) and next(Path(workdir).glob("*/project.godot"), None) is not None
+    except OSError:
+        here = False
+    return [dict(DEFINITION)] if here else []
+
+
+# ---------------------------------------------------------------- what was asked
+
+
+def _words(message: dict) -> str:
+    content = message.get("content")
+    if isinstance(content, list):
+        content = " ".join(str(p.get("text") or "") for p in content if isinstance(p, dict))
+    return str(content or "").strip()
+
+
+def remember(game: Path, branch: Optional[list]) -> list[str]:
+    """The user's own messages about this game, kept with it: a later chat has only its own."""
+    path = game / REQUEST
+    try:
+        said = [s for s in json.loads(path.read_text("utf-8"))["said"] if isinstance(s, str)]
+    except (OSError, ValueError, KeyError, TypeError):
+        said = []
+    before = list(said)
+    for message in branch or []:
+        if isinstance(message, dict) and message.get("role") == "user":
+            text = _words(message)[:3000]
+            if sum(c.isalpha() for c in text) >= _LEAST_WORDS and text not in said:
+                said.append(text)
+    if len(said) > 20:  # the first says what the game is
+        said = [said[0], *said[-19:]]
+    if said != before:
+        path.parent.mkdir(exist_ok = True)
+        path.write_text(json.dumps({"said": said}, ensure_ascii = False, indent = 1), "utf-8")
+    return said
+
+
+# ---------------------------------------------------------------- what was made
+
+
+def _read(path: Path) -> dict:
+    try:
+        found = json.loads(path.read_text("utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return found if isinstance(found, dict) else {}
+
+
+def _short(value: Any, most: int = 160) -> Any:
+    if isinstance(value, str):
+        return value if len(value) <= most else value[:most] + "…"
+    if isinstance(value, dict):
+        return {k: _short(v, most) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_short(v, most) for v in value[:12]] + (["…"] if len(value) > 12 else [])
+    return value
+
+
+def facts(game: Path) -> str:
+    """The game's data, short: what the pictures cannot show."""
+    data, world = _read(game / "game.json"), _read(game / "world.json")
+    parts = {
+        key: _short(data[key])
+        for key in (
+            *("title", "subtitle", "language", "player", "characters", "creatures", "companions"),
+            *("spawns", "items", "quests", "chests", "ending", "keys"),
+        )
+        if data.get(key)
+    }
+    land = {
+        key: _short(world[key])
+        for key in ("style", "size_km", "terrain", "sky", "places")
+        if world.get(key)
+    }
+    text = json.dumps(parts, ensure_ascii = False)[:_FACTS]
+    if land:
+        text += "\nWORLD: " + json.dumps(land, ensure_ascii = False)[: _FACTS // 3]
+    calls = []
+    scripts = [p for p in sorted(game.rglob("*.gd")) if not _kits(game, p)]
+    for script in scripts[:12]:
+        source = script.read_text("utf-8", errors = "replace")
+        names = re.findall(r"^(?:static )?func (\w+)", source, re.M)[:30]
+        calls.append(f"{script.relative_to(game).as_posix()}: {', '.join(names)}")
+    if calls:
+        text += "\nRULES WRITTEN FOR THIS GAME (functions): " + "; ".join(calls)[: _FACTS // 4]
+    return text
+
+
+def _kits(game: Path, path: Path) -> bool:
+    first = path.relative_to(game).parts[0]
+    return first in ("kit", "shaders", "build", "pictures", ".godot", ".ganjalf")
+
+
+def digest(game: Path, said: list[str]) -> str:
+    """What the verdict was given on: another text, another verdict."""
+    seen = hashlib.sha256(json.dumps(said, ensure_ascii = False).encode())
+    for path in sorted(game.rglob("*")):
+        if path.suffix not in (".json", ".gd", ".tscn", ".glb", ".gltf") or _kits(game, path):
+            continue
+        if path.is_file():
+            seen.update(path.relative_to(game).as_posix().encode())
+            seen.update(path.read_bytes())
+    return seen.hexdigest()
+
+
+def steps(game: Path, first: list[dict]) -> list[dict]:
+    """Who is played, from all sides, then the first view, the people and the places."""
+    data = _read(game / "game.json")
+    player = data.get("player") if isinstance(data.get("player"), dict) else {}
+    out: list[dict] = []
+    if player.get("model"):
+        out.append({"do": "model", "name": "who-is-played", "asset": str(player["model"])})
+    out.append(first[0])
+    people = data.get("characters")
+    for name in list(people)[:1] if isinstance(people, dict) else []:
+        out.append({"do": "shot", "name": f"person-{len(out)}", "at": name, "from": 5, "up": 2})
+    return (out + first[1:])[:6]
+
+
+def make_sheet(workdir: str, game: Path, taken: dict) -> Optional[str]:
+    """The pictures as the reviewer opens them; None when the engine took none."""
+    from PIL import Image
+
+    source = taken.get("sheet") or next(iter(taken.get("pictures") or []), None)
+    if not source:
+        return None
+    source = Path(workdir, source) if not os.path.isabs(source) else Path(source)
+    target = game / SHEET
+    try:
+        with Image.open(source) as picture:
+            page = picture.convert("RGB")
+        page.thumbnail((1536, 1536))
+        target.parent.mkdir(exist_ok = True)
+        page.save(target, quality = 88)
+    except (OSError, ValueError):
+        return None
+    return f"{game.name}/{SHEET}"
+
+
+# ---------------------------------------------------------------- the verdict
+
+
+def question(said: list[str], what: str, sheet: str, names: list[str]) -> str:
+    messages = "\n".join(f"[{i}] {text}" for i, text in enumerate(said, 1))
+    return (
+        f"Open {sheet} with view_image. Its pictures, in order: {', '.join(names)}"
+        " (who-is-played shows the player's character from several sides).\n\n"
+        "WHAT THE USER WROTE, oldest first; a later message changes an earlier one:\n"
+        f"{messages}\n\n"
+        "THE GAME'S DATA:\n"
+        f"{what}\n\n"
+        "First write down every thing the user asked of the game that can be checked: who is played "
+        "(woman or man, person or animal, clothes), place, time, style, kind of play, numbers of things, "
+        "people, enemies, objects, story, ending, language. One thing each, in the user's own terms, at "
+        f"most {MOST_POINTS}; nothing they did not ask, no wish of yours, nothing about how you were asked "
+        "to work. Then judge each: passed (the pictures or the data show it), failed (it is missing or "
+        "different: say what is there instead) or unverified (neither can show it, such as how it feels to "
+        "play).\n"
+        "Write exactly one line VISUAL_QC: followed by a JSON array: "
+        '[{"id": 1, "asked": "the hero is a girl", "status": "failed", "reason": "who-is-played shows a '
+        'man in armour"}]. Write "asked" and "reason" in the user\'s language. End with RESULT: done.'
+    )
+
+
+def verdict(report: Any) -> Optional[list[dict]]:
+    """The points judged, or None when the review was not finished."""
+    text = str(report or "")
+    if not re.match(r"^Plan [^\n]+: 1/1 tasks completed\.", text):
+        return None
+    marks = list(re.finditer(r"^\W*VISUAL_QC\W*?:\W*?(?=\[)", text, re.M))
+    if not marks:
+        return None
+    try:
+        items, _end = json.JSONDecoder().raw_decode(text, marks[-1].end())
+    except ValueError:
+        return None
+    points = []
+    for item in items if isinstance(items, list) else []:
+        if (
+            isinstance(item, dict)
+            and str(item.get("asked") or "").strip()
+            and item.get("status") in ("passed", "failed", "unverified")
+        ):
+            points.append(
+                {
+                    "asked": str(item["asked"]).strip()[:200],
+                    "status": item["status"],
+                    "reason": str(item.get("reason") or "").strip()[:300],
+                }
+            )
+    return points[:MOST_POINTS] or None
+
+
+def kept(game: Path, mark: str) -> Optional[list[dict]]:
+    """The verdict already given on exactly this game."""
+    found = _read(game / VERDICT)
+    points = found.get("points")
+    return points if found.get("digest") == mark and isinstance(points, list) else None
+
+
+def keep(game: Path, mark: str, points: list[dict]) -> None:
+    path = game / VERDICT
+    path.parent.mkdir(exist_ok = True)
+    path.write_text(
+        json.dumps({"digest": mark, "points": points}, ensure_ascii = False, indent = 1), "utf-8"
+    )
+
+
+def judge(
+    workdir: str,
+    game: Path,
+    said: list[str],
+    take_pictures: Callable[[list[dict]], dict],
+    first: list[dict],
+    ask: Callable[[dict], str],
+) -> dict:
+    """{points} or {skipped: why}. ``ask`` runs a plan, ``take_pictures`` plays steps in the engine."""
+    if not said:
+        return {"skipped": "the user's request for this game was not kept"}
+    mark = digest(game, said)
+    points = kept(game, mark)
+    if points is not None:
+        return {"points": points}
+    wanted = steps(game, first)
+    taken = take_pictures(wanted)
+    if taken.get("ok") is False:
+        return {"broken": taken}
+    sheet = make_sheet(workdir, game, taken)
+    if sheet is None:
+        return {"skipped": "the engine took no pictures"}
+    names = [str(step["name"]) for step in wanted if step.get("name")]
+    task = question(said, facts(game), sheet, names)
+    report = ask(
+        {
+            "goal": "Is it the game the user asked for?",
+            "tasks": [{"id": "review", "agent": AGENT, "task": task}],
+        }
+    )
+    points = verdict(report)
+    if points is None:
+        return {"skipped": "the reviewer did not finish (it needs a model that sees pictures)"}
+    keep(game, mark, points)
+    return {"points": points}
+
+
+def tell(points: list[dict]) -> dict:
+    """What the author of the game is told."""
+    wrong = [p for p in points if p["status"] == "failed"]
+    out: dict = {
+        "asked_and_there": [p["asked"] for p in points if p["status"] == "passed"],
+        "asked_and_missing": [{"asked": p["asked"], "found": p["reason"]} for p in wrong],
+        "only_the_user_can_say": [p["asked"] for p in points if p["status"] == "unverified"],
+    }
+    return {k: v for k, v in out.items() if v}

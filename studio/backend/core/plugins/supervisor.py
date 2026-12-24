@@ -696,9 +696,9 @@ class Supervisor:
                 plan_files.set_busy(work, False)
         self.records.append(record)
         finished, problem = own_result(record, reply)
-        if finished and agent == "creative-qc":
+        if finished and agent in agents_module.VISUAL_REVIEWERS:
             # A visual QC task cannot succeed from a verbal claim or from text-only file reads.
-            required = set(re.findall(r"qc/frames/review-[0-9]+\.jpg", node.task))
+            required = agents_module.sheets_named(node.task)
             if not required or not required <= record.viewed_images:
                 finished, problem = False, "visual QC did not receive every required contact sheet"
         changed = files.touched_by(node.key) if files and files.kept else None
@@ -737,7 +737,7 @@ class Supervisor:
         self, node: Node, agent: str, problem: str, problems: list[str]
     ) -> Optional[str]:
         """Who tries again, or None when trying again is pointless."""
-        if node.agent == "creative-qc" or self.stop.is_set() or node.attempts >= self.attempts:
+        if node.agent in agents_module.VISUAL_REVIEWERS or self.stop.is_set() or node.attempts >= self.attempts:
             return None
         status = node.history[-1]["status"]
         if problem.startswith(ASKS):

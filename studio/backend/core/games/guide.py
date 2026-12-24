@@ -18,7 +18,9 @@ How a game is made here (the engine is Godot 4.8, the language is GDScript):
 5. look: photographs places and moments. Open the sheet with view_image and judge it as a player
    would: is it what the user asked for, is anything floating, buried, empty or too dark?
 6. Improve and repeat: better places, own models, more quests. A good game takes several rounds.
-7. export: makes the program to start with a double click, for Linux and Windows.
+7. review: someone else compares the game with everything the user wrote, point by point. Repair what is
+   missing or different: a knight is not the girl that was asked for, whatever game.json calls it.
+8. export: the same review, then the program to start with a double click, for Linux and Windows.
 Do not write a game as a Python script, and do not rewrite the engine kit (kit/, shaders/) unless a
 change is really needed there: then read the file first and change little.
 Invent: titles, people with something to say, places with a reason to be there, quests with a twist.

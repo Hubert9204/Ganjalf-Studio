@@ -170,6 +170,15 @@ BUILT_IN_AGENTS = (
 )
 
 
+# Agents that judge pictures: a task names its sheets, and nothing is judged before all were seen.
+VISUAL_REVIEWERS = frozenset({"creative-qc", "game-review"})
+
+
+def sheets_named(task: str) -> set[str]:
+    """The contact sheets a visual task asks to open, as paths in the project."""
+    return set(re.findall(r"(?:[\w.-]+/)+(?:review|sheet)-[0-9]+\.jpg", task))
+
+
 def available_agents(workdir: Optional[str] = None, *, listing: bool = False) -> list[dict]:
     """The built-in agents, the Creative Studio specialists in a creative project's ``workdir``, then
     the agents of enabled plugins as ``plugin:agent``. ``listing``: to name them, not to run them."""
@@ -183,6 +192,9 @@ def available_agents(workdir: Optional[str] = None, *, listing: bool = False) ->
             agents += specialists.agents_for(workdir, listing = listing)
         except Exception:  # noqa: BLE001 - the other agents still work
             logger.warning("creative specialists not listed", exc_info = True)
+        if not listing:
+            from core.games import review as game_review
+            agents += game_review.agent_for(workdir)
     for record in enabled_records():
         if not record.get("agents"):
             continue
@@ -860,7 +872,7 @@ def _run_agent(
     # Remote vision has not been negotiated by the role router; do not send project images there.
     if not vision:
         tools = [t for t in tools if t["function"]["name"] != "view_image"]
-    visual_qc = agent["id"] == "creative-qc"
+    visual_qc = agent["id"] in VISUAL_REVIEWERS
     if visual_qc:
         # The director supplies the relevant settings and measurements. A reviewer
         # should inspect the frames, not spend the visual budget exploring the project.
@@ -965,12 +977,8 @@ def _rounds(
     workdir = _get_workdir(session_id)
     started = time.monotonic()
     steps: list[str] = []
-    visual_qc = agent["id"] == "creative-qc"
-    required = (
-        set(re.findall(r"qc/frames/review-[0-9]+\.jpg", str(messages[1]["content"])))
-        if visual_qc
-        else set()
-    )
+    visual_qc = agent["id"] in VISUAL_REVIEWERS
+    required = sheets_named(str(messages[1]["content"])) if visual_qc else set()
     waited = 0.0
 
     def ask(call, *args, **options):
@@ -1048,8 +1056,9 @@ def _rounds(
                 {
                     "role": "user",
                     "content": (
-                        "Write the requested VISUAL_QC JSON verdict for every rule now, with its evidence "
-                        "or limitation, followed by RESULT: done. No further tool calls."
+                        "Write now the JSON line the task asks for (VISUAL_QC, or the one it names), complete: "
+                        "every rule or item, with its evidence or limitation where asked, followed by "
+                        "RESULT: done. No further tool calls."
                     ),
                 },
             ]
@@ -1059,14 +1068,14 @@ def _rounds(
             payload["tool_choice"] = "auto"
         # Ganjalf: thinking may not eat the whole turn, or the agent ends with nothing to say.
         payload["thinking_budget_tokens"] = (
-            512 if agent["id"] == "creative-qc" else SUBAGENT_THINKING_BUDGET
+            512 if visual_qc else SUBAGENT_THINKING_BUDGET
         )
-        if agent["id"] == "creative-qc":
+        if visual_qc:
             payload["max_tokens"] = 2048
         if review_final:
             payload.pop("thinking_budget_tokens", None)
         try:
-            if agent["id"] == "creative-qc":
+            if visual_qc:
                 reply = ask(
                     _post,
                     payload,
@@ -1088,7 +1097,7 @@ def _rounds(
             _ended(record, "invalid", "visual QC did not return its final verdict", "")
             return _report(agent, steps, "", record.detail)
         if not calls:
-            if not content.strip() and agent["id"] != "creative-qc":
+            if not content.strip() and not visual_qc:
                 try:
                     content = ask(_ask_for_report, payload, messages, reply, cancel_event)
                 except _Stopped:
