@@ -11,7 +11,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import re
 import secrets
 
 from core.creative import assets, layout
@@ -243,18 +242,35 @@ def voice_consent_request(workdir: str, *, verify_files: bool = False) -> dict |
     """Saved local voice permission is separate from the model's evaluation of a film.
 
     Bind approval to the actual takes used by this project, not the voice's display
-    name alone, nor any claim written by an agent in the manifest or chat.
+    name alone, nor any claim written by an agent in the manifest or chat: what a take was made
+    with comes from the account's database, and from the manifest only for takes older than that.
     """
     doc, _, _ = layout.read(workdir)
+    pid = project_id(workdir)
+    known = creative_db.voice_takes(pid) if pid else []
+    cloned = any(take["selection"] for take in known)
     takes = {}
     for scene in doc.get("scenes") or []:
         asset = state.asset_by_id(doc, scene.get("voice_asset") or "") or {}
-        generation = asset.get("generation") or {}
-        selection = (generation.get("params") or {}).get("voice")
-        if generation.get("route") != "local" or not isinstance(selection, str):
+        if not asset.get("path"):
             continue
-        # The local runner accepts explicitly named saved voices and saved voice UUIDs.
-        if not (selection.startswith("saved:") or re.fullmatch(r"[a-f0-9]{32}", selection)):
+        generation = asset.get("generation") or {}
+        claimed = (generation.get("params") or {}).get("voice")
+        selection = claimed if generation.get("route") == "local" else None
+        if not creative_db.is_saved_voice(selection):
+            selection = None
+        marks = {asset.get("sha256")}
+        if cloned:
+            try:  # the file itself: the manifest may name another
+                marks.add(assets.sha256_of(_path(workdir, asset["path"])))
+            except (OSError, ReviewError):
+                pass
+        same = [take for take in known if take["sha256"] in marks or take["path"] == asset["path"]]
+        selection = next((take["selection"] for take in same if take["selection"]), selection)
+        if selection is None and cloned and not same:
+            # Cut or converted from who knows what, where a saved voice has been used.
+            selection = "unrecorded"
+        if selection is None:
             continue
         item = {
             "id": asset["id"],
@@ -275,7 +291,6 @@ def voice_consent_request(workdir: str, *, verify_files: bool = False) -> dict |
     scope = hashlib.sha256(
         json.dumps(items, sort_keys = True, ensure_ascii = False).encode()
     ).hexdigest()
-    pid = project_id(workdir)
     if not pid:
         raise ReviewError("Register the creative project before authorizing a saved voice")
     decided_at = creative_db.voice_consent(pid, scope)

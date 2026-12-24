@@ -7,6 +7,7 @@ Kept in the database, not in the project folder, so that an agent cannot unmake 
 
 from __future__ import annotations
 
+import re
 import sqlite3
 from typing import Iterable, Optional
 
@@ -121,6 +122,21 @@ def ensure_schema(conn: sqlite3.Connection) -> None:
             scope TEXT NOT NULL,
             decided_at INTEGER NOT NULL,
             PRIMARY KEY (project_id, scope)
+        )
+        """
+    )
+    # Every voice line generated here, and the saved voice it was made with. creative.json says the
+    # same, but an agent can edit that file: consent is asked on what is written here.
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS creative_voice_takes (
+            project_id TEXT NOT NULL REFERENCES creative_projects(project_id) ON DELETE CASCADE,
+            sha256 TEXT NOT NULL,
+            path TEXT NOT NULL,
+            selection TEXT NOT NULL,
+            model TEXT NOT NULL,
+            at INTEGER NOT NULL,
+            PRIMARY KEY (project_id, sha256, path)
         )
         """
     )
@@ -595,6 +611,32 @@ def record_voice_consent(project_id: str, scope: str) -> int:
             "SELECT decided_at FROM creative_voice_consents WHERE project_id = ? AND scope = ?",
             (project_id, scope),
         ).fetchone()[0]
+
+
+def is_saved_voice(selection: object) -> bool:
+    """Whether a voice asked of a local model is one the user recorded: by name, or by its id."""
+    return isinstance(selection, str) and bool(
+        selection.startswith("saved:") or re.fullmatch(r"[a-f0-9]{32}", selection)
+    )
+
+
+def record_voice_take(project_id: str, sha256: str, path: str, selection: str, model: str) -> None:
+    """``selection``: the saved voice asked for, empty for a voice that is nobody's recording."""
+    with _connect("BEGIN IMMEDIATE") as conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO creative_voice_takes (project_id, sha256, path, selection, model, at) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (project_id, sha256, path, selection, model, _now()),
+        )
+
+
+def voice_takes(project_id: str) -> list[dict]:
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT sha256, path, selection, model FROM creative_voice_takes WHERE project_id = ?",
+            (project_id,),
+        ).fetchall()
+    return [dict(zip(("sha256", "path", "selection", "model"), row)) for row in rows]
 
 
 def set_seal(project_id: str, kind: str, digest: str) -> None:

@@ -489,6 +489,16 @@ def _record(
         "by": by,
         "generation": generation,
     }
+    if kind == "voice":
+        voice = (generation.get("params") or {}).get("voice")
+        local = generation["route"] == "local"
+        creative_db.record_voice_take(
+            project_id,
+            entry["sha256"],
+            rel,
+            voice if local and creative_db.is_saved_voice(voice) else "",
+            str(generation["model"]),
+        )
     with layout.lock(workdir):
         for attempt in range(5):
             doc, sha, _ = layout.read(workdir)

@@ -1044,6 +1044,64 @@ def test_saved_voice_authorization_is_separate_from_qc_and_bound_to_recorded_tak
     assert http.post(endpoint, json = body).status_code == 409
 
 
+@pytest.mark.parametrize(
+    "disguise",
+    [
+        lambda asset, folder: asset["generation"]["params"].update(voice = "Vivian"),
+        lambda asset, folder: asset.pop("generation"),
+        lambda asset, folder: asset.update(path = "assets/generated/copy.wav", generation = {}),
+        lambda asset, folder: asset.update(
+            path = "assets/generated/cut.wav", sha256 = "0" * 64, generation = {}
+        ),
+    ],
+    ids = ["another voice named", "no origin", "a copy", "a re-encoded copy"],
+)
+def test_a_saved_voice_asks_for_consent_whatever_the_manifest_says(client, disguise):
+    """creative.json can be edited by an agent: what a take was made with is kept in the database."""
+    from core.creative.generation import runners, service
+    from core.creative.pipeline import human_review
+    from storage import creative_db
+
+    http, folder, _app = client
+    assert (
+        http.post("/api/creative/projects/creative-http", json = {"title": "Spot"}).status_code == 200
+    )
+    made = folder / "made.wav"
+    made.write_bytes(b"a take in the user's voice")
+    generation = {"route": "local", "model": "chatterbox", "params": {"voice": "saved:Mia voce"}}
+    output = runners.Output(path = str(made), ext = "wav", meta = {}, units = {})
+    entry = service._record("creative-http", str(folder), "voice", output, generation, "agent")
+    assert [t["selection"] for t in creative_db.voice_takes("creative-http")] == ["saved:Mia voce"]
+    take = (folder / entry["path"]).read_bytes()
+    (folder / "assets/generated/copy.wav").write_bytes(take)
+    (folder / "assets/generated/cut.wav").write_bytes(take[3:])
+    doc, sha, _ = layout.read(str(folder))
+    doc["scenes"] = [{"id": "s1", "duration_seconds": 3, "voice_asset": entry["id"]}]
+    disguise(doc["assets"][0], folder)
+    layout.write(str(folder), doc, expect = sha)
+    request = human_review.voice_consent_request(str(folder))
+    assert request and request["takes"] == 1 and not request["answered"]
+
+
+def test_a_model_voice_asks_for_no_consent(client):
+    from core.creative.generation import runners, service
+    from core.creative.pipeline import human_review
+
+    http, folder, _app = client
+    assert (
+        http.post("/api/creative/projects/creative-http", json = {"title": "Spot"}).status_code == 200
+    )
+    made = folder / "made.wav"
+    made.write_bytes(b"nobody's voice")
+    generation = {"route": "local", "model": "qwen3-tts", "params": {"voice": "Vivian"}}
+    output = runners.Output(path = str(made), ext = "wav", meta = {}, units = {})
+    entry = service._record("creative-http", str(folder), "voice", output, generation, "agent")
+    doc, sha, _ = layout.read(str(folder))
+    doc["scenes"] = [{"id": "s1", "duration_seconds": 3, "voice_asset": entry["id"]}]
+    layout.write(str(folder), doc, expect = sha)
+    assert human_review.voice_consent_request(str(folder)) is None
+
+
 def _variant_fixture(
     folder,
     sequence = "vertical",
