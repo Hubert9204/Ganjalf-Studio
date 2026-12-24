@@ -257,6 +257,11 @@ func _gallery(step: Dictionary) -> void:
 	eye.rotation_degrees = Vector3(-14, 0, 0)
 	eye.position = eye.basis.z * 20.0
 	var unit := float(size[1]) / eye.size
+	# The words are laid out on the project's canvas, not on the window's pixels: with one row of models
+	# they were drawn half as far apart as the models, each under somebody else.
+	get_window().size = Vector2i(int(size[0]), int(size[1]))
+	await get_tree().process_frame
+	var pixel := get_viewport().get_visible_rect().size.x / float(size[0])
 	for i: int in step.assets.size():
 		var scene: PackedScene = load(step.assets[i])
 		if scene == null:
@@ -279,11 +284,11 @@ func _gallery(step: Dictionary) -> void:
 		cell.position = eye.basis.x * at.x + eye.basis.y * at.y
 		var label := Label.new()
 		label.text = "%s  %.1f m" % [step.labels[i], box.size.y]
-		label.add_theme_font_size_override("font_size", 17)
-		label.add_theme_constant_override("outline_size", 6)
+		label.add_theme_font_size_override("font_size", roundi(17 * pixel))
+		label.add_theme_constant_override("outline_size", roundi(6 * pixel))
 		label.add_theme_color_override("font_outline_color", Color.BLACK)
 		words.add_child(label)
-		label.position = Vector2((i % 4) * float(size[0]) / 4.0 + 12.0, (floori(i / 4.0) + 1) * float(size[1]) / rows - 30.0)
+		label.position = pixel * Vector2((i % 4) * float(size[0]) / 4.0 + 12.0, (floori(i / 4.0) + 1) * float(size[1]) / rows - 30.0)
 	eye.make_current()
 	await _picture(step.name)
 	if was:

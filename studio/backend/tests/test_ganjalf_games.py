@@ -892,3 +892,16 @@ def test_the_monsters_and_things_of_the_guide_are_made_by_the_kit():
         "herb",
     ):
         assert name in made and name in guide.GAME
+
+
+@pytest.mark.parametrize("query", ["female", "girl with a sword", "a lady"])
+def test_a_woman_is_found_by_who_asks_for_a_girl(tmp_path, monkeypatch, query):
+    """Asked for a girl with a sword, the library had two women and the search named none."""
+    from core.games import service
+
+    one = {"size": [1, 1.7, 1], "file": "x.glb"}
+    names = ("people/villager_woman", "people/villager_man", "adventurers/knight", "town/mansion")
+    index = {"packs": {}, "models": dict.fromkeys(names, one)}
+    monkeypatch.setattr(service, "library", lambda: index)
+    found = service._find({"query": query}, str(tmp_path))["found"]
+    assert found and found[0]["asset"] == "people/villager_woman"

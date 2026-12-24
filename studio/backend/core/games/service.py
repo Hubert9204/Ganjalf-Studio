@@ -324,6 +324,14 @@ def _first_pictures(game: Path) -> list[dict]:
 # ---------------------------------------------------------------- the actions
 
 
+# Who is looked for, as the models are named: "girl with sword" and "female" found nobody, with two women
+# in the library.
+_CALLED = {
+    **dict.fromkeys(("female", "girl", "lady", "heroine", "women", "daughter", "mother"), "woman"),
+    **dict.fromkeys(("male", "boy", "guy", "men", "father"), "man"),
+}
+
+
 def _find(
     arguments: dict,
     workdir: str,
@@ -351,7 +359,7 @@ def _find(
             else "Nothing: try other words.",
         }
     index = library()
-    words = [w for w in re.findall(r"[a-z0-9]+", query.lower()) if len(w) > 1]
+    words = [_CALLED.get(w, w) for w in re.findall(r"[a-z0-9]+", query.lower()) if len(w) > 1]
     scored = []
     for name, one in index["models"].items():
         low = name.lower().replace("_", " ")
