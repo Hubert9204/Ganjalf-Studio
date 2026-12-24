@@ -21,6 +21,10 @@ Togliere la cartella cancella l'indice, non i file. Dall'accesso remoto non si p
 
 Per le scansioni in italiano serve la lingua di Tesseract: `sudo dnf install tesseract tesseract-langpack-ita`.
 
+## Programmi per le simulazioni
+
+`sudo dnf install ngspice iverilog ghdl gtkwave`. Non serve altro: Ganjalf li trova da solo e li esegue senza rete, dentro la cartella della chat.
+
 ## Che cosa è protetto e che cosa no
 
 | | |

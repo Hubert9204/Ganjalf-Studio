@@ -1462,6 +1462,7 @@ async def anthropic_messages(
         tool
         for tool in selected_server_tools
         if (llama_backend.is_vision or tool["function"]["name"] != "view_image")
+        and tool["function"]["name"] != "view_document_page"  # these requests carry no documents
         and _check_page_offered(tool)
     ]
     server_tools = (

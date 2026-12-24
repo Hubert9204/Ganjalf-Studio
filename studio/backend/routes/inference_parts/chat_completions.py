@@ -5119,6 +5119,19 @@ def _game_tools(payload) -> list[dict]:
         return []
 
 
+def _engineering_tools(payload) -> list[dict]:
+    """The simulators, where the chat is about circuits or its folder holds one (core/engineering/)."""
+    try:
+        from core.engineering import service as engineering
+        from core.inference.tools import _get_workdir
+
+        workdir = _get_workdir(getattr(payload, "session_id", None))
+        return engineering.offered(_asked_text(payload), workdir)
+    except Exception as exc:  # noqa: BLE001 -- the chat still has its other tools
+        logger.warning("Engineering tools unavailable: %s", exc)
+        return []
+
+
 def _creative_tools(payload) -> list[dict]:
     """creative_app and creative_generate, in a Creative Studio project (core/creative/), or in an
     ordinary one where a film is asked for (core/creative/start.py)."""

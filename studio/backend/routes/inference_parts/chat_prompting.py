@@ -340,6 +340,9 @@ def _tool_action_nudge_text(
         tool_tip_parts.append(_TOOL_CREATIVE_SUITE_TIP)
     if "game_studio" in tool_names:
         tool_tip_parts.append(_TOOL_GAME_TIP)
+    if tool_names & {"simulate_circuit", "simulate_digital"}:
+        from core.engineering.service import TIP
+        tool_tip_parts.append(TIP)
     if has_artifact:
         tool_tip_parts.append(_TOOL_ARTIFACT_TIP)
     if has_research:
@@ -767,6 +770,7 @@ async def _select_request_tools(
             if _plan_tool is not None:
                 tools = tools + [_plan_tool]
         tools = tools + _media_tools(payload) + _creative_tools(payload) + _game_tools(payload)
+        tools = tools + _engineering_tools(payload)
         # Ganjalf: Claude Code-style task list, file reading/search and background job tools.
         from core.inference.agent_tools import code_agent_tools
 
@@ -794,6 +798,12 @@ async def _select_request_tools(
             for t in tools
             if t["function"]["name"] not in ("search_knowledge_base", "view_document_page")
         ]
+    elif [t["function"]["name"] for t in tools].count("view_document_page") == 0 and any(
+        t["function"]["name"] == "search_knowledge_base" for t in tools
+    ):
+        # Not a choice of its own in the app: who may search the documents may open their pages.
+        from core.inference.document_page_tool import VIEW_DOCUMENT_PAGE_TOOL
+        tools = tools + [VIEW_DOCUMENT_PAGE_TOOL]
     # Offer search_conversation only once this thread has an archive, regardless of allowlist.
     has_archive = _thread_has_conversation_archive(getattr(payload, "thread_id", None))
     tools = [t for t in tools if t["function"]["name"] != "search_conversation"]

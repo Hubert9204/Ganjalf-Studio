@@ -61,6 +61,7 @@ def is_image_tool(name: str) -> bool:
     # "Read": Claude Code's file reader, whose images the frontend replays only for imported chats.
     return name in (
         "view_image",
+        "view_document_page",
         "check_page",
         "browser_screenshot",
         "computer",

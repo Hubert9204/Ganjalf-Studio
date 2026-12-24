@@ -926,6 +926,8 @@ def status_for_tool(tool_name: str, arguments: Mapping[str, Any]) -> str:
     if tool_name == "view_document_page":
         page = str(arguments.get("page") or "")[:6]
         return f"Reading: {str(arguments.get('document') or '')[:60]} ({page})"
+    if tool_name in ("simulate_circuit", "simulate_digital"):
+        return "Simulating: " + str(arguments.get("name") or "")[:80]
     if tool_name == "view_image":
         return "Viewing image: " + str(arguments.get("path") or "")[:80]
     if tool_name == "check_page":
@@ -1232,6 +1234,8 @@ _WORKSPACE_TOOLS = _SANDBOX_TOOLS | {
     "creative_pipeline",
     "creative_check",
     "game_studio",
+    "simulate_circuit",
+    "simulate_digital",
 }
 
 # Ganjalf: in a creative project, many steps long, an app's step called as a tool is answered with the

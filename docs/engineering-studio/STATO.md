@@ -6,7 +6,8 @@
 | M1 primo utente esterno | falle di rete chiuse, da ripetere sul PC; manca il collaudo con un modello vero |
 | M2 knowledge base | prima parte fatta (sotto) |
 | M3 fonti | prima parte scritta e provata con test automatici; nessuna prova con un modello vero |
-| M4-M9 | non iniziate |
+| M4 strumenti | simulazione analogica e digitale collegate (sotto); mancano KiCad, PlatformIO, calcolo scientifico |
+| M5-M9 | non iniziate |
 
 ## Fatto nella notte del 24/12
 
@@ -23,6 +24,8 @@
 | Copia dell'archivio | raddoppiava lo spazio | copia senza peso dove il disco la permette; altrimenti, oltre 1 GB, nessuna copia | test automatici e server vero (0 copie, originali identici) |
 | Formule rovinate nel testo dei PDF | citate come se fossero giuste | la ricerca segnala i passaggi sospetti; `view_document_page` mostra la pagina stampata | test automatici; manca la prova con un modello vero |
 | Ricerca senza riscontro | passaggi vicini presentati come risposta | avviso quando nessuna parola cercata compare | test automatici |
+| Circuiti analogici (`simulate_circuit`, ngspice) | un errore usciva come riuscito (codice 0); la potenza in un componente restava ferma a un valore sbagliato | l'esito si legge dai numeri prodotti; -3 dB, picco, media ed efficace calcolati; confronto con il conto a mano | programma vero in sandbox: filtro RC 1591,47 Hz contro 1591,55; operazionale 90885 Hz contro 90909; potenza media 141,48 uW contro 141,53 |
+| Circuiti digitali (`simulate_digital`, Icarus e GHDL) | non c'era | compila, esegue, legge le verifiche, disegna le forme d'onda; un testbench senza verifiche non conta come riuscito | programmi veri in sandbox: contatore giusto, contatore sbagliato, errore di sintassi, simulazione senza fine |
 
 Prova con due browser e un server vero: il proprietario assegna `Dispense`, l'ospite la trova, cerca e apre i documenti; un secondo ospite riceve
 404 su ricerca e documenti; l'ospite che prova a collegare una cartella da solo riceve 403.
@@ -33,4 +36,5 @@ Prova con due browser e un server vero: il proprietario assegna `Dispense`, l'os
 - Le cartelle si scelgono dal computer o dalla sua rete, non con l'accesso remoto.
 - La ricerca per significato usa ancora il modello inglese: il confronto con quelli multilingue va fatto sul PC.
 - Le formule restano rovinate nel testo indicizzato: il modello può aprire la pagina, ma se lo faccia davvero va visto sul PC.
+- Le simulazioni non sono ancora state chieste da un modello vero, né provate su Nobara. Su Windows non sono collegate.
 - Le citazioni non sono ancora controllate una per una dopo la risposta.

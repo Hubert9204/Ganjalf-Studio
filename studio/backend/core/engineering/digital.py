@@ -1,0 +1,335 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Ganjalf: the ``simulate_digital`` tool. Compiles and runs a Verilog (Icarus) or VHDL (GHDL) testbench in
+the sandbox, reads what it reported, and draws its waves.
+
+A run that ends is not a design that works: the answer says apart whether it compiled, whether it ended,
+and whether the testbench checked anything.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+from pathlib import Path
+from typing import Any, Optional
+
+from . import programs
+from .programs import EngineeringError
+
+AREA = "hdl"
+SECONDS = 90
+_WAVES = "waves.vcd"
+_VCD_BYTES = 40_000_000
+_NAME = re.compile(r"^[A-Za-z]\w*$")
+_FILE = re.compile(r"^[A-Za-z0-9_][\w.-]*\.(v|sv|vh|svh|vhd|vhdl)$", re.IGNORECASE)
+_FAILED = re.compile(
+    r"^\s*(error|fatal)\b|\(assertion (error|failure)\)|\bFAIL(ED|URE)?\b|:error:|\bmismatch\b",
+    re.IGNORECASE,
+)
+_NO_FAILURE = re.compile(
+    r"\b(0|no|zero)\s+(tests?\s+)?(fail|error|mismatch)|"
+    r"\b(fail\w*|errors?|mismatch\w*)(\s+count)?\s*[:=]\s*0\b",
+    re.IGNORECASE,
+)
+_CHECKS = re.compile(r"\$error|\$fatal|\bassert\b|\bFAIL|!==|\bmismatch\b", re.IGNORECASE)
+
+TOOL = {
+    "type": "function",
+    "function": {
+        "name": "simulate_digital",
+        "description": (
+            "Compile and simulate a digital circuit with its testbench: Verilog or SystemVerilog "
+            "(Icarus Verilog) or VHDL-2008 (GHDL). The answer says whether it compiled, what the "
+            "testbench printed, which checks failed, and gives a picture of the waves. Write a "
+            "testbench that checks itself: $error or $fatal (Verilog), assert ... severity error "
+            "(VHDL), and ends with $finish (or std.env.finish). Never say that a design works because "
+            "it compiled. Files stay in hdl/<name>/; to change one, call again with only that file."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string", "description": "a short name; files go to hdl/<name>/"},
+                "files": {
+                    "type": "object",
+                    "additionalProperties": {"type": "string"},
+                    "description": (
+                        "file name (.v, .sv, .vhd) and its text; VHDL in the order of compilation. "
+                        "Leave out to run the saved ones"
+                    ),
+                },
+                "top": {"type": "string", "description": "the testbench module or entity"},
+                "stop_time": {
+                    "type": "string",
+                    "description": "VHDL without finish: when to stop, e.g. 10us",
+                },
+            },
+            "required": ["name", "top"],
+        },
+    },
+}
+
+
+def available() -> bool:
+    return programs.find("iverilog") is not None or programs.find("ghdl") is not None
+
+
+# ---------------------------------------------------------------- the waves
+
+
+def read_waves(path: Path, most: int = 24) -> Optional[dict]:
+    """The first ``most`` signals of a VCD file: the testbench's own, then the ones inside."""
+    names: dict[str, tuple[str, int]] = {}
+    changes: dict[str, list[tuple[int, str]]] = {}
+    scope: list[str] = []
+    now, unit, header = 0, "", True
+    try:
+        with open(path, encoding = "utf-8", errors = "replace") as handle:
+            text = handle.read(_VCD_BYTES)
+    except OSError:
+        return None
+    lines = iter(text.splitlines())
+    for line in lines:
+        line = line.strip()
+        if header:
+            words = line.split()
+            if line.startswith("$timescale"):
+                while "$end" not in line:
+                    line += " " + next(lines, "$end").strip()
+                unit = "".join(line.split()[1:-1])
+            elif line.startswith("$scope") and len(words) > 2:
+                scope.append(words[2])
+            elif line.startswith("$upscope"):
+                scope = scope[:-1]
+            elif line.startswith("$var") and len(words) > 4:
+                full = ".".join([*scope[1:], words[4]])
+                if words[1] != "parameter" and words[3] not in names:
+                    names[words[3]] = (full, int(words[2]) if words[2].isdigit() else 1)
+            elif line.startswith("$enddefinitions"):
+                header = False
+                order = sorted(names, key = lambda k: names[k][0].count("."))[:most]
+                changes = {key: [] for key in order}
+            continue
+        if not line or line[0] == "$":
+            continue
+        if line[0] == "#":
+            now = int(line[1:]) if line[1:].isdigit() else now
+        elif line[0] in "bBrR":
+            value, _, key = line[1:].partition(" ")
+            if key in changes:
+                changes[key].append((now, value))
+        elif line[1:] in changes:
+            changes[line[1:]].append((now, line[0]))
+    if not changes:
+        return None
+    return {
+        "unit": unit,
+        "end": now,
+        "signals": [(*names[key], seen) for key, seen in changes.items() if seen],
+    }
+
+
+def _said(value: str, width: int) -> str:
+    if width == 1 or not value or set(value) - {"0", "1"}:
+        return value[:12]
+    return format(int(value, 2), "x")
+
+
+def draw_waves(path: Path, title: str, waves: dict) -> None:
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
+
+    match = re.match(r"^(\d+)([fpnum]?)s$", waves["unit"])
+    step, prefix = (int(match[1]), "fpnum".find(match[2] or " ")) if match else (1, None)
+    while prefix is not None and 0 <= prefix < 4 and waves["end"] * step >= 2000:
+        step, prefix = step / 1000, prefix + 1
+    unit = "steps" if prefix is None else f"{'fpnum'[prefix] if prefix >= 0 else ''}s"
+    signals = [(n, w, [(t * step, v) for t, v in seen]) for n, w, seen in waves["signals"]]
+    end = waves["end"] * step or 1
+    figure = Figure(figsize = (11, 0.42 * len(signals) + 1.1), dpi = 110, layout = "constrained")
+    FigureCanvasAgg(figure)
+    axis = figure.subplots()
+    for row, (name, width, changes) in enumerate(signals):
+        base = -row
+        spans = [
+            (start, changes[i + 1][0] if i + 1 < len(changes) else end, value)
+            for i, (start, value) in enumerate(changes)
+        ]
+        # More changes than the picture has dots: drawn as far as they can be told apart.
+        spans = [s for s in spans if s[1] > s[0]][:4000]
+        if width == 1:
+            xs, ys = [], []
+            for start, stop, value in spans:
+                level = {"0": 0.0, "1": 0.7}.get(value, 0.35)
+                if value not in "01":
+                    axis.fill_between([start, stop], base, base + 0.7, color = "#d33", alpha = 0.35)
+                xs += [start, stop]
+                ys += [base + level] * 2
+            axis.plot(xs, ys, color = "#1769aa", linewidth = 1.1)
+        else:
+            for start, stop, value in spans:
+                unknown = bool(set(value) - {"0", "1"})
+                axis.fill_between(
+                    [start, stop],
+                    base,
+                    base + 0.7,
+                    facecolor = "#f6d5d5" if unknown else "#e3eef8",
+                    edgecolor = "#1769aa",
+                    linewidth = 0.7,
+                )
+                text = _said(value, width)
+                if (stop - start) / end > 0.011 * len(text) + 0.006:
+                    axis.text(
+                        (start + stop) / 2, base + 0.35, text, ha = "center", va = "center", fontsize = 7
+                    )
+    axis.set_yticks([0.35 - row for row in range(len(signals))])
+    axis.set_yticklabels([name for name, _, _ in signals], fontsize = 8)
+    axis.set_xlim(0, end)
+    axis.set_ylim(-len(signals) + 0.7, 1)
+    axis.set_xlabel(f"time ({unit}); buses in hexadecimal", fontsize = 8)
+    axis.grid(True, axis = "x", alpha = 0.3)
+    axis.set_title(title, fontsize = 10, loc = "left")
+    figure.savefig(path)
+
+
+# ---------------------------------------------------------------- the run
+
+
+def _sources(directory: Path, given: Any) -> list[str]:
+    if given is not None:
+        if not isinstance(given, dict) or len(given) > 40:
+            raise EngineeringError("files is an object: a file name and its text, at most 40")
+        for name, text in given.items():
+            if not _FILE.match(str(name)) or not isinstance(text, str) or len(text) > 1_000_000:
+                raise EngineeringError(f"{str(name)[:60]!r}: a .v, .sv or .vhd name, and its text")
+            programs.write(directory / name, text)
+    order = directory / "order.txt"
+    known = []
+    if order.is_file() and not order.is_symlink():
+        known = order.read_text(encoding = "utf-8").splitlines()
+    names = [n for n in dict.fromkeys([*known, *(given or {})]) if _FILE.match(n)]
+    names = [n for n in names if (directory / n).is_file() and not (directory / n).is_symlink()]
+    if not names:
+        raise EngineeringError("there are no saved files of this name: give files")
+    programs.write(order, "\n".join(names) + "\n")
+    return names
+
+
+def _lines(
+    text: str,
+    directory: Path,
+    most: int = 40,
+) -> list[str]:
+    kept = [l.rstrip().replace(str(directory) + os.sep, "") for l in text.splitlines() if l.strip()]
+    return kept if len(kept) <= most else [*kept[: most // 2], "...", *kept[-most // 2 :]]
+
+
+def simulate(
+    arguments: dict,
+    workdir: str,
+    cancel_event = None,
+) -> dict:
+    workdir = os.path.realpath(workdir)
+    top = str(arguments.get("top") or "").strip()
+    if not _NAME.match(top):
+        raise EngineeringError("top is the name of the testbench module or entity")
+    stop = str(arguments.get("stop_time") or "").replace(" ", "")
+    if stop and not re.match(r"^\d+(fs|ps|ns|us|ms|sec)$", stop):
+        raise EngineeringError("stop_time is like 10us")
+    directory = programs.folder(workdir, AREA, arguments.get("name"), "the design")
+    names = _sources(directory, arguments.get("files"))
+    vhdl = [n for n in names if n.lower().endswith((".vhd", ".vhdl"))]
+    if vhdl and len(vhdl) != len(names):
+        raise EngineeringError("one simulation holds either Verilog or VHDL files, not both")
+    build = directory / "build"
+    if build.is_symlink():
+        raise EngineeringError("hdl build folder is linked to another place")
+    build.mkdir(exist_ok = True)
+    for old in (directory / _WAVES, directory / "waves.png"):
+        old.unlink(missing_ok = True)
+
+    def step(argv: list[str], reads: tuple[str, ...]) -> tuple[int, str]:
+        return programs.run(
+            ["/bin/sh", "-c", 'cd "$1" && shift && exec "$@"', "sh", str(directory), *argv],
+            workdir,
+            app = "engineering",
+            read_only = reads,
+            seconds = SECONDS,
+            cancel_event = cancel_event,
+        )
+
+    if vhdl:
+        ghdl, reads = programs.need("ghdl", "GHDL")
+        common = ["--std=08", "--workdir=build"]
+        code, said = step([ghdl, "-a", *common, *names], reads)
+        if code == 0:
+            code, more = step([ghdl, "-e", *common, top], reads)
+            said += more
+        runs = [ghdl, "-r", *common, top, f"--vcd={_WAVES}"]
+        runs += [f"--stop-time={stop}"] if stop else []
+    else:
+        iverilog, reads = programs.need("iverilog", "Icarus Verilog")
+        vvp, _ = programs.need("vvp", "Icarus Verilog")
+        programs.write(
+            build / "ganjalf_waves.v",
+            f'module ganjalf_waves; initial begin $dumpfile("{_WAVES}"); $dumplimit({_VCD_BYTES}); '
+            f"$dumpvars(0, {top}); end endmodule\n",
+        )
+        sources = [n for n in names if not n.lower().endswith((".vh", ".svh"))]
+        code, said = step(
+            [iverilog, "-g2012", "-Wall", "-Wno-timescale", "-I", ".", "-s", top]
+            + ["-s", "ganjalf_waves", "-o", "build/sim.vvp", *sources, "build/ganjalf_waves.v"],
+            reads,
+        )
+        runs = [vvp, "-n", "build/sim.vvp"]
+
+    place = f"{AREA}/{directory.name}/"
+    answer: dict = {"ok": False, "compiled": code == 0}
+    files = [place + n for n in names]
+    if said.strip():
+        answer["compiler_said"] = _lines(said, directory)
+    if code != 0:
+        answer["files"] = files
+        answer["next"] = "It does not compile: correct the first message, then run it again."
+        return answer
+
+    code, said = step(runs, reads)
+    lines = [l for l in _lines(said, directory, 10_000) if not l.startswith("VCD info:")]
+    failed = [l for l in lines if _FAILED.search(l) and not _NO_FAILURE.search(l)]
+    checks = any(_CHECKS.search(_text(directory / n)) for n in names)
+    answer["output"] = _lines("\n".join(lines), directory)
+    answer["exit_code"] = code
+    if failed:
+        answer["failed_checks"] = failed[:20]
+    answer["checks_itself"] = checks
+    answer["ok"] = code == 0 and not failed and checks
+    waves = read_waves(directory / _WAVES)
+    if waves and waves["signals"]:
+        draw_waves(directory / "waves.png", f"{directory.name}: {top}", waves)
+        answer["waves"] = place + "waves.png"
+        files += [place + "waves.png", place + _WAVES]
+        unknown = [
+            name for name, _, seen in waves["signals"] if set(seen[-1][1].lower()) & {"x", "u"}
+        ]
+        if unknown:
+            answer["still_unknown_at_the_end"] = unknown
+    answer["files"] = files
+    if answer["ok"]:
+        answer["next"] = (
+            "The testbench's own checks passed. Say what it covers and what it does not. The waves "
+            "can be shown with view_image, or opened in GTKWave from the .vcd file."
+        )
+    elif not checks:
+        answer["next"] = (
+            "It ran, but the testbench checks nothing: this does not show that the design works. Add "
+            "checks with $error, or assert ... severity error."
+        )
+    else:
+        answer["next"] = "It does not work yet: find the cause from the messages and the waves."
+    return answer
+
+
+def _text(path: Path) -> str:
+    try:
+        return path.read_text(encoding = "utf-8", errors = "replace")
+    except OSError:
+        return ""

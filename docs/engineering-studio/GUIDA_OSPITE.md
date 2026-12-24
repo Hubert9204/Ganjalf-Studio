@@ -20,6 +20,12 @@ Se l'indirizzo non risponde, chiedi se è cambiato: con l'accesso rapido cambia 
 
 Buone richieste: «Come si ricava la banda di un amplificatore non invertente? Cita la pagina», «Confronta le due dispense sullo slew rate».
 
+## Simulare
+
+Se chi ti ospita ha installato i programmi, chiedi con parole tue: «Simula un filtro RC con taglio a 1 kHz e confrontalo con il conto», «Scrivi un contatore
+in VHDL con un testbench che si controlla da solo». Netlist, sorgenti, grafici e dati restano nella cartella della chat, sotto `circuits/` e `hdl/`.
+Ganjalf chiede conferma prima di eseguire.
+
 ## Che cosa controllare sempre
 
 - **Formule.** Il testo di un PDF le rovina spesso. Ganjalf avvisa quando succede e può aprire la pagina stampata: confronta comunque con l'originale.
@@ -35,5 +41,5 @@ Per ora scrivi a chi ti ospita: la domanda, la risposta, che cosa è sbagliato e
 
 ## Non ancora disponibile
 
-Simulazioni con ngspice, KiCad, Verilog e VHDL, filtri per materia, caricamento riprendibile di archivi, pulsante di segnalazione.
+KiCad, PlatformIO, filtri per materia, caricamento riprendibile di archivi, pulsante di segnalazione.
 Nel terminale non puoi avviare un sito e aprirlo: i programmi raggiungono internet, ma non se stessi né il computer che ti ospita.

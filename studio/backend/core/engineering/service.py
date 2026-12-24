@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Ganjalf: when the engineering tools are offered, and how a call reaches them."""
+
+from __future__ import annotations
+
+import json
+import os
+import re
+from typing import Any
+
+from . import circuit, digital, programs
+
+_CIRCUIT = re.compile(
+    r"\b(ng?spice|ltspice|netlist|circuit\w*|amplificator\w*|amplifier\w*|op-?amps?|operazional\w+|"
+    r"transistor\w*|mosfet\w*|bjt|diod\w+|filtr\w+ (passa|rc|rl|lc|attiv|passiv)\w*|"
+    r"(low|high|band)-?pass|slew ?rate|retroazion\w+|resisten[zt]\w+|condensator\w+|capacitor\w*|"
+    r"induttan\w+|raddrizzator\w+|rectifier\w*|oscillator\w*|bode|elettronic\w+|convertitor\w+ (buck|boost|dc))\b",
+    re.IGNORECASE,
+)
+_DIGITAL = re.compile(
+    r"\b(system)?verilog\b|\bvhdl\b|\bghdl\b|\bicarus\b|\btest-?bench\w*|\bflip-?flop\w*|\bfpga\w*|\brtl\b|"
+    r"\bmacchin\w+ a stati\b|\bstate machine\w*|\bcontator\w+ (binari|modulo|sincron)\w*|\breti? logic\w+",
+    re.IGNORECASE,
+)
+TOOLS = {
+    "simulate_circuit": (circuit, _CIRCUIT, (".cir", ".net", ".sp", ".asc", ".kicad_sch")),
+    "simulate_digital": (digital, _DIGITAL, (".v", ".sv", ".vhd", ".vhdl")),
+}
+
+TIP = (
+    "For electronics, work out the expected values by hand first, then simulate with the tool and compare: "
+    "pass your values as expected. State units, and which numbers are calculated, simulated or from a "
+    "document. A simulation is not a proof that the real circuit works or is safe: with mains voltage, "
+    "high current, lithium batteries or medical use, say that a qualified person must check it."
+)
+
+
+def offered(text: str, workdir: str) -> list[dict]:
+    """The tools this chat is about: what is asked says so, or the folder holds such files.
+
+    Offered also where the program is missing: the answer then says what to install.
+    """
+    try:
+        with os.scandir(workdir) as entries:
+            names = [e.name for e in entries]
+    except OSError:
+        names = []
+    out = []
+    for module, about, suffixes in TOOLS.values():
+        if (
+            about.search(text[-4000:])
+            or module.AREA in names
+            or any(n.lower().endswith(suffixes) for n in names)
+        ):
+            out.append(module.TOOL)
+    return out
+
+
+def tool(
+    name: str,
+    arguments: Any,
+    workdir: str,
+    cancel_event = None,
+) -> str:
+    if isinstance(arguments, str):
+        try:
+            arguments = json.loads(arguments)
+        except ValueError:
+            return f"Error: {name} arguments are not valid JSON"
+    if not isinstance(arguments, dict):
+        return f"Error: {name} needs an object"
+    module = TOOLS[name][0]
+    answer = programs.guarded(lambda: module.simulate(arguments, workdir, cancel_event))
+    if answer.get("error"):
+        return f"Error: {answer['error']}"
+    text = json.dumps(answer, ensure_ascii = False)
+    return text if answer["ok"] else f"Error: {text}"
