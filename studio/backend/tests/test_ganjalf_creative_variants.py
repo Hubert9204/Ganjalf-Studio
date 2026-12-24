@@ -324,6 +324,7 @@ def test_a_long_caption_and_an_upright_picture_fill_the_film(film, monkeypatch):
     assert box[0] > 36 and box[2] < 684 and box[3] <= 1280 * 0.78 + 1
 
 
+@needs_tools
 def test_pictures_of_another_shape_are_told_before_the_approval(film):
     from PIL import Image
 
@@ -342,6 +343,7 @@ def test_pictures_of_another_shape_are_told_before_the_approval(film):
     assert "To decide first: The pictures of s1" in told and "approvo" in told
 
 
+@needs_tools
 def test_a_variant_gets_a_name_by_itself(film):
     assert variants.name_for(str(film), "mine", "9:16", "cover") == "mine"
     assert variants.name_for(str(film), None, "9:16", "cover") == "vertical"
@@ -391,6 +393,7 @@ def _storyboard(film, conversation) -> str:
     )
 
 
+@needs_tools
 def test_a_storyboard_that_says_something_else_is_sent_back_once(film, monkeypatch):
     tasks = _judge(film, monkeypatch, WRONG)
     told = _storyboard(film, ASKED)
@@ -407,6 +410,7 @@ def test_a_storyboard_that_says_something_else_is_sent_back_once(film, monkeypat
     )
 
 
+@needs_tools
 def test_a_storyboard_as_asked_is_shown(film, monkeypatch):
     _judge(film, monkeypatch, {**WRONG, "status": "passed"}, {**WRONG, "status": "unverified"})
     told = _storyboard(film, ASKED)
@@ -416,6 +420,7 @@ def test_a_storyboard_as_asked_is_shown(film, monkeypatch):
 # --- a film nobody checked ---------------------------------------------------------------------------
 
 
+@needs_tools
 def test_a_draft_copied_among_the_deliveries_is_called_a_draft(film):
     from core.creative import changes, unchecked
     from storage import creative_db

@@ -64,7 +64,7 @@ def remember(game: Path, branch: Optional[list]) -> list[str]:
     said = request_review.said(branch, before)
     if said != before:
         path.parent.mkdir(exist_ok = True)
-        path.write_text(json.dumps({"said": said}, ensure_ascii = False, indent = 1), "utf-8")
+        path.write_text(json.dumps({"said": said}, ensure_ascii = False, indent = 1), encoding = "utf-8")
     return said
 
 
@@ -208,7 +208,8 @@ def keep(game: Path, mark: str, points: list[dict]) -> None:
     path = game / VERDICT
     path.parent.mkdir(exist_ok = True)
     path.write_text(
-        json.dumps({"digest": mark, "points": points}, ensure_ascii = False, indent = 1), "utf-8"
+        json.dumps({"digest": mark, "points": points}, ensure_ascii = False, indent = 1),
+        encoding = "utf-8",
     )
 
 

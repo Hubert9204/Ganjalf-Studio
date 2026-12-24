@@ -1542,6 +1542,7 @@ def _variant_storyboard(root):
     )["code"]
 
 
+@needs_ffmpeg
 def test_independent_variant_drafts_do_not_change_main_or_approval(storyboard_project, monkeypatch):
     from core.creative import otio
     from core.creative.apps.contract import Result
