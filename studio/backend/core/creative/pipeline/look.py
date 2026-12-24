@@ -86,6 +86,41 @@ def fills(path: str, size: tuple[int, int]) -> bool:
     return abs((width / height) / (size[0] / size[1]) - 1) <= _SAME_SHAPE
 
 
+def backdrop(size: tuple[int, int]) -> str:
+    """The filter that shows a picture of another shape whole, on an enlarged and blurred copy of itself
+    instead of black bars."""
+    width, height = size
+    return (
+        f"split[behind][whole];[behind]scale={width}:{height}:force_original_aspect_ratio=increase,"
+        f"crop={width}:{height},gblur=sigma={max(width, height) / 45:.1f},"
+        "eq=brightness=-0.06:saturation=0.9[soft];"
+        f"[whole]scale={width}:{height}:force_original_aspect_ratio=decrease:flags=lanczos[sharp];"
+        "[soft][sharp]overlay=(W-w)/2:(H-h)/2,setsar=1"
+    )
+
+
+def shape_of(path: str, run: Callable[[str, int], str]) -> Optional[float]:
+    """Width over height of a picture or a video, as it is shown; None when it cannot be read."""
+    from core.media.project import quoted
+
+    ask = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries"]
+    fields = "stream=width,height:stream_side_data=rotation:stream_tags=rotate"
+    said = run(quoted([*ask, fields, "-of", "json", path]), 60)
+    try:
+        stream = json.loads(said[said.index("{") :])["streams"][0]
+        width, height = int(stream["width"]), int(stream["height"])
+    except (ValueError, KeyError, IndexError, TypeError):
+        return None
+    turns = [d.get("rotation") for d in stream.get("side_data_list") or [] if isinstance(d, dict)]
+    turns.append((stream.get("tags") or {}).get("rotate"))
+    turned = any(str(t).lstrip("-") in ("90", "270") for t in turns if t is not None)
+    return (height / width if turned else width / height) if width and height else None
+
+
+def same_shape(shape: Optional[float], size: tuple[int, int]) -> bool:
+    return shape is None or abs(shape / (size[0] / size[1]) - 1) <= _SAME_SHAPE
+
+
 def filling(path: str, size: tuple[int, int], run: Callable[[str, int], str]) -> str:
     """The filter that makes a generated clip fill the film when it nearly has its shape: 832x480 in
     a 16:9 film left a thin black line on each side. Empty when it fits already or is far from it."""

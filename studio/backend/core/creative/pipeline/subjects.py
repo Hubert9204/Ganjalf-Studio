@@ -38,15 +38,6 @@ def moments(
     return [round(last * i / (count - 1), 3) for i in range(count)]
 
 
-def _shape(workdir: str, path: str, run: Callable[[str, int], str]) -> Optional[float]:
-    from core.media.project import quoted
-
-    ask = ["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries"]
-    said = run(quoted([*ask, "stream=width,height", "-of", "csv=p=0", path]), 60)
-    found = re.match(r"\s*(\d+),(\d+)", said)
-    return int(found[1]) / int(found[2]) if found and int(found[2]) else None
-
-
 def _tile(source: str, number: int):
     """The picture whole, with a ruler from 0 to 10 along its top and its left side."""
     from PIL import Image, ImageDraw, ImageOps
@@ -93,8 +84,7 @@ def sheets(
         if asset["kind"] == "image":
             whole = look.fills(os.path.join(workdir, *path.split("/")), size)
         else:
-            shape = _shape(workdir, path, run)
-            whole = shape is None or abs(shape / (size[0] / size[1]) - 1) <= 0.15
+            whole = look.same_shape(look.shape_of(path, run), size)
         if not whole:
             wanted.append((scene, asset, path))
     if not wanted:

@@ -144,6 +144,24 @@ def catalog(workdir: str, doc: dict) -> list[dict]:
     return entries
 
 
+def name_for(workdir: str, sequence: str | None, format: str, framing: str) -> str:
+    """The sequence asked for; without one, the shape's own name, and the next number when that draft
+    is finished or was made from something else."""
+    if sequence:
+        return sequence
+    size = re.fullmatch(r"(\d+)x(\d+)", str(_ALIASES.get(format, format)))
+    width, height = (int(size[1]), int(size[2])) if size else (16, 9)
+    base = "vertical" if height > width else "square" if height == width else "wide"
+    number, name = 1, base
+    while _directory(workdir, name).exists():
+        found = finished(workdir, name, format, framing)
+        if found is not None and found.get("qc") in ("not_reviewed", "incomplete"):
+            break  # only its review is missing
+        number += 1
+        name = f"{base}-{number}"
+    return name
+
+
 def size_of(doc: dict, format: str) -> tuple[int, int] | None:
     """The approved frame a format names; None when the render will refuse it."""
     wanted = _ALIASES.get(format, format) if isinstance(format, str) else ""

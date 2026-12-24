@@ -193,9 +193,10 @@ def available_agents(workdir: Optional[str] = None, *, listing: bool = False) ->
             agents += specialists.agents_for(workdir, listing = listing)
         except Exception:  # noqa: BLE001 - the other agents still work
             logger.warning("creative specialists not listed", exc_info = True)
-        if not listing:
+        if not listing:  # nobody chooses these: Ganjalf asks them
             from core.games import review as game_review
-            agents += game_review.agent_for(workdir)
+            from . import request_review
+            agents += [dict(request_review.DEFINITION), *game_review.agent_for(workdir)]
     for record in enabled_records():
         if not record.get("agents"):
             continue
@@ -1071,9 +1072,7 @@ def _rounds(
             payload["tools"] = llama_grammar_tools(tools)
             payload["tool_choice"] = "auto"
         # Ganjalf: thinking may not eat the whole turn, or the agent ends with nothing to say.
-        payload["thinking_budget_tokens"] = (
-            512 if visual_qc else SUBAGENT_THINKING_BUDGET
-        )
+        payload["thinking_budget_tokens"] = 512 if visual_qc else SUBAGENT_THINKING_BUDGET
         if visual_qc:
             payload["max_tokens"] = 2048
         if review_final:

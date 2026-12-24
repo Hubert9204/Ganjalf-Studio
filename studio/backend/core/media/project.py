@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 import re
+import textwrap
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
@@ -86,6 +87,36 @@ def title_measure(width: int, height: int) -> float:
     """What a caption's size is a share of: the height, or in an upright film a little over the
     width, or its words would not fit."""
     return min(float(height), width * 1.15)
+
+
+TITLE_LINE = 1.22  # from one line of a caption to the next, in its size
+_BREAKS = re.compile(r"\s*(?:[·•|–—]|\s-)\s+")
+
+
+def title_lines(
+    text: str,
+    width: int,
+    height: int,
+    most: int = 3,
+) -> list[str]:
+    """A caption broken to fit the frame: at its own separators first, else between words. Left whole
+    when it fits already, or when even ``most`` lines are too few (a check says so)."""
+    text = " ".join(str(text).split())
+    # A letter is a little less than half as wide as the caption is high; 6% stays free on each side.
+    room = max(8, int(width * 0.88 / (title_measure(width, height) / 14 * 0.47)))
+    if len(text) <= room:
+        return [text]
+    lines: list[str] = []
+    for part in _BREAKS.split(text):
+        wrapped = textwrap.wrap(part, room, break_long_words = False) or [""]
+        for narrow in range(len(part) // len(wrapped), room):
+            # The same number of lines, as even as they can be: no single word alone on the last.
+            even = textwrap.wrap(part, narrow, break_long_words = False)
+            if len(even) == len(wrapped) and max(map(len, even)) <= room:
+                wrapped = even
+                break
+        lines.extend(wrapped)
+    return lines if len(lines) <= most and max(map(len, lines)) <= room else [text]
 
 
 def title_foot(width: int, height: int) -> float:
@@ -224,9 +255,10 @@ def lengths(project: Project, facts: dict[str, dict]) -> list[float]:
 
 
 def command(
-    project: Project, facts: dict[str, dict], texts: dict[int, str], partial: str
+    project: Project, facts: dict[str, dict], texts: dict[int, str | list[str]], partial: str
 ) -> list[str]:
-    """The FFmpeg call that writes ``partial``. ``texts`` are files with the titles, by clip."""
+    """The FFmpeg call that writes ``partial``. ``texts`` are files with the lines of the titles,
+    by clip."""
     seconds = lengths(project, facts)
     total = sum(seconds)
     args = ["ffmpeg", "-hide_banner", "-nostdin", "-nostats", "-v", "error", "-y"]
@@ -255,12 +287,19 @@ def command(
                 across = title_measure(project.width, project.height)
                 foot = title_foot(project.width, project.height)
                 border = max(3, round(across / 120)) if contrast else 3
-                title = (
-                    f",drawtext=textfile='{texts[index]}':expansion=none:fontcolor=white:fontsize={across / 14:.2f}:borderw={border}"
-                    f":bordercolor=black@0.7:x=(w-text_w)/2:y=h*{foot:g}-text_h"
-                )
-                if contrast:
-                    title += f":box=1:boxcolor=black@0.65:boxborderw={max(6, round(across / 52))}"
+                size = across / 14
+                lines = [texts[index]] if isinstance(texts[index], str) else texts[index]
+                for line, path in enumerate(lines):
+                    above = (len(lines) - 1 - line) * size * TITLE_LINE
+                    title += (
+                        f",drawtext=textfile='{path}':expansion=none:fontcolor=white:fontsize={size:.2f}:borderw={border}"
+                        f":bordercolor=black@0.7:x=(w-text_w)/2:y=h*{foot:g}-text_h"
+                        + (f"-{above:.1f}" if above else "")
+                    )
+                    if contrast:
+                        title += (
+                            f":box=1:boxcolor=black@0.65:boxborderw={max(6, round(across / 52))}"
+                        )
             width, height = project.width, project.height
             if project.framing == "cover":
                 # Crop at the source's display aspect ratio (including SAR), before scaling.

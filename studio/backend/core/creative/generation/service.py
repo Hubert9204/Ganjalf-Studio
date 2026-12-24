@@ -750,7 +750,7 @@ TOOL = {
                 "params": {
                     "type": "object",
                     "description": (
-                        "image: prompt (the full prompt), width, height (256-2048), seed, negative_prompt. "
+                        "image: prompt (the full prompt), width, height (256-2048; for a film, its main shape: the other formats are cut from it), seed, negative_prompt. "
                         "video: prompt, negative_prompt, seconds (1-30, short is much faster), width and height together, seed. "
                         "voice: text, language (e.g. 'it'), voice (a saved voice id or, for local generation, 'saved:Exact voice name', or a ready voice, nobody's recording: 'ready:F1' to 'ready:F5' female, 'ready:M1' to 'ready:M5' male), instructions. "
                         "music: prompt (genre, mood, instruments, tempo), lyrics (optional, with [verse] / [chorus] lines; write them for a sung song), instrumental (true when nobody sings), duration_seconds (5-600), seed."

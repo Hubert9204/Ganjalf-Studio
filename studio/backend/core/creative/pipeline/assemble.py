@@ -20,6 +20,7 @@ from typing import Callable, Optional
 from core.creative import otio, schema
 from core.creative.apps import cards
 from core.creative.apps.contract import CapabilityError
+from core.media import project as media
 
 from . import look, state
 
@@ -237,6 +238,20 @@ def media_project(
                 move = look.camera(scene["motion"], (width, height), float(seconds), FPS)
         elif kind == "video" and run is not None and asset.get("origin") == "generated":
             move = look.filling(clip["file"], (width, height), run)
+        own = str(asset["path"]) if not asset.get("card") else ""
+        other_shape = False
+        if own and run is not None and framing == "contain":
+            if kind == "image":
+                picture = os.path.join(workdir, *own.split("/"))
+                other_shape = os.path.isfile(picture) and not look.fills(picture, (width, height))
+            else:
+                other_shape = not look.same_shape(look.shape_of(clip["file"], run), (width, height))
+        if other_shape:
+            # Shown whole; what is left free is itself, blurred, and never a black bar.
+            motion = scene.get("motion", "still") if kind == "image" or backed else "still"
+            move = look.backdrop((width, height))
+            if motion != "still":
+                move += "," + look.camera(motion, (width, height), float(seconds), FPS)
         around = (focus or {}).get(sid)
         if around and run is not None and not asset.get("card"):
             # Cut here, so every app shows the same part of the picture; then it fills the film, and
@@ -283,7 +298,7 @@ def media_project(
         if scene.get("volume") is not None:
             clip["volume"] = float(scene["volume"])
         if scene.get("title_text"):
-            clip["text"] = str(scene["title_text"])
+            clip["text"] = "\n".join(media.title_lines(scene["title_text"], width, height))
             if scene.get("title_style"):
                 clip["title_style"] = scene["title_style"]
         clips.append(clip)
@@ -356,7 +371,6 @@ def closing_fade(workdir: str, media: str = MEDIA) -> float:
 def write_timeline(workdir: str, doc: dict) -> dict:
     """timeline/main.media.json and timeline/main.otio from the storyboard; the media project."""
     from core.creative.apps.ffmpeg import Ffmpeg
-    from core.media import project as media
 
     raw = media_project(workdir, doc, run = Ffmpeg(workdir)._run)
     try:

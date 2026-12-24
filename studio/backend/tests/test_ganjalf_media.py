@@ -244,7 +244,7 @@ def test_concurrent_exports_have_separate_title_files(tmp_path, monkeypatch):
     def command(project, facts, texts, partial):
         # Both exports wrote their title files before either reads them.
         barrier.wait(timeout = 10)
-        observed[project.output] = (texts[0], (tmp_path / texts[0]).read_text())
+        observed[project.output] = (texts[0][0], (tmp_path / texts[0][0]).read_text())
         (tmp_path / partial).write_bytes(b"fixture render")
         barrier.wait(timeout = 10)
         return ["fixture"]

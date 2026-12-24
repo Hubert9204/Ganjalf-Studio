@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Ganjalf Creative Studio: is it the film the user asked for? Asked of the storyboard, before it is shown.
+
+After the approval the words of a film are the user's own decision; before it they are the director's
+reading of a request. A slip there (a bookshop called a library, the wrong hour) is one more round for the
+user when they notice it, and a wrong film when they do not.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Optional
+
+from core.plugins import request_review
+
+from . import state
+
+
+def _music(doc: dict) -> Optional[str]:
+    music = (doc.get("timeline") or {}).get("music")
+    asset = state.asset_by_id(doc, (music or {}).get("asset") or "") or {}
+    params = (asset.get("generation") or {}).get("params") or {}
+    return (params.get("prompt") or asset.get("path")) if music else None
+
+
+def film(doc: dict) -> str:
+    """Everything the film will say and show, as the storyboard has it."""
+    brief = doc.get("brief") or {}
+    scenes = []
+    for scene in doc.get("scenes") or []:
+        asset = state.asset_by_id(doc, scene.get("asset") or "") or {}
+        made = ((asset.get("generation") or {}).get("params") or {}).get("prompt")
+        shown = {
+            "scene": scene.get("id"),
+            "seconds": scene.get("duration_seconds"),
+            "shows": scene.get("description"),
+            "picture": str(scene.get("prompt") or made or asset.get("path") or "")[:400],
+            "written_on_screen": scene.get("title_text"),
+            "card": scene.get("card"),
+            "spoken": scene.get("voice_text"),
+        }
+        scenes.append({k: v for k, v in shown.items() if v})
+    parts = {
+        "title": doc.get("title"),
+        "language": brief.get("language"),
+        "voice": brief.get("voice"),
+        "formats": brief.get("formats"),
+        "music": _music(doc),
+        "scenes": scenes,
+    }
+    return json.dumps({k: v for k, v in parts.items() if v}, ensure_ascii = False)[:9000]
+
+
+def question(messages: list[str], doc: dict) -> str:
+    return (
+        "WHAT THE USER WROTE, oldest first; a later message changes an earlier one:\n"
+        f"{request_review.listed(messages)}\n\n"
+        "THE FILM ABOUT TO BE SHOWN TO THEM (what is written, spoken and pictured in it):\n"
+        f"{film(doc)}\n\n"
+        "First write down every thing the user asked or said of the film that can be checked in it: names, "
+        "what kind of place, shop or person it is, town, day, hour, length, who is shown and doing what, "
+        "style, voice, music, formats. One thing each, in their own words, at most "
+        f"{request_review.MOST_POINTS}; nothing they did not say. Then judge each: passed, failed (missing, "
+        "or said or shown differently anywhere in the film: quote where) or unverified (only the finished "
+        "film can tell). A word that changes the fact is a failure even when it is close (a bookshop is not a "
+        'library); another way of saying the same is not. Add one last point, "the texts have no mistakes": '
+        "failed if a text on screen or spoken has a spelling mistake or a word of another language.\n"
+        "Write exactly one line VERDICT: followed by a JSON array: "
+        '[{"id": 1, "asked": "...", "status": "failed", "reason": "..."}]. Write "asked" and "reason" in '
+        "the user's language. End with RESULT: done."
+    )

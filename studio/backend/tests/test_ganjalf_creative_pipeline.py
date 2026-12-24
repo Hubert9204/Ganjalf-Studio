@@ -317,7 +317,7 @@ class Specialists:
                 )
 
     def fix_graphics(self, task):
-        assert "is cut" in task["task"] and "scene s3" in task["task"]
+        assert "the project allows" in task["task"] and "scene s3" in task["task"]
         specialists.change_scene(
             str(self.root), {"scene": "s3", "title_text": "Ganjalf Studio"}, by = specialists.GRAPHICS
         )
@@ -1584,9 +1584,11 @@ def test_independent_variant_drafts_do_not_change_main_or_approval(storyboard_pr
             otio.read(str(root / result["timeline"])), otio_dir = f"renders/variants/{name}"
         )
         assert roundtrip.get("framing", "contain") == framing
-        assert roundtrip["size"] == size and roundtrip["clips"][0]["file"] == next(
-            a["path"] for a in doc["assets"] if a["id"] == doc["scenes"][0]["asset"]
-        )
+        own = next(a["path"] for a in doc["assets"] if a["id"] == doc["scenes"][0]["asset"])
+        shown = roundtrip["clips"][0]["file"]
+        # Shown whole in another shape, it is on a blurred copy of itself; the original is not touched.
+        assert roundtrip["size"] == size
+        assert shown == own if framing == "cover" else shown.startswith("renders/look/")
         assert (root / result["film"]).is_file()
         with pytest.raises(qc.QcError, match = "independent quality control"):
             qc.check(str(root), film = result["film"])

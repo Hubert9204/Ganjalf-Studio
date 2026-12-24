@@ -20,7 +20,7 @@ from typing import Optional
 from .. import otio
 from . import commands, launch, locks, mcp, paths
 from core.inference import gpu_coordinator
-from core.media.project import TITLE_STYLES, title_foot, title_measure
+from core.media.project import TITLE_LINE, TITLE_STYLES, title_foot, title_measure
 
 from .contract import CapabilityError, Result
 
@@ -154,6 +154,9 @@ class FilmCraft:
             clip = clips[index]
             start = int(clip.get("start") or round(clip.get("startFrame", 0) / fps * TICKS))
             seconds = clip.get("durationFrames", fps * 3) / fps
+            size = max(24, int(title_measure(width, height) / 14))
+            # The place given is the first line's; the last one ends where a single one does.
+            above = text.count("\n") * size * TITLE_LINE
             created = self._command(
                 session,
                 "graphics.newText",
@@ -162,8 +165,11 @@ class FilmCraft:
                     "newClip": True,
                     "time": start,
                     "seconds": round(seconds, 3),
-                    "size": max(24, int(title_measure(width, height) / 14)),
-                    "position": [int(width * 0.06), int(height * title_foot(width, height))],
+                    "size": size,
+                    "position": [
+                        int(width * 0.06),
+                        int(height * title_foot(width, height) - above),
+                    ],
                 },
             )
             if not isinstance(created, dict) or created.get("clip") is None:

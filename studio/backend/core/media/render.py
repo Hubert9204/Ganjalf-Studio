@@ -179,7 +179,7 @@ def render(project: Project, raw: dict, name: str, workdir: str, run: Run) -> di
     work = os.path.join(root, *KEPT.split("/"))
     os.makedirs(work, exist_ok = True)
     os.makedirs(os.path.dirname(os.path.join(root, project.output)) or root, exist_ok = True)
-    texts: dict[int, str] = {}
+    texts: dict[int, list[str]] = {}
     stem, suffix = os.path.splitext(project.output)
     # Separate temporary files for concurrent exports within the same project.
     render_id = uuid.uuid4().hex
@@ -187,9 +187,12 @@ def render(project: Project, raw: dict, name: str, workdir: str, run: Run) -> di
     try:
         for index, clip in enumerate(project.clips):
             if clip.text and not project.sound_only:
-                texts[index] = f"{KEPT}/title-{render_id}-{index}.txt"
-                with open(os.path.join(root, texts[index]), "w", encoding = "utf-8") as handle:
-                    handle.write(clip.text)
+                texts[index] = []
+                for number, line in enumerate(clip.text.split("\n")):
+                    path = f"{KEPT}/title-{render_id}-{index}-{number}.txt"
+                    texts[index].append(path)
+                    with open(os.path.join(root, path), "w", encoding = "utf-8") as handle:
+                        handle.write(line)
         said = run(quoted(command(project, facts, texts, partial)), RENDER_SECONDS)
         if said.startswith(_BAD) or not os.path.isfile(os.path.join(root, partial)):
             raise ProjectError(f"FFmpeg could not make it: {said.strip()[-700:]}")
@@ -198,7 +201,7 @@ def render(project: Project, raw: dict, name: str, workdir: str, run: Run) -> di
             os.replace(os.path.join(root, partial), os.path.join(root, project.output))
             result["file"] = result["facts"]["file"] = project.output
     finally:
-        for path in (*texts.values(), partial):
+        for path in (*(p for lines in texts.values() for p in lines), partial):
             try:
                 os.remove(os.path.join(root, path))
             except FileNotFoundError:

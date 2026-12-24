@@ -53,9 +53,14 @@ def _font_file() -> Optional[str]:
 def _title_bounds(text: str, width: int, height: int) -> list[float]:
     """Where drawtext puts a title: centred, ending at title_foot, a 14th of title_measure. Without a
     font to measure, 0.6 em a character, which errs wide."""
-    from core.media.project import title_foot, title_measure
+    from core.media.project import TITLE_LINE, title_foot, title_measure
 
     size = title_measure(width, height) / 14.0
+    lines = text.split("\n")
+    if len(lines) > 1:
+        boxes = [_title_bounds(line, width, height) for line in lines]
+        top = boxes[0][1] - (len(lines) - 1) * size * TITLE_LINE
+        return [min(b[0] for b in boxes), round(top, 1), max(b[2] for b in boxes), boxes[-1][3]]
     measured = None
     font = _font_file()
     if font:

@@ -17,12 +17,12 @@ import re
 from pathlib import Path
 from typing import Any, Callable, Optional
 
+from core.plugins import request_review
+
 AGENT = "game-review"
 REQUEST = ".ganjalf/request.json"
 VERDICT = ".ganjalf/review.json"
 SHEET = "pictures/review-1.jpg"
-MOST_POINTS = 14
-_LEAST_WORDS = 12  # letters: "ok", "vai" ask for nothing
 _FACTS = 9000
 
 DEFINITION = {
@@ -53,13 +53,6 @@ def agent_for(workdir: Optional[str]) -> list[dict]:
 # ---------------------------------------------------------------- what was asked
 
 
-def _words(message: dict) -> str:
-    content = message.get("content")
-    if isinstance(content, list):
-        content = " ".join(str(p.get("text") or "") for p in content if isinstance(p, dict))
-    return str(content or "").strip()
-
-
 def remember(game: Path, branch: Optional[list]) -> list[str]:
     """The user's own messages about this game, kept with it: a later chat has only its own."""
     path = game / REQUEST
@@ -67,14 +60,8 @@ def remember(game: Path, branch: Optional[list]) -> list[str]:
         said = [s for s in json.loads(path.read_text("utf-8"))["said"] if isinstance(s, str)]
     except (OSError, ValueError, KeyError, TypeError):
         said = []
-    before = list(said)
-    for message in branch or []:
-        if isinstance(message, dict) and message.get("role") == "user":
-            text = _words(message)[:3000]
-            if sum(c.isalpha() for c in text) >= _LEAST_WORDS and text not in said:
-                said.append(text)
-    if len(said) > 20:  # the first says what the game is
-        said = [said[0], *said[-19:]]
+    before = said
+    said = request_review.said(branch, before)
     if said != before:
         path.parent.mkdir(exist_ok = True)
         path.write_text(json.dumps({"said": said}, ensure_ascii = False, indent = 1), "utf-8")
@@ -187,18 +174,17 @@ def make_sheet(workdir: str, game: Path, taken: dict) -> Optional[str]:
 
 
 def question(said: list[str], what: str, sheet: str, names: list[str]) -> str:
-    messages = "\n".join(f"[{i}] {text}" for i, text in enumerate(said, 1))
     return (
         f"Open {sheet} with view_image. Its pictures, in order: {', '.join(names)}"
         " (who-is-played shows the player's character from several sides).\n\n"
         "WHAT THE USER WROTE, oldest first; a later message changes an earlier one:\n"
-        f"{messages}\n\n"
+        f"{request_review.listed(said)}\n\n"
         "THE GAME'S DATA:\n"
         f"{what}\n\n"
         "First write down every thing the user asked of the game that can be checked: who is played "
         "(woman or man, person or animal, clothes), place, time, style, kind of play, numbers of things, "
         "people, enemies, objects, story, ending, language. One thing each, in the user's own terms, at "
-        f"most {MOST_POINTS}; nothing they did not ask, no wish of yours, nothing about how you were asked "
+        f"most {request_review.MOST_POINTS}; nothing they did not ask, no wish of yours, nothing about how you were asked "
         "to work. Then judge each: passed (the pictures or the data show it), failed (it is missing or "
         "different: say what is there instead) or unverified (neither can show it, such as how it feels to "
         "play).\n"
@@ -208,33 +194,7 @@ def question(said: list[str], what: str, sheet: str, names: list[str]) -> str:
     )
 
 
-def verdict(report: Any) -> Optional[list[dict]]:
-    """The points judged, or None when the review was not finished."""
-    text = str(report or "")
-    if not re.match(r"^Plan [^\n]+: 1/1 tasks completed\.", text):
-        return None
-    marks = list(re.finditer(r"^\W*VISUAL_QC\W*?:\W*?(?=\[)", text, re.M))
-    if not marks:
-        return None
-    try:
-        items, _end = json.JSONDecoder().raw_decode(text, marks[-1].end())
-    except ValueError:
-        return None
-    points = []
-    for item in items if isinstance(items, list) else []:
-        if (
-            isinstance(item, dict)
-            and str(item.get("asked") or "").strip()
-            and item.get("status") in ("passed", "failed", "unverified")
-        ):
-            points.append(
-                {
-                    "asked": str(item["asked"]).strip()[:200],
-                    "status": item["status"],
-                    "reason": str(item.get("reason") or "").strip()[:300],
-                }
-            )
-    return points[:MOST_POINTS] or None
+verdict = request_review.verdict
 
 
 def kept(game: Path, mark: str) -> Optional[list[dict]]:

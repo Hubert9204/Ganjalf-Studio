@@ -259,3 +259,195 @@ def test_the_whole_picture_needs_nobody_to_follow_it(film, monkeypatch):
     assert "subjects" not in seen and made["follows"] is None
     assert made["qc"] == "passed", made["findings"]
     assert qc.newest_film(str(film)) is None  # never taken for the film
+
+
+# --- captions and shapes ---------------------------------------------------------------------------
+
+
+def test_a_caption_breaks_where_its_author_put_a_pause():
+    from core.media.project import title_lines
+
+    upright, wide = (720, 1280), (1280, 720)
+    assert title_lines("Lettura ad alta voce · Il sabato ore 16", *upright) == [
+        "Lettura ad alta voce",
+        "Il sabato ore 16",
+    ]
+    assert title_lines("Lettura ad alta voce · Il sabato ore 16", *wide) == [
+        "Lettura ad alta voce · Il sabato ore 16"
+    ]
+    assert title_lines("Vieni a trovarci il sabato pomeriggio", *upright) == [
+        "Vieni a trovarci il",
+        "sabato pomeriggio",
+    ]
+    # What cannot fit even so is left as it is: the check then says that it is cut.
+    assert title_lines("x" * 90, *upright) == ["x" * 90]
+    assert title_lines("parola " * 40, *upright) == [("parola " * 40).strip()]
+
+
+@needs_tools
+def test_a_long_caption_and_an_upright_picture_fill_the_film(film, monkeypatch):
+    """Live: the caption of the vertical film ran out of the frame, and the upright pictures of the wide
+    one stood between two black bars."""
+    from PIL import Image
+
+    doc, sha, _ = layout.read(str(film))
+    tall = film.parent / "tall.png"
+    Image.new("RGB", (720, 1280), (200, 120, 40)).save(tall)
+    creative_assets.import_files(str(film), doc, [str(tall)])
+    layout.write(str(film), doc, expect = sha)
+    doc = layout.read(str(film))[0]
+    asset = next(a["id"] for a in doc["assets"] if a["path"].endswith("tall.png"))
+    from core.creative.apps.ffmpeg import Ffmpeg
+    from core.creative.pipeline import assemble
+
+    doc["scenes"] = [
+        {
+            "id": "s1",
+            "duration_seconds": 2.0,
+            "asset": asset,
+            "motion": "still",
+            "title_text": "Lettura ad alta voce · Il sabato ore 16",
+        }
+    ]
+    run = Ffmpeg(str(film))._run
+    wide = assemble.media_project(str(film), doc, size = (1280, 720), run = run)
+    frame = _shot(film / wide["clips"][0]["file"], 1.0).convert("RGB")
+    assert frame.size == (1280, 720)
+    edge, middle = frame.getpixel((40, 360)), frame.getpixel((640, 360))
+    assert min(edge[0], middle[0]) > 120, (edge, middle)  # the picture's own colour, not black
+    assert wide["clips"][0]["text"] == "Lettura ad alta voce · Il sabato ore 16"
+    upright = assemble.media_project(str(film), doc, size = (720, 1280), run = run)
+    assert upright["clips"][0]["text"] == "Lettura ad alta voce\nIl sabato ore 16"
+    from core.creative.apps.ffmpeg import _title_bounds
+
+    box = _title_bounds(upright["clips"][0]["text"], 720, 1280)
+    assert box[0] > 36 and box[2] < 684 and box[3] <= 1280 * 0.78 + 1
+
+
+def test_pictures_of_another_shape_are_told_before_the_approval(film):
+    from PIL import Image
+
+    doc, sha, _ = layout.read(str(film))
+    tall = film.parent / "tall.png"
+    Image.new("RGB", (720, 1280), "orange").save(tall)
+    creative_assets.import_files(str(film), doc, [str(tall)])
+    layout.write(str(film), doc, expect = sha)
+    asset = next(
+        a["id"] for a in layout.read(str(film))[0]["assets"] if a["path"].endswith("tall.png")
+    )
+    scenes = [{"id": "s1", "duration_seconds": 6, "asset": asset}]
+    made = director.set_storyboard(str(film), {"scenes": scenes}, [])
+    assert "1280x720" in made["shapes"] and "s1" in made["shapes"]
+    told = director.tool({"action": "storyboard", "scenes": scenes}, str(film))
+    assert "To decide first: The pictures of s1" in told and "approvo" in told
+
+
+def test_a_variant_gets_a_name_by_itself(film):
+    assert variants.name_for(str(film), "mine", "9:16", "cover") == "mine"
+    assert variants.name_for(str(film), None, "9:16", "cover") == "vertical"
+    assert variants.name_for(str(film), None, "1:1", "cover") == "square"
+    (film / "renders" / "variants" / "vertical").mkdir(parents = True)
+    assert variants.name_for(str(film), None, "720x1280", "cover") == "vertical-2"
+
+
+# --- the user's own words ----------------------------------------------------------------------------
+
+ASKED = [
+    {
+        "role": "user",
+        "content": "ho una piccola libreria, Il Riccio, a Perugia: un video di 6 secondi",
+    }
+]
+
+
+def _judge(film, monkeypatch, *points) -> list:
+    tasks: list = []
+
+    def plan(self, name, step, goal, given, **_):
+        tasks.append(given[0])
+        items = [{"id": i, **p} for i, p in enumerate(points, 1)]
+        return "Plan x: 1/1 tasks completed.\nVERDICT: " + json.dumps(items) + "\nRESULT: done"
+
+    monkeypatch.setattr(director.Run, "plan", plan)
+    return tasks
+
+
+WRONG = {"asked": "una libreria", "status": "failed", "reason": "s1 dice Biblioteca"}
+
+
+def _storyboard(film, conversation) -> str:
+    asset = next(a["id"] for a in layout.read(str(film))[0]["assets"] if a["kind"] == "image")
+    scene = {
+        "id": "s1",
+        "duration_seconds": 6,
+        "asset": asset,
+        "title_text": "Biblioteca Il Riccio",
+    }
+    return director.tool(
+        {"action": "storyboard", "scenes": [scene]},
+        str(film),
+        session_id = "chat",
+        conversation_branch = conversation,
+    )
+
+
+def test_a_storyboard_that_says_something_else_is_sent_back_once(film, monkeypatch):
+    tasks = _judge(film, monkeypatch, WRONG)
+    told = _storyboard(film, ASKED)
+    assert "do NOT show it yet" in told and "s1 dice Biblioteca" in told and "approvo" not in told
+    assert "una piccola libreria" in tasks[0]["task"] and "Biblioteca Il Riccio" in tasks[0]["task"]
+    # Still so at the second attempt: the user is shown it, and told.
+    told = _storyboard(film, ASKED)
+    assert "approvo" in told and "Tell the user what is still not as they asked" in told
+    # Another message of the user, another chance to get it right.
+    more = [*ASKED, {"role": "user", "content": "cambia la prima scena, per favore"}]
+    assert "do NOT show it yet" in _storyboard(film, more)
+    assert (
+        "una piccola libreria" in tasks[-1]["task"] and "cambia la prima scena" in tasks[-1]["task"]
+    )
+
+
+def test_a_storyboard_as_asked_is_shown(film, monkeypatch):
+    _judge(film, monkeypatch, {**WRONG, "status": "passed"}, {**WRONG, "status": "unverified"})
+    told = _storyboard(film, ASKED)
+    assert "approvo" in told and "still not as they asked" not in told
+
+
+# --- a film nobody checked ---------------------------------------------------------------------------
+
+
+def test_a_draft_copied_among_the_deliveries_is_called_a_draft(film):
+    from core.creative import changes, unchecked
+    from storage import creative_db
+
+    assert creative_db.project_for_workdir(str(film))
+    (film / "renders").mkdir(exist_ok = True)
+    (film / "renders" / "draft.mp4").write_bytes(b"a draft")
+
+    def copy() -> str:
+        (film / "deliver").mkdir(exist_ok = True)
+        shutil.copyfile(film / "renders" / "draft.mp4", film / "deliver" / "storie.mp4")
+        return "done"
+
+    told = changes.around_tool("terminal", {"command": "cp"}, str(film), copy)
+    assert "deliver/storie.mp4" in told and "NOT passed quality control" in told
+    assert changes.around_tool("terminal", {"command": "ls"}, str(film), lambda: "x") == "x"
+
+    # The pipeline's own delivery is in the manifest with its hash.
+    def certified(doc: dict) -> None:
+        sha = creative_assets.sha256_of(str(film / "deliver" / "storie.mp4"))
+        doc["assets"].append(
+            {
+                "id": "d1",
+                "path": "deliver/storie.mp4",
+                "kind": "video",
+                "origin": "render",
+                "sha256": sha,
+                "by": "director",
+            }
+        )
+
+    from core.creative.pipeline import state
+
+    state.update(str(film), certified)
+    assert unchecked.note(str(film), {}) == ""

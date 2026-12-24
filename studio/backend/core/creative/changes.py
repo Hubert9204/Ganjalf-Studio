@@ -19,7 +19,7 @@ import hashlib
 import os
 from typing import Callable, Optional
 
-from . import schema
+from . import schema, unchecked
 
 FOLLOWED_DIRS = ("timeline", "apps")
 FOLLOWED_FILES = (schema.FILE, "media.json")
@@ -175,6 +175,8 @@ def around_tool(name: str, arguments: dict, workdir: Optional[str], run: Callabl
             f"Error: not changed. {replaced} was edited by someone else since your last step, and this "
             f"call would replace it whole. Read it again, then send your change on top of theirs.\n\n{note}"
         )
+    # The pipeline delivers with a certificate; a command or an app's export does not.
+    by_hand = unchecked.films(workdir) if name != "creative_pipeline" else None
     token = _inside.set(True)
     try:
         result = run()
@@ -186,4 +188,8 @@ def around_tool(name: str, arguments: dict, workdir: Optional[str], run: Callabl
         exported = suite.export_note(workdir, arguments.get("path"))
         if exported:
             result = f"{result}\n\n{exported}"
+    if by_hand is not None:
+        loose = unchecked.note(workdir, by_hand)
+        if loose:
+            result = f"{result}\n\n{loose}"
     return f"{note}\n\n{result}" if note else result

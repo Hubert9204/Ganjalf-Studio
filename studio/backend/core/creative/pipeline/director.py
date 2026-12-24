@@ -36,8 +36,20 @@ from typing import Any, Callable, Optional
 from core.creative import layout, schema
 from core.creative.apps import cards
 from core.creative.apps.contract import CapabilityError
+from core.plugins import request_review
 
-from . import approvals, assemble, human_review, look, qc, specialists, state, subjects, variants
+from . import (
+    approvals,
+    assemble,
+    human_review,
+    look,
+    qc,
+    request,
+    specialists,
+    state,
+    subjects,
+    variants,
+)
 
 MAX_FIX_ROUNDS = 2
 APPROVE_WORD = "approvo"
@@ -255,6 +267,67 @@ def _title_scene(doc: dict, scenes: list[dict]) -> None:
     first.pop("title_style", None)
 
 
+def _other_shapes(workdir: str, scenes: list[dict]) -> str:
+    """What to know, before the user approves, about pictures made in another shape than the film."""
+    doc, _, _ = layout.read(workdir)
+    size = assemble.frame_size(doc)
+    odd = []
+    for scene in scenes:
+        asset = state.asset_by_id(doc, scene.get("asset") or "") or {}
+        if asset.get("kind") == "image":
+            path = os.path.join(workdir, *str(asset["path"]).split("/"))
+            if os.path.isfile(path) and not look.fills(path, size):
+                odd.append(str(scene["id"]))
+    if not odd:
+        return ""
+    return (
+        f"The pictures of {', '.join(odd)} do not have the film's shape: each is shown whole on a blurred "
+        f"copy of itself, small in the frame. If you made them for this film, make them again at "
+        f"{size[0]}x{size[1]} and write the storyboard with those: the other formats are cut from them "
+        "around the subject, by themselves."
+    )
+
+
+def _not_as_asked(run: "Run", branch: Optional[list]) -> tuple[list[dict], bool]:
+    """(the points of the storyboard that are not what the user wrote, whether they were already sent
+    back once for this message). A review that cannot be made finds nothing and stops nothing."""
+    if run.session_id is None and run.plan_runner is None:
+        return [], False
+    doc = run.doc()
+    board = state.phase(doc, "storyboard")
+    messages = request_review.said(branch, state.phase(doc, "brief").get("said"))
+    if not messages:
+        return [], False
+    turn = _sha(last_user_text(branch))
+    again = board.get("sent_back") == turn
+    try:
+        report = run.plan(
+            "storyboard",
+            "request",
+            "Is it the film the user asked for?",
+            [
+                {
+                    "id": "request",
+                    "agent": request_review.AGENT,
+                    "task": request.question(messages, doc),
+                }
+            ],
+            fresh = True,
+        )
+    except PipelineError:
+        return [], again
+    points = request_review.verdict(report) or []
+    wrong = [p for p in points if p["status"] == "failed"]
+
+    def keep(doc: dict) -> None:
+        state.phase(doc, "brief")["said"] = messages
+        if wrong:
+            state.phase(doc, "storyboard")["sent_back"] = turn
+
+    state.update(run.workdir, keep)
+    return wrong, again
+
+
 def _the_rest(scenes: list, wanted: float) -> dict:
     """The one scene without a length gets what the others leave of the film's, or nothing."""
     lengths = [s.get("duration_seconds") if isinstance(s, dict) else 0 for s in scenes]
@@ -463,6 +536,9 @@ def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dic
             f"Scene {rest['scene']} had no duration_seconds: it was given the {rest['seconds']:g} s "
             "the others leave. Show the user that."
         )
+    odd = _other_shapes(workdir, out["scenes"])
+    if odd:
+        out["shapes"] = odd
     first = out["scenes"][0]
     if len(out["scenes"]) > 1 and first.get("title_text") and not first.get("card"):
         out["opening"] = (
@@ -853,8 +929,9 @@ class Run:
             return {}
         return subjects.answer(said, shown)
 
-    def variant(self, sequence: str, format: str, framing: str) -> dict:
+    def variant(self, sequence: Optional[str], format: str, framing: str) -> dict:
         """The film in another shape, with its own measures, its own review and its own delivery."""
+        sequence = variants.name_for(self.workdir, sequence, format, framing)
         made = variants.finished(self.workdir, sequence, format, framing)
         if made is None:
             doc = self.doc()
@@ -1479,7 +1556,7 @@ TOOL = {
             "Quality & delivery for the sealed draft; never supply it on their behalf. "
             "Saved local voice takes require separate owner authorization in the app before quality control or delivery. "
             "A phase already done is not done again, and a run that stopped "
-            "goes on from where it stopped. variant (sequence, format, framing): the same film in another shape (say a vertical one), from the approved storyboard and existing assets, without touching the main film: it is rendered, measured and looked at by itself, and delivered in deliver/variants/ only if it passes. Only use a format approved in the brief. framing defaults to contain (all the picture visible, possible black bars); cover fills the frame and cuts the rest, following the subject of each scene. Use cover when the user requests it or leaves the framing to you."
+            "goes on from where it stopped. variant (format, framing): the same film in another shape (say a vertical one), from the approved storyboard and existing assets, without touching the main film: it is rendered, measured and looked at by itself, and delivered in deliver/variants/ only if it passes. Only use a format approved in the brief. framing defaults to contain (all the picture visible, possible black bars); cover fills the frame and cuts the rest, following the subject of each scene. Use cover when the user requests it or leaves the framing to you."
         ),
         "parameters": {
             "type": "object",
@@ -1521,7 +1598,10 @@ TOOL = {
                     "required": ["asset", "duration_seconds"],
                 },
                 "code": {"type": "string"},
-                "sequence": {"type": "string"},
+                "sequence": {
+                    "type": "string",
+                    "description": "variant: a name for it; left out, it gets one",
+                },
                 "format": {"type": "string"},
                 "framing": {"type": "string", "enum": ["contain", "cover"]},
             },
@@ -1561,9 +1641,31 @@ def tool(
             return "Brief written. Next: the storyboard.\n" + json.dumps(brief, ensure_ascii = False)
         if action == "storyboard":
             made = set_storyboard(workdir, arguments, conversation_branch)
+            wrong, again = _not_as_asked(
+                Run(workdir, session_id = session_id, cancel_event = cancel_event, **plan_kwargs),
+                conversation_branch,
+            )
+            hints = [made[k] for k in ("shapes", "opening", "ending") if made.get(k)]
+            if wrong and not again:
+                return (
+                    "Storyboard written, but do NOT show it yet. Compared with the user's own words, this is "
+                    "missing or different:\n"
+                    + "\n".join(f"- {p['asked']}: {p['reason']}" for p in wrong)
+                    + "".join(f"\n- {hint}" for hint in hints)
+                    + "\nWrite the storyboard again with these right (action storyboard, every scene)."
+                )
             return (
                 f"Storyboard written ({len(made['scenes'])} scenes, {made['seconds']:g} s; storyboard.md). "
-                "The pipeline now WAITS for the user. Show them the storyboard, scene by scene, including any soundtrack, and tell them: "
+                + "".join(f"\nTo decide first: {hint}\n" for hint in hints)
+                + (f"{made['length']} " if made.get("length") else "")
+                + (
+                    "Tell the user what is still not as they asked: "
+                    + "; ".join(f"{p['asked']} ({p['reason']})" for p in wrong)
+                    + ". "
+                    if wrong
+                    else ""
+                )
+                + "The pipeline now WAITS for the user. Show them the storyboard, scene by scene, including any soundtrack, and tell them: "
                 f"to approve it they reply exactly: {APPROVE_WORD} {made['code']} . Or they say what to change. "
                 "Stop here and wait for their answer; do not call approve yourself."
             )
@@ -1601,7 +1703,7 @@ def tool(
             else:
                 said = (
                     "The variant is a draft, NOT delivered: its own quality control did not pass. Say what "
-                    "is wrong; a corrected one needs another sequence name. "
+                    "is wrong, correct it, and call variant again. "
                 )
             return said + json.dumps(made, ensure_ascii = False)
         if action == "run":
