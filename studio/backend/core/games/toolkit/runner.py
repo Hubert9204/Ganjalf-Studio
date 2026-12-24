@@ -56,6 +56,9 @@ def say(**answer) -> None:
 class Screen:
     """A screen nobody sees, and a renderer on the processor: the graphics card stays free."""
 
+    def __init__(self, seen_in: "Path | None" = None):
+        self.seen_in = seen_in  # a folder where what is on the screen can be read
+
     def __enter__(self) -> dict:
         read, write = os.pipe()
         env = KIT / "env"
@@ -69,6 +72,7 @@ class Screen:
                 "1920x1200x24",
                 "-nolisten",
                 "tcp",
+                *(["-fbdir", str(self.seen_in)] if self.seen_in else []),
             ],
             pass_fds = (write,),
             stdout = subprocess.DEVNULL,
@@ -87,6 +91,19 @@ class Screen:
             "LD_LIBRARY_PATH": str(env / "lib"),
             "FONTCONFIG_FILE": str(env / "etc" / "fonts" / "fonts.conf"),
         }
+
+    def picture(self):
+        """What is on the screen now, or None while it cannot be read."""
+        from PIL import Image
+        try:
+            raw = (self.seen_in / "Xvfb_screen0").read_bytes()  # the XWD format
+            head = struct.unpack(">25I", raw[:100])
+            size, start = (head[4], head[5]), head[0] + head[19] * 12
+            return Image.frombuffer(
+                "RGB", size, raw[start : start + head[12] * size[1]], "raw", "BGRX", head[12], 1
+            )
+        except (OSError, ValueError, struct.error):
+            return None
 
     def __exit__(self, *_exc) -> None:
         self.proc.terminate()
@@ -784,29 +801,77 @@ def export(job: dict) -> dict:
                 "size_mb": round(packed.stat().st_size / 1e6),
             }
         )
+    answer = {"ok": True, "errors": found, "files": files}
     if "linux" in wanted and not found:
-        # The exported program itself must start, not only the project.
-        code, out = godot_exported(game / "build" / "linux" / systems["linux"][2])
+        # The exported program itself must start and draw, not only the project.
+        program = game / "build" / "linux" / systems["linux"][2]
+        code, out, picture = started(program, hidden_from_engine(game / "pictures"))
         if code != 0:
             found.append(
                 f"the exported Linux game does not start (exit {code}): {' '.join(errors(out)[:3])}"
             )
-    return {"ok": not found, "errors": found, "files": files}
+        elif picture:
+            answer["exported_program"] = picture
+        else:
+            answer["warning"] = (
+                "the exported Linux game starts, but its window is one plain colour for its first "
+                "second: look whether it is a fade or an empty screen"
+            )
+    answer["ok"] = not found
+    return answer
 
 
-def godot_exported(program: Path) -> tuple[int, str]:
-    done = subprocess.run(
-        [str(program), "--headless", "--quit-after", "90"],
-        stdin = subprocess.DEVNULL,
-        stdout = subprocess.PIPE,
-        stderr = subprocess.STDOUT,
-        text = True,
-        encoding = "utf-8",
-        errors = "replace",
-        timeout = 120,
-    )
-    bad = [e for e in errors(done.stdout) if "res://" in e or "SCRIPT" in e or "missing" in e]
-    return (done.returncode or (1 if bad else 0)), done.stdout
+def started(program: Path, out: Path) -> tuple[int, str, str]:
+    """Starts a finished game in a window of its own, as a double click does, and photographs it."""
+    import tempfile
+
+    frames, size = 60, (960, 540)
+    last, target = None, out / "exported.png"
+    target.unlink(missing_ok = True)
+    with (
+        tempfile.TemporaryDirectory(ignore_cleanup_errors = True) as folder,
+        open(Path(folder, "said"), "w+b") as said,
+    ):
+        screen = Screen(Path(folder))
+        with screen as env:
+            proc = subprocess.Popen(
+                [
+                    str(program),
+                    "--windowed",
+                    "--resolution",
+                    f"{size[0]}x{size[1]}",
+                    "--position",
+                    "0,0",
+                    "--quit-after",
+                    str(frames),
+                ],
+                stdin = subprocess.DEVNULL,
+                stdout = said,
+                stderr = subprocess.STDOUT,
+                env = {**os.environ, **env},
+                start_new_session = True,
+            )
+            end = time.monotonic() + 300
+            while proc.poll() is None and time.monotonic() < end:
+                now = screen.picture()
+                now = now and now.crop((0, 0, *size))
+                if (
+                    now and len(now.getcolors(size[0] * size[1])) > 8
+                ):  # neither empty nor a plain colour
+                    last = now
+                time.sleep(0.5)
+            if proc.poll() is None:  # slow to draw here, not broken: a picture tells
+                os.killpg(proc.pid, signal.SIGKILL)
+                proc.wait()
+                code = 0 if last else 124
+            else:
+                code = proc.returncode
+        said.seek(0)
+        words = said.read().decode("utf-8", "replace")
+    if last:
+        last.save(target)
+    bad = [e for e in errors(words) if "res://" in e or "SCRIPT" in e or "missing" in e]
+    return (code or (1 if bad else 0)), words, str(target) if last else ""
 
 
 def zip_folder(folder: Path, target: Path, top: str) -> None:

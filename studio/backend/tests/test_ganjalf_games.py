@@ -828,6 +828,24 @@ def test_the_exported_program_is_there_for_both_systems(workdir):
     assert made["ok"], made
     assert {f["system"] for f in made["files"]} == {"linux", "windows"}
     assert all(Path(workdir, f["zip"]).is_file() for f in made["files"])
+    # The finished program was started in a window, not only the project.
+    from PIL import Image
+
+    with Image.open(Path(workdir, made["exported_program"])) as seen:
+        assert seen.size == (960, 540)
+        assert len(seen.convert("RGB").getcolors(960 * 540)) > 8
+
+
+@needs_kit
+def test_an_exported_program_that_breaks_when_it_starts_is_told(workdir):
+    answer(workdir, action = "new", game = "prova", kind = "blank")
+    main = Path(workdir, "prova", "main.gd")
+    code = main.read_text(encoding = "utf-8")
+    # Only the finished program has this feature: the project itself starts well.
+    broken = 'func _ready() -> void:\n\tif OS.has_feature("template"):\n\t\tOS.crash("x")\n'
+    main.write_text(code.replace("func _ready() -> void:\n", broken), encoding = "utf-8")
+    made = answer(workdir, action = "export", systems = ["linux"])
+    assert not made["ok"] and "does not start" in " ".join(made["errors"]), made
 
 
 def test_a_reward_that_is_no_item_needs_a_rule_that_pays_it(tmp_path):

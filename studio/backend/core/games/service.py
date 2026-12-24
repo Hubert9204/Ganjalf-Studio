@@ -533,9 +533,19 @@ def run(
                     _relative(workdir, one["program"]),
                     _relative(workdir, one["zip"]),
                 )
+            seen = result.get("exported_program")
+            if seen:
+                result["exported_program"] = _relative(workdir, seen)
             if result.get("ok"):
                 result["next"] = (
-                    "Tell the user where the program is, how to start it (double click; it is already executable) and the controls."
+                    (
+                        "exported_program is a picture of the exported Linux program itself, started "
+                        "here in a window: open it with view_image. The Windows program cannot be "
+                        "started here: say so. "
+                        if seen
+                        else ""
+                    )
+                    + "Tell the user where the program is, how to start it (double click; it is already executable) and the controls."
                 )
             return _tidy(result, workdir)
         pictures = action == "look"
