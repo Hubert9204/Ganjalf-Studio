@@ -1141,6 +1141,7 @@ export const pl = {
       generating: "Pisze odpowiedź",
       ready: "Gotowe",
       noModel: "Brak wczytanego modelu czatu",
+      setAside: "Wstrzymany: karta graficzna generuje",
       open: "Otwórz zasoby",
     },
     helpMenu: {

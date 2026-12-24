@@ -1078,6 +1078,7 @@ export const en = {
       generating: "Writing a reply",
       ready: "Ready",
       noModel: "No chat model loaded",
+      setAside: "Set aside: the GPU is generating",
       open: "Open the resources",
     },
     helpMenu: {

@@ -14,6 +14,8 @@ export type SidebarStatusInput = {
   loadedModels: readonly string[];
   /** The chat's model when it runs somewhere else. */
   remoteModel: string | null;
+  /** The chat's model, out of memory while the GPU makes a picture, a voice or a video. */
+  setAside?: string | null;
 };
 
 export type SidebarStatusView = {
@@ -24,6 +26,7 @@ export type SidebarStatusView = {
     | "loading"
     | "generating"
     | "ready"
+    | "setAside"
     | "noModel";
   model: string | null;
   /** Models beyond the one named. */
@@ -49,6 +52,10 @@ export function sidebarStatusView(
       others: 0,
       percent: input.loadPercent,
     };
+  }
+  // It comes back by itself: "no chat model loaded" sent people to load it again.
+  if (!model && input.setAside && !input.connecting) {
+    return { ...view, model: input.setAside, tone: "busy", state: "setAside" };
   }
   if (input.generating) return { ...view, tone: "busy", state: "generating" };
   if (input.connecting) return { ...view, tone: "idle", state: "connecting" };

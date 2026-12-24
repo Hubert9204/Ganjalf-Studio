@@ -1086,6 +1086,7 @@ export const sv = {
       generating: "Skriver ett svar",
       ready: "Klar",
       noModel: "Ingen chattmodell inläst",
+      setAside: "Pausad: grafikkortet genererar",
       open: "Öppna resurser",
     },
     helpMenu: {

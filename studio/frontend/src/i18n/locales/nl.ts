@@ -1146,6 +1146,7 @@ export const nl = {
       generating: "Schrijft een antwoord",
       ready: "Gereed",
       noModel: "Geen chatmodel geladen",
+      setAside: "Gepauzeerd: de videokaart genereert",
       open: "Bronnen openen",
     },
     helpMenu: {

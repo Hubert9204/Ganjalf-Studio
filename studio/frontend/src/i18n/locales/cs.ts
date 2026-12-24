@@ -1135,6 +1135,7 @@ export const cs = {
       generating: "Píše odpověď",
       ready: "Připraveno",
       noModel: "Není načten žádný chatovací model",
+      setAside: "Pozastaveno: grafická karta generuje",
       open: "Otevřít prostředky",
     },
     helpMenu: {

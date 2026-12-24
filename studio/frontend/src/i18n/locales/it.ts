@@ -904,6 +904,7 @@ export const it = {
       generating: "Sta rispondendo",
       ready: "Pronto",
       noModel: "Nessun modello di chat caricato",
+      setAside: "In pausa: la scheda video sta generando",
       open: "Apri le risorse",
     },
     helpMenu: {

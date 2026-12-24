@@ -1083,6 +1083,7 @@ export const th = {
       generating: "กำลังเขียนคำตอบ",
       ready: "พร้อม",
       noModel: "ยังไม่ได้โหลดโมเดลแชท",
+      setAside: "พักไว้: การ์ดจอกำลังสร้าง",
       open: "เปิดทรัพยากร",
     },
     helpMenu: {

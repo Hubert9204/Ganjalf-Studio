@@ -1036,6 +1036,7 @@ export const hi = {
       generating: "जवाब लिख रहा है",
       ready: "तैयार",
       noModel: "कोई चैट मॉडल लोड नहीं है",
+      setAside: "रुका हुआ: ग्राफ़िक्स कार्ड जनरेट कर रहा है",
       open: "संसाधन खोलें",
     },
     helpMenu: {

@@ -1134,6 +1134,7 @@ export const id = {
       generating: "Menulis jawaban",
       ready: "Siap",
       noModel: "Tidak ada model obrolan yang dimuat",
+      setAside: "Dijeda: kartu grafis sedang membuat",
       open: "Buka sumber daya",
     },
     helpMenu: {

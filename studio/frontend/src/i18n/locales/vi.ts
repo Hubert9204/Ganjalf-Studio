@@ -1135,6 +1135,7 @@ export const vi = {
       generating: "Đang viết câu trả lời",
       ready: "Sẵn sàng",
       noModel: "Chưa tải mô hình trò chuyện nào",
+      setAside: "Tạm dừng: card đồ họa đang tạo",
       open: "Mở tài nguyên",
     },
     helpMenu: {

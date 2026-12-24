@@ -1036,6 +1036,7 @@ export const de = {
       generating: "Schreibt eine Antwort",
       ready: "Bereit",
       noModel: "Kein Chatmodell geladen",
+      setAside: "Pausiert: die Grafikkarte generiert",
       open: "Ressourcen öffnen",
     },
     helpMenu: {

@@ -1140,6 +1140,7 @@ export const es419 = {
       generating: "Escribiendo una respuesta",
       ready: "Listo",
       noModel: "Ningún modelo de chat cargado",
+      setAside: "En pausa: la tarjeta gráfica está generando",
       open: "Abrir los recursos",
     },
     helpMenu: {

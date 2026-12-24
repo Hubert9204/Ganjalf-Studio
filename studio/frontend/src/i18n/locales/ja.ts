@@ -1034,6 +1034,7 @@ export const ja = {
       generating: "返信を作成中",
       ready: "準備完了",
       noModel: "チャットモデルが読み込まれていません",
+      setAside: "一時停止中：GPU が生成しています",
       open: "リソースを開く",
     },
     helpMenu: {

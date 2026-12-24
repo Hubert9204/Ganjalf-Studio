@@ -1032,6 +1032,7 @@ export const ko = {
       generating: "답변 작성 중",
       ready: "준비됨",
       noModel: "불러온 채팅 모델 없음",
+      setAside: "일시 중지: GPU가 생성 중",
       open: "리소스 열기",
     },
     helpMenu: {

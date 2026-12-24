@@ -1130,6 +1130,7 @@ export const tr = {
       generating: "Yanıt yazıyor",
       ready: "Hazır",
       noModel: "Yüklü sohbet modeli yok",
+      setAside: "Beklemede: ekran kartı üretim yapıyor",
       open: "Kaynakları aç",
     },
     helpMenu: {

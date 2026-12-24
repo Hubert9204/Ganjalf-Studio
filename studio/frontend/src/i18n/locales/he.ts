@@ -1069,6 +1069,7 @@ export const he = {
       generating: "כותב תשובה",
       ready: "מוכן",
       noModel: "לא נטען מודל צ'אט",
+      setAside: "בהשהיה: כרטיס המסך מייצר",
       open: "פתיחת המשאבים",
     },
     helpMenu: {

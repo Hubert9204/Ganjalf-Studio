@@ -123,3 +123,28 @@ def test_the_switch_is_kept(adapter, monkeypatch):
     assert not language_fix.enabled()
     with pytest.raises(ValueError):
         language_fix.set_enabled("no")
+
+
+@pytest.mark.parametrize("adapters", [True, False])
+def test_a_context_comes_back_to_a_slot_that_knows_its_adapters(monkeypatch, adapters):
+    """llama-server clears a restored context whose slot does not say the adapters in use: after every
+    picture the whole chat was read again."""
+    from types import SimpleNamespace
+
+    from core.inference import llama_cpp
+
+    class Backend(llama_cpp.LlamaCppBackend):
+        is_loaded, base_url, _auth_headers = True, "http://x", {}
+
+    backend = Backend.__new__(Backend)
+    backend._slot_save_dir, backend._adapters_loaded = "/slots", adapters
+    asked = []
+
+    def post(url, **kwargs):
+        asked.append((url.removeprefix("http://x"), kwargs["json"].get("id_slot")))
+        return SimpleNamespace(status_code = 200)
+
+    monkeypatch.setattr(llama_cpp.httpx, "post", post)
+    monkeypatch.setattr(llama_cpp, "_local_ssl_context", lambda: False)
+    backend.restore_slots_for_resume({"slots": [{"id": 1, "filename": "f"}]})
+    assert asked == ([("/completion", 1)] if adapters else []) + [("/slots/1", None)]

@@ -385,6 +385,7 @@ class Coordinator:
         self._evicting: Optional[str] = None
         # A chat this queue unloaded: (saved, account, label), loaded back once the queue is empty.
         self._chat_out: Optional[tuple] = None
+        self._chat_returning: Optional[str] = None  # its label while it loads back
         self._restoring = False
         self._rounds = 0
         self._more: dict[int, int] = {}  # generations a message still has to come, by who runs it
@@ -610,9 +611,10 @@ class Coordinator:
     def set_aside(self) -> Optional[str]:
         """The chat model that stepped aside for a generation and is coming back by itself."""
         with self._cond:
-            if self._chat_out is None:
-                return None
-            return self._chat_out[2].removeprefix("chat: ") or "model"
+            # Until it is loaded again, not until its load begins: a page that asked in between said the
+            # model was gone and to pick it again.
+            label = self._chat_out[2] if self._chat_out is not None else self._chat_returning
+            return None if label is None else label.removeprefix("chat: ") or "model"
 
     def rounds(self) -> int:
         with self._cond:
@@ -758,7 +760,7 @@ class Coordinator:
             r = run_as(account, self._new, MODEL, f"reload {label}", None, True, None, None, None)
             r.restores_chat = True
             with self._cond:
-                self._chat_out = None
+                self._chat_out, self._chat_returning = None, label
                 self._waiting.append(r)
                 self._start(r)
                 self._restoring = False
@@ -770,6 +772,8 @@ class Coordinator:
             finally:
                 _inside.reset(inside)
                 _internal.reset(token)
+            with self._cond:
+                self._chat_returning = None
             r.timings[f"reload {label}"] = round(time.monotonic() - started, 2)
             if not done:
                 r.note = "a model was already loaded again; nothing reloaded"
@@ -778,7 +782,7 @@ class Coordinator:
             logger.warning("gpu coordinator: could not load %s back: %s", label, exc)
             with self._cond:
                 self._restoring = False
-                self._chat_out = None
+                self._chat_out = self._chat_returning = None
             if r is not None:
                 r.note = f"not loaded back: {exc}"
                 self.end(r, failed = True)

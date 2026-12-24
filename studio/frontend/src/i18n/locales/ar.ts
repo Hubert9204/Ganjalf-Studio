@@ -1032,6 +1032,7 @@ export const ar = {
       generating: "يكتب ردًا",
       ready: "جاهز",
       noModel: "لا يوجد نموذج دردشة محمّل",
+      setAside: "متوقف مؤقتًا: بطاقة الرسومات تولّد",
       open: "فتح الموارد",
     },
     helpMenu: {

@@ -592,7 +592,18 @@ def test_a_chat_that_made_room_is_said_to_come_back(queue, monkeypatch):
     r = coordinator.begin(gc.GENERATION, "picture", displaces_chat = True)
     coordinator.note_chat_displaced(models.evict("chat"), "chat: Qwen")
     assert InferenceStatusResponse().chat_set_aside == "Qwen"
+    # Said until it is loaded again, not until its load begins.
+    loading, go_on, load = threading.Event(), threading.Event(), models.restore
+
+    def slow(*args):
+        loading.set()
+        go_on.wait(10)
+        return load(*args)
+
+    monkeypatch.setattr(models, "restore", slow)
     coordinator.end(r)
+    assert loading.wait(10) and InferenceStatusResponse().chat_set_aside == "Qwen"
+    go_on.set()
     deadline = time.monotonic() + 10
     while coordinator.set_aside() and time.monotonic() < deadline:
         time.sleep(0.05)

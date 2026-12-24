@@ -7119,6 +7119,7 @@ def _capped_draft_n_ubatch(args, env, ctx, *batch_defaults) -> Optional[int]:
     return ub
 
 
+_LORA_FLAGS = frozenset({"--lora", "--lora-scaled"})
 _SIDECAR_ADAPTER_FLAGS = (
     "--lora",
     "--lora-scaled",
@@ -9131,6 +9132,9 @@ class LlamaCppBackend:
 
     # Held across a whole teardown so a lifecycle cannot reopen mid-kill; taken before _spawn_lock.
     _teardown_lock = threading.Lock()
+
+    # Whether the server runs with a LoRA; on the class for the __new__ doubles.
+    _adapters_loaded = False
 
     def __init__(self, *, manages_processes: bool = True):
         """manages_processes=False is an inert probe: no /proc orphan reaping, no atexit handler held."""
@@ -31623,6 +31627,9 @@ class LlamaCppBackend:
                     cancel_event = self._cancel_event,
                 )
                 cmd.extend(_language_fix_args)
+                self._adapters_loaded = _extra_args_set_any_flag(cmd, _LORA_FLAGS) or (
+                    _extra_args_set_any_flag(extra_args, _LORA_FLAGS)
+                )
                 # Gate on whether the build has -fa and whether it takes a value (old builds: bare bool).
                 if _caps.get("supports_flash_attn", True):
                     if not _extra_args_set_any_flag(extra_args, {"-fa", "--flash-attn"}):
@@ -38788,10 +38795,31 @@ class LlamaCppBackend:
             "slots": entries,
         }
 
+    def _tell_slot_its_adapters(self, slot: int) -> bool:
+        """A restored context was thrown away by the first request: a slot file does not say which adapters
+        its tokens were read with, a slot that never worked says none, and llama-server clears the cache
+        when the two differ. One token through the slot makes it say the server's own, and the restore
+        that follows does not touch that (server-slot-sched.h, server_prompt)."""
+        try:
+            resp = httpx.post(
+                f"{self.base_url}/completion",
+                json = {"prompt": "a", "n_predict": 1, "id_slot": slot, "cache_prompt": False},
+                headers = self._auth_headers,
+                timeout = _SLOT_SAVE_HTTP_TIMEOUT,
+                trust_env = False,
+                verify = _local_ssl_context(),
+            )
+        except Exception as e:  # noqa: BLE001 - the restore is tried anyway
+            logger.debug(f"slot {slot} not told its adapters: {e}")
+            return False
+        return resp.status_code == 200
+
     def restore_slots_for_resume(self, manifest: dict) -> None:
         if not self.is_loaded or not self._slot_save_dir:
             return
         for entry in manifest.get("slots") or []:
+            if self._adapters_loaded:
+                self._tell_slot_its_adapters(int(entry["id"]))
             try:
                 resp = httpx.post(
                     f"{self.base_url}/slots/{int(entry['id'])}",

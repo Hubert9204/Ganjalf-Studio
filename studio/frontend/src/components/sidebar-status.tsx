@@ -46,6 +46,7 @@ const STATE_LABEL = {
   loading: "shell.statusBox.loading",
   generating: "shell.statusBox.generating",
   ready: "shell.statusBox.ready",
+  setAside: "shell.statusBox.setAside",
   noModel: "shell.statusBox.noModel",
 } as const satisfies Record<string, TranslationKey>;
 
@@ -59,6 +60,7 @@ const DOT = {
 /** What the chat runtime holds. Read on events only: an idle page asks nothing more of the server. */
 function useChatModels(readKey: number) {
   const [entries, setEntries] = useState<LoadedModelEntry[]>([]);
+  const [setAside, setSetAside] = useState<string | null>(null);
   // Images, video and audio announce their loads too; those runtimes are not asked.
   const [incoming, setIncoming] = useState<string | null>(null);
   const latest = useRef(0);
@@ -67,8 +69,10 @@ function useChatModels(readKey: number) {
     const mine = latest.current;
     void getInferenceStatus()
       .then((status) => {
-        if (mine === latest.current)
+        if (mine === latest.current) {
           setEntries(describeInferenceStatus(status));
+          setSetAside(status.chat_set_aside ?? null);
+        }
       })
       .catch(() => undefined);
   }, []);
@@ -92,13 +96,14 @@ function useChatModels(readKey: number) {
     if (readKey > 0) read();
   }, [readKey, read]);
   // A load started elsewhere ends without an event here.
-  const waiting = entries.some((entry) => entry.loading);
+  const waiting =
+    setAside !== null || entries.some((entry) => entry.loading);
   useEffect(() => {
     if (!waiting) return;
     const timer = window.setInterval(read, LOAD_REREAD_MS);
     return () => window.clearInterval(timer);
   }, [waiting, read]);
-  return { entries, incoming, waiting };
+  return { entries, incoming, waiting, setAside };
 }
 
 function useLoadPercent(loading: boolean): number | null {
@@ -201,7 +206,7 @@ export function SidebarStatus({
     known ? vramUsed : null,
     known && treeMb !== undefined ? treeMb / 1024 : null,
   );
-  const { entries, incoming, waiting } = useChatModels(readKey);
+  const { entries, incoming, waiting, setAside } = useChatModels(readKey);
   const modelLoading = useChatRuntimeStore((s) => s.modelLoading);
   const pick = useChatRuntimeStore((s) => s.loadingModelPick?.id ?? "");
   const checkpoint = useChatRuntimeStore((s) => s.params.checkpoint);
@@ -223,6 +228,7 @@ export function SidebarStatus({
       .filter((entry) => !entry.loading && !entry.inactive)
       .map((entry) => entry.label ?? modelDisplayName(entry.name)),
     remoteModel: remote ? modelDisplayName(remote.modelId) : null,
+    setAside: setAside === null ? null : modelDisplayName(setAside),
   });
 
   const ramTotal = system.memory?.total_gb ?? 0;

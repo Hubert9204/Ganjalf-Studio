@@ -1080,6 +1080,7 @@ export const zhTW = {
       generating: "正在回覆",
       ready: "就緒",
       noModel: "未載入聊天模型",
+      setAside: "已暫停：顯示卡正在生成",
       open: "開啟資源",
     },
     helpMenu: {

@@ -1035,6 +1035,7 @@ export const ptBR = {
       generating: "Escrevendo uma resposta",
       ready: "Pronto",
       noModel: "Nenhum modelo de chat carregado",
+      setAside: "Em pausa: a placa de vídeo está gerando",
       open: "Abrir os recursos",
     },
     helpMenu: {

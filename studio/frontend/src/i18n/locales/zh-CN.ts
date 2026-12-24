@@ -1030,6 +1030,7 @@ export const zhCN = {
       generating: "正在回复",
       ready: "就绪",
       noModel: "未加载聊天模型",
+      setAside: "已暂停：显卡正在生成",
       open: "打开资源",
     },
     helpMenu: {
