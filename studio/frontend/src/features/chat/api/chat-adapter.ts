@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { translate } from "@/i18n";
 import { parseSudoPrompt, useSudoPromptStore } from "../sudo-prompt-store";
 import { thinkingBudgetField, useThinkingBudgetStore } from "../stores/thinking-budget-store";
 import { planModeField, usePlanModeStore } from "../stores/plan-mode-store";
@@ -9287,7 +9288,7 @@ export function createOpenAIStreamAdapter(
             });
           } else if (err instanceof ChatGenerationTerminalError) {
             if (err.generationStatus === "failed") {
-              toast.error("Response interrupted", {
+              toast.error(translate("chatUi.interruptedShort"), {
                 description:
                   err.message ||
                   "The Ganjalf backend stopped during generation.",
@@ -9296,10 +9297,8 @@ export function createOpenAIStreamAdapter(
             }
           } else if (err instanceof StreamInterruptedError) {
             // Connection dropped mid-turn: surface it explicitly (the rethrow also marks the message).
-            toast.error("Response interrupted", {
-              description:
-                "The connection dropped before the model finished. " +
-                "The partial answer is kept. Use Retry to regenerate.",
+            toast.error(translate("chatUi.interruptedShort"), {
+              description: translate("chatUi.connectionDropped"),
               duration: 8000,
             });
           } else if (isContextLimitError(msg)) {

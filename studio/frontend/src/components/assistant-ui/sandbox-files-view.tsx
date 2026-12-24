@@ -10,6 +10,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 
+import { useT } from "@/i18n";
 import { isTauri } from "@/lib/api-base";
 import { isDownloadCancelled } from "@/lib/native-files";
 import { cn } from "@/lib/utils";
@@ -121,13 +122,14 @@ export function SandboxFiles({
   files: SandboxFile[];
   className?: string;
 }) {
+  const t = useT();
   if (!sessionId || files.length === 0) return null;
   return (
     // No divider: the row is outside the collapsible, so collapsed cards keep no stray rule.
     <div className={cn("mt-2", className)}>
       <SandboxFolderLabel
         sessionId={sessionId}
-        label={files.length === 1 ? "file created" : "files created"}
+        label={t("chatUi.files")}
       />
       <div className="mt-1 flex flex-wrap gap-1.5">
         {files.map((file) => (

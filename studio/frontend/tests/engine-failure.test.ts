@@ -21,6 +21,8 @@ test("a crash, a freeze, a late first word and a timeout are told apart", () => 
   for (const [key, message] of Object.entries(messages)) {
     assert.equal(engineFailureKey(message), key);
   }
+  assert.equal(engineFailureKey("An internal error occurred"), "chatUi.engineInternal");
+  assert.equal(engineFailureKey("An internal error occurred: only 2 images"), null);
   assert.equal(engineFailureKey("llama-server error: x"), null);
   assert.equal(engineFailureKey(undefined), null);
 });

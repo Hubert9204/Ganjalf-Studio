@@ -302,8 +302,8 @@ export function NewProjectDialog({
             autoFocus={true}
             disabled={busy || !!createdProject}
             maxLength={120}
-            placeholder="Project name"
-            aria-label="Project name"
+            placeholder={t("chatUi.projectName")}
+            aria-label={t("chatUi.projectName")}
             className="min-w-0 flex-1 bg-transparent py-4 pr-4 pl-3.5 text-base outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
           />
         </div>

@@ -9,6 +9,7 @@ import {
 import { NonModalDropdownMenu } from "@/components/ui/non-modal-dropdown-menu";
 import { useIsAccountOwner } from "@/features/auth";
 import { ProjectDeviceChip, useDeviceProject } from "@/features/devices";
+import { useT } from "@/i18n";
 import { Copy01Icon } from "@/lib/copy-icon";
 import { copyToClipboard } from "@/lib/copy-to-clipboard";
 import { Folder02Icon } from "@/lib/folder-icons";
@@ -34,6 +35,7 @@ export function ProjectFolderChip({
   project: ProjectRecord;
   onChange: () => void;
 }) {
+  const t = useT();
   const isOwner = useIsAccountOwner();
   const onDevice = useDeviceProject(project.id);
   if (onDevice) return <ProjectDeviceChip project={onDevice} onOpen={onChange} />;
@@ -77,7 +79,7 @@ export function ProjectFolderChip({
               folder.chosen && "font-mono text-ui-12",
             )}
           >
-            {shortenFolderLabel(folder.label)}
+            {folder.chosen ? shortenFolderLabel(folder.label) : t("chatUi.managedFolder")}
           </span>
           {folder.unavailable && <span className="shrink-0">not found</span>}
           {folder.branch && (

@@ -18,6 +18,7 @@ import {
   type WorkingFolderSelection,
   WorkingFolderPicker,
 } from "./working-folder-picker";
+import { useT } from "@/i18n";
 import { ProjectDeviceCard, useDeviceProject } from "@/features/devices";
 import { LinkedFoldersManager } from "@/features/rag/components/linked-folders-manager";
 import { isModEnter } from "@/features/settings/lib/keyboard-shortcuts";
@@ -180,6 +181,7 @@ export function EditProjectDialog({
   onOpenChange: (open: boolean) => void;
   onDelete: (project: ProjectRecord) => void;
 }) {
+  const t = useT();
   const [name, setName] = useState(project?.name ?? "");
   const [instructions, setInstructions] = useState(project?.instructions ?? "");
   const [mcpServerIds, setMcpServerIds] = useState(project?.mcpServerIds ?? null);
@@ -320,8 +322,8 @@ export function EditProjectDialog({
             autoFocus={true}
             disabled={busy || folderBusy}
             maxLength={120}
-            placeholder="Project name"
-            aria-label="Project name"
+            placeholder={t("chatUi.projectName")}
+            aria-label={t("chatUi.projectName")}
             className="min-w-0 flex-1 bg-transparent py-4 pr-4 pl-3.5 text-base outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed"
           />
         </div>

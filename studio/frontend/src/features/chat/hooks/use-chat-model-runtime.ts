@@ -17,6 +17,7 @@ import {
   serverTuningLoadPayload,
 } from "../lib/server-tuning-fields";
 import { createElement, useCallback, useEffect, useRef, useState } from "react";
+import { translate } from "@/i18n";
 import { toast } from "@/lib/toast";
 import { evictedSlotsFrom, resyncEvicted, toastEvicted } from "@/lib/evicted-toast";
 import {
@@ -813,9 +814,8 @@ export async function syncInferenceStatusToStore(options?: {
         (!modelLoading || options?.externalChatSlotLoad)
       ) {
         if (wasResident) {
-          toast.info(`${wasResident} is no longer loaded`, {
-            description:
-              "The server released it, as loading an image, video or audio model does, or its process stopped. Pick it again to keep chatting.",
+          toast.info(translate("chatUi.modelReleased", { model: wasResident }), {
+            description: translate("chatUi.modelReleasedHint"),
           });
         }
         useChatRuntimeStore.getState().clearCheckpoint();

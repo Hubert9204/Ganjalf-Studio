@@ -11,10 +11,15 @@ const FAILURES: readonly (readonly [string, TranslationKey])[] = [
   ["The model stopped producing tokens", "chatUi.engineStalled"],
   ["The model did not produce a first token", "chatUi.engineNoFirstToken"],
   ["Timed out communicating with the model server.", "chatUi.engineTimeout"],
+  ["An internal error occurred", "chatUi.engineInternal"],
 ];
 
 export function engineFailureKey(error: unknown): TranslationKey | null {
   if (typeof error !== "string") {
+    return null;
+  }
+  // With its detail ("An internal error occurred: <what the template says>") it already says why.
+  if (error.startsWith("An internal error occurred:")) {
     return null;
   }
   return FAILURES.find(([start]) => error.startsWith(start))?.[1] ?? null;
