@@ -34,7 +34,10 @@ def film(doc: dict) -> str:
             "scene": scene.get("id"),
             "seconds": scene.get("duration_seconds"),
             "shows": scene.get("description"),
-            "picture": str(scene.get("prompt") or made or asset.get("path") or "")[:400],
+            # A clip called a picture was sent back as "only a still image".
+            "real_moving_video_clip" if asset.get("kind") == "video" else "still_picture": str(
+                scene.get("prompt") or made or asset.get("path") or ""
+            )[:400],
             "written_on_screen": scene.get("title_text"),
             "card": scene.get("card"),
             "spoken": scene.get("voice_text"),
@@ -57,7 +60,7 @@ def question(messages: list[str], doc: dict) -> str:
         f"{request_review.listed(messages)}\n\n"
         "THE FILM ABOUT TO BE SHOWN TO THEM (what is written, spoken and pictured in it):\n"
         f"{film(doc)}\n\n"
-        "First write down every thing the user asked or said of the film that can be checked in it: names, "
+        "First go through every thing the user asked or said of the film that can be checked in it: names, "
         "what kind of place, shop or person it is, town, day, hour, length, who is shown and doing what, "
         "style, voice, music, formats. One thing each, in their own words, at most "
         f"{request_review.MOST_POINTS}; nothing they did not say. Then judge each: passed, failed (missing, "
@@ -65,7 +68,8 @@ def question(messages: list[str], doc: dict) -> str:
         "film can tell). A word that changes the fact is a failure even when it is close (a bookshop is not a "
         'library); another way of saying the same is not. Add one last point, "the texts have no mistakes": '
         "failed if a text on screen or spoken has a spelling mistake or a word of another language.\n"
-        "Write exactly one line VERDICT: followed by a JSON array: "
+        "Do not list what is right. Write exactly one line VERDICT: followed by a JSON array of the failed "
+        "points only, [] when there are none: "
         '[{"id": 1, "asked": "...", "status": "failed", "reason": "..."}]. Write "asked" and "reason" in '
         "the user's language. End with RESULT: done."
     )

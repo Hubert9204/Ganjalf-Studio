@@ -141,3 +141,19 @@ def test_the_chat_gets_the_tools_or_is_told_where(project, monkeypatch, tmp_path
     chosen, _ = project("start-5", folder = str(tmp_path / "foto"))
     names, described = ask(chosen)
     assert names == [] and "this project's menu" in described
+
+
+def test_the_reviewer_of_the_storyboard_is_told_a_clip_is_a_clip():
+    """It was given a clip as "picture" and sent a right storyboard back as "only a still image"."""
+    from core.creative.pipeline import request
+
+    doc = {
+        "assets": [
+            {"id": "v", "kind": "video", "generation": {"params": {"prompt": "flour falls"}}},
+            {"id": "i", "kind": "image", "path": "hands.png"},
+        ],
+        "scenes": [{"id": "s1", "asset": "v"}, {"id": "s2", "asset": "i"}],
+    }
+    said = request.film(doc)
+    assert '"real_moving_video_clip": "flour falls"' in said
+    assert '"still_picture": "hands.png"' in said
