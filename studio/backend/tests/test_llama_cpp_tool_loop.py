@@ -7787,5 +7787,5 @@ def test_a_model_that_slips_into_english_is_reminded_in_the_next_round(monkeypat
         backend, [{"role": "user", "content": request}], [_web_search_tool()], max_tool_iterations = 5
     )
     results = [m["content"] for m in payloads[2]["messages"] if m.get("role") == "tool"]
-    assert "the user writes in Italian" in results[0]
-    assert "the user writes in" not in results[1]
+    assert "They write in Italian" in results[0]
+    assert "They write in" not in results[1]

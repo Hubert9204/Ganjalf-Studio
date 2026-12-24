@@ -5041,7 +5041,8 @@ def _agents_to_offer(payload) -> list[dict]:
     return available_agents(
         _get_workdir(session_id),
         listing = True,
-        film = creative_start.offered(_asked_text(payload), session_id),
+        film = bool(getattr(payload, "messages", None))
+        and creative_start.offered(_asked_text(payload), session_id),
     )
 
 

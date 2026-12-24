@@ -142,10 +142,11 @@ def _veil(session: mcp.Session, card: dict, at: float) -> int:
         return _VEILS[-1]
     with Image.open(io.BytesIO(shown[0])) as picture:
         width, height = picture.size
-        middle = picture.convert("RGB").crop(
-            (width // 8, height // 5, width * 7 // 8, height * 4 // 5)
+        # Where the words stand.
+        words = picture.convert("RGB").crop(
+            (width // 8, height * 9 // 20, width * 7 // 8, height * 9 // 10)
         )
-        data = middle.resize((32, 18)).tobytes()
+        data = words.resize((32, 18)).tobytes()
     spots = sorted((data[i : i + 3] for i in range(0, len(data), 3)), key = sum)
     # The part most like the words, leaving out the odd lamp or speck.
     light = _light(card["color"]) > _light(card["background"])
@@ -237,7 +238,12 @@ def draw(
         )
         stack.append((layer, tall, [scale * 100] * 2, unit * 0.055))
     air = [gap if index else 0 for index, (*_, gap) in enumerate(stack)]
-    y = (height - sum(tall for _, tall, *_ in stack) - sum(air)) / 2
+    block = sum(tall for _, tall, *_ in stack) + sum(air)
+    y = (height - block) / 2
+    if under:
+        # Low, off the faces: in the middle the name of a shop stood on a child's mouth. Higher in an
+        # upright film, whose last fifth is under the buttons of the app that shows it.
+        y = max(y, height * (0.8 if portrait else 0.9) - block)
     at = start + (CROSS * 0.7 if over else 0.15)
     # A short card still has to be read: everything is in place by half of it.
     pause = min(0.3, max(0.05, (end - start) * 0.5 - 0.7) / max(1, len(stack)))

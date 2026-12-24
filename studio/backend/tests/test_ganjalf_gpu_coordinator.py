@@ -541,7 +541,15 @@ def test_the_chat_comes_back_once_the_memory_of_the_others_is_free(queue):
     coordinator, card, models = queue
     asked = _generation(coordinator, card, models, "voice", [])
     seen: list = []
-    leaving = [2400, 1500, 600, 0, 0, 0, 0]  # what the ended process still holds, reading by reading
+    leaving = [
+        2400,
+        1500,
+        600,
+        0,
+        0,
+        0,
+        0,
+    ]  # what the ended process still holds, reading by reading
     real, reload = card.read, models.restore
 
     def read():
