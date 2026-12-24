@@ -102,8 +102,14 @@ Difetti trovati e corretti (da riprovare dopo l'aggiornamento):
 | Uno storyboard giusto rimandato indietro: la clip era descritta al revisore come «immagine» (2 minuti, poi 3 e mezzo) | nome giusto, solo i punti sbagliati, ragionamento limitato |
 | I film senza regole proprie consegnati senza che nessuno li guardasse | fotogrammi confrontati con lo storyboard, come consiglio |
 | Revisione di un gioco persa: risposta tagliata a 2048 token e motivo falso («serve un modello che vede») | risposta più corta, limite più alto, motivo vero |
+| Nei messaggi successivi al primo una foto fa rileggere 31.750 token (88 s) | il ragionamento del turno resta; quello dei turni vecchi rimane nascosto |
 | Un suono `.wav` del gioco mai riprodotto, senza dirlo | `.ogg`, `.wav`, `.mp3`; un suono mancante compare nei controlli |
 | Le prove dei giochi non conoscono `JSON` e tacciono sulle righe multiple | corretto, provato nel motore vero |
+
+**L'Isola delle Tre Campane**, richiesta «è tutto come te l'avevo chiesto?». Ganjalf ha trovato e corretto da solo due
+difetti veri (l'abbaio muto, il lupetto che non tornava più se moriva), ma ha scritto «Ragazza con la spada ✅:
+cavaliere con spada e scudo». Chi ha fatto il gioco non vede il proprio errore: serve il revisore separato, il cui
+giudizio è andato perso due volte per il difetto qui sopra. Da ripetere dopo l'aggiornamento.
 
 Installer Windows settimanale: rilanciato a mano su 4113f39, verde (conferma la correzione della prova).
 Due test intermittenti corretti: usavano l'orologio e il motore video dell'intero processo.
