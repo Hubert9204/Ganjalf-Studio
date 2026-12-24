@@ -5,6 +5,31 @@ import type { DeepPartialMessageTree } from "../types";
 import type { en } from "./en.ts";
 
 export const fa = {
+  answerReports: {
+    menu: "گزارش اشتباه",
+    description: "به کسی می‌رسد که این رایانه را اداره می‌کند: پرسش شما، این پاسخ و آنچه اینجا می‌نویسید. روی همان رایانه می‌ماند.",
+    kindLabel: "چه چیزی اشتباه است",
+    kindWrong: "پاسخ",
+    kindSource: "منبع",
+    kindFormula: "یک فرمول",
+    kindUnit: "یک محاسبه یا واحد",
+    kindTool: "یک ابزار یا فایل",
+    kindLanguage: "زبان",
+    kindOther: "چیز دیگر",
+    note: "چه چیزی اشتباه است، به زبان خودتان",
+    expected: "پاسخ درست، اگر می‌دانید",
+    send: "ارسال",
+    sent: "گزارش ارسال شد",
+    failed: "گزارش ارسال نشد",
+    listTitle: "پاسخ‌های گزارش‌شده",
+    fixed: "رفع شد",
+    markFixed: "علامت‌گذاری به‌عنوان رفع‌شده",
+    reopen: "بازگشایی",
+    remove: "حذف",
+    download: "دانلود همه",
+    question: "پرسش",
+    answer: "پاسخ",
+  },
   chatUi: {
     selectModel: "انتخاب مدل",
     addFiles: "افزودن فایل و موارد دیگر",

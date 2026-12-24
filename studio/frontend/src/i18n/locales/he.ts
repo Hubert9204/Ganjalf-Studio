@@ -5,6 +5,31 @@ import type { DeepPartialMessageTree } from "../types";
 import type { en } from "./en";
 
 export const he = {
+  answerReports: {
+    menu: "דיווח על טעות",
+    description: "מגיע למי שמנהל את המחשב הזה: השאלה שלך, התשובה הזאת ומה שכתבת כאן. זה נשאר במחשב ההוא.",
+    kindLabel: "מה לא נכון",
+    kindWrong: "התשובה",
+    kindSource: "המקור",
+    kindFormula: "נוסחה",
+    kindUnit: "חישוב או יחידת מידה",
+    kindTool: "כלי או קובץ",
+    kindLanguage: "השפה",
+    kindOther: "משהו אחר",
+    note: "מה לא נכון, במילים שלך",
+    expected: "התשובה הנכונה, אם ידועה לך",
+    send: "שליחה",
+    sent: "הדיווח נשלח",
+    failed: "הדיווח לא נשלח",
+    listTitle: "תשובות שדווחו",
+    fixed: "תוקן",
+    markFixed: "סימון כתוקן",
+    reopen: "פתיחה מחדש",
+    remove: "מחיקה",
+    download: "הורדת הכול",
+    question: "שאלה",
+    answer: "תשובה",
+  },
   chatUi: {
     selectModel: "בחירת מודל",
     addFiles: "הוספת קבצים ועוד",

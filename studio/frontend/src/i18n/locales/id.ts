@@ -5,6 +5,31 @@ import type { DeepPartialMessageTree } from "../types";
 import type { en } from "./en.ts";
 
 export const id = {
+  answerReports: {
+    menu: "Laporkan kesalahan",
+    description: "Dikirim ke pengelola komputer ini: pertanyaan Anda, jawaban ini, dan yang Anda tulis di sini. Tetap di komputer itu.",
+    kindLabel: "Apa yang salah",
+    kindWrong: "Jawabannya",
+    kindSource: "Sumbernya",
+    kindFormula: "Rumus",
+    kindUnit: "Perhitungan atau satuan",
+    kindTool: "Alat atau file",
+    kindLanguage: "Bahasanya",
+    kindOther: "Hal lain",
+    note: "Apa yang salah, dengan kata-kata Anda",
+    expected: "Jawaban yang benar, jika Anda tahu",
+    send: "Kirim",
+    sent: "Laporan terkirim",
+    failed: "Laporan tidak terkirim",
+    listTitle: "Jawaban yang dilaporkan",
+    fixed: "Selesai",
+    markFixed: "Tandai selesai",
+    reopen: "Buka lagi",
+    remove: "Hapus",
+    download: "Unduh semua",
+    question: "Pertanyaan",
+    answer: "Jawaban",
+  },
   chatUi: {
     selectModel: "Pilih model",
     addFiles: "Tambahkan file dan lainnya",

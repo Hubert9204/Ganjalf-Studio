@@ -6,6 +6,31 @@ import type { DeepPartialMessageTree } from "../types";
 import type { en } from "./en.ts";
 
 export const ja = {
+  answerReports: {
+    menu: "間違いを報告",
+    description: "このコンピューターの管理者に届きます。質問、この回答、ここに書いた内容だけで、そのコンピューターに残ります。",
+    kindLabel: "何が間違っていますか",
+    kindWrong: "回答",
+    kindSource: "出典",
+    kindFormula: "数式",
+    kindUnit: "計算または単位",
+    kindTool: "ツールまたはファイル",
+    kindLanguage: "言語",
+    kindOther: "その他",
+    note: "どこが間違っているか",
+    expected: "正しい答え（分かる場合）",
+    send: "送信",
+    sent: "報告を送信しました",
+    failed: "報告を送信できませんでした",
+    listTitle: "報告された回答",
+    fixed: "解決済み",
+    markFixed: "解決済みにする",
+    reopen: "再び開く",
+    remove: "削除",
+    download: "すべてダウンロード",
+    question: "質問",
+    answer: "回答",
+  },
   chatUi: {
     selectModel: "モデルを選択",
     addFiles: "ファイルなどを追加",

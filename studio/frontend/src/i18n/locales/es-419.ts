@@ -5,6 +5,31 @@ import type { DeepPartialMessageTree } from "../types";
 import type { en } from "./en.ts";
 
 export const es419 = {
+  answerReports: {
+    menu: "Reportar un error",
+    description: "Llega a quien administra esta computadora: tu pregunta, esta respuesta y lo que escribas aquí. Se queda en esa computadora.",
+    kindLabel: "Qué está mal",
+    kindWrong: "La respuesta",
+    kindSource: "La fuente",
+    kindFormula: "Una fórmula",
+    kindUnit: "Un cálculo o una unidad",
+    kindTool: "Una herramienta o un archivo",
+    kindLanguage: "El idioma",
+    kindOther: "Otra cosa",
+    note: "Qué está mal, con tus palabras",
+    expected: "La respuesta correcta, si la sabes",
+    send: "Enviar",
+    sent: "Reporte enviado",
+    failed: "El reporte no se envió",
+    listTitle: "Respuestas reportadas",
+    fixed: "Resuelta",
+    markFixed: "Marcar como resuelta",
+    reopen: "Volver a abrir",
+    remove: "Eliminar",
+    download: "Descargar todas",
+    question: "Pregunta",
+    answer: "Respuesta",
+  },
   chatUi: {
     selectModel: "Elige un modelo",
     addFiles: "Agregar archivos y más",

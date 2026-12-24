@@ -274,6 +274,10 @@ import {
   prefillPercent,
   runningReplyTail,
 } from "@/features/chat";
+import {
+  ReportAnswerDialog,
+  type ReportedAnswer,
+} from "@/features/answer-reports/report-answer-dialog";
 import { replySourceMarkdown } from "@/features/chat/utils/reply-source-markdown";
 import { toolResultModelText } from "@/features/chat/api/chat-adapter";
 import {
@@ -489,6 +493,7 @@ import {
   CodeIcon,
   Download01Icon,
   Edit03Icon,
+  Flag01Icon,
   ImageIcon,
   LayoutTwoColumnIcon,
   McpServerIcon,
@@ -9209,6 +9214,13 @@ async function exportMessageMarkdown(content: string): Promise<void> {
     }
   }
 }
+function reportedModel(metadata: { custom?: Record<string, unknown> } | undefined): string {
+  const details = metadata?.custom?.responseDetails as
+    | { modelLabel?: string; responseModelId?: string; modelId?: string }
+    | undefined;
+  return details?.modelLabel ?? details?.responseModelId ?? details?.modelId ?? "";
+}
+
 const AssistantActionBar: FC = () => {
   const aui = useAui();
   const moreMenuTriggerRef = useRef<HTMLButtonElement>(null);
@@ -9218,6 +9230,8 @@ const AssistantActionBar: FC = () => {
   const researchActive = useThreadResearchActive();
   const activeProjectId = useChatRuntimeStore((s) => s.activeProjectId);
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [reported, setReported] = useState<ReportedAnswer | null>(null);
+  const t = useT();
   const ttsEnabled = useVoiceSettingsStore((s) => s.ttsEnabled);
   // On by default; off moves Edit response into the More menu.
   const inlineEdit = useChatPreferencesStore((s) => s.showInlineEditResponse);
@@ -9353,6 +9367,23 @@ const AssistantActionBar: FC = () => {
                   Save to project sources
                 </ActionBarMorePrimitive.Item>
               )}
+              <ActionBarMorePrimitive.Item
+                onSelect={() => {
+                  const { id, content, metadata } = aui.message().getState();
+                  const messages = aui.thread().getState().messages;
+                  const at = messages.findIndex((message) => message.id === id);
+                  const asked = messages.slice(0, at).filter((message) => message.role === "user").at(-1);
+                  setReported({
+                    question: asked ? replySourceMarkdown(asked.content, toolResultModelText) : "",
+                    answer: replySourceMarkdown(content, toolResultModelText) || "-",
+                    model: reportedModel(metadata),
+                  });
+                }}
+                className="aui-action-bar-more-item flex cursor-pointer select-none items-center gap-2 rounded-md px-3 py-2 text-sm outline-none hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground"
+              >
+                <HugeiconsIcon icon={Flag01Icon} strokeWidth={1.75} className="size-icon" />
+                {t("answerReports.menu")}
+              </ActionBarMorePrimitive.Item>
               <BookmarkTurnMenuItem className="aui-action-bar-more-item flex cursor-pointer select-none items-center gap-2 rounded-md px-3 py-2 text-sm outline-none hover:bg-accent hover:text-accent-foreground focus:bg-accent focus:text-accent-foreground" />
             </div>
           </ActionBarMorePrimitive.Content>
@@ -9363,6 +9394,7 @@ const AssistantActionBar: FC = () => {
         open={detailsOpen}
         onOpenChange={setDetailsOpen}
       />
+      {reported && <ReportAnswerDialog reported={reported} onClose={() => setReported(null)} />}
     </>
   );
 };

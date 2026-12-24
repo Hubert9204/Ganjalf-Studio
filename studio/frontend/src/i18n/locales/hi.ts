@@ -5,6 +5,31 @@ import type { DeepPartialMessageTree } from "../types";
 import type { en } from "./en.ts";
 
 export const hi = {
+  answerReports: {
+    menu: "गलती बताएँ",
+    description: "यह इस कंप्यूटर को चलाने वाले को मिलता है: आपका सवाल, यह जवाब और जो आप यहाँ लिखते हैं। यह उसी कंप्यूटर पर रहता है।",
+    kindLabel: "क्या गलत है",
+    kindWrong: "जवाब",
+    kindSource: "स्रोत",
+    kindFormula: "कोई सूत्र",
+    kindUnit: "कोई गणना या इकाई",
+    kindTool: "कोई टूल या फ़ाइल",
+    kindLanguage: "भाषा",
+    kindOther: "कुछ और",
+    note: "क्या गलत है, अपने शब्दों में",
+    expected: "सही जवाब, अगर आप जानते हैं",
+    send: "भेजें",
+    sent: "सूचना भेज दी गई",
+    failed: "सूचना नहीं भेजी गई",
+    listTitle: "बताए गए गलत जवाब",
+    fixed: "ठीक हुआ",
+    markFixed: "ठीक हुआ चिह्नित करें",
+    reopen: "फिर से खोलें",
+    remove: "हटाएँ",
+    download: "सभी डाउनलोड करें",
+    question: "सवाल",
+    answer: "जवाब",
+  },
   chatUi: {
     selectModel: "मॉडल चुनें",
     addFiles: "फ़ाइलें और बहुत कुछ जोड़ें",

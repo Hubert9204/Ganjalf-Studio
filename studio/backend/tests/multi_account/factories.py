@@ -206,6 +206,7 @@ CORE_FACTORIES = {
 
 
 from . import (  # noqa: E402  domain tables import Factory and register their seeders first
+    factories_answer_reports,
     factories_chat,
     factories_library,
     factories_media,
@@ -219,6 +220,7 @@ from . import (  # noqa: E402  domain tables import Factory and register their s
 )
 
 DOMAINS = (
+    factories_answer_reports,
     factories_chat,
     factories_library,
     factories_media,

@@ -5,6 +5,31 @@ import type { DeepPartialMessageTree } from "../types";
 import type { en } from "./en.ts";
 
 export const ru = {
+  answerReports: {
+    menu: "Сообщить об ошибке",
+    description: "Получит тот, кто управляет этим компьютером: ваш вопрос, этот ответ и то, что вы напишете здесь. Всё остаётся на том компьютере.",
+    kindLabel: "Что неверно",
+    kindWrong: "Ответ",
+    kindSource: "Источник",
+    kindFormula: "Формула",
+    kindUnit: "Расчёт или единица измерения",
+    kindTool: "Инструмент или файл",
+    kindLanguage: "Язык",
+    kindOther: "Другое",
+    note: "Что неверно, своими словами",
+    expected: "Правильный ответ, если знаете",
+    send: "Отправить",
+    sent: "Сообщение отправлено",
+    failed: "Сообщение не отправлено",
+    listTitle: "Ответы с ошибками",
+    fixed: "Исправлено",
+    markFixed: "Отметить исправленным",
+    reopen: "Открыть снова",
+    remove: "Удалить",
+    download: "Скачать все",
+    question: "Вопрос",
+    answer: "Ответ",
+  },
   chatUi: {
     selectModel: "Выберите модель",
     addFiles: "Добавить файлы и другое",

@@ -37,9 +37,10 @@ I modelli sono piccoli rispetto a quelli dei servizi a pagamento: sbagliano, a v
 
 ## Quando sbaglia
 
-Per ora scrivi a chi ti ospita: la domanda, la risposta, che cosa è sbagliato e la pagina giusta. Il pulsante dedicato non c'è ancora.
+Sotto la risposta apri «More» (i tre puntini) e scegli **Segnala un errore**. Arrivano a chi ti ospita la domanda, quella risposta e quello che scrivi: il
+resto della chat no. Se la conosci, scrivi anche la risposta giusta e la pagina: serve a trasformare la segnalazione in una prova.
 
 ## Non ancora disponibile
 
-KiCad, PlatformIO, filtri per materia, caricamento riprendibile di archivi, pulsante di segnalazione.
+KiCad, PlatformIO, filtri per materia, caricamento riprendibile di archivi.
 Nel terminale non puoi avviare un sito e aprirlo: i programmi raggiungono internet, ma non se stessi né il computer che ti ospita.

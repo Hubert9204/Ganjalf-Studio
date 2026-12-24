@@ -519,8 +519,10 @@ def create_folder_with_sync(
 
 def granted_folders() -> list[dict]:
     """The folders of this account that lie outside its workspace: the owner's grants."""
-    from utils.paths.storage_roots import workspace_root
+    from utils.paths.storage_roots import rag_db_path, workspace_root
 
+    if not rag_db_path().is_file():
+        return []  # Looking at an account that has no documents must not start its index.
     with closing(rag_db.get_connection()) as conn:
         rows = conn.execute(
             "SELECT f.id, f.name, f.path, f.scope_id, f.status, f.last_error, f.created_at, "

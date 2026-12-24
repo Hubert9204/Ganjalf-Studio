@@ -160,6 +160,8 @@ function tab(
       },
     },
     "@/i18n": { useT: () => translate, useLocale: () => "en" },
+    "@/features/answer-reports/answer-reports-list": { AnswerReportsList: () => null },
+    "../components/account-folders-dialog": { AccountFoldersDialog: () => null },
     "@/components/ui/dialog": Object.fromEntries(
       [
         "Dialog",

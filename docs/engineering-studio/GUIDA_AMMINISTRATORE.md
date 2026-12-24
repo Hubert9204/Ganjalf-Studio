@@ -33,6 +33,11 @@ Per le scansioni in italiano serve la lingua di Tesseract: `sudo dnf install tes
 | Da ripetere sul tuo PC | la prova degli attacchi, finora eseguita su un altro sistema Linux |
 | Non protetto | l'ospite usa il tuo stesso modello: un lavoro lungo ti rallenta; può riempire il disco; con il tunnel rapido il fornitore può leggere il traffico |
 
+## Risposte segnalate
+
+Impostazioni, Account, in fondo: **Risposte segnalate** compare quando ce n'è almeno una. Si aprono, si segnano come risolte, si scaricano tutte in un file.
+Restano nella cartella `answer-reports` dei dati di Ganjalf.
+
 ## Copie di sicurezza
 
 Con Ganjalf spento copia la cartella dei dati (`~/.ganjalf-studio`, o quella indicata in `UNSLOTH_STUDIO_HOME`). Contiene account, chat, indici e credenziali:

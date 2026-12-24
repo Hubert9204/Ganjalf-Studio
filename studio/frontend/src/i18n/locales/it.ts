@@ -2,6 +2,31 @@
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
 export const it = {
+  answerReports: {
+    menu: "Segnala un errore",
+    description: "Arriva a chi gestisce questo computer: la tua domanda, questa risposta e quello che scrivi qui. Resta su quel computer.",
+    kindLabel: "Che cosa è sbagliato",
+    kindWrong: "La risposta",
+    kindSource: "La fonte",
+    kindFormula: "Una formula",
+    kindUnit: "Un calcolo o un'unità di misura",
+    kindTool: "Uno strumento o un file",
+    kindLanguage: "La lingua",
+    kindOther: "Altro",
+    note: "Che cosa non va, con parole tue",
+    expected: "La risposta giusta, se la conosci",
+    send: "Invia",
+    sent: "Segnalazione inviata",
+    failed: "Segnalazione non inviata",
+    listTitle: "Risposte segnalate",
+    fixed: "Risolta",
+    markFixed: "Segna come risolta",
+    reopen: "Riapri",
+    remove: "Elimina",
+    download: "Scarica tutte",
+    question: "Domanda",
+    answer: "Risposta",
+  },
   chatUi: {
     selectModel: "Scegli un modello",
     addFiles: "Aggiungi file e altro",

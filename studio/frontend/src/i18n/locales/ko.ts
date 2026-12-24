@@ -5,6 +5,31 @@ import type { DeepPartialMessageTree } from "../types";
 import type { en } from "./en.ts";
 
 export const ko = {
+  answerReports: {
+    menu: "오류 신고",
+    description: "이 컴퓨터를 관리하는 사람에게 전달됩니다. 질문, 이 답변, 여기에 쓴 내용만 포함되며 그 컴퓨터에 남습니다.",
+    kindLabel: "무엇이 잘못되었나요",
+    kindWrong: "답변",
+    kindSource: "출처",
+    kindFormula: "수식",
+    kindUnit: "계산 또는 단위",
+    kindTool: "도구 또는 파일",
+    kindLanguage: "언어",
+    kindOther: "기타",
+    note: "무엇이 잘못되었는지 직접 적어 주세요",
+    expected: "알고 있다면 올바른 답",
+    send: "보내기",
+    sent: "신고를 보냈습니다",
+    failed: "신고를 보내지 못했습니다",
+    listTitle: "신고된 답변",
+    fixed: "해결됨",
+    markFixed: "해결됨으로 표시",
+    reopen: "다시 열기",
+    remove: "삭제",
+    download: "모두 다운로드",
+    question: "질문",
+    answer: "답변",
+  },
   chatUi: {
     selectModel: "모델 선택",
     addFiles: "파일 등 추가",

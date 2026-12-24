@@ -7,7 +7,8 @@
 | M2 knowledge base | prima parte fatta (sotto) |
 | M3 fonti | prima parte scritta e provata con test automatici; nessuna prova con un modello vero |
 | M4 strumenti | simulazione analogica e digitale collegate (sotto); mancano KiCad, PlatformIO, calcolo scientifico |
-| M5-M9 | non iniziate |
+| M5-M8 | non iniziate |
+| M9 riscontri | segnalazioni raccolte; trasformarle in prove è ancora un lavoro a mano |
 
 ## Fatto nella notte del 24/12
 
@@ -26,6 +27,7 @@
 | Ricerca senza riscontro | passaggi vicini presentati come risposta | avviso quando nessuna parola cercata compare | test automatici |
 | Circuiti analogici (`simulate_circuit`, ngspice) | un errore usciva come riuscito (codice 0); la potenza in un componente restava ferma a un valore sbagliato | l'esito si legge dai numeri prodotti; -3 dB, picco, media ed efficace calcolati; confronto con il conto a mano | programma vero in sandbox: filtro RC 1591,47 Hz contro 1591,55; operazionale 90885 Hz contro 90909; potenza media 141,48 uW contro 141,53 |
 | Circuiti digitali (`simulate_digital`, Icarus e GHDL) | non c'era | compila, esegue, legge le verifiche, disegna le forme d'onda; un testbench senza verifiche non conta come riuscito | programmi veri in sandbox: contatore giusto, contatore sbagliato, errore di sintassi, simulazione senza fine |
+| Segnalare una risposta sbagliata | non c'era | «Segnala un errore» sotto ogni risposta; il proprietario le legge in Account | due browser e server vero, risposta scritta a mano (nessun modello); matrice tra account: 1034 prove |
 
 Prova con due browser e un server vero: il proprietario assegna `Dispense`, l'ospite la trova, cerca e apre i documenti; un secondo ospite riceve
 404 su ricerca e documenti; l'ospite che prova a collegare una cartella da solo riceve 403.

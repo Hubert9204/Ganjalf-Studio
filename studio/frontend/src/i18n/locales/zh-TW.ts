@@ -5,6 +5,31 @@ import type { DeepPartialMessageTree } from "../types";
 import type { en } from "./en.ts";
 
 export const zhTW = {
+  answerReports: {
+    menu: "回報錯誤",
+    description: "會傳送給管理這台電腦的人：你的問題、這個回答和你在此寫下的內容。內容只保留在那台電腦上。",
+    kindLabel: "哪裡有錯",
+    kindWrong: "回答",
+    kindSource: "來源",
+    kindFormula: "公式",
+    kindUnit: "計算或單位",
+    kindTool: "工具或檔案",
+    kindLanguage: "語言",
+    kindOther: "其他",
+    note: "用你的話說明哪裡有錯",
+    expected: "正確答案（如果你知道）",
+    send: "傳送",
+    sent: "回報已傳送",
+    failed: "回報未能傳送",
+    listTitle: "被回報的回答",
+    fixed: "已解決",
+    markFixed: "標記為已解決",
+    reopen: "重新開啟",
+    remove: "刪除",
+    download: "全部下載",
+    question: "問題",
+    answer: "回答",
+  },
   chatUi: {
     selectModel: "選擇模型",
     addFiles: "新增檔案等",

@@ -5,6 +5,31 @@ import type { DeepPartialMessageTree } from "../types";
 import type { en } from "./en.ts";
 
 export const vi = {
+  answerReports: {
+    menu: "Báo lỗi",
+    description: "Gửi đến người quản lý máy tính này: câu hỏi của bạn, câu trả lời này và những gì bạn viết ở đây. Nội dung ở lại trên máy tính đó.",
+    kindLabel: "Sai ở đâu",
+    kindWrong: "Câu trả lời",
+    kindSource: "Nguồn",
+    kindFormula: "Công thức",
+    kindUnit: "Phép tính hoặc đơn vị",
+    kindTool: "Công cụ hoặc tệp",
+    kindLanguage: "Ngôn ngữ",
+    kindOther: "Điều khác",
+    note: "Sai ở chỗ nào, theo lời bạn",
+    expected: "Câu trả lời đúng, nếu bạn biết",
+    send: "Gửi",
+    sent: "Đã gửi báo lỗi",
+    failed: "Chưa gửi được báo lỗi",
+    listTitle: "Câu trả lời bị báo lỗi",
+    fixed: "Đã sửa",
+    markFixed: "Đánh dấu đã sửa",
+    reopen: "Mở lại",
+    remove: "Xóa",
+    download: "Tải xuống tất cả",
+    question: "Câu hỏi",
+    answer: "Câu trả lời",
+  },
   chatUi: {
     selectModel: "Chọn mô hình",
     addFiles: "Thêm tệp và hơn thế nữa",

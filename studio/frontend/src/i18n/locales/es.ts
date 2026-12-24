@@ -5,6 +5,31 @@ import type { DeepPartialMessageTree } from "../types";
 import type { en } from "./en.ts";
 
 export const es = {
+  answerReports: {
+    menu: "Señalar un error",
+    description: "Llega a quien gestiona este ordenador: tu pregunta, esta respuesta y lo que escribas aquí. Se queda en ese ordenador.",
+    kindLabel: "Qué está mal",
+    kindWrong: "La respuesta",
+    kindSource: "La fuente",
+    kindFormula: "Una fórmula",
+    kindUnit: "Un cálculo o una unidad",
+    kindTool: "Una herramienta o un archivo",
+    kindLanguage: "El idioma",
+    kindOther: "Otra cosa",
+    note: "Qué está mal, con tus palabras",
+    expected: "La respuesta correcta, si la sabes",
+    send: "Enviar",
+    sent: "Aviso enviado",
+    failed: "El aviso no se envió",
+    listTitle: "Respuestas señaladas",
+    fixed: "Resuelta",
+    markFixed: "Marcar como resuelta",
+    reopen: "Volver a abrir",
+    remove: "Eliminar",
+    download: "Descargar todas",
+    question: "Pregunta",
+    answer: "Respuesta",
+  },
   chatUi: {
     selectModel: "Elige un modelo",
     addFiles: "Añadir archivos y más",

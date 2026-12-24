@@ -5,6 +5,31 @@ import type { DeepPartialMessageTree } from "../types";
 import type { en } from "./en.ts";
 
 export const de = {
+  answerReports: {
+    menu: "Fehler melden",
+    description: "Geht an die Person, die diesen Computer betreibt: deine Frage, diese Antwort und was du hier schreibst. Es bleibt auf diesem Computer.",
+    kindLabel: "Was ist falsch",
+    kindWrong: "Die Antwort",
+    kindSource: "Die Quelle",
+    kindFormula: "Eine Formel",
+    kindUnit: "Eine Berechnung oder Einheit",
+    kindTool: "Ein Werkzeug oder eine Datei",
+    kindLanguage: "Die Sprache",
+    kindOther: "Etwas anderes",
+    note: "Was falsch ist, in deinen Worten",
+    expected: "Die richtige Antwort, falls bekannt",
+    send: "Senden",
+    sent: "Meldung gesendet",
+    failed: "Die Meldung wurde nicht gesendet",
+    listTitle: "Gemeldete Antworten",
+    fixed: "Behoben",
+    markFixed: "Als behoben markieren",
+    reopen: "Wieder öffnen",
+    remove: "Löschen",
+    download: "Alle herunterladen",
+    question: "Frage",
+    answer: "Antwort",
+  },
   chatUi: {
     selectModel: "Modell wählen",
     addFiles: "Dateien und mehr hinzufügen",

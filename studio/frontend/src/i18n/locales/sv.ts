@@ -2,6 +2,31 @@
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
 export const sv = {
+  answerReports: {
+    menu: "Rapportera ett fel",
+    description: "Skickas till den som sköter den här datorn: din fråga, det här svaret och det du skriver här. Det stannar på den datorn.",
+    kindLabel: "Vad är fel",
+    kindWrong: "Svaret",
+    kindSource: "Källan",
+    kindFormula: "En formel",
+    kindUnit: "En beräkning eller enhet",
+    kindTool: "Ett verktyg eller en fil",
+    kindLanguage: "Språket",
+    kindOther: "Något annat",
+    note: "Vad som är fel, med dina ord",
+    expected: "Det rätta svaret, om du vet det",
+    send: "Skicka",
+    sent: "Rapporten har skickats",
+    failed: "Rapporten skickades inte",
+    listTitle: "Rapporterade svar",
+    fixed: "Åtgärdat",
+    markFixed: "Markera som åtgärdat",
+    reopen: "Öppna igen",
+    remove: "Ta bort",
+    download: "Ladda ner alla",
+    question: "Fråga",
+    answer: "Svar",
+  },
   chatUi: {
     selectModel: "Välj modell",
     addFiles: "Lägg till filer med mera",

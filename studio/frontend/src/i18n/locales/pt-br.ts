@@ -5,6 +5,31 @@ import type { DeepPartialMessageTree } from "../types";
 import type { en } from "./en.ts";
 
 export const ptBR = {
+  answerReports: {
+    menu: "Relatar um erro",
+    description: "Vai para quem administra este computador: sua pergunta, esta resposta e o que você escrever aqui. Fica nesse computador.",
+    kindLabel: "O que está errado",
+    kindWrong: "A resposta",
+    kindSource: "A fonte",
+    kindFormula: "Uma fórmula",
+    kindUnit: "Um cálculo ou unidade",
+    kindTool: "Uma ferramenta ou arquivo",
+    kindLanguage: "O idioma",
+    kindOther: "Outra coisa",
+    note: "O que está errado, com suas palavras",
+    expected: "A resposta certa, se você souber",
+    send: "Enviar",
+    sent: "Relato enviado",
+    failed: "O relato não foi enviado",
+    listTitle: "Respostas relatadas",
+    fixed: "Resolvida",
+    markFixed: "Marcar como resolvida",
+    reopen: "Reabrir",
+    remove: "Excluir",
+    download: "Baixar todas",
+    question: "Pergunta",
+    answer: "Resposta",
+  },
   chatUi: {
     selectModel: "Escolha um modelo",
     addFiles: "Adicionar arquivos e mais",

@@ -2,6 +2,31 @@
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
 export const en = {
+  answerReports: {
+    menu: "Report a mistake",
+    description: "Sent to whoever runs this computer: your question, this answer and what you write here. It stays on that computer.",
+    kindLabel: "What is wrong",
+    kindWrong: "The answer",
+    kindSource: "The source",
+    kindFormula: "A formula",
+    kindUnit: "A calculation or a unit",
+    kindTool: "A tool or a file",
+    kindLanguage: "The language",
+    kindOther: "Something else",
+    note: "What is wrong, in your words",
+    expected: "The right answer, if you know it",
+    send: "Send",
+    sent: "Report sent",
+    failed: "The report was not sent",
+    listTitle: "Reported answers",
+    fixed: "Fixed",
+    markFixed: "Mark as fixed",
+    reopen: "Open again",
+    remove: "Delete",
+    download: "Download all",
+    question: "Question",
+    answer: "Answer",
+  },
   chatUi: {
     selectModel: "Select model",
     addFiles: "Add files and more",

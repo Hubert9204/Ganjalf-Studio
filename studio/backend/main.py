@@ -458,6 +458,7 @@ from routes.creative import router as creative_router
 from routes.live import router as live_router
 from routes.devices import link_router as device_link_router, router as devices_router
 from routes.scheduled_tasks import router as scheduled_tasks_router
+from routes.answer_reports import router as answer_reports_router
 from routes.library import router as library_router
 from routes.profile_stats import router as profile_stats_router
 from auth import policy as auth_policy, storage
@@ -2241,6 +2242,7 @@ app.include_router(live_router, prefix = "/api/live", tags = ["live"])
 app.include_router(device_link_router, prefix = "/api/devices", tags = ["devices"])
 app.include_router(devices_router, prefix = "/api/devices", tags = ["devices"])
 app.include_router(library_router, prefix = "/api/library", tags = ["library"])
+app.include_router(answer_reports_router, prefix = "/api/answer-reports", tags = ["answer-reports"])
 app.include_router(profile_stats_router, prefix = "/api/profile", tags = ["profile"])
 app.include_router(llama_router, prefix = "/api/llama", tags = ["llama"])
 app.include_router(engines_router, prefix = "/api/engines", tags = ["engines"])

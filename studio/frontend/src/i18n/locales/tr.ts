@@ -5,6 +5,31 @@ import type { DeepPartialMessageTree } from "../types";
 import type { en } from "./en.ts";
 
 export const tr = {
+  answerReports: {
+    menu: "Hata bildir",
+    description: "Bu bilgisayarı yöneten kişiye gider: sorunuz, bu yanıt ve buraya yazdıklarınız. O bilgisayarda kalır.",
+    kindLabel: "Yanlış olan ne",
+    kindWrong: "Yanıt",
+    kindSource: "Kaynak",
+    kindFormula: "Bir formül",
+    kindUnit: "Bir hesap veya birim",
+    kindTool: "Bir araç veya dosya",
+    kindLanguage: "Dil",
+    kindOther: "Başka bir şey",
+    note: "Neyin yanlış olduğu, kendi sözlerinizle",
+    expected: "Biliyorsanız doğru yanıt",
+    send: "Gönder",
+    sent: "Bildirim gönderildi",
+    failed: "Bildirim gönderilemedi",
+    listTitle: "Bildirilen yanıtlar",
+    fixed: "Düzeltildi",
+    markFixed: "Düzeltildi olarak işaretle",
+    reopen: "Yeniden aç",
+    remove: "Sil",
+    download: "Tümünü indir",
+    question: "Soru",
+    answer: "Yanıt",
+  },
   chatUi: {
     selectModel: "Model seç",
     addFiles: "Dosya ve daha fazlasını ekle",

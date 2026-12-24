@@ -5,6 +5,31 @@ import type { DeepPartialMessageTree } from "../types";
 import type { en } from "./en.ts";
 
 export const cs = {
+  answerReports: {
+    menu: "Nahlásit chybu",
+    description: "Dostane to ten, kdo spravuje tento počítač: vaši otázku, tuto odpověď a to, co sem napíšete. Zůstane to na tom počítači.",
+    kindLabel: "Co je špatně",
+    kindWrong: "Odpověď",
+    kindSource: "Zdroj",
+    kindFormula: "Vzorec",
+    kindUnit: "Výpočet nebo jednotka",
+    kindTool: "Nástroj nebo soubor",
+    kindLanguage: "Jazyk",
+    kindOther: "Něco jiného",
+    note: "Co je špatně, vlastními slovy",
+    expected: "Správná odpověď, pokud ji znáte",
+    send: "Odeslat",
+    sent: "Hlášení odesláno",
+    failed: "Hlášení se neodeslalo",
+    listTitle: "Nahlášené odpovědi",
+    fixed: "Opraveno",
+    markFixed: "Označit jako opravené",
+    reopen: "Znovu otevřít",
+    remove: "Smazat",
+    download: "Stáhnout vše",
+    question: "Otázka",
+    answer: "Odpověď",
+  },
   chatUi: {
     selectModel: "Vyberte model",
     addFiles: "Přidat soubory a další",
