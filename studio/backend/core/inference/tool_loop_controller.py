@@ -357,6 +357,8 @@ class ToolCallCompletion:
             return {"role": "user", "content": self.result}
 
         content = strip_result_for_model(self.result, self.decision.tool_name)
+        if isinstance(content, str) and not content.strip():
+            content = EMPTY_RESULT
         if self.is_error:
             content = content + TOOL_ERROR_NUDGE
         if self.guard_note and isinstance(content, str):
@@ -1052,6 +1054,10 @@ def is_tool_error(result: str) -> bool:
 
 
 TOOL_MODEL_SUFFIX_KEY = "studio_model_suffix"
+# A tool that said nothing. The page cannot send an empty result back and sends _EMPTY_REPLAY: the two
+# have to read the same, or all that follows is read again.
+EMPTY_RESULT = "(no output)"
+_EMPTY_REPLAY = '{"result":""}'
 
 
 def with_appended_text(content, text: str):
@@ -1072,6 +1078,8 @@ def restore_replayed_tool_results(messages: Sequence[Any]) -> list[Any]:
         content = message.get("content")
         if not isinstance(content, str):
             continue
+        if content == _EMPTY_REPLAY:
+            content = EMPTY_RESULT
         # The source map is the card's; the live loop never showed it.
         if message.get("name") in _SOURCE_MAP_TOOLS and "\n__RAG_SOURCES__:" in content:
             content = _strip_rag_sources_sentinel(content)

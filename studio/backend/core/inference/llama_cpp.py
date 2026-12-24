@@ -29,6 +29,7 @@ import mmap
 import os
 import re
 import struct
+from core.inference import exact_history
 from core.inference.inference_gate import holds_inference
 from core.inference.http_stream import SSE_LINE_END
 from loggers import get_logger
@@ -41252,6 +41253,29 @@ class LlamaCppBackend:
                 messages, mcp_image_targets(_gguf_active_tool_names(tools))
             )
         conversation = restore_replayed_tool_results(messages)
+        # Ganjalf: the last turn exactly as the model read it, where this surely follows it.
+        _asked_messages = list(conversation)
+        _exact_turn = (
+            exact_history.recall(thread_id, getattr(self, "_model_identifier", None), conversation)
+            # A skill loaded in an earlier turn is held by its message: that one stays.
+            if not continue_final_message
+            and not any(
+                id(message) in (instruction_anchor_ids or ())
+                for message in messages
+                if message.get("role") != "user"
+            )
+            else None
+        )
+        if _exact_turn is not None:
+            conversation, _tokens_then = _exact_turn
+            if (
+                getattr(self, "_supports_preserve_thinking", False)
+                and enable_thinking is not False
+                and _tokens_then * 2 < (self._effective_context_length or 0)
+            ):
+                # What it thought stays while there is room: without it the prompt would change from
+                # the first round on, and the chat would be read again.
+                preserve_thinking = True
         # Seeded with tool results an explicit skill load relies on, so fitting keeps them.
         _rolling_anchor_ids: set[int] = set(instruction_anchor_ids or ())
         # Recall once per request, or each refit stacks more recalled turns.
@@ -43427,6 +43451,23 @@ class LlamaCppBackend:
                                 yield {"type": "content", "text": _final_clean}
 
                         # Content was already streamed.  Yield metadata.
+                        if _iter_finish_reason == "stop" and not (
+                            _loop_cut or continue_final_message
+                        ):
+                            _now = _context_usage_event(_iter_usage, _iter_timings) or {}
+                            exact_history.remember(
+                                thread_id,
+                                getattr(self, "_model_identifier", None),
+                                _asked_messages,
+                                conversation,
+                                content_accum,
+                                reasoning_accum,
+                                _now.get("context_tokens") or 0,
+                            )
+                        else:
+                            exact_history.forget(
+                                thread_id, getattr(self, "_model_identifier", None)
+                            )
                         yield {"type": "status", "text": ""}
                         _cut = _quote_cut_event(
                             reasoning_accum,
@@ -44569,6 +44610,15 @@ class LlamaCppBackend:
                     conversation.append(completion.tool_message())
                     if _tool_end.get("tool_call_id"):
                         _tool_card_by_message[id(conversation[-1])] = _tool_end["tool_call_id"]
+                        if completion.guard_note:
+                            # Ganjalf: told to the page too, or its replay differs from here on.
+                            _model_note_events.append(
+                                {
+                                    "type": "tool_model_note",
+                                    "tool_call_id": _tool_end["tool_call_id"],
+                                    "suffix": completion.guard_note,
+                                }
+                            )
                     # Parsed only for a result that carries them and a model that will
                     # be shown them; the marker test first, so a text result never asks.
                     _completion_images = (
