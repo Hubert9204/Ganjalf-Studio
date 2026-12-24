@@ -6,6 +6,20 @@ import type { en } from "./en";
 
 export const he = {
   chatUi: {
+    selectModel: "בחירת מודל",
+    addFiles: "הוספת קבצים ועוד",
+    searchToDownload: "חיפוש מודלים להורדה",
+    searchFavorites: "חיפוש במועדפים",
+    searchOnDevice: "חיפוש מודלים במכשיר",
+    searchConnected: "חיפוש מודלים מחוברים",
+    searchIn: "חיפוש מודלים של {name}",
+    doingRun: "מריץ",
+    doingRead: "קורא",
+    doingSearch: "מחפש",
+    doingEdit: "עורך",
+    doingMake: "יוצר",
+    doingCheck: "בודק",
+    doingAgent: "הסוכן עובד",
     askAnything: "שאלו כל דבר",
     newChatIn: "צ'אט חדש ב-{project}",
     thinking: "חושב",

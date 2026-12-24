@@ -6,6 +6,20 @@ import type { en } from "./en.ts";
 
 export const id = {
   chatUi: {
+    selectModel: "Pilih model",
+    addFiles: "Tambahkan file dan lainnya",
+    searchToDownload: "Cari model untuk diunduh",
+    searchFavorites: "Cari di favorit",
+    searchOnDevice: "Cari model di perangkat",
+    searchConnected: "Cari model yang terhubung",
+    searchIn: "Cari model {name}",
+    doingRun: "Menjalankan",
+    doingRead: "Membaca",
+    doingSearch: "Mencari",
+    doingEdit: "Mengedit",
+    doingMake: "Membuat",
+    doingCheck: "Memeriksa",
+    doingAgent: "Agen sedang bekerja",
     askAnything: "Tanyakan apa saja",
     newChatIn: "Obrolan baru di {project}",
     thinking: "Berpikir",

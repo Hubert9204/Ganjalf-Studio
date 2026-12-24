@@ -6,6 +6,20 @@ import type { en } from "./en.ts";
 
 export const zhCN = {
   chatUi: {
+    selectModel: "选择模型",
+    addFiles: "添加文件等",
+    searchToDownload: "搜索可下载的模型",
+    searchFavorites: "搜索收藏的模型",
+    searchOnDevice: "搜索设备上的模型",
+    searchConnected: "搜索已连接的模型",
+    searchIn: "搜索 {name} 模型",
+    doingRun: "正在运行",
+    doingRead: "正在读取",
+    doingSearch: "正在搜索",
+    doingEdit: "正在编辑",
+    doingMake: "正在生成",
+    doingCheck: "正在检查",
+    doingAgent: "智能体正在工作",
     askAnything: "随便问",
     newChatIn: "在 {project} 中新建对话",
     thinking: "思考中",

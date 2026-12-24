@@ -2921,7 +2921,7 @@ export function SharedComposer({
                 <button
                   type="button"
                   aria-label="Tools and attachments"
-                  data-pill-label="Add files and more"
+                  data-pill-label={t("chatUi.addFiles")}
                   className="unsloth-composer-plus"
                 >
                   <HugeiconsIcon icon={PlusSignIcon} className="size-[calc(22px*var(--ui-space-scale,1))] stroke-[1.75px]" />

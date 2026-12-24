@@ -267,7 +267,7 @@ import {
   parseExternalModelId,
   providerModelSupportsStudioTools,
 } from "@/features/chat/external-providers";
-import { queuedAhead, toolStatusKind } from "@/features/chat/utils/tool-status";
+import { queuedAhead, toolStatusKind, toolStatusText } from "@/features/chat/utils/tool-status";
 import {
   formatPrefillDetails,
   formatPrefillTimeLeft,
@@ -7039,7 +7039,7 @@ const ToolStatusDisplay: FC = () => {
           <StatusIcon className="size-3.5" />
         )}
         <span>
-          {ahead === null ? toolStatus : t("context.queuedForModel", { count: ahead })}
+          {ahead === null ? toolStatusText(toolStatus, t) : t("context.queuedForModel", { count: ahead })}
         </span>
         <span className="tabular-nums opacity-60">{elapsed}s</span>
       </div>
@@ -7507,7 +7507,7 @@ const ComposerToolsMenu: FC<{
         <button
           type="button"
           aria-label="Tools and attachments"
-          data-pill-label="Add files and more"
+          data-pill-label={translate("chatUi.addFiles")}
           className="unsloth-composer-plus"
           data-tour="chat-plus-menu"
         >

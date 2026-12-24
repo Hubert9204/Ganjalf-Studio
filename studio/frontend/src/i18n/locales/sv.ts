@@ -3,6 +3,20 @@
 
 export const sv = {
   chatUi: {
+    selectModel: "Välj modell",
+    addFiles: "Lägg till filer med mera",
+    searchToDownload: "Sök modeller att ladda ner",
+    searchFavorites: "Sök bland favoriter",
+    searchOnDevice: "Sök modeller på enheten",
+    searchConnected: "Sök anslutna modeller",
+    searchIn: "Sök {name}-modeller",
+    doingRun: "Kör",
+    doingRead: "Läser",
+    doingSearch: "Söker",
+    doingEdit: "Redigerar",
+    doingMake: "Skapar",
+    doingCheck: "Kontrollerar",
+    doingAgent: "Agenten arbetar",
     askAnything: "Fråga vad som helst",
     newChatIn: "Ny chatt i {project}",
     thinking: "Tänker",

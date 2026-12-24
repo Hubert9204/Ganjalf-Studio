@@ -176,3 +176,16 @@ l'immagine intera su sfondo sfocato, o di chiedere.
 Difetto nuovo: quello sguardo ha segnalato tre scene «sbagliate» che erano giuste. Guardava il fotogramma subito dopo
 il taglio, quando la dissolvenza mostra ancora la scena prima. Il modello se n'è accorto da solo controllando a metà
 scena, in circa tre minuti. Corretto: ora si guarda ogni scena quando è già in scena (c5d2fbb, da riprovare).
+
+## Giochi (versione 977f781, dalla chat, con parole da utente qualsiasi)
+
+La revisione ora comincia da un agente che guarda le immagini senza sapere che cosa era stato chiesto.
+
+| Gioco | Che cosa ha trovato la revisione | Com'è finita |
+|---|---|---|
+| L'Isola delle Tre Campane | La protagonista chiesta era una ragazza, in gioco c'è un cavaliere | Non corretta: il kit non sapeva dare un'arma a una donna. Kit corretto (4927f56, 259d976), da riprovare |
+| Trenino sulla Montagna | La montagna sembrava un muro grigio, la neve quasi non si vedeva | Corretta da Qwen: vetta a punta e fiocchi più grandi. Seconda revisione superata, file di Windows e Linux rifatti, versione Linux avviata e guardata |
+
+Nella chat del Trenino il contesto è arrivato a 113.500 token, si è compattato da solo a 13.300 e il lavoro è andato avanti.
+Dopo la compattazione però Qwen ha scritto in inglese per una decina di messaggi, senza promemoria: il riassunto figurava
+come messaggio dell'utente, e la sua intestazione è in inglese. Corretto (a6c8547, da riprovare dal vivo).

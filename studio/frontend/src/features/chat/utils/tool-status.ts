@@ -24,3 +24,29 @@ export function toolStatusKind(status: string): ToolStatusKind {
     ? "terminal"
     : "web";
 }
+
+const DOING = [
+  [/^Running (?:agent|plan): /, "chatUi.doingAgent"],
+  [/^Running(?: Python| command)?(?:: |\.\.\.$)/, "chatUi.doingRun"],
+  [/^(?:Reading|Viewing image|Opening)(?: job output| page| a page| a file)?(?:: |\.\.\.$)/, "chatUi.doingRead"],
+  [/^(?:Searching|Finding|Listing files)(?: code| images| browsing history)?(?:: |\.\.\.$)/, "chatUi.doingSearch"],
+  [/^(?:Editing|Cutting media)(?: file)?(?:: |\.\.\.$)/, "chatUi.doingEdit"],
+  [/^Generating (?:image|video): /, "chatUi.doingMake"],
+  [/^Checking (?:page|media): /, "chatUi.doingCheck"],
+  [/^Calling: /, "chatUi.usingTool"],
+] as const;
+
+/** The backend's English label (tool_loop_controller.py) in the user's language; its detail stays as it is. */
+export function toolStatusText(
+  status: string,
+  t: (key: (typeof DOING)[number][1]) => string,
+): string {
+  for (const [label, key] of DOING) {
+    const found = label.exec(status);
+    if (found) {
+      const detail = status.slice(found[0].length).trim();
+      return detail ? `${t(key)}: ${detail}` : `${t(key)}…`;
+    }
+  }
+  return status;
+}

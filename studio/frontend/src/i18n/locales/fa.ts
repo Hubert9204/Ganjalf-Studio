@@ -6,6 +6,20 @@ import type { en } from "./en.ts";
 
 export const fa = {
   chatUi: {
+    selectModel: "انتخاب مدل",
+    addFiles: "افزودن فایل و موارد دیگر",
+    searchToDownload: "جستجوی مدل برای دانلود",
+    searchFavorites: "جستجو در موارد دلخواه",
+    searchOnDevice: "جستجوی مدل‌های دستگاه",
+    searchConnected: "جستجوی مدل‌های متصل",
+    searchIn: "جستجوی مدل‌های {name}",
+    doingRun: "در حال اجرا",
+    doingRead: "در حال خواندن",
+    doingSearch: "در حال جستجو",
+    doingEdit: "در حال ویرایش",
+    doingMake: "در حال ساخت",
+    doingCheck: "در حال بررسی",
+    doingAgent: "عامل در حال کار",
     askAnything: "هر چه می‌خواهید بپرسید",
     newChatIn: "گفتگوی جدید در {project}",
     thinking: "در حال فکر کردن",

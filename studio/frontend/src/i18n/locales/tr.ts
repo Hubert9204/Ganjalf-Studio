@@ -6,6 +6,20 @@ import type { en } from "./en.ts";
 
 export const tr = {
   chatUi: {
+    selectModel: "Model seç",
+    addFiles: "Dosya ve daha fazlasını ekle",
+    searchToDownload: "İndirilecek modelleri ara",
+    searchFavorites: "Favorilerde ara",
+    searchOnDevice: "Cihazdaki modellerde ara",
+    searchConnected: "Bağlı modellerde ara",
+    searchIn: "{name} modellerinde ara",
+    doingRun: "Çalıştırıyor",
+    doingRead: "Okuyor",
+    doingSearch: "Arıyor",
+    doingEdit: "Düzenliyor",
+    doingMake: "Oluşturuyor",
+    doingCheck: "Kontrol ediyor",
+    doingAgent: "Ajan çalışıyor",
     askAnything: "Bir şey sorun",
     newChatIn: "{project} içinde yeni sohbet",
     thinking: "Düşünüyor",

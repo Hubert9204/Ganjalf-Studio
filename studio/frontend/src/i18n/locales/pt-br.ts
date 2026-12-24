@@ -6,6 +6,20 @@ import type { en } from "./en.ts";
 
 export const ptBR = {
   chatUi: {
+    selectModel: "Escolha um modelo",
+    addFiles: "Adicionar arquivos e mais",
+    searchToDownload: "Buscar modelos para baixar",
+    searchFavorites: "Buscar nos favoritos",
+    searchOnDevice: "Buscar modelos no dispositivo",
+    searchConnected: "Buscar modelos conectados",
+    searchIn: "Buscar modelos {name}",
+    doingRun: "Executando",
+    doingRead: "Lendo",
+    doingSearch: "Buscando",
+    doingEdit: "Editando",
+    doingMake: "Gerando",
+    doingCheck: "Verificando",
+    doingAgent: "Agente trabalhando",
     askAnything: "Pergunte qualquer coisa",
     newChatIn: "Novo chat em {project}",
     thinking: "Pensando",

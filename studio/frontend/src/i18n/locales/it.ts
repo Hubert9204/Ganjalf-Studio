@@ -3,6 +3,20 @@
 
 export const it = {
   chatUi: {
+    selectModel: "Scegli un modello",
+    addFiles: "Aggiungi file e altro",
+    searchToDownload: "Cerca modelli da scaricare",
+    searchFavorites: "Cerca tra i preferiti",
+    searchOnDevice: "Cerca tra i modelli sul dispositivo",
+    searchConnected: "Cerca tra i modelli collegati",
+    searchIn: "Cerca tra i modelli {name}",
+    doingRun: "Esegue",
+    doingRead: "Legge",
+    doingSearch: "Cerca",
+    doingEdit: "Modifica",
+    doingMake: "Genera",
+    doingCheck: "Controlla",
+    doingAgent: "Agente al lavoro",
     askAnything: "Chiedi qualsiasi cosa",
     newChatIn: "Nuova chat in {project}",
     thinking: "Sto pensando",

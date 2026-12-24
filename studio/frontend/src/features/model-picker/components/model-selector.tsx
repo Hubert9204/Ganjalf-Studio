@@ -156,7 +156,7 @@ function ModelSelectorTrigger({
   dataTour,
   onEject,
   // Task pages name what they pick ("Select image model"), so the choice reads as separate from the chat model.
-  placeholder = "Select model",
+  placeholder,
   onPointerDown,
 }: {
   currentModel?: ModelOption;
@@ -168,7 +168,8 @@ function ModelSelectorTrigger({
   placeholder?: string;
   onPointerDown?: (event: PointerEvent<HTMLButtonElement>) => void;
 }) {
-  const triggerTitle = currentModel?.name ?? placeholder;
+  const t = useT();
+  const triggerTitle = currentModel?.name ?? placeholder ?? t("chatUi.selectModel");
   const subtitle = currentModel?.description;
   return (
     <PopoverTrigger asChild={true}>

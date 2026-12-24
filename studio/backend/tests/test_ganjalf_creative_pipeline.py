@@ -187,7 +187,6 @@ def test_the_check_says_when_there_is_nothing_to_check(project):
 
 # --- the director -------------------------------------------------------------------------------
 
-import io  # noqa: E402
 import wave  # noqa: E402
 
 from core.creative.pipeline import director, specialists, state  # noqa: E402

@@ -6,6 +6,20 @@ import type { en } from "./en.ts";
 
 export const th = {
   chatUi: {
+    selectModel: "เลือกโมเดล",
+    addFiles: "เพิ่มไฟล์และอื่นๆ",
+    searchToDownload: "ค้นหาโมเดลเพื่อดาวน์โหลด",
+    searchFavorites: "ค้นหาในรายการโปรด",
+    searchOnDevice: "ค้นหาโมเดลในอุปกรณ์",
+    searchConnected: "ค้นหาโมเดลที่เชื่อมต่อ",
+    searchIn: "ค้นหาโมเดล {name}",
+    doingRun: "กำลังรัน",
+    doingRead: "กำลังอ่าน",
+    doingSearch: "กำลังค้นหา",
+    doingEdit: "กำลังแก้ไข",
+    doingMake: "กำลังสร้าง",
+    doingCheck: "กำลังตรวจสอบ",
+    doingAgent: "เอเจนต์กำลังทำงาน",
     askAnything: "ถามอะไรก็ได้",
     newChatIn: "แชตใหม่ใน {project}",
     thinking: "กำลังคิด",

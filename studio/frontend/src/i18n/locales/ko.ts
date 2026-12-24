@@ -6,6 +6,20 @@ import type { en } from "./en.ts";
 
 export const ko = {
   chatUi: {
+    selectModel: "모델 선택",
+    addFiles: "파일 등 추가",
+    searchToDownload: "다운로드할 모델 검색",
+    searchFavorites: "즐겨찾기 검색",
+    searchOnDevice: "기기의 모델 검색",
+    searchConnected: "연결된 모델 검색",
+    searchIn: "{name} 모델 검색",
+    doingRun: "실행 중",
+    doingRead: "읽는 중",
+    doingSearch: "검색 중",
+    doingEdit: "편집 중",
+    doingMake: "생성 중",
+    doingCheck: "확인 중",
+    doingAgent: "에이전트 작업 중",
     askAnything: "무엇이든 물어보세요",
     newChatIn: "{project}의 새 채팅",
     thinking: "생각 중",

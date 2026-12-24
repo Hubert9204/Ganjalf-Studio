@@ -6,6 +6,20 @@ import type { en } from "./en.ts";
 
 export const vi = {
   chatUi: {
+    selectModel: "Chọn mô hình",
+    addFiles: "Thêm tệp và hơn thế nữa",
+    searchToDownload: "Tìm mô hình để tải xuống",
+    searchFavorites: "Tìm trong mục yêu thích",
+    searchOnDevice: "Tìm mô hình trên thiết bị",
+    searchConnected: "Tìm mô hình đã kết nối",
+    searchIn: "Tìm mô hình {name}",
+    doingRun: "Đang chạy",
+    doingRead: "Đang đọc",
+    doingSearch: "Đang tìm",
+    doingEdit: "Đang chỉnh sửa",
+    doingMake: "Đang tạo",
+    doingCheck: "Đang kiểm tra",
+    doingAgent: "Tác nhân đang làm việc",
     askAnything: "Hỏi bất cứ điều gì",
     newChatIn: "Cuộc trò chuyện mới trong {project}",
     thinking: "Đang suy nghĩ",

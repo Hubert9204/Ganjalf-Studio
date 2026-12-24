@@ -3,6 +3,20 @@
 
 export const en = {
   chatUi: {
+    selectModel: "Select model",
+    addFiles: "Add files and more",
+    searchToDownload: "Search models to download",
+    searchFavorites: "Search favorited models",
+    searchOnDevice: "Search on device models",
+    searchConnected: "Search connected models",
+    searchIn: "Search {name} models",
+    doingRun: "Running",
+    doingRead: "Reading",
+    doingSearch: "Searching",
+    doingEdit: "Editing",
+    doingMake: "Generating",
+    doingCheck: "Checking",
+    doingAgent: "Agent at work",
     askAnything: "Ask anything",
     newChatIn: "New chat in {project}",
     thinking: "Thinking",

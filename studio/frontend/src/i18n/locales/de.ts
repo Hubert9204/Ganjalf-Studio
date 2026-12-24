@@ -6,6 +6,20 @@ import type { en } from "./en.ts";
 
 export const de = {
   chatUi: {
+    selectModel: "Modell wählen",
+    addFiles: "Dateien und mehr hinzufügen",
+    searchToDownload: "Modelle zum Herunterladen suchen",
+    searchFavorites: "Favoriten durchsuchen",
+    searchOnDevice: "Modelle auf dem Gerät suchen",
+    searchConnected: "Verbundene Modelle suchen",
+    searchIn: "{name}-Modelle suchen",
+    doingRun: "Führt aus",
+    doingRead: "Liest",
+    doingSearch: "Sucht",
+    doingEdit: "Bearbeitet",
+    doingMake: "Erzeugt",
+    doingCheck: "Prüft",
+    doingAgent: "Agent arbeitet",
     askAnything: "Frag irgendetwas",
     newChatIn: "Neuer Chat in {project}",
     thinking: "Denkt nach",

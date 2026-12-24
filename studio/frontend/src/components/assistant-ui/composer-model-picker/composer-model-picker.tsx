@@ -212,6 +212,7 @@ import { useComposerModelPickerSource } from "./context";
 import { useCustomFolders } from "./custom-folders";
 import { useHubRepoSizes } from "./hub-repo-size";
 import { EffortSlider } from "./effort-slider";
+import { useT } from "@/i18n";
 import { ListScrollbar } from "./list-scrollbar";
 import {
   CONNECTED_TAB,
@@ -1562,6 +1563,7 @@ export function ComposerModelPicker({
   side = "top",
   align = "end",
 }: { side?: "top" | "bottom"; align?: "start" | "end" }) {
+  const t = useT();
   const rawSource = useComposerModelPickerSource();
   // Chat cannot load an audio model, so its pick opens the page that runs it; a ref, as routing
   // reads inventory this render has not built.
@@ -3897,7 +3899,7 @@ export function ComposerModelPicker({
     return { title: "No models" };
   };
 
-  const chipLabel = chosenName ?? pane?.placeholder ?? "Select model";
+  const chipLabel = chosenName ?? pane?.placeholder ?? t("chatUi.selectModel");
   const loadedIsMlx = useChatRuntimeStore((s) => s.loadedIsMlx);
   const formatDetail =
     activeVariant && chosenLoaded && !pending
@@ -5749,14 +5751,14 @@ export function ComposerModelPicker({
                 onNavKey={onSearchNavKey}
                 placeholder={
                   viewed === RECOMMENDED_TAB
-                    ? "Search models to download"
+                    ? t("chatUi.searchToDownload")
                     : viewed === FAVORITES_TAB
-                      ? "Search favorited models"
+                      ? t("chatUi.searchFavorites")
                       : viewed === DEVICE_TAB
-                        ? "Search on device models"
+                        ? t("chatUi.searchOnDevice")
                         : viewed === CONNECTED_TAB
-                          ? "Search connected models"
-                          : `Search ${viewedTab?.label ?? ""} models`
+                          ? t("chatUi.searchConnected")
+                          : t("chatUi.searchIn", { name: viewedTab?.label ?? "" })
                 }
                 aria-label="Search models"
                 aria-controls="composer-model-picker-list"

@@ -8,6 +8,7 @@ import {
   NUDGE_TOOL_CALLS_STATUS,
   queuedAhead,
   toolStatusKind,
+  toolStatusText,
 } from "../src/features/chat/utils/tool-status.ts";
 
 test("the nudge status is the exact string the backend sends", () => {
@@ -50,4 +51,25 @@ test("a reply waiting its turn says how many come first", () => {
   assert.equal(toolStatusKind("queued:2"), "queue");
   assert.equal(queuedAhead("queued:2"), 2);
   assert.equal(queuedAhead("Searching: queued:2"), null);
+});
+
+test("the label is in the user's language, the detail as it is", () => {
+  const t = (key: string) => key.replace("chatUi.", "");
+  const said = {
+    "Running: ls -la": "doingRun: ls -la",
+    "Running Python...": "doingRun…",
+    "Running agent: game-reviewer": "doingAgent: game-reviewer",
+    "Reading: main.gd": "doingRead: main.gd",
+    "Reading page...": "doingRead…",
+    "Searching: treni (images: neve)": "doingSearch: treni (images: neve)",
+    "Listing files: **/*": "doingSearch: **/*",
+    "Editing: main.gd": "doingEdit: main.gd",
+    "Generating image: a cat": "doingMake: a cat",
+    "Checking page: index.html": "doingCheck: index.html",
+    "Calling: game_studio": "usingTool: game_studio",
+    "Updating the task list": "Updating the task list",
+  };
+  for (const [status, text] of Object.entries(said)) {
+    assert.equal(toolStatusText(status, t), text);
+  }
 });

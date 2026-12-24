@@ -7,6 +7,20 @@ import type { en } from "./en.ts";
 
 export const ja = {
   chatUi: {
+    selectModel: "モデルを選択",
+    addFiles: "ファイルなどを追加",
+    searchToDownload: "ダウンロードするモデルを検索",
+    searchFavorites: "お気に入りを検索",
+    searchOnDevice: "デバイス上のモデルを検索",
+    searchConnected: "接続済みのモデルを検索",
+    searchIn: "{name} のモデルを検索",
+    doingRun: "実行中",
+    doingRead: "読み取り中",
+    doingSearch: "検索中",
+    doingEdit: "編集中",
+    doingMake: "生成中",
+    doingCheck: "確認中",
+    doingAgent: "エージェントが作業中",
     askAnything: "何でも聞いてください",
     newChatIn: "{project} の新しいチャット",
     thinking: "考え中",
