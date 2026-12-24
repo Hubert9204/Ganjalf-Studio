@@ -6,6 +6,7 @@ extends Node
 const RATE := 22050
 
 var _sounds: Dictionary = {}
+var _missing: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
 var _places: Array[AudioStreamPlayer3D] = []
 var _wind: AudioStreamPlayer
@@ -67,10 +68,16 @@ func _ready() -> void:
 ## Any extra sound in assets/sounds plays by its file name too.
 func play(id: String, where := Vector3.INF) -> void:
 	if not _sounds.has(id):
-		var path := "res://assets/sounds/%s.ogg" % id
-		if not ResourceLoader.exists(path):
+		for kind: String in ["ogg", "wav", "mp3"]:
+			var path := "res://assets/sounds/%s.%s" % [id, kind]
+			if ResourceLoader.exists(path):
+				_sounds[id] = load(path)
+				break
+		if not _sounds.has(id):
+			if not _missing.has(id):
+				_missing[id] = true
+				push_error("Sfx.play(\"%s\"): no such sound, and no assets/sounds/%s.ogg, .wav or .mp3" % [id, id])
 			return
-		_sounds[id] = load(path)
 	_next = (_next + 1) % 8
 	if where == Vector3.INF:
 		_players[_next].stream = _sounds[id]

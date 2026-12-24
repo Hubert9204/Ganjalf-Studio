@@ -147,7 +147,7 @@ furniture/book_single; restaurant/food_burger, food_stew, food_ingredient_steak,
 and pouch (also what an item without "model" looks like), scroll, scroll_blue, potion_red, potion_blue,
 potion_green, crystals_blue, crystals_red, crystals_violet, gem_red, gem_green, ore_iron, ore_gold,
 ingots_iron, ingots_gold, pelt, fang, bone, key, ring, herb.
-Sounds are made by the kit; assets/sounds/<name>.ogg replaces one, assets/music/*.ogg is played."""
+Sounds are made by the kit; assets/sounds/<name>.ogg, .wav or .mp3 replaces one or adds yours, assets/music/* is played."""
 
 RULES = """\
 game/game.gd, the rules data cannot say. It starts with "extends Node"; other scripts in game/ are
