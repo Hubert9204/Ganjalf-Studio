@@ -303,7 +303,7 @@ TITLE_LEGIBILITY = (
 )
 
 
-def review_sheets(workdir: str, frames: list[dict]) -> list[str]:
+def review_sheets(workdir: str, frames: list[dict], folder: str = "qc") -> list[str]:
     """One labelled image per page (up to six scenes), using the actual exported film's frames."""
     from PIL import Image, ImageDraw
     from core.creative.apps import paths as app_paths
@@ -327,7 +327,7 @@ def review_sheets(workdir: str, frames: list[dict]) -> list[str]:
                 image.thumbnail((512, 288))
                 sheet.paste(image, (x + (512 - image.width) // 2, y + (288 - image.height) // 2))
             draw.text((x + 8, y + 290), f"{frame['name']}  {frame['seconds']:g}s", fill = "white")
-        rel = f"qc/frames/review-{offset // 6 + 1}.jpg"
+        rel = f"{folder}/frames/review-{offset // 6 + 1}.jpg"
         sheet.save(app_paths.resolve(workdir, rel, write = True, app = "ffmpeg"), quality = 88)
         paths.append(rel)
     return paths
@@ -509,9 +509,13 @@ def check(
     app: Optional[str] = None,
     runner = None,
     inspected: Optional[dict] = None,
+    project: Optional[str] = None,
+    media: Optional[str] = None,
+    folder: str = "qc",
 ) -> dict:
     """Every check on ``film`` (a path in the project; the newest export when None). ``runner`` and
-    ``inspected`` stand in for FFmpeg and the app in tests."""
+    ``inspected`` stand in for FFmpeg and the app in tests. A variant has its own app ``project``,
+    its own cut (``media``) and its own report ``folder``: the main film's report is never written over."""
     from core.creative import layout
     from core.creative.apps import paths, service
     from core.creative.apps.ffmpeg import Ffmpeg
@@ -528,7 +532,7 @@ def check(
         workdir, film, write = False, app = "ffmpeg", suffixes = (".mp4",), must_exist = True
     )
     film = paths.project_relative(workdir, real)
-    if film.startswith("renders/variants/"):
+    if film.startswith("renders/variants/") and folder == "qc":
         raise QcError(
             "variant drafts require independent quality control; the main project report cannot be used"
         )
@@ -553,7 +557,9 @@ def check(
 
     # The app's own timeline.
     if inspected is None:
-        result = service.run("timeline.inspect", {}, workdir, app = app)
+        result = service.run(
+            "timeline.inspect", {"project": project} if project else {}, workdir, app = app
+        )
         if not result.ok:
             raise QcError(f"the app's timeline could not be read: {result.error}")
         inspected, facts["app"] = result.details["timeline"], result.app
@@ -620,8 +626,8 @@ def check(
             )
 
     # Cuts: a frame either side of every cut, and the first and last.
-    frames_dir = paths.resolve(workdir, "qc/frames", write = True, app = "ffmpeg")
-    if paths.project_relative(workdir, frames_dir) != "qc/frames":
+    frames_dir = paths.resolve(workdir, f"{folder}/frames", write = True, app = "ffmpeg")
+    if paths.project_relative(workdir, frames_dir) != f"{folder}/frames":
         raise QcError("the review frames directory is not the project's qc/frames")
     os.makedirs(frames_dir, exist_ok = True)
     for old in os.listdir(frames_dir):
@@ -652,11 +658,12 @@ def check(
     from . import assemble
 
     # The last picture to judge is the one before the closing fade, which is meant to reach black.
-    end = seconds - assemble.closing_fade(workdir) - 2 * EDGE_SECONDS
+    fade = assemble.closing_fade(workdir, media or assemble.MEDIA)
+    end = seconds - fade - 2 * EDGE_SECONDS
     points.append(("end", max(0.0, end)))
     frames = []
     for name, at in points:
-        rel = f"qc/frames/{name}.png"
+        rel = f"{folder}/frames/{name}.png"
         if not _frame(film, at, rel, run):
             findings.append(_warning("cuts", EDITOR, f"no frame could be taken at {at:.2f} s"))
             continue
@@ -685,7 +692,7 @@ def check(
     if by_eye:
         try:
             facts["review_sheets"] = (
-                review_sheets(workdir, frames) if len(frames) == len(points) else []
+                review_sheets(workdir, frames, folder) if len(frames) == len(points) else []
             )
         except (OSError, ValueError, QcError):
             facts["review_sheets"] = []
@@ -812,12 +819,12 @@ def check(
         "visual_review": {"status": "pending" if by_eye else "not_required", "checks": []},
         "facts": facts,
     }
-    _write_report(workdir, report)
+    _write_report(workdir, report, folder)
     return report
 
 
-def _write_report(workdir: str, report: dict) -> None:
-    folder = os.path.join(workdir, "qc")
+def _write_report(workdir: str, report: dict, folder: str = "qc") -> None:
+    folder = os.path.join(workdir, *folder.split("/"))
     os.makedirs(folder, exist_ok = True)
     with open(os.path.join(folder, "report.json"), "w", encoding = "utf-8") as handle:
         json.dump(report, handle, ensure_ascii = False, indent = 2)

@@ -37,7 +37,7 @@ from core.creative import layout, schema
 from core.creative.apps import cards
 from core.creative.apps.contract import CapabilityError
 
-from . import approvals, assemble, human_review, look, qc, specialists, state, variants
+from . import approvals, assemble, human_review, look, qc, specialists, state, subjects, variants
 
 MAX_FIX_ROUNDS = 2
 APPROVE_WORD = "approvo"
@@ -263,6 +263,11 @@ def _the_rest(scenes: list, wanted: float) -> dict:
     known = [s for s in lengths if isinstance(s, (int, float)) and not isinstance(s, bool)]
     left = round(wanted - sum(known), 3)
     return {"seconds": left} if len(known) == len(lengths) - 1 and 1 <= left <= 15 else {}
+
+
+def _film_slug(doc: dict) -> str:
+    plain = unicodedata.normalize("NFKD", _film_name(doc)).encode("ascii", "ignore").decode().lower()
+    return re.sub(r"[^a-z0-9]+", "-", plain)[:40].strip("-") or "film"
 
 
 def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dict:
@@ -822,6 +827,98 @@ class Run:
             ],
         )
 
+    # another shape of the same film
+    def _subjects(self, doc: dict, size: tuple[int, int]) -> dict:
+        """By scene, where the subject is at each moment looked at: what a cut to another shape
+        follows. A scene nobody could place is left out: it is cut around its middle."""
+        shown = subjects.sheets(self.workdir, doc, size)
+        if not shown:
+            return {}
+        try:
+            said = self.plan(
+                "build",
+                "subjects",
+                "Where the subject is in each picture",
+                [
+                    {
+                        "id": "subjects",
+                        "agent": specialists.QC,
+                        "task": subjects.question(shown),
+                    }
+                ],
+                fresh = True,
+            )
+        except PipelineError as exc:
+            self.log.append(f"build: the subjects could not be placed: {exc}")
+            return {}
+        return subjects.answer(said, shown)
+
+    def variant(self, sequence: str, format: str, framing: str) -> dict:
+        """The film in another shape, with its own measures, its own review and its own delivery."""
+        made = variants.finished(self.workdir, sequence, format, framing)
+        if made is None:
+            doc = self.doc()
+            size = variants.size_of(doc, format)
+            focus = self._subjects(doc, size) if framing == "cover" and size else {}
+            if self.stopped():
+                raise PipelineError("stopped")
+            made = variants.render(self.workdir, sequence, format, framing, focus = focus)
+        folder = f"renders/variants/{sequence}/qc"
+        voice_consent = self._voice_permission()
+        report = qc.check(
+            self.workdir,
+            film = made["film"],
+            app = made["app"],
+            project = made["project"],
+            media = made["media"],
+            folder = folder,
+        )
+        rules = list(report["rules_to_check_by_eye"])
+        if framing == "cover":
+            rules.append(variants.WHOLE_SUBJECT)
+        report["rules_to_check_by_eye"] = rules
+        report["technical_passed"] = report["passed"]
+        if report["passed"] and rules:
+            sheets = report["facts"].get("review_sheets")
+            if not sheets:
+                try:
+                    frames = report["facts"].get("frames") or []
+                    sheets = qc.review_sheets(self.workdir, frames, folder)
+                except (OSError, ValueError):
+                    sheets = []
+                report["facts"]["review_sheets"] = sheets
+            visual = self._by_eye("qc", f"variant-{sequence}", report, rules, voice_consent)
+            report["visual_review"] = visual
+            report["passed"] = visual["status"] == "passed"
+        if voice_consent:
+            report["voice_consent"] = voice_consent
+        qc._write_report(self.workdir, report, folder)
+        visual = report["visual_review"]
+        out = {
+            key: made.get(key) for key in ("sequence", "size", "framing", "follows", "app", "film")
+        }
+        out["report"] = f"{folder}/report.md"
+        out["measured"] = {"defects": report["defects"], "warnings": report["warnings"]}
+        out["findings"] = [f["message"] for f in report["findings"]][:12]
+        out["looked_at"] = visual
+        if not report["passed"]:
+            out["qc"] = (
+                "incomplete"
+                if report["technical_passed"] and visual["status"] == "incomplete"
+                else "failed"
+            )
+            variants.note_quality(self.workdir, sequence, out["qc"])
+            return out
+        certificate = {
+            "sha256": made["sha256"],
+            "manifest": made["production"],
+            "visual_review": visual,
+        }
+        variants.note_quality(self.workdir, sequence, "passed", certificate)
+        out["qc"] = "passed"
+        out["delivered"] = variants.deliver(self.workdir, sequence, _film_slug(self.doc()))
+        return out
+
     # the phases
     def build(self) -> None:
         name = "build"
@@ -991,43 +1088,7 @@ class Run:
             report["voice_consent"] = voice_consent
         rules = report.get("rules_to_check_by_eye") or []
         if rules:
-            sheets = report.get("facts", {}).get("review_sheets") or []
-            if not sheets:
-                visual = {
-                    "status": "incomplete",
-                    "reason": "no complete set of review frames",
-                    "checks": [],
-                }
-            else:
-                verdict = self.plan(
-                    name,
-                    "by_eye",
-                    "Evidence review of the exported film",
-                    [
-                        {
-                            "id": "by-eye",
-                            "agent": specialists.QC,
-                            "task": (
-                                "Open every contact sheet with view_image: "
-                                + ", ".join(sheets)
-                                + ". "
-                                "These are frames from the measured draft; request any necessary full-size frames "
-                                "together in one additional turn, using the paths in the context below. "
-                                "Review the rules below using the appropriate evidence: pixels for visuals, "
-                                "recorded settings and generation provenance for configuration. "
-                                "Output exactly one line VISUAL_QC: followed by a JSON "
-                                "array of objects with integer id, status (passed/failed/unverified), and reason "
-                                "(cite the frame or limitation). End with RESULT: done if the review was performed, "
-                                "even when it found defects. Never claim that a rule was checked without evidence.\n"
-                                + "\n".join(f"{i}. {rule}" for i, rule in enumerate(rules, 1))
-                                + "\n\n"
-                                + qc.review_context(self.doc(), report, voice_consent = voice_consent)
-                            ),
-                        }
-                    ],
-                    fresh = True,
-                )
-                visual = qc.visual_result(verdict, rules)
+            visual = self._by_eye(name, "by_eye", report, rules, voice_consent)
             report["visual_review"] = visual
             report["technical_passed"] = True
             report["passed"] = visual["status"] == "passed"
@@ -1070,6 +1131,55 @@ class Run:
             )
             approvals.record_certificate(self.workdir, certificate)
         return report
+
+    def _by_eye(
+        self,
+        name: str,
+        step: str,
+        report: dict,
+        rules: list[str],
+        voice_consent: Optional[dict],
+    ) -> dict:
+        """The rules nobody can measure, judged by a reviewer that sees the film's own frames."""
+        sheets = report.get("facts", {}).get("review_sheets") or []
+        if not sheets:
+            return {
+                "status": "incomplete",
+                "reason": "no complete set of review frames",
+                "checks": [],
+            }
+        language = (self.doc().get("brief") or {}).get("language")
+        verdict = self.plan(
+            name,
+            step,
+            "Evidence review of the exported film",
+            [
+                {
+                    "id": "by-eye",
+                    "agent": specialists.QC,
+                    "task": (
+                        "Open every contact sheet with view_image: "
+                        + ", ".join(sheets)
+                        + ". "
+                        "These are frames from the measured draft; request any necessary full-size frames "
+                        "together in one additional turn, using the paths in the context below. "
+                        "Review the rules below using the appropriate evidence: pixels for visuals, "
+                        "recorded settings and generation provenance for configuration. "
+                        "Output exactly one line VISUAL_QC: followed by a JSON "
+                        "array of objects with integer id, status (passed/failed/unverified), and reason "
+                        "(cite the frame or limitation"
+                        + (f"; written in the language {language!r}" if language else "")
+                        + "). End with RESULT: done if the review was performed, "
+                        "even when it found defects. Never claim that a rule was checked without evidence.\n"
+                        + "\n".join(f"{i}. {rule}" for i, rule in enumerate(rules, 1))
+                        + "\n\n"
+                        + qc.review_context(self.doc(), report, voice_consent = voice_consent)
+                    ),
+                }
+            ],
+            fresh = True,
+        )
+        return qc.visual_result(verdict, rules)
 
     def _fix(self, name: str, round_no: int, report: dict) -> None:
         by_owner: dict[str, list[dict]] = {}
@@ -1170,9 +1280,7 @@ class Run:
             self.app = certificate["app"]
         self._assemble(name, "current scene settings loaded in the app before delivery")
         doc = self.doc()
-        named = _film_name(doc)
-        plain = unicodedata.normalize("NFKD", named).encode("ascii", "ignore").decode().lower()
-        slug = re.sub(r"[^a-z0-9]+", "-", plain)[:40].strip("-") or "film"
+        slug = _film_slug(doc)
         os.makedirs(os.path.join(self.workdir, "deliver"), exist_ok = True)
         number = 1 + sum(
             1
@@ -1378,7 +1486,7 @@ TOOL = {
             "Quality & delivery for the sealed draft; never supply it on their behalf. "
             "Saved local voice takes require separate owner authorization in the app before quality control or delivery. "
             "A phase already done is not done again, and a run that stopped "
-            "goes on from where it stopped. variant (sequence, format, framing): render an independent draft from the approved storyboard and existing assets, without replacing the main edit or certifying the variant. Only use a format approved in the brief. framing defaults to contain (all picture visible, possible black bars); cover is a centred crop to fill the frame, which can cut off subjects at the sides. Use cover when the user requests it or explicitly delegates framing."
+            "goes on from where it stopped. variant (sequence, format, framing): the same film in another shape (say a vertical one), from the approved storyboard and existing assets, without touching the main film: it is rendered, measured and looked at by itself, and delivered in deliver/variants/ only if it passes. Only use a format approved in the brief. framing defaults to contain (all the picture visible, possible black bars); cover fills the frame and cuts the rest, following the subject of each scene. Use cover when the user requests it or leaves the framing to you."
         ),
         "parameters": {
             "type": "object",
@@ -1481,15 +1589,26 @@ def tool(
             ask_changes(workdir, str(arguments.get("notes") or ""))
             return "Noted: write the storyboard again with the user's changes (action storyboard)."
         if action == "variant":
-            result = variants.render(
-                workdir,
+            made = Run(
+                workdir, session_id = session_id, cancel_event = cancel_event, **plan_kwargs
+            ).variant(
                 arguments.get("sequence"),
                 arguments.get("format"),
                 arguments.get("framing", "contain"),
             )
-            return "Independent draft, NOT quality-certified or delivered: " + json.dumps(
-                result, ensure_ascii = False
-            )
+            if made["qc"] == "passed":
+                said = f"Variant delivered, with its own quality control passed: {made['delivered']}. "
+            elif made["qc"] == "incomplete":
+                said = (
+                    "The variant is a draft, NOT delivered: its review could not be finished. The same "
+                    "call again only does the review. "
+                )
+            else:
+                said = (
+                    "The variant is a draft, NOT delivered: its own quality control did not pass. Say what "
+                    "is wrong; a corrected one needs another sequence name. "
+                )
+            return said + json.dumps(made, ensure_ascii = False)
         if action == "run":
             result = run(workdir, session_id = session_id, cancel_event = cancel_event, **plan_kwargs)
             if result.get("done"):

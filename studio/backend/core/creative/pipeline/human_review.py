@@ -23,6 +23,19 @@ class ReviewError(ValueError):
     pass
 
 
+def _makes_the_film(doc: dict) -> list:
+    """Every asset but the films the project itself has delivered: one more of those changes nothing of
+    what the others were made from."""
+    used = {scene.get("asset") for scene in doc.get("scenes") or []}
+    return [
+        a
+        for a in doc.get("assets") or []
+        if a.get("id") in used
+        or a.get("origin") != "render"
+        or not str(a.get("path") or "").startswith("deliver/")
+    ]
+
+
 def production_digest(doc: dict) -> str:
     return hashlib.sha256(
         json.dumps(
@@ -30,7 +43,7 @@ def production_digest(doc: dict) -> str:
                 "brief": doc.get("brief"),
                 "style": doc.get("style"),
                 "scenes": doc.get("scenes"),
-                "assets": doc.get("assets"),
+                "assets": _makes_the_film(doc),
                 "music": (doc.get("timeline") or {}).get("music"),
             },
             sort_keys = True,

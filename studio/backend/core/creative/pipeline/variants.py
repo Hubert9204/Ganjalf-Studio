@@ -1,11 +1,14 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""Independent draft sequences from an approved storyboard; never a certified delivery."""
+"""Independent sequences of the film in another shape, from an approved storyboard. Each one is
+measured and looked at by itself (its report is in its own folder): what was found of the main film says
+nothing of a picture cut to another shape. Only a certified one is delivered."""
 
 from __future__ import annotations
 
 import json
 import os
 import re
+import shutil
 from pathlib import Path
 
 from core.creative import assets, layout, otio
@@ -13,7 +16,7 @@ from core.creative.apps import paths, service
 from core.creative.apps.ffmpeg import Ffmpeg
 from core.media import project as media
 
-from . import approvals, assemble, human_review, state
+from . import approvals, assemble, human_review, qc, state
 
 
 class VariantError(ValueError):
@@ -23,6 +26,11 @@ class VariantError(ValueError):
 _SEQUENCE = re.compile(r"[a-z0-9][a-z0-9_-]{0,39}")
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 _MANIFEST_LIMIT = 64 * 1024
+_ALIASES = {"16:9": "1280x720", "9:16": "720x1280", "1:1": "1080x1080"}
+WHOLE_SUBJECT = (
+    "The film was cut to another shape: in every scene the main subject is inside the frame, and its face "
+    "or the thing the scene is about is not cut away at an edge"
+)
 
 
 def _valid_sequence(sequence: str) -> bool:
@@ -113,10 +121,10 @@ def catalog(workdir: str, doc: dict) -> list[dict]:
                 status = "failed",
                 error = "interrupted before it finished; render it again with a new sequence name",
             )
-        # Never present draft metadata as a quality certification.
+        # The manifest is a file agents can edit: "passed" is what the server itself recorded.
         item.update(
             framing = manifest.get("framing", "contain"),
-            qc = "not_reviewed",
+            qc = quality_of(workdir, manifest, production),
             stale = production != manifest["production"],
             preview = False,
         )
@@ -134,6 +142,107 @@ def catalog(workdir: str, doc: dict) -> list[dict]:
             pass
         entries.append(item)
     return entries
+
+
+def size_of(doc: dict, format: str) -> tuple[int, int] | None:
+    """The approved frame a format names; None when the render will refuse it."""
+    wanted = _ALIASES.get(format, format) if isinstance(format, str) else ""
+    return next((s for s in assemble.frame_sizes(doc) if f"{s[0]}x{s[1]}" == wanted), None)
+
+
+def deliver(workdir: str, sequence: str, name: str) -> str:
+    """Copy the certified bytes into deliver/variants/, and only those."""
+    doc, _, _ = layout.read(workdir)
+    source = preview_file(workdir, sequence)
+    manifest = _manifest(source.parent)
+    if quality_of(workdir, manifest, human_review.production_digest(doc)) != "passed":
+        raise VariantError("this variant has no valid quality control: it is not delivered")
+    human_review.verified_voice_consent(workdir)
+    folder = Path(paths.resolve(workdir, "deliver/variants", write = True, app = "ffmpeg"))
+    if paths.project_relative(workdir, str(folder)) != "deliver/variants":
+        raise VariantError("deliver/variants must not be redirected")
+    folder.mkdir(parents = True, exist_ok = True)
+    number = 1
+    while (folder / f"{name}-{manifest['size']}-v{number}.mp4").exists():
+        number += 1
+    target = folder / f"{name}-{manifest['size']}-v{number}.mp4"
+    partial = target.with_suffix(".part")
+    try:
+        shutil.copyfile(source, partial)
+        if assets.sha256_of(str(partial)) != manifest["sha256"]:
+            raise VariantError("the delivered copy differs from the checked one")
+        os.replace(partial, target)
+    finally:
+        partial.unlink(missing_ok = True)
+    out = f"deliver/variants/{target.name}"
+
+    def record(doc: dict) -> None:
+        st = target.stat()
+        doc.setdefault("assets", []).append(
+            {
+                "id": assets._asset_id(doc, target.stem),  # noqa: SLF001
+                "path": out,
+                "origin": "render",
+                "kind": "video",
+                "sha256": manifest["sha256"],
+                "bytes": st.st_size,
+                "mtime_ns": st.st_mtime_ns,
+                "added": state.now(),
+                "by": f"director (variant {sequence})",
+            }
+        )
+
+    state.update(workdir, record)
+    return out
+
+
+def quality_of(workdir: str, manifest: dict, production: str) -> str:
+    """passed, failed, incomplete, or not_reviewed."""
+    certificate = manifest.get("certificate")
+    if (
+        isinstance(certificate, dict)
+        and certificate.get("sha256") == manifest.get("sha256")
+        and certificate.get("manifest") == production
+        and approvals.variant_recorded(workdir, manifest["sequence"], certificate)
+    ):
+        return "passed"
+    said = manifest.get("qc")
+    return said if said in ("failed", "incomplete") else "not_reviewed"
+
+
+def finished(workdir: str, sequence: str, format: str, framing: str) -> dict | None:
+    """The manifest of a draft that needs no new render: only its review is missing."""
+    try:
+        manifest = _manifest(_directory(workdir, sequence))
+        preview_file(workdir, sequence)
+    except VariantError:
+        return None
+    doc, _, _ = layout.read(workdir)
+    same = (
+        manifest["size"] == _ALIASES.get(format, format)
+        and manifest.get("framing", "contain") == framing
+        and manifest["production"] == human_review.production_digest(doc)
+    )
+    return manifest if same else None
+
+
+def note_quality(workdir: str, sequence: str, qc: str, certificate: dict | None = None) -> None:
+    directory = _directory(workdir, sequence)
+    manifest = _manifest(directory)
+    manifest["qc"] = qc
+    manifest.pop("certificate", None)
+    if certificate:
+        manifest["certificate"] = certificate
+        approvals.record_variant(workdir, sequence, certificate)
+    _save(directory, manifest)
+
+
+def _save(directory: Path, manifest: dict) -> None:
+    temporary = directory / "manifest.tmp"
+    temporary.write_text(
+        json.dumps(manifest, ensure_ascii = False, indent = 2) + "\n", encoding = "utf-8"
+    )
+    os.replace(temporary, directory / "manifest.json")
 
 
 def preview_file(workdir: str, sequence: str) -> Path:
@@ -154,8 +263,10 @@ def render(
     sequence: str,
     format: str,
     framing: str = "contain",
+    focus: dict | None = None,
 ) -> dict:
-    """Create one immutable-name draft bundle using an approved frame size and existing assets."""
+    """Create one immutable-name draft bundle using an approved frame size and existing assets.
+    ``focus``: by scene, where its subject is, for a cover that follows it."""
     if not _valid_sequence(sequence):
         raise VariantError(
             "sequence must be 1–40 lowercase letters, digits, hyphens or underscores"
@@ -168,10 +279,9 @@ def render(
     if not approvals.storyboard_approved(workdir, doc):
         raise VariantError("approve the current storyboard before creating a variant")
     formats = {f"{w}x{h}": (w, h) for w, h in assemble.frame_sizes(doc)}
-    aliases = {"16:9": "1280x720", "9:16": "720x1280", "1:1": "1080x1080"}
-    if not isinstance(format, str) or aliases.get(format, format) not in formats:
+    if not isinstance(format, str) or _ALIASES.get(format, format) not in formats:
         raise VariantError(f"format must be approved in the brief: {', '.join(formats)}")
-    format = aliases.get(format, format)
+    format = _ALIASES.get(format, format)
     for scene in doc.get("scenes") or []:
         if scene.get("voice_text") and not state.asset_by_id(doc, scene.get("voice_asset") or ""):
             raise VariantError(
@@ -192,6 +302,7 @@ def render(
             output = output,
             run = Ffmpeg(workdir)._run,
             framing = framing,
+            focus = focus if framing == "cover" else None,
         )
         if framing != "contain":
             raw["framing"] = framing
@@ -226,13 +337,12 @@ def render(
         "project": f"{prefix}/edit.{'fcproj' if app == 'filmcraft' else 'json'}",
     }
 
+    if focus and framing == "cover":
+        manifest["follows"] = sorted(focus)
+
     def save() -> None:
         # The directory name is reserved exclusively above. Replace metadata atomically.
-        temporary = directory / "manifest.tmp"
-        temporary.write_text(
-            json.dumps(manifest, ensure_ascii = False, indent = 2) + "\n", encoding = "utf-8"
-        )
-        os.replace(temporary, directory / "manifest.json")
+        _save(directory, manifest)
 
     _rendering.add(str(directory.resolve()))
     try:
@@ -259,6 +369,11 @@ def render(
         rendered = directory / "draft.mp4"
         if not rendered.is_file() or not rendered.stat().st_size:
             raise VariantError("the engine did not produce a movie")
+        try:
+            # The same loudness as the main film; what remains wrong is measured by its own check.
+            qc.master_audio(workdir, output, qc.rules_of(doc.get("style") or {})[0])
+        except qc.QcError as exc:
+            manifest["mastering"] = str(exc)[:300]
         manifest.update(status = "draft", film = output, sha256 = assets.sha256_of(str(rendered)))
         save()
         return manifest

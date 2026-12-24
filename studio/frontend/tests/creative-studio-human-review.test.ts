@@ -84,16 +84,20 @@ test("saved voice authorization is explicit and independent of quality approval"
   assert.doesNotMatch(render(true), /<button/);
 });
 
-test("independent variants have previews but never quality certification", () => {
+test("each variant says what its own quality control found, and nothing of the main film", () => {
   const ui = loadUi();
   const draft: VariantDraft = { sequence: "vertical", size: "720x1280", app: "filmcraft", status: "draft", qc: "not_reviewed", stale: true, preview: true, film: "renders/variants/vertical/draft.mp4", bytes: 42, sha256: "hash" };
   const failed: VariantDraft = { ...draft, sequence: "square", framing: "cover", status: "failed", stale: false, preview: false, error: "Render unavailable" };
   const html = renderToStaticMarkup(createElement(ui.VariantsPanel, { path: "/projects/p", tr: en => en, drafts: [draft, failed] }));
   assert.match(html, /FilmCraft/);
   assert.match(html, /720x1280/);
-  assert.match(html, /Fit to frame/);
-  assert.match(html, /Centre crop/);
-  assert.match(html, /Draft — not quality-certified/);
+  assert.match(html, /Whole picture/);
+  assert.match(html, /Fills the frame, following the subject/);
+  assert.match(html, /quality not checked yet/);
+  const say = (qc: VariantDraft["qc"]) => renderToStaticMarkup(createElement(ui.VariantsPanel, { path: "/projects/p", tr: en => en, drafts: [{ ...draft, qc }] }));
+  assert.match(say("passed"), /Its own quality control passed/);
+  assert.match(say("failed"), /did not pass/);
+  assert.match(say("incomplete"), /review was not finished/);
   assert.match(html, /From earlier production settings/);
   assert.match(html, /Render unavailable/);
   assert.equal((html.match(/Preview \/ download/g) ?? []).length, 1);

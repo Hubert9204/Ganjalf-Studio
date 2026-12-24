@@ -88,3 +88,11 @@ def record_certificate(workdir: str, certificate: dict) -> None:
 
 def certificate_recorded(workdir: str, certificate: dict) -> bool:
     return _recorded(workdir, CERTIFICATE, _digest(certificate))
+
+
+def record_variant(workdir: str, sequence: str, certificate: dict) -> None:
+    _record(workdir, f"{CERTIFICATE}:{sequence}", _digest(certificate))
+
+
+def variant_recorded(workdir: str, sequence: str, certificate: dict) -> bool:
+    return _recorded(workdir, f"{CERTIFICATE}:{sequence}", _digest(certificate))

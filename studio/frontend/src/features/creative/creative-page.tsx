@@ -76,13 +76,27 @@ export function AssetCard({ asset, path, tr }: { asset: Asset; path: string; tr:
   </article>;
 }
 
+/** The rules Ganjalf adds by itself, in the reader's language; the project's own stay as written. */
+function ruleText(rule: string, tr: Translate): string {
+  if (rule.startsWith("All titles are legible")) return tr("The titles can be read against what is behind them", "I titoli si leggono bene su quello che hanno dietro");
+  if (rule.startsWith("The film was cut to another shape")) return tr("The subject of every scene stays inside the frame", "Il soggetto di ogni scena resta dentro il quadro");
+  return rule;
+}
+
+function draftQuality(draft: VariantDraft, tr: Translate): string {
+  if (draft.qc === "passed") return tr("Its own quality control passed; delivered in deliver/variants", "Controllo qualità superato; consegnato in deliver/variants");
+  if (draft.qc === "failed") return tr("Draft: its own quality control did not pass", "Bozza: il suo controllo qualità non è superato");
+  if (draft.qc === "incomplete") return tr("Draft: its review was not finished", "Bozza: la revisione non è stata completata");
+  return tr("Draft: quality not checked yet", "Bozza: qualità non ancora controllata");
+}
+
 export function VariantsPanel({ drafts, path, tr }: { drafts: VariantDraft[]; path: string; tr: Translate }) {
-  return <Panel title={tr("Independent drafts", "Bozze indipendenti")}>
-    {!drafts.length && <p className="text-sm text-muted-foreground">{tr("No variants yet. Ask the director in the project chat to render an approved format.", "Nessuna variante. Chiedi al direttore nella chat del progetto di esportare un formato approvato.")}</p>}
+  return <Panel title={tr("The film in other shapes", "Il film in altri formati")}>
+    {!drafts.length && <p className="text-sm text-muted-foreground">{tr("None yet. Ask in the project chat, for example: make a vertical one too.", "Ancora nessuno. Chiedilo nella chat del progetto, per esempio: fanne anche uno verticale.")}</p>}
     <div className="grid gap-3 md:grid-cols-2">{drafts.map(draft => <article key={draft.sequence} className="min-w-0 space-y-2 rounded-lg border p-3">
       <h3 className="font-medium break-all">{draft.sequence}</h3>
-      <p className="text-sm">{draft.size} · {draft.app === "filmcraft" ? "FilmCraft" : "FFmpeg"} · {draft.framing === "cover" ? tr("Centre crop", "Ritaglio centrale") : tr("Fit to frame", "Adatta al fotogramma")}</p>
-      <p className="text-sm text-muted-foreground">{draft.status === "draft" ? tr("Draft — not quality-certified", "Bozza — qualità non certificata") : draft.status === "building" ? tr("Rendering or interrupted", "In esportazione o interrotta") : tr("Render failed", "Esportazione non riuscita")}</p>
+      <p className="text-sm">{draft.size} · {draft.app === "filmcraft" ? "FilmCraft" : "FFmpeg"} · {draft.framing === "cover" ? tr("Fills the frame, following the subject", "Riempie il quadro seguendo il soggetto") : tr("Whole picture", "Immagine intera")}</p>
+      <p className="text-sm text-muted-foreground">{draft.status === "draft" ? draftQuality(draft, tr) : draft.status === "building" ? tr("Rendering or interrupted", "In esportazione o interrotta") : tr("Render failed", "Esportazione non riuscita")}</p>
       {draft.stale && <Notice>{tr("From earlier production settings.", "Creata con impostazioni di produzione precedenti.")}</Notice>}
       {draft.error && <Notice error>{draft.error}</Notice>}
       {draft.preview && draft.film ? <Media key={draft.sha256 ?? draft.sequence} path={path} tr={tr} endpoint={"/variants/" + encodeURIComponent(draft.sequence) + "/file"} asset={{ id: draft.sequence, path: draft.film, kind: "video", origin: "render", bytes: draft.bytes, sha256: draft.sha256 }} /> : draft.status === "draft" && <Notice error>{tr("Draft movie unavailable.", "File della bozza non disponibile.")}</Notice>}
@@ -114,6 +128,22 @@ export function HumanReview({ request, path, tr, busy, submit }: { request: Revi
       <Action variant="default" disabled={busy || request.pending.some(item => !evidence[item.id]?.trim())} onClick={() => submit(evidence)}>{tr("Confirm my evidence for this draft", "Conferma le mie evidenze per questo draft")}</Action>
     </>}
   </Panel>;
+}
+
+/** What the person does next. The server's own `next` is written for the model. */
+export function nextStep(
+  pipeline: { phases: { phase: string; status: string }[]; storyboard_changed_since_approval?: boolean },
+  tr: Translate,
+): string {
+  const at = (phase: string) => pipeline.phases.find(p => p.phase === phase)?.status;
+  if (at("brief") !== "done") return tr("Describe the film in the project chat.", "Racconta il film nella chat del progetto.");
+  if (at("storyboard") === "waiting_approval") return tr("Read the storyboard and approve it, or say in the chat what to change.", "Leggi lo storyboard e approvalo, oppure scrivi nella chat che cosa cambiare.");
+  if (at("storyboard") !== "done") return tr("The director is writing the storyboard, in the project chat.", "Il direttore sta scrivendo lo storyboard, nella chat del progetto.");
+  if (pipeline.storyboard_changed_since_approval) return tr("The storyboard changed after your approval: ask in the chat to see it again.", "Lo storyboard è cambiato dopo la tua approvazione: chiedi nella chat di rivederlo.");
+  if (["qc", "delivery"].some(phase => at(phase) === "waiting_approval")) return tr("Something is needed from you in Quality & delivery.", "Serve qualcosa da te in Qualità e consegna.");
+  const left = ["build", "sound", "qc", "delivery"].find(phase => !["done", "skipped"].includes(at(phase) ?? ""));
+  if (left) return tr("To go on, ask in the project chat to continue the film.", "Per proseguire, chiedi nella chat del progetto di continuare il film.");
+  return tr("The film is delivered: you find it in Quality & delivery.", "Il film è consegnato: lo trovi in Qualità e consegna.");
 }
 
 const phaseNames: Record<string, [string, string]> = {
@@ -228,7 +258,7 @@ function Workspace({ id, title, tr }: { id: string; title: string; tr: Translate
               <p className={p.status === "done" ? "text-sm text-emerald-600 dark:text-emerald-400" : "text-sm text-muted-foreground"}>{statusNames[p.status] ? tr(...statusNames[p.status]) : p.status}</p>
             </div>)}
           </div>
-          {pipeline?.next && <p className="text-sm text-muted-foreground">{tr("Next:", "Prossimo passo:")} {pipeline.next}</p>}
+          {pipeline?.next && <p className="text-sm text-muted-foreground">{nextStep(pipeline, tr)}</p>}
         </Panel>
         <Panel title="Brief">
           <div className="whitespace-pre-wrap text-sm">{doc.brief.goal || tr("Describe the brief in the project chat to start the director.", "Descrivi il brief nella chat del progetto per avviare il direttore.")}</div>
@@ -289,7 +319,7 @@ function Workspace({ id, title, tr }: { id: string; title: string; tr: Translate
             {quality.visual_review && quality.visual_review.status !== "not_required" && <Notice error={quality.visual_review.status !== "passed"}>
               {quality.visual_review.status === "passed" ? tr("Evidence review passed", "Revisione delle evidenze superata") : quality.visual_review.status === "failed" ? tr("Evidence review failed — delivery blocked", "Revisione delle evidenze non superata — consegna bloccata") : tr("Evidence review incomplete — delivery blocked", "Revisione delle evidenze incompleta — consegna bloccata")}
               {quality.visual_review.reason && <p className="mt-1 text-sm">{quality.visual_review.reason}</p>}
-              {quality.visual_review.checks?.map(check => <p key={check.id} className="mt-1 text-sm">{quality.rules_to_check_by_eye?.[check.id - 1] ?? check.id}: {check.status === "passed" ? tr("Passed", "Superato") : check.status === "failed" ? tr("Failed", "Non superato") : tr("Unverified", "Non verificato")} {check.review_source === "human" && tr("(Owner evidence)", "(Evidenza del proprietario)")} · {check.reason}</p>)}
+              {quality.visual_review.checks?.map(check => <p key={check.id} className="mt-1 text-sm">{ruleText(quality.rules_to_check_by_eye?.[check.id - 1] ?? String(check.id), tr)}: {check.status === "passed" ? tr("Passed", "Superato") : check.status === "failed" ? tr("Failed", "Non superato") : tr("Unverified", "Non verificato")} {check.review_source === "human" && tr("(Owner evidence)", "(Evidenza del proprietario)")} · {check.reason}</p>)}
             </Notice>}
             {!quality.visual_review && Boolean(quality.rules_to_check_by_eye?.length) && <Notice>{tr("Evidence review not completed yet.", "Revisione delle evidenze non ancora completata.")}</Notice>}
             <p className="text-sm break-all">{quality.film} · {quality.checked_at}</p>
@@ -301,7 +331,7 @@ function Workspace({ id, title, tr }: { id: string; title: string; tr: Translate
         {voiceConsent && <VoiceConsent key={voiceConsent.scope} request={voiceConsent} tr={tr} busy={busy} submit={() => void change(() => creative(path + "/qc/voice-consent", "POST", { scope: voiceConsent.scope, authorize: true }), tr("Voice authorization recorded.", "Autorizzazione vocale registrata."))} />}
         {reviewRequest && <HumanReview key={reviewRequest.token} request={reviewRequest} path={path} tr={tr} busy={busy} submit={evidence => void change(() => creative(path + "/qc/evidence", "POST", { token: reviewRequest.token, evidence }), tr("Evidence recorded.", "Evidenze registrate."))} />}
         <Panel title={tr("Delivered versions", "Versioni consegnate")}>
-          {doc.versions.map(v => <div key={v.id} className="space-y-2 border-b pb-3 last:border-0"><p className="text-sm font-medium">{v.id} · {v.at}</p><p className="text-sm">{v.note}</p>{Boolean(v.changed_after_approval?.length) && <details className="text-sm"><summary>{tr("Changes after approval", "Modifiche dopo l’approvazione")}</summary><pre className="mt-2 whitespace-pre-wrap text-xs">{JSON.stringify(v.changed_after_approval, null, 2)}</pre></details>}{doc.assets.filter(a => a.path in (v.files ?? {})).map(a => <AssetCard key={a.id} asset={a} path={path} tr={tr} />)}</div>)}
+          {doc.versions.map(v => <div key={v.id} className="space-y-2 border-b pb-3 last:border-0"><p className="text-sm font-medium">{v.id} · {v.at}</p>{v.note && <p className="text-sm">{v.note === "delivered by the pipeline" ? tr("Delivered after its quality control", "Consegnato dopo il controllo qualità") : v.note}</p>}{Boolean(v.changed_after_approval?.length) && <details className="text-sm"><summary>{tr("Changes after approval", "Modifiche dopo l’approvazione")}</summary><pre className="mt-2 whitespace-pre-wrap text-xs">{JSON.stringify(v.changed_after_approval, null, 2)}</pre></details>}{doc.assets.filter(a => a.path in (v.files ?? {})).map(a => <AssetCard key={a.id} asset={a} path={path} tr={tr} />)}</div>)}
           {!doc.versions.length && <p className="text-sm text-muted-foreground">{tr("Nothing delivered yet.", "Nessuna consegna.")}</p>}
         </Panel>
       </>}

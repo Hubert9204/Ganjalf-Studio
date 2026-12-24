@@ -100,6 +100,25 @@ def filling(path: str, size: tuple[int, int], run: Callable[[str, int], str]) ->
     return camera("still", size, 0, 0) if 0.002 < apart <= _SAME_SHAPE else ""
 
 
+def following(points: list, size: tuple[int, int]) -> str:
+    """The filter that cuts a picture or a clip to the shape of the film around its subject.
+    ``points``: [(seconds, x, y)], where the subject is, 0 to 1; between two of them it glides."""
+    width, height = size
+
+    def path(axis: int) -> str:
+        said = f"{points[-1][axis]:.4f}"
+        for here, after in reversed(list(zip(points, points[1:]))):
+            pace = (after[axis] - here[axis]) / max(0.001, after[0] - here[0])
+            glide = f"{here[axis]:.4f}+({pace:.5f})*max(0,t-{here[0]:.3f})"
+            said = f"if(lt(t,{after[0]:.3f}),{glide},{said})"
+        return said
+
+    return (
+        f"crop=w='trunc(min(iw,ih*{width}/{height}))':h='trunc(min(ih,iw*{height}/{width}))'"
+        f":x='min(max(iw*({path(1)})-ow/2,0),iw-ow)':y='min(max(ih*({path(2)})-oh/2,0),ih-oh)':exact=1"
+    )
+
+
 def camera(motion: str, size: tuple[int, int], seconds: float, fps: int) -> str:
     """A slow move over a picture. ``perspective`` works between pixels, so it does not shake as
     zoompan does."""

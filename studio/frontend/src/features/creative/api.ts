@@ -42,7 +42,7 @@ export interface Document {
 export type Originals = Record<"ok" | "changed" | "missing" | "unknown" | "problems", string[]>;
 export interface VariantDraft {
   sequence: string; size: string; app: "filmcraft" | "ffmpeg"; framing?: "contain" | "cover";
-  status: "building" | "draft" | "failed"; qc: "not_reviewed";
+  status: "building" | "draft" | "failed"; qc: "not_reviewed" | "passed" | "failed" | "incomplete"; 
   stale: boolean; preview: boolean; bytes?: number; film?: string; sha256?: string; error?: string;
 }
 export interface ProjectState {

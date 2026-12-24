@@ -188,8 +188,10 @@ def media_project(
     output: str = "renders/draft.mp4",
     run: Optional[Callable[[str, int], str]] = None,
     framing: str = "contain",
+    focus: Optional[dict] = None,
 ) -> dict:
-    """The media.json of the storyboard. AssemblyError names what is missing."""
+    """The media.json of the storyboard. AssemblyError names what is missing. ``focus``: by scene, where
+    its subject is (look.following), to cut its picture to this shape around it."""
     scenes = doc.get("scenes") or []
     if not scenes:
         raise AssemblyError("the storyboard has no scenes", owner = "director")
@@ -235,6 +237,16 @@ def media_project(
                 move = look.camera(scene["motion"], (width, height), float(seconds), FPS)
         elif kind == "video" and run is not None and asset.get("origin") == "generated":
             move = look.filling(clip["file"], (width, height), run)
+        around = (focus or {}).get(sid)
+        if around and run is not None and not asset.get("card"):
+            # Cut here, so every app shows the same part of the picture; then it fills the film, and
+            # a still one can have its camera move.
+            motion = scene.get("motion", "still") if kind == "image" or backed else "still"
+            move = (
+                look.following(around, (width, height))
+                + ","
+                + look.camera(motion, (width, height), float(seconds), FPS)
+            )
         # A still picture stays a picture: only a moving one can come in from black.
         opening = opening if kind == "video" or move else 0.0
         changed = scene.get("look") or move or opening
@@ -331,10 +343,10 @@ def media_project(
     }
 
 
-def closing_fade(workdir: str) -> float:
+def closing_fade(workdir: str, media: str = MEDIA) -> float:
     """Seconds the storyboard's film fades out over, never more than CLOSING_FADE; 0 if unknown."""
     try:
-        with open(os.path.join(workdir, *MEDIA.split("/")), encoding = "utf-8") as handle:
+        with open(os.path.join(workdir, *media.split("/")), encoding = "utf-8") as handle:
             seconds = float(json.load(handle).get("fade_out") or 0.0)
     except (OSError, ValueError, TypeError, AttributeError):
         return 0.0
