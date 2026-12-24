@@ -23,6 +23,8 @@ AGENT = "game-review"
 REQUEST = ".ganjalf/request.json"
 VERDICT = ".ganjalf/review.json"
 SHEET = "pictures/review-1.jpg"
+WHO = "pictures/review-2.jpg"
+_PLAYED = "who-is-played"
 _FACTS = 9000
 
 DEFINITION = {
@@ -142,7 +144,7 @@ def steps(game: Path, first: list[dict]) -> list[dict]:
     player = data.get("player") if isinstance(data.get("player"), dict) else {}
     out: list[dict] = []
     if player.get("model"):
-        out.append({"do": "model", "name": "who-is-played", "asset": str(player["model"])})
+        out.append({"do": "model", "name": _PLAYED, "asset": str(player["model"])})
     out.append(first[0])
     people = data.get("characters")
     for name in list(people)[:1] if isinstance(people, dict) else []:
@@ -152,13 +154,17 @@ def steps(game: Path, first: list[dict]) -> list[dict]:
 
 def make_sheet(workdir: str, game: Path, taken: dict) -> Optional[str]:
     """The pictures as the reviewer opens them; None when the engine took none."""
-    from PIL import Image
-
     source = taken.get("sheet") or next(iter(taken.get("pictures") or []), None)
     if not source:
         return None
     source = Path(workdir, source) if not os.path.isabs(source) else Path(source)
-    target = game / SHEET
+    return _page(source, game, SHEET)
+
+
+def _page(source: Path, game: Path, name: str) -> Optional[str]:
+    from PIL import Image
+
+    target = game / name
     try:
         with Image.open(source) as picture:
             page = picture.convert("RGB")
@@ -167,13 +173,61 @@ def make_sheet(workdir: str, game: Path, taken: dict) -> Optional[str]:
         page.save(target, quality = 88)
     except (OSError, ValueError):
         return None
-    return f"{game.name}/{SHEET}"
+    return f"{game.name}/{name}"
+
+
+# ---------------------------------------------------------------- a witness who knows nothing
+
+
+def witness(game: Path, ask: Callable[[dict], str]) -> str:
+    """Who is played, told by somebody who knows neither the request nor the names in the data.
+
+    A reviewer that had read "Marina, the girl with the sword" looked at a knight in a closed helmet and
+    wrote that the girl was there; so had the author, twice. Asked only what it sees, it says a knight."""
+    picture = _page(game / "pictures" / f"{_PLAYED}.png", game, WHO)
+    if picture is None:
+        return ""
+    report = ask(
+        {
+            "goal": "What does this picture show?",
+            "tasks": [
+                {
+                    "id": "witness",
+                    "agent": AGENT,
+                    "task": (
+                        f"Open {picture} with view_image. It shows one figure of a video game from several "
+                        "sides. Nobody will tell you who it is meant to be: say only what can be seen, and "
+                        "do not guess what is covered.\n"
+                        "Write exactly one line SEEN: followed by a JSON object: "
+                        '{"what": "person, animal, robot, ...", "looks_like": "man, woman, boy, girl, or '
+                        'cannot tell", "face": "visible or covered", "hair": "...", "wears": "...", '
+                        '"holds": "...", "a_stranger_would_call_it": "two or three words"}. '
+                        "End with RESULT: done."
+                    ),
+                }
+            ],
+        }
+    )
+    found = re.search(r"^\W*SEEN\W*?:\W*?(?=\{)", str(report or ""), re.M)
+    if found is None:
+        return ""
+    try:
+        seen, _end = json.JSONDecoder().raw_decode(report, found.end())
+    except ValueError:
+        return ""
+    return json.dumps(_short(seen), ensure_ascii = False)[:900]
 
 
 # ---------------------------------------------------------------- the verdict
 
 
-def question(said: list[str], what: str, sheet: str, names: list[str]) -> str:
+def question(
+    said: list[str],
+    what: str,
+    sheet: str,
+    names: list[str],
+    seen: str = "",
+) -> str:
     return (
         f"Open {sheet} with view_image. Its pictures, in order: {', '.join(names)}"
         " (who-is-played shows the player's character from several sides).\n\n"
@@ -181,7 +235,16 @@ def question(said: list[str], what: str, sheet: str, names: list[str]) -> str:
         f"{request_review.listed(said)}\n\n"
         "THE GAME'S DATA:\n"
         f"{what}\n\n"
-        "First write down every thing the user asked of the game that can be checked: who is played "
+        + (
+            "WHO IS PLAYED, as described by somebody who saw only the picture and knew neither the request "
+            f"nor the data:\n{seen}\n"
+            "For how the player's character looks, this counts and the names in the data do not. A girl or "
+            "a woman was asked for and this says man, knight or cannot tell: failed. The same for every "
+            "other look the user asked for and this does not find.\n\n"
+            if seen
+            else ""
+        )
+        + "First write down every thing the user asked of the game that can be checked: who is played "
         "(woman or man, person or animal, clothes), place, time, style, kind of play, numbers of things, "
         "people, enemies, objects, story, ending, language. One thing each, in the user's own terms, at "
         f"most {request_review.MOST_POINTS}; nothing they did not ask, no wish of yours, nothing about how you were asked "
@@ -238,7 +301,7 @@ def judge(
     if sheet is None:
         return {"skipped": "the engine took no pictures"}
     names = [str(step["name"]) for step in wanted if step.get("name")]
-    task = question(said, facts(game), sheet, names)
+    task = question(said, facts(game), sheet, names, witness(game, ask))
     report = ask(
         {
             "goal": "Is it the game the user asked for?",

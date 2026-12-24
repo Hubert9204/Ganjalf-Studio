@@ -229,3 +229,36 @@ def test_why_there_is_no_verdict_is_said_as_it_is(tmp_path):
     more = cut.replace('"fai', '"failed", "reason": "un cavaliere"}, {"id": 2, "asked": "le cam')
     assert judged(more)["points"][0]["reason"] == "un cavaliere"
     assert not (game / review.VERDICT).exists()
+
+
+def test_who_is_played_is_told_by_somebody_who_does_not_know_who_it_should_be(tmp_path):
+    """Knowing that a girl was asked for, the author and the reviewer both saw one in a closed helmet.
+    Asked only what it saw, the same model answered: "toy knight", "cannot tell"."""
+    game = make_game(tmp_path)
+    pictures = game / "pictures"
+    pictures.mkdir(exist_ok = True)
+    asked = []
+    seen = '{"looks_like": "cannot tell", "a_stranger_would_call_it": "toy knight"}'
+
+    def ask(plan):
+        asked.append(plan["tasks"][0]["task"])
+        if plan["tasks"][0]["id"] == "witness":
+            return f"Plan p: 1/1 tasks completed.\nSEEN: {seen}\nRESULT: done"
+        return reply(KNIGHT)
+
+    def take(steps):
+        for step in steps:
+            (pictures / f"{step['name']}.png").write_bytes(_png())
+        return {"ok": True, "sheet": str(pictures / "who-is-played.png")}
+
+    first = [{"do": "shot", "name": "start"}]
+    points = review.judge(str(tmp_path), game, ["una ragazza con la spada"], take, first, ask)[
+        "points"
+    ]
+    assert points[0]["status"] == "failed"
+    blind, judge = asked
+    assert "ragazza" not in blind and "girl" in blind  # among the answers it may give, nothing more
+    assert agents.sheets_named(blind) == {f"{game.name}/pictures/review-2.jpg"}
+    assert "toy knight" in judge and "una ragazza con la spada" in judge
+    # A witness that says nothing useful takes nothing away from the review.
+    assert review.witness(game, lambda plan: "Error: no model") == ""
