@@ -1,12 +1,13 @@
 # Notte del 24/12/2026: stato del lavoro (checkpoint)
 
-Aggiornato alle 05:35. Commit di riferimento all'inizio: `b933199` (CI verde).
+Aggiornato alle 07:15. Commit di riferimento all'inizio: `b933199` (CI verde).
 
 | | |
 |---|---|
 | Prima ondata su GitHub | `fe631c0` … `397290d` (8 commit), CI verde |
-| Seconda ondata | da `eaf0e4f` in poi, un solo push alle 05:35 |
-| Milestone in corso | M4 (il gioco esportato parte davvero?), poi difetti di M1, M5 e M7 |
+| Seconda ondata | `eaf0e4f` … `085f7c6`, un controllo rosso corretto nella terza |
+| Terza ondata | da `1288159` in poi |
+| Milestone in corso | Nessuna: sessione chiusa con il rapporto |
 | Versione installata sul PC | `b933199`: le correzioni di stanotte non sono provabili lì finché l'utente non aggiorna |
 
 ## Prove vere sul PC (Qwen4-35B-A3B)
@@ -19,7 +20,10 @@ Aggiornato alle 05:35. Commit di riferimento all'inizio: `b933199` (CI verde).
 6. Modifica successiva dello stesso gioco (cucciolo che segue, orso più debole): finita ed esportata in 29 minuti.
 7. Immagini e ragionamento: 174 token riletti dopo ogni immagine contro 40.131 (`0984218`).
 
+8. Il file esportato dell'isola è stato avviato dal modello sul PC, senza schermo.
+9. QA-NOTTE-GIOCO-3 (trenino, da zero): finito, esportato per due sistemi e modificato una volta.
+
 ## Prossime azioni
 
-- Far partire il file esportato, non il progetto.
-- Rapporto finale: `docs/notte-2026-12-24/RAPPORTO.md`.
+- Dopo l'aggiornamento dell'utente: provare dal vivo agenti creativi, pagina delle applicazioni, `content`, immagini.
+- Tutto il resto è in `RAPPORTO.md`.

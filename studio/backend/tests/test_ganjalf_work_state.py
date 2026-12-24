@@ -73,6 +73,19 @@ def test_the_record_lists_tasks_files_checks_and_servers():
     assert "bg1: npx vite --port 5173 at http://localhost:5173/" in block
 
 
+def test_a_whole_file_sent_as_content_is_created_or_written_again():
+    block = work_state_block(
+        _run()
+        + [
+            _call("g", "edit_file", {"path": "src/new.ts", "content": "x"}),
+            _result("g", "Created new.ts (1 lines)"),
+            _call("h", "edit_file", {"path": "src/old.ts", "content": "y"}),
+            _result("h", "Wrote old.ts again (1 lines; it had 9)"),
+        ]
+    )
+    assert "src/new.ts (created)" in block and "src/old.ts (edited)" in block
+
+
 def test_a_stopped_job_and_a_chat_without_tools_leave_nothing_stale():
     messages = _run() + [
         _call("f", "terminal_kill", {"id": "bg1"}),

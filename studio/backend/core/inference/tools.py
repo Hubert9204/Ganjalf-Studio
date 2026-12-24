@@ -13266,15 +13266,21 @@ def _edit_file_receipt(
     head = f"Edited {name} ({count} replacement{plural})"
     if not taken:
         return head
+    # How it ends, so that a receipt cut short is not taken for a file cut short, or the reverse.
+    last = next((line for line in reversed(new.split("\n")) if line.strip()), "").strip()
+    rest = (
+        "(the rest is not shown here, but all you sent was written; it ends with: "
+        f"{last[-100:]})"
+    )
     if len(taken) > _EDIT_FILE_DIFF_LINES:
         # An exact remaining count would cost the full diff this avoids.
-        diff = taken[:_EDIT_FILE_DIFF_LINES] + ["... (more diff lines)"]
+        diff = taken[:_EDIT_FILE_DIFF_LINES] + [rest]
     else:
         diff = taken
     diff = [
         line
         if len(line) <= _EDIT_FILE_DIFF_LINE_CHARS
-        else f"{line[:_EDIT_FILE_DIFF_LINE_CHARS]}... (+{len(line) - _EDIT_FILE_DIFF_LINE_CHARS} chars)"
+        else f"{line[:_EDIT_FILE_DIFF_LINE_CHARS]}... (+{len(line) - _EDIT_FILE_DIFF_LINE_CHARS} chars, all in the file)"
         for line in diff
     ]
     # Shift hunks from window to real file line numbers.
@@ -13282,7 +13288,7 @@ def _edit_file_receipt(
         diff = [_edit_file_shift_hunk(line, first_line - 1) for line in diff]
     body = "\n".join(diff)
     if len(body) > _EDIT_FILE_DIFF_CHARS:
-        body = body[:_EDIT_FILE_DIFF_CHARS] + "\n... (receipt truncated)"
+        body = body[:_EDIT_FILE_DIFF_CHARS] + "...\n" + rest
     return head + "\n" + body
 
 
@@ -13471,10 +13477,19 @@ def _note_project_place(session_id, arguments, result, disable_sandbox) -> None:
         logger.debug("project place not noted", exc_info = True)
 
 
+def _holds_text(target: str) -> bool:
+    try:
+        return os.path.isfile(target) and os.path.getsize(target) > 0
+    except OSError:
+        return False
+
+
 def _created_receipt(name: str, new: str) -> str:
-    from .command_shapes import literal_newline_note
-    return f"Created {name} ({new.count(chr(10)) + 1 if new else 0} lines)" + literal_newline_note(
-        name, new
+    from .command_shapes import cut_off_note, literal_newline_note
+    return (
+        f"Created {name} ({new.count(chr(10)) + 1 if new else 0} lines)"
+        + literal_newline_note(name, new)
+        + cut_off_note(name, new)
     )
 
 
@@ -13490,7 +13505,8 @@ def _edit_file_parse_edits(raw) -> "tuple[list[tuple[str, str, bool]], str]":
     if not isinstance(raw, list) or not raw:
         return [], (
             "Error: 'edits' must be a non-empty array of {old_string, new_string} "
-            "objects. Send every change to this file as separate entries in it."
+            "objects. Send every change to this file as separate entries in it; for a whole "
+            "file, send its text as 'content' instead."
         )
     if len(raw) > _MAX_EDITS_PER_CALL:
         return [], (
@@ -13700,7 +13716,14 @@ def _edit_file_apply(
     # lifts the containment that would otherwise keep it out.
     if _references_studio_credential(str(arguments.get("path") or "")):
         return _STUDIO_CREDENTIAL_BLOCKED
-    edits, error = _edit_file_parse_edits(arguments.get("edits"))
+    content = arguments.get("content")
+    if content is not None and arguments.get("edits"):
+        return "Error: send 'content' (the whole file) or 'edits' (changes to it), not both."
+    if content is not None and not isinstance(content, str):
+        return "Error: 'content' is the text of the file: it must be a string."
+    edits, error = _edit_file_parse_edits(
+        arguments.get("edits") if content is None else [{"old_string": "", "new_string": content}]
+    )
     if error:
         return error
     target, error = _edit_file_resolve(
@@ -13722,7 +13745,10 @@ def _edit_file_apply(
         history.update(_history_begin_file(session_id, target))
     name = os.path.basename(target)
     # Before the no-op check: both strings empty is how a zero-byte file is created.
-    if not edits[0][0]:
+    rewrite = content is not None and _holds_text(target)
+    if rewrite and not content.strip():
+        return f"Error: 'content' is empty and '{name}' is not: nothing was written."
+    if not edits[0][0] and not rewrite:
         if len(edits) > 1:
             return (
                 "Error: an empty 'old_string' creates the file, so it cannot be "
@@ -13740,6 +13766,8 @@ def _edit_file_apply(
             created.append(target)
         return result
     for index, (old, new, _) in enumerate(edits, 1):
+        if rewrite:
+            break
         if not old:
             return (
                 f"Error: edit {index} has an empty 'old_string'. Only a single edit "
@@ -13790,9 +13818,17 @@ def _edit_file_apply(
     before, newline, bom, error = _edit_file_decode(data, target)
     if error:
         return error
-    after, total, first_old, first_new, change_at, error = _edit_file_apply_all(before, edits, name)
-    if error:
-        return error
+    if rewrite:
+        after = content.replace("\r\n", "\n")
+        total, first_old, first_new, change_at = 1, before, after, 0
+        if after == before:
+            return f"Error: '{name}' already holds exactly this text; nothing to change."
+    else:
+        after, total, first_old, first_new, change_at, error = _edit_file_apply_all(
+            before, edits, name
+        )
+        if error:
+            return error
     error = _creative_manifest_refusal(target, before, after)
     if error:
         return error
@@ -13807,19 +13843,25 @@ def _edit_file_apply(
     if error:
         return error
     # Windowed around the first replacement, rather than diffing the whole file.
-    from .command_shapes import literal_newline_note, removed_definitions_note
+    from .command_shapes import cut_off_note, literal_newline_note, removed_definitions_note
 
     return (
-        _edit_file_receipt(
-            before,
-            first_old,
-            first_new,
-            name,
-            total,
-            change_at = change_at,
+        (
+            f"Wrote {name} again ({len(after.splitlines())} lines; it had "
+            f"{len(before.splitlines())})"
+            if rewrite
+            else _edit_file_receipt(
+                before,
+                first_old,
+                first_new,
+                name,
+                total,
+                change_at = change_at,
+            )
         )
         + removed_definitions_note(name, before, after)
         + literal_newline_note(name, first_new)
+        + cut_off_note(name, first_new)
     )
 
 
@@ -14147,7 +14189,8 @@ EDIT_FILE_TOOL = {
             "Each must match exactly one place unless it sets replace_all; if any matches "
             "none or several, nothing is written. Paths are relative to the working "
             "directory. A successful call means the file holds what you sent, so do not "
-            "read it back."
+            "read it back. To create a file, or to write a whole file again, send content "
+            "in place of edits."
         ),
         "parameters": {
             "type": "object",
@@ -14155,6 +14198,15 @@ EDIT_FILE_TOOL = {
                 "path": {
                     "type": "string",
                     "description": "File to edit, relative to the working directory.",
+                },
+                # A string of its own, not inside an array: most local models write it as plain text, so
+                # one quote left without its escape no longer cuts a file of 400 lines in the middle.
+                "content": {
+                    "type": "string",
+                    "description": (
+                        "The whole text of the file, in place of edits: for a new file or one "
+                        "to write again from start to end."
+                    ),
                 },
                 "edits": {
                     "type": "array",
@@ -14189,7 +14241,7 @@ EDIT_FILE_TOOL = {
                     },
                 },
             },
-            "required": ["path", "edits"],
+            "required": ["path"],
         },
     },
 }

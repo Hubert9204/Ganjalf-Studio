@@ -25,7 +25,8 @@ script Python senza asset.
 3. `check` convalida i dati, costruisce il mondo (`toolkit/worldgen.py`), importa e **gioca** i passi
    chiesti, senza grafica: pochi secondi.
 4. `look` fotografa luoghi e momenti; l'agente guarda le immagini e corregge.
-5. `export` produce i programmi per Linux e Windows in `build/`.
+5. `export` produce i programmi per Linux e Windows in `build/`, apre in una finestra quello per Linux e lo
+   fotografa (`pictures/exported.png`). Quello per Windows non si può aprire qui.
 
 ## Stile
 
@@ -34,6 +35,13 @@ script Python senza asset.
 * Senza quella riga il mondo resta nello stile dipinto di prima.
 * `find` con `show` fotografa i modelli trovati: l'agente li guarda prima di scegliere, e se non trova nulla di
   adatto ne costruisce uno con `model`.
+
+## Animali e compagni
+
+* Cani, cuccioli, gatti, lupi, volpi, orsi, cervi, cavalli, mucche, maiali e pecore hanno una pelle unica e
+  liscia. `kit.quadruped` ne fa di nuovi, `kit.flesh` dà la stessa pelle a qualunque forma.
+* `"companions": ["puppy"]` in `game.json`, o `Game.befriend("puppy")`, dà al giocatore un compagno che lo segue,
+  avvisa quando un nemico è vicino, combatte, non può essere ferito e resta nei salvataggi.
 
 ## Armi da fuoco
 
@@ -52,6 +60,6 @@ testa, in prima e in terza persona. L'agente scrive solo i dati (guida `shooter`
 
 ## Limiti attuali
 
-* Animali e mostri del kit restano stilizzati anche nei mondi realistici.
+* Animali e mostri del kit restano stilizzati anche nei mondi realistici: pelle liscia, senza pelo.
 * Il kit si installa solo su Linux x86_64 (i giochi esportati funzionano anche su Windows).
 * I fotogrammi al secondo non sono misurabili nei controlli, perché non usano la scheda video.

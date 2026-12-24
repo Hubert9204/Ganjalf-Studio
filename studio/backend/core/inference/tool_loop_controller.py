@@ -54,6 +54,8 @@ _CANONICAL_HEAL_ARG = {
     "render_html": "code",
     # web_search declares no required argument (a `url`-only call fetches), but a bare string is a query.
     "web_search": "query",
+    # Needs a path AND content or edits, which its schema cannot say: broken text is not a path.
+    "edit_file": None,
 }
 
 # Read by `execute_tool` to report the real problem instead of a missing key.

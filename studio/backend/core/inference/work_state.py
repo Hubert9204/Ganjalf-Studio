@@ -107,7 +107,7 @@ def work_state_block(messages: list[dict]) -> str:
             path = str(args.get("path") or "").strip()
             if path and not result.startswith("Error"):
                 edits = args.get("edits") if isinstance(args.get("edits"), list) else []
-                created = any(
+                created = (bool(args.get("content")) and not result.startswith("Wrote ")) or any(
                     isinstance(e, dict) and not str(e.get("old_string") or "") for e in edits
                 )
                 # A file created earlier stays "created"; a later edit only moves it to the end.

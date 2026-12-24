@@ -187,3 +187,69 @@ def test_one_wrong_tool_name_does_not_end_the_work():
     go("render_page", {"page": 1})
     assert "final answer" in go("render_page", {"page": 1}).noop_result
     assert loop.force_final_answer
+
+
+def _edited(tmp_path, monkeypatch, **arguments):
+    from core.inference import tools
+    monkeypatch.setattr(tools, "_get_workdir", lambda _s: str(tmp_path))
+    return tools._edit_file(arguments, session_id = "s")
+
+
+SCRIPT = "\n".join(f"var value_{i} := {i}" for i in range(300))
+
+
+def test_a_long_edit_says_how_it_ends(tmp_path, monkeypatch):
+    target = tmp_path / "main.gd"
+    target.write_text("start\n", encoding = "utf-8")
+    long_lines = "\n".join(["x" * 180] * 90)
+    for old, new, end in (("start", SCRIPT, "var value_299 := 299"), (SCRIPT, long_lines, "x")):
+        said = _edited(
+            tmp_path,
+            monkeypatch,
+            path = "main.gd",
+            edits = [{"old_string": old, "new_string": new}],
+        )
+        assert said.startswith("Edited main.gd (1 replacement)"), said
+        assert "all you sent was written; it ends with: " in said and said.endswith(f"{end})")
+        assert len(said) < 4600
+
+
+def test_a_text_cut_by_a_quote_is_told_with_the_way_to_go_on(tmp_path, monkeypatch):
+    """Seen live: a quote without its backslash ended the text inside the JSON of 'edits'."""
+    cut = SCRIPT + '\n\t_flash("Fermati del tutto nella stazione!'
+    for path, how in (
+        ("a.gd", {"edits": [{"old_string": "", "new_string": cut}]}),
+        ("b.gd", {"content": cut}),
+    ):
+        said = _edited(tmp_path, monkeypatch, path = path, **how)
+        assert "stops in the middle of a line" in said and "Fermati del tutto" in said
+        assert (tmp_path / path).read_text(encoding = "utf-8") == cut
+    whole = _edited(tmp_path, monkeypatch, path = "c.gd", content = SCRIPT)
+    assert whole.startswith("Created c.gd (300 lines)") and "middle of a line" not in whole
+
+
+def test_a_whole_file_goes_in_content(tmp_path, monkeypatch):
+    target = tmp_path / "main.gd"
+    assert _edited(tmp_path, monkeypatch, path = "main.gd", content = "a\nb\n").startswith("Created")
+    assert "__FILES__" in _edited(tmp_path, monkeypatch, path = "new.gd", content = "a")
+    said = _edited(tmp_path, monkeypatch, path = "main.gd", content = 'say("ciao")\n' * 3)
+    assert said.startswith("Wrote main.gd again (3 lines; it had 2)"), said
+    assert target.read_text(encoding = "utf-8") == 'say("ciao")\n' * 3
+    # Nothing is written by a call that makes no sense, or that would only empty the file.
+    for wrong in (
+        {"content": ""},
+        {"content": 5},
+        {"content": 'say("ciao")\n' * 3},
+        {"content": "x", "edits": [{"old_string": "say", "new_string": "z"}]},
+        {},
+    ):
+        assert _edited(tmp_path, monkeypatch, path = "main.gd", **wrong).startswith("Error"), wrong
+    assert target.read_text(encoding = "utf-8") == 'say("ciao")\n' * 3
+    outside = _edited(tmp_path, monkeypatch, path = "../out.gd", content = "x")
+    assert outside.startswith("Error") and not (tmp_path.parent / "out.gd").exists()
+
+
+def test_a_whole_file_in_content_is_seen_by_hooks():
+    from core.plugins import hooks
+    seen = hooks.claude_tool("edit_file", {"path": "a.py", "content": "x"}, "/w")
+    assert seen == ("Write", {"file_path": "/w/a.py", "content": "x"})

@@ -12,7 +12,7 @@ How a game is made here (the engine is Godot 4.8, the language is GDScript):
    copied in when a script or a scene names their "load" path.
 2. Read the guides you need: style (first: how the game is to look, and where its models come from),
    world, game, rules, models, test; shooter for any game with firearms.
-3. Write world.json and game.json, whole, with edit_file and an empty old_string: the samples may be
+3. Write world.json and game.json, whole, with edit_file's content: the samples may be
    replaced that way once; after that change them piece by piece. Keep the names of places the same in both.
 4. check: builds the world, imports everything and runs the game. Fix what it reports.
 5. look: photographs places and moments. Open the sheet with view_image and judge it as a player

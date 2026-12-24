@@ -238,6 +238,26 @@ def literal_newline_note(path: str, text: str) -> str:
     )
 
 
+def cut_off_note(path: str, text: str) -> str:
+    """A long text sent as JSON ends where a quote was left without its backslash: seen live, a game's
+    script that stopped at `_flash("Stop at the station!` and was then written again three times."""
+    if not isinstance(path, str) or not path.lower().endswith((*_CODE_EXTENSIONS, ".gd")):
+        return ""
+    if not isinstance(text, str) or len(text) < 800 or text.endswith("\n"):
+        return ""
+    last = text.rsplit("\n", 1)[-1].strip()
+    if last.startswith(("#", "//", "*", "--")) or '"""' in last:
+        return ""
+    if last.replace('\\"', "").count('"') % 2 == 0:
+        return ""
+    return (
+        f"\n[The text you sent stops in the middle of a line: {last[-120:]}\n"
+        "A quote was probably left without its backslash, and the rest was lost. What is in the file "
+        "is good: do not write it all again. Go on from there with one more edit whose old_string is "
+        "that last line.]"
+    )
+
+
 # --- installs that need the administrator password ------------------------------------------
 # Ganjalf: run as a normal user, the agent cannot give sudo a password, yet it kept trying
 # sudo, su, pkexec, another package manager... one after the other. The first refusal is turned
