@@ -965,6 +965,7 @@ export const es419 = {
     undoFailed: "No se pudo deshacer la restauración de archivos",
   },
   context: {
+    queuedForModel: "En cola para el modelo. Respuestas antes de esta: {count}",
     title: "Contexto",
     summary: "{used} de {window} tokens usados ({percent} %)",
     loading: "Contando…",

@@ -861,6 +861,7 @@ export const ru = {
     undoFailed: "Не удалось отменить восстановление файлов",
   },
   context: {
+    queuedForModel: "Ожидание модели. Ответов перед этим: {count}",
     title: "Контекст",
     summary: "Использовано {used} из {window} токенов ({percent}%)",
     loading: "Подсчёт…",

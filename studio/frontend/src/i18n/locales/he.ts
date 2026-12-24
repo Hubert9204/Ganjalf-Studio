@@ -900,6 +900,7 @@ export const he = {
     undoFailed: "לא ניתן היה לבטל את שחזור הקבצים",
   },
   context: {
+    queuedForModel: "ממתין למודל. תשובות לפני זו: {count}",
     title: "הקשר",
     summary: "{used} מתוך {window} טוקנים בשימוש ({percent}%)",
     loading: "סופרים…",

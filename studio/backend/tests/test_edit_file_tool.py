@@ -1013,3 +1013,27 @@ class TestReplayedReceipt:
         assert result.startswith("Error:")
         assert "'code'" in result
         assert "nothing ran" in result
+
+
+class TestANewFileSentWithAnOldString:
+    """Ganjalf, seen live on 24 December 2026: 350 lines refused, and written a second time."""
+
+    TEXT = "def main():\n" + "    print('una riga del programma')\n" * 120
+
+    def test_the_file_is_made_and_the_model_is_told(self, workdir):
+        said = _edit(path = "fiori.py", old_string = "placeholder", new_string = self.TEXT)
+        assert said.startswith("Created fiori.py") and "'old_string' was left out" in said
+        assert "__FILES__" in said
+        assert (workdir / "fiori.py").read_text() == self.TEXT
+
+    def test_a_slip_in_the_path_makes_no_second_file_and_loses_nothing(self, workdir):
+        (workdir / "src").mkdir()
+        (workdir / "src" / "fiori.py").write_text("x = 1\n")
+        said = _edit(path = "fiori.py", old_string = "x = 1", new_string = self.TEXT)
+        assert said.startswith("Error") and not (workdir / "fiori.py").exists()
+        kept = next((workdir / ".ganjalf" / "unsaved").iterdir())
+        assert kept.read_text() == self.TEXT and kept.name in said
+
+    def test_a_small_edit_of_a_missing_file_is_still_refused(self, workdir):
+        said = _edit(path = "fiori.py", old_string = "a", new_string = "b")
+        assert "does not exist" in said and not list(workdir.iterdir())

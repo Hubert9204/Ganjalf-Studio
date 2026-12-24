@@ -966,6 +966,7 @@ export const pl = {
     undoFailed: "Nie udało się cofnąć przywracania plików",
   },
   context: {
+    queuedForModel: "Oczekiwanie na model. Odpowiedzi przed tą: {count}",
     title: "Kontekst",
     summary: "Użyto {used} z {window} tokenów ({percent}%)",
     loading: "Liczenie…",

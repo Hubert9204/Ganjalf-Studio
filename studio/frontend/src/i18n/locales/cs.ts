@@ -960,6 +960,7 @@ export const cs = {
     undoFailed: "Obnovení souborů se nepodařilo vrátit zpět",
   },
   context: {
+    queuedForModel: "Čeká se na model. Odpovědi před touto: {count}",
     title: "Kontext",
     summary: "Využito {used} z {window} tokenů ({percent} %)",
     loading: "Počítání…",

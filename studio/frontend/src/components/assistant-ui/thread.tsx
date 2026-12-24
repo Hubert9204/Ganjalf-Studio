@@ -266,7 +266,7 @@ import {
   parseExternalModelId,
   providerModelSupportsStudioTools,
 } from "@/features/chat/external-providers";
-import { toolStatusKind } from "@/features/chat/utils/tool-status";
+import { queuedAhead, toolStatusKind } from "@/features/chat/utils/tool-status";
 import {
   formatPrefillDetails,
   formatPrefillTimeLeft,
@@ -6957,6 +6957,7 @@ const ImagesToggle: FC = () => {
 };
 
 const ToolStatusDisplay: FC = () => {
+  const t = useT();
   // This conversation's status only. remoteId, not id: the adapter keys the map by unstable_threadId.
   const threadListItemId = useAuiState(
     ({ threadListItem }) => threadListItem.remoteId,
@@ -7014,6 +7015,7 @@ const ToolStatusDisplay: FC = () => {
   const kind = toolStatusKind(toolStatus);
   const isNudging = kind === "nudge";
   const StatusIcon = kind === "terminal" ? TerminalIcon : InternetGlyph;
+  const ahead = queuedAhead(toolStatus);
   return (
     <div
       data-testid="composer-tool-status"
@@ -7029,10 +7031,14 @@ const ToolStatusDisplay: FC = () => {
         {isNudging ? (
           // The spinner is the only role="status" region, so its label is what gets announced.
           <Spinner className="size-3.5" label={toolStatus} />
+        ) : kind === "queue" ? (
+          <HugeiconsIcon icon={Clock01Icon} strokeWidth={1.75} className="size-3.5" />
         ) : (
           <StatusIcon className="size-3.5" />
         )}
-        <span>{toolStatus}</span>
+        <span>
+          {ahead === null ? toolStatus : t("context.queuedForModel", { count: ahead })}
+        </span>
         <span className="tabular-nums opacity-60">{elapsed}s</span>
       </div>
     </div>

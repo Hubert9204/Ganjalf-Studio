@@ -594,6 +594,7 @@ from core.inference.mcp_images import (
     mentions_images as mcp_images_mentioned_in,
 )
 from core.inference.tool_facts import STEPWISE, repeatable
+from core.inference.user_language import slipped_note
 from core.inference.tool_loop_controller import (
     CONTEXT_FULL_FINAL,
     TRUNCATED_TOOL_TURN_MESSAGE,
@@ -44665,6 +44666,11 @@ class LlamaCppBackend:
                             conversation[-1].pop("reasoning_content", None)
                         assistant_appended = True
                     append_deferred_nudges(conversation, deferred_noop_msgs)
+                if assistant_appended and tool_calls:
+                    # Ganjalf: after hours of English tools a model forgets whom it is talking to.
+                    _slipped = slipped_note(content_text, conversation)
+                    if _slipped:
+                        _attach_internal_feedback_to_tool_result(_slipped)
                 if _final_over_cap:
                     _limit_text = tool_call_limit_nudge(
                         _final_over_cap, _MAX_TOOL_CALLS_PER_TURN, final = True

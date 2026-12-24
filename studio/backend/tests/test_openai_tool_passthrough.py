@@ -3218,6 +3218,37 @@ class TestOpenAICompatibilityHelpers:
 
         asyncio.run(_run())
 
+    @pytest.mark.parametrize("tell", [True, False])
+    def test_a_waiting_reply_is_announced_to_the_apps_own_chat_only(self, tell):
+        """Ganjalf: a queued request said nothing a reader shows, and looked stuck."""
+        from core.inference.llama_admission import LlamaAdmissionLease
+        from routes.inference import _announced_admission_wait
+
+        async def _run():
+            config = LlamaAdmissionConfig()
+            queue = get_llama_admission_queue(f"http://llama.announced.{tell}.test")
+            blocker = queue.reserve(capacity = 1, config = config).lease_nowait()
+            first = queue.reserve(capacity = 1, config = config)
+            reservation = queue.reserve(capacity = 1, config = config)
+            chunks = _announced_admission_wait(
+                reservation, config, request = None, cancel_event = None, tell = tell
+            )
+            seen = [await asyncio.wait_for(chunks.__anext__(), timeout = 1)]
+            blocker.release()
+            first.cancel()
+            async for item in chunks:
+                seen.append(item)
+            assert isinstance(seen[-1], LlamaAdmissionLease)
+            seen[-1].release()
+            return [item for item in seen[:-1] if item.startswith("data: ")]
+
+        told = [json.loads(line[len("data: ") :]) for line in asyncio.run(_run())]
+        expected = [
+            {"type": "tool_status", "content": "queued:2"},
+            {"type": "tool_status", "content": "queued:0"},
+        ]
+        assert told == (expected if tell else [])
+
     def test_openai_compat_stream_stall_timeout_uses_default(self, monkeypatch):
         monkeypatch.delenv(_OPENAI_COMPAT_STREAM_STALL_TIMEOUT_ENV, raising = False)
         assert _openai_compat_stream_stall_timeout() == 120.0

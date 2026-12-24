@@ -960,6 +960,7 @@ export const vi = {
     undoFailed: "Không thể hoàn tác việc khôi phục tệp",
   },
   context: {
+    queuedForModel: "Đang chờ mô hình. Số câu trả lời phía trước: {count}",
     title: "Ngữ cảnh",
     summary: "Đã dùng {used} / {window} token ({percent}%)",
     loading: "Đang đếm…",

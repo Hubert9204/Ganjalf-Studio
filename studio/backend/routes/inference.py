@@ -2879,6 +2879,35 @@ async def _wait_for_openai_admission_non_streaming(
         raise
 
 
+def _queued_status_sse(ahead: int) -> str:
+    """Ganjalf: the chat says that a reply is waiting its turn; 0 means the turn has come."""
+    return f"data: {json.dumps({'type': 'tool_status', 'content': f'queued:{ahead}'})}\n\n"
+
+
+async def _announced_admission_wait(
+    reservation: LlamaAdmissionReservation,
+    config: LlamaAdmissionConfig,
+    *,
+    request: Optional[Request],
+    cancel_event,
+    tell: bool,
+):
+    """`_openai_admission_wait_stream_chunks`, whose comments no reader shows, with a line the chat
+    does show. ``tell``: only for the app's own chat; other clients keep a plain OpenAI stream."""
+    said = False
+    async for item in _openai_admission_wait_stream_chunks(
+        reservation, config, request = request, cancel_event = cancel_event
+    ):
+        if tell and not said and item is _OPENAI_ADMISSION_SSE_WAIT:
+            said = True
+            now = reservation.snapshot_now()
+            ahead = getattr(now, "active", 0) + getattr(now, "queued", 1) - 1
+            yield _queued_status_sse(max(1, ahead))
+        elif said and item is _OPENAI_ADMISSION_SSE_DONE:
+            yield _queued_status_sse(0)
+        yield item
+
+
 async def _openai_admission_wait_stream_chunks(
     reservation: LlamaAdmissionReservation,
     config: LlamaAdmissionConfig,

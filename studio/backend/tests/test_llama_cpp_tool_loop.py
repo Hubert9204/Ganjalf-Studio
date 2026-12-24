@@ -7685,3 +7685,29 @@ def test_mcp_matches_arrive_as_a_search_after_the_message(monkeypatch, tool_choi
     else:
         assert sent[-1]["role"] == "user"
         assert not any(e.get("type") == "tool_end" for e in events)
+
+
+def test_a_model_that_slips_into_english_is_reminded_in_the_next_round(monkeypatch):
+    """Ganjalf: an Italian chat turned English after an hour of tools (24 December 2026)."""
+    rounds = [
+        [
+            _sse({"content": "Now I'm going to search for the data that we need."}),
+            _tool_call_sse("web_search", {"query": "a"}, "call_1"),
+            _done(),
+        ],
+        [
+            _sse({"content": "Ora cerco anche gli altri dati che mi servono per il gioco."}),
+            _tool_call_sse("web_search", {"query": "b"}, "call_2"),
+            _done(),
+        ],
+        [_sse({"content": "Fatto."}), _done()],
+    ]
+    backend, payloads = _backend_and_payloads(monkeypatch, rounds)
+    _record_tool_calls(monkeypatch, "result")
+    request = "Vorrei che tu cercassi i dati per il mio gioco e che mi dicessi cosa hai trovato."
+    _run_tool_loop(
+        backend, [{"role": "user", "content": request}], [_web_search_tool()], max_tool_iterations = 5
+    )
+    results = [m["content"] for m in payloads[2]["messages"] if m.get("role") == "tool"]
+    assert "the user writes in Italian" in results[0]
+    assert "the user writes in" not in results[1]

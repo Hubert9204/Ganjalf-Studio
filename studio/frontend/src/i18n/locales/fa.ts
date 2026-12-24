@@ -956,6 +956,7 @@ export const fa = {
     undoFailed: "واگرد بازیابی فایل ممکن نشد",
   },
   context: {
+    queuedForModel: "در انتظار مدل. پاسخ‌های پیش از این: {count}",
     title: "زمینه",
     summary: "{used} از {window} توکن استفاده شده ({percent}٪)",
     loading: "در حال شمارش…",

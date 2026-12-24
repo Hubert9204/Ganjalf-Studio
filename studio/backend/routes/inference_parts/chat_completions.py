@@ -7712,11 +7712,12 @@ async def produce_openai_chat_completions(
                     stream_cancelled = False
                     try:
                         if lease is None:
-                            async for wait_item in _openai_admission_wait_stream_chunks(
+                            async for wait_item in _announced_admission_wait(
                                 reservation,
                                 admission_config,
                                 request = request,
                                 cancel_event = cancel_event,
+                                tell = bool(payload.thread_id),
                             ):
                                 if isinstance(wait_item, str):
                                     yield wait_item
@@ -8340,11 +8341,12 @@ async def produce_openai_chat_completions(
                 stream_cancelled = False
                 try:
                     if lease is None:
-                        async for wait_item in _openai_admission_wait_stream_chunks(
+                        async for wait_item in _announced_admission_wait(
                             reservation,
                             admission_config,
                             request = request,
                             cancel_event = cancel_event,
+                            tell = bool(payload.thread_id),
                         ):
                             if isinstance(wait_item, str):
                                 yield wait_item

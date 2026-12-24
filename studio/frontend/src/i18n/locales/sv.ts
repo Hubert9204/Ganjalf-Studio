@@ -915,6 +915,7 @@ export const sv = {
     undoFailed: "Det gick inte att ångra filåterställningen",
   },
   context: {
+    queuedForModel: "Väntar på modellen. Svar före detta: {count}",
     title: "Kontext",
     summary: "{used} av {window} token används ({percent} %)",
     loading: "Räknar…",

@@ -969,6 +969,7 @@ export const nl = {
     undoFailed: "Kan het herstellen van bestanden niet ongedaan maken",
   },
   context: {
+    queuedForModel: "Wachten op het model. Antwoorden hiervoor: {count}",
     title: "Context",
     summary: "{used} van {window} tokens gebruikt ({percent}%)",
     loading: "Tellen…",

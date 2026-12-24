@@ -913,6 +913,7 @@ export const th = {
     undoFailed: "ไม่สามารถเลิกทำการคืนค่าไฟล์ได้",
   },
   context: {
+    queuedForModel: "กำลังรอโมเดล คำตอบก่อนหน้านี้: {count}",
     title: "บริบท",
     summary: "ใช้ไป {used} จาก {window} โทเค็น ({percent}%)",
     loading: "กำลังนับ…",

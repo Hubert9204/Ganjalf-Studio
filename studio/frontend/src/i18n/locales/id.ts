@@ -958,6 +958,7 @@ export const id = {
     undoFailed: "Tidak dapat mengurungkan pemulihan file",
   },
   context: {
+    queuedForModel: "Menunggu model. Jawaban sebelum ini: {count}",
     title: "Konteks",
     summary: "{used} dari {window} token terpakai ({percent}%)",
     loading: "Menghitung…",

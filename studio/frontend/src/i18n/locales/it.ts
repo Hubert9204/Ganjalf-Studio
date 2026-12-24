@@ -3988,6 +3988,7 @@ export const it = {
     undoFailed: "Impossibile annullare il ripristino dei file",
   },
   context: {
+    queuedForModel: "In coda per il modello. Risposte prima di questa: {count}",
     title: "Contesto",
     summary: "{used} di {window} token usati ({percent}%)",
     loading: "Conteggio…",

@@ -965,6 +965,7 @@ export const uk = {
     undoFailed: "Не вдалося скасувати відновлення файлів",
   },
   context: {
+    queuedForModel: "Очікування моделі. Відповідей перед цією: {count}",
     title: "Контекст",
     summary: "Використано {used} з {window} токенів ({percent}%)",
     loading: "Підрахунок…",

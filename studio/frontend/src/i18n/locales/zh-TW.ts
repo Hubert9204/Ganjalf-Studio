@@ -909,6 +909,7 @@ export const zhTW = {
     undoFailed: "無法復原檔案還原",
   },
   context: {
+    queuedForModel: "正在等待模型。前面還有回覆：{count}",
     title: "上下文",
     summary: "已使用 {used} / {window} 個 token（{percent}%）",
     loading: "計算中…",

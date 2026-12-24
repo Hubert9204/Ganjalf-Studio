@@ -6,6 +6,7 @@ import test from "node:test";
 
 import {
   NUDGE_TOOL_CALLS_STATUS,
+  queuedAhead,
   toolStatusKind,
 } from "../src/features/chat/utils/tool-status.ts";
 
@@ -43,4 +44,10 @@ test("every other status keeps the globe", () => {
 test("a status that merely mentions nudging is not the nudge itself", () => {
   assert.equal(toolStatusKind("Calling: Nudging tool calls"), "web");
   assert.equal(toolStatusKind("Nudging tool calls again"), "web");
+});
+
+test("a reply waiting its turn says how many come first", () => {
+  assert.equal(toolStatusKind("queued:2"), "queue");
+  assert.equal(queuedAhead("queued:2"), 2);
+  assert.equal(queuedAhead("Searching: queued:2"), null);
 });

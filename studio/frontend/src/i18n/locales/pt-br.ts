@@ -861,6 +861,7 @@ export const ptBR = {
     undoFailed: "Não foi possível desfazer a restauração dos arquivos",
   },
   context: {
+    queuedForModel: "Na fila do modelo. Respostas antes desta: {count}",
     title: "Contexto",
     summary: "{used} de {window} tokens usados ({percent}%)",
     loading: "Contando…",

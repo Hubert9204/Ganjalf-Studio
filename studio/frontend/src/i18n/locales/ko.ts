@@ -861,6 +861,7 @@ export const ko = {
     undoFailed: "파일 복원을 취소하지 못했습니다",
   },
   context: {
+    queuedForModel: "모델 대기 중입니다. 앞선 응답: {count}",
     title: "컨텍스트",
     summary: "{window}개 토큰 중 {used}개 사용 ({percent}%)",
     loading: "세는 중…",

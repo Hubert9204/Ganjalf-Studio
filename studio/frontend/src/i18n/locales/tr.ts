@@ -954,6 +954,7 @@ export const tr = {
     undoFailed: "Dosya geri yükleme geri alınamadı",
   },
   context: {
+    queuedForModel: "Model bekleniyor. Bundan önceki yanıtlar: {count}",
     title: "Bağlam",
     summary: "{window} tokenin {used} kadarı kullanıldı (%{percent})",
     loading: "Sayılıyor…",

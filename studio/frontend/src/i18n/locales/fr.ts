@@ -861,6 +861,7 @@ export const fr = {
     undoFailed: "Impossible d'annuler la restauration des fichiers",
   },
   context: {
+    queuedForModel: "En attente du modèle. Réponses avant celle-ci : {count}",
     title: "Contexte",
     summary: "{used} sur {window} tokens utilisés ({percent} %)",
     loading: "Comptage…",

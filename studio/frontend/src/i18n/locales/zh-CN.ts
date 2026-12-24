@@ -861,6 +861,7 @@ export const zhCN = {
     undoFailed: "无法撤销文件恢复",
   },
   context: {
+    queuedForModel: "正在等待模型。前面还有回复：{count}",
     title: "上下文",
     summary: "已使用 {used} / {window} 个 token（{percent}%）",
     loading: "正在计数…",

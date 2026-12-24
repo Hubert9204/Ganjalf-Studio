@@ -7503,6 +7503,15 @@ export function createOpenAIStreamAdapter(
                 chunk as unknown as { _toolStatus?: string }
               )._toolStatus;
               if (toolStatusText !== undefined) {
+                // Its turn has come: nothing has been said yet, so no round ends here.
+                if (toolStatusText === "queued:0") {
+                  runtime.setToolStatus(
+                    liveThreadKey(serverCancel),
+                    null,
+                    serverCancel,
+                  );
+                  continue;
+                }
                 // Only-disabled rounds emit no card and upstream [DONE] has no finish_reason.
                 if (!toolStatusText) {
                   endProviderTurn();

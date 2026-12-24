@@ -861,6 +861,7 @@ export const de = {
     undoFailed: "Wiederherstellung der Dateien konnte nicht rückgängig gemacht werden",
   },
   context: {
+    queuedForModel: "Warten auf das Modell. Antworten davor: {count}",
     title: "Kontext",
     summary: "{used} von {window} Tokens belegt ({percent} %)",
     loading: "Wird gezählt…",

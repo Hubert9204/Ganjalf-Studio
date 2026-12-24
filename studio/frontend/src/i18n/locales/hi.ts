@@ -861,6 +861,7 @@ export const hi = {
     undoFailed: "फ़ाइल पुनर्स्थापना पूर्ववत नहीं की जा सकी",
   },
   context: {
+    queuedForModel: "मॉडल की प्रतीक्षा है। इससे पहले के उत्तर: {count}",
     title: "संदर्भ",
     summary: "{window} में से {used} टोकन इस्तेमाल हुए ({percent}%)",
     loading: "गिनती हो रही है…",

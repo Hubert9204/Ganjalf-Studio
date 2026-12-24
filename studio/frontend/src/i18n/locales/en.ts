@@ -865,6 +865,7 @@ export const en = {
     undoFailed: "Could not undo the file restore",
   },
   context: {
+    queuedForModel: "Waiting for the model. Replies ahead of this one: {count}",
     title: "Context",
     summary: "{used} of {window} tokens used ({percent}%)",
     loading: "Counting…",

@@ -861,6 +861,7 @@ export const ar = {
     undoFailed: "تعذر التراجع عن استعادة الملفات",
   },
   context: {
+    queuedForModel: "في انتظار النموذج. الردود قبل هذا: {count}",
     title: "السياق",
     summary: "{used} من {window} توكن مستخدم ({percent}%)",
     loading: "جارٍ العد…",

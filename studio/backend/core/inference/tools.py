@@ -13308,6 +13308,21 @@ def _edit_file_keep(target: str, text: str, workdir: "str | None") -> str:
     )
 
 
+def _same_name_elsewhere(target: str, root: str) -> bool:
+    """Whether the folder has another file of that name; True as well when it is too big to tell."""
+    leaf, seen = os.path.basename(target), 0
+    for base, folders, files in os.walk(root):
+        folders[:] = [
+            f for f in folders if f not in {".git", "node_modules", ".venv", "__pycache__"}
+        ]
+        if leaf in files:
+            return True
+        seen += len(files)
+        if seen > 20000:
+            return True
+    return False
+
+
 def _edit_file_created_sentinel(target: str, workdir: str) -> str:
     """The ``__FILES__`` row for a file edit_file just created, so its card offers the download
     python and terminal cards do. Only files the download route can serve: inside the workdir,
@@ -13716,7 +13731,23 @@ def _edit_file_apply(
     try:
         st = os.stat(target)
     except FileNotFoundError:
-        return f"Error: '{name}' does not exist. Pass an empty 'old_string' to create it."
+        root = None if disable_sandbox else _get_workdir(session_id)
+        old, new, _ = edits[0]
+        refused = f"Error: '{name}' does not exist. Pass an empty 'old_string' to create it."
+        if len(edits) > 1 or len(new) < _EDIT_FILE_KEEP_CHARS or len(old) * 4 > len(new):
+            return refused
+        # Ganjalf: a whole new file sent with something in old_string (seen live: 350 lines, written
+        # twice). Made as meant, unless a file of that name elsewhere says the path was a slip.
+        if _same_name_elsewhere(target, root or os.path.dirname(target)):
+            return refused + _edit_file_keep(target, new, root)
+        result = _edit_file_create(target, new, name, "\n", workdir = root)
+        if result.startswith("Created "):
+            created.append(target)
+            result += (
+                ". There was no such file, so 'new_string' became the whole of it and 'old_string' "
+                "was left out; next time create a file with an empty 'old_string'."
+            )
+        return result
     except OSError as exc:
         return f"Error: cannot read '{name}': {exc}"
     if os.path.isdir(target):
@@ -23497,8 +23528,10 @@ def _truncate(
     # caps always appended it past the cap.
     if _request_result_room() is not None:
         limit = _dense_char_limit(text, cap, cost + _RESULT_NOTICE_RESERVE)
-    if limit <= 0 and len(_zero_room_stub(size, None, True)) >= len(text):
-        # Before the spill: no file for output that is never cut.
+    if limit <= 0 and len(text) <= max(len(_zero_room_stub(size, None, True)), _KEPT_WHOLE_CHARS):
+        # Before the spill: no file for output that is never cut. A few lines are kept whole even past
+        # the room: they are what the next step rests on (a code to approve with, "file created"), a
+        # note that they are missing costs nearly as much, and the next fit makes the room for them.
         return text + hint
     spill, complete = _spill_full_output(text, workdir, scope)
     if limit <= 0:
@@ -24320,6 +24353,10 @@ def _spill_phrase(spill: str, complete: bool) -> str:
 def _capitalise(phrase: str) -> str:
     """First letter only. `str.capitalize` lower-cases the rest, including a path."""
     return phrase[:1].upper() + phrase[1:]
+
+
+# About 150 tokens: see `_truncate`.
+_KEPT_WHOLE_CHARS = 600
 
 
 def _zero_room_stub(size: int, spill: "str | None", complete: bool) -> str:

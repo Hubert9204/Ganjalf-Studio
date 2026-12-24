@@ -862,6 +862,7 @@ export const ja = {
     undoFailed: "ファイルの復元を元に戻せませんでした",
   },
   context: {
+    queuedForModel: "モデルの順番待ちです。前にある応答: {count}",
     title: "コンテキスト",
     summary: "{window} トークン中 {used} を使用 ({percent}%)",
     loading: "カウント中…",
