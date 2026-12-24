@@ -32,6 +32,7 @@ import { Disclosure, TextBlock } from "./disclosure";
 import { ALL, Filter } from "./filter";
 import { formatDuration } from "./plan-steps";
 import { useAgentName } from "./plan-timeline";
+import { saidGoal } from "./said";
 import { type ToolKind, type TraceGroup, callSubject, dataNumber, dataText, modelName, traceGroups } from "./trace-groups";
 import type { AgentTrace, TraceEvent } from "./types";
 
@@ -172,7 +173,7 @@ function groupSubject(group: TraceGroup, t: ReturnType<typeof useT>): string {
   if (event.status === "held" && dataText(event, "others")) {
     return [`${event.name} ← ${dataText(event, "others")}`, dataText(event, "files")].filter(Boolean).join(" · ");
   }
-  return dataText(event, "goal") || dataText(event, "reason") || dataText(event, "error") || dataText(event, "detail");
+  return saidGoal(dataText(event, "goal"), t) || dataText(event, "reason") || dataText(event, "error") || dataText(event, "detail");
 }
 
 function Technical({ event }: { event: TraceEvent }) {

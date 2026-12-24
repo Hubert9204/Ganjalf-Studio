@@ -6744,6 +6744,20 @@ export const nl = {
     removeFailed: "Kon de regel niet verwijderen",
   },
   agentWork: {
+    said: {
+      thinking: "denkt na",
+      waitingGpu: "wacht op de GPU: {job}",
+      image: "afbeelding voor {title}",
+      video: "clip voor {title}",
+      voice: "stem voor {title}",
+      music: "muziek voor {title}",
+      filmWork: "Beelden, knippen en stem van de film",
+      filmRequest: "Is dit de gevraagde film?",
+      filmLook: "Een blik op de beelden van de film",
+      filmFixes: "Correcties na de kwaliteitscontrole, ronde {round}",
+      gameRequest: "Is dit het gevraagde spel?",
+      gamePicture: "Wat laat deze afbeelding zien?",
+    },
     title: "Werk van de agent",
     description: "Grotere klussen die Ganjalf in taken opsplitst, en een verslag van wat zijn agents hebben gedaan.",
     view: {

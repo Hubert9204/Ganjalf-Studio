@@ -31,6 +31,7 @@ import { PlanFilesSection, PlanProof, ReportDownload } from "./plan-result";
 import { headline, formatDuration, progress, runPhase } from "./plan-steps";
 import { PlanTimeline } from "./plan-timeline";
 import { MachineStrip } from "./machine-strip";
+import { saidGoal } from "./said";
 import { PhasePill, StepIcon, phaseState } from "./step-status";
 import { modelName } from "./trace-groups";
 import { TraceView } from "./trace-view";
@@ -83,7 +84,7 @@ function PlanRow({ run, ago }: { run: AgentRunSummary; ago: (at: number) => stri
       <Link to="/agent-work" search={{ plan: run.id }} className={ROW}>
         <StepIcon state={phaseState(phase)} />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-ui-15 font-semibold">{headline(run.goal)}</p>
+          <p className="truncate text-ui-15 font-semibold">{headline(saidGoal(run.goal, t))}</p>
           <p className="truncate text-ui-12 text-muted-foreground">
             {[
               total > 0 ? t("agentWork.progress", { done, total }) : null,
@@ -201,7 +202,7 @@ function TraceRow({ trace, ago }: { trace: AgentTraceSummary; ago: (at: number) 
       <Link to="/agent-work" search={{ trace: trace.id }} className={ROW}>
         <div className="min-w-0 flex-1">
           <p className="truncate text-ui-14 font-medium">
-            {headline(trace.goal ?? trace.threadTitle ?? t("agentWork.untitled"))}
+            {headline(saidGoal(trace.goal ?? trace.threadTitle ?? t("agentWork.untitled"), t))}
           </p>
           <p className="truncate text-ui-12 text-muted-foreground">
             {[
@@ -394,7 +395,7 @@ function PlanDetail({ id }: { id: string }) {
         {(run) => (
           <div className="space-y-6">
             <header className="space-y-2">
-              <h1 className="break-words text-ui-21 font-semibold leading-tight">{headline(run.goal)}</h1>
+              <h1 className="break-words text-ui-21 font-semibold leading-tight">{headline(saidGoal(run.goal, t))}</h1>
               <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-ui-13 text-muted-foreground">
                 <span>{ago(run.createdAt)}</span>
                 {run.threadTitle ? <span className="min-w-0 truncate">{run.threadTitle}</span> : null}
@@ -466,7 +467,7 @@ function TraceDetail({ id }: { id: string }) {
               <header className="space-y-2">
                 <div className="flex items-start justify-between gap-4">
                   <h1 className="min-w-0 break-words text-ui-21 font-semibold leading-tight">
-                    {headline(trace.goal ?? trace.threadTitle ?? t("agentWork.untitled"))}
+                    {headline(saidGoal(trace.goal ?? trace.threadTitle ?? t("agentWork.untitled"), t))}
                   </h1>
                   {status ? <PhasePill phase={status} /> : null}
                 </div>

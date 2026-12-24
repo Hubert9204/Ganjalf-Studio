@@ -6289,6 +6289,20 @@ export const hi = {
     removeFailed: "नियम हटाया नहीं जा सका",
   },
   agentWork: {
+    said: {
+      thinking: "सोच रहा है",
+      waitingGpu: "GPU की प्रतीक्षा: {job}",
+      image: "{title} के लिए चित्र",
+      video: "{title} के लिए क्लिप",
+      voice: "{title} के लिए आवाज़",
+      music: "{title} के लिए संगीत",
+      filmWork: "फ़िल्म के चित्र, कट और आवाज़",
+      filmRequest: "क्या यह वही फ़िल्म है जो माँगी गई थी?",
+      filmLook: "फ़िल्म के फ़्रेमों पर एक नज़र",
+      filmFixes: "गुणवत्ता जाँच के बाद सुधार, दौर {round}",
+      gameRequest: "क्या यह वही गेम है जो माँगा गया था?",
+      gamePicture: "यह चित्र क्या दिखाता है?",
+    },
     title: "एजेंट के काम",
     description: "बड़े काम जिन्हें Ganjalf कार्यों में बाँटता है, और उसके एजेंटों ने क्या किया इसका रिकॉर्ड।",
     view: {

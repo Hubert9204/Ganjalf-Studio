@@ -6730,6 +6730,20 @@ export const uk = {
     removeFailed: "Не вдалося видалити правило",
   },
   agentWork: {
+    said: {
+      thinking: "думає",
+      waitingGpu: "чекає на GPU: {job}",
+      image: "зображення для {title}",
+      video: "кліп для {title}",
+      voice: "голос для {title}",
+      music: "музика для {title}",
+      filmWork: "Зображення, монтаж і голос фільму",
+      filmRequest: "Чи це той фільм, який просили?",
+      filmLook: "Погляд на кадри фільму",
+      filmFixes: "Виправлення після контролю якості, коло {round}",
+      gameRequest: "Чи це та гра, яку просили?",
+      gamePicture: "Що на цьому зображенні?",
+    },
     title: "Робота агента",
     description: "Великі завдання, які Ganjalf ділить на задачі, і журнал того, що зробили його агенти.",
     view: {

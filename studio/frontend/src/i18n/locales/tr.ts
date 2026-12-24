@@ -6682,6 +6682,20 @@ export const tr = {
     removeFailed: "Kural kaldırılamadı",
   },
   agentWork: {
+    said: {
+      thinking: "düşünüyor",
+      waitingGpu: "GPU'yu bekliyor: {job}",
+      image: "{title} için görsel",
+      video: "{title} için klip",
+      voice: "{title} için ses",
+      music: "{title} için müzik",
+      filmWork: "Filmin görselleri, kesimleri ve sesi",
+      filmRequest: "İstenen film bu mu?",
+      filmLook: "Filmin karelerine bir bakış",
+      filmFixes: "Kalite kontrolünden sonra düzeltmeler, tur {round}",
+      gameRequest: "İstenen oyun bu mu?",
+      gamePicture: "Bu görsel neyi gösteriyor?",
+    },
     title: "Ajanın işleri",
     description: "Ganjalf'ın görevlere böldüğü büyük işler ve ajanlarının yaptıklarının kaydı.",
     view: {

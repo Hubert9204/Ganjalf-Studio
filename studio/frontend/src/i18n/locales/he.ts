@@ -6378,6 +6378,20 @@ export const he = {
     removeFailed: "לא ניתן להסיר את הכלל",
   },
   agentWork: {
+    said: {
+      thinking: "חושב",
+      waitingGpu: "ממתין ל-GPU: {job}",
+      image: "תמונה עבור {title}",
+      video: "קליפ עבור {title}",
+      voice: "קול עבור {title}",
+      music: "מוזיקה עבור {title}",
+      filmWork: "התמונות, החיתוכים והקול של הסרט",
+      filmRequest: "האם זה הסרט שביקשו?",
+      filmLook: "מבט על הפריימים של הסרט",
+      filmFixes: "תיקונים אחרי בקרת איכות, סבב {round}",
+      gameRequest: "האם זה המשחק שביקשו?",
+      gamePicture: "מה מראה התמונה הזאת?",
+    },
     title: "עבודת הסוכן",
     description: "עבודות גדולות ש-Ganjalf מחלק למשימות, ותיעוד של מה שהסוכנים שלו עשו.",
     view: {

@@ -6406,6 +6406,20 @@ export const th = {
     removeFailed: "ลบกฎไม่ได้",
   },
   agentWork: {
+    said: {
+      thinking: "กำลังคิด",
+      waitingGpu: "รอ GPU: {job}",
+      image: "ภาพสำหรับ {title}",
+      video: "คลิปสำหรับ {title}",
+      voice: "เสียงพูดสำหรับ {title}",
+      music: "เพลงสำหรับ {title}",
+      filmWork: "ภาพ การตัดต่อ และเสียงของภาพยนตร์",
+      filmRequest: "นี่คือภาพยนตร์ที่ขอไว้หรือไม่",
+      filmLook: "ดูเฟรมของภาพยนตร์",
+      filmFixes: "การแก้ไขหลังการตรวจคุณภาพ รอบที่ {round}",
+      gameRequest: "นี่คือเกมที่ขอไว้หรือไม่",
+      gamePicture: "ภาพนี้แสดงอะไร",
+    },
     title: "งานของเอเจนต์",
     description: "งานใหญ่ที่ Ganjalf แบ่งเป็นงานย่อย และบันทึกสิ่งที่เอเจนต์ได้ทำ",
     view: {

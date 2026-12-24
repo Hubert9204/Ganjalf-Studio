@@ -6661,6 +6661,20 @@ export const fa = {
     removeFailed: "حذف قاعده ممکن نشد",
   },
   agentWork: {
+    said: {
+      thinking: "در حال فکر کردن",
+      waitingGpu: "در انتظار GPU: {job}",
+      image: "تصویر برای {title}",
+      video: "کلیپ برای {title}",
+      voice: "صدا برای {title}",
+      music: "موسیقی برای {title}",
+      filmWork: "تصویرها، برش‌ها و صدای فیلم",
+      filmRequest: "آیا این همان فیلم خواسته‌شده است؟",
+      filmLook: "نگاهی به قاب‌های فیلم",
+      filmFixes: "اصلاحات پس از کنترل کیفیت، دور {round}",
+      gameRequest: "آیا این همان بازی خواسته‌شده است؟",
+      gamePicture: "این تصویر چه نشان می‌دهد؟",
+    },
     title: "کارهای عامل",
     description: "کارهای بزرگی که Ganjalf به وظیفه تقسیم می‌کند و سابقهٔ آنچه عامل‌هایش انجام داده‌اند.",
     view: {

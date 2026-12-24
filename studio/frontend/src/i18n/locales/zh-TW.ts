@@ -6358,6 +6358,20 @@ export const zhTW = {
     removeFailed: "無法移除此規則",
   },
   agentWork: {
+    said: {
+      thinking: "正在思考",
+      waitingGpu: "正在等待 GPU：{job}",
+      image: "{title} 的圖片",
+      video: "{title} 的片段",
+      voice: "{title} 的配音",
+      music: "{title} 的音樂",
+      filmWork: "影片的圖片、剪輯與配音",
+      filmRequest: "這是所要求的影片嗎？",
+      filmLook: "檢視影片的畫面",
+      filmFixes: "品質檢查後的修正，第 {round} 輪",
+      gameRequest: "這是所要求的遊戲嗎？",
+      gamePicture: "這張圖片顯示了什麼？",
+    },
     title: "代理程式的工作",
     description: "Ganjalf 拆分成任務的大型工作，以及各代理程式所做事情的記錄。",
     view: {

@@ -6685,6 +6685,20 @@ export const vi = {
     removeFailed: "Không thể gỡ quy tắc",
   },
   agentWork: {
+    said: {
+      thinking: "đang suy nghĩ",
+      waitingGpu: "đang chờ GPU: {job}",
+      image: "hình ảnh cho {title}",
+      video: "đoạn phim cho {title}",
+      voice: "giọng nói cho {title}",
+      music: "nhạc cho {title}",
+      filmWork: "Hình ảnh, cắt dựng và giọng nói của phim",
+      filmRequest: "Đây có phải bộ phim được yêu cầu không?",
+      filmLook: "Xem qua các khung hình của phim",
+      filmFixes: "Sửa sau khi kiểm tra chất lượng, vòng {round}",
+      gameRequest: "Đây có phải trò chơi được yêu cầu không?",
+      gamePicture: "Hình ảnh này cho thấy gì?",
+    },
     title: "Công việc của tác tử",
     description: "Những việc lớn mà Ganjalf chia thành nhiệm vụ, và nhật ký những gì các tác tử đã làm.",
     view: {

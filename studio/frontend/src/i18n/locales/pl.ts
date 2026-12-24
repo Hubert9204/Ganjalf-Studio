@@ -6738,6 +6738,20 @@ export const pl = {
     removeFailed: "Nie udało się usunąć reguły",
   },
   agentWork: {
+    said: {
+      thinking: "myśli",
+      waitingGpu: "czeka na GPU: {job}",
+      image: "obraz do {title}",
+      video: "klip do {title}",
+      voice: "głos do {title}",
+      music: "muzyka do {title}",
+      filmWork: "Obrazy, cięcia i głos filmu",
+      filmRequest: "Czy to film, o który proszono?",
+      filmLook: "Rzut oka na klatki filmu",
+      filmFixes: "Poprawki po kontroli jakości, runda {round}",
+      gameRequest: "Czy to gra, o którą proszono?",
+      gamePicture: "Co przedstawia ten obraz?",
+    },
     title: "Praca agenta",
     description: "Większe zlecenia, które Ganjalf dzieli na zadania, oraz zapis tego, co zrobili jego agenci.",
     view: {

@@ -6345,6 +6345,20 @@ export const it = {
     error: "Operazione sul plugin non riuscita",
   },
   agentWork: {
+    said: {
+      thinking: "sta pensando",
+      waitingGpu: "aspetta la scheda video: {job}",
+      image: "immagine per {title}",
+      video: "clip per {title}",
+      voice: "voce per {title}",
+      music: "musica per {title}",
+      filmWork: "Immagini, tagli e voce del film",
+      filmRequest: "È il film che è stato chiesto?",
+      filmLook: "Uno sguardo ai fotogrammi del film",
+      filmFixes: "Correzioni dopo il controllo qualità, giro {round}",
+      gameRequest: "È il gioco che è stato chiesto?",
+      gamePicture: "Che cosa mostra questa immagine?",
+    },
     title: "Lavori dell'agente",
     description: "I lavori più grandi che Ganjalf divide in attività, e la cronologia di ciò che hanno fatto i suoi agenti.",
     view: {

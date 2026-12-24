@@ -6687,6 +6687,20 @@ export const id = {
     removeFailed: "Tidak dapat menghapus aturan",
   },
   agentWork: {
+    said: {
+      thinking: "berpikir",
+      waitingGpu: "menunggu GPU: {job}",
+      image: "gambar untuk {title}",
+      video: "klip untuk {title}",
+      voice: "suara untuk {title}",
+      music: "musik untuk {title}",
+      filmWork: "Gambar, potongan, dan suara film",
+      filmRequest: "Apakah ini film yang diminta?",
+      filmLook: "Melihat bingkai-bingkai film",
+      filmFixes: "Perbaikan setelah kontrol kualitas, putaran {round}",
+      gameRequest: "Apakah ini gim yang diminta?",
+      gamePicture: "Apa yang ditampilkan gambar ini?",
+    },
     title: "Pekerjaan agen",
     description: "Pekerjaan besar yang dibagi Ganjalf menjadi tugas, dan catatan apa yang dilakukan para agennya.",
     view: {

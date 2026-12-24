@@ -11,6 +11,7 @@ import { toast } from "@/lib/toast";
 import { closeRun, decideTask } from "./api";
 import { useWorkOverview } from "./live";
 import { headline, progress } from "./plan-steps";
+import { saidGoal } from "./said";
 import type { AgentRun, AgentRunSummary, AgentTask } from "./types";
 
 /** Runs an action on interrupted work, then reads everything again. */
@@ -96,7 +97,7 @@ export function InterruptedPlan({
   const because = interruptionCause(run.error);
   return (
     <Notice
-      title={t(asks ? "agentWork.question.title" : "agentWork.interrupted.plan", { goal: headline(run.goal) })}
+      title={t(asks ? "agentWork.question.title" : "agentWork.interrupted.plan", { goal: headline(saidGoal(run.goal, t)) })}
       text={
         asks ? (
           <p className="whitespace-pre-wrap break-words text-foreground">{asks}</p>

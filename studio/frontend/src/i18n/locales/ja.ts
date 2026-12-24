@@ -6229,6 +6229,20 @@ export const ja = {
     removeFailed: "ルールを削除できませんでした",
   },
   agentWork: {
+    said: {
+      thinking: "考え中",
+      waitingGpu: "GPU を待機中: {job}",
+      image: "{title} の画像",
+      video: "{title} のクリップ",
+      voice: "{title} の音声",
+      music: "{title} の音楽",
+      filmWork: "映画の画像、カット、音声",
+      filmRequest: "依頼された映画になっていますか?",
+      filmLook: "映画のフレームの確認",
+      filmFixes: "品質管理後の修正、{round} 回目",
+      gameRequest: "依頼されたゲームになっていますか?",
+      gamePicture: "この画像には何が写っていますか?",
+    },
     title: "エージェントの作業",
     description: "Ganjalf がタスクに分割する大きな作業と、エージェントが行ったことの記録です。",
     view: {

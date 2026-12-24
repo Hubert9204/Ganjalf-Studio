@@ -6340,6 +6340,20 @@ export const en = {
     error: "Plugin action failed",
   },
   agentWork: {
+    said: {
+      thinking: "thinking",
+      waitingGpu: "waiting for the GPU: {job}",
+      image: "image for {title}",
+      video: "clip for {title}",
+      voice: "voice for {title}",
+      music: "music for {title}",
+      filmWork: "The film's pictures, cuts and voice",
+      filmRequest: "Is it the film that was asked for?",
+      filmLook: "A look at the film's frames",
+      filmFixes: "Corrections after quality control, round {round}",
+      gameRequest: "Is it the game that was asked for?",
+      gamePicture: "What does this picture show?",
+    },
     title: "Agent work",
     description: "Larger jobs that Ganjalf splits into tasks, and a record of what its agents did.",
     view: {

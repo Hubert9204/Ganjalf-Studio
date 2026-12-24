@@ -6521,6 +6521,20 @@ export const sv = {
     removeFailed: "Kunde inte ta bort regeln",
   },
   agentWork: {
+    said: {
+      thinking: "tänker",
+      waitingGpu: "väntar på GPU:n: {job}",
+      image: "bild till {title}",
+      video: "klipp till {title}",
+      voice: "röst till {title}",
+      music: "musik till {title}",
+      filmWork: "Filmens bilder, klipp och röst",
+      filmRequest: "Är det filmen som efterfrågades?",
+      filmLook: "En titt på filmens bildrutor",
+      filmFixes: "Rättelser efter kvalitetskontrollen, omgång {round}",
+      gameRequest: "Är det spelet som efterfrågades?",
+      gamePicture: "Vad visar den här bilden?",
+    },
     title: "Agentens arbete",
     description: "Större jobb som Ganjalf delar upp i uppgifter, och en logg över vad agenterna har gjort.",
     view: {

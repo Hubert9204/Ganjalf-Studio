@@ -6178,6 +6178,20 @@ export const zhCN = {
     removeFailed: "无法移除该规则",
   },
   agentWork: {
+    said: {
+      thinking: "正在思考",
+      waitingGpu: "正在等待 GPU：{job}",
+      image: "{title} 的图片",
+      video: "{title} 的片段",
+      voice: "{title} 的配音",
+      music: "{title} 的音乐",
+      filmWork: "影片的图片、剪辑和配音",
+      filmRequest: "这是所要求的影片吗？",
+      filmLook: "查看影片的画面",
+      filmFixes: "质量检查后的修正，第 {round} 轮",
+      gameRequest: "这是所要求的游戏吗？",
+      gamePicture: "这张图片展示了什么？",
+    },
     title: "智能体的工作",
     description: "Ganjalf 拆分成任务的大型工作，以及各智能体所做事情的记录。",
     view: {

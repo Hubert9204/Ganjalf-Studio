@@ -6307,6 +6307,20 @@ export const ptBR = {
     removeFailed: "Não foi possível remover a regra",
   },
   agentWork: {
+    said: {
+      thinking: "pensando",
+      waitingGpu: "esperando a GPU: {job}",
+      image: "imagem para {title}",
+      video: "clipe para {title}",
+      voice: "voz para {title}",
+      music: "música para {title}",
+      filmWork: "Imagens, cortes e voz do filme",
+      filmRequest: "É o filme que foi pedido?",
+      filmLook: "Um olhar sobre os quadros do filme",
+      filmFixes: "Correções após o controle de qualidade, rodada {round}",
+      gameRequest: "É o jogo que foi pedido?",
+      gamePicture: "O que esta imagem mostra?",
+    },
     title: "Trabalhos do agente",
     description: "Os trabalhos maiores que o Ganjalf divide em tarefas, e o registro do que seus agentes fizeram.",
     view: {

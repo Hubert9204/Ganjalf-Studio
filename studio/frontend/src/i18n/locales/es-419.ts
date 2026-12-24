@@ -6781,6 +6781,20 @@ export const es419 = {
     removeFailed: "No se pudo quitar la regla",
   },
   agentWork: {
+    said: {
+      thinking: "pensando",
+      waitingGpu: "espera la GPU: {job}",
+      image: "imagen para {title}",
+      video: "clip para {title}",
+      voice: "voz para {title}",
+      music: "música para {title}",
+      filmWork: "Imágenes, cortes y voz de la película",
+      filmRequest: "¿Es la película que se pidió?",
+      filmLook: "Un vistazo a los fotogramas de la película",
+      filmFixes: "Correcciones tras el control de calidad, ronda {round}",
+      gameRequest: "¿Es el juego que se pidió?",
+      gamePicture: "¿Qué muestra esta imagen?",
+    },
     title: "Trabajos del agente",
     description: "Los trabajos grandes que Ganjalf divide en tareas, y el registro de lo que han hecho sus agentes.",
     view: {

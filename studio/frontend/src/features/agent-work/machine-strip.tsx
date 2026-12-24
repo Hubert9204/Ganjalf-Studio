@@ -7,6 +7,7 @@ import { getMachine } from "./api";
 import { ACTIVE_POLL_MS, useLive, useNow } from "./live";
 import { formatDuration } from "./plan-steps";
 import { useAgentName } from "./plan-timeline";
+import { saidJob, saidStep, waitsForGpu } from "./said";
 import { modelName } from "./trace-groups";
 import type { GpuQueue } from "./types";
 
@@ -77,11 +78,11 @@ export function MachineStrip() {
                   </Link>
                 ) : null}
                 <span className="text-muted-foreground">
-                  {[agent.model ? modelName(agent.model) : null, agent.step, formatDuration(now - agent.startedAt)]
+                  {[agent.model ? modelName(agent.model) : null, saidStep(agent.step, t), formatDuration(now - agent.startedAt)]
                     .filter(Boolean)
                     .join(" · ")}
                 </span>
-                {silent > SILENT_MS ? (
+                {silent > SILENT_MS && !waitsForGpu(agent.step) ? (
                   <span className="text-amber-700 dark:text-amber-300">
                     {t("agentWork.resources.silent", { time: formatDuration(silent) })}
                   </span>
@@ -105,7 +106,8 @@ function GpuQueueLine({ queue, now }: { queue?: GpuQueue; now: number }) {
   if (!queue) {
     return null;
   }
-  const name = (label: string | null) => label ?? t("agentWork.resources.gpuQueue.other");
+  const name = (label: string | null) =>
+    label === null ? t("agentWork.resources.gpuQueue.other") : saidJob(label, t);
   const holding = [
     ...queue.running.map((job) =>
       job.startedAt

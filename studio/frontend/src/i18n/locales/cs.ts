@@ -6707,6 +6707,20 @@ export const cs = {
     removeFailed: "Pravidlo se nepodařilo odebrat",
   },
   agentWork: {
+    said: {
+      thinking: "přemýšlí",
+      waitingGpu: "čeká na GPU: {job}",
+      image: "obrázek pro {title}",
+      video: "klip pro {title}",
+      voice: "hlas pro {title}",
+      music: "hudba pro {title}",
+      filmWork: "Obrázky, střih a hlas filmu",
+      filmRequest: "Je to požadovaný film?",
+      filmLook: "Pohled na snímky filmu",
+      filmFixes: "Opravy po kontrole kvality, kolo {round}",
+      gameRequest: "Je to požadovaná hra?",
+      gamePicture: "Co ukazuje tento obrázek?",
+    },
     title: "Práce agenta",
     description: "Větší zadání, která Ganjalf dělí na úkoly, a záznam toho, co jeho agenti udělali.",
     view: {

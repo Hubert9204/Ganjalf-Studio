@@ -6267,6 +6267,20 @@ export const ko = {
     removeFailed: "규칙을 제거할 수 없습니다",
   },
   agentWork: {
+    said: {
+      thinking: "생각 중",
+      waitingGpu: "GPU 대기 중: {job}",
+      image: "{title}용 이미지",
+      video: "{title}용 클립",
+      voice: "{title}용 음성",
+      music: "{title}용 음악",
+      filmWork: "영상의 이미지, 컷, 음성",
+      filmRequest: "요청한 영상이 맞나요?",
+      filmLook: "영상 프레임 살펴보기",
+      filmFixes: "품질 관리 후 수정, {round}회차",
+      gameRequest: "요청한 게임이 맞나요?",
+      gamePicture: "이 이미지는 무엇을 보여주나요?",
+    },
     title: "에이전트 작업",
     description: "Ganjalf가 작업으로 나누는 큰 일과 에이전트가 한 일의 기록입니다.",
     view: {

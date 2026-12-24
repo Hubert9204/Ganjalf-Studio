@@ -6278,6 +6278,20 @@ export const ar = {
     removeFailed: "تعذّرت إزالة القاعدة",
   },
   agentWork: {
+    said: {
+      thinking: "يفكر",
+      waitingGpu: "ينتظر معالج الرسوميات: {job}",
+      image: "صورة لـ {title}",
+      video: "مقطع لـ {title}",
+      voice: "صوت لـ {title}",
+      music: "موسيقى لـ {title}",
+      filmWork: "صور الفيلم ومونتاجه وصوته",
+      filmRequest: "هل هذا هو الفيلم المطلوب؟",
+      filmLook: "نظرة على لقطات الفيلم",
+      filmFixes: "تصحيحات بعد مراقبة الجودة، الجولة {round}",
+      gameRequest: "هل هذه هي اللعبة المطلوبة؟",
+      gamePicture: "ماذا تُظهر هذه الصورة؟",
+    },
     title: "أعمال الوكيل",
     description: "الأعمال الكبيرة التي يقسمها Ganjalf إلى مهام، وسجل ما فعله وكلاؤه.",
     view: {
