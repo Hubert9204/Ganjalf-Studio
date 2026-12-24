@@ -14337,8 +14337,9 @@ CREATE_SKILL_TOOL = {
     "function": {
         "name": "create_skill",
         "description": (
-            "Create a new Agent Skill in ~/.agents/skills. Read the skill-creator instructions "
-            "first. A skill may carry extra text files (references, scripts, templates) that it "
+            "Create a new Agent Skill in ~/.agents/skills: a procedure kept for later chats, for when "
+            "the user asks for a skill or to keep a way of working. Not for a plan or notes on the "
+            "work at hand. Read the skill-creator instructions first. A skill may carry extra text files (references, scripts, templates) that it "
             "reads only when needed. Skills you did not write with this tool are never overwritten; "
             "set replace to true to publish a new version of one you wrote (the old one is kept)."
         ),

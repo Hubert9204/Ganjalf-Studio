@@ -129,7 +129,7 @@ TOOLS = (EDIT_MEDIA_TOOL, CHECK_MEDIA_TOOL)
 CHECKED = "Checked: it decodes to its end and is what it should be."
 
 _ABOUT = re.compile(
-    r"\b(videos?|films?|clips?|footage|trailer|montage|montaggio|filmat[oi]|soundtrack|colonna sonora|"
+    r"\b(v[ií]d[eé]os?|videoclips?|films?|filmin[oi]|clips?|reels?|footage|trailer|montage|montaggio|filmat[oi]|soundtrack|colonna sonora|"
     r"ffmpeg|podcast|media\.json|slideshow|voiceover)\b|\.(mp4|mov|mkv|webm|wav|mp3|flac)\b",
     re.I,
 )

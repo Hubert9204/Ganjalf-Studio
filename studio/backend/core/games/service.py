@@ -33,9 +33,18 @@ NOT_INSTALLED = (
     "replace the game with a Python script unless the user prefers that"
 )
 
+# How people ask for a game, in the languages of the interface. Ganjalf: "vorrei un giochino per mio
+# nipote" did not match, the tool was not even offered, and the answer was a web page. With the little
+# words too (giochino, jueguito, Spielchen), and compounds (minigioco, videojuego, Weltraumspiel).
 _ABOUT = re.compile(
-    r"\b(video)?gioc(o|hi)\b|\b(video ?)?games?\b|\bgodot\b|\bopen[ -]?world\b|\bgdr\b|\brpg\b|"
-    r"\bplatformer\b|\bsparatutto\b|\bjuegos?\b|\bjeux?\b|\bspiele?\b|\bjogos?\b|ゲーム|游戏|игр[аыу]",
+    r"(video|mini)?[ -]?gio(c(o|a|are|ate|abile|ator[ei])|ch(i|in[oi]|ett[oi]))\b|"
+    r"\b(video|mini)?[ -]?games?\b|\bgaming\b|\bgodot\b|\bopen[ -]?world\b|\b(gdr|(mmo)?rpg)\b|"
+    r"\b(platform(er|ing)|sparatutto|shooters?|metroidvania|rogue-?li[kt]es?|arcade)\b|"
+    r"(video|mini)?jueg(o|uito)s?\b|\b(mini-?)?jeux?\b|\bjouable\b|"
+    r"(?<!bei)spiel(e|en|s|chen)?\b|\b(video|mini)?jog(o|uinho)s?\b|"
+    r"\bspel(letje|letjes|et|en)?\b|\bgr(a|ę|y|ze|ą)\b|\bhr(a|u|y|ou)\b|\boyun(u|lar)?\b|"
+    r"\bигр(а|ы|у|е|ой|ушк[аиу])\b|\bгр(а|и|у|ою)\b|\b(permainan|gim)\b|trò chơi|"
+    r"ゲーム|遊戲|游戏|게임|เกม|गेम|खेल|لعبة|ألعاب|بازی|משחק",
     re.I,
 )
 

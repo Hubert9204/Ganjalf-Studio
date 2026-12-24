@@ -62,10 +62,44 @@ def sample_library() -> dict:
         "Make a 3D game with dragons",
         "un gdr fantasy",
         "progetto Godot",
+        # The ways people really say it, and the other languages of the interface.
+        "ciao! vorrei un giochino per mio nipote, si gioca con la tastiera",
+        "un minigioco con una lumaca",
+        "mi fai due giochetti per il telefono?",
+        "ein kleines Weltraumspiel, bitte",
+        "quiero un videojuego de carreras",
+        "un jueguito para mi hija",
+        "un petit jeu de plateforme",
+        "um joguinho de corrida",
+        "een spelletje voor mijn zoon",
+        "zrób mi małą grę",
+        "chci jednoduchou hru",
+        "bana bir oyun yap",
+        "сделай игру про космос",
+        "зроби гру про космос",
+        "我想做一個遊戲",
+        "간단한 게임 만들어줘",
+        "أريد لعبة سباق",
+        "एक गेम बनाओ",
     ],
 )
 def test_a_chat_about_a_game_gets_the_tool(asked, tmp_path):
     assert service.pertinent(asked, str(tmp_path))
+
+
+@pytest.mark.parametrize(
+    "asked",
+    [
+        "zum Beispiel eine Liste sortieren",
+        "monta il video a 30 fps",
+        "which platform does this script need?",
+        "il gioiello di mia nonna",
+        "a gray background",
+        "please check the spelling",
+    ],
+)
+def test_words_that_only_look_like_a_game_do_not(asked, tmp_path):
+    assert not service.pertinent(asked, str(tmp_path))
 
 
 def test_other_chats_do_not_get_it_but_a_folder_with_a_game_does(tmp_path):
