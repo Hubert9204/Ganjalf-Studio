@@ -304,13 +304,13 @@ test("the lead reports the turn's thinking time added up", () => {
 });
 
 test("the header says how many calls it is holding", () => {
-  assert.equal(foldedToolSummary(0), null);
-  assert.equal(foldedToolSummary(1), "1 tool call");
-  assert.equal(foldedToolSummary(12), "12 tool calls");
+  assert.equal(foldedToolSummary(0, "Tools"), null);
+  assert.equal(foldedToolSummary(1, "Tools"), "Tools: 1");
+  assert.equal(foldedToolSummary(12, "Strumenti"), "Strumenti: 12");
   const toolGroup = readSrc("components/assistant-ui/tool-group.tsx");
   assert.match(
     toolGroup,
-    /const label = `\$\{count\} tool \$\{count === 1 \? "call" : "calls"\}`;/,
+    /const label = `\$\{t\("chatUi\.tools"\)\}: \$\{count\}`;/,
   );
 });
 

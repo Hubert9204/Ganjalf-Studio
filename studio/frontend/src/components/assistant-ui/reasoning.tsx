@@ -199,7 +199,7 @@ function ReasoningTrigger({
   foldedToolCount?: number;
 }) {
   const t = useT();
-  const foldedSummary = foldedToolSummary(foldedToolCount);
+  const foldedSummary = foldedToolSummary(foldedToolCount, t("chatUi.tools"));
   const Trigger = GRID_COLLAPSE_REASONING_ENABLED
     ? UnmeasuredCollapsibleTrigger
     : CollapsibleTrigger;

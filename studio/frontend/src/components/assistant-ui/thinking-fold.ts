@@ -145,7 +145,7 @@ export function endsFoldedSpan(
 }
 
 /** Closed-header summary, worded like the tool group trigger so the count matches. */
-export function foldedToolSummary(count: number): string | null {
+export function foldedToolSummary(count: number, tools: string): string | null {
   if (count <= 0) return null;
-  return `${count} tool ${count === 1 ? "call" : "calls"}`;
+  return `${tools}: ${count}`;
 }

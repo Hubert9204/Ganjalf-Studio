@@ -172,6 +172,18 @@ def test_a_game_folder_that_is_a_link_is_refused(tmp_path):
 # ---------------------------------------------------------------- the install
 
 
+def test_a_game_made_with_an_older_name_is_still_found(tmp_path):
+    """ "Valdane---Cronache" could not be checked nor exported again once hyphens were joined."""
+    old = tmp_path / "Valdane---Cronache"
+    for game in (old, tmp_path / "aldoria"):
+        game.mkdir()
+        (game / "project.godot").write_text("", encoding = "utf-8")
+    for name in ("Valdane---Cronache", "Valdane-Cronache", "valdane---cronache/"):
+        assert service._game({"game": name}, str(tmp_path)) == old
+    with pytest.raises(CapabilityError, match = "there is no game in Valdane; there is"):
+        service._game({"game": "Valdane"}, str(tmp_path))
+
+
 def test_every_piece_is_pinned():
     lengths = {"sha256": 64, "sha512": 128}
     for url, algorithm, digest in install.FILES.values():

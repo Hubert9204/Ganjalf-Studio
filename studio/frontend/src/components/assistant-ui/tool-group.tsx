@@ -10,6 +10,7 @@ import {
   type PropsWithChildren,
 } from "react";
 import { useAuiState } from "@assistant-ui/react";
+import { useT } from "@/i18n";
 import { useMessageMemo } from "@/components/assistant-ui/use-message-memo";
 import { useChatRuntimeStore } from "@/features/chat/stores/chat-runtime-store";
 import { useChatPreferencesStore } from "@/features/chat/stores/chat-preferences-store";
@@ -184,7 +185,8 @@ function ToolGroupTrigger({
   /** Finished calls that failed. */
   failed?: number;
 }) {
-  const label = `${count} tool ${count === 1 ? "call" : "calls"}`;
+  const t = useT();
+  const label = `${t("chatUi.tools")}: ${count}`;
 
   return (
     <CollapsibleTrigger

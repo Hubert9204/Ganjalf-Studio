@@ -189,3 +189,8 @@ La revisione ora comincia da un agente che guarda le immagini senza sapere che c
 Nella chat del Trenino il contesto è arrivato a 113.500 token, si è compattato da solo a 13.300 e il lavoro è andato avanti.
 Dopo la compattazione però Qwen ha scritto in inglese per una decina di messaggi, senza promemoria: il riassunto figurava
 come messaggio dell'utente, e la sua intestazione è in inglese. Corretto (a6c8547, da riprovare dal vivo).
+
+Archibald Story: Qwen ha corretto nel codice i due pulsanti del prezzo («+20%», e il prezzo cambia davvero del 20 %), ma non
+ha potuto provarli. La cartella si chiama `Valdane---Cronache-Hardcore`, e lo strumento dei giochi, dopo una modifica
+della notte, univa i tre trattini e non la trovava più: difetto nostro, non del modello. Corretto, da riprendere dopo
+l'aggiornamento (prova, revisione, file nuovi).

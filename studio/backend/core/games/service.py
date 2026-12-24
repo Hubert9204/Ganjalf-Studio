@@ -229,6 +229,11 @@ def _game(
                 "game is needed: the folder's name"
                 + (f" ({', '.join(found)})" if found else "; make one with action new")
             )
+    if exists and slug not in (found := _games(workdir)):
+        # A folder can have another name than _slug would give it: "Valdane---Cronache", made before
+        # hyphens were joined, could not be opened by its own name.
+        same = [name for name in found if _slug(name).casefold() == slug.casefold()]
+        slug = same[0] if len(same) == 1 else slug
     game = Path(paths.resolve(workdir, slug, write = True, app = install.APP))
     if game != Path(workdir, slug):
         raise CapabilityError(f"{slug} is linked")
