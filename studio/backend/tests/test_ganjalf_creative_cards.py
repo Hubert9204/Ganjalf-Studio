@@ -277,7 +277,11 @@ def test_still_pictures_move_slowly_and_the_film_comes_in_from_black(project):
     doc = layout.read(str(root))[0]
     run = Ffmpeg(str(root))._run
     first, second, still, upright = assemble.media_project(str(root), doc, run = run)["clips"]
-    assert still["file"] == wide["path"] and upright["file"] == tall["path"]
+    # A picture of the film's shape is used as it is; an upright one stands on itself blurred, not on
+    # black bars, and is left whole in the middle.
+    assert still["file"] == wide["path"] and upright["file"].startswith("renders/look/")
+    stood = _frame(root / upright["file"], 1)
+    assert stood.size == (640, 360) and stood.convert("L").getpixel((4, 180)) > 20
     assert max(_frame(root / first["file"], 0).convert("L").getextrema()) < 20
     for clip in (first, second):
         film = root / clip["file"]
@@ -485,7 +489,11 @@ def test_a_generated_clip_of_nearly_the_films_shape_fills_it(project):
     doc["scenes"] = [{"id": n, "asset": n, "duration_seconds": 1} for n in clips]
     raw = assemble.media_project(str(root), doc, run = Ffmpeg(str(root))._run)["clips"]
     near, exact, upright = (clip["file"] for clip in raw)
-    assert exact.endswith("exact.mp4") and upright.endswith("upright.mp4")
+    assert exact.endswith("exact.mp4")
+    # Too far from the film's shape to be cropped: whole in the middle, over itself blurred.
+    stood = _frame(root / upright, 0.5)
+    assert stood.size == (1280, 720)
+    assert stood.getpixel((640, 360))[0] > 180 and 20 < stood.getpixel((4, 360))[0]
     shown = _frame(root / near, 0.5)
     assert shown.size == (1280, 720) and min(shown.getpixel((1, 360))) > 150
 

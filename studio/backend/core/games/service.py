@@ -442,7 +442,9 @@ def run(
             raise CapabilityError(f"topic is one of {', '.join(guide.TOPICS)}")
         return {"ok": True, "guide": guide.TOPICS[topic]}
     if action not in TOOL["function"]["parameters"]["properties"]["action"]["enum"]:
-        raise CapabilityError("action is guide, new, find, add, model, check, look, review or export")
+        raise CapabilityError(
+            "action is guide, new, find, add, model, check, look, review or export"
+        )
     if install.refreshable() and not install.progress():
         install.install()  # an update of Ganjalf changed our own models: seconds, no download
     if install.installed() is None:
@@ -585,7 +587,9 @@ def run(
                 if told:
                     result["reviewed"] = told
                     if told.get("asked_and_missing"):
-                        result["next"] += " Say plainly what is missing (asked_and_missing), and why."
+                        result["next"] += (
+                            " Say plainly what is missing (asked_and_missing), and why."
+                        )
                     if told.get("only_the_user_can_say"):
                         result["next"] += " Ask them to try what only they can say."
                 else:
@@ -685,9 +689,7 @@ def tool(
             def ask(plan: dict) -> str:
                 from core.plugins.supervisor import run_plan
                 return str(
-                    run_plan(
-                        plan, session_id = session_id, cancel_event = cancel_event, **plan_kwargs
-                    )
+                    run_plan(plan, session_id = session_id, cancel_event = cancel_event, **plan_kwargs)
                     or ""
                 )
 

@@ -50,7 +50,10 @@ FUN = ("divertente", "unverified", "")
 def test_the_users_words_are_kept_with_the_game(tmp_path):
     game = make_game(tmp_path)
     said = review.remember(game, SAID)
-    assert said == ["vorrei un gioco: una ragazza cerca tre campane su un'isola", "anzi, le campane fanne quattro"]
+    assert said == [
+        "vorrei un gioco: una ragazza cerca tre campane su un'isola",
+        "anzi, le campane fanne quattro",
+    ]
     # Another chat, days later: it knows only its own message.
     later = [{"role": "user", "content": "aggiungi un cane che segue la protagonista"}]
     assert review.remember(game, later) == [*said, later[0]["content"]]
@@ -68,7 +71,9 @@ def test_the_reviewer_is_there_only_where_there_is_a_game(tmp_path):
     assert review.agent_for(str(tmp_path)) == [] and review.agent_for(None) == []
     make_game(tmp_path)
     assert review.AGENT in {a["id"] for a in agents.available_agents(str(tmp_path))}
-    assert review.AGENT not in {a["id"] for a in agents.available_agents(str(tmp_path), listing = True)}
+    assert review.AGENT not in {
+        a["id"] for a in agents.available_agents(str(tmp_path), listing = True)
+    }
     assert review.AGENT in agents.VISUAL_REVIEWERS
 
 
@@ -78,7 +83,9 @@ def test_the_sheet_a_reviewer_must_open_is_recognised():
     assert agents.sheets_named("Open renders/variants/v-1/qc/frames/review-2.jpg now") == {
         "renders/variants/v-1/qc/frames/review-2.jpg"
     }
-    assert agents.sheets_named("Open every sheet: qc/subjects/sheet-1.jpg, qc/subjects/sheet-2.jpg.") == {
+    assert agents.sheets_named(
+        "Open every sheet: qc/subjects/sheet-1.jpg, qc/subjects/sheet-2.jpg."
+    ) == {
         "qc/subjects/sheet-1.jpg",
         "qc/subjects/sheet-2.jpg",
     }
@@ -92,7 +99,12 @@ def engine(tmp_path, monkeypatch):
     game = make_game(tmp_path)
     jobs: list[dict] = []
 
-    def run(job, workdir, seconds, cancel_event = None):
+    def run(
+        job,
+        workdir,
+        seconds,
+        cancel_event = None,
+    ):
         jobs.append(job)
         if job["do"] == "export":
             return {"ok": True, "files": []}
@@ -108,16 +120,19 @@ def engine(tmp_path, monkeypatch):
     return tmp_path, game, jobs
 
 
-def export(work: Path, answer, conversation = SAID, **arguments) -> tuple[dict, list[dict]]:
+def export(
+    work: Path,
+    answer,
+    conversation = SAID,
+    **arguments,
+) -> tuple[dict, list[dict]]:
     asked: list[dict] = []
 
     def ask(plan: dict) -> str:
         asked.append(plan)
         return answer
 
-    result = service.run(
-        "export", str(work), {**arguments}, conversation = conversation, ask = ask
-    )
+    result = service.run("export", str(work), {**arguments}, conversation = conversation, ask = ask)
     return result, asked
 
 
@@ -127,7 +142,11 @@ def test_what_was_not_asked_for_is_not_exported_until_it_is_said_why(engine):
     assert result["ok"] is False and "not_exported" in result
     assert result["asked_and_missing"] == [{"asked": KNIGHT[0], "found": KNIGHT[2]}]
     task = asked[0]["tasks"][0]
-    assert task["agent"] == review.AGENT and "tre campane" in task["task"] and "quattro" in task["task"]
+    assert (
+        task["agent"] == review.AGENT
+        and "tre campane" in task["task"]
+        and "quattro" in task["task"]
+    )
     assert [j["do"] for j in jobs] == ["probe"]
     assert jobs[0]["steps"][0]["do"] == "model"  # who is played, from all sides
     # The same game again: the verdict stands, nobody is asked twice.

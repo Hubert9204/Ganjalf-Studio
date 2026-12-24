@@ -562,7 +562,12 @@ class Coordinator:
             else:
                 self._more.pop(id(key), None)
 
-    def no_more(self, key: object, cancel: Any = None, seconds: float = 900.0) -> None:
+    def no_more(
+        self,
+        key: object,
+        cancel: Any = None,
+        seconds: float = 900.0,
+    ) -> None:
         """The message is over, however it ended. Its next answer needs the chat model: when the last
         call did not generate after all, it is waited for here."""
         with self._cond:
@@ -730,7 +735,6 @@ class Coordinator:
             left, self._left = self._left, {}
         for owner in left:
             from utils.account_context import run_as
-
             token = _internal.set(True)
             try:
                 run_as(left[owner][1], self.residents.evict_left, owner)

@@ -737,7 +737,11 @@ class Supervisor:
         self, node: Node, agent: str, problem: str, problems: list[str]
     ) -> Optional[str]:
         """Who tries again, or None when trying again is pointless."""
-        if node.agent in agents_module.VISUAL_REVIEWERS or self.stop.is_set() or node.attempts >= self.attempts:
+        if (
+            node.agent in agents_module.VISUAL_REVIEWERS
+            or self.stop.is_set()
+            or node.attempts >= self.attempts
+        ):
             return None
         status = node.history[-1]["status"]
         if problem.startswith(ASKS):

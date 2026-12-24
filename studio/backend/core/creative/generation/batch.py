@@ -39,6 +39,7 @@ def announce(key: object, calls: Optional[list], index: int) -> None:
     if len(calls) < 2 or not any(_generates(call) for call in calls):
         return
     from core.inference import gpu_coordinator
+
     gpu_coordinator.get().more_to_come(key, still_to_come(calls, index))
 
 

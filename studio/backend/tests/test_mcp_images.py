@@ -895,7 +895,7 @@ def test_the_gguf_loop_caps_images_across_iterations_not_per_batch():
     from core.inference import llama_cpp
 
     body = inspect.getsource(llama_cpp.LlamaCppBackend.generate_chat_completion_with_tools)
-    declared = body.index("loop_mcp_image_parts: list = list(replayed_image_parts)")
+    declared = body.index("loop_mcp_image_parts: list = (")
     loop_start = body.index("while True:")
     assert declared < loop_start, (
         "the ownership list has to outlive the iteration, or the cap only ever "
@@ -989,7 +989,10 @@ def test_the_gguf_loop_starts_its_cap_from_the_replayed_parts():
     assert "replayed_image_parts" in signature.parameters
 
     body = inspect.getsource(llama_cpp.LlamaCppBackend.generate_chat_completion_with_tools)
-    assert "loop_mcp_image_parts: list = list(replayed_image_parts)" in body
+    seeded = body[body.index("loop_mcp_image_parts: list = (") :].split("\n        )\n", 1)[0]
+    # From what the page sent, or from the conversation as the model read it when that one is used.
+    assert "list(replayed_image_parts)" in seeded
+    assert "exact_history.tool_pictures(conversation)" in seeded
 
 
 def test_the_gguf_route_hands_the_loop_what_promotion_created():
