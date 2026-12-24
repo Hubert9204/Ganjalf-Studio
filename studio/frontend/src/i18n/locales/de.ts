@@ -1294,6 +1294,14 @@ export const de = {
   },
   settings: {
     accounts: {
+      folders: "Ordner zum Nachschlagen",
+      foldersTitle: "Ordner für {username}",
+      foldersDescription: "Ordner dieses Computers, die dieses Konto als eigene Wissensdatenbanken durchsuchen kann. Die Dateien werden nur gelesen, nie geändert.",
+      foldersCount: "Dokumente: {count}",
+      foldersNone: "Noch kein Ordner.",
+      foldersAdd: "Ordner hinzufügen",
+      foldersRemove: "{name} zurücknehmen",
+      foldersRemote: "Ordner werden an diesem Computer oder in seinem eigenen Netzwerk gewählt, nicht über Fernzugriff.",
       ownerPasswordDescription: "Lege das Passwort für den Besitzer dieser Installation fest, bevor du ein weiteres Konto hinzufügst. Du verwendest es zur Anmeldung, sobald diese Installation mehrere Konten hat.",
       signsInAs: "Meldet sich als {username} an",
       signsInAsOwner: "Meldet sich als {alias} oder {username} an",

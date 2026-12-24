@@ -1403,6 +1403,14 @@ export const pl = {
   },
   settings: {
     accounts: {
+      folders: "Foldery do przeglądania",
+      foldersTitle: "Foldery dla {username}",
+      foldersDescription: "Foldery tego komputera, które to konto może przeszukiwać jako własne bazy wiedzy. Pliki są tylko odczytywane, nigdy zmieniane.",
+      foldersCount: "Dokumenty: {count}",
+      foldersNone: "Nie ma jeszcze folderu.",
+      foldersAdd: "Dodaj folder",
+      foldersRemove: "Odbierz {name}",
+      foldersRemote: "Foldery wybiera się na tym komputerze lub w jego sieci, nie przez dostęp zdalny.",
       ownerPasswordDescription: "Przed dodaniem kolejnego konta ustaw hasło właściciela instalacji. Będziesz go używać do logowania, gdy ta instalacja będzie miała wiele kont.",
       signsInAs: "Logowanie jako {username}",
       signsInAsOwner: "Logowanie jako {alias} lub {username}",

@@ -21,7 +21,7 @@ import uuid
 from contextlib import contextmanager
 from typing import Annotated, Iterator
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
@@ -266,7 +266,9 @@ class SearchRequest(BaseModel):
 class LinkFolderRequest(BaseModel):
     name: str | None = Field(default = None, alias = "displayName", max_length = 200)
     auto_sync: bool = Field(default = True, alias = "autoSync")
-    native_path_lease: str = Field(alias = "nativePathLease", min_length = 1)
+    native_path_lease: str | None = Field(default = None, alias = "nativePathLease", min_length = 1)
+    # The owner's browser, on this computer or on its network (auth/policy.py).
+    server_path: str | None = Field(default = None, alias = "serverPath", min_length = 1)
 
 
 class UpdateFolderRequest(BaseModel):
@@ -376,9 +378,48 @@ def _require_document_owner(conn: sqlite3.Connection, document: dict) -> None:
             raise HTTPException(status_code = 404, detail = "Document not found")
 
 
-def _create_linked_folder(scope_type: str, scope_id: str, payload: LinkFolderRequest) -> dict:
+def resolve_server_folder(server_path: str, request) -> tuple[str, tuple[int, int]]:
+    """A folder of this computer named in the owner's browser, to read documents from."""
+    from auth import policy
+    from routes.models import _build_browse_allowlist, _resolve_browse_target
+    from utils.paths.path_utils import is_path_within
+    from utils.paths.storage_roots import studio_root
+
+    if not policy.server_folder_pick_permitted(request):
+        raise HTTPException(
+            status_code = 403,
+            detail = (
+                "Choosing a folder of this computer works for the owner, from this computer or its "
+                "own network, not through remote access."
+            ),
+        )
+    target = _resolve_browse_target(server_path, _build_browse_allowlist())
+    try:
+        path = folder_sync.validate_folder_path(str(target))
+    except ValueError as exc:
+        raise HTTPException(status_code = 400, detail = str(exc)) from exc
+    own = os.path.realpath(str(studio_root()))
+    if is_path_within(path, own, allow_root = True) or is_path_within(own, path):
+        raise HTTPException(
+            status_code = 400, detail = "Ganjalf's own data cannot be used as documents."
+        )
+    found = os.stat(path)
+    return path, (found.st_dev, found.st_ino)
+
+
+def _create_linked_folder(
+    scope_type: str,
+    scope_id: str,
+    payload: LinkFolderRequest,
+    request = None,
+) -> dict:
     from utils.native_path_leases import redact_native_paths
-    path, signed_identity = _resolve_linked_folder_path(payload.native_path_lease)
+    if payload.server_path:
+        path, signed_identity = resolve_server_folder(payload.server_path, request)
+    elif payload.native_path_lease:
+        path, signed_identity = _resolve_linked_folder_path(payload.native_path_lease)
+    else:
+        raise HTTPException(status_code = 400, detail = "Choose a folder.")
     try:
         with folder_sync.scope_lock(_scope_for_owner(scope_type, scope_id)):
             _require_scope_owner(scope_type, scope_id)
@@ -562,10 +603,11 @@ def link_kb_folder(
     kb_id: str,
     payload: LinkFolderRequest,
     subject: str = Depends(get_current_subject),
+    request: Request = None,
 ) -> dict:
     _require_rag()
     _require_scope_owner("knowledge_base", kb_id)
-    return _create_linked_folder("knowledge_base", kb_id, payload)
+    return _create_linked_folder("knowledge_base", kb_id, payload, request)
 
 
 # Stays sync for the reason above upload_kb_document.
@@ -678,10 +720,11 @@ def link_project_folder(
     project_id: str,
     payload: LinkFolderRequest,
     subject: str = Depends(get_current_subject),
+    request: Request = None,
 ) -> dict:
     _require_rag()
     _require_scope_owner("project", project_id)
-    return _create_linked_folder("project", project_id, payload)
+    return _create_linked_folder("project", project_id, payload, request)
 
 
 @router.get("/linked-folders")
@@ -1408,7 +1451,14 @@ def document_file_signed(document_id: str, token: str = Query(...)) -> FileRespo
         if not doc or not stored_path or not os.path.isfile(stored_path):
             raise HTTPException(status_code = 404, detail = "Document file not found")
         if not _is_managed_preview_path(stored_path):
-            raise HTTPException(status_code = 403, detail = "Forbidden")
+            # Read from a large linked folder, which keeps no copy: the folder's own file, if it is unchanged.
+            if not doc.get("linked_folder_id"):
+                raise HTTPException(status_code = 403, detail = "Forbidden")
+            stored_path = folder_sync.linked_original(document_id)
+            if stored_path is None:
+                raise HTTPException(
+                    status_code = 404, detail = "This file changed in its folder. Sync the folder."
+                )
     finally:
         reset_account(marker)
     ext = os.path.splitext(doc["filename"])[1].lower()

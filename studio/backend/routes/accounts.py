@@ -9,12 +9,13 @@ from contextlib import closing, contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 
 from auth import policy, storage
 from auth.authentication import authenticated_via_api_key, get_current_subject
 from models.auth import (
     AccountActiveRequest,
+    AccountFolderRequest,
     AccountListResponse,
     AccountModelAccessRequest,
     AccountResponse,
@@ -252,6 +253,92 @@ def set_account_model_access(account_id: str, payload: AccountModelAccessRequest
     # A shared resident it may no longer use needs a fresh, gated load to join again.
     account_access.retire_resident_shares(account_id)
     return result
+
+
+def _managed_account(account_id: str) -> AccountContext:
+    from core.account_jobs import job_accounts
+    for account in job_accounts():
+        if account.account_id == account_id and not account.is_owner:
+            return account
+    raise HTTPException(status_code = 404, detail = "Account not found")
+
+
+def _folder_view(row: dict) -> dict:
+    return {
+        "id": row["id"],
+        "name": row["name"],
+        "path": row["path"],
+        "knowledgeBaseId": row["scope_id"],
+        "status": row["status"],
+        "error": row["last_error"],
+        "documentCount": row["file_count"],
+        "createdAt": row["created_at"],
+    }
+
+
+@router.get("/{account_id}/folders")
+def list_account_folders(account_id: str):
+    """The folders of this computer the owner gave the account to read."""
+    from core.rag import folder_sync
+
+    account = _managed_account(account_id)
+    return {"folders": [_folder_view(row) for row in run_as(account, folder_sync.granted_folders)]}
+
+
+@router.post("/{account_id}/folders", status_code = status.HTTP_201_CREATED)
+def grant_account_folder(
+    account_id: str,
+    payload: AccountFolderRequest,
+    request: Request = None,
+):
+    """Give the account a folder of this computer as a knowledge base of its own. It reads the documents and
+    their index; the files are never written, and its tools do not see the folder."""
+    from core.rag import folder_sync, store
+    from core.rag.account_db import get_connection
+    from routes.rag import resolve_server_folder
+
+    account = _managed_account(account_id)
+    path, identity = resolve_server_folder(payload.server_path, request)
+    name = (payload.name or "").strip() or Path(path).name
+
+    def grant() -> dict:
+        if any(row["path"] == path for row in folder_sync.granted_folders()):
+            raise HTTPException(status_code = 409, detail = "The account has this folder already.")
+        with closing(get_connection()) as conn:
+            kb_id = store.create_kb(conn, name = name)
+        try:
+            folder, _job = folder_sync.create_folder_with_sync(
+                scope_type = "knowledge_base",
+                scope_id = kb_id,
+                path = path,
+                expected_identity = identity,
+                name = name,
+                granted = True,
+            )
+        except Exception as exc:
+            with closing(get_connection()) as conn:
+                store.delete_kb(conn, kb_id)
+            if isinstance(exc, ValueError):
+                raise HTTPException(status_code = 400, detail = str(exc)) from exc
+            raise
+        return next(row for row in folder_sync.granted_folders() if row["id"] == folder["id"])
+
+    return _folder_view(run_as(account, grant))
+
+
+@router.delete("/{account_id}/folders/{folder_id}", status_code = status.HTTP_204_NO_CONTENT)
+def take_back_account_folder(account_id: str, folder_id: str):
+    """Remove the folder and everything indexed from it from the account; the files stay as they are."""
+    from core.rag import folder_sync
+
+    account = _managed_account(account_id)
+
+    def take_back() -> None:
+        if all(row["id"] != folder_id for row in folder_sync.granted_folders()):
+            raise HTTPException(status_code = 404, detail = "Folder not found")
+        folder_sync.delete_folder(folder_id, remove_index = True)
+
+    run_as(account, take_back)
 
 
 @router.delete("/{account_id}", status_code = status.HTTP_204_NO_CONTENT)

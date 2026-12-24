@@ -155,6 +155,13 @@ class AccountActiveRequest(BaseModel):
     is_active: bool
 
 
+class AccountFolderRequest(BaseModel):
+    """A folder of this computer the owner lets an account read as a knowledge base."""
+
+    server_path: str = Field(alias = "serverPath", min_length = 1)
+    name: Optional[str] = Field(default = None, max_length = 200)
+
+
 class AccountModelAccessRequest(BaseModel):
     model_allowlist: Optional[list[str]] = Field(
         None,

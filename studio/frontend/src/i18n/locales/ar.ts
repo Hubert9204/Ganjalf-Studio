@@ -1289,6 +1289,14 @@ export const ar = {
   },
   settings: {
     accounts: {
+      folders: "مجلدات للمراجعة",
+      foldersTitle: "مجلدات {username}",
+      foldersDescription: "مجلدات على هذا الحاسوب يمكن لهذا الحساب البحث فيها كقواعد معرفة خاصة به. تُقرأ الملفات فقط ولا تُغيَّر أبدًا.",
+      foldersCount: "المستندات: {count}",
+      foldersNone: "لا يوجد مجلد بعد.",
+      foldersAdd: "إضافة مجلد",
+      foldersRemove: "استرجاع {name}",
+      foldersRemote: "تُختار المجلدات من هذا الحاسوب أو شبكته الخاصة، وليس عبر الوصول عن بُعد.",
       ownerPasswordDescription: "اختر كلمة مرور مالك التثبيت قبل إضافة حساب آخر. ستستخدمها لتسجيل الدخول عندما يحتوي هذا التثبيت على عدة حسابات.",
       signsInAs: "يسجّل الدخول باسم {username}",
       signsInAsOwner: "يسجّل الدخول باسم {alias} أو {username}",

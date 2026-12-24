@@ -1387,6 +1387,14 @@ export const fa = {
   },
   settings: {
     accounts: {
+      folders: "پوشه‌های مرجع",
+      foldersTitle: "پوشه‌های {username}",
+      foldersDescription: "پوشه‌هایی از این رایانه که این حساب می‌تواند مانند پایگاه دانش خود در آن‌ها جستجو کند. فایل‌ها فقط خوانده می‌شوند و هرگز تغییر نمی‌کنند.",
+      foldersCount: "اسناد: {count}",
+      foldersNone: "هنوز پوشه‌ای نیست.",
+      foldersAdd: "افزودن پوشه",
+      foldersRemove: "پس گرفتن {name}",
+      foldersRemote: "پوشه‌ها از این رایانه یا شبکهٔ خودش انتخاب می‌شوند، نه با دسترسی از راه دور.",
       ownerPasswordDescription: "پیش از افزودن حساب دیگر، گذرواژهٔ مالک این نصب را تعیین کنید. وقتی این نصب چند حساب داشته باشد، برای ورود از این گذرواژه استفاده خواهید کرد.",
       signsInAs: "ورود با نام {username}",
       signsInAsOwner: "ورود با نام {alias} یا {username}",

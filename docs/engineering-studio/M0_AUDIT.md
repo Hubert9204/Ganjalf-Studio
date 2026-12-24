@@ -72,6 +72,7 @@ risultati, cartelle collegate con sincronizzazione, ripresa, riconoscimento dei 
 | **Modello per il significato** | `bge-small-en-v1.5`, addestrato sull'inglese; si può cambiare dalle impostazioni | confronto da fare sul PC |
 | **Scansioni** | OCR con il modello visivo o Tesseract, **massimo 20 pagine per documento**, lingua predefinita inglese | dal codice |
 | Dimensione del file | 200 MB per documento, 10.000 file per cartella, entrambi configurabili | dal codice |
+| **Copia dei file collegati** | ogni file viene copiato e la copia resta | dal codice |
 | **Collegare una cartella** | solo dall'applicazione desktop, non dal browser, e non per conto di un ospite | dal codice |
 | Caricamento da remoto | un file alla volta, non riprendibile | dal codice |
 | Pagina nella citazione | sì; apertura del documento alla pagina ed evidenziazione | test esistenti |
@@ -96,7 +97,7 @@ della lettura dei PDF né del calcolo dei vettori, che peseranno molto di più. 
 ### Stima, da confermare con misure
 
 Ipotesi: 100 GB di PDF misti, 200-400 KB a pagina, quindi 250.000-500.000 pagine e circa altrettanti brani.
-Indice: 3-6 GB con vettori da 384 numeri, 5-9 GB con 1.024. Gli originali restano dove sono e non vengono copiati se la cartella è collegata.
+Indice: 3-6 GB con vettori da 384 numeri, 5-9 GB con 1.024. Attenzione: oggi una cartella collegata viene **copiata per intero** negli archivi di Ganjalf, quindi 100 GB ne occupano altri 100.
 Tempi di lettura, OCR e calcolo dei vettori: da misurare sul PC con 1, 5 e 20 GB prima di promettere qualcosa.
 
 ## 5. Strumenti di ingegneria: prove di fattibilità

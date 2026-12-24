@@ -1244,7 +1244,11 @@ def test_backend_routes_match_linked_folder_client_contract():
         "/linked-folder-jobs/{job_id}/events",
     } <= paths
     assert "path" not in LinkFolderRequest.model_fields
-    assert LinkFolderRequest.model_fields["native_path_lease"].is_required()
+    # A lease, or a folder of this computer named by its owner: auth.policy.server_folder_pick_permitted decides
+    # on the second (test_ganjalf_account_folders.py).
+    with pytest.raises(HTTPException) as nothing:
+        _create_linked_folder("knowledge_base", "kb", LinkFolderRequest())
+    assert nothing.value.status_code == 400
 
 
 @requires_sqlite_vec

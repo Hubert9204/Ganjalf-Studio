@@ -1391,6 +1391,14 @@ export const tr = {
   },
   settings: {
     accounts: {
+      folders: "Başvurulacak klasörler",
+      foldersTitle: "{username} için klasörler",
+      foldersDescription: "Bu hesabın kendi bilgi tabanı olarak arayabileceği, bu bilgisayardaki klasörler. Dosyalar yalnızca okunur, asla değiştirilmez.",
+      foldersCount: "Belgeler: {count}",
+      foldersNone: "Henüz klasör yok.",
+      foldersAdd: "Klasör ekle",
+      foldersRemove: "{name} klasörünü geri al",
+      foldersRemote: "Klasörler bu bilgisayardan veya kendi ağından seçilir, uzaktan erişimle değil.",
       ownerPasswordDescription: "Başka bir hesap eklemeden önce kurulum sahibinin parolasını belirleyin. Bu kurulumda birden fazla hesap olduğunda oturum açmak için bu parolayı kullanacaksınız.",
       signsInAs: "{username} olarak oturum açar",
       signsInAsOwner: "{alias} veya {username} olarak oturum açar",

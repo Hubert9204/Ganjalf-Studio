@@ -1162,6 +1162,14 @@ export const it = {
   },
   settings: {
     accounts: {
+      folders: "Cartelle da consultare",
+      foldersTitle: "Cartelle per {username}",
+      foldersDescription: "Cartelle di questo computer che questo account può consultare come knowledge base proprie. I file vengono solo letti, mai cambiati.",
+      foldersCount: "Documenti: {count}",
+      foldersNone: "Ancora nessuna cartella.",
+      foldersAdd: "Aggiungi cartella",
+      foldersRemove: "Togli {name}",
+      foldersRemote: "Le cartelle si scelgono da questo computer o dalla sua rete, non con l'accesso remoto.",
       ownerPasswordDescription: "Imposta la password del proprietario dell'installazione prima di aggiungere un altro account. La userai per accedere quando questa installazione avrà più account.",
       signsInAs: "Accede come {username}",
       signsInAsOwner: "Accede come {alias} o {username}",

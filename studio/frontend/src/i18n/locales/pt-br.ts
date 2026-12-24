@@ -1292,6 +1292,14 @@ export const ptBR = {
   },
   settings: {
     accounts: {
+      folders: "Pastas para consulta",
+      foldersTitle: "Pastas para {username}",
+      foldersDescription: "Pastas deste computador que esta conta pode consultar como bases de conhecimento próprias. Os arquivos são apenas lidos, nunca alterados.",
+      foldersCount: "Documentos: {count}",
+      foldersNone: "Nenhuma pasta ainda.",
+      foldersAdd: "Adicionar pasta",
+      foldersRemove: "Retirar {name}",
+      foldersRemote: "As pastas são escolhidas neste computador ou na rede dele, não por acesso remoto.",
       ownerPasswordDescription: "Defina a senha do proprietário da instalação antes de adicionar outra conta. Você usará essa senha para entrar quando esta instalação tiver várias contas.",
       signsInAs: "Entra como {username}",
       signsInAsOwner: "Entra como {alias} ou {username}",

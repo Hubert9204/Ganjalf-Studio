@@ -1401,6 +1401,14 @@ export const es419 = {
   },
   settings: {
     accounts: {
+      folders: "Carpetas para consultar",
+      foldersTitle: "Carpetas para {username}",
+      foldersDescription: "Carpetas de esta computadora que esta cuenta puede consultar como bases de conocimiento propias. Los archivos solo se leen, nunca se modifican.",
+      foldersCount: "Documentos: {count}",
+      foldersNone: "Aún no hay carpetas.",
+      foldersAdd: "Agregar carpeta",
+      foldersRemove: "Quitar {name}",
+      foldersRemote: "Las carpetas se eligen desde esta computadora o su propia red, no por acceso remoto.",
       ownerPasswordDescription: "Elige la contraseña del propietario de la instalación antes de agregar otra cuenta. La usarás para iniciar sesión cuando esta instalación tenga varias cuentas.",
       signsInAs: "Inicia sesión como {username}",
       signsInAsOwner: "Inicia sesión como {alias} o {username}",

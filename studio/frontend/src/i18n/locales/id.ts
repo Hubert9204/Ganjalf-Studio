@@ -1394,6 +1394,14 @@ export const id = {
   },
   settings: {
     accounts: {
+      folders: "Folder untuk dirujuk",
+      foldersTitle: "Folder untuk {username}",
+      foldersDescription: "Folder di komputer ini yang dapat dicari akun ini sebagai basis pengetahuannya sendiri. File hanya dibaca, tidak pernah diubah.",
+      foldersCount: "Dokumen: {count}",
+      foldersNone: "Belum ada folder.",
+      foldersAdd: "Tambahkan folder",
+      foldersRemove: "Ambil kembali {name}",
+      foldersRemote: "Folder dipilih dari komputer ini atau jaringannya sendiri, bukan lewat akses jarak jauh.",
       ownerPasswordDescription: "Tetapkan kata sandi pemilik instalasi sebelum menambahkan akun lain. Anda akan menggunakannya untuk masuk setelah instalasi ini memiliki beberapa akun.",
       signsInAs: "Masuk sebagai {username}",
       signsInAsOwner: "Masuk sebagai {alias} atau {username}",

@@ -16,6 +16,7 @@ import {
 import { Copy01Icon } from "@/lib/copy-icon";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Tick02Icon } from "@/lib/tick-icon";
+import { Folder02Icon } from "@/lib/folder-icons";
 import { cn } from "@/lib/utils";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -63,6 +64,7 @@ import {
   type AccountSetupCode,
   type StudioAccount,
 } from "../api/accounts";
+import { AccountFoldersDialog } from "../components/account-folders-dialog";
 import { ManagedProviderUrlsSection } from "../components/managed-provider-urls-section";
 import {
   ChangePasswordDialog,
@@ -89,6 +91,7 @@ function OwnerAccountsTab() {
   const [resetting, setResetting] = useState<StudioAccount | null>(null);
   const [retiring, setRetiring] = useState<StudioAccount | null>(null);
   const [modelAccess, setModelAccess] = useState<StudioAccount | null>(null);
+  const [folders, setFolders] = useState<StudioAccount | null>(null);
   const [renaming, setRenaming] = useState<StudioAccount | null>(null);
   const [renameDraft, setRenameDraft] = useState("");
   const [allowlistText, setAllowlistText] = useState("");
@@ -499,6 +502,17 @@ function OwnerAccountsTab() {
                               aria-hidden="true"
                             />
                             {t("settings.accounts.modelAccess")}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            disabled={busy || !account.is_active}
+                            onSelect={() => setFolders(account)}
+                          >
+                            <HugeiconsIcon
+                              icon={Folder02Icon}
+                              className="size-4"
+                              aria-hidden="true"
+                            />
+                            {t("settings.accounts.folders")}
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             disabled={busy}
@@ -1002,6 +1016,7 @@ function OwnerAccountsTab() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {folders && <AccountFoldersDialog account={folders} onClose={() => setFolders(null)} />}
     </div>
   );
 }

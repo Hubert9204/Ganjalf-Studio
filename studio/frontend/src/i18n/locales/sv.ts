@@ -1345,6 +1345,14 @@ export const sv = {
   },
   settings: {
     accounts: {
+      folders: "Mappar att söka i",
+      foldersTitle: "Mappar för {username}",
+      foldersDescription: "Mappar på den här datorn som kontot kan söka i som egna kunskapsbaser. Filerna läses bara, de ändras aldrig.",
+      foldersCount: "Dokument: {count}",
+      foldersNone: "Ingen mapp ännu.",
+      foldersAdd: "Lägg till mapp",
+      foldersRemove: "Ta tillbaka {name}",
+      foldersRemote: "Mappar väljs på den här datorn eller i dess eget nätverk, inte via fjärråtkomst.",
       ownerPasswordDescription: "Välj installationsägarens lösenord innan du lägger till ett konto till. Du använder det för att logga in när installationen har flera konton.",
       signsInAs: "Loggar in som {username}",
       signsInAsOwner: "Loggar in som {alias} eller {username}",

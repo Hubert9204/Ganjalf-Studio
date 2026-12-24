@@ -84,7 +84,10 @@ MAX_UPLOAD_BYTES = int(os.environ.get("RAG_MAX_UPLOAD_BYTES", str(200 * 1024 * 1
 
 # Caps prevent an accidentally broad linked folder from becoming an unbounded ingestion queue.
 FOLDER_SYNC_INTERVAL_S = float(os.environ.get("RAG_FOLDER_SYNC_INTERVAL_S", "30"))
-FOLDER_MAX_FILES = int(os.environ.get("RAG_FOLDER_MAX_FILES", "10000"))
+FOLDER_MAX_FILES = int(os.environ.get("RAG_FOLDER_MAX_FILES", "100000"))
+# A linked folder larger than this keeps no copy of its files once read, unless the disk makes copies that take no
+# space (btrfs, XFS, APFS): an archive of 100 GB took 100 GB more. The document opens from the folder itself.
+FOLDER_COPIES_MAX_BYTES = int(os.environ.get("RAG_FOLDER_COPIES_MAX_BYTES", str(1024**3)))
 # Linked-folder plain-text files above this are logs/data dumps, not documents; 0 disables.
 FOLDER_MAX_TEXT_BYTES = int(os.environ.get("RAG_FOLDER_MAX_TEXT_BYTES", str(20 * 1024 * 1024)))
 FOLDER_JOB_HISTORY_LIMIT = int(os.environ.get("RAG_FOLDER_JOB_HISTORY_LIMIT", "200"))

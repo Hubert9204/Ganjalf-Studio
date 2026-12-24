@@ -1289,6 +1289,14 @@ export const ko = {
   },
   settings: {
     accounts: {
+      folders: "참고용 폴더",
+      foldersTitle: "{username}의 폴더",
+      foldersDescription: "이 계정이 자신의 지식 베이스처럼 검색할 수 있는 이 컴퓨터의 폴더입니다. 파일은 읽기만 하며 절대 변경하지 않습니다.",
+      foldersCount: "문서: {count}",
+      foldersNone: "아직 폴더가 없습니다.",
+      foldersAdd: "폴더 추가",
+      foldersRemove: "{name} 회수",
+      foldersRemote: "폴더는 이 컴퓨터나 자체 네트워크에서 선택하며, 원격 액세스로는 선택할 수 없습니다.",
       ownerPasswordDescription: "다른 계정을 추가하기 전에 설치 소유자의 비밀번호를 설정하세요. 이 설치에 계정이 여러 개 있으면 이 비밀번호로 로그인하게 됩니다.",
       signsInAs: "{username}(으)로 로그인",
       signsInAsOwner: "{alias} 또는 {username}(으)로 로그인",

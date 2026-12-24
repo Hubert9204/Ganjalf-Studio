@@ -1287,6 +1287,14 @@ export const zhCN = {
   },
   settings: {
     accounts: {
+      folders: "可查阅的文件夹",
+      foldersTitle: "{username} 的文件夹",
+      foldersDescription: "此账户可作为自己的知识库搜索的本机文件夹。文件只会被读取，绝不会被更改。",
+      foldersCount: "文档：{count}",
+      foldersNone: "还没有文件夹。",
+      foldersAdd: "添加文件夹",
+      foldersRemove: "收回 {name}",
+      foldersRemote: "文件夹需在本机或其所在网络中选择，不能通过远程访问选择。",
       ownerPasswordDescription: "添加其他账户前，请先设置此安装实例所有者的密码。此安装实例有多个账户后，你将使用该密码登录。",
       signsInAs: "以 {username} 登录",
       signsInAsOwner: "以 {alias} 或 {username} 登录",

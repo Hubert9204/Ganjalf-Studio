@@ -1408,6 +1408,14 @@ export const nl = {
   },
   settings: {
     accounts: {
+      folders: "Mappen om te raadplegen",
+      foldersTitle: "Mappen voor {username}",
+      foldersDescription: "Mappen van deze computer die dit account als eigen kennisbanken kan raadplegen. De bestanden worden alleen gelezen, nooit gewijzigd.",
+      foldersCount: "Documenten: {count}",
+      foldersNone: "Nog geen map.",
+      foldersAdd: "Map toevoegen",
+      foldersRemove: "{name} terugnemen",
+      foldersRemote: "Mappen kies je op deze computer of in het eigen netwerk, niet via externe toegang.",
       ownerPasswordDescription: "Stel het wachtwoord van de installatie-eigenaar in voordat je een ander account toevoegt. Je gebruikt het om in te loggen zodra deze installatie meerdere accounts heeft.",
       signsInAs: "Logt in als {username}",
       signsInAsOwner: "Logt in als {alias} of {username}",

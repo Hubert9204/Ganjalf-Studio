@@ -1294,6 +1294,14 @@ export const fr = {
   },
   settings: {
     accounts: {
+      folders: "Dossiers à consulter",
+      foldersTitle: "Dossiers pour {username}",
+      foldersDescription: "Dossiers de cet ordinateur que ce compte peut consulter comme ses propres bases de connaissances. Les fichiers sont seulement lus, jamais modifiés.",
+      foldersCount: "Documents : {count}",
+      foldersNone: "Aucun dossier pour l'instant.",
+      foldersAdd: "Ajouter un dossier",
+      foldersRemove: "Retirer {name}",
+      foldersRemote: "Les dossiers se choisissent depuis cet ordinateur ou son propre réseau, pas par accès distant.",
       ownerPasswordDescription: "Définissez le mot de passe du propriétaire de l’installation avant d’ajouter un autre compte. Vous l’utiliserez pour vous connecter une fois que cette installation aura plusieurs comptes.",
       signsInAs: "Se connecte en tant que {username}",
       signsInAsOwner: "Se connecte en tant que {alias} ou {username}",

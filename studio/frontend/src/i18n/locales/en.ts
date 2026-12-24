@@ -1340,6 +1340,14 @@ export const en = {
   },
   settings: {
     accounts: {
+      folders: "Folders to consult",
+      foldersTitle: "Folders for {username}",
+      foldersDescription: "Folders of this computer that this account can search as its own knowledge bases. The files are only read, never changed.",
+      foldersCount: "Documents: {count}",
+      foldersNone: "No folder yet.",
+      foldersAdd: "Add a folder",
+      foldersRemove: "Take back {name}",
+      foldersRemote: "Folders are chosen from this computer or its own network, not through remote access.",
       ownerPasswordDescription: "Choose the owner's password before adding another account. You will use it to sign in once this installation has multiple accounts.",
       signsInAs: "Signs in as {username}",
       signsInAsOwner: "Signs in as {alias} or {username}",

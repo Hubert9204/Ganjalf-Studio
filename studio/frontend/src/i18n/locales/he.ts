@@ -1326,6 +1326,14 @@ export const he = {
   },
   settings: {
     accounts: {
+      folders: "תיקיות לעיון",
+      foldersTitle: "תיקיות עבור {username}",
+      foldersDescription: "תיקיות במחשב הזה שהחשבון יכול לחפש בהן כמאגרי ידע משלו. הקבצים רק נקראים ולעולם לא משתנים.",
+      foldersCount: "מסמכים: {count}",
+      foldersNone: "אין עדיין תיקייה.",
+      foldersAdd: "הוספת תיקייה",
+      foldersRemove: "החזרת {name}",
+      foldersRemote: "תיקיות נבחרות מהמחשב הזה או מהרשת שלו, לא דרך גישה מרחוק.",
       ownerPasswordDescription: "יש להגדיר את סיסמת בעל ההתקנה לפני הוספת חשבון נוסף. הסיסמה תשמש לכניסה לאחר שיהיו בהתקנה כמה חשבונות.",
       signsInAs: "מתחבר בתור {username}",
       signsInAsOwner: "מתחבר בתור {alias} או {username}",

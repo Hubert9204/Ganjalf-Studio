@@ -1395,6 +1395,14 @@ export const vi = {
   },
   settings: {
     accounts: {
+      folders: "Thư mục để tra cứu",
+      foldersTitle: "Thư mục cho {username}",
+      foldersDescription: "Các thư mục trên máy tính này mà tài khoản này có thể tra cứu như cơ sở tri thức riêng. Tệp chỉ được đọc, không bao giờ bị thay đổi.",
+      foldersCount: "Tài liệu: {count}",
+      foldersNone: "Chưa có thư mục nào.",
+      foldersAdd: "Thêm thư mục",
+      foldersRemove: "Thu hồi {name}",
+      foldersRemote: "Thư mục được chọn từ máy tính này hoặc mạng của nó, không qua truy cập từ xa.",
       ownerPasswordDescription: "Đặt mật khẩu của chủ sở hữu bản cài đặt trước khi thêm tài khoản khác. Bạn sẽ dùng mật khẩu này để đăng nhập khi bản cài đặt có nhiều tài khoản.",
       signsInAs: "Đăng nhập với tên {username}",
       signsInAsOwner: "Đăng nhập với tên {alias} hoặc {username}",

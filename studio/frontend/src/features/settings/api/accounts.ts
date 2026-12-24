@@ -124,3 +124,33 @@ export async function setOwnerLoginAlias(
   });
   return ((await response.json()) as { login_alias: string | null }).login_alias;
 }
+
+/** A folder of this computer the owner gave an account to read. */
+export interface AccountFolder {
+  id: string;
+  name: string;
+  path: string;
+  knowledgeBaseId: string;
+  status: string;
+  error: string | null;
+  documentCount: number;
+}
+
+export async function fetchAccountFolders(accountId: string): Promise<AccountFolder[]> {
+  const response = await accountsRequest(`${accountPath(accountId)}/folders`);
+  return ((await response.json()) as { folders: AccountFolder[] }).folders;
+}
+
+export async function grantAccountFolder(accountId: string, serverPath: string): Promise<void> {
+  await accountsRequest(`${accountPath(accountId)}/folders`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ serverPath }),
+  });
+}
+
+export async function takeBackAccountFolder(accountId: string, folderId: string): Promise<void> {
+  await accountsRequest(`${accountPath(accountId)}/folders/${encodeURIComponent(folderId)}`, {
+    method: "DELETE",
+  });
+}

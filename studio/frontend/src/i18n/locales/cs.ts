@@ -1396,6 +1396,14 @@ export const cs = {
   },
   settings: {
     accounts: {
+      folders: "Složky k nahlížení",
+      foldersTitle: "Složky pro {username}",
+      foldersDescription: "Složky tohoto počítače, které může tento účet prohledávat jako vlastní znalostní báze. Soubory se jen čtou, nikdy se nemění.",
+      foldersCount: "Dokumenty: {count}",
+      foldersNone: "Zatím žádná složka.",
+      foldersAdd: "Přidat složku",
+      foldersRemove: "Odebrat {name}",
+      foldersRemote: "Složky se vybírají na tomto počítači nebo v jeho síti, ne přes vzdálený přístup.",
       ownerPasswordDescription: "Před přidáním dalšího účtu nastavte heslo vlastníka instalace. Až bude mít instalace více účtů, budete ho používat k přihlášení.",
       signsInAs: "Přihlašuje se jako {username}",
       signsInAsOwner: "Přihlašuje se jako {alias} nebo {username}",

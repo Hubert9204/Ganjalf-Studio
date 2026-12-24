@@ -18,6 +18,7 @@ import logging
 import os
 import sqlite3
 import stat
+import sys
 import threading
 import time
 import uuid
@@ -277,9 +278,11 @@ def _is_within(root: str, path: str) -> bool:
         return False
 
 
-def validate_folder_path(path: str) -> str:
-    """Apply the existing model scan-folder policy without persisting there."""
-    account_path(path)
+def validate_folder_path(path: str, *, granted: bool = False) -> str:
+    """Apply the existing model scan-folder policy without persisting there. ``granted``: the owner chose this
+    folder of the computer for another account (routes/accounts.py), which could not name it itself."""
+    if not granted:
+        account_path(path)
     if not path or not path.strip() or "\x00" in path:
         raise ValueError("Path cannot be empty")
     expanded = os.path.abspath(os.path.expanduser(path))
@@ -375,10 +378,11 @@ def create_folder(
     expected_identity: tuple[int, int] | None = None,
     name: str | None = None,
     auto_sync: bool = True,
+    granted: bool = False,
 ) -> dict:
     if scope_type not in {"knowledge_base", "project"}:
         raise ValueError("Linked folders support only knowledge-base and project scopes")
-    normalized = validate_folder_path(path)
+    normalized = validate_folder_path(path, granted = granted)
     try:
         root_device, root_inode = _root_identity(normalized)
     except RuntimeError as exc:
@@ -491,6 +495,7 @@ def create_folder_with_sync(
     expected_identity: tuple[int, int] | None = None,
     name: str | None = None,
     auto_sync: bool = True,
+    granted: bool = False,
 ) -> tuple[dict, str]:
     if scope_type not in {"knowledge_base", "project"}:
         raise ValueError("Linked folders support only knowledge-base and project scopes")
@@ -507,8 +512,70 @@ def create_folder_with_sync(
             expected_identity = expected_identity,
             name = name,
             auto_sync = auto_sync,
+            granted = granted,
         )
         return folder, request_sync(folder["id"])
+
+
+def granted_folders() -> list[dict]:
+    """The folders of this account that lie outside its workspace: the owner's grants."""
+    from utils.paths.storage_roots import workspace_root
+
+    with closing(rag_db.get_connection()) as conn:
+        rows = conn.execute(
+            "SELECT f.id, f.name, f.path, f.scope_id, f.status, f.last_error, f.created_at, "
+            "(SELECT COUNT(*) FROM linked_folder_files ff WHERE ff.folder_id=f.id) AS file_count "
+            "FROM linked_folders f WHERE f.status != 'retired' AND f.delete_remove_index IS NULL "
+            "ORDER BY f.created_at"
+        ).fetchall()
+    own = os.path.realpath(str(workspace_root()))
+    return [dict(row) for row in rows if not _is_within(own, row["path"])]
+
+
+def linked_original(document_id: str) -> str | None:
+    """The file of the linked folder this document was read from, while it is still the one that was read."""
+    with closing(rag_db.get_connection()) as conn:
+        row = conn.execute(
+            "SELECT ff.relative_path, ff.size_bytes, ff.mtime_ns, f.path FROM linked_folder_files ff "
+            "JOIN linked_folders f ON f.id=ff.folder_id "
+            "WHERE ff.document_id=? AND f.status != 'retired' AND f.delete_remove_index IS NULL",
+            (document_id,),
+        ).fetchone()
+    if row is None:
+        return None
+    path = os.path.join(row["path"], *PurePosixPath(row["relative_path"]).parts)
+    try:
+        found = os.lstat(path)
+    except OSError:
+        return None
+    if (
+        not stat.S_ISREG(found.st_mode)
+        or not _is_within(row["path"], os.path.realpath(path))
+        or (found.st_size, found.st_mtime_ns) != (row["size_bytes"], row["mtime_ns"])
+    ):
+        return None
+    return path
+
+
+def _give_back_copy(document_id: str) -> None:
+    """Point the document at the folder's own file and remove the copy it was read from."""
+    original = linked_original(document_id)
+    if original is None:
+        return
+    with closing(rag_db.get_connection()) as conn:
+        row = conn.execute(
+            "SELECT stored_path FROM documents WHERE id=?", (document_id,)
+        ).fetchone()
+        copy = row["stored_path"] if row else None
+        if not copy or os.path.basename(copy).startswith(_CLONED):
+            return
+        shared = conn.execute(
+            "SELECT COUNT(*) FROM documents WHERE stored_path=?", (copy,)
+        ).fetchone()[0]
+        conn.execute("UPDATE documents SET stored_path=? WHERE id=?", (original, document_id))
+        conn.commit()
+    if shared == 1:
+        _remove_snapshot(copy)
 
 
 def get_folder(folder_id: str) -> dict | None:
@@ -1232,6 +1299,28 @@ def _scan(
     return found, identity
 
 
+_CLONED = "cloned-"
+_FICLONE = 0x40049409
+
+
+def _clone(source_fd: int, target: str) -> bool:
+    """A copy that shares the original's blocks and takes no space, where the disk can make one."""
+    if sys.platform != "linux":
+        return False
+    import fcntl
+
+    try:
+        with open(target, "xb") as dst:
+            fcntl.ioctl(dst.fileno(), _FICLONE, source_fd)
+        return True
+    except OSError:
+        try:
+            os.remove(target)
+        except OSError:
+            pass
+        return False
+
+
 def _snapshot(root: str, metadata: dict) -> str:
     rag_db.release_reused()
     source = metadata["path"]
@@ -1263,8 +1352,14 @@ def _snapshot(root: str, metadata: dict) -> str:
             raise RuntimeError("Linked source changed during reconciliation")
         if config.MAX_UPLOAD_BYTES and before.st_size > config.MAX_UPLOAD_BYTES:
             raise RuntimeError("Linked source exceeds the RAG file size limit")
-        with os.fdopen(fd, "rb", closefd = False) as src, open(target, "xb") as dst:
-            _copy_exact(src, dst, before.st_size)
+        clone = target.with_name(target.name.replace("linked-", _CLONED, 1))
+        if _clone(fd, str(clone)):
+            target = clone
+            if os.path.getsize(clone) != before.st_size:
+                raise RuntimeError("Linked source changed while it was copied")
+        else:
+            with os.fdopen(fd, "rb", closefd = False) as src, open(target, "xb") as dst:
+                _copy_exact(src, dst, before.st_size)
         after = os.fstat(fd)
         # Both sides are fstat here, so the identity is always comparable.
         if (after.st_size, after.st_mtime_ns, after.st_dev, after.st_ino) != actual:
@@ -1686,6 +1781,10 @@ def _reconcile_folder(job_id: str) -> None:
             ).fetchall()
         }
 
+    keep_copies = (
+        sum(metadata["size_bytes"] for metadata in current.values())
+        <= config.FOLDER_COPIES_MAX_BYTES
+    )
     rebuild = job["kind"] == "rebuild"
     missing = set(known) - set(current)
     new = set(current) - set(known)
@@ -1824,6 +1923,8 @@ def _reconcile_folder(job_id: str) -> None:
                             result.document_id,
                             pending.content_hash,
                         )
+                        if not keep_copies:
+                            _give_back_copy(result.document_id)
                     except (_SyncStopped, _SyncCancelled, _LeaseLost, _FolderChanged):
                         _cleanup_pending_ingestion(pending, result)
                         raise

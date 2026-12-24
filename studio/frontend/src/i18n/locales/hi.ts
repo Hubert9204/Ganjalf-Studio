@@ -1293,6 +1293,14 @@ export const hi = {
   },
   settings: {
     accounts: {
+      folders: "देखने के लिए फ़ोल्डर",
+      foldersTitle: "{username} के लिए फ़ोल्डर",
+      foldersDescription: "इस कंप्यूटर के फ़ोल्डर जिन्हें यह खाता अपने ज्ञान भंडार की तरह खोज सकता है। फ़ाइलें केवल पढ़ी जाती हैं, कभी बदली नहीं जातीं।",
+      foldersCount: "दस्तावेज़: {count}",
+      foldersNone: "अभी कोई फ़ोल्डर नहीं।",
+      foldersAdd: "फ़ोल्डर जोड़ें",
+      foldersRemove: "{name} वापस लें",
+      foldersRemote: "फ़ोल्डर इसी कंप्यूटर या इसके नेटवर्क से चुने जाते हैं, रिमोट एक्सेस से नहीं।",
       ownerPasswordDescription: "दूसरा खाता जोड़ने से पहले इंस्टॉलेशन के मालिक का पासवर्ड तय करें। इस इंस्टॉलेशन में एक से अधिक खाते होने पर आप इसी पासवर्ड से साइन इन करेंगे।",
       signsInAs: "{username} के रूप में साइन इन करता है",
       signsInAsOwner: "{alias} या {username} के रूप में साइन इन करता है",
