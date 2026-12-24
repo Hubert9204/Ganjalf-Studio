@@ -62,8 +62,22 @@ def listed(messages: list[str]) -> str:
     return "\n".join(f"[{i}] {text}" for i, text in enumerate(messages, 1))
 
 
-def verdict(report: Any) -> Optional[list[dict]]:
-    """The points judged, from a plan's report; None when the review was not finished."""
+def _whole_ones(text: str, at: int) -> list:
+    """The points before the place where the answer was cut."""
+    found, decoder = [], json.JSONDecoder()
+    at += 1
+    while (start := re.compile(r"[\s,]*(?=\{)").match(text, at)) is not None:
+        try:
+            item, at = decoder.raw_decode(text, start.end())
+        except ValueError:
+            break
+        found.append(item)
+    return found
+
+
+def verdict(report: Any, cut: bool = False) -> Optional[list[dict]]:
+    """The points judged, from a plan's report; None when the review was not finished. ``cut``: of an
+    answer that was cut off, the points it had finished."""
     text = str(report or "")
     if not re.match(r"^Plan [^\n]+: 1/1 tasks completed\.", text):
         return None
@@ -74,7 +88,7 @@ def verdict(report: Any) -> Optional[list[dict]]:
     try:
         items, _end = json.JSONDecoder().raw_decode(text, marks[-1].end())
     except ValueError:
-        return None
+        items = _whole_ones(text, marks[-1].end()) if cut else None
     points = []
     for item in items if isinstance(items, list) else []:
         if (

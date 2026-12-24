@@ -246,6 +246,10 @@ def judge(
         }
     )
     points = verdict(report)
+    if points is None and (points := verdict(report, cut = True)):
+        # Not kept as the verdict on this game, so the rest is judged the next time. What it had already
+        # found wrong is no less wrong.
+        return {"points": points}
     if points is None:
         blind = "needs an active vision model" in str(report)
         return {

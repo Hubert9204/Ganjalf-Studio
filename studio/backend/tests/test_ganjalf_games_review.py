@@ -209,14 +209,15 @@ def test_why_there_is_no_verdict_is_said_as_it_is(tmp_path):
     game = tmp_path / "g"
     game.mkdir()
     (tmp_path / "p.png").write_bytes(_png())
-    judge = lambda report: review.judge(  # noqa: E731
+    judged = lambda report: review.judge(  # noqa: E731
         str(tmp_path),
         game,
         ["una bambina con la spada"],
         lambda steps: {"ok": True, "sheet": str(tmp_path / "p.png")},
         [{"do": "shot", "name": "start"}],
         lambda plan: report,
-    )["skipped"]
+    )
+    judge = lambda report: judged(report)["skipped"]  # noqa: E731
     assert "cannot see" in judge(
         "Error: visual QC needs an active vision model with image input enabled"
     )
@@ -224,3 +225,7 @@ def test_why_there_is_no_verdict_is_said_as_it_is(tmp_path):
         'Plan p: 1/1 tasks completed.\nVISUAL_QC: [{"id": 1, "asked": "una bambina", "status": "fai'
     )
     assert "not complete" in judge(cut)
+    # What was judged before the cut is not lost, and the game is judged again the next time.
+    more = cut.replace('"fai', '"failed", "reason": "un cavaliere"}, {"id": 2, "asked": "le cam')
+    assert judged(more)["points"][0]["reason"] == "un cavaliere"
+    assert not (game / review.VERDICT).exists()
