@@ -41749,6 +41749,18 @@ class LlamaCppBackend:
         iteration = -1
         # Cap is across the whole conversation, seeded with already promoted images.
         loop_mcp_image_parts: list = list(replayed_image_parts)
+        # Ganjalf: a picture a tool made goes to the model as a user turn, and templates hide the
+        # reasoning before the last user turn. So one picture took away all the model had thought in
+        # this turn, and with a changed prompt a hybrid model read the whole of it again: 40,131 tokens,
+        # 115 s, on a real game; 174 tokens with the reasoning kept. Kept only in a chat's first turn,
+        # where no older turn's reasoning would come back with it, and while there is room.
+        _asked_preserve = preserve_thinking
+        _may_keep_thoughts = bool(
+            getattr(self, "_supports_preserve_thinking", False)
+            and preserve_thinking is not True
+            and not any(isinstance(m, dict) and m.get("role") == "assistant" for m in conversation)
+        )
+        _context_tokens_now = 0
         _compacts_images = bool(
             context_overflow == "truncate_oldest" and self._effective_context_length
         )
@@ -43593,6 +43605,8 @@ class LlamaCppBackend:
                 # Refreshes the context meter from the usage llama-server already reported (no
                 # recount). Sent once the first tool is running, so it never delays a tool.
                 _pending_context_usage = _context_usage_event(_iter_usage, _iter_timings)
+                if _pending_context_usage is not None:
+                    _context_tokens_now = _pending_context_usage["context_tokens"]
 
                 # Dedupe and cap TEXTUAL fallback calls (see _MAX_TOOL_CALLS_PER_TURN).
                 _over_cap: list = []
@@ -44714,6 +44728,13 @@ class LlamaCppBackend:
                         # the prompt stays append-only and the prefix cache warm (#18231).
                         limit = None if _compacts_images else MCP_MAX_TOTAL_MODEL_IMAGES,
                     )
+                    if _may_keep_thoughts:
+                        # Past half the window the older thoughts go, as before: room matters more.
+                        preserve_thinking = (
+                            True
+                            if _context_tokens_now * 2 < (self._effective_context_length or 0)
+                            else _asked_preserve
+                        )
 
                 # Close provisional cards not resolved by execution/no-op handling.
                 for _pid, _pname in provisional_started_tool_calls.items():

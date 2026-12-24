@@ -6827,6 +6827,59 @@ def test_mcp_images_reach_a_vision_model_as_their_own_user_turn(monkeypatch):
     assert messages[-1]["content"][1]["image_url"]["url"].startswith("data:image/png;base64,")
 
 
+def _kept_thoughts(
+    monkeypatch,
+    *,
+    used = 900,
+    supported = True,
+    asked = None,
+    history = (),
+):
+    """What each of the three rounds asked for: before the picture, after it, after a second one."""
+
+    def called(i):
+        usage = {"choices": [], "usage": {"prompt_tokens": used, "completion_tokens": 10}}
+        *call, end = _structured_tool_call(
+            "mcp__fs__read_media_file", {"path": f"{i}.png"}, f"c{i}"
+        )
+        return [*call, f"data: {json.dumps(usage)}\n", end]
+
+    payloads: list[dict] = []
+    backend = _vision_backend(
+        monkeypatch,
+        [called(0), called(1), [_sse({"content": "done"}), _done()]],
+        payloads,
+        vision = True,
+    )
+    backend._supports_preserve_thinking = supported
+    monkeypatch.setattr(
+        "core.inference.tools.execute_tool", lambda name, arguments, **_kwargs: _mcp_image_result()
+    )
+    list(
+        backend.generate_chat_completion_with_tools(
+            messages = [*history, {"role": "user", "content": "Look at it."}],
+            tools = [{"type": "function", "function": {"name": "mcp__fs__read_media_file"}}],
+            max_tool_iterations = 5,
+            preserve_thinking = asked,
+        )
+    )
+    return [(p.get("chat_template_kwargs") or {}).get("preserve_thinking") for p in payloads]
+
+
+def test_a_picture_does_not_take_away_what_the_model_thought_in_this_turn(monkeypatch):
+    """Ganjalf: a picture is a user turn, before which templates hide the reasoning: a real game lost its
+    plan at each picture and had 40,131 tokens read again."""
+    assert _kept_thoughts(monkeypatch) == [None, True, True]
+    assert _kept_thoughts(monkeypatch, asked = False) == [False, True, True]
+    assert _kept_thoughts(monkeypatch, asked = True) == [True, True, True]
+    # A template without the option, or a window more than half full: as before.
+    assert _kept_thoughts(monkeypatch, supported = False) == [None, None, None]
+    assert _kept_thoughts(monkeypatch, used = 2500, asked = False) == [False, False, False]
+    # An older turn's reasoning, which the user has hidden, must not come back.
+    old = ({"role": "user", "content": "hi"}, {"role": "assistant", "content": "hello"})
+    assert _kept_thoughts(monkeypatch, asked = False, history = old) == [False, False, False]
+
+
 def test_mcp_images_are_not_sent_to_a_text_only_model(monkeypatch):
     messages = _run_mcp_image_turn(monkeypatch, vision = False)
 
