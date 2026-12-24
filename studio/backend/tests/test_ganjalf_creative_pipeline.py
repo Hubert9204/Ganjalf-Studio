@@ -1917,3 +1917,18 @@ def test_an_indented_visual_verdict_is_read():
     assert qc.visual_result(head + verdict + "\nRESULT: done", ["r"])["status"] == "passed"
     assert qc.visual_result(head + verdict + " but not really", ["r"])["status"] == "incomplete"
     assert qc.visual_result(head + verdict[:-1] + "\nRESULT: done", ["r"])["status"] == "incomplete"
+
+
+@pytest.mark.parametrize(
+    ("lengths", "wanted", "left"),
+    [
+        ([5, 6, 5, None], 20, 4),
+        ([5, None, 5, None], 20, None),  # two of them: nobody can tell
+        ([10, 10, None], 20, None),  # nothing left
+        ([2, None], 60, None),  # a minute for one scene is not what was meant
+        ([5, "6", None], 20, None),
+    ],
+)
+def test_the_one_scene_without_a_length_gets_what_is_left(lengths, wanted, left):
+    scenes = [{} if n is None else {"duration_seconds": n} for n in lengths]
+    assert director._the_rest(scenes, wanted) == ({} if left is None else {"seconds": left})

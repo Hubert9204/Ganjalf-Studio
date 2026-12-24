@@ -255,6 +255,16 @@ def _title_scene(doc: dict, scenes: list[dict]) -> None:
     first.pop("title_style", None)
 
 
+def _the_rest(scenes: list, wanted: float) -> dict:
+    """The one scene without a length gets what the others leave of the film's, or nothing."""
+    lengths = [s.get("duration_seconds") if isinstance(s, dict) else 0 for s in scenes]
+    if lengths.count(None) != 1:
+        return {}
+    known = [s for s in lengths if isinstance(s, (int, float)) and not isinstance(s, bool)]
+    left = round(wanted - sum(known), 3)
+    return {"seconds": left} if len(known) == len(lengths) - 1 and 1 <= left <= 15 else {}
+
+
 def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dict:
     scenes_in = arguments.get("scenes")
     if not isinstance(scenes_in, list) or not scenes_in or len(scenes_in) > MAX_SCENES:
@@ -262,12 +272,15 @@ def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dic
     code = _code()
 
     request: dict = {}
+    rest: dict = {}
 
     def apply(doc: dict) -> dict:
         if state.phase(doc, "brief").get("status") != "done":
             raise PipelineError("write the brief first")
         wanted = float((doc.get("brief") or {}).get("duration_seconds") or 0)
         scenes, seen, total = [], set(), 0.0
+        rest.clear()
+        rest.update(_the_rest(scenes_in, wanted))
         for index, raw in enumerate(scenes_in, start = 1):
             if not isinstance(raw, dict):
                 raise PipelineError(f"scene {index} is not an object")
@@ -279,12 +292,19 @@ def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dic
                 raise PipelineError(f"two scenes have the id {sid}")
             seen.add(sid)
             seconds = raw.get("duration_seconds")
+            if rest and seconds is None:
+                seconds = rest["seconds"]
+                rest["scene"] = sid
+                raw = {**raw, "duration_seconds": seconds}
             if (
                 isinstance(seconds, bool)
                 or not isinstance(seconds, (int, float))
                 or not 0.5 <= seconds <= 120
             ):
-                raise PipelineError(f"scene {sid}: duration_seconds must be 0.5 to 120")
+                said = "it is missing" if seconds is None else f"it is {seconds!r}"
+                raise PipelineError(
+                    f"scene {sid}: duration_seconds must be 0.5 to 120, and {said}"
+                )
             total += float(seconds)
             asset_id, prompt = raw.get("asset"), str(raw.get("prompt") or "").strip()
             if asset_id:
@@ -433,6 +453,11 @@ def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dic
     approvals.record_request(workdir, request)
     _write_storyboard_md(workdir)
     out["code"] = code
+    if rest:
+        out["length"] = (
+            f"Scene {rest['scene']} had no duration_seconds: it was given the {rest['seconds']:g} s "
+            "the others leave. Show the user that."
+        )
     first = out["scenes"][0]
     if len(out["scenes"]) > 1 and first.get("title_text") and not first.get("card"):
         out["opening"] = (
