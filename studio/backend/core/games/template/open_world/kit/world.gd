@@ -144,6 +144,22 @@ func free_spot(middle: Vector3, radius: float, from := 0.0) -> Vector3:
 	return on_ground(middle.x, middle.z)
 
 
+## Whether something solid is within ``room`` metres of a point in the air.
+func is_blocked(at: Vector3, room: float) -> bool:
+	var ball := PhysicsShapeQueryParameters3D.new()
+	ball.shape = SphereShape3D.new()
+	ball.shape.radius = room
+	ball.transform.origin = at
+	return not get_world_3d().direct_space_state.intersect_shape(ball, 1).is_empty()
+
+
+## How far one sees from ``eye`` that way before something solid, at most ``most`` metres.
+func free_way(eye: Vector3, way: Vector3, most: float) -> float:
+	var ray := PhysicsRayQueryParameters3D.create(eye, eye + way.normalized() * most)
+	var met := get_world_3d().direct_space_state.intersect_ray(ray)
+	return eye.distance_to(met.position) if met else most
+
+
 ## Indoors: a point of the room around ``middle``, or of any room but the first when far is fine.
 func _free_in_room(middle: Vector3, radius: float) -> Vector3:
 	var home := place_at(middle)

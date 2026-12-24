@@ -112,6 +112,7 @@ def facts(game: Path) -> str:
         text += "\nWORLD: " + json.dumps(land, ensure_ascii = False)[: _FACTS // 3]
     calls = []
     scripts = [p for p in sorted(game.rglob("*.gd")) if not _kits(game, p)]
+    text += _own_data(game, data, parts, scripts)
     for script in scripts[:12]:
         source = script.read_text("utf-8", errors = "replace")
         names = re.findall(r"^(?:static )?func (\w+)", source, re.M)[:30]
@@ -119,6 +120,42 @@ def facts(game: Path) -> str:
     if calls:
         text += "\nRULES WRITTEN FOR THIS GAME (functions): " + "; ".join(calls)[: _FACTS // 4]
     return text
+
+
+def _own_data(game: Path, data: dict, told: dict, scripts: list[Path]) -> str:
+    """What the author keeps in data of its own (weapons, classes, loot): unseen, it is judged missing.
+
+    A file no script of the game names is left out: nothing reads it, so the player gets nothing of it.
+    """
+    code = "\n".join(p.read_text("utf-8", errors = "replace") for p in scripts)
+    rest = {k: v for k, v in data.items() if k not in told and v}
+    found = [("game.json, the rest", rest)] if rest else []
+    for path in sorted(game.rglob("*.json")):
+        name = path.relative_to(game).as_posix()
+        if _kits(game, path) or name in ("game.json", "world.json") or path.name not in code:
+            continue
+        found.append((name, _read(path)))
+    each = _FACTS // max(1, len(found))
+    out = ""
+    for name, value in found:
+        said = json.dumps(_short(value, 60), ensure_ascii = False)
+        if len(said) > each:
+            # The names at least: a table cut in the middle would hide the ones after it.
+            said = json.dumps(_outline(value), ensure_ascii = False)
+        out += f"\n{name}: {said[:each]}"
+    return out
+
+
+def _outline(value: Any, depth: int = 3) -> Any:
+    """The names in a table, and how many entries lie below."""
+    if isinstance(value, dict):
+        if depth <= 1 or all(not isinstance(v, (dict, list)) for v in value.values()):
+            return list(value)[:20]
+        return {k: _outline(v, depth - 1) for k, v in list(value.items())[:20]}
+    if isinstance(value, list):
+        names = [v.get("name") or v.get("id") for v in value if isinstance(v, dict)]
+        return [str(n)[:40] for n in names if n][:20] or len(value)
+    return str(value)[:40] if isinstance(value, str) else value
 
 
 def _kits(game: Path, path: Path) -> bool:

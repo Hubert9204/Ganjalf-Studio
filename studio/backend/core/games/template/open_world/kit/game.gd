@@ -30,6 +30,7 @@ var data: Dictionary = {}  ## game.json
 var land: Dictionary = {}  ## world.json
 var world: World
 var player: Player
+var _outlook: Camera3D  ## what is seen behind the title
 var hud: Hud
 var rules: Node  ## game/game.gd
 var items: Dictionary = {}
@@ -161,6 +162,48 @@ func begin() -> void:
 	apply_settings()
 	call_rule("ready")
 	hud.show_title()
+	_look_out()
+
+
+## Behind the title the open land is seen, not whatever stands right before the player's eyes.
+func _look_out() -> void:
+	for n in 2:  # the walls answer to a ray only from the second step on
+		await get_tree().physics_frame
+	if playing or world.inside(player.global_position):
+		return
+	var best := 25.0
+	var from := Vector3.INF
+	var way := Vector3.FORWARD
+	for step: Vector2 in [Vector2.ZERO, Vector2(14, 0), Vector2(-14, 0), Vector2(0, 14), Vector2(0, -14)]:
+		var eye := world.on_ground(player.global_position.x + step.x, player.global_position.z + step.y, 6.5)
+		if world.is_blocked(eye, 1.5):
+			continue
+		for n in 16:
+			var ahead := Vector3.FORWARD.rotated(Vector3.UP, TAU * n / 16.0)
+			var free := 160.0
+			for turn: float in [-0.5, -0.25, 0.0, 0.25, 0.5]:
+				free = minf(free, world.free_way(eye, ahead.rotated(Vector3.UP, turn) + Vector3(0, -0.02, 0), 160.0))
+			# Among the open sides, the one with a place to go to.
+			for one: Dictionary in world.layout.places:
+				var there := Vector3(one.x - eye.x, 0, one.z - eye.z)
+				if there.length() > 25.0 and there.length() < 400.0 and there.normalized().dot(ahead) > 0.93:
+					free *= 1.25
+					break
+			if free > best:
+				best = free
+				from = eye
+				way = ahead
+	if from == Vector3.INF or playing:
+		return
+	_outlook = Camera3D.new()
+	_outlook.fov = 62
+	_outlook.far = 6000.0
+	world.add_child(_outlook)
+	_outlook.global_position = from
+	_outlook.look_at(from + way * 20.0 - Vector3(0, 1.6, 0))
+	_outlook.make_current()
+	if world.terrain:
+		world.terrain.set_camera(_outlook)
 
 
 ## A new game, from the title.
@@ -187,6 +230,12 @@ func start_new() -> void:
 
 func _play() -> void:
 	playing = true
+	if _outlook:
+		_outlook.queue_free()
+		_outlook = null
+		player.camera.make_current()
+		if world.terrain:
+			world.terrain.set_camera(player.camera)
 	get_tree().paused = false
 	hud.close()
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED

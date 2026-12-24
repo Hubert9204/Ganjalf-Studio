@@ -298,3 +298,12 @@ def test_a_firearm_fires_reloads_and_hits_the_head(workdir, camera):
     assert 1 <= int(left) <= 3
     assert json.loads(after) == [5, 7 - (5 - int(left))]
     assert float(hurt) >= 18  # twice, on the head
+
+
+@needs_kit
+def test_the_view_behind_the_title_ends_when_the_game_starts(workdir):
+    answer(workdir, action = "new", title = "Isola")
+    code = "[Game.get_viewport().get_camera_3d() == Game.player.camera, Game._outlook == null]"
+    played = answer(workdir, action = "check", steps = [{"do": "call", "code": code}])
+    assert played["ok"], played
+    assert played["played"]["notes"][0].endswith("= [true, true]")
