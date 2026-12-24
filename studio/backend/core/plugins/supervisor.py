@@ -42,6 +42,7 @@ from . import (
     agent_toolset,
     agents as agents_module,
     model_router,
+    hollow_files,
     plan_files,
     project_checks,
     project_facts,
@@ -683,6 +684,9 @@ class Supervisor:
         changed = files.touched_by(node.key) if files and files.kept else None
         if finished:
             problem = unfounded(node, record, changed)
+            if not problem and changed and files and node.agent not in REVIEWING_AGENTS:
+                problem = hollow_files.excuse(files.workdir, changed, node.task)
+                problem = f"it says it is done, but {problem}" if problem else ""
             finished = not problem
         if finished:
             # An agent may call done what never reached the device the project's files are on.

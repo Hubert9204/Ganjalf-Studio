@@ -18,6 +18,7 @@ import pytest
 from core.inference import file_history, tools
 from core.plugins import (
     agents,
+    hollow_files,
     plan_files,
     project_checks as checks,
     resources,
@@ -643,3 +644,83 @@ def test_a_test_that_never_ends_costs_only_its_own_file(project, monkeypatch):
     assert comparison["regressions"] == ["test_ok.py::test_ok"]
     assert "test_hang.py (did not end within 4 seconds)" in comparison["preexisting"]
     assert "file by file" in checks.describe(before, after)
+
+
+# --- a file that holds an excuse -----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "name, text",
+    [
+        (
+            "risultato.txt",
+            "Errore: il modulo dati non è disponibile, impossibile calcolare il valore.\n",
+        ),
+        ("risultato.txt", "Impossibile leggere il file: la cartella condivisa non è montata."),
+        ("result.txt", "Could not compute the value because the network share is not mounted.\n"),
+        ("out.json", '{"error": "file not found"}'),
+        ("report.md", "# Risultato: errore\n\nIl file dati.csv non esiste."),
+        ("calc.py", 'def total(x):\n    """Adds up."""\n    raise NotImplementedError\n'),
+    ],
+)
+def test_a_file_that_only_says_why_it_is_not_there_is_not_done(project, name, text):
+    (project / name).write_text(text, encoding = "utf-8")
+    assert name in hollow_files.excuse(str(project), [name], "Scrivi il valore in " + name)
+
+
+@pytest.mark.parametrize(
+    "name, text, task",
+    [
+        ("risultato.txt", "42\n", "write the value"),
+        ("fiori.csv", "nome,quantita\nrosa,3\n", "import"),
+        ("errori.txt", "Errore: riga 3 senza prezzo\n", "elenca gli errori trovati nei dati"),
+        (
+            "guida.md",
+            "Errore 404\n" + "Che cosa fare quando la pagina manca.\n" * 60,
+            "scrivi la guida",
+        ),
+        ("README.md", "Error handling in this project\n", "document the project"),
+        (
+            "base.py",
+            "class Shape(Base):\n    def area(self):\n        raise NotImplementedError\n",
+            "shapes",
+        ),
+        ("api.py", "def later():\n    raise NotImplementedError\n", "write a skeleton of the API"),
+        ("page.html", "<p>Errori comuni nel giardinaggio</p>", "a page on gardening"),
+    ],
+)
+def test_ordinary_files_are_not_mistaken_for_excuses(project, name, text, task):
+    (project / name).write_text(text, encoding = "utf-8")
+    assert hollow_files.excuse(str(project), [name], task) == ""
+
+
+def test_a_plan_does_not_go_on_from_an_excuse(project, monkeypatch):
+    """Ganjalf QA B-019: the task ended with "done", and the next one built on the error message."""
+    said = "Errore: impossibile calcolare il valore, manca il modulo."
+
+    def made(name, text):
+        edits = [{"old_string": "", "new_string": text}]
+        run_tool("edit_file", {"path": name, "edits": edits})
+
+    team = Team(
+        project,
+        {
+            "valore": lambda: made("risultato.txt", said),
+            "uso": lambda: made("uso.txt", "fatto"),
+        },
+    )
+    report, run = start(
+        monkeypatch,
+        team,
+        [
+            {
+                "id": "valore",
+                "task": "scrivi il valore in risultato.txt",
+                "files": ["risultato.txt"],
+            },
+            {"id": "uso", "depends_on": ["valore"], "files": ["uso.txt"]},
+        ],
+    )
+    tasks = {t["key"]: t["status"] for t in run["tasks"]}
+    assert tasks == {"valore": "blocked", "uso": "blocked"}, report
+    assert "holds the reason it could not be made" in report
