@@ -38,7 +38,8 @@ People for it are in the pack "people" (find "people"): knight, guard, barbarian
   rogue_hooded, villager_man, villager_woman, elder, undead, soldier, soldier_woman, operative and
   operative_red (closed helmets, armour of the future), civilian_man, civilian_woman. They have real
   proportions and the same animations and "hold" names as the adventurers, who turn into them by
-  themselves in a realistic world. Besides: soldiers and civilians hold Rifle, Pistol, Knife. The pack
+  themselves in a realistic world. A hand can hold a model of the library too, for who has not the thing
+  among its own: "hold": ["adventurers/sword_1handed"]. Besides: soldiers and civilians hold Rifle, Pistol, Knife. The pack
   "scifi" goes with them: robot (its own animations), war_machine, truck, train, containers, crates,
   barriers, lights, walls. If find shows neither pack, they are not installed: say to the user, once, that
   "Giochi: modelli realistici" in Creative Studio, Applications, adds them, and go on with what there is.

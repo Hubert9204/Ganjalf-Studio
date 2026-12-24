@@ -18,6 +18,7 @@ var _arm: SpringArm3D
 var _look: Node3D
 var _anim: AnimationPlayer
 var _hold: Array = []
+var _model := ""
 var _yaw := 0.0
 var _pitch := -0.22
 var _busy := 0.0
@@ -78,6 +79,7 @@ func set_model(asset: String, hold: Array) -> void:
 	if _look:
 		_look.queue_free()
 	_hold = hold
+	_model = asset
 	_look = Actor.dress(asset, hold, _about.get("tint", ""))
 	if _look == null:
 		return
@@ -100,10 +102,7 @@ func wield(id: String) -> void:
 	weapon = id
 	var hold: Array = about.get("hold", _hold)
 	if _look:
-		for slot: Node in _look.find_children("handslot*", "", true, false):
-			for held: Node in slot.get_children():
-				if held is Node3D:
-					held.visible = held.name in hold
+		Actor.arm(_look, _model, hold)
 	gun.take(id)
 	Game.item_changed.emit(id, Game.count(id))
 

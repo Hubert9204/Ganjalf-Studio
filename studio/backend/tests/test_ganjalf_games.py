@@ -420,6 +420,21 @@ def test_a_mistake_is_named_with_what_was_probably_meant(tmp_path, path, value, 
     assert any(expected in p for p in problems), problems
 
 
+def test_a_hand_can_hold_a_model_of_the_library(tmp_path):
+    """Asked for a girl with a sword, the game had a knight: no woman of the kit carries one."""
+    given = {"player/hold": ["adventurers/sword_2handed"], "items/sword/hold": ["dungeon/torch"]}
+    library = sample_library()
+    for name in ("adventurers/sword_2handed", "dungeon/torch"):
+        library["models"].setdefault(name, {"size": [1, 1, 1], "file": f"{name}.glb"})
+    check = toolkit("validate").Check(make_game(tmp_path, game = given), library)
+    assert check.run() == []
+    assert {"adventurers/sword_2handed", "dungeon/torch"} <= check.used  # brought into the game
+    wrong = tmp_path / "other"
+    wrong.mkdir()
+    game = make_game(wrong, game = {"player/hold": ["adventurers/swrd"]})
+    assert any("player.hold" in p for p in toolkit("validate").Check(game, library).run())
+
+
 def test_the_engines_complaints_become_one_line_each_with_the_place():
     runner = toolkit("runner")
     out = (

@@ -506,7 +506,14 @@ def run(
             ground = str(arguments.get("ground") or "")
             if ground and ground not in GROUNDS:
                 raise CapabilityError(f"ground is one of {', '.join(GROUNDS)}")
-            got = polyhaven.bring(str(arguments.get("id") or ""), ground)
+            wanted = str(arguments.get("id") or "")
+            if wanted in library()["models"]:
+                raise CapabilityError(
+                    f'"{wanted}" is in the library: nothing to add. Write its name where a model goes (in '
+                    f'game.json "model": "{wanted}"; in a blank project load the path find gives) and '
+                    "check brings it into the game"
+                )
+            got = polyhaven.bring(wanted, ground)
             if ground and got["kind"] != "texture":
                 raise CapabilityError("only a texture can be a ground")
             result = _run(

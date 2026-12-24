@@ -104,12 +104,13 @@ class Check:
 
     def hands(self, hold, model, where: str) -> None:
         can = self.models.get(model, {}).get("holds")
-        if can is None or not isinstance(hold, list):
-            return
-        for thing in hold:
-            if thing not in can:
+        for thing in hold if isinstance(hold, list) else ():
+            if isinstance(thing, str) and "/" in thing:
+                self.model(thing, f"{where}.hold")
+            elif can is not None and thing not in can:
                 self.problems.append(
-                    f'{where}: {model} has no "{thing}" to hold; it has {", ".join(can)}'
+                    f'{where}: {model} has no "{thing}" to hold; it has {", ".join(can)}, or give a '
+                    'model of the library: "adventurers/sword_1handed"'
                 )
 
     def run(self) -> list[str]:
@@ -130,6 +131,7 @@ class Check:
             self.known(name, items, "item", "player")
         for name, item in items.items():
             self.model(item.get("model"), f"items.{name}", needed = False)
+            self.hands(item.get("hold"), None, f"items.{name}")  # whoever wields it
             if not isinstance(item.get("kind", ""), str):
                 self.problems.append(f"items.{name}: kind is food, weapon or a word of your own")
         for name, who in people.items():

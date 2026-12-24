@@ -92,10 +92,7 @@ static func dress(asset: String, hold: Array, tint := "") -> Node3D:
 	if scene == null:
 		return null
 	var node: Node3D = scene.instantiate()
-	for slot: Node in node.find_children("handslot*", "", true, false):
-		for held: Node in slot.get_children():
-			if held is Node3D:
-				held.visible = held.name in hold
+	arm(node, asset, hold)
 	if tint:
 		for mesh: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
 			for i in mesh.mesh.get_surface_count():
@@ -105,6 +102,31 @@ static func dress(asset: String, hold: Array, tint := "") -> Node3D:
 					now.albedo_color = Color(tint)
 					mesh.set_surface_override_material(i, now)
 	return node
+
+
+## Shows in the hands only what is in ``hold``: a mesh the character carries, by its name, or a model of
+## the library ("adventurers/sword_1handed"), the first in the right hand and the next in the left.
+static func arm(node: Node3D, asset: String, hold: Array) -> void:
+	for slot: Node in node.find_children("handslot*", "", true, false):
+		for held: Node in slot.get_children():
+			if held.has_meta(&"given"):
+				slot.remove_child(held)
+				held.queue_free()
+			elif held is Node3D:
+				held.visible = held.name in hold
+	var side := "r"
+	for name: String in hold:
+		if "/" not in name:
+			continue
+		var slot := node.find_child("handslot*" + side, true, false) as Node3D
+		var scene: PackedScene = Game.world.model(name)
+		if slot == null or scene == null:
+			continue
+		var thing: Node3D = scene.instantiate()
+		thing.set_meta(&"given", true)
+		thing.scale *= Game.model_scale(name) / Game.model_scale(asset)
+		slot.add_child(thing)
+		side = "l"
 
 
 static func match_names(anim: AnimationPlayer, own: Dictionary) -> Dictionary:
