@@ -57,7 +57,7 @@ giochi; correttivo linguistico caricato da solo.
 `memory_estimate` è un modulo vero (`routes/memory_estimate.py`): importazioni esplicite, sei richieste a
 `routes.inference` dichiarate in testa. I test hanno trovato un'importazione persa durante il taglio, corretta.
 
-## Due specialisti che generano a turno (14:15, corretto in 4113f39, da riprovare dal vivo)
+## Due specialisti che generano a turno (14:15, corretto in 4113f39)
 
 Prova "prima" su cf97dc4, progetto QA-SPECIALISTI-PRIMA (film di 25 s, 6 scene). Grafica e montaggio hanno
 lavorato insieme circa 72 s su 2 posti di 2; poi è partita la voce mentre la grafica generava. Dopo 267 s il piano
@@ -74,3 +74,35 @@ si è fermato con 1 attività su 3. Sequenza dal registro:
 Correzioni: il posto della chat viene liberato e il caricamento ritentato; un turno aspetta la chat messa da parte;
 l'ultima chiamata di un messaggio aspetta la chat caricata, non l'inizio del caricamento (corsa trovata da un test
 intermittente). Prove automatiche: `tests/test_ganjalf_gpu_coordinator.py`.
+
+## Prove del pomeriggio sul PC (versione 4113f39)
+
+| Prova | Risultato |
+|---|---|
+| Piano interrotto della pasticceria, ripreso | completato 3 su 3, film di 25 s consegnato |
+| Stesso film in un progetto nuovo (QA-SPECIALISTI-DOPO) | consegnato, 25 s, controlli tecnici superati |
+| Un caricamento per gruppo di generazioni | 1 clip, 4 immagini e 1 musica, poi una sola ricarica della chat |
+| Sei voci di un agente | 9,4 s in tutto, una sola ricarica (7,2 s), Qwen torna |
+| Riquadro «In pausa: la scheda video sta generando» | visto; nessun avviso falso |
+| Risposta in inglese a metà lavoro | riportata in italiano dal promemoria, dopo un messaggio |
+| Le quattro immagini | 36 s la prima (con il caricamento), circa 8 s le altre |
+
+Le quattro immagini erano state fatte dal regista in un solo messaggio e non dall'agente della grafica: il tempo
+non è confrontabile con quello di QA-SPECIALISTI-PRIMA. La prova di **tre** specialisti davvero sovrapposti resta
+da fare: con 2 posti ne lavorano due per volta.
+
+Difetti trovati e corretti (da riprovare dopo l'aggiornamento):
+
+| Difetto | Correzione |
+|---|---|
+| Un film chiesto in un progetto normale: il modello dice di non saper fare immagini e installa un sintetizzatore vocale | Creative Studio si attiva da solo al primo strumento usato, solo nelle cartelle create da Ganjalf |
+| Il modello della musica resta al posto della chat | viene scaricato anche durante il turno che l'ha chiesto |
+| Dopo una clip la chat rilegge circa 16.000 token | il contesto viene salvato anche su quel percorso |
+| Uno storyboard giusto rimandato indietro: la clip era descritta al revisore come «immagine» (2 minuti, poi 3 e mezzo) | nome giusto, solo i punti sbagliati, ragionamento limitato |
+| I film senza regole proprie consegnati senza che nessuno li guardasse | fotogrammi confrontati con lo storyboard, come consiglio |
+| Revisione di un gioco persa: risposta tagliata a 2048 token e motivo falso («serve un modello che vede») | risposta più corta, limite più alto, motivo vero |
+| Un suono `.wav` del gioco mai riprodotto, senza dirlo | `.ogg`, `.wav`, `.mp3`; un suono mancante compare nei controlli |
+| Le prove dei giochi non conoscono `JSON` e tacciono sulle righe multiple | corretto, provato nel motore vero |
+
+Installer Windows settimanale: rilanciato a mano su 4113f39, verde (conferma la correzione della prova).
+Due test intermittenti corretti: usavano l'orologio e il motore video dell'intero processo.
