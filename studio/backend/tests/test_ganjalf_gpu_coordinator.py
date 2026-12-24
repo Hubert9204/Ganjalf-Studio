@@ -597,3 +597,77 @@ def test_a_chat_that_made_room_is_said_to_come_back(queue, monkeypatch):
     while coordinator.set_aside() and time.monotonic() < deadline:
         time.sleep(0.05)
     assert InferenceStatusResponse().chat_set_aside is None and "chat" in models.mib
+
+
+# --- several generations asked in one message -----------------------------------------------------
+
+
+def _call(name: str, **arguments) -> dict:
+    import json
+    return {"function": {"name": name, "arguments": json.dumps(arguments)}}
+
+
+def test_the_calls_of_a_message_say_how_many_generations_follow():
+    from core.creative.generation import batch
+
+    calls = [
+        _call("creative_generate", kind = "voice"),
+        _call("edit_file", path = "a"),
+        _call("creative_generate", kind = "voice", estimate_only = True),
+        _call("creative_generate", kind = "voice"),
+        {"function": {"name": "creative_generate", "arguments": "{broken"}},
+    ]
+    assert [batch.still_to_come(calls, i) for i in range(5)] == [1, 1, 1, 0, 0]
+    assert batch.still_to_come(None, 0) == 0
+
+
+@pytest.mark.parametrize("stopped", [False, True])
+def test_the_chat_comes_back_once_for_all_the_generations_of_a_message(queue, stopped):
+    from core.creative.generation import batch
+
+    coordinator, card, models = queue
+    models.evict_left = lambda owner: gone.append(owner)
+    gone: list = []
+    back: list = []
+    restore = models.restore
+    models.restore = lambda saved, account: back.append(1) or restore(saved, account)
+    calls = [_call("creative_generate", kind = "voice")] * 3
+    message = object()
+    order: list = []
+    for index in range(2 if stopped else 3):
+        batch.announce(message, calls, index)
+        _generation(coordinator, card, models, f"line {index}", order, take = 500, hold = 0.05).join(5)
+        coordinator.leave("chat", "a voice")
+        if index < 2:
+            time.sleep(0.15)
+            assert "chat" not in models.mib and not back and not gone
+            assert coordinator.chat_out() and coordinator.batching()
+    batch.over(message)  # also where the user stopped the message half way
+    _until(lambda: "chat" in models.mib and not coordinator.chat_out())
+    assert back == [1] and not coordinator.batching()
+    if stopped:
+        assert gone == ["chat"]  # the voice model went before the chat came back
+
+
+def test_a_message_with_one_generation_changes_nothing(queue):
+    from core.creative.generation import batch
+
+    coordinator, _card, _models = queue
+    batch.announce(object(), [_call("creative_generate", kind = "image")], 0)
+    batch.announce(object(), [_call("edit_file"), _call("terminal")], 0)
+    assert not coordinator.batching()
+
+
+def test_a_last_call_that_generates_nothing_still_brings_the_chat_back(queue):
+    """Refused for its parameters, it never reaches the queue; the next answer needs the chat model."""
+    from core.creative.generation import batch
+
+    coordinator, card, models = queue
+    calls = [_call("creative_generate", kind = "voice")] * 2
+    message, order = object(), []
+    batch.announce(message, calls, 0)
+    _generation(coordinator, card, models, "line", order, take = 500, hold = 0.05).join(5)
+    batch.announce(message, calls, 1)
+    assert "chat" not in models.mib
+    batch.over(message, threading.Event())
+    assert "chat" in models.mib and not coordinator.chat_out()

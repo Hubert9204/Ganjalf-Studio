@@ -23,6 +23,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
+from core.creative.generation import batch as generation_batch
 from utils.account_context import current_account_id
 
 from . import agent_toolset, resources
@@ -908,27 +909,30 @@ def _run_agent(
     if visual_qc:
         rounds, seconds = 12, 180
     me.agent, me.model = agent["id"], record.model
-    reply = _rounds(
-        agent,
-        tools,
-        messages,
-        record,
-        me,
-        guard,
-        base_url = base_url,
-        headers = headers,
-        sampling = sampling,
-        context_tokens = context_tokens,
-        budget = budget,
-        rounds = rounds,
-        seconds = seconds,
-        session_id = session_id,
-        cancel_event = cancel_event,
-        disable_sandbox = disable_sandbox,
-        website_policy = website_policy,
-        follow_local = follow_local,
-        vision = vision,
-    )
+    try:
+        reply = _rounds(
+            agent,
+            tools,
+            messages,
+            record,
+            me,
+            guard,
+            base_url = base_url,
+            headers = headers,
+            sampling = sampling,
+            context_tokens = context_tokens,
+            budget = budget,
+            rounds = rounds,
+            seconds = seconds,
+            session_id = session_id,
+            cancel_event = cancel_event,
+            disable_sandbox = disable_sandbox,
+            website_policy = website_policy,
+            follow_local = follow_local,
+            vision = vision,
+        )
+    finally:
+        generation_batch.over(record)
     if record.status == "completed":
         project_facts.keep_learned(session_id, record.report, me.plan_id)
     return reply
@@ -1117,6 +1121,7 @@ def _rounds(
                 # when one does not parse, so a broken one may not stay in it.
                 calls[index] = {**call, "function": {**function, "arguments": _unreadable(raw)}}
             allowed = {tool["function"]["name"] for tool in tools}
+            generation_batch.announce(record, calls, index)
             call_started = time.monotonic()
             me.did(name)
             if name not in allowed:

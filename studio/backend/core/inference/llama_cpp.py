@@ -29,6 +29,7 @@ import mmap
 import os
 import re
 import struct
+from core.creative.generation import batch as generation_batch
 from core.inference import exact_history
 from core.inference.inference_gate import holds_inference
 from core.inference.http_stream import SSE_LINE_END
@@ -43795,6 +43796,7 @@ class LlamaCppBackend:
 
                 tool_controller.begin_batch()
                 for _call_index, tc in enumerate(tool_calls or []):
+                    generation_batch.announce(tool_controller, tool_calls, _call_index)
                     func = tc.get("function", {})
                     tool_name = func.get("name", "")
                     if (
@@ -44786,6 +44788,9 @@ class LlamaCppBackend:
                             else _asked_preserve
                         )
 
+                # The next answer needs the chat model, which stays out until a batch of generations ends.
+                generation_batch.over(tool_controller, cancel_event or threading.Event())
+
                 # Close provisional cards not resolved by execution/no-op handling.
                 for _pid, _pname in provisional_started_tool_calls.items():
                     if _pid not in resolved_provisional_tool_call_ids:
@@ -44857,6 +44862,8 @@ class LlamaCppBackend:
                             "provenance": provisional_tool_provenance(_pname),
                         }
                 raise
+            finally:
+                generation_batch.over(tool_controller)
 
         # ── Tool iteration cap reached -- synthesize final answer ──
         # LFM2 / LFM2.5 write a call as content under tool_choice "none" (#18802): ban its opener on this pass.

@@ -232,6 +232,11 @@ class ArbiterResidents:
         gpu_arbiter.evict_resident("chat")
         return (snap, kv)
 
+    def evict_left(self, owner: str) -> None:
+        """Unload a generating model that stayed for the next generation of its message."""
+        from core.inference import gpu_arbiter
+        gpu_arbiter.evict_resident(owner)
+
     def evictable(self, owner: str) -> bool:
         """Chat only when it can be loaded back as it was (one GGUF model, loaded by this account)."""
         return owner != "chat" or _chat_snapshot() is not None
@@ -382,6 +387,9 @@ class Coordinator:
         self._chat_out: Optional[tuple] = None
         self._restoring = False
         self._rounds = 0
+        self._more: dict[int, int] = {}  # generations a message still has to come, by who runs it
+        self._batches: set[int] = set()  # messages that have had some
+        self._left: dict[str, tuple] = {}  # models kept for them: "diffusion", "chat" (audio)
         self._monitor: Optional[threading.Thread] = None
 
     # --- asking ------------------------------------------------------------------------------------
@@ -542,6 +550,58 @@ class Coordinator:
             return head.label
         return self._chat_out[2] if self._chat_out is not None else ""
 
+    # --- several generations asked together ----------------------------------------------------------
+    def more_to_come(self, key: object, count: int) -> None:
+        """How many generations the message run by ``key`` still has after the one starting now. While
+        there are any, the chat model is not loaded back: nobody would ask it anything. The last one
+        loads it back at its end, or ``no_more`` does."""
+        with self._cond:
+            if count > 0:
+                self._batches.add(id(key))
+                self._more[id(key)] = count
+            else:
+                self._more.pop(id(key), None)
+
+    def no_more(self, key: object, cancel: Any = None, seconds: float = 900.0) -> None:
+        """The message is over, however it ended. Its next answer needs the chat model: when the last
+        call did not generate after all, it is waited for here."""
+        with self._cond:
+            self._more.pop(id(key), None)
+            if id(key) not in self._batches:
+                return
+            self._batches.discard(id(key))
+        self._maybe_restore()
+        ends = time.monotonic() + seconds
+        while cancel is not None and not cancel.is_set() and time.monotonic() < ends:
+            with self._cond:
+                if self._chat_out is None and not self._restoring:
+                    return
+                self._cond.wait(0.25)
+
+    def batching(self) -> bool:
+        with self._cond:
+            return bool(self._more)
+
+    def leave(self, owner: str, model: str) -> None:
+        """A generating model stays loaded for the next of its message; it goes when the chat returns."""
+        from utils.account_context import current_account
+        with self._cond:
+            self._left[owner] = (model, current_account())
+
+    def left(self, owner: str) -> Optional[str]:
+        with self._cond:
+            return self._left[owner][0] if owner in self._left else None
+
+    def gone(self, owner: str) -> None:
+        with self._cond:
+            self._left.pop(owner, None)
+
+    def keep_chat(self, saved: Any, label: str) -> None:
+        """The chat unloaded inside this reservation, with its context: it comes back from here."""
+        from utils.account_context import current_account
+        with self._cond:
+            self._chat_out = (saved, current_account(), label)
+
     def set_aside(self) -> Optional[str]:
         """The chat model that stepped aside for a generation and is coming back by itself."""
         with self._cond:
@@ -657,13 +717,35 @@ class Coordinator:
 
     def _maybe_restore(self) -> None:
         with self._cond:
-            if self._chat_out is None or self._waiting or self._running or self._restoring:
+            if self._more or self._waiting or self._running or self._restoring:
+                return
+            if self._chat_out is None and not self._left:
                 return
             self._restoring = True
         threading.Thread(target = self._restore, name = "gpu-coordinator-restore", daemon = True).start()
 
-    def _restore(self) -> None:
+    def _clear_left(self) -> None:
+        """Unload the generating models kept for a message whose generations are over."""
         with self._cond:
+            left, self._left = self._left, {}
+        for owner in left:
+            from utils.account_context import run_as
+
+            token = _internal.set(True)
+            try:
+                run_as(left[owner][1], self.residents.evict_left, owner)
+            except Exception as exc:  # noqa: BLE001 - the next load evicts it anyway
+                logger.warning("gpu coordinator: %s not unloaded: %s", left[owner][0], exc)
+            finally:
+                _internal.reset(token)
+
+    def _restore(self) -> None:
+        self._clear_left()
+        with self._cond:
+            if self._chat_out is None:
+                self._restoring = False
+                self._cond.notify_all()
+                return
             saved, account, label = self._chat_out
         r = None
         try:
@@ -786,6 +868,12 @@ def reset_for_tests(coordinator: Optional[Coordinator] = None) -> None:
 def chat_set_aside() -> Optional[str]:
     """``Coordinator.set_aside`` of the running queue; None when nothing has used it yet."""
     return _coordinator.set_aside() if _coordinator is not None else None
+
+
+def no_more(key: object, cancel: Any = None) -> None:
+    """``Coordinator.no_more``; nothing to do when no queue was used."""
+    if _coordinator is not None:
+        _coordinator.no_more(key, cancel)
 
 
 def holding() -> Optional[Reservation]:

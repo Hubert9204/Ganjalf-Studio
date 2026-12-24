@@ -743,6 +743,84 @@ def test_the_voice_runner_unloads_the_voice_model_before_loading_the_chat_back(
     ]
 
 
+def test_three_voice_lines_of_a_message_load_each_model_once(tmp_path, monkeypatch):
+    """Live, three lines loaded the voice model three times and the chat model three times."""
+    from types import SimpleNamespace
+
+    from core.inference import chat_media_swap, gpu_arbiter, gpu_coordinator, llama_keepwarm
+    from fastapi.responses import Response
+    import routes.inference as inference
+
+    log: list = []
+    slot = {"model": "qwen"}
+
+    class Chat:
+        def __init__(self, subject):
+            pass
+
+        async def snapshot(self):
+            return SimpleNamespace(model = "qwen") if slot["model"] == "qwen" else None
+
+        async def save_kv(self, snap, should_abort):
+            return {"kv": 1}
+
+        async def is_resident(self, snap):
+            return slot["model"] == "qwen"
+
+    async def speech(body, request, subject):
+        if slot["model"] != body.model:
+            log.append(f"load {body.model}")
+            slot["model"] = body.model
+        return Response(content = _wav(1.5), media_type = "audio/wav")
+
+    def evict(owner):
+        log.append(f"unload {slot['model']}")
+        slot["model"] = None
+        return True
+
+    class Residents:
+        def evict_left(self, owner):
+            evict(owner)
+
+        def restore(self, saved, account):
+            snap, kv = saved
+            assert slot["model"] is None and kv == {"kv": 1}
+            log.append(f"load {snap.model}")
+            slot["model"] = snap.model
+            return True
+
+        def present(self):
+            return []
+
+        def busy(self, owner):
+            return False
+
+    meter = SimpleNamespace(read = lambda: None)
+    coordinator = gpu_coordinator.Coordinator(meter = meter, residents = Residents())
+    gpu_coordinator.reset_for_tests(coordinator)
+    monkeypatch.setattr(chat_media_swap, "StudioChat", Chat)
+    monkeypatch.setattr(inference, "openai_audio_speech", speech)
+    monkeypatch.setattr(inference, "allow_model_switch_for_request", lambda scope: None)
+    monkeypatch.setattr(llama_keepwarm, "end_in_process_request", lambda scope, answered: None)
+    monkeypatch.setattr(gpu_arbiter, "evict_resident", evict)
+    monkeypatch.setattr(runners, "_require_only_this_turn", lambda: None)
+    message = object()
+    try:
+        for left in (2, 1, 0):
+            coordinator.more_to_come(message, left)
+            r = coordinator.begin(gpu_coordinator.GENERATION, "line", displaces_chat = True)
+            ctx = runners.Context(subject = "unsloth", scratch = str(tmp_path), in_turn = True)
+            asyncio.run(runners.local_voice({"text": "Ciao", "voice": "v1"}, "voice", ctx))
+            coordinator.end(r)
+        coordinator.no_more(message)
+        deadline = time.monotonic() + 10
+        while coordinator.chat_out() and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert log == ["unload qwen", "load voice", "unload voice", "load qwen"]
+    finally:
+        gpu_coordinator.reset_for_tests(None)
+
+
 @pytest.mark.parametrize("in_turn", [False, True])
 def test_a_cloning_voice_model_names_the_saved_voices(tmp_path, monkeypatch, in_turn):
     """Without a voice the agent is told which exist and to ask, never to pick one."""
@@ -754,7 +832,7 @@ def test_a_cloning_voice_model_names_the_saved_voices(tmp_path, monkeypatch, in_
     async def speech(body, request, subject):
         raise HTTPException(status_code = 400, detail = "X speaks in a voice cloned from a recording.")
 
-    async def slot(ctx, run):
+    async def slot(ctx, run, *model, **stays):
         return await run(None)
 
     monkeypatch.setattr(inference, "openai_audio_speech", speech)

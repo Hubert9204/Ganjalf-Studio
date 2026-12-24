@@ -138,12 +138,14 @@ async def local_image(params: dict, model: str, ctx: Context) -> Output:
 
     from core.inference.chat_media_swap import StudioImage, SwapStopped, SwapUnavailable
     from core.inference.generate_image_tool import _build_request, _generate, offers_txt2img
+    from core.inference import gpu_coordinator
     from core.inference.generation_ticket import GenerationTicket
     from core.inference.gpu_arbiter import DIFFUSION
     from core.inference.media_chat_tools import media_chat_status
     from core.inference.media_model_index import resident_is_pick
     from core.inference.media_switch_backends import backend_for
 
+    coordinator = gpu_coordinator.get()
     ticket = GenerationTicket()
     ctx.on_stop.append(ticket.stop)
     image = StudioImage(ctx.subject, render = None)  # type: ignore[arg-type]
@@ -189,7 +191,14 @@ async def local_image(params: dict, model: str, ctx: Context) -> Output:
             units = {"images": 1},
         )
     finally:
-        if loaded_here:
+        if (
+            ctx.in_turn
+            and coordinator.batching()
+            and not ctx.stopped()
+            and (loaded_here or coordinator.left(DIFFUSION))
+        ):
+            coordinator.leave(DIFFUSION, model)  # the next of this message uses it as it is
+        elif loaded_here:
             try:
                 await image.unload()
             except Exception as exc:  # noqa: BLE001 - the next load evicts it anyway
@@ -488,7 +497,13 @@ def _resolve_saved_voice(params: dict) -> dict:
     return {**params, "voice": matches[0]}
 
 
-async def _in_chat_slot(ctx: Context, run: Callable[[Any], Awaitable[Any]]) -> Any:
+async def _in_chat_slot(
+    ctx: Context,
+    run: Callable[[Any], Awaitable[Any]],
+    model: str = "",
+    *,
+    stays: bool = False,
+) -> Any:
     """Run an audio model in the chat slot, and load back the chat model that was there.
 
     ``run(request)`` gets an in-process request allowed to switch models. The chat model is
@@ -497,6 +512,9 @@ async def _in_chat_slot(ctx: Context, run: Callable[[Any], Awaitable[Any]]) -> A
     Inside a chat turn the chat model is also unloaded first, as for an image: a load over a
     resident chat model is refused while that very turn counts as generating. Never when another
     chat is generating too.
+
+    When more generations of the same message follow, the chat model stays out and, with ``stays``,
+    the audio model stays in for the next one: the queue puts both right after the last.
     """
     from core.inference.chat_media_swap import (
         StudioChat,
@@ -506,6 +524,14 @@ async def _in_chat_slot(ctx: Context, run: Callable[[Any], Awaitable[Any]]) -> A
     from core.inference.llama_keepwarm import end_in_process_request
     from routes.inference import allow_model_switch_for_request
 
+    from core.inference import gpu_arbiter, gpu_coordinator
+
+    coordinator = gpu_coordinator.get()
+    kept = coordinator.left("chat")
+    if kept and kept != model:
+        # The audio model of the call before, and this one is another: its load would be refused.
+        await asyncio.to_thread(coordinator.residents.evict_left, "chat")
+        coordinator.gone("chat")
     chat = StudioChat(ctx.subject)
     try:
         snap = await chat.snapshot()
@@ -520,8 +546,6 @@ async def _in_chat_slot(ctx: Context, run: Callable[[Any], Awaitable[Any]]) -> A
     answered = False
     try:
         if take_down:
-            from core.inference import gpu_arbiter
-
             # Again after the KV save: another chat may have started meanwhile.
             _require_only_this_turn()
             try:
@@ -533,15 +557,20 @@ async def _in_chat_slot(ctx: Context, run: Callable[[Any], Awaitable[Any]]) -> A
         return result
     finally:
         end_in_process_request(request.scope, answered = answered)
-        if snap is not None:
+        together = ctx.in_turn and coordinator.batching() and not ctx.stopped()
+        if stays and ctx.in_turn and (together or (snap is None and coordinator.set_aside())):
+            # Also after the last one, when an earlier generation took the chat down: with this model
+            # in its slot, the chat would find a model loaded and load nothing.
+            coordinator.leave("chat", model)
+        if together and snap is not None and not await chat.is_resident(snap):
+            coordinator.keep_chat((snap, kv), f"chat: {snap.model or 'model'}")
+        elif snap is not None:
             if await chat.is_resident(snap):
                 await chat.discard_kv(kv)
             else:
                 # The voice model now holds the chat slot (an audio.cpp model loads in the audio
                 # worker): a reload-only request would find a model loaded and load nothing, so
                 # unload it first. Only the voice model this request switched to is in that slot.
-                from core.inference import gpu_arbiter
-
                 try:
                     await asyncio.to_thread(gpu_arbiter.evict_resident, "chat")
                 except Exception as exc:  # noqa: BLE001 - the reload below says what is wrong
@@ -640,7 +669,7 @@ async def local_voice(params: dict, model: str, ctx: Context) -> Output:
                 message += await asyncio.to_thread(_saved_voices_hint, ctx)
             raise RunnerError(message) from None
 
-    response = await _in_chat_slot(ctx, speak)
+    response = await _in_chat_slot(ctx, speak, model, stays = True)
     return await asyncio.to_thread(_voice_output, ctx, response, params["text"])
 
 

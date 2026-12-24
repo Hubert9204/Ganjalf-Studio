@@ -368,7 +368,8 @@ def _chat_back(
     the queue has loaded back the chat it unloaded (at once when nothing else is queued, else after
     the jobs ahead). Live, returning earlier failed the turn's next round (no chat server yet)."""
     deadline = time.monotonic() + seconds
-    while coordinator.chat_out() and time.monotonic() < deadline:
+    # Another generation of the same message follows: the chat comes back after the last one.
+    while not coordinator.batching() and coordinator.chat_out() and time.monotonic() < deadline:
         if cancel is not None and cancel.is_set():
             return
         time.sleep(0.25)
