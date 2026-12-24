@@ -440,7 +440,13 @@ def gable(
 
 def join(parts: Iterable, name: str = "model"):
     """One object out of several; the first one's name is replaced by ``name``."""
-    parts = [p for p in parts if p is not None]
+    flat = []
+    for part in parts:  # a tree comes with its light version: joined to other parts, only the tree
+        flat += part if isinstance(part, (list, tuple)) else [part]
+    for part in [p for p in flat if p is not None and p.name.startswith("far")]:
+        flat.remove(part)
+        bpy.data.objects.remove(part)
+    parts = [p for p in flat if p is not None]
     for other in bpy.context.selected_objects:
         other.select_set(False)
     for part in parts:

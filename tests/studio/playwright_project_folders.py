@@ -28,21 +28,21 @@ ARGS = parser.parse_args()
 OUT = ARGS.out.resolve()
 MANAGED_FOLDER = "Ganjalf-managed folder"  # working-folder-picker.tsx with no folder set
 
-# The picker button's three labels, read from the component rather than copied: #15080 dropped the
+# The picker button's three labels, read from the English texts rather than copied: #15080 dropped the
 # ellipses ("Choose folder…" -> "Choose folder", "Change…" -> "Change folder") and every lookup here
 # then timed out on a dialog that worked. The flow below is what this suite checks, not the wording.
-_PICKER = (
-    Path(__file__).resolve().parents[2]
-    / "studio/frontend/src/features/chat/components/working-folder-picker.tsx"
+_TEXTS = (Path(__file__).resolve().parents[2] / "studio/frontend/src/i18n/locales/en.ts").read_text(
+    encoding = "utf-8"
 )
-_LABELS = re.search(
-    r'\{picking \? "([^"]+)" : value \? "([^"]+)" : "([^"]+)"\}',
-    _PICKER.read_text(encoding = "utf-8"),
-)
-assert (
-    _LABELS
-), f"{_PICKER.name} no longer spells the picker button as picking ? ... : value ? ... : ..."
-CHOOSING, CHANGE, CHOOSE = _LABELS.groups()
+
+
+def _text(key):
+    found = re.search(rf'^    {key}: "([^"]+)",$', _TEXTS, re.M)
+    assert found, f"en.ts has no text {key}"
+    return found.group(1)
+
+
+CHOOSING, CHANGE, CHOOSE = map(_text, ("choosingFolder", "changeFolder", "chooseFolder"))
 
 
 async def scene(

@@ -30,6 +30,7 @@ const { uploadStagedSources } = loadWithStubs<typeof Dropzone>(
     "react/jsx-runtime": stubJsxRuntime(),
     "@hugeicons/core-free-icons": {},
     "@hugeicons/react": {},
+    "@/i18n": { useT: () => (key: string) => key },
     "@/lib/utils": { cn: () => "" },
     "@/lib/toast": { toast },
     "@/lib/dropped-folders": {},

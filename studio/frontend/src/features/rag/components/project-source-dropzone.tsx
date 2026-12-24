@@ -9,6 +9,7 @@ import {
 } from "@/features/native-intents";
 import { MAX_FOLDER_FILES, filesFromDrop } from "@/lib/dropped-folders";
 import { toast } from "@/lib/toast";
+import { useT } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { FileEmpty02Icon, PlusSignIcon, Cancel01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -160,6 +161,7 @@ export function ProjectSourceDropzone({
   /** Native drops settle asynchronously; Create must wait or it commits without them. */
   onPendingChange?: (pending: boolean) => void;
 }) {
+  const t = useT();
   const inputRef = useRef<HTMLInputElement>(null);
   // Count enter/leave pairs: children fire dragleave on the parent.
   const dragDepth = useRef(0);
@@ -312,7 +314,7 @@ export function ProjectSourceDropzone({
 
   return (
     <div className="space-y-2.5">
-      <p className="text-ui-15 font-medium text-foreground">Sources</p>
+      <p className="text-ui-15 font-medium text-foreground">{t("chatUi.sources")}</p>
       <div
         ref={nativeDropRef}
         // preventDefault even while disabled, or the browser navigates to the file and kills uploads.
@@ -392,7 +394,7 @@ export function ProjectSourceDropzone({
               className="size-6 text-muted-foreground"
             />
             <span className="text-sm text-muted-foreground">
-              Add documents for chats in this project to search
+              {t("chatUi.sourcesHint")}
             </span>
           </button>
         ) : (

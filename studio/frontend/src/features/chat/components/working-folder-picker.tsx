@@ -215,7 +215,7 @@ export function WorkingFolderPicker({
             disabled={!available || disabled || picking}
             onClick={() => void change(true)}
           >
-            {picking ? "Choosing…" : value ? "Change folder" : t("chatUi.chooseFolder")}
+            {t(picking ? "chatUi.choosingFolder" : value ? "chatUi.changeFolder" : "chatUi.chooseFolder")}
           </Button>
         </div>
       </div>

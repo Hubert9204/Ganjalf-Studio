@@ -9,6 +9,7 @@ import {
 } from "@/features/native-intents";
 import { isTauri } from "@/lib/api-base";
 import { toast } from "@/lib/toast";
+import { useT } from "@/i18n";
 import { cn } from "@/lib/utils";
 import {
   Cancel01Icon,
@@ -42,6 +43,7 @@ export function ProjectFolderPicker({
   disabled?: boolean;
   onPendingChange?: (pending: boolean) => void;
 }) {
+  const t = useT();
   const leasesSupported = useNativePathLeasesSupported();
   const supported = isTauri && leasesSupported;
   const [picking, setPicking] = useState(false);
@@ -96,7 +98,7 @@ export function ProjectFolderPicker({
 
   return (
     <div className="min-w-0 space-y-2.5">
-      <p className="text-ui-15 font-medium text-foreground">Source folders</p>
+      <p className="text-ui-15 font-medium text-foreground">{t("chatUi.sourceFolders")}</p>
       <div className={FOLDER_CARD_CLASS}>
         {folders.map((folder) => (
           <div key={folder.token} className={FOLDER_ROW_CLASS}>
@@ -132,7 +134,7 @@ export function ProjectFolderPicker({
           type="button"
           disabled={!supported || picking || disabled}
           onClick={() => void add()}
-          aria-label="Add folder"
+          aria-label={t("chatUi.addFolder")}
           title={
             supported
               ? "Choose a local folder"
@@ -152,7 +154,7 @@ export function ProjectFolderPicker({
               className="size-4 shrink-0 text-muted-foreground"
             />
           )}
-          <span>Add folder</span>
+          <span>{t("chatUi.addFolder")}</span>
         </button>
       </div>
       <p className="px-1 text-ui-11 text-muted-foreground">
