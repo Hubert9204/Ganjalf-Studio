@@ -3115,6 +3115,8 @@ export const sv = {
         noRamReserveDescription: "Minska värd-RAM som hålls för modellvikter.",
         noRamReserveHint:
           "Hoppar över minnesmappad inläsning i Windows-versioner som stöds när modellen är helt avlastad till GPU:n, så att dess sidor inte hålls kvar i minnet. Annars behålls minnesmappad inläsning. Nödvändiga CPU-buffertar kan fortfarande använda RAM. Tar bort --no-mmap och --mlock.",
+        languageFix: "Språkkorrigering för Qwen4",
+        languageFixHint: "Qwen4-35B smyger in kinesiska tecken och engelska ord i svar på andra språk. En liten korrigering (18 MB, av LPFchan) laddas med modellen. Gäller från nästa laddning.",
         multiModel: "Behåll flera modeller inlästa",
         openSystemSettings: "Systeminställningar",
         multiModelOff: "Av",

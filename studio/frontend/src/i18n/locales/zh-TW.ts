@@ -3057,6 +3057,8 @@ export const zhTW = {
         noRamReserveDescription: "減少為模型權重保留的主機 RAM。",
         noRamReserveHint:
           "在支援的 Windows 版本上，當模型完全卸載至 GPU 時，會略過記憶體對應載入，因此其分頁不會常駐在記憶體中。否則仍維持記憶體對應載入。必要的 CPU 緩衝區仍可能使用 RAM。會移除 --no-mmap 和 --mlock。",
+        languageFix: "Qwen4 語言修正",
+        languageFixHint: "Qwen4-35B 會在其他語言的回答中混入簡體字和英文單字。載入模型時會一併載入一個小型修正（18 MB，LPFchan 製作）。自下次載入起生效。",
         multiModel: "同時保持載入多個模型",
         openSystemSettings: "在「系統」中開啟",
         multiModelOff: "關閉",

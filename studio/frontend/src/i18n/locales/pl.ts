@@ -3228,6 +3228,8 @@ export const pl = {
           "Zmniejsz ilość pamięci RAM hosta zajmowanej przez wagi modelu.",
         noRamReserveHint:
           "Pomija wczytywanie mapowane w pamięci w obsługiwanych kompilacjach Windows, gdy model jest w pełni odciążony na GPU, więc jego strony nie są utrzymywane w pamięci. W przeciwnym razie zachowuje wczytywanie mapowane w pamięci. Wymagane bufory CPU nadal mogą używać RAM. Usuwa --no-mmap i --mlock.",
+        languageFix: "Korekta językowa Qwen4",
+        languageFixHint: "Qwen4-35B wplata chińskie znaki i angielskie słowa do odpowiedzi w innych językach. Z modelem ładowana jest mała korekta (18 MB, autor LPFchan). Działa od następnego ładowania.",
         multiModel: "Zachowuj wiele wczytanych modeli",
         openSystemSettings: "Otwórz w System",
         multiModelOff: "Wyłączone",

@@ -3038,6 +3038,8 @@ export const en = {
         noRamReserve: "Don't reserve system RAM for the model",
         noRamReserveDescription: "Reduce host RAM held for model weights.",
         noRamReserveHint: "Skips memory-mapped loading on supported Windows builds when the model is fully offloaded to the GPU, so its pages are not held resident. Otherwise keeps memory-mapped loading. Required CPU buffers can still use RAM. Drops --no-mmap and --mlock.",
+        languageFix: "Qwen4 language correction",
+        languageFixHint: "Qwen4-35B slips Chinese characters and English words into answers in other languages. A small correction (18 MB, by LPFchan) is loaded with the model. Applies from the next load.",
         multiModel: "Keep multiple models loaded",
         openSystemSettings: "Open in System",
         multiModelOff: "Off",

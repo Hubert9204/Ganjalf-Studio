@@ -1000,6 +1000,10 @@ class ModelMemoryResponse(BaseModel):
     memlock_limit_bytes: Optional[int] = None
 
 
+class LanguageFixBody(BaseModel):
+    enabled: bool
+
+
 class VramBudgetPayload(BaseModel):
     # Required, not defaulted: None clears the budget, so omission must not mean clear.
     fraction: Optional[float] = Field(ge = VRAM_FRACTION_MIN, le = VRAM_FRACTION_MAX)
@@ -2311,6 +2315,23 @@ def migrate_chat_preferences(
 @_owner_settings_router.get("/model-memory", response_model = ModelMemoryResponse)
 def get_model_memory(current_subject: str = Depends(get_current_subject)) -> ModelMemoryResponse:
     return _model_memory_response()
+
+
+@_owner_settings_router.get("/language-fix", response_model = LanguageFixBody)
+def get_language_fix(current_subject: str = Depends(get_current_subject)) -> LanguageFixBody:
+    from core.inference import language_fix
+    return LanguageFixBody(enabled = language_fix.enabled())
+
+
+@_owner_settings_router.put("/language-fix", response_model = LanguageFixBody)
+def update_language_fix(
+    payload: LanguageFixBody, current_subject: str = Depends(get_current_subject)
+) -> LanguageFixBody:
+    """From the next load of the model."""
+    from core.inference import language_fix
+
+    language_fix.set_enabled(payload.enabled)
+    return LanguageFixBody(enabled = language_fix.enabled())
 
 
 @_owner_settings_router.put("/model-memory", response_model = ModelMemoryResponse)

@@ -34,6 +34,7 @@ import {
   updateMultiModelMode,
 } from "../api/multi-model";
 import { useSettingsDialogStore } from "../stores/settings-dialog-store";
+import { LanguageFixSetting } from "./language-fix-setting";
 import { MediaIdleUnloadSetting } from "./model-auto-switch-section";
 import { SettingsRow } from "./settings-row";
 import { SettingsSection } from "./settings-section";
@@ -312,6 +313,7 @@ export function ModelMemorySection({
           />
         </SettingsRow>
       ) : null}
+      {full ? <LanguageFixSetting /> : null}
       {error ? (
         <p className="pb-3 text-xs text-destructive">{error}</p>
       ) : (

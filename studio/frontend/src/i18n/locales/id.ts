@@ -3195,6 +3195,8 @@ export const id = {
           "Kurangi RAM host yang ditahan untuk bobot model.",
         noRamReserveHint:
           "Melewati pemuatan yang dipetakan ke memori pada build Windows yang didukung saat model sepenuhnya di-offload ke GPU, sehingga halamannya tidak tetap ditahan di memori. Jika tidak, pemuatan yang dipetakan ke memori tetap digunakan. Buffer CPU yang diperlukan tetap dapat menggunakan RAM. Menghapus --no-mmap dan --mlock.",
+        languageFix: "Koreksi bahasa Qwen4",
+        languageFixHint: "Qwen4-35B menyelipkan aksara Tionghoa dan kata bahasa Inggris ke jawaban dalam bahasa lain. Koreksi kecil (18 MB, oleh LPFchan) dimuat bersama model. Berlaku mulai pemuatan berikutnya.",
         multiModel: "Tetap muat beberapa model",
         openSystemSettings: "Buka di Sistem",
         multiModelOff: "Nonaktif",

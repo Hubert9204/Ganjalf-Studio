@@ -3233,6 +3233,8 @@ export const nl = {
           "Minder host-RAM vasthouden voor modelgewichten.",
         noRamReserveHint:
           "Slaat geheugengemapt laden over op ondersteunde Windows-builds wanneer het model volledig naar de GPU is overgeheveld, zodat de pagina's niet resident worden gehouden. Anders blijft geheugengemapt laden behouden. Vereiste CPU-buffers kunnen nog steeds RAM gebruiken. Laat --no-mmap en --mlock weg.",
+        languageFix: "Taalcorrectie voor Qwen4",
+        languageFixHint: "Qwen4-35B laat Chinese tekens en Engelse woorden in antwoorden in andere talen sluipen. Met het model wordt een kleine correctie (18 MB, van LPFchan) geladen. Geldt vanaf de volgende keer laden.",
         multiModel: "Meerdere modellen geladen houden",
         openSystemSettings: "Openen in Systeem",
         multiModelOff: "Uit",

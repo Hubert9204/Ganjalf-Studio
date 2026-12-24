@@ -3189,6 +3189,8 @@ export const tr = {
           "Model ağırlıkları için tutulan ana bilgisayar RAM'ini azaltın.",
         noRamReserveHint:
           "Desteklenen Windows derlemelerinde model tamamen GPU'ya aktarıldığında bellek eşlemeli yüklemeyi atlar, böylece sayfaları bellekte tutulmaz. Aksi halde bellek eşlemeli yükleme korunur. Gerekli CPU arabellekleri yine de RAM kullanabilir. --no-mmap ve --mlock seçeneklerini kaldırır.",
+        languageFix: "Qwen4 dil düzeltmesi",
+        languageFixHint: "Qwen4-35B, diğer dillerdeki yanıtlara Çince karakterler ve İngilizce sözcükler karıştırır. Modelle birlikte küçük bir düzeltme (18 MB, LPFchan) yüklenir. Bir sonraki yüklemeden itibaren geçerlidir.",
         multiModel: "Birden fazla modeli yüklü tut",
         openSystemSettings: "Sistem'de aç",
         multiModelOff: "Kapalı",

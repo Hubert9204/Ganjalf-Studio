@@ -3234,6 +3234,8 @@ export const es419 = {
           "Reduce la RAM del host que ocupan los pesos del modelo.",
         noRamReserveHint:
           "Omite la carga mapeada en memoria en las compilaciones de Windows compatibles cuando el modelo está cargado por completo en la GPU, para que sus páginas no queden residentes. En caso contrario, conserva la carga mapeada en memoria. Los búferes de CPU necesarios pueden seguir usando RAM. Quita --no-mmap y --mlock.",
+        languageFix: "Corrección lingüística de Qwen4",
+        languageFixHint: "Qwen4-35B cuela caracteres chinos y palabras inglesas en las respuestas en otros idiomas. Con el modelo se carga una pequeña corrección (18 MB, de LPFchan). Se aplica desde la próxima carga.",
         multiModel: "Mantener varios modelos cargados",
         openSystemSettings: "Abrir en Sistema",
         multiModelOff: "Desactivado",

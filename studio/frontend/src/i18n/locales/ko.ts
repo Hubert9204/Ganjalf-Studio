@@ -2967,6 +2967,8 @@ export const ko = {
         noRamReserve: "모델을 위해 시스템 RAM을 예약하지 않음",
         noRamReserveDescription: "모델 가중치가 차지하는 RAM을 줄입니다.",
         noRamReserveHint: "모델이 GPU에 완전히 오프로드된 경우 지원되는 Windows 빌드에서 메모리 매핑 로딩을 건너뛰어 파일 페이지가 상주하지 않도록 합니다. 그렇지 않으면 메모리 매핑 로딩을 유지합니다. 필요한 CPU 버퍼는 여전히 RAM을 사용할 수 있습니다. --no-mmap과 --mlock을 제거합니다.",
+        languageFix: "Qwen4 언어 교정",
+        languageFixHint: "Qwen4-35B는 다른 언어의 답변에 한자나 영어 단어를 섞는 일이 있습니다. 작은 교정 파일(18MB, LPFchan 제작)을 모델과 함께 불러옵니다. 다음 로드부터 적용됩니다.",
         multiModel: "여러 모델을 로드된 상태로 유지",
         openSystemSettings: "시스템 설정",
         multiModelOff: "끄기",

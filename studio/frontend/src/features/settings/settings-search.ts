@@ -121,6 +121,7 @@ export const SETTINGS_SEARCH_INDEX: Record<SettingsTab, TranslationKey[]> = {
     "settings.resources.modelMemory.keepResident",
     "settings.resources.modelMemory.noRamReserve",
     "settings.resources.modelMemory.multiModel",
+    "settings.resources.modelMemory.languageFix",
     "settings.general.modelAutoSwitch.mediaIdleUnload",
     "settings.resources.storage.title",
     "settings.resources.storage.modelsFolder",

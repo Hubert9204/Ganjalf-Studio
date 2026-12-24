@@ -2957,6 +2957,8 @@ export const ja = {
         noRamReserve: "モデル用にシステム RAM を確保しない",
         noRamReserveDescription: "モデルの重みが占有する RAM を減らします。",
         noRamReserveHint: "モデルが GPU に完全にオフロードされている場合、対応する Windows ビルドではメモリマップ読み込みを行わず、ファイルのページが常駐しないようにします。それ以外ではメモリマップ読み込みを維持します。必要な CPU バッファは RAM を使用することがあります。--no-mmap と --mlock を除去します。",
+        languageFix: "Qwen4 の言語補正",
+        languageFixHint: "Qwen4-35B は他の言語の回答に中国語の文字や英単語を混ぜることがあります。小さな補正（18 MB、LPFchan 作）をモデルと一緒に読み込みます。次回の読み込みから有効です。",
         multiModel: "複数のモデルを読み込んだままにする",
         openSystemSettings: "システム設定",
         multiModelOff: "オフ",

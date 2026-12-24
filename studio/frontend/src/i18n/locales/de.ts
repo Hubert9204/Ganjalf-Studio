@@ -3006,6 +3006,8 @@ export const de = {
         noRamReserve: "Keinen System-RAM für das Modell reservieren",
         noRamReserveDescription: "Weniger RAM für die Modellgewichte belegen.",
         noRamReserveHint: "Überspringt auf unterstützten Windows-Builds das speicherabgebildete Laden, wenn das Modell vollständig auf die GPU ausgelagert ist, sodass dessen Seiten nicht im Speicher gehalten werden. Andernfalls bleibt das speicherabgebildete Laden erhalten. Erforderliche CPU-Puffer können weiterhin RAM belegen. Entfernt --no-mmap und --mlock.",
+        languageFix: "Sprachkorrektur für Qwen4",
+        languageFixHint: "Qwen4-35B streut chinesische Zeichen und englische Wörter in Antworten in anderen Sprachen ein. Mit dem Modell wird eine kleine Korrektur (18 MB, von LPFchan) geladen. Gilt ab dem nächsten Laden.",
         multiModel: "Mehrere Modelle geladen lassen",
         openSystemSettings: "Systemeinstellungen",
         multiModelOff: "Aus",

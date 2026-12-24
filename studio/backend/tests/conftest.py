@@ -33,6 +33,8 @@ if str(_backend_root) not in sys.path:
 
 # Ganjalf defaults to llama.cpp release checks only. Tests exercise all runtime update checks.
 os.environ.setdefault("GANJALF_LLAMA_UPDATE_CHECK", "1")
+# No test reaches the Hub because a stand-in model has a real one's name.
+os.environ.setdefault("GANJALF_LANGUAGE_FIX", "0")
 
 # Import the real loggers package first: test stubs without __path__ break
 # 'from loggers.media_progress import' when pytest runs from the repo root.

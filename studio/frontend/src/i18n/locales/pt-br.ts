@@ -2989,6 +2989,8 @@ export const ptBR = {
         noRamReserve: "Não reservar RAM do sistema para o modelo",
         noRamReserveDescription: "Reduz a RAM ocupada pelos pesos do modelo.",
         noRamReserveHint: "Ignora o carregamento mapeado em memória nas versões compatíveis do Windows quando o modelo está totalmente descarregado na GPU, para que suas páginas não fiquem residentes. Caso contrário, mantém o carregamento mapeado em memória. Buffers de CPU necessários ainda podem usar RAM. Remove --no-mmap e --mlock.",
+        languageFix: "Correção de idioma do Qwen4",
+        languageFixHint: "O Qwen4-35B insere caracteres chineses e palavras em inglês em respostas em outros idiomas. Uma pequena correção (18 MB, de LPFchan) é carregada com o modelo. Vale a partir do próximo carregamento.",
         multiModel: "Manter vários modelos carregados",
         openSystemSettings: "Configurações do sistema",
         multiModelOff: "Desativado",

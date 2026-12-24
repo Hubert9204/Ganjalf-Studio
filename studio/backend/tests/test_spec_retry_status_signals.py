@@ -35,7 +35,8 @@ _NAME = "_spec_fallback_binary_changed"
 
 def _load_helper(name = _NAME):
     tree = ast.parse(inference_source())
-    for node in tree.body:
+    # The last one, as Python binds it: routes/memory_estimate.py has a way in with the same name.
+    for node in reversed(tree.body):
         if isinstance(node, ast.FunctionDef) and node.name == name:
             namespace: dict = {"Optional": Optional}
             exec(compile(ast.Module([node], []), str(_ROUTE), "exec"), namespace)

@@ -1,0 +1,125 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
+
+"""The published correction loaded with Qwen4-35B-A3B, which slips into Chinese and English."""
+
+from __future__ import annotations
+
+import dataclasses
+import hashlib
+import threading
+
+import pytest
+
+from core.inference import language_fix
+from core.inference.llama_cpp import _model_name_tails
+
+
+@pytest.fixture
+def adapter(tmp_path, monkeypatch):
+    """The adapter as a file of this machine, and what was asked of the Hub."""
+    monkeypatch.setenv(language_fix.ENV, "1")
+    path = tmp_path / "fix.gguf"
+    path.write_bytes(b"adapter")
+    [fix] = language_fix._FIXES
+    fix = dataclasses.replace(fix, sha256 = hashlib.sha256(b"adapter").hexdigest())
+    monkeypatch.setattr(language_fix, "_FIXES", (fix,))
+    monkeypatch.setattr("utils.utils.hf_env_offline", lambda: False)
+    asked, here = [], {"yes": True}
+
+    def download(repo, filename, token, *, local_files_only, revision, **_):
+        asked.append((repo, revision, local_files_only))
+        if local_files_only and not here["yes"]:
+            raise FileNotFoundError(filename)
+        here["yes"] = True
+        return str(path)
+
+    monkeypatch.setattr("utils.hf_xet_fallback.hf_hub_download_with_xet_fallback", download)
+    return path, asked, here
+
+
+@pytest.mark.parametrize(
+    ("name", "fixed"),
+    [
+        ("unsloth/Qwen4-35B-A3B-GGUF", True),
+        ("unsloth/Qwen4-35B-A3B-GGUF:UD-Q6_K_XL", True),
+        ("/models/Qwen4-35B-A3B-UD-Q6_K_XL-00001-of-00002.gguf", True),
+        ("/c/models--unsloth--Qwen4-35B-A3B-GGUF/snapshots/1/Qwen4-35B-A3B-IQ3_XXS.gguf", True),
+        # Carries it already, another model, or a tune with its own way of speaking.
+        ("Josyhf/Qwen4-35B-A3B-Multilingual-Fix-v2.0-GGUF", False),
+        ("unsloth/Qwen4-122B-A10B-GGUF", False),
+        ("unsloth/Qwen3.6-35B-A3B-GGUF", False),
+        ("someone/Qwen4-35B-A3B-Roleplay-GGUF", False),
+        ("", False),
+    ],
+)
+def test_only_the_published_quants_of_the_model_get_it(adapter, name, fixed):
+    args = language_fix.args_for(_model_name_tails(name) if name else [], None)
+    assert args == (["--lora", str(adapter[0])] if fixed else [])
+
+
+def test_an_adapter_of_the_user_and_the_switch_come_first(adapter, monkeypatch):
+    names = ["Qwen4-35B-A3B-GGUF"]
+    assert language_fix.args_for(names, ["--lora", "/mine.gguf"]) == []
+    assert language_fix.args_for(names, ["--lora-scaled=/mine.gguf:0.5"]) == []
+    monkeypatch.setenv(language_fix.ENV, "0")
+    assert language_fix.args_for(names, None) == []
+
+
+def test_it_is_fetched_once_at_a_fixed_revision(adapter):
+    path, asked, here = adapter
+    here["yes"] = False
+    for _ in range(2):
+        assert language_fix.args_for(["Qwen4-35B-A3B-GGUF"], None) == ["--lora", str(path)]
+    [fix] = language_fix._FIXES
+    assert asked == [(fix.repo, fix.revision, local) for local in (True, False, True)]
+
+
+def test_a_file_that_is_not_the_one_expected_is_not_loaded(adapter):
+    adapter[0].write_bytes(b"something else")
+    assert language_fix.args_for(["Qwen4-35B-A3B-GGUF"], None) == []
+
+
+def test_no_network_never_stops_a_load(adapter, monkeypatch):
+    adapter[2]["yes"] = False
+    monkeypatch.setattr("utils.utils.hf_env_offline", lambda: True)
+    assert language_fix.args_for(["Qwen4-35B-A3B-GGUF"], None) == []
+
+    # A line that never answers: the load goes on without waiting for it.
+    monkeypatch.setattr("utils.utils.hf_env_offline", lambda: False)
+    monkeypatch.setattr(language_fix, "FETCH_SECONDS", 0.05)
+    release = threading.Event()
+
+    def silent(*_, local_files_only, **__):
+        if local_files_only:
+            raise FileNotFoundError
+        release.wait(5)
+        raise OSError("gone")
+
+    monkeypatch.setattr("utils.hf_xet_fallback.hf_hub_download_with_xet_fallback", silent)
+    assert language_fix.args_for(["Qwen4-35B-A3B-GGUF"], None) == []
+    release.set()
+
+
+def test_an_engine_that_refuses_it_starts_without():
+    args = ["--lora", "/fix.gguf"]
+    assert language_fix.without(["server", "-m", "a", *args, "--jinja"], args) == [
+        "server",
+        "-m",
+        "a",
+        "--jinja",
+    ]
+    assert language_fix.refused("common_init: failed to apply lora adapter '/fix.gguf'")
+    assert not language_fix.refused("CUDA error: out of memory")
+
+
+def test_the_switch_is_kept(adapter, monkeypatch):
+    monkeypatch.delenv(language_fix.ENV)
+    kept = {}
+    monkeypatch.setattr("storage.studio_db.upsert_app_settings", kept.update)
+    monkeypatch.setattr("storage.studio_db.get_app_setting", lambda key, default: kept.get(key))
+    assert language_fix.enabled()
+    language_fix.set_enabled(False)
+    assert not language_fix.enabled()
+    with pytest.raises(ValueError):
+        language_fix.set_enabled("no")

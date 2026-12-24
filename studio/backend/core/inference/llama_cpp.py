@@ -93,6 +93,7 @@ from core.inference.context_window import (
 )
 from core.inference.llama_tool_schema import llama_grammar_tools
 from core.inference.llama_video_input import video_tools
+from core.inference import language_fix
 from core.inference.engram_tables import (
     EngramTable,
     bundled_table,
@@ -31615,6 +31616,13 @@ class LlamaCppBackend:
                 ]
                 if engram_path:
                     cmd.extend(["--ple", engram_path])
+                # The published correction of a model that slips into other languages.
+                _language_fix_args = language_fix.args_for(
+                    [t for n in (model_identifier, model_path) if n for t in _model_name_tails(n)],
+                    extra_args,
+                    cancel_event = self._cancel_event,
+                )
+                cmd.extend(_language_fix_args)
                 # Gate on whether the build has -fa and whether it takes a value (old builds: bare bool).
                 if _caps.get("supports_flash_attn", True):
                     if not _extra_args_set_any_flag(extra_args, {"-fa", "--flash-attn"}):
@@ -34862,6 +34870,20 @@ class LlamaCppBackend:
                     "Load cancelled during the llama-server health wait"
                 ):
                     return False
+                if (
+                    not healthy
+                    and _language_fix_args
+                    and language_fix.refused("\n".join(self._stdout_lines))
+                ):
+                    logger.warning("The engine did not take the language fix: started without")
+                    cmd = language_fix.without(cmd, _language_fix_args)
+                    healthy = _spawn_and_wait(cmd, label = "-nofix")
+                    if healthy:
+                        self._memory_pending_launch = None
+                    elif _finish_cancelled_health_wait(
+                        "Load cancelled during the llama-server health wait"
+                    ):
+                        return False
                 # Stalled auto-Vulkan launch (#142): every rung below relaunches the same driver.
                 if not healthy and _vulkan_stall_pending():
                     _stalled_cmd = list(_last_spawn_cmd)

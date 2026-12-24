@@ -263,6 +263,10 @@ def test_preview_chat_waits_for_a_slow_checkpoint_load(route, slow_load, monkeyp
         return {"ok": True}
 
     monkeypatch.setattr(preview, "openai_chat_completions", _fake_chat)
+    # Not about who else is generating: a request another test left admitted would refuse this one.
+    monkeypatch.setattr(
+        "core.inference.llama_keepwarm.other_admitted_inference_count", lambda: 0
+    )
 
     async def run():
         return await preview._serve_chat(

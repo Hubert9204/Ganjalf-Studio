@@ -3210,6 +3210,8 @@ export const cs = {
           "Omezit RAM hostitele vyhrazenou pro váhy modelu.",
         noRamReserveHint:
           "Na podporovaných sestaveních Windows vynechá načítání mapované do paměti, když je model celý přesunutý na GPU, takže jeho stránky nezůstávají rezidentní. Jinak načítání mapované do paměti zachová. Nezbytné vyrovnávací paměti CPU mohou RAM využívat i nadále. Vypouští --no-mmap a --mlock.",
+        languageFix: "Jazyková oprava Qwen4",
+        languageFixHint: "Qwen4-35B vkládá čínské znaky a anglická slova do odpovědí v jiných jazycích. S modelem se načte malá oprava (18 MB, autor LPFchan). Platí od příštího načtení.",
         multiModel: "Ponechat více modelů načtených",
         openSystemSettings: "Otevřít v části Systém",
         multiModelOff: "Vypnuto",
