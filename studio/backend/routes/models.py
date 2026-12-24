@@ -4341,7 +4341,7 @@ async def get_kv_cache_estimate(
             # Same precedence as launch: an inherited positive context beats the header; only zero is dropped.
             if _ctx_was_omitted:
                 try:
-                    from routes.inference import _inherited_ctx_size
+                    from routes.memory_estimate import _inherited_ctx_size
 
                     _inherited = _inherited_ctx_size()
                     _context_is_pinned = bool(_inherited)
@@ -4586,10 +4586,8 @@ async def get_kv_cache_estimate(
                         _effective_draft_n_max = spec_draft_n_max
                         if _effective_draft_n_max is None:
                             try:
-                                from routes.inference import (
-                                    _cached_estimate_config,
-                                    _estimate_draft_n_max,
-                                )
+                                from routes.inference import _cached_estimate_config
+                                from routes.memory_estimate import _estimate_draft_n_max
                                 _effective_draft_n_max = _estimate_draft_n_max(
                                     _cached_estimate_config(repo_id, quant, None, False),
                                     drafter_path or "",
@@ -4629,9 +4627,9 @@ async def get_kv_cache_estimate(
             # Bind before the try so the except path never hits a NameError.
             _b = None
             try:
-                from routes.inference import (
+                from routes.inference import _cached_estimate_config
+                from routes.memory_estimate import (
                     _ESTIMATE_NOT_ON_DISK,
-                    _cached_estimate_config,
                     _gguf_memory_breakdown,
                     _localized_estimate_config,
                 )
@@ -4655,7 +4653,7 @@ async def get_kv_cache_estimate(
                     _planner_extras = list(_planner_extras or []) + ["--split-mode", "layer"]
                 _planner_devices = 1
                 if _effective_tp:
-                    from routes.inference import (
+                    from routes.memory_estimate import (
                         _cached_inference_devices,
                         _guard_device_count,
                     )

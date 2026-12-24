@@ -24,11 +24,8 @@ from core.inference.llama_cpp import (
 )
 import utils.models.gguf_metadata as _meta
 from models.inference import InferenceStatusResponse, LoadResponse
-from routes.inference import (
-    _estimate_gguf_required_gb,
-    _llama_runtime_fields,
-    _load_keeps_a_projector,
-)
+from routes.inference import _llama_runtime_fields
+from routes.memory_estimate import _estimate_gguf_required_gb, _load_keeps_a_projector
 
 MIB = 1024 * 1024
 GIB = 1024**3
@@ -586,7 +583,7 @@ def test_a_remote_projector_of_unknown_kind_is_charged_to_the_guard(tmp_path):
     variant = SimpleNamespace(quant = "UD-Q4_K_XL", size_bytes = 4 * GIB)
 
     with (
-        patch("routes.inference._remote_gguf_companion_bytes", fake_companions),
+        patch("routes.memory_estimate._remote_gguf_companion_bytes", fake_companions),
         patch(
             "utils.models.model_config.list_gguf_variants",
             lambda *a, **k: ([variant], True),
@@ -628,7 +625,7 @@ def test_the_training_guard_charges_a_hand_added_repo_root_projector(tmp_path):
     variant = SimpleNamespace(quant = "UD-Q4_K_XL", size_bytes = 4 * GIB)
 
     with (
-        patch("routes.inference._remote_gguf_companion_bytes", fake_companions),
+        patch("routes.memory_estimate._remote_gguf_companion_bytes", fake_companions),
         patch(
             "utils.models.model_config.list_gguf_variants",
             lambda *a, **k: ([variant], False),
@@ -683,7 +680,7 @@ def test_the_guard_asks_the_local_projector_whether_the_launch_opens_it(
     import utils.models.gguf_metadata as _meta
 
     with (
-        patch("routes.inference._remote_gguf_companion_bytes", fake_companions),
+        patch("routes.memory_estimate._remote_gguf_companion_bytes", fake_companions),
         patch.object(_meta, "mmproj_accepts_image", lambda _p: accepts_image),
         patch(
             "utils.models.model_config.list_gguf_variants",
@@ -1483,9 +1480,11 @@ def test_custom_projector_does_not_hide_remote_model_bytes(tmp_path, monkeypatch
     )
     seen = []
     monkeypatch.setattr(
-        routes, "_remote_gguf_companion_bytes", lambda *_a, **kw: seen.append(kw) or 0
+        routes.memory_estimate,
+        "_remote_gguf_companion_bytes",
+        lambda *_a, **kw: seen.append(kw) or 0,
     )
-    monkeypatch.setattr(routes, "_remote_gguf_compute_reserve_gb", lambda **_kw: 0)
+    monkeypatch.setattr(routes.memory_estimate, "_remote_gguf_compute_reserve_gb", lambda **_kw: 0)
     result = _estimate_gguf_required_gb(
         config,
         llama_extra_args = ["--mmproj", str(custom)],
@@ -1540,8 +1539,8 @@ def test_remote_ubatch_sizes_the_custom_projector_not_the_repo_one(tmp_path, mon
     custom = _write_gguf(tmp_path / "custom-audio.gguf")
     monkeypatch.setattr(_meta, "mmproj_accepts_image", lambda _path: False)
     config = SimpleNamespace(is_vision = True)
-    assert routes._remote_required_ubatch(config, []) > 0
-    assert routes._remote_required_ubatch(config, ["--mmproj", str(custom)]) == 0
+    assert routes.memory_estimate._remote_required_ubatch(config, []) > 0
+    assert routes.memory_estimate._remote_required_ubatch(config, ["--mmproj", str(custom)]) == 0
 
 
 @pytest.mark.parametrize("flag", ["--mmproj", "-mm"])

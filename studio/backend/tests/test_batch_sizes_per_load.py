@@ -240,10 +240,10 @@ def test_remote_gguf_guard_counts_explicit_micro_batch():
             "utils.models.model_config.list_gguf_variants",
             return_value = ([remote_variant], False),
         ),
-        patch.object(route, "_remote_gguf_companion_bytes", return_value = 0),
+        patch.object(route.memory_estimate, "_remote_gguf_companion_bytes", return_value = 0),
     ):
-        base = route._estimate_gguf_required_gb(config, max_seq_length = 32768)
-        big = route._estimate_gguf_required_gb(
+        base = route.memory_estimate._estimate_gguf_required_gb(config, max_seq_length = 32768)
+        big = route.memory_estimate._estimate_gguf_required_gb(
             config, max_seq_length = 32768, n_batch = 65536, n_ubatch = 65536
         )
     assert base > 1.5
@@ -254,12 +254,12 @@ def test_remote_gguf_guard_counts_explicit_micro_batch():
             "utils.models.model_config.list_gguf_variants",
             return_value = ([remote_variant], False),
         ),
-        patch.object(route, "_remote_gguf_companion_bytes", return_value = 0),
+        patch.object(route.memory_estimate, "_remote_gguf_companion_bytes", return_value = 0),
     ):
-        auto_ctx = route._estimate_gguf_required_gb(
+        auto_ctx = route.memory_estimate._estimate_gguf_required_gb(
             config, max_seq_length = 0, n_batch = 65536, n_ubatch = 65536
         )
-        diffusion = route._estimate_gguf_required_gb(
+        diffusion = route.memory_estimate._estimate_gguf_required_gb(
             config,
             max_seq_length = 32768,
             n_batch = 65536,
@@ -300,10 +300,10 @@ def test_guard_rebuilds_the_compute_buffer_when_the_header_lost_its_vocab():
 
     novocab = dict(_QWEN3_8B, vocab_size = None)
     with patch.object(LlamaCppBackend, "_read_gguf_metadata", _header_reader(**_QWEN3_8B)):
-        complete = route._estimate_gguf_kv_gb("/x.gguf", 8192, n_parallel = 1)
+        complete = route.memory_estimate._estimate_gguf_kv_gb("/x.gguf", 8192, n_parallel = 1)
     with patch.object(LlamaCppBackend, "_read_gguf_metadata", _header_reader(**novocab)):
-        rebuilt = route._estimate_gguf_kv_gb("/x.gguf", 8192, n_parallel = 1)
-        tensor = route._estimate_gguf_kv_gb(
+        rebuilt = route.memory_estimate._estimate_gguf_kv_gb("/x.gguf", 8192, n_parallel = 1)
+        tensor = route.memory_estimate._estimate_gguf_kv_gb(
             "/x.gguf", 8192, n_parallel = 1, n_devices = 4, tensor_parallel = True
         )
     assert rebuilt == pytest.approx(complete, abs = 0.01)
@@ -318,8 +318,8 @@ def test_guard_floors_a_header_with_no_dimensions_at_all():
     blind = dict(_QWEN3_8B, vocab_size = None, embedding_length = None, kv_lora_rank = 512)
     reserve_gb = LlamaCppBackend._TENSOR_PARALLEL_BUFFER_RESERVE_MIB / 1024
     with patch.object(LlamaCppBackend, "_read_gguf_metadata", _header_reader(**blind)):
-        one = route._estimate_gguf_kv_gb("/x.gguf", 8192, n_parallel = 1)
-        four = route._estimate_gguf_kv_gb(
+        one = route.memory_estimate._estimate_gguf_kv_gb("/x.gguf", 8192, n_parallel = 1)
+        four = route.memory_estimate._estimate_gguf_kv_gb(
             "/x.gguf", 8192, n_parallel = 1, n_devices = 4, tensor_parallel = True
         )
     assert one > reserve_gb
@@ -373,11 +373,13 @@ def test_budgets_use_the_raised_batch_not_the_requested_one():
     assert _extra_args_n_ubatch(None, env = {}, n_ctx = 32768, n_batch = 64, n_ubatch = 64) == 64
 
     with patch.object(LlamaCppBackend, "_read_gguf_metadata", _header_reader(**_QWEN3_8B)):
-        raised = route._estimate_gguf_kv_gb("/x.gguf", 32768, n_parallel = 64, n_batch = 1, n_ubatch = 64)
-        explicit = route._estimate_gguf_kv_gb(
+        raised = route.memory_estimate._estimate_gguf_kv_gb(
+            "/x.gguf", 32768, n_parallel = 64, n_batch = 1, n_ubatch = 64
+        )
+        explicit = route.memory_estimate._estimate_gguf_kv_gb(
             "/x.gguf", 32768, n_parallel = 64, n_batch = 64, n_ubatch = 64
         )
-        unraised = route._estimate_gguf_kv_gb(
+        unraised = route.memory_estimate._estimate_gguf_kv_gb(
             "/x.gguf", 32768, n_parallel = 64, n_batch = 1, n_ubatch = 1
         )
     assert raised == pytest.approx(explicit, abs = 0.01)
@@ -407,15 +409,15 @@ def test_budgets_use_the_raised_batch_not_the_requested_one():
             "utils.models.model_config.list_gguf_variants",
             return_value = ([remote_variant], False),
         ),
-        patch.object(route, "_remote_gguf_companion_bytes", return_value = 0),
+        patch.object(route.memory_estimate, "_remote_gguf_companion_bytes", return_value = 0),
     ):
-        remote_raised = route._estimate_gguf_required_gb(
+        remote_raised = route.memory_estimate._estimate_gguf_required_gb(
             config, max_seq_length = 262144, n_parallel = 64, n_batch = 1, n_ubatch = 65536
         )
-        remote_explicit = route._estimate_gguf_required_gb(
+        remote_explicit = route.memory_estimate._estimate_gguf_required_gb(
             config, max_seq_length = 262144, n_parallel = 64, n_batch = 64, n_ubatch = 65536
         )
-        remote_unraised = route._estimate_gguf_required_gb(
+        remote_unraised = route.memory_estimate._estimate_gguf_required_gb(
             config, max_seq_length = 262144, n_parallel = 64, n_batch = 1, n_ubatch = 1
         )
     assert remote_raised == pytest.approx(remote_explicit, abs = 0.01)
@@ -423,11 +425,13 @@ def test_budgets_use_the_raised_batch_not_the_requested_one():
 
     assert _emitted_n_batch(4096, 8) == 4096
     with patch.object(LlamaCppBackend, "_read_gguf_metadata", _header_reader(**_QWEN3_8B)):
-        above_floor = route._estimate_gguf_kv_gb(
+        above_floor = route.memory_estimate._estimate_gguf_kv_gb(
             "/x.gguf", 32768, n_parallel = 8, n_batch = 4096, n_ubatch = 512
         )
-        defaults = route._estimate_gguf_kv_gb("/x.gguf", 32768, n_parallel = 8)
-        ubatch_only = route._estimate_gguf_kv_gb("/x.gguf", 32768, n_parallel = 8, n_ubatch = 512)
+        defaults = route.memory_estimate._estimate_gguf_kv_gb("/x.gguf", 32768, n_parallel = 8)
+        ubatch_only = route.memory_estimate._estimate_gguf_kv_gb(
+            "/x.gguf", 32768, n_parallel = 8, n_ubatch = 512
+        )
     assert above_floor == pytest.approx(ubatch_only, abs = 0.01)
     assert defaults == pytest.approx(ubatch_only, abs = 0.01)
 
@@ -454,9 +458,9 @@ def test_remote_guard_drops_the_split_mask_when_pipelining_is_disabled():
                 "utils.models.model_config.list_gguf_variants",
                 return_value = ([remote_variant], False),
             ),
-            patch.object(route, "_remote_gguf_companion_bytes", return_value = 0),
+            patch.object(route.memory_estimate, "_remote_gguf_companion_bytes", return_value = 0),
         ):
-            return route._estimate_gguf_required_gb(
+            return route.memory_estimate._estimate_gguf_required_gb(
                 config,
                 max_seq_length = 32768,
                 n_ubatch = 2048,
@@ -472,7 +476,7 @@ def test_remote_guard_drops_the_split_mask_when_pipelining_is_disabled():
 def test_guard_device_count_follows_the_split_the_loader_would_pick():
     from unittest.mock import patch
 
-    from routes.inference import _guard_device_count
+    from routes.memory_estimate import _guard_device_count
 
     pool = [(0, 8192, 8192), (1, 8192, 8192), (2, 8192, 8192)]
     with patch.object(
@@ -508,8 +512,10 @@ def test_the_local_guard_charges_diffusion_nothing_for_the_batch_flags():
 
     swa_header = dict(_QWEN3_8B, sliding_window = 1024, kv_key_length = 128, kv_value_length = 128)
     with patch.object(LlamaCppBackend, "_read_gguf_metadata", _header_reader(**swa_header)):
-        quiet = route._estimate_gguf_kv_gb("/x.gguf", 131072, n_parallel = 1, is_diffusion = True)
-        loud = route._estimate_gguf_kv_gb(
+        quiet = route.memory_estimate._estimate_gguf_kv_gb(
+            "/x.gguf", 131072, n_parallel = 1, is_diffusion = True
+        )
+        loud = route.memory_estimate._estimate_gguf_kv_gb(
             "/x.gguf",
             131072,
             n_parallel = 1,
@@ -517,8 +523,8 @@ def test_the_local_guard_charges_diffusion_nothing_for_the_batch_flags():
             n_ubatch = 8192,
             is_diffusion = True,
         )
-        chat_quiet = route._estimate_gguf_kv_gb("/x.gguf", 131072, n_parallel = 1)
-        chat_loud = route._estimate_gguf_kv_gb(
+        chat_quiet = route.memory_estimate._estimate_gguf_kv_gb("/x.gguf", 131072, n_parallel = 1)
+        chat_loud = route.memory_estimate._estimate_gguf_kv_gb(
             "/x.gguf", 131072, n_parallel = 1, n_batch = 8192, n_ubatch = 8192
         )
     assert loud == pytest.approx(quiet, abs = 0.001)
@@ -534,8 +540,12 @@ def test_embedding_guard_prices_the_slots_that_will_launch():
 
     embedding = dict(_QWEN3_8B, pooling_type = 2)
     with patch.object(LlamaCppBackend, "_read_gguf_metadata", _header_reader(**embedding)):
-        clamped = route._estimate_gguf_kv_gb("/x.gguf", 32768, n_parallel = 4, n_batch = 4, n_ubatch = 2)
-        launched = route._estimate_gguf_kv_gb("/x.gguf", 32768, n_parallel = 2, n_batch = 4, n_ubatch = 2)
+        clamped = route.memory_estimate._estimate_gguf_kv_gb(
+            "/x.gguf", 32768, n_parallel = 4, n_batch = 4, n_ubatch = 2
+        )
+        launched = route.memory_estimate._estimate_gguf_kv_gb(
+            "/x.gguf", 32768, n_parallel = 2, n_batch = 4, n_ubatch = 2
+        )
     assert clamped == pytest.approx(launched, abs = 0.01)
 
 
@@ -550,7 +560,7 @@ def test_embedding_guard_uses_identifier_when_pooling_is_missing():
         self._gguf_path = path
 
     with patch.object(LlamaCppBackend, "_read_gguf_metadata", _generic_embedding_header):
-        clamped = route._estimate_gguf_kv_gb(
+        clamped = route.memory_estimate._estimate_gguf_kv_gb(
             "/x.gguf",
             32768,
             n_parallel = 4,
@@ -558,7 +568,7 @@ def test_embedding_guard_uses_identifier_when_pooling_is_missing():
             n_ubatch = 2,
             model_identifier = "unsloth/Qwen3-Embedding-4B",
         )
-        launched = route._estimate_gguf_kv_gb(
+        launched = route.memory_estimate._estimate_gguf_kv_gb(
             "/x.gguf",
             32768,
             n_parallel = 2,
@@ -611,7 +621,9 @@ def test_the_guard_prices_the_output_rows_of_the_build_it_launches():
             patch.object(LlamaCppBackend, "_read_gguf_metadata", _header_reader(**_QWEN3_8B)),
             patch.object(LlamaCppBackend, "reserves_micro_batch_outputs", lambda *a, **k: older),
         ):
-            return route._estimate_gguf_kv_gb("/x.gguf", 8192, n_parallel = 1, n_ubatch = 2048)
+            return route.memory_estimate._estimate_gguf_kv_gb(
+                "/x.gguf", 8192, n_parallel = 1, n_ubatch = 2048
+            )
 
     rows = (2048 - 1) * 151936 * 4 * LlamaCppBackend._COMPUTE_BUFFER_SAFETY / 1024**3
     assert _gb(True) - _gb(False) == pytest.approx(rows, abs = 0.001)
@@ -637,11 +649,13 @@ def test_the_remote_guard_charges_the_flat_output_buffer():
             "utils.models.model_config.list_gguf_variants",
             return_value = ([remote_variant], False),
         ),
-        patch.object(route, "_remote_gguf_companion_bytes", return_value = 0),
+        patch.object(route.memory_estimate, "_remote_gguf_companion_bytes", return_value = 0),
     ):
 
         def _gb(**kwargs):
-            return route._estimate_gguf_required_gb(config, max_seq_length = 32768, **kwargs)
+            return route.memory_estimate._estimate_gguf_required_gb(
+                config, max_seq_length = 32768, **kwargs
+            )
 
         blank_1 = _gb(n_parallel = 1)
         blank_4 = _gb(n_parallel = 4)
@@ -661,11 +675,11 @@ def test_the_remote_guard_charges_the_flat_output_buffer():
             "utils.models.model_config.list_gguf_variants",
             return_value = ([remote_variant], False),
         ),
-        patch.object(route, "_remote_gguf_companion_bytes", return_value = 0),
+        patch.object(route.memory_estimate, "_remote_gguf_companion_bytes", return_value = 0),
     ):
 
         def _split(tensor, devices):
-            return route._estimate_gguf_required_gb(
+            return route.memory_estimate._estimate_gguf_required_gb(
                 config,
                 max_seq_length = 32768,
                 n_parallel = 2,

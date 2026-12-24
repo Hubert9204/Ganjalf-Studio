@@ -229,7 +229,7 @@ def test_the_staged_dims_report_physical_layers(weighted, which):
 
 @pytest.mark.parametrize("which", ["legacy", "mainline"])
 def test_the_routes_layer_count_is_physical(weighted, which):
-    from routes.inference import _probe_offload_layers
+    from routes.memory_estimate import _probe_offload_layers
     assert _probe_offload_layers(_read(weighted[which])) == N_PHYS
 
 
@@ -292,7 +292,7 @@ def test_the_per_device_split_folds_slot_caches_onto_physical_rows(weighted):
 
 def test_a_non_looped_inkling2_keeps_block_count_as_the_unit(weighted):
     from core.inference.offload_layout import layout_from_gguf
-    from routes.inference import _probe_offload_layers
+    from routes.memory_estimate import _probe_offload_layers
     from utils.models.gguf_metadata import _parse_gguf_staged_dims
 
     b = _read(weighted["small"])

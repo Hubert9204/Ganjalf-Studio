@@ -269,7 +269,7 @@ def test_the_remote_estimate_honours_a_custom_ceiling_too():
     """Or the pre-download guard prices less than the post-download launch allocates."""
     from types import SimpleNamespace
 
-    from studio.backend.routes.inference import _remote_required_ubatch
+    from studio.backend.routes.memory_estimate import _remote_required_ubatch
 
     config = SimpleNamespace(is_vision = True, gguf_hf_repo = "owner/repo")
     assert _remote_required_ubatch(config, None, False) == _MMPROJ_UNKNOWN_UBATCH
@@ -341,7 +341,7 @@ def test_both_sides_read_the_embedding_length_the_same_way():
 
 def test_the_estimators_ask_the_same_question_as_the_launch():
     """Keep launch, admission, and displayed memory estimates consistent."""
-    from studio.backend.routes import inference as routes
+    from studio.backend.routes import memory_estimate as routes
 
     assert "_launch_required_ubatch" in inspect.getsource(routes._launch_required_ubatch_for_config)
     for fn in (routes._estimate_gguf_required_gb, routes._gguf_resident_file_gb):

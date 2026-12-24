@@ -2208,7 +2208,7 @@ def _stashed_gguf_embeds() -> bool:
         # Read the blob out rather than materializing a link: this only asks what was stashed.
         if is_ollama_manifest_ref(path):
             path = ollama_model_ref_files(path)[0]
-        probe = _probe_backend()
+        probe = memory_estimate._probe_backend()
         probe._read_gguf_metadata(path)
         return bool(probe.is_embedding_gguf)
     except Exception:  # noqa: BLE001 - an unreadable stash is not an embedding model

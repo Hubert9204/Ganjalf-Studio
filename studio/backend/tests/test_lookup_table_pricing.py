@@ -765,7 +765,9 @@ class TestEstimate:
     @pytest.fixture
     def breakdown(self, tmp_path, monkeypatch):
         path = _flash_next(tmp_path)
-        monkeypatch.setattr(ri, "_gguf_resident_file_gb", lambda cfg, **kw: self.WEIGHTS / GIB)
+        monkeypatch.setattr(
+            ri.memory_estimate, "_gguf_resident_file_gb", lambda cfg, **kw: self.WEIGHTS / GIB
+        )
         _static(monkeypatch, "_get_gguf_size_bytes", lambda p: int(self.WEIGHTS))
         _caps(monkeypatch, supports_lazy_mode = True)
         _static(monkeypatch, "_is_vulkan_backend", lambda b = None: False)
@@ -774,7 +776,7 @@ class TestEstimate:
         monkeypatch.setattr(hw, "is_apple_silicon", lambda: False)
         _static(monkeypatch, "_apple_metal_memory_budget_bytes", lambda: 0)
         _ram(monkeypatch, 16)
-        ri._estimate_files_cache.clear()
+        ri.memory_estimate._estimate_files_cache.clear()
         ri._estimate_config_cache.clear()
         config = SimpleNamespace(
             identifier = "local/flash-next", gguf_file = path, is_gguf = True, gguf_mmproj_file = None
@@ -782,12 +784,12 @@ class TestEstimate:
 
         def run(gguf = None, **kw):
             cfg = config if gguf is None else SimpleNamespace(**{**vars(config), "gguf_file": gguf})
-            return ri._gguf_memory_breakdown(
+            return ri.memory_estimate._gguf_memory_breakdown(
                 cfg, gguf or path, **{"n_ctx": 4096, "gpu_memory_mode": "auto", **kw}
             )
 
         yield run
-        ri._estimate_files_cache.clear()
+        ri.memory_estimate._estimate_files_cache.clear()
         ri._estimate_config_cache.clear()
 
     def test_streamed_table_leaves_the_gpu_and_the_total(self, breakdown):
@@ -926,9 +928,11 @@ class TestEstimate:
         """A 96 GB card holds everything but the table, so 34 GiB of RAM keeps the table resident."""
         MM = 6 * GIB
         monkeypatch.setattr(
-            ri, "_gguf_resident_file_gb", lambda cfg, **kw: (self.WEIGHTS + MM) / GIB
+            ri.memory_estimate,
+            "_gguf_resident_file_gb",
+            lambda cfg, **kw: (self.WEIGHTS + MM) / GIB,
         )
-        monkeypatch.setattr(ri, "_charged_projector_bytes", lambda *a, **k: MM)
+        monkeypatch.setattr(ri.memory_estimate, "_charged_projector_bytes", lambda *a, **k: MM)
         _gpus(monkeypatch, (0, 96000, 98304))
         _ram(monkeypatch, 34)
         assert breakdown().lookup_table_on_disk is False

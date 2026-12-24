@@ -1560,10 +1560,12 @@ def test_offload_knobs_validate_and_reload_on_change():
 
     part = lambda applied, requested: {"applied": applied, "requested": requested}
     info = {"mlx_offload": {"ple": part(1.0, 1.0), "experts": part(0.6, None)}}
-    assert "reads 60% of its MoE experts from disk" in routes._mlx_offload_warning(info)
+    assert "reads 60% of its MoE experts from disk" in routes.memory_estimate._mlx_offload_warning(
+        info
+    )
     info["mlx_offload"]["experts"]["requested"] = 0.6
-    assert routes._mlx_offload_warning(info) is None
-    assert inference_source().count("memory_warning = _mlx_offload_warning(") == 3
+    assert routes.memory_estimate._mlx_offload_warning(info) is None
+    assert inference_source().count("memory_warning = memory_estimate._mlx_offload_warning(") == 3
     load = inspect.getsource(orchestrator.InferenceOrchestrator.load_model)
     assert "mlx_offload" in orchestrator._MLX_RUNTIME_MIRROR_FIELDS
     assert '"mlx_offload": tuple(mlx_offload)' in load  # carried to the worker
@@ -13042,11 +13044,8 @@ def test_a_reasoning_budget_runs_last_on_a_text_reply_and_a_change_reloads(monke
 def test_a_chosen_micro_batch_caps_at_the_offload_chunk_and_a_change_reloads():
     from core.inference import mlx_inference
     from models.inference import LoadRequest
-    from routes.inference import (
-        _mlx_runtime_settings_match,
-        _unsloth_serving_fields,
-        _with_chosen_prefill_chunk,
-    )
+    from routes.inference import _mlx_runtime_settings_match, _unsloth_serving_fields
+    from routes.memory_estimate import _with_chosen_prefill_chunk
 
     req = lambda **knobs: LoadRequest(model = "m", model_path = "m", **knobs)
     planned = {"offload": (None, 0.5), "prefill_chunk": 256}

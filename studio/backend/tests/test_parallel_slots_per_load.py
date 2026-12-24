@@ -424,7 +424,7 @@ def _guard_required_gb(
     monkeypatch.setitem(sys.modules, "core.training", core_training)
     monkeypatch.setitem(sys.modules, "routes.training_vram", training_vram)
 
-    monkeypatch.setattr(inf, "_classify_diffusion_gguf", lambda _config: diffusion)
+    monkeypatch.setattr(inf.memory_estimate, "_classify_diffusion_gguf", lambda _config: diffusion)
     monkeypatch.setattr(LlamaCppBackend, "_is_vulkan_backend", staticmethod(lambda *a, **k: False))
     monkeypatch.setattr(LlamaCppBackend, "_effective_gpu_count", staticmethod(lambda *a, **k: 1))
     monkeypatch.setattr(LlamaCppBackend, "_diffusion_gpu_arg", staticmethod(lambda *a, **k: "0"))
@@ -449,7 +449,9 @@ def _guard_required_gb(
         config,
         request,
         load_in_4bit = False,
-        placement = inf._LoadPlacement(None, None, False, inf._classify_diffusion_gguf(config)),
+        placement = inf._LoadPlacement(
+            None, None, False, inf.memory_estimate._classify_diffusion_gguf(config)
+        ),
         llama_extra_args = llama_extra_args,
         n_parallel = n_parallel,
     )

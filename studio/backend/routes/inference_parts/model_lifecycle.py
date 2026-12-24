@@ -108,7 +108,7 @@ def _non_gguf_runtime_settings_match(backend, request) -> bool:
         if resident is not None and int(resident) != int(request.max_seq_length):
             return False
     if "load_in_4bit" in fields_set:
-        # As REQUESTED, not resolved: _effective_load_in_4bit rewrites it (LoRA, latest tier), so comparing resolved values would never match.
+        # As REQUESTED, not resolved: memory_estimate._effective_load_in_4bit rewrites it (LoRA, latest tier), so comparing resolved values would never match.
         resident = entry.get("load_in_4bit_requested")
         if resident is not None and bool(resident) != bool(request.load_in_4bit):
             return False
@@ -2024,7 +2024,7 @@ async def _load_model_impl(
                     mlx_fast_verify_requested = _model_info.get("mlx_fast_verify_requested"),
                     mlx_fast_verify_reason = _model_info.get("mlx_fast_verify_reason"),
                     mlx_offload = _model_info.get("mlx_offload"),
-                    memory_warning = _mlx_offload_warning(_model_info),
+                    memory_warning = memory_estimate._mlx_offload_warning(_model_info),
                     # Requested, as /status reports it: a null override would read
                     # as "using the default".
                     chat_template_override = _model_info.get("chat_template_override_requested"),
@@ -2086,7 +2086,7 @@ async def _load_model_impl(
         # Invalid GPU IDs must fail before the training coexistence guard.
         placement = await _prepare_load_placement(config, request, extra_llama_args)
         # Ahead of the diffusion drop: an explicit reasoning flag is a refusal, not a no-op.
-        await _validate_reasoning_budget_preflight(
+        await memory_estimate._validate_reasoning_budget_preflight(
             config, placement.diffusion_kind, extra_llama_args, request
         )
         if placement.diffusion_kind is True and extra_llama_args:
@@ -2108,7 +2108,7 @@ async def _load_model_impl(
                 )
             except ValueError as exc:
                 # --embedding caps batch at micro-batch; read lazily: it only turns a refusal into acceptance.
-                if not await _batch_floor_survives_embedding_clamp(
+                if not await memory_estimate._batch_floor_survives_embedding_clamp(
                     config,
                     extra_llama_args,
                     _n_parallel,
@@ -2203,7 +2203,9 @@ async def _load_model_impl(
             )
 
         # Effective quantization (LoRA can flip 4-bit -> 16-bit); guard + load reuse it.
-        effective_load_in_4bit = _effective_load_in_4bit(config, request.load_in_4bit)
+        effective_load_in_4bit = memory_estimate._effective_load_in_4bit(
+            config, request.load_in_4bit
+        )
         if effective_load_in_4bit != request.load_in_4bit:
             logger.info(
                 f"Resolved load_in_4bit={effective_load_in_4bit} for '{model_log_label}' "
@@ -2291,7 +2293,7 @@ async def _load_model_impl(
                 bool(
                     config.is_vision
                     and not extra_args_disable_mmproj(extra_llama_args)
-                    and _load_keeps_a_projector(
+                    and memory_estimate._load_keeps_a_projector(
                         config,
                         disable_vision = bool(getattr(request, "disable_vision", False)),
                     )
@@ -2375,7 +2377,7 @@ async def _load_model_impl(
                 if post_chat_handoff_expected_free_gb is None:
                     post_chat_handoff_expected_free_gb = chat_wait_gb
                 mlx_chat_need = await asyncio.to_thread(
-                    _mlx_chat_need, request, config, model_identifier, _n_parallel
+                    memory_estimate._mlx_chat_need, request, config, model_identifier, _n_parallel
                 )
                 mlx_credit_mib = 0
                 if mlx_chat_need is not None:
@@ -2923,7 +2925,7 @@ async def _load_model_impl(
             mlx_fast_verify_requested = _model_info.get("mlx_fast_verify_requested"),
             mlx_fast_verify_reason = _model_info.get("mlx_fast_verify_reason"),
             mlx_offload = _model_info.get("mlx_offload"),
-            memory_warning = _mlx_offload_warning(_model_info),
+            memory_warning = memory_estimate._mlx_offload_warning(_model_info),
             # Requested, as /status reports it: a null override would read as
             # "using the default".
             chat_template_override = _model_info.get("chat_template_override_requested"),
@@ -3342,7 +3344,7 @@ async def validate_model(
         # Same placement policy as /load, before the frontend unloads the current model.
         placement = await _prepare_load_placement(config, request, effective_extra_args)
         # Before the diffusion drop, or an explicit flag is ignored rather than refused.
-        await _validate_reasoning_budget_preflight(
+        await memory_estimate._validate_reasoning_budget_preflight(
             config, placement.diffusion_kind, effective_extra_args, request
         )
         if placement.diffusion_kind is True and effective_extra_args:
@@ -3367,7 +3369,7 @@ async def validate_model(
                 )
             except ValueError as exc:
                 # The same embedding clamp /load allows for.
-                if not await _batch_floor_survives_embedding_clamp(
+                if not await memory_estimate._batch_floor_survives_embedding_clamp(
                     config,
                     effective_extra_args,
                     _requested_slots,
@@ -3375,7 +3377,9 @@ async def validate_model(
                     diffusion_kind = placement.diffusion_kind,
                 ):
                     raise HTTPException(status_code = 400, detail = str(exc)) from exc
-        effective_load_in_4bit = _effective_load_in_4bit(config, request.load_in_4bit)
+        effective_load_in_4bit = memory_estimate._effective_load_in_4bit(
+            config, request.load_in_4bit
+        )
         placement = await _preflight_native_audio_placement(config, request, placement)
 
         # Cover [adapter, base]: either repo can ship auto_map code or a poisoned pickle.
@@ -4019,16 +4023,16 @@ def _cached_estimate_config(
         gguf_variant,
         native_grant_backed,
         # Same reason as the file cache: a gated repo resolves per token.
-        _estimate_token_fingerprint(hf_token),
+        memory_estimate._estimate_token_fingerprint(hf_token),
     )
     now = time.monotonic()
     hit = _estimate_config_cache.get(key)
     if hit is not None and now - hit[0] < _ESTIMATE_CONFIG_TTL_SECONDS:
         return hit[1]
-    if not _estimate_target_is_on_this_disk(model_identifier):
+    if not memory_estimate._estimate_target_is_on_this_disk(model_identifier):
         # Must run before from_identifier, which hits the Hub and writes cache for remote ids.
         # Not cached: an absent repo usually means a download is in flight.
-        return _ESTIMATE_NOT_ON_DISK
+        return memory_estimate._ESTIMATE_NOT_ON_DISK
     from core.inference.llama_cpp import _hf_offline_if_unreachable_for
 
     # Same roots /load will use: a sibling-revision head or projector is weight it maps.
@@ -4055,7 +4059,11 @@ def _cached_estimate_config(
             "Offline resolve of %s did not answer, retrying online: %s", model_identifier, exc
         )
     # Skip the network retry when the fail-open gate could not answer: route promises no downloads.
-    if config is None and _estimate_disk_residency(model_identifier) != _ESTIMATE_DISK_UNKNOWN:
+    if (
+        config is None
+        and memory_estimate._estimate_disk_residency(model_identifier)
+        != memory_estimate._ESTIMATE_DISK_UNKNOWN
+    ):
         try:
             with _hf_offline_if_unreachable_for(model_identifier):
                 config = _resolve()
@@ -4065,7 +4073,7 @@ def _cached_estimate_config(
     if config is None:
         return None
     # Same lock, same reason as the files cache: see the note at its eviction.
-    with _ESTIMATE_CACHE_LOCK:
+    with memory_estimate._ESTIMATE_CACHE_LOCK:
         if len(_estimate_config_cache) >= _ESTIMATE_CONFIG_CACHE_MAX:
             # Oldest first; the panel works one model at a time, so this is housekeeping.
             oldest = min(_estimate_config_cache, key = lambda k: _estimate_config_cache[k][0])
@@ -4084,10 +4092,10 @@ async def _mlx_prefill_option_availability(request, response, checkpoint_status)
         return response(available = False, reason = "unsupported_model")
 
     def _check():
-        if not _mlx_estimate_available():
+        if not memory_estimate._mlx_estimate_available():
             return response(available = False, reason = "unsupported_model")
         config = _cached_estimate_config(request.model_path, None, request.hf_token, False)
-        if config is _ESTIMATE_NOT_ON_DISK:
+        if config is memory_estimate._ESTIMATE_NOT_ON_DISK:
             return response(available = False, reason = "not_downloaded")
         from core.inference.native_audio import is_native_audio_model
 
@@ -4098,7 +4106,7 @@ async def _mlx_prefill_option_availability(request, response, checkpoint_status)
             or is_native_audio_model(request.model_path)
         ):
             return response(available = False, reason = "unsupported_model")
-        model_dir = _local_mlx_model_dir(config)
+        model_dir = memory_estimate._local_mlx_model_dir(config)
         if not model_dir:
             return response(available = False, reason = "not_downloaded")
         available, reason = checkpoint_status(model_dir)
@@ -4202,12 +4210,12 @@ async def estimate_memory(
             request.hf_token,
             native_grant_backed,
         )
-        if config is _ESTIMATE_NOT_ON_DISK:
+        if config is memory_estimate._ESTIMATE_NOT_ON_DISK:
             return EstimateMemoryResponse(available = False, reason = "not_downloaded")
         if config is None:
             return EstimateMemoryResponse(available = False, reason = "unsizable")
         if not getattr(config, "is_gguf", False):
-            reason, mlx = _mlx_load_estimate(request, config, model_identifier)
+            reason, mlx = memory_estimate._mlx_load_estimate(request, config, model_identifier)
             if mlx is None:
                 return EstimateMemoryResponse(available = False, reason = reason)
             return EstimateMemoryResponse(
@@ -4219,7 +4227,7 @@ async def estimate_memory(
                     )
                 )
             )
-        gguf_path = _local_gguf_main_path(config)
+        gguf_path = memory_estimate._local_gguf_main_path(config)
         if not gguf_path:
             return EstimateMemoryResponse(available = False, reason = "not_downloaded")
         resolved_slots = _effective_parallel_slots(
@@ -4227,12 +4235,12 @@ async def estimate_memory(
             diffusion_kind = False,
         )
         # Price the files on this disk, not the repository they came from.
-        config = _localized_estimate_config(config, gguf_path)
+        config = memory_estimate._localized_estimate_config(config, gguf_path)
 
         # A CPU-only launch drops the split flags, so a pin charges no per-device buffers.
         pinned_gpu_ids = (
             None
-            if _gguf_offloaded_layer_fraction(
+            if memory_estimate._gguf_offloaded_layer_fraction(
                 request.gpu_memory_mode,
                 request.gpu_layers,
                 None,
@@ -4245,19 +4253,21 @@ async def estimate_memory(
         # Resolved as the breakdown does: extras --split-mode wins, Manual fixed layers drop tensor.
         tensor_split = (
             _effective_tensor_parallel(request.llama_extra_args, bool(request.tensor_parallel))
-            and _tensor_split_possible(request.selected_gpu_ids or None)
-            and _manual_keeps_tensor_split(
+            and memory_estimate._tensor_split_possible(request.selected_gpu_ids or None)
+            and memory_estimate._manual_keeps_tensor_split(
                 request.gpu_memory_mode,
                 request.gpu_layers,
                 request.llama_extra_args,
             )
         )
         # The probed inventory is the pool: a Vulkan build's _effective_gpu_count sees none of it.
-        device_count = _guard_device_count(
-            pinned_gpu_ids, _cached_inference_devices(), tensor_parallel = tensor_split
+        device_count = memory_estimate._guard_device_count(
+            pinned_gpu_ids,
+            memory_estimate._cached_inference_devices(),
+            tensor_parallel = tensor_split,
         )
         price = functools.partial(
-            _gguf_memory_breakdown,
+            memory_estimate._gguf_memory_breakdown,
             config,
             gguf_path,
             hf_token = request.hf_token,
@@ -4275,7 +4285,9 @@ async def estimate_memory(
             gpu_layers = request.gpu_layers,
             spec_draft_n_max = request.spec_draft_n_max,
             spec_draft_cache_type = request.spec_draft_cache_type,
-            tensor_split_possible = _tensor_split_possible(request.selected_gpu_ids or None),
+            tensor_split_possible = memory_estimate._tensor_split_possible(
+                request.selected_gpu_ids or None
+            ),
             # A pin names the cards; the launch strips conflicting device flags.
             device_pin_governs = bool(request.selected_gpu_ids),
             selected_gpu_ids = pinned_gpu_ids,
@@ -4283,7 +4295,7 @@ async def estimate_memory(
         breakdown = price(n_ctx = request.n_ctx or 0)
         if breakdown is None:
             return EstimateMemoryResponse(available = False, reason = "unsizable")
-        context_floor = _estimate_context_floor(
+        context_floor = memory_estimate._estimate_context_floor(
             request.n_ctx,
             request.llama_extra_args,
             request.gpu_memory_mode,
@@ -4327,7 +4339,7 @@ async def estimate_memory(
                     request.gpu_memory_mode != "manual"
                     and (
                         _args_place_tensors_on_cpu(request.llama_extra_args)
-                        or _fitter_moves_experts(
+                        or memory_estimate._fitter_moves_experts(
                             gguf_path,
                             int(breakdown.gpu_bytes),
                             request.llama_extra_args,

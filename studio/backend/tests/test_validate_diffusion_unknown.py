@@ -85,10 +85,13 @@ class TestValidateReportsDiffusionUnknown(unittest.TestCase):
             ),
             patch.object(route.ModelConfig, "from_identifier", return_value = config),
             patch.object(route, "_resolve_inherited_extra_args", return_value = extra_args),
-            patch.object(route, "_classify_diffusion_gguf", return_value = diffusion_kind),
+            patch.object(
+                route.memory_estimate, "_classify_diffusion_gguf", return_value = diffusion_kind
+            ),
             patch.object(route, "_resolve_gguf_gpu_ids_for_request", new = _noop_gpu_ids),
-            patch.object(route, "_effective_load_in_4bit", return_value = True),
+            patch.object(route.memory_estimate, "_effective_load_in_4bit", return_value = True),
             patch.object(route, "get_llama_cpp_backend", return_value = backend),
+            patch.object(route.memory_estimate, "get_llama_cpp_backend", return_value = backend),
         ):
             return asyncio.run(route.validate_model(request, current_subject = "test-user"))
 

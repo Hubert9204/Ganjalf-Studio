@@ -1590,7 +1590,7 @@ def test_stashed_gguf_embeds_reads_the_stashed_model_header(monkeypatch, tmp_pat
         def _read_gguf_metadata(self, path):
             self.path = path
 
-    monkeypatch.setattr(inference_route, "_probe_backend", _Probe)
+    monkeypatch.setattr(inference_route.memory_estimate, "_probe_backend", _Probe)
     assert inference_route._stashed_gguf_embeds() is True
 
 

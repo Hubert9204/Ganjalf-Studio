@@ -365,7 +365,9 @@ def _stub_unsloth_load_over_a_resident_gguf(route, monkeypatch, *, teardown):
             )
         ),
     )
-    monkeypatch.setattr(route, "_effective_load_in_4bit", lambda config, requested: False)
+    monkeypatch.setattr(
+        route.memory_estimate, "_effective_load_in_4bit", lambda config, requested: False
+    )
     monkeypatch.setattr(route, "_resolve_inherited_extra_args", lambda *a, **k: None)
     monkeypatch.setattr(route, "_guard_chat_load_against_training", lambda *a, **k: None)
     monkeypatch.setattr(route, "load_inference_config", lambda name: {})

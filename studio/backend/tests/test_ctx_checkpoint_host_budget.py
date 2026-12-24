@@ -396,7 +396,7 @@ class TestAnInconclusiveProbeIsNotProofOfAbsence:
         from routes import models as models_routes
 
         for source in (
-            inspect.getsource(inference_routes._gguf_runtime_bytes),
+            inspect.getsource(inference_routes.memory_estimate._gguf_runtime_bytes),
             inspect.getsource(models_routes.get_kv_cache_estimate),
             inspect.getsource(LlamaCppBackend.load_model),
         ):
@@ -474,7 +474,7 @@ class TestCheckpointsNeverReachAVramFigure:
 
         from routes import inference as inference_routes
 
-        source = inspect.getsource(inference_routes._estimate_gguf_kv_gb)
+        source = inspect.getsource(inference_routes.memory_estimate._estimate_gguf_kv_gb)
         assert "runtime.kv_bytes - runtime.kv_checkpoint_bytes" in source
         assert "runtime.kv_bytes + runtime.compute_bytes" not in source
         assert "if shared_memory_pool" in source
@@ -574,7 +574,7 @@ class TestTheBudgetIsWhatThisProcessMayCharge:
         from routes import models as models_routes
 
         for source in (
-            inspect.getsource(inference_routes._gguf_runtime_bytes),
+            inspect.getsource(inference_routes.memory_estimate._gguf_runtime_bytes),
             inspect.getsource(models_routes.get_kv_cache_estimate),
             inspect.getsource(LlamaCppBackend.load_model),
             inspect.getsource(LlamaCppBackend._bounded_ctx_checkpoints),
@@ -907,7 +907,7 @@ class TestTheGuardOnlyDropsHostBytesFromADiscretePool:
 
     def _shares(self, **kwargs):
         from routes import inference as inference_routes
-        return inference_routes._admission_pool_shares_host_ram(**kwargs)
+        return inference_routes.memory_estimate._admission_pool_shares_host_ram(**kwargs)
 
     def test_an_integrated_vulkan_device_shares(self):
         assert self._shares(is_vulkan_backend = True, vulkan_gpu_memory = [(0, 8192, 0)]) is True
@@ -1036,9 +1036,13 @@ class TestTheGuardOnlyDropsHostBytesFromADiscretePool:
             kv_checkpoint_bytes = 4 * GIB
             compute_bytes = 1 * GIB
 
-        monkeypatch.setattr(inference_routes, "_gguf_runtime_bytes", lambda *a, **k: _Runtime())
-        shared = inference_routes._estimate_gguf_kv_gb("x.gguf", 4096)
-        discrete = inference_routes._estimate_gguf_kv_gb("x.gguf", 4096, shared_memory_pool = False)
+        monkeypatch.setattr(
+            inference_routes.memory_estimate, "_gguf_runtime_bytes", lambda *a, **k: _Runtime()
+        )
+        shared = inference_routes.memory_estimate._estimate_gguf_kv_gb("x.gguf", 4096)
+        discrete = inference_routes.memory_estimate._estimate_gguf_kv_gb(
+            "x.gguf", 4096, shared_memory_pool = False
+        )
         assert shared == 11.0 and discrete == 7.0
         assert shared > discrete, "the shared pool must not be credited the host share"
 
@@ -1136,7 +1140,9 @@ def test_both_estimates_price_the_count_the_launcher_emits(gemma4_gguf, monkeypa
 
     extras = None if flash_attn is None else ["--flash-attn", "off"]
     sized_with.clear()
-    panel = inference_routes._gguf_runtime_bytes(str(gemma4_gguf), 0, extras, 4, "f16", False)
+    panel = inference_routes.memory_estimate._gguf_runtime_bytes(
+        str(gemma4_gguf), 0, extras, 4, "f16", False
+    )
     assert panel.n_ctx == 262144
     assert panel.kv_checkpoint_bytes == expected
 
@@ -1218,5 +1224,7 @@ def test_an_interval_free_hybrid_is_capped_and_priced(granite_gguf):
     assert b._rollback_state_bytes(1) == GRANITE_SNAPSHOT
     emitted = b._bounded_ctx_checkpoints(4, _caps())
     assert emitted == 8
-    panel = inference_routes._gguf_runtime_bytes(str(granite_gguf), 32768, None, 4, "f16", False)
+    panel = inference_routes.memory_estimate._gguf_runtime_bytes(
+        str(granite_gguf), 32768, None, 4, "f16", False
+    )
     assert panel.kv_checkpoint_bytes == 4 * emitted * GRANITE_SNAPSHOT

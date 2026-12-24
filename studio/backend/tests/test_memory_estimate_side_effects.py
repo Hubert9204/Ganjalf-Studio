@@ -81,10 +81,10 @@ _make_gguf_bytes = _kv_mod._make_gguf_bytes
 @pytest.fixture(autouse = True)
 def _side_effect_caches_are_clean():
     """Both module caches are TTL'd, not per-request, so they leak across tests."""
-    ri._estimate_files_cache.clear()
+    ri.memory_estimate._estimate_files_cache.clear()
     ri._estimate_config_cache.clear()
     yield
-    ri._estimate_files_cache.clear()
+    ri.memory_estimate._estimate_files_cache.clear()
     ri._estimate_config_cache.clear()
 
 
@@ -138,17 +138,17 @@ def _priced_locally(monkeypatch, gguf_path: str):
         gguf_dflash_file = None,
     )
     monkeypatch.setattr(ri, "_cached_estimate_config", lambda *a, **kw: config)
-    monkeypatch.setattr(ri, "_gguf_resident_file_gb", lambda cfg, **kw: 2.0)
+    monkeypatch.setattr(ri.memory_estimate, "_gguf_resident_file_gb", lambda cfg, **kw: 2.0)
     return config
 
 
 def _pin_on_disk(monkeypatch):
     """Pins the on-disk gate as both a bool and a tri-state, so tests ignore the revision."""
-    monkeypatch.setattr(ri, "_estimate_target_is_on_this_disk", lambda _id: True)
+    monkeypatch.setattr(ri.memory_estimate, "_estimate_target_is_on_this_disk", lambda _id: True)
     monkeypatch.setattr(
-        ri,
+        ri.memory_estimate,
         "_estimate_disk_residency",
-        lambda _id: getattr(ri, "_ESTIMATE_DISK_PRESENT", "present"),
+        lambda _id: getattr(ri.memory_estimate, "_ESTIMATE_DISK_PRESENT", "present"),
         raising = False,
     )
 
@@ -167,7 +167,10 @@ class TestTheOnDiskGateAndTheNetwork:
             raise ModuleNotFoundError("No module named 'structlog'")
 
         monkeypatch.setattr(
-            ri, "_estimate_hf_cache_roots", ri._estimate_hf_cache_roots, raising = False
+            ri.memory_estimate,
+            "_estimate_hf_cache_roots",
+            ri.memory_estimate._estimate_hf_cache_roots,
+            raising = False,
         )
         import hub.utils.hf_cache_state as _state
         import utils.hf_cache_settings as _settings
@@ -178,15 +181,17 @@ class TestTheOnDiskGateAndTheNetwork:
 
         monkeypatch.setattr(_hf_constants, "HF_HUB_CACHE", "/nonexistent/hf/hub")
 
-        assert ri._estimate_hf_cache_roots() == []
+        assert ri.memory_estimate._estimate_hf_cache_roots() == []
 
     def test_no_cache_root_means_the_gate_cannot_refuse_anything(self, monkeypatch):
-        monkeypatch.setattr(ri, "_estimate_hf_cache_roots", list)
-        assert ri._estimate_target_is_on_this_disk("org/definitely-not-cached") is True
+        monkeypatch.setattr(ri.memory_estimate, "_estimate_hf_cache_roots", list)
+        assert (
+            ri.memory_estimate._estimate_target_is_on_this_disk("org/definitely-not-cached") is True
+        )
 
     def test_a_gate_that_could_not_be_answered_never_resolves_online(self, monkeypatch):
         # The gate fails open and resolution retries online; observe the offline switch.
-        monkeypatch.setattr(ri, "_estimate_hf_cache_roots", list)
+        monkeypatch.setattr(ri.memory_estimate, "_estimate_hf_cache_roots", list)
         offline_at_each_call = []
 
         def _fake_from_identifier(**kwargs):
@@ -229,7 +234,7 @@ class TestTheOnDiskGateAndTheNetwork:
         monkeypatch.setattr(socket.socket, "connect_ex", _record_connect_ex)
         monkeypatch.setattr(socket, "getaddrinfo", _record_resolve)
 
-        monkeypatch.setattr(ri, "_estimate_hf_cache_roots", list)
+        monkeypatch.setattr(ri.memory_estimate, "_estimate_hf_cache_roots", list)
 
         from utils.hf_cache_settings import get_hf_cache_paths
 
@@ -272,8 +277,8 @@ class TestTheOnDiskGateAndTheNetwork:
         (root / "models--org--Model-GGUF" / "snapshots" / "rev1").mkdir(parents = True)
         root.chmod(0o000)
         try:
-            monkeypatch.setattr(ri, "_estimate_hf_cache_roots", lambda: [root])
-            answered = ri._estimate_target_is_on_this_disk("org/Model-GGUF")
+            monkeypatch.setattr(ri.memory_estimate, "_estimate_hf_cache_roots", lambda: [root])
+            answered = ri.memory_estimate._estimate_target_is_on_this_disk("org/Model-GGUF")
         finally:
             root.chmod(0o755)
         assert (
@@ -291,8 +296,8 @@ class TestTheOnDiskGateAndTheNetwork:
         snap.mkdir(parents = True)
         (snap / "model.gguf").write_bytes(b"\0" * 8)
 
-        monkeypatch.setattr(ri, "_estimate_hf_cache_roots", lambda: [other_root])
-        assert ri._estimate_target_is_on_this_disk("org/Model-GGUF") is True
+        monkeypatch.setattr(ri.memory_estimate, "_estimate_hf_cache_roots", lambda: [other_root])
+        assert ri.memory_estimate._estimate_target_is_on_this_disk("org/Model-GGUF") is True
         assert list(_iter_hf_cache_snapshots("org/Model-GGUF")) == []
 
         offline_at_each_call = []
@@ -323,11 +328,11 @@ class TestInertProbeFallback:
                     raise TypeError("'NoneType' object is not subscriptable")
                 reaps.append("_kill_orphaned_servers")
 
-        monkeypatch.setattr(ri, "LlamaCppBackend", _FaultyBackend)
+        monkeypatch.setattr(ri.memory_estimate, "LlamaCppBackend", _FaultyBackend)
 
         raised = None
         try:
-            ri._probe_backend()
+            ri.memory_estimate._probe_backend()
         except TypeError as exc:
             raised = exc
 
@@ -348,15 +353,15 @@ class TestInertProbeFallback:
             is_diffusion = False
             _architecture = None
 
-        monkeypatch.setattr(ri, "LlamaCppBackend", _PlainStandIn)
-        assert isinstance(ri._probe_backend(), _PlainStandIn)
+        monkeypatch.setattr(ri.memory_estimate, "LlamaCppBackend", _PlainStandIn)
+        assert isinstance(ri.memory_estimate._probe_backend(), _PlainStandIn)
 
         class _NoKeywordStandIn:
             def __init__(self):
                 self.built = True
 
-        monkeypatch.setattr(ri, "LlamaCppBackend", _NoKeywordStandIn)
-        assert ri._probe_backend().built is True
+        monkeypatch.setattr(ri.memory_estimate, "LlamaCppBackend", _NoKeywordStandIn)
+        assert ri.memory_estimate._probe_backend().built is True
 
     def test_the_real_constructor_cannot_raise_the_typeerror_the_except_catches(self):
         import ast
@@ -540,9 +545,9 @@ class TestEstimateCachesUnderConcurrency:
 
     def test_the_files_cache_evicts_under_the_same_pressure(self, monkeypatch):
         threads = 64
-        keys = ri._ESTIMATE_FILES_CACHE_MAX * 4
-        monkeypatch.setattr(ri, "_estimate_gguf_required_gb", lambda *a, **kw: 3.0)
-        monkeypatch.setattr(ri, "_remote_gguf_compute_reserve_gb", lambda **kw: 0.5)
+        keys = ri.memory_estimate._ESTIMATE_FILES_CACHE_MAX * 4
+        monkeypatch.setattr(ri.memory_estimate, "_estimate_gguf_required_gb", lambda *a, **kw: 3.0)
+        monkeypatch.setattr(ri.memory_estimate, "_remote_gguf_compute_reserve_gb", lambda **kw: 0.5)
 
         start = threading.Barrier(threads)
         errors = []
@@ -552,14 +557,14 @@ class TestEstimateCachesUnderConcurrency:
             start.wait()
             try:
                 for i in range(40):
-                    ri._gguf_resident_file_gb(
+                    ri.memory_estimate._gguf_resident_file_gb(
                         SimpleNamespace(
                             identifier = f"org/files-{(n + i) % keys}",
                             gguf_file = None,
                             gguf_variant = None,
                         ),
                     )
-                    sizes.append(len(ri._estimate_files_cache))
+                    sizes.append(len(ri.memory_estimate._estimate_files_cache))
             except Exception as exc:  # noqa: BLE001
                 errors.append(exc)
 
@@ -570,7 +575,7 @@ class TestEstimateCachesUnderConcurrency:
             w.join()
 
         assert errors == [], f"concurrent files-cache eviction raised {errors[:3]}"
-        assert max(sizes) <= ri._ESTIMATE_FILES_CACHE_MAX + threads
+        assert max(sizes) <= ri.memory_estimate._ESTIMATE_FILES_CACHE_MAX + threads
 
     def test_a_cold_key_is_resolved_once_per_caller_not_once(self, monkeypatch):
         # No in-flight dedup by design; this test must change if single-flight is added.
@@ -648,20 +653,20 @@ class TestEstimateCachesUnderConcurrency:
             ri, "time", SimpleNamespace(monotonic = lambda: clock["t"], time = time.time)
         )
         walks = []
-        slow = ri._ESTIMATE_FILES_TTL_SECONDS + 10.0
+        slow = ri.memory_estimate._ESTIMATE_FILES_TTL_SECONDS + 10.0
 
         def _slow_required(cfg, **kw):
             walks.append(1)
             clock["t"] += slow
             return 3.0
 
-        monkeypatch.setattr(ri, "_estimate_gguf_required_gb", _slow_required)
-        monkeypatch.setattr(ri, "_remote_gguf_compute_reserve_gb", lambda **kw: 0.5)
+        monkeypatch.setattr(ri.memory_estimate, "_estimate_gguf_required_gb", _slow_required)
+        monkeypatch.setattr(ri.memory_estimate, "_remote_gguf_compute_reserve_gb", lambda **kw: 0.5)
 
         config = SimpleNamespace(identifier = "org/many-shards", gguf_file = None, gguf_variant = None)
-        ri._gguf_resident_file_gb(config)
+        ri.memory_estimate._gguf_resident_file_gb(config)
         assert len(walks) == 1
-        ri._gguf_resident_file_gb(config)
+        ri.memory_estimate._gguf_resident_file_gb(config)
         assert len(walks) == 1, (
             "the files entry was born expired: its TTL stamp was taken before a "
             f"{slow:.0f}s walk"
@@ -699,13 +704,13 @@ class TestTokenAndSubjectIsolation:
     def test_the_token_is_fingerprinted_not_stored_in_the_key(self):
         # Tokens must not be dict keys verbatim; module state shows up in heap dumps.
         secret = "hf_thisIsASecretToken"
-        fingerprint = ri._estimate_token_fingerprint(secret)
+        fingerprint = ri.memory_estimate._estimate_token_fingerprint(secret)
         assert secret not in fingerprint
         assert len(fingerprint) == 16
-        assert ri._estimate_token_fingerprint(secret) == fingerprint
-        assert ri._estimate_token_fingerprint("hf_other") != fingerprint
-        assert ri._estimate_token_fingerprint(None) == ""
-        assert ri._estimate_token_fingerprint("") == ""
+        assert ri.memory_estimate._estimate_token_fingerprint(secret) == fingerprint
+        assert ri.memory_estimate._estimate_token_fingerprint("hf_other") != fingerprint
+        assert ri.memory_estimate._estimate_token_fingerprint(None) == ""
+        assert ri.memory_estimate._estimate_token_fingerprint("") == ""
 
     def test_the_subject_is_absent_from_the_key_and_the_token_is_what_isolates(self, monkeypatch):
         _pin_on_disk(monkeypatch)
@@ -720,7 +725,12 @@ class TestTokenAndSubjectIsolation:
         )
         ri._cached_estimate_config("org/model", "Q4_K_M", "tok", True)
         (key,) = list(ri._estimate_config_cache)
-        assert key == ("org/model", "Q4_K_M", True, ri._estimate_token_fingerprint("tok"))
+        assert key == (
+            "org/model",
+            "Q4_K_M",
+            True,
+            ri.memory_estimate._estimate_token_fingerprint("tok"),
+        )
 
     def test_the_native_grant_is_keyed_as_a_flag_not_as_an_identity(self, monkeypatch):
         # Grant is a boolean key; sound only because the lease is verified before keying.
