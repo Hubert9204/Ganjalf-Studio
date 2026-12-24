@@ -98,12 +98,20 @@ def test_owner_tools_keep_unix_sockets(host_socket):
     assert "DGRAM:connected" in out, out
 
 
-def test_unix_filter_refuses_only_af_unix_socket():
+def test_the_filter_leaves_only_tcp_over_ip():
     for machine in ("x86_64", "aarch64"):
         program = sandbox_seccomp.unix_socket_program(machine)
         socket_nr = sandbox_seccomp._ABIS[machine][0 + 1]
-        assert (sandbox_seccomp._JEQ, 0, 4, socket_nr) in program
-        assert (sandbox_seccomp._JEQ, 0, 1, sandbox_seccomp._AF_UNIX) in program
+        start = [step[3] for step in program].index(socket_nr)
+        end = start + 1 + program[start][2]
+        # Every other family falls to the refusal, AF_UNIX with it; the kernel's answer to each is in
+        # test_ganjalf_guest_network.py.
+        families = {step[3] for step in program[start + 1 : end] if step[0] == sandbox_seccomp._JEQ}
+        assert {sandbox_seccomp._AF_INET, sandbox_seccomp._AF_INET6} <= families
+        assert program[end - 2 : end] == (
+            (sandbox_seccomp._RET, 0, 0, sandbox_seccomp._EACCES),
+            (sandbox_seccomp._RET, 0, 0, sandbox_seccomp._ALLOW),
+        )
         assert program[-1] == (sandbox_seccomp._RET, 0, 0, sandbox_seccomp._ALLOW)
     with pytest.raises(RuntimeError):
         sandbox_seccomp.unix_socket_program("riscv64")

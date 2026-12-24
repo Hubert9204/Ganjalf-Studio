@@ -60,7 +60,7 @@ Limiti della prova: qui la protezione attiva era Landlock, sul PC è bubblewrap.
 
 ## 4. Knowledge base attuale
 
-Codice in `core/rag` (circa 17.000 righe): SQLite, ricerca per parole FTS5, vettori con sqlite-vec e indice HNSW oltre 100.000 brani, fusione dei due
+Codice in `core/rag` (circa 18.000 righe): SQLite, ricerca per parole FTS5, vettori con sqlite-vec e indice HNSW oltre 100.000 brani, fusione dei due
 risultati, cartelle collegate con sincronizzazione, ripresa, riconoscimento dei doppioni, pausa mentre la chat genera.
 
 | Richiesta | Oggi | Prova |

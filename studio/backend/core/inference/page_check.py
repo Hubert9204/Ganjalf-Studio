@@ -11,7 +11,8 @@ uncaught errors, console errors and output, failed requests, the visible text an
 Workspace files are served from a made-up origin through Playwright's request routing, so ES
 modules, import maps and fetch() of sibling files work as on a web server, and no port is opened.
 Loopback servers the model started (``python3 -m http.server 8080``) are reachable; Studio's own
-ports and private networks are not.
+ports and private networks are not. A managed account reaches no loopback server at all: they are the
+owner's.
 """
 
 from __future__ import annotations
@@ -21,12 +22,15 @@ import json
 import logging
 import mimetypes
 import os
+import re
 import shutil
 import stat
 import threading
 import time
 from typing import Any, Optional
 from urllib.parse import unquote, urlsplit
+
+from utils.account_context import account_thread, is_owner_context
 
 logger = logging.getLogger(__name__)
 
@@ -298,6 +302,8 @@ def _host_refusal(
     parts = urlsplit(url)
     host = parts.hostname or ""
     if _is_loopback(host):
+        if not is_owner_context():
+            return "services of this computer are not open to this account"
         return _studio_port_problem(url)
     problem = _host_problem(host)
     if problem:
@@ -321,6 +327,13 @@ def _host_refusal(
             ok, reason, _ips = _validate_and_resolve_host(host, port)
             resolved[host] = None if ok else (reason or f"{host} is not a public address")
     return resolved[host]
+
+
+def _guest_web_socket(socket, resolved: dict[str, Optional[str]]) -> None:
+    if _host_refusal(re.sub("^ws", "http", socket.url, flags = re.IGNORECASE), None, resolved):
+        socket.close(code = 1008, reason = "not open to this account")
+    else:
+        socket.connect_to_server()
 
 
 def _target_url(
@@ -482,6 +495,7 @@ def _run(
     notes: list[str] = []
     console: list[str] = []
     resolved: dict[str, Optional[str]] = {}
+    guest = not is_owner_context()
     # A built page in a subfolder (Vite/webpack dist/index.html) asks for /assets/... from its own
     # folder: root-absolute paths that miss the working directory are tried there too.
     page_root = root
@@ -555,6 +569,9 @@ def _run(
                 accept_downloads = False,
             )
             context.route("**/*", route)
+            if guest:
+                # route() does not see WebSockets, which a page may open to any local service.
+                context.route_web_socket("**/*", lambda socket: _guest_web_socket(socket, resolved))
             page = context.new_page()
             page.on(
                 "pageerror",
@@ -964,7 +981,8 @@ def check_page(
             failure.append(exc)
 
     # Playwright's sync API refuses a thread with a running event loop: run in a fresh one.
-    worker = threading.Thread(target = work, name = "check-page", daemon = True)
+    # account_thread: _run asks whose page it is, and a plain thread answers "the owner's".
+    worker = account_thread(target = work, name = "check-page", daemon = True)
     worker.start()
     deadline = time.monotonic() + wait_s + len(keys) * (0.5 + hold_ms / 1000) + 90
     deadline += len(steps) * (STEP_TIMEOUT_MS / 1000 + 1)

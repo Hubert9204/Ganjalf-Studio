@@ -44,7 +44,7 @@ def write_empty_rc_files(directory: str) -> None:
             f.write(text)
 
 
-def proxy_environment(url: str, rc_dir: str) -> dict[str, str]:
+def proxy_environment(url: str, rc_dir: str | None = None) -> dict[str, str]:
     env = {
         name: url
         for name in (
@@ -57,6 +57,8 @@ def proxy_environment(url: str, rc_dir: str) -> dict[str, str]:
         )
     }
     env.update(no_proxy = NO_PROXY, NO_PROXY = NO_PROXY)
+    if rc_dir is None:
+        return env
     # wget reads its global rc before WGETRC and keeps its settings (post_file), so replace both.
     wgetrc = os.path.join(rc_dir, "wgetrc")
     env.update(CURL_HOME = rc_dir, WGETRC = wgetrc, SYSTEM_WGETRC = wgetrc)
@@ -92,7 +94,21 @@ def refused_address(address: str) -> bool:
     return False
 
 
-def resolve_allowed(host: str, port: int) -> list[tuple[int, tuple]]:
+def _local_network(address: str) -> bool:
+    """An address of the home or office network, of a VPN, or of any other place that is not the internet."""
+    ip = ipaddress.ip_address(address.split("%", 1)[0])
+    embedded = getattr(ip, "ipv4_mapped", None) or getattr(ip, "sixtofour", None)
+    if ip.version == 6 and ip in _NAT64:
+        embedded = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
+    return not (embedded or ip).is_global
+
+
+def resolve_allowed(
+    host: str,
+    port: int,
+    *,
+    internet_only: bool = False,
+) -> list[tuple[int, tuple]]:
     """Every address the name resolves to is checked; the caller dials exactly these, so DNS cannot change it."""
     from .providers import _metadata_host
 
@@ -107,12 +123,18 @@ def resolve_allowed(host: str, port: int) -> list[tuple[int, tuple]]:
             raise EgressRefused(
                 f"{host} resolves to {info[4][0]}, a cloud-metadata, link-local or loopback address"
             )
+        if internet_only and _local_network(info[4][0]):
+            raise EgressRefused(f"{host} is on the local network, which this account cannot reach")
     return [(info[0], info[4]) for info in infos]
 
 
-def _dial(host: str, port: int) -> socket.socket:
+def _dial(
+    host: str,
+    port: int,
+    internet_only: bool = False,
+) -> socket.socket:
     error: OSError | None = None
-    for family, sockaddr in resolve_allowed(host, port):
+    for family, sockaddr in resolve_allowed(host, port, internet_only = internet_only):
         sock = socket.socket(family, socket.SOCK_STREAM)
         sock.settimeout(_CONNECT_TIMEOUT_SECONDS)
         try:
@@ -187,7 +209,13 @@ def _splice(first: socket.socket, second: socket.socket) -> None:
 class EgressProxy:
     """Listens on a unix socket (bubblewrap) or an ephemeral 127.0.0.1 port (Seatbelt) until close()."""
 
-    def __init__(self, unix_path: str | None = None) -> None:
+    def __init__(
+        self,
+        unix_path: str | None = None,
+        *,
+        internet_only: bool = False,
+    ) -> None:
+        self._internet_only = internet_only
         family = socket.AF_UNIX if unix_path else socket.AF_INET
         listener = socket.socket(family, socket.SOCK_STREAM)
         try:
@@ -261,7 +289,7 @@ class EgressProxy:
                     forward = "\r\n".join(
                         [f"{method} {path} {version}", *kept, "Connection: close", "", ""]
                     ).encode("latin-1")
-                upstream = _dial(host, port)
+                upstream = _dial(host, port, self._internet_only)
             except EgressRefused as exc:
                 logger.info("Sandboxed download refused: %s", exc)
                 _reply(client, "403 Forbidden", f"refused: {exc}")
@@ -302,3 +330,17 @@ class EgressProxy:
                 pass
         self._listener.close()
         self._thread.join(timeout = 2)
+
+
+_guest_lock = threading.Lock()
+_guest: "EgressProxy | None" = None
+
+
+def guest_proxy_port() -> int:
+    """The port of the one way out of every managed account's tools: the internet,
+    never this computer or its network. One for the whole server, as a guest's background job outlives its call."""
+    global _guest
+    with _guest_lock:
+        if _guest is None or _guest._closed:
+            _guest = EgressProxy(internet_only = True)
+        return _guest.port

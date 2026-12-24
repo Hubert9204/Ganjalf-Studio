@@ -24,6 +24,9 @@ _SYS_LANDLOCK_ADD_RULE = 445
 _SYS_LANDLOCK_RESTRICT_SELF = 446
 _LANDLOCK_CREATE_RULESET_VERSION = 1
 _LANDLOCK_RULE_PATH_BENEATH = 1
+_LANDLOCK_RULE_NET_PORT = 2
+_NET_BIND_TCP = 1 << 0  # ABI 4
+_NET_CONNECT_TCP = 1 << 1
 _PR_SET_NO_NEW_PRIVS = 38
 _PR_CAPBSET_DROP = 24
 _PR_SET_SECCOMP = 22
@@ -133,6 +136,8 @@ class Confinement:
     mechanism: str
     preexec: Optional[Callable[[], None]] = None
     wrapper: tuple[str, ...] = ()
+    # The guest proxy in the child's environment: its only way to the internet.
+    env: tuple[tuple[str, str], ...] = ()
 
     def wrap(self, argv: list[str]) -> list[str]:
         return [*self.wrapper, *argv] if self.wrapper else argv
@@ -294,6 +299,10 @@ class _PathBeneathAttr(ctypes.Structure):
     _fields_ = [("allowed_access", ctypes.c_uint64), ("parent_fd", ctypes.c_int32)]
 
 
+class _NetPortAttr(ctypes.Structure):
+    _fields_ = [("allowed_access", ctypes.c_uint64), ("port", ctypes.c_uint64)]
+
+
 class _CapHeader(ctypes.Structure):
     _fields_ = [("version", ctypes.c_uint32), ("pid", ctypes.c_int)]
 
@@ -443,10 +452,13 @@ def _landlock_preexec(
     rules: list[tuple[str, int]],
     scoped: int = 0,
     unix_filter = None,
+    proxy_port: int = 0,
 ) -> None:
-    """Runs in the forked child: no imports, no allocation beyond ctypes."""
+    """Runs in the forked child: no imports, no allocation beyond ctypes. With ``proxy_port`` TCP connects to
+    that port and nowhere else, and listens on none."""
     libc = _libc
-    attr = _ScopedRulesetAttr(handled, 0, scoped) if scoped else _RulesetAttr(handled)
+    net = (_NET_BIND_TCP | _NET_CONNECT_TCP) if proxy_port else 0
+    attr = _ScopedRulesetAttr(handled, net, scoped) if scoped else _RulesetAttr(handled)
     ruleset_fd = libc.syscall(
         _SYS_LANDLOCK_CREATE_RULESET, ctypes.byref(attr), ctypes.sizeof(attr), 0
     )
@@ -473,6 +485,19 @@ def _landlock_preexec(
                     raise OSError(ctypes.get_errno(), f"landlock_add_rule failed for {path}")
             finally:
                 os.close(parent_fd)
+        if proxy_port:
+            port = _NetPortAttr(_NET_CONNECT_TCP, proxy_port)
+            if (
+                libc.syscall(
+                    _SYS_LANDLOCK_ADD_RULE,
+                    ruleset_fd,
+                    _LANDLOCK_RULE_NET_PORT,
+                    ctypes.byref(port),
+                    0,
+                )
+                < 0
+            ):
+                raise OSError(ctypes.get_errno(), "landlock_add_rule failed for the network")
         # After the rule opens, which may need the server's DAC rights on a root-run Studio.
         _drop_capabilities()
         if libc.prctl(_PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) < 0:
@@ -492,12 +517,26 @@ def _landlock_preexec(
 _MIN_LANDLOCK_ABI = 6
 
 
+def _guest_network() -> tuple[int, tuple[tuple[str, str], ...]]:
+    """Port and environment of the proxy. A guest's program reached the router and every service of this
+    computer, and a document can talk a model into writing one."""
+    from core.inference import sandbox_egress
+
+    port = sandbox_egress.guest_proxy_port()
+    return port, tuple(sandbox_egress.proxy_environment(f"http://127.0.0.1:{port}").items())
+
+
 def _linux_confinement(sandbox_site_dir: str) -> Optional[Confinement]:
     abi = landlock_abi()
     if abi < _MIN_LANDLOCK_ABI:
         return None
     handled = _handled_mask(abi)
     rules = _landlock_rules(abi, sandbox_site_dir)
+    unix_filter = _unix_socket_filter()
+    if unix_filter is None:
+        # Without it UDP and raw sockets reach the home network.
+        return None
+    port, env = _guest_network()
     return Confinement(
         mechanism = f"landlock-abi{abi}",
         preexec = partial(
@@ -505,8 +544,10 @@ def _linux_confinement(sandbox_site_dir: str) -> Optional[Confinement]:
             handled,
             rules,
             _SCOPE_SIGNAL | _SCOPE_ABSTRACT_UNIX_SOCKET,
-            _unix_socket_filter(),
+            unix_filter,
+            port,
         ),
+        env = env,
     )
 
 
@@ -525,7 +566,7 @@ def _darwin_user_cache_dirs() -> tuple[str, ...]:
     return (bare, "/private" + bare)
 
 
-def _macos_system_rules(writable_roots) -> list[str]:
+def _macos_system_rules(writable_roots, proxy_port: int = 0) -> list[str]:
     """The owner Seatbelt profile's filtered forms: IP networking, the account's own AF_UNIX
     sockets and mDNSResponder, named sysctls, mach services and shm segments. An unfiltered
     network grant would let a tool connect to any host socket (docker.sock, ssh-agent)."""
@@ -551,9 +592,15 @@ def _macos_system_rules(writable_roots) -> list[str]:
     ]
     shm = "(allow ipc-posix-shm-read-data ipc-posix-shm-write-create ipc-posix-shm-write-data ipc-posix-shm-write-unlink "
     return [
-        '(allow network-bind (local ip "*:*"))',
-        "(allow network-inbound)",
-        '(allow network-outbound (remote ip "*:*"))',
+        *(
+            [f'(allow network-outbound (remote ip "localhost:{proxy_port}"))']
+            if proxy_port
+            else [
+                '(allow network-bind (local ip "*:*"))',
+                "(allow network-inbound)",
+                '(allow network-outbound (remote ip "*:*"))',
+            ]
+        ),
         *(f"(allow network-bind (local unix-socket {root}))" for root in socket_roots),
         *(f"(allow network-outbound (remote unix-socket {root}))" for root in socket_roots),
         "(allow network-outbound " + " ".join(mdns) + ")",
@@ -581,6 +628,7 @@ def macos_profile(
     hidden_roots: list[str],
     writable_roots: list[str],
     account_read_roots: list[str] = (),
+    proxy_port: int = 0,
 ) -> str:
     """sandbox-exec profile; later rules win, so account roots outrank the install deny."""
     lines = [
@@ -590,7 +638,7 @@ def macos_profile(
         "(allow process-exec)",
         "(allow signal (target same-sandbox))",
         # Network, mach, sysctl and shm grants filtered exactly as the owner's profile filters them.
-        *_macos_system_rules(writable_roots),
+        *_macos_system_rules(writable_roots, proxy_port),
         "(allow file-read-metadata)",
         # dyld reads the root directory at launch and aborts the child if denied.
         '(allow file-read-data (literal "/"))',
@@ -656,13 +704,15 @@ def _macos_confinement(sandbox_site_dir: str) -> Optional[Confinement]:
         _existing((str(studio_root()), str(shared_tmp_root()), os.path.expanduser("~"))),
         (shared_sandbox_root(), str(shared_project_workspaces_root()), *_hf_cache_roots()),
     )
+    port, env = _guest_network()
     profile = macos_profile(
+        proxy_port = port,
         read_roots = read_roots,
         hidden_roots = hidden_roots,
         account_read_roots = _readable_account_roots(),
         writable_roots = writable_roots,
     )
-    return Confinement(mechanism = "sandbox-exec", wrapper = (sandbox_exec, "-p", profile))
+    return Confinement(mechanism = "sandbox-exec", wrapper = (sandbox_exec, "-p", profile), env = env)
 
 
 def account_confinement(sandbox_site_dir: str) -> Optional[Confinement]:

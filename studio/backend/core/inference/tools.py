@@ -10746,6 +10746,9 @@ def _run_preexecs(first, second):
 def _apply_confinement(confinement, popen_kwargs: dict, argv: list) -> list:
     if confinement is None:
         return argv
+    network = dict(getattr(confinement, "env", ()))
+    if network:
+        popen_kwargs["env"] = {**(popen_kwargs.get("env") or os.environ), **network}
     if confinement.preexec is not None and sys.platform != "win32":
         popen_kwargs["preexec_fn"] = partial(
             _run_preexecs, popen_kwargs.get("preexec_fn"), confinement.preexec
