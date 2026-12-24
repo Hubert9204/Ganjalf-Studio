@@ -1330,6 +1330,9 @@ def _cut(text: str, limit: int) -> str:
 
 
 def _server() -> "tuple[str, Optional[dict]] | str":
+    from core.inference import gpu_coordinator
+
+    gpu_coordinator.wait_for_chat()
     try:
         from routes.inference import get_llama_cpp_backend
         backend = get_llama_cpp_backend()

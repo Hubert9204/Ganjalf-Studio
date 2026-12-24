@@ -784,13 +784,31 @@ def test_a_turn_waits_for_its_model_that_is_coming_back(monkeypatch):
                 backend._port = 4321
             return "Qwen" if self.left > 0 else None
 
-    monkeypatch.setattr(gc, "get", lambda: types.SimpleNamespace(set_aside = lambda: None))
+    monkeypatch.setattr(gc, "chat_set_aside", lambda: None)
     with pytest.raises(
         httpx.ConnectError
     ):  # nothing is coming back: the page says the engine is gone
         backend._url_once_loaded(asked, None)
-    coming = Queue()
-    monkeypatch.setattr(gc, "get", lambda: coming)
+    monkeypatch.setattr(gc, "chat_set_aside", Queue().set_aside)
     there = "http://127.0.0.1:4321/v1/chat/completions"
     assert backend._url_once_loaded(asked, None) == there
     assert backend._url_once_loaded(there, None) == there
+
+
+def test_an_agent_that_starts_during_a_generation_waits_for_the_model(monkeypatch):
+    """Beside an agent that draws, the next one of the plan started, found "none is loaded", and the plan
+    was declared interrupted because the model had been unloaded."""
+    from core.plugins import supervisor
+    from routes import inference
+
+    backend = types.SimpleNamespace(is_loaded = False, base_url = "http://x", _auth_headers = None)
+    asked = []
+
+    def aside():
+        asked.append(1)
+        backend.is_loaded = len(asked) > 1
+        return None if backend.is_loaded else "Qwen"
+
+    monkeypatch.setattr(gc, "chat_set_aside", aside)
+    monkeypatch.setattr(inference, "get_llama_cpp_backend", lambda: backend)
+    assert supervisor._server() == ("http://x", None)

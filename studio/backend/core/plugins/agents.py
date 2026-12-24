@@ -826,6 +826,10 @@ def _run_agent(
         server, context_tokens = connection, None
     elif server is None:
         follow_local = True
+        from core.inference import gpu_coordinator
+
+        # Another agent's picture may have it out of the card right now.
+        gpu_coordinator.wait_for_chat(cancel_event)
         try:
             from routes.inference import get_llama_cpp_backend
 

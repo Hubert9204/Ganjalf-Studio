@@ -894,6 +894,16 @@ def chat_set_aside() -> Optional[str]:
     return _coordinator.set_aside() if _coordinator is not None else None
 
 
+def wait_for_chat(cancel_event: Any = None, seconds: float = WAIT_SECONDS) -> None:
+    """Return once no chat model is on its way back: "no model is loaded" is not true of one that stepped
+    aside for a moment."""
+    ends = time.monotonic() + seconds
+    while chat_set_aside() is not None and time.monotonic() < ends:
+        if cancel_event is not None and cancel_event.is_set():
+            return
+        time.sleep(0.25)
+
+
 def no_more(key: object, cancel: Any = None) -> None:
     """``Coordinator.no_more``; nothing to do when no queue was used."""
     if _coordinator is not None:
