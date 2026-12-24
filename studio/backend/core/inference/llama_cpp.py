@@ -41773,7 +41773,11 @@ class LlamaCppBackend:
         _last_sent_tools = None
         iteration = -1
         # Cap is across the whole conversation, seeded with already promoted images.
-        loop_mcp_image_parts: list = list(replayed_image_parts)
+        loop_mcp_image_parts: list = (
+            list(replayed_image_parts)
+            if _exact_turn is None
+            else exact_history.tool_pictures(conversation)
+        )
         # Ganjalf: a picture a tool made goes to the model as a user turn, and templates hide the
         # reasoning before the last user turn. So one picture took away all the model had thought in
         # this turn, and with a changed prompt a hybrid model read the whole of it again: 40,131 tokens,

@@ -14,6 +14,7 @@ from __future__ import annotations
 import logging
 import os
 import stat
+from collections import deque
 from typing import Optional
 
 logger = logging.getLogger(__name__)
@@ -86,7 +87,23 @@ def loaded_text(raw: bytes) -> str:
     return body
 
 
+# The last notes given to a chat's instructions, to recognise one inside them later (exact_history).
+_given: "deque[str]" = deque(maxlen = 64)
+
+
+def given(instructions: str) -> str:
+    """The project note inside a chat's instructions, as ``memory_note`` wrote it; "" when none is."""
+    return max((note for note in list(_given) if note in instructions), key = len, default = "")
+
+
 def memory_note(session_id: Optional[str]) -> str:
+    note = _memory_note(session_id)
+    if note and note not in _given:
+        _given.append(note)
+    return note
+
+
+def _memory_note(session_id: Optional[str]) -> str:
     """The rule and the notes for a project chat that can edit files; "" elsewhere."""
     if not enabled():
         return ""

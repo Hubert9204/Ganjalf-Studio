@@ -184,3 +184,90 @@ def test_only_the_last_chats_are_kept(monkeypatch):
     assert exact_history.recall("a", "m", back) is None
     assert exact_history.recall("c", "m", back) is not None
     assert exact_history.recall("c", "another model", back) is None
+
+
+# --- the project's notes and the tools' pictures -----------------------------------------------------
+
+PICTURE = {"type": "image_url", "image_url": {"url": "data:image/png;base64,AAAA"}}
+
+
+def _notes(text: str) -> str:
+    """The instructions of a chat whose project notes say ``text``."""
+    from core.inference import project_memory
+
+    note = f"{project_memory.RULE}\n\nYour notes so far (.ganjalf/memory/MEMORY.md):\n{text}"
+    if note not in project_memory._given:
+        project_memory._given.append(note)
+    return f"Be kind.\n\n{note}\n\nMore rules."
+
+
+def _keep(system: str, sent_system: str | None = None) -> None:
+    asked = [{"role": "system", "content": system}, {"role": "user", "content": "make the film"}]
+    sent = [
+        {"role": "system", "content": sent_system or system},
+        asked[1],
+        {"role": "assistant", "content": "", "tool_calls": [{"function": {"name": "view_image"}}]},
+        {"role": "tool", "content": "[image returned]"},
+        {"role": "user", "content": [{"type": "text", "text": "Image from the tool"}, PICTURE]},
+    ]
+    exact_history.remember("c", "m", asked, sent, "Done.", "I saw it.", 900)
+
+
+def _back(system: str, new: object = "thanks") -> list[dict]:
+    """The same chat as the route sends it at the next message, the picture shown again."""
+    return [
+        {"role": "system", "content": system},
+        {"role": "user", "content": "make the film"},
+        {"role": "assistant", "content": "", "tool_calls": [{"function": {"name": "view_image"}}]},
+        {"role": "tool", "content": "[image returned]"},
+        {"role": "user", "content": [{"type": "text", "text": "shown again"}, dict(PICTURE)]},
+        {"role": "assistant", "content": "Done."},
+        {"role": "user", "content": new},
+    ]
+
+
+def test_a_turn_with_a_picture_is_recognised():
+    """Live, the chat of a whole film was read again from its first word: the turn that shows a tool's
+    picture was counted among the user's own."""
+    _keep("S")
+    messages, tokens = exact_history.recall("c", "m", _back("S"))
+    assert tokens == 900 and messages[4]["content"][0]["text"] == "Image from the tool"
+    assert messages[5]["reasoning_content"] == "I saw it." and messages[-1]["content"] == "thanks"
+    # The pictures the loop may drop are the ones that are really in the conversation.
+    [part] = exact_history.tool_pictures(messages)
+    assert part is messages[4]["content"][1]
+    mine = [{"role": "user", "content": [{"type": "text", "text": "look"}, PICTURE]}]
+    assert exact_history.tool_pictures(mine) == []
+
+
+@pytest.mark.parametrize("new", ["thanks", [{"type": "text", "text": "thanks"}]])
+def test_a_note_saved_meanwhile_does_not_change_the_first_page(new):
+    before, now = _notes("- shop: Il Riccio"), _notes("- shop: Il Riccio\n- voice: ready:F1")
+    _keep(before)
+    messages, _ = exact_history.recall("c", "m", _back(now, new))
+    assert messages[0]["content"] == before
+    last = json.dumps(messages[-1]["content"])
+    assert "thanks" in last and "voice: ready:F1" in last and "shop: Il Riccio" not in last
+    # Told once: at the message after, nothing is new.
+    exact_history.remember("c", "m", _back(now, new), messages, "Fine.", "", 950)
+    again = [
+        *_back(now, new),
+        {"role": "assistant", "content": "Fine."},
+        {"role": "user", "content": "bye"},
+    ]
+    messages, _ = exact_history.recall("c", "m", again)
+    assert messages[0]["content"] == before and messages[-1]["content"] == "bye"
+
+
+def test_a_note_taken_away_is_told_too():
+    _keep(_notes("- a\n- b"))
+    messages, _ = exact_history.recall("c", "m", _back(_notes("- a")))
+    assert "(removed) - b" in messages[-1]["content"]
+
+
+def test_other_instructions_that_change_are_the_new_ones():
+    """A permission, a skill, a date: what the server says now is what the model must read."""
+    _keep(_notes("- a"))
+    changed = _notes("- a").replace("Be kind.", "Never delete files.")
+    messages, _ = exact_history.recall("c", "m", _back(changed))
+    assert messages[0]["content"] == changed and messages[-1]["content"] == "thanks"
