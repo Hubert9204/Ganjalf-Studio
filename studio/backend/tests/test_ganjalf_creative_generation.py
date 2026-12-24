@@ -767,6 +767,29 @@ def test_a_cloning_voice_model_names_the_saved_voices(tmp_path, monkeypatch, in_
     assert ("Ask the user" in str(failed.value)) is in_turn
 
 
+@pytest.mark.parametrize("downloaded", [True, False])
+def test_a_ready_voice_needs_no_recording(tmp_path, monkeypatch, downloaded):
+    """'ready:F1' is a voice of Supertonic, whatever model the project speaks with, and nobody's."""
+    from storage import creative_db
+
+    monkeypatch.setattr(runners, "audio_model_downloaded", lambda model: downloaded)
+    params = service.clean_params("voice", {"text": "Ciao", "language": "it", "voice": "ready:F1"})
+    conf, decision, _units = service._situation(PROJECT, "voice", params, force_local = False)
+    assert conf["kinds"]["voice"]["local_model"] == runners.READY_VOICE_MODEL
+    assert decision.route == "local"
+    assert not creative_db.is_saved_voice("ready:F1")
+    if downloaded:
+        assert runners._resolve_ready_voice(params) == {**params, "voice": "F1"}
+        assert service._default_model("voice", {"text": "Ciao"}) == runners.READY_VOICE_MODEL
+        with pytest.raises(runners.RunnerError, match = "ready:M5"):
+            runners._resolve_ready_voice({**params, "voice": "ready:Anna"})
+    else:
+        assert service._default_model("voice", {"text": "Ciao"}) is None
+        with pytest.raises(runners.RunnerError, match = "download Supertonic 3"):
+            runners._resolve_ready_voice(params)
+    assert runners._resolve_ready_voice({"voice": "saved:Mia"}) == {"voice": "saved:Mia"}
+
+
 def test_the_generation_routes_are_the_owners_alone(http, monkeypatch):
     """Another account gets 403 on every generation route, before the project id is read."""
     client, _app = http

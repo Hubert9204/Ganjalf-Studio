@@ -193,7 +193,11 @@ def _situation(
 
     conf = gen_settings.project_settings(project_id)
     kind_settings = conf["kinds"][kind]
-    default = None if kind_settings.get("local_model") else _default_model(kind, params)
+    if kind == "voice" and runners.is_ready_voice(params.get("voice")):
+        # These voices belong to one local model, whatever model the project speaks with.
+        force_local, default = True, runners.READY_VOICE_MODEL
+    else:
+        default = None if kind_settings.get("local_model") else _default_model(kind, params)
     if default:
         kind_settings = {**kind_settings, "local_model": default}
         conf = {**conf, "kinds": {**conf["kinds"], kind: kind_settings}}
@@ -214,7 +218,9 @@ def _situation(
 
 
 def _default_model(kind: str, params: dict) -> Optional[str]:
-    """The model for a kind the user has chosen none for: only music and video have one."""
+    """The model for a kind the user has chosen none for: none for an image."""
+    if kind == "voice" and runners.audio_model_downloaded(runners.READY_VOICE_MODEL):
+        return runners.READY_VOICE_MODEL
     if kind == "music":
         models = MUSIC_MODELS
         # Stable Audio Small is far faster on a small card, but plays only, up to 120 s.
@@ -745,7 +751,7 @@ TOOL = {
                     "description": (
                         "image: prompt (the full prompt), width, height (256-2048), seed, negative_prompt. "
                         "video: prompt, negative_prompt, seconds (1-30, short is much faster), width and height together, seed. "
-                        "voice: text, language (e.g. 'it'), voice (a saved voice id or, for local generation, 'saved:Exact voice name'), instructions. "
+                        "voice: text, language (e.g. 'it'), voice (a saved voice id or, for local generation, 'saved:Exact voice name', or a ready voice, nobody's recording: 'ready:F1' to 'ready:F5' female, 'ready:M1' to 'ready:M5' male), instructions. "
                         "music: prompt (genre, mood, instruments, tempo), lyrics (optional, with [verse] / [chorus] lines; write them for a sung song), instrumental (true when nobody sings), duration_seconds (5-600), seed."
                     ),
                 },

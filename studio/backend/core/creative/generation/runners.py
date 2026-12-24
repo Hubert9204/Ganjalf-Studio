@@ -561,14 +561,47 @@ async def _in_chat_slot(ctx: Context, run: Callable[[Any], Awaitable[Any]]) -> A
                     )
 
 
+# Voices nobody recorded: they come with this model, which reads 31 languages, Italian included.
+READY_VOICE_MODEL = "audio-cpp/audio.cpp-gguf/Supertonic-3-GGUF"
+READY_VOICE = "ready:"
+
+
+def is_ready_voice(voice: Any) -> bool:
+    return isinstance(voice, str) and voice.startswith(READY_VOICE)
+
+
+def _ready_voices() -> tuple[str, ...]:
+    from core.inference.audio_cpp_models import FAMILIES
+    return FAMILIES["supertonic"].voices
+
+
+def _resolve_ready_voice(params: dict) -> dict:
+    voice = params.get("voice")
+    if not is_ready_voice(voice):
+        return params
+    name = voice.removeprefix(READY_VOICE).strip().upper()
+    if name not in _ready_voices():
+        names = ", ".join(f"'{READY_VOICE}{v}'" for v in _ready_voices())
+        raise RunnerError(f"there is no ready voice {name!r}; the ready voices are {names}")
+    if not audio_model_downloaded(READY_VOICE_MODEL):
+        raise RunnerError(f"the ready voices are not on this machine: {_GET_READY_VOICES}")
+    return {**params, "voice": name}
+
+
+_GET_READY_VOICES = "the user can download Supertonic 3 from the model hub (audio models), once"
+
+
 def _saved_voices_hint(ctx: Context) -> str:
-    """Which saved voices could be named: an agent cannot list them by itself."""
+    """Which voices could be named: an agent cannot list them by itself."""
     from core.inference import audio_voices
 
     names = [f"'saved:{item['name']}'" for item in audio_voices.list_voices()[:20]]
-    if not names:
-        return ""
-    hint = f" Saved voices: {', '.join(names)}."
+    hint = f" Saved voices: {', '.join(names)}." if names else ""
+    if audio_model_downloaded(READY_VOICE_MODEL):
+        ready = ", ".join(f"'{READY_VOICE}{name}'" for name in _ready_voices())
+        hint += f" Ready voices, nobody's recording (F female, M male): {ready}."
+    else:
+        hint += f" For a ready voice, without any recording, {_GET_READY_VOICES}."
     if ctx.in_turn:
         hint += (
             " Ask the user which one to use and pass it as 'voice'. Do not choose for them, "
@@ -593,6 +626,7 @@ async def local_voice(params: dict, model: str, ctx: Context) -> Output:
 
     from routes.inference import openai_audio_speech
 
+    params = await asyncio.to_thread(_resolve_ready_voice, params)
     body = _speech_body(await asyncio.to_thread(_resolve_saved_voice, params), model = model)
 
     async def speak(request):
