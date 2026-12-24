@@ -6,6 +6,7 @@ import type { en } from "./en.ts";
 
 export const cs = {
   answerReports: {
+    pagesNotRead: "Stránky zde uvedené, ale v tomto chatu nikdy nečtené: {pages}. Ověřte je v dokumentu.",
     menu: "Nahlásit chybu",
     description: "Dostane to ten, kdo spravuje tento počítač: vaši otázku, tuto odpověď a to, co sem napíšete. Zůstane to na tom počítači.",
     kindLabel: "Co je špatně",

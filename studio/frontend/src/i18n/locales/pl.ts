@@ -6,6 +6,7 @@ import type { en } from "./en.ts";
 
 export const pl = {
   answerReports: {
+    pagesNotRead: "Strony wymienione tutaj, ale nigdy nieczytane w tym czacie: {pages}. Sprawdź je w dokumencie.",
     menu: "Zgłoś błąd",
     description: "Trafia do osoby, która zarządza tym komputerem: twoje pytanie, ta odpowiedź i to, co tu napiszesz. Zostaje na tym komputerze.",
     kindLabel: "Co jest nie tak",

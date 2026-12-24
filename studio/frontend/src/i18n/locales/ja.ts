@@ -7,6 +7,7 @@ import type { en } from "./en.ts";
 
 export const ja = {
   answerReports: {
+    pagesNotRead: "ここで挙げられているものの、このチャットで読まれていないページ: {pages}。文書で確認してください。",
     menu: "間違いを報告",
     description: "このコンピューターの管理者に届きます。質問、この回答、ここに書いた内容だけで、そのコンピューターに残ります。",
     kindLabel: "何が間違っていますか",

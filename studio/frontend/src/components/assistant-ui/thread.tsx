@@ -82,6 +82,7 @@ import { observeThreadWidthSteps } from "@/components/assistant-ui/thread-width-
 import { Reasoning, ReasoningGroup } from "@/components/assistant-ui/reasoning";
 import { researchReplyOwners } from "@/components/assistant-ui/research-reply-owners";
 import { Sources, SourcesGroup } from "@/components/assistant-ui/sources";
+import { UnreadPagesNote } from "@/components/assistant-ui/unread-pages-note";
 import {
   proplessSlot,
   threadMessageKind,
@@ -8742,6 +8743,7 @@ const AssistantMessage: FC = () => {
                   />
                 </PartsWithRoundTail>
                 <SourcesGroup />
+                <UnreadPagesNote />
                 <MessageHtmlArtifacts />
                 <ContinueMessageBar />
               </>

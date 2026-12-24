@@ -6,6 +6,7 @@ import type { en } from "./en.ts";
 
 export const id = {
   answerReports: {
+    pagesNotRead: "Halaman yang disebut di sini tetapi tidak pernah dibaca di obrolan ini: {pages}. Periksa di dokumennya.",
     menu: "Laporkan kesalahan",
     description: "Dikirim ke pengelola komputer ini: pertanyaan Anda, jawaban ini, dan yang Anda tulis di sini. Tetap di komputer itu.",
     kindLabel: "Apa yang salah",

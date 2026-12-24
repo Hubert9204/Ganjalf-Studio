@@ -6,6 +6,7 @@ import type { en } from "./en.ts";
 
 export const de = {
   answerReports: {
+    pagesNotRead: "Hier genannte, aber in diesem Chat nie gelesene Seiten: {pages}. Bitte im Dokument prüfen.",
     menu: "Fehler melden",
     description: "Geht an die Person, die diesen Computer betreibt: deine Frage, diese Antwort und was du hier schreibst. Es bleibt auf diesem Computer.",
     kindLabel: "Was ist falsch",

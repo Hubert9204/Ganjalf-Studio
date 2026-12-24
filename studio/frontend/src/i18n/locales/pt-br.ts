@@ -6,6 +6,7 @@ import type { en } from "./en.ts";
 
 export const ptBR = {
   answerReports: {
+    pagesNotRead: "Páginas citadas aqui mas nunca lidas neste chat: {pages}. Confira no documento.",
     menu: "Relatar um erro",
     description: "Vai para quem administra este computador: sua pergunta, esta resposta e o que você escrever aqui. Fica nesse computador.",
     kindLabel: "O que está errado",

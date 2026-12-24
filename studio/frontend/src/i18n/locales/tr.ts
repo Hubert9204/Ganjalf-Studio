@@ -6,6 +6,7 @@ import type { en } from "./en.ts";
 
 export const tr = {
   answerReports: {
+    pagesNotRead: "Burada adı geçen ama bu sohbette hiç okunmayan sayfalar: {pages}. Belgeden kontrol edin.",
     menu: "Hata bildir",
     description: "Bu bilgisayarı yöneten kişiye gider: sorunuz, bu yanıt ve buraya yazdıklarınız. O bilgisayarda kalır.",
     kindLabel: "Yanlış olan ne",

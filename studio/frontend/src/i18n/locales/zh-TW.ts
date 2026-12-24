@@ -6,6 +6,7 @@ import type { en } from "./en.ts";
 
 export const zhTW = {
   answerReports: {
+    pagesNotRead: "此處提到但在本次聊天中從未讀取的頁碼：{pages}。請在文件中核對。",
     menu: "回報錯誤",
     description: "會傳送給管理這台電腦的人：你的問題、這個回答和你在此寫下的內容。內容只保留在那台電腦上。",
     kindLabel: "哪裡有錯",

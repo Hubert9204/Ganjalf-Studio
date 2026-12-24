@@ -6,6 +6,7 @@ import type { en } from "./en.ts";
 
 export const nl = {
   answerReports: {
+    pagesNotRead: "Pagina's die hier genoemd worden maar in deze chat nooit gelezen zijn: {pages}. Controleer ze in het document.",
     menu: "Een fout melden",
     description: "Gaat naar wie deze computer beheert: je vraag, dit antwoord en wat je hier schrijft. Het blijft op die computer.",
     kindLabel: "Wat klopt er niet",

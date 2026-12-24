@@ -3,6 +3,7 @@
 
 export const it = {
   answerReports: {
+    pagesNotRead: "Pagine nominate qui ma mai lette in questa chat: {pages}. Controllale sul documento.",
     menu: "Segnala un errore",
     description: "Arriva a chi gestisce questo computer: la tua domanda, questa risposta e quello che scrivi qui. Resta su quel computer.",
     kindLabel: "Che cosa è sbagliato",

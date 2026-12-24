@@ -6,6 +6,7 @@ import type { en } from "./en.ts";
 
 export const es419 = {
   answerReports: {
+    pagesNotRead: "Páginas mencionadas aquí pero nunca leídas en este chat: {pages}. Revísalas en el documento.",
     menu: "Reportar un error",
     description: "Llega a quien administra esta computadora: tu pregunta, esta respuesta y lo que escribas aquí. Se queda en esa computadora.",
     kindLabel: "Qué está mal",

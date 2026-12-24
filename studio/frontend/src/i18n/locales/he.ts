@@ -6,6 +6,7 @@ import type { en } from "./en";
 
 export const he = {
   answerReports: {
+    pagesNotRead: "עמודים שהוזכרו כאן אך לא נקראו מעולם בצ'אט הזה: {pages}. כדאי לבדוק אותם במסמך.",
     menu: "דיווח על טעות",
     description: "מגיע למי שמנהל את המחשב הזה: השאלה שלך, התשובה הזאת ומה שכתבת כאן. זה נשאר במחשב ההוא.",
     kindLabel: "מה לא נכון",

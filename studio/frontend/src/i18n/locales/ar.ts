@@ -6,6 +6,7 @@ import type { en } from "./en.ts";
 
 export const ar = {
   answerReports: {
+    pagesNotRead: "صفحات ذُكرت هنا ولم تُقرأ قط في هذه المحادثة: {pages}. تحقق منها في المستند.",
     menu: "الإبلاغ عن خطأ",
     description: "يصل إلى من يدير هذا الحاسوب: سؤالك وهذه الإجابة وما تكتبه هنا. ويبقى على ذلك الحاسوب.",
     kindLabel: "ما الخطأ",

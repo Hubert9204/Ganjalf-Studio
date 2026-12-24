@@ -27,6 +27,7 @@
 | Ricerca senza riscontro | passaggi vicini presentati come risposta | avviso quando nessuna parola cercata compare | test automatici |
 | Circuiti analogici (`simulate_circuit`, ngspice) | un errore usciva come riuscito (codice 0); la potenza in un componente restava ferma a un valore sbagliato | l'esito si legge dai numeri prodotti; -3 dB, picco, media ed efficace calcolati; confronto con il conto a mano | programma vero in sandbox: filtro RC 1591,47 Hz contro 1591,55; operazionale 90885 Hz contro 90909; potenza media 141,48 uW contro 141,53 |
 | Circuiti digitali (`simulate_digital`, Icarus e GHDL) | non c'era | compila, esegue, legge le verifiche, disegna le forme d'onda; un testbench senza verifiche non conta come riuscito | programmi veri in sandbox: contatore giusto, contatore sbagliato, errore di sintassi, simulazione senza fine |
+| Pagina citata ma mai letta | non si notava | una riga sotto la risposta la nomina | test automatici in più lingue e browser vero, risposta scritta a mano |
 | Segnalare una risposta sbagliata | non c'era | «Segnala un errore» sotto ogni risposta; il proprietario le legge in Account | due browser e server vero, risposta scritta a mano (nessun modello); matrice tra account: 1034 prove |
 
 Prova con due browser e un server vero: il proprietario assegna `Dispense`, l'ospite la trova, cerca e apre i documenti; un secondo ospite riceve
@@ -39,4 +40,4 @@ Prova con due browser e un server vero: il proprietario assegna `Dispense`, l'os
 - La ricerca per significato usa ancora il modello inglese: il confronto con quelli multilingue va fatto sul PC.
 - Le formule restano rovinate nel testo indicizzato: il modello può aprire la pagina, ma se lo faccia davvero va visto sul PC.
 - Le simulazioni non sono ancora state chieste da un modello vero, né provate su Nobara. Su Windows non sono collegate.
-- Le citazioni non sono ancora controllate una per una dopo la risposta.
+- Il controllo delle citazioni guarda i numeri di pagina, non se la pagina dice davvero quello che la risposta le attribuisce.

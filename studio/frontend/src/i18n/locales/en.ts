@@ -3,6 +3,7 @@
 
 export const en = {
   answerReports: {
+    pagesNotRead: "Pages named here but never opened in this chat: {pages}. Check them in the document.",
     menu: "Report a mistake",
     description: "Sent to whoever runs this computer: your question, this answer and what you write here. It stays on that computer.",
     kindLabel: "What is wrong",

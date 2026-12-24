@@ -6,6 +6,7 @@ import type { en } from "./en.ts";
 
 export const ko = {
   answerReports: {
+    pagesNotRead: "여기에 언급되었지만 이 채팅에서 읽은 적이 없는 페이지: {pages}. 문서에서 확인하세요.",
     menu: "오류 신고",
     description: "이 컴퓨터를 관리하는 사람에게 전달됩니다. 질문, 이 답변, 여기에 쓴 내용만 포함되며 그 컴퓨터에 남습니다.",
     kindLabel: "무엇이 잘못되었나요",

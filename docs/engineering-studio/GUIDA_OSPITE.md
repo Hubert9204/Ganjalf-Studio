@@ -30,7 +30,7 @@ Ganjalf chiede conferma prima di eseguire.
 
 - **Formule.** Il testo di un PDF le rovina spesso. Ganjalf avvisa quando succede e può aprire la pagina stampata: confronta comunque con l'originale.
 - **Numeri e unità.** Chiedi di rifare il conto con Python e di mostrare i passaggi.
-- **Fonti.** Se una risposta non cita una pagina, è un'opinione del modello.
+- **Fonti.** Se una risposta non cita una pagina, è un'opinione del modello. Se nomina una pagina che non ha letto, sotto compare un avviso.
 - Se i documenti non contengono la risposta, dovrebbe dirtelo. Se invece inventa, segnalalo.
 
 I modelli sono piccoli rispetto a quelli dei servizi a pagamento: sbagliano, a volte con sicurezza. Una simulazione riuscita non è un circuito sicuro.

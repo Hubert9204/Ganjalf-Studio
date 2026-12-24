@@ -6,6 +6,7 @@ import type { en } from "./en.ts";
 
 export const fr = {
   answerReports: {
+    pagesNotRead: "Pages citées ici mais jamais lues dans cette conversation : {pages}. Vérifiez-les dans le document.",
     menu: "Signaler une erreur",
     description: "Envoyé à la personne qui gère cet ordinateur : votre question, cette réponse et ce que vous écrivez ici. Cela reste sur cet ordinateur.",
     kindLabel: "Ce qui est faux",

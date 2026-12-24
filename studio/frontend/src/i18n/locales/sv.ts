@@ -3,6 +3,7 @@
 
 export const sv = {
   answerReports: {
+    pagesNotRead: "Sidor som nämns här men aldrig lästs i den här chatten: {pages}. Kontrollera dem i dokumentet.",
     menu: "Rapportera ett fel",
     description: "Skickas till den som sköter den här datorn: din fråga, det här svaret och det du skriver här. Det stannar på den datorn.",
     kindLabel: "Vad är fel",
