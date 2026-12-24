@@ -109,6 +109,9 @@ game.json, everything that lives in the world.
      "reach": 1.7, "scale": 1, "drops": {"coin": 0.6 (chance)}, "shot": {...} (it shoots, as above)}},
  "spawns": [{"creature": "wolf", "place": "Colle", "count": 4, "radius": 16, "respawn": seconds (0:
      never again), "when": "night"}],   without a place they appear in the wild around the player
+ "companions": ["puppy"],   creatures that stay with the player: they follow everywhere, bark ("voice":
+     another sound) when an enemy is near, and fight it if they have "damage"; nobody can hurt them.
+     Game.befriend("puppy") and Game.part_from("puppy") do it during the game, and are saved,
  "pickups": [{"item": "coin", "place": "Rovine", "count": 8, "radius": 14}],
  "chests": [{"place": "Rovine", "offset": [0, -6], "items": {"coin": 12}, "needs": "key"}],
  "quests": {"id": {"name", "giver": "ada", "intro": ["lines", "..."], "waiting": ["..."],
@@ -129,7 +132,8 @@ People: adventurers/Knight, Barbarian, Mage, Rogue, Rogue_Hooded; skeletons/Skel
 _Rogue, _Minion. Hands: Knight 1H_Sword 2H_Sword Badge_Shield Rectangle_Shield Round_Shield
 Spike_Shield; Barbarian 1H_Axe 2H_Axe Barbarian_Round_Shield Mug; Mage 1H_Wand 2H_Staff Spellbook
 Spellbook_open; Rogue Knife 1H_Crossbow 2H_Crossbow Throwable. "tint" makes the same model someone else.
-Animals: deer, wolf, sheep, horse, bear, fox. Monsters: spider, spider_poison (poison green), slime,
+Animals: dog, puppy, husky, cat, cat_black, horse, horse_white, cow, pig, sheep, ram, deer, fox, wolf,
+bear. Monsters: spider, spider_poison (poison green), slime,
 slime_blue, slime_red, dragon, dragon_green, dragon_frost (bosses eight metres long: scale 1, with
 "shot": {"colour": "#ff7a2a", "speed": 16, "blast": 3} it breathes fire from afar and bites from near). A goblin: a Rogue at scale 0.75 with
 "tint": "#8fc46a". Damage and health: a hit of 16 fells a creature of 45 in
@@ -236,8 +240,12 @@ is up, the front faces -Y, the feet are at z = 0. `kit` is ready, and so is all 
   kit.tree(seed, height, kind="oak", "birch", "pine" or "bush", leaves="#", shade="#", bark="#")
   kit.palm(seed, height)   kit.cactus(seed, height)   kit.rock(seed, (w, d, h), "#c", moss="#" or None)   kit.fern(seed, size)   kit.flowers(seed, "#c")
   kit.quadruped(length=1.5, height=1.1, bulk=0.5, neck=0.55, head=0.38, tail=0.3, colour="#", belly="#",
-     legs="#", horns=None, "antlers" or "curved", ears=0.16, snout=0.6, woolly=0)   with a skeleton and
-     Idle, Walk, Run, Attack, Death: any four-legged creature, use it as a creature's model
+     legs="#", horns=None, "antlers", "curved" or "small", ears=0.16, floppy=False, round_ears=False,
+     snout=0.6, muzzle=0.17 (0.1 pointed, 0.24 blunt), waist=0.88 (0.6 lean, 1 round), brush=0 (1: a fox's
+     tail), hooves=False, mane="#", patches="#", woolly=0)   one smooth skin, a skeleton and Idle, Walk, Run,
+     Attack, Death: any four-legged creature, use it as a creature's model
+  kit.flesh([[((x, y, z), radius), (point, radius), ...], ...], "#")   one smooth skin over chains of round
+     parts that melt together: bodies, fruit, blobs, odd plants
   kit.photo("metal_worn", size=metres, colour="#5c6244")   a surface with relief, shine and wear, as mat=. It
      keeps its own colours without colour=. Names: brick stone_blocks cobblestone rock_face concrete plaster
      marble ceramic_tiles roof_tiles thatch asphalt gravel wood_planks wood_fine bark metal_brushed metal_worn

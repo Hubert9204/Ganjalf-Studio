@@ -1275,6 +1275,76 @@ def wall(
 # ---------------------------------------------------------------- animals
 
 
+def flesh(
+    limbs,
+    colour = "#9a7b5a",
+    *,
+    faces: int = 1500,
+    grain: float = 0.0,
+    name = "flesh",
+):
+    """One smooth skin over a body: ``limbs`` is [[(point, radius), (point, radius), ...], ...], each a
+    chain of round parts that melt into each other; a radius may be (x, y, z). ``grain``: the finest
+    detail in metres (0: chosen from the size)."""
+    bm = bmesh.new()
+    low, high = Vector((9e9,) * 3), Vector((-9e9,) * 3)
+    for chain in limbs:
+        chain = [
+            (Vector(at), Vector((r,) * 3 if isinstance(r, (int, float)) else r)) for at, r in chain
+        ]
+        for (a, ra), (b, rb) in zip(chain, chain[1:] or chain):
+            steps = max(1, math.ceil((b - a).length / max(min(*ra, *rb) * 0.45, 1e-4)))
+            for i in range(steps + 1):
+                t = i / steps
+                at, r = a.lerp(b, t), ra.lerp(rb, t)
+                bmesh.ops.create_icosphere(
+                    bm,
+                    subdivisions = 2,
+                    radius = 1,
+                    matrix = Matrix.Translation(at) @ Matrix.Diagonal((*r, 1)),
+                )
+                low = Vector(map(min, low, at - r))
+                high = Vector(map(max, high, at + r))
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    made = bpy.data.objects.new(name, mesh)
+    bpy.context.scene.collection.objects.link(made)
+    bpy.context.view_layer.objects.active = made
+    melt = made.modifiers.new("melt", "REMESH")
+    melt.mode, melt.voxel_size = "VOXEL", grain or max(high - low) / 85
+    soft = made.modifiers.new("soft", "SMOOTH")
+    soft.factor, soft.iterations = 0.5, 4
+    bpy.ops.object.modifier_apply(modifier = "melt")
+    bpy.ops.object.modifier_apply(modifier = "soft")
+    fewer = made.modifiers.new("fewer", "DECIMATE")
+    fewer.ratio = min(1.0, faces / max(len(made.data.polygons) * 2, 1))
+    bpy.ops.object.modifier_apply(modifier = "fewer")
+    bm = bmesh.new()
+    bm.from_mesh(made.data)
+    bpy.data.objects.remove(made)
+    return _finish(bm, name, colour, None, True)
+
+
+def follow_bones(body, lines: dict) -> None:
+    """Gives every point of ``body`` to the nearest of ``lines`` {bone: (from, to, radius)}, softly
+    where two meet: a skin that bends."""
+    lines = {bone: (Vector(a), Vector(b), r) for bone, (a, b, r) in lines.items()}
+    groups = {bone: body.vertex_groups.new(name = bone) for bone in lines}
+    for v in body.data.vertices:
+        near = []
+        for bone, (a, b, r) in lines.items():
+            along = b - a
+            t = max(0.0, min(1.0, (v.co - a).dot(along) / max(along.length_squared, 1e-9)))
+            near.append(((v.co - (a + along * t)).length / r, bone))
+        near.sort()
+        shares = [(1 / max(d, 0.05) ** 5, bone) for d, bone in near[:3]]
+        whole = sum(w for w, _ in shares)
+        for w, bone in shares:
+            if w / whole > 0.03:
+                groups[bone].add([v.index], w / whole, "REPLACE")
+
+
 def quadruped(
     *,
     length: float = 1.5,
@@ -1290,23 +1360,34 @@ def quadruped(
     ears: float = 0.16,
     snout: float = 0.6,
     woolly: float = 0.0,
+    waist: float = 0.88,
+    brush: float = 0.0,
+    floppy: bool = False,
+    hooves: bool = False,
+    muzzle: float = 0.17,
+    round_ears: bool = False,
+    mane: "str | None" = None,
+    patches: "str | None" = None,
 ):
     """A four-legged animal with a skeleton and the animations Idle, Walk, Run, Attack and Death.
-    ``horns``: None, "antlers" or "curved". Sizes in metres; ``height`` is at the shoulder."""
+    Sizes in metres; ``height`` is at the shoulder. ``horns``: None, "antlers", "curved" or "small".
+    ``waist``: 0.6 lean, 1 round. ``brush``: a bushy tail, 0-1. ``muzzle``: how thick it ends (0.1
+    pointed, 0.24 blunt). ``floppy`` or ``round_ears``, ``hooves`` instead of paws, ``mane`` and
+    ``patches``: a colour."""
     legs = legs or mix(colour, "#000000", 0.25)
     back = height - bulk * 0.42
     leg = back - bulk * 0.22  # the hips are inside the body
     front, rear = -length * 0.34, length * 0.34
     neck_top = Vector((0, front - neck * 0.55, back + neck * 0.75))
+    rump = Vector((0, rear + bulk * 0.3, back + bulk * 0.18))
+    tip = Vector(
+        (0, rear + bulk * 0.3 + tail * 0.9, back + bulk * 0.1 - tail * (0.3 if brush else 0.1))
+    )
     bones = {
         "body": ((0, 0, back), (0, -0.2, back), None),
         "neck": ((0, front, back), tuple(neck_top), "body"),
         "head": (tuple(neck_top), tuple(neck_top + Vector((0, -head, -0.02))), "neck"),
-        "tail": (
-            (0, rear + bulk * 0.35, back + bulk * 0.2),
-            (0, rear + bulk * 0.35 + tail, back),
-            "body",
-        ),
+        "tail": (tuple(rump), tuple(tip), "body"),
     }
     spread = bulk * 0.3
     for tag, x, y in (
@@ -1318,79 +1399,161 @@ def quadruped(
         bones[f"leg_{tag}"] = ((x, y, leg), (x, y, leg * 0.5), "body")
         bones[f"foot_{tag}"] = ((x, y, leg * 0.5), (x, y, 0), f"leg_{tag}")
 
-    def coat(p, n):
-        return mix(belly, colour, max(0.0, min(1.0, (p.z - back) / bulk * 1.6 + 0.75)))
-
-    shapes = {
-        "body": [
-            ball(
-                (bulk, length * 0.62, bulk * 1.04),
-                (0, front * 0.62, back),
-                coat,
-                rough = 0.12 + woolly * 0.5,
-                detail = 3 if woolly else 2,
-            ),
-            ball(
-                (bulk * 0.98, length * 0.62, bulk * 0.98),
-                (0, rear * 0.62, back),
-                coat,
-                rough = 0.12 + woolly * 0.5,
-                seed = 2,
-                detail = 3 if woolly else 2,
-            ),
+    skull = neck_top + Vector((0, -head * 0.16, 0.02))
+    nose = skull + Vector((0, -head * (0.34 + snout * 0.62), -head * 0.14))
+    slim = bulk * 0.5
+    limbs = [
+        # The trunk: chest, waist and hips.
+        [
+            ((0, front - bulk * 0.06, back - bulk * 0.02), (slim * 0.84, slim * 0.86, slim * 1.02)),
+            ((0, 0, back + bulk * 0.04), (slim * waist * 0.94, slim * 0.9, slim * waist * 0.94)),
+            ((0, rear - bulk * 0.02, back + bulk * 0.04), (slim * 0.8, slim * 0.84, slim * 0.9)),
         ],
-        "neck": [
-            beam(
-                (0, front + 0.05, back - 0.02),
-                tuple(neck_top),
-                bulk * 0.3,
-                colour,
-                sides = 7,
-                taper = 0.68,
+        [
+            ((0, front + bulk * 0.04, back + bulk * 0.06), bulk * 0.36),
+            (tuple(neck_top + Vector((0, 0.01, -head * 0.05))), head * 0.3),
+        ],
+        [(tuple(skull), (head * 0.33, head * 0.38, head * 0.33))],
+        [
+            (
+                tuple(skull + Vector((0, -head * 0.18, -head * 0.07))),
+                (head * 0.23, head * 0.22, head * 0.22),
+            ),
+            (tuple(nose), (head * muzzle, head * muzzle * 0.95, head * muzzle * 0.95)),
+        ],
+        [
+            (tuple(rump), bulk * (0.1 + brush * 0.08)),
+            (tuple(rump.lerp(tip, 0.55)), bulk * (0.075 + brush * 0.3)),
+            (tuple(tip), bulk * (0.055 + brush * 0.05)),
+        ],
+    ]
+    if woolly:
+        spin = random.Random(4)
+        for _ in range(60):
+            t, a = spin.uniform(front - bulk * 0.2, rear + bulk * 0.3), spin.uniform(0, TAU)
+            r = slim * 0.92
+            limbs.append(
+                [((math.cos(a) * r, t, back + math.sin(a) * r), bulk * spin.uniform(0.11, 0.17))]
             )
-        ],
-        "head": [
-            ball(
-                (head * 0.62, head * 0.85, head * 0.66),
-                tuple(neck_top + Vector((0, -head * 0.18, 0.03))),
-                colour,
-            ),
-            ball(
-                (head * 0.4, head * snout * 1.25, head * 0.4),
-                tuple(neck_top + Vector((0, -head * 0.62, -head * 0.1))),
-                mix(colour, belly, 0.35),
-            ),
-            ball(
-                head * 0.17,
-                tuple(neck_top + Vector((0, -head * (0.62 + snout * 0.58), -head * 0.06))),
-                "#221a16",
-                detail = 1,
-            ),
-        ],
-        "tail": [beam(bones["tail"][0], bones["tail"][1], bulk * 0.09, colour, sides = 5, taper = 0.5)],
+        limbs.append([(tuple(skull + Vector((0, head * 0.12, head * 0.26))), head * 0.24)])
+    lines = {
+        "body": ((0, front, back), (0, rear, back), bulk * 0.5),
+        "neck": (
+            (0, front - bulk * 0.12, back + bulk * 0.2),
+            tuple(neck_top.lerp(Vector((0, front, back)), 0.15)),
+            bulk * 0.3,
+        ),
+        "head": (tuple(neck_top + Vector((0, -head * 0.05, 0.02))), tuple(nose), head * 0.34),
+        "tail": (tuple(rump + Vector((0, bulk * 0.06, 0))), tuple(tip), bulk * 0.14),
     }
-    for s in (-1, 1):
-        shapes["head"].append(
+    for tag in ("fl", "fr", "bl", "br"):
+        (x, y, z), knee, _ = bones[f"leg_{tag}"]
+        ahead = tag[0] == "f"
+        thick = bulk * (0.2 if ahead else 0.25)
+        bend = length * (0.02 if ahead else -0.035)
+        hock = length * (-0.005 if ahead else 0.055)
+        limbs.append(
+            [
+                ((x * 0.92, y, z + bulk * 0.02), (thick, thick * 1.25, thick * 1.3)),
+                ((x, y + bend, leg * 0.62), thick * 0.62),
+                ((x, y + hock, leg * 0.33), bulk * 0.085),
+                ((x, y + hock * 0.3, 0.05 * height), bulk * 0.075),
+            ]
+        )
+        if not hooves:
+            limbs.append(
+                [((x, y - bulk * 0.06, 0.045 * height), (bulk * 0.105, bulk * 0.15, 0.05 * height))]
+            )
+        lines[f"leg_{tag}"] = ((x, y, z - bulk * 0.1), (x, y + bend, leg * 0.5), thick)
+        lines[f"foot_{tag}"] = ((x, y + hock * 0.7, leg * 0.42), (x, y, 0.03), bulk * 0.12)
+
+    def coat(p, n):
+        if abs(p.y - skull.y) < head * 1.2 and p.z > back + neck * 0.3 and p.y < front - bulk * 0.1:
+            low = max(0.0, min(1.0, (skull.z - p.z) / head * 4 + 0.35)) * (
+                1 if p.y < skull.y else 0.4
+            )
+            return mix(colour, belly, low)
+        if p.y > rump.y + bulk * 0.12:
+            return mix(
+                colour, belly if brush else legs, max(0.0, (p.y - tip.y) / max(tail, 0.01) + 0.35)
+            )
+        if p.z < leg * 0.75:
+            return mix(legs, colour, max(0.0, min(1.0, p.z / leg * 1.8 - 0.35)))
+        if (
+            patches
+            and noise.noise(
+                Vector((p.x * 2.4, p.y * 2.1, p.z * 2.2)) / bulk * 0.62 + Vector((3, 1, 7))
+            )
+            > 0.08
+        ):
+            return patches
+        return mix(belly, colour, max(0.0, min(1.0, (p.z - back) / bulk * 2.4 + 0.95)))
+
+    skin = flesh(limbs, coat, faces = 2600 if woolly else 1900)
+    follow_bones(skin, lines)
+
+    extra = []
+    if not mane:  # a horse's nose is only the end of its muzzle
+        extra.append(
             ball(
-                head * 0.12,
-                tuple(neck_top + Vector((s * head * 0.27, -head * 0.36, head * 0.12))),
-                "#140f0d",
+                (head * muzzle * 0.95, head * 0.11, head * muzzle * 0.75),
+                tuple(nose + Vector((0, -head * muzzle * 0.88, head * muzzle * 0.35))),
+                "#221a16" if muzzle < 0.2 else mix(colour, "#1c1512", 0.6),
+            )
+        )
+    for s in (-1, 1):
+        eye = skull + Vector((s * head * 0.245, -head * 0.235, head * 0.09))
+        extra.append(ball(head * 0.135, tuple(eye), "#140f0d", detail = 2))
+        extra.append(
+            ball(
+                head * 0.045,
+                tuple(eye + Vector((s * head * 0.035, -head * 0.05, head * 0.035))),
+                "#ffffff",
                 detail = 1,
             )
         )
-        a = neck_top + Vector((s * head * 0.2, head * 0.06, head * 0.24))
-        shapes["head"].append(
-            beam(
-                tuple(a),
-                tuple(a + Vector((s * ears * 0.6, 0.02, ears))),
-                ears * 0.34,
-                colour,
-                sides = 4,
-                taper = 0.2,
+        root = skull + Vector((s * head * 0.2, head * 0.06, head * 0.24))
+        if round_ears:
+            extra.append(
+                ball(
+                    (ears * 1.1, ears * 0.5, ears * 1.1),
+                    tuple(root + Vector((s * ears * 0.2, 0, ears * 0.3))),
+                    colour,
+                )
             )
-        )
+        elif floppy:
+            extra.append(
+                ball(
+                    (ears * 0.3, ears * 0.72, ears * 1.35),
+                    tuple(root + Vector((s * head * 0.15, -head * 0.02, -ears * 0.5))),
+                    mix(colour, legs, 0.6),
+                )
+            )
+        else:
+            out = root + Vector((s * ears * 0.32, ears * 0.06, ears))
+            extra.append(
+                beam(
+                    tuple(root - Vector((0, 0, ears * 0.25))),
+                    tuple(out),
+                    ears * 0.62,
+                    colour,
+                    sides = 7,
+                    taper = 0.1,
+                )
+            )
+            ahead_ = Vector((0, -ears * 0.12, 0))
+            extra.append(
+                beam(
+                    tuple(root + ahead_ * 2.2),
+                    tuple(out + ahead_ * 1.4 - (out - root) * 0.25),
+                    ears * 0.36,
+                    mix(belly, "#d98f86", 0.45),
+                    sides = 6,
+                    taper = 0.12,
+                )
+            )
         if horns == "antlers":
-            h0 = neck_top + Vector((s * head * 0.12, 0, head * 0.3))
+            h0 = skull + Vector((s * head * 0.12, 0, head * 0.3))
             h1 = h0 + Vector((s * 0.2, 0.08, 0.3))
             h2 = h1 + Vector((s * 0.1, -0.06, 0.3))
             for p, q in (
@@ -1399,37 +1562,70 @@ def quadruped(
                 (h1, h1 + Vector((s * 0.02, -0.22, 0.14))),
                 (h2 - Vector((0, 0, 0.1)), h2 + Vector((s * 0.14, 0.1, 0.06))),
             ):
-                shapes["head"].append(
-                    beam(tuple(p), tuple(q), 0.032, "#d8c49c", sides = 5, taper = 0.6)
-                )
+                extra.append(beam(tuple(p), tuple(q), 0.032, "#d8c49c", sides = 5, taper = 0.6))
         elif horns == "curved":
-            p = neck_top + Vector((s * head * 0.16, 0.02, head * 0.24))
-            for k in range(5):
+            p = skull + Vector((s * head * 0.2, 0.02, head * 0.24))
+            for k in range(6):
                 q = p + Vector(
                     (s * 0.05, 0.075 * math.cos(k * 0.8), 0.075 * math.sin(1.2 - k * 0.8))
                 )
-                shapes["head"].append(
-                    beam(tuple(p), tuple(q), 0.05 - k * 0.008, "#cbb78e", sides = 5)
-                )
+                extra.append(beam(tuple(p), tuple(q), 0.05 - k * 0.006, "#cbb78e", sides = 6))
                 p = q
-    for tag in ("fl", "fr", "bl", "br"):
-        (x, y, z), knee, _ = bones[f"leg_{tag}"]
-        wide = bulk * (0.19 if tag[0] == "f" else 0.23)
-        thigh = (wide * 1.7, wide * 2.5, bulk * 0.72)
-        shapes[f"leg_{tag}"] = [
-            ball(thigh, (x * 1.12, y, z - bulk * 0.08), colour, detail = 1),
-            beam((x, y, z), knee, wide * 0.85, mix(colour, legs, 0.4), sides = 6, taper = 0.6),
-        ]
-        shapes[f"foot_{tag}"] = [
-            beam(knee, (x, y, 0.05), wide * 0.48, legs, sides = 6, taper = 0.8),
-            cylinder(wide * 0.5, 0.09, (x, y - 0.015, 0), "#2b2320", sides = 6, bevel = 0),
-        ]
-    parts = []
-    for bone, meshes in shapes.items():
-        part = join(meshes, bone)
-        group = part.vertex_groups.new(name = bone)
-        group.add(range(len(part.data.vertices)), 1.0, "REPLACE")
-        parts.append(part)
+        elif horns == "small":
+            p = skull + Vector((s * head * 0.2, 0, head * 0.28))
+            extra.append(
+                beam(
+                    tuple(p),
+                    tuple(p + Vector((s * head * 0.2, 0, head * 0.3))),
+                    head * 0.1,
+                    "#e2d6b8",
+                    sides = 6,
+                    taper = 0.3,
+                )
+            )
+    if mane:
+        for k in range(9):
+            t = k / 8
+            at = Vector((0, front + bulk * 0.12, back + bulk * 0.42)).lerp(
+                skull + Vector((0, head * 0.18, head * 0.3)), t
+            )
+            extra.append(
+                ball(
+                    (bulk * 0.12, neck * 0.24, neck * 0.4),
+                    tuple(at + Vector((0, neck * 0.06, -neck * 0.04))),
+                    mane,
+                    detail = 1,
+                    rough = 0.2,
+                    seed = k,
+                )
+            )
+    held = join(extra, "extra")
+    held.vertex_groups.new(name = "head" if not mane else "head").add(
+        range(len(held.data.vertices)), 1.0, "REPLACE"
+    )
+    if mane:  # the hair of the neck bends with the neck
+        ring = held.vertex_groups.new(name = "neck")
+        for v in held.data.vertices:
+            if v.co.y > skull.y + head * 0.12:
+                held.vertex_groups["head"].remove([v.index])
+                ring.add([v.index], 1.0, "REPLACE")
+    parts = [skin, held]
+    if hooves:
+        for tag in ("fl", "fr", "bl", "br"):
+            x, y, _z = bones[f"foot_{tag}"][1]
+            hoof = cylinder(
+                bulk * 0.11,
+                0.07 * height,
+                (x, y - bulk * 0.02, 0),
+                "#2b2320",
+                top = bulk * 0.085,
+                sides = 8,
+                bevel = 0,
+            )
+            hoof.vertex_groups.new(name = f"foot_{tag}").add(
+                range(len(hoof.data.vertices)), 1.0, "REPLACE"
+            )
+            parts.append(hoof)
     body = join(parts, "animal")
     rig = skeleton(bones, body)
     s = height

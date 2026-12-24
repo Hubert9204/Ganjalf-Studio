@@ -646,6 +646,70 @@ def test_a_conversation_is_played_line_by_line_and_test_code_may_wait(workdir):
 
 
 @needs_kit
+def test_a_companion_follows_warns_fights_and_is_saved(workdir):
+    """Asked for by a user: "un cagnolino che la segue sempre e abbaia quando c'e' un nemico"."""
+    assert answer(workdir, action = "new", title = "Isola")["ok"]
+    path = Path(workdir, "Isola", "game.json")
+    data = json.loads(path.read_text(encoding = "utf-8"))
+    data["creatures"]["puppy"] = {
+        "name": "Birba",
+        "model": "wolf",
+        "scale": 0.6,
+        "speed": 5,
+        "damage": 30,
+    }
+    data["companions"] = ["gatto"]
+    path.write_text(json.dumps(data), encoding = "utf-8")
+    assert any('no creature "gatto"' in p for p in answer(workdir, action = "check")["problems"])
+    data["companions"] = ["puppy"]
+    path.write_text(json.dumps(data), encoding = "utf-8")
+    rules = Path(workdir, "Isola", "game", "game.gd")
+    rules.write_text(
+        "extends Node\nvar heard := 0\nfunc warned(_friend: Actor, _foe: Actor) -> void:\n\theard += 1\n",
+        encoding = "utf-8",
+    )
+    far = "return Game.friends.puppy.global_position.distance_to(Game.player.global_position) < 6.0"
+    played = answer(
+        workdir,
+        action = "check",
+        steps = [
+            {"do": "start"},
+            {"do": "wait", "seconds": 1},
+            {"do": "call", "code": far},
+            {"do": "goto", "at": "Rovine Antiche"},
+            {"do": "wait", "seconds": 1},
+            {"do": "call", "code": far},
+            {"do": "hold", "keys": ["forward"], "seconds": 4},
+            {"do": "call", "code": far},
+            {
+                "do": "call",
+                "code": "Game.friends.puppy.damage(500, Vector3.ZERO)\nreturn Game.friends.puppy.alive",
+            },
+            {
+                "do": "call",
+                "code": 'Game.flag("x", 1)\nvar foe := Game.spawn("skeleton", Game.player.global_position + Vector3(5, 0, 0))\nfoe.set_meta("mine", true)',
+            },
+            {"do": "wait", "seconds": 8},
+            {"do": "call", "code": 'return "heard %s" % (Game.rules.heard > 0)'},
+            {
+                "do": "call",
+                "code": 'return "left %d" % get_tree().get_nodes_in_group("creatures").filter(func(a: Actor) -> bool: return a.has_meta("mine") and a.health >= a.most_health).size()',
+            },
+            {
+                "do": "call",
+                "code": 'Game.save_game()\nGame.part_from("puppy")\nreturn Game.friends.size()',
+            },
+            {"do": "call", "code": "Game.load_game()\nreturn Game.friends.keys()"},
+        ],
+    )
+    assert played["ok"], played
+    notes = "\n".join(played["played"].get("notes") or played.get("notes") or [])
+    assert notes.count("< 6.0 = true") == 3 and "alive = true" in notes, notes
+    assert "= heard true" in notes and "= left 0" in notes, notes
+    assert "size() = 0" in notes and '["puppy"]' in notes, notes
+
+
+@needs_kit
 def test_a_script_mistake_comes_back_with_file_and_line(workdir):
     answer(workdir, action = "new", title = "Isola")
     rules = Path(workdir, "Isola", "game", "game.gd")

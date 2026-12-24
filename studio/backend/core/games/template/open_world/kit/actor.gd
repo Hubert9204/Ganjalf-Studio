@@ -15,7 +15,7 @@ const LOOPS := ["idle", "walk", "run"]
 
 var id := ""
 var about: Dictionary = {}
-var behaviour := "person"  ## person, hostile, neutral (fights back), shy, calm
+var behaviour := "person"  ## person, hostile, neutral (fights back), shy, calm, friend (stays with the player)
 var alive := true
 var health := 40.0
 var most_health := 40.0
@@ -72,6 +72,11 @@ func _ready() -> void:
 	if behaviour == "person":
 		add_to_group("usable")
 		_name_tag()
+	elif behaviour == "friend":
+		# In nobody's way, and nobody's target.
+		add_to_group("friends")
+		collision_layer = 0
+		collision_mask = 1
 	else:
 		add_to_group("creatures")
 		if about.has("level"):
@@ -175,6 +180,9 @@ func use() -> void:
 func _physics_process(delta: float) -> void:
 	if not alive or Game.player == null:
 		return
+	if behaviour == "friend":
+		_accompany(delta)
+		return
 	var here := global_position
 	var foe := Game.player.global_position
 	var away := here.distance_to(foe)
@@ -254,6 +262,73 @@ func _physics_process(delta: float) -> void:
 		velocity.y = 0.0
 
 
+## Keeps by the player, warns of enemies that are near, and fights them if it has "damage".
+func _accompany(delta: float) -> void:
+	var here := global_position
+	var leader := Game.player.global_position
+	var away := here.distance_to(leader)
+	_busy = maxf(_busy - delta, 0.0)
+	_timer -= delta
+	_held -= delta
+	if away > 40.0 or Game.world.inside(here) != Game.world.inside(leader):
+		global_position = leader + Vector3(1.2, 0.3, 1.2) if Game.world.inside(leader) else Game.world.free_spot(leader, 4.0, 1.5) + Vector3(0, 0.3, 0)
+		velocity = Vector3.ZERO
+		return
+	var speed := float(about.get("speed", 5.0))
+	var wish := Vector3.ZERO
+	var pace := 0.0
+	var foe := _nearest_foe(leader, float(about.get("sight", 14.0))) if Game.playing else null
+	if foe and _held <= 0.0:
+		_held = 5.0
+		Sfx.play(about.get("voice", "bark"), here)
+		Game.call_rule("warned", [self, foe])
+	var strikes := foe != null and float(about.get("damage", 0.0)) > 0.0
+	if _busy > 0.0:
+		if _state == "attack" and not _struck and _busy < float(about.get("windup", 0.45)):
+			_struck = true
+			if foe and here.distance_to(foe.global_position) < _reach() + foe.girth + 0.6:
+				foe.damage(float(about.damage), here)
+	elif strikes and here.distance_to(foe.global_position) < _reach() + foe.girth:
+		_face(foe.global_position, delta * 7.0)
+		if _timer <= 0.0:
+			_state = "attack"
+			_struck = false
+			_busy = _play("attack", float(about.get("attack_speed", 1.0)), true)
+			_timer = _busy + float(about.get("rest", 0.9))
+		else:
+			_play("idle")
+	else:
+		var goal := foe.global_position if strikes else leader
+		if strikes or away > (2.2 if _state == "walk" else 3.4):
+			_state = "walk"
+			wish = _way(goal)
+			pace = speed * clampf(away / 6.0, 0.45, 1.8) if not strikes else speed
+			_face(here + wish, delta * 8.0)
+			_play("run" if pace > 2.3 else "walk", clampf(pace / (4.2 if pace > 2.3 else 1.6), 0.7, 1.7))
+		else:
+			_state = "idle"
+			_play("idle")
+			if foe:
+				_face(foe.global_position, delta * 5.0)
+	velocity.x = move_toward(velocity.x, wish.x * pace, delta * 18.0)
+	velocity.z = move_toward(velocity.z, wish.z * pace, delta * 18.0)
+	velocity.y -= 22.0 * delta
+	move_and_slide()
+	var floor_ := Game.world.ground(global_position.x, global_position.z)
+	if not Game.world.inside(here) and global_position.y < floor_ - 0.6:
+		global_position.y = floor_ + 0.1
+		velocity.y = 0.0
+
+
+func _nearest_foe(from: Vector3, sight: float) -> Actor:
+	var best: Actor = null
+	for one: Actor in get_tree().get_nodes_in_group("creatures"):
+		if one.alive and (one.behaviour == "hostile" or one._angry) and one.global_position.distance_to(from) < sight:
+			sight = one.global_position.distance_to(from)
+			best = one
+	return best
+
+
 ## Who shoots also strikes what stands right in front.
 func _bite() -> float:
 	return girth + 1.6
@@ -304,7 +379,7 @@ func is_head(point: Vector3) -> bool:
 
 
 func damage(amount: float, from: Vector3) -> void:
-	if not alive or behaviour == "person":
+	if not alive or behaviour in ["person", "friend"]:
 		return
 	var said: Variant = Game.call_rule("strike", [amount, self])
 	if said is float or said is int:

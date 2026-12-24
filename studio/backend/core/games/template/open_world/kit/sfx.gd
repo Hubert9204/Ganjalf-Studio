@@ -32,7 +32,7 @@ func _ready() -> void:
 		"splash": _noise(0.35, 2600, 0.25, 8), "whoosh": _sweep_noise(0.22, 0.32),
 		"hit": _mix(_noise(0.16, 1500, 0.6, 20), _tone([150.0, 90.0], 0.16, 0.5, 16)), "hurt": _tone([210.0, 130.0], 0.25, 0.4, 9),
 		"clang": _tone([1240.0, 1870.0, 2510.0], 0.5, 0.26, 7, true), "fall": _noise(0.4, 420, 0.6, 8),
-		"growl": _growl(), "pickup": _notes([880.0, 1318.5], 0.08, 0.22), "eat": _noise(0.2, 1800, 0.25, 10),
+		"growl": _growl(), "bark": _bark(), "pickup": _notes([880.0, 1318.5], 0.08, 0.22), "eat": _noise(0.2, 1800, 0.25, 10),
 		"draw": _tone([1900.0, 2600.0], 0.35, 0.14, 9, true), "deny": _notes([220.0, 185.0], 0.12, 0.25),
 		"chest": _mix(_noise(0.5, 500, 0.35, 5), _notes([523.3, 659.3, 784.0], 0.11, 0.2)),
 		"quest": _notes([392.0, 523.3, 659.3, 784.0], 0.15, 0.2), "step": _notes([659.3, 784.0], 0.12, 0.2),
@@ -221,6 +221,21 @@ static func _notes(pitches: Array, each: float, loud: float) -> AudioStreamWAV:
 		for i in out.size() - from:
 			var t := float(i) / RATE
 			out[from + i] += (sin(TAU * pitches[n] * t) + 0.35 * sin(TAU * pitches[n] * 2.0 * t)) * loud * exp(-t * 5.5) * minf(t * 200.0, 1.0)
+	return _wav(out)
+
+
+## Two short yaps.
+static func _bark() -> AudioStreamWAV:
+	var out := PackedFloat32Array()
+	out.resize(int(0.46 * RATE))
+	var last := 0.0
+	var phase := 0.0
+	for i in out.size():
+		var t := fmod(float(i) / RATE, 0.23)
+		last += (randf() * 2.0 - 1.0 - last) * 0.3
+		phase += (620.0 - 1700.0 * t) / RATE
+		var loud := minf(t * 160.0, 1.0) * exp(-t * 26.0)
+		out[i] = (signf(sin(TAU * phase)) * 0.22 + sin(TAU * phase) * 0.45 + last * 0.5) * loud
 	return _wav(out)
 
 

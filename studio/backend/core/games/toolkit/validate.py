@@ -163,6 +163,8 @@ class Check:
                 )
             for drop in beast.get("drops") or {}:
                 self.known(drop, items, "item", f"creatures.{name}.drops")
+        for i, friend in enumerate(data.get("companions") or []):
+            self.known(friend, creatures, "creature", f"companions[{i}]")
         for i, group in enumerate(self.section("spawns", list)):
             self.known(group.get("creature"), creatures, "creature", f"spawns[{i}]")
             self.spot(group, f"spawns[{i}]")

@@ -35,6 +35,7 @@ var rules: Node  ## game/game.gd
 var items: Dictionary = {}
 var quests: Dictionary = {}  ## id -> {"step": index, "count": n, "done": bool}
 var flags: Dictionary = {}
+var friends: Dictionary = {}  ## who goes with the player: id -> Actor
 var gone: Dictionary = {}  ## things taken or killed for good
 var seen: Dictionary = {}  ## places visited
 var people: Dictionary = {}  ## character id -> Actor
@@ -176,6 +177,7 @@ func start_new() -> void:
 		if count(weapon) == 0:
 			give(weapon, 1, true)
 		player.wield(weapon)
+	_go_with(data.get("companions", []))
 	_play()
 	call_rule("started")
 	for id: String in data.get("quests", {}):
@@ -277,6 +279,34 @@ func spawn(kind: String, where: Vector3) -> Actor:
 	one.global_position = where + Vector3(0, 0.2, 0)
 	one.home = one.global_position
 	return one
+
+
+## A creature of game.json joins the player and stays: "companions" there, or a rule, when it is won over.
+func befriend(kind: String) -> Actor:
+	if friends.has(kind) or not data.get("creatures", {}).has(kind):
+		return friends.get(kind)
+	var one := Actor.new()
+	one.setup(kind, data.creatures[kind], "friend")
+	world.add_child(one)
+	var here := player.global_position
+	one.global_position = here + Vector3(1.2, 0.3, 1.2) if world.inside(here) else world.free_spot(here, 4.0, 1.5) + Vector3(0, 0.3, 0)
+	friends[kind] = one
+	return one
+
+
+## These and no others are with the player.
+func _go_with(kinds: Array) -> void:
+	for kind: String in friends.keys():
+		if kind not in kinds:
+			part_from(kind)
+	for kind: String in kinds:
+		befriend(kind)
+
+
+func part_from(kind: String) -> void:
+	if friends.has(kind):
+		friends[kind].queue_free()
+		friends.erase(kind)
 
 
 ## Calls ``what`` after some seconds of play.
@@ -557,7 +587,7 @@ func can_continue() -> bool:
 func save_game() -> void:
 	var here := player.global_position
 	var file := FileAccess.open(SAVE, FileAccess.WRITE)
-	file.store_string(JSON.stringify({"items": items, "quests": quests, "flags": flags, "gone": gone, "seen": seen, "at": [here.x, here.y, here.z], "health": player.health, "weapon": player.weapon, "hour": world.hour, "day": world.day, "weather": world.weather}))
+	file.store_string(JSON.stringify({"items": items, "quests": quests, "flags": flags, "gone": gone, "seen": seen, "friends": friends.keys(), "at": [here.x, here.y, here.z], "health": player.health, "weapon": player.weapon, "hour": world.hour, "day": world.day, "weather": world.weather}))
 	hud.toast(text("saved"))
 
 
@@ -582,6 +612,7 @@ func load_game() -> void:
 	world.weather = kept.weather
 	get_tree().call_group("things", "check_gone")
 	world.stream(true)
+	_go_with(kept.get("friends", []))
 	_play()
 	call_rule("loaded")
 

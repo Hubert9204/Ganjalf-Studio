@@ -56,7 +56,7 @@ func _run() -> void:
 		"ok": true, "load_ms": loaded, "notes": _notes,
 		"player": {"at": [snappedf(who.global_position.x, 0.1), snappedf(who.global_position.y, 0.1), snappedf(who.global_position.z, 0.1)], "health": roundi(who.health), "alive": who.alive, "on_floor": who.is_on_floor(), "place": Game.world.place_at(who.global_position).get("name", "")},
 		"items": Game.items, "quests": Game.quests, "flags": Game.flags,
-		"creatures_near": get_tree().get_nodes_in_group("creatures").size(), "people": Game.people.keys(),
+		"creatures_near": get_tree().get_nodes_in_group("creatures").size(), "people": Game.people.keys(), "friends": Game.friends.keys(),
 		"nodes": get_tree().get_node_count(),
 	})
 
