@@ -69,3 +69,27 @@ run._exit_without_finalizing()
     )
 
     assert result.returncode == 120, result.stderr
+
+
+def test_a_thread_that_never_comes_back_does_not_keep_the_process():
+    """Seen live: an agent stuck in a call kept the old server's process for hours."""
+    child = """
+import threading
+import run
+
+run._EXIT_WAIT_AGENTS = 1.0
+threading.Thread(target = threading.Event().wait, name = "ganjalf-plan-x_0").start()
+print("before", flush = True)
+run._exit_without_finalizing()
+"""
+    result = subprocess.run(
+        [sys.executable, "-c", child],
+        cwd = Path(__file__).resolve().parents[1],
+        capture_output = True,
+        text = True,
+        timeout = 60,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.startswith("before\n")
+    assert "ganjalf-plan-x_0" in result.stdout + result.stderr

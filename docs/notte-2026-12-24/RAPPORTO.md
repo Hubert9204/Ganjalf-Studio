@@ -1,10 +1,10 @@
 # Rapporto della notte del 24 dicembre 2026
 
-Commit di partenza `b933199`, commit finale: l'ultimo di questa cartella. Durata: dalle 03:13 alle 09:00 circa.
+Commit di partenza `b933199`, commit finale: l'ultimo di questa cartella. Durata: dalle 03:13 alle 07:10 circa.
 
 ## In breve
 
-- **Il difetto più grave trovato**: gli agenti dei progetti Creative Studio non partivano mai. Una prova vera è
+- **Il difetto più grave trovato**: gli agenti dei progetti Creative Studio potevano non partire affatto. Una prova vera è
   rimasta ferma 13 minuti senza una parola. Causa trovata e corretta; **la correzione non è ancora provata sul PC**,
   perché da qui non posso aggiornare la versione installata.
 - **I giochi 3D funzionano con richieste da non programmatore**: due giochi finiti ed esportati, uno dal modello
@@ -127,12 +127,12 @@ sulla tua scheda.
 | Cartelle del progetto, nel browser | 14 scene superate |
 
 - I 68 falliti riguardano quasi tutti l'installazione di pacchetti nella sandbox. Sono gli stessi 68, uno per uno,
-  sulla versione senza le ultime modifiche: dipendono dal mio ambiente. Su GitHub quei test passano.
+  sulla versione senza le ultime modifiche: dipendono dal mio ambiente. I controlli GitHub del backend, nella seconda ondata, sono verdi.
 - Un giro più largo ha dato 91 falliti su 17.616. Quelli che ho visto dipendono dalla rete chiusa del mio ambiente;
   non li ho esaminati uno per uno.
 - `tests/test_mcp_images.py` ha 3 fallimenti nel mio ambiente per un pacchetto mancante, identici senza le mie
   modifiche.
-- Un test dell'esportazione è fallito una volta e poi è riuscito in 23 ripetizioni. Non ho trovato la causa
+- Un test dell'esportazione è fallito una volta e poi è riuscito in oltre 20 ripetizioni. Non ho trovato la causa
   certa; ho reso più robusta la lettura dello schermo virtuale.
 
 ## GitHub Actions

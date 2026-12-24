@@ -23,6 +23,7 @@ import time
 import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Iterator, Optional
 
 logger = logging.getLogger(__name__)
@@ -117,6 +118,8 @@ def server_alive(recorded: Optional[str]) -> bool:
     """True for this server and for another live one on the same studio home."""
     if not recorded:
         return False
+    if recorded in _stopped_servers():
+        return False
     if recorded == server_id():
         return True
     pid_text, _, rest = recorded.partition("|")
@@ -127,6 +130,31 @@ def server_alive(recorded: Optional[str]) -> bool:
         return False
     # Our own pid with another nonce is an earlier life of this process.
     return pid != os.getpid() and process_alive(pid, identity)
+
+
+def _stopped_file() -> Path:
+    from utils.paths.storage_roots import studio_root
+    return studio_root() / "stopped-servers"
+
+
+def _stopped_servers() -> set[str]:
+    try:
+        return set(_stopped_file().read_text(encoding = "utf-8").split("\n")) - {""}
+    except OSError:
+        return set()
+
+
+def note_server_stopped() -> None:
+    """This server has stopped, whatever its process still waits for. Seen live: a thread that never
+    came back kept the old process alive for hours, and its plan was "in progress" in the new server."""
+    if _server is None or _server[0] != os.getpid():
+        return  # it never recorded any work
+    known = (
+        [one for one in _stopped_file().read_text(encoding = "utf-8").split("\n") if one]
+        if (_stopped_file().is_file())
+        else []
+    )
+    _stopped_file().write_text("\n".join([*known[-19:], _server[1]]) + "\n", encoding = "utf-8")
 
 
 def forget_server_for_tests() -> None:

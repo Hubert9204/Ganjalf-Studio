@@ -1329,7 +1329,9 @@ def run_agents(
                 append(f"[{task['agent']} done]\n")
             return report
 
-        with concurrent.futures.ThreadPoolExecutor(max_workers = len(tasks)) as pool:
+        with concurrent.futures.ThreadPoolExecutor(
+            max_workers = len(tasks), thread_name_prefix = "ganjalf-agents"
+        ) as pool:
             futures = [pool.submit(contextvars.copy_context().run, one, task) for task in tasks]
             reports = [future.result() for future in futures]
         return "\n\n".join(

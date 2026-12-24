@@ -1588,6 +1588,12 @@ def _graceful_shutdown(server = None):
     except Exception as e:
         logger.warning("Error in process-lifetime sweep: %s", e)
 
+    try:
+        from storage.agent_work_db import note_server_stopped
+        note_server_stopped()
+    except Exception as e:
+        logger.warning("Could not note that this server stopped: %s", e)
+
     # Last: a retried `stop` or new launch must still find the server during cleanup.
     _remove_pid_file()
     logger.info("All subprocesses cleaned up")
@@ -1620,12 +1626,36 @@ def _wait_for_server_shutdown(timeout: Optional[float] = _SERVER_SHUTDOWN_JOIN_T
     _flush_standard_streams()
 
 
+# Agents were told to stop with the server and have nothing left to write; anything else gets longer.
+_EXIT_WAIT_AGENTS = 30.0
+_EXIT_WAIT_OTHERS = 600.0
+
+
+def _end_despite_stuck_threads() -> None:
+    import threading
+    import time
+
+    main = threading.main_thread()
+    started = time.monotonic()
+    while True:
+        time.sleep(0.5)
+        waited = time.monotonic() - started
+        left = [t.name for t in threading.enumerate() if not t.daemon and t is not main]
+        only_agents = all(name.startswith("ganjalf-") for name in left)
+        if left and waited > (_EXIT_WAIT_AGENTS if only_agents else _EXIT_WAIT_OTHERS):
+            logger.warning("Ending without %d thread(s) that do not stop: %s", len(left), left[:8])
+            _flush_standard_streams()
+            os._exit(0)
+
+
 def _exit_without_finalizing() -> NoReturn:
     """Exit as the interpreter would, minus finalization: freeing a loaded backend's heap takes seconds."""
     import atexit
     import threading
 
-    # CPython's exit order. Unbounded join: to_thread work (dataset import, export) must finish its writes.
+    # CPython's exit order. A long join: to_thread work (dataset import, export) must finish its writes.
+    # Not an endless one: a thread that never comes back would leave the old server's process behind.
+    threading.Thread(target = _end_despite_stuck_threads, name = "exit-watch", daemon = True).start()
     threading._shutdown()
     atexit._run_exitfuncs()
     status = 0

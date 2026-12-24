@@ -268,3 +268,21 @@ def test_parallel_starts_get_distinct_ids():
         thread.join()
     assert len({job_id(reply) for reply in replies}) == 8
     assert len(db.list_jobs()) == 8
+
+
+def test_a_stopped_server_whose_process_lingers_no_longer_holds_its_work():
+    """Seen live: the old server had stopped, one of its threads had not, and the plan it was running
+    stayed "in progress" in the new server."""
+    import os
+    from utils.process_lifetime import _pid_identity
+
+    parent = os.getppid()  # another process that is alive
+    old = f"{parent}|{_pid_identity(parent)}|aaaaaaaa"
+    assert db.server_alive(old)
+    db._server = (os.getpid(), old)
+    db.note_server_stopped()
+    db.forget_server_for_tests()
+    assert not db.server_alive(old)
+    # Another server that runs beside this one keeps its own.
+    assert db.server_alive(f"{parent}|{_pid_identity(parent)}|bbbbbbbb")
+    assert db.server_alive(db.server_id())
