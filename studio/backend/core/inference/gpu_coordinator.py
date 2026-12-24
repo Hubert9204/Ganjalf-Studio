@@ -258,10 +258,25 @@ class ArbiterResidents:
         if loop is None:
             raise RuntimeError("the server loop is not running")
         subject = getattr(account, "username", None) or "unsloth"
-        future = asyncio.run_coroutine_threadsafe(
-            arun_as(account, StudioChat(subject).reload(snap, kv)), loop
-        )
-        future.result(timeout = 900)
+
+        def load(context: Any) -> None:
+            asyncio.run_coroutine_threadsafe(
+                arun_as(account, StudioChat(subject).reload(snap, context)), loop
+            ).result(timeout = 900)
+
+        try:
+            load(kv)
+        except Exception as exc:  # noqa: BLE001 - once more, with its place free
+            # A model that is no chat holds the chat's place (a voice model of a generation): asked to load
+            # back, the server finds a model loaded and loads nothing. The turn and the agents that wait
+            # for the chat failed with it.
+            if loaded_identity() is not None:
+                raise
+            logger.warning(
+                "gpu coordinator: the chat did not come back (%s); its place is freed", exc
+            )
+            self.evict_left("chat")
+            load(None)
         return True
 
 
@@ -579,9 +594,10 @@ class Coordinator:
         self._maybe_restore()
         ends = time.monotonic() + seconds
         while cancel is not None and not cancel.is_set() and time.monotonic() < ends:
+            # Loaded, not only being loaded: the answer would find a server that is not there yet.
+            if not self.chat_out():
+                return
             with self._cond:
-                if self._chat_out is None and not self._restoring:
-                    return
                 self._cond.wait(0.25)
 
     def batching(self) -> bool:

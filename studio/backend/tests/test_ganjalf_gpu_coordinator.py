@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import threading
 import time
+import types
 
 import pytest
 
@@ -682,3 +683,114 @@ def test_a_last_call_that_generates_nothing_still_brings_the_chat_back(queue):
     assert "chat" not in models.mib
     batch.over(message, threading.Event())
     assert "chat" in models.mib and not coordinator.chat_out()
+
+
+def test_a_voice_after_a_picture_leaves_the_chat_its_place(queue, monkeypatch):
+    """Two agents: one's picture took the chat down, the other's voice started right after it and stayed
+    in the chat's place, so the chat never came back and the whole plan stopped."""
+    import asyncio
+
+    from core.creative.generation import runners
+    from core.inference import chat_media_swap, llama_keepwarm
+    from routes import inference
+
+    coordinator, _card, models = queue
+    monkeypatch.setattr(gc, "_coordinator", coordinator)
+
+    class Out:
+        def __init__(self, subject): ...
+
+        async def snapshot(self):
+            return None  # the picture took it down already
+
+    monkeypatch.setattr(chat_media_swap, "StudioChat", Out)
+    monkeypatch.setattr(
+        chat_media_swap, "_in_process_request", lambda: types.SimpleNamespace(scope = {})
+    )
+    monkeypatch.setattr(llama_keepwarm, "end_in_process_request", lambda *a, **k: None)
+    monkeypatch.setattr(inference, "allow_model_switch_for_request", lambda scope: None)
+
+    async def speak(request):
+        return "spoken"
+
+    ctx = runners.Context(subject = "u", scratch = "/tmp", in_turn = True)
+    r = coordinator.begin(gc.GENERATION, "picture", displaces_chat = True)
+    coordinator.note_chat_displaced(models.evict("chat"), "chat: Qwen")
+    assert asyncio.run(runners._in_chat_slot(ctx, speak, "voice-model", stays = True)) == "spoken"
+    assert coordinator.left("chat") == "voice-model"
+    freed = []
+    monkeypatch.setattr(models, "evict_left", freed.append, raising = False)
+    coordinator.end(r)
+    _until(coordinator.idle)
+    # Its place is freed first, then the chat is back.
+    assert freed == ["chat"] and "chat" in models.mib
+
+
+@pytest.mark.parametrize("held_by_a_chat", [False, True])
+def test_a_chat_that_does_not_come_back_is_tried_with_its_place_free(monkeypatch, held_by_a_chat):
+    import asyncio
+
+    from core.inference import chat_media_swap, llama_keepwarm, media_chat_tools
+    from utils.account_context import AccountContext
+
+    loop = asyncio.new_event_loop()
+    thread = threading.Thread(target = loop.run_forever, daemon = True)
+    thread.start()
+    account = AccountContext("a" * 32, "alice")
+    here, asked, freed = [None], [], []
+
+    class Chat:
+        def __init__(self, subject): ...
+
+        async def reload(self, snap, kv):
+            asked.append(kv)
+            if not freed:
+                here[0] = "another chat" if held_by_a_chat else None
+                raise RuntimeError("reloaded None")
+
+    monkeypatch.setattr(chat_media_swap, "StudioChat", Chat)
+    monkeypatch.setattr(media_chat_tools, "server_loop", lambda: loop)
+    monkeypatch.setattr(llama_keepwarm, "loaded_identity", lambda: here[0])
+    residents = gc.ArbiterResidents()
+    monkeypatch.setattr(residents, "evict_left", freed.append)
+    try:
+        if held_by_a_chat:
+            with pytest.raises(RuntimeError):
+                residents.restore(("snap", "kv"), account)
+            assert asked == ["kv"] and not freed
+        else:
+            assert residents.restore(("snap", "kv"), account)
+            assert asked == ["kv", None] and freed == ["chat"]
+    finally:
+        loop.call_soon_threadsafe(loop.stop)
+
+
+def test_a_turn_waits_for_its_model_that_is_coming_back(monkeypatch):
+    """The turn asked an address whose port was None and the page said "An internal error occurred"."""
+    import httpx
+
+    from core.inference.llama_cpp import LlamaCppBackend
+
+    backend = LlamaCppBackend.__new__(LlamaCppBackend)
+    backend._port = None
+    asked = f"{backend.base_url}/v1/chat/completions"
+
+    class Queue:
+        left = 2
+
+        def set_aside(self):
+            self.left -= 1
+            if self.left == 0:
+                backend._port = 4321
+            return "Qwen" if self.left > 0 else None
+
+    monkeypatch.setattr(gc, "get", lambda: types.SimpleNamespace(set_aside = lambda: None))
+    with pytest.raises(
+        httpx.ConnectError
+    ):  # nothing is coming back: the page says the engine is gone
+        backend._url_once_loaded(asked, None)
+    coming = Queue()
+    monkeypatch.setattr(gc, "get", lambda: coming)
+    there = "http://127.0.0.1:4321/v1/chat/completions"
+    assert backend._url_once_loaded(asked, None) == there
+    assert backend._url_once_loaded(there, None) == there

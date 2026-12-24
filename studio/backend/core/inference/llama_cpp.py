@@ -39688,11 +39688,36 @@ class LlamaCppBackend:
 
     # ── Generation (proxy to llama-server) ────────────────────────
 
+    def _url_once_loaded(
+        self,
+        url: str,
+        cancel_event,
+        seconds: float = 900.0,
+    ) -> str:
+        """Ganjalf: ``url`` of a server that is there. A turn may ask while its model is set aside for a
+        generation on the GPU and is coming back by itself: it is waited for. Unloaded for good, the
+        turn is told so instead of failing on an address without a port."""
+        if self._port is not None and ":None/" not in url:
+            return url
+        from core.inference import gpu_coordinator
+
+        if ":None/" not in url and not gpu_coordinator.get().set_aside():
+            return url
+        ends = time.monotonic() + seconds
+        while gpu_coordinator.get().set_aside() and time.monotonic() < ends:
+            if cancel_event is not None and cancel_event.is_set():
+                raise _LlamaStreamCancelled
+            time.sleep(0.25)
+        if self._port is None:
+            raise httpx.ConnectError("the model was unloaded")
+        return re.sub(r"^http://127\.0\.0\.1:(?:None|\d+)(?=/)", self.base_url, url)
+
     @contextlib.contextmanager
     def _open_stream(self, url: str, payload: dict, cancel_event):
         """Polls cancel_event between short reads (Windows will not wake a blocked recv); re-reads the live read timeout per call; httpcore snapshots it at body start"""
         from core.inference.mcp_images import prepare_image_turn_boundaries
 
+        url = self._url_once_loaded(url, cancel_event)
         if "messages" in payload:
             payload = {
                 **payload,
