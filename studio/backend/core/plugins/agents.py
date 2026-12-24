@@ -1076,7 +1076,9 @@ def _rounds(
             payload["tools"] = llama_grammar_tools(tools)
             payload["tool_choice"] = "auto"
         # Ganjalf: thinking may not eat the whole turn, or the agent ends with nothing to say.
-        payload["thinking_budget_tokens"] = 512 if visual_qc else SUBAGENT_THINKING_BUDGET
+        payload["thinking_budget_tokens"] = (
+            512 if visual_qc else int(agent.get("thinking") or SUBAGENT_THINKING_BUDGET)
+        )
         if visual_qc:
             payload["max_tokens"] = 2048
         if review_final:

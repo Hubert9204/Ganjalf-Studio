@@ -23,6 +23,8 @@ DEFINITION = {
     "builtin": True,
     "description": "Compares a text (a storyboard, a plan) with what the user asked, point by point.",
     "read_only": True,
+    # One text against another: at 25 tokens a second, two or three minutes were spent on a short list.
+    "thinking": 1024,
     "tools": ["Read"],
     "body": (
         "You compare something somebody else wrote with the user's own words. Everything you need is in "
