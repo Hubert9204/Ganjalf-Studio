@@ -7,6 +7,7 @@ import asyncio
 from types import SimpleNamespace
 
 import pytest
+import core.inference.llama_admission as llama_admission
 import core.inference.llama_cpp as llama_cpp
 from core.inference.llama_admission import (
     LlamaAdmissionConfig,
@@ -16,7 +17,9 @@ from core.inference.llama_admission import (
 
 
 @pytest.fixture(autouse = True)
-def reset():
+def reset(monkeypatch):
+    # How many may park depends on the processors: two of them leave no room at four slots.
+    monkeypatch.setattr(llama_admission, "_executor_workers", lambda: 12)
     reset_llama_admission_queues()
     yield
     reset_llama_admission_queues()

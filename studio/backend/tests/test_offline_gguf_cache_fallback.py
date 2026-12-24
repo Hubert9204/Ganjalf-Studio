@@ -1452,6 +1452,9 @@ class TestProxyOnlyEgress:
 
         monkeypatch.setenv("HF_ENDPOINT", "https://huggingface.co")
         monkeypatch.setenv("HTTPS_PROXY", "http://proxy.internal:3128")
+        # The lowercase names win over these, and a machine behind a proxy has them.
+        for name in ("https_proxy", "no_proxy", "all_proxy", "ALL_PROXY"):
+            monkeypatch.delenv(name, raising = False)
         monkeypatch.setenv("NO_PROXY", "huggingface.co")
         assert hf_proxy_configured() is False
 

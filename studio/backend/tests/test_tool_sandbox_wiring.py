@@ -730,7 +730,7 @@ def test_windows_pip_config_dirs_ignore_a_repointed_appdata(tmp_path):
     """pip finds its user pip.ini through the shell, so a repointed %APPDATA% must not hide it."""
     from pip._vendor.platformdirs.windows import get_win_folder
 
-    code = "import sys; sys.path.insert(0, %r); import sitecustomize as s; print(s._win_folder(26, 'APPDATA', 'APPDATA', ''))"
+    code = "import sys; sys.path.insert(0, %r); sys.modules.pop('sitecustomize', None); import sitecustomize as s; print(s._win_folder(26, 'APPDATA', 'APPDATA', ''))"
     env = {k: v for k, v in os.environ.items() if not k.startswith(("PIP_", "_UNSLOTH", "PYTHON"))}
     out = subprocess.run(
         [sys.executable, "-c", code % tools._SANDBOX_SITE_DIR],
@@ -1552,7 +1552,7 @@ def test_python_m_pip_without_orig_argv_is_routed_once_pip_starts(tmp_path):
     }
     code = (
         "import os, runpy, sys; del sys.orig_argv; sys.argv[:] = ['-m'] + sys.argv[1:]; "
-        "sys.path.insert(0, %r); import sitecustomize; "
+        "sys.path.insert(0, %r); sys.modules.pop('sitecustomize', None); import sitecustomize; "
         "runpy.run_module(sys.argv.pop(1), run_name = '__main__', alter_sys = True)"
     ) % tools._SANDBOX_SITE_DIR
     run = [sys.executable, "-c", code]
@@ -1571,7 +1571,7 @@ def test_pip_config_is_read_in_the_locale_encoding(tmp_path):
     conf.write_bytes(b"# caf\xe9\n[install]\ntarget = vendor\n")
     code = (
         "import locale, sys; locale.getpreferredencoding = lambda do_setlocale = True: 'cp1252'; "
-        "sys.path.insert(0, %r); import sitecustomize as s; print(s._config_chooses_location())"
+        "sys.path.insert(0, %r); sys.modules.pop('sitecustomize', None); import sitecustomize as s; print(s._config_chooses_location())"
     ) % tools._SANDBOX_SITE_DIR
     env = {k: v for k, v in os.environ.items() if not k.startswith(("PIP_", "_UNSLOTH", "PYTHON"))}
     out = subprocess.run(
@@ -1629,7 +1629,7 @@ def test_a_preset_prefix_tracks_python_m_pip_without_orig_argv(tmp_path):
     """OS-isolated launches set PIP_PREFIX themselves: on 3.9 a -m pip still gets the exit-status tracking."""
     code = (
         "import runpy, sys; del sys.orig_argv; sys.argv[:] = ['-m', 'pip', '--version']; sys.path.insert(0, %r); "
-        "import sitecustomize as s\n"
+        "sys.modules.pop('sitecustomize', None); import sitecustomize as s\n"
         "try:\n    runpy.run_module('pip', run_name = '__main__', alter_sys = True)\n"
         "except SystemExit:\n    pass\n"
         "print('tracked', bool(s._pip_tracked))"
@@ -2098,7 +2098,7 @@ def test_path_line_files_drop_a_utf8_bom(tmp_path):
     path = tmp_path / "x.pth"
     path.write_bytes(b"\xef\xbb\xbf" + str(tmp_path).encode() + b"\n")
     code = (
-        "import sys; sys.path.insert(0, %r); import sitecustomize as s; print(s._read_pth(%r) == [%r])"
+        "import sys; sys.path.insert(0, %r); sys.modules.pop('sitecustomize', None); import sitecustomize as s; print(s._read_pth(%r) == [%r])"
         % (
             tools._SANDBOX_SITE_DIR,
             str(path),
@@ -2155,7 +2155,7 @@ def test_path_line_files_fall_back_to_the_locale_encoding(tmp_path):
     path.write_bytes(str(source).encode("cp1252") + b"\n")
     code = (
         "import locale, sys; locale.getpreferredencoding = lambda do_setlocale = True: 'cp1252'; "
-        "sys.path.insert(0, %r); import sitecustomize as s; print(s._read_pth(%r) == [%r])"
+        "sys.path.insert(0, %r); sys.modules.pop('sitecustomize', None); import sitecustomize as s; print(s._read_pth(%r) == [%r])"
     ) % (tools._SANDBOX_SITE_DIR, str(path), str(source))
     env = {k: v for k, v in os.environ.items() if not k.startswith(("PIP_", "_UNSLOTH", "PYTHON"))}
     out = subprocess.run(
@@ -2196,7 +2196,7 @@ def test_a_note_named_with_this_processes_pid_is_still_read(tmp_path):
         "import os, sys; prefix = sys.argv[1]; site = sys.argv[2]\n"
         "open(os.path.join(prefix, '.unsloth-installing-' + str(os.getpid())), 'w').write("
         "os.path.abspath(site) + '\\tunsloth_same_pid-1.0.dist-info\\t1000000000\\n')\n"
-        "sys.path.insert(0, %r)\nimport sitecustomize"
+        "sys.path.insert(0, %r)\nsys.modules.pop('sitecustomize', None)\nimport sitecustomize"
     ) % tools._SANDBOX_SITE_DIR
     env = {
         **{
@@ -2223,7 +2223,7 @@ def test_an_unheld_note_on_nfs_reads_as_dead(tmp_path):
     note = tmp_path / ".unsloth-installing-1-ab"
     note.write_text("")
     code = (
-        "import errno, fcntl, os, sys, types; sys.path.insert(0, %r); import sitecustomize as s\n"
+        "import errno, fcntl, os, sys, types; sys.path.insert(0, %r); sys.modules.pop('sitecustomize', None); import sitecustomize as s\n"
         "def flock(fd, op):\n"
         "    if op & fcntl.LOCK_EX and fcntl.fcntl(fd, fcntl.F_GETFL) & os.O_ACCMODE == os.O_RDONLY:\n"
         "        raise OSError(errno.EBADF, 'Bad file descriptor')\n"
@@ -2248,7 +2248,7 @@ def test_each_prune_pass_rereads_live_notes(tmp_path):
         "fcntl.flock(fd, fcntl.LOCK_EX); print('held', flush = True); time.sleep(60)"
     )
     code = (
-        "import subprocess, sys; sys.path.insert(0, %r); import sitecustomize as s\n"
+        "import subprocess, sys; sys.path.insert(0, %r); sys.modules.pop('sitecustomize', None); import sitecustomize as s\n"
         "exec(sys.argv[1])\n"
         "p = subprocess.Popen([sys.executable, '-c', sys.argv[2], sys.argv[3], sys.argv[4]], stdout = subprocess.PIPE, text = True)\n"
         "assert p.stdout.readline().strip() == 'held'\n"
@@ -2288,7 +2288,7 @@ def test_a_preloaded_namespace_gets_a_path_line_editable_portion(tmp_path):
     (root / "unsloth_preloaded_ns" / "child.py").write_text("")
     code = (
         "import sys; sys.path.insert(0, %r); import unsloth_preloaded_ns as ns\n"
-        "sys.path.insert(0, %r); import sitecustomize as s; sys.path.append(%r)\n"
+        "sys.path.insert(0, %r); sys.modules.pop('sitecustomize', None); import sitecustomize as s; sys.path.append(%r)\n"
         "f = s._SessionPackagesFinder([], [], [%r])\n"
         "spec = f.find_spec('unsloth_preloaded_ns.child', ns.__path__)\nprint(spec.origin)"
     ) % (str(studio), tools._SANDBOX_SITE_DIR, str(root), str(root))
@@ -2302,7 +2302,7 @@ def test_a_preloaded_namespace_gets_a_path_line_editable_portion(tmp_path):
 def test_notes_without_flock_are_written_in_place_and_removed(tmp_path):
     """Windows has no flock: notes go straight to their name (no .tmp left behind) and _release drops them."""
     code = (
-        "import sys; sys.path.insert(0, %r); import sitecustomize as s; s._fcntl = lambda: None\n"
+        "import sys; sys.path.insert(0, %r); sys.modules.pop('sitecustomize', None); import sitecustomize as s; s._fcntl = lambda: None\n"
         "p = sys.argv[1]; fd = s._write_held(p, ['x\\n']); import os; print(fd, os.path.exists(p), os.listdir(os.path.dirname(p)))\n"
         "s._release(fd, p); print(os.listdir(os.path.dirname(p)))"
     ) % tools._SANDBOX_SITE_DIR

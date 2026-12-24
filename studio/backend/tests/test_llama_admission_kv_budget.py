@@ -235,7 +235,10 @@ class TestTheRouteHelpers:
 class TestParkedLeasesStillHoldTheirKV:
     """A parked lease gives back its slot but keeps its KV, so parking must not reopen the whole cache."""
 
-    def test_parking_does_not_reopen_the_whole_cache(self):
+    def test_parking_does_not_reopen_the_whole_cache(self, monkeypatch):
+        # Two processors leave no thread to park at four slots; that rule has its own tests.
+        monkeypatch.setattr("core.inference.llama_admission._executor_workers", lambda: 12)
+
         async def scenario():
             queue = LlamaAdmissionQueue("test")
             first = await _reserve(queue, capacity = 4, tokens = 1500, budget = 2048)
