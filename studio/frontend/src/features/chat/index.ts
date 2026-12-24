@@ -278,6 +278,7 @@ export type {
 } from "./stores/sidebar-organization-store";
 export { useChatPreferencesStore } from "./stores/chat-preferences-store";
 export {
+  COMPACTION_NOTICE_KEY,
   COMPACTION_NOTICE_LABEL,
   COMPACTION_NOTICE_TEXT,
   type CompactionNoticeKind,
@@ -285,7 +286,7 @@ export {
   compactionNoticeKind,
   promptWasShortened,
   toolResultsDropped,
-  toolResultsDroppedText,
+  toolResultsGone,
 } from "./utils/context-truncation";
 export { cloudCompactionTrigger } from "./utils/auto-compaction";
 export { SectionNameDialog } from "./components/section-name-dialog";

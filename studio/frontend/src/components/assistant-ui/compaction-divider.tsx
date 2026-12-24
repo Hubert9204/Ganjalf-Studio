@@ -11,15 +11,16 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import {
-  COMPACTION_NOTICE_LABEL,
+  COMPACTION_NOTICE_KEY,
   COMPACTION_NOTICE_TEXT,
   type CompactionNoticeKind,
   type ContextTruncation,
   compactionNoticeKind,
   promptWasShortened,
   toolResultsDropped,
-  toolResultsDroppedText,
+  toolResultsGone,
 } from "@/features/chat";
+import { useT } from "@/i18n";
 import { cn } from "@/lib/utils";
 
 const DetailRow: FC<{ label: string; value: ReactNode }> = ({
@@ -39,6 +40,7 @@ export const CompactionDivider: FC<
     | { truncation?: undefined; pending: true; onCancel?: () => void }
   ) & { className?: string; /** A cloud connection summarizes instead of starting a checkpoint. */ cloud?: boolean }
 > = ({ truncation, pending, onCancel, className, cloud }) => {
+  const t = useT();
   if (pending) {
     return (
       <DividerRule
@@ -75,7 +77,7 @@ export const CompactionDivider: FC<
   const divider = (
     <DividerRule
       className={lostToolResults ? "" : className}
-      label={COMPACTION_NOTICE_LABEL[kind]}
+      label={t(COMPACTION_NOTICE_KEY[kind])}
       kind={kind}
       warning={lostToolResults > 0}
     >
@@ -117,7 +119,7 @@ export const CompactionDivider: FC<
         data-testid="tool-results-dropped-notice"
         className="mx-auto w-full max-w-(--thread-content-max-width) text-center text-amber-700 text-xs dark:text-amber-400"
       >
-        {toolResultsDroppedText(truncation)}
+        {t("chatUi.toolResultsGone", toolResultsGone(truncation))}
       </p>
     </div>
   );

@@ -95,18 +95,23 @@ export function toolResultsDropped(truncation: ContextTruncation | undefined): n
   return typeof n === "number" && Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
 }
 
-export function toolResultsDroppedText(truncation: ContextTruncation): string {
-  const n = toolResultsDropped(truncation);
+/** The values of the notice (chatUi.toolResultsGone). */
+export function toolResultsGone(truncation: ContextTruncation): { count: number; size: string } {
   const window = truncation.context_length;
-  const size =
-    typeof window === "number" && window > 0
-      ? `${Math.round(window / 1024)}k-token context`
-      : "context";
-  return (
-    `${n} tool result${n === 1 ? " was" : "s were"} dropped to make room, so the model may answer from work it can no longer see. ` +
-    `The ${size} is too small for this task: raise Context Length in the model settings and retry.`
-  );
+  return {
+    count: toolResultsDropped(truncation),
+    size: typeof window === "number" && window > 0 ? `${Math.round(window / 1000)}k` : "?",
+  };
 }
+
+/** The label of the divider, in the chosen language. */
+export const COMPACTION_NOTICE_KEY = {
+  compacted: "chatUi.contextCompacted",
+  summarized: "chatUi.messagesSummarized",
+  "summarized-by-provider": "chatUi.messagesSummarized",
+  dropped: "chatUi.messagesDropped",
+  "dropped-after-failed-summary": "chatUi.messagesDropped",
+} as const satisfies Record<CompactionNoticeKind, string>;
 
 export type CompactionFailureReason = "cut_off" | "timed_out" | "empty" | "error";
 
