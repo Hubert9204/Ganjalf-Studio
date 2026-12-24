@@ -96,6 +96,8 @@ def click_open(
         )
     except Exception:  # noqa: BLE001 - the probe below records the failure
         pass
+    # It says open at once and grows for 200 ms: the next card is still moving, and a click on it is lost.
+    settle(page)
 
 
 def open_page(
