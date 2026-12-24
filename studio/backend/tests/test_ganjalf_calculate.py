@@ -1,0 +1,110 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Arithmetic with units: right numbers, and an error where the units do not agree."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from core.engineering import calculate, programs, service
+
+
+def _said(*steps, **more):
+    return programs.guarded(lambda: calculate.simulate({"steps": list(steps), **more}))
+
+
+@pytest.mark.parametrize(
+    ("step", "result"),
+    [
+        ("1/(2*pi*4.7 kohm*100 nF) in Hz", "338.628 Hz"),
+        ("k_B*300 K/q_e in mV", "25.852 mV"),
+        ("0.5 V/us/(2*pi*10 V) in kHz", "7.95775 kHz"),
+        ("85 degC + 40 K/W*1.5 W in degC", "145 degC"),
+        ("parallel(1 kohm, 2.2 kohm)", "687.5 ohm"),
+        ("(12 V)^2/8 ohm", "18 W"),
+        ("3 Ah*3.7 V in Wh", "11.1 Wh"),
+        ("db(10)", "20"),
+        ("dbp(18 W/1 mW)", "42.5527"),
+        ("sin(30 deg)", "0.5"),
+        ("e24(1.59 kohm) in kohm", "1.6 kohm"),
+        ("e12(480 ohm)", "470 ohm"),
+        ("e96(4.7 kohm)", "4.75 kohm"),
+        ("e12(9.8 kohm)", "10 kohm"),
+        ("5% * 3 V", "150 mV"),
+        ("4,7 kohm".replace(",", "."), "4.7 kohm"),
+        ("10 µF * 5 V", "50 uC"),
+        ("2 kΩ * 3 mA", "6 V"),
+        ("0.5 * 1.2 kg/m^3 * (30 m/s)^2 in Pa", "540 Pa"),
+        ("80 kg*g0 in N", "784.532 N"),
+        ("-3 V + 1 V", "-2 V"),
+        ("1/(4.7 kohm*100 nF)", "2127.66 1/s"),
+        ("0 V", "0 V"),
+        ("1e-14 A", "10 fA"),
+    ],
+)
+def test_results(step, result):
+    said = _said(f"x = {step}")
+    assert said.get("results") == {"x": result}, said
+
+
+@pytest.mark.parametrize(
+    ("step", "why"),
+    [
+        ("5 V + 3 A", "cannot add V and A"),
+        ("exp(0.65 V)", "exp needs a number without unit, not V"),
+        ("10k", "write it whole, such as kohm"),
+        ("4 V in A", "V cannot be shown in A"),
+        ("5 parsec", "unknown unit"),
+        ("1/0", "division by zero"),
+        ("sqrt(0-4)", "root of a negative"),
+        ("9**9**9", "exponent is too large"),
+        ("__import__('os').system('id')", "only numbers"),
+        ("(1).__class__", "only numbers"),
+        ("[1 for x in (1,)]", "cannot be read"),
+        ("open('/etc/passwd')", "unknown function open"),
+        ("parallel(1 V, 1 A)", "parallel"),
+        ("2 **", "cannot be read"),
+        ("(" * 300 + "1" + ")" * 300, ""),
+        ("1 in open('x')", "unknown function"),
+    ],
+)
+def test_what_makes_no_sense_is_an_error(step, why):
+    said = _said(f"x = {step}")
+    assert said["ok"] is False and why in said["error"], said
+
+
+def test_a_name_of_the_user_wins_over_a_unit_but_not_after_a_number():
+    said = _said("C = 100 nF", "Q = C * 5 V", "q = 2 C")
+    assert said["results"] == {"C": "100 nF", "Q": "500 nC", "q": "2 C"}
+    assert "taken" in _said("pi = 3")["error"]
+
+
+def test_the_worst_cases_come_from_the_corners():
+    said = _said("R = 1 kohm", "C = 100 nF", "f = 1/(2*pi*R*C) in Hz", tolerances = {"R": 1, "C": 10})
+    assert said["worst_cases"]["f"] == "1432.54 Hz to 1786.25 Hz"
+    assert "not one of the names" in _said("a = 1", tolerances = {"b": 5})["error"]
+
+
+@pytest.mark.parametrize(
+    ("text", "offered"),
+    [
+        ("quanta potenza dissipa una resistenza da 100 ohm con 5 V?", True),
+        ("dimensiona un partitore", True),
+        ("ci vediamo il 5 a settembre", False),
+        ("scrivimi una storia di 3 pagine", False),
+        ("un gioco con 10 armi e un boss", False),
+    ],
+)
+def test_offered_where_there_are_quantities(tmp_path, text, offered):
+    names = [t["function"]["name"] for t in service.offered(text, str(tmp_path))]
+    assert ("calculate" in names) is offered
+
+
+def test_through_the_tool_and_without_asking_first(tmp_path):
+    from core.inference.tools import is_potentially_unsafe_tool_call
+
+    said = json.loads(service.tool("calculate", {"steps": ["P = 5 V * 2 A"]}, str(tmp_path)))
+    assert said["results"] == {"P": "10 W"}
+    assert is_potentially_unsafe_tool_call("calculate", {"steps": []}) is False
+    assert list(tmp_path.iterdir()) == []

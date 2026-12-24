@@ -8,7 +8,7 @@ import os
 import re
 from typing import Any
 
-from . import circuit, digital, programs
+from . import calculate, circuit, digital, programs
 
 _CIRCUIT = re.compile(
     r"\b(ng?spice|ltspice|netlist|circuit\w*|amplificator\w*|amplifier\w*|op-?amps?|operazional\w+|"
@@ -22,14 +22,22 @@ _DIGITAL = re.compile(
     r"\bmacchin\w+ a stati\b|\bstate machine\w*|\bcontator\w+ (binari|modulo|sincron)\w*|\breti? logic\w+",
     re.IGNORECASE,
 )
+# Case counts for the units: "5 A" is a current, "5 a settembre" is not.
+_CALCULATION = re.compile(
+    r"\b(?i:dimension(a|are|amento|iamo)|unit[àa] di misura|units? of measure|potenza dissipata|"
+    r"caduta di tensione|frequenza di taglio|cut-?off frequency|voltage drop|legge di ohm|ohm's law|"
+    r"thermal resistance|resistenza termica|momento torcente|torque)\b|"
+    r"\d\s*(?:[kMGmunpµμ]?(?:ohm|Ohm|Ω|Hz|V|W|F|H|Pa|J|Wb|Nm|Wh)|[mk]?A|mAh|Ah)(?![A-Za-z0-9])"
+)
 TOOLS = {
+    "calculate": (calculate, _CALCULATION, ()),
     "simulate_circuit": (circuit, _CIRCUIT, (".cir", ".net", ".sp", ".asc", ".kicad_sch")),
     "simulate_digital": (digital, _DIGITAL, (".v", ".sv", ".vhd", ".vhdl")),
 }
 
 TIP = (
-    "For electronics, work out the expected values by hand first, then simulate with the tool and compare: "
-    "pass your values as expected. State units, and which numbers are calculated, simulated or from a "
+    "Work out physical quantities with calculate, which checks the units. For a circuit find the expected "
+    "values first, then simulate it and compare: pass your values as expected. State units, and which numbers are calculated, simulated or from a "
     "document. A simulation is not a proof that the real circuit works or is safe: with mains voltage, "
     "high current, lithium batteries or medical use, say that a qualified person must check it."
 )
@@ -49,8 +57,8 @@ def offered(text: str, workdir: str) -> list[dict]:
     for module, about, suffixes in TOOLS.values():
         if (
             about.search(text[-4000:])
-            or module.AREA in names
-            or any(n.lower().endswith(suffixes) for n in names)
+            or getattr(module, "AREA", None) in names
+            or (suffixes and any(n.lower().endswith(suffixes) for n in names))
         ):
             out.append(module.TOOL)
     return out

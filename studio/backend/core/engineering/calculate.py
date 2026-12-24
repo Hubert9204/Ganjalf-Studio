@@ -1,0 +1,477 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Ganjalf: the ``calculate`` tool. Arithmetic with units of measure: a sum of volts and amperes, or the
+exponential of a voltage, is an error and not a number.
+
+Nothing is executed: the expressions are read into a tree and only the operations below exist.
+"""
+
+from __future__ import annotations
+
+import ast
+import itertools
+import math
+import re
+from dataclasses import dataclass
+from typing import Any, Callable
+
+from .programs import EngineeringError
+
+BASE = ("m", "kg", "s", "A", "K", "mol", "cd")
+_NONE = (0.0,) * 7
+_MAX_STEPS = 40
+_MAX_CORNERS = 10
+
+TOOL = {
+    "type": "function",
+    "function": {
+        "name": "calculate",
+        "description": (
+            "Exact arithmetic with units of measure: use it for every calculation with physical "
+            "quantities instead of working it out in your head. Units are checked, so a wrong formula "
+            "often shows by itself. Each step is 'name = expression', later steps use the names of the "
+            "earlier ones; add 'in unit' to choose the unit of the result. Every number needs its unit: "
+            "4.7 kohm, 100 nF, 10 V/us, 25 degC. Functions: sqrt exp ln log10 sin cos tan atan atan2 "
+            "(radians, or 30 deg) abs min max parallel(a, b, ...) db(ratio of amplitudes) dbp(ratio of "
+            "powers), e12 e24 e96 (nearest standard value). Constants: pi q_e k_B eps0 mu0 c0 g0 N_A "
+            "h_P. With tolerances, the worst cases come back too."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "steps": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": (
+                        "e.g. ['R = 4.7 kohm', 'C = 100 nF', 'f = 1/(2*pi*R*C) in Hz', 'w = 2*pi*f']"
+                    ),
+                },
+                "tolerances": {
+                    "type": "object",
+                    "additionalProperties": {"type": "number"},
+                    "description": 'optional, percent for each name, e.g. {"R": 1, "C": 10}',
+                },
+            },
+            "required": ["steps"],
+        },
+    },
+}
+
+
+@dataclass(frozen = True)
+class Quantity:
+    value: float
+    dims: tuple[float, ...] = _NONE
+
+    @property
+    def plain(self) -> bool:
+        return self.dims == _NONE
+
+
+def _dims(**powers: float) -> tuple[float, ...]:
+    return tuple(float(powers.get(name, 0)) for name in BASE)
+
+
+# name: (size in SI, dimensions, whether it takes a prefix)
+_W = _dims(kg = 1, m = 2, s = -3)
+_V = _dims(kg = 1, m = 2, s = -3, A = -1)
+_UNITS: dict[str, tuple[float, tuple[float, ...], bool]] = {
+    "m": (1, _dims(m = 1), True),
+    "g": (1e-3, _dims(kg = 1), True),
+    "s": (1, _dims(s = 1), True),
+    "A": (1, _dims(A = 1), True),
+    "K": (1, _dims(K = 1), True),
+    "mol": (1, _dims(mol = 1), True),
+    "cd": (1, _dims(cd = 1), False),
+    "V": (1, _V, True),
+    "W": (1, _W, True),
+    "VA": (1, _W, True),
+    "var": (1, _W, True),
+    "ohm": (1, _dims(kg = 1, m = 2, s = -3, A = -2), True),
+    "S": (1, _dims(kg = -1, m = -2, s = 3, A = 2), True),
+    "F": (1, _dims(kg = -1, m = -2, s = 4, A = 2), True),
+    "H": (1, _dims(kg = 1, m = 2, s = -2, A = -2), True),
+    "C": (1, _dims(A = 1, s = 1), True),
+    "Hz": (1, _dims(s = -1), True),
+    "J": (1, _dims(kg = 1, m = 2, s = -2), True),
+    "eV": (1.602176634e-19, _dims(kg = 1, m = 2, s = -2), True),
+    "N": (1, _dims(kg = 1, m = 1, s = -2), True),
+    "Pa": (1, _dims(kg = 1, m = -1, s = -2), True),
+    "bar": (1e5, _dims(kg = 1, m = -1, s = -2), True),
+    "T": (1, _dims(kg = 1, s = -2, A = -1), True),
+    "Wb": (1, _dims(kg = 1, m = 2, s = -2, A = -1), True),
+    "L": (1e-3, _dims(m = 3), True),
+    "Wh": (3600, _dims(kg = 1, m = 2, s = -2), True),
+    "Ah": (3600, _dims(A = 1, s = 1), True),
+    "min": (60, _dims(s = 1), False),
+    "h": (3600, _dims(s = 1), False),
+    "rad": (1, _NONE, True),
+    "deg": (math.pi / 180, _NONE, False),
+    "rpm": (1 / 60, _dims(s = -1), False),
+    "percent": (0.01, _NONE, False),
+    "ppm": (1e-6, _NONE, False),
+    "atm": (101325, _dims(kg = 1, m = -1, s = -2), False),
+    "inch": (0.0254, _dims(m = 1), False),
+    "mil": (2.54e-5, _dims(m = 1), False),
+}
+# The Greek letter and the ohm sign are two characters that look alike; so are the two micro signs.
+_ALIASES = {
+    "\u03a9": "ohm",
+    "\u2126": "ohm",
+    "Ohm": "ohm",
+    "ohms": "ohm",
+    "%": "percent",
+    "°": "deg",
+    "l": "L",
+}
+_PREFIXES = {
+    "f": 1e-15, "p": 1e-12, "n": 1e-9, "u": 1e-6, "\u00b5": 1e-6, "\u03bc": 1e-6, "m": 1e-3, "c": 1e-2,
+    "d": 1e-1, "k": 1e3, "M": 1e6, "G": 1e9, "T": 1e12,
+}  # fmt: skip
+_CONSTANTS = {
+    "pi": Quantity(math.pi),
+    "q_e": Quantity(1.602176634e-19, _UNITS["C"][1]),
+    "k_B": Quantity(1.380649e-23, _dims(kg = 1, m = 2, s = -2, K = -1)),
+    "eps0": Quantity(8.8541878188e-12, _dims(kg = -1, m = -3, s = 4, A = 2)),
+    "mu0": Quantity(1.25663706127e-6, _dims(kg = 1, m = 1, s = -2, A = -2)),
+    "c0": Quantity(299792458.0, _dims(m = 1, s = -1)),
+    "g0": Quantity(9.80665, _dims(m = 1, s = -2)),
+    "N_A": Quantity(6.02214076e23, _dims(mol = -1)),
+    "h_P": Quantity(6.62607015e-34, _dims(kg = 1, m = 2, s = -1)),
+}
+# What a result is shown in when no unit is asked for. 1/s stays 1/s: it may be an angular frequency.
+_SHOWN = ("V", "A", "ohm", "F", "H", "W", "J", "N", "Pa", "T", "Wb", "C", "S", "s", "m", "K", "mol")
+
+
+def unit(name: str) -> Quantity:
+    name = _ALIASES.get(name, name)
+    found = _UNITS.get(name)
+    if found:
+        return Quantity(found[0], found[1])
+    head, tail = name[:1], _ALIASES.get(name[1:], name[1:])
+    if head in _PREFIXES and tail in _UNITS and _UNITS[tail][2]:
+        return Quantity(_PREFIXES[head] * _UNITS[tail][0], _UNITS[tail][1])
+    if name in _PREFIXES:
+        raise EngineeringError(
+            f"'{name}' alone is no unit: write it whole, such as {name}ohm or {name}Hz"
+        )
+    raise EngineeringError(f"unknown unit or name: {name}")
+
+
+def dims_text(dims: tuple[float, ...]) -> str:
+    if dims == _NONE:
+        return "no unit"
+    for name in _SHOWN:
+        if _UNITS[name][1] == dims:
+            return name
+    for name in ("V", "A", "W", "N"):
+        for other in ("s", "m", "K", "A", "Hz"):
+            left, right = _UNITS[name][1], _UNITS[other][1]
+            if dims == tuple(x - y for x, y in zip(left, right)):
+                return f"{name}/{other}"
+    up = [f"{n}{'' if p == 1 else f'^{p:g}'}" for n, p in zip(BASE, dims) if p > 0]
+    down = [f"{n}{'' if p == -1 else f'^{-p:g}'}" for n, p in zip(BASE, dims) if p < 0]
+    text = "*".join(up) or "1"
+    return text + (f"/({'*'.join(down)})" if len(down) > 1 else f"/{down[0]}" if down else "")
+
+
+# ---------------------------------------------------------------- operations
+
+
+def _same(a: Quantity, b: Quantity, what: str) -> None:
+    if a.dims != b.dims:
+        raise EngineeringError(f"cannot {what} {dims_text(a.dims)} and {dims_text(b.dims)}")
+
+
+def _pure(name: str, function: Callable[[float], float]) -> Callable[..., Quantity]:
+    def call(x: Quantity) -> Quantity:
+        if not x.plain:
+            raise EngineeringError(f"{name} needs a number without unit, not {dims_text(x.dims)}")
+        return Quantity(function(x.value))
+
+    return call
+
+
+def _power(a: Quantity, b: Quantity) -> Quantity:
+    if not b.plain:
+        raise EngineeringError("an exponent has no unit")
+    if abs(b.value) > 400:
+        raise EngineeringError("the exponent is too large")
+    result = a.value**b.value
+    if isinstance(result, complex):
+        raise EngineeringError("the root of a negative number")
+    return Quantity(result, tuple(round(d * b.value, 9) + 0.0 for d in a.dims))
+
+
+def _pick(chosen: Callable) -> Callable[..., Quantity]:
+    def call(*many: Quantity) -> Quantity:
+        for other in many[1:]:
+            _same(many[0], other, "compare")
+        return Quantity(chosen(q.value for q in many), many[0].dims)
+
+    return call
+
+
+def _parallel(*many: Quantity) -> Quantity:
+    for other in many[1:]:
+        _same(many[0], other, "put in parallel")
+    if any(q.value == 0 for q in many):
+        return Quantity(0.0, many[0].dims)
+    return Quantity(1 / sum(1 / q.value for q in many), many[0].dims)
+
+
+_E24 = (
+    10, 11, 12, 13, 15, 16, 18, 20, 22, 24, 27, 30, 33, 36, 39, 43, 47, 51, 56, 62, 68, 75, 82, 91,
+)  # fmt: skip
+
+
+def _series(values: tuple[float, ...]) -> Callable[[Quantity], Quantity]:
+    def call(x: Quantity) -> Quantity:
+        if x.value <= 0:
+            raise EngineeringError("a standard value is of a positive quantity")
+        # Decades by powers of ten of the unit as written do not matter: the series repeats in each.
+        decade = 10.0 ** math.floor(math.log10(x.value))
+        near = [v / values[0] * decade * scale for scale in (0.1, 1, 10) for v in values]
+        return Quantity(min(near, key = lambda n: abs(math.log(n / x.value))), x.dims)
+
+    return call
+
+
+def _atan2(a: Quantity, b: Quantity) -> Quantity:
+    _same(a, b, "compare")
+    return Quantity(math.atan2(a.value, b.value))
+
+
+def _decibel(factor: float) -> Callable[[float], float]:
+    return lambda ratio: factor * math.log10(abs(ratio))
+
+
+_FUNCTIONS: dict[str, tuple[int, int, Callable[..., Quantity]]] = {
+    "sqrt": (1, 1, lambda x: _power(x, Quantity(0.5))),
+    "abs": (1, 1, lambda x: Quantity(abs(x.value), x.dims)),
+    "min": (1, 50, _pick(min)),
+    "max": (1, 50, _pick(max)),
+    "parallel": (2, 50, _parallel),
+    "atan2": (2, 2, _atan2),
+    "e12": (1, 1, _series(_E24[::2])),
+    "e24": (1, 1, _series(_E24)),
+    "e96": (1, 1, _series(tuple(round(100 * 10 ** (i / 96)) for i in range(96)))),
+    "db": (1, 1, _pure("db", _decibel(20))),
+    "dbp": (1, 1, _pure("dbp", _decibel(10))),
+    **{
+        name: (1, 1, _pure(name, function))
+        for name, function in {
+            "exp": math.exp,
+            "ln": math.log,
+            "log": math.log10,
+            "log10": math.log10,
+            "log2": math.log2,
+            "sin": math.sin,
+            "cos": math.cos,
+            "tan": math.tan,
+            "asin": math.asin,
+            "acos": math.acos,
+            "atan": math.atan,
+            "sinh": math.sinh,
+            "cosh": math.cosh,
+            "tanh": math.tanh,
+        }.items()
+    },
+}
+
+
+# ---------------------------------------------------------------- reading an expression
+
+_NUMBER_UNIT = re.compile(
+    r"(?<![\w.])((?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*(degC|[A-Za-z\u00b5\u03bc\u03a9\u2126°%][A-Za-z\u03a9\u2126]*)?"
+)
+
+
+def _source(text: str) -> str:
+    text = text.replace("^", "**").replace("·", "*").replace("×", "*").replace("−", "-")
+
+    def quantity(match: re.Match) -> str:
+        number, name = match.group(1), match.group(2)
+        # "3 in ..." is cut off before; a name after a number is always its unit.
+        return f"({number}*U_({name!r}))" if name else number
+
+    return _NUMBER_UNIT.sub(quantity, text)
+
+
+def _evaluate(
+    node: ast.AST,
+    names: dict[str, Quantity],
+    depth: int = 0,
+) -> Quantity:
+    if depth > 60:
+        raise EngineeringError("the expression is nested too deeply")
+    below = depth + 1
+    if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+        return Quantity(float(node.value))
+    if isinstance(node, ast.Name):
+        for known in (names, _CONSTANTS):
+            if node.id in known:
+                return known[node.id]
+        return unit(node.id)
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
+        inner = _evaluate(node.operand, names, below)
+        return Quantity(-inner.value, inner.dims) if isinstance(node.op, ast.USub) else inner
+    if isinstance(node, ast.BinOp):
+        right = node.right
+        if (
+            isinstance(node.op, ast.Mult)
+            and isinstance(right, ast.Call)
+            and isinstance(right.func, ast.Name)
+            and right.func.id == "U_"
+        ):
+            number, name = _evaluate(node.left, names, below), right.args[0].value  # type: ignore[attr-defined]
+            if name == "degC":
+                return Quantity(number.value + 273.15, _UNITS["K"][1])
+            size = unit(name)
+            return Quantity(number.value * size.value, size.dims)
+        a, b = _evaluate(node.left, names, below), _evaluate(right, names, below)
+        if isinstance(node.op, (ast.Add, ast.Sub)):
+            _same(a, b, "add" if isinstance(node.op, ast.Add) else "subtract")
+            sign = 1 if isinstance(node.op, ast.Add) else -1
+            return Quantity(a.value + sign * b.value, a.dims)
+        if isinstance(node.op, ast.Mult):
+            return Quantity(a.value * b.value, tuple(x + y for x, y in zip(a.dims, b.dims)))
+        if isinstance(node.op, ast.Div):
+            return Quantity(a.value / b.value, tuple(x - y for x, y in zip(a.dims, b.dims)))
+        if isinstance(node.op, ast.Pow):
+            return _power(a, b)
+    if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and not node.keywords:
+        found = _FUNCTIONS.get(node.func.id)
+        if found is None:
+            raise EngineeringError(
+                f"unknown function {node.func.id}: there are {', '.join(_FUNCTIONS)}"
+            )
+        least, most, function = found
+        if not least <= len(node.args) <= most:
+            raise EngineeringError(f"{node.func.id} got {len(node.args)} values")
+        return function(*(_evaluate(arg, names, below) for arg in node.args))
+    raise EngineeringError("only numbers with units, names, + - * / ^ and the listed functions")
+
+
+_STEP = re.compile(r"^\s*(?:([A-Za-z_]\w*)\s*=(?!=)\s*)?(.+?)(?:\s+in\s+([^=]+?))?\s*$", re.DOTALL)
+
+
+@dataclass(frozen = True)
+class Step:
+    name: str
+    tree: ast.AST
+    shown_in: str
+    text: str
+
+
+def _read(text: str, number: int) -> Step:
+    if len(text) > 600:
+        raise EngineeringError(f"step {number} is too long")
+    match = _STEP.match(text)
+    name, expression, shown_in = match.groups() if match else (None, "", None)
+    if name in _CONSTANTS or name in _FUNCTIONS or name == "U_":
+        raise EngineeringError(f"step {number}: {name} is taken, use another name")
+    try:
+        tree = ast.parse(_source(expression), mode = "eval").body
+    except (SyntaxError, ValueError, MemoryError, RecursionError):
+        raise EngineeringError(f"step {number} cannot be read: {text.strip()[:80]!r}") from None
+    return Step(name or f"step{number}", tree, (shown_in or "").strip(), text.strip())
+
+
+def _run(steps: list[Step], factors: dict[str, float]) -> dict[str, Quantity]:
+    names: dict[str, Quantity] = {}
+    for number, step in enumerate(steps, 1):
+        try:
+            found = _evaluate(step.tree, names)
+            if not math.isfinite(found.value):
+                raise EngineeringError("the result is not a finite number")
+        except EngineeringError as exc:
+            raise EngineeringError(f"step {number} ({step.text[:80]}): {exc}") from None
+        except (ZeroDivisionError, OverflowError, ValueError) as exc:
+            raise EngineeringError(f"step {number} ({step.text[:80]}): {exc}") from None
+        factor = factors.get(step.name, 1.0)
+        names[step.name] = Quantity(found.value * factor, found.dims)
+    return names
+
+
+# ---------------------------------------------------------------- showing a result
+
+
+def _number(value: float) -> str:
+    return f"{value:.6g}"
+
+
+def show(quantity: Quantity, wanted: str = "") -> str:
+    if wanted == "degC":
+        if quantity.dims != _UNITS["K"][1]:
+            raise EngineeringError(f"{dims_text(quantity.dims)} is not a temperature")
+        return f"{_number(quantity.value - 273.15)} degC"
+    if wanted:
+        try:
+            size = _evaluate(ast.parse(wanted.replace("^", "**"), mode = "eval").body, {})
+        except SyntaxError:
+            raise EngineeringError(f"{wanted[:40]!r} is not a unit") from None
+        if size.dims != quantity.dims:
+            raise EngineeringError(f"{dims_text(quantity.dims)} cannot be shown in {wanted}")
+        return f"{_number(quantity.value / size.value)} {wanted}"
+    if quantity.plain:
+        return _number(quantity.value)
+    name = dims_text(quantity.dims)
+    if name not in _SHOWN or name == "K" or quantity.value == 0:
+        return f"{_number(quantity.value)} {name}"
+    power = min(12, max(-15, 3 * math.floor(math.log10(abs(quantity.value)) / 3 + 1e-12)))
+    prefix = {v: k for k, v in _PREFIXES.items() if k in "fpnumkMGT"}
+    scale = 10.0**power
+    letter = "" if power == 0 else next(p for v, p in prefix.items() if math.isclose(v, scale))
+    return f"{_number(quantity.value / scale)} {letter}{name}"
+
+
+def simulate(
+    arguments: dict,
+    workdir: str = "",
+    cancel_event = None,
+) -> dict:
+    """The answer to one call. Named as in the other tools."""
+    given = arguments.get("steps")
+    if isinstance(given, str):
+        given = [line for line in re.split(r"[;\n]", given) if line.strip()]
+    if not isinstance(given, list) or not given or len(given) > _MAX_STEPS:
+        raise EngineeringError(f"steps is a list of 1 to {_MAX_STEPS} lines, 'name = expression'")
+    steps = [_read(str(text), number) for number, text in enumerate(given, 1)]
+    names = _run(steps, {})
+    results = {}
+    for number, step in enumerate(steps, 1):
+        try:
+            results[step.name] = show(names[step.name], step.shown_in)
+        except EngineeringError as exc:
+            raise EngineeringError(f"step {number} ({step.text[:80]}): {exc}") from None
+    answer: dict = {"ok": True, "results": results}
+    tolerances = arguments.get("tolerances") or {}
+    if tolerances:
+        answer["worst_cases"] = _worst(steps, tolerances)
+    return answer
+
+
+def _worst(steps: list[Step], tolerances: Any) -> dict:
+    known = {step.name for step in steps}
+    if not isinstance(tolerances, dict) or len(tolerances) > _MAX_CORNERS:
+        raise EngineeringError(f"tolerances: at most {_MAX_CORNERS} names, each with a percent")
+    for name, percent in tolerances.items():
+        if name not in known or isinstance(percent, bool) or not isinstance(percent, (int, float)):
+            raise EngineeringError(f"tolerances: {name} is not one of the names, with a percent")
+        if not 0 <= percent < 100:
+            raise EngineeringError(f"tolerances: {name} from 0 to 100 percent")
+    names = list(tolerances)
+    low: dict[str, Quantity] = {}
+    high: dict[str, Quantity] = {}
+    for signs in itertools.product((-1, 1), repeat = len(names)):
+        factors = {n: 1 + s * tolerances[n] / 100 for n, s in zip(names, signs)}
+        for name, found in _run(steps, factors).items():
+            if name not in low or found.value < low[name].value:
+                low[name] = found
+            if name not in high or found.value > high[name].value:
+                high[name] = found
+    return {
+        step.name: f"{show(low[step.name], step.shown_in)} to {show(high[step.name], step.shown_in)}"
+        for step in steps
+        if low[step.name].value != high[step.name].value
+    }

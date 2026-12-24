@@ -926,6 +926,9 @@ def status_for_tool(tool_name: str, arguments: Mapping[str, Any]) -> str:
     if tool_name == "view_document_page":
         page = str(arguments.get("page") or "")[:6]
         return f"Reading: {str(arguments.get('document') or '')[:60]} ({page})"
+    if tool_name == "calculate":
+        steps = arguments.get("steps")
+        return "Calculating: " + str(steps[0] if isinstance(steps, list) and steps else "")[:80]
     if tool_name in ("simulate_circuit", "simulate_digital"):
         return "Simulating: " + str(arguments.get("name") or "")[:80]
     if tool_name == "view_image":

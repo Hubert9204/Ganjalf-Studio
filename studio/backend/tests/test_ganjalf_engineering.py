@@ -255,7 +255,7 @@ def test_the_waves_are_read_and_drawn(tmp_path):
 @pytest.mark.parametrize(
     ("text", "names"),
     [
-        ("dimensiona un amplificatore operazionale con guadagno 10", ["simulate_circuit"]),
+        ("dimensiona un amplificatore operazionale con guadagno 10", ["calculate", "simulate_circuit"]),
         ("scrivi un contatore in VHDL con il testbench", ["simulate_digital"]),
         ("raccontami la storia di Roma", []),
         ("filtra la tabella per data", []),

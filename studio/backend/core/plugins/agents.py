@@ -93,6 +93,7 @@ _TOOL_MAP = {
     "creativecheck": ("creative_check",),
     "creativescene": ("creative_scene",),
     "gamestudio": ("game_studio",),
+    "calculate": ("calculate",),
     "simulatecircuit": ("simulate_circuit",),
     "simulatedigital": ("simulate_digital",),
 }
