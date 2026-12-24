@@ -788,7 +788,6 @@ async def _unload_music_model(model: str, ctx: Context) -> None:
             # The user's own unload is refused while a chat generates, and this turn is one: the music
             # model stayed in the chat's place and the chat could not come back.
             from core.inference import gpu_arbiter
-
             await asyncio.to_thread(gpu_arbiter.evict_resident, "chat")
             return
         await _unload_model_impl(UnloadRequest(model_path = model), ctx.subject)

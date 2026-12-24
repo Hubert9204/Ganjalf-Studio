@@ -224,6 +224,7 @@ class ArbiterResidents:
         if snap is None:
             return None
         from routes.inference import get_llama_cpp_backend
+
         kv = _saved_context(get_llama_cpp_backend())
         gpu_arbiter.evict_resident("chat")
         return (snap, kv)
