@@ -15,6 +15,8 @@ Admission:
 - a chat this queue unloaded is loaded back, with its context, once the queue is empty;
 - a generation or a model load has the GPU to itself (the arbiter places those models);
 - a job that is running is never stopped for another one, whatever its priority;
+- the generations of one message go in a row: two specialists asking for pictures and voices at the same
+  time took turns, and the picture model was loaded and unloaded for each;
 - the agents at work on the chat model answer in rounds (``agent_round``): a generation that takes that
   model down waits for the rounds under way and holds back the next ones, so agents whose rounds and
   generations alternate work side by side, and the generations they ask for run in a row, with the
@@ -57,6 +59,10 @@ MARGIN_MIB = 256
 METER_TTL_S = 0.5
 WAIT_SECONDS = 1800.0
 HISTORY = 50
+# A message whose generations go in a row: how long its next one may take to be asked for, and how long
+# it may keep the others waiting before one of them has its turn.
+NEXT_SECONDS = 3.0
+TURN_SECONDS = 300.0
 
 
 class NoRoom(RuntimeError):
@@ -348,6 +354,8 @@ class Reservation:
     beside_turns: int = 0
     # Its model cannot stay beside the chat's: the agents that use the chat model wait meanwhile.
     displaces_chat: bool = False
+    # The message it was asked in, with others.
+    batch: Optional[int] = None
 
     def attach(self, pid: Optional[int]) -> None:
         """The process doing the work, for reading what it uses."""
@@ -387,6 +395,9 @@ class Reservation:
 _inside: contextvars.ContextVar[Optional[Reservation]] = contextvars.ContextVar(
     "gpu_coordinator_inside", default = None
 )
+_batch: contextvars.ContextVar[Optional[int]] = contextvars.ContextVar(
+    "gpu_coordinator_batch", default = None
+)
 
 
 class Coordinator:
@@ -411,6 +422,9 @@ class Coordinator:
         self._rounds = 0
         self._more: dict[int, int] = {}  # generations a message still has to come, by who runs it
         self._batches: set[int] = set()  # messages that have had some
+        self._turn: Optional[tuple] = (
+            None  # (message, since, until its next generation is waited for)
+        )
         self._left: dict[str, tuple] = {}  # models kept for them: "diffusion", "chat" (audio)
         self._monitor: Optional[threading.Thread] = None
 
@@ -450,6 +464,7 @@ class Coordinator:
         r = self._new(kind, label, need_mib, exclusive, priority, seconds, project)
         r.beside_turns = max(0, int(beside_turns))
         r.displaces_chat = bool(displaces_chat)
+        r.batch = _batch.get() if kind == GENERATION else None
         deadline = time.monotonic() + wait
         with self._cond:
             self._waiting.append(r)
@@ -504,6 +519,7 @@ class Coordinator:
                 return
             self._sample(r)
             r.state, r.ended_at = ("failed" if failed else "done"), time.time()
+            self._keep_turn(r)
             self._history.appendleft(r)
             self._cond.notify_all()
         logger.info("gpu coordinator: %s %s ended (%s)", r.kind, r.label, r.state)
@@ -523,7 +539,26 @@ class Coordinator:
 
     # --- deciding ----------------------------------------------------------------------------------
     def _head(self) -> Optional[Reservation]:
-        return min(self._waiting, key = lambda x: (-x.priority, x.id)) if self._waiting else None
+        if not self._waiting:
+            return None
+        first = min(self._waiting, key = lambda x: (-x.priority, x.id))
+        if self._turn is None or first.kind != GENERATION or first.batch == self._turn[0]:
+            return first
+        mine = [x for x in self._waiting if x.batch == self._turn[0]]
+        if mine:
+            return min(mine, key = lambda x: x.id)
+        return None if time.monotonic() < self._turn[2] else first
+
+    def _keep_turn(self, r: Reservation) -> None:
+        """Under the lock, a generation just ended: the next one of its message goes before the others."""
+        if r.kind != GENERATION:
+            return
+        now = time.monotonic()
+        since = self._turn[1] if self._turn is not None and self._turn[0] == r.batch else now
+        if r.batch in self._more and now - since < TURN_SECONDS:
+            self._turn = (r.batch, since, now + NEXT_SECONDS)
+        else:
+            self._turn = None
 
     def _conflicts(self, r: Reservation) -> bool:
         for other in self._running.values():
@@ -577,6 +612,7 @@ class Coordinator:
         """How many generations the message run by ``key`` still has after the one starting now. While
         there are any, the chat model is not loaded back: nobody would ask it anything. The last one
         loads it back at its end, or ``no_more`` does."""
+        _batch.set(id(key))
         with self._cond:
             if count > 0:
                 self._batches.add(id(key))
@@ -594,6 +630,9 @@ class Coordinator:
         call did not generate after all, it is waited for here."""
         with self._cond:
             self._more.pop(id(key), None)
+            if self._turn is not None and self._turn[0] == id(key):
+                self._turn = None
+                self._cond.notify_all()
             if id(key) not in self._batches:
                 return
             self._batches.discard(id(key))

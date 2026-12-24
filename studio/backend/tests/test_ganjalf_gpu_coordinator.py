@@ -536,6 +536,64 @@ def test_generations_asked_by_two_agents_run_in_a_row_with_one_unload(queue):
     assert models.log == [("unload", "chat"), ("reload", "chat")] and not card.overflows
 
 
+def test_the_generations_of_one_message_go_in_a_row(queue):
+    """The pictures and the voices of two specialists took turns, and the picture model was loaded again
+    for each: 130 s for four pictures and five voices, of which about half were loads."""
+    coordinator, card, models = queue
+    order: list = []
+    ready = threading.Barrier(2)
+
+    def specialist(what, count):
+        message = object()
+        ready.wait()
+        for index in range(count):
+            coordinator.more_to_come(message, count - index - 1)
+            r = coordinator.begin(gc.GENERATION, f"{what} {index}", beside_turns = 1)
+            order.append(what)
+            time.sleep(0.1)
+            coordinator.end(r)
+        coordinator.no_more(message)
+
+    threads = [
+        threading.Thread(target = specialist, args = (what, count))
+        for what, count in (("picture", 4), ("voice", 3))
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(20)
+    changes = sum(1 for before, after in zip(order, order[1:]) if before != after)
+    assert sorted(order) == ["picture"] * 4 + ["voice"] * 3 and changes == 1, order
+
+
+@pytest.mark.parametrize("why", ["its next one never comes", "its turn has lasted enough"])
+def test_a_message_does_not_keep_the_others_waiting_forever(queue, monkeypatch, why):
+    coordinator, card, models = queue
+    lasted = why == "its turn has lasted enough"
+    monkeypatch.setattr(gc, "NEXT_SECONDS", 5.0 if lasted else 0.8)
+    if lasted:
+        monkeypatch.setattr(gc, "TURN_SECONDS", 0.0)
+    message = object()
+    coordinator.more_to_come(message, 5)
+    first = coordinator.begin(gc.GENERATION, "picture", beside_turns = 1)
+    started: list = []
+
+    def other():
+        r = coordinator.begin(gc.GENERATION, "someone else's", beside_turns = 1)
+        started.append(time.monotonic())
+        coordinator.end(r)
+
+    thread = threading.Thread(target = other)
+    thread.start()
+    _until(lambda: coordinator.status()["waiting"])
+    ended = time.monotonic()
+    coordinator.end(first)
+    thread.join(10)
+    waited = started[0] - ended
+    assert waited < 3 if lasted else 0.7 < waited < 4
+    coordinator.no_more(message)
+
+
 def test_with_room_for_both_models_nobody_waits(queue):
     """A bigger card, or a generator elsewhere: the generation does not displace the chat model."""
     coordinator, _card, _models = queue
