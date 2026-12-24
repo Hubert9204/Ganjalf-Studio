@@ -527,6 +527,23 @@ def _read_roster(rag_scope: dict) -> tuple[list[str], int]:
         conn.close()
 
 
+def _roster_folders(rag_scope: dict) -> str:
+    """Of a large archive only the first names fit: its folders tell the model what else is there."""
+    try:
+        from core.rag import store
+        from storage import rag_db
+
+        conn = rag_db.get_metadata_connection()
+        try:
+            found = store.folders_of(conn, _roster_scopes(rag_scope))
+        finally:
+            conn.close()
+        return ", ".join(f'"{_roster_name(name)}" ({n})' for name, n in found)
+    except Exception as exc:  # noqa: BLE001 - the list is a help, the search works without it
+        logger.warning("RAG folder list unavailable: %s", exc)
+        return ""
+
+
 async def _rag_roster_sentence(rag_scope: dict) -> str:
     global _roster_failure_logged
     from starlette.concurrency import run_in_threadpool
@@ -545,6 +562,9 @@ async def _rag_roster_sentence(rag_scope: dict) -> str:
     roster = ", ".join(f'"{name}"' for name in names)
     if total > len(names):
         roster += f", and {total - len(names)} more"
+        folders = await run_in_threadpool(_roster_folders, rag_scope)
+        if folders:
+            roster += f". Their folders, with how many documents each holds: {folders}"
     # Quoting is not an instruction boundary to a model; file names may carry injected orders.
     return (
         f" The attached documents are: {roster}."

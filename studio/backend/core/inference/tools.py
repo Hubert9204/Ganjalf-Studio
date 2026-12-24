@@ -14424,6 +14424,13 @@ SEARCH_KNOWLEDGE_BASE_TOOL = {
                     "type": "integer",
                     "description": "Max chunks to return.",
                 },
+                "within": {
+                    "type": "string",
+                    "description": (
+                        "Optional: search only the documents whose name or folder holds these words, "
+                        "e.g. a subject or a book. Leave out to search all."
+                    ),
+                },
             },
             "required": ["query"],
         },
@@ -16573,6 +16580,7 @@ def _search_knowledge_base(arguments: dict, rag_scope: dict | None) -> str:
         scope_thread_id = scope.get("thread_id"),
         scope_project_id = scope.get("project_id"),
         top_k = top_k,
+        within = str((arguments or {}).get("within") or "") or None,
         **_scope_retrieval_kwargs(scope),
     )
     # Append the UI source-map after the sentinel; loops strip it before the model.

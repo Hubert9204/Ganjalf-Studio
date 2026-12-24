@@ -9,7 +9,7 @@ from xml.sax.saxutils import quoteattr
 
 from storage import rag_db
 
-from . import config, retrieval
+from . import config, retrieval, store
 from .store import (
     all_chunks_for_scope,
     conversation_archive_scope,
@@ -200,8 +200,10 @@ def search_knowledge_base_with_sources(
     min_score: float = 0.0,
     model_name: str | None = None,
     mode: str = "hybrid",
+    within: str | None = None,
 ) -> tuple[str, list[dict]]:
-    """Returns ``(rendered_text, citation_sources)``; sources align with ``<chunk>`` ids."""
+    """Returns ``(rendered_text, citation_sources)``; sources align with ``<chunk>`` ids. ``within``: only
+    the documents whose name or folder holds these words."""
     if not query or not query.strip():
         return "Error: query is empty.", []
     scope = _resolve_scope(scope_kb_id, scope_thread_id, scope_project_id, scope_conversation_id)
@@ -210,6 +212,17 @@ def search_knowledge_base_with_sources(
 
     conn = rag_db.get_connection()
     try:
+        documents = None
+        if within and within.strip():
+            documents = store.documents_named(conn, scope, within)
+            if not documents:
+                there = ", ".join(f"{name} ({n})" for name, n in store.folders_of(conn, scope))
+                return (
+                    f"No document name or folder holds {within.strip()!r}: nothing was searched. "
+                    + (f"The folders are: {there}. " if there else "")
+                    + "Search again without 'within', or with other words.",
+                    [],
+                )
         hits = retrieval.retrieve_hybrid(
             conn,
             scope,
@@ -217,6 +230,7 @@ def search_knowledge_base_with_sources(
             k = top_k or config.TOP_K_HYBRID,
             model_name = model_name,
             mode = mode,
+            documents = documents,
         )
         hits = retrieval.filter_min_score(hits, min_score)
         rows = store_rows(conn, hits)
@@ -229,7 +243,6 @@ def search_knowledge_base_with_sources(
 
 
 def store_rows(conn, hits):
-    from . import store
     return store.chunks_by_id(conn, [h.chunk_id for h in hits])
 
 

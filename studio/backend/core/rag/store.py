@@ -14,6 +14,7 @@ import sqlite3
 import struct
 import sys
 import threading
+import unicodedata
 import uuid
 from collections import OrderedDict
 from datetime import datetime, timezone
@@ -828,8 +829,9 @@ def search_lexical(
     match_query: str | None = None,
     newest_first: bool = False,
     oldest_first: bool = False,
+    documents: list[str] | None = None,
 ):
-    """Ties newest-first; must match conversation_archive._conversation_order exactly (LIMIT k)."""
+    """``documents``: only these ids. Ties newest-first; must match conversation_archive._conversation_order exactly (LIMIT k)."""
     mq = match_query if match_query is not None else _match_query(query)
     if not mq:
         return []
@@ -867,7 +869,10 @@ def search_lexical(
                 f"ORDER BY s, d.archive_ordinal IS NULL, d.archive_ordinal DESC, "
                 f"d.created_at DESC, d.rowid DESC, c.chunk_index DESC LIMIT ?"
             )
-        elif linked_folder_rows_exist(conn):
+        elif documents is not None or linked_folder_rows_exist(conn):
+            if documents is not None:
+                scope_filter += " AND d.id IN (SELECT value FROM json_each(?))"
+                scope_params = [*scope_params, json.dumps(documents)]
             sql = (
                 f"SELECT chunks_fts.chunk_id, bm25(chunks_fts) AS s FROM chunks_fts "
                 f"JOIN chunks c ON c.id=chunks_fts.chunk_id "
@@ -900,6 +905,7 @@ def search_dense(
     k: int,
     *,
     embedding_model: str | None = None,
+    documents: list[str] | None = None,
 ):
     """Cosine KNN over vec0 for one scope or several. Returns
     [(chunk_id, 1 - distance)]. vec0 KNN constrains its partition key by
@@ -916,13 +922,20 @@ def search_dense(
     if own_read_txn:
         conn.execute("BEGIN")
     try:
-        return _search_dense(conn, scope, vector, k, embedding_model)
+        return _search_dense(conn, scope, vector, k, embedding_model, documents)
     finally:
         if own_read_txn:
             conn.commit()
 
 
-def _search_dense(conn: sqlite3.Connection, scope, vector, k: int, embedding_model: str | None):
+def _search_dense(
+    conn: sqlite3.Connection,
+    scope,
+    vector,
+    k: int,
+    embedding_model: str | None,
+    documents: list[str] | None = None,
+):
     if not rag_db.vec_table_exists(conn):
         return []
     dim = rag_db.vec_table_dim(conn)
@@ -941,6 +954,15 @@ def _search_dense(conn: sqlite3.Connection, scope, vector, k: int, embedding_mod
             ).fetchone()
         )
     )
+    if documents is not None:
+        found = [
+            hit
+            for s in scopes
+            for hit in _dense_of_documents(
+                conn, s, vector, k, set(documents), embedding_model, untagged
+            )
+        ]
+        return sorted(found, key = lambda t: t[1], reverse = True)[:k]
     # Widen per scope until k same-model hits survive: vec0 partitions by scope equality.
     kept: dict[str, list[tuple[str, float]]] = {}
     fetches = dict.fromkeys(scopes, max(k * 3, k + 10))
@@ -1009,15 +1031,50 @@ _COMPATIBLE_CHUNKS = (
 )
 
 
-def _search_compatible_dense(conn, scope, query, embedding_model, untagged):
+def _dense_of_documents(
+    conn, scope, vector, k: int, documents: set[str], embedding_model, untagged
+) -> list[tuple[str, float]]:
+    """The nearest chunks of some documents of a scope."""
+    query = _f32(vector)
+    db_file = _db_file(conn) if vec_cache.enabled() else None
+    rows, _cap, _complete = _knn(conn, db_file, scope, vector, query, _MAX_DENSE_FETCH)
+    # Chunk ids are "<document id>:<index>".
+    near = [
+        (cid, 1.0 - d)
+        for cid, d in rows
+        if d is not None and math.isfinite(d) and cid.rpartition(":")[0] in documents
+    ]
+    near = _drop_incompatible(conn, near, embedding_model, untagged)
+    if len(near) >= k:
+        return near[:k]
+    # A few documents of a large scope may all lie farther than those: read on their own, which is slower.
+    return _search_compatible_dense(
+        conn, scope, query, embedding_model, untagged, sorted(documents), k
+    )
+
+
+def _search_compatible_dense(
+    conn,
+    scope,
+    query,
+    embedding_model,
+    untagged,
+    documents = None,
+    k = _MAX_DENSE_FETCH,
+):
+    only = "" if documents is None else "AND d.id IN (SELECT value FROM json_each(?)) "
     # Prefilter on rowid, not chunk_id: vec0 matches a TEXT metadata IN list per row x per value.
     rows = conn.execute(
         "SELECT chunk_id, distance FROM chunks_vec "
         "WHERE scope=? AND embedding MATCH ? AND k=? AND rowid IN ("
         "SELECT v.rowid FROM chunks_vec v WHERE v.scope=? AND v.chunk_id IN ("
         "SELECT c.id FROM chunks c JOIN documents d ON d.id=c.document_id "
-        f"WHERE c.scope=? AND {_COMPATIBLE_CHUNKS})) ORDER BY distance",
-        (scope, query, _MAX_DENSE_FETCH, scope, scope, embedding_model, embedding_model, untagged),
+        f"WHERE c.scope=? {only}AND {_COMPATIBLE_CHUNKS})) ORDER BY distance",
+        (
+            *(scope, query, min(k, _MAX_DENSE_FETCH), scope, scope),
+            *([] if documents is None else [json.dumps(documents)]),
+            *(embedding_model, embedding_model, untagged),
+        ),
     ).fetchall()
     return [
         (r["chunk_id"], 1.0 - r["distance"])
@@ -1059,6 +1116,41 @@ def count_untagged_documents(conn: sqlite3.Connection) -> int:
         (rag_db.VECTORS_DROPPED + "%",),
     ).fetchone()
     return int(row["n"]) if row else 0
+
+
+def documents_named(conn: sqlite3.Connection, scope, words: str) -> list[str]:
+    """Ids of the documents whose name or folder holds every one of ``words``, whatever the case and accents."""
+    wanted = _plain(words).split()
+    scopes = _scopes(scope)
+    if not wanted or not scopes:
+        return []
+    rows = conn.execute(
+        f"SELECT id, filename FROM documents WHERE scope IN ({','.join('?' * len(scopes))}) "
+        "AND status='completed'",
+        scopes,
+    )
+    return [r["id"] for r in rows if all(w in _plain(r["filename"]) for w in wanted)]
+
+
+def folders_of(
+    conn: sqlite3.Connection,
+    scope,
+    most: int = 30,
+) -> list[tuple[str, int]]:
+    """The first folders of the document names and how many documents each holds, the fullest first."""
+    scopes = _scopes(scope)
+    rows = conn.execute(
+        f"SELECT substr(filename, 1, instr(filename, '/') - 1) AS folder, COUNT(*) AS n FROM documents "
+        f"WHERE scope IN ({','.join('?' * len(scopes))}) AND status='completed' "
+        "AND instr(filename, '/') > 1 GROUP BY folder ORDER BY n DESC, folder LIMIT ?",
+        (*scopes, most),
+    )
+    return [(r["folder"], int(r["n"])) for r in rows]
+
+
+def _plain(text: str) -> str:
+    split = unicodedata.normalize("NFKD", text or "")
+    return "".join(c for c in split if not unicodedata.combining(c)).casefold()
 
 
 def chunks_by_id(conn: sqlite3.Connection, ids) -> dict:

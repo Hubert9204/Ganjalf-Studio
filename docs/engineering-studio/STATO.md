@@ -27,6 +27,7 @@
 | Ricerca senza riscontro | passaggi vicini presentati come risposta | avviso quando nessuna parola cercata compare | test automatici |
 | Circuiti analogici (`simulate_circuit`, ngspice) | un errore usciva come riuscito (codice 0); la potenza in un componente restava ferma a un valore sbagliato | l'esito si legge dai numeri prodotti; -3 dB, picco, media ed efficace calcolati; confronto con il conto a mano | programma vero in sandbox: filtro RC 1591,47 Hz contro 1591,55; operazionale 90885 Hz contro 90909; potenza media 141,48 uW contro 141,53 |
 | Circuiti digitali (`simulate_digital`, Icarus e GHDL) | non c'era | compila, esegue, legge le verifiche, disegna le forme d'onda; un testbench senza verifiche non conta come riuscito | programmi veri in sandbox: contatore giusto, contatore sbagliato, errore di sintassi, simulazione senza fine |
+| Cercare in una materia sola | si cercava sempre in tutto l'archivio | il modello può limitare la ricerca alle cartelle o ai libri che contengono certe parole; di un archivio grande conosce le cartelle | test automatici; 200.000 brani su due processori: 1,4 s per una materia, 3,1 s per un solo libro, contro 0,4 s su tutto |
 | Pagina citata ma mai letta | non si notava | una riga sotto la risposta la nomina | test automatici in più lingue e browser vero, risposta scritta a mano |
 | Segnalare una risposta sbagliata | non c'era | «Segnala un errore» sotto ogni risposta; il proprietario le legge in Account | due browser e server vero, risposta scritta a mano (nessun modello); matrice tra account: 1034 prove |
 

@@ -18,6 +18,8 @@ Se l'indirizzo non risponde, chiedi se è cambiato: con l'accesso rapido cambia 
 - Tieni una cartella per materia: il nome della cartella compare nelle fonti.
 - Nella chat scegli la knowledge base e chiedi con parole tue. Aprendo una fonte arrivi alla pagina citata.
 
+Per restare su un corso, dillo: «cerca solo nelle dispense di Elettronica». Conta il nome della cartella o del file.
+
 Buone richieste: «Come si ricava la banda di un amplificatore non invertente? Cita la pagina», «Confronta le due dispense sullo slew rate».
 
 ## Simulare
@@ -42,5 +44,5 @@ resto della chat no. Se la conosci, scrivi anche la risposta giusta e la pagina:
 
 ## Non ancora disponibile
 
-KiCad, PlatformIO, filtri per materia, caricamento riprendibile di archivi.
+KiCad, PlatformIO, caricamento riprendibile di archivi.
 Nel terminale non puoi avviare un sito e aprirlo: i programmi raggiungono internet, ma non se stessi né il computer che ti ospita.

@@ -1231,7 +1231,9 @@ def test_linked_folder_rejects_managed_rag_uploads_overlap(rag_home):
 
 
 def test_backend_routes_match_linked_folder_client_contract():
-    from routes.rag import LinkFolderRequest, router
+    from fastapi import HTTPException
+
+    from routes.rag import LinkFolderRequest, _create_linked_folder, router
 
     paths = {route.path for route in router.routes}
     assert {
