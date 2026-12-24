@@ -598,6 +598,7 @@ from core.inference.mcp_images import (
     mentions_images as mcp_images_mentioned_in,
 )
 from core.inference.tool_facts import STEPWISE, repeatable
+from core.inference.turn_context import TurnContext
 from core.inference.user_language import slipped_note
 from core.inference.tool_loop_controller import (
     CONTEXT_FULL_FINAL,
@@ -38662,7 +38663,9 @@ class LlamaCppBackend:
         return env in _LLAMA_ARG_FALSE_VALUES
 
     def save_slots_for_resume(
-        self, should_abort: Optional[Callable[[], bool]] = None
+        self,
+        should_abort: Optional[Callable[[], bool]] = None,
+        only: Optional[int] = None,
     ) -> Optional[dict]:
         if (
             not self.is_loaded
@@ -38725,6 +38728,8 @@ class LlamaCppBackend:
         entries: list[dict] = []
         total_bytes = 0
         for slot in range(self.effective_parallel_slots):
+            if only is not None and slot != only:
+                continue
             # A request pending mid-save waits on the gate; stop wasting its time.
             if should_abort is not None and should_abort():
                 break
@@ -41325,6 +41330,7 @@ class LlamaCppBackend:
         conversation = restore_replayed_tool_results(messages)
         # Ganjalf: the last turn exactly as the model read it, where this surely follows it.
         _asked_messages = list(conversation)
+        _turn_context = TurnContext(self, tools)
         _exact_turn = (
             exact_history.recall(thread_id, getattr(self, "_model_identifier", None), conversation)
             # A skill loaded in an earlier turn is held by its message: that one stays.
@@ -42134,7 +42140,7 @@ class LlamaCppBackend:
 
             # Progress events feed the first-token deadline; timings stay opt-in.
             payload["return_progress"] = True
-            if on_decode_slot is not None:
+            if on_decode_slot is not None or _turn_context.wanted:
                 payload["verbose"] = True
                 payload["response_fields"] = ["id_slot"]
             if _perf_callback_wants_timings(perf_callback):
@@ -42444,10 +42450,12 @@ class LlamaCppBackend:
                                 chunk_data = json.loads(line[5:])
                                 if not isinstance(chunk_data, dict):
                                     continue
-                                if on_decode_slot is not None:
+                                if on_decode_slot is not None or _turn_context.wanted:
                                     slot = self.decode_slot_from_chunk(chunk_data)
                                     if slot is not None:
-                                        on_decode_slot(self.base_url, slot)
+                                        _turn_context.seen(self.base_url, slot)
+                                        if on_decode_slot is not None:
+                                            on_decode_slot(self.base_url, slot)
 
                                 _report_live_llama_timings(perf_callback, chunk_data)
                                 _ct = chunk_data.get("timings")
@@ -43870,6 +43878,7 @@ class LlamaCppBackend:
                         _next += 1
 
                 tool_controller.begin_batch()
+                _turn_context.keep(tool_calls)
                 for _call_index, tc in enumerate(tool_calls or []):
                     generation_batch.announce(tool_controller, tool_calls, _call_index)
                     func = tc.get("function", {})
@@ -44865,6 +44874,7 @@ class LlamaCppBackend:
 
                 # The next answer needs the chat model, which stays out until a batch of generations ends.
                 generation_batch.over(tool_controller, cancel_event or threading.Event())
+                _turn_context.back()
 
                 # Close provisional cards not resolved by execution/no-op handling.
                 for _pid, _pname in provisional_started_tool_calls.items():
@@ -44939,6 +44949,7 @@ class LlamaCppBackend:
                 raise
             finally:
                 generation_batch.over(tool_controller)
+                _turn_context.drop()
 
         # ── Tool iteration cap reached -- synthesize final answer ──
         # LFM2 / LFM2.5 write a call as content under tool_choice "none" (#18802): ban its opener on this pass.
