@@ -242,7 +242,8 @@ func _draw(called: String) -> void:
 	_notes.append(info)
 
 
-## A model on a plain stage, seen from the front, the side and behind.
+## A model on a plain stage, seen from the front, the side and behind. With "hold" a person carries only
+## that, as in the game; without, everything the model has.
 func _model(step: Dictionary) -> void:
 	var stage := Node3D.new()
 	get_tree().root.add_child(stage)
@@ -255,7 +256,7 @@ func _model(step: Dictionary) -> void:
 	var tall := 0.0
 	var made: Array[Node3D] = []
 	for turn: float in [25.0, 115.0, 205.0]:
-		var one: Node3D = scene.instantiate()
+		var one: Node3D = Actor.dress(step.asset, step.hold, step.get("tint", "")) if step.has("hold") else scene.instantiate()
 		stage.add_child(one)
 		one.rotation_degrees.y = turn
 		made.append(one)

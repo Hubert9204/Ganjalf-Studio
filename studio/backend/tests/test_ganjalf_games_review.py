@@ -292,3 +292,22 @@ def test_a_long_table_shows_all_its_names(tmp_path):
     (tmp_path / "a.gd").write_text('"loot.json"', encoding = "utf-8")
     said = review.facts(tmp_path)
     assert "arma_0" in said and "exotic" in said and len(said) < 10_000
+
+
+def test_who_is_played_is_photographed_as_in_the_game(tmp_path):
+    """The bare model shows every weapon it owns: a girl with a sword was judged an archer."""
+    sword = {"hold": ["adventurers/sword_1handed"]}
+    game = {
+        "player": {"model": "adventurers/Rogue", "hold": ["Knife"], "weapon": "s", "tint": "#fff"},
+        "items": {"s": sword, "b": {"name": "pane"}},
+    }
+
+    def first():
+        (tmp_path / "game.json").write_text(json.dumps(game), encoding = "utf-8")
+        return review.steps(tmp_path, [{"do": "shot", "name": "start"}])[0]
+
+    assert first()["hold"] == sword["hold"] and first()["tint"] == "#fff"
+    game["player"]["weapon"] = "b"
+    assert first()["hold"] == ["Knife"]
+    del game["player"]["hold"], game["items"]
+    assert first()["hold"] == []

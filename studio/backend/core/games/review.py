@@ -181,7 +181,17 @@ def steps(game: Path, first: list[dict]) -> list[dict]:
     player = data.get("player") if isinstance(data.get("player"), dict) else {}
     out: list[dict] = []
     if player.get("model"):
-        out.append({"do": "model", "name": _PLAYED, "asset": str(player["model"])})
+        # Dressed as in the game: with all its own weapons shown, a girl with a sword was judged an archer.
+        items = data.get("items") if isinstance(data.get("items"), dict) else {}
+        weapon = items.get(player.get("weapon"))
+        hold = (
+            (weapon.get("hold") if isinstance(weapon, dict) else None) or player.get("hold") or []
+        )
+        played = {"do": "model", "name": _PLAYED, "asset": str(player["model"]), "hold": hold}
+        played["animation"] = "Idle"
+        if player.get("tint"):
+            played["tint"] = str(player["tint"])
+        out.append(played)
     out.append(first[0])
     people = data.get("characters")
     for name in list(people)[:1] if isinstance(people, dict) else []:

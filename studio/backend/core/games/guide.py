@@ -292,7 +292,8 @@ matter. Both take steps, done in order, in the open world:
  {"do": "wait", "seconds": 2}
  {"do": "call", "code": "Game.start_quest(\\"vento\\")"}   an expression, whose value is reported, or
    several lines of GDScript, with return for what to report
- {"do": "model", "name": "m", "asset": "house_a", "animation": "Run"}
+ {"do": "model", "name": "m", "asset": "house_a", "animation": "Run",
+  "hold": ["1H_Sword"]}   hold: a person as the game shows it, with only that in its hands
 Photograph every window and every effect you made: open it with call, then a shot with "view": "player".
 Rules that count right can still show nothing, or a wrong word.
 A quest can be tried from start to end, and should be: talk to its giver, goto, press attack, talk
