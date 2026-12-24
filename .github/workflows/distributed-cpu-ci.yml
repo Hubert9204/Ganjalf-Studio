@@ -199,8 +199,10 @@ jobs:
           # bitsandbytes: hard import in unsloth/models/_utils.py; recent versions import on CPU.
           uv pip install --system 'bitsandbytes>=0.45'
           # zoo from git main (needed by the conftest preload), with deps so triton is installed.
+          # Ganjalf: a fixed commit, the last one every check passed with. Upstream changes several
+          # times a day; raise it on purpose, not by accident.
           for attempt in 1 2 3; do
-            if uv pip install --system "unsloth_zoo @ git+https://github.com/unslothai/unsloth-zoo"; then
+            if uv pip install --system "unsloth_zoo @ git+https://github.com/unslothai/unsloth-zoo@875d465555c97470f7d1b9e5630593b9d0bd5edb"; then
               break
             fi
             [ "$attempt" -eq 3 ] && { echo "::error::unsloth_zoo install failed after 3 attempts"; exit 1; }

@@ -447,7 +447,9 @@ func _check_step(id: String) -> void:
 		hud.banner(quest(id).name, text("done_quest"))
 		Sfx.play("done")
 		for reward: String in quest(id).get("reward", {}):
-			give(reward, int(quest(id).reward[reward]))
+			var amount := int(quest(id).reward[reward])
+			if call_rule("reward", [reward, amount]) != true:
+				give(reward, amount)
 		call_rule("quest_finished", [id])
 		if data.get("ending", {}).get("after", "") == id:
 			when(4.0, func() -> void: hud.show_ending())

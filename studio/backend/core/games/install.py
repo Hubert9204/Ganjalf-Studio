@@ -164,7 +164,7 @@ def _identity() -> dict:
     pins = hashlib.sha256((TOOLKIT / "env-linux-64.lock").read_bytes())
     pins.update(json.dumps([FILES, PACKS, TEMPLATES], sort_keys = True).encode())
     made = hashlib.sha256()
-    for name in ("kit.py", "nature.py", "textures.py", "library.py"):
+    for name in ("kit.py", "beasts.py", "nature.py", "textures.py", "library.py"):
         made.update((TOOLKIT / name).read_bytes())
     return {
         "app": APP,

@@ -5,10 +5,12 @@ python nature.py <kit folder> <output folder> [name ...]
 """
 
 import json
+import math
 import sys
 from pathlib import Path
 
 sys.path.insert(0, sys.argv[1])
+import beasts  # noqa: E402
 import kit  # noqa: E402
 
 GREEN, DEEP = "#7fa83f", "#3c6b2c"
@@ -317,6 +319,192 @@ def log_seat():
     )
 
 
+# Things people carry, about half a metre so that they are seen lying in the grass.
+
+
+def pouch(colour = "#8a5a34"):
+    parts = [
+        kit.ball((0.42, 0.38, 0.36), (0, 0, 0.17), colour, detail = 2, rough = 0.18),
+        kit.cylinder(0.07, 0.14, (0, 0, 0.3), colour, top = 0.14, sides = 8, bevel = 0),
+        kit.cylinder(0.088, 0.04, (0, 0, 0.32), "#e0c27a", sides = 8, bevel = 0),
+    ]
+    return kit.join(parts, "pouch")
+
+
+def scroll(seal = "#b3322b"):
+    parts = [
+        kit.beam((-0.26, 0, 0.1), (0.26, 0, 0.1), 0.13, "#ead9ae", sides = 10),
+        kit.beam((-0.3, 0, 0.1), (0.3, 0, 0.1), 0.05, "#7a5230", sides = 8),
+        kit.beam((-0.035, 0, 0.1), (0.035, 0, 0.1), 0.145, seal, sides = 10),
+        kit.cylinder(0.05, 0.03, (0, -0.1, 0.075), seal, sides = 8, bevel = 0.01),
+    ]
+    return kit.join(parts, "scroll")
+
+
+def potion(colour: str):
+    drink = kit.material("drink" + colour, glow = colour, glow_strength = 0.8, rough = 0.15)
+    parts = [
+        kit.ball((0.34, 0.34, 0.32), (0, 0, 0.17), colour, mat = drink),
+        kit.cylinder(0.065, 0.14, (0, 0, 0.3), "#cfe3e6", top = 0.055, sides = 10, bevel = 0),
+        kit.cylinder(0.085, 0.03, (0, 0, 0.42), "#cfe3e6", sides = 10, bevel = 0.01),
+        kit.cylinder(0.055, 0.08, (0, 0, 0.44), "#9a6b3f", sides = 8, bevel = 0.01),
+        kit.cylinder(0.1, 0.03, (0, 0, 0.3), "#d9b45a", sides = 10, bevel = 0),
+    ]
+    return kit.join(parts, "potion")
+
+
+def crystals(colour: str):
+    shine = kit.material("crystal" + colour, glow = colour, glow_strength = 1.6, rough = 0.15)
+    parts = []
+    for x, y, lean_x, lean_y, tall, wide in (
+        (0, 0, 0.02, 0.0, 0.5, 0.15),
+        (-0.11, 0.03, -0.12, 0.03, 0.34, 0.11),
+        (0.11, -0.03, 0.13, -0.04, 0.38, 0.11),
+        (0.02, -0.11, 0.02, -0.13, 0.26, 0.09),
+    ):
+        neck = (x + lean_x * 0.75, y + lean_y * 0.75, tall * 0.75)
+        tip = (x + lean_x, y + lean_y, tall)
+        parts.append(kit.beam((x, y, 0), neck, wide, colour, sides = 6, mat = shine))
+        parts.append(kit.beam(neck, tip, wide, colour, sides = 6, taper = 0.02, mat = shine))
+    return kit.join(parts, "crystals")
+
+
+def gem(colour: str):
+    shine = kit.material("gem" + colour, glow = colour, glow_strength = 0.9, rough = 0.08)
+    parts = [
+        kit.cylinder(0.02, 0.2, (0, 0, 0), colour, top = 0.2, sides = 8, bevel = 0, mat = shine),
+        kit.cylinder(0.2, 0.08, (0, 0, 0.2), colour, top = 0.12, sides = 8, bevel = 0, mat = shine),
+    ]
+    return kit.join(parts, "gem")
+
+
+def ore(vein: str):
+    parts = [kit.rock(4, (0.42, 0.36, 0.3), "#6f6a66", None)]
+    shine = kit.material("vein" + vein, rough = 0.3, metal = 0.8)
+    for i, at in enumerate(
+        ((-0.1, -0.13, 0.2), (0.12, -0.1, 0.16), (0.02, 0.03, 0.29), (0.13, 0.1, 0.2))
+    ):
+        parts.append(kit.ball(0.12, at, vein, detail = 1, rough = 0.5, seed = i, smooth = False, mat = shine))
+    return kit.join(parts, "ore")
+
+
+def ingots(colour: str):
+    shine = kit.material("ingot" + colour, rough = 0.32, metal = 0.85)
+    parts = []
+    for x, z in ((-0.12, 0), (0.12, 0), (0, 0.11)):
+        parts.append(
+            kit.solid(
+                [
+                    (x + sx * w, sy * d, z + h)
+                    for h, w, d in ((0, 0.105, 0.22), (0.1, 0.07, 0.18))
+                    for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))
+                ],
+                [
+                    (0, 1, 2, 3),
+                    (4, 5, 6, 7),
+                    (0, 1, 5, 4),
+                    (1, 2, 6, 5),
+                    (2, 3, 7, 6),
+                    (3, 0, 4, 7),
+                ],
+                colour,
+                mat = shine,
+            )
+        )
+    return kit.join(parts, "ingots")
+
+
+def pelt(colour = "#8a6a4c"):
+    outline = [
+        (0.0, -0.42), (0.09, -0.34), (0.12, -0.24), (0.33, -0.33), (0.36, -0.22), (0.2, -0.1),
+        (0.19, 0.12), (0.35, 0.25), (0.3, 0.36), (0.1, 0.24), (0.04, 0.3), (0.03, 0.5),
+    ]  # fmt: skip
+    outline += [(-x, y) for x, y in reversed(outline[1:])]
+    low = [(x, y, 0.02) for x, y in outline]
+    high = [(x * 0.86, y * 0.86, 0.085) for x, y in outline]
+    n = len(outline)
+    sides = [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
+    fur = kit.solid(low + high, [*sides, tuple(range(n, 2 * n))], colour)
+    back = kit.ball((0.2, 0.62, 0.07), (0, 0, 0.085), kit.mix(colour, "#201812", 0.35), rough = 0.4)
+    return kit.join([fur, back], "pelt")
+
+
+def fang():
+    points = [(0, 0, 0.03), (0.09, 0, 0.07), (0.17, 0, 0.16), (0.2, 0, 0.3), (0.18, 0, 0.42)]
+    widths = [0.13, 0.12, 0.09, 0.055]
+    parts = [
+        kit.beam(
+            points[i],
+            points[i + 1],
+            widths[i],
+            "#efe6cf",
+            sides = 8,
+            taper = (widths + [0.004])[i + 1] / widths[i],
+        )
+        for i in range(4)
+    ]
+    parts.append(kit.ball(0.15, (0, 0, 0.05), "#b98f6a", detail = 1, rough = 0.3))
+    return kit.join(parts, "fang")
+
+
+def bone():
+    parts = [kit.beam((-0.2, 0, 0.07), (0.2, 0, 0.07), 0.07, "#e9e0ca", sides = 8)]
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            parts.append(kit.ball(0.11, (sx * 0.23, sy * 0.045, 0.07), "#e9e0ca", detail = 2))
+    return kit.join(parts, "bone")
+
+
+def ring_of(
+    points,
+    width,
+    colour,
+    mat,
+    sides = 6,
+):
+    return [
+        kit.beam(points[i], points[(i + 1) % len(points)], width, colour, sides = sides, mat = mat)
+        for i in range(len(points))
+    ]
+
+
+def key():
+    gold = kit.material("gold", rough = 0.3, metal = 0.85)
+    round_ = [
+        (0, 0.1 * math.cos(i * math.pi / 5), 0.42 + 0.1 * math.sin(i * math.pi / 5))
+        for i in range(10)
+    ]
+    parts = ring_of(round_, 0.045, "#e0b354", gold)
+    parts.append(kit.beam((0, 0, 0.02), (0, 0, 0.33), 0.045, "#e0b354", sides = 8, mat = gold))
+    for z, long in ((0.03, 0.13), (0.11, 0.1)):
+        parts.append(kit.box((0.035, long, 0.045), (0, long / 2, z), "#e0b354", bevel = 0, mat = gold))
+    return kit.join(parts, "key")
+
+
+def ring(stone = "#d6485e"):
+    gold = kit.material("gold", rough = 0.3, metal = 0.85)
+    round_ = [
+        (0.14 * math.cos(i * math.pi / 7), 0, 0.16 + 0.14 * math.sin(i * math.pi / 7))
+        for i in range(14)
+    ]
+    parts = ring_of(round_, 0.04, "#e0b354", gold)
+    shine = kit.material("gem" + stone, glow = stone, glow_strength = 0.9, rough = 0.08)
+    parts.append(
+        kit.ball((0.13, 0.13, 0.11), (0, 0, 0.35), stone, detail = 1, smooth = False, mat = shine)
+    )
+    return kit.join(parts, "ring")
+
+
+def herb():
+    parts = [kit.beam((0, 0, 0), (0, 0, 0.12), 0.05, "#c9b48a", sides = 8)]
+    for i in range(7):
+        a = i * 2.4
+        out = (math.cos(a) * 0.16, math.sin(a) * 0.16, 0.34 + 0.04 * (i % 3))
+        parts.append(kit.beam((0, 0, 0.04), out, 0.018, "#4f7d35", sides = 5))
+        parts.append(kit.ball((0.12, 0.12, 0.09), out, "#6f9f3f" if i % 3 else "#b58ad6", detail = 1))
+    return kit.join(parts, "herb")
+
+
 MODELS = {
     "tree_oak_a": lambda: kit.tree(1, 9.5, leaves = GREEN, shade = DEEP),
     "tree_oak_b": lambda: kit.tree(2, 8, leaves = "#8fb045", shade = "#466f2c"),
@@ -433,6 +621,35 @@ MODELS = {
         legs = "#3a2a20",
         snout = 0.8,
     ),
+    "spider": beasts.spider,
+    "spider_poison": lambda: beasts.spider("#2f3b2a", "#9fd63a"),
+    "slime": beasts.slime,
+    "slime_blue": lambda: beasts.slime("#4a9fe0"),
+    "slime_red": lambda: beasts.slime("#e0564a"),
+    "dragon": beasts.dragon,
+    "dragon_green": lambda: beasts.dragon("#3d6b34", "#cdbf7a", "#7a9a3c"),
+    "dragon_frost": lambda: beasts.dragon("#5c86a8", "#e6eef2", "#a9cfe4", "#f4f8fa"),
+    "pouch": pouch,
+    "scroll": scroll,
+    "scroll_blue": lambda: scroll("#2f62b8"),
+    "potion_red": lambda: potion("#d8322e"),
+    "potion_blue": lambda: potion("#2f6fe0"),
+    "potion_green": lambda: potion("#4fae3a"),
+    "crystals_blue": lambda: crystals("#46b8ff"),
+    "crystals_red": lambda: crystals("#ff4a4a"),
+    "crystals_violet": lambda: crystals("#b06cff"),
+    "gem_red": lambda: gem("#e8364a"),
+    "gem_green": lambda: gem("#35c46a"),
+    "ore_iron": lambda: ore("#c08a62"),
+    "ore_gold": lambda: ore("#f0c04a"),
+    "ingots_iron": lambda: ingots("#aeb6bd"),
+    "ingots_gold": lambda: ingots("#e8b94a"),
+    "pelt": pelt,
+    "fang": fang,
+    "bone": bone,
+    "key": key,
+    "ring": ring,
+    "herb": herb,
 }
 
 if __name__ == "__main__":

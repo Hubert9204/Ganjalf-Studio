@@ -256,6 +256,42 @@ def solid(
     return _finish(bm, name, colour, mat, smooth)
 
 
+def lathe(
+    profile,
+    at = (0, 0, 0),
+    colour = "#9a7b5a",
+    *,
+    sides: int = 16,
+    mat = None,
+    smooth: bool = True,
+    name = "lathe",
+):
+    """A shape turned round the upright axis: vases, cups, columns, drops. ``profile`` is
+    [(radius, height), ...] from the bottom up; radius 0 closes an end in a point."""
+    points, rings = [], []
+    for radius, height in profile:
+        count = 1 if radius <= 1e-4 else sides
+        rings.append(range(len(points), len(points) + count))
+        for i in range(count):
+            a = i / count * TAU
+            points.append((radius * math.cos(a), radius * math.sin(a), height))
+    faces = []
+    for low, high in zip(rings, rings[1:]):
+        for i in range(sides):
+            corners = [
+                low[i % len(low)],
+                low[(i + 1) % len(low)],
+                high[(i + 1) % len(high)],
+                high[i % len(high)],
+            ]
+            corners = list(dict.fromkeys(corners))
+            if len(corners) > 2:
+                faces.append(corners)
+    faces += [list(ring) for ring in (rings[0], rings[-1]) if len(ring) > 2]
+    made = solid(points, faces, colour, mat = mat, smooth = smooth, name = name)
+    return move(made, at)
+
+
 def gable(
     width: float,
     depth: float,
@@ -1335,9 +1371,11 @@ def animate(
     fps: int = 24,
 ) -> None:
     """One animation: keys is [(frame, {bone: {"turn": (x, y, z) degrees in the model's own axes,
-    "up": metres, "back": metres}})]. Bones a key leaves out go back to rest."""
+    "up": metres, "back": metres, "size": (x, y, z) times, for a bone that stands upright}})]. Bones a
+    key leaves out go back to rest."""
     bpy.context.scene.render.fps = fps
     used = sorted({bone for _, pose in keys for bone in pose})
+    resized = any("size" in change for _, pose in keys for change in pose.values())
     if rig.animation_data is None:
         rig.animation_data_create()
     rig.animation_data.action = bpy.data.actions.new(name)
@@ -1358,13 +1396,17 @@ def animate(
             bone.location = rest.inverted() @ shift
             bone.keyframe_insert("rotation_quaternion", frame = frame)
             bone.keyframe_insert("location", frame = frame)
+            if resized:
+                x, y, z = wanted.get("size", (1, 1, 1))
+                bone.scale = (x, z, y)  # an upright bone's own y runs along it
+                bone.keyframe_insert("scale", frame = frame)
     action = rig.animation_data.action
     track = rig.animation_data.nla_tracks.new()
     track.name = name
     track.strips.new(name, int(keys[0][0]), action).name = name
     rig.animation_data.action = None
     for bone in rig.pose.bones:
-        bone.rotation_quaternion, bone.location = (1, 0, 0, 0), (0, 0, 0)
+        bone.rotation_quaternion, bone.location, bone.scale = (1, 0, 0, 0), (0, 0, 0), (1, 1, 1)
 
 
 # ---------------------------------------------------------------- out

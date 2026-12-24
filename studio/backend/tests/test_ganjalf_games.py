@@ -659,3 +659,49 @@ def test_the_exported_program_is_there_for_both_systems(workdir):
     assert made["ok"], made
     assert {f["system"] for f in made["files"]} == {"linux", "windows"}
     assert all(Path(workdir, f["zip"]).is_file() for f in made["files"])
+
+
+def test_a_reward_that_is_no_item_needs_a_rule_that_pays_it(tmp_path):
+    game = make_game(tmp_path)
+    data = json.loads((game / "game.json").read_text(encoding = "utf-8"))
+    data["quests"] = {
+        "q": {
+            "name": "Q",
+            "auto": True,
+            "steps": [{"kind": "custom", "text": "t"}],
+            "reward": {"xp": 9},
+        }
+    }
+    (game / "game.json").write_text(json.dumps(data), encoding = "utf-8")
+
+    def told():
+        check = toolkit("validate").Check(game, sample_library())
+        check.run()
+        return [p for p in check.problems if "xp" in p]
+
+    assert told()
+    (game / "game").mkdir(exist_ok = True)
+    (game / "game" / "game.gd").write_text(
+        'extends Node\nfunc reward(id: String, n: int) -> bool:\n\treturn id == "xp"\n',
+        encoding = "utf-8",
+    )
+    assert not told()
+
+
+def test_the_monsters_and_things_of_the_guide_are_made_by_the_kit():
+    made = set(
+        re.findall(
+            r'^    "(\w+)":', (install.TOOLKIT / "nature.py").read_text(encoding = "utf-8"), re.M
+        )
+    )
+    for name in (
+        "spider",
+        "slime",
+        "dragon",
+        "dragon_frost",
+        "pouch",
+        "scroll",
+        "crystals_violet",
+        "herb",
+    ):
+        assert name in made and name in guide.GAME

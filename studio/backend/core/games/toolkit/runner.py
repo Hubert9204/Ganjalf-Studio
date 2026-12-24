@@ -326,7 +326,7 @@ def build(job: dict) -> dict:
             | {k["asset"] for k in layout["plant_kinds"]}
         )
         wanted |= {n for n in script_models(game) | asked(job) if n in index["models"]}
-        bring_models(game, index, wanted | {"dungeon/chest"})
+        bring_models(game, index, wanted | {"dungeon/chest", "pouch"})
         bring_ground(game, None)
         if not (game / "addons" / "terrain_3d").is_dir():
             shutil.copytree(

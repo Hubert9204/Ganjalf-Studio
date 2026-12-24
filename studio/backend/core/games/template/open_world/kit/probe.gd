@@ -133,18 +133,35 @@ func _step(step: Dictionary) -> void:
 		"screen":
 			Game.hud.show_screen(step.what)
 		"call":
-			var said := Expression.new()
-			if said.parse(step.code, ["Game", "Sfx"]) != OK:
-				_notes.append("%s: %s" % [step.code, said.get_error_text()])
-			else:
-				var result: Variant = said.execute([Game, Sfx], self)
-				if said.has_execute_failed():
-					_notes.append("%s: %s" % [step.code, said.get_error_text()])
-				elif result != null:
-					_notes.append("%s = %s" % [step.code, str(result).left(300)])
+			await _call(step.code, {"Game": Game, "Sfx": Sfx})
 			await _pass(0.1)
 		_:
 			_notes.append("unknown step: %s" % step.do)
+
+
+## Runs a line of code, or several (parted by newlines or by ";"), and notes what they give back.
+func _call(code: String, given: Dictionary) -> void:
+	var several := RegEx.create_from_string("[\\n;]|^\\s*(var|for|while|if|return|await)\\b|[^=!<>]=[^=]")
+	if several.search(code) == null:
+		var said := Expression.new()
+		if said.parse(code, given.keys()) != OK:
+			_notes.append("%s: %s" % [code, said.get_error_text()])
+			return
+		var result: Variant = said.execute(given.values(), self)
+		if said.has_execute_failed():
+			_notes.append("%s: %s" % [code, said.get_error_text()])
+		elif result != null:
+			_notes.append("%s = %s" % [code, str(result).left(300)])
+		return
+	var script := GDScript.new()
+	var names: Array = given.keys().filter(func(n: String) -> bool: return n == "scene")
+	script.source_code = "extends RefCounted\n@warning_ignore_start(\"unused_parameter\")\nfunc run(%s) -> Variant:\n\t%s\n\treturn null\n" % [", ".join(names), code.strip_edges().replace("\n", "\n\t")]
+	if script.reload() != OK:
+		_notes.append("%s: does not compile, see the errors" % code)
+		return
+	var back: Variant = await script.new().callv("run", names.map(func(n: String) -> Variant: return given[n]))
+	if back != null:
+		_notes.append("%s = %s" % [code, str(back).left(300)])
 
 
 func _shot(step: Dictionary) -> void:

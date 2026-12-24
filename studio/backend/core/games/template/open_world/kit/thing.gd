@@ -17,6 +17,8 @@ var _opened := false
 func _ready() -> void:
 	add_to_group("things")
 	add_to_group("usable")
+	if kind == "item" and not asset and ResourceLoader.exists(Game.model_path("pouch")):
+		asset = "pouch"
 	if asset:
 		var scene: PackedScene = Game.world.model(asset)
 		if scene:

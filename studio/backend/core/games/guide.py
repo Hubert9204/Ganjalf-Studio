@@ -98,14 +98,27 @@ People: adventurers/Knight, Barbarian, Mage, Rogue, Rogue_Hooded; skeletons/Skel
 _Rogue, _Minion. Hands: Knight 1H_Sword 2H_Sword Badge_Shield Rectangle_Shield Round_Shield
 Spike_Shield; Barbarian 1H_Axe 2H_Axe Barbarian_Round_Shield Mug; Mage 1H_Wand 2H_Staff Spellbook
 Spellbook_open; Rogue Knife 1H_Crossbow 2H_Crossbow Throwable. "tint" makes the same model someone else.
-Animals: deer, wolf, sheep, horse, bear, fox. Damage and health: a hit of 16 fells a creature of 45 in
+Animals: deer, wolf, sheep, horse, bear, fox. Monsters: spider, spider_poison (poison green), slime,
+slime_blue, slime_red, dragon, dragon_green, dragon_frost (bosses eight metres long: scale 1, "reach": 5,
+"shot": {"colour": "#ff7a2a", "speed": 16, "blast": 3} for fire). A goblin: a Rogue at scale 0.75 with
+"tint": "#8fc46a". Damage and health: a hit of 16 fells a creature of 45 in
 three; the player has 100. A boss: scale 1.8, health 300, damage 22, one spawn with count 1.
+Things for items: adventurers/sword_1handed, sword_2handed, dagger, axe_1handed, axe_2handed, staff, wand,
+crossbow_1handed, crossbow_2handed, spellbook_closed, shield_round, shield_square, shield_spikes,
+shield_badge; dungeon/coin, coin_stack_small, bottle_A_green, bottle_A_brown, bottle_C_green, chest_gold;
+furniture/book_single; restaurant/food_burger, food_stew, food_ingredient_steak, food_ingredient_cheese;
+and pouch (also what an item without "model" looks like), scroll, scroll_blue, potion_red, potion_blue,
+potion_green, crystals_blue, crystals_red, crystals_violet, gem_red, gem_green, ore_iron, ore_gold,
+ingots_iron, ingots_gold, pelt, fang, bone, key, ring, herb.
 Sounds are made by the kit; assets/sounds/<name>.ogg replaces one, assets/music/*.ogg is played."""
 
 RULES = """\
-game/game.gd, the rules data cannot say. The engine calls these when they exist: ready(), started(),
-entered(place_name), died(actor), talk(id) (return true to handle the talk yourself), quest_started(id),
-quest_finished(id), used_item(id), player_died(), loaded(), tick(delta).
+game/game.gd, the rules data cannot say. It starts with "extends Node"; other scripts in game/ are
+reached with preload("res://game/x.gd"). Everything you need is on this page: do not read kit/ first.
+The engine calls these when they exist: ready(), started(), entered(place_name), died(actor), talk(id)
+(return true to handle the talk yourself), quest_started(id), quest_finished(id), used_item(id) (an item
+that is neither food nor weapon; it is not taken from the bag), reward(name, amount) (return true for a reward that is no
+item, such as "xp": 200), player_died(), loaded(), tick(delta).
 Calls you have:
  Game.give("coin", 5)  Game.take("key") -> bool  Game.count("coin")  Game.flag("open", true)
  Game.flag("open")  Game.start_quest(id)  Game.finish_step(id)  Game.quest_active(id)  Game.quest_done(id)
@@ -118,7 +131,8 @@ Calls you have:
  Game.world: hour, weather ("clear" "cloudy" "fog" "rain" "storm" "snow"), is_night(), day_minutes,
    ground(x, z), on_ground(x, z), place("Borgo") -> {name, x, y, z, radius}, free_spot(position, radius),
    put("tent", x, z, turn, size) -> Node3D, room("Cripta", -1) -> position, props["gate"] -> Node3D
- Sfx.play("quest")  or hit, chest, done, discover, deny, pickup, growl, clang, whoosh
+ Sfx.play("quest")  or hit, chest, done, discover, deny, pickup, growl, clang, whoosh, magic, level, break,
+   roar, coin, click (a second value is where it is heard; a name that does not exist is only silence)
 Role-playing games. Two functions of yours decide every blow: strike(amount: float, foe: Actor) -> float
  (the player hits: add level, critical, soulshots) and hurt(amount: float, from: Vector3) -> float (the
  player is hit: subtract armour, spend a shield; 0 is no damage). died(actor) gives experience and loot.
@@ -130,7 +144,7 @@ Role-playing games. Two functions of yours decide every blow: strike(amount: flo
  Game.hud.set_hotbar([{"name": "Fuoco", "use": func() -> void: ..., "ready": func() -> float: ...}]): keys 1-9
  Your own windows: var c := Game.hud.window("Fucina"); Game.hud.note(c, "text"); Game.hud.row(c, "Incanta",
    func() -> void: ...); Game.hud.resume() closes. Call window() again to redraw it.
- Keys: Game.bind("sheet", [KEY_C]), then in tick(): if Input.is_action_just_pressed("sheet"): ...
+ Keys: "keys": {"sheet": "C"} at the top of game.json, then in tick(): if Input.is_action_just_pressed("sheet"): ...
    Taken: WASD, Space, Shift, Ctrl, E, I, Tab (bag, or target), M, J, F5, Esc, 1-9 with a hotbar.
  Game.flags is saved with the game: keep level, experience and equipment there, as numbers, texts, lists and
    dictionaries, and read them back in loaded(). Numbers come back as float.
@@ -158,6 +172,7 @@ is up, the front faces -Y, the feet are at z = 0. `kit` is ready, and so is all 
   kit.cylinder(radius, height, (x, y, z of the base), "#c", top=None (0: a cone), sides=10)
   kit.ball(size or (w, d, h), (x, y, z of the centre), "#c", detail=2, rough=0, smooth=True)
   kit.beam(from, to, width, "#c", sides=4, taper=1)      posts, branches, handles
+  kit.lathe([(radius, height), ...], at, "#c", sides=16)  a profile turned round: vases, cups, columns
   kit.solid(points, faces, "#c")   kit.gable(width, depth, height, at, "#c")   a tiled roof
   kit.material("name", rough=0.85, metal=0, glow="#ffb347", glow_strength=3)   pass it as mat=
   kit.window(at, w, h, turn=0, lit=True)   kit.door(at, w, h, turn=0)
@@ -197,7 +212,8 @@ matter. Both take steps, done in order, in the open world:
  {"do": "press", "key": "attack"}   also jump, dodge, use, block, save
  {"do": "screen", "what": "bag"}   or journal, map, pause
  {"do": "wait", "seconds": 2}
- {"do": "call", "code": "Game.start_quest(\\"vento\\")"}   any expression; its value is reported
+ {"do": "call", "code": "Game.start_quest(\\"vento\\")"}   an expression, whose value is reported, or
+   several lines of GDScript, with return for what to report
  {"do": "model", "name": "m", "asset": "house_a", "animation": "Run"}
 A quest can be tried from start to end: call Game.start_quest, goto, press attack, call Game.quests.
 In a blank project the steps are shot (what the player sees), hold, press, click {"at": [x, y]}, wait,

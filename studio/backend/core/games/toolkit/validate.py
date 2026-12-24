@@ -6,9 +6,9 @@ from __future__ import annotations
 
 import difflib
 import json
+import re
 from pathlib import Path
 
-ITEM_KINDS = {"", "food", "weapon", "key", "treasure", "quest", "other"}
 STEPS = {"reach", "kill", "collect", "talk", "custom"}
 BEHAVIOURS = {"hostile", "neutral", "shy", "calm"}
 
@@ -40,6 +40,11 @@ class Check:
         self.used: set[str] = set()
         self.data = read(game / "game.json", self.problems)
         self.world = read(game / "world.json", self.problems)
+        rules = game / "game" / "game.gd"
+        text = rules.read_text(encoding = "utf-8", errors = "replace") if rules.is_file() else ""
+        self.pays = re.search(
+            r"^func reward\(", text, re.M
+        )  # it may give what is no item, as experience
         places = self.world.get("places") or []
         self.places = {p.get("name") for p in places if isinstance(p, dict)}
 
@@ -114,8 +119,8 @@ class Check:
             self.known(name, items, "item", "player")
         for name, item in items.items():
             self.model(item.get("model"), f"items.{name}", needed = False)
-            if item.get("kind", "") not in ITEM_KINDS:
-                self.problems.append(f"items.{name}: kind is food, weapon or left out")
+            if not isinstance(item.get("kind", ""), str):
+                self.problems.append(f"items.{name}: kind is food, weapon or a word of your own")
         for name, who in people.items():
             self.model(who.get("model"), f"characters.{name}")
             self.hands(who.get("hold"), who.get("model"), f"characters.{name}")
@@ -199,4 +204,5 @@ class Check:
             if not step.get("text"):
                 self.problems.append(f"{at} needs text: what the player reads")
         for item in quest.get("reward") or {}:
-            self.known(item, items, "item", f"{where}.reward")
+            if not self.pays:
+                self.known(item, items, "item", f"{where}.reward")

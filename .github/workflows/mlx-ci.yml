@@ -162,8 +162,10 @@ jobs:
           pip install --index-url https://download.pytorch.org/whl/cpu --extra-index-url https://pypi.org/simple \
             'torch==2.10.0'
           # Retry: github.com occasionally 500s on the git fetch.
+          # Ganjalf: a fixed commit, the last one every check passed with. Upstream changes several
+          # times a day; raise it on purpose, not by accident.
           for attempt in 1 2 3; do
-            if pip install "unsloth_zoo @ git+https://github.com/unslothai/unsloth-zoo"; then
+            if pip install "unsloth_zoo @ git+https://github.com/unslothai/unsloth-zoo@875d465555c97470f7d1b9e5630593b9d0bd5edb"; then
               break
             fi
             if [ "$attempt" -eq 3 ]; then
