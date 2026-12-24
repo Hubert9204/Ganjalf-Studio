@@ -222,7 +222,10 @@ def search_knowledge_base_with_sources(
         rows = store_rows(conn, hits)
     finally:
         conn.close()
-    return _format(rows, hits)
+    text, sources = _format(rows, hits)
+    from .page_view import formulas_note, nothing_found_note
+
+    return text + formulas_note(sources) + nothing_found_note(query, sources), sources
 
 
 def store_rows(conn, hits):

@@ -923,6 +923,9 @@ def status_for_tool(tool_name: str, arguments: Mapping[str, Any]) -> str:
     if tool_name == "terminal":
         preview = str(arguments.get("command") or "")[:60]
         return f"Running: {preview}" if preview else "Running command..."
+    if tool_name == "view_document_page":
+        page = str(arguments.get("page") or "")[:6]
+        return f"Reading: {str(arguments.get('document') or '')[:60]} ({page})"
     if tool_name == "view_image":
         return "Viewing image: " + str(arguments.get("path") or "")[:80]
     if tool_name == "check_page":

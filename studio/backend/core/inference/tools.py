@@ -6912,6 +6912,7 @@ _ALWAYS_SAFE_TOOLS = frozenset(
     {
         "web_search",
         "search_knowledge_base",
+        "view_document_page",
         "search_conversation",
         "update_memory",
         "read_skill",
@@ -14474,6 +14475,7 @@ CREATE_SKILL_TOOL = {
 
 from .page_check import CHECK_PAGE_TOOL
 from .view_image import VIEW_IMAGE_TOOL
+from .document_page_tool import VIEW_DOCUMENT_PAGE, VIEW_DOCUMENT_PAGE_TOOL
 
 
 ALL_TOOLS = [
@@ -14486,6 +14488,8 @@ ALL_TOOLS = [
     CHECK_PAGE_TOOL,
     RENDER_HTML_TOOL,
     SEARCH_KNOWLEDGE_BASE_TOOL,
+    # With a knowledge base or attached documents only, as the search.
+    VIEW_DOCUMENT_PAGE_TOOL,
     SEARCH_CONVERSATION_TOOL,
 ]
 
@@ -16301,6 +16305,9 @@ def _execute_tool_unhooked(
                 ),
                 name,
             )
+    if name == VIEW_DOCUMENT_PAGE:
+        from core.rag.page_view import view_document_page
+        return _fit_result_to_room(view_document_page(arguments, rag_scope), name)
     if name == "view_image":
         from .view_image import view_image
         with _session_in_flight(session_id):
