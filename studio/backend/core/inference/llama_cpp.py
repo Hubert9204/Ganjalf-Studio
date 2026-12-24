@@ -44809,7 +44809,7 @@ class LlamaCppBackend:
                     append_deferred_nudges(conversation, deferred_noop_msgs)
                 if assistant_appended and tool_calls:
                     # Ganjalf: after hours of English tools a model forgets whom it is talking to.
-                    _slipped = slipped_note(content_text, conversation)
+                    _slipped = slipped_note(content_text, _asked_messages)
                     if _slipped:
                         _attach_internal_feedback_to_tool_result(_slipped)
                 if _final_over_cap:

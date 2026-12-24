@@ -43,7 +43,23 @@ def test_a_note_in_another_language_is_pointed_out():
         slipped_note("Ora passo al modulo di combattimento, con le munizioni e il rinculo.", chat)
         is None
     )
+    # It says which words: a bare "the user writes in Italian, you wrote in English" was read backwards.
+    assert "Next up is the combat module" in note
     assert slipped_note("", chat) is None
+    thought = "<think>The user is asking for the next module, so I will do it now.</think>\n"
+    assert (
+        slipped_note(thought + "Ora passo al modulo, con le munizioni e il rinculo.", chat) is None
+    )
+
+
+def test_a_language_the_user_has_just_used_is_no_slip():
+    chat = [
+        {"role": "user", "content": REAL_REQUEST},
+        {"role": "assistant", "content": "Fatto."},
+        {"role": "user", "content": "This is what I get from the log and there is an error in it."},
+    ]
+    assert slipped_note("Ora passo al modulo, con le munizioni e il rinculo.", chat) is None
+    assert slipped_note("Ahora voy a poner las luces y el sonido, con una puerta más.", chat)
 
 
 def test_nothing_is_said_when_the_users_language_is_unknown():

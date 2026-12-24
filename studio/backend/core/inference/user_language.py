@@ -8,8 +8,11 @@ turn; this looks at what the model just wrote and reminds it only when it slippe
 
 from __future__ import annotations
 
+import logging
 import re
 from typing import Optional, Sequence
+
+logger = logging.getLogger(__name__)
 
 # Words of every sentence that the other languages here do not have, or hardly.
 _WORDS = {
@@ -30,6 +33,8 @@ _SETS = {name: frozenset(words.split()) for name, words in _WORDS.items()}
 _CODE = re.compile(r"```.*?(?:```|\Z)|`[^`]*`|https?://\S+|\S*[/\\_]\S*", re.S)
 _TOKEN = re.compile(r"[^\W\d_]+(?:['’][^\W\d_]+)?")
 _FEWEST = 4
+# What a model thinks is not said to anybody; most think in English.
+_THOUGHTS = re.compile(r"<think>.*?(?:</think>|\Z)|^.*?</think>", re.S)
 
 
 def language_of(text: str) -> Optional[str]:
@@ -46,8 +51,9 @@ def language_of(text: str) -> Optional[str]:
     return name if best >= _FEWEST and best >= second * 1.6 else None
 
 
-def _said_by_the_user(messages: Sequence[dict]) -> str:
-    """The last message long enough to tell its language: "ok, vai" says nothing."""
+def _said_by_the_user(messages: Sequence[dict]) -> list[str]:
+    """The last two messages long enough to tell their language, newest first: "ok, vai" says nothing."""
+    said = []
     for message in reversed(messages):
         content = message.get("content")
         if message.get("role") != "user":
@@ -55,19 +61,32 @@ def _said_by_the_user(messages: Sequence[dict]) -> str:
         if isinstance(content, list):
             content = " ".join(p.get("text", "") for p in content if isinstance(p, dict))
         if isinstance(content, str) and language_of(content):
-            return content
-    return ""
+            said.append(content)
+            if len(said) == 2:
+                break
+    return said
+
+
+def _start(text: str) -> str:
+    words = " ".join(_CODE.sub(" ", text).split()).replace('"', "'")
+    return words if len(words) <= 60 else words[:60].rsplit(" ", 1)[0] + "…"
 
 
 def slipped_note(written: str, messages: Sequence[dict]) -> Optional[str]:
     """What to tell a model that has just written to the user in another language, or None."""
+    written = _THOUGHTS.sub(" ", written or "")
     now = language_of(written)
     if now is None:
         return None
-    wanted = language_of(_said_by_the_user(messages))
-    if wanted is None or wanted == now:
+    said = _said_by_the_user(messages)
+    # Who has just used that language reads it. A wrong note does harm: told that an Italian writes in
+    # English, a model went on in English.
+    if not said or now in [language_of(text) for text in said]:
         return None
+    wanted = language_of(said[0])
+    wrote, asked = _start(written), _start(said[0])
+    logger.info("language: wrote %r in %s to who wrote %r in %s", wrote, now, asked, wanted)
     return (
-        f"Note: the user writes in {wanted}, and what you just told them was in {now}. "
-        f"Write to them in {wanted} from here on; files and code keep the language they need."
+        f'Note: you just wrote to the user in {now} ("{wrote}"). They write in {wanted} ("{asked}"): '
+        f"from here on write to them in {wanted}; files and code keep the language they need."
     )
