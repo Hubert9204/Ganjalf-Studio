@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import base64
 import json
+import os
 import select
 import threading
 import time
@@ -31,6 +32,8 @@ class Session:
         self.launched = launched
         self.proc = launched.proc
         self.next_id = 0
+        self._unread = bytearray()
+        self._looked = 0  # how much of it is known to hold no end of line
         self.lock = threading.Lock()
         self.stderr: list[str] = []
         threading.Thread(target = self._drain, daemon = True).start()
@@ -60,11 +63,27 @@ class Session:
             if left <= 0:
                 raise McpError("the app did not answer in time")
             if hasattr(select, "poll") and hasattr(self.proc.stdout, "fileno"):
-                ready, _, _ = select.select([self.proc.stdout], [], [], min(left, 1.0))
-                if not ready:
+                # Read past Python's own buffer: two lines that came together would leave the second in
+                # it, where poll cannot see it, and the wait would last until the deadline.
+                end = self._unread.find(b"\n", self._looked)
+                if end >= 0:
+                    line = bytes(self._unread[:end])
+                    del self._unread[: end + 1]
+                    self._looked = 0
+                    return line
+                self._looked = len(self._unread)
+                fd = self.proc.stdout.fileno()
+                waiting = select.poll()
+                waiting.register(fd, select.POLLIN | select.POLLHUP | select.POLLERR)
+                if not waiting.poll(min(left, 1.0) * 1000):
                     if self.proc.poll() is not None:
                         raise McpError(self._ended())
                     continue
+                more = os.read(fd, 1 << 16)
+                if not more:
+                    raise McpError(self._ended())
+                self._unread += more
+                continue
             line = self.proc.stdout.readline()
             if not line:
                 raise McpError(self._ended())

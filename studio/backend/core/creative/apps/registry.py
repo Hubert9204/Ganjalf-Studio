@@ -9,12 +9,14 @@ version is in the range Ganjalf was tested with. Each capability that is off say
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import shutil
 import tempfile
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import Callable, Optional
 
 from . import install
@@ -53,6 +55,10 @@ _CACHE_SECONDS = 60.0
 _lock = threading.Lock()
 _cache: dict[str, tuple[float, dict]] = {}
 _specialty_cache: dict[str, tuple[str, dict]] = {}
+_sweep = threading.Lock()  # one round of questions at a time
+_latest: dict[str, dict] = {}  # each app's last answer
+_pending: set[str] = set()  # the apps being asked now
+logger = logging.getLogger(__name__)
 
 
 def _version_tuple(text: str) -> tuple[int, ...]:
@@ -418,32 +424,133 @@ def game_kit() -> dict:
     return entry
 
 
-def apps(*, fresh: bool = False, prober: Optional[Prober] = None) -> dict[str, dict]:
-    with _lock:
-        cached = _cache.get("apps")
-        if (
-            cached
-            and not fresh
-            and prober is None
-            and time.monotonic() - cached[0] < _CACHE_SECONDS
-        ):
-            # An install that goes on by itself is never old news.
-            return {**cached[1], "gamekit": game_kit()}
+def game_pack() -> dict:
+    """Realistic models and surfaces on top of the game kit (core/games/real.py)."""
+    from core.games import install as game_install
+    from core.games import real
+
+    base, doing, done = game_install.installed() is not None, real.progress(), real.installed()
+    entry = {
+        "app": real.APP,
+        "available": done is not None,
+        "installed": done is not None and not real.outdated(),
+        "installable": base and not doing,
+        "source": "ganjalf" if done else "",
+        "path": real.folder() if done else None,
+        "tested": real.COMMIT[:7],
+        "capabilities": {
+            "game_studio": {"ok": done is not None, "reason": "" if done else "Not installed"}
+        },
+        "problems": [],
+        "restricted": True,
+    }
+    if doing:
+        entry["installing"] = doing
+    elif not base:
+        entry["problems"].append("It needs the game tools: install them first.")
+    elif done is None:
+        entry["problems"].append(
+            "Optional: people with real proportions (knights, villagers, soldiers, armoured operatives), "
+            "robots, vehicles and metal surfaces for realistic games. From MakeHuman (CC0) and the Godot "
+            "demo (CC BY 3.0). About 280 MB to download, 120 MB on disk."
+        )
+    if real.failure() and not doing:
+        entry["problems"].append(f"The last try stopped: {real.failure()}")
+    return entry
+
+
+def _checks(fresh: bool, prober: Optional[Prober] = None) -> dict[str, Callable[[], dict]]:
+    """Every app, in the order it is shown, and what finds out how it is."""
     from .specialty import APP_CAPABILITIES
 
-    found = {"filmcraft": filmcraft(prober), "ffmpeg": ffmpeg()}
-    found.update({app: specialty_app(app, fresh = fresh) for app in APP_CAPABILITIES})
+    checks: dict[str, Callable[[], dict]] = {
+        "filmcraft": lambda: filmcraft(prober),
+        "ffmpeg": ffmpeg,
+    }
+    for app in APP_CAPABILITIES:
+        checks[app] = lambda app = app: specialty_app(app, fresh = fresh)
     for app in ("vectorcraft", "designcraft", "lightcraft"):
-        found[app] = suite_app(app, fresh = fresh)
-    found["build123d"] = cad_app(fresh = fresh)
-    found["gamekit"] = game_kit()
-    if prober is None:
+        checks[app] = lambda app = app: suite_app(app, fresh = fresh)
+    checks["build123d"] = lambda: cad_app(fresh = fresh)
+    checks["gamekit"] = game_kit
+    checks["gamekit-real"] = game_pack
+    return checks
+
+
+def _fresh_enough() -> Optional[dict]:
+    with _lock:
+        cached = _cache.get("apps")
+        if not cached or time.monotonic() - cached[0] >= _CACHE_SECONDS:
+            return None
+    # An install that goes on by itself is never old news.
+    return {**cached[1], "gamekit": game_kit(), "gamekit-real": game_pack()}
+
+
+def apps(*, fresh: bool = False, prober: Optional[Prober] = None) -> dict[str, dict]:
+    """Every app with its answer, however long that takes. Who asks while another is asking shares it."""
+    if prober is not None:
+        return {app: check() for app, check in _checks(fresh, prober).items()}
+    found = None if fresh else _fresh_enough()
+    if found is not None:
+        return found
+    with _sweep:
+        found = None if fresh else _fresh_enough()
+        if found is not None:
+            return found
+        checks = _checks(fresh)
+        with _lock:
+            _pending.update(checks)
+        try:
+            # A few at a time: each starts its app in the sandbox, and one alone may take ten seconds.
+            with ThreadPoolExecutor(max_workers = 4, thread_name_prefix = "app-check") as pool:
+                asked = {app: pool.submit(_check, app, check) for app, check in checks.items()}
+            found = {app: answer.result() for app, answer in asked.items()}
+        finally:
+            with _lock:
+                _pending.clear()
         with _lock:
             _cache["apps"] = (time.monotonic(), found)
     return found
 
 
+def _check(app: str, check: Callable[[], dict]) -> dict:
+    found = check()
+    with _lock:
+        _latest[app] = found
+        _pending.discard(app)
+    return found
+
+
+def apps_now(*, fresh: bool = False) -> dict[str, dict]:
+    """What is known this moment, for a page that must not wait: an app still being asked carries
+    ``checking``, with its last answer if there is one. Ask again until none does."""
+    found = None if fresh else _fresh_enough()
+    if found is not None:
+        return found
+    checks = _checks(fresh)
+    with _lock:
+        if not _pending:
+            _pending.update(checks)
+            threading.Thread(target = _ask_all, args = (fresh,), daemon = True, name = "app-checks").start()
+        latest, waiting = dict(_latest), set(_pending)
+    blank = {"available": False, "problems": [], "capabilities": {}}
+    return {
+        app: {"app": app, **latest.get(app, blank), "checking": app in waiting} for app in checks
+    }
+
+
+def _ask_all(fresh: bool) -> None:
+    try:
+        apps(fresh = fresh)
+    except Exception:  # noqa: BLE001 - the next request asks again
+        logger.exception("The creative apps could not be checked")
+        with _lock:
+            _pending.clear()
+
+
 def forget() -> None:
     with _lock:
         _cache.clear()
+        for app in ("filmcraft", "ffmpeg"):  # their answers carry the permissions just changed
+            _latest.pop(app, None)
         _specialty_cache.clear()

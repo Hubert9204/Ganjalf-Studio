@@ -706,12 +706,47 @@ def test_grants_over_http_are_checked_and_logged(http, tmp_path):
     assert client.post("/api/creative/apps/filmcraft/install").status_code == 403
 
 
+def settled(client, **params):
+    """The list once every app has answered: the page asks again until then."""
+    listed = client.get("/api/creative/apps", params = params).json()
+    until = time.monotonic() + 60
+    while any(a.get("checking") for a in listed["apps"].values()) and time.monotonic() < until:
+        time.sleep(0.05)
+        listed = client.get("/api/creative/apps").json()
+    return listed
+
+
+def test_the_app_list_answers_at_once_and_fills_in(http, monkeypatch):
+    client, _ = http
+    go_on = threading.Event()
+    calls = []
+
+    def slow():
+        calls.append(1)
+        go_on.wait(30)
+        return {"app": "ffmpeg", "available": True, "problems": [], "capabilities": {}}
+
+    monkeypatch.setattr(registry, "filmcraft_cli", lambda: (None, "system"))
+    monkeypatch.setattr(registry, "ffmpeg", slow)
+    registry.forget()
+    started = time.monotonic()
+    first = client.get("/api/creative/apps").json()["apps"]
+    second = client.get("/api/creative/apps").json()["apps"]  # another browser, meanwhile
+    assert time.monotonic() - started < 10
+    assert first["ffmpeg"]["checking"] and second["ffmpeg"]["checking"]
+    assert list(first) == list(second) and "gamekit" in first
+    go_on.set()
+    done = settled(client)["apps"]
+    assert done["ffmpeg"]["available"] and not done["ffmpeg"].get("checking")
+    assert len(calls) == 1
+
+
 def test_apps_over_http(http, monkeypatch):
     client, _ = http
     everything = {c for needs in registry.FILMCRAFT_NEEDS.values() for c in needs[0]}
     monkeypatch.setattr(registry, "filmcraft_cli", lambda: ("/usr/bin/filmcraft-cli", "system"))
     monkeypatch.setattr(registry, "_probe_filmcraft", _found(everything - {"file.exportOtio"}))
-    listed = client.get("/api/creative/apps", params = {"fresh": True}).json()
+    listed = settled(client, fresh = True)
     caps = listed["apps"]["filmcraft"]["capabilities"]
     assert (
         listed["contract"] == contract.VERSION
@@ -730,7 +765,7 @@ def test_ffmpeg_listing_includes_current_permissions(http, monkeypatch, tmp_path
     monkeypatch.setattr(media_tools, "available", lambda: available)
     library = tmp_path / "library"
     library.mkdir()
-    listed = client.get("/api/creative/apps").json()["apps"]
+    listed = settled(client)["apps"]
     for entry in (listed["filmcraft"], listed["ffmpeg"]):
         assert entry["grants"]["app"] == entry["app"]
         assert entry["grants"]["gpu"] is False
@@ -741,7 +776,7 @@ def test_ffmpeg_listing_includes_current_permissions(http, monkeypatch, tmp_path
         json = {"gpu": True, "outsideProject": [str(library)]},
     )
     assert grant.status_code == 200
-    updated = client.get("/api/creative/apps").json()["apps"]
+    updated = settled(client)["apps"]
     assert updated["ffmpeg"]["grants"]["gpu"] is True
     assert updated["ffmpeg"]["grants"]["outsideProject"] == [os.path.realpath(library)]
     assert updated["filmcraft"]["grants"] == listed["filmcraft"]["grants"]
@@ -1639,3 +1674,45 @@ def test_invalid_framing_is_rejected_by_both_media_and_otio():
         timeline["metadata"][otio.KEY]["media"]["framing"] = invalid
         with pytest.raises(otio.OtioError, match = "framing"):
             otio.to_media(timeline)
+
+
+def test_answers_that_arrive_together_are_all_read(tmp_path):
+    """An app on a busy machine writes a notice and its answer at once. The second line stayed in
+    Python's buffer, where select() does not look, and every such call waited until its deadline."""
+    from core.creative.apps import mcp
+
+    app = tmp_path / "app.py"
+    app.write_text(
+        "import json, os, sys\nsize = 10\n"
+        "for line in sys.stdin:\n"
+        "    asked = json.loads(line)\n"
+        "    if 'id' not in asked:\n"
+        "        continue\n"
+        "    notice = {'jsonrpc': '2.0', 'method': 'notifications/message', 'params': {}}\n"
+        "    answer = {'jsonrpc': '2.0', 'id': asked['id'],\n"
+        "              'result': {'tools': [{'name': 'a'}], 'big': 'x' * size}}\n"
+        "    os.write(1, (json.dumps(notice) + '\\n').encode() + (json.dumps(answer) + '\\n').encode())\n",
+        encoding = "utf-8",
+    )
+    proc = subprocess.Popen(
+        [sys.executable, str(app)],
+        stdin = subprocess.PIPE,
+        stdout = subprocess.PIPE,
+        stderr = subprocess.PIPE,
+    )
+
+    class Launched:
+        def __init__(self):
+            self.proc = proc
+
+        def close(self):
+            proc.kill()
+            proc.wait()
+
+    started = time.monotonic()
+    session = mcp.Session(Launched(), timeout = 20)
+    try:
+        assert session.tools() == ["a"] and session.tools() == ["a"]
+    finally:
+        session.close()
+    assert time.monotonic() - started < 15

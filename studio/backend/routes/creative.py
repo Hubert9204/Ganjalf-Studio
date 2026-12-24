@@ -354,7 +354,7 @@ def list_apps(fresh: bool = False, current_subject: str = Depends(get_current_su
     _owner()
     from core.creative.apps import contract, registry
 
-    return {"contract": contract.VERSION, "apps": registry.apps(fresh = fresh)}
+    return {"contract": contract.VERSION, "apps": registry.apps_now(fresh = fresh)}
 
 
 @router.post("/apps/{app}/install")
@@ -378,11 +378,12 @@ def install_app(
             raise HTTPException(status_code = 502, detail = f"the install failed: {exc}") from None
         registry.forget()
         return {"installed": manifest}
-    if app == "gamekit":
+    if app in ("gamekit", "gamekit-real"):
         from core.games import install as game_install
+        from core.games import real as game_pack
 
         # Hundreds of megabytes: it goes on after this answer, and the list shows how far it is.
-        problem = game_install.start()
+        problem = (game_install if app == "gamekit" else game_pack).start()
         registry.forget()
         if problem:
             raise HTTPException(status_code = 422, detail = problem)

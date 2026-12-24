@@ -211,6 +211,7 @@ function Workspace({ id, title, tr }: { id: string; title: string; tr: Translate
       <p className="text-sm">{tr("Add the creative project structure to this existing project on the server. Existing files are not overwritten.", "Aggiungi la struttura creativa a questo progetto sul server. I file esistenti non vengono sovrascritti.")}</p>
       <Action variant="default" disabled={busy} onClick={() => void change(() => creative(path, "POST", { title }), tr("Creative project enabled.", "Progetto creativo attivato."))}>{tr("Activate", "Attiva")}</Action>
     </Panel>}
+    {notRegistered && <ApplicationsPanel path={path} tr={tr} desktopBridge={false} />}
     {!state && !notRegistered && !error && <Notice>{tr("Loading project…", "Caricamento progetto…")}</Notice>}
     {state?.problems.length ? <Notice error>{state.problems.join(" · ")}</Notice> : null}
     {state && !doc && <Action disabled={busy} onClick={() => void change(() => creative(path, "POST", { title }), tr("Project checked.", "Progetto verificato."))}>{tr("Repair missing project structure", "Ripristina struttura mancante")}</Action>}

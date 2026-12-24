@@ -124,6 +124,8 @@ interface AppInfo {
   app: string; available: boolean; installed?: boolean; installable?: boolean; restricted?: boolean; path?: string; version?: string; source?: string;
   grants?: { gpu: boolean; outsideProject: string[] }; problems: string[];
   installing?: { stage: string; step: number; steps: number };
+  /** Still being asked: what is shown is the last answer, or nothing yet. */
+  checking?: boolean;
   capabilities: Record<string, { ok: boolean; reason?: string }>;
 }
 interface Desktop {
@@ -132,15 +134,15 @@ interface Desktop {
 function AppCard({ app, update, busy, tr }: { app: AppInfo; update: (path: string, method: string, data?: unknown) => void; busy: boolean; tr: Translate }) {
   const [folders, setFolders] = useState((app.grants?.outsideProject ?? []).join("\n"));
   const [gpu, setGpu] = useState(app.grants?.gpu ?? false);
-  const names: Record<string, string> = { filmcraft: "FilmCraft", ffmpeg: "FFmpeg", soundcraft: "SoundCraft", photocraft: "PhotoCraft", effectcraft: "EffectCraft", vectorcraft: "VectorCraft", designcraft: "DesignCraft", lightcraft: "LightCraft", build123d: "build123d (3D / CAD)", gamekit: tr("Games (Godot + Blender)", "Giochi (Godot + Blender)") };
-  const canInstall = app.app === "filmcraft" ? !app.available : app.installable && !app.installed;
+  const names: Record<string, string> = { filmcraft: "FilmCraft", ffmpeg: "FFmpeg", soundcraft: "SoundCraft", photocraft: "PhotoCraft", effectcraft: "EffectCraft", vectorcraft: "VectorCraft", designcraft: "DesignCraft", lightcraft: "LightCraft", build123d: "build123d (3D / CAD)", gamekit: tr("Games (Godot + Blender)", "Giochi (Godot + Blender)"), "gamekit-real": tr("Games: realistic models", "Giochi: modelli realistici") };
+  const canInstall = app.checking ? false : app.app === "filmcraft" ? !app.available : app.installable && !app.installed;
   return <Panel title={names[app.app] ?? app.app} action={canInstall ? <Action disabled={busy} onClick={() => update("/apps/" + app.app + "/install", "POST")}>{tr("Install pinned version", "Installa versione verificata")}</Action> : undefined}>
-    <p className="text-sm">{app.available ? tr("Available", "Disponibile") : tr("Unavailable", "Non disponibile")} {app.version}</p>
+    <p className="text-sm">{app.checking ? tr("Checking…", "Verifica in corso…") : app.available ? tr("Available", "Disponibile") : tr("Unavailable", "Non disponibile")} {app.version}</p>
     {app.path && <p className="text-xs text-muted-foreground break-all">{app.path}</p>}
     {app.installing && <Notice>{tr("Installing", "Installazione in corso")}: {app.installing.stage} ({app.installing.step}/{app.installing.steps})</Notice>}
     {app.problems?.map((p, i) => <Notice key={i}>{p}</Notice>)}
     <div className="space-y-1 text-sm">{Object.entries(app.capabilities ?? {}).map(([cap, c]) => <div key={cap} className="flex flex-wrap gap-2 justify-between"><code className="break-all">{cap}</code><span className="text-muted-foreground">{c.ok ? tr("Ready", "Pronto") : c.reason ?? tr("Unavailable", "Non disponibile")}</span></div>)}</div>
-    {app.restricted ? <p className="text-xs text-muted-foreground">{tr("Headless CPU operation, project media only; no external folders or GPU.", "Operazioni headless su CPU, solo risorse del progetto; niente cartelle esterne o GPU.")}</p> : app.grants ? <>
+    {app.checking && !app.grants ? null : app.restricted ? <p className="text-xs text-muted-foreground">{tr("Headless CPU operation, project media only; no external folders or GPU.", "Operazioni headless su CPU, solo risorse del progetto; niente cartelle esterne o GPU.")}</p> : app.grants ? <>
     <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={gpu} disabled={busy} onChange={e => setGpu(e.target.checked)} />{tr("Allow GPU for this app", "Consenti GPU a questa applicazione")}</label>
     <Field label={tr("Additional server folders, read-only (one per line)", "Cartelle aggiuntive server, sola lettura (una per riga)")}><textarea rows={2} className={inputClass} value={folders} disabled={busy} onChange={e => setFolders(e.target.value)} /></Field>
     <Action disabled={busy} onClick={() => update("/apps/" + app.app + "/grants", "PUT", { gpu, outsideProject: folders.split(/\r?\n/).map(x => x.trim()).filter(Boolean) })}>{tr("Save permissions", "Salva permessi")}</Action>
@@ -148,7 +150,8 @@ function AppCard({ app, update, busy, tr }: { app: AppInfo; update: (path: strin
   </Panel>;
 }
 
-export function ApplicationsPanel({ path, tr, engine = "auto", onEngineChange, preferenceBusy }: { path: string; tr: Translate; engine?: TimelineEngine; onEngineChange?: (engine: TimelineEngine) => void; preferenceBusy?: boolean }) {
+/** ``desktopBridge`` off: a project without Creative Studio, where only the apps of the whole server matter. */
+export function ApplicationsPanel({ path, tr, engine = "auto", onEngineChange, preferenceBusy, desktopBridge = true }: { path: string; desktopBridge?: boolean; tr: Translate; engine?: TimelineEngine; onEngineChange?: (engine: TimelineEngine) => void; preferenceBusy?: boolean }) {
   const [apps, setApps] = useState<AppInfo[]>([]);
   const { data: devices, error: deviceError } = useDevices();
   const [desktop, setDesktop] = useState<Desktop | null>(null);
@@ -163,11 +166,11 @@ export function ApplicationsPanel({ path, tr, engine = "auto", onEngineChange, p
   async function refresh(fresh = false, signal?: AbortSignal) {
     const result = await Promise.allSettled([
       creative<{ apps: Record<string, AppInfo> }>("/apps" + (fresh ? "?fresh=true" : ""), "GET", undefined, signal),
-      creative<Desktop>(path + "/desktop", "GET", undefined, signal),
+      desktopBridge ? creative<Desktop>(path + "/desktop", "GET", undefined, signal) : null,
     ]);
     if (signal?.aborted) return;
     if (result[0].status === "fulfilled") { setApps(Object.values(result[0].value.apps)); setLoaded(true); }
-    if (result[1].status === "fulfilled") {
+    if (result[1].status === "fulfilled" && result[1].value) {
       const d = result[1].value; setDesktop(d); setDevice(d.device ?? ""); setRoot(d.root ?? ""); setFolder(d.folder ?? "");
     }
     const errors = result.filter(r => r.status === "rejected").map(r => errorText(r.reason));
@@ -182,15 +185,16 @@ export function ApplicationsPanel({ path, tr, engine = "auto", onEngineChange, p
     // The parent keys this panel by project.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [path]);
-  // An install goes on in the server: ask how far it is until it ends.
-  const installing = apps.some(app => app.installing);
+  // Checks and installs go on in the server: ask how far they are until they end.
+  const checking = apps.some(app => app.checking);
+  const installing = checking || apps.some(app => app.installing);
   useEffect(() => {
     if (!installing) return;
     const timer = window.setInterval(() => {
       creative<{ apps: Record<string, AppInfo> }>("/apps", "GET").then(r => setApps(Object.values(r.apps)), () => undefined);
-    }, 3000);
+    }, checking ? 1500 : 3000);
     return () => window.clearInterval(timer);
-  }, [installing]);
+  }, [installing, checking]);
   async function update(url: string, method: string, data?: unknown) {
     if (busy) return;
     setBusy(true); setError(""); setMessage("");
@@ -213,7 +217,7 @@ export function ApplicationsPanel({ path, tr, engine = "auto", onEngineChange, p
     </Panel>}
     {!loaded && busy && <Notice>{tr("Checking installed applications…", "Verifica applicazioni installate…")}</Notice>}
     {apps.map(app => <AppCard key={app.app + JSON.stringify(app.grants)} app={app} tr={tr} busy={busy} update={(url, method, data) => void update(url, method, data)} />)}
-    <Panel title={tr("Desktop bridge", "Ponte desktop")}>
+    {desktopBridge && <Panel title={tr("Desktop bridge", "Ponte desktop")}>
       {deviceError && <Notice error>{deviceError}</Notice>}
       <p className="text-sm">{desktop?.linked ? desktop.ready ? tr("Desktop connected, bridge ready.", "Desktop connesso, ponte pronto.") : desktop.online ? tr("Device online, bridge unavailable.", "Dispositivo online, ponte non disponibile.") : tr("Linked device offline.", "Dispositivo associato offline.") : tr("No linked desktop.", "Nessun desktop associato.")}</p>
       <p className="text-xs text-muted-foreground">{tr("Choose a connected device and an allowed folder containing this same project. No additional network ports are opened.", "Seleziona un dispositivo connesso e una cartella autorizzata che contiene questo stesso progetto. Non vengono aperte porte aggiuntive.")}</p>
@@ -236,6 +240,6 @@ export function ApplicationsPanel({ path, tr, engine = "auto", onEngineChange, p
         <Action disabled={busy || !desktop?.ready} onClick={() => void update(path + "/desktop/start", "POST", {})}>{tr("Open FilmCraft", "Apri FilmCraft")}</Action>
         <Action disabled={busy || !desktop?.ready} onClick={() => void update(path + "/desktop/stop", "POST")}>{tr("Stop bridge session", "Termina sessione ponte")}</Action>
       </div>
-    </Panel>
+    </Panel>}
   </div>;
 }
