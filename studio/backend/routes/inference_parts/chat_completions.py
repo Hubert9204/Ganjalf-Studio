@@ -5066,25 +5066,31 @@ def _supervisor_tool(payload = None) -> Optional[dict]:
         return None
 
 
+def _asked_text(payload) -> str:
+    """What the user has asked for in this chat."""
+    from core.inference.skill_mentions import _request_text
+    return _request_text(
+        [m.model_dump(include = {"role", "content"}) for m in payload.messages if m.role == "user"]
+    )
+
+
 def _media_tools(payload) -> list[dict]:
     """edit_media and check_media, where FFmpeg is installed and the chat is about films or sound."""
     try:
         from core.inference.tools import _get_workdir
-        from core.inference.skill_mentions import _request_text
         from core.media import tools as media_tools
 
-        asked = _request_text(
-            [
-                m.model_dump(include = {"role", "content"})
-                for m in payload.messages
-                if m.role == "user"
-            ]
-        )
+        asked = _asked_text(payload)
         if not media_tools.available() or not media_tools.pertinent(
             asked, _get_workdir(getattr(payload, "session_id", None))
         ):
             return []
-        return list(media_tools.TOOLS)
+        from core.creative import start as creative_start
+
+        session_id = getattr(payload, "session_id", None)
+        return creative_start.pointed_at(
+            list(media_tools.TOOLS), asked, session_id, _get_workdir(session_id)
+        )
     except Exception as exc:  # noqa: BLE001 -- the chat still has its terminal
         logger.warning("Media tools unavailable: %s", exc)
         return []
@@ -5094,16 +5100,9 @@ def _game_tools(payload) -> list[dict]:
     """game_studio, where the chat is about a game or its folder holds one (core/games/)."""
     try:
         from core.games import service as games
-        from core.inference.skill_mentions import _request_text
         from core.inference.tools import _get_workdir
 
-        asked = _request_text(
-            [
-                m.model_dump(include = {"role", "content"})
-                for m in payload.messages
-                if m.role == "user"
-            ]
-        )
+        asked = _asked_text(payload)
         workdir = _get_workdir(getattr(payload, "session_id", None))
         return [games.TOOL] if games.offered(asked, workdir) else []
     except Exception as exc:  # noqa: BLE001 -- the chat still has its other tools
@@ -5112,8 +5111,10 @@ def _game_tools(payload) -> list[dict]:
 
 
 def _creative_tools(payload) -> list[dict]:
-    """creative_app and creative_generate, in a Creative Studio project (core/creative/)."""
+    """creative_app and creative_generate, in a Creative Studio project (core/creative/), or in an
+    ordinary one where a film is asked for (core/creative/start.py)."""
     try:
+        from core.creative import start as creative_start
         from core.creative.apps import service as creative_apps, suite as creative_suite
         from core.creative.cad import service as creative_cad
         from core.creative.generation import service as creative_generation
@@ -5121,8 +5122,11 @@ def _creative_tools(payload) -> list[dict]:
         from core.creative.pipeline import specialists as creative_specialists
         from core.inference.tools import _get_workdir
 
-        workdir = _get_workdir(getattr(payload, "session_id", None))
-        if not creative_apps.offered(workdir):
+        session_id = getattr(payload, "session_id", None)
+        workdir = _get_workdir(session_id)
+        if not creative_apps.offered(workdir) and not creative_start.offered(
+            _asked_text(payload), session_id
+        ):
             return []
         return [
             creative_director.TOOL,

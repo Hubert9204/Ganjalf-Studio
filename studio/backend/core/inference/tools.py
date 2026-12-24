@@ -16189,6 +16189,10 @@ def _execute_tool_unhooked(
                 check_page(arguments, _get_workdir(session_id), cancel_event, website_policy),
                 name,
             )
+    if name.startswith("creative_"):
+        # Offered in an ordinary project because a film was asked for: the first one used starts it.
+        from core.creative import start as creative_start
+        creative_start.ensure(session_id, _get_workdir(session_id))
     if name == "creative_app":
         from core.creative.apps import service as creative_apps
         with _session_in_flight(session_id):

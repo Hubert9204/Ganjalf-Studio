@@ -1,0 +1,143 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Ganjalf: a film asked for in an ordinary project (core/creative/start.py)."""
+
+from __future__ import annotations
+
+import os
+import sys
+import types
+from pathlib import Path
+
+import pytest
+
+_BACKEND_ROOT = Path(__file__).resolve().parents[1]
+if str(_BACKEND_ROOT) not in sys.path:
+    sys.path.insert(0, str(_BACKEND_ROOT))
+
+from core.creative import protect, start  # noqa: E402
+from core.inference import tools  # noqa: E402
+from storage import creative_db, studio_db  # noqa: E402
+from utils.account_context import AccountContext, run_as  # noqa: E402
+
+FILM = (
+    "ciao! ho una piccola pasticceria a Lecce. mi servirebbe un video di 25 secondi da mettere su "
+    "youtube, con 5 scene, una voce di donna e una musica allegra. fammi vedere lo storyboard!"
+)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        FILM,
+        "I need a 30 second promo video for my bakery, with music and a voice-over",
+        "Necesito un vídeo de 20 segundos para Instagram con música",
+        "Ich brauche ein Video für meinen Laden, 20 Sekunden, mit Musik",
+        "パン屋の宣伝動画を作って。30秒、音楽つき",
+        "сделай рекламный ролик на 20 секунд с музыкой",
+        "un video per il sito della pasticceria, venti secondi, con una voce che racconta e la musica",
+    ],
+)
+def test_who_asks_for_a_film(text):
+    assert start.wanted(text)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Scrivi uno script python che taglia un video in scene di 10 secondi",
+        "Fix the video player component: the music does not stop",
+        "correggi il bug del download dei video da youtube",
+        "che ore sono a Tokyo?",
+        "il video che ti ho mandato non si apre",
+    ],
+)
+def test_who_does_not(text):
+    assert not start.wanted(text)
+
+
+@pytest.fixture
+def project(tmp_path, monkeypatch):
+    made = []
+
+    def make(project_id, folder = None):
+        root = tmp_path / project_id
+        with studio_db.get_connection() as conn:
+            conn.execute(
+                "INSERT INTO chat_projects (id, name, created_at, updated_at, root_path, working_folder) "
+                "VALUES (?, ?, 1, 1, ?, ?)",
+                (project_id, "Dolce Nina", str(root), folder),
+            )
+            conn.commit()
+        (root / "sandbox").mkdir(parents = True)
+        made.append(project_id)
+        return f"project-{project_id}", str(root / "sandbox")
+
+    yield make
+    with studio_db.get_connection() as conn:
+        for project_id in made:
+            for table, key in (
+                ("creative_snapshots", "project_id"),
+                ("creative_projects", "project_id"),
+                ("chat_projects", "id"),
+            ):
+                conn.execute(f"DELETE FROM {table} WHERE {key} = ?", (project_id,))
+        conn.commit()
+    protect.forget_cache()
+
+
+def test_the_first_creative_tool_makes_the_project_a_creative_one(project, monkeypatch):
+    session, workdir = project("start-1")
+    Path(workdir, "note.txt").write_text("mia", encoding = "utf-8")
+    monkeypatch.setattr(tools, "_get_workdir", lambda session_id = None: workdir)
+    assert start.offered(FILM, session) and not protect.is_creative(workdir)
+    out = tools.execute_tool("creative_pipeline", {"action": "status"}, session_id = session)
+    assert "not a Creative Studio project" not in out
+    assert protect.is_creative(workdir) and creative_db.get("start-1") is not None
+    assert Path(workdir, "creative.json").is_file()
+    assert Path(workdir, "note.txt").read_text(encoding = "utf-8") == "mia"
+    # Again changes nothing.
+    before = Path(workdir, "creative.json").read_bytes()
+    start.ensure(session, workdir)
+    assert Path(workdir, "creative.json").read_bytes() == before
+
+
+def test_a_folder_of_the_user_is_not_changed_unasked(project, tmp_path):
+    session, workdir = project("start-2", folder = str(tmp_path / "foto"))
+    assert not start.offered(FILM, session)
+    start.ensure(session, workdir)
+    assert not protect.is_creative(workdir) and os.listdir(workdir) == []
+
+
+def test_only_the_owner_starts_it(project):
+    session, workdir = project("start-3")
+    other = AccountContext("a" * 32, "alice")
+    assert not run_as(other, start.offered, FILM, session)
+    run_as(other, start.ensure, session, workdir)
+    assert not protect.is_creative(workdir)
+
+
+def test_the_chat_gets_the_tools_or_is_told_where(project, monkeypatch, tmp_path):
+    from core.media import tools as media_tools
+    from routes import inference
+
+    session, workdir = project("start-4")
+    monkeypatch.setattr(tools, "_get_workdir", lambda session_id = None: workdir)
+    monkeypatch.setattr(media_tools, "available", lambda: True)
+    said = types.SimpleNamespace(
+        role = "user", model_dump = lambda include: {"role": "user", "content": FILM}
+    )
+
+    def ask(session_id):
+        payload = types.SimpleNamespace(session_id = session_id, messages = [said])
+        creative = [t["function"]["name"] for t in inference._creative_tools(payload)]
+        return creative, inference._media_tools(payload)[0]["function"]["description"]
+
+    names, described = ask(session)
+    assert "creative_pipeline" in names and "Creative Studio" not in described
+    names, described = ask("some-chat")
+    assert names == [] and "create a project" in described
+    # The definition every other chat shares is untouched.
+    assert "Creative Studio" not in media_tools.EDIT_MEDIA_TOOL["function"]["description"]
+    chosen, _ = project("start-5", folder = str(tmp_path / "foto"))
+    names, described = ask(chosen)
+    assert names == [] and "this project's menu" in described
