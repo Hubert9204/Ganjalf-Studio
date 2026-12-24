@@ -594,6 +594,7 @@ from core.inference.mcp_images import (
     append_image_turn as append_mcp_image_turn,
     is_image_tool as mcp_is_image_tool,
     is_synthetic_image_turn as mcp_is_synthetic_image_turn,
+    without_older_thoughts,
     mentions_images as mcp_images_mentioned_in,
 )
 from core.inference.tool_facts import STEPWISE, repeatable
@@ -41849,13 +41850,15 @@ class LlamaCppBackend:
         # Ganjalf: a picture a tool made goes to the model as a user turn, and templates hide the
         # reasoning before the last user turn. So one picture took away all the model had thought in
         # this turn, and with a changed prompt a hybrid model read the whole of it again: 40,131 tokens,
-        # 115 s, on a real game; 174 tokens with the reasoning kept. Kept only in a chat's first turn,
-        # where no older turn's reasoning would come back with it, and while there is room.
+        # 115 s, on a real game; 174 tokens with the reasoning kept. Kept while there is room. The older
+        # turns' reasoning, which the template was hiding, is taken out first, or it would come back.
         _asked_preserve = preserve_thinking
         _may_keep_thoughts = bool(
             getattr(self, "_supports_preserve_thinking", False)
             and preserve_thinking is not True
-            and not any(isinstance(m, dict) and m.get("role") == "assistant" for m in conversation)
+            and not (
+                preserve_thinking is None and getattr(self, "_preserve_thinking_default", False)
+            )
         )
         _context_tokens_now = 0
         _compacts_images = bool(
@@ -44854,11 +44857,11 @@ class LlamaCppBackend:
                     )
                     if _may_keep_thoughts:
                         # Past half the window the older thoughts go, as before: room matters more.
-                        preserve_thinking = (
-                            True
-                            if _context_tokens_now * 2 < (self._effective_context_length or 0)
-                            else _asked_preserve
-                        )
+                        if _context_tokens_now * 2 < (self._effective_context_length or 0):
+                            preserve_thinking = True
+                            without_older_thoughts(conversation)
+                        else:
+                            preserve_thinking = _asked_preserve
 
                 # The next answer needs the chat model, which stays out until a batch of generations ends.
                 generation_batch.over(tool_controller, cancel_event or threading.Event())

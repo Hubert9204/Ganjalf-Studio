@@ -6879,9 +6879,30 @@ def test_a_picture_does_not_take_away_what_the_model_thought_in_this_turn(monkey
     # A template without the option, or a window more than half full: as before.
     assert _kept_thoughts(monkeypatch, supported = False) == [None, None, None]
     assert _kept_thoughts(monkeypatch, used = 2500, asked = False) == [False, False, False]
-    # An older turn's reasoning, which the user has hidden, must not come back.
-    old = ({"role": "user", "content": "hi"}, {"role": "assistant", "content": "hello"})
-    assert _kept_thoughts(monkeypatch, asked = False, history = old) == [False, False, False]
+    # In a later turn too (31,750 tokens read again there, 88 s, on a real game).
+    old = (
+        {"role": "user", "content": "hi"},
+        {"role": "assistant", "content": "hello", "reasoning_content": "an older thought"},
+    )
+    assert _kept_thoughts(monkeypatch, asked = False, history = old) == [False, True, True]
+
+
+def test_the_older_turns_reasoning_does_not_come_back_with_this_turns():
+    from core.inference.mcp_images import IMAGE_TURN_TEXT, without_older_thoughts
+
+    older = {"role": "assistant", "content": "hello", "reasoning_content": "old"}
+    now = {"role": "assistant", "content": "", "reasoning_content": "new", "tool_calls": []}
+    picture = {"role": "user", "content": [{"type": "text", "text": IMAGE_TURN_TEXT}]}
+    talk = [
+        {"role": "user", "content": "hi"},
+        older,
+        {"role": "user", "content": "look"},
+        now,
+        picture,
+    ]
+    without_older_thoughts(talk)
+    assert talk[1] == {"role": "assistant", "content": "hello"} and talk[3] is now
+    assert older["reasoning_content"] == "old"  # the caller's own message is not touched
 
 
 def test_mcp_images_are_not_sent_to_a_text_only_model(monkeypatch):

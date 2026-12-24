@@ -856,6 +856,25 @@ def is_synthetic_image_turn(message) -> bool:
     return bool(texts) and all(_is_image_turn_note(text) for text in texts)
 
 
+def without_older_thoughts(conversation: list) -> None:
+    """Take the reasoning out of the turns before the user's last question, in place. A template that
+    hides it there writes nothing in its place, so the prompt does not change."""
+    asked = max(
+        (
+            i
+            for i, m in enumerate(conversation)
+            if isinstance(m, dict) and m.get("role") == "user" and not is_synthetic_image_turn(m)
+        ),
+        default = 0,
+    )
+    for i, message in enumerate(conversation[:asked]):
+        if isinstance(message, dict) and message.get("role") == "assistant":
+            if message.keys() & {"reasoning_content", "reasoning"}:
+                conversation[i] = {
+                    k: v for k, v in message.items() if k not in ("reasoning_content", "reasoning")
+                }
+
+
 def prepare_image_turn_boundaries(messages: list, template: str | None) -> list:
     """Balance inserted image turns for Ministral's tool-skipping alternation check."""
     if not isinstance(template, str) or (
