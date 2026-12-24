@@ -157,3 +157,27 @@ def test_the_reviewer_of_the_storyboard_is_told_a_clip_is_a_clip():
     said = request.film(doc)
     assert '"real_moving_video_clip": "flour falls"' in said
     assert '"still_picture": "hands.png"' in said
+
+
+def test_becoming_a_creative_project_does_not_change_the_agents_the_model_reads(
+    project, monkeypatch
+):
+    """The first message named no specialists, the second one did: the head of the prompt changed and 21
+    thousand tokens were read again, 55 s, to answer "approvo"."""
+    from routes import inference
+
+    session, workdir = project("start-5")
+    monkeypatch.setattr(tools, "_get_workdir", lambda session_id = None: workdir)
+
+    def offered(text):
+        said = types.SimpleNamespace(
+            role = "user", model_dump = lambda include: {"role": "user", "content": text}
+        )
+        payload = types.SimpleNamespace(session_id = session, messages = [said])
+        return [agent["id"] for agent in inference._agents_to_offer(payload)]
+
+    assert "creative-graphics" not in offered("che ore sono?")
+    first = offered(FILM)
+    assert "creative-graphics" in first
+    start.ensure(session, workdir)
+    assert protect.is_creative(workdir) and offered(FILM + " approvo 85NEJH") == first

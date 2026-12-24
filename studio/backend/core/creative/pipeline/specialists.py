@@ -148,12 +148,18 @@ def capabilities_text(workdir: Optional[str]) -> str:
     return "\n".join(lines)
 
 
-def agents_for(workdir: Optional[str], *, listing: bool = False) -> list[dict]:
+def agents_for(
+    workdir: Optional[str],
+    *,
+    listing: bool = False,
+    film: bool = False,
+) -> list[dict]:
     """The specialists, with today's capabilities in their instructions; none outside a creative project.
-    ``listing``: only who they are, without asking any application anything."""
+    ``listing``: only who they are, without asking any application anything. ``film``: named where the
+    first creative tool makes the project one, so that the list the model reads does not change then."""
     from core.creative.apps import service
 
-    if not service.offered(workdir):
+    if not service.offered(workdir) and not (film and listing):
         return []
     if listing:
         return [dict(agent) for agent in SPECIALISTS]

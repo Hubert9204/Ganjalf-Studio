@@ -180,9 +180,15 @@ def sheets_named(task: str) -> set[str]:
     return set(re.findall(r"(?:[\w.-]+/)+(?:review|sheet)-[0-9]+\.jpg", task))
 
 
-def available_agents(workdir: Optional[str] = None, *, listing: bool = False) -> list[dict]:
+def available_agents(
+    workdir: Optional[str] = None,
+    *,
+    listing: bool = False,
+    film: bool = False,
+) -> list[dict]:
     """The built-in agents, the Creative Studio specialists in a creative project's ``workdir``, then
-    the agents of enabled plugins as ``plugin:agent``. ``listing``: to name them, not to run them."""
+    the agents of enabled plugins as ``plugin:agent``. ``listing``: to name them, not to run them.
+    ``film``: the project is about to become a creative one (core/creative/start.py)."""
     from .inspect import PluginError, inspect_plugin
     from .manager import enabled_records, plugin_dir
 
@@ -190,7 +196,7 @@ def available_agents(workdir: Optional[str] = None, *, listing: bool = False) ->
     if workdir:
         try:
             from core.creative.pipeline import specialists
-            agents += specialists.agents_for(workdir, listing = listing)
+            agents += specialists.agents_for(workdir, listing = listing, film = film)
         except Exception:  # noqa: BLE001 - the other agents still work
             logger.warning("creative specialists not listed", exc_info = True)
         if not listing:  # nobody chooses these: Ganjalf asks them

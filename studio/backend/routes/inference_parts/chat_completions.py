@@ -5030,11 +5030,19 @@ def _anthropic_offers_tools(payload) -> bool:
 
 
 def _agents_to_offer(payload) -> list[dict]:
-    """Who can be given work in this chat's folder: a creative project has its specialists too."""
+    """Who can be given work in this chat's folder: a creative project has its specialists too, and one
+    that becomes creative in this turn names them already: named only from the next message on, they
+    changed the head of the prompt and the whole chat was read again."""
+    from core.creative import start as creative_start
     from core.inference.tools import _get_workdir
     from core.plugins.agents import available_agents
 
-    return available_agents(_get_workdir(getattr(payload, "session_id", None)), listing = True)
+    session_id = getattr(payload, "session_id", None)
+    return available_agents(
+        _get_workdir(session_id),
+        listing = True,
+        film = creative_start.offered(_asked_text(payload), session_id),
+    )
 
 
 def _plugin_agent_tool(payload = None) -> Optional[dict]:
