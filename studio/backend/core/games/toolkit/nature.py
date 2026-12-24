@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, sys.argv[1])
+import arms  # noqa: E402
 import beasts  # noqa: E402
 import kit  # noqa: E402
 
@@ -142,7 +143,8 @@ def campfire():
 
 def tent():
     w, d, h = 1.7, 2.0, 2.3
-    cloth = kit.material("cloth", rough = 0.95, double = True)
+    cloth = kit.dressed("fabric") or kit.material("cloth", rough = 0.95, double = True)
+    cloth.use_backface_culling = False
     parts = []
     for s in (-1, 1):
         parts.append(
@@ -505,6 +507,36 @@ def herb():
     return kit.join(parts, "herb")
 
 
+def medikit():
+    white, red = kit.photo("paint", colour = "#d9dbdc"), kit.photo("paint", colour = "#b8322c")
+    return kit.join(
+        [
+            kit.box((0.34, 0.13, 0.24), (0, 0, 0), "#d9dbdc", bevel = 0.02, mat = white),
+            kit.box((0.13, 0.012, 0.04), (0, -0.066, 0.1), "#b8322c", bevel = 0, mat = red),
+            kit.box((0.04, 0.012, 0.13), (0, -0.0665, 0.055), "#b8322c", bevel = 0, mat = red),
+            kit.box(
+                (0.1, 0.03, 0.03),
+                (0, 0, 0.24),
+                "#3a3d42",
+                bevel = 0.008,
+                mat = kit.photo("paint", colour = "#3a3d42"),
+            ),
+        ],
+        "medikit",
+    )
+
+
+def ammo_box():
+    green, dark = kit.photo("metal_worn", colour = "#5c6244"), kit.photo("paint", colour = "#2b2d30")
+    parts = [
+        kit.box((0.3, 0.15, 0.17), (0, 0, 0), "#5c6244", bevel = 0.008, mat = green),
+        kit.box((0.315, 0.165, 0.035), (0, 0, 0.165), "#5c6244", bevel = 0.008, mat = green),
+        kit.box((0.05, 0.02, 0.07), (0, -0.082, 0.12), "#2b2d30", bevel = 0.004, mat = dark),
+        kit.beam((-0.07, 0, 0.215), (0.07, 0, 0.215), 0.009, "#2b2d30", sides = 8, mat = dark),
+    ]
+    return kit.join(parts, "ammo_box")
+
+
 MODELS = {
     "tree_oak_a": lambda: kit.tree(1, 9.5, leaves = GREEN, shade = DEEP),
     "tree_oak_b": lambda: kit.tree(2, 8, leaves = "#8fb045", shade = "#466f2c"),
@@ -651,11 +683,48 @@ MODELS = {
     "ring": ring,
     "herb": herb,
 }
+if kit.surfaces():  # these are only made with real surfaces
+    MODELS |= {
+        "gun_rifle": arms.rifle,
+        "gun_blaster": lambda: arms.rifle(False),
+        "gun_pistol": arms.pistol,
+        "gun_laser_pistol": lambda: arms.pistol(False),
+        "gun_shotgun": arms.shotgun,
+        "gun_sniper": arms.sniper,
+        "gun_launcher": arms.launcher,
+        "steel_sword": arms.sword,
+        "steel_greatsword": lambda: arms.sword(1.12, 0.066, 0.26, 0.27),
+        "steel_dagger": arms.dagger,
+        "steel_axe": arms.axe,
+        "steel_greataxe": lambda: arms.axe(1.1, 0.22, True),
+        "steel_crossbow": lambda: arms.crossbow(True),
+        "wizard_staff": arms.staff,
+        "wizard_wand": arms.wand,
+        "shield_round": lambda: arms.shield("round", "#8a3b2e"),
+        "shield_kite": lambda: arms.shield("kite", "#35508a", 0.66),
+        "shield_tall": lambda: arms.shield("tall", "#6a2f2b", 0.6),
+        "medikit": medikit,
+        "ammo_box": ammo_box,
+    }
+
+# What a realistic world uses in place of the model of the same name.
+REAL = [
+    name
+    for name in MODELS
+    if name.startswith(
+        ("tree_", "bush_", "rock_", "house_", "castle_", "ruin_", "standing", "palm", "fence", "wood", "log", "lamp")
+    )
+    or name in ("keep", "well", "market_stall", "cart", "tent", "altar", "campfire")
+]  # fmt: skip
 
 if __name__ == "__main__":
     out = Path(sys.argv[2])
     out.mkdir(parents = True, exist_ok = True)
-    for name in sys.argv[3:] or MODELS:
+    chosen = sys.argv[3:]
+    if chosen[:1] == ["real"]:  # the same models, with real surfaces
+        kit.realistic()
+        chosen = chosen[1:] or REAL
+    for name in chosen or MODELS:
         kit.clear()
         MODELS[name]()
         print(json.dumps({"name": name, **kit.export(str(out / f"{name}.glb"))}), flush = True)

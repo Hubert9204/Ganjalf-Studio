@@ -27,6 +27,16 @@ PACKS = {
     "medieval": (6.0, "medieval buildings in four colours, walls, bridges, ships, nature"),
     "city": (5.0, "modern buildings, roads, cars, street furniture"),
     "space": (3.0, "space base modules, landers, solar panels, vehicles, rocks"),
+    "scifi": (
+        1.0,
+        "realistic, with photographed-looking metal: two animated robots, a truck, a train, containers, "
+        "crates, barriers, lights, walls, gates",
+    ),
+    "people": (
+        1.0,
+        "realistic people with the same 76 animations as the adventurers: knight, guard, barbarian, mage, "
+        "rogue, villagers, undead, soldiers, armoured operatives, people of today, each with weapons to hold",
+    ),
 }
 
 
@@ -106,13 +116,19 @@ def build(kit: Path) -> dict:
                 "scale": scale,
                 "size": [round(v * scale, 2) for v in measure(doc)],
             }
+            if not pack and (kit / "real" / path.name).is_file():
+                entry["real"] = f"real/{path.name}"
             anims = [a.get("name", "") for a in doc.get("animations", ())]
             if anims:
                 entry["animations"] = anims
             if holds(doc):
                 entry["holds"] = holds(doc)
             models[name] = entry
-    index = {"packs": {p: about for p, (_, about) in PACKS.items()}, "models": models}
+    present = {name.split("/")[0] for name in models if "/" in name}
+    index = {
+        "packs": {p: about for p, (_, about) in PACKS.items() if p in present},
+        "models": models,
+    }
     (kit / "library.json").write_text(json.dumps(index, separators = (",", ":")), encoding = "utf-8")
     return index
 

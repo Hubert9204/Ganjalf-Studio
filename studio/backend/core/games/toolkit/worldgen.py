@@ -465,6 +465,17 @@ class World:
         tone = broad(lambda px, pz: fbm(px / 210, pz / 210, self.seed + 40, 3), x, z, 8)
         warm = broad(lambda px, pz: fbm(px / 520 + 9, pz / 520, self.seed + 41, 3), x, z, 8)
         rgb = np.stack([0.9 + tone * 0.13 + warm * 0.12, 0.92 + tone * 0.12, 0.86 + tone * 0.1])
+        if self.spec.get("style") == "realistic":  # drier, uneven meadows
+            dry = broad(lambda px, pz: fbm(px / 46 + 3, pz / 46, self.seed + 42, 4), x, z, 4)
+            green = TEXTURES.index("grass")
+            much = ndimage.gaussian_filter((base == green).astype(np.float32), 1.0)
+            rgb = rgb * (
+                1 + (np.stack([0.94 + dry * 0.12, 0.8 + dry * 0.06, 0.86 - dry * 0.1]) - 1) * much
+            )
+            pale = np.stack(
+                [0.84 + dry * 0.1, 0.88 + dry * 0.1, 0.94 + dry * 0.1]
+            )  # earth, not brick
+            rgb = np.where(base == TEXTURES.index("dirt"), rgb * pale, rgb)
         shade = ndimage.gaussian_filter(h, 10 / self.spacing) - h
         rgb = rgb * np.clip(1 - shade * 0.02, 0.8, 1.1)
         wet = 1 - smooth(h, 0.1, 1.4)
@@ -678,6 +689,7 @@ class World:
             "half": self.half,
             "cell": CELL,
             "textures": list(TEXTURES),
+            "style": "realistic" if self.spec.get("style") == "realistic" else "painted",
             "spawn": spawn,
             "places": [{k: v for k, v in p.items() if k != "spec"} for p in self.places],
             "roads": self.roads,

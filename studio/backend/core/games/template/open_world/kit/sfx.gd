@@ -41,6 +41,8 @@ func _ready() -> void:
 		"magic": _notes([659.3, 987.8, 1318.5, 1975.5], 0.06, 0.18), "level": _notes([392.0, 523.3, 659.3, 784.0, 1046.5], 0.1, 0.24),
 		"roar": _mix(_noise(1.1, 420, 0.7, 2.6), _tone([92.0, 61.0], 1.1, 0.5, 2.4)), "coin": _notes([1568.0, 2093.0], 0.05, 0.16),
 		"click": _tone([700.0], 0.05, 0.16, 40), "jump": _noise(0.12, 700, 0.16, 18),
+		"shot": _mix(_noise(0.32, 2600, 1.0, 17), _tone([170.0, 48.0], 0.3, 0.75, 14)), "laser": _mix(_tone([1500.0, 240.0], 0.2, 0.34, 13), _noise(0.12, 4200, 0.2, 26)),
+		"reload": _later(_mix(_noise(0.05, 3400, 0.5, 60), _tone([1150.0], 0.06, 0.12, 60)), 0.12, 0.52), "empty": _noise(0.04, 3600, 0.4, 80),
 		"bird": _bird(), "cricket": _cricket(), "owl": _tone([330.0, 310.0], 0.6, 0.16, 4),
 	}
 	for id: String in made:
@@ -141,6 +143,17 @@ static func _mix(a: AudioStreamWAV, b: AudioStreamWAV) -> AudioStreamWAV:
 	for i in y.size():
 		x[i] += y[i]
 	return _wav(x)
+
+
+## The same sound twice in silence, at two moments: a magazine out, a magazine in.
+static func _later(sound: AudioStreamWAV, first: float, second: float) -> AudioStreamWAV:
+	var one := _samples(sound)
+	var out := PackedFloat32Array()
+	out.resize(int(second * RATE) + one.size())
+	for start: float in [first, second]:
+		for i in one.size():
+			out[int(start * RATE) + i] += one[i]
+	return _wav(out)
 
 
 static func _noise(seconds: float, cut: float, loud: float, fall: float) -> AudioStreamWAV:

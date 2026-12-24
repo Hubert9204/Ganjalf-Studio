@@ -24,6 +24,7 @@ from core.creative.apps.contract import CapabilityError
 
 API = "https://api.polyhaven.com"
 HOSTS = ("dl.polyhaven.org", "dl.polyhaven.com")
+THUMBS = ("cdn.polyhaven.com", "cdn.polyhaven.org")
 KINDS = {0: "sky", 1: "texture", 2: "model"}
 CREDIT = "- {name} by {authors}, CC0. Powered by Poly Haven (https://polyhaven.com/a/{id})"
 _AGENT = {"User-Agent": "Ganjalf-Studio (https://github.com/Hubert9204/Ganjalf-Studio)"}
@@ -83,6 +84,40 @@ def find(
         {"id": name, "kind": KINDS.get(one.get("type"), "?"), "name": one.get("name", name)}
         for _, _, name, one in scored[:limit]
     ]
+
+
+def picture(ids: list[str], target: Path) -> str:
+    """One picture of several assets, out of the site's own thumbnails. Empty when none arrives."""
+    from io import BytesIO
+
+    from PIL import Image, ImageDraw
+
+    listed, cell = assets(), 256
+    sheet = Image.new("RGB", (cell * 4, (cell + 22) * ((len(ids) + 3) // 4)), "#6b737a")
+    drawn, seen = ImageDraw.Draw(sheet), 0
+    for i, name in enumerate(ids):
+        url = str((listed.get(name) or {}).get("thumbnail_url") or "")
+        parts = urllib.parse.urlsplit(url)
+        if parts.scheme != "https" or parts.hostname not in THUMBS:
+            continue
+        x, y = i % 4 * cell, i // 4 * (cell + 22)
+        try:
+            request = urllib.request.Request(
+                f"https://{parts.hostname}{parts.path}?width={cell}&height={cell}", headers = _AGENT
+            )
+            with urllib.request.urlopen(request, timeout = 20) as response:
+                one = Image.open(BytesIO(response.read(4 << 20))).convert("RGBA")
+        except (urllib.error.URLError, OSError, ValueError):
+            continue
+        one.thumbnail((cell, cell))
+        sheet.paste(one, (x + (cell - one.width) // 2, y + (cell - one.height) // 2), one)
+        drawn.text((x + 6, y + cell + 5), name, fill = "white")
+        seen += 1
+    if not seen:
+        return ""
+    target.parent.mkdir(parents = True, exist_ok = True)
+    sheet.save(target)
+    return str(target)
 
 
 def _download(entry: Any, target: Path) -> Path:

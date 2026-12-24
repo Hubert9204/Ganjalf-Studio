@@ -10,7 +10,8 @@ How a game is made here (the engine is Godot 4.8, the language is GDScript):
    rules in game/game.gd. kind "blank" is an empty Godot project, for any other sort of game: 2D,
    racing, puzzle, space. There you write scenes and scripts yourself; library models (action find) are
    copied in when a script or a scene names their "load" path.
-2. Read the guides you need: world, game, rules, models, test.
+2. Read the guides you need: style (first: how the game is to look, and where its models come from),
+   world, game, rules, models, test; shooter for any game with firearms.
 3. Write world.json and game.json, whole, with edit_file and an empty old_string: the samples may be
    replaced that way once; after that change them piece by piece. Keep the names of places the same in both.
 4. check: builds the world, imports everything and runs the game. Fix what it reports.
@@ -24,11 +25,38 @@ Invent: titles, people with something to say, places with a reason to be there, 
 Write every text the player reads in the user's language, and keep talking to the user in it: these
 guides are in English only because the engine is."""
 
+STYLE = """\
+How the game looks is your choice, made from what the user asks: decide it before writing files.
+"painted" (nothing to write): bright, rounded, friendly. Tales, party games, games for children.
+"realistic": put "style": "realistic" in world.json. Houses, castles, trees, rocks and tents get plaster,
+  stone, wood and tiles with relief, light and meadows lose their toy colours, and steel weapons take the
+  place of the rounded ones, by themselves: the names in your files stay the same. Asked for something
+  dark, gritty, military, historical, horror, science fiction, simulation or "with good graphics": this.
+People for it are in the pack "people" (find "people"): knight, guard, barbarian, mage, rogue,
+  rogue_hooded, villager_man, villager_woman, elder, undead, soldier, soldier_woman, operative and
+  operative_red (closed helmets, armour of the future), civilian_man, civilian_woman. They have real
+  proportions and the same animations and "hold" names as the adventurers, who turn into them by
+  themselves in a realistic world. Besides: soldiers and civilians hold Rifle, Pistol, Knife. The pack
+  "scifi" goes with them: robot (its own animations), war_machine, truck, train, containers, crates,
+  barriers, lights, walls. If find shows neither pack, they are not installed: say to the user, once, that
+  "Giochi: modelli realistici" in Creative Studio, Applications, adds them, and go on with what there is.
+Never mix the two styles in one view: nothing looks poorer than a toy beside a real thing.
+Choosing a model, every time:
+1. find with "show": true makes a picture of what was found: open it with view_image and judge it as the
+   player will. Does it say what the thing is? Is it of this world and this style? If not, leave it.
+2. Poly Haven (find with "source": "polyhaven", then add) has photographed things and grounds, for
+   "realistic" only.
+3. Nothing fits: make it yourself with action model (guide models). What the player looks at most (the
+   weapon in hand, the ship, the monster of the title) deserves a model of its own.
+4. Look at the picture of what you made, and make it again when it is a pile of boxes. Then see it in its
+   place, with look, beside the rest."""
+
 WORLD = """\
 world.json, the land. The same file always makes the same world. Metres; x grows east, z grows south,
 [0, 0] is the middle; the sea is at height 0.
 {
  "seed": 7,                      another number, another land
+ "style": "realistic",           leave out for the painted one (guide style)
  "size_km": 2,                   0.5 to 8. 1 is small, 2 good, 4 large, 8 huge (slower to check)
  "terrain": {"coast": "island" or "inland", "hills": 0-200 (18), "mountains": 0-1200 (160),
    "mountain_cover": 0-1 (0.35), "water_cover": 0-0.9 (0.15), "snow_above": metres (120; -100 for a
@@ -166,6 +194,28 @@ group "usable". Example, a gate that opens for a key:
 Indent GDScript with tabs, give variables types. More scripts go in game/. For a whole new system
 (ships, magic, building, driving) write it there too, on the same calls."""
 
+SHOOTER = """\
+Games with firearms, seen in first person or over the shoulder. The kit does the shooting: do not write it.
+An item of kind "weapon" is a firearm when it has "gun"; everything in it may be left out:
+ "rifle": {"name": "...", "model": "gun_rifle", "kind": "weapon", "damage": 14, "hold": ["Rifle"],
+   "gun": {"rate": 9 (shots a second), "auto": true, "magazine": 30, "ammo": "bullets" (an item; without
+     it never runs out), "reload": 1.6, "spread": 0.7 (degrees), "recoil": 0.5, "range": 140,
+     "falloff": 60 (metres before damage drops), "critical": 2 (times, on the head), "zoom": 45,
+     "pellets": 1 (9 for a shotgun), "colour": "#ffd27a", "sound": "shot" or "laser"}}
+With "shot" too ({"colour", "speed", "blast"}) it launches something that flies: rockets, plasma.
+Mouse: fire, right button aims, wheel changes weapon (first person). R reloads. Sight, ammunition, tracers,
+sparks, recoil, hit marks and head shots are there already.
+Models: gun_rifle, gun_shotgun, gun_sniper, gun_pistol, gun_launcher, and for the future gun_blaster,
+gun_laser_pistol; ammo_box, medikit. Your own: front to -Y, grip at the origin, real size (a rifle 0.9 m).
+"player": {"camera": "first", "model": "people/soldier", "hold": ["Rifle"], "weapon": "rifle",
+  "items": {"rifle": 1, "bullets": 120}}.
+Enemies that shoot are creatures with "shot": {"colour": "#ff4a3a", "speed": 60, "size": 0.05},
+"reach": 18, "sight": 30, "hold": ["Rifle"].
+Your rules: strike(amount, foe) and hurt(amount, from) as in role-playing games; inside strike,
+Game.player.gun.critical is true for a head shot. Everything is read at each shot, so loot with random
+qualities is only data: Game.data.items["rifle_2"] = {...}; Game.give("rifle_2"); Game.player.wield("rifle_2").
+Game.player.gun: left(), spare(), reload(), aiming. Shields, classes, supers and waves are yours, in game/."""
+
 MODELS = """\
 Models. First look in the library: action find. When nothing fits, action model runs a Blender script
 (bpy 5.3) and puts the result in assets/models/<name>.glb, with a picture from three sides. Metres, Z
@@ -185,6 +235,13 @@ is up, the front faces -Y, the feet are at z = 0. `kit` is ready, and so is all 
   kit.quadruped(length=1.5, height=1.1, bulk=0.5, neck=0.55, head=0.38, tail=0.3, colour="#", belly="#",
      legs="#", horns=None, "antlers" or "curved", ears=0.16, snout=0.6, woolly=0)   with a skeleton and
      Idle, Walk, Run, Attack, Death: any four-legged creature, use it as a creature's model
+  kit.photo("metal_worn", size=metres, colour="#5c6244")   a surface with relief, shine and wear, as mat=. It
+     keeps its own colours without colour=. Names: brick stone_blocks cobblestone rock_face concrete plaster
+     marble ceramic_tiles roof_tiles thatch asphalt gravel wood_planks wood_fine bark metal_brushed metal_worn
+     rust paint chainmail leather fabric fur hair skin scales; or a texture you added, by its folder
+     ("assets/textures/rusty_metal"). kit.surfaces() lists them all.
+  kit.realistic()   first line of a script for a realistic game: from there on every part gets the surface
+     that suits its colour, unless mat= says which
   kit.mix("#a", "#b", 0.5)   kit.move(thing, (x, y, z), turn, scale)   kit.join([parts], "name")
   kit.skeleton({bone: (head, tail, parent)}, body) and kit.animate(rig, "Open", [(frame, {bone:
      {"turn": (x, y, z), "up": m, "back": m}})]) for a creature or a machine of your own
@@ -196,7 +253,8 @@ everything). A windmill:
       parts.append(kit.beam((0, -2.4, 8), (math.cos(a) * 5, -2.4, 8 + math.sin(a) * 5), 0.35, "#6a472c"))
   parts.append(kit.door((0, -2.55, 0)))
   model = [kit.join(parts, "windmill")]
-Chunky shapes, bevels and few clear colours match the library. Under 10,000 triangles for a building,
+For a painted game chunky shapes, bevels and few clear colours match the library; for a realistic one real
+sizes, thin edges, many small parts (bolts, seams, handles, vents) and kit.photo surfaces. Under 10,000 triangles for a building,
 1,500 for a thing. People: use the library's, with tint, scale and other things in their hands; do
 not try to sculpt faces. Use the model by its path: "assets/models/windmill.glb".
 Photographed materials, CC0, from Poly Haven: find with source "polyhaven", then add. With "ground":
@@ -228,9 +286,11 @@ draw_calls under 3000 and triangles under 4 million run well on a common card.""
 
 TOPICS = {
     "start": START,
+    "style": STYLE,
     "world": WORLD,
     "game": GAME,
     "rules": RULES,
+    "shooter": SHOOTER,
     "models": MODELS,
     "test": TEST,
 }

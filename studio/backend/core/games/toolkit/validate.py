@@ -64,6 +64,15 @@ class Check:
         elif name in self.models:
             self.used.add(name)
         elif not (self.game / name.removeprefix("res://")).is_file():
+            pack = name.split("/")[0]
+            if pack in ("people", "scifi") and not any(
+                n.startswith(f"{pack}/") for n in self.models
+            ):
+                self.problems.append(
+                    f'{where}: "{name}" is in the realistic pack, which is not installed. Use another model, and '
+                    'tell the user that "Giochi: modelli realistici" in Creative Studio, Applications, adds it'
+                )
+                return
             self.problems.append(f'{where}: there is no model "{name}"{near(name, self.models)}')
 
     def known(self, name, among, what: str, where: str) -> None:
@@ -107,6 +116,8 @@ class Check:
         if self.problems:
             return self.problems
         data = self.data
+        if self.world.get("style", "painted") not in ("painted", "realistic"):
+            self.problems.append('world.json: style is "painted" or "realistic" (guide style)')
         items, people = self.section("items", dict), self.section("characters", dict)
         creatures, quests = self.section("creatures", dict), self.section("quests", dict)
         player = data.get("player") or {}
@@ -131,6 +142,14 @@ class Check:
                 self.known(item, items, "item", f"characters.{name}.shop")
             if who.get("shop"):
                 self.known(data.get("money", "coin"), items, "item", "money")
+        for name, item in items.items():
+            gun = item.get("gun")
+            if gun is None:
+                continue
+            if not isinstance(gun, dict) or item.get("kind") != "weapon":
+                self.problems.append(f'items.{name}: "gun" is an object, on an item of kind weapon')
+            elif gun.get("ammo"):
+                self.known(gun["ammo"], items, "item", f"items.{name}.gun.ammo")
         for name, thing in [*items.items(), *creatures.items()]:
             shot = thing.get("shot")
             if isinstance(shot, dict) and shot.get("model"):

@@ -76,7 +76,7 @@ func _keys() -> void:
 	var keys := {
 		"forward": [KEY_W, KEY_UP], "back": [KEY_S, KEY_DOWN], "left": [KEY_A, KEY_LEFT], "right": [KEY_D, KEY_RIGHT],
 		"jump": [KEY_SPACE], "run": [KEY_SHIFT], "dodge": [KEY_CTRL], "use": [KEY_E], "bag": [KEY_I, KEY_TAB],
-		"map": [KEY_M], "journal": [KEY_J], "save": [KEY_F5], "pause": [KEY_ESCAPE], "attack": [], "block": []}
+		"map": [KEY_M], "journal": [KEY_J], "save": [KEY_F5], "pause": [KEY_ESCAPE], "attack": [], "block": [], "reload": [KEY_R]}
 	var pad := {"jump": JOY_BUTTON_A, "dodge": JOY_BUTTON_B, "use": JOY_BUTTON_X, "bag": JOY_BUTTON_Y, "map": JOY_BUTTON_BACK, "pause": JOY_BUTTON_START, "attack": JOY_BUTTON_RIGHT_SHOULDER, "block": JOY_BUTTON_LEFT_SHOULDER, "run": JOY_BUTTON_LEFT_STICK}
 	for action: String in keys:
 		if not InputMap.has_action(action):
@@ -596,6 +596,8 @@ func apply_settings() -> void:
 	root.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][rank]
 	RenderingServer.directional_shadow_atlas_set_size([2048, 2048, 4096, 8192][rank], true)
 	world._env.ssao_enabled = rank >= 1
+	world._env.ssil_enabled = rank >= 2 and world.is_realistic()
+	world._env.ssr_enabled = rank >= 3 and world.is_realistic()
 	world._env.volumetric_fog_enabled = false
 	world._sun.directional_shadow_max_distance = [90.0, 130.0, 190.0, 260.0][rank]
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(settings.volume, 0.0001)))

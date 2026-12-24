@@ -18,7 +18,7 @@ from core.creative.apps import install as apps_install
 from core.creative.apps import launch, locks, paths
 from core.creative.apps.contract import CapabilityError
 
-from . import guide, install, polyhaven
+from . import guide, install, polyhaven, real
 
 RUNNER = install.TOOLKIT / "runner.py"
 _MARK = "@@GANJALF-GAMES@@"
@@ -48,8 +48,8 @@ TOOL = {
             "forests, villages, animated characters, creatures, combat, quests, day and night, "
             "sound and menus, or any other game from an empty project. Use it whenever the user "
             "asks for a game, instead of writing a Python or HTML script, unless they ask for one. "
-            "Actions: 'guide' first, with topic start, then world, game, rules, models, test. "
-            "'new' (game, kind, title) makes the project folder. 'find' (query) searches 950 ready "
+            "Actions: 'guide' first, with topic start, then style, world, game, rules, models, test (shooter for firearms). "
+            "'new' (game, kind, title) makes the project folder. 'find' (query) searches a thousand ready "
             "models, animations and photographed textures; 'add' (id) brings one from Poly Haven. "
             "'model' (game, name, code) makes a model with a Blender script. Write the project's "
             "files with edit_file. 'check' (game, steps) builds and plays it and reports errors; "
@@ -74,7 +74,11 @@ TOOL = {
                 "source": {
                     "type": "string",
                     "enum": ["library", "polyhaven"],
-                    "description": "find: ready stylised models, or photographed CC0 material",
+                    "description": "find: ready models, stylised and realistic, or photographed CC0 material",
+                },
+                "show": {
+                    "type": "boolean",
+                    "description": "find: also a picture of the first 12, to choose with your own eyes",
                 },
                 "id": {"type": "string", "description": "add: the Poly Haven id"},
                 "ground": {
@@ -136,13 +140,16 @@ def _run(
     cancel_event: Optional[threading.Event] = None,
 ) -> dict:
     """One job in the sandbox. Stops with the user's stop button."""
+    more = real.folder() if real.installed() else ""
     launched = launch.start(
-        [install.python(), "-I", str(RUNNER), install.folder()],
+        [install.python(), "-I", str(RUNNER), install.folder(), *([more] if more else [])],
         workdir,
         app = install.APP,
-        read_only = (install.folder(), str(install.TOOLKIT.parent), str(polyhaven.cache()))
-        if polyhaven.cache().is_dir()
-        else (install.folder(), str(install.TOOLKIT.parent)),
+        read_only = tuple(
+            [install.folder(), str(install.TOOLKIT.parent)]
+            + ([more] if more else [])
+            + ([str(polyhaven.cache())] if polyhaven.cache().is_dir() else [])
+        ),
         gpu = False,
         timeout = seconds,
         offline = True,
@@ -293,22 +300,33 @@ def _first_pictures(game: Path) -> list[dict]:
 # ---------------------------------------------------------------- the actions
 
 
-def _find(arguments: dict, workdir: str) -> dict:
+def _find(
+    arguments: dict,
+    workdir: str,
+    cancel_event: Optional[threading.Event] = None,
+) -> dict:
     # An open world names models; a blank project loads them by path.
     blank = any(not (Path(workdir) / g / "world.json").is_file() for g in _games(workdir))
     query = str(arguments.get("query") or "").strip()
     if not query:
         raise CapabilityError("find needs a query, in English: 'chest', 'tree', 'bed', 'spaceship'")
+    shown = Path(workdir, ".ganjalf", "games", "found.png")
     if arguments.get("source") == "polyhaven":
         found = polyhaven.find(query)
+        picture = (
+            {"picture": polyhaven.picture([f["id"] for f in found[:12]], shown)}
+            if found and arguments.get("show")
+            else {}
+        )
         return {
             "ok": True,
             "found": found,
+            **_seen(picture, workdir),
             "next": "Bring one with action add and its id."
             if found
             else "Nothing: try other words.",
         }
-    index = json.loads(Path(install.folder(), "library.json").read_text(encoding = "utf-8"))
+    index = library()
     words = [w for w in re.findall(r"[a-z0-9]+", query.lower()) if len(w) > 1]
     scored = []
     for name, one in index["models"].items():
@@ -333,7 +351,41 @@ def _find(arguments: dict, workdir: str) -> dict:
             "packs": index["packs"],
             "next": "Nothing: try a simpler word, make it with action model, or look in source polyhaven.",
         }
-    return {"ok": True, "found": [e for _, _, e in scored[:24]], "more": max(len(scored) - 24, 0)}
+    answer = {"ok": True, "found": [e for _, _, e in scored[:24]], "more": max(len(scored) - 24, 0)}
+    if arguments.get("show"):
+        done = _run(
+            {
+                "do": "gallery",
+                "names": [name for _, name, _ in scored[:12]],
+                "out": str(shown),
+                "place": str(Path(workdir, ".ganjalf", "games", "gallery")),
+            },
+            workdir,
+            300,
+            cancel_event,
+        )
+        answer.update(_seen({"picture": str(shown)} if done.get("ok") else {}, workdir))
+    return answer
+
+
+def library() -> dict:
+    """The kit's models, and those of the packs installed on top of it."""
+    index = json.loads(Path(install.folder(), "library.json").read_text(encoding = "utf-8"))
+    if real.installed():
+        more = json.loads(Path(real.folder(), "library.json").read_text(encoding = "utf-8"))
+        index["packs"].update(more["packs"])
+        index["models"].update(more["models"])
+    return index
+
+
+def _seen(found: dict, workdir: str) -> dict:
+    if not found.get("picture"):
+        return {}
+    return {
+        "picture": _relative(workdir, found["picture"]),
+        "look": "Open the picture with view_image and take what fits the game's style; if nothing does, "
+        "make your own with action model.",
+    }
 
 
 def _relative(workdir: str, value: Any) -> Any:
@@ -375,7 +427,7 @@ def run(
             )
         raise CapabilityError(install.supported() or NOT_INSTALLED)
     if action == "find":
-        return _find(arguments, workdir)
+        return _find(arguments, workdir, cancel_event)
     workdir = str(Path(workdir).resolve())
     if action == "new":
         kind = str(arguments.get("kind") or "open_world")
@@ -473,7 +525,7 @@ def run(
                 )
             if result.get("ok"):
                 result["next"] = (
-                    "Tell the user where the program is, how to start it (double click; on Linux it may need permission to run) and the controls."
+                    "Tell the user where the program is, how to start it (double click; it is already executable) and the controls."
                 )
             return _tidy(result, workdir)
         pictures = action == "look"

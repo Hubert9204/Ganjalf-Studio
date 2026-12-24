@@ -10,11 +10,13 @@ job comes in as JSON on stdin; the answer goes out after a mark on stdout.
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import os
 import re
 import shutil
 import signal
+import struct
 import subprocess
 import sys
 import time
@@ -23,6 +25,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 KIT = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
+# Packs installed on top of the kit, when there are any.
+EXTRA = Path(sys.argv[2]).resolve() if len(sys.argv) > 2 else None
 MARK = "@@GANJALF-GAMES@@"
 REPORT = "@@GANJALF-GAME@@"
 # What the engine prints that says nothing about the game.
@@ -146,8 +150,45 @@ def errors(out: str) -> list[str]:
 # ---------------------------------------------------------------- the project
 
 
+# Who stands in for the stylised characters when a world is realistic and the realistic pack is there.
+TWINS = {
+    "adventurers/Knight": "people/knight",
+    "adventurers/Barbarian": "people/barbarian",
+    "adventurers/Mage": "people/mage",
+    "adventurers/Rogue": "people/rogue",
+    "adventurers/Rogue_Hooded": "people/rogue_hooded",
+    "skeletons/Skeleton_Minion": "people/undead",
+    "skeletons/Skeleton_Warrior": "people/undead",
+    "skeletons/Skeleton_Rogue": "people/undead",
+    "skeletons/Skeleton_Mage": "people/undead",
+    "adventurers/sword_1handed": "steel_sword",
+    "adventurers/sword_2handed": "steel_greatsword",
+    "adventurers/sword_2handed_color": "steel_greatsword",
+    "adventurers/dagger": "steel_dagger",
+    "adventurers/axe_1handed": "steel_axe",
+    "adventurers/axe_2handed": "steel_greataxe",
+    "adventurers/crossbow_1handed": "steel_crossbow",
+    "adventurers/crossbow_2handed": "steel_crossbow",
+    "adventurers/staff": "wizard_staff",
+    "adventurers/wand": "wizard_wand",
+    "adventurers/shield_round": "shield_round",
+    "adventurers/shield_round_color": "shield_round",
+    "adventurers/shield_square": "shield_tall",
+    "adventurers/shield_badge": "shield_kite",
+    "adventurers/shield_badge_color": "shield_kite",
+}
+
+
 def library() -> dict:
-    return json.loads((KIT / "library.json").read_text(encoding = "utf-8"))
+    index = json.loads((KIT / "library.json").read_text(encoding = "utf-8"))
+    if EXTRA is not None:
+        more = json.loads((EXTRA / "library.json").read_text(encoding = "utf-8"))
+        index["packs"].update(more["packs"])
+        index["models"].update({n: {**one, "extra": True} for n, one in more["models"].items()})
+    for name, twin in TWINS.items():
+        if name in index["models"] and twin in index["models"]:
+            index["models"][name]["twin"] = twin
+    return index
 
 
 def digest(*parts: bytes) -> str:
@@ -239,16 +280,133 @@ def copy_new(source: Path, target: Path) -> None:
     shutil.copyfile(source, target)
 
 
+SCIFI_CREDIT = (
+    "- Science-fiction models and surfaces: Third Person Shooter Demo by Juan Linietsky and Fernando "
+    "Miguel Calabró, CC BY 3.0 (https://github.com/godotengine/tps-demo). Converted for this game."
+)
+
+
+PEOPLE_CREDIT = (
+    "- Realistic people: body by the MakeHuman community, movements by Kay Lousberg, both CC0. Dressed and "
+    "armed by Ganjalf Studio."
+)
+
+
+def credit(game: Path, line: str) -> None:
+    """Whoever made it is named in the game's CREDITS.md, once."""
+    note = game / "CREDITS.md"
+    text = note.read_text(encoding = "utf-8") if note.is_file() else "# Credits\n\n"
+    if line not in text:
+        note.write_text(text.rstrip("\n") + "\n" + line + "\n", encoding = "utf-8")
+
+
+def surface_folders() -> list[Path]:
+    return [
+        top / "materials"
+        for top in (KIT, EXTRA)
+        if top is not None and (top / "materials").is_dir()
+    ]
+
+
+def downloaded(folder: Path, kind: str) -> "bytes | None":
+    """One of a surface's pictures made from a downloaded texture's."""
+    import numpy as np
+    from PIL import Image
+
+    def read(short: str, mode: str):
+        found = sorted(folder.glob(f"*_{short}.*"))
+        found = [p for p in found if p.suffix in (".jpg", ".png")]
+        if not found:
+            return None
+        with Image.open(found[0]) as picture:
+            return np.asarray(picture.convert(mode), float)
+
+    if kind == "normal":
+        made = read("nor_gl", "RGB")
+    elif kind == "orm":
+        rough = read("rough", "L")
+        made = (
+            None
+            if rough is None
+            else np.dstack([np.full_like(rough, 255), rough, np.zeros_like(rough)])
+        )
+    else:
+        made = read("diff", "RGB")
+        if made is not None and kind == "tint":
+            made = made / max(made.reshape(-1, 3).mean(0).max(), 1) * 204
+    if made is None:
+        return None
+    out = io.BytesIO()
+    Image.fromarray(np.clip(made, 0, 255).astype(np.uint8)).save(out, "JPEG", quality = 92)
+    return out.getvalue()
+
+
+def bring_surfaces(game: Path, model: Path) -> list[str]:
+    """The pictures a model made with real surfaces names, put where it looks for them: one copy of each
+    serves every model. Returns what is missing."""
+    data = model.read_bytes()
+    if data[:4] != b"glTF":
+        return []
+    document = json.loads(data[20 : 20 + struct.unpack("<I", data[12:16])[0]])
+    missing = []
+    for one in document.get("images", ()):
+        found = re.fullmatch(
+            r"(?:\.\./)+surfaces/([\w.-]+)_(albedo|tint|normal|orm|glow)\.jpg", one.get("uri", "")
+        )
+        if not found:
+            continue
+        name, kind = found.groups()
+        target = game / "assets" / "surfaces" / f"{name}_{kind}.jpg"
+        source = next(
+            (p / name / f"{kind}.jpg" for p in surface_folders() if (p / name).is_dir()), None
+        )
+        if source is not None and source.is_file():
+            copy_new(source, target)
+            if (
+                EXTRA is not None
+                and source.is_relative_to(EXTRA)
+                and not name.startswith(("skin_", "eye_"))
+            ):
+                credit(game, SCIFI_CREDIT)
+        elif not target.is_file():
+            made = downloaded(game / "assets" / "textures" / name, kind)
+            if made is None:
+                missing.append(f"{name} ({kind})")
+                continue
+            target.parent.mkdir(parents = True, exist_ok = True)
+            target.write_bytes(made)
+    return missing
+
+
+def is_realistic(game: Path) -> bool:
+    try:
+        return (
+            json.loads((game / "world.json").read_text(encoding = "utf-8")).get("style")
+            == "realistic"
+        )
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
 def bring_models(game: Path, index: dict, wanted: set[str]) -> None:
     """The library models the game names, copied in with their pictures, and where each one is."""
     listed = {}
+    real, used_people = is_realistic(game), False
     for name in sorted(wanted):
         entry = index["models"].get(name)
         if entry is None:
             continue
-        source = KIT / entry["file"]
-        target = game / "assets" / "library" / f"{name}{source.suffix}"
+        place = name
+        if real and entry.get("twin"):
+            place = entry["twin"]
+            entry = index["models"][place]
+        file = entry.get("real", entry["file"]) if real else entry["file"]
+        used_people = used_people or file.startswith("packs/people/")
+        source = (EXTRA if entry.get("extra") else KIT) / file
+        target = game / "assets" / "library" / f"{place}{source.suffix}"
         copy_new(source, target)
+        if source.suffix == ".glb" and ("/" not in place or entry.get("extra")):
+            bring_surfaces(game, target)
         if source.suffix == ".gltf":
             document = json.loads(source.read_text(encoding = "utf-8"))
             for part in [*document.get("buffers", ()), *document.get("images", ())]:
@@ -259,6 +417,10 @@ def bring_models(game: Path, index: dict, wanted: set[str]) -> None:
             "path": f"res://{target.relative_to(game).as_posix()}",
             "scale": entry["scale"],
         }
+    if any(name.startswith("scifi/") for name in listed):
+        credit(game, SCIFI_CREDIT)
+    if used_people:
+        credit(game, PEOPLE_CREDIT)
     text = json.dumps(listed, indent = 1)
     note = game / "assets" / "library.json"
     if not listed and not note.parent.is_dir():
@@ -356,10 +518,7 @@ def bring(job: dict) -> dict:
             raise Stop(f"{target} is outside the game")
         copy_new(Path(source), place)
     if job.get("credit"):
-        note = game / "CREDITS.md"
-        text = note.read_text(encoding = "utf-8") if note.is_file() else "# Credits\n\n"
-        if job["credit"] not in text:
-            note.write_text(text + job["credit"] + "\n", encoding = "utf-8")
+        credit(game, job["credit"])
     if job.get("ground"):
         bring_ground(game, game / ".ganjalf" / "photos")
     return {"files": [t for _, t in job["files"] if not t.startswith(".ganjalf")]}
@@ -426,9 +585,12 @@ def probe(job: dict) -> dict:
     args = ["--path", str(game), "--audio-driver", "Dummy", "--fixed-fps", "60"]
     tail = ["--", f"--probe={order}"]
     began = time.monotonic()
-    if any(s.get("do") in ("shot", "model") for s in steps):
+    if any(s.get("do") in ("shot", "model", "gallery") for s in steps):
+        taken = {f"{s.get('name')}.png" for s in steps}
         for picture in out.glob("*.png"):  # last time's: they would look like today's
-            picture.unlink()
+            # A model's picture stays true until that model is made again.
+            if picture.name in taken or not picture.name.startswith("model-"):
+                picture.unlink()
         with Screen() as screen:
             code, text = godot([*args, *tail], int(job.get("seconds") or 900), screen)
     else:
@@ -508,7 +670,12 @@ def model(job: dict) -> dict:
     try:
         done = subprocess.run(
             [sys.executable, "-c", code, str(HERE), str(script), str(temporary)],
-            env = {**os.environ, "PYTHONIOENCODING": "utf-8"},
+            env = {
+                **os.environ,
+                "PYTHONIOENCODING": "utf-8",
+                "GANJALF_SURFACES": os.pathsep.join(map(str, surface_folders())),
+            },
+            cwd = game,
             stdin = subprocess.DEVNULL,
             stdout = subprocess.PIPE,
             stderr = subprocess.STDOUT,
@@ -529,6 +696,11 @@ def model(job: dict) -> dict:
     if about["triangles"] == 0:
         return {"ok": False, "errors": ["the script made nothing: no mesh was left in the scene"]}
     os.replace(temporary, target)
+    if missing := bring_surfaces(game, target):
+        return {
+            "ok": False,
+            "errors": [f"pictures of these surfaces are not here: {', '.join(missing)}"],
+        }
     step = {"do": "model", "name": f"model-{name}", "asset": f"assets/models/{name}.glb"}
     if about["animations"]:
         step["animation"] = (
@@ -650,7 +822,42 @@ def zip_folder(folder: Path, target: Path, top: str) -> None:
                     shutil.copyfileobj(handle, out)
 
 
+def gallery(job: dict) -> dict:
+    """One picture of several library models, each as large as its cell, so that who chooses sees them."""
+    place = Path(
+        job["place"]
+    )  # a small project of its own, kept so that what was imported stays so
+    if not (place / "project.godot").is_file():
+        new({"game": str(place), "kind": "blank", "title": "gallery"})
+    probe_script = HERE.parent / "template" / "blank" / "kit" / "probe.gd"
+    copy_new(probe_script, place / "kit" / "probe.gd")
+    index = library()
+    names = [n for n in job["names"] if n in index["models"]]
+    # The game's settings are not touched: only the models named in main.gd's place are imported.
+    (place / "main.gd").write_text(
+        "extends Node\n# " + " ".join(f'"assets/library/{n}"' for n in names) + "\n",
+        encoding = "utf-8",
+    )
+    for old in (place / "assets" / "library").rglob("*.gl*") if len(names) else ():
+        if len(list((place / "assets" / "library").rglob("*.gl*"))) > 160:
+            old.unlink()
+    bring_models(place, index, set(names))
+    listed = json.loads((place / "assets" / "library.json").read_text(encoding = "utf-8"))
+    step = {
+        "do": "gallery", "name": "gallery", "assets": [listed[n]["path"] for n in names],
+        "labels": [n.split("/")[-1] for n in names],
+    }  # fmt: skip
+    rows = (len(names) + 3) // 4
+    seen = probe({"game": str(place), "steps": [step], "size": [1120, 60 + 290 * rows]})
+    if seen.get("pictures"):
+        target = Path(job["out"])
+        target.parent.mkdir(parents = True, exist_ok = True)
+        shutil.copyfile(seen["pictures"][0], target)
+    return {"ok": bool(seen.get("pictures")), "errors": seen.get("errors", [])}
+
+
 JOBS = {
+    "gallery": gallery,
     "new": new,
     "bring": bring,
     "build": build,

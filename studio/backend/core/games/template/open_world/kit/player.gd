@@ -34,6 +34,7 @@ var _target: Node3D
 var target: Actor  ## the creature chosen with Tab, where game.json says "targeting": true
 var _ring: MeshInstance3D
 var _glow: OmniLight3D
+var gun: Gun  ## the firearm in hand, when there is one: gun.held()
 
 
 func _ready() -> void:
@@ -66,6 +67,9 @@ func _ready() -> void:
 	camera.far = 6000.0
 	_arm.add_child(camera)
 	camera.make_current()
+	gun = Gun.new()
+	gun.who = self
+	camera.add_child(gun)
 	set_model(_about.get("model", "adventurers/Knight"), _about.get("hold", []))
 
 
@@ -100,7 +104,40 @@ func wield(id: String) -> void:
 			for held: Node in slot.get_children():
 				if held is Node3D:
 					held.visible = held.name in hold
+	gun.take(id)
 	Game.item_changed.emit(id, Game.count(id))
+
+
+## Where the right hand is.
+func hand() -> Vector3:
+	var slot := _look.find_child("handslot*r", true, false) as Node3D if _look else null
+	return slot.global_position if slot else global_position + Vector3(0, 1.4, 0) + camera.global_basis.x * 0.25
+
+
+func facing() -> Vector3:
+	return Vector3(-sin(_yaw), 0, -cos(_yaw))
+
+
+## A movement of the arms, by the first name the character has.
+func act(names: Array, seconds: float) -> void:
+	if _anim and not first_person:
+		_show(names, 1.0, 0.08, true)
+		_busy = maxf(_busy, seconds)
+
+
+## The view jumps up a little: degrees.
+func kick(up: float, side := 0.0) -> void:
+	_pitch = clampf(_pitch + deg_to_rad(up), -1.35, 1.1)
+	_yaw += deg_to_rad(side)
+
+
+## The next weapon in the bag, or the one before.
+func next_weapon(step := 1) -> void:
+	var all: Array = Game.items.keys().filter(func(id: String) -> bool:
+		return Game.data.get("items", {}).get(id, {}).get("kind", "") == "weapon")
+	if all.size() > 1:
+		wield(all[posmod(all.find(weapon) + step, all.size())])
+		Sfx.play("draw")
 
 
 func _show(names: Array, speed := 1.0, blend := 0.16, again := false) -> float:
@@ -130,6 +167,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_arm.spring_length = maxf(_arm.spring_length - 0.5, 2.2)
 		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			_arm.spring_length = minf(_arm.spring_length + 0.5, 9.0)
+	elif event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+		next_weapon(-1 if event.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
 
 
 ## Turns the view: yaw and pitch in degrees.
@@ -148,6 +187,8 @@ func _process(delta: float) -> void:
 	_arm.global_rotation = Vector3(_pitch, _yaw, 0)
 	if first_person:
 		_arm.position = Vector3(0, 1.72, 0)
+	elif gun.held():  # over the right shoulder, nearer when aiming
+		_arm.position = _arm.position.lerp(Vector3(0, 1.75, 0) + Basis(Vector3.UP, _yaw).x * (0.62 if gun.aiming else 0.45), delta * 9.0)
 
 
 func _physics_process(delta: float) -> void:
@@ -158,12 +199,13 @@ func _physics_process(delta: float) -> void:
 	var stick := Input.get_vector("left", "right", "forward", "back") if free else Vector2.ZERO
 	var way := Vector3(stick.x, 0, stick.y).rotated(Vector3.UP, _yaw)
 	var aimed := target != null and is_instance_valid(target) and target.alive
-	if free and _engaged and not aimed:
+	var armed := gun.held()
+	if free and _engaged and not aimed and not armed:
 		target = _attacker()  # the next of those who are upon the player
 		aimed = target != null
-	if free and aimed and Input.is_action_just_pressed("attack"):
+	if free and aimed and not armed and Input.is_action_just_pressed("attack"):
 		_engaged = true
-	elif not free or not aimed or stick != Vector2.ZERO or Input.is_action_just_pressed("dodge") or Input.is_action_just_pressed("jump"):
+	elif armed or not free or not aimed or stick != Vector2.ZERO or Input.is_action_just_pressed("dodge") or Input.is_action_just_pressed("jump"):
 		_engaged = false
 	var gap := 0.0
 	if _engaged:  # walks up to its target by itself, then keeps striking
@@ -171,10 +213,12 @@ func _physics_process(delta: float) -> void:
 		gap = Vector2(to.x, to.z).length() - _range(target)
 		if gap > 0.0:
 			way = Actor.around(self, target.global_position, 1.0)
-	var blocking := free and Input.is_action_pressed("block") and _busy <= 0.0
+	var blocking := free and Input.is_action_pressed("block") and _busy <= 0.0 and not armed
+	if armed and free and not _swim and not _playing.begins_with("Dodge"):
+		gun.use(Input.is_action_just_pressed("attack"), Input.is_action_pressed("attack"), Input.is_action_pressed("block"), delta)
 	var running := free and Input.is_action_pressed("run") and stick != Vector2.ZERO and stamina > 1.0 and not blocking
 	running = running or gap > 4.0 and stamina > 25.0
-	var speed := float(_about.get("speed", 4.2)) * (1.75 if running else 1.0) * (0.45 if blocking else 1.0)
+	var speed := float(_about.get("speed", 4.2)) * (1.75 if running else 1.0) * (0.45 if blocking else 0.6 if gun.aiming else 1.0)
 	var land := Game.world.ground(global_position.x, global_position.z)
 	if Game.world.inside(global_position):
 		land = float(Game.world.place_at(global_position).get("inside", {}).get("y", 0.0))
@@ -195,7 +239,7 @@ func _physics_process(delta: float) -> void:
 		elif _engaged:
 			if gap <= 0.0 and not _swim:
 				_attack()
-		elif not aimed and Input.is_action_pressed("attack") and not _swim and stamina > 6.0:
+		elif not armed and not aimed and Input.is_action_pressed("attack") and not _swim and stamina > 6.0:
 			_attack()
 	_air = 0.0 if is_on_floor() else _air + delta
 	if _hit_at >= 0.0:
@@ -205,7 +249,7 @@ func _physics_process(delta: float) -> void:
 	var grip := 45.0 if is_on_floor() else 14.0
 	if _busy > 0.0 and _playing.begins_with("Dodge"):
 		grip = 4.0
-	elif _busy > 0.0:
+	elif _busy > 0.0 and not armed:
 		way *= 0.25
 	velocity.x = move_toward(velocity.x, way.x * speed, delta * grip)
 	velocity.z = move_toward(velocity.z, way.z * speed, delta * grip)
@@ -229,6 +273,8 @@ func _animate(way: Vector3, running: bool, blocking: bool, delta: float) -> void
 	var flat := Vector2(velocity.x, velocity.z).length()
 	if way.length() > 0.1 and _busy <= 0.0:
 		_look.rotation.y = lerp_angle(_look.rotation.y, atan2(way.x, way.z), delta * 12.0)
+	if gun.held() and (gun.aiming or _busy > 0.0):
+		_look.rotation.y = lerp_angle(_look.rotation.y, _yaw + PI, delta * 18.0)
 	if not alive or _busy > 0.0:
 		return
 	if _swim:
@@ -247,6 +293,8 @@ func _animate(way: Vector3, running: bool, blocking: bool, delta: float) -> void
 		if _step > (2.3 if running else 1.7):
 			_step = 0.0
 			Sfx.play("splash" if global_position.y < 0.15 else "step_run" if running else "step_walk", global_position)
+	elif gun.aiming:
+		_show(["2H_Ranged_Aiming", "1H_Ranged_Aiming", "Idle"])
 	else:
 		_show(["Idle", "Unarmed_Idle"])
 
@@ -412,7 +460,7 @@ func heal(amount: float) -> void:
 func damage(amount: float, from := Vector3.INF) -> void:
 	if not alive or _safe > 0.0 or not Game.playing:
 		return
-	if from != Vector3.INF and Input.is_action_pressed("block"):
+	if from != Vector3.INF and Input.is_action_pressed("block") and not gun.held():
 		var way := (from - global_position).normalized()
 		if way.dot(Vector3(sin(_look.rotation.y), 0, cos(_look.rotation.y))) > 0.2 and stamina > 8.0:
 			stamina -= 14.0

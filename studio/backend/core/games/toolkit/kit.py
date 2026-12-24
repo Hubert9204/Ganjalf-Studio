@@ -8,8 +8,13 @@ vertex colours, so one material serves a whole model and the game draws it in on
 
 from __future__ import annotations
 
+import colorsys
+import json
 import math
+import os
 import random
+import struct
+from pathlib import Path
 from typing import Iterable, Optional, Sequence
 
 import bpy  # first: bmesh and mathutils exist only after it
@@ -18,6 +23,87 @@ import numpy as np
 from mathutils import Matrix, Vector, noise
 
 TAU = 2 * math.pi
+
+# Surfaces with relief, as folders of pictures (materials.py, scifi.py). How many metres one covers.
+SURFACES = [Path(p) for p in os.environ.get("GANJALF_SURFACES", "").split(os.pathsep) if p]
+TILES = {
+    "brick": 1.0, "stone_blocks": 2.4, "cobblestone": 1.6, "concrete": 3.0, "plaster": 3.0, "wood_planks": 1.2,
+    "wood_fine": 1.0, "roof_tiles": 2.0, "marble": 2.0, "ceramic_tiles": 1.2, "metal_brushed": 1.0,
+    "metal_worn": 2.0, "rust": 2.0, "leather": 0.5, "fabric": 0.4, "asphalt": 2.5, "gravel": 1.5, "bark": 1.2,
+    "thatch": 2.0, "scales": 1.0, "skin": 0.3, "rock_face": 2.6, "paint": 1.5, "hair": 0.22, "fur": 0.5,
+    "chainmail": 0.4,
+}  # fmt: skip
+_real = False
+
+
+def realistic(yes: bool = True) -> None:
+    """From here on every part gets a surface with relief that suits it, tinted with its own colour:
+    wood for browns, stone for greys, plaster for pale walls. ``mat`` still decides where it is given."""
+    global _real
+    _real = yes
+
+
+def surfaces() -> list[str]:
+    """The names photo() knows."""
+    return sorted({p.name for top in SURFACES if top.is_dir() for p in top.iterdir() if p.is_dir()})
+
+
+def photo(
+    name: str,
+    size: "float | None" = None,
+    colour: "str | None" = None,
+):
+    """A surface to pass as ``mat``: relief, shine, wear and colour of the real thing. ``size``: the metres
+    its picture covers. ``colour``: only its relief and grain are kept, painted in that colour. ``name`` is
+    one of surfaces(), or the game's folder of a downloaded texture ("assets/textures/rusty_metal")."""
+    where = next((top / name for top in SURFACES if (top / name).is_dir()), None)
+    if where is None and "/" not in name:
+        raise ValueError(
+            f"there is no surface {name}; there are {', '.join(surfaces()) or 'none here'}"
+        )
+    painted = colour is not None and (where is None or (where / "tint.jpg").is_file())
+    kind = "tint" if painted else "albedo"
+    size = size or TILES.get(name, 2.0)
+    label = f"@{name}|{kind}" + (f"|{colour}" if colour not in (None, "") else "")
+    made = material(label, rough = 0.8)
+    made["surface"], made["kind"], made["tile"] = name, kind, float(size)
+    made["paint"] = colour if colour is not None else "#ffffff"  # "": the part's own colour
+    return made
+
+
+def dressed(name: str):
+    """That surface in the part's own colour once realistic() was called, else nothing."""
+    return photo(name, colour = "") if _real and name in surfaces() else None
+
+
+def _suiting(colour):
+    """What a part of this colour is most likely made of."""
+    if not _real or callable(colour):
+        return None
+    h, s, v = colorsys.rgb_to_hsv(*(c ** (1 / 2.2) for c in rgb(colour)))
+    if s < 0.2:
+        return dressed("plaster" if v > 0.84 else "concrete")
+    if 0.02 < h < 0.13 and v < 0.78:
+        return dressed("wood_fine")
+    return dressed("plaster" if s < 0.35 and v > 0.7 else "paint")
+
+
+def _wrap(mesh, metres: float, smooth: bool) -> None:
+    """Texture coordinates in real size, whatever the shape: along each face, or along the axis a round
+    one looks to most."""
+    layer = mesh.uv_layers.new(name = "UVMap")
+    for poly in mesh.polygons:
+        n = poly.normal
+        if smooth or abs(n.z) > 0.95:
+            axis = max(range(3), key = lambda i: abs(n[i]))
+            along, up = ((Vector((0, 1, 0)), Vector((0, 0, 1))), (Vector((1, 0, 0)), Vector((0, 0, 1))),
+                         (Vector((1, 0, 0)), Vector((0, 1, 0))))[axis]  # fmt: skip
+        else:
+            along = Vector((0, 0, 1)).cross(n).normalized()
+            up = n.cross(along)
+        for loop in poly.loop_indices:
+            co = mesh.vertices[mesh.loops[loop].vertex_index].co
+            layer.data[loop].uv = (co.dot(along) / metres, co.dot(up) / metres)
 
 
 def clear() -> None:
@@ -93,6 +179,9 @@ def _finish(
     shade: bool = True,
 ):
     """bmesh to object, with vertex colours: ``colour`` is one colour or a function of (co, normal)."""
+    mat = mat or _suiting(colour)
+    if mat is not None and mat.get("paint"):
+        colour = mat["paint"]
     mesh = bpy.data.meshes.new(name)
     bm.normal_update()
     bm.to_mesh(mesh)
@@ -112,6 +201,8 @@ def _finish(
     made = bpy.data.objects.new(name, mesh)
     bpy.context.scene.collection.objects.link(made)
     mesh.materials.append(mat or material())
+    if mat is not None and mat.get("tile"):
+        _wrap(mesh, mat["tile"], smooth)
     return made
 
 
@@ -328,7 +419,14 @@ def gable(
                 (2, 6, 7, 3),
                 (3, 7, 4, 0),
             ]
-            parts.append(solid(points, faces, mix(colour, "#000000", 0.05 * (i % 2)), mat = mat))
+            parts.append(
+                solid(
+                    points,
+                    faces,
+                    mix(colour, "#000000", 0.05 * (i % 2)),
+                    mat = mat or dressed("roof_tiles"),
+                )
+            )
     parts.append(
         beam(
             (x, y - d, z + height + thick * 0.4),
@@ -393,15 +491,16 @@ def leaf_image(kind: str = "round", size: int = 256):
                 )
     else:
         leaves = []
-        for i in range(34):
-            a, r = rng.uniform(0, TAU), 0.33 * math.sqrt(rng.random())
+        many, small = (120, 0.5) if kind == "fine" else (34, 1.0)
+        for i in range(many):
+            a, r = rng.uniform(0, TAU), (0.42 - 0.09 * small) * math.sqrt(rng.random())
             leaves.append(
                 (
                     math.cos(a) * r,
                     math.sin(a) * r,
                     a + rng.uniform(-0.9, 0.9),
-                    rng.uniform(0.13, 0.19),
-                    rng.uniform(0.045, 0.07),
+                    rng.uniform(0.13, 0.19) * small,
+                    rng.uniform(0.045, 0.07) * small,
                 )
             )
         leaves.sort(key = lambda leaf: -math.hypot(leaf[0], leaf[1]))
@@ -488,7 +587,9 @@ def _trunk(
         for k in range(sides):
             bm.faces.new((a[k], a[(k + 1) % sides], b[(k + 1) % sides], b[k]))
     bm.faces.new(rings[-1])
-    return _finish(bm, "trunk", colour, material("bark", rough = 0.95), smooth = True)
+    return _finish(
+        bm, "trunk", colour, dressed("bark") or material("bark", rough = 0.95), smooth = True
+    )
 
 
 def tree(
@@ -505,6 +606,9 @@ def tree(
     Returns [the tree, a light version of it for far away]."""
     rng = random.Random(seed)
     parts, cards, blobs = [], [], []
+    if _real:  # the greens of a wood, not of a toy box; more leaves, and smaller
+        leaves, shade = mix(leaves, "#5a6238", 0.5), mix(shade, "#1f2a16", 0.55)
+        bark, lush = mix(bark, "#6a6054", 0.5), lush * 1.35
     if kind == "pine":
         trunk = [(0, 0, -0.3), (0, 0, height * 0.5), (0, 0, height * 0.88)]
         parts.append(_trunk(trunk, height * 0.028, bark, 6, 0.12))
@@ -544,7 +648,7 @@ def tree(
                 bevel = 0,
             ),
         ]
-        image = leaf_image("pine")
+        image = leaf_image("pine", 512 if _real else 256)
     else:
         slim = 0.62 if kind == "birch" else 1.0
         if kind == "bush":
@@ -582,11 +686,11 @@ def tree(
                         bark,
                         sides = 5,
                         taper = 0.4,
-                        mat = material("bark", rough = 0.95),
+                        mat = dressed("bark") or material("bark", rough = 0.95),
                     )
                 )
             blobs.append((top + Vector((0, 0, height * 0.07)), height * 0.21 * (slim * 0.4 + 0.6)))
-        image = leaf_image("round")
+        image = leaf_image("fine", 512) if _real else leaf_image("round")
         for spot, r in blobs:
             for _ in range(int((34 if kind != "bush" else 22) * lush)):
                 d = Vector((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0.18, 0.9))).normalized()
@@ -641,6 +745,33 @@ def tree(
         wobble = noise.noise(p * 0.9 + Vector((seed, 0, 0))) * 0.35
         return mix(shade, leaves, max(0.0, min(1.0, f * 0.95 + wobble + 0.08)))
 
+    if _real:  # from far, the same leaves: fewer and larger
+        few = [(at, right * 1.75, up * 1.75, layer) for at, right, up, layer in cards[::5]]
+        for plain in far:
+            bpy.data.objects.remove(plain)
+        far = [_cards(few, "far_leaves", image, tint, middle)]
+        far += [
+            ball(
+                (r * 1.5, r * 1.5, r * 1.35),
+                spot,
+                mix(shade, "#000000", 0.25),
+                detail = 1,
+                mat = material(),
+            )
+            for spot, r in blobs
+        ]
+        if kind != "bush":
+            far.append(
+                cylinder(
+                    height * 0.04,
+                    height * 0.5,
+                    (0, 0, -0.2),
+                    bark,
+                    sides = 5,
+                    bevel = 0,
+                    mat = material(),
+                )
+            )
     parts.append(_cards(cards, "leaves", image, tint, middle))
     return [join(parts, "near"), join(far, "far")]
 
@@ -673,7 +804,7 @@ def rock(
         c = mix(colour, "#000000", 0.12 * (1 - n.z) + noise.noise(p * 1.3) * 0.1)
         return mix(c, moss, 0.75) if moss and n.z > 0.72 else c
 
-    return _finish(bm, "rock", paint, material("stone", rough = 0.92))
+    return _finish(bm, "rock", paint, dressed("rock_face") or material("stone", rough = 0.92))
 
 
 def cactus(
@@ -881,12 +1012,20 @@ def house(
     rng = random.Random(seed)
     tall, base = 2.9, 0.55
     w, d = width, depth
-    parts = [box((w + 0.25, d + 0.25, base + 0.4), (0, 0, -0.4), stone, bevel = 0.08)]
+    parts = [
+        box(
+            (w + 0.25, d + 0.25, base + 0.4),
+            (0, 0, -0.4),
+            stone,
+            bevel = 0.08,
+            mat = dressed("stone_blocks"),
+        )
+    ]
     z = base
     for level in range(floors):
         grow = 0.35 * level
         ww, dd = w + grow, d + grow
-        parts.append(box((ww, dd, tall), (0, 0, z), walls, bevel = 0))
+        parts.append(box((ww, dd, tall), (0, 0, z), walls, bevel = 0, mat = dressed("plaster")))
         for sx in (-1, 1):
             for sy in (-1, 1):
                 parts.append(
@@ -942,6 +1081,7 @@ def house(
             ],
             [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)],
             walls,
+            mat = dressed("plaster"),
         )
     )
     for s in (-1, 1):
@@ -953,7 +1093,15 @@ def house(
     parts.append(door((0, -d / 2 - 0.04, base)))
     if chimney:
         x, y = ww * 0.24, dd * 0.22
-        parts.append(box((0.85, 0.85, rise * 0.9), (x, y, z + rise * 0.3), stone, bevel = 0.06))
+        parts.append(
+            box(
+                (0.85, 0.85, rise * 0.9),
+                (x, y, z + rise * 0.3),
+                stone,
+                bevel = 0.06,
+                mat = dressed("brick"),
+            )
+        )
         parts.append(
             box((1.05, 1.05, 0.22), (x, y, z + rise * 1.2), mix(stone, "#000000", 0.2), bevel = 0.04)
         )
@@ -977,11 +1125,16 @@ def tower(
             mix(stone, "#000000", 0.15),
             top = radius * 1.04,
             sides = sides,
+            mat = dressed("stone_blocks"),
         )
     ]
-    parts.append(cylinder(radius, height, (0, 0, 0), stone, sides = sides, bevel = 0))
+    parts.append(
+        cylinder(
+            radius, height, (0, 0, 0), stone, sides = sides, bevel = 0, mat = dressed("stone_blocks")
+        )
+    )
     rng = random.Random(3)
-    for _ in range(int(height * 4)):
+    for _ in range(0 if _real else int(height * 4)):
         a, z = (rng.randrange(sides) + 0.5) / sides * TAU, rng.uniform(0.6, height - 1)
         r = radius * math.cos(math.pi / sides)
         parts.append(
@@ -1002,10 +1155,20 @@ def tower(
             top = radius * 1.2,
             sides = sides,
             bevel = 0,
+            mat = dressed("stone_blocks"),
         )
     )
     if roof:
-        parts.append(cylinder(radius * 1.18, 0.9, (0, 0, height + 0.55), stone, sides = sides))
+        parts.append(
+            cylinder(
+                radius * 1.18,
+                0.9,
+                (0, 0, height + 0.55),
+                stone,
+                sides = sides,
+                mat = dressed("stone_blocks"),
+            )
+        )
         parts.append(
             cylinder(
                 radius * 1.45,
@@ -1015,6 +1178,7 @@ def tower(
                 top = 0.05,
                 sides = sides,
                 bevel = 0,
+                mat = dressed("roof_tiles"),
             )
         )
         parts.append(
@@ -1026,6 +1190,7 @@ def tower(
                 top = 0.03,
                 sides = sides,
                 bevel = 0,
+                mat = dressed("roof_tiles"),
             )
         )
     else:
@@ -1067,9 +1232,13 @@ def wall(
 ):
     """A straight battlemented wall along X."""
     rng = random.Random(8)
-    parts = [box((length, thick, height + 0.6), (0, 0, -0.6), stone, bevel = 0)]
+    parts = [
+        box(
+            (length, thick, height + 0.6), (0, 0, -0.6), stone, bevel = 0, mat = dressed("stone_blocks")
+        )
+    ]
     for s in (-1, 1):
-        for _ in range(int(length * height * 0.9)):
+        for _ in range(0 if _real else int(length * height * 0.9)):
             parts.append(
                 box(
                     (rng.uniform(0.5, 0.95), 0.1, 0.34),
@@ -1412,7 +1581,69 @@ def animate(
 # ---------------------------------------------------------------- out
 
 
-def export(path: str, things = None) -> dict:
+def _dress(path: str, folder: str) -> list[str]:
+    """Gives the parts made with photo() their pictures, which stay files that every model shares: the
+    .glb names them as ``folder``/<surface>_<kind>.jpg. Returns the surfaces used."""
+    data = Path(path).read_bytes()
+    size = struct.unpack("<I", data[12:16])[0]
+    document = json.loads(data[20 : 20 + size])
+    images, textures, used = (
+        document.setdefault("images", []),
+        document.setdefault("textures", []),
+        [],
+    )
+    samplers = document.setdefault("samplers", [])
+    samplers.append({"magFilter": 9729, "minFilter": 9987, "wrapS": 10497, "wrapT": 10497})
+    sampler = len(samplers) - 1
+
+    def texture(surface: str, kind: str) -> "dict | None":
+        top = next((t / surface for t in SURFACES if (t / surface).is_dir()), Path(surface))
+        if kind == "glow" if "/" in surface else not (top / f"{kind}.jpg").is_file():
+            return None
+        uri = f"{folder}/{surface.rsplit('/', 1)[-1]}_{kind}.jpg".lstrip("/")
+        at = next(
+            (i for i, t in enumerate(textures) if images[t["source"]].get("uri") == uri), None
+        )
+        if at is None:
+            images.append({"uri": uri, "mimeType": "image/jpeg"})
+            textures.append({"source": len(images) - 1, "sampler": sampler})
+            at = len(textures) - 1
+        return {"index": at}
+
+    for one in document.get("materials", ()):
+        if not one.get("name", "").startswith("@"):
+            continue
+        surface, kind = one["name"][1:].split("|")[:2]
+        kind = kind.split(".")[0]
+        if surface not in used:
+            used.append(surface)
+        shader = one.setdefault("pbrMetallicRoughness", {})
+        shader.update(metallicFactor = 1.0, roughnessFactor = 1.0)
+        for place, name in (("baseColorTexture", kind), ("metallicRoughnessTexture", "orm")):
+            if found := texture(surface, name):
+                shader[place] = found
+        if found := texture(surface, "orm"):
+            one["occlusionTexture"] = found
+        if found := texture(surface, "normal"):
+            one["normalTexture"] = found
+        if found := texture(surface, "glow"):
+            one.update(emissiveTexture = found, emissiveFactor = [1, 1, 1])
+    if used:
+        text = json.dumps(document, separators = (",", ":")).encode()
+        text += b" " * (-len(text) % 4)
+        rest = data[20 + size :]
+        whole = 12 + 8 + len(text) + len(rest)
+        Path(path).write_bytes(
+            data[:8] + struct.pack("<II", whole, len(text)) + b"JSON" + text + rest
+        )
+    return used
+
+
+def export(
+    path: str,
+    things = None,
+    pictures: str = "../surfaces",
+) -> dict:
     """Writes a .glb of ``things`` (or of the whole scene) with its animations; returns what is in it."""
     for other in bpy.context.scene.objects:
         other.select_set(
@@ -1431,6 +1662,7 @@ def export(path: str, things = None) -> dict:
         export_active_vertex_color_when_no_material = True,
         export_image_format = "AUTO",
     )
+    used = _dress(path, pictures)
     chosen = [o for o in bpy.context.scene.objects if o.select_get() and o.type == "MESH"]
     corners = [o.matrix_world @ Vector(c) for o in chosen for c in o.bound_box]
     size = (
@@ -1441,6 +1673,7 @@ def export(path: str, things = None) -> dict:
     return {
         "size_m": {"wide": round(size[0], 2), "tall": round(size[2], 2), "deep": round(size[1], 2)},
         "triangles": sum(len(p.vertices) - 2 for o in chosen for p in o.data.polygons),
+        **({"surfaces": used} if used else {}),
         "materials": len({m.name for o in chosen for m in o.data.materials if m}),
         "animations": [
             t.name

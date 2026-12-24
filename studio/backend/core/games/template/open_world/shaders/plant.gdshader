@@ -5,6 +5,9 @@ render_mode cull_disabled, diffuse_burley;
 global uniform vec3 eye;
 global uniform float wind;
 uniform sampler2D picture : source_color, filter_linear_mipmap_anisotropic, hint_default_white;
+uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic;
+uniform sampler2D wear : hint_default_white, filter_linear_mipmap_anisotropic;  // shade, roughness, metal
+uniform bool real = false;  // the model has those two
 uniform bool leaves = false;
 uniform vec4 plain : source_color = vec4(0.0);  // the colour of a model that has none on its vertices
 uniform float sway = 0.0;
@@ -33,6 +36,12 @@ void fragment() {
 	ALBEDO = COLOR.rgb * t.rgb;
 	ROUGHNESS = 0.92;
 	SPECULAR = leaves ? 0.12 : 0.25;
+	if (real) {
+		vec3 worn = texture(wear, UV).rgb;
+		NORMAL_MAP = texture(relief, UV).rgb;
+		AO = worn.r;
+		ROUGHNESS = worn.g;
+	}
 	if (leaves) {
 		ALPHA = t.a;
 		ALPHA_SCISSOR_THRESHOLD = 0.42;

@@ -98,6 +98,8 @@ func _step(step: Dictionary) -> void:
 				await _pass(0.08)
 		"wait":
 			await _pass(float(step.get("seconds", 1.0)))
+		"gallery":
+			await _gallery(step)
 		"call":
 			await _call(step.code, {"scene": get_tree().current_scene})
 			await _pass(0.1)
@@ -158,12 +160,14 @@ func _model(step: Dictionary) -> void:
 	stage.global_position = Vector3(0, 3000, 0)
 	var wide := 0.2
 	var tall := 0.2
+	var zoom: float = maxf(step.get("zoom", 1.0), 1.0)  ## closer, on the upper part: a face, a hilt
 	var made: Array[Node3D] = []
 	for turn: float in [25.0, 115.0, 205.0]:
 		var one: Node3D = scene.instantiate()
 		stage.add_child(one)
 		one.rotation_degrees.y = turn
 		made.append(one)
+		_hands(one, step.get("hold", []))
 		for mesh: MeshInstance3D in one.find_children("*", "MeshInstance3D", true, false):
 			if mesh.name == "far":
 				mesh.visible = false
@@ -178,23 +182,107 @@ func _model(step: Dictionary) -> void:
 			anim.seek(anim.get_animation(wanted).length * float(made.size()) / 4.0, true)
 			anim.pause()
 	for i in 3:
-		made[i].position.x = (i - 1) * wide * 1.35
+		made[i].position.x = (i - 1) * wide * 1.35 / zoom
+	var eye := Camera3D.new()
+	stage.add_child(eye)
+	eye.fov = 32
+	_studio(stage, eye)
+	var reach := maxf(wide * 2.4, tall * 1.3) / (2.0 * tan(deg_to_rad(16.0))) + wide * 0.5
+	eye.position = Vector3(0, tall * 0.62 + reach * 0.22, reach)
+	var aim := Vector3(0, tall * 0.46, 0)
+	if zoom > 1.0:
+		aim.y = tall * (1.0 - 0.4 / zoom)
+		eye.position = Vector3(0, aim.y + 0.04 * tall, reach / zoom)
+	eye.look_at(stage.global_position + aim)
+	eye.make_current()
+	await _picture(step.name)
+	if was:
+		was.make_current()
+	stage.queue_free()
+
+
+## A character carries everything it can hold: only what is named stays in its hands.
+func _hands(node: Node, hold: Array) -> void:
+	for slot: Node in node.find_children("handslot*", "", true, false):
+		for held: Node in slot.get_children():
+			if held is Node3D:
+				held.visible = held.name in hold
+
+
+## The light every picture of a model is taken in: a sun, and a sky for metal and glass to reflect.
+func _studio(stage: Node3D, eye: Camera3D) -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-45, 30, 0)
 	sun.shadow_enabled = true
 	stage.add_child(sun)
-	var eye := Camera3D.new()
-	stage.add_child(eye)
-	eye.fov = 32
 	eye.environment = Environment.new()
 	eye.environment.background_mode = Environment.BG_COLOR
 	eye.environment.background_color = Color(0.42, 0.45, 0.48)
-	eye.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	eye.environment.ambient_light_color = Color(0.7, 0.78, 0.9)
-	eye.environment.ambient_light_energy = 0.6
-	var reach := maxf(wide * 2.4, tall * 1.3) / (2.0 * tan(deg_to_rad(16.0))) + wide * 0.5
-	eye.position = Vector3(0, tall * 0.62 + reach * 0.22, reach)
-	eye.look_at(stage.global_position + Vector3(0, tall * 0.46, 0))
+	eye.environment.sky = Sky.new()
+	eye.environment.sky.sky_material = ProceduralSkyMaterial.new()
+	eye.environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	eye.environment.ambient_light_energy = 0.9
+	eye.environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	eye.environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+
+
+## What a model takes up, once it stands; its far version is hidden.
+func _extent(one: Node3D) -> AABB:
+	var box := AABB()
+	for mesh: MeshInstance3D in one.find_children("*", "MeshInstance3D", true, false):
+		if mesh.name == "far":
+			mesh.visible = false
+			continue
+		var part := mesh.get_aabb() if mesh.skin else one.global_transform.affine_inverse() * mesh.global_transform * mesh.get_aabb()
+		box = part if box.size == Vector3.ZERO else box.merge(part)
+	return box
+
+
+## Several models side by side, each as large as its cell, with its name and its real height.
+func _gallery(step: Dictionary) -> void:
+	var was := get_viewport().get_camera_3d()
+	var stage := Node3D.new()
+	get_tree().root.add_child(stage)
+	stage.global_position = Vector3(0, 3000, 0)
+	var words := CanvasLayer.new()
+	stage.add_child(words)
+	var size: Array = _job.get("size", [1280, 720])
+	var rows := ceili(step.assets.size() / 4.0)
+	var eye := Camera3D.new()
+	stage.add_child(eye)
+	_studio(stage, eye)
+	eye.projection = Camera3D.PROJECTION_ORTHOGONAL
+	eye.size = rows * 1.25
+	eye.rotation_degrees = Vector3(-14, 0, 0)
+	eye.position = eye.basis.z * 20.0
+	var unit := float(size[1]) / eye.size
+	for i: int in step.assets.size():
+		var scene: PackedScene = load(step.assets[i])
+		if scene == null:
+			continue
+		var cell := Node3D.new()
+		stage.add_child(cell)
+		var one: Node3D = scene.instantiate()
+		cell.add_child(one)
+		_hands(one, [])
+		var box := _extent(one)
+		var anim := one.find_child("AnimationPlayer", true, false) as AnimationPlayer
+		if anim and anim.has_animation("Idle"):
+			anim.play("Idle")
+			anim.advance(0.3)
+			anim.pause()
+		one.position = -box.get_center()
+		cell.scale = Vector3.ONE / maxf(maxf(Vector2(box.size.x, box.size.z).length() * 1.02, box.size.y * 1.15), 0.001)
+		cell.rotation_degrees.y = 28.0
+		var at := Vector2((i % 4 - 1.5) * float(size[0]) / 4.0 / unit, (rows * 0.5 - floori(i / 4.0) - 0.5) * 1.25 + 0.06)
+		cell.position = eye.basis.x * at.x + eye.basis.y * at.y
+		var label := Label.new()
+		label.text = "%s  %.1f m" % [step.labels[i], box.size.y]
+		label.add_theme_font_size_override("font_size", 17)
+		label.add_theme_constant_override("outline_size", 6)
+		label.add_theme_color_override("font_outline_color", Color.BLACK)
+		words.add_child(label)
+		label.position = Vector2((i % 4) * float(size[0]) / 4.0 + 12.0, (floori(i / 4.0) + 1) * float(size[1]) / rows - 30.0)
 	eye.make_current()
 	await _picture(step.name)
 	if was:

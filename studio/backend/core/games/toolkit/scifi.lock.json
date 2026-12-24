@@ -1,0 +1,562 @@
+{
+ "LICENSE.md": [
+  1972,
+  "f7bf763d4c378425b99a5abfe42f49bb03fc530e9721cc5943072becf348caff"
+ ],
+ "door/model/door.tres": [
+  939,
+  "929cc758f7402fac28017698335519f45da8f2682b4ef9ca5c3e31988b148cc1"
+ ],
+ "door/textures/door_albedo.png": [
+  2353473,
+  "ccc3522773a36b1227a8b7ddee2474e553a01d6ca3c7beb365419fdbca051687"
+ ],
+ "door/textures/door_emission.png": [
+  20428,
+  "a95bbbbf46711190afaeb05aac4c3b873d81d80b33dffe9826b7d26ee769bc6c"
+ ],
+ "door/textures/door_normal.png": [
+  2758206,
+  "b79912758f178b939153caad58ea9a0cb13da9cbb418d21e284355cfef9be09d"
+ ],
+ "door/textures/door_orm.png": [
+  3112019,
+  "803d8ec5b0d8db84ec87dc16fe1f3d0738de9e1bf100ca22d931e4f3b81eccde"
+ ],
+ "enemies/red_robot/model/EvilRobo.tres": [
+  1015,
+  "f23c101f02c6ed7b1394ae7907ecaf67d1fd65d3123316534368302e339deca2"
+ ],
+ "enemies/red_robot/model/ShadelessBlack.tres": [
+  170,
+  "b76083e3813f327f2104bf72c097257034a6e22f1086a5c65fa7c8c4f39aaac5"
+ ],
+ "enemies/red_robot/model/red_robot.glb": [
+  5805848,
+  "f8e52f99e51f11eef0873b09c82c45db663bb9a36c4747a124230b6fbf8e2f0d"
+ ],
+ "enemies/red_robot/parts/EvilRobo.tres": [
+  4041,
+  "c919c3c2f2df6a7ed6c41230dbd936f86a4560889e3aa5788586d844d07d2631"
+ ],
+ "enemies/red_robot/textures/red_robot_albedo.png": [
+  4092092,
+  "3e96b620bacc404d2484ff2c0e045afb1dc985e52d441965546ad5aea28da9f4"
+ ],
+ "enemies/red_robot/textures/red_robot_emission.png": [
+  11334,
+  "dc9fa5c291f80cf51d69cfbf5d66d24eb61426203d46358f94f61aafb87f4d63"
+ ],
+ "enemies/red_robot/textures/red_robot_normal.png": [
+  3942412,
+  "9a48f9f49aaf6fc8c78636c8e59b9ced71cd82e72ec87925c2c1897ba9bd0887"
+ ],
+ "enemies/red_robot/textures/red_robot_orm.png": [
+  5139588,
+  "7d32c485c827b812aa81cd05d1e90e7913278adfac803454f62844981778df74"
+ ],
+ "level/forklift/mid_cargo_box.tres": [
+  791,
+  "194f320e3900093fa00d3c0bc9e11a72e78ebd4b626db2f09445bea518c8ea2c"
+ ],
+ "level/geometry/models/container2.tres": [
+  780,
+  "d9f1c414944a97418b4d0076de8a124c6ab51e4a1ef468ca733951806d6af776"
+ ],
+ "level/geometry/models/container3.tres": [
+  780,
+  "a1a785df52ad29ff2b627935c84360a22aa2971de10b7e38c7464f7b64fc55b1"
+ ],
+ "level/geometry/models/container4.tres": [
+  855,
+  "8bf0c02db6125102a91a39b085310f04083d0dbad116ef3e97664aeb0261738f"
+ ],
+ "level/geometry/models/cycles_glow_orange.tres": [
+  201,
+  "448f6f0c8e495012a6698784edaecf25f29946fd5eecad9b765ae28fd6ac1f71"
+ ],
+ "level/geometry/models/door.tres": [
+  965,
+  "c04695035bcc584466e378acf5fcb17a68aec2bd49f73e6e724ff66fbdb184c5"
+ ],
+ "level/geometry/models/door_reactor.tres": [
+  969,
+  "0a8873cb9dd2a2611c48fb8c371e478936fe600d90fff7008955f29b70507568"
+ ],
+ "level/geometry/models/flat_emitter_blue.tres": [
+  279,
+  "cbf7dc69bd2a95588f46727fe114e677f772e4cccd1dc7e2bf35fb61418b06d3"
+ ],
+ "level/geometry/models/flat_emitter_orange.tres": [
+  246,
+  "3221ae002a7c165570d09aaa3bed4099b50ea0fed7383593192be035ab26d53c"
+ ],
+ "level/geometry/models/flat_emitter_powerful_white.tres": [
+  315,
+  "4b30df2993ed466bfc7f21ff00155abfb40c739cf9b3b8f513019bf1404f13b6"
+ ],
+ "level/geometry/models/flat_emitter_red.tres": [
+  189,
+  "2859833715a58cbb1a6fcabed11696d44c945be3bdd18cad6f24f3664ba62688"
+ ],
+ "level/geometry/models/flat_emitter_white.tres": [
+  294,
+  "a981383371ee02ab173b9972262bb34d823c4621b2e16f3243938c7b09ef193b"
+ ],
+ "level/geometry/models/floor_grate_wholes.tres": [
+  900,
+  "bbe1b3938ca34c7f2176d10770e07e09e9e7dd17ba28af990af140b8b247024c"
+ ],
+ "level/geometry/models/mid_cargo_box.tres": [
+  792,
+  "b65b168bc961e4c7c0fd690ff6ceba661998ff1039c0577da75abbe24c812c55"
+ ],
+ "level/geometry/models/props.glb": [
+  22223384,
+  "4c94cb094c0d84df3cc7d9201d3b59188760c837668afce0446b747c2f40693e"
+ ],
+ "level/geometry/models/reactor_cylinder.tres": [
+  1025,
+  "c9a437cf6b2f7e9e4b2a3744d3f77ea8408485ba17010f41e559635dd249507a"
+ ],
+ "level/geometry/models/reactor_emitter.tres": [
+  798,
+  "392e7d54faff280484f806e2a8585ba84f9e30d78631c8a285973709f7255105"
+ ],
+ "level/geometry/models/scifi_car.tres": [
+  971,
+  "95a13c003d5bc854b8b0b4d2d39a552b846861af51f4ce007e8d396c1448a2e6"
+ ],
+ "level/geometry/models/scifi_car_glass.tres": [
+  237,
+  "0635324e438299903d6a927a344c6003712788bf47170f91026ebd8f9d00dbf2"
+ ],
+ "level/geometry/models/set_asphalt.tres": [
+  814,
+  "277239dae6cb04e10b85b4d193cf3279b186fe8e6505b3c600c3cc877b5ed570"
+ ],
+ "level/geometry/models/structure.glb": [
+  29053360,
+  "ad8d8a886668e3795cc4cb6cac837fc511521b0a1388acfaa7012ae6d410d4aa"
+ ],
+ "level/geometry/models/tile_anti_slip_metal.tres": [
+  843,
+  "90a5ad8e2ce33301e523a494640e85435a4a1abf78ae07695dbe1900bce5b2f3"
+ ],
+ "level/geometry/models/tile_black_plastic.tres": [
+  219,
+  "55afb6c420dd45b13f9913fe107f11f73f220248f62c4da38919d177ad827626"
+ ],
+ "level/geometry/models/tile_carbon_fiber.tres": [
+  840,
+  "ae837776e9bb0c9b257086787db45c68ef507b356819060428d0344b47736056"
+ ],
+ "level/geometry/models/tile_default_metal.tres": [
+  822,
+  "0dfbe068d8f36df0c7dd0cc533f0e7359dcb5cfb6a1544591a9a8e493797fd24"
+ ],
+ "level/geometry/models/tile_metal_pillars.tres": [
+  825,
+  "d07924c2267533256957268a922298a26204fd907ebf743e1c5f31d3a3d9038d"
+ ],
+ "level/geometry/models/tile_painted_gun_metal.tres": [
+  839,
+  "fd59d912b8f6015585fed518d8d4381cd94388108391b7fd63ce2fb2699dcb69"
+ ],
+ "level/geometry/models/tile_rivet_panels.tres": [
+  821,
+  "a98304c139ab8d4e5c5437f39358ce37f6c36f82d5c809d5da1ed9f615370c6d"
+ ],
+ "level/geometry/models/tile_scifi_floor_panel.tres": [
+  841,
+  "b3cf9cbbee4516085f724ec0774d8bc7ca552018c26b93ead3dd8d948577c36e"
+ ],
+ "level/geometry/models/tile_silver_metal.tres": [
+  231,
+  "d8634683f0f554c02ee12d7d20293546116fd966faf3883854c0449dfaf19533"
+ ],
+ "level/geometry/models/tile_simple_floor.tres": [
+  840,
+  "5438896af607fb159525394c8e0a842c0ac016adf3010ed8aced26241cd7c80b"
+ ],
+ "level/geometry/models/tile_steel.tres": [
+  150,
+  "07976ebd8360df195d2dc5d386ab4f7b5142ca18b39081f5c8695b7c9c593d87"
+ ],
+ "level/geometry/models/tile_tech_panels.tres": [
+  816,
+  "435d8dc1e514861359d970b2d32fc164bd110d8946f33fce137556123470e7d9"
+ ],
+ "level/geometry/models/tile_tech_panels_color.tres": [
+  835,
+  "488b96f6542b357890d6e45613e902cca7716a509d3721e4eb0d3cdf8f36c677"
+ ],
+ "level/geometry/models/train_inner.tres": [
+  226,
+  "ef3bcc69c0d04b6b52cfd40bd230823f48cae1e16692c42d0f8b10f67d55f51b"
+ ],
+ "level/geometry/models/train_texture.tres": [
+  803,
+  "46ceddb47676a526c0d5838d82df0a1d7fdb1fe0ce836fb3cf67ed29ae871d72"
+ ],
+ "level/geometry/models/trim_emission_lights.tres": [
+  1064,
+  "81318ce1be889a8ddc366ad5b942c7c7d292d7c51a67580d38676bf02138858d"
+ ],
+ "level/geometry/models/trim_misc_1.tres": [
+  814,
+  "78fdcb4ad6ebc706ee2b2a432e08e257eed469c2bbd8e462399f535b53f4a0a1"
+ ],
+ "level/geometry/models/trim_misc_2.tres": [
+  796,
+  "82198705d9c0c96f70d263293b21f4d2a88798813a2a007e343e32f3c810cdba"
+ ],
+ "level/geometry/models/trim_pipes.tres": [
+  236,
+  "cfc631af4f883b7ff3c2aa1b0a6b1664b40d349560ec07c3bc56aec48e139d5a"
+ ],
+ "level/textures/car/scificar_albedo.png": [
+  2689295,
+  "c8dc5ee7bc0f43b74f7f464d0166ac32ea4b61978b2e9b630e3cecbf399c8a7f"
+ ],
+ "level/textures/car/scificar_emissive.png": [
+  18560,
+  "cee2f3cb2489b9c53a04bc09698a062bd7e023c98310f43fdecbe76f8a8bb482"
+ ],
+ "level/textures/car/scificar_normal.png": [
+  1146269,
+  "c6c735465d17014c492881980a8e47d1db45db5d0618d599255b791c4abe2931"
+ ],
+ "level/textures/car/scificar_orm.png": [
+  5027177,
+  "5dd623f4bd1617fb21f554ef5df3aea5704baad12c055a96ae8fcb77c542d218"
+ ],
+ "level/textures/props/container2_albedo.png": [
+  462312,
+  "a7ecb02f5f1c3f05f3c2249fc686556b26ce6a4e09b03070f03e04aa02eec0be"
+ ],
+ "level/textures/props/container2_normal.png": [
+  745654,
+  "8311e8c185055693612738feaf353a4680dae736b71addb38852b3d299d405bf"
+ ],
+ "level/textures/props/container2_orm.png": [
+  1275848,
+  "8e57728a666f28db0752a3054bb19dc890c4db7c40b2e15a16280ee21c9046ae"
+ ],
+ "level/textures/props/container3_albedo.png": [
+  302967,
+  "8598024e19d8e91d6528a089f0369e0509aa5657751f1e56b8f9c7bea97c6ae5"
+ ],
+ "level/textures/props/container3_normal.png": [
+  552390,
+  "139c632c4d95bd2e51c05c348d6a4c126507cb2540236a2f9f29b5a33d5b3b49"
+ ],
+ "level/textures/props/container3_orm.png": [
+  1108194,
+  "f7e1e31ba4700296999b43d78f490f40b797c993e815ff8263d1008da43a9fb8"
+ ],
+ "level/textures/props/container4_albedo.png": [
+  568303,
+  "2f0d4c6ed5d610b27a52590dd31fc46a319db34bfa8e97e992833ce4245cfa4e"
+ ],
+ "level/textures/props/container4_normal.png": [
+  590841,
+  "f186108a17480034da4a12155a00e8f95a914bd407523933c56f6f3d02e36df5"
+ ],
+ "level/textures/props/container4_orm.png": [
+  990020,
+  "f348c23789f6a0be10ac41106caf75bba143a4e3fb175a528dfe86010ff5f092"
+ ],
+ "level/textures/props/door_albedo.png": [
+  1870362,
+  "9a0c01eb298424fb5671c608e42c421f3a65cb2ba65174ed70f3624cccdd7217"
+ ],
+ "level/textures/props/door_emission.png": [
+  17272,
+  "2d57e1bba04cf31334f92976763f8c9bc77558d298def737e66a743ee495b99c"
+ ],
+ "level/textures/props/door_normal.png": [
+  2437409,
+  "e4cd8848128724aa682a138bf02304c96690767a20905f91e932e322e01d8431"
+ ],
+ "level/textures/props/door_orm.png": [
+  3082991,
+  "6a28e1e7665d212e851a40f9aa55170a597683bd7a715b8968a2d4e12320fc66"
+ ],
+ "level/textures/props/door_reactor_albedo.png": [
+  4181618,
+  "948afe966059e3f4589c27c8813c7b4122d5693ed3bdba8819c609bf715d3383"
+ ],
+ "level/textures/props/door_reactor_emission.png": [
+  19435,
+  "8c5cb1ca3b0d2596cfef3023db1e65b51aea3b8b88abb1cbdc713b75a335384f"
+ ],
+ "level/textures/props/door_reactor_normal.png": [
+  3604975,
+  "a02fde689aee54f7c11bb8a2b010fad0ae1e4159ced5defc94ea72d4382bf73f"
+ ],
+ "level/textures/props/door_reactor_orm.png": [
+  4377224,
+  "148eebf52251b74fc9715804da4e13982f591a6ce45843d49615ecf87e71defe"
+ ],
+ "level/textures/props/mid_cargo_box_albedo.png": [
+  2383427,
+  "62dd09b0f01ecaa643b768e0e4bded5c6223a3398548fa9bc0481030409a0894"
+ ],
+ "level/textures/props/mid_cargo_box_normal.png": [
+  2115625,
+  "a692d09b905a9d55e4acc9382df130ef271576bb12e6ba7b13f94e323eeed5bb"
+ ],
+ "level/textures/props/mid_cargo_box_orm.png": [
+  4203392,
+  "0c1124b91cdb9f84e84bfc59629142454c96acba5dacd482c32db1718a0f1529"
+ ],
+ "level/textures/props/reactor_cylinder_albedo.png": [
+  329487,
+  "20d0144ab07e2656dd1fa5777039119a84b097250cba5fbb054fcaacee828188"
+ ],
+ "level/textures/props/reactor_cylinder_emissive.png": [
+  5572,
+  "e4d11ad0562a8dd174b620f08d616ef91a21c58b58d53dba3dcadf236f8afa08"
+ ],
+ "level/textures/props/reactor_cylinder_normal.png": [
+  354877,
+  "d326a4c7c0a0dda0134be7ca63d9a48e3ccc79f185b753f4fd5d7e2a5bf0fd93"
+ ],
+ "level/textures/props/reactor_cylinder_orm.png": [
+  644514,
+  "579302adabffc15852b2fb5dd528ecee95e78b1b01d4c791d54907f505a802cc"
+ ],
+ "level/textures/structure/floor_grate_wholes_albedo.png": [
+  313327,
+  "db8a8d39f8aaa0f2c3080b3a009308934d8f80ce68fd81675854522051d67ecd"
+ ],
+ "level/textures/structure/floor_grate_wholes_normal.png": [
+  457241,
+  "2914cdf6a4a12432f98bc631a6ab9f6c656b632763f3ea2a6839ff871fc6a6f0"
+ ],
+ "level/textures/structure/floor_grate_wholes_orm.png": [
+  786814,
+  "8c9ad03d538648536c35ffe80d77155b3f40f80d9d4a3072a8955ed81e3e3c6b"
+ ],
+ "level/textures/structure/reactor_emitter_albedo.png": [
+  1140465,
+  "f6a85e25337d4ae1db0011d2c9c2e6ce677e8f824021096f44efd7c2017196dc"
+ ],
+ "level/textures/structure/reactor_emitter_normal.png": [
+  1875646,
+  "3603ee0b7a1dc0a254532063765bfea2f401e75af74c72a67bc0bcdaadd2cad2"
+ ],
+ "level/textures/structure/reactor_emitter_orm.png": [
+  4544896,
+  "45d5cc34f68b57b80d9d5251c748a11d8af2bbfbb1663bbab19fee332c571923"
+ ],
+ "level/textures/structure/set_asphalt_albedo.png": [
+  8970195,
+  "28e740404045a324fc5829d6de799c1c9bd49e14d39c0d44fcab666438eb3425"
+ ],
+ "level/textures/structure/set_asphalt_normal.png": [
+  16913266,
+  "98d304e6974f841cfd65f81ab5a75c63c197482bac5b16190c3cc96246d91b90"
+ ],
+ "level/textures/structure/set_asphalt_orm.png": [
+  17175694,
+  "6a46d035e739460704c0c9f57df6c29428df1c602490468d2d54d523c4db3411"
+ ],
+ "level/textures/structure/tile_anti_slip_albedo.png": [
+  636426,
+  "268380d4e87d46ee8a8dca66e94742c3b2d75040ef914a0293c5f054c3d924f5"
+ ],
+ "level/textures/structure/tile_anti_slip_metal_normal.png": [
+  1753155,
+  "bc01e2d3fb28ee007eeaa308441136d77a45527b850cd335748402f0dcd21f9b"
+ ],
+ "level/textures/structure/tile_anti_slip_metal_orm.png": [
+  976691,
+  "a6bd7a0975e8f409892dde95b76e4f39dbdefd46be6acfef5ca95657d6ea365a"
+ ],
+ "level/textures/structure/tile_carbon_fiber_albedo.png": [
+  207,
+  "0b35074f8d008b4cc67274db53c694ade7db0fed18f9e42db7d5bd075d9e6c1a"
+ ],
+ "level/textures/structure/tile_carbon_fiber_normal.png": [
+  156649,
+  "f2e7a38c3f56bf5029ef51a16ba47a2424c2dcd4332debf92c3eebe426698a76"
+ ],
+ "level/textures/structure/tile_carbon_fiber_orm.png": [
+  222,
+  "c93b21669907504bbdf806640684199578613c6a2f11da26f8161491ebdda522"
+ ],
+ "level/textures/structure/tile_default_metal_albedo.png": [
+  71420,
+  "eb68b583c6945706291e16037d49f92d1ff8d4b936345161e248b687f64f6578"
+ ],
+ "level/textures/structure/tile_default_metal_normal.png": [
+  357405,
+  "d9eec3f6e09f8061616ea63ff3be8f1bf9fd2f05149f370e74e95b6a46a9b783"
+ ],
+ "level/textures/structure/tile_default_metal_orm.png": [
+  687848,
+  "afac9939f6a8329c8be11a6de3cb174d1a19c36b2b560b94f1eb79689b4c2fb2"
+ ],
+ "level/textures/structure/tile_metal_pillars_albedo.png": [
+  282322,
+  "7f63bed67ce7434ea39a232686d8029bf6be393c76934cd5b390a271f46aa042"
+ ],
+ "level/textures/structure/tile_metal_pillars_normal.png": [
+  2159,
+  "d18584c1095068d44acc48ee958a63c2c09c7f071110f181f1ca508b901306c6"
+ ],
+ "level/textures/structure/tile_metal_pillars_orm.png": [
+  350884,
+  "982189bbffd0d0117c7c3ade5832c2d77c2ad61262a0f61f69f955ca1607a8f7"
+ ],
+ "level/textures/structure/tile_painted_gun_metal_albedo.png": [
+  202618,
+  "0a607b5184ecb5d6b2b4bb1aa8b71963a13d1e2830710a0545dd0f41210f02f3"
+ ],
+ "level/textures/structure/tile_painted_gun_metal_normal.png": [
+  417201,
+  "4449828e3a13f66b5de579d7c1de72c8931835be355b0425b96f8a39603621dd"
+ ],
+ "level/textures/structure/tile_painted_gun_metal_orm.png": [
+  681603,
+  "32ac6bdef62596d03db3bf0c224aefd1b63a68658d5f349bc043eacfa599f621"
+ ],
+ "level/textures/structure/tile_rivet_panels_albedo.png": [
+  519449,
+  "70be5b75201dcab727cde44f451781ca62bdf5651e373c72ba0ee4e02bf907af"
+ ],
+ "level/textures/structure/tile_rivet_panels_normal.png": [
+  687078,
+  "d4486fa4ca62d62897c8f24028c346abba68415534c60da6c9f3622336948188"
+ ],
+ "level/textures/structure/tile_rivet_panels_orm.png": [
+  3813291,
+  "3a11ad024d0c83cb1c4346198269abc8051232a97c13a9d341a29e7df4993c3c"
+ ],
+ "level/textures/structure/tile_scifi_floor_panel_albedo.png": [
+  1765770,
+  "a02f11f5728d99dcc5bece78c14d228075bb1486a097864000496b5239ffe194"
+ ],
+ "level/textures/structure/tile_scifi_floor_panel_normal.png": [
+  679158,
+  "f64df9e5f5103e8416c03ce30b6539f827c49510c24c48575b78a4017478d74f"
+ ],
+ "level/textures/structure/tile_scifi_floor_panel_orm.png": [
+  109160,
+  "cb130e6d59a054d8afdc3d02d9c1a7289ce8fdb0588e515335d3f2920bcaf543"
+ ],
+ "level/textures/structure/tile_simple_floor_albedo.png": [
+  152105,
+  "0b2acd854606a93616f058cafa94ea7ae581cfbbc131580e65baebe69c80c036"
+ ],
+ "level/textures/structure/tile_simple_floor_normal.png": [
+  572756,
+  "29b25d96df7c23eb0969885825b93bb2aade12b6f64f228afdb5e061b02216c5"
+ ],
+ "level/textures/structure/tile_simple_floor_orm.png": [
+  971855,
+  "bbc7c21da5845d21926234d092fcd3dd0ae7f184f676e1aad76bb58e1c70263c"
+ ],
+ "level/textures/structure/tile_tech_panels_albedo.png": [
+  230192,
+  "e01fc45e310ea9d24b1eb99901346cf37230e8cb8be0eaf003b4f73b5aa8dd98"
+ ],
+ "level/textures/structure/tile_tech_panels_color_albedo.png": [
+  354483,
+  "77c297af246bcb32dc9a420539a2ce50a13ae1547db46c7f3903871143b5f353"
+ ],
+ "level/textures/structure/tile_tech_panels_color_orm.png": [
+  918828,
+  "42e12bd523038b6d21fbe16fa8d4d7bd62c5e486c09c70e02db99cf266109d59"
+ ],
+ "level/textures/structure/tile_tech_panels_normal.png": [
+  647096,
+  "c1f93ae421440b83908aff4bfa486451983e9163e99b8bfcfd822a014bcd7ec9"
+ ],
+ "level/textures/structure/tile_tech_panels_orm.png": [
+  940980,
+  "5506b7c38e2e21246b138fd268724576ffcb520fa48e55eb8676022bee8d71f1"
+ ],
+ "level/textures/structure/train_texture_albedo.png": [
+  9493373,
+  "4ad72ba29ff1b8e232096a646fc8b32d22d5c417dce2b3d00a85f231e8ea646e"
+ ],
+ "level/textures/structure/train_texture_normal.png": [
+  5687764,
+  "0f729068677228a69fbbe22b2b9bf61627723ad953c883dd23177cd129e77540"
+ ],
+ "level/textures/structure/train_texture_orm.png": [
+  13209369,
+  "c52572a6983dd3c1610a91e1cd579ea9903e16f32377e060c97b37cf286a388a"
+ ],
+ "level/textures/structure/trim_emission_lights_albedo.png": [
+  1142295,
+  "3fb74120f7649aa086c37a6ffc02cd7d54b49769df1a409ff77c49cface963dc"
+ ],
+ "level/textures/structure/trim_emission_lights_emission.png": [
+  3949,
+  "22d5d4d286ff7f30b30fb49f3e8885d492ff07dba70863166be34d0d3e1e40d7"
+ ],
+ "level/textures/structure/trim_emission_lights_normal.png": [
+  172020,
+  "db1beb6b293e42c1d48679c1339487ba0e99bc4a0fdf7eba2b3bb70f6f0fd949"
+ ],
+ "level/textures/structure/trim_emission_lights_orm.png": [
+  1379667,
+  "91b53916d0086a8f69903e319ecb1566376cec1470b878541b62d55535aaf301"
+ ],
+ "level/textures/structure/trim_misc_1_albedo.png": [
+  2363298,
+  "ec179d706aec2c9771d3fe2be2616ab9aa0492892f449beae8efd79ee59bd898"
+ ],
+ "level/textures/structure/trim_misc_1_normal.png": [
+  2040326,
+  "57a13308e82402f2a414ebee8588742664097091ef43f880e2d96dc2dec59445"
+ ],
+ "level/textures/structure/trim_misc_1_orm.png": [
+  1814844,
+  "c5df67998ba6357c44f1f197e261c2d5b44e36506f33f03bc8ceef8e974e42d3"
+ ],
+ "level/textures/structure/trim_misc_2_albedo.png": [
+  1593782,
+  "2ce65abc35ce8b8d4c74182ec9835fe000bcaaf8f60229c781a8a89a6e816f95"
+ ],
+ "level/textures/structure/trim_misc_2_normal.png": [
+  865742,
+  "678a6c6bc28459c27b55926ae3a138f826245f3fa0f72103a3f7fb4f66ad7ea0"
+ ],
+ "level/textures/structure/trim_misc_2_orm.png": [
+  4409743,
+  "23566ea668d7f524c12ce8e7c122bfa12ddda179b577d057c0f5ca5bfeba7516"
+ ],
+ "player/model/player.glb": [
+  23844032,
+  "16b783ec2e19245d034326d401796b9bd2635de75f4e38917854316abeee4f9c"
+ ],
+ "player/model/playerobot.tres": [
+  1039,
+  "205c8ca616f171d49a46ab88d8120a1155670e8208988d6bcd69b456e921de79"
+ ],
+ "player/model/robotemitter.tres": [
+  391,
+  "0c8f209ccc4e0393d64305c0b0618a7af1ddfdaa43dd3ae2c3323176e4fe2863"
+ ],
+ "player/textures/player_robot_albedo.png": [
+  1127472,
+  "1a3e77bc611c7378557a90300204107d8d7c624c765e54022699e6f1a2359b2d"
+ ],
+ "player/textures/player_robot_emissive.png": [
+  10946,
+  "b002d15617b5dcde87f85e766221012252a25b50f27504b70798a80921c1bf25"
+ ],
+ "player/textures/player_robot_normal.png": [
+  1429561,
+  "aafc4ad4f93caa0f0cfc607bda0c5eee2389c89696c176cb14f48df963927465"
+ ],
+ "player/textures/player_robot_orm.png": [
+  4080059,
+  "16be14ffcf728fa4168d110c3eb7438bc28de7f15dc22757020bfccdef086a08"
+ ]
+}

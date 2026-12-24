@@ -164,7 +164,15 @@ def _identity() -> dict:
     pins = hashlib.sha256((TOOLKIT / "env-linux-64.lock").read_bytes())
     pins.update(json.dumps([FILES, PACKS, TEMPLATES], sort_keys = True).encode())
     made = hashlib.sha256()
-    for name in ("kit.py", "beasts.py", "nature.py", "textures.py", "library.py"):
+    for name in (
+        "kit.py",
+        "beasts.py",
+        "nature.py",
+        "textures.py",
+        "library.py",
+        "materials.py",
+        "arms.py",
+    ):
         made.update((TOOLKIT / name).read_bytes())
     return {
         "app": APP,
@@ -378,7 +386,13 @@ def _packs(top: Path, work: Path) -> None:
 
 def _make(top: Path, _work: Path) -> None:
     run = [str(top / "env" / "bin" / "python"), "-I"]
-    _run([*run, str(TOOLKIT / "nature.py"), str(TOOLKIT), str(top / "nature")], "making the models")
+    _run(
+        [*run, str(TOOLKIT / "materials.py"), str(top / "materials"), "1024"], "making the surfaces"
+    )
+    surfaces = {**os.environ, "GANJALF_SURFACES": str(top / "materials")}
+    models = [*run, str(TOOLKIT / "nature.py"), str(TOOLKIT)]
+    _run([*models, str(top / "nature")], "making the models", env = surfaces)
+    _run([*models, str(top / "real"), "real"], "making the realistic models", env = surfaces)
     _run([*run, str(TOOLKIT / "textures.py"), str(top / "ground"), "1024"], "making the textures")
     _run([*run, str(TOOLKIT / "library.py"), str(top)], "indexing the models")
 
@@ -413,7 +427,7 @@ def _seal(top: Path) -> dict:
 
 def _refresh(top: Path) -> dict:
     """Makes our own models and textures again. Until it ends the kit counts as not installed."""
-    for name in ("nature", "ground"):
+    for name in ("nature", "ground", "materials", "real"):
         if (top / name).exists():
             _writable(top / name)
             shutil.rmtree(top / name)

@@ -360,9 +360,23 @@ func _make_sky() -> void:
 	_env.fog_enabled = true
 	_env.fog_aerial_perspective = 0.75
 	_env.fog_sky_affect = 0.0
+	if is_realistic():
+		_env.adjustment_saturation = 0.94
+		_env.adjustment_contrast = 1.1
+		_env.ambient_light_sky_contribution = 0.85
+		_env.ssao_intensity = 2.4
+		_env.glow_intensity = 0.35
+		_env.ssil_radius = 4.0
+		_env.ssil_intensity = 0.8
+		_env.ssr_max_steps = 48
 	var holder := WorldEnvironment.new()
 	holder.environment = _env
 	add_child(holder)
+
+
+## Whether world.json asks for "style": "realistic".
+func is_realistic() -> bool:
+	return layout.get("style", "") == "realistic"
 
 
 func _image(file: String, format: Image.Format) -> Image:
@@ -465,10 +479,13 @@ func _make_grass() -> void:
 	look.set_shader_parameter("half_size", half)
 	var wanted: Variant = Game.land.get("nature", {}).get("grass", true)
 	var colours: Dictionary = wanted if wanted is Dictionary else {}
-	if colours.has("low"):
-		look.set_shader_parameter("low_colour", Color(String(colours.low)))
-	if colours.has("top"):
-		look.set_shader_parameter("top_colour", Color(String(colours.top)))
+	var low := Color(String(colours.get("low", "3b5921")))
+	var top := Color(String(colours.get("top", "99bd52")))
+	if is_realistic():  # greens of a field, not of a drawing
+		low = low.lerp(Color("2e3a1a"), 0.55)
+		top = top.lerp(Color("7d8248"), 0.6)
+	look.set_shader_parameter("low_colour", low)
+	look.set_shader_parameter("top_colour", top)
 	if colours.has("height"):
 		look.set_shader_parameter("blade", float(colours.height))
 	blade.surface_set_material(0, look)
@@ -763,6 +780,10 @@ func _plant_mesh(one: Dictionary, near: bool) -> Mesh:
 			look.set_shader_parameter("picture", was.albedo_texture)
 		if was and not was.vertex_color_use_as_albedo:
 			look.set_shader_parameter("plain", was.albedo_color)
+		if was and was.normal_enabled and was.normal_texture and was.roughness_texture:
+			look.set_shader_parameter("relief", was.normal_texture)
+			look.set_shader_parameter("wear", was.roughness_texture)
+			look.set_shader_parameter("real", true)
 		look.set_shader_parameter("sway", one.wind)
 		look.set_shader_parameter("tall", maxf(mesh.get_aabb().end.y, 0.3))
 		look.set_shader_parameter("from_m", 0.0 if near else NEAR)

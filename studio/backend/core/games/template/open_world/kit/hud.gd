@@ -338,6 +338,17 @@ func prompt(words: String) -> void:
 	_prompt.text = "[E]  " + words if words else ""
 
 
+## Something of the game's own drawn over the view, under the windows.
+func add_overlay(what: Control) -> void:
+	_root.add_child(what)
+	_root.move_child(what, 0)
+
+
+## Whether no window, page or talk covers the view.
+func is_clear() -> bool:
+	return Game.playing and _open == ""
+
+
 func toast(words: String, seconds := 3.5) -> void:
 	var line := Label.new()
 	line.text = words

@@ -290,6 +290,19 @@ func _face(where: Vector3, amount: float) -> void:
 
 ## Takes damage; ``from`` pushes it back. Creatures that were calm get angry.
 ## game/game.gd may change the amount first: func strike(amount: float, foe: Actor) -> float
+## Whether a point where a shot landed is on the head.
+func is_head(point: Vector3) -> bool:
+	var bones := _look.find_child("Skeleton3D", true, false) as Skeleton3D if _look else null
+	var head := -1
+	if bones:
+		head = maxi(bones.find_bone("head"), bones.find_bone("Head"))
+	if head < 0:
+		return false
+	var at := bones.global_transform * bones.get_bone_global_pose(head).origin
+	var upright := at.y - global_position.y > girth * 1.9
+	return point.y > at.y - 0.02 if upright else point.distance_to(at) < girth * 0.9
+
+
 func damage(amount: float, from: Vector3) -> void:
 	if not alive or behaviour == "person":
 		return
