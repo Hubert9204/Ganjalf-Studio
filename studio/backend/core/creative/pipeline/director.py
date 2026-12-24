@@ -560,8 +560,10 @@ def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dic
     if len(out["scenes"]) > 1 and not out["scenes"][-1].get("card"):
         out["ending"] = (
             "The last scene is not a closing card. Viewers find a film without one cut off: unless "
-            "the user asked for none, write the storyboard again with a last scene that has a card "
-            "{title, line, logo} of 3 to 4 seconds, within the same total length."
+            "the user asked for none, write the storyboard again with a card {title, line, logo}: beside "
+            "the last scene's prompt or asset, without title_text, where it appears over that picture and "
+            "the scenes stay as many as they are, or alone in a last scene of 3 to 4 seconds, within the "
+            "same total length."
         )
     return out
 
@@ -946,7 +948,7 @@ class Run:
         made = variants.finished(self.workdir, sequence, format, framing)
         if made is None:
             doc = self.doc()
-            size = variants.size_of(doc, format)
+            size = variants.size_of(format)
             focus = self._subjects(doc, size) if framing == "cover" and size else {}
             if self.stopped():
                 raise PipelineError("stopped")
@@ -1218,6 +1220,8 @@ class Run:
             }
             if self.app:
                 certificate["app"] = self.app
+            if report.get("look"):
+                certificate["look"] = report["look"]
             state.update(
                 self.workdir, lambda doc: state.phase(doc, name).update(verified_draft = certificate)
             )
@@ -1428,6 +1432,8 @@ class Run:
                 os.unlink(temporary)
         report = qc.check(self.workdir, film = out, app = self.app)
         report["visual_review"] = certificate["visual_review"]
+        if certificate.get("look"):
+            report["look"] = certificate["look"]
         if certificate.get("human_review"):
             report["human_review"] = certificate["human_review"]
         if voice_consent:
@@ -1583,7 +1589,7 @@ TOOL = {
             "Quality & delivery for the sealed draft; never supply it on their behalf. "
             "Saved local voice takes require separate owner authorization in the app before quality control or delivery. "
             "A phase already done is not done again, and a run that stopped "
-            "goes on from where it stopped. variant (format, framing): the same film in another shape (say a vertical one), from the approved storyboard and existing assets, without touching the main film: it is rendered, measured and looked at by itself, and delivered in deliver/variants/ only if it passes. Only use a format approved in the brief. framing defaults to contain (all the picture visible, possible black bars); cover fills the frame and cuts the rest, following the subject of each scene. Use cover when the user requests it or leaves the framing to you."
+            "goes on from where it stopped. variant (format, framing): the same film in another shape (say a vertical one), from the approved storyboard and existing assets, without touching the main film: it is rendered, measured and looked at by itself, and delivered in deliver/variants/ only if it passes. format is the size wanted, like '1080x1920': it needs no new brief, which would take the approval away. framing defaults to contain (all the picture visible, possible black bars); cover fills the frame and cuts the rest, following the subject of each scene. Use cover when the user requests it or leaves the framing to you."
         ),
         "parameters": {
             "type": "object",

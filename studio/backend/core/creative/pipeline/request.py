@@ -67,7 +67,9 @@ def question(messages: list[str], doc: dict) -> str:
         "or said or shown differently anywhere in the film: quote where) or unverified (only the finished "
         "film can tell). A word that changes the fact is a failure even when it is close (a bookshop is not a "
         'library); another way of saying the same is not. Add one last point, "the texts have no mistakes": '
-        "failed if a text on screen or spoken has a spelling mistake or a word of another language.\n"
+        "failed if what is written on screen, on a card or spoken has a spelling mistake or a word of "
+        "another language. What a picture or clip shows is an instruction to the model that makes it: "
+        "nobody reads its words, so never judge how they are written.\n"
         "Do not list what is right. Write exactly one line VERDICT: followed by a JSON array of the failed "
         "points only, [] when there are none: "
         '[{"id": 1, "asked": "...", "status": "failed", "reason": "..."}]. Write "asked" and "reason" in '

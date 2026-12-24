@@ -733,13 +733,13 @@ def check(
     facts["frames"] = frames
     if timeline.get("titles") and TITLE_LEGIBILITY not in by_eye:
         by_eye.append(TITLE_LEGIBILITY)
-    if by_eye:
-        try:
-            facts["review_sheets"] = (
-                review_sheets(workdir, frames, folder) if len(frames) == len(points) else []
-            )
-        except (OSError, ValueError, QcError):
-            facts["review_sheets"] = []
+    # For the rules judged by eye, and for the look every film gets without any.
+    try:
+        facts["review_sheets"] = (
+            review_sheets(workdir, frames, folder) if frames and len(frames) == len(points) else []
+        )
+    except (OSError, ValueError, QcError):
+        facts["review_sheets"] = []
 
     # Titles.
     safe = rules["title_safe"] / 100.0

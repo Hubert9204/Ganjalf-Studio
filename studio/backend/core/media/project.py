@@ -26,6 +26,7 @@ OUTPUTS: dict[str, tuple[str, ...]] = {
 }
 MAX_CLIPS = 60
 MAX_SECONDS = 4 * 3600
+MAX_SIDE = 4096
 IMAGE_SECONDS = 4.0
 RATE = 48000
 TITLE_STYLES = ("outline", "contrast")
@@ -207,8 +208,8 @@ def parse(raw: Any) -> Project:
         project.width, project.height = (int(side) // 2 * 2 for side in size.groups())
     else:
         raise ProjectError("size must be like 1280x720")
-    if project.width > 4096 or project.height > 4096:
-        raise ProjectError("size is larger than 4096")
+    if project.width > MAX_SIDE or project.height > MAX_SIDE:
+        raise ProjectError(f"size is larger than {MAX_SIDE}")
     project.fps = _number(raw.get("fps"), "fps", 1, 120, 30.0)
     project.fade = _number(raw.get("fade"), "fade", 0, 10, 0.0)
     project.fade_out = _number(raw.get("fade_out"), "fade_out", 0, 10, 0.0)

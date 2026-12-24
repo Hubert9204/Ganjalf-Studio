@@ -162,10 +162,13 @@ def name_for(workdir: str, sequence: str | None, format: str, framing: str) -> s
     return name
 
 
-def size_of(doc: dict, format: str) -> tuple[int, int] | None:
-    """The approved frame a format names; None when the render will refuse it."""
+def size_of(format: str) -> tuple[int, int] | None:
+    """The frame a format names; None when it names none. It need not be one of the brief's: the user
+    approved the pictures, the words and the music, which a variant does not change. Asked for a vertical
+    copy of a finished film, the director had to write the brief again, and the user to approve again."""
     wanted = _ALIASES.get(format, format) if isinstance(format, str) else ""
-    return next((s for s in assemble.frame_sizes(doc) if f"{s[0]}x{s[1]}" == wanted), None)
+    sizes = assemble.frame_sizes({"brief": {"formats": [wanted]}})
+    return next((s for s in sizes if f"{s[0]}x{s[1]}" == wanted.replace(" ", "")), None)
 
 
 def deliver(workdir: str, sequence: str, name: str) -> str:
@@ -288,7 +291,7 @@ def render(
     framing: str = "contain",
     focus: dict | None = None,
 ) -> dict:
-    """Create one immutable-name draft bundle using an approved frame size and existing assets.
+    """Create one immutable-name draft bundle in another frame size, from the approved storyboard and assets.
     ``focus``: by scene, where its subject is, for a cover that follows it."""
     if not _valid_sequence(sequence):
         raise VariantError(
@@ -301,10 +304,14 @@ def render(
     doc, _, _ = layout.read(workdir)
     if not approvals.storyboard_approved(workdir, doc):
         raise VariantError("approve the current storyboard before creating a variant")
-    formats = {f"{w}x{h}": (w, h) for w, h in assemble.frame_sizes(doc)}
-    if not isinstance(format, str) or _ALIASES.get(format, format) not in formats:
-        raise VariantError(f"format must be approved in the brief: {', '.join(formats)}")
-    format = _ALIASES.get(format, format)
+    size = size_of(format)
+    if size is None:
+        raise VariantError("format must be a frame size like '1080x1920', or 9:16, 1:1, 16:9")
+    if max(size) > media.MAX_SIDE:
+        raise VariantError(f"the format is larger than {media.MAX_SIDE}")
+    if size[0] % 2 or size[1] % 2:
+        raise VariantError("the format must have even width and height for H.264")
+    format = f"{size[0]}x{size[1]}"
     for scene in doc.get("scenes") or []:
         if scene.get("voice_text") and not state.asset_by_id(doc, scene.get("voice_asset") or ""):
             raise VariantError(
@@ -321,7 +328,7 @@ def render(
         raw = assemble.media_project(
             workdir,
             doc,
-            size = formats[format],
+            size = size,
             output = output,
             run = Ffmpeg(workdir)._run,
             framing = framing,
@@ -330,7 +337,7 @@ def render(
         if framing != "contain":
             raw["framing"] = framing
         parsed = media.parse(raw)
-        if (parsed.width, parsed.height) != formats[format]:
+        if (parsed.width, parsed.height) != size:
             raise VariantError("the format must have even width and height for H.264")
         timeline = otio.from_media(raw, {}, otio_dir = prefix)
     except (

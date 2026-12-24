@@ -500,6 +500,45 @@ def test_the_pipeline_builds_checks_fixes_and_delivers(project, monkeypatch):
 
 
 @needs_ffmpeg
+def test_a_film_without_rules_is_looked_at_with_real_frames_until_its_delivery(
+    project, monkeypatch
+):
+    """The first live film was delivered with no word about the look at it: its frames were put on a sheet
+    only for films with rules, and the check of the delivered copy wrote the report again without it."""
+    found = _ffmpeg_found()
+    monkeypatch.setattr(registry, "apps", lambda fresh = False, prober = None: found)
+    monkeypatch.setattr(registry, "of", lambda *names, **kwargs: found)
+    monkeypatch.setattr(registry, "known", lambda wait = 0: found)
+    director.set_brief(
+        str(project),
+        {"goal": "A walk", "duration_seconds": 4, "formats": ["640x360"], "language": "it"},
+    )
+    ids = {a["path"].rsplit("/", 1)[-1]: a["id"] for a in layout.read(str(project))[0]["assets"]}
+    scenes = [
+        {
+            "id": f"s{i}",
+            "title": "Walk",
+            "description": "the test pattern",
+            "duration_seconds": 2,
+            "asset": ids["logo.png"],
+        }
+        for i in (1, 2)
+    ]
+    code = director.set_storyboard(str(project), {"scenes": scenes}, _user_says("fai"))["code"]
+    director.approve(str(project), code, by = "user (chat)", user_text = f"approvo {code}")
+    team = Specialists(project)
+    team.sees_wrong = "Scene s2 shows"
+    result = director.run(str(project), session_id = None, plan_runner = team, app = "ffmpeg")
+    assert result.get("done"), result
+    asked = next(call[2]["tasks"][0]["task"] for call in team.calls if call[1] == ["by-eye"])
+    sheet = re.search(r"qc/frames/review-1\.jpg", asked)
+    assert sheet and (project / sheet[0]).is_file()
+    report = json.loads((project / "qc" / "report.json").read_text(encoding = "utf-8"))
+    assert report["film"].startswith("deliver/") and report["look"]["status"] == "failed"
+    assert "Tell the user" in qc.look_text(str(project))
+
+
+@needs_ffmpeg
 def test_a_stopped_run_goes_on_without_redoing_what_is_done(project, monkeypatch):
     """Acceptance 2 (stand-ins): the model ejected when the voice begins, with the pictures and the cuts
     done. The next run asks only for the voice, and the project stays consistent."""
@@ -1624,6 +1663,8 @@ def test_independent_variant_drafts_do_not_change_main_or_approval(storyboard_pr
         ("vertical", "9:16", "720x1280", "contain"),
         ("square", "1:1", "1080x1080", "contain"),
         ("vertical-fill", "9:16", "720x1280", "cover"),
+        # Asked for once the film is done: the brief, and with it the approval, stay as they are.
+        ("not-in-the-brief", "1080x1920", "1080x1920", "contain"),
     ):
         result = variants.render(str(root), name, fmt, framing)
         assert result["framing"] == framing
@@ -1661,8 +1702,14 @@ def test_independent_variant_drafts_do_not_change_main_or_approval(storyboard_pr
     assert not (root / "renders/variants/bad-framing").exists()
     with pytest.raises(variants.VariantError, match = "already exists"):
         variants.render(str(root), "vertical", "9:16")
-    with pytest.raises(variants.VariantError, match = "format must be approved"):
-        variants.render(str(root), "other", "1920x1080")
+    for wrong in ("vertical", "1080", "", None, "1080x1920; rm -rf"):
+        with pytest.raises(variants.VariantError, match = "format must be a frame size"):
+            variants.render(str(root), "other", wrong)
+    with pytest.raises(variants.VariantError, match = "even"):
+        variants.render(str(root), "other", "1081x1921")
+    with pytest.raises(variants.VariantError, match = "4096"):
+        variants.render(str(root), "other", "9000x9000")
+    assert not (root / "renders/variants/other").exists()
     with pytest.raises(variants.VariantError, match = "sequence must be"):
         variants.render(str(root), "../escape", "9:16")
     assert (root / "creative.json").read_bytes() == manifest_before
