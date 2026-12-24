@@ -1074,3 +1074,24 @@ def test_a_cpu_only_primary_is_saved_for_the_account_that_loaded_it(
     _unload(monkeypatch, env)
 
     assert len(env.saves) == saved
+
+
+@pytest.mark.parametrize("beside", ["own_turn", "another_turn", "agent_answering"])
+def test_a_picture_asked_by_a_turn_keeps_that_turn_s_context(env, monkeypatch, beside):
+    """The turn that asked waits for the picture: it is no reason to throw its context away."""
+    from types import SimpleNamespace
+
+    from core.inference import gpu_coordinator
+    from state import active_generations
+
+    turns = 2 if beside == "another_turn" else 1
+    monkeypatch.setattr(active_generations, "count", lambda *a, **k: turns)
+    monkeypatch.setattr(gpu_coordinator, "holding", lambda: SimpleNamespace(beside_turns = 1))
+    monkeypatch.setattr(
+        gpu_coordinator,
+        "get",
+        lambda: SimpleNamespace(rounds = lambda: 1 if beside == "agent_answering" else 0),
+    )
+    _load()
+    assert env.saves == ([False] if beside == "own_turn" else [])
+    assert bool(kw._kv_resume) is (beside == "own_turn")

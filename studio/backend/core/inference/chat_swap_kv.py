@@ -280,9 +280,22 @@ def _request_counted() -> bool:
     return isinstance(scope, dict) and bool(scope.get(llama_keepwarm._TRACKED_SCOPE_KEY))
 
 
-def _chat_busy(counted: bool = False) -> bool:
+def _own_turns() -> int:
+    """Ganjalf: the chat turns this load belongs to: a picture asked by a tool call is made inside
+    its own turn, which waits for it. Read on the load's context."""
+    from core.inference import gpu_coordinator
+    held = gpu_coordinator.holding()
+    return held.beside_turns if held is not None else 0
+
+
+def _chat_busy(counted: bool = False, own_turns: int = 0) -> bool:
     from state import active_generations
 
+    if own_turns:
+        # That turn's request is in flight too, so only what answers now counts. Before, it counted as
+        # a busy chat: its context was never kept, and read again after every picture.
+        from core.inference import gpu_coordinator
+        return active_generations.count() > own_turns or gpu_coordinator.get().rounds() > 0
     if active_generations.count() > 0:
         return True
     if counted:
@@ -431,7 +444,8 @@ async def save_chat_kv_before_swap(
         identity, save = saver
         account = _account_id()
         counted = _request_counted()
-        if _chat_account() != account or _chat_busy(counted):
+        own = _own_turns()
+        if _chat_account() != account or _chat_busy(counted, own):
             return SwapSave()
     except Exception as exc:  # noqa: BLE001 - fail open: the load runs as before
         logger.debug("chat KV swap save skipped: %s", exc)
@@ -448,7 +462,7 @@ async def save_chat_kv_before_swap(
             abort.is_set()
             or time.monotonic() >= deadline
             or (preflight is not None and preflight.cancelled)
-            or _chat_busy(counted)
+            or _chat_busy(counted, own)
         )
 
     loop = asyncio.get_running_loop()
@@ -487,7 +501,7 @@ async def save_chat_kv_before_swap(
             if manifest and (
                 abort.is_set()
                 or (preflight is not None and preflight.cancelled)
-                or _chat_busy(counted)
+                or _chat_busy(counted, own)
             ):
                 _delete(manifest)
                 manifest = None

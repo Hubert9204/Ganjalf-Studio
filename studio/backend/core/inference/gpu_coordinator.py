@@ -542,6 +542,10 @@ class Coordinator:
             return head.label
         return self._chat_out[2] if self._chat_out is not None else ""
 
+    def rounds(self) -> int:
+        with self._cond:
+            return self._rounds
+
     @contextlib.contextmanager
     def agent_round(
         self,
