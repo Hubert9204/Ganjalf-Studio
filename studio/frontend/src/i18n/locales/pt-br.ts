@@ -6427,6 +6427,7 @@ export const ptBR = {
       end: "Fim: {state}",
       checks: "Os testes do projeto, antes do trabalho",
       checksAfter: "Os testes do projeto, depois do trabalho",
+      held: "Aguardando a vez: outra tarefa escreve os mesmos arquivos",
       wait: "Aguardando memória livre",
       reduced: "Menos agentes ao mesmo tempo",
       replan: "Procurou outro caminho para o resto",

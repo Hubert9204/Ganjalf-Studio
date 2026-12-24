@@ -741,6 +741,47 @@ def test_the_app_list_answers_at_once_and_fills_in(http, monkeypatch):
     assert len(calls) == 1
 
 
+def test_an_app_that_hangs_does_not_hold_the_agents(monkeypatch):
+    from core.creative.apps import service
+    from core.creative.pipeline import specialists
+
+    go_on = threading.Event()
+    answer = {
+        "app": "ffmpeg",
+        "available": True,
+        "problems": [],
+        "capabilities": {"render": {"ok": True}},
+    }
+    hung = {"now": True}
+
+    def slow():
+        if hung["now"]:
+            go_on.wait(30)
+        return answer
+
+    monkeypatch.setattr(service, "offered", lambda _workdir: True)
+    monkeypatch.setattr(registry, "_checks", lambda fresh, prober = None: {"ffmpeg": slow})
+    monkeypatch.setattr(registry, "_latest", {})
+    registry.forget()
+    known = registry.known
+    monkeypatch.setattr(registry, "known", lambda: known(0.3))
+    started = time.monotonic()
+    first = specialists.capabilities_text("/x")
+    assert time.monotonic() - started < 5
+    assert "still being checked: ffmpeg" in first
+    go_on.set()
+    until = time.monotonic() + 10
+    while "still being checked" in specialists.capabilities_text("/x") and time.monotonic() < until:
+        time.sleep(0.05)
+    # The answer is old and the app hangs again: the last one serves, at once.
+    go_on.clear()
+    registry._cache["apps"] = (time.monotonic() - 999, registry._cache["apps"][1])
+    started = time.monotonic()
+    again = specialists.capabilities_text("/x")
+    assert time.monotonic() - started < 0.25 and "still being checked" not in again
+    go_on.set()
+
+
 def test_apps_over_http(http, monkeypatch):
     client, _ = http
     everything = {c for needs in registry.FILMCRAFT_NEEDS.values() for c in needs[0]}

@@ -128,7 +128,6 @@ def _run(job: dict, workdir: str) -> dict:
         out, err = launched.proc.communicate(json.dumps(job).encode("utf-8"), timeout = _SECONDS)
     except subprocess.TimeoutExpired:
         launched.proc.kill()
-        launched.proc.communicate()
         raise CapabilityError(
             f"the model took more than {_SECONDS // 60} minutes to build: simplify it (fewer threads, "
             "text or repeated details)"

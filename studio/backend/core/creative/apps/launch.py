@@ -125,7 +125,10 @@ def run(
         )
     except subprocess.TimeoutExpired:
         launched.proc.kill()
-        out, err = launched.proc.communicate()
+        try:
+            out, err = launched.proc.communicate(timeout = 10)
+        except subprocess.TimeoutExpired:  # what it had started still holds its output open
+            out, err = b"", b""
         return 124, out.decode("utf-8", "replace"), err.decode("utf-8", "replace") + "\n(timed out)"
     finally:
         launched.close()

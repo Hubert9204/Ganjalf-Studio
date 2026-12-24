@@ -6460,6 +6460,7 @@ export const en = {
       end: "End: {state}",
       checks: "The project's tests, before the work",
       checksAfter: "The project's tests, after the work",
+      held: "Waiting its turn: another task writes the same files",
       wait: "Waiting for free memory",
       reduced: "Fewer agents at once",
       replan: "Looked for another way to do the rest",

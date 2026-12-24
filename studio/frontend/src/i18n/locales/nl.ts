@@ -6864,6 +6864,7 @@ export const nl = {
       end: "Einde: {state}",
       checks: "De tests van het project, vóór het werk",
       checksAfter: "De tests van het project, na het werk",
+      held: "Wacht op zijn beurt: een andere taak schrijft dezelfde bestanden",
       wait: "Wacht op vrij geheugen",
       reduced: "Minder agenten tegelijk",
       replan: "Zocht een andere weg voor de rest",

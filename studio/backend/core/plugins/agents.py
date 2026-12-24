@@ -687,9 +687,13 @@ def run_agent(
         task = str((arguments or {}).get("task") or "")[:500] if wanted else None,
     )
     started = time.monotonic()
-    with agent_trace.within(span), _model_for(wanted, server, span):
+    # Seen at work from here on: what it needs before its first turn can take a while too.
+    me = resources.AtWork(wanted, current_account_id())
+    me.plan_id, me.task = resources.plan_task.get()
+    with resources.present(me), agent_trace.within(span), _model_for(wanted, server, span):
         reply = _run_agent(
             arguments,
+            me,
             session_id = session_id,
             cancel_event = cancel_event,
             disable_sandbox = disable_sandbox,
@@ -745,6 +749,7 @@ CANCELLED = "Error: run_agent was cancelled."
 
 def _run_agent(
     arguments: Any,
+    me: resources.AtWork,
     *,
     session_id: Optional[str],
     cancel_event,
@@ -872,30 +877,28 @@ def _run_agent(
     seconds = MAX_WORK_SECONDS if writes else MAX_SECONDS
     if visual_qc:
         rounds, seconds = 12, 180
-    me = resources.AtWork(agent["id"], current_account_id(), model = record.model)
-    me.plan_id, me.task = resources.plan_task.get()
-    with resources.present(me):
-        reply = _rounds(
-            agent,
-            tools,
-            messages,
-            record,
-            me,
-            guard,
-            base_url = base_url,
-            headers = headers,
-            sampling = sampling,
-            context_tokens = context_tokens,
-            budget = budget,
-            rounds = rounds,
-            seconds = seconds,
-            session_id = session_id,
-            cancel_event = cancel_event,
-            disable_sandbox = disable_sandbox,
-            website_policy = website_policy,
-            follow_local = follow_local,
-            vision = vision,
-        )
+    me.agent, me.model = agent["id"], record.model
+    reply = _rounds(
+        agent,
+        tools,
+        messages,
+        record,
+        me,
+        guard,
+        base_url = base_url,
+        headers = headers,
+        sampling = sampling,
+        context_tokens = context_tokens,
+        budget = budget,
+        rounds = rounds,
+        seconds = seconds,
+        session_id = session_id,
+        cancel_event = cancel_event,
+        disable_sandbox = disable_sandbox,
+        website_policy = website_policy,
+        follow_local = follow_local,
+        vision = vision,
+    )
     if record.status == "completed":
         project_facts.keep_learned(session_id, record.report, me.plan_id)
     return reply

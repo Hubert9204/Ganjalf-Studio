@@ -6802,6 +6802,7 @@ export const tr = {
       end: "Son: {state}",
       checks: "Projenin testleri, çalışmadan önce",
       checksAfter: "Projenin testleri, çalışmadan sonra",
+      held: "Sırasını bekliyor: başka bir görev aynı dosyalara yazıyor",
       wait: "Boş bellek bekleniyor",
       reduced: "Aynı anda daha az ajan",
       replan: "Geri kalanı için başka yol aradı",

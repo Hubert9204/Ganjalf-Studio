@@ -6641,6 +6641,7 @@ export const sv = {
       end: "Slut: {state}",
       checks: "Projektets tester, före arbetet",
       checksAfter: "Projektets tester, efter arbetet",
+      held: "Väntar på sin tur: en annan uppgift skriver samma filer",
       wait: "Väntar på ledigt minne",
       reduced: "Färre agenter samtidigt",
       replan: "Letade efter en annan väg för resten",

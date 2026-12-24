@@ -6482,6 +6482,7 @@ export const fr = {
       end: "Fin : {state}",
       checks: "Les tests du projet, avant le travail",
       checksAfter: "Les tests du projet, après le travail",
+      held: "Attend son tour : une autre tâche écrit les mêmes fichiers",
       wait: "En attente de mémoire libre",
       reduced: "Moins d'agents à la fois",
       replan: "A cherché une autre voie pour le reste",

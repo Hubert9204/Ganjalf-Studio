@@ -67,6 +67,7 @@ def test_a_storyboard_film_closes_with_a_fade_the_check_does_not_call_black(proj
         pytest.skip("needs FFmpeg and ffprobe")
     found = _ffmpeg_found()
     monkeypatch.setattr(registry, "apps", lambda fresh = False, prober = None: found)
+    monkeypatch.setattr(registry, "known", lambda wait = 0: found)
     assert assemble.closing_fade(str(project)) == 0.0
     timeline = project / "timeline" / "main.media.json"
     timeline.parent.mkdir(exist_ok = True)
@@ -104,6 +105,7 @@ def test_the_check_finds_a_cut_title_and_passes_once_it_is_fixed(project, monkey
     specialist who fixes it; once shortened, the film passes."""
     found = _ffmpeg_found()
     monkeypatch.setattr(registry, "apps", lambda fresh = False, prober = None: found)
+    monkeypatch.setattr(registry, "known", lambda wait = 0: found)
     _brief(project, duration_seconds = 8)
     doc, sha, _ = layout.read(str(project))
     doc["style"]["rules"] = ["loudness: -20", "loudness_tolerance: 10"]
@@ -142,6 +144,7 @@ def test_the_check_finds_a_cut_title_and_passes_once_it_is_fixed(project, monkey
 def test_the_check_measures_length_sound_and_black_frames(project, monkeypatch):
     found = _ffmpeg_found()
     monkeypatch.setattr(registry, "apps", lambda fresh = False, prober = None: found)
+    monkeypatch.setattr(registry, "known", lambda wait = 0: found)
     _brief(project, duration_seconds = 15)
     _cut(project, "ffmpeg", found)
     report = qc.check(str(project), app = "ffmpeg")
@@ -439,6 +442,7 @@ def test_the_pipeline_builds_checks_fixes_and_delivers(project, monkeypatch):
     is measured as cut, sent to graphics, shortened, and the film passes and is delivered."""
     found = _ffmpeg_found()
     monkeypatch.setattr(registry, "apps", lambda fresh = False, prober = None: found)
+    monkeypatch.setattr(registry, "known", lambda wait = 0: found)
     song = _add_asset(project, "assets/generated/music.wav", "audio", _wav(10))
     code = _brief_and_storyboard(
         project, music = {"asset": song, "start": 1, "duration_seconds": 8, "volume": 0.15}
@@ -484,6 +488,7 @@ def test_a_stopped_run_goes_on_without_redoing_what_is_done(project, monkeypatch
     not do the build again; it goes on from the voice, and the project stays consistent."""
     found = _ffmpeg_found()
     monkeypatch.setattr(registry, "apps", lambda fresh = False, prober = None: found)
+    monkeypatch.setattr(registry, "known", lambda wait = 0: found)
     code = _brief_and_storyboard(project, title3 = "Fine")
     director.approve(str(project), code, by = "user (chat)", user_text = f"approvo {code}")
     team = Specialists(project)
@@ -1625,6 +1630,7 @@ def test_variant_ffmpeg_exports_actual_vertical_dimensions(
     code = _variant_storyboard(project)
     director.approve(str(project), code, by = "user (chat)", user_text = f"approvo {code}")
     monkeypatch.setattr(registry, "apps", lambda **kwargs: _ffmpeg_found())
+    monkeypatch.setattr(registry, "known", lambda wait = 0: _ffmpeg_found())
     if not sandboxed:
         # Exercise the real media encoder on generated test fixtures independently of
         # OS sandbox availability. The sandboxed parameter tests the real launch path.

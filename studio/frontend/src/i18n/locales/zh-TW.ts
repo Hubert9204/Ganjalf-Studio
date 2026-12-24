@@ -6478,6 +6478,7 @@ export const zhTW = {
       end: "結束：{state}",
       checks: "工作之前的專案測試",
       checksAfter: "工作之後的專案測試",
+      held: "等待輪到它：另一個工作正在寫入相同的檔案",
       wait: "正在等待可用記憶體",
       reduced: "減少同時工作的代理",
       replan: "為其餘部分尋找其他方法",

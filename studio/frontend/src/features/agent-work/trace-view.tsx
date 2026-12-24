@@ -137,6 +137,7 @@ function useGroupText(): (group: TraceGroup) => string {
       case "checks":
         return t(event.name === "checks_before" ? "agentWork.event.checks" : "agentWork.event.checksAfter");
       case "wait":
+        if (event.status === "held") return t("agentWork.event.held");
         return t(event.status === "reduced" ? "agentWork.event.reduced" : "agentWork.event.wait");
       case "replan":
         return t(event.status === "ok" ? "agentWork.event.replan" : "agentWork.event.noReplan");
@@ -167,6 +168,9 @@ function groupSubject(group: TraceGroup, t: ReturnType<typeof useT>): string {
   }
   if (group.kind === "tool") {
     return [...new Set(group.events.map(callSubject).filter(Boolean))].slice(0, 4).join(" · ");
+  }
+  if (event.status === "held" && dataText(event, "others")) {
+    return [`${event.name} ← ${dataText(event, "others")}`, dataText(event, "files")].filter(Boolean).join(" · ");
   }
   return dataText(event, "goal") || dataText(event, "reason") || dataText(event, "error") || dataText(event, "detail");
 }

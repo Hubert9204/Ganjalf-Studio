@@ -254,6 +254,30 @@ def test_stop_ends_the_plan_and_says_what_was_not_done():
     assert "stopped by the user" in sup.report()
 
 
+def test_a_stop_ends_the_plan_even_when_an_agent_never_comes_back(monkeypatch):
+    """Ganjalf: an agent hung before its first turn; the plan stayed "in progress" after the stop."""
+    monkeypatch.setattr(supervisor, "STOP_SECONDS", 0.3)
+    stop, released, left = threading.Event(), threading.Event(), threading.Event()
+
+    def deaf(_arguments, *, record, **_kwargs):
+        released.wait(20)
+        record.status = "completed"
+        left.set()
+        return "done"
+
+    threading.Timer(0.2, stop.set).start()
+    started = time.monotonic()
+    sup = run(plan(task("a"), task("b", ["a"])), deaf, cancel_event = stop)
+    assert time.monotonic() - started < 5
+    assert states(sup)["a"] == "cancelled" and "did not answer the stop" in sup.by_key["a"].error
+    assert "stopped by the user" in sup.report()
+    released.set()
+    assert left.wait(5)
+    time.sleep(0.2)
+    # What it says after the end changes nothing.
+    assert states(sup)["a"] == "cancelled" and sup.by_key["a"].settled
+
+
 def test_the_time_limit_ends_the_plan():
     sup = run(plan(task("a"), task("b", ["a"])), FakeAgents(seconds = 5), seconds = 0.2)
     assert sup.by_key["a"].status == "blocked" and "time limit" in sup.report()

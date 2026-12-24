@@ -6901,6 +6901,7 @@ export const es419 = {
       end: "Fin: {state}",
       checks: "Las pruebas del proyecto, antes del trabajo",
       checksAfter: "Las pruebas del proyecto, después del trabajo",
+      held: "Espera su turno: otra tarea escribe los mismos archivos",
       wait: "Esperando memoria libre",
       reduced: "Menos agentes a la vez",
       replan: "Buscó otro camino para el resto",

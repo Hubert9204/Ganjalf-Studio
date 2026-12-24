@@ -6465,6 +6465,7 @@ export const it = {
       end: "Fine: {state}",
       checks: "I test del progetto, prima del lavoro",
       checksAfter: "I test del progetto, dopo il lavoro",
+      held: "Aspetta il suo turno: un'altra attività scrive gli stessi file",
       wait: "In attesa di memoria libera",
       reduced: "Meno agenti insieme",
       replan: "Ha cercato un'altra strada per il resto",

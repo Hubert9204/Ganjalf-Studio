@@ -6298,6 +6298,7 @@ export const zhCN = {
       end: "结束：{state}",
       checks: "工作之前的项目测试",
       checksAfter: "工作之后的项目测试",
+      held: "等待轮到它：另一个任务正在写入相同的文件",
       wait: "正在等待空闲内存",
       reduced: "减少同时工作的智能体",
       replan: "为剩余部分寻找其他方法",

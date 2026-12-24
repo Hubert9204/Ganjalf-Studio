@@ -63,6 +63,8 @@ MIN_CONTEXT = 32_768
 DEPENDENCY_CHARS = 9_000
 REPORT_CHARS = 24_000
 RETRY_WAIT_S = 2.0
+# After a stop, how long an agent may take to come back before the plan ends without it.
+STOP_SECONDS = 90.0
 FALLBACK_AGENT = "general-purpose"
 # Ganjalf: a review task with its files was retried as "it changed no file", and its last attempt went to
 # general-purpose, which can write. A built-in agent keeps its own attempts; only a plugin's hands over.
@@ -560,6 +562,7 @@ class Supervisor:
         # Set by the user's stop or the time limit; what the agents and their tools watch.
         self.stop = threading.Event()
         self.stop_reason = ""
+        self.left_behind = False  # an agent that ignores the stop still holds its thread
         self.server_stopping = False
         # The model was unloaded under the plan (a restart, a switch): the rest waits for a resume.
         self.model_gone = False
@@ -748,6 +751,8 @@ class Supervisor:
             self._store(node, status = "in_progress", agent = agent, attempts = node.attempts, error = None)
             self.emit(f"[{node.key}] {agent} started (attempt {node.attempts})\n")
             finished, problem = self._attempt(node, agent)
+            if self.left_behind and self.stop.is_set():
+                return  # the plan has ended without it and said so
             if finished:
                 node.status, node.error = "completed", ""
                 break
@@ -834,7 +839,14 @@ class Supervisor:
             )
             self.held_tasks.add(node.key)
             self.emit(f"[plan] {reason}\n")
-            self.span.add("wait", node.key, status = "held", reason = reason)
+            self.span.add(
+                "wait",
+                node.key,
+                status = "held",
+                reason = reason,
+                others = ", ".join(others),
+                files = ", ".join(shared[:6]),
+            )
 
     def _ready(self, node: Node, working: dict) -> bool:
         return (
@@ -921,13 +933,28 @@ class Supervisor:
                     "task_end", node.key, status = "blocked", error = node.error
                 )
 
+    def _give_up_on(self, nodes: list[Node]) -> None:
+        """Stopped, and an agent does not come back from what it waits for: the plan ends without it.
+        Ganjalf: one that hung before its first turn kept a plan "in progress" after the user's stop,
+        for as long as the server ran. Its stop stays set, so it does nothing more if it ever wakes."""
+        self.left_behind = True
+        for node in nodes:
+            logger.warning(
+                "plan %s ended without task %s, which does not stop", self.run_id, node.key
+            )
+            node.status = "cancelled" if self.by_user else "blocked"
+            node.error = f"{self.stop_reason or 'stopped'}; its agent did not answer the stop"
+            self._store(node, status = node.status, error = node.error)
+
     def run_tasks(self) -> None:
         """Run every node that can run; returns when all are settled."""
         working: dict[concurrent.futures.Future, Node] = {}
         waiting_since: Optional[float] = None
-        with concurrent.futures.ThreadPoolExecutor(
+        stopped_at: Optional[float] = None
+        pool = concurrent.futures.ThreadPoolExecutor(
             max_workers = self.parallel, thread_name_prefix = f"ganjalf-plan-{self.run_id}"
-        ) as pool:
+        )
+        try:
             while True:
                 stopping = self._check_stop()
                 self._block_dependents()
@@ -961,6 +988,11 @@ class Supervisor:
                 self._note_held(working)
                 if not working:
                     break
+                if stopping:
+                    stopped_at = stopped_at or time.monotonic()
+                    if time.monotonic() - stopped_at > STOP_SECONDS:
+                        self._give_up_on(list(working.values()))
+                        break
                 ended, _ = concurrent.futures.wait(
                     working, timeout = 0.2, return_when = concurrent.futures.FIRST_COMPLETED
                 )
@@ -971,6 +1003,8 @@ class Supervisor:
                         logger.error("plan task %s failed", node.key, exc_info = problem)
                         node.status, node.error = "blocked", f"internal error: {problem}"
                         self._store(node, status = "blocked", error = node.error)
+        finally:
+            pool.shutdown(wait = not self.left_behind)
         for node in self.nodes:
             if not node.settled:
                 node.status = "cancelled" if self.by_user else "blocked"

@@ -6805,6 +6805,7 @@ export const vi = {
       end: "Kết thúc: {state}",
       checks: "Kiểm thử của dự án, trước công việc",
       checksAfter: "Kiểm thử của dự án, sau công việc",
+      held: "Đang chờ đến lượt: một tác vụ khác đang ghi cùng các tệp",
       wait: "Đang chờ bộ nhớ trống",
       reduced: "Ít tác tử cùng lúc hơn",
       replan: "Đã tìm cách khác cho phần còn lại",

@@ -6387,6 +6387,7 @@ export const ko = {
       end: "끝: {state}",
       checks: "작업 전 프로젝트 테스트",
       checksAfter: "작업 후 프로젝트 테스트",
+      held: "차례를 기다리는 중: 다른 작업이 같은 파일에 쓰고 있습니다",
       wait: "메모리가 비기를 기다리는 중",
       reduced: "동시에 일하는 에이전트를 줄임",
       replan: "나머지를 위한 다른 방법을 찾음",

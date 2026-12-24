@@ -6807,6 +6807,7 @@ export const id = {
       end: "Akhir: {state}",
       checks: "Tes proyek, sebelum pekerjaan",
       checksAfter: "Tes proyek, setelah pekerjaan",
+      held: "Menunggu giliran: tugas lain menulis berkas yang sama",
       wait: "Menunggu memori kosong",
       reduced: "Lebih sedikit agen sekaligus",
       replan: "Mencari cara lain untuk sisanya",

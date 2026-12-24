@@ -539,6 +539,23 @@ def apps_now(*, fresh: bool = False) -> dict[str, dict]:
     }
 
 
+def known(wait: float = 20.0) -> dict[str, dict]:
+    """What the apps can do, for an agent that is about to start: the last answers at once, and only
+    for an app that never gave one a wait, never past ``wait`` seconds. Ganjalf: every agent of a
+    creative project asked all the apps again before its first word, and one app that hung held a whole
+    plan for good, past the user's stop."""
+    deadline = time.monotonic() + wait
+    while True:
+        found = apps_now()
+        with _lock:
+            silent = [
+                app for app, entry in found.items() if entry.get("checking") and app not in _latest
+            ]
+        if not silent or time.monotonic() >= deadline:
+            return found
+        time.sleep(0.1)
+
+
 def _ask_all(fresh: bool) -> None:
     try:
         apps(fresh = fresh)

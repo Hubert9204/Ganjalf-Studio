@@ -6827,6 +6827,7 @@ export const cs = {
       end: "Konec: {state}",
       checks: "Testy projektu, před prací",
       checksAfter: "Testy projektu, po práci",
+      held: "Čeká, až na něj přijde řada: stejné soubory zapisuje jiný úkol",
       wait: "Čeká na volnou paměť",
       reduced: "Méně agentů najednou",
       replan: "Hledal jinou cestu pro zbytek",

@@ -120,7 +120,7 @@ def capabilities_text(workdir: Optional[str]) -> str:
     try:
         from core.creative.apps import registry
         from core.creative.apps.contract import CAPABILITIES, DESKTOP_ONLY
-        found = registry.apps()
+        found = registry.known()
     except Exception:  # noqa: BLE001 - the agent works without the list
         return ""
     lines = [
@@ -138,6 +138,13 @@ def capabilities_text(workdir: Optional[str]) -> str:
             f"- {capability}: {what}. "
             + (f"Served by: {', '.join(able)}." if able else "No app can do it now.")
         )
+    silent = [
+        name
+        for name, entry in found.items()
+        if entry.get("checking") and not entry.get("capabilities")
+    ]
+    if silent:
+        lines.append(f"Not known yet, still being checked: {', '.join(silent)}.")
     return "\n".join(lines)
 
 

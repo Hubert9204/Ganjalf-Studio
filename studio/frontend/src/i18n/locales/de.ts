@@ -6471,6 +6471,7 @@ export const de = {
       end: "Ende: {state}",
       checks: "Die Tests des Projekts, vor der Arbeit",
       checksAfter: "Die Tests des Projekts, nach der Arbeit",
+      held: "Wartet, bis es dran ist: Eine andere Aufgabe schreibt dieselben Dateien",
       wait: "Wartet auf freien Speicher",
       reduced: "Weniger Agenten gleichzeitig",
       replan: "Suchte einen anderen Weg für den Rest",
