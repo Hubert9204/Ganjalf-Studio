@@ -1,0 +1,15 @@
+# Engineering Studio e knowledge base avanzata
+
+Suite per studio, elettronica, simulazioni, firmware e documenti tecnici, dentro Ganjalf. La knowledge base resta una
+funzione di tutto Ganjalf. Il lavoro sta nel ramo `engineering-studio`.
+
+| Documento | Contenuto |
+|---|---|
+| [M0_AUDIT.md](M0_AUDIT.md) | che cosa c'è già, che cosa manca, prove fatte, licenze, risorse |
+| [PIANO.md](PIANO.md) | architettura proposta, milestone, criteri di accettazione, rilasci, decisioni aperte |
+| [STATO.md](STATO.md) | a che punto siamo, aggiornato a ogni passo |
+
+Parole usate sempre con lo stesso significato: **implementato**, **verificato automaticamente** (da un test), **verificato dal
+vivo** (usando Ganjalf con un modello vero), **validato da uno specialista**, **parziale**, **non verificato**, **non implementato**.
+
+In questo repository, che è pubblico, non entrano mai documenti, estratti, indici, conversazioni o dati personali di chi lo usa.
