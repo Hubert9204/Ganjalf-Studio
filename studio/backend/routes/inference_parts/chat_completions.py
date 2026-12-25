@@ -5042,7 +5042,7 @@ def _agents_to_offer(payload) -> list[dict]:
         _get_workdir(session_id),
         listing = True,
         film = bool(getattr(payload, "messages", None))
-        and creative_start.offered(_asked_text(payload), session_id),
+        and bool(_asked_for(payload, lambda text: creative_start.offered(text, session_id))),
     )
 
 
@@ -5075,12 +5075,21 @@ def _supervisor_tool(payload = None) -> Optional[dict]:
         return None
 
 
-def _asked_text(payload) -> str:
-    """What the user has asked for in this chat."""
-    from core.inference.skill_mentions import _request_text
-    return _request_text(
-        [m.model_dump(include = {"role", "content"}) for m in payload.messages if m.role == "user"]
-    )
+def _asked_for(payload, about) -> str:
+    """The user's latest message ``about`` is true of; "" when none is.
+
+    Any message of the chat counts, not only the last: a tool offered for the first request and taken away
+    at the third ("and the vertical one, for the stories") changes the list the model reads before all
+    else, and the whole chat was read again: 50,000 tokens, two and a half minutes.
+    """
+    from core.inference.skill_mentions import _text
+
+    said = [
+        _text(m.model_dump(include = {"role", "content"}))
+        for m in payload.messages
+        if m.role == "user"
+    ]
+    return next((text for text in reversed(said) if about(text)), "")
 
 
 def _media_tools(payload) -> list[dict]:
@@ -5089,16 +5098,17 @@ def _media_tools(payload) -> list[dict]:
         from core.inference.tools import _get_workdir
         from core.media import tools as media_tools
 
-        asked = _asked_text(payload)
-        if not media_tools.available() or not media_tools.pertinent(
-            asked, _get_workdir(getattr(payload, "session_id", None))
+        session_id = getattr(payload, "session_id", None)
+        workdir = _get_workdir(session_id)
+        if not media_tools.available() or not (
+            media_tools.pertinent("", workdir)
+            or _asked_for(payload, lambda text: media_tools.pertinent(text, workdir))
         ):
             return []
         from core.creative import start as creative_start
 
-        session_id = getattr(payload, "session_id", None)
         return creative_start.pointed_at(
-            list(media_tools.TOOLS), asked, session_id, _get_workdir(session_id)
+            list(media_tools.TOOLS), _asked_for(payload, creative_start.wanted), session_id, workdir
         )
     except Exception as exc:  # noqa: BLE001 -- the chat still has its terminal
         logger.warning("Media tools unavailable: %s", exc)
@@ -5111,9 +5121,11 @@ def _game_tools(payload) -> list[dict]:
         from core.games import service as games
         from core.inference.tools import _get_workdir
 
-        asked = _asked_text(payload)
         workdir = _get_workdir(getattr(payload, "session_id", None))
-        return [games.TOOL] if games.offered(asked, workdir) else []
+        wanted = games.offered("", workdir) or _asked_for(
+            payload, lambda text: games.offered(text, workdir)
+        )
+        return [games.TOOL] if wanted else []
     except Exception as exc:  # noqa: BLE001 -- the chat still has its other tools
         logger.warning("Game tool unavailable: %s", exc)
         return []
@@ -5146,8 +5158,8 @@ def _creative_tools(payload) -> list[dict]:
 
         session_id = getattr(payload, "session_id", None)
         workdir = _get_workdir(session_id)
-        if not creative_apps.offered(workdir) and not creative_start.offered(
-            _asked_text(payload), session_id
+        if not creative_apps.offered(workdir) and not _asked_for(
+            payload, lambda text: creative_start.offered(text, session_id)
         ):
             return []
         return [

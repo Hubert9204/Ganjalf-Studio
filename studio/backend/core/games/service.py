@@ -336,6 +336,16 @@ _CALLED = {
     **dict.fromkeys(("male", "boy", "guy", "men", "father"), "man"),
 }
 
+# What the painted people look like, seen in their pictures: their names do not tell. A game asked for with
+# a girl got the knight twice, while the girl stood in the library as "Rogue".
+_LOOKS = {
+    "adventurers/Rogue": "girl or young woman, long red hair, green tunic and cape",
+    "adventurers/Rogue_Hooded": "woman or man, face in the shade of a green hood, green cape",
+    "adventurers/Mage": "wizard or witch, black hair, wide violet hat, violet cape",
+    "adventurers/Barbarian": "man with a grey beard, bear skin on his head and back",
+    "adventurers/Knight": "knight, steel helmet that hides the hair, red cape",
+}
+
 
 def _find(
     arguments: dict,
@@ -368,13 +378,23 @@ def _find(
     scored = []
     for name, one in index["models"].items():
         low = name.lower().replace("_", " ")
-        score = sum(2 if re.search(rf"\b{re.escape(w)}", low) else (w in low) for w in words)
+        # Somebody is asked for before what they carry: "girl with a sword".
+        score = sum(
+            (3 if w in ("woman", "man") else 2)
+            if re.search(rf"\b{re.escape(w)}", low)
+            else (w in low)
+            for w in words
+        )
         moves = [a for a in one.get("animations", ()) if any(w in a.lower() for w in words)]
         score += 1 if moves else 0
+        looks = _LOOKS.get(name, "")
+        score += sum(3 for w in words if re.search(rf"\b{re.escape(w)}\b", looks))
         if score:
             entry: dict[str, Any] = {"asset": name, "size_m": one["size"]}
             if blank:
                 entry["load"] = f"res://assets/library/{name}{os.path.splitext(one['file'])[1]}"
+            if looks:
+                entry["looks"] = looks
             if one.get("holds"):
                 entry["holds"] = one["holds"]
             if one.get("animations"):

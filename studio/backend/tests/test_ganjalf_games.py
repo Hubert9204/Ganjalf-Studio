@@ -932,3 +932,22 @@ def test_a_woman_is_found_by_who_asks_for_a_girl(tmp_path, monkeypatch, query):
     monkeypatch.setattr(service, "library", lambda: index)
     found = service._find({"query": query}, str(tmp_path))["found"]
     assert found and found[0]["asset"] == "people/villager_woman"
+
+
+@pytest.mark.parametrize("query", ["girl", "girl with a sword", "young woman long red hair"])
+def test_a_painted_girl_is_found_though_her_name_does_not_say_so(tmp_path, monkeypatch, query):
+    """The painted heroine is called Rogue: seen live, a game for a child got the knight three times."""
+    from core.games import service
+
+    one = {"size": [1, 1.7, 1], "file": "x.glb"}
+    names = (
+        "adventurers/Rogue",
+        "adventurers/Knight",
+        "adventurers/sword_1handed",
+        "dungeon/sword",
+    )
+    monkeypatch.setattr(
+        service, "library", lambda: {"packs": {}, "models": dict.fromkeys(names, one)}
+    )
+    found = service._find({"query": query}, str(tmp_path))["found"]
+    assert found[0]["asset"] == "adventurers/Rogue" and "red hair" in found[0]["looks"]

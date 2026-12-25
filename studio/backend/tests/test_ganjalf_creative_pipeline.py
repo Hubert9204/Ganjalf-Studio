@@ -498,6 +498,18 @@ def test_the_pipeline_builds_checks_fixes_and_delivers(project, monkeypatch):
     again = director.run(str(project), session_id = None, plan_runner = team, app = "ffmpeg")
     assert again["done"] and len(team.calls) == 3
 
+    # Something changed after the delivery: seen live, "run" did nothing and the model reset the phases in
+    # creative.json by hand. Only the change is made again, in a new version beside the first.
+    said = specialists.scene_tool({"scene": "s3", "title_text": "A presto"}, str(project))
+    assert "creative_pipeline run makes a new version" in said
+    calls = [ids for _, ids, _ in team.calls]
+    third = director.run(str(project), session_id = None, plan_runner = team, app = "ffmpeg")
+    assert third["delivery"]["film"] == "deliver/ganjalf-v2.mp4", third
+    assert (project / "deliver" / "ganjalf-v1.mp4").is_file()
+    assert [ids for _, ids, _ in team.calls][len(calls) :] == [["by-eye"]]
+    timeline = json.loads((project / "timeline" / "main.media.json").read_text())
+    assert timeline["clips"][2]["text"] == "A presto"
+
 
 @needs_ffmpeg
 def test_a_film_without_rules_is_looked_at_with_real_frames_until_its_delivery(

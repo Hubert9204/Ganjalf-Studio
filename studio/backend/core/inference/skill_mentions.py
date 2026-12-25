@@ -29,6 +29,7 @@ _MAX_LOAD_BYTES = 32_000
 _MAX_AUTO_LOAD_BYTES = 12_000
 # Shorter messages ("ok, continue") name no task, so the last longer one stands for the request.
 _MIN_REQUEST_CHARS = 40
+_MAX_LOOKED_BACK = 60
 
 
 def _record_inline_code(state, silent: bool) -> bool:
@@ -142,6 +143,19 @@ def _request_text(messages: list[dict]) -> str:
     return users[-1] if users else ""
 
 
+def _suggested(messages: list[dict], known: list[dict], exclude: list[str]) -> list[str]:
+    """The guide for the latest request that calls for one. A message on something else keeps it: without it
+    the first lines the model reads change, and the whole chat is read again."""
+    texts = [_request_text(messages)]
+    texts += [_text(m) for m in reversed(messages) if m.get("role") == "user"][:_MAX_LOOKED_BACK]
+    for text in texts:
+        if len(text.strip()) >= _MIN_REQUEST_CHARS or text is texts[0]:
+            found = suggest_skill_names(text, known, exclude = exclude)
+            if found:
+                return found
+    return []
+
+
 def _append_system(messages: list[dict], block: str) -> None:
     system_index = next((i for i, m in enumerate(messages) if m.get("role") == "system"), None)
     if system_index is None:
@@ -235,11 +249,7 @@ def load_mentioned_skills(
     # Ganjalf: a game has its own guides (game_studio); a long design document names data, scripts and
     # tables too, which pick a skill that has nothing to do with it.
     own_guides = "game_studio" in tool_names
-    auto_names = (
-        suggest_skill_names(_request_text(messages), known, exclude = names)
-        if loadable and not own_guides
-        else []
-    )
+    auto_names = _suggested(messages, known, names) if loadable and not own_guides else []
     if not names and not auto_names:
         return
     mode, bypass = normalize_tool_permissions(permission_mode, bypass_permissions)

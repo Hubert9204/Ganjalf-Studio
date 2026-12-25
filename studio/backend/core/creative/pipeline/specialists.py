@@ -19,6 +19,7 @@ import math
 import os
 from typing import Any, Optional
 
+from core.creative import layout
 from core.creative.apps import cards
 from core.media.project import TITLE_STYLES
 
@@ -188,7 +189,7 @@ TOOL = {
             "look (the scene's colour: a name such as warm, cool, cinematic, natural, or an object with "
             "name, brightness, contrast, saturation, warmth, numbers from -1 to 1: use it when a scene is "
             "too dark, too pale or does not match the others), motion (the camera on a still picture), transition (how the scene comes in: dissolve or cut), card (a title card scene's {title, line, "
-            "logo, background, color, accent}), "
+            "logo, background, color, accent, place = top, middle or bottom}; what is left out stays as it is), "
             "voice_text, voice_asset (the id of its generated voice line), "
             "volume, voice_volume (1 is unchanged). Its length, description and order belong to the "
             "user's approval and cannot be changed here."
@@ -253,7 +254,9 @@ def change_scene(
         clean: dict = {}
         for key, value in changes.items():
             if key in ("asset", "voice_asset"):
-                asset = state.asset_by_id(doc, str(value))
+                asset = state.asset_by_id(doc, str(value)) or next(
+                    (a for a in doc.get("assets") or [] if a.get("path") == str(value)), None
+                )
                 if asset is None:
                     raise SceneError(f"there is no asset {value!r} in creative.json")
                 want = ("image", "video") if key == "asset" else ("audio",)
@@ -268,6 +271,8 @@ def change_scene(
                 if key == "card" and not scene.get("card"):
                     raise SceneError(f"scene {scene_id} is not a title card")
                 try:
+                    if key == "card" and isinstance(value, dict):
+                        value = {**scene["card"], **value}
                     clean[key] = cards.clean(value) if key == "card" else look.clean(value)
                 except (cards.CapabilityError, look.LookError) as exc:
                     raise SceneError(str(exc)) from None
@@ -372,6 +377,11 @@ def scene_tool(arguments: Any, workdir: str) -> str:
     except SceneError as exc:
         return f"Error: {exc}"
     text = "Scene changed: " + json.dumps(scene, ensure_ascii = False)
+    if state.phase(layout.read(workdir)[0], "delivery").get("status") == "done":
+        text += (
+            "\nThe film already delivered does not show it: creative_pipeline run makes a new version, "
+            "with only what changed made again."
+        )
     if arguments.get("title_text"):
         try:
             text += "\n" + title_fit(workdir, str(scene.get("title_text") or ""))

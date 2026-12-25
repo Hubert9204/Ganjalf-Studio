@@ -131,10 +131,13 @@ lost. "custom" ends when game/game.gd calls Game.finish_step("the quest's id"), 
 step it is at. A single thing in an exact spot is a pickup with "count": 1 and "offset": [0, 0]; one that a
 foe leaves is Game.put_item("id", actor.global_position) in died(actor).
 Every step has "text" (what the player must do) and may have "place", which the compass then shows.
-People: adventurers/Knight, Barbarian, Mage, Rogue, Rogue_Hooded; skeletons/Skeleton_Warrior, _Mage,
+People: adventurers/Rogue (a girl with long red hair: the heroine), Knight (helmet closed), Barbarian
+(bearded man), Mage (big hat), Rogue_Hooded (face in a hood); skeletons/Skeleton_Warrior, _Mage,
 _Rogue, _Minion. Hands: Knight 1H_Sword 2H_Sword Badge_Shield Rectangle_Shield Round_Shield
 Spike_Shield; Barbarian 1H_Axe 2H_Axe Barbarian_Round_Shield Mug; Mage 1H_Wand 2H_Staff Spellbook
-Spellbook_open; Rogue Knife 1H_Crossbow 2H_Crossbow Throwable. "tint" makes the same model someone else.
+Spellbook_open; Rogue Knife 1H_Crossbow 2H_Crossbow Throwable. Any hand holds any
+model of the library as well: "hold": ["adventurers/sword_1handed"] gives the Rogue a sword; never edit a
+.glb for that. "tint" makes the same model someone else.
 Animals: dog, puppy, husky, cat, cat_black, horse, horse_white, cow, pig, sheep, ram, deer, fox, wolf,
 bear. Monsters: spider, spider_poison (poison green), slime,
 slime_blue, slime_red, dragon, dragon_green, dragon_frost (bosses eight metres long: scale 1, with
@@ -289,7 +292,8 @@ matter. Both take steps, done in order, in the open world:
  {"do": "wait", "seconds": 2}
  {"do": "call", "code": "Game.start_quest(\\"vento\\")"}   an expression, whose value is reported, or
    several lines of GDScript, with return for what to report
- {"do": "model", "name": "m", "asset": "house_a", "animation": "Run"}
+ {"do": "model", "name": "m", "asset": "house_a", "animation": "Run",
+  "hold": ["1H_Sword"]}   hold: a person as the game shows it, with only that in its hands
 Photograph every window and every effect you made: open it with call, then a shot with "view": "player".
 Rules that count right can still show nothing, or a wrong word.
 A quest can be tried from start to end, and should be: talk to its giver, goto, press attack, talk
