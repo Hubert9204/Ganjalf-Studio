@@ -878,16 +878,15 @@ def test_a_media_turn_stays_legacy_and_its_attachments_stay_turn_scoped():
     assert "isLegacyFallbackChatGenerationAdmissionError" in CHAT_ADAPTER
 
 
-def test_continuations_stay_on_the_legacy_stream():
-    """Continuations stay on legacy: a seeded partial may be saved first, and durable admission then
-    409s."""
+def test_only_a_providers_continuation_stays_on_the_legacy_stream():
+    """A provider may repeat or restart, and only the page repairs the joint. A local model resumes exactly:
+    its run goes on when the page is closed, and admission takes the part saved first."""
     candidate = _between(
         CHAT_ADAPTER,
         "const generationCandidate = isDurableRunCandidate({",
         "});",
     )
-    # The adapter must still pass this turn's continuation flag.
-    assert "continuation," in candidate
+    assert "continuation: isExternalRequest ? continuation : undefined," in candidate
 
 
 def test_compare_prompt_list_resets_when_preflight_never_starts_a_run():
