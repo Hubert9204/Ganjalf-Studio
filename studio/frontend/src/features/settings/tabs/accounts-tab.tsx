@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { toast } from "@/lib/toast";
 import { AnswerReportsList } from "@/features/answer-reports/answer-reports-list";
 import { useEffect, useRef, useState, type SyntheticEvent } from "react";
 import { TrashIcon } from "@/lib/hugeicons-derived";
@@ -13,6 +14,7 @@ import {
   Search01Icon,
   UserBlock01Icon,
   UserCheck01Icon,
+  StopIcon,
 } from "@hugeicons/core-free-icons";
 import { Copy01Icon } from "@/lib/copy-icon";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -60,6 +62,7 @@ import {
   regenerateSetupCode,
   renameAccount,
   setAccountActive,
+  stopAccountWork,
   setAccountModelAllowlist,
   setOwnerLoginAlias,
   type AccountSetupCode,
@@ -514,6 +517,18 @@ function OwnerAccountsTab() {
                               aria-hidden="true"
                             />
                             {t("settings.accounts.folders")}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            disabled={busy || !account.is_active}
+                            onSelect={() =>
+                              void perform(async () => {
+                                const count = await stopAccountWork(account.account_id);
+                                toast.success(t("settings.accounts.stopped", { count }));
+                              })
+                            }
+                          >
+                            <HugeiconsIcon icon={StopIcon} className="size-4" aria-hidden="true" />
+                            {t("settings.accounts.stopWork")}
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             disabled={busy}

@@ -1315,6 +1315,8 @@ export const ko = {
   },
   settings: {
     accounts: {
+      stopWork: "작업 중지",
+      stopped: "중지됨: {count}",
       folders: "참고용 폴더",
       foldersTitle: "{username}의 폴더",
       foldersDescription: "이 계정이 자신의 지식 베이스처럼 검색할 수 있는 이 컴퓨터의 폴더입니다. 파일은 읽기만 하며 절대 변경하지 않습니다.",

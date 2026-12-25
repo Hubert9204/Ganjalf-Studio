@@ -1427,6 +1427,8 @@ export const es419 = {
   },
   settings: {
     accounts: {
+      stopWork: "Detener sus tareas",
+      stopped: "Tareas detenidas: {count}",
       folders: "Carpetas para consultar",
       foldersTitle: "Carpetas para {username}",
       foldersDescription: "Carpetas de esta computadora que esta cuenta puede consultar como bases de conocimiento propias. Los archivos solo se leen, nunca se modifican.",

@@ -1313,6 +1313,8 @@ export const zhCN = {
   },
   settings: {
     accounts: {
+      stopWork: "停止其任务",
+      stopped: "已停止：{count}",
       folders: "可查阅的文件夹",
       foldersTitle: "{username} 的文件夹",
       foldersDescription: "此账户可作为自己的知识库搜索的本机文件夹。文件只会被读取，绝不会被更改。",

@@ -1366,6 +1366,8 @@ export const en = {
   },
   settings: {
     accounts: {
+      stopWork: "Stop its work",
+      stopped: "Stopped: {count}",
       folders: "Folders to consult",
       foldersTitle: "Folders for {username}",
       foldersDescription: "Folders of this computer that this account can search as its own knowledge bases. The files are only read, never changed.",

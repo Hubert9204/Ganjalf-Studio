@@ -1352,6 +1352,8 @@ export const he = {
   },
   settings: {
     accounts: {
+      stopWork: "עצירת העבודות שלו",
+      stopped: "נעצרו: {count}",
       folders: "תיקיות לעיון",
       foldersTitle: "תיקיות עבור {username}",
       foldersDescription: "תיקיות במחשב הזה שהחשבון יכול לחפש בהן כמאגרי ידע משלו. הקבצים רק נקראים ולעולם לא משתנים.",

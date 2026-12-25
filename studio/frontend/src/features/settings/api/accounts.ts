@@ -90,6 +90,11 @@ export async function setAccountActive(
   });
   await refreshAccountPolicy();
 }
+/** Ends what the account has running now; it stays active. How many answers and programs there were. */
+export async function stopAccountWork(accountId: string): Promise<number> {
+  const response = await accountsRequest(`${accountPath(accountId)}/stop`, { method: "POST" });
+  return ((await response.json()) as { stopped: number }).stopped;
+}
 export async function deleteAccount(accountId: string): Promise<void> {
   await accountsRequest(accountPath(accountId), { method: "DELETE" });
   await refreshAccountPolicy();

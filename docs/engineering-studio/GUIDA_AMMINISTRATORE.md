@@ -6,7 +6,7 @@
 2. Dal menu dell'account puoi rinominarlo, limitare i modelli, rigenerare il codice, disattivarlo o eliminarlo.
 3. Lascia spento «Connessioni locali e di rete»: serve solo se l'ospite deve usare un server della tua rete.
 
-Disattivare un account chiude le sue sessioni e ferma i suoi lavori. Eliminarlo toglie l'accesso; i suoi dati vengono messi da parte, non cancellati.
+«Ferma i suoi lavori» interrompe risposte, programmi in sottofondo e immagini, e lascia l'account attivo. Disattivare un account chiude le sue sessioni e ferma i suoi lavori. Eliminarlo toglie l'accesso; i suoi dati vengono messi da parte, non cancellati.
 
 ## Dare un archivio da consultare
 

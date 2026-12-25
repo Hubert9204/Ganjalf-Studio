@@ -54,3 +54,31 @@ def test_deactivation_cancels_a_scheduled_run_still_waiting_for_the_model(matrix
     assert client.patch(url, headers = headers(), json = {"is_active": False}).status_code == 200
     assert alices_run.is_set()
     assert not bobs_run.is_set()
+
+
+def test_the_owner_stops_what_an_account_runs_and_leaves_it_active(matrix, monkeypatch):
+    """Answers and programs left in the background; those also end when the account is turned off."""
+    from core.inference import background_jobs
+
+    client, _, _ = matrix
+    alice, bob = storage.get_account("alice"), storage.get_account("bob")
+
+    def job(account, name):
+        job = background_jobs.Job(id = name, session = "s", command = "sleep 99", account = account)
+        monkeypatch.setitem(background_jobs._jobs, name, job)
+        job.thread = threading.Thread(target = job.cancel.wait, daemon = True)
+        job.thread.start()
+        return job
+
+    hers, his = job(alice.account_id, "a1"), job(bob.account_id, "b1")
+    answer = threading.Event()
+    with run_as(alice, active_generations.ActiveGeneration, answer):
+        url = f"/api/accounts/{alice.account_id}"
+        said = client.post(f"{url}/stop", headers = headers())
+    assert said.status_code == 200 and said.json() == {"stopped": 2}
+    assert answer.is_set() and hers.cancel.is_set() and not his.cancel.is_set()
+    assert _register(alice) is False  # still active: the next request runs
+    later = job(alice.account_id, "a2")
+    assert client.patch(url, headers = headers(), json = {"is_active": False}).status_code == 200
+    assert later.cancel.is_set() and not his.cancel.is_set()
+    his.cancel.set()

@@ -1420,6 +1420,8 @@ export const id = {
   },
   settings: {
     accounts: {
+      stopWork: "Hentikan pekerjaannya",
+      stopped: "Dihentikan: {count}",
       folders: "Folder untuk dirujuk",
       foldersTitle: "Folder untuk {username}",
       foldersDescription: "Folder di komputer ini yang dapat dicari akun ini sebagai basis pengetahuannya sendiri. File hanya dibaca, tidak pernah diubah.",

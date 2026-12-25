@@ -1429,6 +1429,8 @@ export const pl = {
   },
   settings: {
     accounts: {
+      stopWork: "Zatrzymaj jego zadania",
+      stopped: "Zatrzymano: {count}",
       folders: "Foldery do przeglądania",
       foldersTitle: "Foldery dla {username}",
       foldersDescription: "Foldery tego komputera, które to konto może przeszukiwać jako własne bazy wiedzy. Pliki są tylko odczytywane, nigdy zmieniane.",

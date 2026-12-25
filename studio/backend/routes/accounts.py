@@ -208,6 +208,26 @@ def regenerate_setup_code(account_id: str):
         return storage.issue_account_setup_code(account_id = account_id)
 
 
+def _stop_work(account_id: str) -> int:
+    """Stops what the account has running: answers, programs left in the background, pictures and the
+    scheduled run. How many answers and programs there were."""
+    from core.inference import background_jobs
+    from core.scheduled_tasks.scheduler import cancel_account_runs
+    from routes.inference import retire_account_image_jobs
+
+    stopped = active_generations.cancel_all(account_id) + background_jobs.stop_account(account_id)
+    retire_account_image_jobs(account_id)
+    # A scheduled run still waiting for the model gate has not registered yet.
+    cancel_account_runs(account_id)
+    return stopped
+
+
+@router.post("/{account_id}/stop")
+def stop_account_work(account_id: str):
+    """The account stays active: only what runs now ends."""
+    return {"stopped": _stop_work(_managed_account(account_id).account_id)}
+
+
 @router.patch("/{account_id}", response_model = AccountResponse)
 def set_account_active(account_id: str, payload: AccountActiveRequest):
     with _account_errors():
@@ -221,17 +241,11 @@ def set_account_active(account_id: str, payload: AccountActiveRequest):
             restore_account_clients(account_id)
             active_generations.lift_fence(account_id)
         else:
-            from core.scheduled_tasks.scheduler import cancel_account_runs
             from routes.inference import retire_account_loads
 
             # Fence first, so a request registering after the sweep is cancelled too.
             active_generations.fence(account_id)
-            active_generations.cancel_all(account_id)
-            from routes.inference import retire_account_image_jobs
-
-            retire_account_image_jobs(account_id)
-            # A scheduled run still waiting for the model gate has not registered yet.
-            cancel_account_runs(account_id)
+            _stop_work(account_id)
             retire_account_loads(account_id)
             account_access.retire_resident_shares(account_id)
             from core.devices import links

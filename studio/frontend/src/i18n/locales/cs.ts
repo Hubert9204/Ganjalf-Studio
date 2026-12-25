@@ -1422,6 +1422,8 @@ export const cs = {
   },
   settings: {
     accounts: {
+      stopWork: "Zastavit jeho úlohy",
+      stopped: "Zastaveno: {count}",
       folders: "Složky k nahlížení",
       foldersTitle: "Složky pro {username}",
       foldersDescription: "Složky tohoto počítače, které může tento účet prohledávat jako vlastní znalostní báze. Soubory se jen čtou, nikdy se nemění.",

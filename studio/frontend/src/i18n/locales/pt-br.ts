@@ -1318,6 +1318,8 @@ export const ptBR = {
   },
   settings: {
     accounts: {
+      stopWork: "Parar as tarefas dele",
+      stopped: "Tarefas paradas: {count}",
       folders: "Pastas para consulta",
       foldersTitle: "Pastas para {username}",
       foldersDescription: "Pastas deste computador que esta conta pode consultar como bases de conhecimento próprias. Os arquivos são apenas lidos, nunca alterados.",

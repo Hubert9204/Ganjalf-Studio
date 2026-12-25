@@ -1368,6 +1368,8 @@ export const th = {
   },
   settings: {
     accounts: {
+      stopWork: "หยุดงานของบัญชีนี้",
+      stopped: "หยุดแล้ว: {count}",
       folders: "โฟลเดอร์สำหรับค้นคว้า",
       foldersTitle: "โฟลเดอร์ของ {username}",
       foldersDescription: "โฟลเดอร์ในคอมพิวเตอร์นี้ที่บัญชีนี้ค้นหาได้เหมือนฐานความรู้ของตนเอง ไฟล์จะถูกอ่านเท่านั้น ไม่มีการแก้ไข",

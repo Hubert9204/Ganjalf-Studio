@@ -1413,6 +1413,8 @@ export const fa = {
   },
   settings: {
     accounts: {
+      stopWork: "توقف کارهای این حساب",
+      stopped: "متوقف شد: {count}",
       folders: "پوشه‌های مرجع",
       foldersTitle: "پوشه‌های {username}",
       foldersDescription: "پوشه‌هایی از این رایانه که این حساب می‌تواند مانند پایگاه دانش خود در آن‌ها جستجو کند. فایل‌ها فقط خوانده می‌شوند و هرگز تغییر نمی‌کنند.",

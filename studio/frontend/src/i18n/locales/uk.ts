@@ -1428,6 +1428,8 @@ export const uk = {
   },
   settings: {
     accounts: {
+      stopWork: "Зупинити його завдання",
+      stopped: "Зупинено: {count}",
       folders: "Теки для довідки",
       foldersTitle: "Теки для {username}",
       foldersDescription: "Теки цього комп'ютера, у яких цей обліковий запис може шукати як у власних базах знань. Файли лише читаються й ніколи не змінюються.",

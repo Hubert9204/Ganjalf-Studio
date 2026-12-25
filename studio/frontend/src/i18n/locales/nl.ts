@@ -1434,6 +1434,8 @@ export const nl = {
   },
   settings: {
     accounts: {
+      stopWork: "Taken van dit account stoppen",
+      stopped: "Gestopt: {count}",
       folders: "Mappen om te raadplegen",
       foldersTitle: "Mappen voor {username}",
       foldersDescription: "Mappen van deze computer die dit account als eigen kennisbanken kan raadplegen. De bestanden worden alleen gelezen, nooit gewijzigd.",

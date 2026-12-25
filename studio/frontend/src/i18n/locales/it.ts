@@ -1188,6 +1188,8 @@ export const it = {
   },
   settings: {
     accounts: {
+      stopWork: "Ferma i suoi lavori",
+      stopped: "Lavori fermati: {count}",
       folders: "Cartelle da consultare",
       foldersTitle: "Cartelle per {username}",
       foldersDescription: "Cartelle di questo computer che questo account può consultare come knowledge base proprie. I file vengono solo letti, mai cambiati.",

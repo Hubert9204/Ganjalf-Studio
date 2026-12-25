@@ -1319,6 +1319,8 @@ export const hi = {
   },
   settings: {
     accounts: {
+      stopWork: "इसके काम रोकें",
+      stopped: "रोके गए: {count}",
       folders: "देखने के लिए फ़ोल्डर",
       foldersTitle: "{username} के लिए फ़ोल्डर",
       foldersDescription: "इस कंप्यूटर के फ़ोल्डर जिन्हें यह खाता अपने ज्ञान भंडार की तरह खोज सकता है। फ़ाइलें केवल पढ़ी जाती हैं, कभी बदली नहीं जातीं।",

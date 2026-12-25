@@ -1364,6 +1364,8 @@ export const zhTW = {
   },
   settings: {
     accounts: {
+      stopWork: "停止其工作",
+      stopped: "已停止：{count}",
       folders: "可查閱的資料夾",
       foldersTitle: "{username} 的資料夾",
       foldersDescription: "此帳戶可作為自己的知識庫搜尋的本機資料夾。檔案只會被讀取，絕不會被變更。",

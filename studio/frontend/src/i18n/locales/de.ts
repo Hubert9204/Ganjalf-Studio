@@ -1320,6 +1320,8 @@ export const de = {
   },
   settings: {
     accounts: {
+      stopWork: "Seine Aufgaben stoppen",
+      stopped: "Gestoppt: {count}",
       folders: "Ordner zum Nachschlagen",
       foldersTitle: "Ordner für {username}",
       foldersDescription: "Ordner dieses Computers, die dieses Konto als eigene Wissensdatenbanken durchsuchen kann. Die Dateien werden nur gelesen, nie geändert.",

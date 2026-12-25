@@ -1421,6 +1421,8 @@ export const vi = {
   },
   settings: {
     accounts: {
+      stopWork: "Dừng công việc của tài khoản",
+      stopped: "Đã dừng: {count}",
       folders: "Thư mục để tra cứu",
       foldersTitle: "Thư mục cho {username}",
       foldersDescription: "Các thư mục trên máy tính này mà tài khoản này có thể tra cứu như cơ sở tri thức riêng. Tệp chỉ được đọc, không bao giờ bị thay đổi.",

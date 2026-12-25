@@ -1417,6 +1417,8 @@ export const tr = {
   },
   settings: {
     accounts: {
+      stopWork: "İşlerini durdur",
+      stopped: "Durdurulan: {count}",
       folders: "Başvurulacak klasörler",
       foldersTitle: "{username} için klasörler",
       foldersDescription: "Bu hesabın kendi bilgi tabanı olarak arayabileceği, bu bilgisayardaki klasörler. Dosyalar yalnızca okunur, asla değiştirilmez.",

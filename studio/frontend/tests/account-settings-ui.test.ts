@@ -161,6 +161,7 @@ function tab(
     },
     "@/i18n": { useT: () => translate, useLocale: () => "en" },
     "@/features/answer-reports/answer-reports-list": { AnswerReportsList: () => null },
+    "@/lib/toast": { toast: { success: () => undefined, error: () => undefined } },
     "../components/account-folders-dialog": { AccountFoldersDialog: () => null },
     "@/components/ui/dialog": Object.fromEntries(
       [

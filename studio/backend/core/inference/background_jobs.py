@@ -490,6 +490,19 @@ def stop_for_account(job_id: str) -> Optional[str]:
     return _stop(job)
 
 
+def stop_account(account_id: str) -> int:
+    """Stop every running job of one account, for the owner; how many there were."""
+    with _lock:
+        mine = [job for job in _jobs.values() if job.account == account_id and job.running]
+    for job in mine:
+        job.cancel.set()
+    deadline = time.monotonic() + 10
+    for job in mine:
+        if job.thread is not None:
+            job.thread.join(timeout = max(0.0, deadline - time.monotonic()))
+    return len(mine)
+
+
 def _stop(job: Job) -> str:
     if not job.running:
         return f"Background job {job.id} had already ended."

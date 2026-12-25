@@ -1371,6 +1371,8 @@ export const sv = {
   },
   settings: {
     accounts: {
+      stopWork: "Stoppa kontots arbete",
+      stopped: "Stoppade: {count}",
       folders: "Mappar att söka i",
       foldersTitle: "Mappar för {username}",
       foldersDescription: "Mappar på den här datorn som kontot kan söka i som egna kunskapsbaser. Filerna läses bara, de ändras aldrig.",

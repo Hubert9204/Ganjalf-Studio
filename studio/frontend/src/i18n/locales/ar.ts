@@ -1315,6 +1315,8 @@ export const ar = {
   },
   settings: {
     accounts: {
+      stopWork: "إيقاف أعماله",
+      stopped: "تم إيقاف: {count}",
       folders: "مجلدات للمراجعة",
       foldersTitle: "مجلدات {username}",
       foldersDescription: "مجلدات على هذا الحاسوب يمكن لهذا الحساب البحث فيها كقواعد معرفة خاصة به. تُقرأ الملفات فقط ولا تُغيَّر أبدًا.",

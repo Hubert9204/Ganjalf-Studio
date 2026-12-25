@@ -1317,6 +1317,8 @@ export const ja = {
   },
   settings: {
     accounts: {
+      stopWork: "作業を停止",
+      stopped: "停止しました: {count}",
       folders: "参照用フォルダー",
       foldersTitle: "{username} のフォルダー",
       foldersDescription: "このアカウントが自分のナレッジベースとして検索できる、このコンピューターのフォルダーです。ファイルは読み取るだけで、変更されません。",

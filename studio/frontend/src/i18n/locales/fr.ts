@@ -1320,6 +1320,8 @@ export const fr = {
   },
   settings: {
     accounts: {
+      stopWork: "Arrêter ses tâches",
+      stopped: "Tâches arrêtées : {count}",
       folders: "Dossiers à consulter",
       foldersTitle: "Dossiers pour {username}",
       foldersDescription: "Dossiers de cet ordinateur que ce compte peut consulter comme ses propres bases de connaissances. Les fichiers sont seulement lus, jamais modifiés.",

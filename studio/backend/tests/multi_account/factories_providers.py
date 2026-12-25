@@ -411,6 +411,14 @@ FACTORIES = {
         wrong = (403,),
         reason = _ACCOUNTS_RENAME_REASON,
     ),
+    "routes.accounts:POST:/{account_id}/stop": Factory(
+        "prov-account",
+        owner = (200,),
+        right = (403,),
+        wrong = (403,),
+        self_expected = (404,),
+        reason = _ACCOUNTS_SELF_REASON,
+    ),
     "routes.accounts:GET:/{account_id}/folders": Factory(
         "prov-account",
         owner = (200,),
