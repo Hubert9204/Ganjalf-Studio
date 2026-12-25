@@ -134,6 +134,8 @@ export function restoredAssistantStatus(
 }
 
 /** Shown on a reply that stopped without a Stop: the server restarted or the page that ran it closed. */
+export const CANCELLED_REPLY_MESSAGE = "Generation was cancelled.";
+
 export const INTERRUPTED_REPLY_MESSAGE =
   "Response interrupted before it finished: the server restarted, or the page that was running it was closed. Retry to answer again.";
 

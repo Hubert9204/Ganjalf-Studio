@@ -3,7 +3,7 @@
 | Milestone | Stato |
 |---|---|
 | M0 analisi | completata il 24/12/2026; restano le misure sul PC |
-| M1 primo utente esterno | falle di rete chiuse, da ripetere sul PC; manca il collaudo con un modello vero |
+| M1 primo utente esterno | falle di rete chiuse, confermato sul PC del proprietario con un modello vero; mancano la perdita di rete durante una risposta e l'uso da fuori |
 | M2 knowledge base | prima parte fatta (sotto) |
 | M3 fonti | prima parte provata anche con un modello vero, su documenti piccoli (COLLAUDO_PC.md) |
 | M4 strumenti | conti con le unità, simulazione analogica e digitale collegate (sotto); provate con un modello vero; mancano KiCad e PlatformIO |

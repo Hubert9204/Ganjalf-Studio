@@ -430,6 +430,7 @@ import {
   CONTINUE_INSTRUCTION,
   carriedThought,
   continuationSeed,
+  CANCELLED_REPLY_MESSAGE,
   createContinuationMerger,
   hasRenderableContent,
   incompleteLabel,
@@ -7457,7 +7458,7 @@ export function createOpenAIStreamAdapter(
               if (generationStatus === "cancelled" && !runSignal.aborted) {
                 throw new ChatGenerationTerminalError(
                   "cancelled",
-                  "Generation was cancelled.",
+                  CANCELLED_REPLY_MESSAGE,
                 );
               }
               if (generationStatus === "completed") {

@@ -29,7 +29,7 @@ TOOL = {
             "Exact arithmetic with units of measure: use it for every calculation with physical "
             "quantities instead of working it out in your head. Units are checked, so a wrong formula "
             "often shows by itself. Each step is 'name = expression', later steps use the names of the "
-            "earlier ones; add 'in unit' to choose the unit of the result. Every number needs its unit: "
+            "earlier ones, and every quantity needs one; add 'in unit' to choose the unit of the result. Every number needs its unit: "
             "4.7 kohm, 100 nF, 10 V/us, 25 degC. Functions: sqrt exp ln log10 sin cos tan atan atan2 "
             "(radians, or 30 deg) abs min max parallel(a, b, ...) db(ratio of amplitudes) dbp(ratio of "
             "powers), e12 e24 e96 (nearest standard value). Constants: pi q_e k_B eps0 mu0 c0 g0 N_A "
@@ -281,20 +281,57 @@ _FUNCTIONS: dict[str, tuple[int, int, Callable[..., Quantity]]] = {
 
 # ---------------------------------------------------------------- reading an expression
 
+_WORD = r"[A-Za-z\u00b5\u03bc\u03a9\u2126°%][\w\u03a9\u2126]*(?![\w(])"
+_FACTOR = rf"{_WORD}(?:\*\*-?\d+)?"
+# A number, its unit, and what is written against it without spaces: 0.017 ohm*mm^2/m, 0.6 W/(m*K).
 _NUMBER_UNIT = re.compile(
-    r"(?<![\w.])((?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*(degC|[A-Za-z\u00b5\u03bc\u03a9\u2126°%][A-Za-z\u03a9\u2126]*)?"
+    r"(?<![\w.])((?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)"
+    r"(?:\s*(degC|[A-Za-z\u00b5\u03bc\u03a9\u2126°%][A-Za-z\u03a9\u2126]*)(?:\*\*(-?\d+))?"
+    rf"((?:[*/](?:{_FACTOR}|\({_FACTOR}(?:[*/]{_FACTOR})*\)))*))?"
 )
+_NAMES = re.compile(_WORD)
 
 
 def _source(text: str) -> str:
     text = text.replace("^", "**").replace("·", "*").replace("×", "*").replace("−", "-")
 
     def quantity(match: re.Match) -> str:
-        number, name = match.group(1), match.group(2)
+        number, name, power, rest = match.groups()
+        if not name:
+            return number
         # "3 in ..." is cut off before; a name after a number is always its unit.
-        return f"({number}*U_({name!r}))" if name else number
+        head = f"UP_({name!r}, {power!r})" if power else f"U_({name!r})"
+        return f"({number}*{head}{_NAMES.sub(joined, rest)})"
+
+    def joined(match: re.Match) -> str:
+        # Multiplied straight on, V or C is rather a quantity left without a value: 100 nF*V^2.
+        multiplied = (
+            match.string[: match.start()].endswith("*") and "(" not in match.string[: match.start()]
+        )
+        return f"{'UT_' if multiplied else 'UN_'}({match.group(0)!r})"
 
     return _NUMBER_UNIT.sub(quantity, text)
+
+
+_LENGTH_OR_TIME = (_dims(m = 1), _dims(s = 1))
+
+
+def _no_value(name: str) -> EngineeringError:
+    return EngineeringError(
+        f"{name} has no value: give it in an earlier step, as '{name} = 12 V'. A unit goes right after its "
+        "number, without spaces inside it: 10 V/us, 5 N*m, 100 s^-1"
+    )
+
+
+def _unit_power(name: str, power: str) -> Quantity:
+    """2.5 mm^2 is an area. In 5 V^2 the number may be meant to be squared too: nothing is guessed."""
+    size = unit(name)
+    if size.dims not in _LENGTH_OR_TIME:
+        raise EngineeringError(
+            f"'{name}^{power}' after a number can be read in two ways: write (5 {name})^{power} to raise the "
+            f"number too, or 5 {'*'.join([name] * 2)} for the unit alone"
+        )
+    return _power(size, Quantity(float(power)))
 
 
 def _evaluate(
@@ -311,7 +348,8 @@ def _evaluate(
         for known in (names, _CONSTANTS):
             if node.id in known:
                 return known[node.id]
-        return unit(node.id)
+        # Never taken for a unit: V^2/R with V not given was one volt squared over R, and looked right.
+        raise _no_value(node.id)
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
         inner = _evaluate(node.operand, names, below)
         return Quantity(-inner.value, inner.dims) if isinstance(node.op, ast.USub) else inner
@@ -340,6 +378,15 @@ def _evaluate(
         if isinstance(node.op, ast.Pow):
             return _power(a, b)
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and not node.keywords:
+        if node.func.id == "UP_":
+            return _unit_power(*(arg.value for arg in node.args))  # type: ignore[attr-defined]
+        if node.func.id in ("UN_", "UT_"):
+            # Written against a unit: a name of the user, as in 5 V/R1, or the rest of the unit.
+            name = node.args[0].value  # type: ignore[attr-defined]
+            known = names.get(name) or _CONSTANTS.get(name)
+            if known is None and node.func.id == "UT_" and unit(name).dims not in _LENGTH_OR_TIME:
+                raise _no_value(name)
+            return known or unit(name)
         found = _FUNCTIONS.get(node.func.id)
         if found is None:
             raise EngineeringError(
@@ -368,7 +415,7 @@ def _read(text: str, number: int) -> Step:
         raise EngineeringError(f"step {number} is too long")
     match = _STEP.match(text)
     name, expression, shown_in = match.groups() if match else (None, "", None)
-    if name in _CONSTANTS or name in _FUNCTIONS or name == "U_":
+    if name in _CONSTANTS or name in _FUNCTIONS or name in ("U_", "UP_", "UN_", "UT_"):
         raise EngineeringError(f"step {number}: {name} is taken, use another name")
     try:
         tree = ast.parse(_source(expression), mode = "eval").body
@@ -407,7 +454,8 @@ def show(quantity: Quantity, wanted: str = "") -> str:
         return f"{_number(quantity.value - 273.15)} degC"
     if wanted:
         try:
-            size = _evaluate(ast.parse(wanted.replace("^", "**"), mode = "eval").body, {})
+            text = _NAMES.sub(lambda m: f"UN_({m.group(0)!r})", wanted.replace("^", "**"))
+            size = _evaluate(ast.parse(text, mode = "eval").body, {})
         except SyntaxError:
             raise EngineeringError(f"{wanted[:40]!r} is not a unit") from None
         if size.dims != quantity.dims:

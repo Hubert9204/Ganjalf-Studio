@@ -41,6 +41,15 @@ def _said(*steps, **more):
         ("1/(4.7 kohm*100 nF)", "2127.66 1/s"),
         ("0 V", "0 V"),
         ("1e-14 A", "10 fA"),
+        ("2.5 mm^2 in mm^2", "2.5 mm^2"),
+        ("9.81 m/s^2", "9.81 m/s^2"),
+        ("0.017 ohm*mm^2/m*10 m/1.5 mm^2", "113.333 mohm"),
+        ("5 A/mm^2*2.5 mm^2", "12.5 A"),
+        ("0.6 W/(m*K)*2 m*10 K", "12 W"),
+        ("100 s^-1", "100 1/s"),
+        ("5 N*m*10 rad/s", "50 W"),
+        ("100 nF*(5 V)^2/2", "1.25 uJ"),
+        ("5 V*sqrt(2)", "7.07107 V"),
     ],
 )
 def test_results(step, result):
@@ -53,6 +62,10 @@ def test_results(step, result):
     [
         ("5 V + 3 A", "cannot add V and A"),
         ("exp(0.65 V)", "exp needs a number without unit, not V"),
+        ("V^2/220 ohm", "V has no value"),
+        ("5 V^2/2 ohm", "read in two ways"),
+        ("0.5*100 nF*V^2", "V has no value"),
+        ("1/C", "C has no value"),
         ("10k", "write it whole, such as kohm"),
         ("4 V in A", "V cannot be shown in A"),
         ("5 parsec", "unknown unit"),
@@ -66,7 +79,7 @@ def test_results(step, result):
         ("parallel(1 V, 1 A)", "parallel"),
         ("2 **", "cannot be read"),
         ("(" * 300 + "1" + ")" * 300, ""),
-        ("1 in open('x')", "unknown function"),
+        ("1 in open('x')", "is not a unit"),
     ],
 )
 def test_what_makes_no_sense_is_an_error(step, why):
@@ -78,6 +91,14 @@ def test_a_name_of_the_user_wins_over_a_unit_but_not_after_a_number():
     said = _said("C = 100 nF", "Q = C * 5 V", "q = 2 C")
     assert said["results"] == {"C": "100 nF", "Q": "500 nC", "q": "2 C"}
     assert "taken" in _said("pi = 3")["error"]
+
+
+def test_a_missing_value_is_never_taken_for_a_unit():
+    """Seen with a real model: R was given and V was not, and 4.5 mW came back for 655."""
+    assert "V has no value" in _said("R = 220 ohm", "P = V^2/R in W")["error"]
+    given = _said("V = 12 V", "R1 = 220 ohm", "P = V^2/R1 in mW", "I = 5 V/R1 in mA", "Q = 5 V*V")
+    assert given["results"]["Q"].startswith("60 ")
+    assert given["results"]["P"] == "654.545 mW" and given["results"]["I"] == "22.7273 mA"
 
 
 def test_the_worst_cases_come_from_the_corners():

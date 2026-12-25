@@ -291,6 +291,7 @@ import {
   type ContinuationRequest,
   carriedThought,
   type IncompleteReason,
+  CANCELLED_REPLY_MESSAGE,
   INTERRUPTED_REPLY_MESSAGE,
   incompleteRemedy,
   isContinuableContent,
@@ -8011,13 +8012,15 @@ const INCOMPLETE_LABEL_KEYS: Record<IncompleteReason, TranslationKey> = {
   quote_cut: "chatUi.quoteCut",
 };
 
-/** An interrupted answer that can go on already has its own line, with the button to resume it. */
+/** An answer that was cut or stopped and can go on already has its own line, with the button to resume it.
+ * An engine that failed keeps its notice: it says what to do. */
 const MessageError: FC = () => {
   const interruptedLast = useAuiState(
     ({ message }) =>
       message.isLast &&
       message.status?.type === "incomplete" &&
-      message.status.error === INTERRUPTED_REPLY_MESSAGE,
+      (message.status.error === INTERRUPTED_REPLY_MESSAGE ||
+        message.status.error === CANCELLED_REPLY_MESSAGE),
   );
   return interruptedLast ? <InterruptedMessageError /> : <MessageErrorNotice />;
 };
