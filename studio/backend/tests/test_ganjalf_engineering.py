@@ -501,6 +501,42 @@ def test_the_3_db_are_counted_from_the_passband():
     )
 
 
+@pytest.mark.skipif(programs.find("ngspice") is None, reason = "ngspice is not installed")
+def test_a_link_in_the_folder_is_never_followed(monkeypatch, tmp_path):
+    """The server may write where the program of a guest may not."""
+    work, outside = tmp_path / "work", tmp_path / "outside"
+    folder = work / "circuits" / "sk"
+    folder.mkdir(parents = True)
+    outside.write_text("the owner's", encoding = "utf-8")
+    names = ("data.csv", "plot.png", "montecarlo.csv", "montecarlo.png", "spread.txt")
+
+    def run(argv, workdir, **kwargs):
+        done = _plain_run(argv, workdir, **kwargs)
+        for name in names[:4]:
+            (folder / name).unlink(missing_ok = True)
+            (folder / name).symlink_to(outside)
+        return done
+
+    monkeypatch.setattr(programs, "run", run)
+    (folder / "spread.txt").symlink_to(outside)
+    arguments = {
+        "name": "sk",
+        "netlist": SALLEN_KEY,
+        "analyses": ["ac dec 20 10 1meg"],
+        "signals": ["v(out)"],
+        "tolerances": {"R1": 1},
+        "runs": 20,
+    }
+    said = service.tool("simulate_circuit", arguments, str(work))
+    assert not said.startswith("Error"), said
+    assert outside.read_text(encoding = "utf-8") == "the owner's"
+    assert all(not (folder / name).is_symlink() for name in names[2:])
+    (folder / "link.vcd").symlink_to(outside)
+    assert digital.read_waves(folder / "link.vcd") is None
+    with pytest.raises(OSError):
+        programs.read(folder / "link.vcd")
+
+
 @pytest.mark.parametrize(
     "text, value",
     [

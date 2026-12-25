@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import re
 import shutil
+import stat
 import subprocess
 import threading
 import time
@@ -130,6 +131,34 @@ def write(path: Path, text: str) -> None:
     if path.is_symlink():
         raise EngineeringError(f"{path.name} is linked to another place")
     path.write_text(text, encoding = "utf-8")
+
+
+def create(path: Path, mode: str = "w"):
+    """A new file in place of what was there. A program of the chat may have left a link by that name, and
+    the server, unlike the program, could write where it leads."""
+    path.unlink(missing_ok = True)
+    flags = (
+        os.O_WRONLY
+        | os.O_CREAT
+        | os.O_EXCL
+        | getattr(os, "O_NOFOLLOW", 0)
+        | getattr(os, "O_BINARY", 0)
+    )
+    descriptor = os.open(path, flags, 0o644)
+    return os.fdopen(
+        descriptor, mode, **({} if "b" in mode else {"encoding": "utf-8", "newline": ""})
+    )
+
+
+def read(path: Path):
+    """A file a program left, opened only if it is one: never what a link points to."""
+    descriptor = os.open(
+        path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    )
+    if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+        os.close(descriptor)
+        raise OSError(f"{path.name} is not a file")
+    return os.fdopen(descriptor, encoding = "utf-8", errors = "replace")
 
 
 def guarded(work) -> dict:

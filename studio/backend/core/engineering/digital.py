@@ -88,7 +88,7 @@ def read_waves(path: Path, most: int = 24) -> Optional[dict]:
     scope: list[str] = []
     now, unit, header = 0, "", True
     try:
-        with open(path, encoding = "utf-8", errors = "replace") as handle:
+        with programs.read(path) as handle:
             text = handle.read(_VCD_BYTES)
     except OSError:
         return None
@@ -224,7 +224,8 @@ def draw_waves(path: Path, title: str, waves: dict) -> None:
     axis.set_xlabel(f"time ({unit}), the first {end:g}{whole}; buses in hexadecimal", fontsize = 8)
     axis.grid(True, axis = "x", alpha = 0.3)
     axis.set_title(title, fontsize = 10, loc = "left")
-    figure.savefig(path)
+    with programs.create(path, "wb") as handle:
+        figure.savefig(handle, format = "png")
 
 
 # ---------------------------------------------------------------- the run

@@ -9128,6 +9128,32 @@ def _runner_source_is_high_risk(source: str) -> bool:
         _RUNNER_SOURCES_ACTIVE.reset(token)
 
 
+_JOINS_PATHS_RE = re.compile(
+    r"path|import_module|importlib|__import__|getattr|eval|exec", re.IGNORECASE
+)
+
+
+def _is_a_quotient(node, folded: str, code: str) -> bool:
+    """`a / b / c` is a division: only a pathlib object joins with `/`, and never with a number. With no
+    known piece it folds to three unknown ones, which fit any credential path of three."""
+    if folded.strip("\x00/") or not (isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div)):
+        return False
+    pieces, waiting = [], [node]
+    while waiting:
+        piece = waiting.pop()
+        if isinstance(piece, ast.BinOp) and isinstance(piece.op, ast.Div):
+            waiting += [piece.left, piece.right]
+        else:
+            pieces.append(piece)
+    if any(
+        (isinstance(p, ast.Constant) and isinstance(p.value, (int, float)))
+        or (isinstance(p, ast.BinOp) and isinstance(p.op, (ast.Mult, ast.Pow, ast.Sub)))
+        for p in pieces
+    ):
+        return True
+    return not _JOINS_PATHS_RE.search(code)
+
+
 def _python_is_high_risk(code: str) -> bool:
     """Flags code the static checks refuse, credential-path access, or code built to run past them."""
     if not code or not code.strip():
@@ -9421,7 +9447,7 @@ def _python_is_high_risk(code: str) -> bool:
     for node in _tree_nodes(tree):
         if isinstance(node, (ast.BinOp, ast.JoinedStr, ast.Call)):
             folded = _folded_path(node, str_vars)
-            if folded and _folded_is_sensitive(folded):
+            if folded and _folded_is_sensitive(folded) and not _is_a_quotient(node, folded, code):
                 return True
     # name -> possible runner modules; sets only grow, so alias propagation converges.
     runner_modules: "dict[str, set[str]]" = {}

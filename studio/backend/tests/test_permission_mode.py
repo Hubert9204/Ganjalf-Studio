@@ -4759,3 +4759,34 @@ def test_a_revoked_root_is_not_served_from_the_cache(tmp_path, monkeypatch):
         assert len(builds) == 3
     finally:
         gate._silent_roots_cache = None
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "a = b / c / d",
+        "import sympy as sp\nq = sp.sqrt(a1**2 / a2 / a2)",
+        "import os\nimport math\nw = 1 / r / c / math.sqrt(2)\nos.makedirs('out', exist_ok = True)",
+        "from pathlib import Path\nf = 1 / (2 * p) / r / c\nPath('out.txt').write_text(str(f))",
+    ],
+)
+def test_a_double_division_is_not_a_path(code):
+    """Three unknown pieces fit any credential path of three: every formula with two divisions asked."""
+    from core.inference.tools import _python_is_high_risk
+    assert not _python_is_high_risk(code)
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "from pathlib import Path\nbase = Path.home()\nprint((base / a / b).read_text())",
+        "from pathlib import Path as P\nprint((x / a / b).read_text())",
+        "import importlib\nx = importlib.import_module(n)\nprint((x.home() / a / b).read_text())",
+        "x = __import__('path' + 'lib')\nprint((x.PosixPath('/') / a / b).read_text())",
+        "a = '/etc/' + b + '/' + c\nopen(a)",
+        "open('/et' + chr(99) + '/passwd')",
+    ],
+)
+def test_a_path_in_pieces_still_asks(code):
+    from core.inference.tools import _python_is_high_risk
+    assert _python_is_high_risk(code)

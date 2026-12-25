@@ -15,6 +15,7 @@ import re
 from pathlib import Path
 from typing import Any, Callable, Iterator, Optional
 
+from . import programs
 from .programs import EngineeringError
 
 SEED = 1
@@ -123,7 +124,7 @@ def deck(netlist: str, analysis: str, signals: list[str], given: dict, todo: lis
 def _runs(path: Path) -> Iterator[list[list[float]]]:
     """The rows of each case: the sweep starts again where the next one begins."""
     rows: list[list[float]] = []
-    with open(path, encoding = "utf-8", errors = "replace") as handle:
+    with programs.read(path) as handle:
         for line in handle:
             row = [float(cell) for cell in line.split()]
             if rows and row[0] <= rows[-1][0]:
@@ -194,13 +195,11 @@ def work(
         )
     data = directory / "spread.txt"
     data.unlink(missing_ok = True)
-    (directory / "spread.cir").write_text(
-        deck(netlist, analysis, signals, given, todo), encoding = "utf-8"
-    )
+    programs.write(directory / "spread.cir", deck(netlist, analysis, signals, given, todo))
     try:
         said = run("spread.cir")
         read = []
-        if data.is_file() and not data.is_symlink():
+        if data.is_file():
             for rows in _runs(data):
                 columns = [list(c) for c in zip(*rows)]
                 wide = 2 if kind == "ac" else 1
@@ -272,7 +271,7 @@ def work(
         answer["percent_inside_limits"]["all together"] = round(
             100 * sum(all(v) for v in zip(*inside.values())) / runs, 2
         )
-    with open(directory / "montecarlo.csv", "w", encoding = "utf-8", newline = "") as handle:
+    with programs.create(directory / "montecarlo.csv") as handle:
         writer = csv.writer(handle)
         writer.writerow(["run", *(p.upper() for p in given), *names])
         for i, (shares, r) in enumerate(zip(moved["random"], of["random"]), 1):
@@ -300,4 +299,5 @@ def _draw(path: Path, names: list[str], read: list[dict], limits: dict) -> None:
         axis.grid(True, alpha = 0.3)
         handles = dict(zip(*reversed(axis.get_legend_handles_labels())))
         axis.legend(handles.values(), handles.keys(), fontsize = 8)
-    figure.savefig(path)
+    with programs.create(path, "wb") as handle:
+        figure.savefig(handle, format = "png")

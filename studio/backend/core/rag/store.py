@@ -806,7 +806,9 @@ def move_thread_documents_to_project(
     try:
         held = {
             r["sha256"]
-            for r in conn.execute("SELECT sha256 FROM documents WHERE scope=?", (target,))
+            for r in conn.execute(
+                "SELECT sha256 FROM documents WHERE scope=? AND status<>'failed'", (target,)
+            )
         }
         rows = conn.execute(
             "SELECT rowid AS seat, * FROM documents WHERE scope=? ORDER BY rowid", (source,)

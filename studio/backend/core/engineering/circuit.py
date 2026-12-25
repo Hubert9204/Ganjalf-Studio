@@ -250,7 +250,8 @@ def deck(netlist: str, analyses: list[str], signals: list[str], measures: list[s
 
 def _columns(path: Path) -> Optional[list[list[float]]]:
     try:
-        lines = path.read_text(encoding = "utf-8", errors = "replace").splitlines()[1:]
+        with programs.read(path) as handle:
+            lines = handle.read().splitlines()[1:]
     except OSError:
         return None
     rows = []
@@ -387,7 +388,8 @@ def draw(path: Path, title: str, plots: list[dict]) -> None:
             axis.grid(True, which = "both", alpha = 0.3)
             axis.legend(fontsize = 8, loc = "best")
     figure.suptitle(title, fontsize = 11)
-    figure.savefig(path)
+    with programs.create(path, "wb") as handle:
+        figure.savefig(handle, format = "png")
 
 
 def _rounded(value: float) -> float:
@@ -580,7 +582,7 @@ def _outcome(
         answer["notes"] = notes
     files = [place + "circuit.cir", place + "ngspice.log"]
     if table:
-        with open(directory / "data.csv", "w", encoding = "utf-8", newline = "") as handle:
+        with programs.create(directory / "data.csv") as handle:
             writer = csv.writer(handle)
             writer.writerow(["analysis", "signal", "x", "value", "phase_degrees"])
             for analysis, signal, columns in table:
