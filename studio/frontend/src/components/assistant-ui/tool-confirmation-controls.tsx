@@ -245,7 +245,7 @@ export function ToolConfirmationControls({
         disabled={pending !== null || failure === "gone"}
         onClick={() => void resolve("allow")}
       >
-        {disclosure ? "Share image once" : "Allow"}
+        {disclosure ? "Share image once" : t("browser.agent.allow")}
       </Button>
       {alwaysApp && !disclosure ? (
         <Button
@@ -264,7 +264,7 @@ export function ToolConfirmationControls({
           disabled={pending !== null || failure === "gone"}
           onClick={() => void resolve("allow", true)}
         >
-          Always allow
+          {t("browser.agentSettings.alwaysAllow")}
         </Button>
       )}
       {rulePrefix && !disclosure ? (
@@ -295,7 +295,7 @@ export function ToolConfirmationControls({
         disabled={pending !== null || failure === "gone"}
         onClick={() => void resolve("deny")}
       >
-        Deny
+        {t("browser.agent.deny")}
       </Button>
       {!disclosure && fullAccessAllowed && permissionMode !== "full" && confirmation?.sessionId && confirmation?.runId ? (
         <>
@@ -305,7 +305,7 @@ export function ToolConfirmationControls({
             disabled={pending !== null || failure === "gone"}
             onClick={() => setFullAccessOpen(true)}
           >
-            Full Access
+            {t("settings.general.permissions.names.full")}
           </Button>
           <AlertDialog open={fullAccessOpen} onOpenChange={setFullAccessOpen}>
             <FullAccessConfirmContent
@@ -321,8 +321,8 @@ export function ToolConfirmationControls({
       {failure !== null ? (
         <span className="text-xs text-destructive">
           {failure === "gone"
-            ? "This request is no longer waiting for an answer."
-            : "Could not send your decision. Try again."}
+            ? t("chatRag.expired")
+            : t("chatRag.sendFailed")}
         </span>
       ) : null}
     </div>

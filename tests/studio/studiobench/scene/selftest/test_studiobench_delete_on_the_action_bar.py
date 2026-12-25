@@ -27,6 +27,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
+from _en_catalog import in_english  # noqa: E402
 from studiobench.scene.actions import DELETE_JS  # noqa: E402
 
 SCENE = Path(__file__).resolve().parents[1]
@@ -197,6 +198,7 @@ def test_every_control_the_scene_asks_for_is_still_rendered():
         "Copy",
         "Delete",
     } <= buttons, "parsed fewer control names than the scene uses; this check would pass on nothing"
+    tsx = in_english(tsx)
     tooltips = set(re.findall(r"tooltip=\"([^\"]+)\"", tsx))
     # Attributes can hold arrow functions, so the opening tag cannot be skipped with [^>]*.
     rendered_items = set()

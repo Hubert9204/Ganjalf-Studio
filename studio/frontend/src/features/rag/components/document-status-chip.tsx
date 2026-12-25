@@ -3,6 +3,7 @@
 
 import { Badge } from "@/components/assistant-ui/badge";
 import { Spinner } from "@/components/ui/spinner";
+import { type TranslationKey, useT } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { FileEmpty02Icon, Cancel01Icon } from "@hugeicons/core-free-icons";
 import { Folder02Icon } from "@/lib/folder-icons";
@@ -11,13 +12,13 @@ import type { ReactElement, ReactNode } from "react";
 import type { DocumentStatus } from "../types/rag";
 import { runningPercent } from "./source-folder-copy";
 
-export const STAGE_LABELS: Record<string, string> = {
-  parsing: "Reading document",
-  ocr: "Reading scanned pages",
-  captioning: "Reading charts and figures",
-  chunking: "Preparing text",
-  embedding: "Indexing text",
-  storing: "Saving document",
+export const STAGE_LABELS: Record<string, TranslationKey> = {
+  parsing: "chatRag.reading",
+  ocr: "chatRag.scans",
+  captioning: "chatRag.charts",
+  chunking: "chatRag.preparing",
+  embedding: "chatRag.indexing",
+  storing: "chatRag.saving",
 };
 
 export function DocumentStatusChip({
@@ -50,13 +51,14 @@ export function DocumentStatusChip({
    * glyph for a folder so the two scopes are told apart at a glance. */
   shared?: boolean;
 }) {
+  const t = useT();
   const processing = status === "pending" || status === "running";
   const openable = status === "completed" && (onOpen || openTrigger);
   const nameButton = openable ? (
     <button
       type="button"
       onClick={onOpen}
-      aria-label={`Preview ${filename}`}
+      aria-label={`${t("library.preview.preview")} ${filename}`}
       className="truncate rounded-sm text-left underline-offset-2 hover:underline focus-visible:underline focus-visible:outline-none"
     >
       {filename}
@@ -70,9 +72,9 @@ export function DocumentStatusChip({
         error ??
         title ??
         (processing && stage && STAGE_LABELS[stage]
-          ? `${filename} — ${STAGE_LABELS[stage]}`
+          ? `${filename} — ${t(STAGE_LABELS[stage])}`
           : shared
-            ? `${filename} — shared with every chat in this project`
+            ? `${filename} — ${t("chatRag.projectHint")}`
             : filename)
       }
       className={cn(
@@ -98,10 +100,10 @@ export function DocumentStatusChip({
         <button
           type="button"
           onClick={onRetry}
-          aria-label={`Retry ${filename}`}
+          aria-label={`${t("sandboxSetup.retry")} ${filename}`}
           className="shrink-0 text-ui-10 font-medium underline-offset-2 hover:underline"
         >
-          Retry
+          {t("sandboxSetup.retry")}
         </button>
       ) : null}
       {/* spinner while indexing, else close button */}
@@ -116,7 +118,7 @@ export function DocumentStatusChip({
         <button
           type="button"
           onClick={onRemove}
-          aria-label={`Remove ${filename}`}
+          aria-label={`${t("chatBackground.remove")} ${filename}`}
           className="shrink-0 rounded-full text-muted-foreground hover:text-foreground"
         >
           <HugeiconsIcon icon={Cancel01Icon} className="size-3" />

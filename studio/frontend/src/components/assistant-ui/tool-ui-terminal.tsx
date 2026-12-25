@@ -6,6 +6,7 @@
 import type { ToolCallMessagePartComponent } from "@assistant-ui/react";
 import { useToolArgsStatus } from "@assistant-ui/react";
 import { TerminalIcon } from "lucide-react";
+import { translate } from "@/i18n";
 import { Spinner } from "@/components/ui/spinner";
 import { memo } from "react";
 import {
@@ -96,10 +97,10 @@ const TerminalToolUIImpl: ToolCallMessagePartComponent = ({
                 <Spinner className="size-3.5" />
                 <span>
                   {awaitingApproval
-                    ? "Waiting for approval…"
+                    ? `${translate("shell.navigation.chatAwaitingApproval")}…`
                     : isWriting
-                      ? "Writing command…"
-                      : "Running…"}
+                      ? translate("chatRag.writing")
+                      : `${translate("shell.toolState.running")}…`}
                 </span>
               </div>
               <ToolLiveOutput toolCallId={toolCallId} />

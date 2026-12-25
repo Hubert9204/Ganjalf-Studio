@@ -173,7 +173,7 @@ def test_research_presentation_is_integrated() -> None:
     safe_markdown_url = source("lib/safe-markdown-url.ts")
     coordinator = source("features/chat/stores/research-run-store.ts")
     assert "DeepResearchComposerButton" in thread
-    assert "Deep research" in thread
+    assert '{t("settings.chat.menu.deepResearch")}' in thread
     research_gate = thread.split("const researchDisabled =", 1)[1].split(";", 1)[0]
     assert "!modelLoaded" not in research_gate
     assert re.search(r"modelLoaded\s*&&\s*!externalSelection\s*&&\s*!supportsTools", research_gate)
@@ -339,7 +339,7 @@ def test_research_is_one_shot_per_thread_without_disabling_normal_chat() -> None
     # #13679: the + menu is a keyed list.
     assert "deepResearch: researchAvailable ? (" in thread
     assert "setToolsEnabled" in thread
-    assert "Web search" in thread
+    assert '{t("settings.chat.menu.webSearch")}' in thread
 
 
 def test_settled_terminal_research_never_stays_disconnected() -> None:

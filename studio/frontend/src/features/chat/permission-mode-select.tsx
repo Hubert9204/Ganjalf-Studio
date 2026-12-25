@@ -6,7 +6,7 @@ import type { ComponentType } from "react";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useFullAccessAllowed } from "@/features/auth/account-session";
 import { useSettingsDialogStore } from "@/features/settings";
-import { useT } from "@/i18n";
+import { type TranslationKey, useT } from "@/i18n";
 
 import {
   AlertDialog,
@@ -85,30 +85,40 @@ export const PERMISSION_MODE_OPTIONS: readonly {
   value: PermissionMode;
   label: string;
   description: string;
+  labelKey: TranslationKey;
+  descriptionKey: TranslationKey;
   icon: ComponentType<{ className?: string; strokeWidth?: number }>;
 }[] = [
   {
     value: "ask",
     label: "Ask for approval",
     description: "Ask before using tools or the internet",
+    labelKey: "settings.general.permissions.names.ask",
+    descriptionKey: "chatRag.askHint",
     icon: ApprovalHandIcon,
   },
   {
     value: "auto",
     label: "Approve for me",
     description: "Only ask for actions that look risky",
+    labelKey: "settings.general.permissions.names.auto",
+    descriptionKey: "chatRag.autoHint",
     icon: ShieldCheckGlyph,
   },
   {
     value: "off",
     label: "Run automatically",
     description: "Asks only before a push; code stays in the sandbox",
+    labelKey: "settings.general.permissions.names.off",
+    descriptionKey: "chatRag.offHint",
     icon: SparklesGlyph,
   },
   {
     value: "full",
     label: "Full access",
     description: "Full access to your computer",
+    labelKey: "settings.general.permissions.names.full",
+    descriptionKey: "chatRag.fullHint",
     icon: ShieldAlertGlyph,
   },
 ] as const;
@@ -352,6 +362,7 @@ export function PermissionModeMenuItems({
 }: {
   onRequestFullAccess: () => void;
 }) {
+  const t = useT();
   const { permissionMode, fullAccessAllowed } = useAccountPermissionMode();
   const setPermissionMode = useChatRuntimeStore((s) => s.setPermissionMode);
 
@@ -384,9 +395,9 @@ export function PermissionModeMenuItems({
             strokeWidth={2}
           />
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <span className="text-ui-13 leading-tight">{option.label}</span>
+            <span className="text-ui-13 leading-tight">{t(option.labelKey)}</span>
             <span className="text-xs font-normal leading-snug text-muted-foreground">
-              {option.description}
+              {t(option.descriptionKey)}
             </span>
           </span>
           {permissionMode === option.value ? (
@@ -549,6 +560,7 @@ export function PermissionModeDropdown({
   /** Off in Settings, which shows the level and the setup in their own rows. */
   sandboxControls?: boolean;
 } = {}) {
+  const t = useT();
   const { permissionMode, fullAccessAllowed } = useAccountPermissionMode();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [sandboxSetupOpen, setSandboxSetupOpen] = useState(false);
@@ -567,7 +579,7 @@ export function PermissionModeDropdown({
           >
             <ActiveIcon className="size-3.5 shrink-0" strokeWidth={2} />
             <span className="min-w-0 flex-1 truncate text-left">
-              {active.label}
+              {t(active.labelKey)}
             </span>
             <HugeiconsIcon icon={ChevronDownStandardIcon} className="size-3.5 shrink-0 opacity-60" />
           </Button>
@@ -608,6 +620,7 @@ export function PermissionModeComposerPill({
 }: {
   side?: "top" | "bottom";
 } = {}) {
+  const t = useT();
   const { permissionMode, fullAccessAllowed } = useAccountPermissionMode();
   const setBypassConfirmOpen = useChatRuntimeStore(
     (s) => s.setBypassConfirmOpen,
@@ -621,14 +634,14 @@ export function PermissionModeComposerPill({
         <button
           type="button"
           className="composer-pill-btn composer-pill-permissions"
-          data-pill-label={active.label}
+          data-pill-label={t(active.labelKey)}
           aria-label="Permission level for tool calls"
-          title={`${active.label}: ${active.description}`}
+          title={`${t(active.labelKey)}: ${t(active.descriptionKey)}`}
         >
           <span className="composer-pill-glyph">
             <ActiveIcon className="size-[calc(15px*var(--ui-space-scale,1))]" strokeWidth={2} />
           </span>
-          <span>{active.label}</span>
+          <span>{t(active.labelKey)}</span>
           <HugeiconsIcon
             icon={ChevronDownStandardIcon}
             strokeWidth={1.5}

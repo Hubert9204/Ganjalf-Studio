@@ -17,6 +17,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from _en_catalog import in_english
+
 REPO = Path(__file__).resolve().parents[2]
 THREAD_TSX = REPO / "studio" / "frontend" / "src" / "components" / "assistant-ui" / "thread.tsx"
 HARNESSES = (
@@ -64,7 +66,7 @@ def _asked_for() -> tuple[dict[str, set[str]], dict[str, set[str]]]:
 
 
 def _rendered(tsx: str) -> tuple[set[str], set[str]]:
-    bar = _assistant_bar_source(tsx)
+    bar = in_english(_assistant_bar_source(tsx))
     tooltips = set(re.findall(r"tooltip=\"([^\"]+)\"", bar))
     # An item's label is its last line of text before the closing tag. Its attributes can hold
     # arrow functions, so the opening tag cannot be skipped with a `[^>]*` match.

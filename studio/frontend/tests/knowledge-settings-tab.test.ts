@@ -35,7 +35,7 @@ test("Settings and the chat dialog render the same manager", () => {
 
 test("the chat bar's retrieval menu opens Knowledge in Settings", () => {
   const menu = readSrc("features/rag/components/knowledge-base-composer-button.tsx");
-  assert.match(menu, /openDialog\("knowledge"\);\s*\}\}\s*>\s*Open Knowledge in Settings/);
+  assert.match(menu, /openDialog\("knowledge"\);\s*\}\}\s*>\s*\{t\("chatRag\.openSettings"\)\}/);
   // The existing dialog entry stays, so the chat bar flow is unchanged.
-  assert.match(menu, /Manage knowledge bases…/);
+  assert.match(menu, /\{t\("chatRag\.manage"\)\}/);
 });

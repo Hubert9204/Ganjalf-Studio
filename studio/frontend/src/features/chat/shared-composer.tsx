@@ -2645,7 +2645,7 @@ export function SharedComposer({
         }}
       >
         <HugeiconsIcon icon={FileSearchIcon} strokeWidth={2} />
-        Chat with files
+        {t("chatRag.title")}
         {ragEnabled && !ragDisabled ? (
           <HugeiconsIcon icon={MenuTickIcon} strokeWidth={2} className="ml-auto" />
         ) : null}
@@ -2670,7 +2670,7 @@ export function SharedComposer({
         onSelect={() => setSkillsOn(!skillsOn)}
       >
         <HugeiconsIcon icon={Scroll01Icon} strokeWidth={2} />
-        Skills
+        {t("settings.chat.menu.skills")}
         {skillsOn ? (
           <HugeiconsIcon icon={MenuTickIcon} strokeWidth={2} className="ml-auto" />
         ) : null}
@@ -2680,7 +2680,7 @@ export function SharedComposer({
       <DropdownMenuSub>
         <DropdownMenuSubTrigger>
           <HugeiconsIcon icon={BookmarkIcon} strokeWidth={2} />
-          Saved prompts
+          {t("settings.chat.menu.savedPrompts")}
         </DropdownMenuSubTrigger>
         <DropdownMenuSubContent
           collisionPadding={16}
@@ -2718,7 +2718,7 @@ export function SharedComposer({
         onSelect={handleExitCompare}
       >
         <HugeiconsIcon icon={LayoutTwoColumnIcon} strokeWidth={2} />
-        Compare chat
+        {t("settings.chat.menu.compareChat")}
         <HugeiconsIcon icon={MenuTickIcon} strokeWidth={2} className="ml-auto" />
       </DropdownMenuItem>
     ),
@@ -2726,7 +2726,7 @@ export function SharedComposer({
       <DropdownMenuSub>
         <DropdownMenuSubTrigger disabled={exportThreadIds.length === 0}>
           <HugeiconsIcon icon={Download01Icon} strokeWidth={2} />
-          Export chat
+          {t("settings.chat.menu.exportChat")}
         </DropdownMenuSubTrigger>
         <DropdownMenuSubContent
           collisionPadding={16}
@@ -2758,14 +2758,14 @@ export function SharedComposer({
       <DropdownMenuSub>
         <DropdownMenuSubTrigger>
           <HugeiconsIcon icon={ProjectIcon} strokeWidth={2} />
-          Projects
+          {t("shell.navigation.projects")}
         </DropdownMenuSubTrigger>
         <DropdownMenuSubContent className="unsloth-plus-menu w-[calc(232px*var(--ui-space-scale,1))]">
           <DropdownMenuItem onSelect={() => setNewProjectOpen(true)}>
             <HugeiconsIcon icon={FolderAddIcon} strokeWidth={2} />
-            New project
+            {t("projectsPage.newProject")}
           </DropdownMenuItem>
-          <DropdownMenuLabel>Recents</DropdownMenuLabel>
+          <DropdownMenuLabel>{t("shell.navigation.recents")}</DropdownMenuLabel>
           {recentProjects.length > 0 ? (
             recentProjects.map((project) => (
               <DropdownMenuItem
@@ -2833,7 +2833,7 @@ export function SharedComposer({
             strokeWidth={2}
             className="size-6 text-primary"
           />
-          <span className="text-sm font-medium text-primary">Drop files here</span>
+          <span className="text-sm font-medium text-primary">{t("chatRag.dropHere")}</span>
         </div>
         {/* Always mounted and hidden while empty, the way the assistant-ui composer's own
             attachment strip is, so "no attachments" and "this markup moved" are different
@@ -2937,7 +2937,7 @@ export function SharedComposer({
               >
                 <DropdownMenuItem onSelect={() => fileInputRef.current?.click()}>
                   <HugeiconsIcon icon={Attachment01Icon} strokeWidth={2} />
-                  Add photos &amp; files
+                  {t("settings.chat.menu.addFiles")}
                 </DropdownMenuItem>
                 {activeModel?.hasAudioInput && (
                   <DropdownMenuItem
@@ -2965,7 +2965,7 @@ export function SharedComposer({
                   }}
                 >
                   <InternetGlyph />
-                  Web search
+                  {t("settings.chat.menu.webSearch")}
                   {toolsEnabled && !searchDisabled ? (
                     <HugeiconsIcon
                       icon={MenuTickIcon}
@@ -2989,7 +2989,7 @@ export function SharedComposer({
                     strokeWidth={2}
                     className="scale-[1.12]"
                   />
-                  Tools
+                  {t("settings.chat.menu.tools")}
                   {codeToolsEnabled && !codeDisabled ? (
                     <HugeiconsIcon
                       icon={MenuTickIcon}
@@ -3009,7 +3009,7 @@ export function SharedComposer({
                     onSelect={() => setImageToolsEnabled(!imageToolsEnabled)}
                   >
                     <HugeiconsIcon icon={ImageIcon} strokeWidth={2} />
-                    Images
+                    {t("shell.navigation.images")}
                     {imageToolsEnabled && !imageDisabled ? (
                       <HugeiconsIcon
                         icon={MenuTickIcon}
@@ -3027,7 +3027,7 @@ export function SharedComposer({
                 <DropdownMenuSub>
                   <DropdownMenuSubTrigger>
                     <HugeiconsIcon icon={MoreHorizontalIcon} className="size-4" />
-                    More
+                    {t("settings.chat.menu.more")}
                   </DropdownMenuSubTrigger>
                   <DropdownMenuSubContent className="unsloth-plus-menu w-[calc(248px*var(--ui-space-scale,1))]">
                     {overflowPlusItems.map((id) => (

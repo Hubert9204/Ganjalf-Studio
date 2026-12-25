@@ -27,6 +27,6 @@ test("the header's Add files pill is text only", () => {
   const bar = readSrc("features/rag/components/thread-documents-bar.tsx");
   assert.match(
     bar,
-    /onClick=\{pickFiles\}\s*className="unsloth-files-panel-action"\s*>\s*Add files/,
+    /onClick=\{pickFiles\}\s*className="unsloth-files-panel-action"\s*>\s*\{t\("chatRag\.addFiles"\)\}/,
   );
 });

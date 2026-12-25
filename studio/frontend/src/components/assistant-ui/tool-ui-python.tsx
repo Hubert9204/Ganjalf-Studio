@@ -5,6 +5,7 @@
 
 import { CodeIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
+import { translate } from "@/i18n";
 import { Spinner } from "@/components/ui/spinner";
 
 import { SandboxFiles } from "./sandbox-files-view";
@@ -164,10 +165,10 @@ const PythonToolUIImpl: ToolCallMessagePartComponent = ({
                 <Spinner className="size-3.5" />
                 <span>
                   {awaitingApproval
-                    ? "Waiting for approval…"
+                    ? `${translate("shell.navigation.chatAwaitingApproval")}…`
                     : isWriting
-                      ? "Writing code…"
-                      : "Running…"}
+                      ? translate("chatRag.writing")
+                      : `${translate("shell.toolState.running")}…`}
                 </span>
               </div>
               {/* Live stdout streamed via tool_output SSE events. */}

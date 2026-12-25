@@ -168,6 +168,21 @@ def en_string(key: str, catalog: Path = EN_LOCALE_TS) -> str:
     return str(value)
 
 
+def in_english(source: str) -> str:
+    """The TSX with its translated labels as the English the browser harnesses see."""
+    source = re.sub(
+        r"tooltip=\{t\(\"([\w.]+)\"\)\}",
+        lambda match: f'tooltip="{en_string(match.group(1))}"',
+        source,
+    )
+    return re.sub(
+        r"^(\s*)\{t\(\"([\w.]+)\"\)\}$",
+        lambda match: match.group(1) + en_string(match.group(2)),
+        source,
+        flags = re.M,
+    )
+
+
 def aria_label_selector(label: str) -> str:
     """Quotes the label as a CSS string so catalog text cannot end it early or match another control."""
     if any("\ud800" <= char <= "\udfff" for char in label):

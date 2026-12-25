@@ -69,6 +69,7 @@ function harness() {
       },
       "react/jsx-runtime": stubJsxRuntime(),
       "lucide-react": {},
+      "@/i18n": { useT: () => (key: string) => key },
       "@/lib/tick-icon": {},
       "@/lib/file-icon": {},
       "@hugeicons/react": {},
