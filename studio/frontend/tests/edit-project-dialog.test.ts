@@ -32,7 +32,7 @@ test("the card ends in an Add folder row that says when it cannot", () => {
   assert.ok(card.length > 0, "the card layout moved");
   assert.match(card, /<span>Add folder<\/span>/);
   assert.match(card, /disabled=\{!manager\.desktopSupported \|\| manager\.mutating\}/);
-  assert.match(card, /onClick=\{\(\) => void manager\.link\(\)\}/);
+  assert.match(card, /onClick=\{addFolder\}/);
   assert.match(card, /\{scope \? \(\n\s*<button/);
   assert.match(card, /\{!manager\.desktopSupported \? \(/);
 });

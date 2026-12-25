@@ -639,8 +639,10 @@ interface LinkedFolderMutationResult {
 
 export function createLinkedFolder(
   scope: LinkedFolderScope,
-  nativePathLease: string,
+  nativePathLease: string | null,
   displayName: string,
+  /** A folder of the computer Ganjalf runs on, chosen in the browser by its owner instead of by lease. */
+  serverPath?: string,
 ): Promise<LinkedFolderMutationResult> {
   const parent =
     scope.type === "knowledge_base" ? "knowledge-bases" : "projects";
@@ -648,7 +650,7 @@ export function createLinkedFolder(
     `/${parent}/${encodeURIComponent(scope.id)}/linked-folders`,
     {
       method: "POST",
-      body: { nativePathLease, displayName },
+      body: serverPath ? { serverPath, displayName } : { nativePathLease, displayName },
     },
   );
 }

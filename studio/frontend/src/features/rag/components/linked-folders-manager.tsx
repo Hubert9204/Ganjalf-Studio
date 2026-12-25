@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
+import { useT } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { isTauri } from "@/lib/api-base";
 import {
@@ -34,7 +35,7 @@ import { RefreshGlyph } from "@/lib/refresh-icon";
 import { MoreHorizontalIcon } from "@hugeicons/core-free-icons";
 import { FolderAddIcon, FolderSyncIcon } from "@/lib/folder-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import type {
   FolderSyncJob,
   LinkedFolder,
@@ -147,6 +148,12 @@ function FolderReport({ folder }: { folder: LinkedFolder }) {
   );
 }
 
+const FolderBrowser = lazy(() =>
+  import(
+    "@/features/model-picker/components/model-selector/folder-browser"
+  ).then((module) => ({ default: module.FolderBrowser })),
+);
+
 export function LinkedFoldersManager({
   scope,
   compact = false,
@@ -158,7 +165,26 @@ export function LinkedFoldersManager({
   variant?: "panel" | "card";
   onSourcesChanged?: () => void;
 }) {
+  const t = useT();
   const manager = useLinkedFolders(scope, onSourcesChanged);
+  const [browsing, setBrowsing] = useState(false);
+  const unavailable = isTauri
+    ? sourceFolderUnavailableMessage(isTauri)
+    : t("settings.accounts.foldersRemote");
+  const addFolder = () => (manager.canBrowse ? setBrowsing(true) : void manager.link());
+  const folderBrowser = browsing ? (
+    <Suspense fallback={null}>
+      <FolderBrowser
+        open={true}
+        onOpenChange={setBrowsing}
+        onSelect={(path) => void manager.link(path)}
+        title={t("settings.accounts.foldersAdd")}
+        description={SOURCE_FOLDER_DESCRIPTION}
+        confirmLabel={t("settings.accounts.foldersAdd")}
+        showModelHints={false}
+      />
+    </Suspense>
+  ) : null;
   const [removeIndexFolder, setRemoveIndexFolder] = useState<{
     id: string;
     name: string;
@@ -331,13 +357,13 @@ export function LinkedFoldersManager({
             <button
               type="button"
               disabled={!manager.desktopSupported || manager.mutating}
-              onClick={() => void manager.link()}
+              onClick={addFolder}
               // The title is the tooltip saying why it is disabled, which would otherwise be read as the name.
               aria-label="Add folder"
               title={
                 manager.desktopSupported
                   ? "Choose a local folder"
-                  : sourceFolderUnavailableMessage(isTauri)
+                  : unavailable
               }
               className={cn(
                 rowClass,
@@ -359,11 +385,12 @@ export function LinkedFoldersManager({
         </div>
         {!manager.desktopSupported ? (
           <p className="px-1 text-ui-11 text-muted-foreground">
-            {sourceFolderUnavailableMessage(isTauri)} Existing source folders
+            {unavailable} Existing source folders
             continue to sync.
           </p>
         ) : null}
         {removeIndexConfirm}
+        {folderBrowser}
       </section>
     );
   }
@@ -378,7 +405,7 @@ export function LinkedFoldersManager({
           <p className="text-xs leading-snug text-muted-foreground">
             {manager.desktopSupported
               ? SOURCE_FOLDER_DESCRIPTION
-              : `${sourceFolderUnavailableMessage(isTauri)} Existing source folders continue to sync.`}
+              : `${unavailable} Existing source folders continue to sync.`}
           </p>
         </div>
         {scope ? (
@@ -388,11 +415,11 @@ export function LinkedFoldersManager({
             variant="outline"
             className="mt-[var(--ui-title-cap-inset)] shrink-0"
             disabled={!manager.desktopSupported || manager.mutating}
-            onClick={() => void manager.link()}
+            onClick={addFolder}
             title={
               manager.desktopSupported
                 ? "Choose a local folder"
-                : sourceFolderUnavailableMessage(isTauri)
+                : unavailable
             }
           >
             {manager.mutating ? (
@@ -482,6 +509,7 @@ export function LinkedFoldersManager({
         </ul>
       )}
       {removeIndexConfirm}
+      {folderBrowser}
     </section>
   );
 }

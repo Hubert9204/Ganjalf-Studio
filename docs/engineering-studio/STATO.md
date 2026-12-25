@@ -22,6 +22,7 @@
 | Libro scansionato oltre 20 pagine | documento rifiutato per intero | letto tutto; una pagina rovinata viene segnalata e non ferma le altre | test automatici |
 | Lingua dell'OCR | solo inglese | lingua del computer più inglese | OCR vero in italiano: 0,6 s a pagina su un processore |
 | Cartella del computer per un ospite | impossibile dal browser | Impostazioni, Account, «Cartelle da consultare» | due browser, server vero, vettori finti |
+| Cartella del computer per il proprietario, dal browser | solo con l'app desktop | progetto, Fonti, «Add folder» | browser e server veri, vettori finti |
 | Copia dell'archivio | raddoppiava lo spazio | copia senza peso dove il disco la permette; altrimenti, oltre 1 GB, nessuna copia | test automatici e server vero (0 copie, originali identici) |
 | Formule rovinate nel testo dei PDF | citate come se fossero giuste | la ricerca segnala i passaggi sospetti; `view_document_page` mostra la pagina stampata | test automatici; manca la prova con un modello vero |
 | Ricerca senza riscontro | passaggi vicini presentati come risposta | avviso quando nessuna parola cercata compare | test automatici |
@@ -38,7 +39,7 @@ Prova con due browser e un server vero: il proprietario assegna `Dispense`, l'os
 ## Limiti noti
 
 - Un programma dell'ospite non può aprire porte né collegarsi a un proprio server locale: non può provare un sito nel terminale.
-- Le cartelle si scelgono dal computer o dalla sua rete, non con l'accesso remoto.
+- Le cartelle non si scelgono mentre l'accesso remoto è acceso, nemmeno dal computer stesso (visto sul PC del proprietario): si spegne, o si usa l'indirizzo di rete locale.
 - La ricerca per significato usa ancora il modello inglese: il confronto con quelli multilingue va fatto sul PC.
 - Le formule restano rovinate nel testo indicizzato: il modello può aprire la pagina, ma se lo faccia davvero va visto sul PC.
 - Le simulazioni non sono ancora state chieste da un modello vero, né provate su Nobara. Su Windows non sono collegate.

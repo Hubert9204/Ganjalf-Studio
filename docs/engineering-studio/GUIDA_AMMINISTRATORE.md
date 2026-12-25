@@ -17,7 +17,11 @@ Disattivare un account chiude le sue sessioni e ferma i suoi lavori. Eliminarlo 
 I file vengono solo letti. Se il disco è btrfs, come quello predefinito di Fedora e Nobara, le copie di lavoro non occupano spazio; altrimenti, oltre
 1 GB, Ganjalf non ne tiene. L'indice occupa spazio in più: la stima è nel documento M0, le misure vere mancano ancora.
 
-Togliere la cartella cancella l'indice, non i file. Dall'accesso remoto non si possono scegliere cartelle: è voluto.
+Togliere la cartella cancella l'indice, non i file. Con l'accesso remoto acceso il pulsante per scegliere
+cartelle è spento anche su questo computer: le richieste da fuori arrivano dallo stesso ingresso e non si distinguono con certezza. Spegnilo per il tempo della
+scelta, oppure apri Ganjalf dal suo indirizzo di rete locale (Impostazioni, Remoto e LAN).
+
+Una cartella per te si aggiunge nello stesso modo: progetto, Fonti, «Add folder», o in una knowledge base.
 
 Per le scansioni in italiano serve la lingua di Tesseract: `sudo dnf install tesseract tesseract-langpack-ita`.
 

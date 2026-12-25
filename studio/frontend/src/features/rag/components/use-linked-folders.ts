@@ -5,6 +5,7 @@ import {
   pickNativeDocumentFolder,
   useNativePathLeasesSupported,
 } from "@/features/native-intents";
+import { useProjectFolderAccess } from "@/features/chat/hooks/use-project-folder-access";
 import { isTauri } from "@/lib/api-base";
 import { createScopedSingleFlightRequest } from "@/lib/single-flight-request";
 import { toast } from "@/lib/toast";
@@ -36,6 +37,10 @@ const LINKED_FOLDERS_BUSY_POLL_MS = 4_000;
 // Matches the backend's folder scan interval.
 const LINKED_FOLDERS_IDLE_POLL_MS = 30_000;
 
+function folderName(path: string): string {
+  return path.replace(/[\\/]+$/, "").split(/[\\/]/).pop() || path;
+}
+
 export function useLinkedFolders(
   scope?: LinkedFolderScope,
   onSourcesChanged?: () => void,
@@ -49,6 +54,8 @@ export function useLinkedFolders(
   const [loading, setLoading] = useState(true);
   const [mutating, setMutating] = useState(false);
   const nativePathLeasesSupported = useNativePathLeasesSupported();
+  // In a browser the owner chooses among the folders of the computer itself.
+  const canBrowse = useProjectFolderAccess(!isTauri).serverPath;
   const controllers = useRef(new Map<string, AbortController>());
   const refreshGate = useRef(
     createScopedSingleFlightRequest<
@@ -282,18 +289,22 @@ export function useLinkedFolders(
     };
   }, [refresh, scopeKey]);
 
-  const link = useCallback(async () => {
-    if (!scopeType || !scopeId || !isTauri || !nativePathLeasesSupported) return;
+  const link = useCallback(async (serverPath?: string) => {
+    if (!scopeType || !scopeId) return;
+    if (serverPath ? !canBrowse : !isTauri || !nativePathLeasesSupported) return;
     const operationScopeKey = scopeKey;
     setMutating(true);
     try {
-      const selected = await pickNativeDocumentFolder();
+      const selected = serverPath
+        ? { token: null, displayName: folderName(serverPath) }
+        : await pickNativeDocumentFolder();
       if (!selected || currentScopeKey.current !== operationScopeKey) return;
       const result = await withProjectWork(async () => {
         const created = await createLinkedFolder(
           { type: scopeType, id: scopeId },
           selected.token,
           selected.displayName,
+          serverPath,
         );
         watchStartedJob(created.job.id);
         return created;
@@ -318,6 +329,7 @@ export function useLinkedFolders(
     scopeKey,
     scopeType,
     scopeId,
+    canBrowse,
     nativePathLeasesSupported,
     trackJob,
     watchStartedJob,
@@ -412,7 +424,8 @@ export function useLinkedFolders(
     jobs: stateScopeKey === scopeKey ? jobs : {},
     loading: stateScopeKey === scopeKey ? loading : true,
     mutating,
-    desktopSupported: isTauri && nativePathLeasesSupported,
+    desktopSupported: isTauri && nativePathLeasesSupported ? true : canBrowse,
+    canBrowse,
     link,
     sync: (folderId: string) => run(folderId, "sync"),
     rebuild: (folderId: string) => run(folderId, "rebuild"),
