@@ -382,7 +382,8 @@ def test_real_admission_runs_accounts_concurrently_and_scopes_cancellation(cance
         async def stream(account, name):
             with generations.ActiveGeneration(events[name], run_id = name):
                 assert current_account_id() == account.account_id
-                reservation = queue.reserve(capacity = 2, config = config, tokens = 32, budget = 128)
+                # Two for the accounts; the third stays free for the owner (test_ganjalf_owner_first.py).
+                reservation = queue.reserve(capacity = 3, config = config, tokens = 32, budget = 128)
                 reservations[name] = reservation
                 ready[name].set()
                 try:
