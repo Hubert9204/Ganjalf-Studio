@@ -112,6 +112,7 @@ export const ko = {
     goTo: "새 파일을 넣을 위치",
     thisChat: "이 채팅",
     thisChatHint: "프로젝트의 다른 채팅에는 보이지 않습니다",
+    share: "프로젝트와 공유",
     projectHint: "이 프로젝트의 모든 채팅에서 사용할 수 있습니다",
     failed: "색인하지 못함",
     reading: "문서 읽는 중",

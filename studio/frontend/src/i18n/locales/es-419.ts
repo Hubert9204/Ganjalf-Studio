@@ -112,6 +112,7 @@ export const es419 = {
     goTo: "Los archivos nuevos van a",
     thisChat: "Este chat",
     thisChatHint: "Los demás chats del proyecto no los verán",
+    share: "Compartir con el proyecto",
     projectHint: "Todos los chats de este proyecto pueden usarlos",
     failed: "No se pudo indexar",
     reading: "Leyendo el documento",

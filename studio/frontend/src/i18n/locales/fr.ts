@@ -112,6 +112,7 @@ export const fr = {
     goTo: "Les nouveaux fichiers vont dans",
     thisChat: "Cette discussion",
     thisChatHint: "Les autres discussions du projet ne les verront pas",
+    share: "Partager avec le projet",
     projectHint: "Toutes les discussions de ce projet peuvent les utiliser",
     failed: "Indexation impossible",
     reading: "Lecture du document",

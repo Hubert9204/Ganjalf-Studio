@@ -112,6 +112,7 @@ export const vi = {
     goTo: "Tệp mới sẽ vào",
     thisChat: "Cuộc trò chuyện này",
     thisChatHint: "Các cuộc trò chuyện khác trong dự án sẽ không thấy",
+    share: "Chia sẻ với dự án",
     projectHint: "Mọi cuộc trò chuyện trong dự án đều dùng được",
     failed: "Không thể lập chỉ mục",
     reading: "Đang đọc tài liệu",

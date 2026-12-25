@@ -780,6 +780,72 @@ def copy_documents(
     return document_ids
 
 
+def move_thread_documents_to_project(
+    conn: sqlite3.Connection, thread_id: str, project_id: str
+) -> tuple[int, int]:
+    """Give a chat's indexed documents to its whole project, under the ids earlier answers cite and
+    without reading them again. One the project already holds stays in the chat. Returns (moved, left)."""
+    source, target = thread_scope(thread_id), project_scope(project_id)
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        held = {
+            r["sha256"]
+            for r in conn.execute("SELECT sha256 FROM documents WHERE scope=?", (target,))
+        }
+        rows = conn.execute(
+            "SELECT rowid AS seat, * FROM documents WHERE scope=? ORDER BY rowid", (source,)
+        ).fetchall()
+        documents = []
+        for row in rows:
+            if row["status"] == "completed" and row["sha256"] not in held:
+                held.add(row["sha256"])
+                documents.append(dict(row))
+        ids = {d["id"] for d in documents}
+        chunks = [
+            dict(r)
+            for r in conn.execute("SELECT * FROM chunks WHERE scope=? ORDER BY rowid", (source,))
+            if r["document_id"] in ids
+        ]
+        chunk_ids = {c["id"] for c in chunks}
+        vectors = []
+        if chunk_ids and rag_db.vec_table_exists(conn):
+            vectors = [
+                (target, r["chunk_id"], r["embedding"])
+                for r in conn.execute(
+                    "SELECT chunk_id, embedding FROM chunks_vec WHERE scope=?", (source,)
+                )
+                if r["chunk_id"] in chunk_ids
+            ]
+        # Deleted and written again, not updated: vec0 partitions by scope, and the caches follow deletes.
+        delete_documents(conn, ids, commit = False)
+        for row in documents:
+            row |= {"scope": target, "thread_id": None, "project_id": project_id}
+            row["rowid"] = row.pop("seat")
+            _insert_row(conn, "documents", row)
+        for row in chunks:
+            _insert_row(conn, "chunks", row | {"scope": target})
+        conn.executemany(
+            "INSERT INTO chunks_fts(text, chunk_id, scope) VALUES(?,?,?)",
+            [(rag_db.fts_row_text(c["text"]), c["id"], target) for c in chunks],
+        )
+        if vectors:
+            conn.executemany(
+                "INSERT INTO chunks_vec(scope, chunk_id, embedding) VALUES(?,?,?)", vectors
+            )
+        conn.commit()
+    except BaseException:
+        conn.rollback()
+        raise
+    return len(documents), len(rows) - len(documents)
+
+
+def _insert_row(conn: sqlite3.Connection, table: str, row: dict) -> None:
+    columns = ", ".join(row)
+    conn.execute(
+        f"INSERT INTO {table}({columns}) VALUES({', '.join('?' * len(row))})", tuple(row.values())
+    )
+
+
 def linked_folder_rows_exist(conn: sqlite3.Connection) -> bool:
     """Purged tombstones do not count, or every knowledge base delete would end the fast path."""
     return bool(

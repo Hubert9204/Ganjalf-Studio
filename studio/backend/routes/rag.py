@@ -705,6 +705,35 @@ def upload_project_document(
     return {"documentId": document_id, "jobId": job_id, "filename": filename}
 
 
+@router.post("/projects/{project_id}/documents/from-chat/{thread_id}")
+def share_thread_documents(
+    project_id: str,
+    thread_id: str,
+    subject: str = Depends(get_current_subject),
+) -> dict:
+    """Give the files of a chat to every chat of its project."""
+    _require_rag()
+    from core.rag import reembed
+    from storage.studio_db import get_chat_thread
+
+    scope = store.project_scope(project_id)
+    with folder_sync.scope_lock(scope):
+        _require_scope_owner("project", project_id)
+        _raise_if_scope_retired(scope, "Project is being deleted")
+        if ((get_chat_thread(thread_id) or {}).get("projectId")) != project_id:
+            raise HTTPException(status_code = 404, detail = "Chat not found in this project")
+        if (reembed.status() or {}).get("status") == "running":
+            raise HTTPException(
+                status_code = 409, detail = "Documents are being indexed again. Try when it ends."
+            )
+        conn = _rag_connection()
+        try:
+            moved, left = store.move_thread_documents_to_project(conn, thread_id, project_id)
+        finally:
+            conn.close()
+    return {"moved": moved, "left": left}
+
+
 @router.get("/projects/{project_id}/documents")
 def list_project_documents(project_id: str, subject: str = Depends(get_current_subject)) -> dict:
     _require_rag()

@@ -109,6 +109,7 @@ export const it = {
     goTo: "I nuovi file vanno in",
     thisChat: "Questa chat",
     thisChatHint: "Le altre chat del progetto non li vedono",
+    share: "Dai a tutto il progetto",
     projectHint: "Tutte le chat di questo progetto possono usarli",
     failed: "Lettura non riuscita",
     reading: "Lettura del documento",

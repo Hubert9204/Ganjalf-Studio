@@ -180,6 +180,25 @@ def seed_rag_thread_document(account) -> dict[str, str]:
     return {"thread_id": THREAD_ID, "document_id": DOCUMENT_ID}
 
 
+@seeder("rag-project-chat")
+def seed_rag_project_chat(account) -> dict[str, str]:
+    import sqlite3
+    from contextlib import closing
+
+    from utils.account_context import run_as
+    from utils.paths import studio_db_path
+
+    seed_rag_project(account)
+    with closing(sqlite3.connect(run_as(account, studio_db_path))) as conn:
+        conn.execute(
+            "INSERT INTO chat_threads (id,title,model_type,project_id,created_at,updated_at) "
+            "VALUES (?,?,'base',?,1000,1000)",
+            (THREAD_ID, KB_NAME, PROJECT_ID),
+        )
+        conn.commit()
+    return {"project_id": PROJECT_ID, **seed_rag_thread_document(account)}
+
+
 _LIST_SCOPE = (
     "the scope is not resolved to an owner, so an unknown kb/thread lists that account's own "
     "empty scope with 200 instead of 404"
@@ -266,6 +285,9 @@ FACTORIES = {
         fragment = "No file was provided",
         self_expected = (400,),
         reason = _MULTIPART,
+    ),
+    "routes.rag:POST:/projects/{project_id}/documents/from-chat/{thread_id}": Factory(
+        "rag-project-chat", fragment = "moved"
     ),
     "routes.rag:POST:/projects/{project_id}/linked-folders": Factory(
         "rag-project",

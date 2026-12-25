@@ -112,6 +112,7 @@ export const cs = {
     goTo: "Nové soubory půjdou do",
     thisChat: "Tento chat",
     thisChatHint: "Ostatní chaty v projektu je neuvidí",
+    share: "Sdílet s projektem",
     projectHint: "Mohou je používat všechny chaty v projektu",
     failed: "Indexování se nezdařilo",
     reading: "Čtení dokumentu",

@@ -567,3 +567,101 @@ def test_a_forks_copied_messages_cite_the_forks_documents(client):
         assert conn.execute("SELECT dirty FROM chat_attachment_inventory_state").fetchone()[0] == 0
     finally:
         conn.close()
+
+
+def _project_with_chats(client, *threads):
+    client.post(
+        "/api/chat/projects", json = {"id": "proj", "name": "p", "createdAt": 1, "updatedAt": 1}
+    )
+    for thread_id in threads:
+        body = {
+            "id": thread_id,
+            "title": "t",
+            "modelType": "base",
+            "createdAt": 1,
+            "projectId": "proj",
+        }
+        assert client.post("/api/chat/threads", json = body).status_code == 200
+
+
+def _found(scope, query):
+    from core.rag import retrieval
+    conn = rag_db.get_connection()
+    try:
+        return {
+            h.chunk_id.split(":")[0] for h in retrieval.retrieve_hybrid(conn, scope, query, k = 5)
+        }
+    finally:
+        conn.close()
+
+
+def test_a_chats_files_can_be_given_to_its_whole_project(client):
+    """A second chat of the project was asked about course notes only the first could read."""
+    _project_with_chats(client, "first", "second")
+    ids = [_upload(client, "first", f"n{i}.txt", f"golf hotel india {i} " * 50) for i in range(2)]
+    paths = [_stored_path(d) for d in ids]
+    chunks = _chunk_count("first")
+    assert _found(store.project_scope("proj"), "golf hotel") == set()
+
+    url = "/api/rag/projects/proj/documents/from-chat/first"
+    assert client.post(url).json() == {"moved": 2, "left": 0}
+
+    listed = client.get("/api/rag/projects/proj/documents").json()["documents"]
+    assert {d["id"] for d in listed} == set(ids)
+    assert client.get("/api/rag/threads/first/documents").json()["documents"] == []
+    assert _found(store.project_scope("proj"), "golf hotel") == set(ids)
+    assert _found(store.thread_scope("first"), "golf hotel") == set()
+    conn = rag_db.get_connection()
+    try:
+        scope = (store.project_scope("proj"),)
+        count = lambda table: conn.execute(
+            f"SELECT count(*) FROM {table} WHERE scope=?", scope
+        ).fetchone()[0]
+        assert count("chunks") + count("chunks_fts") == chunks
+        assert count("chunks_vec") == count("chunks")
+    finally:
+        conn.close()
+
+    # The files outlive the chat they came from.
+    client.request("DELETE", "/api/chat/threads", json = {"ids": ["first"]})
+    assert _document_ids(client) == set(ids) and all(os.path.isfile(p) for p in paths)
+
+
+def test_a_file_the_project_has_stays_in_the_chat(client):
+    _project_with_chats(client, "first", "second")
+    for thread_id in ("first", "second"):
+        _upload(client, thread_id, "same.txt", "golf hotel india " * 50)
+    url = "/api/rag/projects/proj/documents/from-chat/"
+    assert client.post(url + "first").json() == {"moved": 1, "left": 0}
+    assert client.post(url + "second").json() == {"moved": 0, "left": 1}
+
+
+def test_files_go_only_to_the_chats_own_project(client):
+    _project_with_chats(client, "first")
+    _create_thread(client, "outsider")
+    kept = _upload(client, "outsider", "o.txt", "sierra tango " * 50)
+    assert client.post("/api/rag/projects/proj/documents/from-chat/outsider").status_code == 404
+    assert client.post("/api/rag/projects/none/documents/from-chat/first").status_code == 404
+    assert _found(store.thread_scope("outsider"), "sierra") == {kept}
+
+
+def test_a_move_that_fails_changes_nothing(client, monkeypatch):
+    _project_with_chats(client, "first")
+    kept = _upload(client, "first", "n.txt", "golf hotel india " * 50)
+    chunks = _chunk_count("first")
+    real = store._insert_row
+
+    def broken(conn, table, row):
+        if table == "chunks":
+            raise sqlite3.OperationalError("disk full")
+        real(conn, table, row)
+
+    monkeypatch.setattr(store, "_insert_row", broken)
+    conn = rag_db.get_connection()
+    try:
+        with pytest.raises(sqlite3.OperationalError):
+            store.move_thread_documents_to_project(conn, "first", "proj")
+    finally:
+        conn.close()
+    assert _chunk_count("first") == chunks
+    assert _found(store.thread_scope("first"), "golf hotel") == {kept}

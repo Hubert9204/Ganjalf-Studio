@@ -112,6 +112,7 @@ export const de = {
     goTo: "Neue Dateien kommen in",
     thisChat: "Dieser Chat",
     thisChatHint: "Andere Chats im Projekt sehen sie nicht",
+    share: "Mit Projekt teilen",
     projectHint: "Jeder Chat in diesem Projekt kann sie verwenden",
     failed: "Indexierung fehlgeschlagen",
     reading: "Dokument wird gelesen",

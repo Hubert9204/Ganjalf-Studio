@@ -88,6 +88,7 @@ import {
   subscribeKnowledgeBasesChanged,
   listProjectDocuments,
   listThreadDocuments,
+  shareThreadDocuments,
 } from "../api/rag-api";
 import { useRagAvailabilityStore } from "../api/rag-availability";
 import { type RagDocument, isLinkedFolderManaged } from "../types/rag";
@@ -1061,6 +1062,7 @@ export function ThreadDocumentsBar({
     uploading,
     hasIndexing: threadIndexing,
     loading: threadListLoading,
+    refresh: refreshThread,
     upload,
     remove,
     retry,
@@ -1085,6 +1087,7 @@ export function ThreadDocumentsBar({
     uploading: projectUploading,
     hasIndexing: projectIndexing,
     loading: projectListLoading,
+    refresh: refreshProject,
     upload: uploadToProject,
     remove: removeFromProject,
     retry: retryProject,
@@ -1214,6 +1217,22 @@ export function ThreadDocumentsBar({
   const pickFiles = useCallback(() => {
     openFilePicker(RAG_SOURCE_UPLOAD_ACCEPT, attachIndexable);
   }, [attachIndexable]);
+  const [sharing, setSharing] = useState(false);
+  const shareWithProject = useCallback(async () => {
+    if (!projectId || !effectiveThreadId) return;
+    setSharing(true);
+    try {
+      await shareThreadDocuments(projectId, effectiveThreadId);
+      invalidateProjectSources(projectId);
+      announceProjectSourcesUpdated(projectId);
+      await Promise.all([refreshThread(), refreshProject()]);
+      toast.success(t("chatRag.projectHint"));
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : String(error));
+    } finally {
+      setSharing(false);
+    }
+  }, [projectId, effectiveThreadId, refreshThread, refreshProject, t]);
   const pickFolder = useCallback(() => pickSourceFolder(queueAttach), [queueAttach]);
 
   // Desktop drops land in the native-intent store because the drop listener lives on
@@ -1452,6 +1471,19 @@ export function ThreadDocumentsBar({
         }
         headerControls={
           <>
+            {/* A file added before the chat joined the project stays unseen by the other chats. */}
+            {projectId && documents.some((doc) => doc.status === "completed") ? (
+              <HeaderTip label={t("chatRag.projectHint")}>
+                <button
+                  type="button"
+                  disabled={scopeLocked || sharing || threadIndexing}
+                  onClick={() => void shareWithProject()}
+                  className="unsloth-files-panel-action"
+                >
+                  {t("chatRag.share")}
+                </button>
+              </HeaderTip>
+            ) : null}
             {/* Only a project chat has two scopes to choose between. */}
             {projectId ? (
               <AttachmentTargetMenu

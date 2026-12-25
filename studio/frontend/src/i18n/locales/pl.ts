@@ -112,6 +112,7 @@ export const pl = {
     goTo: "Nowe pliki trafiają do",
     thisChat: "Ten czat",
     thisChatHint: "Inne czaty w projekcie ich nie zobaczą",
+    share: "Udostępnij projektowi",
     projectHint: "Każdy czat w tym projekcie może ich używać",
     failed: "Nie udało się zindeksować",
     reading: "Czytanie dokumentu",

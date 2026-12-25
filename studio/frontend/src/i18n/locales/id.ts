@@ -112,6 +112,7 @@ export const id = {
     goTo: "File baru masuk ke",
     thisChat: "Chat ini",
     thisChatHint: "Chat lain di proyek tidak akan melihatnya",
+    share: "Bagikan ke proyek",
     projectHint: "Semua chat di proyek ini dapat memakainya",
     failed: "Gagal mengindeks",
     reading: "Membaca dokumen",

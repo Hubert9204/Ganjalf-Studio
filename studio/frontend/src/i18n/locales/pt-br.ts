@@ -112,6 +112,7 @@ export const ptBR = {
     goTo: "Novos arquivos vão para",
     thisChat: "Este chat",
     thisChatHint: "Os outros chats do projeto não os verão",
+    share: "Compartilhar com o projeto",
     projectHint: "Todos os chats deste projeto podem usá-los",
     failed: "Não foi possível indexar",
     reading: "Lendo o documento",

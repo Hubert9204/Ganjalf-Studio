@@ -109,6 +109,7 @@ export const en = {
     goTo: "New files go to",
     thisChat: "This chat",
     thisChatHint: "Other chats in the project won't see them",
+    share: "Share with project",
     projectHint: "Every chat in this project can use them",
     failed: "Couldn't index",
     reading: "Reading document",

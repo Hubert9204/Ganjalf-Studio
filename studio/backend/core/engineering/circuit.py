@@ -134,6 +134,26 @@ def _strings(value: Any, what: str, pattern: re.Pattern, limit: int) -> list[str
     return out
 
 
+# "E1 out 0 a 0 1 * buffer": ngspice reads the star as a value, not as the comment it is meant to be.
+_LATE_COMMENT = re.compile(r"^(\s*[A-Za-z]\w*\s[^'\"{}=*;(]*?)\s\*\s+(?=[^\W\d])")
+_GAIN_SOURCE = re.compile(
+    r"^\s*([EG])\w*((?:\s+[\w#+-]+){3})\s+[-+]?[\d.]+\w*\s*(?:;.*)?$", re.IGNORECASE
+)
+
+
+def _check_part(line: str, following: str) -> str:
+    """The line, or an error that names the missing node: ngspice says only "not enough parameters"."""
+    line = _LATE_COMMENT.sub(r"\1 ; ", line)
+    found = _GAIN_SOURCE.match(line)
+    if found and not following.lstrip().startswith("+"):
+        letter = found.group(1).upper()
+        raise EngineeringError(
+            f"{line.strip()[:80]!r} has three nodes: a {letter} source takes four, then the gain "
+            f"({letter}1 out+ out- in+ in- gain). Its output is between two nodes, often one and 0."
+        )
+    return line
+
+
 def clean_netlist(text: str, workdir: str, directory: Path) -> tuple[str, list[str]]:
     """The netlist without the lines Ganjalf writes itself, and a note for each kind left out."""
     if _COMMANDS.search(text):
@@ -163,14 +183,15 @@ def clean_netlist(text: str, workdir: str, directory: Path) -> tuple[str, list[s
     kept, dropped = [], []
     lines = text.replace("\r", "").split("\n")
     skipping = False
-    for line in lines:
+    for number, line in enumerate(lines):
         if line.lstrip().startswith("+") and skipping:
             continue
         skipping = bool(_OWN.match(line))
         if skipping:
             dropped.append(line.strip()[:60])
         else:
-            kept.append(line)
+            following = lines[number + 1] if number + 1 < len(lines) else ""
+            kept.append(_check_part(line, following))
     if not any(re.match(r"^\s*[A-Za-z]\w*\s+\S+\s+\S+", line) for line in kept):
         raise EngineeringError("the netlist has no parts")
     notes = [l for l in dropped if l.lower() != ".end"]

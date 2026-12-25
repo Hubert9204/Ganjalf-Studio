@@ -113,6 +113,7 @@ export const ja = {
     goTo: "新しいファイルの追加先",
     thisChat: "このチャット",
     thisChatHint: "プロジェクト内の他のチャットには表示されません",
+    share: "プロジェクトと共有",
     projectHint: "このプロジェクトのすべてのチャットで使えます",
     failed: "インデックスできませんでした",
     reading: "文書を読み取り中",

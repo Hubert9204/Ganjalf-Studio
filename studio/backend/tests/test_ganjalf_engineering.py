@@ -306,6 +306,30 @@ def test_offered_where_the_folder_holds_a_circuit(tmp_path):
     ] == ["simulate_digital"]
 
 
+def test_a_gain_source_with_a_node_missing_is_explained(tmp_path):
+    """The model read "not enough parameters", blamed ngspice and changed the kind of source."""
+    from core.engineering import circuit
+    from core.engineering.programs import EngineeringError
+
+    def clean(line):
+        return circuit.clean_netlist(f"* t\nV1 in 0 1\n{line}\n", str(tmp_path), tmp_path)[0]
+
+    for wrong in ("EAMP OUT N2 0 1.586", "g1 out a b 1m", "E1 out n2 0 1e5 ; buffer"):
+        with pytest.raises(EngineeringError, match = "has three nodes"):
+            clean(wrong)
+    for right in (
+        "E1 out 0 n2 0 1",
+        "E1 out 0 a 0\n+ 2",
+        "E1 out 0 a\n+ 0 2",
+        "E1 out 0 VALUE={V(a)*2}",
+        "E1 out 0 vol='v(a) * two'",
+        "B1 out 0 V=V(a) * gain",
+        "R1 a b 1k",
+    ):
+        assert right in clean(right)
+    assert "E1 out 0 n2 0 1 ; buffer ideale" in clean("E1 out 0 n2 0 1 * buffer ideale")
+
+
 def test_the_simulators_run_in_auto_without_asking():
     from core.inference.tools import is_high_risk_tool_call as asks
 

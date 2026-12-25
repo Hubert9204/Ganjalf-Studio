@@ -112,6 +112,7 @@ export const nl = {
     goTo: "Nieuwe bestanden gaan naar",
     thisChat: "Deze chat",
     thisChatHint: "Andere chats in het project zien ze niet",
+    share: "Delen met project",
     projectHint: "Elke chat in dit project kan ze gebruiken",
     failed: "Indexeren mislukt",
     reading: "Document lezen",

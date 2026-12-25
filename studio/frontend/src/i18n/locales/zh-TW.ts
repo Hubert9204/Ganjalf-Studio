@@ -112,6 +112,7 @@ export const zhTW = {
     goTo: "新檔案新增至",
     thisChat: "此聊天",
     thisChatHint: "專案中的其他聊天看不到它們",
+    share: "與專案共用",
     projectHint: "此專案中的所有聊天都可以使用",
     failed: "無法建立索引",
     reading: "正在讀取文件",

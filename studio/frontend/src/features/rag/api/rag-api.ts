@@ -240,6 +240,17 @@ export async function listProjectDocuments(
   return data.documents ?? [];
 }
 
+/** Gives a chat's files to every chat of its project, without reading them again. */
+export function shareThreadDocuments(
+  projectId: string,
+  threadId: string,
+): Promise<{ moved: number; left: number }> {
+  return ragRequest(
+    `/projects/${encodeURIComponent(projectId)}/documents/from-chat/${encodeURIComponent(threadId)}`,
+    { method: "POST" },
+  );
+}
+
 export function uploadProjectDocument(
   projectId: string,
   file: UploadSource,

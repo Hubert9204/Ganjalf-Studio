@@ -112,6 +112,7 @@ export const tr = {
     goTo: "Yeni dosyaların yeri",
     thisChat: "Bu sohbet",
     thisChatHint: "Projedeki diğer sohbetler bunları görmez",
+    share: "Projeyle paylaş",
     projectHint: "Bu projedeki tüm sohbetler kullanabilir",
     failed: "Dizine eklenemedi",
     reading: "Belge okunuyor",

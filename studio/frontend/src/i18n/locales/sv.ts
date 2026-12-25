@@ -109,6 +109,7 @@ export const sv = {
     goTo: "Nya filer hamnar i",
     thisChat: "Den här chatten",
     thisChatHint: "Andra chattar i projektet ser dem inte",
+    share: "Dela med projektet",
     projectHint: "Alla chattar i projektet kan använda dem",
     failed: "Kunde inte indexeras",
     reading: "Läser dokumentet",
