@@ -240,11 +240,9 @@ def _sources(directory: Path, given: Any) -> list[str]:
                 raise EngineeringError(f"{str(name)[:60]!r}: a .v, .sv or .vhd name, and its text")
             programs.write(directory / name, text)
     order = directory / "order.txt"
-    known = []
-    if order.is_file() and not order.is_symlink():
-        known = order.read_text(encoding = "utf-8").splitlines()
+    known = (programs.read_text(order) or "").splitlines()
     names = [n for n in dict.fromkeys([*known, *(given or {})]) if _FILE.match(n)]
-    names = [n for n in names if (directory / n).is_file() and not (directory / n).is_symlink()]
+    names = [n for n in names if programs.read_text(directory / n) is not None]
     if not names:
         raise EngineeringError("there are no saved files of this name: give files")
     programs.write(order, "\n".join(names) + "\n")
@@ -277,12 +275,8 @@ def simulate(
     vhdl = [n for n in names if n.lower().endswith((".vhd", ".vhdl"))]
     if vhdl and len(vhdl) != len(names):
         raise EngineeringError("one simulation holds either Verilog or VHDL files, not both")
-    build = directory / "build"
-    if build.is_symlink():
-        raise EngineeringError("hdl build folder is linked to another place")
-    build.mkdir(exist_ok = True)
-    for old in (directory / _WAVES, directory / "waves.png"):
-        old.unlink(missing_ok = True)
+    build = programs.subfolder(directory, "build")
+    programs.remove(directory, _WAVES, "waves.png")
 
     def step(argv: list[str], reads: tuple[str, ...]) -> tuple[int, str]:
         return programs.run(
@@ -332,7 +326,7 @@ def simulate(
     code, said = step(runs, reads)
     lines = [l for l in _lines(said, directory, 10_000) if not l.startswith("VCD info:")]
     failed = [l for l in lines if _FAILED.search(l) and not _NO_FAILURE.search(l)]
-    checks = any(_CHECKS.search(_text(directory / n)) for n in names)
+    checks = any(_CHECKS.search(programs.read_text(directory / n) or "") for n in names)
     answer["output"] = _lines("\n".join(lines), directory)
     answer["exit_code"] = code
     if failed:
@@ -367,10 +361,3 @@ def simulate(
     else:
         answer["next"] = "It does not work yet: find the cause from the messages and the waves."
     return answer
-
-
-def _text(path: Path) -> str:
-    try:
-        return path.read_text(encoding = "utf-8", errors = "replace")
-    except OSError:
-        return ""

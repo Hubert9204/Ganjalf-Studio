@@ -194,7 +194,7 @@ def work(
             f"{analysis!r} (ac dec 50, a longer tran step), or fewer runs"
         )
     data = directory / "spread.txt"
-    data.unlink(missing_ok = True)
+    programs.remove(directory, data.name)
     programs.write(directory / "spread.cir", deck(netlist, analysis, signals, given, todo))
     try:
         said = run("spread.cir")
@@ -213,7 +213,7 @@ def work(
                     }
                 )
     finally:
-        data.unlink(missing_ok = True)
+        programs.remove(directory, data.name)
     if len(read) != len(todo):
         raise EngineeringError(
             f"tolerances: {len(read)} circuits of {len(todo)} were simulated, so none is counted: {said.strip()[-400:]}"

@@ -184,7 +184,10 @@ def clean_netlist(text: str, workdir: str, directory: Path) -> tuple[str, list[s
             raise EngineeringError(f"{given} is not a file of this chat's folder")
         if os.path.getsize(full) > _MOST_LIBRARY:
             raise EngineeringError(f"{given} is too large")
-        if _COMMANDS.search(Path(full).read_text(encoding = "utf-8", errors = "replace")):
+        library = programs.read_text(Path(full))
+        if library is None:
+            raise EngineeringError(f"{given}: this library cannot be read")
+        if _COMMANDS.search(library):
             raise EngineeringError(f"{given} holds commands (.control or *#), not only parts")
         here = os.path.relpath(full, os.path.realpath(directory)).replace(os.sep, "/")
         return match.group(0)[: match.start(2) - match.start(0)] + f'"{here}"'
@@ -445,15 +448,12 @@ def simulate(
         if left_out:
             notes.append(f"Left out of the netlist, Ganjalf writes them: {'; '.join(left_out[:6])}")
         programs.write(saved, netlist)
-    elif saved.is_file() and not saved.is_symlink():
-        netlist, _ = clean_netlist(saved.read_text(encoding = "utf-8"), workdir, directory)
+    elif (kept := programs.read_text(saved)) is not None:
+        netlist, _ = clean_netlist(kept, workdir, directory)
     else:
         raise EngineeringError("there is no saved circuit of this name: give the netlist")
 
-    for old in directory.glob("a*_*.txt"):
-        old.unlink()
-    for old in ("plot.png", "data.csv"):
-        (directory / old).unlink(missing_ok = True)
+    programs.remove(directory, "a*_*.txt", "plot.png", "data.csv")
     programs.write(directory / "run.cir", deck(netlist, analyses, signals, measures))
 
     def run(file: str) -> tuple[int, str]:
@@ -594,8 +594,7 @@ def _outcome(
         files.append(place + "plot.png")
         answer["plot"] = place + "plot.png"
     answer["files"] = files
-    for old in directory.glob("a*_*.txt"):
-        old.unlink()
+    programs.remove(directory, "a*_*.txt")
     if any("out of range for db" in line for line in complaints):
         answer.setdefault("notes", []).append(
             "A signal is zero in the ac analysis: the source needs 'ac 1' in its line."
