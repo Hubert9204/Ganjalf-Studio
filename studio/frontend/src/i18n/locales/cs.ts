@@ -96,6 +96,8 @@ export const cs = {
     runSettings: "Nastavení běhu",
   },
   chatRag: {
+    noneInFolder: "V této složce nejsou podporované soubory",
+    folderCut: "Přidáno prvních {count} souborů. Pro ostatní vyberte menší složku.",
     openSettings: "Otevřít Znalosti v Nastavení",
     showFiles: "Zobrazit soubory",
     hideFiles: "Skrýt soubory",

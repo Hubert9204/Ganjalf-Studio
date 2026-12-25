@@ -96,6 +96,8 @@ export const fa = {
     runSettings: "تنظیمات اجرا",
   },
   chatRag: {
+    noneInFolder: "در آن پوشه فایل پشتیبانی‌شده‌ای نیست",
+    folderCut: "{count} فایل نخست افزوده شد. برای بقیه پوشهٔ کوچک‌تری انتخاب کنید.",
     openSettings: "باز کردن دانش در تنظیمات",
     showFiles: "نمایش فایل‌ها",
     hideFiles: "پنهان کردن فایل‌ها",

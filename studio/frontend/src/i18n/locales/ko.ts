@@ -96,6 +96,8 @@ export const ko = {
     runSettings: "실행 설정",
   },
   chatRag: {
+    noneInFolder: "해당 폴더에 지원되는 파일이 없습니다",
+    folderCut: "처음 {count}개 파일을 추가했습니다. 나머지는 더 작은 폴더를 선택하세요.",
     openSettings: "설정에서 지식 열기",
     showFiles: "파일 표시",
     hideFiles: "파일 숨기기",

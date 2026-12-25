@@ -26,6 +26,8 @@
 | Lingua dell'OCR | solo inglese | lingua del computer più inglese | OCR vero in italiano: 0,6 s a pagina su un processore |
 | Cartella del computer per un ospite | impossibile dal browser | Impostazioni, Account, «Cartelle da consultare» | due browser, server vero, vettori finti |
 | Cartella del computer per il proprietario, dal browser | solo con l'app desktop | progetto, Fonti, «Add folder» | browser e server veri, vettori finti |
+| Cartella intera dal proprio computer, anche da fuori | solo nelle fonti di un progetto; nella chat e negli archivi un file o più file alla volta | «Aggiungi cartella» anche nella chat e negli archivi: prende i documenti di tutte le sottocartelle, fino a 2000; dei file resta il nome, non quello della sottocartella | browser e server veri, vettori finti; test automatici |
+| Scritte della chat | in inglese per file, permessi, conferme e pulsanti sotto le risposte | nella lingua dell'utente, in 25 lingue | browser vero in italiano; test automatici |
 | Copia dell'archivio | raddoppiava lo spazio | copia senza peso dove il disco la permette; altrimenti, oltre 1 GB, nessuna copia | test automatici e server vero (0 copie, originali identici) |
 | Formule rovinate nel testo dei PDF | citate come se fossero giuste | la ricerca segnala i passaggi sospetti; `view_document_page` mostra la pagina stampata | test automatici; con un modello vero 4 formule su 4 |
 | Documento scritto per ingannare | poteva chiudere il proprio riquadro, fingersi un'altra fonte, o far sparire le citazioni della risposta | il testo resta nel suo riquadro col suo nome; al modello è detto che è informazione, non un ordine | test automatici; un modello vero ha ignorato e segnalato l'istruzione nascosta |

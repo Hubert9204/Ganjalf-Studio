@@ -96,6 +96,8 @@ export const nl = {
     runSettings: "Uitvoeringsinstellingen",
   },
   chatRag: {
+    noneInFolder: "Geen ondersteunde bestanden in die map",
+    folderCut: "De eerste {count} bestanden zijn toegevoegd. Kies voor de rest een kleinere map.",
     openSettings: "Kennis openen in Instellingen",
     showFiles: "Bestanden tonen",
     hideFiles: "Bestanden verbergen",

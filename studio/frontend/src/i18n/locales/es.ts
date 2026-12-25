@@ -96,6 +96,8 @@ export const es = {
     runSettings: "Ajustes de ejecución",
   },
   chatRag: {
+    noneInFolder: "No hay archivos compatibles en esa carpeta",
+    folderCut: "Se añadieron los primeros {count} archivos. Para el resto, elige una carpeta más pequeña.",
     openSettings: "Abrir Conocimiento en Ajustes",
     showFiles: "Mostrar archivos",
     hideFiles: "Ocultar archivos",

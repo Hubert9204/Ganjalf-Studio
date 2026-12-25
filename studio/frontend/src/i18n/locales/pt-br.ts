@@ -96,6 +96,8 @@ export const ptBR = {
     runSettings: "Configurações de execução",
   },
   chatRag: {
+    noneInFolder: "Nenhum arquivo compatível nessa pasta",
+    folderCut: "Os primeiros {count} arquivos foram adicionados. Para os demais, escolha uma pasta menor.",
     openSettings: "Abrir Conhecimento nas configurações",
     showFiles: "Mostrar arquivos",
     hideFiles: "Ocultar arquivos",

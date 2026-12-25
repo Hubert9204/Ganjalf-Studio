@@ -96,6 +96,8 @@ export const zhCN = {
     runSettings: "运行设置",
   },
   chatRag: {
+    noneInFolder: "该文件夹中没有支持的文件",
+    folderCut: "已添加前 {count} 个文件。其余文件请选择较小的文件夹。",
     openSettings: "在设置中打开知识",
     showFiles: "显示文件",
     hideFiles: "隐藏文件",

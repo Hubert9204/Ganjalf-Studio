@@ -96,6 +96,8 @@ export const hi = {
     runSettings: "रन सेटिंग्स",
   },
   chatRag: {
+    noneInFolder: "उस फ़ोल्डर में कोई समर्थित फ़ाइल नहीं है",
+    folderCut: "पहली {count} फ़ाइलें जोड़ी गईं। बाकी के लिए छोटा फ़ोल्डर चुनें।",
     openSettings: "सेटिंग्स में नॉलेज खोलें",
     showFiles: "फ़ाइलें दिखाएँ",
     hideFiles: "फ़ाइलें छिपाएँ",

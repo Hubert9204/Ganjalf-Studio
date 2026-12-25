@@ -96,6 +96,8 @@ export const ar = {
     runSettings: "إعدادات التشغيل",
   },
   chatRag: {
+    noneInFolder: "لا توجد ملفات مدعومة في هذا المجلد",
+    folderCut: "أُضيفت أول {count} ملف. اختر مجلدًا أصغر للباقي.",
     openSettings: "فتح المعرفة في الإعدادات",
     showFiles: "إظهار الملفات",
     hideFiles: "إخفاء الملفات",

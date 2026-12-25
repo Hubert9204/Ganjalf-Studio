@@ -96,6 +96,8 @@ export const de = {
     runSettings: "Ausführungseinstellungen",
   },
   chatRag: {
+    noneInFolder: "Keine unterstützten Dateien in diesem Ordner",
+    folderCut: "Die ersten {count} Dateien wurden hinzugefügt. Wähle für die übrigen einen kleineren Ordner.",
     openSettings: "Wissen in den Einstellungen öffnen",
     showFiles: "Dateien anzeigen",
     hideFiles: "Dateien ausblenden",

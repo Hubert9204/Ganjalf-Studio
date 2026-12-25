@@ -96,6 +96,8 @@ export const id = {
     runSettings: "Pengaturan jalan",
   },
   chatRag: {
+    noneInFolder: "Tidak ada file yang didukung di folder itu",
+    folderCut: "{count} file pertama ditambahkan. Untuk sisanya, pilih folder yang lebih kecil.",
     openSettings: "Buka Pengetahuan di Pengaturan",
     showFiles: "Tampilkan file",
     hideFiles: "Sembunyikan file",

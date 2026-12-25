@@ -71,6 +71,7 @@ import {
   useNativeAttachmentTargetKey,
   useNativeIntentStore,
 } from "@/features/native-intents";
+import { isTauri } from "@/lib/api-base";
 import { openFilePicker } from "@/lib/open-file-picker";
 import { toast } from "@/lib/toast";
 import {
@@ -101,6 +102,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { STAGE_LABELS } from "./document-status-chip";
+import { pickSourceFolder } from "./pick-source-folder";
 import {
   type KnowledgeBaseFocus,
   KnowledgeBaseDialog,
@@ -1212,6 +1214,7 @@ export function ThreadDocumentsBar({
   const pickFiles = useCallback(() => {
     openFilePicker(RAG_SOURCE_UPLOAD_ACCEPT, attachIndexable);
   }, [attachIndexable]);
+  const pickFolder = useCallback(() => pickSourceFolder(queueAttach), [queueAttach]);
 
   // Desktop drops land in the native-intent store because the drop listener lives on
   // the chat page; only the chat that received the OS drop may drain its batch.
@@ -1474,6 +1477,17 @@ export function ThreadDocumentsBar({
                 {t("chatRag.addFiles")}
               </button>
             </HeaderTip>
+            {/* The desktop app links folders in the project instead. */}
+            {isTauri ? null : (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={pickFolder}
+                className="unsloth-files-panel-action"
+              >
+                {t("chatUi.addFolder")}
+              </button>
+            )}
           </>
         }
       >

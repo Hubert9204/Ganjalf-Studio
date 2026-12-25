@@ -96,6 +96,8 @@ export const he = {
     runSettings: "הגדרות הרצה",
   },
   chatRag: {
+    noneInFolder: "אין קבצים נתמכים בתיקייה הזו",
+    folderCut: "נוספו {count} הקבצים הראשונים. לשאר, בחרו תיקייה קטנה יותר.",
     openSettings: "פתיחת ידע בהגדרות",
     showFiles: "הצגת הקבצים",
     hideFiles: "הסתרת הקבצים",

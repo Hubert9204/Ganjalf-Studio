@@ -96,6 +96,8 @@ export const th = {
     runSettings: "การตั้งค่าการรัน",
   },
   chatRag: {
+    noneInFolder: "ไม่มีไฟล์ที่รองรับในโฟลเดอร์นั้น",
+    folderCut: "เพิ่ม {count} ไฟล์แรกแล้ว สำหรับไฟล์ที่เหลือ เลือกโฟลเดอร์ที่เล็กกว่า",
     openSettings: "เปิดความรู้ในการตั้งค่า",
     showFiles: "แสดงไฟล์",
     hideFiles: "ซ่อนไฟล์",

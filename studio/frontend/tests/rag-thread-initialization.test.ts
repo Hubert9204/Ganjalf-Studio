@@ -177,6 +177,8 @@ function harness(
           select({ threadListItem: { id: itemId } }),
       },
       "@/i18n": englishI18n,
+      "@/lib/api-base": { isTauri: false },
+      "./pick-source-folder": { pickSourceFolder: () => {} },
       "@/lib/utils": { cn: () => "" },
       "@/features/chat/stores/chat-runtime-store": {
         useChatRuntimeStore: store,

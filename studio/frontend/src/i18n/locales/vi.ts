@@ -96,6 +96,8 @@ export const vi = {
     runSettings: "Cài đặt chạy",
   },
   chatRag: {
+    noneInFolder: "Thư mục đó không có tệp được hỗ trợ",
+    folderCut: "Đã thêm {count} tệp đầu tiên. Với các tệp còn lại, hãy chọn thư mục nhỏ hơn.",
     openSettings: "Mở Kiến thức trong Cài đặt",
     showFiles: "Hiện tệp",
     hideFiles: "Ẩn tệp",

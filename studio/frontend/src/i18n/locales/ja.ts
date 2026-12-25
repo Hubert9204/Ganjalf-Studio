@@ -97,6 +97,8 @@ export const ja = {
     runSettings: "実行設定",
   },
   chatRag: {
+    noneInFolder: "そのフォルダーに対応ファイルがありません",
+    folderCut: "最初の {count} 件を追加しました。残りは小さいフォルダーを選んでください。",
     openSettings: "設定でナレッジを開く",
     showFiles: "ファイルを表示",
     hideFiles: "ファイルを隠す",

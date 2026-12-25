@@ -96,6 +96,8 @@ export const fr = {
     runSettings: "Paramètres d'exécution",
   },
   chatRag: {
+    noneInFolder: "Aucun fichier pris en charge dans ce dossier",
+    folderCut: "Les {count} premiers fichiers ont été ajoutés. Pour les autres, choisissez un dossier plus petit.",
     openSettings: "Ouvrir Connaissances dans les paramètres",
     showFiles: "Afficher les fichiers",
     hideFiles: "Masquer les fichiers",

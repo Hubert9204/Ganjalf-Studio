@@ -99,6 +99,8 @@ const { ThreadDocumentsBar } = loadWithStubs<typeof BarModule>(
         select({ threadListItem: { id: "local-1" } }),
     },
     "@/i18n": englishI18n,
+    "@/lib/api-base": { isTauri: false },
+    "./pick-source-folder": { pickSourceFolder: () => {} },
     "@/lib/utils": {
       cn: (...classes: unknown[]) => classes.filter(Boolean).join(" "),
     },

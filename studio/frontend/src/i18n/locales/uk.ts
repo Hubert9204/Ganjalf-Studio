@@ -96,6 +96,8 @@ export const uk = {
     runSettings: "Налаштування запуску",
   },
   chatRag: {
+    noneInFolder: "У цій папці немає підтримуваних файлів",
+    folderCut: "Додано перші {count} файлів. Для решти виберіть меншу папку.",
     openSettings: "Відкрити «Знання» в налаштуваннях",
     showFiles: "Показати файли",
     hideFiles: "Сховати файли",

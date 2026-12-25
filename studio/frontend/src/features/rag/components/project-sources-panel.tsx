@@ -5,8 +5,6 @@ import { Button } from "@/components/ui/button";
 import { useNativeFileDrop } from "@/features/native-intents";
 import type { NativeIntent } from "@/features/native-intents";
 import { isTauri } from "@/lib/api-base";
-import { MAX_FOLDER_FILES, openFolderPicker } from "@/lib/dropped-folders";
-import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { PlusSignIcon } from "@hugeicons/core-free-icons";
 import { FolderAddIcon } from "@/lib/folder-icons";
@@ -25,11 +23,8 @@ import {
 } from "./linked-folder-groups";
 import { LinkedFoldersManager } from "./linked-folders-manager";
 import { ProjectSourceChip } from "./project-source-chip";
-import {
-  RAG_SOURCE_UPLOAD_ACCEPT,
-  SUPPORTED_SOURCES_HINT,
-  isSupportedSourceName,
-} from "./source-drop-policy";
+import { pickSourceFolder } from "./pick-source-folder";
+import { RAG_SOURCE_UPLOAD_ACCEPT } from "./source-drop-policy";
 import {
   type RagUploadItem,
   fileItems,
@@ -83,23 +78,7 @@ export function ProjectSourcesPanel({ projectId }: { projectId: string }) {
     [projectId, retry],
   );
 
-  const pickFolder = useCallback(() => {
-    openFolderPicker(({ files: supported, truncated }) => {
-      if (supported.length === 0) {
-        toast.info("No supported files in that folder", {
-          description: SUPPORTED_SOURCES_HINT,
-        });
-        return;
-      }
-      if (truncated > 0) {
-        toast.info(`Added the first ${MAX_FOLDER_FILES} files`, {
-          description:
-            "The rest were left out. Pick a smaller folder for them.",
-        });
-      }
-      handleItems(fileItems(supported));
-    }, isSupportedSourceName);
-  }, [handleItems]);
+  const pickFolder = useCallback(() => pickSourceFolder(handleItems), [handleItems]);
 
   const groups = useMemo(() => groupByLinkedFolder(documents), [documents]);
   const folderNames = useLinkedFolderNames(

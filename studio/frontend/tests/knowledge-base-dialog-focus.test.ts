@@ -8,6 +8,7 @@ import {
   stubJsxRuntime,
   type StubElement,
 } from "./helpers/module-stubs.ts";
+import { englishI18n } from "./helpers/english.ts";
 
 // A small hook host; a StrictMode mount runs effects, cleanups, then effects again, as React 19 does.
 
@@ -140,6 +141,9 @@ function harness(
       "@/lib/toast": {
         toast: { error: (message: string) => errors.push(message) },
       },
+      "@/i18n": englishI18n,
+      "@/lib/api-base": { isTauri: false },
+      "./pick-source-folder": { pickSourceFolder: () => {} },
       "@/lib/utils": { cn: () => "" },
       "../api/rag-api": {
         listKnowledgeBases: () => lister(),

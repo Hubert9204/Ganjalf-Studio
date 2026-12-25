@@ -33,6 +33,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { useT } from "@/i18n";
+import { isTauri } from "@/lib/api-base";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
@@ -47,6 +49,7 @@ import { useRagAvailabilityStore } from "../api/rag-availability";
 import { type KnowledgeBase, isLinkedFolderManaged } from "../types/rag";
 import { DocumentStatusChip } from "./document-status-chip";
 import { LinkedFoldersManager } from "./linked-folders-manager";
+import { pickSourceFolder } from "./pick-source-folder";
 import { RAG_SOURCE_UPLOAD_ACCEPT } from "./source-drop-policy";
 import { embeddedSummary } from "./source-folder-copy";
 import { type RagUploadItem, useRagDocuments } from "./use-rag-documents";
@@ -491,6 +494,7 @@ function KnowledgeBaseDocuments({
   onUploadsStarted: () => void;
   onBack: () => void;
 }) {
+  const t = useT();
   const lister = useCallback(() => listKnowledgeBaseDocuments(kb.id), [kb.id]);
   const { documents, loading, uploading, refresh, upload, remove, retry, canRetry } =
     useRagDocuments({ type: "kb", kbId: kb.id }, lister);
@@ -523,15 +527,22 @@ function KnowledgeBaseDocuments({
       ref={nativeDropTarget}
       {...dropProps}
     >
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Button variant="ghost" size="sm" onClick={onBack}>
           <HugeiconsIcon icon={ChevronLeftStandardIcon} className="size-4" />
-          All knowledge bases
+          {t("browser.back")}
         </Button>
-        <Button size="sm" onClick={() => fileInputRef.current?.click()}>
-          {uploading ? <Spinner /> : <HugeiconsIcon icon={Upload01Icon} className="size-3.5" />}
-          Upload
-        </Button>
+        <div className="flex items-center gap-2">
+          {isTauri ? null : (
+            <Button size="sm" variant="outline" onClick={() => pickSourceFolder(enqueue)}>
+              {t("chatUi.addFolder")}
+            </Button>
+          )}
+          <Button size="sm" onClick={() => fileInputRef.current?.click()}>
+            {uploading ? <Spinner /> : <HugeiconsIcon icon={Upload01Icon} className="size-3.5" />}
+            {t("chatRag.addFiles")}
+          </Button>
+        </div>
         <input
           ref={fileInputRef}
           type="file"

@@ -93,6 +93,8 @@ export const sv = {
     runSettings: "Körinställningar",
   },
   chatRag: {
+    noneInFolder: "Inga filer som stöds i mappen",
+    folderCut: "De första {count} filerna lades till. Välj en mindre mapp för resten.",
     openSettings: "Öppna Kunskap i inställningarna",
     showFiles: "Visa filer",
     hideFiles: "Dölj filer",

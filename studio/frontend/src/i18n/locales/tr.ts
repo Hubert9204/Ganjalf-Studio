@@ -96,6 +96,8 @@ export const tr = {
     runSettings: "Çalıştırma ayarları",
   },
   chatRag: {
+    noneInFolder: "Bu klasörde desteklenen dosya yok",
+    folderCut: "İlk {count} dosya eklendi. Kalanlar için daha küçük bir klasör seçin.",
     openSettings: "Ayarlar'da Bilgi'yi aç",
     showFiles: "Dosyaları göster",
     hideFiles: "Dosyaları gizle",

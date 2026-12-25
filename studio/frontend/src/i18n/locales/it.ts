@@ -93,6 +93,8 @@ export const it = {
     runSettings: "Impostazioni di esecuzione",
   },
   chatRag: {
+    noneInFolder: "Nessun file utilizzabile in quella cartella",
+    folderCut: "Aggiunti i primi {count} file. Gli altri sono rimasti fuori: per aggiungerli scegli una cartella più piccola.",
     openSettings: "Apri Conoscenza nelle Impostazioni",
     showFiles: "Mostra i file",
     hideFiles: "Nascondi i file",

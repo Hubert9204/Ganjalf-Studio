@@ -96,6 +96,8 @@ export const pl = {
     runSettings: "Ustawienia uruchamiania",
   },
   chatRag: {
+    noneInFolder: "Brak obsługiwanych plików w tym folderze",
+    folderCut: "Dodano pierwsze {count} plików. Dla pozostałych wybierz mniejszy folder.",
     openSettings: "Otwórz Wiedzę w Ustawieniach",
     showFiles: "Pokaż pliki",
     hideFiles: "Ukryj pliki",

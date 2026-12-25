@@ -96,6 +96,8 @@ export const zhTW = {
     runSettings: "執行設定",
   },
   chatRag: {
+    noneInFolder: "該資料夾中沒有支援的檔案",
+    folderCut: "已新增前 {count} 個檔案。其餘檔案請選擇較小的資料夾。",
     openSettings: "在設定中開啟知識",
     showFiles: "顯示檔案",
     hideFiles: "隱藏檔案",

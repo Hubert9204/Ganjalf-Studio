@@ -93,6 +93,8 @@ export const en = {
     runSettings: "Run settings",
   },
   chatRag: {
+    noneInFolder: "No supported files in that folder",
+    folderCut: "Added the first {count} files. The rest were left out: pick a smaller folder for them.",
     openSettings: "Open Knowledge in Settings",
     showFiles: "Show files",
     hideFiles: "Hide files",
