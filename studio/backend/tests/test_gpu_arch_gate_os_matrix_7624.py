@@ -709,7 +709,7 @@ def _run_auto_load(
     launches = []
 
     class _Process:
-        pid = 123
+        pid = 2**22 + 123  # above any real pid
         stdout = ()
 
         def __init__(self, code):

@@ -234,7 +234,7 @@ def _drive_load(backend, gguf, **intent_kwargs):
     launches = []
 
     class _Process:
-        pid = 123
+        pid = 2**22 + 123  # above any real pid
         stdout = ()
         returncode = None
 

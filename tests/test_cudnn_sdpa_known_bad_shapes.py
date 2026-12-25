@@ -516,11 +516,11 @@ def test_aot_compiled_call_follows_a_later_policy(cudnn_sdp_on, probe_dq_nan, ba
         for policy in policies * 2:
             with sdpa_kernel(policy):
                 before = _sdp_flags()
-                ratio = (fn(q, k, v) / q).detach().flatten()[0].item()
-                expected = 3.0 if hit and policy is CUDNN_MATH else 2.0
-                assert ratio == pytest.approx(expected, rel = 0.01), (s_kv, policy)  # fp16 2q / 3q
-                eager = (wrapped(q, k, v) / q).detach().flatten()[0].item()
-                assert eager == pytest.approx(expected, rel = 0.01)
+                # Compared whole, not as a ratio: an fp16 randn draws an exact 0, and 0 / 0 is nan.
+                expected = q.detach() * (3.0 if hit and policy is CUDNN_MATH else 2.0)
+                compiled = fn(q, k, v).detach()
+                assert torch.allclose(compiled, expected, rtol = 0.01), (s_kv, policy)
+                assert torch.allclose(wrapped(q, k, v).detach(), expected, rtol = 0.01)
                 assert _sdp_flags() == before
     assert torch.backends.cuda.cudnn_sdp_enabled()
 
