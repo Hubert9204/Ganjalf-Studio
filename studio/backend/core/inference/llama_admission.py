@@ -14,6 +14,8 @@ from collections import deque
 from dataclasses import dataclass
 from typing import Deque, Optional
 
+from utils.account_context import is_owner_context
+
 
 # slots=True halves per-instance memory but needs 3.10+, and this package supports 3.9; gate it.
 _SLOTS = {"slots": True} if sys.version_info >= (3, 10) else {}
@@ -245,6 +247,8 @@ class _Waiter:
     granted_lease: Optional["LlamaAdmissionLease"] = None
     # Read at the head of the line, so a large request cannot be overtaken by small ones.
     tokens: int = 0
+    # Not the owner's: it stands behind the owner's requests.
+    guest: bool = False
 
 
 class LlamaAdmissionLease:
@@ -258,6 +262,7 @@ class LlamaAdmissionLease:
         "_tokens",
         "_parked_tokens",
         "_park_id",
+        "_guest",
     )
 
     def __init__(
@@ -265,8 +270,10 @@ class LlamaAdmissionLease:
         queue: Optional["LlamaAdmissionQueue"],
         slot: Optional[int] = None,
         tokens: int = 0,
+        guest: bool = False,
     ):
         self._queue = queue
+        self._guest = guest
         self._slot = slot
         self._released = False
         self._release_lock = threading.Lock()
@@ -362,6 +369,7 @@ class LlamaAdmissionLease:
             tokens = tokens,
             timeout_s = timeout_s,
             abandoned = lambda: self._released,
+            guest = self._guest,
         )
         stranded = None
         with self._release_lock:
@@ -550,7 +558,8 @@ class LlamaAdmissionQueue:
 
     The pool mirrors llama-server's own ``--parallel`` slots: ``capacity`` slot ids are each either
     free or held by exactly one caller, and a caller that finds every slot busy waits in arrival
-    order and is handed the next slot to free, so no caller is starved. This bounds only the callers
+    order and is handed the next slot to free, so no caller is starved. The owner of the installation
+    comes before the other accounts, in the line and by keeping one slot out of their reach. This bounds only the callers
     that reserve: chat completions and messages do, while /v1/completions, Unsloth's own chat
     endpoint and RAG captioning all reach llama-server directly, so it is not a global cap.
 
@@ -567,6 +576,7 @@ class LlamaAdmissionQueue:
         "_free",
         "_in_use",
         "_held",
+        "_guest_slots",
         "_waiters",
         "_parked",
         "_unpark_tickets",
@@ -592,6 +602,8 @@ class LlamaAdmissionQueue:
         # Bitmask of held slots; _held is its popcount since int.bit_count() is 3.10+.
         self._in_use = 0
         self._held = 0
+        # Which of the held slots belong to accounts other than the owner's.
+        self._guest_slots: set[int] = set()
         self._waiters: Deque[_Waiter] = deque()
         # Parked holders own no slot; this only keeps the queue off the idle-eviction list.
         self._parked = 0
@@ -643,12 +655,20 @@ class LlamaAdmissionQueue:
             if ticket not in self._unpark_lapsed
         )
 
+    def _guests_full_locked(self) -> bool:
+        """The other accounts together never hold the last slot, so the owner does not wait for them;
+        with a single slot there is nothing to keep free, and only the order of the line helps."""
+        return self._capacity > 1 and len(self._guest_slots) >= self._capacity - 1
+
     def _can_admit_locked(
         self,
         reserved: int,
         tokens: int = 0,
         reserved_tokens: int = 0,
+        guest: bool = False,
     ) -> bool:
+        if guest and self._guests_full_locked():
+            return False
         # Count every held slot against the ceiling; slots above a shrunk capacity still occupy the backend.
         if not (bool(self._free) and (self._held + reserved) < self._capacity):
             return False
@@ -660,10 +680,13 @@ class LlamaAdmissionQueue:
         reserved: int,
         tokens: int = 0,
         reserved_tokens: int = 0,
+        guest: bool = False,
     ) -> Optional[int]:
-        if not self._can_admit_locked(reserved, tokens, reserved_tokens):
+        if not self._can_admit_locked(reserved, tokens, reserved_tokens, guest):
             return None
         slot = self._free.pop()
+        if guest:
+            self._guest_slots.add(slot)
         self._in_use |= 1 << slot
         self._held += 1
         self._committed += max(0, tokens)
@@ -689,6 +712,7 @@ class LlamaAdmissionQueue:
         if not config.kv_budget:
             tokens = budget = None
         cost = max(0, int(tokens or 0))
+        guest = not is_owner_context()
 
         loop = asyncio.get_running_loop()
         with self._lock:
@@ -697,18 +721,19 @@ class LlamaAdmissionQueue:
             self._budget = max(0, int(budget or 0))
             self._grant_waiters_locked()
             # A pending repark closes the fast path, or arrivals take the room the reparker gave back.
-            if not self._waiters and self._reparking == 0:
+            # The owner only waits behind the owner: guests in line do not close it either.
+            if self._line_ahead_locked(guest) == 0 and self._reparking == 0:
                 slot = self._take_slot_locked(
-                    len(self._unpark_tickets), cost, self._reserved_tokens_locked()
+                    len(self._unpark_tickets), cost, self._reserved_tokens_locked(), guest
                 )
                 if slot is not None:
                     # No snapshot per admit: callers use snapshot_now() instead, avoiding hot-path allocation.
                     return LlamaAdmissionReservation(
                         queue = self,
-                        lease = LlamaAdmissionLease(self, slot, cost),
+                        lease = LlamaAdmissionLease(self, slot, cost, guest),
                     )
             limit = config.queue_limit(self._capacity)
-            if limit is not None and self._live_waiters_locked() >= limit:
+            if limit is not None and self._line_ahead_locked(guest) >= limit:
                 raise LlamaAdmissionQueueFull(
                     "llama-server generation queue is full",
                     snapshot = self._snapshot_locked(),
@@ -717,8 +742,9 @@ class LlamaAdmissionQueue:
                 loop = loop,
                 future = loop.create_future(),
                 tokens = cost,
+                guest = guest,
             )
-            self._waiters.append(waiter)
+            self._waiters.insert(self._line_ahead_locked(guest), waiter)
             return LlamaAdmissionReservation(
                 queue = self,
                 waiter = waiter,
@@ -729,6 +755,7 @@ class LlamaAdmissionQueue:
         if slot is None or not self._in_use >> slot & 1:
             return
         self._in_use &= ~(1 << slot)
+        self._guest_slots.discard(slot)
         self._held -= 1
         if slot < self._capacity:
             self._free.append(slot)
@@ -877,8 +904,10 @@ class LlamaAdmissionQueue:
         tokens: int = 0,
         timeout_s: Optional[float] = DEFAULT_RECOST_WAIT_TIMEOUT_S,
         abandoned = None,
+        guest: bool = False,
     ) -> Optional[int]:
-        """Ordered by ticket so approvals resume in return order; the claim never admits over budget."""
+        """Ordered by ticket so approvals resume in return order; the claim never admits over budget.
+        Work already begun resumes even where a new guest would wait, or its ticket would block others."""
         tokens = max(0, int(tokens or 0))
         loop = asyncio.get_running_loop()
         changed = asyncio.Event()
@@ -901,6 +930,8 @@ class LlamaAdmissionQueue:
                     ahead, ahead_tokens = self._ticket_position_locked(ticket)
                     slot = self._take_slot_locked(ahead, tokens, ahead_tokens)
                     if slot is not None:
+                        if guest:
+                            self._guest_slots.add(slot)
                         return slot
                     if cancel_event is not None and cancel_event.is_set():
                         return None
@@ -980,15 +1011,21 @@ class LlamaAdmissionQueue:
             return
         # Test the head's own cost (FIFO, head-of-line blocking) so a large waiter is not starved.
         while self._waiters and self._can_admit_locked(
-            len(self._unpark_tickets), self._waiters[0].tokens, self._reserved_tokens_locked()
+            len(self._unpark_tickets),
+            self._waiters[0].tokens,
+            self._reserved_tokens_locked(),
+            self._waiters[0].guest,
         ):
             waiter = self._waiters.popleft()
             if waiter.cancelled or waiter.future.done():
                 continue
             slot = self._take_slot_locked(
-                len(self._unpark_tickets), waiter.tokens, self._reserved_tokens_locked()
+                len(self._unpark_tickets),
+                waiter.tokens,
+                self._reserved_tokens_locked(),
+                waiter.guest,
             )
-            lease = LlamaAdmissionLease(self, slot, waiter.tokens)
+            lease = LlamaAdmissionLease(self, slot, waiter.tokens, waiter.guest)
             waiter.granted_lease = lease
             try:
                 waiter.loop.call_soon_threadsafe(self._deliver_lease, waiter, lease)
@@ -1024,9 +1061,12 @@ class LlamaAdmissionQueue:
             waiter for waiter in self._waiters if not waiter.cancelled and not waiter.future.done()
         )
 
-    def _live_waiters_locked(self) -> int:
+    def _line_ahead_locked(self, guest: bool) -> int:
+        """How many wait before a new arrival: everyone for a guest, the owner's own for the owner."""
         self._prune_waiters_locked()
-        return len(self._waiters)
+        if guest:
+            return len(self._waiters)
+        return sum(not waiter.guest for waiter in self._waiters)
 
     def _snapshot_locked(self) -> LlamaAdmissionSnapshot:
         return LlamaAdmissionSnapshot(

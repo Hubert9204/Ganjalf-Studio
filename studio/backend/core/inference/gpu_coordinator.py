@@ -51,6 +51,8 @@ KINDS = (MODEL, RENDER, GENERATION, FFMPEG)
 # Higher goes first. A model load is someone waiting at the chat; a render is a short job a user asked
 # for; a generation takes minutes.
 PRIORITY = {MODEL: 80, RENDER: 60, FFMPEG: 60, GENERATION: 40}
+# Taken from the priority of an account that is not the owner's: the owner's work of any kind goes first.
+GUEST_BEHIND = 100
 # Work of apps outside Ganjalf's model servers: the arbiter does not see these.
 EXTERNAL = frozenset({RENDER, FFMPEG})
 # Left free beside every job, for the driver and for what a job takes beyond its estimate.
@@ -436,16 +438,19 @@ class Coordinator:
         if kind not in KINDS:
             raise ValueError(f"unknown kind of GPU work: {kind!r}")
         from utils.account_context import current_account
+
+        account = current_account()
+        rank = PRIORITY[kind] if priority is None else int(priority)
         return Reservation(
             id = next(self._ids),
             kind = kind,
             label = label,
-            priority = PRIORITY[kind] if priority is None else int(priority),
+            priority = rank if account.is_owner else rank - GUEST_BEHIND,
             need_mib = None if need_mib is None else max(0, int(need_mib)),
             exclusive = bool(exclusive or kind in (MODEL, GENERATION)),
             seconds = seconds,
             project = project,
-            account = current_account(),
+            account = account,
         )
 
     def begin(

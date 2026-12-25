@@ -19,6 +19,7 @@
 | `check_page` di un ospite | apriva servizi locali | rifiutati, anche dalle richieste della pagina | test automatici con Chromium |
 | Fermare i lavori di un ospite | solo disattivando l'account, e i programmi lasciati in sottofondo continuavano | «Ferma i suoi lavori» nel menu dell'account; anche la disattivazione ora li chiude | test automatici |
 | Disco riempito da un ospite | possibile | gli ultimi 10 GB (o un decimo di un disco piccolo) sono del proprietario: sotto quella soglia un ospite non carica, non esegue programmi, e ciò che ha in corso viene fermato | programma vero in sandbox, su un disco di prova di 1,5 GB: fermato alla soglia, in primo piano e in sottofondo; test automatici |
+| Precedenza sul modello | nessuna: contava solo chi arrivava prima | il proprietario passa davanti in coda; con due o più posti, gli altri account insieme ne lasciano sempre uno libero per lui; lo stesso ordine vale per immagini e video | test automatici; due account con un modello vero ancora da provare |
 | Parole italiane | «resistenza» non trovava «resistenze» | trovate in ogni forma | test automatici e ricerca dal vivo |
 | Tabelle dei PDF in LaTeX | «Coefciente», «Efcienza», «Ofset» | parole intere | test automatici e file vero |
 | Libro scansionato oltre 20 pagine | documento rifiutato per intero | letto tutto; una pagina rovinata viene segnalata e non ferma le altre | test automatici |
