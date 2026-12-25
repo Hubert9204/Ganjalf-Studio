@@ -73,5 +73,5 @@ Rivisti dal vivo alle 12:20: caduta di tensione su 25 m di filo da 1,5 mm² con 
 zero letto dai valori dei segnali (115 ns) e giusto; un solo avviso, «Risposta fermata», dopo «Ferma i suoi lavori».
 
 Prova 3, in parte: **pagina chiusa** durante la risposta, non ancora rete staccata. Una risposta normale si completa sul server e si ritrova intera. Una risposta **ripresa** con
-«Riprendi» invece si fermava e perdeva l'ultimo pezzo scritto. Corretto per i modelli locali: anche quella ora continua sul server. Verificato automaticamente; **da
-rivedere dal vivo**. Con i modelli esterni resta com'era, perché possono ripetere o ricominciare e la giuntura si aggiusta solo nella pagina.
+«Riprendi» invece si fermava e perdeva l'ultimo pezzo scritto. Corretto per i modelli locali: anche quella ora continua sul server. **Verificato dal vivo alle
+12:52** con `d252f1b`: pagina chiusa pochi secondi dopo «Riprendi», racconto ritrovato intero e senza salti nel punto della ripresa. Con i modelli esterni resta com'era, perché possono ripetere o ricominciare e la giuntura si aggiusta solo nella pagina.
