@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import re
 from xml.sax.saxutils import quoteattr
 
 from storage import rag_db
@@ -66,6 +67,15 @@ def _resolve_scope(
     return scopes[0] if len(scopes) == 1 else scopes
 
 
+_TAG = re.compile(r"<(?=\s*/?\s*chunk\b)", re.IGNORECASE)
+
+
+def _inside(text: str | None) -> str:
+    """A document's text for a ``<chunk>`` block: its own chunk tags cannot end the block or open another
+    one under a different source's name, and it cannot bring its own list of sources."""
+    return _TAG.sub("&lt;", text or "").replace("__RAG_SOURCES__", "RAG_SOURCES")
+
+
 def _format(rows, hits) -> tuple[str, list[dict]]:
     """Render hits as ``<chunk>`` blocks and build a citation source-map."""
     if not hits:
@@ -79,7 +89,7 @@ def _format(rows, hits) -> tuple[str, list[dict]]:
         text = r["text"] if r else ""
         src = quoteattr(filename)
         page_attr = f" page={quoteattr(str(page))}" if page else ""
-        blocks.append(f'<chunk id="{i}" source={src}{page_attr}>\n{text}\n</chunk>')
+        blocks.append(f'<chunk id="{i}" source={src}{page_attr}>\n{_inside(text)}\n</chunk>')
         sources.append(
             {
                 "citationId": i,
@@ -114,7 +124,9 @@ def format_conversation_recall(rows, hits) -> tuple[str, list[dict]]:
         text = r["text"] if r else ""
         ordinal = _row_value(r, "archive_ordinal")
         turn_attr = f" turn={quoteattr(str(int(ordinal) + 1))}" if ordinal is not None else ""
-        blocks.append(f'<chunk id="{i}" source={quoteattr(filename)}{turn_attr}>\n{text}\n</chunk>')
+        blocks.append(
+            f'<chunk id="{i}" source={quoteattr(filename)}{turn_attr}>\n{_inside(text)}\n</chunk>'
+        )
         sources.append(
             {
                 "citationId": i,
@@ -147,7 +159,7 @@ def render_conversation_sources(sources: list[dict]) -> str:
         turn_attr = f" turn={quoteattr(str(turn))}" if turn is not None else ""
         blocks.append(
             f'<chunk id="{i}" source={quoteattr(s.get("filename") or "unknown")}'
-            f'{turn_attr}>\n{s.get("text") or ""}\n</chunk>'
+            f'{turn_attr}>\n{_inside(s.get("text"))}\n</chunk>'
         )
     body = "\n\n".join(blocks)
     return f"{CONVERSATION_RECALL_HEADER}\n\n{body}" if len(sources) >= 2 else body
@@ -171,7 +183,9 @@ def render_sources(sources: list[dict]) -> str:
         src = quoteattr(s.get("filename") or "unknown")
         page = s.get("page")
         page_attr = f" page={quoteattr(str(page))}" if page else ""
-        blocks.append(f'<chunk id="{i}" source={src}{page_attr}>\n{s.get("text") or ""}\n</chunk>')
+        blocks.append(
+            f'<chunk id="{i}" source={src}{page_attr}>\n{_inside(s.get("text"))}\n</chunk>'
+        )
     return "\n\n".join(blocks)
 
 
