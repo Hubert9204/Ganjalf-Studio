@@ -8,6 +8,7 @@ funzione di tutto Ganjalf. Il lavoro sta nel ramo `engineering-studio`.
 | [M0_AUDIT.md](M0_AUDIT.md) | che cosa c'è già, che cosa manca, prove fatte, licenze, risorse |
 | [PIANO.md](PIANO.md) | architettura proposta, milestone, criteri di accettazione, rilasci, decisioni aperte |
 | [COLLAUDO_PC.md](COLLAUDO_PC.md) | che cosa va provato sul computer del proprietario |
+| [MANUALE.md](MANUALE.md) | manuale d'uso, organizzato per «Come faccio a…» |
 | [GUIDA_OSPITE.md](GUIDA_OSPITE.md), [GUIDA_AMMINISTRATORE.md](GUIDA_AMMINISTRATORE.md) | come si usa, con i soli comandi verificati |
 | [STATO.md](STATO.md) | a che punto siamo, aggiornato a ogni passo |
 
