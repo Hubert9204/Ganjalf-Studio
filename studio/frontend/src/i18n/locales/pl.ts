@@ -113,6 +113,7 @@ export const pl = {
     thisChat: "Ten czat",
     thisChatHint: "Inne czaty w projekcie ich nie zobaczą",
     share: "Udostępnij projektowi",
+    usesKnowledgeBases: "Brak plików: przeszukiwane są Twoje bazy wiedzy",
     projectHint: "Każdy czat w tym projekcie może ich używać",
     failed: "Nie udało się zindeksować",
     reading: "Czytanie dokumentu",

@@ -304,6 +304,22 @@ def set_document_embedding_model(
     conn.commit()
 
 
+def or_knowledge_bases(conn: sqlite3.Connection, scopes: list[str]) -> list[str]:
+    """The scopes, or every knowledge base of the account while none of them holds a file: a chat without
+    files of its own answered that nothing was there, with the course notes one menu away."""
+    marks = ",".join("?" * len(scopes))
+    if conn.execute(
+        f"SELECT 1 FROM documents WHERE scope IN ({marks}) AND status<>'failed' LIMIT 1", scopes
+    ).fetchone():
+        return scopes
+    rows = conn.execute(
+        "SELECT id FROM knowledge_bases k WHERE EXISTS (SELECT 1 FROM documents d "
+        "WHERE d.scope='kb_' || k.id AND d.status='completed') AND NOT EXISTS "
+        "(SELECT 1 FROM linked_folder_retired_scopes r WHERE r.scope='kb_' || k.id) ORDER BY created_at"
+    )
+    return [kb_scope(row["id"]) for row in rows] or scopes
+
+
 def list_documents(conn: sqlite3.Connection, scope: str) -> list[dict]:
     rows = conn.execute(
         "SELECT id, scope, kb_id, thread_id, project_id, filename, sha256, status, error, "

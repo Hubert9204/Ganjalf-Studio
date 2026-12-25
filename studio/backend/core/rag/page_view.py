@@ -78,7 +78,7 @@ def _file_of(document: dict) -> str | None:
 
 
 def view_document_page(arguments: dict, rag_scope: dict | None) -> str:
-    from .tool import _resolve_scope
+    from .tool import _resolve_scope, scope_to_search
 
     scope = rag_scope or {}
     scopes = _resolve_scope(scope.get("kb_id"), scope.get("thread_id"), scope.get("project_id"))
@@ -95,6 +95,9 @@ def view_document_page(arguments: dict, rag_scope: dict | None) -> str:
         return "Error: the documents are unavailable on this server."
     conn = rag_db.get_connection()
     try:
+        scopes = scope_to_search(
+            conn, scope.get("kb_id"), scope.get("thread_id"), scope.get("project_id")
+        )
         document, error = _find(conn, [scopes] if isinstance(scopes, str) else scopes, wanted)
         if document is None:
             return error

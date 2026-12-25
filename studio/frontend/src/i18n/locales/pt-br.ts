@@ -113,6 +113,7 @@ export const ptBR = {
     thisChat: "Este chat",
     thisChatHint: "Os outros chats do projeto não os verão",
     share: "Compartilhar com o projeto",
+    usesKnowledgeBases: "Nenhum arquivo aqui: busca nas suas bases de conhecimento",
     projectHint: "Todos os chats deste projeto podem usá-los",
     failed: "Não foi possível indexar",
     reading: "Lendo o documento",

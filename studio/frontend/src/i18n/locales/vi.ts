@@ -113,6 +113,7 @@ export const vi = {
     thisChat: "Cuộc trò chuyện này",
     thisChatHint: "Các cuộc trò chuyện khác trong dự án sẽ không thấy",
     share: "Chia sẻ với dự án",
+    usesKnowledgeBases: "Không có tệp: tìm trong các cơ sở kiến thức của bạn",
     projectHint: "Mọi cuộc trò chuyện trong dự án đều dùng được",
     failed: "Không thể lập chỉ mục",
     reading: "Đang đọc tài liệu",

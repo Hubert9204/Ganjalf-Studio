@@ -110,6 +110,7 @@ export const it = {
     thisChat: "Questa chat",
     thisChatHint: "Le altre chat del progetto non li vedono",
     share: "Dai a tutto il progetto",
+    usesKnowledgeBases: "Nessun file qui: cerca nelle tue knowledge base",
     projectHint: "Tutte le chat di questo progetto possono usarli",
     failed: "Lettura non riuscita",
     reading: "Lettura del documento",

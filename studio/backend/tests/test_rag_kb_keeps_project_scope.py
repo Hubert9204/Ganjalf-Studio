@@ -102,3 +102,37 @@ def test_roster_with_kb_also_names_project(rag_conn):
         )
     )
     assert '"company.pdf"' in out and '"customer.pdf"' in out and '"thread.pdf"' not in out
+
+
+def test_a_chat_without_files_searches_the_accounts_knowledge_bases(rag_home, bow_embeddings):
+    """A folder given to a guest is a knowledge base: a new chat that had not picked it found nothing."""
+    from core.rag.page_view import view_document_page
+    from routes import inference
+    from storage import rag_db
+
+    def names(**scope):
+        given = {f"scope_{key}": value for key, value in scope.items()}
+        _, sources = tool.search_knowledge_base_with_sources(query = "alpha", mode = "lexical", **given)
+        return {s["filename"] for s in sources}
+
+    conn = rag_db.get_connection()
+    try:
+        kb = store.create_kb(conn, name = "Notes")
+        kb = kb if isinstance(kb, str) else kb["id"]
+        store.create_kb(conn, name = "Empty")
+        _add_doc(conn, store.kb_scope(kb), "dk", "notes.pdf", "alpha bravo")
+        assert names(thread_id = "T") == names(thread_id = "T", project_id = "P") == {"notes.pdf"}
+        assert inference._read_roster({"thread_id": "T"}) == (["notes.pdf"], 1)
+        said = view_document_page({"document": "notes.pdf", "page": 1}, {"thread_id": "T"})
+        assert "no documents" not in said and "notes.pdf" in said
+
+        # Documents switched off in a project chat: only the project's own sources.
+        assert names(project_id = "P") == set()
+
+        # One file of its own, still being read, and the chat keeps to it.
+        store.create_document(conn, scope = "thread_T", filename = "own.pdf", sha256 = "x")
+        conn.commit()
+        assert names(thread_id = "T") == set()
+        assert inference._read_roster({"thread_id": "T"}) == ([], 0)
+    finally:
+        conn.close()

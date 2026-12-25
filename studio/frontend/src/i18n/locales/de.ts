@@ -113,6 +113,7 @@ export const de = {
     thisChat: "Dieser Chat",
     thisChatHint: "Andere Chats im Projekt sehen sie nicht",
     share: "Mit Projekt teilen",
+    usesKnowledgeBases: "Keine Dateien hier: Deine Wissensdatenbanken werden durchsucht",
     projectHint: "Jeder Chat in diesem Projekt kann sie verwenden",
     failed: "Indexierung fehlgeschlagen",
     reading: "Dokument wird gelesen",

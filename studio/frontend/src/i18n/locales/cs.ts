@@ -113,6 +113,7 @@ export const cs = {
     thisChat: "Tento chat",
     thisChatHint: "Ostatní chaty v projektu je neuvidí",
     share: "Sdílet s projektem",
+    usesKnowledgeBases: "Žádné soubory: hledá se ve vašich znalostních bázích",
     projectHint: "Mohou je používat všechny chaty v projektu",
     failed: "Indexování se nezdařilo",
     reading: "Čtení dokumentu",

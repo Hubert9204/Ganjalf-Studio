@@ -110,6 +110,7 @@ export const en = {
     thisChat: "This chat",
     thisChatHint: "Other chats in the project won't see them",
     share: "Share with project",
+    usesKnowledgeBases: "No files here: searching your knowledge bases",
     projectHint: "Every chat in this project can use them",
     failed: "Couldn't index",
     reading: "Reading document",

@@ -113,6 +113,7 @@ export const ko = {
     thisChat: "이 채팅",
     thisChatHint: "프로젝트의 다른 채팅에는 보이지 않습니다",
     share: "프로젝트와 공유",
+    usesKnowledgeBases: "파일 없음: 지식 베이스에서 검색합니다",
     projectHint: "이 프로젝트의 모든 채팅에서 사용할 수 있습니다",
     failed: "색인하지 못함",
     reading: "문서 읽는 중",

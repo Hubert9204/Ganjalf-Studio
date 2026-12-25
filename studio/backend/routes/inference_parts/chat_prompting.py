@@ -452,10 +452,10 @@ _ROSTER_COUNT_SQL = (
 )
 
 
-def _roster_scopes(rag_scope: dict) -> list[str]:
-    """Matches _resolve_scope. The pick precedes project so a just-attached file survives
+def _roster_scopes(rag_scope: dict, conn = None) -> list[str]:
+    """Matches tool.scope_to_search. The pick precedes project so a just-attached file survives
     truncation."""
-    from core.rag.store import kb_scope, project_scope, thread_scope
+    from core.rag.store import kb_scope, or_knowledge_bases, project_scope, thread_scope
 
     scopes = []
     if rag_scope.get("kb_id"):
@@ -464,6 +464,8 @@ def _roster_scopes(rag_scope: dict) -> list[str]:
         scopes.append(thread_scope(rag_scope["thread_id"]))
     if rag_scope.get("project_id"):
         scopes.append(project_scope(rag_scope["project_id"]))
+    if conn is not None and rag_scope.get("thread_id") and not rag_scope.get("kb_id"):
+        return or_knowledge_bases(conn, scopes)
     return scopes
 
 
@@ -491,6 +493,7 @@ def _read_roster(rag_scope: dict) -> tuple[list[str], int]:
         return [], 0
     conn = rag_db.get_metadata_connection()
     try:
+        scopes = _roster_scopes(rag_scope, conn)
         try:
             conn.create_function("roster_name", 1, _roster_name, deterministic = True)
         except _sqlite3.NotSupportedError:
@@ -535,7 +538,7 @@ def _roster_folders(rag_scope: dict) -> str:
 
         conn = rag_db.get_metadata_connection()
         try:
-            found = store.folders_of(conn, _roster_scopes(rag_scope))
+            found = store.folders_of(conn, _roster_scopes(rag_scope, conn))
         finally:
             conn.close()
         return ", ".join(f'"{_roster_name(name)}" ({n})' for name, n in found)

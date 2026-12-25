@@ -113,6 +113,7 @@ export const id = {
     thisChat: "Chat ini",
     thisChatHint: "Chat lain di proyek tidak akan melihatnya",
     share: "Bagikan ke proyek",
+    usesKnowledgeBases: "Tidak ada file di sini: mencari di basis pengetahuan Anda",
     projectHint: "Semua chat di proyek ini dapat memakainya",
     failed: "Gagal mengindeks",
     reading: "Membaca dokumen",

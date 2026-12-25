@@ -113,6 +113,7 @@ export const tr = {
     thisChat: "Bu sohbet",
     thisChatHint: "Projedeki diğer sohbetler bunları görmez",
     share: "Projeyle paylaş",
+    usesKnowledgeBases: "Burada dosya yok: bilgi tabanlarınızda aranıyor",
     projectHint: "Bu projedeki tüm sohbetler kullanabilir",
     failed: "Dizine eklenemedi",
     reading: "Belge okunuyor",

@@ -67,6 +67,17 @@ def _resolve_scope(
     return scopes[0] if len(scopes) == 1 else scopes
 
 
+def scope_to_search(
+    conn, kb_id: str | None, thread_id: str | None, project_id: str | None
+) -> str | list[str] | None:
+    """_resolve_scope, and the knowledge bases for a chat that searches its own files and has none."""
+    scope = _resolve_scope(kb_id, thread_id, project_id)
+    if kb_id or not thread_id:
+        return scope
+    found = store.or_knowledge_bases(conn, [scope] if isinstance(scope, str) else scope)
+    return found[0] if len(found) == 1 else found
+
+
 _TAG = re.compile(r"<(?=\s*/?\s*chunk\b)", re.IGNORECASE)
 
 
@@ -226,6 +237,8 @@ def search_knowledge_base_with_sources(
 
     conn = rag_db.get_connection()
     try:
+        if not scope_conversation_id:
+            scope = scope_to_search(conn, scope_kb_id, scope_thread_id, scope_project_id)
         documents = None
         if within and within.strip():
             documents = store.documents_named(conn, scope, within)
@@ -280,6 +293,7 @@ def search_for_autoinject(
     k = top_k or config.TOP_K_HYBRID
     conn = rag_db.get_connection()
     try:
+        scope = scope_to_search(conn, scope_kb_id, scope_thread_id, scope_project_id)
         hits = retrieval.retrieve_hybrid(
             conn,
             scope,

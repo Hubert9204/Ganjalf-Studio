@@ -113,6 +113,7 @@ export const es419 = {
     thisChat: "Este chat",
     thisChatHint: "Los demás chats del proyecto no los verán",
     share: "Compartir con el proyecto",
+    usesKnowledgeBases: "Sin archivos aquí: busca en tus bases de conocimiento",
     projectHint: "Todos los chats de este proyecto pueden usarlos",
     failed: "No se pudo indexar",
     reading: "Leyendo el documento",

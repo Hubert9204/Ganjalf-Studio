@@ -113,6 +113,7 @@ export const zhCN = {
     thisChat: "此聊天",
     thisChatHint: "项目中的其他聊天看不到它们",
     share: "与项目共享",
+    usesKnowledgeBases: "此处没有文件：将搜索你的知识库",
     projectHint: "此项目中的所有聊天都可以使用",
     failed: "无法索引",
     reading: "正在读取文档",

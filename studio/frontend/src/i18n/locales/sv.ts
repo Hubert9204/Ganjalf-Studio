@@ -110,6 +110,7 @@ export const sv = {
     thisChat: "Den här chatten",
     thisChatHint: "Andra chattar i projektet ser dem inte",
     share: "Dela med projektet",
+    usesKnowledgeBases: "Inga filer här: söker i dina kunskapsbaser",
     projectHint: "Alla chattar i projektet kan använda dem",
     failed: "Kunde inte indexeras",
     reading: "Läser dokumentet",

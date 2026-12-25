@@ -113,6 +113,7 @@ export const nl = {
     thisChat: "Deze chat",
     thisChatHint: "Andere chats in het project zien ze niet",
     share: "Delen met project",
+    usesKnowledgeBases: "Geen bestanden hier: zoekt in je kennisbanken",
     projectHint: "Elke chat in dit project kan ze gebruiken",
     failed: "Indexeren mislukt",
     reading: "Document lezen",

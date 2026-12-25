@@ -113,6 +113,7 @@ export const he = {
     thisChat: "הצ'אט הזה",
     thisChatHint: "צ'אטים אחרים בפרויקט לא יראו אותם",
     share: "שיתוף עם הפרויקט",
+    usesKnowledgeBases: "אין כאן קבצים: מתבצע חיפוש במאגרי הידע שלך",
     projectHint: "כל הצ'אטים בפרויקט יכולים להשתמש בהם",
     failed: "האינדוקס נכשל",
     reading: "קריאת המסמך",

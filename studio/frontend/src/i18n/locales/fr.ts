@@ -113,6 +113,7 @@ export const fr = {
     thisChat: "Cette discussion",
     thisChatHint: "Les autres discussions du projet ne les verront pas",
     share: "Partager avec le projet",
+    usesKnowledgeBases: "Aucun fichier ici : recherche dans vos bases de connaissances",
     projectHint: "Toutes les discussions de ce projet peuvent les utiliser",
     failed: "Indexation impossible",
     reading: "Lecture du document",

@@ -157,6 +157,27 @@ function useKnowledgeBaseName(kbId: string | null): string | null {
   return known !== null && known.kbId === kbId ? known.name : null;
 }
 
+/** Matches or_knowledge_bases in store.py: what a chat without files searches. */
+function useHasKnowledgeBase(enabled: boolean): boolean {
+  const [has, setHas] = useState(false);
+  useEffect(() => {
+    if (!enabled) return;
+    let live = true;
+    const load = () =>
+      void listKnowledgeBases().then(
+        (rows) => live && setHas(rows.some((kb) => (kb.documentCount ?? 0) > 0)),
+        () => undefined,
+      );
+    load();
+    const unsubscribe = subscribeKnowledgeBasesChanged(load);
+    return () => {
+      live = false;
+      unsubscribe();
+    };
+  }, [enabled]);
+  return enabled && has;
+}
+
 /**
  * The thread id can arrive before its row write lands, and upload_thread_document does not
  * check the thread; only a definitive miss blocks the upload.
@@ -1341,6 +1362,9 @@ export function ThreadDocumentsBar({
   useEffect(() => {
     useChatRuntimeStore.getState().setRagPanelFileCount(fileCount);
   }, [fileCount]);
+  const usesKnowledgeBases = useHasKnowledgeBase(
+    ragEnabled && ragSource.type === "thread" && fileCount === 0 && !ragUnavailable,
+  );
   const countSuffix = fileCount === 1 ? "1 file" : `${fileCount} files`;
   // Every branch, always the first fragment child: an "Add" must open after the source
   // moves, and deleting the active KB in it must not remount it.
@@ -1466,6 +1490,13 @@ export function ThreadDocumentsBar({
               title={t("chatRag.cantSearch")}
             >
               {t("chatRag.notUsed")}
+            </span>
+          ) : usesKnowledgeBases && !ragToolDisabled ? (
+            <span
+              className="hidden min-w-0 truncate text-ui-12 text-muted-foreground @[32rem]/files-panel:inline"
+              title={t("chatRag.usesKnowledgeBases")}
+            >
+              {t("chatRag.usesKnowledgeBases")}
             </span>
           ) : null
         }
