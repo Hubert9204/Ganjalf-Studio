@@ -9,6 +9,8 @@ import pytest
 
 from core.rag import chunking, config, embeddings, ingestion, reembed, retrieval, store
 from storage import rag_db
+from utils.account_context import OWNER, ROLE_USER, AccountContext, run_as
+from utils.paths.storage_roots import workspace_root
 
 import sqlite3
 
@@ -440,3 +442,148 @@ def test_clip_many_matches_clip_to_limit_per_text():
     for limit in (None, 0, 1, 7, 30, 100):
         expected = [embeddings.clip_to_limit(t, word_count, limit) for t in texts]
         assert embeddings.clip_many_to_limit(texts, word_count, limit) == expected
+
+
+ALICE = AccountContext("alice-id", "alice", ROLE_USER)
+BOB = AccountContext("bob-id", "bob", ROLE_USER)
+
+
+def _search(model, scope):
+    with _connect() as c:
+        return retrieval.retrieve_dense(c, scope, "alpha bravo", k = 5, model_name = model)
+
+
+def _finished(account):
+    """The account's job once its worker, the real one, has ended."""
+    job = run_as(account, lambda: reembed._jobs.get(reembed.account_key("reembed")))
+    if job is not None:
+        job.thread.join(timeout = 10)
+        assert not job.thread.is_alive()
+    return run_as(account, reembed.status)
+
+
+def _add(
+    account,
+    tmp_path,
+    scope,
+    name,
+    text,
+    model = OLD,
+):
+    def add():
+        folder = workspace_root() / "given"
+        folder.mkdir(parents = True, exist_ok = True)
+        (folder / name).write_text(text, encoding = "utf-8")
+        return ingestion.start_ingestion(
+            scope, None, None, name, str(folder / name), model_name = model, background = False
+        )[0]
+
+    return run_as(account, add)
+
+
+def test_a_guests_documents_and_vectors_move_to_the_owners_model_and_nobody_elses(
+    models, tmp_path, monkeypatch
+):
+    """Search, start and worker for real: the worker used to stop at once, on the check meant for an
+    upgrade, and a test that replaced start() could not see it."""
+    monkeypatch.setattr(embeddings, "_identity_backend_is_llama", lambda name: True)
+    scope = store.kb_scope("K20")
+    of = {
+        account: [
+            _add(account, tmp_path, scope, "a.txt", "alpha bravo"),
+            _add(account, tmp_path, scope, "b.txt", "charlie delta"),
+        ]
+        for account in (OWNER, ALICE, BOB)
+    }
+    old, new = embeddings.embedding_identity(OLD), embeddings.embedding_identity(NEW)
+    identities = lambda account: {run_as(account, _row, doc)[0] for doc in of[account]}
+
+    models["model"] = NEW
+    assert run_as(ALICE, _search, NEW, scope) == []
+    done = _finished(ALICE)
+    assert (done["status"], done["done"], done["failed"]) == ("completed", 2, 0)
+    assert identities(ALICE) == {new}
+    assert run_as(ALICE, reembed.stale_counts) == {"documents": 0, "archived": 0}
+    found = run_as(ALICE, _search, NEW, scope)
+    assert {hit.chunk_id for hit in found} == {f"{doc}:0" for doc in of[ALICE]}
+    with run_as(ALICE, _connect) as c:
+        tables = [r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE name LIKE '%vec%'")]
+    assert tables
+
+    # One guest's search moves that guest's documents. The owner is asked instead.
+    assert identities(BOB) == identities(OWNER) == {old}
+    assert run_as(BOB, reembed.status) is None
+    run_as(OWNER, _search, NEW, scope)
+    assert run_as(OWNER, reembed.status) is None and identities(OWNER) == {old}
+    run_as(BOB, _search, NEW, scope)
+    assert _finished(BOB)["status"] == "completed" and identities(BOB) == {new}
+
+
+def test_a_guest_follows_a_second_change_after_a_finished_job_and_during_one(
+    models, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(embeddings, "_identity_backend_is_llama", lambda name: True)
+    scope = store.kb_scope("K21")
+    docs = [_add(ALICE, tmp_path, scope, f"{n}.txt", f"alpha {n}") for n in range(2)]
+    identities = lambda: {run_as(ALICE, _row, doc)[0] for doc in docs}
+    models["model"] = NEW
+    run_as(ALICE, _search, NEW, scope)
+    assert _finished(ALICE)["status"] == "completed"
+    assert identities() == {embeddings.embedding_identity(NEW)}
+
+    # The finished job is still registered.
+    models["model"] = NEWER
+    run_as(ALICE, _search, NEWER, scope)
+    assert _finished(ALICE)["status"] == "completed"
+    assert identities() == {embeddings.embedding_identity(NEWER)}
+
+    # Back to the first, and to another while that job is at work: a search made meanwhile must not be
+    # the only one that could have started the next job.
+    working, go_on = threading.Event(), threading.Event()
+    encode = embeddings.encode
+
+    def held(texts, model_name, **kwargs):
+        if model_name == OLD and texts != ["alpha bravo"]:
+            working.set()
+            assert go_on.wait(10)
+        return encode(texts, model_name = model_name, **kwargs)
+
+    monkeypatch.setattr(embeddings, "encode", held)
+    models["model"] = OLD
+    run_as(ALICE, _search, OLD, scope)
+    assert working.wait(10)
+    models["model"] = NEW
+    run_as(ALICE, _search, NEW, scope)
+    go_on.set()
+    assert _finished(ALICE)["status"] == "cancelled"
+    run_as(ALICE, _search, NEW, scope)
+    assert _finished(ALICE)["status"] == "completed"
+    assert identities() == {embeddings.embedding_identity(NEW)}
+
+
+def test_mixed_documents_move_only_where_another_model_wrote_them(models, tmp_path, monkeypatch):
+    scope = store.kb_scope("K22")
+    monkeypatch.setattr(embeddings, "_identity_backend_is_llama", lambda name: False)
+    other = _add(ALICE, tmp_path, scope, "old.txt", "alpha old")
+    same = _add(ALICE, tmp_path, scope, "same.txt", "alpha same", model = NEW)
+    st = embeddings.embedding_identity(NEW)
+    before = run_as(ALICE, _row, same)
+    assert before[0] == st
+
+    # The same model falls back to llama-server: that rewrites nothing it wrote itself.
+    monkeypatch.setattr(embeddings, "_identity_backend_is_llama", lambda name: True)
+    models["model"] = NEW
+    run_as(ALICE, _search, NEW, scope)
+    assert _finished(ALICE)["status"] == "completed"
+    assert run_as(ALICE, _row, other)[0] == embeddings.embedding_identity(NEW) != st
+    assert run_as(ALICE, _row, same) == before
+
+
+def test_a_fallback_alone_starts_nothing_for_a_guest(models, tmp_path, monkeypatch):
+    scope = store.kb_scope("K23")
+    monkeypatch.setattr(embeddings, "_identity_backend_is_llama", lambda name: False)
+    doc = _add(ALICE, tmp_path, scope, "a.txt", "alpha bravo")
+    before = run_as(ALICE, _row, doc)
+    monkeypatch.setattr(embeddings, "_identity_backend_is_llama", lambda name: True)
+    run_as(ALICE, _search, OLD, scope)
+    assert run_as(ALICE, reembed.status) is None and run_as(ALICE, _row, doc) == before

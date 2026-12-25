@@ -164,8 +164,10 @@ def _run(job: _Job) -> None:
                 ]
             finally:
                 conn.close()
-            if job.identity is not None and not _upgraded_from_llama(pending, job.identity):
-                raise _Stopped
+            if job.identity is not None:
+                pending = _automatic_work(pending, job.identity)
+                if pending is None:
+                    raise _Stopped
             job.remaining = len(pending)
             if not pending:
                 job.status = "completed"
@@ -236,13 +238,22 @@ def _upgraded_from_llama(stale: list[dict], identity: str) -> bool:
     )
 
 
-def _model_was_changed(stale: list[dict], identity: str) -> bool:
-    """Every stale document was written by another model, not by this one on another backend."""
+def _automatic_work(stale: list[dict], identity: str) -> list[dict] | None:
+    """The stale documents an automatic job may rewrite, or None when re-embedding is the user's to start.
+    Asked before starting and again before every document.
+
+    For a guest: those another model wrote. One this same model wrote through the other backend is left
+    alone among them, because that is also what a runtime fallback looks like."""
+    if identity.startswith("sentence-transformers:") and _upgraded_from_llama(stale, identity):
+        return stale
+    if not managed_account():
+        return None
     model = config.embedding_identity_model(identity)
-    return all(
-        (config.embedding_identity_model(d["embedding_model"]) or d["embedding_model"]) != model
+    return [
+        d
         for d in stale
-    )
+        if (config.embedding_identity_model(d["embedding_model"]) or d["embedding_model"]) != model
+    ]
 
 
 def start_after_backend_change(identity: str) -> None:
@@ -255,8 +266,16 @@ def start_after_backend_change(identity: str) -> None:
         return
     key = account_key("reembed")
     with _lock:
-        if (key, identity) in _checked or key in _jobs:
+        job = _jobs.get(key)
+        # A guest's finished job is no reason to skip the next model the owner chooses. One still running
+        # for the last model stops by itself, so this identity is not marked: a later search starts it.
+        if job is not None and (not guest or job.status == "running"):
             return
+        if (key, identity) in _checked:
+            return
+        if guest:
+            # Only the last one counts: the owner may come back to a model used before.
+            _checked.difference_update([c for c in _checked if c[0] == key])
         _checked.add((key, identity))
     model = config.embedding_identity_model(identity)
     if model != config.effective_embedding_model():
@@ -266,10 +285,7 @@ def start_after_backend_change(identity: str) -> None:
         stale = _stale_documents(conn, identity)
     finally:
         conn.close()
-    upgraded = identity.startswith("sentence-transformers:") and _upgraded_from_llama(
-        stale, identity
-    )
-    if stale and (upgraded or (guest and _model_was_changed(stale, identity))):
+    if stale and _automatic_work(stale, identity):
         start(identity)
 
 
