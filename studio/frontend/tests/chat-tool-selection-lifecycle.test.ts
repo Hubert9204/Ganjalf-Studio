@@ -804,3 +804,28 @@ test("a same-model reload keeps the Search and Code pills the model was running 
     /\?\s*\{\s*toolsEnabled: stateBeforeUnload\.toolsEnabled,\s*codeToolsEnabled: stateBeforeUnload\.codeToolsEnabled,\s*\}\s*:\s*resolveToolsEnabledOnLoad\(supportsTools\)/,
   );
 });
+
+test("an account with a knowledge base starts its chats searching it, unless the user said no", async (t) => {
+  const { useChatRuntimeStore } = await boot(t);
+  const state = () => useChatRuntimeStore.getState();
+  state().setActiveThreadId("__LOCALID_draft");
+  assert.equal(state().ragEnabled, false);
+  state().startChatsWithKnowledgeBases();
+  assert.equal(state().ragEnabled, true, "a chat not sent yet has a local id, and is still a new one");
+  assert.equal(state().ragPanelHidden, true);
+
+  // Switched off in a new chat: that is the answer from then on.
+  state().setRagEnabled(false);
+  state().startChatsWithKnowledgeBases();
+  assert.equal(state().ragEnabled, false);
+
+  // Asked for again, and a saved chat that had it off keeps it off.
+  state().setRagEnabled(true);
+  state().setActiveThreadId(THREAD);
+  state().applyThreadScopedSettings(THREAD, { ragEnabled: false });
+  state().startChatsWithKnowledgeBases();
+  assert.equal(state().ragEnabled, false);
+  state().setActiveThreadId(null);
+  state().applyThreadScopedSettings(null, null);
+  assert.equal(state().ragEnabled, true);
+});

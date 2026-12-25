@@ -6159,7 +6159,8 @@ export const useChatRuntimeStore = create<ChatRuntimeStore>((set, get) => ({
   startChatsWithKnowledgeBases: () =>
     set((state) => {
       if (loadOptionalBool(CHAT_RAG_DEFAULT_KEY) === false) return state;
-      if (threadScopedSettingsThreadId !== null || state.activeThreadId !== null) {
+      // Not activeThreadId: a chat not sent yet has a local one.
+      if (threadScopedSettingsThreadId !== null || pendingPairingThreadId !== null) {
         // The open chat keeps what it was saved with; the next new one gets the default.
         if (globalThreadScopedDefaults) {
           globalThreadScopedDefaults = { ...globalThreadScopedDefaults, ragEnabled: true };

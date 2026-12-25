@@ -208,13 +208,15 @@ function runtimeScope() {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
   }).outputText;
   const createAdapter = new Function(
-    "readThreadCreationClaim", "useChatRuntimeStore", "trackStoredChatThreadRecord", factoryCode,
+    "readThreadCreationClaim", "useChatRuntimeStore", "trackStoredChatThreadRecord",
+    "noteThreadCreatedHere", factoryCode,
   )(
     () => undefined,
     { getState: () => ({ params: {}, adoptDefaultThreadRun: () => {
       if (failInitialization) throw new Error("Initialization failed");
     } }) },
     () => {}, // Persistence is separate; exercise the actual synchronous ownership boundary.
+    () => {},
   );
   const db = createAdapter("base", undefined, undefined, true, switchRef) as {
     initialize(id: string): Promise<{ remoteId: string }>;

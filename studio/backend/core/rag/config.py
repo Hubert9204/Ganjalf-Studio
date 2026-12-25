@@ -191,6 +191,16 @@ def effective_embedding_model(fresh: bool = False) -> str:
         return EMBEDDING_MODEL
 
 
+def check_model_reference(model: str | None) -> None:
+    """An account may not name files outside its workspace; the model in use is the owner's own choice, which
+    may well be a folder of theirs."""
+    if model is None or model == effective_embedding_model():
+        return
+    from core.account_jobs import account_path
+
+    account_path(model, reference = True)
+
+
 def _names_gguf(model: str) -> bool:
     """True when `gguf` is a whole name segment; substrings like `bigguf` do not count."""
     return "gguf" in re.split(r"[^a-z0-9]+", model.lower())

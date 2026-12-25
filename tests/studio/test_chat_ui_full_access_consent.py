@@ -107,10 +107,14 @@ def test_the_full_access_dialog_is_built_from_those_parts(constant):
 def test_the_dialog_still_says_what_it_asks_consent_for():
     dialog = _full_access_dialog_source()
     title = re.search(r"<AlertDialogTitle\b[^>]*>(.*?)</AlertDialogTitle>", dialog, re.S)
-    assert title and "Full access" in title.group(
-        1
-    ), "the consent title no longer names Full access"
-    assert "sandbox" in dialog, "the consent dialog no longer warns that the sandbox is turned off"
+    # The words are in the catalogue, one per language: the English ones are read here.
+    english = _read(_PERMISSION_SELECT.parents[2] / "i18n" / "locales" / "en.ts")
+    said = dict(re.findall(r'^    (fa\w+): "([^"]*)",$', english, re.M))
+    assert title and 't("chatUi.faTitle")' in title.group(1), "the consent dialog lost its title"
+    assert "Full access" in said["faTitle"], "the consent title no longer names Full access"
+    assert (
+        't("chatUi.faIntro")' in dialog and "sandbox" in said["faIntro"]
+    ), "the consent dialog no longer warns that the sandbox is turned off"
 
 
 def _pill_source() -> str:

@@ -5,11 +5,12 @@
 
 from __future__ import annotations
 
+import functools
 import threading
 import time
 from typing import Any, Optional
 
-from utils.account_context import current_account_id
+from utils.account_context import OWNER, OWNER_ACCOUNT_ID, bind_account, reset_account
 
 EMBEDDING_MODEL_SETTING_KEY = "rag_embedding_model"
 # The GGUF repo the picker resolved for that model, stored so the loader opens what was actually downloaded instead of re-deriving a name that may not exist.
@@ -38,6 +39,21 @@ _resolved_gguf_memo: dict[
 ] = {}
 
 
+def _in_owner_store(fn):
+    """Ganjalf: one embedder serves the installation and only the owner can choose it, so every account reads
+    the owner's choice. Read from its own store, a guest stayed on the default model for good."""
+
+    @functools.wraps(fn)
+    def bound(*args, **kwargs):
+        token = bind_account(OWNER)
+        try:
+            return fn(*args, **kwargs)
+        finally:
+            reset_account(token)
+
+    return bound
+
+
 def _store_cached(key: tuple[str, str], value: _StoredState) -> None:
     now = time.monotonic()
     if key not in _cached and len(_cached) >= _CACHE_MAX:
@@ -49,7 +65,7 @@ def _store_cached(key: tuple[str, str], value: _StoredState) -> None:
 
 
 def _invalidate_cache() -> None:
-    key = (current_account_id(), EMBEDDING_RESOLUTION_SETTING_KEY)
+    key = (OWNER_ACCOUNT_ID, EMBEDDING_RESOLUTION_SETTING_KEY)
     with _lock:
         _cached.pop(key, None)
         _generation[key] = _generation.get(key, 0) + 1
@@ -104,7 +120,7 @@ def get_stored_gguf_repo(model: str) -> str | None:
 def _remember_resolution(model: str, stored: _StoredState) -> None:
     """Keep this process's last resolved repo/backend/pending/files for ``model``."""
     with _lock:
-        _resolved_gguf_memo[(current_account_id(), model)] = (
+        _resolved_gguf_memo[(OWNER_ACCOUNT_ID, model)] = (
             stored[2],
             stored[3],
             stored[4],
@@ -114,7 +130,7 @@ def _remember_resolution(model: str, stored: _StoredState) -> None:
 
 def _remembered(model: str) -> tuple[str | None, str | None, bool, list | None] | None:
     with _lock:
-        return _resolved_gguf_memo.get((current_account_id(), model))
+        return _resolved_gguf_memo.get((OWNER_ACCOUNT_ID, model))
 
 
 def _files_of(resolution: Optional[dict]) -> Optional[list]:
@@ -164,6 +180,7 @@ def get_stored_download_pending(model: str) -> bool:
     return remembered[2] if remembered else False
 
 
+@_in_owner_store
 def clear_stored_download_pending(model: str) -> bool:
     """Retire the pending marker for ``model`` once its weights are on disk. Nothing else clears it: the picker re-resolves after a transfer but does not save again, so the marker would outlive the download and pin the model cache-only forever. Callers are the loaders, once the cache is proven complete."""
     stored = _get_stored_state()
@@ -191,10 +208,11 @@ def get_stored_embedding_model() -> str | None:
     return _get_stored_state()[0]
 
 
+@_in_owner_store
 def _get_stored_state(fresh: bool = False) -> _StoredState:
     """Reads the override as one snapshot: its resolution is one JSON value so model/repo/backend
     cannot tear; legacy fields share the same SQL statement for older builds."""
-    key = (current_account_id(), EMBEDDING_RESOLUTION_SETTING_KEY)
+    key = (OWNER_ACCOUNT_ID, EMBEDDING_RESOLUTION_SETTING_KEY)
     now = time.monotonic()
     with _lock:
         cached = _cached.get(key)
@@ -338,8 +356,6 @@ def get_stored_embedding_device() -> str:
         if _device_cached and now - _device_cached[0][0] < _CACHE_TTL_S:
             return _device_cached[0][1]
         gen = _device_generation
-    from utils.account_context import OWNER, bind_account, reset_account
-
     token = bind_account(OWNER)
     try:
         from storage.studio_db import get_app_setting

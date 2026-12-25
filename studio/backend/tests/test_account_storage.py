@@ -253,44 +253,52 @@ def test_profile_cache_and_invalidation_are_private(account_home):
     assert run_as(ALICE, profile_stats_db.compute_profile_stats) is not values[ALICE]
 
 
-@pytest.mark.parametrize(
-    "module_name,setter,getter,first,second",
-    [
-        (
-            "embedding_model_settings",
-            "set_rag_embedding_model",
-            "get_stored_embedding_model",
-            ("org/one",),
-            ("org/two",),
-        ),
-    ],
-)
-def test_settings_memos_follow_accounts(
-    account_home, monkeypatch, module_name, setter, getter, first, second
-):
-    module = importlib.import_module(f"utils.{module_name}")
-    monkeypatch.setattr(module, "_CACHE_TTL_S", 3600)
-    for account, args in ((OWNER, first), (ALICE, second), (BOB, first)):
-        run_as(account, getattr(module, setter), *args)
-        assert run_as(account, getattr(module, getter)) == args[0]
-    for account, expected in ((OWNER, first[0]), (ALICE, second[0]), (BOB, first[0])):
-        assert run_as(account, getattr(module, getter)) == expected
-    run_as(ALICE, getattr(module, setter), *first)
-    assert run_as(OWNER, getattr(module, getter)) == first[0]
-
-
-def test_embedding_resolution_memo_is_private(account_home):
+def test_every_account_embeds_with_the_owners_model(account_home, monkeypatch):
+    """One embedder serves the installation, and only the owner can choose it."""
+    from core.rag import config
     from utils import embedding_model_settings as settings
 
     settings._resolved_gguf_memo.clear()
-    for account, repo in ((OWNER, "org/owner-GGUF"), (ALICE, "org/alice-GGUF")):
-        run_as(account, settings.set_rag_embedding_model, "org/embed", gguf_repo = repo)
-        assert run_as(account, settings.get_stored_gguf_repo, "org/embed") == repo
-        run_as(account, settings.set_rag_embedding_model, "org/other")
-    assert run_as(OWNER, settings.remembered_gguf_repo, "org/embed") == "org/owner-GGUF"
-    assert run_as(ALICE, settings.remembered_gguf_repo, "org/embed") == "org/alice-GGUF"
-    assert run_as(BOB, settings.remembered_gguf_repo, "org/embed") is None
+    monkeypatch.setattr(settings, "_CACHE_TTL_S", 3600)
+    default = settings.default_embedding_model()
+    for account in ACCOUNTS:
+        assert run_as(account, config.effective_embedding_model) == default
+    run_as(
+        OWNER,
+        settings.set_rag_embedding_model,
+        "org/embed",
+        gguf_repo = "org/owner-GGUF",
+        backend = "llama-server",
+        download_pending = True,
+    )
+    for account in ACCOUNTS:
+        assert run_as(account, config.effective_embedding_model) == "org/embed"
+        assert run_as(account, settings.get_stored_gguf_repo, "org/embed") == "org/owner-GGUF"
+        assert run_as(account, settings.get_stored_download_pending, "org/embed") is True
+    # The first account to find the weights on disk says so for all of them.
+    assert run_as(ALICE, settings.clear_stored_download_pending, "org/embed") is True
+    assert run_as(OWNER, settings.get_stored_download_pending, "org/embed") is False
+    # The routes are the owner's alone; a write from another account would still change nothing here.
+    run_as(BOB, settings.set_rag_embedding_model, "org/bob")
+    for account in ACCOUNTS:
+        assert run_as(account, config.effective_embedding_model) == "org/embed"
     settings._resolved_gguf_memo.clear()
+
+
+def test_a_guest_may_use_the_owners_model_folder_and_name_no_other(account_home, tmp_path):
+    from fastapi import HTTPException
+
+    from core.rag import config
+    from utils import embedding_model_settings as settings
+
+    chosen, other = tmp_path / "chosen", tmp_path / "other"
+    chosen.mkdir()
+    other.mkdir()
+    run_as(OWNER, settings.set_rag_embedding_model, str(chosen))
+    run_as(ALICE, config.check_model_reference, str(chosen))
+    run_as(ALICE, config.check_model_reference, None)
+    with pytest.raises(HTTPException):
+        run_as(ALICE, config.check_model_reference, str(other))
 
 
 def test_hf_validation_cache_and_budget_are_private(monkeypatch):

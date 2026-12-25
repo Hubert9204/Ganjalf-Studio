@@ -295,7 +295,7 @@ test("a force save re-resolves even though the model string did not change", () 
 test("the configured default stays reachable when the listing drops it", () => {
   assert.match(PICKER, /rows\.push\(\{ id: fallback, sizeBytes: null \}\)/);
   assert.match(PICKER, /const fallback = defaultModel\?\.trim\(\)/);
-  assert.match(PICKER, /\}, \[results, value, defaultModel, pinnedModels\]\)/);
+  assert.match(PICKER, /\}, \[results, value, defaultModel, pinnedModels, debouncedQuery\]\)/);
   assert.match(SECTION, /defaultModel=\{embeddingModel\?\.defaultEmbeddingModel\}/);
 });
 
@@ -325,4 +325,10 @@ test("an unquantized re-upload's GGUF companion counts as on device", () => {
   assert.match(PICKER, /if \(base !== name\) candidates\.push\(`\$\{owner\}\$\{base\}-GGUF`\)/);
   // No lookbehind: Safari 16 cannot parse it and the regex ships verbatim.
   assert.ok(!PICKER.includes("(?<="), "no lookbehind in shipped regex");
+});
+
+test("the suggested GGUF repository and a name typed in full are rows, though the search leaves GGUF out", () => {
+  assert.match(PICKER, /excludeGguf: true,/);
+  assert.match(PICKER, /for \(const id of \[named, MULTILINGUAL_EMBEDDING_MODEL\]\)/);
+  assert.match(PICKER, /const named = .*\.test\(typed\) \? typed : null;/);
 });

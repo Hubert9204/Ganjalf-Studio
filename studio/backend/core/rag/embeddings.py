@@ -7,7 +7,7 @@ _load_device probes in a child and falls back to CPU without changing the embedd
 
 from __future__ import annotations
 
-from core.account_jobs import account_hf_token, account_path, managed_account
+from core.account_jobs import account_hf_token, managed_account
 import logging
 import os
 import re
@@ -590,7 +590,7 @@ def _get(model_name: str | None = None):
     """Cached SentenceTransformer, (re)loading on a name change. Loaded in fp16 on an
     accelerator for a ~1.5x speedup at negligible accuracy loss, fp32 on CPU; see ``_load_dtype``
     for the models that cannot run in fp16."""
-    account_path(model_name, reference = True)
+    config.check_model_reference(model_name)
     global _model, _name
     name = model_name or config.effective_embedding_model()
     # Capture offline state once so the gate and the load agree.

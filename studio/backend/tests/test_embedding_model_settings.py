@@ -377,16 +377,15 @@ def test_a_fresh_read_sees_a_save_from_another_process(settings_store, monkeypat
         rag_config.effective_embedding_model(fresh = True)
 
 
-def test_the_per_identity_cache_is_bounded(settings_store, monkeypatch):
+def test_every_account_shares_one_cache_entry(settings_store):
+    from utils.account_context import ROLE_USER, AccountContext, run_as
+
     ems._cached.clear()
     ems._generation.clear()
-    for index in range(ems._CACHE_MAX * 2):
-        monkeypatch.setattr(ems, "current_account_id", lambda index = index: f"account-{index}")
-        ems._get_stored_state()
-    assert len(ems._cached) <= ems._CACHE_MAX
-    assert (
-        f"account-{ems._CACHE_MAX * 2 - 1}",
-        ems.EMBEDDING_RESOLUTION_SETTING_KEY,
-    ) in ems._cached
+    for index in range(20):
+        run_as(
+            AccountContext(f"account-{index}", f"user-{index}", ROLE_USER), ems._get_stored_state
+        )
+    assert len(ems._cached) == 1
     ems._cached.clear()
     ems._generation.clear()

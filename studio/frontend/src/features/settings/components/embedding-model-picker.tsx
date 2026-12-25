@@ -12,7 +12,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { formatBytes, useHubModelSearch } from "@/features/hub";
 import { MULTILINGUAL_EMBEDDING_MODEL } from "@/features/rag/lib/embedding-menu-models";
 import { useDebouncedValue, useWheelScrollRef } from "@/hooks";
-import { useT } from "@/i18n";
+import { useLocale, useT } from "@/i18n";
 import { ChevronDownStandardIcon } from "@/lib/chevron-icons";
 import {
   CheckmarkCircle02Icon,
@@ -94,6 +94,8 @@ export function EmbeddingModelPicker({
   className,
 }: EmbeddingModelPickerProps): ReactElement {
   const t = useT();
+  // The default is trained on English alone.
+  const recommended = useLocale() === "en" ? defaultModel : MULTILINGUAL_EMBEDDING_MODEL;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const resultsRef = useWheelScrollRef<HTMLDivElement>();
@@ -123,12 +125,19 @@ export function EmbeddingModelPicker({
     if (fallback && !rows.some((row) => row.id === fallback)) {
       rows.push({ id: fallback, sizeBytes: null });
     }
+    // The search leaves GGUF repositories out, so the one Settings suggests and one typed in full
+    // would only be reachable with Enter, which nothing says.
+    const typed = debouncedQuery;
+    const named = /^[^\s/]+\/[^\s/]+$/.test(typed) ? typed : null;
+    for (const id of [named, MULTILINGUAL_EMBEDDING_MODEL]) {
+      if (id && !rows.some((row) => row.id === id)) rows.unshift({ id, sizeBytes: null });
+    }
     // Pinned models stay listed, so they can be unpinned here.
     for (const pin of pinnedModels ?? []) {
       if (!rows.some((row) => row.id === pin)) rows.push({ id: pin, sizeBytes: null });
     }
     return rows;
-  }, [results, value, defaultModel, pinnedModels]);
+  }, [results, value, defaultModel, pinnedModels, debouncedQuery]);
 
   const pick = (model: string) => {
     setOpen(false);
@@ -268,7 +277,7 @@ export function EmbeddingModelPicker({
                       <span className="truncate font-mono text-ui-11">
                         {item.id}
                       </span>
-                      {item.id === defaultModel ? (
+                      {item.id === recommended ? (
                         <span className="shrink-0 rounded-full bg-emerald-500/12 px-1.5 py-px text-ui-9 font-medium text-emerald-600 dark:bg-emerald-400/15 dark:text-emerald-400">
                           {t("settings.general.rag.recommended")}
                         </span>

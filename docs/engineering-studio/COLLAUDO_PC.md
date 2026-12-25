@@ -78,7 +78,7 @@ Prova 3, in parte: **pagina chiusa** durante la risposta, non ancora rete stacca
 
 ## Ricerca nelle dispense vere, 25 dicembre 2026
 
-126 documenti di otto corsi, metà in italiano e metà in inglese, indicizzati in circa 18 minuti. 25 domande in italiano e 5 a cui le dispense non
+126 documenti di una decina di corsi, molti in inglese, indicizzati in circa 18 minuti. 25 domande in italiano e 5 a cui le dispense non
 rispondono. Per ogni domanda il documento atteso è stato scritto prima di cercare, dal solo titolo. Domande e documenti non sono pubblicati.
 
 | Modello di ricerca | Documento atteso fra i primi cinque |
@@ -86,4 +86,4 @@ rispondono. Per ogni domanda il documento atteso è stato scritto prima di cerca
 | `bge-small-en-v1.5`, quello di partenza | **9 su 25** (36%) |
 | `bge-m3`, multilingue | da misurare |
 
-Le domande sui corsi in italiano vanno quasi tutte bene; quelle sui corsi in inglese quasi tutte male.
+Le domande mancate riguardano quasi tutte i corsi in inglese.
