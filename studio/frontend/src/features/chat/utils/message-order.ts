@@ -6,7 +6,15 @@ export type ParentLinkedMessage = {
   parentId?: string | null;
   createdAt?: number;
   role?: string;
+  metadata?: unknown;
 };
+
+/** A reply that never got to its end: interrupted, stopped, failed. */
+function isUnfinishedReply(message: ParentLinkedMessage | undefined): boolean {
+  if (message?.role !== "assistant") return false;
+  const { incomplete, generationStatus } = (message.metadata ?? {}) as Record<string, unknown>;
+  return Boolean(incomplete) || (generationStatus !== undefined && generationStatus !== "completed");
+}
 
 const ROLE_ORDER: Record<string, number> = { system: 0, user: 1, assistant: 2 };
 
@@ -111,6 +119,7 @@ export function orderBySelectedBranch<T extends ParentLinkedMessage>(
 }
 
 // remote turns can extend a saved head; use the newest leaf because assistant-ui drops descendants.
+// A head that is a failed attempt gives way to a newer one: the retry another device started is what counts.
 export function resolveSavedBranchHead<T extends ParentLinkedMessage>(
   messages: T[],
   savedHeadId: string | null | undefined,
@@ -129,10 +138,16 @@ export function resolveSavedBranchHead<T extends ParentLinkedMessage>(
     children.set(parentId, siblings);
   });
   if (!order.has(savedHeadId)) return undefined;
-  let headId = savedHeadId;
+  let startId = savedHeadId;
+  const saved = sorted[order.get(savedHeadId)!];
+  if (isUnfinishedReply(saved) && !children.get(savedHeadId)?.length) {
+    const attempts = [...children.values()].find((ids) => ids.includes(savedHeadId)) ?? [];
+    startId = attempts.filter((id) => sorted[order.get(id)!].role === "assistant").at(-1) ?? savedHeadId;
+  }
+  let headId = startId;
   let headOrder = -1;
   const seen = new Set<string>();
-  const pending = [savedHeadId];
+  const pending = [startId];
   while (pending.length > 0) {
     const id = pending.pop()!;
     if (seen.has(id)) continue;

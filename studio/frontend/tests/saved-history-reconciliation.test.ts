@@ -468,6 +468,34 @@ test("a turn on another branch is added without moving the head", () => {
   assert.equal(next.messages.length, 3);
 });
 
+test("a failed attempt gives way to the retry another device started", () => {
+  for (const metadata of [{ incomplete: { reason: "interrupted" } }, { generationStatus: "running" }]) {
+    const next = appendExternalStoredTurns(
+      openView() as never,
+      [
+        stored("u1", "user", null, 1),
+        { ...stored("a1", "assistant", "u1", 2), metadata },
+        stored("a1-retry", "assistant", "u1", 3),
+      ],
+      toRuntime,
+    );
+    assert.equal(next?.headId, "a1-retry");
+  }
+});
+
+test("a finished reply stays on screen when another device asks for one more", () => {
+  const next = appendExternalStoredTurns(
+    openView() as never,
+    [
+      stored("u1", "user", null, 1),
+      { ...stored("a1", "assistant", "u1", 2), metadata: { generationStatus: "completed" } },
+      stored("a1-retry", "assistant", "u1", 3),
+    ],
+    toRuntime,
+  );
+  assert.equal(next?.headId, "a1");
+});
+
 test("the open view imports external turns on reconcile", () => {
   let imported: { headId?: string | null; messages: unknown[] } | null = null;
   const view = {

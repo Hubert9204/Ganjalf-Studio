@@ -38,6 +38,10 @@
 | Cercare in una materia sola | si cercava sempre in tutto l'archivio | il modello può limitare la ricerca alle cartelle o ai libri che contengono certe parole; di un archivio grande conosce le cartelle | test automatici; 200.000 brani su due processori: 1,4 s per una materia, 3,1 s per un solo libro, contro 0,4 s su tutto |
 | Pagina citata ma mai letta | non si notava | una riga sotto la risposta la nomina | test automatici in più lingue e browser vero, risposta scritta a mano |
 | Segnalare una risposta sbagliata | non c'era | «Segnala un errore» sotto ogni risposta; il proprietario le legge in Account | due browser e server vero, risposta scritta a mano (nessun modello); matrice tra account: 1034 prove |
+| Chat aperta su due dispositivi | la pagina restava sul tentativo interrotto mentre quello nuovo scriveva | mostra il tentativo nuovo | difetto visto dal vivo; correzione coperta da test automatici, da rivedere dal vivo |
+| Netlist scritta dal terminale | un prodotto come `*R*C` in un commento veniva preso per il comando `rsync` e rifiutato | accettata; i comandi vietati scritti con caratteri jolly restano vietati | difetto visto dal vivo; test automatici, compresi quattro tentativi di aggiramento |
+| Simulazioni in «Approva per me» | chiedevano conferma ogni volta | partono da sole: girano sempre isolate e senza rete; chiede ancora il Verilog o VHDL che chiama programmi o librerie esterne | test automatici |
+| `ngspice` lanciato a mano dal modello | falliva nella sandbox e il modello perdeva minuti a capire perché | l'errore rimanda a `simulate_circuit`, che ora accetta anche `vdb(out)` e simili | difetto visto dal vivo; segnali provati con ngspice vero, il rimando da rivedere dal vivo |
 
 Prova con due browser e un server vero: il proprietario assegna `Dispense`, l'ospite la trova, cerca e apre i documenti; un secondo ospite riceve
 404 su ricerca e documenti; l'ospite che prova a collegare una cartella da solo riceve 403.
@@ -49,4 +53,7 @@ Prova con due browser e un server vero: il proprietario assegna `Dispense`, l'os
 - La ricerca per significato usa ancora il modello inglese: il confronto con quelli multilingue va fatto sul PC.
 - Le formule restano rovinate nel testo indicizzato: il modello deve aprire la pagina, e finora l'ha fatto da solo.
 - Le simulazioni sono provate su Nobara con una richiesta per tipo. Su Windows non sono collegate.
+- Primo esercizio di un utente esterno, sui suoi documenti (25 dicembre): filtro del secondo ordine a 10 kHz, valori, formule e file giusti. La netlist
+  ricopiata nella risposta aveva un commento che ngspice rifiuta (il file no). Due frasi di commento sbagliate: una differenza tra due numeri attribuita alla simulazione (veniva dall'aver misurato a -3 dB tondi invece di -3,0103) e una
+  tolleranza dichiarata sempre entro il 5%, che con condensatori comuni non è garantita. I numeri dei programmi sono affidabili, i commenti del modello vanno letti.
 - Il controllo delle citazioni guarda i numeri di pagina, non se la pagina dice davvero quello che la risposta le attribuisce.

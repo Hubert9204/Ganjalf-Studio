@@ -306,6 +306,41 @@ def test_offered_where_the_folder_holds_a_circuit(tmp_path):
     ] == ["simulate_digital"]
 
 
+def test_the_simulators_run_in_auto_without_asking():
+    from core.inference.tools import is_high_risk_tool_call as asks
+
+    assert not asks("simulate_circuit", {"name": "rc", "netlist": RC, "analyses": ["op"]})
+    assert not asks("simulate_digital", {"name": "d", "top": "tb", "files": TB})
+    for source in (
+        'initial $system("rm x");',
+        'attribute foreign of f : function is "VHPIDIRECT f";',
+        'import "DPI-C" function int f();',
+    ):
+        assert asks("simulate_digital", {"name": "d", "top": "tb", "files": {"a.v": source}})
+
+
+def test_a_product_in_a_netlist_is_not_a_command():
+    """`*R*C` in a comment read as a glob for rsync, and the file was not written."""
+    from core.inference.tools import _find_blocked_commands as blocked
+
+    netlist = "* f0 = 1/(2*pi*sqrt(m*n)*R*C) = 9.96 kHz\nR1 in out 1k\n"
+    assert blocked(f"cat > f.cir << 'EOF'\n{netlist}EOF") == set()
+
+
+@pytest.mark.parametrize(
+    "command, name",
+    [
+        ("/usr/bin/r*c a b", "rsync"),
+        ("/bin/[R-s]m x", "rm"),
+        ("shopt -s nocaseglob; /usr/bin/R*C a b", "rsync"),
+        ("cat > f.sh << 'EOF'\nrsync a b\nEOF\nsh f.sh", "rsync"),
+    ],
+)
+def test_a_glob_for_a_blocked_command_stays_blocked(command, name):
+    from core.inference.tools import _find_blocked_commands as blocked
+    assert name in blocked(command)
+
+
 # ---------------------------------------------------------------- the real programs, where installed
 
 
@@ -327,6 +362,9 @@ def test_the_real_ngspice(monkeypatch, tmp_path):
     _, ac, tran = said["results"]
     assert ac["figures"]["v(out)"]["f_3db_hz"] == pytest.approx(1591.55, rel = 0.01)
     assert tran["figures"]["@r1[p]"]["average"] == pytest.approx(1.4153e-4, rel = 0.01)
+    arguments |= {"analyses": ["ac dec 50 10 100k"], "signals": ["vdb(out)", "vp(out)", "v(out)"]}
+    said = json.loads(service.tool("simulate_circuit", arguments, str(tmp_path)))
+    assert said["ok"] and list(said["results"][0]["figures"]) == ["v(out)"]
 
 
 @pytest.mark.skipif(programs.find("iverilog") is None, reason = "Icarus Verilog is not installed")

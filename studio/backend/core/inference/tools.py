@@ -1074,6 +1074,23 @@ def _is_unresolved_command_glob(base: str) -> bool:
     return any(ch.isalnum() for ch in base)
 
 
+# Only letters, digits and * ? : a class ([R-s]) or an extglob can hold a capital and match a small letter.
+_PLAIN_GLOB_RE = re.compile(r"[\w.+\-*?^]+")
+
+
+def _glob_cannot_match(token: str, command: str) -> bool:
+    """A capital in a plain glob: globs keep the case, and blocked names have none. `*R*C`, a product in a
+    netlist or a script written through cat, read as rsync."""
+    word = os.path.basename(token.strip(";&|()`{}"))
+    return (
+        sys.platform.startswith("linux")
+        and word.isascii()
+        and word.lower() != word
+        and _PLAIN_GLOB_RE.fullmatch(word) is not None
+        and "caseglob" not in command.lower()
+    )
+
+
 def _blocked_matching_glob(base: str) -> "set[str]":
     """Blocked command names a command-position glob can expand to."""
     if not _is_unresolved_command_glob(base):
@@ -2165,7 +2182,7 @@ def _find_blocked_commands(command: str, posix: "bool | None" = None) -> set[str
                 sed_xargs[token_index] = xargs_index
         if base in _BLOCKED_COMMANDS:
             blocked.add(base)
-        else:
+        elif not _glob_cannot_match(token, command):
             blocked |= _blocked_matching_glob(base)
         # Wrappers consume one command; the privilege wrapper is also in _BLOCKED_COMMANDS.
         if base in _COMMAND_PREFIXES and not coproc_name_here:
@@ -9729,7 +9746,18 @@ def is_high_risk_tool_call(name: str, arguments: dict) -> bool:
         return _terminal_is_high_risk(command) or _publishes_outward(command)
     if name == "python":
         return _python_is_high_risk(str(arguments.get("code", "")))
+    if name == "simulate_circuit":
+        # Offline, in the chat's folder and never without a sandbox; a netlist with commands is refused.
+        return False
+    if name == "simulate_digital":
+        # The same, but Verilog can start a program, and VHDL call into a library.
+        return bool(_HDL_CALLS_OUT_RE.search(json.dumps(arguments, ensure_ascii = False)))
     return True
+
+
+_HDL_CALLS_OUT_RE = re.compile(
+    r"\$\s*system|\bforeign\b|\bvhpi|import\s*\\?[\"']DPI", re.IGNORECASE
+)
 
 
 # Ganjalf: what others see (a push, a PR, a release, a published package) asks even in Auto,
@@ -26118,6 +26146,12 @@ def _bash_exec(
         result = _memory_exceeded_note(proc) + _file_limit_note(proc, output) + (output or "")
         if proc.returncode != 0:
             result = f"Exit code {proc.returncode}:\n{result}"
+        if "tmpfile(): Permission denied" in result and "ngspice" in command:
+            # It opens its scratch file in the system's /tmp whatever TMPDIR says.
+            result += (
+                "\nngspice cannot run from the terminal here: use simulate_circuit, which runs it and "
+                "saves the netlist, the plot and the CSV."
+            )
         # Same missing-path healing as _python_exec.
         hint = _missing_path_hint(result, workdir)
         result = _defuse_sentinels(result)  # before the fit; see _python_exec

@@ -25,6 +25,7 @@ _KINDS = ("op", "ac", "dc", "tran", "tf", "noise")
 _ANALYSIS = re.compile(r"^(op|ac|dc|tran|tf|noise)\b[\w .+\-(),]*$", re.IGNORECASE)
 _EXPRESSION = re.compile(r"^[\w ()@\[\]+\-*/.,^#:]{1,200}$")
 _MEASURE = re.compile(r"^[\w ()@\[\]+\-*/.,^#:=']{1,300}$")
+_IN_DB = re.compile(r"\b([vi])(?:db|mag|m|ph|p)\(", re.IGNORECASE)
 # ngspice's own command language can start programs and read files: only Ganjalf writes it.
 _COMMANDS = re.compile(
     r"^\s*(\.(control|endc|exec|csparam\s+shell)\b|\*#)", re.IGNORECASE | re.MULTILINE
@@ -47,14 +48,18 @@ TOOL = {
     "function": {
         "name": "simulate_circuit",
         "description": (
-            "Simulate an analog circuit with ngspice and get numbers, a plot and the data. Use it to "
+            "Simulate an analog circuit with ngspice and get numbers, a plot and the data. It saves the "
+            "netlist, the plot (PNG) and the points (CSV): use it, not ngspice from python or terminal, "
+            "also when those files are what is asked for. Use it to "
             "check a design or a hand calculation: never state a simulated value that did not come "
             "from here. Give the netlist without analysis or .control lines, the analyses, and the "
             "signals to look at. The answer lists every analysis with its outcome, the figures of "
             "each signal (range, average, rms, -3 dB frequency, peak), your measures, and the files. "
             "To change a circuit, call again with the same name. Models of real parts are not "
             "included: .include a file of the chat's folder by its name (find it with glob), or write a "
-            ".model or .subckt in the netlist and say that it is simplified."
+            ".model or .subckt in the netlist and say that it is simplified. In the answer show the netlist "
+            "that ran: one written again has not been simulated, and a comment after a part starts with ; "
+            "(* only opens a line)."
         ),
         "parameters": {
             "type": "object",
@@ -350,6 +355,8 @@ def simulate(
     if not analyses:
         raise EngineeringError(f"analyses is missing: one or more of {', '.join(_KINDS)}")
     signals = _strings(arguments.get("signals"), "signals", _EXPRESSION, 12)
+    # In ac each signal comes in dB and degrees by itself: vdb(out) and vp(out) are v(out).
+    signals = list(dict.fromkeys(_IN_DB.sub(r"\1(", s) for s in signals))
     if not signals and any(a.split()[0].lower() in ("ac", "dc", "tran") for a in analyses):
         raise EngineeringError("signals is missing: what to look at, e.g. ['v(out)']")
     measures = _strings(arguments.get("measures"), "measures", _MEASURE, 20)
