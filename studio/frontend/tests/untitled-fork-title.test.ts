@@ -7,7 +7,7 @@ import test from "node:test";
 
 import { readSrc } from "./helpers/kit.ts";
 
-const { claimUntitledForkTitle } = await import(
+const { claimAbandonedTitle, claimUntitledForkTitle, noteThreadCreatedHere } = await import(
   "../src/features/chat/utils/untitled-fork-title.ts"
 );
 
@@ -60,4 +60,24 @@ test("the autosave asks for a title when a run ends in an untitled fork", () => 
   assert.match(helper, /status !== "regular"/);
   assert.match(helper, /claimUntitledForkTitle\(record\)/);
   assert.match(helper, /item\.generateTitle\(\)/);
+});
+
+test("a chat left before its first reply ended is named once when it is opened again", () => {
+  const left = { id: "left", title: "New Chat", forkedFromThreadId: null };
+  assert.equal(claimAbandonedTitle(left), true);
+  assert.equal(claimAbandonedTitle(left), false);
+  assert.equal(claimAbandonedTitle({ ...left, id: "named", title: "Filtro" }), false);
+  assert.equal(claimAbandonedTitle({ ...left, id: "fork-c", forkedFromThreadId: "src" }), false);
+  assert.equal(claimAbandonedTitle(undefined), false);
+});
+
+test("a chat created on this page keeps waiting for the title its first reply gives it", () => {
+  noteThreadCreatedHere("mine");
+  assert.equal(
+    claimAbandonedTitle({ id: "mine", title: "New Chat", forkedFromThreadId: null }),
+    false,
+  );
+  const source = readSrc("features/chat/runtime-provider.tsx");
+  assert.match(source, /initialize\(threadId: string\) \{\s+noteThreadCreatedHere\(threadId\);/);
+  assert.match(source, /void nameAbandonedThread\(remoteId, msgs\);/);
 });

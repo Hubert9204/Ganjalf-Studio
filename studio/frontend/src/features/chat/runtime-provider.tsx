@@ -155,7 +155,11 @@ import { usePromptQueueUI } from "./stores/prompt-queue-ui-store";
 import { ToolPaneScopeContext, toolPaneScope } from "./tool-output-scope";
 import { ChatProjectScopeContext } from "./chat-project-scope";
 import { readThreadCreationClaim } from "./utils/chat-thread-creation-claim";
-import { claimUntitledForkTitle } from "./utils/untitled-fork-title";
+import {
+  claimAbandonedTitle,
+  claimUntitledForkTitle,
+  noteThreadCreatedHere,
+} from "./utils/untitled-fork-title";
 import type { MessageRecord, ModelType, ThreadRecord } from "./types";
 import type { OpenAIChatChunk } from "./types/api";
 import {
@@ -266,6 +270,7 @@ import {
   answeringCheckpoint,
   buildTitleRequest,
   fallbackTitleFromUserText,
+  messageRecordText,
   titleCheckpoint,
   titleFromStream,
 } from "./utils/chat-title";
@@ -2229,6 +2234,7 @@ function createStudioDbAdapter(
     },
 
     initialize(threadId: string) {
+      noteThreadCreatedHere(threadId);
       // Recorded synchronously: a pending attachment may finish after several later drafts.
       const attachmentDraft = getAttachmentDraft(newThreadSwitchStateRef?.current, threadId);
       // Tracked, not awaited: assistant-ui withholds the first message until this resolves.
@@ -2383,6 +2389,22 @@ function createStudioDbAdapter(
       }
     },
   };
+}
+
+/** The title is cosmetic: whatever goes wrong here, the chat opens as before. */
+async function nameAbandonedThread(
+  remoteId: string,
+  messages: readonly MessageRecord[],
+): Promise<void> {
+  const opening = messages.find((message) => message.role === "user");
+  if (!opening) return;
+  try {
+    if (!claimAbandonedTitle(await getStoredChatThread(remoteId))) return;
+    const title = fallbackTitleFromUserText(messageRecordText(opening));
+    if (title !== "New Chat") await updateStoredChatThread(remoteId, { title });
+  } catch {
+    // Left as it is; the next opening tries again on a new page.
+  }
 }
 
 type StudioRuntimeAdapters = NonNullable<LocalRuntimeOptions["adapters"]>;
@@ -2892,6 +2914,7 @@ function useStudioRuntimeAdapters(
           activeGenerationRuns = [];
           activeGenerationRunsLoaded = false;
         }
+        void nameAbandonedThread(remoteId, msgs);
         // The endpoint can return just-terminalised rows; publish only live ones.
         activeGenerationRuns = activeGenerationRuns.filter(
           (run) => !isTerminalChatGenerationRun(run),

@@ -32,18 +32,19 @@ Usa una chat nuova per ogni argomento: le risposte restano più precise.
 
 ## Come faccio a usare le dispense già caricate
 
-Un archivio assegnato al tuo account va scelto nella chat, altrimenti Ganjalf non ci guarda.
+In una chat senza file tuoi Ganjalf cerca da solo negli archivi assegnati al tuo account: fai la domanda e basta.
 
-1. Sotto la casella del messaggio premi **+**, poi **Chat with files**.
-2. Accanto agli altri pulsanti compare **Files**: aprilo.
-3. Sotto «Retrieve from» scegli il nome dell’archivio, per esempio «Dispense».
-4. Sopra la casella compare «Knowledge base: Dispense». Ora fai la domanda.
+Per cercare in un archivio solo:
+
+1. Sotto la casella del messaggio premi **+**, poi **Chat con i file**.
+2. Accanto agli altri pulsanti compare **File**: aprilo.
+3. Sotto «Cerca in» scegli il nome dell’archivio, per esempio «Dispense».
 
 ## Come faccio a caricare i miei file
 
-1. Premi **+**, poi **Chat with files**.
-2. Premi **Add files** e scegli i documenti, oppure trascinali nella chat.
-3. Aspetta che finisca «Indexing», poi scrivi la domanda.
+1. Premi **+**, poi **Chat con i file**.
+2. Premi **Aggiungi file** e scegli i documenti, oppure trascinali nella chat.
+3. Aspetta che finisca l’indicizzazione, poi scrivi la domanda.
 
 Ogni file può arrivare a 200 MB. Da fuori casa, con l’indirizzo Cloudflare, il limite è 100 MB. Un archivio intero va consegnato su un disco a chi ospita Ganjalf.
 
@@ -149,7 +150,7 @@ Chi ospita Ganjalf riceve la domanda, quella risposta e quello che hai scritto. 
 | --- | --- |
 | L’indirizzo non si apre | Chiedi quello nuovo: con Cloudflare cambia a ogni avvio |
 | Il codice di configurazione non va | È scaduto o già usato: fattene dare un altro |
-| Risponde senza guardare le dispense | L’archivio non è scelto: **+**, **Chat with files**, **Files** |
+| Risponde senza guardare le dispense | Scrivi «cerca nelle dispense», oppure scegli l’archivio: **+**, **Chat con i file**, **File** |
 | Non simula | Controlla che **Strumenti** sia azzurro, poi scrivi «simulalo con ngspice» o «con GHDL» |
 | Dice che manca un programma | Mandalo a chi ospita Ganjalf: va installato sul suo computer |
 | «Waiting for approval» | Aspetta te: leggi e premi **Allow** oppure **Deny** |

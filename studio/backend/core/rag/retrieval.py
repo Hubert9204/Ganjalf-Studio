@@ -188,7 +188,29 @@ def retrieve_hybrid(
         model_name = model_name,
         **only,
     )
-    return _rrf([lexical, dense], config.RRF_K, k)
+    fused = _rrf([lexical, dense], config.RRF_K, len(lexical) + len(dense))
+    return _without_copies(conn, fused, k)
+
+
+def _without_copies(conn: sqlite3.Connection, hits: list[Hit], k: int) -> list[Hit]:
+    """The first k passages that say different things: the same slides saved in five folders were all five
+    results of a search, and the notes that had the answer came after them."""
+    if k <= 0 or len(hits) < 2:
+        return hits[: max(k, 0)]
+    texts = {
+        cid: row["text"]
+        for cid, row in store.chunks_by_id(conn, [h.chunk_id for h in hits]).items()
+    }
+    kept, seen = [], set()
+    for hit in hits:
+        text = " ".join((texts.get(hit.chunk_id) or "").split())
+        if text and text in seen:
+            continue
+        seen.add(text)
+        kept.append(hit)
+        if len(kept) == k:
+            break
+    return kept
 
 
 def filter_min_score(hits: list[Hit], min_score: float) -> list[Hit]:

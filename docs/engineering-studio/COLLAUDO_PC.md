@@ -75,3 +75,15 @@ zero letto dai valori dei segnali (115 ns) e giusto; un solo avviso, «Risposta 
 Prova 3, in parte: **pagina chiusa** durante la risposta, non ancora rete staccata. Una risposta normale si completa sul server e si ritrova intera. Una risposta **ripresa** con
 «Riprendi» invece si fermava e perdeva l'ultimo pezzo scritto. Corretto per i modelli locali: anche quella ora continua sul server. **Verificato dal vivo alle
 12:52** con `d252f1b`: pagina chiusa pochi secondi dopo «Riprendi», racconto ritrovato intero e senza salti nel punto della ripresa. Con i modelli esterni resta com'era, perché possono ripetere o ricominciare e la giuntura si aggiusta solo nella pagina.
+
+## Ricerca nelle dispense vere, 25 dicembre 2026
+
+126 documenti di otto corsi, metà in italiano e metà in inglese, indicizzati in circa 18 minuti. 25 domande in italiano e 5 a cui le dispense non
+rispondono. Per ogni domanda il documento atteso è stato scritto prima di cercare, dal solo titolo. Domande e documenti non sono pubblicati.
+
+| Modello di ricerca | Documento atteso fra i primi cinque |
+|---|---|
+| `bge-small-en-v1.5`, quello di partenza | **9 su 25** (36%) |
+| `bge-m3`, multilingue | da misurare |
+
+Le domande sui corsi in italiano vanno quasi tutte bene; quelle sui corsi in inglese quasi tutte male.

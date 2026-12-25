@@ -126,18 +126,18 @@ export const PERMISSION_MODE_OPTIONS: readonly {
 const FULL_ACCESS_SCOPES = [
   {
     icon: Folder01Icon,
-    title: "Files",
-    description: "Read, change or delete any file you can access",
+    titleKey: "chatUi.faFiles",
+    descriptionKey: "chatUi.faFilesHint",
   },
   {
     icon: ComputerTerminal01Icon,
-    title: "Commands",
-    description: "Run terminal and Python code, install packages",
+    titleKey: "chatUi.faCommands",
+    descriptionKey: "chatUi.faCommandsHint",
   },
   {
     icon: InternetIcon,
-    title: "Internet",
-    description: "Browse, send data and use MCP tools",
+    titleKey: "chatUi.faNet",
+    descriptionKey: "chatUi.faNetHint",
   },
 ] as const;
 
@@ -456,6 +456,7 @@ export function FullAccessConfirmContent({
   onConfirm: () => void;
   onClose: () => void;
 }) {
+  const t = useT();
   const openSettings = useSettingsDialogStore((s) => s.openDialog);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   return (
@@ -472,32 +473,31 @@ export function FullAccessConfirmContent({
       <AlertDialogHeader className="gap-2">
         <AlertDialogTitle className="flex items-center gap-2.5">
           <ShieldAlertGlyph className="size-5 shrink-0" strokeWidth={2} />
-          Turn on Full access?
+          {t("chatUi.faTitle")}
         </AlertDialogTitle>
         <AlertDialogDescription className="text-pretty leading-relaxed">
-          Tools will run without asking and outside the sandbox, including:
+          {t("chatUi.faIntro")}
         </AlertDialogDescription>
       </AlertDialogHeader>
       <ul className="flex flex-col rounded-xl bg-muted/50 px-5 py-1.5">
         {FULL_ACCESS_SCOPES.map((scope) => (
-          <li key={scope.title} className="flex items-center gap-4 py-3">
+          <li key={scope.titleKey} className="flex items-center gap-4 py-3">
             <HugeiconsIcon
               icon={scope.icon}
               strokeWidth={1.75}
               className="size-5 shrink-0 text-muted-foreground"
             />
             <span className="flex min-w-0 flex-col gap-0.5">
-              <span className="text-sm font-medium">{scope.title}</span>
+              <span className="text-sm font-medium">{t(scope.titleKey)}</span>
               <span className="text-xs leading-relaxed text-muted-foreground">
-                {scope.description}
+                {t(scope.descriptionKey)}
               </span>
             </span>
           </li>
         ))}
       </ul>
       <p className="text-pretty text-xs leading-relaxed text-muted-foreground">
-        Risks include data loss or exposure and prompt injection. You can turn this off
-        anytime.{" "}
+        {t("chatUi.faRisks")}{" "}
         <button
           type="button"
           className="cursor-pointer text-foreground underline underline-offset-2"
@@ -509,13 +509,13 @@ export function FullAccessConfirmContent({
             });
           }}
         >
-          Learn more
+          {t("settings.sandbox.learnMore")}
         </button>
       </p>
       <AlertDialogFooter className="mt-1">
-        <AlertDialogCancel variant="muted">Cancel</AlertDialogCancel>
+        <AlertDialogCancel variant="muted">{t("common.cancel")}</AlertDialogCancel>
         <AlertDialogAction variant="destructive" onClick={onConfirm}>
-          Confirm
+          {t("chatUi.faConfirm")}
         </AlertDialogAction>
       </AlertDialogFooter>
     </AlertDialogContent>

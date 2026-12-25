@@ -94,7 +94,7 @@ export function isLegacyClippedTitle(
   );
 }
 
-function textOf(message: MessageRecord | undefined): string {
+export function messageRecordText(message: MessageRecord | undefined): string {
   if (!message) return "";
   const content = message.content;
   if (typeof content === "string") return content;
@@ -176,7 +176,7 @@ export function planLegacyTitleRepairs(
         }
         return m.id < earliest.id ? m : earliest;
       }, undefined);
-    const userText = textOf(opening);
+    const userText = messageRecordText(opening);
     if (opening === undefined) continue;
     if (!isLegacyClippedTitle(thread.title, userText)) continue;
     const title = fallbackTitleFromUserText(userText);

@@ -469,7 +469,8 @@ def test_retrieve_hybrid_mode_selects_backend(monkeypatch):
     assert ("lex", config.TOP_K_LEXICAL) in calls
     assert ("dense", config.TOP_K_DENSE) in calls
     rrf = next(c for c in calls if c[0] == "rrf")
-    assert rrf[1] == config.RRF_K and rrf[2] == 5
+    # All that the two legs found, then the copies are dropped and the first k kept.
+    assert rrf[1] == config.RRF_K and rrf[2] == 0
 
 
 def test_scope_overrides_reach_retrieval(monkeypatch):

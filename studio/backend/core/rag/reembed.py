@@ -6,7 +6,7 @@ text, keeping ids; one job per account; follows current model, so a mid-job swit
 
 from __future__ import annotations
 
-from core.account_jobs import account_is_retired, account_key
+from core.account_jobs import account_is_retired, account_key, managed_account
 from utils.account_context import account_thread
 import logging
 import threading
@@ -236,10 +236,22 @@ def _upgraded_from_llama(stale: list[dict], identity: str) -> bool:
     )
 
 
+def _model_was_changed(stale: list[dict], identity: str) -> bool:
+    """Every stale document was written by another model, not by this one on another backend."""
+    model = config.embedding_identity_model(identity)
+    return all(
+        (config.embedding_identity_model(d["embedding_model"]) or d["embedding_model"]) != model
+        for d in stale
+    )
+
+
 def start_after_backend_change(identity: str) -> None:
     """Re-embed on its own only after an upgrade moved the same model from llama-server to
-    sentence-transformers; a runtime fallback the other way must not overwrite the ST vectors."""
-    if not identity.startswith("sentence-transformers:"):
+    sentence-transformers; a runtime fallback the other way must not overwrite the ST vectors.
+    Ganjalf: and for a guest, after the owner chose another model. The owner is asked; the guest did not
+    choose and is not told, and would search by words alone from then on."""
+    guest = managed_account()
+    if not guest and not identity.startswith("sentence-transformers:"):
         return
     key = account_key("reembed")
     with _lock:
@@ -254,7 +266,10 @@ def start_after_backend_change(identity: str) -> None:
         stale = _stale_documents(conn, identity)
     finally:
         conn.close()
-    if stale and _upgraded_from_llama(stale, identity):
+    upgraded = identity.startswith("sentence-transformers:") and _upgraded_from_llama(
+        stale, identity
+    )
+    if stale and (upgraded or (guest and _model_was_changed(stale, identity))):
         start(identity)
 
 

@@ -22,6 +22,7 @@ from typing import Callable, Generator, Optional
 from loggers import get_logger
 
 from core.inference.llama_cpp import _FINAL_ANSWER_TOOL_LIMIT_MESSAGE, _has_answer_artifact
+from core.inference.searches_of_turn import SearchesOfTurn
 from core.inference.tool_call_parser import (
     _GEMMA_BARE_TC_PREFIX_RE,
     _balanced_brace_end,
@@ -35,7 +36,6 @@ from core.inference.tool_call_parser import (
     BUDGET_EXHAUSTED_NUDGE,
     MAX_ACT_REPROMPTS,
     NUDGE_TOOL_CALLS_STATUS,
-    RAG_MAX_SEARCHES_PER_TURN,
     RAG_SEARCH_CAP_NUDGE,
     RAG_SEARCH_TOOLS,
     StreamingMarkupStripper,
@@ -704,7 +704,7 @@ def run_safetensors_tool_loop(
         thread_id = thread_id,
     )
     # RAG: cap knowledge-base searches per assistant turn (controller-agnostic).
-    kb_search_count = 0
+    kb_searches = SearchesOfTurn()
     final_attempt_done = False
     next_call_id = 0
     reprompt_count = 0
@@ -1567,10 +1567,7 @@ def run_safetensors_tool_loop(
 
             eff_timeout = None if tool_call_timeout >= 9999 else tool_call_timeout
             # RAG: cap paraphrased KB re-searches that slip past the dup guard.
-            if (
-                decision.tool_name in RAG_SEARCH_TOOLS
-                and kb_search_count >= RAG_MAX_SEARCHES_PER_TURN
-            ):
+            if decision.tool_name in RAG_SEARCH_TOOLS and kb_searches.spent():
                 result = RAG_SEARCH_CAP_NUDGE
             else:
                 # Worker thread so stdout/heartbeats stream; host paths only for an answered call.
@@ -1681,7 +1678,7 @@ def run_safetensors_tool_loop(
                     logger.exception("Tool %s raised: %s", decision.tool_name, exc)
                     result = f"Error: tool raised an exception: {exc}"
                 if decision.tool_name in RAG_SEARCH_TOOLS:
-                    kb_search_count += 1
+                    kb_searches.add(result)
 
             completion = tool_controller.record_result(decision, result)
             if provisional_match:

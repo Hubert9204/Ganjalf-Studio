@@ -23,3 +23,31 @@ export function claimUntitledForkTitle(
   claimed.add(record.id);
   return true;
 }
+
+const createdHere = new Set<string>();
+
+/** assistant-ui names a chat at the end of its first reply, but only on the page that created it. */
+export function noteThreadCreatedHere(threadId: string): void {
+  createdHere.add(threadId);
+}
+
+/** Ganjalf: a chat whose page was closed during the first reply is opened as "regular", so nobody
+ *  would ever name it. True once per page; its own opening words then become the title. */
+export function claimAbandonedTitle(
+  record:
+    | Pick<ThreadRecord, "id" | "title" | "forkedFromThreadId">
+    | null
+    | undefined,
+): boolean {
+  if (
+    !record ||
+    record.forkedFromThreadId ||
+    record.title !== "New Chat" ||
+    createdHere.has(record.id) ||
+    claimed.has(record.id)
+  ) {
+    return false;
+  }
+  claimed.add(record.id);
+  return true;
+}

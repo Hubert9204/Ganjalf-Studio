@@ -21,7 +21,7 @@ Togliere la cartella cancella l'indice, non i file. Con l'accesso remoto acceso 
 cartelle è spento anche su questo computer: le richieste da fuori arrivano dallo stesso ingresso e non si distinguono con certezza. Spegnilo per il tempo della
 scelta, oppure apri Ganjalf dal suo indirizzo di rete locale (Impostazioni, Remoto e LAN).
 
-Una cartella per te si aggiunge nello stesso modo: progetto, Fonti, «Add folder», o in una knowledge base.
+Una cartella per te si aggiunge nello stesso modo: progetto, Fonti, «Aggiungi cartella», o in una knowledge base.
 
 Per le scansioni in italiano serve la lingua di Tesseract: `sudo dnf install tesseract tesseract-langpack-ita`.
 

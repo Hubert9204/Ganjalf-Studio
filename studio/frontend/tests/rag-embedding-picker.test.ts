@@ -133,10 +133,10 @@ test("model names and owners read from repo ids and local paths", () => {
   assert.equal(embeddingModelOwner("all-MiniLM-L6-v2"), "sentence-transformers");
 });
 
-test("the menu lists current, default, then pinned models, each once", () => {
+test("the menu lists current, default, the multilingual one, then pinned models, each once", () => {
   assert.deepEqual(
     embeddingMenuModels("acme/a", "unsloth/b", ["acme/a", "acme/c", "unsloth/b", " "]),
-    ["acme/a", "unsloth/b", "acme/c"],
+    ["acme/a", "unsloth/b", "gpustack/bge-m3-GGUF", "acme/c"],
   );
 });
 

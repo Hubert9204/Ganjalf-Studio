@@ -213,6 +213,7 @@ export type PermissionMode = "ask" | "auto" | "off" | "full";
 export type SandboxLevel = "high" | "low";
 export const CHAT_WEB_FETCH_TOOLS_ENABLED_KEY =
   "unsloth_chat_web_fetch_tools_enabled";
+const CHAT_RAG_DEFAULT_KEY = "ganjalf_chat_rag_default";
 export const CHAT_RAG_SOURCE_KEY = "unsloth_chat_rag_source";
 export const CHAT_RAG_MODE_KEY = "unsloth_chat_rag_mode";
 export const CHAT_RAG_TOP_K_KEY = "unsloth_chat_rag_top_k";
@@ -2936,6 +2937,8 @@ type ChatRuntimeStore = {
   clearToolConfirmation: (toolCallId: string) => void;
   setWebFetchToolsEnabled: (enabled: boolean) => void;
   setRagEnabled: (enabled: boolean) => void;
+  /** Ganjalf: an account with a knowledge base starts its chats with it, unless the user said no. */
+  startChatsWithKnowledgeBases: () => void;
   setRagPanelHidden: (hidden: boolean) => void;
   setRagPanelFileCount: (count: number) => void;
   setRememberParamsPerModel: (enabled: boolean) => void;
@@ -6144,12 +6147,27 @@ export const useChatRuntimeStore = create<ChatRuntimeStore>((set, get) => ({
   setRagEnabled: (ragEnabled) =>
     set((state) => {
       // The only thread-scoped setting with no global slot, so no persist helper reaches it.
-      if (ragEnabled !== state.ragEnabled) captureThreadScopedEdit("ragEnabled");
+      if (ragEnabled !== state.ragEnabled && !captureThreadScopedEdit("ragEnabled")) {
+        writeStorageValue(CHAT_RAG_DEFAULT_KEY, String(ragEnabled));
+      }
       return {
         ragEnabled,
         ragPanelHidden: false,
         queuedSettingsEpoch: state.queuedSettingsEpoch + 1,
       };
+    }),
+  startChatsWithKnowledgeBases: () =>
+    set((state) => {
+      if (loadOptionalBool(CHAT_RAG_DEFAULT_KEY) === false) return state;
+      if (threadScopedSettingsThreadId !== null || state.activeThreadId !== null) {
+        // The open chat keeps what it was saved with; the next new one gets the default.
+        if (globalThreadScopedDefaults) {
+          globalThreadScopedDefaults = { ...globalThreadScopedDefaults, ragEnabled: true };
+        }
+        return state;
+      }
+      // The panel stays folded: there is no file of this chat to show in it.
+      return state.ragEnabled ? state : { ...state, ragEnabled: true, ragPanelHidden: true };
     }),
   setRagPanelHidden: (ragPanelHidden) => set({ ragPanelHidden }),
   setRagPanelFileCount: (ragPanelFileCount) => set({ ragPanelFileCount }),

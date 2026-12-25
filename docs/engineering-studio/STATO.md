@@ -25,7 +25,7 @@
 | Libro scansionato oltre 20 pagine | documento rifiutato per intero | letto tutto; una pagina rovinata viene segnalata e non ferma le altre | test automatici |
 | Lingua dell'OCR | solo inglese | lingua del computer più inglese | OCR vero in italiano: 0,6 s a pagina su un processore |
 | Cartella del computer per un ospite | impossibile dal browser | Impostazioni, Account, «Cartelle da consultare» | due browser, server vero, vettori finti |
-| Cartella del computer per il proprietario, dal browser | solo con l'app desktop | progetto, Fonti, «Add folder» | browser e server veri, vettori finti |
+| Cartella del computer per il proprietario, dal browser | solo con l'app desktop | progetto, Fonti, «Aggiungi cartella» | browser e server veri, vettori finti |
 | Cartella intera dal proprio computer, anche da fuori | solo nelle fonti di un progetto; nella chat e negli archivi un file o più file alla volta | «Aggiungi cartella» anche nella chat e negli archivi: prende i documenti di tutte le sottocartelle, fino a 2000; dei file resta il nome, non quello della sottocartella | browser e server veri, vettori finti; test automatici |
 | Scritte della chat | in inglese per file, permessi, conferme e pulsanti sotto le risposte | nella lingua dell'utente, in 25 lingue | browser vero in italiano; test automatici |
 | Copia dell'archivio | raddoppiava lo spazio | copia senza peso dove il disco la permette; altrimenti, oltre 1 GB, nessuna copia | test automatici e server vero (0 copie, originali identici) |
@@ -53,6 +53,12 @@
 | Formule con due divisioni in uno script Python | `a / b / c` veniva preso per un percorso di file e in «Approva per me» chiedeva conferma | parte da solo; i percorsi costruiti a pezzi chiedono ancora | difetto visto dal vivo; test automatici, compresi sei percorsi veri |
 | Simulazioni in «Approva per me» | chiedevano conferma ogni volta | partono da sole: girano sempre isolate e senza rete; chiede ancora il Verilog o VHDL che chiama programmi o librerie esterne | test automatici |
 | `ngspice` lanciato a mano dal modello | falliva nella sandbox e il modello perdeva minuti a capire perché | l'errore rimanda a `simulate_circuit`, che ora accetta anche `vdb(out)` e simili | difetto visto dal vivo; segnali provati con ngspice vero, il rimando da rivedere dal vivo |
+| Ricerca nelle dispense con «Chat con i file» spento | lo strumento non veniva offerto: un account nuovo con le dispense collegate rispondeva di non poterle consultare | con una knowledge base le chat nuove partono con la ricerca accesa; chi la spegne la ritrova spenta | difetto visto dal vivo; test automatici del comportamento esistente, da rivedere dal vivo |
+| Numero di ricerche in una risposta | tre in tutto: una relazione su dieci argomenti ne copriva tre | si ferma dopo tre ricerche di fila che non portano passi nuovi, e comunque a 30 | difetto visto dal vivo; test automatici |
+| Copie dello stesso documento | cinque copie di una diapositiva occupavano tutti i risultati | contano una volta | difetto visto dal vivo; test automatici |
+| Modello di ricerca per altre lingue | nessuna indicazione; di un modello senza il file voluto si apriva il più piccolo, anche a 2 bit | Impostazioni spiega quando cambiarlo e propone `bge-m3` (MIT); si apre il file a 8 bit | test automatici |
+| Documenti degli ospiti dopo un cambio di modello | restavano fuori dalla ricerca per significato finché l'ospite non premeva un pulsante | vengono ricalcolati da soli alla prima ricerca | test automatici |
+| Chat chiusa durante la prima risposta | restava «New Chat» per sempre | alla riapertura prende il titolo dalla prima richiesta | test automatici |
 
 Prova con due browser e un server vero: il proprietario assegna `Dispense`, l'ospite la trova, cerca e apre i documenti; un secondo ospite riceve
 404 su ricerca e documenti; l'ospite che prova a collegare una cartella da solo riceve 403.
@@ -61,7 +67,8 @@ Prova con due browser e un server vero: il proprietario assegna `Dispense`, l'os
 
 - Un programma dell'ospite non può aprire porte né collegarsi a un proprio server locale: non può provare un sito nel terminale.
 - Le cartelle non si scelgono mentre l'accesso remoto è acceso, nemmeno dal computer stesso (visto sul PC del proprietario): si spegne, o si usa l'indirizzo di rete locale.
-- La ricerca per significato usa ancora il modello inglese: il confronto con quelli multilingue va fatto sul PC.
+- La ricerca per significato parte con un modello addestrato sull'inglese: con le dispense in inglese e le domande in italiano trova poco (9 su 25, in `COLLAUDO_PC.md`). Va scelto quello multilingue in Impostazioni, Generali; il confronto è in corso.
+- L'interfaccia è tradotta nelle schermate di tutti i giorni. Circa 2.100 testi scritti nel codice, in immagini, video, esportazione e finestre secondarie, sono ancora in inglese.
 - Le formule restano rovinate nel testo indicizzato: il modello deve aprire la pagina, e finora l'ha fatto da solo.
 - Le simulazioni sono provate su Nobara con una richiesta per tipo. Su Windows non sono collegate.
 - Primo esercizio di un utente esterno, sui suoi documenti (25 dicembre): filtro del secondo ordine a 10 kHz, valori, formule e file giusti. La netlist

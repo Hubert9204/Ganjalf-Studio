@@ -49,6 +49,7 @@ import {
   StarIcon,
   Tick02Icon,
 } from "@hugeicons/core-free-icons";
+import { useT } from "@/i18n";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowUpIcon } from "lucide-react";
 import {
@@ -116,21 +117,21 @@ const featureIcon = (icon: typeof StarIcon) => (
 const FEATURES = [
   {
     icon: featureIcon(DashboardCircleIcon),
-    label: "Find and switch models fast",
+    label: "chatUi.pkFind",
   },
-  { icon: featureIcon(Settings01Icon), label: "Run settings for each model" },
+  { icon: featureIcon(Settings01Icon), label: "chatUi.pkRun" },
   {
     icon: <BulbIcon className="size-4" />,
-    label: "Adjust thinking effort easily",
+    label: "chatUi.pkThink",
   },
-  { icon: featureIcon(StarIcon), label: "Star the ones you use most" },
+  { icon: featureIcon(StarIcon), label: "chatUi.pkStar" },
 ] as const;
 
 const USE_STEPS = [
-  "Browse Discover for models that fit your device",
-  "Click the gear to tweak settings before loading",
-  "Star models to keep them in Favorites",
-  "When a model is loaded, click its row or the arrow to expand or collapse the picker",
+  "chatUi.pkStep1",
+  "chatUi.pkStep2",
+  "chatUi.pkStep3",
+  "chatUi.pkStep4",
 ] as const;
 
 const MOCK_ROWS = [
@@ -151,6 +152,7 @@ const MOCK_ROWS = [
 export const ModelPickerAnnouncement: FC<{ className?: string }> = ({
   className,
 }) => {
+  const t = useT();
   const source = useComposerModelPickerSource();
   const dismissed = useSyncExternalStore(subscribe, readDismissed, () => true);
   const [open, setOpen] = useState(false);
@@ -183,10 +185,10 @@ export const ModelPickerAnnouncement: FC<{ className?: string }> = ({
             >
               <span className="relative flex min-w-0 flex-1 flex-col items-start gap-1">
                 <span className="font-heading font-semibold text-base text-foreground tracking-[-0.01em]">
-                  Meet the new model picker
+                  {t("chatUi.pkTitle")}
                 </span>
                 <span className="inline-flex items-center gap-1 font-medium text-primary text-xs">
-                  Learn more
+                  {t("chatUi.pkHow")}
                   <HugeiconsIcon
                     icon={ChevronRightStandardIcon}
                     strokeWidth={2}
@@ -244,11 +246,10 @@ export const ModelPickerAnnouncement: FC<{ className?: string }> = ({
               <div className="mt-4 flex flex-col items-center gap-2.5 px-4 text-center">
                 <NewBadge />
                 <DialogTitle className="text-balance font-heading font-semibold text-[1.65rem] leading-tight tracking-[-0.02em]">
-                  Meet the new model picker
+                  {t("chatUi.pkTitle")}
                 </DialogTitle>
                 <DialogDescription className="text-balance">
-                  The model picker now lives in the chat box, next to the send
-                  button.
+                  {t("chatUi.pkIntro")}
                 </DialogDescription>
               </div>
               <div className="mt-8">
@@ -257,14 +258,14 @@ export const ModelPickerAnnouncement: FC<{ className?: string }> = ({
               <ul className="mx-auto mt-7 grid w-full max-w-[calc(488px*var(--ui-space-scale,1))] grid-cols-2 gap-2">
                 {FEATURES.map((feature) => (
                   <li
-                    key={feature.label}
+                    key={t(feature.label)}
                     className="flex items-center gap-2 rounded-full bg-muted dark:bg-muted/50 py-2.5 pr-3 pl-3.5"
                   >
                     <span className="flex shrink-0 items-center justify-center text-primary">
                       {feature.icon}
                     </span>
                     <span className="whitespace-nowrap font-medium text-foreground text-[0.84rem] max-sm:whitespace-normal leading-snug">
-                      {feature.label}
+                      {t(feature.label)}
                     </span>
                   </li>
                 ))}
@@ -279,7 +280,7 @@ export const ModelPickerAnnouncement: FC<{ className?: string }> = ({
                     setOpen(false);
                   }}
                 >
-                  Open model picker
+                  {t("chatUi.pkOpen")}
                   <HugeiconsIcon
                     icon={ChevronRightStandardIcon}
                     strokeWidth={2}
@@ -293,10 +294,10 @@ export const ModelPickerAnnouncement: FC<{ className?: string }> = ({
               <FoldHero />
               <div className="mt-7 flex flex-col items-center gap-2.5 px-4 text-center">
                 <DialogTitle className="text-balance font-heading font-semibold text-[1.65rem] leading-tight tracking-[-0.02em]">
-                  How to use it
+                  {t("chatUi.pkHow")}
                 </DialogTitle>
                 <DialogDescription className="sr-only">
-                  Four ways to use the model picker.
+                  {t("chatUi.pkTitle")}
                 </DialogDescription>
               </div>
               <ol className="mt-6 flex flex-col gap-2.5 rounded-[calc(22px*var(--ui-space-scale,1))] bg-muted dark:bg-muted/50 px-5 py-4 text-sm">
@@ -305,7 +306,7 @@ export const ModelPickerAnnouncement: FC<{ className?: string }> = ({
                     <span className="w-3 shrink-0 font-semibold text-primary">
                       {index + 1}
                     </span>
-                    <span className="text-foreground">{step}</span>
+                    <span className="text-foreground">{t(step)}</span>
                   </li>
                 ))}
               </ol>
@@ -318,7 +319,7 @@ export const ModelPickerAnnouncement: FC<{ className?: string }> = ({
                   setOpen(false);
                 }}
               >
-                Open model picker
+                {t("chatUi.pkOpen")}
                 <HugeiconsIcon
                   icon={ChevronRightStandardIcon}
                   strokeWidth={2}

@@ -542,7 +542,6 @@ from core.inference.tool_call_parser import (
     promotable_gemma_call_pos,
     TOOL_XML_SIGNALS as _SHARED_TOOL_XML_SIGNALS,
     StreamingMarkupStripper as _StreamingMarkupStripper,
-    RAG_MAX_SEARCHES_PER_TURN,
     RAG_SEARCH_CAP_NUDGE,
     RAG_SEARCH_TOOLS,
     parse_tool_calls_from_text as _shared_parse_tool_calls_from_text,
@@ -599,6 +598,7 @@ from core.inference.mcp_images import (
 )
 from core.inference.tool_facts import STEPWISE, repeatable
 from core.inference.turn_context import TurnContext
+from core.inference.searches_of_turn import SearchesOfTurn
 from core.inference.user_language import slipped_note
 from core.inference.tool_loop_controller import (
     CONTEXT_FULL_FINAL,
@@ -41722,7 +41722,7 @@ class LlamaCppBackend:
         _append_budget_exhausted_nudge = True
         # RAG: cap knowledge-base searches per assistant turn. The controller is
         # tool-agnostic, so this gate stays in the loop.
-        _kb_search_count = 0
+        _kb_searches = SearchesOfTurn()
 
         # ── Re-prompt on plan-without-action ─────────────────
         # Re-prompt once when the model states intent without a tool call; direct answers will not match. Pattern shared with tool_call_parser.INTENT_SIGNAL.
@@ -44297,10 +44297,7 @@ class LlamaCppBackend:
 
                     _effective_timeout = None if tool_call_timeout >= 9999 else tool_call_timeout
                     # RAG: cap paraphrased KB re-searches that slip past the dup guard.
-                    if (
-                        decision.tool_name in RAG_SEARCH_TOOLS
-                        and _kb_search_count >= RAG_MAX_SEARCHES_PER_TURN
-                    ):
+                    if decision.tool_name in RAG_SEARCH_TOOLS and _kb_searches.spent():
                         result = RAG_SEARCH_CAP_NUDGE
                     else:
                         # Execute in a worker thread so live stdout chunks and heartbeats
@@ -44614,7 +44611,7 @@ class LlamaCppBackend:
                             )
                             result = f"Error: tool raised an exception: {_tool_exc}"
                         if decision.tool_name in RAG_SEARCH_TOOLS:
-                            _kb_search_count += 1
+                            _kb_searches.add(result)
                     # Logs actual cost beside allowance: only the pair tells an undelivered budget from an ignored one.
                     logger.info(
                         "tool result: name=%s budget_tokens=%s chars=%d",

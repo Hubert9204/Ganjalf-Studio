@@ -167,6 +167,10 @@ def _with_dyld_path(env: dict[str, str], lib_dir: str) -> dict[str, str]:
     return out
 
 
+# In this order when a repository has no file of the wanted variant.
+_NEXT_BEST_QUANTS = ("q8_0", "f16", "fp16", "bf16", "f32", "q6_k", "q5_k_m", "q5", "q4_k_m", "q4")
+
+
 class LlamaServerBackend:
     """Manages a llama.cpp embedding subprocess and talks to it over HTTP."""
 
@@ -391,7 +395,15 @@ class LlamaServerBackend:
         if not match:
             if require_variant:
                 return None
-            match = usable
+            # The shortest name would be the smallest quantization, and a 2-bit embedder finds little.
+            match = next(
+                (
+                    named
+                    for quant in _NEXT_BEST_QUANTS
+                    if (named := [n for n in usable if quant in name_of(n).lower()])
+                ),
+                usable,
+            )
         # Name breaks a length tie: a directory scan yields no guaranteed order.
         return sorted(match, key = lambda n: (len(name_of(n)), name_of(n)))[0]
 

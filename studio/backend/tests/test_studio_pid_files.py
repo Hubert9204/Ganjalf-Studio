@@ -1300,6 +1300,12 @@ def test_startup_prunes_dead_records_but_preserves_live_and_uncertain_ones(tmp_p
         (tmp_path / name).write_text(body, encoding = "utf-8")
     monkeypatch.setattr(run, "_pid_alive", lambda pid: pid != 4242)
     monkeypatch.setattr(run, "_pid_is_studio_backend", lambda *args: False)
+    # The lock is the machine's: another test worker holding it would make this start prune nothing.
+    monkeypatch.setattr(
+        cache_cleanup,
+        "compiled_cache_lock",
+        lambda **kwargs: contextlib.nullcontext(cache_cleanup.LOCK_HELD),
+    )
     run.write_startup_marker()
     assert all(not p.exists() for p in dead)
     assert {name: (tmp_path / name).read_text() for name in kept} == kept

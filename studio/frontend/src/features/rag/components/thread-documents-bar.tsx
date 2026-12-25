@@ -178,6 +178,17 @@ function useHasKnowledgeBase(enabled: boolean): boolean {
   return enabled && has;
 }
 
+/** The search is offered only with "Chat with files" on: a new account with the course notes linked asked
+ *  about them and was told there was no way to look. */
+function useStartWithKnowledgeBases(): void {
+  const hasKnowledgeBase = useHasKnowledgeBase(true);
+  const start = useChatRuntimeStore((s) => s.startChatsWithKnowledgeBases);
+  const activeThreadId = useChatRuntimeStore((s) => s.activeThreadId);
+  useEffect(() => {
+    if (hasKnowledgeBase) start();
+  }, [hasKnowledgeBase, start, activeThreadId]);
+}
+
 /**
  * The thread id can arrive before its row write lands, and upload_thread_document does not
  * check the thread; only a definitive miss blocks the upload.
@@ -1016,6 +1027,7 @@ export function ThreadDocumentsBar({
   const ragPanelHidden = useChatRuntimeStore((s) => s.ragPanelHidden);
   const setRagPanelHidden = useChatRuntimeStore((s) => s.setRagPanelHidden);
   const ragToolDisabled = useRagToolDisabled();
+  useStartWithKnowledgeBases();
   const projectAttachmentDefault = useChatRuntimeStore(
     (s) => s.projectAttachmentTarget,
   );
@@ -1324,6 +1336,8 @@ export function ThreadDocumentsBar({
     if (!ragEnabled) {
       setRagSource({ type: "thread" });
       setRagEnabled(true);
+    } else {
+      setRagPanelHidden(false);
     }
     attach(intents.map(uploadItemFromIntent));
   }, [
@@ -1336,6 +1350,7 @@ export function ThreadDocumentsBar({
     activeKbName,
     setRagSource,
     setRagEnabled,
+    setRagPanelHidden,
   ]);
 
   // Removing a project source here deletes it for every chat, beside a chat card

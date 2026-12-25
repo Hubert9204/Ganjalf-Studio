@@ -25,7 +25,9 @@ SEARCH_KNOWLEDGE_BASE_TOOL = {
     "function": {
         "name": "search_knowledge_base",
         "description": (
-            "Search the user's uploaded documents and knowledge bases for relevant passages."
+            "Search the user's uploaded documents and knowledge bases for relevant passages. Documents are "
+            "often in another language than the question: when the passages do not fit, search again with "
+            "the technical terms in the documents' language."
         ),
         "parameters": {
             "type": "object",

@@ -10,6 +10,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatBytes, useHubModelSearch } from "@/features/hub";
+import { MULTILINGUAL_EMBEDDING_MODEL } from "@/features/rag/lib/embedding-menu-models";
 import { useDebouncedValue, useWheelScrollRef } from "@/hooks";
 import { useT } from "@/i18n";
 import { ChevronDownStandardIcon } from "@/lib/chevron-icons";
@@ -31,7 +32,10 @@ const EMBEDDING_TASKS: readonly PipelineType[] = [
 ];
 /** Listed first on the empty search, ahead of unsloth's embedders by downloads, where a new
  *  release would sit at the bottom. The older embeddinggemma-300m follows it from the listing. */
-const PINNED_EMBEDDING_MODELS: readonly string[] = ["unsloth/embeddinggemma-2"];
+const PINNED_EMBEDDING_MODELS: readonly string[] = [
+  MULTILINGUAL_EMBEDDING_MODEL,
+  "unsloth/embeddinggemma-2",
+];
 type EmbeddingModelPickerProps = {
   value: string;
   /** Fires once, on a pick; typing is a search. */

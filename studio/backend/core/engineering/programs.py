@@ -145,9 +145,9 @@ def create(path: Path, mode: str = "w"):
         | getattr(os, "O_BINARY", 0)
     )
     descriptor = os.open(path, flags, 0o644)
-    return os.fdopen(
-        descriptor, mode, **({} if "b" in mode else {"encoding": "utf-8", "newline": ""})
-    )
+    if "b" in mode:
+        return os.fdopen(descriptor, mode, encoding = None)
+    return os.fdopen(descriptor, mode, encoding = "utf-8", newline = "")
 
 
 def read(path: Path):

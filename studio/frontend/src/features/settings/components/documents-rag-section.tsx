@@ -12,6 +12,7 @@ import {
 import { useChatRuntimeStore } from "@/features/chat";
 import { formatBytes, listCachedGguf, listCachedModels } from "@/features/hub";
 import { toastEmbeddingModelSaved } from "@/features/rag";
+import { MULTILINGUAL_EMBEDDING_MODEL } from "@/features/rag/lib/embedding-menu-models";
 import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -412,6 +413,14 @@ export function DocumentsRagSection(): ReactElement {
         description={
           <span className="flex flex-col gap-1">
             <span>{t("settings.general.rag.embeddingModelShort")}</span>
+            {embeddingModel && embeddingModel.embeddingModel === embeddingModel.defaultEmbeddingModel ? (
+              <span>
+                {t("settings.general.rag.embeddingModelLanguages", {
+                  defaultModel: embeddingModel.defaultEmbeddingModel.split("/").pop() ?? "",
+                  model: MULTILINGUAL_EMBEDDING_MODEL,
+                })}
+              </span>
+            ) : null}
             {statusText ? (
               <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
                 <span className="flex min-w-0 items-center gap-1.5">
