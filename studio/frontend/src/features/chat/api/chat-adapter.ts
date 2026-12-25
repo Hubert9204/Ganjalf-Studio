@@ -5863,8 +5863,9 @@ export function createOpenAIStreamAdapter(
         loadedIsDiffusion: !isExternalRequest && runtime.loadedIsDiffusion,
         // Turn-scoped, not thread-scoped: see currentTurnCarriesMedia above.
         turnCarriesMedia: currentTurnCarriesMedia,
-        // Yield the partial first so autosave lands before admission, which 409s substantive placeholders.
-        continuation,
+        // A local model resumes at the exact token, so the run can follow the partial saved before it. Other
+        // providers may repeat or restart, and the repair of that is only in this page.
+        continuation: isExternalRequest ? continuation : undefined,
         threadId: resolvedThreadId,
         incognito: resolvedThreadId ? isThreadIncognito(resolvedThreadId) : false,
         assistantMessageId: unstable_assistantMessageId,

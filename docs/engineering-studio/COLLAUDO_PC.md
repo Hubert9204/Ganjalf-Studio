@@ -62,8 +62,16 @@ Rilettura della chat, misurata nel registro del motore:
 
 Ripetuto alle 12:00 con lo stesso esito: 25.866 token riletti, contesto da 31.000 a 37.900 per una frase. **Causa trovata**: subito dopo il caricamento il server non
 ricorda la chat e mandava la cronologia senza i ragionamenti vecchi; dal secondo messaggio li rimetteva, e il testo cambiava a metà. Ora ci sono dal primo
-messaggio, se la chat sta in metà contesto (`llama_cpp.py`, vicino a `exact_history.recall`). Verificato automaticamente; **da rivedere dal vivo**.
+messaggio, se la chat sta in metà contesto (`llama_cpp.py`, vicino a `exact_history.recall`). **Verificato dal vivo alle 12:17** con `4e5d02e`:
+primo messaggio 37.996 token, secondo già in risposta dopo cinque secondi.
 
 Nella stessa prova `calculate` ha rifiutato V²/R senza V, come deve. Sul filo di rame il conto era giusto ma Qwen aveva scritto `L = 10e-3 m` al posto di 10 m, e ha
 risposto 68,8 µΩ invece di 68,8 mΩ; corretto alla domanda dopo. Lo strumento non può accorgersene: le sue istruzioni ora chiedono di copiare i dati come sono scritti
 e di ricontrollarli nel risultato. **Errore del modello, ridotto e non escluso.**
+
+Rivisti dal vivo alle 12:20: caduta di tensione su 25 m di filo da 1,5 mm² con 10 A giusta (2,87 V) e con i dati copiati bene; contatore modulo 10, istante del ritorno a
+zero letto dai valori dei segnali (115 ns) e giusto; un solo avviso, «Risposta fermata», dopo «Ferma i suoi lavori».
+
+Prova 3, in parte: **pagina chiusa** durante la risposta, non ancora rete staccata. Una risposta normale si completa sul server e si ritrova intera. Una risposta **ripresa** con
+«Riprendi» invece si fermava e perdeva l'ultimo pezzo scritto. Corretto per i modelli locali: anche quella ora continua sul server. Verificato automaticamente; **da
+rivedere dal vivo**. Con i modelli esterni resta com'era, perché possono ripetere o ricominciare e la giuntura si aggiusta solo nella pagina.

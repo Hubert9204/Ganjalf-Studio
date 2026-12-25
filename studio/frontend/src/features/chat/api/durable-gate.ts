@@ -47,7 +47,7 @@ export type DurableRunCandidate = {
   /** THIS turn carries an input still unsupported by the durable supervisor (audio/video or a
    * tool-only image). Ordinary vision inputs use the durable path. */
   turnCarriesMedia?: boolean;
-  /** The seeded partial is autosaved first and admission 409s a placeholder with content. */
+  /** A resumed reply whose joint needs repairing in the page (a provider that may repeat or restart). */
   continuation?: unknown;
   /** The thread the run belongs to. No thread id means nowhere to reattach to, so nothing to make durable. */
   threadId?: string | null;

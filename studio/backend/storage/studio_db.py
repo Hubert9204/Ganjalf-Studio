@@ -3882,7 +3882,8 @@ def _safe_generation_assistant_update(
     if run_status in _GENERATION_TERMINAL_STATUSES:
         # Terminal settlement adds timing but must keep every field the producer persisted (incl. incomplete).
         for key in stored:
-            if key not in incoming:
+            # The time of a resumed reply's first part: carried while it runs, added up in the final timing.
+            if key not in incoming and key != "resumeTiming":
                 return False
         if incoming.get("incomplete") != stored.get("incomplete"):
             return False

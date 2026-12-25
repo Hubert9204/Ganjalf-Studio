@@ -501,6 +501,17 @@ def _sync_assistant_status_locked(
     )
 
 
+def _resumes(request_payload: dict[str, Any]) -> bool:
+    """A reply taken up again: its first part is already saved in the message this run goes on with."""
+    messages = request_payload.get("messages")
+    last = messages[-1] if isinstance(messages, list) and messages else None
+    return (
+        request_payload.get("continue_final_message") is True
+        and isinstance(last, dict)
+        and last.get("role") == "assistant"
+    )
+
+
 def create_run(
     *,
     run_id: str,
@@ -602,7 +613,7 @@ def create_run(
                 or assistant["parent_id"] != user_message_id
                 or assistant["role"] != "assistant"
                 or existing_run_id not in (None, run_id)
-                or (existing_run_id is None and has_content)
+                or (existing_run_id is None and has_content and not _resumes(request_payload))
             ):
                 raise ChatGenerationConflictError(
                     "Assistant message does not match this generation run"

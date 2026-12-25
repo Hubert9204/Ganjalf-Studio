@@ -90,9 +90,9 @@ const legacyCases: [string, Record<string, unknown>, string][] = [
     "a media turn stays subscriber-owned; a text follow-up to an earlier screenshot must NOT (see the next case)",
   ],
   [
-    "a continuation",
+    "a reply resumed by a provider that may repeat or restart",
     { continuation: true },
-    "the seeded partial is autosaved before the request starts, and admission 409s a placeholder that already has content",
+    "the joint is repaired in this page only; a local model resumes exactly, so the adapter leaves it out",
   ],
   [
     "an incognito thread",

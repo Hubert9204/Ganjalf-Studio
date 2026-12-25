@@ -141,6 +141,69 @@ def test_create_is_owner_scoped_idempotent_and_binds_placeholder(chat_home):
         _create(request = _request(max_tokens = 9))
 
 
+_PARTIAL = [{"type": "text", "text": "Once upon"}]
+
+
+def _save_partial():
+    studio_db.upsert_chat_message(
+        {
+            "id": "assistant-1",
+            "threadId": "thread-1",
+            "parentId": "user-1",
+            "role": "assistant",
+            "content": _PARTIAL,
+            "metadata": {"incomplete": {"reason": "interrupted"}, "resumeTiming": {"tokens": 3}},
+            "createdAt": 5,
+        }
+    )
+
+
+def _resumed(**overrides):
+    messages = [
+        {"role": "user", "content": "Hello"},
+        {"role": "assistant", "content": "Once upon"},
+    ]
+    return _request(**{"messages": messages, "continue_final_message": True, **overrides})
+
+
+def test_a_resumed_reply_goes_on_from_the_part_already_saved(chat_home):
+    """It went on only while its page was open: closed, the rest was never written."""
+    _save_partial()
+    run, created = _create(request = _resumed())
+    message = studio_db.get_chat_message("thread-1", "assistant-1")
+    assert created is True and message["content"] == _PARTIAL
+    assert message["metadata"]["generationRunId"] == run["id"]
+
+    # The page's last save has the whole time in its timing, and no longer the first part's.
+    token = runs_db.get_worker_token("run-1")
+    assert runs_db.mark_running("run-1", token)
+    assert runs_db.finish_run("run-1", status = "completed", worker_token = token)
+    settled = {
+        "generationRunId": "run-1",
+        "generationSeq": runs_db.get_run("run-1")["lastEventSeq"],
+        "generationStatus": "completed",
+        "generationSettled": True,
+        "serverManaged": True,
+    }
+    whole = [{"type": "text", "text": "Once upon a time."}]
+    studio_db.upsert_chat_message({**message, "content": whole, "metadata": settled})
+    assert studio_db.get_chat_message("thread-1", "assistant-1")["content"] == whole
+
+
+@pytest.mark.parametrize(
+    "request_payload",
+    [
+        _request(),
+        _resumed(continue_final_message = False),
+        _resumed(messages = [{"role": "user", "content": "Hello"}]),
+    ],
+)
+def test_a_new_reply_does_not_take_a_written_message(chat_home, request_payload):
+    _save_partial()
+    with pytest.raises(runs_db.ChatGenerationConflictError):
+        _create(request = request_payload)
+
+
 @pytest.mark.parametrize("admit_before_route", [True, False])
 def test_fork_refuses_durable_run_before_supervisor_registration(
     chat_home, monkeypatch, admit_before_route
