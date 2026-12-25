@@ -97,7 +97,10 @@ def test_the_worst_cases_come_from_the_corners():
     ],
 )
 def test_offered_where_there_are_quantities(tmp_path, text, offered):
-    names = [t["function"]["name"] for t in service.offered(text, str(tmp_path))]
+    names = [
+        t["function"]["name"]
+        for t in service.offered(lambda about: bool(about(text)), str(tmp_path))
+    ]
     assert ("calculate" in names) is offered
 
 

@@ -255,21 +255,28 @@ def test_the_waves_are_read_and_drawn(tmp_path):
 @pytest.mark.parametrize(
     ("text", "names"),
     [
-        ("dimensiona un amplificatore operazionale con guadagno 10", ["calculate", "simulate_circuit"]),
+        (
+            "dimensiona un amplificatore operazionale con guadagno 10",
+            ["calculate", "simulate_circuit"],
+        ),
         ("scrivi un contatore in VHDL con il testbench", ["simulate_digital"]),
         ("raccontami la storia di Roma", []),
         ("filtra la tabella per data", []),
     ],
 )
 def test_offered_where_the_chat_is_about_it(tmp_path, text, names):
-    assert [t["function"]["name"] for t in service.offered(text, str(tmp_path))] == names
+    assert [
+        t["function"]["name"]
+        for t in service.offered(lambda about: bool(about(text)), str(tmp_path))
+    ] == names
 
 
 def test_offered_where_the_folder_holds_a_circuit(tmp_path):
     (tmp_path / "hdl").mkdir()
-    assert [t["function"]["name"] for t in service.offered("continua", str(tmp_path))] == [
-        "simulate_digital"
-    ]
+    assert [
+        t["function"]["name"]
+        for t in service.offered(lambda about: bool(about("continua")), str(tmp_path))
+    ] == ["simulate_digital"]
 
 
 # ---------------------------------------------------------------- the real programs, where installed

@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 import os
 import re
-from typing import Any
+from typing import Any, Callable
 
 from . import calculate, circuit, digital, programs
 
@@ -43,8 +43,11 @@ TIP = (
 )
 
 
-def offered(text: str, workdir: str) -> list[dict]:
-    """The tools this chat is about: what is asked says so, or the folder holds such files.
+def offered(asked: Callable[[Callable[[str], object]], bool], workdir: str) -> list[dict]:
+    """The tools this chat is about: a message of the user says so, or the folder holds such files.
+
+    ``asked`` tells whether what it is given is true of one of the user's messages: of any, not of the last,
+    so that the list does not change under the model from one message to the next.
 
     Offered also where the program is missing: the answer then says what to install.
     """
@@ -56,7 +59,7 @@ def offered(text: str, workdir: str) -> list[dict]:
     out = []
     for module, about, suffixes in TOOLS.values():
         if (
-            about.search(text[-4000:])
+            asked(lambda text, about = about: about.search(text[-4000:]))
             or getattr(module, "AREA", None) in names
             or (suffixes and any(n.lower().endswith(suffixes) for n in names))
         ):

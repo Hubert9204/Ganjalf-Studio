@@ -5138,7 +5138,7 @@ def _engineering_tools(payload) -> list[dict]:
         from core.inference.tools import _get_workdir
 
         workdir = _get_workdir(getattr(payload, "session_id", None))
-        return engineering.offered(_asked_text(payload), workdir)
+        return engineering.offered(lambda about: bool(_asked_for(payload, about)), workdir)
     except Exception as exc:  # noqa: BLE001 -- the chat still has its other tools
         logger.warning("Engineering tools unavailable: %s", exc)
         return []
