@@ -994,7 +994,7 @@ def _launchable_backend(monkeypatch) -> LlamaCppBackend:
     """A backend whose launch succeeds without a real llama-server."""
 
     class _Process:
-        pid = 123
+        pid = 2**22 + 123  # above any real pid
         stdout = ()
         returncode = None
 

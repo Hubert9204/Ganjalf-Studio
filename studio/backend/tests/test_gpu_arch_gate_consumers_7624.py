@@ -591,7 +591,7 @@ def _load_manual_split(
     launches = []
 
     class _Process:
-        pid = 123
+        pid = 2**22 + 123  # above any real pid
         stdout = ()
 
         def __init__(self, returncode):

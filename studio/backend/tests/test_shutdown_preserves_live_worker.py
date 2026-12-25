@@ -10,13 +10,17 @@ from core.export.orchestrator import ExportOrchestrator
 from core.inference.orchestrator import InferenceOrchestrator
 
 
+# Above any real pid: the fakes are signalled for real.
+_NO_SUCH_PID = 2**22 + 4242
+
+
 class _FakeProc:
     """A subprocess handle that dies only on the requested step (or never)."""
 
     def __init__(self, dies_on = None):
         self._alive = True
         self._dies_on = dies_on
-        self.pid = 424242
+        self.pid = _NO_SUCH_PID
 
     def is_alive(self):
         return self._alive
@@ -122,7 +126,7 @@ class TestInferenceShutdownReturn:
         )
 
         assert o._shutdown_subprocess(timeout = 0.01) is True
-        assert reaped == [(424242, 5)]
+        assert reaped == [(_NO_SUCH_PID, 5)]
 
     def test_concurrent_shutdowns_share_one_teardown(self):
         o = _bare_inference()

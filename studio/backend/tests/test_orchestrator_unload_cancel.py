@@ -3131,7 +3131,7 @@ def test_a_shutdown_that_begins_during_the_spawn_reaps_the_new_worker():
     orch._shutdown_subprocess = lambda timeout = None: torn_down.append(timeout)
 
     started = mock.Mock()
-    started.pid = 4242
+    started.pid = 2**22 + 4242  # above any real pid: this one is signalled for real
 
     class _Ctx:
         Queue = staticmethod(lambda: mock.Mock())

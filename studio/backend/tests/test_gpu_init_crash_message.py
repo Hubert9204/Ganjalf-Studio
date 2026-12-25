@@ -169,7 +169,7 @@ def _run_cpu_fallback_load(
     health_timeouts = []
 
     class _Process:
-        pid = 123
+        pid = 2**22 + 123  # above any real pid
         stdout = ()
 
         def __init__(self, returncode):
@@ -1248,7 +1248,7 @@ def test_terminal_signal_with_explicit_child_placement_does_not_replay(
     launches = []
 
     class _SignalProcess:
-        pid = 123
+        pid = 2**22 + 123  # above any real pid
         returncode = -11
         stdout = ()
 
@@ -1581,7 +1581,7 @@ def _run_full_offload_spawns(monkeypatch, tmp_path, *, outputs, returncodes):
     launches = []
 
     class _Process:
-        pid = 123
+        pid = 2**22 + 123  # above any real pid
         stdout = ()
 
         def __init__(self, returncode):
