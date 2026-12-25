@@ -1010,6 +1010,27 @@ class Run:
         return out
 
     # the phases
+    def reopen_if_changed(self) -> None:
+        """A film already delivered, with something changed since: its phases are to do again. What was
+        generated is kept, so only what the change touches is made anew."""
+        doc = self.doc()
+        certificate = state.phase(doc, "qc").get("verified_draft") or {}
+        if (
+            state.phase(doc, "delivery").get("status") != "done"
+            or not certificate.get("manifest")
+            or certificate["manifest"] == human_review.production_digest(doc)
+        ):
+            return
+
+        def apply(doc: dict) -> None:
+            for name in PHASE_RUNNERS:
+                entry = state.phase(doc, name)
+                state.set_status(entry, "pending", "changed after the delivery: made again")
+                entry.pop("steps", None)
+
+        state.update(self.workdir, apply)
+        self.log.append("the film was changed after its delivery: a new version is made")
+
     def build(self) -> None:
         name = "build"
         if "pictures" not in self.steps(name):
@@ -1519,6 +1540,7 @@ def run(workdir: str, **options: Any) -> dict:
             "(action storyboard) and wait for the approval"
         )
     runner = Run(workdir, **options)
+    runner.reopen_if_changed()
     done: dict = {}
     for name in PHASE_RUNNERS:
         current = runner.doc()
@@ -1569,7 +1591,7 @@ TOOL = {
             "brief (title = the film's own name, which names its file, goal, audience, duration_seconds, formats like '1280x720', notes, language, voice = a "
             "saved voice id or 'saved:Exact voice name' for local generation, or a ready voice 'ready:F1'-'ready:F5' female, 'ready:M1'-'ready:M5' male, style {tone, palette, fonts, rules (numeric linear mix gains: video_gain_min, video_gain_max, voice_gain, music_gain; use name: value)}); "
             "storyboard (scenes: [{id, title, description, duration_seconds, asset = a picture of the "
-            "project OR prompt = a picture to generate OR card = an animated title card {title, line, logo = an asset id or image path, background, color, accent}: alone it is on a plain background, with an asset or prompt it is over that picture (the way to open a film; title_text is only a small caption), look, start, title_text, title_style (outline or contrast), "
+            "project OR prompt = a picture to generate OR card = an animated title card {title, line, logo = an asset id or image path, background, color, accent, place = top, middle or bottom}: alone it is on a plain background, with an asset or prompt it is over that picture (the way to open a film; title_text is only a small caption), look, start, title_text, title_style (outline or contrast), "
             "voice_text, volume, voice_volume}], optional "
             "music {asset = registered audio id, start = source offset, at = timeline offset, duration_seconds, volume = linear gain}; "
             "look = the film's colour, for every scene or for one: natural, warm, cool, vivid, soft, cinematic, vintage, black_and_white, "

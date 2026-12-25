@@ -29,7 +29,8 @@ SILENT_DB = -60.0
 _VEILS = range(35, 91, 5)  # percent of the card's background over a picture
 _READABLE = 4.5  # contrast of the words with what is behind them (WCAG AA)
 CARDS_DIR = "renders/cards"
-CARD_FIELDS = ("title", "line", "logo", "background", "color", "accent", "font")
+CARD_FIELDS = ("title", "line", "logo", "background", "color", "accent", "font", "place")
+PLACES = ("top", "middle", "bottom")
 _VERSION = "2"  # part of a card's file name: a card made by an earlier recipe is not reused
 
 
@@ -78,6 +79,11 @@ def clean(raw: Any) -> dict:
         raise CapabilityError("a card needs a title or a logo")
     if "logo" in card and not card["logo"].lower().endswith(LOGO_ENDS):
         raise CapabilityError(f"the card's logo is a picture file ({', '.join(LOGO_ENDS)})")
+    place = str(raw.get("place") or "").strip().lower()
+    if place:
+        if place not in PLACES:
+            raise CapabilityError(f"the card's place is one of {', '.join(PLACES)}")
+        card["place"] = place
     card["background"] = _colour(raw.get("background"), "background", "#101014")
     paper = card["background"]
     readable = "#ffffff" if _light(paper) < 0.25 else "#141414"
@@ -143,8 +149,9 @@ def _veil(session: mcp.Session, card: dict, at: float) -> int:
     with Image.open(io.BytesIO(shown[0])) as picture:
         width, height = picture.size
         # Where the words stand.
+        top, low = {"top": (2, 11), "middle": (5, 15)}.get(card.get("place", ""), (9, 18))
         words = picture.convert("RGB").crop(
-            (width // 8, height * 9 // 20, width * 7 // 8, height * 9 // 10)
+            (width // 8, height * top // 20, width * 7 // 8, height * low // 20)
         )
         data = words.resize((32, 18)).tobytes()
     spots = sorted((data[i : i + 3] for i in range(0, len(data), 3)), key = sum)
@@ -240,7 +247,10 @@ def draw(
     air = [gap if index else 0 for index, (*_, gap) in enumerate(stack)]
     block = sum(tall for _, tall, *_ in stack) + sum(air)
     y = (height - block) / 2
-    if under:
+    place = card.get("place") or ("bottom" if under else "middle")
+    if place == "top":
+        y = min(y, height * 0.1)
+    elif place == "bottom":
         # Low, off the faces: in the middle the name of a shop stood on a child's mouth. Higher in an
         # upright film, whose last fifth is under the buttons of the app that shows it.
         y = max(y, height * (0.8 if portrait else 0.9) - block)

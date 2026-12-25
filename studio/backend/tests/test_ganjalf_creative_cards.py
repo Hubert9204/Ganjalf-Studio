@@ -514,3 +514,41 @@ def test_the_films_name_on_the_first_scene_is_its_title(monkeypatch):
     assert first("Umbria, ore 7")["title_text"] == "Umbria, ore 7"
     monkeypatch.setattr(cards, "available", lambda: "no EffectCraft")
     assert "card" not in first("La Quercia Vecchia")
+
+
+def test_a_card_says_where_its_words_stand():
+    assert cards.clean({"title": "Lume di Cera", "place": "Bottom"})["place"] == "bottom"
+    assert "place" not in cards.clean({"title": "Lume di Cera"})
+    with pytest.raises(cards.CapabilityError, match = "top, middle, bottom"):
+        cards.clean({"title": "x", "place": "left"})
+
+
+def test_the_place_of_a_plain_card_is_obeyed(monkeypatch):
+    """ "The name of the shop at the bottom": it came out in the middle, with no way to say otherwise."""
+
+    class Session:
+        def __init__(self):
+            self.at = {}
+
+        def call(
+            self,
+            tool,
+            arguments,
+            timeout = 0,
+        ):
+            if tool == "add_keyframe" and arguments["path"] == "transform/position":
+                self.at[arguments["layer"]] = arguments["keys"][-1]["value"][1]
+            if tool == "get_property":
+                return ({"value": [100, 0]},)
+            return ({"layer": len(self.at) + 1},)
+
+    def heights(place):
+        session = Session()
+        card = cards.clean({"title": "Lume di Cera", **({"place": place} if place else {})})
+        cards.draw(session, card, (1280, 720), 0.0, 4.0, over = False, goes_out = False)
+        return list(session.at.values())
+
+    middle, top, low = heights(""), heights("top"), heights("bottom")
+    assert heights("middle") == middle
+    assert max(top) < 720 * 0.35 and min(low) > 720 * 0.65
+    assert all(abs(y - 360) < 120 for y in middle)
