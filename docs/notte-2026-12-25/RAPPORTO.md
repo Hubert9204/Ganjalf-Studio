@@ -34,6 +34,7 @@ Engineering Studio ha un ramo e documenti propri: ramo `engineering-studio`, car
 | `9f238c4` | tutto verde: 53 riusciti, 5 non necessari |
 | `e0988bf` | tutto verde: 44 riusciti, 2 non necessari |
 | `d13f293` | due prove fallite, entrambe per un difetto della prova e non del programma |
+| `4357686` | tutto verde: 33 riusciti, 1 non necessario |
 
 I due difetti c'erano già prima, e facevano fallire il controllo ogni tanto:
 
