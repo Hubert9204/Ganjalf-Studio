@@ -20,12 +20,15 @@ from .programs import EngineeringError
 
 AREA = "circuits"
 SECONDS = 120
+_MOST_LIBRARY = 20_000_000
 _KINDS = ("op", "ac", "dc", "tran", "tf", "noise")
 _ANALYSIS = re.compile(r"^(op|ac|dc|tran|tf|noise)\b[\w .+\-(),]*$", re.IGNORECASE)
 _EXPRESSION = re.compile(r"^[\w ()@\[\]+\-*/.,^#:]{1,200}$")
 _MEASURE = re.compile(r"^[\w ()@\[\]+\-*/.,^#:=']{1,300}$")
 # ngspice's own command language can start programs and read files: only Ganjalf writes it.
-_COMMANDS = re.compile(r"^\s*\.(control|endc|exec|csparam\s+shell)\b", re.IGNORECASE | re.MULTILINE)
+_COMMANDS = re.compile(
+    r"^\s*(\.(control|endc|exec|csparam\s+shell)\b|\*#)", re.IGNORECASE | re.MULTILINE
+)
 _READS = re.compile(
     r"^\s*\.(include|inc|lib)\s+(\"[^\"]+\"|'[^']+'|\S+)", re.IGNORECASE | re.MULTILINE
 )
@@ -129,7 +132,7 @@ def clean_netlist(text: str, workdir: str, directory: Path) -> tuple[str, list[s
     """The netlist without the lines Ganjalf writes itself, and a note for each kind left out."""
     if _COMMANDS.search(text):
         raise EngineeringError(
-            "the netlist holds a .control block: leave it out, and use analyses, signals and measures"
+            "the netlist holds commands (.control or *#): leave them out, and use analyses, signals and measures"
         )
     root = os.path.realpath(workdir)
     for match in _READS.finditer(text):
@@ -140,6 +143,10 @@ def clean_netlist(text: str, workdir: str, directory: Path) -> tuple[str, list[s
         full = os.path.realpath(os.path.join(directory, given))
         if not full.startswith(root + os.sep) or not os.path.isfile(full):
             raise EngineeringError(f"{given} is not a file of this chat's folder")
+        if os.path.getsize(full) > _MOST_LIBRARY:
+            raise EngineeringError(f"{given} is too large")
+        if _COMMANDS.search(Path(full).read_text(encoding = "utf-8", errors = "replace")):
+            raise EngineeringError(f"{given} holds commands (.control or *#), not only parts")
     kept, dropped = [], []
     lines = text.replace("\r", "").split("\n")
     skipping = False

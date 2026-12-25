@@ -114,6 +114,7 @@ def test_what_is_inside_a_part_is_asked_for_before_the_run(spice):
     ("arguments", "why"),
     [
         ({"netlist": RC + "\n.control\nshell id\n.endc", "analyses": ["op"]}, ".control"),
+        ({"netlist": RC + "\n*# shell id", "analyses": ["op"]}, "*#"),
         ({"netlist": RC + "\n.include /etc/passwd", "analyses": ["op"]}, "not a file of this chat"),
         (
             {"netlist": RC + '\n.lib "../../x.lib" tt', "analyses": ["op"]},
@@ -134,6 +135,16 @@ def test_what_is_inside_a_part_is_asked_for_before_the_run(spice):
 def test_refusals(spice, arguments, why):
     spice["does"] = lambda directory: pytest.fail("it ran")
     assert why in spice["go"](**arguments)["error"]
+
+
+def test_a_library_of_the_folder_is_read_unless_it_holds_commands(spice, tmp_path):
+    spice["does"] = lambda directory: (0, "@@0\nout = 1.0\n@@end\n")
+    library = tmp_path / "parti.lib"
+    netlist = RC + "\n.include ../../parti.lib"
+    library.write_text(".model d1 d(is=1e-14)\n", encoding = "utf-8")
+    assert spice["go"](netlist = netlist, analyses = ["op"])["ok"] is True
+    library.write_text(".control\nshell id\n.endc\n", encoding = "utf-8")
+    assert "holds commands" in spice["go"](netlist = netlist, analyses = ["op"])["error"]
 
 
 def test_a_linked_folder_is_not_written(spice, tmp_path):
