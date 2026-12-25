@@ -220,3 +220,13 @@ test("the sidebar is a plain list: no section titles, no settings row above the 
   const menu = sidebar.slice(0, sidebar.indexOf("<SidebarFooter"));
   assert.doesNotMatch(menu, /label=\{t\("shell\.navigation\.settings"\)\}/);
 });
+
+test("a call the user refused, or never answered, did not complete", () => {
+  const server = read("../backend/state/tool_approvals.py");
+  const said = [...server.matchAll(/^TOOL_\w+_MESSAGE = \(?\s*"([^"]+)"/gm)].map((m) => m[1]);
+  assert.equal(said.length, 2);
+  for (const message of said) {
+    assert.equal(toolState({ type: "complete" }, message), "cancelled", message);
+  }
+  assert.equal(toolState({ type: "complete" }, "The user declined the offer"), "done");
+});

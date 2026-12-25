@@ -139,11 +139,11 @@ def _is_plain_text_ext(ext: str) -> bool:
 
 
 def _is_ignored_scan_file(name: str) -> bool:
-    # .env and Terraform state can expose plaintext secrets in retrieval; lockfiles add noise.
+    # .env and Terraform state can expose plaintext secrets in retrieval; lockfiles and desktop.ini add noise.
     lower = name.lower()
     if lower == ".env" or lower.startswith(".env.") or lower.endswith(".env"):
         return True
-    return lower.endswith((".lock", ".lockb", ".tfstate")) or lower in _LOCKFILES
+    return lower.endswith((".lock", ".lockb", ".tfstate")) or lower in (*_LOCKFILES, "desktop.ini")
 
 
 class _SyncStopped(Exception):

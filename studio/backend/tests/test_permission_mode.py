@@ -4790,3 +4790,37 @@ def test_a_double_division_is_not_a_path(code):
 def test_a_path_in_pieces_still_asks(code):
     from core.inference.tools import _python_is_high_risk
     assert _python_is_high_risk(code)
+
+
+def test_low_sandbox_asks_the_owner_and_not_a_confined_account(monkeypatch):
+    """With "Run automatically" and the low sandbox a guest was asked before a file in /tmp was written,
+    which the system refuses to it at every level."""
+    from core.inference import tool_confinement
+    from state.tool_policy import needs_tool_confirmation
+    from utils.account_context import AccountContext, run_as
+
+    guest = AccountContext("acc-guest", "guest")
+
+    def asks(
+        command,
+        level = "low",
+        mode = "off",
+    ):
+        return needs_tool_confirmation(
+            confirm_tool_calls = True,
+            bypass_permissions = False,
+            permission_mode = mode,
+            name = "terminal",
+            arguments = {"command": command},
+            sandbox_level = level,
+        )
+
+    monkeypatch.setattr(tool_confinement, "unconfined_tools_allowed", lambda: False)
+    outside = "cat > /tmp/t1.cir <<'EOF'\n* test\nEOF"
+    assert asks(outside)
+    assert not run_as(guest, asks, outside)
+    assert run_as(guest, asks, outside, mode = "auto")
+    assert run_as(guest, asks, "git push origin main")
+    # An owner who lets the accounts run unconfined gets the questions back.
+    monkeypatch.setattr(tool_confinement, "unconfined_tools_allowed", lambda: True)
+    assert run_as(guest, asks, outside)

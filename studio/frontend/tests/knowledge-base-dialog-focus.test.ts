@@ -354,20 +354,20 @@ test("reopening the dialog on the same knowledge base without files uploads noth
 test("a missing knowledge base says so only when files were handed over", async () => {
   const withFiles = harness([]);
   await withFiles.open({ kbId: KB.id, uploads: [ITEM] });
-  assert.equal(withFiles.title, "Knowledge bases");
+  assert.equal(withFiles.title, "Knowledge base");
   assert.deepEqual(withFiles.errors, ["Knowledge base not found"]);
   assert.deepEqual(withFiles.uploads, []);
 
   const fromChip = harness([]);
   await fromChip.open({ kbId: KB.id });
-  assert.equal(fromChip.title, "Knowledge bases");
+  assert.equal(fromChip.title, "Knowledge base");
   assert.deepEqual(fromChip.errors, []);
 });
 
 test("files handed to a missing knowledge base go to the one opened next, once", async () => {
   const app = harness();
   await app.open({ kbId: "kb-deleted", uploads: [ITEM] });
-  assert.equal(app.title, "Knowledge bases");
+  assert.equal(app.title, "Knowledge base");
   assert.deepEqual(app.errors, ["Knowledge base not found"]);
   assert.deepEqual(app.uploads, []);
 

@@ -388,3 +388,9 @@ def test_a_file_eligible_again_before_removal_keeps_its_index_entry(
     monkeypatch.setattr(folder_sync, "_scan", restore_after_first_scan)
     assert _run(folder["id"])["status"] == "failed"
     assert _mapped(folder["id"]) == {"notes.txt"}
+
+
+def test_windows_folder_settings_are_not_a_document():
+    from core.rag import folder_sync
+    assert folder_sync._is_ignored_scan_file("Desktop.ini")
+    assert not folder_sync._is_ignored_scan_file("motor.ini")

@@ -16,7 +16,7 @@ function skippedDir(name: string): boolean {
   return name.startsWith(".") || SKIPPED_DIRS.has(name.toLowerCase());
 }
 
-// Mirrors _is_ignored_scan_file in folder_sync.py: secrets and lockfiles.
+// Mirrors _is_ignored_scan_file in folder_sync.py: secrets, lockfiles and Windows' own folder settings.
 function skippedFile(name: string): boolean {
   const lower = name.toLowerCase();
   return (
@@ -25,6 +25,7 @@ function skippedFile(name: string): boolean {
     lower.endsWith(".lock") ||
     lower.endsWith(".lockb") ||
     lower.endsWith(".tfstate") ||
+    lower === "desktop.ini" ||
     lower === "package-lock.json" ||
     lower === "npm-shrinkwrap.json" ||
     lower === "pnpm-lock.yaml" ||

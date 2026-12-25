@@ -232,7 +232,7 @@ export function LinkedFoldersManager({
           <DropdownMenuItem
             onSelect={() => void manager.remove(folder.id, false)}
           >
-            Unlink and keep indexed files
+            {t("chatRag.unlinkKeep")}
           </DropdownMenuItem>
           <DropdownMenuItem
             variant="destructive"
@@ -243,7 +243,7 @@ export function LinkedFoldersManager({
               })
             }
           >
-            Unlink and remove indexed files
+            {t("chatRag.unlinkRemove")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -267,7 +267,7 @@ export function LinkedFoldersManager({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>{t("browser.agentSettings.cancel")}</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
             onClick={() => {
@@ -359,7 +359,7 @@ export function LinkedFoldersManager({
               disabled={!manager.desktopSupported || manager.mutating}
               onClick={addFolder}
               // The title is the tooltip saying why it is disabled, which would otherwise be read as the name.
-              aria-label="Add folder"
+              aria-label={t("chatUi.addFolder")}
               title={
                 manager.desktopSupported
                   ? "Choose a local folder"
@@ -379,14 +379,13 @@ export function LinkedFoldersManager({
                   className="size-4 shrink-0 text-muted-foreground"
                 />
               )}
-              <span>Add folder</span>
+              <span>{t("chatUi.addFolder")}</span>
             </button>
           ) : null}
         </div>
         {!manager.desktopSupported ? (
           <p className="px-1 text-ui-11 text-muted-foreground">
-            {unavailable} Existing source folders
-            continue to sync.
+            {unavailable} {t("chatRag.foldersKeep")}
           </p>
         ) : null}
         {removeIndexConfirm}
@@ -400,12 +399,12 @@ export function LinkedFoldersManager({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-sm font-medium text-foreground">
-            Source folders
+            {t("chatRag.sourceFolders")}
           </h3>
           <p className="text-xs leading-snug text-muted-foreground">
             {manager.desktopSupported
               ? SOURCE_FOLDER_DESCRIPTION
-              : `${unavailable} Existing source folders continue to sync.`}
+              : `${unavailable} ${t("chatRag.foldersKeep")}`}
           </p>
         </div>
         {scope ? (
@@ -427,7 +426,7 @@ export function LinkedFoldersManager({
             ) : (
               <HugeiconsIcon icon={FolderAddIcon} strokeWidth={1.75} className="size-3.5" />
             )}
-            Add folder
+            {t("chatUi.addFolder")}
           </Button>
         ) : null}
       </div>

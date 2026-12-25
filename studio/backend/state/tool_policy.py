@@ -106,11 +106,21 @@ def off_mode_still_gates(
     if name not in OS_SANDBOXED_TOOLS:
         return False
     if runs_without_os_sandbox(name, sandbox_level):
-        return True
+        return not _confined_by_the_system()
     from core.inference.os_sandbox import cached_tool_isolation
     from core.inference.tools import workdir_scan_overran
 
     return cached_tool_isolation(name) is not True or workdir_scan_overran(session_id)
+
+
+def _confined_by_the_system() -> bool:
+    """Ganjalf: the tools of an account that is not the owner's run in Landlock or Seatbelt at every sandbox
+    level, or not at all (tool_confinement.account_confinement). "Low" changes nothing for them, so "Run
+    automatically" keeps its word; for the owner "Low" is the bare computer, and what looks risky asks."""
+    from core.inference.tool_confinement import unconfined_tools_allowed
+    from utils.account_context import is_owner_context
+
+    return not is_owner_context() and not unconfined_tools_allowed()
 
 
 def _image_swap_may_evict(name: str) -> bool:

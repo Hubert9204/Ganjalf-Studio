@@ -30,7 +30,7 @@ test("the card ends in an Add folder row that says when it cannot", () => {
     FOLDERS.indexOf("  return (\n    <section"),
   );
   assert.ok(card.length > 0, "the card layout moved");
-  assert.match(card, /<span>Add folder<\/span>/);
+  assert.match(card, /<span>\{t\("chatUi\.addFolder"\)\}<\/span>/);
   assert.match(card, /disabled=\{!manager\.desktopSupported \|\| manager\.mutating\}/);
   assert.match(card, /onClick=\{addFolder\}/);
   assert.match(card, /\{scope \? \(\n\s*<button/);

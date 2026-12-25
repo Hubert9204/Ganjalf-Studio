@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from auth import policy, storage
-from core.inference import tool_confinement, tools
+from core.inference import os_sandbox, tool_confinement, tools
 from utils.account_context import OWNER, AccountContext, run_as
 from utils.paths import storage_roots
 
@@ -978,3 +978,18 @@ def test_macos_profile_grants_pseudo_devices_only():
     profile = tool_confinement.macos_profile(read_roots = [], hidden_roots = [], writable_roots = [])
     assert '(subpath "/dev")' not in profile
     assert '(literal "/dev/null")' in profile and '(literal "/dev/urandom")' in profile
+
+
+@pytest.mark.skipif(not LANDLOCK, reason = "Landlock not available")
+@pytest.mark.parametrize("tool", ["terminal", "python"])
+def test_a_guests_pip_installs_in_the_chats_folder(tool):
+    """pip went for Studio's own environment, which is read-only: nothing could be installed, and the
+    message ended in empty lines."""
+    workdir = run_as(ALICE, tools._get_workdir, "chat")
+    package = Path(workdir, ".unsloth-packages", os_sandbox._PIP_PREFIX_LIB_DIRS[0], "guest_pkg.py")
+    package.parent.mkdir(parents = True)
+    package.write_text("word = 'imported'", encoding = "utf-8")
+    code = "import os, guest_pkg; print(guest_pkg.word, os.environ['_UNSLOTH_PIP_PREFIX'])"
+    arguments = {"code": code} if tool == "python" else {"command": f'python3 -c "{code}"'}
+    said = run_as(ALICE, lambda: tools.execute_tool(tool, arguments, session_id = "chat"))
+    assert f"imported {Path(workdir, '.unsloth-packages')}" in said, said

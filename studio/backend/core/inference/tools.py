@@ -25737,7 +25737,8 @@ def _python_exec(
             )
             _note_tool_execution(prepared.execution_record)
         else:
-            popen_kwargs.update(cwd = workdir, env = safe_env)
+            # What pip installs goes to the chat's folder here too: Studio's own environment is read-only.
+            popen_kwargs.update(cwd = workdir, env = _with_session_packages(safe_env, workdir))
             if sys.platform != "win32":
                 popen_kwargs["preexec_fn"] = base_preexec
             argv = _apply_confinement(confinement, popen_kwargs, [sys.executable, "-u", tmp_path])
@@ -26121,7 +26122,8 @@ def _bash_exec(
         else:
             if contained:
                 return _truncate(f"Blocked command(s) for safety: {', '.join(sorted(contained))}")
-            popen_kwargs.update(cwd = workdir, env = safe_env)
+            # What pip installs goes to the chat's folder here too: Studio's own environment is read-only.
+            popen_kwargs.update(cwd = workdir, env = _with_session_packages(safe_env, workdir))
             if sys.platform != "win32":
                 popen_kwargs["preexec_fn"] = base_preexec
             argv = _apply_confinement(confinement, popen_kwargs, shell_argv)

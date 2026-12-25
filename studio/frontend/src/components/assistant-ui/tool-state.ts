@@ -9,6 +9,9 @@ export type ToolState = "running" | "waiting" | "done" | "failed" | "cancelled";
 const FAILED_RESULT =
   /^\s*(?:Error[: ]|Search failed|Execution error|Blocked:|Exit code|Failed to (?:fetch|resolve)|No query provided|The model stopped before completing its tool calls|The tool call was cut off)/;
 
+/** Refused by the user, or never answered: TOOL_REJECTED_MESSAGE and its neighbour in state/tool_approvals.py. */
+const NOT_RUN = /^\s*(?:The user declined to run this tool call|This tool call was not run)/;
+
 function resultText(result: unknown): string {
   if (typeof result === "string") return result;
   const text = (result as { text?: unknown } | null | undefined)?.text;
@@ -25,7 +28,9 @@ export function toolState(
   if (isToolCallRunning(status)) return "running";
   if (status?.type === "incomplete" && status.reason === "error")
     return "failed";
-  return FAILED_RESULT.test(resultText(result)) ? "failed" : "done";
+  const text = resultText(result);
+  if (NOT_RUN.test(text)) return "cancelled";
+  return FAILED_RESULT.test(text) ? "failed" : "done";
 }
 
 const MAX_PARAMS = 3;

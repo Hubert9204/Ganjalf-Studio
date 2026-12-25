@@ -116,6 +116,7 @@ export function KnowledgeBaseManager({
   renderHeader,
   frame = (content) => content,
 }: KnowledgeBaseManagerProps) {
+  const t = useT();
   const [kbs, setKbs] = useState<KnowledgeBase[]>([]);
   const [loading, setLoading] = useState(false);
   const [view, setView] = useState<View>({ kind: "list" });
@@ -317,10 +318,10 @@ export function KnowledgeBaseManager({
       {frame(
         <>
           {renderHeader(
-            view.kind === "documents" ? view.kb.name : "Knowledge bases",
+            view.kind === "documents" ? view.kb.name : t("chatRag.knowledgeBase"),
             view.kind === "documents"
-              ? "Upload documents to index for retrieval in chat."
-              : "Group documents into a reusable knowledge base for chat retrieval.",
+              ? t("chatRag.kbDocsIntro")
+              : t("chatRag.kbIntro"),
             view.kind === "documents",
           )}
 
@@ -334,7 +335,7 @@ export function KnowledgeBaseManager({
           ) : showForm ? (
             <div className="flex flex-col gap-4">
               <div className="grid gap-2">
-                <Label htmlFor="kb-name">Name</Label>
+                <Label htmlFor="kb-name">{t("projectsPage.name")}</Label>
                 <Input
                   id="kb-name"
                   value={name}
@@ -343,22 +344,22 @@ export function KnowledgeBaseManager({
                 />
               </div>
               <div className="grid gap-2">
-                <Label htmlFor="kb-description">Description</Label>
+                <Label htmlFor="kb-description">{t("skills.descriptionLabel")}</Label>
                 <Textarea
                   id="kb-description"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="Optional. What this knowledge base contains."
+                  placeholder={t("chatRag.kbAbout")}
                   rows={3}
                 />
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <Button variant="ghost" onClick={backToList} disabled={saving}>
-                  Cancel
+                  {t("browser.agentSettings.cancel")}
                 </Button>
                 <Button onClick={submitForm} disabled={saving || ragUnavailable}>
                   {saving ? <Spinner /> : null}
-                  {view.kind === "edit" ? "Save changes" : "Create"}
+                  {t(view.kind === "edit" ? "skills.save" : "library.dialog.create")}
                 </Button>
               </div>
             </div>
@@ -373,7 +374,7 @@ export function KnowledgeBaseManager({
                   title={ragUnavailableHint}
                 >
                   <HugeiconsIcon icon={PlusSignIcon} className="size-3.5" />
-                  New knowledge base
+                  {t("chatRag.kbNew")}
                 </Button>
               </div>
               {loading ? (
@@ -387,7 +388,7 @@ export function KnowledgeBaseManager({
                 </div>
               ) : kbs.length === 0 ? (
                 <div className="rounded-xl border border-dashed py-6 text-center text-sm text-muted-foreground">
-                  No knowledge bases yet.
+                  {t("chatRag.kbNone")}
                 </div>
               ) : (
                 <ul className="flex max-h-[60dvh] flex-col divide-y overflow-y-auto scroll-rounded rounded-xl border">
@@ -407,8 +408,7 @@ export function KnowledgeBaseManager({
                             {kb.name}
                           </span>
                           <span className="block truncate text-xs text-muted-foreground">
-                            {kb.documentCount ?? 0} document
-                            {(kb.documentCount ?? 0) === 1 ? "" : "s"}
+                            {t("chatRag.kbCount", { count: kb.documentCount ?? 0 })}
                             {embeddedSummary(kb)}
                             {kb.description ? ` · ${kb.description}` : ""}
                           </span>
@@ -425,7 +425,7 @@ export function KnowledgeBaseManager({
                           variant="ghost"
                           size="icon"
                           onClick={() => startEdit(kb)}
-                          aria-label="Rename knowledge base"
+                          aria-label={`${t("common.rename")}: ${kb.name}`}
                         >
                           <HugeiconsIcon icon={Edit03Icon} className="size-3.5" />
                         </Button>
@@ -434,7 +434,7 @@ export function KnowledgeBaseManager({
                           variant="ghost"
                           size="icon"
                           onClick={() => setConfirmingDelete(kb)}
-                          aria-label="Delete knowledge base"
+                          aria-label={`${t("chatRag.kbDelete")}: ${kb.name}`}
                         >
                           <HugeiconsIcon icon={TrashIcon} className="size-3.5" />
                         </Button>
@@ -455,17 +455,13 @@ export function KnowledgeBaseManager({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete knowledge base</AlertDialogTitle>
+            <AlertDialogTitle>{t("chatRag.kbDelete")}</AlertDialogTitle>
             <AlertDialogDescription>
-              Delete{" "}
-              <span className="font-medium text-foreground">
-                &quot;{confirmingDelete?.name}&quot;
-              </span>{" "}
-              and all its documents? This cannot be undone.
+              {t("chatRag.kbDeleteHint", { name: confirmingDelete?.name ?? "" })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("browser.agentSettings.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               onClick={() => {
@@ -474,7 +470,7 @@ export function KnowledgeBaseManager({
                 if (kb) void removeKb(kb);
               }}
             >
-              Delete
+              {t("common.delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

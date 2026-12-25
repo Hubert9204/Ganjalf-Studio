@@ -248,7 +248,7 @@ test("the dialog stops offering a Create button that can only 503", async () => 
   );
   assert.match(
     src,
-    /New knowledge base/,
+    /t\("chatRag\.kbNew"\)/,
     "the create entry point moved; this test no longer guards it",
   );
   assert.match(
