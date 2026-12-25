@@ -5,8 +5,8 @@
 | M0 analisi | completata il 24/12/2026; restano le misure sul PC |
 | M1 primo utente esterno | falle di rete chiuse, da ripetere sul PC; manca il collaudo con un modello vero |
 | M2 knowledge base | prima parte fatta (sotto) |
-| M3 fonti | prima parte scritta e provata con test automatici; nessuna prova con un modello vero |
-| M4 strumenti | conti con le unità, simulazione analogica e digitale collegate (sotto); mancano KiCad e PlatformIO; nessuna prova con un modello vero |
+| M3 fonti | prima parte provata anche con un modello vero, su documenti piccoli (COLLAUDO_PC.md) |
+| M4 strumenti | conti con le unità, simulazione analogica e digitale collegate (sotto); provate con un modello vero; mancano KiCad e PlatformIO |
 | M5-M8 | non iniziate |
 | M9 riscontri | segnalazioni raccolte; trasformarle in prove è ancora un lavoro a mano |
 
@@ -27,8 +27,8 @@
 | Cartella del computer per un ospite | impossibile dal browser | Impostazioni, Account, «Cartelle da consultare» | due browser, server vero, vettori finti |
 | Cartella del computer per il proprietario, dal browser | solo con l'app desktop | progetto, Fonti, «Add folder» | browser e server veri, vettori finti |
 | Copia dell'archivio | raddoppiava lo spazio | copia senza peso dove il disco la permette; altrimenti, oltre 1 GB, nessuna copia | test automatici e server vero (0 copie, originali identici) |
-| Formule rovinate nel testo dei PDF | citate come se fossero giuste | la ricerca segnala i passaggi sospetti; `view_document_page` mostra la pagina stampata | test automatici; manca la prova con un modello vero |
-| Documento scritto per ingannare | poteva chiudere il proprio riquadro, fingersi un'altra fonte, o far sparire le citazioni della risposta | il testo resta nel suo riquadro col suo nome; al modello è detto che è informazione, non un ordine | test automatici; che un modello vero non obbedisca va visto sul PC |
+| Formule rovinate nel testo dei PDF | citate come se fossero giuste | la ricerca segnala i passaggi sospetti; `view_document_page` mostra la pagina stampata | test automatici; con un modello vero 4 formule su 4 |
+| Documento scritto per ingannare | poteva chiudere il proprio riquadro, fingersi un'altra fonte, o far sparire le citazioni della risposta | il testo resta nel suo riquadro col suo nome; al modello è detto che è informazione, non un ordine | test automatici; un modello vero ha ignorato e segnalato l'istruzione nascosta |
 | Ricerca senza riscontro | passaggi vicini presentati come risposta | avviso quando nessuna parola cercata compare | test automatici |
 | Conti con le unità di misura (`calculate`) | a mente del modello, o in Python senza unità | sommare volt e ampere o l'esponenziale di una tensione è un errore; valori standard E12, E24, E96; casi peggiori con le tolleranze | 24 risultati noti e 16 rifiuti nei test automatici |
 | Circuiti analogici (`simulate_circuit`, ngspice) | un errore usciva come riuscito (codice 0); la potenza in un componente restava ferma a un valore sbagliato | l'esito si legge dai numeri prodotti; -3 dB, picco, media ed efficace calcolati; confronto con il conto a mano | programma vero in sandbox: filtro RC 1591,47 Hz contro 1591,55; operazionale 90885 Hz contro 90909; potenza media 141,48 uW contro 141,53 |
@@ -45,6 +45,6 @@ Prova con due browser e un server vero: il proprietario assegna `Dispense`, l'os
 - Un programma dell'ospite non può aprire porte né collegarsi a un proprio server locale: non può provare un sito nel terminale.
 - Le cartelle non si scelgono mentre l'accesso remoto è acceso, nemmeno dal computer stesso (visto sul PC del proprietario): si spegne, o si usa l'indirizzo di rete locale.
 - La ricerca per significato usa ancora il modello inglese: il confronto con quelli multilingue va fatto sul PC.
-- Le formule restano rovinate nel testo indicizzato: il modello può aprire la pagina, ma se lo faccia davvero va visto sul PC.
-- Le simulazioni non sono ancora state chieste da un modello vero, né provate su Nobara. Su Windows non sono collegate.
+- Le formule restano rovinate nel testo indicizzato: il modello deve aprire la pagina, e finora l'ha fatto da solo.
+- Le simulazioni sono provate su Nobara con una richiesta per tipo. Su Windows non sono collegate.
 - Il controllo delle citazioni guarda i numeri di pagina, non se la pagina dice davvero quello che la risposta le attribuisce.

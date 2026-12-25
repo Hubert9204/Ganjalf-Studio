@@ -76,6 +76,11 @@ def available() -> bool:
 # ---------------------------------------------------------------- the waves
 
 
+# How many values of the busiest bus one picture shows, and how many of each signal are told as text.
+_BUS_VALUES = 32
+_TOLD = 24
+
+
 def read_waves(path: Path, most: int = 24) -> Optional[dict]:
     """The first ``most`` signals of a VCD file: the testbench's own, then the ones inside."""
     names: dict[str, tuple[str, int]] = {}
@@ -134,6 +139,32 @@ def _said(value: str, width: int) -> str:
     return format(int(value, 2), "x")
 
 
+def _settled(seen: list[tuple[int, str]]) -> list[tuple[int, str]]:
+    """One value for each instant, the last: what comes before it in the same instant was never held."""
+    return list(dict(seen).items())
+
+
+def _readable_until(waves: dict) -> int:
+    """How far a picture can go with the values of every bus still written in it."""
+    ends = [waves["end"]]
+    for _, width, seen in waves["signals"]:
+        seen = _settled(seen)
+        if width > 1 and len(seen) > _BUS_VALUES:
+            ends.append(seen[_BUS_VALUES][0])
+    return min(ends) or waves["end"]
+
+
+def tell_waves(waves: dict) -> dict:
+    """The first values of each signal, for a model that reads text better than pictures. A signal that
+    only ticks says less than what it takes."""
+    told = {}
+    for name, width, seen in waves["signals"][:12]:
+        seen = _settled(seen)
+        shown = [f"{at}:{_said(value, width)}" for at, value in seen[:_TOLD]]
+        told[name] = " ".join(shown) + (f" … {len(seen)} changes" if len(seen) > _TOLD else "")
+    return told
+
+
 def draw_waves(path: Path, title: str, waves: dict) -> None:
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     from matplotlib.figure import Figure
@@ -143,8 +174,13 @@ def draw_waves(path: Path, title: str, waves: dict) -> None:
     while prefix is not None and 0 <= prefix < 4 and waves["end"] * step >= 2000:
         step, prefix = step / 1000, prefix + 1
     unit = "steps" if prefix is None else f"{'fpnum'[prefix] if prefix >= 0 else ''}s"
-    signals = [(n, w, [(t * step, v) for t, v in seen]) for n, w, seen in waves["signals"]]
-    end = waves["end"] * step or 1
+    until = _readable_until(waves)
+    signals = [
+        (n, w, [(t * step, v) for t, v in _settled(seen) if t < until or t == 0])
+        for n, w, seen in waves["signals"]
+    ]
+    end = until * step or 1
+    whole = "" if until == waves["end"] else f" of {waves['end'] * step:g}"
     figure = Figure(figsize = (11, 0.42 * len(signals) + 1.1), dpi = 110, layout = "constrained")
     FigureCanvasAgg(figure)
     axis = figure.subplots()
@@ -185,7 +221,7 @@ def draw_waves(path: Path, title: str, waves: dict) -> None:
     axis.set_yticklabels([name for name, _, _ in signals], fontsize = 8)
     axis.set_xlim(0, end)
     axis.set_ylim(-len(signals) + 0.7, 1)
-    axis.set_xlabel(f"time ({unit}); buses in hexadecimal", fontsize = 8)
+    axis.set_xlabel(f"time ({unit}), the first {end:g}{whole}; buses in hexadecimal", fontsize = 8)
     axis.grid(True, axis = "x", alpha = 0.3)
     axis.set_title(title, fontsize = 10, loc = "left")
     figure.savefig(path)
@@ -306,6 +342,10 @@ def simulate(
     if waves and waves["signals"]:
         draw_waves(directory / "waves.png", f"{directory.name}: {top}", waves)
         answer["waves"] = place + "waves.png"
+        answer["values"] = {
+            "read_as": f"time:value, time in steps of {waves['unit']}, buses in hexadecimal",
+            **tell_waves(waves),
+        }
         files += [place + "waves.png", place + _WAVES]
         unknown = [
             name for name, _, seen in waves["signals"] if set(seen[-1][1].lower()) & {"x", "u"}

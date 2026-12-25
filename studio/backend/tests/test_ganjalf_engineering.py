@@ -260,6 +260,18 @@ def test_the_waves_are_read_and_drawn(tmp_path):
     assert (tmp_path / "w.png").read_bytes().startswith(b"\x89PNG")
 
 
+def test_a_long_run_is_drawn_as_far_as_its_values_can_be_read_and_told_as_text():
+    ticks = [(t * 5, str(t % 2)) for t in range(400)]
+    count = [(0, "xxx"), (0, "000")] + [(t * 10 + 5, format(t % 6, "03b")) for t in range(1, 200)]
+    waves = {"unit": "1ns", "end": 2000, "signals": [("tb.clk", 1, ticks), ("tb.q", 3, count)]}
+    assert digital._readable_until(waves) == count[digital._BUS_VALUES + 1][0]
+    told = digital.tell_waves(waves)
+    assert told["tb.q"].startswith("0:0 15:1 25:2 35:3 45:4 55:5 65:0 ")
+    assert told["tb.q"].endswith("… 200 changes") and len(told["tb.q"]) < 300
+    waves["signals"] = [("tb.clk", 1, ticks)]
+    assert digital._readable_until(waves) == 2000
+
+
 # ---------------------------------------------------------------- offered
 
 
