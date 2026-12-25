@@ -25,6 +25,16 @@ Una cartella per te si aggiunge nello stesso modo: progetto, Fonti, «Add folder
 
 Per le scansioni in italiano serve la lingua di Tesseract: `sudo dnf install tesseract tesseract-langpack-ita`.
 
+## Misurare quanto trova la ricerca
+
+Servono domande con la pagina giusta già nota, tenute fuori dalle chat: `[{"question": "…", "document": "opamp.pdf", "page": 12}]`. Poi, dalla cartella
+`studio/backend` e con l'ambiente di Ganjalf attivo:
+
+`python -m core.rag.evaluate domande.json --kb "Nome della base"`
+
+Dice in quanti casi la pagina giusta è tra le prime cinque, per parole, per significato e insieme, e quali domande sono andate a vuoto. Va ripetuto prima e
+dopo aver cambiato il modello di ricerca (Impostazioni, Conoscenza).
+
 ## Programmi per le simulazioni
 
 `sudo dnf install ngspice iverilog ghdl gtkwave`. Non serve altro: Ganjalf li trova da solo e li esegue senza rete, dentro la cartella della chat.
