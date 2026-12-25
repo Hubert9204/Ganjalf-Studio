@@ -7,6 +7,14 @@ import { loadWithStubs, stubJsxRuntime, type StubElement } from "./helpers/modul
 import { hasChatFullAccess, withChatFullAccess, type ChatFullAccessGrant } from "../src/features/chat/utils/chat-full-access.ts";
 import { alwaysAllowableApp } from "../src/features/computer-use/summary.ts";
 
+/** The buttons by the English name these tests click; every other text stays its key. */
+const BUTTONS: Record<string, string> = {
+  "browser.agent.allow": "Allow",
+  "browser.agent.deny": "Deny",
+  "browser.agentSettings.alwaysAllow": "Always allow",
+  "settings.general.permissions.names.full": "Full Access",
+};
+
 type Node = StubElement;
 function descendants(node: unknown): Node[] {
   if (Array.isArray(node)) return node.flatMap(descendants);
@@ -76,7 +84,7 @@ function harness({ owner = true, disclosure = false, grantedThread = "", scopedF
       },
       "@/i18n": {
         useT: () => (key: string, values?: Record<string, string>) =>
-          values ? `${key} ${Object.values(values).join(",")}` : key,
+          values ? `${key} ${Object.values(values).join(",")}` : (BUTTONS[key] ?? key),
       },
       "@/features/settings": {
         COMPOSER_INPUT_SELECTOR: "textarea", isSurfaceBackgrounded: () => false, useShortcut: () => {},

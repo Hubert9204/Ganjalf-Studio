@@ -12,7 +12,7 @@ import { readSrcAsync } from "./helpers/kit.ts";
 const src = await readSrcAsync("components/assistant-ui/thread.tsx");
 
 function saveHandler(): string {
-  const marker = src.indexOf("Save to project sources");
+  const marker = src.indexOf('t("chatRag.saveToSources")');
   assert.ok(marker > 0, "the reply action is gone or was renamed");
   const start = src.lastIndexOf("<ActionBarMorePrimitive.Item", marker);
   assert.ok(start > 0 && start < marker, "could not find the item's opening tag");
@@ -63,7 +63,7 @@ test("the thread id is resolved before the menu can close", () => {
 });
 
 test("the item is only rendered while a project is selected", () => {
-  const marker = src.indexOf("Save to project sources");
+  const marker = src.indexOf('t("chatRag.saveToSources")');
   const open = src.lastIndexOf("<ActionBarMorePrimitive.Item", marker);
   const before = src.slice(Math.max(0, open - 200), open);
   assert.match(

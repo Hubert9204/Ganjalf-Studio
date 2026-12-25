@@ -12,6 +12,7 @@ import type * as ChipModule from "../src/features/rag/components/document-status
 import type * as SourceChipModule from "../src/features/rag/components/project-source-chip.tsx";
 import * as sourceFolderCopy from "../src/features/rag/components/source-folder-copy.ts";
 import { type StubElement, loadWithStubs, stubJsxRuntime } from "./helpers/module-stubs.ts";
+import { englishI18n } from "./helpers/english.ts";
 
 const Nothing = () => null;
 
@@ -25,6 +26,7 @@ const chip = loadWithStubs<typeof ChipModule>(
         React.createElement("span", { "data-badge": "" }, children),
     },
     "@/components/ui/spinner": { Spinner: Nothing },
+    "@/i18n": englishI18n,
     "@/lib/utils": { cn: (...parts: unknown[]) => parts.filter(Boolean).join(" ") },
     "@hugeicons/core-free-icons": {},
     "@/lib/folder-icons": {},

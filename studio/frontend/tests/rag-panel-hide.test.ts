@@ -21,7 +21,7 @@ test("the panel X hides the panel instead of turning RAG off", () => {
 test("a project chat with RAG off can hide its project sources panel (#13876)", () => {
   const off = bar.slice(bar.indexOf("if (!ragEnabled) {"), bar.indexOf("const busy = projectUnresolved;"));
   assert.match(off, /\{projectDocuments\.length > 0 && !ragPanelHidden \? \(/);
-  assert.match(off, /onClose=\{\(\) => setRagPanelHidden\(true\)\}\n\s*closeLabel="Hide sources"/);
+  assert.match(off, /onClose=\{\(\) => setRagPanelHidden\(true\)\}\n\s*closeLabel=\{t\("chatRag\.hideFiles"\)\}/);
 });
 
 test("turning RAG on, picking a source or switching chats shows the panel again", () => {
@@ -43,13 +43,13 @@ test("turning RAG on, picking a source or switching chats shows the panel again"
 test("header controls use the app's tooltip, not the browser's title", () => {
   const panel = bar.slice(bar.indexOf("function ChatFilesPanel("), bar.indexOf("const ATTACHMENT_TARGETS"));
   assert.doesNotMatch(panel, /\btitle=\{/);
-  assert.match(panel, /<HeaderTip label=\{compact \? "Expand files" : "Collapse files"\}>/);
+  assert.match(panel, /<HeaderTip label=\{compact \? t\("chatRag\.showFiles"\) : t\("chatRag\.hideFiles"\)\}>/);
   assert.match(panel, /<HeaderTip label=\{closeLabel \?\? "Close"\}>/);
 });
 
 test("the RAG tag's menu offers Show files, with the count, while the panel is hidden", () => {
   const menu = readSrc("features/rag/components/knowledge-base-composer-button.tsx");
-  assert.match(menu, /\{ragPanelHidden && hasFilesPanel \? \([\s\S]*?onSelect=\{\(\) => setRagPanelHidden\(false\)\}[\s\S]*?Show files[\s\S]*?\{ragPanelFileCount\}/);
+  assert.match(menu, /\{ragPanelHidden && hasFilesPanel \? \([\s\S]*?onSelect=\{\(\) => setRagPanelHidden\(false\)\}[\s\S]*?chatRag\.showFiles[\s\S]*?\{ragPanelFileCount\}/);
   assert.match(bar, /setRagPanelFileCount\(fileCount\);\n\s*\}, \[fileCount\]\);/);
 });
 

@@ -131,7 +131,7 @@ const CONTROLS = await import("node:fs").then((fs) =>
 );
 
 test("the gone case gets its own copy and does not tell the user to retry", () => {
-  assert.match(CONTROLS, /This request is no longer waiting for an answer\./);
+  assert.match(CONTROLS, /failure === "gone"\s*\?\s*t\("chatRag\.expired"\)/);
   assert.match(
     CONTROLS,
     /failure === "gone"/,

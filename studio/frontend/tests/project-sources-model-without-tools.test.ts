@@ -12,6 +12,7 @@ import * as sourceFolderCopy from "../src/features/rag/components/source-folder-
 import type * as FolderGroupsModule from "../src/features/rag/components/linked-folder-groups.ts";
 import type * as GateModule from "../src/features/chat/hooks/use-rag-tool-disabled.ts";
 import { loadWithStubs } from "./helpers/module-stubs.ts";
+import { englishI18n } from "./helpers/english.ts";
 
 const PROJECT_DOC = { id: "doc-1", filename: "handbook.pdf", status: "completed" };
 let extraProjectDocs: Record<string, unknown>[] = [];
@@ -97,6 +98,7 @@ const { ThreadDocumentsBar } = loadWithStubs<typeof BarModule>(
       useAuiState: (select: (s: { threadListItem: { id: string } }) => unknown) =>
         select({ threadListItem: { id: "local-1" } }),
     },
+    "@/i18n": englishI18n,
     "@/lib/utils": {
       cn: (...classes: unknown[]) => classes.filter(Boolean).join(" "),
     },
@@ -214,7 +216,7 @@ test("a model without tool calling does not claim to use the project's sources",
     /This chat retrieves from its project/,
     "the chat sends no search_knowledge_base or rag_scope without tool support",
   );
-  assert.match(html, /not used/);
+  assert.match(html, /: Not used/);
 });
 
 test("a model with tool calling still shows the project's sources as in effect", () => {
@@ -224,7 +226,7 @@ test("a model with tool calling still shows the project's sources as in effect",
   });
   assert.match(html, /handbook\.pdf/);
   assert.match(html, /This chat retrieves from its project/);
-  assert.doesNotMatch(html, /not used/);
+  assert.doesNotMatch(html, /: Not used/);
 });
 
 test("with Docs on, a model without tool calling dims the files it will not search", () => {

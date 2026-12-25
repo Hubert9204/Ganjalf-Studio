@@ -9,6 +9,7 @@ import {
   stubJsxRuntime,
   type StubElement,
 } from "./helpers/module-stubs.ts";
+import { englishI18n } from "./helpers/english.ts";
 
 const ID = "__LOCALID_attachment";
 const SAVED_ID = "saved-target";
@@ -175,6 +176,7 @@ function harness(
         useAuiState: (select: (s: { threadListItem: { id: string } }) => unknown) =>
           select({ threadListItem: { id: itemId } }),
       },
+      "@/i18n": englishI18n,
       "@/lib/utils": { cn: () => "" },
       "@/features/chat/stores/chat-runtime-store": {
         useChatRuntimeStore: store,

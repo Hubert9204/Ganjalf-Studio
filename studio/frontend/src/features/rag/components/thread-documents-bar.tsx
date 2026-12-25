@@ -1392,7 +1392,7 @@ export function ThreadDocumentsBar({
                 }
               >
                 {ragToolDisabled
-                  ? t("chatRag.notUsed")
+                  ? t("chatRag.cantSearch")
                   : t("chatRag.projectSourcesHint")}
               </span>
             }
