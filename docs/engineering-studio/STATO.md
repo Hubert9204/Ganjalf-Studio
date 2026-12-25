@@ -6,7 +6,7 @@
 | M1 primo utente esterno | falle di rete chiuse, da ripetere sul PC; manca il collaudo con un modello vero |
 | M2 knowledge base | prima parte fatta (sotto) |
 | M3 fonti | prima parte scritta e provata con test automatici; nessuna prova con un modello vero |
-| M4 strumenti | simulazione analogica e digitale collegate (sotto); mancano KiCad, PlatformIO, calcolo scientifico |
+| M4 strumenti | conti con le unità, simulazione analogica e digitale collegate (sotto); mancano KiCad e PlatformIO; nessuna prova con un modello vero |
 | M5-M8 | non iniziate |
 | M9 riscontri | segnalazioni raccolte; trasformarle in prove è ancora un lavoro a mano |
 
