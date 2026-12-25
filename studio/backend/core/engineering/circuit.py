@@ -53,7 +53,8 @@ TOOL = {
             "signals to look at. The answer lists every analysis with its outcome, the figures of "
             "each signal (range, average, rms, -3 dB frequency, peak), your measures, and the files. "
             "To change a circuit, call again with the same name. Models of real parts are not "
-            "included: write a .model or .subckt in the netlist and say that it is simplified."
+            "included: .include a file of the chat's folder by its name (find it with glob), or write a "
+            ".model or .subckt in the netlist and say that it is simplified."
         ),
         "parameters": {
             "type": "object",
@@ -135,18 +136,25 @@ def clean_netlist(text: str, workdir: str, directory: Path) -> tuple[str, list[s
             "the netlist holds commands (.control or *#): leave them out, and use analyses, signals and measures"
         )
     root = os.path.realpath(workdir)
-    for match in _READS.finditer(text):
+
+    def read(match: re.Match) -> str:
         given = match.group(2).strip("\"'")
         # ".lib name" alone opens a section inside a library: no file is read.
         if match.group(1).lower() == "lib" and not re.search(r"[./\\]", given):
-            continue
-        full = os.path.realpath(os.path.join(directory, given))
-        if not full.startswith(root + os.sep) or not os.path.isfile(full):
+            return match.group(0)
+        # From the chat's folder, where the user puts a part's file, or from the circuit's own.
+        tried = [os.path.realpath(os.path.join(base, given)) for base in (workdir, directory)]
+        full = next((f for f in tried if f.startswith(root + os.sep) and os.path.isfile(f)), None)
+        if full is None:
             raise EngineeringError(f"{given} is not a file of this chat's folder")
         if os.path.getsize(full) > _MOST_LIBRARY:
             raise EngineeringError(f"{given} is too large")
         if _COMMANDS.search(Path(full).read_text(encoding = "utf-8", errors = "replace")):
             raise EngineeringError(f"{given} holds commands (.control or *#), not only parts")
+        here = os.path.relpath(full, os.path.realpath(directory)).replace(os.sep, "/")
+        return match.group(0)[: match.start(2) - match.start(0)] + f'"{here}"'
+
+    text = _READS.sub(read, text)
     kept, dropped = [], []
     lines = text.replace("\r", "").split("\n")
     skipping = False

@@ -143,6 +143,10 @@ def test_a_library_of_the_folder_is_read_unless_it_holds_commands(spice, tmp_pat
     netlist = RC + "\n.include ../../parti.lib"
     library.write_text(".model d1 d(is=1e-14)\n", encoding = "utf-8")
     assert spice["go"](netlist = netlist, analyses = ["op"])["ok"] is True
+    by_name = RC + '\n.include "parti.lib"\n.lib parti.lib tt'
+    assert spice["go"](netlist = by_name, analyses = ["op"])["ok"] is True
+    kept = next((tmp_path / "circuits").rglob("circuit.cir")).read_text(encoding = "utf-8")
+    assert '.include "../../parti.lib"' in kept and '.lib "../../parti.lib" tt' in kept
     library.write_text(".control\nshell id\n.endc\n", encoding = "utf-8")
     assert "holds commands" in spice["go"](netlist = netlist, analyses = ["op"])["error"]
 

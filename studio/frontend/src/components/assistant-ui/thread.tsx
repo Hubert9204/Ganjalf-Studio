@@ -8011,7 +8011,23 @@ const INCOMPLETE_LABEL_KEYS: Record<IncompleteReason, TranslationKey> = {
   quote_cut: "chatUi.quoteCut",
 };
 
+/** An interrupted answer that can go on already has its own line, with the button to resume it. */
 const MessageError: FC = () => {
+  const interruptedLast = useAuiState(
+    ({ message }) =>
+      message.isLast &&
+      message.status?.type === "incomplete" &&
+      message.status.error === INTERRUPTED_REPLY_MESSAGE,
+  );
+  return interruptedLast ? <InterruptedMessageError /> : <MessageErrorNotice />;
+};
+
+const InterruptedMessageError: FC = () => {
+  const { reason, canResume } = useContinuation();
+  return reason && canResume ? null : <MessageErrorNotice />;
+};
+
+const MessageErrorNotice: FC = () => {
   const t = useT();
   const interrupted = useAuiState(
     ({ message }) =>
