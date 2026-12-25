@@ -136,6 +136,40 @@ def test_past_half_the_window_the_old_thoughts_go(monkeypatch):
     assert payloads[2]["chat_template_kwargs"]["preserve_thinking"] is False
 
 
+def test_after_a_model_load_the_thoughts_are_there_from_the_first_message(monkeypatch):
+    """Else the second message brought them back, and 25,866 tokens of 37,700 were read twice."""
+    backend, payloads, _ = _first_turn(monkeypatch, more = [_answer("Two."), _answer("Three.")])
+    exact_history.clear_for_tests()
+    _turn(backend, _as_the_page_sends_it())
+    _turn(
+        backend,
+        _as_the_page_sends_it(
+            {"role": "user", "content": "and now?"},
+            {"role": "assistant", "content": "Two."},
+            {"role": "user", "content": "go on"},
+        ),
+    )
+    first, second = payloads[2], payloads[3]
+    assert first["chat_template_kwargs"]["preserve_thinking"] is True
+    assert second["chat_template_kwargs"] == first["chat_template_kwargs"]
+    assert second["messages"][: len(first["messages"])] == first["messages"]
+
+
+@pytest.mark.parametrize(
+    "asked, options",
+    [
+        (_as_the_page_sends_it(said = "long " * 2000), {}),  # past half the window
+        (_as_the_page_sends_it(), {"enable_thinking": False}),
+        (_as_the_page_sends_it()[:2], {}),  # nothing thought yet
+    ],
+)
+def test_after_a_model_load_the_thoughts_stay_out_where_they_should(monkeypatch, asked, options):
+    backend, payloads, _ = _first_turn(monkeypatch, more = [_answer("Two.")])
+    exact_history.clear_for_tests()
+    _turn(backend, asked, **options)
+    assert payloads[2]["chat_template_kwargs"]["preserve_thinking"] is False
+
+
 @pytest.mark.parametrize(
     "asked, thread",
     [

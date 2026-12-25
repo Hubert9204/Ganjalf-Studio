@@ -41352,6 +41352,23 @@ class LlamaCppBackend:
                 # What it thought stays while there is room: without it the prompt would change from
                 # the first round on, and the chat would be read again.
                 preserve_thinking = True
+        elif (
+            # Nothing remembered (the model was just loaded, a message was edited): the thoughts have to be
+            # there from now, or the next message brings them back and has the chat read twice: 25,866
+            # tokens of 37,700, seen live.
+            thread_id
+            and not continue_final_message
+            and getattr(self, "_supports_preserve_thinking", False)
+            and enable_thinking is not False
+            and any(message.get("role") == "assistant" for message in conversation)
+            and (
+                sum(map(self._estimate_countable_message, conversation))
+                + len(json.dumps(tools or [])) // 4
+            )
+            * 2
+            < (self._effective_context_length or 0)
+        ):
+            preserve_thinking = True
         # Seeded with tool results an explicit skill load relies on, so fitting keeps them.
         _rolling_anchor_ids: set[int] = set(instruction_anchor_ids or ())
         # Recall once per request, or each refit stacks more recalled turns.

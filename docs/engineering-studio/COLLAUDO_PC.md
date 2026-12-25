@@ -60,5 +60,10 @@ Rilettura della chat, misurata nel registro del motore:
 | secondo | 24.672 su 36.435, circa 100 secondi: **difetto** |
 | terzo, e un altro dopo aver ricaricato la pagina | risposta entro pochi secondi |
 
-La cronologia del secondo messaggio è più lunga di circa 6.600 token a parità di conversazione: nel primo mancava qualcosa, forse i ragionamenti delle risposte
-precedenti. La causa non è ancora trovata. Capita una volta sola dopo ogni caricamento del modello, e pesa solo nelle chat lunghe.
+Ripetuto alle 12:00 con lo stesso esito: 25.866 token riletti, contesto da 31.000 a 37.900 per una frase. **Causa trovata**: subito dopo il caricamento il server non
+ricorda la chat e mandava la cronologia senza i ragionamenti vecchi; dal secondo messaggio li rimetteva, e il testo cambiava a metà. Ora ci sono dal primo
+messaggio, se la chat sta in metà contesto (`llama_cpp.py`, vicino a `exact_history.recall`). Verificato automaticamente; **da rivedere dal vivo**.
+
+Nella stessa prova `calculate` ha rifiutato V²/R senza V, come deve. Sul filo di rame il conto era giusto ma Qwen aveva scritto `L = 10e-3 m` al posto di 10 m, e ha
+risposto 68,8 µΩ invece di 68,8 mΩ; corretto alla domanda dopo. Lo strumento non può accorgersene: le sue istruzioni ora chiedono di copiare i dati come sono scritti
+e di ricontrollarli nel risultato. **Errore del modello, ridotto e non escluso.**
