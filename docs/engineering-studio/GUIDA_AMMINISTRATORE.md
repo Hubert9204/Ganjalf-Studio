@@ -45,7 +45,11 @@ dopo aver cambiato il modello di ricerca (Impostazioni, Conoscenza).
 |---|---|
 | Verificato | un ospite non legge i tuoi file, le tue chat o quelli di un altro ospite, né dal sito, né dal terminale, né con gli strumenti; non controlla lo schermo; non raggiunge la rete di casa né i servizi del computer |
 | Da ripetere sul tuo PC | la prova degli attacchi, finora eseguita su un altro sistema Linux |
-| Non protetto | l'ospite usa il tuo stesso modello: un lavoro lungo ti rallenta; può riempire il disco; con il tunnel rapido il fornitore può leggere il traffico |
+| Non protetto | l'ospite usa il tuo stesso modello: un lavoro lungo ti rallenta; con il tunnel rapido il fornitore può leggere il traffico |
+
+Un ospite non può riempire il disco: quando restano meno di 10 GB (un decimo, su un disco piccolo) non può aggiungere file né eseguire programmi, e ciò che ha
+in corso si ferma. Tu non hai limiti. La soglia si cambia con `GANJALF_GUEST_RESERVE_GB`; 0 la toglie. L'indice delle cartelle che gli assegni non rientra in
+questo limite: controlla lo spazio prima di assegnare un archivio grande.
 
 ## Risposte segnalate
 

@@ -309,6 +309,9 @@ async def upload_sandbox_file(
 
     from core.inference.tools import SandboxUploadExists, save_sandbox_upload
     from utils.upload_limits import SANDBOX_UPLOAD_MAX_BYTES
+    from core import guest_space
+
+    guest_space.check_upload()
 
     def _chunks():
         total = 0

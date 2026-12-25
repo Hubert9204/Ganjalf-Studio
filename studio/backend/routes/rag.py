@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+from core import guest_space
 from core.account_jobs import account_path
 import hashlib
 import hmac
@@ -122,6 +123,7 @@ def _persist_upload_stream(
             status_code = 400,
             detail = f"Unsupported file type '{ext}'. Allowed: {sorted(config.UPLOAD_EXTS)}",
         )
+    guest_space.check_upload()
     uploads = ensure_dir(rag_uploads_root())
     stored_path = str(uploads / f"{uuid.uuid4().hex}{ext}")
     size = 0

@@ -16442,8 +16442,13 @@ def _execute_tool_unhooked(
 def execute_tool(name: str, arguments: dict, *args, **kwargs) -> str:
     """Runs a tool by name between the plugins' hooks, and adds the call to the turn's trace
     (core/inference/agent_trace.py). Every tool loop and sub-agent comes through here."""
+    from core import guest_space
+
     from . import agent_trace
 
+    no_space = guest_space.before_tool(name)
+    if no_space is not None:
+        return no_space
     span = agent_trace.current(kwargs.get("session_id"), kwargs.get("thread_id"))
     if span.trace_id is None:
         return _execute_tool_in_creative(name, arguments, *args, **kwargs)

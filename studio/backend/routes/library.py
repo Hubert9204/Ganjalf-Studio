@@ -24,7 +24,7 @@ from auth.authentication import (
     request_admitted_without_credential,
     subject_for_header_or_query_token,
 )
-from core import library
+from core import guest_space, library
 from hub.services.models import account_access
 from loggers import get_logger
 from storage import library_db
@@ -613,6 +613,7 @@ async def upload_files(
         raise HTTPException(status_code = 400, detail = "No files were provided.")
     if folderId and library_db.get_folder(folderId) is None:
         raise HTTPException(status_code = 404, detail = "Folder not found")
+    guest_space.check_upload()
 
     def _native(read, lease: str):
         try:
