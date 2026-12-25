@@ -391,6 +391,134 @@ def test_the_real_ngspice(monkeypatch, tmp_path):
     assert said["ok"] and list(said["results"][0]["figures"]) == ["v(out)"]
 
 
+SALLEN_KEY = """* 10 kHz Butterworth
+V1 in 0 dc 0 ac 1
+R1 in a 18k
+R2 a p 30k
+C1 a out 1n
+C2 p 0 470p
+E1 out 0 p 0 1
+"""
+
+
+def _sallen_key(
+    r1 = 18e3,
+    r2 = 30e3,
+    c1 = 1e-9,
+    c2 = 470e-12,
+):
+    """The -3 dB frequency from the transfer function."""
+    f0 = 1 / (2 * math.pi * math.sqrt(r1 * r2 * c1 * c2))
+    q = math.sqrt(r1 * r2 * c1 * c2) / (c2 * (r1 + r2))
+    b = 1 / q**2 - 2
+    return f0 * math.sqrt((-b + math.sqrt(b * b + 4)) / 2)
+
+
+@pytest.mark.skipif(programs.find("ngspice") is None, reason = "ngspice is not installed")
+def test_tolerances_against_the_transfer_function(monkeypatch, tmp_path):
+    """Asked for 1000 circuits, the model had no way to run them: ngspice does not start in its terminal."""
+    import csv
+    import itertools
+
+    monkeypatch.setattr(programs, "run", _plain_run)
+    arguments = {
+        "name": "sk",
+        "netlist": SALLEN_KEY,
+        "analyses": ["ac dec 50 10 10meg"],
+        "signals": ["v(out)"],
+        "at": [100000],
+        "tolerances": {"R1": 1, "R2": 1, "C1": 5, "C2": 5},
+        "limits": {"ac v(out) f_3db_hz": [9500, 10500], "ac v(out) db_at_100000_hz": [None, -38]},
+    }
+    said = json.loads(service.tool("simulate_circuit", arguments, str(tmp_path)))
+    assert said["ok"], said
+    found, key = said["tolerances"], "ac v(out) f_3db_hz"
+    assert found["figures"][key]["nominal"] == pytest.approx(_sallen_key(), rel = 1e-3)
+    assert said["results"][0]["figures"]["v(out)"]["db_at_100000_hz"] == pytest.approx(-40, abs = 0.1)
+
+    with open(tmp_path / "circuits/sk/montecarlo.csv", encoding = "utf-8") as handle:
+        rows = [{k: float(v) for k, v in row.items()} for row in csv.DictReader(handle)]
+    assert len(rows) == found["runs"] == 1000
+    for row in rows:
+        assert abs(row["R1"] / 18e3 - 1) <= 0.01 and abs(row["C2"] / 470e-12 - 1) <= 0.05
+        assert row[key] == pytest.approx(
+            _sallen_key(row["R1"], row["R2"], row["C1"], row["C2"]), rel = 1e-3
+        )
+    inside = sum(9500 <= row[key] <= 10500 for row in rows) / 10
+    assert found["percent_inside_limits"][key] == pytest.approx(inside) and 0 < inside < 100
+
+    corners = [
+        _sallen_key(
+            18e3 * (1 + a / 100), 30e3 * (1 + b / 100), 1e-9 * (1 + c / 20), 470e-12 * (1 + d / 20)
+        )
+        for a, b, c, d in itertools.product((-1, 1), repeat = 4)
+    ]
+    assert found["worst_case"][key]["min"]["value"] == pytest.approx(min(corners), rel = 1e-3)
+    assert found["worst_case"][key]["max"]["value"] == pytest.approx(max(corners), rel = 1e-3)
+    moved = 100 * (_sallen_key(c2 = 470e-12 * 1.01) / _sallen_key() - 1)
+    assert found["sensitivity_to_1_percent_more"][key]["C2"] == pytest.approx(moved, abs = 0.05)
+    assert (tmp_path / "circuits/sk/montecarlo.png").stat().st_size > 5000
+    assert not (tmp_path / "circuits/sk/spread.txt").exists()
+
+    # The same seed gives the same circuits; a refusal leaves the nominal result standing.
+    again = json.loads(service.tool("simulate_circuit", arguments, str(tmp_path)))
+    assert again["tolerances"] == found
+    for wrong, why in (
+        ({"tolerances": {"R9": 1}}, "not an R, C or L"),
+        ({"limits": {"ac v(out) gain": [0, 1]}}, "no figure"),
+        ({"analyses": ["ac dec 5000 10 10meg"]}, "too many"),
+    ):
+        said = service.tool("simulate_circuit", arguments | wrong, str(tmp_path))
+        assert said.startswith("Error") and why in said and '"f_3db_hz"' in said
+    step = SALLEN_KEY.replace("dc 0 ac 1", "pulse(0 1 0 10n 10n 1 2)")
+    transient = {
+        "analyses": ["tran 1u 300u"],
+        "netlist": step,
+        "at": [],
+        "limits": None,
+        "runs": 50,
+    }
+    said = json.loads(service.tool("simulate_circuit", arguments | transient, str(tmp_path)))
+    assert 1.03 < said["tolerances"]["figures"]["tran v(out) max"]["nominal"] < 1.06
+
+
+def test_the_3_db_are_counted_from_the_passband():
+    """A resonance above the passband moved the corner frequency."""
+    x = [10 ** (1 + i / 100) for i in range(601)]
+    second = lambda f, q: -10 * math.log10((1 - (f / 1e4) ** 2) ** 2 + (f / 1e4 / q) ** 2)  # noqa: E731
+    low = [second(f, 2) for f in x]
+    high = [second(1e8 / f, 2) for f in x]
+    b = 1 / 4 - 2
+    corner = math.sqrt((-b + math.sqrt(b * b + 4)) / 2)
+    found = circuit.figures("ac", [x, low, x])
+    assert found["f_3db_hz"] == pytest.approx(1e4 * corner, rel = 1e-3) and found["peak_db"] > 6
+    assert circuit.figures("ac", [x, high, x])["f_3db_low_hz"] == pytest.approx(
+        1e4 / corner, rel = 1e-3
+    )
+    band = [-20 * abs(math.log10(f / 1e4)) for f in x]
+    assert circuit.figures("ac", [x, band, x])["f_3db_hz"] == pytest.approx(
+        1e4 * 10**0.150515, rel = 1e-3
+    )
+
+
+@pytest.mark.parametrize(
+    "text, value",
+    [
+        ("4.7k", 4700),
+        ("470p", 470e-12),
+        ("1meg", 1e6),
+        ("1MEG", 1e6),
+        ("10uF", 1e-5),
+        ("2.2nF", 2.2e-9),
+        ("1e3", 1000),
+    ]
+    + [("33", 33), ("{r}", None), ("rmod", None)],
+)
+def test_values_of_parts(text, value):
+    from core.engineering import spread
+    assert spread.number(text) == (value if value is None else pytest.approx(value))
+
+
 @pytest.mark.skipif(programs.find("iverilog") is None, reason = "Icarus Verilog is not installed")
 def test_the_real_icarus(monkeypatch, tmp_path):
     monkeypatch.setattr(programs, "run", _plain_run)

@@ -15,7 +15,7 @@ import re
 from pathlib import Path
 from typing import Any, Optional
 
-from . import programs
+from . import programs, spread
 from .programs import EngineeringError
 
 AREA = "circuits"
@@ -54,7 +54,8 @@ TOOL = {
             "check a design or a hand calculation: never state a simulated value that did not come "
             "from here. Give the netlist without analysis or .control lines, the analyses, and the "
             "signals to look at. The answer lists every analysis with its outcome, the figures of "
-            "each signal (range, average, rms, -3 dB frequency, peak), your measures, and the files. "
+            "each signal (range, average, rms, -3 dB frequency, peak), your measures, and the files. With "
+            "tolerances also Monte Carlo, worst case and sensitivity. "
             "To change a circuit, call again with the same name. Models of real parts are not "
             "included: .include a file of the chat's folder by its name (find it with glob), or write a "
             ".model or .subckt in the netlist and say that it is simplified. In the answer show the netlist "
@@ -72,7 +73,8 @@ TOOL = {
                     "type": "string",
                     "description": (
                         "SPICE parts, one per line, node 0 is ground. E.g. V1 in 0 dc 0 ac 1 sin(0 1 1k)\\n"
-                        "R1 in out 1k\\nC1 out 0 100n. Leave out to run the saved one again"
+                        "R1 in out 1k\\nC1 out 0 100n. An ideal op-amp: E1 out 0 plus minus 1e6; as a follower "
+                        "E1 out 0 plus out 1e6. Leave out to run the saved one again"
                     ),
                 },
                 "analyses": {
@@ -99,6 +101,14 @@ TOOL = {
                         "v(out) val=0.9 rise=1', 'ac f3 when vdb(out)=-3'"
                     ),
                 },
+                "at": {
+                    "type": "array",
+                    "items": {"type": "number"},
+                    "description": (
+                        "optional, frequencies in Hz: the level there comes back as db_at_<Hz>_hz"
+                    ),
+                },
+                **spread.ARGUMENTS,
                 "expected": {
                     "type": "object",
                     "additionalProperties": {"type": "number"},
@@ -271,7 +281,33 @@ def _crossing(
     return None
 
 
-def figures(kind: str, columns: list[list[float]]) -> dict[str, float]:
+def _passband(x: list[float], y: list[float]) -> float:
+    """The level the -3 dB are counted from: of a low-pass the flat start, of a high-pass the flat end,
+    where a resonance may rise above it; of anything else the peak."""
+    octave = next((i for i, f in enumerate(x) if f >= 2 * x[0]), len(x) - 1)
+    before = next((i for i in range(len(x) - 1, -1, -1) if x[i] <= x[-1] / 2), 0)
+    starts_flat = abs(y[octave] - y[0]) < 0.05
+    ends_flat = abs(y[before] - y[-1]) < 0.05
+    if starts_flat and not ends_flat and y[-1] < y[0] - 3.0103:
+        return y[0]
+    if ends_flat and not starts_flat and y[0] < y[-1] - 3.0103:
+        return y[-1]
+    return max(y)
+
+
+def _level(x: list[float], y: list[float], at: float) -> Optional[float]:
+    """The level at a frequency, between the two points around it on the logarithmic axis."""
+    for i in range(len(x) - 1):
+        if 0 < x[i] <= at <= x[i + 1] and x[i + 1] > x[i]:
+            return y[i] + (y[i + 1] - y[i]) * math.log(at / x[i]) / math.log(x[i + 1] / x[i])
+    return None
+
+
+def figures(
+    kind: str,
+    columns: list[list[float]],
+    at: tuple[float, ...] = (),
+) -> dict[str, float]:
     x, y = columns[0], columns[1]
     if kind == "ac":
         top = max(range(len(y)), key = y.__getitem__)
@@ -281,8 +317,9 @@ def figures(kind: str, columns: list[list[float]]) -> dict[str, float]:
             "peak_db": y[top],
             "peak_at_hz": x[top],
         }
+        passband = _passband(x, y)
         for name, step in (("f_3db_hz", 1), ("f_3db_low_hz", -1)):
-            crossing = _crossing(x, y, y[top] - 3.0103, top, step)
+            crossing = _crossing(x, y, passband - 3.0103, top, step)
             if crossing is not None:
                 found[name] = crossing
         unity = _crossing(x, y, 0.0, top, 1)
@@ -291,6 +328,10 @@ def figures(kind: str, columns: list[list[float]]) -> dict[str, float]:
             phase = columns[2]
             near = min(range(len(x)), key = lambda i: abs(x[i] - unity))
             found["phase_at_unity_deg"] = phase[near]
+        for frequency in at:
+            level = _level(x, y, frequency)
+            if level is not None:
+                found[f"db_at_{frequency:.12g}_hz"] = level
         return found
     found = {"min": min(y), "max": max(y), "first": y[0], "last": y[-1]}
     if kind == "tran" and len(x) > 1 and x[-1] > x[0]:
@@ -381,6 +422,12 @@ def simulate(
     if not signals and any(a.split()[0].lower() in ("ac", "dc", "tran") for a in analyses):
         raise EngineeringError("signals is missing: what to look at, e.g. ['v(out)']")
     measures = _strings(arguments.get("measures"), "measures", _MEASURE, 20)
+    at = arguments.get("at") or []
+    plain = all(
+        isinstance(f, (int, float)) and not isinstance(f, bool) and f > 0 for f in at or [1]
+    )
+    if not isinstance(at, list) or len(at) > 12 or not plain:
+        raise EngineeringError("at is a list of at most 12 frequencies in Hz")
     expected = arguments.get("expected") or {}
     if not isinstance(expected, dict):
         raise EngineeringError("expected is an object: figure name and number")
@@ -406,17 +453,52 @@ def simulate(
     for old in ("plot.png", "data.csv"):
         (directory / old).unlink(missing_ok = True)
     programs.write(directory / "run.cir", deck(netlist, analyses, signals, measures))
-    # -n: no start-up file of the folder. Started in the circuit's folder, where .include looks.
-    code, output = programs.run(
-        ["/bin/sh", "-c", 'cd "$1" && exec "$2" -n -b run.cir', "sh", str(directory), program],
-        workdir,
-        app = "engineering",
-        read_only = reads,
-        seconds = SECONDS,
-        cancel_event = cancel_event,
-    )
+
+    def run(file: str) -> tuple[int, str]:
+        # -n: no start-up file of the folder. Started in the circuit's folder, where .include looks.
+        shell = 'cd "$1" && exec "$2" -n -b "$3"'
+        return programs.run(
+            ["/bin/sh", "-c", shell, "sh", str(directory), program, file],
+            workdir,
+            app = "engineering",
+            read_only = reads,
+            seconds = SECONDS,
+            cancel_event = cancel_event,
+        )
+
+    code, output = run("run.cir")
     programs.write(directory / "ngspice.log", output)
-    return _outcome(workdir, directory, analyses, signals, measures, expected, code, output, notes)
+    answer = _outcome(
+        workdir, directory, analyses, signals, measures, expected, code, output, notes, tuple(at)
+    )
+    if arguments.get("tolerances"):
+        _spread(answer, arguments, netlist, signals, directory, run, tuple(at))
+    return answer
+
+
+def _spread(answer: dict, arguments: dict, netlist, signals, directory, run, at) -> None:
+    """Adds what the tolerances do. A refusal leaves the nominal result standing, and says so."""
+    found = next(
+        (r for r in answer["results"] if r["analysis"].split()[0].lower() in ("ac", "tran", "dc")),
+        None,
+    )
+    try:
+        if found is None or not found["ok"]:
+            raise EngineeringError("tolerances: they need an ac, tran or dc analysis that works")
+        answer["tolerances"], files = spread.work(
+            arguments,
+            netlist,
+            found["analysis"],
+            signals,
+            found["points"],
+            directory,
+            lambda file: run(file)[1],
+            lambda kind, columns: figures(kind, columns, at),
+        )
+        answer["files"] += [f"{AREA}/{directory.name}/{name}" for name in files]
+    except EngineeringError as exc:
+        answer["ok"] = False
+        answer["tolerances"] = {"error": str(exc)}
 
 
 def _outcome(
@@ -429,6 +511,7 @@ def _outcome(
     code: int,
     output: str,
     notes: list[str],
+    at: tuple[float, ...] = (),
 ) -> dict:
     if "@@0" not in output:
         raise EngineeringError(
@@ -460,7 +543,7 @@ def _outcome(
                     missing.append(signal)
                     continue
                 shown.append((signal, columns))
-                found = figures("noise" if kind == "noise" else kind, columns)
+                found = figures(kind, columns, at)
                 entry.setdefault("figures", {})[signal] = {k: _rounded(v) for k, v in found.items()}
                 numbers.update({f"{kind} {signal} {k}": v for k, v in found.items()})
                 table.append((analysis, signal, columns))
