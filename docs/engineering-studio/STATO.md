@@ -69,7 +69,7 @@ Prova con due browser e un server vero: il proprietario assegna `Dispense`, l'os
 
 - Un programma dell'ospite non può aprire porte né collegarsi a un proprio server locale: non può provare un sito nel terminale.
 - Le cartelle non si scelgono mentre l'accesso remoto è acceso, nemmeno dal computer stesso (visto sul PC del proprietario): si spegne, o si usa l'indirizzo di rete locale.
-- La ricerca per significato parte con un modello addestrato sull'inglese: con le dispense in inglese e le domande in italiano trova poco (9 su 25, in `COLLAUDO_PC.md`). Va scelto quello multilingue in Impostazioni, Generali; il confronto è in corso.
+- La ricerca per significato parte con un modello addestrato sull'inglese. Con quello multilingue, da scegliere in Impostazioni, Generali, il documento atteso è fra i primi cinque in 20 domande su 25 invece di 9 (`COLLAUDO_PC.md`); l'obiettivo era l'85%.
 - L'interfaccia è tradotta nelle schermate di tutti i giorni. Circa 2.100 testi scritti nel codice, in immagini, video, esportazione e finestre secondarie, sono ancora in inglese.
 - Le formule restano rovinate nel testo indicizzato: il modello deve aprire la pagina, e finora l'ha fatto da solo.
 - Le simulazioni sono provate su Nobara con una richiesta per tipo. Su Windows non sono collegate.

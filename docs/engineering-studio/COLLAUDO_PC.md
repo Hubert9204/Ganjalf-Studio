@@ -84,6 +84,15 @@ rispondono. Per ogni domanda il documento atteso è stato scritto prima di cerca
 | Modello di ricerca | Documento atteso fra i primi cinque |
 |---|---|
 | `bge-small-en-v1.5`, quello di partenza | **9 su 25** (36%) |
-| `bge-m3`, multilingue | da misurare |
+| `bge-m3` a 8 bit, multilingue, dopo il ricalcolo di tutti i 126 documenti (0 rimasti indietro) | **20 su 25** (80%) |
 
-Le domande mancate riguardano quasi tutte i corsi in inglese.
+Con il primo le domande mancate riguardavano quasi tutte i corsi in inglese. L'obiettivo dell'85% **non è raggiunto** con la domanda cercata una volta
+sola e copiata identica; le domande sono 25 e non 40, e il documento atteso non dice che la pagina sia quella giusta.
+
+Nell'uso normale, senza istruzioni sulla ricerca, quattro delle cinque mancate sono state chieste a Qwen4-35B-A3B in un solo messaggio: ha riprovato da solo con i
+termini in inglese e ha citato in tutte e quattro il documento atteso. Alla quinta domanda del messaggio, fuori dalle dispense, ha detto di non trovarla e ha
+segnalato come sua la formula. Le pagine citate non sono state ricontrollate una per una.
+
+Una misura intermedia, fatta dopo il cambio di modello, era tornata identica alla prima: la scelta del proprietario non arrivava agli ospiti (corretto in `38c7136`).
+Il ricalcolo automatico non è ancora stato visto dal vivo: in `38c7136` si fermava subito, e questo è stato avviato a mano. È durato circa 30 minuti, con il
+modello di chat caricato.
