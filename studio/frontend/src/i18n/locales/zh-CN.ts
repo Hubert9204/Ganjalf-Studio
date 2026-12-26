@@ -6586,6 +6586,7 @@ export const zhCN = {
       agents: "正在工作的智能体：{count}",
       silent: "已 {time} 没有动静",
       swap: "交换空间：磁盘 {disk} GB，zram {zram} GB",
+      pages: "模型空闲时阅读的文档页数：{count}",
       gpuQueue: {
         holds: "GPU 上: {jobs}",
         waiting: "等待 GPU: {jobs}",

@@ -431,9 +431,23 @@ def start() -> bool:
 
 
 def left_to_read(conn) -> dict:
-    """How many pages of how many documents, for the settings page and for the tests."""
+    """How many pages of how many documents wait for the model."""
     rows = [json.loads(d["pages_to_read"]) for d in _documents(conn) if d["pages_to_read"]]
     return {"documents": len(rows), "pages": sum(len(pages) for pages in rows)}
+
+
+def progress() -> dict:
+    """What the "Lavori" page says: a card at work with no chat open must not be a riddle."""
+    with _lock:
+        job = _jobs.get(account_key("page-reading"))
+    reading = job is not None and job.thread is not None and job.thread.is_alive()
+    if not reading:
+        return {"reading": False, "documents": 0, "pages": 0}
+    conn = rag_db.get_connection()
+    try:
+        return {"reading": True, **left_to_read(conn)}
+    finally:
+        conn.close()
 
 
 def retire_account_reading() -> None:

@@ -286,6 +286,8 @@ export interface MachineNow {
   models: { id: string; slots: number; busy: number | null; waiting: number | null }[];
   agents: number;
   gpuQueue?: GpuQueue;
+  /** Pages of documents, by hand or drawn, the loaded model reads while nobody works. */
+  pagesToRead?: number;
   atWork: {
     agent: string;
     planId: string | null;

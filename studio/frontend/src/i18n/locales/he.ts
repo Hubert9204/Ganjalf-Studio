@@ -6786,6 +6786,7 @@ export const he = {
       agents: "סוכנים בעבודה: {count}",
       silent: "אין סימן כבר {time}",
       swap: "Swap: {disk} GB בדיסק, {zram} GB ב-zram",
+      pages: "עמודי מסמכים שהמודל קורא בזמן פנוי: {count}",
       gpuQueue: {
         holds: "על ה-GPU: {jobs}",
         waiting: "ממתינים ל-GPU: {jobs}",

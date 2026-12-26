@@ -499,7 +499,21 @@ def get_resources(current_subject: str = Depends(get_current_subject)) -> dict:
             for me in mine
         ],
         "gpuQueue": _gpu_queue(),
+        "pagesToRead": _pages_to_read(),
     }
+
+
+def _pages_to_read() -> int:
+    """Pages of the caller's documents the loaded model is reading while nobody works."""
+    import sys
+
+    module = sys.modules.get("core.rag.page_reading")
+    if module is None:
+        return 0
+    try:
+        return module.progress()["pages"]
+    except Exception:  # noqa: BLE001 - the strip says the rest
+        return 0
 
 
 def _gpu_queue() -> dict:

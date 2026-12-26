@@ -14491,6 +14491,14 @@ SEARCH_KNOWLEDGE_BASE_TOOL = {
                     "type": "string",
                     "description": "Natural-language search query.",
                 },
+                "translation": {
+                    "type": "string",
+                    "description": (
+                        "The same query in the other language the documents may be written in, with the "
+                        "technical terms they would use: in English when the query is not, since notes and "
+                        "slides are often in English. Give it whenever you can: both are searched together."
+                    ),
+                },
                 "top_k": {
                     "type": "integer",
                     "description": "Max chunks to return.",
@@ -16658,6 +16666,7 @@ def _search_knowledge_base(arguments: dict, rag_scope: dict | None) -> str:
         scope_project_id = scope.get("project_id"),
         top_k = top_k,
         within = str((arguments or {}).get("within") or "") or None,
+        translation = str((arguments or {}).get("translation") or "") or None,
         **_scope_retrieval_kwargs(scope),
     )
     # Append the UI source-map after the sentinel; loops strip it before the model.

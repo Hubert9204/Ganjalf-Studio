@@ -6714,6 +6714,7 @@ export const ru = {
       agents: "Агентов за работой: {count}",
       silent: "нет признаков активности {time}",
       swap: "Подкачка: {disk} ГБ на диске, {zram} ГБ в zram",
+      pages: "Страницы документов, которые модель читает в свободное время: {count}",
       gpuQueue: {
         holds: "На GPU: {jobs}",
         waiting: "Ждут GPU: {jobs}",

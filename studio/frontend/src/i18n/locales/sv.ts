@@ -6929,6 +6929,7 @@ export const sv = {
       agents: "Agenter i arbete: {count}",
       silent: "inget livstecken på {time}",
       swap: "Swap: {disk} GB på disk, {zram} GB i zram",
+      pages: "Dokumentsidor som modellen läser när inget annat pågår: {count}",
       gpuQueue: {
         holds: "På GPU:n: {jobs}",
         waiting: "Väntar på GPU:n: {jobs}",

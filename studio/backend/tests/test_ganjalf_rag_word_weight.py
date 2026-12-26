@@ -92,3 +92,115 @@ def test_words_no_page_has_lower_the_share(library, rag_conn):
 def test_nothing_to_weigh_counts_in_full(rag_conn):
     assert store.words_covered(rag_conn, "", {"a": "x"}) == {"a": 1.0}
     assert store.words_covered(rag_conn, "alpha", {"a": "alpha"}) == {"a": 1.0}
+
+
+ITALIAN_PAGE = "La pagina {n} del corso dice che cosa sono i segnali e come si usano nella pratica della misura."
+ENGLISH_PAGE = (
+    "Page {n} of the course says what the tasks are and how they can be used with the kernel."
+)
+ANSWER = "The mutex is released with osMutexRelease and it returns osErrorISR when it is called from an ISR."
+QUESTION = "Che cosa restituisce il rilascio di un mutex quando viene chiamato dentro una routine di interrupt?"
+
+
+@pytest.fixture
+def two_languages(rag_conn):
+    pages = [
+        *(ITALIAN_PAGE.format(n = n) for n in range(25)),
+        *(ENGLISH_PAGE.format(n = n) for n in range(25)),
+        ANSWER,
+    ]
+    for n, text in enumerate(pages):
+        store.create_document(
+            rag_conn, scope = SCOPE, filename = f"{n}.pdf", sha256 = str(n), document_id = f"d{n}"
+        )
+        chunk = Chunk(
+            text = text,
+            token_count = 10,
+            page_number = 1,
+            source_page_index = 0,
+            chunk_index = 0,
+            page_char_start = 0,
+            page_char_end = len(text),
+        )
+        store.add_chunks(rag_conn, SCOPE, f"d{n}", [chunk], [[1.0, 0.0]])
+    # As measured by an embedder that prefers the language of the question.
+    score = {f"d{n}:0": 0.60 - n / 1000 for n in range(25)}
+    score |= {f"d{25 + n}:0": 0.50 - n / 1000 for n in range(25)}
+    score["d50:0"] = 0.57
+    return sorted(score.items(), key = lambda kv: -kv[1])
+
+
+def _dense(monkeypatch, scores):
+    monkeypatch.setattr(
+        retrieval,
+        "retrieve_dense",
+        lambda conn, scope, query, k, **_: [
+            retrieval.Hit(c, s, dense_score = s) for c, s in scores[:k]
+        ],
+    )
+
+
+def test_the_page_that_answers_in_the_other_language_comes_first(
+    two_languages, rag_conn, monkeypatch
+):
+    _dense(monkeypatch, two_languages)
+    assert [c for c, _ in two_languages].index("d50:0") > 20
+    hits = [h.chunk_id for h in retrieval.retrieve_hybrid(rag_conn, SCOPE, QUESTION, k = 5)]
+    assert hits[0] == "d50:0"
+    # Pages nothing in particular recommends do not take the place of the question's own language.
+    assert any(int(h[1:-2]) < 25 for h in hits)
+
+
+def test_a_library_in_one_language_is_left_as_ranked(two_languages, rag_conn):
+    own = [retrieval.Hit(c, s, dense_score = s) for c, s in two_languages if int(c[1:-2]) < 25]
+    assert retrieval._without_language_bias(rag_conn, QUESTION, own) == own
+
+
+def test_what_answers_in_the_language_of_the_question_stays_first(two_languages, rag_conn):
+    scores = [("d3:0", 0.72), *((c, s) for c, s in two_languages if c not in ("d3:0", "d50:0"))]
+    hits = [retrieval.Hit(c, s, dense_score = s) for c, s in scores]
+    assert retrieval._without_language_bias(rag_conn, QUESTION, hits)[0].chunk_id == "d3:0"
+
+
+def test_a_translation_is_searched_beside_the_question(two_languages, rag_conn, monkeypatch):
+    asked = []
+
+    def dense(conn, scope, query, k, **_):
+        asked.append(query)
+        # Its meaning is missed in both languages: only the English words can find it.
+        others = [(c, s) for c, s in two_languages if c != "d50:0"]
+        ranked = others if query == QUESTION else [*others[25:], *others[:25]]
+        return [
+            retrieval.Hit(c, 0.6 - n / 1000, dense_score = 0.6 - n / 1000)
+            for n, (c, _) in enumerate(ranked)
+        ][:k]
+
+    monkeypatch.setattr(retrieval, "retrieve_dense", dense)
+    english = "return value of mutex release called from an ISR"
+    hits = retrieval.retrieve_hybrid(rag_conn, SCOPE, QUESTION, k = 5, translation = english)
+    assert asked == [QUESTION, english]
+    assert "d50:0" in [h.chunk_id for h in hits], "found by its English words"
+    asked.clear()
+    retrieval.retrieve_hybrid(rag_conn, SCOPE, QUESTION, k = 5, translation = f" {QUESTION.upper()} ")
+    assert asked == [QUESTION]
+
+
+def test_languages():
+    assert retrieval.language_of(QUESTION) == "it" and retrieval.language_of(ANSWER) == "en"
+    assert retrieval.language_of("V_TH = 0.3 V") is None and retrieval.language_of("") is None
+
+
+def test_the_model_can_give_the_translation(monkeypatch):
+    from core.inference import tools
+    from core.rag import tool
+
+    seen = {}
+    monkeypatch.setattr("storage.rag_db.RAG_AVAILABLE", True)
+    monkeypatch.setattr(
+        tool, "search_knowledge_base_with_sources", lambda **given: seen.update(given) or ("x", [])
+    )
+    tools._search_knowledge_base({"query": "resa", "translation": "yield"}, {"kb_id": "a"})
+    assert seen["translation"] == "yield"
+    tools._search_knowledge_base({"query": "resa"}, {"kb_id": "a"})
+    assert seen["translation"] is None
+    assert "translation" in tools.SEARCH_KNOWLEDGE_BASE_TOOL["function"]["parameters"]["properties"]

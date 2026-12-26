@@ -228,6 +228,7 @@ def search_knowledge_base_with_sources(
     model_name: str | None = None,
     mode: str = "hybrid",
     within: str | None = None,
+    translation: str | None = None,
 ) -> tuple[str, list[dict]]:
     """Returns ``(rendered_text, citation_sources)``; sources align with ``<chunk>`` ids. ``within``: only
     the documents whose name or folder holds these words."""
@@ -260,6 +261,7 @@ def search_knowledge_base_with_sources(
             model_name = model_name,
             mode = mode,
             documents = documents,
+            **({"translation": translation} if translation else {}),
         )
         hits = retrieval.filter_min_score(hits, min_score)
         rows = store_rows(conn, hits)
@@ -268,7 +270,9 @@ def search_knowledge_base_with_sources(
     text, sources = _format(rows, hits)
     from .page_view import formulas_note, nothing_found_note
 
-    return text + formulas_note(sources) + nothing_found_note(query, sources), sources
+    return text + formulas_note(sources) + nothing_found_note(
+        f"{query} {translation or ''}", sources
+    ), sources
 
 
 def store_rows(conn, hits):

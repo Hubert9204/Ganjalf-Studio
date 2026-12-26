@@ -6697,6 +6697,7 @@ export const hi = {
       agents: "काम कर रहे एजेंट: {count}",
       silent: "{time} से कोई संकेत नहीं",
       swap: "स्वैप: डिस्क पर {disk} GB, zram में {zram} GB",
+      pages: "दस्तावेज़ के पृष्ठ जिन्हें मॉडल खाली समय में पढ़ रहा है: {count}",
       gpuQueue: {
         holds: "GPU पर: {jobs}",
         waiting: "GPU की प्रतीक्षा में: {jobs}",

@@ -6637,6 +6637,7 @@ export const ja = {
       agents: "作業中のエージェント：{count}",
       silent: "{time} 反応なし",
       swap: "スワップ: ディスク {disk} GB、zram {zram} GB",
+      pages: "モデルが空き時間に読む文書のページ: {count}",
       gpuQueue: {
         holds: "GPU 使用中: {jobs}",
         waiting: "GPU 待ち: {jobs}",

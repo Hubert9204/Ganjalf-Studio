@@ -9,8 +9,11 @@ from __future__ import annotations
 import contextlib
 import contextvars
 import logging
+import re
 import sqlite3
 from dataclasses import dataclass
+
+from storage import word_stems
 
 from . import config, embeddings, page_reading, reembed, store
 
@@ -146,18 +149,61 @@ def _word_weights(conn: sqlite3.Connection, query: str, hits: list[Hit]) -> dict
     return {cid: min(1.0, share / _ENOUGH_WORDS) for cid, share in shares.items()}
 
 
+# Words of nearly every sentence of one language and of no sentence of the other.
+_ENGLISH = frozenset(
+    "the of and is are to for with that this from which when can be as by it its an at or if not you we".split()
+)
+_ITALIAN = word_stems._ITALIAN
+_WORDS = re.compile(r"[^\W\d_]+")
+# The dense hits looked at to compare the two languages, and the most a language may be worth.
+_COMPARED, _GROUP, _MOST_BIAS = 200, 20, 0.1
+
+
+def language_of(text: str) -> str | None:
+    """ "it", "en" or None for a formula, a name, another language."""
+    words = _WORDS.findall(text[:4000].lower())
+    italian, english = sum(w in _ITALIAN for w in words), sum(w in _ENGLISH for w in words)
+    if max(italian, english) < 2 or italian == english:
+        return None
+    return "it" if italian > english else "en"
+
+
+def _without_language_bias(conn: sqlite3.Connection, query: str, hits: list[Hit]) -> list[Hit]:
+    """The embedder puts a passage in the language of the question before one that answers it in another: an
+    Italian question found the Italian pages of any course before the English slide that says it. What the best of
+    one language score more than the best of the other, as groups, is that preference, and is given back. The page
+    that answers stands out in its own group and stays ahead."""
+    asked = language_of(query)
+    if asked is None:
+        return hits
+    texts = store.chunks_by_id(conn, [h.chunk_id for h in hits])
+    foreign = [
+        h.chunk_id in texts and language_of(texts[h.chunk_id]["text"]) not in (None, asked)
+        for h in hits
+    ]
+    size = min(_GROUP, sum(foreign), len(hits) - sum(foreign))
+    if size < 5:
+        return hits
+    of_group = lambda wanted: [h.dense_score for h, f in zip(hits, foreign) if f is wanted][:size]  # noqa: E731
+    bias = min(_MOST_BIAS, (sum(of_group(False)) - sum(of_group(True))) / size)
+    if bias <= 0:
+        return hits
+    given = {h.chunk_id: h.dense_score + (bias if f else 0.0) for h, f in zip(hits, foreign)}
+    return sorted(hits, key = lambda h: -given[h.chunk_id])
+
+
 def _rrf(
     rankings: list[list[Hit]],
     rrf_k: int,
     top_k: int,
-    weights: dict[str, float] | None = None,
+    weights: list[dict[str, float]] | None = None,
 ) -> list[Hit]:
-    """``weights``: of the hits of the first ranking."""
+    """``weights``: for each ranking, what its hits count, 1 when not said."""
     fused: dict[str, float] = {}
     best: dict[str, Hit] = {}
     for number, ranking in enumerate(rankings):
         for rank, hit in enumerate(ranking):
-            weight = weights.get(hit.chunk_id, 1.0) if weights and number == 0 else 1.0
+            weight = weights[number].get(hit.chunk_id, 1.0) if weights else 1.0
             fused[hit.chunk_id] = fused.get(hit.chunk_id, 0.0) + weight / (rrf_k + rank + 1)
             cur = best.get(hit.chunk_id)
             if cur is None:
@@ -189,8 +235,10 @@ def retrieve_hybrid(
     lexical_k: int | None = None,
     dense_k: int | None = None,
     documents: list[str] | None = None,
+    translation: str | None = None,
 ) -> list[Hit]:
-    """lexical_query changes only the FTS5 leg; the dense leg always encodes the natural-language query.
+    """``translation``: the same query in the other language of the documents, searched beside it.
+    lexical_query changes only the FTS5 leg; the dense leg always encodes the natural-language query.
     lexical_k / dense_k size the legs (default TOP_K_LEXICAL / TOP_K_DENSE): fused output never exceeds their sum."""
     k = k if k is not None else config.TOP_K_HYBRID
     only = {} if documents is None else {"documents": documents}
@@ -199,29 +247,43 @@ def retrieve_hybrid(
         return retrieve_lexical(conn, scope, query, k, match_query = lexical_query, **only)
     if mode == "dense":
         return retrieve_dense(conn, scope, query, k, model_name = model_name, **only)
-    lexical = retrieve_lexical(
-        conn,
-        scope,
-        query,
-        lexical_k or config.TOP_K_LEXICAL,
-        match_query = lexical_query,
-        **only,
-    )
-    dense = retrieve_dense(
-        conn,
-        scope,
-        query,
-        dense_k or config.TOP_K_DENSE,
-        model_name = model_name,
-        **only,
-    )
-    weights = {}
     # A caller with words of its own (the archive of a chat) has already chosen them.
-    if lexical and dense and lexical_query is None:
-        by_words = _word_weights(conn, query, lexical)
-        lexical.sort(key = lambda hit: -by_words.get(hit.chunk_id, 1.0))
-        weights = {"weights": by_words}
-    fused = _rrf([lexical, dense], config.RRF_K, len(lexical) + len(dense), **weights)
+    documents_search = lexical_query is None
+    most = dense_k or config.TOP_K_DENSE
+    asked = [query]
+    if translation and translation.strip() and translation.strip().lower() != query.strip().lower():
+        asked.append(translation)
+    rankings: list[list[Hit]] = []
+    weights: list[dict[str, float]] = []
+    for text in asked:
+        lexical = retrieve_lexical(
+            conn,
+            scope,
+            text,
+            lexical_k or config.TOP_K_LEXICAL,
+            match_query = lexical_query,
+            **only,
+        )
+        wide = documents_search and language_of(text) is not None
+        dense = retrieve_dense(
+            conn,
+            scope,
+            text,
+            max(most, _COMPARED) if wide else most,
+            model_name = model_name,
+            **only,
+        )
+        if wide:
+            dense = _without_language_bias(conn, text, dense)[:most]
+        by_words: dict[str, float] = {}
+        if lexical and dense and documents_search:
+            by_words = _word_weights(conn, text, lexical)
+            lexical.sort(key = lambda hit: -by_words.get(hit.chunk_id, 1.0))
+        rankings += [lexical, dense]
+        weights += [by_words, {}]
+    total = sum(len(ranking) for ranking in rankings)
+    known = {"weights": weights} if any(weights) else {}
+    fused = _rrf(rankings, config.RRF_K, total, **known)
     return _without_copies(conn, fused, k)
 
 

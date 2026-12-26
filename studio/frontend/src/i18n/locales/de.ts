@@ -6759,6 +6759,7 @@ export const de = {
       agents: "Agenten bei der Arbeit: {count}",
       silent: "seit {time} kein Zeichen",
       swap: "Swap: {disk} GB auf der Festplatte, {zram} GB in zram",
+      pages: "Dokumentseiten, die das Modell in Ruhezeiten liest: {count}",
       gpuQueue: {
         holds: "Auf der GPU: {jobs}",
         waiting: "Wartet auf die GPU: {jobs}",

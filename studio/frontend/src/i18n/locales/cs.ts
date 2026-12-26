@@ -7115,6 +7115,7 @@ export const cs = {
       agents: "Pracující agenti: {count}",
       silent: "bez známky činnosti {time}",
       swap: "Swap: {disk} GB na disku, {zram} GB v zram",
+      pages: "Stránky dokumentů, které model čte, když se nepracuje: {count}",
       gpuQueue: {
         holds: "Na GPU: {jobs}",
         waiting: "Čeká na GPU: {jobs}",

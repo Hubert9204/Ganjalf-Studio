@@ -7093,6 +7093,7 @@ export const vi = {
       agents: "Tác tử đang làm việc: {count}",
       silent: "không có dấu hiệu trong {time}",
       swap: "Swap: {disk} GB trên đĩa, {zram} GB trong zram",
+      pages: "Trang tài liệu mô hình đọc khi rảnh: {count}",
       gpuQueue: {
         holds: "Trên GPU: {jobs}",
         waiting: "Đang chờ GPU: {jobs}",

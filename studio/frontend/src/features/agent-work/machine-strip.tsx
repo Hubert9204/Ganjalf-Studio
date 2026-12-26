@@ -48,6 +48,7 @@ export function MachineStrip() {
         waiting: model.waiting ?? 0,
       }),
     ),
+    ...(data.pagesToRead ? [t("agentWork.resources.pages", { count: data.pagesToRead })] : []),
     ...(data.agents > 0 ? [t("agentWork.resources.agents", { count: data.agents })] : []),
   ];
   return (

@@ -6766,6 +6766,7 @@ export const zhTW = {
       agents: "正在工作的代理：{count}",
       silent: "已 {time} 沒有動靜",
       swap: "交換空間：磁碟 {disk} GB，zram {zram} GB",
+      pages: "模型閒置時閱讀的文件頁數：{count}",
       gpuQueue: {
         holds: "GPU 上: {jobs}",
         waiting: "等待 GPU: {jobs}",

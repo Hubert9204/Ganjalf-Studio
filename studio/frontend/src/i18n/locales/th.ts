@@ -6814,6 +6814,7 @@ export const th = {
       agents: "เอเจนต์ที่กำลังทำงาน: {count}",
       silent: "ไม่มีสัญญาณมา {time}",
       swap: "Swap: บนดิสก์ {disk} GB, ใน zram {zram} GB",
+      pages: "หน้าเอกสารที่โมเดลอ่านขณะว่าง: {count}",
       gpuQueue: {
         holds: "บน GPU: {jobs}",
         waiting: "รอ GPU: {jobs}",
