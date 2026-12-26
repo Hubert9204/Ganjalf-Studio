@@ -249,7 +249,15 @@ def _rows(field: Input, value: Any) -> list[dict]:
 def _shown(field: Input, value: Any, between: Optional[tuple[float, float]]) -> str:
     """A value as it was read, in the unit of the form."""
     if field.items:
-        return f"{len(value)} given"
+        rows = [
+            ", ".join(
+                f"{one.name} {_shown(one, row[one.name], None)}"
+                for one in field.items
+                if row[one.name] is not None and row[one.name] != ""
+            )
+            for row in value
+        ]
+        return "; ".join(rows)[:1500]
     if isinstance(value, list):
         return ", ".join(value) or "none"
     if isinstance(value, str):
@@ -309,7 +317,17 @@ def read(
     cancel_event: Any = None,
 ) -> Job | dict:
     """The call ready to run, or the answer that says which data are still missing."""
-    values, ranges, assumed, missing = _read_fields(capability.inputs, given)
+    try:
+        values, ranges, assumed, missing = _read_fields(capability.inputs, given)
+    except EngineeringError as exc:
+        # Called straight away with names of its own (span, load): with the whole form one more try is enough.
+        return {
+            "ok": False,
+            "error": str(exc),
+            "inputs": {field.name: field.told() for field in capability.inputs},
+            "not_valid_for": list(capability.limits),
+            "next": "Nothing was worked out. Call again with these names, units and choices.",
+        }
     if missing:
         return {
             "ok": False,

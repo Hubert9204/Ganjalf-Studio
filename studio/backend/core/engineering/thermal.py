@@ -28,7 +28,12 @@ GRAVITY = 9.80665
 AIR_HEAT = 1006.0  # J/(kg K)
 AIR_MASS = 353.05  # kg K/m^3: the density of air at one atmosphere is this over its temperature
 _HOTTEST = 3000.0  # K: past this the model means nothing
+_RUNS_AWAY = (
+    "the heat has almost no way out: the temperature would go on rising until the device stops or breaks. It needs "
+    "larger openings, more free faces, a fan or less heat; or a value given is wrong"
+)
 _SECONDS = 60
+_MOST_NODES = 60
 
 # Thermal conductivity W/(m K), density kg/m^3, specific heat J/(kg K): usual values, not of one product.
 MATERIALS = {
@@ -173,9 +178,7 @@ def _solve(
             raise EngineeringError("the network cannot be solved: check its links") from None
         if not numpy.isfinite(found).all() or (found > _HOTTEST).any() or (found < 1).any():
             if turn > 60:
-                raise EngineeringError(
-                    "the temperatures run away: the heat has almost no way out, or a value is wrong"
-                )
+                raise EngineeringError(_RUNS_AWAY)
             found = numpy.clip(numpy.nan_to_num(found, nan = warm), 1.0, _HOTTEST)
         found = found.tolist()
         worst = max((abs(found[i] - at[name]) for name, i in place.items()), default = 0.0)
@@ -188,6 +191,8 @@ def _solve(
         worst_before = worst
     else:
         raise EngineeringError("the network does not settle")
+    if any(value >= 0.99 * _HOTTEST for name, value in at.items() if name in place):
+        raise EngineeringError(_RUNS_AWAY)
     if not step and abs(net.lost(at) - sum(n.heat for n in net.nodes)) > 1e-4 * total:
         raise EngineeringError("the heat in and the heat out do not agree: no result is given")
     return at
@@ -459,11 +464,13 @@ def _enclosure(job: Job) -> dict:
             "A fan moves air only if there is an opening for it to come in and one to go out."
         )
 
-    directory = programs.folder(job.workdir, AREA, job.name, "the box")
-    programs.remove(directory, "plot.png", "data.csv", "model.json", "network.cir")
     net = _box(v)
     steady = at_rest(net)
     inside = steady["inside"]
+    if inside > 800:
+        raise EngineeringError(_RUNS_AWAY)
+    directory = programs.folder(job.workdir, AREA, job.name, "the box")
+    programs.remove(directory, "plot.png", "data.csv", "model.json", "network.cir")
     # Every end of the ranges given, with the relations all against and all in favour.
     spread = [
         at_rest(_box(corner, *way))["inside"]
@@ -626,10 +633,12 @@ def _enough(job: Job, v: dict, limit: float) -> dict:
     closed = {"low_opening": None, "high_opening": None, "single_opening": None, "fan_flow": None}
     worst = max(job.corners(), key = lambda c: at_rest(_box(c, *_AGAINST))["inside"])
     most = v["width"] * v["depth"]
-    free = [face for face in _FACES if face not in v["faces_against_something"]]
+    shut = set(v["faces_against_something"])
+    free = [face for face in _FACES if face not in shut]
     out: dict[str, Any] = {
-        "where": "openings, and what the fan blows out, must reach the air of the room: on "
-        + (", ".join(free) or "no face, as it stands now")
+        "where": "only on faces with the air of the room in front: "
+        + (", ".join(free) or "none, as it stands now")
+        + (f". NOT on: {', '.join(f for f in _FACES if f in shut)}" if shut else "")
     }
     for label, case, way in (("expected", v, (1.0, _THROUGH)), ("worst_case", worst, _AGAINST)):
         if limit <= case["room_temperature"]:
@@ -645,18 +654,24 @@ def _enough(job: Job, v: dict, limit: float) -> dict:
 
         area = _smallest(lambda a: holds({"low_opening": a, "high_opening": a}), most)
         flow = _smallest(lambda q: holds({"fan_flow": q}), 1.0)
-        out[label] = {
-            "one_opening_low_and_one_high_each_of_free_area_cm2": rounded(area * 1e4, 3)
-            if area is not None
-            else "not even openings as large as the whole base",
-            "or_a_fan_that_really_moves_m3_per_hour": rounded(flow * 3600, 3)
+        out[label] = {}
+        if area is None:
+            out[label]["openings"] = "not even two as large as the whole base"
+        else:
+            # Two numbers: "each" beside one of them was read as the whole.
+            out[label]["openings"] = {
+                "low_one_free_area_cm2": rounded(area * 1e4, 3),
+                "high_one_free_area_cm2": rounded(area * 1e4, 3),
+                "each_like_a_square_with_a_side_of_cm": rounded(math.sqrt(area) * 100, 2),
+            }
+        out[label]["or_a_fan"] = (
+            {
+                "that_really_moves_m3_per_hour": rounded(flow * 3600, 3),
+                "label_should_say_at_least_m3_per_hour": rounded(flow * 7200, 2),
+            }
             if flow is not None
-            else "over 3600",
-        }
-        if area is not None:
-            out[label]["each_as_large_as_a_square_of_cm"] = rounded(math.sqrt(area) * 100, 2)
-        if flow is not None:
-            out[label]["fan_label_should_say_at_least_m3_per_hour"] = rounded(flow * 7200, 2)
+            else "over 3600 m3/h"
+        )
     return out
 
 
@@ -848,19 +863,20 @@ ENCLOSURE = Capability(
 
 # ---------------------------------------------------------------- any network
 
-_WAYS = ("resistance", "conduction", "convection", "radiation", "air_exchange")
-# What each way of heat needs, besides the two ends.
-_WANTS = {
-    "resistance": ("resistance",),
-    "conduction": ("conductivity", "area", "length"),
-    "convection": ("coefficient", "area"),
-    "radiation": ("emissivity", "area"),
-    "air_exchange": ("air_flow",),
+# What says which way the heat goes, and what else it needs.
+_WAYS = {
+    "resistance": ("resistance", ()),
+    "conductivity": ("conduction", ("area", "length")),
+    "coefficient": ("convection", ("area",)),
+    "emissivity": ("radiation", ("area",)),
+    "air_flow": ("air_exchange", ()),
 }
 
 
 def _any_network(job: Job) -> dict:
     v = job.values
+    if len(v["nodes"]) > _MOST_NODES or len(v["links"]) > 4 * _MOST_NODES:
+        raise EngineeringError(f"at most {_MOST_NODES} nodes and {4 * _MOST_NODES} links")
     names: dict[str, str] = {}
     nodes = []
     for number, one in enumerate(v["nodes"]):
@@ -885,17 +901,23 @@ def _any_network(job: Job) -> dict:
         ends = [names.get(one[end].strip().lower()) for end in ("from", "to")]
         if None in ends:
             raise EngineeringError(f"link {number}: no node of that name")
-        lacking = [k for k in _WANTS[one["way"]] if not one[k]]
-        if lacking:
-            raise EngineeringError(f"link {number}: {one['way']} needs {', '.join(lacking)}")
+        told = [k for k in _WAYS if one[k]]
+        if len(told) != 1:
+            raise EngineeringError(
+                f"link {number}: give one of {', '.join(_WAYS)}"
+                + (f", not {' and '.join(told)}: two ways are two links" if told else "")
+            )
+        way, more = _WAYS[told[0]]
+        if lacking := [k for k in more if not one[k]]:
+            raise EngineeringError(f"link {number}: {told[0]} needs {' and '.join(lacking)} too")
         size = {
             "resistance": lambda o: 1 / o["resistance"],
             "conduction": lambda o: o["conductivity"] * o["area"] / o["length"],
             "convection": lambda o: o["coefficient"] * o["area"],
             "radiation": lambda o: o["emissivity"] * SIGMA * o["area"],
             "air_exchange": lambda o: AIR_MASS / cold * AIR_HEAT * o["air_flow"],
-        }[one["way"]](one)
-        links.append(Link(*ends, one["way"], size))
+        }[way](one)
+        links.append(Link(*ends, way, size))
     net = Network(tuple(nodes), tuple(links))
     shown = {names[key]: one["name"].strip() for key, one in zip(names, v["nodes"])}
     try:
@@ -953,7 +975,7 @@ NETWORK = Capability(
     name = "heat_network",
     area = "thermal",
     what = "temperatures of parts joined by thermal resistances, walls, surfaces and air: heat sinks, insulation, "
-    "losses of a room, warming and cooling times",
+    "losses of a room, times",
     kind = "calculation",
     method = "a network of temperatures (lumped capacities), solved at rest and, with a duration, in time",
     inputs = (
@@ -988,38 +1010,41 @@ NETWORK = Capability(
         ),
         Input(
             "links",
-            "the ways the heat goes",
+            "the ways the heat goes; each says one of resistance, conductivity, coefficient, emissivity, air_flow",
             needed = True,
             items = (
                 Input("from", "a node", needed = True, text = True),
                 Input("to", "a node", needed = True, text = True),
                 Input(
-                    "way",
-                    "resistance needs resistance; conduction: conductivity, area, length; convection: "
-                    "coefficient, area; radiation: emissivity, area; air_exchange: air_flow",
-                    needed = True,
-                    choices = _WAYS,
+                    "resistance",
+                    "alone, and only if a datasheet says it: a wall or insulation is conductivity, area and length",
+                    "K/W",
+                    least = 0,
                 ),
-                Input("resistance", "of a datasheet", "K/W", least = 0),
-                Input("conductivity", "of the material", "W/(m*K)", least = 0),
+                Input(
+                    "conductivity",
+                    "of a layer, with area and length: foam 0.03, wood 0.13, brick 0.7, steel 50",
+                    "W/(m*K)",
+                    least = 0,
+                ),
                 Input("area", "crossed by the heat", "m^2", least = 0),
                 Input("length", "thickness the heat goes through", "m", least = 0),
                 Input(
                     "coefficient",
-                    "of convection: still air 5..10, a fan 20..100",
+                    "of a surface to the air, with area: still air 5..10, a fan 20..100",
                     "W/(m^2*K)",
                     least = 0,
                 ),
                 Input(
                     "emissivity",
-                    "0 to 1: paint and wood about 0.9, bright metal 0.1",
+                    "of a surface that radiates, with area: paint and wood 0.9, bright metal 0.1",
                     "",
                     least = 0,
                     most = 1,
                 ),
                 Input(
                     "air_flow",
-                    "air that goes from one to the other and is replaced",
+                    "alone: air that goes from one to the other and is replaced",
                     "m^3/h",
                     least = 0,
                 ),

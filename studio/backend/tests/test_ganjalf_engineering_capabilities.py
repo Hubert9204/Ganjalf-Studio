@@ -11,7 +11,7 @@ import math
 
 import pytest
 
-from core.engineering import beam, capability, catalogue, programs, service, thermal
+from core.engineering import beam, calculate, capability, catalogue, programs, service, thermal
 
 needs_ngspice = pytest.mark.skipif(programs.find("ngspice") is None, reason = "no ngspice here")
 BOX = {
@@ -194,6 +194,20 @@ def test_bare_numbers_are_in_the_unit_of_the_form_and_said_back(tmp_path):
     assert said["heat"] == "80 to 120 W" and said["faces_against_something"] == "none"
 
 
+def test_names_made_up_bring_the_form_back(tmp_path):
+    """What Qwen wrote for a shelf, having all the data and skipping the form."""
+    made_up = {"span": "90 cm", "width": "25 cm", "load": "20 kg", "support": "two ends"}
+    call = {"capability": "beam_bending", "inputs": made_up, "name": "shelf"}
+    said = service.tool("engineering", call, str(tmp_path))
+    assert said.startswith("Error: {")
+    answer = json.loads(said.removeprefix("Error: "))
+    assert "no input span, load, support" in answer["error"]
+    assert (
+        answer["inputs"]["length"]["needed"]
+        and "resting_at_both_ends" in answer["inputs"]["supports"]["one_of"]
+    )
+
+
 def test_all_that_is_wrong_is_said_at_once(tmp_path):
     answer = _asked(
         tmp_path, "enclosure_temperature", {**BOX, "heat": "3 V", "width": "1 kg", "material": "x"}
@@ -222,18 +236,28 @@ def test_a_chip_on_its_heat_sink(tmp_path):
         tmp_path,
         [{"name": "chip", "heat": "5 W"}, {"name": "case"}, {"name": "sink"}, ROOM],
         [
-            {"from": "chip", "to": "case", "way": "resistance", "resistance": "2 K/W"},
-            {"from": "case", "to": "sink", "way": "resistance", "resistance": "0.5 K/W"},
-            {"from": "sink", "to": "room", "way": "resistance", "resistance": "10 K/W"},
+            {"from": "chip", "to": "case", "resistance": "2 K/W"},
+            {"from": "case", "to": "sink", "resistance": "0.5 K/W"},
+            {"from": "sink", "to": "room", "resistance": "10 K/W"},
         ],
     )
     assert answer["ok"]
+    assert answer["values_used"]["links"].startswith(
+        "from chip, to case, resistance 2 K/W; from case"
+    )
     assert answer["results"]["settles_at_degC"] == {
         "chip": 87.5,
         "case": 77.5,
         "sink": 75.0,
         "room": 25.0,
     }
+
+
+def test_a_network_has_a_size(tmp_path):
+    nodes = [ROOM] + [{"name": f"n{i}", "heat": 1} for i in range(60)]
+    links = [{"from": f"n{i}", "to": "room", "resistance": 1} for i in range(60)]
+    assert "at most 60 nodes" in _network(tmp_path, nodes, links)["error"]
+    assert _network(tmp_path, nodes[:-1], links[:-1])["ok"]
 
 
 def test_a_wall_of_two_layers_and_a_plate_that_only_radiates(tmp_path):
@@ -249,7 +273,6 @@ def test_a_wall_of_two_layers_and_a_plate_that_only_radiates(tmp_path):
             {
                 "from": "in",
                 "to": "between",
-                "way": "conduction",
                 "conductivity": "0.7 W/(m*K)",
                 "length": "25 cm",
                 **area,
@@ -257,7 +280,6 @@ def test_a_wall_of_two_layers_and_a_plate_that_only_radiates(tmp_path):
             {
                 "from": "between",
                 "to": "out",
-                "way": "conduction",
                 "conductivity": "0.035 W/(m*K)",
                 "length": "5 cm",
                 **area,
@@ -275,7 +297,6 @@ def test_a_wall_of_two_layers_and_a_plate_that_only_radiates(tmp_path):
             {
                 "from": "plate",
                 "to": "room",
-                "way": "radiation",
                 "emissivity": "0.9",
                 "area": "0.2 m^2",
             }
@@ -289,7 +310,7 @@ def test_the_course_in_time_is_the_exponential(tmp_path):
     answer = _network(
         tmp_path,
         [{"name": "block", "heat": "10 W", "heat_capacity": "900 J/K"}, ROOM],
-        [{"from": "block", "to": "room", "way": "resistance", "resistance": "4 K/W"}],
+        [{"from": "block", "to": "room", "resistance": "4 K/W"}],
         duration = "1 h",
     )
     after = answer["results"]["after_3600_s_degC"]["block"]
@@ -307,27 +328,37 @@ def test_the_course_in_time_is_the_exponential(tmp_path):
         ([{"name": "a", "heat": "5 W"}], [], "links"),
         (
             [{"name": "a", "heat": "5 W"}, {"name": "b"}],
-            [{"from": "a", "to": "b", "way": "resistance", "resistance": "1 K/W"}],
+            [{"from": "a", "to": "b", "resistance": "1 K/W"}],
             "fixed temperature",
         ),
         (
             [{"name": "lamp", "heat": "5 W"}, {"name": "b"}, ROOM],
-            [{"from": "b", "to": "room", "way": "resistance", "resistance": "1 K/W"}],
+            [{"from": "b", "to": "room", "resistance": "1 K/W"}],
             "no way for the heat out of: lamp",
         ),
         (
             [{"name": "a"}, ROOM],
-            [{"from": "a", "to": "room", "way": "conduction", "area": "1 m^2"}],
-            "conduction needs conductivity, length",
+            [{"from": "a", "to": "room", "area": "1 m^2"}],
+            "give one of resistance, conductivity",
         ),
         (
             [{"name": "a"}, ROOM],
-            [{"from": "a", "to": "attic", "way": "resistance", "resistance": "1 K/W"}],
+            [{"from": "a", "to": "room", "conductivity": "1 W/(m*K)"}],
+            "conductivity needs area and length too",
+        ),
+        (
+            [{"name": "a"}, ROOM],
+            [{"from": "a", "to": "room", "resistance": "1 K/W", "air_flow": "1 m^3/h"}],
+            "two ways are two links",
+        ),
+        (
+            [{"name": "a"}, ROOM],
+            [{"from": "a", "to": "attic", "resistance": "1 K/W"}],
             "no node of that name",
         ),
         (
             [{"name": "a"}, {"name": "A"}, ROOM],
-            [{"from": "a", "to": "room", "way": "resistance", "resistance": "1 K/W"}],
+            [{"from": "a", "to": "room", "resistance": "1 K/W"}],
             "a name of its own",
         ),
     ],
@@ -413,8 +444,8 @@ def test_what_would_be_enough_is_enough_and_not_by_much(tmp_path):
     key = next(k for k in first["results"] if k.startswith("enough_for_the_limit"))
     for label, field in (("expected", "expected"), ("worst_case", "to")):
         enough = first["results"][key][label]
-        area = enough["one_opening_low_and_one_high_each_of_free_area_cm2"]
-        flow = enough["or_a_fan_that_really_moves_m3_per_hour"]
+        area = enough["openings"]["low_one_free_area_cm2"]
+        flow = enough["or_a_fan"]["that_really_moves_m3_per_hour"]
         for given in (
             lambda k: {"low_opening": f"{area * k} cm^2", "high_opening": f"{area * k} cm^2"},
             lambda k: {"fan_flow": f"{flow * k} m^3/h"},
@@ -439,14 +470,13 @@ def test_the_front_open_is_the_box_with_that_opening(tmp_path):
 
 def test_the_remedies_are_said_as_they_are_bought(tmp_path):
     results = _box(tmp_path)["results"]["enough_for_the_limit_in_place_of_the_present_openings"]
-    assert results["where"].endswith("on top, left, right, front")
-    one = results["expected"]
-    side = one["each_as_large_as_a_square_of_cm"]
-    assert side**2 == pytest.approx(
-        one["one_opening_low_and_one_high_each_of_free_area_cm2"], rel = 0.05
-    )
-    assert one["fan_label_should_say_at_least_m3_per_hour"] == pytest.approx(
-        2 * one["or_a_fan_that_really_moves_m3_per_hour"], rel = 0.05
+    assert results["where"].endswith("top, left, right, front. NOT on: bottom, back")
+    openings, fan = results["expected"]["openings"], results["expected"]["or_a_fan"]
+    assert openings["low_one_free_area_cm2"] == openings["high_one_free_area_cm2"]
+    side = openings["each_like_a_square_with_a_side_of_cm"]
+    assert side**2 == pytest.approx(openings["low_one_free_area_cm2"], rel = 0.05)
+    assert fan["label_should_say_at_least_m3_per_hour"] == pytest.approx(
+        2 * fan["that_really_moves_m3_per_hour"], rel = 0.05
     )
 
 
@@ -494,6 +524,14 @@ def test_a_room_already_at_the_limit_has_no_remedy(tmp_path):
 def test_a_sealed_box_with_no_way_out_is_refused(tmp_path):
     answer = _box(tmp_path, faces_against_something = list(thermal._FACES))
     assert not answer["ok"] and "nothing lets the heat out" in answer["error"]
+
+
+@pytest.mark.parametrize("heat", ["21 W", "2 kW"])
+def test_heat_with_almost_no_way_out_is_not_a_temperature(tmp_path, heat):
+    faces = list(thermal._FACES)
+    answer = _box(tmp_path, heat = heat, faces_against_something = faces, single_opening = "0.3 cm^2")
+    assert not answer["ok"] and "almost no way out" in answer["error"]
+    assert not list(tmp_path.iterdir())
 
 
 def test_files_say_how_it_was_done_and_can_be_done_again(tmp_path):
@@ -684,6 +722,27 @@ def test_where_people_can_get_hurt_a_qualified_person_comes_first(tmp_path):
     assert not asked["ok"] and list(asked["missing"]) == ["if_it_breaks"]
 
 
+def test_a_part_of_a_building_is_not_worked_out(tmp_path):
+    answer = _beam(tmp_path, if_it_breaks = "part_of_a_building", material = "steel")
+    assert not answer["ok"] and "results" not in answer and "structural engineer" in answer["error"]
+    assert not list(tmp_path.iterdir())
+
+
+def test_every_chat_with_tools_reads_what_is_not_to_be_sized():
+    """Refused by the tool, Qwen worked out the beam for a bearing wall by itself, in Python."""
+    from routes.inference import _build_tool_action_nudge
+
+    terminal = {"type": "function", "function": {"name": "terminal"}}
+    tools = [terminal, catalogue.TOOL, calculate.TOOL]
+    nudge = _build_tool_action_nudge(tools = tools, model_name = "unsloth/Qwen4-35B-A3B-GGUF")
+    assert catalogue.NOT_HERE in nudge and "wall to remove" in nudge and service.TIP in nudge
+    without = _build_tool_action_nudge(
+        tools = [terminal, calculate.TOOL], model_name = "unsloth/Qwen4-35B-A3B-GGUF"
+    )
+    assert catalogue.NOT_HERE not in without
+    assert "parts of a building" in catalogue.TOOL["function"]["description"]
+
+
 def test_it_breaks(tmp_path):
     results = _beam(tmp_path, spread_mass = "900 kg")["results"]
     assert results["will_it_hold"] == "no, it breaks"
@@ -741,6 +800,32 @@ def test_offered_in_every_chat_with_tools_whatever_the_words():
         for t in _engineering_tools(SimpleNamespace(session_id = "t", messages = [message]))
     ]
     assert names == ["engineering"]
+
+
+def test_through_the_door_of_every_tool(tmp_path, monkeypatch):
+    """The way a model's call really goes, down to the files in the chat's folder."""
+    from core.inference import tools
+
+    monkeypatch.setattr(tools, "_get_workdir", lambda session_id = None: str(tmp_path))
+    said = tools.execute_tool("engineering", {}, session_id = "t")
+    assert "disciplines" in said
+    form = tools.execute_tool(
+        "engineering", {"capability": "enclosure_temperature"}, session_id = "t"
+    )
+    assert "how_to_find_it" in form and not list(tmp_path.iterdir())
+    call = {"capability": "enclosure_temperature", "inputs": BOX, "name": "tv"}
+    answer = json.loads(tools.execute_tool("engineering", call, session_id = "t"))
+    assert answer["ok"] and (tmp_path / "thermal/tv/plot.png").is_file()
+    wrong = tools.execute_tool("engineering", {**call, "inputs": {"heat": "3 V"}}, session_id = "t")
+    assert wrong.startswith("Error") and "heat is in V" in wrong
+
+
+def test_what_the_chat_shows_while_it_runs():
+    from core.inference.tool_loop_controller import status_for_tool
+    assert "needed: beam bending" in status_for_tool("engineering", {"capability": "beam_bending"})
+    assert status_for_tool(
+        "engineering", {"capability": "beam_bending", "inputs": {"length": 3}}
+    ) == ("Working out: beam bending")
 
 
 def test_the_tool_stays_short():

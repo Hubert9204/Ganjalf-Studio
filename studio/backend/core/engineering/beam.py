@@ -36,7 +36,7 @@ MATERIALS = {
     "pla": ((2.0, 3.0, 3.5), 30.0, 1240.0, 2.0),
 }
 SUPPORTS = ("resting_at_both_ends", "fixed_at_both_ends", "fixed_at_one_end")
-IF_IT_BREAKS = ("only_things_are_damaged", "someone_could_get_hurt")
+IF_IT_BREAKS = ("only_things_are_damaged", "someone_could_get_hurt", "part_of_a_building")
 SECTIONS = ("rectangle", "rectangular_tube", "round_bar", "round_tube")
 
 
@@ -166,6 +166,13 @@ def _smallest(enough: Callable[[float], bool], low: float, high: float) -> Optio
 
 def _bend(job: Job) -> dict:
     v = dict(job.values)
+    if v["if_it_breaks"] == "part_of_a_building":
+        raise EngineeringError(
+            "nothing is worked out for a part of a building, and it must not be worked out in another way either: no "
+            "size, no section, no estimate. Tell the user that it needs a structural engineer before any work or "
+            "purchase, and help to prepare: which wall or floor it is, its length and thickness, what stands above, the "
+            "age of the building, plans if there are any, photographs"
+        )
     stiffness, strength, _, later = MATERIALS[v["material"]]
     strength *= 1e6
     limit = v["sag_limit"] or v["length"] / 200
@@ -418,7 +425,8 @@ BEAM = Capability(
         Input("sag_limit", "largest sag accepted", "mm", least = 0.01),
         Input(
             "if_it_breaks",
-            "what happens if it gives way. Anything people stand, sit, drive or sleep on or under can hurt",
+            "what happens if it gives way. Anything people stand, sit, drive or sleep on or under can hurt. "
+            "In place of a wall, or under a floor or a roof, it is part_of_a_building",
             needed = True,
             choices = IF_IT_BREAKS,
             find = "from what it is for; if in doubt, ask",

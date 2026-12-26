@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from . import beam, calculate, circuit, digital, thermal
+from . import beam, calculate, circuit, digital, pipe, storage, thermal
 from .capability import Capability, read
 from .programs import EngineeringError
 
@@ -18,8 +18,10 @@ CAPABILITIES: dict[str, Capability] = {
     one.name: one
     for one in (
         thermal.ENCLOSURE,
+        storage.KEEPS,
         thermal.NETWORK,
         beam.BEAM,
+        pipe.PIPE,
         Capability(
             name = "calculate",
             area = "general",
@@ -50,8 +52,16 @@ NOT_YET = {
     "control and robotics": "regulators, stability, motion",
     "civil and structural": "anything of a building",
     "materials and chemical processes": "reactions, mixtures, choice of materials",
-    "fluids": "pipes, pumps, flow fields",
+    "flow around and inside shapes": "ducts with branches, wind, drag, mixing",
 }
+# Read in every chat with tools. Refused by the tool, Qwen worked out the beam for a bearing wall by itself,
+# from memory, for somebody who was going to buy it the next day.
+NOT_HERE = (
+    "What holds up part of a building (a wall to remove, a roof, a balcony, a loft), vehicles, people or lifted "
+    "loads is not for you to size: name no size, section or product and do no sums for it, not even as an estimate, "
+    "with any tool or by yourself. Say so at once, say why, and help with what to ask a qualified engineer and which "
+    "facts to bring. An exercise for study is another matter: work it out as one, and call it so."
+)
 _NAMES = "; ".join(f"{one.name} ({one.what})" for one in CAPABILITIES.values())
 
 TOOL = {
@@ -64,7 +74,8 @@ TOOL = {
             f"and names no method. It can do: {_NAMES}. First call it with the capability alone: it says which data "
             "it needs, how a person finds them and what is assumed; then ask the user only what is missing, "
             "or call it with the inputs. With no capability it lists the disciplines and what is not covered. "
-            "Everyday advice and general knowledge need no call."
+            "Everyday advice and general knowledge need no call. Never for parts of a building or what people's "
+            "lives hang on: there say that a qualified engineer must size it, and give no size."
         ),
         "parameters": {
             "type": "object",

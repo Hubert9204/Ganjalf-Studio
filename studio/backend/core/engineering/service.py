@@ -40,8 +40,7 @@ ALWAYS_TIP = (
     "When the user wants to know whether something physical will overheat, hold, be enough or fit, or how much "
     "of it is needed, work it out with the engineering tool rather than guessing numbers, also when they name no method. "
     "Ask only for data they alone can know, accept ranges, and say what is estimated, calculated, simulated or "
-    "measured. Never invent data, sources or standards; where people could get hurt, say that a qualified "
-    "person must check it."
+    "measured. Never invent data, sources or standards. " + catalogue.NOT_HERE
 )
 TIP = (
     "Work out physical quantities with calculate, which checks the units. For a circuit find the expected "
@@ -90,7 +89,7 @@ def tool(
         return f"Error: {name} needs an object"
     module = catalogue if name == catalogue.TOOL["function"]["name"] else TOOLS[name][0]
     answer = programs.guarded(lambda: module.simulate(arguments, workdir, cancel_event))
-    if answer.get("error"):
+    if answer.get("error") and len(answer) == 2:
         return f"Error: {answer['error']}"
     text = json.dumps(answer, ensure_ascii = False)
     return text if answer["ok"] else f"Error: {text}"
