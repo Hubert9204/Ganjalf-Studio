@@ -366,8 +366,9 @@ def _after_restart(folder: dict, expected: tuple[int, int]) -> tuple[int, int]:
     old, new = (_store_identity((device, 0))[0] for device in (expected[0], current[0]))
     with closing(rag_db.get_connection()) as conn:
         known = conn.execute(
+            # Not the ones taken in after a cut (_take_in): nothing is known of their file.
             "SELECT relative_path, size_bytes, mtime_ns, inode FROM linked_folder_files "
-            "WHERE folder_id=?",
+            "WHERE folder_id=? AND (inode IS NOT NULL OR mtime_ns != 0)",
             (folder["id"],),
         ).fetchall()
 
@@ -1827,6 +1828,7 @@ def _reconcile_folder(job_id: str) -> None:
             _prune_terminal_jobs(conn)
         return
 
+    _take_in_finished(folder["id"])
     with closing(rag_db.get_connection()) as conn:
         known = {
             row["relative_path"]: dict(row)
@@ -2081,6 +2083,9 @@ def _reconcile_folder(job_id: str) -> None:
                             _update_mapping_metadata(folder["id"], rel, metadata, content_hash)
                             _remove_snapshot(snapshot)
                             snapshot = None
+                            if not keep_copies:
+                                # Taken in after a cut, it still has the copy it was read from.
+                                _give_back_copy(known[rel]["document_id"])
                         elif not rebuild and rel in new:
                             rename_key = (content_hash, os.path.splitext(rel)[1].lower())
                             rename_candidates = missing_by_content.get(rename_key)
@@ -2365,9 +2370,11 @@ def _enqueue_periodic() -> None:
                 "VALUES(?,?,'sync','pending','queued',?)",
                 (str(uuid.uuid4()), row["id"], now),
             )
-        _reap_orphaned_documents(conn, now)
+        copies = _reap_orphaned_documents(conn, now)
         conn.commit()
         _prune_terminal_jobs(conn)
+    for copy in copies:
+        _remove_snapshot(copy)
 
 
 def _claim_job(job_id: str) -> tuple[str, str] | None:
@@ -2520,16 +2527,19 @@ def _recover_startup_state() -> None:
             "SELECT id FROM linked_folder_sync_jobs WHERE status IN ('completed','failed') "
             "AND successor_kind IS NOT NULL"
         ).fetchall()
-        _reap_orphaned_documents(conn, now)
+        copies = _reap_orphaned_documents(conn, now)
         conn.commit()
+    for copy in copies:
+        _remove_snapshot(copy)
     for job in successor_handoffs:
         _queue_successor(job["id"])
 
 
-def _reap_orphaned_documents(conn, now: str) -> None:
-    """Drops folder-owned orphans from a crash; anything still leased by a live ingestion is kept."""
+def _reap_orphaned_documents(conn, now: str) -> list[str]:
+    """Drops folder-owned orphans from a crash; anything still leased by a live ingestion is kept, and one that
+    was finished takes its place in the folder. Returns the copies to remove after the commit."""
     orphans = conn.execute(
-        "SELECT d.id, d.stored_path FROM documents d "
+        "SELECT d.* FROM documents d "
         "WHERE d.linked_folder_id IS NOT NULL AND NOT EXISTS "
         "(SELECT 1 FROM linked_folder_files ff WHERE ff.document_id=d.id) AND NOT EXISTS ("
         "SELECT 1 FROM ingestion_jobs j JOIN rag_job_leases l "
@@ -2537,18 +2547,88 @@ def _reap_orphaned_documents(conn, now: str) -> None:
         "AND j.status IN ('pending','running') AND l.expires_at>?) AND NOT EXISTS ("
         "SELECT 1 FROM linked_folder_sync_jobs sj JOIN rag_job_leases sl "
         "ON sl.kind=? AND sl.job_id=sj.id WHERE sj.folder_id=d.linked_folder_id "
-        "AND sl.expires_at>?)",
+        "AND sl.expires_at>?) ORDER BY d.created_at DESC, d.rowid DESC",
         (job_leases.INGESTION, now, job_leases.FOLDER_SYNC, now),
     ).fetchall()
+    copies: list[str] = []
     for orphan in orphans:
-        _remove_retired_snapshot(orphan["stored_path"])
-        store.delete_document(conn, orphan["id"], commit = False)
-        conn.execute(
-            "DELETE FROM rag_job_leases WHERE kind=? AND job_id IN "
-            "(SELECT id FROM ingestion_jobs WHERE document_id=?)",
-            (job_leases.INGESTION, orphan["id"]),
-        )
-        conn.execute("DELETE FROM ingestion_jobs WHERE document_id=?", (orphan["id"],))
+        if not _take_in(conn, orphan, copies):
+            _remove_retired_snapshot(orphan["stored_path"])
+            store.delete_document(conn, orphan["id"], commit = False)
+        _forget_ingestion(conn, orphan["id"])
+    return copies
+
+
+def _forget_ingestion(conn, document_id: str) -> None:
+    conn.execute(
+        "DELETE FROM rag_job_leases WHERE kind=? AND job_id IN "
+        "(SELECT id FROM ingestion_jobs WHERE document_id=?)",
+        (job_leases.INGESTION, document_id),
+    )
+    conn.execute("DELETE FROM ingestion_jobs WHERE document_id=?", (document_id,))
+
+
+def _take_in(conn, document, copies: list[str]) -> bool:
+    """Ganjalf: a document finished an instant before a power cut, not yet written among the files of its folder.
+
+    It was deleted and read again, though nothing was missing. It takes its place with its fingerprint and nothing
+    else: the next sync finds the file "changed", compares its content, and reads it again only if it differs.
+    False when it has no place to take."""
+    rel, content_hash = document["linked_relative_path"], document["sha256"]
+    if document["status"] != "completed" or not (rel and content_hash):
+        return False
+    if not document["stored_path"] or not os.path.isfile(document["stored_path"]):
+        return False
+    folder = conn.execute(
+        "SELECT scope FROM linked_folders WHERE id=? AND status != 'retired' "
+        "AND delete_remove_index IS NULL",
+        (document["linked_folder_id"],),
+    ).fetchone()
+    if folder is None or folder["scope"] != document["scope"]:
+        return False
+    old = conn.execute(
+        "SELECT ff.document_id, ff.synced_at, d.stored_path FROM linked_folder_files ff "
+        "LEFT JOIN documents d ON d.id=ff.document_id WHERE ff.folder_id=? AND ff.relative_path=?",
+        (document["linked_folder_id"], rel),
+    ).fetchone()
+    if old is not None:
+        if old["synced_at"] >= document["created_at"]:
+            return False
+        store.delete_document(conn, old["document_id"], commit = False)
+        copies.append(old["stored_path"])
+    conn.execute(
+        "INSERT OR REPLACE INTO linked_folder_files(folder_id, relative_path, size_bytes, "
+        "mtime_ns, device, inode, document_id, synced_at, content_hash) "
+        "VALUES(?,?,0,0,NULL,NULL,?,?,?)",
+        (document["linked_folder_id"], rel, document["id"], _now(), content_hash),
+    )
+    return True
+
+
+def _take_in_finished(folder_id: str) -> None:
+    """The same for one folder, by who holds its sync: the start may have found the lease of the process that was
+    cut still running, and touched nothing."""
+    copies: list[str] = []
+    with closing(rag_db.get_connection()) as conn:
+        left = conn.execute(
+            "SELECT 1 FROM documents d WHERE d.linked_folder_id=? AND d.status='completed' AND "
+            "NOT EXISTS (SELECT 1 FROM linked_folder_files ff WHERE ff.document_id=d.id) LIMIT 1",
+            (folder_id,),
+        ).fetchone()
+        if left is None:
+            return
+        conn.execute("BEGIN IMMEDIATE")
+        for document in conn.execute(
+            "SELECT * FROM documents d WHERE d.linked_folder_id=? AND d.status='completed' AND "
+            "NOT EXISTS (SELECT 1 FROM linked_folder_files ff WHERE ff.document_id=d.id) "
+            "ORDER BY d.created_at DESC, d.rowid DESC",
+            (folder_id,),
+        ).fetchall():
+            if _take_in(conn, document, copies):
+                _forget_ingestion(conn, document["id"])
+        conn.commit()
+    for copy in copies:
+        _remove_snapshot(copy)
 
 
 def start_auto_sync(

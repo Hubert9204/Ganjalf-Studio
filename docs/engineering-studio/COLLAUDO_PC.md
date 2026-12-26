@@ -252,3 +252,8 @@ dell'archivio. Documenti finti (60 pagine l'uno, testo e un'immagine), in una ca
 I numeri sono stati giudicati con le regole scritte dopo (`--judge`), non dal codice di uscita: quella versione non lo dava. **Che cosa non prova:** l'interruzione è avvenuta solo sulla prova generale da sei documenti (la ripresa
 su archivi veri era già coperta dai test con il server); i codici di uscita dei processi non erano registrati; le 40 ricerche su 40 cercano un numero di scheda, quindi dicono che l'indice regge la mole, **non** che la ricerca
 capisca le domande. Il testo è molto più regolare di quello di dispense vere: scansioni, formule e disegni richiedono più tempo. Nessuna ripetizione necessaria: le correzioni successive cambiano il giudizio, non la misura.
+
+**Difetto trovato dopo, corretto.** La stessa misura in piccolo, nella CI su `ce42036`, ha riletto un documento già finito. Il processo era stato ucciso nell'istante tra «documento finito» e «file registrato nella cartella»: alla
+ripresa quel documento veniva cancellato e rifatto. Non si perdeva nulla, ma il criterio chiede zero riletture, e la prova del 26 dicembre non era caduta in quell'istante. Ora il documento finito riprende il suo posto e la
+sincronizzazione ne confronta il contenuto. Prova mirata: un processo vero ucciso di proposito in quel punto (`test_ganjalf_folder_cut.py`), che falliva prima e passa ora. Tempi e memoria non cambiano, quindi i 53 minuti non vanno
+ripetuti.
