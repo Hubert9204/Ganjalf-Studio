@@ -466,3 +466,44 @@ def test_it_never_uses_what_it_must_not():
         "reset --hard",
     ):
         assert word not in code, word
+
+
+@pytest.mark.parametrize("how", ["unit stopped", "launcher asked", "Ctrl+C"])
+def test_the_launcher_lets_the_server_close_its_work(computer, how):
+    """Turning the computer off stops the unit: launcher and server are both told, and a second SIGTERM from the
+    launcher would make the server quit in the middle."""
+    pid = computer.start()
+    if how == "unit stopped":
+        # The unit as the update makes it.
+        computer.publish("due")
+        assert computer.update()[0] == 0
+        pid = computer.wait()
+        subprocess.run(
+            ["systemctl", "--user", "stop", f"{computer.prefix}*"], check = True, timeout = 60
+        )
+    elif how == "launcher asked":
+        computer.others[-1].terminate()
+    else:
+        os.killpg(computer.others[-1].pid, signal.SIGINT)
+    for _ in range(100):
+        if not Path(f"/proc/{pid}").exists():
+            break
+        time.sleep(0.1)
+    assert not Path(f"/proc/{pid}").exists()
+    assert f"chiuso bene {pid}" in computer.events()
+    assert computer.events().count(f"term {pid}") == 1
+
+
+@pytest.mark.parametrize("when", ["starting", "running"])
+def test_a_second_ctrl_c_still_makes_it_quit(computer, when):
+    (computer.data / "non_si_ferma").touch()
+    pid = computer.start()
+    launcher = computer.others[-1]
+    if when == "running":
+        time.sleep(1.5)
+    os.killpg(launcher.pid, signal.SIGINT)
+    time.sleep(1.5)
+    assert Path(f"/proc/{pid}").exists() and launcher.poll() is None
+    os.killpg(launcher.pid, signal.SIGINT)
+    launcher.wait(timeout = 10)
+    assert not Path(f"/proc/{pid}").exists()

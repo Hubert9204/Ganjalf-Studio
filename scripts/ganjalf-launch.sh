@@ -338,7 +338,27 @@ if [ "$HOST" != "127.0.0.1" ]; then
 fi
 "$STUDIO_BIN" studio -H "$HOST" -p "$PORT" &
 SERVER_PID=$!
-trap 'kill "$SERVER_PID" 2>/dev/null || true; user_folders' INT TERM EXIT
+# One signal lets the server close its work and unload the models; a second one makes it quit at once. So it
+# is told once, by Ctrl+C or by whoever stops this script, and leaving the script does not tell it again:
+# only a second Ctrl+C does. Whatever ends the script, it leaves after the server: systemd kills at once
+# what is still running when it goes.
+SERVER_TOLD=0
+tell_server() {
+  SERVER_TOLD=1
+  kill "$SERVER_PID" 2>/dev/null || true
+}
+leave() {
+  local status=$?
+  [ "$SERVER_TOLD" = 1 ] || tell_server
+  # A signal ends the wait before the server has finished closing.
+  while kill -0 "$SERVER_PID" 2>/dev/null; do
+    wait "$SERVER_PID" || true
+  done
+  user_folders
+  exit "$status"
+}
+trap tell_server INT TERM
+trap leave EXIT
 
 # Up to two minutes for the server to start answering.
 for _ in $(seq 1 240); do

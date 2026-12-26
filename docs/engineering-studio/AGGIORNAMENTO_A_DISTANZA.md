@@ -25,7 +25,8 @@ Tutte e quattro devono concordare, altrimenti si ferma senza toccare nulla:
 4. il gruppo di controllo che ascolta sulla porta (l'unità di `systemd --user`), che deve essere quello del processo.
 
 Il `MainPID` dell'unità non basta: è `bash`, il lanciatore, non il server. E `systemctl --user stop` manda il segnale a tutti e due; il lanciatore lo ripete e il secondo SIGTERM fa uscire il
-server di colpo. Lo script manda **un solo** SIGTERM, al server; non manda mai SIGKILL.
+server di colpo. (Corretto in `scripts/ganjalf-launch.sh`: ora il server lo riceve una volta sola, anche spegnendo il computer o con Ctrl+C, e il lanciatore esce dopo di lui. Un secondo Ctrl+C lo
+chiude ancora di colpo.) Lo script manda **un solo** SIGTERM, al server; non manda mai SIGKILL.
 
 ## Che cosa fa
 
@@ -50,8 +51,8 @@ Blocco contro due esecuzioni insieme → checkout sul ramo giusto e pulito → `
 
 ## Prove
 
-`studio/backend/tests/test_ganjalf_remote_update.py`: 19 prove superate il 26 dicembre in un ambiente isolato, con `systemd --user` vero, il lanciatore vero e un **server finto** che scrive lo stesso
-file, si nasconde allo stesso modo ed esce di colpo al secondo SIGTERM. Fra queste, due aggiornamenti di seguito con il secondo dopo che la protezione ha nascosto il PID. Senza `systemd --user`, o da
+`studio/backend/tests/test_ganjalf_remote_update.py`: 24 prove superate il 26 dicembre in un ambiente isolato, con `systemd --user` vero, il lanciatore vero e un **server finto** che scrive lo stesso
+file, si nasconde allo stesso modo ed esce di colpo al secondo SIGTERM. Fra queste, due aggiornamenti di seguito con il secondo dopo che la protezione ha nascosto il PID; le ultime cinque sulla chiusura del lanciatore. Senza `systemd --user`, o da
 root, le prove risultano saltate.
 
 Sul computer del proprietario: vedi [COLLAUDO_PC.md](COLLAUDO_PC.md). Finché lì non c'è un ciclo riuscito dopo la protezione, il funzionamento dal vivo **non è dimostrato**.
