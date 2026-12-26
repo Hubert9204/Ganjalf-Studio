@@ -38,7 +38,11 @@ const run = (id: string, seq: number): ChatGenerationRun => ({
   status: seq >= LAST ? "completed" : "running",
   cancelRequested: false,
   lastEventSeq: seq,
+  finishReason: null,
+  error: null,
   createdAt: 1,
+  startedAt: 1,
+  completedAt: null,
   updatedAt: seq,
 });
 
