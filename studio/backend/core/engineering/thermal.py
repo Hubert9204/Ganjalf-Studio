@@ -668,6 +668,9 @@ def _enough(job: Job, v: dict, limit: float) -> dict:
             {
                 "that_really_moves_m3_per_hour": rounded(flow * 3600, 3),
                 "label_should_say_at_least_m3_per_hour": rounded(flow * 7200, 2),
+                # Said beside the number: read only in ``where``, it was put on the back, against the wall.
+                "blowing_out_high_on": " or ".join(f for f in free if f != "bottom")
+                or "no face, as it stands now",
             }
             if flow is not None
             else "over 3600 m3/h"
@@ -852,7 +855,8 @@ ENCLOSURE = Capability(
         "the device is not seen",
         "the temperature of the chips is not worked out: with the same fan speed they rise by about as many "
         "degrees as the air around them",
-        "the mass of the device itself is not counted: in the first minutes the real air is cooler than the plot",
+        "the mass of the device itself is not counted: in the first minutes the real air is cooler than the plot. What "
+        "wood, walls and device store only delays the heat, it does not add to it",
         "sun on the box, heaters nearby and altitude are not counted",
         "not a proof of safety: batteries, mains wiring, ovens, flammable or medical things need a qualified person",
     ),

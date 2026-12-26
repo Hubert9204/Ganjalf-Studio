@@ -478,6 +478,7 @@ def test_the_remedies_are_said_as_they_are_bought(tmp_path):
     assert fan["label_should_say_at_least_m3_per_hour"] == pytest.approx(
         2 * fan["that_really_moves_m3_per_hour"], rel = 0.05
     )
+    assert fan["blowing_out_high_on"] == "top or left or right or front"
 
 
 def test_more_heat_is_hotter_and_more_ways_out_are_cooler(tmp_path):
@@ -726,10 +727,10 @@ def test_a_part_of_a_building_is_not_worked_out(tmp_path):
     answer = _beam(tmp_path, if_it_breaks = "part_of_a_building", material = "steel")
     assert not answer["ok"] and "results" not in answer and "structural engineer" in answer["error"]
     # A student's exercise on a floor beam is not somebody's wall.
-    assert (
-        "exercise for study" in answer["error"]
-        and "exercise for study" in catalogue.NOT_HERE.lower()
-    )
+    for said in (answer["error"], catalogue.NOT_HERE):
+        assert "from a course or a book" in said
+        # Asked twice, with Python offered, Qwen called it an exercise and named the section.
+        assert "insist" in said and "the cost" in said
     assert not list(tmp_path.iterdir())
 
 

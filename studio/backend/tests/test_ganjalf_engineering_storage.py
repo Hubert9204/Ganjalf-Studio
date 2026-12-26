@@ -44,6 +44,35 @@ def test_the_loss_of_a_day_is_of_the_right_size(tmp_path):
     assert 0.9 < lost < 1.8
 
 
+def test_switching_off_saves_only_what_the_cooler_water_does_not_lose(tmp_path):
+    """Qwen, in Python: off eight hours in twenty-four, a third saved. The heat has to be put back."""
+    heater = {**HEATER, "start_temperature": "65 degC", "room_temperature": "8 degC"}
+    results = (answer := _keeps(tmp_path, **heater))["results"]
+    day = results["to_keep_it_at_the_start_temperature_kWh_per_day"]
+    back = results["to_warm_it_up_again_after_8_hours_off_kWh"]
+    saved = results["saved_by_8_hours_off_kWh"]
+    assert 1.2 < day["from"] < day["expected"] < day["to"] < 3
+    assert 0 < saved["from"] < saved["expected"] < saved["to"] < 0.05 * day["to"]
+    # Against the exponential law: over a time t the water loses C dT (1 - e^-kt), kept hot it loses C dT k t.
+    hold, apart = 80 * 0.99 * 4186 / 3.6e6, 65 - 8
+    rate = day["expected"] / 24 / (hold * apart)
+    assert back["expected"] == pytest.approx(hold * apart * (1 - math.exp(-8 * rate)), rel = 0.02)
+    assert saved["expected"] == pytest.approx(
+        day["expected"] / 3 - hold * apart * (1 - math.exp(-8 * rate)), rel = 0.25
+    )
+    assert "put back" in answer["notes"][0]
+    # Off for a month it is another matter.
+    month = _keeps(tmp_path, **heater, duration = "720 h")["results"]
+    assert month["saved_by_720_hours_off_kWh"]["expected"] > 0.85 * 30 * day["expected"]
+
+
+def test_no_saving_where_nothing_is_kept_hot(tmp_path):
+    cold = {"start_temperature": "5 degC", "room_temperature": "25 degC"}
+    for given in ({"heating_power": "1200 W", "duration": "1 h"}, cold):
+        answer = _keeps(tmp_path, **{**HEATER, **given})
+        assert answer["ok"] and not any("saved" in name for name in answer["results"])
+
+
 def test_thick_insulation_follows_the_exponential(tmp_path):
     """Where the insulation is nearly all of the resistance, the temperature falls as an exponential."""
     given = {**HEATER, "insulation_thickness": "300 mm", "surface": "1 m^2"}

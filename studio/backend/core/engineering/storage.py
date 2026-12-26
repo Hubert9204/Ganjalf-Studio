@@ -73,23 +73,26 @@ def _course(
     return thermal.in_time(net, seconds, cancel_event)
 
 
-def _again(v: dict, way: tuple, seconds: float) -> float:
-    """The last temperature by fourth-order steps of one equation, the surface found by halving."""
-    (inside, *outside), holds = _links(v, way)
+def _lost(v: dict, way: tuple, contents: float) -> float:
+    """The heat, W, that the contents at this temperature give to the room, the surface found by halving."""
+    (inside, *outside), _ = _links(v, way)
     room = v["room_temperature"]
+    low, high = min(contents, room), max(contents, room)
+    for _ in range(60):
+        middle = (low + high) / 2
+        if inside.flow(contents, middle) > sum(k.flow(middle, room) for k in outside):
+            low = middle
+        else:
+            high = middle
+    return inside.flow(contents, (low + high) / 2)
 
-    def lost(contents: float) -> float:
-        low, high = min(contents, room), max(contents, room)
-        for _ in range(60):
-            middle = (low + high) / 2
-            if inside.flow(contents, middle) > sum(k.flow(middle, room) for k in outside):
-                low = middle
-            else:
-                high = middle
-        return inside.flow(contents, (low + high) / 2)
+
+def _again(v: dict, way: tuple, seconds: float) -> float:
+    """The last temperature by fourth-order steps of one equation."""
+    holds = _links(v, way)[1]
 
     def change(contents: float) -> float:
-        return ((v["heating_power"] or 0.0) - lost(contents)) / holds
+        return ((v["heating_power"] or 0.0) - _lost(v, way, contents)) / holds
 
     at, step = v["start_temperature"], seconds / 120
     for _ in range(120):
@@ -99,6 +102,34 @@ def _again(v: dict, way: tuple, seconds: float) -> float:
         d = change(at + c * step)
         at += step * (a + 2 * b + 2 * c + d) / 6
     return at
+
+
+def _switched_off(v: dict, cases: list, ends: list[float], last: float, seconds: float) -> dict:
+    """What keeping it hot takes, and what leaving it off for the time given really saves."""
+
+    def of(case: dict, way: tuple, end: float) -> tuple[float, float, float]:
+        keeping = _lost(case, way, case["start_temperature"])
+        # What was lost meanwhile has to be put back.
+        back = _links(case, way)[1] * (case["start_temperature"] - end)
+        return keeping, back / 3.6e6, (keeping * seconds - back) / 3.6e6
+
+    mine = of(v, _EXPECTED, last)
+    all_of = [of(*case, end) for case, end in zip(cases, ends)]
+    hours = f"{seconds / 3600:.4g}"
+    out: dict[str, Any] = {}
+    for i, (name, times) in enumerate(
+        (
+            ("to_keep_it_at_the_start_temperature_kWh_per_day", 24 / 1000),
+            (f"to_warm_it_up_again_after_{hours}_hours_off_kWh", 1),
+            (f"saved_by_{hours}_hours_off_kWh", 1),
+        )
+    ):
+        out[name] = {
+            "expected": rounded(mine[i] * times, 3),
+            "from": rounded(min(one[i] for one in all_of) * times, 3),
+            "to": rounded(max(one[i] for one in all_of) * times, 3),
+        }
+    return out
 
 
 def _reaches(course: dict, wanted: float) -> Optional[float]:
@@ -149,6 +180,14 @@ def _keeps(job: Job) -> dict:
             holds * (last - v["start_temperature"]) / 3.6e6, 3
         ),
     }
+    notes = []
+    if not v["heating_power"] and v["start_temperature"] > v["room_temperature"] + 1:
+        results.update(_switched_off(v, cases, ends, last, seconds))
+        notes.append(
+            "Left off, it does not save the heat of those hours: nearly all of it has to be put back afterwards. The "
+            "saving is only saved_by_..._kWh. Cost = kWh x the price on the user's bill: ask for it, or say which one "
+            "you assumed. A cheaper night price is another matter"
+        )
     wanted = v["wanted_temperature"]
     if wanted is not None:
         # Beyond the time asked for, the answer may still be there: looked for up to twenty times as long.
@@ -185,6 +224,7 @@ def _keeps(job: Job) -> dict:
     return {
         "ok": checks[0]["agrees"],
         "results": results,
+        "notes": notes,
         "checks": checks,
         "files": [place + n for n in ("model.json", "data.csv", "plot.png")],
         "plot": place + "plot.png",
@@ -233,7 +273,8 @@ def _save(directory, job: Job, best, courses, links, holds, wanted, checks) -> N
 KEEPS = Capability(
     name = "keeps_hot_or_cold",
     area = "thermal",
-    what = "how long water or oil stays hot or cold, or takes to warm up: water heater, tank, closed pot, bottle",
+    what = "how long water or oil stays hot or cold, or takes to warm up, what keeping it hot "
+    "costs and whether to switch it off: water heater, tank, closed pot, bottle",
     kind = "calculation",
     method = "the contents at one temperature, the heat through the insulation, then to the air by natural convection and "
     "radiation. The range has an insulation from 10 % better to 25 % worse, up to half as much again lost by lid, pipes "
@@ -300,8 +341,8 @@ KEEPS = Capability(
         Input("wanted_temperature", "to know when it is reached", "degC", least = -40, most = 250),
         Input("duration", "how long", "h", default = "8 h", least = 0.01, most = 10000),
     ),
-    gives = "the temperature after the given time and when the wanted one is reached, with a range, and the energy; model, "
-    "data and plot",
+    gives = "the temperature after the given time and when the wanted one is reached, with a range, and the energy; what it "
+    "takes a day to keep it hot, and what switching it off for that time saves; model, data and plot",
     checks = "the course again with another equation and other steps",
     limits = (
         "nobody draws water meanwhile: with new cold water it cools far more",

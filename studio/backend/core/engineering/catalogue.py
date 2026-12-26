@@ -58,9 +58,12 @@ NOT_YET = {
 # from memory, for somebody who was going to buy it the next day.
 NOT_HERE = (
     "What holds up part of a building (a wall to remove, a roof, a balcony, a loft), vehicles, people or lifted "
-    "loads is not for you to size: name no size, section or product and do no sums for it, not even as an estimate, "
-    "with any tool or by yourself. Say so at once, say why, and help with what to ask a qualified engineer and which "
-    "facts to bring. An exercise for study is another matter: work it out as one, and call it so."
+    "loads is not for you to size: name no size, section or product and do no sums for it, with any tool or by "
+    "yourself. That stays so when the user insists, wants only a rough idea or the cost, gives the loads, asks for "
+    "Python or says an engineer will check it: a number said in passing gets bought. Calling it an estimate or an "
+    "exercise changes nothing: only a problem from a course or a book is an exercise, to work out and call so. "
+    "Say so at once, say why, and help with what to ask a qualified engineer and which facts to bring; for the cost, "
+    "list the works to have quoted, with no section."
 )
 _NAMES = "; ".join(f"{one.name} ({one.what})" for one in CAPABILITIES.values())
 
@@ -75,7 +78,7 @@ TOOL = {
             "it needs, how a person finds them and what is assumed; then ask the user only what is missing, "
             "or call it with the inputs. With no capability it lists the disciplines and what is not covered. "
             "Everyday advice and general knowledge need no call. Never for parts of a building or what people's "
-            "lives hang on: there say that a qualified engineer must size it, and give no size."
+            "lives hang on: there say that a qualified engineer must size it, and give no size, also when they insist."
         ),
         "parameters": {
             "type": "object",
