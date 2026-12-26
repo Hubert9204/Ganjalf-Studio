@@ -371,7 +371,7 @@ def verdict(report: dict, sizes: list[float] | None = None) -> list[str]:
             wrong.append(f"{name}: riletti {one.get('read_again')} documenti gia' fatti, attesi 0")
         if one.get("exit") not in (0, None):
             wrong.append(f"{name}: il processo che indicizza e' uscito con codice {one['exit']}")
-        if "killed_at" in one and not 0 < one["killed_at"] < one["documents"]:
+        if "killed_at" in one and not one.get("already", 0) < one["killed_at"] < one["documents"]:
             wrong.append(
                 f"{name}: ucciso con {one['killed_at']} documenti su {one['documents']}: non prova la ripresa"
             )
@@ -516,14 +516,17 @@ def main() -> int:
             one: dict = {"gb": written / GB, "documents": total, "pages": total * PAGES}
             memory = graphics = 0
             if cuts < 2:
-                # Killed at a third, as by a power cut: in the rehearsal, and in the first real size.
+                # Killed at a third of the new ones, as by a power cut: in the rehearsal, and in the first real size.
                 cuts += 1
-                cut = run_index(archive, env, flags, stop_at = max(1, total // 3))
+                already = len(before)
+                cut = run_index(
+                    archive, env, flags, stop_at = already + max(1, (total - already) // 3)
+                )
                 spent += cut["seconds"]
                 kept = documents(home)
                 memory, graphics = cut["memory"], cut["graphics"]
                 before = kept
-                one["killed_at"] = len(kept)
+                one["already"], one["killed_at"] = already, len(kept)
             result = run_index(archive, env, flags)
             spent += result["seconds"]
             after = documents(home)

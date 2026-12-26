@@ -48,11 +48,12 @@ def test_kill_resume_change_and_clean_up(benchmark, monkeypatch, tmp_path):
     )
     work = tmp_path / "work"
 
-    assert benchmark.run("--sizes", "0.06", "--work", str(work)) == 0
+    assert benchmark.run("--sizes", "0.1", "--work", str(work)) == 0
 
     report = json.loads((tmp_path / "report.json").read_text())
     first, second = report["sizes"]
     assert 0 < first["killed_at"] < first["documents"] and second["exit"] == 0
+    assert second["already"] == first["documents"] < second["killed_at"] < second["documents"]
     assert first["read_again"] == second["read_again"] == 0
     assert second["indexed"] == second["documents"] > first["documents"]
     assert second["search"]["found"] >= 38
@@ -164,6 +165,7 @@ def _spoiled(where: str, **what) -> dict:
         (_spoiled("3", exit = -11), "codice -11"),
         (_spoiled("0", killed_at = 6), "non prova la ripresa"),
         (_spoiled("0", killed_at = 0), "non prova la ripresa"),
+        (_spoiled("1", already = 6, killed_at = 6), "non prova la ripresa"),
         (_spoiled("1", search = {"failed": "Traceback"}), "Traceback"),
         ({**_good(), "sizes": _good()["sizes"][:3]}, "20 GB: non misurati"),
         ({**_good(), "changed": None}, "non provati"),
