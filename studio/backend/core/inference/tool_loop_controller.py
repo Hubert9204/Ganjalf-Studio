@@ -128,7 +128,8 @@ def _healable_keys_from_schemas() -> "dict[str, str]":
         from core.inference.tools import ALL_TOOLS  # noqa: PLC0415 -- cycle at import time
     except Exception:  # noqa: BLE001 -- healing must never break a chat
         return {}
-    return _healable_keys_from(ALL_TOOLS)
+    # The search asks for a translation too, but works without: a bare string is still its query.
+    return {**_healable_keys_from(ALL_TOOLS), "search_knowledge_base": "query"}
 
 
 def _healable_keys_from(tools) -> "dict[str, str]":

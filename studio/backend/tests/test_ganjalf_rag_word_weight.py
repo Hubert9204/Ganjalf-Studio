@@ -212,4 +212,6 @@ def test_the_model_can_give_the_translation(monkeypatch):
     assert seen["translation"] == "yield"
     tools._search_knowledge_base({"query": "resa"}, {"kb_id": "a"})
     assert seen["translation"] is None
-    assert "translation" in tools.SEARCH_KNOWLEDGE_BASE_TOOL["function"]["parameters"]["properties"]
+    # Seen with a real model: "translation optional", and never given. A call without it still works.
+    asked = tools.SEARCH_KNOWLEDGE_BASE_TOOL["function"]["parameters"]
+    assert asked["required"] == ["query", "translation"] and "translation" in asked["properties"]

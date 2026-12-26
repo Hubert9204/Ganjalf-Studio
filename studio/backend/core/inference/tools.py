@@ -14494,9 +14494,9 @@ SEARCH_KNOWLEDGE_BASE_TOOL = {
                 "translation": {
                     "type": "string",
                     "description": (
-                        "The same query in the other language the documents may be written in, with the "
-                        "technical terms they would use: in English when the query is not, since notes and "
-                        "slides are often in English. Give it whenever you can: both are searched together."
+                        "The same query in English, or, when the query is in English, in the user's "
+                        "language, with the technical terms the documents would use. Notes and slides are "
+                        "often in another language than the question: both are searched together."
                     ),
                 },
                 "top_k": {
@@ -14511,7 +14511,7 @@ SEARCH_KNOWLEDGE_BASE_TOOL = {
                     ),
                 },
             },
-            "required": ["query"],
+            "required": ["query", "translation"],
         },
     },
 }
