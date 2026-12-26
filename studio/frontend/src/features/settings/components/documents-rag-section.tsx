@@ -413,7 +413,8 @@ export function DocumentsRagSection(): ReactElement {
         description={
           <span className="flex flex-col gap-1">
             <span>{t("settings.general.rag.embeddingModelShort")}</span>
-            {embeddingModel && embeddingModel.embeddingModel === embeddingModel.defaultEmbeddingModel ? (
+            {embeddingModel?.defaultEmbeddingModel &&
+            embeddingModel.embeddingModel === embeddingModel.defaultEmbeddingModel ? (
               <span>
                 {t("settings.general.rag.embeddingModelLanguages", {
                   defaultModel: embeddingModel.defaultEmbeddingModel.split("/").pop() ?? "",
