@@ -6,25 +6,17 @@ wrong design. The search says which passages have one, and this shows the page: 
 
 from __future__ import annotations
 
-import base64
 import json
-import logging
 import os
 import re
 
 from core.inference.document_page_tool import VIEW_DOCUMENT_PAGE
 from storage import rag_db
 
-from . import config
+from . import config, page_drawing
 
-logger = logging.getLogger(__name__)
-
-# A minus or an exponent of a note set in 10 points needs this much; the picture is sent as drawn (AS_TAKEN_TOOLS).
-_DPI = 170
-_MAX_SIDE = 1600
 _SMALL_SIDE = 1024  # for a chat with little room left: about 700 tokens instead of 1,700
 _ROOMY_TOKENS = 6_000
-_MARGIN = 12
 
 # Letters of the mathematical alphabets, and the marks pymupdf4llm leaves around a raised or lowered letter.
 _MATH = re.compile("[\U0001d400-\U0001d7ff]|\\]\\[|_\\[|\\[[^\\]\\s]{1,3}\\](?=\\s|$)|[∫∑∏√∂∇]")
@@ -129,92 +121,57 @@ def view_document_page(
             return f"Error: {document['filename']} has no page {number} that can be shown."
         return f"{head} (text only: this document has no printed pages here)\n{body}"
     small = room_tokens is not None and room_tokens < _ROOMY_TOKENS
-    picture = _picture(path, number, _SMALL_SIDE if small else _MAX_SIDE)
-    if isinstance(picture, int):
-        return f"Error: {document['filename']} has {picture} pages: there is no page {number}."
+    drawn = page_drawing.draw(path, number, _SMALL_SIDE if small else page_drawing.MAX_SIDE)
+    if "pages" in drawn:
+        return (
+            f"Error: {document['filename']} has {drawn['pages']} pages: there is no page {number}."
+        )
+    if "picture" not in drawn:
+        return (
+            f"{head}. This page is too heavy to be drawn, or its file is damaged: there is no picture of it. Its text, "
+            "as far as it could be read, in which signs, exponents, fractions and roots are lost:\n"
+            f"{body or '(none)'}\n[Do not give a formula of this page as certain.]"
+        )
     from core.inference.mcp_images import SENTINEL
 
-    roots = _roots(path, number)
+    # Out of time after the picture: then none is measured.
+    roots = _roots_note(drawn.get("roots") or ([], [""] * body.count("√")))
     if roots:
-        body = body.replace("√", "√(how far it reaches is written below)")
+        body = body.replace("√", "√(see the roots below)")
     return (
         f"{head}. Its text, as far as it could be read (signs, exponents, fractions and roots are lost in it):\n"
         f"{body or '(none)'}\n{roots}[Copy formulas from the picture of the page: every sign, what is an exponent, what is "
         "under the line of a root. Then check that they agree with each other and with their units. Say which "
         "part you cannot see clearly: do not call a formula verified unless you compared it.]\n"
         + SENTINEL
-        + json.dumps([{"data": picture, "mimeType": "image/png"}])
+        + json.dumps([{"data": drawn["picture"], "mimeType": "image/png"}])
     )
 
 
-def _picture(
-    path: str,
-    number: int,
-    side: int = _MAX_SIDE,
-) -> "str | int":
-    """The page as base64 PNG, or how many pages there are when it is not one of them."""
-    from .parsers import mupdf_serialized
-
-    @mupdf_serialized
-    def draw() -> "bytes | int":
-        import pymupdf
-        with pymupdf.open(path) as pdf:
-            if not 1 <= number <= pdf.page_count:
-                return pdf.page_count
-            page = pdf[number - 1]
-            clip = _printed_part(page)
-            longest = max(clip.width, clip.height) / 72
-            dpi = min(_DPI, int(side / longest)) if longest else _DPI
-            return page.get_pixmap(dpi = max(36, dpi), clip = clip, alpha = False).tobytes("png")
-
-    drawn = draw()
-    return drawn if isinstance(drawn, int) else base64.b64encode(drawn).decode("ascii")
-
-
-def _roots(path: str, number: int) -> str:
-    from .page_roots import roots_of
-    from .parsers import mupdf_serialized
-
-    @mupdf_serialized
-    def measure() -> list[str]:
-        import pymupdf
-        with pymupdf.open(path) as pdf:
-            return roots_of(pdf[number - 1])
-
-    try:
-        found = measure()
-    except Exception:  # noqa: BLE001 -- the page is worth showing without them
-        logger.debug("roots of a page not measured", exc_info = True)
+def _roots_note(roots) -> str:
+    """What was measured and what was not, told apart: the text gives both the same sign."""
+    measured, others = roots
+    if not measured and not others:
         return ""
-    if not found:
-        return ""
-    return (
-        "[Roots of this page, measured on their printed line. Only what is inside the brackets is under the root: "
-        + " ; ".join(found)
-        + "]\n"
+    parts = []
+    if measured:
+        parts.append(
+            "MEASURED on their printed line, only what is inside the brackets is under the root: "
+            + ", ".join(f'"{one}"' for one in measured)
+            + "."
+        )
+    after = ", ".join(f'"{hint}"' for hint in dict.fromkeys(others) if hint)
+    parts.append(
+        "NOT MEASURED: "
+        + (
+            f"{len(others)} more" + (f" (after {after})" if after else "")
+            if others
+            else "any other"
+        )
+        + ". How far these reach is only in the picture: do not take it from the text or from the measured ones, "
+        "and if you cannot see it there, say so."
     )
-
-
-def _printed_part(page):
-    """The page without its empty margins: what is printed comes out larger for the same tokens."""
-    import pymupdf
-
-    whole = page.rect
-    # Handwritten notes and form fields are not in the list of what is printed.
-    if page.rotation or page.first_annot or page.first_widget:
-        return whole
-    boxes = [box for _, box in page.get_bboxlog()]
-    if not boxes:
-        return whole
-    left, top, right, bottom = zip(*boxes)
-    printed = pymupdf.Rect(
-        min(left) - _MARGIN, min(top) - _MARGIN, max(right) + _MARGIN, max(bottom) + _MARGIN
-    )
-    printed &= whole
-    # A page of two lines keeps its shape, and one whose content cannot be measured stays whole.
-    if printed.is_empty or printed.width < whole.width / 2 or printed.height < whole.height / 3:
-        return whole
-    return printed
+    return f"[Roots of this page. {' '.join(parts)}]\n"
 
 
 _CONTENT_WORD = re.compile(r"[^\W\d_]{4,}")

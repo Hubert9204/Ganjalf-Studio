@@ -9,7 +9,7 @@ import json
 import pytest
 
 from core.inference.mcp_images import SENTINEL
-from core.rag import page_view, store, tool
+from core.rag import page_drawing, page_view, store, tool
 
 pymupdf = pytest.importorskip("pymupdf")
 
@@ -128,7 +128,7 @@ def _what_the_model_gets(result: str, tool_name: str = "view_document_page"):
 
 
 def _page_result(path, **kwargs):
-    drawn = page_view._picture(str(path), 1, **kwargs)
+    drawn = page_drawing.draw(str(path), 1, **kwargs)["picture"]
     return "page\n" + SENTINEL + json.dumps([{"data": drawn, "mimeType": "image/png"}])
 
 
@@ -139,7 +139,7 @@ def test_the_page_reaches_the_model_as_large_as_it_was_drawn(tmp_path):
     seen = _what_the_model_gets(_page_result(tmp_path / "a.pdf"))
     printed_inches = 633 / 72  # from the first line to the page number, with the margin left around
     assert max(seen.size) / printed_inches >= 160
-    assert max(seen.size) <= page_view._MAX_SIDE
+    assert max(seen.size) <= page_drawing.MAX_SIDE
     # Any other tool's picture is still made smaller.
     assert max(_what_the_model_gets(_page_result(tmp_path / "a.pdf"), "view_image").size) == 1024
 
@@ -147,11 +147,11 @@ def test_the_page_reaches_the_model_as_large_as_it_was_drawn(tmp_path):
 def test_little_room_gives_a_smaller_page(tmp_path, notes, monkeypatch):
     sides = []
     monkeypatch.setattr(
-        page_view, "_picture", lambda path, number, side: sides.append(side) or "aGk="
+        page_drawing, "draw", lambda path, number, side: sides.append(side) or {"picture": "aGk="}
     )
     for room in (None, 100_000, 2_000):
         page_view.view_document_page({"document": "opamp.pdf", "page": 1}, notes, room)
-    assert sides == [page_view._MAX_SIDE, page_view._MAX_SIDE, page_view._SMALL_SIDE]
+    assert sides == [page_drawing.MAX_SIDE, page_drawing.MAX_SIDE, page_view._SMALL_SIDE]
 
 
 @pytest.mark.parametrize("cropped", [False, True])
@@ -159,7 +159,7 @@ def test_only_empty_margins_are_left_out(cropped):
     pdf, page = _a4()
     if cropped:
         page.set_cropbox(pymupdf.Rect(50, 60, 560, 800))
-    part = page_view._printed_part(page)
+    part = page_drawing.printed_part(page)
     assert part.width < page.rect.width * 0.8
     whole = page.get_pixmap(dpi = 72)
     ink = [
@@ -175,15 +175,15 @@ def test_only_empty_margins_are_left_out(cropped):
 def test_a_page_with_handwriting_turned_or_nearly_empty_stays_whole():
     pdf, page = _a4()
     page.add_ink_annot([[(20, 20), (60, 40)]])
-    assert page_view._printed_part(page) == page.rect
+    assert page_drawing.printed_part(page) == page.rect
     pdf, page = _a4()
     page.set_rotation(90)
-    assert page_view._printed_part(page) == page.rect
+    assert page_drawing.printed_part(page) == page.rect
     pdf, page = _a4(body = 1)
     page = pdf.new_page()
-    assert page_view._printed_part(page) == page.rect
+    assert page_drawing.printed_part(page) == page.rect
     page.insert_text((100, 100), "one line")
-    assert page_view._printed_part(page) == page.rect
+    assert page_drawing.printed_part(page) == page.rect
 
 
 def test_the_model_is_told_to_copy_from_the_picture(notes):
@@ -220,10 +220,10 @@ def _root(
 @pytest.mark.parametrize(
     ("under", "after", "extra", "said"),
     [
-        ("mn", "RC", {}, ["√(mn)RC"]),
-        ("mnRC", "", {}, ["√(mnRC)"]),
-        ("ab", "c", {"index": "3"}, ["[root of index 3](ab)c"]),
-        ("ab", "c", {"nested": True}, []),
+        ("mn", "RC", {}, (["√(mn)RC"], [])),
+        ("mnRC", "", {}, (["√(mnRC)"], [])),
+        ("ab", "c", {"index": "3"}, (["[root of index 3](ab)c"], [])),
+        ("ab", "c", {"nested": True}, ([], [""])),
     ],
 )
 def test_a_root_reaches_as_far_as_its_line(under, after, extra, said):
@@ -242,31 +242,117 @@ def test_a_sign_without_a_line_is_not_measured():
     page.insert_text((100, 200), "\u221a", fontname = "china-s", fontsize = 11)
     page.insert_text((110, 200), "mn", fontname = "tiit", fontsize = 11)
     page.draw_line((60, 150), (400, 150), width = 0.4)
-    assert roots_of(page) == []
-    assert roots_of(pymupdf.open().new_page()) == []
+    assert roots_of(page) == ([], [""])
+    assert roots_of(pymupdf.open().new_page()) == ([], [])
 
 
-def test_the_roots_go_with_the_page_and_a_failure_does_not_hide_it(
-    rag_conn, stub_embeddings, monkeypatch
-):
-    from core.rag import page_roots
+def _mixed_page(page):
+    """One root that can be measured, and one over a fraction, which cannot."""
+    page.insert_text((60, 100), "The frequency of the filter is one over two pi times this:")
+    _root(page, 100, 200, "mn", "RC")
+    page.insert_text((60, 260), "v =", fontname = "tiit", fontsize = 11)
+    _root(page, 78, 260, "2Em", "t", nested = True)
+
+
+def _ingest_page(rag_conn, name, draw):
     from utils.paths import ensure_dir, rag_uploads_root
 
-    path = ensure_dir(rag_uploads_root()) / "filter.pdf"
+    path = ensure_dir(rag_uploads_root()) / name
     with pymupdf.open() as pdf:
-        page = pdf.new_page()
-        page.insert_text((60, 100), "The frequency of the filter is one over two pi times this:")
-        _root(page, 100, 200, "mn", "RC")
+        draw(pdf.new_page())
         pdf.save(str(path))
     _ingest(rag_conn, "t1", path.name, path)
-    ask = {"document": "filter.pdf", "page": 1}
-    said = page_view.view_document_page(ask, {"thread_id": "t1"}).split(SENTINEL)[0]
-    assert "is under the root: √(mn)RC]" in said
-    assert "√ " not in said
+    return {"document": name, "page": 1}, {"thread_id": "t1"}
 
-    def broken(page):
-        raise RuntimeError("no")
 
-    monkeypatch.setattr(page_roots, "roots_of", broken)
-    said = page_view.view_document_page(ask, {"thread_id": "t1"})
-    assert "measured on their printed line" not in said and SENTINEL in said
+def test_measured_roots_are_told_from_those_to_be_read_in_the_picture(rag_conn, stub_embeddings):
+    """Every "√" of the text used to say that its length was written below, also those that were not there."""
+    ask, scope = _ingest_page(rag_conn, "filter.pdf", _mixed_page)
+    said = page_view.view_document_page(ask, scope).split(SENTINEL)[0]
+    assert said.count("√(see the roots below)") == 2
+    measured, others = said.split("NOT MEASURED: ")
+    assert '"√(mn)RC"' in measured.split("MEASURED on their printed line")[1]
+    assert "2Em" not in measured.split("MEASURED on their printed line")[1]
+    assert others.startswith('1 more (after "v ="). How far these reach is only in the picture')
+
+
+def test_with_nothing_measured_no_length_is_promised(rag_conn, stub_embeddings):
+    ask, scope = _ingest_page(
+        rag_conn, "speed.pdf", lambda page: _root(page, 100, 200, "2Em", "t", nested = True)
+    )
+    said = page_view.view_document_page(ask, scope).split(SENTINEL)[0]
+    assert "[Roots of this page. NOT MEASURED: 1 more" in said and "MEASURED on" not in said
+
+
+def test_measured_roots_do_not_vouch_for_one_that_was_not_seen():
+    """A root of the text that the page's own characters do not have, as after an OCR."""
+    note = page_view._roots_note((["√(mn)RC"], []))
+    assert "NOT MEASURED: any other." in note
+    assert page_view._roots_note(([], [])) == ""
+
+
+def test_roots_that_did_not_come_in_time_are_not_measured(rag_conn, stub_embeddings, monkeypatch):
+    ask, scope = _ingest_page(rag_conn, "filter.pdf", _mixed_page)
+    monkeypatch.setattr(page_drawing, "draw", lambda *a: {"picture": "aGk="})
+    said = page_view.view_document_page(ask, scope)
+    assert "[Roots of this page. NOT MEASURED: 2 more. " in said and SENTINEL in said
+
+
+def _full_of_lines(path, count, length):
+    """A page with many strokes: a map has short ones, and only a page made on purpose has them page-long."""
+    import random
+
+    pick = random.Random(1).random
+    strokes = []
+    for _ in range(count):
+        x, y = pick() * 595, pick() * 842
+        strokes.append(
+            f"{x:.1f} {y:.1f} m {x + (pick() - 0.5) * length:.1f} {y + (pick() - 0.5) * length:.1f} l S"
+        )
+    with pymupdf.open() as pdf:
+        page = pdf.new_page(width = 595, height = 842)
+        stream = pdf.get_new_xref()
+        pdf.update_object(stream, "<<>>")
+        pdf.update_stream(stream, "\n".join(strokes).encode())
+        page.set_contents(stream)
+        pdf.save(str(path))
+
+
+def test_a_dense_but_honest_page_is_still_drawn(tmp_path):
+    _full_of_lines(tmp_path / "map.pdf", 100_000, 6)
+    drawn = page_drawing.draw(str(tmp_path / "map.pdf"), 1)
+    assert drawn["picture"] and drawn["roots"] == [[], []]
+
+
+def test_a_page_too_heavy_to_draw_stops_and_the_others_do_not_wait(tmp_path):
+    import threading
+    import time
+
+    _full_of_lines(tmp_path / "heavy.pdf", 200_000, 1600)
+    drawn = []
+    worker = threading.Thread(
+        target = lambda: drawn.append(page_drawing.draw(str(tmp_path / "heavy.pdf"), 1, seconds = 2))
+    )
+    started = last = time.monotonic()
+    longest = 0.0
+    worker.start()
+    while worker.is_alive():
+        time.sleep(0.01)
+        now = time.monotonic()
+        longest, last = max(longest, now - last), now
+    assert drawn == [{}] and last - started < 15
+    assert longest < 5, "the server's other threads waited for the page"
+
+
+def test_a_page_that_cannot_be_drawn_says_so_and_gives_its_text(notes, monkeypatch):
+    monkeypatch.setattr(page_drawing, "draw", lambda *a: {})
+    said = page_view.view_document_page({"document": "opamp.pdf", "page": 2}, notes)
+    assert "there is no picture of it" in said and "Page 2. The slew rate" in said
+    assert "Do not give a formula of this page as certain" in said and SENTINEL not in said
+
+
+def test_a_damaged_file_or_a_missing_python_gives_no_picture(tmp_path, monkeypatch):
+    (tmp_path / "bad.pdf").write_bytes(b"not a pdf")
+    assert page_drawing.draw(str(tmp_path / "bad.pdf"), 1) == {}
+    monkeypatch.setattr(page_drawing.sys, "executable", str(tmp_path / "none"))
+    assert page_drawing.draw(str(tmp_path / "bad.pdf"), 1) == {}
