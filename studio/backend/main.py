@@ -2415,6 +2415,24 @@ def _inference_active() -> bool:
     return _media_generation_active()
 
 
+@app.get("/api/local/activity", include_in_schema = False)
+def local_activity(request: Request):
+    """Whether the server is at work, for the script on this computer that stops or updates it.
+
+    Without a login, so for nobody else: a request that came through the network, a proxy or a tunnel, or from
+    another user of the computer, finds nothing here. It says kinds of work and never whose or what.
+    """
+    from core import activity
+    from utils.loopback_peer import peer_is_another_local_user
+
+    if not _is_direct_loopback_frontend_request(request.scope) or peer_is_another_local_user(
+        request
+    ):
+        raise HTTPException(status_code = 404, detail = "Not Found")
+    work = activity.at_work()
+    return {"busy": bool(work), "work": work}
+
+
 @app.get("/api/liveness")
 async def liveness_check():
     """Cheap process liveness for desktop port validation."""

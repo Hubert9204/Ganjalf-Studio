@@ -46,6 +46,7 @@ _worker_lock = threading.Lock()
 _worker_state = threading.local()
 # Scheduling cursor of the single worker; see _next_account_job.
 _last_job_account: str | None = None
+_reconciling = False
 _folder_locks: weakref.WeakValueDictionary[str, threading.RLock] = weakref.WeakValueDictionary()
 _scope_locks: weakref.WeakValueDictionary[str, threading.RLock] = weakref.WeakValueDictionary()
 _named_locks_lock = threading.Lock()
@@ -2420,8 +2421,13 @@ def _next_job() -> tuple[str, str] | None:
     return _claim_job(row["id"]) if row else None
 
 
+def reconciling() -> bool:
+    """Whether a linked folder is being read right now, of any account."""
+    return _reconciling
+
+
 def _worker(stop_event: threading.Event | None = None, project_exists = None) -> None:
-    global _thread, _thread_stop
+    global _thread, _thread_stop, _reconciling
     stop_event = stop_event or _stop
     try:
         with _worker_lock:
@@ -2457,6 +2463,7 @@ def _worker(stop_event: threading.Event | None = None, project_exists = None) ->
                     continue
                 if job:
                     account, job_id, folder_id = job
+                    _reconciling = True
                     try:
                         run_as(account, reconcile_folder, job_id)
                     except Exception as exc:
@@ -2470,6 +2477,8 @@ def _worker(stop_event: threading.Event | None = None, project_exists = None) ->
                                 job_id,
                                 exc_info = True,
                             )
+                    finally:
+                        _reconciling = False
                     continue
                 _wake.wait(max(1.0, config.FOLDER_SYNC_INTERVAL_S))
                 _wake.clear()

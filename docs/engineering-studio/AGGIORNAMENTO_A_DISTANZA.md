@@ -1,8 +1,27 @@
-# Aggiornamento a distanza
+# Accendere, spegnere e aggiornare Ganjalf a distanza
 
-`scripts/ganjalf-remote-update.sh` sostituisce lo script locale `~/.local/bin/ganjalf-update`, quello che TRIGGERcmd esegue con `Ganjalf Update`. La configurazione di TRIGGERcmd non cambia.
+Tre comandi distinti, senza parametri. Sono lo stesso file, `scripts/ganjalf-remote.sh`, installato con tre nomi in `~/.local/bin`:
 
-## Perché il primo falliva
+| In TRIGGERcmd | Comando | Che cosa fa |
+|---|---|---|
+| Ganjalf Start | `ganjalf-start` | lo accende se è spento, com'era all'ultimo avvio; se è acceso non fa nulla |
+| Ganjalf Stop | `ganjalf-stop` | lo spegne con ordine; se è spento non fa nulla |
+| Ganjalf Update | `ganjalf-update` | lo aggiorna e lo riavvia; se è spento, o se non c'è niente di nuovo, non fa nulla |
+
+Si installano una volta con `bash scripts/ganjalf-remote-install.sh`, che tiene una copia di ciò che c'era e aggiunge a TRIGGERcmd solo i due comandi che mancano. Con `--prova` guardano soltanto.
+
+**Mai mentre lavora.** Stop e Update chiedono prima al server, e ancora un attimo prima del segnale, se sta facendo qualcosa: risposte, agenti, programmi avviati da una chat, immagini e video, caricamento di un modello, scaricamenti,
+lettura di documenti, ricerche, compiti pianificati, conversioni, installazioni, di qualunque account. Se lavora, o se non si riesce a saperlo, rifiutano e dicono perché. L'indirizzo è `GET /api/local/activity`: risponde solo a una
+richiesta diretta da questo computer e di questo utente (404 da rete di casa, tunnel, proxy, altro utente), e dice solo il tipo di lavoro, mai di chi o che cosa.
+
+**Mai un doppione.** Start rifiuta se la porta è occupata, se un'altra unità sta partendo o se c'è già un Ganjalf su un'altra porta. Il lanciatore riceve `GANJALF_PORT_ONLY=1`: quella porta o nessuna, non prova la 8889.
+
+**Com'era.** Il lanciatore annota in `~/.ganjalf-studio/last-launch.env` (leggibile solo dall'utente) l'indirizzo e le impostazioni `GANJALF_...` dell'ultimo avvio, tranne ciò che sembra un segreto. L'accesso dalla rete di casa scelto
+nelle Impostazioni sta nel database e non cambia.
+
+**Niente all'accensione del computer.** L'unità è temporanea: dopo un riavvio del PC Ganjalf resta spento finché qualcuno non lo accende.
+
+## Perché il primo script falliva
 
 Trovava il server con `ss -p`. Appena un modello usa Python o il terminale, Ganjalf si rende illeggibile agli altri processi dell'utente (`_harden_parent_against_proc_env_leak`, cioè
 `PR_SET_DUMPABLE = 0`): un programma lanciato da una chat non deve poter leggere le chiavi del server. La protezione resta com'è.
@@ -28,12 +47,12 @@ Il `MainPID` dell'unità non basta: è `bash`, il lanciatore, non il server. E `
 server di colpo. (Corretto in `scripts/ganjalf-launch.sh`: ora il server lo riceve una volta sola, anche spegnendo il computer o con Ctrl+C, e il lanciatore esce dopo di lui. Un secondo Ctrl+C lo
 chiude ancora di colpo.) Lo script manda **un solo** SIGTERM, al server; non manda mai SIGKILL.
 
-## Che cosa fa
+## Che cosa fa Update
 
 Le impostazioni si leggono, e la chiusura si aspetta, solo da un'unità `ganjalf-update-*`. Se Ganjalf è stato avviato a mano, il terminale o il servizio in cui gira non si tocca: la prima versione,
 installata il 26 dicembre alle 11:32 e mai usata per aggiornare, avrebbe potuto chiuderlo. L'ha scoperto la CI.
 
-Blocco contro due esecuzioni insieme → checkout sul ramo giusto e pulito → `git fetch` → solo avanzamento diretto → identifica → SIGTERM → aspetta la chiusura e la porta libera →
+Blocco contro due esecuzioni insieme → checkout su `main` o `engineering-studio` e pulito → `git fetch` di quel ramo → solo avanzamento diretto → identifica → non lavora → SIGTERM → aspetta la chiusura e la porta libera →
 `git merge --ff-only` → nuova unità `ganjalf-update-<istante>` con le impostazioni di prima (rete di casa compresa) → controlla PID, unità, porta e `/api/health`.
 
 | Caso | Comportamento |
@@ -41,21 +60,22 @@ Blocco contro due esecuzioni insieme → checkout sul ramo giusto e pulito → `
 | Nessun commit nuovo | uscita 0, non riavvia |
 | Modifiche locali, altro ramo, rami divergenti, `fetch` non riuscito | rifiuta, niente cambiato |
 | File assente, vecchio, o due server sulla stessa porta; porta di un'altra unità; altra unità `ganjalf-update-*` attiva | rifiuta, niente cambiato |
-| Ganjalf spento | rifiuta: non lo accende |
+| Ganjalf spento | rifiuta: prima `ganjalf-start` |
+| Ganjalf al lavoro, o versione che non sa dirlo | rifiuta e dice che cosa sta facendo |
 | Il server non si chiude in 180 s | uscita 1, non forza, codice vecchio |
 | Porta occupata da altri dopo la chiusura | uscita 1, non avvia un doppione; **Ganjalf resta spento** e lo dice |
 | Il nuovo avvio fallisce | uscita 1 con le ultime righe del registro; **Ganjalf resta spento** e lo dice |
 | Avvio più lento di 240 s | uscita 3: «non confermato» |
 
-`ganjalf-update --prova` guarda soltanto: scrive unità, `ExecStart`, `WorkingDirectory`, stato e processo che fermerebbe.
+`--prova` scrive unità, `ExecStart`, `WorkingDirectory`, stato e processo che fermerebbe.
 
 ## Prove
 
-`studio/backend/tests/test_ganjalf_remote_update.py`: 24 prove superate il 26 dicembre in un ambiente isolato, con `systemd --user` vero, il lanciatore vero e un **server finto** che scrive lo stesso
-file, si nasconde allo stesso modo ed esce di colpo al secondo SIGTERM. Fra queste, due aggiornamenti di seguito con il secondo dopo che la protezione ha nascosto il PID; le ultime cinque sulla chiusura del lanciatore. Senza `systemd --user`, o da
-root, le prove risultano saltate.
+`studio/backend/tests/test_ganjalf_remote.py`: 54 prove superate il 26 dicembre in un ambiente isolato, con `systemd --user` vero, il lanciatore vero e un **server finto** che scrive lo stesso file, si nasconde allo stesso modo ed
+esce di colpo al secondo SIGTERM. Senza `systemd --user`, o da root, risultano saltate. `test_ganjalf_activity.py` e `test_ganjalf_remote_install.py`: 23 prove, sulle fonti dello stato, su chi può chiederlo e sull'installazione.
+L'indirizzo dello stato è stato interrogato anche su un server vero: risponde da questo computer, 404 dalla rete, con intestazioni di proxy o tunnel, con un altro nome e da un altro utente.
 
-**Sul computer del proprietario, 26 dicembre**, lanciati dal browser con TRIGGERcmd, senza parametri, almeno 60 secondi fra i comandi e nessun lavoro in corso. Prima di tutti e due il PID era
+**Sul computer del proprietario, 26 dicembre**, con lo script precedente, che non chiedeva se Ganjalf stesse lavorando: lanciati dal browser con TRIGGERcmd, senza parametri, almeno 60 secondi fra i comandi e nessun lavoro in corso. Prima di tutti e due il PID era
 nascosto a `ss`, cioè la condizione in cui il vecchio script falliva:
 
 | | Primo ciclo | Secondo ciclo |

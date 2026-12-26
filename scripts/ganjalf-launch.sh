@@ -23,6 +23,7 @@
 #                           one server: chats running in another server cannot be followed live.
 #                           Better for a home network: Settings > Remote and LAN, which serves only
 #                           private addresses and keeps local MCP commands and computer use on.
+#   GANJALF_PORT_ONLY=1     that port or none: stop instead of trying the next ones
 #   GANJALF_NO_BROWSER=1    do not open the browser
 #   GANJALF_AGENT_THINKING_BUDGET=<n>  tokens each agent round may think when the Thinking
 #                           Budget is on Auto (default 6144; 0 leaves it to the model)
@@ -328,8 +329,34 @@ if [ -z "$STUDIO_BIN" ]; then
   exit 1
 fi
 
-PORT="$(find_free_port)" || { echo "No free port between $FIRST_PORT and $((FIRST_PORT + 50))." >&2; exit 1; }
+if [ -n "${GANJALF_PORT_ONLY:-}" ]; then
+  ! port_in_use "$FIRST_PORT" || { echo "Port $FIRST_PORT is in use, and only that one was asked for." >&2; exit 1; }
+  PORT="$FIRST_PORT"
+else
+  PORT="$(find_free_port)" || { echo "No free port between $FIRST_PORT and $((FIRST_PORT + 50))." >&2; exit 1; }
+fi
 URL="http://127.0.0.1:$PORT"
+
+# The settings of this launch, so that scripts/ganjalf-remote.sh can start it again the same way. Nothing that
+# looks like a secret is written down.
+note_launch() {
+  local note="$UNSLOTH_STUDIO_HOME/last-launch.env" name
+  # Its own shell, so that the mask is for this file only; created anew, never through a link.
+  (
+    umask 077
+    rm -f "$note.new"
+    exec > "$note.new"
+    echo "GANJALF_HOST=$HOST"
+    while IFS= read -r name; do
+      case "$name" in
+        GANJALF_HOST | GANJALF_HOME | GANJALF_PORT | GANJALF_PORT_ONLY | GANJALF_NO_BROWSER | GANJALF_UPDATE_*) ;;
+        GANJALF_LLAMA_RELEASE_TAG | *PASSWORD* | *TOKEN* | *SECRET* | *KEY* | *CREDENTIAL*) ;;
+        GANJALF_*) case "${!name}" in *$'\n'*) ;; *) echo "$name=${!name}" ;; esac ;;
+      esac
+    done < <(compgen -e)
+  ) && mv -f "$note.new" "$note"
+}
+note_launch || echo "The settings of this launch could not be noted." >&2
 
 echo "Starting Ganjalf Studio on $URL"
 if [ "$HOST" != "127.0.0.1" ]; then

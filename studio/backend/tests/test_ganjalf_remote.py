@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-"""scripts/ganjalf-remote-update.sh, with a real ``systemd --user``, the real launcher and a stand-in server.
+"""scripts/ganjalf-remote.sh (start, stop, update), with a real ``systemd --user``, the real launcher and a stand-in server.
 
 The stand-in does what Ganjalf does as seen from outside: the record of its port, /api/health, the protection
 that hides it from ``ss -p`` once Python was used, and a hard quit at the second SIGTERM.
@@ -23,7 +23,7 @@ from pathlib import Path
 import pytest
 
 REPO = Path(__file__).resolve().parents[3]
-SCRIPT = REPO / "scripts" / "ganjalf-remote-update.sh"
+SCRIPT = REPO / "scripts" / "ganjalf-remote.sh"
 NEEDED = ("bash", "git", "ss", "systemctl", "systemd-run", "flock", "python3", "curl")
 
 
@@ -47,7 +47,13 @@ time.sleep(float((home / "lento").read_text()) if (home / "lento").exists() else
 class H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/usa-python": ctypes.CDLL(None).prctl(4, 0, 0, 0, 0)
-        b = b'{"status":"healthy"}'; self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+        b = b'{"status":"healthy"}'
+        if self.path == "/api/local/activity":
+            note("chiesto"); says = home / "lavori"; later = home / "lavori_dopo"
+            b = says.read_bytes() if says.exists() else b'{"busy":false,"work":[]}'
+            if b == b"404": self.send_response(404); self.end_headers(); return
+            if later.exists(): later.rename(says)
+        self.send_response(200); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
     def log_message(self, *x): pass
 s = http.server.ThreadingHTTPServer((host, port), H)
 me = os.getpid(); st = open(f"/proc/{me}/stat").read(); t = st[st.rindex(")") + 1:].split()[19]
@@ -140,8 +146,15 @@ class Computer:
         return _git(self.repo, "rev-parse", "HEAD")
 
     def update(self, *args, **env):
+        return self.command("update", *args, **env)
+
+    def command(self, what: str, *args, **env):
+        """As the owner's remote commands do: one file under three names."""
+        installed = self.root / "bin" / f"ganjalf-{what}"
+        installed.parent.mkdir(exist_ok = True)
+        shutil.copy(SCRIPT, installed)
         done = subprocess.run(
-            ["bash", str(SCRIPT), *args],
+            ["bash", str(installed), *args],
             env = {**self.env, **env},
             capture_output = True,
             text = True,
@@ -206,6 +219,27 @@ class Computer:
         return subprocess.run(
             ["ss", "-Hltnp", f"sport = :{self.port}"], capture_output = True, text = True
         ).stdout
+
+    def port_taken(self) -> bool:
+        with socket.socket() as one:
+            return one.connect_ex(("127.0.0.1", self.port)) == 0
+
+    def start_on(self, port: int) -> None:
+        """Another one, as a launch by hand does when the port is taken."""
+        self.others.append(
+            subprocess.Popen(
+                ["bash", "scripts/ganjalf-launch.sh"],
+                cwd = self.repo,
+                env = {**self.env, "GANJALF_PORT": str(port)},
+                stdout = subprocess.DEVNULL,
+                start_new_session = True,
+            )
+        )
+        for _ in range(150):
+            if list(self.data.glob(f"studio-{port}-*.pid")):
+                return
+            time.sleep(0.1)
+        raise AssertionError("the other server did not start")
 
     def events(self) -> list[str]:
         file = self.data / "eventi"
@@ -303,7 +337,7 @@ def test_what_is_not_certain_is_refused_and_nothing_changes(computer, case):
         said_why = "modifiche locali"
     elif case == "branch":
         _git(computer.repo, "checkout", "-q", "-b", "altro")
-        said_why = "non su engineering-studio"
+        said_why = "non e' fra quelli da seguire"
     elif case == "diverged":
         _git(computer.repo, "commit", "-q", "--allow-empty", "-m", "mio")
         said_why = "avanzamento diretto"
@@ -507,3 +541,241 @@ def test_a_second_ctrl_c_still_makes_it_quit(computer, when):
     os.killpg(launcher.pid, signal.SIGINT)
     launcher.wait(timeout = 10)
     assert not Path(f"/proc/{pid}").exists()
+
+
+def _off(computer) -> bool:
+    active = subprocess.run(
+        [
+            "systemctl",
+            "--user",
+            "list-units",
+            "--plain",
+            "--no-legend",
+            "--state=active",
+            f"{computer.prefix}*",
+        ],
+        capture_output = True,
+        text = True,
+    ).stdout
+    return not computer.servers() and not active.strip() and not computer.port_taken()
+
+
+def test_off_and_on_again_also_once_python_was_used(computer):
+    first = computer.start()
+    computer.uses_python()
+    assert f"pid={first}" not in computer.seen_by_ss()
+    code, said = computer.command("stop")
+    assert code == 0 and "SPENTO" in said and _off(computer)
+    assert computer.events()[-1] == f"chiuso bene {first}"
+    assert computer.events().count(f"term {first}") == 1
+    code, said = computer.command("stop")
+    assert code == 0 and "gia' spento" in said and _off(computer)
+
+    code, said = computer.command("start")
+    [second] = computer.servers()
+    assert code == 0 and f"Acceso: PID {second}" in said and second != first
+    computer.uses_python()
+    code, said = computer.command("start")
+    assert code == 0 and "gia' acceso" in said and computer.servers() == [second]
+    code, said = computer.command("stop")
+    assert code == 0 and "la chiudo" not in said and _off(computer)
+    assert computer.commit in _git(computer.repo, "rev-parse", "origin/engineering-studio")
+
+
+def test_it_starts_as_it_was_launched_the_last_time(computer):
+    computer.start(
+        GANJALF_HOST = "127.0.0.2", GANJALF_PROVA = "due parole", GANJALF_STUDIO_API_KEY = "segreto"
+    )
+    note = computer.data / "last-launch.env"
+    assert note.stat().st_mode & 0o777 == 0o600
+    lines = note.read_text().splitlines()
+    assert "GANJALF_HOST=127.0.0.2" in lines and "GANJALF_PROVA=due parole" in lines
+    assert "segreto" not in note.read_text() and "NO_BROWSER" not in note.read_text()
+    os.killpg(computer.others[-1].pid, signal.SIGINT)
+    computer.others[-1].wait(timeout = 20)
+    # A line that is not a setting of Ganjalf's is not passed on, whoever wrote it.
+    note.write_text(note.read_text() + "LD_PRELOAD=/tmp/x.so\nGANJALF_PORT=1\nBASH_ENV=/tmp/x\n")
+    code, said = computer.command("start", GANJALF_UPDATE_START_SECONDS = "3")
+    # Its health is asked on 127.0.0.1, where this one does not answer.
+    assert code == 3
+    pid = computer.wait()
+    environ = Path(f"/proc/{pid}/environ").read_bytes().decode().split("\0")
+    assert not any(one.startswith(("LD_PRELOAD=", "BASH_ENV=")) for one in environ)
+    assert f"su {pid} host=127.0.0.2 extra=due parole" in computer.events()
+
+
+def test_a_start_without_a_launch_to_go_by_listens_here_only(computer):
+    (computer.data / "last-launch.env").write_text("GANJALF_PAGE_CHECK=0\n")
+    code, _ = computer.command("start")
+    [pid] = computer.servers()
+    assert code == 0 and f"su {pid} host=127.0.0.1 extra=" in computer.events()
+
+
+def test_after_a_power_cut_the_old_record_does_not_matter(computer):
+    pid = computer.start()
+    os.killpg(computer.others[-1].pid, signal.SIGKILL)
+    computer.others[-1].wait()
+    for _ in range(50):
+        if not Path(f"/proc/{pid}").exists():
+            break
+        time.sleep(0.1)
+    old = computer.data / f"studio-{computer.port}-{pid}.pid"
+    # The PID is somebody else's now.
+    old.rename(computer.data / f"studio-{computer.port}-{os.getpid()}.pid")
+    kept = computer.data / f"studio-{computer.port}-{os.getpid()}.pid"
+    kept.write_text("\n".join([str(os.getpid()), *kept.read_text().splitlines()[1:]]) + "\n")
+    code, said = computer.command("start")
+    assert code == 0 and "Acceso" in said
+
+
+@pytest.mark.parametrize(
+    "case", ["port", "unit", "elsewhere", "not installed", "lock", "parameter"]
+)
+def test_a_start_that_is_not_certain_is_refused(computer, case):
+    args, held = (), None
+    (computer.data / "last-launch.env").write_text("GANJALF_PAGE_CHECK=0\n")
+    if case == "port":
+        held = socket.create_server(("127.0.0.1", computer.port))
+        why = "occupata"
+    elif case == "unit":
+        subprocess.run(
+            ["systemd-run", "--user", "--quiet", f"--unit={computer.prefix}9", "sleep", "60"],
+            check = True,
+        )
+        why = "attiva anche l'unita'"
+    elif case == "elsewhere":
+        other = _free_port()
+        computer.start_on(other)
+        why = "un'altra porta"
+    elif case == "not installed":
+        (computer.data / "unsloth_studio/bin/unsloth").unlink()
+        why = "non risulta installato"
+    elif case == "lock":
+        run = Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+        held = (run / "ganjalf-update.lock").open("w")
+        fcntl.flock(held, fcntl.LOCK_EX)
+        why = "gia' in corso"
+    else:
+        args = ("; touch /tmp/x",)
+        why = "non conosco l'opzione"
+    try:
+        code, said = computer.command("start", *args)
+    finally:
+        if held:
+            held.close()
+    assert code == 1 and why in said and not computer.servers()
+
+
+def test_a_start_that_fails_leaves_nothing_on_this_port_or_the_next(computer):
+    (computer.data / "last-launch.env").write_text("GANJALF_PAGE_CHECK=0\n")
+    (computer.data / "non_parte").touch()
+    code, said = computer.command("start")
+    assert code == 1 and "SPENTO" in said and _off(computer)
+    assert not list(computer.data.glob("studio-*.pid"))
+
+
+def test_the_launcher_takes_the_port_it_is_given_or_none(computer):
+    with socket.create_server(("127.0.0.1", computer.port)):
+        done = subprocess.run(
+            ["bash", "scripts/ganjalf-launch.sh"],
+            cwd = computer.repo,
+            env = {**computer.env, "GANJALF_PORT_ONLY": "1"},
+            capture_output = True,
+            text = True,
+            timeout = 60,
+        )
+    assert done.returncode == 1 and "only that one" in done.stderr
+    assert not list(computer.data.glob("studio-*.pid"))
+
+
+WORK = {
+    "answers": (
+        b'{"busy":true,"work":["answers","indexing"]}',
+        "risposte in corso, documenti da leggere",
+    ),
+    "new kind": (b'{"busy":true,"work":["quantum"]}', "altro (quantum)"),
+    "unreadable part": (b'{"busy":true,"work":["unknown:media"]}', "altro (unknown:media)"),
+    "older server": (b"404", "non so se sta lavorando"),
+    "not json": (b"<html>", "non leggibile"),
+    "contradiction": (b'{"busy":true,"work":[]}', "non leggibile"),
+}
+
+
+@pytest.mark.parametrize("what", ["stop", "update"])
+@pytest.mark.parametrize("case", WORK)
+def test_a_server_at_work_is_left_alone(computer, what, case):
+    pid = computer.start("0")
+    computer.uses_python()
+    before = computer.commit
+    computer.publish("due")
+    says, why = WORK[case]
+    (computer.data / "lavori").write_bytes(says)
+    for args in ((), ("--prova",)):
+        code, said = computer.command(what, *args)
+        assert code == 1 and why in said and "Nessun processo fermato" in said
+    _nothing_happened(computer, pid, before)
+    (computer.data / "lavori").unlink()
+    code, said = computer.command(what, "--prova")
+    assert code == 0 and "Solo prova" in said
+    _nothing_happened(computer, pid, before)
+
+
+@pytest.mark.parametrize("what", ["stop", "update"])
+def test_work_that_begins_while_it_checks_is_seen(computer, what):
+    pid = computer.start("0")
+    before = computer.commit
+    computer.publish("due")
+    (computer.data / "lavori_dopo").write_bytes(WORK["answers"][0])
+    code, said = computer.command(what)
+    assert code == 1 and "risposte in corso" in said and computer.events().count("chiesto") == 2
+    _nothing_happened(computer, pid, before)
+
+
+def test_a_stop_that_does_not_come_is_not_forced(computer):
+    pid = computer.start("0")
+    (computer.data / "non_si_ferma").touch()
+    code, said = computer.command("stop", GANJALF_UPDATE_STOP_SECONDS = "3")
+    assert code == 1 and "Non lo forzo" in said and Path(f"/proc/{pid}").exists()
+    assert computer.events().count(f"term {pid}") == 1
+
+
+def test_stop_does_not_touch_what_it_does_not_know(computer):
+    with socket.create_server(("127.0.0.1", computer.port)):
+        code, said = computer.command("stop")
+        assert code == 1 and "occupata" in said
+    computer.start_on(_free_port())
+    code, said = computer.command("stop")
+    assert (
+        code == 1 and "un'altra porta" in said and not any("term" in e for e in computer.events())
+    )
+
+
+def test_a_checkout_on_main_follows_main(computer):
+    _git(computer.other, "push", "-q", "origin", "engineering-studio:main")
+    _git(computer.repo, "fetch", "-q", "origin", "+refs/heads/main:refs/remotes/origin/main")
+    _git(computer.repo, "checkout", "-q", "-B", "main", "origin/main")
+    computer.start()
+    ahead = computer.publish("solo sul ramo")
+    code, said = computer.update()
+    assert code == 0 and "Nessun commit nuovo" in said and computer.commit != ahead
+    _git(computer.other, "push", "-q", "origin", "engineering-studio:main")
+    code, said = computer.update()
+    assert code == 0 and "ramo main" in said and computer.commit == ahead
+
+
+def test_from_the_checkout_the_operation_is_said(computer):
+    def run(*args):
+        done = subprocess.run(
+            ["bash", str(SCRIPT), *args],
+            env = computer.env,
+            capture_output = True,
+            text = True,
+            timeout = 60,
+        )
+        return done.returncode, done.stdout
+
+    for wrong in ((), ("restart",), ("start", "--prova", "x"), ("--prova",)):
+        assert run(*wrong)[0] == 1
+    (computer.data / "last-launch.env").write_text("GANJALF_PAGE_CHECK=0\n")
+    code, said = run("start", "--prova")
+    assert code == 0 and "non ho avviato nulla" in said and _off(computer)
