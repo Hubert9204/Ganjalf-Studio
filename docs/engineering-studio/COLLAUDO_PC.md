@@ -177,7 +177,7 @@ Versione `f47f8eb`, Qwen4-35B-A3B a 6 bit, chat nuove, nessuno strumento nominat
 
 **Prova 8, superata: 10 su 10.** Dieci argomenti assenti dalle dispense: in tutti l'ha detto. Uno compariva di passaggio, e ha scritto «parzialmente».
 
-**Prova 7, non superata: 8 su 10.** Sette giuste e una dichiarata non scritta come formula nelle dispense (non ricontrollato in tutti i documenti). Due sbagliate, tutte e due segnate «letta bene, verificata sulla pagina originale»:
+**Prova 7, primo giro, non superato: 8 su 10.** Sette giuste e una dichiarata non scritta come formula nelle dispense (non ricontrollato in tutti i documenti). Due sbagliate, tutte e due segnate «letta bene, verificata sulla pagina originale»:
 
 | Formula | Stampato | Scritto da Qwen |
 |---|---|---|
@@ -196,4 +196,23 @@ chiamare verificato ciò che non è stato confrontato.
 
 **Seconda causa**: insieme all'immagine il modello riceve il testo del PDF, dove `√ mnRC` si scrive allo stesso modo nei due casi, e copia quello. Fin dove arriva la linea di una radice però è scritto nel file: ora si misura
 (`core/rag/page_roots.py`) e nel risultato compare `√(mn)RC`. Provato su documenti fatti con LaTeX, dove di 31 radici 26 sono lette giuste e 5 lasciate all'immagine (quelle sopra una frazione, una somma o un'altra radice).
-Terzo giro, con altre dieci formule: da fare dal vivo.
+
+**Terzo giro, `7928cb2`.** Le formule sbagliate nei primi due, richieste di nuovo: tutte giuste (`√(mn) RC` in tutte e due le celle, `− Z`, `2^b − 1`), e con la spiegazione del segno opposto che si trova nelle slide.
+
+**Terzo giro, dieci formule mai chieste prima: 10 su 10, prova 7 superata.** Otto giuste, controllate sulla pagina stampata o, dove di quella pagina ho visto solo una parte, rifacendo il conto; della softmax ha detto che è scritta a parole, e della formula sul jitter che non c'è. In più ha
+segnalato da sé una formula compatta che non è scritta in quella forma e un esponente stampato fuori posto in una slide. La radice di quella pagina gli è arrivata misurata: `√(πN_{0})`.
+
+Resta: una frase in inglese a metà di una risposta italiana, e «tutte verificate» detto con troppa facilità nei primi due giri. Trenta formule non dicono che non sbaglierà mai.
+
+## Prova 3: rete persa durante una risposta, 26 dicembre 2026
+
+**Superata, in laboratorio e non sul computer del proprietario.** Server vero e motore vero (`llama-server`) su una macchina virtuale di rete, un browser vero su un'altra, il cavo fra le due staccato mentre la risposta veniva
+scritta. Il modello è minuscolo e scrive parole a caso: qui conta che non se ne perda nessuna.
+
+| Cavo staccato per | La pagina riprende da sola dopo | Parole salvate, mostrate e ritrovate ricaricando |
+|---|---|---|
+| 20 secondi | 8 secondi | 2.600 su 2.600 |
+| 90 secondi | 4 secondi | 2.600 su 2.600 |
+| 220 secondi, con la risposta già finita sul server | 8 secondi | 2.600 su 2.600 |
+
+Vale per i modelli locali. Con quelli esterni una risposta normale non è stata provata.

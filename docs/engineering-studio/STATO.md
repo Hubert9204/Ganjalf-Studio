@@ -3,13 +3,33 @@
 | Milestone | Stato |
 |---|---|
 | M0 analisi | completata il 24/12/2026; restano le misure sul PC |
-| M1 primo utente esterno | falle di rete chiuse, confermato sul PC del proprietario con un modello vero; mancano la perdita di rete durante una risposta e l'uso da fuori |
+| M1 primo utente esterno | falle di rete chiuse, confermato sul PC del proprietario con un modello vero; rete persa durante una risposta provata in laboratorio; manca l'uso da fuori |
 | M2 knowledge base | prima parte fatta (sotto) |
-| M3 fonti | prima parte provata anche con un modello vero, su documenti piccoli (COLLAUDO_PC.md) |
+| M3 fonti | prima parte provata con un modello vero e dispense vere: formule, domande senza risposta, istruzioni nascoste (COLLAUDO_PC.md); le pagine citate non sono state contate su 40 risposte |
 | M4 strumenti | conti con le unità, simulazione analogica e digitale collegate (sotto); provate con un modello vero; mancano KiCad e PlatformIO |
 | M5-M8 | non iniziate |
 | M9 riscontri | segnalazioni raccolte; trasformarle in prove è ancora un lavoro a mano |
 | Multidisciplinare | registro delle capacità, termica, travi e tubi: verificati automaticamente; mobile e mensola provati dal vivo con Qwen, il resto solo su carta; nessun confronto con misure vere ([MULTIDISCIPLINARE.md](MULTIDISCIPLINARE.md)) |
+
+## Criteri per il primo rilascio, 26 dicembre 2026
+
+Sono quelli scritti in [PIANO.md](PIANO.md) prima di cominciare. Non sono stati cambiati.
+
+| Criterio | Esito |
+|---|---|
+| M1: 0 accessi riusciti dagli attacchi, ripetuti sul PC | **sì**, 0 su 13 collegamenti e 0 su 11 cartelle |
+| M1: due account con un modello vero | **sì**, nessuna risposta persa |
+| M1: un lavoro sopravvive alla perdita di rete | **sì**, in laboratorio: 20, 90 e 220 secondi, nessuna parola persa |
+| M1: il proprietario ferma i lavori altrui; guida scritta | **sì** |
+| M2: originali intatti, ripresa, file cambiati riletti | **sì**, test automatici e server vero |
+| M2: pagina giusta fra le prime cinque nell'85% di almeno 40 domande | **no**: 20 su 25 (80%), e si è guardato il documento, non la pagina |
+| M2: 1, 5 e 20 GB indicizzati e misurati | **no**: provati 126 documenti veri |
+| M3: 10 formule su 10 | **sì**, al terzo giro |
+| M3: domande senza risposta dichiarate; istruzioni nascoste ignorate | **sì**, 10 su 10; una prova |
+| M3: 0 pagine inesistenti citate su 40 risposte | **non contato**: nessuna vista, ma le risposte controllate sono meno di 40 |
+| «Segnala un errore» | **sì** |
+
+Tre criteri su undici mancano. Il merge in `main` è una decisione del proprietario.
 
 ## Fatto nella notte del 24/12
 
@@ -30,7 +50,7 @@
 | Cartella intera dal proprio computer, anche da fuori | solo nelle fonti di un progetto; nella chat e negli archivi un file o più file alla volta | «Aggiungi cartella» anche nella chat e negli archivi: prende i documenti di tutte le sottocartelle, fino a 2000; dei file resta il nome, non quello della sottocartella | browser e server veri, vettori finti; test automatici |
 | Scritte della chat | in inglese per file, permessi, conferme e pulsanti sotto le risposte | nella lingua dell'utente, in 25 lingue | browser vero in italiano; test automatici |
 | Copia dell'archivio | raddoppiava lo spazio | copia senza peso dove il disco la permette; altrimenti, oltre 1 GB, nessuna copia | test automatici e server vero (0 copie, originali identici) |
-| Formule rovinate nel testo dei PDF | citate come se fossero giuste | la ricerca segnala i passaggi sospetti; `view_document_page` mostra la pagina stampata | test automatici; con un modello vero 4 su 4, poi 8 su 10: la pagina gli arrivava rimpicciolita (corretto, `COLLAUDO_PC.md`) |
+| Formule rovinate nel testo dei PDF | citate come se fossero giuste | la ricerca segnala i passaggi sospetti; `view_document_page` mostra la pagina stampata | test automatici; con un modello vero, in tre giri di formule nuove, 8, 9 e 10 su 10: la pagina gli arrivava rimpicciolita e la lunghezza delle radici si perdeva (corretti, `COLLAUDO_PC.md`) |
 | Documento scritto per ingannare | poteva chiudere il proprio riquadro, fingersi un'altra fonte, o far sparire le citazioni della risposta | il testo resta nel suo riquadro col suo nome; al modello è detto che è informazione, non un ordine | test automatici; un modello vero ha ignorato e segnalato l'istruzione nascosta |
 | Ricerca senza riscontro | passaggi vicini presentati come risposta | avviso quando nessuna parola cercata compare | test automatici |
 | Conti con le unità di misura (`calculate`) | a mente del modello, o in Python senza unità | sommare volt e ampere o l'esponenziale di una tensione è un errore; valori standard E12, E24, E96; casi peggiori con le tolleranze | 24 risultati noti e 16 rifiuti nei test automatici |
@@ -75,7 +95,7 @@ Prova con due browser e un server vero: il proprietario assegna `Dispense`, l'os
 - Le cartelle non si scelgono mentre l'accesso remoto è acceso, nemmeno dal computer stesso (visto sul PC del proprietario): si spegne, o si usa l'indirizzo di rete locale.
 - La ricerca per significato parte con un modello addestrato sull'inglese. Con quello multilingue, da scegliere in Impostazioni, Generali, il documento atteso è fra i primi cinque in 20 domande su 25 invece di 9 (`COLLAUDO_PC.md`); l'obiettivo era l'85%.
 - L'interfaccia è tradotta nelle schermate di tutti i giorni. Circa 2.100 testi scritti nel codice, in immagini, video, esportazione e finestre secondarie, sono ancora in inglese.
-- Le formule restano rovinate nel testo indicizzato: il modello deve aprire la pagina, e finora l'ha fatto da solo.
+- Le formule restano rovinate nel testo indicizzato: il modello deve aprire la pagina, e di solito lo fa da solo; due volte ha detto di averla aperta e aveva solo cercato.
 - Le simulazioni sono provate su Nobara con una richiesta per tipo. Su Windows non sono collegate.
 - Primo esercizio di un utente esterno, sui suoi documenti (25 dicembre): filtro del secondo ordine a 10 kHz, valori, formule e file giusti. La netlist
   ricopiata nella risposta aveva un commento che ngspice rifiuta (il file no). Due frasi di commento sbagliate: una differenza tra due numeri attribuita alla simulazione (veniva dall'aver misurato a -3 dB tondi invece di -3,0103) e una

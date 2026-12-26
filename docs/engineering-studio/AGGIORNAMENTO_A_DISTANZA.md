@@ -88,4 +88,21 @@ nascosto a `ss`, cioè la condizione in cui il vecchio script falliva:
 Un terzo, alle 14:59 e ancora con il PID nascosto (`6b2fc7f972407700148d7689`), è riuscito in 9 secondi: `6b2fc85072407700148d76af`, da `f7179bf66` a `1fde71575`, PID 61001, confermato da `6b2fc8a404edd3001318fbe7`.
 Un quarto, alle 15:58, con il PID visibile (`6b2fd5aca6464f0012032139`): `6b2fd604f33ece0014ff3db3`, 9 secondi, da `1fde71575` a `f47f8ebc5`, PID 74244, confermato da `6b2fd6d272407700148d7c43`.
 
-Dopo ciascuno l'interfaccia ha risposto sulla 8888 senza rifare l'accesso. **Non provati dal vivo**: i rifiuti, un server che non si chiude, un avvio non riuscito, un aggiornamento con pacchetti da installare.
+Un quinto, alle 17:47, senza lavori in corso: `6b2fefbaf33ece0014ff47b7`, da `f47f8ebc5` a `da6fbd120`, PID 100080, confermato da `6b2ff035c42a5a001350cccd`.
+
+**I tre comandi nuovi, sul computer del proprietario, 26 dicembre dalle 18:42**, dopo che li ha installati lui. Lanciati dal browser, senza parametri, almeno 60 secondi fra uno e l'altro:
+
+| Comando | Situazione | Esito | Esecuzione |
+|---|---|---|---|
+| Stop | un modello sta scrivendo un racconto | rifiutato: «sta lavorando: risposte in corso» | `6b2ffc7dc42a5a001350d19e` |
+| Update | come sopra, con due commit nuovi da installare | rifiutato, stesso motivo | `6b2ffcce04edd300131910fc` |
+| Start | già acceso | «non ne avvio un altro» | `6b2ffd19a6464f0012032ed8` |
+| Update | nessun lavoro | da `da6fbd120` a `7928cb2a6` in 12 secondi, PID 113788 | `6b2ffd8d04edd30013191148` |
+| Stop | nessun lavoro | spento, un solo SIGTERM; la 8888 non risponde più | `6b2ffddec42a5a001350d20f` |
+| Update | spento, niente di nuovo | non fa nulla, non lo accende | `6b2ffe2d547b540013dd0492` |
+| Stop | già spento | «è già spento» | `6b2ffe7572407700148d8a49` |
+| Start | spento | acceso in 3 secondi, PID 115092, stesso codice, stesso indirizzo | `6b2ffebe72407700148d8a5f` |
+
+Il racconto è arrivato alla fine, intero, nonostante i tre comandi ricevuti mentre veniva scritto. Dopo l'ultimo avvio l'accesso era ancora valido e le chat al loro posto.
+
+**Non provati dal vivo**, solo nell'ambiente isolato: un aggiornamento chiesto da spento con commit nuovi, un server che non si chiude, un avvio non riuscito, la porta occupata da altri, un aggiornamento con pacchetti da installare.
