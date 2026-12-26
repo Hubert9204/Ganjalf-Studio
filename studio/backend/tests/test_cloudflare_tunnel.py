@@ -1716,12 +1716,21 @@ def test_download_does_not_retry_an_unresolvable_host(monkeypatch, tmp_path):
 
     def offline(req, timeout = None):
         calls.append(timeout)
+        other = _real_threading.Thread(target = ct.time.sleep, args = (0.01,))
+        other.start()
+        other.join()
         raise urllib.error.URLError(
             socket.gaierror(socket.EAI_NONAME, "nodename nor servname provided")
         )
 
     monkeypatch.setattr(urllib.request, "urlopen", offline)
-    monkeypatch.setattr(ct.time, "sleep", slept.append)
+    # time.sleep is the whole process's: a thread another test left behind sleeps through it too.
+    mine, really = _real_threading.get_ident(), _real_time.sleep
+    monkeypatch.setattr(
+        ct.time,
+        "sleep",
+        lambda s: slept.append(s) if _real_threading.get_ident() == mine else really(s),
+    )
     assert ct._download("https://github.com/cloudflare/cloudflared/x", tmp_path / "cf") is False
     assert len(calls) == 1
     assert slept == []
