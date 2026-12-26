@@ -352,6 +352,14 @@ def _evaluate(
         # Never taken for a unit: V^2/R with V not given was one volt squared over R, and looked right.
         raise _no_value(node.id)
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
+        below_zero = node.operand
+        if (
+            isinstance(node.op, ast.USub)
+            and isinstance(below_zero, ast.BinOp)
+            and ast.unparse(below_zero.right) == "U_('degC')"
+        ):
+            # -5 degC is five degrees below zero, not minus 278 K.
+            return Quantity(273.15 - _evaluate(below_zero.left, names, below).value, _UNITS["K"][1])
         inner = _evaluate(node.operand, names, below)
         return Quantity(-inner.value, inner.dims) if isinstance(node.op, ast.USub) else inner
     if isinstance(node, ast.BinOp):
