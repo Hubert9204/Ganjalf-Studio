@@ -216,3 +216,20 @@ scritta. Il modello è minuscolo e scrive parole a caso: qui conta che non se ne
 | 220 secondi, con la risposta già finita sul server | 8 secondi | 2.600 su 2.600 |
 
 Vale per i modelli locali. Con quelli esterni una risposta normale non è stata provata.
+
+## Ricerca della pagina giusta, 26 dicembre 2026, in corso
+
+Il criterio del piano chiede la **pagina**, non il documento, su almeno 40 domande. Le 25 del giorno prima guardavano il documento, quindi non si riusano. Metodo:
+
+- 60 documenti e un punto di ciascuno sorteggiati con un seme fisso; Qwen apre la pagina e scrive una domanda in italiano come la farebbe uno studente che non l'ha davanti. Nessuna domanda è stata scartata o riscritta.
+- 20 domande servono a studiare i difetti; le altre **40 restano chiuse** e si cercano una volta sola, alla fine. La regola è stata fissata prima: conta la pagina da cui è nata la domanda, fra i primi cinque passaggi; le pagine
+  equivalenti si dicono a parte e non contano.
+- Se dopo la misura finale si cambia ancora qualcosa, servono domande nuove.
+
+| Venti domande di studio | Pagina giusta fra le prime cinque |
+|---|---|
+| `7928cb2`, prima di toccare la ricerca | 13, quasi tutte al terzo o quarto posto |
+| `b0084b2`, parole e lingua pesate, sola domanda italiana | 13, più in alto |
+| lo stesso, con Qwen libero di aggiungere la traduzione | 13: non l'ha aggiunta, perché era facoltativa; ora è richiesta |
+
+Le sette mancate: quattro in appunti scritti a mano, una in un grafico, due in slide stampate tre per foglio.
