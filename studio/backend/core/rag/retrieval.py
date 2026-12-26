@@ -126,12 +126,35 @@ def _warn_once_on_untagged(conn: sqlite3.Connection) -> None:
         )
 
 
-def _rrf(rankings: list[list[Hit]], rrf_k: int, top_k: int) -> list[Hit]:
+# A passage with a third of what the question says counts in full: a name and little else.
+_ENOUGH_WORDS = 1 / 3
+
+
+def _word_weights(conn: sqlite3.Connection, query: str, hits: list[Hit]) -> dict[str, float]:
+    """How much a passage found by its words counts next to one found by meaning. An Italian question put to
+    English slides finds the Italian pages that say "which", "does" and "when": counted in full, as ranks alone
+    do, they took half of the results."""
+    texts = {
+        cid: row["text"]
+        for cid, row in store.chunks_by_id(conn, [h.chunk_id for h in hits]).items()
+    }
+    shares = store.words_covered(conn, query, texts)
+    return {cid: min(1.0, share / _ENOUGH_WORDS) for cid, share in shares.items()}
+
+
+def _rrf(
+    rankings: list[list[Hit]],
+    rrf_k: int,
+    top_k: int,
+    weights: dict[str, float] | None = None,
+) -> list[Hit]:
+    """``weights``: of the hits of the first ranking."""
     fused: dict[str, float] = {}
     best: dict[str, Hit] = {}
-    for ranking in rankings:
+    for number, ranking in enumerate(rankings):
         for rank, hit in enumerate(ranking):
-            fused[hit.chunk_id] = fused.get(hit.chunk_id, 0.0) + 1.0 / (rrf_k + rank + 1)
+            weight = weights.get(hit.chunk_id, 1.0) if weights and number == 0 else 1.0
+            fused[hit.chunk_id] = fused.get(hit.chunk_id, 0.0) + weight / (rrf_k + rank + 1)
             cur = best.get(hit.chunk_id)
             if cur is None:
                 best[hit.chunk_id] = Hit(hit.chunk_id, 0.0, hit.lexical_score, hit.dense_score)
@@ -188,7 +211,13 @@ def retrieve_hybrid(
         model_name = model_name,
         **only,
     )
-    fused = _rrf([lexical, dense], config.RRF_K, len(lexical) + len(dense))
+    weights = {}
+    # A caller with words of its own (the archive of a chat) has already chosen them.
+    if lexical and dense and lexical_query is None:
+        by_words = _word_weights(conn, query, lexical)
+        lexical.sort(key = lambda hit: -by_words.get(hit.chunk_id, 1.0))
+        weights = {"weights": by_words}
+    fused = _rrf([lexical, dense], config.RRF_K, len(lexical) + len(dense), **weights)
     return _without_copies(conn, fused, k)
 
 

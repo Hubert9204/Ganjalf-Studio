@@ -17,6 +17,7 @@ import threading
 import unicodedata
 import uuid
 from collections import OrderedDict
+from contextlib import closing
 from datetime import datetime, timezone
 
 from storage import rag_db
@@ -980,6 +981,49 @@ def search_lexical(
             conn.commit()
     # bm25() is negative (more negative = better); flip to higher-is-better.
     return [(r["chunk_id"], -r["s"]) for r in rows]
+
+
+# Letters with digits, or two capitals: "malloc" is a word, "INT8" and "OpenCL" are names.
+_NAME = re.compile(r"(?=\w*[^\W\d])(?=\w*[\d_])\w+|\w*[A-Z]\w*[A-Z]\w*")
+_NAME_WORTH = 3
+
+
+def words_covered(conn: sqlite3.Connection, query: str, texts: dict[str, str]) -> dict[str, float]:
+    """How much of what the query says each text says too, from 0 to 1. A word weighs as much as it is rare in
+    the index, so "which" and "does" say almost nothing; a word the index does not have weighs the most and no
+    text covers it. Names weigh three times: they are the same in every language."""
+    names = {word.lower() for word in _NAME.findall(query)}
+    words = dict.fromkeys(_TOKEN.findall(query.lower()))
+    total = conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
+    if not words or not texts or not total:
+        return dict.fromkeys(texts, 1.0)
+    covered, whole = dict.fromkeys(texts, 0.0), 0.0
+    # The same tokenizer as the index, so a plural covers its singular here too.
+    with closing(sqlite3.connect(":memory:")) as few:
+        few.execute(
+            "CREATE VIRTUAL TABLE t USING fts5(text, id UNINDEXED, tokenize='porter unicode61')"
+        )
+        few.executemany(
+            "INSERT INTO t VALUES(?,?)",
+            [(rag_db.fts_row_text(text), cid) for cid, text in texts.items()],
+        )
+        for word in words:
+            match = " OR ".join(f'"{term}"' for term in [*_terms(word), *query_stems([word])])
+            # Counted up to a third of the index: beyond, a word weighs nothing.
+            most = total // 3 + 1
+            seen = conn.execute(
+                "SELECT COUNT(*) FROM (SELECT 1 FROM chunks_fts WHERE chunks_fts MATCH ? LIMIT ?)",
+                (match, most),
+            ).fetchone()[0]
+            weight = max(0.0, math.log((total + 1) / (3 * seen + 1)))
+            if word in names:
+                weight *= _NAME_WORTH
+            whole += weight
+            for (cid,) in few.execute("SELECT id FROM t WHERE t MATCH ?", (match,)):
+                covered[cid] += weight
+    if whole <= 0:
+        return dict.fromkeys(texts, 1.0)
+    return {cid: share / whole for cid, share in covered.items()}
 
 
 def search_dense(
