@@ -57,6 +57,8 @@ def model(monkeypatch):
         "status": 200,
         "left": 0,
         "text": "Copper lines and tungsten vias, by hand.",
+        # What ends the answer: a reason, or None for a stream that just stops.
+        "finish": "stop",
     }
 
     class Answer(BaseHTTPRequestHandler):
@@ -70,9 +72,8 @@ def model(monkeypatch):
             if way["status"] != 200:
                 return
             if not seen[-1].get("stream"):
-                self.wfile.write(
-                    json.dumps({"choices": [{"message": {"content": way["text"]}}]}).encode()
-                )
+                choice = {"message": {"content": way["text"]}, "finish_reason": way["finish"]}
+                self.wfile.write(json.dumps({"choices": [choice]}).encode())
                 return
             try:
                 for word in way["text"].split(" "):
@@ -80,7 +81,9 @@ def model(monkeypatch):
                     self.wfile.write(f"data: {json.dumps(chunk)}\n\n".encode())
                     self.wfile.flush()
                     time.sleep(way["pause"])
-                self.wfile.write(b"data: [DONE]\n\n")
+                if way["finish"]:
+                    end = {"choices": [{"delta": {}, "finish_reason": way["finish"]}]}
+                    self.wfile.write(f"data: {json.dumps(end)}\n\ndata: [DONE]\n\n".encode())
             except OSError:
                 way["left"] += 1
 
@@ -339,21 +342,242 @@ def test_a_chat_stops_the_page_and_it_is_read_after(tmp_path, rag_conn, words, m
     assert store.get_document(rag_conn, document_id)["pages_to_read"] == "[]"
 
 
-def test_a_model_that_fails_is_left_alone_and_nothing_is_lost(tmp_path, rag_conn, words, model):
-    model.way["status"] = 500
+def _state(conn):
+    rows = conn.execute("SELECT page, text, complete, tries FROM page_readings ORDER BY page")
+    return [(row["page"], row["text"], bool(row["complete"]), row["tries"]) for row in rows]
+
+
+def _indexed(tmp_path, conn, model):
+    """Two pages by hand, indexed with no model and waiting for one."""
     model.loaded["on"] = False
-    document_id = _index(_all_ink(tmp_path / "x.pdf"), rag_conn)
+    document_id = _index(_all_ink(tmp_path / "x.pdf"), conn)
     model.loaded["on"] = True
+    return document_id
+
+
+def _again():
+    """As after a restart: nothing is remembered but the database."""
+    _wait()
+    page_reading._jobs.clear()
     page_reading.start()
     _wait()
-    assert len(model.seen) == page_reading._MAX_FAILURES
+
+
+def test_a_model_that_fails_is_left_alone_and_nothing_is_lost(tmp_path, rag_conn, words, model):
+    model.way["status"] = 500
+    document_id = _indexed(tmp_path, rag_conn, model)
+    _again()
+    assert len(model.seen) == 2, "an error is not repeated at once"
     row = store.get_document(rag_conn, document_id)
     assert row["status"] == "completed" and json.loads(row["pages_to_read"]) == [1, 2]
 
     model.way["status"] = 200
+    _again()
+    row = store.get_document(rag_conn, document_id)
+    assert row["pages_to_read"] == "[]" and row["error"] is None
+
+
+def test_three_pages_failing_in_a_row_are_the_fault_of_the_model(tmp_path, rag_conn, words, model):
+    model.way["status"], model.loaded["on"] = 500, False
+    with pymupdf.open() as doc:
+        for _ in range(4):
+            _ink(doc.new_page())
+        doc.save(str(tmp_path / "x.pdf"))
+    _index(str(tmp_path / "x.pdf"), rag_conn)
+    model.loaded["on"] = True
+    for _ in range(5):
+        _again()
+    assert len(model.seen) == 15, "three a time, and no page gives up its tries"
+    assert all(tries == 0 for *_, tries in _state(rag_conn))
+
+
+@pytest.mark.parametrize("finish", ["length", None])
+def test_an_answer_cut_short_is_a_part_and_is_tried_again(tmp_path, rag_conn, words, model, finish):
+    """max_tokens reached, or a stream that stops without an end."""
+    model.way["finish"] = finish
+    document_id = _indexed(tmp_path, rag_conn, model)
+    path = store.get_document(rag_conn, document_id)["stored_path"]
+    _again()
+
+    assert len(model.seen) == 2 * page_reading._MAX_TRIES
+    lengths = [asked["max_tokens"] for asked in model.seen]
+    assert lengths == [2048, 2048, 4096, 4096, 8192, 8192], "each try may be longer"
+    assert [(page, complete) for page, _, complete, _ in _state(rag_conn)] == [
+        (1, False),
+        (2, False),
+    ]
+    row = store.get_document(rag_conn, document_id)
+    assert row["error"] == "Pages read only in part: 1, 2"
+    texts = [r["text"] for r in rag_conn.execute("SELECT text FROM chunks")]
+    assert len(texts) == 2 and all(
+        "only in part" in t and "tungsten" in t for t in texts
+    ), "the words are used"
+
+    asked = len(model.seen)
+    for _ in range(3):
+        _again()
+    assert len(model.seen) == asked, "and it ends there, restarts included"
+
+    model.way["finish"] = "stop"
+    store.delete_document(rag_conn, document_id)
+    again = _index(path, rag_conn)
+    _again()
+    row = store.get_document(rag_conn, again)
+    assert (
+        row["error"] is None and row["pages_to_read"] == "[]"
+    ), "the file given again has its tries again"
+    assert all(complete for _, _, complete, _ in _state(rag_conn))
+
+
+def test_the_time_that_ends_leaves_a_part_that_a_later_try_completes(
+    tmp_path, rag_conn, words, model, monkeypatch
+):
+    monkeypatch.setattr(page_reading, "_PAGE_SECONDS", 1.5)
+    model.way["pause"] = (
+        0.4  # 7 words: 2.8 seconds, more than the first time and less than the second
+    )
+    document_id = _indexed(tmp_path, rag_conn, model)
+    kept = []
+    real = page_reading._keep
+
+    def watched(
+        conn,
+        sha256,
+        page,
+        text,
+        complete,
+        tries = 1,
+    ):
+        kept.append((page, complete, len(text.split())))
+        real(conn, sha256, page, text, complete, tries)
+
+    monkeypatch.setattr(page_reading, "_keep", watched)
+    _again()
+    assert [(page, complete) for page, complete, _ in kept] == [
+        (1, False),
+        (2, False),
+        (1, True),
+        (2, True),
+    ]
+    assert all(0 < words_ < 7 for _, complete, words_ in kept if not complete)
+    row = store.get_document(rag_conn, document_id)
+    assert row["error"] is None and row["pages_to_read"] == "[]"
+    texts = [r["text"] for r in rag_conn.execute("SELECT text FROM chunks")]
+    assert all(t.endswith("by hand.") and "only in part" not in t for t in texts)
+
+
+def test_no_answer_is_not_a_blank_page(tmp_path, rag_conn, words, model):
+    model.way["text"] = ""
+    document_id = _indexed(tmp_path, rag_conn, model)
+    _again()
+    _again()
+    assert len(model.seen) == 2 * page_reading._MAX_TRIES
+    row = store.get_document(rag_conn, document_id)
+    assert row["error"] == "Pages that could not be read: 1, 2"
+    assert "not read yet" in rag_conn.execute("SELECT text FROM chunks").fetchone()["text"]
+
+
+def test_a_shorter_part_never_takes_the_place_of_a_longer_one(rag_conn):
+    for text, complete in (
+        ("one two three", False),
+        ("one", False),
+        ("all", True),
+        ("one two three four", False),
+    ):
+        page_reading._keep(rag_conn, "f", 1, text, complete)
+        if text == "one":
+            assert _state(rag_conn) == [(1, "one two three", False, 2)]
+    assert _state(rag_conn) == [(1, "all", True, 4)]
+
+
+def test_a_page_not_drawn_this_time_is_read_later(tmp_path, rag_conn, words, model, monkeypatch):
+    real, asked = page_reading.page_drawing.draw, []
+
+    def draw(
+        path,
+        number,
+        side = 1600,
+        seconds = 25,
+    ):
+        asked.append((number, seconds))
+        return {} if len(asked) <= 2 else real(path, number, side, seconds)
+
+    monkeypatch.setattr(page_reading.page_drawing, "draw", draw)
+    document_id = _indexed(tmp_path, rag_conn, model)
+    _again()
+    assert asked == [(1, 25), (2, 25), (1, 50), (2, 50)]
+    row = store.get_document(rag_conn, document_id)
+    assert row["pages_to_read"] == "[]" and row["error"] is None and len(model.seen) == 2
+
+
+def test_a_page_never_drawn_is_said_and_not_tried_forever(
+    tmp_path, rag_conn, words, model, monkeypatch
+):
+    asked = []
+    monkeypatch.setattr(page_reading.page_drawing, "draw", lambda *a, **k: asked.append(a) or {})
+    document_id = _indexed(tmp_path, rag_conn, model)
+    for _ in range(3):
+        _again()
+    assert len(asked) == 2 * page_reading._MAX_TRIES and not model.seen
+    row = store.get_document(rag_conn, document_id)
+    assert row["error"] == "Pages that could not be read: 1, 2"
+
+
+def test_stopped_between_two_tries_goes_on_after_a_restart(
+    tmp_path, rag_conn, words, model, monkeypatch
+):
+    model.way["finish"] = "length"
+    document_id = _indexed(tmp_path, rag_conn, model)
+    monkeypatch.setattr(page_reading, "_MAX_TRIES", 1)  # the server goes off after the first pass
     page_reading.start()
     _wait()
-    assert store.get_document(rag_conn, document_id)["pages_to_read"] == "[]"
+    monkeypatch.setattr(page_reading, "_MAX_TRIES", 3)
+    page_reading.remember(rag_conn, document_id, [1, 2])
+    assert "still to read" in store.get_document(rag_conn, document_id)["error"]
+
+    model.way["finish"] = "stop"
+    _again()
+    assert [(complete, tries) for _, _, complete, tries in _state(rag_conn)] == [
+        (True, 2),
+        (True, 2),
+    ]
+    assert store.get_document(rag_conn, document_id)["error"] is None
+
+
+def test_what_the_first_version_kept_is_read_again(tmp_path, rag_conn, words, model):
+    """It could not tell a page cut short from a whole one."""
+    from storage import rag_db
+
+    document_id = _indexed(tmp_path, rag_conn, model)
+    sha256 = store.get_document(rag_conn, document_id)["sha256"]
+    rag_conn.executescript(
+        "DROP TABLE page_readings; CREATE TABLE page_readings(sha256 TEXT NOT NULL, page INTEGER NOT NULL, "
+        "text TEXT NOT NULL, PRIMARY KEY(sha256, page)); UPDATE documents SET pages_to_read='[]', error=NULL"
+    )
+    rag_conn.execute("INSERT INTO page_readings VALUES(?, 1, 'Copper lines and')", (sha256,))
+    rag_conn.commit()
+    rag_db._ensure_schema(rag_conn)
+    assert store.get_document(rag_conn, document_id)["pages_to_read"] is None
+    _again()
+    assert [(page, complete) for page, _, complete, _ in _state(rag_conn)] == [(1, True), (2, True)]
+
+
+def test_a_page_cut_while_the_document_is_indexed_is_read_again(tmp_path, rag_conn, words, model):
+    model.way["finish"] = "length"
+    model.loaded["on"] = True
+    real_start, page_reading.start = page_reading.start, lambda: False
+    try:
+        document_id = _index(_all_ink(tmp_path / "x.pdf"), rag_conn)
+    finally:
+        page_reading.start = real_start
+    assert [(complete, tries) for _, _, complete, tries in _state(rag_conn)] == [
+        (False, 0),
+        (False, 0),
+    ]
+    assert json.loads(store.get_document(rag_conn, document_id)["pages_to_read"]) == [1, 2]
+    model.way["finish"] = "stop"
+    _again()
+    assert store.get_document(rag_conn, document_id)["error"] is None
 
 
 def test_a_document_deleted_or_changed_meanwhile_is_not_written(tmp_path, rag_conn, words, model):
@@ -362,7 +586,7 @@ def test_a_document_deleted_or_changed_meanwhile_is_not_written(tmp_path, rag_co
     row = store.get_document(rag_conn, document_id)
     pages = parsers.parse(row["stored_path"])
     chunks = ingestion.chunking.chunk_pages(
-        [page_reading._with_reading(p, "copper") for p in pages],
+        [page_reading._with_reading(p, "copper", True) for p in pages],
         max_tokens = 100,
         overlap = 0,
         count = len,

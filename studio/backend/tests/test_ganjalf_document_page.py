@@ -356,3 +356,31 @@ def test_a_damaged_file_or_a_missing_python_gives_no_picture(tmp_path, monkeypat
     assert page_drawing.draw(str(tmp_path / "bad.pdf"), 1) == {}
     monkeypatch.setattr(page_drawing.sys, "executable", str(tmp_path / "none"))
     assert page_drawing.draw(str(tmp_path / "bad.pdf"), 1) == {}
+
+
+def test_the_memory_limit_on_windows_is_set_from_outside(monkeypatch):
+    """With stand-ins for the calls of Windows: nothing here says that Windows itself was tried."""
+    from core.inference import tools
+    from core.rag import page_drawing
+
+    asked = []
+
+    class Job:
+        def __init__(self, works = True):
+            self.works = works
+
+        def set_memory_limit(self, limit):
+            asked.append(limit)
+            return self.works
+
+    child = object()
+    assert page_drawing._limit_memory_on_windows(child) is None and not asked
+    monkeypatch.setattr(page_drawing, "sys", type("Sys", (), {"platform": "win32"}))
+    for job in (Job(), Job(works = False), None):
+        monkeypatch.setattr(
+            tools, "_windows_job_capture", lambda proc, job = job: proc is child and job
+        )
+        assert page_drawing._limit_memory_on_windows(child) is job
+    assert asked == [2 * 1024**3] * 2
+    monkeypatch.setattr(tools, "_windows_job_capture", lambda proc: 1 / 0)
+    assert page_drawing._limit_memory_on_windows(child) is None

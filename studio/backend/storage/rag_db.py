@@ -281,8 +281,16 @@ def _ensure_schema(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE documents ADD COLUMN pages_to_read TEXT")
     conn.execute(
         "CREATE TABLE IF NOT EXISTS page_readings("
-        "sha256 TEXT NOT NULL, page INTEGER NOT NULL, text TEXT NOT NULL, PRIMARY KEY(sha256, page))"
+        "sha256 TEXT NOT NULL, page INTEGER NOT NULL, text TEXT NOT NULL, "
+        "complete INTEGER NOT NULL DEFAULT 0, tries INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(sha256, page))"
     )
+    if "complete" not in {
+        r[1] for r in conn.execute("PRAGMA table_info(page_readings)").fetchall()
+    }:
+        # Kept by the first version, which could not tell a page cut short from a whole one: read again.
+        conn.execute("ALTER TABLE page_readings ADD COLUMN complete INTEGER NOT NULL DEFAULT 0")
+        conn.execute("ALTER TABLE page_readings ADD COLUMN tries INTEGER NOT NULL DEFAULT 0")
+        conn.execute("UPDATE documents SET pages_to_read=NULL WHERE pages_to_read IS NOT NULL")
     # NULL for everything else and for older archives, which fall back to counting role labels in the rendered text.
     if "archive_messages" not in cols:
         conn.execute("ALTER TABLE documents ADD COLUMN archive_messages INTEGER")

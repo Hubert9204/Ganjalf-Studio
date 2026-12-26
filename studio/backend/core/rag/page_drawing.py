@@ -42,7 +42,10 @@ def draw(
         return {}
     try:
         child = subprocess.Popen(
-            [sys.executable, "-X", "utf8", "-m", __name__, path, str(number), str(side)],
+            [
+                *(sys.executable, "-X", "utf8", "-m", __name__),
+                *(path, str(number), str(side), str(int(seconds) + 1)),
+            ],
             stdin = subprocess.DEVNULL,
             stdout = subprocess.PIPE,
             stderr = subprocess.DEVNULL,
@@ -50,11 +53,15 @@ def draw(
             env = _env(),
             **windows_hidden_subprocess_kwargs(),
         )
+        job = _limit_memory_on_windows(child)
         try:
             said, _ = child.communicate(timeout = seconds)
         except subprocess.TimeoutExpired:
             child.kill()
             said, _ = child.communicate()
+        finally:
+            if job is not None:
+                job.close()
     except OSError:
         logger.warning("the page of a document could not be drawn", exc_info = True)
         return {}
@@ -91,12 +98,33 @@ def printed_part(page):
     return printed
 
 
-def _limit_memory() -> None:
+def _limit_memory_on_windows(child: subprocess.Popen):
+    """The job object holding the child, to close when it has ended; None elsewhere, or when Windows refuses.
+
+    Windows has no RLIMIT_AS: there the server sets the limit from outside, on the committed memory, a moment after
+    the child has started. macOS ignores RLIMIT_AS: only the time limit holds there. Tried with stand-ins for the
+    Windows calls, not on a Windows computer."""
+    if sys.platform != "win32":
+        return None
+    try:
+        from core.inference.tools import _windows_job_capture
+
+        job = _windows_job_capture(child)
+        if job is not None and not job.set_memory_limit(_MEMORY):
+            logger.warning("the memory of the process that draws a page could not be limited")
+        return job
+    except Exception:  # noqa: BLE001 - the time limit still holds
+        logger.warning("the process that draws a page has no memory limit", exc_info = True)
+        return None
+
+
+def _limit_itself(seconds: int) -> None:
+    """Memory and processor time, where the system has these limits (Linux; see _limit_memory_on_windows)."""
     try:
         import resource
         resource.setrlimit(resource.RLIMIT_AS, (_MEMORY, _MEMORY))
         # Should the server die meanwhile, this does not go on alone.
-        resource.setrlimit(resource.RLIMIT_CPU, (SECONDS * 2, SECONDS * 2))
+        resource.setrlimit(resource.RLIMIT_CPU, (seconds * 2, seconds * 2))
     except (ImportError, OSError, ValueError):  # Windows, or a lower limit already there
         pass
 
@@ -125,5 +153,5 @@ def _main(path: str, number: int, side: int) -> None:
 
 
 if __name__ == "__main__":
-    _limit_memory()
+    _limit_itself(int(sys.argv[4]))
     _main(sys.argv[1], int(sys.argv[2]), int(sys.argv[3]))

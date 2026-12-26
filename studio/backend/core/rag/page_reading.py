@@ -5,7 +5,11 @@ Lecture notes written by hand on a tablet, and slides saved as outlines, open an
 a printed footer and nothing else: the index had the footer, and said the document was read. Such pages are
 remembered with their document, and the vision model that is loaded reads them one at a time while no chat is
 working; a chat that starts stops the page at once. What was read is kept by the fingerprint of the file, so no
-page is read twice, whatever is re-indexed, moved or interrupted. Only the model on this computer is asked."""
+page is read twice, whatever is re-indexed, moved or interrupted. Only the model on this computer is asked.
+
+Only an answer the model ended by itself is a page read. One cut by the time, by its length or by the connection keeps
+its words, is marked as a part, and is tried again with more of both; so is a page that could not be drawn. After
+three tries, counted in the database, the document says which pages were read in part or not at all."""
 
 from __future__ import annotations
 
@@ -36,6 +40,9 @@ _AT_ONCE = 20
 _LONG_SCAN = 60
 _QUIET_SECONDS = 20.0
 _PAGE_SECONDS = 240.0
+# Of one page: each time with twice the time and the length. Kept across restarts.
+_MAX_TRIES = 3
+# Of different pages in a row: it is the model, not the page.
 _MAX_FAILURES = 3
 _RETIRE_JOIN_SECONDS = 10.0
 
@@ -46,7 +53,9 @@ _PROMPT = (
     "'Figure:' for each drawing or graph, saying what it shows. Write [?] for what you cannot read: do not "
     "guess it. Write nothing else, and nothing at all if the page is blank."
 )
-_NOTE = "Pages still to read from their picture, when no chat is working: "
+_TO_READ = "Pages still to read from their picture, when no chat is working: "
+_IN_PART = "Pages read only in part: "
+_NOT_READ = "Pages that could not be read: "
 _WORD = re.compile(r"[^\W\d_]{3,}")
 _VOWEL = re.compile(r"[aeiouyàèéìòù]", re.IGNORECASE)
 
@@ -146,55 +155,117 @@ def drawn_pages(path: str) -> list[int]:
 
 
 def readings(conn, sha256: str) -> dict[int, str]:
-    rows = conn.execute("SELECT page, text FROM page_readings WHERE sha256=?", (sha256,))
+    """What is known of each page, whole or in part."""
+    rows = conn.execute(
+        "SELECT page, text FROM page_readings WHERE sha256=? AND text!=''", (sha256,)
+    )
     return {row["page"]: row["text"] for row in rows}
 
 
-def _keep(conn, sha256: str, page: int, text: str) -> None:
+def _whole(conn, sha256: str) -> set[int]:
+    rows = conn.execute("SELECT page FROM page_readings WHERE sha256=? AND complete=1", (sha256,))
+    return {row["page"] for row in rows}
+
+
+def _given_up(conn, sha256: str) -> dict[int, str]:
+    """The pages tried as often as they are, with the part that was read, or nothing."""
+    rows = conn.execute(
+        "SELECT page, text FROM page_readings WHERE sha256=? AND complete=0 AND tries>=?",
+        (sha256, _MAX_TRIES),
+    )
+    return {row["page"]: row["text"] for row in rows}
+
+
+def _tries(conn, sha256: str, page: int) -> int:
+    row = conn.execute(
+        "SELECT tries FROM page_readings WHERE sha256=? AND page=?", (sha256, page)
+    ).fetchone()
+    return row["tries"] if row else 0
+
+
+def _keep(
+    conn,
+    sha256: str,
+    page: int,
+    text: str,
+    complete: bool,
+    tries: int = 1,
+) -> None:
+    """A part never takes the place of a whole page, nor of a longer part."""
     conn.execute(
-        "INSERT OR REPLACE INTO page_readings(sha256, page, text) VALUES(?,?,?)",
-        (sha256, page, text),
+        "INSERT INTO page_readings(sha256, page, text, complete, tries) VALUES(?,?,?,?,?) "
+        "ON CONFLICT(sha256, page) DO UPDATE SET tries=tries+excluded.tries, "
+        "text=CASE WHEN excluded.complete>complete OR (excluded.complete=complete AND "
+        "length(excluded.text)>length(text)) THEN excluded.text ELSE text END, "
+        "complete=max(complete, excluded.complete)",
+        (sha256, page, text, int(complete), tries),
     )
     conn.commit()
 
 
-def keep(conn, sha256: Optional[str], texts: dict[int, str]) -> None:
-    """What the model read while the document was being indexed."""
+def keep(
+    conn,
+    sha256: Optional[str],
+    texts: dict[int, str],
+    cut: Iterable[int] = (),
+) -> None:
+    """What the model read while the document was being indexed; ``cut``: the pages it did not end."""
+    parts = set(cut)
     for page, text in texts.items() if sha256 else ():
-        _keep(conn, sha256, page, text)
+        if text.strip():
+            _keep(conn, sha256, page, text, page not in parts, tries = 0)
 
 
-def _with_reading(page, text: str):
+def _with_reading(page, text: str, whole: bool):
     own = (page.text or "").strip()
     if text in own:
         return page
     # What Tesseract made of handwriting is not worth keeping beside the reading.
     kept = own if own and own not in text and (reads_well(own) or _letters(own) < 80) else ""
-    merged = "\n\n".join(filter(None, [kept, f"[Read from the picture of the page]\n{text}"]))
+    head = "Read from the picture of the page" + ("" if whole else ", only in part")
+    merged = "\n\n".join(filter(None, [kept, f"[{head}]\n{text}"]))
     return parsers.Page(text = merged, page_number = page.page_number, char_count = len(merged))
+
+
+def _with_readings(conn, sha256: str, pages: list) -> list:
+    known, whole = readings(conn, sha256), _whole(conn, sha256)
+    return [
+        _with_reading(page, known[page.page_number], page.page_number in whole)
+        if page.page_number in known
+        else page
+        for page in pages
+    ]
 
 
 def add_readings(conn, sha256: Optional[str], path: str, pages: list) -> tuple[list, list[int]]:
     """The pages with what is already known of them, and the numbers of those still to read."""
     if not config.READ_PAGES or not sha256:
         return pages, []
-    known = readings(conn, sha256)
+    # The file was given again: what could not be read has its tries again.
+    conn.execute("UPDATE page_readings SET tries=0 WHERE sha256=? AND complete=0", (sha256,))
+    conn.commit()
     drawn = set(drawn_pages(path)) | {p.page_number for p in pages if p.needs_ocr}
     own = {page.page_number: page.text or "" for page in pages}
-    missing = _worth_reading(drawn - known.keys(), lambda number: own.get(number, ""))
-    out = [
-        _with_reading(page, known[page.page_number]) if known.get(page.page_number) else page
-        for page in pages
-    ]
-    return out, missing
+    missing = _worth_reading(drawn - _whole(conn, sha256), lambda number: own.get(number, ""))
+    return _with_readings(conn, sha256, pages), missing
 
 
-def note(missing: Iterable[int]) -> Optional[str]:
-    numbers = sorted(missing)
-    if not numbers:
-        return None
+def _listed(what: str, pages: Iterable[int]) -> str:
+    numbers = sorted(pages)
     more = f" (and {len(numbers) - 20} more)" if len(numbers) > 20 else ""
-    return f"{_NOTE}{', '.join(map(str, numbers[:20]))}{more}"
+    return f"{what}{', '.join(map(str, numbers[:20]))}{more}" if numbers else ""
+
+
+def note(conn, document_id: str, missing: Iterable[int]) -> Optional[str]:
+    """What is said beside the document: the pages left, and those that stay unread or read in part."""
+    row = conn.execute("SELECT sha256 FROM documents WHERE id=?", (document_id,)).fetchone()
+    lost = _given_up(conn, row["sha256"]) if row else {}
+    said = [
+        _listed(_TO_READ, missing),
+        _listed(_IN_PART, (page for page, text in lost.items() if text)),
+        _listed(_NOT_READ, (page for page, text in lost.items() if not text)),
+    ]
+    return ". ".join(filter(None, said)) or None
 
 
 def remember(conn, document_id: str, missing: Iterable[int]) -> None:
@@ -203,9 +274,14 @@ def remember(conn, document_id: str, missing: Iterable[int]) -> None:
     conn.execute(
         "UPDATE documents SET pages_to_read=? WHERE id=?", (json.dumps(numbers), document_id)
     )
+    # Another note, such as pages Tesseract could not read, is not ours to replace.
     conn.execute(
-        "UPDATE documents SET error=? WHERE id=? AND (error IS NULL OR error LIKE ?)",
-        (note(numbers), document_id, f"{_NOTE}%"),
+        "UPDATE documents SET error=? WHERE id=? AND (error IS NULL OR error LIKE ? OR error LIKE ? OR error LIKE ?)",
+        (
+            note(conn, document_id, numbers),
+            document_id,
+            *(f"{one}%" for one in (_TO_READ, _IN_PART, _NOT_READ)),
+        ),
     )
     conn.commit()
 
@@ -213,7 +289,24 @@ def remember(conn, document_id: str, missing: Iterable[int]) -> None:
 # ---- reading ---------------------------------------------------------------------------------------------------------
 
 
-async def _transcribe(endpoint: tuple[str, str], picture: str, headers, said: list[str]) -> None:
+class _Answer:
+    def __init__(self) -> None:
+        self.words: list[str] = []
+        self.finish: Optional[str] = None
+
+    @property
+    def text(self) -> str:
+        return captioner._collapse_runaway("".join(self.words).strip())
+
+    @property
+    def complete(self) -> bool:
+        """The model ended it, and said something: a page is asked about because something is drawn on it."""
+        return self.finish == "stop" and bool(self.text)
+
+
+async def _transcribe(
+    endpoint: tuple[str, str], picture: str, headers, answer: _Answer, tokens: int, seconds: float
+) -> None:
     import httpx
 
     base_url, model = endpoint
@@ -228,7 +321,7 @@ async def _transcribe(endpoint: tuple[str, str], picture: str, headers, said: li
                 ],
             }
         ],
-        "max_tokens": config.OCR_MAX_TOKENS,
+        "max_tokens": tokens,
         "temperature": 0.0,
         "stream": True,
         # A thinking model would spend the page's words on its thoughts.
@@ -236,45 +329,58 @@ async def _transcribe(endpoint: tuple[str, str], picture: str, headers, said: li
     }
     # trust_env=False: the model is on this computer, whatever proxy the environment names.
     async with (
-        httpx.AsyncClient(trust_env = False, timeout = _PAGE_SECONDS) as client,
+        httpx.AsyncClient(trust_env = False, timeout = seconds) as client,
         client.stream(
             "POST", f"{base_url}/v1/chat/completions", json = payload, headers = headers
-        ) as answer,
+        ) as stream,
     ):
-        answer.raise_for_status()
-        async for line in answer.aiter_lines():
+        stream.raise_for_status()
+        async for line in stream.aiter_lines():
             if not line.startswith("data: ") or line == "data: [DONE]":
                 continue
-            choices = json.loads(line[6:]).get("choices") or [{}]
-            said.append((choices[0].get("delta") or {}).get("content") or "")
+            choice = (json.loads(line[6:]).get("choices") or [{}])[0]
+            answer.words.append((choice.get("delta") or {}).get("content") or "")
+            answer.finish = choice.get("finish_reason") or answer.finish
 
 
-def _ask(endpoint: tuple[str, str], picture: str, give_up: Callable[[], bool]) -> Optional[str]:
+def _ask(
+    endpoint: tuple[str, str],
+    picture: str,
+    give_up: Callable[[], bool],
+    tries: int = 0,
+) -> Optional[_Answer]:
     """The model's transcription, None when a chat came first: leaving closes the connection, and the model
-    stops there. What is written when the time ends is kept."""
+    stops there. An answer cut by the time or by the connection has its words and is not complete."""
+    seconds, tokens = _PAGE_SECONDS * 2**tries, config.OCR_MAX_TOKENS * 2**tries
 
-    async def ask() -> Optional[str]:
-        said: list[str] = []
-        until = time.monotonic() + _PAGE_SECONDS
+    async def ask() -> Optional[_Answer]:
+        answer = _Answer()
+        until = time.monotonic() + seconds
         task = asyncio.create_task(
-            _transcribe(endpoint, picture, captioner._vision_auth_headers(), said)
+            _transcribe(
+                endpoint, picture, captioner._vision_auth_headers(), answer, tokens, seconds
+            )
         )
         try:
             while not (await asyncio.wait({task}, timeout = 0.5))[0]:
                 if give_up():
                     return None
                 if time.monotonic() > until:
-                    return "".join(said)
-            task.result()
-            return "".join(said)
+                    return answer
+            try:
+                task.result()
+            except Exception:
+                if not answer.text:
+                    raise
+                logger.info("the answer about a page broke off", exc_info = True)
+            return answer
         finally:
             if not task.done():
                 task.cancel()
                 await asyncio.gather(task, return_exceptions = True)
 
     with captioner._direct_llama_slot():
-        text = asyncio.run(ask())
-    return None if text is None else captioner._collapse_runaway(text.strip())
+        return asyncio.run(ask())
 
 
 def _chat_busy() -> bool:
@@ -322,11 +428,7 @@ def _rewrite(conn, document: dict) -> bool:
     from . import ingestion
 
     path, model = document["stored_path"], config.effective_embedding_model()
-    known = readings(conn, document["sha256"])
-    pages = [
-        _with_reading(page, known[page.page_number]) if known.get(page.page_number) else page
-        for page in parsers.parse(path)
-    ]
+    pages = _with_readings(conn, document["sha256"], parsers.parse(path))
     chunks = chunking.chunk_pages(
         pages,
         max_tokens = embeddings.chunk_tokens(model),
@@ -344,44 +446,73 @@ def _rewrite(conn, document: dict) -> bool:
     return store.replace_document_text(conn, document, chunks, vectors, identity, model, regions)
 
 
-def _read_document(job: _Job, conn, document: dict, failures: list[int]) -> None:
-    wanted = json.loads(document["pages_to_read"])
-    known = readings(conn, document["sha256"])
+def _read_page(
+    job: _Job, conn, document: dict, number: int, failures: list[tuple[str, int]]
+) -> None:
+    """One try of one page; what came of it is in the database when this returns."""
+    import httpx
+
+    sha256 = document["sha256"]
+    tries = _tries(conn, sha256, number)
+    while True:
+        _wait_for_quiet(job)
+        endpoint = captioner.vision_endpoint()
+        if endpoint is None:
+            raise _Stopped
+        picture = page_drawing.draw(
+            document["stored_path"], number, seconds = page_drawing.SECONDS * 2**tries
+        ).get("picture")
+        if not picture:
+            logger.info("page %s was not drawn, try %d", number, tries + 1)
+            _keep(conn, sha256, number, "", False)
+            return
+        try:
+            answer = _ask(endpoint, picture, lambda: job.stop.is_set() or _chat_busy(), tries)
+        except httpx.ConnectError:
+            raise _Stopped from None  # The model was unloaded: no fault of the page.
+        except Exception:  # noqa: BLE001 - this page, or a model that does not take pictures after all
+            logger.info("page %s was not read, try %d", number, tries + 1, exc_info = True)
+            _keep(conn, sha256, number, "", False)
+            failures.append((sha256, number))
+            if len(failures) >= _MAX_FAILURES:
+                conn.executemany(
+                    "UPDATE page_readings SET tries=max(0, tries-1) WHERE sha256=? AND page=?",
+                    failures,
+                )
+                conn.commit()
+                raise _Stopped from None
+            return
+        if answer is None:
+            continue
+        failures.clear()
+        _keep(conn, sha256, number, answer.text, answer.complete)
+        return
+
+
+def _read_document(job: _Job, conn, document: dict, failures: list[tuple[str, int]]) -> None:
+    """One try of each page left. The document is written again with what there is, parts included."""
+    sha256, wanted = document["sha256"], json.loads(document["pages_to_read"])
     for number in wanted:
-        while number not in known:
-            _wait_for_quiet(job)
-            endpoint = captioner.vision_endpoint()
-            if endpoint is None:
-                raise _Stopped
-            picture = page_drawing.draw(document["stored_path"], number).get("picture")
-            if not picture:
-                known[number] = ""
-                break
-            try:
-                text = _ask(endpoint, picture, lambda: job.stop.is_set() or _chat_busy())
-            except Exception:  # noqa: BLE001 - the model was unloaded, or does not take pictures after all
-                logger.info("page %s was not read", number, exc_info = True)
-                failures.append(number)
-                if len(failures) >= _MAX_FAILURES:
-                    raise _Stopped from None
-                continue
-            if text is None:
-                continue
-            failures.clear()
-            known[number] = text
-            _keep(conn, document["sha256"], number, text)
-    if any(known.get(number) for number in wanted) and not _rewrite(conn, document):
+        if number not in _whole(conn, sha256) and _tries(conn, sha256, number) < _MAX_TRIES:
+            _read_page(job, conn, document, number, failures)
+    if readings(conn, sha256).keys() & set(wanted) and not _rewrite(conn, document):
         # Changed, deleted or written by another model meanwhile: the readings are kept for its next turn.
         return
-    remember(conn, document["id"], [])
+    done = _whole(conn, sha256) | _given_up(conn, sha256).keys()
+    remember(conn, document["id"], [number for number in wanted if number not in done])
 
 
 def _next_document(job: _Job, conn, seen: set[str]) -> Optional[dict]:
     """The one with the fewest pages left: a lesson by hand before a book of slides."""
     waiting = []
+    identity = embeddings.embedding_identity(config.effective_embedding_model())
     for document in _documents(conn):
-        # A linked folder may not be there today.
-        if document["id"] in seen or not os.path.isfile(document["stored_path"] or ""):
+        # A linked folder may not be there today; and a document of another model is re-embedded first.
+        if (
+            document["id"] in seen
+            or not os.path.isfile(document["stored_path"] or "")
+            or not config.embedding_identity_matches(document["embedding_model"], identity)
+        ):
             continue
         if document["pages_to_read"] is None:
             if job.stop.is_set() or account_is_retired():
@@ -395,19 +526,25 @@ def _next_document(job: _Job, conn, seen: set[str]) -> Optional[dict]:
 
 
 def _run(job: _Job) -> None:
-    seen: set[str] = set()
-    failures: list[int] = []
+    # Pages the model failed on, in a row.
+    failures: list[tuple[str, int]] = []
     try:
-        while not job.stop.is_set() and not account_is_retired():
-            conn = rag_db.get_connection()
-            try:
-                document = _next_document(job, conn, seen)
-                if document is None:
-                    return
-                seen.add(document["id"])
-                _read_document(job, conn, document, failures)
-            finally:
-                conn.close()
+        # A pass is one try of every page; those that need another have it after the others had theirs.
+        for _ in range(_MAX_TRIES):
+            seen: set[str] = set()
+            while not job.stop.is_set() and not account_is_retired():
+                conn = rag_db.get_connection()
+                try:
+                    document = _next_document(job, conn, seen)
+                    if document is None:
+                        break
+                    seen.add(document["id"])
+                    _read_document(job, conn, document, failures)
+                finally:
+                    conn.close()
+            # An error is not tried again at once: it may be the model, and pass by itself.
+            if not seen or failures:
+                return
     except _Stopped:
         pass
     except Exception:  # noqa: BLE001 - tried again at the next search

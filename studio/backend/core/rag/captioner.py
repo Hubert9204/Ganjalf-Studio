@@ -104,6 +104,7 @@ def _vision_complete(
     timeout: float,
     max_tokens: int,
     temperature: float = 0.0,
+    on_cut: Callable[[], None] | None = None,
 ) -> str | None:
     """One image-in / text-out call to the loaded vision model's OpenAI-compatible
     endpoint. Returns the stripped text or ``None`` on empty/failure (non-fatal)."""
@@ -139,7 +140,11 @@ def _vision_complete(
                 trust_env = False,
             )
             r.raise_for_status()
-            text = r.json()["choices"][0]["message"]["content"]
+            choice = r.json()["choices"][0]
+            text = choice["message"]["content"]
+        # The words that came are used; whoever keeps them must know that the page goes on.
+        if on_cut is not None and choice.get("finish_reason") != "stop":
+            on_cut()
         return text.strip() or None
     except Exception:  # noqa: BLE001 - a failed vision call is non-fatal
         logger.debug("vision request failed", exc_info = True)
@@ -157,7 +162,13 @@ def _caption_one(base_url: str, model: str, image_bytes: bytes, timeout: float) 
     )
 
 
-def _ocr_one(base_url: str, model: str, image_bytes: bytes, timeout: float) -> str | None:
+def _ocr_one(
+    base_url: str,
+    model: str,
+    image_bytes: bytes,
+    timeout: float,
+    on_cut: Callable[[], None] | None = None,
+) -> str | None:
     return _vision_complete(
         base_url,
         model,
@@ -165,6 +176,7 @@ def _ocr_one(base_url: str, model: str, image_bytes: bytes, timeout: float) -> s
         prompt = _OCR_PROMPT,
         timeout = timeout,
         max_tokens = config.OCR_MAX_TOKENS,
+        on_cut = on_cut,
     )
 
 
@@ -206,9 +218,11 @@ def ocr_pages(
     *,
     endpoint: tuple[str, str] | None = None,
     on_progress: Callable[[int, int], None] | None = None,
+    cut: set[int] | None = None,
 ) -> dict[int, str]:
     """OCR of page PNGs to text via the vision model, returned keyed by 1-based page number; {} if
-    no model or no pages; caller owns the on/off policy; capped by OCR_MAX_PAGES."""
+    no model or no pages; caller owns the on/off policy; capped by OCR_MAX_PAGES. ``cut`` receives the
+    pages whose answer did not end."""
     if not page_pngs:
         return {}
     ep = endpoint or vision_endpoint()
@@ -219,7 +233,8 @@ def ocr_pages(
     out: dict[int, str] = {}
     selected = sorted(page_pngs)[: config.OCR_MAX_PAGES]
     for index, page_num in enumerate(selected, 1):
-        text = _ocr_one(base_url, model, page_pngs[page_num], config.OCR_TIMEOUT_S)
+        told = {} if cut is None else {"on_cut": lambda number = int(page_num): cut.add(number)}
+        text = _ocr_one(base_url, model, page_pngs[page_num], config.OCR_TIMEOUT_S, **told)
         if text:
             out[int(page_num)] = _collapse_runaway(text)
         if on_progress is not None:

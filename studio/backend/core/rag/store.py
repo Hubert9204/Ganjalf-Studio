@@ -1039,8 +1039,11 @@ def search_lexical(
     return [(r["chunk_id"], -r["s"]) for r in rows]
 
 
-# Letters with digits, or two capitals: "malloc" is a word, "INT8" and "OpenCL" are names.
-_NAME = re.compile(r"(?=\w*[^\W\d])(?=\w*[\d_])\w+|\w*[A-Z]\w*[A-Z]\w*")
+# Letters with digits, two capitals, or a capital in the middle of a sentence: "malloc" is a word, "INT8", "OpenCL"
+# and "Bitcoin" are names.
+_NAME = re.compile(
+    r"(?=\w*[^\W\d])(?=\w*[\d_])\w+|\w*[A-Z]\w*[A-Z]\w*|(?<=[^\W\d_A-Z] )[A-Z][^\W\d_]{2,}"
+)
 _NAME_WORTH = 3
 
 

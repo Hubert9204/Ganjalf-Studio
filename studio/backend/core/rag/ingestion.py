@@ -387,9 +387,10 @@ def _ocr_scanned_pages(
     job_id: str,
     ocr: bool | None = None,
     by_model: dict[int, str] | None = None,
+    cut: set[int] | None = None,
 ) -> tuple[list, set[int]]:
     """OCRs near-empty PDF pages with a vision model; the per-upload ocr flag overrides OCR_SCANNED.
-    ``by_model`` receives what the model read, apart from what Tesseract did."""
+    ``by_model`` receives what the model read, apart from what Tesseract did, ``cut`` the pages it did not end."""
     if not (config.OCR_SCANNED if ocr is None else ocr):
         return pages, set()
     scanned = [
@@ -426,6 +427,7 @@ def _ocr_scanned_pages(
             on_progress = lambda done, total: _progress(
                 conn, job_id, "ocr", 0.25 + 0.15 * done / total
             ),
+            **({} if cut is None else {"cut": cut}),
         )
         texts.update(read)
         if by_model is not None:
@@ -547,13 +549,14 @@ def _run(
         ocred: set[int] = set()
         if is_pdf:
             by_model: dict[int, str] = {}
+            cut: set[int] = set()
             pages, ocred = _ocr_scanned_pages(
-                pages, stored_path, conn, job_id, ocr = ocr, by_model = by_model
+                pages, stored_path, conn, job_id, ocr = ocr, by_model = by_model, cut = cut
             )
         to_read: list[int] = []
         if is_pdf and ocr is not False:
             row = store.get_document(conn, document_id)
-            page_reading.keep(conn, row and row["sha256"], by_model)
+            page_reading.keep(conn, row and row["sha256"], by_model, cut)
             known, to_read = page_reading.add_readings(
                 conn, row and row["sha256"], stored_path, pages
             )
@@ -684,7 +687,7 @@ def _run(
         note = f"Pages not read: {', '.join(map(str, sorted(unread)))}" if unread else None
         if is_pdf:
             page_reading.remember(conn, document_id, to_read)
-            note = note or page_reading.note(to_read)
+            note = note or page_reading.note(conn, document_id, to_read)
         store.set_document_status(
             conn, document_id, "completed", num_chunks = len(chunks), error = note
         )

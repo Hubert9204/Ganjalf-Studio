@@ -25,6 +25,7 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parents[1] / "studio" / "backend"
 GB = 1000**3
 PAGES = 60  # of one document
+SPARE = 5 * GB  # never less than this left on the disk
 WORDS = (
     "tensione corrente amplificatore resistenza condensatore filtro frequenza guadagno transistore segnale rumore "
     "impedenza circuito retroazione banda stabilità polo risposta gradino trasformata integrale derivata equazione "
@@ -83,6 +84,7 @@ def grow_archive(folder: Path, target: int) -> int:
         if path.name in have:
             continue
         path.parent.mkdir(exist_ok = True)
+        check_room(folder)
         _document(path, number, pictures)
         size += path.stat().st_size
     return size
@@ -259,6 +261,17 @@ def graphics_memory() -> int:
         return 0
 
 
+class NoRoom(Exception):
+    pass
+
+
+def check_room(folder: Path) -> None:
+    """Somebody else may be filling the disk in these hours."""
+    free = shutil.disk_usage(folder).free
+    if free < SPARE:
+        raise NoRoom(f"restano solo {free / GB:.1f} GB liberi")
+
+
 def size_of(folder: Path) -> int:
     """Space on the disk: a "cloned-" document shares the blocks of its original and takes none."""
     return sum(
@@ -294,22 +307,29 @@ def run_index(
         start_new_session = True,
     )
     watch, last, shown = Watch(child.pid), {}, 0.0
-    for line in child.stdout:
-        try:
-            last.update(json.loads(line))
-        except ValueError:
-            continue
-        watch.look()
-        if time.monotonic() - shown > 60:
-            shown = time.monotonic()
-            print(
-                f"    {last.get('done', 0)} documenti, {(shown - started) / 60:.0f} minuti",
-                flush = True,
-            )
-        if stop_at is not None and last.get("done", 0) >= stop_at:
+    try:
+        for line in child.stdout:
+            try:
+                last.update(json.loads(line))
+            except ValueError:
+                continue
+            watch.look()
+            check_room(archive)
+            if time.monotonic() - shown > 60:
+                shown = time.monotonic()
+                print(
+                    f"    {last.get('done', 0)} documenti, {(shown - started) / 60:.0f} minuti",
+                    flush = True,
+                )
+            if stop_at is not None and last.get("done", 0) >= stop_at:
+                break
+        else:
+            child.wait()
+    finally:
+        # The cut on purpose, Ctrl+C and a full disk alike: it has a session of its own, so nobody else stops it.
+        if child.poll() is None:
             os.killpg(child.pid, signal.SIGKILL)
-            break
-    child.wait()
+            child.wait()
     return {
         "seconds": time.monotonic() - started,
         "memory": watch.memory,
@@ -396,6 +416,15 @@ def main() -> int:
             env["LLAMA_SERVER_PATH"] = known["llama_server"]
     flags = ["--made-up-vectors"] if options.made_up_vectors else []
     report: dict = {"model": known.get("model", "vettori finti"), "sizes": []}
+    if options.report.exists():
+        os.replace(options.report, options.report.with_suffix(".precedente.json"))
+
+    def stop(*_) -> None:
+        raise KeyboardInterrupt
+
+    # As Ctrl+C: what was measured is kept and the test folder goes.
+    handlers = {one: signal.getsignal(one) for one in (signal.SIGTERM, signal.SIGINT)}
+    signal.signal(signal.SIGTERM, stop)
     interrupted = False
     spent = 0.0
     try:
@@ -468,8 +497,21 @@ def main() -> int:
             f"   riletti {changed['read_again']} (atteso 1), tolti {changed['gone']} (atteso 1), "
             f"originali identici: {'si' if changed['originals_identical'] else 'NO'}"
         )
+    except (KeyboardInterrupt, NoRoom) as cut:
+        report["interrupted"] = str(cut) or "fermata a mano"
+        options.report.write_text(json.dumps(report, indent = 1))
+        print(
+            f"Misura interrotta ({report['interrupted']}): {len(report['sizes'])} dimensioni misurate, "
+            f"in {options.report}."
+        )
+        return 130 if isinstance(cut, KeyboardInterrupt) else 1
     finally:
+        # A second Ctrl+C must not leave twenty gigabytes behind.
+        for one in handlers:
+            signal.signal(one, signal.SIG_IGN)
         shutil.rmtree(work, ignore_errors = True)
+        for one, handler in handlers.items():
+            signal.signal(one, handler)
     print(f"Finito. La misura e' in {options.report}; la cartella di prova e' stata cancellata.")
     return 0
 

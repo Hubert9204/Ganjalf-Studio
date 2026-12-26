@@ -71,6 +71,11 @@ def test_a_name_is_found_by_its_word_alone(library, rag_conn, monkeypatch):
     assert library[REGISTER] in [h.chunk_id for h in hits][:2]
 
 
+def test_names():
+    asked = "Quanto costa in energia una transazione Bitcoin? Come si usa INT8 in OpenCL con malloc e CNTL_7?"
+    assert store._NAME.findall(asked) == ["Bitcoin", "INT8", "OpenCL", "CNTL_7"]
+
+
 def test_the_share_counts_rare_words_and_italian_endings(library, rag_conn):
     texts = {
         "all": "I registri azzerano il conteggio",
