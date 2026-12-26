@@ -35,6 +35,8 @@ if str(_backend_root) not in sys.path:
 os.environ.setdefault("GANJALF_LLAMA_UPDATE_CHECK", "1")
 # No test reaches the Hub because a stand-in model has a real one's name.
 os.environ.setdefault("GANJALF_LANGUAGE_FIX", "0")
+# Nor does a reader of pages started by one test wake up in the database of the next (page_reading).
+os.environ.setdefault("RAG_READ_PAGES", "0")
 
 # Import the real loggers package first: test stubs without __path__ break
 # 'from loggers.media_progress import' when pytest runs from the repo root.

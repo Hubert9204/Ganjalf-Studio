@@ -138,11 +138,12 @@ def _wait(seconds = 60):
 
 
 @pytest.fixture(autouse = True)
-def _alone():
+def _alone(monkeypatch):
+    """No reader but this test's own: conftest.py turns them off everywhere else."""
+    monkeypatch.setattr(page_reading.config, "READ_PAGES", True)
     page_reading._jobs.clear()
     yield
-    job = _reader()
-    if job is not None:
+    for job in list(page_reading._jobs.values()):
         job.stop.set()
         job.thread.join(20)
     page_reading._jobs.clear()
