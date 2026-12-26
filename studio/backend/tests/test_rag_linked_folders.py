@@ -3394,3 +3394,86 @@ def test_large_files_stay_within_the_parse_workers(rag_home, stub_embeddings, mo
             ).fetchone()["count"]
             == 8
         )
+
+
+def _restarted(folder: dict) -> dict:
+    """As the rows look after a restart that gave the disk another number."""
+    before = _row("SELECT * FROM linked_folders WHERE id=?", (folder["id"],))
+    with _connection() as conn:
+        conn.execute(
+            "UPDATE linked_folders SET root_device=root_device+1 WHERE id=?", (folder["id"],)
+        )
+        conn.execute(
+            "UPDATE linked_folder_files SET device=device+1 WHERE folder_id=?", (folder["id"],)
+        )
+        conn.commit()
+    return before
+
+
+posix_identity = pytest.mark.skipif(
+    os.name == "nt", reason = "the number of a disk does not change on Windows"
+)
+
+
+@requires_sqlite_vec
+@posix_identity
+def test_a_folder_is_followed_after_a_restart_renumbers_its_disk(
+    rag_home, stub_embeddings, monkeypatch
+):
+    source, folder = _folder(rag_home)
+    (source / "sub").mkdir()
+    (source / "sub" / "a.txt").write_text("alpha bravo", encoding = "utf-8")
+    (source / "b.txt").write_text("charlie delta", encoding = "utf-8")
+    assert _run(folder["id"])["status"] == "completed"
+    before = _restarted(folder)
+    (source / "c.txt").write_text("added while it was off", encoding = "utf-8")
+
+    encoded = _spy_on_encode(monkeypatch)
+    job = _run(folder["id"])
+    assert (job["status"], job["added"], job["changed"], job["deleted"]) == ("completed", 1, 0, 0)
+    assert encoded == [["added while it was off"]], "what was indexed is not read again"
+    after = _row("SELECT * FROM linked_folders WHERE id=?", (folder["id"],))
+    assert after["root_device"] == before["root_device"] and after["last_error"] is None
+
+
+@requires_sqlite_vec
+@posix_identity
+def test_another_disk_in_the_same_place_is_not_taken_for_the_folder(rag_home, stub_embeddings):
+    """The same inode, as the roots of two disks have, and none of the files: nothing may be deleted."""
+    source, folder = _folder(rag_home)
+    (source / "a.txt").write_text("alpha bravo", encoding = "utf-8")
+    assert _run(folder["id"])["status"] == "completed"
+    _restarted(folder)
+    kept = _mapping(folder)
+    (source / "a.txt").unlink()
+    (source / "other.txt").write_text("another disk", encoding = "utf-8")
+    job = _run(folder["id"])
+    assert job["status"] == "failed" and "identity changed" in job["error"]
+    assert _mapping(folder) == kept
+    with _connection() as conn:
+        assert store.search_lexical(conn, folder["scope"], "bravo", 5)
+
+
+@requires_sqlite_vec
+@posix_identity
+def test_an_unmounted_disk_still_reads_as_missing_not_as_empty(rag_home, stub_embeddings):
+    source, folder = _folder(rag_home)
+    (source / "a.txt").write_text("alpha bravo", encoding = "utf-8")
+    assert _run(folder["id"])["status"] == "completed"
+    _restarted(folder)
+    kept = _mapping(folder)
+    source.rename(rag_home / "mounted")
+    source.mkdir()  # the bare mount point: another inode
+    job = _run(folder["id"])
+    assert job["status"] == "failed" and "identity changed" in job["error"]
+    assert _mapping(folder) == kept
+
+
+@requires_sqlite_vec
+@posix_identity
+def test_a_folder_with_nothing_indexed_is_followed_too(rag_home, stub_embeddings):
+    source, folder = _folder(rag_home)
+    assert _run(folder["id"])["status"] == "completed"
+    _restarted(folder)
+    (source / "first.txt").write_text("the first", encoding = "utf-8")
+    assert _run(folder["id"])["added"] == 1

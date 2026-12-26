@@ -94,5 +94,6 @@ termini in inglese e ha citato in tutte e quattro il documento atteso. Alla quin
 segnalato come sua la formula. Le pagine citate non sono state ricontrollate una per una.
 
 Una misura intermedia, fatta dopo il cambio di modello, era tornata identica alla prima: la scelta del proprietario non arrivava agli ospiti (corretto in `38c7136`).
-Il ricalcolo automatico non è ancora stato visto dal vivo: in `38c7136` si fermava subito, e questo è stato avviato a mano. È durato circa 30 minuti, con il
-modello di chat caricato.
+Quel ricalcolo è stato avviato a mano, perché in `38c7136` quello automatico si fermava subito, ed è durato circa 30 minuti con il modello di chat caricato.
+**Quello automatico è stato visto dal vivo** con `f5e81d6` il 26 dicembre alle 01:16, in un secondo account: 206 documenti fermi, una domanda sulle dispense, e il lavoro
+è partito da solo.

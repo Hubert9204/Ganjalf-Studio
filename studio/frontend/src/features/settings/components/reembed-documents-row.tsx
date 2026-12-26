@@ -8,6 +8,8 @@ import { useT } from "@/i18n";
 import { type ReactElement, useEffect, useState } from "react";
 import { SettingsRow } from "./settings-row";
 
+const STALE_POLL_MS = 5000;
+
 /** Offers to re-embed documents indexed under a previous embedding model; hidden when none are. */
 export function ReembedDocumentsRow(): ReactElement | null {
   const t = useT();
@@ -22,6 +24,15 @@ export function ReembedDocumentsRow(): ReactElement | null {
   const running = job?.status === "running";
 
   const stale = status ? staleDescription(status) : null;
+  const waiting = stale !== null && !running;
+  // A guest's search starts the job by itself, and nothing on this page would hear of it.
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void useReembedStore.getState().load();
+    }, STALE_POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [waiting]);
   if (!running && !stale) return null;
 
   return (

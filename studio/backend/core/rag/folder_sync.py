@@ -349,6 +349,55 @@ def _load_identity(device_id: int | str, file_id: int | str) -> tuple[int, int]:
     return load(device_id), load(file_id)
 
 
+def _after_restart(folder: dict, expected: tuple[int, int]) -> tuple[int, int]:
+    """Ganjalf: the identity to look for, once a disk that was only given another number is recognized.
+
+    Linux numbers disks at every start, and btrfs its subvolumes, so a linked folder stopped being updated
+    after a restart, for good. The check it failed keeps an unmounted disk from reading as "every file was
+    deleted", and stays: the folder must have the same inode, and hold at least one file with the inode,
+    size and time to the nanosecond that were written down. A folder with nothing indexed has none to lose."""
+    try:
+        current = _root_identity(folder["path"])
+    except RuntimeError:
+        return expected  # the scan says what is wrong with it
+    if current[0] == expected[0] or current[1] != expected[1] or not current[1]:
+        return expected
+    old, new = (_store_identity((device, 0))[0] for device in (expected[0], current[0]))
+    with closing(rag_db.get_connection()) as conn:
+        known = conn.execute(
+            "SELECT relative_path, size_bytes, mtime_ns, inode FROM linked_folder_files "
+            "WHERE folder_id=?",
+            (folder["id"],),
+        ).fetchall()
+
+        def unchanged(row) -> bool:
+            try:
+                found = os.lstat(os.path.join(folder["path"], *row["relative_path"].split("/")))
+            except OSError:
+                return False
+            return found.st_dev == current[0] and (
+                found.st_size,
+                found.st_mtime_ns,
+                _store_identity((0, found.st_ino))[1],
+            ) == (row["size_bytes"], row["mtime_ns"], row["inode"])
+
+        if known and not any(unchanged(row) for row in known):
+            return expected
+        conn.execute("BEGIN IMMEDIATE")
+        conn.execute(
+            "UPDATE linked_folders SET root_device=?, updated_at=? WHERE id=? AND root_device=?",
+            (new, _now(), folder["id"], old),
+        )
+        # The files too, or each would read as changed and the whole folder be read again.
+        conn.execute(
+            "UPDATE linked_folder_files SET device=? WHERE folder_id=? AND device=?",
+            (new, folder["id"], old),
+        )
+        conn.commit()
+    logger.info("linked folder %s: its disk has another number since the last start", folder["id"])
+    return current
+
+
 def _mount_points() -> frozenset[str]:
     """Return known mount boundaries without assuming directory identities are unique."""
     if os.name != "posix" or not os.path.exists("/proc/self/mountinfo"):
@@ -1755,7 +1804,9 @@ def _reconcile_folder(job_id: str) -> None:
         conn.commit()
     try:
         _check_running()
-        expected_identity = _load_identity(folder["root_device"], folder["root_inode"])
+        expected_identity = _after_restart(
+            folder, _load_identity(folder["root_device"], folder["root_inode"])
+        )
         skipped: dict[str, int] = {}
         excluded: set[str] = set()
         current, scanned_identity = _scan(folder["path"], expected_identity, skipped, excluded)
