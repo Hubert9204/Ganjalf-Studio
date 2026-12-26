@@ -240,6 +240,27 @@ def test_the_shortest_first(tmp_path, rag_conn, words, model, monkeypatch):
     assert order == [short, long]
 
 
+def test_a_lesson_all_by_hand_comes_before_slides_with_fewer_pages_left(
+    tmp_path, rag_conn, words, model, monkeypatch
+):
+    model.loaded["on"] = False
+    with pymupdf.open() as doc:
+        for _ in range(3):
+            doc.new_page().insert_textbox((50, 50, 500, 700), PRINTED * 8)
+        _ink(doc.new_page())
+        doc.save(str(tmp_path / "slides.pdf"))
+    slides = _index(str(tmp_path / "slides.pdf"), rag_conn, "slides.pdf")
+    lesson = _index(_all_ink(tmp_path / "lesson.pdf"), rag_conn, "lesson.pdf")
+    order = []
+    monkeypatch.setattr(
+        page_reading, "_write", lambda conn, document, pages: order.append(document["id"]) or True
+    )
+    model.loaded["on"] = True
+    page_reading.start()
+    _wait()
+    assert order == [lesson, slides]
+
+
 def test_what_the_model_read_at_once_is_kept(tmp_path, rag_conn, words, model):
     _index(_all_ink(tmp_path / "x.pdf"), rag_conn)
     _wait()

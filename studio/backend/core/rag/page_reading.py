@@ -38,6 +38,8 @@ _CELLS = (24, 32)
 _DRAWN_SHARE = 0.08
 _BACKGROUND_SHARE = 0.6
 _AT_ONCE = 20
+# With this share of its pages to read, a document cannot be searched at all.
+_MOSTLY_DRAWN = 0.9
 _LONG_SCAN = 60
 _QUIET_SECONDS = 20.0
 _PAGE_SECONDS = 240.0
@@ -655,7 +657,8 @@ def _read_document(job: _Job, conn, document: dict, failures: list[tuple[str, in
 
 
 def _next_document(job: _Job, conn, seen: set[str]) -> Optional[dict]:
-    """The one with the fewest pages left: a lesson by hand before a book of slides."""
+    """First those nobody can search, a lesson all by hand; then slides, which have their titles at least. Among
+    them, the one with the fewest pages left."""
     waiting = []
     identity = embeddings.embedding_identity(config.effective_embedding_model())
     for document in _documents(conn):
@@ -674,7 +677,15 @@ def _next_document(job: _Job, conn, seen: set[str]) -> Optional[dict]:
             document["pages_to_read"] = json.dumps(wanted)
         if document["pages_to_read"] != "[]":
             waiting.append(document)
-    return min(waiting, key = lambda d: len(json.loads(d["pages_to_read"])), default = None)
+
+    def turn(document: dict) -> tuple[bool, int]:
+        left = len(json.loads(document["pages_to_read"]))
+        last = conn.execute(
+            "SELECT max(page_number) FROM chunks WHERE document_id=?", (document["id"],)
+        ).fetchone()[0]
+        return left < _MOSTLY_DRAWN * (last or 0), left
+
+    return min(waiting, key = turn, default = None)
 
 
 def _run(job: _Job) -> None:
