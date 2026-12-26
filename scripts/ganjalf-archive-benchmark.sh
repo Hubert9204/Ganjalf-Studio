@@ -10,7 +10,7 @@
 # way: what was measured is kept, the test folder is deleted, Ganjalf is started again. Only a power cut
 # or a SIGKILL leave it off, with the test folder in place.
 #
-# Exit codes: that of the measure; if the measure went well and Ganjalf did not start again, that of
+# Exit codes: that of the measure (2: it went to its end and a criterion is not met, see the report); if the measure went well and Ganjalf did not start again, that of
 # Start (1 not started, 3 on but not confirmed); 130 when interrupted.
 set -uo pipefail
 

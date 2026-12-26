@@ -331,6 +331,8 @@ def run_index(
             os.killpg(child.pid, signal.SIGKILL)
             child.wait()
     return {
+        # Of the process, whatever it said before: 0, -9 for the cut on purpose.
+        "exit": child.returncode,
         "seconds": time.monotonic() - started,
         "memory": watch.memory,
         "graphics": max(0, watch.graphics - before),
@@ -342,6 +344,78 @@ def documents(home: Path) -> dict[str, str]:
     """Completed documents, by file name: the same id later means that it was not read again."""
     with sqlite3.connect(f"file:{home / 'rag' / 'rag.db'}?mode=ro", uri = True) as conn:
         return dict(conn.execute("SELECT filename, id FROM documents WHERE status='completed'"))
+
+
+def verdict(report: dict, sizes: list[float] | None = None) -> list[str]:
+    """What of the criteria is not shown by the measures, in words; empty when all of it is.
+
+    It judges a report written before it existed too: what that one does not hold is said, not guessed."""
+    wrong = []
+    measured = report.get("sizes") or []
+    if report.get("interrupted"):
+        wrong.append(f"la misura e' stata interrotta: {report['interrupted']}")
+    for size in sizes or []:
+        if not any(one["gb"] >= size for one in measured):
+            wrong.append(f"{size:g} GB: non misurati")
+    for one in measured:
+        name = f"{one['gb']:.2f} GB"
+        if one.get("status") != "completed":
+            wrong.append(
+                f"{name}: indicizzazione finita come {one.get('status')!r} ({one.get('error')})"
+            )
+        if one.get("indexed") != one.get("documents"):
+            wrong.append(
+                f"{name}: indicizzati {one.get('indexed')} documenti su {one.get('documents')}"
+            )
+        if one.get("read_again") != 0:
+            wrong.append(f"{name}: riletti {one.get('read_again')} documenti gia' fatti, attesi 0")
+        if one.get("exit") not in (0, None):
+            wrong.append(f"{name}: il processo che indicizza e' uscito con codice {one['exit']}")
+        if "killed_at" in one and not 0 < one["killed_at"] < one["documents"]:
+            wrong.append(
+                f"{name}: ucciso con {one['killed_at']} documenti su {one['documents']}: non prova la ripresa"
+            )
+        search = one.get("search") or {}
+        if "median" not in search:
+            wrong.append(
+                f"{name}: la ricerca non ha risposto ({search.get('failed', 'nessun esito')})"
+            )
+    if measured and not any("killed_at" in one for one in measured):
+        wrong.append("nessuna indicizzazione interrotta e ripresa")
+    changed = report.get("changed")
+    if changed is None:
+        wrong.append("file cambiato e file tolto: non provati")
+        return wrong
+    if changed.get("read_again") != 1:
+        wrong.append(
+            f"dopo il cambio di un file ne sono stati riletti {changed.get('read_again')}, atteso 1"
+        )
+    if changed.get("gone") != 1:
+        wrong.append(f"dopo averne tolto uno ne sono spariti {changed.get('gone')}, atteso 1")
+    if changed.get("originals_identical") is not True:
+        wrong.append("gli originali NON sono identici")
+    if changed.get("status", "completed") != "completed" or changed.get("exit", 0) != 0:
+        wrong.append(
+            f"l'aggiornamento finale e' finito come {changed.get('status')!r}, codice {changed.get('exit')}"
+        )
+    if "indexed" in changed and changed["indexed"] != changed["documents"]:
+        wrong.append(
+            f"alla fine {changed['indexed']} documenti nell'indice e {changed['documents']} nella cartella"
+        )
+    return wrong
+
+
+def judge(report: dict, sizes: list[float] | None = None) -> int:
+    """Say it, and give the exit code: 0, or 2 when a criterion is not met by what was measured."""
+    wrong = verdict(report, sizes)
+    report["passed"], report["problems"] = not wrong, wrong
+    if not wrong:
+        print("CRITERI SUPERATI da tutte le misure.")
+        return 0
+    print("CRITERI NON SUPERATI (le misure restano nel rapporto):")
+    for one in wrong:
+        print(f"  - {one}")
+    return 2
 
 
 def show(one: dict) -> None:
@@ -374,6 +448,9 @@ def main() -> int:
     parser.add_argument(
         "--only-check", action = "store_true", help = "say whether it can run, and stop"
     )
+    parser.add_argument(
+        "--judge", type = Path, help = "only say what a report already written shows; writes nothing"
+    )
     parser.add_argument("--index", help = argparse.SUPPRESS)
     parser.add_argument("--search", type = int, help = argparse.SUPPRESS)
     options = parser.parse_args()
@@ -385,6 +462,8 @@ def main() -> int:
         return 0
 
     sizes = [float(one) for one in options.sizes.split(",")]
+    if options.judge:
+        return judge(json.loads(options.judge.read_text()), sizes)
     work = options.work.expanduser().resolve()
     if work.exists():
         print(
@@ -425,7 +504,7 @@ def main() -> int:
     # As Ctrl+C: what was measured is kept and the test folder goes.
     handlers = {one: signal.getsignal(one) for one in (signal.SIGTERM, signal.SIGINT)}
     signal.signal(signal.SIGTERM, stop)
-    interrupted = False
+    cuts = 0
     spent = 0.0
     try:
         # First a tiny one: a computer where it cannot work says so in a minute.
@@ -436,9 +515,9 @@ def main() -> int:
             total = sum(1 for _ in archive.rglob("*.pdf"))
             one: dict = {"gb": written / GB, "documents": total, "pages": total * PAGES}
             memory = graphics = 0
-            if not interrupted:
-                # Killed at a third, as by a power cut.
-                interrupted = True
+            if cuts < 2:
+                # Killed at a third, as by a power cut: in the rehearsal, and in the first real size.
+                cuts += 1
                 cut = run_index(archive, env, flags, stop_at = max(1, total // 3))
                 spent += cut["seconds"]
                 kept = documents(home)
@@ -456,6 +535,7 @@ def main() -> int:
                 indexed = len(after),
                 read_again = sum(1 for name, key in before.items() if after.get(name) != key),
                 status = result.get("finished", result.get("status")),
+                exit = result["exit"],
                 error = result.get("error"),
             )
             found = subprocess.run(
@@ -473,6 +553,7 @@ def main() -> int:
             show(one)
             if one["status"] != "completed":
                 report["log"] = (work / "log.txt").read_text(errors = "replace")[-6000:]
+                judge(report, sizes)
                 options.report.write_text(json.dumps(report, indent = 1))
                 print(
                     f"L'indicizzazione non e' riuscita: mi fermo. Il motivo e' in {options.report}."
@@ -484,12 +565,17 @@ def main() -> int:
         _document(names[0], 99_999, _pictures())
         names[1].unlink()
         before, prints = documents(home), fingerprint(archive)
-        run_index(archive, env, flags)
+        result = run_index(archive, env, flags)
         after = documents(home)
         report["changed"] = {
             "read_again": sum(1 for name, key in after.items() if before.get(name) != key),
             "gone": len(before.keys() - after.keys()),
             "originals_identical": fingerprint(archive) == prints,
+            "status": result.get("finished", result.get("status")),
+            "error": result.get("error"),
+            "exit": result["exit"],
+            "indexed": len(after),
+            "documents": sum(1 for _ in archive.rglob("*.pdf")),
         }
         options.report.write_text(json.dumps(report, indent = 1))
         changed = report["changed"]
@@ -499,6 +585,7 @@ def main() -> int:
         )
     except (KeyboardInterrupt, NoRoom) as cut:
         report["interrupted"] = str(cut) or "fermata a mano"
+        report["passed"], report["problems"] = False, verdict(report, sizes)
         options.report.write_text(json.dumps(report, indent = 1))
         print(
             f"Misura interrotta ({report['interrupted']}): {len(report['sizes'])} dimensioni misurate, "
@@ -512,8 +599,10 @@ def main() -> int:
         shutil.rmtree(work, ignore_errors = True)
         for one, handler in handlers.items():
             signal.signal(one, handler)
+    code = judge(report, sizes)
+    options.report.write_text(json.dumps(report, indent = 1))
     print(f"Finito. La misura e' in {options.report}; la cartella di prova e' stata cancellata.")
-    return 0
+    return code
 
 
 if __name__ == "__main__":

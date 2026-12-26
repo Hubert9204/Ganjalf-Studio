@@ -193,8 +193,15 @@ def test_what_tesseract_makes_of_handwriting_is_read_again(
         _index(str(tmp_path / f"{n}.pdf"), rag_conn, f"{n}.pdf")
 
     def tesseract(pages, *_, **__):
-        heard = f"{good}\n{bad}\n{good} too"
-        return [parsers.Page(heard, p.page_number, len(heard)) for p in pages], {1, 2}
+        # OCR goes wrong in another way on every page.
+        heard = [
+            f"{good}\n{wrong}\n{good} too"
+            for wrong in (bad, bad.replace("r", "n").replace("e", "o"))
+        ]
+        return [parsers.Page(text, p.page_number, len(text)) for p, text in zip(pages, heard)], {
+            1,
+            2,
+        }
 
     monkeypatch.setattr(ingestion, "_ocr_scanned_pages", tesseract)
     document_id = _index(_all_ink(tmp_path / "x.pdf"), rag_conn)
@@ -205,7 +212,7 @@ def test_what_tesseract_makes_of_handwriting_is_read_again(
         for r in rag_conn.execute("SELECT text FROM chunks WHERE document_id=?", (document_id,))
     ]
     assert len(texts) == 2 and all("tungsten" in t and good in t for t in texts)
-    assert all(("Paorory" in t) is (enough == 500) for t in texts)
+    assert all(("Paorory" in t or "Paonony" in t) is (enough == 500) for t in texts)
 
 
 def test_a_long_scan_that_reads_well_is_left_as_it_is():

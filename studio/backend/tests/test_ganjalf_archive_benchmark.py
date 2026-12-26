@@ -52,11 +52,17 @@ def test_kill_resume_change_and_clean_up(benchmark, monkeypatch, tmp_path):
 
     report = json.loads((tmp_path / "report.json").read_text())
     first, second = report["sizes"]
-    assert 0 < first["killed_at"] < first["documents"]
+    assert 0 < first["killed_at"] < first["documents"] and second["exit"] == 0
     assert first["read_again"] == second["read_again"] == 0
     assert second["indexed"] == second["documents"] > first["documents"]
     assert second["search"]["found"] >= 38
-    assert report["changed"] == {"read_again": 1, "gone": 1, "originals_identical": True}
+    changed = report["changed"]
+    assert (changed["read_again"], changed["gone"], changed["originals_identical"]) == (1, 1, True)
+    assert (
+        changed["exit"] == 0
+        and changed["indexed"] == changed["documents"] == second["documents"] - 1
+    )
+    assert report["passed"] is True and report["problems"] == []
     assert not work.exists()
 
 
@@ -109,6 +115,101 @@ def test_terminated_while_indexing_leaves_nothing_behind(tmp_path):
     assert json.loads((tmp_path / "report.json").read_text())["interrupted"] == "fermata a mano"
     left = subprocess.run(["pgrep", "-f", str(work)], capture_output = True, text = True).stdout
     assert left == "", "no indexing process goes on alone"
+
+
+# ---- the judgement ---------------------------------------------------------------------------------------------------
+
+
+def _good() -> dict:
+    """As the version that ran on the owner's computer wrote it: without exit codes nor final counts."""
+    search = {"median": 0.02, "slowest": 0.1, "found": 40, "of": 40}
+    sizes = [
+        {
+            "gb": gb,
+            "documents": n,
+            "indexed": n,
+            "read_again": 0,
+            "status": "completed",
+            "error": None,
+            "search": search,
+        }
+        for gb, n in ((0.05, 6), (1.0, 120), (5.0, 600), (20.0, 2400))
+    ]
+    sizes[0]["killed_at"] = 2
+    return {
+        "model": "x",
+        "sizes": sizes,
+        "changed": {"read_again": 1, "gone": 1, "originals_identical": True},
+    }
+
+
+def _spoiled(where: str, **what) -> dict:
+    report = _good()
+    (report["changed"] if where == "changed" else report["sizes"][int(where)]).update(what)
+    return report
+
+
+@pytest.mark.parametrize(
+    "report, said",
+    [
+        (_spoiled("changed", read_again = 0), "riletti 0, atteso 1"),
+        (_spoiled("changed", read_again = 2400), "riletti 2400, atteso 1"),
+        (_spoiled("changed", gone = 0), "spariti 0, atteso 1"),
+        (_spoiled("changed", originals_identical = False), "NON sono identici"),
+        (_spoiled("changed", exit = 1), "codice 1"),
+        (_spoiled("changed", status = "failed"), "'failed'"),
+        (_spoiled("changed", indexed = 2400, documents = 2399), "2400 documenti nell'indice e 2399"),
+        (_spoiled("2", indexed = 599), "indicizzati 599 documenti su 600"),
+        (_spoiled("3", read_again = 3), "riletti 3"),
+        (_spoiled("3", exit = -11), "codice -11"),
+        (_spoiled("0", killed_at = 6), "non prova la ripresa"),
+        (_spoiled("0", killed_at = 0), "non prova la ripresa"),
+        (_spoiled("1", search = {"failed": "Traceback"}), "Traceback"),
+        ({**_good(), "sizes": _good()["sizes"][:3]}, "20 GB: non misurati"),
+        ({**_good(), "changed": None}, "non provati"),
+        ({**_good(), "interrupted": "fermata a mano"}, "fermata a mano"),
+    ],
+)
+def test_what_is_not_met_is_said_and_is_the_code(benchmark, capsys, report, said):
+    measures = json.loads(json.dumps(report["sizes"]))
+    assert benchmark.judge(report, [1, 5, 20]) == 2
+    assert said in capsys.readouterr().out and report["passed"] is False
+    assert report["sizes"] == measures
+
+
+def test_a_report_of_before_is_judged_and_not_written(benchmark, capsys, tmp_path):
+    path = tmp_path / "old.json"
+    path.write_text(json.dumps(_good()))
+    before = path.read_bytes()
+    assert benchmark.run("--judge", str(path)) == 0
+    assert "CRITERI SUPERATI" in capsys.readouterr().out
+    assert path.read_bytes() == before
+    path.write_text(json.dumps(_spoiled("changed", gone = 2)))
+    assert benchmark.run("--judge", str(path)) == 2
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason = "the measure is made on Linux")
+def test_a_last_update_that_does_nothing_fails_the_measure(benchmark, monkeypatch, tmp_path):
+    """A whole run whose last indexing dies at once: no file read again, none gone."""
+    monkeypatch.setattr(
+        benchmark.shutil, "disk_usage", lambda _: type("Room", (), {"free": 10**12})
+    )
+    real, calls = benchmark.run_index, []
+
+    def run_index(*arguments, **options):
+        calls.append(options)
+        # The rehearsal, cut and resumed; one size, cut and resumed; then the change.
+        if len(calls) == 5:
+            return {"exit": 1, "seconds": 0, "memory": 0, "graphics": 0, "status": "failed"}
+        return real(*arguments, **options)
+
+    monkeypatch.setattr(benchmark, "run_index", run_index)
+    assert benchmark.run("--sizes", "0.06", "--work", str(tmp_path / "work")) == 2
+    report = json.loads((tmp_path / "report.json").read_text())
+    assert len(calls) == 5 and len(report["sizes"]) == 2, "the measures are kept"
+    assert report["changed"]["read_again"] == report["changed"]["gone"] == 0
+    assert report["passed"] is False and len(report["problems"]) == 4
+    assert not (tmp_path / "work").exists()
 
 
 # ---- the shell script around it: a checkout of its own, with stand-ins that write down what they were asked -------
@@ -189,6 +290,7 @@ linux = pytest.mark.skipif(sys.platform != "linux", reason = "a script for Linux
         ({"MEASURE_CODE": 1}, 1, "di nuovo acceso"),
         ({"START_CODE": 1}, 1, "NON e' ripartito (codice 1)"),
         ({"START_CODE": 3}, 3, "non ha ancora confermato"),
+        ({"MEASURE_CODE": 2}, 2, "di nuovo acceso"),
         ({"MEASURE_CODE": 7, "START_CODE": 1}, 7, "NON e' ripartito (codice 1)"),
     ],
 )
