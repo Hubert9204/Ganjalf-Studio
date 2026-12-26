@@ -106,7 +106,7 @@ Tutto con Qwen4-35B-A3B a 6 bit, nell'account di prova.
 domande. Dati i valori a parole (mobile chiuso di 100 x 50 x 45 cm, un buco di 10 x 6, RTX 4060 e i7, 27 °C, tre ore): nessuno strumento usato, portata d'aria
 inventata, «100 °C sopra l'ambiente» e «50-70 °C» nella stessa frase, lo scarico dell'aria calda consigliato sul fondo.
 
-**Dopo, su carta.** Il computer non ha ancora la versione nuova: a Qwen è stata incollata la descrizione dello strumento, le sue chiamate sono state eseguite a mano
+**Dopo, su carta**, prima che il computer avesse la versione nuova: a Qwen è stata incollata la descrizione dello strumento, le sue chiamate sono state eseguite a mano
 in un altro ambiente e il risultato gli è stato riportato. Dice come sceglie e come scrive, **non** che dal vivo funzioni.
 
 | Prova | Esito |
@@ -115,7 +115,6 @@ in un altro ambiente e il risultato gli è stato riportato. Dice come sceglie e 
 | Dati del mobile a parole | primo tentativo sbagliato: `free_faces` inteso come «facce con un buco», numeri senza unità. Corretti lo strumento e la scheda; secondo tentativo giusto |
 | Risposta finale | 80-140 °C, «così non si può»; dati dell'utente, stime e valori presi distinti. Confondeva portata reale e di etichetta e proponeva lo scarico sul retro, contro il muro: ora il risultato dice l'una e l'altra, e dove |
 | Ponticello per un'auto da 1500 kg | rimando al tecnico giusto, ma concedeva il passaggio a piedi e «una sola volta, piano». Corretto l'avviso: alla seconda prova nessun uso concesso. Il codice ora non dà la misura |
-
 | Dieci richieste nuove (boiler, piscinetta, asta dell'armadio, router nel quadro, mail, drone, pile, muro da togliere, ronzio, percentuale) | prima mossa sensata in 10 su 10; per il muro sceglie la trave, vedi sotto |
 | Boiler con la scheda di `heat_network` | forma sbagliata e resistenza termica **inventata a mente**. Il tipo di collegamento ora si capisce dai dati, e c'è una capacità su misura, `keeps_hot_or_cold` |
 
