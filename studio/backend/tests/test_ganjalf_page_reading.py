@@ -176,23 +176,36 @@ def test_sentences_and_what_ocr_makes_of_handwriting():
     assert not page_reading.reads_well("Lecture 12")
 
 
+@pytest.mark.parametrize("enough", [3, 500])
 def test_what_tesseract_makes_of_handwriting_is_read_again(
-    tmp_path, rag_conn, words, model, monkeypatch
+    tmp_path, rag_conn, words, model, monkeypatch, enough
 ):
-    """Words that look like words: as found in the index of a real course."""
-    heard = (
-        "MASK LESS FABRICATION ~ Fast Paorory frre _ not Fok Prowuerior! EBL cecal SD bey mf WAFER EBL "
-        * 2
-    )
+    """Words that look like words, as found in the index of a real course: no other page has them. What is right
+    stays, and in a library too small to tell, everything does."""
+    good = "Fabrication without a mask is fast but not for production"
+    bad = "~ Fast Paorory frre _ not Fok Prowuerior! cecal bey"
+    monkeypatch.setattr(page_reading, "_ENOUGH_PASSAGES", enough)
+    model.loaded["on"] = False
+    for n in range(3):
+        with pymupdf.open() as doc:
+            doc.new_page().insert_textbox((50, 50, 500, 700), f"{good}, says page {n}. " * 6)
+            doc.save(str(tmp_path / f"{n}.pdf"))
+        _index(str(tmp_path / f"{n}.pdf"), rag_conn, f"{n}.pdf")
 
     def tesseract(pages, *_, **__):
+        heard = f"{good}\n{bad}\n{good} too"
         return [parsers.Page(heard, p.page_number, len(heard)) for p in pages], {1, 2}
 
     monkeypatch.setattr(ingestion, "_ocr_scanned_pages", tesseract)
-    _index(_all_ink(tmp_path / "x.pdf"), rag_conn)
-    _wait()
-    texts = [r["text"] for r in rag_conn.execute("SELECT text FROM chunks")]
-    assert len(texts) == 2 and all("tungsten" in t and "Paorory" not in t for t in texts)
+    document_id = _index(_all_ink(tmp_path / "x.pdf"), rag_conn)
+    model.loaded["on"] = True
+    _again()
+    texts = [
+        r["text"]
+        for r in rag_conn.execute("SELECT text FROM chunks WHERE document_id=?", (document_id,))
+    ]
+    assert len(texts) == 2 and all("tungsten" in t and good in t for t in texts)
+    assert all(("Paorory" in t) is (enough == 500) for t in texts)
 
 
 def test_a_long_scan_that_reads_well_is_left_as_it_is():
@@ -212,7 +225,7 @@ def test_the_shortest_first(tmp_path, rag_conn, words, model, monkeypatch):
     long = _index(str(tmp_path / "b.pdf"), rag_conn, "b.pdf")
     order = []
     monkeypatch.setattr(
-        page_reading, "_rewrite", lambda conn, document: order.append(document["id"]) or True
+        page_reading, "_write", lambda conn, document, pages: order.append(document["id"]) or True
     )
     model.loaded["on"] = True
     page_reading.start()
@@ -582,33 +595,287 @@ def test_a_page_cut_while_the_document_is_indexed_is_read_again(tmp_path, rag_co
 
 
 def test_a_document_deleted_or_changed_meanwhile_is_not_written(tmp_path, rag_conn, words, model):
-    model.loaded["on"] = False
-    document_id = _index(_all_ink(tmp_path / "x.pdf"), rag_conn)
-    row = store.get_document(rag_conn, document_id)
-    pages = parsers.parse(row["stored_path"])
-    chunks = ingestion.chunking.chunk_pages(
-        [page_reading._with_reading(p, "copper", True) for p in pages],
-        max_tokens = 100,
-        overlap = 0,
-        count = len,
-    )
-    vectors = [[1.0, 0.0, 0.0, 0.0]] * len(chunks)
     from core.rag import config
 
+    document_id = _indexed(tmp_path, rag_conn, model)
+    row = store.get_document(rag_conn, document_id)
+    before = store.page_chunks(rag_conn, document_id, [1, 2]) | {2: []}
+    chunks = ingestion.chunking.chunk_pages(
+        [parsers.Page("copper", 1), parsers.Page("copper", 2)], max_tokens = 100, overlap = 0, count = len
+    )
+    vectors = [[1.0, 0.0, 0.0, 0.0]] * len(chunks)
     now = config.effective_embedding_model()
-    changed = {**row, "sha256": "other"}
-    assert not store.replace_document_text(rag_conn, changed, chunks, vectors, "words", now)
-    assert not store.replace_document_text(rag_conn, row, chunks, vectors, "another", now)
+
+    def write(
+        document = row,
+        known = before,
+        identity = "words",
+    ):
+        return store.replace_pages(rag_conn, document, known, chunks, vectors, identity, now)
+
+    assert not write(document = {**row, "sha256": "other"})
+    assert not write(identity = "another")
+    assert not write(known = {1: [], 2: []}), "somebody wrote those pages first"
+    assert write() and not write()
     store.delete_document(rag_conn, document_id)
-    assert not store.replace_document_text(rag_conn, row, chunks, vectors, "words", now)
+    assert not write()
     assert rag_conn.execute("SELECT count(*) FROM chunks").fetchone()[0] == 0
+
+
+# ---- what a reading must leave alone (independent review of aae20d7) --------------------------------------------------
+
+SCANNED = "Good scanned sentence about yield and redundancy of the memories, line {n}."
+FIGURE = "TEXT: gain versus frequency [dB]\nSUMMARY: a low pass curve"
+
+
+@pytest.fixture
+def mixed(tmp_path, rag_conn, words, model, monkeypatch):
+    """1 printed with a described figure, 2 a scan Tesseract read well over many lines, 3 by hand with a footer,
+    4 printed. Page 3 is the only one left to read."""
+    scan = "\n".join(SCANNED.format(n = n) for n in range(40))
+
+    def tesseract(pages, *_, **__):
+        return [parsers.Page(scan, 2, len(scan)) if p.page_number == 2 else p for p in pages], {2}
+
+    monkeypatch.setattr(ingestion, "_ocr_scanned_pages", tesseract)
+    monkeypatch.setattr(ingestion.captioner, "caption_images", lambda *a, **k: {1: [FIGURE]})
+    monkeypatch.setattr(parsers, "pages_with_figures", lambda *a, **k: [1])
+    monkeypatch.setattr(parsers, "render_pdf_figure_tiles", lambda *a, **k: [object()])
+    monkeypatch.setattr(page_reading, "drawn_pages", lambda path: [3])
+    # Passages short enough for a page to have several, which overlap.
+    monkeypatch.setattr(embeddings, "chunk_tokens", lambda *_: 120)
+    real, page_reading.start = page_reading.start, lambda: False
+    try:
+        with pymupdf.open() as doc:
+            for text in (
+                PRINTED * 8,
+                "",
+                "",
+                "The last page is about chapter five and nothing else.",
+            ):
+                page = doc.new_page()
+                page.insert_textbox((50, 50, 500, 700), text)
+            _ink(doc[2])
+            doc[2].insert_text((60, 820), "Integrated systems technology   2")
+            doc.save(str(tmp_path / "m.pdf"))
+        ids = ingestion.start_ingestion(
+            SCOPE, None, None, "m.pdf", str(tmp_path / "m.pdf"), caption = True
+        )
+        for worker in list(ingestion._workers.values()):
+            worker.join(60)
+    finally:
+        page_reading.start = real
+    return ids[0]
+
+
+def _rows(conn):
+    return {
+        row["id"]: (row["page_number"], row["text"], row["embedding"])
+        for row in conn.execute(
+            "SELECT c.id, c.page_number, c.text, v.embedding FROM chunks c JOIN chunks_vec v ON v.chunk_id=c.id"
+        )
+    }
+
+
+def test_reading_one_page_leaves_ocr_and_figures_of_the_others(mixed, rag_conn, model, monkeypatch):
+    before = _rows(rag_conn)
+    assert sum(page == 2 for page, *_ in before.values()) > 2
+    embedded = []
+    real = embeddings.encode_with_identity
+    monkeypatch.setattr(
+        embeddings,
+        "encode_with_identity",
+        lambda texts, **k: embedded.extend(texts) or real(texts, **k),
+    )
+    _again()
+
+    after = _rows(rag_conn)
+    others = {key: row for key, row in before.items() if row[0] != 3}
+    assert {
+        key: row for key, row in after.items() if row[0] != 3
+    } == others, "same ids, words and vectors"
+    assert (
+        len(embedded) == 1 and "tungsten" in embedded[0]
+    ), "only the page that was read is embedded"
+    third = [(key, text) for key, (page, text, _) in after.items() if page == 3]
+    assert len(third) == 1 and "Integrated systems technology" in third[0][1]
+    assert third[0][0] in before, "a citation of the page still opens it"
+
+    for asked, page in (("yield redundancy memories", 2), ("low pass curve", 1), ("tungsten", 3)):
+        hits = retrieval.retrieve_lexical(rag_conn, SCOPE, asked, 3)
+        found = store.chunks_by_id(rag_conn, [hit.chunk_id for hit in hits])
+        assert found[hits[0].chunk_id]["page_number"] == page
+    counted = store.get_document(rag_conn, mixed)["num_chunks"]
+    for table in ("chunks", "chunks_fts", "chunks_vec"):
+        assert rag_conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == counted
+    whole = [row["page_number"] for row in store.all_chunks_for_scope(rag_conn, SCOPE)]
+    assert whole == sorted(whole), "a document read from end to end keeps its order"
+
+
+def test_a_page_read_again_keeps_its_own_figure_and_what_ocr_read(mixed, rag_conn, words):
+    """All on the page that is read: print, a description, sentences the model skipped and one it has too."""
+    row = store.get_document(rag_conn, mixed)
+    text = (
+        "Integrated systems technology 2\nThe yield of the redundant memories grows.\nCopper lines and tungsten "
+        f"vias\n12.5 13.5 14.5\n~ | 4 _\n\n[Figure on page 3: {FIGURE}]"
+    )
+    (chunk,) = ingestion.chunking.chunk_pages(
+        [parsers.Page(text, 3)], max_tokens = 900, overlap = 0, count = len
+    )
+    old = store.page_chunks(rag_conn, mixed, [3])
+    from core.rag import config
+
+    assert store.replace_pages(
+        rag_conn,
+        row,
+        {3: old[3]},
+        [chunk],
+        [[1.0, 0, 0, 0]],
+        "words",
+        config.effective_embedding_model(),
+    )
+
+    def page():
+        return page_reading._page_text(store.page_chunks(rag_conn, mixed, [3])[3])
+
+    page_reading._keep(rag_conn, row["sha256"], 3, "Copper lines and", False)
+    assert page_reading._write(rag_conn, row, [3])
+    part = page()
+    for kept in (
+        "Integrated systems",
+        "redundant memories grows",
+        "12.5 13.5",
+        FIGURE.split("\n")[1],
+    ):
+        assert part.count(kept) == 1
+    assert "only in part" in part
+
+    page_reading._keep(rag_conn, row["sha256"], 3, "Copper lines and tungsten vias, by hand.", True)
+    for _ in range(2):  # the second time there is nothing to do
+        assert page_reading._write(rag_conn, row, [3])
+        whole = page()
+        assert whole.count("Read from the picture") == 1 and "only in part" not in whole
+        assert whole.lower().count("tungsten") == 1, "said once"
+        for kept in (
+            "Integrated systems",
+            "redundant memories grows",
+            "12.5 13.5",
+            FIGURE.split("\n")[1],
+        ):
+            assert whole.count(kept) == 1
+        assert "~ |" not in whole
+
+
+def test_a_page_is_put_together_again_from_its_passages(mixed, rag_conn):
+    scan = "\n".join(SCANNED.format(n = n) for n in range(40))
+    rows = store.page_chunks(rag_conn, mixed, [2])[2]
+    assert len(rows) > 2 and page_reading._page_text(rows).split() == scan.split()
+    old = [{**row, "page_char_start": None, "page_char_end": None} for row in rows]
+    assert page_reading._page_text(old).split() == scan.split(), "also before the offsets were kept"
+
+
+def test_a_part_that_reads_well_is_still_a_part_in_a_long_scan(
+    tmp_path, rag_conn, words, model, monkeypatch
+):
+    """Sixty-one pages: OCR that reads well is trusted there, a reading that was begun is not."""
+    monkeypatch.setattr(
+        ingestion,
+        "_ocr_scanned_pages",
+        lambda pages, *_, **__: ([parsers.Page(PRINTED * 3, p.page_number) for p in pages], set()),
+    )
+    model.loaded["on"] = False
+    with pymupdf.open() as doc:
+        for _ in range(61):
+            _ink(doc.new_page(), range(80, 700, 60))
+        doc.save(str(tmp_path / "book.pdf"))
+    document_id = _index(str(tmp_path / "book.pdf"), rag_conn)
+    row = store.get_document(rag_conn, document_id)
+    assert row["pages_to_read"] == "[]"
+
+    page_reading._keep(rag_conn, row["sha256"], 8, PRINTED * 4, False, tries = 0)
+    assert page_reading._write(rag_conn, row, [8])
+    rag_conn.execute("UPDATE documents SET pages_to_read=NULL")  # as the migration does
+    rag_conn.commit()
+    assert page_reading._look_at(rag_conn, store.get_document(rag_conn, document_id)) == [8]
+    model.loaded["on"] = True
+    _again()
+    assert len(model.seen) == 1
+    assert [(page, complete) for page, _, complete, _ in _state(rag_conn)] == [(8, True)]
+    row = store.get_document(rag_conn, document_id)
+    assert row["pages_to_read"] == "[]" and row["error"] is None
+
+    # The same when the file is given again, and only as many times as the limit says.
+    rag_conn.execute("UPDATE page_readings SET complete=0, tries=0")
+    rag_conn.commit()
+    pages = parsers.parse(row["stored_path"])
+    assert page_reading.look(rag_conn, row["sha256"], row["stored_path"], pages)[1] != []
+    model.way["finish"] = "length"
+    rag_conn.execute("UPDATE documents SET pages_to_read=NULL")
+    rag_conn.commit()
+    model.seen.clear()
+    for _ in range(3):
+        _again()
+    assert len(model.seen) == page_reading._MAX_TRIES
+    assert store.get_document(rag_conn, document_id)["error"] == "Pages read only in part: 8"
+
+
+def test_notes_of_others_stay_beside_ours(tmp_path, rag_conn, words, model):
+    document_id = _indexed(tmp_path, rag_conn, model)
+    sha256 = store.get_document(rag_conn, document_id)["sha256"]
+
+    def note(error = None, missing = ()):
+        if error is not None:
+            rag_conn.execute("UPDATE documents SET error=?", (error or None,))
+        page_reading.remember(rag_conn, document_id, missing)
+        return store.get_document(rag_conn, document_id)["error"]
+
+    page_reading._keep(rag_conn, sha256, 1, "", False, tries = 3)
+    assert note("Pages not read: 8") == "Pages not read: 8. Pages that could not be read: 1"
+    assert (
+        note() == "Pages not read: 8. Pages that could not be read: 1"
+    ), "said once, however often"
+    assert note(missing = [2]) == (
+        "Pages not read: 8. Pages still to read from their picture, when no chat is working: 2. "
+        "Pages that could not be read: 1"
+    )
+    page_reading._keep(rag_conn, sha256, 1, "a part", False)
+    assert note() == "Pages not read: 8. Pages read only in part: 1"
+    page_reading._keep(rag_conn, sha256, 1, "all of it", True)
+    assert note() == "Pages not read: 8", "read at last: ours goes, the other stays"
+
+    assert note("Something else. Pages not read: 7, 8", [7]).startswith(
+        "Something else. Pages not read: 8. Pages still"
+    )
+    page_reading._keep(rag_conn, sha256, 7, "all of it", True)
+    page_reading._keep(rag_conn, sha256, 8, "all of it", True)
+    assert note() == "Something else"
+    assert note("Pages not read: 7, 8") is None, "pages the model read are read"
+
+
+def test_the_note_of_the_indexing_and_ours_in_one_run(
+    tmp_path, rag_conn, words, model, monkeypatch
+):
+    """Page 5, a scan Tesseract could not read, and page 2 by hand; then the model reads both."""
+    monkeypatch.setattr(ingestion, "_ocr_scanned_pages", lambda pages, *_, **__: (pages, set()))
+    model.loaded["on"] = False
+    with pymupdf.open(_notes(tmp_path / "a.pdf")) as doc:
+        for _ in range(12):
+            doc.new_page().insert_textbox((50, 50, 500, 700), PRINTED * 4)
+        doc.save(str(tmp_path / "b.pdf"))
+    document_id = _index(str(tmp_path / "b.pdf"), rag_conn)
+    assert store.get_document(rag_conn, document_id)["error"] == (
+        "Pages still to read from their picture, when no chat is working: 2, 5"
+    )
+    model.loaded["on"] = True
+    _again()
+    row = store.get_document(rag_conn, document_id)
+    assert row["error"] is None and row["pages_to_read"] == "[]"
 
 
 def test_off_switch(tmp_path, monkeypatch, rag_conn, model):
     monkeypatch.setattr(page_reading.config, "READ_PAGES", False)
     pages = [parsers.Page("", 1, 0)]
-    assert page_reading.add_readings(rag_conn, "x", _all_ink(tmp_path / "x.pdf"), pages) == (
-        pages,
-        [],
-    )
+    path = _all_ink(tmp_path / "x.pdf")
+    assert page_reading.look(rag_conn, "x", path, pages) == (set(), [])
+    assert page_reading.with_readings(rag_conn, "x", path, pages) is pages
     assert not page_reading.start()

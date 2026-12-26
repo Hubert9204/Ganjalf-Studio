@@ -557,11 +557,8 @@ def _run(
         if is_pdf and ocr is not False:
             row = store.get_document(conn, document_id)
             page_reading.keep(conn, row and row["sha256"], by_model, cut)
-            known, to_read = page_reading.add_readings(
-                conn, row and row["sha256"], stored_path, pages
-            )
-            ocred |= {new.page_number for new, old in zip(known, pages) if new is not old}
-            pages = known
+            known, to_read = page_reading.look(conn, row and row["sha256"], stored_path, pages)
+            ocred |= known
         caption_on = config.CAPTION_IMAGES if caption is None else caption
         # Skip all figure work (PDF rasterization included) without a vision model.
         if caption_on and is_pdf and captioner.vision_endpoint() is not None:
@@ -617,6 +614,9 @@ def _run(
                 pages = captioner.splice_captions(pages, captions)
                 ocred.update(complete_captions)
 
+        if is_pdf and ocr is not False:
+            # After OCR and captions, which it leaves in place.
+            pages = page_reading.with_readings(conn, row and row["sha256"], stored_path, pages)
         unread = scanned_pages - ocred
         if len(unread) > len(pages) // 10:
             if _abort_if_document_deleted(conn, job_id, document_id):
@@ -628,7 +628,7 @@ def _run(
 
         if to_read and not any((page.text or "").strip() for page in pages):
             # Notes all by hand: found by their name until a model that sees has read them.
-            name = f"{os.path.splitext(row['filename'])[0]}\n\n[Page not read yet: it is handwriting or a drawing]"
+            name = f"{os.path.splitext(row['filename'])[0]}\n\n{page_reading.NOT_READ_YET}"
             pages = [parsers.Page(name, to_read[0], len(name))]
         _progress(conn, job_id, "chunking", 0.6)
         count = embeddings.token_counter(model_name)
@@ -685,12 +685,11 @@ def _run(
             return
         # A blank or ruined page does not cost the user the other three hundred, but is told.
         note = f"Pages not read: {', '.join(map(str, sorted(unread)))}" if unread else None
-        if is_pdf:
-            page_reading.remember(conn, document_id, to_read)
-            note = note or page_reading.note(conn, document_id, to_read)
         store.set_document_status(
             conn, document_id, "completed", num_chunks = len(chunks), error = note
         )
+        if is_pdf:
+            page_reading.remember(conn, document_id, to_read)
         _replace_old_document(conn, replaces, stored_path, document_id)
 
         _set_job(conn, job_id, status = "completed", stage = "done", progress = 1.0)

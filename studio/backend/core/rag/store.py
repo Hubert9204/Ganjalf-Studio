@@ -6,6 +6,7 @@ incrementally; scope kb_<id>/thread_<id> is the vec0 partition key."""
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import math
 import os
@@ -603,17 +604,35 @@ def replace_document_vectors(
     return True
 
 
-def replace_document_text(
+def page_chunks(conn: sqlite3.Connection, document_id: str, pages) -> dict[int, list[dict]]:
+    """The passages of these pages, in the order of the page."""
+    out: dict[int, list[dict]] = {}
+    for row in conn.execute(
+        "SELECT id, text, page_number, source_page_index, chunk_index, page_char_start, page_char_end "
+        "FROM chunks WHERE document_id=? AND page_number IN (SELECT value FROM json_each(?)) "
+        "ORDER BY page_number, page_char_start, chunk_index",
+        (document_id, json.dumps(sorted(pages))),
+    ):
+        out.setdefault(row["page_number"], []).append(dict(row))
+    return out
+
+
+def replace_pages(
     conn: sqlite3.Connection,
     document: dict,
+    before: dict[int, list[dict]],
     chunks,
     vectors,
     identity: str,
     model_name: str,
     regions = None,
 ) -> bool:
-    """Write a document's passages again in place, under the same id. ``document`` is the row that was read: a
-    delete, another file, a re-embed or a model switch in between wins, and False is returned."""
+    """Write the passages of some pages again, in place; those of every other page keep text, vector and id.
+
+    ``before`` is what page_chunks gave for those pages, ``chunks`` all their passages now. A page's new passages
+    take its old ids, so a citation still opens that page; those in excess go after the last. ``document`` is the
+    row that was read: a delete, another file, a re-embed, a model switch or another writer of the same pages in
+    between wins, and False is returned."""
     if len(vectors) != len(chunks) or not chunks:
         raise ValueError(f"{len(chunks)} chunks but {len(vectors)} vectors")
     document_id = document["id"]
@@ -630,32 +649,56 @@ def replace_document_text(
             # A document of another model is re-embedded first: that is the owner's to start.
             or not config.embedding_identity_matches(row["embedding_model"], identity)
             or config.effective_embedding_model(fresh = True) != model_name
+            or page_chunks(conn, document_id, before)
+            != {n: rows for n, rows in before.items() if rows}
         ):
             conn.rollback()
             return False
         scope = row["scope"]
         rag_db.ensure_vec(conn, len(vectors[0]), document_id)
-        rag_db._delete_documents_chunks(conn, [document_id])
-        rowids = []
+        old = [chunk["id"] for rows in before.values() for chunk in rows]
+        for start in range(0, len(old), _ID_BATCH):
+            batch = old[start : start + _ID_BATCH]
+            marks = ",".join("?" * len(batch))
+            conn.execute(f"DELETE FROM chunks_fts WHERE chunk_id IN ({marks})", batch)
+            conn.execute(f"DELETE FROM chunks_vec WHERE chunk_id IN ({marks})", batch)
+            conn.execute(f"DELETE FROM chunks WHERE id IN ({marks})", batch)
+        free = {number: [chunk["chunk_index"] for chunk in rows] for number, rows in before.items()}
+        used = {index for indexes in free.values() for index in indexes}
+        last = conn.execute(
+            "SELECT coalesce(max(chunk_index), -1) FROM chunks WHERE document_id=?", (document_id,)
+        ).fetchone()[0]
+        following = max([last, *used]) + 1
         for i, (chunk, vector) in enumerate(zip(chunks, vectors)):
+            own = free.get(chunk.page_number)
+            if own:
+                index = own.pop(0)
+            else:
+                index, following = following, following + 1
             place = regions[i] if regions and i < len(regions) else None
-            _insert_chunk(conn, scope, document_id, chunk, json.dumps(place) if place else None)
-            rowids.append(
-                conn.execute(
-                    "INSERT INTO chunks_vec(scope, chunk_id, embedding) VALUES(?,?,?)",
-                    (scope, f"{document_id}:{chunk.chunk_index}", _f32(vector)),
-                ).lastrowid
+            _insert_chunk(
+                conn,
+                scope,
+                document_id,
+                dataclasses.replace(chunk, chunk_index = index),
+                json.dumps(place) if place else None,
             )
-        # Written even when equal: the trigger on this column is what tells the vector caches.
+            conn.execute(
+                "INSERT INTO chunks_vec(scope, chunk_id, embedding) VALUES(?,?,?)",
+                (scope, f"{document_id}:{index}", _f32(vector)),
+            )
+        # The model written even when equal: the trigger on this column is what tells the vector caches.
         conn.execute(
-            "UPDATE documents SET embedding_model=?, num_chunks=? WHERE id=?",
-            (identity, len(chunks), document_id),
+            "UPDATE documents SET embedding_model=?, "
+            "num_chunks=(SELECT count(*) FROM chunks WHERE document_id=documents.id) WHERE id=?",
+            (identity, document_id),
         )
         conn.commit()
     except Exception:
         conn.rollback()
         raise
-    _remember_vec_rowids(conn, document_id, rowids)
+    with _vec_rowids_lock:
+        _vec_rowids.pop((_db_file(conn), document_id), None)
     return True
 
 
@@ -1378,7 +1421,8 @@ def all_chunks_for_scope(conn: sqlite3.Connection, scope) -> list[dict]:
         f"(SELECT 1 FROM linked_folder_retired_scopes r WHERE r.scope=d.scope) "
         f"AND (d.linked_folder_id IS NULL OR EXISTS "
         f"(SELECT 1 FROM linked_folder_files ff WHERE ff.document_id=d.id)) "
-        f"ORDER BY d.created_at, c.document_id, c.chunk_index",
+        # By page: passages added later to a page (replace_pages) have an index after the last.
+        f"ORDER BY d.created_at, c.document_id, c.source_page_index, c.chunk_index",
         list(scopes),
     ).fetchall()
     return [dict(r) for r in rows]
