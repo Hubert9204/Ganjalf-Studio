@@ -252,7 +252,7 @@ def test_two_updates_in_a_row_the_second_after_python_was_used(computer):
     code, said = computer.update()
     assert code == 0 and computer.commit == target
     second = computer.wait()
-    assert second != first and f"PID {second}" in said and "avviato da un terminale" in said
+    assert second != first and f"PID {second}" in said and "avviato a mano" in said
 
     assert f"pid={second}," in computer.seen_by_ss()
     computer.uses_python()
@@ -343,6 +343,34 @@ def test_what_is_not_certain_is_refused_and_nothing_changes(computer, case):
     assert code == 1 and said_why in said and "Nessun processo fermato" in said
     assert computer.commit == before and Path(f"/proc/{pid}").exists()
     assert not any(e.startswith("term") for e in computer.events())
+
+
+def test_the_service_it_was_started_from_is_left_alone(computer):
+    """A desktop may run the terminal itself as a service of the user, with other work in it."""
+    terminal = f"terminale-{computer.port}"
+    sets = [
+        f"--setenv={k}={v}"
+        for k, v in computer.env.items()
+        if k.startswith("GANJALF") or k == "HOME"
+    ]
+    subprocess.run(
+        ["systemd-run", "--user", "--quiet", f"--unit={terminal}"]
+        + [f"--working-directory={computer.repo}", *sets]
+        + ["bash", "-c", "bash scripts/ganjalf-launch.sh; sleep 300"],
+        check = True,
+    )
+    try:
+        first = computer.wait()
+        computer.uses_python()
+        computer.publish("due")
+        code, said = computer.update()
+        assert code == 0 and "avviato a mano" in said and "la chiudo" not in said
+        assert f"chiuso bene {first}" in computer.events() and computer.servers() != [first]
+        active = subprocess.run(["systemctl", "--user", "is-active", "--quiet", terminal])
+        assert active.returncode == 0
+    finally:
+        subprocess.run(["systemctl", "--user", "kill", "--signal=KILL", terminal], check = False)
+        subprocess.run(["systemctl", "--user", "reset-failed", terminal], capture_output = True)
 
 
 def test_the_port_of_somebody_else_is_not_ours(computer):

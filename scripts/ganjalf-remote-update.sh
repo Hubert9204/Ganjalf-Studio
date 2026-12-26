@@ -132,8 +132,13 @@ find_server() {
     B_PID=""
     return 1
   fi
+  # Only a unit an update made is ours to wait for, to read and to close. Any other (the terminal it was
+  # started from, a service of the system) has other work in it.
   B_UNIT="$(basename "$B_GROUP")"
-  case "$B_UNIT" in *.service) ;; *) B_UNIT="" ;; esac
+  case "$B_UNIT" in "$UNIT_PREFIX"*.service) ;; *) B_UNIT="" ;; esac
+  if [ -n "$B_UNIT" ] && [ "$(user_systemd show "$B_UNIT" -p ControlGroup --value 2>/dev/null)" != "$B_GROUP" ]; then
+    B_UNIT=""
+  fi
   # What was said of older records no longer matters.
   B_WHY=""
 }
@@ -191,7 +196,7 @@ main() {
   fi
 
   if find_server; then
-    say "Backend: PID $B_PID, porta $PORT su $B_HOST, unita' ${B_UNIT:-nessuna (avviato da un terminale)}"
+    say "Backend: PID $B_PID, porta $PORT su $B_HOST, unita' ${B_UNIT:-nessuna di questo script (avviato a mano, in $(basename "$B_GROUP"))}"
     [ -z "$B_UNIT" ] || tell_unit "$B_UNIT"
   else
     say "Backend non identificato: $B_WHY"

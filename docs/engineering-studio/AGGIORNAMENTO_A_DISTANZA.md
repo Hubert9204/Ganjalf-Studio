@@ -29,6 +29,9 @@ server di colpo. Lo script manda **un solo** SIGTERM, al server; non manda mai S
 
 ## Che cosa fa
 
+Le impostazioni si leggono, e la chiusura si aspetta, solo da un'unità `ganjalf-update-*`. Se Ganjalf è stato avviato a mano, il terminale o il servizio in cui gira non si tocca: la prima versione,
+installata il 26 dicembre alle 11:32 e mai usata per aggiornare, avrebbe potuto chiuderlo. L'ha scoperto la CI.
+
 Blocco contro due esecuzioni insieme → checkout sul ramo giusto e pulito → `git fetch` → solo avanzamento diretto → identifica → SIGTERM → aspetta la chiusura e la porta libera →
 `git merge --ff-only` → nuova unità `ganjalf-update-<istante>` con le impostazioni di prima (rete di casa compresa) → controlla PID, unità, porta e `/api/health`.
 
@@ -47,7 +50,7 @@ Blocco contro due esecuzioni insieme → checkout sul ramo giusto e pulito → `
 
 ## Prove
 
-`studio/backend/tests/test_ganjalf_remote_update.py`: 18 prove superate il 26 dicembre in un ambiente isolato, con `systemd --user` vero, il lanciatore vero e un **server finto** che scrive lo stesso
+`studio/backend/tests/test_ganjalf_remote_update.py`: 19 prove superate il 26 dicembre in un ambiente isolato, con `systemd --user` vero, il lanciatore vero e un **server finto** che scrive lo stesso
 file, si nasconde allo stesso modo ed esce di colpo al secondo SIGTERM. Fra queste, due aggiornamenti di seguito con il secondo dopo che la protezione ha nascosto il PID. Senza `systemd --user`, o da
 root, le prove risultano saltate.
 
