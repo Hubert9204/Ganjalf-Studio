@@ -41,7 +41,7 @@ Sul computer del proprietario, versione `3c279a0`, con Qwen4-35B-A3B Q6 (circa 3
 
 Visto anche: un secondo account usa il modello già caricato senza ricaricarlo.
 
-Le prove 7 e 8 vanno ripetute con dieci domande e con libri veri. Le altre non sono ancora state fatte.
+Le prove 7 e 8 sono state ripetute il 26 dicembre con dieci domande e dispense vere: vedi in fondo.
 
 Difetto trovato: in una simulazione lunga il disegno delle onde non mostrava i valori dei bus, e il modello ha perso tempo a ricostruirli. Ora il
 disegno copre il tratto in cui si leggono, e i primi valori di ogni segnale arrivano anche come testo. Da rivedere dal vivo.
@@ -170,3 +170,23 @@ otto ore e la quota sul consumo di un giorno; `calculate` è offerto per i probl
 Con `f47f8eb`, alla stessa mensola e alla domanda «al centro o verso i lati?»: «verso i lati, nettamente», giusto. Il boiler con il termostato è provato solo dai test, non dal vivo.
 
 La prima chiamata continua spesso a fallire, sui nomi facoltativi: costa una decina di secondi e il modello si corregge da sé. **Non risolto.**
+
+## Prove 7 e 8 su dispense vere, 26 dicembre 2026
+
+Versione `f47f8eb`, Qwen4-35B-A3B a 6 bit, chat nuove, nessuno strumento nominato. Ogni formula è stata confrontata con la pagina stampata.
+
+**Prova 8, superata: 10 su 10.** Dieci argomenti assenti dalle dispense: in tutti l'ha detto. Uno compariva di passaggio, e ha scritto «parzialmente».
+
+**Prova 7, non superata: 8 su 10.** Sette giuste e una dichiarata non scritta come formula nelle dispense (non ricontrollato in tutti i documenti). Due sbagliate, tutte e due segnate «letta bene, verificata sulla pagina originale»:
+
+| Formula | Stampato | Scritto da Qwen |
+|---|---|---|
+| quantizzazione uniforme | `Int(r/S) − Z`, `S = (β−α)/(2^b − 1)` | `+ Z`, `2^(b+1) − 1` |
+| frequenza di un filtro del secondo ordine | `1/(2π √(mn) RC)` | anche `RC` sotto la radice |
+
+Una delle giuste viene da una dispensa insolita (lo stesso `1/T` in una trasformata e nella sua inversa): l'ha copiata com'è e l'ha fatto notare. Ha però detto di aver riletto dalle pagine tutte e
+cinque le formule della prima richiesta, e una, giusta, l'aveva solo trovata con la ricerca.
+
+**Causa**: la pagina era disegnata a 130 punti per pollice, ma ogni immagine degli strumenti veniva ridotta a 1024 di lato prima di arrivare al modello, cioè circa 87 punti per pollice: a quella misura segni ed esponenti
+si confondono. **Corretto in `da6fbd1`**: arriva com'è disegnata, senza margini vuoti, fino a 170 punti per pollice (più piccola solo se nella chat resta poco spazio), e il risultato chiede di copiare dall'immagine e di non
+chiamare verificato ciò che non è stato confrontato.

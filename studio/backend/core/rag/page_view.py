@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 import os
 import re
 
@@ -15,6 +16,8 @@ from core.inference.document_page_tool import VIEW_DOCUMENT_PAGE
 from storage import rag_db
 
 from . import config
+
+logger = logging.getLogger(__name__)
 
 # A minus or an exponent of a note set in 10 points needs this much; the picture is sent as drawn (AS_TAKEN_TOOLS).
 _DPI = 170
@@ -131,9 +134,12 @@ def view_document_page(
         return f"Error: {document['filename']} has {picture} pages: there is no page {number}."
     from core.inference.mcp_images import SENTINEL
 
+    roots = _roots(path, number)
+    if roots:
+        body = body.replace("√", "√(how far it reaches is written below)")
     return (
         f"{head}. Its text, as far as it could be read (signs, exponents, fractions and roots are lost in it):\n"
-        f"{body or '(none)'}\n[Copy formulas from the picture of the page: every sign, what is an exponent, what is "
+        f"{body or '(none)'}\n{roots}[Copy formulas from the picture of the page: every sign, what is an exponent, what is "
         "under the line of a root. Then check that they agree with each other and with their units. Say which "
         "part you cannot see clearly: do not call a formula verified unless you compared it.]\n"
         + SENTINEL
@@ -163,6 +169,30 @@ def _picture(
 
     drawn = draw()
     return drawn if isinstance(drawn, int) else base64.b64encode(drawn).decode("ascii")
+
+
+def _roots(path: str, number: int) -> str:
+    from .page_roots import roots_of
+    from .parsers import mupdf_serialized
+
+    @mupdf_serialized
+    def measure() -> list[str]:
+        import pymupdf
+        with pymupdf.open(path) as pdf:
+            return roots_of(pdf[number - 1])
+
+    try:
+        found = measure()
+    except Exception:  # noqa: BLE001 -- the page is worth showing without them
+        logger.debug("roots of a page not measured", exc_info = True)
+        return ""
+    if not found:
+        return ""
+    return (
+        "[Roots of this page, measured on their printed line. Only what is inside the brackets is under the root: "
+        + " ; ".join(found)
+        + "]\n"
+    )
 
 
 def _printed_part(page):

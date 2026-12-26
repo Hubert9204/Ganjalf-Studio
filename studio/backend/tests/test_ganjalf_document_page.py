@@ -189,3 +189,84 @@ def test_a_page_with_handwriting_turned_or_nearly_empty_stays_whole():
 def test_the_model_is_told_to_copy_from_the_picture(notes):
     said = page_view.view_document_page({"document": "opamp.pdf", "page": 1}, notes)
     assert "Copy formulas from the picture" in said.split(SENTINEL)[0]
+
+
+def _root(
+    page,
+    x,
+    y,
+    under,
+    after = "",
+    *,
+    size = 11,
+    index = "",
+    nested = False,
+):
+    """A root as a typesetter prints it: the sign, a line from its right end over what it covers, the rest."""
+    if index:
+        page.insert_text(
+            (x + 0.2 * size, y - 0.5 * size), index, fontname = "tiit", fontsize = size * 0.6
+        )
+    page.insert_text((x, y), "\u221a", fontname = "china-s", fontsize = size)
+    start = x + size  # that font gives every sign a square
+    end = start + pymupdf.get_text_length(under, "tiit", size)
+    page.draw_line((start, y - 0.85 * size), (end, y - 0.85 * size), width = 0.4)
+    if nested:
+        page.draw_line((start + 1, y - 0.3 * size), (end - 1, y - 0.3 * size), width = 0.4)
+    page.insert_text((start, y), under, fontname = "tiit", fontsize = size)
+    page.insert_text((end + 0.2, y), after, fontname = "tiit", fontsize = size)
+
+
+@pytest.mark.parametrize(
+    ("under", "after", "extra", "said"),
+    [
+        ("mn", "RC", {}, ["√(mn)RC"]),
+        ("mnRC", "", {}, ["√(mnRC)"]),
+        ("ab", "c", {"index": "3"}, ["[root of index 3](ab)c"]),
+        ("ab", "c", {"nested": True}, []),
+    ],
+)
+def test_a_root_reaches_as_far_as_its_line(under, after, extra, said):
+    """The text of both first pages is the same: "√ mnRC"."""
+    from core.rag.page_roots import roots_of
+
+    page = pymupdf.open().new_page()
+    _root(page, 100, 200, under, after, **extra)
+    assert roots_of(page) == said
+
+
+def test_a_sign_without_a_line_is_not_measured():
+    from core.rag.page_roots import roots_of
+
+    page = pymupdf.open().new_page()
+    page.insert_text((100, 200), "\u221a", fontname = "china-s", fontsize = 11)
+    page.insert_text((110, 200), "mn", fontname = "tiit", fontsize = 11)
+    page.draw_line((60, 150), (400, 150), width = 0.4)
+    assert roots_of(page) == []
+    assert roots_of(pymupdf.open().new_page()) == []
+
+
+def test_the_roots_go_with_the_page_and_a_failure_does_not_hide_it(
+    rag_conn, stub_embeddings, monkeypatch
+):
+    from core.rag import page_roots
+    from utils.paths import ensure_dir, rag_uploads_root
+
+    path = ensure_dir(rag_uploads_root()) / "filter.pdf"
+    with pymupdf.open() as pdf:
+        page = pdf.new_page()
+        page.insert_text((60, 100), "The frequency of the filter is one over two pi times this:")
+        _root(page, 100, 200, "mn", "RC")
+        pdf.save(str(path))
+    _ingest(rag_conn, "t1", path.name, path)
+    ask = {"document": "filter.pdf", "page": 1}
+    said = page_view.view_document_page(ask, {"thread_id": "t1"}).split(SENTINEL)[0]
+    assert "is under the root: √(mn)RC]" in said
+    assert "√ " not in said
+
+    def broken(page):
+        raise RuntimeError("no")
+
+    monkeypatch.setattr(page_roots, "roots_of", broken)
+    said = page_view.view_document_page(ask, {"thread_id": "t1"})
+    assert "measured on their printed line" not in said and SENTINEL in said
