@@ -95,6 +95,10 @@ def _direct_llama_slot():
         return contextlib.nullcontext()
 
 
+class CutShort(str):
+    """An answer the model did not end: max_tokens, or a server that does not say why it stopped."""
+
+
 def _vision_complete(
     base_url: str,
     model: str,
@@ -104,7 +108,6 @@ def _vision_complete(
     timeout: float,
     max_tokens: int,
     temperature: float = 0.0,
-    on_cut: Callable[[], None] | None = None,
 ) -> str | None:
     """One image-in / text-out call to the loaded vision model's OpenAI-compatible
     endpoint. Returns the stripped text or ``None`` on empty/failure (non-fatal)."""
@@ -142,10 +145,9 @@ def _vision_complete(
             r.raise_for_status()
             choice = r.json()["choices"][0]
             text = choice["message"]["content"]
+        text = text.strip()
         # The words that came are used; whoever keeps them must know that the page goes on.
-        if on_cut is not None and choice.get("finish_reason") != "stop":
-            on_cut()
-        return text.strip() or None
+        return (text if choice.get("finish_reason") == "stop" else CutShort(text)) or None
     except Exception:  # noqa: BLE001 - a failed vision call is non-fatal
         logger.debug("vision request failed", exc_info = True)
         return None
@@ -162,13 +164,7 @@ def _caption_one(base_url: str, model: str, image_bytes: bytes, timeout: float) 
     )
 
 
-def _ocr_one(
-    base_url: str,
-    model: str,
-    image_bytes: bytes,
-    timeout: float,
-    on_cut: Callable[[], None] | None = None,
-) -> str | None:
+def _ocr_one(base_url: str, model: str, image_bytes: bytes, timeout: float) -> str | None:
     return _vision_complete(
         base_url,
         model,
@@ -176,7 +172,6 @@ def _ocr_one(
         prompt = _OCR_PROMPT,
         timeout = timeout,
         max_tokens = config.OCR_MAX_TOKENS,
-        on_cut = on_cut,
     )
 
 
@@ -233,8 +228,9 @@ def ocr_pages(
     out: dict[int, str] = {}
     selected = sorted(page_pngs)[: config.OCR_MAX_PAGES]
     for index, page_num in enumerate(selected, 1):
-        told = {} if cut is None else {"on_cut": lambda number = int(page_num): cut.add(number)}
-        text = _ocr_one(base_url, model, page_pngs[page_num], config.OCR_TIMEOUT_S, **told)
+        text = _ocr_one(base_url, model, page_pngs[page_num], config.OCR_TIMEOUT_S)
+        if cut is not None and isinstance(text, CutShort):
+            cut.add(int(page_num))
         if text:
             out[int(page_num)] = _collapse_runaway(text)
         if on_progress is not None:

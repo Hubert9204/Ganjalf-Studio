@@ -169,22 +169,26 @@ def test_what_answers_in_the_language_of_the_question_stays_first(two_languages,
 
 def test_a_translation_is_searched_beside_the_question(two_languages, rag_conn, monkeypatch):
     asked = []
+    english = "return value of mutex release called from an ISR"
 
     def dense(conn, scope, query, k, **_):
         asked.append(query)
-        # Its meaning is missed in both languages: only the English words can find it.
-        others = [(c, s) for c, s in two_languages if c != "d50:0"]
-        ranked = others if query == QUESTION else [*others[25:], *others[:25]]
+        # The Italian question misses the page altogether; the English one has it fourth.
+        others = [c for c, _ in two_languages if c != "d50:0"]
+        ranked = (
+            others if query != english else [*others[25:28], "d50:0", *others[28:], *others[:25]]
+        )
         return [
             retrieval.Hit(c, 0.6 - n / 1000, dense_score = 0.6 - n / 1000)
-            for n, (c, _) in enumerate(ranked)
+            for n, c in enumerate(ranked)
         ][:k]
 
     monkeypatch.setattr(retrieval, "retrieve_dense", dense)
-    english = "return value of mutex release called from an ISR"
     hits = retrieval.retrieve_hybrid(rag_conn, SCOPE, QUESTION, k = 5, translation = english)
     assert asked == [QUESTION, english]
-    assert "d50:0" in [h.chunk_id for h in hits], "found by its English words"
+    assert hits[0].chunk_id == "d50:0"
+    alone = retrieval.retrieve_hybrid(rag_conn, SCOPE, "Che cosa restituisce il rilascio?", k = 5)
+    assert "d50:0" not in [h.chunk_id for h in alone]
     asked.clear()
     retrieval.retrieve_hybrid(rag_conn, SCOPE, QUESTION, k = 5, translation = f" {QUESTION.upper()} ")
     assert asked == [QUESTION]
