@@ -38,6 +38,10 @@ def _said(*steps, **more):
         ("0.5 * 1.2 kg/m^3 * (30 m/s)^2 in Pa", "540 Pa"),
         ("80 kg*g0 in N", "784.532 N"),
         ("-3 V + 1 V", "-2 V"),
+        ("37.5 kNm/(160 MPa) in cm^3", "234.375 cm^3"),
+        ("12 kN/m*(5 m)^2/8 in kNm", "37.5 kNm"),
+        ("40 mNm*2 in Nmm", "80 Nmm"),
+        ("500 nm in um", "0.5 um"),
         ("-5 degC", "268.15 K"),
         ("-5 degC in degC", "-5 degC"),
         ("20 degC - -5 degC", "25 K"),
@@ -136,3 +140,14 @@ def test_through_the_tool_and_without_asking_first(tmp_path):
     assert said["results"] == {"P": "10 W"}
     assert is_potentially_unsafe_tool_call("calculate", {"steps": []}) is False
     assert list(tmp_path.iterdir()) == []
+
+
+def test_steps_that_cannot_be_read_are_all_said_with_what_to_write():
+    """Four calls of Qwen for one exercise on a beam: each brought back one error, and none said how to go on."""
+    error = _said(
+        "M = q*L^2/8 = 12 kN/m * (5 m)^2 / 8", "W = 3 m^3", "Wc = W / 10000 cm^3 per mm^3"
+    )["error"]
+    assert "step 1" in error and "One = in a step" in error and "step 3" in error
+    error = _said("W = 234375 mm^3", "Wc = W/(1 cm*1 cm) in cm^3")["error"]
+    assert "'x = value in unit'" in error
+    assert _said("W = 234375 mm^3", "Wc = W in cm^3")["results"]["Wc"] == "234.375 cm^3"

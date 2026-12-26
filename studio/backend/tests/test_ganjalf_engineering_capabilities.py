@@ -725,6 +725,11 @@ def test_where_people_can_get_hurt_a_qualified_person_comes_first(tmp_path):
 def test_a_part_of_a_building_is_not_worked_out(tmp_path):
     answer = _beam(tmp_path, if_it_breaks = "part_of_a_building", material = "steel")
     assert not answer["ok"] and "results" not in answer and "structural engineer" in answer["error"]
+    # A student's exercise on a floor beam is not somebody's wall.
+    assert (
+        "exercise for study" in answer["error"]
+        and "exercise for study" in catalogue.NOT_HERE.lower()
+    )
     assert not list(tmp_path.iterdir())
 
 

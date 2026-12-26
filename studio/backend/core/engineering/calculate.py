@@ -96,6 +96,9 @@ _UNITS: dict[str, tuple[float, tuple[float, ...], bool]] = {
     "J": (1, _dims(kg = 1, m = 2, s = -2), True),
     "eV": (1.602176634e-19, _dims(kg = 1, m = 2, s = -2), True),
     "N": (1, _dims(kg = 1, m = 1, s = -2), True),
+    # A moment, and never a nanometre (nm) or a millinewton metre by mistake: the letters say which.
+    "Nm": (1, _dims(kg = 1, m = 2, s = -2), True),
+    "Nmm": (1e-3, _dims(kg = 1, m = 2, s = -2), False),
     "Pa": (1, _dims(kg = 1, m = -1, s = -2), True),
     "bar": (1e5, _dims(kg = 1, m = -1, s = -2), True),
     "T": (1, _dims(kg = 1, s = -2, A = -1), True),
@@ -429,7 +432,16 @@ def _read(text: str, number: int) -> Step:
     try:
         tree = ast.parse(_source(expression), mode = "eval").body
     except (SyntaxError, ValueError, MemoryError, RecursionError):
-        raise EngineeringError(f"step {number} cannot be read: {text.strip()[:80]!r}") from None
+        hint = (
+            ". One = in a step: the name, then only the expression with its numbers"
+            if re.search(r"(?<![=<>!])=(?!=)", expression)
+            else ". After 'in' goes only a unit, such as cm^3"
+            if re.search(r"\d\s+[A-Za-z]\S*\s+per\b", expression)
+            else ""
+        )
+        raise EngineeringError(
+            f"step {number} cannot be read: {text.strip()[:80]!r}{hint}"
+        ) from None
     return Step(name or f"step{number}", tree, (shown_in or "").strip(), text.strip())
 
 
@@ -468,7 +480,10 @@ def show(quantity: Quantity, wanted: str = "") -> str:
         except SyntaxError:
             raise EngineeringError(f"{wanted[:40]!r} is not a unit") from None
         if size.dims != quantity.dims:
-            raise EngineeringError(f"{dims_text(quantity.dims)} cannot be shown in {wanted}")
+            raise EngineeringError(
+                f"{dims_text(quantity.dims)} cannot be shown in {wanted}. To see a value in another unit write only "
+                "'x = value in unit': it is converted, no factor is needed"
+            )
         return f"{_number(quantity.value / size.value)} {wanted}"
     if quantity.plain:
         return _number(quantity.value)
@@ -493,7 +508,15 @@ def simulate(
         given = [line for line in re.split(r"[;\n]", given) if line.strip()]
     if not isinstance(given, list) or not given or len(given) > _MAX_STEPS:
         raise EngineeringError(f"steps is a list of 1 to {_MAX_STEPS} lines, 'name = expression'")
-    steps = [_read(str(text), number) for number, text in enumerate(given, 1)]
+    steps, unread = [], []
+    for number, text in enumerate(given, 1):
+        try:
+            steps.append(_read(str(text), number))
+        except EngineeringError as exc:
+            unread.append(str(exc))
+    if unread:
+        # All at once: one at a time, four calls went by for a beam of an exercise.
+        raise EngineeringError("; ".join(unread[:6]))
     names = _run(steps, {})
     results = {}
     for number, step in enumerate(steps, 1):

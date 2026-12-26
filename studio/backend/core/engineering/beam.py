@@ -171,7 +171,8 @@ def _bend(job: Job) -> dict:
             "nothing is worked out for a part of a building, and it must not be worked out in another way either: no "
             "size, no section, no estimate. Tell the user that it needs a structural engineer before any work or "
             "purchase, and help to prepare: which wall or floor it is, its length and thickness, what stands above, the "
-            "age of the building, plans if there are any, photographs"
+            "age of the building, plans if there are any, photographs. Only an exercise for study, with its data "
+            "given, can be worked out: with calculate, and called an exercise"
         )
     stiffness, strength, _, later = MATERIALS[v["material"]]
     strength *= 1e6
