@@ -74,6 +74,19 @@ Scrivi i dati **con le unità**: «12 V», «4,7 kΩ», «100 nF». Ganjalf segn
 - «Dimensiona la resistenza per un LED da 2 V e 15 mA alimentato a 5 V, valore E24.»
 - «Quanto può variare la frequenza di taglio se R è all’1% e C al 10%?»
 
+## Come faccio a chiedere se una cosa si scalda, si piega o basta
+
+Racconta il problema come lo diresti a un amico, senza nominare strumenti: «vorrei mettere il PC in un mobile, si scalderà troppo?»,
+«ho una mensola che si imbarca con i libri».
+
+1. Ganjalf ti chiede solo le misure che può sapere soltanto tu e ti dice come trovarle. Se un valore non lo sai, dai una forbice: «tra 250 e 350 W».
+2. Fa il conto in due modi diversi e, se non coincidono, non ti dà il risultato.
+3. Ti dice la risposta, la forbice, che cosa ha supposto e che cosa resta fuori. Nella cartella della chat trovi grafico, dati e modello
+   (`thermal/` o `mechanics/`).
+
+È una stima, non una misura. Se qualcuno può farsi male (un soppalco, un ponticello, un'altalena) Ganjalf non dà la misura con cui costruire: serve
+un tecnico. Oggi copre calore, travi e mensole, circuiti e conti con le unità; per il resto dice che non è coperto.
+
 ## Come faccio a simulare un circuito
 
 1. Descrivi il circuito, i valori e che cosa vuoi sapere.

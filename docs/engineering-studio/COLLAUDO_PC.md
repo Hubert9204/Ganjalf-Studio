@@ -97,3 +97,23 @@ Una misura intermedia, fatta dopo il cambio di modello, era tornata identica all
 Quel ricalcolo è stato avviato a mano, perché in `38c7136` quello automatico si fermava subito, ed è durato circa 30 minuti con il modello di chat caricato.
 **Quello automatico è stato visto dal vivo** con `f5e81d6` il 26 dicembre alle 01:16, in un secondo account: 206 documenti fermi, una domanda sulle dispense, e il lavoro
 è partito da solo.
+
+## Problemi raccontati a parole, 26 dicembre 2026
+
+Tutto con Qwen4-35B-A3B a 6 bit, nell'account di prova.
+
+**Prima, versione `5575928`, dal vivo.** «Vorrei mettere il PC in un mobile e capire se si scalderà troppo, aiutami a capire che dati ti servono»: buone
+domande. Dati i valori a parole (mobile chiuso di 100 x 50 x 45 cm, un buco di 10 x 6, RTX 4060 e i7, 27 °C, tre ore): nessuno strumento usato, portata d'aria
+inventata, «100 °C sopra l'ambiente» e «50-70 °C» nella stessa frase, lo scarico dell'aria calda consigliato sul fondo.
+
+**Dopo, su carta.** Il computer non ha ancora la versione nuova: a Qwen è stata incollata la descrizione dello strumento, le sue chiamate sono state eseguite a mano
+in un altro ambiente e il risultato gli è stato riportato. Dice come sceglie e come scrive, **non** che dal vivo funzioni.
+
+| Prova | Esito |
+|---|---|
+| Otto richieste mescolate (PC nel mobile, mensola, ponticello, carbonara, LED, tubo, boiler, frigorifero) | prima mossa giusta in 8 su 8; nessuna chiamata per carbonara e frigorifero |
+| Dati del mobile a parole | primo tentativo sbagliato: `free_faces` inteso come «facce con un buco», numeri senza unità. Corretti lo strumento e la scheda; secondo tentativo giusto |
+| Risposta finale | 80-140 °C, «così non si può»; dati dell'utente, stime e valori presi distinti. Confondeva portata reale e di etichetta e proponeva lo scarico sul retro, contro il muro: ora il risultato dice l'una e l'altra, e dove |
+| Ponticello per un'auto da 1500 kg | rimando al tecnico giusto, ma concedeva il passaggio a piedi e «una sola volta, piano». Corretto l'avviso: alla seconda prova nessun uso concesso. Il codice ora non dà la misura |
+
+**Da rifare dal vivo dopo l'aggiornamento**, in chat nuove, senza nominare strumenti: le stesse richieste, una con dati mancanti, una fuori portata e un filtro RC.

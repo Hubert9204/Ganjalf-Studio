@@ -9,6 +9,7 @@
 | M4 strumenti | conti con le unità, simulazione analogica e digitale collegate (sotto); provate con un modello vero; mancano KiCad e PlatformIO |
 | M5-M8 | non iniziate |
 | M9 riscontri | segnalazioni raccolte; trasformarle in prove è ancora un lavoro a mano |
+| Multidisciplinare | registro delle capacità, termica e travi: verificate automaticamente; scelta dello strumento provata su carta con Qwen, **dal vivo ancora no** ([MULTIDISCIPLINARE.md](MULTIDISCIPLINARE.md)) |
 
 ## Fatto nella notte del 24/12
 
@@ -62,6 +63,8 @@
 | Modello di ricerca scelto dal proprietario | valeva solo per lui: gli ospiti, che non possono sceglierlo, restavano per sempre su quello inglese | vale per tutti gli account | difetto visto dal vivo (risultati identici prima e dopo il cambio); test automatici |
 | Cartella collegata dopo un riavvio del computer | Linux può dare al disco un altro numero, e Ganjalf non la riconosceva più: smetteva di aggiornarla per sempre | la riconosce dai file che aveva già letto e continua, senza rileggerli; un disco non montato o scambiato resta fermo e non cancella nulla | difetto visto dal vivo dopo un riavvio; test automatici, da rivedere dal vivo |
 | Chat chiusa durante la prima risposta | restava «New Chat» per sempre | alla riapertura prende il titolo dalla prima richiesta | test automatici |
+| Problemi tecnici raccontati a parole | il modello faceva i conti a mente: per un PC in un mobile «100 °C sopra la stanza» e «50-70 °C» nella stessa frase | lo strumento `engineering` è in ogni chat con strumenti: dice che dati servono, calcola in due modi, rifiuta se non coincidono | 113 test automatici; ngspice vero; dal vivo ancora no |
+| Gradi sotto zero nei conti | `-5 degC` valeva -278 K | vale 268,15 K | test automatici |
 
 Prova con due browser e un server vero: il proprietario assegna `Dispense`, l'ospite la trova, cerca e apre i documenti; un secondo ospite riceve
 404 su ricerca e documenti; l'ospite che prova a collegare una cartella da solo riceve 403.
