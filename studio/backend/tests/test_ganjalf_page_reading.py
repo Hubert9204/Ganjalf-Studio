@@ -69,6 +69,11 @@ def model(monkeypatch):
             self.end_headers()
             if way["status"] != 200:
                 return
+            if not seen[-1].get("stream"):
+                self.wfile.write(
+                    json.dumps({"choices": [{"message": {"content": way["text"]}}]}).encode()
+                )
+                return
             try:
                 for word in way["text"].split(" "):
                     chunk = {"choices": [{"delta": {"content": word + " "}}]}
@@ -165,6 +170,59 @@ def test_sentences_and_what_ocr_makes_of_handwriting():
         "ae wO ~: Ve Th 4 | tn 9k _~ rr LL oO 5 =) xX Ti 0 ; J v ~~ wv | 7 l_ Py " * 4
     )
     assert not page_reading.reads_well("Lecture 12")
+
+
+def test_what_tesseract_makes_of_handwriting_is_read_again(
+    tmp_path, rag_conn, words, model, monkeypatch
+):
+    """Words that look like words: as found in the index of a real course."""
+    heard = (
+        "MASK LESS FABRICATION ~ Fast Paorory frre _ not Fok Prowuerior! EBL cecal SD bey mf WAFER EBL "
+        * 2
+    )
+
+    def tesseract(pages, *_, **__):
+        return [parsers.Page(heard, p.page_number, len(heard)) for p in pages], {1, 2}
+
+    monkeypatch.setattr(ingestion, "_ocr_scanned_pages", tesseract)
+    _index(_all_ink(tmp_path / "x.pdf"), rag_conn)
+    _wait()
+    texts = [r["text"] for r in rag_conn.execute("SELECT text FROM chunks")]
+    assert len(texts) == 2 and all("tungsten" in t and "Paorory" not in t for t in texts)
+
+
+def test_a_long_scan_that_reads_well_is_left_as_it_is():
+    numbers = list(range(1, 101))
+    kept = page_reading._worth_reading(numbers, lambda n: "~ Ve 9k" if n == 7 else PRINTED * 2)
+    assert kept == [7]
+    assert page_reading._worth_reading(numbers[:20], lambda n: PRINTED * 2) == numbers[:20]
+
+
+def test_the_shortest_first(tmp_path, rag_conn, words, model, monkeypatch):
+    model.loaded["on"] = False
+    short = _index(_all_ink(tmp_path / "a.pdf"), rag_conn, "a.pdf")
+    with pymupdf.open() as doc:
+        for _ in range(3):
+            _ink(doc.new_page(), range(90, 700, 28))
+        doc.save(str(tmp_path / "b.pdf"))
+    long = _index(str(tmp_path / "b.pdf"), rag_conn, "b.pdf")
+    order = []
+    monkeypatch.setattr(
+        page_reading, "_rewrite", lambda conn, document: order.append(document["id"]) or True
+    )
+    model.loaded["on"] = True
+    page_reading.start()
+    _wait()
+    assert order == [short, long]
+
+
+def test_what_the_model_read_at_once_is_kept(tmp_path, rag_conn, words, model):
+    _index(_all_ink(tmp_path / "x.pdf"), rag_conn)
+    _wait()
+    assert (
+        len(model.seen) == 2
+        and rag_conn.execute("SELECT count(*) FROM page_readings").fetchone()[0] == 2
+    )
 
 
 def test_read_when_quiet_and_found_by_the_search(tmp_path, rag_conn, words, model, monkeypatch):

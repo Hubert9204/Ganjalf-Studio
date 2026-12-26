@@ -32,6 +32,8 @@ _ENOUGH_LETTERS = 200
 _CELLS = (24, 32)
 _DRAWN_SHARE = 0.08
 _BACKGROUND_SHARE = 0.6
+_AT_ONCE = 20
+_LONG_SCAN = 60
 _QUIET_SECONDS = 20.0
 _PAGE_SECONDS = 240.0
 _MAX_FAILURES = 3
@@ -70,7 +72,8 @@ def _letters(text: str) -> int:
 
 
 def reads_well(text: str) -> bool:
-    """Whether a page's text is sentences, and not what Tesseract makes of handwriting ("ae wO ~: Ve Th 4")."""
+    """Whether a page's text looks like sentences. It cannot tell a word from what Tesseract makes of a word by
+    hand ("Paorory", "Prowuerior"), so it is asked only of long scans: see _worth_reading."""
     written = sum(len(piece) for piece in text.split())
     words = sum(len(word) for word in _WORD.findall(text) if _VOWEL.search(word))
     return _letters(text) >= 80 and words >= 0.55 * written
@@ -111,6 +114,14 @@ def _drawn(page) -> bool:
     return False
 
 
+def _worth_reading(drawn: Iterable[int], text: Callable[[int], str]) -> list[int]:
+    """All of them in notes and slides; in a scanned book, hours of work for a model, those Tesseract lost."""
+    numbers = sorted(drawn)
+    if len(numbers) <= _LONG_SCAN:
+        return numbers
+    return [number for number in numbers if not reads_well(text(number))]
+
+
 def drawn_pages(path: str) -> list[int]:
     """The pages of a PDF whose text is mostly a drawing, 1-based."""
     if not path.lower().endswith(".pdf"):
@@ -121,11 +132,11 @@ def drawn_pages(path: str) -> list[int]:
     try:
         with parsers.MUPDF_LOCK, pymupdf.open(path) as doc:
             count = 0 if doc.needs_pass else doc.page_count
-        for number in range(count):
-            # Page by page: nobody else can open a PDF while the lock is held.
+        for start in range(0, count, _AT_ONCE):
+            # A few at a time: nobody else can open a PDF while the lock is held.
             with parsers.MUPDF_LOCK, pymupdf.open(path) as doc:
-                if _drawn(doc[number]):
-                    out.append(number + 1)
+                numbers = range(start, min(count, start + _AT_ONCE))
+                out.extend(number + 1 for number in numbers if _drawn(doc[number]))
     except Exception:  # noqa: BLE001 - a file that does not open has no page to read
         logger.info("no page of %s could be looked at", path, exc_info = True)
     return out
@@ -147,8 +158,16 @@ def _keep(conn, sha256: str, page: int, text: str) -> None:
     conn.commit()
 
 
+def keep(conn, sha256: Optional[str], texts: dict[int, str]) -> None:
+    """What the model read while the document was being indexed."""
+    for page, text in texts.items() if sha256 else ():
+        _keep(conn, sha256, page, text)
+
+
 def _with_reading(page, text: str):
     own = (page.text or "").strip()
+    if text in own:
+        return page
     # What Tesseract made of handwriting is not worth keeping beside the reading.
     kept = own if own and own not in text and (reads_well(own) or _letters(own) < 80) else ""
     merged = "\n\n".join(filter(None, [kept, f"[Read from the picture of the page]\n{text}"]))
@@ -161,14 +180,12 @@ def add_readings(conn, sha256: Optional[str], path: str, pages: list) -> tuple[l
         return pages, []
     known = readings(conn, sha256)
     drawn = set(drawn_pages(path)) | {p.page_number for p in pages if p.needs_ocr}
-    out, missing = [], []
-    for page in pages:
-        number = page.page_number
-        if known.get(number):
-            page = _with_reading(page, known[number])
-        elif number in drawn and number not in known and not reads_well(page.text or ""):
-            missing.append(number)
-        out.append(page)
+    own = {page.page_number: page.text or "" for page in pages}
+    missing = _worth_reading(drawn - known.keys(), lambda number: own.get(number, ""))
+    out = [
+        _with_reading(page, known[page.page_number]) if known.get(page.page_number) else page
+        for page in pages
+    ]
     return out, missing
 
 
@@ -297,7 +314,7 @@ def _look_at(conn, document: dict) -> list[int]:
         (document["id"],),
     ):
         text[row["page_number"]] = f"{text.get(row['page_number'], '')} {row['text']}"
-    return [n for n in drawn_pages(document["stored_path"]) if not reads_well(text.get(n, ""))]
+    return _worth_reading(drawn_pages(document["stored_path"]), lambda number: text.get(number, ""))
 
 
 def _rewrite(conn, document: dict) -> bool:
@@ -328,15 +345,7 @@ def _rewrite(conn, document: dict) -> bool:
 
 
 def _read_document(job: _Job, conn, document: dict, failures: list[int]) -> None:
-    if not os.path.isfile(document["stored_path"] or ""):
-        return  # A linked folder that is not there today.
-    if document["pages_to_read"] is None:
-        wanted = _look_at(conn, document)
-        remember(conn, document["id"], wanted)
-    else:
-        wanted = json.loads(document["pages_to_read"])
-    if not wanted:
-        return
+    wanted = json.loads(document["pages_to_read"])
     known = readings(conn, document["sha256"])
     for number in wanted:
         while number not in known:
@@ -367,6 +376,24 @@ def _read_document(job: _Job, conn, document: dict, failures: list[int]) -> None
     remember(conn, document["id"], [])
 
 
+def _next_document(job: _Job, conn, seen: set[str]) -> Optional[dict]:
+    """The one with the fewest pages left: a lesson by hand before a book of slides."""
+    waiting = []
+    for document in _documents(conn):
+        # A linked folder may not be there today.
+        if document["id"] in seen or not os.path.isfile(document["stored_path"] or ""):
+            continue
+        if document["pages_to_read"] is None:
+            if job.stop.is_set() or account_is_retired():
+                raise _Stopped
+            wanted = _look_at(conn, document)
+            remember(conn, document["id"], wanted)
+            document["pages_to_read"] = json.dumps(wanted)
+        if document["pages_to_read"] != "[]":
+            waiting.append(document)
+    return min(waiting, key = lambda d: len(json.loads(d["pages_to_read"])), default = None)
+
+
 def _run(job: _Job) -> None:
     seen: set[str] = set()
     failures: list[int] = []
@@ -374,7 +401,7 @@ def _run(job: _Job) -> None:
         while not job.stop.is_set() and not account_is_retired():
             conn = rag_db.get_connection()
             try:
-                document = next((d for d in _documents(conn) if d["id"] not in seen), None)
+                document = _next_document(job, conn, seen)
                 if document is None:
                     return
                 seen.add(document["id"])

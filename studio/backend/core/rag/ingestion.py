@@ -386,8 +386,10 @@ def _ocr_scanned_pages(
     conn,
     job_id: str,
     ocr: bool | None = None,
+    by_model: dict[int, str] | None = None,
 ) -> tuple[list, set[int]]:
-    """OCRs near-empty PDF pages with a vision model; the per-upload ocr flag overrides OCR_SCANNED."""
+    """OCRs near-empty PDF pages with a vision model; the per-upload ocr flag overrides OCR_SCANNED.
+    ``by_model`` receives what the model read, apart from what Tesseract did."""
     if not (config.OCR_SCANNED if ocr is None else ocr):
         return pages, set()
     scanned = [
@@ -419,14 +421,15 @@ def _ocr_scanned_pages(
     asked = [number for number in scanned if number not in texts][: config.OCR_MAX_PAGES]
     if asked and captioner.vision_endpoint() is not None:
         page_pngs = parsers.render_pdf_pages(stored_path, asked, dpi = config.OCR_DPI)
-        texts.update(
-            captioner.ocr_pages(
-                page_pngs,
-                on_progress = lambda done, total: _progress(
-                    conn, job_id, "ocr", 0.25 + 0.15 * done / total
-                ),
-            )
+        read = captioner.ocr_pages(
+            page_pngs,
+            on_progress = lambda done, total: _progress(
+                conn, job_id, "ocr", 0.25 + 0.15 * done / total
+            ),
         )
+        texts.update(read)
+        if by_model is not None:
+            by_model.update(read)
     # Scanned PDFs are read with text-only models too.
     if len(required) <= config.OCR_MAX_PAGES:
         texts.update(read_here([n for n in asked if n in required and n not in texts]))
@@ -543,10 +546,14 @@ def _run(
         scanned_pages = {p.page_number for p in pages if p.needs_ocr}
         ocred: set[int] = set()
         if is_pdf:
-            pages, ocred = _ocr_scanned_pages(pages, stored_path, conn, job_id, ocr = ocr)
+            by_model: dict[int, str] = {}
+            pages, ocred = _ocr_scanned_pages(
+                pages, stored_path, conn, job_id, ocr = ocr, by_model = by_model
+            )
         to_read: list[int] = []
         if is_pdf and ocr is not False:
             row = store.get_document(conn, document_id)
+            page_reading.keep(conn, row and row["sha256"], by_model)
             known, to_read = page_reading.add_readings(
                 conn, row and row["sha256"], stored_path, pages
             )
