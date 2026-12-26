@@ -82,10 +82,10 @@ Racconta il problema come lo diresti a un amico, senza nominare strumenti: «vor
 1. Ganjalf ti chiede solo le misure che può sapere soltanto tu e ti dice come trovarle. Se un valore non lo sai, dai una forbice: «tra 250 e 350 W».
 2. Fa il conto in due modi diversi e, se non coincidono, non ti dà il risultato.
 3. Ti dice la risposta, la forbice, che cosa ha supposto e che cosa resta fuori. Nella cartella della chat trovi grafico, dati e modello
-   (`thermal/` o `mechanics/`).
+   (`thermal/`, `mechanics/` o `fluids/`).
 
 È una stima, non una misura. Se qualcuno può farsi male (un soppalco, un ponticello, un'altalena) Ganjalf non dà la misura con cui costruire: serve
-un tecnico. Oggi copre calore, travi e mensole, circuiti e conti con le unità; per il resto dice che non è coperto.
+un tecnico. Oggi copre calore, acqua e aria nei tubi, travi e mensole, circuiti e conti con le unità; per il resto dice che non è coperto.
 
 ## Come faccio a simulare un circuito
 

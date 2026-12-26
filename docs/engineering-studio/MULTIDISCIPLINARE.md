@@ -20,7 +20,7 @@ core/engineering/
   storage.py      termica: keeps_hot_or_cold
   pipe.py         fluidi: pipe_flow
   beam.py         meccanica: beam_bending
-  calculate.py, circuit.py, digital.py, spread.py   quelli di prima, invariati, raggiungibili anche dal registro
+  calculate.py, circuit.py, digital.py, spread.py   quelli di prima, raggiungibili anche dal registro
   programs.py     programmi esterni in sandbox senza rete, file scritti in modo sicuro (invariato)
 ```
 

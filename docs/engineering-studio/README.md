@@ -11,6 +11,7 @@ funzione di tutto Ganjalf. Il lavoro sta nel ramo `engineering-studio`.
 | [COLLAUDO_PC.md](COLLAUDO_PC.md) | che cosa va provato sul computer del proprietario |
 | [MANUALE.md](MANUALE.md) | manuale d'uso, organizzato per «Come faccio a…» |
 | [GUIDA_OSPITE.md](GUIDA_OSPITE.md), [GUIDA_AMMINISTRATORE.md](GUIDA_AMMINISTRATORE.md) | come si usa, con i soli comandi verificati |
+| [RAPPORTO_2026-12-26.md](RAPPORTO_2026-12-26.md) | la notte del 26 dicembre: che cosa è cambiato, difetti trovati, limiti |
 | [STATO.md](STATO.md) | a che punto siamo, aggiornato a ogni passo |
 
 Parole usate sempre con lo stesso significato: **implementato**, **verificato automaticamente** (da un test), **verificato dal
