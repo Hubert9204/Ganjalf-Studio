@@ -23,13 +23,13 @@ Sono quelli scritti in [PIANO.md](PIANO.md) prima di cominciare. Non sono stati 
 | M1: il proprietario ferma i lavori altrui; guida scritta | **sì** |
 | M2: originali intatti, ripresa, file cambiati riletti | **sì**, test automatici e server vero |
 | M2: pagina giusta fra le prime cinque nell'85% di almeno 40 domande | **no**: 20 su 25 (80%), e si è guardato il documento, non la pagina |
-| M2: 1, 5 e 20 GB indicizzati e misurati | **no**: provati 126 documenti veri |
+| M2: 1, 5 e 20 GB indicizzati e misurati | **sì**, sul PC del proprietario: 20 GB in 49 minuti, 2,3 GB di RAM, 1 GB di memoria video ([COLLAUDO_PC.md](COLLAUDO_PC.md)) |
 | M3: 10 formule su 10 | **sì**, al terzo giro |
 | M3: domande senza risposta dichiarate; istruzioni nascoste ignorate | **sì**, 10 su 10; una prova |
 | M3: 0 pagine inesistenti citate su 40 risposte | **non contato**: nessuna vista, ma le risposte controllate sono meno di 40 |
 | «Segnala un errore» | **sì** |
 
-Tre criteri su undici mancano. Il merge in `main` è una decisione del proprietario.
+Due criteri su undici mancano. Il merge in `main` è una decisione del proprietario.
 
 ## Fatto nella notte del 24/12
 

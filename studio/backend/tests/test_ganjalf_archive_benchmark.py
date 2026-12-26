@@ -206,7 +206,7 @@ def test_a_last_update_that_does_nothing_fails_the_measure(benchmark, monkeypatc
         return real(*arguments, **options)
 
     monkeypatch.setattr(benchmark, "run_index", run_index)
-    assert benchmark.run("--sizes", "0.06", "--work", str(tmp_path / "work")) == 2
+    assert benchmark.run("--sizes", "0.1", "--work", str(tmp_path / "work")) == 2
     report = json.loads((tmp_path / "report.json").read_text())
     assert len(calls) == 5 and len(report["sizes"]) == 2, "the measures are kept"
     assert report["changed"]["read_again"] == report["changed"]["gone"] == 0

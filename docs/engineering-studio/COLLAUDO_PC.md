@@ -233,3 +233,22 @@ Il criterio del piano chiede la **pagina**, non il documento, su almeno 40 doman
 | lo stesso, con Qwen libero di aggiungere la traduzione | 13: non l'ha aggiunta, perché era facoltativa; ora è richiesta |
 
 Le sette mancate: quattro in appunti scritti a mano, una in un grafico, due in slide stampate tre per foglio.
+
+## Archivio da 1, 5 e 20 GB, 26 dicembre 2026
+
+**Superata.** Lanciata dal proprietario con un solo comando, versione `3d6a1e1`, modello `bge-m3` a 8 bit sulla scheda video, Ganjalf spento durante la misura e riacceso dallo script. 53 minuti in tutto, compresa la creazione
+dell'archivio. Documenti finti (60 pagine l'uno, testo e un'immagine), in una cartella a parte cancellata alla fine.
+
+| Archivio | Pagine | Tempo di indicizzazione, dall'inizio | RAM | Memoria video | Indice sul disco | Ricerca: metà entro / la più lenta |
+|---|---|---|---|---|---|---|
+| 1 GB | 6.960 | 3 minuti | 2,0 GB | 0,9 GB | 0,07 GB | 36 ms / 2,8 s |
+| 5 GB | 34.800 | 13 minuti | 2,1 GB | 0,9 GB | 0,34 GB | 130 ms / 2,8 s |
+| 20 GB | 139.080 | 49 minuti | 2,3 GB | 1,0 GB | 1,33 GB | 529 ms / 3,4 s |
+
+- Tutti i documenti indicizzati (116, 580, 2.318). Processo ucciso con 2 documenti fatti su 6: alla ripresa nessuno riletto.
+- Un file cambiato: riletto quello solo. Uno tolto: sparito quello solo. Originali identici byte per byte.
+- La ricerca più lenta è la prima, che carica il modello.
+
+I numeri sono stati giudicati con le regole scritte dopo (`--judge`), non dal codice di uscita: quella versione non lo dava. **Che cosa non prova:** l'interruzione è avvenuta solo sulla prova generale da sei documenti (la ripresa
+su archivi veri era già coperta dai test con il server); i codici di uscita dei processi non erano registrati; le 40 ricerche su 40 cercano un numero di scheda, quindi dicono che l'indice regge la mole, **non** che la ricerca
+capisca le domande. Il testo è molto più regolare di quello di dispense vere: scansioni, formule e disegni richiedono più tempo. Nessuna ripetizione necessaria: le correzioni successive cambiano il giudizio, non la misura.
