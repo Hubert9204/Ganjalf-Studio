@@ -16,7 +16,9 @@ chiede «si scalderà troppo?» non scrive «resistenza termica». Il modello lo
 core/engineering/
   capability.py   il contratto: Input, Capability, Job; unità, forbici («250..350 W»), dati mancanti, errori tutti insieme
   catalogue.py    il registro delle capacità e lo strumento `engineering`
-  thermal.py      termica: enclosure_temperature, heat_network
+  thermal.py      termica: la rete di temperature, enclosure_temperature, heat_network
+  storage.py      termica: keeps_hot_or_cold
+  pipe.py         fluidi: pipe_flow
   beam.py         meccanica: beam_bending
   calculate.py, circuit.py, digital.py, spread.py   quelli di prima, invariati, raggiungibili anche dal registro
   programs.py     programmi esterni in sandbox senza rete, file scritti in modo sicuro (invariato)
@@ -48,11 +50,13 @@ Una `Capability` con la sua funzione `work(job) -> dict`, e una riga in `catalog
 |---|---|---|
 | Termica | `enclosure_temperature`: qualcosa di caldo chiuso in un mobile, una scatola, un armadio; aperture o ventola che bastano | bilancio del calore; ricerche monodimensionali al posto della matrice; ngspice sulla stessa rete, dove c'è |
 | Termica | `heat_network`: parti collegate da resistenze, pareti, superfici, aria; a regime e nel tempo | bilancio del calore; ngspice |
+| Termica | `keeps_hot_or_cold`: quanto resta caldo un boiler spento, una pentola chiusa, un serbatoio; quanto ci mette a scaldarsi | la stessa curva con un'altra equazione e altri passi |
+| Fluidi | `pipe_flow`: quanta acqua o aria passa in un tubo, in quanto si riempie qualcosa, che pompa o diametro basta | Colebrook contro Churchill |
 | Meccanica | `beam_bending`: mensole, barre, travi: quanto si flettono, se si rompono, che cosa basta | formule contro elementi finiti |
 | Elettronica | `simulate_circuit`, `simulate_digital` | come prima |
 | Generale | `calculate` | come prima |
 
-**Non coperte**, e lo strumento lo dice: parti e assiemi interi, fluidi, controllo e robotica, civile e strutture, materiali e processi chimici.
+**Non coperte**, e lo strumento lo dice: parti e assiemi interi, aria e acqua attorno alle forme, controllo e robotica, civile e strutture, materiali e processi chimici.
 
 ## Programmi esterni valutati (26/12/2026, niente è stato installato)
 
@@ -76,8 +80,8 @@ Ogni passo entra solo con le condizioni scritte sopra. Il tempo non è indicato:
 
 | Priorità | Passo | Perché | Si ritiene fatto quando |
 |---|---|---|---|
-| 1 | Collaudo dal vivo di termica e trave con Qwen | oggi la scelta dello strumento è provata su carta (sotto) | 10 richieste confuse su 10 trovano la capacità giusta o nessuna; 0 numeri inventati |
-| 2 | Tubi e pompe (`pipe_flow`) | è la domanda più comune fra quelle scoperte; formule consolidate, nessun programma | perdite di carico entro il 2 % da casi pubblicati; laminare, turbolento, transizione dichiarata |
+| 1 | Collaudo dal vivo più largo, con altri modelli e altre persone | finora poche richieste, un solo modello ([COLLAUDO_PC.md](COLLAUDO_PC.md)) | 20 richieste confuse su 20 trovano la capacità giusta o nessuna; 0 numeri inventati; risposte rilette da un tecnico |
+| 2 | Confronto con misure vere | oggi i controlli sono fra calcoli: dicono che i conti sono giusti, non che il mondo sia così | un termometro in un mobile, un calibro sotto una mensola, un secchio e un cronometro: misura dentro la forbice in 5 casi su 5 |
 | 3 | Casa ed energia: dispersioni, tempi e costi, batteria e pannello | usa `heat_network`; interessa a chiunque | bilanci annuali contro un caso pubblicato; nessuna promessa di risparmio |
 | 4 | Regolatori (`control_loop`, python-control) | robotica e termostati; dipendenza minima | risposta e margini contro ngspice sullo stesso anello |
 | 5 | Telaio di più aste | estende la trave; ancora senza programmi | contro casi pubblicati e CalculiX, dove c'è |
