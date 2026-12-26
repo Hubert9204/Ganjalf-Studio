@@ -152,7 +152,11 @@ def around(tmp_path, monkeypatch):
             server.shutdown()
             server.server_close()
         return subprocess.Popen(
-            ["bash", str(repo / "ganjalf-archive-benchmark.sh")],
+            # Under nohup, or in the background of a script, they come in ignored and bash cannot trap them.
+            [
+                *("env", "--default-signal=HUP,INT,TERM", "bash"),
+                str(repo / "ganjalf-archive-benchmark.sh"),
+            ],
             env = {
                 "PATH": "/usr/bin:/bin",
                 "HOME": str(tmp_path),

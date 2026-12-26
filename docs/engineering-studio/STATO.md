@@ -85,12 +85,20 @@ Tre criteri su undici mancano. Il merge in `main` è una decisione del proprieta
 | Chat chiusa durante la prima risposta | restava «New Chat» per sempre | alla riapertura prende il titolo dalla prima richiesta | test automatici |
 | Problemi tecnici raccontati a parole | il modello faceva i conti a mente: per un PC in un mobile «100 °C sopra la stanza» e «50-70 °C» nella stessa frase | lo strumento `engineering` è in ogni chat con strumenti: dice che dati servono, calcola in due modi, rifiuta se non coincidono | test automatici; ngspice vero; 2.000 problemi a caso; dal vivo mobile e mensola |
 | Gradi sotto zero nei conti | `-5 degC` valeva -278 K | vale 268,15 K | test automatici |
+| Pagina con molti disegni aperta dal modello | disegnata nel processo del server: 200.000 tratti, 88 secondi, e in 86 di questi nessuno riceveva risposta | disegnata in un processo a parte, con limite di tempo e di memoria; gli altri aspettano al massimo 10 ms | revisione indipendente, riprodotto e misurato; su Windows il limite di memoria è messo dal server con un job object, **mai provato su Windows**; macOS ha solo il limite di tempo |
+| Radici non misurabili nella stessa pagina di altre misurate | il rimando «vedi sotto» finiva su tutte | si dice quali sono misurate e quali vanno lette nell'immagine | revisione indipendente, riprodotto; test automatici |
+| Sei o più chat che scrivono insieme in una finestra | il browser finiva i collegamenti: «server non raggiungibile», nemmeno ricaricando | due flussi aperti, le altre a turno, senza perdere un evento | difetto visto dal vivo; test automatici, da rivedere dal vivo |
+| Appunti scritti a mano e slide salvate come disegni | nell'indice c'era ciò che Tesseract crede di leggere («Paorory», «Prowuerior») o solo la riga stampata in fondo, e il documento risultava letto | li legge il modello visivo caricato, una pagina alla volta e solo quando nessuna chat lavora; accanto al documento c'è scritto quali pagine mancano, in Lavori quante | difetto visto dal vivo; test automatici con un modello simulato; dal vivo in corso |
+| Lettura di una pagina interrotta | tempo scaduto, risposta troncata o pagina non disegnata contavano come pagina letta | è letta solo una risposta conclusa dal modello; una parte si tiene, si segna come parte e si riprova fino a tre volte, anche dopo un riavvio; poi il documento dice che cosa non è stato letto | revisione indipendente, riprodotto; test automatici |
+| Domanda in italiano su dispense in inglese | vincevano le pagine italiane di qualunque materia, perché dicono «quale», «quando», «si usa» | le parole contano per quanto della domanda coprono; la preferenza del modello di ricerca per la lingua della domanda viene compensata; il modello di chat aggiunge la stessa domanda in inglese | difetto visto dal vivo su 20 domande di studio; test automatici; misura finale ancora da fare |
 
 Prova con due browser e un server vero: il proprietario assegna `Dispense`, l'ospite la trova, cerca e apre i documenti; un secondo ospite riceve
 404 su ricerca e documenti; l'ospite che prova a collegare una cartella da solo riceve 403.
 
 ## Limiti noti
 
+- Una pagina con centinaia di migliaia di tratti o di caratteri rallenta ancora tutti mentre viene *indicizzata* (100.000 caratteri: 16,5 secondi al peggio): l'indicizzazione non è in un processo a parte.
+- Gli appunti a mano sono letti da un modello: può sbagliare. Il passaggio lo dice, e la pagina si può aprire.
 - Un programma dell'ospite non può aprire porte né collegarsi a un proprio server locale: non può provare un sito nel terminale.
 - Le cartelle non si scelgono mentre l'accesso remoto è acceso, nemmeno dal computer stesso (visto sul PC del proprietario): si spegne, o si usa l'indirizzo di rete locale.
 - La ricerca per significato parte con un modello addestrato sull'inglese. Con quello multilingue, da scegliere in Impostazioni, Generali, il documento atteso è fra i primi cinque in 20 domande su 25 invece di 9 (`COLLAUDO_PC.md`); l'obiettivo era l'85%.
