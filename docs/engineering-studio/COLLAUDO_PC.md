@@ -167,4 +167,6 @@ otto ore e la quota sul consumo di un giorno; `calculate` è offerto per i probl
 | Piscinetta da 3000 L con 40 m di canna da mezzo pollice a 3 bar | giusta: 19,5 L/min, 2 h 35 (a mano 18-21 L/min, 2,4-2,7 h) |
 | Boiler da 50 L, spegnerlo tutte le notti, 0,28 €/kWh | giusta: circa 3 centesimi a notte. Tre chiamate fallite prima: descriveva una resistenza con il termostato, e lo strumento la teneva accesa fino a bollire. Ora la riconosce |
 
+Con `f47f8eb`, alla stessa mensola e alla domanda «al centro o verso i lati?»: «verso i lati, nettamente», giusto. Il boiler con il termostato è provato solo dai test, non dal vivo.
+
 La prima chiamata continua spesso a fallire, sui nomi facoltativi: costa una decina di secondi e il modello si corregge da sé. **Non risolto.**
