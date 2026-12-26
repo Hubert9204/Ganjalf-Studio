@@ -105,3 +105,87 @@ def test_the_search_says_when_nothing_was_asked_for_is_there(notes):
 )
 def test_the_forms_of_a_word_count_as_the_word(query, text, said):
     assert bool(page_view.nothing_found_note(query, [{"text": text}])) is said
+
+
+def _a4(body = 110, size = 10):
+    pdf = pymupdf.open()
+    page = pdf.new_page(width = 595, height = 842)
+    page.insert_textbox((110, 150, 480, 700), "testo di prova abc " * body, fontsize = size)
+    page.insert_text((290, 760), "96")
+    return pdf, page
+
+
+def _what_the_model_gets(result: str, tool_name: str = "view_document_page"):
+    import io
+
+    from core.inference import mcp_images
+    from PIL import Image
+
+    _, images = mcp_images.split_images(result)
+    (part,) = mcp_images.content_parts(mcp_images.mark_as_taken(images, tool_name))
+    url = part["image_url"]["url"]
+    return Image.open(io.BytesIO(base64.b64decode(url.split(",", 1)[1])))
+
+
+def _page_result(path, **kwargs):
+    drawn = page_view._picture(str(path), 1, **kwargs)
+    return "page\n" + SENTINEL + json.dumps([{"data": drawn, "mimeType": "image/png"}])
+
+
+def test_the_page_reaches_the_model_as_large_as_it_was_drawn(tmp_path):
+    """Sent at 1,024 a side it had 87 dots an inch, and "Int(r/S) - Z" was copied as "+ Z"."""
+    pdf, _ = _a4()
+    pdf.save(str(tmp_path / "a.pdf"))
+    seen = _what_the_model_gets(_page_result(tmp_path / "a.pdf"))
+    printed_inches = 633 / 72  # from the first line to the page number, with the margin left around
+    assert max(seen.size) / printed_inches >= 160
+    assert max(seen.size) <= page_view._MAX_SIDE
+    # Any other tool's picture is still made smaller.
+    assert max(_what_the_model_gets(_page_result(tmp_path / "a.pdf"), "view_image").size) == 1024
+
+
+def test_little_room_gives_a_smaller_page(tmp_path, notes, monkeypatch):
+    sides = []
+    monkeypatch.setattr(
+        page_view, "_picture", lambda path, number, side: sides.append(side) or "aGk="
+    )
+    for room in (None, 100_000, 2_000):
+        page_view.view_document_page({"document": "opamp.pdf", "page": 1}, notes, room)
+    assert sides == [page_view._MAX_SIDE, page_view._MAX_SIDE, page_view._SMALL_SIDE]
+
+
+@pytest.mark.parametrize("cropped", [False, True])
+def test_only_empty_margins_are_left_out(cropped):
+    pdf, page = _a4()
+    if cropped:
+        page.set_cropbox(pymupdf.Rect(50, 60, 560, 800))
+    part = page_view._printed_part(page)
+    assert part.width < page.rect.width * 0.8
+    whole = page.get_pixmap(dpi = 72)
+    ink = [
+        (x, y)
+        for y in range(whole.height)
+        for x in range(whole.width)
+        if whole.pixel(x, y)[0] < 128
+    ]
+    assert ink and all(part.x0 <= x + 1 and x <= part.x1 for x, _ in ink)
+    assert all(part.y0 <= y + 1 and y <= part.y1 for _, y in ink)
+
+
+def test_a_page_with_handwriting_turned_or_nearly_empty_stays_whole():
+    pdf, page = _a4()
+    page.add_ink_annot([[(20, 20), (60, 40)]])
+    assert page_view._printed_part(page) == page.rect
+    pdf, page = _a4()
+    page.set_rotation(90)
+    assert page_view._printed_part(page) == page.rect
+    pdf, page = _a4(body = 1)
+    page = pdf.new_page()
+    assert page_view._printed_part(page) == page.rect
+    page.insert_text((100, 100), "one line")
+    assert page_view._printed_part(page) == page.rect
+
+
+def test_the_model_is_told_to_copy_from_the_picture(notes):
+    said = page_view.view_document_page({"document": "opamp.pdf", "page": 1}, notes)
+    assert "Copy formulas from the picture" in said.split(SENTINEL)[0]

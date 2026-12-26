@@ -16,8 +16,12 @@ from storage import rag_db
 
 from . import config
 
-_DPI = 130
+# A minus or an exponent of a note set in 10 points needs this much; the picture is sent as drawn (AS_TAKEN_TOOLS).
+_DPI = 170
 _MAX_SIDE = 1600
+_SMALL_SIDE = 1024  # for a chat with little room left: about 700 tokens instead of 1,700
+_ROOMY_TOKENS = 6_000
+_MARGIN = 12
 
 # Letters of the mathematical alphabets, and the marks pymupdf4llm leaves around a raised or lowered letter.
 _MATH = re.compile("[\U0001d400-\U0001d7ff]|\\]\\[|_\\[|\\[[^\\]\\s]{1,3}\\](?=\\s|$)|[∫∑∏√∂∇]")
@@ -77,7 +81,11 @@ def _file_of(document: dict) -> str | None:
     return None
 
 
-def view_document_page(arguments: dict, rag_scope: dict | None) -> str:
+def view_document_page(
+    arguments: dict,
+    rag_scope: dict | None,
+    room_tokens: int | None = None,
+) -> str:
     from .tool import _resolve_scope, scope_to_search
 
     scope = rag_scope or {}
@@ -117,19 +125,27 @@ def view_document_page(arguments: dict, rag_scope: dict | None) -> str:
         if not texts:
             return f"Error: {document['filename']} has no page {number} that can be shown."
         return f"{head} (text only: this document has no printed pages here)\n{body}"
-    picture = _picture(path, number)
+    small = room_tokens is not None and room_tokens < _ROOMY_TOKENS
+    picture = _picture(path, number, _SMALL_SIDE if small else _MAX_SIDE)
     if isinstance(picture, int):
         return f"Error: {document['filename']} has {picture} pages: there is no page {number}."
     from core.inference.mcp_images import SENTINEL
 
     return (
-        f"{head}. Its text, as far as it could be read:\n{body or '(none)'}\n"
+        f"{head}. Its text, as far as it could be read (signs, exponents, fractions and roots are lost in it):\n"
+        f"{body or '(none)'}\n[Copy formulas from the picture of the page: every sign, what is an exponent, what is "
+        "under the line of a root. Then check that they agree with each other and with their units. Say which "
+        "part you cannot see clearly: do not call a formula verified unless you compared it.]\n"
         + SENTINEL
         + json.dumps([{"data": picture, "mimeType": "image/png"}])
     )
 
 
-def _picture(path: str, number: int) -> "str | int":
+def _picture(
+    path: str,
+    number: int,
+    side: int = _MAX_SIDE,
+) -> "str | int":
     """The page as base64 PNG, or how many pages there are when it is not one of them."""
     from .parsers import mupdf_serialized
 
@@ -140,12 +156,35 @@ def _picture(path: str, number: int) -> "str | int":
             if not 1 <= number <= pdf.page_count:
                 return pdf.page_count
             page = pdf[number - 1]
-            longest = max(page.rect.width, page.rect.height) / 72
-            dpi = min(_DPI, int(_MAX_SIDE / longest)) if longest else _DPI
-            return page.get_pixmap(dpi = max(36, dpi), alpha = False).tobytes("png")
+            clip = _printed_part(page)
+            longest = max(clip.width, clip.height) / 72
+            dpi = min(_DPI, int(side / longest)) if longest else _DPI
+            return page.get_pixmap(dpi = max(36, dpi), clip = clip, alpha = False).tobytes("png")
 
     drawn = draw()
     return drawn if isinstance(drawn, int) else base64.b64encode(drawn).decode("ascii")
+
+
+def _printed_part(page):
+    """The page without its empty margins: what is printed comes out larger for the same tokens."""
+    import pymupdf
+
+    whole = page.rect
+    # Handwritten notes and form fields are not in the list of what is printed.
+    if page.rotation or page.first_annot or page.first_widget:
+        return whole
+    boxes = [box for _, box in page.get_bboxlog()]
+    if not boxes:
+        return whole
+    left, top, right, bottom = zip(*boxes)
+    printed = pymupdf.Rect(
+        min(left) - _MARGIN, min(top) - _MARGIN, max(right) + _MARGIN, max(bottom) + _MARGIN
+    )
+    printed &= whole
+    # A page of two lines keeps its shape, and one whose content cannot be measured stays whole.
+    if printed.is_empty or printed.width < whole.width / 2 or printed.height < whole.height / 3:
+        return whole
+    return printed
 
 
 _CONTENT_WORD = re.compile(r"[^\W\d_]{4,}")

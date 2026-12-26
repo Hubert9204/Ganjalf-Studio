@@ -16469,7 +16469,8 @@ def _execute_tool_unhooked(
             )
     if name == VIEW_DOCUMENT_PAGE:
         from core.rag.page_view import view_document_page
-        return _fit_result_to_room(view_document_page(arguments, rag_scope), name)
+        page = view_document_page(arguments, rag_scope, _request_result_room())
+        return _fit_result_to_room(page, name)
     if name == "view_image":
         from .view_image import view_image
         with _session_in_flight(session_id):

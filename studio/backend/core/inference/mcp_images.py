@@ -36,7 +36,8 @@ DECODE_FAILURE_ALLOWANCE = 4
 MAX_MCP_IMAGE_MIME_CHARS = 256
 MAX_IMAGE_EDGE = 1024
 # Images these tools return are already sized for the model, and x and y are read off them: sent as taken.
-AS_TAKEN_TOOLS = frozenset({"computer"})
+# A printed page made smaller loses its minus signs and exponents.
+AS_TAKEN_TOOLS = frozenset({"computer", "view_document_page"})
 _AS_TAKEN = "as_taken"
 # Bounded off the header: a small PNG can hold tens of gigapixels.
 MAX_IMAGE_PIXELS = 40_000_000
