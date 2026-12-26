@@ -190,3 +190,10 @@ cinque le formule della prima richiesta, e una, giusta, l'aveva solo trovata con
 **Causa**: la pagina era disegnata a 130 punti per pollice, ma ogni immagine degli strumenti veniva ridotta a 1024 di lato prima di arrivare al modello, cioè circa 87 punti per pollice: a quella misura segni ed esponenti
 si confondono. **Corretto in `da6fbd1`**: arriva com'è disegnata, senza margini vuoti, fino a 170 punti per pollice (più piccola solo se nella chat resta poco spazio), e il risultato chiede di copiare dall'immagine e di non
 chiamare verificato ciò che non è stato confrontato.
+
+**Secondo giro, `da6fbd1`, dieci formule nuove: 9 su 10, ancora non superata.** Segni ed esponenti tutti giusti, compresi `2^n − 1` e `2^(n−1) − 1` sulla stessa pagina dell'errore di prima. Sbagliata di nuovo una radice: stampato
+`2π √(mn) RC`, scritto `√(mnRC)`, con la pagina grande e nitida davanti. Di una formula (la funzione di costo) ha detto di aver aperto la pagina e l'aveva solo trovata con la ricerca.
+
+**Seconda causa**: insieme all'immagine il modello riceve il testo del PDF, dove `√ mnRC` si scrive allo stesso modo nei due casi, e copia quello. Fin dove arriva la linea di una radice però è scritto nel file: ora si misura
+(`core/rag/page_roots.py`) e nel risultato compare `√(mn)RC`. Provato su documenti fatti con LaTeX, dove di 31 radici 26 sono lette giuste e 5 lasciate all'immagine (quelle sopra una frazione, una somma o un'altra radice).
+Terzo giro, con altre dieci formule: da fare dal vivo.
