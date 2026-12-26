@@ -7023,6 +7023,9 @@ def is_potentially_unsafe_tool_call(name: str, arguments: dict) -> bool:
         return False
     if name in _ALWAYS_SAFE_TOOLS:
         return False
+    if name == "engineering":
+        # Like the tool it ends up in: reading the list or doing sums is safe, a file of its own asks.
+        return _engineering_inner(arguments)[0] not in ("", "calculate")
     # render_html auto-runs static canvases but asks when HTML/JS reaches the network (fetch, WebSocket).
     if name == "render_html":
         return _render_html_reaches_network(arguments)
@@ -9772,6 +9775,12 @@ def is_high_risk_tool_call(name: str, arguments: dict) -> bool:
         return _terminal_is_high_risk(command) or _publishes_outward(command)
     if name == "python":
         return _python_is_high_risk(str(arguments.get("code", "")))
+    if name == "engineering":
+        inner, given = _engineering_inner(arguments)
+        # Its own capabilities are arithmetic of the server that writes in the chat's folder.
+        return inner in ("simulate_circuit", "simulate_digital") and is_high_risk_tool_call(
+            inner, given
+        )
     if name == "simulate_circuit":
         # Offline, in the chat's folder and never without a sandbox; a netlist with commands is refused.
         return False
@@ -9779,6 +9788,12 @@ def is_high_risk_tool_call(name: str, arguments: dict) -> bool:
         # The same, but Verilog can start a program, and VHDL call into a library.
         return bool(_HDL_CALLS_OUT_RE.search(json.dumps(arguments, ensure_ascii = False)))
     return True
+
+
+def _engineering_inner(arguments: dict) -> tuple[str, dict]:
+    """The tool a call of ``engineering`` ends up in; "" when it only reads what a capability needs."""
+    from core.engineering import catalogue
+    return catalogue.inner(arguments)
 
 
 _HDL_CALLS_OUT_RE = re.compile(
@@ -16388,7 +16403,7 @@ def _execute_tool_unhooked(
         from core.creative.cad import service as creative_cad
         with _session_in_flight(session_id):
             return _fit_result_to_room(creative_cad.tool(arguments, _get_workdir(session_id)), name)
-    if name in ("calculate", "simulate_circuit", "simulate_digital"):
+    if name in ("engineering", "calculate", "simulate_circuit", "simulate_digital"):
         from core.engineering import service as engineering
         with _session_in_flight(session_id):
             return _fit_result_to_room(

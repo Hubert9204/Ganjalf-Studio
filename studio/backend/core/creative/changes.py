@@ -45,6 +45,7 @@ WRITING_TOOLS = frozenset(
         "creative_scene",
         "creative_pipeline",
         "game_studio",
+        "engineering",
         "simulate_circuit",
         "simulate_digital",
     }

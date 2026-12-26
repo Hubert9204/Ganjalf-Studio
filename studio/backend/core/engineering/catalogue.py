@@ -1,0 +1,199 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Ganjalf: every engineering capability of this computer, and the one tool that reaches them.
+
+The person describes a problem in everyday words and names no discipline, program or tool. The model finds
+here what can be worked out, which data are missing, and runs it. What a discipline cannot do yet is said too.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from . import beam, calculate, circuit, digital, thermal
+from .capability import Capability, read
+from .programs import EngineeringError
+
+CAPABILITIES: dict[str, Capability] = {
+    one.name: one
+    for one in (
+        thermal.ENCLOSURE,
+        thermal.NETWORK,
+        beam.BEAM,
+        Capability(
+            name = "calculate",
+            area = "general",
+            what = "any formula with physical quantities, with the units checked, and its worst case",
+            kind = "calculation",
+            tool = calculate,
+        ),
+        Capability(
+            name = "simulate_circuit",
+            area = "electronics",
+            what = "analog circuits: levels, frequency response, course in time, tolerances",
+            kind = "simulation",
+            needs = (("ngspice", "ngspice"),),
+            tool = circuit,
+        ),
+        Capability(
+            name = "simulate_digital",
+            area = "electronics",
+            what = "digital logic in Verilog or VHDL with a test bench",
+            kind = "simulation",
+            tool = digital,
+        ),
+    )
+}
+# Where nothing is ready: only elementary formulas, with calculate, and said so.
+NOT_YET = {
+    "mechanics of whole parts and assemblies": "joints, vibration, fatigue, shapes that are not a straight beam",
+    "control and robotics": "regulators, stability, motion",
+    "civil and structural": "anything of a building",
+    "materials and chemical processes": "reactions, mixtures, choice of materials",
+    "fluids": "pipes, pumps, flow fields",
+}
+_NAMES = "; ".join(f"{one.name} ({one.what})" for one in CAPABILITIES.values())
+
+TOOL = {
+    "type": "function",
+    "function": {
+        "name": "engineering",
+        "description": (
+            "Work out a physical or technical problem instead of guessing its numbers: will it overheat, is it "
+            "enough, how large, how long. Use it also when the user only describes the problem in everyday words "
+            f"and names no method. It can do: {_NAMES}. First call it with the capability alone: it says which data "
+            "it needs, how a person finds them and what is assumed; then ask the user only what is missing, "
+            "or call it with the inputs. With no capability it lists the disciplines and what is not covered. "
+            "Everyday advice and general knowledge need no call."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "capability": {"type": "string", "enum": list(CAPABILITIES)},
+                "inputs": {
+                    "type": "object",
+                    "description": (
+                        'values with their unit, e.g. {"heat": "250..350 W", "width": "80 cm"}; a range where '
+                        "the value is not known exactly"
+                    ),
+                },
+                "name": {
+                    "type": "string",
+                    "description": "a short name for the files of this case",
+                },
+            },
+        },
+    },
+}
+
+
+def inner(arguments: Any) -> tuple[str, dict]:
+    """The tool a call ends up in and its arguments, for who decides what may run; ("", {}) when it only reads
+    what a capability needs."""
+    if isinstance(arguments, str):
+        try:
+            arguments = json.loads(arguments)
+        except ValueError:
+            return "", {}
+    if not isinstance(arguments, dict):
+        return "", {}
+    try:
+        given = _inputs(arguments)
+    except EngineeringError:
+        return "", {}
+    if not given:
+        return "", {}
+    name = str(arguments.get("capability") or "")
+    return name, given
+
+
+def status(arguments: Any) -> str:
+    """What the chat shows while it runs."""
+    if not isinstance(arguments, dict):
+        return "Engineering"
+    name = str(arguments.get("capability") or "").replace("_", " ")[:60]
+    if not name:
+        return "Looking at what can be worked out"
+    return f"Working out: {name}" if inner(arguments)[1] else f"Looking at what is needed: {name}"
+
+
+def _inputs(arguments: dict) -> dict:
+    given = arguments.get("inputs")
+    if isinstance(given, str) and given.strip():
+        try:
+            given = json.loads(given)
+        except ValueError:
+            raise EngineeringError("inputs is an object: name of the input and its value") from None
+    if given is not None and not isinstance(given, (dict, str)):
+        raise EngineeringError("inputs is an object: name of the input and its value")
+    given = dict(given or {})
+    # Written beside ``inputs`` instead of inside it: what it meant is plain.
+    beside = {k: v for k, v in arguments.items() if k not in ("capability", "inputs", "name")}
+    return {**beside, **given}
+
+
+def listed() -> dict:
+    """Every discipline, with what can and cannot be done here."""
+    out: dict[str, Any] = {}
+    for one in CAPABILITIES.values():
+        missing = one.missing_program()
+        said = one.what + (f" [not on this computer: {missing}]" if missing else "")
+        out.setdefault(one.area, {})[one.name] = said
+    return {
+        "ok": True,
+        "disciplines": out,
+        "not_covered_yet": NOT_YET,
+        "next": (
+            "Choose by the problem, not by its words, and call again with that capability. For what is not covered, "
+            "say so plainly; elementary formulas can go through calculate, as a rough estimate. A problem of "
+            "another kind needs no engineering tool."
+        ),
+    }
+
+
+def simulate(
+    arguments: dict,
+    workdir: str,
+    cancel_event: Any = None,
+) -> dict:
+    name = str(arguments.get("capability") or "").strip()
+    if not name:
+        return listed()
+    capability = CAPABILITIES.get(name)
+    if capability is None:
+        raise EngineeringError(f"no capability {name[:60]}; there are: {', '.join(CAPABILITIES)}")
+    given = _inputs(arguments)
+    if not given:
+        return {
+            "ok": True,
+            **capability.form(),
+            "next": (
+                "Nothing has been worked out yet. Take from the chat what the user has already said, ask only for "
+                "what is needed and still missing, in everyday words, then call again with inputs."
+            ),
+        }
+    if capability.tool is not None:
+        if "name" in arguments and "name" not in given:
+            given["name"] = arguments["name"]
+        return capability.tool.simulate(given, workdir, cancel_event)
+    missing = capability.missing_program()
+    if missing:
+        raise EngineeringError(missing)
+    job = read(capability, given, arguments.get("name"), workdir, cancel_event)
+    if isinstance(job, dict):
+        return job
+    answer = capability.work(job)
+    assumed = [*job.assumed, *answer.pop("also_assumed", ())]
+    return {
+        "ok": answer.pop("ok"),
+        "this_is": f"a preliminary {capability.kind}, not a measure",
+        "values_used": dict(job.used),
+        "assumed": assumed,
+        **answer,
+        "not_valid_for": list(capability.limits),
+        "next": (
+            "Give the answer first, in everyday words, then the range and not only the expected value. Say which "
+            "values the user gave, which you estimated and which were assumed here, and what is left out. Show "
+            "the plot. If it is not enough, change the inputs and call again rather than reasoning on the numbers."
+        ),
+    }

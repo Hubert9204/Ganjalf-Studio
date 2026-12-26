@@ -8,7 +8,7 @@ import os
 import re
 from typing import Any, Callable
 
-from . import calculate, circuit, digital, programs
+from . import calculate, catalogue, circuit, digital, programs
 
 _CIRCUIT = re.compile(
     r"\b(ng?spice|ltspice|netlist|circuit\w*|amplificator\w*|amplifier\w*|op-?amps?|operazional\w+|"
@@ -35,6 +35,14 @@ TOOLS = {
     "simulate_digital": (digital, _DIGITAL, (".v", ".sv", ".vhd", ".vhdl")),
 }
 
+# In every chat that can use tools: who has a problem of heat does not say "thermal resistance".
+ALWAYS_TIP = (
+    "When the user wants to know whether something physical will overheat, hold, be enough or fit, or how much "
+    "of it is needed, work it out with the engineering tool rather than guessing numbers, also when they name no method. "
+    "Ask only for data they alone can know, accept ranges, and say what is estimated, calculated, simulated or "
+    "measured. Never invent data, sources or standards; where people could get hurt, say that a qualified "
+    "person must check it."
+)
 TIP = (
     "Work out physical quantities with calculate, which checks the units. For a circuit find the expected "
     "values first, then simulate it and compare: pass your values as expected. State units, and which numbers are calculated, simulated or from a "
@@ -80,7 +88,7 @@ def tool(
             return f"Error: {name} arguments are not valid JSON"
     if not isinstance(arguments, dict):
         return f"Error: {name} needs an object"
-    module = TOOLS[name][0]
+    module = catalogue if name == catalogue.TOOL["function"]["name"] else TOOLS[name][0]
     answer = programs.guarded(lambda: module.simulate(arguments, workdir, cancel_event))
     if answer.get("error"):
         return f"Error: {answer['error']}"

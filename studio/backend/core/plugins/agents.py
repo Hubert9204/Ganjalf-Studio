@@ -93,6 +93,7 @@ _TOOL_MAP = {
     "creativecheck": ("creative_check",),
     "creativescene": ("creative_scene",),
     "gamestudio": ("game_studio",),
+    "engineering": ("engineering",),
     "calculate": ("calculate",),
     "simulatecircuit": ("simulate_circuit",),
     "simulatedigital": ("simulate_digital",),
@@ -109,6 +110,7 @@ CREATIVE_WRITING_TOOLS = frozenset(
         "creative_generate",
         "creative_scene",
         "game_studio",
+        "engineering",
         "simulate_circuit",
         "simulate_digital",
     }

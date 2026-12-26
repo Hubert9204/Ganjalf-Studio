@@ -929,6 +929,9 @@ def status_for_tool(tool_name: str, arguments: Mapping[str, Any]) -> str:
     if tool_name == "calculate":
         steps = arguments.get("steps")
         return "Calculating: " + str(steps[0] if isinstance(steps, list) and steps else "")[:80]
+    if tool_name == "engineering":
+        from core.engineering import catalogue
+        return catalogue.status(arguments)
     if tool_name in ("simulate_circuit", "simulate_digital"):
         return "Simulating: " + str(arguments.get("name") or "")[:80]
     if tool_name == "view_image":
@@ -1237,6 +1240,7 @@ _WORKSPACE_TOOLS = _SANDBOX_TOOLS | {
     "creative_pipeline",
     "creative_check",
     "game_studio",
+    "engineering",
     "simulate_circuit",
     "simulate_digital",
 }

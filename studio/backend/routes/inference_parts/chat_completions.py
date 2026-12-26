@@ -5132,13 +5132,16 @@ def _game_tools(payload) -> list[dict]:
 
 
 def _engineering_tools(payload) -> list[dict]:
-    """The simulators, where the chat is about circuits or its folder holds one (core/engineering/)."""
+    """``engineering``, which finds what can be worked out from a problem told in any words, and the
+    simulators by themselves where the chat is about them or its folder holds one (core/engineering/)."""
     try:
         from core.engineering import service as engineering
         from core.inference.tools import _get_workdir
 
         workdir = _get_workdir(getattr(payload, "session_id", None))
-        return engineering.offered(lambda about: bool(_asked_for(payload, about)), workdir)
+        return [engineering.catalogue.TOOL] + engineering.offered(
+            lambda about: bool(_asked_for(payload, about)), workdir
+        )
     except Exception as exc:  # noqa: BLE001 -- the chat still has its other tools
         logger.warning("Engineering tools unavailable: %s", exc)
         return []

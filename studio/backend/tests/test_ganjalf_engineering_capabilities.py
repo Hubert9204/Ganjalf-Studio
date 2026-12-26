@@ -1,0 +1,748 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""The engineering capabilities: what they need, how they read it, and the heat they work out.
+
+The expected temperatures are of formulas solved here by hand or with scipy, never of the code under test.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+
+import pytest
+
+from core.engineering import beam, capability, catalogue, programs, service, thermal
+
+needs_ngspice = pytest.mark.skipif(programs.find("ngspice") is None, reason = "no ngspice here")
+BOX = {
+    "heat": "100 W",
+    "width": "60 cm",
+    "height": "50 cm",
+    "depth": "40 cm",
+    "room_temperature": "25 degC",
+}
+
+
+def _asked(
+    workdir,
+    wanted,
+    inputs = None,
+    **more,
+):
+    call = {"capability": wanted, "inputs": inputs, **more}
+    return programs.guarded(lambda: catalogue.simulate(call, str(workdir)))
+
+
+def _box(workdir, **inputs):
+    return _asked(workdir, "enclosure_temperature", {**BOX, **inputs}, name = "box")
+
+
+@pytest.fixture
+def without_ngspice(monkeypatch):
+    monkeypatch.setattr(programs, "find", lambda name: None)
+
+
+# ---------------------------------------------------------------- reading
+
+
+def _ends(
+    given,
+    unit = "W",
+    **more,
+):
+    return capability._ends(capability.Input("x", "", unit, **more), given)
+
+
+@pytest.mark.parametrize(
+    ("given", "ends"),
+    [
+        ("300 W", (300, 300)),
+        ("0.3 kW", (300, 300)),
+        ("250..350 W", (250, 350)),
+        ("250 - 350 W", (250, 350)),
+        ("250 W to 0.35 kW", (250, 350)),
+        ("da 250 W a 350 W", None),
+        ("350–250 W", (250, 350)),
+        (["250 W", "350 W"], (250, 350)),
+        ("0,3 kW", (300, 300)),
+        ("2*150 W", (300, 300)),
+        ("1.5e2 W", (150, 150)),
+        (300, (300, 300)),
+        ("300", (300, 300)),
+        ("250..350", (250, 350)),
+        ([250, 350], (250, 350)),
+    ],
+)
+def test_a_value_or_a_range(given, ends):
+    if ends is None:
+        with pytest.raises(programs.EngineeringError):
+            _ends(given)
+    else:
+        assert _ends(given) == pytest.approx(ends)
+
+
+@pytest.mark.parametrize("given", ["-5..5 degC", "-5 °C .. 5 °C", ["-5 degC", "5 degC"]])
+def test_a_range_of_temperatures_below_zero(given):
+    assert _ends(given, "degC") == pytest.approx((268.15, 278.15))
+
+
+@pytest.mark.parametrize(
+    ("given", "said"),
+    [
+        ("2*150", "needs its unit"),
+        ("300 V", "is in V"),
+        ("circa 300", ""),
+        (True, "quantity"),
+        ({"W": 3}, "quantity"),
+        ("nan W", ""),
+        ("1e999 W", "finite"),
+        ("9000 W", "the most is 5000"),
+    ],
+)
+def test_a_wrong_value_is_refused_by_name(given, said):
+    with pytest.raises(programs.EngineeringError, match = "x") as told:
+        _ends(given, most = 5000)
+    assert said in str(told.value)
+
+
+# ---------------------------------------------------------------- finding out what is needed
+
+
+def test_the_list_says_what_is_and_is_not_covered():
+    listed = service.tool("engineering", {}, "")
+    told = json.loads(listed)
+    assert "enclosure_temperature" in told["disciplines"]["thermal"]
+    assert "simulate_circuit" in told["disciplines"]["electronics"]
+    covered = {one.area for one in catalogue.CAPABILITIES.values()}
+    assert told["not_covered_yet"] and not covered & set(told["not_covered_yet"])
+
+
+@pytest.mark.parametrize("name", list(catalogue.CAPABILITIES))
+def test_a_capability_alone_says_what_it_needs_and_writes_nothing(tmp_path, name):
+    told = _asked(tmp_path, name)
+    assert told["ok"] and told["inputs"] and "Nothing has been worked out" in told["next"]
+    assert not list(tmp_path.iterdir())
+    json.dumps(told)
+    one = catalogue.CAPABILITIES[name]
+    if one.tool is None:
+        assert one.limits and one.checks and one.gives and one.work
+        assert all(f.find for f in one.inputs if f.needed and not f.items)
+
+
+def test_a_missing_program_is_said_and_not_hidden(tmp_path, without_ngspice):
+    told = _asked(tmp_path, "simulate_circuit")
+    assert told["available"] is False and "not installed" in told["why_not"]
+    assert (
+        "not on this computer"
+        in catalogue.listed()["disciplines"]["electronics"]["simulate_circuit"]
+    )
+    answer = _asked(
+        tmp_path, "simulate_circuit", {"name": "a", "netlist": "R1 a 0 1", "analyses": ["op"]}
+    )
+    assert not answer["ok"] and "not installed" in answer["error"]
+    # What only helps is not asked for.
+    assert _asked(tmp_path, "enclosure_temperature")["available"]
+
+
+def test_missing_data_are_asked_and_not_made_up(tmp_path):
+    answer = _asked(tmp_path, "enclosure_temperature", {"heat": "300 W", "width": "1 m"})
+    assert not answer["ok"]
+    assert set(answer["missing"]) == {"height", "depth", "room_temperature"}
+    assert all(one["how_to_find_it"] for one in answer["missing"].values())
+    assert "results" not in answer and not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize(
+    ("name", "inputs", "said"),
+    [
+        ("bridge_design", {"span": "50 m"}, "no capability bridge_design"),
+        ("enclosure_temperature", {**BOX, "colour": "red"}, "no input colour"),
+        ("enclosure_temperature", {**BOX, "material": "gold"}, "one of: chipboard"),
+        ("enclosure_temperature", {**BOX, "width": "0 cm"}, "the least is 2"),
+        ("enclosure_temperature", "{broken", "inputs is an object"),
+        ("enclosure_temperature", [1], "inputs is an object"),
+        ("enclosure_temperature", {**BOX, "low_opening": "3 m^2"}, "larger than a face"),
+        ("enclosure_temperature", {**BOX, "faces_against_something": ["roof"]}, "one of: top"),
+    ],
+)
+def test_a_wrong_call_is_explained(tmp_path, name, inputs, said):
+    answer = _asked(tmp_path, name, inputs)
+    assert not answer["ok"] and said in answer["error"]
+    assert not list(tmp_path.iterdir())
+
+
+def test_inputs_beside_instead_of_inside_and_as_text(tmp_path):
+    call = {"capability": "enclosure_temperature", "name": "box"}
+    beside = catalogue.simulate({**call, **BOX}, str(tmp_path))
+    text = catalogue.simulate({**call, "inputs": json.dumps(BOX)}, str(tmp_path))
+    assert beside["results"] == text["results"]
+
+
+def test_bare_numbers_are_in_the_unit_of_the_form_and_said_back(tmp_path):
+    """What Qwen wrote when it was given the form: {"heat": 300, "width": 100, ...}."""
+    bare = {"heat": 100, "width": 60, "height": 50, "depth": 40, "room_temperature": 25}
+    answer = _asked(tmp_path, "enclosure_temperature", bare)
+    assert answer["results"] == _box(tmp_path)["results"]
+    assert answer["values_used"] == {
+        "heat": "100 W",
+        "width": "60 cm",
+        "height": "50 cm",
+        "depth": "40 cm",
+        "room_temperature": "25 degC",
+    }
+    said = _box(tmp_path, heat = "0.08..0.12 kW", faces_against_something = [])["values_used"]
+    assert said["heat"] == "80 to 120 W" and said["faces_against_something"] == "none"
+
+
+def test_all_that_is_wrong_is_said_at_once(tmp_path):
+    answer = _asked(
+        tmp_path, "enclosure_temperature", {**BOX, "heat": "3 V", "width": "1 kg", "material": "x"}
+    )
+    for one in ("heat is in V", "width is in kg", "material is one of"):
+        assert one in answer["error"]
+
+
+def test_calculate_and_the_simulators_are_reached_too(tmp_path):
+    answer = _asked(tmp_path, "calculate", {"steps": ["P = 12 V * 2 A"]})
+    assert answer["results"] == {"P": "24 W"}
+
+
+# ---------------------------------------------------------------- a network of temperatures
+
+
+def _network(workdir, nodes, links, **more):
+    return _asked(workdir, "heat_network", {"nodes": nodes, "links": links, **more}, name = "net")
+
+
+ROOM = {"name": "room", "fixed_temperature": "25 degC"}
+
+
+def test_a_chip_on_its_heat_sink(tmp_path):
+    answer = _network(
+        tmp_path,
+        [{"name": "chip", "heat": "5 W"}, {"name": "case"}, {"name": "sink"}, ROOM],
+        [
+            {"from": "chip", "to": "case", "way": "resistance", "resistance": "2 K/W"},
+            {"from": "case", "to": "sink", "way": "resistance", "resistance": "0.5 K/W"},
+            {"from": "sink", "to": "room", "way": "resistance", "resistance": "10 K/W"},
+        ],
+    )
+    assert answer["ok"]
+    assert answer["results"]["settles_at_degC"] == {
+        "chip": 87.5,
+        "case": 77.5,
+        "sink": 75.0,
+        "room": 25.0,
+    }
+
+
+def test_a_wall_of_two_layers_and_a_plate_that_only_radiates(tmp_path):
+    area = {"area": "10 m^2"}
+    answer = _network(
+        tmp_path,
+        [
+            {"name": "in", "fixed_temperature": "20 degC"},
+            {"name": "between"},
+            {"name": "out", "fixed_temperature": "0 degC"},
+        ],
+        [
+            {
+                "from": "in",
+                "to": "between",
+                "way": "conduction",
+                "conductivity": "0.7 W/(m*K)",
+                "length": "25 cm",
+                **area,
+            },
+            {
+                "from": "between",
+                "to": "out",
+                "way": "conduction",
+                "conductivity": "0.035 W/(m*K)",
+                "length": "5 cm",
+                **area,
+            },
+        ],
+    )
+    first, second = 0.25 / 7, 0.05 / 0.35
+    assert answer["results"]["settles_at_degC"]["between"] == pytest.approx(
+        20 - 20 * first / (first + second), abs = 1e-3
+    )
+    answer = _network(
+        tmp_path,
+        [{"name": "plate", "heat": "200 W"}, ROOM],
+        [
+            {
+                "from": "plate",
+                "to": "room",
+                "way": "radiation",
+                "emissivity": "0.9",
+                "area": "0.2 m^2",
+            }
+        ],
+    )
+    alone = (200 / (0.9 * 5.670374419e-8 * 0.2) + 298.15**4) ** 0.25 - 273.15
+    assert answer["results"]["settles_at_degC"]["plate"] == pytest.approx(alone, abs = 5e-3)
+
+
+def test_the_course_in_time_is_the_exponential(tmp_path):
+    answer = _network(
+        tmp_path,
+        [{"name": "block", "heat": "10 W", "heat_capacity": "900 J/K"}, ROOM],
+        [{"from": "block", "to": "room", "way": "resistance", "resistance": "4 K/W"}],
+        duration = "1 h",
+    )
+    after = answer["results"]["after_3600_s_degC"]["block"]
+    assert after == pytest.approx(25 + 40 * (1 - math.exp(-1)), abs = 0.005)
+    rows = (tmp_path / "thermal/net/data.csv").read_text().splitlines()
+    assert rows[0] == "s,block degC,room degC" and len(rows) == 202
+    for row in rows[1::20]:
+        when, block, _ = map(float, row.split(","))
+        assert block == pytest.approx(25 + 40 * (1 - math.exp(-when / 3600)), abs = 0.005)
+
+
+@pytest.mark.parametrize(
+    ("nodes", "links", "said"),
+    [
+        ([{"name": "a", "heat": "5 W"}], [], "links"),
+        (
+            [{"name": "a", "heat": "5 W"}, {"name": "b"}],
+            [{"from": "a", "to": "b", "way": "resistance", "resistance": "1 K/W"}],
+            "fixed temperature",
+        ),
+        (
+            [{"name": "lamp", "heat": "5 W"}, {"name": "b"}, ROOM],
+            [{"from": "b", "to": "room", "way": "resistance", "resistance": "1 K/W"}],
+            "no way for the heat out of: lamp",
+        ),
+        (
+            [{"name": "a"}, ROOM],
+            [{"from": "a", "to": "room", "way": "conduction", "area": "1 m^2"}],
+            "conduction needs conductivity, length",
+        ),
+        (
+            [{"name": "a"}, ROOM],
+            [{"from": "a", "to": "attic", "way": "resistance", "resistance": "1 K/W"}],
+            "no node of that name",
+        ),
+        (
+            [{"name": "a"}, {"name": "A"}, ROOM],
+            [{"from": "a", "to": "room", "way": "resistance", "resistance": "1 K/W"}],
+            "a name of its own",
+        ),
+    ],
+)
+def test_a_network_that_means_nothing_is_refused(tmp_path, nodes, links, said):
+    answer = _network(tmp_path, nodes, links)
+    assert not answer["ok"] and said in json.dumps(answer)
+
+
+# ---------------------------------------------------------------- something warm in a box
+
+
+def test_a_box_cooled_by_a_fan_alone(tmp_path):
+    answer = _box(
+        tmp_path,
+        faces_against_something = list(thermal._FACES),
+        fan_flow = "50 m^3/h",
+        low_opening = "0 cm^2",
+    )
+    air = 353.05 / 298.15 * 1006
+    expected = 100 / (air * 50 / 3600)
+    assert answer["results"]["above_the_room_degC"] == pytest.approx(expected, rel = 1e-3)
+    assert any("only if there is an opening" in one for one in answer["notes"])
+
+
+def test_a_box_cooled_by_the_air_that_rises_alone(tmp_path):
+    from scipy.optimize import brentq
+
+    answer = _box(
+        tmp_path,
+        faces_against_something = list(thermal._FACES),
+        low_opening = "200 cm^2",
+        high_opening = "100 cm^2",
+        opening_distance = "40 cm",
+    )
+
+    def heat(rise):
+        inside = 298.15 + rise
+        # Half pressures of the column of warm air at the two openings: rho/2 (V/(0.6 A))^2 each.
+        flow = math.sqrt(2 * 9.80665 * 0.4 * rise / inside) / math.sqrt(
+            (0.6 * 0.02) ** -2 + (0.6 * 0.01) ** -2
+        )
+        return 353.05 / 298.15 * 1006 * flow * rise
+
+    expected = brentq(lambda rise: heat(rise) - 100, 0.1, 500)
+    assert answer["results"]["above_the_room_degC"] == pytest.approx(expected, rel = 1e-3)
+
+
+def test_a_closed_box_against_equations_written_again(tmp_path):
+    from scipy.optimize import fsolve
+
+    answer = _box(
+        tmp_path,
+        faces_against_something = ["bottom", "left", "right", "back"],
+        material = "mdf",
+        wall_thickness = "20 mm",
+    )
+    room, area_top, area_front, wall = 298.15, 0.24, 0.30, 0.13 / 0.02
+
+    def still(c, area, length, gap):
+        return c * area * abs(gap) ** 1.25 / length**0.25 * (1 if gap > 0 else -1)
+
+    def equations(t):
+        inside, a, b, c, d = t
+        out = lambda one, area: 0.9 * 5.670374419e-8 * area * (one**4 - room**4)
+        top_in, top_wall = still(1.32, area_top, 0.4, inside - a), wall * area_top * (a - b)
+        front_in, front_wall = still(1.42, area_front, 0.5, inside - c), wall * area_front * (c - d)
+        return [
+            top_in + front_in - 100,
+            top_in - top_wall,
+            top_wall - still(1.32, area_top, 0.4, b - room) - out(b, area_top),
+            front_in - front_wall,
+            front_wall - still(1.42, area_front, 0.5, d - room) - out(d, area_front),
+        ]
+
+    found = fsolve(equations, [380, 350, 320, 350, 320], xtol = 1e-12)
+    assert max(map(abs, equations(found))) < 1e-6
+    assert answer["results"]["above_the_room_degC"] == pytest.approx(found[0] - room, rel = 1e-3)
+
+
+def test_what_would_be_enough_is_enough_and_not_by_much(tmp_path):
+    first = _box(tmp_path)
+    key = next(k for k in first["results"] if k.startswith("enough_for_the_limit"))
+    for label, field in (("expected", "expected"), ("worst_case", "to")):
+        enough = first["results"][key][label]
+        area = enough["one_opening_low_and_one_high_each_of_free_area_cm2"]
+        flow = enough["or_a_fan_that_really_moves_m3_per_hour"]
+        for given in (
+            lambda k: {"low_opening": f"{area * k} cm^2", "high_opening": f"{area * k} cm^2"},
+            lambda k: {"fan_flow": f"{flow * k} m^3/h"},
+        ):
+            for more, over in ((1.02, False), (0.9, True)):
+                got = _box(tmp_path, **given(more))
+                assert (got["results"]["inside_air_when_it_settles_degC"][field] > 35) is over
+
+
+def test_the_front_open_is_the_box_with_that_opening(tmp_path):
+    key = "inside_air_with_the_whole_front_open_degC"
+    first = _box(tmp_path, single_opening = "60 cm^2")["results"][key]
+    open_front = _box(
+        tmp_path,
+        faces_against_something = ["bottom", "back", "front"],
+        single_opening = "3000 cm^2",
+        opening_height = "50 cm",
+    )["results"]
+    assert first == open_front["inside_air_when_it_settles_degC"]
+    assert key not in open_front
+
+
+def test_the_remedies_are_said_as_they_are_bought(tmp_path):
+    results = _box(tmp_path)["results"]["enough_for_the_limit_in_place_of_the_present_openings"]
+    assert results["where"].endswith("on top, left, right, front")
+    one = results["expected"]
+    side = one["each_as_large_as_a_square_of_cm"]
+    assert side**2 == pytest.approx(
+        one["one_opening_low_and_one_high_each_of_free_area_cm2"], rel = 0.05
+    )
+    assert one["fan_label_should_say_at_least_m3_per_hour"] == pytest.approx(
+        2 * one["or_a_fan_that_really_moves_m3_per_hour"], rel = 0.05
+    )
+
+
+def test_more_heat_is_hotter_and_more_ways_out_are_cooler(tmp_path):
+    def rise(**inputs):
+        return _box(tmp_path, **inputs)["results"]["above_the_room_degC"]
+
+    plain = rise()
+    assert rise(heat = "200 W") > plain
+    assert rise(single_opening = "60 cm^2") < plain
+    assert rise(faces_against_something = ["bottom", "left", "right", "front", "back"]) > plain
+    assert rise(material = "steel", wall_thickness = "1 mm") < plain
+    assert rise(single_opening = "60 cm^2", fan_flow = "20 m^3/h") < rise(single_opening = "60 cm^2")
+    assert rise(single_opening = "60 cm^2", fan_flow = "1 m^3/h") < rise(single_opening = "60 cm^2")
+
+
+def test_the_range_holds_what_is_expected_and_grows_with_what_is_not_known(tmp_path):
+    def spread(**inputs):
+        found = _box(tmp_path, **inputs)["results"]["inside_air_when_it_settles_degC"]
+        assert found["from"] < found["expected"] < found["to"]
+        return found["to"] - found["from"]
+
+    assert spread(heat = "50..150 W", room_temperature = "20..30 degC") > spread() > 5
+
+
+@pytest.mark.parametrize(
+    ("inputs", "said"),
+    [
+        ({"heat": "0.5 W"}, "stays below"),
+        ({"heat": "300 W"}, "goes over"),
+        ({"heat": "2..60 W"}, "uncertain"),
+        ({"room_temperature": "36 degC"}, "goes over"),
+    ],
+)
+def test_the_verdict(tmp_path, inputs, said):
+    assert _box(tmp_path, **inputs)["results"]["limit"].startswith(said)
+
+
+def test_a_room_already_at_the_limit_has_no_remedy(tmp_path):
+    results = _box(tmp_path, room_temperature = "36 degC")["results"]
+    key = next(k for k in results if k.startswith("enough_for_the_limit"))
+    assert "no opening or fan" in results[key]["none"]
+
+
+def test_a_sealed_box_with_no_way_out_is_refused(tmp_path):
+    answer = _box(tmp_path, faces_against_something = list(thermal._FACES))
+    assert not answer["ok"] and "nothing lets the heat out" in answer["error"]
+
+
+def test_files_say_how_it_was_done_and_can_be_done_again(tmp_path):
+    answer = _box(tmp_path, heat = "80..120 W")
+    for name in answer["files"]:
+        assert (tmp_path / name).stat().st_size > 200
+    model = json.loads((tmp_path / "thermal/box/model.json").read_text())
+    assert model["inputs"]["heat"] == "80..120 W" and len(model["assumed"]) >= 4
+    again = _box(tmp_path, **model["inputs"])
+    assert again["results"] == answer["results"]
+    # The sum of what enters each inner node of the saved model is what leaves it.
+    out = {node["name"]: node.get("heat", 0) for node in model["nodes"]}
+    for link in model["links"]:
+        out[link["a"]] -= link["heat_W"]
+        out[link["b"]] += link["heat_W"]
+    assert out.pop("room") == pytest.approx(100, abs = 1e-3)
+    assert all(abs(left) < 1e-3 for left in out.values())
+    assert str(tmp_path) not in json.dumps(model)
+
+
+def test_two_methods_that_do_not_agree_are_not_a_result(tmp_path, monkeypatch):
+    right = thermal._by_bisection
+    monkeypatch.setattr(thermal, "_by_bisection", lambda net: right(net) + 1)
+    answer = _box(tmp_path)
+    assert answer["ok"] is False
+    assert [c["agrees"] for c in answer["checks"]][:2] == [True, False]
+
+
+@needs_ngspice
+def test_ngspice_finds_the_same_at_rest(tmp_path):
+    for inputs in (
+        {},
+        {"single_opening": "60 cm^2", "fan_flow": "10 m^3/h"},
+        {"material": "steel", "wall_thickness": "1 mm"},
+    ):
+        last = _box(tmp_path, **inputs)["checks"][-1]
+        assert "ngspice" in last["check"] and last["agrees"], last
+
+
+@needs_ngspice
+def test_ngspice_finds_the_same_course(tmp_path):
+    values = _job(tmp_path).values
+    net = thermal._box(values)
+    ours = thermal.in_time(net, 3600.0)
+    theirs = thermal.by_ngspice(
+        net, _job(tmp_path), programs.folder(str(tmp_path), "thermal", "t", ""), 3600.0
+    )
+    assert theirs is not None
+    for name, value in theirs.items():
+        assert ours[name][-1] == pytest.approx(value, abs = 0.05), name
+
+
+def _job(workdir):
+    return capability.read(thermal.ENCLOSURE, BOX, "t", str(workdir))
+
+
+# ---------------------------------------------------------------- a beam that bends
+
+SHELF = {
+    "length": "90 cm",
+    "width": "25 cm",
+    "thickness": "18 mm",
+    "material": "chipboard",
+    "supports": "resting_at_both_ends",
+    "spread_mass": "30 kg",
+    "if_it_breaks": "only_things_are_damaged",
+}
+STIFF = 2.0e9 * 0.25 * 0.018**3 / 12
+OWN = 0.25 * 0.018 * 650 * 9.80665  # N/m
+
+
+def _beam(workdir, **inputs):
+    return _asked(workdir, "beam_bending", {**SHELF, **inputs}, name = "shelf")
+
+
+def test_a_shelf_of_books(tmp_path):
+    answer = _beam(tmp_path)
+    load = OWN + 30 * 9.80665 / 0.9
+    results = answer["results"]
+    assert answer["ok"]
+    assert results["sag_mm"]["expected"] == pytest.approx(
+        5e3 * load * 0.9**4 / (384 * STIFF), rel = 5e-3
+    )
+    stress = load * 0.9**2 / 8 * 0.009 / (0.25 * 0.018**3 / 12) / 1e6
+    assert results["stress_MPa"] == pytest.approx(stress, rel = 5e-3)
+    assert results["will_it_hold"].startswith("yes")
+    assert results["sag"].startswith("over the limit from the first day")
+    assert results["sag_after_years_mm"]["expected"] > 3 * results["sag_mm"]["expected"]
+    assert any("sag_limit = length / 200" in one for one in answer["assumed"])
+
+
+@pytest.mark.parametrize(
+    ("supports", "spread", "point"),
+    [
+        ("resting_at_both_ends", 5 / 384, 1 / 48),
+        ("fixed_at_both_ends", 1 / 384, 1 / 192),
+        ("fixed_at_one_end", 1 / 8, 1 / 3),
+    ],
+)
+def test_the_textbook_cases(tmp_path, supports, spread, point):
+    answer = _beam(tmp_path, supports = supports, spread_mass = None, point_mass = "5 kg")
+    sag = 1e3 * (spread * OWN * 0.9**4 + point * 5 * 9.80665 * 0.9**3) / STIFF
+    assert answer["ok"] and answer["results"]["sag_mm"]["expected"] == pytest.approx(sag, rel = 5e-3)
+
+
+@pytest.mark.parametrize("supports", beam.SUPPORTS)
+@pytest.mark.parametrize(
+    "at", ["0.001 cm", "13 cm", "30 cm", "45 cm", "45.0001 cm", "77.7 cm", "90 cm"]
+)
+def test_a_weight_anywhere_agrees_with_finite_elements(tmp_path, supports, at):
+    answer = _beam(tmp_path, supports = supports, point_mass = "8 kg", point_position = at)
+    assert answer["ok"], answer["checks"]
+
+
+def test_a_steel_tube_and_a_round_bar(tmp_path):
+    tube = {
+        "section": "rectangular_tube",
+        "width": "4 cm",
+        "thickness": "40 mm",
+        "wall": "2 mm",
+        "material": "steel",
+    }
+    got = _beam(tmp_path, **tube, spread_mass = None, point_mass = "100 kg")["results"]
+    second = (0.04**4 - 0.036**4) / 12
+    own = (0.04**2 - 0.036**2) * 7850 * 9.80665
+    sag = 1e3 * (5 * own * 0.9**4 / 384 + 980.665 * 0.9**3 / 48) / (210e9 * second)
+    assert got["sag_mm"]["expected"] == pytest.approx(sag, rel = 5e-3)
+    assert "sag_after_years_mm" not in got
+    bar = _beam(
+        tmp_path,
+        section = "round_bar",
+        thickness = "20 mm",
+        material = "steel",
+        spread_mass = None,
+        point_mass = "10 kg",
+    )
+    second = math.pi * 0.02**4 / 64
+    own = math.pi * 0.01**2 * 7850 * 9.80665
+    sag = 1e3 * (5 * own * 0.9**4 / 384 + 98.0665 * 0.9**3 / 48) / (210e9 * second)
+    assert bar["results"]["sag_mm"]["expected"] == pytest.approx(sag, rel = 5e-3)
+
+
+def test_what_would_be_enough_for_the_shelf(tmp_path):
+    enough = _beam(tmp_path)["results"]["enough_also_after_years"]["worst_case"]
+
+    def fits(**inputs):
+        found = _beam(tmp_path, sag_limit = "4.5 mm", **inputs)["results"]
+        return found["sag"].startswith("within") and found["will_it_hold"].startswith("yes")
+
+    thick, load = enough["thickness_mm"], enough["evenly_spread_load_kg"]
+    assert fits(thickness = f"{thick * 1.01} mm") and not fits(thickness = f"{thick * 0.98} mm")
+    assert fits(spread_mass = f"{load * 0.98} kg") and not fits(spread_mass = f"{load * 1.03} kg")
+
+
+@pytest.mark.parametrize(
+    ("inputs", "said"),
+    [
+        ({"section": "round_tube"}, "wall is missing"),
+        ({"section": "round_tube", "wall": "10 mm"}, "full bar"),
+        ({"width": None}, "width is missing"),
+        ({"point_mass": "1 kg", "point_position": "95 cm"}, "past the end"),
+        ({"spread_mass": "30 N"}, "must be kg"),
+        ({"material": "glass"}, "one of"),
+    ],
+)
+def test_a_beam_that_cannot_be_read(tmp_path, inputs, said):
+    answer = _beam(tmp_path, **inputs)
+    assert not answer["ok"] and said in answer["error"]
+    assert not list(tmp_path.iterdir())
+
+
+def test_where_people_can_get_hurt_a_qualified_person_comes_first(tmp_path):
+    said = "qualified person"
+    assert not any(said in one for one in _beam(tmp_path)["notes"])
+    answer = _beam(tmp_path, if_it_breaks = "someone could get hurt")
+    # Qwen, told only of the qualified person, allowed to cross on foot, and "just once, slowly" by car.
+    assert said in answer["notes"][0] and "no use in the meantime" in answer["notes"][0]
+    assert "enough_also_after_years" not in answer["results"]
+    strong = _beam(tmp_path, if_it_breaks = "someone_could_get_hurt", thickness = "60 mm")["results"]
+    assert (
+        not strong["will_it_hold"].startswith("yes") and "not a go-ahead" in strong["will_it_hold"]
+    )
+    weak = _beam(tmp_path, if_it_breaks = "someone_could_get_hurt", spread_mass = "900 kg")["results"]
+    assert weak["will_it_hold"] == "no, it breaks"
+    asked = _asked(
+        tmp_path, "beam_bending", {k: v for k, v in SHELF.items() if k != "if_it_breaks"}
+    )
+    assert not asked["ok"] and list(asked["missing"]) == ["if_it_breaks"]
+
+
+def test_it_breaks(tmp_path):
+    results = _beam(tmp_path, spread_mass = "900 kg")["results"]
+    assert results["will_it_hold"] == "no, it breaks"
+    assert results["times_stronger_than_needed_in_the_worst_case"] < 1
+
+
+# ---------------------------------------------------------------- in the chat
+
+
+def test_the_stop_button_stops_it(tmp_path):
+    import threading
+
+    stopped = threading.Event()
+    stopped.set()
+    answer = programs.guarded(
+        lambda: catalogue.simulate(
+            {"capability": "enclosure_temperature", "inputs": BOX}, str(tmp_path), stopped
+        )
+    )
+    assert not answer["ok"] and "stopped" in answer["error"]
+
+
+def test_who_decides_what_may_run_sees_the_tool_inside():
+    from core.inference.tools import is_high_risk_tool_call, is_potentially_unsafe_tool_call
+
+    def asks(**call):
+        return (
+            is_potentially_unsafe_tool_call("engineering", call),
+            is_high_risk_tool_call("engineering", call),
+        )
+
+    assert asks() == (False, False)
+    assert asks(capability = "enclosure_temperature") == (False, False)
+    assert asks(capability = "calculate", inputs = {"steps": ["1 V"]}) == (False, False)
+    assert asks(capability = "enclosure_temperature", inputs = BOX) == (True, False)
+    harmless = {"name": "a", "testbench": "initial $finish;"}
+    calls_out = {"name": "a", "testbench": 'initial $system("id");'}
+    assert asks(capability = "simulate_digital", inputs = harmless) == (True, False)
+    assert asks(capability = "simulate_digital", inputs = calls_out) == (True, True)
+    assert asks(capability = "simulate_digital", inputs = json.dumps(calls_out)) == (True, True)
+    assert asks(capability = "simulate_digital", **calls_out) == (True, True)
+
+
+def test_offered_in_every_chat_with_tools_whatever_the_words():
+    from types import SimpleNamespace
+
+    from routes.inference import _engineering_tools
+
+    said = "Vorrei mettere il PC in un mobile e capire se si scalderà troppo"
+    message = SimpleNamespace(
+        role = "user", model_dump = lambda include: {"role": "user", "content": said}
+    )
+    names = [
+        t["function"]["name"]
+        for t in _engineering_tools(SimpleNamespace(session_id = "t", messages = [message]))
+    ]
+    assert names == ["engineering"]
+
+
+def test_the_tool_stays_short():
+    """It is read at the start of every chat: past this it is time to list the disciplines only."""
+    assert len(json.dumps(catalogue.TOOL)) < 2600
