@@ -107,29 +107,35 @@ def _again(v: dict, way: tuple, seconds: float) -> float:
 def _switched_off(v: dict, cases: list, ends: list[float], last: float, seconds: float) -> dict:
     """What keeping it hot takes, and what leaving it off for the time given really saves."""
 
-    def of(case: dict, way: tuple, end: float) -> tuple[float, float, float]:
+    def of(case: dict, way: tuple, end: float) -> tuple[float, float, float, float]:
         keeping = _lost(case, way, case["start_temperature"])
         # What was lost meanwhile has to be put back.
         back = _links(case, way)[1] * (case["start_temperature"] - end)
-        return keeping, back / 3.6e6, (keeping * seconds - back) / 3.6e6
+        saved = keeping * seconds - back
+        return (
+            keeping * 86.4e3 / 3.6e6,
+            back / 3.6e6,
+            saved / 3.6e6,
+            100 * saved / (keeping * 86.4e3),
+        )
 
     mine = of(v, _EXPECTED, last)
     all_of = [of(*case, end) for case, end in zip(cases, ends)]
     hours = f"{seconds / 3600:.4g}"
-    out: dict[str, Any] = {}
-    for i, (name, times) in enumerate(
-        (
-            ("to_keep_it_at_the_start_temperature_kWh_per_day", 24 / 1000),
-            (f"to_warm_it_up_again_after_{hours}_hours_off_kWh", 1),
-            (f"saved_by_{hours}_hours_off_kWh", 1),
-        )
-    ):
-        out[name] = {
-            "expected": rounded(mine[i] * times, 3),
-            "from": rounded(min(one[i] for one in all_of) * times, 3),
-            "to": rounded(max(one[i] for one in all_of) * times, 3),
+    names = (
+        "to_keep_it_at_the_start_temperature_kWh_per_day",
+        f"to_warm_it_up_again_after_{hours}_hours_off_kWh",
+        f"saved_by_{hours}_hours_off_kWh",
+        f"saved_by_{hours}_hours_off_percent_of_a_day",
+    )
+    return {
+        name: {
+            "expected": rounded(mine[i], 3),
+            "from": rounded(min(one[i] for one in all_of), 3),
+            "to": rounded(max(one[i] for one in all_of), 3),
         }
-    return out
+        for i, name in enumerate(names)
+    }
 
 
 def _reaches(course: dict, wanted: float) -> Optional[float]:
@@ -183,10 +189,19 @@ def _keeps(job: Job) -> dict:
     notes = []
     if not v["heating_power"] and v["start_temperature"] > v["room_temperature"] + 1:
         results.update(_switched_off(v, cases, ends, last, seconds))
+        night = 8 * 3600.0
+        if abs(seconds - night) > 60:
+            # Asked about the night, Qwen gave 24 hours and spoke of the night with that saving.
+            off = [_course(c, way, night, job.cancel_event)["contents"][-1] for c, way in cases]
+            mine = _course(v, _EXPECTED, night, job.cancel_event)["contents"][-1]
+            for name, value in _switched_off(v, cases, off, mine, night).items():
+                if name.startswith("saved"):
+                    results[f"a_night_{name}"] = value
         notes.append(
             "Left off, it does not save the heat of those hours: nearly all of it has to be put back afterwards. The "
             "saving is only saved_by_..._kWh. Cost = kWh x the price on the user's bill: ask for it, or say which one "
-            "you assumed. A cheaper night price is another matter"
+            "you assumed. A cheaper night price is another matter. "
+            "Work the money out with a tool and look at its size: 0.1 kWh is a few cents"
         )
     wanted = v["wanted_temperature"]
     if wanted is not None:

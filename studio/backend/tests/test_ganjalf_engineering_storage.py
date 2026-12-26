@@ -61,9 +61,14 @@ def test_switching_off_saves_only_what_the_cooler_water_does_not_lose(tmp_path):
         day["expected"] / 3 - hold * apart * (1 - math.exp(-8 * rate)), rel = 0.25
     )
     assert "put back" in answer["notes"][0]
+    share = results["saved_by_8_hours_off_percent_of_a_day"]["expected"]
+    assert share == pytest.approx(100 * saved["expected"] / day["expected"], rel = 0.02)
+    assert not any(name.startswith("a_night") for name in results)
     # Off for a month it is another matter.
     month = _keeps(tmp_path, **heater, duration = "720 h")["results"]
     assert month["saved_by_720_hours_off_kWh"]["expected"] > 0.85 * 30 * day["expected"]
+    # Whatever time is asked for, the night is there.
+    assert month["a_night_saved_by_8_hours_off_kWh"] == saved
 
 
 def test_no_saving_where_nothing_is_kept_hot(tmp_path):

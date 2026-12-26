@@ -55,4 +55,14 @@ Blocco contro due esecuzioni insieme → checkout sul ramo giusto e pulito → `
 file, si nasconde allo stesso modo ed esce di colpo al secondo SIGTERM. Fra queste, due aggiornamenti di seguito con il secondo dopo che la protezione ha nascosto il PID; le ultime cinque sulla chiusura del lanciatore. Senza `systemd --user`, o da
 root, le prove risultano saltate.
 
-Sul computer del proprietario: vedi [COLLAUDO_PC.md](COLLAUDO_PC.md). Finché lì non c'è un ciclo riuscito dopo la protezione, il funzionamento dal vivo **non è dimostrato**.
+**Sul computer del proprietario, 26 dicembre**, lanciati dal browser con TRIGGERcmd, senza parametri, almeno 60 secondi fra i comandi e nessun lavoro in corso. Prima di tutti e due il PID era
+nascosto a `ss`, cioè la condizione in cui il vecchio script falliva:
+
+| | Primo ciclo | Secondo ciclo |
+|---|---|---|
+| Stato prima (`Ganjalf Studio`) | `6b2fad5c72407700148d6d0d`: `80457694a`, PID nascosto | `6b2fb01dc42a5a001350b45e` e `6b2fb708f33ece0014ff3271`: `de9cad474`, PID nascosto dopo Python e terminale in un progetto di prova |
+| `Ganjalf Update` | `6b2fadac04edd3001318f167`, 13:06: PID 7178, avviato a mano da un terminale | `6b2fb75ef33ece0014ff3296`, 13:47: PID 33813, unità `ganjalf-update-1798286772`, `MainPID` 33686 (il lanciatore) |
+| Esito | `de9cad474`, PID 33813, sano, 11 secondi | `f7179bf66`, PID 42288, sano, 12 secondi |
+| Stato dopo | `6b2fae01547b540013dce5a5` | `6b2fb7b3547b540013dce92b` |
+
+Dopo ciascuno l'interfaccia ha risposto sulla 8888 senza rifare l'accesso. **Non provati dal vivo**: i rifiuti, un server che non si chiude, un avvio non riuscito, un aggiornamento con pacchetti da installare.

@@ -65,7 +65,15 @@ NOT_HERE = (
     "Say so at once, say why, and help with what to ask a qualified engineer and which facts to bring; for the cost, "
     "list the works to have quoted, with no section."
 )
-_NAMES = "; ".join(f"{one.name} ({one.what})" for one in CAPABILITIES.values())
+
+
+def _said_of(one: Capability) -> str:
+    """With the names of the inputs that cannot be left out: Qwen made up its own, and lost a call each time."""
+    needed = ", ".join(i.name for i in one.inputs if i.needed)
+    return f"{one.name} ({one.what}" + (f"; inputs {needed}, and others)" if needed else ")")
+
+
+_NAMES = "; ".join(_said_of(one) for one in CAPABILITIES.values())
 
 TOOL = {
     "type": "function",

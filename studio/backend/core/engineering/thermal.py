@@ -853,8 +853,8 @@ ENCLOSURE = Capability(
     limits = (
         "the air inside is taken as well mixed: next to an exhaust it is hotter, and warm air sucked in again by "
         "the device is not seen",
-        "the temperature of the chips is not worked out: with the same fan speed they rise by about as many "
-        "degrees as the air around them",
+        "the temperature of the chips is not worked out, so give no number for it: they are tens of degrees above the "
+        "air, and with the same fan speed they rise by about as many degrees as the air around them",
         "the mass of the device itself is not counted: in the first minutes the real air is cooler than the plot. What "
         "wood, walls and device store only delays the heat, it does not add to it",
         "sun on the box, heaters nearby and altitude are not counted",

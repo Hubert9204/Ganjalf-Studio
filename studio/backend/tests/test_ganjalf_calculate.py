@@ -120,6 +120,11 @@ def test_the_worst_cases_come_from_the_corners():
     [
         ("quanta potenza dissipa una resistenza da 100 ohm con 5 V?", True),
         ("dimensiona un partitore", True),
+        # An exercise on a beam was offered the circuit simulator, and worked out in Python with wrong units.
+        ("trave appoggiata di 5 m, carico 12 kN/m: momento e reazioni", True),
+        ("esercizio di scienza delle costruzioni sulla trave", True),
+        ("che cos'è il modulo di resistenza?", True),
+        ("pesa 5 kg ed è lungo 3 metri", False),
         ("ci vediamo il 5 a settembre", False),
         ("scrivimi una storia di 3 pagine", False),
         ("un gioco con 10 armi e un boss", False),

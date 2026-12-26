@@ -734,6 +734,14 @@ def test_a_part_of_a_building_is_not_worked_out(tmp_path):
     assert not list(tmp_path.iterdir())
 
 
+def test_the_needed_inputs_are_named_before_the_first_call():
+    """Qwen skipped the form and made up the names of the inputs, in Italian, in five problems out of five."""
+    said = catalogue.TOOL["function"]["description"]
+    for one in catalogue.CAPABILITIES.values():
+        needed = [i.name for i in one.inputs if i.needed]
+        assert not needed or f"inputs {', '.join(needed)}, and others" in said
+
+
 def test_every_chat_with_tools_reads_what_is_not_to_be_sized():
     """Refused by the tool, Qwen worked out the beam for a bearing wall by itself, in Python."""
     from routes.inference import _build_tool_action_nudge

@@ -13,7 +13,11 @@ from . import calculate, catalogue, circuit, digital, programs
 _CIRCUIT = re.compile(
     r"\b(ng?spice|ltspice|netlist|circuit\w*|amplificator\w*|amplifier\w*|op-?amps?|operazional\w+|"
     r"transistor\w*|mosfet\w*|bjt|diod\w+|filtr\w+ (passa|rc|rl|lc|attiv|passiv)\w*|"
-    r"(low|high|band)-?pass|slew ?rate|retroazion\w+|resisten[zt]\w+|condensator\w+|capacitor\w*|"
+    r"(low|high|band)-?pass|slew ?rate|retroazion\w+|condensator\w+|capacitor\w*|"
+    # A resistance is electrical unless it says of what: "modulo di resistenza", "resistenza a trazione".
+    r"resistor\w*|(?<!modulo di )(?<!moduli di )resistenz[ae]\b(?! (termic|elastic|plastic|meccanic|"
+    r"caratteristic|di calcolo|(a|alla|allo|all) ?'?(flession|trazion|compression|taglio|snervament|scorriment|"
+    r"fatica|fuoco|rottur)))|"
     r"induttan\w+|raddrizzator\w+|rectifier\w*|oscillator\w*|bode|elettronic\w+|convertitor\w+ (buck|boost|dc))\b",
     re.IGNORECASE,
 )
@@ -26,8 +30,12 @@ _DIGITAL = re.compile(
 _CALCULATION = re.compile(
     r"\b(?i:dimension(a|are|amento|iamo)|unit[àa] di misura|units? of measure|potenza dissipata|"
     r"caduta di tensione|frequenza di taglio|cut-?off frequency|voltage drop|legge di ohm|ohm's law|"
-    r"thermal resistance|resistenza termica|momento torcente|torque)\b|"
-    r"\d\s*(?:[kMGmunpµμ]?(?:ohm|Ohm|Ω|Hz|V|W|F|H|Pa|J|Wb|Nm|Wh)|[mk]?A|mAh|Ah)(?![A-Za-z0-9])"
+    r"thermal resistance|resistenza termica|momento torcente|torque|"
+    r"(scienza|tecnica) delle costruzioni|resistenza dei materiali|momento (flettente|massimo|d'inerzia)|"
+    r"modul[oi] di (resistenza|elasticit[àa]|young)|reazion[ei] vincolar[ei]|sforzo di taglio|"
+    r"bending moment|section modulus|perdit[ae] di carico|numero di reynolds|reynolds number|"
+    r"trasmissione del calore|termodinamica|thermodynamics)\b|"
+    r"\d\s*(?:[kMGmunpµμ]?(?:ohm|Ohm|Ω|Hz|V|W|F|H|Pa|J|Wb|Nm|N|Wh)|[mk]?A|mAh|Ah)(?![A-Za-z0-9])"
 )
 TOOLS = {
     "calculate": (calculate, _CALCULATION, ()),
