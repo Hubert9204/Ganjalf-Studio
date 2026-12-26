@@ -65,4 +65,6 @@ nascosto a `ss`, cioè la condizione in cui il vecchio script falliva:
 | Esito | `de9cad474`, PID 33813, sano, 11 secondi | `f7179bf66`, PID 42288, sano, 12 secondi |
 | Stato dopo | `6b2fae01547b540013dce5a5` | `6b2fb7b3547b540013dce92b` |
 
+Un terzo, alle 14:59 e ancora con il PID nascosto (`6b2fc7f972407700148d7689`), è riuscito in 9 secondi: `6b2fc85072407700148d76af`, da `f7179bf66` a `1fde71575`, PID 61001, confermato da `6b2fc8a404edd3001318fbe7`.
+
 Dopo ciascuno l'interfaccia ha risposto sulla 8888 senza rifare l'accesso. **Non provati dal vivo**: i rifiuti, un server che non si chiude, un avvio non riuscito, un aggiornamento con pacchetti da installare.

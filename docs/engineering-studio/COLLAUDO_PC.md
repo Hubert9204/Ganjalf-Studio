@@ -157,4 +157,14 @@ riceve un rifiuto senza Python e senza sezioni, con le voci da far preventivare.
 | PC nel mobile | giusta, ventola in alto sul piano superiore. Cita ancora il retro come alternativa e inventa di quanti gradi si scaldano i processori |
 
 In quasi tutte la prima chiamata allo strumento fallisce, perché il modello inventa i nomi dei dati. Corretti dopo: i nomi obbligatori sono già nella descrizione; il boiler dà sempre anche la notte di
-otto ore e la quota sul consumo di un giorno; `calculate` è offerto per i problemi di meccanica. Mensola e tubo su questa versione non sono stati ripetuti.
+otto ore e la quota sul consumo di un giorno; `calculate` è offerto per i problemi di meccanica.
+
+**Dal vivo, versione `1fde715`**, chat nuove e problemi diversi da quelli del mattino:
+
+| Richiesta | Esito |
+|---|---|
+| Tavola di abete di 110 x 30 x 2 cm con 35 kg di vasi | numeri giusti: 3 mm e 2,6 MPa (a mano 2,7-3,7 e 2,4), regge. **Consiglio al contrario**: spostare i vasi verso il centro. Lo strumento ora dice da che parte vanno i pesi |
+| Piscinetta da 3000 L con 40 m di canna da mezzo pollice a 3 bar | giusta: 19,5 L/min, 2 h 35 (a mano 18-21 L/min, 2,4-2,7 h) |
+| Boiler da 50 L, spegnerlo tutte le notti, 0,28 €/kWh | giusta: circa 3 centesimi a notte. Tre chiamate fallite prima: descriveva una resistenza con il termostato, e lo strumento la teneva accesa fino a bollire. Ora la riconosce |
+
+La prima chiamata continua spesso a fallire, sui nomi facoltativi: costa una decina di secondi e il modello si corregge da sé. **Non risolto.**

@@ -723,6 +723,20 @@ def test_where_people_can_get_hurt_a_qualified_person_comes_first(tmp_path):
     assert not asked["ok"] and list(asked["missing"]) == ["if_it_breaks"]
 
 
+def test_which_way_to_move_the_weight(tmp_path):
+    ends = _beam(tmp_path)
+    assert any("less near the supports" in one for one in ends["notes"])
+    out = _beam(tmp_path, supports = "fixed_at_one_end")
+    assert any("more towards the free end" in one for one in out["notes"])
+
+    def sag(**load):
+        given = {k: v for k, v in SHELF.items() if k != "spread_mass"}
+        answer = _asked(tmp_path, "beam_bending", {**given, "point_mass": "20 kg", **load})
+        return answer["results"]["sag_mm"]["expected"]
+
+    assert sag(point_position = "10 cm") < sag(point_position = "30 cm") < sag()
+
+
 def test_a_part_of_a_building_is_not_worked_out(tmp_path):
     answer = _beam(tmp_path, if_it_breaks = "part_of_a_building", material = "steel")
     assert not answer["ok"] and "results" not in answer and "structural engineer" in answer["error"]

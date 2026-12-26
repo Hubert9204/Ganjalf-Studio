@@ -71,6 +71,23 @@ def test_switching_off_saves_only_what_the_cooler_water_does_not_lose(tmp_path):
     assert month["a_night_saved_by_8_hours_off_kWh"] == saved
 
 
+def test_a_heater_with_a_thermostat(tmp_path):
+    """As Qwen gave it: 1500 W and the temperature it has already. "The water would boil" was the answer, twice."""
+    plain = _keeps(tmp_path, **HEATER, duration = "12 h")
+    held = _keeps(
+        tmp_path, **HEATER, duration = "12 h", heating_power = "1500 W", wanted_temperature = "60 degC"
+    )
+    assert held["ok"] and held["results"] == plain["results"]
+    assert "thermostat" in held["notes"][0] and "thermostat" not in plain["notes"][0]
+    # Asked for more than it has, it is warming up.
+    warmer = _keeps(
+        tmp_path, **HEATER, duration = "1 h", heating_power = "1500 W", wanted_temperature = "65 degC"
+    )
+    assert "hours_to_the_wanted_temperature" in warmer["results"]
+    boils = _keeps(tmp_path, **HEATER, duration = "12 h", heating_power = "1500 W")
+    assert not boils["ok"] and "leave heating_power out" in boils["error"]
+
+
 def test_no_saving_where_nothing_is_kept_hot(tmp_path):
     cold = {"start_temperature": "5 degC", "room_temperature": "25 degC"}
     for given in ({"heating_power": "1200 W", "duration": "1 h"}, cold):

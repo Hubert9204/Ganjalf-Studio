@@ -160,8 +160,23 @@ def _keeps(job: Job) -> dict:
         if v[name] is not None and not ZERO < v[name] < ZERO + 100 and v["contents"] == "water":
             raise EngineeringError(f"{name}: water freezing or boiling is not worked out here")
     seconds = v["duration"]
+    notes = []
+    # A heater asked to hold the temperature it already has is one with a thermostat, not one left on for good.
+    held = bool(
+        v["heating_power"]
+        and v["wanted_temperature"] is not None
+        and abs(v["wanted_temperature"] - v["start_temperature"]) < 1
+        and v["start_temperature"] > v["room_temperature"] + 1
+    )
+    off = {"heating_power": None, "wanted_temperature": None} if held else {}
+    v.update(off)
+    if held:
+        notes.append(
+            "Read as a heater with a thermostat: the temperatures are those with it switched off for the time given, "
+            "and to_keep_it_... is what it takes left on. Its power does not change that energy"
+        )
     cases = [
-        ({**corner, "insulation_thickness": corner["insulation_thickness"] or 0.0}, way)
+        ({**corner, "insulation_thickness": corner["insulation_thickness"] or 0.0, **off}, way)
         for corner in job.corners()
         for way in (_SLOW, _FAST)
     ]
@@ -171,8 +186,9 @@ def _keeps(job: Job) -> dict:
     last = best["contents"][-1]
     if v["contents"] == "water" and max(*ends, last) > ZERO + 100:
         raise EngineeringError(
-            "in this time the water would boil: give a shorter duration, or the wanted_temperature and a duration "
-            "just longer than it takes"
+            "left on all this time the water would boil. For what keeping it hot takes or switching it off saves, leave "
+            "heating_power out; to know when it is warm, give the wanted_temperature and a duration just longer than it "
+            "takes"
         )
     links, holds = _links(v, _EXPECTED)
     hours = f"{seconds / 3600:.4g}"
@@ -186,7 +202,6 @@ def _keeps(job: Job) -> dict:
             holds * (last - v["start_temperature"]) / 3.6e6, 3
         ),
     }
-    notes = []
     if not v["heating_power"] and v["start_temperature"] > v["room_temperature"] + 1:
         results.update(_switched_off(v, cases, ends, last, seconds))
         night = 8 * 3600.0
@@ -347,7 +362,7 @@ KEEPS = Capability(
         ),
         Input(
             "heating_power",
-            "of the heater, if it is on",
+            "of the heater, only to know how long warming up takes: not for what keeping it hot costs",
             "W",
             least = 0,
             most = 1e7,

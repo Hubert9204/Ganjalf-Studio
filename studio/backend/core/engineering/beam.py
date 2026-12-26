@@ -256,6 +256,13 @@ def _bend(job: Job) -> dict:
             "numbers; a qualified person must size and check it, supports and fixings included. Work out no other "
             "size, and allow no use in the meantime: not on foot, not slowly, not once, not with less weight."
         )
+    if spread:
+        # Qwen told the user to move the pots to the middle, so that it would sag less.
+        near = "the fixed end" if v["supports"] == "fixed_at_one_end" else "the supports"
+        far = "the free end" if v["supports"] == "fixed_at_one_end" else "the middle"
+        notes.append(
+            f"The same weight bends it less near {near}, and more towards {far}: heavy things go near {near}."
+        )
     if v["length"] < 10 * v["thickness"]:
         notes.append(
             "It is short and thick: the real sag is larger than this, which counts bending only."
