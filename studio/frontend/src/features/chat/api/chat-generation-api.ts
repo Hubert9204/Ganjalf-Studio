@@ -10,6 +10,7 @@ import type {
 } from "../types/api";
 
 import { skillLoadCardEvent } from "./skill-load-event";
+import { takeStreamSlot } from "./stream-slots";
 export type ChatGenerationStatus =
   | "queued"
   | "running"
@@ -419,51 +420,64 @@ async function* streamChatGenerationEvents(
   onActivity?: (keepAliveStamp?: string) => void,
   silenceTimeoutMs?: number,
 ): AsyncGenerator<ChatGenerationEvent> {
-  const response = await authFetch(
-    `/api/inference/chat-runs/${encodeURIComponent(id)}/events?after=${Math.max(0, after)}`,
-    { method: "POST", headers: { accept: "text/event-stream" }, signal },
-  );
-  if (!response.ok) await json(response);
-  if (!response.body)
-    throw new Error("Chat generation event stream returned no body");
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = "";
-  const silence = watchStreamSilence(reader, silenceTimeoutMs);
+  // Ganjalf: the others' turn ends this stream; the caller opens it again from its cursor.
+  let endTurn: () => void = () => undefined;
+  let turnOver = false;
+  const slot = await takeStreamSlot(() => {
+    turnOver = true;
+    endTurn();
+  }, signal);
   try {
-    while (true) {
-      const { done, value } = await reader.read();
-      silence.touch();
-      buffer += decoder.decode(value, { stream: !done });
-      buffer = buffer.replace(/\r\n/g, "\n");
-      let boundary = buffer.indexOf("\n\n");
-      while (boundary >= 0) {
-        const block = buffer.slice(0, boundary);
-        buffer = buffer.slice(boundary + 2);
-        const data: string[] = [];
-        for (const line of block.split("\n")) {
-          if (line.startsWith("data:")) data.push(line.slice(5).trimStart());
-          // Reported, not judged: progress depends on stamps across all reconnects of this run.
-          else if (line.startsWith(KEEPALIVE_PREFIX)) {
-            const stamp = line.slice(KEEPALIVE_PREFIX.length).trim();
-            if (stamp !== "") onActivity?.(stamp);
+    const response = await authFetch(
+      `/api/inference/chat-runs/${encodeURIComponent(id)}/events?after=${Math.max(0, after)}`,
+      { method: "POST", headers: { accept: "text/event-stream" }, signal },
+    );
+    if (!response.ok) await json(response);
+    if (!response.body)
+      throw new Error("Chat generation event stream returned no body");
+    const reader = response.body.getReader();
+    endTurn = () => void reader.cancel().catch(() => undefined);
+    if (turnOver) endTurn();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    const silence = watchStreamSilence(reader, silenceTimeoutMs);
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        silence.touch();
+        buffer += decoder.decode(value, { stream: !done });
+        buffer = buffer.replace(/\r\n/g, "\n");
+        let boundary = buffer.indexOf("\n\n");
+        while (boundary >= 0) {
+          const block = buffer.slice(0, boundary);
+          buffer = buffer.slice(boundary + 2);
+          const data: string[] = [];
+          for (const line of block.split("\n")) {
+            if (line.startsWith("data:")) data.push(line.slice(5).trimStart());
+            // Reported, not judged: progress depends on stamps across all reconnects of this run.
+            else if (line.startsWith(KEEPALIVE_PREFIX)) {
+              const stamp = line.slice(KEEPALIVE_PREFIX.length).trim();
+              if (stamp !== "") onActivity?.(stamp);
+            }
           }
-        }
-        if (data.length > 0) {
-          const event = JSON.parse(data.join("\n")) as ChatGenerationEvent;
-          if (event.type === "chunk") {
-            event.payload = normalizeChatGenerationChunkPayload(event.payload);
+          if (data.length > 0) {
+            const event = JSON.parse(data.join("\n")) as ChatGenerationEvent;
+            if (event.type === "chunk") {
+              event.payload = normalizeChatGenerationChunkPayload(event.payload);
+            }
+            onActivity?.();
+            yield event;
           }
-          onActivity?.();
-          yield event;
+          boundary = buffer.indexOf("\n\n");
         }
-        boundary = buffer.indexOf("\n\n");
+        if (done) return;
       }
-      if (done) return;
+    } finally {
+      silence.stop();
+      await reader.cancel().catch(() => undefined);
     }
   } finally {
-    silence.stop();
-    await reader.cancel().catch(() => undefined);
+    slot.release();
   }
 }
 
