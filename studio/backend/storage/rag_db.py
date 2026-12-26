@@ -276,6 +276,13 @@ def _ensure_schema(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE documents ADD COLUMN linked_folder_id TEXT")
     if "linked_relative_path" not in cols:
         conn.execute("ALTER TABLE documents ADD COLUMN linked_relative_path TEXT")
+    # Ganjalf: JSON list of the pages page_reading has yet to read; NULL = never looked at.
+    if "pages_to_read" not in cols:
+        conn.execute("ALTER TABLE documents ADD COLUMN pages_to_read TEXT")
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS page_readings("
+        "sha256 TEXT NOT NULL, page INTEGER NOT NULL, text TEXT NOT NULL, PRIMARY KEY(sha256, page))"
+    )
     # NULL for everything else and for older archives, which fall back to counting role labels in the rendered text.
     if "archive_messages" not in cols:
         conn.execute("ALTER TABLE documents ADD COLUMN archive_messages INTEGER")

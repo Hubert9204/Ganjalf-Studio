@@ -21,7 +21,17 @@ from collections.abc import Callable
 
 from core.rag import account_db as rag_db
 
-from . import captioner, chunking, config, embeddings, job_leases, parsers, pdf_ocr, store
+from . import (
+    captioner,
+    chunking,
+    config,
+    embeddings,
+    job_leases,
+    page_reading,
+    parsers,
+    pdf_ocr,
+    store,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -534,6 +544,14 @@ def _run(
         ocred: set[int] = set()
         if is_pdf:
             pages, ocred = _ocr_scanned_pages(pages, stored_path, conn, job_id, ocr = ocr)
+        to_read: list[int] = []
+        if is_pdf and ocr is not False:
+            row = store.get_document(conn, document_id)
+            known, to_read = page_reading.add_readings(
+                conn, row and row["sha256"], stored_path, pages
+            )
+            ocred |= {new.page_number for new, old in zip(known, pages) if new is not old}
+            pages = known
         caption_on = config.CAPTION_IMAGES if caption is None else caption
         # Skip all figure work (PDF rasterization included) without a vision model.
         if caption_on and is_pdf and captioner.vision_endpoint() is not None:
@@ -598,6 +616,10 @@ def _run(
                 raise job_leases.JobLeaseLost("Ingestion job lease was reclaimed")
             raise pdf_ocr.unreadable_pages_error(unread)
 
+        if to_read and not any((page.text or "").strip() for page in pages):
+            # Notes all by hand: found by their name until a model that sees has read them.
+            name = f"{os.path.splitext(row['filename'])[0]}\n\n[Page not read yet: it is handwriting or a drawing]"
+            pages = [parsers.Page(name, to_read[0], len(name))]
         _progress(conn, job_id, "chunking", 0.6)
         count = embeddings.token_counter(model_name)
         chunks = chunking.chunk_pages(
@@ -653,6 +675,9 @@ def _run(
             return
         # A blank or ruined page does not cost the user the other three hundred, but is told.
         note = f"Pages not read: {', '.join(map(str, sorted(unread)))}" if unread else None
+        if is_pdf:
+            page_reading.remember(conn, document_id, to_read)
+            note = note or page_reading.note(to_read)
         store.set_document_status(
             conn, document_id, "completed", num_chunks = len(chunks), error = note
         )
@@ -660,6 +685,8 @@ def _run(
 
         _set_job(conn, job_id, status = "completed", stage = "done", progress = 1.0)
         _emit(job_id, {"type": "complete", "num_chunks": len(chunks)})
+        if to_read:
+            page_reading.start()
     except job_leases.JobLeaseLost:
         logger.info("ingestion job %s stopped after its lease was reclaimed", job_id)
     except Exception as exc:  # noqa: BLE001 - report any failure to the client

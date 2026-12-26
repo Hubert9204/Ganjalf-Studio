@@ -125,6 +125,8 @@ OCR_MIN_CHARS = int(os.environ.get("RAG_OCR_MIN_CHARS", "16"))
 OCR_MAX_PAGES = int(os.environ.get("RAG_OCR_MAX_PAGES", "20"))
 OCR_DPI = int(os.environ.get("RAG_OCR_DPI", "150"))
 OCR_TIMEOUT_S = float(os.environ.get("RAG_OCR_TIMEOUT_S", "60"))
+# Handwriting and drawings, read later by the loaded vision model while no chat works (page_reading).
+READ_PAGES = os.environ.get("RAG_READ_PAGES", "1") == "1"
 OCR_MAX_TOKENS = int(os.environ.get("RAG_OCR_MAX_TOKENS", "2048"))
 
 # Switching backends changes the vectors, so the index must be rebuilt.

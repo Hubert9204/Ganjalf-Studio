@@ -603,6 +603,62 @@ def replace_document_vectors(
     return True
 
 
+def replace_document_text(
+    conn: sqlite3.Connection,
+    document: dict,
+    chunks,
+    vectors,
+    identity: str,
+    model_name: str,
+    regions = None,
+) -> bool:
+    """Write a document's passages again in place, under the same id. ``document`` is the row that was read: a
+    delete, another file, a re-embed or a model switch in between wins, and False is returned."""
+    if len(vectors) != len(chunks) or not chunks:
+        raise ValueError(f"{len(chunks)} chunks but {len(vectors)} vectors")
+    document_id = document["id"]
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        row = conn.execute(
+            "SELECT scope, sha256, embedding_model, status FROM documents WHERE id=?",
+            (document_id,),
+        ).fetchone()
+        if (
+            row is None
+            or row["status"] != "completed"
+            or any(row[key] != document[key] for key in ("scope", "sha256", "embedding_model"))
+            # A document of another model is re-embedded first: that is the owner's to start.
+            or not config.embedding_identity_matches(row["embedding_model"], identity)
+            or config.effective_embedding_model(fresh = True) != model_name
+        ):
+            conn.rollback()
+            return False
+        scope = row["scope"]
+        rag_db.ensure_vec(conn, len(vectors[0]), document_id)
+        rag_db._delete_documents_chunks(conn, [document_id])
+        rowids = []
+        for i, (chunk, vector) in enumerate(zip(chunks, vectors)):
+            place = regions[i] if regions and i < len(regions) else None
+            _insert_chunk(conn, scope, document_id, chunk, json.dumps(place) if place else None)
+            rowids.append(
+                conn.execute(
+                    "INSERT INTO chunks_vec(scope, chunk_id, embedding) VALUES(?,?,?)",
+                    (scope, f"{document_id}:{chunk.chunk_index}", _f32(vector)),
+                ).lastrowid
+            )
+        # Written even when equal: the trigger on this column is what tells the vector caches.
+        conn.execute(
+            "UPDATE documents SET embedding_model=?, num_chunks=? WHERE id=?",
+            (identity, len(chunks), document_id),
+        )
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        raise
+    _remember_vec_rowids(conn, document_id, rowids)
+    return True
+
+
 def delete_document(
     conn: sqlite3.Connection,
     document_id: str,
