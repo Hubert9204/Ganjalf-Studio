@@ -14,6 +14,7 @@ import signal
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.request
 import uuid
@@ -229,9 +230,14 @@ class Computer:
 
 @pytest.fixture
 def computer(tmp_path):
-    one = Computer(tmp_path)
-    yield one
-    one.close()
+    # One update at a time for each user is what the script promises: parallel test workers take turns.
+    with Path(tempfile.gettempdir(), f"ganjalf-update-tests-{os.getuid()}").open("w") as turn:
+        fcntl.flock(turn, fcntl.LOCK_EX)
+        one = Computer(tmp_path)
+        try:
+            yield one
+        finally:
+            one.close()
 
 
 def _nothing_happened(computer, pid, before) -> None:
