@@ -9,21 +9,32 @@ not see, and it writes nothing.
 It runs on the llama-server Ganjalf already has, started when a search needs it and stopped when none has for a
 while. The GPU is used only in room that is free at that moment (gpu_coordinator.take_beside) and given back
 before anything else is loaded there: no chat, picture or video steps aside for it. Otherwise the processor does
-it, within RERANK_SECONDS; the passages it does not reach keep the order they had. With the model missing, turned
-off or failing, the search is the one there was before, and ``Outcome.why`` says why."""
+it. With the model missing, turned off or failing, the search is the one there was before, and ``Outcome.why``
+says why.
+
+A search has RERANK_SECONDS for all of it: its turn, the start of the engine, every request and every second
+try have what is left of them. Past that, the passages not reached keep the order they had (``partial``), and an
+engine that has not started is stopped. The searches and the stops take turns (``_turn``), so there is one engine
+at the most, and none starts while another is ending. Whoever needs the card cuts the search that has it: it ends
+at the passage it is at."""
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import math
 import os
 import struct
+import subprocess
 import threading
 import time
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 from typing import Optional, Sequence
+
+from utils.gpu_memory_events import invalidates_gpu_memory
+from utils.process_lifetime import forget_pid
 
 from . import config
 from .embed_llama_server import LlamaServerBackend, _embed_host, _skip_gguf_value
@@ -44,7 +55,8 @@ _MARGIN_MIB = 128
 _IDLE_SECONDS = {True: 60.0, False: 600.0}
 # After a failure, how long searches do without it.
 _REST_SECONDS = 120.0
-_START_SECONDS = 30.0
+# To end when asked, before it is killed. It has nothing to save.
+_END_SECONDS = 1.0
 
 
 @dataclass
@@ -58,15 +70,23 @@ class Outcome:
     # MiB free on the card and MiB it would have taken, when that is why the processor did it.
     no_room: Optional[tuple[int, int]] = None
 
+    @property
+    def read(self) -> int:
+        return sum(score is not None for score in self.scores)
+
     def as_dict(self) -> dict:
         return {
-            "read": sum(score is not None for score in self.scores),
+            "partial": 0 < self.read < len(self.scores),
+            "read": self.read,
             "asked": len(self.scores),
             "device": self.device,
             "seconds": round(self.seconds, 2),
             "why": self.why,
             "noRoom": list(self.no_room) if self.no_room else None,
         }
+
+
+_NEEDED = "its room was needed for something else"
 
 
 class NotOnDisk(RuntimeError):
@@ -131,10 +151,11 @@ class _Reranker(LlamaServerBackend):
     """The embedder's subprocess (key, health, crash record, shutdown) with another model and another job."""
 
     _ROLE = "reranker"
-    _FLAG = "--rerank"
 
     def __init__(self) -> None:
         super().__init__()
+        # Of the search at work: when its time is over.
+        self.until = 0.0
         self.wants_gpu = False
         self.no_room: Optional[tuple[int, int]] = None
 
@@ -157,12 +178,58 @@ class _Reranker(LlamaServerBackend):
             and self._binary_path_revision == custom_llama_cpp_path_revision()
         )
 
+    def _assert_embedding_support(self, binary: str) -> None:
+        """An engine too old for this says so by not starting; asking it first would take its time."""
+
+    def _over(self) -> bool:
+        return time.monotonic() >= self.until or _wanted_back()
+
     def _wait_for_health(
         self,
         timeout: float,
-        interval: float = 0.1,
+        interval: float = 0.05,
     ) -> bool:
-        return super()._wait_for_health(min(timeout, _START_SECONDS), interval)
+        """As long as the search has time. An engine not ready by then is ended: the next search, with the file
+        already in memory, starts it sooner."""
+        import httpx
+
+        from core.inference.llama_cpp import LlamaCppBackend
+
+        while self._process_alive():
+            if self._over():
+                self._kill_process(at_once = True)
+                raise TimeoutError("the reranker did not start in time")
+            try:
+                seconds = max(0.01, min(1.0, self.until - time.monotonic()))
+                answer = httpx.get(f"{self._base_url}/health", timeout = seconds, trust_env = False)
+                if answer.status_code == 200:
+                    return LlamaCppBackend._health_listener_is_ours(
+                        self._process, self._port, _embed_host(config.EMBED_HOST)
+                    )
+            except httpx.TransportError:
+                pass
+            time.sleep(interval)
+        logger.error("the reranker ended while starting (code %s)", self._process.returncode)
+        return False
+
+    @invalidates_gpu_memory("reranker stop")
+    def _kill_process(self, at_once: bool = False) -> None:
+        """Returns when it has ended, and says so if it does not: another one must not start beside it."""
+        process = self._process
+        if process is None:
+            return
+        if not at_once:
+            process.terminate()
+            with contextlib.suppress(subprocess.TimeoutExpired):
+                process.wait(timeout = _END_SECONDS)
+        if process.poll() is None:
+            process.kill()
+            process.wait(timeout = 5)
+        forget_pid(process.pid)
+        self._process = None
+        if self._stdout_thread is not None:
+            self._stdout_thread.join(timeout = 1)
+            self._stdout_thread = None
 
     def _build_cmd(
         self,
@@ -184,7 +251,8 @@ class _Reranker(LlamaServerBackend):
 
     def scores(self, pairs: Sequence[tuple[str, str]], until: float) -> list[Optional[float]]:
         """Reads the (question, passage) pairs in the order given, a few at a time, until all are read, the time
-        is over, or a processor has done its share."""
+        is over, the card is needed, or a processor has done its share."""
+        self.until = until
         out: list[Optional[float]] = [None] * len(pairs)
         together = _AT_ONCE[self._on_gpu]
         most = len(pairs) if self._on_gpu else min(len(pairs), config.RERANK_CPU_CANDIDATES)
@@ -193,21 +261,23 @@ class _Reranker(LlamaServerBackend):
             for place in range(start, min(most, start + together)):
                 places.setdefault(pairs[place][0], []).append(place)
             for question, some in places.items():
-                left = until - time.monotonic()
-                if left <= 0:
+                if self._over():
                     return out
                 try:
-                    found = self._some(question, [pairs[place][1] for place in some], left)
+                    found = self._some(question, [pairs[place][1] for place in some])
                 except TimeoutError:
                     return out
                 for place, score in zip(some, found):
                     out[place] = score
         return out
 
-    def _some(self, question: str, passages: Sequence[str], seconds: float) -> list[float]:
+    def _some(self, question: str, passages: Sequence[str]) -> list[float]:
         import httpx
 
         for share in (1.0, 0.4):
+            left = self.until - time.monotonic()
+            if left <= 0:
+                raise TimeoutError
             room = int((_PAIR_TOKENS - _QUESTION_TOKENS - 8) * share)
             body = {
                 "query": _cut(question, _QUESTION_TOKENS),
@@ -218,7 +288,7 @@ class _Reranker(LlamaServerBackend):
                     f"{self._base_url}/v1/rerank",
                     json = body,
                     headers = self._auth_headers(),
-                    timeout = max(0.5, seconds),
+                    timeout = left,
                 )
             except httpx.TimeoutException as exc:
                 raise TimeoutError from exc
@@ -243,11 +313,20 @@ def _cut(text: str, tokens: int) -> str:
     return text
 
 
+# Held by the search at work, or by whoever stops the engine, until the engine has ended: ``_server`` and
+# ``_timer`` change only under it.
+_turn = threading.Lock()
 _server: Optional[_Reranker] = None
-_server_lock = threading.Lock()
 _timer: Optional[threading.Timer] = None
+# How many want the engine stopped now. The search at work ends at its next passages, and none begins.
+_asking = 0
+_asking_lock = threading.Lock()
 _rest_until = 0.0
 _last: Optional[dict] = None
+
+
+def _wanted_back() -> bool:
+    return _asking > 0
 
 
 def _why_not() -> Optional[str]:
@@ -309,6 +388,13 @@ def order(pairs: Sequence[tuple[str, str]], seconds: Optional[float] = None) -> 
         outcome = _order(pairs, until)
     except NotOnDisk:
         outcome = Outcome(why = "model not on this computer")
+    except TimeoutError:
+        if _wanted_back():
+            outcome = Outcome(why = _NEEDED)
+        else:
+            logger.warning("the reranker did not start within a search's time")
+            _rest_until = time.monotonic() + _REST_SECONDS
+            outcome = Outcome(why = "it did not start in time")
     except Exception as exc:  # noqa: BLE001 - the search goes on as it was
         logger.warning("search results were not put in order", exc_info = True)
         _rest_until = time.monotonic() + _REST_SECONDS
@@ -324,68 +410,140 @@ def _done(outcome: Outcome) -> Outcome:
     return outcome
 
 
+def _take_turn(until: float) -> bool:
+    """False when the time is over first. Whoever wants the engine stopped goes before a search."""
+    while (left := until - time.monotonic()) > 0:
+        if _wanted_back():
+            time.sleep(min(0.01, left))
+        elif _turn.acquire(timeout = min(0.25, left)):
+            if not _wanted_back():
+                return True
+            _turn.release()
+    return False
+
+
 def _order(pairs: Sequence[tuple[str, str]], until: float) -> Outcome:
-    global _server
-    with _server_lock:
-        if _server is None or _server._closed:
-            _server = _Reranker()
-        server = _server
-    # One search at a time; one that would wait past its time keeps the order it has.
-    if not server._serve_lock.acquire(timeout = max(0.0, until - time.monotonic())):
+    if not _take_turn(until):
         return Outcome(why = "other searches were using it")
     try:
-        with server._operation():
-            path = model_path()
-            if path is None:
-                raise NotOnDisk
-            card = _card(server, path)
-            try:
-                server.wants_gpu = card is not None
-                server._ensure_ready()
-                if card is not None and server._process is not None:
-                    card.attach(server._process.pid)
-                scores = server.scores(pairs, until)
-                device = "gpu" if server._on_gpu else "cpu"
-            finally:
-                if card is not None:
-                    from core.inference import gpu_coordinator
-                    gpu_coordinator.get().end(card)
+        _forget_timer()
+        server = _engine()
+        server.until = until
+        try:
+            return _read(server, pairs, until)
+        finally:
+            server.wants_gpu = server._on_gpu
+            _stop_later(server)
     finally:
-        server._serve_lock.release()
-        _stop_later(server)
+        _turn.release()
+
+
+def _engine() -> _Reranker:
+    """The one there is, or a new one. Under ``_turn``."""
+    global _server
+    if _server is not None and _server._closed:
+        _server._kill_process()  # its end had failed; raises if it still does
+        _server = None
+    if _server is None:
+        _server = _Reranker()
+    return _server
+
+
+def _read(server: _Reranker, pairs: Sequence[tuple[str, str]], until: float) -> Outcome:
+    path = model_path()
+    if path is None:
+        raise NotOnDisk
+    # Said before the card is asked for: who needs it from now on knows whom to ask (give_back_gpu).
+    server.wants_gpu = True
+    card = _card(server, path)
+    try:
+        server.wants_gpu = card is not None
+        server._ensure_ready()
+        if card is not None and server._process is not None:
+            card.attach(server._process.pid)
+        scores = server.scores(pairs, until)
+        device = "gpu" if server._on_gpu else "cpu"
+    finally:
+        if card is not None:
+            from core.inference import gpu_coordinator
+            gpu_coordinator.get().end(card)
     if not any(score is not None for score in scores):
-        return Outcome(device = device, why = "no passage was read in time")
+        return Outcome(
+            device = device, why = _NEEDED if _wanted_back() else "no passage was read in time"
+        )
     return Outcome(
         scores = scores, device = device, no_room = server.no_room if device == "cpu" else None
     )
 
 
-def _stop_later(server: _Reranker) -> None:
+def _forget_timer() -> None:
+    """Under ``_turn``. One that has already gone off finds that it is no longer the timer."""
     global _timer
-    with _server_lock:
-        if _timer is not None:
-            _timer.cancel()
-        _timer = threading.Timer(_IDLE_SECONDS[server._on_gpu], release)
-        _timer.daemon = True
-        _timer.start()
+    if _timer is not None:
+        _timer.cancel()
+        _timer = None
 
 
-def release() -> bool:
-    """Stops it, once the search it is at work on has its answer."""
+def _stop_later(server: _Reranker) -> None:
+    """Under ``_turn``."""
+    global _timer
+    mine = threading.Timer(_IDLE_SECONDS[server._on_gpu], lambda: _unused(mine))
+    mine.daemon = True
+    _timer = mine
+    mine.start()
+
+
+def _unused(timer: threading.Timer) -> None:
+    """A search that has the turn sets a timer of its own when it ends: nothing to wait for."""
+    if not _turn.acquire(blocking = False):
+        return
+    try:
+        if timer is _timer:
+            _end()
+    except Exception:  # noqa: BLE001 - tried again by the next search
+        logger.warning("the unused reranker was not stopped", exc_info = True)
+    finally:
+        _turn.release()
+
+
+def _end() -> bool:
+    """Under ``_turn``: forgets the engine once it has ended, not before."""
     global _server
-    with _server_lock:
-        server, _server = _server, None
-    if server is None:
+    _forget_timer()
+    if _server is None:
         return False
-    server._shutdown()
+    _server._shutdown()
+    _server = None
     return True
 
 
+def release(on_card_only: bool = False) -> bool:
+    """Stops the engine. A search at work ends at the passages it is reading, so the wait is short; it is never
+    longer than a search's time and a little more, after which this gives up."""
+    global _asking
+    with _asking_lock:
+        _asking += 1
+    try:
+        if not _turn.acquire(timeout = config.RERANK_SECONDS + 3 * _END_SECONDS):
+            logger.warning("the reranker was not stopped: a search still has it")
+            return False
+        try:
+            if on_card_only and (_server is None or not _server._on_gpu):
+                return False
+            return _end()
+        finally:
+            _turn.release()
+    finally:
+        with _asking_lock:
+            _asking -= 1
+
+
 def give_back_gpu() -> None:
-    """For gpu_coordinator: a model is about to be loaded, or another job needs the card."""
+    """For gpu_coordinator: a model is about to be loaded, or another job needs the card. Work on the processor is
+    left alone."""
     server = _server
-    if server is not None and (server._on_gpu or server.wants_gpu):
-        release()
+    if server is not None and server.wants_gpu:
+        release(on_card_only = True)
 
 
 def status() -> dict:

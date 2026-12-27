@@ -30,6 +30,7 @@ args = sys.argv[1:]
 if "--help" in args:
     print("--rerank --embedding --api-key-file"); raise SystemExit
 said = os.environ["ENGINE_LOG"]
+if os.path.exists(said + ".start"): time.sleep(float(open(said + ".start").read()))
 open(said, "a").write(json.dumps({{"start": args, "cuda": os.environ.get("CUDA_VISIBLE_DEVICES")}}) + "\\n")
 key = open(args[args.index("--api-key-file") + 1]).read().strip() if "--api-key-file" in args else None
 class H(BaseHTTPRequestHandler):
@@ -91,6 +92,9 @@ def engine(tmp_path, monkeypatch, rag_home, card):
 
         def how(self, what: str) -> None:
             Path(str(log) + ".how").write_text(what)
+
+        def starts_in(self, seconds: float) -> None:
+            Path(str(log) + ".start").write_text(str(seconds))
 
         def said(self, what: str) -> list[dict]:
             rows = (
@@ -550,3 +554,239 @@ def test_it_is_no_model_for_a_chat_and_can_be_deleted_from_the_hub(monkeypatch):
     assert not is_hidden_model("someone/order") and not is_selected_embedder("someone/order")
     monkeypatch.setattr(config, "RERANK_MODEL", "/models/order.gguf")
     assert not is_hidden_model("someone/order-GGUF")
+
+
+# ---- one budget ------------------------------------------------------------------------------------------------------
+
+
+PAIRS = [("which?", f"worth {n}") for n in range(12)]
+
+
+def _late(started: float, budget: float) -> float:
+    return time.monotonic() - started - budget
+
+
+def test_a_passage_asked_again_shorter_has_only_the_time_left(monkeypatch):
+    """The second request was given all of the first one's time."""
+    given: list[float] = []
+
+    class Client:
+        def post(self, *_a, timeout, **_k):
+            given.append(timeout)
+            time.sleep(0.3)
+            return type(
+                "Answer", (), {"status_code": 500, "text": "input is too large to process"}
+            )()
+
+    server = rerank._Reranker()
+    monkeypatch.setattr(server, "_client", Client())
+    server._port = 1
+    try:
+        server.scores([("which?", "a"), ("which?", "b")], time.monotonic() + 1.0)
+    except Exception:  # noqa: BLE001 - what it does with a refusal is another test
+        pass
+    assert len(given) == 2 and 0.9 < given[0] <= 1.0 and given[1] <= 0.75
+
+
+def test_no_request_is_given_more_than_the_time_left(engine, rag_conn, found, monkeypatch):
+    """However little was left, a request had half a second."""
+    given: list[float] = []
+    assert rerank.order(PAIRS).scores
+    post = rerank._server._client.post
+    monkeypatch.setattr(
+        rerank._server._client,
+        "post",
+        lambda *a, timeout, **k: given.append(timeout) or post(*a, timeout = timeout, **k),
+    )
+    rerank.order(PAIRS, seconds = 0.2)
+    assert given and max(given) <= 0.2
+
+
+def test_a_slow_start_costs_a_search_no_more_than_its_time(engine, rag_conn, found, monkeypatch):
+    """It waited for the engine to start, up to thirty seconds, whatever its own time was."""
+    engine.starts_in(6)
+    _library(rag_conn, _notes(6))
+    monkeypatch.setattr(config, "RERANK_SECONDS", 1.0)
+
+    started = time.monotonic()
+    ids, report, _ = _search(rag_conn)
+
+    assert _late(started, 1.0) < 1.5
+    assert ids == [f"d{n}:0" for n in range(5)]
+    assert report["read"] == 0 and report["why"] == "it did not start in time"
+    assert rerank.status()["loaded"] is False, "nothing half started is left behind"
+
+    engine.starts_in(0)
+    rerank._rest_until = 0.0
+    monkeypatch.setattr(config, "RERANK_SECONDS", 12.0)
+    assert _search(rag_conn)[0][0] == "d5:0"
+
+
+def test_searches_that_wait_for_their_turn_keep_to_their_time(engine, rag_conn, found, monkeypatch):
+    rerank.order(PAIRS)
+    engine.how("slow")
+    monkeypatch.setattr(config, "RERANK_CPU_CANDIDATES", 100)
+    late, why = [], []
+
+    def search():
+        started = time.monotonic()
+        outcome = rerank.order(PAIRS * 4, seconds = 1.0)
+        late.append(_late(started, 1.0))
+        why.append(outcome.why)
+
+    threads = [threading.Thread(target = search) for _ in range(4)]
+    for one in threads:
+        one.start()
+    for one in threads:
+        one.join(20)
+    assert len(late) == 4 and max(late) < 0.6
+    assert set(why) <= {None, "other searches were using it", "no passage was read in time"}
+    assert None in why
+
+
+# ---- one process -----------------------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def alive(engine, monkeypatch):
+    """The most engines there were at once, counted at every start."""
+    processes: list = []
+    seen: list[int] = []
+    spawn = rerank._Reranker._spawn_once
+
+    def counted(self, *args, **kwargs):
+        seen.append(1 + sum(p.poll() is None for p in processes))
+        try:
+            return spawn(self, *args, **kwargs)
+        finally:
+            if self._process is not None:
+                processes.append(self._process)
+
+    monkeypatch.setattr(rerank._Reranker, "_spawn_once", counted)
+    return type(
+        "Alive", (), {"most": staticmethod(lambda: max(seen, default = 0)), "processes": processes}
+    )
+
+
+def test_no_second_engine_starts_while_the_first_is_being_stopped(engine, alive, monkeypatch):
+    """The first was forgotten before it had ended: a search in between started another one beside it."""
+    rerank.order(PAIRS)
+    first = rerank._server._process
+    stopping, go_on = threading.Event(), threading.Event()
+    shutdown = rerank._Reranker._shutdown
+
+    def slowly(self):
+        stopping.set()
+        go_on.wait(10)
+        shutdown(self)
+
+    monkeypatch.setattr(rerank._Reranker, "_shutdown", slowly)
+    stop = threading.Thread(target = rerank.release)
+    stop.start()
+    assert stopping.wait(5)
+    outcomes: list = []
+    search = threading.Thread(target = lambda: outcomes.append(rerank.order(PAIRS, seconds = 8)))
+    search.start()
+    time.sleep(1.0)
+    assert first.poll() is None and len(engine.said("start")) == 1, "it waits for the first to end"
+    go_on.set()
+    stop.join(10)
+    search.join(10)
+    assert outcomes[0].scores and alive.most() == 1 and len(engine.said("start")) == 2
+
+
+def test_an_old_timer_stops_no_engine_but_its_own(engine, monkeypatch):
+    """A timer that had already gone off when the next search began stopped the engine of that search."""
+    rerank.order(PAIRS)
+    old = rerank._timer
+    rerank.order(PAIRS)
+    process = rerank._server._process
+    old.function(*old.args, **old.kwargs)
+    assert process.poll() is None and rerank.status()["loaded"]
+    rerank.release()
+    rerank.order(PAIRS)
+    old.function(*old.args, **old.kwargs)
+    assert rerank.status()["loaded"], "nor one started after"
+
+
+def test_no_timer_runs_while_a_search_is_at_work(engine, monkeypatch):
+    monkeypatch.setattr(rerank, "_IDLE_SECONDS", {True: 0.5, False: 0.5})
+    monkeypatch.setattr(config, "RERANK_CPU_CANDIDATES", 100)
+    rerank.order(PAIRS)
+    process = rerank._server._process
+    engine.how("slow")
+    search = threading.Thread(target = rerank.order, args = (PAIRS * 2,))
+    search.start()
+    time.sleep(0.2)
+    assert not rerank._timer or rerank._timer.finished.is_set(), "cancelled when the search began"
+    search.join(20)
+    assert len(engine.said("start")) == 1
+    process.wait(5)
+
+
+def test_whoever_needs_the_card_does_not_wait_for_the_whole_search(
+    engine, alive, card, monkeypatch
+):
+    """The search stops where it is and says how far it got; then the engine goes, before the other job looks at
+    what is free."""
+    card.used = 300
+    rerank.order(PAIRS)
+    engine.how("slow")
+    process = rerank._server._process
+    outcomes: list = []
+    search = threading.Thread(target = lambda: outcomes.append(rerank.order(PAIRS * 10, seconds = 12)))
+    search.start()
+    time.sleep(0.6)
+
+    started = time.monotonic()
+    with gc.get().reserve(gc.RENDER, "a render", need_mib = 100, wait = 20):
+        assert time.monotonic() - started < 2.5
+        assert process.poll() is not None
+    search.join(10)
+
+    read = [score is not None for score in outcomes[0].scores]
+    assert 0 < sum(read) < len(read) and read == sorted(read, reverse = True)
+    assert outcomes[0].as_dict()["read"] == sum(read) < outcomes[0].as_dict()["asked"] == 120
+    assert gc.get().residents.log == [], "no model of a chat was touched"
+
+
+def test_searches_stops_and_other_jobs_together_never_make_two_engines_nor_stand_still(
+    engine, alive, card, monkeypatch
+):
+    card.used = 300
+    monkeypatch.setattr(rerank, "_IDLE_SECONDS", {True: 0.05, False: 0.05})
+    monkeypatch.setattr(rerank, "_REST_SECONDS", 0.0)
+    until = time.monotonic() + 6
+    wrong: list = []
+    done = {"search": 0, "job": 0, "stop": 0}
+
+    def search():
+        while time.monotonic() < until:
+            outcome = rerank.order(PAIRS, seconds = 3)
+            done["search"] += 1
+            if (outcome.why or "").startswith("it failed"):
+                wrong.append(outcome.why)
+
+    def job():
+        while time.monotonic() < until:
+            with gc.get().reserve(gc.RENDER, "a render", need_mib = 100, wait = 20):
+                if any(p.poll() is None for p in alive.processes) and rerank._server is not None:
+                    if rerank._server._on_gpu and rerank._server._process_alive():
+                        wrong.append("on the card beside a job that asked for it")
+            done["job"] += 1
+            time.sleep(0.05)
+
+    def stop():
+        while time.monotonic() < until:
+            rerank.release()
+            done["stop"] += 1
+            time.sleep(0.11)
+
+    threads = [threading.Thread(target = f) for f in (search, search, search, search, job, stop)]
+    for one in threads:
+        one.start()
+    for one in threads:
+        one.join(30)
+    assert not any(one.is_alive() for one in threads), "nobody stands still"
+    assert alive.most() == 1 and not wrong and min(done.values()) > 3, (done, wrong[:3])
+    assert gc.get().idle() and gc.get().residents.log == []
