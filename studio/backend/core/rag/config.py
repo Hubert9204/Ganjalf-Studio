@@ -26,8 +26,10 @@ RERANK_MODEL = os.environ.get(
 # What Settings says before the download, for the model above.
 RERANK_DOWNLOAD_BYTES = None if "RAG_RERANK_MODEL" in os.environ else 636_000_000
 RERANK_OFF = os.environ.get("RAG_RERANK", "1") == "0"
-RERANK_CANDIDATES = int(os.environ.get("RAG_RERANK_CANDIDATES", "40"))
-# Past these the passages not reached yet keep the order they had. A processor reads far fewer of them.
+RERANK_CANDIDATES = int(os.environ.get("RAG_RERANK_CANDIDATES", "100"))
+# A processor takes a second for five of them, a small GPU for eighty.
+RERANK_CPU_CANDIDATES = int(os.environ.get("RAG_RERANK_CPU_CANDIDATES", "30"))
+# Past these the passages not reached yet keep the order they had.
 RERANK_SECONDS = float(os.environ.get("RAG_RERANK_SECONDS", "12"))
 
 # Whole-document context: a file under this budget is injected in full instead of top-K retrieval.

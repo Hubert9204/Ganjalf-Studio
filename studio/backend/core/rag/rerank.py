@@ -35,7 +35,7 @@ _PAIR_TOKENS = 1024
 _QUESTION_TOKENS = 200
 _SLOTS = 4
 # Read together: as many as the slots, so that a slow computer stops soon after its time.
-_AT_ONCE = {True: 8, False: 4}
+_AT_ONCE = {True: 16, False: 4}
 # Beside the weights on the card: the driver's own part and the work space, as measured on an RTX 4060.
 _WORK_MIB = 120
 # Left free beside it. It stays there a minute, and is the first to go.
@@ -182,20 +182,26 @@ class _Reranker(LlamaServerBackend):
             *("-ngl", "-1" if use_gpu else "0"),
         ]
 
-    def scores(self, question: str, passages: Sequence[str], until: float) -> list[Optional[float]]:
-        """Reads the passages in the order given, a few at a time, until all are read or the time is over."""
-        out: list[Optional[float]] = [None] * len(passages)
+    def scores(self, pairs: Sequence[tuple[str, str]], until: float) -> list[Optional[float]]:
+        """Reads the (question, passage) pairs in the order given, a few at a time, until all are read, the time
+        is over, or a processor has done its share."""
+        out: list[Optional[float]] = [None] * len(pairs)
         together = _AT_ONCE[self._on_gpu]
-        for start in range(0, len(passages), together):
-            left = until - time.monotonic()
-            if left <= 0:
-                break
-            some = passages[start : start + together]
-            try:
-                found = self._some(question, some, left)
-            except TimeoutError:
-                break
-            out[start : start + len(some)] = found
+        most = len(pairs) if self._on_gpu else min(len(pairs), config.RERANK_CPU_CANDIDATES)
+        for start in range(0, most, together):
+            places: dict[str, list[int]] = {}
+            for place in range(start, min(most, start + together)):
+                places.setdefault(pairs[place][0], []).append(place)
+            for question, some in places.items():
+                left = until - time.monotonic()
+                if left <= 0:
+                    return out
+                try:
+                    found = self._some(question, [pairs[place][1] for place in some], left)
+                except TimeoutError:
+                    return out
+                for place, score in zip(some, found):
+                    out[place] = score
         return out
 
     def _some(self, question: str, passages: Sequence[str], seconds: float) -> list[float]:
@@ -291,20 +297,16 @@ def _card(server: _Reranker, path: str):
     return card
 
 
-def order(
-    question: str,
-    passages: Sequence[str],
-    seconds: Optional[float] = None,
-) -> Outcome:
-    """How well each passage answers the question. Never raises: see ``Outcome.why``."""
+def order(pairs: Sequence[tuple[str, str]], seconds: Optional[float] = None) -> Outcome:
+    """How well each passage answers the question it is paired with. Never raises: see ``Outcome.why``."""
     global _last, _rest_until
     started = time.monotonic()
     why = _why_not()
-    if why is not None or len(passages) < 2 or not question.strip():
+    if why is not None or len(pairs) < 2 or not all(question.strip() for question, _ in pairs):
         return _done(Outcome(why = why or "nothing to put in order"))
     until = started + (config.RERANK_SECONDS if seconds is None else seconds)
     try:
-        outcome = _order(question, passages, until)
+        outcome = _order(pairs, until)
     except NotOnDisk:
         outcome = Outcome(why = "model not on this computer")
     except Exception as exc:  # noqa: BLE001 - the search goes on as it was
@@ -322,7 +324,7 @@ def _done(outcome: Outcome) -> Outcome:
     return outcome
 
 
-def _order(question: str, passages: Sequence[str], until: float) -> Outcome:
+def _order(pairs: Sequence[tuple[str, str]], until: float) -> Outcome:
     global _server
     with _server_lock:
         if _server is None or _server._closed:
@@ -342,7 +344,7 @@ def _order(question: str, passages: Sequence[str], until: float) -> Outcome:
                 server._ensure_ready()
                 if card is not None and server._process is not None:
                     card.attach(server._process.pid)
-                scores = server.scores(question, passages, until)
+                scores = server.scores(pairs, until)
                 device = "gpu" if server._on_gpu else "cpu"
             finally:
                 if card is not None:

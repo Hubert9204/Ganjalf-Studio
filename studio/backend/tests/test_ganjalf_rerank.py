@@ -196,6 +196,34 @@ def test_the_order_there_was_is_kept_among_equals_and_by_those_not_read(
     assert report["read"] == 4
 
 
+def test_a_processor_reads_fewer(engine, rag_conn, found, card, monkeypatch):
+    monkeypatch.setattr(config, "RERANK_CPU_CANDIDATES", 6)
+    _library(rag_conn, _notes(20))
+    ids, report, _ = _search(rag_conn, k = 8)
+    assert report["read"] == 6 and report["device"] == "cpu"
+    assert ids == [f"d{n}:0" for n in (5, 4, 3, 2, 1, 0, 6, 7)]
+    card.used = 300
+    assert _search(rag_conn)[1]["read"] == 20
+
+
+def test_each_passage_is_read_beside_the_question_in_its_language(engine, rag_conn, found):
+    italian = "Il filtro con la resistenza e il condensatore che si usa nella prova worth 1"
+    english = "The filter with the resistor and the capacitor that is used in this test worth 2"
+    _library(rag_conn, [("a", 1, italian), ("b", 1, english), ("c", 1, "R1 C2 worth 3")])
+    asked, translated = (
+        "Che cosa fa il filtro con la rete?",
+        "What does the filter do with the net?",
+    )
+
+    hits = retrieval.retrieve_hybrid(
+        rag_conn, SCOPE, asked, k = 3, in_order = True, translation = translated
+    )
+
+    assert [h.chunk_id for h in hits] == ["c:0", "b:0", "a:0"]
+    read = {row["first"].split("\n")[0]: (row["query"], row["read"]) for row in engine.said("read")}
+    assert read == {"a": (asked, 2), "b": (translated, 1)}
+
+
 def test_the_model_reads_the_name_of_the_file_too(engine, rag_conn, found):
     _library(rag_conn, [("Filters.pdf", 1, "worth 1"), ("b", 1, "worth 0")])
     _search(rag_conn)
@@ -314,6 +342,7 @@ def test_past_its_time_the_rest_keeps_its_order(engine, rag_conn, found, monkeyp
     monkeypatch.setattr(config, "RERANK_SECONDS", 1.0)
 
     started = time.monotonic()
+    monkeypatch.setattr(config, "RERANK_CPU_CANDIDATES", 100)
     ids, report, _ = _search(rag_conn, k = 30)
 
     assert time.monotonic() - started < 5
@@ -502,7 +531,7 @@ def test_the_engine_outlives_the_search_that_started_it(engine, rag_conn, found)
     _library(rag_conn, _notes(3))
     texts = ["worth 1", "worth 2"]
     for _ in range(2):
-        one = threading.Thread(target = rerank.order, args = ("which?", texts))
+        one = threading.Thread(target = rerank.order, args = ([("which?", t) for t in texts],))
         one.start()
         one.join()
         time.sleep(0.2)

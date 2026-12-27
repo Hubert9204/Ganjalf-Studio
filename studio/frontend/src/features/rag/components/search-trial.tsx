@@ -21,12 +21,24 @@ const MOST = 100;
 /** What a chat's model is given at the least. */
 const FIRST = 5;
 
+/** The questions stay with the tab: written once, they are asked again after each change. */
+const DRAFT = "ganjalf-search-trial";
+
+function draft(next?: string): string {
+  try {
+    if (next !== undefined) sessionStorage.setItem(DRAFT, next);
+    return sessionStorage.getItem(DRAFT) ?? "";
+  } catch {
+    return next ?? "";
+  }
+}
+
 /** Ganjalf: what the search finds for a question, page by page, before any model reads it. A wrong answer in a
  *  chat is either a page not found or a page misread, and only here can one tell which. */
 export function SearchTrial({ kbId }: { kbId: string }): ReactElement {
   const t = useT();
   const [open, setOpen] = useState(false);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(() => draft());
   const [inOrder, setInOrder] = useState(true);
   const [topK, setTopK] = useState(5);
   const [answers, setAnswers] = useState<Answer[]>([]);
@@ -101,7 +113,7 @@ export function SearchTrial({ kbId }: { kbId: string }): ReactElement {
       <p className="text-xs text-muted-foreground">{t("chatRag.trial.hint")}</p>
       <Textarea
         value={text}
-        onChange={(event) => setText(event.target.value)}
+        onChange={(event) => setText(draft(event.target.value) || event.target.value)}
         rows={3}
         aria-label={t("chatRag.trial.open")}
         className="max-h-40"

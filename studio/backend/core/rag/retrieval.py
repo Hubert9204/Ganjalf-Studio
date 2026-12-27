@@ -292,7 +292,7 @@ def retrieve_hybrid(
     known = {"weights": weights} if any(weights) else {}
     fused = _rrf(rankings, config.RRF_K, total, **known)
     if in_order and documents_search and k > 0:
-        return _put_in_order(conn, query, fused, k, report)
+        return _put_in_order(conn, asked, fused, k, report)
     return _without_copies(conn, fused, k)
 
 
@@ -301,12 +301,12 @@ _FIRST_PLACES = 5
 
 
 def _put_in_order(
-    conn: sqlite3.Connection, query: str, fused: list[Hit], k: int, report: dict | None
+    conn: sqlite3.Connection, asked: list[str], fused: list[Hit], k: int, report: dict | None
 ) -> list[Hit]:
     """Only what ``fused`` holds, already of the documents this search may see, in another order. Without the
     model, the same results as without this step."""
     if not rerank.available():
-        outcome = rerank.order(query, [])
+        outcome = rerank.order([])
         found = _without_copies(conn, fused, k)
     else:
         pool = _without_copies(conn, fused, max(k, config.RERANK_CANDIDATES))
@@ -314,7 +314,7 @@ def _put_in_order(
         for place, hit in enumerate(pool, 1):
             hit.place_before = place
         read = pool[: config.RERANK_CANDIDATES]
-        outcome = rerank.order(query, [_to_read(rows.get(h.chunk_id)) for h in read])
+        outcome = rerank.order([_pair(asked, rows.get(h.chunk_id)) for h in read])
         if outcome.scores:
             for hit, score in zip(read, outcome.scores):
                 hit.rerank_score = score
@@ -327,11 +327,13 @@ def _put_in_order(
     return found
 
 
-def _to_read(row) -> str:
-    """A passage as it is read: a slide often names its subject only in the name of its file."""
-    if row is None:
-        return ""
-    return f"{row['filename'] or ''}\n{row['text'] or ''}".strip()
+def _pair(asked: list[str], row) -> tuple[str, str]:
+    """A passage beside the question as it is asked in the passage's language, when it is: two languages at once
+    are judged worse than one. A slide often names its subject only in the name of its file."""
+    text = (row["text"] or "") if row is not None else ""
+    spoken = language_of(text)
+    question = next((q for q in asked[1:] if spoken and language_of(q) == spoken), asked[0])
+    return question, f"{row['filename'] or ''}\n{text}".strip() if row is not None else ""
 
 
 def _pages_apart(rows, hits: list[Hit]) -> list[Hit]:
