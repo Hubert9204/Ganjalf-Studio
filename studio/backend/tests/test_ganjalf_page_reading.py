@@ -1063,3 +1063,15 @@ def test_a_model_loaded_goes_on_with_the_pages_left(tmp_path, rag_conn, words, m
         model.loaded["on"] = True
     _wait()
     assert store.get_document(rag_conn, document_id)["pages_to_read"] == "[]"
+
+
+def test_the_pages_left_go_down_while_a_long_document_is_read(tmp_path, rag_conn, words, model):
+    """The number stood still for half an hour: a document's list is written when all of it is read."""
+    model.loaded["on"] = False
+    document_id = _index(_all_ink(tmp_path / "x.pdf"), rag_conn)
+    sha256 = store.get_document(rag_conn, document_id)["sha256"]
+    assert page_reading.left_to_read(rag_conn) == {"documents": 1, "pages": 2}
+    page_reading._keep(rag_conn, sha256, 1, "read", True)
+    assert page_reading.left_to_read(rag_conn) == {"documents": 1, "pages": 1}
+    page_reading._keep(rag_conn, sha256, 2, "a part", False)
+    assert page_reading.left_to_read(rag_conn)["pages"] == 1, "a part is still to read"

@@ -869,9 +869,15 @@ def start() -> bool:
 
 
 def left_to_read(conn) -> dict:
-    """How many pages of how many documents wait for the model."""
-    rows = [json.loads(d["pages_to_read"]) for d in _documents(conn) if d["pages_to_read"]]
-    return {"documents": len(rows), "pages": sum(len(pages) for pages in rows)}
+    """How many pages of how many documents wait for the model. The list of a document is written when the
+    model has gone through it, half an hour for a long one: the pages done meanwhile are taken off here."""
+    left = []
+    for document in _documents(conn):
+        if document["pages_to_read"]:
+            sha256 = document["sha256"]
+            done = _whole(conn, sha256) | _given_up(conn, sha256).keys()
+            left.append(len(set(json.loads(document["pages_to_read"])) - done))
+    return {"documents": len(left), "pages": sum(left)}
 
 
 def progress() -> dict:
