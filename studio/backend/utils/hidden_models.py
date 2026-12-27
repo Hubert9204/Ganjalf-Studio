@@ -227,7 +227,7 @@ def _path_basename_is_default_embedder(value: str) -> bool:
     )
 
 
-def _reranker_repo_id() -> str | None:
+def reranker_repo_id() -> str | None:
     """Ganjalf: the model that puts search results in order answers no chat. The Hub keeps it, to be deleted."""
     from core.rag import config as rag_config
 
@@ -247,7 +247,7 @@ def is_selected_embedder(repo_id: str | None) -> bool:
         *(repo.lower() for repo in _DEFAULT_EMBEDDING_REPO_IDS),
     }
     wanted = repo_id.lower()
-    if wanted == _reranker_repo_id():
+    if wanted == reranker_repo_id():
         return True
     return wanted not in defaults and any(
         model and model.lower() == wanted and not _existing_resolved_path(model)
@@ -268,7 +268,7 @@ def is_hidden_model(*values: str | None) -> bool:
         *_HIDDEN_STT_REPO_IDS_LOWER,
         *_HIDDEN_AUDIO_CPP_REPO_IDS_LOWER,
         *decision_api_repo_ids(),
-        *filter(None, [_reranker_repo_id()]),
+        *filter(None, [reranker_repo_id()]),
     }
     exact_paths: list[str] = []
     for model in {

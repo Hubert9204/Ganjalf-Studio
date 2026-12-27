@@ -544,6 +544,9 @@ def test_it_is_no_model_for_a_chat_and_can_be_deleted_from_the_hub(monkeypatch):
 
     monkeypatch.setattr(config, "RERANK_MODEL", "Someone/order-GGUF:order-Q8_0.gguf")
     assert is_hidden_model("someone/order-GGUF") and is_selected_embedder("someone/order-gguf")
+    from routes import models
+
+    assert "someone/order-gguf" in models.hidden_model_matchers()[1]
     assert not is_hidden_model("someone/order") and not is_selected_embedder("someone/order")
     monkeypatch.setattr(config, "RERANK_MODEL", "/models/order.gguf")
     assert not is_hidden_model("someone/order-GGUF")
