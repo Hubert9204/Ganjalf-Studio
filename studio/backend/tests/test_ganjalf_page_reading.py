@@ -1018,3 +1018,48 @@ def test_pages_written_by_the_version_that_dropped_print_are_put_right(
     assert error == "Pages where the reading of the picture and the printed text differ: 1"
     _again()
     assert _rows(rag_conn) == now
+
+
+def test_between_two_pages_with_no_chat_there_is_nothing_to_wait_for(
+    tmp_path, rag_conn, words, model, monkeypatch
+):
+    """The quiet is waited for once: after every page it was a third of the time of a course of slides."""
+    monkeypatch.setattr(page_reading, "_QUIET_SECONDS", 2.0)
+    model.loaded["on"] = False
+    _index(_all_ink(tmp_path / "x.pdf"), rag_conn)
+    model.loaded["on"] = True
+    started = time.monotonic()
+    page_reading.start()
+    _wait()
+    took = time.monotonic() - started
+    assert len(model.seen) == 2 and 2.0 <= took < 4.0
+
+
+def test_a_chat_in_between_makes_the_next_page_wait_again(monkeypatch):
+    busy = {"on": False}
+    monkeypatch.setattr(page_reading, "_chat_busy", lambda: busy["on"])
+    monkeypatch.setattr(page_reading, "_QUIET_SECONDS", 1.5)
+    job = page_reading._Job()
+    job.quiet_since -= 10
+    page_reading._wait_for_quiet(job)
+    busy["on"] = True
+    assert job.chat_busy(), "seen while the model reads a page"
+    busy["on"] = False
+    started = time.monotonic()
+    page_reading._wait_for_quiet(job)
+    assert time.monotonic() - started >= 1.4
+
+
+def test_a_model_loaded_goes_on_with_the_pages_left(tmp_path, rag_conn, words, model):
+    """After a restart they waited for somebody to search."""
+    from core.inference.llama_cpp import chat_load_in_flight
+
+    model.loaded["on"] = False
+    document_id = _index(_all_ink(tmp_path / "x.pdf"), rag_conn)
+    with pytest.raises(RuntimeError), chat_load_in_flight():
+        raise RuntimeError("the load failed")
+    assert _reader() is None or not _reader().thread.is_alive()
+    with chat_load_in_flight():
+        model.loaded["on"] = True
+    _wait()
+    assert store.get_document(rag_conn, document_id)["pages_to_read"] == "[]"

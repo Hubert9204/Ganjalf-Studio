@@ -260,7 +260,7 @@ class SearchRequest(BaseModel):
     kb_id: str | None = None
     thread_id: str | None = None
     project_id: str | None = None
-    top_k: int = Field(default = config.TOP_K_HYBRID, ge = 1, le = 50)
+    top_k: int = Field(default = config.TOP_K_HYBRID, ge = 1, le = 100)
     min_score: float = 0.0
     mode: str = "hybrid"
     # The same question in the other language of the documents.

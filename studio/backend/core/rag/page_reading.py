@@ -94,6 +94,14 @@ class _Job:
     def __init__(self) -> None:
         self.stop = threading.Event()
         self.thread: Optional[threading.Thread] = None
+        # Since when no chat has been seen at work: looked at while waiting and while the model reads.
+        self.quiet_since = time.monotonic()
+
+    def chat_busy(self) -> bool:
+        busy = _chat_busy()
+        if busy:
+            self.quiet_since = time.monotonic()
+        return busy
 
 
 # ---- which pages -----------------------------------------------------------------------------------------------------
@@ -593,13 +601,12 @@ def _chat_busy() -> bool:
 
 
 def _wait_for_quiet(job: _Job) -> None:
-    quiet_since = time.monotonic()
+    """Until no chat has worked for a while. Between two pages with none in the meantime there is nothing to
+    wait for: the twenty seconds were a third of the time of each page."""
     while True:
         if job.stop.is_set() or account_is_retired():
             raise _Stopped
-        if _chat_busy():
-            quiet_since = time.monotonic()
-        elif time.monotonic() - quiet_since >= _QUIET_SECONDS:
+        if not job.chat_busy() and time.monotonic() - job.quiet_since >= _QUIET_SECONDS:
             return
         job.stop.wait(1.0)
 
@@ -717,7 +724,7 @@ def _read_page(
             _keep(conn, sha256, number, "", False)
             return
         try:
-            answer = _ask(endpoint, picture, lambda: job.stop.is_set() or _chat_busy(), tries)
+            answer = _ask(endpoint, picture, lambda: job.stop.is_set() or job.chat_busy(), tries)
         except httpx.ConnectError:
             raise _Stopped from None  # The model was unloaded: no fault of the page.
         except Exception:  # noqa: BLE001 - this page, or a model that does not take pictures after all

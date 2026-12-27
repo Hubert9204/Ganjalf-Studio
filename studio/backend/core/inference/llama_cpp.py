@@ -4159,6 +4159,17 @@ def chat_load_in_flight():
     finally:
         with _LOADS_IN_FLIGHT_LOCK:
             _CHAT_LOADS_IN_FLIGHT = max(0, _CHAT_LOADS_IN_FLIGHT - 1)
+    _read_what_is_left()
+
+
+def _read_what_is_left() -> None:
+    """Ganjalf: pages that wait for a model that sees go on from where a restart or an unload left them; they
+    waited for the next search. Nothing to do costs a look at the model just loaded."""
+    try:
+        from core.rag import page_reading
+        page_reading.start()
+    except Exception:  # noqa: BLE001 - the load is done, whatever becomes of this
+        logger.debug("the reading of pages was not started", exc_info = True)
 
 
 def chat_load_active() -> bool:

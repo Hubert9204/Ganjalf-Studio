@@ -8,11 +8,18 @@ import { Textarea } from "@/components/ui/textarea";
 import { useT } from "@/i18n";
 import { type ReactElement, useEffect, useRef, useState } from "react";
 import { type TrialSearch, trySearch } from "../api/rag-api";
-import { type TrialQuestion, trialQuestions } from "../lib/trial-questions";
+import {
+  type TrialQuestion,
+  expectedPlaces,
+  quantile,
+  trialQuestions,
+} from "../lib/trial-questions";
 
 type Answer = { question: TrialQuestion; found?: TrialSearch; error?: string };
 
-const MOST = 50;
+const MOST = 100;
+/** What a chat's model is given at the least. */
+const FIRST = 5;
 
 /** Ganjalf: what the search finds for a question, page by page, before any model reads it. A wrong answer in a
  *  chat is either a page not found or a page misread, and only here can one tell which. */
@@ -75,6 +82,18 @@ export function SearchTrial({ kbId }: { kbId: string }): ReactElement {
         })
       : t("chatRag.trial.notOrdered", { why: found.order?.why ?? "" });
 
+  const place = (n: number | null) => (n === null ? "-" : String(n));
+  const known = answers.filter((one) => one.question.expected);
+  const times = answers.flatMap((one) => (one.found ? [one.found.seconds] : []));
+  const among = (when: "now" | "before") =>
+    known.filter((one) => {
+      const at =
+        one.question.expected && one.found
+          ? expectedPlaces(one.question.expected, one.found.results)[when]
+          : null;
+      return at !== null && at <= FIRST;
+    }).length;
+
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <p className="text-xs text-muted-foreground">{t("chatRag.trial.hint")}</p>
@@ -113,6 +132,17 @@ export function SearchTrial({ kbId }: { kbId: string }): ReactElement {
           {left ? `${t("settings.general.rag.reembed.stop")} (${left})` : t("chatRag.trial.run")}
         </Button>
       </div>
+      {known.length ? (
+        <p className="text-xs font-medium">
+          {t("chatRag.trial.counted", {
+            count: FIRST,
+            found: among("now"),
+            before: among("before"),
+            total: known.length,
+          })}{" "}
+          · 50%: {quantile(times, 0.5)} s · 95%: {quantile(times, 0.95)} s
+        </p>
+      ) : null}
       {answers.length ? (
         <ol className="flex max-h-[45dvh] flex-col gap-3 overflow-y-auto scroll-rounded rounded-xl border p-3 text-xs">
           {answers.map((answer, number) => (
@@ -123,11 +153,23 @@ export function SearchTrial({ kbId }: { kbId: string }): ReactElement {
               </span>
               {answer.found ? (
                 <>
+                  {answer.question.expected ? (
+                    <span>
+                      {t("chatRag.trial.expected", {
+                        place: place(
+                          expectedPlaces(answer.question.expected, answer.found.results).now,
+                        ),
+                        before: place(
+                          expectedPlaces(answer.question.expected, answer.found.results).before,
+                        ),
+                      })}
+                    </span>
+                  ) : null}
                   <span className="text-muted-foreground">
                     {summary(answer.found)} · {answer.found.seconds} s
                   </span>
                   <ol className="flex flex-col gap-0.5">
-                    {answer.found.results.map((one, place) => (
+                    {(answer.question.expected ? [] : answer.found.results).map((one, place) => (
                       <li key={one.chunkId} title={one.text} className="break-words">
                         {place + 1}) {one.filename}
                         {one.page ? ` · p. ${one.page}` : ""}
