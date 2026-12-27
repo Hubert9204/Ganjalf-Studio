@@ -22,14 +22,14 @@ Sono quelli scritti in [PIANO.md](PIANO.md) prima di cominciare. Non sono stati 
 | M1: un lavoro sopravvive alla perdita di rete | **sì**, in laboratorio: 20, 90 e 220 secondi, nessuna parola persa |
 | M1: il proprietario ferma i lavori altrui; guida scritta | **sì** |
 | M2: originali intatti, ripresa, file cambiati riletti | **sì**, test automatici e server vero |
-| M2: pagina giusta fra le prime cinque nell'85% di almeno 40 domande | **no**: 20 su 25 (80%), e si è guardato il documento, non la pagina |
+| M2: pagina giusta fra le prime cinque nell'85% di almeno 40 domande | **no**: 26 su 40 (65%), misurato una volta su domande mai viste. Nell'uso normale, con più ricerche, la risposta cita la pagina giusta in 33 su 40 ([COLLAUDO_PC.md](COLLAUDO_PC.md)) |
 | M2: 1, 5 e 20 GB indicizzati e misurati | **sì**, sul PC del proprietario: 20 GB in 49 minuti, 2,3 GB di RAM, 1 GB di memoria video ([COLLAUDO_PC.md](COLLAUDO_PC.md)) |
 | M3: 10 formule su 10 | **sì**, al terzo giro |
 | M3: domande senza risposta dichiarate; istruzioni nascoste ignorate | **sì**, 10 su 10; una prova |
-| M3: 0 pagine inesistenti citate su 40 risposte | **non contato**: nessuna vista, ma le risposte controllate sono meno di 40 |
+| M3: 0 pagine inesistenti citate su 40 risposte | **sì**, 0 su 40 |
 | «Segnala un errore» | **sì** |
 
-Due criteri su undici mancano. Il merge in `main` è una decisione del proprietario.
+Ne manca uno su undici. Il merge in `main` è una decisione del proprietario.
 
 ## Fatto nella notte del 24/12
 
@@ -88,7 +88,7 @@ Due criteri su undici mancano. Il merge in `main` è una decisione del proprieta
 | Pagina con molti disegni aperta dal modello | disegnata nel processo del server: 200.000 tratti, 88 secondi, e in 86 di questi nessuno riceveva risposta | disegnata in un processo a parte, con limite di tempo e di memoria; gli altri aspettano al massimo 10 ms | revisione indipendente, riprodotto e misurato; su Windows il limite di memoria è messo dal server con un job object, **mai provato su Windows**; macOS ha solo il limite di tempo |
 | Radici non misurabili nella stessa pagina di altre misurate | il rimando «vedi sotto» finiva su tutte | si dice quali sono misurate e quali vanno lette nell'immagine | revisione indipendente, riprodotto; test automatici |
 | Sei o più chat che scrivono insieme in una finestra | il browser finiva i collegamenti: «server non raggiungibile», nemmeno ricaricando | due flussi aperti, le altre a turno, senza perdere un evento | difetto visto dal vivo; test automatici, da rivedere dal vivo |
-| Appunti scritti a mano e slide salvate come disegni | nell'indice c'era ciò che Tesseract crede di leggere («Paorory», «Prowuerior») o solo la riga stampata in fondo, e il documento risultava letto | li legge il modello visivo caricato, una pagina alla volta e solo quando nessuna chat lavora; accanto al documento c'è scritto quali pagine mancano, in Lavori quante | difetto visto dal vivo; test automatici con un modello simulato; dal vivo in corso |
+| Appunti scritti a mano e slide salvate come disegni | nell'indice c'era ciò che Tesseract crede di leggere («Paorory», «Prowuerior») o solo la riga stampata in fondo, e il documento risultava letto | li legge il modello visivo caricato, una pagina alla volta e solo quando nessuna chat lavora; accanto al documento c'è scritto quali pagine mancano, in Lavori quante | difetto visto dal vivo; test automatici con un modello simulato; dal vivo lette 28 lezioni, nessuna pagina fallita, e le quattro domande che vi cadevano trovano la pagina |
 | Lettura di una pagina interrotta | tempo scaduto, risposta troncata o pagina non disegnata contavano come pagina letta | è letta solo una risposta conclusa dal modello; una parte si tiene, si segna come parte e si riprova fino a tre volte, anche dopo un riavvio; poi il documento dice che cosa non è stato letto | revisione indipendente, riprodotto; test automatici |
 | Domanda in italiano su dispense in inglese | vincevano le pagine italiane di qualunque materia, perché dicono «quale», «quando», «si usa» | le parole contano per quanto della domanda coprono; la preferenza del modello di ricerca per la lingua della domanda viene compensata; il modello di chat aggiunge la stessa domanda in inglese | difetto visto dal vivo su 20 domande di studio; test automatici; misura finale ancora da fare |
 

@@ -217,7 +217,7 @@ scritta. Il modello è minuscolo e scrive parole a caso: qui conta che non se ne
 
 Vale per i modelli locali. Con quelli esterni una risposta normale non è stata provata.
 
-## Ricerca della pagina giusta, 26 dicembre 2026, in corso
+## Ricerca della pagina giusta, 26 e 27 dicembre 2026: criterio non superato
 
 Il criterio del piano chiede la **pagina**, non il documento, su almeno 40 domande. Le 25 del giorno prima guardavano il documento, quindi non si riusano. Metodo:
 
@@ -231,8 +231,38 @@ Il criterio del piano chiede la **pagina**, non il documento, su almeno 40 doman
 | `7928cb2`, prima di toccare la ricerca | 13, quasi tutte al terzo o quarto posto |
 | `b0084b2`, parole e lingua pesate, sola domanda italiana | 13, più in alto |
 | lo stesso, con Qwen libero di aggiungere la traduzione | 13: non l'ha aggiunta, perché era facoltativa; ora è richiesta |
+| `ce42036`, traduzione richiesta e nomi propri pesati | 15 |
+| `b0d170d`, lette dal modello anche le 28 lezioni scritte a mano | 18, di cui 14 al primo posto |
 
-Le sette mancate: quattro in appunti scritti a mano, una in un grafico, due in slide stampate tre per foglio.
+Le sette mancate all'inizio: quattro in appunti scritti a mano, una in un grafico, due in slide stampate tre per foglio.
+
+**Misura finale, 27 dicembre alle 04:45, `b0d170d`, fatta una volta sola.** Le 40 domande chiuse, impronta del file verificata prima di aprirlo, ognuna cercata una volta con cinque risultati e senza filtri. I posti sono letti dai
+risultati grezzi dello strumento, non da ciò che scrive il modello.
+
+| | Pagina giusta fra le prime cinque |
+|---|---|
+| Richiesto dal piano | 34 su 40 (85%) |
+| **Ottenuto** | **26 su 40 (65%)**: 15 al primo posto, 5 al secondo, 4 al terzo, 1 al quarto, 1 al quinto |
+
+Le 20 di studio promettevano troppo: erano poche, e su quelle si era lavorato. Le 14 mancate:
+
+- almeno 5 sono slide che sono quasi solo un disegno, e il modello non le aveva ancora lette (1.558 pagine in coda, circa una al minuto);
+- 4 stavano fra il sesto e il nono posto, dietro pagine vicine dello stesso documento;
+- in alcune la risposta era in una pagina accanto che c'era. Per la regola non contano, e contandole non si arriverebbe comunque a 34.
+
+Le 40 domande ora sono conosciute: per riprovare ne servono altre 40, sorteggiate e scritte allo stesso modo dopo le correzioni. Ogni tentativo si riferisce, anche i falliti.
+
+**Le stesse 40 domande nell'uso normale**, senza istruzioni sulla ricerca, cinque da sole e le altre a cinque per messaggio. Il modello cerca più volte e apre le pagine:
+
+| | Esito |
+|---|---|
+| La risposta cita la pagina da cui è nata la domanda | 33 su 40 (82,5%) |
+| Pagine citate che non esistono | **0**, criterio superato |
+
+Delle 7 restanti, quattro citano un'altra pagina che tratta la stessa cosa, una ha preso un altro esercizio, una un altro schema e una un'altra lezione. Una risposta ha attribuito gli appunti al docente di un altro corso. Questa seconda
+tabella non sostituisce il criterio: dice che cosa vede chi usa Ganjalf.
+
+Con dodici chat in coda la pagina è rimasta utilizzabile, e diceva quante risposte c'erano davanti: il blocco visto il 26 non si ripete.
 
 ## Archivio da 1, 5 e 20 GB, 26 dicembre 2026
 
