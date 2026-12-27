@@ -9,7 +9,12 @@ page is read twice, whatever is re-indexed, moved or interrupted. Only the model
 
 Only an answer the model ended by itself is a page read. One cut by the time, by its length or by the connection keeps
 its words, is marked as a part, and is tried again with more of both; so is a page that could not be drawn. After
-three tries, counted in the database, the document says which pages were read in part or not at all."""
+three tries, counted in the database, the document says which pages were read in part or not at all.
+
+A reading is added to a page, it takes the place of nothing: a model that writes 4.7 kΩ for 47 kΩ is as sure of itself
+as one that is right. What is printed stays word for word. Where the reading gives another value, sign, unit or a
+"not" the page does not have, that is written in the passage beside the value, and beside the document. What OCR read
+and the reading does not say, however odd its words, stays in a passage of its own."""
 
 from __future__ import annotations
 
@@ -27,7 +32,7 @@ from core.account_jobs import account_is_retired, account_key
 from core.rag import account_db as rag_db
 from utils.account_context import account_thread
 
-from . import captioner, chunking, config, embeddings, page_drawing, parsers, store
+from . import captioner, chunking, config, embeddings, page_agreement, page_drawing, parsers, store
 
 logger = logging.getLogger(__name__)
 
@@ -59,15 +64,18 @@ _PROMPT = (
 _TO_READ = "Pages still to read from their picture, when no chat is working: "
 _IN_PART = "Pages read only in part: "
 _NOT_READ = "Pages that could not be read: "
+_DIFFERS = "Pages where the reading of the picture and the printed text differ: "
 # Written by the indexing for pages neither a model nor Tesseract could read.
 _NOT_READ_BY_OCR = re.compile(r"(Pages not read: )(\d+(?:, \d+)*)")
 NOT_READ_YET = "[Page not read yet: it is handwriting or a drawing]"
 # In the text of a page: our reading, up to the descriptions of figures (captioner.splice_captions) or the end.
 _FIGURE = re.compile(r"\n*\[Figure on page \d+: .*?\](?=\s*\[Figure on page |\s*\Z)", re.DOTALL)
 _READING = re.compile(
-    r"\n*\[Read from the picture of the page(?:, only in part)?\]\n.*?(?=\n\n\[Figure on page \d+: |\Z)",
+    r"\n*\[Read from the picture of the page(?:, [^\]\n]*)?\]\n.*?(?=\n\n\[Figure on page \d+: |\Z)",
     re.DOTALL,
 )
+_OCR_HEAD = "[Other text OCR read on this page, not in the reading: some of it may be wrong]"
+_OCR_TEXT = re.compile(r"\n*" + re.escape(_OCR_HEAD) + r"\n?(.*)\Z", re.DOTALL)
 # With fewer passages, a word that no other has is no sign of a word misread.
 _ENOUGH_PASSAGES = 500
 _WORD = re.compile(r"[^\W\d_]{3,}")
@@ -191,6 +199,11 @@ def _given_up(conn, sha256: str) -> dict[int, str]:
     return {row["page"]: row["text"] for row in rows}
 
 
+def _differing(conn, sha256: str) -> list[int]:
+    rows = conn.execute("SELECT page FROM page_readings WHERE sha256=? AND differs=1", (sha256,))
+    return [row["page"] for row in rows]
+
+
 def _tries(conn, sha256: str, page: int) -> int:
     row = conn.execute(
         "SELECT tries FROM page_readings WHERE sha256=? AND page=?", (sha256, page)
@@ -212,7 +225,7 @@ def _keep(
         "ON CONFLICT(sha256, page) DO UPDATE SET tries=tries+excluded.tries, "
         "text=CASE WHEN excluded.complete>complete OR (excluded.complete=complete AND "
         "length(excluded.text)>length(text)) THEN excluded.text ELSE text END, "
-        "complete=max(complete, excluded.complete)",
+        "complete=max(complete, excluded.complete), differs=NULL",
         (sha256, page, text, int(complete), tries),
     )
     conn.commit()
@@ -264,30 +277,53 @@ def _words(text: str) -> list[str]:
     return [word.lower() for word in _WORD.findall(text)]
 
 
-def _what_it_adds(conn, own: str, reading: str, printed: str, chunk_ids: Iterable[str]) -> str:
-    """The lines of a page that a whole reading does not say already: what is printed, and what OCR read well.
+def _apart(
+    conn, own: str, reading: str, printed: str, chunk_ids: Iterable[str]
+) -> tuple[list[str], list[str], dict[int, list[str]], bool]:
+    """The lines a page had, beside a reading of it: those that stay as they are; those of OCR that may be wrong;
+    what to write beside which lines of the reading; whether it is print that the reading does not agree with.
 
-    What Tesseract makes of handwriting looks like words ("Paorory"), but no other page of the index has them."""
-    said, on_page = set(_words(reading)), set(_words(printed))
-    known = _known_words(conn, set(_words(own)) - said - on_page, chunk_ids)
-    kept = []
-    for line in own.splitlines():
+    Only a line of OCR that the reading says too, to the last sign, is left out: print is what can be verified.
+    What Tesseract makes of handwriting looks like words ("Paorory"), but no other page of the index has them. Nor
+    may it have a rare term, so such a line is put apart and not dropped."""
+    said, on_page = page_agreement.Text(reading), page_agreement.Text(printed)
+    their_words, printed_words = set(_words(reading)), set(_words(printed))
+    known = _known_words(conn, set(_words(own)) - their_words - printed_words, chunk_ids)
+    stay, doubtful, beside, differs = [], [], {}, False
+    lines = [
+        (line, [token for _, part in page_agreement.Text(line).lines for token in part])
+        for line in own.splitlines()
+    ]
+    lines = [(line, tokens) for line, tokens in lines if tokens]
+    for i, (line, tokens) in enumerate(lines):
+        is_print = on_page.holds(tokens)
+        before = lines[i - 1][1][-1] if i else None
+        after = lines[i + 1][1][0] if i + 1 < len(lines) else None
+        if said.says(tokens, before, after):
+            if is_print:
+                stay.append(line)
+            continue
+        other = page_agreement.disagreement(tokens, said)
+        if other is not None:
+            whose = "the printed text says" if is_print else "OCR read"
+            beside.setdefault(other, []).append(f"{whose}: {line.strip()}")
+            differs = differs or is_print
+        if is_print:
+            stay.append(line)
+            continue
+        solid = sum(c.isalnum() for c in line) / len("".join(line.split()))
         words = _words(line)
-        if not words:
-            # A row of numbers; not the dots and bars of a drawing.
-            numbers = set(_NUMBER.findall(line))
-            solid = sum(c.isalnum() for c in line) >= 0.7 * len("".join(line.split()))
-            if numbers and solid and not numbers <= set(_NUMBER.findall(reading)):
-                kept.append(line)
-            continue
-        if sum(word in said for word in words) >= 0.8 * len(words):
-            continue
+        if not words and solid < 0.4:
+            continue  # The dots and bars of a drawing.
         right = [
-            word in on_page or word in said or known is None or word in known for word in words
+            word in printed_words or word in their_words or known is None or word in known
+            for word in words
         ]
-        if sum(right) >= 0.7 * len(words):
-            kept.append(line)
-    return "\n".join(kept).strip()
+        if other is None and (sum(right) >= 0.7 * len(words) if words else solid >= 0.7):
+            stay.append(line)
+        else:
+            doubtful.append(line)
+    return stay, doubtful, beside, differs
 
 
 def _composed(
@@ -297,20 +333,74 @@ def _composed(
     whole: bool,
     printed: str,
     chunk_ids: Iterable[str] = (),
-) -> str:
-    """The text of a page with what was read of it: a reading already there is replaced, everything else that was
-    acquired (print, OCR, descriptions of figures) stays."""
-    rest = _READING.sub("", text)
+) -> tuple[str, bool]:
+    """The text of a page with what was read of it, and whether print and reading differ. A reading already there is
+    replaced, everything else that was acquired (print, OCR, descriptions of figures) stays."""
+    apart = _OCR_TEXT.search(text)
+    rest = _OCR_TEXT.sub("", text)
+    composed_before = _READING.search(rest) is not None
+    rest = _READING.sub("", rest)
     figures = "\n\n".join(found.strip() for found in _FIGURE.findall(rest))
     own = _FIGURE.sub("", rest).strip()
     if NOT_READ_YET in own:
         own = ""
-    # Read by the same model while the document was being indexed.
-    own = own.replace(reading, "").strip()
-    if whole:
-        own = _what_it_adds(conn, own, reading, printed, chunk_ids)
-    head = "Read from the picture of the page" + ("" if whole else ", only in part")
-    return "\n\n".join(filter(None, [own, figures, f"[{head}]\n{reading}"]))
+    if not page_agreement.Text(printed).holds(page_agreement.Text(reading).tokens):
+        # Read by the same model while the document was being indexed: whole lines, never a piece of one.
+        own = f"\n{own}\n".replace(f"\n{reading}\n", "\n").strip()
+    if composed_before:
+        # The first versions left out print that the reading seemed to say.
+        there = page_agreement.Text(own)
+        for line in printed.splitlines():
+            if not there.holds(page_agreement.Text(line).tokens):
+                own = f"{own}\n{line}".strip()
+    had = "\n".join(filter(None, [own, apart and apart[1].strip()]))
+    stay, doubtful, beside, differs = _apart(conn, had, reading, printed, chunk_ids)
+    if not whole:
+        # A part says nothing of the lines it does not have.
+        stay, doubtful = own.splitlines(), apart[1].splitlines() if apart else []
+    lines = [
+        f"{line} [{'; '.join(beside[number])}. Look at the page]" if number in beside else line
+        for number, line in enumerate(reading.splitlines())
+    ]
+    head = "Read from the picture of the page"
+    head += "" if whole else ", only in part"
+    head += ", it differs from the rest of the page where noted" if beside else ""
+    parts = ["\n".join(stay).strip(), figures, f"[{head}]\n" + "\n".join(lines)]
+    if doubtful:
+        parts.append(f"{_OCR_HEAD}\n" + "\n".join(doubtful))
+    return "\n\n".join(filter(None, parts)), differs
+
+
+def _set_differs(conn, sha256: str, found: dict[int, bool]) -> None:
+    conn.executemany(
+        "UPDATE page_readings SET differs=? WHERE sha256=? AND page=?",
+        [(int(differs), sha256, page) for page, differs in found.items()],
+    )
+    conn.commit()
+
+
+def passages(pages: list, **options) -> list:
+    """The passages of these pages, where doubtful OCR never shares one with what is known to be on the page."""
+    parts, places = [], []
+    for index, page in enumerate(pages):
+        cut = _OCR_TEXT.search(page.text or "")
+        ends = [cut.start(), cut.start() + cut[0].index("[")] if cut else []
+        for start, end in [(0, ends[0]), (ends[1], None)] if cut else [(0, None)]:
+            text = (page.text or "")[start:end]
+            parts.append(dataclasses.replace(page, text = text, char_count = len(text)))
+            places.append((index, start))
+    out = []
+    for chunk in chunking.chunk_pages(parts, **options):
+        index, start = places[chunk.source_page_index]
+        out.append(
+            dataclasses.replace(
+                chunk,
+                source_page_index = index,
+                page_char_start = chunk.page_char_start + start,
+                page_char_end = chunk.page_char_end + start,
+            )
+        )
+    return out
 
 
 def with_readings(conn, sha256: Optional[str], path: str, pages: list) -> list:
@@ -319,15 +409,16 @@ def with_readings(conn, sha256: Optional[str], path: str, pages: list) -> list:
         return pages
     known, whole = readings(conn, sha256), _whole(conn, sha256)
     printed = _printed(path, sorted(known))
-    out = []
+    out, found = [], {}
     for page in pages:
         number = page.page_number
         if number in known:
-            text = _composed(
+            text, found[number] = _composed(
                 conn, page.text or "", known[number], number in whole, printed.get(number, "")
             )
             page = parsers.Page(text = text, page_number = number, char_count = len(text))
         out.append(page)
+    _set_differs(conn, sha256, found)
     return out
 
 
@@ -367,7 +458,7 @@ def _note(conn, sha256: str, missing: list[int], error: Optional[str]) -> Option
     anew. "Pages not read" of the indexing loses the pages that ours speak of, or that were read."""
     lost = _given_up(conn, sha256)
     others = error or ""
-    ours = [others.find(one) for one in (_TO_READ, _IN_PART, _NOT_READ) if one in others]
+    ours = [others.find(one) for one in (_TO_READ, _IN_PART, _NOT_READ, _DIFFERS) if one in others]
     if ours:
         others = others[: min(ours)].rstrip(" .")
     spoken_of = {*missing, *lost, *_whole(conn, sha256)}
@@ -381,6 +472,7 @@ def _note(conn, sha256: str, missing: list[int], error: Optional[str]) -> Option
         _listed(_TO_READ, missing),
         _listed(_IN_PART, (page for page, text in lost.items() if text)),
         _listed(_NOT_READ, (page for page, text in lost.items() if not text)),
+        _listed(_DIFFERS, _differing(conn, sha256)),
     ]
     return ". ".join(filter(None, said)) or None
 
@@ -561,11 +653,11 @@ def _write(conn, document: dict, numbers: Iterable[int]) -> bool:
     numbers = sorted(known.keys() & set(numbers))
     before = store.page_chunks(conn, document["id"], numbers)
     printed = _printed(path, numbers)
-    pages: list = []
+    pages, found = [], {}
     for number in numbers:
         rows = before.get(number, [])
         old = _page_text(rows)
-        text = _composed(
+        text, found[number] = _composed(
             conn,
             old,
             known[number],
@@ -576,8 +668,9 @@ def _write(conn, document: dict, numbers: Iterable[int]) -> bool:
         if text.split() != old.split():
             pages.append(parsers.Page(text = text, page_number = number, char_count = len(text)))
     if not pages:
+        _set_differs(conn, sha256, found)
         return True
-    chunks = chunking.chunk_pages(
+    chunks = passages(
         pages,
         max_tokens = embeddings.chunk_tokens(model),
         overlap = config.CHUNK_OVERLAP,
@@ -597,7 +690,10 @@ def _write(conn, document: dict, numbers: Iterable[int]) -> bool:
     except Exception:  # noqa: BLE001 - the passage is shown without its place on the page
         regions = None
     old_rows = {page.page_number: before.get(page.page_number, []) for page in pages}
-    return store.replace_pages(conn, document, old_rows, chunks, vectors, identity, model, regions)
+    if not store.replace_pages(conn, document, old_rows, chunks, vectors, identity, model, regions):
+        return False
+    _set_differs(conn, sha256, found)
+    return True
 
 
 def _read_page(
@@ -656,18 +752,52 @@ def _read_document(job: _Job, conn, document: dict, failures: list[tuple[str, in
     remember(conn, document["id"], [number for number in wanted if number not in done])
 
 
+def _at_hand(documents: Iterable[dict]) -> list[dict]:
+    """A linked folder may not be there today; and a document of another model is re-embedded first."""
+    identity = embeddings.embedding_identity(config.effective_embedding_model())
+    return [
+        document
+        for document in documents
+        if os.path.isfile(document["stored_path"] or "")
+        and config.embedding_identity_matches(document["embedding_model"], identity)
+    ]
+
+
+def _compose_again(job: _Job) -> None:
+    """Pages whose reading was put in the index by a version that left out what it took for a repetition. The
+    reading is kept, so no model is asked: the print of the page comes back, and is compared with it."""
+    conn = rag_db.get_connection()
+    try:
+        rows = conn.execute(
+            "SELECT d.*, (SELECT json_group_array(r.page) FROM page_readings r "
+            "WHERE r.sha256=d.sha256 AND r.differs IS NULL AND r.text!='') AS pages FROM documents d "
+            "WHERE d.status='completed' AND d.sha256 IN "
+            "(SELECT sha256 FROM page_readings WHERE differs IS NULL AND text!='')"
+        ).fetchall()
+        for document in _at_hand(map(dict, rows)):
+            if job.stop.is_set() or account_is_retired():
+                raise _Stopped
+            pages = [
+                page
+                for page, rows in store.page_chunks(
+                    conn, document["id"], json.loads(document["pages"])
+                ).items()
+                if any("[Read from the picture of the page" in row["text"] for row in rows)
+            ]
+            if pages and _write(conn, document, pages):
+                left = json.loads(document["pages_to_read"] or "[]")
+                if document["pages_to_read"] is not None:
+                    remember(conn, document["id"], left)
+    finally:
+        conn.close()
+
+
 def _next_document(job: _Job, conn, seen: set[str]) -> Optional[dict]:
     """First those nobody can search, a lesson all by hand; then slides, which have their titles at least. Among
     them, the one with the fewest pages left."""
     waiting = []
-    identity = embeddings.embedding_identity(config.effective_embedding_model())
-    for document in _documents(conn):
-        # A linked folder may not be there today; and a document of another model is re-embedded first.
-        if (
-            document["id"] in seen
-            or not os.path.isfile(document["stored_path"] or "")
-            or not config.embedding_identity_matches(document["embedding_model"], identity)
-        ):
+    for document in _at_hand(_documents(conn)):
+        if document["id"] in seen:
             continue
         if document["pages_to_read"] is None:
             if job.stop.is_set() or account_is_retired():
@@ -692,6 +822,7 @@ def _run(job: _Job) -> None:
     # Pages the model failed on, in a row.
     failures: list[tuple[str, int]] = []
     try:
+        _compose_again(job)
         # A pass is one try of every page; those that need another have it after the others had theirs.
         for _ in range(_MAX_TRIES):
             seen: set[str] = set()

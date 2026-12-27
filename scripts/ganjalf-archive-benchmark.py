@@ -354,8 +354,14 @@ def verdict(report: dict, sizes: list[float] | None = None) -> list[str]:
     measured = report.get("sizes") or []
     if report.get("interrupted"):
         wrong.append(f"la misura e' stata interrotta: {report['interrupted']}")
-    for size in sizes or []:
-        if not any(one["gb"] >= size for one in measured):
+    left = list(measured)
+    for size in sorted(sizes or []):
+        # Each size by a measure of its own: twenty gigabytes say nothing of how one went. The archive stops at the
+        # first document past the size, so it is a little over it.
+        mine = [one for one in left if 0.99 * size <= one["gb"] <= size + max(0.1 * size, 0.02)]
+        if mine:
+            left.remove(mine[0])
+        else:
             wrong.append(f"{size:g} GB: non misurati")
     for one in measured:
         name = f"{one['gb']:.2f} GB"

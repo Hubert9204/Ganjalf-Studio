@@ -211,8 +211,14 @@ def test_what_tesseract_makes_of_handwriting_is_read_again(
         r["text"]
         for r in rag_conn.execute("SELECT text FROM chunks WHERE document_id=?", (document_id,))
     ]
-    assert len(texts) == 2 and all("tungsten" in t and good in t for t in texts)
-    assert all(("Paorory" in t or "Paonony" in t) is (enough == 500) for t in texts)
+    odd = [t for t in texts if "Paorory" in t or "Paonony" in t]
+    read = [t for t in texts if "tungsten" in t]
+    assert len(odd) == len(read) == 2 and all(good in t for t in read)
+    if enough == 500:
+        assert odd == read
+    else:
+        # Neither lost, as a rare term would be, nor beside what is known to be on the page.
+        assert all(t.startswith(page_reading._OCR_HEAD) and good not in t for t in odd)
 
 
 def test_a_long_scan_that_reads_well_is_left_as_it_is():
@@ -907,3 +913,108 @@ def test_off_switch(tmp_path, monkeypatch, rag_conn, model):
     assert page_reading.look(rag_conn, "x", path, pages) == (set(), [])
     assert page_reading.with_readings(rag_conn, "x", path, pages) is pages
     assert not page_reading.start()
+
+
+@pytest.fixture
+def datasheet(tmp_path, monkeypatch):
+    """1 printed values among a drawing, 2 a scan with a rare term, 3 print and nothing else."""
+    with pymupdf.open() as doc:
+        page = doc.new_page()
+        page.insert_text((60, 40), "Resistance R = 47 kOhm")
+        page.insert_text((60, 60), "Gate voltage -5 V")
+        _ink(page)
+        _ink(doc.new_page())
+        doc.new_page().insert_textbox((50, 50, 500, 700), PRINTED * 8)
+        doc.save(str(tmp_path / "sheet.pdf"))
+    scan = "Fowler-Nordheim tunnelling through the oxide\nBias current 3 nA"
+
+    def tesseract(pages, *_, **__):
+        return [parsers.Page(scan, 2, len(scan)) if p.page_number == 2 else p for p in pages], {2}
+
+    monkeypatch.setattr(ingestion, "_ocr_scanned_pages", tesseract)
+    # The threshold voltage is all this index knows: every other word is a rare one.
+    monkeypatch.setattr(page_reading, "_ENOUGH_PASSAGES", 1)
+    return str(tmp_path / "sheet.pdf")
+
+
+WRONG = (
+    "Resistance R = 4.7 kOhm\nGate voltage 5 V\nBias current 3 uA\nCopper lines and tungsten vias."
+)
+
+
+def test_a_wrong_reading_never_takes_the_place_of_what_is_printed(
+    datasheet, rag_conn, words, model
+):
+    """From the PDF to what the chat is given: both values are found, each says where it comes from, and the user
+    is told which page to look at."""
+    from core.rag import tool
+
+    before = open(datasheet, "rb").read()
+    model.loaded["on"], model.way["text"] = False, WRONG
+    document_id = _index(datasheet, rag_conn, "sheet.pdf")
+    model.loaded["on"] = True
+    _again()
+    assert open(datasheet, "rb").read() == before
+    row = store.get_document(rag_conn, document_id)
+    assert row["pages_to_read"] == "[]"
+    assert row["error"] == "Pages where the reading of the picture and the printed text differ: 1"
+
+    def found(asked):
+        text, sources = tool.search_knowledge_base_with_sources(
+            query = asked, scope_kb_id = SCOPE.removeprefix("kb_"), top_k = 1, mode = "lexical"
+        )
+        assert len(sources) == 1, text
+        return text
+
+    for asked in ("Resistance 47 kOhm", "Resistance 4.7 kOhm", "Gate voltage -5 V"):
+        text = found(asked)
+        assert "sheet.pdf" in text
+        print_, reading = text.split("[Read from the picture of the page", 1)
+        assert "Resistance R = 47 kOhm" in print_ and "Gate voltage -5 V" in print_
+        assert "4.7" not in print_
+        assert "4.7 kOhm [the printed text says: Resistance R = 47 kOhm" in reading
+        assert "voltage 5 V [the printed text says: Gate voltage -5 V" in reading
+    # A term no other page has, and a value nobody can vouch for.
+    text = found("Fowler Nordheim")
+    assert page_reading._OCR_HEAD in text and "Bias current 3 nA" in text
+    assert "3 uA [OCR read: Bias current 3 nA" in found("tungsten Bias current 3 uA")
+
+
+def test_pages_written_by_the_version_that_dropped_print_are_put_right(
+    datasheet, rag_conn, words, model, monkeypatch
+):
+    model.loaded["on"], model.way["text"] = False, WRONG
+    document_id = _index(datasheet, rag_conn, "sheet.pdf")
+    model.loaded["on"] = True
+    _again()
+    row = store.get_document(rag_conn, document_id)
+    good = _rows(rag_conn)
+    asked = len(model.seen)
+
+    # As that version left page 1: the reading alone, with no comparison written down.
+    old = store.page_chunks(rag_conn, document_id, [1])
+    text = f"[Read from the picture of the page]\n{WRONG}"
+    (chunk,) = page_reading.passages([parsers.Page(text, 1)], max_tokens = 900, overlap = 0, count = len)
+    from core.rag import config
+
+    model_name = config.effective_embedding_model()
+    vectors = [[1.0, 0, 0, 0]]
+    assert store.replace_pages(rag_conn, row, old, [chunk], vectors, "words", model_name)
+    rag_conn.execute("ALTER TABLE page_readings DROP COLUMN differs")
+    rag_conn.execute("UPDATE documents SET error=NULL")
+    rag_conn.commit()
+    from storage import rag_db
+
+    rag_db._ensure_schema(rag_conn)
+    assert "47 kOhm\n" not in page_reading._page_text(
+        store.page_chunks(rag_conn, document_id, [1])[1]
+    )
+
+    _again()
+    assert len(model.seen) == asked, "the model is not asked again"
+    now = _rows(rag_conn)
+    assert {key: value[:2] for key, value in now.items()} == {k: v[:2] for k, v in good.items()}
+    error = store.get_document(rag_conn, document_id)["error"]
+    assert error == "Pages where the reading of the picture and the printed text differ: 1"
+    _again()
+    assert _rows(rag_conn) == now

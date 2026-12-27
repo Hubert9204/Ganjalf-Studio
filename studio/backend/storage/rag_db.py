@@ -282,11 +282,14 @@ def _ensure_schema(conn: sqlite3.Connection) -> None:
     conn.execute(
         "CREATE TABLE IF NOT EXISTS page_readings("
         "sha256 TEXT NOT NULL, page INTEGER NOT NULL, text TEXT NOT NULL, "
-        "complete INTEGER NOT NULL DEFAULT 0, tries INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(sha256, page))"
+        "complete INTEGER NOT NULL DEFAULT 0, tries INTEGER NOT NULL DEFAULT 0, "
+        "differs INTEGER, PRIMARY KEY(sha256, page))"
     )
-    if "complete" not in {
-        r[1] for r in conn.execute("PRAGMA table_info(page_readings)").fetchall()
-    }:
+    reading_cols = {r[1] for r in conn.execute("PRAGMA table_info(page_readings)").fetchall()}
+    if "differs" not in reading_cols:
+        # NULL: not compared yet with the print of the page.
+        conn.execute("ALTER TABLE page_readings ADD COLUMN differs INTEGER")
+    if "complete" not in reading_cols:
         # Kept by the first version, which could not tell a page cut short from a whole one: read again.
         conn.execute("ALTER TABLE page_readings ADD COLUMN complete INTEGER NOT NULL DEFAULT 0")
         conn.execute("ALTER TABLE page_readings ADD COLUMN tries INTEGER NOT NULL DEFAULT 0")

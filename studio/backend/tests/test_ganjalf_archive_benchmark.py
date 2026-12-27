@@ -168,6 +168,8 @@ def _spoiled(where: str, **what) -> dict:
         (_spoiled("1", already = 6, killed_at = 6), "non prova la ripresa"),
         (_spoiled("1", search = {"failed": "Traceback"}), "Traceback"),
         ({**_good(), "sizes": _good()["sizes"][:3]}, "20 GB: non misurati"),
+        ({**_good(), "sizes": _good()["sizes"][:2] + _good()["sizes"][3:]}, "5 GB: non misurati"),
+        ({**_good(), "sizes": _good()["sizes"][:1] + _good()["sizes"][2:]}, "1 GB: non misurati"),
         ({**_good(), "changed": None}, "non provati"),
         ({**_good(), "interrupted": "fermata a mano"}, "fermata a mano"),
     ],
@@ -177,6 +179,18 @@ def test_what_is_not_met_is_said_and_is_the_code(benchmark, capsys, report, said
     assert benchmark.judge(report, [1, 5, 20]) == 2
     assert said in capsys.readouterr().out and report["passed"] is False
     assert report["sizes"] == measures
+
+
+def test_one_large_measure_is_not_three(benchmark):
+    """Twenty gigabytes indexed say nothing of how one and five went; and each size may be a document over."""
+    report = _good()
+    report["sizes"] = [{**report["sizes"][3], "killed_at": 100}]
+    assert benchmark.verdict(report, [20]) == []
+    assert benchmark.verdict(report, [1, 5, 20]) == ["1 GB: non misurati", "5 GB: non misurati"]
+    for gb, met in ((0.98, False), (1.0, True), (1.009, True), (1.5, False)):
+        report = _good()
+        report["sizes"][1]["gb"] = gb
+        assert (benchmark.verdict(report, [1, 5, 20]) == []) is met
 
 
 def test_a_report_of_before_is_judged_and_not_written(benchmark, capsys, tmp_path):

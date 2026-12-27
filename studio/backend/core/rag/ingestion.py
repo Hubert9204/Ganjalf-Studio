@@ -632,7 +632,7 @@ def _run(
             pages = [parsers.Page(name, to_read[0], len(name))]
         _progress(conn, job_id, "chunking", 0.6)
         count = embeddings.token_counter(model_name)
-        chunks = chunking.chunk_pages(
+        chunks = page_reading.passages(
             pages,
             max_tokens = embeddings.chunk_tokens(model_name),
             overlap = config.CHUNK_OVERLAP,
