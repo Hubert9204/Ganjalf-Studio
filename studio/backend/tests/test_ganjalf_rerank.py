@@ -790,3 +790,22 @@ def test_searches_stops_and_other_jobs_together_never_make_two_engines_nor_stand
     assert not any(one.is_alive() for one in threads), "nobody stands still"
     assert alive.most() == 1 and not wrong and min(done.values()) > 3, (done, wrong[:3])
     assert gc.get().idle() and gc.get().residents.log == []
+
+
+def test_the_search_loads_without_numpy():
+    """Importing the reranker brought numpy with it, and with it missing no route about documents was served."""
+    import subprocess
+
+    code = (
+        "import sys; sys.modules['numpy'] = None\n"
+        "from core.rag import retrieval, rerank\n"
+        "assert rerank.order([]).why"
+    )
+    done = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd = Path(__file__).resolve().parent.parent,
+        capture_output = True,
+        text = True,
+        encoding = "utf-8",
+    )
+    assert done.returncode == 0, done.stderr[-2000:]

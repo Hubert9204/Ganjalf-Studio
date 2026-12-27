@@ -26,7 +26,6 @@ from pathlib import Path
 from typing import Iterable
 
 import httpx
-import numpy as np
 
 from utils.native_path_leases import child_env_without_native_path_secret
 from utils.subprocess_compat import windows_hidden_subprocess_kwargs
@@ -1173,6 +1172,9 @@ class LlamaServerBackend:
         normalize = True,
         model_name = None,
     ):
+        # Here, not above: the search imports this module, and must load where numpy is not installed.
+        import numpy as np
+
         n = len(texts)
         if n == 0:
             return np.zeros((0, self.dim(model_name = model_name)), dtype = np.float32)

@@ -161,6 +161,7 @@ function harness(
       "../types/rag": { isLinkedFolderManaged: () => false },
       "./document-status-chip": {},
       "./linked-folders-manager": {},
+      "./search-trial": {},
       "./source-drop-policy": { RAG_SOURCE_UPLOAD_ACCEPT: "" },
       "./source-folder-copy": { embeddedSummary: () => "" },
       "./use-rag-documents": {
