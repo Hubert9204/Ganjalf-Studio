@@ -140,6 +140,15 @@ export const it = {
     kbCount: "Documenti: {count}",
     kbDelete: "Elimina knowledge base",
     kbDeleteHint: "Eliminare \"{name}\" e tutti i suoi documenti? Non si può annullare.",
+    trial: {
+      open: "Prova la ricerca",
+      hint: "Mostra che cosa trova la ricerca, senza interrogare il modello della chat. Una domanda per riga; dopo \" | \" puoi aggiungerla nell'altra lingua dei documenti.",
+      results: "Risultati",
+      run: "Cerca",
+      ordered: "{count} brani riordinati in {seconds} s ({device})",
+      notOrdered: "Non riordinati: {why}",
+      before: "prima era {place}",
+    },
     kbAbout: "Facoltativo. Che cosa contiene questa knowledge base.",
     sourceFolders: "Cartelle collegate",
     foldersKeep: "Le cartelle già collegate continuano ad aggiornarsi.",
@@ -2456,6 +2465,12 @@ export const it = {
         deviceGpu: "GPU",
         deviceLocked: "Impostato da {name}.",
         deviceSaveError: "Impossibile cambiare il dispositivo di embedding",
+        rerank: {
+          label: "Riordina i risultati",
+          description: "Un secondo modello legge ogni brano trovato accanto alla domanda e mette per primi quelli che rispondono. Lavora su questo computer; senza, la ricerca resta com'è.",
+          last: "Ultima ricerca: {count} brani in {seconds} s ({device})",
+          lastFailed: "Ultima ricerca non riordinata: {why}",
+        },
         offlineDocs: {
           folderLabel: "Documentazione Ganjalf offline",
           folderDescription: "Salva la documentazione completa di Ganjalf in una cartella per usarla senza internet.",

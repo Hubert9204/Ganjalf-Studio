@@ -1,0 +1,509 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Ganjalf: search results put in order by a second model (core/rag/rerank.py).
+
+The engine is a stand-in, a small server that speaks as llama-server does and scores a passage by the number after
+"worth": the process, its key, its death and its time are real, the judgement is not. How well the real model
+orders real notes is measured on a computer that has it (docs/engineering-studio/COLLAUDO_PC.md)."""
+
+from __future__ import annotations
+
+import os
+import sys
+import threading
+import time
+from pathlib import Path
+
+import pytest
+
+from core.inference import gpu_coordinator as gc
+from core.rag import config, embeddings, rerank, retrieval, store, tool
+from core.rag.chunking import Chunk
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from gpu_stand_ins import Card, Models  # noqa: E402
+
+SCOPE = "kb_a"
+ENGINE = """#!{python}
+import json, os, re, sys, time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+args = sys.argv[1:]
+if "--help" in args:
+    print("--rerank --embedding --api-key-file"); raise SystemExit
+said = os.environ["ENGINE_LOG"]
+open(said, "a").write(json.dumps({{"start": args, "cuda": os.environ.get("CUDA_VISIBLE_DEVICES")}}) + "\\n")
+key = open(args[args.index("--api-key-file") + 1]).read().strip() if "--api-key-file" in args else None
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def send(self, code, body):
+        data = json.dumps(body).encode()
+        self.send_response(code); self.send_header("Content-Length", str(len(data))); self.end_headers()
+        self.wfile.write(data)
+    def do_GET(self): self.send(200, {{"status": "ok"}})
+    def do_POST(self):
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if key and self.headers.get("Authorization") != "Bearer " + key: return self.send(401, {{}})
+        how = open(said + ".how").read() if os.path.exists(said + ".how") else ""
+        if how == "slow": time.sleep(0.4)
+        if how == "broken": return self.send(500, {{"error": "no"}})
+        texts = body["documents"]
+        if how == "small" and max(map(len, texts)) > 1500: return self.send(500, {{"error": "input is too large to process"}})
+        open(said, "a").write(json.dumps({{"read": len(texts), "query": body["query"], "first": texts[0]}}) + "\\n")
+        worth = [float((re.findall(r"worth (-?[0-9.]+)", t) or [0])[0]) for t in texts]
+        rows = [{{"index": n, "relevance_score": float("nan") if how == "nan" else w}} for n, w in enumerate(worth)]
+        self.send(200, {{"results": sorted(rows, key=lambda r: -r["relevance_score"])}})
+ThreadingHTTPServer((args[args.index("--host") + 1], int(args[args.index("--port") + 1])), H).serve_forever()
+"""
+
+
+@pytest.fixture
+def card():
+    card = Card()
+    gc.reset_for_tests(gc.Coordinator(meter = card, residents = Models(card, chat = 7400)))
+    yield card
+    gc.reset_for_tests(None)
+
+
+@pytest.fixture
+def engine(tmp_path, monkeypatch, rag_home, card):
+    """The model on disk, the engine, and what the engine was asked."""
+    if sys.platform == "win32":
+        pytest.skip("the stand-in engine is a script with a shebang")
+    import json
+
+    from core.inference.llama_cpp import LlamaCppBackend
+
+    program = tmp_path / "llama-server"
+    program.write_text(ENGINE.format(python = sys.executable))
+    program.chmod(0o755)
+    model = tmp_path / "order.gguf"
+    model.write_bytes(b"GGUF" + b"\0" * 2**20)
+    log = tmp_path / "said"
+    monkeypatch.setenv("ENGINE_LOG", str(log))
+    monkeypatch.setattr(config, "RERANK_MODEL", str(model))
+    monkeypatch.setattr(config, "RERANK_OFF", False)
+    monkeypatch.setattr(LlamaCppBackend, "_find_llama_server_binary", lambda *_: str(program))
+    monkeypatch.setattr(rerank, "_models_moving", lambda: False)
+    monkeypatch.setattr(rerank, "_rest_until", 0.0)
+    monkeypatch.setattr("utils.rerank_settings.rerank_enabled", lambda: True)
+
+    class Engine:
+        path = model
+
+        def how(self, what: str) -> None:
+            Path(str(log) + ".how").write_text(what)
+
+        def said(self, what: str) -> list[dict]:
+            rows = (
+                [json.loads(line) for line in log.read_text().splitlines()] if log.exists() else []
+            )
+            return [row for row in rows if what in row]
+
+    yield Engine()
+    rerank.release()
+
+
+def _library(
+    conn,
+    pages: list[tuple[str, int | None, str]],
+    scope: str = SCOPE,
+) -> None:
+    """(document, page, text), found by meaning in this order."""
+    index: dict[str, int] = {}
+    for name, page, text in pages:
+        if name not in index:
+            index[name] = 0
+            store.create_document(conn, scope = scope, filename = name, sha256 = name, document_id = name)
+        chunk = Chunk(
+            text = text,
+            token_count = 10,
+            page_number = page,
+            source_page_index = 0,
+            chunk_index = index[name],
+            page_char_start = 0,
+            page_char_end = len(text),
+        )
+        store.add_chunks(conn, scope, name, [chunk], [[1.0, 0.0]])
+        index[name] += 1
+
+
+@pytest.fixture
+def found(monkeypatch):
+    """The legs of the search find everything of the scope they are given, in the order it was written."""
+
+    def dense(
+        conn,
+        scope,
+        *_a,
+        documents = None,
+        **_k,
+    ):
+        rows = conn.execute(
+            "SELECT c.id FROM chunks c JOIN documents d ON d.id=c.document_id WHERE d.scope=? "
+            "ORDER BY c.rowid",
+            (scope,),
+        ).fetchall()
+        keep = [r["id"] for r in rows if documents is None or r["id"].split(":")[0] in documents]
+        return [
+            retrieval.Hit(c, 1 - n / 1000, dense_score = 1 - n / 1000) for n, c in enumerate(keep)
+        ]
+
+    monkeypatch.setattr(retrieval, "retrieve_dense", dense)
+    monkeypatch.setattr(retrieval, "retrieve_lexical", lambda *_a, **_k: [])
+
+
+def _search(
+    conn,
+    k = 5,
+    **options,
+):
+    report: dict = {}
+    hits = retrieval.retrieve_hybrid(
+        conn, SCOPE, "which one?", k = k, in_order = True, report = report, **options
+    )
+    return [h.chunk_id for h in hits], report, hits
+
+
+def _notes(count: int, worth = lambda n: n) -> list[tuple[str, int | None, str]]:
+    return [(f"d{n}", 1, f"note {n} worth {worth(n)}") for n in range(count)]
+
+
+# ---- order -----------------------------------------------------------------------------------------------------------
+
+
+def test_the_passage_that_answers_comes_first_from_far_down(engine, rag_conn, found):
+    _library(rag_conn, _notes(30, lambda n: 9 if n == 27 else -n))
+
+    ids, report, hits = _search(rag_conn)
+
+    assert ids == ["d27:0", "d0:0", "d1:0", "d2:0", "d3:0"]
+    assert hits[0].place_before == 28 and hits[0].rerank_score == 9
+    assert (
+        report["read"] == report["asked"] == 30
+        and report["device"] == "cpu"
+        and report["why"] is None
+    )
+
+
+def test_the_order_there_was_is_kept_among_equals_and_by_those_not_read(
+    engine, rag_conn, found, monkeypatch
+):
+    monkeypatch.setattr(config, "RERANK_CANDIDATES", 4)
+    _library(rag_conn, _notes(9, lambda n: 1 if n == 3 else 0))
+
+    ids, report, _ = _search(rag_conn, k = 8)
+
+    assert ids == [f"d{n}:0" for n in (3, 0, 1, 2, 4, 5, 6, 7)]
+    assert report["read"] == 4
+
+
+def test_the_model_reads_the_name_of_the_file_too(engine, rag_conn, found):
+    _library(rag_conn, [("Filters.pdf", 1, "worth 1"), ("b", 1, "worth 0")])
+    _search(rag_conn)
+    assert engine.said("read")[0]["first"] == "Filters.pdf\nworth 1"
+
+
+def test_one_page_does_not_take_every_place(engine, rag_conn, found):
+    full = [("book", 7, f"part {n} worth {50 - n}") for n in range(6)]
+    others = [(f"d{n}", 1, f"note {n} worth {9 - n}") for n in range(6)]
+    _library(rag_conn, full + others)
+
+    ids, _, _ = _search(rag_conn, k = 5)
+    assert ids == ["book:0", "d0:0", "d1:0", "d2:0", "d3:0"]
+
+    # Asked for more, the page may come back once; nothing found is lost when there is nothing else.
+    ids, _, _ = _search(rag_conn, k = 12)
+    assert ids[5] == "book:1" and ids[6:8] == ["d4:0", "d5:0"] and len(set(ids)) == 12
+
+
+def test_a_text_without_pages_is_not_one_page(engine, rag_conn, found):
+    _library(rag_conn, [("notes.md", None, f"part {n} worth {n}") for n in range(6)])
+    assert _search(rag_conn, k = 3)[0] == ["notes.md:5", "notes.md:4", "notes.md:3"]
+
+
+# ---- it can only order what the search may see -----------------------------------------------------------------------
+
+
+def test_nothing_of_another_scope_is_read_or_returned(engine, rag_conn, found):
+    _library(rag_conn, _notes(3))
+    _library(rag_conn, [("secret", 1, "of another account worth 999")], scope = "kb_b")
+
+    ids, _, _ = _search(rag_conn)
+
+    assert set(ids) == {"d0:0", "d1:0", "d2:0"}
+    assert engine.said("read")[0]["read"] == 3
+
+
+def test_the_documents_asked_for_stay_the_only_ones(engine, rag_conn, found):
+    _library(rag_conn, _notes(6))
+    assert set(_search(rag_conn, documents = ["d1", "d2"])[0]) == {"d1:0", "d2:0"}
+
+
+def test_the_citations_are_those_of_the_passages(engine, rag_conn, found, monkeypatch):
+    _library(rag_conn, [("a.pdf", 3, "worth 1"), ("b.pdf", 8, "worth 2")], scope = "kb:a")
+    monkeypatch.setattr(tool, "scope_to_search", lambda *_a: "kb:a")
+
+    text, sources = tool.search_knowledge_base_with_sources(query = "which one?", scope_kb_id = "a")
+
+    assert [(s["citationId"], s["filename"], s["page"], s["text"]) for s in sources] == [
+        (1, "b.pdf", 8, "worth 2"),
+        (2, "a.pdf", 3, "worth 1"),
+    ]
+    assert text.index('source="b.pdf" page="8"') < text.index('source="a.pdf" page="3"')
+
+
+# ---- without it, the search there was --------------------------------------------------------------------------------
+
+
+def _missing(engine, monkeypatch):
+    engine.path.unlink()
+
+
+def _off(engine, monkeypatch):
+    monkeypatch.setattr("utils.rerank_settings.rerank_enabled", lambda: False)
+
+
+def _off_for_all(engine, monkeypatch):
+    monkeypatch.setattr(config, "RERANK_OFF", True)
+
+
+@pytest.mark.parametrize(
+    "without, why",
+    [(_missing, "model not on this computer"), (_off, "off"), (_off_for_all, "off (RAG_RERANK)")],
+)
+def test_without_the_model_the_results_are_those_of_before(
+    engine, rag_conn, found, monkeypatch, without, why
+):
+    _library(rag_conn, [("book", 7, f"part {n} worth {n}") for n in range(8)])
+    before = [h.chunk_id for h in retrieval.retrieve_hybrid(rag_conn, SCOPE, "which one?", k = 5)]
+    without(engine, monkeypatch)
+
+    ids, report, _ = _search(rag_conn)
+
+    assert ids == before and report["why"] == why and report["read"] == 0
+    assert not engine.said("start")
+
+
+@pytest.mark.parametrize("how", ["broken", "nan"])
+def test_a_failure_leaves_the_search_as_it_was_and_is_not_tried_at_once(
+    engine, rag_conn, found, how
+):
+    _library(rag_conn, _notes(6))
+    engine.how(how)
+
+    ids, report, _ = _search(rag_conn)
+    assert ids == [f"d{n}:0" for n in range(5)] and report["why"].startswith("it failed")
+
+    engine.how("")
+    assert _search(rag_conn)[1]["why"] == "it has just failed"
+    rerank._rest_until = 0.0
+    assert _search(rag_conn)[0][0] == "d5:0"
+
+
+def test_an_engine_that_does_not_start(engine, rag_conn, found, monkeypatch):
+    monkeypatch.setattr(rerank._Reranker, "_resolve_binary", lambda self: "/nowhere/llama-server")
+    _library(rag_conn, _notes(6))
+    ids, report, _ = _search(rag_conn)
+    assert ids == [f"d{n}:0" for n in range(5)] and report["why"].startswith("it failed")
+
+
+def test_past_its_time_the_rest_keeps_its_order(engine, rag_conn, found, monkeypatch):
+    monkeypatch.setattr(config, "RERANK_SECONDS", 60.0)
+    _library(rag_conn, _notes(30))
+    _search(rag_conn)  # started
+    engine.how("slow")
+    monkeypatch.setattr(config, "RERANK_SECONDS", 1.0)
+
+    started = time.monotonic()
+    ids, report, _ = _search(rag_conn, k = 30)
+
+    assert time.monotonic() - started < 5
+    read = report["read"]
+    assert 4 <= read <= 12
+    assert ids == [f"d{n}:0" for n in reversed(range(read))] + [f"d{n}:0" for n in range(read, 30)]
+
+
+def test_a_passage_too_long_for_the_model_is_cut_and_read(engine, rag_conn, found):
+    engine.how("small")
+    _library(rag_conn, [("a", 1, "worth 1 " + "word " * 900), ("b", 1, "worth 2 " + "word " * 900)])
+    assert _search(rag_conn)[0] == ["b:0", "a:0"]
+
+
+@pytest.mark.parametrize("text", ["漢字" * 4000, "∑∫√" * 3000, "parola " * 3000, "x1=2;" * 3000])
+def test_a_cut_is_within_the_tokens(text):
+    cut = rerank._cut(text, 800)
+    assert text.startswith(cut) and 800 <= len(cut) <= 3000
+
+
+# ---- the process -----------------------------------------------------------------------------------------------------
+
+
+def test_one_process_with_a_key_serves_every_search_and_comes_back_if_killed(
+    engine, rag_conn, found
+):
+    _library(rag_conn, _notes(6))
+    answers: list = []
+
+    def search():
+        from storage import rag_db
+        conn = rag_db.get_connection()
+        try:
+            answers.append(_search(conn)[0][0])
+        finally:
+            conn.close()
+
+    threads = [threading.Thread(target = search) for _ in range(5)]
+    for one in threads:
+        one.start()
+    for one in threads:
+        one.join()
+    assert answers == ["d5:0"] * 5
+    started = engine.said("start")
+    assert len(started) == 1 and "--api-key-file" in started[0]["start"]
+    assert "--rerank" in started[0]["start"]
+
+    rerank._server._process.kill()
+    rerank._server._process.wait()
+    assert _search(rag_conn)[0][0] == "d5:0" and len(engine.said("start")) == 2
+
+
+def test_unused_it_is_stopped(engine, rag_conn, found, monkeypatch):
+    monkeypatch.setattr(rerank, "_IDLE_SECONDS", {True: 0.2, False: 0.2})
+    _library(rag_conn, _notes(3))
+    _search(rag_conn)
+    process = rerank._server._process
+    process.wait(timeout = 10)
+    assert rerank.status()["loaded"] is False
+    assert _search(rag_conn)[0][0] == "d2:0"
+
+
+# ---- the card --------------------------------------------------------------------------------------------------------
+
+
+def _on_card(engine) -> bool:
+    start = engine.said("start")[-1]["start"]
+    return start[start.index("-ngl") + 1] == "-1"
+
+
+def test_beside_a_chat_that_fills_the_card_the_processor_does_it(engine, rag_conn, found, card):
+    _library(rag_conn, _notes(6))
+    ids, report, _ = _search(rag_conn)
+    assert ids[0] == "d5:0" and report["device"] == "cpu" and not _on_card(engine)
+    assert gc.get().residents.log == [], "nothing was unloaded"
+
+
+def test_room_on_the_card_is_used_and_given_back_to_whoever_needs_it(engine, rag_conn, found, card):
+    card.used -= 5000
+    _library(rag_conn, _notes(6))
+
+    assert _search(rag_conn)[1]["device"] == "gpu" and _on_card(engine)
+    process = rerank._server._process
+    assert gc.get().idle(), "the reservation lasts as long as the search"
+
+    with gc.get().reserve(gc.RENDER, "a render", need_mib = 100):
+        assert process.poll() is not None
+        assert (
+            _search(rag_conn)[1]["device"] == "gpu"
+        ), "a render that leaves room is not in the way"
+        process = rerank._server._process
+
+    with gc.model_load("chat", True):
+        assert process.poll() is not None
+
+
+def test_a_picture_being_made_keeps_the_card(engine, rag_conn, found, card):
+    card.used = 300
+    _library(rag_conn, _notes(6))
+    with gc.get().reserve(gc.GENERATION, "a picture"):
+        ids, report, _ = _search(rag_conn)
+    assert ids[0] == "d5:0" and report["device"] == "cpu"
+
+
+def test_a_model_on_its_way_to_the_card_or_the_owners_choice_keeps_it_free(
+    engine, rag_conn, found, card, monkeypatch
+):
+    card.used = 300
+    _library(rag_conn, _notes(6))
+    monkeypatch.setattr(rerank, "_models_moving", lambda: True)
+    assert _search(rag_conn)[1]["device"] == "cpu"
+    monkeypatch.setattr(rerank, "_models_moving", lambda: False)
+    monkeypatch.setattr(config, "embed_device_preference", lambda: "cpu")
+    assert _search(rag_conn)[1]["device"] == "cpu"
+
+
+def test_whoever_waits_for_the_card_comes_before_a_search(card):
+    queue = gc.get()
+    first = queue.begin(gc.RENDER, "one", exclusive = True)
+    waiting = threading.Thread(target = lambda: queue.end(queue.begin(gc.RENDER, "two")))
+    waiting.start()
+    while not queue.status()["waiting"]:
+        time.sleep(0.01)
+    assert queue.take_beside(gc.SEARCH, "search", 0) is None
+    queue.end(first)
+    waiting.join()
+    taken = queue.take_beside(gc.SEARCH, "search", 0)
+    assert taken is not None and queue.take_beside(gc.SEARCH, "search", 5000) is None
+    queue.end(taken)
+    card.readable = False
+    assert queue.take_beside(gc.SEARCH, "search", 0) is None
+
+
+# ---- which model -----------------------------------------------------------------------------------------------------
+
+
+def test_the_model_is_looked_for_on_this_disk_only(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "RERANK_MODEL", "someone/order-GGUF:order-Q8_0.gguf")
+    monkeypatch.setattr("utils.hf_cache_settings.active_hf_hub_cache", lambda: str(tmp_path))
+    assert rerank.model_path() is None and rerank.status()["on_disk"] is False
+    home = tmp_path / "models--someone--order-GGUF"
+    (home / "refs").mkdir(parents = True)
+    (home / "refs" / "main").write_text("abc")
+    (home / "snapshots" / "abc").mkdir(parents = True)
+    (home / "snapshots" / "abc" / "other.gguf").write_bytes(b"x")
+    assert rerank.model_path() is None
+    (home / "snapshots" / "abc" / "order-Q8_0.gguf").write_bytes(b"xy")
+    assert rerank.model_path().endswith(os.path.join("abc", "order-Q8_0.gguf"))
+    assert rerank.status()["size_bytes"] == 2
+
+
+def test_the_table_of_words_is_not_counted_on_the_card(tmp_path):
+    import numpy as np
+    from gguf import GGUFWriter
+
+    path = tmp_path / "m.gguf"
+    writer = GGUFWriter(str(path), "bert")
+    writer.add_token_list([f"w{n}" for n in range(500)])
+    writer.add_token_scores([0.0] * 500)
+    writer.add_tensor("token_embd.weight", np.zeros((3000, 1024), dtype = np.float32))
+    writer.add_tensor("blk.0.ffn_up.weight", np.zeros((1024, 1024), dtype = np.float32))
+    writer.write_header_to_file()
+    writer.write_kv_data_to_file()
+    writer.write_tensors_to_file()
+    writer.close()
+    assert rerank._on_card_mib(str(path)) in (rerank._WORK_MIB + 4, rerank._WORK_MIB + 5)
+    broken = tmp_path / "b.gguf"
+    broken.write_bytes(b"GGUF" + b"\1" * 2**21)
+    assert rerank._on_card_mib(str(broken)) == rerank._WORK_MIB + 2
+
+
+def test_a_conversation_is_not_put_in_order(monkeypatch, rag_home):
+    """Its turns are chosen by who said what last, not by how well they answer."""
+    seen: dict = {}
+    monkeypatch.setattr(retrieval, "retrieve_hybrid", lambda *_a, **k: seen.update(k) or [])
+    tool.search_knowledge_base_with_sources(query = "q", scope_conversation_id = "t")
+    assert seen["in_order"] is False
+    tool.search_knowledge_base_with_sources(query = "q", scope_kb_id = "a")
+    assert seen["in_order"] is True
+
+
+def test_the_engine_outlives_the_search_that_started_it(engine, rag_conn, found):
+    """Linux ends a child with the thread that forked it: every search from a thread of its own started the
+    engine, this one and the embedder's, again."""
+    _library(rag_conn, _notes(3))
+    texts = ["worth 1", "worth 2"]
+    for _ in range(2):
+        one = threading.Thread(target = rerank.order, args = ("which?", texts))
+        one.start()
+        one.join()
+        time.sleep(0.2)
+        assert rerank._server._process.poll() is None
+    assert len(engine.said("start")) == 1

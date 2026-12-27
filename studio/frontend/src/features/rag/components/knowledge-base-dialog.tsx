@@ -50,6 +50,7 @@ import { type KnowledgeBase, isLinkedFolderManaged } from "../types/rag";
 import { DocumentStatusChip } from "./document-status-chip";
 import { LinkedFoldersManager } from "./linked-folders-manager";
 import { pickSourceFolder } from "./pick-source-folder";
+import { SearchTrial } from "./search-trial";
 import { RAG_SOURCE_UPLOAD_ACCEPT } from "./source-drop-policy";
 import { embeddedSummary } from "./source-folder-copy";
 import { type RagUploadItem, useRagDocuments } from "./use-rag-documents";
@@ -601,6 +602,11 @@ function KnowledgeBaseDocuments({
           onSourcesChanged={handleLinkedSourcesChanged}
         />
       </div>
+      {documents.some((doc) => doc.status === "completed") ? (
+        <div className="flex flex-col border-t pt-3">
+          <SearchTrial kbId={kb.id} />
+        </div>
+      ) : null}
     </div>
   );
 }

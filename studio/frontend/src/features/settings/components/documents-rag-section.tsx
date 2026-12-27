@@ -44,6 +44,7 @@ import { useSettingsDialogStore } from "../stores/settings-dialog-store";
 import { EmbeddingModelPicker } from "./embedding-model-picker";
 import { OfflineDocsRows } from "./offline-docs-rows";
 import { ReembedDocumentsRow } from "./reembed-documents-row";
+import { RerankRow } from "./rerank-row";
 import { SettingsRow } from "./settings-row";
 import { SettingsSection } from "./settings-section";
 
@@ -536,6 +537,7 @@ export function DocumentsRagSection(): ReactElement {
           </SelectContent>
         </Select>
       </SettingsRow>
+      <RerankRow />
       <OfflineDocsRows />
     </SettingsSection>
   );

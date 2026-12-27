@@ -19,9 +19,10 @@ from typing import Any, Iterable, Optional
 
 from storage import rag_db
 
-from . import retrieval, store
+from . import rerank, retrieval, store
 
-MODES = ("lexical", "dense", "hybrid")
+# "ordered": hybrid, then put in order by the second model, as a chat searches.
+MODES = ("lexical", "dense", "hybrid", "ordered")
 
 
 def read_questions(path: str) -> list[dict]:
@@ -50,7 +51,8 @@ def _right(row: Any, wanted: dict) -> bool:
 
 def rank(conn, scope: str, wanted: dict, k: int, mode: str) -> Optional[int]:
     """The place of the first right passage among the first ``k``, or None."""
-    hits = retrieval.retrieve_hybrid(conn, scope, wanted["question"], k = k, mode = mode)
+    how = {"mode": "hybrid", "in_order": True} if mode == "ordered" else {"mode": mode}
+    hits = retrieval.retrieve_hybrid(conn, scope, wanted["question"], k = k, **how)
     rows = store.chunks_by_id(conn, [h.chunk_id for h in hits])
     for place, hit in enumerate(hits, 1):
         row = rows.get(hit.chunk_id)
@@ -80,8 +82,9 @@ def measure(
             "first_percent": round(100 * sum(p == 1 for p in found) / len(questions), 1),
             "mean_reciprocal_rank": round(sum(1 / p for p in found) / len(questions), 3),
             "median_seconds": round(sorted(spent)[len(spent) // 2], 3),
+            "p95_seconds": round(sorted(spent)[min(len(spent) - 1, int(0.95 * len(spent)))], 3),
         }
-        if mode == "hybrid":
+        if mode in ("hybrid", "ordered"):
             out["missed"] = [q["question"] for q, p in zip(questions, places) if not p]
     return out
 
@@ -111,7 +114,8 @@ def main(argv: Optional[list[str]] = None) -> int:
                 file = sys.stderr,
             )
             return 2
-        result = measure(conn, store.kb_scope(chosen[0]["id"]), questions, given.k)
+        modes = MODES if rerank.available() else MODES[:-1]
+        result = measure(conn, store.kb_scope(chosen[0]["id"]), questions, given.k, modes)
     finally:
         conn.close()
     from . import config

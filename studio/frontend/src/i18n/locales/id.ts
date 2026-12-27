@@ -143,6 +143,15 @@ export const id = {
     kbCount: "Dokumen: {count}",
     kbDelete: "Hapus basis pengetahuan",
     kbDeleteHint: "Hapus \"{name}\" dan semua dokumennya? Tindakan ini tidak dapat dibatalkan.",
+    trial: {
+      open: "Coba pencarian",
+      hint: "Menampilkan apa yang ditemukan pencarian tanpa bertanya ke model obrolan. Satu pertanyaan per baris; setelah \" | \" Anda dapat menambahkannya dalam bahasa lain dari dokumen.",
+      results: "Hasil",
+      run: "Cari",
+      ordered: "{count} bagian diurutkan dalam {seconds} dtk ({device})",
+      notOrdered: "Tidak diurutkan: {why}",
+      before: "sebelumnya {place}",
+    },
     kbAbout: "Opsional. Isi basis pengetahuan ini.",
     sourceFolders: "Folder sumber",
     foldersKeep: "Folder yang sudah ditautkan tetap disinkronkan.",
@@ -2751,6 +2760,12 @@ export const id = {
         deviceGpu: "GPU",
         deviceLocked: "Diatur oleh {name}.",
         deviceSaveError: "Tidak dapat mengubah perangkat embedding",
+        rerank: {
+          label: "Urutkan hasil",
+          description: "Model kedua membaca setiap bagian yang ditemukan di samping pertanyaan dan menaruh yang menjawab di depan. Model ini berjalan di komputer ini; tanpanya, pencarian tetap seperti biasa.",
+          last: "Pencarian terakhir: {count} bagian dalam {seconds} dtk ({device})",
+          lastFailed: "Pencarian terakhir tidak diurutkan: {why}",
+        },
         offlineDocs: {
           folderLabel: "Dokumentasi Ganjalf offline",
           folderDescription: "Simpan dokumentasi Ganjalf lengkap ke folder agar bisa dipakai tanpa internet.",

@@ -140,6 +140,15 @@ export const sv = {
     kbCount: "Dokument: {count}",
     kbDelete: "Ta bort kunskapsbas",
     kbDeleteHint: "Ta bort \"{name}\" och alla dess dokument? Det går inte att ångra.",
+    trial: {
+      open: "Prova sökningen",
+      hint: "Visar vad sökningen hittar, utan att fråga chattmodellen. En fråga per rad; efter \" | \" kan du lägga till den på dokumentens andra språk.",
+      results: "Resultat",
+      run: "Sök",
+      ordered: "{count} stycken ordnade på {seconds} s ({device})",
+      notOrdered: "Inte ordnade: {why}",
+      before: "var {place}",
+    },
     kbAbout: "Valfritt. Vad kunskapsbasen innehåller.",
     sourceFolders: "Källmappar",
     foldersKeep: "Redan länkade mappar fortsätter att synkas.",
@@ -2686,6 +2695,12 @@ export const sv = {
         deviceGpu: "GPU",
         deviceLocked: "Anges av {name}.",
         deviceSaveError: "Det gick inte att ändra enheten för inbäddning",
+        rerank: {
+          label: "Ordna resultaten",
+          description: "En andra modell läser varje hittat stycke bredvid frågan och sätter dem som svarar först. Den körs på den här datorn; utan den är sökningen som förut.",
+          last: "Senaste sökning: {count} stycken på {seconds} s ({device})",
+          lastFailed: "Senaste sökning ordnades inte: {why}",
+        },
         offlineDocs: {
           folderLabel: "Ganjalf-dokumentation offline",
           folderDescription: "Sparar hela Ganjalf-dokumentationen i en mapp så att den fungerar utan internet.",

@@ -143,6 +143,15 @@ export const vi = {
     kbCount: "Tài liệu: {count}",
     kbDelete: "Xóa cơ sở kiến thức",
     kbDeleteHint: "Xóa \"{name}\" và toàn bộ tài liệu? Không thể hoàn tác.",
+    trial: {
+      open: "Thử tìm kiếm",
+      hint: "Hiển thị những gì tìm kiếm thấy mà không hỏi mô hình trò chuyện. Mỗi dòng một câu hỏi; sau \" | \" bạn có thể thêm câu đó bằng ngôn ngữ khác của tài liệu.",
+      results: "Kết quả",
+      run: "Tìm",
+      ordered: "Đã sắp xếp {count} đoạn trong {seconds} giây ({device})",
+      notOrdered: "Chưa sắp xếp: {why}",
+      before: "trước đó {place}",
+    },
     kbAbout: "Không bắt buộc. Nội dung của cơ sở kiến thức này.",
     sourceFolders: "Thư mục nguồn",
     foldersKeep: "Các thư mục đã liên kết vẫn tiếp tục đồng bộ.",
@@ -2756,6 +2765,12 @@ export const vi = {
         deviceGpu: "GPU",
         deviceLocked: "Được đặt bởi {name}.",
         deviceSaveError: "Không thể thay đổi thiết bị nhúng",
+        rerank: {
+          label: "Sắp xếp kết quả",
+          description: "Mô hình thứ hai đọc từng đoạn tìm được bên cạnh câu hỏi và đưa những đoạn trả lời lên đầu. Nó chạy trên máy tính này; nếu không có, việc tìm kiếm vẫn như cũ.",
+          last: "Lần tìm gần nhất: {count} đoạn trong {seconds} giây ({device})",
+          lastFailed: "Lần tìm gần nhất chưa được sắp xếp: {why}",
+        },
         offlineDocs: {
           folderLabel: "Tài liệu Ganjalf ngoại tuyến",
           folderDescription: "Lưu toàn bộ tài liệu Ganjalf vào một thư mục để dùng khi không có internet.",

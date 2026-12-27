@@ -21,7 +21,10 @@ Admission:
   model down waits for the rounds under way and holds back the next ones, so agents whose rounds and
   generations alternate work side by side, and the generations they ask for run in a row, with the
   chat model unloaded and loaded back once;
-- without a reading of the memory (no NVIDIA driver here), jobs run one at a time.
+- without a reading of the memory (no NVIDIA driver here), jobs run one at a time;
+- the search puts its results in order in a second or two (``take_beside``): only in room that is free now,
+  waiting for nobody and unloading nothing, or it does without the GPU. The small model it keeps there is given
+  back (``when_room_is_needed``) before any other work or model load.
 
 What the external apps use is read from the driver: they do not declare it.
 """
@@ -47,14 +50,15 @@ MODEL = "model"
 RENDER = "render"
 GENERATION = "generation"
 FFMPEG = "ffmpeg"
-KINDS = (MODEL, RENDER, GENERATION, FFMPEG)
+SEARCH = "search"
+KINDS = (MODEL, RENDER, GENERATION, FFMPEG, SEARCH)
 # Higher goes first. A model load is someone waiting at the chat; a render is a short job a user asked
 # for; a generation takes minutes.
-PRIORITY = {MODEL: 80, RENDER: 60, FFMPEG: 60, GENERATION: 40}
+PRIORITY = {SEARCH: 90, MODEL: 80, RENDER: 60, FFMPEG: 60, GENERATION: 40}
 # Taken from the priority of an account that is not the owner's: the owner's work of any kind goes first.
 GUEST_BEHIND = 100
 # Work of apps outside Ganjalf's model servers: the arbiter does not see these.
-EXTERNAL = frozenset({RENDER, FFMPEG})
+EXTERNAL = frozenset({RENDER, FFMPEG, SEARCH})
 # Left free beside every job, for the driver and for what a job takes beyond its estimate.
 MARGIN_MIB = 256
 # How long a reading of the driver stays good.
@@ -477,6 +481,7 @@ class Coordinator:
         with self._cond:
             self._waiting.append(r)
             self._cond.notify_all()
+        ask_for_room()  # after it is in the queue: a search that comes now does without the GPU
         try:
             while True:
                 target = None
@@ -513,6 +518,26 @@ class Coordinator:
                 self._cond.notify_all()
             self._maybe_restore()
             raise
+        self._watch()
+        return r
+
+    def take_beside(self, kind: str, label: str, need_mib: int) -> Optional[Reservation]:
+        """The GPU, if there is room for ``need_mib`` now beside what is on it; else None, at once. Nothing is
+        waited for or unloaded, and whoever is already waiting comes first."""
+        r = self._new(kind, label, need_mib, False, None, None, None)
+        with self._cond:
+            if self._waiting or self._restoring or self._evicting or self._chat_out is not None:
+                return None
+            if self._conflicts(r):
+                return None
+            reading = self.meter.read()
+            if reading is None:
+                return None
+            promised = sum(max(0, (x.need_mib or 0) - x.peak_mib) for x in self._running.values())
+            if r.need_mib and reading.free_mib - promised - MARGIN_MIB < r.need_mib:
+                return None
+            self._waiting.append(r)
+            self._start(r)
         self._watch()
         return r
 
@@ -936,6 +961,24 @@ class Coordinator:
             return not (self._waiting or self._running or self._restoring)
 
 
+_lenders: list[Callable[[], Any]] = []
+
+
+def when_room_is_needed(give_back: Callable[[], Any]) -> None:
+    """``give_back`` frees GPU memory that is kept only to be quick, before a job or a model load looks at
+    what is free. It may wait for the second its own work takes, and is called without locks."""
+    if give_back not in _lenders:
+        _lenders.append(give_back)
+
+
+def ask_for_room() -> None:
+    for give_back in list(_lenders):
+        try:
+            give_back()
+        except Exception as exc:  # noqa: BLE001 - the job then sees what is free
+            logger.warning("gpu coordinator: memory not given back: %s", exc)
+
+
 _internal: contextvars.ContextVar[bool] = contextvars.ContextVar(
     "gpu_coordinator_internal", default = False
 )
@@ -992,6 +1035,8 @@ def model_load(owner: str, loading: bool) -> Iterator[None]:
     and none starts while it loads. Inside a reservation (a generation loading its model, the queue
     loading the chat back) or with nothing queued it goes straight on, as before M4."""
     coordinator = _coordinator
+    if loading:
+        ask_for_room()
     if not loading or coordinator is None or _inside.get() is not None or _internal.get():
         yield
         return

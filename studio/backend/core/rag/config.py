@@ -18,6 +18,18 @@ TOP_K_DENSE = int(os.environ.get("RAG_TOP_K_DENSE", "30"))
 TOP_K_HYBRID = int(os.environ.get("RAG_TOP_K_HYBRID", "10"))
 RRF_K = int(os.environ.get("RAG_RRF_K", "60"))
 
+# Ganjalf: a second model reads the question beside each passage found and puts them in order (rerank). Its GGUF, as
+# "owner/repo:file.gguf" or a path; never downloaded by a search. "0" turns it off whatever Settings says.
+RERANK_MODEL = os.environ.get(
+    "RAG_RERANK_MODEL", "gpustack/bge-reranker-v2-m3-GGUF:bge-reranker-v2-m3-Q8_0.gguf"
+)
+# What Settings says before the download, for the model above.
+RERANK_DOWNLOAD_BYTES = None if "RAG_RERANK_MODEL" in os.environ else 636_000_000
+RERANK_OFF = os.environ.get("RAG_RERANK", "1") == "0"
+RERANK_CANDIDATES = int(os.environ.get("RAG_RERANK_CANDIDATES", "40"))
+# Past these the passages not reached yet keep the order they had. A processor reads far fewer of them.
+RERANK_SECONDS = float(os.environ.get("RAG_RERANK_SECONDS", "12"))
+
 # Whole-document context: a file under this budget is injected in full instead of top-K retrieval.
 THREAD_WHOLE_DOC = os.environ.get("RAG_THREAD_WHOLE_DOC", "1") == "1"
 WHOLE_DOC_MAX_TOKENS = int(os.environ.get("RAG_WHOLE_DOC_MAX_TOKENS", "6000"))

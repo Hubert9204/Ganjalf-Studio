@@ -143,6 +143,15 @@ export const he = {
     kbCount: "מסמכים: {count}",
     kbDelete: "מחיקת מאגר הידע",
     kbDeleteHint: "למחוק את \"{name}\" ואת כל המסמכים שלו? אי אפשר לבטל את הפעולה.",
+    trial: {
+      open: "ניסוי החיפוש",
+      hint: "מציג מה החיפוש מוצא, בלי לשאול את מודל הצ'אט. שאלה אחת בכל שורה; אחרי \" | \" אפשר להוסיף אותה בשפה האחרת של המסמכים.",
+      results: "תוצאות",
+      run: "חיפוש",
+      ordered: "{count} קטעים סודרו ב-{seconds} שנ' ({device})",
+      notOrdered: "לא סודרו: {why}",
+      before: "היה {place}",
+    },
     kbAbout: "לא חובה. מה מאגר הידע הזה מכיל.",
     sourceFolders: "תיקיות מקור",
     foldersKeep: "תיקיות שכבר קושרו ממשיכות להסתנכרן.",
@@ -2617,6 +2626,12 @@ export const he = {
         deviceGpu: "GPU",
         deviceLocked: "מוגדר על ידי {name}.",
         deviceSaveError: "לא ניתן היה לשנות את התקן ההטמעה",
+        rerank: {
+          label: "סידור התוצאות",
+          description: "מודל שני קורא כל קטע שנמצא לצד השאלה ומציב ראשונים את אלה שעונים עליה. הוא פועל במחשב הזה, ובלעדיו החיפוש נשאר כפי שהוא.",
+          last: "החיפוש האחרון: {count} קטעים ב-{seconds} שנ' ({device})",
+          lastFailed: "החיפוש האחרון לא סודר: {why}",
+        },
         offlineDocs: {
           folderLabel: "תיעוד Ganjalf במצב לא מקוון",
           folderDescription: "שומר את התיעוד המלא של Ganjalf בתיקייה כדי שיעבוד בלי אינטרנט.",

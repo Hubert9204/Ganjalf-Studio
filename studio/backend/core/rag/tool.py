@@ -261,6 +261,7 @@ def search_knowledge_base_with_sources(
             model_name = model_name,
             mode = mode,
             documents = documents,
+            in_order = not scope_conversation_id,
             **({"translation": translation} if translation else {}),
         )
         hits = retrieval.filter_min_score(hits, min_score)

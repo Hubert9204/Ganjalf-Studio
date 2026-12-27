@@ -143,6 +143,15 @@ export const ptBR = {
     kbCount: "Documentos: {count}",
     kbDelete: "Excluir base de conhecimento",
     kbDeleteHint: "Excluir \"{name}\" e todos os seus documentos? Isso não pode ser desfeito.",
+    trial: {
+      open: "Testar a busca",
+      hint: "Mostra o que a busca encontra, sem perguntar ao modelo do chat. Uma pergunta por linha; depois de \" | \" você pode adicioná-la no outro idioma dos documentos.",
+      results: "Resultados",
+      run: "Buscar",
+      ordered: "{count} trechos ordenados em {seconds} s ({device})",
+      notOrdered: "Não ordenados: {why}",
+      before: "antes {place}",
+    },
     kbAbout: "Opcional. O que esta base de conhecimento contém.",
     sourceFolders: "Pastas de origem",
     foldersKeep: "As pastas já vinculadas continuam sincronizando.",
@@ -2556,6 +2565,12 @@ export const ptBR = {
         deviceGpu: "GPU",
         deviceLocked: "Definido por {name}.",
         deviceSaveError: "Não foi possível alterar o dispositivo de embeddings",
+        rerank: {
+          label: "Ordenar os resultados",
+          description: "Um segundo modelo lê cada trecho encontrado ao lado da pergunta e coloca primeiro os que respondem. Ele roda neste computador; sem ele, a busca continua como está.",
+          last: "Última busca: {count} trechos em {seconds} s ({device})",
+          lastFailed: "Última busca não ordenada: {why}",
+        },
         offlineDocs: {
           folderLabel: "Documentação do Ganjalf offline",
           folderDescription: "Salva a documentação completa do Ganjalf em uma pasta para usá-la sem internet.",

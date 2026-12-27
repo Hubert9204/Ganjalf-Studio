@@ -4282,6 +4282,65 @@ def update_embedding_device(
     return _embedding_model_response()
 
 
+class RerankResponse(BaseModel):
+    """Ganjalf: the second model that puts search results in order (core.rag.rerank)."""
+
+    enabled: bool
+    # RAG_RERANK=0 turns it off, whatever is chosen here.
+    locked: bool
+    # None when the model is a file of this computer.
+    repo: Optional[str] = None
+    file: str
+    download_bytes: Optional[int] = None
+    on_disk: bool
+    loaded: bool
+    device: Optional[Literal["cpu", "gpu"]] = None
+    # How the last search went: passages read, seconds, device, and why when it was not done.
+    last: Optional[dict] = None
+
+
+class RerankPayload(BaseModel):
+    enabled: bool
+
+
+def _rerank_response() -> RerankResponse:
+    from core.rag import config as rag_config, rerank
+    from utils.rerank_settings import rerank_enabled
+
+    now = rerank.status()
+    return RerankResponse(
+        enabled = rerank_enabled(),
+        locked = rag_config.RERANK_OFF,
+        repo = now["repo"],
+        file = now["file"],
+        download_bytes = rag_config.RERANK_DOWNLOAD_BYTES if now["repo"] else None,
+        on_disk = now["on_disk"],
+        loaded = now["loaded"],
+        device = now["device"],
+        last = now["last"],
+    )
+
+
+@_owner_settings_router.get("/rerank", response_model = RerankResponse)
+def get_rerank_setting(current_subject: str = Depends(get_current_subject)) -> RerankResponse:
+    return _rerank_response()
+
+
+@_owner_settings_router.put("/rerank", response_model = RerankResponse)
+def update_rerank_setting(
+    payload: RerankPayload, current_subject: str = Depends(get_current_subject)
+) -> RerankResponse:
+    """On, it is used by every account's searches, once its model is on this computer."""
+    from core.rag import rerank
+    from utils.rerank_settings import set_rerank_enabled
+
+    set_rerank_enabled(payload.enabled)
+    if not payload.enabled:
+        rerank.release()
+    logger.info("settings.rerank subject=%s enabled=%s", current_subject, payload.enabled)
+    return _rerank_response()
+
+
 @_owner_settings_router.get("/stt-device", response_model = SttDeviceResponse)
 def get_stt_device_setting(
     current_subject: str = Depends(get_current_subject),

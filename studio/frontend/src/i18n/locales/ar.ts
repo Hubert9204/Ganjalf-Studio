@@ -143,6 +143,15 @@ export const ar = {
     kbCount: "المستندات: {count}",
     kbDelete: "حذف قاعدة المعارف",
     kbDeleteHint: "هل تريد حذف \"{name}\" وجميع مستنداتها؟ لا يمكن التراجع عن ذلك.",
+    trial: {
+      open: "تجربة البحث",
+      hint: "يعرض ما يجده البحث دون سؤال نموذج الدردشة. سؤال واحد في كل سطر، وبعد \" | \" يمكنك إضافته بلغة المستندات الأخرى.",
+      results: "النتائج",
+      run: "بحث",
+      ordered: "رُتِّب {count} مقطعًا في {seconds} ث ({device})",
+      notOrdered: "لم تُرتَّب: {why}",
+      before: "كان {place}",
+    },
     kbAbout: "اختياري. ما تحتويه قاعدة المعارف هذه.",
     sourceFolders: "المجلدات المصدر",
     foldersKeep: "تستمر مزامنة المجلدات المرتبطة مسبقًا.",
@@ -2541,6 +2550,12 @@ export const ar = {
         deviceGpu: "GPU",
         deviceLocked: "مضبوط بواسطة {name}.",
         deviceSaveError: "تعذّر تغيير جهاز التضمين",
+        rerank: {
+          label: "ترتيب النتائج",
+          description: "يقرأ نموذج ثانٍ كل مقطع تم العثور عليه بجانب السؤال ويضع المقاطع التي تجيب أولًا. يعمل على هذا الحاسوب، ومن دونه يبقى البحث كما هو.",
+          last: "آخر بحث: {count} مقطعًا في {seconds} ث ({device})",
+          lastFailed: "لم يُرتَّب آخر بحث: {why}",
+        },
         offlineDocs: {
           folderLabel: "وثائق Ganjalf دون اتصال",
           folderDescription: "احفظ وثائق Ganjalf الكاملة في مجلد لتعمل دون إنترنت.",

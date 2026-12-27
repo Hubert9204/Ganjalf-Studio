@@ -143,6 +143,15 @@ export const pl = {
     kbCount: "Dokumenty: {count}",
     kbDelete: "Usuń bazę wiedzy",
     kbDeleteHint: "Usunąć „{name}” i wszystkie jej dokumenty? Tego nie można cofnąć.",
+    trial: {
+      open: "Wypróbuj wyszukiwanie",
+      hint: "Pokazuje, co znajduje wyszukiwanie, bez pytania modelu czatu. Jedno pytanie w wierszu; po \" | \" możesz dodać je w drugim języku dokumentów.",
+      results: "Wyniki",
+      run: "Szukaj",
+      ordered: "Uporządkowano {count} fragmentów w {seconds} s ({device})",
+      notOrdered: "Nieuporządkowane: {why}",
+      before: "wcześniej {place}",
+    },
     kbAbout: "Opcjonalnie. Co zawiera ta baza wiedzy.",
     sourceFolders: "Foldery źródłowe",
     foldersKeep: "Połączone już foldery nadal się synchronizują.",
@@ -2784,6 +2793,12 @@ export const pl = {
         deviceGpu: "GPU",
         deviceLocked: "Ustawione przez {name}.",
         deviceSaveError: "Nie udało się zmienić urządzenia osadzeń",
+        rerank: {
+          label: "Porządkuj wyniki",
+          description: "Drugi model czyta każdy znaleziony fragment obok pytania i stawia na początku te, które odpowiadają. Działa na tym komputerze; bez niego wyszukiwanie pozostaje takie samo.",
+          last: "Ostatnie wyszukiwanie: {count} fragmentów w {seconds} s ({device})",
+          lastFailed: "Ostatnie wyszukiwanie nieuporządkowane: {why}",
+        },
         offlineDocs: {
           folderLabel: "Dokumentacja Ganjalf offline",
           folderDescription: "Zapisz pełną dokumentację Ganjalf w folderze, aby działała bez internetu.",

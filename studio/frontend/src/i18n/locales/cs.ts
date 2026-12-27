@@ -143,6 +143,15 @@ export const cs = {
     kbCount: "Dokumenty: {count}",
     kbDelete: "Smazat znalostní bázi",
     kbDeleteHint: "Smazat „{name}“ a všechny její dokumenty? Nelze to vrátit zpět.",
+    trial: {
+      open: "Vyzkoušet hledání",
+      hint: "Ukáže, co hledání najde, bez dotazu na model chatu. Jedna otázka na řádek; za \" | \" ji můžete přidat v druhém jazyce dokumentů.",
+      results: "Výsledky",
+      run: "Hledat",
+      ordered: "{count} pasáží seřazeno za {seconds} s ({device})",
+      notOrdered: "Neseřazeno: {why}",
+      before: "dříve {place}",
+    },
     kbAbout: "Volitelné. Co tato znalostní báze obsahuje.",
     sourceFolders: "Zdrojové složky",
     foldersKeep: "Již propojené složky se dál synchronizují.",
@@ -2769,6 +2778,12 @@ export const cs = {
         deviceGpu: "GPU",
         deviceLocked: "Nastaveno pomocí {name}.",
         deviceSaveError: "Zařízení pro embedding se nepodařilo změnit",
+        rerank: {
+          label: "Seřadit výsledky",
+          description: "Druhý model přečte každou nalezenou pasáž vedle otázky a ty, které odpovídají, dá na začátek. Běží na tomto počítači; bez něj zůstává vyhledávání stejné.",
+          last: "Poslední hledání: {count} pasáží za {seconds} s ({device})",
+          lastFailed: "Poslední hledání neseřazeno: {why}",
+        },
         offlineDocs: {
           folderLabel: "Offline dokumentace Ganjalf",
           folderDescription: "Uložte celou dokumentaci Ganjalf do složky, aby fungovala i bez internetu.",

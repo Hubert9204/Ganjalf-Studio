@@ -143,6 +143,15 @@ export const nl = {
     kbCount: "Documenten: {count}",
     kbDelete: "Kennisbank verwijderen",
     kbDeleteHint: "\"{name}\" en alle documenten verwijderen? Dit kan niet ongedaan worden gemaakt.",
+    trial: {
+      open: "Zoeken uitproberen",
+      hint: "Toont wat het zoeken vindt, zonder het chatmodel te vragen. Eén vraag per regel; na \" | \" kunt u die in de andere taal van de documenten toevoegen.",
+      results: "Resultaten",
+      run: "Zoeken",
+      ordered: "{count} passages geordend in {seconds} s ({device})",
+      notOrdered: "Niet geordend: {why}",
+      before: "was {place}",
+    },
     kbAbout: "Optioneel. Wat deze kennisbank bevat.",
     sourceFolders: "Bronmappen",
     foldersKeep: "Al gekoppelde mappen blijven synchroniseren.",
@@ -2790,6 +2799,12 @@ export const nl = {
         deviceGpu: "GPU",
         deviceLocked: "Ingesteld door {name}.",
         deviceSaveError: "Kan het embeddingapparaat niet wijzigen",
+        rerank: {
+          label: "Resultaten ordenen",
+          description: "Een tweede model leest elke gevonden passage naast de vraag en zet de passages die antwoord geven vooraan. Het werkt op deze computer; zonder blijft het zoeken zoals het is.",
+          last: "Laatste zoekopdracht: {count} passages in {seconds} s ({device})",
+          lastFailed: "Laatste zoekopdracht niet geordend: {why}",
+        },
         offlineDocs: {
           folderLabel: "Offline Ganjalf-documentatie",
           folderDescription: "Sla de volledige Ganjalf-documentatie op in een map, zodat je die zonder internet kunt gebruiken.",

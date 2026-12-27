@@ -144,6 +144,15 @@ export const ja = {
     kbCount: "ドキュメント：{count}",
     kbDelete: "ナレッジベースを削除",
     kbDeleteHint: "「{name}」とそのすべてのドキュメントを削除しますか？元に戻せません。",
+    trial: {
+      open: "検索を試す",
+      hint: "チャットモデルに尋ねずに、検索で見つかるものを表示します。1行に1つの質問。\" | \" の後に、文書のもう一方の言語で同じ質問を追加できます。",
+      results: "件数",
+      run: "検索",
+      ordered: "{count} 件を {seconds} 秒で並べ替え ({device})",
+      notOrdered: "並べ替えなし: {why}",
+      before: "以前は {place} 番目",
+    },
     kbAbout: "任意。このナレッジベースの内容。",
     sourceFolders: "ソースフォルダー",
     foldersKeep: "リンク済みのフォルダーは引き続き同期されます。",
@@ -2528,6 +2537,12 @@ export const ja = {
         deviceGpu: "GPU",
         deviceLocked: "{name} で設定されています。",
         deviceSaveError: "埋め込みデバイスを変更できませんでした",
+        rerank: {
+          label: "結果を並べ替える",
+          description: "2つ目のモデルが、見つかった各箇所を質問と並べて読み、答えになるものを先頭に置きます。このコンピューターで動作し、なければ検索は従来のままです。",
+          last: "前回の検索: {count} 件を {seconds} 秒 ({device})",
+          lastFailed: "前回の検索は並べ替えなし: {why}",
+        },
         offlineDocs: {
           folderLabel: "オフラインの Ganjalf ドキュメント",
           folderDescription: "Ganjalf のドキュメント全体をフォルダーに保存し、インターネットなしでも使えるようにします。",

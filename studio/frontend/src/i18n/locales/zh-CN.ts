@@ -143,6 +143,15 @@ export const zhCN = {
     kbCount: "文档：{count}",
     kbDelete: "删除知识库",
     kbDeleteHint: "删除“{name}”及其所有文档？此操作无法撤销。",
+    trial: {
+      open: "试用搜索",
+      hint: "显示搜索找到的内容，不询问聊天模型。每行一个问题；在 \" | \" 之后可以用文档的另一种语言补充同一问题。",
+      results: "结果数",
+      run: "搜索",
+      ordered: "{seconds} 秒内排序 {count} 个段落（{device}）",
+      notOrdered: "未排序：{why}",
+      before: "原第 {place} 位",
+    },
     kbAbout: "可选。此知识库包含的内容。",
     sourceFolders: "来源文件夹",
     foldersKeep: "已关联的文件夹会继续同步。",
@@ -2516,6 +2525,12 @@ export const zhCN = {
         deviceGpu: "GPU",
         deviceLocked: "由 {name} 设置。",
         deviceSaveError: "无法更改嵌入设备",
+        rerank: {
+          label: "对结果排序",
+          description: "第二个模型会将找到的每个段落与问题对照阅读，把能回答的排在前面。它在本机运行；没有它时，搜索保持不变。",
+          last: "上次搜索：{seconds} 秒内 {count} 个段落（{device}）",
+          lastFailed: "上次搜索未排序：{why}",
+        },
         offlineDocs: {
           folderLabel: "离线 Ganjalf 文档",
           folderDescription: "将完整的 Ganjalf 文档保存到文件夹，无需联网也能使用。",

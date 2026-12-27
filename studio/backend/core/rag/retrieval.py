@@ -15,7 +15,7 @@ from dataclasses import dataclass
 
 from storage import word_stems
 
-from . import config, embeddings, page_reading, reembed, store
+from . import config, embeddings, page_reading, reembed, rerank, store
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +43,9 @@ class Hit:
     score: float
     lexical_score: float | None = None
     dense_score: float | None = None
+    # Set where rerank read it, with its place before that.
+    rerank_score: float | None = None
+    place_before: int | None = None
 
 
 def retrieve_lexical(
@@ -236,8 +239,12 @@ def retrieve_hybrid(
     dense_k: int | None = None,
     documents: list[str] | None = None,
     translation: str | None = None,
+    in_order: bool = False,
+    report: dict | None = None,
 ) -> list[Hit]:
     """``translation``: the same query in the other language of the documents, searched beside it.
+    ``in_order``: the passages found are then read beside the question and put in order (rerank), when its model
+    is there; ``report`` is told how that went.
     lexical_query changes only the FTS5 leg; the dense leg always encodes the natural-language query.
     lexical_k / dense_k size the legs (default TOP_K_LEXICAL / TOP_K_DENSE): fused output never exceeds their sum."""
     k = k if k is not None else config.TOP_K_HYBRID
@@ -284,7 +291,68 @@ def retrieve_hybrid(
     total = sum(len(ranking) for ranking in rankings)
     known = {"weights": weights} if any(weights) else {}
     fused = _rrf(rankings, config.RRF_K, total, **known)
+    if in_order and documents_search and k > 0:
+        return _put_in_order(conn, query, fused, k, report)
     return _without_copies(conn, fused, k)
+
+
+# Of the first results, one for each page; after them a page may come back once.
+_FIRST_PLACES = 5
+
+
+def _put_in_order(
+    conn: sqlite3.Connection, query: str, fused: list[Hit], k: int, report: dict | None
+) -> list[Hit]:
+    """Only what ``fused`` holds, already of the documents this search may see, in another order. Without the
+    model, the same results as without this step."""
+    if not rerank.available():
+        outcome = rerank.order(query, [])
+        found = _without_copies(conn, fused, k)
+    else:
+        pool = _without_copies(conn, fused, max(k, config.RERANK_CANDIDATES))
+        rows = store.chunks_by_id(conn, [h.chunk_id for h in pool])
+        for place, hit in enumerate(pool, 1):
+            hit.place_before = place
+        read = pool[: config.RERANK_CANDIDATES]
+        outcome = rerank.order(query, [_to_read(rows.get(h.chunk_id)) for h in read])
+        if outcome.scores:
+            for hit, score in zip(read, outcome.scores):
+                hit.rerank_score = score
+            # Those not read keep their order, after the others.
+            pool.sort(key = lambda h: (h.rerank_score is None, -(h.rerank_score or 0.0)))
+            pool = _pages_apart(rows, pool)
+        found = pool[:k]
+    if report is not None:
+        report.update(outcome.as_dict())
+    return found
+
+
+def _to_read(row) -> str:
+    """A passage as it is read: a slide often names its subject only in the name of its file."""
+    if row is None:
+        return ""
+    return f"{row['filename'] or ''}\n{row['text'] or ''}".strip()
+
+
+def _pages_apart(rows, hits: list[Hit]) -> list[Hit]:
+    """A page full of the words asked for was three results of five, and the page that answers the sixth."""
+    out: list[Hit] = []
+    seen: dict[tuple, int] = {}
+    waiting = list(hits)
+    while waiting:
+        most = 1 if len(out) < _FIRST_PLACES else 2
+        for number, hit in enumerate(waiting):
+            row = rows.get(hit.chunk_id)
+            page = row["page_number"] if row is not None else None
+            # A text without pages is one place for each passage.
+            key = (hit.chunk_id,) if page is None else (row["document_id"], page)
+            if seen.get(key, 0) < most:
+                break
+        else:
+            return out + waiting
+        out.append(waiting.pop(number))
+        seen[key] = seen.get(key, 0) + 1
+    return out
 
 
 def _without_copies(conn: sqlite3.Connection, hits: list[Hit], k: int) -> list[Hit]:

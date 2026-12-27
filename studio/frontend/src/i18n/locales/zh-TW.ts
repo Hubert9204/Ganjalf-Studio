@@ -143,6 +143,15 @@ export const zhTW = {
     kbCount: "文件：{count}",
     kbDelete: "刪除知識庫",
     kbDeleteHint: "刪除「{name}」及其所有文件？此操作無法復原。",
+    trial: {
+      open: "試用搜尋",
+      hint: "顯示搜尋找到的內容，不詢問聊天模型。每行一個問題；在 \" | \" 之後可以用文件的另一種語言補充同一問題。",
+      results: "結果數",
+      run: "搜尋",
+      ordered: "{seconds} 秒內排序 {count} 個段落（{device}）",
+      notOrdered: "未排序：{why}",
+      before: "原第 {place} 位",
+    },
     kbAbout: "選填。此知識庫包含的內容。",
     sourceFolders: "來源資料夾",
     foldersKeep: "已連結的資料夾會繼續同步。",
@@ -2635,6 +2644,12 @@ export const zhTW = {
         deviceGpu: "GPU",
         deviceLocked: "由 {name} 設定。",
         deviceSaveError: "無法變更嵌入裝置",
+        rerank: {
+          label: "排序結果",
+          description: "第二個模型會將找到的每個段落與問題對照閱讀，把能回答的排在前面。它在本機執行；沒有它時，搜尋維持不變。",
+          last: "上次搜尋：{seconds} 秒內 {count} 個段落（{device}）",
+          lastFailed: "上次搜尋未排序：{why}",
+        },
         offlineDocs: {
           folderLabel: "離線 Ganjalf 文件",
           folderDescription: "將完整的 Ganjalf 文件儲存到資料夾,無網路時也能使用。",

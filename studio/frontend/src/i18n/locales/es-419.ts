@@ -143,6 +143,15 @@ export const es419 = {
     kbCount: "Documentos: {count}",
     kbDelete: "Eliminar base de conocimiento",
     kbDeleteHint: "¿Eliminar \"{name}\" y todos sus documentos? No se puede deshacer.",
+    trial: {
+      open: "Probar la búsqueda",
+      hint: "Muestra lo que encuentra la búsqueda, sin preguntarle al modelo del chat. Una pregunta por línea; después de \" | \" puedes agregarla en el otro idioma de los documentos.",
+      results: "Resultados",
+      run: "Buscar",
+      ordered: "{count} pasajes ordenados en {seconds} s ({device})",
+      notOrdered: "Sin ordenar: {why}",
+      before: "antes {place}",
+    },
     kbAbout: "Opcional. Qué contiene esta base de conocimiento.",
     sourceFolders: "Carpetas de origen",
     foldersKeep: "Las carpetas ya vinculadas siguen sincronizándose.",
@@ -2788,6 +2797,12 @@ export const es419 = {
         deviceGpu: "GPU",
         deviceLocked: "Definido por {name}.",
         deviceSaveError: "No se pudo cambiar el dispositivo de embeddings",
+        rerank: {
+          label: "Ordenar los resultados",
+          description: "Un segundo modelo lee cada pasaje encontrado junto a la pregunta y pone primero los que responden. Funciona en esta computadora; sin él, la búsqueda sigue igual.",
+          last: "Última búsqueda: {count} pasajes en {seconds} s ({device})",
+          lastFailed: "Última búsqueda sin ordenar: {why}",
+        },
         offlineDocs: {
           folderLabel: "Documentación de Ganjalf sin conexión",
           folderDescription: "Guarda la documentación completa de Ganjalf en una carpeta para usarla sin internet.",

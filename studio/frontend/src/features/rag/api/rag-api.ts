@@ -125,6 +125,43 @@ export async function extractDocumentText(
   };
 }
 
+/** Ganjalf: one passage of a trial search, with the place it had before it was put in order. */
+export interface TrialPassage {
+  chunkId: string;
+  filename: string | null;
+  page: number | null;
+  placeBefore: number | null;
+  text: string;
+}
+
+export interface TrialSearch {
+  results: TrialPassage[];
+  order: { read: number; seconds: number; device: string | null; why: string | null } | null;
+  seconds: number;
+}
+
+/** The search a chat does, without a model: what it would be given for this question. */
+export function trySearch(
+  kbId: string,
+  query: string,
+  options: { translation?: string; topK: number; inOrder: boolean; signal?: AbortSignal },
+): Promise<TrialSearch> {
+  return ragRequest<TrialSearch>("/search", {
+    method: "POST",
+    body: {
+      // biome-ignore lint/style/useNamingConvention: API schema
+      kb_id: kbId,
+      query,
+      translation: options.translation || null,
+      // biome-ignore lint/style/useNamingConvention: API schema
+      top_k: options.topK,
+      // biome-ignore lint/style/useNamingConvention: API schema
+      in_order: options.inOrder,
+    },
+    signal: options.signal,
+  });
+}
+
 export async function listKnowledgeBases(): Promise<KnowledgeBase[]> {
   const data = await ragRequest<{
     knowledgeBases: KnowledgeBase[];

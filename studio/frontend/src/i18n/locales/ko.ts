@@ -143,6 +143,15 @@ export const ko = {
     kbCount: "문서: {count}",
     kbDelete: "지식 베이스 삭제",
     kbDeleteHint: "\"{name}\" 및 모든 문서를 삭제할까요? 되돌릴 수 없습니다.",
+    trial: {
+      open: "검색 시험",
+      hint: "채팅 모델에 묻지 않고 검색이 찾는 내용을 보여 줍니다. 한 줄에 질문 하나, \" | \" 뒤에 문서의 다른 언어로 추가할 수 있습니다.",
+      results: "결과 수",
+      run: "검색",
+      ordered: "{seconds}초에 구절 {count}개 정리 ({device})",
+      notOrdered: "정리되지 않음: {why}",
+      before: "이전 {place}위",
+    },
     kbAbout: "선택 사항. 이 지식 베이스에 담긴 내용.",
     sourceFolders: "원본 폴더",
     foldersKeep: "이미 연결된 폴더는 계속 동기화됩니다.",
@@ -2533,6 +2542,12 @@ export const ko = {
         deviceGpu: "GPU",
         deviceLocked: "{name}(으)로 설정됨.",
         deviceSaveError: "임베딩 장치를 변경할 수 없습니다",
+        rerank: {
+          label: "결과 순서 정리",
+          description: "두 번째 모델이 찾은 구절을 질문과 나란히 읽고 답이 되는 것을 앞에 둡니다. 이 컴퓨터에서 실행되며, 없으면 검색은 그대로입니다.",
+          last: "최근 검색: {seconds}초에 구절 {count}개 ({device})",
+          lastFailed: "최근 검색은 정리되지 않음: {why}",
+        },
         offlineDocs: {
           folderLabel: "오프라인 Ganjalf 문서",
           folderDescription: "인터넷 없이도 사용할 수 있도록 Ganjalf 전체 문서를 폴더에 저장합니다.",

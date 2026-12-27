@@ -35,6 +35,7 @@ from utils.process_lifetime import (
     child_popen_kwargs,
     forget_pid,
     is_process_shutting_down,
+    spawn_on_lifetime_thread,
 )
 
 from . import config
@@ -174,6 +175,10 @@ _NEXT_BEST_QUANTS = ("q8_0", "f16", "fp16", "bf16", "f32", "q6_k", "q5_k_m", "q5
 class LlamaServerBackend:
     """Manages a llama.cpp embedding subprocess and talks to it over HTTP."""
 
+    # Ganjalf: core.rag.rerank runs its model with the same subprocess.
+    _ROLE = "embedder"
+    _FLAG = "--embedding"
+
     def __init__(self) -> None:
         # Lifecycle (spawn/restart/kill) is serialized; HTTP requests are not.
         self._lifecycle_lock = threading.Lock()
@@ -289,9 +294,9 @@ class LlamaServerBackend:
     def _assert_embedding_support(self, binary: str) -> None:
         help_text = self._help_text(binary)
         # Empty help -> assume capable (a missing flag still fails at spawn).
-        if help_text and "--embedding" not in help_text:
+        if help_text and self._FLAG not in help_text:
             raise RuntimeError(
-                "the bundled llama-server build lacks --embedding support; "
+                f"the bundled llama-server build lacks {self._FLAG} support; "
                 "RAG_EMBED_BACKEND=llama-server requires an embeddings-capable build"
             )
 
@@ -874,7 +879,8 @@ class LlamaServerBackend:
         env = self._build_env(binary, use_gpu = use_gpu)
         cmd = self._build_cmd(binary, model_path, port, use_gpu = use_gpu, pooling = pooling)
         logger.info(
-            "starting llama-server embedder (%s): %s",
+            "starting llama-server %s (%s): %s",
+            self._ROLE,
             "gpu" if use_gpu else "cpu",
             " ".join(cmd),
         )
@@ -899,16 +905,20 @@ class LlamaServerBackend:
         # No graceful-shutdown step covers this backend, so gate every spawn on the shutdown latch.
         if is_process_shutting_down():
             raise RuntimeError("Ganjalf is shutting down; not starting the embed server")
-        proc = subprocess.Popen(
-            cmd,
-            stdout = subprocess.PIPE,
-            stderr = subprocess.STDOUT,
-            text = True,
-            encoding = "utf-8",
-            errors = "replace",
-            env = env,
-            **windows_hidden_subprocess_kwargs(),
-            **child_popen_kwargs(),
+        # Not from this thread: Linux ends the child with the thread that forked it, and a search's may be over
+        # in a second. The next search then started the server again.
+        proc = spawn_on_lifetime_thread(
+            lambda: subprocess.Popen(
+                cmd,
+                stdout = subprocess.PIPE,
+                stderr = subprocess.STDOUT,
+                text = True,
+                encoding = "utf-8",
+                errors = "replace",
+                env = env,
+                **windows_hidden_subprocess_kwargs(),
+                **child_popen_kwargs(),
+            )
         )
         self._process = proc
         self._on_gpu = use_gpu

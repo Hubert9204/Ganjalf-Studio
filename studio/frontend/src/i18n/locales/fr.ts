@@ -143,6 +143,15 @@ export const fr = {
     kbCount: "Documents : {count}",
     kbDelete: "Supprimer la base de connaissances",
     kbDeleteHint: "Supprimer « {name} » et tous ses documents ? Cette action est irréversible.",
+    trial: {
+      open: "Essayer la recherche",
+      hint: "Montre ce que la recherche trouve, sans interroger le modèle de chat. Une question par ligne ; après \" | \", vous pouvez l'ajouter dans l'autre langue des documents.",
+      results: "Résultats",
+      run: "Rechercher",
+      ordered: "{count} passages classés en {seconds} s ({device})",
+      notOrdered: "Non classés : {why}",
+      before: "avant : {place}",
+    },
     kbAbout: "Facultatif. Ce que contient cette base de connaissances.",
     sourceFolders: "Dossiers sources",
     foldersKeep: "Les dossiers déjà liés continuent de se synchroniser.",
@@ -2567,6 +2576,12 @@ export const fr = {
         deviceGpu: "GPU",
         deviceLocked: "Défini par {name}.",
         deviceSaveError: "Impossible de changer l'appareil d'embedding",
+        rerank: {
+          label: "Classer les résultats",
+          description: "Un second modèle lit chaque passage trouvé à côté de la question et place en tête ceux qui y répondent. Il fonctionne sur cet ordinateur ; sans lui, la recherche reste la même.",
+          last: "Dernière recherche : {count} passages en {seconds} s ({device})",
+          lastFailed: "Dernière recherche non classée : {why}",
+        },
         offlineDocs: {
           folderLabel: "Documentation Ganjalf hors ligne",
           folderDescription: "Enregistre la documentation complète de Ganjalf dans un dossier pour l’utiliser sans internet.",

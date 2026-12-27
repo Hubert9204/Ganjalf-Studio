@@ -143,6 +143,15 @@ export const tr = {
     kbCount: "Belgeler: {count}",
     kbDelete: "Bilgi tabanını sil",
     kbDeleteHint: "\"{name}\" ve tüm belgeleri silinsin mi? Bu işlem geri alınamaz.",
+    trial: {
+      open: "Aramayı dene",
+      hint: "Sohbet modeline sormadan aramanın ne bulduğunu gösterir. Her satıra bir soru; \" | \" sonrasına belgelerin diğer dilinde ekleyebilirsiniz.",
+      results: "Sonuçlar",
+      run: "Ara",
+      ordered: "{seconds} sn içinde {count} bölüm sıralandı ({device})",
+      notOrdered: "Sıralanmadı: {why}",
+      before: "önceki yeri {place}",
+    },
     kbAbout: "İsteğe bağlı. Bu bilgi tabanının içeriği.",
     sourceFolders: "Kaynak klasörler",
     foldersKeep: "Bağlı klasörler eşitlenmeye devam eder.",
@@ -2746,6 +2755,12 @@ export const tr = {
         deviceGpu: "GPU",
         deviceLocked: "Şunun tarafından ayarlandı: {name}",
         deviceSaveError: "Gömme aygıtı değiştirilemedi",
+        rerank: {
+          label: "Sonuçları sırala",
+          description: "İkinci bir model, bulunan her bölümü sorunun yanında okur ve soruyu yanıtlayanları başa koyar. Bu bilgisayarda çalışır; olmadığında arama eskisi gibi kalır.",
+          last: "Son arama: {seconds} sn içinde {count} bölüm ({device})",
+          lastFailed: "Son arama sıralanmadı: {why}",
+        },
         offlineDocs: {
           folderLabel: "Çevrimdışı Ganjalf belgeleri",
           folderDescription: "Ganjalf belgelerinin tamamını bir klasöre kaydedin, internet olmadan da kullanın.",

@@ -381,6 +381,7 @@ OWNER_PATHS = [
         "/embedding-model/resolve": ("GET",),
         "/embedding-model/unload": ("POST",),
         "/embedding-model/device": ("PUT",),
+        "/rerank": ("GET", "PUT"),
         "/preview-links/rotate": ("POST",),
         "/remote-access": ("GET",),
         "/remote-access/start": ("POST",),
@@ -452,6 +453,38 @@ def test_shared_policy_reads_owner_storage_and_restores_context(client, monkeypa
         == "alice"
     )
     assert studio_db.get_app_setting("personalization", None) is None
+
+
+def test_the_owners_choice_about_the_order_of_results_is_everyones(client, monkeypatch, tmp_path):
+    from core.rag import config, rerank
+    from utils import rerank_settings
+
+    model = tmp_path / "order.gguf"
+    monkeypatch.setattr(config, "RERANK_MODEL", str(model))
+    monkeypatch.setattr(config, "RERANK_OFF", False)
+    rerank_settings._cached.clear()
+    released = []
+    monkeypatch.setattr(rerank, "release", lambda: released.append(True))
+    owner = {"x-test-account": "unsloth"}
+
+    said = client.get("/settings/rerank", headers = owner).json()
+    assert (said["enabled"], said["on_disk"], said["repo"], said["download_bytes"]) == (
+        *(True, False, None, None),
+    )
+    assert run_as(ALICE, rerank.available) is False, "nothing is on the disk"
+    model.write_bytes(b"GGUF")
+    assert client.get("/settings/rerank", headers = owner).json()["on_disk"] is True
+    assert run_as(ALICE, rerank.available) is True
+
+    assert client.put("/settings/rerank", json = {"enabled": False}).status_code == 403
+    assert (
+        client.put("/settings/rerank", json = {"enabled": False}, headers = owner).json()["enabled"]
+        is False
+    )
+    assert released == [True] and run_as(ALICE, rerank.available) is False
+    assert client.put("/settings/rerank", json = {"enabled": True}, headers = owner).status_code == 200
+    assert run_as(ALICE, rerank.available) is True
+    rerank_settings._cached.clear()
 
 
 def test_owner_setting_keeps_200_and_single_account_policy_is_inert(client, monkeypatch):

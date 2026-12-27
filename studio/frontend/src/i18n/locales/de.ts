@@ -143,6 +143,15 @@ export const de = {
     kbCount: "Dokumente: {count}",
     kbDelete: "Wissensdatenbank löschen",
     kbDeleteHint: "„{name}“ und alle zugehörigen Dokumente löschen? Das lässt sich nicht rückgängig machen.",
+    trial: {
+      open: "Suche ausprobieren",
+      hint: "Zeigt, was die Suche findet, ohne das Chatmodell zu fragen. Eine Frage pro Zeile; nach \" | \" können Sie sie in der anderen Sprache der Dokumente hinzufügen.",
+      results: "Ergebnisse",
+      run: "Suchen",
+      ordered: "{count} Passagen in {seconds} s geordnet ({device})",
+      notOrdered: "Nicht geordnet: {why}",
+      before: "vorher {place}",
+    },
     kbAbout: "Optional. Was diese Wissensdatenbank enthält.",
     sourceFolders: "Quellordner",
     foldersKeep: "Bereits verknüpfte Ordner werden weiter synchronisiert.",
@@ -2568,6 +2577,12 @@ export const de = {
         deviceGpu: "GPU",
         deviceLocked: "Festgelegt durch {name}.",
         deviceSaveError: "Das Embedding-Gerät konnte nicht geändert werden",
+        rerank: {
+          label: "Ergebnisse ordnen",
+          description: "Ein zweites Modell liest jede gefundene Passage neben der Frage und stellt die passenden nach vorn. Es läuft auf diesem Computer; ohne es bleibt die Suche unverändert.",
+          last: "Letzte Suche: {count} Passagen in {seconds} s ({device})",
+          lastFailed: "Letzte Suche nicht geordnet: {why}",
+        },
         offlineDocs: {
           folderLabel: "Ganjalf-Dokumentation offline",
           folderDescription: "Speichert die vollständige Ganjalf-Dokumentation in einem Ordner, damit sie ohne Internet verfügbar ist.",

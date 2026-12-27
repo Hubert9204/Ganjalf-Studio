@@ -140,6 +140,15 @@ export const en = {
     kbCount: "Documents: {count}",
     kbDelete: "Delete knowledge base",
     kbDeleteHint: "Delete \"{name}\" and all its documents? This cannot be undone.",
+    trial: {
+      open: "Try the search",
+      hint: "Shows what the search finds, without asking the chat model. One question per line; after \" | \" you can add it in the other language of the documents.",
+      results: "Results",
+      run: "Search",
+      ordered: "{count} passages put in order in {seconds} s ({device})",
+      notOrdered: "Not put in order: {why}",
+      before: "was {place}",
+    },
     kbAbout: "Optional. What this knowledge base contains.",
     sourceFolders: "Source folders",
     foldersKeep: "Existing source folders continue to sync.",
@@ -2622,6 +2631,12 @@ export const en = {
         deviceGpu: "GPU",
         deviceLocked: "Set by {name}.",
         deviceSaveError: "Couldn't change the embedding device",
+        rerank: {
+          label: "Put results in order",
+          description: "A second model reads each passage found beside the question and puts the ones that answer first. It works on this computer, and without it the search stays as it is.",
+          last: "Last search: {count} passages in {seconds} s ({device})",
+          lastFailed: "Last search not put in order: {why}",
+        },
         offlineDocs: {
           folderLabel: "Offline Ganjalf docs",
           folderDescription: "Save the full Ganjalf docs to a folder so they work without internet.",

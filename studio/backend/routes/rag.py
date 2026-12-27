@@ -263,6 +263,10 @@ class SearchRequest(BaseModel):
     top_k: int = Field(default = config.TOP_K_HYBRID, ge = 1, le = 50)
     min_score: float = 0.0
     mode: str = "hybrid"
+    # The same question in the other language of the documents.
+    translation: str | None = Field(default = None, max_length = 4000)
+    # Read beside the question and put in order (core.rag.rerank), as in a chat.
+    in_order: bool = True
 
 
 class LinkFolderRequest(BaseModel):
@@ -1332,6 +1336,8 @@ def extract_text(
 @router.post("/search")
 def search(payload: SearchRequest, subject: str = Depends(get_current_subject)) -> dict:
     _require_rag()
+    started = time.perf_counter()
+    order: dict = {}
     # One connection for the whole request; the ownership check reads a single row.
     conn = _rag_connection()
     try:
@@ -1356,7 +1362,15 @@ def search(payload: SearchRequest, subject: str = Depends(get_current_subject)) 
         elif payload.mode == "dense":
             hits = retrieval.retrieve_dense(conn, scope, payload.query, payload.top_k)
         else:
-            hits = retrieval.retrieve_hybrid(conn, scope, payload.query, k = payload.top_k)
+            hits = retrieval.retrieve_hybrid(
+                conn,
+                scope,
+                payload.query,
+                k = payload.top_k,
+                translation = payload.translation,
+                in_order = payload.in_order,
+                report = order,
+            )
         hits = retrieval.filter_min_score(hits, payload.min_score)
         rows = store.chunks_by_id(conn, [h.chunk_id for h in hits])
         results = []
@@ -1371,10 +1385,16 @@ def search(payload: SearchRequest, subject: str = Depends(get_current_subject)) 
                     "filename": r["filename"],
                     "page": r["page_number"],
                     "score": h.score,
+                    "placeBefore": h.place_before,
+                    "rerankScore": h.rerank_score,
                     "text": r["text"],
                 }
             )
-        return {"results": results}
+        return {
+            "results": results,
+            "order": order or None,
+            "seconds": round(time.perf_counter() - started, 3),
+        }
     finally:
         conn.close()
 
