@@ -521,7 +521,13 @@ class Coordinator:
         self._watch()
         return r
 
-    def take_beside(self, kind: str, label: str, need_mib: int) -> Optional[Reservation]:
+    def take_beside(
+        self,
+        kind: str,
+        label: str,
+        need_mib: int,
+        margin_mib: int = MARGIN_MIB,
+    ) -> Optional[Reservation]:
         """The GPU, if there is room for ``need_mib`` now beside what is on it; else None, at once. Nothing is
         waited for or unloaded, and whoever is already waiting comes first."""
         r = self._new(kind, label, need_mib, False, None, None, None)
@@ -534,7 +540,7 @@ class Coordinator:
             if reading is None:
                 return None
             promised = sum(max(0, (x.need_mib or 0) - x.peak_mib) for x in self._running.values())
-            if r.need_mib and reading.free_mib - promised - MARGIN_MIB < r.need_mib:
+            if r.need_mib and reading.free_mib - promised - margin_mib < r.need_mib:
                 return None
             self._waiting.append(r)
             self._start(r)

@@ -227,6 +227,14 @@ def _path_basename_is_default_embedder(value: str) -> bool:
     )
 
 
+def _reranker_repo_id() -> str | None:
+    """Ganjalf: the model that puts search results in order answers no chat. The Hub keeps it, to be deleted."""
+    from core.rag import config as rag_config
+
+    repo, colon, _file = rag_config.RERANK_MODEL.partition(":")
+    return repo.lower() if colon and _HF_REPO_ID_RE.match(repo) else None
+
+
 def is_selected_embedder(repo_id: str | None) -> bool:
     """True if *repo_id* is the Settings-picked (not env/default) embedder or its GGUF; the Hub keeps it as a deletable non-chat row."""
     if not repo_id or not _HF_REPO_ID_RE.match(repo_id):
@@ -239,6 +247,8 @@ def is_selected_embedder(repo_id: str | None) -> bool:
         *(repo.lower() for repo in _DEFAULT_EMBEDDING_REPO_IDS),
     }
     wanted = repo_id.lower()
+    if wanted == _reranker_repo_id():
+        return True
     return wanted not in defaults and any(
         model and model.lower() == wanted and not _existing_resolved_path(model)
         for model in (rag_config.effective_embedding_model(), rag_config.effective_gguf_repo())
@@ -258,6 +268,7 @@ def is_hidden_model(*values: str | None) -> bool:
         *_HIDDEN_STT_REPO_IDS_LOWER,
         *_HIDDEN_AUDIO_CPP_REPO_IDS_LOWER,
         *decision_api_repo_ids(),
+        *filter(None, [_reranker_repo_id()]),
     }
     exact_paths: list[str] = []
     for model in {

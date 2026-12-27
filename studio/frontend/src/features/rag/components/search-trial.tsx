@@ -78,7 +78,9 @@ export function SearchTrial({ kbId }: { kbId: string }): ReactElement {
       ? t("chatRag.trial.ordered", {
           count: found.order.read,
           seconds: found.order.seconds,
-          device: (found.order.device ?? "").toUpperCase(),
+          device: `${(found.order.device ?? "").toUpperCase()}${
+            found.order.noRoom ? `; GPU ${found.order.noRoom.join("/")} MiB` : ""
+          }`,
         })
       : t("chatRag.trial.notOrdered", { why: found.order?.why ?? "" });
 

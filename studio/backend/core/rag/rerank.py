@@ -36,8 +36,10 @@ _QUESTION_TOKENS = 200
 _SLOTS = 4
 # Read together: as many as the slots, so that a slow computer stops soon after its time.
 _AT_ONCE = {True: 8, False: 4}
-# Beside the weights on the card: the driver's own part and the work space.
-_WORK_MIB = 250
+# Beside the weights on the card: the driver's own part and the work space, as measured on an RTX 4060.
+_WORK_MIB = 120
+# Left free beside it. It stays there a minute, and is the first to go.
+_MARGIN_MIB = 128
 # How long it stays loaded unused. On the card that room is wanted by others.
 _IDLE_SECONDS = {True: 60.0, False: 600.0}
 # After a failure, how long searches do without it.
@@ -53,6 +55,8 @@ class Outcome:
     device: Optional[str] = None
     seconds: float = 0.0
     why: Optional[str] = None
+    # MiB free on the card and MiB it would have taken, when that is why the processor did it.
+    no_room: Optional[tuple[int, int]] = None
 
     def as_dict(self) -> dict:
         return {
@@ -61,6 +65,7 @@ class Outcome:
             "device": self.device,
             "seconds": round(self.seconds, 2),
             "why": self.why,
+            "noRoom": list(self.no_room) if self.no_room else None,
         }
 
 
@@ -131,6 +136,7 @@ class _Reranker(LlamaServerBackend):
     def __init__(self) -> None:
         super().__init__()
         self.wants_gpu = False
+        self.no_room: Optional[tuple[int, int]] = None
 
     def _use_gpu(self) -> bool:
         return self.wants_gpu and not self._force_cpu
@@ -275,9 +281,14 @@ def _card(server: _Reranker, path: str):
     if _models_moving():
         return None
     there = server._process_alive() and server._on_gpu
-    return gpu_coordinator.get().take_beside(
-        gpu_coordinator.SEARCH, "search results", 0 if there else _on_card_mib(path)
-    )
+    need = 0 if there else _on_card_mib(path)
+    queue = gpu_coordinator.get()
+    card = queue.take_beside(gpu_coordinator.SEARCH, "search results", need, margin_mib = _MARGIN_MIB)
+    server.no_room = None
+    if card is None and need and (reading := queue.meter.read()) is not None:
+        if reading.free_mib < need + _MARGIN_MIB:
+            server.no_room = (reading.free_mib, need + _MARGIN_MIB)
+    return card
 
 
 def order(
@@ -342,7 +353,9 @@ def _order(question: str, passages: Sequence[str], until: float) -> Outcome:
         _stop_later(server)
     if not any(score is not None for score in scores):
         return Outcome(device = device, why = "no passage was read in time")
-    return Outcome(scores = scores, device = device)
+    return Outcome(
+        scores = scores, device = device, no_room = server.no_room if device == "cpu" else None
+    )
 
 
 def _stop_later(server: _Reranker) -> None:

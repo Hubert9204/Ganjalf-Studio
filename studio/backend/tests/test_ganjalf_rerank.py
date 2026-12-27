@@ -58,7 +58,7 @@ ThreadingHTTPServer((args[args.index("--host") + 1], int(args[args.index("--port
 @pytest.fixture
 def card():
     card = Card()
-    gc.reset_for_tests(gc.Coordinator(meter = card, residents = Models(card, chat = 7400)))
+    gc.reset_for_tests(gc.Coordinator(meter = card, residents = Models(card, chat = 7700)))
     yield card
     gc.reset_for_tests(None)
 
@@ -388,6 +388,7 @@ def test_beside_a_chat_that_fills_the_card_the_processor_does_it(engine, rag_con
     _library(rag_conn, _notes(6))
     ids, report, _ = _search(rag_conn)
     assert ids[0] == "d5:0" and report["device"] == "cpu" and not _on_card(engine)
+    assert report["noRoom"] == [gc.get().meter.read().free_mib, 1 + 120 + 128]
     assert gc.get().residents.log == [], "nothing was unloaded"
 
 
@@ -507,3 +508,13 @@ def test_the_engine_outlives_the_search_that_started_it(engine, rag_conn, found)
         time.sleep(0.2)
         assert rerank._server._process.poll() is None
     assert len(engine.said("start")) == 1
+
+
+def test_it_is_no_model_for_a_chat_and_can_be_deleted_from_the_hub(monkeypatch):
+    from utils.hidden_models import is_hidden_model, is_selected_embedder
+
+    monkeypatch.setattr(config, "RERANK_MODEL", "Someone/order-GGUF:order-Q8_0.gguf")
+    assert is_hidden_model("someone/order-GGUF") and is_selected_embedder("someone/order-gguf")
+    assert not is_hidden_model("someone/order") and not is_selected_embedder("someone/order")
+    monkeypatch.setattr(config, "RERANK_MODEL", "/models/order.gguf")
+    assert not is_hidden_model("someone/order-GGUF")

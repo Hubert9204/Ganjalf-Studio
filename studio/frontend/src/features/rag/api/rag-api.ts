@@ -136,7 +136,14 @@ export interface TrialPassage {
 
 export interface TrialSearch {
   results: TrialPassage[];
-  order: { read: number; seconds: number; device: string | null; why: string | null } | null;
+  order: {
+    read: number;
+    seconds: number;
+    device: string | null;
+    why: string | null;
+    /** MiB free on the GPU and MiB needed, when it did not fit there. */
+    noRoom?: [number, number] | null;
+  } | null;
   seconds: number;
 }
 
