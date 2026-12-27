@@ -4,8 +4,8 @@
 |---|---|
 | M0 analisi | completata il 24/12/2026; restano le misure sul PC |
 | M1 primo utente esterno | falle di rete chiuse, confermato sul PC del proprietario con un modello vero; rete persa durante una risposta provata in laboratorio; manca l'uso da fuori |
-| M2 knowledge base | prima parte fatta (sotto) |
-| M3 fonti | prima parte provata con un modello vero e dispense vere: formule, domande senza risposta, istruzioni nascoste (COLLAUDO_PC.md); le pagine citate non sono state contate su 40 risposte |
+| M2 knowledge base | prima parte fatta (sotto); la ricerca della pagina giusta è al 65%, sotto l'85% richiesto |
+| M3 fonti | prima parte provata con un modello vero e dispense vere: formule, domande senza risposta, istruzioni nascoste (COLLAUDO_PC.md); nessuna pagina inesistente su 40 risposte |
 | M4 strumenti | conti con le unità, simulazione analogica e digitale collegate (sotto); provate con un modello vero; mancano KiCad e PlatformIO |
 | M5-M8 | non iniziate |
 | M9 riscontri | segnalazioni raccolte; trasformarle in prove è ancora un lavoro a mano |
@@ -87,10 +87,10 @@ Ne manca uno su undici. Il merge in `main` è una decisione del proprietario.
 | Gradi sotto zero nei conti | `-5 degC` valeva -278 K | vale 268,15 K | test automatici |
 | Pagina con molti disegni aperta dal modello | disegnata nel processo del server: 200.000 tratti, 88 secondi, e in 86 di questi nessuno riceveva risposta | disegnata in un processo a parte, con limite di tempo e di memoria; gli altri aspettano al massimo 10 ms | revisione indipendente, riprodotto e misurato; su Windows il limite di memoria è messo dal server con un job object, **mai provato su Windows**; macOS ha solo il limite di tempo |
 | Radici non misurabili nella stessa pagina di altre misurate | il rimando «vedi sotto» finiva su tutte | si dice quali sono misurate e quali vanno lette nell'immagine | revisione indipendente, riprodotto; test automatici |
-| Sei o più chat che scrivono insieme in una finestra | il browser finiva i collegamenti: «server non raggiungibile», nemmeno ricaricando | due flussi aperti, le altre a turno, senza perdere un evento | difetto visto dal vivo; test automatici, da rivedere dal vivo |
+| Sei o più chat che scrivono insieme in una finestra | il browser finiva i collegamenti: «server non raggiungibile», nemmeno ricaricando | due flussi aperti, le altre a turno, senza perdere un evento | difetto visto dal vivo; test automatici; rivisto dal vivo con dodici chat |
 | Appunti scritti a mano e slide salvate come disegni | nell'indice c'era ciò che Tesseract crede di leggere («Paorory», «Prowuerior») o solo la riga stampata in fondo, e il documento risultava letto | li legge il modello visivo caricato, una pagina alla volta e solo quando nessuna chat lavora; accanto al documento c'è scritto quali pagine mancano, in Lavori quante | difetto visto dal vivo; test automatici con un modello simulato; dal vivo lette 28 lezioni, nessuna pagina fallita, e le quattro domande che vi cadevano trovano la pagina |
 | Lettura di una pagina interrotta | tempo scaduto, risposta troncata o pagina non disegnata contavano come pagina letta | è letta solo una risposta conclusa dal modello; una parte si tiene, si segna come parte e si riprova fino a tre volte, anche dopo un riavvio; poi il documento dice che cosa non è stato letto | revisione indipendente, riprodotto; test automatici |
-| Domanda in italiano su dispense in inglese | vincevano le pagine italiane di qualunque materia, perché dicono «quale», «quando», «si usa» | le parole contano per quanto della domanda coprono; la preferenza del modello di ricerca per la lingua della domanda viene compensata; il modello di chat aggiunge la stessa domanda in inglese | difetto visto dal vivo su 20 domande di studio; test automatici; misura finale ancora da fare |
+| Domanda in italiano su dispense in inglese | vincevano le pagine italiane di qualunque materia, perché dicono «quale», «quando», «si usa» | le parole contano per quanto della domanda coprono; la preferenza del modello di ricerca per la lingua della domanda viene compensata; il modello di chat aggiunge la stessa domanda in inglese | difetto visto dal vivo su 20 domande di studio; test automatici; misura finale 26 su 40 |
 
 Prova con due browser e un server vero: il proprietario assegna `Dispense`, l'ospite la trova, cerca e apre i documenti; un secondo ospite riceve
 404 su ricerca e documenti; l'ospite che prova a collegare una cartella da solo riceve 403.
