@@ -262,6 +262,24 @@ def test_plan_mode_offers_only_reading_and_the_plan_tool():
     assert tools.is_always_safe_tool("exit_plan_mode")
 
 
+def test_plan_mode_reads_the_documents_of_the_user():
+    """A model asked to plan from the notes answered that it had no documents."""
+    from core.inference.document_page_tool import VIEW_DOCUMENT_PAGE_TOOL
+
+    reading = [
+        tools.SEARCH_KNOWLEDGE_BASE_TOOL,
+        tools.SEARCH_CONVERSATION_TOOL,
+        VIEW_DOCUMENT_PAGE_TOOL,
+    ]
+    names = [tool["function"]["name"] for tool in agent_tools.apply_plan_mode(reading)]
+    assert names == [
+        "search_knowledge_base",
+        "search_conversation",
+        "view_document_page",
+        "exit_plan_mode",
+    ]
+
+
 def test_exit_plan_mode_ends_the_tool_rounds():
     from core.inference.tool_loop_controller import ToolLoopController
 

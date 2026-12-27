@@ -1011,6 +1011,10 @@ PLAN_MODE_TOOL_NAMES = frozenset(
         "grep",
         "glob",
         "web_search",
+        # The user's documents and past chats: planning without them left a model saying it had none.
+        "search_knowledge_base",
+        "search_conversation",
+        "view_document_page",
         "view_image",
         "check_page",
         "todo_write",
