@@ -138,6 +138,7 @@ export interface TrialSearch {
   results: TrialPassage[];
   order: {
     read: number;
+    asked?: number;
     seconds: number;
     device: string | null;
     why: string | null;

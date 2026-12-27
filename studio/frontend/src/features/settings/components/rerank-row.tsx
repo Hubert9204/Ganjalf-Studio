@@ -125,7 +125,7 @@ export function RerankRow(): ReactElement | null {
               {last.why
                 ? t("settings.general.rag.rerank.lastFailed", { why: last.why })
                 : t("settings.general.rag.rerank.last", {
-                    count: last.read,
+                    count: last.asked > last.read ? `${last.read}/${last.asked}` : last.read,
                     seconds: last.seconds,
                     device: (last.device ?? "").toUpperCase(),
                   })}

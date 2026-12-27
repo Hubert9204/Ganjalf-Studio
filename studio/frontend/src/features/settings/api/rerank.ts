@@ -14,7 +14,7 @@ export interface RerankSettings {
   downloadBytes: number | null;
   onDisk: boolean;
   loaded: boolean;
-  last: { read: number; seconds: number; device: string | null; why: string | null } | null;
+  last: { read: number; asked: number; seconds: number; device: string | null; why: string | null } | null;
 }
 
 async function call(init?: RequestInit): Promise<RerankSettings> {

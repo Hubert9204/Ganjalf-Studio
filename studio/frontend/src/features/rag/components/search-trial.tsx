@@ -15,6 +15,10 @@ import {
   trialQuestions,
 } from "../lib/trial-questions";
 
+/** "40", or "30/100" when the time or the room was over first and the others kept their order. */
+const outOf = (order: { read: number; asked?: number }) =>
+  order.asked && order.asked > order.read ? `${order.read}/${order.asked}` : order.read;
+
 type Answer = { question: TrialQuestion; found?: TrialSearch; error?: string };
 
 const MOST = 100;
@@ -88,7 +92,7 @@ export function SearchTrial({ kbId }: { kbId: string }): ReactElement {
   const summary = (found: TrialSearch) =>
     found.order && !found.order.why
       ? t("chatRag.trial.ordered", {
-          count: found.order.read,
+          count: outOf(found.order),
           seconds: found.order.seconds,
           device: `${(found.order.device ?? "").toUpperCase()}${
             found.order.noRoom ? `; GPU ${found.order.noRoom.join("/")} MiB` : ""
