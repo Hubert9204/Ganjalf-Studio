@@ -246,8 +246,8 @@ risultati grezzi dello strumento, non da ciò che scrive il modello.
 
 Le 20 di studio promettevano troppo: erano poche, e su quelle si era lavorato. Le 14 mancate:
 
-- almeno 5 sono slide che sono quasi solo un disegno, e il modello non le aveva ancora lette (1.558 pagine in coda, circa una al minuto);
-- 4 stavano fra il sesto e il nono posto, dietro pagine vicine dello stesso documento;
+- almeno 4 sono slide quasi solo disegnate, e il modello non le aveva ancora lette (1.558 pagine in coda, circa una al minuto);
+- 4 stavano fra il sesto e il nono posto, chieste di nuovo con venti risultati; due dietro pagine vicine dello stesso documento;
 - in alcune la risposta era in una pagina accanto che c'era. Per la regola non contano, e contandole non si arriverebbe comunque a 34.
 
 Le 40 domande ora sono conosciute: per riprovare ne servono altre 40, sorteggiate e scritte allo stesso modo dopo le correzioni. Ogni tentativo si riferisce, anche i falliti.
@@ -259,7 +259,7 @@ Le 40 domande ora sono conosciute: per riprovare ne servono altre 40, sorteggiat
 | La risposta cita la pagina da cui è nata la domanda | 33 su 40 (82,5%) |
 | Pagine citate che non esistono | **0**, criterio superato |
 
-Delle 7 restanti, quattro citano un'altra pagina che tratta la stessa cosa, una ha preso un altro esercizio, una un altro schema e una un'altra lezione. Una risposta ha attribuito gli appunti al docente di un altro corso. Questa seconda
+Delle 7 restanti, cinque citano un'altra pagina che tratta la stessa cosa, una ha preso un altro esercizio e una un altro schema. Una risposta ha attribuito gli appunti al docente di un altro corso. Questa seconda
 tabella non sostituisce il criterio: dice che cosa vede chi usa Ganjalf.
 
 Con dodici chat in coda la pagina è rimasta utilizzabile, e diceva quante risposte c'erano davanti: il blocco visto il 26 non si ripete.
