@@ -5,6 +5,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   ACCOUNT_CHROME_KEYS,
+  LOOK_ACCOUNT_KEY,
+  lookIsOfAnother,
+  noteLookAccount,
   ACCOUNT_DATABASES,
   ACCOUNT_KEYED_PREFIXES,
   BROWSER_ACCOUNT_FENCE_KEY,
@@ -766,4 +769,42 @@ test("a full storage never blocks an account switch or leaks preferences", async
   );
   assert.equal(b.data.get(BROWSER_ACCOUNT_KEY), "account:bob-id:bob");
   assert.equal(b.data.has("unsloth_chat_preferences"), false);
+});
+
+test("whose look is in the browser is known across changes of account, there and back", async () => {
+  const b = browserWith({ [BROWSER_ACCOUNT_KEY]: "account:owner:unsloth", theme: "light", palette: "honey" });
+  const { localStorage: storage } = b.browser;
+  const enter = (accountId: string, username: string) =>
+    transitionBrowserAccount({ accountId, username }, "/chat", () => {}, b.browser);
+  // A browser from before this was written down: not known, so nothing is said against it.
+  assert.equal(lookIsOfAnother(storage), false);
+  // The owner leaves, and what is there is the owner's.
+  await enter("b1", "bea");
+  assert.equal(b.data.get(LOOK_ACCOUNT_KEY), "account:owner:unsloth");
+  assert.equal(lookIsOfAnother(storage), true);
+  // Bea's page never got as far as her own look: it is still the owner's.
+  await enter("c1", "carlo");
+  assert.equal(b.data.get(LOOK_ACCOUNT_KEY), "account:owner:unsloth");
+  noteLookAccount(storage);
+  assert.equal(lookIsOfAnother(storage), false);
+  await enter("owner", "unsloth");
+  assert.equal(lookIsOfAnother(storage), true);
+  noteLookAccount(storage);
+  assert.equal(lookIsOfAnother(storage), false);
+  // The theme itself was kept all along, so that the page opens in one.
+  assert.equal(b.data.get("theme"), "light");
+  // Deleted and made again with the same name: another account.
+  noteLookAccount(storage);
+  await enter("b2", "bea");
+  assert.equal(lookIsOfAnother(storage), true);
+});
+
+test("the same account is not another when its marker gets an id, and a new browser is nobody's", async () => {
+  const b = browserWith({ [BROWSER_ACCOUNT_KEY]: "bea", [LOOK_ACCOUNT_KEY]: "bea" });
+  await transitionBrowserAccount({ accountId: "b1", username: "bea" }, "/chat", () => {}, b.browser);
+  assert.equal(lookIsOfAnother(b.browser.localStorage), false);
+  const fresh = browserWith({ theme: "light" });
+  await transitionBrowserAccount({ accountId: "b1", username: "bea" }, "/chat", () => {}, fresh.browser);
+  assert.equal(fresh.data.has(LOOK_ACCOUNT_KEY), false);
+  assert.equal(lookIsOfAnother(fresh.browser.localStorage), false);
 });

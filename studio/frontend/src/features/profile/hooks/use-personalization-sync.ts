@@ -3,6 +3,7 @@
 
 import {
   type AppearanceCustomization,
+  DEFAULT_CUSTOMIZATION,
   isDefaultCustomization,
   migrateAppearanceMenuDefault,
   migrateShippedSidebarNavDefault,
@@ -14,11 +15,9 @@ import {
   type Palette,
   type Theme,
   isPalette,
-  notePaletteAccount,
   setPalette,
   setPaletteSettled,
   setTheme,
-  startPaletteOf,
   usePalette,
   useTheme,
 } from "@/features/settings/stores/theme-store";
@@ -35,7 +34,7 @@ import {
   setLocale,
   useLocalePreference,
 } from "@/i18n";
-import { browserAccountKey } from "@/lib/account-transition";
+import { lookIsOfAnother, noteLookAccount } from "@/lib/account-transition";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   DEFAULT_GREETING,
@@ -283,6 +282,8 @@ export function usePersonalizationSync(enabled: boolean): void {
     }
     let cancelled = false;
     const localeHydrationController = new AbortController();
+    // What is in the browser is of who was here before: not a choice of this account, and not to be saved as one.
+    const ofAnother = lookIsOfAnother();
     const customizationBeforeLoad =
       useAppearanceCustomStore.getState().customization;
     void (async () => {
@@ -291,6 +292,7 @@ export function usePersonalizationSync(enabled: boolean): void {
         if (cancelled) return;
         // Changed while the request was in flight: a newer local edit, which the server must not overwrite.
         const editedDuringLoad =
+          !ofAnother &&
           useAppearanceCustomStore.getState().customization !==
           customizationBeforeLoad;
         if (remote.saved) {
@@ -323,7 +325,9 @@ export function usePersonalizationSync(enabled: boolean): void {
               : remoteCustomGreeting),
           };
           const nextTheme = remote.appearance.theme;
-          const localPalette = latestPaletteRef.current;
+          const localPalette = ofAnother
+            ? "standard"
+            : latestPaletteRef.current;
           const remotePalette = isPalette(remote.appearance.palette)
             ? remote.appearance.palette
             : localPalette;
@@ -342,8 +346,9 @@ export function usePersonalizationSync(enabled: boolean): void {
             remote.version,
             6,
           );
-          const localCustomization =
-            useAppearanceCustomStore.getState().customization;
+          const localCustomization = ofAnother
+            ? DEFAULT_CUSTOMIZATION
+            : useAppearanceCustomStore.getState().customization;
           const keepLocalCustomization =
             editedDuringLoad ||
             (remote.customizationSaved === false &&
@@ -375,7 +380,7 @@ export function usePersonalizationSync(enabled: boolean): void {
           useUserProfileStore.setState(nextProfile);
           if (nextTheme !== latestThemeRef.current) setTheme(nextTheme);
           if (nextPalette !== latestPaletteRef.current) setPalette(nextPalette);
-          notePaletteAccount(browserAccountKey());
+          noteLookAccount();
           setPaletteSettled(true);
           if (
             !keepLocalCustomization &&
@@ -420,8 +425,15 @@ export function usePersonalizationSync(enabled: boolean): void {
             version: remote.version,
           });
         } else {
-          latestPaletteRef.current = startPaletteOf(browserAccountKey());
-          notePaletteAccount(browserAccountKey());
+          if (ofAnother) {
+            setTheme(DEFAULT_THEME);
+            setPalette("standard");
+            useAppearanceCustomStore.getState().resetAll();
+            latestThemeRef.current = DEFAULT_THEME;
+            latestPaletteRef.current = "standard";
+            latestCustomizationRef.current = DEFAULT_CUSTOMIZATION;
+          }
+          noteLookAccount();
           setPaletteSettled(true);
           const rawProfile = profileSnapshot();
           const nextProfile = normalizeProfile(rawProfile);

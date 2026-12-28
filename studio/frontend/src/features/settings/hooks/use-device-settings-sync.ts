@@ -14,6 +14,7 @@ import { usePlusMenuPrefsStore } from "@/features/chat/stores/plus-menu-prefs-st
 import {
   accountTransitionPending,
   BROWSER_ACCOUNT_KEY,
+  lookIsOfAnother,
   sameBrowserAccount,
 } from "@/lib/account-transition";
 import { getSpellCheck, setSpellCheck, subscribeSpellCheck } from "@/lib/spellcheck";
@@ -164,6 +165,9 @@ export function startClientPreferencesSync(): () => void {
   // Another tab's switch clears these keys and a queued request outlives this one's: neither is this account's.
   const switched = () => accountTransitionPending() || !sameBrowserAccount(account);
 
+  // The glass stays in the browser with the rest of the look: of another account it is not a choice of this one.
+  const ofAnother = lookIsOfAnother();
+
   let saving: Promise<void> = Promise.resolve();
   const pushAll = () => {
     clearTimeout(timer);
@@ -208,6 +212,8 @@ export function startClientPreferencesSync(): () => void {
       for (const section of PENDING_SECTIONS) {
         const value = remote[all[section].field];
         if (value != null && !touched[section]) all[section].apply(value);
+        else if (value == null && ofAnother && section === "material")
+          all[section].apply(all[section].fallback);
         last[section] = all[section].read();
       }
       applying = false;

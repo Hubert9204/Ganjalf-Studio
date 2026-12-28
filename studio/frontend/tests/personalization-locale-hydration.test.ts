@@ -193,6 +193,8 @@ function setup(
     localProfile?: Partial<Profile>;
     // Holds the personalization GET open until it resolves.
     remoteGate?: Promise<void>;
+    // The theme and colour in the browser, and whether they are known to be of another account.
+    look?: { theme: string; palette: string; ofAnother: boolean };
   } = {},
 ) {
   const runTimers = installWindow();
@@ -208,6 +210,9 @@ function setup(
         replaceAll: (next: unknown) => {
           customization = sanitizeCustomization(next);
         },
+        resetAll: () => {
+          customization = sanitizeCustomization({});
+        },
       }),
     },
   );
@@ -219,6 +224,8 @@ function setup(
     ...greeting.DEFAULT_GREETING,
     ...options.localProfile,
   };
+  const look = { theme: "system", palette: "standard", ofAnother: false, ...options.look };
+  let noted = 0;
   let preference = "auto";
   let releaseLocale!: () => void;
   const localeSettled = new Promise<void>((resolve) => {
@@ -237,8 +244,11 @@ function setup(
 
   // The hook imports these from the settings store, theme store and personalization API modules.
   const settings = {
+    DEFAULT_CUSTOMIZATION: sanitizeCustomization({}),
+    DEFAULT_THEME: "dark",
     isDefaultCustomization: (value: unknown) =>
-      Object.keys(value as object).length === 0,
+      Object.keys(value as object).length === 0 ||
+      JSON.stringify(value) === JSON.stringify(sanitizeCustomization({})),
     isPalette: (value: unknown) => typeof value === "string",
     loadPersonalization: async () => {
       await options.remoteGate;
@@ -251,14 +261,16 @@ function setup(
       saves.push(data);
       return Promise.resolve();
     },
-    setPalette: () => undefined,
+    setPalette: (next: string) => {
+      look.palette = next;
+    },
     setPaletteSettled: () => undefined,
-    notePaletteAccount: () => undefined,
-    startPaletteOf: () => "standard",
-    setTheme: () => undefined,
+    setTheme: (next: string) => {
+      look.theme = next;
+    },
     useAppearanceCustomStore: appearanceStore,
-    usePalette: () => ({ palette: "standard" }),
-    useTheme: () => ({ theme: "system" }),
+    usePalette: () => ({ palette: look.palette }),
+    useTheme: () => ({ theme: look.theme }),
   };
   const { usePersonalizationSync } = loadWithStubs<{
     usePersonalizationSync: (enabled: boolean) => void;
@@ -267,7 +279,13 @@ function setup(
     "@/features/settings/stores/appearance-custom-store": settings,
     "@/features/settings/stores/theme-store": settings,
     "@/features/settings/api/personalization": settings,
-    "@/lib/account-transition": { browserAccountKey: () => "owner" },
+    "@/lib/account-transition": {
+      lookIsOfAnother: () => look.ofAnother,
+      noteLookAccount: () => {
+        noted += 1;
+        look.ofAnother = false;
+      },
+    },
     "@/i18n": {
       DEFAULT_LOCALE_PREFERENCE: "auto",
       LOCALE_INITIALIZATION_TIMEOUT_MS: 2_000,
@@ -303,6 +321,8 @@ function setup(
     runTimers,
     saves,
     customization: () => customization,
+    look: () => ({ ...look }),
+    noted: () => noted,
     profile: () => profile,
     // What a settings control does: a new customization object in the store.
     edit(next: Record<string, unknown>) {
@@ -601,4 +621,97 @@ test("a saved server greeting wins over the local one", async () => {
   await settle();
   assert.equal(app.saves.length, 0);
   app.host.unmount();
+});
+
+const FONTS = { uiFont: "Georgia", chatFont: "Verdana", codeFontSize: 17 };
+
+test("a new account does not start with the look of the one before, and does not save it as its own", async () => {
+  for (const theme of ["light", "system"]) {
+    const app = setup("superseded", {
+      remote: { ...remotePersonalization("auto"), saved: false },
+      localCustomization: FONTS,
+      look: { theme, palette: "honey", ofAnother: true },
+    });
+    app.render();
+    await settle();
+    app.render();
+    app.runTimers();
+    await settle();
+    assert.deepEqual(app.look(), { theme: "dark", palette: "standard", ofAnother: false });
+    assert.deepEqual(app.customization(), sanitizeCustomization({}));
+    assert.equal(app.saves.length, 0);
+    assert.equal(app.noted(), 1);
+    // What it chooses from there is its own, and only that.
+    app.edit({ uiFont: "Arial" });
+    app.render();
+    app.runTimers();
+    await settle();
+    assert.equal(app.saves.length, 1);
+    assert.equal(app.saves[0].appearance.theme, "dark");
+    assert.deepEqual(app.saves[0].appearance.customization, sanitizeCustomization({ uiFont: "Arial" }));
+  }
+});
+
+test("a look that is not known to be of another account is kept, as before", async () => {
+  const app = setup("superseded", {
+    remote: { ...remotePersonalization("auto"), saved: false },
+    localCustomization: FONTS,
+    look: { theme: "light", palette: "honey", ofAnother: false },
+  });
+  app.render();
+  await settle();
+  assert.equal(app.look().theme, "light");
+  assert.equal(app.look().palette, "honey");
+  assert.deepEqual(app.customization(), sanitizeCustomization(FONTS));
+  assert.equal(app.saves[0].appearance.theme, "light");
+});
+
+test("an account that has its own look gets it back whole, whoever was here before", async () => {
+  const remote = remotePersonalization("auto");
+  remote.appearance = { ...remote.appearance, theme: "light", palette: "mint", customization: { uiFont: "Arial" } };
+  const app = setup("superseded", {
+    remote,
+    localCustomization: FONTS,
+    look: { theme: "system", palette: "honey", ofAnother: true },
+  });
+  app.render();
+  await settle();
+  assert.equal(app.look().theme, "light");
+  assert.equal(app.look().palette, "mint");
+  assert.equal((app.customization() as Record<string, unknown>).uiFont, "Arial");
+  assert.equal((app.customization() as Record<string, unknown>).chatFont, null);
+});
+
+test("a record from before the fonts were saved is not filled with those of another account", async () => {
+  const app = setup("superseded", {
+    remote: { ...remotePersonalization("auto"), customizationSaved: false, paletteSaved: false },
+    localCustomization: FONTS,
+    look: { theme: "light", palette: "honey", ofAnother: true },
+  });
+  app.render();
+  await settle();
+  app.releaseLocale();
+  await settle();
+  app.render();
+  app.runTimers();
+  await settle();
+  assert.equal(app.look().palette, "standard");
+  assert.deepEqual(app.customization(), sanitizeCustomization({}));
+  for (const save of app.saves) assert.deepEqual(save.appearance.customization, sanitizeCustomization({}));
+});
+
+test("where the account cannot be read nothing is changed, and nothing is saved", async () => {
+  const app = setup("superseded", {
+    remoteGate: Promise.reject(new Error("offline")),
+    localCustomization: FONTS,
+    look: { theme: "light", palette: "honey", ofAnother: true },
+  });
+  app.render();
+  await settle();
+  app.render();
+  app.runTimers();
+  await settle();
+  assert.deepEqual(app.look(), { theme: "light", palette: "honey", ofAnother: true });
+  assert.equal(app.noted(), 0);
+  assert.deepEqual(app.saves, []);
 });

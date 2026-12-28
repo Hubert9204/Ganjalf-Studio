@@ -249,27 +249,6 @@ export function setPaletteSettled(settled: boolean): void {
   if (!settled) return;
   for (const done of [...waiting]) done();
 }
-const PALETTE_ACCOUNT_KEY = "unsloth_palette_account";
-/**
- * An account that never chose a colour starts with the standard one, not with that of who was in this browser
- * before. Where it is not known whose the colour is, it stays. Returns the palette in use.
- */
-export function startPaletteOf(account: string): Palette {
-  try {
-    const owner = window.localStorage.getItem(PALETTE_ACCOUNT_KEY);
-    if (owner && owner !== account) setPalette("standard");
-  } catch {
-    // ignore storage failures
-  }
-  return currentPalette;
-}
-export function notePaletteAccount(account: string): void {
-  try {
-    window.localStorage.setItem(PALETTE_ACCOUNT_KEY, account);
-  } catch {
-    // ignore storage failures
-  }
-}
 /** Resolves once the palette of the account is known, and in any case shortly. */
 export function whenPaletteSettled(): Promise<void> {
   if (paletteSettled) return Promise.resolve();

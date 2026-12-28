@@ -52,11 +52,14 @@ function switchChatPreferences(
   }
 }
 
+/** Whose theme, colour and fonts this browser has now: they stay across sign-ins, so the page opens in them. */
+export const LOOK_ACCOUNT_KEY = "unsloth_look_account";
+
 /** Browser chrome only. Never add credentials, content, model choices or profile data. */
 export const ACCOUNT_CHROME_KEYS = new Set([
   "theme",
   "palette",
-  "unsloth_palette_account",
+  LOOK_ACCOUNT_KEY,
   APPEARANCE_KEY,
   "unsloth_locale",
   "sidebar_pinned",
@@ -173,6 +176,30 @@ export function sameBrowserAccount(
   );
 }
 
+/**
+ * Known to be of another account, so not a choice of this one. Where it is not known (a browser from before this
+ * was written down) it is not said, and nothing is changed.
+ */
+export function lookIsOfAnother(
+  storage: Pick<Storage, "getItem"> = window.localStorage,
+): boolean {
+  const owner = storage.getItem(LOOK_ACCOUNT_KEY);
+  return owner !== null && !sameBrowserAccount(owner, storage);
+}
+/** Once the look of the account is in: from now on it is this one's. */
+export function noteLookAccount(
+  storage: Pick<Storage, "getItem" | "setItem"> = window.localStorage,
+): void {
+  try {
+    storage.setItem(
+      LOOK_ACCOUNT_KEY,
+      storage.getItem(BROWSER_ACCOUNT_KEY) ?? OWNER_BROWSER_ACCOUNT,
+    );
+  } catch {
+    // Without it the look stays as it is.
+  }
+}
+
 export function resetFullAccessForMultiUser(storage: Storage): void {
   if (storage.getItem("unsloth_chat_permission_mode") === "full") {
     storage.setItem("unsloth_chat_permission_mode", "auto");
@@ -263,6 +290,9 @@ export async function transitionBrowserAccount(
   const next = parseAccountMarker(marker);
   const changed = !isSameAccount(previous, next);
   if (changed) {
+    // The one who is leaving was in this browser, so its look is theirs unless it is known to be of another.
+    if (storage.getItem(BROWSER_ACCOUNT_KEY) && !storage.getItem(LOOK_ACCOUNT_KEY))
+      noteLookAccount(storage);
     // First, since it can fail: a failure then leaves this account's data intact.
     await clearSiteData();
     const keys = Array.from({ length: storage.length }, (_, index) =>

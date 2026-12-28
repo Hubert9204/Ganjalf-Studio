@@ -57,7 +57,7 @@ const { getTimeFormat, setTimeFormat, TIME_FORMAT_STORAGE_KEY, watchTimeFormat }
   await import("../src/lib/time-format.ts");
 const { getSpellCheck, setSpellCheck, SPELLCHECK_STORAGE_KEY, watchSpellCheck } =
   await import("../src/lib/spellcheck.ts");
-const { BROWSER_ACCOUNT_KEY } = await import("../src/lib/account-transition.ts");
+const { BROWSER_ACCOUNT_KEY, LOOK_ACCOUNT_KEY } = await import("../src/lib/account-transition.ts");
 const { markPending, readPending } = await import(
   "../src/features/settings/lib/client-prefs-pending.ts"
 );
@@ -278,4 +278,29 @@ test("the server accepts every window material, lens and scope this build can sa
   assert.deepEqual(["solid", ...glass].sort(), [...MATERIALS].sort());
   assert.deepEqual(literal(/lens: Optional\[Literal\[([^\]]+)\]\]/).sort(), [...LENS_MODES].sort());
   assert.deepEqual(literal(/scope: Optional\[Literal\[([^\]]+)\]\]/).sort(), [...SCOPES].sort());
+});
+
+test("the glass of another account is not a choice of a new one, and its own comes back", async () => {
+  for (const [owner, saved, expected] of [
+    ["account:u1:alice", null, "solid"],
+    ["account:u1:alice", { material: "frosted" }, "frosted"],
+    // Its own, or not known whose: as before.
+    ["account:u2:bob", null, "liquid"],
+    [null, null, "liquid"],
+  ] as const) {
+    freshBrowser();
+    store.set(BROWSER_ACCOUNT_KEY, "account:u2:bob");
+    if (owner) store.set(LOOK_ACCOUNT_KEY, owner);
+    useMaterialStore.setState({ material: "liquid" });
+    puts.length = 0;
+    account = { ...empty, saved: saved !== null, material: saved };
+    const stop = startClientPreferencesSync();
+    // The look is noted as this account's while the request is out.
+    store.set(LOOK_ACCOUNT_KEY, "account:u2:bob");
+    await settle();
+    stop();
+    assert.equal(useMaterialStore.getState().material, expected);
+    if (expected !== "liquid") assert.ok(puts.every((put) => !("material" in put)));
+  }
+  useMaterialStore.setState({ material: "solid" });
 });
