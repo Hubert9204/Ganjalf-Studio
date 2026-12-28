@@ -28,6 +28,7 @@ import {
   remoteAccessSelfStopPoll,
   remoteAccessStopDisconnectsOrigin,
 } from "@/features/settings/api/remote-access-state";
+import { useT } from "@/i18n";
 import { isTauri } from "@/lib/api-base";
 import { cn } from "@/lib/utils";
 import { HomeWifiIcon, QrCode01Icon } from "@hugeicons/core-free-icons";
@@ -68,6 +69,7 @@ function stateDotClass(state?: RemoteAccessStatus["state"]): string {
 }
 
 function AccessStatus({ status }: { status: RemoteAccessStatus | null }) {
+  const t = useT();
   const owner = status?.managedBy ? OWNER_LABEL[status.managedBy] : null;
   return (
     <output
@@ -77,13 +79,20 @@ function AccessStatus({ status }: { status: RemoteAccessStatus | null }) {
       <span
         className={cn("size-2 rounded-full", stateDotClass(status?.state))}
       />
-      {status ? STATE_LABEL[status.state] : "Unavailable"}
+      {status?.state === "off"
+        ? t("networkAccess.off")
+        : status?.state === "online"
+          ? t("networkAccess.on")
+          : status
+            ? STATE_LABEL[status.state]
+            : "Unavailable"}
       {owner ? ` · ${owner}` : ""}
     </output>
   );
 }
 
 function RemoteUrlQrButton({ url }: { url: string }) {
+  const t = useT();
   return (
     <Dialog>
       <DialogTrigger asChild={true}>
@@ -94,9 +103,9 @@ function RemoteUrlQrButton({ url }: { url: string }) {
       </DialogTrigger>
       <DialogContent className="sm:max-w-xs">
         <DialogHeader>
-          <DialogTitle>Open on your phone</DialogTitle>
+          <DialogTitle>{t("networkAccess.phone")}</DialogTitle>
           <DialogDescription>
-            Scan to open the remote URL in your phone’s browser.
+            {t("networkAccess.phoneRemote")}
           </DialogDescription>
         </DialogHeader>
         <div className="mx-auto mt-2 rounded-lg bg-white p-3">
@@ -133,6 +142,7 @@ function StatusMessage({
 }
 
 function RemoteUrlPanel({ url }: { url: string | null }) {
+  const t = useT();
   const multi = useLoginMode() === "multi";
   if (!url) {
     return null;
@@ -140,18 +150,17 @@ function RemoteUrlPanel({ url }: { url: string | null }) {
   return (
     <div className="flex flex-col gap-1.5 border-t border-border/60 p-4">
       <div className="flex items-center justify-between gap-3">
-        <span className="text-sm font-medium text-foreground">Remote URL</span>
+        <span className="text-sm font-medium text-foreground">{t("networkAccess.url")}</span>
         <RemoteUrlQrButton url={url} />
       </div>
       <UrlPill url={url} />
       <span className="text-xs text-muted-foreground leading-snug">
         {multi
-          ? "Anyone with this URL reaches the sign-in page, and every account and API key works here. Signing in as the owner gives full control, including running code on this computer through tools."
-          : "Anyone with this URL reaches the sign-in page. Signing in gives full control, including running code on this computer through tools. API keys also work here."}
+          ? t("networkAccess.warnAccounts")
+          : t("networkAccess.warnOne")}
       </span>
       <span className="text-xs text-muted-foreground leading-snug">
-        While remote access is on, MCP servers that run local commands are
-        paused.
+        {t("networkAccess.mcpPaused")}
       </span>
     </div>
   );
@@ -184,6 +193,7 @@ function RemotePasswordRow({
 }
 
 export function RemoteAccessSection() {
+  const t = useT();
   const [status, setStatus] = useState<RemoteAccessStatus | null>(null);
   const [busy, setBusy] = useState<RemoteAccessOperation | null>(null);
   const [pollRevision, setPollRevision] = useState(0);
@@ -317,8 +327,8 @@ export function RemoteAccessSection() {
       : busy === "stop"
         ? "Stopping…"
         : stopAction
-          ? "Stop"
-          : "Start";
+          ? t("networkAccess.stop")
+          : t("networkAccess.start");
 
   return (
     <section
@@ -336,13 +346,12 @@ export function RemoteAccessSection() {
           <div className="flex min-w-0 flex-col gap-0.5">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="settings-heading text-base font-semibold font-heading">
-                Remote access
+                {t("networkAccess.remote")}
               </h2>
               <AccessStatus status={status} />
             </div>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Use Ganjalf and its APIs from other devices over a secure,
-              temporary Cloudflare URL.
+              {t("networkAccess.remoteText")}
             </p>
           </div>
         </div>
@@ -370,14 +379,14 @@ export function RemoteAccessSection() {
         <RemotePasswordRow status={status} onDone={refreshStatus} />
 
         <SettingsRow
-          label="Start automatically"
-          description="Create a new remote URL each time Ganjalf starts. Stopping now won’t turn this off."
+          label={t("networkAccess.autoStart")}
+          description={t("networkAccess.remoteAutoText")}
         >
           <Switch
             checked={status?.autoStart ?? false}
             disabled={busy !== null || remoteAccessAutoStartReadOnly(status)}
             onCheckedChange={setAutoStart}
-            aria-label="Start automatically"
+            aria-label={t("networkAccess.autoStart")}
           />
         </SettingsRow>
       </div>

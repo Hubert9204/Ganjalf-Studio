@@ -46,6 +46,7 @@ import {
   staleLanUrls,
   validLanAccessPort,
 } from "@/features/settings/api/lan-access-state";
+import { useT } from "@/i18n";
 import { isTauri } from "@/lib/api-base";
 import { cn } from "@/lib/utils";
 import { QrCode01Icon, Wifi01Icon } from "@hugeicons/core-free-icons";
@@ -81,6 +82,7 @@ function stateDotClass(state?: LanAccessStatus["state"]): string {
 }
 
 function AccessStatus({ status }: { status: LanAccessStatus | null }) {
+  const t = useT();
   const owner = status?.managedBy ? OWNER_LABEL[status.managedBy] : null;
   return (
     <output
@@ -90,7 +92,13 @@ function AccessStatus({ status }: { status: LanAccessStatus | null }) {
       <span
         className={cn("size-2 rounded-full", stateDotClass(status?.state))}
       />
-      {status ? STATE_LABEL[status.state] : "Unavailable"}
+      {status?.state === "off"
+        ? t("networkAccess.off")
+        : status?.state === "online"
+          ? t("networkAccess.on")
+          : status
+            ? STATE_LABEL[status.state]
+            : "Unavailable"}
       {owner ? ` · ${owner}` : ""}
     </output>
   );
@@ -126,6 +134,7 @@ function KeylessScopeBadge({
 }
 
 function LanUrlQrButton({ url }: { url: string }) {
+  const t = useT();
   return (
     <Dialog>
       <DialogTrigger asChild={true}>
@@ -142,9 +151,9 @@ function LanUrlQrButton({ url }: { url: string }) {
       </DialogTrigger>
       <DialogContent className="sm:max-w-xs">
         <DialogHeader>
-          <DialogTitle>Open on your phone</DialogTitle>
+          <DialogTitle>{t("networkAccess.phone")}</DialogTitle>
           <DialogDescription>
-            Scan from a device on the same network to open this address.
+            {t("networkAccess.phoneLan")}
           </DialogDescription>
         </DialogHeader>
         <div className="mx-auto mt-2 rounded-lg bg-white p-3">
@@ -181,6 +190,7 @@ function StatusMessage({
 }
 
 function LanUrlPanel({ status }: { status: LanAccessStatus | null }) {
+  const t = useT();
   if (!status || status.urls.length === 0) {
     return null;
   }
@@ -196,7 +206,7 @@ function LanUrlPanel({ status }: { status: LanAccessStatus | null }) {
     <div className="flex flex-col gap-1.5 border-t border-border/60 p-4">
       <div className="flex items-center justify-between gap-3">
         <span className="text-sm font-medium text-foreground">
-          {single ? "Network address" : "Network addresses"}
+          {t(single ? "networkAccess.address" : "networkAccess.addresses")}
         </span>
         {single ? <LanUrlQrButton url={status.urls[0]} /> : null}
       </div>
@@ -217,28 +227,25 @@ function LanUrlPanel({ status }: { status: LanAccessStatus | null }) {
       {status.publicUrls.length > 0 ? (
         <span className="text-xs text-destructive leading-snug">
           {keylessNote}
-          {status.publicUrls[0]} is a public internet address, so this reaches
-          beyond your local network. Anyone who has the password or an API key
-          can sign in and run code on this machine.
+          {t("networkAccess.warnPublic", { address: status.publicUrls[0] })}
         </span>
       ) : (
         <span className="text-xs text-muted-foreground leading-snug">
           {keylessNote}
           {status.servesWebUi
-            ? "Anyone on this network who has the password or an API key can sign in and run code on this machine."
+            ? t("networkAccess.warnNetwork")
             : "This launch serves the API only, so devices on the network can call the API but not open the web UI."}
         </span>
       )}
       <span className="text-xs text-muted-foreground leading-snug">
-        Can't connect from another device? Allow Ganjalf through this computer's
-        firewall, and check both devices are on the same network (guest Wi-Fi
-        often keeps devices apart).
+        {t("networkAccess.firewall")}
       </span>
     </div>
   );
 }
 
 export function LanAccessSection() {
+  const t = useT();
   const portErrorId = useId();
   const addressErrorId = useId();
   const [status, setStatus] = useState<LanAccessStatus | null>(null);
@@ -425,8 +432,8 @@ export function LanAccessSection() {
       : busy === "stop"
         ? "Stopping…"
         : stopAction
-          ? "Stop"
-          : "Start";
+          ? t("networkAccess.stop")
+          : t("networkAccess.start");
 
   return (
     <section
@@ -444,13 +451,12 @@ export function LanAccessSection() {
           <div className="flex min-w-0 flex-col gap-0.5">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="settings-heading text-base font-semibold font-heading">
-                LAN access
+                {t("networkAccess.lan")}
               </h2>
               <AccessStatus status={status} />
             </div>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Use Ganjalf and its APIs from devices on your Wi-Fi or wired
-              network.
+              {t("networkAccess.lanText")}
             </p>
           </div>
         </div>
@@ -476,8 +482,8 @@ export function LanAccessSection() {
       <div className="border-t border-border/60 px-4 py-1">
         {status?.portConfigurationSupported ? (
           <SettingsRow
-            label="Port"
-            description="Automatic tries 8888, then 8889–8908. Custom uses only that port. Stop LAN access to change it."
+            label={t("networkAccess.port")}
+            description={t("networkAccess.portText")}
             // Always mounted, even when empty: a live region has to exist before its
             // text changes for the change to be announced.
             below={
@@ -511,8 +517,8 @@ export function LanAccessSection() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="automatic">Automatic</SelectItem>
-                  <SelectItem value="custom">Custom</SelectItem>
+                  <SelectItem value="automatic">{t("networkAccess.automatic")}</SelectItem>
+                  <SelectItem value="custom">{t("networkAccess.custom")}</SelectItem>
                 </SelectContent>
               </Select>
               {portMode === "custom" ? (
@@ -551,8 +557,8 @@ export function LanAccessSection() {
         {status?.addressConfigurationSupported ? (
           <>
             <SettingsRow
-              label="Addresses"
-              description="Automatic uses every address this machine has, public ones included. Choose limits it to the ones you tick, like a Tailscale address. Stop LAN access to change it; save before starting."
+              label={t("networkAccess.addresses")}
+              description={t("networkAccess.addressesText")}
               below={
                 <span
                   id={addressErrorId}
@@ -588,8 +594,8 @@ export function LanAccessSection() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="automatic">Automatic</SelectItem>
-                    <SelectItem value="chosen">Choose</SelectItem>
+                    <SelectItem value="automatic">{t("networkAccess.automatic")}</SelectItem>
+                    <SelectItem value="chosen">{t("networkAccess.choose")}</SelectItem>
                   </SelectContent>
                 </Select>
                 <Button
@@ -666,8 +672,8 @@ export function LanAccessSection() {
           <KeylessScopeBadge scope={status?.keylessScope} />
         </SettingsRow>
         <SettingsRow
-          label="Start automatically"
-          description="Put Ganjalf on the network each time it starts. Stopping now won’t turn this off."
+          label={t("networkAccess.autoStart")}
+          description={t("networkAccess.lanAutoText")}
         >
           <Switch
             checked={status?.autoStart ?? false}
@@ -677,7 +683,7 @@ export function LanAccessSection() {
               (addressesDirty && !status?.autoStart)
             }
             onCheckedChange={setAutoStart}
-            aria-label="Start automatically"
+            aria-label={t("networkAccess.autoStart")}
           />
         </SettingsRow>
       </div>

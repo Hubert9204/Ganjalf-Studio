@@ -146,10 +146,10 @@ test("an explicit automatic port remains distinct from an old backend", () => {
 });
 
 test("the port form is capability-gated and keeps its live error region mounted", () => {
-  assert.equal(SECTION_SOURCE.match(/["'`]Port["'`]/g)?.length, 1);
+  assert.equal(SECTION_SOURCE.match(/networkAccess\.port"/g)?.length, 1);
   assert.match(
     SECTION_SOURCE,
-    /\{status\?\.portConfigurationSupported\s*\?\s*\(\s*<SettingsRow\s+label="Port"/,
+    /\{status\?\.portConfigurationSupported\s*\?\s*\(\s*<SettingsRow\s+label=\{t\("networkAccess\.port"\)\}/,
   );
   assert.match(
     SECTION_SOURCE,
@@ -450,7 +450,7 @@ test("an unavailable selection explains itself", () => {
 test("the address form is capability-gated and keeps its live error region mounted", () => {
   assert.match(
     SECTION_SOURCE,
-    /\{status\?\.addressConfigurationSupported\s*\?\s*\(\s*<>\s*<SettingsRow\s+label="Addresses"/,
+    /\{status\?\.addressConfigurationSupported\s*\?\s*\(\s*<>\s*<SettingsRow\s+label=\{t\("networkAccess\.addresses"\)\}/,
   );
   assert.match(
     SECTION_SOURCE,
