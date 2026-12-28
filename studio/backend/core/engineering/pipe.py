@@ -321,6 +321,7 @@ PIPE = Capability(
             "pressure there is between the two ends while it flows; to know the flow. A tank "
             "above gives 0.1 bar for each metre",
             "bar",
+            common = True,
             least = 0,
             most = 1000,
             find = "in a house it is usually 2..4 bar with the taps closed; a gauge on a tap reads it",
@@ -329,6 +330,7 @@ PIPE = Capability(
             "flow",
             "flow wanted; to know the pressure, or whether it is enough",
             "L/min",
+            common = True,
             least = 0.0001,
             most = 1e8,
             find = "seconds to fill a 10 litre bucket: 600 divided by them",

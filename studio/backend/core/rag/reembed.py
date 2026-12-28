@@ -14,7 +14,7 @@ import uuid
 
 from core.rag import account_db as rag_db
 
-from . import config, embeddings, ingestion, store
+from . import config, embeddings, ingestion, plain_errors, store
 
 logger = logging.getLogger(__name__)
 
@@ -182,7 +182,7 @@ def _run(job: _Job) -> None:
                 raise
             except embeddings.EmbeddingModelDownloadRequiredError as exc:
                 # The model, not the document: every other document would fail the same way.
-                job.error = str(exc)
+                job.error = plain_errors.reason(exc)
                 job.status = "failed"
                 return
             except Exception as exc:  # noqa: BLE001 - one bad document must not end the job
@@ -190,7 +190,7 @@ def _run(job: _Job) -> None:
                 failed.add((doc["id"], identity))
                 job.failed += 1
                 job.remaining -= 1
-                job.error = str(exc)
+                job.error = plain_errors.reason(exc)
                 failures += 1
                 if failures >= _MAX_CONSECUTIVE_FAILURES:
                     job.status = "failed"
@@ -199,7 +199,7 @@ def _run(job: _Job) -> None:
         job.status = "cancelled"
     except Exception as exc:  # noqa: BLE001 - surface any failure to the client
         logger.exception("re-embed job %s failed", job.id)
-        job.error = str(exc)
+        job.error = plain_errors.reason(exc)
         job.status = "failed"
     finally:
         job.current = 0.0

@@ -368,7 +368,14 @@ KEEPS = Capability(
             most = 1e7,
             find = "on its plate",
         ),
-        Input("wanted_temperature", "to know when it is reached", "degC", least = -40, most = 250),
+        Input(
+            "wanted_temperature",
+            "to know when it is reached",
+            "degC",
+            common = True,
+            least = -40,
+            most = 250,
+        ),
         Input("duration", "how long", "h", default = "8 h", least = 0.01, most = 10000),
     ),
     gives = "the temperature after the given time and when the wanted one is reached, with a range, and the energy; what it "

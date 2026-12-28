@@ -888,3 +888,34 @@ def test_what_the_chat_shows_while_it_runs():
 def test_the_tool_stays_short():
     """It is read at the start of every chat: past this it is time to list the disciplines only."""
     assert len(json.dumps(catalogue.TOOL)) < 2600
+
+
+def test_what_people_often_give_is_named_too_and_words_do_not_lose_the_call(tmp_path):
+    """ "I would not like more than 45 degrees": it called that max_allowed_internal_temperature, and sent the question along."""
+    said = catalogue.TOOL["function"]["description"]
+    assert "room_temperature, and others such as limit)" in said
+    answer = catalogue.simulate(
+        {
+            "capability": "enclosure_temperature",
+            "inputs": {
+                "heat": "80 W",
+                "width": "60 cm",
+                "height": "40 cm",
+                "depth": "30 cm",
+                "room_temperature": "30 degC",
+                "limit": "45 degC",
+                "question": "Is the sheet metal enough, or does it need a fan of 20 m3/h?",
+            },
+        },
+        str(tmp_path),
+    )
+    assert answer["ok"] and answer["results"]["limit_degC"] == 45
+    assert any("question" in one for one in answer["assumed"])
+    refused = catalogue.simulate(
+        {
+            "capability": "enclosure_temperature",
+            "inputs": {"heat": "80 W", "max_inside": "45 degC"},
+        },
+        str(tmp_path),
+    )
+    assert not refused["ok"] and refused["error"].startswith("no input max_inside; there are: heat")

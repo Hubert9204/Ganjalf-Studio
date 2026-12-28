@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { translate } from "@/i18n";
 import { toast } from "@/lib/toast";
 import { type IndexJob, terminalJobStatus } from "../types/rag";
 import {
@@ -9,6 +10,7 @@ import {
   invalidateProjectSources,
   uploadProjectDocument,
 } from "./rag-api";
+import { whyNotRead } from "../lib/why-not-read";
 
 // Windows reserves these device names with any extension; ISO-8859-1 superscripts count as digits.
 const RESERVED_DEVICE_NAME =
@@ -78,8 +80,8 @@ export async function watchIngestion(
     if (!terminal) continue;
     if (terminal === "failed") {
       // The panel hides failed documents, so the source would silently never appear.
-      toast.error(`Couldn't index ${filename}`, {
-        description: job.error ?? "Indexing failed",
+      toast.error(translate("chatRag.failedNamed", { name: filename }), {
+        description: whyNotRead(job.error),
       });
     }
     announceProjectSourcesUpdated(projectId);

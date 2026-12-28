@@ -68,9 +68,15 @@ NOT_HERE = (
 
 
 def _said_of(one: Capability) -> str:
-    """With the names of the inputs that cannot be left out: Qwen made up its own, and lost a call each time."""
+    """With the names of the inputs that cannot be left out, and of those people do give: Qwen made up its own,
+    and lost a call each time."""
     needed = ", ".join(i.name for i in one.inputs if i.needed)
-    return f"{one.name} ({one.what}" + (f"; inputs {needed}, and others)" if needed else ")")
+    if not needed:
+        return f"{one.name} ({one.what})"
+    common = ", ".join(i.name for i in one.inputs if i.common and not i.needed)
+    return f"{one.name} ({one.what}; inputs {needed}, and others" + (
+        f" such as {common})" if common else ")"
+    )
 
 
 _NAMES = "; ".join(_said_of(one) for one in CAPABILITIES.values())

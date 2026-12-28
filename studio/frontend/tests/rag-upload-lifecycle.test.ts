@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadWithStubs } from "./helpers/module-stubs.ts";
+import { englishI18n } from "./helpers/english.ts";
 import { terminalJobStatus } from "../src/features/rag/types/rag.ts";
 import type {
   IndexJob,
@@ -109,6 +110,8 @@ function harness(
         isBackendDownForDesktopUpdate: () => false,
         isSilencedDesktopUpdateFailure: () => false,
       },
+      "@/i18n": englishI18n,
+      "../lib/why-not-read": { whyNotRead: (error?: string | null) => error || "Couldn't index" },
       "@/lib/toast": {
         toast: {
           error: (message: string) => errors.push(message),

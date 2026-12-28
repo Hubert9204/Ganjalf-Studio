@@ -27,7 +27,15 @@ from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from auth.authentication import get_current_subject, request_admitted_without_credential
-from core.rag import config, folder_sync, ingestion, reembed, retrieval, store
+from core.rag import (
+    config,
+    folder_sync,
+    ingestion,
+    plain_errors,
+    reembed,
+    retrieval,
+    store,
+)
 from storage import rag_db
 from utils.account_context import (
     OWNER,
@@ -982,7 +990,7 @@ def job_events(job_id: str, subject: str = Depends(get_current_subject)) -> Stre
             for event in ingestion.job_events(job_id):
                 yield f"data: {json.dumps(event)}\n\n"
         except Exception as exc:  # noqa: BLE001
-            yield f"data: {json.dumps({'type': 'error', 'error': str(exc)})}\n\n"
+            yield f"data: {json.dumps({'type': 'error', 'error': plain_errors.reason(exc)})}\n\n"
         yield "data: [DONE]\n\n"
 
     return StreamingResponse(

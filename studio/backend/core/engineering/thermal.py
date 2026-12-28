@@ -830,6 +830,7 @@ ENCLOSURE = Capability(
             "limit",
             "highest air temperature accepted around the device",
             "degC",
+            common = True,
             default = "35 degC",
             least = -40,
             most = 200,

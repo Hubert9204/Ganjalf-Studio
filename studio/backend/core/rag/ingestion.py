@@ -30,6 +30,7 @@ from . import (
     page_reading,
     parsers,
     pdf_ocr,
+    plain_errors,
     store,
 )
 
@@ -700,14 +701,15 @@ def _run(
         logger.info("ingestion job %s stopped after its lease was reclaimed", job_id)
     except Exception as exc:  # noqa: BLE001 - report any failure to the client
         logger.exception("ingestion job %s failed", job_id)
+        why = plain_errors.reason(exc, stored_path)
         try:
             if conn is None:
                 conn = rag_db.get_connection()
-            store.set_document_status(conn, document_id, "failed", error = str(exc))
-            _set_job(conn, job_id, status = "failed", stage = "error", error = str(exc))
+            store.set_document_status(conn, document_id, "failed", error = why)
+            _set_job(conn, job_id, status = "failed", stage = "error", error = why)
         except Exception:  # noqa: BLE001
             logger.exception("failed to record ingestion failure for job %s", job_id)
-        _emit(job_id, {"type": "error", "stage": "error", "error": str(exc)})
+        _emit(job_id, {"type": "error", "stage": "error", "error": why})
     finally:
         expected.arrive()
         slot.release()

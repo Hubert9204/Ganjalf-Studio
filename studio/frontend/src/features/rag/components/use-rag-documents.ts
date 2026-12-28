@@ -5,6 +5,7 @@ import {
   consumeNativePathToken,
   type NativeIntent,
 } from "@/features/native-intents";
+import { translate } from "@/i18n";
 import { toast } from "@/lib/toast";
 import {
   isBackendDownForDesktopUpdate,
@@ -31,6 +32,7 @@ import {
   type TerminalJobStatus,
   terminalJobStatus,
 } from "../types/rag";
+import { whyNotRead } from "../lib/why-not-read";
 import { resolveVisionOverrides } from "./vision-overrides";
 
 export interface TrackedDocument extends RagDocument {
@@ -199,8 +201,8 @@ export function useRagDocuments(
             error: error ?? "Indexing failed",
             progress: null,
           });
-          toast.error(`Couldn't index ${filename}`, {
-            description: error ?? "Indexing failed",
+          toast.error(translate("chatRag.failedNamed", { name: filename }), {
+            description: whyNotRead(error),
           });
         } else {
           patchDoc(documentId, {
@@ -547,7 +549,7 @@ export function useRagDocuments(
         } else {
           setDocuments((rows) => rows.filter((row) => row.id !== tempId));
         }
-        toast.error(`Couldn't upload ${name}`, { description: message });
+        toast.error(translate("chatRag.uploadFailedNamed", { name }), { description: message });
       }
     },
     [trackJob, patchDoc],

@@ -452,11 +452,12 @@ BEAM = Capability(
             "spread_mass",
             "weight spread along all of it, all together",
             "kg",
+            common = True,
             least = 0,
             most = 1e6,
             find = "bathroom scale; a metre of books is 20 to 40 kg",
         ),
-        Input("point_mass", "weight on one point", "kg", least = 0, most = 1e6),
+        Input("point_mass", "weight on one point", "kg", common = True, least = 0, most = 1e6),
         Input(
             "point_position",
             "where, from the left or from the fixed end; without it the middle, or the free end",

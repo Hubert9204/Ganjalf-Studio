@@ -45,6 +45,7 @@ class Input:
     choices: tuple[str, ...] = ()
     items: tuple["Input", ...] = ()  # a list of objects with these values
     text: bool = False
+    common: bool = False  # not needed, but often given: named before the first call
 
     def told(self) -> dict:
         out: dict[str, Any] = {"what": self.what}
@@ -269,6 +270,9 @@ def _shown(field: Input, value: Any, between: Optional[tuple[float, float]]) -> 
     return " to ".join(ends) + (f" {field.unit}" if field.unit else "")
 
 
+_WORDS = ("question", "note", "notes", "goal", "problem", "description")
+
+
 def _read_fields(
     fields: tuple[Input, ...],
     given: dict,
@@ -276,6 +280,9 @@ def _read_fields(
 ) -> tuple[dict, dict, list[str], list[Input]]:
     """(values, ranges, what was assumed, what is missing)."""
     names = {field.name for field in fields}
+    # What the user asked, sent along in words, is no reason to refuse the numbers.
+    words = [k for k in given if k in _WORDS and k not in names and isinstance(given[k], str)]
+    given = {k: v for k, v in given.items() if k not in words}
     unknown = [str(name) for name in given if name not in names]
     if unknown:
         raise EngineeringError(
@@ -283,7 +290,7 @@ def _read_fields(
         )
     values: dict[str, Any] = {}
     ranges: dict[str, tuple[float, float]] = {}
-    assumed: list[str] = []
+    assumed: list[str] = [f"{name}: not read here, only the values are" for name in words]
     missing: list[Input] = []
     wrong: list[str] = []
     for field in fields:
