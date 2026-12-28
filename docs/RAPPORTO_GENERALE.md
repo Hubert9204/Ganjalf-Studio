@@ -14,16 +14,16 @@ Il 28 dicembre alle 02:12 il ramo di Engineering Studio è entrato in `main` (`7
 | Impostazioni del modello dopo un cambio di account (B1) | Qwen ripartiva con 8.192 token | il browser che non le ha le chiede al server | `77efc6a` | sì, su localhost: da un browser senza impostazioni Qwen parte a 128.000 |
 | Rimedi per una mensola che flette (E1) | calcolo giusto, rimedi inventati | i numeri dei rimedi vengono dallo strumento | `592d1c2` | sì, su localhost: rimedi presi dallo strumento, numeri ricontrollati |
 | Documento chiesto con il nome del file (C1) | «non esiste» | trovato anche senza estensione o con il nome incompleto | `e6e7e20` | sì, su localhost: pagina giusta fra 12 file inventati |
-| Ricerca web della parola «none» (C4) | cinque pagine estranee come fonti | non parte | `b727d0c` | da fare |
+| Ricerca web della parola «none» (C4) | cinque pagine estranee come fonti | non parte | `b727d0c` | no: provato con 17 casi automatici, compresi quelli visti |
 | Immagine chiesta in chat | Qwen diceva di non poterne fare | propone lo scambio con il modello per immagini già presente, e chiede il permesso | `33a079f` | sì, su localhost: un consenso, immagine fatta, Qwen di nuovo pronto in 55 secondi |
-| Richiesta lunga attraverso Cloudflare | persa dopo circa 100 secondi di silenzio: «did not reach the server» | dopo 20 secondi il server dice che è ancora lì e alla fine dà la risposta vera | `2524201` | difetto visto dal vivo; correzione non ancora rivista: serve l'accesso dell'account di prova al nuovo indirizzo |
-| File rovinato | il messaggio mostrava all'ospite il percorso intero sul computer del proprietario | una frase chiara, nella lingua dell'interfaccia, senza percorsi | `1514fe0` | sì, su localhost; da un ospite non ancora |
+| Richiesta lunga attraverso Cloudflare | persa dopo circa 100 secondi di silenzio: «did not reach the server» | dopo 20 secondi il server dice che è ancora lì e alla fine dà la risposta vera | `2524201` | sì, dal tunnel: una richiesta sola di oltre due minuti (due immagini, 50 passi) arrivata intera |
+| File rovinato | il messaggio mostrava all'ospite il percorso intero sul computer del proprietario | una frase chiara, nella lingua dell'interfaccia, senza percorsi | `1514fe0` | sì, su localhost e dal tunnel |
 | Strumento di ingegneria chiamato con un dato di troppo | chiamata persa: il modello ricominciava | i nomi dei dati più usati sono detti prima, una frase in più non fa perdere la chiamata, una durata senza capacità termica dà l'energia | `1514fe0`, seguente | difetti visti dal vivo; correzioni da rivedere |
 | Pagina citata che non dice quella cosa (C3) | si vedeva solo se la pagina non era mai stata letta | «Controlla le fonti»: il modello rilegge, e il suo sì vale solo se le parole che riporta sono nella pagina e i numeri anche | `505759c` | sì, su localhost: 30 giuste su 30 (15 vere, 15 false, nessuna falsa dichiarata sostenuta), 4–5 secondi l'una. Il documento era inventato e facile: non vale come misura su dispense vere |
 | Risposta che si ripete (D10) | finiva a metà senza dirlo; senza strumenti non si fermava mai | riprende da sola da prima della parola su cui è inciampata, due volte al massimo; poi si ferma e lo dice | `505759c`, `832b47e` | difetto visto dal vivo; quattro guide lunghe senza inceppi, quindi la ripresa non è ancora stata vista dal vivo |
 | PDF pesante durante l'indicizzazione (C2) | il server non rispondeva a nessuno per 15 secondi (100.000 caratteri in una pagina) o 26 (60.000 linee) | MuPDF lavora in un processo a parte, con limiti di tempo e memoria e senza i token del server: l'attesa più lunga è 0,01 secondi | `32e6d8c` | sì, su localhost: 424 richieste durante l'indicizzazione, la più lenta 0,012 secondi |
-| Chi aspetta la scheda grafica, o le ha tolto il modello qualcun altro (A4) | «Starting…», oppure il modello spariva senza una parola | la pagina dice che si aspetta il turno; la barra laterale dice che il modello è stato messo da parte per un altro lavoro | `ac5efd0` | non ancora: serve un secondo account |
-| File grande attraverso il tunnel (A3) | oltre 100 MB poteva essere rifiutato, e una linea che cade faceva ricominciare | a pezzi da 8 MB, riparte dall'ultimo arrivato | `a5070e5` | non ancora: serve l'accesso dell'account di prova. In laboratorio 500 MB con la linea tagliata a metà, impronta uguale |
+| Chi aspetta la scheda grafica, o le ha tolto il modello qualcun altro (A4) | «Starting…», oppure il modello spariva senza una parola | la barra laterale dice che il modello è stato messo da parte per un altro lavoro; chi carica un modello a scheda occupata aspetta il turno invece di essere rifiutato | `ac5efd0`, `0581eed` | il primo messaggio sì, con due account; l'attesa è nata da quella prova e va rivista dal vivo |
+| File grande attraverso il tunnel (A3) | oltre 100 MB poteva essere rifiutato, e una linea che cade faceva ricominciare | a pezzi da 8 MB, riparte dall'ultimo arrivato | `a5070e5` | sì, dal tunnel: 480 MB in meno di 30 secondi; un secondo file con la linea tagliata a metà, 61 pezzi, 4 tentativi falliti, nessuno rifatto, impronta uguale |
 | Scaricare un progetto intero (E7) | un file alla volta | un file ZIP, preparato mentre parte | `15964e6` | su localhost il pulsante parte; il file non è stato riaperto |
 | Lingua delle pagine Immagini, Video, Remoto e LAN (H1) | in inglese | titoli, voci, campi e avvertenze in 25 lingue | `15964e6`, `2ed76e2` | sì, su localhost: restano alcune frasi in inglese (H1) |
 | Codice sbagliato in una risposta (D12) | un nome scritto in due modi o uno spazio mancante, e nessuno lo diceva | Ganjalf rilegge il codice senza eseguirlo e lo fa correggere una volta | `2fca537` | sì, su localhost: riga rotta trovata e corretta |
@@ -33,12 +33,15 @@ Il 28 dicembre alle 02:12 il ramo di Engineering Studio è entrato in `main` (`7
 | Firmware per Arduino (E3) | non c'era | si compila nella sandbox, non si carica mai | `596a2cf` | sì, su localhost |
 | Programma che si ferma su una riga ripetuta (D10) | restava a metà | viene chiuso e riscritto | `5022f58` | difetto visto due volte; dopo la correzione non si è ripresentato, quindi la ripresa non è stata vista |
 | Avviso sulla memoria con Qwen a 128.000 token (B12) | giallo, in inglese, due volte | una riga grigia dice che parte degli esperti è in RAM | `3644119` | sì, su localhost |
-| «Scegli cartella» con l'accesso remoto acceso (A6) | spento, con una spiegazione vaga in inglese | dice perché e che cosa fare | `68c307c` | non ancora |
+| «Scegli cartella» con l'accesso remoto acceso (A6) | spento, con una spiegazione vaga in inglese | dice perché e che cosa fare | `68c307c` | sì, con l'accesso remoto acceso |
 | Lavoro interrotto e finito dopo (D5) | «Interrotta» per sempre | l'elenco viene aggiornato dal modello, a cui è chiesto una volta | `fbacce1` | non ancora |
 | Contesto pieno (D6) | i risultati nuovi si buttavano, quelli vecchi restavano | si accorciano prima i vecchi | `020a025` | sì, su localhost a 16.000 token: arrivati 4 risultati su 4, prima 2 |
 | Attesa prima di ogni risposta in una chat lunga (B5) | 9.523 token riletti, 22 secondi | la rilettura si fa subito dopo la risposta | `608bcbf` | sì, su localhost: 17 token riletti, 0,2 secondi |
 | Pannello delle impostazioni di esecuzione (H1) | in inglese | etichette in 25 lingue; le spiegazioni lunghe no | `617bc8c` | sì, su localhost |
-| Agenti di un piano (G1) | solo terminale e file | anche calcolo, simulatori, firmware e CAD | `0de4a29` | non ancora |
+| Agenti di un piano (G1) | solo terminale e file | anche calcolo, simulatori, firmware e CAD | `0de4a29` | sì, su localhost: filtro simulato, partitore calcolato, il revisore ha rifatto i conti e trovato due resistenze migliori; circa dieci minuti |
+| Caricamento a pezzi e proprietario (A12, A13) | la fine non ricontrollava di chi fosse; due inizi insieme potevano superare i limiti | stesso controllo dell'accesso di ogni richiesta, anche sulla destinazione; ammissione una alla volta | `55c9558` | no: test sul server intero |
+| Numeri controllati sulla pagina (C10) | segni, unità e prefissi persi | uguali solo se si convertono esattamente; nel dubbio «non chiaro» | `0aab3d9` | da fare: finora un modello finto che dice sempre sì |
+| Oggetti di casa rifiutati come fossero strutture | un gancio per uno zaino: «non posso dimensionarlo» | la regola parla di gru e paranchi; mensole e ganci si calcolano, con la prova da fare prima di usarli | `0581eed` | difetto visto dal vivo; da rivedere |
 | Pezzo da stampare in 3D chiesto in una chat qualunque (G2) | tre minuti di geometria a mente, un pezzo fatto a mano, note di montaggio inventate | conto, modello 3D controllato e relazione Word da una frase sola | `7957f7f`, `0863387` | sì, su localhost: vedi sotto |
 
 ## Collaudo generale attraverso Cloudflare
@@ -65,6 +68,32 @@ Fatto il 28 dicembre fra le 03:55 e le 05:40, sul PC del proprietario (RTX 4060 
 | Voce, video, telecamera, microfono | non provati | non provati | non provati |
 
 **Le sei domande**, scritte come le scriverebbe chiunque: una mensola che regge un peso, quanto costa tenere acceso il computer, un armadietto che scalda, una stanza da riscaldare con una stufetta, un LED bruciato, un supporto da stampare in 3D. I conti ricontrollati a mano tornano. Due difetti restano: la nota di montaggio del supporto descriveva un aggancio che il pezzo non ha, e lo schema del LED si contraddiceva sulla polarità nella stessa riga.
+
+### Secondo giro, 28 dicembre dalle 13:34
+
+Stesso PC, versione `3418a30`. Il proprietario su localhost, l'account di prova nel tunnel.
+
+| Voce | Esito dal tunnel |
+|---|---|
+| File da 480 MB | arrivato in meno di 30 secondi |
+| File da 480 MB con la linea tagliata dopo 12 secondi | 61 pezzi, 4 tentativi falliti, nessuno rifatto; riscaricato, impronta uguale |
+| Primo caricamento di Qwen dall'account di prova, a memoria vuota | parte a 128.000 token. L'account lo aveva già usato: non è la prova di un account nuovo |
+| «Che cosa dice la pagina 4 del file…» | pagina giusta |
+| PDF rovinato | una frase chiara, nessun percorso del computer |
+| Immagine chiesta in chat, modello caricato dall'ospite | fatta: chiede il permesso, scambia i modelli, Qwen torna da solo |
+| Immagine chiesta in chat, modello caricato dal proprietario | non riuscita. Il rifiuto è voluto, ma il modello riprovava la stessa chiamata: ora gli viene detto di mandare l'utente alla pagina Immagini |
+| Pagina Immagini a scheda libera | sì |
+| Pagina Immagini a scheda occupata dal proprietario | **rifiutata subito, in inglese.** Corretto: aspetta il turno. Da rivedere |
+| Il proprietario carica Qwen mentre l'ospite genera un'immagine | **rifiutato allo stesso modo.** Corretto insieme. Da rivedere |
+| Richiesta sola di oltre due minuti | arrivata |
+
+## Tre rilievi di una revisione indipendente
+
+Arrivati il 28 dicembre su `3418a30`. Tutti e tre erano fondati.
+
+1. **Fine di un caricamento a pezzi non legata a chi lo ha iniziato.** L'identificativo è casuale, quindi serviva conoscerlo. Corretto in `55c9558`. *Provato davvero*: server intero, con il suo vero accesso, tre account e file inventati; dieci di questi test falliscono con il codice di prima. *Non provato*: dal tunnel con due account.
+2. **Limiti superabili con due inizi nello stesso istante.** Corretto in `55c9558`. *Provato davvero*: richieste contemporanee, una ammessa e una respinta con 429, spazio rispettato, nessuna riserva rimasta.
+3. **Segni, unità e prefissi persi in «Controlla le fonti».** Corretto in `0aab3d9`. *Simulazione*: un finto modello che dice sempre «sostenuto». I tre casi segnalati (−47 e +47 °C, 5 e 9 A, 100 Ω e 100 kΩ) non passano più, 23 conversioni giuste sì, nei due versi. *Non provato*: con Qwen vero dopo la correzione, e su dispense vere. Il risultato di prima, 30 su 30, valeva su frasi senza questi tranelli.
 
 ## Dal conto al pezzo alla relazione
 
@@ -156,7 +185,7 @@ Lo stato di ogni controllo è quello di GitHub sul commit indicato, non un riass
 
 ## Controlli
 
-Letti su GitHub il 28 dicembre alle 13:25. Un invio nuovo annulla i controlli lunghi ancora in corso su quello prima.
+Letti su GitHub il 28 dicembre alle 14:34. Un invio nuovo annulla i controlli lunghi ancora in corso su quello prima.
 
 | Commit | Stato |
 |---|---|
@@ -164,8 +193,10 @@ Letti su GitHub il 28 dicembre alle 13:25. Un invio nuovo annulla i controlli lu
 | `3b258cd` | 17 riusciti, 1 annullato dall'invio successivo |
 | `fbacce1` | rosso: un finto di troppo in un test, un file non formattato, una scritta inglese cambiata che una prova nel browser cercava |
 | `020a025` | rosso: i primi due di sopra, più un test che cade a caso |
-| `617bc8c`, installato sul PC | in corso; la scritta inglese è ancora sbagliata, quindi un rosso è atteso |
+| `617bc8c` | rosso atteso: la scritta inglese era ancora sbagliata |
+| `3418a30`, installato sul PC | verdi tutti i controlli finiti; CodeQL ancora in corso |
+| `0581eed` | in corso |
 
 Tutti e quattro i difetti sono corretti nei commit dopo. Il test che cadeva a caso fingeva morto il processo numero 4242: ogni tanto era il numero del processo che eseguiva i test. Riprodotto, poi corretto; nessuna verifica è stata tolta.
 
-Aggiornamenti del PC di oggi, tutti con un solo segnale di arresto e server sano alla fine: `6b32279ca6464f0012040cfa`, `6b322c7fa6464f0012040f27`, `6b323ad2c42a5a001351ba79`, `6b324271c42a5a001351bd77`, `6b32450f04edd3001319fc3e`, `6b324fce72407700148e7725`.
+Aggiornamenti del PC di oggi, tutti con un solo segnale di arresto e server sano alla fine: `6b32279ca6464f0012040cfa`, `6b322c7fa6464f0012040f27`, `6b323ad2c42a5a001351ba79`, `6b324271c42a5a001351bd77`, `6b32450f04edd3001319fc3e`, `6b324fce72407700148e7725`, `6b3253fd547b540013ddeef6`.

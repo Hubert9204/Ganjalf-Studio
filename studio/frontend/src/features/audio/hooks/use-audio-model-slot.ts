@@ -28,6 +28,8 @@ import type {
 } from "@/features/model-picker/components/model-selector/types";
 import { confirmRemoteCodeIfNeeded } from "@/features/security";
 import { updateMultiModelMode } from "../../settings/api/multi-model";
+import { translate } from "@/i18n";
+import { whenCardIsFree } from "@/lib/wait-for-card";
 import {
   evictedSlotsFrom,
   evictedToastOptions,
@@ -406,6 +408,15 @@ export function useAudioModelSlot({
           },
           {
             signal: controller.signal,
+            turn: (load) =>
+              whenCardIsFree(load, {
+                wanted: () => !controller.signal.aborted,
+                waiting: () =>
+                  toast.loading(translate("modelLoad.waiting"), {
+                    id: toastId,
+                    description: translate("modelLoad.waitingNote"),
+                  }),
+              }),
             runtime: "tts",
             beforeRequest: replacePrevious,
             onRequestStart: () => {

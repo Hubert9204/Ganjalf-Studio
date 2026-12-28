@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { whenCardIsFree } from "@/lib/wait-for-card";
 import { ChevronDownStandardIcon } from "@/lib/chevron-icons";
 import {
   DEFAULT_ENGINE_LAUNCH_FIELDS,
@@ -2045,6 +2046,21 @@ export function SharedComposer({
             compareStopDecision?.forceCancelActive ?? false,
         }, {
           signal: compareSignal,
+          turn: async (load) => {
+            const waitToast = `compare-wait-${loadRequestId}`;
+            try {
+              return await whenCardIsFree(load, {
+                wanted: () => !compareSignal.aborted,
+                waiting: () =>
+                  toast.loading(t("modelLoad.waiting"), {
+                    id: waitToast,
+                    description: t("modelLoad.waitingNote"),
+                  }),
+              });
+            } finally {
+              toast.dismiss(waitToast);
+            }
+          },
           onRequestStart: () => {
             compareRunsRef.current.setLoadingModel(run, {
               modelPath: sel.id,

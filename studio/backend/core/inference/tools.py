@@ -6959,6 +6959,10 @@ _ALWAYS_SAFE_TOOLS = frozenset(
 )
 
 
+# Their "guide" gives back a text written in Ganjalf's own code: it reads no file and runs nothing.
+_TOOLS_WITH_A_GUIDE = frozenset({"creative_cad", "game_studio"})
+
+
 def never_needs_approval(name: str) -> bool:
     """search_conversation only reads this chat's own compacted turns (#11671)."""
     return name in {"search_conversation", "update_memory"}
@@ -7022,6 +7026,12 @@ def is_potentially_unsafe_tool_call(name: str, arguments: dict) -> bool:
     if _read_only_sub_agent(name, arguments):
         return False
     if name in _ALWAYS_SAFE_TOOLS:
+        return False
+    if (
+        name in _TOOLS_WITH_A_GUIDE
+        and isinstance(arguments, dict)
+        and arguments.get("action") == "guide"
+    ):
         return False
     if name == "engineering":
         # Like the tool it ends up in: reading the list or doing sums is safe, a file of its own asks.

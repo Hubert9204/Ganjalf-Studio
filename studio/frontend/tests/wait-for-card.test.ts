@@ -74,6 +74,18 @@ test("the chat model says it in the body of its refusal", () => {
   assert.match(hook, /wanted: \(\) => !abortCtrl\.signal\.aborted,\s+waiting: sayWaiting,/);
 });
 
+test("every place that loads a model on the card waits: chat, automatic, compare, voice", () => {
+  const places: [string, number][] = [
+    ["features/chat/hooks/use-chat-model-runtime.ts", 1],
+    ["features/chat/api/chat-adapter.ts", 2],
+    ["features/chat/shared-composer.tsx", 1],
+    ["features/audio/hooks/use-audio-model-slot.ts", 1],
+  ];
+  for (const [path, times] of places) {
+    assert.equal(src(path).match(/whenCardIsFree\(load,/g)?.length, times, path);
+  }
+});
+
 test("Images and Video wait on their own load notice, and a cancelled wait is no error", () => {
   for (const path of ["features/images/images-page.tsx", "features/video/video-page.tsx"]) {
     const page = src(path);
