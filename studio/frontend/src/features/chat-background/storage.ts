@@ -26,6 +26,8 @@ let database: Dexie | undefined;
 let account = "";
 let revision = 0;
 let patchRevision = 0;
+// The last choice of a picture: an upload, the automatic one or none. What a newer one overtook is dropped.
+let uploadTicket = 0;
 let committed: ChatBackgroundValue | null = null;
 // Kept with the image it describes: another tab can replace the stored one while this one still shows its own.
 let committedSha: string | null = null;
@@ -57,10 +59,23 @@ export async function readBackgroundSync(): Promise<BackgroundSyncState> {
 		sha256: committedSha,
 	};
 }
+/** Whose background this is: what was started for one account is not finished for another. */
+export function backgroundAccount(): string {
+	currentDatabase();
+	return account;
+}
 export async function writeBackgroundSync(
 	patch: Partial<Omit<BackgroundSyncState, "sha256">>,
+	owner: string = backgroundAccount(),
 ): Promise<void> {
-	const table = currentDatabase().table("backgrounds");
+	const db = currentDatabase();
+	if (owner === account) await putSync(db, patch);
+}
+async function putSync(
+	db: Dexie,
+	patch: Partial<Omit<BackgroundSyncState, "sha256">>,
+): Promise<void> {
+	const table = db.table("backgrounds");
 	const row = await table.get("sync");
 	const { sha256: _sha, ...state } = { ...CLEAN_SYNC, ...(row?.state ?? {}), ...patch };
 	await table.put({ id: "sync", state });
@@ -84,6 +99,8 @@ function currentDatabase() {
 		database?.close();
 		account = name;
 		revision++;
+		// Nor does a picture that was being read or made for the account before go to this one.
+		uploadTicket++;
 		database = new Dexie(name);
 		database.version(1).stores({ backgrounds: "id" });
 		hydration = undefined;
@@ -148,8 +165,8 @@ export async function followPalette(): Promise<void> {
 	if (!useBackgroundStore.getState().value?.automatic) return;
 	const palette = getPalette();
 	const blob = await pictureNow(db, true).catch(() => null);
+	if (!blob || db !== currentDatabase() || palette !== getPalette()) return;
 	const value = useBackgroundStore.getState().value;
-	if (!blob || db !== database || palette !== getPalette()) return;
 	if (!value?.automatic || value.blob === blob) return;
 	if (committed?.automatic) committed = { ...committed, blob };
 	useBackgroundStore.setState({ value: { ...value, blob } });
@@ -228,7 +245,8 @@ async function persist(
 			committed = value;
 			committedSha = value ? sha256 : null;
 		}
-		await writeBackgroundSync(
+		await putSync(
+			db,
 			fromServer
 				? { updatedAt: fromServer.updatedAt ?? null, dirty: false }
 				: { dirty: true },
@@ -237,6 +255,8 @@ async function persist(
 	writes = write.catch(() => undefined);
 	try {
 		await write;
+		// Saved where it belongs; what is shown now, and sent, is of another account.
+		if (db !== currentDatabase()) return false;
 		if (ticket === revision)
 			useBackgroundStore.setState({ value, error: null, ready: true });
 		if (!fromServer) onLocalChange?.();
@@ -244,7 +264,7 @@ async function persist(
 		if (value?.automatic) void followPalette();
 		return true;
 	} catch {
-		if (ticket === revision)
+		if (db === currentDatabase() && ticket === revision)
 			useBackgroundStore.setState({
 				value: committed,
 				error: "storage",
@@ -258,6 +278,8 @@ export function applyServerBackground(
 	sync: Pick<BackgroundSyncState, "updatedAt" | "sha256">,
 	expectedRevision: number,
 ): Promise<boolean> {
+	// Asked first: another account is another revision.
+	currentDatabase();
 	if (expectedRevision !== revision) return Promise.resolve(false);
 	return persist(value, false, sync);
 }
@@ -269,8 +291,8 @@ export function patchBackground(patch: Partial<BackgroundAdjustments>) {
 			true,
 		);
 }
-let uploadTicket = 0;
 export function beginBackgroundUpload() {
+	currentDatabase();
 	useBackgroundStore.setState({ busy: true, error: null });
 	return ++uploadTicket;
 }
@@ -279,6 +301,7 @@ export async function finishBackgroundUpload(
 	ticket: number,
 	value: ChatBackgroundValue,
 ): Promise<boolean> {
+	currentDatabase();
 	if (ticket !== uploadTicket) return false;
 	const stored = await persist(value, false);
 	if (ticket === uploadTicket) useBackgroundStore.setState({ busy: false });
@@ -288,21 +311,28 @@ export function failBackgroundUpload(ticket: number, error: BackgroundError) {
 	if (ticket === uploadTicket)
 		useBackgroundStore.setState({ busy: false, error });
 }
-/** Back to the picture that goes with the theme. */
+/** Back to the picture that goes with the theme. False when it could not, or when something was chosen since. */
 export async function restoreAutomaticBackground(
 	adjustments: Partial<BackgroundAdjustments> = DEFAULT_ADJUSTMENTS,
 ): Promise<boolean> {
-	uploadTicket++;
+	currentDatabase();
+	const ticket = ++uploadTicket;
+	const overtaken = () => {
+		currentDatabase();
+		return ticket !== uploadTicket;
+	};
 	useBackgroundStore.setState({ busy: false });
 	try {
-		return await persist(await automaticBackground(adjustments), false);
+		const value = await automaticBackground(adjustments);
+		return overtaken() ? false : await persist(value, false);
 	} catch {
-		useBackgroundStore.setState({ error: "storage" });
+		if (!overtaken()) useBackgroundStore.setState({ error: "storage" });
 		return false;
 	}
 }
 /** No picture at all, which is a choice too. */
 export async function resetChatBackground(): Promise<boolean> {
+	currentDatabase();
 	uploadTicket++;
 	useBackgroundStore.setState({ busy: false });
 	return persist(null, false);

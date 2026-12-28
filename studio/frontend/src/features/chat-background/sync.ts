@@ -13,6 +13,7 @@ import { isAutomatic, planBackgroundPull } from "./sync-plan";
 import {
 	applyServerBackground,
 	automaticBackground,
+	backgroundAccount,
 	backgroundRevision,
 	hydrateBackground,
 	isDefaultBackground,
@@ -36,11 +37,12 @@ function enqueue(task: () => Promise<void>) {
 
 async function push() {
 	const started = changes;
+	const account = backgroundAccount();
 	const value = useBackgroundStore.getState().value;
 	if (!value) {
 		const record = await clearChatBackground();
 		if (changes === started)
-			await writeBackgroundSync({ dirty: false, updatedAt: record.updatedAt });
+			await writeBackgroundSync({ dirty: false, updatedAt: record.updatedAt }, account);
 		return;
 	}
 	if (value.automatic) {
@@ -48,7 +50,7 @@ async function push() {
 		const { blob: _picture, ...adjustments } = value;
 		const record = await saveChatBackgroundAdjustments(adjustments);
 		if (changes === started)
-			await writeBackgroundSync({ dirty: false, updatedAt: record.updatedAt });
+			await writeBackgroundSync({ dirty: false, updatedAt: record.updatedAt }, account);
 		return;
 	}
 	let { sha256 } = await readBackgroundSync();
@@ -69,7 +71,7 @@ async function push() {
 	}
 	await recordUploadedImage(value.blob, sha256);
 	if (changes === started)
-		await writeBackgroundSync({ dirty: false, updatedAt: record.updatedAt });
+		await writeBackgroundSync({ dirty: false, updatedAt: record.updatedAt }, account);
 }
 
 async function pull() {

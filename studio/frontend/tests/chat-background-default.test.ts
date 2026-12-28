@@ -14,15 +14,32 @@ const shown = async (storage: any) => {
 };
 const choices = (rows: Map<string, any>) => [...rows.keys()].filter((key) => key !== "automatic");
 
-async function load(rows: Map<string, any>, theme: { palette: string; settled?: Promise<void> } = { palette: "standard" }) {
+type Theme = {
+  palette: string;
+  settled?: Promise<void>;
+  /** The account in the browser, and what each of the others keeps. */
+  account?: string;
+  stores?: Record<string, Map<string, any>>;
+  /** Holds the making of a picture, or a write, until it is let go. */
+  slow?: Promise<void>;
+  slowWrite?: Promise<void>;
+};
+
+async function load(rows: Map<string, any>, theme: Theme = { palette: "standard" }) {
   const dependencies: Record<string, any> = {
     Dexie: class {
+      rows: Map<string, any>;
+      constructor(name: string) { this.rows = theme.stores?.[name] ?? rows; }
       version() { return { stores() {} }; }
       close() {}
       table() {
+        const { rows } = this;
         return {
           get: async (key: string) => rows.get(key),
-          put: async (row: any) => { rows.set(row.id, row); },
+          put: async (row: any) => {
+            if (row.id === "current") await theme.slowWrite;
+            rows.set(row.id, row);
+          },
           delete: async (key: string) => { rows.delete(key); },
         };
       }
@@ -35,7 +52,7 @@ async function load(rows: Map<string, any>, theme: { palette: string; settled?: 
       return store;
     },
     useEffect() {},
-    accountDatabaseName: () => "test-background",
+    accountDatabaseName: () => theme.account ?? "test-background",
     sanitizeAdjustments: (value: any) => ({ ...value }),
     DEFAULT_ADJUSTMENTS: { visibility: 70 },
     TINT_VERSION: 1,
@@ -44,6 +61,7 @@ async function load(rows: Map<string, any>, theme: { palette: string; settled?: 
     whenPaletteSettled: () => theme.settled ?? Promise.resolve(),
     automaticPicture: async (palette: string) => {
       made.push(palette);
+      await theme.slow;
       return new Blob([palette === "standard" ? "built-in" : `built-in, ${palette}`]);
     },
   };
@@ -201,4 +219,114 @@ test("a starting picture that was saved before it followed the theme stays as it
   await storage.hydrateBackground();
   await storage.followPalette();
   assert.equal(storage.useBackgroundStore.getState().value.blob, saved);
+});
+
+function gate() {
+  let open!: () => void;
+  const wait = new Promise<void>((done) => { open = done; });
+  return { wait, open };
+}
+const ownPicture = () => new Map<string, any>([["current", { value: { blob: new Blob(["own"]) }, sha256: "x" }]]);
+
+test("the last choice wins over a restore that is still being made: a removal", async () => {
+  // Independent review: the honey picture came back, and was saved, after the removal.
+  for (const slow of [false, true]) {
+    const rows = ownPicture();
+    const making = gate();
+    const theme: Theme = { palette: "honey", ...(slow && { slow: making.wait }) };
+    const storage = await load(rows, theme);
+    await storage.hydrateBackground();
+    const restoring = storage.restoreAutomaticBackground();
+    const removing = storage.resetChatBackground();
+    await removing;
+    making.open();
+    assert.equal(await restoring, false);
+    assert.equal(await shown(storage), null);
+    assert.equal(rows.has("current"), false);
+    assert.equal(storage.useBackgroundStore.getState().error, null);
+  }
+});
+
+test("the last choice wins over a restore: a new picture, also one still being read", async () => {
+  const rows = ownPicture();
+  const making = gate();
+  const storage = await load(rows, { palette: "honey", slow: making.wait });
+  await storage.hydrateBackground();
+  const restoring = storage.restoreAutomaticBackground();
+  const upload = storage.beginBackgroundUpload();
+  making.open();
+  assert.equal(await restoring, false);
+  // The restore that gave up did not end the upload that took over.
+  assert.equal(storage.useBackgroundStore.getState().busy, true);
+  assert.equal(await storage.finishBackgroundUpload(upload, { blob: new Blob(["new"]) }), true);
+  assert.equal(await shown(storage), "new");
+  assert.equal(await rows.get("current").value.blob.text(), "new");
+});
+
+test("a restore after the others wins, and a change of how it looks does not stop it", async () => {
+  const rows = ownPicture();
+  const making = gate();
+  const storage = await load(rows, { palette: "honey", slow: making.wait });
+  await storage.hydrateBackground();
+  const upload = storage.beginBackgroundUpload();
+  await storage.resetChatBackground();
+  const first = storage.restoreAutomaticBackground();
+  const last = storage.restoreAutomaticBackground();
+  storage.patchBackground({ visibility: 20 });
+  making.open();
+  assert.deepEqual(await Promise.all([first, last]), [false, true]);
+  assert.equal(await storage.finishBackgroundUpload(upload, { blob: new Blob(["late"]) }), false);
+  assert.equal(await shown(storage), "built-in, honey");
+  assert.equal(rows.get("current").value.automatic, true);
+});
+
+test("what ends after a change of account writes nothing for the new one", async () => {
+  const late: Record<string, (storage: any, theme: Theme) => Promise<() => Promise<unknown>>> = {
+    "a restore": async (storage, theme) => {
+      const making = gate();
+      theme.slow = making.wait;
+      const restoring = storage.restoreAutomaticBackground();
+      return () => { making.open(); return restoring; };
+    },
+    "an upload": async (storage) => {
+      const upload = storage.beginBackgroundUpload();
+      return () => storage.finishBackgroundUpload(upload, { blob: new Blob(["of a"]) });
+    },
+    "a write": async (storage, theme) => {
+      const writing = gate();
+      theme.slowWrite = writing.wait;
+      const upload = storage.beginBackgroundUpload();
+      const saving = storage.finishBackgroundUpload(upload, { blob: new Blob(["of a"]) });
+      await new Promise((done) => setTimeout(done, 5));
+      return () => { writing.open(); return saving; };
+    },
+    "what the server had": async (storage) => {
+      const revision = storage.backgroundRevision();
+      return () => storage.applyServerBackground({ blob: new Blob(["of a"]) }, { updatedAt: 3, sha256: "s" }, revision);
+    },
+    "what was sent": async (storage) => {
+      const account = storage.backgroundAccount();
+      return () => storage.writeBackgroundSync({ dirty: false, updatedAt: 9 }, account);
+    },
+  };
+  for (const [what, start] of Object.entries(late))
+    // Whether the page already looked at the new account, or not yet.
+    for (const looked of [true, false]) {
+      const theme: Theme = { palette: "honey", account: "a", stores: { a: ownPicture(), b: new Map() } };
+      const storage = await load(new Map(), theme);
+      let sent = 0;
+      storage.setBackgroundChangeListener(() => { sent += 1; });
+      await storage.hydrateBackground();
+      const finish = await start(storage, theme);
+      theme.account = "b";
+      const hydrating = looked ? storage.hydrateBackground() : null;
+      await finish();
+      await hydrating;
+      await storage.hydrateBackground();
+      await new Promise((done) => setTimeout(done, 5));
+      assert.deepEqual(choices(theme.stores!.b), [], what);
+      assert.equal(await shown(storage), "built-in, honey", `${what}, ${looked}`);
+      assert.equal(sent, 0, what);
+      assert.equal(storage.useBackgroundStore.getState().busy, false, what);
+    }
 });
