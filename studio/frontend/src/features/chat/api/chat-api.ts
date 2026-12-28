@@ -375,7 +375,9 @@ async function parseJsonOrThrow<T>(
 ): Promise<T> {
   const body = await response.json().catch(() => null);
   if (!response.ok) {
-    const detail = (body as { detail?: unknown } | null)?.detail;
+    // "The card is busy" comes flat, without `detail` around it (gpu_busy_route).
+    const said = body as { detail?: unknown; error?: unknown } | null;
+    const detail = said?.detail ?? (said?.error === "gpu_busy" ? said : undefined);
     throw new LoadModelError(parseErrorText(response.status, body), response.status, detail);
   }
   const deferred = deferredError(body);

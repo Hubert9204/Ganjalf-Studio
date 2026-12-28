@@ -5,6 +5,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 
 import { registerBundlerResolver } from "./helpers/kit.ts";
+import { loadWithStubs } from "./helpers/module-stubs.ts";
 
 registerBundlerResolver();
 
@@ -72,6 +73,32 @@ test("the chat model says it in the body of its refusal", () => {
   assert.equal(cardBusyFor(refused({ error: "gpu_busy" }, 500)), null);
   const hook = src("features/chat/hooks/use-chat-model-runtime.ts");
   assert.match(hook, /wanted: \(\) => !abortCtrl\.signal\.aborted,\s+waiting: sayWaiting,/);
+});
+
+test("a chat model asked for while the card is busy waits, with the refusal as the server writes it", async () => {
+  // Seen live: gpu_busy_route sends the body flat, without `detail` around it, and the chat gave up at once.
+  const flat = { error: "gpu_busy", message: "Another account is generating.", retry_after: 2 };
+  const answers = [
+    { ok: false, status: 409, json: async () => flat },
+    { ok: true, status: 200, json: async () => ({ model: "a/b" }) },
+  ];
+  const nothing = () => new Proxy({}, { get: () => () => undefined });
+  const names = [...src("features/chat/api/chat-api.ts").matchAll(/from "([^"]+)"/g)].map((found) => found[1]);
+  const api = loadWithStubs<{ loadModel: (body: object, how: object) => Promise<{ model: string }> }>(
+    new URL("../src/features/chat/api/chat-api.ts", import.meta.url),
+    {
+      ...Object.fromEntries(names.map((name) => [name, nothing()])),
+      "@/features/auth": { authFetch: async () => answers.shift() },
+      "@/features/hf-auth": { prepareHfTokenForUse: async () => ({ proceed: true, token: null }) },
+      "@/lib/format-fastapi-error": { formatApiErrorBody: () => flat.message },
+      "@/lib/model-lifecycle-events": { withModelLoadNotice: (_: string, __: string, load: () => unknown) => load() },
+    },
+  );
+  let waits = 0;
+  const turn = (load: () => Promise<unknown>) =>
+    whenCardIsFree(load, { wanted: () => true, waiting: () => (waits += 1), ...quick });
+  assert.equal((await api.loadModel({ model_path: "a/b" }, { turn })).model, "a/b");
+  assert.equal(waits, 1);
 });
 
 test("every place that loads a model on the card waits: chat, automatic, compare, voice", () => {
