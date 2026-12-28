@@ -353,3 +353,20 @@ test("a number too large or too small to be held is never the same as another", 
   assert.equal(compare("1e300 A", "1e300 A"), "there");
   assert.equal(yes("La corrente è 3e999 A.", "La corrente di prova è 2e999 A (pagina 3).").verdict, "unsure");
 });
+
+test("a no about the same value in another unit is left to the reader", () => {
+  const no = (page: string, answer: string) => {
+    const result = `x__RAG_SOURCES__:${JSON.stringify([{ filename: "Dati.pdf", page: 3, text: page, chunkId: "1" }])}`;
+    const claim = claimsOf([
+      [
+        { type: "tool-call", toolName: "search_knowledge_base", result },
+        { type: "text", text: answer },
+      ],
+    ])[0];
+    return judge(claim, JSON.stringify({ verdict: "contradicted", quote: page })).verdict;
+  };
+  const page = "Il condensatore di filtro è da 470 nF.";
+  assert.equal(no(page, "Il condensatore di filtro è da 0,47 µF (pagina 3)."), "unsure");
+  assert.equal(no(page, "Il condensatore di filtro è da 470 pF (pagina 3)."), "contradicted");
+  assert.equal(no(page, "Il condensatore di uscita è da 470 nF (pagina 3)."), "contradicted");
+});

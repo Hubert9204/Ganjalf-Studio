@@ -366,10 +366,14 @@ export function judge(claim: Claim, reply: string): Judgement {
   const from = sourceOf(claim, quote);
   const shown = from ? { quote, page: from.page } : {};
   if (said.verdict === "missing") return { verdict: "missing" };
-  if (said.verdict === "contradicted")
-    return from
-      ? { verdict: "contradicted", ...shown }
-      : { verdict: "missing" };
+  if (said.verdict === "contradicted") {
+    if (!from) return { verdict: "missing" };
+    // Seen live: it called 0,47 µF another value and quoted the same 470 nF. The no is not to be trusted, nor a yes.
+    const converted =
+      sameElsewhere(claim).length > 0 &&
+      holds(claim, quote, decimalOf(from.text));
+    return { verdict: converted ? "unsure" : "contradicted", ...shown };
+  }
   if (said.verdict !== "supported" || !from) return { verdict: "unsure" };
   const { absent, unclear } = compared(claim);
   if (absent.length > 0)
