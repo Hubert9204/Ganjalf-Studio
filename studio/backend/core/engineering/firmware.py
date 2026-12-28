@@ -174,8 +174,8 @@ def simulate(
         reason = firmware_install.supported()
         raise EngineeringError(
             reason
-            or "PlatformIO is not installed: the owner of this computer can install it in Settings, Creative "
-            "Studio, Applications (about 60 MB to download)"
+            or "PlatformIO is not installed: the owner of this computer can install it from the menu of any project, "
+            "Creative Studio, Applications (about 60 MB to download)"
         )
     workdir = os.path.realpath(workdir)
     board, known = _board(arguments.get("board"))

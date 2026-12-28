@@ -140,6 +140,23 @@ def _run(text: str) -> tuple[int, int]:
     return -1, 0
 
 
+_FENCE = re.compile(r"^[ \t]*(`{3,}|~{3,})[ \t]*([\w+#-]*)[^\n]*$", re.M)
+# What stands in rows, one like the other, because it is data.
+_ROWS = {"json", "csv", "tsv", "yaml", "yml", "toml", "xml", "text", "txt", "markdown", "md", "html", "svg", "latex", "tex", ""}
+_FILLERS = {"none", "null", "true", "false", "undefined", "nan", "void", "zero", "pass"}
+
+
+def open_code(answer: str) -> tuple[int, str, str]:
+    """(where the code block still open begins, its marks, its language), or (-1, "", "")."""
+    at, marks, language = -1, "", ""
+    for m in _FENCE.finditer(answer or ""):
+        if at < 0:
+            at, marks, language = m.start(), m.group(1), m.group(2).lower()
+        elif m.group(1).startswith(marks) and not m.group(2):
+            at, marks, language = -1, "", ""
+    return at, marks, language
+
+
 def slip(answer: str, asked: str = "") -> tuple[int, bool]:
     """(where a slip into the same few words begins, whether it is certain), or (-1, False). Cheap enough for
     every token: the page is not shown a slip that has only begun, which most of the time is an ordinary "null,
@@ -151,8 +168,14 @@ def slip(answer: str, asked: str = "") -> tuple[int, bool]:
     words = _LETTERS.findall(text[-size:].lower())
     if not words or all(word in asked.lower() for word in words):
         return -1, False
-    # Rows of a table of values, in a program or in an answer that is data, are the user's business.
-    if (answer or "").count("```") % 2 or (answer or "").lstrip()[:1] in ("{", "["):
+    # Rows of a table of values, in a program or in an answer that is data, are the user's business. In a program
+    # "corrente = fine" eighty times is not: seen live, twice in thirteen.
+    if (answer or "").lstrip()[:1] in ("{", "["):
+        return -1, False
+    code, _marks, language = open_code(answer)
+    if code >= 0 and (
+        language in _ROWS or not any(len(w) > 3 and w not in _FILLERS for w in words)
+    ):
         return -1, False
     length = len(text) - start
     certain = length >= _SLIP_TIMES * size and length >= _SLIP_CHARS
@@ -160,8 +183,12 @@ def slip(answer: str, asked: str = "") -> tuple[int, bool]:
 
 
 def before_slip(answer: str, start: int) -> str:
-    """The answer up to the sentence or line the slip is in, to go on from there."""
+    """The answer up to the sentence or line the slip is in, to go on from there. In a program, up to where the
+    program begins: half of one cannot be joined to the rest on a page that has already shown more."""
     kept = answer[:start]
+    code = open_code(kept)[0]
+    if code >= 0:
+        return kept[:code]
     ends = [m.end() for m in re.finditer(r"[.!?:;]\s+|\n+", kept[-400:])]
     if ends:
         return kept[: len(kept) - len(kept[-400:]) + ends[-1]]

@@ -154,6 +154,9 @@ def test_a_slip_is_seen_as_it_begins_and_the_answer_goes_back_before_it():
         "a = [" + "0, " * 90,
         "| --- " * 90,
         "```\n" + "None, " * 90,
+        "```python\na = [\n" + "    None,\n" * 90,
+        "```python\na = [\n" + "    [0, 0, 0],\n" * 90,
+        "```csv\n" + "mela;pera;fico\n" * 90,
         '{"a": "' + "bla bla " * 90,
         "breve",
         "",
@@ -203,6 +206,31 @@ def test_the_answer_goes_on_from_before_the_slip(monkeypatch):
     assert page.endswith("Si divide l'orto in quattro aiuole. Fine.") and GOOD in page
     assert page.count("_AI") <= 2, page
     assert not [e for e in events if e["type"] == "quote_cut"]
+
+
+def test_a_program_that_slips_is_closed_and_written_again(monkeypatch):
+    """Seen live: "corrente = fine" eighty times, and the answer ended in the middle of a function."""
+    from test_length_truncated_reasoning_continuation import _run
+
+    start = "Ecco:\n\n```python\ndef cammino(griglia):\n    passi = []\n"
+    whole = "```python\ndef cammino(griglia):\n    return []\n```\n"
+    payloads: list[dict] = []
+    backend = _slipping_backend(
+        monkeypatch, [[start, *["    corrente = fine\n"] * 60], [whole]], payloads
+    )
+    page = _shown(_run(backend))
+    assert len(payloads) == 2
+    assert payloads[1]["messages"][-1] == {"role": "assistant", "content": "Ecco:\n\n"}
+    assert page.endswith(whole) and page.count("corrente = fine") <= 2
+    # What is on the page is closed: the second program does not end up inside the first.
+    assert thought_loops.open_code(page)[0] == -1 and page.count("```") == 4
+
+
+def test_the_code_block_still_open():
+    assert thought_loops.open_code("a\n```js\nlet a")[2] == "js"
+    assert thought_loops.open_code("a\n```js\nlet a\n```\nb")[0] == -1
+    assert thought_loops.open_code("````md\n```js\nlet a\n```\n")[1] == "````"
+    assert thought_loops.open_code("")[0] == -1
 
 
 def test_one_that_keeps_slipping_ends_and_says_so(monkeypatch):

@@ -43253,8 +43253,11 @@ class LlamaCppBackend:
                                 if _continuation_credits < _MAX_CONTINUATION_CREDITS:
                                     _continuation_credits += 1
                                 if _last_emitted and not _suppress_visible_output:
-                                    # The words the slip began with are on the page already.
-                                    yield {"type": "content", "text": _last_emitted + " …\n\n"}
+                                    # The words the slip began with are on the page already. A program is
+                                    # closed there, and written again whole.
+                                    _marks = _thought_loops.open_code(content_accum[:_slip_at])[1]
+                                    _seam = f" …\n{_marks}\n\n" if _marks else " …\n\n"
+                                    yield {"type": "content", "text": _last_emitted + _seam}
                                 yield {"type": "status", "text": ""}
                                 yield {"type": "status", "text": _ANSWER_LOOP_STATUS}
                                 continue
