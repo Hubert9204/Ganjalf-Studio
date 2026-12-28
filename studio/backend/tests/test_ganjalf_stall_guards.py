@@ -157,14 +157,15 @@ def test_an_answer_ended_for_repeating_itself_says_so(monkeypatch):
     words = [h._sse({"content": "In quattro_AI. "}) for _ in range(400)] + [h._done()]
     asked = [{"role": "user", "content": "scrivi una guida all'orto"}]
     tools = [{"type": "function", "function": {"name": "read_file"}}]
-    backend, payloads = h._backend_and_payloads(monkeypatch, [words])
+    # It is taken up from before the slip twice (test_ganjalf_thought_loops.py); one that slips every time ends.
+    backend, payloads = h._backend_and_payloads(monkeypatch, [words] * 3)
     events = h._run_tool_loop(backend, asked, tools, max_tool_iterations = 3, max_tokens = 4096)
-    assert len(payloads) == 1
+    assert len(payloads) == 3
     assert [e for e in events if e.get("type") == "quote_cut"] == [
         {"type": "quote_cut", "looped": True}
     ]
     shown = max((e["text"] for e in events if e.get("type") == "content"), key = len)
-    assert shown.count("quattro") < 120
+    assert shown.count("quattro") < 5
 
     # The same without tools, where nothing stopped it at all.
     backend, _ = h._backend_and_payloads(monkeypatch, [words])
