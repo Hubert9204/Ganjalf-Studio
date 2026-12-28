@@ -209,9 +209,24 @@ Richiesta del proprietario. Lo sfondo iniziale era blu per tutti, anche con un t
 
 *Resta così*:
 - Chi aveva solo regolato la visibilità dello sfondo iniziale ha salvato, con la versione di prima, l'immagine blu come propria. Non si può sapere se la voleva blu: resta, e «Abbina al tema» la cambia.
-- Un account nuovo nello stesso browser prende ancora il chiaro o lo scuro e i caratteri di chi c'era prima.
+- Un account nuovo nello stesso browser prendeva ancora il chiaro o lo scuro e i caratteri di chi c'era prima: corretto dopo, vedi la quinta revisione.
 - Sul telefono, nelle impostazioni, i pulsanti dello sfondo vanno su più righe.
 - *Non provato*: Safari, Firefox e l'app per il computer; il ripristino generale delle preferenze dal vivo; la resa con un lettore di schermo.
+
+### Quinta revisione, su `c5a3947`
+
+**Una scelta fatta mentre lo sfondo automatico si preparava veniva annullata** (`352bb9b`). «Abbina al tema» e subito dopo «Rimuovi»: lo sfondo tornava, e veniva salvato. Ora, prima di salvare, il ripristino controlla di essere ancora l'ultima scelta, con lo stesso contatore dei caricamenti. Il cambio di account lo fa scadere: ciò che finisce in ritardo non scrive niente per il nuovo account. Cercando questo è venuto fuori che anche un salvataggio lento poteva segnare lo sfondo del nuovo account come già scelto: corretto.
+
+**L'aspetto non passa più da un account all'altro** (H9, `7c62384`). Chiaro, scuro o sistema, colore, caratteri, colori propri e vetro restano nel browser fra un accesso e l'altro, perché la pagina si apra già vestita; un account nuovo li salvava come propri. Ora il browser sa di chi sono: se sono di un altro account, quello nuovo parte dalle impostazioni iniziali e quello già configurato ritrova le sue. Se non si sa di chi sono, non cambia niente.
+
+*Automatico*: quattro prove sulla corsa, tutte fallite con il codice di prima (rimozione, nuova immagine, preparazione lenta, cinque modi di finire dopo un cambio di account), e otto sull'aspetto: nuovo account, andata e ritorno fra account, browser nuovo, account rifatto con lo stesso nome, dati vecchi, server che non risponde.
+
+*Reale*, in un browser vero su un Ganjalf isolato con due account inventati: A chiaro, ciliegia, Georgia; B, nuovo nello stesso browser, scuro, standard, caratteri normali; B sceglie «Sistema»; A ritrova il suo; B ritrova il suo; A in un browser nuovo ritrova il suo. «Abbina al tema» e «Rimuovi» premuti insieme: resta rimosso, anche nell'altro browser.
+
+*Resta così*:
+- Fra l'accesso e la risposta del server la pagina è ancora, per un attimo, nell'aspetto di chi c'era prima. Non viene salvato.
+- Gli account nuovi che avevano già preso l'aspetto di un altro lo tengono: non si può sapere se ormai lo vogliono.
+- La lingua dell'interfaccia resta quella del browser: non fa parte dell'aspetto.
 
 ## Dal conto al pezzo alla relazione
 
@@ -333,7 +348,7 @@ Lo stato di ogni controllo è quello di GitHub sul commit indicato, non un riass
 
 ## Controlli
 
-Letti su GitHub il 28 dicembre alle 20:40. Un commit di soli documenti fa partire solo tre controlli: il codice è verde quando lo è l'ultimo commit che lo cambia. Un invio nuovo annulla i controlli lunghi ancora in corso su quello prima.
+Letti su GitHub il 28 dicembre alle 21:25. Un commit di soli documenti fa partire solo tre controlli: il codice è verde quando lo è l'ultimo commit che lo cambia. Un invio nuovo annulla i controlli lunghi ancora in corso su quello prima.
 
 | Commit | Stato |
 |---|---|
@@ -354,7 +369,8 @@ Letti su GitHub il 28 dicembre alle 20:40. Un commit di soli documenti fa partir
 | `b8b10cd` | 15 riusciti, 1 non previsto, 2 annullati o in corso all'ultima lettura: non completo |
 | `d0fb030`, solo documenti | i tre previsti riusciti |
 | `8a49709` | rosso atteso: un test sui pulsanti dello sfondo, corretto in `5e409af` |
-| `5e409af`, installato sul PC | appena partiti: non ancora verde |
+| `5e409af` | 10 riusciti, 1 non previsto, `Frontend CI` e `Backend CI` ancora in corso; nessun rosso |
+| `7c62384` | non ancora partiti all'ultima lettura: non verde |
 | `6399615` | uno rosso: un test che aspettava una risposta entro 0,1 secondi. Riprodotto, corretto senza togliere la verifica |
 
 Tutti e quattro i difetti sono corretti nei commit dopo. Il test che cadeva a caso fingeva morto il processo numero 4242: ogni tanto era il numero del processo che eseguiva i test. Riprodotto, poi corretto; nessuna verifica è stata tolta.
