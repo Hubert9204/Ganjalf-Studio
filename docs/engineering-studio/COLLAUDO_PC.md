@@ -217,7 +217,7 @@ scritta. Il modello è minuscolo e scrive parole a caso: qui conta che non se ne
 
 Vale per i modelli locali. Con quelli esterni una risposta normale non è stata provata.
 
-## Ricerca della pagina giusta, 26 e 27 dicembre 2026: criterio non superato
+## Ricerca della pagina giusta, primo campione, 26 e 27 dicembre 2026: criterio non superato
 
 Il criterio del piano chiede la **pagina**, non il documento, su almeno 40 domande. Le 25 del giorno prima guardavano il documento, quindi non si riusano. Metodo:
 
@@ -263,6 +263,43 @@ Delle 7 restanti, cinque citano un'altra pagina che tratta la stessa cosa, una h
 tabella non sostituisce il criterio: dice che cosa vede chi usa Ganjalf.
 
 Con dodici chat in coda la pagina è rimasta utilizzabile, e diceva quante risposte c'erano davanti: il blocco visto il 26 non si ripete.
+
+## Ricerca della pagina giusta, secondo campione, 28 dicembre 2026: criterio superato, sulla soglia
+
+Fra le due misure: i risultati vengono riordinati da un secondo modello ([RAPPORTO_2026-12-27.md](RAPPORTO_2026-12-27.md)) e Qwen ha finito di leggere tutte le slide disegnate. Criterio, soglia e regola sono quelli di prima.
+
+**Ordine dei fatti**, scritto mentre accadevano:
+
+1. 27 dicembre: ricerca fissata (`151aad8`), poi regola e programma del sorteggio scritti e la loro impronta conservata. Sul PC `1453add`, dove la ricerca è la stessa; CI verde.
+2. 28 dicembre, 00:03: lettura delle dispense verificata documento per documento. Su 126 documenti nessuna pagina da leggere, letta in parte o abbandonata. In 29 pagine lettura e testo stampato differiscono: sono lette, cercabili e segnalate.
+3. 00:05: sorteggio con il seme già scritto, fra i documenti **mai usati** nel primo campione. Quaranta documenti diversi, un punto per ciascuno.
+4. Qwen apre le pagine e scrive le domande, con lo stesso testo di richiesta della prima volta. Nessuna scartata o riscritta: una è così vaga che non si capisce di quale esercizio parli, una ha un refuso.
+5. 00:35: domande chiuse, impronta SHA-256 `e5a43428a37d…` annotata prima della prima ricerca e ricontrollata dopo l'ultima.
+6. 00:38-00:52: una ricerca per domanda, copiata identica, cinque risultati, nessun filtro. Posti letti dai risultati grezzi.
+
+| | Pagina giusta fra le prime cinque |
+|---|---|
+| Richiesto dal piano | 34 su 40 (85%) |
+| Primo campione, 27 dicembre | 26 su 40 (65%) |
+| **Secondo campione** | **34 su 40 (85%)**: 29 al primo posto, 1 al secondo, 3 al terzo, 1 al quarto |
+
+**Superato, ma senza margine.** Una domanda in meno e non lo era. Con 40 domande l'incertezza è larga: la percentuale vera può stare fra il 71 e il 93% (intervallo di Wilson al 95%). Su altre dispense può andare diversamente.
+
+**Nella condizione meno favorevole.** Accanto a Qwen la scheda video aveva 150-160 MB liberi e al riordino ne servono quasi 600: ha lavorato il processore, su 30 brani invece di 100, in circa 10 secondi a ricerca. Non è stata ripetuta con la scheda libera: la misura è una. (La memoria libera è stata letta subito dopo l'ultima ricerca, su quattro domande diverse; i tempi durante la misura erano gli stessi.)
+
+Le sei mancate: in due c'erano altre pagine dello stesso documento sullo stesso argomento, una era la domanda vaga, una pagina di una lezione a mano è rimasta dietro un libro, due hanno trovato altri documenti che parlano della stessa cosa. Per la regola non contano, neppure quelle vicine.
+
+Il testo della regola diceva 123 documenti, 63 mai usati. L'elenco nel programma, scritto e chiuso insieme alla regola, ne ha 121 e 61: ha fatto fede il programma, e la differenza è stata annotata prima di scrivere le domande.
+
+**Le stesse 40 domande nell'uso normale**, cinque per messaggio, senza istruzioni sulla ricerca:
+
+| | Primo campione | Secondo |
+|---|---|---|
+| La risposta cita la pagina da cui è nata la domanda | 33 su 40 | **35 su 40** |
+| Pagine citate che non esistono | 0 | **0** |
+
+Tre delle sei mancate dalla ricerca singola Qwen le ha trovate cercando ancora. Delle cinque non citate, tre rispondono da un'altra pagina che dice la stessa cosa (in un caso la stessa diapositiva in un altro documento), una da altre pagine sullo stesso argomento, una ha scelto un altro
+esercizio, avvertendo che ce n'erano diversi. In una chat Qwen ha cercato sul web la parola «none» e sotto la risposta sono comparse cinque fonti che non c'entrano: difetto minore, non corretto.
 
 ## Archivio da 1, 5 e 20 GB, 26 dicembre 2026
 

@@ -76,7 +76,7 @@ La ricerca trova i brani per parole e per significato. Un secondo modello può p
 
 - **Accenderlo:** Impostazioni, Generali, Documenti e RAG, «Riordina i risultati». Il modello (`bge-reranker-v2-m3`, 636 MB, Apache-2.0) si scarica da lì; Ganjalf non lo scarica mai da solo. Vale per tutti gli account.
 - **Senza modello, spento o in errore:** la ricerca è quella di prima, e la riga nelle Impostazioni dice perché.
-- **Scheda video:** la usa solo se c'è posto in quel momento, circa 500 MB, senza scaricare niente. La restituisce dopo un minuto o appena serve a un modello, a un'immagine o a un rendering. Se non c'è posto lavora il processore, su meno brani.
+- **Scheda video:** la usa solo se c'è posto in quel momento, circa 500 MB, senza scaricare niente. La restituisce dopo un minuto o appena serve a un modello, a un'immagine o a un rendering. Se non c'è posto lavora il processore, su meno brani: ogni ricerca dura circa 10 secondi invece di uno. Succede dopo molte ore con lo stesso modello caricato; ricaricarlo libera la memoria.
 - **Permessi:** legge solo ciò che la ricerca ha già trovato per quell'account.
 - **Provarlo:** nella knowledge base, «Prova la ricerca» mostra le pagine trovate senza interrogare il modello della chat. Con la pagina attesa dopo « => » conta quante volte sta fra le prime cinque.
 - **Dove non agisce:** nella ricerca web, nelle conversazioni passate e nei brani aggiunti da soli all'inizio di un messaggio.

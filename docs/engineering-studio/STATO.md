@@ -4,14 +4,14 @@
 |---|---|
 | M0 analisi | completata il 24/12/2026; restano le misure sul PC |
 | M1 primo utente esterno | falle di rete chiuse, confermato sul PC del proprietario con un modello vero; rete persa durante una risposta provata in laboratorio; manca l'uso da fuori |
-| M2 knowledge base | prima parte fatta (sotto); la ricerca della pagina giusta è al 65%, sotto l'85% richiesto |
+| M2 knowledge base | prima parte fatta (sotto); la ricerca trova la pagina giusta in 34 domande su 40, l'85% richiesto, senza margine |
 | M3 fonti | prima parte provata con un modello vero e dispense vere: formule, domande senza risposta, istruzioni nascoste (COLLAUDO_PC.md); nessuna pagina inesistente su 40 risposte |
 | M4 strumenti | conti con le unità, simulazione analogica e digitale collegate (sotto); provate con un modello vero; mancano KiCad e PlatformIO |
 | M5-M8 | non iniziate |
 | M9 riscontri | segnalazioni raccolte; trasformarle in prove è ancora un lavoro a mano |
 | Multidisciplinare | registro delle capacità, termica, travi e tubi: verificati automaticamente; mobile e mensola provati dal vivo con Qwen, il resto solo su carta; nessun confronto con misure vere ([MULTIDISCIPLINARE.md](MULTIDISCIPLINARE.md)) |
 
-## Criteri per il primo rilascio, 26 dicembre 2026
+## Criteri per il primo rilascio, 28 dicembre 2026
 
 Sono quelli scritti in [PIANO.md](PIANO.md) prima di cominciare. Non sono stati cambiati.
 
@@ -22,14 +22,14 @@ Sono quelli scritti in [PIANO.md](PIANO.md) prima di cominciare. Non sono stati 
 | M1: un lavoro sopravvive alla perdita di rete | **sì**, in laboratorio: 20, 90 e 220 secondi, nessuna parola persa |
 | M1: il proprietario ferma i lavori altrui; guida scritta | **sì** |
 | M2: originali intatti, ripresa, file cambiati riletti | **sì**, test automatici e server vero |
-| M2: pagina giusta fra le prime cinque nell'85% di almeno 40 domande | **no**: 26 su 40 (65%), misurato una volta su domande mai viste. Nell'uso normale, con più ricerche, la risposta cita la pagina giusta in 33 su 40 ([COLLAUDO_PC.md](COLLAUDO_PC.md)) |
+| M2: pagina giusta fra le prime cinque nell'85% di almeno 40 domande | **sì, sulla soglia**: 34 su 40 (85%) il 28 dicembre, misurato una volta su domande nuove. Il primo tentativo, il 27, era 26 su 40 e resta agli atti. Nell'uso normale la risposta cita la pagina giusta in 35 su 40 ([COLLAUDO_PC.md](COLLAUDO_PC.md)) |
 | M2: 1, 5 e 20 GB indicizzati e misurati | **sì**, sul PC del proprietario: 20 GB in 49 minuti, 2,3 GB di RAM, 1 GB di memoria video ([COLLAUDO_PC.md](COLLAUDO_PC.md)) |
 | M3: 10 formule su 10 | **sì**, al terzo giro |
 | M3: domande senza risposta dichiarate; istruzioni nascoste ignorate | **sì**, 10 su 10; una prova |
 | M3: 0 pagine inesistenti citate su 40 risposte | **sì**, 0 su 40 |
 | «Segnala un errore» | **sì** |
 
-Ne manca uno su undici. Il merge in `main` è una decisione del proprietario.
+Undici su undici. Il merge in `main` aspetta l'approvazione esplicita del proprietario.
 
 ## Fatto nella notte del 24/12
 
@@ -90,13 +90,15 @@ Ne manca uno su undici. Il merge in `main` è una decisione del proprietario.
 | Sei o più chat che scrivono insieme in una finestra | il browser finiva i collegamenti: «server non raggiungibile», nemmeno ricaricando | due flussi aperti, le altre a turno, senza perdere un evento | difetto visto dal vivo; test automatici; rivisto dal vivo con dodici chat |
 | Appunti scritti a mano e slide salvate come disegni | nell'indice c'era ciò che Tesseract crede di leggere («Paorory», «Prowuerior») o solo la riga stampata in fondo, e il documento risultava letto | li legge il modello visivo caricato, una pagina alla volta e solo quando nessuna chat lavora; accanto al documento c'è scritto quali pagine mancano, in Lavori quante | difetto visto dal vivo; test automatici con un modello simulato; dal vivo lette 28 lezioni, nessuna pagina fallita, e le quattro domande che vi cadevano trovano la pagina |
 | Lettura di una pagina interrotta | tempo scaduto, risposta troncata o pagina non disegnata contavano come pagina letta | è letta solo una risposta conclusa dal modello; una parte si tiene, si segna come parte e si riprova fino a tre volte, anche dopo un riavvio; poi il documento dice che cosa non è stato letto | revisione indipendente, riprodotto; test automatici |
-| Domanda in italiano su dispense in inglese | vincevano le pagine italiane di qualunque materia, perché dicono «quale», «quando», «si usa» | le parole contano per quanto della domanda coprono; la preferenza del modello di ricerca per la lingua della domanda viene compensata; il modello di chat aggiunge la stessa domanda in inglese | difetto visto dal vivo su 20 domande di studio; test automatici; misura finale 26 su 40 |
+| Domanda in italiano su dispense in inglese | vincevano le pagine italiane di qualunque materia, perché dicono «quale», «quando», «si usa» | le parole contano per quanto della domanda coprono; la preferenza del modello di ricerca per la lingua della domanda viene compensata; il modello di chat aggiunge la stessa domanda in inglese | difetto visto dal vivo su 20 domande di studio; test automatici; prima misura finale 26 su 40 |
+| Brani giusti trovati, ma in fondo ai risultati | contavano solo i primi cinque, e il quinto posto era spesso di una pagina che parlava d'altro | un secondo modello, sul computer del proprietario, legge ogni brano accanto alla domanda e mette per primi quelli che rispondono; si può spegnere, e senza posto sulla scheda video lavora il processore ([RAPPORTO_2026-12-27.md](RAPPORTO_2026-12-27.md)) | test automatici; motore vero in laboratorio; sul PC seconda misura finale 34 su 40 |
 
 Prova con due browser e un server vero: il proprietario assegna `Dispense`, l'ospite la trova, cerca e apre i documenti; un secondo ospite riceve
 404 su ricerca e documenti; l'ospite che prova a collegare una cartella da solo riceve 403.
 
 ## Limiti noti
 
+- Quando la scheda video è quasi piena, com'è dopo ore di lavoro con Qwen, il riordino passa al processore e ogni ricerca dura circa 10 secondi invece di uno. Ricaricare il modello lo risolve.
 - Una pagina con centinaia di migliaia di tratti o di caratteri rallenta ancora tutti mentre viene *indicizzata* (100.000 caratteri: 16,5 secondi al peggio): l'indicizzazione non è in un processo a parte.
 - Gli appunti a mano sono letti da un modello: può sbagliare. Il passaggio lo dice, e la pagina si può aprire.
 - Un programma dell'ospite non può aprire porte né collegarsi a un proprio server locale: non può provare un sito nel terminale.
