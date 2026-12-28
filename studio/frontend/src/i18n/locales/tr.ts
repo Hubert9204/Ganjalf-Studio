@@ -18,6 +18,7 @@ export const tr = {
     unsure: "Net değil: sayfayı kendiniz okuyun.",
     unread: "O sayfa bu sohbette okunmadı.",
     changed: "Belge burada okunduktan sonra değişti: yeniden sorun.",
+    misquoted: "Belge bunu söylüyor, ama tırnak içindeki sözler ona ait değil:",
     page: "(s. {page})",
     caution: "Kullanılan model yapıyor; burada da yanılabilir. Önemliyse sayfayı açın.",
   },

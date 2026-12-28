@@ -227,3 +227,63 @@ test("a sentence that moved to another page does not confirm the old one", () =>
   const api = readFileSync(new URL("../src/features/rag/api/rag-api.ts", import.meta.url), "utf8");
   assert.match(api, /page: one\.page,\s+opened: one\.opened === true,/);
 });
+
+const LESSON: [string, number, string] = [
+  "Corso/L3-Pompe_e_portate (2026).pdf",
+  4,
+  "While valves may save 10-50 % of the energy, a slower pump has been reported to save orders of\nmagnitude more. Slower means quieter.",
+];
+
+test("a document that is named without a page is read again too", () => {
+  const all = claimsOf([
+    [
+      search(LESSON, PUMP),
+      said(
+        "Lo dice la lezione L3: una pompa più lenta risparmia molto di più delle valvole. " +
+          "Il manuale Pompa_QA77 vuole i cuscinetti ingrassati ogni 900 ore con 14 g di grasso. " +
+          "La pompa CL3 è rossa e sta in fondo al corridoio. Una pompa lenta consuma meno di una veloce.",
+      ),
+    ],
+  ]);
+  assert.deepEqual(
+    all.map((one) => [one.passages.map((passage) => passage.page), one.text.slice(0, 12)]),
+    [
+      [[4], "Lo dice la l"],
+      [[2], "Il manuale P"],
+    ],
+  );
+  const [lesson, manual] = all;
+  assert.equal(
+    judge(lesson, reply("supported", "a slower pump has been reported to save orders of magnitude more")).verdict,
+    "supported",
+  );
+  assert.equal(
+    judge(manual, reply("supported", "Ingrassare i cuscinetti ogni 900 ore con 14 g di grasso")).verdict,
+    "supported",
+  );
+});
+
+test("words between quotation marks have to be the ones of the document, seen live", () => {
+  const quote = "a slower pump has been reported to save orders of magnitude more";
+  const verdict = (text: string) =>
+    judge(claimsOf([[search(LESSON), said(text)]])[0], reply("supported", quote)).verdict;
+  assert.equal(
+    verdict('Lo dice la L3 ("a slower pump has orders of magnitude more impact than valves").'),
+    "misquoted",
+  );
+  assert.equal(verdict(`La L3 scrive «${quote}», e vale anche qui.`), "supported");
+  assert.equal(
+    verdict("La L3 scrive “a slower pump has been reported to save […] magnitude more” delle valvole."),
+    "supported",
+  );
+  // Two or three words between marks are a way of saying, not a quotation.
+  assert.equal(verdict('La L3 parla di una pompa "più lenta" che risparmia di più.'), "supported");
+  // What the model does not find is not found, whatever its marks.
+  assert.equal(
+    judge(
+      claimsOf([[search(LESSON), said('Lo dice la L3 ("the pump is blue and very expensive to buy").')]])[0],
+      reply("missing"),
+    ).verdict,
+    "missing",
+  );
+});

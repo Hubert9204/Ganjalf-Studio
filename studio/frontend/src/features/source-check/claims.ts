@@ -48,7 +48,9 @@ export type Verdict =
   | "numbers"
   | "unsure"
   | "unread"
-  | "changed";
+  | "changed"
+  /** It says so, and the words between quotation marks are not its words. */
+  | "misquoted";
 export interface Judgement {
   verdict: Verdict;
   quote?: string;
@@ -214,7 +216,20 @@ function nameOf(filename: string): string {
   return last.replace(/\.\w{1,5}$/, "").toLowerCase();
 }
 
-/** The sentences of the last message that name a page of a document read in this chat. */
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Whether a sentence names a document: by its name, or by the code it begins with, "la lezione L7". */
+function names(said: string, filename: string): boolean {
+  const name = nameOf(filename);
+  if (name.length > 3 && said.includes(name)) return true;
+  const code = /^\p{L}{1,4}\d{1,3}(?=[-_ .])/u.exec(name)?.[0];
+  return (
+    code !== undefined &&
+    new RegExp(`(?<![\\p{L}\\p{N}])${escaped(code)}(?![\\p{L}\\p{N}])`, "u").test(said)
+  );
+}
+
+/** The sentences of the last message that name a page of a document read in this chat, or the document. */
 export function claimsOf(messages: readonly (readonly Part[])[]): Claim[] {
   const read = passagesRead(messages.flat());
   if (read.length === 0) return [];
@@ -226,19 +241,25 @@ export function claimsOf(messages: readonly (readonly Part[])[]): Claim[] {
   const decimal = decimalOf(answer);
   for (const text of sentences(answer)) {
     const pages = pagesInText(text);
-    const words = text.replace(PLACE, " ").match(/\p{L}{2,}/gu) ?? [];
+    const words = text
+        .replace(PLACE, (aside) => (pagesInText(aside).length > 0 ? " " : aside))
+        .match(/\p{L}{2,}/gu) ?? [];
+    const said = text.toLowerCase();
+    const named = read.filter((one) => names(said, one.filename));
     if (
-      pages.length === 0 ||
+      (pages.length === 0 && named.length === 0) ||
       words.length <
         (quantitiesIn(text).some((one) => one.unit)
           ? FEWEST_WITH_A_MEASURE
           : FEWEST_WORDS)
     )
       continue;
-    let passages = read.filter((one) => pages.includes(one.page));
-    const said = text.toLowerCase();
-    const named = passages.filter((one) => said.includes(nameOf(one.filename)));
-    if (named.length > 0) passages = named;
+    let passages = named;
+    if (pages.length > 0) {
+      const there = read.filter((one) => pages.includes(one.page));
+      const both = there.filter((one) => named.includes(one));
+      passages = both.length > 0 ? both : there;
+    }
     claims.push({ text, pages, passages, ...(decimal && { decimal }) });
   }
   return claims.slice(0, MOST_CLAIMS);
@@ -544,6 +565,23 @@ function holds(claim: Claim, quote: string, from: Anchored[]): boolean {
   });
 }
 
+const QUOTED = /[«“"]([^«»“”"]{12,})[»”"]/gu;
+const FEWEST_QUOTED = 4;
+
+/** Whether what the sentence puts between quotation marks is in its passages, word by word; "…" may stand for a part. */
+function quotedRight(claim: Claim): boolean {
+  const pages = claim.passages.map((one) => bare(one.text));
+  return [...claim.text.matchAll(QUOTED)]
+    .map((one) => one[1])
+    .filter((text) => (text.match(/\p{L}{2,}/gu) ?? []).length >= FEWEST_QUOTED)
+    .every((text) =>
+      text
+        .split(CUT)
+        .map(bare)
+        .every((piece) => pages.some((page) => page.includes(piece))),
+    );
+}
+
 export function judge(claim: Claim, reply: string): Judgement {
   if (claim.passages.length === 0) return { verdict: claim.changed ? "changed" : "unread" };
   const start = reply.lastIndexOf("{");
@@ -572,5 +610,6 @@ export function judge(claim: Claim, reply: string): Judgement {
   // The page may have the number for something else: the words that decide have to hold it too.
   if (unclear || !holds(claim, quote, from))
     return { verdict: "unsure", ...shown };
+  if (!quotedRight(claim)) return { verdict: "misquoted", ...shown };
   return { verdict: "supported", ...shown };
 }

@@ -16,6 +16,7 @@ const LABEL: Record<Verdict, TranslationKey> = {
   unsure: "sourceCheck.unsure",
   unread: "sourceCheck.unread",
   changed: "sourceCheck.changed",
+  misquoted: "sourceCheck.misquoted",
 };
 const MARK: Record<Verdict, string> = {
   supported: "✓",
@@ -25,6 +26,7 @@ const MARK: Record<Verdict, string> = {
   unsure: "?",
   unread: "?",
   changed: "?",
+  misquoted: "?",
 };
 const LONGEST = 160;
 interface Done {

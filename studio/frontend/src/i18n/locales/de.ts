@@ -18,6 +18,7 @@ export const de = {
     unsure: "Unklar: Lies die Seite selbst.",
     unread: "Diese Seite wurde in diesem Chat nicht gelesen.",
     changed: "Das Dokument wurde geändert, nachdem es hier gelesen wurde: Frage noch einmal.",
+    misquoted: "Das Dokument sagt es, aber die Wörter in Anführungszeichen sind nicht seine:",
     page: "(S. {page})",
     caution: "Geprüft vom verwendeten Modell, das sich auch hier irren kann. Öffne bei Wichtigem die Seite.",
   },
