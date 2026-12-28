@@ -33,7 +33,8 @@ _MAX_CODE = 200_000
 
 GUIDE = """\
 A wall shelf or bracket, a hook, a box with a lid, a plate with holes, a ring are already drawn, lying the right way to
-be printed, screw holes included. Do not draw them or work out how the layers run: build with the sizes, and stop reading:
+be printed; shelf and hook already have two holes for wall screws of the size you give. Do not draw them or work out how
+the layers run: build with the sizes, and stop reading:
   {"action": "build", "name": "gancio", "ready": {"shape": "hook", "reach": 50, "thickness": 12, "width": 25, "screw": 4}}
 Its script is saved beside it: to change something the sizes do not cover, edit that. The rest is for anything else.
 
