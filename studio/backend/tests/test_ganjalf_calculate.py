@@ -317,3 +317,98 @@ def test_tolerances_of_a_rise():
         {"steps": ["P = 1 W", "rise = P * 50 degC/W in degC"], "tolerances": {"P": 10}}
     )
     assert said["worst_cases"]["rise"] == "45 degC to 55 degC"
+
+
+def _last(*steps, **more):
+    said = programs.guarded(lambda: calculate.simulate({"steps": list(steps), **more}))
+    return list(said["results"].values())[-1] if said["ok"] else said["error"]
+
+
+@pytest.mark.parametrize(
+    "steps, value",
+    [
+        # Kelvin given alone and asked in degrees: these came back as 300, 273.15 and 0 degC.
+        (["T = 300 K in degC"], "26.85 degC"),
+        (["T = 273.15 K in degC"], "0 degC"),
+        (["T = 0 K in degC"], "-273.15 degC"),
+        (["T = 300 K", "t = T in °C"], "26.85 degC"),
+        (["T = 27 degC in K"], "300.15 K"),
+        (["T = -40 degC in K"], "233.15 K"),
+        (["T = -40 degC in degC"], "-40 degC"),
+        # One in kelvin, one in degrees: only a difference makes sense of it, or only a temperature.
+        (["T = 300 K", "temp = 20 degC", "delta = T - temp in degC"], "6.85 degC"),
+        (["T = 300 K", "temp = 20 degC", "delta = temp - T in degC"], "-6.85 degC"),
+        (["hot = 85 degC + 10 K in degC"], "95 degC"),
+        (["a = 5 K", "b = 10 K", "hot = 20 degC + a + b in degC"], "35 degC"),
+        (["hot = 20 degC + (60 degC - 40 degC) in degC"], "40 degC"),
+        (["a = 60 degC - 40 degC", "b = 30 degC - 25 degC", "both = a + b in degC"], "25 degC"),
+        (["m = (-10 degC + 20 degC)/2 in degC"], "5 degC"),
+        (["m = (10 degC + 20 degC + 60 degC)/3 in degC"], "30 degC"),
+        (["m = 0.25*20 degC + 0.75*60 degC in degC"], "50 degC"),
+        (["m = (20 degC + 30 degC)/2", "d = m - 20 degC in degC"], "5 degC"),
+        (["R = 2 K/W", "hot = 25 degC + 3 W * R in degC"], "31 degC"),
+        (["R = 2 degC/W", "rise = 3 W * R in degC"], "6 degC"),
+        (["q = 10 W/(5 W/(m^2*degC) * 1 m^2) in degC"], "2 degC"),
+        (["hot = 25 degC + 10 W/(5 W/(m^2*K) * 1 m^2) in degC"], "27 degC"),
+        (["R = 45 K/1.5 W in degC/W"], "30 degC/W"),
+        (["r = sqrt((3 K/W*1 W)^2 + (4 K/W*1 W)^2) in degC"], "5 degC"),
+        (["top = max(20 degC, 35 degC) in degC"], "35 degC"),
+        (["off = abs(20 degC - 35 degC) in degC"], "15 degC"),
+        (["down = -5 K in degC"], "-5 degC"),
+        (["T = 20 degC", "T2 = T*3 W/(1 W) - T*2 W/(1 W) in degC"], "20 degC"),
+        (["x = 5 V", "T = 300 K", "same = x*T/x in degC"], "26.85 degC"),
+        (["a = 300 K", "b = a - a in degC"], "0 degC"),
+        (["k = 5 mK", "warm = 20 degC + k in degC"], "20.005 degC"),
+        (["T = 293.15 K * 1 W / (1 W) in degC"], "20 degC"),
+    ],
+)
+def test_a_temperature_and_a_difference_are_told_apart(steps, value):
+    assert _last(*steps) == value
+
+
+@pytest.mark.parametrize(
+    "steps, kelvin, temperature, difference",
+    [
+        # The units alone do not say which: both are given, and never one of them as if it were sure.
+        (["d = 350 K - 300 K in degC"], "50", "-223.15", "50"),
+        (["m = (300 K + 350 K)/2 in degC"], "325", "51.85", "325"),
+        (["x = 60 degC - 10 K in degC"], "323.15", "50", "323.15"),
+        (["x = 300 K * 2 in degC"], "600", "326.85", "600"),
+        (["q = 10 W/(5 W/(m^2*K) * 1 m^2) in degC"], "2", "-271.15", "2"),
+        (["n = 1 mol", "T = 2494.2 J/(n * 8.314 J/(mol*K)) in degC"], "300", "26.85", "300"),
+        (["E = 300 K * k_B", "T = E/k_B in degC"], "300", "26.85", "300"),
+    ],
+)
+def test_what_can_be_either_is_said_to_be_either(steps, kelvin, temperature, difference):
+    said = calculate.simulate({"steps": steps})
+    assert _last(*steps) == (
+        f"{kelvin} K: as a temperature {temperature} degC, as a difference {difference} degC"
+    )
+    assert "temperature or a difference" in said["note"]
+
+
+def test_two_temperatures_added_are_refused():
+    for step in ("s = 20 degC + 30 degC in degC", "s = 20 degC + 30 degC + 5 K in degC"):
+        assert "their mean or their difference" in _last(step)
+    # As a passage to a mean it is fine, and in kelvin it is only a number, with a note.
+    assert _last("s = 20 degC + 30 degC", "m = s/2 in degC") == "25 degC"
+
+
+def test_kelvin_alone_says_how_it_was_read():
+    said = calculate.simulate({"steps": ["T = 300 K in degC"]})
+    assert "read as a temperature" in said["note"]
+    assert "note" not in calculate.simulate({"steps": ["hot = 85 degC + 10 K in degC"]})
+
+
+def test_an_absolute_temperature_that_is_scaled_is_told():
+    said = calculate.simulate({"steps": ["T1 = 20 degC", "T2 = T1 * 1.2 in degC"]})
+    assert said["results"]["T2"] == "78.63 degC" and said["note"].startswith("T2: a value in degC")
+
+
+def test_a_percent_of_a_temperature_is_refused():
+    given = ["T = 20 degC", "R = 2 K/W", "hot = T + 3 W * R in degC"]
+    assert "both ends" in _last(*given, tolerances = {"T": 5})
+    said = calculate.simulate({"steps": given, "tolerances": {"R": 50}})
+    assert said["worst_cases"]["hot"] == "23 degC to 29 degC"
+    said = calculate.simulate({"steps": ["T = 300 K in degC"], "tolerances": {"T": 1}})
+    assert said["worst_cases"]["T"] == "23.85 degC to 29.85 degC"

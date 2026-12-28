@@ -58,19 +58,58 @@ TOOL = {
 }
 
 
+@dataclass(frozen = True, eq = False)
+class Heat:
+    """What a value has of a temperature: 20 degC is one, 20 degC - 5 degC is a difference, 300 K can be either.
+
+    It goes through the arithmetic with the value, so nothing is guessed from the number that comes out.
+    """
+
+    # How many temperatures are in it: 1 in 20 degC, 0 in a difference, 2 in the sum that makes a mean.
+    count: float = 0.0
+    # The numbers written in K that may be a temperature or a step, each with how many times it is in here.
+    maybe: tuple[tuple[Any, float], ...] = ()
+    # Made with a unit "per K", or with a formula: J/(mol*K) wants a temperature, W/(m^2*K) a difference.
+    open: bool = False
+    # A temperature went into a product or a formula with its whole value, 20 degC = 293.15 K.
+    whole: bool = False
+    summed: bool = False
+
+    @property
+    def none(self) -> bool:
+        return not (self.count or self.maybe or self.open or self.whole)
+
+    def times(self, factor: float) -> Heat:
+        if factor == 1 or self.none:
+            return self
+        count = self.count * factor
+        maybe = tuple((of, n * factor) for of, n in self.maybe if n * factor)
+        summed = self.summed and not math.isclose(count, 1, rel_tol = 1e-9)
+        return Heat(count, maybe, self.open, self.whole, summed)
+
+
+_COLD = Heat()
+
+
 @dataclass(frozen = True)
 class Quantity:
     value: float
     dims: tuple[float, ...] = _NONE
+    heat: Heat = _COLD
 
     @property
     def plain(self) -> bool:
         return self.dims == _NONE
 
 
+_PER_KELVIN = BASE.index("K")
+
+
 def _dims(**powers: float) -> tuple[float, ...]:
     return tuple(float(powers.get(name, 0)) for name in BASE)
 
+
+_TEMPERATURE = _dims(K = 1)
 
 # name: (size in SI, dimensions, whether it takes a prefix)
 _W = _dims(kg = 1, m = 2, s = -3)
@@ -152,7 +191,7 @@ _PREFIXES = {
 _CONSTANTS = {
     "pi": Quantity(math.pi),
     "q_e": Quantity(1.602176634e-19, _UNITS["C"][1]),
-    "k_B": Quantity(1.380649e-23, _dims(kg = 1, m = 2, s = -2, K = -1)),
+    "k_B": Quantity(1.380649e-23, _dims(kg = 1, m = 2, s = -2, K = -1), Heat(open = True)),
     "eps0": Quantity(8.8541878188e-12, _dims(kg = -1, m = -3, s = 4, A = 2)),
     "mu0": Quantity(1.25663706127e-6, _dims(kg = 1, m = 1, s = -2, A = -2)),
     "c0": Quantity(299792458.0, _dims(m = 1, s = -1)),
@@ -210,11 +249,93 @@ def _same(a: Quantity, b: Quantity, what: str) -> None:
         raise EngineeringError(f"cannot {what} {dims_text(a.dims)} and {dims_text(b.dims)}")
 
 
+def _settled(a: Quantity) -> Heat:
+    """Of a value in K that a formula gave, one more thing that may be a temperature or a difference."""
+    if not a.heat.open or a.dims != _TEMPERATURE:
+        return a.heat
+    return Heat(a.heat.count, (*a.heat.maybe, (a.heat, 1.0)), summed = a.heat.summed)
+
+
+def _sum(a: Quantity, b: Quantity, sign: int) -> Quantity:
+    left, right = _settled(a), _settled(b)
+    if left.none and right.none:
+        return Quantity(a.value + sign * b.value, a.dims)
+    many = dict(left.maybe)
+    for of, n in right.maybe:
+        many[of] = many.get(of, 0.0) + sign * n
+    count = left.count + sign * right.count
+    if abs(count) <= 1e-9 * max(abs(left.count), abs(right.count)):
+        count = 0.0
+    heat = Heat(
+        count,
+        tuple((of, n) for of, n in many.items() if n),
+        left.open or right.open,
+        left.whole or right.whole,
+        left.summed or right.summed or bool(left.count and right.count),
+    )
+    return Quantity(a.value + sign * b.value, a.dims, heat)
+
+
+def _product(a: Quantity, b: Quantity, sign: int) -> Quantity:
+    """a*b, or a/b where sign is -1."""
+    value = a.value * b.value if sign > 0 else a.value / b.value
+    dims = tuple(x + sign * y for x, y in zip(a.dims, b.dims))
+    one, two = a.heat, b.heat
+    if one.none and two.none:
+        return Quantity(value, dims)
+    if not (two.count or two.maybe):
+        heat = one.times(b.value**sign)
+    elif sign > 0 and not (one.count or one.maybe):
+        heat = two.times(a.value)
+    else:
+        heat = Heat(open = True, whole = bool(one.count or two.count))
+    return Quantity(value, dims, _within(dims, heat, one, two))
+
+
+def _within(dims: tuple[float, ...], heat: Heat, *of: Heat) -> Heat:
+    """W/(m^2*K) times a difference is power: no kelvin is left in it to ask about."""
+    return Heat(
+        heat.count,
+        heat.maybe,
+        dims[_PER_KELVIN] != 0 and any(one.open for one in (heat, *of)),
+        any(one.whole for one in (heat, *of)),
+        heat.summed,
+    )
+
+
+def _through(dims: tuple[float, ...], *of: Quantity) -> Heat:
+    """After a formula that is no sum and no product."""
+    if all(one.heat.none for one in of):
+        return _COLD
+    return _within(
+        dims, Heat(open = True, whole = any(one.heat.count for one in of)), *(q.heat for q in of)
+    )
+
+
+def _reading(a: Quantity) -> tuple[bool, bool]:
+    """(can be a temperature, can be a difference), for a value in K."""
+    heat = _settled(a)
+    totals = {heat.count}
+    for _, n in heat.maybe[:10]:
+        totals |= {round(one + n, 9) for one in totals}
+    near = lambda wanted: any(math.isclose(one, wanted, abs_tol = 1e-9) for one in totals)  # noqa: E731
+    difference = near(0)
+    # 1.2 times a temperature counts from absolute zero, as a gas does. Two of them added are nothing.
+    scaled = max(totals) > 1e-9 and (difference or not heat.summed)
+    if not heat.count and len(heat.maybe) == 1:
+        written, n = heat.maybe[0]
+        if isinstance(written, ast.AST) and math.isclose(n, 1, rel_tol = 1e-9):
+            # "T = 300 K in degC": a number in K, asked in degrees.
+            return True, False
+    # Nothing is colder than 0 K: with a minus it is the difference, where it can be one.
+    return (near(1) or scaled) and (a.value >= 0 or not difference), difference
+
+
 def _pure(name: str, function: Callable[[float], float]) -> Callable[..., Quantity]:
     def call(x: Quantity) -> Quantity:
         if not x.plain:
             raise EngineeringError(f"{name} needs a number without unit, not {dims_text(x.dims)}")
-        return Quantity(function(x.value))
+        return Quantity(function(x.value), heat = _through(_NONE, x))
 
     return call
 
@@ -227,14 +348,15 @@ def _power(a: Quantity, b: Quantity) -> Quantity:
     result = a.value**b.value
     if isinstance(result, complex):
         raise EngineeringError("the root of a negative number")
-    return Quantity(result, tuple(round(d * b.value, 9) + 0.0 for d in a.dims))
+    dims = tuple(round(d * b.value, 9) + 0.0 for d in a.dims)
+    return Quantity(result, dims, a.heat if b.value == 1 else _through(dims, a))
 
 
 def _pick(chosen: Callable) -> Callable[..., Quantity]:
     def call(*many: Quantity) -> Quantity:
         for other in many[1:]:
             _same(many[0], other, "compare")
-        return Quantity(chosen(q.value for q in many), many[0].dims)
+        return chosen(many, key = lambda q: q.value)
 
     return call
 
@@ -243,8 +365,8 @@ def _parallel(*many: Quantity) -> Quantity:
     for other in many[1:]:
         _same(many[0], other, "put in parallel")
     if any(q.value == 0 for q in many):
-        return Quantity(0.0, many[0].dims)
-    return Quantity(1 / sum(1 / q.value for q in many), many[0].dims)
+        return Quantity(0.0, many[0].dims, _through(many[0].dims, *many))
+    return Quantity(1 / sum(1 / q.value for q in many), many[0].dims, _through(many[0].dims, *many))
 
 
 _E24 = (
@@ -259,14 +381,18 @@ def _series(values: tuple[float, ...]) -> Callable[[Quantity], Quantity]:
         # Decades by powers of ten of the unit as written do not matter: the series repeats in each.
         decade = 10.0 ** math.floor(math.log10(x.value))
         near = [v / values[0] * decade * scale for scale in (0.1, 1, 10) for v in values]
-        return Quantity(min(near, key = lambda n: abs(math.log(n / x.value))), x.dims)
+        return Quantity(
+            min(near, key = lambda n: abs(math.log(n / x.value))),
+            x.dims,
+            _through(x.dims, x),
+        )
 
     return call
 
 
 def _atan2(a: Quantity, b: Quantity) -> Quantity:
     _same(a, b, "compare")
-    return Quantity(math.atan2(a.value, b.value))
+    return Quantity(math.atan2(a.value, b.value), heat = _through(_NONE, a, b))
 
 
 def _decibel(factor: float) -> Callable[[float], float]:
@@ -275,7 +401,7 @@ def _decibel(factor: float) -> Callable[[float], float]:
 
 _FUNCTIONS: dict[str, tuple[int, int, Callable[..., Quantity]]] = {
     "sqrt": (1, 1, lambda x: _power(x, Quantity(0.5))),
-    "abs": (1, 1, lambda x: Quantity(abs(x.value), x.dims)),
+    "abs": (1, 1, lambda x: _product(x, Quantity(math.copysign(1, x.value)), 1)),
     "min": (1, 50, _pick(min)),
     "max": (1, 50, _pick(max)),
     "parallel": (2, 50, _parallel),
@@ -328,13 +454,7 @@ def _is_unit(name: str) -> bool:
     return True
 
 
-# Where 0 degC lies, under a name nobody can write. Moved by one degree it tells a temperature from a difference.
-_ZERO = "\0zero"
 _KELVIN = 273.15
-
-
-def _zero(names: dict[str, Quantity]) -> float:
-    return names[_ZERO].value if _ZERO in names else _KELVIN
 
 
 def _source(text: str) -> str:
@@ -345,16 +465,18 @@ def _source(text: str) -> str:
         number, name, power, rest = match.groups()
         if not name:
             return number
-        if name == "degC" and rest and _is_unit(_NAMES.search(rest).group(0)):  # type: ignore[union-attr]
-            # 50 degC/W is fifty degrees more for each watt, not 323 kelvin.
+        # 50 degC/W and 50 K/W are fifty degrees more for each watt, not 323 kelvin.
+        step = bool(rest) and _is_unit(_NAMES.search(rest).group(0))  # type: ignore[union-attr]
+        if name == "degC" and step:
             name = "K"
         # "3 in ..." is cut off before; a name after a number is always its unit.
-        head = f"UP_({name!r}, {power!r})" if power else f"U_({name!r})"
+        head = f"UP_({name!r}, {power!r})" if power else f"U_({name!r}{', 0' if step else ''})"
         return f"({number}*{head}{_NAMES.sub(joined, rest)})"
 
     def joined(match: re.Match) -> str:
         if match.group(0) == "degC":
-            return "UN_('K')"
+            # Written so, it is per degree of difference. J/(mol*K) does not say.
+            return "UN_('K', 0)"
         # Multiplied straight on, V or C is rather a quantity left without a value: 100 nF*V^2.
         multiplied = (
             match.string[: match.start()].endswith("*") and "(" not in match.string[: match.start()]
@@ -410,10 +532,12 @@ def _evaluate(
         ):
             # -5 degC is five degrees below zero, not minus 278 K.
             return Quantity(
-                _zero(names) - _evaluate(below_zero.left, names, below).value, _UNITS["K"][1]
+                _KELVIN - _evaluate(below_zero.left, names, below).value,
+                _TEMPERATURE,
+                Heat(count = 1),
             )
         inner = _evaluate(node.operand, names, below)
-        return Quantity(-inner.value, inner.dims) if isinstance(node.op, ast.USub) else inner
+        return _product(inner, Quantity(-1.0), 1) if isinstance(node.op, ast.USub) else inner
     if isinstance(node, ast.BinOp):
         right = node.right
         if (
@@ -424,18 +548,20 @@ def _evaluate(
         ):
             number, name = _evaluate(node.left, names, below), right.args[0].value  # type: ignore[attr-defined]
             if name == "degC":
-                return Quantity(number.value + _zero(names), _UNITS["K"][1])
+                return Quantity(number.value + _KELVIN, _TEMPERATURE, Heat(count = 1))
             size = unit(name)
-            return Quantity(number.value * size.value, size.dims)
+            alone = size.dims == _TEMPERATURE and len(right.args) == 1
+            return Quantity(
+                number.value * size.value,
+                size.dims,
+                Heat(maybe = ((right, 1.0),)) if alone else _COLD,
+            )
         a, b = _evaluate(node.left, names, below), _evaluate(right, names, below)
         if isinstance(node.op, (ast.Add, ast.Sub)):
             _same(a, b, "add" if isinstance(node.op, ast.Add) else "subtract")
-            sign = 1 if isinstance(node.op, ast.Add) else -1
-            return Quantity(a.value + sign * b.value, a.dims)
-        if isinstance(node.op, ast.Mult):
-            return Quantity(a.value * b.value, tuple(x + y for x, y in zip(a.dims, b.dims)))
-        if isinstance(node.op, ast.Div):
-            return Quantity(a.value / b.value, tuple(x - y for x, y in zip(a.dims, b.dims)))
+            return _sum(a, b, 1 if isinstance(node.op, ast.Add) else -1)
+        if isinstance(node.op, (ast.Mult, ast.Div)):
+            return _product(a, b, 1 if isinstance(node.op, ast.Mult) else -1)
         if isinstance(node.op, ast.Pow):
             return _power(a, b)
     if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and not node.keywords:
@@ -447,7 +573,12 @@ def _evaluate(
             known = names.get(name) or _CONSTANTS.get(name)
             if known is None and node.func.id == "UT_" and unit(name).dims not in _LENGTH_OR_TIME:
                 raise _no_value(name)
-            return known or unit(name)
+            if known:
+                return known
+            size = unit(name)
+            if size.dims != _TEMPERATURE or len(node.args) == 2:
+                return size
+            return Quantity(size.value, size.dims, Heat(open = True))
         found = _FUNCTIONS.get(node.func.id)
         if found is None:
             raise EngineeringError(
@@ -494,12 +625,8 @@ def _read(text: str, number: int) -> Step:
     return Step(name or f"step{number}", tree, (shown_in or "").strip(), text.strip())
 
 
-def _run(
-    steps: list[Step],
-    factors: dict[str, float],
-    zero: float = _KELVIN,
-) -> dict[str, Quantity]:
-    names: dict[str, Quantity] = {_ZERO: Quantity(zero)}
+def _run(steps: list[Step], factors: dict[str, float]) -> dict[str, Quantity]:
+    names: dict[str, Quantity] = {}
     for number, step in enumerate(steps, 1):
         try:
             found = _evaluate(step.tree, names)
@@ -510,7 +637,7 @@ def _run(
         except (ZeroDivisionError, OverflowError, ValueError) as exc:
             raise EngineeringError(f"step {number} ({step.text[:80]}): {exc}") from None
         factor = factors.get(step.name, 1.0)
-        names[step.name] = Quantity(found.value * factor, found.dims)
+        names[step.name] = Quantity(found.value * factor, found.dims, found.heat)
     return names
 
 
@@ -539,11 +666,14 @@ def _levels(steps: list[Step]) -> set[str]:
     return found
 
 
+_DEGREES = ("degC", "°C", "℃")
+
+
 def show(
     quantity: Quantity,
     wanted: str = "",
     level: bool = False,
-    difference: bool = False,
+    read_as: tuple[bool, bool] | None = None,
 ) -> str:
     if wanted == "dB":
         if not quantity.plain or not level:
@@ -551,15 +681,26 @@ def show(
                 "for a result in dB write db(ratio of amplitudes) or dbp(ratio of powers)"
             )
         return f"{_number(quantity.value)} dB"
-    if wanted in ("degC", "°C", "℃"):
-        if quantity.dims != _UNITS["K"][1]:
+    if wanted in _DEGREES:
+        if quantity.dims != _TEMPERATURE:
             raise EngineeringError(f"{dims_text(quantity.dims)} is not a temperature")
-        return f"{_number(quantity.value - (0 if difference else _KELVIN))} degC"
+        temperature, difference = read_as or _reading(quantity)
+        one = f"{_number(quantity.value - _KELVIN)} degC"
+        other = f"{_number(quantity.value)} degC"
+        if temperature and difference:
+            return f"{_number(quantity.value)} K: as a temperature {one}, as a difference {other}"
+        if not (temperature or difference):
+            raise EngineeringError(
+                "two temperatures are added, and their sum is none: take their mean or their difference, or "
+                "write what is only a rise in K, 20 degC + 30 K"
+            )
+        return one if temperature else other
     if wanted in _COUNTED and quantity.plain:
         return f"{_number(quantity.value)} {wanted}"
     if wanted:
         try:
-            text = _NAMES.sub(lambda m: f"UN_({m.group(0)!r})", wanted.replace("^", "**"))
+            text = wanted.replace("^", "**").replace("°C", "degC").replace("degC", "K")
+            text = _NAMES.sub(lambda m: f"UN_({m.group(0)!r})", text)
             size = _evaluate(ast.parse(text, mode = "eval").body, {})
         except SyntaxError:
             raise EngineeringError(f"{wanted[:40]!r} is not a unit") from None
@@ -581,30 +722,42 @@ def show(
     return f"{_number(quantity.value / scale)} {letter}{name}"
 
 
-def _temperatures(steps: list[Step], names: dict[str, Quantity]) -> tuple[set[str], list[str]]:
-    """The results that are a difference of temperature, and the first ones where a temperature multiplies."""
-    if "degC" not in " ".join(
-        step.text.replace("°C", "degC").replace("℃", "degC") for step in steps
-    ):
-        return set(), []
-    try:
-        moved = _run(steps, {}, _KELVIN + 1)
-    except EngineeringError:
-        return set(), []
-    differences: set[str] = set()
-    whole: list[str] = []
+def _heat_notes(steps: list[Step], names: dict[str, Quantity]) -> list[str]:
+    """How the temperatures were read, where another reading was possible."""
+    whole, either, kelvin = [], [], []
     for step in steps:
         here = names[step.name]
-        shift = moved[step.name].value - here.value
-        still = abs(shift) <= 1e-9 * max(1.0, abs(here.value))
-        if here.dims == _UNITS["K"][1]:
-            if still:
-                differences.add(step.name)
-            elif not math.isclose(shift, 1, rel_tol = 1e-6):
+        if here.dims != _TEMPERATURE:
+            if here.heat.count or here.heat.whole:
                 whole.append(step.name)
-        elif not still:
+            continue
+        temperature, difference = _reading(here)
+        heat = _settled(here)
+        if not difference and heat.count and not math.isclose(heat.count, 1, rel_tol = 1e-9):
             whole.append(step.name)
-    return differences, whole[:1]
+        if step.shown_in not in _DEGREES:
+            continue
+        if temperature and difference:
+            either.append(step.name)
+        elif temperature and not heat.count:
+            kelvin.append(step.name)
+    notes = []
+    if whole:
+        notes.append(
+            f"{whole[0]}: a value in degC was taken as a temperature, 20 degC = 293.15 K. If a "
+            "difference was meant, write 20 K, or subtract the two temperatures."
+        )
+    if either:
+        notes.append(
+            f"{', '.join(either)}: the units do not tell whether this is a temperature or a difference, so both are "
+            "given: use the one the question asks. Temperatures written in degC, and W/(m^2*degC) for what is per "
+            "degree of difference, give one answer."
+        )
+    if kelvin:
+        notes.append(
+            f"{', '.join(kelvin)}: read as a temperature. A difference is the same number in K and in degC."
+        )
+    return notes
 
 
 def _without_two_pi(steps: list[Step], names: dict[str, Quantity]) -> list[str]:
@@ -682,13 +835,10 @@ def simulate(
         raise EngineeringError("; ".join(unread[:6]))
     names = _run(steps, {})
     levels = _levels(steps)
-    differences, taken_whole = _temperatures(steps, names)
     results = {}
     for number, step in enumerate(steps, 1):
         try:
-            results[step.name] = show(
-                names[step.name], step.shown_in, step.name in levels, step.name in differences
-            )
+            results[step.name] = show(names[step.name], step.shown_in, step.name in levels)
         except EngineeringError as exc:
             raise EngineeringError(f"step {number} ({step.text[:80]}): {exc}") from None
     answer: dict = {"ok": True, "results": results}
@@ -699,11 +849,7 @@ def simulate(
             f"{', '.join(twice)}: 'in %' already multiplies by 100, and the step multiplies by 100 too. "
             "Without '* 100' the result is a hundred times smaller."
         )
-    if taken_whole:
-        notes.append(
-            f"{', '.join(taken_whole)}: a value in degC was taken as a temperature, 20 degC = 293.15 K. If a "
-            "difference was meant, write 20 K, or subtract the two temperatures."
-        )
+    notes += _heat_notes(steps, names)
     radians = _without_two_pi(steps, names)
     if radians:
         notes.append(
@@ -727,6 +873,13 @@ def _worst(steps: list[Step], tolerances: Any) -> dict:
             raise EngineeringError(f"tolerances: {name} is not one of the names, with a percent")
         if not 0 <= percent < 100:
             raise EngineeringError(f"tolerances: {name} from 0 to 100 percent")
+    given = _run(steps, {})
+    for name in tolerances:
+        if given[name].dims == _TEMPERATURE and given[name].heat.count:
+            raise EngineeringError(
+                f"tolerances: a percent of {name}, which is in degC, depends on where zero is. Work out both ends, "
+                "as 19 degC and 21 degC"
+            )
     names = list(tolerances)
     low: dict[str, Quantity] = {}
     high: dict[str, Quantity] = {}
@@ -738,9 +891,10 @@ def _worst(steps: list[Step], tolerances: Any) -> dict:
             if name not in high or found.value > high[name].value:
                 high[name] = found
     levels = _levels(steps)
-    differences, _ = _temperatures(steps, _run(steps, {}))
+    # Read as the value in the middle: a percent more does not make a difference of a temperature.
+    read_as = {n: _reading(q) for n, q in given.items() if q.dims == _TEMPERATURE}
     shown = lambda found, step: show(  # noqa: E731
-        found[step.name], step.shown_in, step.name in levels, step.name in differences
+        found[step.name], step.shown_in, step.name in levels, read_as.get(step.name)
     )
     return {
         step.name: f"{shown(low, step)} to {shown(high, step)}"
