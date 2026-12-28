@@ -239,6 +239,9 @@ _ETC_JAVA_SECURITY_MARKERS = ("java.security", "default.policy")
 _ETC_JAVA_FILES = ("*.properties", "*.cfg")
 # Bound only when it passes _trusted_system_file.
 _ETC_FILES_IF_TRUSTED = ("/etc/gitconfig",)
+# Ganjalf: LibreOffice links its own registry here and dies at the start without it, and without fontconfig's rules a page
+# is laid out with the wrong letters. Bound only when they pass _trusted_system_folder.
+_ETC_FOLDERS_IF_TRUSTED = ("/etc/libreoffice", "/etc/fonts")
 # PUBLIC halves one by one, never /etc/ssl or /etc/pki whole: both hold private keys.
 _NETWORK_FILES = (
     "/etc/resolv.conf",
@@ -281,6 +284,30 @@ def _trusted_system_file(path: str) -> bool:
     if not stat.S_ISREG(info.st_mode):
         return False
     return info.st_uid == 0 and not info.st_mode & (stat.S_IWGRP | stat.S_IWOTH)
+
+
+def _trusted_system_folder(path: str) -> bool:
+    """Whether a folder is the distribution's own and public: all of it root's, nobody else can write it, and
+    nothing in it is kept from other users, as a password would be."""
+    try:
+        if not stat.S_ISDIR(os.lstat(path).st_mode):
+            return False
+        for root, dirs, files in os.walk(path, onerror = _raise):
+            for name in ("", *dirs, *files):
+                info = os.lstat(os.path.join(root, name))
+                if stat.S_ISLNK(info.st_mode):
+                    continue  # Not followed: what it leads to is bound, or not, on its own.
+                if info.st_uid != 0 or info.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
+                    return False
+                if not info.st_mode & stat.S_IROTH:
+                    return False
+    except OSError:
+        return False
+    return True
+
+
+def _raise(error: OSError) -> None:
+    raise error
 
 
 def _etc_java_binds() -> tuple[str, ...]:
@@ -1102,7 +1129,10 @@ def prepare(plan: ToolLaunchPlan) -> PreparedSandboxLaunch:
         for root in silent_roots:
             if root not in tmp_silent_roots:
                 argv += ["--ro-bind-try", root, root]
-        trusted = tuple(p for p in _ETC_FILES_IF_TRUSTED if _trusted_system_file(p))
+        trusted = (
+            *(p for p in _ETC_FILES_IF_TRUSTED if _trusted_system_file(p)),
+            *(p for p in _ETC_FOLDERS_IF_TRUSTED if _trusted_system_folder(p)),
+        )
         for path in (*_ETC_FILES, *_etc_java_binds(), *trusted, *_NETWORK_FILES):
             argv += ["--ro-bind-try", path, path]
         argv += ["--ro-bind", passwd, "/etc/passwd", "--ro-bind", group, "/etc/group"]
