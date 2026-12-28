@@ -45,6 +45,8 @@ def test_a_note_in_another_language_is_pointed_out():
     )
     # It says which words: a bare "the user writes in Italian, you wrote in English" was read backwards.
     assert "Next up is the combat module" in note
+    # And it says it in that language too: said only in English, a model went on in English.
+    assert "scrivi all'utente in italiano" in note
     assert slipped_note("", chat) is None
     thought = "<think>The user is asking for the next module, so I will do it now.</think>\n"
     assert (

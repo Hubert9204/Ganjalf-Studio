@@ -42,8 +42,11 @@ TOOL = {
             "(Icarus Verilog) or VHDL-2008 (GHDL). The answer says whether it compiled, what the "
             "testbench printed, which checks failed, and gives a picture of the waves. Write a "
             "testbench that checks itself: $error or $fatal (Verilog), assert ... severity error "
-            "(VHDL), and ends with $finish (or std.env.finish). Never say that a design works because "
-            "it compiled. Files stay in hdl/<name>/; to change one, call again with only that file."
+            "(VHDL), and ends with $finish (or std.env.finish). In it change the inputs and read the "
+            "outputs on the edge the design does not use, one step of the clock for each check, and write "
+            'the check where it is: if (q !== want) $error("q=%0d, want %0d", q, want). Never say that a design works because '
+            "it compiled. Files stay in hdl/<name>/; to change one, call again with only that file: tb.sv "
+            "takes the place of tb.v."
         ),
         "parameters": {
             "type": "object",
@@ -241,6 +244,15 @@ def _sources(directory: Path, given: Any) -> list[str]:
             programs.write(directory / name, text)
     order = directory / "order.txt"
     known = (programs.read_text(order) or "").splitlines()
+    # tb.sv written after tb.v is the same file with a new name: both would say the module twice.
+    kinds = {".v": "v", ".sv": "v", ".vhd": "vhd", ".vhdl": "vhd"}
+
+    def whole(name: str) -> tuple[str, str]:
+        stem, dot = os.path.splitext(name)
+        return stem, kinds.get(dot.lower(), dot.lower())
+
+    new = {whole(n) for n in (given or {})}
+    known = [n for n in known if n in (given or {}) or whole(n) not in new]
     names = [n for n in dict.fromkeys([*known, *(given or {})]) if _FILE.match(n)]
     names = [n for n in names if programs.read_text(directory / n) is not None]
     if not names:

@@ -40,6 +40,17 @@ _SUMMARY = "[Conversation summary]"  # cloud_compaction.SUMMARY_BLOCK_HEADER
 _THOUGHTS = re.compile(r"<think>.*?(?:</think>|\Z)|^.*?</think>", re.S)
 
 
+# Said in the language itself: after an English note about Italian, a model went on in English twice.
+_FROM_NOW_ON = {
+    "Italian": "Da qui in poi scrivi all'utente in italiano, anche fra uno strumento e l'altro.",
+    "English": "From here on write to the user in English, also between one tool and the next.",
+    "Spanish": "De aquí en adelante escribe al usuario en español, también entre una herramienta y otra.",
+    "French": "À partir d'ici, écris à l'utilisateur en français, même entre deux outils.",
+    "German": "Schreib dem Nutzer ab hier auf Deutsch, auch zwischen zwei Werkzeugen.",
+    "Portuguese": "Daqui em diante escreve ao utilizador em português, também entre uma ferramenta e outra.",
+}
+
+
 def language_of(text: str) -> Optional[str]:
     """The language of a text, or None when it is too short or could be more than one."""
     words = [w.lower() for w in _TOKEN.findall(_CODE.sub(" ", text or "")[:6000])]
@@ -89,5 +100,6 @@ def slipped_note(written: str, messages: Sequence[dict]) -> Optional[str]:
     logger.info("language: wrote %r in %s to who wrote %r in %s", wrote, now, asked, wanted)
     return (
         f'Note: you just wrote to the user in {now} ("{wrote}"). They write in {wanted} ("{asked}"): '
-        f"from here on write to them in {wanted}; files and code keep the language they need."
+        f"from here on write to them in {wanted}; files and code keep the language they need. "
+        f"{_FROM_NOW_ON[wanted]}"
     )

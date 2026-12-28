@@ -178,3 +178,24 @@ test("shell variables keep literal dollars in raw HTML and URLs", () => {
   assert.ok(style.includes("$primary: red; $secondary: blue;"), style);
   assert.ok(!style.includes("#36;"), style);
 });
+
+test("a long sentence between two system tasks of Verilog stays a sentence", () => {
+  const seen =
+    "Icarus can't cast $sformatf. Either assign it first to a reg [8*32-1:0], or change it so that the message " +
+    "is displayed inline \u2014 the easiest way is to assign msg = $sformatf(...) and pass msg. But $sformatf returns " +
+    "a string type in SystemVerilog, and casting to reg [8*32-1:0] should be done by hand; so call $error there.";
+  for (const streaming of [false, true]) {
+    const html = render(seen, streaming);
+    assert.deepEqual(renderedMath(html), []);
+    assert.ok(html.includes("msg = $sformatf(...) and pass msg."));
+  }
+});
+
+test("math with words in it stays math", () => {
+  assert.deepEqual(
+    renderedMath(render("With $P_{max} = V \\cdot I$ and $speed = space / time$ it works.")),
+    ["P_{max} = V \\cdot I", "speed = space / time"],
+  );
+  const long = `$total = ${Array.from({ length: 40 }, (_, i) => `a${i}`).join(" + ")}$`;
+  assert.equal(renderedMath(render(`The sum ${long} is long.`)).length, 1);
+});

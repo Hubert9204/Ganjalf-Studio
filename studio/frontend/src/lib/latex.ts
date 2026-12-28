@@ -46,6 +46,28 @@ function startsLikeVariable(text: string, at: number): boolean {
   return a === 123 && (isAsciiLetter(b) || b === 95);
 }
 
+const NAME_AT_START_RE = /^[A-Za-z_]\w{2,}/;
+const NAME_AFTER_CLOSER_RE = /^[A-Za-z_]\w{2}/;
+const SENTENCE_WORD_RE = /(?<=\s)\p{L}{2,}(?=[\s.,;:!?]|$)/gu;
+
+/**
+ * Ganjalf: `$sformatf returns a string ... msg = $sformatf(...)`. Two names with a dollar and a sentence
+ * between them, of any length and with any punctuation: Verilog and PHP write their names like this. Reads the
+ * span once, so it needs no budget.
+ */
+function isSentenceBetweenNames(
+  text: string,
+  offset: number,
+  closer: number,
+): boolean {
+  if (!/[\s([{="',!]/.test(text[closer - 1])) return false;
+  const after = text.slice(closer + 1, closer + 4);
+  if (after && !NAME_AFTER_CLOSER_RE.test(after)) return false;
+  const body = text.slice(offset + 1, closer);
+  if (!NAME_AT_START_RE.test(body) || /[\\^]/.test(body)) return false;
+  return (body.match(SENTENCE_WORD_RE)?.length ?? 0) >= 3;
+}
+
 const MAX_SHELL_EXPANSION_SPAN = 4096;
 const MAX_MARKDOWN_EMPHASIS_SPAN = 256;
 const SHELL_QUOTE_CONTEXT_CANDIDATE_RE =
@@ -1331,9 +1353,10 @@ export function preprocessLaTeX(content: string, isStreaming = false): string {
       (next + 1 === text.length
         ? isStreaming
         : NEW_TOKEN_RE.test(text[next + 1])) &&
-      next - offset - 1 <= MAX_VARIABLE_PROSE_SPAN &&
-      (proseBudget -= next - offset - 1) >= 0 &&
-      VARIABLE_PROSE_RE.test(text.slice(offset + 1, next))
+      (isSentenceBetweenNames(text, offset, next) ||
+        (next - offset - 1 <= MAX_VARIABLE_PROSE_SPAN &&
+          (proseBudget -= next - offset - 1) >= 0 &&
+          VARIABLE_PROSE_RE.test(text.slice(offset + 1, next))))
     ) {
       return VARIABLE_DOLLAR;
     }

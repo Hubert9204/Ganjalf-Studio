@@ -246,6 +246,15 @@ def test_digital_refusals(hdl, arguments, why):
     assert why in hdl(**arguments)["error"]
 
 
+def test_a_file_written_again_with_another_ending_takes_the_place_of_the_first(hdl, tmp_path):
+    """Seen live: tb.v became tb.sv, and the compiler found the module twice."""
+    hdl((0, ""), (0, "PASS"), files = {"d.v": "module d; endmodule", "defs.vh": "", **TB})
+    said = hdl((0, ""), (0, "PASS"), files = {"tb.sv": TB["tb.v"]})
+    assert said["files"][:3] == ["hdl/d/d.v", "hdl/d/defs.vh", "hdl/d/tb.sv"]
+    said = hdl((0, ""), (0, "PASS"), files = None)
+    assert "hdl/d/tb.v" not in said["files"]
+
+
 def test_the_waves_are_read_and_drawn(tmp_path):
     vcd = tmp_path / "w.vcd"
     vcd.write_text(
