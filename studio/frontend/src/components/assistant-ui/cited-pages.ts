@@ -12,15 +12,18 @@ const CITED = new RegExp(
   "giu",
 );
 const LONGEST_RANGE = 40;
+// "Pagina 142 (pag. 3-6 del capitolo)": the number printed on that page, chapter and page. Of several pages
+// one writes "pagine 3-6", so only the singular is read this way, and only inside brackets.
+const PRINTED =
+  /(\([^()\n]{0,60}?)(?<!\p{L})(?:page|p\.|pagina|pag\.|página|pág\.|seite|s\.|sida)\s*\d{1,3}\s*[-–.]\s*\d{1,3}(?!\d)/giu;
 
 /** Every page number a text refers to: "pagina 12", "pp. 3-5, 9". A count ("12 pagine") is not one. */
 export function pagesInText(text: string): number[] {
   const found = new Set<number>();
   // Code and formulas hold numbers that are no page.
-  const plain = text.replace(
-    /```[\s\S]*?(?:```|$)|`[^`\n]*`|\$\$[\s\S]*?\$\$/g,
-    " ",
-  );
+  const plain = text
+    .replace(/```[\s\S]*?(?:```|$)|`[^`\n]*`|\$\$[\s\S]*?\$\$/g, " ")
+    .replace(PRINTED, "$1");
   for (const match of plain.matchAll(CITED)) {
     for (const range of match[1].matchAll(/(\d+)(?:\s*[-–]\s*(\d+))?/g)) {
       const from = Number(range[1]);

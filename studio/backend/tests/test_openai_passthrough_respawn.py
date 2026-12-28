@@ -31,6 +31,12 @@ _DEAD = "http://127.0.0.1:57953"
 _FRESH = "http://127.0.0.1:62933"
 
 
+@pytest.fixture
+def status_however_slow(monkeypatch):
+    """A refusal that comes after 0.1 s is told inside the stream, not with a status: a busy CI took longer."""
+    monkeypatch.setattr(inf_mod, "_OPENAI_PASSTHROUGH_PREHEADER_STATUS_WINDOW_S", 30.0)
+
+
 class _Backend:
     """Stub llama backend whose base_url moves to a new port once respawned."""
 
@@ -235,7 +241,7 @@ def test_streaming_retries_against_the_new_port(monkeypatch):
     assert "[DONE]" in blob
 
 
-def test_streaming_still_502s_when_the_server_stays_dead(monkeypatch):
+def test_streaming_still_502s_when_the_server_stays_dead(monkeypatch, status_however_slow):
     calls = []
     _install_stream_transport(monkeypatch, calls)
     backend = _Backend(respawn_ok = False)
@@ -249,7 +255,7 @@ def test_streaming_still_502s_when_the_server_stays_dead(monkeypatch):
     assert lease.released, "the failed dispatch kept its admission slot"
 
 
-def test_streaming_does_not_retry_an_mtp_crash(monkeypatch):
+def test_streaming_does_not_retry_an_mtp_crash(monkeypatch, status_however_slow):
     calls = []
     _install_stream_transport(monkeypatch, calls)
     backend = _Backend(mtp_handled = True)
@@ -261,7 +267,7 @@ def test_streaming_does_not_retry_an_mtp_crash(monkeypatch):
     assert calls == [f"{_DEAD}/v1/chat/completions"]
 
 
-def test_streaming_respawns_at_most_once(monkeypatch):
+def test_streaming_respawns_at_most_once(monkeypatch, status_however_slow):
     calls = []
     _install_stream_transport(monkeypatch, calls)
     backend = _Backend(stays_dead = True)

@@ -22,6 +22,15 @@ test("page numbers are read in the user's language, counts are not", () => {
   assert.deepEqual(pagesInText("`page 3`\n```\npage 4\n```"), []);
 });
 
+test("the number printed on a page is not four other pages", () => {
+  assert.deepEqual(pagesInText("Dispense, pagina 142 (pag. 3-6 del capitolo)."), [142]);
+  assert.deepEqual(pagesInText("a pagina 142 delle dispense (capitolo 3.1.2, pagina 3-6 del PDF)"), [142]);
+  assert.deepEqual(pagesInText("see page 12 (p. 2.7)"), [12]);
+  assert.deepEqual(pagesInText("pagina 12 (pagine 30-32 per la prova)"), [12, 30, 31, 32]);
+  assert.deepEqual(pagesInText("pagina 12 (pag. 40)"), [12, 40]);
+  assert.deepEqual(pagesInText("pag. 3-5"), [3, 4, 5]);
+});
+
 test("a page nobody opened is pointed out", () => {
   const answer = [search([12], [13]), said("La formula è a pagina 12, la prova a pagina 47.")];
   assert.deepEqual(pagesCitedUnread([answer]), [47]);
