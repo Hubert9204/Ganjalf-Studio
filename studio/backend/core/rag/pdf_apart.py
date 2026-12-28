@@ -11,7 +11,6 @@ from __future__ import annotations
 import base64
 import dataclasses
 import functools
-import importlib
 import json
 import logging
 import os
@@ -183,14 +182,15 @@ def _main(answer: str) -> None:
         resource.setrlimit(resource.RLIMIT_CPU, (question["seconds"] * 2, question["seconds"] * 2))
     except (ImportError, OSError, ValueError):  # Windows, or a lower limit already there
         pass
-    from . import config, plain_errors
+    from . import config, parsers, pdf_ocr, plain_errors
 
     for name, value in question["settings"].items():
         setattr(config, name, value)
     module, _, name = question["function"].partition(":")
     args = _unpack(question["args"])
     try:
-        function = getattr(importlib.import_module(module), name)
+        where = {parsers.__name__: parsers, pdf_ocr.__name__: pdf_ocr}[module]
+        function = getattr(where, name)
         said = {"result": _pack(function(*args, **_unpack(question["kwargs"])))}
     except Exception as exc:  # noqa: BLE001 - told to who asked
         said = {"error": plain_errors.reason(exc, args[0] if isinstance(args[0], str) else None)}
