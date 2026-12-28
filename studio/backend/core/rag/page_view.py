@@ -42,6 +42,44 @@ def formulas_note(sources: list[dict]) -> str:
     )
 
 
+def _last_part(filename: str) -> str:
+    return filename.replace("\\", "/").rsplit("/", 1)[-1].lower()
+
+
+# "Unit07_300215.pdf", "Unit07_300215", "dispense.pdf": a word that can only be the name of a file.
+_FILE_WORD = re.compile(r"[\w.()-]*(?:\d[\w()-]*|\w\.[a-z]{2,4})\b", re.IGNORECASE)
+_FEWEST_LETTERS = 5
+_MOST_NAMED = 5
+
+
+def named_note(conn, scopes: list[str], query: str) -> str:
+    """The search reads what the documents say, not how they are called. Asked for a page of a file by its name,
+    Qwen found nothing and answered that the file did not exist."""
+    words = {
+        os.path.splitext(word)[0].lower()
+        for word in _FILE_WORD.findall(query)
+        if len(word) >= _FEWEST_LETTERS
+    }
+    if not words or not scopes:
+        return ""
+    rows = conn.execute(
+        f"SELECT filename FROM documents WHERE scope IN ({','.join('?' * len(scopes))}) "
+        "AND status='completed' ORDER BY filename",
+        scopes,
+    )
+    named = [
+        row["filename"]
+        for row in rows
+        if any(word in _last_part(row["filename"]) for word in words)
+    ][:_MOST_NAMED]
+    if not named:
+        return ""
+    return (
+        f"\n\n[There is a document with the name asked for: {'; '.join(named)}. The search does not read names: to read "
+        f"it, open its pages with {VIEW_DOCUMENT_PAGE}, or search again with that name in 'within'.]"
+    )
+
+
 def _find(conn, scopes: list[str], wanted: str) -> tuple[dict | None, str]:
     rows = [
         dict(row)
@@ -52,9 +90,12 @@ def _find(conn, scopes: list[str], wanted: str) -> tuple[dict | None, str]:
         )
     ]
     name = wanted.strip().replace("\\", "/").lower()
-    same = [row for row in rows if row["filename"].lower() == name] or [
-        row for row in rows if row["filename"].rsplit("/", 1)[-1].lower() == name.rsplit("/", 1)[-1]
-    ]
+    last = _last_part(name)
+    same = (
+        [row for row in rows if row["filename"].lower() == name]
+        or [row for row in rows if _last_part(row["filename"]) == last]
+        or [row for row in rows if os.path.splitext(_last_part(row["filename"]))[0] == last]
+    )
     if len(same) == 1:
         return same[0], ""
     if same:

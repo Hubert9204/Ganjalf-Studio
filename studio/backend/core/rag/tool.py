@@ -266,14 +266,15 @@ def search_knowledge_base_with_sources(
         )
         hits = retrieval.filter_min_score(hits, min_score)
         rows = store_rows(conn, hits)
+        from .page_view import formulas_note, named_note, nothing_found_note
+
+        named = "" if scope_conversation_id else named_note(conn, store._scopes(scope), query)
     finally:
         conn.close()
     text, sources = _format(rows, hits)
-    from .page_view import formulas_note, nothing_found_note
-
-    return text + formulas_note(sources) + nothing_found_note(
-        f"{query} {translation or ''}", sources
-    ), sources
+    # A document found by its name is not a search that found nothing.
+    missing = "" if named else nothing_found_note(f"{query} {translation or ''}", sources)
+    return text + formulas_note(sources) + named + missing, sources
 
 
 def store_rows(conn, hits):

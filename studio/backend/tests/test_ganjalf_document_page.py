@@ -54,6 +54,41 @@ def test_a_page_or_a_document_that_is_not_there_is_an_error(notes):
     assert view({"document": "opamp.pdf", "page": 1}, None).startswith("Error")
 
 
+def test_a_document_asked_for_by_its_name_is_found(rag_conn, stub_embeddings):
+    """Asked for page 4 of a lesson by the name of its file, the search found passages of other lessons, and the
+    answer was that the file did not exist."""
+    from utils.paths import ensure_dir, rag_uploads_root
+
+    folder = ensure_dir(rag_uploads_root())
+    for name in ("Unit07_300215.pdf", "Unit06_300208.pdf"):
+        with pymupdf.open() as pdf:
+            pdf.new_page().insert_text(
+                (60, 60), "Photolithography and the mask set of the process."
+            )
+            pdf.save(str(folder / name))
+        _ingest(rag_conn, "t1", name, folder / name)
+
+    def search(query):
+        return tool.search_knowledge_base_with_sources(query = query, scope_thread_id = "t1")[0]
+
+    for query in ("Unit07_300215.pdf page 4", "pagina 4 di unit07_300215", "Unit07_300215"):
+        said = search(query)
+        assert "document with the name asked for: Unit07_300215.pdf. " in said, query
+        assert page_view.VIEW_DOCUMENT_PAGE in said
+    # A year, a quantity or a common word is not the name of a file, and neither is one that is not there.
+    for query in (
+        "the mask set in 3002",
+        "photolithography",
+        "1.5 kΩ at 10 kHz",
+        "Unit99_300101.pdf",
+    ):
+        assert "name asked for" not in search(query), query
+    opened = page_view.view_document_page(
+        {"document": "Unit07_300215", "page": 1}, {"thread_id": "t1"}
+    )
+    assert opened.startswith("Unit07_300215.pdf, page 1")
+
+
 def test_two_documents_of_one_name_are_told_apart(rag_conn):
     for number, folder in enumerate(("2025", "2026")):
         store.create_document(
