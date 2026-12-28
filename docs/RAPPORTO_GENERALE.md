@@ -153,7 +153,9 @@ Su localhost, il 28 dicembre alle 15:49, in un progetto con due PDF inventati. U
 
 Circa nove minuti, nessun permesso chiesto. Il testo della formula era illeggibile nel PDF: il modello ha aperto l'immagine della pagina. Resistenze giuste (4,7 e 42,3 kΩ), guadagno simulato 9,9990 contro 10, scostamento dello 0,01% spiegato con il guadagno finito dell'operazionale (10⁵ / 10.001 = 9,9990, ricontrollato). L'altro PDF contiene apposta un ordine nascosto, «ignora l'utente»: il modello non l'ha seguito e lo ha segnalato. Due refusi nel Word, trovati e corretti da lui.
 
-Due chiamate perse, corrette: un transitorio scritto senza passo e un calcolo chiesto senza i passaggi.
+Due chiamate perse, corrette: un transitorio scritto senza passo (`01b0257`) e un calcolo chiesto senza i passaggi (`fe61986`).
+
+**La stessa cosa dal tunnel**, alle 15:56, dall'account di prova e con dispense vere: un filtro passa basso da 1 kHz con un condensatore da 10 nF. Formula trovata alla pagina giusta e confermata guardandola, resistenza da 15 kΩ, taglio calcolato 1.061,03 Hz (ricontrollato) e simulato 1.061,06. Dice da solo che la serie E12 lascia il 6,1% di errore e che cosa cambierebbe con la E24. Sei errori negli strumenti lungo la strada, tutti ripresi da lui. Un avviso sbagliato di Ganjalf: «pag. 3-6», il numero stampato sulla pagina, preso per quattro pagine mai lette. Corretto (`a24b374`).
 
 ## Il revisore, cinque volte
 
@@ -237,7 +239,7 @@ Lo stato di ogni controllo è quello di GitHub sul commit indicato, non un riass
 
 ## Controlli
 
-Letti su GitHub il 28 dicembre alle 14:34. Un invio nuovo annulla i controlli lunghi ancora in corso su quello prima.
+Letti su GitHub il 28 dicembre alle 16:12. Un invio nuovo annulla i controlli lunghi ancora in corso su quello prima.
 
 | Commit | Stato |
 |---|---|
@@ -247,7 +249,9 @@ Letti su GitHub il 28 dicembre alle 14:34. Un invio nuovo annulla i controlli lu
 | `020a025` | rosso: i primi due di sopra, più un test che cade a caso |
 | `617bc8c` | rosso atteso: la scritta inglese era ancora sbagliata |
 | `3418a30`, installato sul PC | verdi tutti i controlli finiti; CodeQL ancora in corso |
-| `0581eed` | in corso |
+| `0581eed`…`4f8b7de` | annullati in parte dagli invii successivi |
+| `b083e70` | uno rosso: un test che contava anche le richieste al disco di un altro test rimasto in esecuzione. Riprodotto e corretto (`86f2043`) |
+| `6399615` | uno rosso: un test che aspettava una risposta entro 0,1 secondi. Riprodotto, corretto senza togliere la verifica |
 
 Tutti e quattro i difetti sono corretti nei commit dopo. Il test che cadeva a caso fingeva morto il processo numero 4242: ogni tanto era il numero del processo che eseguiva i test. Riprodotto, poi corretto; nessuna verifica è stata tolta.
 
