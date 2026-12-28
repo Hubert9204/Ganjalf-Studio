@@ -592,6 +592,10 @@ function recordLastLocalModelLoad(x: any) {
 function normalizeMaxSeqLength(value: any) {
   return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null;
 }
+// The browser's own settings, or the server's: model-settings-for-a-pick.test.ts.
+async function settingsForPick(pick: any) {
+  return resolveInitialConfig(pick.id, pick.ggufVariant).config;
+}
 function resolveInitialConfig(id: string, variant: any) {
   EVENTS.push({ kind: "resolveInitialConfig", id, variant });
   return { config: {
