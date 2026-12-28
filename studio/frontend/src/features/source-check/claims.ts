@@ -303,76 +303,177 @@ export const numbersNotThere = (claim: Claim): string[] =>
 
 const CUT = /\s*[[(]?(?:\.{3}|…)[\])]?\s*/u;
 
-/** The passage a quote is from, piece by piece. Letters and digits must match, and its numbers with sign and unit. */
-function sourceOf(claim: Claim, quote: string): Passage | undefined {
-  const from = quote
+/** `bare`, and where in the text each of its characters was. */
+function bareWithPlaces(text: string): { bare: string; places: number[] } {
+  let out = "";
+  const places: number[] = [];
+  let at = 0;
+  for (const one of text) {
+    const kept = bare(one);
+    out += kept;
+    for (let n = 0; n < kept.length; n++) places.push(at);
+    at += one.length;
+  }
+  return { bare: out, places };
+}
+
+interface Anchored {
+  passage: Passage;
+  /** The quantities of the page, where the quote is: what the model copied is only the way there. */
+  numbers: Quantity[];
+}
+
+/** Where a piece of a quote is on the page. Capitals, accents, spaces and broken lines do not count; a sign, a prefix, a
+ *  unit and a decimal do, in that very place and not somewhere on the page. */
+function anchor(claim: Claim, piece: string): Anchored | undefined {
+  const key = bare(piece);
+  if (key.length < 8) return undefined;
+  for (const passage of claim.passages) {
+    const page = bareWithPlaces(passage.text);
+    const there = quantitiesIn(passage.text);
+    const copied = quantitiesIn(
+      piece,
+      decimalOf(piece) ?? decimalOf(passage.text),
+    );
+    for (
+      let at = page.bare.indexOf(key);
+      at >= 0;
+      at = page.bare.indexOf(key, at + 1)
+    ) {
+      const from = page.places[at];
+      const to = page.places[at + key.length - 1];
+      const numbers = there.filter((one) => one.from <= to && one.to > from);
+      const paired = copied.length === numbers.length;
+      if (
+        copied.every(
+          (one, n) => findIn(one, paired ? [numbers[n]] : numbers) !== "absent",
+        )
+      )
+        return {
+          passage,
+          // One whose unit or sign was left out of the quote decides nothing.
+          numbers: numbers.filter((one, n) =>
+            paired
+              ? findIn(copied[n], [one]) === "there"
+              : findIn(one, copied) === "there",
+          ),
+        };
+    }
+  }
+  return undefined;
+}
+
+/** The places a quote is from, piece by piece, or null where one of them is nowhere. */
+function sourceOf(claim: Claim, quote: string): Anchored[] | null {
+  const found = quote
     .split(CUT)
     .filter((piece) => bare(piece))
-    .map((piece) => {
-      const key = bare(piece);
-      if (key.length < 8) return undefined;
-      return claim.passages.find((one) => {
-        if (!bare(one.text).includes(key)) return false;
-        const there = quantitiesIn(one.text);
-        return quantitiesIn(
-          piece,
-          decimalOf(piece) ?? decimalOf(one.text),
-        ).every((number) => findIn(number, there) !== "absent");
-      });
-    });
-  return from.every(Boolean) ? from[0] : undefined;
+    .map((piece) => anchor(claim, piece));
+  return found.length > 0 && found.every((one) => one !== undefined)
+    ? (found as Anchored[])
+    : null;
 }
 
-/** Words that make two quantities of the same thing: the rated current is not the largest one. */
+/** The rated value and the largest one, in the languages an answer and its page may not share. */
 const WHICH: [string, RegExp][] = [
-  ["largest", /massim|max|maksim|höchst|máxim/giu],
-  ["least", /minim|mínim|mindest|(?<=\p{L}_?)min(?!\p{L})|(?<![\p{L}\d]\s?)min[.:]/giu],
-  ["rated", /nominal|rated|nenn(?=\p{L})/giu],
-  ["typical", /tipic|typical|typisch|típic|typique/giu],
-  ["mean", /(?<!\p{L})(?:medi[oa]|mean|average|mittler\p{L}*|moyen(?:ne)?)(?!\p{L})/giu],
-  ["peak", /(?<!\p{L})(?:picco|peak|spitzen\p{L}*|crête|pico)(?!\p{L})/giu],
+  ["largest", /massim|max|maksim|höchst|máxim/iu],
+  [
+    "least",
+    /minim|mínim|mindest|(?<=\p{L}_?)min(?!\p{L})|(?<![\p{L}\d]\s?)min[.:]/iu,
+  ],
+  ["rated", /nominal|rated|nenn(?=\p{L})/iu],
 ];
+const whichOf = (label: string) =>
+  new Set(WHICH.filter(([, words]) => words.test(label)).map(([name]) => name));
 
-/** The words of that kind that go with a quantity: the last before it, and one written right after. */
-function whichOf(text: string, one: Quantity): Set<string> {
+const END = /[.;!?…|](?=\s)/gu;
+const AFTER =
+  /^\s*(?:(?:in|di|del|al|a|on|at|of|for|the|il|la|lo|per)\s+)*\p{L}{3,}/iu;
+const NO_NAME =
+  /^(?:(?:d|n|s)?(?:ell|all|ull)[aeo]?|sono|quell[aeio]|quest[aeio]|with|from|that|this|which|and|che|con|per|una|uno|gli|non|the|its|has|are|circa|about|vale|pari|pagina|page)$/u;
+
+/** What a quantity is the quantity of, by the words of its sentence: those before it, and one written right after. */
+function labelOf(text: string, one: Quantity): string {
+  const before = text.slice(0, one.from);
   const start = Math.max(
-    ...[...text.slice(0, one.from).matchAll(/[.;!?…|](?=\s)/gu)].map(
-      (end) => end.index + 1,
-    ),
     0,
+    ...[...before.matchAll(END)].map((end) => end.index + 1),
   );
-  const found = WHICH.flatMap(([name, words]) =>
-    [...text.matchAll(words)].map((word) => ({
-      name,
-      at: word.index,
-    })),
-  ).filter(({ at }) => at >= start);
-  const before = found
-    .filter(({ at }) => at < one.from)
-    .sort((a, b) => b.at - a.at)[0];
-  const after = found.filter(
-    ({ at }) => at >= one.to && !text.slice(one.to, at).trim(),
-  );
-  return new Set([...(before ? [before] : []), ...after].map((of) => of.name));
+  return `${before.slice(start)} ${AFTER.exec(text.slice(one.to))?.[0] ?? ""}`;
 }
 
-/** Whether the words that decide hold every quantity of the sentence, each as the same one of its kind. */
-function holds(claim: Claim, quote: string, decimal?: Decimal): boolean {
-  const decisive = quantitiesIn(quote, decimalOf(quote) ?? decimal);
-  const said = numbersOf(claim);
-  return said.every((one) => {
+/** The words that name a thing, without the ending that changes with number and gender. */
+function namesIn(label: string): Set<string> {
+  const joined = label.replace(/(\p{L})[-\u00ad]\s*\n\s*(?=\p{L})/gu, "$1");
+  return new Set(
+    (joined.match(/\p{L}{3,}/gu) ?? [])
+      .map((word) => bare(word))
+      .filter((word) => !NO_NAME.test(word))
+      .map((word) => (word.length > 4 ? word.replace(/[aeiou]+s?$|s$/, "") : word)),
+  );
+}
+
+const RANGE = /^\s*(?:a|ad|to|bis|fino a|[-\u2010-\u2015\u2212])\s*[+\-\u2212]?\s*$/iu;
+
+/** Whether the page has another value of the kind that goes with the words of the sentence as well as this one, or better. */
+function rivalled(claim: Claim, said: Quantity, at: Anchored, one: Quantity) {
+  const mine = labelOf(textOf(claim), said);
+  const names = namesIn(mine);
+  const text = at.passage.text;
+  const label = labelOf(text, one);
+  const chosen = namesIn(label);
+  const wanted = whichOf(mine);
+  const got = whichOf(label);
+  if (
+    wanted.size > 0 &&
+    got.size > 0 &&
+    ![...wanted].some((name) => got.has(name))
+  )
+    return true;
+  return claim.passages.some((passage) =>
+    quantitiesIn(passage.text).some((other) => {
+      if (other.unit?.kind !== said.unit?.kind || findIn(said, [other]) === "there")
+        return false;
+      if (passage === at.passage && !(other.from >= one.to || other.to <= one.from))
+        return false;
+      const [first, second] = other.from < one.from ? [other, one] : [one, other];
+      if (
+        passage === at.passage &&
+        RANGE.test(text.slice(first.to, second.from))
+      )
+        // The lower end is no maximum, the upper one no minimum.
+        return (
+          (wanted.has("least") && one === second) ||
+          (wanted.has("largest") && one === first)
+        );
+      const rival = namesIn(labelOf(passage.text, other));
+      const only = (these: Set<string>, not: Set<string>) =>
+        [...these].filter((name) => !not.has(name));
+      const forThis = only(chosen, rival).filter((name) => names.has(name));
+      const forThat = only(rival, chosen).filter((name) => names.has(name));
+      if (forThis.length !== forThat.length)
+        return forThat.length > forThis.length;
+      if (forThis.length > 0) return false;
+      // Nothing in common with the sentence: another language, or other words. That is for the model.
+      if (![...rival].some((name) => names.has(name))) return false;
+      return only(chosen, rival).length >= only(rival, chosen).length;
+    }),
+  );
+}
+
+/** Whether the words that decide hold every quantity of the sentence, each as the quantity of the same thing. */
+function holds(claim: Claim, quote: string, from: Anchored[]): boolean {
+  return numbersOf(claim).every((one) => {
     if (isSmall(one) && IN_LETTERS[one.values[0]].test(quote)) return true;
+    const decisive = from.flatMap((at) => at.numbers);
     if (otherThan(one, decisive)) return false;
-    const mine = whichOf(textOf(claim), one);
-    return decisive.some((two) => {
-      if (findIn(one, [two]) !== "there") return false;
-      const theirs = whichOf(quote, two);
-      return (
-        mine.size === 0 ||
-        theirs.size === 0 ||
-        [...mine].some((name) => theirs.has(name))
-      );
-    });
+    return from.some((at) =>
+      at.numbers.some(
+        (two) =>
+          findIn(one, [two]) === "there" &&
+          (!one.unit || !rivalled(claim, one, at, two)),
+      ),
+    );
   });
 }
 
@@ -387,14 +488,14 @@ export function judge(claim: Claim, reply: string): Judgement {
   }
   const quote = typeof said.quote === "string" ? said.quote.trim() : "";
   const from = sourceOf(claim, quote);
-  const shown = from ? { quote, page: from.page } : {};
+  const shown = from ? { quote, page: from[0].passage.page } : {};
   if (said.verdict === "missing") return { verdict: "missing" };
   if (said.verdict === "contradicted") {
     if (!from) return { verdict: "missing" };
     // Seen live: it called 0,47 µF another value and quoted the same 470 nF. The no is not to be trusted, nor a yes.
     const converted =
       sameElsewhere(claim).length > 0 &&
-      holds(claim, quote, decimalOf(from.text));
+      holds(claim, quote, from);
     return { verdict: converted ? "unsure" : "contradicted", ...shown };
   }
   if (said.verdict !== "supported" || !from) return { verdict: "unsure" };
@@ -402,7 +503,7 @@ export function judge(claim: Claim, reply: string): Judgement {
   if (absent.length > 0)
     return { verdict: "numbers", numbers: absent, ...shown };
   // The page may have the number for something else: the words that decide have to hold it too.
-  if (unclear || !holds(claim, quote, decimalOf(from.text)))
+  if (unclear || !holds(claim, quote, from))
     return { verdict: "unsure", ...shown };
   return { verdict: "supported", ...shown };
 }

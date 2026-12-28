@@ -370,3 +370,52 @@ test("a no about the same value in another unit is left to the reader", () => {
   assert.equal(no(page, "Il condensatore di filtro è da 470 pF (pagina 3)."), "contradicted");
   assert.equal(no(page, "Il condensatore di uscita è da 470 nF (pagina 3)."), "contradicted");
 });
+
+test("a quote must be on the page as it is, sign, prefix and unit included", () => {
+  const said = (page: string, answer: string, quote: string) => yes(page, `${answer} (pagina 3).`, quote).verdict;
+  const power = "La potenza nominale è 1 mW. La potenza massima è 1 MW.";
+  assert.equal(said(power, "La potenza nominale è 1 MW", "La potenza nominale è 1 MW."), "unsure");
+  assert.equal(said(power, "La potenza nominale è 1 mW", "La potenza nominale è 1 mW."), "supported");
+  assert.equal(said(power, "La potenza massima è 1 MW", "LA POTENZA  MASSIMA e' 1 MW"), "supported");
+  const heat = "La temperatura minima è -47 °C. La massima è +47 °C.";
+  assert.equal(said(heat, "La temperatura minima è +47 °C", "La temperatura minima è +47 °C"), "unsure");
+  // The sign left out of the quote is still on the page.
+  assert.equal(said(heat, "La temperatura minima è 47 °C", "La temperatura minima è 47 °C"), "unsure");
+  assert.equal(said(heat, "La temperatura minima è -47 °C", "La temperatura minima è −47 °C."), "supported");
+  assert.equal(said("Vale 2,5 V. Vale 25 V in prova.", "Il segnale vale 25 V", "Vale 25 V. "), "unsure");
+  // The second time the words come, they are the right ones.
+  assert.equal(said("Tensione 5 mV a vuoto. Tensione 5 MV in prova.", "La tensione in prova è 5 MV", "Tensione 5 MV in prova"), "supported");
+  // Words broken over two lines, accents and dots between two pieces.
+  assert.equal(
+    said("La cor-\nrente nominale\nè 5 A. Il peso è 3 kg.", "La corrente nominale è 5 A e il peso 3 kg", "corrente nominale è 5 A … Il peso è 3 kg"),
+    "supported",
+  );
+});
+
+test("the number of a thing that is named beside it is not the number of another", () => {
+  const said = (page: string, answer: string, quote: string) => yes(page, `${answer} (pagina 3).`, quote).verdict;
+  const page = "La corrente di ingresso è 2 A. La corrente di uscita è 4 A.";
+  assert.equal(said(page, "La corrente di ingresso è 4 A", "La corrente di uscita è 4 A."), "unsure");
+  assert.equal(said(page, "La corrente di ingresso è 4 A", page), "unsure");
+  assert.equal(said(page, "La corrente di uscita è 4 A", "La corrente di uscita è 4 A."), "supported");
+  assert.equal(said(page, "La corrente di ingresso è 2 A", page), "supported");
+  assert.equal(said(page, "La corrente di ingresso è 4 A e quella di uscita è 2 A", page), "unsure");
+  assert.equal(said(page, "La corrente di ingresso è 2 A e quella di uscita è 4 A", page), "supported");
+  // In one sentence, in a table, and with the name after the number.
+  for (const [text, rightOne, wrongOne] of [
+    ["La corrente è 2 A in ingresso e 4 A in uscita.", "La corrente in uscita è 4 A", "La corrente in ingresso è 4 A"],
+    ["Corrente ingresso 2 A\nCorrente uscita 4 A", "La corrente in uscita è 4 A", "La corrente in ingresso è 4 A"],
+    ["La pompa assorbe 2 A e il ventilatore 4 A.", "Il ventilatore assorbe 4 A", "La pompa assorbe 4 A"],
+    ["Fusibile della pompa: 2 A. Fusibile del ventilatore: 4 A.", "Il fusibile del ventilatore è da 4 A", "Il fusibile della pompa è da 4 A"],
+  ]) {
+    assert.equal(said(text, rightOne, text), "supported", rightOne);
+    assert.equal(said(text, wrongOne, text), "unsure", wrongOne);
+  }
+  // Two values under one name, and nothing to choose by.
+  assert.equal(said("La tensione è 5 V. La tensione è 9 V.", "La tensione è 9 V", "La tensione è 9 V."), "unsure");
+  // The two ends of a range are not two things.
+  assert.equal(said("La sonda lavora da −47 °C a +85 °C.", "La sonda lavora fino a 85 °C", "La sonda lavora da −47 °C a +85 °C."), "supported");
+  assert.equal(said("La sonda lavora da −47 °C a +85 °C.", "La temperatura minima è 85 °C", "La sonda lavora da −47 °C a +85 °C."), "unsure");
+  // In another language the words do not compare, and the model is left to it.
+  assert.equal(said("The input current is 2 A.", "La corrente di ingresso è 2 A", "The input current is 2 A."), "supported");
+});
