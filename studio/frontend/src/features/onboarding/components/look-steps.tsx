@@ -3,7 +3,9 @@
 
 import { Badge } from "@/components/ui/badge";
 import {
+  ChatBackground,
   resetChatBackground,
+  restoreAutomaticBackground,
   useBackgroundStore,
   useMaterialStore,
 } from "@/features/chat-background";
@@ -14,6 +16,7 @@ import {
 } from "@/features/chat-background/upload";
 import {
   COLOR_THEMES,
+  COLOR_THEME_IDS,
   type ColorThemeId,
   type ThemeModeColors,
 } from "@/features/settings/lib/color-themes";
@@ -23,16 +26,19 @@ import {
   useTheme,
 } from "@/features/settings/stores/theme-store";
 import { type TranslationKey, useT } from "@/i18n";
+import { Tick02Icon } from "@/lib/tick-icon";
 import { cn } from "@/lib/utils";
 import {
   LaptopIcon,
   Moon02Icon,
+  PaintBoardIcon,
   Sun03Icon,
   UnavailableIcon,
   Upload01Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import { motion, useReducedMotion } from "motion/react";
+import { RadioGroup } from "radix-ui";
 import { type ReactNode, useMemo, useRef, useState } from "react";
 import {
   WALLPAPER_PRESETS,
@@ -53,17 +59,6 @@ export const MODES: {
   },
   { value: "light", label: "settings.appearance.theme.light", icon: Sun03Icon },
   { value: "dark", label: "settings.appearance.theme.dark", icon: Moon02Icon },
-];
-
-const SWATCHES: ColorThemeId[] = [
-  "standard",
-  "matcha",
-  "blueberry",
-  "cherry",
-  "tangerine",
-  "taro",
-  "honey",
-  "neon-cyberpunk",
 ];
 
 export function paletteName(id: ColorThemeId, standard: string): string {
@@ -203,7 +198,7 @@ function useThumbnails(): Record<string, string> {
   }, []);
 }
 
-type Backdrop = "none" | "upload" | string;
+type Backdrop = "automatic" | "none" | "upload" | string;
 
 function WallpaperTile({
   active,
@@ -238,36 +233,83 @@ function WallpaperTile({
   );
 }
 
+/** Every colour there is. One tab stop, then the arrows; the chosen one has a tick and is named beside. */
 function Swatches() {
   const t = useT();
   const { resolved } = useTheme();
   const { palette, setPalette } = usePalette();
   const standard = t("settings.appearance.palette.standard");
   return (
-    <div className="flex flex-wrap items-center justify-end gap-1.5">
-      {SWATCHES.map((id) => {
+    <RadioGroup.Root
+      value={palette}
+      onValueChange={(id) => setPalette(id as ColorThemeId)}
+      aria-label={t("onboarding.look.color")}
+      className="grid grid-cols-8 justify-items-center gap-y-1.5 sm:grid-cols-12"
+    >
+      {COLOR_THEME_IDS.map((id) => {
         const colors = COLOR_THEMES[id][resolved];
         return (
-          <button
+          <RadioGroup.Item
             key={id}
-            type="button"
-            aria-pressed={palette === id}
+            value={id}
             aria-label={paletteName(id, standard)}
             title={paletteName(id, standard)}
-            onClick={() => setPalette(id)}
-            className="relative flex size-8 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            data-palette-value={id}
+            className="relative flex size-9 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span
-              className="size-6 rounded-full"
-              style={{ backgroundColor: colors.accent }}
-            />
+              className="flex size-7 items-center justify-center rounded-full border border-border"
+              style={{
+                backgroundColor: colors.accent,
+                color: colors.background,
+              }}
+            >
+              {palette === id ? (
+                <HugeiconsIcon
+                  icon={Tick02Icon}
+                  className="size-4"
+                  strokeWidth={2.5}
+                />
+              ) : null}
+            </span>
             <ChosenRing
               on={palette === id}
               className="ring-foreground ring-2"
             />
-          </button>
+          </RadioGroup.Item>
         );
       })}
+    </RadioGroup.Root>
+  );
+}
+
+function WallpaperSource() {
+  const t = useT();
+  const automatic = useBackgroundStore((s) => s.value?.automatic === true);
+  return automatic ? t("chatBackground.automatic") : null;
+}
+
+function ChosenColor() {
+  const t = useT();
+  const { palette } = usePalette();
+  return (
+    <span className="text-muted-foreground text-xs">
+      {paletteName(palette, t("settings.appearance.palette.standard"))}
+    </span>
+  );
+}
+
+/** The background as it will be behind a chat. */
+function WallpaperPreview() {
+  const t = useT();
+  return (
+    <div className="wallpaper-preview relative mt-4 h-28 overflow-hidden rounded-xl border border-border bg-background sm:h-32">
+      <ChatBackground />
+      <div className="wallpaper-preview-content absolute inset-x-4 bottom-3 text-xs">
+        <div className="wallpaper-preview-composer rounded-xl p-2.5">
+          <span>{t("chatBackground.prompt")}</span>
+        </div>
+      </div>
     </div>
   );
 }
@@ -276,10 +318,14 @@ function Wallpapers() {
   const t = useT();
   const thumbs = useThumbnails();
   const hasImage = useBackgroundStore((s) => s.value !== null);
+  const automatic = useBackgroundStore((s) => s.value?.automatic === true);
+  const { palette } = usePalette();
+  const colors = COLOR_THEMES[palette].dark;
   const busy = useBackgroundStore((s) => s.busy);
   const [picked, setPicked] = useState<Backdrop>(hasImage ? "upload" : "none");
   const input = useRef<HTMLInputElement>(null);
-  const current: Backdrop = hasImage || busy ? picked : "none";
+  const current: Backdrop =
+    automatic && !busy ? "automatic" : hasImage || busy ? picked : "none";
 
   const pickPreset = (preset: WallpaperPreset) => {
     setPicked(preset.id);
@@ -288,7 +334,24 @@ function Wallpapers() {
   };
 
   return (
-    <div className="grid grid-cols-8 gap-2">
+    <div className="grid grid-cols-5 gap-2 sm:grid-cols-9">
+      <WallpaperTile
+        active={current === "automatic"}
+        label={t("chatBackground.automatic")}
+        onPick={() => void restoreAutomaticBackground()}
+      >
+        <span
+          className="absolute inset-0"
+          style={{
+            background: `linear-gradient(135deg, ${colors.background} 35%, ${colors.accent})`,
+          }}
+        />
+        <HugeiconsIcon
+          icon={PaintBoardIcon}
+          className="relative size-4 text-white"
+          strokeWidth={1.75}
+        />
+      </WallpaperTile>
       <WallpaperTile
         active={current === "none"}
         label={t("onboarding.scene.none")}
@@ -308,7 +371,7 @@ function Wallpapers() {
         <WallpaperTile
           key={preset.id}
           active={current === preset.id}
-          label={preset.name}
+          label={t(`onboarding.scene.${preset.id}`)}
           busy={busy && picked === preset.id}
           onPick={() => pickPreset(preset)}
         >
@@ -431,8 +494,12 @@ export function LookStep() {
           />
         ))}
       </div>
-      <Group className="mt-10">
-        <Row label={t("onboarding.look.theme")} trailing={<Swatches />} />
+      <Group className="mt-8 space-y-6">
+        <Row
+          label={t("onboarding.look.color")}
+          trailing={<ChosenColor />}
+          below={<Swatches />}
+        />
         <Row
           label={t("onboarding.scene.wallpaper")}
           description={
@@ -440,9 +507,16 @@ export function LookStep() {
               <span className="text-destructive">
                 {t("onboarding.scene.error")}
               </span>
-            ) : undefined
+            ) : (
+              <WallpaperSource />
+            )
           }
-          below={<Wallpapers />}
+          below={
+            <>
+              <Wallpapers />
+              <WallpaperPreview />
+            </>
+          }
         />
         <Row
           label={

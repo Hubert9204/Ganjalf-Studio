@@ -7,6 +7,7 @@ import {
   hydrateBackground,
   nativeMaterialAvailable,
   resetChatBackground,
+  restoreAutomaticBackground,
   sanitizeAdjustments,
   uploadBackgroundImage,
   useBackgroundStore,
@@ -42,7 +43,11 @@ export function readAppearanceSnapshot(): AppearanceSnapshot {
     customization: useAppearanceCustomStore.getState().customization,
     glass: { material, style, strength, lens, menus, scope },
     background: background
-      ? { adjustments: sanitizeAdjustments(background), blob: background.blob }
+      ? {
+          adjustments: sanitizeAdjustments(background),
+          blob: background.blob,
+          ...(background.automatic && { automatic: true as const }),
+        }
       : null,
   };
 }
@@ -88,6 +93,7 @@ export function restoreBackground(
   prev: AppearanceSnapshot["background"],
 ): Promise<boolean> {
   if (!prev) return resetChatBackground();
+  if (prev.automatic) return restoreAutomaticBackground(prev.adjustments);
   return finishBackgroundUpload(beginBackgroundUpload(), {
     ...prev.adjustments,
     blob: prev.blob,
@@ -150,7 +156,10 @@ export async function exportThemeFile(opts: {
   includeAssets: boolean;
 }): Promise<{ fileName: string; backgroundOmitted: boolean } | null> {
   const snapshot = await readLoadedAppearanceSnapshot();
-  const blob = opts.includeAssets ? (snapshot.background?.blob ?? null) : null;
+  const blob =
+    opts.includeAssets && !snapshot.background?.automatic
+      ? (snapshot.background?.blob ?? null)
+      : null;
   const serialize = (backgroundDataUrl: string | null) =>
     `${JSON.stringify(captureTheme(snapshot, { ...opts, backgroundDataUrl }), null, 2)}\n`;
   let text = serialize(null);

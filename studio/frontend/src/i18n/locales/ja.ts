@@ -235,6 +235,9 @@ export const ja = {
     navigator: "ターン",
   },
   chatBackground: {
+    automatic: "テーマに合わせる(自動)",
+    matchTheme: "テーマに合わせる",
+    own: "自分の画像",
     noBackground: "壁紙なし",
     sizing: "画像のサイズ調整",
     sizingPosition: "画像のサイズと位置",
@@ -6290,9 +6293,15 @@ export const ja = {
     look: {
       title: "自分好みに",
       body: "あとから設定でいつでも変更できます。",
-      theme: "テーマ",
+      color: "カラー",
     },
     scene: {
+      dawn: "夜明け",
+      lagoon: "ラグーン",
+      dusk: "夕暮れ",
+      graphite: "グラファイト",
+      mist: "霧",
+      sand: "砂",
       wallpaper: "壁紙",
       none: "なし",
       upload: "アップロード",

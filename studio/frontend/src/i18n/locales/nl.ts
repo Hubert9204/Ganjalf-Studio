@@ -234,6 +234,9 @@ export const nl = {
     navigator: "Beurten",
   },
   chatBackground: {
+    automatic: "Passend bij het thema (automatisch)",
+    matchTheme: "Aanpassen aan thema",
+    own: "Je eigen afbeelding",
     noBackground: "Geen wallpaper",
     sizing: "Afbeeldingsgrootte",
     sizingPosition: "Afbeeldingsgrootte en positie",
@@ -6805,9 +6808,15 @@ export const nl = {
     look: {
       title: "Maak het van jou",
       body: "Je kunt alles later wijzigen in Instellingen.",
-      theme: "Thema",
+      color: "Kleur",
     },
     scene: {
+      dawn: "Dageraad",
+      lagoon: "Lagune",
+      dusk: "Schemering",
+      graphite: "Grafiet",
+      mist: "Mist",
+      sand: "Zand",
       wallpaper: "Achtergrond",
       none: "Geen",
       upload: "Uploaden",

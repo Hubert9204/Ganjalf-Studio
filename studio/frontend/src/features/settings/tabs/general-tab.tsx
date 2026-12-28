@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
-import { resetChatBackground } from "@/features/chat-background";
+import { restoreAutomaticBackground } from "@/features/chat-background";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -210,7 +210,7 @@ const PREFS_KEYS: string[] = [
 let resetInProgress = false;
 
 async function resetAllPrefs() {
-  if (!(await resetChatBackground())) {
+  if (!(await restoreAutomaticBackground())) {
     toast.error(translate("chatBackground.storageError", {}, getLocale()));
     return;
   }

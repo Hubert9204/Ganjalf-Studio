@@ -234,6 +234,9 @@ export const vi = {
     navigator: "Các lượt",
   },
   chatBackground: {
+    automatic: "Hợp với chủ đề (tự động)",
+    matchTheme: "Khớp với chủ đề",
+    own: "Ảnh của bạn",
     noBackground: "Không có hình nền",
     sizing: "Kích thước ảnh",
     sizingPosition: "Kích thước và vị trí ảnh",
@@ -6746,9 +6749,15 @@ export const vi = {
     look: {
       title: "Tùy chỉnh theo ý bạn",
       body: "Bạn có thể thay đổi mọi thứ sau trong Cài đặt.",
-      theme: "Chủ đề",
+      color: "Màu sắc",
     },
     scene: {
+      dawn: "Bình minh",
+      lagoon: "Đầm phá",
+      dusk: "Hoàng hôn",
+      graphite: "Than chì",
+      mist: "Sương mù",
+      sand: "Cát",
       wallpaper: "Hình nền",
       none: "Không có",
       upload: "Tải lên",

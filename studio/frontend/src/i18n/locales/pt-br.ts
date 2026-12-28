@@ -234,6 +234,9 @@ export const ptBR = {
     navigator: "Turnos",
   },
   chatBackground: {
+    automatic: "Combinando com o tema (automático)",
+    matchTheme: "Combinar com o tema",
+    own: "Sua própria imagem",
     noBackground: "Sem papel de parede",
     sizing: "Dimensionamento da imagem",
     sizingPosition: "Dimensionamento e posição da imagem",
@@ -6368,9 +6371,15 @@ export const ptBR = {
     look: {
       title: "Deixe do seu jeito",
       body: "Você pode mudar tudo depois em Configurações.",
-      theme: "Tema",
+      color: "Cor",
     },
     scene: {
+      dawn: "Amanhecer",
+      lagoon: "Lagoa",
+      dusk: "Crepúsculo",
+      graphite: "Grafite",
+      mist: "Névoa",
+      sand: "Areia",
       wallpaper: "Papel de parede",
       none: "Nenhum",
       upload: "Enviar",

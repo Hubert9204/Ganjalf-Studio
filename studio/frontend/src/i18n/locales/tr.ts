@@ -234,6 +234,9 @@ export const tr = {
     navigator: "Turlar",
   },
   chatBackground: {
+    automatic: "Temaya uygun (otomatik)",
+    matchTheme: "Temaya uydur",
+    own: "Kendi görseliniz",
     noBackground: "Duvar kâğıdı yok",
     sizing: "Görüntü boyutlandırma",
     sizingPosition: "Görüntü boyutu ve konumu",
@@ -6743,9 +6746,15 @@ export const tr = {
     look: {
       title: "Size göre ayarlayın",
       body: "Bunların hepsini daha sonra Ayarlar’dan değiştirebilirsiniz.",
-      theme: "Tema",
+      color: "Renk",
     },
     scene: {
+      dawn: "Şafak",
+      lagoon: "Lagün",
+      dusk: "Alacakaranlık",
+      graphite: "Grafit",
+      mist: "Sis",
+      sand: "Kum",
       wallpaper: "Duvar kâğıdı",
       none: "Yok",
       upload: "Yükle",

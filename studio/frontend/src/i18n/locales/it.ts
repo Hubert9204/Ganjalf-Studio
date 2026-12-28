@@ -231,6 +231,9 @@ export const it = {
     navigator: "Turni",
   },
   chatBackground: {
+    automatic: "Abbinato al tema (automatico)",
+    matchTheme: "Abbina al tema",
+    own: "Una tua immagine",
     noBackground: "Nessuno sfondo",
     sizing: "Dimensionamento immagine",
     sizingPosition: "Dimensionamento e posizione immagine",
@@ -6448,9 +6451,15 @@ export const it = {
     look: {
       title: "Rendilo tuo",
       body: "Puoi cambiare tutto più tardi nelle Impostazioni.",
-      theme: "Tema",
+      color: "Colore",
     },
     scene: {
+      dawn: "Alba",
+      lagoon: "Laguna",
+      dusk: "Crepuscolo",
+      graphite: "Grafite",
+      mist: "Nebbia",
+      sand: "Sabbia",
       wallpaper: "Sfondo",
       none: "Nessuno",
       upload: "Carica",

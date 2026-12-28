@@ -56,6 +56,7 @@ function switchChatPreferences(
 export const ACCOUNT_CHROME_KEYS = new Set([
   "theme",
   "palette",
+  "unsloth_palette_account",
   APPEARANCE_KEY,
   "unsloth_locale",
   "sidebar_pinned",

@@ -231,6 +231,9 @@ export const sv = {
     navigator: "Turer",
   },
   chatBackground: {
+    automatic: "Matchar temat (automatiskt)",
+    matchTheme: "Matcha temat",
+    own: "Din egen bild",
     noBackground: "Ingen bakgrundsbild",
     sizing: "Bildstorlek",
     sizingPosition: "Bildstorlek och position",
@@ -6582,9 +6585,15 @@ export const sv = {
     look: {
       title: "Gör den till din",
       body: "Du kan ändra allt senare i Inställningar.",
-      theme: "Tema",
+      color: "Färg",
     },
     scene: {
+      dawn: "Gryning",
+      lagoon: "Lagun",
+      dusk: "Skymning",
+      graphite: "Grafit",
+      mist: "Dimma",
+      sand: "Sand",
       wallpaper: "Bakgrundsbild",
       none: "Ingen",
       upload: "Ladda upp",

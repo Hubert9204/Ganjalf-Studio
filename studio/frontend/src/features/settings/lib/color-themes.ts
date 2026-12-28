@@ -54,8 +54,19 @@ type ColorThemeMeta = {
 
 export const COLOR_THEMES: Record<ColorThemeId, ColorThemeMeta> = {
   standard: {
-    light: { accent: "#17b88b", background: "#fefefd", foreground: "#0f1114" },
-    dark: { accent: "#17b88b", background: "#181818", foreground: "#fcfcfc" },
+    // As in ganjalf-theme.css, which is what this theme really looks like.
+    light: {
+      accent: "#3b6fd4",
+      background: "#f4f6fa",
+      foreground: "#0f172a",
+      surface: "#eceff5",
+    },
+    dark: {
+      accent: "#7ea6f0",
+      background: "#0b1220",
+      foreground: "#e6ebf4",
+      surface: "#0e1626",
+    },
   },
   matcha: {
     name: "Matcha",

@@ -234,6 +234,9 @@ export const cs = {
     navigator: "Kola",
   },
   chatBackground: {
+    automatic: "Podle motivu (automaticky)",
+    matchTheme: "Přizpůsobit motivu",
+    own: "Váš vlastní obrázek",
     noBackground: "Bez tapety",
     sizing: "Velikost obrázku",
     sizingPosition: "Velikost a pozice obrázku",
@@ -6768,9 +6771,15 @@ export const cs = {
     look: {
       title: "Přizpůsobte si vzhled",
       body: "Vše můžete později změnit v Nastavení.",
-      theme: "Motiv",
+      color: "Barva",
     },
     scene: {
+      dawn: "Úsvit",
+      lagoon: "Laguna",
+      dusk: "Soumrak",
+      graphite: "Grafit",
+      mist: "Mlha",
+      sand: "Písek",
       wallpaper: "Tapeta",
       none: "Žádná",
       upload: "Nahrát",

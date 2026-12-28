@@ -14,8 +14,11 @@ import {
   type Palette,
   type Theme,
   isPalette,
+  notePaletteAccount,
   setPalette,
+  setPaletteSettled,
   setTheme,
+  startPaletteOf,
   usePalette,
   useTheme,
 } from "@/features/settings/stores/theme-store";
@@ -32,6 +35,7 @@ import {
   setLocale,
   useLocalePreference,
 } from "@/i18n";
+import { browserAccountKey } from "@/lib/account-transition";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   DEFAULT_GREETING,
@@ -273,6 +277,7 @@ export function usePersonalizationSync(enabled: boolean): void {
     const generation = authGenerationRef.current;
     lastSavedRef.current = "";
     queuedSaveRef.current = null;
+    setPaletteSettled(false);
     if (!enabled) {
       return;
     }
@@ -370,6 +375,8 @@ export function usePersonalizationSync(enabled: boolean): void {
           useUserProfileStore.setState(nextProfile);
           if (nextTheme !== latestThemeRef.current) setTheme(nextTheme);
           if (nextPalette !== latestPaletteRef.current) setPalette(nextPalette);
+          notePaletteAccount(browserAccountKey());
+          setPaletteSettled(true);
           if (
             !keepLocalCustomization &&
             JSON.stringify(nextCustomization) !==
@@ -413,6 +420,9 @@ export function usePersonalizationSync(enabled: boolean): void {
             version: remote.version,
           });
         } else {
+          latestPaletteRef.current = startPaletteOf(browserAccountKey());
+          notePaletteAccount(browserAccountKey());
+          setPaletteSettled(true);
           const rawProfile = profileSnapshot();
           const nextProfile = normalizeProfile(rawProfile);
           if (!sameProfile(rawProfile, nextProfile)) {
@@ -455,6 +465,7 @@ export function usePersonalizationSync(enabled: boolean): void {
       } catch {
         if (!cancelled && authGenerationRef.current === generation) {
           lastSavedRef.current = "";
+          setPaletteSettled(true);
         }
       }
     })();

@@ -252,6 +252,9 @@ function setup(
       return Promise.resolve();
     },
     setPalette: () => undefined,
+    setPaletteSettled: () => undefined,
+    notePaletteAccount: () => undefined,
+    startPaletteOf: () => "standard",
     setTheme: () => undefined,
     useAppearanceCustomStore: appearanceStore,
     usePalette: () => ({ palette: "standard" }),
@@ -264,6 +267,7 @@ function setup(
     "@/features/settings/stores/appearance-custom-store": settings,
     "@/features/settings/stores/theme-store": settings,
     "@/features/settings/api/personalization": settings,
+    "@/lib/account-transition": { browserAccountKey: () => "owner" },
     "@/i18n": {
       DEFAULT_LOCALE_PREFERENCE: "auto",
       LOCALE_INITIALIZATION_TIMEOUT_MS: 2_000,

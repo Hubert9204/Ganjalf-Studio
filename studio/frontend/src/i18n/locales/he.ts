@@ -234,6 +234,9 @@ export const he = {
     navigator: "סבבים",
   },
   chatBackground: {
+    automatic: "תואם לערכת הנושא (אוטומטי)",
+    matchTheme: "התאמה לערכת הנושא",
+    own: "תמונה משלך",
     noBackground: "ללא טפט",
     sizing: "התאמת גודל תמונה",
     sizingPosition: "גודל ומיקום התמונה",
@@ -6439,9 +6442,15 @@ export const he = {
     look: {
       title: "התאמה אישית",
       body: "אפשר לשנות הכול אחר כך בהגדרות.",
-      theme: "ערכת נושא",
+      color: "צבע",
     },
     scene: {
+      dawn: "שחר",
+      lagoon: "לגונה",
+      dusk: "דמדומים",
+      graphite: "גרפיט",
+      mist: "ערפל",
+      sand: "חול",
       wallpaper: "רקע",
       none: "ללא",
       upload: "העלאה",

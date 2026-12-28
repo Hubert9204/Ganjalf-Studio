@@ -234,6 +234,9 @@ export const th = {
     navigator: "รอบ",
   },
   chatBackground: {
+    automatic: "เข้ากับธีม (อัตโนมัติ)",
+    matchTheme: "ให้เข้ากับธีม",
+    own: "รูปภาพของคุณเอง",
     noBackground: "ไม่มีวอลเปเปอร์",
     sizing: "การปรับขนาดภาพ",
     sizingPosition: "ขนาดและตำแหน่งภาพ",
@@ -6467,9 +6470,15 @@ export const th = {
     look: {
       title: "ปรับให้เป็นแบบของคุณ",
       body: "เปลี่ยนได้ทั้งหมดในภายหลังที่การตั้งค่า",
-      theme: "ธีม",
+      color: "สี",
     },
     scene: {
+      dawn: "รุ่งอรุณ",
+      lagoon: "ลากูน",
+      dusk: "พลบค่ำ",
+      graphite: "กราไฟต์",
+      mist: "หมอก",
+      sand: "ทราย",
       wallpaper: "ภาพพื้นหลัง",
       none: "ไม่มี",
       upload: "อัปโหลด",

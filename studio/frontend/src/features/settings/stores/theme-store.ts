@@ -240,6 +240,50 @@ export function usePalette(): {
   return { palette, setPalette };
 }
 
+// Whether the palette is the one of the account that is in, and not only the last one of this browser.
+const SETTLE_TIMEOUT_MS = 2500;
+let paletteSettled = false;
+const waiting = new Set<() => void>();
+export function setPaletteSettled(settled: boolean): void {
+  paletteSettled = settled;
+  if (!settled) return;
+  for (const done of [...waiting]) done();
+}
+const PALETTE_ACCOUNT_KEY = "unsloth_palette_account";
+/**
+ * An account that never chose a colour starts with the standard one, not with that of who was in this browser
+ * before. Where it is not known whose the colour is, it stays. Returns the palette in use.
+ */
+export function startPaletteOf(account: string): Palette {
+  try {
+    const owner = window.localStorage.getItem(PALETTE_ACCOUNT_KEY);
+    if (owner && owner !== account) setPalette("standard");
+  } catch {
+    // ignore storage failures
+  }
+  return currentPalette;
+}
+export function notePaletteAccount(account: string): void {
+  try {
+    window.localStorage.setItem(PALETTE_ACCOUNT_KEY, account);
+  } catch {
+    // ignore storage failures
+  }
+}
+/** Resolves once the palette of the account is known, and in any case shortly. */
+export function whenPaletteSettled(): Promise<void> {
+  if (paletteSettled) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      waiting.delete(done);
+      resolve();
+    };
+    const timer = setTimeout(done, SETTLE_TIMEOUT_MS);
+    waiting.add(done);
+  });
+}
+
 /** Current palette without subscribing; for code outside React. */
 export function getPalette(): Palette {
   return currentPalette;

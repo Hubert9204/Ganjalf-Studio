@@ -234,6 +234,9 @@ export const es419 = {
     navigator: "Turnos",
   },
   chatBackground: {
+    automatic: "A juego con el tema (automático)",
+    matchTheme: "Ajustar al tema",
+    own: "Tu propia imagen",
     noBackground: "Sin fondo de pantalla",
     sizing: "Tamaño de imagen",
     sizingPosition: "Tamaño y posición de imagen",
@@ -6842,9 +6845,15 @@ export const es419 = {
     look: {
       title: "Hazlo tuyo",
       body: "Puedes cambiar todo después en Configuración.",
-      theme: "Tema",
+      color: "Color",
     },
     scene: {
+      dawn: "Amanecer",
+      lagoon: "Laguna",
+      dusk: "Crepúsculo",
+      graphite: "Grafito",
+      mist: "Niebla",
+      sand: "Arena",
       wallpaper: "Fondo de pantalla",
       none: "Ninguno",
       upload: "Subir",

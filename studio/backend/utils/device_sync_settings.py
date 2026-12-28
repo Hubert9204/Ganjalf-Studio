@@ -93,15 +93,24 @@ def save_background_image(data: bytes) -> dict:
             Path(tmp).unlink(missing_ok = True)
             raise
         image = {"sha256": hashlib.sha256(data).hexdigest(), "type": media_type, "size": len(data)}
-        stored = get_chat_background()
+        adjustments = get_chat_background().get("adjustments")
+        if isinstance(adjustments, dict):
+            adjustments = {k: v for k, v in adjustments.items() if k != "automatic"}
         return _write(
             CHAT_BACKGROUND_KEY,
-            {"adjustments": stored.get("adjustments"), "image": image, "updatedAt": _now_ms()},
+            {"adjustments": adjustments, "image": image, "updatedAt": _now_ms()},
         )
 
 
 def save_background_adjustments(adjustments: dict) -> dict:
     with background_lock():
+        if adjustments.get("automatic") is True:
+            # The picture that goes with the theme: each device makes it, so there is none to keep.
+            background_image_path().unlink(missing_ok = True)
+            return _write(
+                CHAT_BACKGROUND_KEY,
+                {"adjustments": adjustments, "image": None, "updatedAt": _now_ms()},
+            )
         stored = get_chat_background()
         if not stored.get("image"):
             raise LookupError("No background image is saved.")

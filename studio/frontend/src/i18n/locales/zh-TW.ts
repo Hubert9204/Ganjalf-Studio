@@ -234,6 +234,9 @@ export const zhTW = {
     navigator: "輪次",
   },
   chatBackground: {
+    automatic: "與主題相符（自動）",
+    matchTheme: "符合主題",
+    own: "您自己的圖片",
     noBackground: "無桌布",
     sizing: "圖片縮放方式",
     sizingPosition: "圖片縮放與位置",
@@ -6419,9 +6422,15 @@ export const zhTW = {
     look: {
       title: "打造你的風格",
       body: "之後可以隨時在設定中變更。",
-      theme: "主題",
+      color: "顏色",
     },
     scene: {
+      dawn: "黎明",
+      lagoon: "潟湖",
+      dusk: "黃昏",
+      graphite: "石墨",
+      mist: "薄霧",
+      sand: "沙灘",
       wallpaper: "桌布",
       none: "無",
       upload: "上傳",

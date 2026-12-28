@@ -234,6 +234,9 @@ export const de = {
     navigator: "Runden",
   },
   chatBackground: {
+    automatic: "Passend zum Design (automatisch)",
+    matchTheme: "An Design anpassen",
+    own: "Dein eigenes Bild",
     noBackground: "Kein Hintergrundbild",
     sizing: "Bildskalierung",
     sizingPosition: "Bildskalierung und Position",
@@ -6412,9 +6415,15 @@ export const de = {
     look: {
       title: "Mach es zu deinem",
       body: "Du kannst alles später in den Einstellungen ändern.",
-      theme: "Design",
+      color: "Farbe",
     },
     scene: {
+      dawn: "Morgenröte",
+      lagoon: "Lagune",
+      dusk: "Dämmerung",
+      graphite: "Graphit",
+      mist: "Nebel",
+      sand: "Sand",
       wallpaper: "Hintergrundbild",
       none: "Keins",
       upload: "Hochladen",

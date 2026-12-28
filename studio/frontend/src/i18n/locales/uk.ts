@@ -234,6 +234,9 @@ export const uk = {
     navigator: "Ходи",
   },
   chatBackground: {
+    automatic: "Відповідно до теми (автоматично)",
+    matchTheme: "Підібрати до теми",
+    own: "Ваше зображення",
     noBackground: "Без шпалер",
     sizing: "Масштабування зображення",
     sizingPosition: "Масштаб і позиція зображення",
@@ -6791,9 +6794,15 @@ export const uk = {
     look: {
       title: "Налаштуйте під себе",
       body: "Усе це можна змінити пізніше в налаштуваннях.",
-      theme: "Тема",
+      color: "Колір",
     },
     scene: {
+      dawn: "Світанок",
+      lagoon: "Лагуна",
+      dusk: "Сутінки",
+      graphite: "Графіт",
+      mist: "Туман",
+      sand: "Пісок",
       wallpaper: "Шпалери",
       none: "Немає",
       upload: "Завантажити",

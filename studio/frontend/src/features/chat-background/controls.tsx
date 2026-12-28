@@ -44,6 +44,7 @@ import {
 import {
 	patchBackground,
 	resetChatBackground,
+	restoreAutomaticBackground,
 	useChatBackground,
 } from "./storage";
 import { uploadBackgroundImage } from "./upload";
@@ -266,6 +267,7 @@ export function ChatBackgroundControls() {
 	const { value, error, ready, busy } = useChatBackground();
 	const input = useRef<HTMLInputElement>(null);
 	const adjustments = value ?? DEFAULT_ADJUSTMENTS;
+	const automatic = value?.automatic === true;
 	const { resolved } = useTheme();
 	const glass = useMaterialStore((s) => s.material !== "solid");
 	const [adjusting, setAdjusting] = useState(false);
@@ -288,6 +290,18 @@ export function ChatBackgroundControls() {
 							{t("chatBackground.adjust")}
 						</Button>
 					)}
+					{ready && !automatic && (
+						<Button
+							className="text-foreground"
+							type="button"
+							variant="outline"
+							size="sm"
+							disabled={busy}
+							onClick={() => void restoreAutomaticBackground()}
+						>
+							{t("chatBackground.matchTheme")}
+						</Button>
+					)}
 					<Button
 						className="text-foreground"
 						type="button"
@@ -296,7 +310,7 @@ export function ChatBackgroundControls() {
 						disabled={!ready || busy}
 						onClick={() => input.current?.click()}
 					>
-						{!value && (
+						{!(value && !automatic) && (
 							<HugeiconsIcon
 								icon={Upload01Icon}
 								strokeWidth={1.75}
@@ -306,7 +320,7 @@ export function ChatBackgroundControls() {
 						)}
 						{busy
 							? t("common.loading")
-							: t(value ? "chatBackground.replace" : "chatBackground.upload")}
+							: t(value && !automatic ? "chatBackground.replace" : "chatBackground.upload")}
 					</Button>
 					{value && (
 						<Button
@@ -338,6 +352,17 @@ export function ChatBackgroundControls() {
 					void uploadBackgroundImage(file, DEFAULT_ADJUSTMENTS);
 				}}
 			/>
+			{ready && (
+				<p role="status" className="text-xs text-muted-foreground" data-background-source={automatic ? "automatic" : value ? "own" : "none"}>
+					{t(
+						automatic
+							? "chatBackground.automatic"
+							: value
+								? "chatBackground.own"
+								: "chatBackground.noBackground",
+					)}
+				</p>
+			)}
 			{error && (
 				<p role="alert" className="mt-3 mb-3 text-sm text-destructive">
 					{t(errors[error])}

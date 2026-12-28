@@ -231,6 +231,9 @@ export const en = {
     navigator: "Turns",
   },
   chatBackground: {
+    automatic: "Matched to the theme (automatic)",
+    matchTheme: "Match the theme",
+    own: "Your own picture",
     noBackground: "No wallpaper",
     sizing: "Image sizing",
     sizingPosition: "Image sizing & position",
@@ -6206,9 +6209,15 @@ export const en = {
     look: {
       title: "Make it yours",
       body: "Change any of it later in Settings.",
-      theme: "Theme",
+      color: "Color",
     },
     scene: {
+      dawn: "Dawn",
+      lagoon: "Lagoon",
+      dusk: "Dusk",
+      graphite: "Graphite",
+      mist: "Mist",
+      sand: "Sand",
       wallpaper: "Wallpaper",
       none: "None",
       upload: "Upload",

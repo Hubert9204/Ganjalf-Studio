@@ -6,7 +6,7 @@ export {
   useMaterialStore,
 } from "./material";
 export { MATERIAL_LABELS } from "./material-labels";
-export { MATERIALS, sanitizeAdjustments, type WindowMaterial } from "./model";
+export { MATERIALS, isAutomaticDefault, sanitizeAdjustments, type WindowMaterial } from "./model";
 export {
   useChatWelcomeShown,
   useMarkChatCompare,
@@ -17,6 +17,7 @@ export {
   finishBackgroundUpload,
   hydrateBackground,
   resetChatBackground,
+  restoreAutomaticBackground,
   useBackgroundStore,
 } from "./storage";
 export { uploadBackgroundImage } from "./upload";

@@ -234,6 +234,9 @@ export const ru = {
     navigator: "Ходы",
   },
   chatBackground: {
+    automatic: "В цвет темы (автоматически)",
+    matchTheme: "Подобрать под тему",
+    own: "Ваше изображение",
     noBackground: "Без обоев",
     sizing: "Масштабирование изображения",
     sizingPosition: "Масштаб и положение изображения",
@@ -6367,9 +6370,15 @@ export const ru = {
     look: {
       title: "Настрой под себя",
       body: "Всё это можно изменить позже в настройках.",
-      theme: "Тема",
+      color: "Цвет",
     },
     scene: {
+      dawn: "Рассвет",
+      lagoon: "Лагуна",
+      dusk: "Сумерки",
+      graphite: "Графит",
+      mist: "Туман",
+      sand: "Песок",
       wallpaper: "Обои",
       none: "Нет",
       upload: "Загрузить",

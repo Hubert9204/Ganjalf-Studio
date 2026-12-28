@@ -234,6 +234,9 @@ export const pl = {
     navigator: "Tury",
   },
   chatBackground: {
+    automatic: "Dopasowane do motywu (automatycznie)",
+    matchTheme: "Dopasuj do motywu",
+    own: "Twój własny obraz",
     noBackground: "Brak tapety",
     sizing: "Skalowanie obrazu",
     sizingPosition: "Skalowanie i pozycja obrazu",
@@ -6799,9 +6802,15 @@ export const pl = {
     look: {
       title: "Dostosuj wygląd",
       body: "Wszystko możesz zmienić później w Ustawieniach.",
-      theme: "Motyw",
+      color: "Kolor",
     },
     scene: {
+      dawn: "Świt",
+      lagoon: "Laguna",
+      dusk: "Zmierzch",
+      graphite: "Grafit",
+      mist: "Mgła",
+      sand: "Piasek",
       wallpaper: "Tapeta",
       none: "Brak",
       upload: "Prześlij",

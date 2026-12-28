@@ -234,6 +234,9 @@ export const ko = {
     navigator: "턴",
   },
   chatBackground: {
+    automatic: "테마에 맞춤(자동)",
+    matchTheme: "테마에 맞추기",
+    own: "내 이미지",
     noBackground: "배경화면 없음",
     sizing: "이미지 크기 조정",
     sizingPosition: "이미지 크기 및 위치",
@@ -6328,9 +6331,15 @@ export const ko = {
     look: {
       title: "나만의 스타일로",
       body: "나중에 설정에서 모두 바꿀 수 있습니다.",
-      theme: "테마",
+      color: "색상",
     },
     scene: {
+      dawn: "새벽",
+      lagoon: "석호",
+      dusk: "황혼",
+      graphite: "흑연",
+      mist: "안개",
+      sand: "모래",
       wallpaper: "배경화면",
       none: "없음",
       upload: "업로드",

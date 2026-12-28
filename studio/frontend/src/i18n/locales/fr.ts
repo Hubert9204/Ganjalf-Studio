@@ -234,6 +234,9 @@ export const fr = {
     navigator: "Tours",
   },
   chatBackground: {
+    automatic: "Assorti au thème (automatique)",
+    matchTheme: "Assortir au thème",
+    own: "Votre propre image",
     noBackground: "Aucun fond d’écran",
     sizing: "Dimensionnement de l’image",
     sizingPosition: "Dimensionnement et position de l’image",
@@ -6423,9 +6426,15 @@ export const fr = {
     look: {
       title: "Personnalisez",
       body: "Vous pourrez tout modifier plus tard dans les Paramètres.",
-      theme: "Thème",
+      color: "Couleur",
     },
     scene: {
+      dawn: "Aube",
+      lagoon: "Lagon",
+      dusk: "Crépuscule",
+      graphite: "Graphite",
+      mist: "Brume",
+      sand: "Sable",
       wallpaper: "Fond d’écran",
       none: "Aucun",
       upload: "Importer",

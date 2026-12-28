@@ -234,6 +234,9 @@ export const hi = {
     navigator: "टर्न",
   },
   chatBackground: {
+    automatic: "थीम के अनुरूप (स्वचालित)",
+    matchTheme: "थीम से मिलाएँ",
+    own: "आपकी अपनी तस्वीर",
     noBackground: "कोई वॉलपेपर नहीं",
     sizing: "छवि का आकार",
     sizingPosition: "छवि का आकार और स्थिति",
@@ -6350,9 +6353,15 @@ export const hi = {
     look: {
       title: "इसे अपना बनाएँ",
       body: "यह सब बाद में सेटिंग्स में बदला जा सकता है।",
-      theme: "थीम",
+      color: "रंग",
     },
     scene: {
+      dawn: "भोर",
+      lagoon: "लैगून",
+      dusk: "सांझ",
+      graphite: "ग्रेफाइट",
+      mist: "धुंध",
+      sand: "रेत",
       wallpaper: "वॉलपेपर",
       none: "कोई नहीं",
       upload: "अपलोड करें",

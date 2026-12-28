@@ -58,3 +58,18 @@ test("the uploaded hash is stored with its image, so a stale tab cannot keep ano
   assert.match(storage, /if \(committed\?\.blob !== blob\) return;/);
   assert.doesNotMatch(readSrc("features/chat-background/sync.ts"), /writeBackgroundSync\(\{[^}]*sha256/);
 });
+
+test("the picture that goes with the theme goes to the other devices as a choice, not as a picture", () => {
+  const automatic = { saved: true, updatedAt: 9, image: null, adjustments: { automatic: true, visibility: 40 } };
+  const state = { updatedAt: 5, sha256: "a", dirty: false };
+  assert.equal(planBackgroundPull(automatic, state, true), "automatic");
+  // Removed here, chosen there later.
+  assert.equal(planBackgroundPull(automatic, { ...state, sha256: null }, false), "automatic");
+  assert.equal(planBackgroundPull(automatic, { ...state, updatedAt: 9 }, true), "keep");
+  assert.equal(planBackgroundPull(automatic, { ...state, dirty: true }, true), "push");
+  // A removal is still a removal.
+  assert.equal(planBackgroundPull({ ...automatic, adjustments: null }, state, true), "clear");
+  const sync = readSrc("features/chat-background/sync.ts");
+  const push = sync.slice(sync.indexOf("async function push"), sync.indexOf("async function pull"));
+  assert.ok(push.indexOf("if (value.automatic) {") < push.indexOf("saveChatBackgroundImage"));
+});

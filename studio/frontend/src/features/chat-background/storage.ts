@@ -3,6 +3,11 @@ import Dexie from "dexie";
 import { useEffect } from "react";
 import { create } from "zustand";
 import { accountDatabaseName } from "@/lib/account-transition";
+// Straight from the store: the settings barrel imports this feature.
+// eslint-disable-next-line no-restricted-imports
+import { getPalette, usePalette, whenPaletteSettled } from "@/features/settings/stores/theme-store";
+import { automaticPicture } from "./automatic";
+import { TINT_VERSION } from "./tint";
 import {
 	DEFAULT_ADJUSTMENTS,
 	sanitizeAdjustments,
@@ -94,25 +99,60 @@ function currentDatabase() {
 	}
 	return database;
 }
-// The picture everyone starts with, until they choose their own or remove it. Held in memory only:
-// nothing is saved or sent, so it never counts as the user's choice.
-let defaultBlob: Blob | null = null;
+// The picture everyone starts with, in the colour of the theme, until they choose their own or remove it. Until
+// something about it is changed nothing is saved or sent, so it never counts as the user's choice.
 export function isDefaultBackground(value: ChatBackgroundValue | null): boolean {
-	return value !== null && value.blob === defaultBlob;
+	return value?.automatic === true && !committed;
+}
+/** The picture for the theme in use. Kept in this account's store: it is there at once the next time. */
+async function pictureNow(db: Dexie, settled: boolean): Promise<Blob> {
+	const table = db.table("backgrounds");
+	const kept = await table.get("automatic").catch(() => undefined);
+	const isKept = () => kept?.palette === getPalette() && kept.version === TINT_VERSION;
+	// The colour of this browser can still be that of who was here before: it waits for the account's own.
+	if (!settled && !isKept()) await whenPaletteSettled();
+	if (isKept() && kept.blob instanceof Blob) return kept.blob;
+	const palette = getPalette();
+	const blob = await automaticPicture(palette);
+	if (!isKept())
+		await table
+			.put({
+				id: "automatic",
+				palette,
+				version: TINT_VERSION,
+				...(palette !== "standard" && { blob }),
+			})
+			.catch(() => undefined);
+	return blob;
+}
+export async function automaticBackground(
+	adjustments: Partial<BackgroundAdjustments> = DEFAULT_ADJUSTMENTS,
+	settled = true,
+): Promise<ChatBackgroundValue> {
+	const blob = await pictureNow(currentDatabase(), settled);
+	return { ...sanitizeAdjustments(adjustments), automatic: true, blob };
 }
 async function loadDefault(db: Dexie): Promise<ChatBackgroundValue | null> {
 	try {
 		// A sync row means this browser already saw a choice, a removal included.
 		if (await db.table("backgrounds").get("sync")) return null;
-		const response = await fetch(
-			new URL("../../assets/default-chat-background.webp", import.meta.url),
-		);
-		if (!response.ok) return null;
-		defaultBlob = await response.blob();
-		return { ...DEFAULT_ADJUSTMENTS, blob: defaultBlob };
+		return await automaticBackground(DEFAULT_ADJUSTMENTS, false);
 	} catch {
 		return null;
 	}
+}
+/** After a change of theme: only the automatic picture follows it, and nothing is saved or sent for that. */
+export async function followPalette(): Promise<void> {
+	const db = currentDatabase();
+	await hydrateBackground();
+	if (!useBackgroundStore.getState().value?.automatic) return;
+	const palette = getPalette();
+	const blob = await pictureNow(db, true).catch(() => null);
+	const value = useBackgroundStore.getState().value;
+	if (!blob || db !== database || palette !== getPalette()) return;
+	if (!value?.automatic || value.blob === blob) return;
+	if (committed?.automatic) committed = { ...committed, blob };
+	useBackgroundStore.setState({ value: { ...value, blob } });
 }
 export function hydrateBackground(): Promise<void> {
 	const db = currentDatabase();
@@ -123,10 +163,14 @@ export function hydrateBackground(): Promise<void> {
 			.get("current")
 			.then(async (row) => {
 				if (ticket !== revision) return;
-				committed =
+				const own: ChatBackgroundValue | null =
 					row?.value?.blob instanceof Blob
 						? { ...sanitizeAdjustments(row.value), blob: row.value.blob }
-						: null;
+						: row?.value?.automatic === true
+							? await automaticBackground(row.value, false)
+							: null;
+				if (ticket !== revision) return;
+				committed = own;
 				committedSha =
 					committed && typeof row?.sha256 === "string" ? row.sha256 : null;
 				const value = committed ?? (row ? null : await loadDefault(db));
@@ -141,9 +185,14 @@ export function hydrateBackground(): Promise<void> {
 	return hydration;
 }
 export function useChatBackground() {
+	const { palette } = usePalette();
 	useEffect(() => {
 		void hydrateBackground();
 	}, []);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: the palette is the trigger.
+	useEffect(() => {
+		void followPalette();
+	}, [palette]);
 	return useBackgroundStore();
 }
 export function setBackgroundError(error: BackgroundError) {
@@ -169,7 +218,11 @@ async function persist(
 		if (ticket !== revision && (fromServer || (optimistic && patchRevision === revision && db === database))) return;
 		const sameImage = Boolean(value && committed && value.blob === committed.blob);
 		const sha256 = fromServer ? (fromServer.sha256 ?? null) : sameImage ? committedSha : null;
-		if (value) await db.table("backgrounds").put({ id: "current", value, sha256 });
+		// The automatic picture is made from the theme, so only that it is automatic is kept.
+		if (value?.automatic) {
+			const { blob: _blob, ...kept } = value;
+			await db.table("backgrounds").put({ id: "current", value: kept, sha256: null });
+		} else if (value) await db.table("backgrounds").put({ id: "current", value, sha256 });
 		else await db.table("backgrounds").delete("current");
 		if (db === database) {
 			committed = value;
@@ -187,6 +240,8 @@ async function persist(
 		if (ticket === revision)
 			useBackgroundStore.setState({ value, error: null, ready: true });
 		if (!fromServer) onLocalChange?.();
+		// The theme can have changed while this was being saved.
+		if (value?.automatic) void followPalette();
 		return true;
 	} catch {
 		if (ticket === revision)
@@ -233,6 +288,20 @@ export function failBackgroundUpload(ticket: number, error: BackgroundError) {
 	if (ticket === uploadTicket)
 		useBackgroundStore.setState({ busy: false, error });
 }
+/** Back to the picture that goes with the theme. */
+export async function restoreAutomaticBackground(
+	adjustments: Partial<BackgroundAdjustments> = DEFAULT_ADJUSTMENTS,
+): Promise<boolean> {
+	uploadTicket++;
+	useBackgroundStore.setState({ busy: false });
+	try {
+		return await persist(await automaticBackground(adjustments), false);
+	} catch {
+		useBackgroundStore.setState({ error: "storage" });
+		return false;
+	}
+}
+/** No picture at all, which is a choice too. */
 export async function resetChatBackground(): Promise<boolean> {
 	uploadTicket++;
 	useBackgroundStore.setState({ busy: false });

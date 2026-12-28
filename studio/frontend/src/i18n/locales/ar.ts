@@ -234,6 +234,9 @@ export const ar = {
     navigator: "الجولات",
   },
   chatBackground: {
+    automatic: "متوافق مع السمة (تلقائي)",
+    matchTheme: "مطابقة السمة",
+    own: "صورتك الخاصة",
     noBackground: "بدون خلفية شاشة",
     sizing: "تحجيم الصورة",
     sizingPosition: "تحجيم الصورة والموضع",
@@ -6339,9 +6342,15 @@ export const ar = {
     look: {
       title: "اجعله على ذوقك",
       body: "يمكنك تغيير كل ذلك لاحقًا من الإعدادات.",
-      theme: "السمة",
+      color: "اللون",
     },
     scene: {
+      dawn: "الفجر",
+      lagoon: "البحيرة",
+      dusk: "الغسق",
+      graphite: "الغرافيت",
+      mist: "الضباب",
+      sand: "الرمال",
       wallpaper: "الخلفية",
       none: "بلا",
       upload: "رفع",

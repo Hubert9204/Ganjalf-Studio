@@ -234,6 +234,9 @@ export const zhCN = {
     navigator: "轮次",
   },
   chatBackground: {
+    automatic: "与主题匹配（自动）",
+    matchTheme: "匹配主题",
+    own: "您自己的图片",
     noBackground: "无壁纸",
     sizing: "图片缩放方式",
     sizingPosition: "图片缩放与位置",
@@ -6239,9 +6242,15 @@ export const zhCN = {
     look: {
       title: "打造你的风格",
       body: "以后可以随时在设置中更改。",
-      theme: "主题",
+      color: "颜色",
     },
     scene: {
+      dawn: "黎明",
+      lagoon: "潟湖",
+      dusk: "黄昏",
+      graphite: "石墨",
+      mist: "薄雾",
+      sand: "沙滩",
       wallpaper: "壁纸",
       none: "无",
       upload: "上传",

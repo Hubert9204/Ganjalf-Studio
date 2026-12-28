@@ -113,7 +113,12 @@ export type AppearanceSnapshot = {
   palette: ColorThemeId;
   customization: AppearanceCustomization;
   glass: GlassSettings & { style: Exclude<WindowMaterial, "solid"> };
-  background: { adjustments: BackgroundAdjustments; blob: Blob } | null;
+  background: {
+    adjustments: BackgroundAdjustments;
+    blob: Blob;
+    /** The one that goes with the theme: made again from it, and not a picture to carry along. */
+    automatic?: true;
+  } | null;
 };
 
 /** Font families match case-insensitively, as in CSS and the font uploader. */

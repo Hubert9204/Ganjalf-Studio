@@ -9,9 +9,10 @@ import {
 	saveChatBackgroundImage,
 } from "@/features/settings/api/device-sync";
 import { sanitizeAdjustments } from "./model";
-import { planBackgroundPull } from "./sync-plan";
+import { isAutomatic, planBackgroundPull } from "./sync-plan";
 import {
 	applyServerBackground,
+	automaticBackground,
 	backgroundRevision,
 	hydrateBackground,
 	isDefaultBackground,
@@ -38,6 +39,14 @@ async function push() {
 	const value = useBackgroundStore.getState().value;
 	if (!value) {
 		const record = await clearChatBackground();
+		if (changes === started)
+			await writeBackgroundSync({ dirty: false, updatedAt: record.updatedAt });
+		return;
+	}
+	if (value.automatic) {
+		// No picture to send: each device makes it from the theme of the account.
+		const { blob: _picture, ...adjustments } = value;
+		const record = await saveChatBackgroundAdjustments(adjustments);
 		if (changes === started)
 			await writeBackgroundSync({ dirty: false, updatedAt: record.updatedAt });
 		return;
@@ -78,12 +87,20 @@ async function pull() {
 	const stamp = { updatedAt: remote.updatedAt, sha256: remote.image?.sha256 ?? null };
 	if (isDefault && remote.saved && !remote.image) {
 		// Removed from another device: the built-in picture must not come back.
-		if (changes === started) await applyServerBackground(null, stamp, revision);
+		const chosen = isAutomatic(remote)
+			? await automaticBackground(remote.adjustments ?? {})
+			: null;
+		if (changes === started) await applyServerBackground(chosen, stamp, revision);
 		return;
 	}
 	const plan = planBackgroundPull(remote, sync, Boolean(local));
 	if (plan === "push") return push();
 	if (plan === "keep") return;
+	if (plan === "automatic") {
+		const chosen = await automaticBackground(remote.adjustments ?? {});
+		if (changes === started) await applyServerBackground(chosen, stamp, revision);
+		return;
+	}
 	if (plan === "clear" || !remote.image) {
 		if (changes === started) await applyServerBackground(null, stamp, revision);
 		return;

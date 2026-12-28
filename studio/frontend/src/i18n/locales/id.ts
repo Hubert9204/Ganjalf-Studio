@@ -234,6 +234,9 @@ export const id = {
     navigator: "Giliran",
   },
   chatBackground: {
+    automatic: "Sesuai tema (otomatis)",
+    matchTheme: "Sesuaikan dengan tema",
+    own: "Gambar Anda sendiri",
     noBackground: "Tanpa wallpaper",
     sizing: "Ukuran gambar",
     sizingPosition: "Ukuran dan posisi gambar",
@@ -6748,9 +6751,15 @@ export const id = {
     look: {
       title: "Sesuaikan tampilannya",
       body: "Anda dapat mengubah semuanya nanti di Pengaturan.",
-      theme: "Tema",
+      color: "Warna",
     },
     scene: {
+      dawn: "Fajar",
+      lagoon: "Laguna",
+      dusk: "Senja",
+      graphite: "Grafit",
+      mist: "Kabut",
+      sand: "Pasir",
       wallpaper: "Wallpaper",
       none: "Tidak ada",
       upload: "Unggah",

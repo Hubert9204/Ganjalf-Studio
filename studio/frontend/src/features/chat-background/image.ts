@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { normalizedSize, validUpload } from "./model.ts";
 
-export function canvasBlob(canvas: HTMLCanvasElement): Promise<Blob> {
+export function canvasBlob(
+	canvas: HTMLCanvasElement,
+	// Smaller; a browser that cannot write it (Safari) gives a PNG.
+	type: "image/png" | "image/webp" = "image/png",
+): Promise<Blob> {
 	return new Promise((resolve, reject) =>
 		canvas.toBlob(
 			(blob) => (blob ? resolve(blob) : reject(new Error("decode"))),
-			"image/png",
+			type,
+			0.9,
 		),
 	);
 }

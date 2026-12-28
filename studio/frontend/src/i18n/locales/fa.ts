@@ -234,6 +234,9 @@ export const fa = {
     navigator: "نوبت‌ها",
   },
   chatBackground: {
+    automatic: "هماهنگ با پوسته (خودکار)",
+    matchTheme: "هماهنگ با پوسته",
+    own: "تصویر خودتان",
     noBackground: "بدون تصویر زمینه",
     sizing: "اندازه‌بندی تصویر",
     sizingPosition: "اندازه و موقعیت تصویر",
@@ -6722,9 +6725,15 @@ export const fa = {
     look: {
       title: "به سلیقهٔ خودتان",
       body: "همهٔ این‌ها را بعداً می‌توانید در تنظیمات تغییر دهید.",
-      theme: "پوسته",
+      color: "رنگ",
     },
     scene: {
+      dawn: "سپیده‌دم",
+      lagoon: "مرداب",
+      dusk: "شامگاه",
+      graphite: "گرافیت",
+      mist: "مه",
+      sand: "شن",
       wallpaper: "تصویر پس‌زمینه",
       none: "هیچ",
       upload: "بارگذاری",

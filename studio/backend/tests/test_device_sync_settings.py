@@ -305,3 +305,21 @@ def test_client_preferences_keep_window_material(client):
 def test_client_preferences_reject_bad_window_material(client, bad):
     response = client.put("/api/settings/client-preferences", json = {"material": bad})
     assert response.status_code == 422
+
+
+def test_a_background_that_goes_with_the_theme_has_no_picture(client):
+    url = "/api/settings/chat-background"
+    # From a picture of the user to the automatic one: only the choice is kept.
+    client.put(f"{url}/image", content = PNG)
+    chosen = client.put(url, json = {"adjustments": {"automatic": True, "visibility": 40}}).json()
+    assert chosen["saved"] is True and chosen["image"] is None
+    assert chosen["adjustments"] == {"automatic": True, "visibility": 40}
+    assert client.get(f"{url}/image").status_code == 404
+    # And back: a picture is not automatic because the choice before it was.
+    image = client.put(f"{url}/image", content = PNG).json()
+    assert image["image"]["size"] == len(PNG) and image["adjustments"] == {"visibility": 40}
+    # Removed is neither.
+    removed = client.delete(url).json()
+    assert removed["saved"] is True and removed["adjustments"] is None and removed["image"] is None
+    # Without a picture the others are still refused.
+    assert client.put(url, json = {"adjustments": {"visibility": 40}}).status_code == 409

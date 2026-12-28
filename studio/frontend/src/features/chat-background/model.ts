@@ -205,7 +205,11 @@ export function visibilityKey(
 export function fadeKey(glass: boolean): "fade" | "glassFade" {
 	return glass ? "glassFade" : "fade";
 }
-export type ChatBackgroundValue = BackgroundAdjustments & { blob: Blob };
+export type ChatBackgroundValue = BackgroundAdjustments & {
+	blob: Blob;
+	/** The starting picture in the colour of the theme, which follows it; without this the picture is the user's. */
+	automatic?: true;
+};
 export type BackgroundError =
 	| "storage"
 	| "file"
@@ -249,6 +253,15 @@ export function sanitizeAdjustments(
 		glassDarkVisibility: bounded(input.glassDarkVisibility, 100, 40),
 		glassFade: typeof input.glassFade === "boolean" ? input.glassFade : false,
 	};
+}
+/** The starting picture, with nothing about it changed: what a reset gives. */
+export function isAutomaticDefault(value: ChatBackgroundValue | null): boolean {
+	return (
+		value?.automatic === true &&
+		(Object.keys(DEFAULT_ADJUSTMENTS) as (keyof BackgroundAdjustments)[]).every(
+			(key) => value[key] === DEFAULT_ADJUSTMENTS[key],
+		)
+	);
 }
 export function parsePosition(value: unknown): [number, number] | null {
 	if (typeof value !== "string") return null;

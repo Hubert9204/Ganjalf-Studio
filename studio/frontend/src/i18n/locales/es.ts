@@ -234,6 +234,9 @@ export const es = {
     navigator: "Turnos",
   },
   chatBackground: {
+    automatic: "A juego con el tema (automático)",
+    matchTheme: "Ajustar al tema",
+    own: "Tu propia imagen",
     noBackground: "Sin fondo de pantalla",
     sizing: "Tamaño de imagen",
     sizingPosition: "Tamaño y posición de imagen",
@@ -6412,9 +6415,15 @@ export const es = {
     look: {
       title: "Hazlo tuyo",
       body: "Puedes cambiarlo todo más tarde en Ajustes.",
-      theme: "Tema",
+      color: "Color",
     },
     scene: {
+      dawn: "Amanecer",
+      lagoon: "Laguna",
+      dusk: "Crepúsculo",
+      graphite: "Grafito",
+      mist: "Niebla",
+      sand: "Arena",
       wallpaper: "Fondo de pantalla",
       none: "Ninguno",
       upload: "Subir",
