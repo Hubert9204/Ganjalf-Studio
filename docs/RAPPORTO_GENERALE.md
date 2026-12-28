@@ -153,7 +153,7 @@ La correzione dei caricamenti è stata confermata da chi l'ha rivista, in isolam
 
 *Reale*, con Qwen su localhost e una scheda inventata, versione `a99eb67`: 18 frasi, 9 giuste e 9 sbagliate. Nessuna sbagliata sostenuta. Otto giuste confermate; la nona, 0,47 µF per 470 nF, è stata detta «un'altra cosa». Rifatta con `136f305`, lì l'esito è «non è chiaro», e nient'altro è cambiato.
 
-*Su dispense vere*, dall'account di prova: una risposta sola, con tre frasi che nominano una pagina. Nessuna sostenuta a torto. Di due diceva «quella pagina non è stata letta»: il modello l'aveva aperta con lo strumento delle pagine, che il controllo non contava. Corretto in `014ea87`, da rivedere. Tre frasi sono poche: non è una misura.
+*Su dispense vere*, dall'account di prova: una risposta sola, con tre frasi che nominano una pagina. Nessuna sostenuta a torto. Di due diceva «quella pagina non è stata letta»: il modello l'aveva aperta con lo strumento delle pagine, che il controllo non contava. Corretto in `014ea87` e rivisto: le pagine ora sono lette, e le tre frasi restano su «non trovato» o «non è chiaro», perché la formula di cui parlano nel PDF è un'immagine. Le formule, quindi, non le controlla. Tre frasi sono poche: non è una misura.
 
 Non è una garanzia: se il modello sbaglia sulle parole e non sui numeri, il controllo dei numeri non lo vede.
 
@@ -277,7 +277,7 @@ Lo stato di ogni controllo è quello di GitHub sul commit indicato, non un riass
 
 ## Controlli
 
-Letti su GitHub il 28 dicembre alle 17:57. Un invio nuovo annulla i controlli lunghi ancora in corso su quello prima.
+Letti su GitHub il 28 dicembre alle 18:34. Un invio nuovo annulla i controlli lunghi ancora in corso su quello prima.
 
 | Commit | Stato |
 |---|---|
@@ -290,10 +290,12 @@ Letti su GitHub il 28 dicembre alle 17:57. Un invio nuovo annulla i controlli lu
 | `0581eed`…`4f8b7de` | annullati in parte dagli invii successivi |
 | `b083e70` | uno rosso: un test che contava anche le richieste al disco di un altro test rimasto in esecuzione. Riprodotto e corretto (`86f2043`) |
 | `049f14a` | due rossi: un pacchetto esterno appena uscito che per qualche minuto non si scaricava (rilanciato), e una riga mancante per le versioni vecchie di Python (corretta in `1e94e4b`) |
-| `00e16b6` | 16 riusciti e 1 non previsto alle 17:50; l'ultimo, `Core`, ancora in corso |
-| `a99eb67`, installato sul PC | in corso |
+| `00e16b6` | 16 riusciti, 1 non previsto; `Core` non riletto alla fine |
+| `a99eb67` | nessun rosso; `Core` annullato dall'invio successivo |
+| `b27abdc` | 13 riusciti, 1 non previsto, 1 annullato, 3 in corso |
+| `b609c1d`, installato sul PC | appena partiti |
 | `6399615` | uno rosso: un test che aspettava una risposta entro 0,1 secondi. Riprodotto, corretto senza togliere la verifica |
 
 Tutti e quattro i difetti sono corretti nei commit dopo. Il test che cadeva a caso fingeva morto il processo numero 4242: ogni tanto era il numero del processo che eseguiva i test. Riprodotto, poi corretto; nessuna verifica è stata tolta.
 
-Aggiornamenti del PC di oggi, tutti con un solo segnale di arresto e server sano alla fine: `6b32279ca6464f0012040cfa`, `6b322c7fa6464f0012040f27`, `6b323ad2c42a5a001351ba79`, `6b324271c42a5a001351bd77`, `6b32450f04edd3001319fc3e`, `6b324fce72407700148e7725`, `6b3253fd547b540013ddeef6`, `6b328761c42a5a001351e0d7`, `6b3293b0a6464f0012043f10`, `6b3297b3a6464f001204414c`.
+Aggiornamenti del PC di oggi, tutti con un solo segnale di arresto e server sano alla fine: `6b32279ca6464f0012040cfa`, `6b322c7fa6464f0012040f27`, `6b323ad2c42a5a001351ba79`, `6b324271c42a5a001351bd77`, `6b32450f04edd3001319fc3e`, `6b324fce72407700148e7725`, `6b3253fd547b540013ddeef6`, `6b328761c42a5a001351e0d7`, `6b3293b0a6464f0012043f10`, `6b3297b3a6464f001204414c`, `6b329c6ca6464f00120443a3`.
