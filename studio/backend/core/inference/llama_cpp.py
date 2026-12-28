@@ -31,6 +31,7 @@ import re
 import struct
 from core.creative.generation import batch as generation_batch
 from core.inference import exact_history
+from core.inference import read_ahead
 from core.inference.inference_gate import holds_inference
 from core.inference.http_stream import SSE_LINE_END
 from loggers import get_logger
@@ -39734,6 +39735,8 @@ class LlamaCppBackend:
         """Polls cancel_event between short reads (Windows will not wake a blocked recv); re-reads the live read timeout per call; httpcore snapshots it at body start"""
         from core.inference.mcp_images import prepare_image_turn_boundaries
 
+        # Ganjalf: a chat being read back after its answer (read_ahead.py) finishes first, or gives way.
+        read_ahead.make_way(self, payload.get("messages") or [], cancel_event)
         url = self._url_once_loaded(url, cancel_event)
         if "messages" in payload:
             payload = {
@@ -43754,6 +43757,28 @@ class LlamaCppBackend:
                                 content_accum,
                                 reasoning_accum,
                                 _now.get("context_tokens") or 0,
+                            )
+                            # Ganjalf: what the next message would have to read again is read now.
+                            _tokens_now = _now.get("context_tokens") or 0
+                            read_ahead.start(
+                                self,
+                                f"{self.base_url}/v1/chat/completions",
+                                read_ahead.payload_for(
+                                    payload,
+                                    neutralize_control_markup_in_messages(
+                                        [exact_history.answer_turn(content_accum, reasoning_accum)],
+                                        _markup_cache,
+                                        self.markup_profile,
+                                    )[0],
+                                    True
+                                    if getattr(self, "_supports_preserve_thinking", False)
+                                    and enable_thinking is not False
+                                    and _tokens_now * 2 < (self._effective_context_length or 0)
+                                    else None,
+                                )
+                                if thread_id
+                                else None,
+                                (_iter_usage or {}).get("completion_tokens") or 0,
                             )
                         else:
                             exact_history.forget(

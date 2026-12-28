@@ -123,6 +123,13 @@ def _key(chat: Optional[str], model: Any) -> Optional[tuple]:
     return (current_account_id(), str(chat), str(model))
 
 
+def answer_turn(answer: str, reasoning: str) -> dict:
+    turn: dict = {"role": "assistant", "content": answer}
+    if reasoning.strip():
+        turn["reasoning_content"] = reasoning
+    return turn
+
+
 def remember(
     chat: Optional[str],
     model: Any,
@@ -136,10 +143,7 @@ def remember(
     key = _key(chat, model)
     if key is None or not answer.strip():
         return
-    last: dict = {"role": "assistant", "content": answer}
-    if reasoning.strip():
-        last["reasoning_content"] = reasoning
-    messages = [m for m in sent if m.get("role") != "system"] + [last]
+    messages = [m for m in sent if m.get("role") != "system"] + [answer_turn(answer, reasoning)]
     system = _systems(asked)
     turn = _Turn(
         messages = messages,
