@@ -39,6 +39,9 @@ ERR_MEDIA_BUSY = "Error: an image or video job is running. Try again when it fin
 
 SWAP_BUDGET_S = 900.0
 
+# Ganjalf: the model of the last load, kept across restarts in the account's own settings.
+_LAST_MODEL_KEY = "chat_image_last_model"
+
 # Per account: one account's last load must neither steer nor reveal another account's swap.
 _last_image_model: dict[str, str] = {}
 
@@ -81,10 +84,32 @@ def _account_key() -> str:
 def remember_image_model(model_id: Optional[str]) -> None:
     if isinstance(model_id, str) and model_id.strip():
         _last_image_model[_account_key()] = model_id.strip()
+        try:
+            from storage.studio_db import upsert_app_settings
+            from utils.account_context import current_account
+            from utils.openai_auto_switch_settings import _invalidate
+
+            upsert_app_settings({_LAST_MODEL_KEY: model_id.strip()})
+            _invalidate(_LAST_MODEL_KEY, current_account())
+        except Exception as exc:  # noqa: BLE001 - it is remembered until the next restart
+            logger.warning("the last image model was not saved: %s", exc)
+
+
+def _kept_image_model(ids: list[str]) -> Optional[str]:
+    """The model of the account's last load, or of the owner's, if this account may still use it."""
+    from core.inference.media_model_index import same_identity
+    from utils.account_context import OWNER, current_account
+    from utils.openai_auto_switch_settings import _cached_setting
+
+    for account in (current_account(), OWNER):
+        kept = _cached_setting(_LAST_MODEL_KEY, None, account)
+        if isinstance(kept, str) and any(same_identity(kept, one) for one in ids):
+            return kept
+    return None
 
 
 def default_image_model() -> Optional[str]:
-    """The setting, else the image model loaded last this session, else the only downloaded one."""
+    """The setting, else the image model loaded last, else the only downloaded one."""
     env = os.environ.get(SWAP_MODEL_ENV)
     if env and env.strip():
         return env.strip()
@@ -103,7 +128,12 @@ def default_image_model() -> Optional[str]:
         ids = list(available_media_model_ids(IMAGE_TASK) or ())
     except Exception:  # noqa: BLE001
         ids = []
-    return ids[0] if len(ids) == 1 else None
+    if len(ids) == 1:
+        return ids[0]
+    try:
+        return _kept_image_model(ids)
+    except Exception:  # noqa: BLE001
+        return None
 
 
 @dataclass

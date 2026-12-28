@@ -28,6 +28,8 @@
 #   GANJALF_AGENT_THINKING_BUDGET=<n>  tokens each agent round may think when the Thinking
 #                           Budget is on Auto (default 6144; 0 leaves it to the model)
 #   GANJALF_AUTO_SKILLS=0   do not let the backend load the skill that fits each request
+#   GANJALF_CHAT_IMAGES=0   a chat does not offer to make a picture with the image model of the Images
+#                           page. Default: it does, and asks before it puts the chat model aside for it
 #   GANJALF_PAGE_CHECK=0    do not install or offer check_page (headless Chromium for web pages)
 #   GANJALF_PROFILE=remote  install for remote providers only (OpenAI, Anthropic, OpenRouter, a
 #                           server on another machine...): no PyTorch, llama.cpp, whisper.cpp or
@@ -64,6 +66,9 @@ GANJALF_LLAMA_PIN="${GANJALF_LLAMA_RELEASE_TAG-}"
 if [ -n "$GANJALF_LLAMA_PIN" ] && [ -z "${UNSLOTH_LLAMA_RELEASE_TAG:-}" ]; then
   export UNSLOTH_LLAMA_RELEASE_TAG="$GANJALF_LLAMA_PIN"
 fi
+
+# Asked for a picture, Qwen answered that there was no image generator here and drew one with Python.
+export UNSLOTH_CHAT_IMAGE_SWAP="${UNSLOTH_CHAT_IMAGE_SWAP:-${GANJALF_CHAT_IMAGES:-1}}"
 
 # Root started for someone else (sudo -i sets HOME=/root): find that user.
 REAL_USER=""
