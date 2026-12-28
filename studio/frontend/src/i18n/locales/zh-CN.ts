@@ -17,6 +17,7 @@ export const zhCN = {
     numbers: "该页谈到了此事，但没有这些数字：{numbers}。",
     unsure: "不明确：请自行阅读该页。",
     unread: "本聊天中没有读过该页。",
+    changed: "该文档在此处读取后已更改：请重新提问。",
     page: "（第 {page} 页）",
     caution: "由当前使用的模型核对，同样可能出错。重要内容请打开该页。",
   },

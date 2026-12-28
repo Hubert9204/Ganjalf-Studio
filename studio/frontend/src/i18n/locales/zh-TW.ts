@@ -17,6 +17,7 @@ export const zhTW = {
     numbers: "該頁談到了此事，但沒有這些數字：{numbers}。",
     unsure: "不明確：請自行閱讀該頁。",
     unread: "本聊天中沒有讀過該頁。",
+    changed: "該文件在此處讀取後已變更：請重新提問。",
     page: "（第 {page} 頁）",
     caution: "由目前使用的模型核對，同樣可能出錯。重要內容請開啟該頁。",
   },

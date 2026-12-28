@@ -148,6 +148,47 @@ export interface TrialSearch {
   seconds: number;
 }
 
+const PASSAGES_AT_ONCE = 200;
+
+/** Of the passages read in a chat, which ones its documents still hold. */
+export async function passagesStillThere(
+  scope: { threadId: string; projectId: string | null; kbId: string | null },
+  passages: readonly {
+    filename: string;
+    page: number;
+    text: string;
+    opened?: true;
+    version?: string;
+  }[],
+  signal?: AbortSignal,
+): Promise<boolean[]> {
+  const current: boolean[] = [];
+  for (let from = 0; from < passages.length; from += PASSAGES_AT_ONCE) {
+    const some = passages.slice(from, from + PASSAGES_AT_ONCE);
+    const said = await ragRequest<{ current: boolean[] }>("/passages/current", {
+      method: "POST",
+      body: {
+        // biome-ignore lint/style/useNamingConvention: API schema
+        thread_id: scope.threadId,
+        // biome-ignore lint/style/useNamingConvention: API schema
+        project_id: scope.projectId,
+        // biome-ignore lint/style/useNamingConvention: API schema
+        kb_id: scope.kbId,
+        passages: some.map((one) => ({
+          filename: one.filename,
+          text: one.text,
+          opened: one.opened ? one.page : null,
+          version: one.version ?? "",
+        })),
+      },
+      signal,
+    });
+    if (said.current?.length !== some.length) throw new Error("incomplete answer");
+    current.push(...said.current);
+  }
+  return current;
+}
+
 /** The search a chat does, without a model: what it would be given for this question. */
 export function trySearch(
   kbId: string,

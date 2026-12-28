@@ -17,6 +17,7 @@ export const nl = {
     numbers: "De pagina gaat erover, maar deze getallen staan er niet: {numbers}.",
     unsure: "Onduidelijk: lees de pagina zelf.",
     unread: "Die pagina is in deze chat niet gelezen.",
+    changed: "Het document is gewijzigd nadat het hier werd gelezen: vraag het opnieuw.",
     page: "(p. {page})",
     caution: "Gedaan door het gebruikte model, dat zich ook hier kan vergissen. Open de pagina als het ertoe doet.",
   },

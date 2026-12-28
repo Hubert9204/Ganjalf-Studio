@@ -17,6 +17,7 @@ export const tr = {
     numbers: "Sayfa bundan söz ediyor ama şu sayılar yok: {numbers}.",
     unsure: "Net değil: sayfayı kendiniz okuyun.",
     unread: "O sayfa bu sohbette okunmadı.",
+    changed: "Belge burada okunduktan sonra değişti: yeniden sorun.",
     page: "(s. {page})",
     caution: "Kullanılan model yapıyor; burada da yanılabilir. Önemliyse sayfayı açın.",
   },

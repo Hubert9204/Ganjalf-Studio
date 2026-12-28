@@ -24,6 +24,10 @@ export interface Passage {
   filename: string;
   page: number;
   text: string;
+  /** The whole page, opened by the model, and not a passage that a search found. */
+  opened?: true;
+  /** The version of the document that page was of. */
+  version?: string;
 }
 export interface Claim {
   text: string;
@@ -31,6 +35,8 @@ export interface Claim {
   passages: Passage[];
   /** How the whole answer writes its decimals, where one sentence cannot tell. */
   decimal?: Decimal;
+  /** What was read for it is not in the documents any more. */
+  changed?: true;
 }
 export type Verdict =
   | "supported"
@@ -38,7 +44,8 @@ export type Verdict =
   | "missing"
   | "numbers"
   | "unsure"
-  | "unread";
+  | "unread"
+  | "changed";
 export interface Judgement {
   verdict: Verdict;
   quote?: string;
@@ -106,7 +113,8 @@ export function sentences(text: string): string[] {
 
 /** One page as view_document_page gives it (core/rag/page_view.py): its head, its text, then notes for the model. */
 const OPENED = /^(.+), page (\d+)(?:\. | \(text only)[^\n]*\n([\s\S]*)$/;
-const NOTES = /\n\[(?:Roots of this page|Copy formulas|Do not give a formula)[\s\S]*$/;
+const NOTES = /\n\[(?:Roots of this page|Copy formulas|Do not give a formula|Document version)[\s\S]*$/;
+const VERSION = /\n\[Document version (\w+)\.\]/;
 
 function openedPage(result: unknown): Passage | null {
   const said =
@@ -117,9 +125,15 @@ function openedPage(result: unknown): Passage | null {
   if (!found || said === undefined || String(said).startsWith("Error"))
     return null;
   const text = `\n${found[3]}`.replace(NOTES, "").trim();
-  return text && text !== "(none)"
-    ? { filename: found[1], page: Number(found[2]), text }
-    : null;
+  if (!text || text === "(none)") return null;
+  const version = VERSION.exec(found[3])?.[1];
+  return {
+    filename: found[1],
+    page: Number(found[2]),
+    text,
+    opened: true,
+    ...(version && { version }),
+  };
 }
 
 export function passagesRead(parts: readonly Part[]): Passage[] {
@@ -127,7 +141,7 @@ export function passagesRead(parts: readonly Part[]): Passage[] {
   for (const part of parts) {
     if (part.type === "tool-call" && part.toolName === "view_document_page") {
       const page = openedPage(part.result);
-      if (page) found.set(`${page.filename}:${page.page}:opened`, page);
+      if (page) found.set(`${page.filename}:${page.page}:opened:${page.text}`, page);
       continue;
     }
     if (part.type !== "tool-call" || part.toolName !== "search_knowledge_base")
@@ -177,6 +191,19 @@ export function claimsOf(messages: readonly (readonly Part[])[]): Claim[] {
     claims.push({ text, pages, passages, ...(decimal && { decimal }) });
   }
   return claims.slice(0, MOST_CLAIMS);
+}
+
+export const passagesOf = (claims: readonly Claim[]): Passage[] => [
+  ...new Set(claims.flatMap((claim) => claim.passages)),
+];
+
+/** The claims with only the passages that the documents still hold: an old version confirms nothing. */
+export function withCurrent(claims: readonly Claim[], current: ReadonlySet<Passage>): Claim[] {
+  return claims.map((claim) => {
+    const passages = claim.passages.filter((one) => current.has(one));
+    if (passages.length === claim.passages.length) return claim;
+    return { ...claim, passages, ...(passages.length === 0 && { changed: true as const }) };
+  });
 }
 
 export const SYSTEM_PROMPT = [
@@ -478,7 +505,7 @@ function holds(claim: Claim, quote: string, from: Anchored[]): boolean {
 }
 
 export function judge(claim: Claim, reply: string): Judgement {
-  if (claim.passages.length === 0) return { verdict: "unread" };
+  if (claim.passages.length === 0) return { verdict: claim.changed ? "changed" : "unread" };
   const start = reply.lastIndexOf("{");
   let said: { verdict?: unknown; quote?: unknown } = {};
   try {

@@ -17,6 +17,7 @@ export const es = {
     numbers: "La página habla de ello, pero estos números no están: {numbers}.",
     unsure: "No está claro: lee tú la página.",
     unread: "Esa página no se ha leído en este chat.",
+    changed: "El documento cambió después de leerse aquí: vuelve a preguntar.",
     page: "(p. {page})",
     caution: "Lo hace el modelo en uso, que también puede equivocarse aquí. Para lo importante, abre la página.",
   },

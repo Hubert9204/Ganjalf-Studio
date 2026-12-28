@@ -14,6 +14,7 @@ export const en = {
     numbers: "The page speaks of it, but these numbers are not there: {numbers}.",
     unsure: "Not clear: read the page yourself.",
     unread: "That page was not read in this chat.",
+    changed: "The document changed after it was read here: ask again.",
     page: "(p. {page})",
     caution: "Made by the model in use: it can be wrong too. For what matters, open the page.",
   },

@@ -14,6 +14,7 @@ export const sv = {
     numbers: "Sidan tar upp det, men dessa tal finns inte där: {numbers}.",
     unsure: "Oklart: läs sidan själv.",
     unread: "Den sidan lästes inte i den här chatten.",
+    changed: "Dokumentet ändrades efter att det lästes här: fråga igen.",
     page: "(s. {page})",
     caution: "Görs av modellen som används, och den kan ha fel även här. Öppna sidan för det som är viktigt.",
   },

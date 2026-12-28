@@ -17,6 +17,7 @@ export const ptBR = {
     numbers: "A página trata disso, mas estes números não estão lá: {numbers}.",
     unsure: "Não está claro: leia a página você mesmo.",
     unread: "Essa página não foi lida neste chat.",
+    changed: "O documento mudou depois de ser lido aqui: pergunte novamente.",
     page: "(p. {page})",
     caution: "Feito pelo modelo em uso, que também pode errar aqui. Para o que importa, abra a página.",
   },

@@ -17,6 +17,7 @@ export const de = {
     numbers: "Die Seite behandelt es, aber diese Zahlen fehlen: {numbers}.",
     unsure: "Unklar: Lies die Seite selbst.",
     unread: "Diese Seite wurde in diesem Chat nicht gelesen.",
+    changed: "Das Dokument wurde geändert, nachdem es hier gelesen wurde: Frage noch einmal.",
     page: "(S. {page})",
     caution: "Geprüft vom verwendeten Modell, das sich auch hier irren kann. Öffne bei Wichtigem die Seite.",
   },

@@ -14,6 +14,7 @@ export const it = {
     numbers: "La pagina ne parla, ma questi numeri non ci sono: {numbers}.",
     unsure: "Non è chiaro: leggi tu la pagina.",
     unread: "Quella pagina non è stata letta in questa chat.",
+    changed: "Il documento è cambiato dopo essere stato letto qui: rifai la domanda.",
     page: "(p. {page})",
     caution: "Lo fa il modello in uso, che può sbagliare anche qui. Per ciò che conta apri la pagina.",
   },

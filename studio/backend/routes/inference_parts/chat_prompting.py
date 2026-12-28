@@ -999,6 +999,23 @@ def _apply_compaction_nudge(
     return nudge + " " + text
 
 
+async def _drop_changed_passages(payload) -> bool:
+    """Passages and pages of a document that was replaced since, before their pictures are taken out of them."""
+    from starlette.concurrency import run_in_threadpool
+
+    from core.rag import changed_since
+
+    try:
+        kept = await run_in_threadpool(changed_since.without, payload.messages, payload.rag_scope)
+    except Exception as exc:  # noqa: BLE001 - a help, never a reason to lose the turn
+        logger.warning("Could not tell which documents changed: %s", exc)
+        return False
+    if kept is payload.messages:
+        return False
+    payload.messages = kept
+    return True
+
+
 async def _without_changed_documents(messages, tools, rag_scope):
     """A document replaced during a chat was answered about from the passages of the old one."""
     names = {(t.get("function") or {}).get("name") for t in (tools or [])}
@@ -1009,8 +1026,9 @@ async def _without_changed_documents(messages, tools, rag_scope):
     from core.rag import changed_since
 
     try:
-        changed = await run_in_threadpool(changed_since.changed, messages, rag_scope)
-        return changed_since.without(messages, changed)
+        return changed_since.noted(
+            await run_in_threadpool(changed_since.without, messages, rag_scope)
+        )
     except Exception as exc:  # noqa: BLE001 - a help, never a reason to lose the turn
         logger.warning("Could not tell which documents changed: %s", exc)
         return messages

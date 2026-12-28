@@ -5761,6 +5761,7 @@ async def produce_openai_chat_completions(
     # Before routing splits, or unsupported parts are silently dropped.
     _reject_unsupported_content_parts(payload)
     await _materialize_sandbox_attachments(payload)
+    await _drop_changed_passages(payload)
     from core.inference import file_history
 
     file_history.set_turn(payload.thread_id, payload.user_message_id)

@@ -17,6 +17,7 @@ export const pl = {
     numbers: "Strona o tym mówi, ale tych liczb tam nie ma: {numbers}.",
     unsure: "Niejasne: przeczytaj stronę samodzielnie.",
     unread: "Tej strony nie czytano w tym czacie.",
+    changed: "Dokument zmienił się po przeczytaniu go tutaj: zapytaj ponownie.",
     page: "(s. {page})",
     caution: "Sprawdza używany model, który i tu może się mylić. W ważnych sprawach otwórz stronę.",
   },

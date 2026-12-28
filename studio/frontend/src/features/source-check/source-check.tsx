@@ -4,8 +4,9 @@ import { useT } from "@/i18n";
 import type { TranslationKey } from "@/i18n";
 import { useAui, useAuiState } from "@assistant-ui/react";
 import { type FC, useEffect, useMemo, useRef, useState } from "react";
-import { checkClaims } from "./ask";
-import { type Judgement, type Verdict, claimsOf } from "./claims";
+import { PROJECT_SOURCES_CHANGED_EVENT } from "@/features/rag/api/rag-api";
+import { checkClaims, currentClaims } from "./ask";
+import { type Judgement, type Passage, type Verdict, claimsOf, passagesOf } from "./claims";
 
 const LABEL: Record<Verdict, TranslationKey> = {
   supported: "sourceCheck.supported",
@@ -14,6 +15,7 @@ const LABEL: Record<Verdict, TranslationKey> = {
   numbers: "sourceCheck.numbers",
   unsure: "sourceCheck.unsure",
   unread: "sourceCheck.unread",
+  changed: "sourceCheck.changed",
 };
 const MARK: Record<Verdict, string> = {
   supported: "✓",
@@ -22,10 +24,20 @@ const MARK: Record<Verdict, string> = {
   numbers: "?",
   unsure: "?",
   unread: "?",
+  changed: "?",
 };
 const LONGEST = 160;
+interface Done {
+  judged: Judgement[];
+  /** Which passages the documents held then: with others, what was judged of them is not true any more. */
+  held: string;
+}
 // Kept while the page is open: the list survives a scroll that unmounts the message.
-const done = new Map<string, Judgement[]>();
+const done = new Map<string, Done>();
+
+const keyOf = (one: Passage) => `${one.filename}\n${one.page}\n${one.opened ?? ""}\n${one.text}`;
+const heldOf = (claims: Parameters<typeof passagesOf>[0]) =>
+  passagesOf(claims).map(keyOf).sort().join("\n\n");
 
 /** Under an answer that names pages: on request, the model reads them again and says if they say so. */
 export const SourceCheck: FC = () => {
@@ -33,6 +45,8 @@ export const SourceCheck: FC = () => {
   const aui = useAui();
   const id = useAuiState(({ message }) => message.id);
   const content = useAuiState(({ message }) => message.content);
+  const thread = useAuiState(({ threadListItem }) => threadListItem.remoteId ?? threadListItem.id);
+  const length = useAuiState(({ thread: shown }) => shown.messages.length);
   const running = useAuiState(({ message }) => message.status?.type === "running");
   const claims = useMemo(() => {
     if (running) return [];
@@ -41,14 +55,40 @@ export const SourceCheck: FC = () => {
     return claimsOf([...messages.slice(0, at).map((message) => message.content), content]);
   }, [aui, id, content, running]);
   const key = `${id}\n${claims.map((claim) => claim.text).join("\n")}`;
-  const [found, setFound] = useState<Judgement[] | null>(() => done.get(key) ?? null);
+  const [found, setFound] = useState<Judgement[] | null>(null);
   const [work, setWork] = useState<AbortController | null>(null);
   const [failed, setFailed] = useState(false);
   const leaving = useRef<AbortController | null>(null);
   leaving.current = work;
   useEffect(() => () => leaving.current?.abort(), []);
-  // An answer that was edited is another one.
-  useEffect(() => setFound(done.get(key) ?? null), [key]);
+  // An answer that was edited is another one, and a list made before a document changed is not shown again:
+  // asked at every message, and when the page or its documents come back.
+  useEffect(() => {
+    let asked = 0;
+    const look = async () => {
+      const mine = ++asked;
+      const kept = done.get(key);
+      if (!kept) return;
+      let same = false;
+      try {
+        same = heldOf(await currentClaims(claims, thread)) === kept.held;
+      } catch {
+        // Not known is not the same: it can be asked again with the button.
+      }
+      if (mine !== asked || done.get(key) !== kept) return;
+      if (!same) done.delete(key);
+      setFound(same ? kept.judged : null);
+    };
+    if (!leaving.current) setFound(null);
+    void look();
+    window.addEventListener("focus", look);
+    window.addEventListener(PROJECT_SOURCES_CHANGED_EVENT, look);
+    return () => {
+      asked = -1;
+      window.removeEventListener("focus", look);
+      window.removeEventListener(PROJECT_SOURCES_CHANGED_EVENT, look);
+    };
+  }, [key, claims, thread, length]);
   if (claims.length === 0) return null;
 
   const start = async () => {
@@ -57,18 +97,28 @@ export const SourceCheck: FC = () => {
     setWork(stop);
     setFailed(false);
     setFound([]);
+    done.delete(key);
     try {
+      const current = await currentClaims(claims, thread, stop.signal);
       await checkClaims(
-        claims,
+        current,
         (at, judgement) => {
           judged[at] = judgement;
           if (!stop.signal.aborted) setFound([...judged]);
         },
         stop.signal,
       );
-      done.set(key, judged);
+      // A document replaced while the model was reading: what it said is of the old one.
+      const held = heldOf(current);
+      if (heldOf(await currentClaims(claims, thread, stop.signal)) !== held) {
+        throw new Error("changed meanwhile");
+      }
+      done.set(key, { judged, held });
     } catch {
-      if (!stop.signal.aborted) setFailed(true);
+      if (!stop.signal.aborted) {
+        setFailed(true);
+        setFound(null);
+      }
     } finally {
       setWork(null);
     }

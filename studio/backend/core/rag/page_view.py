@@ -84,7 +84,7 @@ def _find(conn, scopes: list[str], wanted: str) -> tuple[dict | None, str]:
     rows = [
         dict(row)
         for row in conn.execute(
-            f"SELECT id, filename, stored_path, linked_folder_id FROM documents WHERE scope IN "
+            f"SELECT id, filename, stored_path, linked_folder_id, sha256 FROM documents WHERE scope IN "
             f"({','.join('?' * len(scopes))}) AND status='completed'",
             scopes,
         )
@@ -117,6 +117,14 @@ def _file_of(document: dict) -> str | None:
     return None
 
 
+def text_of_page(conn, document_id: str, number: int) -> str:
+    rows = conn.execute(
+        "SELECT text FROM chunks WHERE document_id=? AND page_number=? ORDER BY chunk_index",
+        (document_id, number),
+    )
+    return "\n".join(row["text"] for row in rows)[: config.CHUNK_TOKENS * 8]
+
+
 def view_document_page(
     arguments: dict,
     rag_scope: dict | None,
@@ -145,22 +153,17 @@ def view_document_page(
         document, error = _find(conn, [scopes] if isinstance(scopes, str) else scopes, wanted)
         if document is None:
             return error
-        texts = [
-            row["text"]
-            for row in conn.execute(
-                "SELECT text FROM chunks WHERE document_id=? AND page_number=? ORDER BY chunk_index",
-                (document["id"], number),
-            )
-        ]
+        body = text_of_page(conn, document["id"], number)
     finally:
         conn.close()
     head = f"{document['filename']}, page {number}"
-    body = "\n".join(texts)[: config.CHUNK_TOKENS * 8]
+    # What core/rag/changed_since.py knows a page by when it has no text.
+    version = f"[Document version {str(document['sha256'])[:8]}.]"
     path = _file_of(document)
     if path is None or not path.lower().endswith(".pdf"):
-        if not texts:
+        if not body:
             return f"Error: {document['filename']} has no page {number} that can be shown."
-        return f"{head} (text only: this document has no printed pages here)\n{body}"
+        return f"{head} (text only: this document has no printed pages here)\n{body}\n{version}"
     small = room_tokens is not None and room_tokens < _ROOMY_TOKENS
     drawn = page_drawing.draw(path, number, _SMALL_SIDE if small else page_drawing.MAX_SIDE)
     if "pages" in drawn:
@@ -171,7 +174,7 @@ def view_document_page(
         return (
             f"{head}. This page is too heavy to be drawn, or its file is damaged: there is no picture of it. Its text, "
             "as far as it could be read, in which signs, exponents, fractions and roots are lost:\n"
-            f"{body or '(none)'}\n[Do not give a formula of this page as certain.]"
+            f"{body or '(none)'}\n[Do not give a formula of this page as certain.]\n{version}"
         )
     from core.inference.mcp_images import SENTINEL
 
@@ -184,6 +187,7 @@ def view_document_page(
         f"{body or '(none)'}\n{roots}[Copy formulas from the picture of the page: every sign, what is an exponent, what is "
         "under the line of a root. Then check that they agree with each other and with their units. Say which "
         "part you cannot see clearly: do not call a formula verified unless you compared it.]\n"
+        f"{version}\n"
         + SENTINEL
         + json.dumps([{"data": drawn["picture"], "mimeType": "image/png"}])
     )

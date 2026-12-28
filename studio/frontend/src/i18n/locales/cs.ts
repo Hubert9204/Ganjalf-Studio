@@ -17,6 +17,7 @@ export const cs = {
     numbers: "Strana o tom mluví, ale tato čísla tam nejsou: {numbers}.",
     unsure: "Není jasné: přečtěte si stranu sami.",
     unread: "Tato strana se v tomto chatu nečetla.",
+    changed: "Dokument se po přečtení v tomto chatu změnil: zeptejte se znovu.",
     page: "(s. {page})",
     caution: "Provádí to používaný model, který se může mýlit i zde. U důležitých věcí stranu otevřete.",
   },

@@ -8,8 +8,10 @@ import {
   claimsOf,
   judge,
   numbersNotThere,
+  passagesOf,
   question,
   sentences,
+  withCurrent,
 } from "../src/features/source-check/claims.ts";
 
 const said = (text: string) => ({ type: "text", text });
@@ -107,7 +109,7 @@ test("a page the model opened is a page it read", () => {
   for (const result of [page, { text: page, images: [] }]) {
     const [claim] = claimsOf(open(result));
     assert.deepEqual(claim.passages, [
-      { filename: "Dati.pdf", page: 12, text: "Pompa P1\nLa portata nominale è di 4 litri al minuto." },
+      { filename: "Dati.pdf", page: 12, text: "Pompa P1\nLa portata nominale è di 4 litri al minuto.", opened: true },
     ]);
     assert.equal(
       judge(claim, JSON.stringify({ verdict: "supported", quote: "La portata nominale è di 4 litri al minuto." })).verdict,
@@ -122,7 +124,45 @@ test("a page the model opened is a page it read", () => {
   // The words the server writes, which this reads.
   const server = readFileSync(new URL("../../backend/core/rag/page_view.py", import.meta.url), "utf8");
   assert.ok(server.includes(`head = f"{document['filename']}, page {number}"`));
-  for (const words of ["[Copy formulas from", "[Do not give a formula", "[Roots of this page", "{head} (text only", "{head}. Its text"])
+  for (const words of ["[Copy formulas from", "[Do not give a formula", "[Roots of this page", "[Document version ", "{head} (text only", "{head}. Its text"])
     assert.ok(server.includes(words), words);
   assert.deepEqual(claimsOf(open("Error: Dati.pdf has 4 pages: there is no page 12.")), []);
+});
+
+test("the old version of a page confirms nothing", () => {
+  // Independent review: 5 A replaced with 9 A, both read in the chat, and "5 A" was confirmed with the old words.
+  const found = (chunkId: string, text: string) => ({
+    ...search(),
+    result: `x__RAG_SOURCES__:${JSON.stringify([{ chunkId, filename: "Dati.pdf", page: 3, text }])}`,
+  });
+  const opened = (text: string, version: string) => ({
+    type: "tool-call",
+    toolName: "view_document_page",
+    result: `Dati.pdf, page 3 (text only: this document has no printed pages here)\n${text}\n[Document version ${version}.]`,
+  });
+  const old = "La corrente nominale è 5 A.";
+  const now = "La corrente nominale è 9 A.";
+  const yes = (quote: string) => JSON.stringify({ verdict: "supported", quote });
+  const pairs = [
+    [found("a", old), found("b", now)],
+    [opened(old, "aaaaaaaa"), opened(now, "bbbbbbbb")],
+    [opened(old, "aaaaaaaa"), found("b", now)],
+  ];
+  for (const read of pairs) {
+    const [five] = claimsOf([read, [{ type: "text", text: "Pagina 3: la corrente nominale è 5 A." }]]);
+    assert.equal(five.passages.length, 2);
+    const held = new Set(passagesOf([five]).filter((one) => one.text === now));
+    const [left] = withCurrent([five], held);
+    assert.notEqual(judge(left, yes(old)).verdict, "supported");
+    assert.equal(judge(left, yes(now)).verdict === "supported", false);
+    assert.ok(!question(left).includes(`page 3]\n${old}`));
+    const [nine] = claimsOf([read, [{ type: "text", text: "Pagina 3: la corrente nominale è 9 A." }]]);
+    const kept = withCurrent([nine], new Set(nine.passages.filter((one) => one.text === now)));
+    assert.equal(judge(kept[0], yes(now)).verdict, "supported");
+    // Nothing of what was read is there any more: neither a yes nor "it was not read".
+    const [gone] = withCurrent([five], new Set());
+    assert.equal(judge(gone, yes(old)).verdict, "changed");
+  }
+  const [same] = claimsOf([pairs[0], [{ type: "text", text: "Pagina 3: la corrente nominale è 5 A." }]]);
+  assert.equal(withCurrent([same], new Set(same.passages))[0], same);
 });

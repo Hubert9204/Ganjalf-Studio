@@ -17,6 +17,7 @@ export const vi = {
     numbers: "Trang đó có nói đến, nhưng không có các số này: {numbers}.",
     unsure: "Không rõ: hãy tự đọc trang đó.",
     unread: "Trang đó chưa được đọc trong cuộc trò chuyện này.",
+    changed: "Tài liệu đã thay đổi sau khi được đọc ở đây: hãy hỏi lại.",
     page: "(tr. {page})",
     caution: "Do mô hình đang dùng thực hiện và cũng có thể sai. Với điều quan trọng, hãy mở trang.",
   },

@@ -263,6 +263,21 @@ class UpdateKbRequest(BaseModel):
     description: str | None = None
 
 
+class ReadPassage(BaseModel):
+    filename: str = Field(max_length = 1000)
+    text: str = Field(max_length = 60000)
+    # The page, for one that was opened and not found by a search.
+    opened: int | None = None
+    version: str = Field(default = "", max_length = 64)
+
+
+class PassagesRequest(BaseModel):
+    kb_id: str | None = None
+    thread_id: str | None = None
+    project_id: str | None = None
+    passages: list[ReadPassage] = Field(max_length = 400)
+
+
 class SearchRequest(BaseModel):
     query: str
     kb_id: str | None = None
@@ -1339,6 +1354,36 @@ def extract_text(
     if warning:
         result["warning"] = warning
     return result
+
+
+@router.post("/passages/current")
+def passages_still_there(
+    payload: PassagesRequest, subject: str = Depends(get_current_subject)
+) -> dict:
+    """Which passages read in a chat its documents still hold: "Check the sources" asks before it confirms one."""
+    _require_rag()
+    from core.rag import changed_since
+
+    scope = payload.model_dump(include = {"kb_id", "thread_id", "project_id"})
+    conn = _rag_connection()
+    try:
+        if payload.kb_id:
+            _require_scope_owner("knowledge_base", payload.kb_id, conn)
+        if payload.project_id:
+            _require_scope_owner("project", payload.project_id, conn)
+        there = changed_since.documents(scope, conn)
+        if there is None:
+            raise HTTPException(status_code = 400, detail = "Provide kb_id, project_id, or thread_id")
+        return {
+            "current": [
+                there.still_there(
+                    changed_since.Read(one.filename, one.text, one.opened, one.version)
+                )
+                for one in payload.passages
+            ]
+        }
+    finally:
+        conn.close()
 
 
 @router.post("/search")
