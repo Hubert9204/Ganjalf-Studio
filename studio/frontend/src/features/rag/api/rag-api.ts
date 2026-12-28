@@ -177,7 +177,8 @@ export async function passagesStillThere(
         passages: some.map((one) => ({
           filename: one.filename,
           text: one.text,
-          opened: one.opened ? one.page : null,
+          page: one.page,
+          opened: one.opened === true,
           version: one.version ?? "",
         })),
       },

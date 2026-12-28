@@ -266,8 +266,10 @@ class UpdateKbRequest(BaseModel):
 class ReadPassage(BaseModel):
     filename: str = Field(max_length = 1000)
     text: str = Field(max_length = 60000)
-    # The page, for one that was opened and not found by a search.
-    opened: int | None = None
+    # Where it was read; None for a document without pages.
+    page: int | None = None
+    # The whole page, opened and not found by a search.
+    opened: bool = False
     version: str = Field(default = "", max_length = 64)
 
 
@@ -1377,7 +1379,7 @@ def passages_still_there(
         return {
             "current": [
                 there.still_there(
-                    changed_since.Read(one.filename, one.text, one.opened, one.version)
+                    changed_since.Read(one.filename, one.text, one.page, one.opened, one.version)
                 )
                 for one in payload.passages
             ]

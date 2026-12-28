@@ -6,7 +6,7 @@ import { useAui, useAuiState } from "@assistant-ui/react";
 import { type FC, useEffect, useMemo, useRef, useState } from "react";
 import { PROJECT_SOURCES_CHANGED_EVENT } from "@/features/rag/api/rag-api";
 import { checkClaims, currentClaims } from "./ask";
-import { type Judgement, type Passage, type Verdict, claimsOf, passagesOf } from "./claims";
+import { type Judgement, type Verdict, claimsOf, heldBy } from "./claims";
 
 const LABEL: Record<Verdict, TranslationKey> = {
   supported: "sourceCheck.supported",
@@ -34,10 +34,6 @@ interface Done {
 }
 // Kept while the page is open: the list survives a scroll that unmounts the message.
 const done = new Map<string, Done>();
-
-const keyOf = (one: Passage) => `${one.filename}\n${one.page}\n${one.opened ?? ""}\n${one.text}`;
-const heldOf = (claims: Parameters<typeof passagesOf>[0]) =>
-  passagesOf(claims).map(keyOf).sort().join("\n\n");
 
 /** Under an answer that names pages: on request, the model reads them again and says if they say so. */
 export const SourceCheck: FC = () => {
@@ -71,7 +67,7 @@ export const SourceCheck: FC = () => {
       if (!kept) return;
       let same = false;
       try {
-        same = heldOf(await currentClaims(claims, thread)) === kept.held;
+        same = heldBy(await currentClaims(claims, thread)) === kept.held;
       } catch {
         // Not known is not the same: it can be asked again with the button.
       }
@@ -109,8 +105,8 @@ export const SourceCheck: FC = () => {
         stop.signal,
       );
       // A document replaced while the model was reading: what it said is of the old one.
-      const held = heldOf(current);
-      if (heldOf(await currentClaims(claims, thread, stop.signal)) !== held) {
+      const held = heldBy(current);
+      if (heldBy(await currentClaims(claims, thread, stop.signal)) !== held) {
         throw new Error("changed meanwhile");
       }
       done.set(key, { judged, held });

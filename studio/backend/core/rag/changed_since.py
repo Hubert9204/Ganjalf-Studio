@@ -31,6 +31,7 @@ _NOTES = re.compile(
     r"(?:\A|\n)\[(?:Roots of this page|Copy formulas|Do not give a formula|Document version)\b.*",
     re.DOTALL,
 )
+_PAGE = re.compile(r' page="(\d+)"')
 _PICTURE = "[Copy formulas from the picture"
 _VERSION = re.compile(r"\n\[Document version (\w+)\.\]")
 _GONE = "(This document was changed or removed after it was read here, so this passage is not shown any more.)"
@@ -42,8 +43,10 @@ _NOTE = "\n\n[Ganjalf: since they were read in this conversation, these document
 class Read:
     name: str
     text: str
-    # The page, for one that was opened; a search gives a piece of any length.
+    # Where it was read: what is on another page now does not confirm it. None: the document had no pages.
     page: int | None = None
+    # The whole page, opened; a search gives a piece of any length.
+    opened: bool = False
     version: str = ""
 
 
@@ -59,7 +62,11 @@ def opened(text: str) -> Read | None:
     version = _VERSION.search(rest)
     body = _NOTES.sub("", rest).strip()
     return Read(
-        name, "" if body == "(none)" else body, int(page), version.group(1) if version else ""
+        name,
+        "" if body == "(none)" else body,
+        int(page),
+        True,
+        version.group(1) if version else "",
     )
 
 
@@ -69,7 +76,7 @@ class _Documents:
     def __init__(self, conn, scopes: list[str]):
         self.conn, self.scopes = conn, scopes
         self.known: dict[str, list] = {}
-        self.chunks: dict[str, list[str]] = {}
+        self.chunks: dict[str, list[tuple[int | None, str]]] = {}
 
     def named(self, name: str) -> list:
         """Those of that name that this chat reads; where it reads none, those of the account.
@@ -87,35 +94,41 @@ class _Documents:
             self.known[name] = [row for row in rows if row["scope"] in self.scopes] or rows
         return self.known[name]
 
-    def pieces(self, document: str) -> list[str]:
-        """Its passages, and each page in one: a change before a passage moves where the passages are cut."""
+    def pieces(self, document: str) -> list[tuple[int | None, str]]:
+        """Its passages with their page, and each page in one: a change before a passage moves where the passages are cut."""
         if document not in self.chunks:
             from .tool import _drop_chunk_overlap, _inside
 
-            found, pages, end = [], {}, {}
+            found, pages, end, number = [], {}, {}, {}
             for row in self.conn.execute(
-                "SELECT text, source_page_index, page_char_start, page_char_end FROM chunks "
+                "SELECT text, page_number, source_page_index, page_char_start, page_char_end FROM chunks "
                 "WHERE document_id=? ORDER BY chunk_index",
                 (document,),
             ):
                 text, page = row["text"] or "", row["source_page_index"]
                 start, before = row["page_char_start"], end.get(page)
-                found.append(text)
+                found.append((row["page_number"], text))
+                number.setdefault(page, row["page_number"])
                 if start is None or row["page_char_end"] is None:
                     continue
                 rest = _drop_chunk_overlap(text, start, before)
                 gap = " " if before is None or start > before else ""
                 pages[page] = pages.get(page, "") + gap + rest
                 end[page] = max(row["page_char_end"], before or 0)
-            self.chunks[document] = [_plain(_inside(one)) for one in (*found, *pages.values())]
+            whole = [(number[page], text) for page, text in pages.items()]
+            self.chunks[document] = [(at, _plain(_inside(text))) for at, text in (*found, *whole)]
         return self.chunks[document]
 
     def still_there(self, read: Read) -> bool:
         here = self.named(read.name)
-        if read.page is None:
+        if not read.opened:
             from .tool import _inside
             wanted = _plain(_inside(read.text))
-            return any(wanted in piece for one in here for piece in self.pieces(one["id"]))
+            return any(
+                wanted in piece and read.page in (None, at)
+                for one in here
+                for at, piece in self.pieces(one["id"])
+            )
         from .page_view import text_of_page
 
         for one in here:
@@ -164,11 +177,14 @@ def _cleaned(text: str, there: _Documents) -> str:
     def piece(found: re.Match) -> str:
         source, more, passage = found.groups()
         whole, start = found.group(0), found.start()
+        at = _PAGE.search(more)
         # " turn=" is a turn of the conversation, not a document.
         if (
             " turn=" in more
             or passage == _GONE
-            or there.still_there(Read(html.unescape(source[1:-1]), passage))
+            or there.still_there(
+                Read(html.unescape(source[1:-1]), passage, int(at.group(1)) if at else None)
+            )
         ):
             return whole
         return whole[: found.start(3) - start] + _GONE + whole[found.end(3) - start :]

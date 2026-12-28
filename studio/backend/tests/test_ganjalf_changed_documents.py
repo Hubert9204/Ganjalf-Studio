@@ -27,7 +27,9 @@ def _add(conn, scope, doc_id, filename, texts):
     )
     for index, text in enumerate(texts):
         conn.execute(
-            "INSERT INTO chunks(id, document_id, scope, chunk_index, text, token_count) VALUES(?,?,?,?,?,?)",
+            # On page 3, as what _result says was read.
+            "INSERT INTO chunks(id, document_id, scope, chunk_index, text, token_count, page_number) "
+            "VALUES(?,?,?,?,?,?,3)",
             (f"{doc_id}-{index}", doc_id, scope, index, text, 10),
         )
     conn.commit()
@@ -296,8 +298,8 @@ def test_the_page_asks_which_passages_are_still_true(rag_conn, monkeypatch):
             passages = [
                 {"filename": "Dati.pdf", "text": FIVE},
                 {"filename": "Dati.pdf", "text": NINE},
-                {"filename": "Dati.pdf", "text": f"{NINE}\n{SAME}", "opened": 3},
-                {"filename": "Dati.pdf", "text": f"{FIVE}\n{SAME}", "opened": 3},
+                {"filename": "Dati.pdf", "text": f"{NINE}\n{SAME}", "page": 3, "opened": True},
+                {"filename": "Dati.pdf", "text": f"{FIVE}\n{SAME}", "page": 3, "opened": True},
                 {"filename": "Tolto.pdf", "text": SAME},
             ],
         ),
@@ -332,3 +334,84 @@ def test_a_passage_cut_elsewhere_is_the_same_text(rag_conn):
     history = [_result("Dati.pdf", SAME, f"{SAME}\n{NINE}"), ASK]
     assert _given(history) == history
     assert "5 A" not in _shown(_given([_result("Dati.pdf", f"{SAME}\n{FIVE}"), ASK]))
+
+
+# ---------------------------------------------------------------- the page a passage is quoted from
+
+
+def _paged(
+    conn,
+    doc_id,
+    *texts,
+    scope = "project_p1",
+    filename = "Dati.pdf",
+):
+    """A document whose passages say which page they are of."""
+    _add(conn, scope, doc_id, filename, [text for _, text in texts])
+    for index, (page, _) in enumerate(texts):
+        conn.execute(
+            "UPDATE chunks SET page_number=?, source_page_index=? WHERE id=?",
+            (page, page and page - 1, f"{doc_id}-{index}"),
+        )
+    conn.commit()
+
+
+def test_a_sentence_that_moved_is_not_on_its_old_page(rag_conn):
+    # Independent review: page 3 says 9 A now, and page 7 still says the old sentence.
+    _paged(rag_conn, "d2", (3, NINE), (7, FIVE))
+    given = _given([_result("Dati.pdf", FIVE), ASK])
+    assert "5 A" not in _shown(given) and '"Dati.pdf"' in given[-1]["content"]
+    # Found on the page it is on now, it stays.
+    moved = _result("Dati.pdf", FIVE)
+    moved["content"] = moved["content"].replace('page="3"', 'page="7"')
+    assert _given([moved, ASK]) == [moved, ASK]
+
+
+def test_the_same_text_on_the_same_page_stays(rag_conn):
+    _paged(rag_conn, "d2", (3, SAME), (3, NINE), (7, FIVE))
+    assert _given([_result("Dati.pdf", SAME), ASK]) == [_result("Dati.pdf", SAME), ASK]
+    # Two passages of one page that are cut elsewhere now, but not two pages in one.
+    for index, (start, end) in enumerate(((0, 20), (21, 60))):
+        rag_conn.execute(
+            "UPDATE chunks SET page_char_start=?, page_char_end=? WHERE id=?",
+            (start, end, f"d2-{index}"),
+        )
+    rag_conn.commit()
+    both = [_result("Dati.pdf", f"{SAME} {NINE}"[2:]), ASK]
+    assert "not shown any more" in _shown(_given([_result("Dati.pdf", f"{NINE} {FIVE}"), ASK]))
+    assert "24 V" in _shown(_given(both))
+
+
+def test_a_document_without_pages_is_looked_up_whole(rag_conn):
+    _paged(rag_conn, "d1", (None, NINE), (None, SAME), filename = "Note.txt")
+    plain = _result("Note.txt", SAME)
+    plain["content"] = plain["content"].replace(' page="3"', "")
+    assert "page" not in plain["content"]
+    assert _given([plain, ASK]) == [plain, ASK]
+    # Quoted with a page, and the document has none now: that page says nothing any more.
+    assert "not shown any more" in _shown(_given([_result("Note.txt", SAME), ASK]))
+
+
+def test_a_renamed_document_and_one_of_the_same_name_elsewhere(rag_conn):
+    _paged(rag_conn, "d1", (3, NINE), (7, FIVE))
+    _paged(rag_conn, "d2", (3, FIVE), scope = "project_p2")
+    # The one of this project decides, though another project has the old one.
+    assert "5 A" not in _shown(_given([_result("Dati.pdf", FIVE), ASK]))
+    # A name that no document has any more is not a reference.
+    assert "not shown any more" in _shown(_given([_result("Vecchio.pdf", NINE), ASK]))
+
+
+def test_the_page_asks_with_the_page_of_the_passage(rag_conn, monkeypatch):
+    from routes import rag
+
+    monkeypatch.setattr(rag, "_require_scope_owner", lambda *_: None)
+    _paged(rag_conn, "d2", (3, NINE), (7, FIVE))
+    asked = [(FIVE, 3), (FIVE, 7), (NINE, 3), (NINE, 7), (FIVE, None)]
+    said = rag.passages_still_there(
+        rag.PassagesRequest(
+            project_id = "p1",
+            passages = [{"filename": "Dati.pdf", "text": t, "page": p} for t, p in asked],
+        ),
+        "me",
+    )
+    assert said == {"current": [False, True, True, False, True]}

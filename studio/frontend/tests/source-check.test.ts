@@ -6,6 +6,7 @@ import test from "node:test";
 
 import {
   claimsOf,
+  heldBy,
   judge,
   numbersNotThere,
   passagesOf,
@@ -165,4 +166,32 @@ test("the old version of a page confirms nothing", () => {
   }
   const [same] = claimsOf([pairs[0], [{ type: "text", text: "Pagina 3: la corrente nominale è 5 A." }]]);
   assert.equal(withCurrent([same], new Set(same.passages))[0], same);
+});
+
+test("a sentence that moved to another page does not confirm the old one", () => {
+  // Independent review: page 3 says 9 A now and the sentence with 5 A is on page 7; "supported, page 3".
+  const five = "La corrente nominale è 5 A.";
+  const read = {
+    ...search(),
+    result: `x__RAG_SOURCES__:${JSON.stringify([
+      { chunkId: "a", filename: "Dati.pdf", page: 3, text: five },
+      { chunkId: "b", filename: "Dati.pdf", page: 7, text: five },
+    ])}`,
+  };
+  const [old, now] = claimsOf([
+    [read, said("Pagina 3: la corrente nominale è 5 A.\n\nPagina 7: la corrente nominale è 5 A.")],
+  ]);
+  // What the server says of each: page 3 does not hold it any more, page 7 does.
+  const current = new Set(passagesOf([old, now]).filter((one) => one.page === 7));
+  const [gone, kept] = withCurrent([old, now], current);
+  assert.equal(judge(gone, reply("supported", five)).verdict, "changed");
+  assert.deepEqual(judge(kept, reply("supported", five)), { verdict: "supported", quote: five, page: 7 });
+  // A list kept from before is not the list of now.
+  assert.notEqual(heldBy([old, now]), heldBy([gone, kept]));
+  assert.equal(heldBy([old, now]), heldBy([now, old]));
+  // The same words on two pages are two passages.
+  assert.notEqual(heldBy([old]), heldBy([now]));
+  // The page goes to the server with the passage, whether it was opened or found.
+  const api = readFileSync(new URL("../src/features/rag/api/rag-api.ts", import.meta.url), "utf8");
+  assert.match(api, /page: one\.page,\s+opened: one\.opened === true,/);
 });

@@ -197,6 +197,13 @@ export const passagesOf = (claims: readonly Claim[]): Passage[] => [
   ...new Set(claims.flatMap((claim) => claim.passages)),
 ];
 
+/** What a kept list was made of: a passage is another one when its page, its text or its document is. */
+export const heldBy = (claims: readonly Claim[]): string =>
+  passagesOf(claims)
+    .map((one) => JSON.stringify([one.filename, one.page, one.opened ?? false, one.text]))
+    .sort()
+    .join("\n");
+
 /** The claims with only the passages that the documents still hold: an old version confirms nothing. */
 export function withCurrent(claims: readonly Claim[], current: ReadonlySet<Passage>): Claim[] {
   return claims.map((claim) => {
