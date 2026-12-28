@@ -3,8 +3,11 @@
 
 from __future__ import annotations
 
+import csv
 import io
 import os
+import shutil
+import subprocess
 import sys
 import zipfile
 
@@ -145,3 +148,37 @@ def test_the_route_sends_the_folder_of_the_asked_project(tmp_path, monkeypatch):
     with pytest.raises(HTTPException) as refused:
         asyncio.run(ask("GET", "project-1"))
     assert refused.value.status_code == 401
+
+
+@pytest.mark.skipif(shutil.which("ngspice") is None, reason = "ngspice is not installed")
+def test_a_project_opened_elsewhere_gives_the_same_numbers(tmp_path):
+    """The circuit of a report, run again from the archive: by Ganjalf, and by hand without it."""
+    from core.engineering import circuit
+
+    here = tmp_path / "here"
+    _write(here / "diodo.lib", b".model D1N D(Is=2.52n N=1.752 Rs=0.568)\n")
+    asked = {
+        "name": "raddrizzatore",
+        "analyses": ["tran 10u 20m", "op"],
+        "signals": ["v(out)"],
+        "measures": ["tran top max v(out)"],
+    }
+    netlist = ".include diodo.lib\nV1 in 0 sin(0 5 50)\nD1 in out D1N\nR1 out 0 1k\nC1 out 0 10u"
+    first = circuit.simulate({**asked, "netlist": netlist}, str(here))
+    assert first["ok"], first
+
+    there = tmp_path / "another computer" / "project"
+    _open(here).extractall(there)
+    again = circuit.simulate(asked, str(there))
+    assert again["results"] == first["results"]
+
+    folder = there / "circuits" / "raddrizzatore"
+    subprocess.run(["ngspice", "-b", "run.cir"], cwd = folder, capture_output = True, timeout = 60)
+    by_hand = [line.split() for line in (folder / "a0_0.txt").read_text().splitlines()[1:]]
+    saved = list(csv.DictReader((here / "circuits" / "raddrizzatore" / "data.csv").open()))
+    saved = [row for row in saved if row["analysis"].startswith("tran")]
+    assert len(saved) > 100
+    # The report keeps every point or an even part of them: each one it keeps is there.
+    points = {f"{float(x):.6e}": float(y) for x, y in by_hand}
+    for row in saved:
+        assert points[f"{float(row['x']):.6e}"] == pytest.approx(float(row["value"]), rel = 1e-6)
