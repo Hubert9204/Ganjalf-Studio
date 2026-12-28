@@ -998,14 +998,51 @@ def _apply_compaction_nudge(
     return nudge + " " + text
 
 
-async def _apply_rag_nudge(nudge: str, tools: list[dict], *, rag_scope) -> str:
+async def _changed_documents_sentence(rag_scope: dict, messages) -> str:
+    """A document replaced during a chat was answered about from the passages of the old one."""
+    if not messages:
+        return ""
+    from starlette.concurrency import run_in_threadpool
+
+    from core.rag import changed_since
+
+    try:
+        names = await run_in_threadpool(
+            changed_since.changed, _as_plain_messages(messages), rag_scope
+        )
+    except Exception as exc:  # noqa: BLE001 - a help, never a reason to lose the turn
+        logger.warning("Could not tell which documents changed: %s", exc)
+        return ""
+    if not names:
+        return ""
+    listed = ", ".join(f'"{_roster_name(name)}"' for name in names[:5])
+    if len(names) > 5:
+        listed += f" and {len(names) - 5} more"
+    return (
+        f" Since they were read in this conversation, these documents were changed or removed: {listed}. "
+        "The passages and answers above may hold values that are no longer true: call search_knowledge_base "
+        "again before answering about them, and tell the user what is different."
+    )
+
+
+async def _apply_rag_nudge(
+    nudge: str,
+    tools: list[dict],
+    *,
+    rag_scope,
+    messages = None,
+) -> str:
     """Append the RAG grounding nudge to ``nudge`` when the knowledge-base tool
     is active (search_knowledge_base present and a retrieval scope is set).
     Returns ``nudge`` unchanged when RAG isn't active."""
     tool_names = {(t.get("function") or {}).get("name") for t in (tools or [])}
     if "search_knowledge_base" not in tool_names or not rag_scope:
         return nudge
-    grounding = _RAG_GROUNDING_NUDGE + await _rag_roster_sentence(rag_scope)
+    grounding = (
+        _RAG_GROUNDING_NUDGE
+        + await _rag_roster_sentence(rag_scope)
+        + await _changed_documents_sentence(rag_scope, messages)
+    )
     if not nudge:
         return grounding
     return nudge + " " + grounding

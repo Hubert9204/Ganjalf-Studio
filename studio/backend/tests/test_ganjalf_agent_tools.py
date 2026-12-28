@@ -92,6 +92,15 @@ def test_read_file_numbers_lines_and_pages(project):
     assert "outside" in run("read_file", {"path": "/etc/passwd"})
 
 
+def test_a_file_that_is_not_there_is_not_a_search_without_matches(project):
+    """A document of the project was looked for three times here: "No matches" sounded as if it was there."""
+    said = run("grep", {"pattern": "pump", "path": "rules.txt"})
+    assert said.startswith("Error: rules.txt does not exist")
+    assert "search_knowledge_base" in said
+    assert "search_knowledge_base" in run("read_file", {"path": "rules.txt"})
+    assert run("grep", {"pattern": "no_such_word_here"}).startswith("No matches for")
+
+
 def test_grep_finds_code_and_skips_dependencies(project):
     hits = run("grep", {"pattern": r"class Engine"})
     assert "src/engine.ts:1:export class Engine {" in hits and "node_modules" not in hits

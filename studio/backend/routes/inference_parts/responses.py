@@ -3630,6 +3630,7 @@ async def _mlx_count_chat_tokens(
             ),
             _tools_to_use,
             rag_scope = payload.rag_scope,
+            messages = messages,
         )
         # Match the MLX completion's preflight policy and rendered nudge.
         _nudge = _apply_compaction_nudge(
@@ -4159,6 +4160,7 @@ async def chat_count_tokens(
                 ),
                 tools_to_use,
                 rag_scope = payload.rag_scope,
+                messages = openai_messages,
             )
             _count_nudge = _apply_compaction_nudge(
                 _count_nudge,

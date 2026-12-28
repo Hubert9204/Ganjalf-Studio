@@ -7137,7 +7137,9 @@ async def produce_openai_chat_completions(
                 _nudge = f"{_nudge}\n\n{_plan_note}".strip()
 
             # Nudge the model to ground in attached documents instead of memory.
-            _nudge = await _apply_rag_nudge(_nudge, tools_to_use, rag_scope = payload.rag_scope)
+            _nudge = await _apply_rag_nudge(
+                _nudge, tools_to_use, rag_scope = payload.rag_scope, messages = gguf_messages
+            )
             # Only _fit_context can reset the epoch, and only when truncation was requested.
             _nudge = _apply_compaction_nudge(
                 _nudge,
@@ -9237,7 +9239,9 @@ async def produce_openai_chat_completions(
         )
 
         # RAG nudge, mirroring the GGUF path.
-        _sf_nudge = await _apply_rag_nudge(_sf_nudge, _sf_tools_to_use, rag_scope = payload.rag_scope)
+        _sf_nudge = await _apply_rag_nudge(
+            _sf_nudge, _sf_tools_to_use, rag_scope = payload.rag_scope, messages = chat_messages
+        )
         _sf_nudge = _apply_compaction_nudge(
             _sf_nudge,
             _sf_tools_to_use,

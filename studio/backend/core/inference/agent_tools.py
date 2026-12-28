@@ -347,6 +347,14 @@ def _int(value, default: int, low: int, high: int) -> int:
     return max(low, min(high, number))
 
 
+def _not_here(path, instead: str) -> str:
+    """A document of the project was looked for three times among the files: "No matches" sounded as if it was there."""
+    return (
+        f"Error: {path} does not exist in the working folder. {instead} A document added to the chat or to the "
+        "project is not a file here: it is read with search_knowledge_base."
+    )
+
+
 def read_file(
     arguments: dict,
     session_id: Optional[str],
@@ -359,7 +367,7 @@ def read_file(
     if os.path.isdir(target):
         return f"Error: {arguments.get('path')} is a folder; use glob to list it."
     if not os.path.isfile(target):
-        return f"Error: {arguments.get('path')} does not exist. Use glob to find the file."
+        return _not_here(arguments.get("path"), "Use glob to find the file.")
     extension = os.path.splitext(target)[1].lower()
     if extension in IMAGE_EXTENSIONS:
         return _describe_image(target, arguments.get("path"))
@@ -682,6 +690,8 @@ def grep(
     root, error = _resolve(arguments.get("path") or ".", session_id, disable_sandbox)
     if error:
         return error
+    if not os.path.exists(root):
+        return _not_here(arguments.get("path"), "Leave 'path' out to search the whole folder.")
     include = str(arguments.get("glob") or "")
     broad = _too_broad(root, include, session_id)
     if broad:
