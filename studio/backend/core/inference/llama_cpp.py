@@ -565,6 +565,7 @@ from utils.subprocess_compat import (
 from utils.process_lifetime import child_popen_kwargs as _child_popen_kwargs
 from utils.process_lifetime import is_signalable_pid as _is_signalable_pid
 from utils.process_lifetime import spawn_on_lifetime_thread as _spawn_on_lifetime_thread
+from core.inference import code_slips as _code_slips
 from core.inference import thought_loops as _thought_loops
 from core.inference.tool_call_parser import (
     BUDGET_EXHAUSTED_NUDGE,
@@ -599,7 +600,7 @@ from core.inference.mcp_images import (
 from core.inference.tool_facts import STEPWISE, repeatable
 from core.inference.turn_context import TurnContext
 from core.inference.searches_of_turn import SearchesOfTurn
-from core.inference.user_language import slipped_note
+from core.inference.user_language import keep_to_language, slipped_note
 from core.inference.tool_loop_controller import (
     CONTEXT_FULL_FINAL,
     TRUNCATED_TOOL_TURN_MESSAGE,
@@ -41780,6 +41781,7 @@ class LlamaCppBackend:
         _forced_tool_call_pending = False
         _answer_loop_nudges = 0
         _slip_resumes = 0
+        _code_read_again = False
         _asked_text = _thought_loops.asked_in(messages)
         # Turns cut off mid-thought: continue in a fresh turn with thinking off, the one setting that guarantees visible output; compaction cannot help.
         _length_continuations = 0
@@ -43614,6 +43616,49 @@ class LlamaCppBackend:
                             _accumulated_predicted_n += _it_s.get("predicted_n", 0)
                             yield {"type": "status", "text": ""}
                             yield {"type": "status", "text": "Plugin hook: keep working"}
+                            continue
+
+                        # Ganjalf: the code of the answer is read before the user copies it (code_slips.py): once,
+                        # in a chat of the page. A program that asked for an answer gets that answer.
+                        _code_wrong = []
+                        if (
+                            thread_id
+                            and not _code_read_again
+                            and not _forced_tool_call_pending
+                            and not _suppress_visible_output
+                            and not (_loop_cut or continue_final_message or _slip_at >= 0)
+                            and _iter_finish_reason == "stop"
+                            and "```" in _stripped
+                        ):
+                            _code_wrong = _code_slips.find(
+                                _stripped, _code_slips.said_before(conversation)
+                            )
+                        if _code_wrong:
+                            _code_read_again = True
+                            logger.info(
+                                "the code of the answer does not hold together: %s",
+                                "; ".join(f"{k} line {n}" for k, n, _w, _r in _code_wrong),
+                            )
+                            append_assistant_turn(
+                                conversation,
+                                {"role": "assistant", "content": _stripped},
+                                continue_final_message = continue_final_message,
+                            )
+                            conversation.append(
+                                {
+                                    "role": "user",
+                                    "content": _code_slips.note(
+                                        _code_wrong, keep_to_language(_asked_messages)
+                                    ),
+                                }
+                            )
+                            _fu_k = _backfill_usage_from_timings(_iter_usage, _iter_timings) or {}
+                            _accumulated_completion_tokens += _fu_k.get("completion_tokens", 0)
+                            _it_k = _iter_timings or {}
+                            _accumulated_predicted_ms += _it_k.get("predicted_ms", 0)
+                            _accumulated_predicted_n += _it_k.get("predicted_n", 0)
+                            yield {"type": "status", "text": ""}
+                            yield {"type": "status", "text": "Correcting the code"}
                             continue
 
                         if _forced_tool_call_pending:

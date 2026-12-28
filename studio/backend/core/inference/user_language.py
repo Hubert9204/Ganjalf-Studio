@@ -103,3 +103,8 @@ def slipped_note(written: str, messages: Sequence[dict]) -> Optional[str]:
         f"from here on write to them in {wanted}; files and code keep the language they need. "
         f"{_FROM_NOW_ON[wanted]}"
     )
+
+
+def keep_to_language(messages: Sequence[dict]) -> str:
+    """One line in the user's language that says to write in it, or "" when it cannot be told."""
+    return _FROM_NOW_ON.get(language_of(_said_by_the_user(messages)) or "", "")

@@ -19,7 +19,9 @@ before.
 Measured here on UD-Q6_K_XL at temperature 1. One request of ~10,000 tokens in Italian: 3 and ~20 Chinese slips
 without anything, 0 with the first. A guide of 3,200 to 3,900 words, twice each, foreign or garbled words: 14 and
 ~10 with the first alone ("uovoaround", "insalate_"), 1 and 2 with both, at 35.0 tokens a second instead of 36.2.
-The 17 tasks of core/agent_eval, code included, went no worse with both. Off, or one of the two, in
+The 17 tasks of core/agent_eval, code included, went no worse with both. Eight programs with Italian names, written
+without running them: a broken line in 3 with the first alone; with both in 1, and another stopped on a line repeated
+("mentre" for "while"). It is the model's, and core/inference/code_slips.py reads what it writes. Off, or one of the two, in
 Settings > Resources; off with GANJALF_LANGUAGE_FIX=0.
 """
 
