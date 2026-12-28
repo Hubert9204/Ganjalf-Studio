@@ -47,6 +47,7 @@ const STATE_LABEL = {
   generating: "shell.statusBox.generating",
   ready: "shell.statusBox.ready",
   setAside: "shell.statusBox.setAside",
+  taken: "shell.statusBox.taken",
   noModel: "shell.statusBox.noModel",
 } as const satisfies Record<string, TranslationKey>;
 
@@ -61,6 +62,7 @@ const DOT = {
 function useChatModels(readKey: number) {
   const [entries, setEntries] = useState<LoadedModelEntry[]>([]);
   const [setAside, setSetAside] = useState<string | null>(null);
+  const [taken, setTaken] = useState(false);
   // Images, video and audio announce their loads too; those runtimes are not asked.
   const [incoming, setIncoming] = useState<string | null>(null);
   const latest = useRef(0);
@@ -72,6 +74,7 @@ function useChatModels(readKey: number) {
         if (mine === latest.current) {
           setEntries(describeInferenceStatus(status));
           setSetAside(status.chat_set_aside ?? null);
+          setTaken(Boolean(status.chat_taken_for));
         }
       })
       .catch(() => undefined);
@@ -103,7 +106,7 @@ function useChatModels(readKey: number) {
     const timer = window.setInterval(read, LOAD_REREAD_MS);
     return () => window.clearInterval(timer);
   }, [waiting, read]);
-  return { entries, incoming, waiting, setAside };
+  return { entries, incoming, waiting, setAside, taken };
 }
 
 function useLoadPercent(loading: boolean): number | null {
@@ -206,7 +209,7 @@ export function SidebarStatus({
     known ? vramUsed : null,
     known && treeMb !== undefined ? treeMb / 1024 : null,
   );
-  const { entries, incoming, waiting, setAside } = useChatModels(readKey);
+  const { entries, incoming, waiting, setAside, taken } = useChatModels(readKey);
   const modelLoading = useChatRuntimeStore((s) => s.modelLoading);
   const pick = useChatRuntimeStore((s) => s.loadingModelPick?.id ?? "");
   const checkpoint = useChatRuntimeStore((s) => s.params.checkpoint);
@@ -229,6 +232,7 @@ export function SidebarStatus({
       .map((entry) => entry.label ?? modelDisplayName(entry.name)),
     remoteModel: remote ? modelDisplayName(remote.modelId) : null,
     setAside: setAside === null ? null : modelDisplayName(setAside),
+    taken,
   });
 
   const ramTotal = system.memory?.total_gb ?? 0;

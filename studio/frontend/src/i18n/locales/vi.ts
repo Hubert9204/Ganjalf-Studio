@@ -1299,6 +1299,7 @@ export const vi = {
       ready: "Sẵn sàng",
       noModel: "Chưa tải mô hình trò chuyện nào",
       setAside: "Tạm dừng: card đồ họa đang tạo",
+      taken: "Card đồ họa đang dùng cho hình ảnh hoặc video của người dùng khác",
       open: "Mở tài nguyên",
     },
     helpMenu: {
@@ -5744,6 +5745,7 @@ export const vi = {
       "Tác vụ theo lịch của bạn đã hoàn tất. Mở Ganjalf để đọc câu trả lời.",
   },
   library: {
+    waitsForGpu: "Đang chờ card đồ họa: việc khác được làm trước",
     tabs: {
       ariaLabel: "Các mục của Thư viện",
       suggested: "Đề xuất",

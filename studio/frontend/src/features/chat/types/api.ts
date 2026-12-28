@@ -411,6 +411,8 @@ export interface InferenceStatusResponse {
   serving_quants?: (string | null)[];
   /** The chat model that made room for a generation and comes back by itself. */
   chat_set_aside?: string | null;
+  /** What another account loaded in the place of the chat model. */
+  chat_taken_for?: string | null;
   resident_mib?: number | null;
   resident_on_gpu?: boolean | null;
   /** Keep multiple models loaded, as saved on the server. Absent from older servers. */

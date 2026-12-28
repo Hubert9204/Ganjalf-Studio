@@ -1247,6 +1247,7 @@ export const th = {
       ready: "พร้อม",
       noModel: "ยังไม่ได้โหลดโมเดลแชท",
       setAside: "พักไว้: การ์ดจอกำลังสร้าง",
+      taken: "การ์ดจอกำลังใช้กับภาพหรือวิดีโอของผู้ใช้อื่น",
       open: "เปิดทรัพยากร",
     },
     helpMenu: {
@@ -5513,6 +5514,7 @@ export const th = {
     notificationBody: "งานตามกำหนดเวลาของคุณเสร็จแล้ว เปิด Ganjalf เพื่ออ่านคำตอบ",
   },
   library: {
+    waitsForGpu: "กำลังรอการ์ดจอ: งานอื่นมาก่อน",
     tabs: {
       ariaLabel: "ส่วนต่างๆ ของคลัง",
       suggested: "แนะนำ",

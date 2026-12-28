@@ -1068,6 +1068,7 @@ export const it = {
       ready: "Pronto",
       noModel: "Nessun modello di chat caricato",
       setAside: "In pausa: la scheda video sta generando",
+      taken: "La scheda video serve a un altro utente per un'immagine o un video",
       open: "Apri le risorse",
     },
     helpMenu: {
@@ -5503,6 +5504,7 @@ export const it = {
     notificationBody: "La tua attività pianificata è terminata. Apri Ganjalf per leggere la risposta.",
   },
   library: {
+    waitsForGpu: "In attesa della scheda video: prima finisce un altro lavoro",
     tabs: {
       ariaLabel: "Sezioni della Libreria",
       suggested: "Suggeriti",

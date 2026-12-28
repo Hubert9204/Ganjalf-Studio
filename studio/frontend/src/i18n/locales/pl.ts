@@ -1305,6 +1305,7 @@ export const pl = {
       ready: "Gotowe",
       noModel: "Brak wczytanego modelu czatu",
       setAside: "Wstrzymany: karta graficzna generuje",
+      taken: "Karta graficzna obsługuje obraz lub wideo innego użytkownika",
       open: "Otwórz zasoby",
     },
     helpMenu: {
@@ -5800,6 +5801,7 @@ export const pl = {
       "Zaplanowane zadanie zostało zakończone. Otwórz Ganjalf, aby przeczytać odpowiedź.",
   },
   library: {
+    waitsForGpu: "Oczekiwanie na kartę graficzną: najpierw inna praca",
     tabs: {
       ariaLabel: "Sekcje Biblioteki",
       suggested: "Sugerowane",

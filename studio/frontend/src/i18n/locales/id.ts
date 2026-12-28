@@ -1298,6 +1298,7 @@ export const id = {
       ready: "Siap",
       noModel: "Tidak ada model obrolan yang dimuat",
       setAside: "Dijeda: kartu grafis sedang membuat",
+      taken: "Kartu grafis dipakai gambar atau video pengguna lain",
       open: "Buka sumber daya",
     },
     helpMenu: {
@@ -5752,6 +5753,7 @@ export const id = {
       "Tugas terjadwal Anda telah selesai. Buka Ganjalf untuk membaca jawabannya.",
   },
   library: {
+    waitsForGpu: "Menunggu kartu grafis: pekerjaan lain lebih dulu",
     tabs: {
       ariaLabel: "Bagian Pustaka",
       suggested: "Disarankan",

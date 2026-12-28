@@ -1200,6 +1200,7 @@ export const de = {
       ready: "Bereit",
       noModel: "Kein Chatmodell geladen",
       setAside: "Pausiert: die Grafikkarte generiert",
+      taken: "Die Grafikkarte arbeitet für das Bild oder Video eines anderen Nutzers",
       open: "Ressourcen öffnen",
     },
     helpMenu: {
@@ -5467,6 +5468,7 @@ export const de = {
     notificationBody: "Ihre geplante Aufgabe ist fertig. Öffnen Sie Ganjalf, um die Antwort zu lesen.",
   },
   library: {
+    waitsForGpu: "Wartet auf die Grafikkarte: Andere Arbeit ist zuerst dran",
     tabs: {
       ariaLabel: "Bereiche der Bibliothek",
       suggested: "Vorschläge",

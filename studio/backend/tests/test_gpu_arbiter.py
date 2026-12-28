@@ -1231,3 +1231,29 @@ def test_a_failed_first_load_and_an_unpriced_one_restore_nothing_stale(cores, mo
     arb.begin_media_load(arb.VIDEO, "fit", ("org/video",), lambda: None)
     arb.restore_media_need(arb.VIDEO)
     assert arb._media_needs[arb.VIDEO] == {0: 2048}
+
+
+def test_the_owner_of_a_chat_model_is_told_that_another_account_took_its_place(calls, monkeypatch):
+    from models.inference import InferenceStatusResponse
+    from utils.account_context import AccountContext, bind_account, reset_account
+
+    monkeypatch.setattr(arb, "_taken", None)
+    occupied = [True]
+    monkeypatch.setattr(arb, "_chat_occupied", lambda: occupied[0])
+    arb.acquire_for(arb.CHAT)
+    guest = bind_account(AccountContext("guest-1", "guest"))
+    try:
+        arb.acquire_for(arb.DIFFUSION)
+        # Who did it needs no telling.
+        assert InferenceStatusResponse().chat_taken_for is None
+    finally:
+        reset_account(guest)
+    assert calls == ["evict-chat"]
+    told = InferenceStatusResponse()
+    assert told.chat_taken_for == "diffusion"
+    assert "guest" not in told.model_dump_json()
+    # A chat model again: nothing to tell, and nothing left over once it is ejected.
+    arb.acquire_for(arb.CHAT)
+    assert InferenceStatusResponse().chat_taken_for is None
+    arb.acquire_for(arb.DIFFUSION)
+    assert InferenceStatusResponse().chat_taken_for is None

@@ -1294,6 +1294,7 @@ export const tr = {
       ready: "Hazır",
       noModel: "Yüklü sohbet modeli yok",
       setAside: "Beklemede: ekran kartı üretim yapıyor",
+      taken: "Ekran kartı başka bir kullanıcının görseli ya da videosu için kullanılıyor",
       open: "Kaynakları aç",
     },
     helpMenu: {
@@ -5747,6 +5748,7 @@ export const tr = {
       "Zamanlanmış göreviniz tamamlandı. Yanıtı okumak için Ganjalf'u açın.",
   },
   library: {
+    waitsForGpu: "Ekran kartı bekleniyor: önce başka bir iş bitecek",
     tabs: {
       ariaLabel: "Kitaplık bölümleri",
       suggested: "Önerilenler",

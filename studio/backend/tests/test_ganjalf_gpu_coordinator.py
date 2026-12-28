@@ -943,3 +943,25 @@ def test_the_music_model_leaves_the_place_of_the_chat_that_asked(monkeypatch):
         ctx = runners.Context(subject = "u", scratch = "/tmp", in_turn = in_turn)
         asyncio.run(runners._unload_music_model("audio-cpp/music", ctx))
     assert evicted == ["chat"] and asked == ["audio-cpp/music"]
+
+
+def test_who_waits_for_the_card_is_told_and_nobody_else(queue, monkeypatch):
+    from models.inference import DiffusionGenerateProgressResponse
+    from utils.account_context import AccountContext, bind_account, reset_account
+
+    coordinator, card, _models = queue
+    monkeypatch.setattr(gc, "_coordinator", coordinator)
+    assert not DiffusionGenerateProgressResponse().waiting
+    blocker = coordinator.begin(gc.MODEL, "a load in progress")
+    order: list = []
+    picture = _job(coordinator, card, gc.GENERATION, "image generation", 0, order)
+    _until(lambda: len(coordinator.status()["waiting"]) == 1)
+    assert DiffusionGenerateProgressResponse().waiting
+    other = bind_account(AccountContext("guest-1", "guest"))
+    try:
+        assert not DiffusionGenerateProgressResponse().waiting
+    finally:
+        reset_account(other)
+    coordinator.end(blocker)
+    picture.join(10)
+    assert not DiffusionGenerateProgressResponse().waiting

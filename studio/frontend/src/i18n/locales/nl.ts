@@ -1310,6 +1310,7 @@ export const nl = {
       ready: "Gereed",
       noModel: "Geen chatmodel geladen",
       setAside: "Gepauzeerd: de videokaart genereert",
+      taken: "De videokaart is bezet door een afbeelding of video van een andere gebruiker",
       open: "Bronnen openen",
     },
     helpMenu: {
@@ -5800,6 +5801,7 @@ export const nl = {
       "Je geplande taak is voltooid. Open Ganjalf om het antwoord te lezen.",
   },
   library: {
+    waitsForGpu: "Wacht op de videokaart: ander werk gaat voor",
     tabs: {
       ariaLabel: "Bibliotheeksecties",
       suggested: "Voorgesteld",

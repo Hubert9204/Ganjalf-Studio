@@ -2499,8 +2499,21 @@ def _chat_set_aside() -> Optional[str]:
     return gpu_coordinator.chat_set_aside()
 
 
+def _chat_taken_for() -> Optional[str]:
+    from core.inference import gpu_arbiter
+    return gpu_arbiter.taken_by_another()
+
+
 class InferenceStatusResponse(_InferenceRuntimeFields):
     """Current inference backend status"""
+
+    chat_taken_for: Optional[str] = Field(
+        default_factory = _chat_taken_for,
+        description = (
+            "What another account loaded in the place of the chat model: diffusion or video. Null when a "
+            "chat model is loaded, or when whoever asks unloaded it."
+        ),
+    )
 
     chat_set_aside: Optional[str] = Field(
         default_factory = _chat_set_aside,
@@ -6330,8 +6343,18 @@ class PromptUpsamplerPreviewResponse(BaseModel):
     enhanced_prompt: str = Field(..., description = "The caption the upsampler wrote")
 
 
+def _waits_its_turn() -> bool:
+    from core.inference import gpu_coordinator
+    return gpu_coordinator.waits_its_turn()
+
+
 class DiffusionGenerateProgressResponse(BaseModel):
     """Live per-step progress for an in-flight generation."""
+
+    waiting: bool = Field(
+        default_factory = _waits_its_turn,
+        description = "This account's request is in line for the GPU, behind other work",
+    )
 
     active: bool = Field(False, description = "Whether a generation is running")
     step: int = Field(0, description = "Denoising steps completed so far")

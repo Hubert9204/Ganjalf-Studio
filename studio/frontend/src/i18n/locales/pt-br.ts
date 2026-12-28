@@ -1199,6 +1199,7 @@ export const ptBR = {
       ready: "Pronto",
       noModel: "Nenhum modelo de chat carregado",
       setAside: "Em pausa: a placa de vídeo está gerando",
+      taken: "A placa de vídeo está com a imagem ou o vídeo de outro usuário",
       open: "Abrir os recursos",
     },
     helpMenu: {
@@ -5423,6 +5424,7 @@ export const ptBR = {
     notificationBody: "Sua tarefa agendada terminou. Abra o Ganjalf para ler a resposta.",
   },
   library: {
+    waitsForGpu: "Aguardando a placa de vídeo: outro trabalho vem antes",
     tabs: {
       ariaLabel: "Seções da Biblioteca",
       suggested: "Sugestões",

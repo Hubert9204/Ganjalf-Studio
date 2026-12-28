@@ -1250,6 +1250,7 @@ export const sv = {
       ready: "Klar",
       noModel: "Ingen chattmodell inläst",
       setAside: "Pausad: grafikkortet genererar",
+      taken: "Grafikkortet används för en annan användares bild eller video",
       open: "Öppna resurser",
     },
     helpMenu: {
@@ -5609,6 +5610,7 @@ export const sv = {
     notificationBody: "Din schemalagda uppgift är klar. Öppna Ganjalf för att läsa svaret.",
   },
   library: {
+    waitsForGpu: "Väntar på grafikkortet: annat arbete går först",
     tabs: {
       ariaLabel: "Bibliotekssektioner",
       suggested: "Förslag",

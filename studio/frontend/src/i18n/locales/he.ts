@@ -1233,6 +1233,7 @@ export const he = {
       ready: "מוכן",
       noModel: "לא נטען מודל צ'אט",
       setAside: "בהשהיה: כרטיס המסך מייצר",
+      taken: "כרטיס המסך משמש לתמונה או לסרטון של משתמש אחר",
       open: "פתיחת המשאבים",
     },
     helpMenu: {
@@ -5477,6 +5478,7 @@ export const he = {
     notificationBody: "המשימה המתוזמנת שלך הסתיימה. פתח את Ganjalf כדי לקרוא את התשובה.",
   },
   library: {
+    waitsForGpu: "ממתין לכרטיס המסך: עבודה אחרת קודמת",
     tabs: {
       ariaLabel: "מדורי הספרייה",
       suggested: "מוצעים",

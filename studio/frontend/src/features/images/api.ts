@@ -170,6 +170,8 @@ export interface DiffusionGenerateProgress {
   preview_seq?: number;
   // "connection" while the run is on a saved image connection: the Stop target for a resumed run.
   target?: "connection" | null;
+  // In line for the GPU, behind other work.
+  waiting?: boolean;
 }
 
 export interface DiffusionLoadProgress {

@@ -1299,6 +1299,7 @@ export const cs = {
       ready: "Připraveno",
       noModel: "Není načten žádný chatovací model",
       setAside: "Pozastaveno: grafická karta generuje",
+      taken: "Grafickou kartu používá obrázek nebo video jiného uživatele",
       open: "Otevřít prostředky",
     },
     helpMenu: {
@@ -5772,6 +5773,7 @@ export const cs = {
       "Vaše naplánovaná úloha byla dokončena. Odpověď si přečtete v Ganjalf.",
   },
   library: {
+    waitsForGpu: "Čeká se na grafickou kartu: dříve je jiná práce",
     tabs: {
       ariaLabel: "Sekce knihovny",
       suggested: "Navrhované",

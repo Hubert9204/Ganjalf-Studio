@@ -1194,6 +1194,7 @@ export const zhCN = {
       ready: "就绪",
       noModel: "未加载聊天模型",
       setAside: "已暂停：显卡正在生成",
+      taken: "显卡正用于其他用户的图像或视频",
       open: "打开资源",
     },
     helpMenu: {
@@ -5294,6 +5295,7 @@ export const zhCN = {
     notificationBody: "你的定时任务已完成。打开 Ganjalf 查看回答。",
   },
   library: {
+    waitsForGpu: "正在等待显卡：先完成其他任务",
     tabs: {
       ariaLabel: "资料库分区",
       suggested: "推荐",

@@ -1244,6 +1244,7 @@ export const zhTW = {
       ready: "就緒",
       noModel: "未載入聊天模型",
       setAside: "已暫停：顯示卡正在生成",
+      taken: "顯示卡正用於其他使用者的圖片或影片",
       open: "開啟資源",
     },
     helpMenu: {
@@ -5470,6 +5471,7 @@ export const zhTW = {
     notificationBody: "排程任務已完成。開啟 Ganjalf 即可閱讀回答。",
   },
   library: {
+    waitsForGpu: "正在等待顯示卡：先完成其他工作",
     tabs: {
       ariaLabel: "檔案庫區段",
       suggested: "建議",

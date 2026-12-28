@@ -16,6 +16,8 @@ export type SidebarStatusInput = {
   remoteModel: string | null;
   /** The chat's model, out of memory while the GPU makes a picture, a voice or a video. */
   setAside?: string | null;
+  /** Another account loaded an image or video model in its place. */
+  taken?: boolean;
 };
 
 export type SidebarStatusView = {
@@ -27,6 +29,7 @@ export type SidebarStatusView = {
     | "generating"
     | "ready"
     | "setAside"
+    | "taken"
     | "noModel";
   model: string | null;
   /** Models beyond the one named. */
@@ -60,7 +63,7 @@ export function sidebarStatusView(
   if (input.generating) return { ...view, tone: "busy", state: "generating" };
   if (input.connecting) return { ...view, tone: "idle", state: "connecting" };
   if (model) return { ...view, tone: "ready", state: "ready" };
-  return { ...view, tone: "idle", state: "noModel" };
+  return { ...view, tone: "idle", state: input.taken ? "taken" : "noModel" };
 }
 
 /** A load's share done, or null while there is nothing honest to show. */

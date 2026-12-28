@@ -1196,6 +1196,7 @@ export const ko = {
       ready: "준비됨",
       noModel: "불러온 채팅 모델 없음",
       setAside: "일시 중지: GPU가 생성 중",
+      taken: "그래픽 카드를 다른 사용자의 이미지나 동영상이 쓰고 있습니다",
       open: "리소스 열기",
     },
     helpMenu: {
@@ -5383,6 +5384,7 @@ export const ko = {
     notificationBody: "예약된 작업이 완료되었습니다. Ganjalf를 열어 답변을 확인하세요.",
   },
   library: {
+    waitsForGpu: "그래픽 카드를 기다리는 중입니다. 다른 작업이 먼저입니다",
     tabs: {
       ariaLabel: "라이브러리 섹션",
       suggested: "추천",

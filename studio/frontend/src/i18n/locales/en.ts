@@ -1242,6 +1242,7 @@ export const en = {
       ready: "Ready",
       noModel: "No chat model loaded",
       setAside: "Set aside: the GPU is generating",
+      taken: "Another user's image or video has the graphics card",
       open: "Open the resources",
     },
     helpMenu: {
@@ -5473,6 +5474,7 @@ export const en = {
   },
   // The Library page, its file viewer, and the menus and toasts that act on its files.
   library: {
+    waitsForGpu: "Waiting for the graphics card: other work comes first",
     tabs: {
       ariaLabel: "Library sections",
       suggested: "Suggested",

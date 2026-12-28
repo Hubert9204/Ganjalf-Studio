@@ -594,6 +594,26 @@ def physical_gpu_ids(visible: Optional[Iterable[int]]) -> Optional[frozenset[int
     return frozenset(parent[i] if 0 <= i < len(parent) else i for i in ordinals)
 
 
+# Ganjalf: (who, for what) took the GPU from the chat model last. Its owner found "no chat model loaded" with no reason.
+_taken: Optional[tuple[str, str]] = None
+
+
+def _note_taken(owner: str) -> None:
+    global _taken
+    from utils.account_context import current_account_id
+    _taken = (current_account_id(), owner)
+
+
+def taken_by_another() -> Optional[str]:
+    """What another account loaded in the place of the chat model, "diffusion" or "video"; None when a chat model is
+    back, or who asks did it. Which account is not said."""
+    if _taken is None or holds(CHAT) or not holds(_taken[1]):
+        return None
+    from utils.account_context import current_account_id
+
+    return None if _taken[0] == current_account_id() else _taken[1]
+
+
 def _view(owner: Any = ...) -> dict[str, Optional[frozenset[int]]]:
     """Residents, trusting ``_owner`` when a caller or test set it without going through the arbiter."""
     if owner is ...:
@@ -873,6 +893,8 @@ def _acquire_for(
             for name in others:
                 logger.info("gpu_arbiter: evicting %s for %s", name, owner)
                 unloading = resident_slots(name) if sink is not None else []
+                if name == CHAT and _chat_occupied():
+                    _note_taken(owner)
                 _EVICTORS[name]()
                 note_evictions(unloading, sink)
                 _drop_resident(name)

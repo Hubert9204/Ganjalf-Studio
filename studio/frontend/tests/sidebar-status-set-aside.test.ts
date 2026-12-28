@@ -29,3 +29,11 @@ test("a chat model out for a generation is set aside, not missing", () => {
     "loading",
   );
 });
+
+test("a chat model another account took the place of is said to be so", () => {
+  const idle = { ...base, generating: false, taken: true };
+  assert.equal(sidebarStatusView(idle).state, "taken");
+  assert.equal(sidebarStatusView({ ...idle, loadedModels: ["Qwen4"] }).state, "ready");
+  assert.equal(sidebarStatusView({ ...idle, loadingModel: "Qwen4" }).state, "loading");
+  assert.equal(sidebarStatusView({ ...idle, setAside: "Qwen4" }).state, "setAside");
+});

@@ -1196,6 +1196,7 @@ export const ar = {
       ready: "جاهز",
       noModel: "لا يوجد نموذج دردشة محمّل",
       setAside: "متوقف مؤقتًا: بطاقة الرسومات تولّد",
+      taken: "بطاقة الرسومات تعمل على صورة أو فيديو لمستخدم آخر",
       open: "فتح الموارد",
     },
     helpMenu: {
@@ -5394,6 +5395,7 @@ export const ar = {
     notificationBody: "اكتملت مهمتك المجدولة. افتح Ganjalf لقراءة الإجابة.",
   },
   library: {
+    waitsForGpu: "في انتظار بطاقة الرسومات: هناك عمل آخر أولًا",
     tabs: {
       ariaLabel: "أقسام المكتبة",
       suggested: "مقترحة",

@@ -1199,6 +1199,7 @@ export const es = {
       ready: "Listo",
       noModel: "Ningún modelo de chat cargado",
       setAside: "En pausa: la tarjeta gráfica está generando",
+      taken: "La tarjeta gráfica la usa la imagen o el vídeo de otro usuario",
       open: "Abrir los recursos",
     },
     helpMenu: {
@@ -5467,6 +5468,7 @@ export const es = {
     notificationBody: "Tu tarea programada terminó. Abre Ganjalf para leer la respuesta.",
   },
   library: {
+    waitsForGpu: "Esperando la tarjeta gráfica: antes termina otro trabajo",
     tabs: {
       ariaLabel: "Secciones de la Biblioteca",
       suggested: "Sugerencias",

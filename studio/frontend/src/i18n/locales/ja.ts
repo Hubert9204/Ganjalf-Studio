@@ -1198,6 +1198,7 @@ export const ja = {
       ready: "準備完了",
       noModel: "チャットモデルが読み込まれていません",
       setAside: "一時停止中：GPU が生成しています",
+      taken: "グラフィックカードは他のユーザーの画像か動画に使われています",
       open: "リソースを開く",
     },
     helpMenu: {
@@ -5345,6 +5346,7 @@ export const ja = {
     notificationBody: "スケジュール済みタスクが完了しました。Ganjalf を開いて回答をご確認ください。",
   },
   library: {
+    waitsForGpu: "グラフィックカードの空きを待っています。先に別の作業があります",
     tabs: {
       ariaLabel: "ライブラリのセクション",
       suggested: "おすすめ",

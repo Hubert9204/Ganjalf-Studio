@@ -1006,6 +1006,20 @@ def reset_for_tests(coordinator: Optional[Coordinator] = None) -> None:
         _coordinator = coordinator
 
 
+def waits_its_turn() -> bool:
+    """Whether a generation or a load this account asked for has not had the GPU yet."""
+    from utils.account_context import current_account_id
+
+    if _coordinator is None:
+        return False
+    me = current_account_id()
+    with _coordinator._cond:
+        return any(
+            r.kind in (GENERATION, MODEL) and r.account.account_id == me
+            for r in _coordinator._waiting
+        )
+
+
 def chat_set_aside() -> Optional[str]:
     """``Coordinator.set_aside`` of the running queue; None when nothing has used it yet."""
     return _coordinator.set_aside() if _coordinator is not None else None

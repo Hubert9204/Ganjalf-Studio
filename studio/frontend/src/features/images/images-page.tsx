@@ -2139,6 +2139,7 @@ export function ImagesPage({
   const [genDone, setGenDone] = useState<number | null>(null);
   const [stopping, setStopping] = useState(false);
   const [genStep, setGenStep] = useState<DiffusionGenerateProgress | null>(null);
+  const [waitsItsTurn, setWaitsItsTurn] = useState(false);
   const genPollTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   // Background tabs clamp setInterval, so returning fires one immediate poll.
   const genVisibilityListener = useRef<(() => void) | null>(null);
@@ -5744,6 +5745,7 @@ export function ImagesPage({
     setBusy("generating");
     setGenDone(0);
     setGenStep(null);
+    setWaitsItsTurn(false);
     cancelRequested.current = false;
     setStopping(false);
     cancelAcked.current = false;
@@ -5760,6 +5762,7 @@ export function ImagesPage({
       pollInFlight = true;
       try {
         const p = await getGenerateProgress();
+        setWaitsItsTurn(p.waiting === true && !p.active);
         setGenStep((prev) => {
           if (!p.active) return null;
           if (prev && sameGenerateProgress(prev, p)) return prev;
@@ -7821,7 +7824,7 @@ export function ImagesPage({
                           ? `Run ${genDone + 1}/${count}`
                           : null
                     }
-                    message="Starting…"
+                    message={waitsItsTurn ? t("library.waitsForGpu") : "Starting…"}
                     progressPercent={genStep ? genStep.fraction * 100 : null}
                     progressLabel={genStep ? genStepLabel(genStep) : null}
                   />
