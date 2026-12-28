@@ -60,7 +60,7 @@ import {
   resolveInitialConfig,
 } from "@/features/model-picker/model-config/per-model-config";
 import { loadManagedLlamaFlags } from "@/features/model-picker/api/llama-flags";
-import { afterModelSettingsRestored } from "@/features/model-picker/api/migrate-model-overrides";
+import { settingsForPick } from "@/features/model-picker/api/settings-for-pick";
 import { fetchLoadExtraArgs } from "@/features/model-picker/api/model-overrides";
 import { sanitizeStoredExtraArgs } from "@/features/model-picker/model-config/llama-extra-args";
 import { fetchDeviceType, usePlatformStore } from "@/config/env";
@@ -3755,11 +3755,9 @@ async function autoLoadSmallestModel(options?: AutoLoadOptions): Promise<{
     const currentStore = useChatRuntimeStore.getState();
     const modelPath = candidate.loadId ?? candidate.id;
     const failureLabel = failureLabelFor(candidate);
-    await new Promise<void>((resolve) => afterModelSettingsRestored(resolve));
-    const { config } = resolveInitialConfig(
-      candidate.id,
-      candidate.ggufVariant,
-    );
+    const config =
+      (await settingsForPick({ ...candidate, isGguf: candidate.kind === "gguf" })) ??
+      resolveInitialConfig(candidate.id, candidate.ggufVariant).config;
     const platform = usePlatformStore.getState();
     const effectiveMaxSeqLength = resolveLoadMaxSeqLength({
       modelId: candidate.id,

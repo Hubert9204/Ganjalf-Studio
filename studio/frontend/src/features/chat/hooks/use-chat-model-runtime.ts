@@ -86,6 +86,7 @@ import {
 // eslint-disable-next-line no-restricted-imports -- Avoid the hub barrel's React and download-manager exports.
 import { subscribeResidentStatusRefresh } from "@/features/hub/lib/resident-status-refresh";
 // eslint-disable-next-line no-restricted-imports -- Leaf module; the model-picker index pulls in chat.
+import { settingsForPick } from "@/features/model-picker/api/settings-for-pick";
 import {
   pinnedReasoningEnabled,
   resolveReasoningEnabledOnLoad,
@@ -1721,6 +1722,24 @@ export function useChatModelRuntime() {
           }
         }
         return;
+      }
+
+      // Only now that it has to load: these are nobody's choice of this moment, so they never replace a
+      // model that is already serving someone.
+      if (
+        typeof selection !== "string" &&
+        selection.config === undefined &&
+        !nativePathToken &&
+        !forceReload
+      ) {
+        const config = await settingsForPick({
+          id: modelId,
+          loadId: loadPath,
+          ggufVariant,
+          isGguf: explicitIsGguf ?? ggufVariant != null,
+        });
+        if (modelSelectionIntentEpoch !== loadIntentId) return;
+        if (config) selection = { ...selection, config };
       }
 
       // Hold the lifecycle lease through confirmation and loading. A PREFLIGHT holder (parked on

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
-// Browser-only per-model settings go to the server once; the server's come back on every start.
+// One-time backfill of browser-only per-model settings into the server override map.
 
 import {
   cachedRepoConfigId,
@@ -15,16 +15,11 @@ import {
   adoptCachedRepoConfig,
   isDefaultConfig,
   listPerModelConfigs,
-  modelOverrideKeyOwners,
-  savePerModelConfig,
-  storedSpeculativeAuto,
 } from "../model-config/per-model-config";
 import type { ApiModelOverride } from "./model-overrides";
 import {
   fetchModelOverrides,
-  fromApiOverride,
   modelOverrideKey,
-  panelOverrideRow,
   putModelOverride,
   toApiOverride,
 } from "./model-overrides";
@@ -142,73 +137,4 @@ export async function backfillModelOverrides(): Promise<void> {
   if (!failed) {
     markRan();
   }
-}
-
-/** A pick does not wait longer than this for the server's settings. */
-const RESTORE_WAIT_MS = 5000;
-
-let restoring: Promise<void> | null = null;
-
-async function restoreFromServer(): Promise<void> {
-  const knownAtStart = new Set(
-    listPerModelConfigs().map((entry) =>
-      normalizedOverrideKey(modelOverrideKey(entry.modelId, entry.ggufVariant)),
-    ),
-  );
-  const overrides = await fetchModelOverrides();
-  for (const [key, row] of Object.entries(overrides)) {
-    // This browser's own record wins; one it dropped during the read was forgotten, not missing.
-    if (
-      knownAtStart.has(normalizedOverrideKey(key)) ||
-      modelOverrideKeyOwners([key]).length > 0
-    ) {
-      continue;
-    }
-    const [modelId, ggufVariant] = splitQuantSuffix(key) ?? [key, null];
-    const isGguf =
-      ggufVariant !== null || modelId.toLowerCase().endsWith(".gguf");
-    const usable = panelOverrideRow(row, isGguf);
-    if (!usable) {
-      continue;
-    }
-    savePerModelConfig(
-      modelId,
-      ggufVariant,
-      storedSpeculativeAuto(fromApiOverride(usable), !isGguf),
-    );
-  }
-}
-
-/**
- * Signing in as someone else clears this browser's per-model settings, and a new browser never had
- * them. Without this the quick picker loads such a model on Auto until Run settings is opened.
- */
-export function restoreModelSettings(): Promise<void> {
-  restoring ??= restoreFromServer().then(
-    () => {
-      restoring = null;
-    },
-    () => {
-      // The picker still works; opening Run settings reads the same row again.
-      restoring = null;
-    },
-  );
-  return restoring;
-}
-
-/** Runs `pick` now, or once a restore in flight has landed. */
-export function afterModelSettingsRestored(pick: () => void): void {
-  if (!restoring) {
-    pick();
-    return;
-  }
-  let picked = false;
-  const once = () => {
-    if (!picked) {
-      picked = true;
-      pick();
-    }
-  };
-  void restoring.then(once);
-  setTimeout(once, RESTORE_WAIT_MS);
 }
