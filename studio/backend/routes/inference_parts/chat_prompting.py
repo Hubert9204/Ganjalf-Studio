@@ -338,6 +338,8 @@ def _tool_action_nudge_text(
             tool_tip_parts.append(folder_tip)
     if "creative_suite" in tool_names:
         tool_tip_parts.append(_TOOL_CREATIVE_SUITE_TIP)
+    elif "creative_cad" in tool_names:
+        tool_tip_parts.append(_TOOL_CAD_TIP)
     if "game_studio" in tool_names:
         tool_tip_parts.append(_TOOL_GAME_TIP)
     if tool_names & {"engineering", "calculate", "simulate_circuit", "simulate_digital"}:
@@ -371,6 +373,14 @@ _TOOL_CREATIVE_SUITE_TIP = (
     "something made earlier, continue its editable project with creative_suite, never edit the "
     "exported file by hand. Name as "
     "made only the files a tool reported."
+)
+
+# Ganjalf: the same outside Creative Studio, where only this tool of the suite is offered.
+_TOOL_CAD_TIP = (
+    "A solid object to print in 3D, cut or machine is made with creative_cad, not with a mesh written in Python: "
+    "begin with its action guide and write the script at once, without working the coordinates out first; build "
+    "says what does not fit. When the object must hold something up or keep cool, work out its size with the "
+    "engineering tool. Say what you assumed about sizes the user did not give."
 )
 
 # Ganjalf: small models otherwise answer "make a game" with one Python script of coloured boxes.
@@ -795,7 +805,9 @@ async def _select_request_tools(
             _plan_tool = _supervisor_tool(payload)
             if _plan_tool is not None:
                 tools = tools + [_plan_tool]
-        tools = tools + _media_tools(payload) + _creative_tools(payload) + _game_tools(payload)
+        _creative = _creative_tools(payload)
+        tools = tools + _media_tools(payload) + _creative + _cad_tools(payload, _creative)
+        tools = tools + _game_tools(payload)
         tools = tools + _engineering_tools(payload)
         # Ganjalf: Claude Code-style task list, file reading/search and background job tools.
         from core.inference.agent_tools import code_agent_tools

@@ -5147,6 +5147,22 @@ def _engineering_tools(payload) -> list[dict]:
         return []
 
 
+def _cad_tools(payload, creative: list[dict]) -> list[dict]:
+    """creative_cad by itself, in an ordinary chat about something to print in 3D, cut or machine."""
+    if creative:
+        return []
+    try:
+        from core.creative.cad import service as creative_cad
+        from core.inference.tools import _get_workdir
+        return creative_cad.offered(
+            lambda about: bool(_asked_for(payload, about)),
+            _get_workdir(getattr(payload, "session_id", None)),
+        )
+    except Exception as exc:  # noqa: BLE001 -- the chat still has its other tools
+        logger.warning("CAD tool unavailable: %s", exc)
+        return []
+
+
 def _creative_tools(payload) -> list[dict]:
     """creative_app and creative_generate, in a Creative Studio project (core/creative/), or in an
     ordinary one where a film is asked for (core/creative/start.py)."""

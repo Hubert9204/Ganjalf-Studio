@@ -93,9 +93,11 @@ def test_what_the_tool_refuses(project, tmp_path, apps_home, monkeypatch):
         ({"name": "nothing-saved"}, "no saved script"),
     ):
         assert words in service.tool({"action": "build", **wrong}, root)
+    # Outside Creative Studio it works too, in a folder of its own at the top.
     plain = tmp_path / "plain"
     plain.mkdir()
-    assert "not a Creative Studio" in service.tool({"action": "guide"}, str(plain))
+    assert "Units are millimetres" in service.tool({"action": "guide"}, str(plain))
+    assert "script cad-a/a.py" in service.tool({"action": "build", "name": "a"}, str(plain))
     out = Path(root, "assets", "generated")
     out.mkdir(parents = True, exist_ok = True)
     (out / "cad-bad").symlink_to(tmp_path)
@@ -231,3 +233,58 @@ def test_the_reference_knows_functions_and_hardware_sizes(cad):
     assert "size" in screw["call"] and any("M3" in s for v in screw["sizes"].values() for s in v)
     with pytest.raises(CapabilityError):
         service.run("reference", cad.root, {})
+
+
+def test_an_ordinary_chat_about_something_to_print_is_given_it(tmp_path, monkeypatch):
+    def offered(text):
+        return [
+            t["function"]["name"] for t in service.offered(lambda about: about(text), str(tmp_path))
+        ]
+
+    monkeypatch.setattr(install, "installed", lambda: {"ok": True})
+    for asked in (
+        "Mi serve un supporto da stampare in 3D per appendere al muro un router",
+        "fammi un ingranaggio per la stampante 3D",
+        "can you 3D print a hook for my bike?",
+        "vorrei un file STL di una scatola con coperchio",
+        "una staffa in PETG",
+        "ein Halter für den 3D-Druck",
+        "un pannello per il taglio laser",
+    ):
+        assert offered(asked) == ["creative_cad"], asked
+    for other in (
+        "stampa il documento in A4",
+        "vorrei un gioco in 3D con modelli 3D",
+        "a three.js page with a 3d model",
+        "explain the next step",
+        "quanto costa tenere acceso il computer?",
+    ):
+        assert offered(other) == [], other
+    # It stays for the changes that follow.
+    (tmp_path / "cad-hook").mkdir()
+    assert offered("rendilo più lungo di un centimetro") == ["creative_cad"]
+    monkeypatch.setattr(install, "installed", lambda: None)
+    assert offered("un gancio da stampare in 3D") == []
+
+
+def test_it_is_told_apart_from_the_suite():
+    from routes.inference import _build_tool_action_nudge
+
+    terminal = {"type": "function", "function": {"name": "terminal"}}
+    suite = {"type": "function", "function": {"name": "creative_suite"}}
+    model = "unsloth/Qwen4-35B-A3B-GGUF"
+    alone = _build_tool_action_nudge(tools = [terminal, service.TOOL], model_name = model)
+    assert "not with a mesh written in Python" in alone and "Creative Studio project" not in alone
+    both = _build_tool_action_nudge(tools = [terminal, suite, service.TOOL], model_name = model)
+    assert "not with a mesh" not in both and "Creative Studio project" in both
+
+
+@needs_cad
+def test_a_bracket_is_built_in_an_ordinary_folder(tmp_path, monkeypatch):
+    monkeypatch.setenv("GANJALF_APPS_HOME", HOME)
+    script = "plate=Box(80,80,6)-[Pos(x,0,0)*Cylinder(2.25,6) for x in (-20,20)]\nparts={'bracket':plate}"
+    said = service.tool({"action": "build", "name": "bracket", "code": script}, str(tmp_path))
+    answer = json.loads(said)
+    assert answer["ok"] and "cad-bracket/bracket.stl" in answer["files"]
+    assert Path(tmp_path, "cad-bracket", "bracket.py").read_text() == script
+    assert "no hook" in answer["next"]

@@ -24,6 +24,7 @@ from . import install
 
 # One folder deep: files further down are not shown or opened by the chat and the library.
 OUTPUT = "assets/generated/cad-"
+ORDINARY = "cad-"  # outside Creative Studio
 FORMATS = ("stl", "step", "3mf", "glb", "svg", "dxf")
 RUNNER = Path(__file__).with_name("runner.py")
 _MARK = "@@GANJALF-CAD@@"
@@ -79,7 +80,7 @@ TOOL = {
             "thin walls, overhangs, colliding parts), exported and drawn from several sides. Action "
             "'guide' first: how to write the script. 'reference' with a query: the exact call of any "
             "function, and standard screws, nuts, bearings, gears and their sizes. 'build' with name "
-            f"and code: files go to {OUTPUT}<name>/, the script beside them as <name>.py. To change "
+            "and code: files go to a folder cad-<name>, the script beside them as <name>.py. To change "
             "a model later, edit that script and call build with only its name. Then look at the "
             "preview with view_image and compare it with the request."
         ),
@@ -111,6 +112,39 @@ TOOL = {
         },
     },
 }
+
+
+# Asked in an ordinary chat for a bracket to print, Qwen worked it out in its head for three minutes and wrote the mesh
+# by hand, with a tool made for it one menu away.
+_WANTED = re.compile(
+    r"\b(stamp\w+ (in |a )?(3d|tre dimensioni)|3d[- ]?(print\w*|stamp\w*|druck\w*)|(print|impr\w+|druck\w*)( \w+)? (in |en )?3d|"
+    r"stampante 3d|modell\w+ (in )?3d|3d[- ]model\w*|cad|build123d|openscad|freecad|(file|formato|un|an?) (stl|step|3mf|dxf)|"
+    r"\.?stl|\.3mf|\.dxf|\.step|taglio laser|laser[- ]?cut\w*|fres(are|a|atrice) cnc|cnc|filamento|(in|di) (pla|petg|abs|tpu))\b",
+    re.IGNORECASE,
+)
+# A model of a game or of a rendered scene is another thing.
+_OTHER = re.compile(
+    r"\b(gioco|giochi|videogioc\w+|game\w*|blender|unity|unreal|godot|three\.?js|webgl)\b",
+    re.IGNORECASE,
+)
+
+
+def wanted(text: str) -> bool:
+    """Whether the user is asking for an object to print, cut or machine."""
+    text = text[-4000:]
+    return bool(_WANTED.search(text)) and not _OTHER.search(text)
+
+
+def offered(asked, workdir: str) -> list[dict]:
+    """The tool, in an ordinary chat that is about such an object or already has one, where it is installed."""
+    if install.installed() is None:
+        return []
+    try:
+        with os.scandir(workdir) as entries:
+            has = any(e.name.startswith(ORDINARY) and e.is_dir() for e in entries)
+    except OSError:
+        has = False
+    return [TOOL] if has or asked(wanted) else []
 
 
 def _run(job: dict, workdir: str) -> dict:
@@ -173,8 +207,7 @@ def run(action: str, workdir: str, arguments: dict) -> dict:
     if action not in ("guide", "reference", "build"):
         raise CapabilityError("action must be guide, reference or build")
     workdir = str(Path(workdir).resolve())
-    if not protect.is_creative(workdir):
-        raise CapabilityError("this is not a Creative Studio project")
+    output = OUTPUT if protect.is_creative(workdir) else ORDINARY
     if action == "guide":
         return {"ok": True, "guide": GUIDE}
     if install.installed() is None:
@@ -197,9 +230,9 @@ def run(action: str, workdir: str, arguments: dict) -> dict:
     code = arguments.get("code")
     if code is not None and (not isinstance(code, str) or len(code) > _MAX_CODE):
         raise CapabilityError("code must be the script's text")
-    directory = Path(paths.resolve(workdir, f"{OUTPUT}{name}", write = True, app = install.APP))
-    if directory != Path(workdir, *f"{OUTPUT}{name}".split("/")):
-        raise CapabilityError(f"{OUTPUT}{name} is linked")
+    directory = Path(paths.resolve(workdir, f"{output}{name}", write = True, app = install.APP))
+    if directory != Path(workdir, *f"{output}{name}".split("/")):
+        raise CapabilityError(f"{output}{name} is linked")
     script = directory / f"{name}.py"
     if script.is_symlink():
         raise CapabilityError(f"{script.name} is linked")
@@ -209,7 +242,7 @@ def run(action: str, workdir: str, arguments: dict) -> dict:
             script.write_text(code, encoding = "utf-8")
         elif not script.is_file():
             raise CapabilityError(
-                f"there is no saved script {OUTPUT}{name}/{name}.py: give the code"
+                f"there is no saved script {output}{name}/{name}.py: give the code"
             )
         job = {
             "action": "build",
@@ -233,7 +266,8 @@ def run(action: str, workdir: str, arguments: dict) -> dict:
         result["next"] = (
             f"Open {result['preview']} with view_image and compare it with the request: is every "
             "asked feature there, in the right place and proportion? Fix the problems listed here. "
-            "Tell the user about the warnings that matter for their use."
+            "Tell the user about the warnings that matter for their use, and how to mount or use only what "
+            "the model really has: no hook, slot or hole that is not in the script."
         )
     return result
 
