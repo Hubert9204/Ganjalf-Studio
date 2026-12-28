@@ -952,7 +952,8 @@ def _any_network(job: Job) -> dict:
     if settled:
         # Nothing here takes time to warm up: what a duration can still tell is the energy, "how much a day".
         results[f"heat_over_{v['duration']:.6g}_s_kWh"] = {
-            name: rounded(watts * v["duration"] / 3.6e6) for name, watts in results["heat_W"].items()
+            name: rounded(watts * v["duration"] / 3.6e6)
+            for name, watts in results["heat_W"].items()
         }
     elif v["duration"]:
         course = in_time(net, v["duration"], job.cancel_event)
