@@ -6,6 +6,9 @@ sends it in pieces of a few megabytes, again from the last one that arrived, and
 to make, with the name of the pieces in place of the body. Here that request is given its body back before anyone
 sees it: its length, its type, its bytes. So every route that takes files works as before, with its own checks,
 its own limits and its own login, and none knows about pieces.
+
+The name of the pieces opens nothing by itself: they are given back only to a request of the account that sent them,
+for the path they were sent for. Any other is answered as if they were not there, and they stay as they are.
 """
 
 from __future__ import annotations
@@ -20,7 +23,8 @@ import shutil
 import threading
 import time
 from pathlib import Path
-from typing import Callable, Optional
+from typing import Callable, Mapping, Optional
+from urllib.parse import unquote
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -41,6 +45,10 @@ _READ = 1024 * 1024
 router = APIRouter()
 _guard = threading.Lock()
 _locks: dict[str, threading.Lock] = {}
+# One at a time counts what is on its way and adds to it: two together would each see the other's place free.
+_door = threading.Lock()
+# Being read by the request they were sent for: neither thrown away for their age, nor given twice.
+_in_use: set[str] = set()
 # The most a request to a path may carry: set by main.py, which knows the routes.
 limit_for: Callable[[str], int] = lambda path: 512 * 1024 * 1024
 
@@ -80,23 +88,39 @@ def forget(place: Path) -> None:
         _locks.pop(place.name, None)
 
 
+def _take(place: Path) -> bool:
+    """For one request at a time, and only while they are all there."""
+    with _guard:
+        if place.name in _in_use:
+            return False
+        _in_use.add(place.name)
+        return True
+
+
+def _leave(place: Path) -> None:
+    with _guard:
+        _in_use.discard(place.name)
+
+
 def _sweep() -> list[dict]:
-    """What is still on its way; what nobody has gone on with for a day is thrown away."""
+    """What is still on its way; what nobody has gone on with for a day is thrown away. With the door held."""
     alive = []
     try:
         places = list(_home().iterdir())
     except OSError:
         return []
     for place in places:
+        with _guard:
+            used = place.name in _in_use
         try:
             old = time.time() - (place / "body").stat().st_mtime > KEPT_SECONDS
         except OSError:
             old = True
-        about = None if old else _meta(place)
-        if about is None:
+        about = None if old and not used else _meta(place)
+        if about is not None:
+            alive.append({**about, "have": _have(place)})
+        elif not used:
             forget(place)
-        else:
-            alive.append(about)
     return alive
 
 
@@ -106,24 +130,33 @@ def begin(size: int, kind: str, path: str) -> str:
     me = current_account_id()
     if size > limit_for(path):
         raise HTTPException(status_code = 413, detail = "This file is larger than this page accepts.")
-    alive = _sweep()
-    if sum(one.get("account") == me for one in alive) >= MOST_AT_ONCE:
-        raise HTTPException(
-            status_code = 429, detail = "Too many uploads at once: wait for one to finish."
-        )
-    home = _home()
-    home.mkdir(parents = True, exist_ok = True, mode = 0o700)
-    coming = sum(int(one.get("size", 0)) for one in alive)
-    if shutil.disk_usage(home).free - coming - size < LEFT_FREE:
-        raise HTTPException(
-            status_code = 507, detail = "The computer has too little free space for this file."
-        )
-    name = secrets.token_urlsafe(32)
-    place = _place(name)
-    place.mkdir(mode = 0o700)
-    (place / "body").touch(mode = 0o600)
-    about = {"account": me, "size": size, "type": kind}
-    (place / "about.json").write_text(json.dumps(about), encoding = "utf-8")
+    with _door:
+        alive = _sweep()
+        if sum(one.get("account") == me for one in alive) >= MOST_AT_ONCE:
+            raise HTTPException(
+                status_code = 429, detail = "Too many uploads at once: wait for one to finish."
+            )
+        home = _home()
+        home.mkdir(parents = True, exist_ok = True, mode = 0o700)
+        # What has arrived is no longer free on the disk: only the rest is still to come.
+        coming = sum(max(0, int(one.get("size", 0)) - one["have"]) for one in alive)
+        if shutil.disk_usage(home).free - coming - size < LEFT_FREE:
+            raise HTTPException(
+                status_code = 507, detail = "The computer has too little free space for this file."
+            )
+        name = secrets.token_urlsafe(32)
+        place = _place(name)
+        about = {"account": me, "size": size, "type": kind, "path": path}
+        try:
+            place.mkdir(mode = 0o700)
+            (place / "body").touch(mode = 0o600)
+            (place / "about.json").write_text(json.dumps(about), encoding = "utf-8")
+        except OSError as exc:
+            # Half a place would hold a turn, and its share of the disk, until the next sweep.
+            forget(place)
+            raise HTTPException(
+                status_code = 507, detail = "The computer cannot keep this file."
+            ) from exc
     return name
 
 
@@ -195,12 +228,40 @@ async def add_piece(
 @router.delete("/{name}")
 def drop_pieces(name: str, current_subject: str = Depends(get_current_subject)) -> dict:
     place, _ = _mine(name)
-    forget(place)
+    if not _take(place):
+        raise HTTPException(status_code = 409, detail = "This upload is already being taken in.")
+    try:
+        forget(place)
+    finally:
+        _leave(place)
     return {"ok": True}
 
 
+async def _asked_by(scope) -> str:
+    """The account the login of this request belongs to, by the very rules of the routes. In a task of its own:
+    the binding they make must not outlive the question."""
+    from auth import authentication
+    from utils.account_context import current_account_id
+
+    async def ask() -> str:
+        # Its own state: what is noted there about the login is for the route to note.
+        alone = {**scope, "state": dict(scope.get("state") or {})}
+        await get_current_subject(await authentication.security(Request(alone)))
+        return current_account_id()
+
+    return await asyncio.create_task(ask())
+
+
+def _for_this(about: Optional[dict], account: str, scope) -> bool:
+    if about is None or about.get("account") != account or not isinstance(about.get("path"), str):
+        return False
+    meant, path = unquote(about["path"]), scope.get("path") or ""
+    return meant in (path, f"{scope.get('root_path') or ''}{path}")
+
+
 class BodyInPiecesMiddleware:
-    """Gives a request its body back. Who may make it, and how large it may be, is asked further in."""
+    """Gives a request its body back, when it comes from the account that sent the pieces and goes where they were
+    meant to. Whether that account may make it, and how large it may be, is asked further in."""
 
     def __init__(self, app):
         self.app = app
@@ -212,11 +273,29 @@ class BodyInPiecesMiddleware:
         if name is None:
             await self.app(scope, receive, send)
             return
+        try:
+            account = await _asked_by(scope)
+        except HTTPException as refused:
+            # Nothing is taken: with a new login the same pieces are asked for again.
+            await _refuse(send, refused.status_code, refused.detail, refused.headers)
+            return
         place = _place(name.decode("latin-1"))
         about = await asyncio.to_thread(_meta, place)
-        if about is None or await asyncio.to_thread(_have, place) != about["size"]:
+        if not _for_this(about, account, scope):
             await _refuse(send)
             return
+        if not _take(place):
+            await _refuse(send, 409, "This upload is already being taken in.")
+            return
+        try:
+            if await asyncio.to_thread(_have, place) != about["size"]:
+                await _refuse(send)
+                return
+            await self._with_body(scope, receive, send, place, about)
+        finally:
+            _leave(place)
+
+    async def _with_body(self, scope, receive, send, place: Path, about: dict) -> None:
         replaced = {HEADER, b"content-length", b"content-type", b"transfer-encoding"}
         scope = dict(scope)
         scope["headers"] = [
@@ -255,15 +334,24 @@ class BodyInPiecesMiddleware:
                 await asyncio.to_thread(forget, place)
 
 
-async def _refuse(send) -> None:
-    said = json.dumps({"detail": "This upload is not here any more. Send the file again."}).encode()
+async def _refuse(
+    send,
+    status: int = 410,
+    detail: object = "This upload is not here any more. Send the file again.",
+    headers: Optional[Mapping[str, str]] = None,
+) -> None:
+    said = json.dumps({"detail": detail}).encode()
     await send(
         {
             "type": "http.response.start",
-            "status": 410,
+            "status": status,
             "headers": [
                 (b"content-type", b"application/json"),
                 (b"content-length", str(len(said)).encode()),
+                *(
+                    (k.lower().encode("latin-1"), v.encode("latin-1"))
+                    for k, v in (headers or {}).items()
+                ),
             ],
         }
     )
