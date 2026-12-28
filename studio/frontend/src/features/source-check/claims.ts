@@ -104,9 +104,32 @@ export function sentences(text: string): string[] {
   return out;
 }
 
+/** One page as view_document_page gives it (core/rag/page_view.py): its head, its text, then notes for the model. */
+const OPENED = /^(.+), page (\d+)(?:\. | \(text only)[^\n]*\n([\s\S]*)$/;
+const NOTES = /\n\[(?:Roots of this page|Copy formulas|Do not give a formula)[\s\S]*$/;
+
+function openedPage(result: unknown): Passage | null {
+  const said =
+    typeof result === "string"
+      ? result
+      : (result as { text?: unknown } | null | undefined)?.text;
+  const found = typeof said === "string" ? OPENED.exec(said) : null;
+  if (!found || said === undefined || String(said).startsWith("Error"))
+    return null;
+  const text = `\n${found[3]}`.replace(NOTES, "").trim();
+  return text && text !== "(none)"
+    ? { filename: found[1], page: Number(found[2]), text }
+    : null;
+}
+
 export function passagesRead(parts: readonly Part[]): Passage[] {
   const found = new Map<string, Passage>();
   for (const part of parts) {
+    if (part.type === "tool-call" && part.toolName === "view_document_page") {
+      const page = openedPage(part.result);
+      if (page) found.set(`${page.filename}:${page.page}:opened`, page);
+      continue;
+    }
     if (part.type !== "tool-call" || part.toolName !== "search_knowledge_base")
       continue;
     for (const one of parseCitations(part.result)) {

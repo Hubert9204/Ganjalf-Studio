@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
@@ -92,4 +93,36 @@ test("a number written in another way is the same number", () => {
   assert.deepEqual(numbersNotThere(claim("Il massimo è 1500 giri con 4.2 m3/h, a pagina 2.")), []);
   assert.deepEqual(numbersNotThere(claim("In Pompa_QA77.pdf, pagina 2, ci sono due valori.")), []);
   assert.deepEqual(numbersNotThere(claim("A pagina 2 il massimo è 1.600 giri con 4,3 m³/h.")), ["1.600", "4,3"]);
+});
+
+test("a page the model opened is a page it read", () => {
+  // Seen live on real notes: "that page was not read in this chat", of a page opened with view_document_page.
+  const open = (result: unknown) => [
+    [{ type: "tool-call", toolName: "view_document_page", result }],
+    [{ type: "text", text: "La portata nominale è di 4 litri al minuto (Dati.pdf, pagina 12)." }],
+  ];
+  const page =
+    "Dati.pdf, page 12. Its text, as far as it could be read (signs, exponents, fractions and roots are lost in it):\n" +
+    "Pompa P1\nLa portata nominale è di 4 litri al minuto.\n[Copy formulas from the picture of the page: every sign.]\n";
+  for (const result of [page, { text: page, images: [] }]) {
+    const [claim] = claimsOf(open(result));
+    assert.deepEqual(claim.passages, [
+      { filename: "Dati.pdf", page: 12, text: "Pompa P1\nLa portata nominale è di 4 litri al minuto." },
+    ]);
+    assert.equal(
+      judge(claim, JSON.stringify({ verdict: "supported", quote: "La portata nominale è di 4 litri al minuto." })).verdict,
+      "supported",
+    );
+  }
+  assert.equal(
+    claimsOf(open("Dati.pdf, page 12 (text only: this document has no printed pages here)\nPortata: 4 l/min"))[0].passages[0]
+      .text,
+    "Portata: 4 l/min",
+  );
+  // The words the server writes, which this reads.
+  const server = readFileSync(new URL("../../backend/core/rag/page_view.py", import.meta.url), "utf8");
+  assert.ok(server.includes(`head = f"{document['filename']}, page {number}"`));
+  for (const words of ["[Copy formulas from", "[Do not give a formula", "[Roots of this page", "{head} (text only", "{head}. Its text"])
+    assert.ok(server.includes(words), words);
+  assert.deepEqual(claimsOf(open("Error: Dati.pdf has 4 pages: there is no page 12.")), []);
 });
