@@ -87,7 +87,7 @@ def test_nothing_asks_for_a_board_or_for_another_program(kit):
         "platform = atmelavr",
         "board = uno",
         "framework = arduino",
-        "build_src_flags = -Wall -Wextra",
+        "build_src_flags = -Wall -Wextra -Wunused-const-variable",
     ]
     for name in (
         "platformio.ini",
@@ -119,6 +119,23 @@ def test_the_errors_come_with_their_line(kit):
         said = "src/main.cpp:2:5: warning: unused variable 'a' [-Wunused-variable]\n" + BUILT
     )
     assert warned["ok"] and warned["warnings"][0].startswith("src/main.cpp:2:5: warning")
+
+
+def test_what_is_never_used_is_said_by_name(kit):
+    """An irrigator declared a threshold, never read it, and was described as having the protection."""
+    said = kit.go(
+        said = (
+            "src/main.cpp:11:11: warning: 'SOIL_WET' defined but not used [-Wunused-const-variable=]\n"
+            "src/main.cpp:20:7: warning: unused variable 'raw' [-Wunused-variable]\n"
+            "src/main.cpp:30:13: warning: 'void beep()' defined but not used [-Wunused-function]\n"
+            "src/main.cpp:40:9: warning: comparison of integer expressions of different signedness: 'int' and 'unsigned int' [-Wsign-compare]\n"
+            + BUILT
+        )
+    )
+    assert said["ok"] and len(said["warnings"]) == 4
+    assert said["next"].startswith("Never used: SOIL_WET, raw, beep. ")
+    assert "do not tell the user that the program does it" in said["next"]
+    assert "Never used" not in kit.go()["next"]
 
 
 def test_a_build_that_leaves_no_program_is_not_a_success(kit):

@@ -38,6 +38,10 @@ _ERROR = re.compile(
     r"^(?:.*?/)?((?:src|include|lib)/\S+?:\d+(?::\d+)?): ((?:fatal )?error: .+)$", re.M
 )
 _WARNING = re.compile(r"^(?:.*?/)?((?:src|include|lib)/\S+?:\d+(?::\d+)?): (warning: .+)$", re.M)
+_UNUSED = re.compile(
+    r"'(?:[^']*?[\s*&])?([\w:]+)(?:\([^']*\))?' (?:defined|declared|set) (?:\S+ )?but (?:never|not) (?:used|referenced)"
+    r"|unused variable '(\w+)'"
+)
 _LINKER = re.compile(
     r"^.*(undefined reference to .+|multiple definition of .+|region .+ overflowed .+)$", re.M
 )
@@ -164,6 +168,10 @@ def _told(pattern: re.Pattern, said: str, most: int) -> list[str]:
     return list(dict.fromkeys(f"{at}: {what}" for at, what in pattern.findall(said)))[:most]
 
 
+def _names_unused(warnings: list[str]) -> list[str]:
+    return list(dict.fromkeys(a or b for a, b in _UNUSED.findall("\n".join(warnings))))
+
+
 def simulate(
     arguments: dict,
     workdir: str,
@@ -184,7 +192,7 @@ def simulate(
     programs.write(
         directory / "platformio.ini",
         f"[env:{board}]\nplatform = atmelavr\nboard = {board}\nframework = arduino\n"
-        "build_src_flags = -Wall -Wextra\n",
+        "build_src_flags = -Wall -Wextra -Wunused-const-variable\n",
     )
     programs.remove(directory, "firmware.hex")
     top = os.path.realpath(firmware_install.folder())
@@ -225,8 +233,16 @@ def simulate(
     answer["next"] = (
         "It compiles. Nothing was loaded on a board and nothing was tried: say so, and say what to check by hand "
         "(wiring, voltages, currents of the pins, timing). To load it the user opens the folder with PlatformIO or "
-        "the Arduino IDE."
+        "the Arduino IDE. Read it once more for the first minutes after power-on: a time kept from 0 looks as if it "
+        "had just happened."
     )
     if answer.get("ram", {}).get("percent", 0) > 75:
         answer["next"] += " The memory for variables is nearly full: the board may restart or hang."
+    # A threshold declared and never read was then told to the user as a protection of the program.
+    unused = _names_unused(warnings)[:6]
+    if unused:
+        answer["next"] = (
+            f"Never used: {', '.join(unused)}. What they were for is not in the program: write it and build again, or "
+            "take them out; do not tell the user that the program does it. " + answer["next"]
+        )
     return answer
