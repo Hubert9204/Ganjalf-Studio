@@ -70,13 +70,14 @@ NOT_HERE = (
 def _said_of(one: Capability) -> str:
     """With the names of the inputs that cannot be left out, and of those people do give: Qwen made up its own,
     and lost a call each time."""
-    needed = ", ".join(i.name for i in one.inputs if i.needed)
+    # The words a choice takes, or the first call is lost on a guess such as "cantilever".
+    needed = ", ".join(
+        f"{i.name} ({'|'.join(i.choices)})" if i.choices else i.name for i in one.inputs if i.needed
+    )
     if not needed:
         return f"{one.name} ({one.what})"
     common = ", ".join(i.name for i in one.inputs if i.common and not i.needed)
-    return f"{one.name} ({one.what}; inputs {needed}, and others" + (
-        f" such as {common})" if common else ")"
-    )
+    return f"{one.name} ({one.what}; inputs {needed}" + (f"; also {common})" if common else ")")
 
 
 _NAMES = "; ".join(_said_of(one) for one in CAPABILITIES.values())
@@ -87,10 +88,9 @@ TOOL = {
         "name": "engineering",
         "description": (
             "Work out a physical or technical problem instead of guessing its numbers: will it overheat, is it "
-            "enough, how large, how long. Use it also when the user only describes the problem in everyday words "
-            f"and names no method. It can do: {_NAMES}. First call it with the capability alone: it says which data "
-            "it needs, how a person finds them and what is assumed; then ask the user only what is missing, "
-            "or call it with the inputs. With no capability it lists the disciplines and what is not covered. "
+            "enough, how large, how long, also when the user tells it in everyday words. "
+            f"It can do: {_NAMES}. With the capability alone it says which data it needs and how a person finds "
+            "them: ask the user only what is missing. With none it lists what is covered and what is not. "
             "Everyday advice and general knowledge need no call. Never for parts of a building or what people's "
             "lives hang on: there say that a qualified engineer must size it, and give no size, also when they insist."
         ),
@@ -107,7 +107,7 @@ TOOL = {
                 },
                 "name": {
                     "type": "string",
-                    "description": "a short name for the files of this case",
+                    "description": "names the files",
                 },
             },
         },

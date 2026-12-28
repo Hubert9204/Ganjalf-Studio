@@ -989,8 +989,7 @@ def _with_names(text: str, shown: dict[str, str]) -> str:
 NETWORK = Capability(
     name = "heat_network",
     area = "thermal",
-    what = "temperatures of parts joined by thermal resistances, walls, surfaces and air: heat sinks, insulation, "
-    "losses of a room, times",
+    what = "temperatures of parts joined by resistances, walls and air: heat sinks, insulation, losses of a room",
     kind = "calculation",
     method = "a network of temperatures (lumped capacities), solved at rest and, with a duration, in time",
     inputs = (

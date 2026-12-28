@@ -784,11 +784,16 @@ def test_a_part_of_a_building_is_not_worked_out(tmp_path):
 
 
 def test_the_needed_inputs_are_named_before_the_first_call():
-    """Qwen skipped the form and made up the names of the inputs, in Italian, in five problems out of five."""
+    """Qwen skipped the form and made up the names of the inputs, in Italian, in five problems out of five. With the
+    names known it lost the call on the words: "cantilever" for how a bracket is held."""
     said = catalogue.TOOL["function"]["description"]
     for one in catalogue.CAPABILITIES.values():
-        needed = [i.name for i in one.inputs if i.needed]
-        assert not needed or f"inputs {', '.join(needed)}, and others" in said
+        needed = [
+            f"{i.name} ({'|'.join(i.choices)})" if i.choices else i.name
+            for i in one.inputs
+            if i.needed
+        ]
+        assert not needed or f"inputs {', '.join(needed)}" in said
 
 
 def test_every_chat_with_tools_reads_what_is_not_to_be_sized():
@@ -899,7 +904,7 @@ def test_the_tool_stays_short():
 def test_what_people_often_give_is_named_too_and_words_do_not_lose_the_call(tmp_path):
     """ "I would not like more than 45 degrees": it called that max_allowed_internal_temperature, and sent the question along."""
     said = catalogue.TOOL["function"]["description"]
-    assert "room_temperature, and others such as limit)" in said
+    assert "room_temperature; also limit)" in said
     answer = catalogue.simulate(
         {
             "capability": "enclosure_temperature",
