@@ -33,6 +33,9 @@ if str(_BACKEND) not in sys.path:
 import run  # noqa: E402
 from utils import cache_cleanup  # noqa: E402
 
+# Process numbers of 9994242 and up: above the highest Linux gives. With 4242 the test run was, once in a while,
+# that very process, and a record of one's own is never pruned.
+
 # Captured before the autouse fixture stubs them, for the tests that exercise them.
 _REAL_IS_STUDIO_BACKEND = run._pid_is_studio_backend
 _REAL_PID_ALIVE = run._pid_alive
@@ -973,14 +976,14 @@ def test_the_startup_marker_is_published_under_the_cache_lock(tmp_path, monkeypa
 
 def test_a_zombie_backend_is_not_a_live_sibling(tmp_path, monkeypatch):
     # A zombie answers kill(0) and keeps its start time, so liveness alone reads it as serving.
-    (tmp_path / "studio-8888-4242.pid").write_text("4242\n111.5\n127.0.0.1", encoding = "utf-8")
+    (tmp_path / "studio-8888-9994242.pid").write_text("9994242\n111.5\n127.0.0.1", encoding = "utf-8")
 
     monkeypatch.setattr(run, "_pid_alive", lambda pid: True)
-    assert run.live_sibling_backend() == 4242, "the check under test must start from live"
+    assert run.live_sibling_backend() == 9994242, "the check under test must start from live"
 
     import utils.process_lifetime as process_lifetime
 
-    monkeypatch.setattr(process_lifetime, "_pid_is_zombie", lambda pid: pid == 4242)
+    monkeypatch.setattr(process_lifetime, "_pid_is_zombie", lambda pid: pid == 9994242)
 
     assert run.live_sibling_backend() is None
 
@@ -1037,8 +1040,8 @@ def test_every_record_call_can_be_repeated(tmp_path):
 def test_reading_the_siblings_changes_nothing_on_disk(tmp_path):
     # The probe runs on every startup and is a read. If it pruned or rewrote
     # anything, one install's startup would edit another's records.
-    (tmp_path / "studio-8888-4242.pid").write_text("4242\n111.5\n127.0.0.1", encoding = "utf-8")
-    (tmp_path / "studio.pid").write_text("4243", encoding = "utf-8")
+    (tmp_path / "studio-8888-9994242.pid").write_text("9994242\n111.5\n127.0.0.1", encoding = "utf-8")
+    (tmp_path / "studio.pid").write_text("9994243", encoding = "utf-8")
     before = {p.name: p.read_text(encoding = "utf-8") for p in tmp_path.iterdir()}
 
     for _ in range(3):
@@ -1285,20 +1288,20 @@ def test_a_marker_that_will_not_delete_stays_retryable(tmp_path, monkeypatch):
 
 
 def test_startup_prunes_dead_records_but_preserves_live_and_uncertain_ones(tmp_path, monkeypatch):
-    dead = [tmp_path / "studio-starting-4242.marker", tmp_path / "studio-8888-4242.pid"]
+    dead = [tmp_path / "studio-starting-9994242.marker", tmp_path / "studio-8888-9994242.pid"]
     for path in dead:
-        path.write_text("4242\n111.5\n", encoding = "utf-8")
+        path.write_text("9994242\n111.5\n", encoding = "utf-8")
     kept = {
-        "studio-starting-4243.marker": "4243\n111.5\n",
-        "studio-8889-4243.pid": "4243\n111.5\n127.0.0.1",
-        "studio-starting-4244.marker": "partial write",
-        "studio-8890-4244.pid": "partial write",
-        "studio-starting-4245.marker": "4242\n111.5\n",
-        "studio.pid": "4242",
+        "studio-starting-9994243.marker": "9994243\n111.5\n",
+        "studio-8889-9994243.pid": "9994243\n111.5\n127.0.0.1",
+        "studio-starting-9994244.marker": "partial write",
+        "studio-8890-9994244.pid": "partial write",
+        "studio-starting-9994245.marker": "9994242\n111.5\n",
+        "studio.pid": "9994242",
     }
     for name, body in kept.items():
         (tmp_path / name).write_text(body, encoding = "utf-8")
-    monkeypatch.setattr(run, "_pid_alive", lambda pid: pid != 4242)
+    monkeypatch.setattr(run, "_pid_alive", lambda pid: pid != 9994242)
     monkeypatch.setattr(run, "_pid_is_studio_backend", lambda *args: False)
     # The lock is the machine's: another test worker holding it would make this start prune nothing.
     monkeypatch.setattr(
@@ -1315,8 +1318,8 @@ def test_startup_prunes_dead_records_but_preserves_live_and_uncertain_ones(tmp_p
     "state", [cache_cleanup.LOCK_HELD, cache_cleanup.LOCK_BUSY, cache_cleanup.LOCK_UNAVAILABLE]
 )
 def test_startup_prunes_only_inside_the_cache_lock(tmp_path, monkeypatch, state):
-    stale = tmp_path / "studio-starting-4242.marker"
-    stale.write_text("4242\n111.5\n", encoding = "utf-8")
+    stale = tmp_path / "studio-starting-9994242.marker"
+    stale.write_text("9994242\n111.5\n", encoding = "utf-8")
     held = False
 
     @contextlib.contextmanager
@@ -1341,14 +1344,14 @@ def test_startup_prunes_only_inside_the_cache_lock(tmp_path, monkeypatch, state)
 def test_pruning_keeps_a_pid_record_replaced_during_the_probe(
     tmp_path, monkeypatch, replace_same_body
 ):
-    path = tmp_path / "studio-8888-4242.pid"
-    body = "4242\n111.5\n127.0.0.1"
+    path = tmp_path / "studio-8888-9994242.pid"
+    body = "9994242\n111.5\n127.0.0.1"
     path.write_text(body, encoding = "utf-8")
     original = path.stat()
 
     def alive(pid):
         replacement = tmp_path / "replacement"
-        replacement.write_text(body if replace_same_body else "4242\n999.0\n127.0.0.1")
+        replacement.write_text(body if replace_same_body else "9994242\n999.0\n127.0.0.1")
         os.utime(replacement, ns = (original.st_atime_ns, original.st_mtime_ns))
         os.replace(replacement, path)
         return False
@@ -1359,8 +1362,8 @@ def test_pruning_keeps_a_pid_record_replaced_during_the_probe(
 
 
 def test_pruning_rechecks_a_pid_that_became_live(tmp_path, monkeypatch):
-    path = tmp_path / "studio-starting-4242.marker"
-    path.write_text("4242\n111.5\n", encoding = "utf-8")
+    path = tmp_path / "studio-starting-9994242.marker"
+    path.write_text("9994242\n111.5\n", encoding = "utf-8")
     answers = iter([False, True])
     monkeypatch.setattr(run, "_pid_alive", lambda pid: next(answers))
     run.write_startup_marker()
@@ -1368,8 +1371,8 @@ def test_pruning_rechecks_a_pid_that_became_live(tmp_path, monkeypatch):
 
 
 def test_pruning_failure_does_not_prevent_startup(tmp_path, monkeypatch):
-    path = tmp_path / "studio-starting-4242.marker"
-    path.write_text("4242\n111.5\n", encoding = "utf-8")
+    path = tmp_path / "studio-starting-9994242.marker"
+    path.write_text("9994242\n111.5\n", encoding = "utf-8")
     unlink = Path.unlink
 
     def fail(stale, *args, **kwargs):
@@ -1390,11 +1393,11 @@ def test_stable_identity_protects_siblings_ports_and_legacy_handoff(tmp_path, mo
     monkeypatch.setattr(run, "_pid_is_studio_backend", _REAL_IS_STUDIO_BACKEND)
     monkeypatch.setattr(run, "_process_create_time", lambda pid: 4600.0)
     monkeypatch.setattr(pid_records, "linux_process_identity", lambda pid: "linux:boot:123")
-    path = tmp_path / "studio-8888-4242.pid"
-    path.write_text("4242\n1000.0\n127.0.0.1\nlinux:boot:123\n", encoding = "utf-8")
-    assert run.live_sibling_backend() == 4242
-    assert run._own_studio_on_port(8888, "127.0.0.1") == 4242
-    assert run._legacy_heir() == 4242
+    path = tmp_path / "studio-8888-9994242.pid"
+    path.write_text("9994242\n1000.0\n127.0.0.1\nlinux:boot:123\n", encoding = "utf-8")
+    assert run.live_sibling_backend() == 9994242
+    assert run._own_studio_on_port(8888, "127.0.0.1") == 9994242
+    assert run._legacy_heir() == 9994242
     monkeypatch.setattr(pid_records, "linux_process_identity", lambda pid: "linux:boot:124")
     assert run.live_sibling_backend() is None
     assert run._own_studio_on_port(8888, "127.0.0.1") is None
@@ -1402,8 +1405,8 @@ def test_stable_identity_protects_siblings_ports_and_legacy_handoff(tmp_path, mo
 
 
 def test_pruning_ignores_access_time_changes_from_reading_the_record(tmp_path, monkeypatch):
-    path = tmp_path / "studio-8888-4242.pid"
-    path.write_text("4242\n111.5\n127.0.0.1", encoding = "utf-8")
+    path = tmp_path / "studio-8888-9994242.pid"
+    path.write_text("9994242\n111.5\n127.0.0.1", encoding = "utf-8")
     stat = Path.stat
     reads = 0
 
