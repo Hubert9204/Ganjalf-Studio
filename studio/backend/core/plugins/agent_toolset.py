@@ -168,6 +168,32 @@ def creative_tools(agent: dict, workdir: str) -> list[dict]:
     return [service.TOOL, suite.TOOL, cad.TOOL, generation.TOOL, qc.TOOL]
 
 
+def engineering_tools(agent: dict, task: str, workdir: str) -> list[dict]:
+    """The calculations, the simulators and the 3D models of an ordinary chat, for an agent whose task is about
+    them. Without, a step of a plan wrote its own arithmetic in Python, with no units and no check. The reviewer
+    gets ``calculate`` alone, to redo a figure instead of believing it: the others write in the project."""
+    from core.creative.apps import service as creative
+    from core.creative.cad import service as cad
+    from core.engineering import service as engineering
+
+    from .supervisor import is_read_only
+
+    reviewer = agent["id"] == "reviewer"
+    if not reviewer and (is_read_only(agent) or agent.get("tools")):
+        return []
+
+    def asked(about) -> bool:
+        return bool(about(task))
+
+    tools = engineering.offered(asked, workdir)
+    if reviewer:
+        return [engineering.calculate.TOOL] if tools else []
+    if tools:
+        tools = [engineering.catalogue.TOOL, *tools]
+    # A creative project has them all already (creative_tools).
+    return tools if creative.offered(workdir) else [*tools, *cad.offered(asked, workdir)]
+
+
 def refuse(name: str, arguments: dict, given: Iterable[str]) -> Optional[str]:
     """Why this call of an assigned tool does not run; None lets it."""
     if not name.startswith(MCP_PREFIX) or name not in given:

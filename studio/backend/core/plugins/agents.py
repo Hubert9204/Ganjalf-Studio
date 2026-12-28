@@ -888,6 +888,7 @@ def _run_agent(
         *agent_toolset.page_tool(agent, task, workdir),
         *agent_toolset.media_tools(agent, task, workdir),
         *agent_toolset.creative_tools(agent, workdir),
+        *agent_toolset.engineering_tools(agent, task, workdir),
         *given,
     ]
     # Remote vision has not been negotiated by the role router; do not send project images there.
