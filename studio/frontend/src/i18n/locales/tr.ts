@@ -82,6 +82,7 @@ export const tr = {
     doingEdit: "Düzenliyor",
     doingMake: "Oluşturuyor",
     doingCheck: "Kontrol ediyor",
+    doingCalculate: "Hesaplıyor",
     doingGoOn: "Yanıta devam ediyor",
     doingFixCode: "Kodu düzeltiyor",
     doingCheckPage: "Sayfayı kontrol ediyor",

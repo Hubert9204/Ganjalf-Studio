@@ -82,6 +82,7 @@ export const zhCN = {
     doingEdit: "正在编辑",
     doingMake: "正在生成",
     doingCheck: "正在检查",
+    doingCalculate: "正在计算",
     doingGoOn: "正在继续回答",
     doingFixCode: "正在修正代码",
     doingCheckPage: "正在检查页面",

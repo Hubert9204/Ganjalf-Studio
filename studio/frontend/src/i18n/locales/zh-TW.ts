@@ -82,6 +82,7 @@ export const zhTW = {
     doingEdit: "正在編輯",
     doingMake: "正在產生",
     doingCheck: "正在檢查",
+    doingCalculate: "正在計算",
     doingGoOn: "正在繼續回答",
     doingFixCode: "正在修正程式碼",
     doingCheckPage: "正在檢查頁面",

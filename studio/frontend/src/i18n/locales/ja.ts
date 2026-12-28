@@ -83,6 +83,7 @@ export const ja = {
     doingEdit: "編集中",
     doingMake: "生成中",
     doingCheck: "確認中",
+    doingCalculate: "計算しています",
     doingGoOn: "回答を続けています",
     doingFixCode: "コードを修正しています",
     doingCheckPage: "ページを確認しています",

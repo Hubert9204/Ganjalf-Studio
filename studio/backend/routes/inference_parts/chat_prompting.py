@@ -342,11 +342,12 @@ def _tool_action_nudge_text(
         tool_tip_parts.append(_TOOL_CAD_TIP)
     if "game_studio" in tool_names:
         tool_tip_parts.append(_TOOL_GAME_TIP)
-    if tool_names & {"engineering", "calculate", "simulate_circuit", "simulate_digital"}:
+    made_things = {"calculate", "simulate_circuit", "simulate_digital", "build_firmware"}
+    if tool_names & {"engineering", *made_things}:
         from core.engineering.service import ALWAYS_TIP, TIP
         if "engineering" in tool_names:
             tool_tip_parts.append(ALWAYS_TIP)
-        if tool_names & {"calculate", "simulate_circuit", "simulate_digital"}:
+        if tool_names & made_things:
             tool_tip_parts.append(TIP)
     if has_artifact:
         tool_tip_parts.append(_TOOL_ARTIFACT_TIP)

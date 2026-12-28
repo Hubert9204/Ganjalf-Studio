@@ -82,6 +82,7 @@ export const hi = {
     doingEdit: "संपादित कर रहा है",
     doingMake: "बना रहा है",
     doingCheck: "जाँच रहा है",
+    doingCalculate: "गणना जारी है",
     doingGoOn: "उत्तर जारी है",
     doingFixCode: "कोड ठीक किया जा रहा है",
     doingCheckPage: "पेज जाँचा जा रहा है",

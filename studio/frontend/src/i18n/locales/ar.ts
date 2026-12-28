@@ -82,6 +82,7 @@ export const ar = {
     doingEdit: "يعدّل",
     doingMake: "يُنشئ",
     doingCheck: "يتحقق",
+    doingCalculate: "يحسب",
     doingGoOn: "متابعة الإجابة",
     doingFixCode: "تصحيح الشيفرة",
     doingCheckPage: "فحص الصفحة",

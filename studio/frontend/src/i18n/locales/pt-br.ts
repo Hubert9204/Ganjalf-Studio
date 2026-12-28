@@ -82,6 +82,7 @@ export const ptBR = {
     doingEdit: "Editando",
     doingMake: "Gerando",
     doingCheck: "Verificando",
+    doingCalculate: "Calcula",
     doingGoOn: "Continua a resposta",
     doingFixCode: "Corrige o código",
     doingCheckPage: "Verifica a página",

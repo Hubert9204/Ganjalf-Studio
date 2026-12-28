@@ -28,6 +28,7 @@ WRITING = frozenset(
         "engineering",
         "simulate_circuit",
         "simulate_digital",
+        "build_firmware",
     }
 )
 MESSAGE = (

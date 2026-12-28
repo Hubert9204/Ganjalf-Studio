@@ -82,6 +82,7 @@ export const es419 = {
     doingEdit: "Editando",
     doingMake: "Generando",
     doingCheck: "Comprobando",
+    doingCalculate: "Calcula",
     doingGoOn: "Continúa la respuesta",
     doingFixCode: "Corrige el código",
     doingCheckPage: "Comprueba la página",

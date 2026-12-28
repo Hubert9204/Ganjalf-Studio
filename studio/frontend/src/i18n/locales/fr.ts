@@ -82,6 +82,7 @@ export const fr = {
     doingEdit: "Modification",
     doingMake: "Génération",
     doingCheck: "Vérification",
+    doingCalculate: "Calcule",
     doingGoOn: "Poursuit la réponse",
     doingFixCode: "Corrige le code",
     doingCheckPage: "Vérifie la page",

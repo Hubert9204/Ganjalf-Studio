@@ -82,6 +82,7 @@ export const ru = {
     doingEdit: "Редактирует",
     doingMake: "Создаёт",
     doingCheck: "Проверяет",
+    doingCalculate: "Вычисляет",
     doingGoOn: "Продолжает ответ",
     doingFixCode: "Исправляет код",
     doingCheckPage: "Проверяет страницу",

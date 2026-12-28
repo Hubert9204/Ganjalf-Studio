@@ -82,6 +82,7 @@ export const uk = {
     doingEdit: "Редагує",
     doingMake: "Створює",
     doingCheck: "Перевіряє",
+    doingCalculate: "Обчислює",
     doingGoOn: "Продовжує відповідь",
     doingFixCode: "Виправляє код",
     doingCheckPage: "Перевіряє сторінку",

@@ -25,6 +25,8 @@ test("sandbox tools keep the terminal glyph", () => {
     "Running command...",
     "Editing: chart.py",
     "Editing file...",
+    "Compiling: led",
+    "Calculating: V = R * I",
   ]) {
     assert.equal(toolStatusKind(status), "terminal", status);
   }
@@ -61,6 +63,9 @@ test("the label is in the user's language, the detail as it is", () => {
     "Continuing after a long thought...": "doingGoOn…",
     "Continuing the answer...": "doingGoOn…",
     "The answer was repeating itself; continuing...": "doingGoOn…",
+    "Simulating: bcd": "doingRun: bcd",
+    "Compiling: led": "doingRun: led",
+    "Working out: beam bending": "doingCalculate: beam bending",
     "Correcting the code": "doingFixCode…",
     "Checking the page before finishing": "doingCheckPage…",
     "The tool call was cut off by the output limit; asking for it again...": "doingAskAgain…",

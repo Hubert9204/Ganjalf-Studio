@@ -82,6 +82,7 @@ export const th = {
     doingEdit: "กำลังแก้ไข",
     doingMake: "กำลังสร้าง",
     doingCheck: "กำลังตรวจสอบ",
+    doingCalculate: "กำลังคำนวณ",
     doingGoOn: "กำลังตอบต่อ",
     doingFixCode: "กำลังแก้โค้ด",
     doingCheckPage: "กำลังตรวจหน้าเว็บ",

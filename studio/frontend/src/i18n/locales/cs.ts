@@ -82,6 +82,7 @@ export const cs = {
     doingEdit: "Upravuje",
     doingMake: "Vytváří",
     doingCheck: "Kontroluje",
+    doingCalculate: "Počítá",
     doingGoOn: "Pokračuje v odpovědi",
     doingFixCode: "Opravuje kód",
     doingCheckPage: "Kontroluje stránku",

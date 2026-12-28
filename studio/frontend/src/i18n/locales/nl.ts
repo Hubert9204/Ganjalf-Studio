@@ -82,6 +82,7 @@ export const nl = {
     doingEdit: "Bewerkt",
     doingMake: "Genereert",
     doingCheck: "Controleert",
+    doingCalculate: "Berekent",
     doingGoOn: "Gaat verder met het antwoord",
     doingFixCode: "Verbetert de code",
     doingCheckPage: "Controleert de pagina",

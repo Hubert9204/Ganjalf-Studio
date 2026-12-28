@@ -367,6 +367,41 @@ def cad_app(*, fresh: bool = False) -> dict:
     return entry
 
 
+def firmware_kit() -> dict:
+    """PlatformIO and the Arduino compiler, which only ``build_firmware`` uses (core/engineering/)."""
+    from core.engineering import firmware_install
+
+    reason = firmware_install.supported()
+    entry = {
+        "app": firmware_install.APP,
+        "available": False,
+        "installed": False,
+        "installable": reason is None,
+        "source": "",
+        "path": None,
+        "tested": f"=={firmware_install.VERSION}",
+        "capabilities": {"build_firmware": {"ok": False, "reason": reason or "Not installed"}},
+        "problems": [reason] if reason else [],
+        "restricted": True,
+    }
+    if firmware_install.installed() is None:
+        if not reason:
+            entry["problems"].append(
+                "Install it to let the agent compile programs for Arduino boards, about 60 MB to download. "
+                "It never loads them on a board."
+            )
+        return entry
+    entry.update(
+        available = True,
+        installed = True,
+        source = "ganjalf",
+        version = firmware_install.VERSION,
+        path = firmware_install.folder(),
+    )
+    entry["capabilities"]["build_firmware"] = {"ok": True, "reason": ""}
+    return entry
+
+
 def game_kit() -> dict:
     """Godot, Blender and the model library, which only ``game_studio`` uses (core/games/)."""
     from core.games import install as game_install
@@ -472,6 +507,7 @@ def _checks(fresh: bool, prober: Optional[Prober] = None) -> dict[str, Callable[
     for app in ("vectorcraft", "designcraft", "lightcraft"):
         checks[app] = lambda app = app: suite_app(app, fresh = fresh)
     checks["build123d"] = lambda: cad_app(fresh = fresh)
+    checks["platformio"] = firmware_kit
     checks["gamekit"] = game_kit
     checks["gamekit-real"] = game_pack
     return checks

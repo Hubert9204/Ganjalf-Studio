@@ -82,6 +82,7 @@ export const fa = {
     doingEdit: "در حال ویرایش",
     doingMake: "در حال ساخت",
     doingCheck: "در حال بررسی",
+    doingCalculate: "در حال محاسبه",
     doingGoOn: "ادامهٔ پاسخ",
     doingFixCode: "اصلاح کد",
     doingCheckPage: "بررسی صفحه",

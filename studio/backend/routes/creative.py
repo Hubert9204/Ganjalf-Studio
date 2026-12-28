@@ -367,11 +367,12 @@ def install_app(
     _owner(via_api_key, change = True)
     from core.creative.apps import install, registry
 
-    if app == "build123d":
+    if app in ("build123d", "platformio"):
         from core.creative.cad import install as cad_install
+        from core.engineering import firmware_install
 
         try:
-            manifest = cad_install.install()
+            manifest = (cad_install if app == "build123d" else firmware_install).install()
         except install.InstallError as exc:
             raise HTTPException(status_code = 422, detail = str(exc)) from None
         except OSError as exc:

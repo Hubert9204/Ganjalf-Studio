@@ -9784,8 +9784,12 @@ def is_high_risk_tool_call(name: str, arguments: dict) -> bool:
     if name == "simulate_circuit":
         # Offline, in the chat's folder and never without a sandbox; a netlist with commands is refused.
         return False
+    if name == "build_firmware":
+        # A compiler, offline and never without a sandbox: it writes the project file itself, so nothing that
+        # is given can start a program or reach a board.
+        return False
     if name == "simulate_digital":
-        # The same, but Verilog can start a program, and VHDL call into a library.
+        # Like the circuits, but Verilog can start a program, and VHDL call into a library.
         return bool(_HDL_CALLS_OUT_RE.search(json.dumps(arguments, ensure_ascii = False)))
     return True
 
@@ -16416,7 +16420,13 @@ def _execute_tool_unhooked(
         from core.creative.cad import service as creative_cad
         with _session_in_flight(session_id):
             return _fit_result_to_room(creative_cad.tool(arguments, _get_workdir(session_id)), name)
-    if name in ("engineering", "calculate", "simulate_circuit", "simulate_digital"):
+    if name in (
+        "engineering",
+        "calculate",
+        "simulate_circuit",
+        "simulate_digital",
+        "build_firmware",
+    ):
         from core.engineering import service as engineering
         with _session_in_flight(session_id):
             return _fit_result_to_room(

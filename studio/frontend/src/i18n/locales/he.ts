@@ -82,6 +82,7 @@ export const he = {
     doingEdit: "עורך",
     doingMake: "יוצר",
     doingCheck: "בודק",
+    doingCalculate: "מחשב",
     doingGoOn: "ממשיך בתשובה",
     doingFixCode: "מתקן את הקוד",
     doingCheckPage: "בודק את הדף",

@@ -79,6 +79,7 @@ export const it = {
     doingEdit: "Modifica",
     doingMake: "Genera",
     doingCheck: "Controlla",
+    doingCalculate: "Calcola",
     doingGoOn: "Continua la risposta",
     doingFixCode: "Corregge il codice",
     doingCheckPage: "Controlla la pagina",

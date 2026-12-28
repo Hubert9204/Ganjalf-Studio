@@ -82,6 +82,7 @@ export const id = {
     doingEdit: "Mengedit",
     doingMake: "Membuat",
     doingCheck: "Memeriksa",
+    doingCalculate: "Menghitung",
     doingGoOn: "Melanjutkan jawaban",
     doingFixCode: "Memperbaiki kode",
     doingCheckPage: "Memeriksa halaman",

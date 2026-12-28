@@ -79,6 +79,7 @@ export const sv = {
     doingEdit: "Redigerar",
     doingMake: "Skapar",
     doingCheck: "Kontrollerar",
+    doingCalculate: "Räknar ut",
     doingGoOn: "Fortsätter svaret",
     doingFixCode: "Rättar koden",
     doingCheckPage: "Kontrollerar sidan",

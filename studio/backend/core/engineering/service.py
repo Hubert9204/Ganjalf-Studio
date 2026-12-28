@@ -8,7 +8,7 @@ import os
 import re
 from typing import Any, Callable
 
-from . import calculate, catalogue, circuit, digital, programs
+from . import calculate, catalogue, circuit, digital, firmware, programs
 
 _CIRCUIT = re.compile(
     r"\b(ng?spice|ltspice|netlist|circuit\w*|amplificator\w*|amplifier\w*|op-?amps?|operazional\w+|"
@@ -26,6 +26,12 @@ _DIGITAL = re.compile(
     r"\bmacchin\w+ a stati\b|\bstate machine\w*|\bcontator\w+ (binari|modulo|sincron)\w*|\breti? logic\w+",
     re.IGNORECASE,
 )
+# "scheda" and "sensore" alone say too little: a graphics card is one, and a phone has the other.
+_FIRMWARE = re.compile(
+    r"\barduino\w*|\bplatformio\b|\bfirmware\b|\bmicrocontroll\w+|\bat(?:mega|tiny)\w*|\bavr\b|"
+    r"\besp ?(?:32|8266)\w*|\bsketch arduino\b|\bdigitalWrite\b|\banalogRead\b",
+    re.IGNORECASE,
+)
 # Case counts for the units: "5 A" is a current, "5 a settembre" is not.
 _CALCULATION = re.compile(
     r"\b(?i:dimension(a|are|amento|iamo)|unit[àa] di misura|units? of measure|potenza dissipata|"
@@ -41,6 +47,7 @@ TOOLS = {
     "calculate": (calculate, _CALCULATION, ()),
     "simulate_circuit": (circuit, _CIRCUIT, (".cir", ".net", ".sp", ".asc", ".kicad_sch")),
     "simulate_digital": (digital, _DIGITAL, (".v", ".sv", ".vhd", ".vhdl")),
+    "build_firmware": (firmware, _FIRMWARE, (".ino",)),
 }
 
 # In every chat that can use tools: who has a problem of heat does not say "thermal resistance".

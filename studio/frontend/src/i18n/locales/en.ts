@@ -79,6 +79,7 @@ export const en = {
     doingEdit: "Editing",
     doingMake: "Generating",
     doingCheck: "Checking",
+    doingCalculate: "Working out",
     doingGoOn: "Going on with the answer",
     doingFixCode: "Correcting the code",
     doingCheckPage: "Checking the page",

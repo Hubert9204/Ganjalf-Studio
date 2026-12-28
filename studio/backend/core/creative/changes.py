@@ -48,6 +48,7 @@ WRITING_TOOLS = frozenset(
         "engineering",
         "simulate_circuit",
         "simulate_digital",
+        "build_firmware",
     }
 )
 

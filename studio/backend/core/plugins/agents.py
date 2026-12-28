@@ -97,6 +97,7 @@ _TOOL_MAP = {
     "calculate": ("calculate",),
     "simulatecircuit": ("simulate_circuit",),
     "simulatedigital": ("simulate_digital",),
+    "buildfirmware": ("build_firmware",),
 }
 # Tools that change a creative project, for is_read_only.
 # They change one scene, or add one file, in a single step: who only has these never breaks the work
@@ -113,6 +114,7 @@ CREATIVE_WRITING_TOOLS = frozenset(
         "engineering",
         "simulate_circuit",
         "simulate_digital",
+        "build_firmware",
     }
 )
 _WORK_TOOLS = frozenset({"terminal", "python", "edit_file"})

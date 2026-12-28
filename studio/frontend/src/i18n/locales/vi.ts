@@ -82,6 +82,7 @@ export const vi = {
     doingEdit: "Đang chỉnh sửa",
     doingMake: "Đang tạo",
     doingCheck: "Đang kiểm tra",
+    doingCalculate: "Tính toán",
     doingGoOn: "Tiếp tục câu trả lời",
     doingFixCode: "Sửa mã",
     doingCheckPage: "Kiểm tra trang",

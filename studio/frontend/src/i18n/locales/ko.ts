@@ -82,6 +82,7 @@ export const ko = {
     doingEdit: "편집 중",
     doingMake: "생성 중",
     doingCheck: "확인 중",
+    doingCalculate: "계산하는 중",
     doingGoOn: "답변을 이어 가는 중",
     doingFixCode: "코드를 고치는 중",
     doingCheckPage: "페이지를 확인하는 중",
