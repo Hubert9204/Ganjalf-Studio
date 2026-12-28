@@ -53,6 +53,8 @@ class Input:
     items: tuple["Input", ...] = ()  # a list of objects with these values
     text: bool = False
     common: bool = False  # not needed, but often given: named before the first call
+    # Words for the value it has when it is left out, from the other inputs: a weight "at the tip" of a hook.
+    left_out: Optional[Callable[[str, dict], bool]] = None
 
     def told(self) -> dict:
         out: dict[str, Any] = {"what": self.what}
@@ -291,6 +293,15 @@ def _read_fields(
     # What the user asked, sent along in words, is no reason to refuse the numbers.
     words = [k for k in given if k in _WORDS and k not in names and isinstance(given[k], str)]
     given = {k: v for k, v in given.items() if k not in words}
+    # "support" for "supports": one letter lost the call, and a minute with it. When other names are made up
+    # too, the whole form goes back, with all of them.
+    nearly = {}
+    for name in [k for k in given if isinstance(k, str) and k not in names]:
+        near = [n for n in names if n.rstrip("s") == name.rstrip("s") and n not in given]
+        if len(near) == 1 and near[0] not in nearly.values():
+            nearly[name] = near[0]
+    if all(name in names or name in nearly for name in given):
+        given = {nearly.get(name, name): value for name, value in given.items()}
     unknown = [str(name) for name in given if name not in names]
     if unknown:
         raise EngineeringError(
@@ -303,6 +314,12 @@ def _read_fields(
     wrong: list[str] = []
     for field in fields:
         value = given.get(field.name)
+        if (
+            field.left_out
+            and isinstance(value, str)
+            and field.left_out(value.strip().lower(), given)
+        ):
+            value = None
         if value is None or value == "" or (value == [] and not field.choices):
             if field.needed:
                 missing.append(field)

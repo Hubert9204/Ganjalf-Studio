@@ -991,3 +991,40 @@ def test_a_weight_said_with_how_it_lies():
                 capability._ends(field, said)
         else:
             assert capability._ends(field, said) == pytest.approx((1.5, 1.5))
+
+
+HOOK = {
+    "length": "50 mm",
+    "supports": "fixed_at_one_end",
+    "thickness": "14 mm",
+    "width": "25 mm",
+    "material": "pla",
+    "point_mass": "6 kg",
+    "if_it_breaks": "only_things_are_damaged",
+}
+
+
+@pytest.mark.parametrize("where", ["tip", "free end", "In punta"])
+def test_a_weight_at_the_tip_is_where_it_goes_by_itself(tmp_path, where):
+    """Seen live: 'tip', then 'free end', two calls lost on a hook."""
+    plain = _asked(tmp_path, "beam_bending", HOOK, name = "hook")
+    assert plain["ok"], plain
+    said = _asked(tmp_path, "beam_bending", {**HOOK, "point_position": where}, name = "hook")
+    assert said["results"] == plain["results"]
+
+
+def test_a_word_for_another_place_is_not_guessed(tmp_path):
+    # The middle of a hook is not where its weight goes by itself, and a shelf on two supports has no tip.
+    said = _asked(tmp_path, "beam_bending", {**HOOK, "point_position": "middle"}, name = "hook")
+    assert not said["ok"] and "point_position" in said["error"]
+    both = {**HOOK, "supports": "resting_at_both_ends"}
+    assert not _asked(tmp_path, "beam_bending", {**both, "point_position": "tip"}, name = "a")["ok"]
+    assert _asked(tmp_path, "beam_bending", {**both, "point_position": "middle"}, name = "a")["ok"]
+
+
+def test_a_name_without_its_last_letter(tmp_path):
+    given = {("support" if k == "supports" else k): v for k, v in HOOK.items()}
+    assert _asked(tmp_path, "beam_bending", given, name = "hook")["ok"]
+    # Both written: which one is meant is not guessed.
+    twice = _asked(tmp_path, "beam_bending", {**HOOK, "support": "fixed_at_both_ends"}, name = "hook")
+    assert not twice["ok"] and "no input support" in twice["error"]

@@ -406,6 +406,35 @@ def _save(directory, job: Job, assumed, v: dict, along, limit: float, checks) ->
         figure.savefig(handle, format = "png")
 
 
+_AT_THE_TIP = (
+    "tip",
+    "end",
+    "free end",
+    "free_end",
+    "at the tip",
+    "at the end",
+    "at the free end",
+    "punta",
+    "in punta",
+)
+_IN_THE_MIDDLE = (
+    "middle",
+    "center",
+    "centre",
+    "midspan",
+    "in the middle",
+    "at the center",
+    "centro",
+    "al centro",
+)
+
+
+def _usual_place(text: str, given: dict) -> bool:
+    """The tip of a hook and the middle of a shelf on two supports are where the weight goes by itself."""
+    sticks_out = given.get("supports") == "fixed_at_one_end"
+    return text in (_AT_THE_TIP if sticks_out else _IN_THE_MIDDLE)
+
+
 BEAM = Capability(
     name = "beam_bending",
     area = "mechanics",
@@ -471,6 +500,7 @@ BEAM = Capability(
             "cm",
             common = True,
             least = 0,
+            left_out = _usual_place,
         ),
         Input("sag_limit", "largest sag accepted", "mm", least = 0.01),
         Input(
