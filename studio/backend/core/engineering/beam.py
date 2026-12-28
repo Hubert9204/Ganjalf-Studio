@@ -249,6 +249,7 @@ def _bend(job: Job) -> dict:
             "expected": _enough(v, holds(v, stiffness[1])),
             "worst_case": _enough(v, holds(worst, stiffness[0])),
         }
+        results["sag_mm_if_changed"] = _if_changed(v, stiffness[1], later)
     notes = []
     if v["if_it_breaks"] == "someone_could_get_hurt":
         notes.append(
@@ -262,6 +263,12 @@ def _bend(job: Job) -> dict:
         far = "the free end" if v["supports"] == "fixed_at_one_end" else "the middle"
         notes.append(
             f"The same weight bends it less near {near}, and more towards {far}: heavy things go near {near}."
+        )
+    if "sag_mm_if_changed" in results:
+        # Qwen scaled it by hand: half of the books, a sixteenth of the sag. It is about a half.
+        notes.append(
+            "For a remedy use sag_mm_if_changed, or ask again with the new size, load or supports: never scale the sag "
+            "by hand. Leaving a part of the shelf empty does not shorten it."
         )
     if v["length"] < 10 * v["thickness"]:
         notes.append(
@@ -320,6 +327,31 @@ def _enough(v: dict, holds: Callable[[dict], bool]) -> dict:
         out["evenly_spread_load_kg"] = (
             0.0 if not holds({"spread_mass": 0.0}) else rounded(most, 3) if most else "over 100000"
         )
+    return out
+
+
+def _if_changed(v: dict, giga: float, later: float) -> dict:
+    """The sag with the remedies people think of first, so that nobody guesses it."""
+    changes: dict[str, dict] = {}
+    if v["spread_mass"] or v["point_mass"]:
+        changes["half_the_weight"] = {
+            what: v[what] / 2 for what in ("spread_mass", "point_mass") if v[what]
+        }
+    if v["supports"] != "fixed_at_one_end" and not v["point_mass"]:
+        # As two shorter pieces: one that goes on over the support sags less than this.
+        changes["one_more_support_in_the_middle"] = {
+            "supports": "resting_at_both_ends",
+            "length": v["length"] / 2,
+            "spread_mass": (v["spread_mass"] or 0.0) / 2,
+        }
+    if v["section"] == "rectangle":
+        changes["twice_as_thick"] = {"thickness": v["thickness"] * 2}
+    out = {}
+    for name, change in changes.items():
+        sag = _case({**v, **change}, giga)["sag"] * 1e3
+        out[name] = {"now": rounded(sag, 3)}
+        if later:
+            out[name]["after_years"] = rounded(sag * (1 + later), 3)
     return out
 
 

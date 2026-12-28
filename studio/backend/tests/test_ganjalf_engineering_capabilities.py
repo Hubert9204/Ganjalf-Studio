@@ -687,6 +687,35 @@ def test_what_would_be_enough_for_the_shelf(tmp_path):
     assert fits(spread_mass = f"{load * 0.98} kg") and not fits(spread_mass = f"{load * 1.03} kg")
 
 
+def test_the_sag_with_the_usual_remedies_is_worked_out_and_not_left_to_a_guess(tmp_path):
+    """Asked about a shelf of books, Qwen said that half of them would bend it sixteen times less."""
+    books = dict(length = "100 cm", spread_mass = "50 kg", thickness = "20 mm", width = "25 cm")
+    now = _beam(tmp_path, **books)
+    changed = now["results"]["sag_mm_if_changed"]
+    # Each one is what the same question gives when it is asked with the change made.
+    for name, change in {
+        "half_the_weight": {"spread_mass": "25 kg"},
+        "one_more_support_in_the_middle": {"length": "50 cm", "spread_mass": "25 kg"},
+        "twice_as_thick": {"thickness": "40 mm"},
+    }.items():
+        again = _beam(tmp_path, **{**books, **change})["results"]
+        assert changed[name]["now"] == pytest.approx(again["sag_mm"]["expected"], rel = 1e-2)
+        assert changed[name]["after_years"] == pytest.approx(
+            again["sag_after_years_mm"]["expected"], rel = 1e-2
+        )
+    share = changed["half_the_weight"]["now"] / now["results"]["sag_mm"]["expected"]
+    assert 0.5 < share < 0.56  # the shelf's own weight stays
+    assert any("never scale the sag by hand" in note for note in now["notes"])
+
+    on_a_point = _beam(tmp_path, spread_mass = None, point_mass = "10 kg")["results"]
+    assert "one_more_support_in_the_middle" not in on_a_point["sag_mm_if_changed"]
+    out = _beam(tmp_path, supports = "fixed_at_one_end")["results"]
+    assert "one_more_support_in_the_middle" not in out["sag_mm_if_changed"]
+    # Where someone could get hurt no size is suggested, in any form.
+    risky = _beam(tmp_path, if_it_breaks = "someone_could_get_hurt")
+    assert "sag_mm_if_changed" not in risky["results"]
+
+
 @pytest.mark.parametrize(
     ("inputs", "said"),
     [
