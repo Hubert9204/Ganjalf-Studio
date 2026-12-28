@@ -156,3 +156,38 @@ def test_steps_that_cannot_be_read_are_all_said_with_what_to_write():
     error = _said("W = 234375 mm^3", "Wc = W/(1 cm*1 cm) in cm^3")["error"]
     assert "'x = value in unit'" in error
     assert _said("W = 234375 mm^3", "Wc = W in cm^3")["results"]["Wc"] == "234.375 cm^3"
+
+
+def test_a_level_can_be_asked_in_db():
+    """Written so by Qwen while it checked a report, and the whole call was lost."""
+    said = calculate.simulate(
+        {
+            "steps": [
+                "att = 20*log10(1/sqrt(1+10^2)) in dB",
+                "same = db(1/sqrt(1+10^2)) in dB",
+                "power = dbp(0.5) in dB",
+                "both = att + power in dB",
+                "fc = 106 Hz",
+                "at100 = 20*log10(1/sqrt(1+(100 Hz/fc)^2)) in dB",
+            ],
+            "tolerances": {"fc": 10},
+        }
+    )
+    results = said["results"]
+    assert results["att"] == results["same"] == "-20.0432 dB"
+    assert results["power"] == "-3.0103 dB" and results["both"] == "-23.0535 dB"
+    assert said["worst_cases"]["at100"].endswith(" dB")
+
+
+@pytest.mark.parametrize(
+    ("step", "why"),
+    [
+        ("a = 5 V in dB", "for a result in dB"),
+        ("a = 0.1 in dB", "for a result in dB"),
+        ("a = 5 V * 3 dB", "cannot be multiplied like a unit"),
+        ("a = 3 dB", "cannot be multiplied like a unit"),
+    ],
+)
+def test_what_is_no_level_is_not_called_one(step, why):
+    with pytest.raises(programs.EngineeringError, match = why):
+        calculate.simulate({"steps": [step]})

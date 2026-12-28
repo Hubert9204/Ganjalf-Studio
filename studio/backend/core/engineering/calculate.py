@@ -154,6 +154,12 @@ def unit(name: str) -> Quantity:
     head, tail = name[:1], _ALIASES.get(name[1:], name[1:])
     if head in _PREFIXES and tail in _UNITS and _UNITS[tail][2]:
         return Quantity(_PREFIXES[head] * _UNITS[tail][0], _UNITS[tail][1])
+    if name == "dB":
+        # Taken as a plain number, 5 V * 3 dB would be 15 V.
+        raise EngineeringError(
+            "a number in dB cannot be multiplied like a unit: 3 dB is a factor 10^(3/20) between amplitudes and "
+            "10^(3/10) between powers. A result is shown in dB with db(ratio) or dbp(ratio)"
+        )
     if name in _PREFIXES:
         raise EngineeringError(
             f"'{name}' alone is no unit: write it whole, such as {name}ohm or {name}Hz"
@@ -468,7 +474,35 @@ def _number(value: float) -> str:
     return f"{value:.6g}"
 
 
-def show(quantity: Quantity, wanted: str = "") -> str:
+_LEVELS = ("db", "dbp", "log", "log10")
+
+
+def _levels(steps: list[Step]) -> set[str]:
+    """The steps that are a logarithm of a ratio, or are made from one: only these can be called dB."""
+    found: set[str] = set()
+    for step in steps:
+        for node in ast.walk(step.tree):
+            called = (
+                isinstance(node, ast.Call)
+                and isinstance(node.func, ast.Name)
+                and node.func.id in _LEVELS
+            )
+            if called or (isinstance(node, ast.Name) and node.id in found):
+                found.add(step.name)
+    return found
+
+
+def show(
+    quantity: Quantity,
+    wanted: str = "",
+    level: bool = False,
+) -> str:
+    if wanted == "dB":
+        if not quantity.plain or not level:
+            raise EngineeringError(
+                "for a result in dB write db(ratio of amplitudes) or dbp(ratio of powers)"
+            )
+        return f"{_number(quantity.value)} dB"
     if wanted == "degC":
         if quantity.dims != _UNITS["K"][1]:
             raise EngineeringError(f"{dims_text(quantity.dims)} is not a temperature")
@@ -518,10 +552,11 @@ def simulate(
         # All at once: one at a time, four calls went by for a beam of an exercise.
         raise EngineeringError("; ".join(unread[:6]))
     names = _run(steps, {})
+    levels = _levels(steps)
     results = {}
     for number, step in enumerate(steps, 1):
         try:
-            results[step.name] = show(names[step.name], step.shown_in)
+            results[step.name] = show(names[step.name], step.shown_in, step.name in levels)
         except EngineeringError as exc:
             raise EngineeringError(f"step {number} ({step.text[:80]}): {exc}") from None
     answer: dict = {"ok": True, "results": results}
@@ -550,8 +585,10 @@ def _worst(steps: list[Step], tolerances: Any) -> dict:
                 low[name] = found
             if name not in high or found.value > high[name].value:
                 high[name] = found
+    levels = _levels(steps)
+    shown = lambda found, step: show(found[step.name], step.shown_in, step.name in levels)  # noqa: E731
     return {
-        step.name: f"{show(low[step.name], step.shown_in)} to {show(high[step.name], step.shown_in)}"
+        step.name: f"{shown(low, step)} to {shown(high, step)}"
         for step in steps
         if low[step.name].value != high[step.name].value
     }
