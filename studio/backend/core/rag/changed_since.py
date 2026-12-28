@@ -8,6 +8,8 @@ from the passages it had already read, with the values of the old version, and s
 Nothing had told it that the file was another one.
 """
 
+from __future__ import annotations
+
 import html
 import re
 from typing import Any
