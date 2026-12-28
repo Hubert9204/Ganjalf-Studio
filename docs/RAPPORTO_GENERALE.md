@@ -181,6 +181,38 @@ Tre difetti, tutti riprodotti con un test che falliva prima della correzione. Il
 - «Controlla le fonti» ricontrolla l'esito salvato a ogni messaggio, quando si torna alla pagina e quando cambiano le fonti del progetto; non mentre la pagina resta ferma e il file cambia da un altro dispositivo.
 - Il confronto delle grandezze guarda le parole vicine al numero. Non capisce il significato: nel dubbio dice «non è chiaro», e può ancora sbagliare.
 
+### Quarta revisione, su `d0fb030`
+
+Le tre correzioni reggono. Un difetto nuovo, riprodotto e corretto in `40516ca`: un passaggio trovato con la ricerca era cercato in tutto il documento, non nella sua pagina. Una frase spostata da pagina 3 a pagina 7 continuava a confermare pagina 3.
+
+Adesso la pagina va con il passaggio, nella chat e da «Controlla le fonti» al server. Un documento senza pagine si cerca ancora intero; un passaggio letto con una pagina, se il documento ora non ne ha, non vale più. Fra due documenti con lo stesso nome decide quello del progetto in uso.
+
+*Automatico*: 24 test sul server, di cui 4 falliti con il codice di prima (frase spostata, documento senza pagine, nome cambiato o uguale altrove, domanda della pagina web), e 27 su «Controlla le fonti», compresa la lista degli esiti salvati.
+
+*Reale*, con Qwen su localhost, versione `5e409af`: PDF inventato con «5 A» a pagina 1, poi sostituito da uno con 9 A a pagina 1 e la vecchia pagina, identica, a pagina 3. «5 A, pagina 1» confermato prima; dopo, l'esito salvato non compare più e rifatto dice che il documento è cambiato. Alla domanda sulla pagina 1 risponde 9 A, e aggiunge da solo che pagina 3 dice ancora 5 A.
+
+*Non provato*: dal tunnel e dall'account ospite.
+
+## Lo sfondo del colore del tema
+
+Richiesta del proprietario. Lo sfondo iniziale era blu per tutti, anche con un tema rosso o verde. I colori sono 24: quello standard, blu, e 23 altri.
+
+- **Una sola immagine.** Il browser ne cambia i blu verso il colore del tema e lascia le luci dorate; il blu è il file com'era. Nessun file in più da scaricare, nessun servizio esterno. Colorarla costa circa 70 millisecondi, fuori dal filo principale, e poi resta salvata nel browser per quell'account.
+- **Automatico, tuo, nessuno.** Il cambio di colore cambia solo lo sfondo automatico. Un'immagine dell'utente e la scelta di non avere sfondo non si toccano mai. In Impostazioni > Aspetto c'è scritto quale dei tre è in uso, e «Abbina al tema» riporta quello automatico con un clic, su tutti i dispositivi dell'account.
+- **Prima configurazione.** Tutti i 24 colori invece di 8, con la spunta su quello scelto e il suo nome accanto, anche con le frecce della tastiera; sotto, lo sfondo vero. I nomi degli sfondi già pronti erano in inglese: tradotti in 25 lingue. Il campione dello standard era verde: ora è il blu che il tema ha davvero.
+- **Niente lampo blu.** Se il browser non sa ancora il colore dell'account, lo sfondo aspetta, due secondi e mezzo al massimo.
+- **Account mescolati.** Trovato durante le prove: un account nuovo, aperto nello stesso browser, prendeva il colore di chi c'era prima e se lo salvava. Ora parte dallo standard.
+
+*Automatico*: tutte le prove della pagina, 16.797, una fallita e corretta cambiando il codice; 26 sul server per le impostazioni; 1.344 di contratto.
+
+*Reale*, in un browser vero su un Ganjalf isolato con quattro account inventati: 24 colori in chiaro e in scuro, telefono, immagine propria, rimozione, ripristino, secondo dispositivo, due account nello stesso browser. Al primo accesso da un browser rimasto blu, con un account color miele, nessuna immagine blu mostrata. Sul PC del proprietario: il suo sfondo è rimasto blu, l'account di prova, arancione, ha il suo.
+
+*Resta così*:
+- Chi aveva solo regolato la visibilità dello sfondo iniziale ha salvato, con la versione di prima, l'immagine blu come propria. Non si può sapere se la voleva blu: resta, e «Abbina al tema» la cambia.
+- Un account nuovo nello stesso browser prende ancora il chiaro o lo scuro e i caratteri di chi c'era prima.
+- Sul telefono, nelle impostazioni, i pulsanti dello sfondo vanno su più righe.
+- *Non provato*: Safari, Firefox e l'app per il computer; il ripristino generale delle preferenze dal vivo; la resa con un lettore di schermo.
+
 ## Dal conto al pezzo alla relazione
 
 Provato su localhost il 28 dicembre alle 07:01, con una frase sola: «Mi serve una mensolina da stampare in 3D in PLA che regga un vasetto da 1,5 kg appoggiato a 10 cm dal muro, fissata con due viti da 4 mm. Quanto deve essere spessa? Fammi il file da stampare e una relazione Word di una pagina con i conti e le misure.»
@@ -301,7 +333,7 @@ Lo stato di ogni controllo è quello di GitHub sul commit indicato, non un riass
 
 ## Controlli
 
-Letti su GitHub il 28 dicembre alle 19:40. Un invio nuovo annulla i controlli lunghi ancora in corso su quello prima.
+Letti su GitHub il 28 dicembre alle 20:40. Un commit di soli documenti fa partire solo tre controlli: il codice è verde quando lo è l'ultimo commit che lo cambia. Un invio nuovo annulla i controlli lunghi ancora in corso su quello prima.
 
 | Commit | Stato |
 |---|---|
@@ -319,9 +351,12 @@ Letti su GitHub il 28 dicembre alle 19:40. Un invio nuovo annulla i controlli lu
 | `b27abdc` | 13 riusciti, 1 non previsto, 1 annullato, 3 in corso |
 | `b609c1d` | 15 riusciti, 1 non previsto, 1 annullato |
 | `ed3e8f9` | 12 riusciti, 2 non previsti, 1 annullato, 2 in corso; nessun rosso |
-| `b8b10cd`, installato sul PC | in corso: non ancora verde |
+| `b8b10cd` | 15 riusciti, 1 non previsto, 2 annullati o in corso all'ultima lettura: non completo |
+| `d0fb030`, solo documenti | i tre previsti riusciti |
+| `8a49709` | rosso atteso: un test sui pulsanti dello sfondo, corretto in `5e409af` |
+| `5e409af`, installato sul PC | appena partiti: non ancora verde |
 | `6399615` | uno rosso: un test che aspettava una risposta entro 0,1 secondi. Riprodotto, corretto senza togliere la verifica |
 
 Tutti e quattro i difetti sono corretti nei commit dopo. Il test che cadeva a caso fingeva morto il processo numero 4242: ogni tanto era il numero del processo che eseguiva i test. Riprodotto, poi corretto; nessuna verifica è stata tolta.
 
-Aggiornamenti del PC di oggi, tutti con un solo segnale di arresto e server sano alla fine: `6b32279ca6464f0012040cfa`, `6b322c7fa6464f0012040f27`, `6b323ad2c42a5a001351ba79`, `6b324271c42a5a001351bd77`, `6b32450f04edd3001319fc3e`, `6b324fce72407700148e7725`, `6b3253fd547b540013ddeef6`, `6b328761c42a5a001351e0d7`, `6b3293b0a6464f0012043f10`, `6b3297b3a6464f001204414c`, `6b329c6ca6464f00120443a3`. Alle 19:16 `6b32a75ea6464f00120448ec`, versione `b8b10cd`.
+Aggiornamenti del PC di oggi, tutti con un solo segnale di arresto e server sano alla fine: `6b32279ca6464f0012040cfa`, `6b322c7fa6464f0012040f27`, `6b323ad2c42a5a001351ba79`, `6b324271c42a5a001351bd77`, `6b32450f04edd3001319fc3e`, `6b324fce72407700148e7725`, `6b3253fd547b540013ddeef6`, `6b328761c42a5a001351e0d7`, `6b3293b0a6464f0012043f10`, `6b3297b3a6464f001204414c`, `6b329c6ca6464f00120443a3`. Alle 19:16 `6b32a75ea6464f00120448ec`, versione `b8b10cd`. Alle 20:33 `6b32b945a6464f0012045276`, versione `5e409af`.
