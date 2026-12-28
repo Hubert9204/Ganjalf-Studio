@@ -10,7 +10,7 @@ registerBundlerResolver();
 
 const src = (path: string) =>
   readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
-const source = src("i18n/panel-text.tsx");
+const source = src("i18n/phrases.ts");
 const entries = [...source.matchAll(/^ {2}(?:"([^"]+)"|(\w+)): "runSettings\.(\w+)",$/gm)].map(
   (m) => [m[1] ?? m[2], m[3]] as const,
 );

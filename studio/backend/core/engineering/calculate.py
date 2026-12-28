@@ -551,6 +551,10 @@ def show(
     return f"{_number(quantity.value / scale)} {letter}{name}"
 
 
+# 126 mV over 3.15 V "* 100 in %" was answered with 400 %.
+_TWICE_A_HUNDRED = re.compile(r"(?:=\s*100\s*\*.*|\*\s*100)\s+in\s*%\s*$")
+
+
 def simulate(
     arguments: dict,
     workdir: str = "",
@@ -580,6 +584,12 @@ def simulate(
         except EngineeringError as exc:
             raise EngineeringError(f"step {number} ({step.text[:80]}): {exc}") from None
     answer: dict = {"ok": True, "results": results}
+    twice = [step.name for step in steps if _TWICE_A_HUNDRED.search(step.text)]
+    if twice:
+        answer["note"] = (
+            f"{', '.join(twice)}: 'in %' already multiplies by 100, and the step multiplies by 100 too. "
+            "Without '* 100' the result is a hundred times smaller."
+        )
     tolerances = arguments.get("tolerances") or {}
     if tolerances:
         answer["worst_cases"] = _worst(steps, tolerances)

@@ -100,7 +100,7 @@ test("what a load says of itself has a text in every language", async () => {
   const dir = new URL("../src/i18n/locales/", import.meta.url);
   const { en } = await import("../src/i18n/locales/en.ts");
   const english = en.modelLoad as Record<string, string>;
-  const map = src("i18n/panel-text.tsx");
+  const map = src("i18n/phrases.ts");
   for (const [key, text] of Object.entries(english)) {
     assert.match(map, new RegExp(`: "modelLoad\\.${key}",`));
     assert.ok(map.includes(text), text);

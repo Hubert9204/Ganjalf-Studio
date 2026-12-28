@@ -44,7 +44,7 @@ import {
   useMemo,
   useRef,
 } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useBrowserAgentStore } from "@/features/browser/agent/agent-store";
 import { browserAgentToolsForTurn } from "@/features/browser/agent/tools";
 import { StudioDictationAdapter } from "./adapters/studio-dictation-adapter";

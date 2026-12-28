@@ -219,3 +219,15 @@ def test_days_are_a_time_and_also_a_count():
     # Only what is counted: a plain number is not called volts.
     with pytest.raises(programs.EngineeringError):
         calculate.simulate({"steps": ["a = 5 V / 2 V in V"]})
+
+
+def test_a_percent_multiplied_by_a_hundred_twice_is_pointed_out():
+    said = calculate.simulate(
+        {"steps": ["off = 2 mV * 63 / 3.15 V * 100 in %", "right = 2 mV * 63 / 3.15 V in %"]}
+    )
+    assert said["results"] == {"off": "400 %", "right": "4 %"}
+    assert said["note"].startswith("off: 'in %' already multiplies by 100")
+    assert "note" not in calculate.simulate(
+        {"steps": ["a = 3 V / 100 V in %", "b = 2 * 100", "c = 3 V * 1000 / 5 V in %"]}
+    )
+    assert "note" in calculate.simulate({"steps": ["a = 100 * 3 V / 100 V in %"]})

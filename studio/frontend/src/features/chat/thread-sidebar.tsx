@@ -48,7 +48,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { isDownloadCancelled } from "@/lib/native-files";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useChatRuntimeStore } from "./stores/chat-runtime-store";
 import type { ChatView } from "./types";
 import { CONVERSATION_MARKDOWN_LABEL } from "./utils/conversation-markdown";
