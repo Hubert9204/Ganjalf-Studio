@@ -2585,6 +2585,8 @@ _FINAL_ANSWER_RETRY_NUDGE = (
 )
 # Below this a tool result carries only the cut notice; the floor catches a collapse to zero.
 _MIN_USEFUL_RESULT_TOKENS = 64
+# Ganjalf: under this, older results are shortened first: an answer, an error or an approval code still fits.
+_ROOM_FOR_A_RESULT = 1024
 _LEAD_RAW_THINK_RE = re.compile(r"\A\s*(?:\[THINK\].*?\[/THINK\]|<think>.*?</think>)", re.DOTALL)
 # llama.cpp's default per-image embedding cap plus mtmd's delimiters, when the admission figure is out of reach.
 _FALLBACK_IMAGE_TOKENS = 4096 + 128
@@ -44736,6 +44738,65 @@ class LlamaCppBackend:
                                                     _rescued,
                                                 )
                                                 _result_budget = max(_result_budget, _rescued)
+                                    # Ganjalf: then the older results, which are the bulk: one long output filled
+                                    # the window and the next result was thrown away whole. Those of this batch
+                                    # stay: the model has not read them yet.
+                                    _called_at = next(
+                                        (
+                                            _back
+                                            for _back, _msg in enumerate(reversed(conversation), 1)
+                                            if _msg.get("role") == "assistant"
+                                        ),
+                                        1,
+                                    )
+                                    for _keep in (3, 1, 0):
+                                        if (
+                                            not self._effective_context_length
+                                            or _result_budget
+                                            >= min(
+                                                _ROOM_FOR_A_RESULT,
+                                                self._effective_context_length // 16,
+                                            )
+                                        ):
+                                            break
+                                        _shorter, _n_shorter = compact_completed_tool_results(
+                                            conversation, keep_last = _keep, protect_last = _called_at
+                                        )
+                                        if not _n_shorter:
+                                            continue
+                                        try:
+                                            _spent_after = self.count_chat_tokens(
+                                                neutralize_control_markup_in_messages(
+                                                    self._countable_messages(
+                                                        [*_shorter, _size_probe]
+                                                    ),
+                                                    _markup_cache,
+                                                    self.markup_profile,
+                                                ),
+                                                None,
+                                                safe_tools,
+                                                strict = True,
+                                                chat_template_kwargs = _reasoning_kw,
+                                            )
+                                        except Exception:
+                                            logger.debug(
+                                                "older results: count failed", exc_info = True
+                                            )
+                                            break
+                                        conversation[:] = _shorter
+                                        _rescued = tool_result_budget(
+                                            self._effective_context_length,
+                                            _result_max_tokens,
+                                            _spent_after + _pending_args,
+                                        ) // (len(_pending) + 1)
+                                        logger.info(
+                                            "Shortened %d older result(s) to make room for %s: %d -> %d tokens",
+                                            _n_shorter,
+                                            decision.tool_name,
+                                            _result_budget,
+                                            _rescued,
+                                        )
+                                        _result_budget = max(_result_budget, _rescued)
                                     kwargs["result_budget_tokens"] = _result_budget
                                     _last_result_budget[0] = kwargs["result_budget_tokens"]
                                     # Known before the tool runs; the repeat guard below would only reach it three calls later.

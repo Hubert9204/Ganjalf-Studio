@@ -147,3 +147,75 @@ def test_two_refusals_in_a_row_end_the_rounds_with_an_answer(monkeypatch):
     assert CONTEXT_FULL_FINAL not in refusals[0] and refusals[1].endswith(CONTEXT_FULL_FINAL)
     # The third request is the answer: tool_choice none, and the fourth stream is never asked for.
     assert len(payloads) == 3 and payloads[-1].get("tool_choice") == "none"
+
+
+def _budget_after(
+    monkeypatch,
+    thread,
+    calls = 1,
+    window = 16_000,
+):
+    """What a new result may take, in the real loop, when ``thread`` already fills the window."""
+    import sys
+    from pathlib import Path
+
+    if str(Path(__file__).parent) not in sys.path:
+        sys.path.insert(0, str(Path(__file__).parent))
+    from test_no_progress_tool_results import _WEB_SEARCH_TOOL, _done, _make_backend, _sse
+
+    seen, payloads = [], []
+    batch = [
+        {
+            "index": i,
+            "id": f"new{i}",
+            "function": {"name": "web_search", "arguments": '{"query": "q%d"}' % i},
+        }
+        for i in range(calls)
+    ]
+    backend = _make_backend(
+        monkeypatch,
+        [[_sse({"tool_calls": batch}), _done()], [_sse({"content": "Done."}), _done()]],
+        payloads,
+    )
+    backend._effective_context_length = window
+    monkeypatch.setattr(
+        backend, "count_chat_tokens", lambda messages, *_a, **_k: len(json.dumps(messages)) // 3
+    )
+
+    def execute(_name, _args, **kwargs):
+        seen.append(kwargs["result_budget_tokens"])
+        return "fresh result %d " % len(seen) + "y" * 900
+
+    monkeypatch.setattr("core.inference.tools.execute_tool", execute)
+    list(
+        backend.generate_chat_completion_with_tools(
+            messages = thread,
+            tools = [_WEB_SEARCH_TOOL],
+            max_tool_iterations = 4,
+            max_tokens = window,
+            context_overflow = "truncate_oldest",
+        )
+    )
+    return seen, payloads
+
+
+def test_a_new_result_is_not_thrown_away_while_an_old_one_fills_the_window(monkeypatch):
+    # Seen live at 16,000 tokens: the output of the first command stayed, that of the second was lost.
+    thread = [*_thread(["first output\n" + "x" * 34_500]), {"role": "user", "content": "go on"}]
+    (budget,), payloads = _budget_after(monkeypatch, thread)
+    assert budget >= 1000
+    assert "fresh result 1" in json.dumps(payloads[-1]["messages"])
+
+
+def test_results_of_the_same_batch_are_never_shortened_for_the_next(monkeypatch):
+    # The model has not read them yet.
+    thread = [*_thread(["first output\n" + "x" * 34_500]), {"role": "user", "content": "go on"}]
+    _seen, payloads = _budget_after(monkeypatch, thread, calls = 3)
+    sent = json.dumps(payloads[-1]["messages"])
+    assert all(f"fresh result {n} yyy" in sent for n in (1, 2, 3))
+
+
+def test_a_window_with_room_keeps_the_older_results_whole(monkeypatch):
+    thread = [*_thread(["first output\n" + "x" * 9_000]), {"role": "user", "content": "go on"}]
+    (budget,), payloads = _budget_after(monkeypatch, thread)
+    assert budget >= 1000 and "x" * 9_000 in json.dumps(payloads[-1]["messages"])
