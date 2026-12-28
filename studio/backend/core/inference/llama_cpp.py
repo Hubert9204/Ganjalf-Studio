@@ -41779,6 +41779,8 @@ class LlamaCppBackend:
         _tool_iters_done = 0
         _forced_tool_call_pending = False
         _answer_loop_nudges = 0
+        _slip_resumes = 0
+        _asked_text = _thought_loops.asked_in(messages)
         # Turns cut off mid-thought: continue in a fresh turn with thinking off, the one setting that guarantees visible output; compaction cannot help.
         _length_continuations = 0
         # Ganjalf: tool calls the output limit cut off, asked for again once with thinking off.
@@ -42371,6 +42373,8 @@ class LlamaCppBackend:
                 # Ganjalf: and an answer repeating itself (a model without thinking loops here).
                 _answer_loop_checked = 0
                 _answer_loop_cut = False
+                _slip_at = -1
+                _slip_held = False
                 _last_emitted = ""
                 # Provisional tool_start cards already shown, keyed by tool_call_id.
                 provisional_started_tool_calls: dict[str, str] = {}
@@ -42782,6 +42786,23 @@ class LlamaCppBackend:
                                             yield _summary
                                     has_content_tokens = True
                                     content_accum += token
+                                    # A slip into the same few words: kept from the page while it is only
+                                    # begun, ended when it is certain, and the answer goes on from before it.
+                                    _slip_held = False
+                                    if detect_state == _S_STREAMING and not _answer_loop_cut:
+                                        _slip_from, _slipped = _thought_loops.slip(
+                                            content_accum, _asked_text
+                                        )
+                                        _slip_held = _slip_from >= 0
+                                        if _slipped:
+                                            _slip_at = _slip_from
+                                            _answer_loop_cut = True
+                                            _iter_finish_reason = "stop"
+                                            raw_buf = "data: [DONE]\n"
+                                            logger.info(
+                                                "Answer slipped into the same few words at %d chars",
+                                                _slip_from,
+                                            )
                                     if (
                                         active_tools
                                         and not _answer_loop_cut
@@ -42790,8 +42811,10 @@ class LlamaCppBackend:
                                         >= _thought_loops.CHECK_EVERY_CHARS
                                     ):
                                         _answer_loop_checked = len(content_accum)
-                                        if _thought_loops.answer_is_looping(
-                                            content_accum, _thought_loops.asked_in(conversation)
+                                        # Text still held may be a tool call, whose arguments may repeat.
+                                        if _thought_loops.is_looping(content_accum) or (
+                                            detect_state == _S_STREAMING
+                                            and _thought_loops.stutters(content_accum, _asked_text)
                                         ):
                                             # The same paragraph over and over (29 times before
                                             # "An error occurred" in one test): end it here.
@@ -42888,7 +42911,7 @@ class LlamaCppBackend:
                                         _emit = (
                                             cleaned[: len(cleaned) - _hold] if _hold else cleaned
                                         )
-                                        if len(_emit) > len(_last_emitted):
+                                        if not _slip_held and len(_emit) > len(_last_emitted):
                                             _last_emitted = _emit
                                             if not _suppress_visible_output:
                                                 yield {
@@ -43126,6 +43149,10 @@ class LlamaCppBackend:
 
                 # ── STREAMING path: no tool call ──
                 if detect_state == _S_STREAMING:
+                    if _slip_held and _slip_at < 0 and not _suppress_visible_output:
+                        # It ended there, "ha ha ha": words like the others.
+                        _last_emitted = _strip_tool_markup_streaming(cumulative_display)
+                        yield {"type": "content", "text": _last_emitted}
                     # Safety net: re-parse unconditionally; bare-JSON and Gemma calls have no XML signal.
                     _safety_tc = self._parse_tool_calls_from_text(
                         content_accum,
@@ -43186,6 +43213,46 @@ class LlamaCppBackend:
                                 conversation[:] = _cand_a
                                 if _continuation_credits < _MAX_CONTINUATION_CREDITS:
                                     _continuation_credits += 1
+                                yield {"type": "status", "text": ""}
+                                yield {"type": "status", "text": _ANSWER_LOOP_STATUS}
+                                continue
+
+                        # ── Ganjalf: go on from before a slip into the same few words ──
+                        if (
+                            _slip_at >= 0
+                            and not tool_calls_acc
+                            and _slip_resumes < _thought_loops.MAX_SLIP_RESUMES
+                        ):
+                            _slip_resumes += 1
+                            _kept = _thought_loops.before_slip(content_accum, _slip_at)
+                            _cand_s = list(conversation)
+                            _going_on = continue_final_message or bool(_kept.strip())
+                            if _kept.strip():
+                                append_assistant_turn(
+                                    _cand_s,
+                                    {"role": "assistant", "content": _kept},
+                                    continue_final_message = True,
+                                )
+                            _fu_s = _backfill_usage_from_timings(_iter_usage, _iter_timings) or {}
+                            _cap_left_s = _loop_budget_left(
+                                _fu_s.get("completion_tokens", 0) or len(content_accum) // 4
+                            )
+                            if _cap_left_s != 0 and _loop_continuation_fits(
+                                _cand_s, safe_tools, _reasoning_kw, _going_on
+                            ):
+                                conversation[:] = _cand_s
+                                continue_final_message = _going_on
+                                if _cap_left_s is not None:
+                                    _continuation_max_tokens = _cap_left_s
+                                _accumulated_completion_tokens += _fu_s.get("completion_tokens", 0)
+                                _it_s = _iter_timings or {}
+                                _accumulated_predicted_ms += _it_s.get("predicted_ms", 0)
+                                _accumulated_predicted_n += _it_s.get("predicted_n", 0)
+                                if _continuation_credits < _MAX_CONTINUATION_CREDITS:
+                                    _continuation_credits += 1
+                                if _last_emitted and not _suppress_visible_output:
+                                    # The words the slip began with are on the page already.
+                                    yield {"type": "content", "text": _last_emitted + " …\n\n"}
                                 yield {"type": "status", "text": ""}
                                 yield {"type": "status", "text": _ANSWER_LOOP_STATUS}
                                 continue
@@ -43583,7 +43650,7 @@ class LlamaCppBackend:
                                     }
                                     if _deferred_reasoning_summary is not None:
                                         yield _deferred_reasoning_summary
-                        elif not _suppress_visible_output:
+                        elif not _suppress_visible_output and _slip_at < 0:
                             # Plain answer with no [ARGS] following: the held rehearsal tail is real prose, so release it.
                             _final_clean = _strip_tool_markup_streaming(cumulative_display)
                             if len(_final_clean) > len(_last_emitted):
@@ -43591,7 +43658,7 @@ class LlamaCppBackend:
 
                         # Content was already streamed.  Yield metadata.
                         if _iter_finish_reason == "stop" and not (
-                            _loop_cut or continue_final_message
+                            _loop_cut or continue_final_message or _slip_at >= 0
                         ):
                             _now = _context_usage_event(_iter_usage, _iter_timings) or {}
                             exact_history.remember(

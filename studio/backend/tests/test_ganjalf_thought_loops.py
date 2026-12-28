@@ -136,3 +136,92 @@ def test_the_users_last_words_are_found():
     ]
     assert thought_loops.asked_in(messages) == "dopo"
     assert thought_loops.asked_in([]) == ""
+
+
+def test_a_slip_is_seen_as_it_begins_and_the_answer_goes_back_before_it():
+    good = "Primo passo: la terra.\n\nSecondo passo: le aiuole. "
+    slipping = good + "Si divide l'orto in quattro" + "_AI. In quattro" * 3
+    start, certain = thought_loops.slip(slipping)
+    assert start >= len(good) and not certain
+    start, certain = thought_loops.slip(
+        good + "Si divide l'orto in quattro" + "_AI. In quattro" * 30
+    )
+    assert certain
+    assert thought_loops.before_slip(slipping, start) == good
+    # Out of it by itself: nothing is held any more.
+    assert thought_loops.slip(slipping + " aiuole")[0] == -1
+    for fine in (
+        "a = [" + "0, " * 90,
+        "| --- " * 90,
+        "```\n" + "None, " * 90,
+        '{"a": "' + "bla bla " * 90,
+        "breve",
+        "",
+    ):
+        assert thought_loops.slip(fine) == (-1, False), fine
+    assert thought_loops.slip("Devo studiare. " * 90, "scrivi 90 volte devo studiare") == (
+        -1,
+        False,
+    )
+
+
+def _slipping_backend(monkeypatch, streams, payloads):
+    from test_length_truncated_reasoning_continuation import _done, _make_backend, _sse
+    return _make_backend(
+        monkeypatch,
+        [[_sse({"content": piece}) for piece in pieces] + [_done()] for pieces in streams],
+        payloads,
+    )
+
+
+GOOD = "Primo passo: la terra va preparata.\n\nSecondo passo: le aiuole. "
+SLIP = ["Si divide l'orto in quattro"] + ["_AI", ". In", " quattro"] * 60
+
+
+def _shown(events):
+    """The page: every new line of rounds is added to what was there."""
+    page, part = "", ""
+    for event in events:
+        if event["type"] == "status" and not event["text"]:
+            page, part = page + part, ""
+        elif event["type"] == "content" and len(event["text"]) > len(part):
+            part = event["text"]
+    return page + part
+
+
+def test_the_answer_goes_on_from_before_the_slip(monkeypatch):
+    from test_length_truncated_reasoning_continuation import _run
+
+    payloads: list[dict] = []
+    backend = _slipping_backend(
+        monkeypatch, [[GOOD, *SLIP], ["Si divide l'orto in quattro aiuole.", " Fine."]], payloads
+    )
+    events = _run(backend)
+    assert len(payloads) == 2
+    assert payloads[1]["messages"][-1] == {"role": "assistant", "content": GOOD}
+    page = _shown(events)
+    assert page.endswith("Si divide l'orto in quattro aiuole. Fine.") and GOOD in page
+    assert page.count("_AI") <= 2, page
+    assert not [e for e in events if e["type"] == "quote_cut"]
+
+
+def test_one_that_keeps_slipping_ends_and_says_so(monkeypatch):
+    from test_length_truncated_reasoning_continuation import _run
+
+    payloads: list[dict] = []
+    backend = _slipping_backend(monkeypatch, [[GOOD, *SLIP], SLIP, SLIP], payloads)
+    events = _run(backend)
+    assert len(payloads) == 1 + thought_loops.MAX_SLIP_RESUMES
+    # Each try starts from the same good place, not from half of the sentence that slipped.
+    assert payloads[2]["messages"][-1] == {"role": "assistant", "content": GOOD}
+    assert {"type": "quote_cut", "looped": True} in events
+    assert _shown(events).count("_AI") <= 6
+
+
+def test_an_answer_that_ends_on_a_repeat_is_shown_whole(monkeypatch):
+    from test_length_truncated_reasoning_continuation import _run
+
+    payloads: list[dict] = []
+    laugh = ["Che bella battuta! "] + ["ahahah "] * 6
+    events = _run(_slipping_backend(monkeypatch, [laugh], payloads))
+    assert len(payloads) == 1 and _shown(events) == "".join(laugh)

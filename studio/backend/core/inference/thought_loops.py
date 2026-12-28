@@ -121,6 +121,53 @@ def answer_is_looping(answer: str, asked: str = "") -> bool:
     return is_looping(answer) or stutters(answer, asked)
 
 
+# Going back to before the slip, instead of ending there. Two tries: the model slipped on that word once already.
+MAX_SLIP_RESUMES = 2
+_SLIP_TIMES = 24
+_SLIP_CHARS = 300
+
+
+def _run(text: str) -> tuple[int, int]:
+    """(where the end of ``text`` begins to be one piece again and again, how long the piece is), or (-1, 0)."""
+    end = len(text)
+    for size in range(6, 81):
+        if text[end - size :] != text[end - 2 * size : end - size]:
+            continue
+        start = end - 2 * size
+        while start > 0 and text[start - 1] == text[start - 1 + size]:
+            start -= 1
+        return start, size
+    return -1, 0
+
+
+def slip(answer: str, asked: str = "") -> tuple[int, bool]:
+    """(where a slip into the same few words begins, whether it is certain), or (-1, False). Cheap enough for
+    every token: the page is not shown a slip that has only begun, which most of the time is an ordinary "null,
+    null," and comes out with the next word."""
+    text = (answer or "")[-_STUTTER_CHARS:]
+    start, size = _run(text)
+    if start < 0:
+        return -1, False
+    words = _LETTERS.findall(text[-size:].lower())
+    if not words or all(word in asked.lower() for word in words):
+        return -1, False
+    # Rows of a table of values, in a program or in an answer that is data, are the user's business.
+    if (answer or "").count("```") % 2 or (answer or "").lstrip()[:1] in ("{", "["):
+        return -1, False
+    length = len(text) - start
+    certain = length >= _SLIP_TIMES * size and length >= _SLIP_CHARS
+    return len(answer) - len(text) + start, certain
+
+
+def before_slip(answer: str, start: int) -> str:
+    """The answer up to the sentence or line the slip is in, to go on from there."""
+    kept = answer[:start]
+    ends = [m.end() for m in re.finditer(r"[.!?:;]\s+|\n+", kept[-400:])]
+    if ends:
+        return kept[: len(kept) - len(kept[-400:]) + ends[-1]]
+    return kept if len(kept) > 400 else ""
+
+
 def asked_in(messages: list) -> str:
     """The text of the user's last message."""
     for message in reversed(messages or []):
