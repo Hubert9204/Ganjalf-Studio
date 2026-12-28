@@ -127,7 +127,7 @@ export const en = {
     workingFolderUnavailable: "Folders cannot be chosen with this connection.",
     workingFolderReselect: "Choose the folder again, or use the one Ganjalf manages.",
     workingFolderToolsHere: "Tools read and write files here.",
-    useManagedFolder: "Use Ganjalf's folder",
+    useManagedFolder: "Use managed folder",
     chooseFolder: "Choose folder",
     choosingFolder: "Choosing…",
     changeFolder: "Change folder",
