@@ -574,3 +574,26 @@ def test_the_real_icarus(monkeypatch, tmp_path):
     monkeypatch.setattr(programs, "run", _plain_run)
     said = service.tool("simulate_digital", {"name": "d", "top": "tb", "files": TB}, str(tmp_path))
     assert said.startswith("Error") and json.loads(said[7:])["failed_checks"]
+
+
+@pytest.mark.skipif(programs.find("iverilog") is None, reason = "Icarus Verilog is not installed")
+def test_the_testbench_the_tool_shows_works_and_sees_a_broken_design(monkeypatch, tmp_path):
+    monkeypatch.setattr(programs, "run", _plain_run)
+    assert digital.SKELETON in digital.TOOL["function"]["description"]
+    design = (
+        "module counter(input clk, input rst, output reg [3:0] q);\n"
+        "always @(posedge clk) if (rst) q <= 0; else q <= q + 1;\nendmodule\n"
+    )
+
+    def run(source):
+        files = {"counter.v": source, "tb.v": digital.SKELETON}
+        return digital.simulate({"name": "c", "top": "tb", "files": files}, str(tmp_path))
+
+    assert run(design)["ok"] is True
+    broken = run(design.replace("q + 1", "q + 2"))
+    assert broken["ok"] is False and "first: q=2, want 1" in broken["failed_checks"][0]
+    bits = digital.SKELETON.replace("input string what", "input [63:0] what").replace(
+        'step(1, "first")', 'step(1, $sformatf("%0d", 1))'
+    )
+    said = digital.simulate({"name": "c", "top": "tb", "files": {"tb.v": bits}}, str(tmp_path))
+    assert said["compiled"] is False and "input string" in said["next"]

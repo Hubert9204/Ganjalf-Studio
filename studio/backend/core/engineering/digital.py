@@ -33,6 +33,13 @@ _NO_FAILURE = re.compile(
 )
 _CHECKS = re.compile(r"\$error|\$fatal|\bassert\b|\bFAIL|!==|\bmismatch\b", re.IGNORECASE)
 
+# Three testbenches in a row changed the inputs on the edge the design uses, or gave a text to a task that takes
+# bits: the design was right and five runs went by before it could be seen.
+SKELETON = """module tb; reg clk = 0, rst = 1; wire [3:0] q; counter dut(clk, rst, q); always #5 clk = ~clk;
+task step(input integer want, input string what); begin @(negedge clk);
+if (q !== want) $error("%s: q=%0d, want %0d", what, q, want); end endtask
+initial begin step(0, "reset"); rst = 0; step(1, "first"); step(2, "second"); $finish; end endmodule"""
+
 TOOL = {
     "type": "function",
     "function": {
@@ -42,9 +49,10 @@ TOOL = {
             "(Icarus Verilog) or VHDL-2008 (GHDL). The answer says whether it compiled, what the "
             "testbench printed, which checks failed, and gives a picture of the waves. Write a "
             "testbench that checks itself: $error or $fatal (Verilog), assert ... severity error "
-            "(VHDL), and ends with $finish (or std.env.finish). In it change the inputs and read the "
-            "outputs on the edge the design does not use, one step of the clock for each check, and write "
-            'the check where it is: if (q !== want) $error("q=%0d, want %0d", q, want). Never say that a design works because '
+            "(VHDL), and ends with $finish (or std.env.finish). One step of the clock for each check, away "
+            "from the edge that counts, like this:\n"
+            f"{SKELETON}\n"
+            "Never say that a design works because "
             "it compiled. Files stay in hdl/<name>/; to change one, call again with only that file: tb.sv "
             "takes the place of tb.v."
         ),
@@ -333,6 +341,8 @@ def simulate(
     if code != 0:
         answer["files"] = files
         answer["next"] = "It does not compile: correct the first message, then run it again."
+        if "implicitly cast" in said:
+            answer["next"] += " A text goes into `input string name`, not into bits."
         return answer
 
     code, said = step(runs, reads)
