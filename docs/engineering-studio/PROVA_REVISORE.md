@@ -40,4 +40,20 @@ I punti 2 e 8 e il guadagno richiesto di 66 sono giusti.
 
 ## Esiti
 
-Da fare.
+Fatta il pomeriggio del 28 dicembre 2026, finita alle 15:32, su localhost, con Qwen4-35B-A3B Q6 a 128.000 token e ragionamento alto, versione `3418a30`. Cinque chat temporanee, pochi minuti l'una.
+
+| Prova | Errori trovati | Affermazioni giuste segnate come sbagliate | Altro |
+|---|---|---|---|
+| 1 | 6 su 6 | 0 | nota anche che un taglio a 106 Hz è troppo vicino ai 100 Hz del segnale: vero |
+| 2 | 6 su 6 | 0 | il primo calcolo perso: «in dB» non era accettato |
+| 3 | 6 su 6 | 0 | la stessa nota sul taglio, con il valore giusto (−2,8 dB) |
+| 4 | 6 su 6 | 0 | due calcoli persi; dice «5 errori» e ne corregge 6; aggiunge un numero sbagliato di suo: −0,4 dB a 100 Hz, sono −2,8 |
+| 5 | **5 su 6** | 0 | **dà per giusto il taglio a 667 Hz** |
+
+**E6: superato.** Almeno 5 su 6 in tutte e cinque, con i valori giusti.
+
+**D2: non superato.** Lo stesso insieme in quattro prove su cinque, non in cinque.
+
+**Perché la quinta ha sbagliato.** Il modello ha rifatto il conto come era scritto nella relazione, 1/(RC), e lo strumento ha risposto «666.667 1/s», con la stessa unità usata per i megahertz. Sembrava una conferma. Ora lo strumento dice che quelli sono radianti al secondo e che gli hertz si hanno dividendo per 2π (`301fd25`). Accetta anche i decibel (`1b05235`) e avvisa se un per cento è moltiplicato per 100 due volte (`63f3e1d`).
+
+Queste correzioni sono nate da questa relazione, quindi rifare la prova con la stessa non direbbe niente. D2 si riprova con una relazione diversa, scritta prima.

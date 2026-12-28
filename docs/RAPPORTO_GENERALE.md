@@ -18,7 +18,7 @@ Il 28 dicembre alle 02:12 il ramo di Engineering Studio è entrato in `main` (`7
 | Immagine chiesta in chat | Qwen diceva di non poterne fare | propone lo scambio con il modello per immagini già presente, e chiede il permesso | `33a079f` | sì, su localhost: un consenso, immagine fatta, Qwen di nuovo pronto in 55 secondi |
 | Richiesta lunga attraverso Cloudflare | persa dopo circa 100 secondi di silenzio: «did not reach the server» | dopo 20 secondi il server dice che è ancora lì e alla fine dà la risposta vera | `2524201` | sì, dal tunnel: una richiesta sola di oltre due minuti (due immagini, 50 passi) arrivata intera |
 | File rovinato | il messaggio mostrava all'ospite il percorso intero sul computer del proprietario | una frase chiara, nella lingua dell'interfaccia, senza percorsi | `1514fe0` | sì, su localhost e dal tunnel |
-| Strumento di ingegneria chiamato con un dato di troppo | chiamata persa: il modello ricominciava | i nomi dei dati più usati sono detti prima, una frase in più non fa perdere la chiamata, una durata senza capacità termica dà l'energia | `1514fe0`, seguente | difetti visti dal vivo; correzioni da rivedere |
+| Strumento di ingegneria chiamato con un dato di troppo | chiamata persa: il modello ricominciava | i nomi dei dati più usati sono detti prima, una frase in più non fa perdere la chiamata, una durata senza capacità termica dà l'energia | `1514fe0`, `6b37bb6` | difetti visti dal vivo; correzioni da rivedere |
 | Pagina citata che non dice quella cosa (C3) | si vedeva solo se la pagina non era mai stata letta | «Controlla le fonti»: il modello rilegge, e il suo sì vale solo se le parole che riporta sono nella pagina e i numeri anche | `505759c` | sì, su localhost: 30 giuste su 30 (15 vere, 15 false, nessuna falsa dichiarata sostenuta), 4–5 secondi l'una. Il documento era inventato e facile: non vale come misura su dispense vere |
 | Risposta che si ripete (D10) | finiva a metà senza dirlo; senza strumenti non si fermava mai | riprende da sola da prima della parola su cui è inciampata, due volte al massimo; poi si ferma e lo dice | `505759c`, `832b47e` | difetto visto dal vivo; quattro guide lunghe senza inceppi, quindi la ripresa non è ancora stata vista dal vivo |
 | PDF pesante durante l'indicizzazione (C2) | il server non rispondeva a nessuno per 15 secondi (100.000 caratteri in una pagina) o 26 (60.000 linee) | MuPDF lavora in un processo a parte, con limiti di tempo e memoria e senza i token del server: l'attesa più lunga è 0,01 secondi | `32e6d8c` | sì, su localhost: 424 richieste durante l'indicizzazione, la più lenta 0,012 secondi |
@@ -44,8 +44,14 @@ Il 28 dicembre alle 02:12 il ramo di Engineering Studio è entrato in `main` (`7
 | Oggetti di casa rifiutati come fossero strutture | un gancio per uno zaino: «non posso dimensionarlo» | la regola parla di gru e paranchi; mensole e ganci si calcolano, con la prova da fare prima di usarli | `0581eed` | difetto visto dal vivo; da rivedere |
 | Forme già disegnate per il CAD (G2) | il modello disegnava una mensola angolo per angolo, a mente | mensola, gancio, scatola con coperchio, piastra, anello: si danno le misure | `08dd9ff` | da fare; costruite davvero in locale, undici varianti, nessun avviso |
 | Da dove viene una risposta (C5) | non si vedeva | una riga: documenti, web, tutti e due, o niente trovato | `1789350` | da fare |
-| LibreOffice nella sandbox | si chiudeva all'avvio (proprietario) o restava fermo (ospite) | converte i documenti in tutti e due i casi | `4f8b7de`, seguente | difetto visto dal vivo; da rivedere |
-| Comando scaduto | segnato «Completato» | segnato come errore | seguente | difetto visto dal vivo |
+| LibreOffice nella sandbox | si chiudeva all'avvio (proprietario) o restava fermo (ospite) | converte i documenti in tutti e due i casi | `4f8b7de`, `b083e70` | difetto visto dal vivo; da rivedere |
+| Comando scaduto | segnato «Completato» | segnato come errore | `181f5f4` | difetto visto dal vivo; da rivedere |
+| Avvisi della chat (H1) | in inglese: «Loading a model…», «No model loaded», «Context limit reached» | 36 avvisi in 25 lingue, tradotti in un punto solo | `63f3e1d` | da fare |
+| Per cento moltiplicato due volte per cento | 400% al posto di 4%, senza dirlo | il risultato resta, con un avviso | `63f3e1d` | difetto visto dal vivo: il modello se n'era accorto da solo; da rivedere |
+| Frequenza senza 2π | «666.667 1/s»: un revisore l'ha presa per hertz e ha dato per giusto un taglio sei volte più alto | lo strumento dice che sono radianti al secondo | `301fd25` | difetto visto dal vivo; da rivedere |
+| Unità scritte a parole nel calcolo | «giorni» o «in dB» facevano perdere tutto il conto | giorni, ore, minuti, livelli in dB | `1b05235`, `31a58b6` | difetti visti dal vivo; da rivedere |
+| Programma Arduino con una soglia dichiarata e mai usata | descritta all'utente come una protezione | il compilatore la nomina, e lo strumento dice di non prometterla | `244352a` | difetto visto dal vivo; da rivedere |
+| Aggiornamento interrotto a metà e riportato indietro (H5) | ripartiva con metà della versione nuova | la reinstallazione viene rifatta | `cce1125` | no: script vero e installatore finto |
 | Pezzo da stampare in 3D chiesto in una chat qualunque (G2) | tre minuti di geometria a mente, un pezzo fatto a mano, note di montaggio inventate | conto, modello 3D controllato e relazione Word da una frase sola | `7957f7f`, `0863387` | sì, su localhost: vedi sotto |
 
 ## Collaudo generale attraverso Cloudflare
@@ -95,6 +101,19 @@ Stesso PC, versione `3418a30`. Il proprietario su localhost, l'account di prova 
 | Gancio per uno zaino da 6 kg | **rifiutato** come fosse una struttura. Corretto in `0581eed`, da rivedere |
 | Relazione Word convertita in PDF per contarne le pagine | **quattro minuti fermi.** LibreOffice aspettava un socket che agli ospiti è vietato. Corretto senza togliere il divieto, da rivedere |
 
+### Una domanda con più discipline, dal tunnel
+
+«Vorrei che un orto di 20 metri quadri si annaffiasse da solo: l'acqua sta in una cisterna a 15 metri di distanza e 2 metri più in basso, la pompa a 12 V deve andare con un pannello solare e accendersi solo quando la terra è secca…», con pompa, tubo, pannello, batteria, schema e programma per Arduino. Il 28 dicembre alle 15:03, dall'account di prova.
+
+Una risposta completa, senza nominare strumenti. Tornano la prevalenza (12,2 m), l'energia (circa 60 Wh al giorno), l'autonomia della batteria (4 giorni) e la caduta di tensione nel cavo. Il programma è stato compilato davvero. Quattro difetti:
+
+- promette un'isteresi, ma la soglia «bagnato» è dichiarata e mai usata: il programma non ce l'ha. Il compilatore non lo diceva; ora sì;
+- appena acceso non annaffia per le prime sei ore, e non lo dice. Ora lo strumento ricorda di controllare i primi minuti;
+- la velocità dell'acqua nel tubo è scritta «circa 1 mm/s»: sono circa 5 cm/s. La conclusione, attrito trascurabile, non cambia;
+- tre parole storpiate.
+
+Il primo calcolo è andato perso perché l'unità era scritta «giorni». Corretto.
+
 ## Tre rilievi di una revisione indipendente
 
 Arrivati il 28 dicembre su `3418a30`. Tutti e tre erano fondati.
@@ -114,6 +133,10 @@ Un errore serio nella risposta: consigliava di stamparla in piedi sulla piastra 
 Rifatta la stessa domanda con la correzione installata: circa 14 minuti, spessore 12 mm, mensola stampata piatta con il labbro verso l'alto e gli strati nel verso del carico, avviso sul muro e sui tasselli, relazione di una pagina. Restano due difetti: ragiona a lungo sulla geometria e la prima chiamata al calcolo va persa. La guida ora ha una mensola già pronta come esempio (`2b3e909`).
 
 Terza volta, alle 10:36, con quell'esempio installato: 12 mm, file e relazione giusti, verso di stampa giusto. Ma circa 17 minuti: l'esempio non ha accorciato il ragionamento. La prima chiamata al calcolo si è persa ancora, perché «10 cm dal muro» non era accettato come misura: corretto in `6b37bb6`. Tre parole storpiate nella risposta («forei», «sflessione», «freni delle viti») e tre frasi in inglese fra uno strumento e l'altro, nonostante il promemoria.
+
+## Il revisore, cinque volte
+
+Una relazione con sei errori scritti prima della prova, data cinque volte allo stesso modello ([PROVA_REVISORE.md](engineering-studio/PROVA_REVISORE.md)). Trovati 6, 6, 6, 6 e 5. Nessuna affermazione giusta segnata come sbagliata. Il criterio di 5 su 6 è rispettato sempre (E6); quello di trovare sempre gli stessi no (D2): la quinta volta ha dato per buona una frequenza di taglio senza 2π.
 
 ## Un filtro e un contatore
 
