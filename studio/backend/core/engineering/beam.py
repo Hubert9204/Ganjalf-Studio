@@ -270,6 +270,13 @@ def _bend(job: Job) -> dict:
             "For a remedy use sag_mm_if_changed, or ask again with the new size, load or supports: never scale the sag "
             "by hand. Leaving a part of the shelf empty does not shorten it."
         )
+    if v["material"] == "pla":
+        # Seen: a bracket turned to stand on its wall plate, "so the pull is not between the layers". It was.
+        notes.append(
+            "Counted with the layers running along its length. Printed standing up, its length rising from the bed, the "
+            "weight pulls the layers apart at the root, where it holds half as much or less: print a bracket, shelf or "
+            "hook lying on its side."
+        )
     if v["length"] < 10 * v["thickness"]:
         notes.append(
             "It is short and thick: the real sag is larger than this, which counts bending only."

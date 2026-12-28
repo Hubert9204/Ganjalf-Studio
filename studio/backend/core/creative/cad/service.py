@@ -70,7 +70,9 @@ Standard hardware (bd_warehouse; use action 'reference' for names and sizes):
   from bd_warehouse.thread import IsoThread
 For 3D printing: clearance about 0.2 mm for a tight fit and 0.4 mm for a moving one; screw holes about
 0.4 mm over the screw; walls 1.2 mm or more; a flat base; split what is larger than the bed and give the
-pieces pegs, screws or dovetails. A flat part for laser or CNC cutting: make parts a 2D shape."""
+pieces pegs, screws or dovetails. Layers lie parallel to the bed and hold least one on the other: a bracket, hook
+or shelf is printed lying on its side, never standing on its wall plate, where the weight would pull the layers
+apart at the root; this comes before saving supports. A flat part for laser or CNC cutting: make parts a 2D shape."""
 
 TOOL = {
     "type": "function",

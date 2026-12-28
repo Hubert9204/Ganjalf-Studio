@@ -84,6 +84,7 @@ def test_an_install_for_another_python_is_not_used(apps_home):
 def test_what_the_tool_refuses(project, tmp_path, apps_home, monkeypatch):
     root = str(Path(project).resolve())
     assert "Units are millimetres" in service.tool({"action": "guide"}, root)
+    assert "lying on its side" in service.tool({"action": "guide"}, root)
     assert "not installed" in service.tool({"action": "build", "name": "a", "code": "1"}, root)
     monkeypatch.setattr(install, "installed", lambda: {"ok": True})
     for wrong, words in (

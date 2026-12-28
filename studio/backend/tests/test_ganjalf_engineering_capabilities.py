@@ -624,6 +624,12 @@ def test_a_shelf_of_books(tmp_path):
     assert any("sag_limit = length / 200" in one for one in answer["assumed"])
 
 
+def test_a_printed_part_is_told_which_way_to_lie(tmp_path):
+    side = [n for n in _beam(tmp_path, material = "pla")["notes"] if "lying on its side" in n]
+    assert len(side) == 1
+    assert not [n for n in _beam(tmp_path)["notes"] if "lying on its side" in n]
+
+
 @pytest.mark.parametrize(
     ("supports", "spread", "point"),
     [
