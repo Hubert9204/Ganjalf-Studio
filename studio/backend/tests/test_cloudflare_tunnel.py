@@ -2089,3 +2089,60 @@ def test_public_dns_is_asked_about_the_name(monkeypatch, body, known):
 
     monkeypatch.setattr(urllib.request, "urlopen", lambda request, timeout: _Answer(body))
     assert ct._dns_published("words.trycloudflare.com") is known
+
+
+def test_two_stops_at_once_do_not_say_it_could_not_be_stopped(monkeypatch):
+    """Seen live: the worker waiting for the name and the Stop button ended the same process together."""
+    ct.stop_studio_tunnel()
+    ending, may_end = _real_threading.Event(), _real_threading.Event()
+
+    class _Slow(_FakePopen):
+        def terminate(self):
+            self.terminated = True
+
+        def wait(self, timeout = None):
+            ending.set()
+            assert may_end.wait(5)
+            self._alive = False
+            return 0
+
+    tunnel = ct.CloudflareTunnel(8080, "/bin/cloudflared")
+    tunnel._proc = _Slow()
+    ct._set_studio_tunnel_runtime_active(tunnel, True)
+    monkeypatch.setattr(ct, "_active_tunnel", tunnel)
+    monkeypatch.setattr(ct, "_tunnel_state", "starting")
+    said = []
+    button = _real_threading.Thread(target = ct.stop_studio_tunnel)
+    button.start()
+    assert ending.wait(5)
+    worker = _real_threading.Thread(target = lambda: said.append(tunnel.stop()))
+    worker.start()
+    worker.join(0.2)
+    may_end.set()
+    button.join(5)
+    worker.join(5)
+    assert said == [True]
+    status = ct.get_studio_tunnel_status()
+    assert (status["state"], status["error"]) == ("off", None)
+    assert ct._tunnels_pending_stop_snapshot() == ()
+
+
+def test_an_error_does_not_outlive_the_tunnel_that_was_stopped(monkeypatch):
+    ct.stop_studio_tunnel()
+    tunnel = ct.CloudflareTunnel(8080, "/bin/cloudflared")
+    proc = _FakePopen()
+    tunnel._proc = proc
+    ct._set_studio_tunnel_runtime_active(tunnel, True)
+    monkeypatch.setattr(ct, "_active_tunnel", tunnel)
+    monkeypatch.setattr(ct, "_tunnel_state", "starting")
+    stop = tunnel.stop
+
+    def meanwhile():
+        # What the worker writes while the button's own stop is still ending the process.
+        ct._tunnel_state, ct._tunnel_error = "error", "cloudflared could not be stopped"
+        return stop()
+
+    monkeypatch.setattr(tunnel, "stop", meanwhile)
+    ct.stop_studio_tunnel()
+    status = ct.get_studio_tunnel_status()
+    assert (status["state"], status["error"]) == ("off", None)

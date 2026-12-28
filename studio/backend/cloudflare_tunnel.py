@@ -494,6 +494,8 @@ class CloudflareTunnel:
         self.protocol = protocol
         self._proc: Optional[subprocess.Popen] = None
         self._lock = threading.Lock()
+        # Held for a whole stop: whoever comes second waits for its outcome, and does not take it for a failure.
+        self._stopping = threading.RLock()
         self._stopped = False
         self._url_event = threading.Event()
         self._ready_event = threading.Event()
@@ -590,6 +592,10 @@ class CloudflareTunnel:
 
     def stop(self) -> bool:
         """Terminate the tunnel and report whether process exit was confirmed."""
+        with self._stopping:
+            return self._stop()
+
+    def _stop(self) -> bool:
         with self._lock:
             # Mark stopped so a start() racing behind us refuses to spawn.
             self._stopped = True
@@ -1090,6 +1096,7 @@ def stop_studio_tunnel(*, admission: Optional[Tuple[int, int]] = None) -> None:
                 _active_tunnel = None
                 _tunnel_state = "off"
                 _tunnel_owner = None
+                _tunnel_error = None
                 _tunnel_port = None
 
 
