@@ -8,7 +8,7 @@ import { registerBundlerResolver } from "./helpers/kit.ts";
 
 registerBundlerResolver();
 
-const { expertSpillNote, offloadCountsFrom, offloadWarning } = await import(
+const { expertSpillNote, longContextNote, offloadCountsFrom, offloadWarning } = await import(
   "../src/features/chat/lib/partial-offload.ts"
 );
 
@@ -294,4 +294,26 @@ test("a full count with every buffer in system memory is not a success", () => {
   assert.match(broken?.description ?? "", /could not use it/);
   // The same buffers on a machine with no GPU to miss are the expected placement.
   assert.equal(offloadWarning(hostOnly), null);
+});
+
+test("a long context is a warning only when the load did not make room for it", () => {
+  const moe = {
+    offloaded: 42,
+    total: 42,
+    overflowLayers: 39,
+    gpuWeightsMib: 3072,
+    hostWeightsMib: 46080,
+    expertCacheMib: null,
+  };
+  assert.equal(longContextNote(moe, false), "contextExpertsInRam");
+  assert.equal(
+    longContextNote({ ...moe, overflowLayers: null, expertCacheMib: 2048 }, false),
+    "contextExpertsInRam",
+  );
+  // Layers on the CPU, a dense model, no GPU buffers, or nothing known: still the warning.
+  assert.equal(longContextNote({ ...moe, offloaded: 30 }, false), "contextAboveVram");
+  assert.equal(longContextNote({ ...moe, overflowLayers: null }, false), "contextAboveVram");
+  assert.equal(longContextNote({ ...moe, gpuWeightsMib: 0 }, false), "contextAboveVram");
+  assert.equal(longContextNote(null, false), "contextAboveVram");
+  assert.equal(longContextNote(moe, true), "contextAboveFree");
 });

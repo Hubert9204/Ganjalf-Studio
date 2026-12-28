@@ -3,6 +3,7 @@
 
 import {
   describePlacement,
+  longContextNote,
   type PlacementPool,
   useChatRuntimeStore,
 } from "@/features/chat";
@@ -39,5 +40,28 @@ export function LoadedPlacementRow({ pool }: { pool: PlacementPool | null }) {
         </span>
       )}
     </div>
+  );
+}
+
+/** Said under the context when it is longer than what was estimated to fit; a warning only when it is one. */
+export function LongContextNote({
+  estimate,
+  unifiedMemory,
+}: { estimate: number; unifiedMemory: boolean }) {
+  const t = useT();
+  const placement = useChatRuntimeStore((s) => s.loadedPlacement);
+  const note = longContextNote(placement, unifiedMemory);
+  return (
+    <p
+      className={
+        note === "contextExpertsInRam"
+          ? "text-ui-11 text-muted-foreground"
+          : "text-ui-11 text-amber-500"
+      }
+    >
+      {t(`generationStats.placement.${note}`, {
+        count: estimate.toLocaleString(),
+      })}
+    </p>
   );
 }

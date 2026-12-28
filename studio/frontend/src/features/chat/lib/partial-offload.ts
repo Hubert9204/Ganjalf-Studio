@@ -194,6 +194,21 @@ export function loadedPlacementFrom(response: {
     : placement;
 }
 
+/** Which sentence a context longer than the estimate deserves. The estimate counts a MoE whole on the GPU: when
+ *  the load kept every layer there and only experts in RAM, the long context is no problem, and is not a warning. */
+export function longContextNote(
+  placement: LoadedPlacement | null,
+  unifiedMemory: boolean,
+): "contextExpertsInRam" | "contextAboveVram" | "contextAboveFree" {
+  if (unifiedMemory) return "contextAboveFree";
+  const { offloaded = null, total = null } = placement ?? {};
+  const everyLayer = total !== null && total > 0 && offloaded !== null && offloaded >= total;
+  const experts =
+    (placement?.expertCacheMib ?? 0) > 0 || (placement?.overflowLayers ?? 0) > 0;
+  const onGpu = placement?.gpuWeightsMib !== 0;
+  return everyLayer && experts && onGpu ? "contextExpertsInRam" : "contextAboveVram";
+}
+
 /** An overflowing layer has expert weights in RAM: all its routed experts, except --fit's first partial layer
  *  per device, which keeps only part of its FFN there, so the text says expert weights, not experts. */
 function describeLayers(p: LoadedPlacement, t: Translate): string | null {

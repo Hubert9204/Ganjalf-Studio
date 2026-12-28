@@ -269,7 +269,7 @@ import {
 } from "../sharing";
 import { ChatTemplateEditorDialog } from "./chat-template-editor-dialog";
 import { MemoryEstimateRow } from "./memory-estimate-row";
-import { LoadedPlacementRow } from "./loaded-placement-row";
+import { LoadedPlacementRow, LongContextNote } from "./loaded-placement-row";
 import type { ModelPickTarget } from "./model-selector/types";
 import type { ModelConfigFocus } from "../model-config/model-config-handoff";
 import { reconcileTensorSplit } from "@/hooks/gpu-tensor-split";
@@ -4588,22 +4588,10 @@ export function ModelConfigPage({
                 ) : isActiveModel &&
                 loadedMaxContextLength != null &&
                 v > loadedMaxContextLength && (
-                  <p className="text-ui-11 text-amber-500">
-                    {isAppleUnifiedMemory ? (
-                      <>
-                        Above Ganjalf&apos;s free-memory estimate (
-                        {loadedMaxContextLength.toLocaleString()} tokens). It
-                        may still load, but macOS may have to compress or swap
-                        other apps and generation may slow down.
-                      </>
-                    ) : (
-                      <>
-                        Exceeds estimated VRAM capacity (
-                        {loadedMaxContextLength.toLocaleString()} tokens). The
-                        model may use system RAM.
-                      </>
-                    )}
-                  </p>
+                  <LongContextNote
+                    estimate={loadedMaxContextLength}
+                    unifiedMemory={isAppleUnifiedMemory}
+                  />
                 )
               }
             />

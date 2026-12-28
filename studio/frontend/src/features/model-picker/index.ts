@@ -29,6 +29,7 @@ export {
   type NumericValueInputHandle,
   snapToStep,
 } from "./components/numeric-value-input";
+export { LongContextNote } from "./components/loaded-placement-row";
 export { ModelConfigPage } from "./components/model-config-page";
 export { SidebarModelConfig } from "./components/sidebar-model-config";
 export { ModelInfo } from "./components/model-info";
