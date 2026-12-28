@@ -157,6 +157,30 @@ La correzione dei caricamenti è stata confermata da chi l'ha rivista, in isolam
 
 Non è una garanzia: se il modello sbaglia sulle parole e non sui numeri, il controllo dei numeri non lo vede.
 
+### Terza revisione, su `45a5e5a`
+
+Tre difetti, tutti riprodotti con un test che falliva prima della correzione. Il primo l'aveva introdotto una correzione dello stesso giorno.
+
+| Rilievo | Prima | Adesso | Commit |
+|---|---|---|---|
+| Temperature nel calcolo | 300 K chiesti in °C davano 300 | temperatura e differenza sono distinte da come il valore è costruito, non indovinate dal risultato; se può essere tutte e due, le mostra tutte e due | `ed3e8f9` |
+| «Controlla le fonti» (C10): la citazione | segni, prefissi e unità potevano venire da un altro punto della pagina, e un numero giusto da un'altra grandezza | la citazione è cercata nel testo esatto e i numeri valgono solo in quel frammento; se accanto c'è una grandezza rivale, «non è chiaro» | `a86bfb9` |
+| Documento sostituito (C8): il singolo passaggio | una ricerca che trovava la parte non cambiata nascondeva il vecchio 5 A, che restava nel contesto anche dopo aver letto 9 A; le pagine aperte non erano guardate | ogni passaggio e ogni pagina aperta è confrontato da solo con il documento di adesso; quello superato esce, con la sua immagine, anche se il nuovo è già stato letto | `b8b10cd` |
+| «Controlla le fonti» e il documento sostituito (C8, C10) | confermava 5 A con la vecchia citazione | chiede al server quali passaggi esistono ancora prima di giudicare, alla fine, e prima di mostrare di nuovo un esito salvato; se non ne resta nessuno: «Il documento è cambiato dopo essere stato letto qui» | `b8b10cd` |
+
+*Simulato*: 152 test sul calcolo, e 20.000 espressioni a caso senza gradi Celsius identiche a prima; 26 sul controllo delle fonti, nessuno tolto; 19 sui documenti sostituiti: parte non cambiata, nuovo già letto, pagina aperta con immagine, pagina senza testo, figura cambiata sotto lo stesso testo, tagli spostati, altri documenti, altro progetto.
+
+*Reale*, con Qwen su localhost, versione `b8b10cd`, PDF inventato di due pagine passato da 5 A a 9 A con la pagina dei 24 V uguale: letti ricerca e pagina, «5 A» confermato; sostituito il file, l'esito salvato non compare più e rifatto dice che il documento è cambiato; chiesta solo la tensione, risponde 24 V e avvisa da solo che la corrente ora è 9 A; chiesta la corrente senza cercare, 9 A. La frase «9 A invece di 5 A» non è sostenuta, perché 5 A nella pagina non c'è più: prudente, non sbagliato.
+
+*Non provato*: tutto questo dal tunnel e dall'account ospite. La conversione «in degC» con il modello: ha fatto la sottrazione da sé, 26,85 °C, giusto.
+
+*Limiti che restano*:
+- Le risposte già date non vengono riscritte: il vecchio valore resta nel testo della conversazione, e il modello lo vede accanto all'avviso.
+- Una pagina aperta prima di questa versione e fatta solo di immagine non porta la versione del documento: non si può dire se è cambiata, e resta.
+- Un passaggio letto in un progetto e tolto da lì vale ancora se lo stesso file, con lo stesso testo, è in un altro progetto dello stesso account.
+- «Controlla le fonti» ricontrolla l'esito salvato a ogni messaggio, quando si torna alla pagina e quando cambiano le fonti del progetto; non mentre la pagina resta ferma e il file cambia da un altro dispositivo.
+- Il confronto delle grandezze guarda le parole vicine al numero. Non capisce il significato: nel dubbio dice «non è chiaro», e può ancora sbagliare.
+
 ## Dal conto al pezzo alla relazione
 
 Provato su localhost il 28 dicembre alle 07:01, con una frase sola: «Mi serve una mensolina da stampare in 3D in PLA che regga un vasetto da 1,5 kg appoggiato a 10 cm dal muro, fissata con due viti da 4 mm. Quanto deve essere spessa? Fammi il file da stampare e una relazione Word di una pagina con i conti e le misure.»
@@ -277,7 +301,7 @@ Lo stato di ogni controllo è quello di GitHub sul commit indicato, non un riass
 
 ## Controlli
 
-Letti su GitHub il 28 dicembre alle 18:34. Un invio nuovo annulla i controlli lunghi ancora in corso su quello prima.
+Letti su GitHub il 28 dicembre alle 19:40. Un invio nuovo annulla i controlli lunghi ancora in corso su quello prima.
 
 | Commit | Stato |
 |---|---|
@@ -290,12 +314,14 @@ Letti su GitHub il 28 dicembre alle 18:34. Un invio nuovo annulla i controlli lu
 | `0581eed`…`4f8b7de` | annullati in parte dagli invii successivi |
 | `b083e70` | uno rosso: un test che contava anche le richieste al disco di un altro test rimasto in esecuzione. Riprodotto e corretto (`86f2043`) |
 | `049f14a` | due rossi: un pacchetto esterno appena uscito che per qualche minuto non si scaricava (rilanciato), e una riga mancante per le versioni vecchie di Python (corretta in `1e94e4b`) |
-| `00e16b6` | 16 riusciti, 1 non previsto; `Core` non riletto alla fine |
+| `00e16b6` | tutto verde, compreso `Core` |
 | `a99eb67` | nessun rosso; `Core` annullato dall'invio successivo |
 | `b27abdc` | 13 riusciti, 1 non previsto, 1 annullato, 3 in corso |
-| `b609c1d`, installato sul PC | appena partiti |
+| `b609c1d` | 15 riusciti, 1 non previsto, 1 annullato |
+| `ed3e8f9` | 12 riusciti, 2 non previsti, 1 annullato, 2 in corso; nessun rosso |
+| `b8b10cd`, installato sul PC | in corso: non ancora verde |
 | `6399615` | uno rosso: un test che aspettava una risposta entro 0,1 secondi. Riprodotto, corretto senza togliere la verifica |
 
 Tutti e quattro i difetti sono corretti nei commit dopo. Il test che cadeva a caso fingeva morto il processo numero 4242: ogni tanto era il numero del processo che eseguiva i test. Riprodotto, poi corretto; nessuna verifica è stata tolta.
 
-Aggiornamenti del PC di oggi, tutti con un solo segnale di arresto e server sano alla fine: `6b32279ca6464f0012040cfa`, `6b322c7fa6464f0012040f27`, `6b323ad2c42a5a001351ba79`, `6b324271c42a5a001351bd77`, `6b32450f04edd3001319fc3e`, `6b324fce72407700148e7725`, `6b3253fd547b540013ddeef6`, `6b328761c42a5a001351e0d7`, `6b3293b0a6464f0012043f10`, `6b3297b3a6464f001204414c`, `6b329c6ca6464f00120443a3`.
+Aggiornamenti del PC di oggi, tutti con un solo segnale di arresto e server sano alla fine: `6b32279ca6464f0012040cfa`, `6b322c7fa6464f0012040f27`, `6b323ad2c42a5a001351ba79`, `6b324271c42a5a001351bd77`, `6b32450f04edd3001319fc3e`, `6b324fce72407700148e7725`, `6b3253fd547b540013ddeef6`, `6b328761c42a5a001351e0d7`, `6b3293b0a6464f0012043f10`, `6b3297b3a6464f001204414c`, `6b329c6ca6464f00120443a3`. Alle 19:16 `6b32a75ea6464f00120448ec`, versione `b8b10cd`.
