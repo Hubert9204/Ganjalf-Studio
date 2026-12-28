@@ -21,6 +21,10 @@ export const de = {
     caution: "Geprüft vom verwendeten Modell, das sich auch hier irren kann. Öffne bei Wichtigem die Seite.",
   },
   answerReports: {
+    readDocuments: "Für diese Antwort gelesen: deine Dokumente.",
+    readWeb: "Für diese Antwort gelesen: das Web.",
+    readBoth: "Für diese Antwort gelesen: deine Dokumente und das Web.",
+    readNothing: "Gesucht und nichts gefunden: Diese Antwort stammt aus dem, was das Modell schon weiß. Prüfe sie.",
     pagesNotRead: "Hier genannte, aber in diesem Chat nie gelesene Seiten: {pages}. Bitte im Dokument prüfen.",
     menu: "Fehler melden",
     description: "Geht an die Person, die diesen Computer betreibt: deine Frage, diese Antwort und was du hier schreibst. Es bleibt auf diesem Computer.",

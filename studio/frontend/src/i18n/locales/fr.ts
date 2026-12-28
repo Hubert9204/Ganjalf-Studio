@@ -21,6 +21,10 @@ export const fr = {
     caution: "Fait par le modèle utilisé, qui peut aussi se tromper ici. Pour ce qui compte, ouvrez la page.",
   },
   answerReports: {
+    readDocuments: "Lu pour cette réponse : vos documents.",
+    readWeb: "Lu pour cette réponse : le web.",
+    readBoth: "Lu pour cette réponse : vos documents et le web.",
+    readNothing: "Recherche sans résultat : cette réponse vient de ce que le modèle sait déjà. Vérifiez-la.",
     pagesNotRead: "Pages citées ici mais jamais lues dans cette conversation : {pages}. Vérifiez-les dans le document.",
     menu: "Signaler une erreur",
     description: "Envoyé à la personne qui gère cet ordinateur : votre question, cette réponse et ce que vous écrivez ici. Cela reste sur cet ordinateur.",

@@ -21,6 +21,10 @@ export const id = {
     caution: "Dilakukan oleh model yang dipakai, yang juga bisa keliru di sini. Untuk hal penting, buka halamannya.",
   },
   answerReports: {
+    readDocuments: "Dibaca untuk jawaban ini: dokumen Anda.",
+    readWeb: "Dibaca untuk jawaban ini: web.",
+    readBoth: "Dibaca untuk jawaban ini: dokumen Anda dan web.",
+    readNothing: "Sudah dicari dan tidak ditemukan apa pun: jawaban ini berasal dari yang sudah diketahui model. Periksa kembali.",
     pagesNotRead: "Halaman yang disebut di sini tetapi tidak pernah dibaca di obrolan ini: {pages}. Periksa di dokumennya.",
     menu: "Laporkan kesalahan",
     description: "Dikirim ke pengelola komputer ini: pertanyaan Anda, jawaban ini, dan yang Anda tulis di sini. Tetap di komputer itu.",

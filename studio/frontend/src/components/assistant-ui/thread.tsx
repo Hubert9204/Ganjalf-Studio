@@ -84,6 +84,7 @@ import { researchReplyOwners } from "@/components/assistant-ui/research-reply-ow
 import { Sources, SourcesGroup } from "@/components/assistant-ui/sources";
 import { UnreadPagesNote } from "@/components/assistant-ui/unread-pages-note";
 import { SourceCheck } from "@/features/source-check/source-check";
+import { SourceKindNote } from "@/features/source-check/source-kind-note";
 import {
   proplessSlot,
   threadMessageKind,
@@ -8767,6 +8768,7 @@ const AssistantMessage: FC = () => {
                   />
                 </PartsWithRoundTail>
                 <SourcesGroup />
+                <SourceKindNote />
                 <UnreadPagesNote />
                 <SourceCheck />
                 <MessageHtmlArtifacts />

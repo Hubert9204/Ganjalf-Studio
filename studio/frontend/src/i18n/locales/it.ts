@@ -18,6 +18,10 @@ export const it = {
     caution: "Lo fa il modello in uso, che può sbagliare anche qui. Per ciò che conta apri la pagina.",
   },
   answerReports: {
+    readDocuments: "Letti per questa risposta: i tuoi documenti.",
+    readWeb: "Letto per questa risposta: il web.",
+    readBoth: "Letti per questa risposta: i tuoi documenti e il web.",
+    readNothing: "Ha cercato e non ha trovato niente: questa risposta viene da ciò che il modello sa già. Controllala.",
     pagesNotRead: "Pagine nominate qui ma mai lette in questa chat: {pages}. Controllale sul documento.",
     menu: "Segnala un errore",
     description: "Arriva a chi gestisce questo computer: la tua domanda, questa risposta e quello che scrivi qui. Resta su quel computer.",

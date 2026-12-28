@@ -18,6 +18,10 @@ export const en = {
     caution: "Made by the model in use: it can be wrong too. For what matters, open the page.",
   },
   answerReports: {
+    readDocuments: "Read for this answer: your documents.",
+    readWeb: "Read for this answer: the web.",
+    readBoth: "Read for this answer: your documents and the web.",
+    readNothing: "Searched and found nothing: this answer comes from what the model already knows. Check it.",
     pagesNotRead: "Pages named here but never opened in this chat: {pages}. Check them in the document.",
     menu: "Report a mistake",
     description: "Sent to whoever runs this computer: your question, this answer and what you write here. It stays on that computer.",

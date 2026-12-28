@@ -21,6 +21,10 @@ export const ptBR = {
     caution: "Feito pelo modelo em uso, que também pode errar aqui. Para o que importa, abra a página.",
   },
   answerReports: {
+    readDocuments: "Lido para esta resposta: seus documentos.",
+    readWeb: "Lido para esta resposta: a web.",
+    readBoth: "Lido para esta resposta: seus documentos e a web.",
+    readNothing: "Procurou e não encontrou nada: esta resposta vem do que o modelo já sabe. Confira.",
     pagesNotRead: "Páginas citadas aqui mas nunca lidas neste chat: {pages}. Confira no documento.",
     menu: "Relatar um erro",
     description: "Vai para quem administra este computador: sua pergunta, esta resposta e o que você escrever aqui. Fica nesse computador.",

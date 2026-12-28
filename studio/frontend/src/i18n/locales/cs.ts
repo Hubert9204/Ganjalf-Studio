@@ -21,6 +21,10 @@ export const cs = {
     caution: "Provádí to používaný model, který se může mýlit i zde. U důležitých věcí stranu otevřete.",
   },
   answerReports: {
+    readDocuments: "Pro tuto odpověď přečteno: vaše dokumenty.",
+    readWeb: "Pro tuto odpověď přečteno: web.",
+    readBoth: "Pro tuto odpověď přečteno: vaše dokumenty a web.",
+    readNothing: "Hledání nic nenašlo: tato odpověď vychází z toho, co model už ví. Ověřte ji.",
     pagesNotRead: "Stránky zde uvedené, ale v tomto chatu nikdy nečtené: {pages}. Ověřte je v dokumentu.",
     menu: "Nahlásit chybu",
     description: "Dostane to ten, kdo spravuje tento počítač: vaši otázku, tuto odpověď a to, co sem napíšete. Zůstane to na tom počítači.",

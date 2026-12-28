@@ -21,6 +21,10 @@ export const vi = {
     caution: "Do mô hình đang dùng thực hiện và cũng có thể sai. Với điều quan trọng, hãy mở trang.",
   },
   answerReports: {
+    readDocuments: "Đã đọc cho câu trả lời này: tài liệu của bạn.",
+    readWeb: "Đã đọc cho câu trả lời này: web.",
+    readBoth: "Đã đọc cho câu trả lời này: tài liệu của bạn và web.",
+    readNothing: "Đã tìm nhưng không thấy gì: câu trả lời này dựa trên những gì mô hình đã biết. Hãy kiểm tra lại.",
     pagesNotRead: "Các trang được nhắc ở đây nhưng chưa từng được đọc trong cuộc trò chuyện này: {pages}. Hãy kiểm tra trong tài liệu.",
     menu: "Báo lỗi",
     description: "Gửi đến người quản lý máy tính này: câu hỏi của bạn, câu trả lời này và những gì bạn viết ở đây. Nội dung ở lại trên máy tính đó.",

@@ -21,6 +21,10 @@ export const zhCN = {
     caution: "由当前使用的模型核对，同样可能出错。重要内容请打开该页。",
   },
   answerReports: {
+    readDocuments: "本回答参考了：你的文档。",
+    readWeb: "本回答参考了：网页。",
+    readBoth: "本回答参考了：你的文档和网页。",
+    readNothing: "搜索后没有找到任何内容：本回答来自模型已有的知识，请核实。",
     pagesNotRead: "此处提到但在本次聊天中从未读取的页码：{pages}。请在文档中核对。",
     menu: "报告错误",
     description: "会发送给管理这台电脑的人：你的问题、这个回答和你在此写下的内容。内容只保留在那台电脑上。",

@@ -21,6 +21,10 @@ export const zhTW = {
     caution: "由目前使用的模型核對，同樣可能出錯。重要內容請開啟該頁。",
   },
   answerReports: {
+    readDocuments: "本回答參考了：你的文件。",
+    readWeb: "本回答參考了：網頁。",
+    readBoth: "本回答參考了：你的文件和網頁。",
+    readNothing: "搜尋後沒有找到任何內容：本回答來自模型既有的知識，請查證。",
     pagesNotRead: "此處提到但在本次聊天中從未讀取的頁碼：{pages}。請在文件中核對。",
     menu: "回報錯誤",
     description: "會傳送給管理這台電腦的人：你的問題、這個回答和你在此寫下的內容。內容只保留在那台電腦上。",

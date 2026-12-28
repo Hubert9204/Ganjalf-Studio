@@ -21,6 +21,10 @@ export const nl = {
     caution: "Gedaan door het gebruikte model, dat zich ook hier kan vergissen. Open de pagina als het ertoe doet.",
   },
   answerReports: {
+    readDocuments: "Gelezen voor dit antwoord: je documenten.",
+    readWeb: "Gelezen voor dit antwoord: het web.",
+    readBoth: "Gelezen voor dit antwoord: je documenten en het web.",
+    readNothing: "Gezocht en niets gevonden: dit antwoord komt uit wat het model al weet. Controleer het.",
     pagesNotRead: "Pagina's die hier genoemd worden maar in deze chat nooit gelezen zijn: {pages}. Controleer ze in het document.",
     menu: "Een fout melden",
     description: "Gaat naar wie deze computer beheert: je vraag, dit antwoord en wat je hier schrijft. Het blijft op die computer.",

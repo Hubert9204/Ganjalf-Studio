@@ -21,6 +21,10 @@ export const pl = {
     caution: "Sprawdza używany model, który i tu może się mylić. W ważnych sprawach otwórz stronę.",
   },
   answerReports: {
+    readDocuments: "Przeczytane do tej odpowiedzi: twoje dokumenty.",
+    readWeb: "Przeczytane do tej odpowiedzi: internet.",
+    readBoth: "Przeczytane do tej odpowiedzi: twoje dokumenty i internet.",
+    readNothing: "Wyszukiwanie nic nie dało: ta odpowiedź pochodzi z tego, co model już wie. Sprawdź ją.",
     pagesNotRead: "Strony wymienione tutaj, ale nigdy nieczytane w tym czacie: {pages}. Sprawdź je w dokumencie.",
     menu: "Zgłoś błąd",
     description: "Trafia do osoby, która zarządza tym komputerem: twoje pytanie, ta odpowiedź i to, co tu napiszesz. Zostaje na tym komputerze.",

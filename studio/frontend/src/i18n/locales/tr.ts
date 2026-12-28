@@ -21,6 +21,10 @@ export const tr = {
     caution: "Kullanılan model yapıyor; burada da yanılabilir. Önemliyse sayfayı açın.",
   },
   answerReports: {
+    readDocuments: "Bu yanıt için okunan: belgeleriniz.",
+    readWeb: "Bu yanıt için okunan: web.",
+    readBoth: "Bu yanıt için okunan: belgeleriniz ve web.",
+    readNothing: "Arandı ve hiçbir şey bulunamadı: bu yanıt modelin zaten bildiklerinden geliyor. Kontrol edin.",
     pagesNotRead: "Burada adı geçen ama bu sohbette hiç okunmayan sayfalar: {pages}. Belgeden kontrol edin.",
     menu: "Hata bildir",
     description: "Bu bilgisayarı yöneten kişiye gider: sorunuz, bu yanıt ve buraya yazdıklarınız. O bilgisayarda kalır.",

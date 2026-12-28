@@ -18,6 +18,10 @@ export const sv = {
     caution: "Görs av modellen som används, och den kan ha fel även här. Öppna sidan för det som är viktigt.",
   },
   answerReports: {
+    readDocuments: "Läst för det här svaret: dina dokument.",
+    readWeb: "Läst för det här svaret: webben.",
+    readBoth: "Läst för det här svaret: dina dokument och webben.",
+    readNothing: "Sökte och hittade inget: svaret bygger på det modellen redan vet. Kontrollera det.",
     pagesNotRead: "Sidor som nämns här men aldrig lästs i den här chatten: {pages}. Kontrollera dem i dokumentet.",
     menu: "Rapportera ett fel",
     description: "Skickas till den som sköter den här datorn: din fråga, det här svaret och det du skriver här. Det stannar på den datorn.",
