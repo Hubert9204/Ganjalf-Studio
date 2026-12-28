@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { ChatTitleText } from "@/features/chat/components/chat-title-text";
 import { isWebKitGTK } from "@/components/ui/theme-view-transition";
 import { useAppShellReadySignal } from "@/components/app-readiness";
 import { normalizeModelRef } from "./lib/model-ref";
@@ -2618,7 +2619,7 @@ function ProjectLanding({
                       >
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-ui-15 leading-5 text-foreground">
-                            {displayTitle}
+                            <ChatTitleText title={displayTitle} />
                           </div>
                         </div>
                         <span className="shrink-0 text-ui-14 text-muted-foreground opacity-[var(--row-date-opacity,1)] transition-opacity max-md:opacity-0 pointer-coarse:opacity-0 group-hover:opacity-0">

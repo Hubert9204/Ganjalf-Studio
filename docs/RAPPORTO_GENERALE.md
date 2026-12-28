@@ -155,7 +155,7 @@ Circa nove minuti, nessun permesso chiesto. Il testo della formula era illeggibi
 
 Due chiamate perse, corrette: un transitorio scritto senza passo (`01b0257`) e un calcolo chiesto senza i passaggi (`fe61986`).
 
-**La stessa cosa dal tunnel**, alle 15:56, dall'account di prova e con dispense vere: un filtro passa basso da 1 kHz con un condensatore da 10 nF. Formula trovata alla pagina giusta e confermata guardandola, resistenza da 15 kΩ, taglio calcolato 1.061,03 Hz (ricontrollato) e simulato 1.061,06. Dice da solo che la serie E12 lascia il 6,1% di errore e che cosa cambierebbe con la E24. Sei errori negli strumenti lungo la strada, tutti ripresi da lui. Un avviso sbagliato di Ganjalf: «pag. 3-6», il numero stampato sulla pagina, preso per quattro pagine mai lette. Corretto (`a24b374`).
+**La stessa cosa dal tunnel**, poco prima delle 16, dall'account di prova e con dispense vere: un filtro passa basso da 1 kHz con un condensatore da 10 nF. Formula trovata alla pagina giusta e confermata guardandola, resistenza da 15 kΩ, taglio calcolato 1.061,03 Hz (ricontrollato) e simulato 1.061,06. Dice da solo che la serie E12 lascia il 6,1% di errore e che cosa cambierebbe con la E24. Quattro chiamate in errore lungo la strada, tutte riprese da lui. Un avviso sbagliato di Ganjalf: «pag. 3-6», il numero stampato sulla pagina, preso per quattro pagine mai lette. Corretto (`a24b374`).
 
 ## Il revisore, cinque volte
 

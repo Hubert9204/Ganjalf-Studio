@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { ChatTitleText } from "@/features/chat/components/chat-title-text";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -491,7 +492,9 @@ export function ChatTitleMenu({
             aria-label={`${t("chatMenu.more")}: ${menu.item.title}`}
             className="chat-title-trigger mr-[calc(6px*var(--ui-space-scale,1))] ml-[calc(6px*var(--ui-space-scale,1))] flex h-[var(--studio-chat-control-height,34px)] min-w-0 max-w-[min(28rem,45vw)] shrink cursor-pointer items-center gap-2.5 rounded-[10px] px-2.5 text-ui-13p5 font-medium text-foreground transition-colors hover:bg-nav-surface-hover focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring aria-expanded:bg-nav-surface-hover"
           >
-            <span className="min-w-0 truncate">{menu.item.title}</span>
+            <span className="min-w-0 truncate">
+              <ChatTitleText title={menu.item.title} />
+            </span>
             <HugeiconsIcon
               icon={ChevronDownStandardIcon}
               strokeWidth={1.75}

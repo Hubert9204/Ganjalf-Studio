@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { ChatTitleText } from "@/features/chat/components/chat-title-text";
 import { BrushCleaningIcon } from "@/lib/brush-cleaning-icon";
 import { ChevronDownStandardIcon } from "@/lib/chevron-icons";
 import {
@@ -5354,7 +5355,7 @@ export function AppSidebar() {
                 <HugeiconsIcon icon={MessageCircleIcon} strokeWidth={1.75} className="size-icon! shrink-0" />
               )}
               <span className="truncate">
-                {pendingRename?.id === item.id ? pendingRename.title : item.title}
+                <ChatTitleText title={pendingRename?.id === item.id ? pendingRename.title : item.title} />
               </span>
               {/* The mark and the dot sit outside the button, so its name carries them. */}
               {awaitingApproval ? (

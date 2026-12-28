@@ -61,3 +61,17 @@ test("the notices of the chat go through the place that translates them", () => 
     assert.doesNotMatch(read(path), /from "sonner"/, path);
   }
 });
+
+test("a chat without a title is called so in the language of the interface", () => {
+  const shown = read("features/chat/components/chat-title-text.tsx");
+  assert.match(shown, /const UNTITLED = "New Chat"/);
+  // The name the store gives it, which nothing renames for the sake of a language.
+  assert.match(read("features/chat/runtime-provider.tsx"), /const defaultTitle = "New Chat"/);
+  for (const path of [
+    "features/chat/components/chat-header-menu.tsx",
+    "features/chat/chat-page.tsx",
+    "components/app-sidebar.tsx",
+  ]) {
+    assert.match(read(path), /<ChatTitleText title=/, path);
+  }
+});
