@@ -54,7 +54,10 @@ TOOL = {
             f"{SKELETON}\n"
             "Never say that a design works because "
             "it compiled. Files stay in hdl/<name>/; to change one, call again with only that file: tb.sv "
-            "takes the place of tb.v."
+            "takes the place of tb.v. Write a long module a part at a time, and run it at the first part. "
+            "Asked about a design that is already in the folder, take it with copy_from and run it before saying "
+            "what is wrong or faster in it: count the cycles, start it twice in a row, and run the correction you "
+            "suggest too. Say which findings were simulated and which were only read."
         ),
         "parameters": {
             "type": "object",
@@ -66,6 +69,14 @@ TOOL = {
                     "description": (
                         "file name (.v, .sv, .vhd) and its text; VHDL in the order of compilation. "
                         "Leave out to run the saved ones"
+                    ),
+                },
+                "copy_from": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": (
+                        "paths of .v, .sv, .vhd files already in the chat's folder, copied beside the "
+                        "others; packages first"
                     ),
                 },
                 "top": {"type": "string", "description": "the testbench module or entity"},
@@ -242,9 +253,33 @@ def draw_waves(path: Path, title: str, waves: dict) -> None:
 # ---------------------------------------------------------------- the run
 
 
+_MOST_COPIED = 100
+
+
+def _copied(workdir: str, paths: Any) -> dict[str, str]:
+    """Files of the chat's folder by their bare names. The originals are only read, and never through a link."""
+    if not isinstance(paths, list) or len(paths) > _MOST_COPIED:
+        raise EngineeringError(f"copy_from is a list of paths, at most {_MOST_COPIED}")
+    found: dict[str, str] = {}
+    for path in map(str, paths):
+        inside = os.path.normpath(os.path.join(workdir, path))
+        name = os.path.basename(inside)
+        if os.path.commonpath([workdir, inside]) != workdir:
+            raise EngineeringError(f"{path[:120]!r} is not in the chat's folder")
+        if not _FILE.match(name):
+            raise EngineeringError(f"{path[:120]!r} is not a .v, .sv or .vhd file")
+        if name in found:
+            raise EngineeringError(f"two files are called {name}: they would be the same one here")
+        text = programs.read_text(Path(inside))
+        if text is None:
+            raise EngineeringError(f"there is no file {path[:120]!r}")
+        found[name] = text
+    return found
+
+
 def _sources(directory: Path, given: Any) -> list[str]:
     if given is not None:
-        if not isinstance(given, dict) or len(given) > 40:
+        if not isinstance(given, dict) or len(given) > 40 + _MOST_COPIED:
             raise EngineeringError("files is an object: a file name and its text, at most 40")
         for name, text in given.items():
             if not _FILE.match(str(name)) or not isinstance(text, str) or len(text) > 1_000_000:
@@ -291,7 +326,11 @@ def simulate(
     if stop and not re.match(r"^\d+(fs|ps|ns|us|ms|sec)$", stop):
         raise EngineeringError("stop_time is like 10us")
     directory = programs.folder(workdir, AREA, arguments.get("name"), "the design")
-    names = _sources(directory, arguments.get("files"))
+    given = arguments.get("files")
+    if arguments.get("copy_from"):
+        copied = _copied(workdir, arguments["copy_from"])
+        given = {**copied, **given} if isinstance(given, dict) else given or copied
+    names = _sources(directory, given)
     vhdl = [n for n in names if n.lower().endswith((".vhd", ".vhdl"))]
     if vhdl and len(vhdl) != len(names):
         raise EngineeringError("one simulation holds either Verilog or VHDL files, not both")

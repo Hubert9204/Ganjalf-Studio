@@ -246,6 +246,42 @@ def test_digital_refusals(hdl, arguments, why):
     assert why in hdl(**arguments)["error"]
 
 
+def test_a_design_already_in_the_folder_is_not_typed_again(hdl, tmp_path):
+    rtl = tmp_path / "progetto" / "rtl"
+    rtl.mkdir(parents = True)
+    (rtl / "types_pkg.sv").write_text("package types_pkg; endpackage")
+    (rtl / "d.sv").write_text("module d; endmodule")
+    paths = ["progetto/rtl/types_pkg.sv", "progetto/rtl/d.sv"]
+    said = hdl((0, ""), (0, "PASS"), copy_from = paths)
+    assert said["ok"] is True
+    assert said["files"][:3] == ["hdl/d/types_pkg.sv", "hdl/d/d.sv", "hdl/d/tb.v"]
+    # The correction to try is a file of its own: the original is only read.
+    hdl((0, ""), (0, "PASS"), copy_from = paths, files = {**TB, "d.sv": "module d; wire a; endmodule"})
+    assert "wire a" in (tmp_path / "hdl/d/d.sv").read_text()
+    assert (rtl / "d.sv").read_text() == "module d; endmodule"
+
+
+def test_only_the_sources_of_the_folder_are_copied(hdl, tmp_path):
+    outside = tmp_path.parent / "secret.v"
+    outside.write_text("module secret; endmodule")
+    (tmp_path / "link.v").symlink_to(outside)
+    (tmp_path / "linked").symlink_to(tmp_path.parent)
+    (tmp_path / "a").mkdir()
+    (tmp_path / "a" / "d.v").write_text("")
+    (tmp_path / "d.v").write_text("")
+    (tmp_path / "notes.txt").write_text("")
+    for paths, why in (
+        (["../secret.v"], "not in the chat's folder"),
+        ([str(outside)], "not in the chat's folder"),
+        (["link.v"], "there is no file"),
+        (["linked/secret.v"], "there is no file"),
+        (["notes.txt"], "is not a .v"),
+        (["d.v", "a/d.v"], "two files are called d.v"),
+        ("d.v", "is a list of paths"),
+    ):
+        assert why in hdl(copy_from = paths)["error"], paths
+
+
 def test_a_file_written_again_with_another_ending_takes_the_place_of_the_first(hdl, tmp_path):
     """Seen live: tb.v became tb.sv, and the compiler found the module twice."""
     hdl((0, ""), (0, "PASS"), files = {"d.v": "module d; endmodule", "defs.vh": "", **TB})
@@ -318,6 +354,70 @@ def test_offered_where_the_folder_holds_a_circuit(tmp_path):
         t["function"]["name"]
         for t in service.offered(lambda about: bool(about("continua")), str(tmp_path))
     ] == ["simulate_digital"]
+
+
+def _names(text, folder):
+    return [
+        t["function"]["name"] for t in service.offered(lambda about: bool(about(text)), str(folder))
+    ]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "mi serve un acceleratore hardware per sommare due immagini",
+        "design a hardware accelerator for a FIR filter on a RISC-V SoC",
+        "il clock gating del mio blocco non funziona",
+        "mi serve un addizionatore a 8 bit descritto in HDL",
+        "sintesi logica di un moltiplicatore per ASIC",
+        "un circuito digitale che conta gli impulsi",
+        "un registro a scorrimento con reset asincrono",
+    ],
+)
+def test_a_request_about_digital_hardware_gets_the_simulator(tmp_path, text):
+    """None of these was a word for it: a module was written, and never run."""
+    assert "simulate_digital" in _names(text, tmp_path)
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "attiva l'accelerazione hardware del browser",
+        "che scheda hardware mi consigli per giocare?",
+        "un registro delle presenze",
+        "il mio orologio digitale va avanti",
+    ],
+)
+def test_other_hardware_does_not(tmp_path, text):
+    assert "simulate_digital" not in _names(text, tmp_path)
+
+
+def test_the_sources_of_a_project_are_found_under_its_folders_and_in_its_zip(tmp_path):
+    """A project in a zip, and a request that does not say what it is: nothing said it was digital."""
+    import zipfile
+
+    saved = tmp_path / ".unsloth_attachments" / "0123456789ab"
+    saved.mkdir(parents = True)
+    assert _names("che cosa ne pensi del mio progetto?", tmp_path) == []
+    with zipfile.ZipFile(saved / "progetto.zip", "w") as z:
+        z.writestr("progetto/hw/rtl/blocco.sv", "module blocco; endmodule")
+    assert _names("che cosa ne pensi del mio progetto?", tmp_path) == ["simulate_digital"]
+    (saved / "progetto.zip").write_bytes(b"PK not a zip")
+    assert _names("che cosa ne pensi del mio progetto?", tmp_path) == []
+    deep = tmp_path / "blocco" / "rtl"
+    deep.mkdir(parents = True)
+    (deep / "blocco.vhd").write_text("")
+    assert _names("che cosa ne pensi del mio progetto?", tmp_path) == ["simulate_digital"]
+
+
+def test_a_folder_with_very_many_files_is_not_read_to_its_end(tmp_path, monkeypatch):
+    monkeypatch.setattr(service, "_MOST_NAMES", 50)
+    (tmp_path / "node_modules").mkdir()
+    (tmp_path / "node_modules" / "a.v").write_text("")
+    for n in range(80):
+        (tmp_path / f"d{n}").mkdir()
+    assert len(service._names_under(str(tmp_path))) <= 50
+    assert not any(n.endswith("a.v") for n in service._names_under(str(tmp_path)))
 
 
 def test_a_gain_source_with_a_node_missing_is_explained(tmp_path):

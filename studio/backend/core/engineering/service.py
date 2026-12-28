@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import zipfile
 from typing import Any, Callable
 
 from . import calculate, catalogue, circuit, digital, firmware, programs
@@ -23,7 +24,10 @@ _CIRCUIT = re.compile(
 )
 _DIGITAL = re.compile(
     r"\b(system)?verilog\b|\bvhdl\b|\bghdl\b|\bicarus\b|\btest-?bench\w*|\bflip-?flop\w*|\bfpga\w*|\brtl\b|"
-    r"\bmacchin\w+ a stati\b|\bstate machine\w*|\bcontator\w+ (binari|modulo|sincron)\w*|\breti? logic\w+",
+    r"\bmacchin\w+ a stati\b|\bstate machine\w*|\bcontator\w+ (binari|modulo|sincron)\w*|\breti? logic\w+|"
+    r"\baccelerator[ei] hardware\b|\bhardware accelerators?\b|\bhdl\b|\b(?-i:ASIC)\b|\brisc-?v\b|"
+    r"\bclock gating\b|\bcircuit\w+ digital\w*|\bdigital circuits?\b|\blogica digitale\b|\bdigital logic\b|"
+    r"\bsintesi logica\b|\blogic synthesis\b|\bregistr\w a scorrimento\b|\bshift registers?\b",
     re.IGNORECASE,
 )
 # "scheda" and "sensore" alone say too little: a graphics card is one, and a phone has the other.
@@ -65,6 +69,31 @@ TIP = (
 )
 
 
+_MOST_NAMES = 4000
+_NOT_THE_USERS = {"node_modules", ".git", "__pycache__", ".venv", "venv", ".unsloth-packages"}
+
+
+def _names_under(workdir: str) -> list[str]:
+    """The files in the folders of the chat and in the archives it was given, up to so many: a project comes as a zip,
+    and its sources are some folders down."""
+    names: list[str] = []
+    seen = 0
+    for where, folders, files in os.walk(workdir):
+        folders[:] = [f for f in folders if f not in _NOT_THE_USERS]
+        for name in files:
+            if name.lower().endswith(".zip"):
+                try:
+                    with zipfile.ZipFile(os.path.join(where, name)) as archive:
+                        names += archive.namelist()
+                except (OSError, ValueError, zipfile.BadZipFile):
+                    pass
+            names.append(name)
+        seen += 1 + len(files)
+        if len(names) >= _MOST_NAMES or seen >= _MOST_NAMES:
+            break
+    return names[:_MOST_NAMES]
+
+
 def offered(asked: Callable[[Callable[[str], object]], bool], workdir: str) -> list[dict]:
     """The tools this chat is about: a message of the user says so, or the folder holds such files.
 
@@ -78,12 +107,13 @@ def offered(asked: Callable[[Callable[[str], object]], bool], workdir: str) -> l
             names = [e.name for e in entries]
     except OSError:
         names = []
+    held = [n.lower() for n in _names_under(workdir)]
     out = []
     for module, about, suffixes in TOOLS.values():
         if (
             asked(lambda text, about = about: about.search(text[-4000:]))
             or getattr(module, "AREA", None) in names
-            or (suffixes and any(n.lower().endswith(suffixes) for n in names))
+            or (suffixes and any(n.endswith(suffixes) for n in held))
         ):
             out.append(module.TOOL)
     return out
