@@ -275,7 +275,7 @@ def _bend(job: Job) -> dict:
         notes.append(
             "Counted with the layers running along its length. Printed standing up, its length rising from the bed, the "
             "weight pulls the layers apart at the root, where it holds half as much or less: print a bracket, shelf or "
-            "hook lying on its side."
+            "hook lying on its side. Where there is creative_cad, its 'ready' shelf and hook are drawn that way."
         )
     if v["length"] < 10 * v["thickness"]:
         notes.append(

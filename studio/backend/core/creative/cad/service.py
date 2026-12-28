@@ -32,7 +32,11 @@ _SECONDS = 600
 _MAX_CODE = 200_000
 
 GUIDE = """\
-A wall shelf or bracket, a hook, a box with a lid, a plate with holes, a ring: build with 'ready' instead of a script.
+A wall shelf or bracket, a hook, a box with a lid, a plate with holes, a ring are already drawn, lying the right way to
+be printed, screw holes included. Do not draw them or work out how the layers run: build with the sizes, and stop reading:
+  {"action": "build", "name": "gancio", "ready": {"shape": "hook", "reach": 50, "thickness": 12, "width": 25, "screw": 4}}
+Its script is saved beside it: to change something the sizes do not cover, edit that. The rest is for anything else.
+
 Units are millimetres, Z is up. `from build123d import *` is already done. End the script with:
   parts = {"name": shape, ...}      one entry per separate object, each lying as it will be printed
   assembly = {"name": placed_shape} optional: the parts in their working position; overlaps are found

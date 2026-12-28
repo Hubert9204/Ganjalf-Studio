@@ -379,9 +379,10 @@ _TOOL_CREATIVE_SUITE_TIP = (
 # Ganjalf: the same outside Creative Studio, where only this tool of the suite is offered.
 _TOOL_CAD_TIP = (
     "A solid object to print in 3D, cut or machine is made with creative_cad, not with a mesh written in Python: "
-    "begin with its action guide and write the script at once, without working the coordinates out first; build "
-    "says what does not fit. When the object must hold something up or keep cool, work out its size with the "
-    "engineering tool. Say what you assumed about sizes the user did not give."
+    "a wall shelf or bracket, a hook, a box, a plate with holes, a ring is one call: build with name and ready, the "
+    "sizes only, nothing to draw. For any other object begin with its action guide and write the script at once, "
+    "without working the coordinates out first; build says what does not fit. When the object must hold something "
+    "up or keep cool, work out its size with the engineering tool. Say what you assumed about sizes the user did not give."
 )
 
 # Ganjalf: small models otherwise answer "make a game" with one Python script of coloured boxes.

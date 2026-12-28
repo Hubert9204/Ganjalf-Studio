@@ -164,3 +164,14 @@ def test_the_tool_offers_them_and_takes_no_code_with_them(tmp_path, monkeypatch)
     )
     assert "either code or ready" in said
     assert not list(tmp_path.iterdir())
+
+
+def test_the_guide_sends_there_first_with_a_call_that_works():
+    """Seen live: the guide was read, the hook was drawn by hand, and its layers were argued about for minutes."""
+    first = service.GUIDE.split("\n\n")[0]
+    call = next(line for line in first.splitlines() if line.strip().startswith("{"))
+    asked = json.loads(call)
+    assert asked["action"] == "build"
+    _, space, _ = run(asked["ready"])
+    assert "hook" in space["parts"]
+    assert service.GUIDE.index('"ready"') < service.GUIDE.index("Polyline")
