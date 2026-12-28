@@ -147,7 +147,7 @@ export function WorkingFolderPicker({
             ) : (
               <span className="truncate text-ui-12 text-muted-foreground">
                 {chosen
-                  ? "Tools read and write files here."
+                  ? t("chatUi.workingFolderToolsHere")
                   : t("chatUi.managedFolderHint")}
               </span>
             )}
@@ -204,7 +204,7 @@ export function WorkingFolderPicker({
               disabled={disabled || picking}
               onClick={() => void change(false)}
             >
-              Use managed folder
+              {t("chatUi.useManagedFolder")}
             </Button>
           )}
           <Button
@@ -224,15 +224,15 @@ export function WorkingFolderPicker({
           className="px-1 text-ui-11 text-muted-foreground"
           role={needsReselect ? "alert" : undefined}
         >
-          {needsReselect
-            ? "Choose the folder again to retry, or use the managed folder."
-            : !isTauri
-              ? isOwner
-                ? "Choosing a folder of the Ganjalf computer works on the local network, not through remote access. Otherwise use Ganjalf Desktop, or the managed folder."
-                : "Only the owner can choose a local working folder."
+          {t(
+            needsReselect
+              ? "chatUi.workingFolderReselect"
               : !isOwner
-                ? "Only the owner can choose a local working folder."
-                : "Folder selection is unavailable with this connection."}
+                ? "chatUi.workingFolderOwnerOnly"
+                : isTauri
+                  ? "chatUi.workingFolderUnavailable"
+                  : "chatUi.workingFolderRemote",
+          )}
         </p>
       )}
       {browsing && (
