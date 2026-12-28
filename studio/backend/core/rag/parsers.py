@@ -34,6 +34,10 @@ def mupdf_serialized(fn):
     return locked
 
 
+# After MUPDF_LOCK, which it takes from here.
+from .pdf_apart import apart  # noqa: E402
+
+
 @dataclass(frozen = True)
 class Page:
     """A unit of extracted text. ``page_number`` is 1-based (None if N/A)."""
@@ -837,7 +841,7 @@ def _pdf_form_field_lines(page) -> list[str]:
     return list(fields.values())
 
 
-@mupdf_serialized
+@apart(1800)
 def _pdf(
     source: str | bytes,
     want_images: bool,
@@ -927,7 +931,7 @@ def parse_pdf_bytes(data: bytes, *, max_pages: int | None = None) -> tuple[list[
     return pages, total_pages
 
 
-@mupdf_serialized
+@apart(600)
 def mupdf_document_text(path: str) -> str:
     """Paragraph text of a reflowable e-book only MuPDF reads (.mobi, .fb2)."""
     import pymupdf
@@ -994,7 +998,7 @@ def _figure_boxes(
     return keep
 
 
-@mupdf_serialized
+@apart(300, on_failure = list)
 def pages_with_figures(
     path: str,
     *,
@@ -1027,7 +1031,7 @@ def pages_with_figures(
         doc.close()
 
 
-@mupdf_serialized
+@apart(60, each = 60, on_failure = list)
 def render_pdf_figure_tiles(
     path: str,
     page_numbers,
@@ -1097,7 +1101,7 @@ def render_pdf_figure_tiles(
         doc.close()
 
 
-@mupdf_serialized
+@apart(60, each = 30, on_failure = dict)
 def render_pdf_pages(
     path: str,
     page_numbers,

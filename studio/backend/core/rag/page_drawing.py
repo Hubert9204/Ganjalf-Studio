@@ -98,7 +98,7 @@ def printed_part(page):
     return printed
 
 
-def _limit_memory_on_windows(child: subprocess.Popen):
+def _limit_memory_on_windows(child: subprocess.Popen, memory: int = _MEMORY):
     """The job object holding the child, to close when it has ended; None elsewhere, or when Windows refuses.
 
     Windows has no RLIMIT_AS: there the server sets the limit from outside, on the committed memory, a moment after
@@ -110,7 +110,7 @@ def _limit_memory_on_windows(child: subprocess.Popen):
         from core.inference.tools import _windows_job_capture
 
         job = _windows_job_capture(child)
-        if job is not None and not job.set_memory_limit(_MEMORY):
+        if job is not None and not job.set_memory_limit(memory):
             logger.warning("the memory of the process that draws a page could not be limited")
         return job
     except Exception:  # noqa: BLE001 - the time limit still holds

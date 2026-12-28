@@ -37,6 +37,8 @@ os.environ.setdefault("GANJALF_LLAMA_UPDATE_CHECK", "1")
 os.environ.setdefault("GANJALF_LANGUAGE_FIX", "0")
 # Nor does a reader of pages started by one test wake up in the database of the next (page_reading).
 os.environ.setdefault("RAG_READ_PAGES", "0")
+# A test that puts something in the place of MuPDF puts it in this process (test_ganjalf_pdf_apart.py turns it on).
+os.environ.setdefault("GANJALF_PDF_APART", "0")
 
 # Import the real loggers package first: test stubs without __path__ break
 # 'from loggers.media_progress import' when pytest runs from the repo root.

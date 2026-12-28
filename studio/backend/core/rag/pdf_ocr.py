@@ -10,7 +10,7 @@ import logging
 import os
 
 from . import config
-from .parsers import mupdf_serialized
+from .pdf_apart import apart
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +72,7 @@ def _ocr_textpage(page):
     )
 
 
-@mupdf_serialized
+@apart(300)
 def _ocr_page(path: str, number: int) -> str:
     import pymupdf
     with pymupdf.open(path) as doc:
@@ -103,7 +103,7 @@ def ocr_pages(
     return out
 
 
-@mupdf_serialized
+@apart(300, on_failure = lambda: ("", []))
 def ocr_image_blocks(path: str) -> tuple[str, list[dict]]:
     """A one-page image's text as ``ocr_pages`` reads it, and its text blocks with ``box``
     ``[x0, y0, x1, y1]`` as fractions of the page."""
