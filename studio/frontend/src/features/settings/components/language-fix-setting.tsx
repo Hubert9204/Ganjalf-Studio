@@ -32,7 +32,7 @@ const isChoice = (value: unknown): value is Choice =>
 /** What the server keeps, as one choice. */
 const readChoice = async (res: Response): Promise<Choice> => {
   const { enabled, parts } = await res.json();
-  return enabled ? (isChoice(parts) ? parts : "characters") : "off";
+  return enabled ? (isChoice(parts) ? parts : "both") : "off";
 };
 
 export function LanguageFixSetting() {
@@ -91,7 +91,7 @@ export function LanguageFixSetting() {
       hint={t("settings.resources.modelMemory.languageFixHint")}
     >
       <Select
-        value={choice ?? "characters"}
+        value={choice ?? "both"}
         disabled={choice === null || saving}
         onValueChange={(next) => {
           if (isChoice(next)) {

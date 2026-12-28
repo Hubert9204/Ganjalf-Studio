@@ -16,8 +16,11 @@ Two small adapters correct it, on different parts of the model, so they add up:
 Ganjalf loads them with that model: checked by their SHA-256, fetched once. Without network the model loads as
 before.
 
-Measured here, one request of ~10,000 tokens in Italian at temperature 1: 3 and ~20 Chinese slips without
-it, 0 with it. Off in Settings > Resources, or with GANJALF_LANGUAGE_FIX=0.
+Measured here on UD-Q6_K_XL at temperature 1. One request of ~10,000 tokens in Italian: 3 and ~20 Chinese slips
+without anything, 0 with the first. A guide of 3,200 to 3,900 words, twice each, foreign or garbled words: 14 and
+~10 with the first alone ("uovoaround", "insalate_"), 1 and 2 with both, at 35.0 tokens a second instead of 36.2.
+The 17 tasks of core/agent_eval, code included, went no worse with both. Off, or one of the two, in
+Settings > Resources; off with GANJALF_LANGUAGE_FIX=0.
 """
 
 from __future__ import annotations
@@ -37,7 +40,7 @@ logger = get_logger(__name__)
 SETTING_KEY = "language_fix"
 PARTS_KEY = "language_fix_parts"
 CHOICES = {"characters": ("characters",), "words": ("words",), "both": ("words", "characters")}
-DEFAULT_PARTS = "characters"
+DEFAULT_PARTS = "both"
 ENV = "GANJALF_LANGUAGE_FIX"
 # A start that waits for some MB on a dead line is worse than a slip.
 FETCH_SECONDS = 45.0

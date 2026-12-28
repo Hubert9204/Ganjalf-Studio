@@ -129,7 +129,7 @@ def test_the_switch_is_kept(adapter, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    ("chosen", "files"), [("characters", 1), ("words", 1), ("both", 2), ("nonsense", 1)]
+    ("chosen", "files"), [("characters", 1), ("words", 1), ("both", 2), ("nonsense", 2)]
 )
 def test_the_two_corrections_are_chosen_apart_and_go_in_one_flag(
     tmp_path, monkeypatch, chosen, files
