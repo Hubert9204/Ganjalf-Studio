@@ -108,6 +108,7 @@ _UNITS: dict[str, tuple[float, tuple[float, ...], bool]] = {
     "Ah": (3600, _dims(A = 1, s = 1), True),
     "min": (60, _dims(s = 1), False),
     "h": (3600, _dims(s = 1), False),
+    "day": (86400, _dims(s = 1), False),
     "rad": (1, _NONE, True),
     "deg": (math.pi / 180, _NONE, False),
     "rpm": (1 / 60, _dims(s = -1), False),
@@ -126,7 +127,24 @@ _ALIASES = {
     "%": "percent",
     "°": "deg",
     "l": "L",
+    **dict.fromkeys(("days", "giorno", "giorni"), "day"),
+    **dict.fromkeys(("hour", "hours", "ora", "ore"), "h"),
+    **dict.fromkeys(("minute", "minutes", "minuto", "minuti"), "min"),
+    **dict.fromkeys(("second", "seconds", "secondo", "secondi"), "s"),
 }
+# What a plain number may be counted in: the energy of a battery over that of a day is a number of days.
+_COUNTED = (
+    "day",
+    "days",
+    "giorno",
+    "giorni",
+    "times",
+    "volte",
+    "cycles",
+    "cicli",
+    "pieces",
+    "pezzi",
+)
 _PREFIXES = {
     "f": 1e-15, "p": 1e-12, "n": 1e-9, "u": 1e-6, "\u00b5": 1e-6, "\u03bc": 1e-6, "m": 1e-3, "c": 1e-2,
     "d": 1e-1, "k": 1e3, "M": 1e6, "G": 1e9, "T": 1e12,
@@ -507,6 +525,8 @@ def show(
         if quantity.dims != _UNITS["K"][1]:
             raise EngineeringError(f"{dims_text(quantity.dims)} is not a temperature")
         return f"{_number(quantity.value - 273.15)} degC"
+    if wanted in _COUNTED and quantity.plain:
+        return f"{_number(quantity.value)} {wanted}"
     if wanted:
         try:
             text = _NAMES.sub(lambda m: f"UN_({m.group(0)!r})", wanted.replace("^", "**"))

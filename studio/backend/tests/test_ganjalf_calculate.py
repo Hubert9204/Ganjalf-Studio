@@ -191,3 +191,31 @@ def test_a_level_can_be_asked_in_db():
 def test_what_is_no_level_is_not_called_one(step, why):
     with pytest.raises(programs.EngineeringError, match = why):
         calculate.simulate({"steps": [step]})
+
+
+def test_days_are_a_time_and_also_a_count():
+    said = calculate.simulate(
+        {
+            "steps": [
+                "battery = 12 V * 40 Ah in Wh",
+                "each_day = 60 Wh",
+                "lasts = 0.5 * battery / each_day in giorni",
+                "power = each_day / 1 day in W",
+                "long = 36 h in days",
+                "run = 100 L / (240 L/h) in minuti",
+            ]
+        }
+    )["results"]
+    assert said == {
+        "battery": "480 Wh",
+        "each_day": "216 kJ",
+        "lasts": "4 giorni",
+        "power": "2.5 W",
+        "long": "1.5 days",
+        "run": "25 minuti",
+    }
+    with pytest.raises(programs.EngineeringError, match = "cannot be shown in days"):
+        calculate.simulate({"steps": ["a = 5 V in days"]})
+    # Only what is counted: a plain number is not called volts.
+    with pytest.raises(programs.EngineeringError):
+        calculate.simulate({"steps": ["a = 5 V / 2 V in V"]})
