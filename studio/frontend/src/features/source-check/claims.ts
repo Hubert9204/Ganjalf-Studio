@@ -4,8 +4,21 @@
 // passages again and copies the words that decide. A model can be wrong about that too, so its "yes" counts only
 // if those words are in the passage, and the numbers of the sentence with them.
 
-import { pagesInText } from "../../components/assistant-ui/cited-pages.ts";
+import {
+  pagesInText,
+  withoutPages,
+} from "../../components/assistant-ui/cited-pages.ts";
 import { parseCitations } from "../../components/assistant-ui/citation-utils.ts";
+import {
+  type Decimal,
+  type Quantity,
+  decimalOf,
+  findIn,
+  hasDigits,
+  measured,
+  otherThan,
+  quantitiesIn,
+} from "./measures.ts";
 
 export interface Passage {
   filename: string;
@@ -16,8 +29,16 @@ export interface Claim {
   text: string;
   pages: number[];
   passages: Passage[];
+  /** How the whole answer writes its decimals, where one sentence cannot tell. */
+  decimal?: Decimal;
 }
-export type Verdict = "supported" | "contradicted" | "missing" | "numbers" | "unsure" | "unread";
+export type Verdict =
+  | "supported"
+  | "contradicted"
+  | "missing"
+  | "numbers"
+  | "unsure"
+  | "unread";
 export interface Judgement {
   verdict: Verdict;
   quote?: string;
@@ -36,6 +57,7 @@ interface Part {
 const MOST_CLAIMS = 24;
 const PASSAGE_CHARS = 6000;
 const FEWEST_WORDS = 4;
+const FEWEST_WITH_A_MEASURE = 2;
 // A dot after these does not end a sentence.
 const SHORT =
   /(?:^|[\s(])(?:pagg?|pp?|págs?|figg?|eqq?|es|cap|sez|sec|nr?|no|vol|ed|art|cfr|cf|vs|tab|abb|vgl|bzw|str|стр|с|e\.g|i\.e)\.$/iu;
@@ -57,7 +79,10 @@ const PLACE = /[([][^()[\]]*[)\]]/g;
 
 /** Only a place, "(book.pdf, p. 12)": it belongs to the sentence before. */
 function onlyAPlace(sentence: string): boolean {
-  return pagesInText(sentence).length > 0 && !LETTER.test(sentence.replace(PLACE, ""));
+  return (
+    pagesInText(sentence).length > 0 &&
+    !LETTER.test(sentence.replace(PLACE, ""))
+  );
 }
 
 export function sentences(text: string): string[] {
@@ -82,7 +107,8 @@ export function sentences(text: string): string[] {
 export function passagesRead(parts: readonly Part[]): Passage[] {
   const found = new Map<string, Passage>();
   for (const part of parts) {
-    if (part.type !== "tool-call" || part.toolName !== "search_knowledge_base") continue;
+    if (part.type !== "tool-call" || part.toolName !== "search_knowledge_base")
+      continue;
     for (const one of parseCitations(part.result)) {
       if (one.page == null || !one.text.trim()) continue;
       found.set(one.chunkId ?? `${one.filename}:${one.page}:${one.text}`, {
@@ -109,15 +135,23 @@ export function claimsOf(messages: readonly (readonly Part[])[]): Claim[] {
     .map((part) => part.text ?? "")
     .join("\n");
   const claims: Claim[] = [];
+  const decimal = decimalOf(answer);
   for (const text of sentences(answer)) {
     const pages = pagesInText(text);
     const words = text.replace(PLACE, " ").match(/\p{L}{2,}/gu) ?? [];
-    if (pages.length === 0 || words.length < FEWEST_WORDS) continue;
+    if (
+      pages.length === 0 ||
+      words.length <
+        (quantitiesIn(text).some((one) => one.unit)
+          ? FEWEST_WITH_A_MEASURE
+          : FEWEST_WORDS)
+    )
+      continue;
     let passages = read.filter((one) => pages.includes(one.page));
     const said = text.toLowerCase();
     const named = passages.filter((one) => said.includes(nameOf(one.filename)));
     if (named.length > 0) passages = named;
-    claims.push({ text, pages, passages });
+    claims.push({ text, pages, passages, ...(decimal && { decimal }) });
   }
   return claims.slice(0, MOST_CLAIMS);
 }
@@ -137,7 +171,9 @@ export function question(claim: Claim): string {
   const shown: string[] = [];
   for (const one of claim.passages) {
     if (room <= 0) break;
-    shown.push(`[${one.filename}, page ${one.page}]\n${one.text.slice(0, room)}`);
+    shown.push(
+      `[${one.filename}, page ${one.page}]\n${one.text.slice(0, room)}`,
+    );
     room -= one.text.length;
   }
   return `Sentence:\n${claim.text}\n\nPassages:\n${shown.join("\n\n")}`;
@@ -152,33 +188,82 @@ function bare(text: string): string {
     .replace(/[^\p{L}\p{N}]+/gu, "");
 }
 
-const NUMBER = /\d+(?:[.,'\u00a0\u202f ]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?/g;
+const LARGEST_IN_LETTERS = 12;
+/** Zero to twelve in letters. In another language the answer is "unsure", not a wrong yes. */
+const IN_LETTERS = [
+  "zero|null|cero|zéro",
+  "un|uno|una|one|ein|eine|einen|une",
+  "due|two|zwei|dos|deux",
+  "tre|three|drei|tres|trois",
+  "quattro|four|vier|cuatro|quatre",
+  "cinque|five|fünf|cinco|cinq",
+  "sei|six|sechs|seis",
+  "sette|seven|sieben|siete|sept",
+  "otto|eight|acht|ocho|huit",
+  "nove|nine|neun|nueve|neuf",
+  "dieci|ten|zehn|diez|dix",
+  "undici|eleven|elf|once|onze",
+  "dodici|twelve|zwölf|doce|douze",
+].map((words) => new RegExp(`(?<![\\p{L}])(?:${words})(?![\\p{L}])`, "iu"));
 
-function readings(written: string): number[] {
-  const digits = written.replace(/['\u00a0\u202f ]/g, "");
-  const values = new Set<number>([Number(digits.replace(",", "."))]);
-  // "1.500" is one and a half here and fifteen hundred there.
-  if (/^\d{1,3}(?:[.,]\d{3})+$/.test(digits)) values.add(Number(digits.replace(/[.,]/g, "")));
-  const both = /^(\d{1,3}(?:([.,])\d{3})+)[.,](\d+)$/.exec(digits);
-  if (both) values.add(Number(`${both[1].replace(/[.,]/g, "")}.${both[3]}`));
-  return [...values].filter(Number.isFinite);
-}
-
-/** The numbers of the sentence that no passage has. Small whole ones may be written in letters. */
-export function numbersNotThere(claim: Claim): string[] {
-  const there = new Set(
-    claim.passages.flatMap((one) => (one.text.match(NUMBER) ?? []).flatMap(readings)),
-  );
+function numbersOf(claim: Claim): Quantity[] {
   let said = claim.text;
   for (const one of claim.passages) {
     said = said.replaceAll(one.filename, " ");
-    said = said.replace(new RegExp(nameOf(one.filename).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"), " ");
+    said = said.replace(
+      new RegExp(
+        nameOf(one.filename).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+        "gi",
+      ),
+      " ",
+    );
   }
-  return (said.match(NUMBER) ?? []).filter((written) => {
-    const values = readings(written);
-    if (/^\d+$/.test(written) && (Number(written) <= 12 || claim.pages.includes(Number(written))))
-      return false;
-    return !values.some((value) => there.has(value));
+  const pages = new Set(claim.passages.map((one) => one.page));
+  return quantitiesIn(
+    withoutPages(said, pages, measured),
+    decimalOf(said) ?? claim.decimal,
+  );
+}
+
+function compared(claim: Claim): { absent: string[]; unclear: boolean } {
+  const there = claim.passages.flatMap((one) => quantitiesIn(one.text));
+  const absent: string[] = [];
+  let unclear = false;
+  for (const one of numbersOf(claim)) {
+    const found = findIn(one, there);
+    if (found === "there") continue;
+    const small =
+      !(one.unit || one.sign || one.doubtful) &&
+      /^\d+$/.test(one.written) &&
+      one.values[0] <= LARGEST_IN_LETTERS;
+    if (
+      small &&
+      claim.passages.some((passage) =>
+        IN_LETTERS[one.values[0]].test(passage.text),
+      )
+    )
+      continue;
+    if (found === "unclear" || small) unclear = true;
+    // The digits alone would puzzle where the page has them with another sign or unit.
+    else absent.push(hasDigits(one, there) ? one.written : one.digits);
+  }
+  return { absent, unclear };
+}
+
+/** The numbers of the sentence that no passage has, sign and unit included. */
+export const numbersNotThere = (claim: Claim): string[] =>
+  compared(claim).absent;
+
+/** The passage a quote is from. Letters and digits must match, and its numbers with their sign and unit. */
+function sourceOf(claim: Claim, quote: string): Passage | undefined {
+  const key = bare(quote);
+  if (key.length < 8) return undefined;
+  return claim.passages.find((one) => {
+    if (!bare(one.text).includes(key)) return false;
+    const there = quantitiesIn(one.text);
+    return quantitiesIn(quote, decimalOf(quote) ?? decimalOf(one.text)).every(
+      (number) => findIn(number, there) !== "absent",
+    );
   });
 }
 
@@ -192,15 +277,23 @@ export function judge(claim: Claim, reply: string): Judgement {
     return { verdict: "unsure" };
   }
   const quote = typeof said.quote === "string" ? said.quote.trim() : "";
-  const key = bare(quote);
-  const from = key.length >= 8 ? claim.passages.find((one) => bare(one.text).includes(key)) : undefined;
+  const from = sourceOf(claim, quote);
   const shown = from ? { quote, page: from.page } : {};
   if (said.verdict === "missing") return { verdict: "missing" };
   if (said.verdict === "contradicted")
-    return from ? { verdict: "contradicted", ...shown } : { verdict: "missing" };
+    return from
+      ? { verdict: "contradicted", ...shown }
+      : { verdict: "missing" };
   if (said.verdict !== "supported" || !from) return { verdict: "unsure" };
-  const numbers = numbersNotThere(claim);
-  return numbers.length > 0
-    ? { verdict: "numbers", numbers, ...shown }
-    : { verdict: "supported", ...shown };
+  const { absent, unclear } = compared(claim);
+  if (absent.length > 0)
+    return { verdict: "numbers", numbers: absent, ...shown };
+  // The page may have the number for something else: the words that decide have to agree with it too.
+  const decisive = quantitiesIn(
+    quote,
+    decimalOf(quote) ?? decimalOf(from.text),
+  );
+  if (unclear || numbersOf(claim).some((one) => otherThan(one, decisive)))
+    return { verdict: "unsure", ...shown };
+  return { verdict: "supported", ...shown };
 }

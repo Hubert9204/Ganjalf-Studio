@@ -17,15 +17,38 @@ const LONGEST_RANGE = 40;
 export function pagesInText(text: string): number[] {
   const found = new Set<number>();
   // Code and formulas hold numbers that are no page.
-  const plain = text.replace(/```[\s\S]*?(?:```|$)|`[^`\n]*`|\$\$[\s\S]*?\$\$/g, " ");
+  const plain = text.replace(
+    /```[\s\S]*?(?:```|$)|`[^`\n]*`|\$\$[\s\S]*?\$\$/g,
+    " ",
+  );
   for (const match of plain.matchAll(CITED)) {
     for (const range of match[1].matchAll(/(\d+)(?:\s*[-–]\s*(\d+))?/g)) {
       const from = Number(range[1]);
       const to = range[2] ? Number(range[2]) : from;
-      for (let page = from; page <= Math.min(to, from + LONGEST_RANGE); page++) found.add(page);
+      for (let page = from; page <= Math.min(to, from + LONGEST_RANGE); page++)
+        found.add(page);
     }
   }
   return [...found].sort((a, b) => a - b);
+}
+
+/**
+ * The text without its page references, to look at the other numbers it holds. "Pagina 2, 4600 ore" names one page:
+ * a number that has a measure after it, or is no page known here, stays.
+ */
+export function withoutPages(
+  text: string,
+  known: ReadonlySet<number>,
+  measured: (rest: string) => boolean,
+): string {
+  return text.replace(CITED, (whole: string, list: string, at: number) => {
+    const first = /^\d+(?:\s*[-–]\s*\d+)?/.exec(list)?.[0] ?? list;
+    const others = list.slice(first.length);
+    const rest = text.slice(at + whole.length);
+    if (measured(rest) || /^[.,]\d/.test(rest))
+      return ` ${list.slice(/^\d+/.exec(list)?.[0].length)}`;
+    return ` ${others.replace(/\d+/g, (number) => (known.has(Number(number)) ? " " : number))}`;
+  });
 }
 
 interface Part {
@@ -47,7 +70,8 @@ export function pagesRead(parts: readonly Part[]): Set<number> {
       }
     } else if (part.toolName === "view_document_page") {
       const page = Number((part.args as { page?: unknown } | undefined)?.page);
-      if (Number.isInteger(page) && !String(part.result).startsWith("Error")) read.add(page);
+      if (Number.isInteger(page) && !String(part.result).startsWith("Error"))
+        read.add(page);
     }
   }
   return read;
@@ -57,19 +81,26 @@ export function pagesRead(parts: readonly Part[]): Set<number> {
  * Pages the last answer refers to that the model never had before it. Empty where no page was read at
  * all: then the numbers are not about these documents.
  */
-export function pagesCitedUnread(messages: readonly (readonly Part[])[]): number[] {
+export function pagesCitedUnread(
+  messages: readonly (readonly Part[])[],
+): number[] {
   const read = pagesRead(messages.flat());
   if (read.size === 0) return [];
   // What the user wrote or a passage says can be repeated: only a number from nowhere is flagged.
-  const known = new Set(messages.slice(0, -1).flatMap((parts) => pagesInText(textOf(parts))));
+  const known = new Set(
+    messages.slice(0, -1).flatMap((parts) => pagesInText(textOf(parts))),
+  );
   for (const part of messages.flat()) {
-    if (part.type !== "tool-call" || part.toolName !== "search_knowledge_base") continue;
+    if (part.type !== "tool-call" || part.toolName !== "search_knowledge_base")
+      continue;
     for (const citation of parseCitations(part.result)) {
       for (const page of pagesInText(citation.text)) known.add(page);
     }
   }
   const answer = messages.at(-1) ?? [];
-  return pagesInText(textOf(answer)).filter((page) => !(read.has(page) || known.has(page)));
+  return pagesInText(textOf(answer)).filter(
+    (page) => !(read.has(page) || known.has(page)),
+  );
 }
 
 function textOf(parts: readonly Part[]): string {

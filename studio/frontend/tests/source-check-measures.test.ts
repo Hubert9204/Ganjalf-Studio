@@ -1,0 +1,225 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { claimsOf, judge } from "../src/features/source-check/claims.ts";
+import { findIn, quantitiesIn } from "../src/features/source-check/measures.ts";
+
+/** What comes of a model that says yes to everything and copies the page. */
+function yes(page: string, answer: string, quote = page) {
+  const search = {
+    type: "tool-call",
+    toolName: "search_knowledge_base",
+    result: `x__RAG_SOURCES__:${JSON.stringify([{ filename: "Dati.pdf", page: 3, text: page, chunkId: "1" }])}`,
+  };
+  const claim = claimsOf([[search, { type: "text", text: answer }]])[0];
+  return judge(claim, JSON.stringify({ verdict: "supported", quote }));
+}
+const compare = (said: string, page: string) => {
+  const [one, ...more] = quantitiesIn(said);
+  assert.ok(one && more.length === 0, `one quantity in "${said}"`);
+  return findIn(one, quantitiesIn(page));
+};
+
+test("another sign, value or prefix is never supported, whatever the model says", () => {
+  for (const [page, answer, number] of [
+    [
+      "La temperatura minima è di −47 °C.",
+      "La temperatura minima è +47 °C (pagina 3).",
+      "+47 °C",
+    ],
+    [
+      "La corrente nominale è di 9 A.",
+      "La corrente nominale è 5 A (pagina 3).",
+      "5",
+    ],
+    [
+      "La resistenza vale 100 kΩ.",
+      "La resistenza vale 100 Ω, pagina 3.",
+      "100 Ω",
+    ],
+    [
+      "La resistenza vale 100 Ω.",
+      "La resistenza vale 100 kΩ, pagina 3.",
+      "100 kΩ",
+    ],
+    [
+      "La potenza assorbita è 5 mW.",
+      "La potenza assorbita è 5 MW, pagina 3.",
+      "5 MW",
+    ],
+    [
+      "Il condensatore vale 10 nF.",
+      "Il condensatore vale 10 µF, pagina 3.",
+      "10 µF",
+    ],
+    ["La lunghezza è di 3 mm.", "A pagina 3 la lunghezza è 3 m.", "3 m"],
+    [
+      "La corrente di perdita è 2×10^-6 A.",
+      "La corrente di perdita è 2×10^6 A, pagina 3.",
+      "2×10^6",
+    ],
+  ]) {
+    const judged = yes(page, answer);
+    assert.deepEqual(
+      [judged.verdict, judged.numbers],
+      ["numbers", [number]],
+      answer,
+    );
+  }
+});
+
+test("a sign the quote changed does not come from the page", () => {
+  const page = "La temperatura minima è di −47 °C.";
+  assert.equal(
+    yes(
+      page,
+      "La temperatura minima è −47 °C, pagina 3.",
+      "La temperatura minima è di +47 °C",
+    ).verdict,
+    "unsure",
+  );
+});
+
+test("the number of something else on the page is not enough", () => {
+  const page = "La minima è di −47 °C. La massima è di +47 °C.";
+  assert.equal(
+    yes(
+      page,
+      "La temperatura minima è +47 °C, pagina 3.",
+      "La minima è di −47 °C",
+    ).verdict,
+    "unsure",
+  );
+  assert.equal(
+    yes(
+      page,
+      "La temperatura minima è −47 °C, pagina 3.",
+      "La minima è di −47 °C",
+    ).verdict,
+    "supported",
+  );
+});
+
+test("what converts exactly is the same quantity", () => {
+  for (const [said, page] of [
+    ["100 kΩ", "100000 Ω"],
+    ["0,1 MΩ", "100 kohm"],
+    ["1,5 km", "1500 m"],
+    ["1500 W", "1,5 kW"],
+    ["−47 °C", "-47 °C"],
+    ["meno 47 °C", "−47 °C"],
+    ["25 °C", "298,15 K"],
+    ["212 °F", "100 °C"],
+    ["36 km/h", "10 m/s"],
+    ["4,2 m³/h", "4.2 m3/h"],
+    ["4200 l/h", "4,2 m³/h"],
+    ["2,5e-3 A", "2,5 mA"],
+    ["2,5×10⁻³ A", "2.5 mA"],
+    ["10^-3 A", "1 mA"],
+    ["1500 rpm", "1500 giri/min"],
+    ["9,81 m/s²", "9.81 m·s^-2"],
+    ["5 N·m", "5 Nm"],
+    ["1 kWh", "3,6 MJ"],
+    ["2 ore", "120 min"],
+    ["10 microfarad", "10 microfarad"],
+    ["5 volt", "5 V"],
+    ["50%", "50 %"],
+    ["1 bar", "100 kPa"],
+  ]) {
+    assert.equal(compare(said, page), "there", `${said} = ${page}`);
+    assert.equal(compare(page, said), "there", `${page} = ${said}`);
+  }
+});
+
+test("what only looks alike is not", () => {
+  for (const [said, page] of [
+    ["5 Nm", "5 J"],
+    ["5 VA", "5 W"],
+    ["50 Hz", "50 rpm"],
+    ["5 °", "5 °C"],
+    ["10 m2", "10 m3"],
+    ["1 MiB", "1 MB"],
+    ["+5 V", "−5 V"],
+    ["0,5 mm", "0,05 mm"],
+  ]) {
+    assert.equal(compare(said, page), "absent", `${said} / ${page}`);
+  }
+});
+
+test("what can be read in two ways is left to the reader", () => {
+  for (const [said, page] of [
+    ["47 °C", "−47 °C"],
+    ["1.500 V", "1500 V"],
+    ["100 kΩ", "100 k"],
+    ["9 A", "9"],
+    ["10³ V", "x 103 V"],
+    ["±5 V", "5 V"],
+  ]) {
+    assert.notEqual(compare(said, page), "there", `${said} / ${page}`);
+  }
+  assert.equal(compare("47 °C", "−47 °C"), "unclear");
+  assert.equal(compare("1.500 V", "1500 V"), "unclear");
+  assert.equal(
+    yes(
+      "La temperatura arriva a −47 °C.",
+      "La temperatura arriva a 47 °C, pagina 3.",
+    ).verdict,
+    "unsure",
+  );
+});
+
+test("a hyphen between two numbers is no minus, and the unit goes for both", () => {
+  assert.equal(compare("20 °C", "da 10-20 °C"), "there");
+  assert.equal(compare("10 °C", "da 10 a 20 °C"), "there");
+  assert.equal(compare("-20 °C", "10-20 °C"), "unclear");
+  assert.equal(compare("-10 °C", "da -10 a +50 °C"), "there");
+  assert.equal(compare("+10 °C", "da -10 a +50 °C"), "absent");
+});
+
+test("a page number is one only where it is written as such", () => {
+  const page = "La corrente nominale è di 9 A.";
+  assert.equal(
+    yes(page, "La corrente nominale è 9 A (pagina 3).").verdict,
+    "supported",
+  );
+  assert.equal(
+    yes(page, "La corrente nominale è 3 A (pagina 3).").verdict,
+    "numbers",
+  );
+  assert.deepEqual(
+    yes(page, "Come dice pagina 3, 4600 ore è la durata prevista.").numbers,
+    ["4600"],
+  );
+  assert.deepEqual(
+    yes(page, "Come dice pagina 3, 14 A è la corrente nominale.").numbers,
+    ["14"],
+  );
+});
+
+test("a small number without a unit may be in letters on the page", () => {
+  assert.equal(
+    yes(
+      "Il quadro ha quattro uscite.",
+      "Il quadro elettrico ha 4 uscite, pagina 3.",
+    ).verdict,
+    "supported",
+  );
+  assert.equal(
+    yes(
+      "Il quadro ha quattro uscite.",
+      "Il quadro elettrico ha 5 uscite, pagina 3.",
+    ).verdict,
+    "unsure",
+  );
+});
+
+test("names with digits are no quantities", () => {
+  assert.deepEqual(
+    quantitiesIn("R1, QA77, IRF540N e l'articolo A4 di C++17").map(
+      (one) => one.written,
+    ),
+    [],
+  );
+});
