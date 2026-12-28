@@ -3421,7 +3421,10 @@ export const es419 = {
         noRamReserveHint:
           "Omite la carga mapeada en memoria en las compilaciones de Windows compatibles cuando el modelo está cargado por completo en la GPU, para que sus páginas no queden residentes. En caso contrario, conserva la carga mapeada en memoria. Los búferes de CPU necesarios pueden seguir usando RAM. Quita --no-mmap y --mlock.",
         languageFix: "Corrección lingüística de Qwen4",
-        languageFixHint: "Qwen4-35B cuela caracteres chinos y palabras inglesas en las respuestas en otros idiomas. Con el modelo se carga una pequeña corrección (18 MB, de LPFchan). Se aplica desde la próxima carga.",
+        languageFixHint: "Qwen4-35B cuela caracteres chinos y palabras inglesas en las respuestas en otros idiomas. Con el modelo se cargan una o dos pequeñas correcciones: «Caracteres» (de LPFchan) quita casi todos los caracteres chinos y «Palabras» (de Baguvics) casi todas las palabras extranjeras o deformadas. Juntas corrigen más, pero el texto sale algo más lento. Se aplica desde la próxima carga.",
+        languageFixCharacters: "Caracteres (18 MB)",
+        languageFixWords: "Palabras (44 MB)",
+        languageFixBoth: "Ambas",
         multiModel: "Mantener varios modelos cargados",
         openSystemSettings: "Abrir en Sistema",
         multiModelOff: "Desactivado",

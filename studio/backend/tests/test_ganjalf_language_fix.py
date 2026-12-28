@@ -21,9 +21,12 @@ def adapter(tmp_path, monkeypatch):
     monkeypatch.setenv(language_fix.ENV, "1")
     path = tmp_path / "fix.gguf"
     path.write_bytes(b"adapter")
-    [fix] = language_fix._FIXES
-    fix = dataclasses.replace(fix, sha256 = hashlib.sha256(b"adapter").hexdigest())
-    monkeypatch.setattr(language_fix, "_FIXES", (fix,))
+    monkeypatch.setattr(language_fix, "parts", lambda: "characters")
+    fixes = tuple(
+        dataclasses.replace(fix, sha256 = hashlib.sha256(b"adapter").hexdigest())
+        for fix in language_fix._FIXES
+    )
+    monkeypatch.setattr(language_fix, "_FIXES", fixes)
     monkeypatch.setattr("utils.utils.hf_env_offline", lambda: False)
     asked, here = [], {"yes": True}
 
@@ -71,7 +74,7 @@ def test_it_is_fetched_once_at_a_fixed_revision(adapter):
     here["yes"] = False
     for _ in range(2):
         assert language_fix.args_for(["Qwen4-35B-A3B-GGUF"], None) == ["--lora", str(path)]
-    [fix] = language_fix._FIXES
+    [fix] = [one for one in language_fix._FIXES if one.part == "characters"]
     assert asked == [(fix.repo, fix.revision, local) for local in (True, False, True)]
 
 
@@ -123,6 +126,37 @@ def test_the_switch_is_kept(adapter, monkeypatch):
     assert not language_fix.enabled()
     with pytest.raises(ValueError):
         language_fix.set_enabled("no")
+
+
+@pytest.mark.parametrize(
+    ("chosen", "files"), [("characters", 1), ("words", 1), ("both", 2), ("nonsense", 1)]
+)
+def test_the_two_corrections_are_chosen_apart_and_go_in_one_flag(
+    tmp_path, monkeypatch, chosen, files
+):
+    monkeypatch.setenv(language_fix.ENV, "1")
+    monkeypatch.setattr("storage.studio_db.get_app_setting", lambda key, default: chosen)
+
+    def fetched(fix, **_):
+        return str(tmp_path / fix.filename)
+
+    monkeypatch.setattr(language_fix, "path_for", fetched)
+    flag, value = language_fix.args_for(["Qwen4-35B-A3B-GGUF"], None)
+    assert flag == "--lora" and len(value.split(",")) == files
+    # One that cannot be had does not take the other with it.
+    monkeypatch.setattr(
+        language_fix, "path_for", lambda fix, **_: None if fix.part == "words" else "/c.gguf"
+    )
+    left = language_fix.args_for(["Qwen4-35B-A3B-GGUF"], None)
+    assert left == ([] if chosen == "words" else ["--lora", "/c.gguf"])
+
+
+def test_only_a_known_part_is_kept(monkeypatch):
+    kept = {}
+    monkeypatch.setattr("storage.studio_db.upsert_app_settings", kept.update)
+    assert language_fix.set_parts("both") == "both" and kept == {language_fix.PARTS_KEY: "both"}
+    with pytest.raises(ValueError):
+        language_fix.set_parts("all")
 
 
 @pytest.mark.parametrize("adapters", [True, False])

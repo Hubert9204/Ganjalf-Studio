@@ -1002,6 +1002,8 @@ class ModelMemoryResponse(BaseModel):
 
 class LanguageFixBody(BaseModel):
     enabled: bool
+    # Left out by a page that does not know it: what was chosen stays.
+    parts: Optional[Literal["characters", "words", "both"]] = None
 
 
 class VramBudgetPayload(BaseModel):
@@ -2320,7 +2322,7 @@ def get_model_memory(current_subject: str = Depends(get_current_subject)) -> Mod
 @_owner_settings_router.get("/language-fix", response_model = LanguageFixBody)
 def get_language_fix(current_subject: str = Depends(get_current_subject)) -> LanguageFixBody:
     from core.inference import language_fix
-    return LanguageFixBody(enabled = language_fix.enabled())
+    return LanguageFixBody(enabled = language_fix.enabled(), parts = language_fix.parts())
 
 
 @_owner_settings_router.put("/language-fix", response_model = LanguageFixBody)
@@ -2331,7 +2333,9 @@ def update_language_fix(
     from core.inference import language_fix
 
     language_fix.set_enabled(payload.enabled)
-    return LanguageFixBody(enabled = language_fix.enabled())
+    if payload.parts is not None:
+        language_fix.set_parts(payload.parts)
+    return LanguageFixBody(enabled = language_fix.enabled(), parts = language_fix.parts())
 
 
 @_owner_settings_router.put("/model-memory", response_model = ModelMemoryResponse)

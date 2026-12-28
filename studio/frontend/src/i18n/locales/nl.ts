@@ -3420,7 +3420,10 @@ export const nl = {
         noRamReserveHint:
           "Slaat geheugengemapt laden over op ondersteunde Windows-builds wanneer het model volledig naar de GPU is overgeheveld, zodat de pagina's niet resident worden gehouden. Anders blijft geheugengemapt laden behouden. Vereiste CPU-buffers kunnen nog steeds RAM gebruiken. Laat --no-mmap en --mlock weg.",
         languageFix: "Taalcorrectie voor Qwen4",
-        languageFixHint: "Qwen4-35B laat Chinese tekens en Engelse woorden in antwoorden in andere talen sluipen. Met het model wordt een kleine correctie (18 MB, van LPFchan) geladen. Geldt vanaf de volgende keer laden.",
+        languageFixHint: "Qwen4-35B laat Chinese tekens en Engelse woorden in antwoorden in andere talen sluipen. Met het model worden een of twee kleine correcties geladen: ‘Tekens’ (van LPFchan) haalt bijna alle Chinese tekens weg, ‘Woorden’ (van Baguvics) bijna alle vreemde of verminkte woorden. Samen helpen ze het meest, maar de tekst komt iets langzamer. Geldt vanaf de volgende keer laden.",
+        languageFixCharacters: "Tekens (18 MB)",
+        languageFixWords: "Woorden (44 MB)",
+        languageFixBoth: "Beide",
         multiModel: "Meerdere modellen geladen houden",
         openSystemSettings: "Openen in Systeem",
         multiModelOff: "Uit",

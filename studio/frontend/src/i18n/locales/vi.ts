@@ -3381,7 +3381,10 @@ export const vi = {
         noRamReserveHint:
           "Bỏ qua nạp ánh xạ bộ nhớ trên các bản Windows được hỗ trợ khi mô hình được chuyển hoàn toàn sang GPU, để các trang của nó không bị giữ thường trú. Nếu không, vẫn giữ nạp ánh xạ bộ nhớ. Các bộ đệm CPU bắt buộc vẫn có thể dùng RAM. Bỏ --no-mmap và --mlock.",
         languageFix: "Sửa lỗi ngôn ngữ của Qwen4",
-        languageFixHint: "Qwen4-35B chèn chữ Hán và từ tiếng Anh vào câu trả lời bằng ngôn ngữ khác. Một bản sửa nhỏ (18 MB, của LPFchan) được tải cùng mô hình. Có hiệu lực từ lần tải tiếp theo.",
+        languageFixHint: "Qwen4-35B chèn chữ Hán và từ tiếng Anh vào câu trả lời bằng ngôn ngữ khác. Một hoặc hai bản sửa nhỏ được tải cùng mô hình: “Ký tự” (của LPFchan) loại hầu hết chữ Hán, “Từ” (của Baguvics) loại hầu hết từ ngoại lai hoặc bị méo. Dùng cả hai sửa được nhiều nhất, nhưng văn bản ra chậm hơn một chút. Có hiệu lực từ lần tải tiếp theo.",
+        languageFixCharacters: "Ký tự (18 MB)",
+        languageFixWords: "Từ (44 MB)",
+        languageFixBoth: "Cả hai",
         multiModel: "Giữ nhiều mô hình cùng được nạp",
         openSystemSettings: "Mở trong Hệ thống",
         multiModelOff: "Tắt",

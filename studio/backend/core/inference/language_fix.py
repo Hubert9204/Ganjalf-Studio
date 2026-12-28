@@ -4,9 +4,17 @@
 """Qwen4-35B-A3B slips Chinese characters and English words into answers in other languages
 (QwenLM/Qwen4#15), and then imitates itself. It is in the weights: sampling makes it rarer, no more.
 
-A small adapter (LPFchan, Apache 2.0, 18 MB) corrects the output layer by the language being written, and
-leaves English, code, Chinese when wanted and tool calls as they are. Ganjalf loads it with that model:
-a fixed revision, checked by its SHA-256, fetched once. Without network the model loads as before.
+Two small adapters correct it, on different parts of the model, so they add up:
+
+* ``characters`` (LPFchan, Apache 2.0, 18 MB) lowers foreign characters at the output layer, by the language
+  being written, and leaves English, code, Chinese when wanted and tool calls as they are;
+* ``words`` (Baguvics, Apache 2.0, 44 MB) was trained on the model's own answers with and without a slip. Its
+  author measured, on 270 answers in 15 languages: 123 with a slip without anything, 68 with the first, 34 with
+  this one, 18 with both; text comes some 8% slower, and code asked for in another language broke in 2 answers
+  of 84, in 6 with both.
+
+Ganjalf loads them with that model: checked by their SHA-256, fetched once. Without network the model loads as
+before.
 
 Measured here, one request of ~10,000 tokens in Italian at temperature 1: 3 and ~20 Chinese slips without
 it, 0 with it. Off in Settings > Resources, or with GANJALF_LANGUAGE_FIX=0.
@@ -27,8 +35,11 @@ from loggers import get_logger
 logger = get_logger(__name__)
 
 SETTING_KEY = "language_fix"
+PARTS_KEY = "language_fix_parts"
+CHOICES = {"characters": ("characters",), "words": ("words",), "both": ("words", "characters")}
+DEFAULT_PARTS = "characters"
 ENV = "GANJALF_LANGUAGE_FIX"
-# A start that waits for 18 MB on a dead line is worse than a slip.
+# A start that waits for some MB on a dead line is worse than a slip.
 FETCH_SECONDS = 45.0
 
 
@@ -39,16 +50,27 @@ class Fix:
     revision: str
     filename: str
     sha256: str
+    part: str = "characters"
 
 
 # The published quants of the base model only: a fine-tune speaks its own way, and the ones named after a
 # fix carry it already.
+_QWEN4 = re.compile(
+    r"^qwen4-35b-a3b(?:-(?:gguf|mtp|ud|i?q\d\w*|bf16|f16|xs|xl|\d{5}-of-\d{5}))*(?:\.gguf)?$",
+    re.IGNORECASE,
+)
 _FIXES = (
     Fix(
-        re.compile(
-            r"^qwen4-35b-a3b(?:-(?:gguf|mtp|ud|i?q\d\w*|bf16|f16|xs|xl|\d{5}-of-\d{5}))*(?:\.gguf)?$",
-            re.IGNORECASE,
-        ),
+        _QWEN4,
+        "Baguvics/Qwen4-35B-A3B-langleak-fix-LoRA",
+        # Its author publishes the checksum and not the revision: another file under this name is refused.
+        "main",
+        "Qwen4-35B-A3B-langleak-fix-LoRA-v1.0-F16.gguf",
+        "1a92e5505c3eb7e90ee7830d0c8d2e0d2b8f1093bcf6f14ebdcc5c698bf69330",
+        "words",
+    ),
+    Fix(
+        _QWEN4,
         "LPFchan/Qwen4-35B-A3B-Multilingual-Fix-LoRA",
         "7aa8b663942e660f6b672b4584799778d4dac50c",
         "qwen4-35b-a3b-multilingual-fix.gguf",
@@ -82,12 +104,33 @@ def set_enabled(value: Any) -> bool:
     return value
 
 
-def fix_for(tails: Iterable[str]) -> Optional[Fix]:
-    """The fix of a model, from the names it goes by (``_model_name_tails``): all must be the base model's."""
+def parts() -> str:
+    """Which of the corrections are wanted, one of ``CHOICES``."""
+    try:
+        from storage.studio_db import get_app_setting
+        from utils.account_context import OWNER, run_as
+        kept = run_as(OWNER, get_app_setting, PARTS_KEY, None)
+    except Exception:  # noqa: BLE001 - an unreadable setting never stops a load
+        kept = None
+    return kept if kept in CHOICES else DEFAULT_PARTS
+
+
+def set_parts(value: Any) -> str:
+    if value not in CHOICES:
+        raise ValueError(f"The language fix has these parts: {', '.join(CHOICES)}.")
+    from storage.studio_db import upsert_app_settings
+
+    upsert_app_settings({PARTS_KEY: value})
+    return value
+
+
+def fixes_for(tails: Iterable[str]) -> list[Fix]:
+    """The fixes of a model, from the names it goes by (``_model_name_tails``): all must be the base model's."""
     names = [t for t in tails if t]
     if not names:
-        return None
-    return next((f for f in _FIXES if all(f.names.match(n) for n in names)), None)
+        return []
+    wanted = CHOICES[parts()]
+    return [f for f in _FIXES if f.part in wanted and all(f.names.match(n) for n in names)]
 
 
 def _sound(path: Path, fix: Fix) -> bool:
@@ -136,7 +179,7 @@ def path_for(fix: Fix, *, cancel_event: Optional[threading.Event] = None) -> Opt
         except Exception as error:  # noqa: BLE001
             logger.info("The language fix could not be downloaded (%s)", error)
 
-    logger.info("Downloading the language fix of this model (18 MB): %s", fix.repo)
+    logger.info("Downloading a language fix of this model: %s", fix.repo)
     worker = threading.Thread(target = fetch, name = "language-fix", daemon = True)
     worker.start()
     worker.join(FETCH_SECONDS)
@@ -154,13 +197,15 @@ def args_for(
     cancel_event: Optional[threading.Event] = None,
 ) -> list[str]:
     """What to add to the server's command. An adapter the user passes is the user's choice: none is added."""
-    fix = fix_for(tails)
-    if fix is None or not enabled():
+    fixes = fixes_for(tails)
+    if not fixes or not enabled():
         return []
     if any(str(a).split("=", 1)[0] in {"--lora", "--lora-scaled"} for a in extra_args or ()):
         return []
-    path = path_for(fix, cancel_event = cancel_event)
-    return ["--lora", path] if path else []
+    found = [path_for(fix, cancel_event = cancel_event) for fix in fixes]
+    # One flag for all: llama-server warns that of two only the last counts.
+    paths = [path for path in found if path]
+    return ["--lora", ",".join(paths)] if paths else []
 
 
 def without(cmd: list[str], args: list[str]) -> list[str]:

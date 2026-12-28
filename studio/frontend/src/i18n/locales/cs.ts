@@ -3397,7 +3397,10 @@ export const cs = {
         noRamReserveHint:
           "Na podporovaných sestaveních Windows vynechá načítání mapované do paměti, když je model celý přesunutý na GPU, takže jeho stránky nezůstávají rezidentní. Jinak načítání mapované do paměti zachová. Nezbytné vyrovnávací paměti CPU mohou RAM využívat i nadále. Vypouští --no-mmap a --mlock.",
         languageFix: "Jazyková oprava Qwen4",
-        languageFixHint: "Qwen4-35B vkládá čínské znaky a anglická slova do odpovědí v jiných jazycích. S modelem se načte malá oprava (18 MB, autor LPFchan). Platí od příštího načtení.",
+        languageFixHint: "Qwen4-35B vkládá čínské znaky a anglická slova do odpovědí v jiných jazycích. S modelem se načte jedna nebo dvě malé opravy: „Znaky“ (autor LPFchan) odstraní téměř všechny čínské znaky, „Slova“ (autor Baguvics) téměř všechna cizí nebo zkomolená slova. Společně opraví nejvíc, text ale vychází o něco pomaleji. Platí od příštího načtení.",
+        languageFixCharacters: "Znaky (18 MB)",
+        languageFixWords: "Slova (44 MB)",
+        languageFixBoth: "Obě",
         multiModel: "Ponechat více modelů načtených",
         openSystemSettings: "Otevřít v části Systém",
         multiModelOff: "Vypnuto",

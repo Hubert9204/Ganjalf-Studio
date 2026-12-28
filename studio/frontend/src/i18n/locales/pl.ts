@@ -3415,7 +3415,10 @@ export const pl = {
         noRamReserveHint:
           "Pomija wczytywanie mapowane w pamięci w obsługiwanych kompilacjach Windows, gdy model jest w pełni odciążony na GPU, więc jego strony nie są utrzymywane w pamięci. W przeciwnym razie zachowuje wczytywanie mapowane w pamięci. Wymagane bufory CPU nadal mogą używać RAM. Usuwa --no-mmap i --mlock.",
         languageFix: "Korekta językowa Qwen4",
-        languageFixHint: "Qwen4-35B wplata chińskie znaki i angielskie słowa do odpowiedzi w innych językach. Z modelem ładowana jest mała korekta (18 MB, autor LPFchan). Działa od następnego ładowania.",
+        languageFixHint: "Qwen4-35B wplata chińskie znaki i angielskie słowa do odpowiedzi w innych językach. Z modelem ładowana jest jedna lub dwie małe korekty: „Znaki” (autor LPFchan) usuwa prawie wszystkie chińskie znaki, a „Słowa” (autor Baguvics) prawie wszystkie obce lub zniekształcone słowa. Razem poprawiają najwięcej, ale tekst pojawia się nieco wolniej. Działa od następnego ładowania.",
+        languageFixCharacters: "Znaki (18 MB)",
+        languageFixWords: "Słowa (44 MB)",
+        languageFixBoth: "Obie",
         multiModel: "Zachowuj wiele wczytanych modeli",
         openSystemSettings: "Otwórz w System",
         multiModelOff: "Wyłączone",

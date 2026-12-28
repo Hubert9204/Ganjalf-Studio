@@ -3376,7 +3376,10 @@ export const tr = {
         noRamReserveHint:
           "Desteklenen Windows derlemelerinde model tamamen GPU'ya aktarıldığında bellek eşlemeli yüklemeyi atlar, böylece sayfaları bellekte tutulmaz. Aksi halde bellek eşlemeli yükleme korunur. Gerekli CPU arabellekleri yine de RAM kullanabilir. --no-mmap ve --mlock seçeneklerini kaldırır.",
         languageFix: "Qwen4 dil düzeltmesi",
-        languageFixHint: "Qwen4-35B, diğer dillerdeki yanıtlara Çince karakterler ve İngilizce sözcükler karıştırır. Modelle birlikte küçük bir düzeltme (18 MB, LPFchan) yüklenir. Bir sonraki yüklemeden itibaren geçerlidir.",
+        languageFixHint: "Qwen4-35B, diğer dillerdeki yanıtlara Çince karakterler ve İngilizce sözcükler karıştırır. Modelle birlikte bir ya da iki küçük düzeltme yüklenir: “Karakterler” (LPFchan) Çince karakterlerin çoğunu, “Sözcükler” (Baguvics) yabancı veya bozuk sözcüklerin çoğunu giderir. Birlikte daha çok düzeltirler, ancak metin biraz daha yavaş gelir. Bir sonraki yüklemeden itibaren geçerlidir.",
+        languageFixCharacters: "Karakterler (18 MB)",
+        languageFixWords: "Sözcükler (44 MB)",
+        languageFixBoth: "İkisi de",
         multiModel: "Birden fazla modeli yüklü tut",
         openSystemSettings: "Sistem'de aç",
         multiModelOff: "Kapalı",
