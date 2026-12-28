@@ -95,9 +95,57 @@ function onlyAPlace(sentence: string): boolean {
   );
 }
 
+const RULE = /^\s*\|?\s*:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)*\|?\s*$/;
+const LISTED = /^\d{1,4}(?:\s*[-–,]\s*\d{1,4})*$/;
+const cells = (row: string) =>
+  row
+    .trim()
+    .replace(/^\||\|$/g, "")
+    .split("|")
+    .map(plain);
+
+/** A table that names the pages in its head, "Valore | Pagina 2 | Pagina 4" or "Valore | Pagina", with the page in each
+ *  row: a row by itself would name none, and go unchecked. */
+function withPagesInRows(lines: string[]): string[] {
+  const out: string[] = [];
+  for (let n = 0; n < lines.length; n++) {
+    const head = cells(lines[n]);
+    const paged = head.map((cell, at) => at > 0 && pagesInText(cell).length > 0);
+    const asked = head.findIndex(
+      (cell) =>
+        cell !== "" &&
+        !/[\s\d]/.test(cell) &&
+        pagesInText(cell).length === 0 &&
+        pagesInText(`${cell} 7`).length > 0,
+    );
+    const isHead = lines[n].includes("|") && RULE.test(lines[n + 1] ?? "") && lines[n + 1].includes("|");
+    if (!isHead || (asked < 0 && !paged.includes(true))) {
+      out.push(lines[n]);
+      continue;
+    }
+    for (n += 2; n < lines.length && lines[n].includes("|"); n++) {
+      const row = cells(lines[n]);
+      if (asked >= 0) {
+        const others = row.filter((_, at) => at !== asked).join(" | ");
+        out.push(
+          LISTED.test(row[asked] ?? "")
+            ? `${others} (${head[asked]} ${row[asked]})`
+            : lines[n],
+        );
+        continue;
+      }
+      for (const [at, cell] of row.entries())
+        if (paged[at] && /[\p{L}\p{N}]/u.test(cell))
+          out.push(`${row[0]}: ${cell} (${head[at]})`);
+    }
+    n -= 1;
+  }
+  return out;
+}
+
 export function sentences(text: string): string[] {
   const out: string[] = [];
-  for (const line of text.replace(code, "\n").split("\n")) {
+  for (const line of withPagesInRows(text.replace(code, "\n").split("\n"))) {
     let held = "";
     const here: string[] = [];
     for (const piece of plain(line).split(/(?<=[.!?…])\s+/u)) {

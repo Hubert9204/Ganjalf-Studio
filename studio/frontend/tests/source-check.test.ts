@@ -51,6 +51,38 @@ test("the sentences that name a page read here are the ones to check", () => {
   assert.deepEqual(claimsOf([[said("La tenuta si cambia ogni 6400 ore, pagina 2.")]]), []);
 });
 
+test("a table that names the pages in its head has them in every row", () => {
+  // As the model writes it, seen live: two pages that say different things, side by side.
+  const beside = [
+    "| Valore | Pagina 2 | Pagina 4 |",
+    "|---|:---:|---|",
+    "| Temperatura massima della giunzione | **150 °C** | 125 °C |",
+    "| Resistenza termica verso l'aria | 31 °C/W | — |",
+    "",
+    "Va chiarito quale fa fede.",
+  ].join("\n");
+  assert.deepEqual(sentences(beside), [
+    "Temperatura massima della giunzione: 150 °C (Pagina 2)",
+    "Temperatura massima della giunzione: 125 °C (Pagina 4)",
+    "Resistenza termica verso l'aria: 31 °C/W (Pagina 2)",
+    "Va chiarito quale fa fede.",
+  ]);
+  const column = [
+    "| Grandezza | Valore | Pag. |",
+    "| --- | --- | --- |",
+    "| Corrente massima | 2,6 A | 1 |",
+    "| Coppia delle viti | 0,6 N·m | 2, 4 |",
+    "| Colore della scatola | rosso | - |",
+  ].join("\n");
+  assert.deepEqual(sentences(column), [
+    "Corrente massima | 2,6 A (Pag. 1)",
+    "Coppia delle viti | 0,6 N·m (Pag. 2, 4)",
+    "Colore della scatola | rosso | -",
+  ]);
+  const plainTable = "| Nome | Valore |\n|---|---|\n| Portata | 4 l/min |";
+  assert.deepEqual(sentences(plainTable), ["Nome | Valore", "--- | ---", "Portata | 4 l/min"]);
+});
+
 test("an abbreviation does not end a sentence", () => {
   assert.deepEqual(sentences("Come si vede a pag. 12 e in fig. 3 il valore sale. Poi scende."), [
     "Come si vede a pag. 12 e in fig. 3 il valore sale.",
