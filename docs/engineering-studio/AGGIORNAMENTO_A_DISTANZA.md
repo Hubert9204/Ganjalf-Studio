@@ -47,6 +47,16 @@ Il `MainPID` dell'unità non basta: è `bash`, il lanciatore, non il server. E `
 server di colpo. (Corretto in `scripts/ganjalf-launch.sh`: ora il server lo riceve una volta sola, anche spegnendo il computer o con Ctrl+C, e il lanciatore esce dopo di lui. Un secondo Ctrl+C lo
 chiude ancora di colpo.) Lo script manda **un solo** SIGTERM, al server; non manda mai SIGKILL.
 
+## Quale versione segue
+
+Update resta sul ramo in cui si trova la cartella di Ganjalf: non lo cambia mai. Per passare a `main` una volta sola, dal terminale del computer:
+
+```
+cd ~/Ganjalf-Studio && git fetch origin main:main && git checkout main
+```
+
+Rifiuta, senza toccare nulla, se in quel `main` ci sono commit che non stanno su GitHub. Da lì in poi i tre comandi lavorano su `main` e non serve più il terminale.
+
 ## Che cosa fa Update
 
 Le impostazioni si leggono, e la chiusura si aspetta, solo da un'unità `ganjalf-update-*`. Se Ganjalf è stato avviato a mano, il terminale o il servizio in cui gira non si tocca: la prima versione,

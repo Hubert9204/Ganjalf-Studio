@@ -1,14 +1,13 @@
 # Collaudo sul computer del proprietario
 
-Servono il ramo installato e, per le simulazioni, i programmi:
+Servono Ganjalf aggiornato e, per le simulazioni, i programmi:
 
 ```
 sudo dnf install ngspice iverilog ghdl gtkwave tesseract tesseract-langpack-ita
-cd ~/Ganjalf-Studio && git fetch && git checkout engineering-studio && git pull && bash scripts/ganjalf-launch.sh
+cd ~/Ganjalf-Studio && git checkout main && git pull --ff-only && bash scripts/ganjalf-launch.sh
 ```
 
-Per tornare alla versione normale: `git checkout main`, poi lo stesso avvio. L'indice della knowledge base viene adeguato alla prima apertura; tornando
-indietro le ricerche continuano a funzionare, senza le forme italiane.
+Le prove qui sotto sono state fatte sul ramo `engineering-studio`, unito a `main` il 28 dicembre 2026.
 
 | # | Prova | Passa se |
 |---|---|---|

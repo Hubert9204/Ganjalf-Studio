@@ -1,7 +1,7 @@
 # Engineering Studio e knowledge base avanzata
 
 Suite per problemi tecnici, studio, elettronica, simulazioni, firmware e documenti tecnici, dentro Ganjalf. La knowledge base resta una
-funzione di tutto Ganjalf. Il lavoro sta nel ramo `engineering-studio`.
+funzione di tutto Ganjalf. Dal 28 dicembre 2026 sta in `main`; il ramo `engineering-studio`, dove è nata, è concluso.
 
 | Documento | Contenuto |
 |---|---|

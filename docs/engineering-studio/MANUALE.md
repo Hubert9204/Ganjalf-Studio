@@ -190,13 +190,13 @@ Gli altri account non vedono le tue chat né i tuoi documenti. Tutto resta sul c
 
 ## Per chi ospita Ganjalf
 
-Serve la versione `engineering-studio`. Se nel menu di un account non trovi «Cartelle da consultare», sta girando quella normale.
+Serve `main` dal 28 dicembre 2026 in poi. Se nel menu di un account non trovi «Cartelle da consultare», sta girando una versione precedente: aggiornala.
 
-### Avviare la versione giusta
+### Installare e avviare
 
 ```
 sudo dnf install ngspice iverilog ghdl gtkwave tesseract tesseract-langpack-ita
-cd ~/Ganjalf-Studio && git fetch && git checkout engineering-studio && git pull && bash scripts/ganjalf-launch.sh
+cd ~/Ganjalf-Studio && git checkout main && git pull --ff-only && bash scripts/ganjalf-launch.sh
 ```
 
 ### Creare l’accesso

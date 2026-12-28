@@ -29,7 +29,7 @@ Sono quelli scritti in [PIANO.md](PIANO.md) prima di cominciare. Non sono stati 
 | M3: 0 pagine inesistenti citate su 40 risposte | **sì**, 0 su 40 |
 | «Segnala un errore» | **sì** |
 
-Undici su undici. Il merge in `main` aspetta l'approvazione esplicita del proprietario.
+Undici su undici. Il proprietario ha approvato il merge il 28 dicembre 2026 alle 02:12: `main` è passato da `4357686` a `7393117`, 110 commit, senza riscriverne nessuno.
 
 ## Fatto nella notte del 24/12
 
