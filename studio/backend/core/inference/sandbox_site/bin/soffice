@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Ganjalf: LibreOffice for the tools of a guest account, to convert documents.
+
+LibreOffice opens a local socket to find a copy of itself already running. A guest's tools may open none, since a
+socket would reach the whole computer, and it waited for ever. Its own library does the same conversion without one.
+Only the first on PATH where that rule applies; anywhere else the real program answers.
+"""
+
+import ctypes
+import os
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+USAGE = "soffice --headless --convert-to FORMAT[:FILTER[:OPTIONS]] [--outdir FOLDER] FILE..."
+
+
+class Kit(ctypes.Structure):
+    pass
+
+
+class Document(ctypes.Structure):
+    pass
+
+
+# The first entries of LibreOfficeKitClass and LibreOfficeKitDocumentClass, which only ever grow at the end.
+class KitCalls(ctypes.Structure):
+    _fields_ = [
+        ("size", ctypes.c_size_t),
+        ("destroy", ctypes.CFUNCTYPE(None, ctypes.POINTER(Kit))),
+        ("load", ctypes.CFUNCTYPE(ctypes.POINTER(Document), ctypes.POINTER(Kit), ctypes.c_char_p)),
+        ("error", ctypes.CFUNCTYPE(ctypes.c_void_p, ctypes.POINTER(Kit))),
+    ]
+
+
+class DocumentCalls(ctypes.Structure):
+    _fields_ = [
+        ("size", ctypes.c_size_t),
+        ("destroy", ctypes.CFUNCTYPE(None, ctypes.POINTER(Document))),
+        (
+            "save",
+            ctypes.CFUNCTYPE(
+                ctypes.c_int,
+                ctypes.POINTER(Document),
+                ctypes.c_char_p,
+                ctypes.c_char_p,
+                ctypes.c_char_p,
+            ),
+        ),
+    ]
+
+
+Kit._fields_ = [("calls", ctypes.POINTER(KitCalls))]
+Document._fields_ = [("calls", ctypes.POINTER(DocumentCalls))]
+
+
+def program_folder():
+    """Where the installed LibreOffice keeps its library."""
+    mine = os.path.dirname(os.path.realpath(__file__))
+    elsewhere = [p for p in os.environ.get("PATH", "").split(os.pathsep) if os.path.realpath(p) != mine]
+    for name in ("soffice", "libreoffice"):
+        found = shutil.which(name, path=os.pathsep.join(elsewhere))
+        if not found:
+            continue
+        folder = os.path.dirname(os.path.realpath(found))
+        for library in ("libmergedlo.so", "libsofficeapp.so"):
+            if os.path.isfile(os.path.join(folder, library)):
+                return folder, library
+    return None, None
+
+
+def asked(arguments):
+    """(format, folder, files), or None for anything that is not a conversion."""
+    target, folder, files = None, ".", []
+    rest = iter(arguments)
+    for word in rest:
+        name, _, value = word.partition("=")
+        name = "--" + name.lstrip("-") if name.startswith("-") else name
+        if name == "--convert-to":
+            target = value or next(rest, None)
+        elif name == "--outdir":
+            folder = value or next(rest, ".")
+        elif name.startswith("--infilter") or name.startswith("--env:") or name.startswith("--no"):
+            continue
+        elif name in ("--headless", "--invisible", "--norestore", "--writer", "--calc", "--impress", "--draw"):
+            continue
+        elif word.startswith("-"):
+            return None
+        else:
+            files.append(word)
+    return (target, folder, files) if target and files else None
+
+
+def main():
+    program, library = program_folder()
+    if program is None:
+        print("LibreOffice is not installed on this computer.", file=sys.stderr)
+        return 127
+    wanted = asked(sys.argv[1:])
+    if wanted is None:
+        print(f"Here LibreOffice only converts files: {USAGE}", file=sys.stderr)
+        return 2
+    target, folder, files = wanted
+    ending, _, rest = target.partition(":")
+    options = rest.partition(":")[2]
+    os.makedirs(folder, exist_ok=True)
+    os.environ["SAL_USE_VCLPLUGIN"] = "svp"
+    profile = tempfile.mkdtemp(prefix="office-")
+    # The extensions installed for everybody are kept outside what a guest can read, and it stops there.
+    os.environ["UNO_SHARED_PACKAGES_CACHE"] = Path(profile, "shared").as_uri()
+    status = 0
+    try:
+        start = ctypes.CDLL(os.path.join(program, library), mode=ctypes.RTLD_GLOBAL).libreofficekit_hook_2
+        start.restype, start.argtypes = ctypes.POINTER(Kit), [ctypes.c_char_p, ctypes.c_char_p]
+        kit = start(program.encode(), Path(profile).as_uri().encode())
+        if not kit:
+            print("LibreOffice could not start.", file=sys.stderr)
+            return 1
+        calls = kit.contents.calls.contents
+
+        def why():
+            text = calls.error(kit)
+            return ctypes.string_at(text).decode("utf-8", "replace") if text else "unknown reason"
+
+        for name in files:
+            source = Path(name).resolve()
+            result = Path(folder).resolve() / f"{source.stem}.{ending}"
+            document = calls.load(kit, source.as_uri().encode()) if source.is_file() else None
+            if not document:
+                print(f"Error: {name} could not be loaded: {why() if source.is_file() else 'no such file'}")
+                status = 1
+                continue
+            document_calls = document.contents.calls.contents
+            done = document_calls.save(
+                document, result.as_uri().encode(), ending.encode(), options.encode() or None
+            )
+            if done and result.is_file():
+                print(f"convert {source} -> {result}")
+            else:
+                print(f"Error: {name} could not be saved as {ending}: {why()}")
+                status = 1
+            document_calls.destroy(document)
+    finally:
+        shutil.rmtree(profile, ignore_errors=True)
+        sys.stdout.flush()
+        sys.stderr.flush()
+    # The library's own threads never end: leave without waiting for them.
+    os._exit(status)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

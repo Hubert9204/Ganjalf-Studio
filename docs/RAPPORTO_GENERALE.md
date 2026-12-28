@@ -42,6 +42,10 @@ Il 28 dicembre alle 02:12 il ramo di Engineering Studio è entrato in `main` (`7
 | Caricamento a pezzi e proprietario (A12, A13) | la fine non ricontrollava di chi fosse; due inizi insieme potevano superare i limiti | stesso controllo dell'accesso di ogni richiesta, anche sulla destinazione; ammissione una alla volta | `55c9558` | no: test sul server intero |
 | Numeri controllati sulla pagina (C10) | segni, unità e prefissi persi | uguali solo se si convertono esattamente; nel dubbio «non chiaro» | `0aab3d9` | da fare: finora un modello finto che dice sempre sì |
 | Oggetti di casa rifiutati come fossero strutture | un gancio per uno zaino: «non posso dimensionarlo» | la regola parla di gru e paranchi; mensole e ganci si calcolano, con la prova da fare prima di usarli | `0581eed` | difetto visto dal vivo; da rivedere |
+| Forme già disegnate per il CAD (G2) | il modello disegnava una mensola angolo per angolo, a mente | mensola, gancio, scatola con coperchio, piastra, anello: si danno le misure | `08dd9ff` | da fare; costruite davvero in locale, undici varianti, nessun avviso |
+| Da dove viene una risposta (C5) | non si vedeva | una riga: documenti, web, tutti e due, o niente trovato | `1789350` | da fare |
+| LibreOffice nella sandbox | si chiudeva all'avvio (proprietario) o restava fermo (ospite) | converte i documenti in tutti e due i casi | `4f8b7de`, seguente | difetto visto dal vivo; da rivedere |
+| Comando scaduto | segnato «Completato» | segnato come errore | seguente | difetto visto dal vivo |
 | Pezzo da stampare in 3D chiesto in una chat qualunque (G2) | tre minuti di geometria a mente, un pezzo fatto a mano, note di montaggio inventate | conto, modello 3D controllato e relazione Word da una frase sola | `7957f7f`, `0863387` | sì, su localhost: vedi sotto |
 
 ## Collaudo generale attraverso Cloudflare
@@ -86,6 +90,10 @@ Stesso PC, versione `3418a30`. Il proprietario su localhost, l'account di prova 
 | Pagina Immagini a scheda occupata dal proprietario | **rifiutata subito, in inglese.** Corretto: aspetta il turno. Da rivedere |
 | Il proprietario carica Qwen mentre l'ospite genera un'immagine | **rifiutato allo stesso modo.** Corretto insieme. Da rivedere |
 | Richiesta sola di oltre due minuti | arrivata |
+| Socket di Docker e D-Bus da un programma dell'ospite | rifiutati tutti e tre: non può nemmeno crearne uno |
+| Mensola da stampare con conti e relazione Word, in una frase | riuscita: 8 mm, momento 785 N·mm e tensione 1,05 MPa ricontrollati a mano. Circa 13 minuti, quasi tutti a disegnare a mente; il primo pezzo aveva una costola staccata, vista e corretta dal modello |
+| Gancio per uno zaino da 6 kg | **rifiutato** come fosse una struttura. Corretto in `0581eed`, da rivedere |
+| Relazione Word convertita in PDF per contarne le pagine | **quattro minuti fermi.** LibreOffice aspettava un socket che agli ospiti è vietato. Corretto senza togliere il divieto, da rivedere |
 
 ## Tre rilievi di una revisione indipendente
 

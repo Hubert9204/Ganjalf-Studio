@@ -10817,6 +10817,9 @@ def _spawn_behind_sandbox_shims(prepared, popen_kwargs):
     return proc
 
 
+_GUEST_PROGRAMS = os.path.join(_SANDBOX_SITE_DIR, "bin")
+
+
 def _account_confinement():
     """Confinement for the acting account's next child: None for owner, raises if unavailable."""
     return account_confinement(_SANDBOX_SITE_DIR)
@@ -10836,6 +10839,10 @@ def _apply_confinement(confinement, popen_kwargs: dict, argv: list) -> list:
     if network:
         popen_kwargs["env"] = {**(popen_kwargs.get("env") or os.environ), **network}
     if confinement.preexec is not None and sys.platform != "win32":
+        # Programs that wait for ever without the local sockets a guest cannot open, done in another way.
+        env = dict(popen_kwargs.get("env") or os.environ)
+        env["PATH"] = os.pathsep.join((_GUEST_PROGRAMS, env.get("PATH") or os.defpath))
+        popen_kwargs["env"] = env
         popen_kwargs["preexec_fn"] = partial(
             _run_preexecs, popen_kwargs.get("preexec_fn"), confinement.preexec
         )
