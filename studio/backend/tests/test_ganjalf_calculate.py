@@ -278,3 +278,42 @@ def test_values_without_steps_are_answered_with_an_example_that_works():
         calculate.simulate({"Av": "10 (adimensionale)", "R1": "4700 ohm"})
     example = json.loads(str(said.value).split("included: ", 1)[1])
     assert calculate.simulate(example)["results"]["R2"] == "42.3 kohm"
+
+
+@pytest.mark.parametrize(
+    "step, value",
+    [
+        # Seen live: 66.16 degC, without a word.
+        ("rise = 1.05 W * 50 degC/W in degC", "52.5 degC"),
+        ("rise = 1.05 W * 50 °C/W in °C", "52.5 degC"),
+        ("rise = 1.05 W * 50 degC/W", "52.5 K"),
+        ("rise = 1.05 W * 50 K/W in degC", "52.5 degC"),
+        ("hot = 40 degC + 1.05 W * 50 degC/W in degC", "92.5 degC"),
+        ("drop = 60 degC - 40 degC in degC", "20 degC"),
+        ("lost = 0.5 W/degC * (60 degC - 40 degC)", "10 W"),
+        ("wall = 3 W/(m^2*degC) * 10 m^2 * (20 degC - 5 degC)", "450 W"),
+        ("mean = (20 degC + 30 degC)/2 in degC", "25 degC"),
+        ("R = (85 degC - 40 degC) / 1.5 W in K/W", "30 K/W"),
+    ],
+)
+def test_a_rise_of_temperature_is_not_a_temperature(step, value):
+    said = calculate.simulate({"steps": [step]})
+    assert list(said["results"].values()) == [value]
+    assert "note" not in said
+
+
+def test_a_temperature_that_multiplies_is_told():
+    said = calculate.simulate({"steps": ["Q = 0.5 W/K * 20 degC", "twice = Q*2"]})
+    assert said["note"].startswith("Q: a value in degC was taken as a temperature")
+    # An ideal gas wants exactly that: right, and the note says how it was read.
+    gas = calculate.simulate(
+        {"steps": ["n = 101325 Pa * 1 m^3 / (8.314 J/(mol*K) * 20 degC) in mol"]}
+    )
+    assert gas["results"]["n"].startswith("41.57")
+
+
+def test_tolerances_of_a_rise():
+    said = calculate.simulate(
+        {"steps": ["P = 1 W", "rise = P * 50 degC/W in degC"], "tolerances": {"P": 10}}
+    )
+    assert said["worst_cases"]["rise"] == "45 degC to 55 degC"

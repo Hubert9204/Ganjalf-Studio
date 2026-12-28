@@ -320,18 +320,41 @@ _NUMBER_UNIT = re.compile(
 _NAMES = re.compile(_WORD)
 
 
+def _is_unit(name: str) -> bool:
+    try:
+        unit(name)
+    except EngineeringError:
+        return name == "degC"
+    return True
+
+
+# Where 0 degC lies, under a name nobody can write. Moved by one degree it tells a temperature from a difference.
+_ZERO = "\0zero"
+_KELVIN = 273.15
+
+
+def _zero(names: dict[str, Quantity]) -> float:
+    return names[_ZERO].value if _ZERO in names else _KELVIN
+
+
 def _source(text: str) -> str:
     text = text.replace("^", "**").replace("·", "*").replace("×", "*").replace("−", "-")
+    text = text.replace("°C", "degC").replace("℃", "degC")
 
     def quantity(match: re.Match) -> str:
         number, name, power, rest = match.groups()
         if not name:
             return number
+        if name == "degC" and rest and _is_unit(_NAMES.search(rest).group(0)):  # type: ignore[union-attr]
+            # 50 degC/W is fifty degrees more for each watt, not 323 kelvin.
+            name = "K"
         # "3 in ..." is cut off before; a name after a number is always its unit.
         head = f"UP_({name!r}, {power!r})" if power else f"U_({name!r})"
         return f"({number}*{head}{_NAMES.sub(joined, rest)})"
 
     def joined(match: re.Match) -> str:
+        if match.group(0) == "degC":
+            return "UN_('K')"
         # Multiplied straight on, V or C is rather a quantity left without a value: 100 nF*V^2.
         multiplied = (
             match.string[: match.start()].endswith("*") and "(" not in match.string[: match.start()]
@@ -386,7 +409,9 @@ def _evaluate(
             and ast.unparse(below_zero.right) == "U_('degC')"
         ):
             # -5 degC is five degrees below zero, not minus 278 K.
-            return Quantity(273.15 - _evaluate(below_zero.left, names, below).value, _UNITS["K"][1])
+            return Quantity(
+                _zero(names) - _evaluate(below_zero.left, names, below).value, _UNITS["K"][1]
+            )
         inner = _evaluate(node.operand, names, below)
         return Quantity(-inner.value, inner.dims) if isinstance(node.op, ast.USub) else inner
     if isinstance(node, ast.BinOp):
@@ -399,7 +424,7 @@ def _evaluate(
         ):
             number, name = _evaluate(node.left, names, below), right.args[0].value  # type: ignore[attr-defined]
             if name == "degC":
-                return Quantity(number.value + 273.15, _UNITS["K"][1])
+                return Quantity(number.value + _zero(names), _UNITS["K"][1])
             size = unit(name)
             return Quantity(number.value * size.value, size.dims)
         a, b = _evaluate(node.left, names, below), _evaluate(right, names, below)
@@ -469,8 +494,12 @@ def _read(text: str, number: int) -> Step:
     return Step(name or f"step{number}", tree, (shown_in or "").strip(), text.strip())
 
 
-def _run(steps: list[Step], factors: dict[str, float]) -> dict[str, Quantity]:
-    names: dict[str, Quantity] = {}
+def _run(
+    steps: list[Step],
+    factors: dict[str, float],
+    zero: float = _KELVIN,
+) -> dict[str, Quantity]:
+    names: dict[str, Quantity] = {_ZERO: Quantity(zero)}
     for number, step in enumerate(steps, 1):
         try:
             found = _evaluate(step.tree, names)
@@ -514,6 +543,7 @@ def show(
     quantity: Quantity,
     wanted: str = "",
     level: bool = False,
+    difference: bool = False,
 ) -> str:
     if wanted == "dB":
         if not quantity.plain or not level:
@@ -521,10 +551,10 @@ def show(
                 "for a result in dB write db(ratio of amplitudes) or dbp(ratio of powers)"
             )
         return f"{_number(quantity.value)} dB"
-    if wanted == "degC":
+    if wanted in ("degC", "°C", "℃"):
         if quantity.dims != _UNITS["K"][1]:
             raise EngineeringError(f"{dims_text(quantity.dims)} is not a temperature")
-        return f"{_number(quantity.value - 273.15)} degC"
+        return f"{_number(quantity.value - (0 if difference else _KELVIN))} degC"
     if wanted in _COUNTED and quantity.plain:
         return f"{_number(quantity.value)} {wanted}"
     if wanted:
@@ -549,6 +579,32 @@ def show(
     scale = 10.0**power
     letter = "" if power == 0 else next(p for v, p in prefix.items() if math.isclose(v, scale))
     return f"{_number(quantity.value / scale)} {letter}{name}"
+
+
+def _temperatures(steps: list[Step], names: dict[str, Quantity]) -> tuple[set[str], list[str]]:
+    """The results that are a difference of temperature, and the first ones where a temperature multiplies."""
+    if "degC" not in " ".join(
+        step.text.replace("°C", "degC").replace("℃", "degC") for step in steps
+    ):
+        return set(), []
+    try:
+        moved = _run(steps, {}, _KELVIN + 1)
+    except EngineeringError:
+        return set(), []
+    differences: set[str] = set()
+    whole: list[str] = []
+    for step in steps:
+        here = names[step.name]
+        shift = moved[step.name].value - here.value
+        still = abs(shift) <= 1e-9 * max(1.0, abs(here.value))
+        if here.dims == _UNITS["K"][1]:
+            if still:
+                differences.add(step.name)
+            elif not math.isclose(shift, 1, rel_tol = 1e-6):
+                whole.append(step.name)
+        elif not still:
+            whole.append(step.name)
+    return differences, whole[:1]
 
 
 def _without_two_pi(steps: list[Step], names: dict[str, Quantity]) -> list[str]:
@@ -626,10 +682,13 @@ def simulate(
         raise EngineeringError("; ".join(unread[:6]))
     names = _run(steps, {})
     levels = _levels(steps)
+    differences, taken_whole = _temperatures(steps, names)
     results = {}
     for number, step in enumerate(steps, 1):
         try:
-            results[step.name] = show(names[step.name], step.shown_in, step.name in levels)
+            results[step.name] = show(
+                names[step.name], step.shown_in, step.name in levels, step.name in differences
+            )
         except EngineeringError as exc:
             raise EngineeringError(f"step {number} ({step.text[:80]}): {exc}") from None
     answer: dict = {"ok": True, "results": results}
@@ -639,6 +698,11 @@ def simulate(
         notes.append(
             f"{', '.join(twice)}: 'in %' already multiplies by 100, and the step multiplies by 100 too. "
             "Without '* 100' the result is a hundred times smaller."
+        )
+    if taken_whole:
+        notes.append(
+            f"{', '.join(taken_whole)}: a value in degC was taken as a temperature, 20 degC = 293.15 K. If a "
+            "difference was meant, write 20 K, or subtract the two temperatures."
         )
     radians = _without_two_pi(steps, names)
     if radians:
@@ -674,7 +738,10 @@ def _worst(steps: list[Step], tolerances: Any) -> dict:
             if name not in high or found.value > high[name].value:
                 high[name] = found
     levels = _levels(steps)
-    shown = lambda found, step: show(found[step.name], step.shown_in, step.name in levels)  # noqa: E731
+    differences, _ = _temperatures(steps, _run(steps, {}))
+    shown = lambda found, step: show(  # noqa: E731
+        found[step.name], step.shown_in, step.name in levels, step.name in differences
+    )
     return {
         step.name: f"{shown(low, step)} to {shown(high, step)}"
         for step in steps

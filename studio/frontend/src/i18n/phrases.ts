@@ -74,6 +74,14 @@ export const PHRASES: Record<string, TranslationKey> = {
   "Waiting for the graphics card…": "modelLoad.waiting",
   "It is busy with other work. This model loads by itself as soon as it is free.": "modelLoad.waitingNote",
   "Cancel load": "modelLoad.cancelLoad",
+  // The remote and local network pages.
+  "Starting…": "networkWords.starting",
+  "Stopping…": "networkWords.stopping",
+  "Launch managed": "networkWords.byLaunch",
+  "Settings managed": "networkWords.bySettings",
+  "Unavailable": "networkWords.unavailable",
+  "Authentication is required for LAN API requests.": "networkWords.keylessOff",
+  "Cloudflare is slow to publish the new URL. Ganjalf keeps trying for 10 minutes; there's nothing to do on your side.": "networkWords.slow",
   // What the chat says in a notice.
   "Waiting for model to finish loading…": "notices.waitingForModel",
   "A model is still loading": "notices.stillLoading",
@@ -82,6 +90,7 @@ export const PHRASES: Record<string, TranslationKey> = {
   "Check that the server is running, then send again.": "notices.checkServer",
   "Loading a model…": "notices.loadingOne",
   "Loading last used model.": "notices.lastUsed",
+  "Loading last used model…": "notices.lastUsed",
   "Auto-selecting the smallest downloaded model.": "notices.smallest",
   "No model loaded": "notices.noModel",
   "Pick a model in the top bar, then retry.": "notices.pickModel",

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { usePanelText } from "@/i18n/panel-text";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -43,9 +44,9 @@ type RemoteAccessOperation = "start" | "stop" | "auto";
 
 const STATE_LABEL: Record<RemoteAccessStatus["state"], string> = {
   off: "Off",
-  starting: "Starting",
+  starting: "Starting…",
   online: "Online",
-  stopping: "Stopping",
+  stopping: "Stopping…",
   error: "Error",
 };
 
@@ -70,6 +71,7 @@ function stateDotClass(state?: RemoteAccessStatus["state"]): string {
 
 function AccessStatus({ status }: { status: RemoteAccessStatus | null }) {
   const t = useT();
+  const shown = usePanelText();
   const owner = status?.managedBy ? OWNER_LABEL[status.managedBy] : null;
   return (
     <output
@@ -84,9 +86,9 @@ function AccessStatus({ status }: { status: RemoteAccessStatus | null }) {
         : status?.state === "online"
           ? t("networkAccess.on")
           : status
-            ? STATE_LABEL[status.state]
-            : "Unavailable"}
-      {owner ? ` · ${owner}` : ""}
+            ? shown(STATE_LABEL[status.state])
+            : shown("Unavailable")}
+      {owner ? ` · ${shown(owner)}` : ""}
     </output>
   );
 }
@@ -126,6 +128,7 @@ function StatusMessage({
   message?: string | null;
   destructive?: boolean;
 }) {
+  const shown = usePanelText();
   if (!message) {
     return null;
   }
@@ -136,7 +139,7 @@ function StatusMessage({
         destructive ? "text-destructive" : "text-muted-foreground",
       )}
     >
-      {message}
+      {shown(message)}
     </p>
   );
 }
@@ -323,9 +326,9 @@ export function RemoteAccessSection() {
     busy !== null || (stopAction ? !status?.canStop : !status?.canStart);
   const actionLabel =
     busy === "start"
-      ? "Starting…"
+      ? t("networkWords.starting")
       : busy === "stop"
-        ? "Stopping…"
+        ? t("networkWords.stopping")
         : stopAction
           ? t("networkAccess.stop")
           : t("networkAccess.start");

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { usePanelText } from "@/i18n/panel-text";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -83,6 +84,7 @@ function stateDotClass(state?: LanAccessStatus["state"]): string {
 
 function AccessStatus({ status }: { status: LanAccessStatus | null }) {
   const t = useT();
+  const shown = usePanelText();
   const owner = status?.managedBy ? OWNER_LABEL[status.managedBy] : null;
   return (
     <output
@@ -97,9 +99,9 @@ function AccessStatus({ status }: { status: LanAccessStatus | null }) {
         : status?.state === "online"
           ? t("networkAccess.on")
           : status
-            ? STATE_LABEL[status.state]
-            : "Unavailable"}
-      {owner ? ` · ${owner}` : ""}
+            ? shown(STATE_LABEL[status.state])
+            : shown("Unavailable")}
+      {owner ? ` · ${shown(owner)}` : ""}
     </output>
   );
 }
@@ -109,6 +111,7 @@ function KeylessScopeBadge({
 }: {
   scope?: LanAccessStatus["keylessScope"];
 }) {
+  const t = useT();
   const on = scope === "inference" || scope === "full";
   return (
     <span
@@ -128,7 +131,7 @@ function KeylessScopeBadge({
         ? "Inference"
         : scope === "full"
           ? "Local full"
-          : "Off"}
+          : t("networkAccess.off")}
     </span>
   );
 }
@@ -246,6 +249,7 @@ function LanUrlPanel({ status }: { status: LanAccessStatus | null }) {
 
 export function LanAccessSection() {
   const t = useT();
+  const shown = usePanelText();
   const portErrorId = useId();
   const addressErrorId = useId();
   const [status, setStatus] = useState<LanAccessStatus | null>(null);
@@ -354,10 +358,10 @@ export function LanAccessSection() {
       }
     } catch {
       if (operation === "port") {
-        setPortError("Could not save the LAN port.");
+        setPortError(t("networkWords.portNotSaved"));
       }
       if (operation === "addresses") {
-        setAddressError("Could not save the LAN addresses.");
+        setAddressError(t("networkWords.addressesNotSaved"));
       }
       // polling resumes below and reconciles the visible state
     } finally {
@@ -428,9 +432,9 @@ export function LanAccessSection() {
     (stopAction ? !status?.canStop : !status?.canStart || addressesDirty);
   const actionLabel =
     busy === "start"
-      ? "Starting…"
+      ? t("networkWords.starting")
       : busy === "stop"
-        ? "Stopping…"
+        ? t("networkWords.stopping")
         : stopAction
           ? t("networkAccess.stop")
           : t("networkAccess.start");
@@ -495,7 +499,7 @@ export function LanAccessSection() {
               >
                 {portErrorVisible
                   ? portInvalid
-                    ? "Enter a port from 1 to 65535."
+                    ? t("networkWords.badPort")
                     : portError
                   : null}
               </span>
@@ -549,7 +553,7 @@ export function LanAccessSection() {
                   !portDirty
                 }
               >
-                Save
+                {t("runSettings.save")}
               </Button>
             </div>
           </SettingsRow>
@@ -568,7 +572,7 @@ export function LanAccessSection() {
                 >
                   {addressErrorVisible
                     ? addressesEmpty
-                      ? "Tick at least one address, or use Automatic."
+                      ? t("networkWords.tickOne")
                       : addressError
                     : null}
                 </span>
@@ -606,7 +610,7 @@ export function LanAccessSection() {
                     addressesReadOnly || addressesEmpty || !addressesDirty
                   }
                 >
-                  Save
+                  {t("runSettings.save")}
                 </Button>
               </div>
             </SettingsRow>
@@ -620,7 +624,7 @@ export function LanAccessSection() {
                 <legend className="sr-only">LAN addresses to use</legend>
                 {addressChoices.length === 0 ? (
                   <span className="text-xs text-muted-foreground">
-                    No network address found on this machine.
+                    {t("networkWords.noAddress")}
                   </span>
                 ) : null}
                 {addressChoices.map((choice) => (
@@ -645,17 +649,17 @@ export function LanAccessSection() {
                       </code>
                       {choice.public ? (
                         <span className="text-xs text-destructive">
-                          Public internet address
+                          {t("networkWords.publicAddress")}
                         </span>
                       ) : null}
                       {choice.hostOnly ? (
                         <span className="text-xs text-muted-foreground">
-                          Virtual network on this machine
+                          {t("networkWords.virtualNetwork")}
                         </span>
                       ) : null}
                       {choice.detected ? null : (
                         <span className="text-xs text-muted-foreground">
-                          Not on this machine right now
+                          {t("networkWords.notHere")}
                         </span>
                       )}
                     </label>
@@ -666,8 +670,8 @@ export function LanAccessSection() {
           </>
         ) : null}
         <SettingsRow
-          label="Keyless API status"
-          description={keylessLanAccessDescription(status)}
+          label={t("networkWords.keyless")}
+          description={shown(keylessLanAccessDescription(status))}
         >
           <KeylessScopeBadge scope={status?.keylessScope} />
         </SettingsRow>

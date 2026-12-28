@@ -23,7 +23,7 @@ test("every phrase leads to a text", () => {
 
 test("a notice says in English what is written in the code", () => {
   // Two notices share one text; the others are the same, so nothing changes for who reads English.
-  const shared = new Set(["Another model is already loading"]);
+  const shared = new Set(["Another model is already loading", "Loading last used model…"]);
   for (const [text, key] of Object.entries(PHRASES)) {
     if (key.startsWith("notices.") && !shared.has(text)) assert.equal(english(key), text);
   }
