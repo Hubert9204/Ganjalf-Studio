@@ -310,7 +310,7 @@ export function ChatBackgroundControls() {
 						disabled={!ready || busy}
 						onClick={() => input.current?.click()}
 					>
-						{!(value && !automatic) && (
+						{!value && (
 							<HugeiconsIcon
 								icon={Upload01Icon}
 								strokeWidth={1.75}
@@ -320,7 +320,7 @@ export function ChatBackgroundControls() {
 						)}
 						{busy
 							? t("common.loading")
-							: t(value && !automatic ? "chatBackground.replace" : "chatBackground.upload")}
+							: t(value ? "chatBackground.replace" : "chatBackground.upload")}
 					</Button>
 					{value && (
 						<Button
