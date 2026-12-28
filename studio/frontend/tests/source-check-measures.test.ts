@@ -151,6 +151,12 @@ test("what converts exactly is the same quantity", () => {
     ["5 N·m", "5 Nm"],
     ["1 kWh", "3,6 MJ"],
     ["2 ore", "120 min"],
+    ["3 giorni", "72 ore"],
+    ["72 h", "3 days"],
+    ["2 settimane", "14 giorni"],
+    ["1 giorno", "1440 minuti"],
+    ["2 anni", "24 mesi"],
+    ["6 mesi", "6 months"],
     ["10 microfarad", "10 microfarad"],
     ["5 volt", "5 V"],
     ["50%", "50 %"],
@@ -171,6 +177,11 @@ test("what only looks alike is not", () => {
     ["1 MiB", "1 MB"],
     ["+5 V", "−5 V"],
     ["0,5 mm", "0,05 mm"],
+    ["72 giorni", "72 ore"],
+    ["3 giorni", "3 settimane"],
+    ["2 anni", "2 mesi"],
+    ["6 mesi", "72 ore"],
+    ["2 anni", "3 anni"],
   ]) {
     assert.equal(compare(said, page), "absent", `${said} / ${page}`);
   }
@@ -184,17 +195,56 @@ test("what can be read in two ways is left to the reader", () => {
     ["9 A", "9"],
     ["10³ V", "x 103 V"],
     ["±5 V", "5 V"],
+    // A month is no number of days, and a day of work is not twenty-four hours.
+    ["30 giorni", "1 mese"],
+    ["1 anno", "365 giorni"],
+    ["52 settimane", "1 anno"],
+    ["3 giorni", "3 giorni lavorativi"],
+    ["3 giorni lavorativi", "3 giorni"],
+    ["5 working days", "5 days"],
   ]) {
     assert.notEqual(compare(said, page), "there", `${said} / ${page}`);
   }
   assert.equal(compare("47 °C", "−47 °C"), "unclear");
   assert.equal(compare("1.500 V", "1500 V"), "unclear");
+  assert.equal(compare("1 anno", "365 giorni"), "unclear");
+  assert.equal(compare("30 giorni", "1 mese"), "unclear");
+  assert.equal(compare("3 giorni", "3 giorni lavorativi"), "unclear");
   assert.equal(
     yes(
       "La temperatura arriva a −47 °C.",
       "La temperatura arriva a 47 °C, pagina 3.",
     ).verdict,
     "unsure",
+  );
+});
+
+test("days said for the hours of the page are the same, seen live", () => {
+  const page = "La batteria tampone mantiene l'orologio per 72 ore.";
+  assert.equal(yes(page, "La batteria tampone dura 3 giorni (pagina 3).").verdict, "supported");
+  assert.equal(yes(page, "La batteria tampone dura 72 giorni (pagina 3).").verdict, "numbers");
+  assert.equal(yes(page, "La batteria tampone dura 2 giorni (pagina 3).").verdict, "numbers");
+});
+
+test("a page that writes its numbers in letters has them all the same", () => {
+  const page = "La garanzia dura due anni e la batteria tampone va cambiata dopo tre ore di carica.";
+  for (const [answer, verdict] of [
+    ["La garanzia dura 2 anni (pagina 3).", "supported"],
+    ["La garanzia dura 24 mesi (pagina 3).", "supported"],
+    ["La batteria tampone va cambiata dopo 3 ore di carica (pagina 3).", "supported"],
+    ["La batteria tampone va cambiata dopo 180 minuti di carica (pagina 3).", "supported"],
+    ["La garanzia dura 5 anni (pagina 3).", "numbers"],
+    ["La garanzia dura 2 mesi (pagina 3).", "numbers"],
+    ["La garanzia dura 3 anni (pagina 3).", "numbers"],
+  ] as const)
+    assert.equal(yes(page, answer).verdict, verdict, answer);
+  // "Un giorno" of a story asks nothing of the page.
+  assert.equal(
+    yes(
+      "Il registro si compila dopo ogni intervento di manutenzione.",
+      "Se un giorno manca il registro, si compila dopo ogni intervento di manutenzione (pagina 3).",
+    ).verdict,
+    "supported",
   );
 });
 

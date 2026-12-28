@@ -90,6 +90,9 @@ const PREFIX: Record<string, number> = {
   G: 1e9,
   T: 1e12,
 };
+const DAY = 86400;
+/** No month is a number of days, and yet "1 anno" and "365 giorni" may be the same: how many days a month has, about. */
+const MONTH_DAYS = [28, 31];
 const ALONE: Record<string, ReturnType<typeof si>> = {
   "%": si({ percent: 1 }),
   "‰": si({ permille: 1 }),
@@ -100,6 +103,12 @@ const ALONE: Record<string, ReturnType<typeof si>> = {
   t: si({ kg: 1 }, 1e3),
   min: si({ s: 1 }, 60),
   h: si({ s: 1 }, 3600),
+  day: si({ s: 1 }, DAY),
+  week: si({ s: 1 }, 7 * DAY),
+  month: si({ month: 1 }),
+  year: si({ month: 1 }, 12),
+  // Of work, or of so many a week: how many hours there are in it, the text does not say.
+  workday: si({ workday: 1 }),
   rpm: si({ turn: 1 }),
   atm: si({ kg: 1, m: -1, s: -2 }, 101325),
   KiB: si({ byte: 1 }, 1024),
@@ -137,6 +146,14 @@ const WORDS: [RegExp, string][] = [
   [/^(?:second[oi]|seconds?)\b/iu, "s"],
   [/^(?:minut[oi]|minutes?)\b/iu, "min"],
   [/^(?:or[ae]|hours?|stunden?|heures?|horas?)\b/iu, "h"],
+  [
+    /^(?:giorn[oi]\s+(?:lavorativ|feriali?)\p{L}*|(?:working|business)\s+days?|arbeitstagen?|arbeitstage?|jours?\s+ouvr\p{L}*|d[ií]as?\s+(?:hábil|laborable)\p{L}*)/iu,
+    "workday",
+  ],
+  [/^(?:giorn[oi]|days?|tag(?:en?)?|jours?|d[ií]as?)(?!\p{L})/iu, "day"],
+  [/^(?:settiman[ae]|weeks?|wochen?|semaines?|semanas?)(?!\p{L})/iu, "week"],
+  [/^(?:mes[ei]|months?|monat(?:en?)?|mois|meses)(?!\p{L})/iu, "month"],
+  [/^(?:ann[oi]|years?|jahr(?:en?)?|années?|ans?|años?)(?!\p{L})/iu, "year"],
 ];
 
 const SMALL_DIGITS: Record<string, string> = {
@@ -440,6 +457,58 @@ export function quantitiesIn(
   return found;
 }
 
+export const LARGEST_IN_LETTERS = 12;
+/** Zero to twelve in letters. In another language the answer is "unsure", not a wrong yes. */
+export const IN_LETTERS = [
+  "zero|null|cero|zéro",
+  "un|uno|una|one|ein|eine|einen|une",
+  "due|two|zwei|dos|deux",
+  "tre|three|drei|tres|trois",
+  "quattro|four|vier|cuatro|quatre",
+  "cinque|five|fünf|cinco|cinq",
+  "sei|six|sechs|seis",
+  "sette|seven|sieben|siete|sept",
+  "otto|eight|acht|ocho|huit",
+  "nove|nine|neun|nueve|neuf",
+  "dieci|ten|zehn|diez|dix",
+  "undici|eleven|elf|once|onze",
+  "dodici|twelve|zwölf|doce|douze",
+].map((words) => new RegExp(`(?<![\\p{L}])(?:${words})(?![\\p{L}])`, "iu"));
+
+/** The quantities of a page, those it writes in letters too: "due anni". In an answer "un giorno" may be no quantity. */
+export function quantitiesOn(
+  page: string,
+  decimal = decimalOf(page),
+): Quantity[] {
+  const found = quantitiesIn(page, decimal);
+  for (const [value, words] of IN_LETTERS.entries()) {
+    for (const match of page.matchAll(new RegExp(words, "giu"))) {
+      const at = match.index;
+      const end = at + match[0].length;
+      const gap = /^\s/u.test(page.slice(end)) ? 1 : 0;
+      const unit = gap ? unitAt(page.slice(end + gap, end + gap + 40)) : null;
+      // "Una T", "un m": a letter alone after a word is a name sooner than a unit.
+      if (!unit || unit.length < 2) continue;
+      const to = end + gap + unit.length;
+      const quantity: Quantity = {
+        written: page.slice(at, to),
+        digits: match[0],
+        values: [value],
+        sign: "",
+        unit: unit.unit,
+        shared: false,
+        doubtful: false,
+        heat: "",
+        from: at,
+        to,
+      };
+      if (unit.unit.kind === HEAT) quantity.heat = heatOf(page, at, to);
+      found.push(quantity);
+    }
+  }
+  return found.sort((a, b) => a.from - b.from);
+}
+
 const close = (a: number, b: number) =>
   held(a) &&
   held(b) &&
@@ -452,10 +521,29 @@ const asChange = (one: Quantity): Quantity => ({
 const less = (came: Found, sure = false): Found =>
   came === "there" && !sure ? "unclear" : came;
 
+const [TIME, MONTHS, WORKDAYS] = ["s:1", "month:1", "workday:1"];
+
+/** Lengths of time that do not convert exactly and may still be the same one: that is for the reader to tell. */
+function mayLast(one: Quantity, two: Quantity): boolean {
+  const [days, others] = one.unit?.kind === TIME ? [one, two] : [two, one];
+  if (!days.unit || days.unit.kind !== TIME || !others.unit) return false;
+  const inUnits = (each: Quantity) =>
+    each.values.map((value) => value * (each.unit?.factor ?? 1));
+  if (![MONTHS, WORKDAYS].includes(others.unit.kind)) return false;
+  const span = others.unit.kind === MONTHS ? MONTH_DAYS : [1, 7 / 5];
+  return inUnits(days).some((time) =>
+    inUnits(others).some(
+      (many) =>
+        time / DAY >= many * span[0] && time / DAY <= many * span[1] + 2,
+    ),
+  );
+}
+
 function same(said: Quantity, page: Quantity): Found {
   const [mine, theirs] = [said.unit, page.unit];
   let sure = !(said.doubtful || page.doubtful);
   if (mine && theirs && mine.kind !== theirs.kind) {
+    if (mayLast(said, page)) return "unclear";
     // The unit lent by the next number may not be its own.
     return (said.shared || page.shared) && equal(said, page, false) !== "absent"
       ? "unclear"

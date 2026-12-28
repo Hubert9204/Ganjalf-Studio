@@ -10,6 +10,8 @@ import {
 } from "../../components/assistant-ui/cited-pages.ts";
 import { parseCitations } from "../../components/assistant-ui/citation-utils.ts";
 import {
+  IN_LETTERS,
+  LARGEST_IN_LETTERS,
   type Decimal,
   type Quantity,
   decimalOf,
@@ -18,6 +20,7 @@ import {
   measured,
   otherThan,
   quantitiesIn,
+  quantitiesOn,
 } from "./measures.ts";
 
 export interface Passage {
@@ -247,24 +250,6 @@ function bare(text: string): string {
     .replace(/[^\p{L}\p{N}]+/gu, "");
 }
 
-const LARGEST_IN_LETTERS = 12;
-/** Zero to twelve in letters. In another language the answer is "unsure", not a wrong yes. */
-const IN_LETTERS = [
-  "zero|null|cero|zéro",
-  "un|uno|una|one|ein|eine|einen|une",
-  "due|two|zwei|dos|deux",
-  "tre|three|drei|tres|trois",
-  "quattro|four|vier|cuatro|quatre",
-  "cinque|five|fünf|cinco|cinq",
-  "sei|six|sechs|seis",
-  "sette|seven|sieben|siete|sept",
-  "otto|eight|acht|ocho|huit",
-  "nove|nine|neun|nueve|neuf",
-  "dieci|ten|zehn|diez|dix",
-  "undici|eleven|elf|once|onze",
-  "dodici|twelve|zwölf|doce|douze",
-].map((words) => new RegExp(`(?<![\\p{L}])(?:${words})(?![\\p{L}])`, "iu"));
-
 /** The sentence without the names of its documents and its page numbers. */
 function textOf(claim: Claim): string {
   let said = claim.text;
@@ -293,7 +278,7 @@ const isSmall = (one: Quantity) =>
   one.values[0] <= LARGEST_IN_LETTERS;
 
 function compared(claim: Claim): { absent: string[]; unclear: boolean } {
-  const there = claim.passages.flatMap((one) => quantitiesIn(one.text));
+  const there = claim.passages.flatMap((one) => quantitiesOn(one.text));
   const absent: string[] = [];
   let unclear = false;
   for (const one of numbersOf(claim)) {
@@ -316,7 +301,7 @@ function compared(claim: Claim): { absent: string[]; unclear: boolean } {
 
 /** "150 L/h = 2,5 L/min": asked without it, the model called a right conversion another value. */
 function sameElsewhere(claim: Claim): string[] {
-  const there = claim.passages.flatMap((one) => quantitiesIn(one.text));
+  const there = claim.passages.flatMap((one) => quantitiesOn(one.text));
   const tight = (text: string) => text.replace(/\s+/g, "");
   const found = new Set<string>();
   for (const one of numbersOf(claim)) {
@@ -364,8 +349,8 @@ function anchor(claim: Claim, piece: string): Anchored | undefined {
   if (key.length < 8) return undefined;
   for (const passage of claim.passages) {
     const page = bareWithPlaces(passage.text);
-    const there = quantitiesIn(passage.text);
-    const copied = quantitiesIn(
+    const there = quantitiesOn(passage.text);
+    const copied = quantitiesOn(
       piece,
       decimalOf(piece) ?? decimalOf(passage.text),
     );
@@ -465,7 +450,7 @@ function rivalled(claim: Claim, said: Quantity, at: Anchored, one: Quantity) {
   )
     return true;
   return claim.passages.some((passage) =>
-    quantitiesIn(passage.text).some((other) => {
+    quantitiesOn(passage.text).some((other) => {
       if (other.unit?.kind !== said.unit?.kind || findIn(said, [other]) === "there")
         return false;
       if (passage === at.passage && !(other.from >= one.to || other.to <= one.from))
