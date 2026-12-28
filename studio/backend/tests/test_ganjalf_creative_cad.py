@@ -291,3 +291,12 @@ def test_a_bracket_is_built_in_an_ordinary_folder(tmp_path, monkeypatch):
     assert answer["ok"] and "cad-bracket/bracket.stl" in answer["files"]
     assert Path(tmp_path, "cad-bracket", "bracket.py").read_text() == script
     assert "no hook" in answer["next"]
+
+
+@needs_cad
+def test_the_ready_shapes_build_with_nothing_to_warn_about(cad):
+    from core.creative.cad import ready
+    for shape in ready.SHAPES:
+        made = cad(f"ready-{shape}", ready = {"shape": shape})
+        assert made["ok"] and not made["problems"] and not made["warnings"], (shape, made)
+        assert made["about"] and made["parts"][0]["part"] == shape

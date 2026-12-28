@@ -1,0 +1,166 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+
+"""The shapes already drawn: a shelf asked in one sentence took ten minutes of geometry worked out by the model."""
+
+import json
+
+import pytest
+from core.creative.apps.contract import CapabilityError
+from core.creative.cad import ready, service
+
+
+class Solid:
+    """Stands for any build123d shape: the arithmetic of the scripts is theirs, and that is what is checked."""
+
+    def _same(self, *_a, **_k):
+        return self
+
+    __add__ = __sub__ = __mul__ = __rmul__ = __iadd__ = __isub__ = _same
+
+
+def run(given):
+    """The script with its shapes replaced: the outline it draws, where it puts the holes, and its names."""
+    drawn = {"outline": None, "holes": []}
+    code, about = ready.script(given)
+
+    def outline(*points):
+        drawn["outline"] = points
+        return Solid()
+
+    def place(origin, **_k):
+        drawn["holes"].append(origin)
+        return Solid()
+
+    def pos(x, y, z):
+        drawn["holes"].append((x, y, z))
+        return Solid()
+
+    any_shape = lambda *_a, **_k: Solid()  # noqa: E731
+    space = {
+        "Polyline": outline,
+        "Plane": place,
+        "Pos": pos,
+        **{
+            n: any_shape
+            for n in ("extrude", "make_face", "CounterSinkHole", "Box", "Cylinder", "Rot")
+        },
+    }
+    exec(compile(code, given["shape"], "exec"), space)
+    return drawn, space, about
+
+
+def area(points):
+    return sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(points, points[1:])) / 2
+
+
+@pytest.mark.parametrize("shape", sorted(ready.SHAPES))
+def test_every_shape_works_with_its_usual_sizes(shape):
+    _, space, about = run({"shape": shape})
+    assert shape in space["parts"] and "print" in about
+
+
+@pytest.mark.parametrize(
+    "given",
+    [
+        {"shape": "shelf"},
+        {"shape": "shelf", "below": 0},
+        {"shape": "shelf", "below": 300, "depth": 60},
+        {"shape": "shelf", "lip": 8, "below": 200, "depth": 90},
+        {"shape": "hook"},
+        {"shape": "hook", "tip": 0},
+        {"shape": "hook", "reach": 8, "tip": 100},
+    ],
+)
+def test_the_side_view_is_one_closed_outline(given):
+    drawn, _, _ = run(given)
+    points = drawn["outline"]
+    assert points[0] == points[-1]
+    # The same point twice makes a side of no length, which the CAD refuses.
+    assert all(a != b for a, b in zip(points, points[1:]))
+    assert len(set(points)) == len(points) - 1
+    assert abs(area(points)) > 1
+
+
+def test_a_shelf_has_its_top_flat_its_wall_side_straight_and_its_screws_above():
+    drawn, space, _ = run(
+        {"shape": "shelf", "depth": 90, "width": 70, "thickness": 8, "back": 6, "above": 30}
+    )
+    points = drawn["outline"]
+    assert max(x for x, _ in points) == 90 and min(x for x, _ in points) == 0
+    assert (6, 0) in points and (90, 0) in points and (90, -8) in points
+    assert space["fill"] == 40 and (46, -8) in points
+    assert len(drawn["holes"]) == 2
+    for x, y, z in drawn["holes"]:
+        assert x == 6 and 0 < y < 30 and 0 < z < 70
+
+
+def test_the_screws_of_a_hook_can_be_reached_over_its_tip():
+    for tip in (0, 20, 60):
+        drawn, _, _ = run({"shape": "hook", "tip": tip, "thickness": 10, "screw": 5})
+        head = 2 * 5 + 0.8
+        for _x, y, _z in drawn["holes"]:
+            assert y - head / 2 > 10 + tip
+
+
+def test_the_holes_of_a_plate_stay_inside_and_apart():
+    drawn, _, _ = run(
+        {
+            "shape": "plate",
+            "length": 100,
+            "width": 60,
+            "holes_along": 3,
+            "holes_across": 2,
+            "edge": 10,
+        }
+    )
+    spots = [h[:2] for h in drawn["holes"][1:]]
+    assert sorted(spots) == [(-40, -20), (-40, 20), (0, -20), (0, 20), (40, -20), (40, 20)]
+    drawn, _, _ = run({"shape": "plate", "holes_along": 0})
+    assert len(drawn["holes"]) == 1
+
+
+def test_a_size_can_be_changed_by_hand_in_the_script():
+    code, _ = ready.script({"shape": "shelf", "depth": 120})
+    assert "depth = 120\n" in code
+    assert "120" not in code.split("\n\n", 1)[1]
+
+
+@pytest.mark.parametrize(
+    ("given", "why"),
+    [
+        ({"shape": "chair"}, "needs a shape"),
+        ("shelf", "needs a shape"),
+        ({"shape": "shelf", "lenght": 90}, "has no lenght"),
+        ({"shape": "shelf", "depth": "90"}, "must be a number"),
+        ({"shape": "shelf", "depth": True}, "must be a number"),
+        ({"shape": "shelf", "depth": 5000}, "from 20 to 400"),
+        ({"shape": "shelf", "depth": 30, "back": 20}, "less than half"),
+        ({"shape": "shelf", "screw": 10, "above": 14}, "heads of the screws"),
+        ({"shape": "shelf", "width": 15}, "side by side"),
+        ({"shape": "hook", "width": 10, "screw": 6}, "head of the screw"),
+        ({"shape": "ring", "inside": 19.5}, "under 0.8"),
+        ({"shape": "plate", "holes_along": 12, "hole": 6}, "too small for so many"),
+        ({"shape": "plate", "edge": 2}, "at least"),
+        ({"shape": "box", "length": 5, "gap": 1, "width": 5}, None),
+    ],
+)
+def test_what_cannot_be_made_is_said(given, why):
+    if why is None:
+        run(given)
+        return
+    with pytest.raises(CapabilityError, match = why):
+        ready.script(given)
+
+
+def test_the_tool_offers_them_and_takes_no_code_with_them(tmp_path, monkeypatch):
+    described = json.dumps(service.TOOL)
+    for shape, sizes in ready.SHAPES.items():
+        assert shape in described
+        assert all(size in described for size in sizes)
+    monkeypatch.setattr(service.install, "installed", lambda: {"ok": True})
+    said = service.tool(
+        {"action": "build", "name": "x", "code": "parts = {}", "ready": {"shape": "ring"}},
+        str(tmp_path),
+    )
+    assert "either code or ready" in said
+    assert not list(tmp_path.iterdir())

@@ -20,7 +20,7 @@ from .. import protect
 from ..apps import install as apps_install
 from ..apps import launch, locks, paths
 from ..apps.contract import CapabilityError
-from . import install
+from . import install, ready
 
 # One folder deep: files further down are not shown or opened by the chat and the library.
 OUTPUT = "assets/generated/cad-"
@@ -32,6 +32,7 @@ _SECONDS = 600
 _MAX_CODE = 200_000
 
 GUIDE = """\
+A wall shelf or bracket, a hook, a box with a lid, a plate with holes, a ring: build with 'ready' instead of a script.
 Units are millimetres, Z is up. `from build123d import *` is already done. End the script with:
   parts = {"name": shape, ...}      one entry per separate object, each lying as it will be printed
   assembly = {"name": placed_shape} optional: the parts in their working position; overlaps are found
@@ -85,7 +86,9 @@ TOOL = {
         "name": "creative_cad",
         "description": (
             "Design any solid object or technical drawing: parts to 3D print, mechanical pieces, "
-            "enclosures, gears, mounts, models, whole assemblies, flat shapes to laser cut. You write "
+            "enclosures, gears, mounts, models, whole assemblies, flat shapes to laser cut. A wall shelf or "
+            "bracket, a hook, a box with a lid, a plate with holes, a ring: 'build' with a name and 'ready', the "
+            "sizes only, no guide and no script to work out. For anything else you write "
             "a build123d (Python) script; it is built offline, checked (closed solid, size, bed fit, "
             "thin walls, overhangs, colliding parts), exported and drawn from several sides. Action "
             "'guide' first: how to write the script. 'reference' with a query: the exact call of any "
@@ -104,6 +107,7 @@ TOOL = {
                     "type": "string",
                     "description": "build: the whole script; leave out to build the saved one again",
                 },
+                "ready": {"type": "object", "description": f"build: {ready.SAID}"},
                 "formats": {
                     "type": "array",
                     "items": {"type": "string", "enum": list(FORMATS)},
@@ -237,7 +241,11 @@ def run(action: str, workdir: str, arguments: dict) -> dict:
     if not isinstance(formats, list) or any(f not in FORMATS for f in formats):
         raise CapabilityError(f"formats can be: {', '.join(FORMATS)}")
     bed = _bed(arguments.get("bed"))
-    code = arguments.get("code")
+    code, about = arguments.get("code"), ""
+    if arguments.get("ready") not in (None, {}):
+        if code:
+            raise CapabilityError("give either code or ready, not both")
+        code, about = ready.script(arguments["ready"])
     if code is not None and (not isinstance(code, str) or len(code) > _MAX_CODE):
         raise CapabilityError("code must be the script's text")
     directory = Path(paths.resolve(workdir, f"{output}{name}", write = True, app = install.APP))
@@ -270,6 +278,8 @@ def run(action: str, workdir: str, arguments: dict) -> dict:
             "the name."
         )
         return result
+    if about:
+        result["about"] = about
     result["files"] = [paths.project_relative(workdir, f) for f in result["files"]]
     if result.get("preview"):
         result["preview"] = paths.project_relative(workdir, result["preview"])
