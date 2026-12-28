@@ -34,6 +34,8 @@ MATERIALS = {
     "steel": ((200.0, 210.0, 210.0), 235.0, 7850.0, 0.0),
     "aluminium": ((66.0, 69.0, 72.0), 110.0, 2700.0, 0.0),
     "pla": ((2.0, 3.0, 3.5), 30.0, 1240.0, 2.0),
+    # Printed along the load: the makers' sheets give 1.5-2.1 GPa and yield at 34-51 MPa.
+    "petg": ((1.5, 1.7, 2.1), 30.0, 1270.0, 2.0),
 }
 SUPPORTS = ("resting_at_both_ends", "fixed_at_both_ends", "fixed_at_one_end")
 IF_IT_BREAKS = ("only_things_are_damaged", "someone_could_get_hurt", "part_of_a_building")
@@ -270,7 +272,7 @@ def _bend(job: Job) -> dict:
             "For a remedy use sag_mm_if_changed, or ask again with the new size, load or supports: never scale the sag "
             "by hand. Leaving a part of the shelf empty does not shorten it."
         )
-    if v["material"] == "pla":
+    if v["material"] in ("pla", "petg"):
         # Seen: a bracket turned to stand on its wall plate, "so the pull is not between the layers". It was.
         notes.append(
             "Counted with the layers running along its length. Printed standing up, its length rising from the bed, the "

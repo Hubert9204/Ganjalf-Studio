@@ -154,6 +154,15 @@ def test_the_terminal_asks_and_runs_with_askpass(monkeypatch, tmp_path):
     )
     assert out == sudo_prompt.SANDBOX_NOTE
 
+    # Seen live: "pip install …; sudo apt-get install …" came back whole, and only sudo was explained.
+    out = tools.execute_tool(
+        "terminal",
+        {"command": "pip install verilator; sudo dnf install -y verilator"},
+        session_id = session,
+        disable_sandbox = False,
+    )
+    assert "Nothing of this command was run" in out and "without sudo" in out
+
     monkeypatch.setattr(sudo_prompt, "obtain_password", lambda *a, **k: (None, "declined"))
     out = tools.execute_tool(
         "terminal",

@@ -45,7 +45,8 @@ _remembered: dict[str, tuple[str, float]] = {}
 SANDBOX_NOTE = (
     "Not run: sudo cannot work inside the sandbox (it blocks becoming root). Tell the user the "
     "command to run in their own terminal, or ask them to switch this chat to Full access; then "
-    "Studio shows a box for their password. Do not retry it with su, pkexec or doas."
+    "Studio shows a box for their password. Do not retry it with su, pkexec or doas. Nothing of this "
+    "command was run: what does not need root in it can be run again, without sudo."
 )
 DECLINED_NOTE = (
     "\n[No administrator password: the user closed the password box, so this was not run. Do not "

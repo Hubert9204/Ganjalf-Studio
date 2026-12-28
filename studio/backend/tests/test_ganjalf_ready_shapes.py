@@ -102,6 +102,38 @@ def test_the_screws_of_a_hook_can_be_reached_over_its_tip():
             assert y - head / 2 > 10 + tip
 
 
+def test_the_screws_of_a_long_hook_are_as_far_apart_as_it_reaches():
+    """Seen live: 110 mm of arm on two screws 21 mm apart. The model saw it, and drew the hook again by hand."""
+    for reach in (40, 110, 200):
+        drawn, space, about = run({"shape": "hook", "reach": reach, "screw": 6})
+        low, high = sorted(y for _x, y, _z in drawn["holes"])
+        assert high - low >= 0.6 * reach
+        pull = (space["back"] + reach) / high
+        assert f"{pull:.1f} times" in about
+    # A size that is given stays as given.
+    _, space, about = run({"shape": "hook", "reach": 110, "above": 25, "tip": 35, "screw": 6})
+    assert space["above"] == 25
+
+
+def test_a_screw_is_asked_by_its_name():
+    for said in ("M6", "m6", "6", "6 mm", 6):
+        _, space, _ = run({"shape": "hook", "screw": said})
+        assert space["screw"] == 6
+    with pytest.raises(CapabilityError, match = "screw must be a number: its diameter"):
+        ready.script({"shape": "hook", "screw": "big"})
+
+
+def test_a_size_that_is_refused_says_what_it_is():
+    """Seen live: "back can be from 3 to 40" was read as a height, and a plate 40 mm thick came of it."""
+    with pytest.raises(
+        CapabilityError, match = "back, the thickness of the part on the wall, can be"
+    ):
+        ready.script({"shape": "hook", "back": 100})
+    described = json.dumps(service.TOOL)
+    assert "back (the thickness of the part on the wall)" in described
+    assert "Y is up" in ready.script({"shape": "hook"})[0]
+
+
 def test_the_holes_of_a_plate_stay_inside_and_apart():
     drawn, _, _ = run(
         {

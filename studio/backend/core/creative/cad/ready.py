@@ -6,6 +6,7 @@ comes out is an ordinary script, with its sizes at the top, to change like any o
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from ..apps.contract import CapabilityError
@@ -56,13 +57,28 @@ SHAPES: dict[str, dict[str, tuple[float, float, float]]] = {
     },
 }
 _WHOLE = {"holes_along", "holes_across", "lid"}
+# What a name alone does not say.
+_MEANS = {
+    "reach": "how far the arm comes out from the wall",
+    "tip": "how much the end of the arm rises, to stop what hangs",
+    "back": "the thickness of the part on the wall",
+    "above": "how much of the part on the wall is over the arm, where the screws are",
+    "below": "how far the filled corner goes down",
+    "lip": "how much the front edge rises",
+    "screw": "its diameter, 6 for M6",
+}
+
+
+def _named(sizes) -> str:
+    return ", ".join(f"{name} ({_MEANS[name]})" if name in _MEANS else name for name in sizes)
+
 
 SAID = (
     "a shape already drawn, in place of code: {'shape': 'shelf', 'depth': 90, ...}, sizes in mm, the others have a "
     "usual value. shelf (a wall shelf or bracket, its corner filled underneath): "
-    + ", ".join(SHAPES["shelf"])
+    + _named(SHAPES["shelf"])
     + ". hook (on a wall): "
-    + ", ".join(SHAPES["hook"])
+    + _named(SHAPES["hook"])
     + ". box (inside sizes; lid 0 or 1): "
     + ", ".join(SHAPES["box"])
     + ". plate (with holes): "
@@ -86,7 +102,8 @@ s -= [Plane((back, above * 0.6, z), z_dir=(1, 0, 0)) * CounterSinkHole(screw / 2
 parts = {"shelf": s}
 """
 _HOOK = """\
-# A wall hook, drawn as its side view and extruded by its width: the wall is at X=0, the bag hangs at Y=thickness. It lies as
+# A wall hook, drawn as its side view and extruded by its width: the wall is at X=0 and Y is up. What hangs rests on the arm, at
+# Y=thickness; the end of the arm rises to stop it, and the part on the wall goes up from there to the two screws. It lies as
 # it is to be printed, so the weight does not pull the layers apart.
 end = back + reach + thickness
 corner = min(reach, above) * 0.25
@@ -131,7 +148,7 @@ _ABOUT = {
     ),
     "hook": (
         "It is exported lying on its side: print it so, with no support. On the wall, the two screws are one above "
-        "the other, over the arm, and their heads are flush. In the preview the side view is 'Top'."
+        "the other, over the arm, and their heads are flush. In the preview the side view is 'Top'. {pull}"
     ),
     "box": "The lid is printed upside down and has an edge that goes into the box; nothing else holds it.",
     "plate": "It is exported flat, as it is to be printed.",
@@ -147,12 +164,18 @@ def _sizes(shape: str, given: dict) -> dict[str, float]:
     sizes = {}
     for name, (usual, least, most) in known.items():
         value = given.get(name, usual)
+        if name == "screw" and isinstance(value, str):
+            said = re.fullmatch(r"\s*[mM]?\s*(\d+(?:\.\d+)?)\s*(?:mm)?\s*", value)
+            value = float(said[1]) if said else value
         if name in _WHOLE and value in (True, False):
             value = int(value)
         if isinstance(value, bool) or not isinstance(value, (int, float)) or value != value:
-            raise CapabilityError(f"{name} must be a number")
+            raise CapabilityError(
+                f"{name} must be a number" + (f": {_MEANS[name]}" if name in _MEANS else "")
+            )
         if not least <= value <= most:
-            raise CapabilityError(f"{name} can be from {least:g} to {most:g}")
+            meaning = f", {_MEANS[name]}," if name in _MEANS else ""
+            raise CapabilityError(f"{name}{meaning} can be from {least:g} to {most:g}")
         sizes[name] = int(value) if name in _WHOLE else float(value)
     return sizes
 
@@ -196,6 +219,9 @@ def script(given: Any) -> tuple[str, str]:
     elif shape == "hook":
         if z["width"] < head + 4:
             raise CapabilityError(f"width must be at least {head + 4:g} for the head of the screw")
+        if "above" not in given:
+            # The screws hold by being apart: as far as the arm is long, or the upper one is torn out.
+            z["above"] = max(z["above"], min(z["reach"] + head, SHAPES["hook"]["above"][2]))
         body = _HOOK
     elif shape == "box":
         body = _BOX + (_LID if z["lid"] else "")
@@ -228,4 +254,12 @@ def script(given: Any) -> tuple[str, str]:
             raise CapabilityError("inside leaves a wall under 0.8 mm: make it smaller")
         body = _RING
     top = "".join(f"{name} = {value:g}\n" for name, value in z.items() if name != "lid")
-    return f"# Sizes in mm.\n{top}\n{body}", _ABOUT[shape]
+    about = _ABOUT[shape]
+    if shape == "hook":
+        upper = z["thickness"] + z["tip"] + max(z["above"], 2 * head + 14) - head / 2 - 4
+        about = about.replace(
+            "{pull}",
+            f"A weight at the end of the arm pulls the upper screw out of the wall with about "
+            f"{(z['back'] + z['reach']) / upper:.1f} times its force: the wall and the plug have to hold that.",
+        )
+    return f"# Sizes in mm.\n{top}\n{body}", about

@@ -104,6 +104,13 @@ test("a tool row says whether the call runs, waits, worked or failed", () => {
     ),
     "failed",
   );
+  // Seen live: a command refused for its sudo said "Completed".
+  const refused = "Not run: sudo cannot work inside the sandbox (it blocks becoming root).";
+  assert.equal(toolState({ type: "complete" }, refused), "failed");
+  assert.equal(
+    toolState({ type: "complete" }, "Not run: already installed on this computer."),
+    "done",
+  );
   assert.equal(
     toolState({ type: "complete" }, "Errors were fixed in 3 files"),
     "done",
