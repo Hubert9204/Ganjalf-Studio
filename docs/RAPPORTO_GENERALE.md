@@ -348,7 +348,7 @@ Lo stato di ogni controllo è quello di GitHub sul commit indicato, non un riass
 
 ## Controlli
 
-Letti su GitHub il 28 dicembre alle 21:25. Un commit di soli documenti fa partire solo tre controlli: il codice è verde quando lo è l'ultimo commit che lo cambia. Un invio nuovo annulla i controlli lunghi ancora in corso su quello prima.
+Letti su GitHub il 28 dicembre alle 21:15. Un commit di soli documenti fa partire solo tre controlli: il codice è verde quando lo è l'ultimo commit che lo cambia. Un invio nuovo annulla i controlli lunghi ancora in corso su quello prima.
 
 | Commit | Stato |
 |---|---|
@@ -370,9 +370,9 @@ Letti su GitHub il 28 dicembre alle 21:25. Un commit di soli documenti fa partir
 | `d0fb030`, solo documenti | i tre previsti riusciti |
 | `8a49709` | rosso atteso: un test sui pulsanti dello sfondo, corretto in `5e409af` |
 | `5e409af` | 10 riusciti, 1 non previsto, `Frontend CI` e `Backend CI` ancora in corso; nessun rosso |
-| `7c62384` | non ancora partiti all'ultima lettura: non verde |
+| `1951d1e`, installato sul PC, con il codice di `352bb9b` e `7c62384` | appena partiti: non ancora verde |
 | `6399615` | uno rosso: un test che aspettava una risposta entro 0,1 secondi. Riprodotto, corretto senza togliere la verifica |
 
 Tutti e quattro i difetti sono corretti nei commit dopo. Il test che cadeva a caso fingeva morto il processo numero 4242: ogni tanto era il numero del processo che eseguiva i test. Riprodotto, poi corretto; nessuna verifica è stata tolta.
 
-Aggiornamenti del PC di oggi, tutti con un solo segnale di arresto e server sano alla fine: `6b32279ca6464f0012040cfa`, `6b322c7fa6464f0012040f27`, `6b323ad2c42a5a001351ba79`, `6b324271c42a5a001351bd77`, `6b32450f04edd3001319fc3e`, `6b324fce72407700148e7725`, `6b3253fd547b540013ddeef6`, `6b328761c42a5a001351e0d7`, `6b3293b0a6464f0012043f10`, `6b3297b3a6464f001204414c`, `6b329c6ca6464f00120443a3`. Alle 19:16 `6b32a75ea6464f00120448ec`, versione `b8b10cd`. Alle 20:33 `6b32b945a6464f0012045276`, versione `5e409af`.
+Aggiornamenti del PC di oggi, tutti con un solo segnale di arresto e server sano alla fine: `6b32279ca6464f0012040cfa`, `6b322c7fa6464f0012040f27`, `6b323ad2c42a5a001351ba79`, `6b324271c42a5a001351bd77`, `6b32450f04edd3001319fc3e`, `6b324fce72407700148e7725`, `6b3253fd547b540013ddeef6`, `6b328761c42a5a001351e0d7`, `6b3293b0a6464f0012043f10`, `6b3297b3a6464f001204414c`, `6b329c6ca6464f00120443a3`. Alle 19:16 `6b32a75ea6464f00120448ec`, versione `b8b10cd`. Alle 20:33 `6b32b945a6464f0012045276`, versione `5e409af`. Alle 21:12 `6b32c27704edd300131a397d`, versione `1951d1e`.
