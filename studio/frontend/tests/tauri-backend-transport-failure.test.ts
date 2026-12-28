@@ -43,6 +43,7 @@ function loadAuthApi(options: {
         isTauri: options.isTauri ?? true,
       },
       "@/lib/account-transition": { accountTransitionPending: () => false },
+      "./late-answer": { fetchThatCanWait: (...args: Parameters<typeof fetch>) => fetch(...args) },
       "./session": {
         clearAuthTokens: () => {},
         getAuthToken: () => "access-token",

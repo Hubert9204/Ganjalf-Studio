@@ -127,6 +127,7 @@ function fixture(t: TestContext, refreshes: Refresh[]) {
     {
       "@/lib/api-base": apiBase,
       "@/lib/account-transition": { accountTransitionPending: () => false },
+      "./late-answer": { fetchThatCanWait: (...args: Parameters<typeof fetch>) => fetch(...args) },
       "./session": session,
     },
   );

@@ -28,6 +28,7 @@ async function emittedHeaders(init?: RequestInit): Promise<Headers> {
       {
         "@/lib/api-base": { apiUrl: (path: string) => path, isTauri: false },
         "@/lib/account-transition": { accountTransitionPending: () => false },
+        "./late-answer": { fetchThatCanWait: (...args: Parameters<typeof fetch>) => fetch(...args) },
         "./session": {
           clearAuthTokens: () => {},
           getAuthToken: () => "access-token",

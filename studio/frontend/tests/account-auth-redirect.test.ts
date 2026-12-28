@@ -29,6 +29,7 @@ for (const mode of ["single", "multi"]) {
       {
         "@/lib/api-base": { apiUrl: (path: string) => path, isTauri: false },
         "@/lib/account-transition": { accountTransitionPending: () => false },
+        "./late-answer": { fetchThatCanWait: (...args: Parameters<typeof fetch>) => fetch(...args) },
         "./session": {
           getAuthToken: () => "setup-token",
           getRefreshToken: () => null,
@@ -75,6 +76,7 @@ test("a query chat open on a stale token reopens after sign-in", async (t) => {
     {
       "@/lib/api-base": { apiUrl: (path: string) => path, isTauri: false },
       "@/lib/account-transition": { accountTransitionPending: () => false },
+      "./late-answer": { fetchThatCanWait: (...args: Parameters<typeof fetch>) => fetch(...args) },
       "./session": {
         getAuthToken: () => "stale-token",
         getRefreshToken: () => null,

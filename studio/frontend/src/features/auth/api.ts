@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { fetchThatCanWait } from "./late-answer";
 import { accountTransitionPending } from "@/lib/account-transition";
 import { apiUrl, getApiPort, isTauri } from "@/lib/api-base";
 import {
@@ -85,7 +86,7 @@ async function fetchWithTauriNetworkRetry(
   const delays = retryDelaysFor(input, init);
   for (let attempt = 0; ; attempt++) {
     try {
-      return await fetch(input, init);
+      return await fetchThatCanWait(input, init);
     } catch (error) {
       if (
         !isTauri ||

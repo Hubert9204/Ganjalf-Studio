@@ -77,6 +77,7 @@ function realAuthFetch(port: number): AuthApi {
       isTauri: false,
     },
     "@/lib/account-transition": { accountTransitionPending: () => false },
+    "./late-answer": { fetchThatCanWait: (...args: Parameters<typeof fetch>) => fetch(...args) },
     "./session": {
       clearAuthTokens: () => {},
       getAuthToken: () => "access-token",
