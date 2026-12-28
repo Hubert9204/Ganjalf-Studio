@@ -6,11 +6,11 @@
 | M1 primo utente esterno | falle di rete chiuse, confermato sul PC del proprietario con un modello vero; rete persa durante una risposta provata in laboratorio; manca l'uso da fuori |
 | M2 knowledge base | prima parte fatta (sotto); la ricerca trova la pagina giusta in 34 domande su 40, l'85% richiesto, senza margine |
 | M3 fonti | prima parte provata con un modello vero e dispense vere: formule, domande senza risposta, istruzioni nascoste (COLLAUDO_PC.md); nessuna pagina inesistente su 40 risposte |
-| M4 strumenti | conti con le unità, simulazione analogica e digitale collegate (sotto); provate con un modello vero; mancano KiCad e PlatformIO |
+| M4 strumenti | conti con le unità, simulazione analogica e digitale collegate (sotto); provate con un modello vero; firmware per Arduino compilato sul PC (PlatformIO); manca KiCad |
 | M5 orchestrazione | non iniziata |
 | M6 documenti | in parte: file riaperti prima della consegna, progetto intero scaricabile in ZIP |
 | M7 interfaccia | in parte: sei richieste di tutti i giorni su sei utili, da remoto |
-| M8 collaudo | in parte: diciassette scenari su venti provati ([COLLAUDO_M8.md](COLLAUDO_M8.md)) |
+| M8 collaudo | in parte: diciotto scenari su venti provati ([COLLAUDO_M8.md](COLLAUDO_M8.md)) |
 | M9 riscontri | segnalazioni raccolte; trasformarle in prove è ancora un lavoro a mano |
 | Multidisciplinare | registro delle capacità, termica, travi e tubi: verificati automaticamente; mobile e mensola provati dal vivo con Qwen, il resto solo su carta; nessun confronto con misure vere ([MULTIDISCIPLINARE.md](MULTIDISCIPLINARE.md)) |
 

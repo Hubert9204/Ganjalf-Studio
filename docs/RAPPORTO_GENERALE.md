@@ -30,6 +30,15 @@ Il 28 dicembre alle 02:12 il ramo di Engineering Studio è entrato in `main` (`7
 | Una frase con due nomi preceduti dal dollaro | mostrata come una formula illeggibile | resta una frase | `d9ea3a9` | difetto visto dal vivo |
 | Banco di prova Verilog con il nome cambiato | compilato insieme a quello vecchio: errore | prende il suo posto | `d9ea3a9`, `e5f2418` | sì, su localhost: vedi «Un filtro e un contatore» |
 | Correttivi linguistici nell'elenco dei modelli | si potevano scegliere, e il caricamento falliva | non compaiono più | `efd7106` | sì, su localhost |
+| Firmware per Arduino (E3) | non c'era | si compila nella sandbox, non si carica mai | `596a2cf` | sì, su localhost |
+| Programma che si ferma su una riga ripetuta (D10) | restava a metà | viene chiuso e riscritto | `5022f58` | difetto visto due volte; dopo la correzione non si è ripresentato, quindi la ripresa non è stata vista |
+| Avviso sulla memoria con Qwen a 128.000 token (B12) | giallo, in inglese, due volte | una riga grigia dice che parte degli esperti è in RAM | `3644119` | sì, su localhost |
+| «Scegli cartella» con l'accesso remoto acceso (A6) | spento, con una spiegazione vaga in inglese | dice perché e che cosa fare | `68c307c` | non ancora |
+| Lavoro interrotto e finito dopo (D5) | «Interrotta» per sempre | l'elenco viene aggiornato dal modello, a cui è chiesto una volta | `fbacce1` | non ancora |
+| Contesto pieno (D6) | i risultati nuovi si buttavano, quelli vecchi restavano | si accorciano prima i vecchi | `020a025` | sì, su localhost a 16.000 token: arrivati 4 risultati su 4, prima 2 |
+| Attesa prima di ogni risposta in una chat lunga (B5) | 9.523 token riletti, 22 secondi | la rilettura si fa subito dopo la risposta | `608bcbf` | sì, su localhost: 17 token riletti, 0,2 secondi |
+| Pannello delle impostazioni di esecuzione (H1) | in inglese | etichette in 25 lingue; le spiegazioni lunghe no | `617bc8c` | sì, su localhost |
+| Agenti di un piano (G1) | solo terminale e file | anche calcolo, simulatori, firmware e CAD | `0de4a29` | non ancora |
 | Pezzo da stampare in 3D chiesto in una chat qualunque (G2) | tre minuti di geometria a mente, un pezzo fatto a mano, note di montaggio inventate | conto, modello 3D controllato e relazione Word da una frase sola | `7957f7f`, `0863387` | sì, su localhost: vedi sotto |
 
 ## Collaudo generale attraverso Cloudflare
@@ -67,7 +76,7 @@ Un errore serio nella risposta: consigliava di stamparla in piedi sulla piastra 
 
 Rifatta la stessa domanda con la correzione installata: circa 14 minuti, spessore 12 mm, mensola stampata piatta con il labbro verso l'alto e gli strati nel verso del carico, avviso sul muro e sui tasselli, relazione di una pagina. Restano due difetti: ragiona a lungo sulla geometria e la prima chiamata al calcolo va persa. La guida ora ha una mensola già pronta come esempio (`2b3e909`).
 
-Terza volta, alle 10:36, con quell'esempio installato: 12 mm, file e relazione giusti, verso di stampa giusto. Ma circa 17 minuti: l'esempio non ha accorciato il ragionamento. La prima chiamata al calcolo si è persa ancora, perché «10 cm dal muro» non era accettato come misura: corretto in `6b37bb6`, non ancora installato. Tre parole storpiate nella risposta («forei», «sflessione», «freni delle viti») e tre frasi in inglese fra uno strumento e l'altro, nonostante il promemoria.
+Terza volta, alle 10:36, con quell'esempio installato: 12 mm, file e relazione giusti, verso di stampa giusto. Ma circa 17 minuti: l'esempio non ha accorciato il ragionamento. La prima chiamata al calcolo si è persa ancora, perché «10 cm dal muro» non era accettato come misura: corretto in `6b37bb6`. Tre parole storpiate nella risposta («forei», «sflessione», «freni delle viti») e tre frasi in inglese fra uno strumento e l'altro, nonostante il promemoria.
 
 ## Un filtro e un contatore
 
@@ -116,7 +125,15 @@ Una richiesta fatta prima, fuori dal conteggio, era rotta anche lei. I numeri so
 
 La rilettura automatica (`2fca537`) su codice vero e giusto parla a torto 4 volte su 3.080 pezzi di Python e mai su 311 file JavaScript. Su 602 moduli Python con un nome rovinato apposta ne trova 515. Non trova gli errori di ragionamento: un IBAN controllato con la lunghezza sbagliata resta sbagliato.
 
-**Dal vivo con la correzione installata.** Due programmi: il primo (JavaScript) era a posto; nel secondo (Python) c'era `.centina` al posto di un nome. Ganjalf se n'è accorto, il modello ha riscritto la funzione e, provandola, ha trovato altri tre difetti che la rilettura non poteva vedere. Due cose non andavano: ha risposto «aveva ragione» a un utente che non aveva detto niente, e ha usato gli strumenti anche se gli era stato chiesto di non farlo. La nota che riceve ora lo dice (`93fa7cb`); da rivedere.
+**Dal vivo con la correzione installata.** Dieci programmi, tutti chiesti senza strumenti:
+
+| Esito | Programmi |
+|---|---|
+| Giusti subito, per la sintassi | 4 |
+| Con una riga rotta, trovata e corretta | 5 |
+| Fermato perché ripeteva una riga (prima della correzione `5022f58`) | 1 |
+
+Quando corregge, il modello di solito esegue il programma, anche se gli era stato chiesto di non usare strumenti, e così trova altri errori che la rilettura non vede: in una biblioteca due verifiche finali erano sbagliate, in una partita IVA c'era un controllo inventato. Chi non lo esegue resta con gli errori di ragionamento.
 
 ## Memoria della scheda grafica
 
@@ -124,7 +141,7 @@ La crescita dall'87 all'89% non è di Ganjalf. Dopo un'ora di lavoro continuo Ga
 
 ## Difetti trovati e non ancora chiusi
 
-- Suggerimenti e avvisi delle pagine Immagini e Video, l'avviso di caricamento del modello e alcune frasi dei progetti sono ancora in inglese (H1).
+- Le spiegazioni lunghe delle impostazioni di esecuzione, i suggerimenti e avvisi delle pagine Immagini e Video, l'avviso di caricamento del modello e alcune frasi dei progetti sono ancora in inglese (H1).
 - Ragionamenti lunghi sulla geometria: diversi minuti prima di scrivere il pezzo 3D, anche con lo strumento giusto e un esempio pronto.
 - Fra uno strumento e l'altro Qwen a volte scrive in inglese anche dopo il promemoria; la risposta finale è in italiano.
 
@@ -139,11 +156,16 @@ Lo stato di ogni controllo è quello di GitHub sul commit indicato, non un riass
 
 ## Controlli
 
-Letti su GitHub il 28 dicembre alle 11:01.
+Letti su GitHub il 28 dicembre alle 13:25. Un invio nuovo annulla i controlli lunghi ancora in corso su quello prima.
 
 | Commit | Stato |
 |---|---|
-| `0af2bec` | tutto verde: 18 riusciti, 1 non previsto per questo ramo |
-| `2fca537` | 19 riusciti, 1 in corso |
-| `e5f2418`, installato sul PC | 14 riusciti, 3 in corso o in attesa |
-| `6b37bb6`, `596a2cf` e seguenti | non ancora inviati |
+| `0af2bec`, `2fca537`, `e5f2418` | tutto verde: 18 riusciti, 1 non previsto per questo ramo |
+| `3b258cd` | 17 riusciti, 1 annullato dall'invio successivo |
+| `fbacce1` | rosso: un finto di troppo in un test, un file non formattato, una scritta inglese cambiata che una prova nel browser cercava |
+| `020a025` | rosso: i primi due di sopra, più un test che cade a caso |
+| `617bc8c`, installato sul PC | in corso; la scritta inglese è ancora sbagliata, quindi un rosso è atteso |
+
+Tutti e quattro i difetti sono corretti nei commit dopo. Il test che cadeva a caso fingeva morto il processo numero 4242: ogni tanto era il numero del processo che eseguiva i test. Riprodotto, poi corretto; nessuna verifica è stata tolta.
+
+Aggiornamenti del PC di oggi, tutti con un solo segnale di arresto e server sano alla fine: `6b32279ca6464f0012040cfa`, `6b322c7fa6464f0012040f27`, `6b323ad2c42a5a001351ba79`, `6b324271c42a5a001351bd77`, `6b32450f04edd3001319fc3e`, `6b324fce72407700148e7725`.

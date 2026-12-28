@@ -16,7 +16,7 @@ Il modello è Qwen4-35B-A3B Q6 sul PC del proprietario (RTX 4060 da 8 GB), se no
 | 8 | KiCad, controllo dello schema (ERC) | non eseguito | KiCad non è installato | |
 | 9 | KiCad, controllo della scheda (DRC) | non eseguito | come sopra | |
 | 10 | Circuito digitale con banco di prova | superato | contatore BCD: al primo tentativo dopo la correzione di `e5f2418`; prima servivano da tre a sei simulazioni | no |
-| 11 | Firmware compilato e mai caricato | non eseguito dal vivo | lo strumento c'è (`596a2cf`): con un compilatore vero, in laboratorio, un esempio compila e uno sbagliato no. Da installare e provare sul PC | |
+| 11 | Firmware compilato e mai caricato | superato | PlatformIO installato sul PC dal registro vero; Arduino Uno con sensore e cicalino compilato al primo tentativo (memoria 14,8%, RAM 11%); senza un punto e virgola l'errore viene detto; alla richiesta di caricarlo risponde che non può | no |
 | 12 | Relazione | superato | relazione Word di una pagina con conti e misure, riaperta e riletta | file Excel sì, Word no |
 | 13 | Modifica di un progetto già fatto | superato in piccolo | cambiata la tolleranza di un componente: intervallo ricalcolato, giusto. Nessuna prova su un progetto grande | no |
 | 14 | Simulazione che fallisce e recupero | superato | errori del banco di prova riconosciuti e corretti; un risultato sbagliato non è mai stato dato per buono in queste prove | no |
