@@ -11,17 +11,26 @@ Il 28 dicembre alle 02:12 il ramo di Engineering Studio è entrato in `main` (`7
 | Che cosa | Prima | Adesso | Commit | Prova dal vivo |
 |---|---|---|---|---|
 | Start, Stop, Update e Status dal telefono | provati solo sul vecchio ramo | provati su `main`, compreso l'aggiornamento rifiutato a server spento | `0f2f88a` | sì |
-| Impostazioni del modello dopo un cambio di account (B1) | Qwen ripartiva con 8.192 token | il browser che non le ha le chiede al server | `77efc6a` | da fare dopo l'aggiornamento |
-| Rimedi per una mensola che flette (E1) | calcolo giusto, rimedi inventati | i numeri dei rimedi vengono dallo strumento | `592d1c2` | da fare |
-| Documento chiesto con il nome del file (C1) | «non esiste» | trovato anche senza estensione o con il nome incompleto | `e6e7e20` | da fare |
+| Impostazioni del modello dopo un cambio di account (B1) | Qwen ripartiva con 8.192 token | il browser che non le ha le chiede al server | `77efc6a` | sì, su localhost: da un browser senza impostazioni Qwen parte a 128.000 |
+| Rimedi per una mensola che flette (E1) | calcolo giusto, rimedi inventati | i numeri dei rimedi vengono dallo strumento | `592d1c2` | sì, su localhost: rimedi presi dallo strumento, numeri ricontrollati |
+| Documento chiesto con il nome del file (C1) | «non esiste» | trovato anche senza estensione o con il nome incompleto | `e6e7e20` | sì, su localhost: pagina giusta fra 12 file inventati |
 | Ricerca web della parola «none» (C4) | cinque pagine estranee come fonti | non parte | `b727d0c` | da fare |
-| Immagine chiesta in chat | Qwen diceva di non poterne fare | propone lo scambio con il modello per immagini già presente, e chiede il permesso | `33a079f` | da fare |
-| Richiesta lunga attraverso Cloudflare | persa dopo circa 100 secondi di silenzio: «did not reach the server» | dopo 20 secondi il server dice che è ancora lì e alla fine dà la risposta vera | `2524201` | difetto visto dal vivo; correzione da rivedere |
-| File rovinato | il messaggio mostrava all'ospite il percorso intero sul computer del proprietario | una frase chiara, nella lingua dell'interfaccia, senza percorsi | `1514fe0` | difetto visto dal vivo; correzione da rivedere |
+| Immagine chiesta in chat | Qwen diceva di non poterne fare | propone lo scambio con il modello per immagini già presente, e chiede il permesso | `33a079f` | sì, su localhost: un consenso, immagine fatta, Qwen di nuovo pronto in 55 secondi |
+| Richiesta lunga attraverso Cloudflare | persa dopo circa 100 secondi di silenzio: «did not reach the server» | dopo 20 secondi il server dice che è ancora lì e alla fine dà la risposta vera | `2524201` | difetto visto dal vivo; correzione non ancora rivista: serve l'accesso dell'account di prova al nuovo indirizzo |
+| File rovinato | il messaggio mostrava all'ospite il percorso intero sul computer del proprietario | una frase chiara, nella lingua dell'interfaccia, senza percorsi | `1514fe0` | sì, su localhost; da un ospite non ancora |
 | Strumento di ingegneria chiamato con un dato di troppo | chiamata persa: il modello ricominciava | i nomi dei dati più usati sono detti prima, una frase in più non fa perdere la chiamata, una durata senza capacità termica dà l'energia | `1514fe0`, seguente | difetti visti dal vivo; correzioni da rivedere |
-| Pagina citata che non dice quella cosa (C3) | si vedeva solo se la pagina non era mai stata letta | «Controlla le fonti»: il modello rilegge, e il suo sì vale solo se le parole che riporta sono nella pagina e i numeri anche | `505759c` | da misurare su 30 frasi preparate |
-| Risposta che si ripete (D10) | finiva a metà senza dirlo; senza strumenti non si fermava mai | si ferma prima, lo dice e propone di rigenerarla | `505759c` | difetto visto dal vivo; correzione da rivedere |
-| PDF pesante durante l'indicizzazione (C2) | il server non rispondeva a nessuno per 15 secondi (100.000 caratteri in una pagina) o 26 (60.000 linee) | MuPDF lavora in un processo a parte, con limiti di tempo e memoria e senza i token del server: l'attesa più lunga è 0,01 secondi | `32e6d8c` | misurato in laboratorio sugli stessi due file |
+| Pagina citata che non dice quella cosa (C3) | si vedeva solo se la pagina non era mai stata letta | «Controlla le fonti»: il modello rilegge, e il suo sì vale solo se le parole che riporta sono nella pagina e i numeri anche | `505759c` | sì, su localhost: 30 giuste su 30 (15 vere, 15 false, nessuna falsa dichiarata sostenuta), 4–5 secondi l'una. Il documento era inventato e facile: non vale come misura su dispense vere |
+| Risposta che si ripete (D10) | finiva a metà senza dirlo; senza strumenti non si fermava mai | riprende da sola da prima della parola su cui è inciampata, due volte al massimo; poi si ferma e lo dice | `505759c`, `832b47e` | difetto visto dal vivo; quattro guide lunghe senza inceppi, quindi la ripresa non è ancora stata vista dal vivo |
+| PDF pesante durante l'indicizzazione (C2) | il server non rispondeva a nessuno per 15 secondi (100.000 caratteri in una pagina) o 26 (60.000 linee) | MuPDF lavora in un processo a parte, con limiti di tempo e memoria e senza i token del server: l'attesa più lunga è 0,01 secondi | `32e6d8c` | sì, su localhost: 424 richieste durante l'indicizzazione, la più lenta 0,012 secondi |
+| Chi aspetta la scheda grafica, o le ha tolto il modello qualcun altro (A4) | «Starting…», oppure il modello spariva senza una parola | la pagina dice che si aspetta il turno; la barra laterale dice che il modello è stato messo da parte per un altro lavoro | `ac5efd0` | non ancora: serve un secondo account |
+| File grande attraverso il tunnel (A3) | oltre 100 MB poteva essere rifiutato, e una linea che cade faceva ricominciare | a pezzi da 8 MB, riparte dall'ultimo arrivato | `a5070e5` | non ancora: serve l'accesso dell'account di prova. In laboratorio 500 MB con la linea tagliata a metà, impronta uguale |
+| Scaricare un progetto intero (E7) | un file alla volta | un file ZIP, preparato mentre parte | `15964e6` | su localhost il pulsante parte; il file non è stato riaperto |
+| Lingua delle pagine Immagini, Video, Remoto e LAN (H1) | in inglese | titoli, voci, campi e avvertenze in 25 lingue | `15964e6`, `2ed76e2` | sì, su localhost: restano alcune frasi in inglese (H1) |
+| Codice sbagliato in una risposta (D12) | un nome scritto in due modi o uno spazio mancante, e nessuno lo diceva | Ganjalf rilegge il codice senza eseguirlo e lo fa correggere una volta | `2fca537` | sì, su localhost: riga rotta trovata e corretta |
+| Una frase con due nomi preceduti dal dollaro | mostrata come una formula illeggibile | resta una frase | `d9ea3a9` | difetto visto dal vivo |
+| Banco di prova Verilog con il nome cambiato | compilato insieme a quello vecchio: errore | prende il suo posto | `d9ea3a9`, `e5f2418` | sì, su localhost: vedi «Un filtro e un contatore» |
+| Correttivi linguistici nell'elenco dei modelli | si potevano scegliere, e il caricamento falliva | non compaiono più | `efd7106` | sì, su localhost |
+| Pezzo da stampare in 3D chiesto in una chat qualunque (G2) | tre minuti di geometria a mente, un pezzo fatto a mano, note di montaggio inventate | conto, modello 3D controllato e relazione Word da una frase sola | `7957f7f`, `0863387` | sì, su localhost: vedi sotto |
 
 ## Collaudo generale attraverso Cloudflare
 
@@ -48,14 +57,76 @@ Fatto il 28 dicembre fra le 03:55 e le 05:40, sul PC del proprietario (RTX 4060 
 
 **Le sei domande**, scritte come le scriverebbe chiunque: una mensola che regge un peso, quanto costa tenere acceso il computer, un armadietto che scalda, una stanza da riscaldare con una stufetta, un LED bruciato, un supporto da stampare in 3D. I conti ricontrollati a mano tornano. Due difetti restano: la nota di montaggio del supporto descriveva un aggancio che il pezzo non ha, e lo schema del LED si contraddiceva sulla polarità nella stessa riga.
 
+## Dal conto al pezzo alla relazione
+
+Provato su localhost il 28 dicembre alle 07:01, con una frase sola: «Mi serve una mensolina da stampare in 3D in PLA che regga un vasetto da 1,5 kg appoggiato a 10 cm dal muro, fissata con due viti da 4 mm. Quanto deve essere spessa? Fammi il file da stampare e una relazione Word di una pagina con i conti e le misure.»
+
+In circa nove minuti, senza nominare strumenti e senza chiedere permessi: spessore calcolato (10 mm, con la controprova a elementi finiti), modello costruito e guardato due volte (il primo aveva la svasatura delle viti al contrario: se n'è accorto e l'ha corretta), file STL e STEP, relazione Word.
+
+Un errore serio nella risposta: consigliava di stamparla in piedi sulla piastra da muro «così la trazione non lavora fra gli strati». È il contrario: in piedi il peso tira proprio fra uno strato e l'altro, dove il pezzo tiene la metà o meno. Il conto e la guida del CAD adesso lo dicono.
+
+Rifatta la stessa domanda con la correzione installata: circa 14 minuti, spessore 12 mm, mensola stampata piatta con il labbro verso l'alto e gli strati nel verso del carico, avviso sul muro e sui tasselli, relazione di una pagina. Restano due difetti: ragiona a lungo sulla geometria e la prima chiamata al calcolo va persa. La guida ora ha una mensola già pronta come esempio (`2b3e909`).
+
+Terza volta, alle 10:36, con quell'esempio installato: 12 mm, file e relazione giusti, verso di stampa giusto. Ma circa 17 minuti: l'esempio non ha accorciato il ragionamento. La prima chiamata al calcolo si è persa ancora, perché «10 cm dal muro» non era accettato come misura: corretto in `6b37bb6`, non ancora installato. Tre parole storpiate nella risposta («forei», «sflessione», «freni delle viti») e tre frasi in inglese fra uno strumento e l'altro, nonostante il promemoria.
+
+## Un filtro e un contatore
+
+Due richieste scritte come le farebbe uno studente, su localhost, il 28 dicembre fra le 09:05 e le 09:15.
+
+- **Filtro passa basso con tolleranze.** Mille circuiti simulati, istogramma, caso peggiore 861,2 e 1.163,3 Hz (a mano 861,2 e 1.163,4). Alla domanda «e con un condensatore al 2%?» ha rifatto il conto in 13 secondi: 929–1.068 Hz, giusto.
+- **Contatore BCD in Verilog con il suo banco di prova.** Alla fine funziona, i controlli passano e dice che cosa non è coperto. Ma ci sono volute sei simulazioni in circa quattro minuti: cinque errori, tutti nel banco di prova. Per tre passaggi ha scritto in inglese. Rifatto alle 10:27 con un consiglio a parole nello strumento: ancora quattro errori, e l'ho fermato. Rifatto alle 10:34 con un banco di prova vero mostrato nello strumento (`e5f2418`): riuscito alla prima simulazione, in circa due minuti, tutto in italiano. Una prova sola.
+
+## Prove degli agenti
+
+Diciassette compiti con un controllo automatico sul risultato, dal livello 1 al 5, con Qwen4-35B-A3B Q6 a 128.000 token. Due giri il 28 dicembre: il primo con il correttivo linguistico di prima, il secondo con tutti e due. Un giro solo ciascuno.
+
+| | Prima | Con i due correttivi |
+|---|---|---|
+| Superati | 15 su 17 | 17 su 17 |
+| Durata | 43 min 35 s | 59 min 40 s |
+| `implement-slugify` | no | sì |
+| `multi-step-notes` | no | sì |
+| Altri quindici | sì | sì |
+
+Un giro per parte dice che il codice non è peggiorato, non che sia migliorato: `implement-slugify` in passato era riuscito due volte su tre anche prima. Il secondo giro è stato più lungo soprattutto per un compito, `fix-race`, passato da 148 a 917 secondi. Il compito che non si può fare è stato dichiarato non riuscito tutte e due le volte, come deve (D3).
+
+## Parole straniere o storpiate
+
+Qwen4 infila parole di altre lingue e parole incollate («uovoaround», «insalate_»): è nei pesi del modello, non nelle impostazioni. Un secondo correttivo gratuito, addestrato proprio contro questo difetto, ora si carica insieme al primo. La stessa guida all'orto, chiesta due volte per parte, contata con lo stesso programma e poi letta:
+
+| | Parole | Straniere o storpiate | Velocità |
+|---|---|---|---|
+| Solo il primo correttivo | 3.309 e 3.892 | 14 e circa 10 | 36,2 token/s |
+| Tutti e due | 3.188 e 3.688 | 1 e 2 | 35,0 token/s |
+
+Resta scritto dal suo autore, e non provato qui, che il codice chiesto in un'altra lingua può rompersi più spesso (6 risposte su 84). La scelta è in Impostazioni > Sistema.
+
+Quattro guide lunghe di fila sono arrivate in fondo senza inceppi. La ripresa automatica non è quindi scattata dal vivo: resta provata solo con i test.
+
+## Codice scritto e non eseguito
+
+Quattro richieste di programmi con nomi e commenti in italiano, due volte ciascuna, senza strumenti. Il controllo cerca nomi mai definiti; con un solo correttivo si è guardata anche la sintassi, con i due non sempre.
+
+| | Programmi | Con una riga rotta | Fermati su una riga ripetuta |
+|---|---|---|---|
+| Solo il primo correttivo | 8 | 3 | 0 |
+| Tutti e due | 8 | 1 | 1 |
+
+Una richiesta fatta prima, fuori dal conteggio, era rotta anche lei. I numeri sono troppo piccoli per dire quale scelta sia migliore; bastano per dire che il difetto è del modello. Quando invece il modello esegue quello che scrive, se ne accorge da solo: uno script che somma importi da un CSV è arrivato giusto, con i totali ricontrollati.
+
+La rilettura automatica (`2fca537`) su codice vero e giusto parla a torto 4 volte su 3.080 pezzi di Python e mai su 311 file JavaScript. Su 602 moduli Python con un nome rovinato apposta ne trova 515. Non trova gli errori di ragionamento: un IBAN controllato con la lunghezza sbagliata resta sbagliato.
+
+**Dal vivo con la correzione installata.** Due programmi: il primo (JavaScript) era a posto; nel secondo (Python) c'era `.centina` al posto di un nome. Ganjalf se n'è accorto, il modello ha riscritto la funzione e, provandola, ha trovato altri tre difetti che la rilettura non poteva vedere. Due cose non andavano: ha risposto «aveva ragione» a un utente che non aveva detto niente, e ha usato gli strumenti anche se gli era stato chiesto di non farlo. La nota che riceve ora lo dice (`93fa7cb`); da rivedere.
+
+## Memoria della scheda grafica
+
+La crescita dall'87 all'89% non è di Ganjalf. Dopo un'ora di lavoro continuo Ganjalf occupa 5,45 GiB, fermi; le altre applicazioni (schermo, browser) vanno da 1,51 a 1,63 GiB (B3). La misura di due ore non è ancora stata fatta.
+
 ## Difetti trovati e non ancora chiusi
 
-- **Una risposta lunga si è rotta** (D9): Qwen ha scritto «in quattroAI_AI_AI…», si è scusato da solo, ha ricominciato tre volte ed è caduto nello stesso punto; la protezione dalle ripetizioni ha poi chiuso la risposta a metà.
-- **Il modello del proprietario viene tolto senza dirlo** quando un ospite genera un'immagine a GPU ferma (A4).
-- «Starting…» non dice che si sta aspettando il proprio turno.
-- Parole inglesi o storpiate nelle risposte in italiano: una o due ogni risposta lunga (D9).
-- Le pagine Immagini e Video, l'avviso di caricamento del modello e alcune frasi dei progetti sono ancora in inglese (H1).
-- Ragionamenti lunghi sulla geometria: quasi tre minuti prima di scrivere il pezzo 3D.
+- Suggerimenti e avvisi delle pagine Immagini e Video, l'avviso di caricamento del modello e alcune frasi dei progetti sono ancora in inglese (H1).
+- Ragionamenti lunghi sulla geometria: diversi minuti prima di scrivere il pezzo 3D, anche con lo strumento giusto e un esempio pronto.
+- Fra uno strumento e l'altro Qwen a volte scrive in inglese anche dopo il promemoria; la risposta finale è in italiano.
 
 ## Prove automatiche
 
@@ -68,4 +139,11 @@ Lo stato di ogni controllo è quello di GitHub sul commit indicato, non un riass
 
 ## Controlli
 
-Da completare alla fine del ciclo.
+Letti su GitHub il 28 dicembre alle 11:01.
+
+| Commit | Stato |
+|---|---|
+| `0af2bec` | tutto verde: 18 riusciti, 1 non previsto per questo ramo |
+| `2fca537` | 19 riusciti, 1 in corso |
+| `e5f2418`, installato sul PC | 14 riusciti, 3 in corso o in attesa |
+| `6b37bb6`, `596a2cf` e seguenti | non ancora inviati |

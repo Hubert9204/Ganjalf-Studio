@@ -7,7 +7,10 @@
 | M2 knowledge base | prima parte fatta (sotto); la ricerca trova la pagina giusta in 34 domande su 40, l'85% richiesto, senza margine |
 | M3 fonti | prima parte provata con un modello vero e dispense vere: formule, domande senza risposta, istruzioni nascoste (COLLAUDO_PC.md); nessuna pagina inesistente su 40 risposte |
 | M4 strumenti | conti con le unità, simulazione analogica e digitale collegate (sotto); provate con un modello vero; mancano KiCad e PlatformIO |
-| M5-M8 | non iniziate |
+| M5 orchestrazione | non iniziata |
+| M6 documenti | in parte: file riaperti prima della consegna, progetto intero scaricabile in ZIP |
+| M7 interfaccia | in parte: sei richieste di tutti i giorni su sei utili, da remoto |
+| M8 collaudo | in parte: diciassette scenari su venti provati ([COLLAUDO_M8.md](COLLAUDO_M8.md)) |
 | M9 riscontri | segnalazioni raccolte; trasformarle in prove è ancora un lavoro a mano |
 | Multidisciplinare | registro delle capacità, termica, travi e tubi: verificati automaticamente; mobile e mensola provati dal vivo con Qwen, il resto solo su carta; nessun confronto con misure vere ([MULTIDISCIPLINARE.md](MULTIDISCIPLINARE.md)) |
 
@@ -99,7 +102,6 @@ Prova con due browser e un server vero: il proprietario assegna `Dispense`, l'os
 ## Limiti noti
 
 - Quando la scheda video è quasi piena, com'è dopo ore di lavoro con Qwen, il riordino passa al processore e ogni ricerca dura circa 10 secondi invece di uno. Ricaricare il modello lo risolve.
-- Una pagina con centinaia di migliaia di tratti o di caratteri rallenta ancora tutti mentre viene *indicizzata* (100.000 caratteri: 16,5 secondi al peggio): l'indicizzazione non è in un processo a parte.
 - Gli appunti a mano sono letti da un modello: può sbagliare. Il passaggio lo dice, e la pagina si può aprire.
 - Un programma dell'ospite non può aprire porte né collegarsi a un proprio server locale: non può provare un sito nel terminale.
 - Le cartelle non si scelgono mentre l'accesso remoto è acceso, nemmeno dal computer stesso (visto sul PC del proprietario): si spegne, o si usa l'indirizzo di rete locale.
