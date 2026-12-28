@@ -142,7 +142,24 @@ def _run(text: str) -> tuple[int, int]:
 
 _FENCE = re.compile(r"^[ \t]*(`{3,}|~{3,})[ \t]*([\w+#-]*)[^\n]*$", re.M)
 # What stands in rows, one like the other, because it is data.
-_ROWS = {"json", "csv", "tsv", "yaml", "yml", "toml", "xml", "text", "txt", "markdown", "md", "html", "svg", "latex", "tex", ""}
+_ROWS = {
+    "json",
+    "csv",
+    "tsv",
+    "yaml",
+    "yml",
+    "toml",
+    "xml",
+    "text",
+    "txt",
+    "markdown",
+    "md",
+    "html",
+    "svg",
+    "latex",
+    "tex",
+    "",
+}
 _FILLERS = {"none", "null", "true", "false", "undefined", "nan", "void", "zero", "pass"}
 
 

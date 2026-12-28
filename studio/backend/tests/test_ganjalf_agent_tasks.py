@@ -352,7 +352,6 @@ def _turn(
             return real(name, arguments, session_id = "s", thread_id = thread)
         return "the parser is there"
 
-    monkeypatch.setattr("core.inference.llama_cpp.execute_tool", execute, raising = False)
     monkeypatch.setattr("core.inference.tools.execute_tool", execute)
     events = list(
         backend.generate_chat_completion_with_tools(
