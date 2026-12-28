@@ -27,6 +27,13 @@ _RANGE = re.compile(
     re.IGNORECASE,
 )
 _BARE = re.compile(r"^\s*[-+]?[\d.]+(e[-+]?\d+)?\s*$", re.IGNORECASE)
+# "10 cm dal muro", "1.5 kg concentrated at the tip": where or how, after the quantity. Only words that leave
+# the number as it is: "each", "per metre" and "x 2" do not, and stay refused.
+_WHERE = re.compile(
+    r"\s*[,(]?\s*\b(?:from|away|concentrat\w*|(?:all )?together|in total[ei]?|d(?:al|alla|allo|all'|agli|ai)|in tutto|"
+    r"distribuit\w*|spread|evenly)\b(?!.*(?:\d|\beach\b|\bper\b|\bogni\b|\bciascun\w*|\bcad\w*|\bevery\b|/)).*$",
+    re.IGNORECASE,
+)
 _DECIMAL_COMMA = re.compile(r"(?<=\d),(?=\d)")
 
 
@@ -200,6 +207,7 @@ def _ends(field: Input, given: Any) -> tuple[float, float]:
         raise EngineeringError(f"{field.name} is a quantity such as '1 {field.unit}'".rstrip())
     else:
         text = _DECIMAL_COMMA.sub(".", str(given)).replace("°C", "degC").replace("º", "°")
+        text = _WHERE.sub("", text) or text
         match = _RANGE.match(text) if not isinstance(given, (int, float)) else None
         if match:
             low, first, high, last = match.groups()

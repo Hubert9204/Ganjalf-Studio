@@ -950,3 +950,44 @@ def test_a_room_that_stays_warm_says_what_it_uses_in_a_day(tmp_path):
     used = answer["results"]["heat_over_86400_s_kWh"]
     assert used["1 room to outside"] == pytest.approx(0.6 * 24 * 18 * 24 / 1000, rel = 0.01)
     assert any("at rest" in one for one in answer["assumed"])
+
+
+@pytest.mark.parametrize(
+    "said, read",
+    [
+        ("10 cm dal muro", 0.1),
+        ("10 cm (from the wall)", 0.1),
+        ("10 cm, from the fixed end", 0.1),
+        ("8 to 10 cm from the wall", (0.08, 0.1)),
+        ("10 cm", 0.1),
+        ("10 cm each", None),
+        ("10 cm from each other", None),
+        ("10 cm per shelf", None),
+        ("10 cm x 2 from the wall", None),
+        ("10 cm dal muro per ogni lato", None),
+        ("10 cm dal muro 20", None),
+        ("dal muro", None),
+    ],
+)
+def test_where_a_thing_is_may_follow_the_number_but_not_what_changes_it(said, read):
+    """Seen live three times: "1.5 kg concentrated ..." and "10 cm from the wall" lost the first call."""
+    from core.engineering import capability
+
+    field = capability.Input("point_position", "where", "cm", least = 0)
+    if read is None:
+        with pytest.raises(programs.EngineeringError):
+            capability._ends(field, said)
+        return
+    ends = read if isinstance(read, tuple) else (read, read)
+    assert capability._ends(field, said) == pytest.approx(ends)
+
+
+def test_a_weight_said_with_how_it_lies():
+    from core.engineering import capability
+    field = capability.Input("point_mass", "weight", "kg", least = 0)
+    for said in ("1.5 kg concentrato a 10 cm", "1,5 kg concentrato in punta", "1.5 kg in total"):
+        if "10" in said:
+            with pytest.raises(programs.EngineeringError):
+                capability._ends(field, said)
+        else:
+            assert capability._ends(field, said) == pytest.approx((1.5, 1.5))
