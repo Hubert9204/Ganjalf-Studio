@@ -114,3 +114,16 @@ def test_a_guest_converts_a_document_with_its_own_tools(matrix):  # noqa: F811
         session_id = "chat",
     )
     assert "Permission denied" in said
+
+
+@linux
+@needs_office
+def test_it_leaves_nothing_beside_the_document(tmp_path, monkeypatch):
+    # Seen live: its certificates and keys were offered as files of the chat.
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    monkeypatch.setenv("TMPDIR", str(scratch))
+    (tmp_path / "a.txt").write_text("Hello.", encoding = "utf-8")
+    assert soffice("--headless", "--convert-to", "pdf", "a.txt", cwd = tmp_path).returncode == 0
+    assert (tmp_path / "a.pdf").is_file()
+    assert list(scratch.iterdir()) == []

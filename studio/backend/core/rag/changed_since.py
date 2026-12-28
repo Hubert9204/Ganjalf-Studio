@@ -5,7 +5,8 @@
 
 A document was replaced with a new version and the question asked again in the same chat: the model answered
 from the passages it had already read, with the values of the old version, and said they were the right ones.
-Nothing had told it that the file was another one.
+Told so in its instructions it did the same: the old text and its own first answer were nearer. So the passages
+that are not true any more are taken out of what it is given, and the note stands beside the question.
 """
 
 from __future__ import annotations
@@ -18,6 +19,8 @@ _CHUNK = re.compile(
     r'<chunk id="\d+" source=("[^"\n]*"|\'[^\'\n]*\')([^>\n]*)>\n(.*?)\n</chunk>', re.DOTALL
 )
 _MOST_CHUNKS = 200
+_GONE = "(This document was changed or removed after it was read here, so this passage is not shown any more.)"
+_NOTE = "\n\n[Ganjalf: since they were read in this conversation, these documents were changed or removed: "
 
 
 def _text(content: Any) -> str:
@@ -86,3 +89,58 @@ def changed(messages: list | None, rag_scope: dict | None) -> list[str]:
     finally:
         conn.close()
     return gone
+
+
+def strip_note(text: str) -> str:
+    """The question as the user wrote it."""
+    return text.split(_NOTE, 1)[0]
+
+
+def _noted(content: Any, note: str) -> Any:
+    if isinstance(content, str):
+        return content + note
+    if isinstance(content, list):
+        return [*content, {"type": "text", "text": note}]
+    return content
+
+
+def without(messages: list, names: list[str]) -> list:
+    """The conversation without the old passages of these documents, and a note by the last question."""
+    if not names:
+        return messages
+
+    def gone(found: re.Match) -> str:
+        source, more, _ = found.groups()
+        whole, start = found.group(0), found.start()
+        if " turn=" in more or html.unescape(source[1:-1]) not in names:
+            return whole
+        return whole[: found.start(3) - start] + _GONE + whole[found.end(3) - start :]
+
+    given = []
+    for message in messages:
+        content = message.get("content")
+        if message.get("role") == "tool" and isinstance(content, str):
+            message = {**message, "content": _CHUNK.sub(gone, content)}
+        elif message.get("role") == "tool" and isinstance(content, list):
+            parts = [
+                {**p, "text": _CHUNK.sub(gone, p["text"])}
+                if isinstance(p, dict) and isinstance(p.get("text"), str)
+                else p
+                for p in content
+            ]
+            message = {**message, "content": parts}
+        given.append(message)
+    listed = ", ".join(
+        '"' + " ".join(name.split()).replace('"', "'")[:120] + '"' for name in names[:5]
+    )
+    if len(names) > 5:
+        listed += f" and {len(names) - 5} more"
+    note = (
+        f"{_NOTE}{listed}. What was said about them above may not be true any more: call "
+        "search_knowledge_base again before answering about them, and tell the user what is different.]"
+    )
+    for index in range(len(given) - 1, -1, -1):
+        if given[index].get("role") == "user":
+            given[index] = {**given[index], "content": _noted(given[index].get("content"), note)}
+            break
+    return given

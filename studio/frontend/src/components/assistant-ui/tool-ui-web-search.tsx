@@ -33,6 +33,7 @@ import {
   ToolFallbackTrigger,
 } from "./tool-fallback";
 import { useToolActivityOpen } from "./use-tool-activity-open";
+import { toolState } from "./tool-state";
 
 interface ParsedSource {
   title: string;
@@ -174,6 +175,7 @@ const WebSearchToolUIImpl: ToolCallMessagePartComponent = ({
       <ToolFallbackTrigger
         toolName={toolName}
         status={status}
+        state={toolState(status, result, awaitingApproval)}
         icon={InternetGlyph}
       />
       <ToolFallbackContent>

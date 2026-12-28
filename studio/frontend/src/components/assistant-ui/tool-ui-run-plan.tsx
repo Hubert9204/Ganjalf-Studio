@@ -19,6 +19,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { useState } from "react";
 import { isToolCallRunning, toolArgText } from "./tool-arg-text";
 import { ToolFallback, ToolFallbackContent, ToolFallbackRoot, ToolFallbackTrigger } from "./tool-fallback";
+import { toolState } from "./tool-state";
 
 function PlanIcon(props: { className?: string }) {
   return <HugeiconsIcon icon={CheckListIcon} strokeWidth={1.75} {...props} />;
@@ -53,6 +54,7 @@ export const RunPlanToolUI: ToolCallMessagePartComponent = (props) => {
       <ToolFallbackTrigger
         toolName={`${t("agentWork.kind.plan")} ${count} · ${headline(run.goal)}`}
         status={status}
+        state={toolState(status, result)}
         icon={PlanIcon}
         singleLine
       />

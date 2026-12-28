@@ -13,6 +13,7 @@ import { ScrollPane } from "./scroll-pane";
 import { isToolCallRunning } from "./tool-arg-text";
 import { ToolFallbackContent, ToolFallbackRoot, ToolFallbackTrigger } from "./tool-fallback";
 import { useToolActivityOpen } from "./use-tool-activity-open";
+import { toolState } from "./tool-state";
 
 function LookupIcon({ strokeWidth: _strokeWidth, ...props }: ComponentProps<"svg">) {
   return <HugeiconsIcon icon={FileSearchIcon} {...props} />;
@@ -34,7 +35,14 @@ export const CodeLookupToolUI: ToolCallMessagePartComponent = ({
   const [open, setOpen] = useToolActivityOpen(running, hasText);
   return (
     <ToolFallbackRoot open={open} onOpenChange={setOpen} awaitingApproval={awaitingApproval}>
-      <ToolFallbackTrigger toolName={label} status={status} icon={LookupIcon} detail={detail} singleLine />
+      <ToolFallbackTrigger
+        toolName={label}
+        status={status}
+        state={toolState(status, result, awaitingApproval)}
+        icon={LookupIcon}
+        detail={detail}
+        singleLine
+      />
       <ToolFallbackContent>
         {text ? (
           <ScrollPane

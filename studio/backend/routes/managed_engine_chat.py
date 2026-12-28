@@ -301,9 +301,8 @@ async def managed_tool_chat(
             model_name = backend.active_model_name,
             full_access = bool(payload.bypass_permissions),
         )
-        nudge = await api._apply_rag_nudge(
-            nudge, tools, rag_scope = payload.rag_scope, messages = messages
-        )
+        nudge = await api._apply_rag_nudge(nudge, tools, rag_scope = payload.rag_scope)
+        messages = await api._without_changed_documents(messages, tools, payload.rag_scope)
         if not api._tool_calls_are_disabled(payload):
             nudge = api._apply_compaction_nudge(nudge, tools, payload = payload)
         if nudge:

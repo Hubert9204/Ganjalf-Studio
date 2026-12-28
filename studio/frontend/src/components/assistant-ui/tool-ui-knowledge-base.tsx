@@ -43,6 +43,7 @@ import {
 } from "./citation-utils";
 import { KnowledgeBasePassages } from "./knowledge-base-passages";
 import { ScrollPane } from "./scroll-pane";
+import { toolState } from "./tool-state";
 
 export function CitationBadge({
   citation,
@@ -150,6 +151,7 @@ const KnowledgeBaseToolUIImpl: ToolCallMessagePartComponent = ({
       <ToolFallbackTrigger
         toolName={knowledgeBaseToolName({ isRunning, query })}
         status={status}
+        state={toolState(status, result, awaitingApproval)}
         icon={LibraryGlyph}
         singleLine={true}
       />

@@ -35,6 +35,7 @@ import {
   ToolFallbackTrigger,
 } from "./tool-fallback";
 import { useSandboxImage } from "./use-sandbox-image";
+import { toolState } from "./tool-state";
 
 function ImageGlyph(props: { className?: string }) {
   return <HugeiconsIcon icon={ImageIcon} {...props} />;
@@ -467,6 +468,7 @@ const ImageGenerationToolUIImpl: ToolCallMessagePartComponent = ({
       <ToolFallbackTrigger
         toolName={isRunning ? runningLabel : completedLabel}
         status={status}
+        state={toolState(status, result)}
         icon={ImageGlyph}
       />
       <ToolFallbackContent>
@@ -616,6 +618,7 @@ const VideoGenerationToolUIImpl: ToolCallMessagePartComponent = ({
       <ToolFallbackTrigger
         toolName={isRunning ? runningLabel : completedLabel}
         status={status}
+        state={toolState(status, result)}
         icon={VideoGlyph}
       />
       <ToolFallbackContent>

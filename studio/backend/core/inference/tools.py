@@ -17003,19 +17003,25 @@ def _last_searchable_text(messages):
 
 def _last_user_text(conversation: list[dict]) -> str:
     """Plain text of the most recent user turn (text parts only)."""
+    from core.rag.changed_since import strip_note
+
     for msg in reversed(conversation):
         if msg.get("role") != "user":
             continue
         content = msg.get("content")
         if isinstance(content, str):
-            return strip_current_date_update_note(strip_attached_image_note(content)).strip()
+            return strip_note(
+                strip_current_date_update_note(strip_attached_image_note(content))
+            ).strip()
         if isinstance(content, list):
             parts = [
                 strip_attached_image_note(p.get("text", ""))
                 for p in content
                 if isinstance(p, dict) and p.get("type") in ("text", "input_text")
             ]
-            return strip_current_date_update_note(" ".join(t for t in parts if t)).strip()
+            return strip_note(
+                strip_current_date_update_note(" ".join(t for t in parts if t))
+            ).strip()
         return ""
     return ""
 

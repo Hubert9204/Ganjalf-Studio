@@ -108,6 +108,8 @@ def main():
     os.makedirs(folder, exist_ok=True)
     os.environ["SAL_USE_VCLPLUGIN"] = "svp"
     profile = tempfile.mkdtemp(prefix="office-")
+    # What it leaves behind (certificates, keys) goes with the rest, and is not offered as a file of the chat.
+    os.environ["TMPDIR"] = os.environ["TMP"] = os.environ["TEMP"] = profile
     # The extensions installed for everybody are kept outside what a guest can read, and it stops there.
     os.environ["UNO_SHARED_PACKAGES_CACHE"] = Path(profile, "shared").as_uri()
     status = 0

@@ -22,6 +22,7 @@ import {
   ToolFallbackTrigger,
 } from "./tool-fallback";
 import { useToolActivityOpen } from "./use-tool-activity-open";
+import { toolState } from "./tool-state";
 
 function MemoryIcon(props: { className?: string }) {
   return <HugeiconsIcon icon={Brain03Icon} strokeWidth={1.75} {...props} />;
@@ -69,6 +70,7 @@ export const MemoryToolUI: ToolCallMessagePartComponent<MemoryArgs> = ({
       <ToolFallbackTrigger
         toolName="Memory"
         status={status}
+        state={toolState(status, result, awaitingApproval)}
         icon={status?.type === "complete" ? MemoryIcon : undefined}
       />
       <ToolFallbackContent>

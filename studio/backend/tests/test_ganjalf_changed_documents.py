@@ -49,12 +49,14 @@ def _result(filename, *texts):
     return {"role": "tool", "content": _format(rows, hits)[0]}
 
 
-def _nudge(messages, scope = None):
+def _given(
+    messages,
+    scope = None,
+    tools = TOOLS,
+):
     from routes import inference
     return asyncio.run(
-        inference._apply_rag_nudge(
-            "", TOOLS, rag_scope = scope or {"project_id": "p1"}, messages = messages
-        )
+        inference._without_changed_documents(messages, tools, scope or {"project_id": "p1"})
     )
 
 
@@ -62,20 +64,55 @@ def test_nothing_is_said_while_the_document_is_the_same(rag_conn):
     _add(rag_conn, "project_p1", "d1", 'rules "A&B".txt', [OLD, "Another passage."])
     history = [{"role": "user", "content": "Where is it?"}, _result('rules "A&B".txt', OLD)]
     assert changed_since.changed(history, {"project_id": "p1"}) == []
-    assert "changed or removed" not in _nudge(history)
+    assert _given(history) == history
 
 
 @pytest.mark.parametrize("replaced", [True, False])
 def test_a_document_replaced_or_removed_is_named(rag_conn, replaced):
     _add(rag_conn, "project_p1", "d1", "rules.txt", [OLD])
-    history = [_result("rules.txt", OLD), {"role": "assistant", "content": "In room Birch."}]
+    question = {"role": "user", "content": "And now?"}
+    history = [
+        _result("rules.txt", OLD),
+        {"role": "assistant", "content": "In room Birch."},
+        question,
+    ]
     assert changed_since.changed(history, {"project_id": "p1"}) == []
     _remove(rag_conn, "d1")
     if replaced:
         _add(rag_conn, "project_p1", "d2", "rules.txt", [NEW])
-    said = _nudge(history)
+    given = _given(history)
+    # Told only in its instructions, the model answered again from the old passage: it is not given any more.
+    assert "14.5" not in given[0]["content"] and "not shown any more" in given[0]["content"]
+    assert given[0]["content"].startswith('<chunk id="1" source="rules.txt"')
+    said = given[2]["content"]
+    assert said.startswith("And now?") and "again before answering" in said
     assert '"rules.txt"' in said.split("changed or removed:")[1]
-    assert "again before answering" in said
+    # The conversation itself is not touched, and a search looks for what the user wrote.
+    assert "14.5" in history[0]["content"] and history[2] is question
+    from core.inference.tools import _last_user_text
+
+    assert _last_user_text(given) == "And now?"
+    assert _given(history, tools = []) == history
+
+
+def test_only_the_passages_of_that_document_go(rag_conn):
+    _add(rag_conn, "project_p1", "d1", "rules.txt", [NEW])
+    _add(rag_conn, "project_p1", "d2", "menu.txt", ["Soup on Monday."])
+    both = (
+        _result("rules.txt", OLD)["content"]
+        + "\n\n"
+        + _result("menu.txt", "Soup on Monday.")["content"]
+    )
+    picture = {"type": "image_url", "image_url": {"url": "data:"}}
+    history = [
+        {"role": "tool", "content": [{"type": "text", "text": both}]},
+        {"role": "user", "content": [{"type": "text", "text": "And now?"}, picture]},
+    ]
+    given = _given(history)
+    kept = given[0]["content"][0]["text"]
+    assert "Soup on Monday." in kept and "14.5" not in kept
+    assert given[1]["content"][:2] == history[1]["content"]
+    assert "again before answering" in given[1]["content"][2]["text"]
 
 
 def test_once_it_was_read_again_nothing_is_said(rag_conn):
@@ -112,4 +149,5 @@ def test_a_chat_is_not_lost_when_the_check_fails(rag_conn, monkeypatch):
         raise RuntimeError("database is locked")
 
     monkeypatch.setattr(changed_since, "changed", broken)
-    assert "attached documents" in _nudge([_result("rules.txt", OLD)])
+    history = [_result("rules.txt", OLD), {"role": "user", "content": "And now?"}]
+    assert _given(history) == history

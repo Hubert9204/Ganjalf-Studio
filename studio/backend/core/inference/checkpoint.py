@@ -42,6 +42,7 @@ from core.inference.context_window import (
     truncate_oldest_messages,
 )
 from core.inference.instruction_pin import is_substantive
+from core.rag.changed_since import strip_note
 from utils.current_date_prompt_settings import strip_current_date_update_note
 
 # "rolling" is the old window, kept as A/B arm and escape hatch.
@@ -231,7 +232,7 @@ def _select_items(
         head = group[0]
         if not is_substantive(head, min_chars = min_chars):
             return None
-        text = strip_current_date_update_note(_text_of(head))
+        text = strip_note(strip_current_date_update_note(_text_of(head)))
         attachment = _ATTACHMENT.search(text)
         text = (text[: attachment.start()] if attachment else text).strip()
         if not text:

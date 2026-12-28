@@ -20,6 +20,7 @@ import {
 } from "./tool-fallback";
 import { useToolActivityOpen } from "./use-tool-activity-open";
 import { ScrollPane } from "./scroll-pane";
+import { toolState } from "./tool-state";
 
 // `strokeWidth` is dropped: SVG types it `string | number`, HugeiconsIcon wants a number.
 function SkillIcon({
@@ -66,6 +67,7 @@ const ReadSkillToolUIImpl: ToolCallMessagePartComponent = ({
       <ToolFallbackTrigger
         toolName={label}
         status={status}
+        state={toolState(status, result, awaitingApproval)}
         icon={SkillIcon}
       />
       <ToolFallbackContent>

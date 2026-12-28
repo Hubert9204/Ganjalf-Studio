@@ -9,6 +9,7 @@ import os
 import re
 
 from core.inference.context_window import estimate_messages_tokens_dense, group_turns
+from core.rag.changed_since import strip_note
 from utils.current_date_prompt_settings import strip_current_date_update_note
 
 # 80 chars: a typed paragraph is an instruction. No keyword heuristics users trip by accident.
@@ -75,13 +76,13 @@ def _text_of(message: dict) -> str:
     # without Studio's date note: it pads a short first turn past the bar and is no instruction.
     content = message.get("content")
     if isinstance(content, str):
-        return strip_current_date_update_note(content)
+        return strip_note(strip_current_date_update_note(content))
     if isinstance(content, list):
         parts = []
         for part in content:
             if isinstance(part, dict) and isinstance(part.get("text"), str):
                 parts.append(part["text"])
-        return strip_current_date_update_note("\n".join(parts))
+        return strip_note(strip_current_date_update_note("\n".join(parts)))
     return ""
 
 
