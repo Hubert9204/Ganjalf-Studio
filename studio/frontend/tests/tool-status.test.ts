@@ -58,6 +58,12 @@ test("the label is in the user's language, the detail as it is", () => {
   const said = {
     "Running: ls -la": "doingRun: ls -la",
     "Running Python...": "doingRun…",
+    "Continuing after a long thought...": "doingGoOn…",
+    "Continuing the answer...": "doingGoOn…",
+    "The answer was repeating itself; continuing...": "doingGoOn…",
+    "Correcting the code": "doingFixCode…",
+    "Checking the page before finishing": "doingCheckPage…",
+    "The tool call was cut off by the output limit; asking for it again...": "doingAskAgain…",
     "Running agent: game-reviewer": "doingAgent: game-reviewer",
     "Reading: main.gd": "doingRead: main.gd",
     "Reading page...": "doingRead…",

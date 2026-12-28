@@ -468,9 +468,11 @@ def note(found: list[tuple[str, int, str, str]], language: str = "") -> str:
     """What the model is told: only what was seen, and to write again only what changes."""
     told = "\n".join(f"- {kind}, line {line}: {what}: `{row}`" for kind, line, what, row in found)
     return (
-        "The code you have just written was read, not run, and does not hold together:\n"
+        "A check by Ganjalf, not a message of the user, who has said nothing. The code you have just written was "
+        "read, not run, and does not hold together:\n"
         f"{told}\n"
         "The user already sees it. Go on from there, without excuses: one short sentence that says what was wrong, "
         "then the whole function or the lines to replace, corrected, in a code block. Do not write the rest again. "
+        "What the user asked still holds, also about tools. "
         f"If it is right as it is, say in one sentence why. {language}".rstrip()
     )
