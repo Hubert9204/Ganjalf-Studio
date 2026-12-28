@@ -7,6 +7,7 @@ import sqlite3
 import subprocess
 import sys
 import threading
+from pathlib import Path
 
 import pytest
 
@@ -325,3 +326,89 @@ def test_an_older_database_gains_the_tables():
     restart()
     assert write(PLAN).startswith("Task list updated")
     assert len(db.list_tasks()) == 3
+
+
+# The fake llama-server of the other tests is a file beside this one.
+if str(Path(__file__).parent) not in sys.path:
+    sys.path.insert(0, str(Path(__file__).parent))
+
+
+def _turn(
+    monkeypatch,
+    streams,
+    thread = "t1",
+):
+    from test_llama_cpp_tool_loop import _backend_and_payloads
+
+    backend, payloads = _backend_and_payloads(monkeypatch, streams)
+    offered = [
+        {"type": "function", "function": {"name": n, "parameters": {"type": "object"}}}
+        for n in ("read_file", "todo_write")
+    ]
+    real = tools.execute_tool
+
+    def execute(name, arguments, *args, **kwargs):
+        if name == "todo_write":
+            return real(name, arguments, session_id = "s", thread_id = thread)
+        return "the parser is there"
+
+    monkeypatch.setattr("core.inference.llama_cpp.execute_tool", execute, raising = False)
+    monkeypatch.setattr("core.inference.tools.execute_tool", execute)
+    events = list(
+        backend.generate_chat_completion_with_tools(
+            messages = [{"role": "user", "content": "Go on."}],
+            tools = offered,
+            max_tool_iterations = 10,
+            permission_mode = "off",
+            session_id = "s",
+            thread_id = thread,
+        )
+    )
+    asked = [
+        message
+        for message in payloads[-1]["messages"]
+        if message["role"] == "user" and "still marks as interrupted" in str(message["content"])
+    ]
+    return events, payloads, asked
+
+
+def test_work_finished_later_is_not_left_interrupted_on_the_page(monkeypatch):
+    from test_llama_cpp_tool_loop import _done, _finish, _sse, _structured_tool_call
+
+    chat("t1")
+    write(PLAN, thread = "t1")
+    restart()
+    finished = [{**item, "status": "completed"} for item in PLAN]
+    look = _structured_tool_call("read_file", {"path": "parser.py"}, "c1")
+    said = [_sse({"content": "The parser is finished."}), _finish("stop"), _done()]
+    lists = _structured_tool_call("todo_write", {"todos": finished}, "c2")
+    _events, payloads, asked = _turn(
+        monkeypatch, [look, said, lists, [_sse({"content": "."}), _done()]]
+    )
+    assert len(asked) == 1 and "'Write the parser'" in asked[0]["content"] and len(payloads) == 4
+    assert db.list_tasks(interrupted = True) == []
+
+
+def test_the_list_is_asked_for_once_and_never_changed_for_the_model(monkeypatch):
+    from test_llama_cpp_tool_loop import _done, _finish, _sse, _structured_tool_call
+
+    chat("t1")
+    write(PLAN, thread = "t1")
+    restart()
+    look = _structured_tool_call("read_file", {"path": "parser.py"}, "c1")
+    said = [_sse({"content": "I only looked."}), _finish("stop"), _done()]
+    _events, payloads, asked = _turn(monkeypatch, [look, said, said])
+    assert len(asked) == 1 and len(payloads) == 3
+    assert [task["content"] for task in db.list_tasks(interrupted = True)] == ["Write the parser"]
+
+
+def test_a_question_that_needed_no_tool_is_not_followed_by_the_list(monkeypatch):
+    from test_llama_cpp_tool_loop import _done, _finish, _sse
+
+    chat("t1")
+    write(PLAN, thread = "t1")
+    restart()
+    _events, payloads, asked = _turn(
+        monkeypatch, [[_sse({"content": "Four."}), _finish("stop"), _done()]]
+    )
+    assert asked == [] and len(payloads) == 1

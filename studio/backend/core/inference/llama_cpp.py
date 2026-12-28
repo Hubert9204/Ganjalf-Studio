@@ -41782,6 +41782,7 @@ class LlamaCppBackend:
         _answer_loop_nudges = 0
         _slip_resumes = 0
         _code_read_again = False
+        _list_asked = False
         _asked_text = _thought_loops.asked_in(messages)
         # Turns cut off mid-thought: continue in a fresh turn with thinking off, the one setting that guarantees visible output; compaction cannot help.
         _length_continuations = 0
@@ -43662,6 +43663,40 @@ class LlamaCppBackend:
                             _accumulated_predicted_n += _it_k.get("predicted_n", 0)
                             yield {"type": "status", "text": ""}
                             yield {"type": "status", "text": "Correcting the code"}
+                            continue
+
+                        # Ganjalf: work taken up after a stop and finished without updating the list stayed
+                        # "Interrupted" on the page for good. Asked once, and only when this turn worked.
+                        _list_note = ""
+                        if (
+                            thread_id
+                            and _tool_iters_done > 0
+                            and not _list_asked
+                            and not _forced_tool_call_pending
+                            and not _suppress_visible_output
+                            and not (_loop_cut or continue_final_message or _slip_at >= 0)
+                            and _iter_finish_reason == "stop"
+                            and any(
+                                (tool.get("function") or {}).get("name") == "todo_write"
+                                for tool in active_tools
+                            )
+                        ):
+                            from core.inference.agent_tools import interrupted_left
+                            _list_asked = True
+                            _list_note = interrupted_left(session_id, thread_id)
+                        if _list_note:
+                            append_assistant_turn(
+                                conversation,
+                                {"role": "assistant", "content": _stripped},
+                                continue_final_message = continue_final_message,
+                            )
+                            conversation.append({"role": "user", "content": _list_note})
+                            _fu_l = _backfill_usage_from_timings(_iter_usage, _iter_timings) or {}
+                            _accumulated_completion_tokens += _fu_l.get("completion_tokens", 0)
+                            _it_l = _iter_timings or {}
+                            _accumulated_predicted_ms += _it_l.get("predicted_ms", 0)
+                            _accumulated_predicted_n += _it_l.get("predicted_n", 0)
+                            yield {"type": "status", "text": ""}
                             continue
 
                         if _forced_tool_call_pending:

@@ -293,6 +293,24 @@ def interrupted_note(session_id: Optional[str], thread_id: Optional[str] = None)
     )
 
 
+def interrupted_left(session_id: Optional[str], thread_id: Optional[str] = None) -> str:
+    """Said once at the end of a turn that worked: the list still calls a step interrupted, and so does the
+    page, for ever, when the work was finished without saying so. The model says how it stands; nothing here does."""
+    try:
+        waiting = [item for item in current_todos(session_id, thread_id) if item.get("interrupted")]
+    except Exception:  # noqa: BLE001 -- a hint must never break a chat
+        return ""
+    if not waiting:
+        return ""
+    names = "; ".join(f"'{item['content']}'" for item in waiting[:5])
+    return (
+        "(Written by Ganjalf, not by the user.) The task list of this chat still marks as interrupted: "
+        f"{names}. Call todo_write now with the whole list as it really stands: completed only for what you "
+        "have done or found done and checked, blocked or pending for the rest. Do not repeat your answer: "
+        "after the call add at most one sentence, only if something is still to do."
+    )
+
+
 # --- read_file ------------------------------------------------------------------------------
 
 
