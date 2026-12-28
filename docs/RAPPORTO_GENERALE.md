@@ -49,6 +49,8 @@ Il 28 dicembre alle 02:12 il ramo di Engineering Studio è entrato in `main` (`7
 | Avvisi della chat (H1) | in inglese: «Loading a model…», «No model loaded», «Context limit reached» | 36 avvisi in 25 lingue, tradotti in un punto solo | `63f3e1d` | da fare |
 | Per cento moltiplicato due volte per cento | 400% al posto di 4%, senza dirlo | il risultato resta, con un avviso | `63f3e1d` | difetto visto dal vivo: il modello se n'era accorto da solo; da rivedere |
 | Frequenza senza 2π | «666.667 1/s»: un revisore l'ha presa per hertz e ha dato per giusto un taglio sei volte più alto | lo strumento dice che sono radianti al secondo | `301fd25` | difetto visto dal vivo; da rivedere |
+| Documento sostituito durante una chat (C8) | alla stessa domanda rispondeva con i valori vecchi, dicendo che erano quelli giusti | gli si dice quali documenti sono cambiati, e cerca di nuovo | `a8855ce` | difetto visto dal tunnel; da rivedere |
+| Un documento del progetto cercato fra i file della chat | «nessun risultato», come se il file ci fosse: tre tentativi a vuoto | «quel file qui non c'è», con lo strumento giusto da usare | `a8855ce` | difetto visto dal tunnel; da rivedere |
 | Unità scritte a parole nel calcolo | «giorni» o «in dB» facevano perdere tutto il conto | giorni, ore, minuti, livelli in dB | `1b05235`, `31a58b6` | difetti visti dal vivo; da rivedere |
 | Programma Arduino con una soglia dichiarata e mai usata | descritta all'utente come una protezione | il compilatore la nomina, e lo strumento dice di non prometterla | `244352a` | difetto visto dal vivo; da rivedere |
 | Aggiornamento interrotto a metà e riportato indietro (H5) | ripartiva con metà della versione nuova | la reinstallazione viene rifatta | `cce1125` | no: script vero e installatore finto |
@@ -100,6 +102,17 @@ Stesso PC, versione `3418a30`. Il proprietario su localhost, l'account di prova 
 | Mensola da stampare con conti e relazione Word, in una frase | riuscita: 8 mm, momento 785 N·mm e tensione 1,05 MPa ricontrollati a mano. Circa 13 minuti, quasi tutti a disegnare a mente; il primo pezzo aveva una costola staccata, vista e corretta dal modello |
 | Gancio per uno zaino da 6 kg | **rifiutato** come fosse una struttura. Corretto in `0581eed`, da rivedere |
 | Relazione Word convertita in PDF per contarne le pagine | **quattro minuti fermi.** LibreOffice aspettava un socket che agli ospiti è vietato. Corretto senza togliere il divieto, da rivedere |
+
+### Un documento tolto e uno sostituito, dal tunnel
+
+Un regolamento inventato di tre articoli, in un progetto dell'account di prova.
+
+| Prova | Esito |
+|---|---|
+| Domanda sul documento | giusta, dopo tre ricerche a vuoto fra i file della chat |
+| Documento tolto, chat nuova | dice che non c'è e non inventa |
+| Documento sostituito, stessa chat, «E adesso?» | **valori vecchi.** Non ha cercato di nuovo. Corretto, da rivedere |
+| La stessa chat, avvisata a parole che il documento è cambiato | valori nuovi, e dice che cosa è diverso |
 
 ### Una domanda con più discipline, dal tunnel
 
