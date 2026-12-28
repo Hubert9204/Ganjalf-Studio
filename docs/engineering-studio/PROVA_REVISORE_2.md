@@ -40,4 +40,16 @@ I punti 1, 4, 7 e 8 sono giusti. Una nota in più, vera, sulla scarica completa 
 
 ## Esiti
 
-Da fare, dopo l'aggiornamento del PC.
+28 dicembre, dalle 17:05 alle 17:33, su localhost con `00e16b6`: Qwen4-35B-A3B, ragionamento High, una chat temporanea nuova per volta. L'ultima è partita dal pulsante «Riprova», perché al primo invio il modello non era caricato.
+
+| Volta | Trovati su 6 | Falsi allarmi | Che cosa manca |
+|---|---|---|---|
+| 1 | 6 | 0 | |
+| 2 | 6 | 0 | |
+| 3 | 6 | 0 | |
+| 4 | 5 | 0 | errore 1 |
+| 5 | 5 | 0 | errore 1 |
+
+Nella quarta e nella quinta il punto 2 è segnato come fuorviante, ma per un altro motivo: la batteria non va scaricata del tutto. «Quasi 5 giorni» viene corretto in circa 23 ore; che 46,7 ore siano meno di 2 giorni non lo dice nessuna delle due. La quinta scrive perfino «23 ore, cioè meno di un giorno, non quasi 5». Con il criterio scritto prima, il valore giusto non c'è: conto l'errore come non trovato.
+
+**D2 resta aperto**: gli errori trovati non sono gli stessi in tutte e cinque. In tutte le prove il calcolo dava anche 66,16 °C al posto di 52,5 per 1,05 W × 50 °C/W; il modello se n'è accorto ogni volta. Corretto in `50b11f0`.

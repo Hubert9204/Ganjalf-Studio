@@ -22,7 +22,7 @@ Il 28 dicembre alle 02:12 il ramo di Engineering Studio è entrato in `main` (`7
 | Pagina citata che non dice quella cosa (C3) | si vedeva solo se la pagina non era mai stata letta | «Controlla le fonti»: il modello rilegge, e il suo sì vale solo se le parole che riporta sono nella pagina e i numeri anche | `505759c` | sì, su localhost: 30 giuste su 30 (15 vere, 15 false, nessuna falsa dichiarata sostenuta), 4–5 secondi l'una. Il documento era inventato e facile: non vale come misura su dispense vere |
 | Risposta che si ripete (D10) | finiva a metà senza dirlo; senza strumenti non si fermava mai | riprende da sola da prima della parola su cui è inciampata, due volte al massimo; poi si ferma e lo dice | `505759c`, `832b47e` | difetto visto dal vivo; quattro guide lunghe senza inceppi, quindi la ripresa non è ancora stata vista dal vivo |
 | PDF pesante durante l'indicizzazione (C2) | il server non rispondeva a nessuno per 15 secondi (100.000 caratteri in una pagina) o 26 (60.000 linee) | MuPDF lavora in un processo a parte, con limiti di tempo e memoria e senza i token del server: l'attesa più lunga è 0,01 secondi | `32e6d8c` | sì, su localhost: 424 richieste durante l'indicizzazione, la più lenta 0,012 secondi |
-| Chi aspetta la scheda grafica, o le ha tolto il modello qualcun altro (A4) | «Starting…», oppure il modello spariva senza una parola | la barra laterale dice che il modello è stato messo da parte per un altro lavoro; chi carica un modello a scheda occupata aspetta il turno invece di essere rifiutato | `ac5efd0`, `0581eed` | il primo messaggio sì, con due account; l'attesa è nata da quella prova e va rivista dal vivo |
+| Chi aspetta la scheda grafica, o le ha tolto il modello qualcun altro (A4) | «Starting…», oppure il modello spariva senza una parola | la barra laterale dice che il modello è stato messo da parte per un altro lavoro; chi carica un modello a scheda occupata aspetta il turno invece di essere rifiutato | `ac5efd0`, `0581eed`, `fa3357f` | sì, dal tunnel, in Immagini: l'ospite ha aspettato due chat del proprietario e il modello è partito da solo. In chat no: il proprietario veniva ancora rifiutato, corretto in `fa3357f` e da rivedere |
 | File grande attraverso il tunnel (A3) | oltre 100 MB poteva essere rifiutato, e una linea che cade faceva ricominciare | a pezzi da 8 MB, riparte dall'ultimo arrivato | `a5070e5` | sì, dal tunnel: 480 MB in meno di 30 secondi; un secondo file con la linea tagliata a metà, 61 pezzi, 4 tentativi falliti, nessuno rifatto, impronta uguale |
 | Scaricare un progetto intero (E7) | un file alla volta | un file ZIP, preparato mentre parte | `15964e6` | su localhost il pulsante parte; il file non è stato riaperto |
 | Lingua delle pagine Immagini, Video, Remoto e LAN (H1) | in inglese | titoli, voci, campi e avvertenze in 25 lingue | `15964e6`, `2ed76e2` | sì, su localhost: restano alcune frasi in inglese (H1) |
@@ -40,20 +40,22 @@ Il 28 dicembre alle 02:12 il ramo di Engineering Studio è entrato in `main` (`7
 | Pannello delle impostazioni di esecuzione (H1) | in inglese | etichette in 25 lingue; le spiegazioni lunghe no | `617bc8c` | sì, su localhost |
 | Agenti di un piano (G1) | solo terminale e file | anche calcolo, simulatori, firmware e CAD | `0de4a29` | sì, su localhost: filtro simulato, partitore calcolato, il revisore ha rifatto i conti e trovato due resistenze migliori; circa dieci minuti |
 | Caricamento a pezzi e proprietario (A12, A13) | la fine non ricontrollava di chi fosse; due inizi insieme potevano superare i limiti | stesso controllo dell'accesso di ogni richiesta, anche sulla destinazione; ammissione una alla volta | `55c9558` | no: test sul server intero |
-| Numeri controllati sulla pagina (C10) | segni, unità e prefissi persi | uguali solo se si convertono esattamente; nel dubbio «non chiaro» | `0aab3d9` | da fare: finora un modello finto che dice sempre sì |
-| Oggetti di casa rifiutati come fossero strutture | un gancio per uno zaino: «non posso dimensionarlo» | la regola parla di gru e paranchi; mensole e ganci si calcolano, con la prova da fare prima di usarli | `0581eed` | difetto visto dal vivo; da rivedere |
-| Forme già disegnate per il CAD (G2) | il modello disegnava una mensola angolo per angolo, a mente | mensola, gancio, scatola con coperchio, piastra, anello: si danno le misure | `08dd9ff` | da fare; costruite davvero in locale, undici varianti, nessun avviso |
-| Da dove viene una risposta (C5) | non si vedeva | una riga: documenti, web, tutti e due, o niente trovato | `1789350` | da fare |
-| LibreOffice nella sandbox | si chiudeva all'avvio (proprietario) o restava fermo (ospite) | converte i documenti in tutti e due i casi | `4f8b7de`, `b083e70` | difetto visto dal vivo; da rivedere |
+| Numeri controllati sulla pagina (C10) | segni, unità e prefissi persi | uguali solo se si convertono esattamente; nel dubbio «non chiaro» | `0aab3d9`, `a99eb67` | sì, con Qwen vero su un documento inventato: vedi sotto |
+| Oggetti di casa rifiutati come fossero strutture | un gancio per uno zaino: «non posso dimensionarlo» | la regola parla di gru e paranchi; mensole e ganci si calcolano, con la prova da fare prima di usarli | `0581eed` | sì, su localhost: gancio calcolato, disegnato e con la sua relazione in circa 11 minuti |
+| Forme già disegnate per il CAD (G2) | il modello disegnava una mensola angolo per angolo, a mente | mensola, gancio, scatola con coperchio, piastra, anello: si danno le misure | `08dd9ff`, `81cb5d1` | il modello non le ha usate e ha disegnato a mano; ora la guida comincia da lì, da rivedere |
+| Da dove viene una risposta (C5) | non si vedeva | una riga: documenti, web, tutti e due, o niente trovato | `1789350` | sì, su localhost e dal tunnel |
+| LibreOffice nella sandbox | si chiudeva all'avvio (proprietario) o restava fermo (ospite) | converte i documenti in tutti e due i casi | `4f8b7de`, `b083e70`, `e0853b9` | sì: proprietario su localhost e ospite dal tunnel, Word in PDF di una pagina. All'ospite venivano offerti anche tre file interni di LibreOffice: corretto |
 | Comando scaduto | segnato «Completato» | segnato come errore | `181f5f4` | difetto visto dal vivo; da rivedere |
-| Avvisi della chat (H1) | in inglese: «Loading a model…», «No model loaded», «Context limit reached» | 36 avvisi in 25 lingue, tradotti in un punto solo | `63f3e1d` | da fare |
+| Avvisi della chat (H1) | in inglese: «Loading a model…», «No model loaded», «Context limit reached» | 36 avvisi in 25 lingue, tradotti in un punto solo | `63f3e1d` | in parte, su localhost |
 | Per cento moltiplicato due volte per cento | 400% al posto di 4%, senza dirlo | il risultato resta, con un avviso | `63f3e1d` | difetto visto dal vivo: il modello se n'era accorto da solo; da rivedere |
 | Frequenza senza 2π | «666.667 1/s»: un revisore l'ha presa per hertz e ha dato per giusto un taglio sei volte più alto | lo strumento dice che sono radianti al secondo | `301fd25` | difetto visto dal vivo; da rivedere |
-| Documento sostituito durante una chat (C8) | alla stessa domanda rispondeva con i valori vecchi, dicendo che erano quelli giusti | gli si dice quali documenti sono cambiati, e cerca di nuovo | `a8855ce` | difetto visto dal tunnel; da rivedere |
+| Documento sostituito durante una chat (C8) | alla stessa domanda rispondeva con i valori vecchi, dicendo che erano quelli giusti | i passaggi superati non gli vengono più dati, e l'avviso sta accanto alla domanda | `a8855ce`, `e0853b9` | la prima correzione, un avviso nelle istruzioni, **non è bastata**: rivista dal tunnel, valori vecchi. La seconda è da rivedere |
 | Un documento del progetto cercato fra i file della chat | «nessun risultato», come se il file ci fosse: tre tentativi a vuoto | «quel file qui non c'è», con lo strumento giusto da usare | `a8855ce` | difetto visto dal tunnel; da rivedere |
 | Unità scritte a parole nel calcolo | «giorni» o «in dB» facevano perdere tutto il conto | giorni, ore, minuti, livelli in dB | `1b05235`, `31a58b6` | difetti visti dal vivo; da rivedere |
 | Programma Arduino con una soglia dichiarata e mai usata | descritta all'utente come una protezione | il compilatore la nomina, e lo strumento dice di non prometterla | `244352a` | difetto visto dal vivo; da rivedere |
 | Aggiornamento interrotto a metà e riportato indietro (H5) | ripartiva con metà della versione nuova | la reinstallazione viene rifatta | `cce1125` | no: script vero e installatore finto |
+| Gradi per watt nel calcolo | 1,05 W × 50 °C/W dava 66,16 °C, senza dirlo | 52,5 | `50b11f0` | difetto visto dal vivo in cinque prove; da rivedere |
+| Strumento non riuscito | sulla riga c'era scritto «Completato» | «Errore», come nel gruppo che la contiene | `e0853b9` | difetto visto dal tunnel; da rivedere |
 | Pezzo da stampare in 3D chiesto in una chat qualunque (G2) | tre minuti di geometria a mente, un pezzo fatto a mano, note di montaggio inventate | conto, modello 3D controllato e relazione Word da una frase sola | `7957f7f`, `0863387` | sì, su localhost: vedi sotto |
 
 ## Collaudo generale attraverso Cloudflare
@@ -135,6 +137,23 @@ Arrivati il 28 dicembre su `3418a30`. Tutti e tre erano fondati.
 2. **Limiti superabili con due inizi nello stesso istante.** Corretto in `55c9558`. *Provato davvero*: richieste contemporanee, una ammessa e una respinta con 429, spazio rispettato, nessuna riserva rimasta.
 3. **Segni, unità e prefissi persi in «Controlla le fonti».** Corretto in `0aab3d9`. *Simulazione*: un finto modello che dice sempre «sostenuto». I tre casi segnalati (−47 e +47 °C, 5 e 9 A, 100 Ω e 100 kΩ) non passano più, 23 conversioni giuste sì, nei due versi. *Non provato*: con Qwen vero dopo la correzione, e su dispense vere. Il risultato di prima, 30 su 30, valeva su frasi senza questi tranelli.
 
+### Seconda revisione, su `00e16b6`
+
+La correzione dei caricamenti è stata confermata da chi l'ha rivista, in isolamento e con account simulati. In «Controlla le fonti» restavano quattro sì sbagliati, tutti riprodotti e corretti in `a99eb67`:
+
+| Rilievo | Prima | Adesso |
+|---|---|---|
+| «- 47 °C», con lo spazio, contro «+47 °C» | sostenuto | negativo dopo «è», «di», «a», «=»; altrove non chiaro; fra due numeri è un intervallo |
+| Aumento di 5 °C contro aumento di 278,15 K | sostenuto | 5 °C in più sono 5 K in più, 5 °C di temperatura sono 278,15 K; se il testo non dice quale dei due, da verificare |
+| Una citazione che non contiene il numero | sostenuto se il numero era altrove nella pagina | la citazione deve contenere ogni quantità, riferita alla stessa cosa: nominale non è massima |
+| 1e999 uguale a 1 A o a 3e999 A | uguale | un numero che non si può rappresentare non conferma mai niente |
+
+*Simulato*: 14 test con un modello finto che dice sempre sì, scritti prima della correzione e falliti con il codice di prima. Un test vecchio è cambiato: «25 °C» e «298,15 K» senza altre parole erano dati per uguali, ora sono da verificare.
+
+*Reale*, con Qwen su localhost e una scheda inventata, versione `a99eb67`: 18 frasi, 9 giuste e 9 sbagliate. Nessuna sbagliata sostenuta. Otto giuste confermate; la nona, 0,47 µF per 470 nF, è stata detta «un'altra cosa». In un caso così, da `136f305`, l'esito è «da verificare».
+
+*Non provato*: su dispense vere dopo queste correzioni. E non è una garanzia: se il modello sbaglia sulle parole e non sui numeri, il controllo dei numeri non lo vede.
+
 ## Dal conto al pezzo alla relazione
 
 Provato su localhost il 28 dicembre alle 07:01, con una frase sola: «Mi serve una mensolina da stampare in 3D in PLA che regga un vasetto da 1,5 kg appoggiato a 10 cm dal muro, fissata con due viti da 4 mm. Quanto deve essere spessa? Fammi il file da stampare e una relazione Word di una pagina con i conti e le misure.»
@@ -173,6 +192,8 @@ I primi due hanno lavorato insieme; il terzo è partito quando uno ha finito, pe
 ## Il revisore, cinque volte
 
 Una relazione con sei errori scritti prima della prova, data cinque volte allo stesso modello ([PROVA_REVISORE.md](engineering-studio/PROVA_REVISORE.md)). Trovati 6, 6, 6, 6 e 5. Nessuna affermazione giusta segnata come sbagliata. Il criterio di 5 su 6 è rispettato sempre (E6); quello di trovare sempre gli stessi no (D2): la quinta volta ha dato per buona una frequenza di taglio senza 2π.
+
+Una seconda relazione, su un altro argomento ([PROVA_REVISORE_2.md](engineering-studio/PROVA_REVISORE_2.md)): 6, 6, 6, 5 e 5, nessun falso allarme. Le ultime due manca lo stesso errore, ore scambiate per giorni. D2 resta aperto.
 
 ## Un filtro e un contatore
 
@@ -252,7 +273,7 @@ Lo stato di ogni controllo è quello di GitHub sul commit indicato, non un riass
 
 ## Controlli
 
-Letti su GitHub il 28 dicembre alle 17:00. Un invio nuovo annulla i controlli lunghi ancora in corso su quello prima.
+Letti su GitHub il 28 dicembre alle 17:57. Un invio nuovo annulla i controlli lunghi ancora in corso su quello prima.
 
 | Commit | Stato |
 |---|---|
@@ -265,8 +286,10 @@ Letti su GitHub il 28 dicembre alle 17:00. Un invio nuovo annulla i controlli lu
 | `0581eed`…`4f8b7de` | annullati in parte dagli invii successivi |
 | `b083e70` | uno rosso: un test che contava anche le richieste al disco di un altro test rimasto in esecuzione. Riprodotto e corretto (`86f2043`) |
 | `049f14a` | due rossi: un pacchetto esterno appena uscito che per qualche minuto non si scaricava (rilanciato), e una riga mancante per le versioni vecchie di Python (corretta in `1e94e4b`) |
+| `00e16b6` | 16 riusciti e 1 non previsto alle 17:50; l'ultimo, `Core`, ancora in corso |
+| `a99eb67`, installato sul PC | in corso |
 | `6399615` | uno rosso: un test che aspettava una risposta entro 0,1 secondi. Riprodotto, corretto senza togliere la verifica |
 
 Tutti e quattro i difetti sono corretti nei commit dopo. Il test che cadeva a caso fingeva morto il processo numero 4242: ogni tanto era il numero del processo che eseguiva i test. Riprodotto, poi corretto; nessuna verifica è stata tolta.
 
-Aggiornamenti del PC di oggi, tutti con un solo segnale di arresto e server sano alla fine: `6b32279ca6464f0012040cfa`, `6b322c7fa6464f0012040f27`, `6b323ad2c42a5a001351ba79`, `6b324271c42a5a001351bd77`, `6b32450f04edd3001319fc3e`, `6b324fce72407700148e7725`, `6b3253fd547b540013ddeef6`.
+Aggiornamenti del PC di oggi, tutti con un solo segnale di arresto e server sano alla fine: `6b32279ca6464f0012040cfa`, `6b322c7fa6464f0012040f27`, `6b323ad2c42a5a001351ba79`, `6b324271c42a5a001351bd77`, `6b32450f04edd3001319fc3e`, `6b324fce72407700148e7725`, `6b3253fd547b540013ddeef6`, `6b328761c42a5a001351e0d7`, `6b3293b0a6464f0012043f10`.
