@@ -14068,10 +14068,15 @@ _WEB_SEARCH_QUERY_ALIASES = ("query", "q", "search_query", "search", "text")
 _WEB_SEARCH_URL_ALIASES = ("url", "uri", "href", "link")
 
 
+# What a model writes where it has nothing to say. Searched for, "none" put five pages about nothing among the
+# sources of an answer.
+_NO_VALUE = frozenset({"none", "null", "nil", "undefined", "nan", "n/a", "na", "empty", "-", "..."})
+
+
 def _first_nonempty_arg(arguments: dict, keys: tuple[str, ...]) -> str:
     for key in keys:
         value = arguments.get(key)
-        if isinstance(value, str) and value.strip():
+        if isinstance(value, str) and value.strip(" \t\r\n\"'`").lower() not in _NO_VALUE | {""}:
             return value.strip()
     return ""
 
