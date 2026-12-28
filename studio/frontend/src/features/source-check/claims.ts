@@ -176,7 +176,9 @@ export function question(claim: Claim): string {
     );
     room -= one.text.length;
   }
-  return `Sentence:\n${claim.text}\n\nPassages:\n${shown.join("\n\n")}`;
+  const same = sameElsewhere(claim);
+  const known = same.length > 0 ? `\n\nThe same value: ${same.join("; ")}.` : "";
+  return `Sentence:\n${claim.text}${known}\n\nPassages:\n${shown.join("\n\n")}`;
 }
 
 /** Letters and digits only: a PDF breaks lines and accents where the model does not. */
@@ -248,6 +250,23 @@ function compared(claim: Claim): { absent: string[]; unclear: boolean } {
     else absent.push(hasDigits(one, there) ? one.written : one.digits);
   }
   return { absent, unclear };
+}
+
+/** "150 L/h = 2,5 L/min": asked without it, the model called a right conversion another value. */
+function sameElsewhere(claim: Claim): string[] {
+  const there = claim.passages.flatMap((one) => quantitiesIn(one.text));
+  const tight = (text: string) => text.replace(/\s+/g, "");
+  const found = new Set<string>();
+  for (const one of numbersOf(claim)) {
+    if (!one.unit) continue;
+    const equal = there.filter((two) => findIn(one, [two]) === "there");
+    if (
+      equal.length > 0 &&
+      !equal.some((two) => tight(two.written) === tight(one.written))
+    )
+      found.add(`${one.written} = ${equal[0].written}`);
+  }
+  return [...found];
 }
 
 /** The numbers of the sentence that no passage has, sign and unit included. */

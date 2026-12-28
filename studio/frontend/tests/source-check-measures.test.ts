@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { claimsOf, judge } from "../src/features/source-check/claims.ts";
+import { claimsOf, judge, question } from "../src/features/source-check/claims.ts";
 import { findIn, quantitiesIn } from "../src/features/source-check/measures.ts";
 
 /** What comes of a model that says yes to everything and copies the page. */
@@ -21,6 +21,36 @@ const compare = (said: string, page: string) => {
   assert.ok(one && more.length === 0, `one quantity in "${said}"`);
   return findIn(one, quantitiesIn(page));
 };
+
+test("the model is told which values are the same in another unit, and no other", () => {
+  const asked = (page: string, answer: string) => {
+    const result = `x__RAG_SOURCES__:${JSON.stringify([{ filename: "Dati.pdf", page: 3, text: page, chunkId: "1" }])}`;
+    return question(
+      claimsOf([
+        [
+          { type: "tool-call", toolName: "search_knowledge_base", result },
+          { type: "text", text: answer },
+        ],
+      ])[0],
+    );
+  };
+  // Seen live: "the page says something else", and quoted the same flow and the same capacitor.
+  assert.match(
+    asked("La portata nominale è di 2,5 L/min.", "La portata nominale è di 150 L/h (pagina 3)."),
+    /The same value: 150 L\/h = 2,5 L\/min\./,
+  );
+  assert.match(
+    asked("Il condensatore di filtro è da 470 nF.", "Il condensatore di filtro è da 0,47 µF (pagina 3)."),
+    /The same value: 0,47 µF = 470 nF\./,
+  );
+  for (const [page, answer] of [
+    ["La portata nominale è di 2,5 L/min.", "La portata nominale è di 2,5 L/s (pagina 3)."],
+    ["Il condensatore di filtro è da 470 nF.", "Il condensatore di filtro è da 470 pF (pagina 3)."],
+    ["La resistenza è da 100 kΩ.", "La resistenza di carico è da 100 kΩ (pagina 3)."],
+    ["Lavora da −47 °C.", "La sonda lavora da +47 °C (pagina 3)."],
+  ])
+    assert.doesNotMatch(asked(page, answer), /The same value/);
+});
 
 test("another sign, value or prefix is never supported, whatever the model says", () => {
   for (const [page, answer, number] of [
