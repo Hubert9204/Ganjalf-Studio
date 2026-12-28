@@ -46,7 +46,10 @@ import {
 } from "@/features/credentials/bootstrap";
 import { ManagedEngineOfferDialog } from "@/features/model-picker/components/managed-engine-offer-dialog";
 import { SharedRunConfigLinkHandler } from "@/features/model-picker/sharing/link-handler";
-import { backfillModelOverrides } from "@/features/model-picker/api/migrate-model-overrides";
+import {
+  backfillModelOverrides,
+  restoreModelSettings,
+} from "@/features/model-picker/api/migrate-model-overrides";
 import { hydratePins } from "@/lib/pins-mirror";
 import { usePersonalizationSync } from "@/features/profile";
 import { useDeviceSettingsSync } from "@/features/settings/hooks/use-device-settings-sync";
@@ -538,6 +541,7 @@ function RootLayout() {
     if (isAuthFlowRoute || !desktopShellReady) {
       return;
     }
+    void restoreModelSettings();
     void backfillModelOverrides();
     void hydratePins();
   }, [isAuthFlowRoute, desktopShellReady]);

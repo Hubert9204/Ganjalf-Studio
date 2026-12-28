@@ -57,6 +57,7 @@ import {
 import {
   resolveInitialConfig,
 } from "../model-config/per-model-config";
+import { afterModelSettingsRestored } from "../api/migrate-model-overrides";
 import { ModelConfigPage } from "./model-config-page";
 import {
   missingExternalModel,
@@ -482,10 +483,12 @@ function ModelSelectorContent({
       onSelect(id, meta);
       return;
     }
-    const resolved = resolveInitialConfig(id, meta.ggufVariant);
-    onSelect(id, {
-      ...meta,
-      ...(resolved.remembered ? { config: resolved.config } : {}),
+    afterModelSettingsRestored(() => {
+      const resolved = resolveInitialConfig(id, meta.ggufVariant);
+      onSelect(id, {
+        ...meta,
+        ...(resolved.remembered ? { config: resolved.config } : {}),
+      });
     });
   };
 
