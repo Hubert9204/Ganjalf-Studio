@@ -469,6 +469,7 @@ BEAM = Capability(
             "point_position",
             "where, from the left or from the fixed end; without it the middle, or the free end",
             "cm",
+            common = True,
             least = 0,
         ),
         Input("sag_limit", "largest sag accepted", "mm", least = 0.01),

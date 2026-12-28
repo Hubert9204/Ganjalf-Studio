@@ -72,7 +72,12 @@ For 3D printing: clearance about 0.2 mm for a tight fit and 0.4 mm for a moving 
 0.4 mm over the screw; walls 1.2 mm or more; a flat base; split what is larger than the bed and give the
 pieces pegs, screws or dovetails. Layers lie parallel to the bed and hold least one on the other: a bracket, hook
 or shelf is printed lying on its side, never standing on its wall plate, where the weight would pull the layers
-apart at the root; this comes before saving supports. A flat part for laser or CNC cutting: make parts a 2D shape."""
+apart at the root; this comes before saving supports. So draw such a part as its side view, extruded by its width:
+it already lies as it is printed, with no support, and there is nothing to turn. A wall bracket that sticks out
+120, 70 tall, 10 thick, 80 wide, its corner filled, the wall at X=0:
+  s = extrude(make_face(Polyline((0,0), (120,0), (120,10), (50,10), (10,50), (10,70), (0,70), (0,0))), 80)
+  s -= [Plane((10, 60, z), z_dir=(1, 0, 0)) * CounterSinkHole(2.2, 4.4, depth=10) for z in (20, 60)]
+A flat part for laser or CNC cutting: make parts a 2D shape."""
 
 TOOL = {
     "type": "function",

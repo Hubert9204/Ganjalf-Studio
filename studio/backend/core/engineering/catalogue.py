@@ -101,8 +101,8 @@ TOOL = {
                 "inputs": {
                     "type": "object",
                     "description": (
-                        'values with their unit, e.g. {"heat": "250..350 W", "width": "80 cm"}; a range where '
-                        "the value is not known exactly"
+                        'values with their unit, e.g. {"heat": "250..350 W", "width": "80 cm"}; a range if '
+                        "not known exactly"
                     ),
                 },
                 "name": {
