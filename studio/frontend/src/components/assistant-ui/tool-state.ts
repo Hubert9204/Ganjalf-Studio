@@ -9,6 +9,9 @@ export type ToolState = "running" | "waiting" | "done" | "failed" | "cancelled";
 const FAILED_RESULT =
   /^\s*(?:Error[: ]|Search failed|Execution error|Blocked:|Exit code|Failed to (?:fetch|resolve)|No query provided|The model stopped before completing its tool calls|The tool call was cut off)/;
 
+/** Its output comes first and this line last: _timed_out_result in core/inference/tools.py. */
+const TIMED_OUT = /(?:^|\n)Execution timed out after \d+ seconds\.\s*(?:$|\n__(?:FILES|IMAGES)__:)/;
+
 /** Refused by the user, or never answered: TOOL_REJECTED_MESSAGE and its neighbour in state/tool_approvals.py. */
 const NOT_RUN = /^\s*(?:The user declined to run this tool call|This tool call was not run)/;
 
@@ -30,7 +33,7 @@ export function toolState(
     return "failed";
   const text = resultText(result);
   if (NOT_RUN.test(text)) return "cancelled";
-  return FAILED_RESULT.test(text) ? "failed" : "done";
+  return FAILED_RESULT.test(text) || TIMED_OUT.test(text) ? "failed" : "done";
 }
 
 const MAX_PARAMS = 3;

@@ -130,6 +130,17 @@ test("failures are recognised by the server's own prefixes", () => {
   }
 });
 
+test("a command that ran out of time is not shown as done", () => {
+  const tools = read("../backend/core/inference/tools.py");
+  assert.match(tools, /f"Execution timed out after \{timeout\} seconds\."/);
+  const ended = "Execution timed out after 240 seconds.";
+  for (const text of [ended, `/usr/bin/soffice\n${ended}`, `a\n${ended}\n__FILES__:[]`]) {
+    assert.equal(toolState({ type: "complete" }, text), "failed", text);
+  }
+  // Read in a file, or said along the way.
+  assert.equal(toolState({ type: "complete" }, `${ended}\nretried: ok`), "done");
+});
+
 test("a call's arguments fit on its row", () => {
   assert.equal(
     toolParamsSummary('{"path":"src/a.ts","nested":{"a":1},"line":4}'),
