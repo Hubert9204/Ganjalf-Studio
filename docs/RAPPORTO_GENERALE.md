@@ -372,6 +372,7 @@ Letti su GitHub il 28 dicembre alle 21:15. Un commit di soli documenti fa partir
 | `5e409af` | 10 riusciti, 1 non previsto, `Frontend CI` e `Backend CI` ancora in corso; nessun rosso |
 | `1951d1e`, installato sul PC, con il codice di `352bb9b` e `7c62384` | tutti finiti e riusciti, 1 non previsto; dentro `Security audit` i cinque rossi della riga sotto |
 | `e3cd9c5` | rosso: la voce di numpy portava anche l'impronta del file, che qui è ammessa solo per i pacchetti fissati a una versione. Tolta nel commit dopo |
+| `5505cf6` | verde: 22 lavori su 22, letti uno per uno alle 23:10, compresi i cinque di sicurezza e `Backend CI` |
 | da `8a49709` a `3ee241c` | cinque lavori rossi dentro `Security audit`, che nell'insieme risulta riuscito perché quei lavori non lo fermano: visti dal proprietario, non da chi scriveva questa tabella |
 | `6399615` | uno rosso: un test che aspettava una risposta entro 0,1 secondi. Riprodotto, corretto senza togliere la verifica |
 
