@@ -10,6 +10,7 @@ import asyncio
 import importlib.util
 import logging
 import os
+import shutil
 import sys
 import threading
 import types as _types
@@ -252,7 +253,13 @@ class TestLoadReusesCachedCopy:
             seen["lookups"].append((repo_id, filename, cache_dir))
             return None
 
+        me = threading.get_ident()
+        real_disk_usage = shutil.disk_usage
+
         def disk_usage(path):
+            # shutil is everyone's: a thread left by an earlier test asked about its own folder here.
+            if threading.get_ident() != me:
+                return real_disk_usage(path)
             seen["disk"].append(str(path))
             return _types.SimpleNamespace(free = 1024)
 
