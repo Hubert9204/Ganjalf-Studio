@@ -231,3 +231,43 @@ def test_a_percent_multiplied_by_a_hundred_twice_is_pointed_out():
         {"steps": ["a = 3 V / 100 V in %", "b = 2 * 100", "c = 3 V * 1000 / 5 V in %"]}
     )
     assert "note" in calculate.simulate({"steps": ["a = 100 * 3 V / 100 V in %"]})
+
+
+@pytest.mark.parametrize(
+    "steps",
+    [
+        ["fc = 1 / (15 kohm * 100 nF)"],
+        ["R = 15 kohm", "C = 100 nF", "f = 1/(R*C) in Hz"],
+        ["f = 1/sqrt(10 uH * 100 nF)"],
+        ["f0 = sqrt(200 N/m / 0.5 kg)"],
+        ["a = 100 ohm / 2 mH in kHz"],
+    ],
+)
+def test_radians_in_a_second_are_not_hertz(steps):
+    said = calculate.simulate({"steps": steps})
+    assert said["ok"] and "radians per second, not hertz" in said["note"]
+
+
+@pytest.mark.parametrize(
+    "steps",
+    [
+        ["fc = 1 / (2*pi * 15 kohm * 100 nF) in Hz"],
+        ["fc = 1 / (6.2832 * 15 kohm * 100 nF) in Hz"],
+        ["w0 = 1/(15 kohm * 100 nF)", "Q = 2"],
+        ["a = 1/(15 kohm * 100 nF)", "f = a/(2*pi) in Hz"],
+        ["p = 1/(15 kohm * 100 nF) in rad/s"],
+        ["band = 1 MHz / 63"],
+        ["n = 100 L/min / 2 L"],
+        ["tau = 15 kohm * 100 nF"],
+        ["i = 100 kHz * 2 nF * 3 V"],
+    ],
+)
+def test_and_nothing_is_said_when_there_is_nothing_to_say(steps):
+    assert "note" not in calculate.simulate({"steps": steps})
+
+
+def test_only_the_first_of_a_row_is_named():
+    said = calculate.simulate(
+        {"steps": ["fc = 1/(15 kohm*100 nF)", "top = fc/(0.99*0.9)", "low = fc/(1.01*1.1)"]}
+    )
+    assert said["note"].startswith("fc: ")

@@ -551,6 +551,52 @@ def show(
     return f"{_number(quantity.value / scale)} {letter}{name}"
 
 
+def _without_two_pi(steps: list[Step], names: dict[str, Quantity]) -> list[str]:
+    """The steps like 1/(R*C) or sqrt(k/m): radians in a second, read as hertz in a report with 667 Hz for 106."""
+    inside: dict[str, set[str]] = {}
+    found: list[str] = []
+    for step in steps:
+        has: set[str] = set()
+        used: set[str] = set()
+        for node in ast.walk(step.tree):
+            if isinstance(node, ast.Name):
+                used.add(node.id)
+                has |= {"pi"} if node.id == "pi" else {"root"} if node.id == "sqrt" else set()
+                has |= inside.get(node.id, set())
+            elif isinstance(node, ast.Constant) and isinstance(node.value, float):
+                turns = node.value / math.pi
+                if any(math.isclose(turns, n, rel_tol = 1e-3) for n in (1, 2, 4)):
+                    has.add("pi")
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+                used.add(node.value)
+                if node.value in inside:
+                    has |= inside[node.value]
+                    continue
+                try:
+                    dims = unit(node.value).dims
+                except EngineeringError:
+                    continue
+                has |= {
+                    _UNITS["F"][1]: {"reactive"},
+                    _UNITS["H"][1]: {"reactive"},
+                    _UNITS["Hz"][1]: {"hertz"},
+                }.get(dims, set())
+        inside[step.name] = has
+        if "pi" in has:
+            # w = 1/(R*C), then f = w/(2*pi): it knows.
+            found = [name for name in found if name not in used]
+        elif (
+            names[step.name].dims == _UNITS["Hz"][1]
+            and has & {"reactive", "root"}
+            and "hertz" not in has
+            and not used & set(found)
+            and "rad" not in step.shown_in
+            and not re.match(r"w|om", step.name.lower())
+        ):
+            found.append(step.name)
+    return found
+
+
 # 126 mV over 3.15 V "* 100 in %" was answered with 400 %.
 _TWICE_A_HUNDRED = re.compile(r"(?:=\s*100\s*\*.*|\*\s*100)\s+in\s*%\s*$")
 
@@ -585,11 +631,20 @@ def simulate(
             raise EngineeringError(f"step {number} ({step.text[:80]}): {exc}") from None
     answer: dict = {"ok": True, "results": results}
     twice = [step.name for step in steps if _TWICE_A_HUNDRED.search(step.text)]
+    notes = []
     if twice:
-        answer["note"] = (
+        notes.append(
             f"{', '.join(twice)}: 'in %' already multiplies by 100, and the step multiplies by 100 too. "
             "Without '* 100' the result is a hundred times smaller."
         )
+    radians = _without_two_pi(steps, names)
+    if radians:
+        notes.append(
+            f"{', '.join(radians)}: 1/(R*C), R/L, 1/sqrt(L*C) and sqrt(k/m) are radians per second, not hertz. "
+            "A frequency in Hz is that divided by 2*pi: 1/(2*pi*R*C)."
+        )
+    if notes:
+        answer["note"] = " ".join(notes)
     tolerances = arguments.get("tolerances") or {}
     if tolerances:
         answer["worst_cases"] = _worst(steps, tolerances)
