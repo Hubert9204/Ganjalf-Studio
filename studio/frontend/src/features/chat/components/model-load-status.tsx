@@ -4,6 +4,7 @@
 import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
 import { Button } from "@/components/ui/button";
+import { usePanelText } from "@/i18n/panel-text";
 import { cn } from "@/lib/utils";
 
 export const MODEL_LOAD_TOAST_CLASSNAMES = {
@@ -45,6 +46,7 @@ export function ModelLoadDescription({
   progressLabel,
   className,
 }: ModelLoadDescriptionProps) {
+  const shown = usePanelText();
   const hasProgress = typeof progressPercent === "number";
   const { primary: labelPrimary, secondary: labelSecondary } =
     splitProgressLabel(progressLabel);
@@ -67,7 +69,7 @@ export function ModelLoadDescription({
         <Spinner className="size-3.5 text-muted-foreground" />
       </div>
       <div className="flex min-w-0 flex-col">
-        {title ? <p className="text-foreground leading-tight font-semibold">{title}</p> : null}
+        {title ? <p className="text-foreground leading-tight font-semibold">{shown(title)}</p> : null}
         {hasProgress ? (
           <div className="w-full pt-1">
             <div className="flex items-center justify-between gap-2 text-ui-10 font-medium tracking-[0.08em] text-muted-foreground/80">
@@ -87,7 +89,7 @@ export function ModelLoadDescription({
             />
           </div>
         ) : message ? (
-          <p className="pt-1 text-xs leading-relaxed text-muted-foreground">{message}</p>
+          <p className="pt-1 text-xs leading-relaxed text-muted-foreground">{shown(message)}</p>
         ) : null}
       </div>
     </div>

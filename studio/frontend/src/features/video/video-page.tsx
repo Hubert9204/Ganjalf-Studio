@@ -44,6 +44,8 @@ import { LibraryPageLink, SiblingMediaPageLink } from "@/components/media-page-l
 import { PillTabs } from "@/features/model-picker/components/model-selector/pill-tabs";
 import { type DiffusionLoraInfo, type LoraSpecInput, listDiffusionLoras } from "@/features/images/api";
 import { translate, useT } from "@/i18n";
+import { PanelText, usePanelText } from "@/i18n/panel-text";
+import { StoppedWaitingError, inTurn } from "@/lib/wait-for-card";
 import {
   chatAboutMedia,
   revealInFolder,
@@ -317,7 +319,7 @@ import {
   getVideoLoadProgress,
   getVideoDownloadPlan,
   getVideoStatus,
-  loadVideoModel,
+  loadVideoModel as startVideoLoad,
   unloadVideoModel,
   fetchCosmosGuardrailStatus,
   startCosmosGuardrailInstall,
@@ -567,6 +569,15 @@ function loadFraction(p: VideoLoadProgress): number | null {
 }
 
 function loadStatus(p: VideoLoadProgress) {
+  if (p.phase === "waiting_for_card") {
+    return {
+      title: "Waiting for the graphics card…",
+      brief: "Waiting for the graphics card",
+      message: "It is busy with other work. This model loads by itself as soon as it is free.",
+      progressPercent: null,
+      progressLabel: null,
+    };
+  }
   if (p.phase === "saving_chat_context") {
     return {
       title: "Saving chat context…",
@@ -599,10 +610,11 @@ function loadStatus(p: VideoLoadProgress) {
 
 function LoadInlineStatus({ p }: { p: VideoLoadProgress }) {
   const s = loadStatus(p);
+  const shown = usePanelText();
   return (
     <ModelLoadCompactStatus
-      label={s.brief}
-      title={[s.title, s.message, s.progressLabel].filter(Boolean).join(" ")}
+      label={shown(s.brief)}
+      title={[shown(s.title), shown(s.message), s.progressLabel].filter(Boolean).join(" ")}
       progressPercent={s.progressPercent}
     />
   );
@@ -614,7 +626,7 @@ function loadToastArgs(p: VideoLoadProgress, onCancel: () => void) {
     description: <ModelLoadDescription {...loadStatus(p)} />,
     duration: Infinity,
     closeButton: true,
-    cancel: { label: "Cancel", onClick: onCancel },
+    cancel: { label: translate("common.cancel"), onClick: onCancel },
     classNames: LOAD_TOAST_CLASSNAMES,
   };
 }
@@ -628,6 +640,8 @@ const IDLE_PROGRESS: VideoLoadProgress = {
 
 // What the load toast shows while the backend saves the chat model's context ahead of this load.
 const SAVING_PROGRESS: VideoLoadProgress = { ...IDLE_PROGRESS, phase: "saving_chat_context" };
+const WAITING_PROGRESS: VideoLoadProgress = { ...IDLE_PROGRESS, phase: "waiting_for_card" };
+const loadVideoModel = inTurn(startVideoLoad);
 
 // Chat's slider, shared with Create. Signature kept for the call sites below.
 function SliderField({
@@ -781,6 +795,7 @@ function LoadedBuildSummary({ status }: { status: VideoStatus | null }) {
 /** Report a failed load. A refused precision or a Model memory refusal is a long actionable
  *  sentence, so it becomes a toast description under a short title. Mirrors the images page. */
 function reportLoadFailure(failure: unknown, fallback: string): void {
+  if (failure instanceof StoppedWaitingError) return;
   const text = failureMessage(failure).trim();
   if (isMultiModelRefusal(null, refusalHeadersOf(failure), text)) {
     toast.error(MULTI_MODEL_REFUSAL_TITLE, { description: text || fallback, action: modelMemorySettingsAction() });
@@ -3103,11 +3118,17 @@ function VideoGenerator({
           ...(opts.kind === "pipeline" && videoLoraSpecs(opts.loras) ? { loras: videoLoraSpecs(opts.loras) } : {}),
           gpu_ids: advanced.gpu_ids,
           allow_oversized_load: advanced.allow_oversized_load,
+        }, {
+          // Someone else at work on the card: wait for the turn, with Cancel at hand, instead of an error.
+          wanted: () => startSeq === cancelSeq.current && startLoad === loadSeq.current,
+          waiting: () => loadToast.update(WAITING_PROGRESS),
         });
         const answer = await startRequest;
         pendingEvicted.current = evictedSlotsFrom(answer);
         resyncEvicted(pendingEvicted.current, "video");
       } catch (err) {
+        // Given up for a newer pick, which has the page now.
+        if (err instanceof StoppedWaitingError && startLoad !== loadSeq.current) return settle(false);
         pendingEvicted.current = [];
         lastLoad.current = prevLastLoad;
         setCanReapply(prevCanReapply);
@@ -4299,7 +4320,7 @@ function VideoGenerator({
                     className="!h-[calc(34px*var(--ui-space-scale,1))] rounded-full text-xs"
                     onClick={() => void handleCancelLoad()}
                   >
-                    Cancel load
+                    <PanelText>Cancel load</PanelText>
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>Stop loading this model</TooltipContent>

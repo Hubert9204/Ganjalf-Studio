@@ -3570,7 +3570,7 @@ def test_the_default_is_preflighted_before_the_managed_download():
     assert fallback.index("const rt = useChatRuntimeStore.getState();") < fallback.index(
         "canAutoLoad(request)"
     )
-    assert "await loadModel({ ...request, alongside: true })" in fallback
+    assert "await loadModel({ ...request, alongside: true }, {" in fallback
 
 
 def test_cached_non_gguf_rows_get_the_chat_only_platform_gate():

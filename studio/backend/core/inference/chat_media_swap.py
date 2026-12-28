@@ -347,7 +347,8 @@ class StudioChat:
         if owner is not None and owner != current_account_id():
             raise SwapUnavailable(
                 "Error: the chat model was loaded by another account, so this chat cannot unload it "
-                "for the image model."
+                "for the image model. Do not call this tool again: it would fail the same way. Tell the "
+                "user to make the image on the Images page, which waits for the graphics card by itself."
             )
         identity = loaded_identity()
         launch = launch_to_replay(llama)

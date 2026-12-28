@@ -18,6 +18,7 @@ import {
 } from "../lib/server-tuning-fields";
 import { createElement, useCallback, useEffect, useRef, useState } from "react";
 import { translate } from "@/i18n";
+import { whenCardIsFree } from "@/lib/wait-for-card";
 import { toast } from "@/lib/toast";
 import { evictedSlotsFrom, resyncEvicted, toastEvicted } from "@/lib/evicted-toast";
 import {
@@ -2668,6 +2669,11 @@ export function useChatModelRuntime() {
               force_cancel_active: forceCancelActive,
               force_reload: forceReload,
               alongside: keepModelsLoaded || touchesOnlySelected,
+            }, {
+              turn: (load) => whenCardIsFree(load, {
+                wanted: () => !abortCtrl.signal.aborted,
+                waiting: sayWaiting,
+              }),
             });
             cpuFallbackReason = loadResponse.cpu_fallback_reason ?? null;
             mmprojFallbackReason = loadResponse.mmproj_fallback_reason ?? null;
@@ -3390,6 +3396,22 @@ export function useChatModelRuntime() {
           } catch {
             // Ignore polling errors; keep polling.
           }
+        };
+
+        const sayWaiting = () => {
+          if (loadToastDismissedRef.current) {
+            setLoadProgress({ percent: null, label: translate("modelLoad.waiting"), phase: "starting" });
+            return;
+          }
+          toast(null, {
+            id: toastId,
+            ...modelLoadToastOptions(
+              renderLoadDescription(
+                "Waiting for the graphics card…",
+                "It is busy with other work. This model loads by itself as soon as it is free.",
+              ),
+            ),
+          });
         };
 
         const pollLoad = async () => {

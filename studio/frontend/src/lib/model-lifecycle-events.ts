@@ -104,6 +104,7 @@ export type LoadPhase =
   | "downloading"
   | "finalizing"
   | "saving_chat_context"
+  | "waiting_for_card"
   | "ready"
   | "error"
   | null;

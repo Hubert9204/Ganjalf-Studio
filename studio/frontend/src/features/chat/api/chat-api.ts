@@ -464,6 +464,8 @@ export async function loadModel(
     /** What is taking the slot. Chat ignores its own loads when reconciling, so an Audio load
      *  announced as "chat" left chat naming a model it had evicted. */
     runtime?: ModelRuntime;
+    /** How to wait while the card is someone else's (whenCardIsFree); without it such a load fails at once. */
+    turn?: <T>(load: () => Promise<T>) => Promise<T>;
   },
 ): Promise<LoadModelResponse> {
   const preparedToken = await prepareHfTokenForUse(payload.hf_token);
@@ -477,7 +479,7 @@ export async function loadModel(
   await options?.beforeRequest?.();
   options?.onRequestStart?.();
   // Announced after the token prompt so a cancelled load never shows a row.
-  return withModelLoadNotice(
+  const load = () => withModelLoadNotice(
     options?.runtime ?? "chat",
     payload.model_path ?? null,
     async () => {
@@ -503,6 +505,7 @@ export async function loadModel(
       }
     },
   );
+  return options?.turn ? options.turn(load) : load();
 }
 
 export async function countChatInputTokens(payload: {

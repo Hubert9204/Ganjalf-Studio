@@ -26,6 +26,9 @@ export function toolStatusKind(status: string): ToolStatusKind {
 }
 
 const DOING = [
+  // What the tool is called says it all, where it has a name of its own.
+  [/^Waiting for approval: (?:command|file edit|computer use)$/, "shell.navigation.chatAwaitingApproval"],
+  [/^Waiting for approval: /, "shell.navigation.chatAwaitingApproval"],
   [/^Running (?:agent|plan): /, "chatUi.doingAgent"],
   [/^Running(?: Python| command)?(?:: |\.\.\.$)/, "chatUi.doingRun"],
   [/^(?:Reading|Viewing image|Opening)(?: job output| page| a page| a file)?(?:: |\.\.\.$)/, "chatUi.doingRead"],

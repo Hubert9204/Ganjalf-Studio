@@ -29,6 +29,14 @@ ADAPTER = _source_path("studio/frontend/src/features/chat/api/chat-adapter.ts")
 WAIT_GATE = _source_path("studio/frontend/src/features/chat/lib/server-model-wait.ts")
 
 
+WAIT_FOR_CARD = _source_path("studio/frontend/src/lib/wait-for-card.ts")
+
+
+def _wait_for_card_source() -> str:
+    """The real wait for the graphics card: a stub would hide a load that gives up."""
+    return WAIT_FOR_CARD.read_text(encoding = "utf-8")
+
+
 def _wait_gate_source() -> str:
     """The gate module with its two ponyfill imports dropped; PONYFILLS supplies those."""
     gate = "\n".join(
@@ -844,7 +852,13 @@ async function validateModel(payload: any) {
   if (result instanceof Error) throw result;
   return result;
 }
-async function loadModel(payload: any) {
+async function loadModel(payload: any, options?: any) {
+  return options?.turn ? options.turn(() => sendLoad(payload)) : sendLoad(payload);
+}
+function translate(key: string): string {
+  return key;
+}
+async function sendLoad(payload: any) {
   const result = SCENARIO.load(payload);
   EVENTS.push({
     kind: "loadModel",
@@ -1028,6 +1042,7 @@ def _build_harness(run_dir: Path):
         PREAMBLE
         + PONYFILLS
         + _wait_gate_source()
+        + _wait_for_card_source()
         + _load_request_source()
         + _local_cache_snapshot_source()
         + _is_served_by_mlx_source()
@@ -1187,6 +1202,27 @@ def test_load_rejection_without_a_message_still_names_the_model():
     [error] = _toasts(out, "toast.error")
     assert "unsloth/gemma-4-26B-A4B-it-qat-GGUF (UD-Q4_K_XL)" in error["msg"]
     assert error["description"]
+
+
+BUSY = (
+    "Object.assign(new Error('Another account is generating'),"
+    " { status: 409, detail: { error: 'gpu_busy', retry_after: 2 } })"
+)
+
+
+def test_a_card_in_use_by_someone_else_is_waited_for():
+    """It used to count as a failure of the model, and the next ones were tried and refused too."""
+    out = _run(
+        "scenario({ ggufRepos: [GEMMA], variants: { [GEMMA.repo_id]: GEMMA_VARIANTS },"
+        f" load: (p) => ++tries < 3 ? {BUSY} : LOADED(p) }})",
+        prelude = "let tries = 0;",
+    )
+
+    assert out["result"]["loaded"] is True
+    assert _loaded_paths(out) == ["unsloth/gemma-4-26B-A4B-it-qat-GGUF"] * 3
+    assert _toasts(out, "toast.error") == []
+    waits = [e for e in out["events"] if e.get("msg") == "modelLoad.waiting"]
+    assert len(waits) == 2
 
 
 def test_empty_device_still_downloads_the_default_model():

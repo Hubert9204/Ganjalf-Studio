@@ -50,6 +50,7 @@ import {
   pinnedCheckpoint,
   servedCheckpoint,
 } from "@/features/hub/lib/model-identity";
+import { type Turn, whenCardIsFree } from "@/lib/wait-for-card";
 import { isTranslationHeldSlot, isTranslationOnlyRepo } from "@/lib/translation-models";
 import { isOtherCacheSnapshot } from "@/features/model-picker/inventory/local-cache-snapshot";
 import {
@@ -3660,6 +3661,13 @@ async function autoLoadSmallestModel(options?: AutoLoadOptions): Promise<{
 
   // Set once the user declines the HF token dialog, so nothing asks again.
   let autoLoadCancelled = false;
+  const autoLoadTurn: Turn = {
+    wanted: () => !(autoLoadCancelled || options?.abortSignal?.aborted),
+    waiting: () =>
+      updateAutoLoadToast(translate("modelLoad.waiting"), translate("modelLoad.waitingNote"), () => {
+        autoLoadCancelled = true;
+      }),
+  };
 
   function noteLoadFailure(label: string, error: unknown): void {
     const detail =
@@ -3958,7 +3966,9 @@ async function autoLoadSmallestModel(options?: AutoLoadOptions): Promise<{
     loadAttempts += 1;
     options?.abortSignal?.throwIfAborted();
     // Keep a speech model loaded for read aloud when Keep multiple models loaded allows it.
-    const loadResp = await loadModel({ ...request, alongside: true }).catch((error: unknown) => {
+    const loadResp = await loadModel({ ...request, alongside: true }, {
+      turn: (load) => whenCardIsFree(load, autoLoadTurn),
+    }).catch((error: unknown) => {
       // The sweep's parameterless catches discard this error, so record it before rethrowing.
       noteLoadFailure(failureLabel, error);
       throw error;
@@ -4422,7 +4432,9 @@ async function autoLoadSmallestModel(options?: AutoLoadOptions): Promise<{
       );
       loadAttempts += 1;
       options?.abortSignal?.throwIfAborted();
-      const loadResp = await loadModel({ ...request, alongside: true });
+      const loadResp = await loadModel({ ...request, alongside: true }, {
+        turn: (load) => whenCardIsFree(load, autoLoadTurn),
+      });
       reportEvicted(loadResp);
       options?.abortSignal?.throwIfAborted();
       applyAutoLoadRuntimeState(options, () => {

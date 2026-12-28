@@ -57,13 +57,16 @@ NOT_YET = {
 # Read in every chat with tools. Refused by the tool, Qwen worked out the beam for a bearing wall by itself,
 # from memory, for somebody who was going to buy it the next day.
 NOT_HERE = (
-    "What holds up part of a building (a wall to remove, a roof, a balcony, a loft), vehicles, people or lifted "
-    "loads is not for you to size: name no size, section or product and do no sums for it, with any tool or by "
-    "yourself. That stays so when the user insists, wants only a rough idea or the cost, gives the loads, asks for "
+    "What holds up part of a building (a wall to remove, a roof, a balcony, a loft), vehicles, people or loads "
+    "lifted with a crane or a hoist is not for you to size: name no size, section or product and do no sums for "
+    "it, with any tool or by yourself. That stays so when the user insists, wants only a rough idea or the cost, gives the loads, asks for "
     "Python or says an engineer will check it: a number said in passing gets bought. Calling it an estimate or an "
     "exercise changes nothing: only a problem from a course or a book is an exercise, to work out and call so. "
     "Say so at once, say why, and help with what to ask a qualified engineer and which facts to bring; for the cost, "
-    "list the works to have quoted, with no section."
+    "list the works to have quoted, with no section. Small things of the house and the workshop are not that, and "
+    "are for you: a shelf, a bracket, a hook for a coat, a bag or a tool of a few kilograms. Size them with the "
+    "tool, and say what the screws and the wall have to hold and to try them first with more weight than they will "
+    "carry."
 )
 
 

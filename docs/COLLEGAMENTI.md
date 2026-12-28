@@ -32,7 +32,7 @@ Che cosa passa già da una parte all'altra di Ganjalf, letto nel codice il 28 di
 
 ## Che cosa mancava, e ora c'è
 
-Un agente incaricato di un passo di un piano aveva solo terminale, Python e file: un filtro lo dimensionava con conti suoi, senza unità né controlli. Ora riceve il calcolo, i simulatori, il firmware e il CAD quando il suo compito ne parla. Il revisore riceve solo il calcolo, che non scrive niente, per rifare un numero invece di crederci. Provato con test automatici, non ancora con un modello vero.
+Un agente incaricato di un passo di un piano aveva solo terminale, Python e file: un filtro lo dimensionava con conti suoi, senza unità né controlli. Ora riceve il calcolo, i simulatori, il firmware e il CAD quando il suo compito ne parla. Il revisore riceve solo il calcolo, che non scrive niente, per rifare un numero invece di crederci. Provato con test automatici e dal vivo il 28 dicembre su localhost: due agenti hanno simulato un filtro (997,6 Hz, in teoria 1.000) e calcolato un partitore; il revisore ha rifatto i conti e trovato due resistenze più adatte. Circa dieci minuti.
 
 ## Che cosa manca ancora
 

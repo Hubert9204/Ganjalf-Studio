@@ -201,7 +201,7 @@ test("every chat load path sends one request to /validate and /load", () => {
   );
   assert.match(adapter, /canAutoLoad\(request\)/);
   assert.equal(
-    adapter.match(/await loadModel\(\{ \.\.\.request, alongside: true \}\)/g)
+    adapter.match(/await loadModel\(\{ \.\.\.request, alongside: true \}, \{\s*turn: /g)
       ?.length,
     2,
   );

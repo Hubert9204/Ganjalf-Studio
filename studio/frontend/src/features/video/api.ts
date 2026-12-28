@@ -142,6 +142,8 @@ export interface VideoLoadProgress {
     | "downloading"
     | "finalizing"
     | "saving_chat_context"
+    /** Said by the page itself, while the card is someone else's. */
+    | "waiting_for_card"
     | "ready"
     | "error"
     | null;

@@ -130,6 +130,8 @@ import { type StripDropCue, useStripReorder } from "@/hooks/use-strip-reorder";
 import { MediaApiButton } from "@/components/media-api-button";
 import { LibraryPageLink, SiblingMediaPageLink } from "@/components/media-page-link";
 import { translate, useT } from "@/i18n";
+import { PanelText, usePanelText } from "@/i18n/panel-text";
+import { StoppedWaitingError, inTurn } from "@/lib/wait-for-card";
 import {
   chatAboutMedia,
   revealInFolder,
@@ -353,7 +355,7 @@ import {
   getDiffusionDownloadPlan,
   withSettledVramBudget,
   VramBudgetSaveError,
-  loadDiffusionModel,
+  loadDiffusionModel as startImageLoad,
   moveDiffusionQueueJob,
   type ImageQueueJob,
   unloadDiffusionModel,
@@ -818,6 +820,15 @@ const LOAD_TOAST_CLASSNAMES = {
 } as const;
 
 function loadStatus(p: DiffusionLoadProgress) {
+  if (p.phase === "waiting_for_card") {
+    return {
+      title: "Waiting for the graphics card…",
+      brief: "Waiting for the graphics card",
+      message: "It is busy with other work. This model loads by itself as soon as it is free.",
+      progressPercent: null,
+      progressLabel: null,
+    };
+  }
   if (p.phase === "saving_chat_context") {
     return {
       title: "Saving chat context…",
@@ -851,10 +862,11 @@ function loadStatus(p: DiffusionLoadProgress) {
 
 function LoadInlineStatus({ p }: { p: DiffusionLoadProgress }) {
   const s = loadStatus(p);
+  const shown = usePanelText();
   return (
     <ModelLoadCompactStatus
-      label={s.brief}
-      title={[s.title, s.message, s.progressLabel].filter(Boolean).join(" ")}
+      label={shown(s.brief)}
+      title={[shown(s.title), shown(s.message), s.progressLabel].filter(Boolean).join(" ")}
       progressPercent={s.progressPercent}
     />
   );
@@ -866,7 +878,7 @@ function loadToastArgs(p: DiffusionLoadProgress, onCancel: () => void) {
     description: <ModelLoadDescription {...loadStatus(p)} />,
     duration: Infinity,
     closeButton: true,
-    cancel: { label: "Cancel", onClick: onCancel },
+    cancel: { label: translate("common.cancel"), onClick: onCancel },
     classNames: LOAD_TOAST_CLASSNAMES,
   };
 }
@@ -886,6 +898,8 @@ const IDLE_PROGRESS: DiffusionLoadProgress = {
 
 // What the load toast shows while the backend saves the chat model's context ahead of this load.
 const SAVING_PROGRESS: DiffusionLoadProgress = { ...IDLE_PROGRESS, phase: "saving_chat_context" };
+const WAITING_PROGRESS: DiffusionLoadProgress = { ...IDLE_PROGRESS, phase: "waiting_for_card" };
+const loadDiffusionModel = inTurn(startImageLoad);
 
 
 // The request one Generate run sends: a compare cell's own, else the form's.
@@ -1629,6 +1643,7 @@ function LoadedBuildSummary({ status }: { status: DiffusionStatus | null }) {
 /** Report a failed load. A refused precision or a Model memory refusal is a long actionable
  *  sentence, so it becomes a toast description under a short title. Nothing is left half-loaded. */
 function reportLoadFailure(failure: unknown, fallback: string): void {
+  if (failure instanceof StoppedWaitingError) return;
   const text = failureMessage(failure).trim();
   if (isMultiModelRefusal(null, refusalHeadersOf(failure), text)) {
     toast.error(MULTI_MODEL_REFUSAL_TITLE, { description: text || fallback, action: modelMemorySettingsAction() });
@@ -4143,11 +4158,17 @@ export function ImagesPage({
           gpu_ids: advanced.gpu_ids,
           allow_oversized_load: advanced.allow_oversized_load,
           ...componentFiles,
+        }, {
+          // Someone else at work on the card: wait for the turn, with Cancel at hand, instead of an error.
+          wanted: () => startSeq === cancelSeq.current && startLoad === loadSeq.current,
+          waiting: () => loadToast.update(WAITING_PROGRESS),
         });
         const answer = await startRequest;
         pendingEvicted.current = evictedSlotsFrom(answer);
         resyncEvicted(pendingEvicted.current, "image");
       } catch (err) {
+        // Given up for a newer pick, which has the page now.
+        if (err instanceof StoppedWaitingError && startLoad !== loadSeq.current) return settle(false);
         pendingEvicted.current = [];
         clearPendingImageLoad();
         lastLoad.current = prevLastLoad;
@@ -6549,7 +6570,7 @@ export function ImagesPage({
                     className="!h-[calc(34px*var(--ui-space-scale,1))] shrink-0 rounded-full text-xs"
                     onClick={() => void handleCancelLoad()}
                   >
-                    Cancel load
+                    <PanelText>Cancel load</PanelText>
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>Stop loading this model</TooltipContent>

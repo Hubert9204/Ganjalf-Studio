@@ -23,7 +23,7 @@ for (const [page, path] of PAGES) {
   test(`the ${page} load toast offers a Cancel action`, () => {
     assert.match(
       SOURCE,
-      /cancel: \{ label: "Cancel", onClick: onCancel \}/,
+      /cancel: \{ label: translate\("common\.cancel"\), onClick: onCancel \}/,
       "the load toast must carry a cancel action, not just a close button",
     );
     assert.match(SOURCE, /toastOptions: loadToastArgs,/);

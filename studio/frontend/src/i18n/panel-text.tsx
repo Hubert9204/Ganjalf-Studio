@@ -61,12 +61,32 @@ const KEYS: Record<string, TranslationKey> = {
   Updated: "runSettings.updated",
   "Max Tool Calls Per Message": "runSettings.maxToolCalls",
   "Max Tool Call Duration": "runSettings.maxToolTime",
+  // What a model says of itself while it loads.
+  "Saving chat context…": "modelLoad.saving",
+  "Saving the chat model's context so it can resume after this load.": "modelLoad.savingNote",
+  "Downloading model requirements…": "modelLoad.requirements",
+  "Downloading the files required to load this model.": "modelLoad.requirementsNote",
+  Downloading: "modelLoad.downloading",
+  "Downloading model…": "modelLoad.downloadingModel",
+  "Loading to GPU…": "modelLoad.gpu",
+  "Starting model…": "modelLoad.starting",
+  Starting: "modelLoad.startingShort",
+  "Loading the model.": "modelLoad.loadingNote",
+  "Loading the model. This may include downloading its base model.": "modelLoad.videoNote",
+  "Waiting for the graphics card…": "modelLoad.waiting",
+  "It is busy with other work. This model loads by itself as soon as it is free.": "modelLoad.waitingNote",
+  "Cancel load": "modelLoad.cancelLoad",
 };
 
 export function usePanelText(): (text: string) => string {
   const t = useT();
   return useCallback(
-    (text: string) => (Object.hasOwn(KEYS, text) ? t(KEYS[text]) : text),
+    (text: string) => {
+      if (Object.hasOwn(KEYS, text)) return t(KEYS[text]);
+      // The short form of "Loading to GPU…".
+      const going = `${text}…`;
+      return Object.hasOwn(KEYS, going) ? t(KEYS[going]).replace(/…$/, "") : text;
+    },
     [t],
   );
 }
