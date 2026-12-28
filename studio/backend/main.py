@@ -2188,15 +2188,15 @@ from utils.remote_access_settings import RemoteAccessStopResponseMiddleware  # n
 
 app.add_middleware(RemoteAccessStopResponseMiddleware)
 
+from utils.late_answer import LateAnswerMiddleware  # noqa: E402
+
+# Outside those that answer: it may begin to before any of them does.
+app.add_middleware(LateAnswerMiddleware)
+
 from auth.x_api_key import XApiKeyMiddleware  # noqa: E402
 
 # Added last so it is outermost: every Authorization reader below sees the rewritten header.
 app.add_middleware(XApiKeyMiddleware)
-
-# Outside all the others: it may answer before any of them does.
-from utils.late_answer import LateAnswerMiddleware  # noqa: E402
-
-app.add_middleware(LateAnswerMiddleware)
 
 app.include_router(auth_router, prefix = "/api/auth", tags = ["auth"])
 app.include_router(

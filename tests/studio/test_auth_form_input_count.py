@@ -295,6 +295,7 @@ def test_auth_redirect_targets_are_idempotent_and_concurrent(tmp_path: Path):
         .replace('from "@/lib/api-base"', 'from "./stubs.mjs"')
         .replace('from "./session"', 'from "./stubs.mjs"')
         .replace('from "@/lib/account-transition"', 'from "./stubs.mjs"')
+        .replace('from "./late-answer"', 'from "./stubs.mjs"')
     )
     (tmp_path / "api.ts").write_text(source)
     (tmp_path / "stubs.mjs").write_text(
@@ -308,6 +309,7 @@ def test_auth_redirect_targets_are_idempotent_and_concurrent(tmp_path: Path):
             // stub does not export is a SyntaxError at instantiation, not at call time.
             export const getApiPort = () => null;
             export const accountTransitionPending = () => false;
+            export const fetchThatCanWait = (...args) => fetch(...args);
             export const reset = (a = null, r = null) => { access = a; refresh = r; passwordChange = false; };
             export const clearAuthTokens = () => { access = null; refresh = null; };
             export const getAuthToken = () => access;

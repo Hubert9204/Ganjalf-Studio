@@ -91,6 +91,11 @@ def test_every_other_one_is_as_before(kw):
     assert (b"content-length", b"7") in sent[0]["headers"]
 
 
-def test_the_server_uses_it_and_outside_every_other():
+def test_the_server_uses_it_outside_those_that_answer():
     import main
-    assert main.app.user_middleware[0].cls is LateAnswerMiddleware
+
+    # Only the one that rewrites a header, and answers nothing, is further out.
+    assert [one.cls.__name__ for one in main.app.user_middleware[:2]] == [
+        "XApiKeyMiddleware",
+        LateAnswerMiddleware.__name__,
+    ]
