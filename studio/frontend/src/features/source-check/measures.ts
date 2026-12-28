@@ -17,7 +17,7 @@ interface Unit {
 export interface Quantity {
   written: string;
   digits: string;
-  /** More than one where "1.500" can be read in two ways. */
+  /** More than one where "1.500" can be read in two ways; none where it is too large or too small to be held. */
   values: number[];
   sign: "" | "+" | "-" | "±";
   unit: Unit | null;
@@ -25,6 +25,10 @@ export interface Quantity {
   shared: boolean;
   /** Something about it cannot be told: "×103" may be a power, "100 k" lacks its unit. */
   doubtful: boolean;
+  /** Of a temperature: how much it changes, or how hot it is. "" where the text does not say. */
+  heat: "" | "change" | "level";
+  from: number;
+  to: number;
 }
 
 type Dimensions = Record<string, number>;
@@ -289,35 +293,91 @@ function valuesOf(written: string, decimal: Decimal | undefined): number[] {
 
 const DIGITS =
   "\\d{1,3}(?:[.,'\u00a0\u202f ]\\d{3})+(?!\\d)(?:[.,]\\d+)?|\\d+(?:[.,]\\d+)?";
-const POWER = `\\s?[×x·⋅*]\\s?10(?:\\s?(?:\\^|\\*\\*)\\s?\\(?([+${DASHES}]?\\d{1,3})\\)?|([⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)|([${DASHES}]\\d{1,2})(?!\\d))|[eE]([+${DASHES}]?\\d{1,3})(?![\\p{L}\\d])`;
+const POWER = `\\s?[×x·⋅*]\\s?10(?:\\s?(?:\\^|\\*\\*)\\s?\\(?([+${DASHES}]?\\d{1,9})\\)?|([⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)|([${DASHES}]\\d{1,2})(?!\\d))|[eE]([+${DASHES}]?\\d{1,9})(?![\\p{L}\\d])`;
 const QUANTITY = new RegExp(
-  `(?<![\\p{L}\\d_]|\\d[.,])(${DIGITS})(?:${POWER})?(?:([⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)|\\^([+${DASHES}]?\\d{1,3}))?`,
+  `(?<![\\p{L}\\d_]|\\d[.,])(${DIGITS})(?:${POWER})?(?:([⁺⁻]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)|\\^([+${DASHES}]?\\d{1,9}))?`,
   "gu",
 );
 const SIGN = new RegExp(
   `(?:(±|\\+\\s?/\\s?[${DASHES}])\\s?|(?<![\\p{L}\\p{N})%°])(\\+|[${DASHES}])|(\u2212)\\s?|(?<![\\p{L}])(meno|minus|menos|moins|минус|мінус)\\s)$`,
   "iu",
 );
+/** A sign written apart from its number, "è - 47 °C": what stands before tells it from the dash of a list or an aside. */
+const APART = new RegExp(`([+${DASHES}])[ \\t\u00a0\u202f]+$`, "u");
+const SIGNED_AFTER =
+  /(?:[=:≈~≤≥<>(]|(?<![\p{L}\p{N}])(?:è|sono|vale|di|ad?|da|tra|fra|is|are|of|at|to|from|between|ist|bei|von|bis|es|son|de|est|à))[ \t\u00a0\u202f]*$/iu;
+const JOINED = new RegExp(`^\\s*[+${DASHES}]\\s*$`, "u");
+
+function signApart(
+  text: string,
+  at: number,
+  last: Quantity | undefined,
+): { sign: "" | "+" | "-"; doubtful: boolean } | null {
+  const mark = APART.exec(text.slice(Math.max(0, at - 8), at));
+  if (!mark) return null;
+  // "10 - 20 °C" is a range, "5 V + 3 V" a sum.
+  if (last && JOINED.test(text.slice(last.to, at)))
+    return { sign: "", doubtful: false };
+  const told = SIGNED_AFTER.test(
+    text.slice(Math.max(0, at - 24), at - mark[0].length),
+  );
+  if (mark[1] === "+") return { sign: told ? "+" : "", doubtful: false };
+  return told || mark[1] === "\u2212"
+    ? { sign: "-", doubtful: false }
+    : { sign: "", doubtful: true };
+}
+
+const CHANGES =
+  /differen|salto termic|sbalz|variazion|escursion|scart[oi]|toller|toleran|increment|aument|riduzion|riduc|diminu|innalz|abbass|sovratemperatur|(?<!\p{L})(?:sal(?:e|ire|ita|gono)|scend\p{L}*|cal(?:a|o|are|ano)|cresc\p{L}*|ris(?:e|es|ing)|rose|increas\p{L}*|decreas\p{L}*|drop\p{L}*|falls?|chang\p{L}*|delta|spread|swing|anstieg|steig\p{L}*|sink\p{L}*|unterschied|hausse|baisse|écart|diferencia|sube|baja)(?!\p{L})|[ΔΔ∆]\s?[TtθϑΘ]/iu;
+const REACHES = new RegExp(
+  `(?<!\\p{L})(?:ad?|al|da|dal|dai|to|from|at|until|tra|fra|between|auf|bis|von|à|hasta|desde)(?:\\s(?:circa|about))?\\s*[+${DASHES}]?\\s*$`,
+  "iu",
+);
+const LEVELS =
+  /temp[eé]ratur|ambient|umgebung|boll[eio]|boil|fond[eo]|fusion|melt|freez|congel|siede|schmelz/iu;
+const MORE =
+  /^\s*(?:in\s(?:più|meno)|(?:di\s)?(?:differenza|scarto|salto)|(?:sopra|sotto|oltre|above|below|over|higher|lower|warmer|cooler|colder|hotter)(?!\s(?:lo\s)?zero))(?!\p{L})/iu;
+
+/** 5 °C more are 5 K more, and the 5 °C of a room are 278.15 K: which of the two, by the words around it. */
+function heatOf(text: string, from: number, to: number): Quantity["heat"] {
+  if (MORE.test(text.slice(to, to + 24))) return "change";
+  const before = text
+    .slice(Math.max(0, from - 90), from)
+    .split(/[.;!?|](?=\s)|\n/u)
+    .at(-1) as string;
+  const reaches = REACHES.test(before);
+  if (CHANGES.test(before)) return reaches ? "level" : "change";
+  return reaches || LEVELS.test(before) ? "level" : "";
+}
+
+const LEAST = 2 ** -1022;
+/** Not held by a number: 1e999 is not infinite, and is not 2e999 either. */
+const held = (of: number) =>
+  of === 0 || (Number.isFinite(of) && Math.abs(of) >= LEAST);
+
 const NAMED = new RegExp(`\\p{L}[+${DASHES}]{1,2}$`, "u");
 const JOINS = new RegExp(
   `^\\s?(?:[${DASHES}/,;]|a|e|ed|o|to|and|or|y|et|und|bis)\\s?$|^\\s(?:a|e|ed|o|to|and|or|y|et|und|bis)\\s(?:[+${DASHES}])?$`,
   "iu",
 );
 
+const HEAT = "K:1";
+
 /** Every quantity a text names. Digits that are part of a name (R1, QA77) are none. */
 export function quantitiesIn(
   text: string,
   decimal = decimalOf(text),
 ): Quantity[] {
-  const found: (Quantity & { from: number; to: number })[] = [];
+  const found: Quantity[] = [];
   for (const match of text.matchAll(QUANTITY)) {
     const [whole, digits, caret, raised, flat, short, raisedAlone, caretAlone] =
       match;
     const at = match.index;
     // The exponent of the unit before: "m·s^-2".
     if (at < (found.at(-1)?.to ?? 0)) continue;
-    let values = valuesOf(digits, decimal);
-    if (values.length === 0) continue;
+    const plain = valuesOf(digits, decimal);
+    if (plain.length === 0) continue;
+    let values = plain;
     const alone = raisedAlone ?? caretAlone;
     const written = caret ?? raised ?? flat ?? short;
     if (written !== undefined) {
@@ -330,8 +390,11 @@ export function quantitiesIn(
         (value) =>
           value ** Number(small(alone).replace(new RegExp(`[${DASHES}]`), "-")),
       );
+    if (values.some((of, n) => !held(of) || (of === 0 && plain[n] !== 0)))
+      values = [];
     const before = text.slice(Math.max(0, at - 8), at);
-    const sign = SIGN.exec(before);
+    const apart = signApart(text, at, found.at(-1));
+    const sign = apart ? null : SIGN.exec(before);
     const rest = text.slice(at + whole.length);
     const gap = /^[\s\u00a0\u202f]?/u.exec(rest)?.[0].length ?? 0;
     const unit = unitAt(rest.slice(gap, gap + 40));
@@ -341,14 +404,20 @@ export function quantitiesIn(
     const bare = !unit && /^\s?[kKMGµμ](?![\p{L}\p{N}])/u.test(rest);
     found.push({
       written:
-        `${sign ? sign[0].trim() : ""}${sign?.[4] ? " " : ""}${text.slice(at, end)}`.trim(),
+        `${apart?.sign ?? ""}${sign ? sign[0].trim() : ""}${sign?.[4] ? " " : ""}${text.slice(at, end)}`.trim(),
       digits: whole,
       values,
-      sign: !sign ? "" : sign[1] ? "±" : sign[2] === "+" ? "+" : "-",
+      sign:
+        apart?.sign ??
+        (!sign ? "" : sign[1] ? "±" : sign[2] === "+" ? "+" : "-"),
       unit: unit?.unit ?? null,
       shared: false,
       doubtful:
-        bare || /[×·⋅]\s?$/u.test(before) || /^\s?[×·⋅]\s?10\d/u.test(rest),
+        bare ||
+        Boolean(apart?.doubtful) ||
+        /[×·⋅]\s?$/u.test(before) ||
+        /^\s?[×·⋅]\s?10\d/u.test(rest),
+      heat: "",
       from: at,
       to: end,
     });
@@ -364,11 +433,24 @@ export function quantitiesIn(
     found[n].unit = next.unit;
     found[n].shared = true;
   }
+  for (const one of found) {
+    if (one.unit?.kind !== HEAT) continue;
+    one.heat = one.sign === "±" ? "change" : heatOf(text, one.from, one.to);
+  }
   return found;
 }
 
 const close = (a: number, b: number) =>
-  a === b || Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(a), Math.abs(b));
+  held(a) &&
+  held(b) &&
+  (a === b || Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(a), Math.abs(b)));
+
+const asChange = (one: Quantity): Quantity => ({
+  ...one,
+  unit: one.unit && { ...one.unit, offset: 0 },
+});
+const less = (came: Found, sure = false): Found =>
+  came === "there" && !sure ? "unclear" : came;
 
 function same(said: Quantity, page: Quantity): Found {
   const [mine, theirs] = [said.unit, page.unit];
@@ -379,7 +461,19 @@ function same(said: Quantity, page: Quantity): Found {
       ? "unclear"
       : "absent";
   }
+  if (said.values.length === 0 || page.values.length === 0) return "unclear";
   const units = Boolean(mine && theirs);
+  if (mine?.kind === HEAT && theirs?.kind === HEAT) {
+    const agree = said.heat === page.heat;
+    if (mine.offset === theirs.offset) {
+      if (!agree && said.heat && page.heat) sure = false;
+    } else if (!(agree && said.heat)) {
+      // 5 °C and 5 K are the same rise, 5 °C and 278.15 K the same air: nothing says which is meant.
+      const rise = equal(asChange(said), asChange(page), true);
+      return rise === "absent" ? less(equal(said, page, true)) : "unclear";
+    } else if (said.heat === "change")
+      return less(equal(asChange(said), asChange(page), true), sure);
+  }
   if (
     Boolean(mine) !== Boolean(theirs) &&
     !(said.shared && !theirs) &&
@@ -387,7 +481,7 @@ function same(said: Quantity, page: Quantity): Found {
   )
     sure = false;
   const came = equal(said, page, units);
-  return came === "there" && !sure ? "unclear" : came;
+  return less(came, sure);
 }
 
 function equal(said: Quantity, page: Quantity, units: boolean): Found {
@@ -397,11 +491,19 @@ function equal(said: Quantity, page: Quantity, units: boolean): Found {
       ? (signed + one.unit.offset) * one.unit.factor
       : signed;
   };
+  /** Whether the conversion can be held: 1e308 km cannot, in metres. */
+  const kept = (one: Quantity, of: number) => {
+    const came = value(one, of, false);
+    return (
+      held(came) && (came !== 0 || of === 0 || Boolean(one.unit?.offset))
+    );
+  };
   const twice = said.values.length + page.values.length > 2;
   const alike =
     said.written.replace(/\s/g, "") === page.written.replace(/\s/g, "");
   for (const a of said.values) {
     for (const b of page.values) {
+      if (!(kept(said, a) && kept(page, b))) return "unclear";
       if (said.sign === "±" || page.sign === "±") {
         if (
           !close(

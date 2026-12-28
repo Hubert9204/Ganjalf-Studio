@@ -55,3 +55,10 @@ test("the empty results are those the server gives", () => {
   assert.equal(listed.length, 2);
   for (const text of [...listed, page]) assert.equal(sourceKind([call("web_search", JSON.parse(text))]), "nothing", text);
 });
+
+test("opening a file the model had just made is no search that found nothing", () => {
+  const open = (result: string) => sourceKind([{ type: "tool-call", toolName: "view_document_page", result }]);
+  assert.equal(open("Error: no documents are attached to this chat."), null);
+  assert.equal(open("Error: there is no document named 'report.pdf' here. Use the source of a search."), null);
+  assert.equal(open("Error: Notes.pdf has 4 pages: there is no page 9."), "nothing");
+});

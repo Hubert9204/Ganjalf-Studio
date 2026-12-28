@@ -140,8 +140,6 @@ test("what converts exactly is the same quantity", () => {
     ["1500 W", "1,5 kW"],
     ["−47 °C", "-47 °C"],
     ["meno 47 °C", "−47 °C"],
-    ["25 °C", "298,15 K"],
-    ["212 °F", "100 °C"],
     ["36 km/h", "10 m/s"],
     ["4,2 m³/h", "4.2 m3/h"],
     ["4200 l/h", "4,2 m³/h"],
@@ -252,4 +250,106 @@ test("names with digits are no quantities", () => {
     ),
     [],
   );
+});
+
+test("a minus written apart from its number is a minus, or is left to the reader", () => {
+  const page = "La temperatura minima è +47 °C (pagina 3).";
+  for (const dash of ["-", "‐", "‑", "‒", "–", "−", "－"]) {
+    for (const gap of [" ", "\u00a0", "\u202f"]) {
+      const cold = `La temperatura minima è ${dash}${gap}47 °C.`;
+      assert.equal(yes(cold, page).verdict, "numbers", JSON.stringify(cold));
+      assert.equal(yes(cold, "La temperatura minima è -47 °C (pagina 3).").verdict, "supported", JSON.stringify(cold));
+      assert.equal(compare("+47 °C", `Temperatura ${dash}${gap}47 °C`), dash === "−" ? "absent" : "unclear");
+    }
+  }
+  assert.equal(compare("-5 V", "Uscita: - 5 V"), "there");
+  assert.equal(compare("5 V", "Uscita: + 5 V"), "there");
+  assert.equal(compare("-5 V", "Uscita: + 5 V"), "absent");
+  // Between two numbers it is the dash of a range.
+  for (const range of ["10 - 20 °C", "10 – 20 °C", "10 °C - 20 °C", "da 10 °C – 20 °C"]) {
+    assert.equal(compare("20 °C", range), "there", range);
+    assert.equal(compare("10 °C", range), "there", range);
+    assert.notEqual(compare("-20 °C", range), "there", range);
+  }
+  assert.equal(compare("-20 °C", "da - 40 °C a - 20 °C"), "there");
+});
+
+test("a rise of temperature is no temperature", () => {
+  const verdict = (page: string, answer: string) => yes(page, `${answer} (pagina 3).`).verdict;
+  // 5 °C more are 5 K more; the 5 °C of a room are 278.15 K.
+  for (const [page, answer] of [
+    ["La temperatura aumenta di 5 °C.", "La temperatura aumenta di 5 K"],
+    ["La temperatura aumenta di 9 °F.", "La temperatura aumenta di 5 °C"],
+    ["Il salto termico è di 20 K.", "Il salto termico è di 20 °C"],
+    ["The temperature rises by 10 °C.", "La temperatura aumenta di 10 K"],
+    ["The case runs 10 K above ambient.", "Il contenitore sta 10 °C sopra l'ambiente"],
+    ["La temperatura ambiente è di 5 °C.", "La temperatura ambiente è di 278,15 K"],
+    ["La temperatura aumenta fino a 50 °C.", "La temperatura aumenta fino a 323,15 K"],
+    ["L'acqua bolle a 100 °C.", "L'acqua bolle a 212 °F"],
+    ["La temperatura minima è di −40 °C.", "La temperatura minima è di −40 °F"],
+    ["Il magnete lavora alla temperatura di 4 K.", "Il magnete lavora alla temperatura di 4000 mK"],
+  ])
+    assert.equal(verdict(page, answer), "supported", `${page} / ${answer}`);
+  for (const [page, answer] of [
+    ["La temperatura aumenta di 5 °C.", "La temperatura aumenta di 278.15 K"],
+    ["La temperatura aumenta di 278.15 K.", "La temperatura aumenta di 5 °C"],
+    ["La temperatura aumenta di 5 °C.", "La temperatura aumenta di 41 °F"],
+    ["La temperatura ambiente è di 5 °C.", "La temperatura ambiente è di 5 K"],
+    ["La temperatura ambiente è di 5 °C.", "La temperatura aumenta di 5 °C"],
+    ["La temperatura ambiente è di 5 °C.", "La temperatura aumenta di 5 K"],
+  ])
+    assert.notEqual(verdict(page, answer), "supported", `${page} / ${answer}`);
+  // Nothing says which of the two it is.
+  assert.equal(compare("25 °C", "298,15 K"), "unclear");
+  assert.equal(compare("5 K", "5 °C"), "unclear");
+  assert.equal(compare("25 °C", "26 K"), "absent");
+  assert.equal(compare("25 °C", "25 °C"), "there");
+});
+
+test("the words that decide must hold every quantity of the sentence", () => {
+  const page = "La corrente nominale è 5 A. La corrente massima è 9 A.";
+  const said = (answer: string, quote: string, from = page) => yes(from, `${answer} (pagina 3).`, quote).verdict;
+  // The 9 A of something else is on the page.
+  assert.equal(said("La corrente nominale è 9 A", "La corrente nominale è"), "unsure");
+  assert.equal(said("La corrente nominale è 9 A", "La corrente nominale è 5 A"), "unsure");
+  // The right number, of another quantity.
+  assert.equal(said("La corrente nominale è 9 A", "La corrente massima è 9 A"), "unsure");
+  assert.equal(said("La corrente massima è 9 A", "La corrente massima è 9 A"), "supported");
+  assert.equal(said("La corrente nominale è 5 A", "La corrente nominale è 5 A"), "supported");
+  assert.equal(said("The rated current is 5 A", "La corrente nominale è 5 A"), "supported");
+  // Two quantities want both, in one piece or in more.
+  const both = "La corrente nominale è 5 A e la massima è 9 A";
+  assert.equal(said(both, "La corrente nominale è 5 A."), "unsure");
+  assert.equal(said(both, page), "supported");
+  assert.equal(said(both, "La corrente nominale è 5 A ... La corrente massima è 9 A"), "supported");
+  assert.equal(said("La corrente nominale è 9 A", "La corrente nominale è […] corrente massima è 9 A"), "unsure");
+  assert.equal(said("La corrente nominale è 5 A", "La corrente nominale è 5 A … La corrente media è 2 A"), "unsure");
+  // The unit cut off, or another one.
+  assert.equal(said("La corrente nominale è 5 A", "La corrente nominale è 5"), "unsure");
+  // A number in letters stays right, and the quote has to hold it.
+  const panel = "Il quadro ha quattro uscite protette. Il quadro ha sei ingressi.";
+  assert.equal(said("Il quadro elettrico ha 4 uscite", "Il quadro ha quattro uscite protette", panel), "supported");
+  assert.equal(said("Il quadro elettrico ha 4 uscite", "Il quadro ha sei ingressi", panel), "unsure");
+});
+
+test("a number too large or too small to be held is never the same as another", () => {
+  for (const [said, page] of [
+    ["1e999 A", "1 A"],
+    ["2e999 A", "3e999 A"],
+    ["1e999 A", "1e999 A"],
+    ["1e-999 A", "0 A"],
+    ["1e-999 A", "2e-999 A"],
+    ["1×10^400 V", "5 V"],
+    ["1e1000 A", "1 A"],
+    ["1e308 km", "2e308 km"],
+    ["1e-323 pA", "0 A"],
+    ["10^999 A", "10^998 A"],
+  ]) {
+    assert.equal(compare(said, page), "unclear", `${said} / ${page}`);
+    assert.equal(compare(page, said), "unclear", `${page} / ${said}`);
+  }
+  assert.equal(compare("0 A", "0 mA"), "there");
+  assert.equal(compare("0e5 A", "0 A"), "there");
+  assert.equal(compare("1e300 A", "1e300 A"), "there");
+  assert.equal(yes("La corrente è 3e999 A.", "La corrente di prova è 2e999 A (pagina 3).").verdict, "unsure");
 });

@@ -19,6 +19,9 @@ interface Part {
 const NOTHING =
   /^(?:No results found(?: within the website access limits)?\.|No images found for: .*|Search cancelled\.|\(page returned no readable text\)|\((?:PDF contains no extractable text|PDF content could not be read as text|[^()]*; not readable as text)[^()]*\))$/;
 
+/** Asked to open what is no document of the chat, such as a file it had just made: nothing was looked for. */
+const NO_DOCUMENT = /^Error: (?:no documents are attached|there is no document named)/;
+
 function foundSomething(result: unknown): boolean {
   const text = typeof result === "string" ? result.trim() : JSON.stringify(result ?? "");
   return text.length > 2 && toolState(undefined, result) === "done" && !NOTHING.test(text);
@@ -37,6 +40,7 @@ export function sourceKind(parts: readonly Part[]): SourceKind | null {
       looked = true;
       documents ||= parseCitations(part.result).some((one) => one.text.trim() !== "");
     } else if (part.toolName === "view_document_page") {
+      if (NO_DOCUMENT.test(String(part.result))) continue;
       looked = true;
       documents ||= foundSomething(part.result);
     } else if (part.toolName === "web_search") {
