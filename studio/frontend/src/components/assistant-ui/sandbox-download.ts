@@ -12,8 +12,8 @@ export async function saveSandboxFile(
   sessionId: string,
   name: string,
   saveAs = name,
+  path = sandboxFilePath(sessionId, name),
 ): Promise<void> {
-  const path = sandboxFilePath(sessionId, name);
   // The URL bearer is never refreshed, so authFetch refreshes first; the HEAD confirms the file.
   const probe = await authFetch(apiUrl(path), { method: "HEAD" });
   if (!probe.ok) throw new Error(`Download refused (${probe.status})`);
@@ -24,6 +24,16 @@ export async function saveSandboxFile(
     token ? `${path}${separator}token=${encodeURIComponent(token)}` : path,
   );
   await downloadUrlStreaming(url, saveAs);
+}
+
+/** The whole folder of a project as a ZIP, made by the server while it is sent. */
+export function saveSandboxArchive(
+  sessionId: string,
+  name: string,
+): Promise<void> {
+  const query = new URLSearchParams({ session: sessionId, name });
+  const path = `/api/inference/sandbox-archive/_?${query}`;
+  return saveSandboxFile(sessionId, name, `${name}.zip`, path);
 }
 
 /** Relative names in this chat's folder; [] when nothing has been written yet. */

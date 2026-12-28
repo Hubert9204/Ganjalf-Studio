@@ -54,7 +54,7 @@ test("the section and its wording follow the loaded family", () => {
   );
   assert.match(
     page,
-    /\{supportsLastFrame \? "Start and end frame" : "Start frame"\}/,
+    /\{supportsLastFrame \? `\$\{t\("mediaPages\.startFrame"\)\}, \$\{t\("mediaPages\.endFrame"\)\}` : t\("mediaPages\.startFrame"\)\}/,
   );
   assert.match(
     page,

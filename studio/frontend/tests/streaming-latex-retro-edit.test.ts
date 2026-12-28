@@ -284,7 +284,11 @@ test("a reply with math streams near the cost of one without", () => {
   streamReply(reply, 24);
   streamReply(plain, 24);
 
-  for (let repeat = 0; repeat < 5; repeat += 1) {
+  const fastest = (values: number[]): number => Math.min(...values);
+  const ratio = (): number => fastest(mathTimes) / fastest(plainTimes);
+  // The fastest of each: a busy machine only ever adds time. One that was busy through all five rounds gave 4.0x
+  // on CI, so it is asked again; what costs 9.8x stays above the limit however often it runs.
+  for (let repeat = 0; repeat < 5 || (repeat < 25 && ratio() >= 4); repeat += 1) {
     let started = performance.now();
     const math = streamReply(reply, 24);
     mathTimes.push(performance.now() - started);
@@ -294,12 +298,10 @@ test("a reply with math streams near the cost of one without", () => {
     assert.ok(math.retained > reply.length * 0.8);
   }
 
-  const fastest = (values: number[]): number => Math.min(...values);
-  const ratio = fastest(mathTimes) / fastest(plainTimes);
   // Measured 9.8x before the rewind and 1.1-1.2x after; 4 leaves room on a loaded host.
   assert.ok(
-    ratio < 4,
-    `math reply cost ${ratio.toFixed(1)}x the plain reply ` +
+    ratio() < 4,
+    `math reply cost ${ratio().toFixed(1)}x the plain reply ` +
       `(math ${fastest(mathTimes).toFixed(0)} ms, plain ${fastest(plainTimes).toFixed(0)} ms)`,
   );
 });

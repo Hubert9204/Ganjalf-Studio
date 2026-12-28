@@ -157,6 +157,49 @@ async def list_sandbox_files(
     return {"path": sandbox_dir, "files": files}
 
 
+@router.api_route("/sandbox-archive/{session_id}", methods = ["GET", "HEAD"])
+async def download_sandbox_archive(
+    session_id: str,
+    request: Request,
+    token: Optional[str] = None,
+    session: Optional[str] = None,
+    name: str = "",
+):
+    """The whole folder of this chat or project as a ZIP (core/sandbox_archive.py)."""
+    await _authenticate_header_or_query(request, token)
+
+    from starlette.concurrency import run_in_threadpool
+
+    from core import sandbox_archive
+
+    def _resolve() -> str:
+        for _ in range(2):  # the move of an older tree can race the first look
+            folder = _sandbox_dir_for(session or session_id, create = False)
+            if os.path.isdir(folder):
+                return folder
+        raise HTTPException(status_code = 404, detail = "Not found")
+
+    folder = await run_in_threadpool(_resolve)
+    if (session or session_id).startswith("project-"):
+        from core.devices import sync as device_sync
+        await run_in_threadpool(device_sync.refresh, session or session_id)
+    called = _re.sub(r'[\x00-\x1f/\\\\:*?"<>|]+', "-", name).strip(" .-")[:80] or "ganjalf"
+    headers = {
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+        # The bytes go out as they are made: a proxy that waits for all of them would give up.
+        "X-Accel-Buffering": "no",
+        "Content-Disposition": f"attachment; filename=\"ganjalf.zip\"; filename*=UTF-8''{_urlquote(called)}.zip",
+    }
+    if request.method == "HEAD":
+        return Response(status_code = 200, media_type = "application/zip", headers = headers)
+    return StreamingResponse(
+        sandbox_archive.stream(folder, _INTERNAL_SANDBOX_FILES),
+        media_type = "application/zip",
+        headers = headers,
+    )
+
+
 def _sandbox_regular_file(session_id: str, filename: str) -> tuple[str, str]:
     """(sandbox_dir, contained path) of a regular (not linked) file in the sandbox, or a 404."""
     import stat as _stat

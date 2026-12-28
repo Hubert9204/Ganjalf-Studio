@@ -2541,6 +2541,7 @@ function ProjectLanding({
                 <ProjectFilesPanel
                   key={`${currentProject?.workingFolder ?? ""}|${currentProject?.workingFolderStatus ?? ""}`}
                   projectId={projectId}
+                  projectName={currentProject?.name}
                 />
               </Suspense>
             ) : (

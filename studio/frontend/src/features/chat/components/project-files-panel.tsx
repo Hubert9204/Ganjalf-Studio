@@ -5,7 +5,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { ChevronRightStandardIcon } from "@/lib/chevron-icons";
 import { Copy01Icon } from "@/lib/copy-icon";
 import { copyToClipboard } from "@/lib/copy-to-clipboard";
-import { saveSandboxFile } from "@/components/assistant-ui/sandbox-download";
+import { saveSandboxArchive, saveSandboxFile } from "@/components/assistant-ui/sandbox-download";
 import { isDownloadCancelled } from "@/lib/native-files";
 import { useT } from "@/i18n";
 import { Folder02Icon, FolderOpenIcon } from "@/lib/folder-icons";
@@ -236,9 +236,12 @@ function ChangeStatusLabel({
 
 export function ProjectFilesPanel({
   projectId,
+  projectName,
 }: {
   projectId: string;
+  projectName?: string;
 }): ReactElement {
+  const t = useT();
   const [dirs, setDirs] = useState<Record<string, DirState>>({});
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const [mode, setMode] = useState<"all" | "changes">("all");
@@ -382,6 +385,11 @@ export function ProjectFilesPanel({
     },
     [projectId],
   );
+  const saveProject = useCallback(() => {
+    saveSandboxArchive(`project-${projectId}`, projectName || "ganjalf").catch((error) => {
+      if (!isDownloadCancelled(error)) toast.error(errorMessage(error));
+    });
+  }, [projectId, projectName]);
   const addToChat = useCallback((path: string) => {
     useChatArtifactsStore.getState().stageFixPrompt(addToChatText(path));
     toast.success("Added to the message");
@@ -617,6 +625,14 @@ export function ProjectFilesPanel({
               </button>
             ))}
           </div>
+        )}
+        {rootListing && rootListing.entries.length > 0 && (
+          <IconButton
+            label={t("chatUi.saveProject")}
+            icon={Download01Icon}
+            onClick={saveProject}
+            className="size-9 rounded-full"
+          />
         )}
         <IconButton
           label="Refresh"

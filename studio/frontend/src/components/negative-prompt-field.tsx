@@ -4,6 +4,7 @@
 
 import { InfoHint } from "@/components/ui/info-hint";
 import { Textarea } from "@/components/ui/textarea";
+import { useT } from "@/i18n";
 import { ChevronDownStandardIcon } from "@/lib/chevron-icons";
 import { cn } from "@/lib/utils";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -29,6 +30,7 @@ export function NegativePromptField({
   hint: string;
   textareaClassName?: string;
 }) {
+  const t = useT();
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center gap-1">
@@ -38,7 +40,7 @@ export function NegativePromptField({
           aria-expanded={open}
           className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          Negative prompt
+          {t("mediaPages.negativePrompt")}
         </button>
         <button
           type="button"
@@ -63,7 +65,7 @@ export function NegativePromptField({
           rows={2}
           className={textareaClassName}
           maxLength={NEGATIVE_PROMPT_MAX_LENGTH}
-          placeholder="What to avoid (optional)"
+          placeholder={t("mediaPages.whatToAvoid")}
           value={value}
           onChange={(e) => onChange(e.target.value)}
         />

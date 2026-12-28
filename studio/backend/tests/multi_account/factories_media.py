@@ -498,6 +498,11 @@ FACTORIES = {
         "media-sandbox", fragment = SENTINEL
     ),
     "routes.inference:HEAD:/sandbox/{session_id}/{filename:path}": Factory("media-sandbox"),
+    # The names in a ZIP are plain text; another account has no such folder.
+    "routes.inference:GET:/sandbox-archive/{session_id}": Factory(
+        "media-sandbox", fragment = SANDBOX_FILE
+    ),
+    "routes.inference:HEAD:/sandbox-archive/{session_id}": Factory("media-sandbox"),
 }
 
 _NPU_INSTALLATION_MODEL = (

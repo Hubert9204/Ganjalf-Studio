@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { type TranslationKey, useT } from "@/i18n";
 import { ChevronDownStandardIcon } from "@/lib/chevron-icons";
 import { ArrowLeftRightIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
@@ -38,12 +39,12 @@ export const ASPECT_RATIOS: Record<string, [number, number]> = {
   "21:9": [21, 9],
 };
 export const ASPECT_OPTIONS = ["custom", ...Object.keys(ASPECT_RATIOS)];
-export const ASPECT_LABELS: Record<string, string> = {
-  "1:1": "Square",
-  "3:2": "Photo",
-  "4:3": "Landscape",
-  "16:9": "Widescreen",
-  "21:9": "Ultrawide",
+const ASPECT_LABELS: Record<string, TranslationKey> = {
+  "1:1": "mediaPages.square",
+  "3:2": "mediaPages.photo",
+  "4:3": "mediaPages.landscape",
+  "16:9": "mediaPages.widescreen",
+  "21:9": "mediaPages.ultrawide",
 };
 
 // The ratio key is compared long:short, so it survives orientation.
@@ -77,6 +78,7 @@ export function AspectRatioSelect({
   // Items listed ahead of the ratios (Video's "Match source").
   extraItems?: ReactNode;
 }) {
+  const t = useT();
   return (
     <div className="flex items-center gap-2">
       <Select
@@ -85,14 +87,14 @@ export function AspectRatioSelect({
         open={open}
         onOpenChange={onOpenChange}
       >
-        <SelectTrigger className="flex-1" aria-label="Aspect ratio">
+        <SelectTrigger className="flex-1" aria-label={t("mediaPages.aspectRatio")}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
           {extraItems}
           {ASPECT_OPTIONS.map((key) => (
             <SelectItem key={key} value={key}>
-              {key === "custom" ? "Custom" : `${ASPECT_LABELS[key]} (${key})`}
+              {key === "custom" ? t("mediaPages.custom") : `${t(ASPECT_LABELS[key])} (${key})`}
             </SelectItem>
           ))}
         </SelectContent>

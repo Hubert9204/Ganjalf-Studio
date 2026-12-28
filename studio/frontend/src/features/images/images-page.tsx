@@ -1395,7 +1395,7 @@ function RecipePopover({
       <PopoverTrigger asChild>
         <Button size="sm" variant="ghost" className="gap-1.5">
           <HugeiconsIcon icon={InformationCircleIcon} className="size-4" />
-          Recipe
+          {translate("mediaPages.recipe")}
         </Button>
       </PopoverTrigger>
       <PopoverContent
@@ -5412,7 +5412,7 @@ export function ImagesPage({
   const sizeControls = (
     <>
       <Field
-        label="Aspect ratio"
+        label={t("mediaPages.aspectRatio")}
         hint="Pick a ratio to lock the proportions, then set the size below. Flip swaps width and height."
       >
         <AspectRatioSelect
@@ -5425,7 +5425,7 @@ export function ImagesPage({
         />
       </Field>
       <Field
-        label="Resolution"
+        label={t("mediaPages.resolution")}
         hint={
           workflow === "transform"
             ? "Caps the output size. The source image is scaled down to fit inside this box, keeping its aspect ratio, so the result may be smaller than the values shown."
@@ -5440,7 +5440,7 @@ export function ImagesPage({
         <div className="flex items-center gap-2">
           <DimensionSelect
             icon={ArrowLeftRightIcon}
-            label="Width"
+            label={t("mediaPages.width")}
             value={width}
             open={active && widthOpen}
             onOpenChange={(o) => setWidthOpen(active && o)}
@@ -5450,7 +5450,7 @@ export function ImagesPage({
           />
           <DimensionSelect
             icon={ArrowUpDownIcon}
-            label="Height"
+            label={t("mediaPages.height")}
             value={height}
             open={active && heightOpen}
             onOpenChange={(o) => setHeightOpen(active && o)}
@@ -6478,7 +6478,7 @@ export function ImagesPage({
               {sdChoice.variationStrength > 0 && (
                 <Field label="Variation seed" hint="Leave empty for a random variation seed each run.">
                   <Input
-                    placeholder="Random if empty"
+                    placeholder={t("mediaPages.randomIfEmpty")}
                     value={sdChoice.variationSeed}
                     onChange={(e) => setSdChoice((c) => ({ ...c, variationSeed: e.target.value }))}
                     aria-label="Variation seed"
@@ -6534,7 +6534,7 @@ export function ImagesPage({
                 catalog={IMAGE_CATALOG}
                 opaqueKind={opaqueKind}
                 hubCapability="image-gen"
-                placeholder="Select image model"
+                placeholder={t("mediaPages.selectImageModel")}
                 open={active && selectorOpen}
                 onOpenChange={(o) => setSelectorOpen(active && o)}
               />
@@ -6596,10 +6596,10 @@ export function ImagesPage({
                     icon={activeWorkflowTab.icon}
                     className="size-[calc(18px*var(--ui-space-scale,1))] shrink-0"
                   />
-                  {activeWorkflowTab.heading ?? activeWorkflowTab.label}
+                  {t(activeWorkflowTab.heading ?? activeWorkflowTab.label)}
                 </h2>
                 <p className="text-xs leading-snug text-muted-foreground">
-                  {activeWorkflowTab.hint}
+                  {t(activeWorkflowTab.hint)}
                 </p>
               </div>
 
@@ -7336,7 +7336,7 @@ export function ImagesPage({
               <>
                 <div className="pt-2">
                   <SliderField
-                    label="Steps"
+                    label={t("mediaPages.steps")}
                     hint={
                       maxSteps !== null
                         ? `The loaded model is distilled to ${maxSteps} steps, one output head per step: it runs 1 to ${maxSteps}, and the reference workflows use ${maxSteps}.`
@@ -7350,7 +7350,7 @@ export function ImagesPage({
                   />
                 </div>
                 <SliderField
-                  label="Guidance"
+                  label={t("mediaPages.guidance")}
                   hint={
                     guidanceFixed
                       ? "The loaded model is distilled to run without guidance, so this value has no effect and stays at its default."
@@ -7366,7 +7366,7 @@ export function ImagesPage({
               </>
             )}
             <SliderField
-              label="Batch size"
+              label={t("mediaPages.batchSize")}
               hint="How many images to make at once. Faster than running them one by one, but uses more VRAM. They share a seed but each one is different."
               value={batchSize}
               min={1}
@@ -7375,7 +7375,7 @@ export function ImagesPage({
               onChange={setBatchSize}
             />
             <SliderField
-              label="Runs"
+              label={t("mediaPages.runs")}
               hint="How many times to repeat the generation, one after another. Each run uses the next seed, so the images differ and can be reproduced."
               value={count}
               min={1}
@@ -7449,13 +7449,13 @@ export function ImagesPage({
             {!external && (
               <>
                 <Field
-                  label="Seed"
+                  label={t("mediaPages.seed")}
                   hint="Leave empty for a fresh random seed each run."
                   className="pt-2"
                 >
                   <div className="flex items-center gap-2">
                     <Input
-                      placeholder="Random if empty"
+                      placeholder={t("mediaPages.randomIfEmpty")}
                       value={seed}
                       onChange={(e) => setSeed(e.target.value)}
                       className="flex-1"
@@ -7557,7 +7557,7 @@ export function ImagesPage({
                   onClick={generateButton.action === "queue" ? handleQueue : handleGenerateWithRecall}
                   disabled={generateButton.disabled}
                 >
-                  {generateButton.label}
+                  {generateButton.label === "Generate" ? t("mediaPages.generate") : generateButton.label}
                 </Button>
                 {canVary && (
                   <Tooltip>

@@ -12,6 +12,7 @@ import { ExpandArrowsIcon } from "../../lib/expand-icons.ts";
 import { AiImageIcon } from "../../lib/hugeicons-derived.ts";
 import { ImagesIcon } from "../../lib/hugeicons-derived.ts";
 import { PaintbrushIcon } from "../../lib/paintbrush-icon.ts";
+import type { TranslationKey } from "@/i18n";
 
 export type WorkflowId =
   | "create"
@@ -25,62 +26,62 @@ export type WorkflowId =
 /** `requires` is the backend workflow id the loaded model must support; null = always. */
 export const WORKFLOW_TABS: Array<{
   id: WorkflowId;
-  label: string;
-  heading?: string;
+  label: TranslationKey;
+  heading?: TranslationKey;
   requires: string | null;
   icon: IconSvgElement;
-  hint: string;
+  hint: TranslationKey;
 }> = [
   {
     id: "create",
-    label: "Create",
-    heading: "Create images",
+    label: "mediaPages.create",
+    heading: "mediaPages.createImages",
     requires: null,
     // Not the pencil: that is the sidebar's New chat icon.
     icon: AiImageIcon,
-    hint: "Generate a new image from a prompt",
+    hint: "mediaPages.hintCreate",
   },
   {
     id: "edit",
-    label: "Edit",
+    label: "mediaPages.edit",
     icon: Edit03Icon,
     requires: "edit",
-    hint: "Change an image with an instruction",
+    hint: "mediaPages.hintEdit",
   },
   {
     id: "transform",
-    label: "Transform",
+    label: "mediaPages.transform",
     icon: MagicWand01Icon,
     requires: "img2img",
-    hint: "Redraw an image from your prompt",
+    hint: "mediaPages.hintTransform",
   },
   {
     id: "inpaint",
-    label: "Inpaint",
+    label: "mediaPages.inpaint",
     icon: PaintbrushIcon,
     requires: "inpaint",
-    hint: "Regenerate a painted region",
+    hint: "mediaPages.hintInpaint",
   },
   {
     id: "extend",
-    label: "Extend",
+    label: "mediaPages.extend",
     icon: ExpandArrowsIcon,
     requires: "outpaint",
-    hint: "Grow the canvas and fill the edges",
+    hint: "mediaPages.hintExtend",
   },
   {
     id: "upscale",
-    label: "Upscale",
+    label: "mediaPages.upscale",
     icon: ZoomInAreaIcon,
     requires: "upscale",
-    hint: "Enlarge and re-detail an image",
+    hint: "mediaPages.hintUpscale",
   },
   {
     id: "reference",
-    label: "Reference",
+    label: "mediaPages.reference",
     icon: ImagesIcon,
     requires: "reference",
-    hint: "Generate guided by a reference image",
+    hint: "mediaPages.hintReference",
   },
 ];
 

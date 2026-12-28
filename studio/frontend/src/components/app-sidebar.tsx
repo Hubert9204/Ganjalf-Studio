@@ -806,6 +806,12 @@ function WorkflowChoice({
   );
 }
 
+/** The Images workflows, named in the language of the page. */
+function useImageTabs() {
+  const t = useT();
+  return useMemo(() => WORKFLOW_TABS.map((tab) => ({ ...tab, label: t(tab.label) })), [t]);
+}
+
 // Spelled out per media so Tailwind sees each group name.
 const IMAGES_DISCLOSURE_REVEAL =
   "group-hover/images-item:opacity-100 group-hover/images-item:pointer-events-auto";
@@ -906,7 +912,7 @@ function ImagesWorkflowList({
   const current = active ? workflow : null;
   return (
     <MediaWorkflowList
-      tabs={WORKFLOW_TABS}
+      tabs={useImageTabs()}
       current={current}
       enabled={(id) => isWorkflowEnabled(id, supported)}
       listed={!collapsed && (active || expanded)}
@@ -1103,7 +1109,7 @@ function ImagesMoreSubmenu(props: MediaMoreSubmenuProps<WorkflowId>) {
   return (
     <MediaMoreSubmenu
       {...props}
-      tabs={WORKFLOW_TABS}
+      tabs={useImageTabs()}
       current={current}
       enabled={(id) => isWorkflowEnabled(id, supported)}
     />
@@ -1251,7 +1257,7 @@ function ImagesRailFlyout(props: RailFlyoutProps<WorkflowId>) {
   return (
     <MediaRailFlyout
       {...props}
-      tabs={WORKFLOW_TABS}
+      tabs={useImageTabs()}
       current={current}
       enabled={(id) => isWorkflowEnabled(id, supported)}
     />

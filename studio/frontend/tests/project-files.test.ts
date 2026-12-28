@@ -173,7 +173,13 @@ test("the Files tab is a third project tab that loads its panel lazily", () => {
   assert.match(page, /useState<"chats" \| "sources" \| "files">/);
   assert.match(page, /onClick=\{\(\) => setProjectTab\("files"\)\}/);
   assert.match(page, /const ProjectFilesPanel = lazy\(/);
-  assert.match(page, /<ProjectFilesPanel\n\s*key=\{`\$\{currentProject\?\.workingFolder \?\? \"\"\}\|\$\{currentProject\?\.workingFolderStatus \?\? \"\"\}`\}\n\s*projectId=\{projectId\}\n\s*\/>/);
+  assert.match(page, /<ProjectFilesPanel\n\s*key=\{`\$\{currentProject\?\.workingFolder \?\? \"\"\}\|\$\{currentProject\?\.workingFolderStatus \?\? \"\"\}`\}\n\s*projectId=\{projectId\}\n\s*projectName=\{currentProject\?\.name\}\n\s*\/>/);
+});
+
+test("the whole project is saved as one ZIP, named after it, where there is something in it", () => {
+  const panel = readSrc("features/chat/components/project-files-panel.tsx");
+  assert.match(panel, /rootListing && rootListing\.entries\.length > 0 && \(\s*<IconButton\s*label=\{t\("chatUi\.saveProject"\)\}/);
+  assert.match(panel, /saveSandboxArchive\(`project-\$\{projectId\}`, projectName \|\| "ganjalf"\)/);
 });
 
 test("Add to chat stages the path in the project composer through the staged-prompt store", () => {

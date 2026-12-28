@@ -1052,7 +1052,7 @@ function RecipePopover({
       <PopoverTrigger asChild>
         <Button size="sm" variant="ghost" className="gap-1.5">
           <HugeiconsIcon icon={InformationCircleIcon} className="size-4" />
-          Recipe
+          {translate("mediaPages.recipe")}
         </Button>
       </PopoverTrigger>
       <PopoverContent
@@ -4280,7 +4280,7 @@ function VideoGenerator({
               catalog={VIDEO_CATALOG}
               opaqueKind={opaqueKind}
               hubCapability="video-gen"
-              placeholder="Select video model"
+              placeholder={t("mediaPages.selectVideoModel")}
               open={active && selectorOpen}
               onOpenChange={(o) => setSelectorOpen(active && o)}
             />
@@ -4331,8 +4331,8 @@ function VideoGenerator({
               fit={true}
               className="h-[calc(34px*var(--ui-space-scale,1))] [&>button]:h-[calc(34px*var(--ui-space-scale,1))] [&>button]:px-7 @[68rem]:[&>button]:px-14 [[data-media-header-tight]_&]:[&>button]:px-4 @max-[30rem]:[&>button]:px-2.5 @max-[30rem]:[&>button>[data-pill-tab-label]]:sr-only"
               tabs={[
-                { value: "create", label: "Create", icon: <HugeiconsIcon icon={SparklesIcon} className="size-3.5" /> },
-                { value: "restyle", label: "Restyle", icon: <HugeiconsIcon icon={PaintBrush02Icon} className="size-3.5" /> },
+                { value: "create", label: t("mediaPages.create"), icon: <HugeiconsIcon icon={SparklesIcon} className="size-3.5" /> },
+                { value: "restyle", label: t("mediaPages.restyle"), icon: <HugeiconsIcon icon={PaintBrush02Icon} className="size-3.5" /> },
               ]}
             />
           </div>
@@ -4373,7 +4373,7 @@ function VideoGenerator({
             <div className="min-w-0 grid gap-1.5">
               <h2 className="flex items-center gap-2 font-heading text-xl font-medium leading-none text-foreground">
                 <HugeiconsIcon icon={FlimSlateIcon} className="size-[calc(18px*var(--ui-space-scale,1))] shrink-0" />
-                Create videos
+                {t("mediaPages.createVideos")}
               </h2>
               <p className="text-xs leading-snug text-muted-foreground">
                 {supportsReferences
@@ -4384,7 +4384,7 @@ function VideoGenerator({
                     ? "Generate a video from a prompt, or from a start and end frame"
                     : supportsFirstFrame
                       ? "Generate a video from a prompt, or animate a start frame"
-                      : "Generate a video from a prompt"}
+                      : t("mediaPages.hintVideo")}
               </p>
             </div>
 
@@ -4431,7 +4431,7 @@ function VideoGenerator({
           {supportsKeyframes && (
             <div className="grid gap-2" data-testid="video-keyframes">
               <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
-                {supportsLastFrame ? "Start and end frame" : "Start frame"}
+                {supportsLastFrame ? `${t("mediaPages.startFrame")}, ${t("mediaPages.endFrame")}` : t("mediaPages.startFrame")}
                 <InfoHint>
                   {supportsLastFrame
                     ? "Optional. A start frame animates that picture; an end frame makes the clip land on one; both make it travel between them. Text-to-video is what you get with neither. The start frame is stretched onto the canvas and the end frame is centre-cropped, which is how the model was conditioned."
@@ -4441,7 +4441,7 @@ function VideoGenerator({
               <div className={supportsLastFrame ? "grid grid-cols-2 gap-2" : "grid gap-2"}>
                 {supportsFirstFrame && (
                   <div className="grid gap-1.5">
-                    <span className="text-ui-11 text-muted-foreground/70">Start frame</span>
+                    <span className="text-ui-11 text-muted-foreground/70">{t("mediaPages.startFrame")}</span>
                     <ImageDropzone
                       value={firstFrame}
                       onChange={(next) => {
@@ -4455,7 +4455,7 @@ function VideoGenerator({
                 )}
                 {supportsLastFrame && (
                   <div className="grid gap-1.5">
-                    <span className="text-ui-11 text-muted-foreground/70">End frame</span>
+                    <span className="text-ui-11 text-muted-foreground/70">{t("mediaPages.endFrame")}</span>
                     <ImageDropzone
                       value={lastFrame}
                       onChange={(next) => {
@@ -4838,7 +4838,7 @@ function VideoGenerator({
           )}
 
           <Field
-            label="Aspect ratio"
+            label={t("mediaPages.aspectRatio")}
             hint="Pick a ratio to lock the proportions, then set the size below. Flip swaps width and height. With a keyframe or a clip to continue staged, Match source keeps its own shape."
           >
             <AspectRatioSelect
@@ -4855,13 +4855,13 @@ function VideoGenerator({
           </Field>
 
           <Field
-            label="Resolution"
+            label={t("mediaPages.resolution")}
             hint={`Width and height in pixels, in steps of ${sizeLimits.multiple}. The model was trained at ${resolutionPresets.map(([w, h]) => `${w} × ${h}`).join(", ")}; other sizes keep about the same pixel count and may lower quality.`}
           >
             <div className="flex items-center gap-2">
               <DimensionSelect
                 icon={ArrowLeftRightIcon}
-                label="Width"
+                label={t("mediaPages.width")}
                 value={shownSize[0]}
                 onChange={changeWidth}
                 options={dimOptions}
@@ -4869,7 +4869,7 @@ function VideoGenerator({
               />
               <DimensionSelect
                 icon={ArrowUpDownIcon}
-                label="Height"
+                label={t("mediaPages.height")}
                 value={shownSize[1]}
                 onChange={changeHeight}
                 options={dimOptions}
@@ -4884,7 +4884,7 @@ function VideoGenerator({
           </Field>
 
           <Field
-            label="Trained sizes"
+            label={t("mediaPages.trainedSizes")}
             hint="The sizes the loaded model was trained at, which give the best quality. Portrait sizes are marked."
           >
             <Select
@@ -4894,7 +4894,7 @@ function VideoGenerator({
                 if (preset) applySize(preset[0], preset[1]);
               }}
             >
-              <SelectTrigger aria-label="Trained sizes">
+              <SelectTrigger aria-label={t("mediaPages.trainedSizes")}>
                 <SelectValue placeholder="Choose a trained size" />
               </SelectTrigger>
               <SelectContent>
@@ -4909,7 +4909,7 @@ function VideoGenerator({
           </Field>
 
           <Field
-            label="Duration"
+            label={t("mediaPages.duration")}
             hint="Clip length in seconds at the current frame rate. Valid lengths are set by the model's temporal lattice."
           >
             <Select
@@ -4936,18 +4936,18 @@ function VideoGenerator({
           {fpsOptions == null ? (
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
-                Frame rate
+                {t("mediaPages.frameRate")}
                 <InfoHint>Playback frame rate, fixed per model.</InfoHint>
               </span>
               <span className="font-mono text-xs font-medium text-foreground">{fps} fps</span>
             </div>
           ) : status?.defaults?.fps_choices?.length ? (
             <Field
-              label="Frame rate"
+              label={t("mediaPages.frameRate")}
               hint="Frames per second the model generates and the clip plays at. Durations above follow it."
             >
               <Select value={String(fps)} onValueChange={(v) => setPickedFps(Number(v))}>
-                <SelectTrigger aria-label="Frame rate">
+                <SelectTrigger aria-label={t("mediaPages.frameRate")}>
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -4961,7 +4961,7 @@ function VideoGenerator({
             </Field>
           ) : (
             <SliderField
-              label="Frame rate"
+              label={t("mediaPages.frameRate")}
               hint={`Frames per second the model generates and the clip plays at (${fpsOptions[0]} to ${fpsOptions[fpsOptions.length - 1]}). Durations above follow it.`}
               value={fps}
               min={fpsOptions[0]}
@@ -4972,7 +4972,7 @@ function VideoGenerator({
           )}
 
           <SliderField
-            label="Steps"
+            label={t("mediaPages.steps")}
             hint="Denoising steps. Distilled models want very few (8); the full base model wants more (40)."
             value={steps}
             min={1}
@@ -4982,7 +4982,7 @@ function VideoGenerator({
           />
           {status?.supports_cfg !== false && (
             <SliderField
-              label="Guidance"
+              label={t("mediaPages.guidance")}
               hint="Classifier-free guidance scale. Keep low (1) for the distilled model; the base model uses real guidance (4)."
               value={guidance}
               min={0}
@@ -5014,12 +5014,12 @@ function VideoGenerator({
             />
           )}
           <Field
-            label="Seed"
+            label={t("mediaPages.seed")}
             hint="Leave empty for a fresh random seed each run."
             className="pt-2"
           >
             <Input
-              placeholder="Random if empty"
+              placeholder={t("mediaPages.randomIfEmpty")}
               value={seed}
               onChange={(e) => setSeed(e.target.value)}
             />
@@ -5062,7 +5062,7 @@ function VideoGenerator({
                   onClick={handleGenerate}
                   disabled={busy !== null || !status?.loaded || !statusKnown || pendingPresetFps != null}
                 >
-                  Generate
+                  {t("mediaPages.generate")}
                 </Button>
                 {status?.loaded && canReapply && (
                   <Tooltip>
