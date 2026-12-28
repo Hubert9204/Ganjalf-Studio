@@ -22,7 +22,7 @@ Il 28 dicembre alle 02:12 il ramo di Engineering Studio è entrato in `main` (`7
 | Pagina citata che non dice quella cosa (C3) | si vedeva solo se la pagina non era mai stata letta | «Controlla le fonti»: il modello rilegge, e il suo sì vale solo se le parole che riporta sono nella pagina e i numeri anche | `505759c` | sì, su localhost: 30 giuste su 30 (15 vere, 15 false, nessuna falsa dichiarata sostenuta), 4–5 secondi l'una. Il documento era inventato e facile: non vale come misura su dispense vere |
 | Risposta che si ripete (D10) | finiva a metà senza dirlo; senza strumenti non si fermava mai | riprende da sola da prima della parola su cui è inciampata, due volte al massimo; poi si ferma e lo dice | `505759c`, `832b47e` | difetto visto dal vivo; quattro guide lunghe senza inceppi, quindi la ripresa non è ancora stata vista dal vivo |
 | PDF pesante durante l'indicizzazione (C2) | il server non rispondeva a nessuno per 15 secondi (100.000 caratteri in una pagina) o 26 (60.000 linee) | MuPDF lavora in un processo a parte, con limiti di tempo e memoria e senza i token del server: l'attesa più lunga è 0,01 secondi | `32e6d8c` | sì, su localhost: 424 richieste durante l'indicizzazione, la più lenta 0,012 secondi |
-| Chi aspetta la scheda grafica, o le ha tolto il modello qualcun altro (A4) | «Starting…», oppure il modello spariva senza una parola | la barra laterale dice che il modello è stato messo da parte per un altro lavoro; chi carica un modello a scheda occupata aspetta il turno invece di essere rifiutato | `ac5efd0`, `0581eed`, `fa3357f` | sì, dal tunnel, in Immagini: l'ospite ha aspettato due chat del proprietario e il modello è partito da solo. In chat no: il proprietario veniva ancora rifiutato, corretto in `fa3357f` e da rivedere |
+| Chi aspetta la scheda grafica, o le ha tolto il modello qualcun altro (A4) | «Starting…», oppure il modello spariva senza una parola | la barra laterale dice che il modello è stato messo da parte per un altro lavoro; chi carica un modello a scheda occupata aspetta il turno invece di essere rifiutato | `ac5efd0`, `0581eed`, `fa3357f` | sì, dal tunnel, in Immagini: l'ospite ha aspettato due chat del proprietario e il modello è partito da solo. In chat il proprietario veniva ancora rifiutato: corretto e rivisto, ora aspetta, può annullare e poi riceve la risposta |
 | File grande attraverso il tunnel (A3) | oltre 100 MB poteva essere rifiutato, e una linea che cade faceva ricominciare | a pezzi da 8 MB, riparte dall'ultimo arrivato | `a5070e5` | sì, dal tunnel: 480 MB in meno di 30 secondi; un secondo file con la linea tagliata a metà, 61 pezzi, 4 tentativi falliti, nessuno rifatto, impronta uguale |
 | Scaricare un progetto intero (E7) | un file alla volta | un file ZIP, preparato mentre parte | `15964e6` | su localhost il pulsante parte; il file non è stato riaperto |
 | Lingua delle pagine Immagini, Video, Remoto e LAN (H1) | in inglese | titoli, voci, campi e avvertenze in 25 lingue | `15964e6`, `2ed76e2` | sì, su localhost: restano alcune frasi in inglese (H1) |
@@ -49,14 +49,14 @@ Il 28 dicembre alle 02:12 il ramo di Engineering Studio è entrato in `main` (`7
 | Avvisi della chat (H1) | in inglese: «Loading a model…», «No model loaded», «Context limit reached» | 36 avvisi in 25 lingue, tradotti in un punto solo | `63f3e1d` | in parte, su localhost |
 | Per cento moltiplicato due volte per cento | 400% al posto di 4%, senza dirlo | il risultato resta, con un avviso | `63f3e1d` | difetto visto dal vivo: il modello se n'era accorto da solo; da rivedere |
 | Frequenza senza 2π | «666.667 1/s»: un revisore l'ha presa per hertz e ha dato per giusto un taglio sei volte più alto | lo strumento dice che sono radianti al secondo | `301fd25` | difetto visto dal vivo; da rivedere |
-| Documento sostituito durante una chat (C8) | alla stessa domanda rispondeva con i valori vecchi, dicendo che erano quelli giusti | i passaggi superati non gli vengono più dati, e l'avviso sta accanto alla domanda | `a8855ce`, `e0853b9` | la prima correzione, un avviso nelle istruzioni, **non è bastata**: rivista dal tunnel, valori vecchi. La seconda sì, su localhost: valori nuovi, e dice che cosa è cambiato. Attenzione: qui il ragionamento era lungo, nella prova fallita breve |
+| Documento sostituito durante una chat (C8) | alla stessa domanda rispondeva con i valori vecchi, dicendo che erano quelli giusti | i passaggi superati non gli vengono più dati, e l'avviso sta accanto alla domanda | `a8855ce`, `e0853b9` | la prima correzione, un avviso nelle istruzioni, **non è bastata**: rivista dal tunnel, valori vecchi. La seconda sì, su localhost e dal tunnel, nella stessa chat della prova fallita: valori nuovi, e dice che cosa è cambiato |
 | Un documento del progetto cercato fra i file della chat | «nessun risultato», come se il file ci fosse: tre tentativi a vuoto | «quel file qui non c'è», con lo strumento giusto da usare | `a8855ce` | difetto visto dal tunnel; da rivedere |
 | Unità scritte a parole nel calcolo | «giorni» o «in dB» facevano perdere tutto il conto | giorni, ore, minuti, livelli in dB | `1b05235`, `31a58b6` | difetti visti dal vivo; da rivedere |
 | Programma Arduino con una soglia dichiarata e mai usata | descritta all'utente come una protezione | il compilatore la nomina, e lo strumento dice di non prometterla | `244352a` | difetto visto dal vivo; da rivedere |
 | Aggiornamento interrotto a metà e riportato indietro (H5) | ripartiva con metà della versione nuova | la reinstallazione viene rifatta | `cce1125` | no: script vero e installatore finto |
 | Gradi per watt nel calcolo | 1,05 W × 50 °C/W dava 66,16 °C, senza dirlo | 52,5 | `50b11f0` | difetto visto dal vivo in cinque prove; da rivedere |
 | Strumento non riuscito | sulla riga c'era scritto «Completato» | «Errore», come nel gruppo che la contiene | `e0853b9` | difetto visto dal tunnel; da rivedere |
-| Accesso remoto fermato mentre aspettava l'indirizzo | «Il tunnel precedente non si è potuto fermare», ma era fermo | chi arriva secondo aspetta l'esito del primo | questo commit | difetto visto dal vivo, riprodotto in un test; dopo la correzione da rivedere |
+| Accesso remoto fermato mentre aspettava l'indirizzo | «Il tunnel precedente non si è potuto fermare», ma era fermo | chi arriva secondo aspetta l'esito del primo | `b27abdc` | difetto visto dal vivo, riprodotto in un test; dopo la correzione da rivedere |
 | Pezzo da stampare in 3D chiesto in una chat qualunque (G2) | tre minuti di geometria a mente, un pezzo fatto a mano, note di montaggio inventate | conto, modello 3D controllato e relazione Word da una frase sola | `7957f7f`, `0863387` | sì, su localhost: vedi sotto |
 
 ## Collaudo generale attraverso Cloudflare
@@ -151,9 +151,11 @@ La correzione dei caricamenti è stata confermata da chi l'ha rivista, in isolam
 
 *Simulato*: 14 test con un modello finto che dice sempre sì, scritti prima della correzione e falliti con il codice di prima. Un test vecchio è cambiato: «25 °C» e «298,15 K» senza altre parole erano dati per uguali, ora sono da verificare.
 
-*Reale*, con Qwen su localhost e una scheda inventata, versione `a99eb67`: 18 frasi, 9 giuste e 9 sbagliate. Nessuna sbagliata sostenuta. Otto giuste confermate; la nona, 0,47 µF per 470 nF, è stata detta «un'altra cosa». In un caso così, da `136f305`, l'esito è «da verificare».
+*Reale*, con Qwen su localhost e una scheda inventata, versione `a99eb67`: 18 frasi, 9 giuste e 9 sbagliate. Nessuna sbagliata sostenuta. Otto giuste confermate; la nona, 0,47 µF per 470 nF, è stata detta «un'altra cosa». Rifatta con `136f305`, lì l'esito è «non è chiaro», e nient'altro è cambiato.
 
-*Non provato*: su dispense vere dopo queste correzioni. E non è una garanzia: se il modello sbaglia sulle parole e non sui numeri, il controllo dei numeri non lo vede.
+*Su dispense vere*, dall'account di prova: una risposta sola, con tre frasi che nominano una pagina. Nessuna sostenuta a torto. Di due diceva «quella pagina non è stata letta»: il modello l'aveva aperta con lo strumento delle pagine, che il controllo non contava. Corretto in `014ea87`, da rivedere. Tre frasi sono poche: non è una misura.
+
+Non è una garanzia: se il modello sbaglia sulle parole e non sui numeri, il controllo dei numeri non lo vede.
 
 ## Dal conto al pezzo alla relazione
 
@@ -261,6 +263,7 @@ La crescita dall'87 all'89% non è di Ganjalf. Dopo un'ora di lavoro continuo Ga
 
 - Le spiegazioni lunghe delle impostazioni di esecuzione, i suggerimenti e avvisi delle pagine Immagini e Video, l'avviso di caricamento del modello e alcune frasi dei progetti sono ancora in inglese (H1).
 - Ragionamenti lunghi sulla geometria: diversi minuti prima di scrivere il pezzo 3D, anche con lo strumento giusto e un esempio pronto.
+- L'indirizzo Cloudflare può farsi attendere: il 28 dicembre dopo le 17:54 il primo tentativo non è arrivato in dieci minuti, un altro in circa otto. Il tunnel è attivo, manca il nome nei DNS di Cloudflare; Ganjalf non può accelerarlo. L'alternativa è A2.
 - Fra uno strumento e l'altro Qwen a volte scrive in inglese anche dopo il promemoria; la risposta finale è in italiano.
 
 ## Prove automatiche
@@ -293,4 +296,4 @@ Letti su GitHub il 28 dicembre alle 17:57. Un invio nuovo annulla i controlli lu
 
 Tutti e quattro i difetti sono corretti nei commit dopo. Il test che cadeva a caso fingeva morto il processo numero 4242: ogni tanto era il numero del processo che eseguiva i test. Riprodotto, poi corretto; nessuna verifica è stata tolta.
 
-Aggiornamenti del PC di oggi, tutti con un solo segnale di arresto e server sano alla fine: `6b32279ca6464f0012040cfa`, `6b322c7fa6464f0012040f27`, `6b323ad2c42a5a001351ba79`, `6b324271c42a5a001351bd77`, `6b32450f04edd3001319fc3e`, `6b324fce72407700148e7725`, `6b3253fd547b540013ddeef6`, `6b328761c42a5a001351e0d7`, `6b3293b0a6464f0012043f10`.
+Aggiornamenti del PC di oggi, tutti con un solo segnale di arresto e server sano alla fine: `6b32279ca6464f0012040cfa`, `6b322c7fa6464f0012040f27`, `6b323ad2c42a5a001351ba79`, `6b324271c42a5a001351bd77`, `6b32450f04edd3001319fc3e`, `6b324fce72407700148e7725`, `6b3253fd547b540013ddeef6`, `6b328761c42a5a001351e0d7`, `6b3293b0a6464f0012043f10`, `6b3297b3a6464f001204414c`.
