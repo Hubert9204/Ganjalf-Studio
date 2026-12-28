@@ -919,3 +919,23 @@ def test_what_people_often_give_is_named_too_and_words_do_not_lose_the_call(tmp_
         str(tmp_path),
     )
     assert not refused["ok"] and refused["error"].startswith("no input max_inside; there are: heat")
+
+
+def test_a_room_that_stays_warm_says_what_it_uses_in_a_day(tmp_path):
+    """Two fixed temperatures and "how much a day": the call was refused for want of a heat capacity."""
+    answer = _network(
+        tmp_path,
+        [
+            {"name": "room", "fixed_temperature": "20 degC"},
+            {"name": "outside", "fixed_temperature": "2 degC"},
+        ],
+        [
+            {"from": "room", "to": "outside", "coefficient": "0.6 W/(m^2*K)", "area": "24 m^2"},
+            {"from": "room", "to": "outside", "air_flow": "27 m^3/h"},
+        ],
+        duration = "24 h",
+    )
+    assert answer["ok"]
+    used = answer["results"]["heat_over_86400_s_kWh"]
+    assert used["1 room to outside"] == pytest.approx(0.6 * 24 * 18 * 24 / 1000, rel = 0.01)
+    assert any("at rest" in one for one in answer["assumed"])

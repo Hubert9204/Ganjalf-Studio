@@ -948,9 +948,13 @@ def _any_network(job: Job) -> dict:
     }
     place = f"{AREA}/{directory.name}/"
     files = [place + "model.json"]
-    if v["duration"]:
-        if not any(n.capacity for n in nodes):
-            raise EngineeringError("duration needs the heat_capacity of at least one node")
+    settled = bool(v["duration"]) and not any(n.capacity for n in nodes)
+    if settled:
+        # Nothing here takes time to warm up: what a duration can still tell is the energy, "how much a day".
+        results[f"heat_over_{v['duration']:.6g}_s_kWh"] = {
+            name: rounded(watts * v["duration"] / 3.6e6) for name, watts in results["heat_W"].items()
+        }
+    elif v["duration"]:
         course = in_time(net, v["duration"], job.cancel_event)
         results[f"after_{v['duration']:.6g}_s_degC"] = {
             shown[n]: rounded(course[n][-1] - ZERO, 5) for n in shown
@@ -967,6 +971,11 @@ def _any_network(job: Job) -> dict:
         "results": results,
         "checks": checks,
         "files": files + ([place + "network.cir"] if circuit else []),
+        **(
+            {"also_assumed": ["no heat_capacity given: everything at rest for the whole duration"]}
+            if settled
+            else {}
+        ),
     }
 
 
