@@ -157,6 +157,19 @@ Due chiamate perse, corrette: un transitorio scritto senza passo (`01b0257`) e u
 
 **La stessa cosa dal tunnel**, poco prima delle 16, dall'account di prova e con dispense vere: un filtro passa basso da 1 kHz con un condensatore da 10 nF. Formula trovata alla pagina giusta e confermata guardandola, resistenza da 15 kΩ, taglio calcolato 1.061,03 Hz (ricontrollato) e simulato 1.061,06. Dice da solo che la serie E12 lascia il 6,1% di errore e che cosa cambierebbe con la E24. Quattro chiamate in errore lungo la strada, tutte riprese da lui. Un avviso sbagliato di Ganjalf: «pag. 3-6», il numero stampato sulla pagina, preso per quattro pagine mai lette. Corretto (`a24b374`).
 
+## Tre specialisti e un revisore
+
+Su localhost, il 28 dicembre dalle 16:20, con una frase sola: un convertitore di temperature con i test, un partitore da 12 a 3,3 V con resistenze E24, una pagina che divide un conto con la mancia, ciascuno nella sua cartella; poi un revisore.
+
+| | Durata | Esito |
+|---|---|---|
+| Temperature | 4 min 36 s | sei test verdi, rieseguiti dal revisore |
+| Partitore | 4 min 18 s | 24 e 9,1 kΩ: 3,299 V, errore −0,027% (ricontrollato a mano) |
+| Conto e mancia | 6 min 36 s | «87.50» letto come 8.750 euro: trovato dal revisore, corretto e riprovato nel browser |
+| Revisione | circa 12 min | ha rifatto test, ricerca e simulazione invece di fidarsi |
+
+I primi due hanno lavorato insieme; il terzo è partito quando uno ha finito, perché con questo modello la scheda ne regge due per volta. Nessun file perso o nella cartella sbagliata. Due passaggi scritti in inglese.
+
 ## Il revisore, cinque volte
 
 Una relazione con sei errori scritti prima della prova, data cinque volte allo stesso modello ([PROVA_REVISORE.md](engineering-studio/PROVA_REVISORE.md)). Trovati 6, 6, 6, 6 e 5. Nessuna affermazione giusta segnata come sbagliata. Il criterio di 5 su 6 è rispettato sempre (E6); quello di trovare sempre gli stessi no (D2): la quinta volta ha dato per buona una frequenza di taglio senza 2π.
@@ -239,7 +252,7 @@ Lo stato di ogni controllo è quello di GitHub sul commit indicato, non un riass
 
 ## Controlli
 
-Letti su GitHub il 28 dicembre alle 16:12. Un invio nuovo annulla i controlli lunghi ancora in corso su quello prima.
+Letti su GitHub il 28 dicembre alle 17:00. Un invio nuovo annulla i controlli lunghi ancora in corso su quello prima.
 
 | Commit | Stato |
 |---|---|
@@ -251,6 +264,7 @@ Letti su GitHub il 28 dicembre alle 16:12. Un invio nuovo annulla i controlli lu
 | `3418a30`, installato sul PC | verdi tutti i controlli finiti; CodeQL ancora in corso |
 | `0581eed`…`4f8b7de` | annullati in parte dagli invii successivi |
 | `b083e70` | uno rosso: un test che contava anche le richieste al disco di un altro test rimasto in esecuzione. Riprodotto e corretto (`86f2043`) |
+| `049f14a` | due rossi: un pacchetto esterno appena uscito che per qualche minuto non si scaricava (rilanciato), e una riga mancante per le versioni vecchie di Python (corretta in `1e94e4b`) |
 | `6399615` | uno rosso: un test che aspettava una risposta entro 0,1 secondi. Riprodotto, corretto senza togliere la verifica |
 
 Tutti e quattro i difetti sono corretti nei commit dopo. Il test che cadeva a caso fingeva morto il processo numero 4242: ogni tanto era il numero del processo che eseguiva i test. Riprodotto, poi corretto; nessuna verifica è stata tolta.
