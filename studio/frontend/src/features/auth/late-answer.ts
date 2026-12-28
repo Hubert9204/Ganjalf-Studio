@@ -4,6 +4,8 @@
 // longer the server begins to answer, says that it is still there, and ends with the real answer
 // (utils/late_answer.py). This puts it back together, so nobody above can tell.
 
+import { fetchInPieces, sizeOf, WORTH_IT } from "./in-pieces.ts";
+
 const ASKS = "x-ganjalf-waits";
 const IS_LATE = "x-ganjalf-late";
 const ON_THIS_COMPUTER = ["localhost", "127.0.0.1", "[::1]", "tauri.localhost"];
@@ -41,7 +43,15 @@ export async function fetchThatCanWait(
   }
   const headers = new Headers(init.headers);
   headers.set(ASKS, "1");
-  const response = await fetch(input, { ...init, headers });
+  const asked = { ...init, headers };
+  const response =
+    sizeOf(init.body) > WORTH_IT
+      ? await fetchInPieces(
+          (url, one) => fetch(url, one),
+          new URL(input instanceof Request ? input.url : input, page.href).href,
+          { ...asked, body: init.body as FormData | Blob },
+        )
+      : await fetch(input, asked);
   return response.headers.get(IS_LATE) === "1"
     ? readLateAnswer(response)
     : response;

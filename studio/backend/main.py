@@ -2188,6 +2188,13 @@ from utils.remote_access_settings import RemoteAccessStopResponseMiddleware  # n
 
 app.add_middleware(RemoteAccessStopResponseMiddleware)
 
+from utils import body_in_pieces  # noqa: E402
+from utils.body_in_pieces import BodyInPiecesMiddleware  # noqa: E402
+
+# Outside the limits on a body and the login: both see the request as it would have been.
+body_in_pieces.limit_for = _get_upload_passthrough_request_max_bytes
+app.add_middleware(BodyInPiecesMiddleware)
+
 from utils.late_answer import LateAnswerMiddleware  # noqa: E402
 
 # Outside those that answer: it may begin to before any of them does.
@@ -2205,6 +2212,7 @@ app.include_router(
     tags = ["accounts"],
 )
 app.include_router(models_router, prefix = "/api/models", tags = ["models"])
+app.include_router(body_in_pieces.router, prefix = "/api/pieces", tags = ["uploads"])
 app.include_router(chat_history_router, prefix = "/api/chat", tags = ["chat"])
 app.include_router(chat_export_router, prefix = "/api/chat-export", tags = ["chat"])
 app.include_router(research_runs_router, prefix = "/api/chat/research-runs", tags = ["research-runs"])
