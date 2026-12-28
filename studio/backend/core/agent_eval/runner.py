@@ -121,6 +121,11 @@ def configuration(server: Optional[tuple[str, Optional[dict]]] = None) -> dict:
             found["sampling"] = agents_module.agent_sampling(
                 getattr(backend, "model_identifier", None)
             )
+            # Weights beside the model's own change its answers, code included.
+            found["adapters"] = bool(getattr(backend, "_adapters_loaded", False))
+            if found["adapters"]:
+                from core.inference import language_fix
+                found["languageFix"] = language_fix.parts() if language_fix.enabled() else None
         except Exception:  # noqa: BLE001 -- the results are still right, with less said about them
             logger.warning("the model's configuration could not be read", exc_info = True)
     else:
@@ -256,6 +261,12 @@ def measure(records: list[AgentRecord], seconds: float) -> dict:
     }
 
 
+def why_not(problem: Optional[str]) -> str:
+    """The end of what the check said, on one line: where a Python error names itself."""
+    said = [line.strip() for line in (problem or "").splitlines() if line.strip()]
+    return " | ".join(said[-3:])[-300:] or "the check did not pass and said nothing"
+
+
 def run_suite(
     tasks: list[EvalTask],
     *,
@@ -295,6 +306,8 @@ def run_suite(
             if store:
                 db.add_eval_result(suite_id, model, task.id, task.category, repeat, passed, metrics)
             emit(f"{'PASS' if passed else 'FAIL'}  {task.id}  {metrics['seconds']:.0f} s")
+            if not passed:
+                emit(f"      {why_not(metrics.get('problem'))}")
     return results
 
 

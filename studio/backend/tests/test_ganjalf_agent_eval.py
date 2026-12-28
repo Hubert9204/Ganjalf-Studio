@@ -281,6 +281,18 @@ def test_what_this_machine_cannot_run_is_not_a_result(monkeypatch):
     assert suite["config"]["thinkingBudget"] == agents.SUBAGENT_THINKING_BUDGET
 
 
+def test_a_task_not_passed_says_why(monkeypatch):
+    monkeypatch.setattr(agents, "_post", turns("3 tries, in shop/orders.py"))
+    said = []
+    runner.run_suite(
+        runner.select(["explore-retries-1"]), model = "m", server = SERVER, emit = said.append
+    )
+    assert said[-2].startswith("FAIL  explore-retries-1") and "does not match" in said[-1]
+    trace = "Traceback\n  File x\nAssertionError: 3\nExit code: 1\n"
+    assert runner.why_not(trace) == "File x | AssertionError: 3 | Exit code: 1"
+    assert runner.why_not(None).startswith("the check did not pass")
+
+
 def test_a_report_is_checked_for_the_facts(tmp_path, monkeypatch):
     task = tasks.by_id("explore-retries-1")
     assert checked(task, {}, tmp_path, monkeypatch, "7 times, shop/config/limits.py")[0]
