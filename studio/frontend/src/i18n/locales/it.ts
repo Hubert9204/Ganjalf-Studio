@@ -7144,4 +7144,15 @@ export const it = {
     savedChat: "Chat salvata nella cronologia",
     copiedChat: "Chat copiata in Markdown",
   },
+  projectSources: {
+    add: "Aggiungi fonti",
+    context: "Dai un contesto a questo progetto",
+    contextNote: "Aggiungi documenti, fogli di calcolo, presentazioni, e-book, email, testi o codice. Li può usare ogni chat del progetto.",
+    dropFiles: "Oppure trascina qui i file",
+    dropBoth: "Oppure trascina qui file o una cartella",
+    noFolders: "Nessuna cartella collegata.",
+    one: "1 fonte",
+    many: "{count} fonti",
+    viewAll: "Vedi tutti i progetti",
+  },
 } as const;

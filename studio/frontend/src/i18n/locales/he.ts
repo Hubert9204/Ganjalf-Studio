@@ -7177,4 +7177,15 @@ export const he = {
     savedChat: "הצ'אט נשמר בהיסטוריה",
     copiedChat: "הצ'אט הועתק כ-Markdown",
   },
+  projectSources: {
+    add: "הוספת מקורות",
+    context: "תנו לפרויקט הקשר",
+    contextNote: "הוסיפו מסמכים, גיליונות, מצגות, ספרים אלקטרוניים, דואר, טקסט או קוד. כל צ'אט בפרויקט יכול להשתמש בהם.",
+    dropFiles: "או גררו קבצים לכאן",
+    dropBoth: "או גררו לכאן קבצים או תיקייה",
+    noFolders: "אין תיקיות מקור.",
+    one: "מקור אחד",
+    many: "{count} מקורות",
+    viewAll: "הצגת כל הפרויקטים",
+  },
 } satisfies DeepPartialMessageTree<typeof en>;

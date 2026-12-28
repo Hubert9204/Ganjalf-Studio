@@ -7066,4 +7066,15 @@ export const ko = {
     savedChat: "채팅을 기록에 저장했습니다",
     copiedChat: "채팅을 Markdown으로 복사했습니다",
   },
+  projectSources: {
+    add: "소스 추가",
+    context: "이 프로젝트에 배경 정보를 추가하세요",
+    contextNote: "문서, 스프레드시트, 슬라이드, 전자책, 이메일, 텍스트 또는 코드를 추가하세요. 이 프로젝트의 모든 채팅에서 사용할 수 있습니다.",
+    dropFiles: "또는 여기에 파일을 놓으세요",
+    dropBoth: "또는 여기에 파일이나 폴더를 놓으세요",
+    noFolders: "소스 폴더가 없습니다.",
+    one: "소스 1개",
+    many: "소스 {count}개",
+    viewAll: "모든 프로젝트 보기",
+  },
 } satisfies DeepPartialMessageTree<typeof en>;

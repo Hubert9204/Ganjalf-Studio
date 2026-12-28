@@ -7157,4 +7157,15 @@ export const zhTW = {
     savedChat: "聊天已儲存到歷史記錄",
     copiedChat: "已將聊天複製為 Markdown",
   },
+  projectSources: {
+    add: "新增來源",
+    context: "為此專案提供背景資料",
+    contextNote: "新增文件、試算表、簡報、電子書、郵件、文字或程式碼。此專案中的每個聊天都可以使用。",
+    dropFiles: "或將檔案拖曳到此處",
+    dropBoth: "或將檔案或資料夾拖曳到此處",
+    noFolders: "沒有來源資料夾。",
+    one: "1 個來源",
+    many: "{count} 個來源",
+    viewAll: "檢視所有專案",
+  },
 } satisfies DeepPartialMessageTree<typeof en>;

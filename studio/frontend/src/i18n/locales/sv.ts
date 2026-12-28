@@ -7320,4 +7320,15 @@ export const sv = {
     savedChat: "Chatten sparad i historiken",
     copiedChat: "Chatten kopierad som Markdown",
   },
+  projectSources: {
+    add: "Lägg till källor",
+    context: "Ge projektet sammanhang",
+    contextNote: "Lägg till dokument, kalkylark, presentationer, e-böcker, e-post, text eller kod. Alla chattar i projektet kan använda dem.",
+    dropFiles: "Eller släpp filer här",
+    dropBoth: "Eller släpp filer eller en mapp här",
+    noFolders: "Inga källmappar.",
+    one: "1 källa",
+    many: "{count} källor",
+    viewAll: "Visa alla projekt",
+  },
 } as const;

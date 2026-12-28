@@ -7205,4 +7205,15 @@ export const th = {
     savedChat: "บันทึกแชทลงในประวัติแล้ว",
     copiedChat: "คัดลอกแชทเป็น Markdown แล้ว",
   },
+  projectSources: {
+    add: "เพิ่มแหล่งข้อมูล",
+    context: "ให้บริบทกับโปรเจกต์นี้",
+    contextNote: "เพิ่มเอกสาร สเปรดชีต สไลด์ อีบุ๊ก อีเมล ข้อความ หรือโค้ด ทุกแชทในโปรเจกต์นี้ใช้ได้",
+    dropFiles: "หรือวางไฟล์ที่นี่",
+    dropBoth: "หรือวางไฟล์หรือโฟลเดอร์ที่นี่",
+    noFolders: "ไม่มีโฟลเดอร์แหล่งข้อมูล",
+    one: "1 แหล่งข้อมูล",
+    many: "{count} แหล่งข้อมูล",
+    viewAll: "ดูโปรเจกต์ทั้งหมด",
+  },
 } satisfies DeepPartialMessageTree<typeof en>;

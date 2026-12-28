@@ -21,7 +21,7 @@ test("the switcher lists the six most recent projects, not all of them", () => {
     "the menu still draws every project",
   );
   assert.match(SWITCHER, /onSelect=\{onViewAllProjects\}/);
-  assert.match(SWITCHER, /View all projects/);
+  assert.match(SWITCHER, /t\("projectSources\.viewAll"\)/);
 });
 
 // updatedAt moves only on edit, so the open project may not be among the newest six.

@@ -7481,4 +7481,15 @@ export const tr = {
     savedChat: "Sohbet geçmişe kaydedildi",
     copiedChat: "Sohbet Markdown olarak kopyalandı",
   },
+  projectSources: {
+    add: "Kaynak ekle",
+    context: "Bu projeye bağlam verin",
+    contextNote: "Belge, tablo, sunum, e-kitap, e-posta, metin veya kod ekleyin. Projedeki her sohbet bunları kullanabilir.",
+    dropFiles: "Ya da dosyaları buraya bırakın",
+    dropBoth: "Ya da dosyaları veya bir klasörü buraya bırakın",
+    noFolders: "Kaynak klasörü yok.",
+    one: "1 kaynak",
+    many: "{count} kaynak",
+    viewAll: "Tüm projeleri göster",
+  },
 } satisfies DeepPartialMessageTree<typeof en>;

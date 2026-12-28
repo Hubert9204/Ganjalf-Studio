@@ -7460,4 +7460,15 @@ export const fa = {
     savedChat: "گفت‌وگو در تاریخچه ذخیره شد",
     copiedChat: "گفت‌وگو به‌صورت Markdown رونوشت شد",
   },
+  projectSources: {
+    add: "افزودن منبع",
+    context: "به این پروژه زمینه بدهید",
+    contextNote: "سند، صفحه‌گسترده، ارائه، کتاب الکترونیکی، ایمیل، متن یا کد بیفزایید. همهٔ گفت‌وگوهای پروژه می‌توانند از آن‌ها استفاده کنند.",
+    dropFiles: "یا پرونده‌ها را اینجا رها کنید",
+    dropBoth: "یا پرونده‌ها یا یک پوشه را اینجا رها کنید",
+    noFolders: "پوشهٔ منبعی نیست.",
+    one: "۱ منبع",
+    many: "{count} منبع",
+    viewAll: "دیدن همهٔ پروژه‌ها",
+  },
 } satisfies DeepPartialMessageTree<typeof en>;

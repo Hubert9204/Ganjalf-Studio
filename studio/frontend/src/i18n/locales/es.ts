@@ -7150,4 +7150,15 @@ export const es = {
     savedChat: "Chat guardado en el historial",
     copiedChat: "Chat copiado como Markdown",
   },
+  projectSources: {
+    add: "Añadir fuentes",
+    context: "Da contexto a este proyecto",
+    contextNote: "Añade documentos, hojas de cálculo, presentaciones, libros electrónicos, correos, texto o código. Todos los chats del proyecto pueden usarlos.",
+    dropFiles: "O suelta archivos aquí",
+    dropBoth: "O suelta archivos o una carpeta aquí",
+    noFolders: "No hay carpetas de origen.",
+    one: "1 fuente",
+    many: "{count} fuentes",
+    viewAll: "Ver todos los proyectos",
+  },
 } satisfies DeepPartialMessageTree<typeof en>;

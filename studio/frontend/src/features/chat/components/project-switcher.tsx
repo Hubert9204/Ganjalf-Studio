@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { useT } from "@/i18n";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -39,6 +40,7 @@ export function ProjectSwitcher({
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
 }): ReactElement {
+  const t = useT();
   const recentProjects = useMemo(() => {
     // The server lists by edit time, which a chat never moves: most recently used is what recent means.
     const recent = sortProjectsByActivity(projects).slice(0, RECENT_PROJECT_LIMIT);
@@ -138,7 +140,7 @@ export function ProjectSwitcher({
         })}
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={onViewAllProjects}>
-          View all projects
+          {t("projectSources.viewAll")}
         </DropdownMenuItem>
         </div>
       </DropdownMenuContent>

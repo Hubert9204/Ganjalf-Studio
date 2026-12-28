@@ -7506,4 +7506,15 @@ export const cs = {
     savedChat: "Chat uložen do historie",
     copiedChat: "Chat zkopírován jako Markdown",
   },
+  projectSources: {
+    add: "Přidat zdroje",
+    context: "Dejte projektu kontext",
+    contextNote: "Přidejte dokumenty, tabulky, prezentace, e-knihy, e-maily, text nebo kód. Může je používat každý chat v projektu.",
+    dropFiles: "Nebo sem přetáhněte soubory",
+    dropBoth: "Nebo sem přetáhněte soubory či složku",
+    noFolders: "Žádné zdrojové složky.",
+    one: "1 zdroj",
+    many: "Zdroje: {count}",
+    viewAll: "Zobrazit všechny projekty",
+  },
 } satisfies DeepPartialMessageTree<typeof en>;

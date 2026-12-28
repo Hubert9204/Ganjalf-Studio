@@ -7077,4 +7077,15 @@ export const ar = {
     savedChat: "حُفظت الدردشة في السجل",
     copiedChat: "نُسخت الدردشة بصيغة Markdown",
   },
+  projectSources: {
+    add: "إضافة مصادر",
+    context: "امنح هذا المشروع سياقًا",
+    contextNote: "أضف مستندات أو جداول أو عروضًا أو كتبًا إلكترونية أو رسائل أو نصوصًا أو شيفرة. يمكن لكل دردشة في المشروع استخدامها.",
+    dropFiles: "أو أفلت الملفات هنا",
+    dropBoth: "أو أفلت ملفات أو مجلدًا هنا",
+    noFolders: "لا توجد مجلدات مصادر.",
+    one: "مصدر واحد",
+    many: "عدد المصادر: {count}",
+    viewAll: "عرض كل المشاريع",
+  },
 } satisfies DeepPartialMessageTree<typeof en>;

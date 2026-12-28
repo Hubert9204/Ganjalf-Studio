@@ -7028,4 +7028,15 @@ export const ja = {
     savedChat: "チャットを履歴に保存しました",
     copiedChat: "チャットを Markdown でコピーしました",
   },
+  projectSources: {
+    add: "ソースを追加",
+    context: "このプロジェクトに背景情報を追加",
+    contextNote: "文書、表計算、スライド、電子書籍、メール、テキスト、コードを追加できます。このプロジェクトのすべてのチャットで使えます。",
+    dropFiles: "またはここにファイルをドロップ",
+    dropBoth: "またはここにファイルかフォルダーをドロップ",
+    noFolders: "ソースフォルダーはありません。",
+    one: "ソース 1 件",
+    many: "ソース {count} 件",
+    viewAll: "すべてのプロジェクトを表示",
+  },
 } satisfies DeepPartialMessageTree<typeof en>;

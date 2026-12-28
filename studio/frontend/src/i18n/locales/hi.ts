@@ -7088,4 +7088,15 @@ export const hi = {
     savedChat: "चैट इतिहास में सहेजी गई",
     copiedChat: "चैट Markdown के रूप में कॉपी हुई",
   },
+  projectSources: {
+    add: "स्रोत जोड़ें",
+    context: "इस प्रोजेक्ट को संदर्भ दें",
+    contextNote: "दस्तावेज़, स्प्रेडशीट, स्लाइड, ई-बुक, ईमेल, टेक्स्ट या कोड जोड़ें। इस प्रोजेक्ट की हर चैट इनका उपयोग कर सकती है।",
+    dropFiles: "या फ़ाइलें यहाँ छोड़ें",
+    dropBoth: "या फ़ाइलें या फ़ोल्डर यहाँ छोड़ें",
+    noFolders: "कोई स्रोत फ़ोल्डर नहीं।",
+    one: "1 स्रोत",
+    many: "{count} स्रोत",
+    viewAll: "सभी प्रोजेक्ट देखें",
+  },
 } satisfies DeepPartialMessageTree<typeof en>;

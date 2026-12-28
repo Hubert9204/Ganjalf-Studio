@@ -7139,4 +7139,15 @@ export const en = {
     savedChat: "Chat saved to history",
     copiedChat: "Chat copied as Markdown",
   },
+  projectSources: {
+    add: "Add sources",
+    context: "Give this project context",
+    contextNote: "Add documents, spreadsheets, slides, e-books, email, text or code. Every chat in this project can use them.",
+    dropFiles: "Or drop files here",
+    dropBoth: "Or drop files or a folder here",
+    noFolders: "No source folders.",
+    one: "1 source",
+    many: "{count} sources",
+    viewAll: "View all projects",
+  },
 } as const;

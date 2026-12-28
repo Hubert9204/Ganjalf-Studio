@@ -7161,4 +7161,15 @@ export const fr = {
     savedChat: "Chat enregistré dans l'historique",
     copiedChat: "Chat copié en Markdown",
   },
+  projectSources: {
+    add: "Ajouter des sources",
+    context: "Donnez du contexte à ce projet",
+    contextNote: "Ajoutez des documents, tableurs, présentations, livres numériques, e-mails, textes ou code. Tous les chats du projet peuvent les utiliser.",
+    dropFiles: "Ou déposez des fichiers ici",
+    dropBoth: "Ou déposez des fichiers ou un dossier ici",
+    noFolders: "Aucun dossier source.",
+    one: "1 source",
+    many: "{count} sources",
+    viewAll: "Voir tous les projets",
+  },
 } satisfies DeepPartialMessageTree<typeof en>;

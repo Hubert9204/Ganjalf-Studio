@@ -7486,4 +7486,15 @@ export const id = {
     savedChat: "Chat disimpan ke riwayat",
     copiedChat: "Chat disalin sebagai Markdown",
   },
+  projectSources: {
+    add: "Tambah sumber",
+    context: "Beri proyek ini konteks",
+    contextNote: "Tambahkan dokumen, lembar kerja, presentasi, buku elektronik, email, teks, atau kode. Setiap chat di proyek ini dapat memakainya.",
+    dropFiles: "Atau letakkan file di sini",
+    dropBoth: "Atau letakkan file atau folder di sini",
+    noFolders: "Tidak ada folder sumber.",
+    one: "1 sumber",
+    many: "{count} sumber",
+    viewAll: "Lihat semua proyek",
+  },
 } satisfies DeepPartialMessageTree<typeof en>;

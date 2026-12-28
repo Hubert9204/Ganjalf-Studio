@@ -7484,4 +7484,15 @@ export const vi = {
     savedChat: "Đã lưu cuộc trò chuyện vào lịch sử",
     copiedChat: "Đã sao chép cuộc trò chuyện dạng Markdown",
   },
+  projectSources: {
+    add: "Thêm nguồn",
+    context: "Cung cấp ngữ cảnh cho dự án này",
+    contextNote: "Thêm tài liệu, bảng tính, bài trình bày, sách điện tử, email, văn bản hoặc mã. Mọi cuộc trò chuyện trong dự án đều dùng được.",
+    dropFiles: "Hoặc thả tệp vào đây",
+    dropBoth: "Hoặc thả tệp hay thư mục vào đây",
+    noFolders: "Không có thư mục nguồn.",
+    one: "1 nguồn",
+    many: "{count} nguồn",
+    viewAll: "Xem tất cả dự án",
+  },
 } satisfies DeepPartialMessageTree<typeof en>;

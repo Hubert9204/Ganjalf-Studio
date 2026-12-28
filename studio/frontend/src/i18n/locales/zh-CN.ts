@@ -6977,4 +6977,15 @@ export const zhCN = {
     savedChat: "聊天已保存到历史记录",
     copiedChat: "已将聊天复制为 Markdown",
   },
+  projectSources: {
+    add: "添加来源",
+    context: "为此项目提供背景资料",
+    contextNote: "添加文档、表格、幻灯片、电子书、邮件、文本或代码。此项目中的每个聊天都可以使用。",
+    dropFiles: "或将文件拖到此处",
+    dropBoth: "或将文件或文件夹拖到此处",
+    noFolders: "没有来源文件夹。",
+    one: "1 个来源",
+    many: "{count} 个来源",
+    viewAll: "查看所有项目",
+  },
 } satisfies DeepPartialMessageTree<typeof en>;

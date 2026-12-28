@@ -439,7 +439,7 @@ export function LinkedFoldersManager({
         <div className="rounded-lg border border-dashed px-4 py-5 text-center text-xs text-muted-foreground">
           {/* The unscoped list has no Add: a folder is linked to one project or knowledge base. */}
           {scope
-            ? "No source folders."
+            ? t("projectSources.noFolders")
             : "No source folders. Link one from a project or knowledge base."}
         </div>
       ) : (

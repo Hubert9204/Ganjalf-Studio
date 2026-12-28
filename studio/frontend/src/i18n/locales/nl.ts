@@ -7543,4 +7543,15 @@ export const nl = {
     savedChat: "Chat opgeslagen in de geschiedenis",
     copiedChat: "Chat gekopieerd als Markdown",
   },
+  projectSources: {
+    add: "Bronnen toevoegen",
+    context: "Geef dit project context",
+    contextNote: "Voeg documenten, spreadsheets, presentaties, e-books, e-mails, tekst of code toe. Elke chat in dit project kan ze gebruiken.",
+    dropFiles: "Of zet hier bestanden neer",
+    dropBoth: "Of zet hier bestanden of een map neer",
+    noFolders: "Geen bronmappen.",
+    one: "1 bron",
+    many: "{count} bronnen",
+    viewAll: "Alle projecten bekijken",
+  },
 } satisfies DeepPartialMessageTree<typeof en>;
