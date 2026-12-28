@@ -84,6 +84,10 @@ _FIXES = (
 _checked: set[tuple[str, int, int]] = set()
 
 
+def repo_ids() -> set[str]:
+    return {fix.repo.lower() for fix in _FIXES}
+
+
 def enabled() -> bool:
     forced = os.environ.get(ENV, "").strip().lower()
     if forced in {"0", "false", "no", "off"}:

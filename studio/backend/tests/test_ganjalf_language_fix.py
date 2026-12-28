@@ -182,3 +182,16 @@ def test_a_context_comes_back_to_a_slot_that_knows_its_adapters(monkeypatch, ada
     monkeypatch.setattr(llama_cpp, "_local_ssl_context", lambda: False)
     backend.restore_slots_for_resume({"slots": [{"id": 1, "filename": "f"}]})
     assert asked == ([("/completion", 1)] if adapters else []) + [("/slots/1", None)]
+
+
+def test_the_corrections_are_not_offered_as_models(monkeypatch):
+    """Seen live: both stood in the list of the models one can chat with. The Hub still shows them, to delete."""
+    from routes import models
+    from utils.hidden_models import is_hidden_model, is_selected_embedder
+
+    for fix in language_fix._FIXES:
+        owner, name = fix.repo.split("/")
+        assert is_hidden_model(fix.repo) and is_selected_embedder(fix.repo)
+        assert is_hidden_model(f"/cache/models--{owner}--{name}/snapshots/a/{fix.filename}")
+        assert fix.repo.lower() in models.hidden_model_matchers()[1]
+    assert not is_hidden_model("unsloth/Qwen4-35B-A3B-GGUF")

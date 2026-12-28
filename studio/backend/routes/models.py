@@ -140,6 +140,7 @@ from utils.hidden_models import (
     _existing_resolved_path,
     _safe_resolve,
     decision_api_repo_ids,
+    language_fix_repo_ids,
     reranker_repo_id,
     is_hidden_model as _is_hidden_model,
 )
@@ -158,7 +159,9 @@ def hidden_model_matchers() -> tuple[list[str], list[str], list[str]]:
         "stories260k.gguf",
     ]
     # Ganjalf: the model that puts search results in order (core.rag.rerank) answers no chat.
-    exact_ids = sorted({*decision_api_repo_ids(), *filter(None, [reranker_repo_id()])})
+    exact_ids = sorted(
+        {*decision_api_repo_ids(), *filter(None, [reranker_repo_id()]), *language_fix_repo_ids()}
+    )
     exact_paths: list[str] = []
     for model in (
         rag_config.effective_embedding_model(),

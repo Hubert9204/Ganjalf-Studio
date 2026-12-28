@@ -235,6 +235,13 @@ def reranker_repo_id() -> str | None:
     return repo.lower() if colon and _HF_REPO_ID_RE.match(repo) else None
 
 
+def language_fix_repo_ids() -> set[str]:
+    """Ganjalf: the corrections Qwen4 is loaded with. Alone they are no model: chosen as one, they fail to load.
+    The Hub keeps them, to be deleted."""
+    from core.inference.language_fix import repo_ids
+    return repo_ids()
+
+
 def is_selected_embedder(repo_id: str | None) -> bool:
     """True if *repo_id* is the Settings-picked (not env/default) embedder or its GGUF; the Hub keeps it as a deletable non-chat row."""
     if not repo_id or not _HF_REPO_ID_RE.match(repo_id):
@@ -247,7 +254,7 @@ def is_selected_embedder(repo_id: str | None) -> bool:
         *(repo.lower() for repo in _DEFAULT_EMBEDDING_REPO_IDS),
     }
     wanted = repo_id.lower()
-    if wanted == reranker_repo_id():
+    if wanted == reranker_repo_id() or wanted in language_fix_repo_ids():
         return True
     return wanted not in defaults and any(
         model and model.lower() == wanted and not _existing_resolved_path(model)
@@ -269,6 +276,7 @@ def is_hidden_model(*values: str | None) -> bool:
         *_HIDDEN_AUDIO_CPP_REPO_IDS_LOWER,
         *decision_api_repo_ids(),
         *filter(None, [reranker_repo_id()]),
+        *language_fix_repo_ids(),
     }
     exact_paths: list[str] = []
     for model in {
