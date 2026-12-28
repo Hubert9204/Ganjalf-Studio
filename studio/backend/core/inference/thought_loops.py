@@ -100,6 +100,42 @@ def loop_message() -> str:
 MAX_ANSWER_LOOP_NUDGES = 1
 
 
+# A few words over and over: too short for a sentence. Qwen4 slipped on one word of a guide, wrote "In quattro_AI."
+# some thirty times, excused itself, began again and fell in the same place, three times.
+_STUTTER = re.compile(r"(\S.{5,79}?)(?:\s*\1){24,}\W*\Z", re.DOTALL)
+_STUTTER_CHARS = 2500
+_LETTERS = re.compile(r"[^\W\d_]{2,}")
+
+
+def stutters(answer: str, asked: str = "") -> bool:
+    """Whether the end of the answer is the same few words again and again, which the user did not ask for."""
+    found = _STUTTER.search((answer or "")[-_STUTTER_CHARS:])
+    if found is None:
+        return False
+    # Rules, dots and rows of zeros hold no word; "write 100 times I must study" does, and is a request.
+    words = _LETTERS.findall(found.group(1).lower())
+    return bool(words) and not all(word in asked.lower() for word in words)
+
+
+def answer_is_looping(answer: str, asked: str = "") -> bool:
+    return is_looping(answer) or stutters(answer, asked)
+
+
+def asked_in(messages: list) -> str:
+    """The text of the user's last message."""
+    for message in reversed(messages or []):
+        if message.get("role") == "user":
+            content = message.get("content")
+            if isinstance(content, str):
+                return content
+            return " ".join(
+                part["text"]
+                for part in content or []
+                if isinstance(part, dict) and isinstance(part.get("text"), str)
+            )
+    return ""
+
+
 def answer_progress(answer: str) -> str:
     """The answer with every repeated sentence kept once."""
     seen: set[str] = set()

@@ -5,6 +5,21 @@ import type { DeepPartialMessageTree } from "../types";
 import type { en } from "./en.ts";
 
 export const cs = {
+  sourceCheck: {
+    start: "Zkontrolovat zdroje",
+    stop: "Zastavit",
+    running: "Kontrola: {done} z {total}",
+    result: "Nalezeno na uvedených stranách: {good} z {total}",
+    failed: "Kontrola se nezdařila. Zkuste to znovu, až bude model volný.",
+    supported: "Strana to říká:",
+    contradicted: "Strana říká něco jiného:",
+    missing: "Na uvedených stranách nenalezeno.",
+    numbers: "Strana o tom mluví, ale tato čísla tam nejsou: {numbers}.",
+    unsure: "Není jasné: přečtěte si stranu sami.",
+    unread: "Tato strana se v tomto chatu nečetla.",
+    page: "(s. {page})",
+    caution: "Provádí to používaný model, který se může mýlit i zde. U důležitých věcí stranu otevřete.",
+  },
   answerReports: {
     pagesNotRead: "Stránky zde uvedené, ale v tomto chatu nikdy nečtené: {pages}. Ověřte je v dokumentu.",
     menu: "Nahlásit chybu",
@@ -83,6 +98,8 @@ export const cs = {
     contextFull: "Odpověď zaplnila kontextové okno modelu",
     emptyReply: "Model vrátil prázdnou odpověď",
     quoteCut: "Tato odpověď možná skončila předčasně",
+    looped: "Odpověď se opakovala a byla zde zastavena",
+    loopedRemedy: "Vygenerujte ji znovu: nový pokus obvykle vyjde celý",
     engineCrashed: "Modul modelu spadl nebo byl ukončen. Načtěte model znovu a zkuste to ještě jednou.",
     engineStalled: "Model se zastavil před dokončením odpovědi. Zkuste to znovu nebo snižte maximum tokenů.",
     engineNoFirstToken: "Model nezačal odpovídat v čekací době. Zvyšte ji v Nastavení > Chat, zmenšete kontext nebo načtěte menší model.",

@@ -774,6 +774,8 @@ export interface OpenAIChatChunk {
   };
   timings?: Record<string, number>;
   quote_cut?: boolean;
+  /** With quote_cut: the answer was ended because it repeated itself. */
+  looped?: boolean;
   context_truncated?: {
     dropped_messages: number;
     prompt_tokens_before?: number;

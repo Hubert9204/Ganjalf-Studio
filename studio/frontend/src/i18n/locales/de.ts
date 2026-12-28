@@ -5,6 +5,21 @@ import type { DeepPartialMessageTree } from "../types";
 import type { en } from "./en.ts";
 
 export const de = {
+  sourceCheck: {
+    start: "Quellen prüfen",
+    stop: "Stopp",
+    running: "Prüfung: {done} von {total}",
+    result: "Auf den genannten Seiten gefunden: {good} von {total}",
+    failed: "Die Prüfung ist fehlgeschlagen. Versuche es erneut, wenn das Modell frei ist.",
+    supported: "Die Seite sagt es:",
+    contradicted: "Die Seite sagt etwas anderes:",
+    missing: "Auf den genannten Seiten nicht gefunden.",
+    numbers: "Die Seite behandelt es, aber diese Zahlen fehlen: {numbers}.",
+    unsure: "Unklar: Lies die Seite selbst.",
+    unread: "Diese Seite wurde in diesem Chat nicht gelesen.",
+    page: "(S. {page})",
+    caution: "Geprüft vom verwendeten Modell, das sich auch hier irren kann. Öffne bei Wichtigem die Seite.",
+  },
   answerReports: {
     pagesNotRead: "Hier genannte, aber in diesem Chat nie gelesene Seiten: {pages}. Bitte im Dokument prüfen.",
     menu: "Fehler melden",
@@ -83,6 +98,8 @@ export const de = {
     contextFull: "Die Antwort hat das Kontextfenster des Modells gefüllt",
     emptyReply: "Das Modell hat eine leere Antwort geliefert",
     quoteCut: "Diese Antwort ist vielleicht zu früh zu Ende",
+    looped: "Die Antwort wiederholte sich und wurde hier gestoppt",
+    loopedRemedy: "Erzeuge sie neu: Ein neuer Versuch wird meist vollständig",
     engineCrashed: "Die Engine des Modells ist abgestürzt oder wurde beendet. Lade das Modell neu und versuche es erneut.",
     engineStalled: "Das Modell ist vor dem Ende der Antwort stehen geblieben. Versuche es erneut oder verringere die maximalen Tokens.",
     engineNoFirstToken: "Das Modell hat innerhalb der Wartezeit nicht zu antworten begonnen. Erhöhe sie unter Einstellungen > Chat, verkleinere den Kontext oder lade ein kleineres Modell.",

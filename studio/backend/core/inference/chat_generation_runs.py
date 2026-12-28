@@ -679,7 +679,7 @@ class ChatGenerationSupervisor:
         finish_reason: str | None = None
         error: str | None = None
         # Sent on its own chunk, since the finish chunk still reads `stop`.
-        quote_cut = False
+        quote_cut: str | None = None
         saw_done = False
         # Read as each chunk lands, before the next pull resumes the stream: the provider proxy sets the shared event in its own teardown.
         stopped = False
@@ -856,7 +856,8 @@ class ChatGenerationSupervisor:
                     pending.append(("chunk", chunk, db.now_ms()))
                     finish_reason = _chunk_finish_reason(chunk) or finish_reason
                     error = _chunk_error(chunk) or error
-                    quote_cut = quote_cut or chunk.get("quote_cut") is True
+                    if chunk.get("quote_cut") is True:
+                        quote_cut = "looped" if chunk.get("looped") is True else "quote_cut"
                 if saw_done or raw is None:
                     break
 

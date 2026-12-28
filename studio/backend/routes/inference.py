@@ -1078,7 +1078,11 @@ def _context_truncated_sse_chunk(completion_id: str, model_name: str, truncation
     return f"data: {json.dumps(data)}\n\n"
 
 
-def _quote_cut_sse_chunk(completion_id: str, model_name: str) -> str:
+def _quote_cut_sse_chunk(
+    completion_id: str,
+    model_name: str,
+    looped: bool = False,
+) -> str:
     # Report the warning separately to preserve llama-server's finish reason.
     data = {
         "id": completion_id,
@@ -1087,6 +1091,7 @@ def _quote_cut_sse_chunk(completion_id: str, model_name: str) -> str:
         "model": model_name,
         "choices": [],
         "quote_cut": True,
+        **({"looped": True} if looped else {}),
     }
     return f"data: {json.dumps(data)}\n\n"
 

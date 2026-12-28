@@ -2,6 +2,21 @@
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
 export const en = {
+  sourceCheck: {
+    start: "Check the sources",
+    stop: "Stop",
+    running: "Checking: {done} of {total}",
+    result: "Found in the pages named: {good} of {total}",
+    failed: "The check could not be made. Try again when the model is free.",
+    supported: "The page says so:",
+    contradicted: "The page says something else:",
+    missing: "Not found in the pages named.",
+    numbers: "The page speaks of it, but these numbers are not there: {numbers}.",
+    unsure: "Not clear: read the page yourself.",
+    unread: "That page was not read in this chat.",
+    page: "(p. {page})",
+    caution: "Made by the model in use: it can be wrong too. For what matters, open the page.",
+  },
   answerReports: {
     pagesNotRead: "Pages named here but never opened in this chat: {pages}. Check them in the document.",
     menu: "Report a mistake",
@@ -80,6 +95,8 @@ export const en = {
     contextFull: "Response filled the model's context window",
     emptyReply: "The model returned an empty response",
     quoteCut: "This response may have ended early",
+    looped: "The response was repeating itself and was stopped here",
+    loopedRemedy: "Regenerate it: a new try usually comes out whole",
     engineCrashed: "The model's engine crashed or was closed. Reload the model, then retry.",
     engineStalled: "The model froze before finishing the response. Retry, or reduce Max Tokens.",
     engineNoFirstToken: "The model did not start answering within the waiting limit. Raise it in Settings > Chat, reduce the context, or load a smaller model.",

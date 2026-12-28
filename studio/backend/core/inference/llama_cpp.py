@@ -2545,10 +2545,14 @@ def _quote_cut_event(
     answer_text: str,
     finish_reason: Optional[str],
     promote_reasoning_only: bool,
+    looped: bool = False,
 ) -> Optional[dict]:
-    """Flag a mid-quote `stop` in the shown answer; off for Anthropic, which cannot relay it."""
+    """Flag a mid-quote `stop` in the shown answer; off for Anthropic, which cannot relay it.
+    Ganjalf: also one stopped here because it repeated itself, which would pass for a whole answer."""
     if not promote_reasoning_only or finish_reason != "stop":
         return None
+    if looped:
+        return {"type": "quote_cut", "looped": True}
     shown = answer_text if answer_text.strip() else reasoning_text
     return {"type": "quote_cut"} if _ends_inside_quote(shown) else None
 
@@ -40896,6 +40900,8 @@ class LlamaCppBackend:
                 _stop_held = 0
                 _yielded_len = 0
                 _stop_matched = False
+                _looped = False
+                _loop_checked = 0
                 for raw_chunk in self._iter_text_cancellable(
                     response,
                     cancel_event,
@@ -40997,6 +41003,22 @@ class LlamaCppBackend:
                                         in_thinking = False
                                         _prov_entry = None
                                     cumulative += token
+                                    if (
+                                        len(answer_text) - _loop_checked
+                                        >= _thought_loops.CHECK_EVERY_CHARS
+                                    ):
+                                        _loop_checked = len(answer_text)
+                                        if _thought_loops.answer_is_looping(
+                                            answer_text, _thought_loops.asked_in(messages)
+                                        ):
+                                            logger.info(
+                                                "Answer repeating itself after %d chars; ended",
+                                                len(answer_text),
+                                            )
+                                            _looped = _stream_done = True
+                                            _metadata_finish_reason = "stop"
+                                            yield cumulative
+                                            break
                                     if _own_stops:
                                         _cut = _earliest_stop(answer_text, _own_stops)
                                         if _cut is not None:
@@ -41029,14 +41051,16 @@ class LlamaCppBackend:
                     # The reply ended on a partial match: it was text after all.
                     _yielded_len = len(cumulative)
                     yield cumulative
-                if _stop_matched and not (_metadata_usage or {}).get("completion_tokens"):
+                if (_stop_matched or _looped) and not (_metadata_usage or {}).get(
+                    "completion_tokens"
+                ):
                     # The request was ended before llama-server's usage chunk: count what was made.
                     _made = self._llama_post_json(
                         "/tokenize",
                         {
                             "content": reasoning_text
                             + answer_text
-                            + (stop_report.get("hit") or ""),
+                            + ((stop_report or {}).get("hit") or ""),
                             "add_special": False,
                         },
                     )
@@ -41051,6 +41075,7 @@ class LlamaCppBackend:
                     answer_text,
                     _metadata_finish_reason,
                     promote_reasoning_only,
+                    looped = _looped,
                 )
                 if _cut is not None:
                     yield _cut
@@ -42765,7 +42790,9 @@ class LlamaCppBackend:
                                         >= _thought_loops.CHECK_EVERY_CHARS
                                     ):
                                         _answer_loop_checked = len(content_accum)
-                                        if _thought_loops.is_looping(content_accum):
+                                        if _thought_loops.answer_is_looping(
+                                            content_accum, _thought_loops.asked_in(conversation)
+                                        ):
                                             # The same paragraph over and over (29 times before
                                             # "An error occurred" in one test): end it here.
                                             _answer_loop_cut = True
@@ -43586,6 +43613,7 @@ class LlamaCppBackend:
                             _visible,
                             _iter_finish_reason,
                             promote_reasoning_only,
+                            looped = _answer_loop_cut,
                         )
                         if _cut is not None:
                             yield _cut

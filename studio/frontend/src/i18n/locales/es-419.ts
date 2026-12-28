@@ -5,6 +5,21 @@ import type { DeepPartialMessageTree } from "../types";
 import type { en } from "./en.ts";
 
 export const es419 = {
+  sourceCheck: {
+    start: "Verificar las fuentes",
+    stop: "Detener",
+    running: "Verificando: {done} de {total}",
+    result: "Encontradas en las páginas indicadas: {good} de {total}",
+    failed: "No se pudo verificar. Inténtalo de nuevo cuando el modelo esté libre.",
+    supported: "La página lo dice:",
+    contradicted: "La página dice otra cosa:",
+    missing: "No se encuentra en las páginas indicadas.",
+    numbers: "La página habla de eso, pero estos números no están: {numbers}.",
+    unsure: "No está claro: lee tú la página.",
+    unread: "Esa página no se leyó en este chat.",
+    page: "(p. {page})",
+    caution: "Lo hace el modelo en uso, que también puede equivocarse aquí. Para lo importante, abre la página.",
+  },
   answerReports: {
     pagesNotRead: "Páginas mencionadas aquí pero nunca leídas en este chat: {pages}. Revísalas en el documento.",
     menu: "Reportar un error",
@@ -83,6 +98,8 @@ export const es419 = {
     contextFull: "La respuesta llenó la ventana de contexto del modelo",
     emptyReply: "El modelo devolvió una respuesta vacía",
     quoteCut: "Es posible que esta respuesta haya terminado antes de tiempo",
+    looped: "La respuesta se repetía y se detuvo aquí",
+    loopedRemedy: "Genérala de nuevo: normalmente un nuevo intento sale completo",
     engineCrashed: "El motor del modelo falló o se cerró. Vuelve a cargar el modelo y reinténtalo.",
     engineStalled: "El modelo se detuvo antes de terminar la respuesta. Reinténtalo o reduce los tokens máximos.",
     engineNoFirstToken: "El modelo no empezó a responder dentro del tiempo de espera. Auméntalo en Ajustes > Chat, reduce el contexto o carga un modelo más pequeño.",

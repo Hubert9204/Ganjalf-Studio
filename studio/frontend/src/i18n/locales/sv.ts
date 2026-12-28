@@ -2,6 +2,21 @@
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
 export const sv = {
+  sourceCheck: {
+    start: "Kontrollera källorna",
+    stop: "Stoppa",
+    running: "Kontroll: {done} av {total}",
+    result: "Hittade på de angivna sidorna: {good} av {total}",
+    failed: "Kontrollen misslyckades. Försök igen när modellen är ledig.",
+    supported: "Sidan säger det:",
+    contradicted: "Sidan säger något annat:",
+    missing: "Hittades inte på de angivna sidorna.",
+    numbers: "Sidan tar upp det, men dessa tal finns inte där: {numbers}.",
+    unsure: "Oklart: läs sidan själv.",
+    unread: "Den sidan lästes inte i den här chatten.",
+    page: "(s. {page})",
+    caution: "Görs av modellen som används, och den kan ha fel även här. Öppna sidan för det som är viktigt.",
+  },
   answerReports: {
     pagesNotRead: "Sidor som nämns här men aldrig lästs i den här chatten: {pages}. Kontrollera dem i dokumentet.",
     menu: "Rapportera ett fel",
@@ -80,6 +95,8 @@ export const sv = {
     contextFull: "Svaret fyllde modellens kontextfönster",
     emptyReply: "Modellen gav ett tomt svar",
     quoteCut: "Det här svaret kan ha slutat för tidigt",
+    looped: "Svaret upprepade sig och stoppades här",
+    loopedRemedy: "Generera det igen: ett nytt försök blir oftast helt",
     engineCrashed: "Modellens motor kraschade eller stängdes. Ladda om modellen och försök igen.",
     engineStalled: "Modellen stannade innan svaret var klart. Försök igen eller minska max antal tokens.",
     engineNoFirstToken: "Modellen började inte svara inom väntetiden. Höj den i Inställningar > Chatt, minska kontexten eller ladda en mindre modell.",

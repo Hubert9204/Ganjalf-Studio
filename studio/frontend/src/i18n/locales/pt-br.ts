@@ -5,6 +5,21 @@ import type { DeepPartialMessageTree } from "../types";
 import type { en } from "./en.ts";
 
 export const ptBR = {
+  sourceCheck: {
+    start: "Verificar as fontes",
+    stop: "Parar",
+    running: "Verificando: {done} de {total}",
+    result: "Encontradas nas páginas indicadas: {good} de {total}",
+    failed: "Não foi possível verificar. Tente de novo quando o modelo estiver livre.",
+    supported: "A página diz isso:",
+    contradicted: "A página diz outra coisa:",
+    missing: "Não encontrado nas páginas indicadas.",
+    numbers: "A página trata disso, mas estes números não estão lá: {numbers}.",
+    unsure: "Não está claro: leia a página você mesmo.",
+    unread: "Essa página não foi lida neste chat.",
+    page: "(p. {page})",
+    caution: "Feito pelo modelo em uso, que também pode errar aqui. Para o que importa, abra a página.",
+  },
   answerReports: {
     pagesNotRead: "Páginas citadas aqui mas nunca lidas neste chat: {pages}. Confira no documento.",
     menu: "Relatar um erro",
@@ -83,6 +98,8 @@ export const ptBR = {
     contextFull: "A resposta encheu a janela de contexto do modelo",
     emptyReply: "O modelo retornou uma resposta vazia",
     quoteCut: "Esta resposta pode ter terminado cedo demais",
+    looped: "A resposta estava se repetindo e foi interrompida aqui",
+    loopedRemedy: "Gere de novo: em geral uma nova tentativa sai completa",
     engineCrashed: "O motor do modelo falhou ou foi fechado. Recarregue o modelo e tente de novo.",
     engineStalled: "O modelo travou antes de terminar a resposta. Tente de novo ou reduza o máximo de tokens.",
     engineNoFirstToken: "O modelo não começou a responder dentro do tempo de espera. Aumente-o em Configurações > Chat, reduza o contexto ou carregue um modelo menor.",

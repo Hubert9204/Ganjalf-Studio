@@ -2,6 +2,21 @@
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
 export const it = {
+  sourceCheck: {
+    start: "Controlla le fonti",
+    stop: "Ferma",
+    running: "Controllo: {done} di {total}",
+    result: "Trovate nelle pagine indicate: {good} su {total}",
+    failed: "Controllo non riuscito. Riprova quando il modello è libero.",
+    supported: "La pagina lo dice:",
+    contradicted: "La pagina dice un'altra cosa:",
+    missing: "Non trovato nelle pagine indicate.",
+    numbers: "La pagina ne parla, ma questi numeri non ci sono: {numbers}.",
+    unsure: "Non è chiaro: leggi tu la pagina.",
+    unread: "Quella pagina non è stata letta in questa chat.",
+    page: "(p. {page})",
+    caution: "Lo fa il modello in uso, che può sbagliare anche qui. Per ciò che conta apri la pagina.",
+  },
   answerReports: {
     pagesNotRead: "Pagine nominate qui ma mai lette in questa chat: {pages}. Controllale sul documento.",
     menu: "Segnala un errore",
@@ -80,6 +95,8 @@ export const it = {
     contextFull: "La risposta ha riempito la finestra di contesto del modello",
     emptyReply: "Il modello ha dato una risposta vuota",
     quoteCut: "Questa risposta potrebbe essere finita troppo presto",
+    looped: "La risposta si ripeteva ed è stata fermata qui",
+    loopedRemedy: "Rigenerala: di solito un nuovo tentativo arriva in fondo",
     engineCrashed: "Il motore del modello si è bloccato o è stato chiuso. Ricarica il modello, poi riprova.",
     engineStalled: "Il modello si è fermato prima di finire la risposta. Riprova, oppure riduci i token massimi.",
     engineNoFirstToken: "Il modello non ha iniziato a rispondere entro il tempo di attesa. Aumentalo in Impostazioni > Chat, riduci il contesto o carica un modello più piccolo.",

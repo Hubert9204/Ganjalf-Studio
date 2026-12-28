@@ -99,3 +99,40 @@ def test_the_tool_loop_cuts_the_circling_thought_and_asks_for_action(monkeypatch
     assert "going in circles (the same sentences" in second
     assert payloads[1]["chat_template_kwargs"]["enable_thinking"] is False
     assert "Reading Game.ts now." in "".join(_texts(events, "content"))
+
+
+# What Qwen4 wrote in the guide to a kitchen garden, on 28 December 2026.
+STUTTER = "In pratica si divide l'orto in quattroAI — in quattro_AI. " + "In quattro_AI. " * 30
+
+
+def test_a_few_words_over_and_over_are_a_loop_too():
+    guide = "La scelta delle varietà: pomodori, zucchine e fagioli bastano a una famiglia. "
+    asked = "scrivi una guida all'orto familiare"
+    assert not thought_loops.is_looping(guide + STUTTER)
+    assert thought_loops.answer_is_looping(guide + STUTTER, asked)
+    assert thought_loops.answer_is_looping(guide + "la la la, " * 40, asked)
+
+
+def test_what_only_looks_like_one_is_not():
+    for fine in (
+        "| a | b |\n" + "| --- | --- |\n" * 40,
+        "x = [" + "0.0000, " * 200 + "]",
+        "-" * 900,
+        "\n".join(f"{n}. La voce numero {n} dell'elenco" for n in range(60)),
+        "In quattro aiuole. " * 5,
+    ):
+        assert not thought_loops.stutters(fine)
+    # Asked for: that is the answer.
+    lines = "Devo fare i compiti. " * 100
+    assert not thought_loops.stutters(lines, "scrivi 100 volte: devo fare i compiti")
+
+
+def test_the_users_last_words_are_found():
+    messages = [
+        {"role": "user", "content": "prima"},
+        {"role": "assistant", "content": "sì"},
+        {"role": "user", "content": [{"type": "text", "text": "dopo"}, {"type": "image_url"}]},
+        {"role": "tool", "content": "x"},
+    ]
+    assert thought_loops.asked_in(messages) == "dopo"
+    assert thought_loops.asked_in([]) == ""

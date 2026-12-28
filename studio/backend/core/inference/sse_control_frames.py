@@ -38,6 +38,7 @@ _CONTROL_KEYS = (
     "_generationProgress",
     "_mcp_provenance",
     "quote_cut",
+    "looped",
 )
 
 # A stripped frame is only worth relaying if it still says something in the provider's own vocabulary.

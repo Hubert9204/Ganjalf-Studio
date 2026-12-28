@@ -5,6 +5,21 @@ import type { DeepPartialMessageTree } from "../types";
 import type { en } from "./en.ts";
 
 export const vi = {
+  sourceCheck: {
+    start: "Kiểm tra nguồn",
+    stop: "Dừng",
+    running: "Đang kiểm tra: {done}/{total}",
+    result: "Tìm thấy trong các trang đã nêu: {good}/{total}",
+    failed: "Không kiểm tra được. Hãy thử lại khi mô hình rảnh.",
+    supported: "Trang đó nói như vậy:",
+    contradicted: "Trang đó nói khác:",
+    missing: "Không tìm thấy trong các trang đã nêu.",
+    numbers: "Trang đó có nói đến, nhưng không có các số này: {numbers}.",
+    unsure: "Không rõ: hãy tự đọc trang đó.",
+    unread: "Trang đó chưa được đọc trong cuộc trò chuyện này.",
+    page: "(tr. {page})",
+    caution: "Do mô hình đang dùng thực hiện và cũng có thể sai. Với điều quan trọng, hãy mở trang.",
+  },
   answerReports: {
     pagesNotRead: "Các trang được nhắc ở đây nhưng chưa từng được đọc trong cuộc trò chuyện này: {pages}. Hãy kiểm tra trong tài liệu.",
     menu: "Báo lỗi",
@@ -83,6 +98,8 @@ export const vi = {
     contextFull: "Câu trả lời đã lấp đầy cửa sổ ngữ cảnh của mô hình",
     emptyReply: "Mô hình trả về câu trả lời trống",
     quoteCut: "Câu trả lời này có thể đã kết thúc sớm",
+    looped: "Câu trả lời bị lặp lại và đã dừng tại đây",
+    loopedRemedy: "Hãy tạo lại: lần thử mới thường sẽ trọn vẹn",
     engineCrashed: "Bộ máy của mô hình đã gặp sự cố hoặc bị đóng. Hãy tải lại mô hình rồi thử lại.",
     engineStalled: "Mô hình dừng lại trước khi trả lời xong. Hãy thử lại hoặc giảm số token tối đa.",
     engineNoFirstToken: "Mô hình không bắt đầu trả lời trong thời gian chờ. Hãy tăng thời gian trong Cài đặt > Trò chuyện, giảm ngữ cảnh hoặc tải mô hình nhỏ hơn.",

@@ -463,7 +463,7 @@ def _sync_assistant_status_locked(
     conn: sqlite3.Connection,
     run_id: str,
     status: str,
-    quote_cut: bool = False,
+    quote_cut: str | None = None,
 ) -> None:
     row = conn.execute(
         """SELECT r.assistant_message_id, r.finish_reason, m.metadata_json
@@ -492,7 +492,8 @@ def _sync_assistant_status_locked(
         if row["finish_reason"] == "length":
             metadata["incomplete"] = {"reason": "length"}
         elif quote_cut:
-            metadata["incomplete"] = {"reason": "quote_cut"}
+            # A stop inside a quote, or an answer ended here because it repeated itself.
+            metadata["incomplete"] = {"reason": quote_cut}
         else:
             metadata.pop("incomplete", None)
     conn.execute(
@@ -947,7 +948,7 @@ def finish_run(
     finish_reason: str | None = None,
     error: str | None = None,
     pending_events: Iterable[ChatGenerationEventInput] = (),
-    quote_cut: bool = False,
+    quote_cut: str | None = None,
 ) -> dict[str, Any] | None:
     if status not in TERMINAL_STATUSES:
         raise ValueError(f"Invalid terminal status: {status}")

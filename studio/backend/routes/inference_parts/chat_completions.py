@@ -7614,7 +7614,9 @@ async def produce_openai_chat_completions(
                         if event["type"] == "quote_cut":
                             # Bypass content handling to avoid resetting the text cursor.
                             if _ui_events:
-                                yield _quote_cut_sse_chunk(completion_id, model_name)
+                                yield _quote_cut_sse_chunk(
+                                    completion_id, model_name, event.get("looped") is True
+                                )
                             elif _drop_keepalive.due():
                                 yield _OPENAI_PASSTHROUGH_SSE_KEEPALIVE
                             continue
@@ -8244,7 +8246,9 @@ async def produce_openai_chat_completions(
                                 _stream_finish = cumulative.get("finish_reason")
                             elif cumulative.get("type") == "quote_cut":
                                 if _ui_events:
-                                    yield _quote_cut_sse_chunk(completion_id, model_name)
+                                    yield _quote_cut_sse_chunk(
+                                        completion_id, model_name, cumulative.get("looped") is True
+                                    )
                                 elif _drop_keepalive.due():
                                     yield _OPENAI_PASSTHROUGH_SSE_KEEPALIVE
                             elif cumulative.get("type") == "diffusion_frame":

@@ -1585,6 +1585,8 @@ function scheduleGenerationRecovery(
     let quoteCut =
       (metadata.incomplete as { reason?: unknown } | undefined)?.reason ===
       "quote_cut";
+    let looped =
+      (metadata.incomplete as { reason?: unknown } | undefined)?.reason === "looped";
     let currentMetadata = { ...metadata };
     const serverCancel = () => {
       void cancelChatGenerationRun(runId).catch(() => {});
@@ -1689,6 +1691,7 @@ function scheduleGenerationRecovery(
         lastEventSeq: run.lastEventSeq,
         lengthLimited,
         quoteCut,
+        looped,
         firstChunkAt,
         totalChunks,
         usage: recoveryUsage,
@@ -1834,6 +1837,7 @@ function scheduleGenerationRecovery(
                 }>;
                 context_truncated?: OpenAIChatChunk["context_truncated"];
                 quote_cut?: boolean;
+                looped?: boolean;
               };
               if (
                 caughtUp(update.run) &&
@@ -1925,7 +1929,8 @@ function scheduleGenerationRecovery(
                     ),
                 };
               }
-              if (chunk.quote_cut === true) quoteCut = true;
+              if (chunk.looped === true) looped = true;
+              else if (chunk.quote_cut === true) quoteCut = true;
               if (chunk.usage) recoveryUsage = chunk.usage;
               if (chunk.timings) recoveryTimings = chunk.timings;
               if (typeof chunk.usage?.completion_tokens === "number") {

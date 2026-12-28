@@ -5,6 +5,21 @@ import type { DeepPartialMessageTree } from "../types";
 import type { en } from "./en.ts";
 
 export const pl = {
+  sourceCheck: {
+    start: "Sprawdź źródła",
+    stop: "Zatrzymaj",
+    running: "Sprawdzanie: {done} z {total}",
+    result: "Znalezione na podanych stronach: {good} z {total}",
+    failed: "Nie udało się sprawdzić. Spróbuj ponownie, gdy model będzie wolny.",
+    supported: "Strona to mówi:",
+    contradicted: "Strona mówi coś innego:",
+    missing: "Nie znaleziono na podanych stronach.",
+    numbers: "Strona o tym mówi, ale tych liczb tam nie ma: {numbers}.",
+    unsure: "Niejasne: przeczytaj stronę samodzielnie.",
+    unread: "Tej strony nie czytano w tym czacie.",
+    page: "(s. {page})",
+    caution: "Sprawdza używany model, który i tu może się mylić. W ważnych sprawach otwórz stronę.",
+  },
   answerReports: {
     pagesNotRead: "Strony wymienione tutaj, ale nigdy nieczytane w tym czacie: {pages}. Sprawdź je w dokumencie.",
     menu: "Zgłoś błąd",
@@ -83,6 +98,8 @@ export const pl = {
     contextFull: "Odpowiedź wypełniła okno kontekstu modelu",
     emptyReply: "Model zwrócił pustą odpowiedź",
     quoteCut: "Ta odpowiedź mogła skończyć się zbyt wcześnie",
+    looped: "Odpowiedź się powtarzała i została tu zatrzymana",
+    loopedRemedy: "Wygeneruj ją ponownie: nowa próba zwykle jest pełna",
     engineCrashed: "Silnik modelu uległ awarii lub został zamknięty. Załaduj model ponownie i spróbuj jeszcze raz.",
     engineStalled: "Model zatrzymał się przed końcem odpowiedzi. Spróbuj ponownie lub zmniejsz maksymalną liczbę tokenów.",
     engineNoFirstToken: "Model nie zaczął odpowiadać w czasie oczekiwania. Zwiększ go w Ustawienia > Czat, zmniejsz kontekst lub załaduj mniejszy model.",

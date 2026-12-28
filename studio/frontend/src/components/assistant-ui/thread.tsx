@@ -83,6 +83,7 @@ import { Reasoning, ReasoningGroup } from "@/components/assistant-ui/reasoning";
 import { researchReplyOwners } from "@/components/assistant-ui/research-reply-owners";
 import { Sources, SourcesGroup } from "@/components/assistant-ui/sources";
 import { UnreadPagesNote } from "@/components/assistant-ui/unread-pages-note";
+import { SourceCheck } from "@/features/source-check/source-check";
 import {
   proplessSlot,
   threadMessageKind,
@@ -293,7 +294,7 @@ import {
   type IncompleteReason,
   CANCELLED_REPLY_MESSAGE,
   INTERRUPTED_REPLY_MESSAGE,
-  incompleteRemedy,
+  incompleteRemedy as englishRemedy,
   isContinuableContent,
   isProviderReportedReason,
   modeAllowsContinuation,
@@ -8010,6 +8011,7 @@ const INCOMPLETE_LABEL_KEYS: Record<IncompleteReason, TranslationKey> = {
   context_window: "chatUi.contextFull",
   empty: "chatUi.emptyReply",
   quote_cut: "chatUi.quoteCut",
+  looped: "chatUi.looped",
 };
 
 /** An answer that was cut or stopped and can go on already has its own line, with the button to resume it.
@@ -8351,6 +8353,9 @@ function useContinuation() {
     startContinuation,
   };
 }
+
+const incompleteRemedy = (reason: IncompleteReason): string | null =>
+  reason === "looped" ? translate("chatUi.loopedRemedy") : englishRemedy(reason);
 
 const ContinueMessageBar: FC = () => {
   // Mount the full subscriptions only for the newest message to keep typing responsive.
@@ -8763,6 +8768,7 @@ const AssistantMessage: FC = () => {
                 </PartsWithRoundTail>
                 <SourcesGroup />
                 <UnreadPagesNote />
+                <SourceCheck />
                 <MessageHtmlArtifacts />
                 <ContinueMessageBar />
               </>

@@ -5,6 +5,21 @@ import type { DeepPartialMessageTree } from "../types";
 import type { en } from "./en.ts";
 
 export const nl = {
+  sourceCheck: {
+    start: "Bronnen controleren",
+    stop: "Stoppen",
+    running: "Controle: {done} van {total}",
+    result: "Gevonden op de genoemde pagina's: {good} van {total}",
+    failed: "De controle is mislukt. Probeer het opnieuw als het model vrij is.",
+    supported: "De pagina zegt het:",
+    contradicted: "De pagina zegt iets anders:",
+    missing: "Niet gevonden op de genoemde pagina's.",
+    numbers: "De pagina gaat erover, maar deze getallen staan er niet: {numbers}.",
+    unsure: "Onduidelijk: lees de pagina zelf.",
+    unread: "Die pagina is in deze chat niet gelezen.",
+    page: "(p. {page})",
+    caution: "Gedaan door het gebruikte model, dat zich ook hier kan vergissen. Open de pagina als het ertoe doet.",
+  },
   answerReports: {
     pagesNotRead: "Pagina's die hier genoemd worden maar in deze chat nooit gelezen zijn: {pages}. Controleer ze in het document.",
     menu: "Een fout melden",
@@ -83,6 +98,8 @@ export const nl = {
     contextFull: "Het antwoord vulde het contextvenster van het model",
     emptyReply: "Het model gaf een leeg antwoord",
     quoteCut: "Dit antwoord is misschien te vroeg geëindigd",
+    looped: "Het antwoord herhaalde zich en is hier gestopt",
+    loopedRemedy: "Genereer het opnieuw: een nieuwe poging komt meestal goed",
     engineCrashed: "De engine van het model is gecrasht of afgesloten. Laad het model opnieuw en probeer het nog eens.",
     engineStalled: "Het model liep vast voordat het antwoord klaar was. Probeer het opnieuw of verlaag het maximumaantal tokens.",
     engineNoFirstToken: "Het model begon niet binnen de wachttijd te antwoorden. Verhoog die bij Instellingen > Chat, verklein de context of laad een kleiner model.",

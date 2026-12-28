@@ -5,6 +5,21 @@ import type { DeepPartialMessageTree } from "../types";
 import type { en } from "./en.ts";
 
 export const zhCN = {
+  sourceCheck: {
+    start: "核对来源",
+    stop: "停止",
+    running: "正在核对：{done}/{total}",
+    result: "在所指页面中找到：{good}/{total}",
+    failed: "核对失败。请在模型空闲时重试。",
+    supported: "该页确实这样写：",
+    contradicted: "该页写的不同：",
+    missing: "在所指页面中未找到。",
+    numbers: "该页谈到了此事，但没有这些数字：{numbers}。",
+    unsure: "不明确：请自行阅读该页。",
+    unread: "本聊天中没有读过该页。",
+    page: "（第 {page} 页）",
+    caution: "由当前使用的模型核对，同样可能出错。重要内容请打开该页。",
+  },
   answerReports: {
     pagesNotRead: "此处提到但在本次聊天中从未读取的页码：{pages}。请在文档中核对。",
     menu: "报告错误",
@@ -83,6 +98,8 @@ export const zhCN = {
     contextFull: "回复已填满模型的上下文窗口",
     emptyReply: "模型返回了空回复",
     quoteCut: "此回复可能提前结束",
+    looped: "回答不断重复，已在此停止",
+    loopedRemedy: "请重新生成：再试一次通常就能完整",
     engineCrashed: "模型引擎已崩溃或被关闭。请重新加载模型后重试。",
     engineStalled: "模型在完成回答前停住了。请重试，或减少最大令牌数。",
     engineNoFirstToken: "模型未在等待时限内开始回答。可在 设置 > 聊天 中延长时限、缩小上下文或加载更小的模型。",

@@ -5,6 +5,21 @@ import type { DeepPartialMessageTree } from "../types";
 import type { en } from "./en.ts";
 
 export const ko = {
+  sourceCheck: {
+    start: "출처 확인",
+    stop: "중지",
+    running: "확인 중: {done} / {total}",
+    result: "표시된 페이지에서 찾음: {good} / {total}",
+    failed: "확인하지 못했습니다. 모델이 비면 다시 시도하세요.",
+    supported: "페이지에 이렇게 나옵니다:",
+    contradicted: "페이지에는 다르게 나옵니다:",
+    missing: "표시된 페이지에서 찾지 못했습니다.",
+    numbers: "페이지에 관련 내용은 있지만 다음 숫자는 없습니다: {numbers}.",
+    unsure: "분명하지 않습니다. 페이지를 직접 읽어 보세요.",
+    unread: "이 채팅에서 읽지 않은 페이지입니다.",
+    page: "({page}쪽)",
+    caution: "사용 중인 모델이 확인하며, 여기서도 틀릴 수 있습니다. 중요한 내용은 페이지를 열어 보세요.",
+  },
   answerReports: {
     pagesNotRead: "여기에 언급되었지만 이 채팅에서 읽은 적이 없는 페이지: {pages}. 문서에서 확인하세요.",
     menu: "오류 신고",
@@ -83,6 +98,8 @@ export const ko = {
     contextFull: "응답이 모델의 컨텍스트 창을 가득 채웠습니다",
     emptyReply: "모델이 빈 응답을 반환했습니다",
     quoteCut: "이 응답은 일찍 끝났을 수 있습니다",
+    looped: "답변이 같은 말을 반복하여 여기서 중지했습니다",
+    loopedRemedy: "다시 생성해 보세요. 보통 새로 시도하면 끝까지 나옵니다",
     engineCrashed: "모델 엔진이 중단되었거나 닫혔습니다. 모델을 다시 불러온 뒤 재시도하세요.",
     engineStalled: "답변을 마치기 전에 모델이 멈췄습니다. 재시도하거나 최대 토큰 수를 줄이세요.",
     engineNoFirstToken: "대기 시간 안에 모델이 답변을 시작하지 않았습니다. 설정 > 채팅에서 시간을 늘리거나, 컨텍스트를 줄이거나, 더 작은 모델을 불러오세요.",

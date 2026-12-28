@@ -705,6 +705,7 @@ export function generationRecoveryMetadata(options: {
   lastEventSeq: number;
   lengthLimited: boolean;
   quoteCut?: boolean;
+  looped?: boolean;
   firstChunkAt?: number;
   totalChunks?: number;
   usage?: unknown;
@@ -718,6 +719,7 @@ export function generationRecoveryMetadata(options: {
     lastEventSeq,
     lengthLimited,
     quoteCut = false,
+    looped = false,
     firstChunkAt,
     totalChunks,
     usage,
@@ -744,6 +746,8 @@ export function generationRecoveryMetadata(options: {
     } else if (quoteCut) {
       // Must match the producer's stamp, or the server refuses the settle.
       next.incomplete = { reason: "quote_cut" };
+    } else if (looped) {
+      next.incomplete = { reason: "looped" };
     } else {
       next.incomplete = undefined;
     }

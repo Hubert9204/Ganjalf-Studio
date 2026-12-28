@@ -2678,7 +2678,7 @@ test("the chat's labels for a reply that ended early say what the English ones s
   );
   const block = thread.slice(thread.indexOf("const INCOMPLETE_LABEL_KEYS"));
   const keys = [...block.slice(0, block.indexOf("};")).matchAll(/(\w+): "chatUi\.(\w+)"/g)];
-  assert.equal(keys.length, 6);
+  assert.equal(keys.length, 7);
   for (const [, reason, key] of keys) {
     assert.equal(en.chatUi[key as keyof typeof en.chatUi], incompleteLabel(reason as never));
   }

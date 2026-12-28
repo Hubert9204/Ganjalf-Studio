@@ -5,6 +5,21 @@ import type { DeepPartialMessageTree } from "../types";
 import type { en } from "./en.ts";
 
 export const id = {
+  sourceCheck: {
+    start: "Periksa sumber",
+    stop: "Hentikan",
+    running: "Memeriksa: {done} dari {total}",
+    result: "Ditemukan di halaman yang disebut: {good} dari {total}",
+    failed: "Pemeriksaan gagal. Coba lagi saat model senggang.",
+    supported: "Halaman itu menyatakannya:",
+    contradicted: "Halaman itu menyatakan hal lain:",
+    missing: "Tidak ditemukan di halaman yang disebut.",
+    numbers: "Halaman itu membahasnya, tetapi angka ini tidak ada: {numbers}.",
+    unsure: "Tidak jelas: baca sendiri halamannya.",
+    unread: "Halaman itu tidak dibaca dalam obrolan ini.",
+    page: "(hal. {page})",
+    caution: "Dilakukan oleh model yang dipakai, yang juga bisa keliru di sini. Untuk hal penting, buka halamannya.",
+  },
   answerReports: {
     pagesNotRead: "Halaman yang disebut di sini tetapi tidak pernah dibaca di obrolan ini: {pages}. Periksa di dokumennya.",
     menu: "Laporkan kesalahan",
@@ -83,6 +98,8 @@ export const id = {
     contextFull: "Respons memenuhi jendela konteks model",
     emptyReply: "Model memberikan respons kosong",
     quoteCut: "Respons ini mungkin berakhir terlalu cepat",
+    looped: "Jawaban berulang-ulang dan dihentikan di sini",
+    loopedRemedy: "Buat ulang: percobaan baru biasanya utuh",
     engineCrashed: "Mesin model macet atau ditutup. Muat ulang model, lalu coba lagi.",
     engineStalled: "Model berhenti sebelum jawaban selesai. Coba lagi, atau kurangi token maksimum.",
     engineNoFirstToken: "Model tidak mulai menjawab dalam batas waktu tunggu. Naikkan di Pengaturan > Obrolan, kurangi konteks, atau muat model yang lebih kecil.",

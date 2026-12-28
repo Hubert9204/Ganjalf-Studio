@@ -24,14 +24,15 @@ import { providerCompactionPart } from "./provider-compaction.ts";
 /** Why a turn ended before the model was done. `context_window` is a `length` cut the same
  *  request can never fit into, hence its own reason. `empty` is a clean finish that produced
  *  nothing, which is a failure to report rather than an answer. `quote_cut` flags a
- *  possible mid-quote stop. */
+ *  possible mid-quote stop. `looped` is one Ganjalf ended because it repeated itself. */
 export type IncompleteReason =
   | "length"
   | "cancelled"
   | "interrupted"
   | "context_window"
   | "empty"
-  | "quote_cut";
+  | "quote_cut"
+  | "looped";
 
 export type IncompleteInfo = {
   reason: IncompleteReason;
@@ -58,6 +59,7 @@ const INCOMPLETE_REASONS: readonly IncompleteReason[] = [
   "context_window",
   "empty",
   "quote_cut",
+  "looped",
 ];
 
 /** Below this a shared boundary is likely coincidence, and trimming would eat output. */
@@ -117,6 +119,7 @@ const STATUS_REASON: Record<
   // Not `cancelled` (drops the stamped reason on reload) and not `error` (red box over the bar).
   empty: "length",
   quote_cut: "length",
+  looped: "length",
 };
 
 export function restoredAssistantStatus(
@@ -146,6 +149,7 @@ const INCOMPLETE_LABELS: Record<IncompleteReason, string> = {
   context_window: "Response filled the model's context window",
   empty: "The model returned an empty response",
   quote_cut: "This response may have ended early",
+  looped: "The response was repeating itself and was stopped here",
 };
 
 export function incompleteLabel(reason: IncompleteReason): string {
@@ -157,6 +161,8 @@ const INCOMPLETE_REMEDIES: Partial<Record<IncompleteReason, string>> = {
   empty: "Try again, or pick a different model",
   quote_cut:
     "The model may have emitted a special token while quoting it. Write special tokens with a space inside, like < |im_end|> or < end_of_turn>, ask the model to do the same, and try again",
+  // To go on from there is to go on repeating.
+  looped: "Regenerate it: a new try usually comes out whole",
 };
 
 export function incompleteRemedy(reason: IncompleteReason): string | null {

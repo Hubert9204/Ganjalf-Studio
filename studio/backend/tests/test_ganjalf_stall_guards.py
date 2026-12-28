@@ -149,6 +149,30 @@ def test_a_first_reply_that_echoes_itself_is_kept_as_cut(monkeypatch):
     assert len(payloads) == 1
 
 
+def test_an_answer_ended_for_repeating_itself_says_so(monkeypatch):
+    """Ended with a plain stop, it passed for a whole answer that broke off in the middle of a word."""
+    sys.path.insert(0, os.path.dirname(__file__))
+    import test_llama_cpp_tool_loop as h
+
+    words = [h._sse({"content": "In quattro_AI. "}) for _ in range(400)] + [h._done()]
+    asked = [{"role": "user", "content": "scrivi una guida all'orto"}]
+    tools = [{"type": "function", "function": {"name": "read_file"}}]
+    backend, payloads = h._backend_and_payloads(monkeypatch, [words])
+    events = h._run_tool_loop(backend, asked, tools, max_tool_iterations = 3, max_tokens = 4096)
+    assert len(payloads) == 1
+    assert [e for e in events if e.get("type") == "quote_cut"] == [
+        {"type": "quote_cut", "looped": True}
+    ]
+    shown = max((e["text"] for e in events if e.get("type") == "content"), key = len)
+    assert shown.count("quattro") < 120
+
+    # The same without tools, where nothing stopped it at all.
+    backend, _ = h._backend_and_payloads(monkeypatch, [words])
+    plain = list(backend.generate_chat_completion(messages = asked, max_tokens = 4096))
+    assert {"type": "quote_cut", "looped": True} in plain
+    assert max(len(one) for one in plain if isinstance(one, str)) < 1700
+
+
 def _creative_loop():
     from core.inference.tool_loop_controller import ToolLoopController
 

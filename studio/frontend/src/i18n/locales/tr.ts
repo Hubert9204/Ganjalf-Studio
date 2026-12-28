@@ -5,6 +5,21 @@ import type { DeepPartialMessageTree } from "../types";
 import type { en } from "./en.ts";
 
 export const tr = {
+  sourceCheck: {
+    start: "Kaynakları denetle",
+    stop: "Durdur",
+    running: "Denetleniyor: {done} / {total}",
+    result: "Belirtilen sayfalarda bulunan: {good} / {total}",
+    failed: "Denetim yapılamadı. Model boş olduğunda yeniden deneyin.",
+    supported: "Sayfa bunu söylüyor:",
+    contradicted: "Sayfa başka bir şey söylüyor:",
+    missing: "Belirtilen sayfalarda bulunamadı.",
+    numbers: "Sayfa bundan söz ediyor ama şu sayılar yok: {numbers}.",
+    unsure: "Net değil: sayfayı kendiniz okuyun.",
+    unread: "O sayfa bu sohbette okunmadı.",
+    page: "(s. {page})",
+    caution: "Kullanılan model yapıyor; burada da yanılabilir. Önemliyse sayfayı açın.",
+  },
   answerReports: {
     pagesNotRead: "Burada adı geçen ama bu sohbette hiç okunmayan sayfalar: {pages}. Belgeden kontrol edin.",
     menu: "Hata bildir",
@@ -83,6 +98,8 @@ export const tr = {
     contextFull: "Yanıt modelin bağlam penceresini doldurdu",
     emptyReply: "Model boş bir yanıt döndürdü",
     quoteCut: "Bu yanıt erken bitmiş olabilir",
+    looped: "Yanıt kendini yineliyordu ve burada durduruldu",
+    loopedRemedy: "Yeniden oluşturun: yeni deneme genellikle tam çıkar",
     engineCrashed: "Modelin motoru çöktü veya kapatıldı. Modeli yeniden yükleyip tekrar deneyin.",
     engineStalled: "Model yanıtı bitirmeden durdu. Tekrar deneyin veya en fazla token sayısını azaltın.",
     engineNoFirstToken: "Model bekleme süresi içinde yanıt vermeye başlamadı. Ayarlar > Sohbet bölümünden süreyi artırın, bağlamı küçültün veya daha küçük bir model yükleyin.",

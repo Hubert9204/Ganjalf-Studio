@@ -6,6 +6,21 @@ import type { DeepPartialMessageTree } from "../types";
 import type { en } from "./en.ts";
 
 export const ja = {
+  sourceCheck: {
+    start: "出典を確認",
+    stop: "停止",
+    running: "確認中: {done} / {total}",
+    result: "示されたページで見つかったもの: {good} / {total}",
+    failed: "確認できませんでした。モデルが空いたら再試行してください。",
+    supported: "ページにこう書かれています:",
+    contradicted: "ページの記述は異なります:",
+    missing: "示されたページには見つかりません。",
+    numbers: "ページに関連する記述はありますが、次の数値がありません: {numbers}。",
+    unsure: "はっきりしません。ページをご自身で確認してください。",
+    unread: "そのページはこのチャットで読まれていません。",
+    page: "({page} ページ)",
+    caution: "使用中のモデルによる確認で、誤ることもあります。重要なことはページを開いてください。",
+  },
   answerReports: {
     pagesNotRead: "ここで挙げられているものの、このチャットで読まれていないページ: {pages}。文書で確認してください。",
     menu: "間違いを報告",
@@ -84,6 +99,8 @@ export const ja = {
     contextFull: "応答がモデルのコンテキストウィンドウを埋めました",
     emptyReply: "モデルが空の応答を返しました",
     quoteCut: "この応答は途中で終わった可能性があります",
+    looped: "回答が同じ内容を繰り返したため、ここで停止しました",
+    loopedRemedy: "再生成してください。通常は次の試行で最後まで生成されます",
     engineCrashed: "モデルのエンジンが停止しました。モデルを再読み込みしてから、もう一度お試しください。",
     engineStalled: "回答の途中でモデルが止まりました。もう一度試すか、最大トークン数を減らしてください。",
     engineNoFirstToken: "待機時間内にモデルが回答を始めませんでした。設定 > チャットで時間を延ばすか、コンテキストを減らすか、小さいモデルを読み込んでください。",

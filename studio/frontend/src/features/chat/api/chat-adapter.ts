@@ -6117,6 +6117,7 @@ export function createOpenAIStreamAdapter(
       // Declared above the live metadata that reads it, or it is in its temporal dead zone.
       let contextWindowExceeded = false;
       let quoteCut = false;
+      let looped = false;
       // Provisional reason per yield since aborts skip terminal yields; a reported window outranks it.
       const liveCustom = () => ({
         ...reasoningDurationTracker.metadata(),
@@ -7524,6 +7525,12 @@ export function createOpenAIStreamAdapter(
                   toolStatusText || null,
                   serverCancel,
                 );
+                continue;
+              }
+
+              // Ganjalf: carried with quote_cut, for a page that does not know it.
+              if (chunk.looped) {
+                looped = true;
                 continue;
               }
 
@@ -9182,6 +9189,7 @@ export function createOpenAIStreamAdapter(
         const finalIncompleteReason =
           resolveIncompleteReason(incompleteReason, contextWindowExceeded) ??
           (quoteCut ? "quote_cut" : null) ??
+          (looped ? "looped" : null) ??
           // An empty clean stop would otherwise save as a blank complete bubble with no way out.
           (hasRenderableContent(finalContent) ? null : "empty");
         if (continuation && !producedReplyText && !finalIncompleteReason) {

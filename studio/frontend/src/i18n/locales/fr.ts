@@ -5,6 +5,21 @@ import type { DeepPartialMessageTree } from "../types";
 import type { en } from "./en.ts";
 
 export const fr = {
+  sourceCheck: {
+    start: "Vérifier les sources",
+    stop: "Arrêter",
+    running: "Vérification : {done} sur {total}",
+    result: "Trouvées dans les pages citées : {good} sur {total}",
+    failed: "La vérification a échoué. Réessayez quand le modèle est libre.",
+    supported: "La page le dit :",
+    contradicted: "La page dit autre chose :",
+    missing: "Introuvable dans les pages citées.",
+    numbers: "La page en parle, mais ces nombres n'y sont pas : {numbers}.",
+    unsure: "Pas clair : lisez la page vous-même.",
+    unread: "Cette page n'a pas été lue dans ce chat.",
+    page: "(p. {page})",
+    caution: "Fait par le modèle utilisé, qui peut aussi se tromper ici. Pour ce qui compte, ouvrez la page.",
+  },
   answerReports: {
     pagesNotRead: "Pages citées ici mais jamais lues dans cette conversation : {pages}. Vérifiez-les dans le document.",
     menu: "Signaler une erreur",
@@ -83,6 +98,8 @@ export const fr = {
     contextFull: "La réponse a rempli la fenêtre de contexte du modèle",
     emptyReply: "Le modèle a renvoyé une réponse vide",
     quoteCut: "Cette réponse s'est peut-être terminée trop tôt",
+    looped: "La réponse se répétait et a été arrêtée ici",
+    loopedRemedy: "Régénérez-la : un nouvel essai aboutit en général",
     engineCrashed: "Le moteur du modèle a planté ou a été fermé. Rechargez le modèle, puis réessayez.",
     engineStalled: "Le modèle s'est figé avant la fin de la réponse. Réessayez ou réduisez le nombre maximal de tokens.",
     engineNoFirstToken: "Le modèle n'a pas commencé à répondre dans le délai d'attente. Augmentez-le dans Paramètres > Chat, réduisez le contexte ou chargez un modèle plus petit.",

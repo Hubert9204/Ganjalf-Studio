@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  claimsOf,
+  judge,
+  numbersNotThere,
+  question,
+  sentences,
+} from "../src/features/source-check/claims.ts";
+
+const said = (text: string) => ({ type: "text", text });
+const search = (...found: [string, number, string][]) => ({
+  type: "tool-call",
+  toolName: "search_knowledge_base",
+  result: `x__RAG_SOURCES__:${JSON.stringify(
+    found.map(([filename, page, text]) => ({ filename, page, text, chunkId: `${filename}${page}` })),
+  )}`,
+});
+const PUMP: [string, number, string] = [
+  "Pompa_QA77.pdf",
+  2,
+  "Sostituire la tenuta ogni 6400 ore.\nIngrassare i cuscinetti ogni 900 ore con 14 g di\ngrasso. Portata 4,2 m3/h, massimo 1.500 giri/min.",
+];
+const claim = (text: string) => claimsOf([[search(PUMP), said(text)]])[0];
+const reply = (verdict: string, quote = "") => JSON.stringify({ verdict, quote });
+
+test("the sentences that name a page read here are the ones to check", () => {
+  const answer = [
+    "## Manutenzione",
+    "La pompa va controllata spesso. La tenuta si cambia ogni 6400 ore (pag. 2). Vedi anche il manuale.",
+    "- I cuscinetti vogliono 14 g di grasso ogni 900 ore. (Pompa_QA77.pdf, p. 2)",
+    "| Portata | 4,2 m³/h a pagina 2 del manuale |",
+    "```\nil valore è a pagina 2 del file\n```",
+    "Altro a pagina 2.",
+  ].join("\n");
+  assert.deepEqual(
+    claimsOf([[search(PUMP), said(answer)]]).map((one) => one.text),
+    [
+      "La tenuta si cambia ogni 6400 ore (pag. 2).",
+      "I cuscinetti vogliono 14 g di grasso ogni 900 ore. (Pompa_QA77.pdf, p. 2)",
+      "Portata | 4,2 m³/h a pagina 2 del manuale",
+    ],
+  );
+  assert.deepEqual(claimsOf([[said("La tenuta si cambia ogni 6400 ore, pagina 2.")]]), []);
+});
+
+test("an abbreviation does not end a sentence", () => {
+  assert.deepEqual(sentences("Come si vede a pag. 12 e in fig. 3 il valore sale. Poi scende."), [
+    "Come si vede a pag. 12 e in fig. 3 il valore sale.",
+    "Poi scende.",
+  ]);
+});
+
+test("the passages are those of the page, and of the file when it is named", () => {
+  const other: [string, number, string] = ["Motore.pdf", 2, "Il motore assorbe 2,6 A."];
+  const messages = [[search(PUMP, other)], [said("Secondo Motore.pdf, pagina 2, assorbe 2,6 A in tutto.")]];
+  assert.deepEqual(claimsOf(messages)[0].passages.map((one) => one.filename), ["Motore.pdf"]);
+  const unnamed = claimsOf([[search(PUMP, other), said("A pagina 2 si legge che assorbe 2,6 A.")]])[0];
+  assert.equal(unnamed.passages.length, 2);
+  assert.match(question(unnamed), /\[Motore\.pdf, page 2\]\nIl motore/);
+  const unread = claimsOf([[search(PUMP), said("A pagina 9 si legge che assorbe 2,6 A.")]])[0];
+  assert.equal(judge(unread, reply("supported", "Il motore assorbe 2,6 A.")).verdict, "unread");
+});
+
+test("a yes counts only with words that are in the page", () => {
+  const good = claim("La tenuta si cambia ogni 6400 ore, pagina 2.");
+  assert.deepEqual(judge(good, reply("supported", "sostituire la tenuta ogni 6400 ore")), {
+    verdict: "supported",
+    quote: "sostituire la tenuta ogni 6400 ore",
+    page: 2,
+  });
+  // Broken over two lines in the PDF.
+  const broken = claim("Servono 14 g di grasso per i cuscinetti, pagina 2.");
+  assert.equal(judge(broken, reply("supported", "ogni 900 ore con 14 g di grasso")).verdict, "supported");
+  assert.equal(judge(good, reply("supported", "la tenuta dura 6400 ore di lavoro")).verdict, "unsure");
+  assert.equal(judge(good, reply("supported")).verdict, "unsure");
+  assert.equal(judge(good, "Yes, it is supported.").verdict, "unsure");
+});
+
+test("a yes with a number the page does not have is not a yes", () => {
+  const wrong = claim("La tenuta si cambia ogni 4600 ore, pagina 2.");
+  assert.deepEqual(judge(wrong, reply("supported", "Sostituire la tenuta ogni 6400 ore")).numbers, ["4600"]);
+  assert.equal(judge(wrong, reply("contradicted", "Sostituire la tenuta ogni 6400 ore")).verdict, "contradicted");
+  assert.equal(judge(wrong, reply("contradicted", "mai scritto qui dentro")).verdict, "missing");
+  assert.equal(judge(wrong, `<think>x</think>${reply("missing")}`).verdict, "missing");
+});
+
+test("a number written in another way is the same number", () => {
+  assert.deepEqual(numbersNotThere(claim("Il massimo è 1500 giri con 4.2 m3/h, a pagina 2.")), []);
+  assert.deepEqual(numbersNotThere(claim("In Pompa_QA77.pdf, pagina 2, ci sono due valori.")), []);
+  assert.deepEqual(numbersNotThere(claim("A pagina 2 il massimo è 1.600 giri con 4,3 m³/h.")), ["1.600", "4,3"]);
+});
