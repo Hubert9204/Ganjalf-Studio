@@ -128,7 +128,7 @@ Un solo elenco per tutto Ganjalf: che cosa è rimasto aperto, che cosa serve per
 | H2 | Test che falliscono a caso. `test_orchestrator_unload_cancel`: causa corretta a monte, 50 giri su 50 verdi (121 test ciascuno). Resta `find-in-page` su Windows. Quello della velocità con le formule si ripete quando la macchina è occupata | 2 | media | in parte |  | causa trovata, 50 giri verdi | test |  |  |
 | H3 | Controlli mai verdi: le immagini Docker (ROCm, Blackwell), `Notebooks CI` e `Desktop app clean machine`. Sono stati spenti a mano, non girano più: pubblicano su account che questo progetto non ha | 2 | media | decisione | | tolti, o riaccesi con le credenziali giuste | test | | |
 | H4 | Windows, WSL, Docker, Mac con un utente vero | 3 | media | aperto | le macchine | | | | mancano le macchine |
-| H5 | Aggiornamento interrotto a metà e installazione pulita | 2 | alta | in parte | | interrotto in tre punti, sempre recuperato | test | | |
+| H5 | Aggiornamento interrotto a metà. Provati quattro casi con lo script vero e un installatore finto: a server spento e codice ancora vecchio, a codice nuovo e niente installato, a metà installazione, a installazione fallita. Trovato e corretto un quinto: interrotta a metà e riportata alla versione di prima, partiva con metà della nuova. Sul PC nessuna interruzione vera è stata provocata | 2 | alta | chiuso | | interrotto in tre punti, sempre recuperato | test (5) | seguente | |
 | H6 | Prova di un aggiornamento con pacchetti nuovi, di un avvio non riuscito e della porta occupata, sul PC | 3 | media | da provare | | | modello | | |
 | H7 | Giochi generati: avvio su Windows, fluidità sulla RTX 4060 | 3 | bassa | da provare | | | modello | | |
 

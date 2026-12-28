@@ -288,6 +288,9 @@ if [ "$(cat "$INSTALLED_MARKER" 2>/dev/null || true)" != "$WANTED_MARKER" ]; the
   # Saved first, so an install that fails is retried with the same profile.
   mkdir -p "$UNSLOTH_STUDIO_HOME"
   echo "$PROFILE" > "$PROFILE_FILE"
+  # From here until it is done nothing is installed for certain: stopped halfway (a power cut) and then taken back to
+  # the version of before, it would have found that version's marker and started with half of the new one.
+  rm -f "$INSTALLED_MARKER"
   if [ "$PROFILE" = "remote" ]; then
     echo "Profile: remote providers only (no PyTorch, llama.cpp, whisper.cpp or audio.cpp)."
     (cd "$REPO_DIR" && UNSLOTH_SKIP_AUTOSTART=1 UNSLOTH_NO_TORCH=1 UNSLOTH_SKIP_LLAMA_INSTALL=1 \
