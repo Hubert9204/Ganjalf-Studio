@@ -387,6 +387,41 @@ def _plain_run(argv, workdir, **kwargs):
     return done.returncode, (done.stdout + done.stderr).decode("utf-8", "replace")
 
 
+@pytest.mark.parametrize(
+    "written, run",
+    [
+        ("tran 5m", "tran 0.005m 5m"),
+        ("tran 0 5m", "tran 0.005m 5m"),
+        ("TRAN 0 2 1 1m", "tran 0.002 2 1 1m"),
+        ("tran 10u 5m", "tran 10u 5m"),
+        ("tran 0.5u 5m", "tran 0.5u 5m"),
+        ("tran 0 0", "tran 0 0"),
+        ("ac dec 50 10 1meg", "ac dec 50 10 1meg"),
+    ],
+)
+def test_a_transient_without_a_step_is_given_one(written, run):
+    assert circuit._with_a_step(written) == run
+
+
+@pytest.mark.skipif(programs.find("ngspice") is None, reason = "ngspice is not installed")
+def test_what_an_amplifier_was_refused_for(monkeypatch, tmp_path):
+    """Seen live: 'TSTEP is invalid', and a measure of vdb(v(out))."""
+    said = circuit.simulate(
+        {
+            "name": "amp",
+            "netlist": "V1 in 0 dc 0 ac 1 sin(0 0.1 1k)\nE1 out 0 in fb 1e5\nR2 out fb 42.3k\nR1 fb 0 4.7k",
+            "analyses": ["ac dec 10 10 10k", "tran 0 5m"],
+            "signals": ["v(out)"],
+            "measures": ["ac gain max vdb(v(out))", "tran top max v(out)"],
+        },
+        str(tmp_path),
+    )
+    assert said["ok"], said
+    text = json.dumps(said)
+    assert "TSTEP" not in text and "measures_without_a_result" not in said
+    assert '"gain": 19.999' in text
+
+
 @pytest.mark.skipif(programs.find("ngspice") is None, reason = "ngspice is not installed")
 def test_the_real_ngspice(monkeypatch, tmp_path):
     monkeypatch.setattr(programs, "run", _plain_run)

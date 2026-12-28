@@ -411,6 +411,20 @@ def _said(output: str) -> list[str]:
     return list(seen)[:12]
 
 
+_TRAN = re.compile(r"^tran\s+(?:([\d.]+\w*)|0\w*\s+([\d.]+\w*)((?:\s+\S+){0,2}))$", re.IGNORECASE)
+_SIZE = re.compile(r"^(\d*\.?\d+(?:e[+-]?\d+)?)(\w*)$", re.IGNORECASE)
+
+
+def _with_a_step(analysis: str) -> str:
+    """'tran 5m' and 'tran 0 5m' are how another simulator writes it: ngspice wants the step first."""
+    match = _TRAN.match(analysis.strip())
+    stop = (match.group(1) or match.group(2)) if match else ""
+    size = _SIZE.match(stop)
+    if size is None or float(size.group(1)) == 0:
+        return analysis
+    return f"tran {float(size.group(1)) / 1000:.6g}{size.group(2)} {stop}{match.group(3) or ''}"
+
+
 def simulate(
     arguments: dict,
     workdir: str,
@@ -419,6 +433,7 @@ def simulate(
     workdir = os.path.realpath(workdir)
     program, reads = programs.need("ngspice", "ngspice")
     analyses = _strings(arguments.get("analyses"), "analyses", _ANALYSIS, 8)
+    analyses = [_with_a_step(a) for a in analyses]
     if not analyses:
         raise EngineeringError(f"analyses is missing: one or more of {', '.join(_KINDS)}")
     signals = _strings(arguments.get("signals"), "signals", _EXPRESSION, 12)
@@ -427,6 +442,10 @@ def simulate(
     if not signals and any(a.split()[0].lower() in ("ac", "dc", "tran") for a in analyses):
         raise EngineeringError("signals is missing: what to look at, e.g. ['v(out)']")
     measures = _strings(arguments.get("measures"), "measures", _MEASURE, 20)
+    # vdb(v(out)) is vdb(out).
+    measures = [
+        re.sub(r"\bv(db|m|p|r|i)\(v\(([^()]+)\)\)", r"v\1(\2)", m, flags = re.I) for m in measures
+    ]
     at = arguments.get("at") or []
     plain = all(
         isinstance(f, (int, float)) and not isinstance(f, bool) and f > 0 for f in at or [1]
