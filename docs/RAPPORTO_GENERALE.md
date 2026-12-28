@@ -263,7 +263,7 @@ La crescita dall'87 all'89% non è di Ganjalf. Dopo un'ora di lavoro continuo Ga
 
 - Le spiegazioni lunghe delle impostazioni di esecuzione, i suggerimenti e avvisi delle pagine Immagini e Video, l'avviso di caricamento del modello e alcune frasi dei progetti sono ancora in inglese (H1).
 - Ragionamenti lunghi sulla geometria: diversi minuti prima di scrivere il pezzo 3D, anche con lo strumento giusto e un esempio pronto.
-- L'indirizzo Cloudflare può farsi attendere: il 28 dicembre dopo le 17:54 il primo tentativo non è arrivato in dieci minuti, un altro in circa otto. Il tunnel è attivo, manca il nome nei DNS di Cloudflare; Ganjalf non può accelerarlo. L'alternativa è A2.
+- L'indirizzo Cloudflare può farsi attendere: il 28 dicembre dopo le 17:54 il primo tentativo non è arrivato in dieci minuti, un altro in meno di dieci. Il tunnel è attivo, manca il nome nei DNS di Cloudflare; Ganjalf non può accelerarlo. L'alternativa è A2.
 - Fra uno strumento e l'altro Qwen a volte scrive in inglese anche dopo il promemoria; la risposta finale è in italiano.
 
 ## Prove automatiche
