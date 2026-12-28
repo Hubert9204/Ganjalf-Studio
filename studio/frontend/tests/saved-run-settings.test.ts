@@ -547,7 +547,7 @@ test("while a set is pinned, picking or loading another uses it once", () => {
   assert.match(page, /Always load with these settings/);
   assert.match(
     page,
-    /<Checkbox\s+id=\{alwaysLoadId\}[\s\S]{0,1600}<\/label>\s*<p\s+id=\{saveStatusId\}[\s\S]{0,500}\{saveStatus\}\s*<\/p>\s*<\/div>/,
+    /<Checkbox\s+id=\{alwaysLoadId\}[\s\S]{0,1600}<\/label>\s*<p\s+id=\{saveStatusId\}[\s\S]{0,500}<PanelText>\{saveStatus\}<\/PanelText>\s*<\/p>\s*<\/div>/,
   );
   assert.match(
     page,

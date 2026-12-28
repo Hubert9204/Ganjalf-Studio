@@ -3,6 +3,7 @@
 
 import { AdvancedGpuSlider } from "./advanced-gpu-slider";
 // eslint-disable-next-line no-restricted-imports -- leaf import; the UI barrels would cycle.
+import { PanelText } from "@/i18n/panel-text";
 import { VramBudgetControl } from "@/features/settings/components/vram-budget-control";
 import { ArrowTurnBackwardIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -470,7 +471,7 @@ function ChatTemplateSetting({
   return (
     <div className={ROW_CLASS}>
       <div className="flex min-w-0 items-center gap-1.5">
-        <span className={LABEL_CLASS}>Chat Template</span>
+        <span className={LABEL_CLASS}><PanelText>Chat Template</PanelText></span>
         <InfoHint>
           {readOnly
             ? "Preview the model's chat template. This backend cannot take a custom one."
@@ -490,7 +491,7 @@ function ChatTemplateSetting({
           className={`h-8 px-3.5 text-ui-13 ${CONTROL_SURFACE}`}
           onClick={onEditTemplate}
         >
-          {readOnly ? "View" : "Edit"}
+          <PanelText>{readOnly ? "View" : "Edit"}</PanelText>
         </Button>
       </div>
     </div>
@@ -629,7 +630,7 @@ function GgufContextLengthSetting({
   const label = (
     // The hint and reset float after the label, so the slider's left gap counts from its text.
     <div className="relative flex shrink-0 items-center">
-      <span className={LABEL_CLASS}>Context</span>
+      <span className={LABEL_CLASS}><PanelText>Context</PanelText></span>
       <span className="absolute left-full ml-1.5 flex items-center gap-1">
         <InfoHint>
           The model&apos;s context window. Auto (a full bar) picks one that
@@ -859,7 +860,7 @@ function GpuMemorySettings({
     <>
       <div className={isDiffusion ? "hidden" : ROW_CLASS}>
         <div className="flex min-w-0 items-center gap-1.5">
-          <span className={LABEL_CLASS}>GPU Memory</span>
+          <span className={LABEL_CLASS}><PanelText>GPU Memory</PanelText></span>
           <InfoHint>
             <div className="flex flex-col gap-1.5">
               <div>
@@ -899,8 +900,8 @@ function GpuMemorySettings({
             <SelectValue />
           </SelectTrigger>
           <SelectContent className="menu-soft-surface ring-0 border-0 rounded-lg">
-            <SelectItem value="auto">Default</SelectItem>
-            <SelectItem value="manual">Manual</SelectItem>
+            <SelectItem value="auto"><PanelText>Default</PanelText></SelectItem>
+            <SelectItem value="manual"><PanelText>Manual</PanelText></SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -1123,7 +1124,7 @@ function MlxOffloadSettings({
             <SelectValue />
           </SelectTrigger>
           <SelectContent className="menu-soft-surface ring-0 border-0 rounded-lg">
-            <SelectItem value="auto">Default</SelectItem>
+            <SelectItem value="auto"><PanelText>Default</PanelText></SelectItem>
             <SelectItem value="manual" disabled={!isManual && !decided}>
               Manual
             </SelectItem>
@@ -1164,7 +1165,7 @@ function AdvancedSettingsToggle({
     <div className={ROW_CLASS}>
       <div className="flex min-w-0 items-center gap-1.5">
         <span className="min-w-0 text-ui-13 font-medium leading-[1.25] tracking-nav text-muted-foreground">
-          Advanced settings
+          <PanelText>Advanced settings</PanelText>
         </span>
         <InfoHint>
           Extra options for how the model loads. Ganjalf already picks the best
@@ -1212,7 +1213,7 @@ function AdvancedGroup({
   return (
     <section aria-label={title} className="space-y-3 pt-2">
       <h3 className="text-ui-10 font-semibold uppercase leading-none tracking-wider text-muted-foreground">
-        {title}
+        <PanelText>{title}</PanelText>
       </h3>
       <div className="space-y-5">{children}</div>
     </section>
@@ -1241,7 +1242,7 @@ function VisionRow({
   return (
     <div className={ROW_CLASS}>
       <div className="flex min-w-0 items-center gap-1.5">
-        <span className={LABEL_CLASS}>Vision</span>
+        <span className={LABEL_CLASS}><PanelText>Vision</PanelText></span>
         <InfoHint>{hint}</InfoHint>
       </div>
       <Switch
@@ -1275,7 +1276,7 @@ function ReasoningBudgetRows({
     <>
       <div className={ROW_CLASS}>
         <div className="flex min-w-0 items-center gap-1.5">
-          <span className={LABEL_CLASS}>Reasoning Budget</span>
+          <span className={LABEL_CLASS}><PanelText>Reasoning Budget</PanelText></span>
           <InfoHint>{hint}</InfoHint>
         </div>
         {/* Blank, not -1: a literal -1 made the next digit typed read -15 and clamp back. */}
@@ -1306,7 +1307,7 @@ function ReasoningBudgetRows({
 
       <div className={ROW_CLASS}>
         <div className="flex min-w-0 items-center gap-1.5">
-          <span className={LABEL_CLASS_WRAP}>Reasoning Budget Message</span>
+          <span className={LABEL_CLASS_WRAP}><PanelText>Reasoning Budget Message</PanelText></span>
           <InfoHint>
             Optional text added before the end-of-thinking tag when the budget
             runs out.
@@ -1496,7 +1497,7 @@ function MlxSpeculativeRows({
     <>
       <div className={ROW_CLASS}>
         <div className="flex min-w-0 items-center gap-1.5">
-          <span className={LABEL_CLASS_WRAP}>Speculative Decoding</span>
+          <span className={LABEL_CLASS_WRAP}><PanelText>Speculative Decoding</PanelText></span>
           <InfoHint>
             Faster generation. Auto uses the first cached drafter (an MTP head
             or assistant, then DFlash2, DFlash, DSpark, EAGLE-3), tunes the
@@ -2304,7 +2305,7 @@ function GgufAdvancedSettings({
       <AdvancedGroup title="Speed">
       <div className={ROW_CLASS}>
         <div className="flex min-w-0 items-center gap-1.5">
-          <span className={LABEL_CLASS_WRAP}>Speculative Decoding</span>
+          <span className={LABEL_CLASS_WRAP}><PanelText>Speculative Decoding</PanelText></span>
           <InfoHint>
             Faster generation. Auto picks the best strategy for the model and
             platform, or choose one to force it. DSpark and DFlash download a
@@ -2745,7 +2746,7 @@ function ExtraArgsRow({
   return (
     <div className="space-y-2">
       <div className="flex min-w-0 items-center gap-1.5">
-        <span className={LABEL_CLASS}>Extra Arguments</span>
+        <span className={LABEL_CLASS}><PanelText>Extra Arguments</PanelText></span>
         <InfoHint>
           <div className="flex flex-col gap-1.5">
             <div>
@@ -4774,7 +4775,7 @@ export function ModelConfigPage({
             }
             className="shrink-0 cursor-pointer select-none text-ui-12 text-foreground/80 peer-disabled:cursor-default peer-disabled:opacity-70"
           >
-            {variant === "sidebar" ? "Always load" : "Always load with these settings"}
+            <PanelText>{variant === "sidebar" ? "Always load" : "Always load with these settings"}</PanelText>
           </label>
           <p
             id={saveStatusId}
@@ -4783,7 +4784,7 @@ export function ModelConfigPage({
             className="ml-auto min-w-0 truncate text-ui-11 leading-snug text-muted-foreground data-[state=dirty]:text-amber-600 dark:data-[state=dirty]:text-amber-400"
             title={saveStatus || undefined}
           >
-            {saveStatus}
+            <PanelText>{saveStatus}</PanelText>
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -4804,7 +4805,7 @@ export function ModelConfigPage({
             }
             onClick={handleRun}
           >
-            {primaryActionLabel}
+            <PanelText>{primaryActionLabel}</PanelText>
           </Button>
           {/* Saves without loading; an edited Default becomes its custom setting. */}
           <Button
@@ -4822,7 +4823,7 @@ export function ModelConfigPage({
             }
             onClick={onSaveClick}
           >
-            Save
+            <PanelText>Save</PanelText>
           </Button>
           <Button
             type="button"
@@ -4837,7 +4838,7 @@ export function ModelConfigPage({
             }
             onClick={() => pickSet(pinnedSet)}
           >
-            Reset all
+            <PanelText>Reset all</PanelText>
           </Button>
           {target.isGguf && (
             <SharedRunConfigControls

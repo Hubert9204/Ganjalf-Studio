@@ -2,6 +2,7 @@
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
 import type { ReactNode, Ref } from "react";
+import { usePanelText } from "@/i18n/panel-text";
 import { InfoHint } from "@/components/ui/info-hint";
 import { Slider } from "@/components/ui/slider";
 import { useSliderDraft } from "@/hooks/use-slider-draft";
@@ -43,11 +44,12 @@ export function AdvancedGpuSlider({
 }) {
   const { draft, sliderProps } = useSliderDraft(value, onChange, onDraft);
   const shown = draft ?? value;
+  const name = usePanelText()(label);
   return (
     <div className="space-y-2">
       <div className={ROW_CLASS}>
         <div className="flex min-w-0 items-center gap-1.5">
-          <span className={LABEL_CLASS}>{label}</span>
+          <span className={LABEL_CLASS}>{name}</span>
           {info && <InfoHint>{info}</InfoHint>}
         </div>
         <NumericValueInput
@@ -58,7 +60,7 @@ export function AdvancedGpuSlider({
           step={step}
           onChange={onChange}
           displayValue={format?.(shown)}
-          ariaLabel={label}
+          ariaLabel={name}
           className={NUMBER_INPUT_CLASS}
           fixedWidth={true}
           size={8}
@@ -70,7 +72,7 @@ export function AdvancedGpuSlider({
         max={max}
         step={step}
         {...sliderProps}
-        aria-label={label}
+        aria-label={name}
         disabled={disabled}
       />
     </div>

@@ -23,6 +23,10 @@ const { MemoryEstimateRow } = loadWithStubs<typeof MemoryEstimateModule>(
     "react/jsx-runtime": jsxRuntime,
     "@hugeicons/react": { HugeiconsIcon },
     "@/lib/chevron-icons": chevronIcons,
+    // English: the text is its own label.
+    "@/i18n/panel-text": {
+      PanelText: ({ children }: { children: React.ReactNode }) => children,
+    },
     "../model-config/memory-fit": memoryFit,
     "@/components/ui/tooltip": {
       Tooltip: ({ children }: { children: React.ReactNode }) => children,

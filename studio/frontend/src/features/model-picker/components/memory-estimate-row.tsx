@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { PanelText } from "@/i18n/panel-text";
 import { ChevronDownStandardIcon } from "@/lib/chevron-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -96,7 +97,7 @@ function MemoryFigure({
   return (
     <div className="flex min-h-8 min-w-0 items-center justify-between gap-3">
       <span className="text-ui-13 font-medium leading-[1.25] tracking-nav text-muted-foreground">
-        {label}
+        <PanelText>{label}</PanelText>
       </span>
       <Tooltip>
         <TooltipTrigger asChild>
@@ -174,7 +175,7 @@ function MemoryEstimateHeader({
     >
       <span className="flex min-w-0 items-center gap-2">
         <span className="min-w-0 text-ui-13 font-medium leading-[1.25] tracking-nav text-foreground">
-          Estimated Memory Usage
+          <PanelText>Estimated Memory Usage</PanelText>
         </span>
         <span className="shrink-0 rounded-md bg-[rgb(0_0_0_/_calc(0.04*var(--contrast-wash-gain,1)))] px-1.5 py-0.5 text-ui-10 font-medium uppercase tracking-wide text-muted-foreground dark:bg-muted">
           Beta
@@ -408,7 +409,7 @@ export function MemoryEstimateRow({
           data-memory-advisory=""
           className={`mt-1.5 text-pretty text-ui-12 leading-relaxed ${advisory.tone === "warn" ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground"}`}
         >
-          {advisory.text}
+          <PanelText>{advisory.text}</PanelText>
         </p>
       )}
     </div>

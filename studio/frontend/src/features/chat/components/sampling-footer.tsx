@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { PanelText } from "@/i18n/panel-text";
 import { Button } from "@/components/ui/button";
 import type { Checkbox } from "@/components/ui/checkbox";
 import { authFetch } from "@/features/auth";
@@ -213,7 +214,7 @@ export default function SamplingFooter({
             htmlFor={rememberId}
             className="cursor-pointer select-none truncate text-ui-13 text-foreground"
           >
-            Remember for this model
+            <PanelText>Remember for this model</PanelText>
           </label>
         </div>
         <p
@@ -222,7 +223,7 @@ export default function SamplingFooter({
           data-state={status === "Unsaved changes" ? "dirty" : undefined}
           className="pt-1 pl-6 text-ui-11 leading-snug text-muted-foreground empty:pt-0 data-[state=dirty]:text-amber-600 dark:data-[state=dirty]:text-amber-400"
         >
-          {status}
+          <PanelText>{status ?? ""}</PanelText>
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
@@ -234,7 +235,7 @@ export default function SamplingFooter({
             disabled={!loaded || busy}
             onClick={remember ? save : forget}
           >
-            {remember ? "Save settings" : "Forget settings"}
+            <PanelText>{remember ? "Save settings" : "Forget settings"}</PanelText>
           </Button>
         )}
         <Button
@@ -245,7 +246,7 @@ export default function SamplingFooter({
           disabled={busy}
           onClick={reset}
         >
-          Reset
+          <PanelText>Reset</PanelText>
         </Button>
       </div>
     </div>

@@ -102,7 +102,7 @@ test("the sidebar puts the context reset beside the number; the picker keeps it 
 test("the context slider's left gap counts from the label text, with a tighter right gap", () => {
   assert.match(
     panelCode,
-    /const label = \( \/\/ .*? <div className="relative flex shrink-0 items-center"> <span className=\{LABEL_CLASS\}>Context<\/span> <span className="absolute left-full ml-1\.5 flex items-center gap-1">/,
+    /const label = \( \/\/ .*? <div className="relative flex shrink-0 items-center"> <span className=\{LABEL_CLASS\}><PanelText>Context<\/PanelText><\/span> <span className="absolute left-full ml-1\.5 flex items-center gap-1">/,
   );
   assert.match(
     panelCode,

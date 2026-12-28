@@ -41,7 +41,7 @@ function groupLines(title: string): { gate: string; body: string } {
 test("the diffusion runner has no slots or drafter argument, so the Speed group is not offered", () => {
   const speed = groupLines("Speed");
   assert.equal(speed.gate, "{!isDiffusion && (");
-  assert.ok(speed.body.includes(">Speculative Decoding</span>"));
+  assert.ok(speed.body.includes(">Speculative Decoding</PanelText></span>"));
   assert.ok(speed.body.includes("<ParallelSlotsRow"));
 });
 

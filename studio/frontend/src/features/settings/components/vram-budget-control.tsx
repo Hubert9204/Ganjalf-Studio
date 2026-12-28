@@ -3,6 +3,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
+import { PanelText } from "@/i18n/panel-text";
 import { InfoHint } from "@/components/ui/info-hint";
 import { usePlatformStore } from "@/config/env";
 // eslint-disable-next-line no-restricted-imports -- leaf import; the UI barrels would cycle.
@@ -197,9 +198,11 @@ export function VramBudgetControl({
           id={adviceId}
           className="flex items-center gap-1 text-ui-11 text-muted-foreground"
         >
-          {shownPercent > defaultPercent
-            ? "Above default: may run out of memory."
-            : "Below default: may run slower."}
+          <PanelText>
+            {shownPercent > defaultPercent
+              ? "Above default: may run out of memory."
+              : "Below default: may run slower."}
+          </PanelText>
           <InfoHint>
             {shownPercent > defaultPercent
               ? "Above the default leaves less headroom and may cause an out-of-memory error."
@@ -214,7 +217,7 @@ export function VramBudgetControl({
           onClick={resetBudget}
           className="text-ui-11 text-muted-foreground underline underline-offset-2 hover:text-foreground"
         >
-          Reset to the server default
+          <PanelText>Reset to the server default</PanelText>
         </button>
       )}
       {settings.reloadRequired && (

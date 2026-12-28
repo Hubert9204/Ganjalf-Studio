@@ -75,7 +75,7 @@ test("one Vision switch serves both halves of Advanced Settings, each with its o
   assert.ok(bodyOf("VisionRow").includes(wiring));
   assert.ok(gguf.includes("<VisionRow config={config} update={update} hint={GGUF_VISION_HINT} />"));
   assert.ok(mlx.includes("<VisionRow config={config} update={update} hint={MLX_VISION_HINT} />"));
-  assert.ok(bodyOf("VisionRow").includes(">Vision</span>"));
+  assert.ok(bodyOf("VisionRow").includes(">Vision</PanelText></span>"));
 
   const gateAbove = (index: number): string => {
     for (let i = index; i >= 0; i--) {

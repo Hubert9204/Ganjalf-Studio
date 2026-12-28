@@ -2,6 +2,7 @@
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
 import { THINKING_BUDGET_MAX, useThinkingBudgetStore } from "./stores/thinking-budget-store";
+import { PanelText, usePanelText } from "@/i18n/panel-text";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -214,12 +215,13 @@ export function ParamSlider({
     ? { value: [value], onValueChange: ([v]: number[]) => commit(v) }
     : draftProps;
   const shown = draft ?? value;
+  const name = usePanelText()(label);
   if (inline) {
     return (
       <div className="flex items-center gap-3">
         <div className="flex min-w-[calc(104px*var(--ui-space-scale,1))] shrink-0 items-center gap-1.5">
           <span className="text-ui-13 font-medium leading-[1.25] tracking-nav text-nav-fg">
-            {label}
+            {name}
           </span>
           {info && <InfoHint>{info}</InfoHint>}
         </div>
@@ -238,7 +240,7 @@ export function ParamSlider({
           step={step}
           onChange={onChange}
           displayValue={format?.(shown)}
-          ariaLabel={label}
+          ariaLabel={name}
           size={valueSize ?? 4}
           className="panel-number-input"
           disabled={disabled}
@@ -251,7 +253,7 @@ export function ParamSlider({
       <div className="flex min-h-8 items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-1.5">
           <span className="min-w-0 text-ui-13 font-medium leading-[1.25] tracking-nav text-nav-fg">
-            {label}
+            {name}
           </span>
           {info && <InfoHint>{info}</InfoHint>}
         </div>
@@ -262,7 +264,7 @@ export function ParamSlider({
           step={step}
           onChange={onChange}
           displayValue={format?.(shown)}
-          ariaLabel={label}
+          ariaLabel={name}
           size={valueSize ?? 4}
           className="panel-number-input"
           disabled={disabled}
@@ -365,7 +367,7 @@ function CollapsibleSection({
             rel="noopener noreferrer"
             className="inline-flex cursor-pointer items-center gap-1 leading-none transition-colors hover:text-nav-fg"
           >
-            <span>{label}</span>
+            <span><PanelText>{label}</PanelText></span>
             <HugeiconsIcon icon={LinkSquare02Icon} className="size-3" />
           </a>
           <button
@@ -387,7 +389,7 @@ function CollapsibleSection({
             onClick={onLabelClick ?? toggle}
             className="flex min-w-0 flex-1 cursor-pointer items-center text-left leading-none transition-colors hover:text-nav-fg"
           >
-            <span className="leading-none">{label}</span>
+            <span className="leading-none"><PanelText>{label}</PanelText></span>
           </button>
           <span className="flex shrink-0 items-center gap-1">
             {headerAction}
@@ -410,7 +412,7 @@ function CollapsibleSection({
           onClick={toggle}
           className={cn("cursor-pointer hover:text-nav-fg", headerClasses)}
         >
-          <span className="leading-none">{label}</span>
+          <span className="leading-none"><PanelText>{label}</PanelText></span>
           <span className="flex shrink-0 items-center leading-none">
             <HugeiconsIcon
               icon={ChevronDownStandardIcon}
@@ -1355,7 +1357,7 @@ export function ChatSettingsPanel({
                 title={presetSaveState.title}
                 aria-label={presetSaveState.title}
               >
-                {presetSaveState.buttonLabel}
+                <PanelText>{presetSaveState.buttonLabel}</PanelText>
               </Button>
               <Button
                 type="button"
@@ -1372,7 +1374,7 @@ export function ChatSettingsPanel({
                     : "No saved override to delete"
                 }
               >
-                Delete
+                <PanelText>Delete</PanelText>
               </Button>
             </div>
           </div>
@@ -1665,7 +1667,7 @@ export function ChatSettingsPanel({
               <div className="flex min-h-8 items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-1.5">
                   <span className="min-w-0 text-ui-13 font-medium leading-[1.25] tracking-nav text-nav-fg">
-                    Seed
+                    <PanelText>Seed</PanelText>
                   </span>
                   <InfoHint>
                     Pins the sampling draw so the same prompt and settings can

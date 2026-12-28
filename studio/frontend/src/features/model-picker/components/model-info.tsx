@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { PanelText } from "@/i18n/panel-text";
 import {
   useHfTokenStore,
   useOnlineStatus,
@@ -33,7 +34,7 @@ export function ModelInfo({ repoId }: { repoId: string }) {
     <dl className="space-y-2">
       {facts.map(([label, value]) => (
         <div key={label} className="flex items-baseline justify-between gap-3">
-          <dt className="shrink-0 text-ui-12 text-muted-foreground">{label}</dt>
+          <dt className="shrink-0 text-ui-12 text-muted-foreground"><PanelText>{label}</PanelText></dt>
           <dd className="min-w-0 break-all text-right text-ui-12 text-foreground">
             {value}
           </dd>
