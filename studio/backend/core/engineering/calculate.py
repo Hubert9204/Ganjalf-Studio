@@ -611,7 +611,10 @@ def simulate(
     if isinstance(given, str):
         given = [line for line in re.split(r"[;\n]", given) if line.strip()]
     if not isinstance(given, list) or not given or len(given) > _MAX_STEPS:
-        raise EngineeringError(f"steps is a list of 1 to {_MAX_STEPS} lines, 'name = expression'")
+        raise EngineeringError(
+            f"steps is a list of 1 to {_MAX_STEPS} lines, 'name = expression', given values included: "
+            '{"steps": ["R1 = 4.7 kohm", "R2 = R1*(10 - 1) in kohm"]}'
+        )
     steps, unread = [], []
     for number, text in enumerate(given, 1):
         try:

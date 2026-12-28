@@ -271,3 +271,10 @@ def test_only_the_first_of_a_row_is_named():
         {"steps": ["fc = 1/(15 kohm*100 nF)", "top = fc/(0.99*0.9)", "low = fc/(1.01*1.1)"]}
     )
     assert said["note"].startswith("fc: ")
+
+
+def test_values_without_steps_are_answered_with_an_example_that_works():
+    with pytest.raises(programs.EngineeringError) as said:
+        calculate.simulate({"Av": "10 (adimensionale)", "R1": "4700 ohm"})
+    example = json.loads(str(said.value).split("included: ", 1)[1])
+    assert calculate.simulate(example)["results"]["R2"] == "42.3 kohm"
