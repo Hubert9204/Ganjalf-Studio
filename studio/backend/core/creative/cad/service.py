@@ -54,6 +54,9 @@ Choosing edges and faces, then finishing:
   hollow with one open face: offset(s, -2, openings=s.faces().sort_by(Axis.Z)[-1])
   on a face: Plane(s.faces().sort_by(Axis.X)[-1]) * Pos(0, 0, -5) * Cylinder(2, 10)
   if a fillet fails use a smaller radius, or round before cutting holes
+Screw holes, and anything on a face, by where it is in the model and the way it faces, with no turning by hand:
+  s -= [Plane((x, 4, 20), z_dir=(0, 1, 0)) * CounterSinkHole(2.2, 4.4, depth=8) for x in (-40, 40)]
+  CounterBoreHole(2.2, 4, 3, depth=8) for a round head; the sizes are radii: hole, head, and depth of the head
 Repeats: [loc * shape for loc in GridLocations(20, 20, 3, 2)]   PolarLocations(25, 6)
 The builder style (with BuildPart() as p: ...; result p.part) works too.
 Lettering: Plane(face) * Text(...) reads correctly from outside that face, on the underside too; extrude
@@ -265,7 +268,8 @@ def run(action: str, workdir: str, arguments: dict) -> dict:
         result["preview"] = paths.project_relative(workdir, result["preview"])
         result["next"] = (
             f"Open {result['preview']} with view_image and compare it with the request: is every "
-            "asked feature there, in the right place and proportion? Fix the problems listed here. "
+            "asked feature there, in the right place and proportion? Front shows X to the right and Z up, Right "
+            "shows Y to the right and Z up, Top shows X to the right and Y up. Fix the problems listed here. "
             "Tell the user about the warnings that matter for their use, and how to mount or use only what "
             "the model really has: no hook, slot or hole that is not in the script."
         )

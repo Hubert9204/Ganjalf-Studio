@@ -122,6 +122,7 @@ def test_it_asks_first_and_counts_as_writing():
 GUIDE_LINES = {
     "align": "parts={'a':Cylinder(radius=10,height=30,align=(Align.CENTER,Align.CENTER,Align.MIN))}",
     "holes": "parts={'a':Box(60,40,5)-[Pos(x,0,0)*Cylinder(1.7,5) for x in (-20,20)]}",
+    "screws": "s=Box(120,8,60)\ns-=[Plane((x,4,20),z_dir=(0,1,0))*CounterSinkHole(2.2,4.4,depth=8) for x in (-40,40)]\ns-=Plane((0,4,0),z_dir=(0,1,0))*CounterBoreHole(2.2,4,3,depth=8)\nparts={'a':s}",
     "solids": "parts={'a':Cone(10,5,20),'b':Sphere(8),'c':Torus(20,4),'d':mirror(Pos(20,0,0)*Box(5,5,5),about=Plane.YZ)}",
     "extrude": "parts={'a':extrude(Rectangle(40,20)-Circle(5),10),'b':extrude(Rectangle(40,20),10,taper=5)}",
     "revolve": "parts={'a':revolve(Pos(20,0,0)*Circle(4),Axis.Y)}",
