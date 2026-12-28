@@ -19,6 +19,8 @@ Il 28 dicembre alle 02:12 il ramo di Engineering Studio è entrato in `main` (`7
 | Richiesta lunga attraverso Cloudflare | persa dopo circa 100 secondi di silenzio: «did not reach the server» | dopo 20 secondi il server dice che è ancora lì e alla fine dà la risposta vera | `2524201` | difetto visto dal vivo; correzione da rivedere |
 | File rovinato | il messaggio mostrava all'ospite il percorso intero sul computer del proprietario | una frase chiara, nella lingua dell'interfaccia, senza percorsi | `1514fe0` | difetto visto dal vivo; correzione da rivedere |
 | Strumento di ingegneria chiamato con un dato di troppo | chiamata persa: il modello ricominciava | i nomi dei dati più usati sono detti prima, una frase in più non fa perdere la chiamata, una durata senza capacità termica dà l'energia | `1514fe0`, seguente | difetti visti dal vivo; correzioni da rivedere |
+| Pagina citata che non dice quella cosa (C3) | si vedeva solo se la pagina non era mai stata letta | «Controlla le fonti»: il modello rilegge, e il suo sì vale solo se le parole che riporta sono nella pagina e i numeri anche | `505759c` | da misurare su 30 frasi preparate |
+| Risposta che si ripete (D10) | finiva a metà senza dirlo; senza strumenti non si fermava mai | si ferma prima, lo dice e propone di rigenerarla | `505759c` | difetto visto dal vivo; correzione da rivedere |
 | PDF pesante durante l'indicizzazione (C2) | il server non rispondeva a nessuno per 15 secondi (100.000 caratteri in una pagina) o 26 (60.000 linee) | MuPDF lavora in un processo a parte, con limiti di tempo e memoria e senza i token del server: l'attesa più lunga è 0,01 secondi | `32e6d8c` | misurato in laboratorio sugli stessi due file |
 
 ## Collaudo generale attraverso Cloudflare

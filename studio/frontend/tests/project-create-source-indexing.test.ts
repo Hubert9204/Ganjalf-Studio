@@ -4,6 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type * as Dropzone from "../src/features/rag/components/project-source-dropzone.tsx";
+import { englishI18n } from "./helpers/english.ts";
 import { loadWithStubs, stubJsxRuntime } from "./helpers/module-stubs.ts";
 import { recordedToasts, toast } from "./helpers/store-stubs/toast.ts";
 
@@ -30,7 +31,7 @@ const { uploadStagedSources } = loadWithStubs<typeof Dropzone>(
     "react/jsx-runtime": stubJsxRuntime(),
     "@hugeicons/core-free-icons": {},
     "@hugeicons/react": {},
-    "@/i18n": { useT: () => (key: string) => key },
+    "@/i18n": { ...englishI18n, useT: () => (key: string) => key },
     "@/lib/utils": { cn: () => "" },
     "@/lib/toast": { toast },
     "@/lib/dropped-folders": {},
