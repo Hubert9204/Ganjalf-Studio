@@ -463,6 +463,15 @@ def test_music_against_the_briefs_own_rule_is_said_before_the_approval(project):
             director.set_storyboard(str(root), {"scenes": scenes, "music": wrong}, None)
     out = director.set_storyboard(str(root), {"scenes": scenes, "music": music}, None)
     assert out["music"]["volume"] == 0.5
+    assert "sound" not in out and "Sound: none" not in (root / "storyboard.md").read_text()
+    # A film nobody will hear is said to be one before the approval: music was asked for, could not be made
+    # at the first try, and the storyboard was approved without a word about it.
+    director.set_brief(str(root), {"goal": "x", "duration_seconds": 4})
+    out = director.set_storyboard(str(root), {"scenes": scenes, "music": None}, None)
+    assert "no sound at all" in out["sound"]
+    assert "Sound: none" in (root / "storyboard.md").read_text()
+    spoken = [{**scenes[0], "voice_text": "Buonasera."}]
+    assert "sound" not in director.set_storyboard(str(root), {"scenes": spoken}, None)
 
 
 def test_the_volumes_of_one_film_do_not_bind_the_next(project):
@@ -514,6 +523,44 @@ def test_the_films_name_on_the_first_scene_is_its_title(monkeypatch):
     assert first("Umbria, ore 7")["title_text"] == "Umbria, ore 7"
     monkeypatch.setattr(cards, "available", lambda: "no EffectCraft")
     assert "card" not in first("La Quercia Vecchia")
+
+
+@needs_apps
+@pytest.mark.parametrize("title", ["LA LUCE DI SAN VIGILI", "PROSSIMAMENTE"])
+def test_a_long_title_stays_inside_every_format(project, title):
+    """In the square film of 29 December the name of the film was cut on both sides."""
+    _install()
+    card = cards.clean({"title": title, "background": "#0a0e14"})
+    for size in ((1920, 1080), (1080, 1920), (1080, 1080)):
+        frame = _frame(project / cards.film(str(project), card, size, 3.0), 2.5)
+        left, _, right, _ = frame.convert("L").point(lambda v: 255 if v > 90 else 0).getbbox()
+        assert left > size[0] * 0.05 and right < size[0] * 0.95, (size, left, right)
+
+
+def test_the_width_of_a_title_is_measured_from_where_it_begins():
+    """EffectCraft writes a new text centred on its own origin: the middle of it is at 0, not at half its width."""
+    words = {"justify": "center", "anchor": 0.0}
+
+    class Session:
+        def call(
+            self,
+            tool,
+            arguments,
+            timeout = 0,
+        ):
+            if tool == "get_property":
+                return [{"value": [words["anchor"], -45.0, 0.0]}]
+            command, params = arguments["command"], arguments["params"]
+            if command == "layer.setText":
+                words["justify"] = params["justify"]
+            elif command == "layer.centerAnchor":
+                words["anchor"] = 531.0 if words["justify"] == "left" else 1.4
+            return [{"layer": 7}]
+
+    _, scale, _ = cards._words(
+        Session(), "PROSSIMAMENTE", "closing title", 124.2, "#ffffff", "", 885.6
+    )
+    assert scale == pytest.approx(885.6 / 1062, abs = 0.001)
 
 
 def test_a_card_says_where_its_words_stand():

@@ -557,6 +557,13 @@ def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dic
             "title, write the storyboard again giving that scene a card {title, line} beside its "
             "prompt or asset, without title_text: it appears animated over the picture."
         )
+    if _nothing_to_hear(layout.read(workdir)[0]):
+        out["sound"] = (
+            "This film has no sound at all: no music, no voice, no clip with its own. If the user asked for "
+            "music, make it now with creative_generate and write the storyboard again with it; if it could "
+            "not be made, try again once more. Otherwise tell the user plainly, before the approval, that "
+            "the film will be silent."
+        )
     if len(out["scenes"]) > 1 and not out["scenes"][-1].get("card"):
         out["ending"] = (
             "The last scene is not a closing card. Viewers find a film without one cut off: unless "
@@ -566,6 +573,18 @@ def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dic
             "same total length."
         )
     return out
+
+
+def _nothing_to_hear(doc: dict) -> bool:
+    if (doc.get("timeline") or {}).get("music"):
+        return False
+    for scene in doc.get("scenes") or []:
+        if scene.get("voice_text") or scene.get("voice_asset"):
+            return False
+        asset = state.asset_by_id(doc, str(scene.get("asset") or ""))
+        if asset is not None and asset.get("kind") == "video":
+            return False
+    return True
 
 
 def _write_storyboard_md(workdir: str) -> None:
@@ -588,6 +607,8 @@ def _write_storyboard_md(workdir: str) -> None:
                 "",
             ]
         )
+    elif _nothing_to_hear(doc):
+        lines.extend(["Sound: none, the film is silent", ""])
     at = 0.0
     for scene in doc.get("scenes") or []:
         lines.append(
@@ -1700,7 +1721,7 @@ def tool(
                 Run(workdir, session_id = session_id, cancel_event = cancel_event, **plan_kwargs),
                 conversation_branch,
             )
-            hints = [made[k] for k in ("shapes", "opening", "ending") if made.get(k)]
+            hints = [made[k] for k in ("shapes", "opening", "sound", "ending") if made.get(k)]
             if wrong and not again:
                 return (
                     "Storyboard written, but do NOT show it yet. Compared with the user's own words, this is "

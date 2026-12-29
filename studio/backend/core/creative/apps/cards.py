@@ -31,7 +31,7 @@ _READABLE = 4.5  # contrast of the words with what is behind them (WCAG AA)
 CARDS_DIR = "renders/cards"
 CARD_FIELDS = ("title", "line", "logo", "background", "color", "accent", "font", "place")
 PLACES = ("top", "middle", "bottom")
-_VERSION = "2"  # part of a card's file name: a card made by an earlier recipe is not reused
+_VERSION = "3"  # part of a card's file name: a card made by an earlier recipe is not reused
 
 
 def _command(session: mcp.Session, command: str, params: dict) -> Any:
@@ -128,6 +128,9 @@ def _words(
         params["font"] = font
     layer = _add(session, "layer.newText", params, name)
     middle = {"layers": [layer]}
+    # Written from the left, the middle is half the width away from where the text begins. A new text is
+    # centred: its middle is where it begins, it seemed to have no width, and a long title left the frame.
+    _command(session, "layer.setText", {"layer": layer, "justify": "left"})
     _command(session, "layer.centerAnchor", middle)
     width = 2 * abs(_property(session, layer, "transform/anchor")["value"][0])
     lines = text.count("\n") + 1
