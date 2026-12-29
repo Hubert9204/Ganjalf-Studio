@@ -2275,17 +2275,38 @@ def _openai_llama_admission_audio_tokens(b64: str) -> int:
     )
 
 
+def _openai_llama_admission_picture_tokens(llama_backend, messages, image_parts: int) -> int:
+    """Ganjalf: what the pictures of a chat hold, each by its own size where the projector is known, as
+    the fit prices them. At the ceiling of 4,224 each, a chat that had looked at thirty film frames of
+    192 to 928 tokens reserved the whole cache, and every other account waited for its whole turn."""
+    from core.inference.llama_cpp import _image_token_price
+
+    ceiling = _openai_llama_admission_image_tokens(llama_backend)
+    if ceiling <= 0 or image_parts <= 0:
+        return 0
+    priced = [
+        min(ceiling, _image_token_price(llama_backend, part))
+        for message in messages or []
+        for part in (message.get("content") if isinstance(message, dict) else None) or []
+        if isinstance(part, dict) and part.get("type") == "image_url"
+    ][:image_parts]
+    return sum(priced) + (image_parts - len(priced)) * ceiling
+
+
 def _openai_llama_admission_media_tokens(
     payload,
     *,
     message_image_parts: int = 0,
+    picture_tokens: Optional[int] = None,
     image_tokens: int = _OPENAI_LLAMA_ADMISSION_IMAGE_TOKENS,
     message_video_clips: Optional[list[str]] = None,
     legacy_image_in_messages: bool = False,
 ) -> int:
     """Charge the legacy top-level image only when the messages do not already carry it: no double count."""
     extra = 0
-    extra += max(0, message_image_parts) * image_tokens
+    if picture_tokens is None:
+        picture_tokens = max(0, message_image_parts) * image_tokens
+    extra += picture_tokens
     if not legacy_image_in_messages and _legacy_image_is_distinct(payload):
         extra += image_tokens
     for audio in _request_audio_clips(payload):
@@ -2535,7 +2556,7 @@ def _count_gguf_admission_prompt(
             raise ValueError("Invalid prompt token count")
         return count + _openai_llama_admission_media_tokens(
             payload,
-            message_image_parts = images,
+            picture_tokens = _openai_llama_admission_picture_tokens(llama_backend, messages, images),
             image_tokens = _openai_llama_admission_image_tokens(llama_backend),
             message_video_clips = _conversation_video_clips(messages),
             legacy_image_in_messages = prepared_body is not None,
@@ -2705,7 +2726,9 @@ def _openai_llama_admission_recost(
             # mtmd embeddings: image parts compact to "[image]" in the text estimate.
             prompt_tokens += _openai_llama_admission_media_tokens(
                 payload,
-                message_image_parts = message_image_parts,
+                picture_tokens = _openai_llama_admission_picture_tokens(
+                    llama_backend, conversation, message_image_parts
+                ),
                 image_tokens = _openai_llama_admission_image_tokens(llama_backend),
                 message_video_clips = _conversation_video_clips(conversation),
             )
