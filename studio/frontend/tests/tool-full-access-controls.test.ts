@@ -82,6 +82,7 @@ function harness({ owner = true, disclosure = false, grantedThread = "", scopedF
       "@/features/computer-use/store": {
         alwaysAllowComputerUseApp: async (app: string) => { alwaysApps.push(app); },
       },
+      "@/i18n/say": { say: (text: string) => text },
       "@/i18n": {
         useT: () => (key: string, values?: Record<string, string>) =>
           values ? `${key} ${Object.values(values).join(",")}` : (BUTTONS[key] ?? key),
