@@ -7064,6 +7064,9 @@ export const ja = {
     cancelLoad: "読み込みをキャンセル",
   },
   notices: {
+    noReadingVoice: "このブラウザには読み上げに使える音声がありません。設定 › 音声 で、エンジンに「Ganjalf モデル」を選んでください。",
+    readingFailed: "回答を読み上げられませんでした。",
+    noSpeechModel: "音声モデルが読み込まれていません。音声 › 音声合成 で読み込んでから、もう一度お試しください。",
     waitingForModel: "モデルの読み込みが終わるのを待っています…",
     stillLoading: "モデルをまだ読み込んでいます",
     noServer: "モデルサーバーが応答しません",

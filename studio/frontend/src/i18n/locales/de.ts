@@ -7186,6 +7186,9 @@ export const de = {
     cancelLoad: "Laden abbrechen",
   },
   notices: {
+    noReadingVoice: "Dieser Browser hat keine Stimme zum Vorlesen. Wähle unter Einstellungen › Sprachfunktionen „Ganjalf-Modell“ als Engine.",
+    readingFailed: "Die Antwort konnte nicht vorgelesen werden.",
+    noSpeechModel: "Es ist kein Sprachmodell geladen. Lade eines unter Audio › Sprachausgabe und versuche es erneut.",
     waitingForModel: "Warte, bis das Modell geladen ist…",
     stillLoading: "Ein Modell wird noch geladen",
     noServer: "Der Modellserver antwortet nicht",

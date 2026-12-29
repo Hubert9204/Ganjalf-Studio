@@ -7102,6 +7102,9 @@ export const ko = {
     cancelLoad: "로드 취소",
   },
   notices: {
+    noReadingVoice: "이 브라우저에는 읽어 줄 음성이 없습니다. 설정 › 음성에서 엔진으로 ‘Ganjalf 모델’을 선택하세요.",
+    readingFailed: "답변을 소리 내어 읽지 못했습니다.",
+    noSpeechModel: "로드된 음성 모델이 없습니다. 오디오 › 텍스트 음성 변환에서 로드한 뒤 다시 시도하세요.",
     waitingForModel: "모델 불러오기가 끝나기를 기다리는 중…",
     stillLoading: "아직 모델을 불러오는 중입니다",
     noServer: "모델 서버가 응답하지 않습니다",

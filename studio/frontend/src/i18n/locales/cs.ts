@@ -7542,6 +7542,9 @@ export const cs = {
     cancelLoad: "Zrušit načítání",
   },
   notices: {
+    noReadingVoice: "Tento prohlížeč nemá žádný hlas pro předčítání. V Nastavení › Hlas zvolte jako modul „Model Ganjalf“.",
+    readingFailed: "Odpověď se nepodařilo přečíst nahlas.",
+    noSpeechModel: "Není načten žádný hlasový model. Načtěte ho v části Zvuk › Převod textu na řeč a zkuste to znovu.",
     waitingForModel: "Čekám, až se model načte…",
     stillLoading: "Model se stále načítá",
     noServer: "Server modelu neodpovídá",

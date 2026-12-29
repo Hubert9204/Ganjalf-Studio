@@ -7522,6 +7522,9 @@ export const id = {
     cancelLoad: "Batalkan pemuatan",
   },
   notices: {
+    noReadingVoice: "Browser ini tidak punya suara untuk membaca. Di Pengaturan › Suara, pilih “Model Ganjalf” sebagai mesin.",
+    readingFailed: "Jawaban tidak dapat dibacakan.",
+    noSpeechModel: "Tidak ada model suara yang dimuat. Muat satu di Audio › Teks ke Ucapan, lalu coba lagi.",
     waitingForModel: "Menunggu model selesai dimuat…",
     stillLoading: "Sebuah model masih dimuat",
     noServer: "Server model tidak merespons",

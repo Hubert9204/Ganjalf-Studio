@@ -7197,6 +7197,9 @@ export const fr = {
     cancelLoad: "Annuler le chargement",
   },
   notices: {
+    noReadingVoice: "Ce navigateur n'a aucune voix pour lire. Dans Paramètres › Voix, choisissez « Modèle Ganjalf » comme moteur.",
+    readingFailed: "La réponse n'a pas pu être lue à voix haute.",
+    noSpeechModel: "Aucun modèle vocal n'est chargé. Chargez-en un dans Audio › Synthèse vocale, puis réessayez.",
     waitingForModel: "En attente de la fin du chargement du modèle…",
     stillLoading: "Un modèle est encore en cours de chargement",
     noServer: "Le serveur du modèle ne répond pas",

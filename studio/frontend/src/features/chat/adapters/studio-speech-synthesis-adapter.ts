@@ -635,7 +635,17 @@ export class StudioSpeechSynthesisAdapter implements SpeechSynthesisAdapter {
     const speakWithSystemVoice = (spoken = text) => {
       const utterance = createConfiguredUtterance(spoken, lang);
       utterance.addEventListener("end", () => handleEnd("finished"));
-      utterance.addEventListener("error", (e) => handleEnd("error", e.error));
+      // A browser without voices (many on Linux) fails at once, whatever the text.
+      utterance.addEventListener("error", (e) =>
+        handleEnd(
+          "error",
+          e.error !== "canceled" &&
+            e.error !== "interrupted" &&
+            window.speechSynthesis.getVoices().length === 0
+            ? new Error("This browser has no voice to read with.")
+            : e.error,
+        ),
+      );
 
       // Chrome silently drops speak() while a cancelled run's utterance is queued.
       window.speechSynthesis.cancel();

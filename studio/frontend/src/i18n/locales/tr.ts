@@ -7517,6 +7517,9 @@ export const tr = {
     cancelLoad: "Yüklemeyi iptal et",
   },
   notices: {
+    noReadingVoice: "Bu tarayıcıda okuyacak bir ses yok. Ayarlar › Ses bölümünde motor olarak “Ganjalf modeli”ni seçin.",
+    readingFailed: "Yanıt sesli okunamadı.",
+    noSpeechModel: "Yüklü bir konuşma modeli yok. Ses › Metinden Konuşmaya bölümünde bir model yükleyip yeniden deneyin.",
     waitingForModel: "Modelin yüklenmesi bekleniyor…",
     stillLoading: "Bir model hâlâ yükleniyor",
     noServer: "Model sunucusu yanıt vermiyor",

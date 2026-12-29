@@ -7573,6 +7573,9 @@ export const pl = {
     cancelLoad: "Anuluj ładowanie",
   },
   notices: {
+    noReadingVoice: "Ta przeglądarka nie ma głosu do czytania. W Ustawienia › Głos wybierz „Model Ganjalf” jako silnik.",
+    readingFailed: "Nie udało się przeczytać odpowiedzi na głos.",
+    noSpeechModel: "Nie wczytano modelu mowy. Wczytaj go w Audio › Zamiana tekstu na mowę i spróbuj ponownie.",
     waitingForModel: "Czekam, aż model się wczyta…",
     stillLoading: "Model wciąż się wczytuje",
     noServer: "Serwer modelu nie odpowiada",

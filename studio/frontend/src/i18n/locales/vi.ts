@@ -7520,6 +7520,9 @@ export const vi = {
     cancelLoad: "Hủy nạp",
   },
   notices: {
+    noReadingVoice: "Trình duyệt này không có giọng để đọc. Trong Cài đặt › Giọng nói, hãy chọn “Mô hình Ganjalf” làm công cụ.",
+    readingFailed: "Không thể đọc to câu trả lời.",
+    noSpeechModel: "Chưa nạp mô hình giọng nói nào. Hãy nạp một mô hình trong Âm thanh › Chuyển văn bản thành giọng nói rồi thử lại.",
     waitingForModel: "Đang chờ mô hình tải xong…",
     stillLoading: "Một mô hình vẫn đang được tải",
     noServer: "Máy chủ mô hình không phản hồi",

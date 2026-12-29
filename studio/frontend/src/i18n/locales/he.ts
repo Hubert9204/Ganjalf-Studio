@@ -7213,6 +7213,9 @@ export const he = {
     cancelLoad: "ביטול הטעינה",
   },
   notices: {
+    noReadingVoice: "אין בדפדפן הזה קול להקראה. בהגדרות › קול בחר במנוע ״מודל Ganjalf״.",
+    readingFailed: "לא ניתן היה להקריא את התשובה.",
+    noSpeechModel: "לא נטען מודל דיבור. טען מודל באודיו › טקסט לדיבור ונסה שוב.",
     waitingForModel: "ממתין לסיום טעינת המודל…",
     stillLoading: "מודל עדיין נטען",
     noServer: "שרת המודל אינו מגיב",

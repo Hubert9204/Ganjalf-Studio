@@ -7013,6 +7013,9 @@ export const zhCN = {
     cancelLoad: "取消加载",
   },
   notices: {
+    noReadingVoice: "此浏览器没有可用于朗读的语音。请在设置 › 语音中选择“Ganjalf 模型”作为引擎。",
+    readingFailed: "无法朗读这条回答。",
+    noSpeechModel: "尚未加载语音模型。请在音频 › 文字转语音中加载一个，然后重试。",
     waitingForModel: "正在等待模型加载完成…",
     stillLoading: "仍有模型正在加载",
     noServer: "模型服务器没有响应",

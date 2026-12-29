@@ -7193,6 +7193,9 @@ export const zhTW = {
     cancelLoad: "取消載入",
   },
   notices: {
+    noReadingVoice: "此瀏覽器沒有可用來朗讀的語音。請在「設定 › 語音」中選擇「Ganjalf 模型」作為引擎。",
+    readingFailed: "無法朗讀這則回答。",
+    noSpeechModel: "尚未載入語音模型。請在「音訊 › 文字轉語音」中載入一個，然後再試一次。",
     waitingForModel: "正在等待模型載入完成…",
     stillLoading: "仍有模型正在載入",
     noServer: "模型伺服器沒有回應",

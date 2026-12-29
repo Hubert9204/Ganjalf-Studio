@@ -7175,6 +7175,9 @@ export const en = {
     cancelLoad: "Cancel load",
   },
   notices: {
+    noReadingVoice: "This browser has no voice to read with. In Settings › Voice, choose “Ganjalf model” as the engine.",
+    readingFailed: "The answer could not be read aloud.",
+    noSpeechModel: "No speech model is loaded. Load one in Audio › Text to Speech, then try again.",
     waitingForModel: "Waiting for model to finish loading…",
     stillLoading: "A model is still loading",
     noServer: "Could not reach the model server",

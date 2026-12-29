@@ -7142,6 +7142,9 @@ export const ptBR = {
     cancelLoad: "Cancelar carregamento",
   },
   notices: {
+    noReadingVoice: "Este navegador não tem nenhuma voz para ler. Em Configurações › Voz, escolha “Modelo do Ganjalf” como mecanismo.",
+    readingFailed: "Não foi possível ler a resposta em voz alta.",
+    noSpeechModel: "Nenhum modelo de voz está carregado. Carregue um em Áudio › Conversão de texto em fala e tente de novo.",
     waitingForModel: "Aguardando o modelo terminar de carregar…",
     stillLoading: "Um modelo ainda está carregando",
     noServer: "O servidor do modelo não responde",

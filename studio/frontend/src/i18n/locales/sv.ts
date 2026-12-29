@@ -7356,6 +7356,9 @@ export const sv = {
     cancelLoad: "Avbryt laddning",
   },
   notices: {
+    noReadingVoice: "Den här webbläsaren har ingen röst att läsa med. Välj ”Ganjalf-modell” som motor i Inställningar › Röst.",
+    readingFailed: "Svaret kunde inte läsas upp.",
+    noSpeechModel: "Ingen talmodell är inläst. Läs in en i Ljud › Text till tal och försök igen.",
     waitingForModel: "Väntar på att modellen ska laddas klart…",
     stillLoading: "En modell laddas fortfarande",
     noServer: "Modellservern svarar inte",

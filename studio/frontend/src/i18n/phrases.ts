@@ -157,5 +157,9 @@ export const PHRASES: Record<string, TranslationKey> = {
   "Fork created": "notices.forked",
   "Chat saved to history": "notices.savedChat",
   "Chat copied as Markdown": "notices.copiedChat",
+  "This browser has no voice to read with.": "notices.noReadingVoice",
+  "Read aloud failed.": "notices.readingFailed",
+  "No Ganjalf speech model is loaded. Open Audio › Text to Speech and load one, then try again.":
+    "notices.noSpeechModel",
   Cancel: "common.cancel",
 };

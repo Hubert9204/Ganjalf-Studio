@@ -7579,6 +7579,9 @@ export const nl = {
     cancelLoad: "Laden annuleren",
   },
   notices: {
+    noReadingVoice: "Deze browser heeft geen stem om voor te lezen. Kies in Instellingen › Spraak ‘Ganjalf-model’ als engine.",
+    readingFailed: "Het antwoord kon niet worden voorgelezen.",
+    noSpeechModel: "Er is geen spraakmodel geladen. Laad er een in Audio › Tekst naar spraak en probeer het opnieuw.",
     waitingForModel: "Wachten tot het model geladen is…",
     stillLoading: "Er wordt nog een model geladen",
     noServer: "De modelserver reageert niet",
