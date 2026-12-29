@@ -64,6 +64,14 @@ def need(name: str, label: str) -> tuple[str, tuple[str, ...]]:
 PACKAGES = {"iverilog": "iverilog", "ngspice": "ngspice", "ghdl": "ghdl", "vvp": "iverilog"}
 
 
+class OutOfTime(EngineeringError):
+    """``said``: what the program had said by then."""
+
+    def __init__(self, seconds: int, said: str) -> None:
+        super().__init__(f"stopped after {seconds} seconds: make it shorter, or its steps larger")
+        self.said = said
+
+
 def run(
     argv: list[str],
     workdir: str,
@@ -104,9 +112,10 @@ def run(
             if cancel_event is not None and cancel_event.is_set():
                 raise EngineeringError("stopped")
             if time.monotonic() > until:
-                raise EngineeringError(
-                    f"stopped after {seconds} seconds: make it shorter, or its steps larger"
-                )
+                launched.close()
+                for reader in readers:
+                    reader.join(5)
+                raise OutOfTime(seconds, b"".join(kept).decode("utf-8", "replace"))
             time.sleep(0.05)
         for reader in readers:
             reader.join(5)

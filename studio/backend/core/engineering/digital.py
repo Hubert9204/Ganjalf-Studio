@@ -40,6 +40,30 @@ task step(input integer want, input string what); begin @(negedge clk);
 if (q !== want) $error("%s: q=%0d, want %0d", what, q, want); end endtask
 initial begin step(0, "reset"); rst = 0; step(1, "first"); step(2, "second"); $finish; end endmodule"""
 
+# The same for VHDL, given when some does not compile. Seen live: eight runs and forty minutes on a design that was
+# right at the third, spent on "out" parameters, on waits in the wrong place and on edges.
+VHDL_SKELETON = """library ieee; use ieee.std_logic_1164.all; use ieee.numeric_std.all;
+entity tb is end;
+architecture sim of tb is
+  signal clk, rst, start, done : std_logic := '0'; signal over : boolean := false;
+  signal a, b : signed(7 downto 0) := (others => '0'); signal r : signed(15 downto 0);
+begin
+  dut : entity work.mult port map (clk, rst, start, a, b, done, r);
+  clk <= not clk after 5 ns when not over;
+  process
+    procedure try(x, y, want : integer; what : string) is begin
+      a <= to_signed(x, 8); b <= to_signed(y, 8); start <= '1'; wait until falling_edge(clk); start <= '0';
+      for n in 1 to 100 loop exit when done = '1'; wait until falling_edge(clk); end loop;
+      assert done = '1' report what & ": never done" severity error;
+      assert to_integer(r) = want report what & ": " & integer'image(to_integer(r)) severity error;
+    end;
+  begin
+    rst <= '1'; wait until falling_edge(clk); rst <= '0';
+    try(3, -2, -6, "first"); try(-128, -128, 16384, "second, at once");
+    over <= true; wait;
+  end process;
+end;"""
+
 TOOL = {
     "type": "function",
     "function": {
@@ -382,9 +406,18 @@ def simulate(
         answer["next"] = "It does not compile: correct the first message, then run it again."
         if "implicitly cast" in said:
             answer["next"] += " A text goes into `input string name`, not into bits."
+        if vhdl:
+            answer["next"] += (
+                " A testbench in the shape of this one compiles: the procedure is inside the process and drives its "
+                f"signals without parameters for them, and all changes on the falling edge.\n{VHDL_SKELETON}"
+            )
         return answer
 
-    code, said = step(runs, reads)
+    never_ended = False
+    try:
+        code, said = step(runs, reads)
+    except programs.OutOfTime as late:
+        never_ended, code, said = True, None, late.said
     lines = [l for l in _lines(said, directory, 10_000) if not l.startswith("VCD info:")]
     failed = [l for l in lines if _FAILED.search(l) and not _NO_FAILURE.search(l)]
     checks = any(_CHECKS.search(programs.read_text(directory / n) or "") for n in names)
@@ -409,7 +442,14 @@ def simulate(
         if unknown:
             answer["still_unknown_at_the_end"] = unknown
     answer["files"] = files
-    if answer["ok"]:
+    if never_ended:
+        answer["never_ended"] = f"stopped after {SECONDS} seconds"
+        answer["next"] = (
+            "It never ended: the clock went on while the testbench waited for something that did not come, or never "
+            "reached its end. What comes after its last message was not run. Give every wait an end (in VHDL "
+            "`wait until ... for 1 us;` and an assert after it), and look in the waves at what it was waiting for."
+        )
+    elif answer["ok"]:
         answer["next"] = (
             "The testbench's own checks passed. Say what it covers and what it does not. The waves "
             "can be shown with view_image, or opened in GTKWave from the .vcd file."
@@ -420,5 +460,9 @@ def simulate(
             "checks with $error, or assert ... severity error."
         )
     else:
-        answer["next"] = "It does not work yet: find the cause from the messages and the waves."
+        answer["next"] = (
+            "It does not work yet: find the cause from the messages and the waves. Where the results are right and "
+            "only a number of cycles is not the one expected, look first at how the testbench counts it, and take "
+            "away a count that nobody asked for."
+        )
     return answer

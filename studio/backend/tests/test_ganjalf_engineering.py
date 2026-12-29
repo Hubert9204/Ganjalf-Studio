@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import json
 import math
+import os
+import shutil
 import subprocess
 
 import pytest
@@ -203,6 +205,7 @@ def hdl(monkeypatch, tmp_path):
             )
         )
 
+    go.workdir = str(tmp_path)
     return go
 
 
@@ -226,9 +229,88 @@ def test_a_testbench_without_checks_proves_nothing(hdl):
     assert said["ok"] is False and "checks nothing" in said["next"]
 
 
+def test_a_run_that_never_ends_keeps_what_it_said(hdl, monkeypatch):
+    """It answered "stopped after 90 seconds" and nothing else: the messages and the waves up to there were lost."""
+
+    def late(argv, workdir, **options):
+        if argv[5].endswith("iverilog"):
+            return 0, ""
+        raise programs.OutOfTime(90, "first: right")
+
+    hdl((0, ""), (0, ""))
+    monkeypatch.setattr(programs, "run", late)
+    said = digital.simulate({"name": "d", "top": "tb", "files": TB}, hdl.workdir)
+    assert said["ok"] is False and said["output"] == ["first: right"]
+    assert "90 seconds" in said["never_ended"] and said["next"].startswith("It never ended")
+
+
+@pytest.mark.skipif(os.name == "nt", reason = "no simulators on Windows yet")
+def test_a_program_out_of_time_is_ended_and_its_words_are_kept(monkeypatch, tmp_path):
+    class Launched:
+        def __init__(self, argv):
+            pipe = subprocess.PIPE
+            self.proc = subprocess.Popen(argv, stdin = pipe, stdout = pipe, stderr = pipe)
+
+        def close(self):
+            self.proc.kill()
+            self.proc.wait()
+
+    seen = []
+
+    def start(argv, *_, **__):
+        seen.append(Launched(argv))
+        return seen[-1]
+
+    monkeypatch.setattr(programs.launch, "start", start)
+    with pytest.raises(programs.OutOfTime) as late:
+        programs.run(
+            ["/bin/sh", "-c", "echo here; exec sleep 30"], str(tmp_path), app = "x", seconds = 1
+        )
+    assert late.value.said == "here\n" and "1 seconds" in str(late.value)
+    assert seen[0].proc.poll() is not None
+
+
 def test_compile_errors_stop_before_the_run(hdl):
     said = hdl((1, "tb.v:1: syntax error"))
     assert said["compiled"] is False and said["compiler_said"] == ["tb.v:1: syntax error"]
+
+
+MULT = """library ieee; use ieee.std_logic_1164.all; use ieee.numeric_std.all;
+entity mult is port (clk, rst, start : in std_logic; a, b : in signed(7 downto 0);
+  done : out std_logic; r : out signed(15 downto 0)); end;
+architecture rtl of mult is signal left : integer range 0 to 3 := 0; begin
+  process (clk) begin if rising_edge(clk) then
+    done <= '0';
+    if rst = '1' then left <= 0;
+    elsif start = '1' and left = 0 then left <= 3; r <= PRODUCT;
+    elsif left > 0 then left <= left - 1; if left = 1 then done <= '1'; end if; end if;
+  end if; end process;
+end;"""
+
+
+def test_vhdl_that_does_not_compile_is_given_a_testbench_that_does(hdl):
+    """Seen live: forty minutes of "out" parameters and edges, on a design that was right at the third run."""
+    said = hdl((1, "tb.vhd:9: no declaration"), files = {"tb.vhd": "entity tb is end;"})
+    assert digital.VHDL_SKELETON in said["next"]
+    assert "library ieee" not in hdl((1, "tb.v:1: syntax error"), name = "v")["next"]
+
+
+@pytest.mark.skipif(shutil.which("ghdl") is None, reason = "GHDL is not installed")
+@pytest.mark.parametrize(("product", "ok"), [("a * b", True), ("a * b + 1", False)])
+def test_that_testbench_runs_starts_twice_and_sees_a_wrong_design(tmp_path, product, ok):
+    (tmp_path / "d.vhd").write_text(MULT.replace("PRODUCT", product))
+    (tmp_path / "tb.vhd").write_text(digital.VHDL_SKELETON)
+    for step in (["-a", "--std=08", "d.vhd", "tb.vhd"], ["-e", "--std=08", "tb"]):
+        done = subprocess.run(["ghdl", *step], cwd = tmp_path, capture_output = True, text = True)
+        assert done.returncode == 0, done.stdout + done.stderr
+    ran = subprocess.run(
+        ["ghdl", "-r", "--std=08", "tb", "--stop-time=5us"],
+        cwd = tmp_path,
+        capture_output = True,
+        text = True,
+    )
+    said = ran.stdout + ran.stderr
+    assert said.count("assertion error") == (0 if ok else 2), said
 
 
 @pytest.mark.parametrize(
