@@ -183,9 +183,9 @@ export function ResearchMessage(): ReactElement | null {
               : failed
                 ? run.error
                 : needsApproval
-                  ? "Review the approach before the agent starts gathering evidence."
+                  ? say("Review the approach before the agent starts gathering evidence.")
                   : cancelled
-                    ? "The activity gathered so far is still available."
+                    ? say("The activity gathered so far is still available.")
                     : liveDetail}
           </p>
           <Button

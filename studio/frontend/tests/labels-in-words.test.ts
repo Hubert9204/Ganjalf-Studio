@@ -33,7 +33,7 @@ test("a label given to say() has a translation, and in English reads as written"
     // A component with a say() of its own imports this one by another name.
     const imported = /import \{ say(?: as (\w+))? \} from "@\/i18n\/say"/.exec(source);
     if (!imported) continue;
-    const label = new RegExp(`\\b${imported[1] ?? "say"}\\("([^"\\n]*)"\\)`, "g");
+    const label = new RegExp(`\\b${imported[1] ?? "say"}\\("([^"\\n]*)"[,)]`, "g");
     for (const [, text] of source.matchAll(label)) {
       seen += 1;
       const key = (PHRASES as Record<string, string>)[text];
@@ -41,7 +41,13 @@ test("a label given to say() has a translation, and in English reads as written"
       assert.equal(value(messages.en, key), text, `${name}: ${key}`);
     }
   }
-  assert.ok(seen > 200, `only ${seen} labels found`);
+  assert.ok(seen > 290, `only ${seen} labels found`);
+});
+
+test("a number or a name goes where each language wants it", async () => {
+  const { say } = await import("../src/i18n/say.ts");
+  assert.equal(say("Step {n}", { n: 3 }), "Step 3");
+  assert.equal(say("Searching for “{query}”…", { query: "a {n} b" }), "Searching for “a {n} b”…");
 });
 
 test("the menus of a chat and of a project have no English label left", () => {

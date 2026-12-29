@@ -3,6 +3,7 @@
 
 "use client";
 
+import { say } from "@/i18n/say";
 import { Button } from "@/components/ui/button";
 import { AlertDialog } from "@/components/ui/alert-dialog";
 import { getAuthSessionEpoch } from "@/features/auth";
@@ -245,7 +246,7 @@ export function ToolConfirmationControls({
         disabled={pending !== null || failure === "gone"}
         onClick={() => void resolve("allow")}
       >
-        {disclosure ? "Share image once" : t("browser.agent.allow")}
+        {disclosure ? say("Share image once") : t("browser.agent.allow")}
       </Button>
       {alwaysApp && !disclosure ? (
         <Button

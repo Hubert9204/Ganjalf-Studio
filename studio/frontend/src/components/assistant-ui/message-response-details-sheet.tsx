@@ -235,7 +235,7 @@ function DetailSection({
 }) {
   return (
     <section className="rounded-lg bg-muted/45 p-3">
-      <h3 className="mb-2 font-heading text-foreground text-sm">{title}</h3>
+      <h3 className="mb-2 font-heading text-foreground text-sm">{say(title)}</h3>
       <div className="grid gap-2">{children}</div>
     </section>
   );
@@ -253,7 +253,7 @@ function DetailRow({
   if (value == null || value === "") return null;
   return (
     <div className="grid grid-cols-[8.5rem_minmax(0,1fr)] items-start gap-3 text-ui-13">
-      <span className="text-muted-foreground">{label}</span>
+      <span className="text-muted-foreground">{say(label)}</span>
       <span
         className={cn(
           "min-w-0 break-words text-right text-foreground",
@@ -530,7 +530,7 @@ const MessageResponseDetailsSheetContent: FC<{
             />
           </DetailSection>
 
-          <DetailSection title={say("Tools")}>
+          <DetailSection title="Tools">
             <DetailRow
               label="Enabled"
               value={enabledTools(responseDetails?.tools, toolCalls)}

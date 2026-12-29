@@ -579,7 +579,7 @@ function PlanReview({ runId }: { runId: string }): ReactElement | null {
   return (
     <>
       <section className="mx-4 mt-3 rounded-2xl border border-wash-20 bg-wash-5 p-3">
-        <p className="font-heading text-sm font-medium">Research plan ready</p>
+        <p className="font-heading text-sm font-medium">{say("Research plan ready")}</p>
         <p className="mt-1 line-clamp-2 break-words text-xs text-muted-foreground">
           {run.plan.title}
         </p>
@@ -597,17 +597,16 @@ function PlanReview({ runId }: { runId: string }): ReactElement | null {
       >
         <DialogContent className="max-h-[min(680px,calc(100dvh-6rem))] grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 data-open:animate-none sm:max-w-3xl [&>[data-slot=dialog-close]]:right-6 [&>[data-slot=dialog-close]]:top-6">
           <DialogHeader className="border-b border-border/70 px-7 pb-4 pt-6 pr-16">
-            <DialogTitle>Review the research plan</DialogTitle>
+            <DialogTitle>{say("Review the research plan")}</DialogTitle>
             <DialogDescription className="max-w-2xl leading-relaxed">
-              Research starts only after your approval. Check the scope and
-              search approach before continuing.
+              {say("Research starts only after your approval. Check the scope and search approach before continuing.")}
             </DialogDescription>
           </DialogHeader>
           <div className="min-h-0 overflow-y-scroll px-7 py-5 [scrollbar-gutter:stable]">
             {editing ? (
               <div className="space-y-3">
                 <Textarea
-                  aria-label="Plan title"
+                  aria-label={say("Plan title")}
                   value={draft.title}
                   maxLength={200}
                   className="min-h-10 py-2 font-medium"
@@ -633,7 +632,7 @@ function PlanReview({ runId }: { runId: string }): ReactElement | null {
                   >
                     <div className="mb-2 flex items-center gap-1">
                       <span className="mr-auto text-ui-11 font-medium text-muted-foreground">
-                        Step {index + 1}
+                        {say("Step {n}", { n: index + 1 })}
                       </span>
                       <Button
                         variant="ghost"
@@ -715,7 +714,7 @@ function PlanReview({ runId }: { runId: string }): ReactElement | null {
                     });
                   }}
                 >
-                  <HugeiconsIcon icon={PlusSignIcon} /> Add step
+                  <HugeiconsIcon icon={PlusSignIcon} /> {say("Add step")}
                 </Button>
               </div>
             ) : (
@@ -725,7 +724,7 @@ function PlanReview({ runId }: { runId: string }): ReactElement | null {
                     {draft.title}
                   </p>
                   <span className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-ui-11 font-medium text-muted-foreground">
-                    {draft.steps.length} steps
+                    {say("{n} steps", { n: draft.steps.length })}
                   </span>
                 </div>
                 {draft.steps.map((step, index) => (
@@ -754,11 +753,11 @@ function PlanReview({ runId }: { runId: string }): ReactElement | null {
               variant="outline"
               onClick={() => setEditing(runId, !editing)}
             >
-              <HugeiconsIcon icon={Edit03Icon} /> {editing ? "Preview plan" : "Edit plan"}
+              <HugeiconsIcon icon={Edit03Icon} /> {editing ? say("Preview plan") : say("Edit plan")}
             </Button>
             <div className="flex flex-col-reverse gap-2 sm:flex-row">
               <Button variant="ghost" onClick={() => setOpen(runId, false)}>
-                Review later
+                {say("Review later")}
               </Button>
               <Button
                 variant="dark"
@@ -776,7 +775,7 @@ function PlanReview({ runId }: { runId: string }): ReactElement | null {
                 ) : (
                   <HugeiconsIcon icon={Telescope02Icon} />
                 )}
-                {editing ? "Save and start" : "Start research"}
+                {editing ? say("Save and start") : say("Start research")}
               </Button>
             </div>
           </DialogFooter>
@@ -954,7 +953,7 @@ export function ResearchActivityPanel({
             role="status"
             className="mt-2 flex items-center gap-2 text-ui-11 text-amber-700 dark:text-amber-300"
           >
-            <Spinner className="size-3" /> Reconnecting to research activity…
+            <Spinner className="size-3" /> {say("Reconnecting to research activity…")}
           </div>
         ) : session.connection === "disconnected" &&
           !isSettledResearchRun(run, session.lastAppliedSeq) ? (
@@ -962,7 +961,7 @@ export function ResearchActivityPanel({
             role="status"
             className="mt-2 flex items-center justify-between gap-2 text-ui-11 text-destructive"
           >
-            <span>Research activity is unavailable.</span>
+            <span>{say("Research activity is unavailable.")}</span>
             <Button
               size="sm"
               variant="ghost"
@@ -974,7 +973,7 @@ export function ResearchActivityPanel({
                 ensureResearchRunFollowed(runId, run);
               }}
             >
-              Reconnect
+              {say("Reconnect")}
             </Button>
           </div>
         ) : null}
@@ -993,7 +992,7 @@ export function ResearchActivityPanel({
       >
         {hydrating ? (
           <div className="flex items-center gap-2 py-3 text-sm text-muted-foreground">
-            <Spinner /> Restoring research activity…
+            <Spinner /> {say("Restoring research activity…")}
           </div>
         ) : activities.length ? (
           activities.map((activity) => (
@@ -1001,7 +1000,7 @@ export function ResearchActivityPanel({
           ))
         ) : (
           <div className="flex items-center gap-2 py-3 text-sm text-muted-foreground">
-            <Spinner /> Loading research activity…
+            <Spinner /> {say("Loading research activity…")}
           </div>
         )}
       </div>

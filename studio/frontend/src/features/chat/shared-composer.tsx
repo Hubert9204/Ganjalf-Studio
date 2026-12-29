@@ -3114,8 +3114,8 @@ export function SharedComposer({
               data-active={codeToolsEnabled && !codeDisabled ? "true" : "false"}
               aria-label={
                 codeToolsEnabled
-                  ? "Disable tools"
-                  : "Enable tools"
+                  ? say("Disable tools")
+                  : say("Enable tools")
               }
             >
               <PillGlyph>
@@ -3141,8 +3141,8 @@ export function SharedComposer({
                 }
                 aria-label={
                   imageToolsEnabled
-                    ? "Disable image generation"
-                    : "Enable image generation"
+                    ? say("Disable image generation")
+                    : say("Enable image generation")
                 }
               >
                 <PillGlyph>
@@ -3265,7 +3265,7 @@ export function SharedComposer({
               <TooltipIconButton
                 type="button"
                 tooltip={
-                  isWritingExpanded ? "Collapse composer" : "Expand composer"
+                  isWritingExpanded ? say("Collapse composer") : say("Expand composer")
                 }
                 aria-expanded={isWritingExpanded}
                 aria-controls={inputId}
@@ -3521,7 +3521,7 @@ export function SharedComposer({
                   <TooltipIconButton
                     tooltip={
                       isDictationFinalizing
-                        ? "Cancel transcription"
+                        ? say("Cancel transcription")
                         : "Stop dictation"
                     }
                     type="button"
@@ -3530,7 +3530,7 @@ export function SharedComposer({
                     onClick={stopDictation}
                     aria-label={
                       isDictationFinalizing
-                        ? "Cancel transcription"
+                        ? say("Cancel transcription")
                         : "Stop dictation"
                     }
                   >

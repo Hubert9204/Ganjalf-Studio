@@ -3,6 +3,8 @@
 
 "use client";
 
+import { say as phrase } from "@/i18n/say";
+import { say } from "@/i18n/say";
 import { useToolRow } from "./use-tool-row";
 import { partsHaveNonEmptyText } from "@/components/assistant-ui/message-derived";
 import {
@@ -214,11 +216,11 @@ const WebSearchToolUIImpl: ToolCallMessagePartComponent = ({
                   <>Searching {displayDomain || "page"}&hellip;</>
                 )
               ) : isUrlFetch ? (
-                <>Reading {displayDomain || "page"}&hellip;</>
+                phrase("Reading {page}…", { page: displayDomain || "page" })
               ) : isImageOnly ? (
-                <>Finding images for &ldquo;{imageLabel}&rdquo;&hellip;</>
+                phrase("Finding images for “{query}”…", { query: imageLabel })
               ) : query ? (
-                <>Searching for &ldquo;{query}&rdquo;&hellip;</>
+                phrase("Searching for “{query}”…", { query })
               ) : (
                 <>Searching&hellip;</>
               )}

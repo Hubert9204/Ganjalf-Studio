@@ -343,7 +343,7 @@ export function ArtifactCard({
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={copy}>
                 <MenuGlyph icon={Copy01Icon} />
-                {isReact ? "Copy code" : "Copy HTML"}
+                {isReact ? say("Copy code") : "Copy HTML"}
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={download}>
                 <MenuGlyph icon={Download01Icon} />

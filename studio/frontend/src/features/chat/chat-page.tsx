@@ -2783,8 +2783,9 @@ function ProjectLanding({
           <AlertDialogHeader>
             <AlertDialogTitle>{say("Delete chat")}</AlertDialogTitle>
             <AlertDialogDescription>
-              This permanently deletes "{confirmingDelete?.title}". This cannot
-              be undone.
+              {say("This permanently deletes “{name}”. This cannot be undone.", {
+                name: confirmingDelete?.title ?? "",
+              })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <DeleteChatFilesSwitch
@@ -2839,7 +2840,9 @@ function ProjectLanding({
           <AlertDialogHeader>
             <AlertDialogTitle>{say("Delete project")}</AlertDialogTitle>
             <AlertDialogDescription>
-              Delete "{projectName}"? Its chats will be permanently deleted.
+              {say("Delete “{name}”? Its chats will be permanently deleted.", {
+                name: projectName ?? "",
+              })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <DeleteChatFilesSwitch
@@ -2848,7 +2851,7 @@ function ProjectLanding({
             onCheckedChange={setDeleteFilesOnDelete}
             description={
               currentProject?.rootPath ??
-              "The project workspace folder will be removed from disk."
+              say("The project workspace folder will be removed from disk.")
             }
           />
           <AlertDialogFooter>
@@ -5010,15 +5013,15 @@ export function ChatPage({
                   loadProgress?.phase === "starting"
                     ? "Starting model…"
                     : loadingModel.isDownloaded || loadingModel.isCachedLora
-                      ? "Loading model…"
+                      ? say("Loading model…")
                       : "Downloading model…"
                 }
                 title={
                   loadingModel.isDownloaded
-                    ? `Loading ${loadingModel.displayName} from cache.`
+                    ? say("Loading {name} from cache.", { name: loadingModel.displayName })
                     : loadingModel.isCachedLora
-                      ? `Loading ${loadingModel.displayName} into memory.`
-                      : `Loading ${loadingModel.displayName}. This may include downloading.`
+                      ? say("Loading {name} into memory.", { name: loadingModel.displayName })
+                      : say("Loading {name}. This may include downloading.", { name: loadingModel.displayName })
                 }
                 progressPercent={loadProgress?.percent}
                 progressLabel={loadProgress?.label}

@@ -5,6 +5,7 @@
 
 /* eslint-disable react-refresh/only-export-components */
 
+import { say } from "@/i18n/say";
 import { ChevronDownStandardIcon } from "@/lib/chevron-icons";
 import { CodeHighlightModeContext } from "@/components/assistant-ui/code-highlight-context";
 import {
@@ -383,7 +384,7 @@ function ReasoningCopyButton({
 
   return (
     <IconActionButton
-      label={copied ? "Copied" : "Copy reasoning"}
+      label={copied ? say("Copied") : say("Copy reasoning")}
       onClick={handleCopy}
     >
       {copied ? (
@@ -908,7 +909,7 @@ const ReasoningGroupBlock = ({
           <span className="ml-auto flex items-center gap-1 leading-none">
             {showExpand && (
               <IconActionButton
-                label={tailExpanded ? "Collapse thinking" : "Expand thinking"}
+                label={tailExpanded ? say("Collapse thinking") : say("Expand thinking")}
                 aria-expanded={tailExpanded}
                 onClick={() => {
                   if (!tailExpanded) detachFromBottom();

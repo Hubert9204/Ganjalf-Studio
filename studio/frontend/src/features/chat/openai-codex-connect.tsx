@@ -196,7 +196,7 @@ export function OpenAICodexConnect({
             variant="outline"
             onClick={() => void copyToClipboard(flow.user_code || "")}
           >
-            Copy code
+            {say("Copy code")}
           </Button>
 
           <p className="text-xs text-muted-foreground">

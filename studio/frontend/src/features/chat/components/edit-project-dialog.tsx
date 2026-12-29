@@ -288,8 +288,7 @@ export function EditProjectDialog({
         <DialogHeader>
           <DialogTitle className="text-ui-21">{say("Edit project")}</DialogTitle>
           <DialogDescription className="sr-only">
-            Rename this project, set instructions, choose its working folder,
-            and manage source folders for document search.
+            {say("Rename this project, set instructions, choose its working folder, and manage source folders for document search.")}
           </DialogDescription>
         </DialogHeader>
         {/* The same name field the create dialog uses. */}
@@ -336,7 +335,7 @@ export function EditProjectDialog({
             {say("Instructions")}
           </label>
           <p className="text-ui-13 text-muted-foreground">
-            Sent with every chat in this project, ahead of the conversation.
+            {say("Sent with every chat in this project, ahead of the conversation.")}
           </p>
           <Textarea
             id="edit-project-instructions"
@@ -344,7 +343,7 @@ export function EditProjectDialog({
             onChange={(e) => setInstructions(e.target.value)}
             disabled={busy || folderBusy}
             rows={4}
-            placeholder="How should the model answer in this project?"
+            placeholder={say("How should the model answer in this project?")}
             className="mt-0.5 resize-none rounded-xl"
           />
         </div>
@@ -366,8 +365,7 @@ export function EditProjectDialog({
             {say("Source folders")}
           </h3>
           <p className="text-ui-13 text-muted-foreground">
-            Keep supported documents in sync for chats to search. Linking does
-            not grant access to edit the original files.
+            {say("Keep supported documents in sync for chats to search. Linking does not grant access to edit the original files.")}
           </p>
           <div className="mt-0.5">
             <LinkedFoldersManager

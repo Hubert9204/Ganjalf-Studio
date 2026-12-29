@@ -146,7 +146,7 @@ function DomainList({
           }}
           onBlur={addDraft}
           onKeyDown={handleKeyDown}
-          placeholder={values.length ? "Add another domain" : "example.com"}
+          placeholder={values.length ? say("Add another domain") : "example.com"}
           aria-label={label}
           aria-invalid={Boolean(error)}
           className="h-7 min-w-32 flex-1 bg-transparent px-2 text-base outline-none placeholder:text-muted-foreground md:text-sm"
@@ -395,8 +395,7 @@ function DeepResearchWebsiteAccessContent({
           <DialogTitle>{say("Deep research")}</DialogTitle>
         </div>
         <DialogDescription>
-          Control website access and model request time for the next Deep
-          Research run.
+          {say("Control website access and model request time for the next Deep Research run.")}
         </DialogDescription>
       </DialogHeader>
       <div className="space-y-6">
@@ -404,7 +403,7 @@ function DeepResearchWebsiteAccessContent({
           <div className="flex items-start justify-between gap-6">
             <div>
               {/* A run makes many model requests, so this bounds each one, not the run. */}
-              <div className="text-sm font-medium">Time per model request</div>
+              <div className="text-sm font-medium">{say("Time per model request")}</div>
               <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
                 {unlimited
                   ? "No limit on a single model request. Slow models can continue while they keep producing output."
@@ -446,14 +445,14 @@ function DeepResearchWebsiteAccessContent({
           )}
         </div>
         <DomainList
-          label="Allow only"
-          description="When set, research can access only these domains and their subdomains."
+          label={say("Allow only")}
+          description={say("When set, research can access only these domains and their subdomains.")}
           values={draft.allowedDomains}
           onChange={(allowedDomains) => setDraft({ ...draft, allowedDomains })}
         />
         <DomainList
-          label="Always block"
-          description="These domains and their subdomains stay blocked. Blocking takes precedence."
+          label={say("Always block")}
+          description={say("These domains and their subdomains stay blocked. Blocking takes precedence.")}
           values={draft.blockedDomains}
           onChange={(blockedDomains) => setDraft({ ...draft, blockedDomains })}
         />
@@ -481,7 +480,7 @@ function DeepResearchWebsiteAccessContent({
             onClose();
           }}
         >
-          Save limits
+          {say("Save limits")}
         </Button>
       </DialogFooter>
     </DialogContent>

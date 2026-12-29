@@ -1999,8 +1999,8 @@ const PendingCompactionStatus: FC<{ threadId: string | null }> = ({ threadId }) 
     <span role="status" className="sr-only">
       {requested && idle
         ? cloud
-          ? "Your next message will be sent with a summary of the older messages."
-          : "Your next message will start a fresh context."
+          ? say("Your next message will be sent with a summary of the older messages.")
+          : say("Your next message will start a fresh context.")
         : ""}
     </span>
   );
@@ -6433,7 +6433,7 @@ const Composer: FC<{
                 <TooltipIconButton
                   type="button"
                   tooltip={
-                    isWritingExpanded ? "Collapse composer" : "Expand composer"
+                    isWritingExpanded ? say("Collapse composer") : say("Expand composer")
                   }
                   aria-expanded={isWritingExpanded}
                   aria-controls={inputId}
@@ -6891,7 +6891,7 @@ const CodeToolsToggle: FC = () => {
       data-pill-label={say("Tools")}
       data-active={codeToolsEnabled && !disabled ? "true" : "false"}
       aria-label={
-        codeToolsEnabled ? "Disable tools" : "Enable tools"
+        codeToolsEnabled ? say("Disable tools") : say("Enable tools")
       }
     >
       <PillGlyph>
@@ -6960,8 +6960,8 @@ const ImagesToggle: FC = () => {
       data-active={imageToolsEnabled && !disabled ? "true" : "false"}
       aria-label={
         imageToolsEnabled
-          ? "Disable image generation"
-          : "Enable image generation"
+          ? say("Disable image generation")
+          : say("Enable image generation")
       }
     >
       <PillGlyph>
@@ -7887,7 +7887,7 @@ const ComposerRightControls: FC<{
           <TooltipIconButton
             tooltip={
               pendingSend
-                ? "Waiting for documents…"
+                ? say("Waiting for documents…")
                 : t("promptQueue.sendTooltip", { shortcut: shortcutLabels.send })
             }
             side="bottom"

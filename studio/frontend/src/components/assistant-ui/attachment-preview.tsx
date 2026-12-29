@@ -4,6 +4,7 @@
 "use client";
 
 
+import { say } from "@/i18n/say";
 import {
   AttachmentBrowserOpenProvider,
   AttachmentFileContextMenu,
@@ -510,7 +511,7 @@ const AttachmentTextDialog: FC<
   if (!ready) {
     body =
       state.status === "error" ? (
-        <p className="m-auto text-sm text-muted-foreground">This file could not be read.</p>
+        <p className="m-auto text-sm text-muted-foreground">{say("This file could not be read.")}</p>
       ) : (
         <Spinner className="m-auto size-6" />
       );
@@ -519,7 +520,7 @@ const AttachmentTextDialog: FC<
       <p className="m-auto text-sm text-muted-foreground">
         {truncated
           ? "No readable text in the part of this file the preview reads."
-          : "No readable text in this file."}
+          : say("No readable text in this file.")}
       </p>
     );
   } else if (webPage && !showCode) {

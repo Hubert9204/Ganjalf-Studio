@@ -902,7 +902,7 @@ export function CodeBlockActions({
         <button
           type="button"
           className={ACTION_BUTTON_CLASS}
-          title="Download file"
+          title={say("Download file")}
           disabled={disabled}
           onClick={() => {
             downloadTextFile(
@@ -916,7 +916,7 @@ export function CodeBlockActions({
         <button
           type="button"
           className={ACTION_BUTTON_CLASS}
-          title="Copy code"
+          title={say("Copy code")}
           disabled={disabled}
           onClick={async () => {
             const text = typeof source === "function" ? source() : source;

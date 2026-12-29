@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
 import { Spinner } from "@/components/ui/spinner";
 import {
   cancelActiveStudioDictation,
@@ -201,7 +202,7 @@ export const ChatDictationBar: FC<{
     <fieldset
       // order-2 places the bar in the input's slot after the left "+" tools.
       className="unsloth-dictation-bar order-2 m-0 flex min-w-0 flex-1 items-center gap-0 border-0 p-0"
-      aria-label="Voice recording"
+      aria-label={say("Voice recording")}
     >
       <div
         ref={rowRef}
@@ -235,10 +236,10 @@ export const ChatDictationBar: FC<{
         <TooltipIconButton
           type="button"
           tooltip={
-            transcribing !== null ? "Cancel transcription" : "Stop recording"
+            transcribing !== null ? say("Cancel transcription") : say("Stop recording")
           }
           aria-label={
-            transcribing !== null ? "Cancel transcription" : "Stop recording"
+            transcribing !== null ? say("Cancel transcription") : say("Stop recording")
           }
           variant="ghost"
           onClick={stop}
@@ -253,8 +254,8 @@ export const ChatDictationBar: FC<{
         </TooltipIconButton>
         <TooltipIconButton
           type="button"
-          tooltip={transcribing === "send" ? "Transcribing…" : "Send message"}
-          aria-label="Send message"
+          tooltip={transcribing === "send" ? say("Transcribing…") : say("Send message")}
+          aria-label={say("Send message")}
           variant="default"
           onClick={send}
           disabled={transcribing !== null || sendDisabled}
