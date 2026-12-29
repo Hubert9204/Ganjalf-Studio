@@ -1077,7 +1077,13 @@ def plan_mode_on(tools) -> bool:
 def apply_plan_mode(tools: list[dict]) -> list[dict]:
     """Read-only tools plus exit_plan_mode; read/grep/glob are added when terminal was offered."""
     names = {tool["function"]["name"] for tool in tools}
-    kept = [tool for tool in tools if tool["function"]["name"] in PLAN_MODE_TOOL_NAMES]
+    from .page_check import CHECK_PAGE, read_only
+
+    kept = [
+        read_only(tool) if tool["function"]["name"] == CHECK_PAGE else tool
+        for tool in tools
+        if tool["function"]["name"] in PLAN_MODE_TOOL_NAMES
+    ]
     if "terminal" in names or "edit_file" in names:
         have = {tool["function"]["name"] for tool in kept}
         kept += [

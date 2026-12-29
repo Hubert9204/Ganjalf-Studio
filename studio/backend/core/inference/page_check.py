@@ -17,6 +17,7 @@ owner's.
 
 from __future__ import annotations
 
+import copy
 import ipaddress
 import json
 import logging
@@ -48,7 +49,9 @@ MAX_EVALUATE_CHARS = 2000
 MAX_STEPS = 25
 STEP_TIMEOUT_MS = 5_000
 # What a user does with a page, and what should then be there.
-STEP_ACTIONS = ("click", "fill", "select", "press", "expect", "expect_gone")
+PICTURE = "picture"
+STEP_ACTIONS = ("click", "fill", "select", "press", "expect", "expect_gone", PICTURE)
+MAX_PICTURES = 12
 STEPS_PASSED = "Steps: all {} worked."
 STEPS_FAILED = "Steps: FAILED at"
 MAX_EVALUATED_CHARS = 1500
@@ -95,7 +98,9 @@ CHECK_PAGE_TOOL = {
             "server, so ES modules, import maps and fetch() of sibling files work) or an "
             "http://localhost URL of a server you started. For a Vite/webpack/TypeScript project, "
             "build it and pass the built page (e.g. dist/index.html); no server is needed. "
-            "Optionally presses keys after the wait, to start a game or test controls."
+            "Optionally presses keys after the wait, to start a game or test controls. To keep pictures of "
+            "the page as files, for a guide or a report, use steps with the action picture: no other browser "
+            "or script is needed."
         ),
         "parameters": {
             "type": "object",
@@ -133,7 +138,8 @@ CHECK_PAGE_TOOL = {
                         "Use the page as a user would and check what comes of it, in order; it stops "
                         "at the first step that fails. A click works only on what can be seen and "
                         "reached. E.g. [{action: fill, target: #name, value: Ada}, {action: click, "
-                        "target: text=Add}, {action: expect, target: #list, value: Ada}]."
+                        "target: text=Add}, {action: expect, target: #list, value: Ada}, {action: picture, "
+                        "value: pictures/1-names.png}]."
                     ),
                     "items": {
                         "type": "object",
@@ -147,7 +153,9 @@ CHECK_PAGE_TOOL = {
                                 "type": "string",
                                 "description": (
                                     "fill: the text. select: the option. press: the key. expect: a text "
-                                    "that must be in the target (leave out: it must be visible)."
+                                    "that must be in the target (leave out: it must be visible). picture: the "
+                                    "PNG file to write in the working directory, of the target alone or, "
+                                    "without one, of what the window shows."
                                 ),
                             },
                         },
@@ -735,7 +743,11 @@ def _read_steps(raw: Any) -> "list[dict] | str":
         value = item.get("value")
         if action not in STEP_ACTIONS:
             return f"Error: step {number} has no known action; use {', '.join(STEP_ACTIONS)}."
-        if not target and action != "press":
+        if action == PICTURE:
+            value = _picture_name(value)
+            if value is None:
+                return f"Error: step {number} (picture) needs a 'value': a .png file name inside the working directory."
+        if not target and action not in ("press", PICTURE):
             return f"Error: step {number} ({action}) has no 'target': a CSS selector or text=..."
         if value is None and action in ("fill", "select", "press"):
             return f"Error: step {number} ({action}) has no 'value'."
@@ -747,6 +759,64 @@ def _read_steps(raw: Any) -> "list[dict] | str":
             }
         )
     return steps
+
+
+def _picture_name(value: Any) -> Optional[str]:
+    """The file a picture goes to, as a path below the working directory; None when it is not one."""
+    parts = str(value or "").strip().replace("\\", "/").removeprefix("./").split("/")
+    if len(parts) > 4 or not parts[-1].lower().endswith(".png") or len(parts[-1]) < 5:
+        return None
+    if any(not part or part.startswith(".") or not part.isprintable() for part in parts):
+        return None
+    return "/".join(parts)
+
+
+def read_only(tool: dict) -> dict:
+    """The tool for who may not write: the same, without the step that leaves files."""
+    tool = copy.deepcopy(tool)
+    function = tool["function"]
+    steps = function["parameters"]["properties"]["steps"]
+    actions = steps["items"]["properties"]["action"]
+    actions["enum"] = [name for name in actions["enum"] if name != PICTURE]
+    function["description"] = function["description"].split(" To keep pictures of")[0]
+    steps["description"] = steps["description"].split(", {action: picture")[0] + "]."
+    value = steps["items"]["properties"]["value"]
+    value["description"] = value["description"].split(" picture: the")[0]
+    return tool
+
+
+def _keep_pictures(root: str, stepped: list[dict]) -> list[str]:
+    """Writes the pictures taken; what to tell the model of each. Never over a file that is not a picture."""
+    from core.inference import file_history
+    from core.inference.tools import _creative_original_refusal
+
+    told = []
+    for item in stepped:
+        name, png = item.get("name"), item.get("png")
+        if not png:
+            continue
+        target = os.path.join(root, *name.split("/"))
+        refused = _creative_original_refusal(target)
+        if refused:
+            told.append(refused)
+            continue
+        try:
+            with open(target, "rb") as handle:
+                if handle.read(8) != b"\x89PNG\r\n\x1a\n":
+                    told.append(f"Not written: {name} is there already and is not a PNG picture.")
+                    continue
+        except FileNotFoundError:
+            pass
+        except OSError as exc:
+            told.append(f"Not written: {name}: {exc.strerror}")
+            continue
+        try:
+            file_history._safe_write(root, name, png, None)
+        except OSError as exc:
+            told.append(f"Not written: {name}: {exc.strerror or exc}")
+            continue
+        told.append(f"Picture written: {name} ({len(png)} bytes)")
+    return told
 
 
 def _step_name(step: dict) -> str:
@@ -766,6 +836,7 @@ def _run_steps(page, steps: list[dict], cancel_event) -> list[dict]:
         if cancel_event is not None and cancel_event.is_set():
             break
         action, value, problem = step["action"], step["value"], None
+        png = None
         try:
             target = page.locator(step["target"]).first if step["target"] else None
             if action == "click":
@@ -784,11 +855,18 @@ def _run_steps(page, steps: list[dict], cancel_event) -> list[dict]:
                 target.wait_for(state = "visible", timeout = STEP_TIMEOUT_MS)
                 if value is not None:
                     problem = _lacks(page, target, value)
+            elif action == PICTURE:
+                if sum(1 for item in done if item.get("png")) >= MAX_PICTURES:
+                    problem = f"at most {MAX_PICTURES} pictures in one call"
+                else:
+                    png = (target or page).screenshot(type = "png", timeout = 10_000)
             else:
                 target.wait_for(state = "hidden", timeout = STEP_TIMEOUT_MS)
         except Exception as exc:  # noqa: BLE001 -- what the page did goes back to the model
             problem = _clip(str(exc).splitlines()[0] if str(exc) else type(exc).__name__, 300)
         done.append({"step": _step_name(step), "problem": problem})
+        if png:
+            done[-1].update(name = value, png = png)
         if problem:
             break
         page.wait_for_timeout(50)
@@ -879,6 +957,7 @@ def _format(outcome: dict, wait_s: float) -> str:
         sizes = ", ".join(f"{w}x{h}" for w, h in canvases[:6])
         lines.append(f"Canvases: {len(canvases)} ({sizes}).")
     lines.extend(outcome.get("notes") or [])
+    lines.extend(outcome.get("pictures") or [])
     text = " ".join(str(outcome.get("text") or "").split())
     if text:
         if len(text) > MAX_TEXT_CHARS:
@@ -1003,4 +1082,5 @@ def check_page(
         return f"Error: the headless browser failed: {message}"
     if outcome.get("cancelled"):
         return "Error: check_page was cancelled."
+    outcome["pictures"] = _keep_pictures(root, outcome.get("steps") or [])
     return _format(outcome, wait_s)

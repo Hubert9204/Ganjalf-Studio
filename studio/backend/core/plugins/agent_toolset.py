@@ -14,7 +14,7 @@ import asyncio
 import logging
 from typing import Any, Iterable, Optional
 
-from core.inference.page_check import CHECK_PAGE, CHECK_PAGE_TOOL
+from core.inference.page_check import CHECK_PAGE, CHECK_PAGE_TOOL, read_only
 
 logger = logging.getLogger(__name__)
 
@@ -118,7 +118,7 @@ def page_tool(agent: dict, task: str, workdir: str) -> list[dict]:
     about = any(word in text for word in (".html", "web page", "browser", "frontend", "pagina web"))
     if not (about or has_pages(workdir)) or not check_page_available():
         return []
-    return [CHECK_PAGE_TOOL]
+    return [read_only(CHECK_PAGE_TOOL) if agent["id"] == "reviewer" else CHECK_PAGE_TOOL]
 
 
 def media_tools(agent: dict, task: str, workdir: str) -> list[dict]:
