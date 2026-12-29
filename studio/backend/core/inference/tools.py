@@ -8444,6 +8444,20 @@ def _inline_python_is_high_risk(code: str) -> bool:
     return _python_is_high_risk(code)
 
 
+def _quoted_words_with_newlines(text: str) -> "dict[str, str]":
+    """Ganjalf: the words that hold a newline, by what they are with each written as `;`. That is how the scan below
+    reads a command on one line, and a Python program is no program then: `python3 -c "\\nprint(1)\\n"` did not
+    parse, so every one of several lines asked for approval. It is judged as it is written."""
+    if "\n" not in text:
+        return {}
+    try:
+        lexer = shlex.shlex(text, posix = True, punctuation_chars = ";&|()")
+        lexer.whitespace_split = True
+        return {word.replace("\n", ";"): word for word in lexer if "\n" in word}
+    except ValueError:
+        return {}
+
+
 def _terminal_is_high_risk(command: str, _depth: int = 0) -> bool:
     """High-risk terminal command (credential, privilege, destructive or network exfil); fails closed on unparsable input; _depth bounds -c recursion"""
     if len(command) > _MAX_TERMINAL_SCAN_CHARS:
@@ -8512,6 +8526,7 @@ def _terminal_is_high_risk(command: str, _depth: int = 0) -> bool:
         return True
     # Also scan a pass that splits only unquoted newlines: a quoted newline is data (it ends a
     # sed comment). Adds detections without merging commands.
+    as_written = _quoted_words_with_newlines(quoted_newlines_kept)
     for text in {normalized, expanded, quoted_newlines_kept}:
         try:
             lexer = shlex.shlex(text, posix = True, punctuation_chars = ";&|()")
@@ -8630,7 +8645,7 @@ def _terminal_is_high_risk(command: str, _depth: int = 0) -> bool:
                     return True
             if inline_python_pending:
                 inline_python_pending = False
-                if _depth >= 3 or _inline_python_is_high_risk(token):
+                if _depth >= 3 or _inline_python_is_high_risk(as_written.get(token, token)):
                     return True
                 continue
             if expect_command and token.lower() in _WIN_CONDITIONAL_KEYWORDS:
