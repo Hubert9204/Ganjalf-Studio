@@ -81,20 +81,47 @@ _WHERE = (
     "itself, in its Creative Studio: before trying anything else, tell the user to {where} and to ask "
     "for the film there."
 )
+_ACTIVATE = "open this project's menu (the three dots), Creative Studio, and activate it"
+_CREATE = "create a project (the plus beside Projects in the sidebar)"
+# Said also with the instructions: read only in a tool's description, a trailer asked for in a plain chat was
+# begun all the same as drawings and sounds computed in Python.
+_NOTE = (
+    "In this chat the user asked for a film. The pictures, clips, voice and music of a film are generated in "
+    "Ganjalf's Creative Studio, which this chat does not have. Do not make up for it with scenes drawn or music "
+    "computed in code. If you have not said so yet, that is the whole answer, without tools and without planning "
+    "the film: say to {where} and to ask for the film there, with the same words; offer, in a line, a simpler one "
+    "drawn by code here. Make that one only if the user then chooses it. Other requests are answered as usual."
+)
+
+
+def note(tools: list[dict]) -> str:
+    """What the instructions say when ``pointed_at`` has sent the film elsewhere; "" otherwise."""
+    said = " ".join(
+        str((tool.get("function") or {}).get("description") or "") for tool in tools or ()
+    )
+    for where in (_ACTIVATE, _CREATE):
+        if _WHERE.format(where = where) in said:
+            return _NOTE.format(where = where)
+    return ""
 
 
 def pointed_at(tools: list[dict], text: str, session_id: Optional[str], workdir: str) -> list[dict]:
     """The media tools, whose first says where films are made when it is not here."""
+    from auth.policy import api_full_access_refused
+    from utils.account_context import is_owner_context
+
     from . import protect
 
     if not wanted(text) or protect.is_creative(workdir) or offered(text, session_id):
         return tools
     if _project(session_id) is not None:
-        where = "open this project's menu (the three dots), Creative Studio, and activate it"
+        where = _ACTIVATE
     elif (session_id or "").startswith(PREFIX):
         return tools  # another account's, a device's or an API key's: not theirs to activate
+    elif is_owner_context() and not api_full_access_refused():
+        where = _CREATE
     else:
-        where = "create a project (the plus beside Projects in the sidebar)"
+        return tools  # a project of theirs would not have the Creative Studio either
     first = tools[0]["function"]
     said = {**first, "description": first["description"] + _WHERE.format(where = where)}
     return [{**tools[0], "function": said}, *tools[1:]]

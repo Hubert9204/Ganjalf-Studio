@@ -241,6 +241,14 @@ def _build_tool_action_nudge(
             interrupted = ""
         if interrupted:
             text = f"{text}\n\n{interrupted}".strip()
+    # Ganjalf: a film asked for where Creative Studio is not (core/creative/start.py).
+    try:
+        from core.creative.start import note as film_note
+        film = film_note(tools)
+    except Exception:  # noqa: BLE001 -- a hint must never break a chat
+        film = ""
+    if film:
+        text = f"{text}\n\n{film}".strip()
     # Ganjalf: the output style the user chose from a plugin (Claude Code's /output-style).
     style = _active_output_style_text()
     if style:

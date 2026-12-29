@@ -143,6 +143,40 @@ def test_the_chat_gets_the_tools_or_is_told_where(project, monkeypatch, tmp_path
     assert names == [] and "this project's menu" in described
 
 
+TRAILER = (
+    "vorrei un trailer di un minuto e mezzo per un film inventato: un vecchio guardiano che vive da solo in un "
+    "faro. senza voce, solo musica originale e qualche scritta. mi serve per youtube. inventa tutto tu"
+)
+
+
+@pytest.mark.parametrize("full_access", [False, True])
+def test_a_plain_chat_is_told_where_in_its_instructions_too(monkeypatch, tmp_path, full_access):
+    """Read only in a tool's description, a trailer was begun as drawings and sounds computed in Python."""
+    from core.media import tools as media_tools
+    from routes import inference
+
+    monkeypatch.setattr(tools, "_get_workdir", lambda session_id = None: str(tmp_path))
+    monkeypatch.setattr(media_tools, "available", lambda: True)
+    said = types.SimpleNamespace(
+        role = "user", model_dump = lambda include: {"role": "user", "content": TRAILER}
+    )
+    payload = types.SimpleNamespace(session_id = "some-chat", messages = [said])
+
+    def instructions(offered):
+        return inference._build_tool_action_nudge(
+            tools = [tools.TERMINAL_TOOL, *offered],
+            model_name = "Qwen4-35B-A3B",
+            full_access = full_access,
+            full_access_only = full_access,
+        )
+
+    assert "create a project" in instructions(inference._media_tools(payload))
+    assert "Creative Studio" not in instructions(media_tools.TOOLS)
+    # Another account's projects have no Creative Studio: it is not sent to look for one.
+    guest = AccountContext("b" * 32, "bob")
+    assert "Creative Studio" not in instructions(run_as(guest, inference._media_tools, payload))
+
+
 def test_the_reviewer_of_the_storyboard_is_told_a_clip_is_a_clip():
     """It was given a clip as "picture" and sent a right storyboard back as "only a still image"."""
     from core.creative.pipeline import request
