@@ -14,7 +14,7 @@ import { installLocalStorageFake, readSrc } from "./helpers/kit.ts";
 const { store: localStorageFake } = installLocalStorageFake();
 localStorageFake.set("unsloth_chat_settings_imported_to_studio_db", "true");
 register("./thread-sampling-resolver.mjs", import.meta.url);
-await import("./helpers/store-stubs/settings-http.ts");
+const { settingsHttp } = await import("./helpers/store-stubs/settings-http.ts");
 await import("./helpers/store-stubs/chat-history-storage.ts");
 
 type MediaState = {
@@ -146,16 +146,22 @@ test("readiness changes never clear the stored Images preference (D3)", () => {
 test("chat-page refreshes readiness from both status routes and the lifecycle events", () => {
   const chatPage = readSrc("features/chat/chat-page.tsx");
   for (const needle of [
-    "getDiffusionStatus(current.signal)",
-    "getVideoStatus(current.signal)",
-    "Promise.allSettled(",
-    "localMediaReadyFromStatus(",
+    "readLocalMediaReady(current.signal)",
     "subscribeModelLifecycle(",
     'subscribeModelEjected("image", refresh)',
     'subscribeModelEjected("video", refresh)',
     'window.addEventListener("focus", refresh)',
   ]) {
     assert.ok(chatPage.includes(needle), needle);
+  }
+  const reader = readSrc("features/chat/utils/local-media-ready.ts");
+  for (const needle of [
+    "getDiffusionStatus(signal)",
+    "getVideoStatus(signal)",
+    "Promise.allSettled(",
+    "localMediaReadyFromStatus(",
+  ]) {
+    assert.ok(reader.includes(needle), needle);
   }
 });
 
@@ -222,4 +228,52 @@ test("a hidden or edit-only resident is not ready; one this account may use is",
     localMediaReadyFromStatus({ loaded: true, workflows: ["edit"], chat_swap_available: true }, null),
     { image: false, video: false },
   );
+});
+
+test("a status request that fails takes no tool away, and one that never answers does not hold the message", async () => {
+  const { readLocalMediaReady, settleLocalMediaReady } = await import(
+    "../src/features/chat/utils/local-media-ready.ts"
+  );
+  const answer = (image: unknown, video: unknown) => {
+    settingsHttp.instead = async (url) => {
+      const body = url.includes("/video/") ? video : image;
+      if (body === null) throw new TypeError("network");
+      return new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } });
+    };
+  };
+  const ready = () => {
+    const { localImageModelReady, localVideoModelReady } = runtime.getState();
+    return [localImageModelReady, localVideoModelReady];
+  };
+  try {
+    runtime.getState().setLocalMediaModelsReady({ image: false, video: false });
+    answer({ loaded: false, chat_swap_available: true }, { loaded: false });
+    await settleLocalMediaReady();
+    assert.deepEqual(ready(), [true, false]);
+    answer(null, null);
+    await readLocalMediaReady();
+    assert.deepEqual(ready(), [true, false]);
+    answer({ loaded: false, chat_swap_available: false }, null);
+    await readLocalMediaReady();
+    assert.deepEqual(ready(), [false, false]);
+    settingsHttp.instead = (_url, init) =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new DOMException("stop", "AbortError")));
+      });
+    const from = Date.now();
+    await settleLocalMediaReady();
+    assert.ok(Date.now() - from < 5000);
+    assert.deepEqual(ready(), [false, false]);
+  } finally {
+    settingsHttp.instead = null;
+  }
+});
+
+test("a message asks the server again before it goes without the pictures tool", () => {
+  // The first message of a chat had no such tool and the second did: the whole chat was read again.
+  const adapter = readSrc("features/chat/api/chat-adapter.ts");
+  const asks = adapter.indexOf("await settleLocalMediaReady();");
+  const decides = adapter.indexOf("const localMediaTools = localMediaToolsForTurn({");
+  assert.ok(asks > 0 && asks < decides);
+  assert.ok(adapter.slice(asks, decides).includes("useChatRuntimeStore.getState()"));
 });

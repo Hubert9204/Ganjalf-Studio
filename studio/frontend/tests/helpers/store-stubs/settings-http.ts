@@ -2,6 +2,8 @@
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
 export const settingsHttp = {
+  /** Answers a request in place of the settings below; null leaves it to them. */
+  instead: null as ((input: string, init?: RequestInit) => Promise<Response> | null) | null,
   settings: {} as Record<string, unknown>,
   getResponses: [] as Array<
     Record<string, unknown> | Promise<Record<string, unknown>>
@@ -102,8 +104,10 @@ function nextPutFailureResponse(): Response | null {
 
 export async function authFetch(
   url: string,
-  init?: { method?: string; body?: string },
+  init?: { method?: string; body?: string; signal?: AbortSignal },
 ): Promise<Response> {
+  const other = settingsHttp.instead?.(url, init);
+  if (other) return other;
   let responseSettings = settingsHttp.settings;
   let applied: boolean | undefined;
   if (url.endsWith("/compare-and-set") && init?.method === "POST") {

@@ -114,6 +114,7 @@ import {
   isMcpUiToolResult,
   mcpUiReplayImages,
 } from "../mcp-apps/mcp-ui";
+import { settleLocalMediaReady } from "../utils/local-media-ready";
 import { isMcpToolName } from "../utils/mcp-tool-name";
 import { userMessageIdRequestField } from "../utils/rewind";
 import {
@@ -5376,12 +5377,21 @@ export function createOpenAIStreamAdapter(
       const imageGenerationEnabledForThisTurn =
         imageToolsEnabled && hostedImageGenerationForThisTurn;
       // Otherwise the Images pill renders on the image or video model loaded in Unsloth.
+      if (
+        imageToolsEnabled &&
+        supportsStudioToolsForThisTurn &&
+        !hostedImageGenerationForThisTurn &&
+        !runtime.localImageModelReady
+      ) {
+        await settleLocalMediaReady();
+      }
+      const localMediaNow = useChatRuntimeStore.getState();
       const localMediaTools = localMediaToolsForTurn({
         imageToolsEnabled,
         supportsBuiltinImageGeneration: hostedImageGenerationForThisTurn,
         supportsTools: supportsStudioToolsForThisTurn,
-        localImageModelReady: runtime.localImageModelReady,
-        localVideoModelReady: runtime.localVideoModelReady,
+        localImageModelReady: localMediaNow.localImageModelReady,
+        localVideoModelReady: localMediaNow.localVideoModelReady,
       });
       // Per-model Search/Code allowances live in providerSupportsBuiltin*; this flag only signals image-mode.
       const geminiImageModeForThisTurn =

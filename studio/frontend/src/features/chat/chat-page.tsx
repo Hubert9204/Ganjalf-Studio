@@ -99,11 +99,6 @@ import { useMarkChatCompare } from "@/features/chat-background";
 import { isNpuModelId } from "@/features/npu";
 import { GuidedTour, useGuidedTourController } from "@/features/tour";
 import { isTauri } from "@/lib/api-base";
-// The images and video barrels export only their pages; the status calls alone keep those pages out of the chat chunk.
-// eslint-disable-next-line no-restricted-imports
-import { getDiffusionStatus } from "@/features/images/api";
-// eslint-disable-next-line no-restricted-imports
-import { getVideoStatus } from "@/features/video/api";
 import {
   subscribeModelEjected,
   subscribeModelLifecycle,
@@ -191,6 +186,7 @@ import {
   clearAutoOpenedArtifacts,
   useChatArtifactsStore,
 } from "./artifacts/store";
+import { readLocalMediaReady } from "./utils/local-media-ready";
 import { isKnownTextOnlySelection } from "./utils/model-vision-capability";
 import { McpServersDialogMount } from "./mcp-composer-button";
 import { ChatSettingsPanel } from "./chat-settings-sheet";
@@ -294,7 +290,6 @@ import {
   CHAT_WEB_FETCH_TOOLS_ENABLED_KEY,
   PENDING_CHAT_ATTACHMENT_KEY,
   loadOptionalBool,
-  localMediaReadyFromStatus,
   noteEffortDisplacedByPin,
   pinHoldsLiveEffort,
   readPendingAttachmentTargetClaim,
@@ -3461,26 +3456,12 @@ export function ChatPage({
   // The Images pill can use a resident media model or request an approved image swap. Re-read on mount,
   // when any load settles (a chat load can evict them), when either is ejected, and on focus.
   useEffect(() => {
-    let disposed = false;
     let controller: AbortController | null = null;
     const refresh = () => {
       controller?.abort();
       const current = new AbortController();
       controller = current;
-      void Promise.allSettled([
-        getDiffusionStatus(current.signal),
-        getVideoStatus(current.signal),
-      ]).then(([image, video]) => {
-        if (disposed || current.signal.aborted) return;
-        useChatRuntimeStore
-          .getState()
-          .setLocalMediaModelsReady(
-            localMediaReadyFromStatus(
-              image.status === "fulfilled" ? image.value : null,
-              video.status === "fulfilled" ? video.value : null,
-            ),
-          );
-      });
+      void readLocalMediaReady(current.signal);
     };
     refresh();
     const unsubscribers = [
@@ -3494,7 +3475,6 @@ export function ChatPage({
     window.addEventListener("focus", refresh);
     unsubscribers.push(() => window.removeEventListener("focus", refresh));
     return () => {
-      disposed = true;
       controller?.abort();
       for (const unsubscribe of unsubscribers) unsubscribe();
     };
