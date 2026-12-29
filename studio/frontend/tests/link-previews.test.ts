@@ -9,6 +9,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import type * as SourcesModule from "../src/components/assistant-ui/sources.tsx";
 import { installLocalStorageFake, registerBundlerResolver } from "./helpers/kit.ts";
+import { englishI18n } from "./helpers/english.ts";
 import { loadWithStubs } from "./helpers/module-stubs.ts";
 
 const { store: storage } = installLocalStorageFake();
@@ -77,6 +78,7 @@ const { SourcesGroup } = loadWithStubs<typeof SourcesModule>(
   {
     react: React,
     "react/jsx-runtime": jsxRuntime,
+    "@/i18n": englishI18n,
     "@/lib/open-link": { openLink: () => false },
     "@assistant-ui/react": {
       useAuiState: (select: (state: unknown) => unknown) =>

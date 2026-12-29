@@ -102,7 +102,7 @@ test("the document search header stays one line, with the summary first and the 
   assert.match(kb, /singleLine=\{true\}/);
   assert.match(kb, /icon=\{LibraryGlyph\}/);
   assert.match(kb, /icon=\{LibrariesIcon\}/);
-  const summary = kb.indexOf("Retrieved {citations.length} passage");
+  const summary = kb.indexOf('t("toolRows.passages"');
   const fullQuery = kb.indexOf('data-slot="knowledge-base-query"');
   assert.ok(
     summary >= 0 && fullQuery >= 0,

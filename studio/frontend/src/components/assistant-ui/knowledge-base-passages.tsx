@@ -3,6 +3,7 @@
 
 "use client";
 
+import { useT } from "@/i18n";
 import { attachmentFileKind } from "@/features/chat";
 import { RagDocumentTrigger } from "@/features/rag";
 import { FileGlyph } from "@/lib/file-icon";
@@ -28,6 +29,7 @@ function PassageItem({
   /** Off when the search drew on one document: its chip already names it. */
   showFilename: boolean;
 }) {
+  const t = useT();
   const { citation, number } = passage;
   const text = passageDisplayText(citation.text, citation.filename);
   const clampable = passageNeedsClamp(text);
@@ -66,7 +68,9 @@ function PassageItem({
               type="button"
               className="shrink-0 underline-offset-2 hover:text-foreground hover:underline"
             >
-              {location ? `Open at ${location}` : "Open document"}
+              {location
+                ? t("toolRows.openAt", { page: location })
+                : t("toolRows.openDocument")}
             </button>
           </RagDocumentTrigger>
         ) : location ? (
@@ -87,7 +91,7 @@ function PassageItem({
           onClick={() => setExpanded((v) => !v)}
           className="self-start text-xs underline-offset-2 hover:text-foreground hover:underline"
         >
-          {expanded ? "Show less" : "Show more"}
+          {expanded ? t("toolRows.showLess") : t("toolRows.showMore")}
         </button>
       ) : null}
     </li>

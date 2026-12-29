@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "@/i18n";
 import { openLink } from "@/lib/open-link";
 import {
   memo,
@@ -294,6 +295,7 @@ const SourcesGroupView = memo<{
 
   if (sources.length === 0) return null;
 
+  const t = useT();
   const shouldCollapse = visibleCount !== null && visibleCount < sources.length;
   const displayedSources =
     expanded || !shouldCollapse ? sources : sources.slice(0, visibleCount);
@@ -339,7 +341,7 @@ const SourcesGroupView = memo<{
               "btn-fill rounded-full cursor-pointer border-transparent text-muted-foreground hover:text-chat-icon-fg-hover!",
             )}
           >
-            +{hiddenCount} more
+            {t("toolRows.more", { count: hiddenCount })}
           </button>
         )}
         {shouldCollapse && expanded && (
@@ -351,7 +353,7 @@ const SourcesGroupView = memo<{
               "btn-fill rounded-full cursor-pointer border-transparent text-muted-foreground hover:text-chat-icon-fg-hover!",
             )}
           >
-            Show less
+            {t("toolRows.showLess")}
           </button>
         )}
       </div>

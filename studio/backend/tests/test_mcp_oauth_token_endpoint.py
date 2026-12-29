@@ -63,7 +63,10 @@ def test_refresh_uses_the_discovered_token_endpoint(tmp_path, monkeypatch):
         monkeypatch, issuer = "https://mcp.example.com/api/auth", token_endpoint = TOKEN_ENDPOINT
     )
     asyncio.run(_sign_in())
-    time.sleep(1.1)
+    # An hour later by the clock the provider reads. A 1.1 s sleep left 0.1 s of margin, and a runner
+    # whose clock is set back meanwhile finds the token still good and sends the request itself.
+    now = time.time
+    monkeypatch.setattr(time, "time", lambda: now() + 3600)
 
     request = asyncio.run(_first_request_of_next_connection())
 

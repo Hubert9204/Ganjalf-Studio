@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { usePanelText } from "@/i18n/panel-text";
 import { ModelMemoryBarFor } from "@/components/model-memory-bar";
 import { Button } from "@/components/ui/button";
 import {
@@ -1176,13 +1177,14 @@ function SwitchRow({
   onChange: (next: boolean) => void;
 }) {
   const id = useId();
+  const say = usePanelText();
   return (
     <div className="flex h-[calc(32px*var(--ui-space-scale,1))] items-center gap-2 rounded-full px-3 max-md:h-10 text-ui-14 transition-colors hover:bg-sidebar-accent">
       <label
         htmlFor={id}
         className="flex flex-1 cursor-pointer items-center gap-2 self-stretch"
       >
-        {label}
+        {say(label)}
         {hint ? (
           <span className="text-ui-12 text-muted-foreground">{hint}</span>
         ) : null}
@@ -1564,6 +1566,7 @@ export function ComposerModelPicker({
   align = "end",
 }: { side?: "top" | "bottom"; align?: "start" | "end" }) {
   const t = useT();
+  const say = usePanelText();
   const rawSource = useComposerModelPickerSource();
   // Chat cannot load an audio model, so its pick opens the page that runs it; a ref, as routing
   // reads inventory this render has not built.
@@ -5310,7 +5313,7 @@ export function ComposerModelPicker({
         <SectionHeader
           key={`section:${section}`}
           section={section}
-          label={SECTION_LABEL[section]}
+          label={say(SECTION_LABEL[section])}
           icon={SECTION_ICON[section]}
           divider={i > 0 || !anyRows}
           collapsed={collapsed}

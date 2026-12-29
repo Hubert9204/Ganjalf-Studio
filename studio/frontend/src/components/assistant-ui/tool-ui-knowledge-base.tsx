@@ -3,6 +3,8 @@
 
 "use client";
 
+import { useT } from "@/i18n";
+import { useToolRow } from "./use-tool-row";
 import {
   type ToolCallMessagePartComponent,
   useAuiState,
@@ -140,6 +142,8 @@ const KnowledgeBaseToolUIImpl: ToolCallMessagePartComponent = ({
   );
   // What is being approved lives inside the content, while Allow/Deny render outside it.
   const awaitingApproval = useToolAwaitingApproval(toolCallId);
+  const t = useT();
+  const say = useToolRow();
   const [open, setOpen] = useToolActivityOpen(isRunning, hasText);
 
   return (
@@ -149,7 +153,7 @@ const KnowledgeBaseToolUIImpl: ToolCallMessagePartComponent = ({
       awaitingApproval={awaitingApproval}
     >
       <ToolFallbackTrigger
-        toolName={knowledgeBaseToolName({ isRunning, query })}
+        toolName={knowledgeBaseToolName({ isRunning, query }, say)}
         status={status}
         state={toolState(status, result, awaitingApproval)}
         icon={LibraryGlyph}
@@ -160,11 +164,7 @@ const KnowledgeBaseToolUIImpl: ToolCallMessagePartComponent = ({
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
             <Spinner className="size-3.5" />
             <span>
-              {query ? (
-                <>Searching documents for &ldquo;{query}&rdquo;&hellip;</>
-              ) : (
-                <>Searching documents&hellip;</>
-              )}
+              {query ? say("docsSearchingFor", { query }) : say("docsSearching")}
             </span>
           </div>
         ) : (
@@ -173,9 +173,7 @@ const KnowledgeBaseToolUIImpl: ToolCallMessagePartComponent = ({
             {citations.length > 0 ? (
               <>
                 <div>
-                  Retrieved {citations.length} passage
-                  {citations.length === 1 ? "" : "s"} from {docCount} document
-                  {docCount === 1 ? "" : "s"}.
+                  {t("toolRows.passages", { count: citations.length, documents: docCount })}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {shown.map((citation, i) => (
@@ -204,8 +202,8 @@ const KnowledgeBaseToolUIImpl: ToolCallMessagePartComponent = ({
                     className="self-start text-xs underline-offset-2 hover:text-foreground hover:underline"
                   >
                     {showPassages
-                      ? "Hide passages"
-                      : `Show passages (${passageCount})`}
+                      ? t("toolRows.hidePassages")
+                      : t("toolRows.showPassages", { count: passageCount })}
                   </button>
                 ) : null}
                 {showPassages ? (

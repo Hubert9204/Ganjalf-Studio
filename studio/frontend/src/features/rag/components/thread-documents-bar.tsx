@@ -1380,7 +1380,7 @@ export function ThreadDocumentsBar({
   const usesKnowledgeBases = useHasKnowledgeBase(
     ragEnabled && ragSource.type === "thread" && fileCount === 0 && !ragUnavailable,
   );
-  const countSuffix = fileCount === 1 ? "1 file" : `${fileCount} files`;
+  const countSuffix = fileCount === 1 ? t("toolRows.oneFile") : t("toolRows.files", { count: fileCount });
   // Every branch, always the first fragment child: an "Add" must open after the source
   // moves, and deleting the active KB in it must not remount it.
   const kbDialog = (

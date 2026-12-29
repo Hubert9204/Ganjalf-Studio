@@ -3,6 +3,7 @@
 
 "use client";
 
+import { useToolRow } from "./use-tool-row";
 import { partsHaveNonEmptyText } from "@/components/assistant-ui/message-derived";
 import {
   type ToolCallMessagePartComponent,
@@ -154,6 +155,7 @@ const WebSearchToolUIImpl: ToolCallMessagePartComponent = ({
   const awaitingApproval = useToolAwaitingApproval(toolCallId);
   const [open, setOpen] = useToolActivityOpen(isRunning, hasText);
 
+  const say = useToolRow();
   const toolName = webSearchToolName({
     isRunning,
     isFindInPage,
@@ -164,7 +166,7 @@ const WebSearchToolUIImpl: ToolCallMessagePartComponent = ({
     pattern,
     query,
     imageLabel,
-  });
+  }, say);
 
   return (
     <ToolFallbackRoot

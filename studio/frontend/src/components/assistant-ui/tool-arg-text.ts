@@ -2,6 +2,15 @@
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
 import type { ToolCallMessagePartStatus } from "@assistant-ui/react";
+import { en } from "../../i18n/locales/en.ts";
+
+/** How a row is said: English here, and in a card the language in use, by useToolRow. */
+export type SayToolRow = (
+  key: keyof typeof en.toolRows,
+  values?: Record<string, string>,
+) => string;
+const inEnglish: SayToolRow = (key, values = {}) =>
+  en.toolRows[key].replace(/\{(\w+)\}/g, (_, name: string) => values[name] ?? "");
 
 /** Caps the JSON branch: engines' max string lengths differ wildly (V8 throws, Safari balloons). */
 const MAX_SERIALISED_LENGTH = 100_000;
@@ -55,7 +64,7 @@ export interface WebSearchToolNameState {
 }
 
 // The trigger prefixes these with "Using tool" while the call runs.
-export function webSearchToolName(state: WebSearchToolNameState): string {
+export function webSearchToolName(state: WebSearchToolNameState, say: SayToolRow = inEnglish): string {
   const {
     isRunning,
     isFindInPage,
@@ -81,8 +90,8 @@ export function webSearchToolName(state: WebSearchToolNameState): string {
       : `Searched ${page}`;
   }
   if (isUrlFetch) {
-    if (isRunning) return `Reading ${displayDomain || "page"}…`;
-    return displayDomain ? `Read ${displayDomain}` : "Read page";
+    if (isRunning) return say("reading", { name: displayDomain || "page" });
+    return displayDomain ? say("read", { name: displayDomain }) : say("readPage");
   }
   if (isImageOnly) {
     if (isRunning) return `Finding images for “${imageLabel}”`;
@@ -90,11 +99,11 @@ export function webSearchToolName(state: WebSearchToolNameState): string {
       ? `Found images for “${imageLabel}”`
       : `No images for “${imageLabel}”`;
   }
-  if (!query) return isRunning ? "Searching…" : "Web Search";
-  if (isRunning) return `Searching for "${query}"…`;
+  if (!query) return isRunning ? say("searching") : "Web Search";
+  if (isRunning) return say("searchingFor", { query });
   return imageLabel && foundImages
-    ? `Searched "${query}" · images for ${imageLabel}`
-    : `Searched "${query}"`;
+    ? say("searchedImages", { query, label: imageLabel })
+    : say("searched", { query });
 }
 
 export interface KnowledgeBaseToolNameState {
@@ -104,14 +113,13 @@ export interface KnowledgeBaseToolNameState {
 
 export function knowledgeBaseToolName(
   state: KnowledgeBaseToolNameState,
+  say: SayToolRow = inEnglish,
 ): string {
   const { isRunning, query } = state;
   if (isRunning) {
-    return query
-      ? `Searching documents for "${query}"…`
-      : "Searching documents…";
+    return query ? say("docsSearchingFor", { query }) : say("docsSearching");
   }
-  return query ? `Searched documents for "${query}"` : "Knowledge search";
+  return query ? say("docsSearched", { query }) : say("docsSearch");
 }
 
 // Strip the fence core/inference/browser_agent.py puts around page text: the card shows the page.

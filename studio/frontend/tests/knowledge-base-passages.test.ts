@@ -14,6 +14,7 @@ import * as citationUtils from "../src/components/assistant-ui/citation-utils.ts
 import type * as PassagesModule from "../src/components/assistant-ui/knowledge-base-passages.tsx";
 import { attachmentFileKind } from "../src/features/chat/lib/attachment-file-kind.ts";
 import { loadWithStubs } from "./helpers/module-stubs.ts";
+import { englishI18n } from "./helpers/english.ts";
 
 const {
   parseCitations,
@@ -31,6 +32,7 @@ const { KnowledgeBasePassages } = loadWithStubs<typeof PassagesModule>(
     react: React,
     "react/jsx-runtime": jsxRuntime,
     "./citation-utils": citationUtils,
+    "@/i18n": englishI18n,
     "@/features/chat": { attachmentFileKind },
     "@/lib/file-icon": { FileGlyph: () => null },
     // Marks where each passage opens, so the markup shows the document and page it was given.
@@ -331,7 +333,7 @@ test("the search card keeps one chip per document and opens the passages only on
     kb,
     /\{showPassages \? \(\s*<KnowledgeBasePassages citations=\{citations\} \/>/,
   );
-  assert.match(kb, /`Show passages \(\$\{passageCount\}\)`/);
+  assert.match(kb, /t\("toolRows\.showPassages", \{ count: passageCount \}\)/);
 });
 
 test("a PDF passage drops the heading markers its conversion adds; every passage folds only empty lines", () => {

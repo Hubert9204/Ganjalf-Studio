@@ -74,6 +74,13 @@ export const PHRASES: Record<string, TranslationKey> = {
   "Waiting for the graphics card…": "modelLoad.waiting",
   "It is busy with other work. This model loads by itself as soon as it is free.": "modelLoad.waitingNote",
   "Cancel load": "modelLoad.cancelLoad",
+  "Finding a GPU layer split that fits in memory.": "toolRows.fittingGpu",
+  // The model picker.
+  "Other models": "toolRows.otherModels",
+  Trained: "toolRows.trained",
+  "Custom folders": "toolRows.customFolders",
+  "Add a folder to scan for models": "toolRows.addFolder",
+  "Preserve thinking": "toolRows.keepThinking",
   // The remote and local network pages.
   "Starting…": "networkWords.starting",
   "Stopping…": "networkWords.stopping",

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { usePanelText } from "@/i18n/panel-text";
 import {
   Tooltip,
   TooltipContent,
@@ -99,6 +100,7 @@ export function useCustomFolders({
     [busy, onFoldersChange],
   );
 
+  const say = usePanelText();
   const browse = useCallback(async () => {
     const picked = await pickNativeModelFolder(isOwner);
     if (picked === undefined) {
@@ -137,7 +139,7 @@ export function useCustomFolders({
 
   const actions =
     folders.length === 0 ? null : (
-      <Hint label="Add a folder to scan for models">
+      <Hint label={say("Add a folder to scan for models")}>
         <button
           type="button"
           aria-label="Add a custom folder"
@@ -242,7 +244,7 @@ export function useCustomFolders({
             strokeWidth={1.75}
             className="size-[calc(14px*var(--ui-space-scale,1))] shrink-0"
           />
-          Add a folder to scan for models
+          {say("Add a folder to scan for models")}
         </button>
       ) : null}
       <FolderBrowser
