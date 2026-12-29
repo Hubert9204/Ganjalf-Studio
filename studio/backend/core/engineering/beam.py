@@ -11,6 +11,7 @@ from __future__ import annotations
 import csv
 import json
 import math
+import re
 from typing import Any, Callable, Optional
 
 import numpy
@@ -408,33 +409,25 @@ def _save(directory, job: Job, assumed, v: dict, along, limit: float, checks) ->
         figure.savefig(handle, format = "png")
 
 
-_AT_THE_TIP = (
-    "tip",
-    "end",
-    "free end",
-    "free_end",
-    "at the tip",
-    "at the end",
-    "at the free end",
-    "punta",
-    "in punta",
+# In words, and of the thing itself: "at the end of the arm", "sulla punta del gancio".
+_ITS = (
+    r"(?:[ _](?:of|del|della|dell'|di)[ _']?(?:the[ _])?(?:arm|hook|beam|bar|shelf|bracket|cantilever|part|braccio|"
+    r"gancio|trave|barra|mensola|staffa|asta))?"
 )
-_IN_THE_MIDDLE = (
-    "middle",
-    "center",
-    "centre",
-    "midspan",
-    "in the middle",
-    "at the center",
-    "centro",
-    "al centro",
+_AT_THE_TIP = re.compile(
+    r"(?:(?:at|on|to)[ _])?(?:the[ _])?(?:(?:free|far|outer)[ _])?(?:tip|end)" + _ITS + "|"
+    r"(?:(?:in|alla|sulla|all'|sull')[ _]?)?(?:punta|estremit[àa](?:[ _]libera)?)" + _ITS
+)
+_IN_THE_MIDDLE = re.compile(
+    r"(?:(?:at|in|on)[ _])?(?:the[ _])?(?:middle|cent(?:er|re)|mid(?:span|point)?)" + _ITS + "|"
+    r"(?:(?:in|al|nel)[ _])?(?:centro|mezzo|met[àa])" + _ITS
 )
 
 
 def _usual_place(text: str, given: dict) -> bool:
     """The tip of a hook and the middle of a shelf on two supports are where the weight goes by itself."""
     sticks_out = given.get("supports") == "fixed_at_one_end"
-    return text in (_AT_THE_TIP if sticks_out else _IN_THE_MIDDLE)
+    return (_AT_THE_TIP if sticks_out else _IN_THE_MIDDLE).fullmatch(text) is not None
 
 
 BEAM = Capability(

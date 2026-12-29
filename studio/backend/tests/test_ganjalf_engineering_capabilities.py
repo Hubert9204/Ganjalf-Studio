@@ -1005,7 +1005,17 @@ HOOK = {
 }
 
 
-@pytest.mark.parametrize("where", ["tip", "free end", "In punta"])
+@pytest.mark.parametrize(
+    "where",
+    [
+        "tip",
+        "free end",
+        "In punta",
+        "end of the arm",
+        "at the tip of the hook",
+        "sulla punta del gancio",
+    ],
+)
 def test_a_weight_at_the_tip_is_where_it_goes_by_itself(tmp_path, where):
     """Seen live: 'tip', then 'free end', two calls lost on a hook."""
     plain = _asked(tmp_path, "beam_bending", HOOK, name = "hook")
