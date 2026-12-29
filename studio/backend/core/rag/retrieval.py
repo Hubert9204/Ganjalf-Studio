@@ -14,11 +14,13 @@ import sqlite3
 import time
 from dataclasses import dataclass
 
+from loggers import get_logger
 from storage import word_stems
 
 from . import config, embeddings, page_reading, reembed, rerank, store
 
 logger = logging.getLogger(__name__)
+written_log = get_logger(__name__)  # the plain one keeps only warnings in the file of the logs
 
 _query_vectors: contextvars.ContextVar[dict | None] = contextvars.ContextVar(
     "rag_query_vectors", default = None
@@ -299,14 +301,14 @@ def retrieve_hybrid(
         hits = _put_in_order(conn, asked, fused, k, report)
         # How long a search takes with others at work can only be told on the computer it runs on; never what
         # was asked.
-        logger.info(
-            "documents.search found_ms=%d ordered_ms=%d on=%s read=%s passages=%d%s",
-            found_in * 1000,
-            (time.monotonic() - began - found_in) * 1000,
-            report.get("device") or "none",
-            report.get("read", 0),
-            len(hits),
-            f" ({report['why']})" if report.get("why") else "",
+        written_log.info(
+            "documents_search",
+            found_ms = int(found_in * 1000),
+            ordered_ms = int((time.monotonic() - began - found_in) * 1000),
+            on = report.get("device") or "none",
+            read = report.get("read", 0),
+            passages = len(hits),
+            why = report.get("why"),
         )
         return hits
     return _without_copies(conn, fused, k)

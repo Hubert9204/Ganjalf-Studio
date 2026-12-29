@@ -189,14 +189,23 @@ def test_the_passage_that_answers_comes_first_from_far_down(engine, rag_conn, fo
 
 
 def test_the_log_says_how_long_a_search_took_and_not_what_was_asked(
-    engine, rag_conn, found, caplog
+    engine, rag_conn, found, monkeypatch
 ):
+    from core.rag import retrieval
+
+    lines: list = []
+
+    class Log:
+        def info(self, event, **said):
+            lines.append((event, said))
+
+    monkeypatch.setattr(retrieval, "written_log", Log())
     _library(rag_conn, _notes(30, lambda n: 9 if n == 27 else -n))
-    with caplog.at_level("INFO", logger = "core.rag.retrieval"):
-        _search(rag_conn)
-    [line] = [r.getMessage() for r in caplog.records if "documents.search" in r.getMessage()]
-    assert "on=cpu read=30 passages=5" in line and "found_ms=" in line and "ordered_ms=" in line
-    assert "which one" not in line and "note" not in line
+    _search(rag_conn)
+    [(event, said)] = lines
+    assert event == "documents_search" and said["on"] == "cpu" and said["read"] == 30
+    assert said["passages"] == 5 and min(said["found_ms"], said["ordered_ms"]) >= 0
+    assert set(said) == {"found_ms", "ordered_ms", "on", "read", "passages", "why"}
 
 
 def test_the_order_there_was_is_kept_among_equals_and_by_those_not_read(
