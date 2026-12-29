@@ -312,7 +312,7 @@ export function ArtifactCard({
               <button
                 type="button"
                 disabled={isStreaming}
-                aria-label="More ways to open"
+                aria-label={say("More ways to open")}
                 className="btn-fill flex cursor-pointer items-center pl-1.5 pr-2.5 text-muted-foreground transition-colors hover:text-foreground focus-visible:bg-[rgb(0_0_0_/_calc(0.09*var(--contrast-wash-gain,1)))] focus-visible:outline-none aria-expanded:bg-[rgb(0_0_0_/_calc(0.09*var(--contrast-wash-gain,1)))] disabled:cursor-default dark:focus-visible:bg-[rgb(255_255_255_/_calc(0.1*var(--contrast-wash-gain,1)))] dark:aria-expanded:bg-[rgb(255_255_255_/_calc(0.1*var(--contrast-wash-gain,1)))]"
               >
                 <HugeiconsIcon
@@ -338,16 +338,16 @@ export function ArtifactCard({
               <DropdownMenuItem onSelect={() => open("source")}>
                 {/* </> draws small, so one size up. */}
                 <MenuGlyph icon={CodeXmlIcon} className="size-4.5" />
-                Code view
+                {say("Code view")}
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={copy}>
                 <MenuGlyph icon={Copy01Icon} />
-                {isReact ? say("Copy code") : "Copy HTML"}
+                {isReact ? say("Copy code") : say("Copy HTML")}
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={download}>
                 <MenuGlyph icon={Download01Icon} />
-                {isReact ? "Download code" : "Download HTML"}
+                {isReact ? say("Download code") : say("Download HTML")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

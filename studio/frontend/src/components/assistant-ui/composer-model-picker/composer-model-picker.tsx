@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { sayWith } from "@/i18n/say-with";
 import { PanelText, usePanelText } from "@/i18n/panel-text";
 import { say } from "@/i18n/say";
 import { ModelMemoryBarFor } from "@/components/model-memory-bar";
@@ -4062,11 +4063,9 @@ export function ComposerModelPicker({
           title: "Update cached model?",
           description: (
             <>
-              This will update{" "}
-              <span className="font-medium text-foreground">
+              {sayWith("This will update {model}.", { model: <span className="font-medium text-foreground">
                 {row.id} ({variant.quant})
-              </span>
-              .
+              </span> })}
             </>
           ),
           repoId: row.id,
@@ -4091,14 +4090,12 @@ export function ComposerModelPicker({
         title: "Delete exported GGUF variant?",
         description: (
           <>
-            This will remove{" "}
-            <span className="font-medium text-foreground">
+            {sayWith("This will remove {model} from disk. This cannot be undone.", { model: <span className="font-medium text-foreground">
               {row.label} ({variant.quant})
-            </span>{" "}
-            from disk. This cannot be undone.
+            </span> })}
           </>
         ),
-        successMessage: `Deleted ${row.label} ${variant.quant}`,
+        successMessage: say("Deleted {model}", { model: `${row.label} ${variant.quant}` }),
         disabled: inMemory || source?.deleteDisabled,
         onConfirm: async () => {
           await deleteFineTunedModel({
@@ -4126,14 +4123,12 @@ export function ComposerModelPicker({
       },
       description: (
         <>
-          This will remove{" "}
-          <span className="font-medium text-foreground">
+          {sayWith("This will remove {model} from disk. You can re-download it later.", { model: <span className="font-medium text-foreground">
             {repo.repo_id} ({variant.quant})
-          </span>{" "}
-          from disk. You can re-download it later.
+          </span> })}
         </>
       ),
-      successMessage: `Deleted ${repo.repo_id} ${variant.quant}`,
+      successMessage: say("Deleted {model}", { model: `${repo.repo_id} ${variant.quant}` }),
       disabled: inMemory || source?.deleteDisabled,
       onConfirm: async () => {
         await deleteCachedModel(
@@ -4202,12 +4197,10 @@ export function ComposerModelPicker({
         title: "Delete fine-tuned model?",
         description: (
           <>
-            This will remove{" "}
-            <span className="font-medium text-foreground">{row.label}</span>{" "}
-            from disk. This cannot be undone.
+            {sayWith("This will remove {model} from disk. This cannot be undone.", { model: <span className="font-medium text-foreground">{row.label}</span> })}
           </>
         ),
-        successMessage: `Deleted ${row.label}`,
+        successMessage: say("Deleted {model}", { model: row.label }),
         disabled: row.loaded || source?.deleteDisabled,
         onConfirm: async () => {
           await deleteFineTunedModel({
@@ -4226,13 +4219,10 @@ export function ComposerModelPicker({
         title: "Delete local model?",
         description: (
           <>
-            This will permanently remove{" "}
-            <span className="font-medium text-foreground">{row.label}</span>{" "}
-            from{" "}
-            <span className="break-all font-mono text-xs">{local.path}</span>.
+            {sayWith("This will permanently remove {model} from {path}.", { model: <span className="font-medium text-foreground">{row.label}</span>, path: <span className="break-all font-mono text-xs">{local.path}</span> })}
           </>
         ),
-        successMessage: `Deleted ${row.label}`,
+        successMessage: say("Deleted {model}", { model: row.label }),
         disabled: row.loaded || source?.deleteDisabled,
         onConfirm: () => deleteLocalModel(local.path, local.id),
         onDeleted: () => {
@@ -4244,9 +4234,9 @@ export function ComposerModelPicker({
     const npu = row.npu;
     if (npu?.downloaded && npuCatalog) {
       return {
-        title: `Delete ${row.label}?`,
+        title: say("Delete {model}?", { model: row.label }),
         description: npuDeleteDescription(npu),
-        successMessage: `Deleted ${row.label}`,
+        successMessage: say("Deleted {model}", { model: row.label }),
         disabled: row.loaded || source?.deleteDisabled,
         onConfirm: () => npuCatalog.remove(npu),
       };
@@ -4260,13 +4250,15 @@ export function ComposerModelPicker({
       impact: { repoId: repo.repo_id },
       description: (
         <>
-          This will remove{" "}
-          <span className="font-medium text-foreground">{repo.repo_id}</span>
-          {row.gguf ? " and every quant of it" : ""} from disk. You can
-          re-download it later.
+          {sayWith(
+            row.gguf
+              ? "This will remove {model} and everything downloaded under it from disk. You can download it again later."
+              : "This will remove {model} from disk. You can re-download it later.",
+            { model: <span className="font-medium text-foreground">{repo.repo_id}</span> },
+          )}
         </>
       ),
-      successMessage: `Deleted ${repo.repo_id}`,
+      successMessage: say("Deleted {model}", { model: repo.repo_id }),
       disabled: row.loaded || source?.deleteDisabled,
       onConfirm: async () => {
         const token = useHfTokenStore.getState().token || undefined;

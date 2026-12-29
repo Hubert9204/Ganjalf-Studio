@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
+import { sayWith } from "@/i18n/say-with";
 import { useHubDownloadPlan } from "../download-manager/use-hub-download-queue";
 import { HubPlanProgress } from "../download-manager/hub-plan-progress";
 import { useRequiredAssetsDownload } from "./use-required-assets-download";
@@ -1022,7 +1024,7 @@ export function GgufDownloadCard({
       );
     },
     successMessage: () =>
-      `Deleted ${repoId} ${deleteTargetLabel ?? deleteTarget}`,
+      say("Deleted {model}", { model: `${repoId} ${deleteTargetLabel ?? deleteTarget}` }),
     errorToast: (err) => ({
       title: err instanceof Error ? err.message : "Failed to delete",
     }),
@@ -1148,11 +1150,9 @@ export function GgufDownloadCard({
               onConfirm={() => void runDelete()}
               description={
                 <>
-                  This will remove{" "}
-                  <span className="font-medium text-foreground">
+                  {sayWith("This will remove {model} from disk. You can re-download it later.", { model: <span className="font-medium text-foreground">
                     {repoId} ({deleteTargetLabel})
-                  </span>{" "}
-                  from disk. You can re-download it later.
+                  </span> })}
                   <DeleteImpactSummary impact={deleteImpact} />
                 </>
               }
@@ -1167,11 +1167,9 @@ export function GgufDownloadCard({
               onConfirm={handleConfirmUpdate}
               description={
                 <>
-                  This will re-download the latest version of{" "}
-                  <span className="font-medium text-foreground">
+                  {sayWith("This will re-download the latest version of {model} from Hugging Face.", { model: <span className="font-medium text-foreground">
                     {repoId} ({updateTargetLabel})
-                  </span>{" "}
-                  from Hugging Face.
+                  </span> })}
                 </>
               }
             />

@@ -1,5 +1,6 @@
 "use client";
 
+import { sayWith } from "@/i18n/say-with";
 import { say } from "@/i18n/say";
 import {
   Tooltip,
@@ -283,7 +284,7 @@ export const ContextUsageBar: FC<
               className="flex items-center justify-between gap-4"
               data-slot="compaction-trigger-row"
             >
-              <span className="text-muted-foreground">Auto-compacts at</span>
+              <span className="text-muted-foreground">{say("Auto-compacts at")}</span>
               <span className="font-mono tabular-nums">
                 {formatTokenCountFull(input.compactAt)}
               </span>
@@ -352,11 +353,10 @@ export const ContextUsageBar: FC<
                   growing and lowering the setting will not save memory.
                 </>
               ) : (
-                <>
-                  Close to the context limit. Generation will stop at 100%.
-                  Increase <span className="font-medium">Context</span> in
-                  the chat Settings panel to keep going.
-                </>
+                sayWith(
+                  "Close to the context limit. Generation will stop at 100%. Increase {setting} in the chat Settings panel to keep going.",
+                  { setting: <span className="font-medium">{say("Context")}</span> },
+                )
               )}
             </div>
           ) : null}

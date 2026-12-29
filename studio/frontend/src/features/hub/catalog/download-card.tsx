@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
 import type { ReactNode } from "react";
 import {
   AlertDialog,
@@ -304,11 +305,11 @@ export function DeleteConfirmDialog({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent size="sm">
         <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogTitle>{say(title)}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={deleting}>{say("Cancel")}</AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"
             disabled={deleting || blocked}
@@ -317,7 +318,7 @@ export function DeleteConfirmDialog({
               onConfirm();
             }}
           >
-            {deleting ? "Deleting…" : "Delete"}
+            {deleting ? say("Deleting…") : say("Delete")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -344,11 +345,11 @@ export function UpdateConfirmDialog({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent size="sm">
         <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogTitle>{say(title)}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={updating}>Cancel</AlertDialogCancel>
+          <AlertDialogCancel disabled={updating}>{say("Cancel")}</AlertDialogCancel>
           <AlertDialogAction
             variant="default"
             disabled={updating}
@@ -357,7 +358,7 @@ export function UpdateConfirmDialog({
               onConfirm();
             }}
           >
-            {updating ? "Updating…" : "Update"}
+            {updating ? say("Updating…") : say("Update")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

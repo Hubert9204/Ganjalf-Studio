@@ -1207,12 +1207,14 @@ export function ChatSettingsPanel({
               {showSpecFallback && (
                 <div className="rounded-lg bg-amber-500/[0.08] px-3 py-2 text-ui-12 leading-[1.4] text-nav-fg/80">
                   <p>
-                    {specFallbackMessage({
-                      reason: specFallbackReason,
-                      drafter: speculativeDrafterLabel,
-                      isLocalGguf,
-                      updateAvailable: Boolean(llamaUpdateStatus?.llama.update_available),
-                    })}
+                    {say(
+                      specFallbackMessage({
+                        reason: specFallbackReason,
+                        drafter: speculativeDrafterLabel,
+                        isLocalGguf,
+                        updateAvailable: Boolean(llamaUpdateStatus?.llama.update_available),
+                      }),
+                    )}
                   </p>
                   {mtpUpdatable && llamaUpdateStatus?.llama.update_available && (
                     <Button

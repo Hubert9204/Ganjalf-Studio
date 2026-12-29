@@ -81,6 +81,8 @@ const names = [
   "ChevronRightStandardIcon",
   "ejectMenuItemsFor",
   "ModelLoadSettingsAction",
+  "say",
+  "sayWith",
 ];
 const modelRow = Symbol("ModelRow");
 const values = [
@@ -107,6 +109,8 @@ const values = [
   "right",
   () => [],
   "settings",
+  (text: string) => text,
+  (text: string) => text,
 ];
 const renderRow = new Function(
   ...names,

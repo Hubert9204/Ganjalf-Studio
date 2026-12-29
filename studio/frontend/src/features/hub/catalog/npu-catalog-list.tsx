@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import {
@@ -161,7 +162,7 @@ export function NpuModelActions({
     setDeleting(true);
     try {
       await catalog.remove(model);
-      toast.success(`Deleted ${npuDisplayName(model)}`);
+      toast.success(say("Deleted {model}", { model: npuDisplayName(model) }));
       setConfirming(false);
     } catch (error) {
       toast.error(
@@ -228,7 +229,7 @@ export function NpuModelActions({
       <DeleteConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}
-        title={`Delete ${npuDisplayName(model)}?`}
+        title={say("Delete {model}?", { model: npuDisplayName(model) })}
         description="This removes the model's NPU files from this device."
         deleting={deleting}
         onConfirm={() => void remove()}

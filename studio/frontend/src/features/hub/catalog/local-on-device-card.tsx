@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
+import { sayWith } from "@/i18n/say-with";
 import { useHfEndpoint } from "@/lib/hf-endpoint";
 import { revealCachedModel } from "@/features/chat";
 import { useRevealLabel } from "@/features/library/reveal";
@@ -305,7 +307,7 @@ export function LocalOnDeviceCard({
       await deleteCachedModel(repoId, undefined, hfToken || undefined, path);
     },
     resourceName: "model",
-    successMessage: () => `Deleted ${isCacheRow ? repoId : displayName}`,
+    successMessage: () => say("Deleted {model}", { model: (isCacheRow && repoId) || displayName }),
     onSuccess: () => {
       setDeleteOpen(false);
       onChange?.();
@@ -844,17 +846,12 @@ export function LocalOnDeviceCard({
         description={
           isCacheRow ? (
             <>
-              This will remove{" "}
-              <span className="font-medium text-foreground">{repoId}</span> and
-              its downloaded files from disk. You can re-download it later.
+              {sayWith("This will remove {model} and everything downloaded under it from disk. You can download it again later.", { model: <span className="font-medium text-foreground">{repoId}</span> })}
               <DeleteImpactSummary impact={deleteImpact} />
             </>
           ) : (
             <>
-              This will permanently remove{" "}
-              <span className="font-medium text-foreground">{displayName}</span>{" "}
-              from{" "}
-              <span className="break-all font-mono text-xs">{path}</span>.
+              {sayWith("This will permanently remove {model} from {path}.", { model: <span className="font-medium text-foreground">{displayName}</span>, path: <span className="break-all font-mono text-xs">{path}</span> })}
             </>
           )
         }
@@ -864,7 +861,7 @@ export function LocalOnDeviceCard({
         onOpenChange={(o) => {
           if (!o) setUpdateOpen(false);
         }}
-        title={`Update ${repoId}?`}
+        title={say("Update {model}?", { model: repoId ?? "" })}
         updating={false}
         onConfirm={handleConfirmUpdate}
         description="Re-download the latest version of this model from Hugging Face. Progress shows in the Downloads panel."

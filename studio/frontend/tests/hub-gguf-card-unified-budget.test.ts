@@ -117,6 +117,8 @@ function loadCard(
       "@/components/ui/spinner": anyExport,
       "@/components/ui/tooltip": anyExport,
       "@/config/env": anyExport,
+      "@/i18n/say": { say: (text: string) => text },
+      "@/i18n/say-with": { sayWith: (text: string) => text },
       "@/i18n": { useT: () => (key: string) => key },
       "@/features/chat": anyExport,
       "@/features/model-picker": anyExport,

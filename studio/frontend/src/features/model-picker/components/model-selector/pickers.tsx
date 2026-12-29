@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { sayWith } from "@/i18n/say-with";
+import { say } from "@/i18n/say";
 import { ChevronDownStandardIcon, ChevronRightStandardIcon } from "@/lib/chevron-icons";
 import {
   isChatGgufTask,
@@ -1873,12 +1875,10 @@ const DownloadedModelDeviceRow = memo(function DownloadedModelDeviceRow({
             impact: { repoId: c.repo_id },
             description: (
               <>
-                This will remove{" "}
-                <span className="font-medium text-foreground">{c.repo_id}</span>{" "}
-                from disk. You can re-download it later.
+                {sayWith("This will remove {model} from disk. You can re-download it later.", { model: <span className="font-medium text-foreground">{c.repo_id}</span> })}
               </>
             ),
-            successMessage: `Deleted ${c.repo_id}`,
+            successMessage: say("Deleted {model}", { model: c.repo_id }),
             disabled: deleteDisabled,
             onConfirm: async () => {
               const a = actions.get();
@@ -2126,14 +2126,12 @@ const SoleQuantGgufDeviceRow = memo(function SoleQuantGgufDeviceRow({
               },
               description: (
                 <>
-                  This will remove{" "}
-                  <span className="font-medium text-foreground">
+                  {sayWith("This will remove {model} from disk. You can re-download it later.", { model: <span className="font-medium text-foreground">
                     {onDeviceRepoLabel(c.repo_id)} ({variant.quant})
-                  </span>{" "}
-                  from disk. You can re-download it later.
+                  </span> })}
                 </>
               ),
-              successMessage: `Deleted ${onDeviceRepoLabel(c.repo_id)} ${variant.quant}`,
+              successMessage: say("Deleted {model}", { model: `${onDeviceRepoLabel(c.repo_id)} ${variant.quant}` }),
               disabled: deleteDisabled,
               onConfirm: async () => {
                 const hfToken = actions.get().hfToken;
@@ -2253,15 +2251,12 @@ const DownloadedGgufDeviceRow = memo(function DownloadedGgufDeviceRow({
                 // Repo-wide delete, which may include a complete copy in another format.
                 description: (
                   <>
-                    This will remove{" "}
-                    <span className="font-medium text-foreground">
+                    {sayWith("This will remove {model} and everything downloaded under it from disk. You can download it again later.", { model: <span className="font-medium text-foreground">
                       {onDeviceRepoLabel(c.repo_id)}
-                    </span>{" "}
-                    and everything downloaded under it from disk. You can
-                    download it again later.
+                    </span> })}
                   </>
                 ),
-                successMessage: `Deleted ${onDeviceRepoLabel(c.repo_id)}`,
+                successMessage: say("Deleted {model}", { model: onDeviceRepoLabel(c.repo_id) }),
                 disabled: deleteDisabled,
                 onConfirm: async () => {
                   const hfToken = actions.get().hfToken;
@@ -2404,13 +2399,10 @@ const LocalModelDeviceRow = memo(function LocalModelDeviceRow({
                     title: "Delete local model?",
                     description: (
                       <>
-                        This will permanently remove{" "}
-                        <span className="font-medium text-foreground">{name}</span>{" "}
-                        from{" "}
-                        <span className="break-all font-mono text-xs">{m.path}</span>.
+                        {sayWith("This will permanently remove {model} from {path}.", { model: <span className="font-medium text-foreground">{name}</span>, path: <span className="break-all font-mono text-xs">{m.path}</span> })}
                       </>
                     ),
-                    successMessage: `Deleted ${name}`,
+                    successMessage: say("Deleted {model}", { model: name }),
                     disabled: deleteDisabled,
                     onConfirm: () => deleteLocalModel(m.path, m.id),
                     onDeleted: () => actions.get().refreshLocalModelsList(),
@@ -3344,11 +3336,9 @@ function GgufVariantExpander({
                           v.quant,
                         ) ?? (
                           <>
-                            This will update{" "}
-                            <span className="font-medium text-foreground">
+                            {sayWith("This will update {model}.", { model: <span className="font-medium text-foreground">
                               {repoId} ({v.quant})
-                            </span>
-                            {"."}
+                            </span> })}
                           </>
                         ),
                         repoId,
@@ -3373,16 +3363,14 @@ function GgufVariantExpander({
                           v.quant,
                         ) ?? (
                           <>
-                            This will remove{" "}
-                            <span className="font-medium text-foreground">
+                            {sayWith("This will remove {model} from disk. You can re-download it later.", { model: <span className="font-medium text-foreground">
                               {repoId} ({v.quant})
-                            </span>{" "}
-                            from disk. You can re-download it later.
+                            </span> })}
                           </>
                         ),
                         successMessage:
                           getDeleteVariantSuccessMessage?.(v.quant) ??
-                          `Deleted ${repoId} ${v.quant}`,
+                          say("Deleted {model}", { model: `${repoId} ${v.quant}` }),
                         disabled: deleteDisabled,
                         onConfirm: async () => {
                           await onDeleteVariant(v.quant, v.cache_ref ?? v.cache_path);
@@ -7481,14 +7469,12 @@ export function HubModelPicker({
               },
               description: (
                 <>
-                  This will remove{" "}
-                  <span className="font-medium text-foreground">
+                  {sayWith("This will remove {model} from disk. You can re-download it later.", { model: <span className="font-medium text-foreground">
                     {entry.repoId} ({entry.quant})
-                  </span>{" "}
-                  from disk. You can re-download it later.
+                  </span> })}
                 </>
               ),
-              successMessage: `Deleted ${entry.repoId} ${entry.quant}`,
+              successMessage: say("Deleted {model}", { model: `${entry.repoId} ${entry.quant}` }),
               disabled: deleteDisabled,
               onConfirm: async () => {
                 await deleteCachedModel(
@@ -7694,14 +7680,12 @@ export function HubModelPicker({
                 impact: { repoId: model.id },
                 description: (
                   <>
-                    This will remove{" "}
-                    <span className="font-medium text-foreground">
+                    {sayWith("This will remove {model} from disk. You can re-download it later.", { model: <span className="font-medium text-foreground">
                       {onDeviceRepoLabel(model.id)}
-                    </span>{" "}
-                    from disk. You can re-download it later.
+                    </span> })}
                   </>
                 ),
-                successMessage: `Deleted ${onDeviceRepoLabel(model.id)}`,
+                successMessage: say("Deleted {model}", { model: onDeviceRepoLabel(model.id) }),
                 disabled: deleteDisabled,
                 onConfirm: async () => {
                   await deleteCachedModel(model.id, undefined, hfToken || undefined);
@@ -7811,9 +7795,9 @@ export function HubModelPicker({
           {onDevice && (
             <ModelDeleteAction
               ariaLabel={`Delete ${name}`}
-              title={`Delete ${name}?`}
+              title={say("Delete {model}?", { model: name })}
               description={npuDeleteDescription(model)}
-              successMessage={`Deleted ${name}`}
+              successMessage={say("Deleted {model}", { model: name })}
               disabled={isLoaded}
               onConfirm={() => npuCatalog.remove(model)}
             />
@@ -9302,14 +9286,12 @@ function FineTunedRows({
                           title: "Delete fine-tuned model?",
                           description: (
                             <>
-                              This will remove{" "}
-                              <span className="font-medium text-foreground">
+                              {sayWith("This will remove {model} from disk. This cannot be undone.", { model: <span className="font-medium text-foreground">
                                 {adapter.name}
-                              </span>{" "}
-                              from disk. This cannot be undone.
+                              </span> })}
                             </>
                           ),
-                          successMessage: `Deleted ${adapter.name}`,
+                          successMessage: say("Deleted {model}", { model: adapter.name }),
                           disabled: deleteDisabled,
                           onConfirm: async () => {
                             await deleteFineTunedModel({
@@ -9357,15 +9339,13 @@ function FineTunedRows({
                   deleteTitle: "Delete exported GGUF variant?",
                   renderDeleteDescription: (quant) => (
                     <>
-                      This will remove{" "}
-                      <span className="font-medium text-foreground">
+                      {sayWith("This will remove {model} from disk. This cannot be undone.", { model: <span className="font-medium text-foreground">
                         {adapter.name} ({quant})
-                      </span>{" "}
-                      from disk. This cannot be undone.
+                      </span> })}
                     </>
                   ),
                   getDeleteSuccessMessage: (quant) =>
-                    `Deleted ${adapter.name} ${quant}`,
+                    say("Deleted {model}", { model: `${adapter.name} ${quant}` }),
                   deleteDisabled: deleteDisabled,
                   onDelete: isExportedGguf
                     ? async (quant) => {

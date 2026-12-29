@@ -4988,7 +4988,7 @@ export function ChatPage({
                     threadId={incognito ? null : activeThreadId}
                     fallback={
                       <span className="min-w-0 truncate">
-                        {currentChatTitle ?? "New chat"}
+                        <ChatTitleText title={currentChatTitle ?? "New Chat"} />
                       </span>
                     }
                   />

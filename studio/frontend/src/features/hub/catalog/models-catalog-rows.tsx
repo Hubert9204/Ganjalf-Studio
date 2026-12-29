@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { sayWith } from "@/i18n/say-with";
+import { say } from "@/i18n/say";
 import { useVllmAvailable, useVllmPlatform } from "@/features/model-picker";
 import { isChatGgufTask, reconcileGgufPinsAfterDelete } from "@/features/model-picker/components/model-selector/reconcile-gguf-pins";
 
@@ -769,18 +771,20 @@ export const InventoryRow = memo(function InventoryRow({
           impact: { repoId: deletableRepoId },
           description: (
             <>
-              This will remove{" "}
-              <span className="font-medium text-foreground">
-                {deletableRepoId}
-              </span>{" "}
-              {row.isGguf
-                ? "and all of its downloaded quantizations"
-                : "and all of its downloaded files"}
-              {row.kind === "cache" ? ` (${formatBytes(row.bytes)})` : ""} from
-              disk. You can re-download it later.
+              {sayWith(
+                "This will remove {model} and everything downloaded under it from disk. You can download it again later.",
+                {
+                  model: (
+                    <span className="font-medium text-foreground">
+                      {deletableRepoId}
+                      {row.kind === "cache" ? ` (${formatBytes(row.bytes)})` : ""}
+                    </span>
+                  ),
+                },
+              )}
             </>
           ),
-          successMessage: `Deleted ${deletableRepoId}`,
+          successMessage: say("Deleted {model}", { model: deletableRepoId }),
           onConfirm: async () => {
             // Pass the owning cache path so only this row's copy is deleted.
             const rowCachePath =
@@ -814,16 +818,12 @@ export const InventoryRow = memo(function InventoryRow({
                 title: "Delete local model?",
                 description: (
                   <>
-                    This will permanently remove{" "}
-                    <span className="font-medium text-foreground">{title}</span>{" "}
-                    from{" "}
-                    <span className="break-all font-mono text-xs">
+                    {sayWith("This will permanently remove {model} from {path}.", { model: <span className="font-medium text-foreground">{title}</span>, path: <span className="break-all font-mono text-xs">
                       {localActionPath}
-                    </span>
-                    .
+                    </span> })}
                   </>
                 ),
-                successMessage: `Deleted ${title}`,
+                successMessage: say("Deleted {model}", { model: title }),
                 onConfirm: () => deleteLocalModel(localActionPath, row.loadId),
                 onDeleted: onChange,
               }

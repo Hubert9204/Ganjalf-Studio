@@ -5,14 +5,19 @@ import { useCallback } from "react";
 import { useT } from "./index";
 import { PHRASES } from "./phrases";
 
-export function usePanelText(): (text: string) => string {
+export function usePanelText(): (
+  text: string,
+  values?: Record<string, string | number>,
+) => string {
   const t = useT();
   return useCallback(
-    (text: string) => {
-      if (Object.hasOwn(PHRASES, text)) return t(PHRASES[text]);
+    (text: string, values?: Record<string, string | number>) => {
+      if (Object.hasOwn(PHRASES, text)) return t(PHRASES[text], values);
       // The short form of "Loading to GPU…".
       const going = `${text}…`;
-      return Object.hasOwn(PHRASES, going) ? t(PHRASES[going]).replace(/…$/, "") : text;
+      return Object.hasOwn(PHRASES, going)
+        ? t(PHRASES[going]).replace(/…$/, "")
+        : text;
     },
     [t],
   );

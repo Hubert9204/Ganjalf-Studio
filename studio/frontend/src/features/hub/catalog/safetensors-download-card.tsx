@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { sayWith } from "@/i18n/say-with";
+import { say } from "@/i18n/say";
 import {
   confirmedSdxlCheckpoints,
   rememberedSdxlCheckpoints,
@@ -157,7 +159,7 @@ export function SafetensorsDownloadCard({
     action: () =>
       deleteCachedModel(repoId, undefined, hfToken || undefined, cachePath ?? undefined),
     resourceName: "model",
-    successMessage: () => `Deleted ${repoId}`,
+    successMessage: () => say("Deleted {model}", { model: repoId }),
     onSuccess: () => {
       setDeleteRepoOpen(false);
       onChange?.();
@@ -259,13 +261,19 @@ export function SafetensorsDownloadCard({
             onConfirm={() => void runDelete()}
             description={
               <>
-                This will remove{" "}
-                <span className="font-medium text-foreground">{repoId}</span>{" "}
-                and its downloaded files
-                {modelTotalBytes && modelTotalBytes > 0
-                  ? ` (${formatBytes(modelTotalBytes)})`
-                  : ""}{" "}
-                from disk. You can re-download it later.
+                {sayWith(
+                  "This will remove {model} and everything downloaded under it from disk. You can download it again later.",
+                  {
+                    model: (
+                      <span className="font-medium text-foreground">
+                        {repoId}
+                        {modelTotalBytes && modelTotalBytes > 0
+                          ? ` (${formatBytes(modelTotalBytes)})`
+                          : ""}
+                      </span>
+                    ),
+                  },
+                )}
                 <DeleteImpactSummary impact={deleteImpact} />
               </>
             }

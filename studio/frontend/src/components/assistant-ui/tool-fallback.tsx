@@ -4,6 +4,7 @@
 "use client";
 
 import { useT } from "@/i18n";
+import { say } from "@/i18n/say";
 import { ChevronDownStandardIcon } from "@/lib/chevron-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -42,6 +43,7 @@ import { SandboxFiles } from "@/components/assistant-ui/sandbox-files-view";
 import { useChatProjectScope } from "@/features/chat/chat-project-scope";
 // eslint-disable-next-line no-restricted-imports -- the feature barrel imports this component
 import { useToolAwaitingApproval } from "@/features/chat/tool-approval";
+import { type FileChange, readFileChange } from "@/lib/file-change";
 import { stripAnsi, stringifyToolResult } from "@/lib/strip-ansi";
 import { cn } from "@/lib/utils";
 import {
@@ -387,6 +389,59 @@ function ToolFallbackArgs({
   );
 }
 
+function ChangedText({ text, removed }: { text: string; removed: boolean }) {
+  return (
+    <div
+      role="group"
+      aria-label={say(removed ? "Text removed" : "Text added")}
+      className={cn(
+        "flex gap-2 rounded-md px-2 py-1 font-mono text-xs",
+        removed ? "bg-red-500/10" : "bg-emerald-500/10",
+      )}
+    >
+      <span aria-hidden="true" className="select-none text-muted-foreground">
+        {removed ? "−" : "+"}
+      </span>
+      <pre className="min-w-0 whitespace-pre-wrap break-words font-mono">{text}</pre>
+    </div>
+  );
+}
+
+/** The change as it will be in the file, in place of the JSON it was sent in. */
+function ToolFallbackFileChange({
+  change,
+  className,
+}: {
+  change: FileChange;
+  className?: string;
+}) {
+  // The card reads the language, so the labels change with it.
+  useT();
+  return (
+    <div data-slot="tool-fallback-args" className={cn("flex flex-col gap-2", className)}>
+      <p className="break-all font-mono text-xs text-muted-foreground">{change.path}</p>
+      {change.parts.map((part, at) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one call never change place
+        <div key={at} className="flex flex-col gap-1">
+          {part.removed === null ? (
+            <p className="text-ui-11 text-muted-foreground">{say("The whole text of the file")}</p>
+          ) : (
+            <ChangedText text={part.removed} removed={true} />
+          )}
+          {part.added || part.removed === null ? (
+            <ChangedText text={part.added} removed={false} />
+          ) : null}
+          {part.everywhere ? (
+            <p className="text-ui-11 text-muted-foreground">
+              {say("Wherever it appears in the file")}
+            </p>
+          ) : null}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 interface McpImageResult {
   text: string;
   images: { data: string; mimeType: string }[];
@@ -569,6 +624,7 @@ const ToolFallbackImpl: ToolCallMessagePartComponent = ({
         : toolName === COMPUTER_USE_TOOL
           ? plainComputerResult(result)
           : (widget?.text ?? result);
+  const fileChange = toolName === "edit_file" ? readFileChange(argsText) : null;
   const computerSteps = toolName === COMPUTER_USE_TOOL ? describeComputerCall(argsText) : [];
 
   const picture =
@@ -614,15 +670,22 @@ const ToolFallbackImpl: ToolCallMessagePartComponent = ({
       )}
       <ToolFallbackContent>
         <ToolFallbackError status={status} />
-        <ToolFallbackArgs
-          argsText={
-            computerSteps.length > 0
-              ? // With the call as sent beneath them when the steps do not say all of it.
-                computerSteps.join("\n") + (computerCallFullySaid(argsText) ? "" : `\n\n${argsText}`)
-              : argsText
-          }
-          className={cn(isCancelled && "opacity-60")}
-        />
+        {fileChange ? (
+          <ToolFallbackFileChange
+            change={fileChange}
+            className={cn(isCancelled && "opacity-60")}
+          />
+        ) : (
+          <ToolFallbackArgs
+            argsText={
+              computerSteps.length > 0
+                ? // With the call as sent beneath them when the steps do not say all of it.
+                  computerSteps.join("\n") + (computerCallFullySaid(argsText) ? "" : `\n\n${argsText}`)
+                : argsText
+            }
+            className={cn(isCancelled && "opacity-60")}
+          />
+        )}
         {!isCancelled && <ToolFallbackResult result={picture ? picture.text : shown} />}
       </ToolFallbackContent>
       {picture && <ToolFallbackImages className="ml-5 mt-2" images={picture.images} />}
