@@ -183,6 +183,15 @@ def in_english(source: str) -> str:
     )
 
 
+def said_plainly(source: str) -> str:
+    """The TSX with ``say("Text")``, a label shown in the reader's language, put back as the plain label
+    (tests/helpers/kit.ts, inEnglish): what a test says of a label, also that it is gone, still holds."""
+    source = re.sub(r"=\{say\((\"[^\"\n]*\")\)\}", r"=\1", source)
+    source = re.sub(r"\{say\(\"([^\"\n]*)\"\)\}", r"\1", source)
+    label = r'"[^"\n]*"'
+    return re.sub(rf"\bsay\(\s*({label}|[\w.!]+ \? {label} : {label})\s*,?\s*\)", r"\1", source)
+
+
 def aria_label_selector(label: str) -> str:
     """Quotes the label as a CSS string so catalog text cannot end it early or match another control."""
     if any("\ud800" <= char <= "\udfff" for char in label):

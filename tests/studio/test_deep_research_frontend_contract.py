@@ -4,13 +4,15 @@
 import re
 from pathlib import Path
 
+from _en_catalog import said_plainly
+
 
 ROOT = Path(__file__).resolve().parents[2]
 FRONTEND = ROOT / "studio" / "frontend" / "src"
 
 
 def source(path: str) -> str:
-    return (FRONTEND / path).read_text(encoding = "utf-8")
+    return said_plainly((FRONTEND / path).read_text(encoding = "utf-8"))
 
 
 def test_research_api_is_isolated_and_cursor_based() -> None:
