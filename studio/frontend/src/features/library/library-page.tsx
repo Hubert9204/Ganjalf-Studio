@@ -375,7 +375,7 @@ function LibraryView({
       pool =
         needle || filtersActive(filters)
           ? byActivity
-          : byActivity.filter(worthSuggesting).slice(0, settings.suggestedLimit);
+          : byActivity.filter(worthSuggesting(items)).slice(0, settings.suggestedLimit);
       if (sort.key === "modified") return sort.desc ? pool : pool.reverse();
     }
     return [...pool].sort(compareBySort(sort));

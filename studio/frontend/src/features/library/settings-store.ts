@@ -3,7 +3,7 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { isBuildLeftover } from "../../lib/build-leftovers.ts";
+import { isBuildLeftover, isFilmWorking } from "../../lib/build-leftovers.ts";
 import type { LibraryTab } from "./search";
 
 export const LIBRARY_SETTINGS_STORAGE_KEY = "unsloth_library_settings";
@@ -175,9 +175,27 @@ export function lastActivity(item: { updatedAt: number; openedAt?: number | null
   return Math.max(item.updatedAt, item.openedAt ?? 0);
 }
 
-/** What Suggested shows by itself: what a compiler left in a chat's folder is under All. */
-export function worthSuggesting(item: { source: string; name: string }): boolean {
-  return item.source !== "sandbox" || !isBuildLeftover(item.name);
+/** A file of a chat's folder, by its id (sandbox:<session>:<path>): whose folder, and where in it. */
+function inChatFolder(id: string): { folder: string; path: string } | null {
+  const [, folder, path] = /^sandbox:([^:]*):(.+)$/s.exec(id) ?? [];
+  return path ? { folder, path } : null;
+}
+
+/** What Suggested shows by itself. What a compiler left in a chat's folder, and what a film is made of,
+ * are under All: `all` says which folders have a film's project. */
+export function worthSuggesting(
+  all: readonly { id: string }[],
+): (item: { id: string }) => boolean {
+  const films = new Set<string>();
+  for (const { id } of all) {
+    const at = inChatFolder(id);
+    if (at?.path === "creative.json") films.add(at.folder);
+  }
+  return ({ id }) => {
+    const at = inChatFolder(id);
+    if (!at) return true;
+    return !isBuildLeftover(at.path) && !(films.has(at.folder) && isFilmWorking(at.path));
+  };
 }
 
 /** Last activity, with `openedAt` from before this visit for the items in `openedBefore`. */

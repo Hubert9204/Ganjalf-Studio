@@ -352,17 +352,42 @@ test("a moved folder's files are read again by the galleries and the Library", (
   assert.match(move, /useLibraryStore\.getState\(\)[\s\S]*\.refresh\(\)/);
 });
 
+const chatFile = (path: string, folder = "project-a") => ({ id: `sandbox:${folder}:${path}` });
+const suggested = (items: { id: string }[]) =>
+  items.filter(worthSuggesting(items)).map((item) => item.id.replace(/^sandbox:[^:]*:/, ""));
+
 test("Suggested leaves out what a compiler left in a chat's folder", () => {
   const items = [
-    { source: "sandbox", name: "Invito_Compleanno.pdf" },
-    { source: "sandbox", name: "e~sqrt16_tb_wave.o" },
-    { source: "sandbox", name: "work-obj08.cf" },
-    { source: "sandbox", name: "sqrt16.vhd" },
+    chatFile("Invito_Compleanno.pdf"),
+    chatFile("e~sqrt16_tb_wave.o"),
+    chatFile("sim/work-obj08.cf"),
+    chatFile("sqrt16.vhd"),
     // Uploaded by the user: theirs, whatever it is.
-    { source: "upload", name: "firmware.o" },
+    { id: "upload:firmware.o" },
   ];
-  assert.deepEqual(
-    items.filter(worthSuggesting).map((item) => item.name),
-    ["Invito_Compleanno.pdf", "sqrt16.vhd", "firmware.o"],
-  );
+  assert.deepEqual(suggested(items), ["Invito_Compleanno.pdf", "sqrt16.vhd", "upload:firmware.o"]);
+});
+
+test("Suggested shows the films delivered and not what they are made of", () => {
+  const items = [
+    chatFile("creative.json"),
+    chatFile("storyboard.md"),
+    chatFile("timeline/main.media.json"),
+    chatFile("renders/variants/vertical/manifest.json"),
+    chatFile("renders/cards/3f.mp4"),
+    chatFile("qc/frames/scene-1.png"),
+    chatFile("deliver/variants/lume-1080x1920-v1.mp4"),
+    chatFile("deliver/lume.mp4"),
+    chatFile("assets/generated/candle.png"),
+    // The same names in a folder that has no film are somebody's own.
+    chatFile("renders/kitchen.png", "chat-b"),
+    chatFile("qc/notes.md", "chat-b"),
+  ];
+  assert.deepEqual(suggested(items), [
+    "deliver/variants/lume-1080x1920-v1.mp4",
+    "deliver/lume.mp4",
+    "assets/generated/candle.png",
+    "renders/kitchen.png",
+    "qc/notes.md",
+  ]);
 });
