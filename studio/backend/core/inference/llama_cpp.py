@@ -41787,6 +41787,7 @@ class LlamaCppBackend:
         _answer_loop_nudges = 0
         _slip_resumes = 0
         _code_read_again = False
+        _language_slipped = False
         _list_asked = False
         _asked_text = _thought_loops.asked_in(messages)
         # Turns cut off mid-thought: continue in a fresh turn with thinking off, the one setting that guarantees visible output; compaction cannot help.
@@ -45125,6 +45126,11 @@ class LlamaCppBackend:
                 if assistant_appended and tool_calls:
                     # Ganjalf: after hours of English tools a model forgets whom it is talking to.
                     _slipped = slipped_note(content_text, _asked_messages)
+                    if _slipped:
+                        _language_slipped = True
+                    elif _language_slipped:
+                        # Told once it kept to it for five tools and slipped again (29 December).
+                        _slipped = keep_to_language(_asked_messages)
                     if _slipped:
                         _attach_internal_feedback_to_tool_result(_slipped)
                 if _final_over_cap:

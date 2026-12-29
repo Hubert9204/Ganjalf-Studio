@@ -90,3 +90,39 @@ def test_the_users_message_may_have_parts():
         {"role": "user", "content": [{"type": "text", "text": REAL_REQUEST}, {"type": "image_url"}]}
     ]
     assert slipped_note("Now I'm going to build the world for the players.", chat)
+
+
+def test_after_a_slip_every_tool_says_it_again(monkeypatch):
+    """Seen live: corrected once, five tools later the model told the user in English that it had finished."""
+    from test_llama_cpp_tool_loop import (
+        _backend_and_payloads,
+        _done,
+        _record_tool_calls,
+        _run_tool_loop,
+        _sse,
+        _tool_call_sse,
+    )
+
+    def step(said, code):
+        return [_sse({"content": said}), _tool_call_sse("python", {"code": code}, code), _done()]
+
+    italian = "Ora passo al modulo di combattimento, con le munizioni e il rinculo."
+    streams = [
+        step(italian, "print(1)"),
+        step("The film is ready and I will now check that the sound is there.", "print(2)"),
+        step(italian, "print(3)"),
+        [_sse({"content": "Fatto."}), _done()],
+    ]
+    backend, payloads = _backend_and_payloads(monkeypatch, streams)
+    _record_tool_calls(monkeypatch, "ok")
+    _run_tool_loop(
+        backend,
+        [{"role": "user", "content": REAL_REQUEST}],
+        [{"type": "function", "function": {"name": "python"}}],
+        max_tool_iterations = 5,
+    )
+    results = [m["content"] for m in payloads[-1]["messages"] if m["role"] == "tool"]
+    reminder = "scrivi all'utente in italiano"
+    # Whoever never slips is never reminded.
+    assert [reminder in text for text in results] == [False, True, True]
+    assert "you just wrote" in results[1] and "you just wrote" not in results[2]
