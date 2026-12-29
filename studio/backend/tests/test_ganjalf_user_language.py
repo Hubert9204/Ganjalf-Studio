@@ -246,3 +246,56 @@ def test_said_again_in_the_same_language_it_is_left_as_it_is(monkeypatch):
     assert len(payloads) == 2
     # The page is told the whole text so far each time.
     assert [e["text"] for e in events if e.get("type") == "content"][-1].count("The model is") == 1
+
+
+def _long_call(monkeypatch, *, stopped: bool) -> list[dict]:
+    """A thought, a sentence too short to tell its language, and a long program."""
+    from core.inference.llama_cpp import _LlamaStreamCancelled
+    from test_llama_cpp_tool_loop import _done, _make_backend, _sse
+
+    def call(**delta):
+        return _sse({"tool_calls": [{"index": 0, **delta}]})
+
+    first = [
+        _sse({"reasoning_content": "Next, the Word program."}),
+        _sse({"content": "Ora il programma "}),
+        _sse({"content": "in Word:"}),
+        call(id = "c1", type = "function", function = {"name": "python", "arguments": '{"code": "'}),
+        call(function = {"arguments": "print(1)\\n" * 60}),
+    ]
+    if not stopped:
+        first += [call(function = {"arguments": '"}'}), _done()]
+    backend = _make_backend(monkeypatch, [first, [_sse({"content": "Fatto."}), _done()]], [])
+    if stopped:
+
+        def until_stopped(
+            response,
+            _cancel_event,
+            first_token_deadline = None,
+        ):
+            yield from response.chunks
+            raise _LlamaStreamCancelled
+
+        monkeypatch.setattr(backend, "_iter_text_cancellable", until_stopped)
+    monkeypatch.setattr("core.inference.tools.execute_tool", lambda *a, **k: "ok")
+    return list(
+        backend.generate_chat_completion_with_tools(
+            messages = [{"role": "user", "content": REAL_REQUEST}],
+            tools = [{"type": "function", "function": {"name": "python"}}],
+            max_tool_iterations = 2,
+            thread_id = "t",
+        )
+    )
+
+
+@pytest.mark.parametrize("stopped", [False, True])
+def test_a_short_sentence_before_a_tool_is_said_before_its_card(monkeypatch, stopped):
+    """Held until its language could be told, it was never shown; and a Stop during the call sent
+    the whole turn after the card, with the English thought and its tags as words of the answer."""
+    events = _long_call(monkeypatch, stopped = stopped)
+    kinds = [e["type"] for e in events]
+    card = kinds.index("tool_start")
+    said = [e["text"] for e in events[:card] if e["type"] == "content"]
+    assert said[-1] == "<think>Next, the Word program.</think>Ora il programma in Word:"
+    after = [e["text"] for e in events[card:] if e["type"] == "content"]
+    assert after == ([] if stopped else ["Fatto."])

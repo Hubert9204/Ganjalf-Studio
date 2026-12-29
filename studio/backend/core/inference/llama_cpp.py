@@ -41741,7 +41741,13 @@ class LlamaCppBackend:
             if not held:
                 return ""
             cleaned = _strip_tool_markup(held, final = True, force = True)
-            return cleaned if len(cleaned) > len(_last_emitted) else ""
+            if len(cleaned) <= len(_last_emitted):
+                return ""
+            if provisional_started_tool_calls.keys() - resolved_provisional_tool_call_ids:
+                # A tool's card is open: the page has started its text afresh, and the whole turn
+                # again would show the thought as words, tags included.
+                return cleaned[len(_last_emitted) :] if cleaned.startswith(_last_emitted) else ""
+            return cleaned
 
         def _close_streamed_think() -> bool:
             """Close a live-streamed <think> before a tool call drains, so
@@ -42421,6 +42427,7 @@ class LlamaCppBackend:
                 _slip_at = -1
                 _slip_held = False
                 _other_language = False
+                _held_for_language = False
                 _last_emitted = ""
                 # Provisional tool_start cards already shown, keyed by tool_call_id.
                 provisional_started_tool_calls: dict[str, str] = {}
@@ -42614,7 +42621,19 @@ class LlamaCppBackend:
                                     detect_state = _S_DRAINING
                                     # Close the reasoning prefix before the tool card
                                     # (mirrors the is_match path).
-                                    if _close_streamed_think():
+                                    if _held_for_language and content_buffer:
+                                        # "Now the programme:" is too short to tell its language, and
+                                        # was never said: it goes before the card.
+                                        _held_for_language = False
+                                        _flush_reasoning_and_buffer()
+                                        cleaned = _strip_tool_markup(
+                                            cumulative_display, final = True, force = True
+                                        )
+                                        if len(cleaned) > len(_last_emitted):
+                                            _last_emitted = cleaned
+                                            if not _suppress_visible_output:
+                                                yield {"type": "content", "text": cleaned}
+                                    elif _close_streamed_think():
                                         yield {"type": "content", "text": cumulative_display}
                                     for tc_d in tc_deltas:
                                         idx = tc_d.get("index", 0)
@@ -43092,6 +43111,7 @@ class LlamaCppBackend:
                                             and not (_hold_buffer or _drain_silently)
                                         ):
                                             _rightly = begins_in(stripped_buf, _language_kept)
+                                            _held_for_language = _rightly is None
                                             if _rightly is None:
                                                 _hold_buffer = True
                                             elif not _rightly:
