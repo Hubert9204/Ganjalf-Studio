@@ -4289,22 +4289,22 @@ export const cs = {
           "Jak se uvažování otevírá. Jakýkoli blok můžete i tak sami rozbalit nebo sbalit.",
       },
       memory: {
-        title: "Paměť",
+        title: "Vlastní pokyny",
         description:
           "Poznámky, které čte každý chat, pro všechny modely, místní i cloudové. Chaty v projektu čtou také soubor AGENTS.md daného projektu.",
-        enable: "Používat paměť v chatech",
+        enable: "Používat vlastní pokyny v chatech",
         enableDescription: "Posílat tyto poznámky s každým chatem.",
         locked:
           "Pro tuto instalaci vypnuto proměnnou UNSLOTH_STUDIO_AGENTS_MD.",
-        editor: "Poznámky paměti",
+        editor: "Vlastní pokyny",
         placeholder:
           "Například:\n- Píšu v Pythonu a používám uv.\n- Odpovídej stručně.",
         hint: "Uloženo do {path}. Tento soubor můžete upravit i v libovolném textovém editoru.",
         size: "{used} / {max} KB",
         save: "Uložit",
-        saved: "Paměť byla uložena",
-        loadError: "Paměť se nepodařilo načíst.",
-        saveError: "Paměť se nepodařilo uložit.",
+        saved: "Vlastní pokyny byly uloženy",
+        loadError: "Vlastní pokyny se nepodařilo načíst.",
+        saveError: "Vlastní pokyny se nepodařilo uložit.",
         keywords:
           "paměť pamatovat přizpůsobení profil předvolby poznámky fakta vlastní pokyny o mně memory remember personalization personalisation profile preferences notes facts custom instructions about me agents.md claude.md",
       },

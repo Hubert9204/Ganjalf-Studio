@@ -4272,21 +4272,21 @@ export const vi = {
           "Cách mở phần suy luận. Bạn vẫn có thể tự mở rộng hoặc thu gọn bất kỳ khối nào.",
       },
       memory: {
-        title: "Bộ nhớ",
+        title: "Chỉ dẫn tùy chỉnh",
         description:
           "Ghi chú mà mọi cuộc trò chuyện đều đọc, cho mọi mô hình, cục bộ hay đám mây. Cuộc trò chuyện trong dự án cũng đọc tệp AGENTS.md của dự án đó.",
-        enable: "Dùng bộ nhớ trong cuộc trò chuyện",
+        enable: "Dùng chỉ dẫn tùy chỉnh trong cuộc trò chuyện",
         enableDescription: "Gửi các ghi chú này kèm mọi cuộc trò chuyện.",
         locked: "Đã bị tắt cho bản cài đặt này bởi UNSLOTH_STUDIO_AGENTS_MD.",
-        editor: "Ghi chú bộ nhớ",
+        editor: "Chỉ dẫn tùy chỉnh",
         placeholder:
           "Ví dụ:\n- Tôi viết Python và dùng uv.\n- Trả lời ngắn gọn.",
         hint: "Đã lưu vào {path}. Bạn cũng có thể sửa tệp đó bằng bất kỳ trình soạn thảo văn bản nào.",
         size: "{used} / {max} KB",
         save: "Lưu",
-        saved: "Đã lưu bộ nhớ",
-        loadError: "Không thể tải bộ nhớ.",
-        saveError: "Không thể lưu bộ nhớ.",
+        saved: "Đã lưu chỉ dẫn tùy chỉnh",
+        loadError: "Không thể tải chỉ dẫn tùy chỉnh.",
+        saveError: "Không thể lưu chỉ dẫn tùy chỉnh.",
         keywords:
           "memory remember personalization personalisation profile preferences notes facts custom instructions about me agents.md claude.md bộ nhớ ghi nhớ cá nhân hóa hồ sơ tùy chọn ghi chú chỉ dẫn tùy chỉnh về tôi",
       },

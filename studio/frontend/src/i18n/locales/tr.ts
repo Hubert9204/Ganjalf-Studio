@@ -4272,22 +4272,22 @@ export const tr = {
           "Akıl yürütmenin nasıl açılacağı. Herhangi bir bloğu yine kendiniz genişletebilir veya daraltabilirsiniz.",
       },
       memory: {
-        title: "Bellek",
+        title: "Özel talimatlar",
         description:
           "Yerel veya bulut, her model için her sohbetin okuduğu notlar. Bir projedeki sohbetler o projenin AGENTS.md dosyasını da okur.",
-        enable: "Sohbetlerde belleği kullan",
+        enable: "Sohbetlerde özel talimatları kullan",
         enableDescription: "Bu notları her sohbetle birlikte gönderin.",
         locked:
           "Bu kurulum için UNSLOTH_STUDIO_AGENTS_MD tarafından kapatıldı.",
-        editor: "Bellek notları",
+        editor: "Özel talimatlar",
         placeholder:
           "Örneğin:\n- Python yazıyorum ve uv kullanıyorum.\n- Yanıtları kısa tut.",
         hint: "Şu konuma kaydedildi: {path}. Bu dosyayı herhangi bir metin düzenleyicide de düzenleyebilirsiniz.",
         size: "{used} / {max} KB",
         save: "Kaydet",
-        saved: "Bellek kaydedildi",
-        loadError: "Bellek yüklenemedi.",
-        saveError: "Bellek kaydedilemedi.",
+        saved: "Özel talimatlar kaydedildi",
+        loadError: "Özel talimatlar yüklenemedi.",
+        saveError: "Özel talimatlar kaydedilemedi.",
         keywords:
           "bellek hatırla kişiselleştirme profil tercihler notlar bilgiler özel talimatlar hakkımda agents.md claude.md memory",
       },

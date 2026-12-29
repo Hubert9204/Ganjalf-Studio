@@ -4316,22 +4316,22 @@ export const nl = {
           "Hoe redeneren wordt geopend. Je kunt elk blok nog steeds zelf uit- of samenvouwen.",
       },
       memory: {
-        title: "Geheugen",
+        title: "Aangepaste instructies",
         description:
           "Notities die elke chat leest, voor elk model, lokaal of in de cloud. Chats in een project lezen ook het AGENTS.md van dat project.",
-        enable: "Geheugen gebruiken in chats",
+        enable: "Aangepaste instructies gebruiken in chats",
         enableDescription: "Deze notities met elke chat meesturen.",
         locked:
           "Uitgeschakeld voor deze installatie door UNSLOTH_STUDIO_AGENTS_MD.",
-        editor: "Geheugennotities",
+        editor: "Aangepaste instructies",
         placeholder:
           "Bijvoorbeeld:\n- Ik schrijf Python en gebruik uv.\n- Houd antwoorden kort.",
         hint: "Opgeslagen in {path}. Je kunt dat bestand ook in elke teksteditor bewerken.",
         size: "{used} / {max} KB",
         save: "Opslaan",
-        saved: "Geheugen opgeslagen",
-        loadError: "Kan geheugen niet laden.",
-        saveError: "Kan geheugen niet opslaan.",
+        saved: "Aangepaste instructies opgeslagen",
+        loadError: "Kan aangepaste instructies niet laden.",
+        saveError: "Kan aangepaste instructies niet opslaan.",
         keywords:
           "geheugen onthouden personalisatie profiel voorkeuren notities feiten aangepaste instructies over mij agents.md claude.md memory remember personalization preferences notes custom instructions",
       },

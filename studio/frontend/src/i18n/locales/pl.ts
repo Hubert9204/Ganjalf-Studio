@@ -4313,21 +4313,21 @@ export const pl = {
           "Jak otwiera się rozumowanie. Nadal możesz samodzielnie rozwinąć lub zwinąć dowolny blok.",
       },
       memory: {
-        title: "Pamięć",
+        title: "Własne instrukcje",
         description:
           "Notatki czytane przez każdy czat, dla każdego modelu, lokalnego lub w chmurze. Czaty w projekcie czytają też plik AGENTS.md tego projektu.",
-        enable: "Używaj pamięci w czatach",
+        enable: "Używaj własnych instrukcji w czatach",
         enableDescription: "Wysyłaj te notatki z każdym czatem.",
         locked: "Wyłączone dla tej instalacji przez UNSLOTH_STUDIO_AGENTS_MD.",
-        editor: "Notatki pamięci",
+        editor: "Własne instrukcje",
         placeholder:
           "Na przykład:\n- Piszę w Pythonie i używam uv.\n- Odpowiadaj krótko.",
         hint: "Zapisano w {path}. Możesz też edytować ten plik w dowolnym edytorze tekstu.",
         size: "{used} / {max} KB",
         save: "Zapisz",
-        saved: "Zapisano pamięć",
-        loadError: "Nie udało się wczytać pamięci.",
-        saveError: "Nie udało się zapisać pamięci.",
+        saved: "Zapisano własne instrukcje",
+        loadError: "Nie udało się wczytać własnych instrukcji.",
+        saveError: "Nie udało się zapisać własnych instrukcji.",
         keywords:
           "memory remember personalization personalisation profile preferences notes facts custom instructions about me agents.md claude.md pamięć zapamiętaj personalizacja profil preferencje notatki fakty instrukcje o mnie",
       },

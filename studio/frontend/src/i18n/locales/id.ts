@@ -4275,22 +4275,22 @@ export const id = {
           "Cara penalaran dibuka. Anda tetap dapat meluaskan atau menciutkan blok mana pun sendiri.",
       },
       memory: {
-        title: "Memori",
+        title: "Instruksi khusus",
         description:
           "Catatan yang dibaca setiap chat, untuk setiap model, lokal maupun cloud. Chat dalam proyek juga membaca AGENTS.md proyek tersebut.",
-        enable: "Gunakan memori di chat",
+        enable: "Gunakan instruksi khusus di chat",
         enableDescription: "Kirim catatan ini bersama setiap chat.",
         locked:
           "Dinonaktifkan untuk instalasi ini oleh UNSLOTH_STUDIO_AGENTS_MD.",
-        editor: "Catatan memori",
+        editor: "Instruksi khusus",
         placeholder:
           "Contoh:\n- Saya menulis Python dan menggunakan uv.\n- Buat jawaban singkat.",
         hint: "Disimpan ke {path}. Anda juga dapat mengedit file tersebut di editor teks apa pun.",
         size: "{used} / {max} KB",
         save: "Simpan",
-        saved: "Memori disimpan",
-        loadError: "Gagal memuat memori.",
-        saveError: "Gagal menyimpan memori.",
+        saved: "Instruksi khusus disimpan",
+        loadError: "Gagal memuat instruksi khusus.",
+        saveError: "Gagal menyimpan instruksi khusus.",
         keywords:
           "memory remember personalization personalisation profile preferences notes facts custom instructions about me agents.md claude.md memori ingat personalisasi profil preferensi catatan instruksi kustom tentang saya",
       },

@@ -61,7 +61,7 @@ Il 28 dicembre alle 02:12 il ramo di Engineering Studio è entrato in `main` (`7
 
 ## 29 dicembre
 
-Versione installata nel pomeriggio: `bb906cab`. Tutte le prove sono su localhost: il tunnel è spento e serve un nuovo accesso, quindi quello che riguarda il collegamento da fuori non è stato riprovato.
+Versione installata la sera: `f0a4b100`; nel pomeriggio `bb906cab`. Tutte le prove sono su localhost: il tunnel è spento e serve un nuovo accesso, quindi quello che riguarda il collegamento da fuori non è stato riprovato.
 
 | Che cosa | Prima | Adesso | Commit | Prova dal vivo |
 |---|---|---|---|---|
@@ -70,15 +70,23 @@ Versione installata nel pomeriggio: `bb906cab`. Tutte le prove sono su localhost
 | Programma lungo rifiutato come lettore di credenziali (D16) | due volte lo stesso programma per i backup | letto per intero; i casi pericolosi restano rifiutati | `fb22b304` | sì: scritto, provato, un errore vero trovato e corretto dal modello |
 | Conferme inutili (D11) | un programma di più righe, o che scrive un testo di più di 2.048 caratteri, chiedeva sempre | giudicato per quello che c'è scritto | `bb906cab`, `bec5fa77` | il primo sì, il secondo no |
 | Conferma di una modifica a un file (D11) | la chiamata in JSON | il file, il testo tolto, il testo messo | `78f885c6` | no |
-| Domande fatte insieme su pochi documenti (C7) | le ultime quattro di otto rifiutate come ripetizioni | contano una volta sola | `bec5fa77` | difetto visto dal vivo; correzione no |
+| Domande fatte insieme su pochi documenti (C7) | le ultime quattro di otto rifiutate come ripetizioni | contano una volta sola | `bec5fa77` | sì: otto risposte giuste su otto, comprese due cose che nei documenti non ci sono |
 | Risposta che aspetta spazio dietro una chat lunga (B13) | quattro minuti di «Elaborazione» | dice quante risposte ha davanti | `bec5fa77` | difetto visto dal vivo; correzione no |
 | Musica più bassa in un film (F4) | il livellamento finale la riportava dov'era | si sente più bassa anche dove c'è solo musica | `0f6dc44a` | sì: «abbassala di circa un terzo», da −17,5 a −20,9 LUFS misurati sul film consegnato, senza una seconda approvazione |
 | Scritte chieste animate e rimaste ferme (F7) | il messaggio finale le diceva animate | lo strumento lo dice prima dell'approvazione | `6e6e6b68` | sì: fermate e rese animate in tutte le scene, viste nei fotogrammi |
 | Scena senza la ripresa che la sua descrizione nomina (F2) | il film apriva su nero e il controllo lo promuoveva | lo storyboard viene rifiutato e dice quale materiale manca | `e49ae881` | difetto visto dal vivo; correzione no |
-| Film finito e consegnato (D17) | nella chat solo il percorso scritto | una scheda da aprire o scaricare | `cdb8035e` | difetto visto dal vivo; correzione no |
+| Film finito e consegnato (D17) | nella chat solo il percorso scritto | una scheda da aprire o scaricare | `cdb8035e` | sì per la musica, il missaggio e un PDF; per un film non ancora |
 | Conferme prima di togliere un modello (H1) | in inglese per tutti | in 25 lingue | `78f885c6` | no |
+| Chat lunga riletta da capo a ogni messaggio (B13) | tre minuti per 69.000 token | si rilegge solo quello che è nuovo | `b73752e6`, `a3590e4f`, `f0a4b100` | sì: 154 token in 1,6 secondi in una chat di 79.500; 33 su 10.249 nell'account ospite |
+| PDF appena fatto, da guardare prima di consegnarlo | non si apriva: «non è un'immagine» | si guarda pagina per pagina | `d086fc03` | sì: il modello l'ha guardato da solo, due volte |
+| Conti in euro | «unità sconosciuta» | €/kWh, € al giorno | `1dcd2dea` | no: nella prova il modello ha fatto il conto in Python |
+| Codice VHDL che si ferma (E15) | l'errore senza la riga | la riga e la regola sulle larghezze | `658f7e84` | sì, prima della correzione: radice quadrata a 16 bit, tutti i 65.536 valori giusti, in circa un'ora |
+| Musica scritta nota per nota ed effetti di SoundCraft (F8) | Ganjalf diceva solo «montaggio e missaggio», e un compressore cercato non si trovava | dice anche delle note, e la ricerca trova gli effetti | questo aggiornamento | con SoundCraft vero, fuori dal PC: le note scritte sono quelle misurate nel file. Dal vivo, sulla versione di prima, un mp3 di un minuto con le campanelline da una frase sola |
+| Ritocchi al solo formato verticale di un film (F1) | per scurire un cartello si cambiava anche il film principale | la variante ha il suo aspetto | `94b517b5` | no |
 
-**Visto e non spiegato.** Due chat lunghe, 68.000 e 69.000 token, sono state rilette tutte a un messaggio nuovo, circa tre minuti ciascuna. Nella prima l'elenco degli strumenti non era più quello del messaggio prima; nella seconda la pagina e il server non contavano le stesse chiamate agli strumenti, e nel dubbio il server manda la versione della pagina. In tutti e due i casi il log non diceva quali; ora lo dice, solo con i nomi.
+**Le chat rilette da capo.** Le cause trovate sono quattro: una chiamata ripetuta che Ganjalf non esegue, un turno chiuso perché erano finiti i giri di strumenti, lo strumento delle immagini scoperto dopo il primo messaggio, i pensieri vecchi tolti e poi rimessi. Nella chat del film non è più successo; nell'account ospite l'ho provato con una chat nuova, aperta nelle stesse condizioni. Quale delle quattro valesse per la chat del film non lo so: il log di allora non lo diceva.
+
+**Un limite del modello.** Nella prova della musica ha scritto che le campanelline «si sentono», guardando il disegno dell'onda: la loro traccia era nata a −39 LUFS, e alzata di 14 dB restava quasi inudibile sotto la musica. Alla richiesta di alzarle le ha rifatte, ha misurato 7 dB in più sopra i 3 kHz e ha detto di fidarsi delle orecchie, non del numero. Io non le ho ascoltate.
 
 ## Collaudo generale attraverso Cloudflare
 

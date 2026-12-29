@@ -4322,21 +4322,21 @@ export const es419 = {
           "Cómo se abre el razonamiento. Puedes expandir o contraer cualquier bloque por tu cuenta.",
       },
       memory: {
-        title: "Memoria",
+        title: "Instrucciones personalizadas",
         description:
           "Notas que lee cada chat, con cualquier modelo, local o en la nube. Los chats de un proyecto también leen el AGENTS.md de ese proyecto.",
-        enable: "Usar memoria en los chats",
+        enable: "Usar las instrucciones personalizadas en los chats",
         enableDescription: "Envía estas notas con cada chat.",
         locked: "Desactivado en esta instalación por UNSLOTH_STUDIO_AGENTS_MD.",
-        editor: "Notas de memoria",
+        editor: "Instrucciones personalizadas",
         placeholder:
           "Por ejemplo:\n- Escribo en Python y uso uv.\n- Da respuestas breves.",
         hint: "Se guarda en {path}. También puedes editar ese archivo con cualquier editor de texto.",
         size: "{used} / {max} KB",
         save: "Guardar",
-        saved: "Memoria guardada",
-        loadError: "No se pudo cargar la memoria.",
-        saveError: "No se pudo guardar la memoria.",
+        saved: "Instrucciones personalizadas guardadas",
+        loadError: "No se pudieron cargar las instrucciones personalizadas.",
+        saveError: "No se pudieron guardar las instrucciones personalizadas.",
         keywords:
           "memoria recordar personalización perfil preferencias notas datos instrucciones personalizadas sobre mí memory remember personalization personalisation profile preferences notes facts custom instructions about me agents.md claude.md",
       },
