@@ -7160,6 +7160,12 @@ async def produce_openai_chat_completions(
                     system_prompt = _nudge
                 gguf_messages = _set_or_prepend_system_message(gguf_messages, system_prompt)
 
+            from core.inference import prompt_head
+
+            _chat_id = getattr(payload, "thread_id", None)
+            prompt_head.note(
+                (current_subject, _chat_id) if _chat_id else None, tools_to_use, gguf_messages
+            )
             from core.inference.tools import mcp_match_exchange
 
             _gguf_mcp_exchange = mcp_match_exchange(gguf_messages, tools_to_use)
@@ -7502,6 +7508,9 @@ async def produce_openai_chat_completions(
                             chunks.append(_gguf_chat_delta_line(ChoiceDelta(content = final_visible)))
                         return chunks
 
+                    _room_notice = _RoomNotice(
+                        _gguf_admission_hold["reservation"], bool(payload.thread_id)
+                    )
                     # Set by the frame that ends a park: other tabs clear their prompt on it, so it
                     # is forwarded first and the slot is retaken before the generator does more.
                     resume_before_next = False
@@ -7531,6 +7540,10 @@ async def produce_openai_chat_completions(
                                 next_task, _gguf_prefill_signal, wait_timeout
                             ):
                                 yield stall_line
+                                if (room_line := _room_notice.frame()) is not None:
+                                    yield room_line
+                            if (room_line := _room_notice.frame()) is not None:
+                                yield room_line
                             event = next_task.result()
                             approval_flush_pending = False
                         finally:

@@ -2920,6 +2920,22 @@ def _queued_status_sse(ahead: int) -> str:
     return f"data: {json.dumps({'type': 'tool_status', 'content': f'queued:{ahead}'})}\n\n"
 
 
+class _RoomNotice:
+    """A reply that has its place may still wait for room in the cache, minutes behind a long chat, and the page
+    only said that it was working. ``frame`` is the line to send now, if any."""
+
+    def __init__(self, reservation, tell: bool):
+        self._lease = reservation.lease_nowait() if tell and reservation is not None else None
+        self._said = 0
+
+    def frame(self) -> Optional[str]:
+        ahead = getattr(self._lease, "others_ahead", 0)
+        if ahead == self._said:
+            return None
+        self._said = ahead
+        return _queued_status_sse(ahead)
+
+
 async def _announced_admission_wait(
     reservation: LlamaAdmissionReservation,
     config: LlamaAdmissionConfig,

@@ -5106,6 +5106,8 @@ _SHELL_PARAM_OP_RE = re.compile(r"\$\{[A-Za-z_]\w*:?[-=+]([^{}]*)\}")
 
 # The credential regex is superlinear; overlong text fails closed.
 _MAX_PATH_SCAN_CHARS = 2048
+# Ganjalf: a longer text is read a line at a time, up to this (see _long_text_names_a_secret).
+_MAX_LINED_SCAN_CHARS = 100_000
 _MAX_TERMINAL_SCAN_CHARS = 4096
 # Ganjalf: how long a command may get when its variables are written out (see _expansion_ran_away).
 _MAX_SHELL_EXPANSION_CHARS = 32768
@@ -5145,11 +5147,44 @@ def _tree_nodes(tree) -> list:
     return nodes
 
 
+def _without_glob_brackets(text: str) -> str:
+    """_GLOB_BRACKET_RE with the first character of each class, in one pass however many brackets are open."""
+    out, done, at = [], 0, text.find("[")
+    while at != -1:
+        if text[at + 1 : at + 2] in ("", "!", "]"):
+            at = text.find("[", at + 1)
+            continue
+        end = text.find("]", at + 2)
+        if end == -1:
+            break
+        out += [text[done:at], text[at + 1]]
+        done = end + 1
+        at = text.find("[", done)
+    return "".join(out) + text[done:]
+
+
+def _long_text_names_a_secret(text: str) -> bool:
+    """Ganjalf: the scan below for a text past its length. Every string of more than 2,048 characters was taken for
+    a credential path without being read, so a program that wrote a page, a script or a letter to a file asked for
+    approval. The patterns are slow on long lines, not on many: none needs more than one, and where one wants a
+    space or the end of the text the end of the line will do, so this finds all that the whole text would."""
+    if len(text) > _MAX_LINED_SCAN_CHARS:
+        return True
+    readings = {text, _REDUNDANT_SLASH_RE.sub("", text), _without_glob_brackets(text)}
+    for reading in readings:
+        for line in reading.splitlines():
+            if len(line) > _MAX_PATH_SCAN_CHARS:
+                return True
+            if _SENSITIVE_PATH_RE.search(line) or _PARENT_TRAVERSAL_RE.search(line):
+                return True
+    return _references_studio_credential(text)
+
+
 def _references_sensitive_path(text: str) -> bool:
     """True if a command or string literal reads a credential path or escapes the sandbox workdir
     via parent traversal."""
     if len(text) > _MAX_PATH_SCAN_CHARS:
-        return True
+        return _long_text_names_a_secret(text)
     if _PARENT_TRAVERSAL_RE.search(text) or _SENSITIVE_PATH_RE.search(text):
         return True
     # Re-scan only when a rewrite actually changed the text.

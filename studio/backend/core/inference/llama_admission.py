@@ -263,6 +263,7 @@ class LlamaAdmissionLease:
         "_parked_tokens",
         "_park_id",
         "_guest",
+        "_wants_room",
     )
 
     def __init__(
@@ -282,6 +283,15 @@ class LlamaAdmissionLease:
         self._tokens = max(0, int(tokens or 0))
         self._parked_tokens = 0
         self._park_id = None
+        self._wants_room = False
+
+    @property
+    def others_ahead(self) -> int:
+        """Ganjalf: while this reply waits for room in the cache, how many others hold it; 0 when it does not wait."""
+        queue = self._queue
+        if queue is None or not self._wants_room:
+            return 0
+        return max(1, queue.snapshot().active - 1)
 
     @property
     def slot(self) -> Optional[int]:
@@ -426,6 +436,7 @@ class LlamaAdmissionLease:
             held, self._tokens = self._tokens, 0
         queue.yield_commitment(held)
         deadline = None if not timeout_s or timeout_s <= 0 else time.monotonic() + timeout_s
+        self._wants_room = True
         try:
             while True:
                 # Read before the test, so a change between the test and the wait is not missed.
@@ -450,6 +461,8 @@ class LlamaAdmissionLease:
         except BaseException:
             self._give_up_repark(queue, held, cancelled = True)
             raise
+        finally:
+            self._wants_room = False
 
     def _give_up_repark(self, queue, held: int, *, cancelled: bool) -> bool:
         """Restores the held figure unconditionally; try_recost could refuse it on a full cache."""

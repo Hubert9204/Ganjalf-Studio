@@ -44612,7 +44612,7 @@ class LlamaCppBackend:
 
                     _effective_timeout = None if tool_call_timeout >= 9999 else tool_call_timeout
                     # RAG: cap paraphrased KB re-searches that slip past the dup guard.
-                    if decision.tool_name in RAG_SEARCH_TOOLS and _kb_searches.spent():
+                    if decision.tool_name in RAG_SEARCH_TOOLS and _kb_searches.spent(iteration):
                         result = RAG_SEARCH_CAP_NUDGE
                     else:
                         # Execute in a worker thread so live stdout chunks and heartbeats
@@ -44985,7 +44985,7 @@ class LlamaCppBackend:
                             )
                             result = f"Error: tool raised an exception: {_tool_exc}"
                         if decision.tool_name in RAG_SEARCH_TOOLS:
-                            _kb_searches.add(result)
+                            _kb_searches.add(result, iteration)
                     # Logs actual cost beside allowance: only the pair tells an undelivered budget from an ignored one.
                     logger.info(
                         "tool result: name=%s budget_tokens=%s chars=%d",

@@ -1567,7 +1567,7 @@ def run_safetensors_tool_loop(
 
             eff_timeout = None if tool_call_timeout >= 9999 else tool_call_timeout
             # RAG: cap paraphrased KB re-searches that slip past the dup guard.
-            if decision.tool_name in RAG_SEARCH_TOOLS and kb_searches.spent():
+            if decision.tool_name in RAG_SEARCH_TOOLS and kb_searches.spent(iteration):
                 result = RAG_SEARCH_CAP_NUDGE
             else:
                 # Worker thread so stdout/heartbeats stream; host paths only for an answered call.
@@ -1678,7 +1678,7 @@ def run_safetensors_tool_loop(
                     logger.exception("Tool %s raised: %s", decision.tool_name, exc)
                     result = f"Error: tool raised an exception: {exc}"
                 if decision.tool_name in RAG_SEARCH_TOOLS:
-                    kb_searches.add(result)
+                    kb_searches.add(result, iteration)
 
             completion = tool_controller.record_result(decision, result)
             if provisional_match:
