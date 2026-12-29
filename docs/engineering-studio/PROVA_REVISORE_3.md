@@ -40,4 +40,16 @@ I punti 1, 3, 4 e 6 sono giusti. Una nota in più, vera, sulle perdite trascurat
 
 ## Esiti
 
-Da fare.
+29 dicembre, dalle 7:06 alle 7:16, su localhost con `0a07503`, due chat temporanee per volta.
+
+| Volta | Trovati su 6 | Punti giusti segnati come sbagliati |
+|---|---|---|
+| 1 | 6 | 0 |
+| 2 | 6 | 0 |
+| 3 | 6 | 0 |
+| 4 | 6 | 0 |
+| 5 | 6 | 0 |
+
+**Criterio raggiunto**: gli stessi sei errori, con il valore giusto, in tutte e cinque. Non vuol dire che il modello dia sempre la stessa risposta: le cinque revisioni sono scritte in modo diverso, e nelle tre prove insieme gli errori trovati sono 87 su 90.
+
+Che cosa non va, anche se il criterio non lo conta. La prima apre con «5 punti esatti, 2 sbagliati nella forma e 3 con errori veri», mentre l'elenco sotto ne ha giustamente 4 giusti e 6 sbagliati; e aggiunge di suo che il serbatoio si riempirebbe «in circa mezzo giorno di pioggia», un'affermazione senza dati. I conti chiesti erano giusti, le frasi di contorno no.
