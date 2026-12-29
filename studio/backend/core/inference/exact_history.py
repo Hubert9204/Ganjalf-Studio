@@ -283,9 +283,23 @@ def _difference(turn: _Turn, before: list[dict]) -> str:
         now not in then for now, then in zip(users, turn.users)
     ):
         return "what the user wrote"
-    if _tool_names(before) != turn.tools:
-        return "the tools used"
+    shown = _tool_names(before)
+    if shown != turn.tools:
+        return f"the tools used ({_unlike(shown, turn.tools)})"
     return ""
+
+
+def _unlike(page: list[str], model: list[str]) -> str:
+    """Where two lists of tools part, by name: a chat of 69,000 tokens was read again for three minutes and the log
+    did not say which call the page had lost."""
+    at = next(
+        (n for n, (a, b) in enumerate(zip(page, model)) if a != b), min(len(page), len(model))
+    )
+    said = lambda names: ", ".join(names[at : at + 3]) or "nothing"
+    return (
+        f"{len(page)} on the page, {len(model)} read; from number {at + 1} the page has {said(page)} "
+        f"and the model {said(model)}"
+    )
 
 
 def _stopped(turn: _Turn, before: list[dict]) -> Optional[list[dict]]:
