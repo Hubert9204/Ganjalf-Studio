@@ -7615,7 +7615,7 @@ export function ImagesPage({
                         onClick={handleReapply}
                       >
                         <HugeiconsIcon icon={Refresh01Icon} className="size-4" />
-                        Reapply
+                        <PanelText>Reapply</PanelText>
                       </Button>
                     </TooltipTrigger>
                     <TooltipContent>Reload the current model with the advanced options</TooltipContent>
@@ -7821,9 +7821,11 @@ export function ImagesPage({
               <div className="flex flex-col items-center gap-3 text-muted-foreground">
                 <HugeiconsIcon icon={ImageIcon} className="size-12" strokeWidth={1.5} />
                 <p className="text-sm">
-                  {status?.loaded || external
-                    ? "Enter a prompt and hit Generate."
-                    : "Select image model to create an image"}
+                  <PanelText>
+                    {status?.loaded || external
+                      ? "Enter a prompt and hit Generate."
+                      : "Select image model to create an image"}
+                  </PanelText>
                 </p>
               </div>
             )}

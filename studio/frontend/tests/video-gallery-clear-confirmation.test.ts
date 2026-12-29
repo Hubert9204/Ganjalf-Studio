@@ -25,7 +25,7 @@ function between(start: string, end: string): string {
 test("video gallery bulk deletion requires an explicit confirmation", () => {
   const clearButton = between(
     "{/* Clear-all, tucked at the end",
-    "<TooltipContent>Clear all videos</TooltipContent>",
+    "<TooltipContent><PanelText>Clear all videos</PanelText></TooltipContent>",
   );
   assert.ok(clearButton.includes("onClick={() => setClearConfirmOpen(true)}"));
   assert.ok(!clearButton.includes("handleClearAll"));

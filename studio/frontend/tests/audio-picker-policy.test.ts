@@ -945,7 +945,7 @@ test("search waits on the community search and shows its failure", () => {
 test("the search placeholder names community models only when they are searched", () => {
   assert.match(
     pickerSource,
-    /: communityDiscoveryEnabled\s*\? "Search models"\s*: "Search Unsloth models"/,
+    /: communityDiscoveryEnabled\s*\? "Search models"\s*: "Search recommended models"/,
   );
 });
 

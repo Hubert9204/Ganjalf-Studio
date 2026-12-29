@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useT } from "@/i18n";
+import { PanelText } from "@/i18n/panel-text";
 import { StarPointedIcon, TrashIcon } from "@/lib/hugeicons-derived";
 import { cn } from "@/lib/utils";
 import { type MediaNoun, useProjectSubmenu } from "./project-submenu";
@@ -120,7 +121,7 @@ export function GalleryItemMenu({
         ) : null}
         <DropdownMenuItem onClick={onTogglePin}>
           <HugeiconsIcon icon={pinned ? PinOffIcon : PinIcon} strokeWidth={1.75} className="size-icon" />
-          {pinned ? "Unpin" : "Pin"}
+          <PanelText>{pinned ? "Unpin" : "Pin"}</PanelText>
         </DropdownMenuItem>
         {onToggleFavorite && (
           <DropdownMenuItem onClick={onToggleFavorite}>
@@ -135,18 +136,18 @@ export function GalleryItemMenu({
         {onDownload ? (
           <DropdownMenuItem onClick={onDownload}>
             <HugeiconsIcon icon={Download01Icon} strokeWidth={1.75} className="size-icon" />
-            Download
+            <PanelText>Download</PanelText>
           </DropdownMenuItem>
         ) : null}
         {project.submenu}
         <DropdownMenuItem onClick={onToggleArchive}>
           <HugeiconsIcon icon={archived ? ArchiveRestoreIcon : ArchiveIcon} strokeWidth={1.75} className="size-icon" />
-          {archived ? "Restore from archive" : "Archive"}
+          <PanelText>{archived ? "Restore from archive" : "Archive"}</PanelText>
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onClick={onDelete}>
           <HugeiconsIcon icon={TrashIcon} strokeWidth={1.75} className="size-icon" />
-          Delete
+          <PanelText>Delete</PanelText>
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -209,7 +210,7 @@ export function GalleryPinBadge({
           />
         </button>
       </TooltipTrigger>
-      <TooltipContent>Unpin</TooltipContent>
+      <TooltipContent><PanelText>Unpin</PanelText></TooltipContent>
     </Tooltip>
   );
 }

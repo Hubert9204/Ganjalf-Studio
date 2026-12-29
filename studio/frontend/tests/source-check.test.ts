@@ -83,6 +83,61 @@ test("a table that names the pages in its head has them in every row", () => {
   assert.deepEqual(sentences(plainTable), ["Nome | Valore", "--- | ---", "Portata | 4 l/min"]);
 });
 
+test("the facts in a list under the line that names their page are checked too, seen live", () => {
+  const under = (answer: string[]) =>
+    claimsOf([[search(PUMP), said(answer.join("\n"))]]).map(({ text, under, passages }) => [
+      text,
+      under ?? "",
+      passages.length,
+    ]);
+  const from = "Dal manuale della pompa (Pompa_QA77.pdf, pagina 2):";
+  // The line that only introduces says nothing: asked by itself it came back as not found.
+  assert.deepEqual(
+    under([
+      `**Dal manuale della pompa** (*Pompa_QA77.pdf*, **pagina 2**):`,
+      "",
+      "- La tenuta si cambia ogni **6400 ore**;",
+      "- Ai cuscinetti servono 14 g di grasso",
+      "  da rinnovare ogni 900 ore di lavoro.",
+      "  1. La portata è di 4,2 m3/h.",
+      "",
+      "Le ore non sono scritte sulla targa della pompa.",
+      "- Questo punto non è di nessuna pagina.",
+    ]),
+    [
+      ["La tenuta si cambia ogni 6400 ore;", from, 1],
+      ["Ai cuscinetti servono 14 g di grasso", from, 1],
+      ["da rinnovare ogni 900 ore di lavoro.", from, 1],
+      ["La portata è di 4,2 m3/h.", from, 1],
+    ],
+  );
+  // It is checked when it has a value of its own.
+  assert.deepEqual(under(["La pompa gira a 1500 giri/min (p. 2):", "- la portata è di 4,2 m3/h"]), [
+    ["La pompa gira a 1500 giri/min (p. 2):", "", 1],
+    ["la portata è di 4,2 m3/h", "La pompa gira a 1500 giri/min (p. 2):", 1],
+  ]);
+  // An item with a page of its own keeps it, for itself and for what is under it only.
+  assert.deepEqual(
+    under([
+      "Ecco che cosa dice il manuale a pagina 2:",
+      "- Un dato di un'altra pagina, la pagina 9:",
+      "  - la pressione massima è di 6 bar",
+      "- la tenuta dura circa 6400 ore",
+    ]),
+    [
+      ["la pressione massima è di 6 bar", "Un dato di un'altra pagina, la pagina 9:", 0],
+      ["la tenuta dura circa 6400 ore", "Ecco che cosa dice il manuale a pagina 2:", 1],
+    ],
+  );
+  assert.deepEqual(
+    under(["Dal manuale, pagina 2:", "| Che cosa va fatto | Ogni quante ore di lavoro |", "|---|---|", "| Cambio della tenuta | 6400 ore |"]),
+    [["Cambio della tenuta | 6400 ore", "Dal manuale, pagina 2:", 1]],
+  );
+  const [one] = claimsOf([[search(PUMP), said("Dal manuale, pagina 2:\n- la tenuta si cambia ogni 5000 ore")]]);
+  assert.match(question(one), /^It is in a list under: Dal manuale, pagina 2:\n\nSentence:\nla tenuta/);
+  assert.equal(judge(one, reply("supported", "Sostituire la tenuta ogni 6400 ore")).verdict, "numbers");
+});
+
 test("an abbreviation does not end a sentence", () => {
   assert.deepEqual(sentences("Come si vede a pag. 12 e in fig. 3 il valore sale. Poi scende."), [
     "Come si vede a pag. 12 e in fig. 3 il valore sale.",

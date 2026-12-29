@@ -24,6 +24,7 @@ import {
 } from "@/features/npu";
 import { isMobileViewport, useIsMobile } from "@/hooks/use-mobile";
 import { useT } from "@/i18n";
+import { usePanelText } from "@/i18n/panel-text";
 import { ChevronDownStandardIcon } from "@/lib/chevron-icons";
 import { snapInlinePadding } from "@/lib/snap-padding";
 import { cn } from "@/lib/utils";
@@ -364,9 +365,10 @@ function ModelSelectorContent({
     !task && npuStatus?.supported === true
       ? { status: npuStatus, onStatusChange: setNpuStatus }
       : undefined;
+  const shown = usePanelText();
   const hubSectionTabs = useMemo(
     () =>
-      hasExternal
+      (hasExternal
         ? [
             ...HUB_SECTION_TABS,
             {
@@ -377,8 +379,9 @@ function ModelSelectorContent({
               ),
             },
           ]
-        : HUB_SECTION_TABS,
-    [hasExternal],
+        : HUB_SECTION_TABS
+      ).map((tab) => ({ ...tab, label: shown(tab.label) })),
+    [hasExternal, shown],
 
   );
   const wantsConnectedDefault = Boolean(

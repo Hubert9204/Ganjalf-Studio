@@ -642,7 +642,9 @@ export class StudioSpeechSynthesisAdapter implements SpeechSynthesisAdapter {
           e.error !== "canceled" &&
             e.error !== "interrupted" &&
             window.speechSynthesis.getVoices().length === 0
-            ? new Error("This browser has no voice to read with.")
+            ? new Error(
+                "This browser has no voice to read with. In Settings › Voice, choose “Ganjalf model” as the engine.",
+              )
             : e.error,
         ),
       );

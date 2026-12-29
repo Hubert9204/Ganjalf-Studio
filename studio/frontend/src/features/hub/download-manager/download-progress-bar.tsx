@@ -2,6 +2,7 @@
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
 import { formatBytes, formatEta, formatRate } from "@/features/hub/lib/format";
+import { timeLeft } from "@/lib/media-generate-phase";
 import { isIndeterminateProgress } from "./progress-reconcile";
 
 export interface DownloadProgress {
@@ -29,7 +30,7 @@ export function DownloadProgressBar({
   const totalLabel =
     progress.expectedBytes > 0 ? formatBytes(progress.expectedBytes) : null;
   const rateLabel = formatRate(bytesPerSec);
-  const etaLabel = etaSeconds > 0 ? formatEta(etaSeconds) : "";
+  const etaLabel = etaSeconds > 0 ? timeLeft(formatEta(etaSeconds)) : "";
   return (
     <div className="flex flex-col gap-1.5 pb-1">
       <div className="relative h-[3px] overflow-hidden rounded-full bg-[color-mix(in_oklab,var(--foreground)_calc(6%*var(--contrast-wash-gain,1)),transparent)] dark:bg-[rgb(255_255_255_/_calc(0.06*var(--contrast-wash-gain,1)))]">

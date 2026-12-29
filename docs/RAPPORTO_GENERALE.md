@@ -80,7 +80,9 @@ Fatto il 28 dicembre fra le 03:55 e le 05:40, sul PC del proprietario (RTX 4060 
 | Sei domande di tutti i giorni (sotto) | | non provata | sei risposte utili su sei |
 | Immagini | sì | non provata | sì a GPU libera (meno di 20 secondi); persa se la GPU era occupata, corretto |
 | Isolamento: cartelle del proprietario | | | rifiutate |
-| Voce, video, telecamera, microfono | non provati | non provati | non provati |
+| Video | | non provata | sì, il 29 dicembre: modello già sul PC, 33 fotogrammi a 832×480 in circa un minuto e quaranta, arrivato intero e riprodotto nella pagina. Qwen fa posto e Ganjalf lo dice |
+| Lettura ad alta voce | | non provata | il browser di prova non ha voci: Ganjalf diceva solo «Read aloud failed.». Ora spiega la causa e indica l'impostazione. Con un modello vocale, non provata |
+| Telecamera, microfono | non provati | non provati | non provati: servono davanti al dispositivo |
 
 **Le sei domande**, scritte come le scriverebbe chiunque: una mensola che regge un peso, quanto costa tenere acceso il computer, un armadietto che scalda, una stanza da riscaldare con una stufetta, un LED bruciato, un supporto da stampare in 3D. I conti ricontrollati a mano tornano. Due difetti restano: la nota di montaggio del supporto descriveva un aggancio che il pezzo non ha, e lo schema del LED si contraddiceva sulla polarità nella stessa riga.
 

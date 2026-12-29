@@ -8,6 +8,7 @@ import {
 } from "@/components/ui/popover";
 import { ChevronDownStandardIcon } from "@/lib/chevron-icons";
 import { Tick02Icon } from "@/lib/tick-icon";
+import { usePanelText } from "@/i18n/panel-text";
 import { cn } from "@/lib/utils";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -55,6 +56,8 @@ export function HubOptionMenu<T extends string>({
   /** The chat composer menu's shape and dark surface (the Hub's menus); off keeps the plain one. */
   composer?: boolean;
 }) {
+  const shown = usePanelText();
+  const inWords = (label: ReactNode) => (typeof label === "string" ? shown(label) : label);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
@@ -185,7 +188,7 @@ export function HubOptionMenu<T extends string>({
           <span className="min-w-0 flex-1 truncate text-left">
             {triggerContent ??
               selected?.triggerLabel ??
-              selected?.label ??
+              inWords(selected?.label) ??
               value}
           </span>
           {showChevron && (
@@ -242,7 +245,7 @@ export function HubOptionMenu<T extends string>({
                 )}
               >
                 <span className="flex min-w-0 flex-1 items-center gap-2.5 overflow-hidden whitespace-normal break-words">
-                  {option.label}
+                  {inWords(option.label)}
                 </span>
                 {selectedOption && (
                   <span

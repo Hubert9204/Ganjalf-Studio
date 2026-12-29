@@ -5,6 +5,9 @@ import test from "node:test";
 import { PHRASES } from "../src/i18n/phrases.ts";
 import { loadWithStubs } from "./helpers/module-stubs.ts";
 
+const NO_VOICE =
+  "This browser has no voice to read with. In Settings › Voice, choose “Ganjalf model” as the engine.";
+
 type Adapter = {
   StudioSpeechSynthesisAdapter: new () => { speak: (text: string) => { status: { type: string } } };
 };
@@ -61,13 +64,13 @@ function read(voices: unknown[], failure: string): string[] {
 
 test("a browser without voices is told apart from a reading that failed", () => {
   const voice = { voiceURI: "it", name: "Voce", lang: "it-IT", default: true };
-  assert.deepEqual(read([], "synthesis-failed"), ["This browser has no voice to read with."]);
+  assert.deepEqual(read([], "synthesis-failed"), [NO_VOICE]);
   assert.deepEqual(read([voice], "synthesis-failed"), ["Read aloud failed."]);
   // Stopped by the reader: nothing to say.
   assert.deepEqual(read([], "canceled"), []);
 });
 
 test("both notices are translated", () => {
-  for (const text of ["This browser has no voice to read with.", "Read aloud failed."])
+  for (const text of [NO_VOICE, "Read aloud failed."])
     assert.ok(PHRASES[text], text);
 });

@@ -150,6 +150,7 @@ import {
 import { Folder02Icon } from "@/lib/folder-icons";
 import { Copy01Icon } from "@/lib/copy-icon";
 import { useT } from "@/i18n";
+import { PanelText, usePanelText } from "@/i18n/panel-text";
 import { AiSpeechIcon, Settings01Icon } from "@/lib/hugeicons-derived";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { SortIcon } from "@/lib/sort-icon";
@@ -3930,6 +3931,7 @@ export function HubModelPicker({
   const [listScrolled, setListScrolled] = useState(false);
   const [listMoreBelow, setListMoreBelow] = useState(false);
   const hfToken = useHfTokenStore((s) => s.token);
+  const shown = usePanelText();
   const [query, setQuery] = useState("");
   const debouncedQuery = useDebouncedValue(query);
   const loadedIdSet = useMemo(
@@ -6916,7 +6918,7 @@ export function HubModelPicker({
         strokeWidth={1.75}
         className="size-3.5 shrink-0 text-foreground"
       />
-      <span className="truncate">{label}</span>
+      <span className="truncate">{typeof label === "string" ? shown(label) : label}</span>
     </span>
   );
   // On Device rows are already on disk, so the device-fit filter only applies to the Unsloth listing.
@@ -7868,11 +7870,13 @@ export function HubModelPicker({
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={
-                section === "downloaded"
-                  ? "Search local models"
-                  : communityDiscoveryEnabled
-                    ? "Search models"
-                    : "Search Unsloth models"
+                shown(
+                  section === "downloaded"
+                    ? "Search local models"
+                    : communityDiscoveryEnabled
+                      ? "Search models"
+                      : "Search recommended models",
+                )
               }
               data-model-picker-search-input={true}
               className="field-soft h-(--picker-control-h) border-0 pl-8 pr-8 text-sm"
@@ -7894,10 +7898,10 @@ export function HubModelPicker({
                     icon={DashboardCircleIcon}
                     className="size-4"
                   />
-                  Search Hub
+                  <PanelText>Search Hub</PanelText>
                 </button>
               </TooltipTrigger>
-              <TooltipContent>Search all models</TooltipContent>
+              <TooltipContent><PanelText>Search all models</PanelText></TooltipContent>
             </Tooltip>
           ) : null}
         </div>

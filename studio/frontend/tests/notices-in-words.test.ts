@@ -38,6 +38,7 @@ test("the notices of the chat are still written with these words", () => {
     "features/chat/components/temporary-chat-save.tsx",
     "features/chat/components/working-folder-picker.tsx",
     "features/chat/utils/fork-toast.ts",
+    "features/chat/adapters/studio-speech-synthesis-adapter.ts",
     "components/assistant-ui/thread.tsx",
   ]
     .map(read)

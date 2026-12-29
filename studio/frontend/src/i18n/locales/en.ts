@@ -3,6 +3,13 @@
 
 export const en = {
   modelPicker: {
+    searchLocal: "Search local models",
+    searchRecommended: "Search recommended models",
+    searchHub: "Search Hub",
+    searchAllModels: "Search all models",
+    latest: "Latest",
+    trending: "Trending",
+    recent: "Recent",
     loaded: "Loaded",
     downloaded: "Downloaded",
     partial: "Partial",
@@ -7026,6 +7033,20 @@ export const en = {
     },
   },
   mediaPages: {
+    pickVideoModel: "Select a video model to load",
+    pickImageModel: "Select image model to create an image",
+    writePrompt: "Enter a prompt and hit Generate.",
+    reapply: "Reapply",
+    reapplyHint: "Reload the current model with the advanced options",
+    enhancing: "Enhancing prompt…",
+    readingPrompt: "Encoding prompt…",
+    drawing: "Denoising please wait…",
+    decoding: "Decoding…",
+    decodingAudio: "Decoding video and audio…",
+    encodingVideo: "Encoding video…",
+    stepOf: "Step {step}/{total}",
+    restoreArchived: "Restore from archive",
+    clearAllVideos: "Clear all videos",
     create: "Create",
     edit: "Edit",
     transform: "Transform",
@@ -7176,8 +7197,9 @@ export const en = {
   },
   notices: {
     noReadingVoice: "This browser has no voice to read with. In Settings › Voice, choose “Ganjalf model” as the engine.",
-    readingFailed: "The answer could not be read aloud.",
-    noSpeechModel: "No speech model is loaded. Load one in Audio › Text to Speech, then try again.",
+    readingFailed: "Read aloud failed.",
+    noSpeechModel:
+      "No Ganjalf speech model is loaded. Open Audio › Text to Speech and load one, then try again.",
     waitingForModel: "Waiting for model to finish loading…",
     stillLoading: "A model is still loading",
     noServer: "Could not reach the model server",

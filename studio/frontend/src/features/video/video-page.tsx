@@ -5073,7 +5073,7 @@ function VideoGenerator({
                 onClick={handleCancelGenerate}
               >
                 <Spinner className="mr-2 size-4" />
-                {stopButtonLabel({ stopping, done: null, count: 1, idle: "Cancel" })}
+                <PanelText>{stopButtonLabel({ stopping, done: null, count: 1, idle: "Cancel" })}</PanelText>
               </Button>
             ) : (
               <>
@@ -5095,10 +5095,10 @@ function VideoGenerator({
                         onClick={handleReapply}
                       >
                         <HugeiconsIcon icon={Refresh01Icon} className="size-4" />
-                        Reapply
+                        <PanelText>Reapply</PanelText>
                       </Button>
                     </TooltipTrigger>
-                    <TooltipContent>Reload the current model with the advanced options</TooltipContent>
+                    <TooltipContent><PanelText>Reload the current model with the advanced options</PanelText></TooltipContent>
                   </Tooltip>
                 )}
               </>
@@ -5234,7 +5234,7 @@ function VideoGenerator({
                     <DropdownMenuTrigger asChild={true}>
                       <Button size="sm" variant="ghost" className="gap-1.5">
                         <HugeiconsIcon icon={Download01Icon} className="size-4" />
-                        Download
+                        <PanelText>Download</PanelText>
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
@@ -5275,15 +5275,15 @@ function VideoGenerator({
             ) : selected ? (
               <div className="flex flex-col items-center gap-3 text-muted-foreground">
                 <Spinner className="size-8" />
-                <p className="text-sm">Loading…</p>
+                <p className="text-sm"><PanelText>Loading…</PanelText></p>
               </div>
             ) : busy === "generating" ? null : (
               <div className="flex flex-col items-center gap-3 text-muted-foreground">
                 <HugeiconsIcon icon={FlimSlateIcon} className="size-12" strokeWidth={1.5} />
                 <p className="text-sm">
-                  {status?.loaded
-                    ? "Enter a prompt and hit Generate."
-                    : "Select a video model to load"}
+                  <PanelText>
+                    {status?.loaded ? "Enter a prompt and hit Generate." : "Select a video model to load"}
+                  </PanelText>
                 </p>
               </div>
             )}
@@ -5368,10 +5368,10 @@ function VideoGenerator({
                       className="btn-fill flex h-16 w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-lg text-muted-foreground transition-colors hover:text-destructive"
                     >
                       <HugeiconsIcon icon={TrashIcon} className="size-4" />
-                      <span className="text-ui-9 font-medium">Clear all</span>
+                      <span className="text-ui-9 font-medium"><PanelText>Clear all</PanelText></span>
                     </button>
                   </TooltipTrigger>
-                  <TooltipContent>Clear all videos</TooltipContent>
+                  <TooltipContent><PanelText>Clear all videos</PanelText></TooltipContent>
                 </Tooltip>
               )}
             </div>

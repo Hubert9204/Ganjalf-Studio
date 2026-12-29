@@ -34,6 +34,8 @@ export interface Passage {
 }
 export interface Claim {
   text: string;
+  /** The line that names the source for the whole list this sentence is in: "In the manual, page 7:". */
+  under?: string;
   pages: number[];
   passages: Passage[];
   /** How the whole answer writes its decimals, where one sentence cannot tell. */
@@ -80,6 +82,7 @@ function plain(text: string): string {
   return text
     .replace(/^\s*(?:[-*+•]|\d+[.)]|#{1,6}|>)\s+/, "")
     .replace(/\*\*|__|`/g, "")
+    .replace(/(?<![\p{L}\p{N}*])\*(\S|\S[^*]*\S)\*(?![\p{L}\p{N}*])/gu, "$1")
     .replace(/\s*\|\s*/g, " | ")
     .replace(/^\s*\|\s*|\s*\|\s*$/g, "")
     .replace(/\s+/g, " ")
@@ -87,6 +90,7 @@ function plain(text: string): string {
 }
 
 const LETTER = /\p{L}/u;
+const INTRODUCES = /[:：]\s*$/u;
 const PLACE = /[([][^()[\]]*[)\]]/g;
 
 /** Only a place, "(book.pdf, p. 12)": it belongs to the sentence before. */
@@ -98,6 +102,7 @@ function onlyAPlace(sentence: string): boolean {
 }
 
 const RULE = /^\s*\|?\s*:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)*\|?\s*$/;
+const isRule = (line: string | undefined) => line !== undefined && line.includes("|") && RULE.test(line);
 const LISTED = /^\d{1,4}(?:\s*[-–,]\s*\d{1,4})*$/;
 const cells = (row: string) =>
   row
@@ -145,9 +150,24 @@ function withPagesInRows(lines: string[]): string[] {
   return out;
 }
 
-export function sentences(text: string): string[] {
-  const out: string[] = [];
-  for (const line of withPagesInRows(text.replace(code, "\n").split("\n"))) {
+/** An item of a list, a line that goes on with it, or a row of a table. */
+const LISTS = /^(\s*)(?:(?:[-*+•]|\d+[.)])\s+\S|\|)|^(\s{2,})\S/;
+
+interface Said {
+  text: string;
+  /** How far in it is, where it is part of a list or of a table. */
+  indent: number | null;
+  /** The head of a table names what its rows say. */
+  head: boolean;
+}
+
+function saidIn(text: string): Said[] {
+  const out: Said[] = [];
+  const lines = withPagesInRows(text.replace(code, "\n").split("\n"));
+  for (const [n, line] of lines.entries()) {
+    const list = LISTS.exec(line);
+    const indent = list ? (list[1] ?? list[2]).length : null;
+    const head = isRule(lines[n + 1]) && line.includes("|");
     let held = "";
     const here: string[] = [];
     for (const piece of plain(line).split(/(?<=[.!?…])\s+/u)) {
@@ -159,10 +179,12 @@ export function sentences(text: string): string[] {
       held = "";
     }
     if (held) here.push(held);
-    out.push(...here);
+    out.push(...here.map((text) => ({ text, indent, head })));
   }
   return out;
 }
+
+export const sentences = (text: string): string[] => saidIn(text).map((one) => one.text);
 
 /** One page as view_document_page gives it (core/rag/page_view.py): its head, its text, then notes for the model. */
 const OPENED = /^(.+), page (\d+)(?:\. | \(text only)[^\n]*\n([\s\S]*)$/;
@@ -239,28 +261,44 @@ export function claimsOf(messages: readonly (readonly Part[])[]): Claim[] {
     .join("\n");
   const claims: Claim[] = [];
   const decimal = decimalOf(answer);
-  for (const text of sentences(answer)) {
+  const all = saidIn(answer);
+  // "In the manual, page 7:" and the facts in a list after it: they are what that page has to say, and the line that
+  // only introduces them says nothing to check.
+  const above: { claim: Claim; indent: number }[] = [];
+  for (const [at, { text, indent, head }] of all.entries()) {
     const pages = pagesInText(text);
     const words = text
         .replace(PLACE, (aside) => (pagesInText(aside).length > 0 ? " " : aside))
         .match(/\p{L}{2,}/gu) ?? [];
     const said = text.toLowerCase();
     const named = read.filter((one) => names(said, one.filename));
-    if (
-      (pages.length === 0 && named.length === 0) ||
-      words.length <
-        (quantitiesIn(text).some((one) => one.unit)
-          ? FEWEST_WITH_A_MEASURE
-          : FEWEST_WORDS)
-    )
-      continue;
+    const sourced = pages.length > 0 || named.length > 0;
+    while (above.length > 0 && above[above.length - 1].indent >= (indent ?? -1)) above.pop();
+    const source = above.at(-1)?.claim;
     let passages = named;
     if (pages.length > 0) {
       const there = read.filter((one) => pages.includes(one.page));
       const both = there.filter((one) => named.includes(one));
       passages = both.length > 0 ? both : there;
     }
-    claims.push({ text, pages, passages, ...(decimal && { decimal }) });
+    const claim: Claim = { text, pages, passages, ...(decimal && { decimal }) };
+    if (sourced && INTRODUCES.test(text) && (all[at + 1]?.indent ?? -1) > (indent ?? -1)) {
+      above.push({ claim, indent: indent ?? -1 });
+      if (quantitiesIn(textOf({ ...claim, text: text.replace(PLACE, " ") })).length === 0) continue;
+    }
+    if (
+      (!sourced && (!source || head)) ||
+      words.length <
+        (quantitiesIn(text).some((one) => one.unit)
+          ? FEWEST_WITH_A_MEASURE
+          : FEWEST_WORDS)
+    )
+      continue;
+    claims.push(
+      sourced || !source
+        ? claim
+        : { ...claim, under: source.text, pages: source.pages, passages: source.passages },
+    );
   }
   return claims.slice(0, MOST_CLAIMS);
 }
@@ -307,7 +345,8 @@ export function question(claim: Claim): string {
   }
   const same = sameElsewhere(claim);
   const known = same.length > 0 ? `\n\nThe same value: ${same.join("; ")}.` : "";
-  return `Sentence:\n${claim.text}${known}\n\nPassages:\n${shown.join("\n\n")}`;
+  const under = claim.under ? `It is in a list under: ${claim.under}\n\n` : "";
+  return `${under}Sentence:\n${claim.text}${known}\n\nPassages:\n${shown.join("\n\n")}`;
 }
 
 /** Letters and digits only: a PDF breaks lines and accents where the model does not. */
