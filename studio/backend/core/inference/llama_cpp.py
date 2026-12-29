@@ -4524,19 +4524,34 @@ _LLAMA_FIT_TARGET_DEFAULT_MIB = 1024.0
 _IGPU_PAGED_FIT_HEADROOM_MIB = 15360
 
 
-def _auto_fit_target_trim_mib(total_mib: Optional[float], frac: float) -> float:
+def _room_for_search_mib() -> float:
+    """Ganjalf: what the model that puts search results in order needs beside the chat (rerank.room_mib); 0 when it is
+    not used."""
+    try:
+        from core.rag import rerank
+        return float(rerank.room_mib())
+    except Exception:  # noqa: BLE001 - a convenience: a load never fails for it
+        return 0.0
+
+
+def _auto_fit_target_trim_mib(
+    total_mib: Optional[float],
+    frac: float,
+    keep_mib: float = 0.0,
+) -> float:
     """How far below today's Auto --fit margin a card's own budget reserve sits (<= 0).
 
     Auto hands an offloaded load to llama.cpp's fitter, which keeps 1024 MiB free (plus the
     budget slider's delta) while Studio's own budget keeps max((1 - frac) * total, 512) MiB.
     On a card under ~34 GB that left up to 512 MiB more idle than the budget asks, which on
     an 8 GB card is two to three MoE layers kept in host RAM. Never raises the margin, so
-    large cards keep today's value.
+    large cards keep today's value. ``keep_mib`` is wanted by something else beside the model:
+    the trim stops there.
     """
     if not total_mib or total_mib <= 0:
         return 0.0
     today = _LLAMA_FIT_TARGET_DEFAULT_MIB + (_CTX_FIT_VRAM_FRACTION - frac) * total_mib
-    reserve = max((1.0 - frac) * total_mib, _VRAM_FLOOR_RESERVE_MIB)
+    reserve = max((1.0 - frac) * total_mib, _VRAM_FLOOR_RESERVE_MIB, keep_mib)
     return min(0.0, reserve - today)
 
 
@@ -27408,6 +27423,7 @@ class LlamaCppBackend:
                             )
                             for _idx, _free in gpus
                         }
+                        _search_room = _room_for_search_mib()
                         _trimmed_by_idx = {
                             int(_idx): _base_delta_by_idx[int(_idx)]
                             + (
@@ -27415,7 +27431,7 @@ class LlamaCppBackend:
                                 if _idx in _integrated_gpus or _idx in _shared_pool_gpus
                                 # Free stands in for an unreported total, as for the slider.
                                 else _auto_fit_target_trim_mib(
-                                    total_by_idx.get(_idx) or _free, _vram_frac
+                                    total_by_idx.get(_idx) or _free, _vram_frac, _search_room
                                 )
                             )
                             for _idx, _free in gpus

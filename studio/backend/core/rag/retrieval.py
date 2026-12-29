@@ -309,6 +309,7 @@ def retrieve_hybrid(
             read = report.get("read", 0),
             passages = len(hits),
             why = report.get("why"),
+            not_on_card = report.get("notOnCard"),
         )
         return hits
     return _without_copies(conn, fused, k)

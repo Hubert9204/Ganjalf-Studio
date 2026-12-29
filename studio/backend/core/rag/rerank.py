@@ -51,6 +51,12 @@ _AT_ONCE = {True: 16, False: 4}
 _WORK_MIB = 120
 # Left free beside it. It stays there a minute, and is the first to go.
 _MARGIN_MIB = 128
+# Asked of a chat model as it is loaded, on top of the two above: what the screen and the chat's own work take after.
+# Measured on the RTX 4060: 512 MiB left free by the load were 425 an hour later.
+_GROWTH_MIB = 96
+# A processor that has not read the first passages by then is taken by other work, and would not read enough of them
+# in all of a search's time: seen live with two chats answering, twelve seconds for nothing.
+_FIRST_READ_SECONDS = 5.0
 # How long it stays loaded unused. On the card that room is wanted by others.
 _IDLE_SECONDS = {True: 60.0, False: 600.0}
 # After a failure, how long searches do without it.
@@ -69,6 +75,8 @@ class Outcome:
     why: Optional[str] = None
     # MiB free on the card and MiB it would have taken, when that is why the processor did it.
     no_room: Optional[tuple[int, int]] = None
+    # Why the processor did it, whatever the reason.
+    not_on_card: Optional[str] = None
 
     @property
     def read(self) -> int:
@@ -83,6 +91,7 @@ class Outcome:
             "seconds": round(self.seconds, 2),
             "why": self.why,
             "noRoom": list(self.no_room) if self.no_room else None,
+            "notOnCard": self.not_on_card,
         }
 
 
@@ -158,6 +167,7 @@ class _Reranker(LlamaServerBackend):
         self.until = 0.0
         self.wants_gpu = False
         self.no_room: Optional[tuple[int, int]] = None
+        self.not_on_card: Optional[str] = None
 
     def _use_gpu(self) -> bool:
         return self.wants_gpu and not self._force_cpu
@@ -263,10 +273,14 @@ class _Reranker(LlamaServerBackend):
             for question, some in places.items():
                 if self._over():
                     return out
+                if not self._on_gpu and not any(score is not None for score in out):
+                    self.until = min(until, time.monotonic() + _FIRST_READ_SECONDS)
                 try:
                     found = self._some(question, [pairs[place][1] for place in some])
                 except TimeoutError:
                     return out
+                finally:
+                    self.until = until
                 for place, score in zip(some, found):
                     out[place] = score
         return out
@@ -347,6 +361,15 @@ def available() -> bool:
     return _why_not() is None
 
 
+def room_mib() -> int:
+    """What a chat model being loaded does well to leave on the card for the searches; 0 when they do not use it.
+    Without it a search beside a model with its experts in RAM goes to the processor, which that model fills."""
+    if config.embed_device_preference() == "cpu" or not available():
+        return 0
+    path = model_path()
+    return 0 if path is None else _on_card_mib(path) + _MARGIN_MIB + _GROWTH_MIB
+
+
 def _models_moving() -> bool:
     """A model is being put on the GPU, by what is free there."""
     from core.inference import gpu_arbiter
@@ -359,20 +382,27 @@ def _models_moving() -> bool:
 
 def _card(server: _Reranker, path: str):
     """A reservation for a few seconds of the GPU, or None: the processor then."""
+    server.no_room = server.not_on_card = None
     if config.embed_device_preference() == "cpu" or server._force_cpu:
+        server.not_on_card = "the processor was chosen"
         return None
     from core.inference import gpu_coordinator
 
     if _models_moving():
+        server.not_on_card = "a model was being loaded"
         return None
     there = server._process_alive() and server._on_gpu
     need = 0 if there else _on_card_mib(path)
     queue = gpu_coordinator.get()
     card = queue.take_beside(gpu_coordinator.SEARCH, "search results", need, margin_mib = _MARGIN_MIB)
-    server.no_room = None
-    if card is None and need and (reading := queue.meter.read()) is not None:
-        if reading.free_mib < need + _MARGIN_MIB:
-            server.no_room = (reading.free_mib, need + _MARGIN_MIB)
+    if card is None:
+        server.not_on_card = "the card was taken by another job"
+        if need and (reading := queue.meter.read()) is not None:
+            if reading.free_mib < need + _MARGIN_MIB:
+                server.no_room = (reading.free_mib, need + _MARGIN_MIB)
+                server.not_on_card = (
+                    f"{reading.free_mib} MiB free of the {need + _MARGIN_MIB} it needs"
+                )
     return card
 
 
@@ -472,7 +502,10 @@ def _read(server: _Reranker, pairs: Sequence[tuple[str, str]], until: float) -> 
             device = device, why = _NEEDED if _wanted_back() else "no passage was read in time"
         )
     return Outcome(
-        scores = scores, device = device, no_room = server.no_room if device == "cpu" else None
+        scores = scores,
+        device = device,
+        no_room = server.no_room if device == "cpu" else None,
+        not_on_card = server.not_on_card if device == "cpu" else None,
     )
 
 

@@ -183,3 +183,18 @@ def test_equal_per_card_deltas_keep_the_default_unspelled():
         1, True, False, 0, 0, dict(CAPS), fit_target_delta_by_idx = {0: -512.0, 1: 0.0}
     )
     assert flags[flags.index("--fit-target") + 1] == "1024"
+
+
+def test_the_trim_stops_at_the_room_something_else_needs():
+    """Ganjalf: the model that orders search results runs beside the chat. Trimmed to 512 MiB, 425 were left an hour
+    later and it needs 594: every search went to the processor, which the chat's experts fill."""
+    frac = lc._CTX_FIT_VRAM_FRACTION
+    margin = lambda keep: lc._LLAMA_FIT_TARGET_DEFAULT_MIB + lc._auto_fit_target_trim_mib(  # noqa: E731
+        8188.0, frac, keep
+    )
+    assert margin(0.0) == lc._VRAM_FLOOR_RESERVE_MIB
+    assert margin(690.0) == 690.0
+    assert margin(300.0) == lc._VRAM_FLOOR_RESERVE_MIB, "less than the floor changes nothing"
+    assert (
+        margin(4000.0) == lc._LLAMA_FIT_TARGET_DEFAULT_MIB
+    ), "llama.cpp's own margin is never passed"

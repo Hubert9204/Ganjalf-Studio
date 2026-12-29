@@ -205,7 +205,15 @@ def test_the_log_says_how_long_a_search_took_and_not_what_was_asked(
     [(event, said)] = lines
     assert event == "documents_search" and said["on"] == "cpu" and said["read"] == 30
     assert said["passages"] == 5 and min(said["found_ms"], said["ordered_ms"]) >= 0
-    assert set(said) == {"found_ms", "ordered_ms", "on", "read", "passages", "why"}
+    assert set(said) == {
+        "found_ms",
+        "ordered_ms",
+        "on",
+        "read",
+        "passages",
+        "why",
+        "not_on_card",
+    }
 
 
 def test_the_order_there_was_is_kept_among_equals_and_by_those_not_read(
@@ -442,6 +450,7 @@ def test_beside_a_chat_that_fills_the_card_the_processor_does_it(engine, rag_con
     ids, report, _ = _search(rag_conn)
     assert ids[0] == "d5:0" and report["device"] == "cpu" and not _on_card(engine)
     assert report["noRoom"] == [gc.get().meter.read().free_mib, 1 + 120 + 128]
+    assert report["notOnCard"] == f"{report['noRoom'][0]} MiB free of the 249 it needs"
     assert gc.get().residents.log == [], "nothing was unloaded"
 
 
@@ -829,3 +838,30 @@ def test_the_search_loads_without_numpy():
         encoding = "utf-8",
     )
     assert done.returncode == 0, done.stderr[-2000:]
+
+
+def test_a_processor_taken_by_other_work_is_given_up_early(engine, rag_conn, found, monkeypatch):
+    """Seen live with two chats answering: twelve seconds, and not one passage read."""
+    engine.how("slow")
+    _library(rag_conn, _notes(30, lambda n: 9 if n == 27 else -n))
+    monkeypatch.setattr(rerank, "_FIRST_READ_SECONDS", 0.1)
+    ids, report, _ = _search(rag_conn)
+    assert ids[0] == "d0:0" and report["read"] == 0
+    assert report["why"] == "no passage was read in time" and report["seconds"] < 5
+    # Slow, but at work: it has all of a search's time.
+    monkeypatch.setattr(rerank, "_FIRST_READ_SECONDS", 3.0)
+    ids, report, _ = _search(rag_conn)
+    assert ids[0] == "d27:0" and report["read"] == 30
+
+
+def test_a_chat_model_leaves_the_searches_their_room(engine, monkeypatch):
+    from core.inference import llama_cpp
+
+    needs = 1 + rerank._WORK_MIB + rerank._MARGIN_MIB
+    assert rerank.room_mib() == needs + rerank._GROWTH_MIB
+    assert llama_cpp._room_for_search_mib() == rerank.room_mib()
+    monkeypatch.setattr(config, "embed_device_preference", lambda: "cpu")
+    assert rerank.room_mib() == 0
+    monkeypatch.undo()
+    monkeypatch.setattr(config, "RERANK_OFF", True)
+    assert llama_cpp._room_for_search_mib() == 0
