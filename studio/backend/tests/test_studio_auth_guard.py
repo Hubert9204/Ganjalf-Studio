@@ -2360,3 +2360,44 @@ def test_every_home_variable_is_checked_before_the_expansion(studio_home):
         )
         is False
     )
+
+
+def test_a_long_script_with_variables_is_read_and_not_refused(studio_home):
+    """Seen live: a plain backup script of 5,000 characters, asked for in a chat, was refused as a reader of
+    credentials: written out, its variables passed 4,096 characters and the guard gave up without reading it."""
+    steps = "".join(
+        f'echo "passo {n}: da $SORGENTE a $ARCHIVIO, tengo $QUANTE copie ($TIPO)"\n'
+        for n in range(120)
+    )
+    script = (
+        'cat > copia.sh <<\'EOF\'\nSORGENTE="dati"\nDESTINAZIONE="copie"\nTIPO="gz"\nQUANTE=7\n'
+        'NOME="copia_$(date +%Y%m%d)"\nARCHIVIO="$DESTINAZIONE/$NOME.tar.$TIPO"\n'
+        f'{steps}ls -1t "$DESTINAZIONE"/copia_* | tail -n +$((QUANTE + 1))\nEOF\nbash copia.sh\n'
+    )
+    assert len(script) > 8000
+    assert not tools._references_studio_credential_here(script, None)
+    # Read, not waved through: the same script that ends on the credentials is still refused.
+    root = str(studio_home)
+    for ending in (
+        f'D="{root}"\nS=auth\ncat "$D/$S/auth.db"\n',
+        f'D="{root}/au"\ncat "${{D}}th/"*\n',
+    ):
+        assert tools._references_studio_credential_here(script + ending, None), ending
+    # And a command whose variables double without end is refused without being written out.
+    doubling = 'A0="xxxxxxxxxxxxxxxx"\n' + "".join(
+        f'A{n}="$A{n - 1}$A{n - 1}"\n' for n in range(1, 30)
+    )
+    assert tools._references_studio_credential_here(doubling + "echo $A29 $B\n", None)
+
+
+def test_the_auth_directory_cut_by_quotes_is_still_named(studio_home):
+    home = str(studio_home)
+    for command in (
+        f'cat {home}/au"th"/*',
+        f"cat {home}/a'u'th/*",
+        f'D="{home}/au"\ncat "${{D}}th/"*',
+        f'D="{home}/au"; cp ${{D}}th/* .',
+    ):
+        assert tools._references_studio_credential_here(command, None), command
+    for command in (f'cat {home}/mod"els"/*', 'echo "au" "th"/*', """printf '%s' "aut"'hor'/*"""):
+        assert not tools._references_studio_credential_here(command, None), command

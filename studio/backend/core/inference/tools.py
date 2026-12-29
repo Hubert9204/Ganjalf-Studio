@@ -3785,7 +3785,11 @@ def _references_studio_credential(text: str) -> bool:
         return False
     lowered = text.lower()
     # Once per candidate token of every command, so skip the regexes when nothing can match.
-    if not any(hint in lowered for hint in _STUDIO_CREDENTIAL_HINTS):
+    # Ganjalf: the shell joins `au"th"`, so a name cut by quotes is a hint too: `cat <home>/au"th"/*` got through.
+    joined = (
+        lowered.replace('"', "").replace("'", "") if '"' in lowered or "'" in lowered else lowered
+    )
+    if not any(hint in joined for hint in _STUDIO_CREDENTIAL_HINTS):
         # A wildcard can name the directory without any hint (`../../a?th/.b*`).
         if not _GLOB_META_RE.search(lowered):
             return False
@@ -4092,6 +4096,19 @@ def _cwds_after_cd(workdir: str, text: str) -> "list[tuple[int, int, str]]":
     return walked
 
 
+def _expansion_ran_away(text: str, expanded: str) -> bool:
+    """Whether a command with its variables written out can no longer be read to the end.
+
+    Ganjalf: any growth past 4,096 characters counted, so an ordinary script of that length was refused as a
+    reader of credentials without having been read. A long script whose values are short is read whole; a value
+    past the length the expansion follows may hide a name, and that is still refused."""
+    if "$" not in expanded or len(expanded) <= max(_MAX_TERMINAL_SCAN_CHARS, len(text)):
+        return False
+    return len(expanded) > _MAX_SHELL_EXPANSION_CHARS or any(
+        len(match.group(2)) > _MAX_PATH_SCAN_CHARS for match in _SHELL_ASSIGN_RE.finditer(expanded)
+    )
+
+
 def _references_studio_credential_here(
     text: str,
     workdir: "str | None",
@@ -4182,8 +4199,8 @@ def _references_studio_credential_here(
                     continue
                 seen.add(expanded)
                 # Exhausted expansion budget fails closed: unresolved aliases may still hide the auth path.
-                if _assign_expand_depth >= _MAX_SHELL_ASSIGN_EXPAND_PASSES or (
-                    "$" in expanded and len(expanded) > max(_MAX_TERMINAL_SCAN_CHARS, len(text))
+                if _assign_expand_depth >= _MAX_SHELL_ASSIGN_EXPAND_PASSES or _expansion_ran_away(
+                    text, expanded
                 ):
                     return True
                 if _references_studio_credential_here(
@@ -5090,6 +5107,8 @@ _SHELL_PARAM_OP_RE = re.compile(r"\$\{[A-Za-z_]\w*:?[-=+]([^{}]*)\}")
 # The credential regex is superlinear; overlong text fails closed.
 _MAX_PATH_SCAN_CHARS = 2048
 _MAX_TERMINAL_SCAN_CHARS = 4096
+# Ganjalf: how long a command may get when its variables are written out (see _expansion_ran_away).
+_MAX_SHELL_EXPANSION_CHARS = 32768
 # Each pass doubles resolved alias hops; leftover work after the cap fails closed.
 _MAX_SHELL_ASSIGN_EXPAND_PASSES = 16
 # Where the memoised node list is parked on a parsed tree (see _tree_nodes).
