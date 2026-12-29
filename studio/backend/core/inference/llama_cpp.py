@@ -601,7 +601,14 @@ from core.inference.mcp_images import (
 from core.inference.tool_facts import STEPWISE, repeatable
 from core.inference.turn_context import TurnContext
 from core.inference.searches_of_turn import SearchesOfTurn
-from core.inference.user_language import keep_to_language, slipped_note
+from core.inference.user_language import (
+    MOST_REDONE,
+    begins_in,
+    keep_to_language,
+    language_to_keep,
+    said_to_itself,
+    slipped_note,
+)
 from core.inference.tool_loop_controller import (
     CONTEXT_FULL_FINAL,
     TRUNCATED_TOOL_TURN_MESSAGE,
@@ -41788,6 +41795,9 @@ class LlamaCppBackend:
         _slip_resumes = 0
         _code_read_again = False
         _language_slipped = False
+        # A program that asks gets the answer as it comes.
+        _language_kept = language_to_keep(_asked_messages) if thread_id else None
+        _language_redone = 0
         _list_asked = False
         _asked_text = _thought_loops.asked_in(messages)
         # Turns cut off mid-thought: continue in a fresh turn with thinking off, the one setting that guarantees visible output; compaction cannot help.
@@ -42384,6 +42394,7 @@ class LlamaCppBackend:
                 _answer_loop_cut = False
                 _slip_at = -1
                 _slip_held = False
+                _other_language = False
                 _last_emitted = ""
                 # Provisional tool_start cards already shown, keyed by tool_call_id.
                 provisional_started_tool_calls: dict[str, str] = {}
@@ -43044,6 +43055,24 @@ class LlamaCppBackend:
                                                 elif len(stripped_buf) < _MAX_BUFFER_CHARS:
                                                     _hold_buffer = True
 
+                                        # Ganjalf: kept from the page until its language can be told. In another
+                                        # one it is dropped, and said again from the end of the same thought.
+                                        if (
+                                            _language_kept
+                                            and reasoning_accum
+                                            and not _resumed_reasoning
+                                            and _language_redone < MOST_REDONE
+                                            and not (is_match or is_prefix)
+                                            and not (_hold_buffer or _drain_silently)
+                                        ):
+                                            _rightly = begins_in(stripped_buf, _language_kept)
+                                            if _rightly is None:
+                                                _hold_buffer = True
+                                            elif not _rightly:
+                                                _hold_buffer = _other_language = True
+                                                _iter_finish_reason = "stop"
+                                                raw_buf = "data: [DONE]\n"
+
                                         if _drain_silently:
                                             # The buffered content IS the call, drained unyielded; a live <think> prefix is separate: close it.
                                             detect_state = _S_DRAINING
@@ -43113,6 +43142,44 @@ class LlamaCppBackend:
                                 logger.debug(f"Skipping malformed SSE line: {line[:100]}")
                         if _stream_done:
                             break  # exit outer for
+
+                # ── Ganjalf: the answer began in another language than the user's ──
+                if _other_language:
+                    _language_redone += 1
+                    logger.info(
+                        "Answer begun in another language than %s: said again from its thought",
+                        _language_kept,
+                    )
+                    if _close_streamed_think():
+                        yield {"type": "content", "text": cumulative_display}
+                    append_assistant_turn(
+                        conversation,
+                        {
+                            "role": "assistant",
+                            "content": "",
+                            "reasoning_content": f"{reasoning_accum.rstrip()}\n\n"
+                            f"{said_to_itself(_language_kept)}",
+                        },
+                        continue_final_message = continue_final_message,
+                    )
+                    continue_final_message = True
+                    _fu_o = _backfill_usage_from_timings(_iter_usage, _iter_timings) or {}
+                    _spent_o = (
+                        _fu_o.get("completion_tokens", 0)
+                        or (len(reasoning_accum) + len(content_accum)) // 4
+                    )
+                    _cap_left_o = _loop_budget_left(_spent_o)
+                    if _cap_left_o is not None:
+                        _continuation_max_tokens = max(1, _cap_left_o)
+                    _accumulated_completion_tokens += _spent_o
+                    _it_o = _iter_timings or {}
+                    _accumulated_predicted_ms += _it_o.get("predicted_ms", 0)
+                    _accumulated_predicted_n += _it_o.get("predicted_n", 0)
+                    if _continuation_credits < _MAX_CONTINUATION_CREDITS:
+                        _continuation_credits += 1
+                    # Blank status first so the route resets its text cursor.
+                    yield {"type": "status", "text": ""}
+                    continue
 
                 # ── Resolve BUFFERING at stream end ──
                 if detect_state == _S_BUFFERING:

@@ -1,8 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 """The model is reminded of the user's language only when it has just written in another one."""
 
+import sys
+from pathlib import Path
+
 import pytest
 from core.inference.user_language import language_of, slipped_note
+
+sys.path.insert(0, str(Path(__file__).parent))  # the other tests' helpers
 
 REAL_REQUEST = (
     "Agisci come un Senior Game Designer. Voglio che tu crei un gioco sparatutto con tre classi, un hub "
@@ -126,3 +131,118 @@ def test_after_a_slip_every_tool_says_it_again(monkeypatch):
     # Whoever never slips is never reminded.
     assert [reminder in text for text in results] == [False, True, True]
     assert "you just wrote" in results[1] and "you just wrote" not in results[2]
+
+
+# ---- the answer that begins in another language -------------------------------------------------------------
+
+ENGLISH = "The model is correct. Now, I'll check the spacing of the holes in the script:"
+ITALIAN = "Il modello è giusto. Ora controllo la distanza dei fori nello script:"
+
+
+def _answers(
+    monkeypatch,
+    streams,
+    payloads,
+    asked = REAL_REQUEST,
+    **kwargs,
+):
+    from test_length_truncated_reasoning_continuation import (
+        _WEB_SEARCH_TOOL,
+        _done,
+        _finish,
+        _make_backend,
+        _sse,
+    )
+
+    def stream(
+        thought,
+        words,
+        call = None,
+    ):
+        out = [_sse({"reasoning_content": thought})] if thought else []
+        out += [_sse({"content": words[i : i + 5]}) for i in range(0, len(words), 5)]
+        if call:
+            out.append(
+                _sse(
+                    {"tool_calls": [{"index": 0, "id": "c1", "type": "function", "function": call}]}
+                )
+            )
+        return [*out, _finish("tool_calls" if call else "stop"), _done()]
+
+    backend = _make_backend(monkeypatch, [stream(*one) for one in streams], payloads)
+    from core.inference import tools
+
+    monkeypatch.setattr(tools, "execute_tool", lambda *a, **k: "found it")
+    kwargs.setdefault("thread_id", "t")
+    return list(
+        backend.generate_chat_completion_with_tools(
+            messages = [{"role": "user", "content": asked}],
+            tools = [_WEB_SEARCH_TOOL],
+            enable_thinking = True,
+            max_tool_iterations = 6,
+            **kwargs,
+        )
+    )
+
+
+def _page(events):
+    return "".join(e["text"] for e in events if e.get("type") == "content")
+
+
+def test_an_answer_begun_in_another_language_is_said_again_from_its_thought(monkeypatch):
+    """Seen live again and again: reminded at every tool, one sentence of two was still in English."""
+    payloads: list[dict] = []
+    call = {"name": "web_search", "arguments": '{"query": "fori"}'}
+    events = _answers(
+        monkeypatch,
+        [
+            ("I should look at the holes.", ENGLISH),
+            ("", ITALIAN, call),
+            ("Done.", "Ecco, il gancio è pronto e regge anche se qualcuno ci si appoggia."),
+        ],
+        payloads,
+    )
+    page = _page(events)
+    assert "The model is" not in page and ITALIAN in page
+    assert any(e.get("type") == "tool_end" for e in events)
+    assert len(payloads) == 3 and payloads[1]["continue_final_message"] is True
+    going_on = payloads[1]["messages"][-1]
+    assert going_on["role"] == "assistant" and not going_on["content"]
+    assert going_on["reasoning_content"] == (
+        "I should look at the holes.\n\nAdesso scrivo all'utente in italiano."
+    )
+    # What it said and the call are one turn, with nothing of the sentence that was dropped.
+    assert "continue_final_message" not in payloads[2]
+    assert "The model is" not in str(payloads[2]["messages"])
+    turn = next(m for m in payloads[2]["messages"] if m.get("tool_calls"))
+    assert ITALIAN in turn["content"]
+
+
+@pytest.mark.parametrize(
+    "words, asked, options",
+    [
+        (ITALIAN, REAL_REQUEST, {}),
+        # Asked for in another language, by a program, or too short to tell.
+        (ENGLISH, REAL_REQUEST + " Rispondi in inglese.", {}),
+        (
+            ENGLISH,
+            "Come si traduce questa frase che ho scritto per il lavoro? Il modello è giusto.",
+            {},
+        ),
+        (ENGLISH, REAL_REQUEST, {"thread_id": None}),
+        ("Done.", REAL_REQUEST, {}),
+        ("STL, STEP, PDF: 3 file. " * 9, REAL_REQUEST, {}),
+    ],
+)
+def test_other_answers_are_shown_as_they_come(monkeypatch, words, asked, options):
+    payloads: list[dict] = []
+    events = _answers(monkeypatch, [("I think.", words)], payloads, asked, **options)
+    assert len(payloads) == 1 and _page(events).endswith(words)
+
+
+def test_said_again_in_the_same_language_it_is_left_as_it_is(monkeypatch):
+    payloads: list[dict] = []
+    events = _answers(monkeypatch, [("I think.", ENGLISH), ("", ENGLISH)], payloads)
+    assert len(payloads) == 2
+    # The page is told the whole text so far each time.
+    assert [e["text"] for e in events if e.get("type") == "content"][-1].count("The model is") == 1

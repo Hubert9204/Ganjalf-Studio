@@ -105,6 +105,62 @@ def slipped_note(written: str, messages: Sequence[dict]) -> Optional[str]:
     )
 
 
+# What a model that thinks in English tells itself before it speaks. Reminded at every tool result, one sentence of
+# two was still in English (29 December): the last words before the answer weigh more than those of a tool.
+_TO_ITSELF = {
+    "Italian": "Adesso scrivo all'utente in italiano.",
+    "English": "Now I write to the user in English.",
+    "Spanish": "Ahora escribo al usuario en español.",
+    "French": "Maintenant j'écris à l'utilisateur en français.",
+    "German": "Jetzt schreibe ich dem Nutzer auf Deutsch.",
+    "Portuguese": "Agora escrevo ao utilizador em português.",
+}
+# Whoever names a language, or asks for a translation, may well want an answer in another one.
+_ANOTHER = re.compile(
+    r"(?<!\w)(?:tradu\w*|translat\w*|übersetz\w*|(?:ingles|spagnol|frances|tedesc|portoghes|italian)\w*|english|"
+    r"spanish|french|german|portuguese|inglés|inglesa|español\w*|francés|alemán\w*|anglais\w*|espagnol\w*|français\w*|"
+    r"allemand\w*|englisch\w*|spanisch\w*|französisch\w*|deutsch\w*|italienisch\w*|inglês|espanhol\w*|alemão|língua\w*|"
+    r"lingu[ae]|language|idioma|langue|sprache)(?!\w)",
+    re.I,
+)
+# So much of an answer is kept from the page, at most, while its language cannot be told.
+MOST_HELD = 160
+MOST_REDONE = 12
+
+
+def language_to_keep(messages: Sequence[dict]) -> Optional[str]:
+    """The language an answer has to begin in, or None where nothing should be done about it: the user's cannot be
+    told, they spoke of another one, or the chat already goes on in another."""
+    wanted = language_of(_said_by_the_user(messages))
+    if wanted is None:
+        return None
+    for message in messages:
+        if message.get("role") == "user" and _ANOTHER.search(_text(message)):
+            return None
+    answers = [_THOUGHTS.sub(" ", _text(m)) for m in messages if m.get("role") == "assistant"]
+    spoken = next((name for name in map(language_of, reversed(answers)) if name), wanted)
+    return wanted if spoken == wanted else None
+
+
+def _text(message: dict) -> str:
+    content = message.get("content")
+    if isinstance(content, list):
+        content = " ".join(str(p.get("text") or "") for p in content if isinstance(p, dict))
+    return content if isinstance(content, str) else ""
+
+
+def begins_in(written: str, wanted: str) -> Optional[bool]:
+    """Whether an answer that has just begun is in ``wanted``; None while it is too early to tell."""
+    now = language_of(written)
+    if now is not None:
+        return now == wanted
+    return True if len(written) >= MOST_HELD else None
+
+
+def said_to_itself(wanted: str) -> str:
+    return _TO_ITSELF[wanted]
+
+
 def keep_to_language(messages: Sequence[dict]) -> str:
     """One line in the user's language that says to write in it, or "" when it cannot be told."""
     return _FROM_NOW_ON.get(language_of(_said_by_the_user(messages)) or "", "")
