@@ -155,6 +155,8 @@ export const fr = {
     projectName: "Nom du projet",
     resume: "Reprendre",
     continuing: "Reprise automatique.",
+    stoppedSteps: "Ce qu’il avait trouvé jusque-là se trouve dans les étapes ci-dessus.",
+    stoppedFiles: "Les fichiers créés jusque-là peuvent être incomplets : vérifiez-les avant de les utiliser.",
     createProject: "Créer un projet",
     workingFolder: "Dossier de travail",
     workingFolderHint: "Là où s'exécutent le code et les outils de fichiers pour chaque chat de ce projet.",
@@ -1148,6 +1150,7 @@ export const fr = {
     showInChat: "Afficher dans la discussion",
     download: "Télécharger {name}",
     saveFailed: "Impossible d’enregistrer {name}.",
+    unfinished: "d’une réponse interrompue",
   },
   welcome: {
     goodToSeeYou: "Ravi de vous voir",

@@ -7,6 +7,7 @@ import test from "node:test";
 import {
   collectChatFiles,
   createChatFilesCollector,
+  messageMadeFiles,
 } from "../src/features/chat/lib/chat-files.ts";
 
 const sandboxResult = (
@@ -246,4 +247,33 @@ test("the collector reuses its result while the settled messages are unchanged",
     after.map((f) => f.name),
     ["a.txt", "b.txt"],
   );
+});
+
+test("a file is a draft while the last answer that wrote it was stopped", () => {
+  const stopped = (id: string, files: string[], live = true) => ({
+    ...python(id, sandboxResult("t1", files)),
+    ...(live
+      ? { status: { type: "incomplete", reason: "cancelled" } }
+      : // After a reload only the stamped reason is left.
+        {
+          status: { type: "complete" },
+          metadata: { custom: { incomplete: { reason: "cancelled" } } },
+        }),
+  });
+  const drafts = (messages: Parameters<typeof collectChatFiles>[0]) =>
+    collectChatFiles(messages)
+      .filter((file) => file.unfinished)
+      .map((file) => file.name);
+  const whole = python("a0", sandboxResult("t1", ["notes.txt", "dma.sv"]));
+
+  assert.deepEqual(drafts([whole]), []);
+  assert.deepEqual(drafts([whole, stopped("a1", ["dma.sv"])]), ["dma.sv"]);
+  assert.deepEqual(drafts([whole, stopped("a1", ["dma.sv"], false)]), ["dma.sv"]);
+  // Written again by an answer that got to its end.
+  assert.deepEqual(
+    drafts([stopped("a1", ["dma.sv", "tb.sv"]), python("a2", sandboxResult("t1", ["dma.sv"]))]),
+    ["tb.sv"],
+  );
+  assert.equal(messageMadeFiles(stopped("a1", ["dma.sv"])), true);
+  assert.equal(messageMadeFiles(python("a3", "42")), false);
 });

@@ -155,6 +155,8 @@ export const nl = {
     projectName: "Projectnaam",
     resume: "Hervatten",
     continuing: "Gaat automatisch verder.",
+    stoppedSteps: "Wat er tot nu toe gevonden is, staat in de stappen hierboven.",
+    stoppedFiles: "Bestanden die tot nu toe zijn gemaakt, kunnen onvolledig zijn: controleer ze voor gebruik.",
     createProject: "Project maken",
     workingFolder: "Werkmap",
     workingFolderHint: "Waar code en bestandstools draaien voor elke chat in dit project.",
@@ -1256,6 +1258,7 @@ export const nl = {
     showInChat: "Tonen in chat",
     download: "{name} downloaden",
     saveFailed: "Kan {name} niet opslaan.",
+    unfinished: "uit een gestopt antwoord",
   },
   welcome: {
     goodToSeeYou: "Fijn je te zien",

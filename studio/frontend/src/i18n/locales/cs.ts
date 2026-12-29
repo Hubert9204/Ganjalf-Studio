@@ -155,6 +155,8 @@ export const cs = {
     projectName: "Název projektu",
     resume: "Pokračovat",
     continuing: "Pokračuje automaticky.",
+    stoppedSteps: "Co zatím zjistil, je v krocích výše.",
+    stoppedFiles: "Dosud vytvořené soubory mohou být neúplné: před použitím je zkontrolujte.",
     createProject: "Vytvořit projekt",
     workingFolder: "Pracovní složka",
     workingFolderHint: "Kde běží kód a nástroje pro soubory v každém chatu tohoto projektu.",
@@ -1247,6 +1249,7 @@ export const cs = {
     showInChat: "Zobrazit v chatu",
     download: "Stáhnout {name}",
     saveFailed: "{name} se nepodařilo uložit.",
+    unfinished: "ze zastavené odpovědi",
   },
   welcome: {
     goodToSeeYou: "Je fajn vás vidět",

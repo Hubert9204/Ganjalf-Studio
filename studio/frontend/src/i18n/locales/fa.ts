@@ -155,6 +155,8 @@ export const fa = {
     projectName: "نام پروژه",
     resume: "ادامه",
     continuing: "ادامهٔ خودکار.",
+    stoppedSteps: "آنچه تاکنون یافته در مراحل بالا آمده است.",
+    stoppedFiles: "فایل‌های ساخته‌شده تا اینجا ممکن است ناقص باشند: پیش از استفاده بررسی‌شان کنید.",
     createProject: "ایجاد پروژه",
     workingFolder: "پوشهٔ کاری",
     workingFolderHint: "جایی که کد و ابزارهای فایل برای هر گفتگوی این پروژه اجرا می‌شوند.",
@@ -1243,6 +1245,7 @@ export const fa = {
     showInChat: "نمایش در گفتگو",
     download: "دانلود {name}",
     saveFailed: "ذخیرهٔ {name} ممکن نشد.",
+    unfinished: "از پاسخی متوقف‌شده",
   },
   welcome: {
     goodToSeeYou: "از دیدنتان خوشحالیم",

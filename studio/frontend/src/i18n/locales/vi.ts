@@ -155,6 +155,8 @@ export const vi = {
     projectName: "Tên dự án",
     resume: "Tiếp tục",
     continuing: "Đang tự động tiếp tục.",
+    stoppedSteps: "Những gì đã tìm thấy đến lúc này nằm ở các bước phía trên.",
+    stoppedFiles: "Các tệp đã tạo đến lúc này có thể chưa hoàn chỉnh: hãy kiểm tra trước khi dùng.",
     createProject: "Tạo dự án",
     workingFolder: "Thư mục làm việc",
     workingFolderHint: "Nơi mã và công cụ tệp chạy cho mọi cuộc trò chuyện trong dự án này.",
@@ -1247,6 +1249,7 @@ export const vi = {
     showInChat: "Hiển thị trong cuộc trò chuyện",
     download: "Tải xuống {name}",
     saveFailed: "Không thể lưu {name}.",
+    unfinished: "từ câu trả lời bị dừng",
   },
   welcome: {
     goodToSeeYou: "Rất vui được gặp bạn",

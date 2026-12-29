@@ -283,6 +283,7 @@ import {
 } from "@/features/answer-reports/report-answer-dialog";
 import { replySourceMarkdown } from "@/features/chat/utils/reply-source-markdown";
 import { toolResultModelText } from "@/features/chat/api/chat-adapter";
+import { messageMadeFiles } from "@/features/chat/lib/chat-files";
 import {
   collectGeminiAnswerReplayParts,
   collectGeminiThoughtReplayParts,
@@ -8373,6 +8374,16 @@ const ContinueMessageBarForLastMessage: FC = () => {
     useContinuation();
 
   const resumable = Boolean(reason) && canResume;
+  // Ganjalf: what a stopped answer leaves behind. Its files are drafts, and what it had found is folded away.
+  const leftSteps = useAuiState(
+    ({ message }) =>
+      message.parts.some((part) => part.type === "tool-call") &&
+      !message.parts.some((part) => part.type === "text" && part.text.trim()),
+  );
+  // Not while it streams: finding the files parses the whole text.
+  const leftFiles = useAuiState(
+    ({ message }) => message.status?.type === "incomplete" && messageMadeFiles(message),
+  );
 
   // A cut with a remedy is one resuming cannot undo, so the way out replaces the button.
   const remedy = reason ? incompleteRemedy(reason) : null;
@@ -8483,6 +8494,8 @@ const ContinueMessageBarForLastMessage: FC = () => {
     <div className="aui-continue-bar mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-border/70 bg-muted/50 p-2.5 text-sm">
       <span className="min-w-0 flex-1 text-muted-foreground">
         {translate(INCOMPLETE_LABEL_KEYS[reason])}.{remedy ? ` ${remedy}.` : ""}
+        {leftSteps ? ` ${translate("chatUi.stoppedSteps")}` : ""}
+        {leftFiles ? ` ${translate("chatUi.stoppedFiles")}` : ""}
       </span>
       {remedy ? null : (
         <Button

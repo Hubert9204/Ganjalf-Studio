@@ -155,6 +155,8 @@ export const he = {
     projectName: "שם הפרויקט",
     resume: "המשך",
     continuing: "ממשיך אוטומטית.",
+    stoppedSteps: "מה שנמצא עד כה מופיע בשלבים שלמעלה.",
+    stoppedFiles: "ייתכן שהקבצים שנוצרו עד כה אינם שלמים: בדקו אותם לפני השימוש.",
     createProject: "יצירת פרויקט",
     workingFolder: "תיקיית עבודה",
     workingFolderHint: "המקום שבו פועלים הקוד וכלי הקבצים בכל צ'אט בפרויקט הזה.",
@@ -1186,6 +1188,7 @@ export const he = {
     showInChat: "הצג בצ׳אט",
     download: "הורדת {name}",
     saveFailed: "לא ניתן היה לשמור את {name}.",
+    unfinished: "מתשובה שנעצרה",
   },
   welcome: {
     goodToSeeYou: "טוב לראות אותך",

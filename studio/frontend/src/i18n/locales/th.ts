@@ -155,6 +155,8 @@ export const th = {
     projectName: "ชื่อโปรเจกต์",
     resume: "ทำต่อ",
     continuing: "กำลังทำต่อโดยอัตโนมัติ",
+    stoppedSteps: "สิ่งที่พบจนถึงตอนนี้อยู่ในขั้นตอนด้านบน",
+    stoppedFiles: "ไฟล์ที่สร้างจนถึงตอนนี้อาจยังไม่สมบูรณ์ โปรดตรวจสอบก่อนใช้งาน",
     createProject: "สร้างโปรเจกต์",
     workingFolder: "โฟลเดอร์ทำงาน",
     workingFolderHint: "ที่ที่โค้ดและเครื่องมือไฟล์ทำงานสำหรับทุกแชตในโปรเจกต์นี้",
@@ -1199,6 +1201,7 @@ export const th = {
     showInChat: "แสดงในแชท",
     download: "ดาวน์โหลด {name}",
     saveFailed: "ไม่สามารถบันทึก {name} ได้",
+    unfinished: "จากคำตอบที่ถูกหยุด",
   },
   welcome: {
     goodToSeeYou: "ยินดีที่ได้พบคุณ",

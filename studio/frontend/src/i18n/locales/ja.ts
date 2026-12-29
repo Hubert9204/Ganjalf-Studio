@@ -156,6 +156,8 @@ export const ja = {
     projectName: "プロジェクト名",
     resume: "再開",
     continuing: "自動的に続行しています。",
+    stoppedSteps: "ここまでに分かったことは上の手順にあります。",
+    stoppedFiles: "ここまでに作成されたファイルは未完成の可能性があります。使う前に確認してください。",
     createProject: "プロジェクトを作成",
     workingFolder: "作業フォルダー",
     workingFolderHint: "このプロジェクトのすべてのチャットで、コードとファイルツールが動作する場所です。",
@@ -1149,6 +1151,7 @@ export const ja = {
     showInChat: "チャットで表示",
     download: "{name} をダウンロード",
     saveFailed: "{name} を保存できませんでした。",
+    unfinished: "停止した回答のファイル",
   },
   welcome: {
     goodToSeeYou: "お会いできてうれしいです",

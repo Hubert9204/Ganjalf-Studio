@@ -155,6 +155,8 @@ export const pl = {
     projectName: "Nazwa projektu",
     resume: "Wznów",
     continuing: "Kontynuuję automatycznie.",
+    stoppedSteps: "To, co dotąd ustalono, jest w krokach powyżej.",
+    stoppedFiles: "Utworzone dotąd pliki mogą być niedokończone: sprawdź je przed użyciem.",
     createProject: "Utwórz projekt",
     workingFolder: "Folder roboczy",
     workingFolderHint: "Miejsce działania kodu i narzędzi plików w każdym czacie tego projektu.",
@@ -1253,6 +1255,7 @@ export const pl = {
     showInChat: "Pokaż w czacie",
     download: "Pobierz {name}",
     saveFailed: "Nie udało się zapisać {name}.",
+    unfinished: "z zatrzymanej odpowiedzi",
   },
   welcome: {
     goodToSeeYou: "Miło Cię widzieć",

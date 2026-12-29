@@ -152,6 +152,8 @@ export const sv = {
     projectName: "Projektnamn",
     resume: "Återuppta",
     continuing: "Fortsätter automatiskt.",
+    stoppedSteps: "Det som hittats hittills finns i stegen ovan.",
+    stoppedFiles: "Filer som skapats hittills kan vara ofärdiga: kontrollera dem innan du använder dem.",
     createProject: "Skapa projekt",
     workingFolder: "Arbetsmapp",
     workingFolderHint: "Där kod och filverktyg körs för varje chatt i projektet.",
@@ -1201,6 +1203,7 @@ export const sv = {
     showInChat: "Visa i chatten",
     download: "Ladda ned {name}",
     saveFailed: "Det gick inte att spara {name}.",
+    unfinished: "från ett stoppat svar",
   },
   welcome: {
     goodToSeeYou: "Kul att se dig",

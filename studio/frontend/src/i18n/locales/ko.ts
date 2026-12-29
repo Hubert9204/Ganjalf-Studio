@@ -155,6 +155,8 @@ export const ko = {
     projectName: "프로젝트 이름",
     resume: "다시 시작",
     continuing: "자동으로 계속하는 중입니다.",
+    stoppedSteps: "지금까지 찾은 내용은 위 단계에 있습니다.",
+    stoppedFiles: "지금까지 만든 파일은 미완성일 수 있으니 사용하기 전에 확인하세요.",
     createProject: "프로젝트 만들기",
     workingFolder: "작업 폴더",
     workingFolderHint: "이 프로젝트의 모든 채팅에서 코드와 파일 도구가 실행되는 곳입니다.",
@@ -1148,6 +1150,7 @@ export const ko = {
     showInChat: "채팅에서 보기",
     download: "{name} 다운로드",
     saveFailed: "{name}을(를) 저장할 수 없습니다.",
+    unfinished: "중지된 답변에서 생성됨",
   },
   welcome: {
     goodToSeeYou: "반가워요",

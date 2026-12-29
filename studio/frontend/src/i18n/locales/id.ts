@@ -155,6 +155,8 @@ export const id = {
     projectName: "Nama proyek",
     resume: "Lanjutkan",
     continuing: "Melanjutkan otomatis.",
+    stoppedSteps: "Yang sudah ditemukan sejauh ini ada di langkah-langkah di atas.",
+    stoppedFiles: "File yang dibuat sejauh ini mungkin belum selesai: periksa sebelum digunakan.",
     createProject: "Buat proyek",
     workingFolder: "Folder kerja",
     workingFolderHint: "Tempat kode dan alat berkas berjalan untuk setiap obrolan di proyek ini.",
@@ -1245,6 +1247,7 @@ export const id = {
     showInChat: "Tampilkan di obrolan",
     download: "Unduh {name}",
     saveFailed: "Tidak dapat menyimpan {name}.",
+    unfinished: "dari jawaban yang dihentikan",
   },
   welcome: {
     goodToSeeYou: "Senang bertemu Anda",

@@ -155,6 +155,8 @@ export const ar = {
     projectName: "اسم المشروع",
     resume: "استئناف",
     continuing: "المتابعة تلقائيًا.",
+    stoppedSteps: "ما توصل إليه حتى الآن موجود في الخطوات أعلاه.",
+    stoppedFiles: "قد تكون الملفات المنشأة حتى الآن غير مكتملة: تحقق منها قبل استخدامها.",
     createProject: "إنشاء مشروع",
     workingFolder: "مجلد العمل",
     workingFolderHint: "حيث يعمل الكود وأدوات الملفات في كل محادثة في هذا المشروع.",
@@ -1148,6 +1150,7 @@ export const ar = {
     showInChat: "إظهار في المحادثة",
     download: "تنزيل {name}",
     saveFailed: "تعذّر حفظ {name}.",
+    unfinished: "من إجابة متوقفة",
   },
   welcome: {
     goodToSeeYou: "سعيد برؤيتك",

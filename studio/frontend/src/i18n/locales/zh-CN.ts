@@ -155,6 +155,8 @@ export const zhCN = {
     projectName: "项目名称",
     resume: "继续",
     continuing: "正在自动继续。",
+    stoppedSteps: "目前已找到的内容在上面的步骤中。",
+    stoppedFiles: "目前生成的文件可能不完整：使用前请先检查。",
     createProject: "创建项目",
     workingFolder: "工作文件夹",
     workingFolderHint: "此项目中每个对话运行代码和文件工具的位置。",
@@ -1148,6 +1150,7 @@ export const zhCN = {
     showInChat: "在聊天中显示",
     download: "下载 {name}",
     saveFailed: "无法保存 {name}。",
+    unfinished: "来自已停止的回答",
   },
   welcome: {
     goodToSeeYou: "很高兴见到你",

@@ -161,7 +161,14 @@ function ChatFileRow({ file, onJump }: { file: ChatFile; onJump: () => void }) {
           strokeWidth={1.75}
           className="size-4 shrink-0 text-muted-foreground"
         />
-        <span className="truncate text-ui-13">{file.name}</span>
+        <span className="min-w-0">
+          <span className="block truncate text-ui-13">{file.name}</span>
+          {file.unfinished && (
+            <span className="block truncate text-xs text-amber-600 dark:text-amber-400">
+              {t("chatFiles.unfinished")}
+            </span>
+          )}
+        </span>
       </button>
       <button
         type="button"

@@ -155,6 +155,8 @@ export const uk = {
     projectName: "Назва проєкту",
     resume: "Продовжити",
     continuing: "Продовжує автоматично.",
+    stoppedSteps: "Усе, що вдалося знайти, — у кроках вище.",
+    stoppedFiles: "Створені файли можуть бути незавершені: перевірте їх перед використанням.",
     createProject: "Створити проєкт",
     workingFolder: "Робоча тека",
     workingFolderHint: "Де працюють код та інструменти для файлів у кожному чаті цього проєкту.",
@@ -1252,6 +1254,7 @@ export const uk = {
     showInChat: "Показати в чаті",
     download: "Завантажити {name}",
     saveFailed: "Не вдалося зберегти {name}.",
+    unfinished: "із зупиненої відповіді",
   },
   welcome: {
     goodToSeeYou: "Радий вас бачити",

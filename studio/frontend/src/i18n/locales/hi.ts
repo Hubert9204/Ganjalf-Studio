@@ -155,6 +155,8 @@ export const hi = {
     projectName: "प्रोजेक्ट का नाम",
     resume: "फिर शुरू करें",
     continuing: "अपने आप जारी है।",
+    stoppedSteps: "अब तक जो मिला वह ऊपर के चरणों में है।",
+    stoppedFiles: "अब तक बनी फ़ाइलें अधूरी हो सकती हैं: इस्तेमाल से पहले उन्हें जाँच लें।",
     createProject: "प्रोजेक्ट बनाएँ",
     workingFolder: "कार्य फ़ोल्डर",
     workingFolderHint: "जहाँ इस प्रोजेक्ट की हर चैट के लिए कोड और फ़ाइल टूल चलते हैं।",
@@ -1148,6 +1150,7 @@ export const hi = {
     showInChat: "चैट में दिखाएँ",
     download: "{name} डाउनलोड करें",
     saveFailed: "{name} सहेजा नहीं जा सका।",
+    unfinished: "रोके गए उत्तर से",
   },
   welcome: {
     goodToSeeYou: "आपको देखकर अच्छा लगा",

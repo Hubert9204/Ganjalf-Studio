@@ -155,6 +155,8 @@ export const ptBR = {
     projectName: "Nome do projeto",
     resume: "Retomar",
     continuing: "Continuando automaticamente.",
+    stoppedSteps: "O que já havia sido encontrado está nas etapas acima.",
+    stoppedFiles: "Os arquivos criados até agora podem estar incompletos: confira antes de usar.",
     createProject: "Criar projeto",
     workingFolder: "Pasta de trabalho",
     workingFolderHint: "Onde o código e as ferramentas de arquivos rodam em cada chat deste projeto.",
@@ -1148,6 +1150,7 @@ export const ptBR = {
     showInChat: "Mostrar na conversa",
     download: "Baixar {name}",
     saveFailed: "Não foi possível salvar {name}.",
+    unfinished: "de uma resposta interrompida",
   },
   welcome: {
     goodToSeeYou: "Que bom ver você",

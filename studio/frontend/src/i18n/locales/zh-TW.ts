@@ -155,6 +155,8 @@ export const zhTW = {
     projectName: "專案名稱",
     resume: "繼續",
     continuing: "正在自動繼續。",
+    stoppedSteps: "目前已找到的內容在上方的步驟中。",
+    stoppedFiles: "目前產生的檔案可能不完整：使用前請先檢查。",
     createProject: "建立專案",
     workingFolder: "工作資料夾",
     workingFolderHint: "此專案中每個對話執行程式碼和檔案工具的位置。",
@@ -1195,6 +1197,7 @@ export const zhTW = {
     showInChat: "在聊天中顯示",
     download: "下載 {name}",
     saveFailed: "無法儲存 {name}。",
+    unfinished: "來自已停止的回答",
   },
   welcome: {
     goodToSeeYou: "很高興見到您",

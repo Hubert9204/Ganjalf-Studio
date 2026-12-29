@@ -155,6 +155,8 @@ export const es419 = {
     projectName: "Nombre del proyecto",
     resume: "Reanudar",
     continuing: "Continuando automáticamente.",
+    stoppedSteps: "Lo que había encontrado hasta ahora está en los pasos de arriba.",
+    stoppedFiles: "Los archivos creados hasta ahora pueden estar incompletos: revísalos antes de usarlos.",
     createProject: "Crear proyecto",
     workingFolder: "Carpeta de trabajo",
     workingFolderHint: "Donde se ejecutan el código y las herramientas de archivos en cada chat de este proyecto.",
@@ -1252,6 +1254,7 @@ export const es419 = {
     showInChat: "Mostrar en el chat",
     download: "Descargar {name}",
     saveFailed: "No se pudo guardar {name}.",
+    unfinished: "de una respuesta detenida",
   },
   welcome: {
     goodToSeeYou: "Me alegra verte",

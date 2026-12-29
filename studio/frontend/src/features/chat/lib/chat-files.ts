@@ -11,6 +11,7 @@ import {
 } from "../../../components/assistant-ui/sandbox-files.ts";
 import { isRenderableRenderHtmlToolPart } from "../artifacts/html-fences.ts";
 import { getArtifactFilename } from "../artifacts/types.ts";
+import { readIncompleteInfo } from "../utils/continuation.ts";
 
 export type ChatFileKind = "code" | "html" | "image" | "file";
 
@@ -23,6 +24,8 @@ export type ChatFile = {
   text?: string;
   dataUrl?: string;
   sandbox?: { sessionId: string; name: string };
+  /** Last written by an answer that was stopped or cut: a draft nobody finished or checked. */
+  unfinished?: boolean;
 };
 
 /** The chat folder listing (`GET /api/inference/sandbox/{id}`). */
@@ -41,6 +44,8 @@ type MessageLike = {
   id: string;
   role: string;
   content: readonly unknown[];
+  status?: { type?: string };
+  metadata?: unknown;
 };
 
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|bmp|avif|svg)$/i;
@@ -92,6 +97,14 @@ function uniqueName(name: string, used: Set<string>): string {
   }
   used.add(candidate);
   return candidate;
+}
+
+/** `status` is lost with a reload, the stamped reason is not. */
+function endedEarly(message: MessageLike): boolean {
+  return (
+    message.status?.type === "incomplete" ||
+    readIncompleteInfo(message.metadata) !== null
+  );
 }
 
 type Found = Omit<ChatFile, "name"> & { name: string };
@@ -215,6 +228,11 @@ function collectMessageFiles(message: MessageLike): Found[] {
   return found;
 }
 
+/** Whether an answer left files in the chat folder. */
+export function messageMadeFiles(message: MessageLike): boolean {
+  return collectMessageFiles(message).some((file) => file.sandbox);
+}
+
 const sandboxKey = (sessionId: string, name: string) =>
   `${sessionId}\u0000${name}`;
 
@@ -226,6 +244,7 @@ export function collectChatFiles(
   folders: readonly ChatFolder[] = [],
 ): ChatFile[] {
   const seen = new Set<string>();
+  const drafts = new Set<string>();
   const found: Found[] = [];
   const add = (file: Found) => {
     const key = file.sandbox
@@ -240,7 +259,18 @@ export function collectChatFiles(
   };
   for (const message of messages) {
     if (message.role === "assistant") {
-      collectMessageFiles(message).forEach(add);
+      const early = endedEarly(message);
+      for (const file of collectMessageFiles(message)) {
+        add(file);
+        if (file.sandbox) {
+          const key = sandboxKey(file.sandbox.sessionId, file.sandbox.name);
+          // A later answer that writes the file again to its end finishes it.
+          if (early) drafts.add(key);
+          else drafts.delete(key);
+        } else if (early) {
+          drafts.add(file.id);
+        }
+      }
     }
   }
   for (const folder of folders) {
@@ -256,7 +286,17 @@ export function collectChatFiles(
     }
   }
   const used = new Set<string>();
-  return found.map((file) => ({ ...file, name: uniqueName(file.name, used) }));
+  return found.map((file) => ({
+    ...file,
+    name: uniqueName(file.name, used),
+    ...(drafts.has(
+      file.sandbox
+        ? sandboxKey(file.sandbox.sessionId, file.sandbox.name)
+        : file.id,
+    )
+      ? { unfinished: true }
+      : {}),
+  }));
 }
 
 /** collectChatFiles that hands back its last result while the messages and folders are the same objects. */

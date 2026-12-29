@@ -152,6 +152,8 @@ export const it = {
     projectName: "Nome del progetto",
     resume: "Riprendi",
     continuing: "Continuo da solo.",
+    stoppedSteps: "Quello che aveva trovato fin qui è nei passaggi sopra.",
+    stoppedFiles: "I file creati fin qui possono essere incompleti: controllali prima di usarli.",
     createProject: "Crea progetto",
     workingFolder: "Cartella di lavoro",
     workingFolderHint: "Dove lavorano il codice e gli strumenti sui file, per ogni chat di questo progetto.",
@@ -4341,6 +4343,7 @@ export const it = {
     showInChat: "Mostra nella chat",
     download: "Scarica {name}",
     saveFailed: "Impossibile salvare {name}.",
+    unfinished: "da una risposta interrotta",
   },
   welcome: {
     goodToSeeYou: "Che piacere vederti",

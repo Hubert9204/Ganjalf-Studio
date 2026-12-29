@@ -155,6 +155,8 @@ export const ru = {
     projectName: "Название проекта",
     resume: "Продолжить",
     continuing: "Продолжает автоматически.",
+    stoppedSteps: "Всё, что удалось найти, — в шагах выше.",
+    stoppedFiles: "Созданные файлы могут быть незакончены: проверьте их перед использованием.",
     createProject: "Создать проект",
     workingFolder: "Рабочая папка",
     workingFolderHint: "Где работают код и инструменты для файлов в каждом чате этого проекта.",
@@ -1148,6 +1150,7 @@ export const ru = {
     showInChat: "Показать в чате",
     download: "Скачать {name}",
     saveFailed: "Не удалось сохранить {name}.",
+    unfinished: "из остановленного ответа",
   },
   welcome: {
     goodToSeeYou: "Рады вас видеть",

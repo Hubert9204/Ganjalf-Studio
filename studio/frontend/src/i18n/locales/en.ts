@@ -152,6 +152,8 @@ export const en = {
     projectName: "Project name",
     resume: "Resume",
     continuing: "Continuing automatically.",
+    stoppedSteps: "What it had found so far is in the steps above.",
+    stoppedFiles: "Files made so far may be unfinished: check them before you use them.",
     createProject: "Create project",
     workingFolder: "Working folder",
     workingFolderHint: "Where code and file tools run for every chat in this project.",
@@ -1194,6 +1196,7 @@ export const en = {
     showInChat: "Show in chat",
     download: "Download {name}",
     saveFailed: "Could not save {name}.",
+    unfinished: "from a stopped answer",
   },
   // The empty chat's greeting; {name} is the user's nickname or first name.
   welcome: {
