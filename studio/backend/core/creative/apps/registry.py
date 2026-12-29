@@ -582,11 +582,12 @@ def known(wait: float = 20.0) -> dict[str, dict]:
     plan for good, past the user's stop."""
     deadline = time.monotonic() + wait
     while True:
-        found = apps_now()
         with _lock:
-            silent = [
-                app for app, entry in found.items() if entry.get("checking") and app not in _latest
-            ]
+            answered = set(_latest)  # before the answers, as in ``of``
+        found = apps_now()
+        silent = [
+            app for app, entry in found.items() if entry.get("checking") and app not in answered
+        ]
         if not silent or time.monotonic() >= deadline:
             return found
         time.sleep(0.1)
@@ -597,9 +598,12 @@ def of(*names: str, wait: float = 60.0) -> dict[str, dict]:
     waited for: before, an export with FFmpeg stood still for as long as a drawing program was silent."""
     deadline = time.monotonic() + wait
     while True:
-        found = apps_now()
+        # Who had answered is read before the answers: an app that answers between the two is asked about again.
+        # Read after, it was no longer missing and its answer was still blank: "no engine is available".
         with _lock:
-            silent = [a for a in names if (found.get(a) or {}).get("checking") and a not in _latest]
+            answered = set(_latest)
+        found = apps_now()
+        silent = [a for a in names if (found.get(a) or {}).get("checking") and a not in answered]
         if not silent or time.monotonic() >= deadline:
             return found
         time.sleep(0.05)

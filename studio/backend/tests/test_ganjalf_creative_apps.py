@@ -827,6 +827,25 @@ def test_an_operation_waits_only_for_the_app_it_uses(tmp_path, monkeypatch):
         _no_check_left()
 
 
+@pytest.mark.parametrize("ask", [lambda: registry.of("ffmpeg"), lambda: registry.known()])
+def test_an_app_that_answers_while_it_is_looked_for_is_not_taken_for_missing(monkeypatch, ask):
+    """One run in twelve: the answer came after it was read as blank and before the question of who is missing."""
+    ready = {"app": "ffmpeg", "available": True, "problems": [], "capabilities": {"x": {}}}
+    blank = {"available": False, "problems": [], "capabilities": {}}
+    monkeypatch.setattr(registry, "_latest", {})
+    rounds = []
+
+    def now():
+        rounds.append(1)
+        if len(rounds) > 1:
+            return {"ffmpeg": {**ready, "checking": False}}
+        registry._latest["ffmpeg"] = ready
+        return {"ffmpeg": {"app": "ffmpeg", **blank, "checking": True}}
+
+    monkeypatch.setattr(registry, "apps_now", now)
+    assert ask()["ffmpeg"]["available"] is True and len(rounds) == 2
+
+
 def test_apps_over_http(http, monkeypatch):
     client, _ = http
     everything = {c for needs in registry.FILMCRAFT_NEEDS.values() for c in needs[0]}
