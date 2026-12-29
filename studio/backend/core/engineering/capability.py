@@ -370,7 +370,8 @@ def read(
             "next": (
                 "Ask the user for these only, all together, in everyday words, and say how each can be found or "
                 "guessed. Where the user does not know a value, a range such as '200..400 W' is accepted. "
-                "Do not make up a measure that only the user can know."
+                "Do not make up a measure that only the user can know. The size of a part that you are designing is "
+                "yours to choose, not the user's to know: call again with a first one, and change it by the result."
             ),
         }
     if len(ranges) > _MOST_RANGES:

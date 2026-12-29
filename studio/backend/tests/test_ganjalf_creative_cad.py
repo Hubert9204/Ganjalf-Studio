@@ -83,8 +83,12 @@ def test_an_install_for_another_python_is_not_used(apps_home):
 
 def test_what_the_tool_refuses(project, tmp_path, apps_home, monkeypatch):
     root = str(Path(project).resolve())
-    assert "Units are millimetres" in service.tool({"action": "guide"}, root)
-    assert "lying on its side" in service.tool({"action": "guide"}, root)
+    # What is already drawn comes first, alone; how to write a script is asked for.
+    first = service.tool({"action": "guide"}, root)
+    assert '"shape": "hook"' in first and "how far the arm comes out" in first
+    assert "Polyline" not in first and "extrude" not in first and 'query "script"' in first
+    script = service.tool({"action": "guide", "query": "script"}, root)
+    assert "Units are millimetres" in script and "lying on its side" in script
     assert "not installed" in service.tool({"action": "build", "name": "a", "code": "1"}, root)
     monkeypatch.setattr(install, "installed", lambda: {"ok": True})
     for wrong, words in (
@@ -97,7 +101,7 @@ def test_what_the_tool_refuses(project, tmp_path, apps_home, monkeypatch):
     # Outside Creative Studio it works too, in a folder of its own at the top.
     plain = tmp_path / "plain"
     plain.mkdir()
-    assert "Units are millimetres" in service.tool({"action": "guide"}, str(plain))
+    assert "already drawn" in service.tool({"action": "guide"}, str(plain))
     assert "script cad-a/a.py" in service.tool({"action": "build", "name": "a"}, str(plain))
     out = Path(root, "assets", "generated")
     out.mkdir(parents = True, exist_ok = True)

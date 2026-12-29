@@ -31,13 +31,21 @@ _MARK = "@@GANJALF-CAD@@"
 _SECONDS = 600
 _MAX_CODE = 200_000
 
-GUIDE = """\
+# Read first, alone: with the rest below it, a hook "that must hold more" was still drawn by hand
+# in the head, corner by corner for minutes, as the example of a bracket showed how.
+READY_GUIDE = f"""\
 A wall shelf or bracket, a hook, a box with a lid, a plate with holes, a ring are already drawn, lying the right way to
-be printed; shelf and hook already have two holes for wall screws of the size you give. Do not draw them or work out how
-the layers run: build with the sizes, and stop reading:
-  {"action": "build", "name": "gancio", "ready": {"shape": "hook", "reach": 50, "thickness": 12, "width": 25, "screw": 4}}
-Its script is saved beside it: to change something the sizes do not cover, edit that. The rest is for anything else.
+be printed. The end of the hook rises to stop what hangs, its corner and that of the shelf are filled, and both have two
+holes for wall screws of the size you give. If it is one of these, do not draw it and do not work out how the layers run.
+Build it with the sizes:
+  {{"action": "build", "name": "gancio", "ready": {{"shape": "hook", "reach": 50, "thickness": 12, "width": 25, "screw": 4}}}}
+{ready.SAID[0].upper()}{ready.SAID[1:]}.
+It must hold more, or somebody may lean on it: it is the same shape with a larger thickness and width, whose stress the
+engineering tool works out for a cantilever of that section. Its script is saved beside it: for a detail that the sizes do
+not cover, build first and then edit that.
+Only for an object that is none of these, call guide again with query "script": it says how to write one."""
 
+GUIDE = """\
 Units are millimetres, Z is up. `from build123d import *` is already done. End the script with:
   parts = {"name": shape, ...}      one entry per separate object, each lying as it will be printed
   assembly = {"name": placed_shape} optional: the parts in their working position; overlaps are found
@@ -96,7 +104,7 @@ TOOL = {
             "sizes only, no guide and no script to work out. For anything else you write "
             "a build123d (Python) script; it is built offline, checked (closed solid, size, bed fit, "
             "thin walls, overhangs, colliding parts), exported and drawn from several sides. Action "
-            "'guide' first: how to write the script. 'reference' with a query: the exact call of any "
+            "'guide' with query 'script' first: how to write it. 'reference' with a query: the exact call of any "
             "function, and standard screws, nuts, bearings, gears and their sizes. 'build' with name "
             "and code: files go to a folder cad-<name>, the script beside them as <name>.py. To change "
             "a model later, edit that script and call build with only its name. Then look at the "
@@ -106,7 +114,12 @@ TOOL = {
             "type": "object",
             "properties": {
                 "action": {"type": "string", "enum": ["guide", "reference", "build"]},
-                "query": {"type": "string", "description": "reference: what to look for"},
+                "query": {
+                    "type": "string",
+                    "description": (
+                        "reference: what to look for; guide: 'script', for an object that is none of the ready ones"
+                    ),
+                },
                 "name": {"type": "string", "description": "build: a short name for the model"},
                 "code": {
                     "type": "string",
@@ -228,7 +241,9 @@ def run(action: str, workdir: str, arguments: dict) -> dict:
     workdir = str(Path(workdir).resolve())
     output = OUTPUT if protect.is_creative(workdir) else ORDINARY
     if action == "guide":
-        return {"ok": True, "guide": GUIDE}
+        # Any question is about a script: only the bare call is answered with what is already drawn.
+        asked = str(arguments.get("query") or "").strip()
+        return {"ok": True, "guide": GUIDE if asked else READY_GUIDE}
     if install.installed() is None:
         raise CapabilityError(
             "build123d is not installed; the user installs it in Creative Studio, Applications"
