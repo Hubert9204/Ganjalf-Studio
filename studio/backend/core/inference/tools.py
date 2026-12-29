@@ -8639,7 +8639,8 @@ def _terminal_is_high_risk(command: str, _depth: int = 0) -> bool:
                 and _is_bare_redirection(tokens[_tok_idx - 1])
             ):
                 split_redirects_checked = True
-                split = _without_split_redirections(tokens)
+                # Ganjalf: with its newlines back, or a program after `2>&1` was no program again.
+                split = _without_split_redirections([as_written.get(t, t) for t in tokens])
                 if split is not None and (
                     _depth >= 3
                     or _terminal_is_high_risk(split[0], _depth + 1)

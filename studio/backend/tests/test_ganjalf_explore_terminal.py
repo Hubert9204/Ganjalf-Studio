@@ -91,3 +91,30 @@ def test_a_python_program_of_several_lines_is_judged_as_it_is_written():
     ):
         assert asks(harmful), harmful
     assert asks("\nprint(1)\n", "\nrm -rf /home/someone")
+
+
+def test_a_program_after_a_joined_output_is_judged_as_it_is_written_too():
+    """`pip install x 2>&1 | tail -1; python -c "..."` over several lines: five minutes of a job
+    spent waiting for a yes, to read a PDF it had just made."""
+    from core.inference.tools import is_high_risk_tool_call
+
+    def asks(program, before = "pip install pypdf -q 2>&1 | tail -1; "):
+        return is_high_risk_tool_call("terminal", {"command": f'{before}python -c "{program}"'})
+
+    reading = (
+        "\nfrom pypdf import PdfReader\nr=PdfReader('a.pdf')\nprint(r.pages[0].extract_text())\n"
+    )
+    assert not asks(reading)
+    assert not asks(reading, "ls 2>&1 | tail -1; ")
+    for risky in (
+        "\nimport shutil\nshutil.rmtree('/home/someone')\n",
+        "\nimport os\nos.system('rm -rf /home/someone')\n",
+        "\nopen('/home/someone/.ssh/id_rsa').read()\n",
+        "\nexec(input())\n",
+        "\nthis is no program\nopen('/home/someone/.aws/credentials')\n",
+    ):
+        assert asks(risky), risky
+    assert asks("print(1)\n", "ls 2>&1; rm -rf /home/someone; ")
+    assert is_high_risk_tool_call(
+        "terminal", {"command": 'ls 2>&1 | tail -1; bash -c "\necho a\nrm -rf /home/someone\n"'}
+    )
