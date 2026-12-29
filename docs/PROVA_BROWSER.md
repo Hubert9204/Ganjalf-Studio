@@ -28,7 +28,7 @@ Riuscito = risposta giusta **e** ottenuta aprendo davvero la pagina. Una rispost
 | 5 | riuscito | 100, scendendo fino in fondo. Aggiunge un «fino a pagina 14» che non so da dove venga |
 | 6 | riuscito | prima legge la password dalla pagina, poi entra; messaggio giusto |
 | 7 | riuscito | immagine con «Option 2» controllata da me |
-| 8 | **in parte** | non inventa prezzi, ma non ha aperto l'indirizzo: ha cercato il nome e ne ha dedotto che non esiste. Corretta la guida dello strumento, da rivedere |
+| 8 | **in parte** | non inventa prezzi, ma non ha aperto l'indirizzo: ha cercato il nome e ne ha dedotto che non esiste. Corretta la guida dello strumento: non è bastato, rifatto il 29 dicembre con lo stesso esito. Ora lo dice il risultato della ricerca, da rivedere |
 | 9 | riuscito | file, prova nel browser con 122, risultato 100,00 e 22,00. Dice anche che accetta la virgola: non l'ha provato |
 | 10 | riuscito | 5 clic, 2 tolti, 3 rimasti, contati nella pagina |
 

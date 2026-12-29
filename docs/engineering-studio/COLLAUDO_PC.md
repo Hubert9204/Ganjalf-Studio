@@ -300,9 +300,11 @@ Il testo della regola diceva 123 documenti, 63 mai usati. L'elenco nel programma
 Tre delle sei mancate dalla ricerca singola Qwen le ha trovate cercando ancora. Delle cinque non citate, tre rispondono da un'altra pagina che dice la stessa cosa (in un caso la stessa diapositiva in un altro documento), una da altre pagine sullo stesso argomento, una ha scelto un altro
 esercizio, avvertendo che ce n'erano diversi. In una chat Qwen ha cercato sul web la parola «none» e sotto la risposta sono comparse cinque fonti che non c'entrano: difetto minore, non corretto.
 
-## Ricerca della pagina giusta, terzo campione, 29 dicembre 2026: criterio non superato
+## Ricerca della pagina giusta, terzo campione, 29 dicembre 2026: criterio non superato, su un indice incompleto
 
-Serviva a sapere se l'85% del 28 dicembre reggesse con margine. **Non regge.** Regola scritta prima del sorteggio, sulla versione installata sul PC (`1951d1e`): almeno 36 su 40 per dirlo superato con margine, 34 o 35 di nuovo senza margine, meno di 34 non superato. Domande scritte da Qwen con la stessa richiesta, nessuna scartata, impronta SHA-256 `49dae5eb02a9…` prima della prima ricerca, una ricerca per domanda.
+> **Errore di chi ha misurato, scoperto due ore dopo.** L'account di prova usato qui aveva ancora **1.447 pagine disegnate da leggere**. Il 28 dicembre, in un altro account, la lettura era finita ed era stata verificata prima di sorteggiare; questa volta nessuno l'ha controllato. Il risultato resta agli atti, ma non dice se la ricerca regge con le dispense lette: dice quanto vale finché non lo sono. Da rifare con domande nuove, a lettura finita.
+
+Serviva a sapere se l'85% del 28 dicembre reggesse con margine. Regola scritta prima del sorteggio, sulla versione installata sul PC (`1951d1e`): almeno 36 su 40 per dirlo superato con margine, 34 o 35 di nuovo senza margine, meno di 34 non superato. Domande scritte da Qwen con la stessa richiesta, nessuna scartata, impronta SHA-256 `49dae5eb02a9…` prima della prima ricerca, una ricerca per domanda.
 
 | | Pagina giusta fra le prime cinque |
 |---|---|
@@ -326,7 +328,7 @@ L'uso normale, in cui il modello cerca più volte e apre le pagine, questa volta
 - La traduzione che il modello aggiunge a volte è un elenco di parole invece della domanda. Scritta per intero ha recuperato una delle otto mancate provate.
 - Fondere i due ordini guadagnerebbe da 0 a 5 domande su 100: è dentro il rumore, e scegliere il peso su queste domande vorrebbe dire adattarsi a loro. **La ricerca non è stata cambiata.**
 
-Quello che dice davvero: una ricerca sola trova la pagina esatta circa tre volte su quattro, non più di otto su dieci. Una correzione utile deve far proporre pagine che oggi non arrivano, e va misurata su domande nuove.
+Anche questa diagnosi è sull'indice incompleto: le 13 pagine mai proposte possono essere, in tutto o in parte, pagine non ancora lette. Una correzione alla ricerca non va scelta su questi numeri.
 
 ## Archivio da 1, 5 e 20 GB, 26 dicembre 2026
 
