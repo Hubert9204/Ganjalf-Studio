@@ -427,7 +427,9 @@ def start_evals(
         raise HTTPException(status_code = 400, detail = str(exc)) from exc
     server = supervisor._server()
     if isinstance(server, str):
-        raise HTTPException(status_code = 409, detail = server)
+        raise HTTPException(
+            status_code = 409, detail = "No local chat model is loaded: load one, then try again."
+        )
     model = supervisor._model_name() or "unknown"
     quantization = runner.configuration()["quantization"]
     if quantization and not model.endswith(quantization):
