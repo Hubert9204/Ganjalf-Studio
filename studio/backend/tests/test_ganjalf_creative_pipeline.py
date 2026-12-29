@@ -790,6 +790,31 @@ def test_the_storyboard_is_checked_before_it_is_shown(project):
         )
 
 
+def test_a_scene_that_names_a_clip_must_have_it(storyboard_project):
+    # A new clip was in the words of the opening and not in the scene: its card came out on black.
+    root = storyboard_project
+    clip = _add_asset(root, "assets/generated/snow-1280x720.png", "image", b"x")
+    plain = _add_asset(root, "assets/generated/shop.png", "image", b"y")
+    director.set_brief(str(root), {"goal": "x", "duration_seconds": 5})
+
+    def ask(described, **more):
+        scene = {"id": "s1", "duration_seconds": 5, "card": {"title": "Snow"}, **more}
+        director.set_storyboard(str(root), {"scenes": [{**scene, "description": described}]}, [])
+
+    with pytest.raises(director.PipelineError, match = f"speaks of {clip}.*has no .asset"):
+        ask(f"Snow falls at the window ('{clip}', the first 5 s).")
+    # An id that is also a word, one inside a longer name, and a scene that has its clip are left alone.
+    for described, more in (
+        (f"The door of the {plain}.", {}),
+        (f"Not {clip}-old.", {}),
+        (f"Snow falls ({clip}).", {"asset": clip}),
+    ):
+        try:
+            ask(described, **more)
+        except director.PipelineError as exc:
+            assert "speaks of" not in str(exc), described
+
+
 # --- the specialists ----------------------------------------------------------------------------
 
 

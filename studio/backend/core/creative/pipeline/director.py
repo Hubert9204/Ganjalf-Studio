@@ -359,6 +359,20 @@ def _film_slug(doc: dict) -> str:
     return re.sub(r"[^a-z0-9]+", "-", plain)[:40].strip("-") or "film"
 
 
+def _named_only(doc: dict, scene: dict) -> list[str]:
+    """The pictures and clips a scene names in words and does not have. A clip of snow made for the opening was in
+    its description, not in its ``asset``: the film came out with a dark opening, and it passed the checks."""
+    words = f"{scene.get('description') or ''} {scene.get('title') or ''}"
+    return [
+        str(asset["id"])
+        for asset in doc.get("assets") or []
+        if asset.get("kind") in ("image", "video")
+        # "bottega" is also a word of the user's language; "neve-vetrina-1280x720" is only a name.
+        and re.search(r"[-_\d]", str(asset.get("id") or ""))
+        and re.search(rf"(?<![\w-]){re.escape(str(asset['id']))}(?![\w-])", words)
+    ]
+
+
 def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dict:
     scenes_in = arguments.get("scenes")
     if not isinstance(scenes_in, list) or not scenes_in or len(scenes_in) > MAX_SCENES:
@@ -407,6 +421,12 @@ def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dic
                 raise PipelineError(
                     f"scene {sid}: give an asset (an image or video of the project), a prompt to "
                     "generate one, or a card (an animated title card)"
+                )
+            if not asset_id and not prompt and (told := _named_only(doc, raw)):
+                raise PipelineError(
+                    f"scene {sid}: its description speaks of {' and '.join(told)}, but the scene has no "
+                    "\"asset\", so the card would be on a bare background. Give as asset the one that is on "
+                    "screen, or leave it out of the description if it is not in the scene"
                 )
             try:
                 card = cards.clean(raw["card"]) if raw.get("card") else None
