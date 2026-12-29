@@ -123,6 +123,22 @@ def test_what_is_read_back_is_what_the_next_message_starts_with(monkeypatch):
         assert following.get(same) == sent.get(same)
 
 
+def test_when_the_old_thoughts_are_to_go_a_short_answer_is_read_back_too(monkeypatch):
+    """Without them the whole chat changes: three minutes at the next message, seen live, while nobody was asking."""
+    backend, payloads, read, _gate = _chat(
+        monkeypatch, [_answer("code", "I think.", 10), _answer("ok", "Yes.", 10)], window = 200
+    )
+    _turn(backend, FIRST)
+    _finished()
+    (sent,) = read
+    assert sent["chat_template_kwargs"]["preserve_thinking"] is False
+    _turn(backend, NEXT)
+    following = payloads[1]
+    assert following["messages"][:-1] == sent["messages"][:-1]
+    assert not (following.get("chat_template_kwargs") or {}).get("preserve_thinking")
+    assert len(read) == 1, "they are gone already: only the last answer changes"
+
+
 def test_the_next_message_waits_for_the_rest_of_its_own_reading(monkeypatch):
     backend, payloads, _read, gate = _chat(
         monkeypatch, [_answer("code", "I think.", 5000), _answer("ok", "Yes.", 10)]

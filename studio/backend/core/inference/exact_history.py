@@ -59,6 +59,9 @@ class _Turn:
     answer: str
     tokens: int
     chars: int
+    without_thoughts: bool = (
+        False  # the model no longer read what it had thought in the turns before
+    )
 
 
 class Listening:
@@ -162,6 +165,7 @@ def remember(
     answer: str,
     reasoning: str,
     tokens: int = 0,
+    without_thoughts: bool = False,
 ) -> None:
     """After a turn: ``asked`` is what the page sent, ``sent`` the last request's messages."""
     key = _key(chat, model)
@@ -172,6 +176,7 @@ def remember(
     if not answer.strip():
         return
     turn = _turn(asked, sent, answer, reasoning, tokens)
+    turn.without_thoughts = without_thoughts
     with _lock:
         _turns.pop(key, None)
         _turns[key] = turn
@@ -411,6 +416,14 @@ def recall(chat: Optional[str], model: Any, asked: list[dict]) -> Optional[tuple
     # Turns after the remembered one count too.
     later = _tokens_about(after) if any(m.get("role") != "user" for m in after) else 0
     return [*system, *messages, *after], turn.tokens + later
+
+
+def without_thoughts(chat: Optional[str], model: Any) -> bool:
+    """Whether the old thoughts were already left out of this chat. Then they stay out: without them it is short
+    enough to have them again, and each time the whole chat was read again, to and fro."""
+    with _lock:
+        turn = _turns.get(_key(chat, model) or ())
+    return turn is not None and turn.without_thoughts
 
 
 def clear_for_tests() -> None:

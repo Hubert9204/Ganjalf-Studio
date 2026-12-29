@@ -26,7 +26,9 @@ TOOLS = [
 
 
 @pytest.fixture(autouse = True)
-def _empty():
+def _empty(monkeypatch):
+    # The fake engine has only the answers a test gives it (test_ganjalf_read_ahead.py has its own).
+    monkeypatch.setenv("GANJALF_READ_AHEAD", "0")
     exact_history.clear_for_tests()
     yield
     exact_history.clear_for_tests()
@@ -134,6 +136,22 @@ def test_past_half_the_window_the_old_thoughts_go(monkeypatch):
     backend, payloads, _ = _first_turn(monkeypatch, used = 2500, more = [_answer("Nothing.")])
     _turn(backend, _as_the_page_sends_it())
     assert payloads[2]["chat_template_kwargs"]["preserve_thinking"] is False
+
+
+def test_old_thoughts_once_gone_do_not_come_back(monkeypatch):
+    """Without them the chat is under half the window again: they came back, and had it all read, turn after turn."""
+    more = [_answer("Two.", "Short now.", used = 900), _answer("Three.")]
+    backend, payloads, _ = _first_turn(monkeypatch, used = 2500, more = more)
+    _turn(backend, _as_the_page_sends_it())
+    _turn(
+        backend,
+        _as_the_page_sends_it(
+            {"role": "user", "content": "and now?"},
+            {"role": "assistant", "content": "Two."},
+            {"role": "user", "content": "go on"},
+        ),
+    )
+    assert [p["chat_template_kwargs"]["preserve_thinking"] for p in payloads[2:]] == [False, False]
 
 
 def test_after_a_model_load_the_thoughts_are_there_from_the_first_message(monkeypatch):

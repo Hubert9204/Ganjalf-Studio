@@ -41407,11 +41407,15 @@ class LlamaCppBackend:
             )
             else None
         )
+        _preserve_asked = preserve_thinking
         if _exact_turn is not None:
             conversation, _tokens_then = _exact_turn
             if (
                 getattr(self, "_supports_preserve_thinking", False)
                 and enable_thinking is not False
+                and not exact_history.without_thoughts(
+                    thread_id, getattr(self, "_model_identifier", None)
+                )
                 and _tokens_then * 2 < (self._effective_context_length or 0)
             ):
                 # What it thought stays while there is room: without it the prompt would change from
@@ -41434,6 +41438,12 @@ class LlamaCppBackend:
             < (self._effective_context_length or 0)
         ):
             preserve_thinking = True
+        # Ganjalf: whether the model reads this chat without what it had thought in the turns before.
+        _without_thoughts = (
+            bool(getattr(self, "_supports_preserve_thinking", False))
+            and not preserve_thinking
+            and any(message.get("role") == "assistant" for message in conversation)
+        )
         # Seeded with tool results an explicit skill load relies on, so fitting keeps them.
         _rolling_anchor_ids: set[int] = set(instruction_anchor_ids or ())
         # Recall once per request, or each refit stacks more recalled turns.
@@ -43856,9 +43866,20 @@ class LlamaCppBackend:
                                 content_accum,
                                 reasoning_accum,
                                 _now.get("context_tokens") or 0,
+                                _without_thoughts,
                             )
                             # Ganjalf: what the next message would have to read again is read now.
                             _tokens_now = _now.get("context_tokens") or 0
+                            _thinks = (
+                                getattr(self, "_supports_preserve_thinking", False)
+                                and enable_thinking is not False
+                            )
+                            _room = _tokens_now * 2 < (self._effective_context_length or 0)
+                            # From the next message on the old thoughts go: all of the chat changes, and a
+                            # short answer is no reason to wait for the message (seen live: three minutes).
+                            _all_changes = _thinks and not (
+                                _room or _without_thoughts or _preserve_asked
+                            )
                             read_ahead.start(
                                 self,
                                 f"{self.base_url}/v1/chat/completions",
@@ -43869,15 +43890,17 @@ class LlamaCppBackend:
                                         _markup_cache,
                                         self.markup_profile,
                                     )[0],
-                                    True
-                                    if getattr(self, "_supports_preserve_thinking", False)
-                                    and enable_thinking is not False
-                                    and _tokens_now * 2 < (self._effective_context_length or 0)
+                                    False
+                                    if _all_changes
+                                    else True
+                                    if _thinks and _room and not _without_thoughts
                                     else None,
                                 )
                                 if thread_id
                                 else None,
-                                (_iter_usage or {}).get("completion_tokens") or 0,
+                                read_ahead.MIN_ANSWER_TOKENS
+                                if _all_changes
+                                else (_iter_usage or {}).get("completion_tokens") or 0,
                             )
                         elif cancel_event is None or not cancel_event.is_set():
                             exact_history.forget(
@@ -46234,6 +46257,7 @@ class LlamaCppBackend:
                                     _context_usage_event(_metadata_usage, _metadata_timings) or {}
                                 ).get("context_tokens")
                                 or 0,
+                                _without_thoughts,
                             )
                         elif cancel_event is None or not cancel_event.is_set():
                             exact_history.forget(
