@@ -127,6 +127,7 @@ from utils.current_date_prompt_settings import strip_current_date_update_note
 from utils.host_policy import _literal_ip_address
 from core.inference.providers import _metadata_host as _provider_metadata_host
 from utils import sandbox_memory_limit, tool_result_limit
+from core.inference.library_probe import libraries_asked_for
 from core.inference import tool_facts
 from core.inference.tool_confinement import ToolConfinementUnavailable, account_confinement
 from integrations.unreal import CALL_GUIDE as UNREAL_CALL_GUIDE
@@ -9795,6 +9796,14 @@ def _python_is_high_risk(code: str) -> bool:
             if _python_is_high_risk(inner):
                 return True
             continue
+        if name == "__import__":
+            # A loop over names written in the program, to see which libraries are there.
+            asked = libraries_asked_for(node, _tree_nodes(tree))
+            if asked is not None and not any(
+                word.split(".")[0] in _AUTO_UNSAFE_PY_MODULES | _PY_PROCESS_MODULES
+                for word in asked
+            ):
+                continue
         return True
     return False
 
