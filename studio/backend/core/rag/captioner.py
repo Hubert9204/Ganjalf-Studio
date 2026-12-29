@@ -95,6 +95,25 @@ def _direct_llama_slot():
         return contextlib.nullcontext()
 
 
+# Asks llama-server to say, with the last words, which slot it worked in.
+SAY_SLOT = {"verbose": True, "response_fields": ["id_slot"]}
+
+
+def forget_picture(base_url: str, last: object) -> bool:
+    """Empties the slot a picture was read in; `last` is the answer, or its last piece. No picture is asked
+    about twice, yet the engine keeps the context of each (about 220 MB on a 35B model) and makes room by
+    dropping the oldest: after forty pages read while nobody works, the chats that were open are gone."""
+    try:
+        from routes.inference import get_llama_cpp_backend
+
+        backend = get_llama_cpp_backend()
+        slot = backend.decode_slot_from_chunk(last)
+        return slot is not None and backend.release_idle_chat_slot(base_url, slot)
+    except Exception:  # noqa: BLE001 - tidying up must never break ingestion
+        logger.debug("the slot of a picture was not emptied", exc_info = True)
+        return False
+
+
 class CutShort(str):
     """An answer the model did not end: max_tokens, or a server that does not say why it stopped."""
 
@@ -131,6 +150,7 @@ def _vision_complete(
         "stream": False,
         # Off: thinking models would spend the budget reasoning, returning "".
         "chat_template_kwargs": {"enable_thinking": False},
+        **SAY_SLOT,
     }
     try:
         with _direct_llama_slot():
@@ -143,7 +163,9 @@ def _vision_complete(
                 trust_env = False,
             )
             r.raise_for_status()
-            choice = r.json()["choices"][0]
+            answer = r.json()
+            forget_picture(base_url, answer)
+            choice = answer["choices"][0]
             text = choice["message"]["content"]
         text = text.strip()
         # The words that came are used; whoever keeps them must know that the page goes on.

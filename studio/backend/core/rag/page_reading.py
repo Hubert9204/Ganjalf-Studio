@@ -525,6 +525,7 @@ class _Answer:
     def __init__(self) -> None:
         self.words: list[str] = []
         self.finish: Optional[str] = None
+        self.last: Optional[dict] = None
 
     @property
     def text(self) -> str:
@@ -560,6 +561,7 @@ async def _transcribe(
         "stream": True,
         # A thinking model would spend the page's words on its thoughts.
         "chat_template_kwargs": {"enable_thinking": False},
+        **captioner.SAY_SLOT,
     }
     # trust_env=False: the model is on this computer, whatever proxy the environment names.
     async with (
@@ -572,7 +574,10 @@ async def _transcribe(
         async for line in stream.aiter_lines():
             if not line.startswith("data: ") or line == "data: [DONE]":
                 continue
-            choice = (json.loads(line[6:]).get("choices") or [{}])[0]
+            piece = json.loads(line[6:])
+            choice = (piece.get("choices") or [{}])[0]
+            if "__verbose" in piece:
+                answer.last = piece
             if asked:
                 _looking_seconds, asked = time.monotonic() - asked, 0.0
             answer.words.append((choice.get("delta") or {}).get("content") or "")
@@ -616,7 +621,10 @@ def _ask(
                 await asyncio.gather(task, return_exceptions = True)
 
     with captioner._direct_llama_slot():
-        return asyncio.run(ask())
+        answer = asyncio.run(ask())
+        if answer is not None and answer.finish:
+            captioner.forget_picture(endpoint[0], answer.last)
+        return answer
 
 
 def _chat_busy() -> bool:
