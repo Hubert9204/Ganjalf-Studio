@@ -1075,3 +1075,48 @@ def test_the_pages_left_go_down_while_a_long_document_is_read(tmp_path, rag_conn
     assert page_reading.left_to_read(rag_conn) == {"documents": 1, "pages": 1}
     page_reading._keep(rag_conn, sha256, 2, "a part", False)
     assert page_reading.left_to_read(rag_conn)["pages"] == 1, "a part is still to read"
+
+
+def test_the_slower_the_engine_looks_the_longer_it_waits_for_quiet(
+    tmp_path, rag_conn, words, model, monkeypatch
+):
+    """Half a minute for a picture on a processor, and a message that comes then waits for all of it: twenty seconds
+    after an answer it began, while the answer was being read."""
+    monkeypatch.setattr(page_reading, "_looking_seconds", 0.0)
+    model.loaded["on"] = False
+    _index(_all_ink(tmp_path / "x.pdf"), rag_conn)
+    model.loaded["on"] = True
+    page_reading.start()
+    _wait()
+    assert 0 < page_reading._looking_seconds < 5, "measured on the page just read"
+    monkeypatch.setattr(page_reading, "_QUIET_SECONDS", 20.0)
+    for looking, quiet in ((0.0, 20.0), (2.0, 20.0), (33.0, 198.0), (90.0, 300.0)):
+        monkeypatch.setattr(page_reading, "_looking_seconds", looking)
+        assert page_reading.quiet_seconds() == quiet
+
+
+def test_who_begins_to_write_stops_the_page_under_way(
+    tmp_path, rag_conn, words, model, monkeypatch
+):
+    monkeypatch.setattr(page_reading, "_writing_until", 0.0)
+    monkeypatch.setattr(page_reading, "_WRITING_SECONDS", 1.5)
+    model.way.update(pause = 0.3, text = "copper " * 40)
+    model.loaded["on"] = False
+    document_id = _index(_all_ink(tmp_path / "x.pdf"), rag_conn)
+    model.loaded["on"] = True
+    page_reading.start()
+    until = time.monotonic() + 10
+    while not model.seen and time.monotonic() < until:
+        time.sleep(0.05)
+    began, seen = time.monotonic(), len(model.seen)
+    page_reading.somebody_writes()
+    while not model.way["left"] and time.monotonic() < until:
+        time.sleep(0.05)
+    assert model.way["left"] == 1 and time.monotonic() - began < 1.5
+    assert len(model.seen) == seen, "no other page is begun meanwhile"
+    model.way.update(pause = 0.0)
+    _wait()
+    assert time.monotonic() - began >= 1.5
+    assert (
+        store.get_document(rag_conn, document_id)["pages_to_read"] == "[]"
+    ), "and it is read after"

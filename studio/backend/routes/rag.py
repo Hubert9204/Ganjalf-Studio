@@ -1388,6 +1388,13 @@ def passages_still_there(
         conn.close()
 
 
+@router.post("/writing", status_code = 204)
+def somebody_writes(subject: str = Depends(get_current_subject)) -> None:
+    """The first letters of a message: pages are not read from their pictures while it is written."""
+    from core.rag import page_reading
+    page_reading.somebody_writes()
+
+
 @router.post("/search")
 def search(payload: SearchRequest, subject: str = Depends(get_current_subject)) -> dict:
     _require_rag()

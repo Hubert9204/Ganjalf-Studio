@@ -449,6 +449,7 @@ import {
   projectWorkCount,
 } from "@/features/rag/api/rag-api";
 import { useRagAvailabilityStore } from "@/features/rag/api/rag-availability";
+import { somebodyWrites } from "@/features/rag/lib/somebody-writes";
 import { ThreadDocumentsBar } from "@/features/rag/components/thread-documents-bar";
 import { KnowledgeBaseComposerButton } from "@/features/rag/components/knowledge-base-composer-button";
 import { useUserProfileStore } from "@/features/profile/stores/user-profile-store";
@@ -6412,9 +6413,10 @@ const Composer: FC<{
                 onScrollCapture={(event) =>
                   markComposerScrollEdges(event.currentTarget)
                 }
-                onInputCapture={(event) =>
-                  markComposerScrollEdges(event.currentTarget)
-                }
+                onInputCapture={(event) => {
+                  markComposerScrollEdges(event.currentTarget);
+                  somebodyWrites();
+                }}
                 onFocusCapture={(event) =>
                   markComposerScrollEdges(event.currentTarget)
                 }

@@ -47,6 +47,13 @@ _AT_ONCE = 20
 _MOSTLY_DRAWN = 0.9
 _LONG_SCAN = 60
 _QUIET_SECONDS = 20.0
+# While the engine looks at a picture nothing stops it, and a message that comes then waits for the end of it: a
+# moment on a graphics card, half a minute on a processor. Seen live: 33 seconds before the first word, at almost
+# every message, since twenty seconds is less than one takes to read an answer. The slower it is, the longer the quiet.
+_QUIET_TIMES = 6
+_MOST_QUIET_SECONDS = 300.0
+# Somebody has begun to write: no page is begun, and the one under way is left.
+_WRITING_SECONDS = 30.0
 _PAGE_SECONDS = 240.0
 # Of one page: each time with twice the time and the length. Kept across restarts.
 _MAX_TRIES = 3
@@ -84,6 +91,19 @@ _VOWEL = re.compile(r"[aeiouyàèéìòù]", re.IGNORECASE)
 
 _jobs: dict[str, "_Job"] = {}
 _lock = threading.Lock()
+# How long the engine last looked at a picture before its first word, of any account: the engine is one.
+_looking_seconds = 0.0
+_writing_until = 0.0
+
+
+def quiet_seconds() -> float:
+    return max(_QUIET_SECONDS, min(_MOST_QUIET_SECONDS, _QUIET_TIMES * _looking_seconds))
+
+
+def somebody_writes() -> None:
+    """A message is being written, by anybody: the engine must be free when it comes."""
+    global _writing_until
+    _writing_until = time.monotonic() + _WRITING_SECONDS
 
 
 class _Stopped(Exception):
@@ -98,7 +118,7 @@ class _Job:
         self.quiet_since = time.monotonic()
 
     def chat_busy(self) -> bool:
-        busy = _chat_busy()
+        busy = _chat_busy() or time.monotonic() < _writing_until
         if busy:
             self.quiet_since = time.monotonic()
         return busy
@@ -521,6 +541,8 @@ async def _transcribe(
 ) -> None:
     import httpx
 
+    global _looking_seconds
+    asked = time.monotonic()
     base_url, model = endpoint
     payload = {
         "model": model,
@@ -551,6 +573,8 @@ async def _transcribe(
             if not line.startswith("data: ") or line == "data: [DONE]":
                 continue
             choice = (json.loads(line[6:]).get("choices") or [{}])[0]
+            if asked:
+                _looking_seconds, asked = time.monotonic() - asked, 0.0
             answer.words.append((choice.get("delta") or {}).get("content") or "")
             answer.finish = choice.get("finish_reason") or answer.finish
 
@@ -606,7 +630,7 @@ def _wait_for_quiet(job: _Job) -> None:
     while True:
         if job.stop.is_set() or account_is_retired():
             raise _Stopped
-        if not job.chat_busy() and time.monotonic() - job.quiet_since >= _QUIET_SECONDS:
+        if not job.chat_busy() and time.monotonic() - job.quiet_since >= quiet_seconds():
             return
         job.stop.wait(1.0)
 
