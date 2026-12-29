@@ -82,13 +82,15 @@ def composer(page):
     return page.locator("form textarea").first
 
 
-def assert_unsent(posts):
+def assert_unsent(posts, typed = False):
+    """``typed``: the test wrote in the box, and only that a message is being written is told, never the text."""
     allowed = {
         "/api/auth/login",
         "/api/auth/change-password",
         "/api/auth/refresh",
         "/api/settings/chat-preferences/migrate",
         "/api/chat/sidebar/rows",
+        *(["/api/rag/writing"] if typed else []),
     }
     assert not set(posts) - allowed, f"Unexpected automatic action: {set(posts) - allowed}"
 
@@ -132,7 +134,7 @@ def run(browser):
             "button", name = "Pasted text: my unsent pasted file.txt. Show in text field", exact = True
         )
     ).to_have_count(1)
-    assert_unsent(posts)
+    assert_unsent(posts, typed = True)
     context.close()
     print("PASS existing text/files preserved, isolated query edits survive reload", flush = True)
 
@@ -156,7 +158,7 @@ def run(browser):
     page.wait_for_timeout(400)
     assert page.evaluate(f"localStorage.getItem('{NEW_DRAFT}')") == "message typed before the query"
     assert page.evaluate(QUERY_KEYS) == []
-    assert_unsent(posts)
+    assert_unsent(posts, typed = True)
     context.close()
     print("PASS temporary query is visible and memory-only", flush = True)
 
@@ -191,7 +193,7 @@ def run(browser):
     page.get_by_role("button", name = "Login", exact = True).click()
     expect(composer(page)).to_have_value("reopened edit", timeout = 20000)
     assert "new=query-" in page.url, page.url
-    assert_unsent(posts)
+    assert_unsent(posts, typed = True)
     context.close()
     print("PASS a reopened query chat keeps its text through sign-in", flush = True)
 
