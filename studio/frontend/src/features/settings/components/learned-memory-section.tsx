@@ -1,3 +1,4 @@
+import { say } from "@/i18n/say";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -148,8 +149,8 @@ export function LearnedMemorySection() {
   return (
     <div ref={ref}>
       <SettingsSection
-        title="Memory"
-        description="Remember your preferences and project details across chats."
+        title={say("Memory")}
+        description={say("Remember your preferences and project details across chats.")}
       >
         <MemoryEditor
           key={`${projectId}:${threadId}:${incognito}`}
@@ -162,11 +163,11 @@ export function LearnedMemorySection() {
                 setProjectId(value === "personal" ? "" : value)
               }
             >
-              <SelectTrigger aria-label="Memories for" className="w-48">
+              <SelectTrigger aria-label={say("Memories for")} className="w-48">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent align="end">
-                <SelectItem value="personal">Personal</SelectItem>
+                <SelectItem value="personal">{say("Personal")}</SelectItem>
                 {projects.map((project) => (
                   <SelectItem key={project.id} value={project.id}>
                     {project.name}
@@ -281,11 +282,11 @@ function MemoryEditor({
   return (
     <div className="flex flex-col">
       <SettingsRow
-        label="Use memory"
-        description="Use saved memories and remember useful details as you chat. Turning this off keeps your saved memories."
+        label={say("Use memory")}
+        description={say("Use saved memories and remember useful details as you chat. Turning this off keeps your saved memories.")}
       >
         <Switch
-          aria-label="Use memory"
+          aria-label={say("Use memory")}
           disabled={!memory || busy}
           checked={memory?.enabled ?? false}
           onCheckedChange={(enabled) => void save({ enabled })}
@@ -293,11 +294,11 @@ function MemoryEditor({
       </SettingsRow>
       {threadId && (
         <SettingsRow
-          label="Memory in this chat"
-          description="Controls reading and saving facts in the current chat."
+          label={say("Memory in this chat")}
+          description={say("Controls reading and saving facts in the current chat.")}
         >
           <Switch
-            aria-label="Memory in this chat"
+            aria-label={say("Memory in this chat")}
             disabled={!memory?.enabled || busy}
             checked={Boolean(memory?.enabled && memory.thread_enabled)}
             onCheckedChange={(threadEnabled) =>
@@ -306,11 +307,10 @@ function MemoryEditor({
           />
         </SettingsRow>
       )}
-      <SettingsRow label="Memories for">{scopeControl}</SettingsRow>
+      <SettingsRow label={say("Memories for")}>{scopeControl}</SettingsRow>
       {omitted > 0 && (
         <p aria-live="polite" className="text-xs">
-          {omitted} older memories won't be included in this chat because its
-          context is small.
+          {say("Older memories left out of this chat because its context is small: {count}", { count: omitted })}
         </p>
       )}
       {memory &&
@@ -333,7 +333,7 @@ function MemoryEditor({
                 document.getElementById(factId)?.focus();
               }}
             >
-              Edit
+              {say("Edit")}
             </Button>
             <Button
               variant="ghost"
@@ -341,28 +341,27 @@ function MemoryEditor({
               disabled={busy}
               onClick={() => void deleteMemory(entryKey)}
             >
-              Delete
+              {say("Delete")}
             </Button>
           </div>
         ))}
       {memory && count === 0 && (
         <p className="py-3 text-xs text-muted-foreground">
-          No saved memories yet. Add one below, or ask the model to remember
-          something when memory is on.
+          {say("No saved memories yet. Add one below, or ask the model to remember something when memory is on.")}
         </p>
       )}
       <div className="flex flex-col gap-2 py-3">
         <label htmlFor={factId} className="text-sm font-medium">
           {draft.kind === "edit"
-            ? "Edit memory"
-            : "What would you like remembered?"}
+            ? say("Edit memory")
+            : say("What would you like remembered?")}
         </label>
         <Textarea
           id={factId}
           fieldSizing="fixed"
           rows={3}
           className="max-h-[calc(240px*var(--ui-space-scale,1))] resize-y text-sm md:text-sm"
-          placeholder="e.g. I prefer concise answers with code examples."
+          placeholder={say("e.g. I prefer concise answers with code examples.")}
           value={draft.value}
           disabled={!memory || busy}
           onChange={(event) =>
@@ -371,9 +370,9 @@ function MemoryEditor({
         />
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           <span className="text-xs tabular-nums text-muted-foreground">
-            {count} {count === 1 ? "memory" : "memories"}
+            {say("Memories: {count}", { count })}
             {memory && count > 0
-              ? ` · ${Math.round((memory.used_bytes / memory.max_bytes) * 100)}% full`
+              ? ` · ${say("{percent}% full", { percent: Math.round((memory.used_bytes / memory.max_bytes) * 100) })}`
               : ""}
           </span>
           <div className="ml-auto flex items-center gap-2">
@@ -383,7 +382,7 @@ function MemoryEditor({
                 disabled={busy}
                 onClick={() => setDraft(newMemoryDraft())}
               >
-                Cancel
+                {say("Cancel")}
               </Button>
             )}
             <Button
@@ -392,19 +391,18 @@ function MemoryEditor({
               onClick={() => void saveDraft()}
             >
               {busy
-                ? "Saving…"
+                ? say("Saving…")
                 : draft.kind === "edit"
-                  ? "Save changes"
-                  : "Add memory"}
+                  ? say("Save changes")
+                  : say("Add memory")}
             </Button>
           </div>
         </div>
         <p className="text-xs text-muted-foreground">
           {memory && !memory.enabled
-            ? "Memory is off. Turn it on to use these in your chats. "
+            ? `${say("Memory is off. Turn it on to use these in your chats.")} `
             : ""}
-          Deleting a chat doesn't delete its saved memories. Temporary chats
-          never use memory.
+          {say("Deleting a chat doesn't delete its saved memories. Temporary chats never use memory.")}
         </p>
         {count > 0 && (
           <div className="flex justify-end">
@@ -414,7 +412,7 @@ function MemoryEditor({
               disabled={busy}
               onClick={() => setConfirmClear(true)}
             >
-              Delete all memories
+              {say("Delete all memories")}
             </Button>
           </div>
         )}
@@ -428,17 +426,16 @@ function MemoryEditor({
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
-              Delete all {projectId ? "project" : "personal"} memories?
+              {projectId ? say("Delete all project memories?") : say("Delete all personal memories?")}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              This removes all saved memories{" "}
-              {projectId ? "for this project" : "from your personal memory"}.
-              Your chats and custom instructions will stay. This can't be
-              undone.
+              {projectId
+                ? say("This removes all saved memories of this project. Your chats and custom instructions will stay. This can't be undone.")
+                : say("This removes all your personal memories. Your chats and custom instructions will stay. This can't be undone.")}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{say("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               onClick={() => {
@@ -447,7 +444,7 @@ function MemoryEditor({
                 });
               }}
             >
-              Delete memories
+              {say("Delete memories")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
