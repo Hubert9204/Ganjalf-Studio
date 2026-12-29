@@ -39,6 +39,9 @@ MAX_CHARS = 48_000_000  # pictures included, as base64
 # After a Stop the server may have a few words the page never got.
 _LATE_CHARS = 200
 
+# How an empty result comes back: as the page writes it, or as a request's messages are made ready.
+_EMPTY = ("", '{"result":""}', "(no output)")
+
 _lock = threading.Lock()
 _turns: "OrderedDict[tuple, _Turn]" = OrderedDict()
 # The request each chat has in hand, or had when it was stopped.
@@ -284,9 +287,27 @@ def _difference(turn: _Turn, before: list[dict]) -> str:
     ):
         return "what the user wrote"
     shown = _tool_names(before)
-    if shown != turn.tools:
+    # A repeated call is not run and the model's history has no trace of it, but its card had begun: the page
+    # closes it empty and sends it back.
+    if shown != turn.tools and _tool_names(_without_unrun(before, turn)) != turn.tools:
         return f"the tools used ({_unlike(shown, turn.tools)})"
     return ""
+
+
+def _without_unrun(before: list[dict], turn: _Turn) -> list[dict]:
+    """``before`` without the calls that came back empty and that the model's history does not know."""
+    known = {call.get("id") for m in turn.messages for call in m.get("tool_calls") or []}
+    empty = {
+        m.get("tool_call_id")
+        for m in _of(before, "tool")
+        if _text(m.get("content")) in _EMPTY and m.get("tool_call_id") not in known
+    }
+    return [
+        {**m, "tool_calls": [c for c in m["tool_calls"] if c.get("id") not in empty]}
+        if m.get("tool_calls")
+        else m
+        for m in before
+    ]
 
 
 def _unlike(page: list[str], model: list[str]) -> str:

@@ -450,3 +450,76 @@ def test_past_midnight_the_chat_is_not_read_again(monkeypatch):
     _turn(backend, [{"role": "system", "content": day.format("2026-12-29")}, *chat])
     third = payloads[2]["messages"]
     assert third[: len(second)] == second and third[-1]["content"] == "go on"
+
+
+def _in_pieces(code, call_id):
+    """A call the way llama-server streams it: its card begins before the server knows it is a repeat."""
+    whole = json.dumps({"code": code})
+    call = {"index": 0, "id": call_id, "type": "function"}
+    return [
+        _sse({"tool_calls": [{**call, "function": {"name": "python", "arguments": ""}}]}),
+        *(
+            _sse({"tool_calls": [{"index": 0, "function": {"arguments": whole[at : at + 40]}}]})
+            for at in range(0, len(whole), 40)
+        ),
+        _done(),
+    ]
+
+
+def test_a_repeated_call_that_was_not_run_does_not_read_the_chat_again(monkeypatch):
+    """Its card had begun, so the page closes it empty and sends it back; the model never had a result."""
+    code = "save(" + "1, " * 200 + ")"
+    payloads: list[dict] = []
+    rounds = [_in_pieces(code, f"call_{n}") for n in range(3)]
+    backend = _make_backend(monkeypatch, [*rounds, _answer("Saved."), _answer("Then.")], payloads)
+    backend._effective_context_length = 40960
+    _record_tool_calls(monkeypatch, "done")
+    asked = [{"role": "system", "content": "S"}, {"role": "user", "content": "save it"}]
+    ended = [e for e in _turn(backend, asked) if e.get("type") == "tool_end"]
+    ran = exact_history._tool_names(payloads[-1]["messages"])
+    assert len(ended) > len(ran), "every card was a call that ran: nothing to test"
+    page = list(asked)
+    for event in ended:
+        call = {
+            "id": event["tool_call_id"],
+            "type": "function",
+            "function": {"name": "python", "arguments": json.dumps({"code": code})},
+        }
+        said = event["result"] or '{"result":""}'
+        page += [
+            {"role": "assistant", "content": None, "tool_calls": [call]},
+            {"role": "tool", "name": "python", "tool_call_id": call["id"], "content": said},
+        ]
+    page += [{"role": "assistant", "content": "Saved."}, {"role": "user", "content": "and then?"}]
+    before = payloads[-1]["messages"]
+    _turn(backend, page)
+    now = payloads[-1]["messages"]
+    assert now[: len(before)] == before
+    assert exact_history._tool_names(now) == ran
+
+
+def test_a_turn_out_of_tool_rounds_is_remembered_too(monkeypatch):
+    """The answer is then asked for in a pass of its own, which left nothing behind."""
+    codes = [f"step({n})" for n in range(4)]
+    payloads: list[dict] = []
+    rounds = [
+        _structured_tool_call("python", {"code": code}, f"call_{n}") for n, code in enumerate(codes)
+    ]
+    backend = _make_backend(monkeypatch, [*rounds, _answer("Four."), _answer("Then.")], payloads)
+    backend._effective_context_length = 40960
+    _record_tool_calls(monkeypatch, "done")
+    asked = [{"role": "system", "content": "S"}, {"role": "user", "content": "go"}]
+    _turn(backend, asked)
+    before = payloads[-1]["messages"]
+    assert payloads[-1].get("tool_choice") == "none", "the rounds did not run out: nothing to test"
+    page = list(asked)
+    for n, code in enumerate(codes):
+        function = {"name": "python", "arguments": json.dumps({"code": code})}
+        call = {"id": f"call_{n}", "type": "function", "function": function}
+        page += [
+            {"role": "assistant", "content": None, "tool_calls": [call]},
+            {"role": "tool", "name": "python", "tool_call_id": call["id"], "content": "done"},
+        ]
+    page += [{"role": "assistant", "content": "Four."}, {"role": "user", "content": "and then?"}]
+    _turn(backend, page)
+    assert payloads[-1]["messages"][: len(before)] == before

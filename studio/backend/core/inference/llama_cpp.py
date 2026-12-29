@@ -46216,6 +46216,29 @@ class LlamaCppBackend:
                             yield {"type": "status", "text": "", "new_pass": True}
                             _last_emitted = _FINAL_ANSWER_TOOL_LIMIT_MESSAGE
                             yield {"type": "content", "text": _last_emitted}
+                        # Ganjalf: a turn that ends here is remembered as the loop's own are (exact_history.py).
+                        if (
+                            _metadata_finish_reason == "stop"
+                            and not (_final_length_continuations or _final_call_retried)
+                            and not (_loop_cut or continue_final_message)
+                            and not _answer_is_call_only(answer_text)
+                        ):
+                            exact_history.remember(
+                                thread_id,
+                                getattr(self, "_model_identifier", None),
+                                _asked_messages,
+                                conversation,
+                                answer_text,
+                                reasoning_text,
+                                (
+                                    _context_usage_event(_metadata_usage, _metadata_timings) or {}
+                                ).get("context_tokens")
+                                or 0,
+                            )
+                        elif cancel_event is None or not cancel_event.is_set():
+                            exact_history.forget(
+                                thread_id, getattr(self, "_model_identifier", None)
+                            )
                         _cut = _quote_cut_event(
                             reasoning_text,
                             answer_text,
