@@ -16,8 +16,9 @@ from typing import Any, Callable
 
 from .programs import EngineeringError
 
-BASE = ("m", "kg", "s", "A", "K", "mol", "cd")
-_NONE = (0.0,) * 7
+# Money is a quantity like the others: what a kWh costs times the kWh is euros, and never watts.
+BASE = ("m", "kg", "s", "A", "K", "mol", "cd", "EUR")
+_NONE = (0.0,) * len(BASE)
 _MAX_STEPS = 40
 _MAX_CORNERS = 10
 
@@ -30,7 +31,7 @@ TOOL = {
             "quantities instead of working it out in your head. Units are checked, so a wrong formula "
             "often shows by itself. Each step is 'name = expression', later steps use the names of the "
             "earlier ones, and every quantity needs one; add 'in unit' to choose the unit of the result. Every number needs its unit: "
-            "4.7 kohm, 100 nF, 10 V/us, 25 degC. Write a given value as the question has it, 10 m and not "
+            "4.7 kohm, 100 nF, 10 V/us, 25 degC, 0.28 EUR/kWh. Write a given value as the question has it, 10 m and not "
             "10e-3 m: the tool converts. Check the values it says back against the question. Functions: sqrt exp ln log10 sin cos tan atan atan2 "
             "(radians, or 30 deg) abs min max parallel(a, b, ...) db(ratio of amplitudes) dbp(ratio of "
             "powers), e12 e24 e96 (nearest standard value). Constants: pi q_e k_B eps0 mu0 c0 g0 N_A "
@@ -103,6 +104,7 @@ class Quantity:
 
 
 _PER_KELVIN = BASE.index("K")
+_EUR = BASE.index("EUR")
 
 
 def _dims(**powers: float) -> tuple[float, ...]:
@@ -122,6 +124,7 @@ _UNITS: dict[str, tuple[float, tuple[float, ...], bool]] = {
     "K": (1, _dims(K = 1), True),
     "mol": (1, _dims(mol = 1), True),
     "cd": (1, _dims(cd = 1), False),
+    "EUR": (1, _dims(EUR = 1), False),
     "V": (1, _V, True),
     "W": (1, _W, True),
     "VA": (1, _W, True),
@@ -166,6 +169,7 @@ _ALIASES = {
     "%": "percent",
     "°": "deg",
     "l": "L",
+    **dict.fromkeys(("\u20ac", "euro", "euros"), "EUR"),
     **dict.fromkeys(("days", "giorno", "giorni"), "day"),
     **dict.fromkeys(("hour", "hours", "ora", "ore"), "h"),
     **dict.fromkeys(("minute", "minutes", "minuto", "minuti"), "min"),
@@ -200,7 +204,26 @@ _CONSTANTS = {
     "h_P": Quantity(6.62607015e-34, _dims(kg = 1, m = 2, s = -1)),
 }
 # What a result is shown in when no unit is asked for. 1/s stays 1/s: it may be an angular frequency.
-_SHOWN = ("V", "A", "ohm", "F", "H", "W", "J", "N", "Pa", "T", "Wb", "C", "S", "s", "m", "K", "mol")
+_SHOWN = (
+    "V",
+    "A",
+    "ohm",
+    "F",
+    "H",
+    "W",
+    "J",
+    "N",
+    "Pa",
+    "T",
+    "Wb",
+    "C",
+    "S",
+    "s",
+    "m",
+    "K",
+    "mol",
+    "EUR",
+)
 
 
 def unit(name: str) -> Quantity:
@@ -435,12 +458,12 @@ _FUNCTIONS: dict[str, tuple[int, int, Callable[..., Quantity]]] = {
 
 # ---------------------------------------------------------------- reading an expression
 
-_WORD = r"[A-Za-z\u00b5\u03bc\u03a9\u2126°%][\w\u03a9\u2126]*(?![\w(])"
+_WORD = r"[A-Za-z\u00b5\u03bc\u03a9\u2126°%\u20ac][\w\u03a9\u2126]*(?![\w(])"
 _FACTOR = rf"{_WORD}(?:\*\*-?\d+)?"
 # A number, its unit, and what is written against it without spaces: 0.017 ohm*mm^2/m, 0.6 W/(m*K).
 _NUMBER_UNIT = re.compile(
     r"(?<![\w.])((?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)"
-    r"(?:\s*(degC|[A-Za-z\u00b5\u03bc\u03a9\u2126°%][A-Za-z\u03a9\u2126]*)(?:\*\*(-?\d+))?"
+    r"(?:\s*(degC|[A-Za-z\u00b5\u03bc\u03a9\u2126°%\u20ac][A-Za-z\u03a9\u2126]*)(?:\*\*(-?\d+))?"
     rf"((?:[*/](?:{_FACTOR}|\({_FACTOR}(?:[*/]{_FACTOR})*\)))*))?"
 )
 _NAMES = re.compile(_WORD)
@@ -734,6 +757,12 @@ def show(
         return f"{_number(quantity.value / size.value)} {wanted}"
     if quantity.plain:
         return _number(quantity.value)
+    if quantity.dims[_EUR]:
+        # Nobody says kEUR, nor euros a joule: as a bill or a price list has it.
+        for name in ("EUR", "EUR/kWh", "EUR/day"):
+            below = unit(name[4:]) if name[4:] else Quantity(1.0)
+            if quantity.dims == tuple(e - b for e, b in zip(_dims(EUR = 1), below.dims)):
+                return f"{_number(quantity.value * below.value)} {name}"
     name = dims_text(quantity.dims)
     if name not in _SHOWN or name == "K" or quantity.value == 0:
         return f"{_number(quantity.value)} {name}"

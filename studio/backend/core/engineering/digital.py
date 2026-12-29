@@ -44,7 +44,7 @@ _OUT_OF_BOUNDS = re.compile(r"bound check failure at ([\w.-]+):(\d+)")
 # Seen live: ten minutes of thought on how wide `a * 2` is, of which GHDL gives only the line.
 _BOUNDS = (
     " In a bound check failure a value did not fit where it goes, or an index was out of its range. Nothing is cut or "
-    "widened by itself: `a + b` is as wide as the wider one, `a * b` as both together, `a * 2` twice as wide as `a` "
+    "widened by itself: `a + b` is as wide as the wider one, `a + 1` as `a`, `a * b` as both together, `a * 2` twice as wide as `a` "
     "(use shift_left(a, 1)), and resize(..., n) makes it n wide. A line outside a process is worked out all the time, "
     "also while its index is not a good one yet."
 )

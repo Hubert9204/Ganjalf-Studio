@@ -11,7 +11,7 @@ import subprocess
 
 import pytest
 
-from core.engineering import circuit, digital, programs, service
+from core.engineering import calculate, circuit, digital, programs, service
 
 RC = "V1 in 0 dc 1 ac 1 sin(0 1 1k)\nR1 in out 1k\nC1 out 0 100n"
 
@@ -268,6 +268,28 @@ def test_a_program_out_of_time_is_ended_and_its_words_are_kept(monkeypatch, tmp_
         )
     assert late.value.said == "here\n" and "1 seconds" in str(late.value)
     assert seen[0].proc.poll() is not None
+
+
+@pytest.mark.parametrize("euro", ["\u20ac", "EUR", "euro"])
+def test_money_is_a_quantity_too(euro):
+    """Three calls lost for "\u20ac/kWh": a bill is what people ask to have worked out."""
+    said = calculate.simulate(
+        {
+            "steps": [
+                "E = 150 W * 8 h * 365 in kWh",
+                f"price = 0.28 {euro}/kWh",
+                f"bill = E * price in {euro}",
+                f"saved = 620 {euro} / 365 day",
+                "back = bill / saved in day",
+                "plant = 4500 EUR",
+            ]
+        }
+    )["results"]
+    assert said["price"] == "0.28 EUR/kWh" and said["bill"] == f"122.64 {euro}"
+    assert said["saved"] == "1.69863 EUR/day" and said["back"] == "72.1994 day"
+    assert said["plant"] == "4500 EUR"
+    with pytest.raises(programs.EngineeringError, match = "cannot add EUR and W"):
+        calculate.simulate({"steps": ["x = 12 EUR + 3 W"]})
 
 
 def test_compile_errors_stop_before_the_run(hdl):

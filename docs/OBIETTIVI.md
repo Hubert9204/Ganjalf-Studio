@@ -141,7 +141,7 @@ Un solo elenco per tutto Ganjalf: che cosa è rimasto aperto, che cosa serve per
 | H8 | Sfondo iniziale del colore del tema, per ogni account: 24 colori da una sola immagine, «Abbinato al tema (automatico)» nelle impostazioni, scelte dell'utente mai toccate. Una scelta fatta mentre quello automatico si prepara ora prevale: rilievo di una revisione. Restano: Safari, Firefox e app per il computer da provare | 2 | bassa | chiuso | | ogni colore ha il suo sfondo, un'immagine propria resta | test (28), visto in un browser vero con quattro account inventati e sul PC | `8a49709`, `5e409af`, `352bb9b` | |
 | H9 | Aspetto separato per account: chiaro, scuro o sistema, colore, caratteri e vetro di chi c'era prima nel browser non diventano di un account nuovo; ognuno ritrova i suoi. Dove non si sa di chi sono, restano | 3 | bassa | chiuso | | un account nuovo parte dalle impostazioni iniziali, A → B → A ritrova le sue | test (8), visto in un browser vero con due account inventati | `7c62384` | |
 
-Visti il 28 dicembre e lasciati per dopo, perché sono funzioni nuove: il calcolo non conosce l'euro (tre chiamate perse per «€/kWh»), e un PDF appena creato non si può guardare con «view_document_page».
+Visto il 28 dicembre e lasciato per dopo, perché è una funzione nuova: un PDF appena creato non si può guardare con «view_document_page». Dal 29 il calcolo conosce l'euro (tre chiamate perse per «€/kWh»): 0,28 €/kWh per 438 kWh dà 122,64 €, e sommare euro e watt è un errore.
 
 ## Decisioni e interventi che aspettano il proprietario
 
