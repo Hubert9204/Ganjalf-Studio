@@ -602,6 +602,27 @@ class Step:
     text: str
 
 
+def _once_a_level(tree: ast.AST) -> None:
+    """20*db(x) is the logarithm taken with its factor twice: -273 dB came back for -13.7."""
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mult)):
+            continue
+        for factor, level in ((node.left, node.right), (node.right, node.left)):
+            if isinstance(factor, ast.UnaryOp):
+                factor = factor.operand
+            if (
+                isinstance(factor, ast.Constant)
+                and factor.value in (10, 20)
+                and isinstance(level, ast.Call)
+                and isinstance(level.func, ast.Name)
+                and level.func.id in ("db", "dbp")
+            ):
+                raise EngineeringError(
+                    "db(ratio) is already 20*log10(ratio) and dbp(ratio) 10*log10(ratio): leave out the "
+                    f"{factor.value}"
+                )
+
+
 def _read(text: str, number: int) -> Step:
     if len(text) > 600:
         raise EngineeringError(f"step {number} is too long")
@@ -622,6 +643,7 @@ def _read(text: str, number: int) -> Step:
         raise EngineeringError(
             f"step {number} cannot be read: {text.strip()[:80]!r}{hint}"
         ) from None
+    _once_a_level(tree)
     return Step(name or f"step{number}", tree, (shown_in or "").strip(), text.strip())
 
 

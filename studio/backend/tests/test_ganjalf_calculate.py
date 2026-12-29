@@ -186,11 +186,20 @@ def test_a_level_can_be_asked_in_db():
         ("a = 0.1 in dB", "for a result in dB"),
         ("a = 5 V * 3 dB", "cannot be multiplied like a unit"),
         ("a = 3 dB", "cannot be multiplied like a unit"),
+        # Said "ok" live, and gave -273 dB for a filter that takes away 13.7.
+        ("a = 20*db(1/sqrt(1+4.7^2)) in dB", "leave out the 20"),
+        ("a = -20*db(0.5)", "leave out the 20"),
+        ("a = dbp(0.5)*10 in dB", "leave out the 10"),
     ],
 )
 def test_what_is_no_level_is_not_called_one(step, why):
     with pytest.raises(programs.EngineeringError, match = why):
         calculate.simulate({"steps": [step]})
+
+
+def test_several_equal_stages_are_still_added():
+    said = _said("n = 20", "all = n*db(0.5) in dB", "three = 3*db(0.5) in dB")
+    assert said["results"]["all"] == "-120.412 dB" and said["results"]["three"] == "-18.0618 dB"
 
 
 def test_days_are_a_time_and_also_a_count():

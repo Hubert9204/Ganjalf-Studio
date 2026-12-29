@@ -814,3 +814,11 @@ def test_the_testbench_the_tool_shows_works_and_sees_a_broken_design(monkeypatch
     )
     said = digital.simulate({"name": "c", "top": "tb", "files": {"tb.v": bits}}, str(tmp_path))
     assert said["compiled"] is False and "input string" in said["next"]
+
+
+def test_a_netlist_with_its_line_ends_escaped_twice_is_read(tmp_path):
+    """Seen live: ngspice was given one line, "V1 in 0 ac 1\\nR1 in out 1.5k\\nC1 out 0 100n"."""
+    wanted = "V1 in 0 ac 1\nR1 in out 1.5k\nC1 out 0 100n"
+    given = wanted.replace("\n", "\\n")
+    clean = lambda text: circuit.clean_netlist(text, str(tmp_path), tmp_path)  # noqa: E731
+    assert clean(given) == clean(wanted)

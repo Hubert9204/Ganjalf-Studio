@@ -166,6 +166,8 @@ def _check_part(line: str, following: str) -> str:
 
 def clean_netlist(text: str, workdir: str, directory: Path) -> tuple[str, list[str]]:
     """The netlist without the lines Ganjalf writes itself, and a note for each kind left out."""
+    if "\\n" in text and "\n" not in text.strip():
+        text = text.replace("\\n", "\n")  # escaped twice by the model: it all stood on one line
     if _COMMANDS.search(text):
         raise EngineeringError(
             "the netlist holds commands (.control or *#): leave them out, and use analyses, signals and measures"
