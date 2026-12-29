@@ -103,3 +103,11 @@ def test_live_pictures_of_a_page_in_use(tmp_path):
     assert "Picture written: screens/2-list.png" in text
     with Image.open(tmp_path / "screens" / "2-list.png") as shown:
         assert shown.size == (200, 40)
+
+
+def test_two_equal_pictures_are_pointed_out(tmp_path):
+    """Seen live: "the form" and "the list" were the same window twice, taken without a target."""
+    steps = [*_taken("form.png"), *_taken("list.png"), *_taken("done.png", PNG + b"x")]
+    form, same, other = page_check._keep_pictures(str(tmp_path), steps)
+    assert "same picture as form.png" in same and "Give a target" in same
+    assert "same picture" not in form + other and (tmp_path / "list.png").exists()

@@ -791,6 +791,7 @@ def _keep_pictures(root: str, stepped: list[dict]) -> list[str]:
     from core.inference.tools import _creative_original_refusal
 
     told = []
+    seen: dict[bytes, str] = {}
     for item in stepped:
         name, png = item.get("name"), item.get("png")
         if not png:
@@ -815,7 +816,16 @@ def _keep_pictures(root: str, stepped: list[dict]) -> list[str]:
         except OSError as exc:
             told.append(f"Not written: {name}: {exc.strerror or exc}")
             continue
-        told.append(f"Picture written: {name} ({len(png)} bytes)")
+        same = seen.setdefault(png, name)
+        told.append(
+            f"Picture written: {name} ({len(png)} bytes)"
+            + (
+                f". It is the same picture as {same}: without a target it is the window as it stands. "
+                "Give a target, such as #list, for one part of the page"
+                if same != name
+                else ""
+            )
+        )
     return told
 
 
