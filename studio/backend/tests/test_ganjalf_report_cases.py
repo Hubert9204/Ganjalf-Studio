@@ -165,6 +165,7 @@ def test_the_case_is_asked_again_and_says_what_was_missing(client, monkeypatch):
     monkeypatch.setattr(agents, "_post", model)
     monkeypatch.setattr(supervisor, "_server", lambda: SERVER)
     monkeypatch.setattr(supervisor, "_model_name", lambda: "m")
+    monkeypatch.setenv("GANJALF_STUDIO_REVISION", "abcdef12" + "0" * 32)
     started = []
     monkeypatch.setattr(
         "core.inference.background_jobs.start",
@@ -183,6 +184,7 @@ def test_the_case_is_asked_again_and_says_what_was_missing(client, monkeypatch):
     assert started[0](threading.Event(), said.append, None) == ""
     runs = client.get(f"/r/{report['id']}/case").json()["runs"]
     assert [run["passed"] for run in runs] == [True, False, False]
+    assert runs[0]["version"].endswith("abcdef12")  # which code it was: "GitHub main" never changes
     assert (runs[2]["missing"], runs[2]["unwanted"]) == (["1,59 kHz"], ["10 kHz"])
     assert (runs[1]["missing"], runs[1]["unwanted"]) == ([], ["10 kHz"])
     assert runs[1]["said"].startswith("Sono 1,59")

@@ -11,7 +11,7 @@ from auth.authentication import get_current_subject
 from auth.storage import list_accounts
 from storage import answer_reports
 from utils.account_context import current_account, is_owner_context
-from utils.studio_version import get_studio_version
+from utils.ganjalf_update import version_with_commit
 
 router = APIRouter(dependencies = [Depends(get_current_subject)])
 
@@ -49,7 +49,7 @@ async def add_report(payload: ReportRequest):
     account = current_account()
 
     def add() -> dict:
-        return answer_reports.add(account, payload.model_dump(), get_studio_version())
+        return answer_reports.add(account, payload.model_dump(), version_with_commit())
 
     try:
         report = await asyncio.to_thread(add)

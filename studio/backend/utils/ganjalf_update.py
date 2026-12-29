@@ -110,6 +110,14 @@ def local_revision(root: Optional[Path] = None) -> Optional[str]:
     return value if out.returncode == 0 and _SHA_RE.match(value) else None
 
 
+def version_with_commit() -> str:
+    """For what is compared before and after an update: "GitHub main" alone is the same on both sides."""
+    from .studio_version import get_studio_version
+
+    revision = local_revision()
+    return f"{get_studio_version()} {revision[:8]}" if revision else get_studio_version()
+
+
 def in_container() -> bool:
     return Path("/.dockerenv").exists() or bool(os.environ.get("UNSLOTH_STUDIO_APP"))
 

@@ -18,7 +18,7 @@ from typing import Any, Callable, Iterable, Optional
 
 from core.plugins import agents as agents_module, supervisor
 from core.plugins.agents import AgentRecord
-from utils.studio_version import get_studio_version
+from utils.ganjalf_update import version_with_commit
 
 from . import cases
 from .tasks import TASKS, EvalTask
@@ -189,7 +189,7 @@ def run_task(
             raise CannotRun(broken.detail or report[:300])
         passed, problem = check(task, workdir, session_id, report)
         metrics = {**measure(records, seconds), **plan_metrics, "problem": problem or None}
-        metrics["version"] = get_studio_version()
+        metrics["version"] = version_with_commit()
         if task.category == cases.CATEGORY:
             metrics["said"] = report[:4_000]  # to see whether the case or the answer is wrong
             metrics["missing"], metrics["unwanted"] = cases.judged(task, report)
