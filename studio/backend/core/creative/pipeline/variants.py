@@ -5,6 +5,7 @@ nothing of a picture cut to another shape. Only a certified one is delivered."""
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import re
@@ -32,6 +33,44 @@ WHOLE_SUBJECT = (
     "or the thing the scene is about is not cut away at an edge. What is wider than the frame by nature (a "
     "tray, a shop window, a crowd, a view) may go beyond it, as long as a good part of it is seen whole"
 )
+
+
+# What a shape may need of its own. The words and the pictures are the approved ones, in every shape.
+ONLY_HERE = ("card", "look", "motion", "title_style")
+
+
+def adjusted(doc: dict, scenes: list | None) -> tuple[dict, dict]:
+    """``doc`` with what this shape alone has different, and that by scene. The project keeps its own: a darker card
+    for the vertical film changed the main one too, which had to be made again (seen live, for an hour)."""
+    from . import specialists
+
+    doc, only = copy.deepcopy(doc), {}
+    for given in scenes or []:
+        given = dict(given) if isinstance(given, dict) else {}
+        name = str(given.pop("id", None) or given.pop("scene", None) or "")
+        scene = state.scene_by_id(doc, name)
+        if scene is None:
+            raise VariantError(f"scenes: there is no scene {name!r}")
+        unknown = sorted(set(given) - set(ONLY_HERE))
+        if unknown or not given:
+            raise VariantError(
+                f"scenes: of {name} a variant can change only {', '.join(ONLY_HERE)}"
+                + (f", not {', '.join(unknown)}" if unknown else "")
+            )
+        words = given["card"] if isinstance(given.get("card"), dict) else {}
+        if any(words.get(key, old) != old for key, old in _words_of(scene).items()):
+            raise VariantError(f"scenes: the words of {name} are the ones the user approved")
+        try:
+            clean = {key: specialists.appearance(scene, key, value) for key, value in given.items()}
+        except specialists.SceneError as exc:
+            raise VariantError(f"scenes: {name}: {exc}") from exc
+        scene.update(clean)
+        only[name] = {**only.get(name, {}), **clean}
+    return doc, only
+
+
+def _words_of(scene: dict) -> dict:
+    return {key: (scene.get("card") or {}).get(key) for key in ("title", "line", "logo")}
 
 
 def _valid_sequence(sequence: str) -> bool:
@@ -145,7 +184,13 @@ def catalog(workdir: str, doc: dict) -> list[dict]:
     return entries
 
 
-def name_for(workdir: str, sequence: str | None, format: str, framing: str) -> str:
+def name_for(
+    workdir: str,
+    sequence: str | None,
+    format: str,
+    framing: str,
+    only: dict | None = None,
+) -> str:
     """The sequence asked for; without one, the shape's own name, and the next number when that draft
     is finished or was made from something else."""
     if sequence:
@@ -155,7 +200,7 @@ def name_for(workdir: str, sequence: str | None, format: str, framing: str) -> s
     base = "vertical" if height > width else "square" if height == width else "wide"
     number, name = 1, base
     while _directory(workdir, name).exists():
-        found = finished(workdir, name, format, framing)
+        found = finished(workdir, name, format, framing, only)
         if found is not None and found.get("qc") in ("not_reviewed", "incomplete"):
             break  # only its review is missing
         number += 1
@@ -232,7 +277,13 @@ def quality_of(workdir: str, manifest: dict, production: str) -> str:
     return said if said in ("failed", "incomplete") else "not_reviewed"
 
 
-def finished(workdir: str, sequence: str, format: str, framing: str) -> dict | None:
+def finished(
+    workdir: str,
+    sequence: str,
+    format: str,
+    framing: str,
+    only: dict | None = None,
+) -> dict | None:
     """The manifest of a draft that needs no new render: only its review is missing."""
     try:
         manifest = _manifest(_directory(workdir, sequence))
@@ -243,6 +294,7 @@ def finished(workdir: str, sequence: str, format: str, framing: str) -> dict | N
     same = (
         manifest["size"] == _ALIASES.get(format, format)
         and manifest.get("framing", "contain") == framing
+        and (manifest.get("only_here") or {}) == (only or {})
         and manifest["production"] == human_review.production_digest(doc)
     )
     return manifest if same else None
@@ -291,9 +343,10 @@ def render(
     format: str,
     framing: str = "contain",
     focus: dict | None = None,
+    scenes: list | None = None,
 ) -> dict:
     """Create one immutable-name draft bundle in another frame size, from the approved storyboard and assets.
-    ``focus``: by scene, where its subject is, for a cover that follows it."""
+    ``focus``: by scene, where its subject is, for a cover that follows it. ``scenes``: see ``adjusted``."""
     if not _valid_sequence(sequence):
         raise VariantError(
             "sequence must be 1–40 lowercase letters, digits, hyphens or underscores"
@@ -326,9 +379,10 @@ def render(
         if paths.project_relative(workdir, str(directory)) != prefix:
             raise VariantError("variant path must not be redirected")
         output = f"{prefix}/draft.mp4"
+        shown, only = adjusted(doc, scenes)
         raw = assemble.media_project(
             workdir,
-            doc,
+            shown,
             size = size,
             output = output,
             run = Ffmpeg(workdir)._run,
@@ -368,6 +422,8 @@ def render(
         "project": f"{prefix}/edit.{'fcproj' if app == 'filmcraft' else 'json'}",
     }
 
+    if only:
+        manifest["only_here"] = only
     if focus and framing == "cover":
         manifest["follows"] = sorted(focus)
 

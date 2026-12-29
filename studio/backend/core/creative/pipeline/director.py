@@ -1010,17 +1010,26 @@ class Run:
             return {}
         return subjects.answer(said, shown)
 
-    def variant(self, sequence: Optional[str], format: str, framing: str) -> dict:
+    def variant(
+        self,
+        sequence: Optional[str],
+        format: str,
+        framing: str,
+        scenes: Optional[list] = None,
+    ) -> dict:
         """The film in another shape, with its own measures, its own review and its own delivery."""
-        sequence = variants.name_for(self.workdir, sequence, format, framing)
-        made = variants.finished(self.workdir, sequence, format, framing)
+        _, only = variants.adjusted(self.doc(), scenes)
+        sequence = variants.name_for(self.workdir, sequence, format, framing, only)
+        made = variants.finished(self.workdir, sequence, format, framing, only)
         if made is None:
             doc = self.doc()
             size = variants.size_of(format)
             focus = self._subjects(doc, size) if framing == "cover" and size else {}
             if self.stopped():
                 raise PipelineError("stopped")
-            made = variants.render(self.workdir, sequence, format, framing, focus = focus)
+            made = variants.render(
+                self.workdir, sequence, format, framing, focus = focus, scenes = scenes
+            )
         folder = f"renders/variants/{sequence}/qc"
         voice_consent = self._voice_permission()
         report = qc.check(
@@ -1853,6 +1862,7 @@ def tool(
                 arguments.get("sequence"),
                 arguments.get("format"),
                 arguments.get("framing", "contain"),
+                arguments.get("scenes"),
             )
             if made["qc"] == "passed":
                 said = (
@@ -1866,7 +1876,10 @@ def tool(
             else:
                 said = (
                     "The variant is a draft, NOT delivered: its own quality control did not pass. Say what "
-                    "is wrong, correct it, and call variant again. Where a subject is cut away at an edge, "
+                    "is wrong, correct it, and call variant again. What only this shape needs goes in its "
+                    'scenes, as [{"id": "s5", "card": {"place": "top"}, "look": {"brightness": -0.3}}], also '
+                    "motion and title_style: creative_scene would change the main film too, which then has to be "
+                    "made again. Where a subject is cut away at an edge, "
                     "do not make new pictures for it: they would take the place of the main film's too. "
                     "Call variant again with framing contain, which shows each picture whole on a blurred "
                     "copy of itself, or ask the user which they prefer. "

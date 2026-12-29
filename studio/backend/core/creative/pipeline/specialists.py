@@ -236,6 +236,26 @@ def _number(value: Any, name: str, low: float, high: float) -> float:
     return float(value)
 
 
+def appearance(scene: dict, key: str, value: Any) -> Any:
+    """How a scene looks, checked: its card, look, motion or title_style."""
+    if key == "title_style":
+        if value not in TITLE_STYLES:
+            raise SceneError("title_style must be outline or contrast")
+        return value
+    if key == "motion" and value in (None, ""):
+        raise SceneError(f"motion is one of {', '.join(look.MOTIONS)}")
+    if key == "card" and not scene.get("card"):
+        raise SceneError(f"scene {scene.get('id')} is not a title card")
+    try:
+        if key == "motion":
+            return look.motion_of(value, 0)
+        if key == "look":
+            return look.clean(value)
+        return cards.clean({**scene["card"], **value} if isinstance(value, dict) else value)
+    except (cards.CapabilityError, look.LookError) as exc:
+        raise SceneError(str(exc)) from None
+
+
 def change_scene(
     workdir: str,
     arguments: dict,
@@ -276,29 +296,11 @@ def change_scene(
                 clean[key] = asset["id"]
             elif key == "start":
                 clean[key] = _number(value, "start", 0, 4 * 3600)
-            elif key in ("card", "look"):
-                if key == "card" and not scene.get("card"):
-                    raise SceneError(f"scene {scene_id} is not a title card")
-                try:
-                    if key == "card" and isinstance(value, dict):
-                        value = {**scene["card"], **value}
-                    clean[key] = cards.clean(value) if key == "card" else look.clean(value)
-                except (cards.CapabilityError, look.LookError) as exc:
-                    raise SceneError(str(exc)) from None
-            elif key == "motion":
-                if value in (None, ""):
-                    raise SceneError(f"motion is one of {', '.join(look.MOTIONS)}")
-                try:
-                    clean[key] = look.motion_of(value, 0)
-                except look.LookError as exc:
-                    raise SceneError(str(exc)) from None
+            elif key in ("card", "look", "motion", "title_style"):
+                clean[key] = appearance(scene, key, value)
             elif key == "transition":
                 if value not in look.TRANSITIONS:
                     raise SceneError(f"transition is one of {', '.join(look.TRANSITIONS)}")
-                clean[key] = value
-            elif key == "title_style":
-                if value not in TITLE_STYLES:
-                    raise SceneError("title_style must be outline or contrast")
                 clean[key] = value
             elif key in ("volume", "voice_volume"):
                 clean[key] = _number(value, key, 0, 4)

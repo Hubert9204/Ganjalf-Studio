@@ -522,3 +522,53 @@ def test_frames_already_looked_at_are_not_judged_twice(project, monkeypatch):
     draw("red")
     before = len(asked)
     assert look([title])["checks"][0]["status"] == "passed" and len(asked) == before
+
+
+# --- what one shape alone has different -----------------------------------------------------------------
+
+
+@needs_tools
+def test_what_only_the_vertical_film_needs_stays_in_it(film):
+    """Seen live: a darker last card for the vertical film changed the main one, which was then made again."""
+    before = (film / "creative.json").read_bytes()
+    name = layout.read(str(film))[0]["scenes"][0]["id"]
+    darker = [{"id": name, "look": {"brightness": -0.5}, "motion": "still"}]
+    plain = variants.render(str(film), "plain", "9:16", "cover")
+    dark = variants.render(str(film), "dark", "9:16", "cover", scenes = darker)
+
+    def light(made):
+        from PIL import ImageStat
+        return ImageStat.Stat(_shot(film / made["film"], 0.5).convert("L")).mean[0]
+
+    assert light(dark) < light(plain) - 15
+    assert (film / "creative.json").read_bytes() == before
+    _, only = variants.adjusted(layout.read(str(film))[0], darker)
+    assert only[name]["motion"] == "still"
+    # The same draft is found again only for the same changes.
+    assert variants.finished(str(film), "dark", "720x1280", "cover", only)
+    assert variants.finished(str(film), "dark", "720x1280", "cover") is None
+    assert variants.finished(str(film), "plain", "720x1280", "cover", only) is None
+
+
+@pytest.mark.parametrize(
+    "given, why",
+    [
+        ({"id": "nope", "motion": "still"}, "no scene 'nope'"),
+        ({"id": "s1", "title_text": "Other"}, "not title_text"),
+        ({"id": "s1", "asset": "x"}, "not asset"),
+        ({"id": "s1"}, "can change only"),
+        ({"id": "s1", "card": {"title": "Other"}}, "the user approved"),
+        ({"id": "s1", "card": {"place": "nowhere"}}, "place is one of"),
+        ({"id": "s2", "card": {"place": "top"}}, "not a title card"),
+        ("s1", "no scene"),
+    ],
+)
+def test_a_variant_changes_neither_the_words_nor_the_pictures(given, why):
+    doc = {"scenes": [{"id": "s1", "card": {"title": "Lume"}}, {"id": "s2"}]}
+    with pytest.raises(variants.VariantError, match = re.escape(why)):
+        variants.adjusted(doc, [given])
+    changed, only = variants.adjusted(
+        doc, [{"id": "s1", "card": {"title": "Lume", "place": "top"}}]
+    )
+    assert only["s1"]["card"]["place"] == "top" and "place" not in doc["scenes"][0]["card"]
+    assert changed["scenes"][0]["card"]["title"] == "Lume"
