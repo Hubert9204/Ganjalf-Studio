@@ -208,4 +208,4 @@ def test_the_guide_sends_there_first_with_a_call_that_works(tmp_path):
     assert "hook" in space["parts"]
     # How to draw one by hand is told only to who asks for it.
     assert "Polyline" not in first
-    assert "Polyline" in service.tool({"action": "guide", "query": "script"}, str(tmp_path))
+    assert "Polyline" in service.tool({"action": "guide", "query": "own drawing"}, str(tmp_path))

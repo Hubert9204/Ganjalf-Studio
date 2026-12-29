@@ -43,7 +43,7 @@ Build it with the sizes:
 It must hold more, or somebody may lean on it: it is the same shape with a larger thickness and width, whose stress the
 engineering tool works out for a cantilever of that section. Its script is saved beside it: for a detail that the sizes do
 not cover, build first and then edit that.
-Only for an object that is none of these, call guide again with query "script": it says how to write one."""
+Only for an object that is none of these, call guide again with query "own drawing": it says how to write one."""
 
 GUIDE = """\
 Units are millimetres, Z is up. `from build123d import *` is already done. End the script with:
@@ -104,7 +104,7 @@ TOOL = {
             "sizes only, no guide and no script to work out. For anything else you write "
             "a build123d (Python) script; it is built offline, checked (closed solid, size, bed fit, "
             "thin walls, overhangs, colliding parts), exported and drawn from several sides. Action "
-            "'guide' with query 'script' first: how to write it. 'reference' with a query: the exact call of any "
+            "'guide' comes first. 'reference' with a query: the exact call of any "
             "function, and standard screws, nuts, bearings, gears and their sizes. 'build' with name "
             "and code: files go to a folder cad-<name>, the script beside them as <name>.py. To change "
             "a model later, edit that script and call build with only its name. Then look at the "
@@ -116,9 +116,7 @@ TOOL = {
                 "action": {"type": "string", "enum": ["guide", "reference", "build"]},
                 "query": {
                     "type": "string",
-                    "description": (
-                        "reference: what to look for; guide: 'script', for an object that is none of the ready ones"
-                    ),
+                    "description": "reference: what to look for",
                 },
                 "name": {"type": "string", "description": "build: a short name for the model"},
                 "code": {
@@ -241,9 +239,10 @@ def run(action: str, workdir: str, arguments: dict) -> dict:
     workdir = str(Path(workdir).resolve())
     output = OUTPUT if protect.is_creative(workdir) else ORDINARY
     if action == "guide":
-        # Any question is about a script: only the bare call is answered with what is already drawn.
-        asked = str(arguments.get("query") or "").strip()
-        return {"ok": True, "guide": GUIDE if asked else READY_GUIDE}
+        # How to draw is told to who has read what is already drawn, which says how to ask: when the tool itself
+        # named the query, a hook was drawn by hand once more, without a look at the ready one.
+        asked = str(arguments.get("query") or "").lower()
+        return {"ok": True, "guide": GUIDE if "own drawing" in asked else READY_GUIDE}
     if install.installed() is None:
         raise CapabilityError(
             "build123d is not installed; the user installs it in Creative Studio, Applications"

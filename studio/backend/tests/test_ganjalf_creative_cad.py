@@ -86,8 +86,11 @@ def test_what_the_tool_refuses(project, tmp_path, apps_home, monkeypatch):
     # What is already drawn comes first, alone; how to write a script is asked for.
     first = service.tool({"action": "guide"}, root)
     assert '"shape": "hook"' in first and "how far the arm comes out" in first
-    assert "Polyline" not in first and "extrude" not in first and 'query "script"' in first
-    script = service.tool({"action": "guide", "query": "script"}, root)
+    assert "Polyline" not in first and "extrude" not in first and 'query "own drawing"' in first
+    # The tool does not say how to skip it: named there, the second guide was asked for at once.
+    assert "own drawing" not in json.dumps(service.TOOL)
+    assert service.tool({"action": "guide", "query": "script for a hook"}, root) == first
+    script = service.tool({"action": "guide", "query": "own drawing"}, root)
     assert "Units are millimetres" in script and "lying on its side" in script
     assert "not installed" in service.tool({"action": "build", "name": "a", "code": "1"}, root)
     monkeypatch.setattr(install, "installed", lambda: {"ok": True})
