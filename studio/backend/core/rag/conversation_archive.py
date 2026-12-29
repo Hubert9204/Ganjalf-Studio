@@ -21,6 +21,8 @@ from collections import OrderedDict
 from contextlib import contextmanager
 from typing import Callable, Optional
 
+from core.inference.made_files import STUDIO_FILE_TOOLS
+from core.inference.media_chat_tools import MEDIA_CHAT_TOOLS
 from storage import rag_db
 
 from . import config, embeddings, retrieval, store, tool
@@ -1402,7 +1404,9 @@ _EMPTY_TOOL_RESULT = '{"result":""}'
 # Mirrors SERVER_SIDE_BUILTIN_TOOL_NAMES (chat-adapter.ts); the name alone never decides.
 _SERVER_BUILTIN_NAMES = frozenset({"web_search", "web_fetch", "code_execution", "image_generation"})
 # `SANDBOX_FILE_TOOLS`, and `tool_loop_controller._FILE_SENTINEL_TOOLS`. Only these wrap.
-_SANDBOX_TOOL_NAMES = frozenset({"python", "terminal", "edit_file"})
+_SANDBOX_TOOL_NAMES = (
+    frozenset({"python", "terminal", "edit_file"}) | MEDIA_CHAT_TOOLS | STUDIO_FILE_TOOLS
+)
 
 # Mirrors search-images.ts. re.ASCII: Python IGNORECASE folds Unicode, JS /i does not.
 _SEARCH_IMAGE_ID = re.compile(r"[0-9a-f]{12}")

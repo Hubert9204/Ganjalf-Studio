@@ -18,6 +18,7 @@ from core.inference.browser_agent import BROWSER_TOOL_NAMES, workspace_path_of
 from core.inference.computer_use import COMPUTER_TOOL_NAME
 from core.inference.llama_tool_schema import unrelaxed
 from core.inference.mcp_images import is_image_tool, mark_as_taken, split_images as split_mcp_images
+from core.inference.made_files import STUDIO_FILE_TOOLS
 from core.inference.media_chat_tools import MEDIA_CHAT_TOOLS
 from core.inference.tool_facts import REPEATABLE, awaits_user, reads_only, repeatable
 from core.inference.command_shapes import (
@@ -1237,8 +1238,8 @@ def _strip_rag_sources_sentinel(result: str) -> str:
 
 # Only these emit the file envelope; an MCP tool or fetched page ending in __FILES__ is content.
 _SANDBOX_TOOLS = frozenset({"python", "terminal"})
-# edit_file emits it too, for a file it created, and the media tools for the file they rendered.
-_FILE_SENTINEL_TOOLS = _SANDBOX_TOOLS | {"edit_file"} | MEDIA_CHAT_TOOLS
+# edit_file emits it too, for a file it created, the media tools for the file they rendered, and the studios' tools.
+_FILE_SENTINEL_TOOLS = _SANDBOX_TOOLS | {"edit_file"} | MEDIA_CHAT_TOOLS | STUDIO_FILE_TOOLS
 
 # Only an MCP result can carry the UI envelope; mcp_client defuses tool-written ones.
 _MCP_TOOL_PREFIX = "mcp__"

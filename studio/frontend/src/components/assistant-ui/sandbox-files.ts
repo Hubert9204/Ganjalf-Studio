@@ -18,11 +18,28 @@ export const SANDBOX_RUN_TOOLS = new Set(["python", "terminal"]);
  */
 export const MEDIA_CHAT_TOOLS: ReadonlySet<string> = new Set(["generate_image", "generate_video"]);
 
+/** Ganjalf: the studios' tools, which offer the files they made. Keep in step with STUDIO_FILE_TOOLS in
+ *  studio/backend/core/inference/made_files.py. */
+export const STUDIO_FILE_TOOLS: ReadonlySet<string> = new Set([
+  "creative_app",
+  "creative_suite",
+  "creative_cad",
+  "creative_generate",
+  "creative_pipeline",
+  "game_studio",
+  "engineering",
+  "calculate",
+  "simulate_circuit",
+  "simulate_digital",
+  "build_firmware",
+]);
+
 /** The tools that emit the file envelope; edit_file only for a file it created. Nothing else's output is an envelope. */
 export const SANDBOX_FILE_TOOLS = new Set([
   ...SANDBOX_RUN_TOOLS,
   "edit_file",
   ...MEDIA_CHAT_TOOLS,
+  ...STUDIO_FILE_TOOLS,
 ]);
 
 /**

@@ -16635,10 +16635,10 @@ def execute_tool(name: str, arguments: dict, *args, **kwargs) -> str:
         return no_space
     span = agent_trace.current(kwargs.get("session_id"), kwargs.get("thread_id"))
     if span.trace_id is None:
-        return _execute_tool_in_creative(name, arguments, *args, **kwargs)
+        return _execute_tool_with_files(name, arguments, *args, **kwargs)
     started = time.monotonic()
     try:
-        result = _execute_tool_in_creative(name, arguments, *args, **kwargs)
+        result = _execute_tool_with_files(name, arguments, *args, **kwargs)
     except BaseException as exc:
         agent_trace.tool_call(
             span, name, arguments, f"Error: {type(exc).__name__}: {exc}", time.monotonic() - started
@@ -16646,6 +16646,22 @@ def execute_tool(name: str, arguments: dict, *args, **kwargs) -> str:
         raise
     agent_trace.tool_call(span, name, arguments, result, time.monotonic() - started)
     return result
+
+
+def _execute_tool_with_files(name: str, arguments: dict, *args, **kwargs) -> str:
+    """A studio's tool also offers the page the files it made (core/inference/made_files.py)."""
+    from . import made_files
+
+    since = time.time()
+    result = _execute_tool_in_creative(name, arguments, *args, **kwargs)
+    if name not in made_files.STUDIO_FILE_TOOLS:
+        return result
+    try:
+        workdir = _get_workdir(kwargs.get("session_id"))
+        return made_files.with_files(result, workdir, since, _edit_file_created_sentinel)
+    except Exception:  # noqa: BLE001 - the work is done; only the card would be missing
+        logger.warning("made files: could not be listed for %s", name, exc_info = True)
+        return result
 
 
 def _execute_tool_in_creative(name: str, arguments: dict, *args, **kwargs) -> str:

@@ -874,6 +874,7 @@ def test_offered_in_every_chat_with_tools_whatever_the_words():
 def test_through_the_door_of_every_tool(tmp_path, monkeypatch):
     """The way a model's call really goes, down to the files in the chat's folder."""
     from core.inference import tools
+    from core.inference.tool_loop_controller import strip_result_for_model
 
     monkeypatch.setattr(tools, "_get_workdir", lambda session_id = None: str(tmp_path))
     said = tools.execute_tool("engineering", {}, session_id = "t")
@@ -883,8 +884,11 @@ def test_through_the_door_of_every_tool(tmp_path, monkeypatch):
     )
     assert "how_to_find_it" in form and not list(tmp_path.iterdir())
     call = {"capability": "enclosure_temperature", "inputs": BOX, "name": "tv"}
-    answer = json.loads(tools.execute_tool("engineering", call, session_id = "t"))
+    result = tools.execute_tool("engineering", call, session_id = "t")
+    answer = json.loads(strip_result_for_model(result, "engineering"))
     assert answer["ok"] and (tmp_path / "thermal/tv/plot.png").is_file()
+    offered = json.loads(result.partition("\n__FILES__:")[2])
+    assert "thermal/tv/plot.png" in [entry["name"] for entry in offered]
     wrong = tools.execute_tool("engineering", {**call, "inputs": {"heat": "3 V"}}, session_id = "t")
     assert wrong.startswith("Error") and "heat is in V" in wrong
 
