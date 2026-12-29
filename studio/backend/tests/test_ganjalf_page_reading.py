@@ -1065,6 +1065,38 @@ def test_a_model_loaded_goes_on_with_the_pages_left(tmp_path, rag_conn, words, m
     assert store.get_document(rag_conn, document_id)["pages_to_read"] == "[]"
 
 
+def test_a_model_loaded_by_one_reads_for_everybody_one_at_a_time(monkeypatch):
+    """Loaded by the owner after a restart, it left a guest's pages unread until the guest searched."""
+    from utils.account_context import OWNER, AccountContext, current_account, run_as
+
+    alice, bob, carla = (AccountContext(f"{n}-id", n) for n in ("alice", "bob", "carla"))
+    monkeypatch.setattr(page_reading.captioner, "vision_endpoint", lambda *a, **k: ("http://x", {}))
+    monkeypatch.setattr(page_reading, "job_accounts", lambda: [OWNER, alice, bob, carla])
+    monkeypatch.setattr(
+        page_reading, "_has_pages_to_read", lambda: current_account().username != "carla"
+    )
+    read, now = [], []
+
+    def run(job):
+        now.append(1)
+        assert len(now) == 1, "two at a time on one engine"
+        time.sleep(0.05)
+        read.append(current_account().username)
+        now.pop()
+
+    monkeypatch.setattr(page_reading, "_run", run)
+    run_as(bob, page_reading.start_everybody)
+    run_as(bob, page_reading.start_everybody)  # another load meanwhile starts no second round
+    page_reading._round.join(20)
+    assert read == ["bob", OWNER.username, "alice"]
+
+
+def test_an_account_without_documents_gets_no_archive(monkeypatch, tmp_path):
+    monkeypatch.setattr(page_reading.storage_roots, "rag_db_path", lambda: tmp_path / "rag.db")
+    assert page_reading._has_pages_to_read() is False
+    assert not (tmp_path / "rag.db").exists()
+
+
 def test_the_pages_left_go_down_while_a_long_document_is_read(tmp_path, rag_conn, words, model):
     """The number stood still for half an hour: a document's list is written when all of it is read."""
     model.loaded["on"] = False

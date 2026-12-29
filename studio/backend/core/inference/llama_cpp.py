@@ -4175,7 +4175,7 @@ def _read_what_is_left() -> None:
     waited for the next search. Nothing to do costs a look at the model just loaded."""
     try:
         from core.rag import page_reading
-        page_reading.start()
+        page_reading.start_everybody()
     except Exception:  # noqa: BLE001 - the load is done, whatever becomes of this
         logger.debug("the reading of pages was not started", exc_info = True)
 

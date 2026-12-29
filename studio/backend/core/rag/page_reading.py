@@ -28,9 +28,10 @@ import threading
 import time
 from typing import Callable, Iterable, Optional
 
-from core.account_jobs import account_is_retired, account_key
+from core.account_jobs import account_is_retired, account_key, job_accounts
 from core.rag import account_db as rag_db
-from utils.account_context import account_thread
+from utils.account_context import AccountContext, account_thread, current_account, run_as
+from utils.paths import storage_roots
 
 from . import captioner, chunking, config, embeddings, page_agreement, page_drawing, parsers, store
 
@@ -91,6 +92,7 @@ _VOWEL = re.compile(r"[aeiouyàèéìòù]", re.IGNORECASE)
 
 _jobs: dict[str, "_Job"] = {}
 _lock = threading.Lock()
+_round: Optional[threading.Thread] = None
 # How long the engine last looked at a picture before its first word, of any account: the engine is one.
 _looking_seconds = 0.0
 _writing_until = 0.0
@@ -910,6 +912,58 @@ def left_to_read(conn) -> dict:
             done = _whole(conn, sha256) | _given_up(conn, sha256).keys()
             left.append(len(set(json.loads(document["pages_to_read"])) - done))
     return {"documents": len(left), "pages": sum(left)}
+
+
+def start_everybody() -> None:
+    """After a model that sees was loaded: who loaded it first, then the others, one at a time. A guest's pages
+    waited for the guest to search: 1,400 of them stood still for a night, and that first search went without."""
+    global _round
+    start()
+    if not config.READ_PAGES or captioner.vision_endpoint() is None:
+        return
+    with _lock:
+        if _round is not None and _round.is_alive():
+            return
+        _round = threading.Thread(
+            target = _the_others, args = (current_account(),), name = "rag-page-round", daemon = True
+        )
+        _round.start()
+
+
+def _the_others(first: AccountContext) -> None:
+    run_as(first, _until_read)
+    for account in job_accounts():
+        if account.account_id == first.account_id:
+            continue
+        try:
+            if run_as(account, _has_pages_to_read):
+                run_as(account, start)
+                run_as(account, _until_read)
+        except Exception:  # noqa: BLE001 - one account's archive does not stop the others'
+            logger.warning("the pages of an account were not read", exc_info = True)
+
+
+def _until_read() -> None:
+    with _lock:
+        job = _jobs.get(account_key("page-reading"))
+    if job is not None and job.thread is not None:
+        job.thread.join()
+
+
+def _has_pages_to_read() -> bool:
+    if account_is_retired() or not storage_roots.rag_db_path().exists():
+        return False
+    conn = rag_db.get_connection()
+    try:
+        return (
+            conn.execute(
+                "SELECT 1 FROM documents WHERE status = 'completed' "
+                "AND (pages_to_read IS NULL OR pages_to_read != '[]') LIMIT 1"
+            ).fetchone()
+            is not None
+        )
+    finally:
+        conn.close()
 
 
 def progress() -> dict:
