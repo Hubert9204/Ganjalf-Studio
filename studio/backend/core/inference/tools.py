@@ -14075,7 +14075,11 @@ WEB_SEARCH_TOOL = {
                 },
                 "url": {
                     "type": "string",
-                    "description": "A URL to fetch full page content from (instead of searching). Use this to read a page found in search results.",
+                    "description": (
+                        "A URL to fetch full page content from (instead of searching). Use this for an address the "
+                        "user gave you, and to read a page found in search results. Open an address before you say "
+                        "that it does not exist or does not work: not being in the results is no proof."
+                    ),
                 },
             },
             "required": [],
