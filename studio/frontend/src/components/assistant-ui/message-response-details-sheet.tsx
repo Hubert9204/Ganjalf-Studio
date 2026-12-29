@@ -3,6 +3,7 @@
 
 "use client";
 
+import { say } from "@/i18n/say";
 import { useTimeFormat, withTimeFormat } from "@/lib/time-format";
 import {
   Sheet,
@@ -420,12 +421,12 @@ const MessageResponseDetailsSheetContent: FC<{
                 strokeWidth={1.75}
                 className="size-icon text-chat-icon-fg"
               />
-              Response details
+              {say("Response details")}
             </SheetTitle>
             <SheetCloseButton className="absolute top-1/2 right-0 -translate-y-1/2" />
           </div>
           <SheetDescription className="sr-only">
-            Timing, model, token, and tool details for this response.
+            {say("Timing, model, token, and tool details for this response.")}
           </SheetDescription>
         </SheetHeader>
 
@@ -529,7 +530,7 @@ const MessageResponseDetailsSheetContent: FC<{
             />
           </DetailSection>
 
-          <DetailSection title="Tools">
+          <DetailSection title={say("Tools")}>
             <DetailRow
               label="Enabled"
               value={enabledTools(responseDetails?.tools, toolCalls)}

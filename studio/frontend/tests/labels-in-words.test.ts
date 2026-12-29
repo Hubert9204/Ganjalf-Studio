@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
+
+/** Labels of the chat, its menus and its composer follow the interface's language. */
+
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import test from "node:test";
+
+import { inEnglish, registerBundlerResolver } from "./helpers/kit.ts";
+
+registerBundlerResolver();
+
+const { PHRASES } = await import("../src/i18n/phrases.ts");
+const { messages } = await import("../src/i18n/messages.ts");
+
+const SRC = new URL("../src/", import.meta.url);
+const read = (path: string) => readFileSync(new URL(path, SRC), "utf8");
+
+function value(tree: unknown, key: string): unknown {
+  return key
+    .split(".")
+    .reduce<unknown>((node, part) => (node as Record<string, unknown>)?.[part], tree);
+}
+
+test("a label given to say() has a translation, and in English reads as written", () => {
+  const files = (readdirSync(SRC, { recursive: true }) as string[])
+    .map((name) => name.replaceAll("\\", "/"))
+    .filter((name) => /\.tsx?$/.test(name) && !name.startsWith("i18n/"));
+  let seen = 0;
+  for (const name of files) {
+    const source = read(name);
+    // A component with a say() of its own imports this one by another name.
+    const imported = /import \{ say(?: as (\w+))? \} from "@\/i18n\/say"/.exec(source);
+    if (!imported) continue;
+    const label = new RegExp(`\\b${imported[1] ?? "say"}\\("([^"\\n]*)"\\)`, "g");
+    for (const [, text] of source.matchAll(label)) {
+      seen += 1;
+      const key = (PHRASES as Record<string, string>)[text];
+      assert.ok(key, `${name}: "${text}" has no translation`);
+      assert.equal(value(messages.en, key), text, `${name}: ${key}`);
+    }
+  }
+  assert.ok(seen > 200, `only ${seen} labels found`);
+});
+
+test("the menus of a chat and of a project have no English label left", () => {
+  for (const name of ["components/app-sidebar.tsx", "features/chat/chat-page.tsx"]) {
+    const items = [...read(name).matchAll(/<span>([A-Z][A-Za-z ]+)<\/span>/g)].map((m) => m[1]);
+    assert.deepEqual(items.filter((text) => text !== "Creative Studio"), [], name);
+  }
+});
+
+test("inEnglish gives back the label as it was written", () => {
+  assert.equal(inEnglish('<b aria-label={say("Pin")}>{say("Pin chat")}</b>'), '<b aria-label="Pin">Pin chat</b>');
+  assert.equal(inEnglish('{say(pinned ? "Unpin" : "Pin")}'), '{pinned ? "Unpin" : "Pin"}');
+  assert.equal(inEnglish('{on ? say("A") : say("B")}'), '{on ? "A" : "B"}');
+});

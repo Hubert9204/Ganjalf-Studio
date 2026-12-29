@@ -1,5 +1,6 @@
 "use client";
 
+import { say } from "@/i18n/say";
 import {
   Tooltip,
   TooltipContent,
@@ -245,7 +246,7 @@ export const ContextUsageBar: FC<
           {percent !== null ? (
             <div className="flex items-center justify-between gap-4">
               <span className="text-muted-foreground">
-                {input.estimated ? "Estimated context usage" : "Context usage"}
+                {input.estimated ? say("Estimated context usage") : say("Context usage")}
               </span>
               <span className={cn("font-mono tabular-nums font-medium", severity.text)}>
                 {input.estimated ? "~" : ""}
@@ -255,7 +256,7 @@ export const ContextUsageBar: FC<
           ) : null}
           {promptTokens !== undefined && (
             <div className="flex items-center justify-between gap-4">
-              <span className="text-muted-foreground">Prompt tokens</span>
+              <span className="text-muted-foreground">{say("Prompt tokens")}</span>
               <span className="font-mono tabular-nums">
                 {formatTokenCountFull(promptTokens)}
               </span>
@@ -263,7 +264,7 @@ export const ContextUsageBar: FC<
           )}
           {completionTokens !== undefined && (
             <div className="flex items-center justify-between gap-4">
-              <span className="text-muted-foreground">Completion</span>
+              <span className="text-muted-foreground">{say("Completion")}</span>
               <span className="font-mono tabular-nums">
                 {formatTokenCountFull(completionTokens)}
               </span>
@@ -271,7 +272,7 @@ export const ContextUsageBar: FC<
           )}
           {(input.compactionCount ?? 0) > 0 && (
             <div className="flex items-center justify-between gap-4">
-              <span className="text-muted-foreground">Compactions</span>
+              <span className="text-muted-foreground">{say("Compactions")}</span>
               <span className="font-mono tabular-nums">
                 {input.compactionCount}
               </span>
@@ -290,7 +291,7 @@ export const ContextUsageBar: FC<
           )}
           {cached !== undefined && cached > 0 && (
             <div className="flex items-center justify-between gap-4">
-              <span className="text-muted-foreground">Cache hits</span>
+              <span className="text-muted-foreground">{say("Cache hits")}</span>
               <span className="font-mono tabular-nums">
                 {formatTokenCountFull(cached)}
               </span>
@@ -298,7 +299,7 @@ export const ContextUsageBar: FC<
           )}
           {cacheWrites !== undefined && cacheWrites > 0 && (
             <div className="flex items-center justify-between gap-4">
-              <span className="text-muted-foreground">Cache writes</span>
+              <span className="text-muted-foreground">{say("Cache writes")}</span>
               <span className="font-mono tabular-nums">
                 {formatTokenCountFull(cacheWrites)}
               </span>

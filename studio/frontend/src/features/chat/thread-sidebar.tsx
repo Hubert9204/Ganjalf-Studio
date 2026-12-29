@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
 import { useRef, useState } from "react";
 import {
   imeOwnsInputKeydown,
@@ -213,7 +214,7 @@ export function ThreadSidebar({
                 <SidebarMenuItem>
                   <SidebarMenuButton onClick={onNewCompare}>
                     <HugeiconsIcon icon={ColumnInsertIcon} />
-                    <span>Compare</span>
+                    <span>{say("Compare")}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ) : null}
@@ -222,7 +223,7 @@ export function ThreadSidebar({
         </SidebarGroup>
         <SidebarGroup className="flex-1 px-4">
           <div className="flex items-center justify-between px-2 py-1.5">
-            <span className="text-xs font-medium text-muted-foreground/80">Recents</span>
+            <span className="text-xs font-medium text-muted-foreground/80">{say("Recents")}</span>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <button
@@ -277,18 +278,18 @@ export function ThreadSidebar({
                     <DropdownMenuTrigger asChild>
                       <SidebarMenuAction showOnHover className="focus:outline-none focus-visible:ring-0" onClick={(e) => e.stopPropagation()}>
                         <HugeiconsIcon icon={MoreHorizontalIcon} className="size-4" />
-                        <span className="sr-only">More options</span>
+                        <span className="sr-only">{say("More options")}</span>
                       </SidebarMenuAction>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent side="bottom" align="end" className="w-44">
                       <DropdownMenuItem onSelect={() => openRename(item)}>
                         <HugeiconsIcon icon={PencilEdit02Icon} className="mr-2 size-4" />
-                        Rename
+                        {say("Rename")}
                       </DropdownMenuItem>
                       <DropdownMenuSub>
                         <DropdownMenuSubTrigger>
                           <HugeiconsIcon icon={Download01Icon} className="mr-2 size-4" />
-                          Export
+                          {say("Export")}
                         </DropdownMenuSubTrigger>
                         <DropdownMenuSubContent avoidCollisions={false} className="w-52">
                           <ExportFormatItems
@@ -306,7 +307,7 @@ export function ThreadSidebar({
                         onSelect={() => void handleDelete(item)}
                       >
                         <HugeiconsIcon icon={TrashIcon} className="mr-2 size-4" />
-                        Delete
+                        {say("Delete")}
                       </DropdownMenuItem>
                     </DropdownMenuContent>
                   </DropdownMenu>
@@ -348,7 +349,7 @@ export function ThreadSidebar({
           onEscapeKeyDown={(e) => { if (e.isComposing || e.keyCode === 229) e.preventDefault(); }}
         >
           <DialogHeader>
-            <DialogTitle>Rename chat</DialogTitle>
+            <DialogTitle>{say("Rename chat")}</DialogTitle>
           </DialogHeader>
           <Input
             value={renameDraft}
@@ -361,12 +362,12 @@ export function ThreadSidebar({
             autoFocus
           />
           <DialogFooter>
-            <Button variant="outline" onClick={() => setRenamingItem(null)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setRenamingItem(null)}>{say("Cancel")}</Button>
             <Button
               onClick={() => void commitRename()}
               disabled={!renameDraft.trim() || renameDraft.trim() === renamingItem?.title}
             >
-              Rename
+              {say("Rename")}
             </Button>
           </DialogFooter>
         </DialogContent>

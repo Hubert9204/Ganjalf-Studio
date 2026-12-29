@@ -6,6 +6,7 @@
 
 "use client";
 
+import { say } from "@/i18n/say";
 import { Spinner } from "@/components/ui/spinner";
 import {
   downloadUrl,
@@ -284,7 +285,7 @@ function ImageZoom({ src, alt = "Image preview", children }: ImageZoomProps) {
         type="button"
         onClick={handleOpen}
         className="aui-image-zoom-trigger w-full cursor-zoom-in border-0 bg-transparent p-0 text-left"
-        aria-label="Click to zoom image"
+        aria-label={say("Click to zoom image")}
       >
         {children}
       </button>
@@ -296,7 +297,7 @@ function ImageZoom({ src, alt = "Image preview", children }: ImageZoomProps) {
             data-slot="image-zoom-overlay"
             className="aui-image-zoom-overlay fade-in fixed inset-0 z-50 flex animate-in items-center justify-center border-0 bg-black/80 p-0 duration-200"
             onClick={handleClose}
-            aria-label="Close zoomed image"
+            aria-label={say("Close zoomed image")}
           >
             <img
               data-slot="image-zoom-content"
@@ -321,7 +322,7 @@ function ImageGenerating({ className }: { className?: string }) {
       )}
     >
       <Spinner className="size-8 text-muted-foreground" />
-      <span className="sr-only">Generating image…</span>
+      <span className="sr-only">{say("Generating image…")}</span>
     </div>
   );
 }
@@ -342,7 +343,7 @@ function ImageContentFilterError({
       )}
     >
       <HugeiconsIcon icon={SecurityWarningIcon} className="size-8 text-muted-foreground" />
-      <p className="font-medium text-sm">Image could not be generated</p>
+      <p className="font-medium text-sm">{say("Image could not be generated")}</p>
       {reason && <p className="text-muted-foreground text-xs">{reason}</p>}
     </div>
   );
@@ -373,7 +374,7 @@ function RegenerateButton({
       }}
       disabled={isRegenerating}
       data-slot="image-regenerate"
-      aria-label="Regenerate image"
+      aria-label={say("Regenerate image")}
       className="inline-flex size-7 items-center justify-center rounded-full hover:bg-muted disabled:opacity-50"
     >
       <RefreshGlyph
@@ -393,7 +394,7 @@ function ImageActions({ part, onRegenerate, className }: ImageActionsProps) {
         type="button"
         onClick={() => downloadImagePart(part)}
         data-slot="image-download"
-        aria-label="Download image"
+        aria-label={say("Download image")}
         className="inline-flex size-7 items-center justify-center rounded-full hover:bg-muted"
       >
         <HugeiconsIcon icon={Download01Icon} className="size-4" />
@@ -406,7 +407,7 @@ function ImageActions({ part, onRegenerate, className }: ImageActionsProps) {
           });
         }}
         data-slot="image-copy"
-        aria-label="Copy image"
+        aria-label={say("Copy image")}
         className="inline-flex size-7 items-center justify-center rounded-full hover:bg-muted"
       >
         <HugeiconsIcon icon={Copy01Icon} className="size-4" />

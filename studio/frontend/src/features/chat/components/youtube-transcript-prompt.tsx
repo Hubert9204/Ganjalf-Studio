@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { getLocale } from "@/i18n";
@@ -144,7 +145,7 @@ export function YoutubeTranscriptPrompt({
               className="h-7 px-2 text-xs text-muted-foreground"
               onClick={onClose}
             >
-              Dismiss
+              {say("Dismiss")}
             </Button>
             <Button
               type="button"

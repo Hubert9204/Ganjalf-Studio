@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
 import { ChevronDownStandardIcon } from "@/lib/chevron-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -179,14 +180,14 @@ export function EditorMcpSetup({ editorId, servers, onBusyChange, onClose }: {
                   : connection === "failed" ? "text-destructive" : "text-muted-foreground"
             }`}>
               <span aria-hidden="true" className={`size-2 shrink-0 rounded-full bg-current ${connection === "checking" ? "motion-safe:animate-pulse" : ""}`} />
-              {connection === "ready" ? "Connected"
+              {connection === "ready" ? say("Connected")
                 : connection === "partial" ? "MCP only"
                   : connection === "failed" ? "Connection failed" : "Testing…"}
             </span>
           )}
         </div>
         <span className="text-xs text-muted-foreground">
-          {!config ? "Loading…" : config.is_enabled ? "Enabled" : !config.available ? "Unavailable" : "Disabled"}
+          {!config ? say("Loading…") : config.is_enabled ? "Enabled" : !config.available ? say("Unavailable") : "Disabled"}
         </span>
       </div>
       {!config?.is_enabled && <p className="text-sm leading-relaxed text-muted-foreground">
@@ -233,7 +234,7 @@ export function EditorMcpSetup({ editorId, servers, onBusyChange, onClose }: {
 
       <Collapsible className="border-t pt-3">
         <CollapsibleTrigger className="group flex w-full items-center justify-between rounded-full py-1 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          Advanced settings
+          {say("Advanced settings")}
           <HugeiconsIcon icon={ChevronDownStandardIcon} aria-hidden="true" className="size-4 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-180 motion-reduce:transition-none" />
         </CollapsibleTrigger>
         <CollapsibleContent className="[--duration:200ms] motion-reduce:animate-none">
@@ -252,7 +253,7 @@ export function EditorMcpSetup({ editorId, servers, onBusyChange, onClose }: {
       </Collapsible>
       {config?.unavailable_reason && <p className="text-xs text-muted-foreground">{config.unavailable_reason}</p>}
       {message && <p role="status" className="text-xs">{message}</p>}
-      {(error || loadError) && <div role="alert" className="text-xs text-destructive">{error || loadError}{loadError && <Button size="sm" variant="ghost" onClick={() => void refresh()}>Retry</Button>}</div>}
+      {(error || loadError) && <div role="alert" className="text-xs text-destructive">{error || loadError}{loadError && <Button size="sm" variant="ghost" onClick={() => void refresh()}>{say("Retry")}</Button>}</div>}
     </section>
   );
 }

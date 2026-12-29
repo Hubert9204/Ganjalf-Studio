@@ -9,7 +9,7 @@ import test from "node:test";
 
 import ts from "@typescript/typescript6";
 
-import { readSrc } from "./helpers/kit.ts";
+import { inEnglish, readSrc } from "./helpers/kit.ts";
 
 const NON_MODAL = [
   ["components/app-sidebar.tsx", "aria-label={options.ariaLabel}"],
@@ -26,7 +26,7 @@ const MENU_ROOTS = new Set(["NonModalDropdownMenu", "DropdownMenu"]);
 const parse = (relative: string): ts.SourceFile =>
   ts.createSourceFile(
     relative,
-    readFileSync(new URL(`../src/${relative}`, import.meta.url), "utf8"),
+    inEnglish(readFileSync(new URL(`../src/${relative}`, import.meta.url), "utf8")),
     ts.ScriptTarget.ESNext,
     true,
     ts.ScriptKind.TSX,

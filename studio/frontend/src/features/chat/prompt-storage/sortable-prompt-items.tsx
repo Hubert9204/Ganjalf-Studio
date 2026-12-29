@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
 import { MarkdownPreview } from "@/components/markdown/markdown-preview";
 import { cn } from "@/lib/utils";
 import { autoscrollDelta, clipSpan } from "./autoscroll";
@@ -365,7 +366,7 @@ export function SortablePromptItems({
                 }}
                 disabled={items.length <= minItems}
                 className="mt-1.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                title="Remove"
+                title={say("Remove")}
               >
                 <HugeiconsIcon icon={Cancel01Icon} className="size-3.5" />
               </button>

@@ -3,6 +3,7 @@
 
 "use client";
 
+import { say as inWords } from "@/i18n/say";
 import { useT } from "@/i18n";
 import { useToolRow } from "./use-tool-row";
 import {
@@ -218,7 +219,7 @@ const KnowledgeBaseToolUIImpl: ToolCallMessagePartComponent = ({
                 {resultText}
               </ScrollPane>
             ) : (
-              <div>No matching passages.</div>
+              <div>{inWords("No matching passages.")}</div>
             )}
             {query.length > QUERY_INLINE_MAX ? (
               <ScrollPane

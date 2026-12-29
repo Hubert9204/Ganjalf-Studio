@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
 import { ArrowTurnBackwardIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Popover as PopoverPrimitive } from "radix-ui";
@@ -226,7 +227,7 @@ export function ChatModelNotice({
               className="size-icon"
               aria-hidden={true}
             />
-            Switch back
+            {say("Switch back")}
           </Button>
         </PopoverPrimitive.Close>
       </PopoverContent>

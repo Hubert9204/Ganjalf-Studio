@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
 import { Spinner } from "@/components/ui/spinner";
 import { ChevronRightStandardIcon } from "@/lib/chevron-icons";
 import { Copy01Icon } from "@/lib/copy-icon";
@@ -173,7 +174,7 @@ function RetryButton({ onClick }: { onClick: () => void }): ReactElement {
       onClick={onClick}
       className="rounded-full px-2 py-0.5 text-ui-12 font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      Retry
+      {say("Retry")}
     </button>
   );
 }
@@ -408,7 +409,7 @@ export function ProjectFilesPanel({
       body = (
         <StatusRow>
           <Spinner className="size-3" />
-          Searching…
+          {say("Searching…")}
         </StatusRow>
       );
     } else if (search.status === "error") {
@@ -447,7 +448,7 @@ export function ProjectFilesPanel({
     body = (
       <>
         {list.length === 0 ? (
-          <StatusRow>No changes</StatusRow>
+          <StatusRow>{say("No changes")}</StatusRow>
         ) : (
           list.map((change) => (
             <FlatFileRow
@@ -472,14 +473,14 @@ export function ProjectFilesPanel({
         return row.depth === 0 ? (
           <StatusRow key={key}>
             <Spinner className="size-3" />
-            Loading…
+            {say("Loading…")}
           </StatusRow>
         ) : null;
       }
       if (row.type === "empty") {
         return (
           <StatusRow key={key} depth={row.depth}>
-            Empty
+            {say("Empty")}
           </StatusRow>
         );
       }
@@ -614,7 +615,7 @@ export function ProjectFilesPanel({
                 onClick={() => setMode(value)}
                 className="flex h-8 items-center gap-1.5 rounded-full px-3 text-ui-13 font-medium transition-colors data-[active=false]:text-muted-foreground data-[active=false]:hover:text-foreground data-[active=true]:bg-background data-[active=true]:text-foreground data-[active=true]:shadow-sm"
               >
-                {value === "all" ? "All files" : "Changes"}
+                {value === "all" ? say("All files") : say("Changes")}
                 {value === "changes" && changeCount > 0 && (
                   <span className="rounded-full bg-wash-10 px-1.5 text-ui-11 tabular-nums">
                     {changes.status === "ready" && changes.data.truncated

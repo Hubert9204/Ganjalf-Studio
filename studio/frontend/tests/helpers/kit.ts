@@ -9,8 +9,23 @@ import type { ResidentAdoptionState } from "../../src/features/hub/lib/adopt-inf
 import type { ResidentStatusRefreshTargets } from "../../src/features/hub/lib/resident-status-refresh.ts";
 
 /** A `src` module read as text, path relative to `src`. */
+const SAID = /\bsay\(\s*("(?:[^"\\\n]|\\.)*"|[\w.!]+ \? "[^"\n]*" : "[^"\n]*")\s*,?\s*\)/g;
+
+/**
+ * Source with `say("Text")`, which shows a label in the reader's language, put back as the plain label. What a
+ * test says of a label, that it is there or that it is gone, then holds whether or not it has a translation.
+ */
+export function inEnglish(source: string): string {
+  return source
+    .replace(/=\{say\(("[^"\n]*")\)\}/g, "=$1")
+    .replace(/\{say\("([^"\n]*)"\)\}/g, "$1")
+    .replace(SAID, "$1");
+}
+
 export function readSrc(relative: string): string {
-  return readFileSync(new URL(`../../src/${relative}`, import.meta.url), "utf8");
+  return inEnglish(
+    readFileSync(new URL(`../../src/${relative}`, import.meta.url), "utf8"),
+  );
 }
 
 const UI_SPACE_SCALE =
@@ -23,11 +38,13 @@ export function atDefaultUiScale(source: string): string {
 
 /** A repo file read as text, relative to `studio/frontend/tests`. */
 export function readText(relative: string): string {
-  return readFileSync(new URL(`../${relative}`, import.meta.url), "utf8");
+  return inEnglish(readFileSync(new URL(`../${relative}`, import.meta.url), "utf8"));
 }
 
-export function readSrcAsync(relative: string): Promise<string> {
-  return readFile(new URL(`../../src/${relative}`, import.meta.url), "utf8");
+export async function readSrcAsync(relative: string): Promise<string> {
+  return inEnglish(
+    await readFile(new URL(`../../src/${relative}`, import.meta.url), "utf8"),
+  );
 }
 
 /** Register vite/tsconfig "bundler" resolution. Call before importing such src modules. */

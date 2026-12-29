@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { say } from "@/i18n/say";
 import type { Citation } from "@/components/assistant-ui/citation-utils";
 import { DocumentSourcesGroup } from "@/components/assistant-ui/rag-sources";
 import {
@@ -75,7 +76,7 @@ export function ResearchMessage(): ReactElement | null {
     }
     return (
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Spinner /> Loading research…
+        <Spinner /> {say("Loading research…")}
       </div>
     );
   }
@@ -121,7 +122,7 @@ export function ResearchMessage(): ReactElement | null {
               ? `Deep research failed · ${sourceCount} sources`
               : `Deep research completed · ${sourceCount} sources`}
           </span>
-          <span className="text-primary">View activity</span>
+          <span className="text-primary">{say("View activity")}</span>
         </button>
         <MarkdownPreview
           markdown={run.report}
@@ -169,11 +170,11 @@ export function ResearchMessage(): ReactElement | null {
         <div className="min-w-0 flex-1">
           <p className="font-heading text-sm font-medium">
             {failed
-              ? "Research could not be completed"
+              ? say("Research could not be completed")
               : cancelled
-                ? "Research stopped"
+                ? say("Research stopped")
                 : needsApproval
-                  ? "Your research plan is ready"
+                  ? say("Your research plan is ready")
                   : researchStatusLabel(run.status)}
           </p>
           <p className="mt-1 text-ui-12p5 leading-relaxed text-muted-foreground">
@@ -193,7 +194,7 @@ export function ResearchMessage(): ReactElement | null {
             className="mt-3"
             onClick={() => openResearchRun(run)}
           >
-            {needsApproval ? "Review plan" : "View activity"}
+            {needsApproval ? say("Review plan") : say("View activity")}
           </Button>
         </div>
       </div>

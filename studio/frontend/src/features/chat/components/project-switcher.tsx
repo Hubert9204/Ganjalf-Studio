@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
 import { useT } from "@/i18n";
 import {
   DropdownMenu,
@@ -104,12 +105,12 @@ export function ProjectSwitcher({
         <div className="max-h-72 overflow-y-auto">
         {showLoadingRow ? (
           <DropdownMenuItem disabled={true} className="text-muted-foreground">
-            Loading…
+            {say("Loading…")}
           </DropdownMenuItem>
         ) : null}
         {showEmptyRow ? (
           <DropdownMenuItem disabled={true} className="text-muted-foreground">
-            {loadFailed ? "Couldn't load projects" : "No projects yet"}
+            {loadFailed ? say("Couldn't load projects") : say("No projects yet")}
           </DropdownMenuItem>
         ) : null}
         {recentProjects.map((project) => {

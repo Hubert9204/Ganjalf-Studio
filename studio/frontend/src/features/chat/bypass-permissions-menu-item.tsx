@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
 import { ShieldBanIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 
@@ -27,7 +28,7 @@ export function BypassPermissionsMenuItem() {
     <DropdownMenuSub>
       <DropdownMenuSubTrigger>
         <HugeiconsIcon icon={ShieldBanIcon} strokeWidth={2} />
-        Tool permissions
+        {say("Tool permissions")}
       </DropdownMenuSubTrigger>
       <DropdownMenuSubContent className="unsloth-plus-menu w-[calc(330px*var(--ui-space-scale,1))]">
         <PermissionMenuLabel sandboxControls />

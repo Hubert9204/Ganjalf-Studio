@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -146,7 +147,7 @@ export function McpImageMappings({
                   onChange(value.filter((m) => m.tool !== mapping.tool))
                 }
               >
-                Remove
+                {say("Remove")}
               </Button>
             </div>
           ))}

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -78,10 +79,10 @@ export function StopRunningChatsDialog() {
         )}
         <AlertDialogFooter>
           <AlertDialogCancel onClick={() => resolve(false)}>
-            Keep generating
+            {say("Keep generating")}
           </AlertDialogCancel>
           <AlertDialogAction onClick={() => resolve(true)}>
-            {unloads ? "Stop and unload" : "Stop and reload"}
+            {unloads ? say("Stop and unload") : say("Stop and reload")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

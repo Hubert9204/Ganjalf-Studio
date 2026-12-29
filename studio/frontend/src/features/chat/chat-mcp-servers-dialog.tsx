@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
 import { TrashIcon } from "@/lib/hugeicons-derived";
 import {
   Edit03Icon,
@@ -1069,7 +1070,7 @@ export function ChatMcpServersDialog({
                       if (server) void startEdit(server);
                     }}
                   >
-                    Retry
+                    {say("Retry")}
                   </Button>
                 )}
               </div>
@@ -1183,7 +1184,7 @@ export function ChatMcpServersDialog({
                   onClick={cancelForm}
                   disabled={saving && !codecPending}
                 >
-                  Cancel
+                  {say("Cancel")}
                 </Button>
                 <Button
                   onClick={submitForm}
@@ -1308,7 +1309,7 @@ export function ChatMcpServersDialog({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{say("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               onClick={() => {
@@ -1317,7 +1318,7 @@ export function ChatMcpServersDialog({
                 if (server) void removeServer(server);
               }}
             >
-              Delete
+              {say("Delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

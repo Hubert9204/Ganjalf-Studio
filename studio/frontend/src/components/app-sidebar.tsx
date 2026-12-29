@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
 import { ChatTitleText } from "@/features/chat/components/chat-title-text";
 import { BrushCleaningIcon } from "@/lib/brush-cleaning-icon";
 import { ChevronDownStandardIcon } from "@/lib/chevron-icons";
@@ -3219,7 +3220,7 @@ export function AppSidebar() {
       },
       className: "group/projects-item relative",
       newAction: {
-        label: "New project",
+        label: say("New project"),
         run: () => {
           setMoreOpen(false);
           setProjectCreateMoveTarget(null);
@@ -3230,7 +3231,7 @@ export function AppSidebar() {
       children: (
         <button
           type="button"
-          aria-label="New project"
+          aria-label={say("New project")}
           onClick={(e) => {
             e.stopPropagation();
             setProjectCreateMoveTarget(null);
@@ -4517,7 +4518,7 @@ export function AppSidebar() {
             )}
           >
             <CollapsibleTrigger className="cursor-pointer flex min-w-0 flex-1 items-center gap-1 group/sb-collap">
-              Pinned
+              {say("Pinned")}
               <HugeiconsIcon icon={ChevronDownStandardIcon} className="size-3.5 opacity-0 transition-[transform,opacity] duration-200 group-hover/sb-section:opacity-100 group-hover/sb-collap:opacity-100 group-focus-visible/sb-collap:opacity-100 data-[state=open]:rotate-0 [[data-state=closed]_&]:rotate-[-90deg] [[data-state=closed]_&]:opacity-100" />
             </CollapsibleTrigger>
             {renderSidebarHeaderMenu({
@@ -4776,7 +4777,7 @@ export function AppSidebar() {
             </CollapsibleTrigger>
             <button
               type="button"
-              aria-label="New project"
+              aria-label={say("New project")}
               onClick={() => {
                 setProjectCreateMoveTarget(null);
                 setCreatingProject(true);
@@ -5089,11 +5090,11 @@ export function AppSidebar() {
               onSelect={() => openRenameChat(item)}
             >
               <HugeiconsIcon icon={Edit03Icon} strokeWidth={1.75} className="size-icon" />
-              <span>Rename</span>
+              <span>{say("Rename")}</span>
             </P.Item>
             <P.Item onSelect={() => togglePinnedChat(item.id)}>
               <HugeiconsIcon icon={isPinned ? PinOffIcon : PinIcon} strokeWidth={1.75} className="size-icon" />
-              <span>{isPinned ? "Unpin" : "Pin"}</span>
+              <span>{isPinned ? say("Unpin") : say("Pin")}</span>
             </P.Item>
             <P.Item
               onSelect={() =>
@@ -5113,7 +5114,7 @@ export function AppSidebar() {
             <P.Separator />
             <P.Item
               disabled={!canForkChatRow(item) || isGenerating || forkInFlight}
-              title="Copy this chat into a new one, from its last message"
+              title={say("Copy this chat into a new one, from its last message")}
               onSelect={() => void forkChatFromRow(item)}
             >
               <HugeiconsIcon icon={ForkIcon} strokeWidth={1.75} className="size-icon" />
@@ -5137,7 +5138,7 @@ export function AppSidebar() {
                   }}
                 >
                   <HugeiconsIcon icon={PlusSignIcon} strokeWidth={1.75} className="size-icon" />
-                  <span>New project</span>
+                  <span>{say("New project")}</span>
                 </P.Item>
                 {moveProjects.length > 0 && (
                   <div className={MOVE_TO_LIST}>
@@ -5179,7 +5180,7 @@ export function AppSidebar() {
             <P.Separator />
             <P.Item onSelect={() => void handleArchiveThread(item)}>
               <HugeiconsIcon icon={ArchiveIcon} strokeWidth={1.75} className="size-icon" />
-              <span>Archive</span>
+              <span>{say("Archive")}</span>
             </P.Item>
             <P.Item
               variant="destructive"
@@ -5192,7 +5193,7 @@ export function AppSidebar() {
               }
             >
               <HugeiconsIcon icon={TrashIcon} strokeWidth={1.75} className="size-icon" />
-              <span>Delete</span>
+              <span>{say("Delete")}</span>
             </P.Item>
       </>
     );
@@ -5426,7 +5427,7 @@ export function AppSidebar() {
               // In the trailing column the spinner uses, and yields it to the pin and kebab like the unread dot.
               <span
                 role="img"
-                aria-label="Forked chat"
+                aria-label={say("Forked chat")}
                 className={cn(
                   "pointer-events-none absolute right-4 top-1/2 z-10 flex -translate-y-1/2 text-muted-foreground transition-opacity [@media(pointer:coarse)]:hidden",
                   variant === "project"
@@ -5444,7 +5445,7 @@ export function AppSidebar() {
                   e.stopPropagation();
                   togglePinnedChat(item.id);
                 }}
-                aria-label={isPinned ? "Unpin chat" : "Pin chat"}
+                aria-label={say(isPinned ? "Unpin chat" : "Pin chat")}
                 className={cn(
                   "sidebar-row-action sidebar-touch-reveal is-unpin-action group-hover/project-chat-item:opacity-100 group-hover/project-chat-item:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto",
                   REVEAL_WITH_OPEN_MENU_PROJECT_CHAT,
@@ -5464,7 +5465,7 @@ export function AppSidebar() {
                   e.stopPropagation();
                   togglePinnedChat(item.id);
                 }}
-                aria-label={isPinned ? "Unpin chat" : "Pin chat"}
+                aria-label={say(isPinned ? "Unpin chat" : "Pin chat")}
                 className={cn(
                   "sidebar-row-action sidebar-touch-reveal is-unpin-action group-hover/recent-item:opacity-100 group-hover/recent-item:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto",
                   REVEAL_WITH_OPEN_MENU_RECENT,
@@ -5485,7 +5486,7 @@ export function AppSidebar() {
                   ref={triggerRef}
                   type="button"
                   onClick={(e) => e.stopPropagation()}
-                  aria-label="Chat options"
+                  aria-label={say("Chat options")}
                   className={actionClass}
                 >
                   <span className="sidebar-row-action-glyph">
@@ -5527,7 +5528,7 @@ export function AppSidebar() {
       <>
           <P.Item onSelect={() => openProject(project.id)}>
             <HugeiconsIcon icon={ProjectIcon} strokeWidth={1.75} className="size-icon" />
-            <span>Project home</span>
+            <span>{say("Project home")}</span>
           </P.Item>
           {isOwner && (
             <P.Item onSelect={() => void navigate({
@@ -5539,11 +5540,11 @@ export function AppSidebar() {
           )}
           <P.Item onSelect={() => toggleProjectPin(project.id)}>
             <HugeiconsIcon icon={isProjectPinned ? PinOffIcon : PinIcon} strokeWidth={1.75} className="size-icon" />
-            <span>{isProjectPinned ? "Unpin" : "Pin"}</span>
+            <span>{isProjectPinned ? say("Unpin") : say("Pin")}</span>
           </P.Item>
           <P.Item onSelect={() => setEditingProject(project)}>
             <HugeiconsIcon icon={Settings01Icon} strokeWidth={1.75} className="size-icon" />
-            <span>Edit</span>
+            <span>{say("Edit")}</span>
           </P.Item>
           <P.Separator />
           {renderSectionSubmenu(P, {
@@ -5553,7 +5554,7 @@ export function AppSidebar() {
           })}
           <P.Item onSelect={() => void archiveProjectChats()}>
             <HugeiconsIcon icon={ArchiveIcon} strokeWidth={1.75} className="size-icon" />
-            <span>Archive chats</span>
+            <span>{say("Archive chats")}</span>
           </P.Item>
           <P.Separator />
           <P.Item
@@ -5564,7 +5565,7 @@ export function AppSidebar() {
             }}
           >
             <HugeiconsIcon icon={TrashIcon} strokeWidth={1.75} className="size-icon" />
-            <span>Delete project</span>
+            <span>{say("Delete project")}</span>
           </P.Item>
       </>
     );
@@ -5663,7 +5664,7 @@ export function AppSidebar() {
           </SidebarMenuButton>
           <button
             type="button"
-            aria-label="New chat"
+            aria-label={say("New chat")}
             onClick={(e) => {
               e.stopPropagation();
               openNewChat(project.id);
@@ -5687,7 +5688,7 @@ export function AppSidebar() {
                 ref={triggerRef}
                 type="button"
                 onClick={(e) => e.stopPropagation()}
-                aria-label="Project options"
+                aria-label={say("Project options")}
                 className="sidebar-row-action sidebar-touch-reveal group-hover/recent-item:opacity-100 group-hover/recent-item:pointer-events-auto focus-visible:opacity-100 focus-visible:pointer-events-auto"
               >
                 <span className="sidebar-row-action-glyph">
@@ -6777,7 +6778,7 @@ export function AppSidebar() {
             {clearingAll
               ? t("settings.chat.clearingAction")
               : deleteTargetHasFiles(confirmingDelete) && deleteFilesOnDelete
-                ? "Delete all"
+                ? say("Delete all")
                 : t("common.delete")}
           </Button>
         </DialogFooter>

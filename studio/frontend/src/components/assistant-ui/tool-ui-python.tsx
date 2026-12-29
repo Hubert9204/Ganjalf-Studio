@@ -3,6 +3,7 @@
 
 "use client";
 
+import { say } from "@/i18n/say";
 import { CodeIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { translate } from "@/i18n";
@@ -178,7 +179,7 @@ const PythonToolUIImpl: ToolCallMessagePartComponent = ({
             <div className="mt-2 border-t border-dashed pt-2">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-muted-foreground">
-                  output
+                  {say("output")}
                 </span>
                 <CopyBtn text={displayOutput} />
               </div>

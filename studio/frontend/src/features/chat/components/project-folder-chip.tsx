@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
 import {
   DropdownMenuItem,
   DropdownMenuLabel,
@@ -120,7 +121,7 @@ export function ProjectFolderChip({
           strokeWidth={1.75}
           className="size-icon"
         />
-        <span>Copy path</span>
+        <span>{say("Copy path")}</span>
       </DropdownMenuItem>
       <OpenProjectFolderItem projectId={project.id} />
       <DropdownMenuItem onSelect={onChange}>
@@ -129,7 +130,7 @@ export function ProjectFolderChip({
           strokeWidth={1.75}
           className="size-icon"
         />
-        <span>{folder.chosen ? "Change folder…" : "Choose a folder…"}</span>
+        <span>{folder.chosen ? say("Change folder…") : say("Choose a folder…")}</span>
       </DropdownMenuItem>
     </NonModalDropdownMenu>
   );

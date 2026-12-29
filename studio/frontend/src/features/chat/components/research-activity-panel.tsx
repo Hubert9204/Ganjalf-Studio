@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { say } from "@/i18n/say";
 import { useTimeFormat, withTimeFormat } from "@/lib/time-format";
 import { ChevronDownStandardIcon } from "@/lib/chevron-icons";
 import { Button } from "@/components/ui/button";
@@ -587,7 +588,7 @@ function PlanReview({ runId }: { runId: string }): ReactElement | null {
           size="sm"
           onClick={() => setOpen(runId, true)}
         >
-          Review plan
+          {say("Review plan")}
         </Button>
       </section>
       <Dialog
@@ -880,7 +881,7 @@ export function ResearchActivityPanel({
 
   return (
     <aside
-      aria-label="Research activity"
+      aria-label={say("Research activity")}
       className={cn(
         "relative flex min-h-0 flex-col bg-background text-foreground",
         variant === "sheet" && "h-full",
@@ -906,7 +907,7 @@ export function ResearchActivityPanel({
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
               <h2 className="font-heading text-ui-15 font-medium">
-                Deep research
+                {say("Deep research")}
               </h2>
               <span
                 className={cn(
@@ -1011,7 +1012,7 @@ export function ResearchActivityPanel({
           className="absolute bottom-16 left-1/2 z-10 -translate-x-1/2 bg-background"
           onClick={scrollToLatest}
         >
-          <ArrowDown /> Latest
+          <ArrowDown /> {say("Latest")}
         </Button>
       )}
       <ResearchActions runId={runId} />
@@ -1036,7 +1037,7 @@ export function ResearchActivitySheet({
         showCloseButton={false}
       >
         <SheetHeader className="sr-only">
-          <SheetTitle>Deep research</SheetTitle>
+          <SheetTitle>{say("Deep research")}</SheetTitle>
           <SheetDescription>Chronological research activity</SheetDescription>
         </SheetHeader>
         <ResearchActivityPanel

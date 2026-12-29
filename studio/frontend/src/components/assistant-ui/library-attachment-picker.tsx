@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
 import { useAui } from "@assistant-ui/react";
 import {
   useCallback,
@@ -155,9 +156,9 @@ export function LibraryAttachmentPicker({ onClose }: { onClose: () => void }) {
     >
       <DialogContent className="gap-4 sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Attach from Library</DialogTitle>
+          <DialogTitle>{say("Attach from Library")}</DialogTitle>
           <DialogDescription>
-            Choose a saved file to attach to this message.
+            {say("Choose a saved file to attach to this message.")}
           </DialogDescription>
         </DialogHeader>
         <Command shouldFilter={false}>
@@ -175,7 +176,7 @@ export function LibraryAttachmentPicker({ onClose }: { onClose: () => void }) {
               />
             ) : null}
             {!loading && !pending ? (
-              <CommandEmpty>No files found.</CommandEmpty>
+              <CommandEmpty>{say("No files found.")}</CommandEmpty>
             ) : null}
             {results.map((item) => (
               <CommandItem

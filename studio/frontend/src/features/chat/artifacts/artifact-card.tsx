@@ -3,6 +3,7 @@
 
 "use client";
 
+import { say } from "@/i18n/say";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -283,7 +284,7 @@ export function ArtifactCard({
           </span>
           <span className="truncate text-sm leading-tight text-muted-foreground">
             {isStreaming ? (
-              <span className="shimmer motion-reduce:animate-none">Generating…</span>
+              <span className="shimmer motion-reduce:animate-none">{say("Generating…")}</span>
             ) : isReact ? (
               reactUnavailable ? "React preview · Needs Node.js" : "React preview"
             ) : (
@@ -304,7 +305,7 @@ export function ArtifactCard({
             aria-pressed={showing}
             className="btn-fill cursor-pointer pl-3.5 pr-2.5 transition-colors focus-visible:bg-[rgb(0_0_0_/_calc(0.09*var(--contrast-wash-gain,1)))] focus-visible:outline-none disabled:cursor-default disabled:hover:bg-[rgb(0_0_0_/_calc(0.06*var(--contrast-wash-gain,1)))] dark:focus-visible:bg-[rgb(255_255_255_/_calc(0.1*var(--contrast-wash-gain,1)))] dark:disabled:hover:bg-[rgb(255_255_255_/_calc(0.06*var(--contrast-wash-gain,1)))]"
           >
-            Open in
+            {say("Open in")}
           </button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild={true}>
@@ -332,7 +333,7 @@ export function ArtifactCard({
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={openDefault}>
                 <MenuGlyph icon={LinkSquare02Icon} />
-                Default browser
+                {say("Default browser")}
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => open("source")}>
                 {/* </> draws small, so one size up. */}

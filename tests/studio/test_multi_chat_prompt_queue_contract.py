@@ -704,7 +704,7 @@ def test_queued_settings_are_thread_scoped_without_cross_chat_fallback():
     assert "temporary: promptQueueRunIsTemporary(run)" in THREAD
     assert "dispatched: Boolean(getActivePromptQueueItem(run)?.dispatched)" in THREAD
     assert "queueEntry?.dispatched" in THREAD
-    assert 'aria-label="Stop queued message"' in THREAD
+    assert 'aria-label={say("Stop queued message")}' in THREAD
     assert "entry.temporary" in QUEUE_BOUNDARY
     assert "localPromptQueueModelBoundary.advance()" in QUEUE_BOUNDARY
     assert "entry.local" in QUEUE_BOUNDARY

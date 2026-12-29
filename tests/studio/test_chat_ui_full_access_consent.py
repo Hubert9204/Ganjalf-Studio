@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+from _en_catalog import en_string
+
 _HERE = Path(__file__).resolve().parent
 _ROOT = _HERE.parents[1]
 _DRIVER = _HERE / "playwright_chat_ui.py"
@@ -122,7 +124,8 @@ def _pill_source() -> str:
     source = _read(_PERMISSION_SELECT)
     start = source.find("export function PermissionModeComposerPill")
     assert start != -1, f"{_PERMISSION_SELECT.name} no longer defines PermissionModeComposerPill"
-    label = source.find('aria-label="Permission level for tool calls"', start)
+    label = source.find('aria-label={t("chatLabels.permissionLevel")}', start)
+    assert en_string("chatLabels.permissionLevel") == "Permission level for tool calls"
     assert label != -1, "the composer pill lost the aria-label the step finds it by"
     return source[source.rfind("<button", start, label) : source.find(">", label)]
 

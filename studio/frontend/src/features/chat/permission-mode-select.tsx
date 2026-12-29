@@ -575,7 +575,7 @@ export function PermissionModeDropdown({
             variant="picker"
             size="sm"
             className={cn("gap-1.5", triggerClassName)}
-            aria-label="Permission level for tool calls"
+            aria-label={t("chatLabels.permissionLevel")}
           >
             <ActiveIcon className="size-3.5 shrink-0" strokeWidth={2} />
             <span className="min-w-0 flex-1 truncate text-left">
@@ -635,7 +635,7 @@ export function PermissionModeComposerPill({
           type="button"
           className="composer-pill-btn composer-pill-permissions"
           data-pill-label={t(active.labelKey)}
-          aria-label="Permission level for tool calls"
+          aria-label={t("chatLabels.permissionLevel")}
           title={`${t(active.labelKey)}: ${t(active.descriptionKey)}`}
         >
           <span className="composer-pill-glyph">

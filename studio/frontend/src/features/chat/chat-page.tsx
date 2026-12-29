@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
 import { ChatTitleText } from "@/features/chat/components/chat-title-text";
 import { isWebKitGTK } from "@/components/ui/theme-view-transition";
 import { useAppShellReadySignal } from "@/components/app-readiness";
@@ -1232,7 +1233,7 @@ function CompareUnreadable({
         Could not load this comparison's history.
       </p>
       <Button variant="outline" size="sm" onClick={onRetry}>
-        Try again
+        {say("Try again")}
       </Button>
     </div>
   );
@@ -2471,7 +2472,7 @@ function ProjectLanding({
                   <button
                     ref={triggerRef}
                     type="button"
-                    aria-label="Project options"
+                    aria-label={say("Project options")}
                     className="inline-flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring data-[state=open]:bg-muted data-[state=open]:text-foreground"
                   >
                     <HugeiconsIcon icon={MoreHorizontalIcon} strokeWidth={1.75} className="size-5" />
@@ -2525,7 +2526,7 @@ function ProjectLanding({
               <Suspense
                 fallback={
                   <div className="mt-8 rounded-2xl bg-muted/30 px-6 py-10 text-center text-sm text-muted-foreground">
-                    Loading sources…
+                    {say("Loading sources…")}
                   </div>
                 }
               >
@@ -2535,7 +2536,7 @@ function ProjectLanding({
               <Suspense
                 fallback={
                   <div className="mt-8 rounded-2xl bg-muted/30 px-6 py-10 text-center text-sm text-muted-foreground">
-                    Loading files…
+                    {say("Loading files…")}
                   </div>
                 }
               >
@@ -2592,7 +2593,7 @@ function ProjectLanding({
                             }}
                             onFocus={(event) => event.currentTarget.select()}
                             maxLength={120}
-                            aria-label="Rename chat"
+                            aria-label={say("Rename chat")}
                             className="w-full border-0 bg-transparent text-ui-15 leading-5 text-foreground outline-none"
                           />
                         </div>
@@ -2637,7 +2638,7 @@ function ProjectLanding({
                             ref={triggerRef}
                             type="button"
                             onClick={(event) => event.stopPropagation()}
-                            aria-label="Chat options"
+                            aria-label={say("Chat options")}
                             className="absolute right-3 top-1/2 inline-flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-muted-foreground outline-none transition-opacity hover:bg-[color-mix(in_oklab,var(--foreground)_calc(10%*var(--contrast-wash-gain,1)),transparent)] md:pointer-fine:opacity-0 md:pointer-fine:pointer-events-none focus-visible:opacity-100 focus-visible:pointer-events-auto group-hover:opacity-100 group-hover:pointer-events-auto data-[state=open]:opacity-100 data-[state=open]:pointer-events-auto"
                           >
                             <HugeiconsIcon
@@ -2654,7 +2655,7 @@ function ProjectLanding({
                             strokeWidth={1.75}
                             className="size-icon"
                           />
-                          <span>Rename</span>
+                          <span>{say("Rename")}</span>
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           onSelect={() => togglePinnedChat(item.id)}
@@ -2670,8 +2671,8 @@ function ProjectLanding({
                           />
                           <span>
                             {pinnedChatIdSet.has(item.id)
-                              ? "Unpin chat"
-                              : "Pin chat"}
+                              ? say("Unpin chat")
+                              : say("Pin chat")}
                           </span>
                         </DropdownMenuItem>
                         <DropdownMenuSub>
@@ -2681,7 +2682,7 @@ function ProjectLanding({
                               strokeWidth={1.75}
                               className="size-icon"
                             />
-                            <span>Project</span>
+                            <span>{say("Project")}</span>
                           </DropdownMenuSubTrigger>
                           <DropdownMenuSubContent className="unsloth-plus-menu w-52">
                             <DropdownMenuItem
@@ -2690,7 +2691,7 @@ function ProjectLanding({
                                 void handleMoveToProject(item, null)
                               }
                             >
-                              <span>Recents</span>
+                              <span>{say("Recents")}</span>
                             </DropdownMenuItem>
                             {projects.map((p) => (
                               <DropdownMenuItem
@@ -2717,7 +2718,7 @@ function ProjectLanding({
                               strokeWidth={1.75}
                               className="size-icon"
                             />
-                            <span>Export</span>
+                            <span>{say("Export")}</span>
                           </DropdownMenuSubTrigger>
                           <DropdownMenuSubContent className="unsloth-plus-menu w-52">
                             <ExportFormatItems
@@ -2739,7 +2740,7 @@ function ProjectLanding({
                             strokeWidth={1.75}
                             className="size-icon"
                           />
-                          <span>Project sources</span>
+                          <span>{say("Project sources")}</span>
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
@@ -2750,7 +2751,7 @@ function ProjectLanding({
                             strokeWidth={1.75}
                             className="size-icon"
                           />
-                          <span>Archive</span>
+                          <span>{say("Archive")}</span>
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           variant="destructive"
@@ -2761,7 +2762,7 @@ function ProjectLanding({
                             strokeWidth={1.75}
                             className="size-icon"
                           />
-                          <span>Delete</span>
+                          <span>{say("Delete")}</span>
                         </DropdownMenuItem>
                       </NonModalDropdownMenu>
                     </div>
@@ -2780,7 +2781,7 @@ function ProjectLanding({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete chat</AlertDialogTitle>
+            <AlertDialogTitle>{say("Delete chat")}</AlertDialogTitle>
             <AlertDialogDescription>
               This permanently deletes "{confirmingDelete?.title}". This cannot
               be undone.
@@ -2792,7 +2793,7 @@ function ProjectLanding({
             onCheckedChange={setDeleteFilesOnDelete}
           />
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{say("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               onClick={() => {
@@ -2802,7 +2803,7 @@ function ProjectLanding({
                 if (target) void runDelete(target, deleteFiles);
               }}
             >
-              Delete
+              {say("Delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -2836,7 +2837,7 @@ function ProjectLanding({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete project</AlertDialogTitle>
+            <AlertDialogTitle>{say("Delete project")}</AlertDialogTitle>
             <AlertDialogDescription>
               Delete "{projectName}"? Its chats will be permanently deleted.
             </AlertDialogDescription>
@@ -2851,9 +2852,9 @@ function ProjectLanding({
             }
           />
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{say("Cancel")}</AlertDialogCancel>
             <AlertDialogAction variant="destructive" onClick={() => void commitProjectDelete()}>
-              {deleteFilesOnDelete ? "Delete all" : "Delete"}
+              {deleteFilesOnDelete ? say("Delete all") : say("Delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -4936,8 +4937,8 @@ export function ChatPage({
                 type="button"
                 variant="ghost"
                 size="icon-sm"
-                title="New chat"
-                aria-label="New chat"
+                title={say("New chat")}
+                aria-label={say("New chat")}
                 data-chat-new-chat=""
                 onClick={handleDesktopNewChat}
                 className="!size-[calc(30px*var(--ui-space-scale,1))] shrink-0 rounded-[10px] text-muted-foreground"
@@ -4966,7 +4967,7 @@ export function ChatPage({
             )}
             {view.mode !== "compare" && currentProjectId && (
               <nav
-                aria-label="Project location"
+                aria-label={say("Project location")}
                 className="flex h-[var(--studio-chat-control-height,34px)] min-w-0 items-center gap-1.5 self-center text-ui-13p5 tracking-nav text-muted-foreground"
               >
                 <ProjectSwitcher
@@ -5103,7 +5104,7 @@ export function ChatPage({
                       openResearchPanel(latestResearchRunId);
                     }}
                     className="relative flex size-[calc(30px*var(--ui-space-scale,1))] cursor-pointer items-center justify-center rounded-[10px] text-nav-fg transition-colors hover:bg-nav-surface-hover hover:text-black focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:hover:text-white"
-                    aria-label="Open research activity"
+                    aria-label={say("Open research activity")}
                     aria-pressed={openResearchRunId === latestResearchRunId}
                   >
                     <HugeiconsIcon
@@ -5117,7 +5118,7 @@ export function ChatPage({
                   </button>
                 </TooltipPrimitive.Trigger>
                 <TooltipContent side="bottom" sideOffset={6} className="tooltip-compact">
-                  Research activity
+                  {say("Research activity")}
                 </TooltipContent>
               </Tooltip>
             ) : null}
@@ -5131,7 +5132,7 @@ export function ChatPage({
                       setSettingsOpen(true);
                     }}
                     className="flex size-[calc(30px*var(--ui-space-scale,1))] cursor-pointer items-center justify-center rounded-[10px] text-nav-fg transition-colors hover:bg-nav-surface-hover hover:text-black dark:hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                    aria-label="Open run settings"
+                    aria-label={say("Open run settings")}
                   >
                     <HugeiconsIcon
                       icon={LayoutAlignRightIcon}
@@ -5145,7 +5146,7 @@ export function ChatPage({
                   sideOffset={6}
                   className="tooltip-compact"
                 >
-                  Open run settings
+                  {say("Open run settings")}
                 </TooltipContent>
               </Tooltip>
             )}

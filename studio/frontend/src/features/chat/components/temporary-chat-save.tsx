@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -173,7 +174,7 @@ export function SaveTemporaryChatMenu({
                 <button
                   type="button"
                   className={cn(CHAT_MENU_TRIGGER, className)}
-                  aria-label="Chat options"
+                  aria-label={say("Chat options")}
                 >
                   <HugeiconsIcon
                     icon={MoreHorizontalIcon}
@@ -188,7 +189,7 @@ export function SaveTemporaryChatMenu({
               sideOffset={6}
               className="tooltip-compact"
             >
-              Chat options
+              {say("Chat options")}
             </TooltipContent>
           </Tooltip>
           <DropdownMenuContent
@@ -219,7 +220,7 @@ export function SaveTemporaryChatMenu({
                 strokeWidth={1.75}
                 className="size-icon"
               />
-              Copy as Markdown
+              {say("Copy as Markdown")}
             </DropdownMenuItem>
             <DropdownMenuSeparator className="mx-3" />
             <DropdownMenuItem variant="destructive" onSelect={onDiscard}>
@@ -228,7 +229,7 @@ export function SaveTemporaryChatMenu({
                 strokeWidth={1.75}
                 className="size-icon"
               />
-              Delete
+              {say("Delete")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -251,11 +252,10 @@ export function SaveTemporaryChatMenu({
                 strokeWidth={2}
                 className="text-foreground/80 size-4.5 shrink-0"
               />
-              Save this chat to history?
+              {say("Save this chat to history?")}
             </DialogTitle>
             <DialogDescription>
-              The whole conversation is saved to your history, and new messages
-              are saved too.
+              {say("The whole conversation is saved to your history, and new messages are saved too.")}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="flex-wrap items-center gap-2 sm:justify-between">
@@ -280,14 +280,14 @@ export function SaveTemporaryChatMenu({
                 onClick={() => setOpen(false)}
                 disabled={saving}
               >
-                Keep temporary
+                {say("Keep temporary")}
               </Button>
               <Button
                 type="button"
                 onClick={() => void save()}
                 disabled={saving}
               >
-                {saving ? "Saving…" : "Save chat"}
+                {saving ? say("Saving…") : say("Save chat")}
               </Button>
             </div>
           </DialogFooter>

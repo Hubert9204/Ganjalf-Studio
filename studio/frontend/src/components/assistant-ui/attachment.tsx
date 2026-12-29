@@ -4,6 +4,7 @@
 "use client";
 
 // Avatar removed — caused circular crop on image thumbnails
+import { say } from "@/i18n/say";
 import { ChevronRightStandardIcon } from "@/lib/chevron-icons";
 import {
   AttachmentCardPreview,
@@ -422,7 +423,7 @@ const PastedTextAttachmentUI: FC<{
               </span>
               {canInline ? (
                 <span className="hidden items-center gap-0.5 underline underline-offset-2 group-hover:inline-flex">
-                  Show in text field
+                  {say("Show in text field")}
                   <HugeiconsIcon icon={ChevronRightStandardIcon} className="size-3" />
                 </span>
               ) : null}

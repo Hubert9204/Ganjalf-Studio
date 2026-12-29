@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
 import { THINKING_BUDGET_MAX, useThinkingBudgetStore } from "./stores/thinking-budget-store";
 import { PanelText, usePanelText } from "@/i18n/panel-text";
 import { Button } from "@/components/ui/button";
@@ -1448,7 +1449,7 @@ export function ChatSettingsPanel({
               <div className="flex min-h-8 items-center justify-between gap-3 pt-5">
                 <div className="flex min-w-0 items-center gap-1.5">
                   <span className="min-w-0 text-ui-13 font-medium leading-[1.25] tracking-nav text-nav-fg">
-                    Fast mode
+                    {say("Fast mode")}
                   </span>
                   <InfoHint>
                     Research preview. Up to 2.5x higher output tokens per
@@ -1463,7 +1464,7 @@ export function ChatSettingsPanel({
                   className="shrink-0"
                   checked={Boolean(params.fastMode)}
                   onCheckedChange={set("fastMode")}
-                  aria-label="Fast mode"
+                  aria-label={say("Fast mode")}
                 />
               </div>
             ) : null}
@@ -1703,7 +1704,7 @@ export function ChatSettingsPanel({
                     if (e.key === "Enter") e.currentTarget.blur();
                   }}
                   placeholder="Random"
-                  aria-label="Seed"
+                  aria-label={say("Seed")}
                   className="panel-field h-8 w-[calc(84px*var(--ui-space-scale,1))] shrink-0"
                 />
               </div>
@@ -1877,7 +1878,7 @@ export function ChatSettingsPanel({
               disabled={systemPromptDraft.length === 0}
               className="text-muted-foreground"
             >
-              Reset
+              {say("Reset")}
             </Button>
             <div className="flex flex-wrap gap-2">
               <Button
@@ -1889,7 +1890,7 @@ export function ChatSettingsPanel({
                   setSystemPromptEditorOpen(false);
                 }}
               >
-                Cancel
+                {say("Cancel")}
               </Button>
               <Button
                 type="button"
@@ -1898,7 +1899,7 @@ export function ChatSettingsPanel({
                   !systemPromptEditorDirty || Boolean(systemVariablesError)
                 }
               >
-                Save
+                {say("Save")}
               </Button>
             </div>
           </DialogFooter>
@@ -2183,7 +2184,7 @@ function BypassPermissionsToggle() {
     <div className="flex flex-col gap-2">
       <div className="flex min-w-0 items-center gap-1.5">
         <span className="whitespace-nowrap text-ui-13 font-medium leading-[1.25] tracking-nav text-nav-fg">
-          Tool permissions
+          {say("Tool permissions")}
         </span>
         <InfoHint>
           Choose how Ganjalf approves tool calls before they run. Full access

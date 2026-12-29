@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Clock01Icon } from "@hugeicons/core-free-icons";
 import type { FC, ReactNode } from "react";
@@ -56,7 +57,7 @@ export const CompactionDivider: FC<
               aria-label={cloud ? "Cancel summary" : "Cancel compaction"}
               className="relative shrink-0 rounded-full px-1.5 py-1 leading-none underline-offset-2 transition-colors hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring"
             >
-              Cancel
+              {say("Cancel")}
             </button>
           ) : null
         }

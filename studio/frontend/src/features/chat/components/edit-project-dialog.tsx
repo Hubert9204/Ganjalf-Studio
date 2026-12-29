@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -118,7 +119,7 @@ function ProjectMcpServers({
   return (
     <fieldset disabled={disabled} className="flex flex-col gap-1.5">
       <legend className="text-ui-15 font-medium text-foreground">
-        MCP servers
+        {say("MCP servers")}
       </legend>
       <label className="flex items-center gap-2 text-ui-13">
         <Checkbox
@@ -285,7 +286,7 @@ export function EditProjectDialog({
         }}
       >
         <DialogHeader>
-          <DialogTitle className="text-ui-21">Edit project</DialogTitle>
+          <DialogTitle className="text-ui-21">{say("Edit project")}</DialogTitle>
           <DialogDescription className="sr-only">
             Rename this project, set instructions, choose its working folder,
             and manage source folders for document search.
@@ -332,7 +333,7 @@ export function EditProjectDialog({
             htmlFor="edit-project-instructions"
             className="text-ui-15 font-medium text-foreground"
           >
-            Instructions
+            {say("Instructions")}
           </label>
           <p className="text-ui-13 text-muted-foreground">
             Sent with every chat in this project, ahead of the conversation.
@@ -362,7 +363,7 @@ export function EditProjectDialog({
         {/* The Sources tab's own manager, so a folder linked here is linked there. */}
         <div className="flex flex-col gap-1.5">
           <h3 className="text-ui-15 font-medium text-foreground">
-            Source folders
+            {say("Source folders")}
           </h3>
           <p className="text-ui-13 text-muted-foreground">
             Keep supported documents in sync for chats to search. Linking does
@@ -385,7 +386,7 @@ export function EditProjectDialog({
               onDelete(project);
             }}
           >
-            Delete project
+            {say("Delete project")}
           </Button>
           <span className="flex flex-wrap gap-2">
             <Button
@@ -394,14 +395,14 @@ export function EditProjectDialog({
               disabled={busy || folderBusy}
               onClick={close}
             >
-              Cancel
+              {say("Cancel")}
             </Button>
             <Button
               type="button"
               onClick={() => void save()}
               disabled={busy || folderBusy || !trimmedName}
             >
-              {busy ? "Saving…" : "Save"}
+              {busy ? say("Saving…") : say("Save")}
             </Button>
           </span>
         </DialogFooter>

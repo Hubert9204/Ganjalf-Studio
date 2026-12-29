@@ -3,6 +3,7 @@
 
 "use client";
 
+import { say } from "@/i18n/say";
 import { openImageViewer } from "@/components/image-viewer";
 import { filesOpenInBrowser, openFileInBrowser } from "@/features/browser";
 import { useT } from "@/i18n";
@@ -339,14 +340,14 @@ const MarkdownImage = memo(function MarkdownImage(props: ComponentProps<"img">) 
           data-streamdown="image-fallback"
           className="text-muted-foreground text-xs italic"
         >
-          Image not available
+          {say("Image not available")}
         </span>
       )}
       <span className="pointer-events-none absolute inset-0 hidden rounded-lg bg-black/10 group-hover:block" />
       {!failedNow && resolved ? (
         <button
           type="button"
-          title="Download image"
+          title={say("Download image")}
           className="aui-chat-icon-btn absolute right-2 bottom-2 flex h-8 w-8 cursor-pointer items-center justify-center rounded-full bg-background/90 opacity-0 backdrop-blur-sm transition-all duration-200 group-hover:opacity-100"
           onClick={async () => {
             // Reuse fetched bytes under the desktop CSP.
@@ -377,7 +378,7 @@ function SandboxVideo({ url, label }: { url: string; label: string }) {
   return (
     <span ref={ref} data-streamdown="video-wrapper" className="my-4 block max-w-full">
       {state.status === "failed" ? (
-        <span className="text-xs text-muted-foreground">Video not available</span>
+        <span className="text-xs text-muted-foreground">{say("Video not available")}</span>
       ) : state.status === "loaded" ? (
         <video
           src={state.url}
@@ -981,7 +982,7 @@ function StreamdownBlockContent(props: BlockProps) {
   if (props.isIncomplete && hasMermaidFence) {
     return (
       <div className="my-4 flex h-48 items-center justify-center rounded-xl border border-border bg-muted/30 text-sm text-muted-foreground animate-pulse">
-        Loading diagram...
+        {say("Loading diagram...")}
       </div>
     );
   }
@@ -1011,7 +1012,7 @@ function StreamdownBlockContent(props: BlockProps) {
   ) {
     return (
       <div className="my-4 flex h-48 items-center justify-center rounded-xl border border-border bg-muted/30 text-sm text-muted-foreground animate-pulse">
-        Loading HTML preview...
+        {say("Loading HTML preview...")}
       </div>
     );
   }

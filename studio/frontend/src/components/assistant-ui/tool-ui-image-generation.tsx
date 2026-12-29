@@ -3,6 +3,7 @@
 
 "use client";
 
+import { say } from "@/i18n/say";
 import { Button } from "@/components/ui/button";
 import { FIND_SKIP_ATTRIBUTE } from "@/features/find-in-page";
 // eslint-disable-next-line no-restricted-imports -- leaf import, like the stores tool-group.tsx reads
@@ -229,7 +230,7 @@ function SandboxMediaFigure({
       >
         {state.status === "failed" ? (
           <p className="text-xs leading-5 text-muted-foreground">
-            {kind === "image" ? "Image not available" : "Video not available"}
+            {kind === "image" ? say("Image not available") : say("Video not available")}
           </p>
         ) : !loaded ? (
           <div
@@ -528,7 +529,7 @@ const ImageGenerationToolUIImpl: ToolCallMessagePartComponent = ({
                   onClick={handleEditClick}
                 >
                   <HugeiconsIcon icon={Edit03Icon} className="size-3.5" />
-                  Edit
+                  {say("Edit")}
                 </Button>
                 <Button
                   type="button"
@@ -536,7 +537,7 @@ const ImageGenerationToolUIImpl: ToolCallMessagePartComponent = ({
                   size="icon-sm"
                   className="pointer-events-auto rounded-full bg-black/70 text-white hover:bg-black/85"
                   onClick={handleDownload}
-                  aria-label="Download generated image"
+                  aria-label={say("Download generated image")}
                 >
                   <HugeiconsIcon icon={Download01Icon} className="size-4" />
                 </Button>
@@ -564,7 +565,7 @@ const ImageGenerationToolUIImpl: ToolCallMessagePartComponent = ({
                     }
                     aria-expanded={promptExpanded}
                   >
-                    {promptExpanded ? "Show less" : "Show more"}
+                    {promptExpanded ? say("Show less") : say("Show more")}
                   </button>
                 ) : null}
               </figcaption>

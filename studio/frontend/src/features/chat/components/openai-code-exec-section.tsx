@@ -5,6 +5,7 @@
 
 "use client";
 
+import { say } from "@/i18n/say";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -499,7 +500,7 @@ export function OpenAICodeExecSection({
         <div className="flex items-center gap-1 rounded-full border border-border/60 bg-muted/20 px-1.5 py-1">
           <Input
             autoFocus
-            placeholder="Name"
+            placeholder={say("Name")}
             value={createName}
             onChange={(e) => setCreateName(e.target.value)}
             onKeyDown={(e) => {
@@ -526,7 +527,7 @@ export function OpenAICodeExecSection({
             }}
             disabled={creating}
           >
-            Cancel
+            {say("Cancel")}
           </Button>
           <Button
             size="sm"
@@ -534,7 +535,7 @@ export function OpenAICodeExecSection({
             onClick={() => void onCreate()}
             disabled={creating || !createName.trim() || !hasCredential}
           >
-            {creating ? "Creating…" : "Create"}
+            {creating ? say("Creating…") : "Create"}
           </Button>
         </div>
       ) : (
@@ -571,7 +572,7 @@ export function OpenAICodeExecSection({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={deleting}>{say("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               disabled={deleting}
@@ -580,7 +581,7 @@ export function OpenAICodeExecSection({
                 void confirmDelete();
               }}
             >
-              {deleting ? "Deleting…" : "Delete"}
+              {deleting ? "Deleting…" : say("Delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -1610,7 +1611,7 @@ function ExportModal({
     <Dialog open onOpenChange={onClose}>
       <DialogContent className="sm:max-w-[calc(520px*var(--ui-space-scale,1))] gap-0 p-0 overflow-hidden">
         <div className="flex flex-col gap-5 p-6">
-          <DialogTitle className="text-base font-semibold tracking-tight">Export</DialogTitle>
+          <DialogTitle className="text-base font-semibold tracking-tight">{say("Export")}</DialogTitle>
           <DialogDescription className="sr-only">Choose export type and format.</DialogDescription>
 
           <div className="flex flex-col gap-2">
@@ -1713,11 +1714,11 @@ function ExportModal({
 
         <div className="flex items-center justify-end gap-2 border-t border-border/50 px-6 py-4">
           <Button variant="ghost" size="sm" onClick={onClose}>
-            Cancel
+            {say("Cancel")}
           </Button>
           <Button size="sm" onClick={handleExport}>
             <HugeiconsIcon icon={Download01Icon} className="mr-1.5 size-3.5" />
-            Download
+            {say("Download")}
           </Button>
         </div>
       </DialogContent>
@@ -1787,7 +1788,7 @@ function RailRow({
         {leading}
         <span className="flex-1 truncate text-xs font-medium tracking-tight">{title}</span>
         {dirty && (
-          <span className="size-1.5 shrink-0 rounded-full bg-primary" title="Unsaved changes" />
+          <span className="size-1.5 shrink-0 rounded-full bg-primary" title={say("Unsaved changes")} />
         )}
         {badge && (
           <span className="shrink-0 rounded-full bg-muted px-1.5 text-ui-11 tabular-nums text-muted-foreground">
@@ -1854,9 +1855,9 @@ function UnsavedDeleteConfirm({
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel>{say("Cancel")}</AlertDialogCancel>
           <AlertDialogAction variant="destructive" onClick={onConfirm}>
-            Delete
+            {say("Delete")}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -2004,7 +2005,7 @@ function PromptDetail({
           type="button"
           onClick={() => onExport(exportValue)}
           className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-          title="Export"
+          title={say("Export")}
         >
           <HugeiconsIcon icon={Download01Icon} className="size-4" />
         </button>
@@ -2013,7 +2014,7 @@ function PromptDetail({
           disabled={pending}
           onClick={() => (dirty ? setConfirmingDelete(true) : void handleDelete())}
           className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
-          title="Delete"
+          title={say("Delete")}
         >
           <HugeiconsIcon icon={TrashIcon} strokeWidth={1.75} className="size-4" />
         </button>
@@ -2025,13 +2026,13 @@ function PromptDetail({
         )}
         <Button size="sm" variant="outline" onClick={() => setPreview((v) => !v)}>
           {preview ? (
-            <><HugeiconsIcon icon={Edit03Icon} className="size-3.5 mr-1" />Edit</>
+            <><HugeiconsIcon icon={Edit03Icon} className="size-3.5 mr-1" />{say("Edit")}</>
           ) : (
             <><HugeiconsIcon icon={ViewIcon} className="size-3.5 mr-1" />Preview</>
           )}
         </Button>
         <Button size="sm" variant="outline" disabled={pending || !dirty || !text.trim()} onClick={handleSave}>
-          <HugeiconsIcon icon={Tick02Icon} strokeWidth={2} className="size-3.5 mr-1" />Save
+          <HugeiconsIcon icon={Tick02Icon} strokeWidth={2} className="size-3.5 mr-1" />{say("Save")}
         </Button>
         <Button size="sm" onClick={() => onUse(text)} disabled={!text.trim()}>
           <PlayIcon className="size-3 mr-1" />Use
@@ -2149,7 +2150,7 @@ function NewPromptForm({
       />
       <div className="flex shrink-0 flex-wrap gap-2 justify-end border-t border-border/50 pt-3">
         <Button size="sm" variant="ghost" onClick={onClose}>
-          <HugeiconsIcon icon={Cancel01Icon} className="size-3.5 mr-1" />Cancel
+          <HugeiconsIcon icon={Cancel01Icon} className="size-3.5 mr-1" />{say("Cancel")}
         </Button>
         <Button size="sm" onClick={handleSave} disabled={creating || !text.trim()}>
           <HugeiconsIcon icon={Tick02Icon} strokeWidth={2} className="size-3.5 mr-1" />Save Prompt
@@ -2342,7 +2343,7 @@ function PromptListDetail({
           type="button"
           onClick={() => onExport(exportValue)}
           className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-          title="Export"
+          title={say("Export")}
         >
           <HugeiconsIcon icon={Download01Icon} className="size-4" />
         </button>
@@ -2351,7 +2352,7 @@ function PromptListDetail({
           disabled={pending}
           onClick={() => (dirty ? setConfirmingDelete(true) : void handleDelete())}
           className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-muted-foreground"
-          title="Delete"
+          title={say("Delete")}
         >
           <HugeiconsIcon icon={TrashIcon} strokeWidth={1.75} className="size-4" />
         </button>
@@ -2364,14 +2365,14 @@ function PromptListDetail({
         {editorMounted && (
           <Button size="sm" variant="outline" onClick={() => setPreview((v) => !v)}>
             {preview ? (
-              <><HugeiconsIcon icon={Edit03Icon} className="size-3.5 mr-1" />Edit</>
+              <><HugeiconsIcon icon={Edit03Icon} className="size-3.5 mr-1" />{say("Edit")}</>
             ) : (
               <><HugeiconsIcon icon={ViewIcon} className="size-3.5 mr-1" />Preview</>
             )}
           </Button>
         )}
         <Button size="sm" variant="outline" disabled={pending || !dirty || !savable} onClick={handleSave}>
-          <HugeiconsIcon icon={Tick02Icon} strokeWidth={2} className="size-3.5 mr-1" />Save
+          <HugeiconsIcon icon={Tick02Icon} strokeWidth={2} className="size-3.5 mr-1" />{say("Save")}
         </Button>
         {onRunList && (
           <Button size="sm" onClick={() => onRunList(runnableItems)} disabled={runnableItems.length === 0}>
@@ -2477,7 +2478,7 @@ function NewPromptListForm({
       </div>
       <div className="flex shrink-0 flex-wrap gap-2 justify-end border-t border-border/50 pt-3">
         <Button size="sm" variant="ghost" onClick={onClose}>
-          <HugeiconsIcon icon={Cancel01Icon} className="size-3.5 mr-1" />Cancel
+          <HugeiconsIcon icon={Cancel01Icon} className="size-3.5 mr-1" />{say("Cancel")}
         </Button>
         <Button
           size="sm"
@@ -2843,7 +2844,7 @@ export function PromptStorageDialog({
                   className="gap-1.5 text-xs"
                 >
                   <HugeiconsIcon icon={Download01Icon} className="size-3.5" />
-                  Export
+                  {say("Export")}
                 </Button>
                 <div className="ml-1 h-5 w-px bg-border/60 shrink-0" />
                 <DialogClose asChild>

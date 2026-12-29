@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
 import { whenCardIsFree } from "@/lib/wait-for-card";
 import { ChevronDownStandardIcon } from "@/lib/chevron-icons";
 import {
@@ -599,7 +600,7 @@ function PendingImageThumb({
         type="button"
         onClick={onRemove}
         className="absolute top-1 right-1 flex size-5 items-center justify-center rounded-full bg-white text-muted-foreground shadow-sm hover:bg-destructive hover:text-destructive-foreground"
-        aria-label="Remove attachment"
+        aria-label={say("Remove attachment")}
       >
         <HugeiconsIcon icon={Cancel01Icon} className="size-3" />
       </button>
@@ -2723,7 +2724,7 @@ export function SharedComposer({
             <DropdownMenuSeparator />
           ) : null}
           <DropdownMenuItem onSelect={() => setPromptStorageOpen(true)}>
-            All saved prompts…
+            {say("All saved prompts…")}
           </DropdownMenuItem>
         </DropdownMenuSubContent>
       </DropdownMenuSub>
@@ -2794,7 +2795,7 @@ export function SharedComposer({
             ))
           ) : (
             <DropdownMenuItem disabled={true}>
-              No recent projects
+              {say("No recent projects")}
             </DropdownMenuItem>
           )}
         </DropdownMenuSubContent>
@@ -2884,7 +2885,7 @@ export function SharedComposer({
                   );
                 }}
                 className="flex size-4 items-center justify-center rounded-full hover:bg-destructive hover:text-destructive-foreground"
-                aria-label="Remove audio"
+                aria-label={say("Remove audio")}
               >
                 <HugeiconsIcon icon={Cancel01Icon} className="size-3" />
               </button>
@@ -2936,7 +2937,7 @@ export function SharedComposer({
               <DropdownMenuTrigger asChild={true}>
                 <button
                   type="button"
-                  aria-label="Tools and attachments"
+                  aria-label={say("Tools and attachments")}
                   data-pill-label={t("chatUi.addFiles")}
                   className="unsloth-composer-plus"
                 >
@@ -2960,7 +2961,7 @@ export function SharedComposer({
                     onSelect={() => audioInputRef.current?.click()}
                   >
                     <HugeiconsIcon icon={AiSpeechIcon} strokeWidth={2} />
-                    Upload audio
+                    {say("Upload audio")}
                   </DropdownMenuItem>
                 )}
                 <DropdownMenuItem
@@ -3069,12 +3070,12 @@ export function SharedComposer({
               className="composer-pill-btn"
               data-active="true"
               data-keep-label="true"
-              aria-label="Exit compare chat"
+              aria-label={say("Exit compare chat")}
             >
               <PillGlyph>
                 <HugeiconsIcon icon={LayoutTwoColumnIcon} strokeWidth={2} className="size-[calc(14px*var(--ui-space-scale,1))]" />
               </PillGlyph>
-              <span>Compare</span>
+              <span>{say("Compare")}</span>
             </button>
             {/* Permission-level pill sits immediately after Compare and ahead of every other tool pill so the
                 Full access danger state reads first. */}
@@ -3093,23 +3094,23 @@ export function SharedComposer({
                 }
               }}
               className="composer-pill-btn"
-              data-pill-label="Search"
+              data-pill-label={say("Search")}
               data-active={toolsEnabled && !searchDisabled ? "true" : "false"}
               aria-label={
-                toolsEnabled ? "Disable web search" : "Enable web search"
+                toolsEnabled ? say("Disable web search") : say("Enable web search")
               }
             >
               <PillGlyph>
                 <InternetGlyph className="size-[calc(15px*var(--ui-space-scale,1))]" />
               </PillGlyph>
-              <span>Search</span>
+              <span>{say("Search")}</span>
             </button>
             <button
               type="button"
               disabled={codeDisabled}
               onClick={() => setCodeToolsEnabled(!codeToolsEnabled)}
               className="composer-pill-btn"
-              data-pill-label="Tools"
+              data-pill-label={say("Tools")}
               data-active={codeToolsEnabled && !codeDisabled ? "true" : "false"}
               aria-label={
                 codeToolsEnabled
@@ -3124,7 +3125,7 @@ export function SharedComposer({
                   strokeWidth={2}
                 />
               </PillGlyph>
-              <span>Tools</span>
+              <span>{say("Tools")}</span>
             </button>
             <BrowserAgentPill glyph={(icon) => <PillGlyph>{icon}</PillGlyph>} />
             <ComputerUsePill glyph={(icon) => <PillGlyph>{icon}</PillGlyph>} />
@@ -3134,7 +3135,7 @@ export function SharedComposer({
                 disabled={imageDisabled}
                 onClick={() => setImageToolsEnabled(!imageToolsEnabled)}
                 className="composer-pill-btn"
-                data-pill-label="Images"
+                data-pill-label={say("Images")}
                 data-active={
                   imageToolsEnabled && !imageDisabled ? "true" : "false"
                 }
@@ -3151,7 +3152,7 @@ export function SharedComposer({
                     strokeWidth={2}
                   />
                 </PillGlyph>
-                <span>Images</span>
+                <span>{say("Images")}</span>
               </button>
             )}
             {showRagPill && <KnowledgeBaseComposerButton side="top" hasFilesPanel={false} />}
@@ -3250,7 +3251,7 @@ export function SharedComposer({
 
                   skillMentions.close();
                 }}
-                placeholder="Send to both models..."
+                placeholder={say("Send to both models...")}
                 // dir="auto" detects RTL from the first strong character; no effect on LTR scripts. Kept next to
                 // the placeholder: the IME smoke reads this pair out of the source.
                 dir="auto"
@@ -3325,7 +3326,7 @@ export function SharedComposer({
                                 displayedEffort,
                                 externalSelection?.modelId,
                               )}`
-                            : "Thinking"}
+                            : say("Thinking")}
                         </span>
                       ) : null}
                       <HugeiconsIcon icon={ChevronDownStandardIcon} strokeWidth={1.5} className="unsloth-thinking-caret size-[calc(15px*var(--ui-space-scale,1))]" />
@@ -3408,7 +3409,7 @@ export function SharedComposer({
                           }
                         }}
                       >
-                        Thinking
+                        {say("Thinking")}
                         <HugeiconsIcon
                     icon={Tick02Icon}
                     strokeWidth={2}
@@ -3434,7 +3435,7 @@ export function SharedComposer({
                         }
                       }}
                     >
-                      Preserve thinking
+                      {say("Preserve thinking")}
                       <HugeiconsIcon
                     icon={Tick02Icon}
                     strokeWidth={2}
@@ -3481,7 +3482,7 @@ export function SharedComposer({
                     <BulbIcon className="size-[calc(15.5px*var(--ui-space-scale,1))]" />
                   </PillGlyph>
                   {thinkingActiveLook ? (
-                    <span className="unsloth-thinking-label">Thinking</span>
+                    <span className="unsloth-thinking-label">{say("Thinking")}</span>
                   ) : null}
                 </button>
               )
@@ -3505,13 +3506,13 @@ export function SharedComposer({
                     </Button>
                   ) : (
                     <TooltipIconButton
-                      tooltip="Dictate"
+                      tooltip={say("Dictate")}
                       type="button"
                       variant="ghost"
                       className="size-9 rounded-full text-foreground"
                       disabled={!chatActive}
                       onClick={startDictation}
-                      aria-label="Dictate"
+                      aria-label={say("Dictate")}
                     >
                       <MicIcon className="unsloth-dictate-icon size-6" />
                     </TooltipIconButton>
@@ -3547,7 +3548,7 @@ export function SharedComposer({
                     resetPromptQueue();
                     stop();
                   }}
-                  aria-label="Stop prompt queue"
+                  aria-label={say("Stop prompt queue")}
                   className="btn-fill flex items-center gap-1.5 rounded-full border border-transparent px-2.5 py-1 text-xs font-semibold text-muted-foreground transition-colors hover:text-foreground "
                 >
                   <HugeiconsIcon icon={StopIcon} className="size-2.5 shrink-0 fill-current" />
@@ -3562,7 +3563,7 @@ export function SharedComposer({
                 variant="primary"
                 size="icon"
                 className="aui-composer-cancel ml-1.5 size-9 rounded-full"
-                aria-label="Stop generating"
+                aria-label={say("Stop generating")}
                 onClick={stop}
               >
                 <HugeiconsIcon icon={StopIcon} className="composer-glyph-snap size-3.5 fill-current" />

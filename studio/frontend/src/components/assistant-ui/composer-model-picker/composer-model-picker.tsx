@@ -4462,7 +4462,7 @@ export function ComposerModelPicker({
                 <Hint label="On device">
                   <span
                     role="img"
-                    aria-label="On device"
+                    aria-label={say("On device")}
                     className="grid size-[calc(14px*var(--ui-space-scale,1))] shrink-0 place-items-center"
                   >
                     <span className="size-[calc(5px*var(--ui-space-scale,1))] rounded-full bg-status-success" />
@@ -5062,7 +5062,7 @@ export function ComposerModelPicker({
               onClick={() => void toggleOffer(row, target, supersede(), true)}
               className="shrink-0"
             >
-              Retry
+              {say("Retry")}
             </Button>
           ) : null}
         </div>
@@ -6101,7 +6101,7 @@ export function ComposerModelPicker({
             {showEffort ? (
               <div className="px-3 pt-0.5 pb-1.5">
                 <EffortSlider
-                  title="Effort"
+                  title={say("Effort")}
                   accessory={
                     reasoning.supportsFast ? (
                       <Hint label="Fast mode">
@@ -6109,7 +6109,7 @@ export function ComposerModelPicker({
                           type="button"
                           role="switch"
                           aria-checked={reasoning.fast}
-                          aria-label="Fast mode"
+                          aria-label={say("Fast mode")}
                           onClick={() => reasoning.setFast(!reasoning.fast)}
                           className={cn(
                             "grid size-[calc(32px*var(--ui-space-scale,1))] shrink-0 place-items-center rounded-full transition-colors hover:bg-sidebar-accent",

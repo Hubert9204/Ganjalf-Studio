@@ -3,6 +3,7 @@
 
 "use client";
 
+import { say } from "@/i18n/say";
 import { ArtifactCard } from "@/features/chat";
 import { appSessionStartedAt } from "@/lib/app-session-start";
 import {
@@ -84,10 +85,10 @@ const RenderHtmlToolUIImpl: ToolCallMessagePartComponent = ({
         <span className="grid min-w-0 flex-1 gap-1">
           <span className="truncate text-sm font-medium leading-tight text-foreground">
             {errorText
-              ? "HTML preview error"
+              ? say("HTML preview error")
               : isStaleGeneratingArtifact
-                ? "HTML preview interrupted"
-                : "HTML preview unavailable"}
+                ? say("HTML preview interrupted")
+                : say("HTML preview unavailable")}
           </span>
           <span className="truncate text-ui-11 leading-none text-muted-foreground">
             {errorText ??

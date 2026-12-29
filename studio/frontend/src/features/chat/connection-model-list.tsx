@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -247,7 +248,7 @@ export function ConnectionModelList({
             value={query}
             onChange={(event) => onQueryChange(event.target.value)}
             placeholder={`Search ${totalCount} models`}
-            aria-label="Search models"
+            aria-label={say("Search models")}
             className="h-control pl-9"
           />
         </div>

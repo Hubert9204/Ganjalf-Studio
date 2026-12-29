@@ -2,6 +2,7 @@
 import { MemoryToolUI } from "./tool-ui-memory";
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
 import { AiSpeechIcon, BookmarkIcon, FileSearchIcon, TrashIcon } from "@/lib/hugeicons-derived";
 import { createPortal } from "react-dom";
 import {
@@ -2110,7 +2111,7 @@ const ForkContinuationRule: FC = () => {
         <button
           type="button"
           data-slot="fork-continuation-link"
-          title="Open the chat this was forked from"
+          title={say("Open the chat this was forked from")}
           // Checked on click (tombstones are per tab); only a definite "no" stops it.
           onClick={async () => {
             const source = await readBackendChatThread(sourceThreadId);
@@ -2585,7 +2586,7 @@ const GeneratedImageViewportOverlay: FC<{
         type="button"
         className="pointer-events-auto absolute inset-0 bg-background/65 dark:bg-background/55"
         onClick={closeOverlay}
-        aria-label="Close generated image preview"
+        aria-label={say("Close generated image preview")}
       />
       <section
         className={cn(
@@ -2601,7 +2602,7 @@ const GeneratedImageViewportOverlay: FC<{
             ? { bottom: bottomOffsetPx }
             : undefined
         }
-        aria-label="Generated image preview"
+        aria-label={say("Generated image preview")}
       >
         <div className="pointer-events-auto relative flex min-h-0 w-full max-w-[calc(1100px*var(--ui-space-scale,1))] flex-1 flex-col items-center justify-center gap-3 rounded-3xl bg-muted/10 p-3 ring-1 ring-border/20">
           <div className="absolute inset-x-3 top-3 z-10 flex justify-end">
@@ -2617,7 +2618,7 @@ const GeneratedImageViewportOverlay: FC<{
                     filename: overlay.filename,
                   })
                 }
-                aria-label="Download generated image"
+                aria-label={say("Download generated image")}
               >
                 <HugeiconsIcon icon={Download01Icon} className="size-3.5" />
               </Button>
@@ -2627,7 +2628,7 @@ const GeneratedImageViewportOverlay: FC<{
                 size="icon-sm"
                 className="size-7 rounded-full"
                 onClick={closeOverlay}
-                aria-label="Close generated image preview"
+                aria-label={say("Close generated image preview")}
               >
                 <HugeiconsIcon icon={Cancel01Icon} className="size-3.5" />
               </Button>
@@ -2645,7 +2646,7 @@ const GeneratedImageViewportOverlay: FC<{
             title={overlay.title}
           >
             <p className="truncate text-xs font-semibold text-foreground/80">
-              Generated image
+              {say("Generated image")}
             </p>
             {overlay.metadata ? (
               <p className="truncate text-ui-11 font-medium text-muted-foreground">
@@ -2843,7 +2844,7 @@ const ThreadScrollToBottom: FC = () => {
   const scrollToBottom = useScrollThreadToBottom();
   return (
     <TooltipIconButton
-      tooltip="Scroll to bottom"
+      tooltip={say("Scroll to bottom")}
       variant="outline"
       onClick={() => scrollToBottom("auto")}
       className={cn(
@@ -3111,7 +3112,7 @@ const PendingAudioChip: FC = () => {
           type="button"
           onClick={clearPendingAudio}
           className="flex size-4 items-center justify-center rounded-full hover:bg-destructive hover:text-destructive-foreground"
-          aria-label="Remove audio"
+          aria-label={say("Remove audio")}
         >
           <HugeiconsIcon icon={Cancel01Icon} className="size-3" />
         </button>
@@ -6407,7 +6408,7 @@ const Composer: FC<{
                 onHeightChange={handleEditorHeightChange}
                 autoFocus={!disabled}
                 disabled={disabled}
-                aria-label={overlay ? "Image edit instructions" : "Message input"}
+                aria-label={say(overlay ? "Image edit instructions" : "Message input")}
                 dir="auto"
                 {...inputProps}
                 cancelOnEscape={!(declineMounted && declineOwnsEscape)}
@@ -6856,9 +6857,9 @@ const WebSearchToggle: FC = () => {
         }
       }}
       className="composer-pill-btn"
-      data-pill-label="Search"
+      data-pill-label={say("Search")}
       data-active={toolsEnabled && !disabled ? "true" : "false"}
-      aria-label={toolsEnabled ? "Disable web search" : "Enable web search"}
+      aria-label={say(toolsEnabled ? "Disable web search" : "Enable web search")}
     >
       <PillGlyph>
         <InternetGlyph className="size-[calc(15px*var(--ui-space-scale,1))]" />
@@ -6887,7 +6888,7 @@ const CodeToolsToggle: FC = () => {
       disabled={disabled}
       onClick={() => setCodeToolsEnabled(!codeToolsEnabled)}
       className="composer-pill-btn"
-      data-pill-label="Tools"
+      data-pill-label={say("Tools")}
       data-active={codeToolsEnabled && !disabled ? "true" : "false"}
       aria-label={
         codeToolsEnabled ? "Disable tools" : "Enable tools"
@@ -6916,10 +6917,10 @@ const PlanModeToggle: FC = () => {
       type="button"
       onClick={() => setPlanMode(!planMode)}
       className="composer-pill-btn"
-      data-pill-label="Plan"
+      data-pill-label={say("Plan")}
       data-active={planMode ? "true" : "false"}
-      aria-label={planMode ? "Disable plan mode" : "Enable plan mode"}
-      title={planMode ? "Plan mode: the model explores read-only and proposes a plan first" : "Plan first, then build"}
+      aria-label={say(planMode ? "Disable plan mode" : "Enable plan mode")}
+      title={say(planMode ? "Plan mode: the model explores read-only and proposes a plan first" : "Plan first, then build")}
     >
       <PillGlyph>
         <HugeiconsIcon
@@ -6955,7 +6956,7 @@ const ImagesToggle: FC = () => {
       disabled={disabled}
       onClick={() => setImageToolsEnabled(!imageToolsEnabled)}
       className="composer-pill-btn"
-      data-pill-label="Images"
+      data-pill-label={say("Images")}
       data-active={imageToolsEnabled && !disabled ? "true" : "false"}
       aria-label={
         imageToolsEnabled
@@ -6966,7 +6967,7 @@ const ImagesToggle: FC = () => {
       <PillGlyph>
         <HugeiconsIcon icon={ImageIcon} className="size-3.5" strokeWidth={2} />
       </PillGlyph>
-      <span>Images</span>
+      <span>{say("Images")}</span>
     </button>
   );
 };
@@ -7416,7 +7417,7 @@ const ComposerToolsMenu: FC<{
             <DropdownMenuSeparator />
           ) : null}
           <DropdownMenuItem onSelect={() => setPromptStorageOpen(true)}>
-            All saved prompts…
+            {say("All saved prompts…")}
           </DropdownMenuItem>
         </DropdownMenuSubContent>
       </DropdownMenuSub>
@@ -7491,7 +7492,7 @@ const ComposerToolsMenu: FC<{
             ))
           ) : (
             <DropdownMenuItem disabled={true}>
-              No recent projects
+              {say("No recent projects")}
             </DropdownMenuItem>
           )}
         </DropdownMenuSubContent>
@@ -7519,7 +7520,7 @@ const ComposerToolsMenu: FC<{
       <DropdownMenuTrigger asChild={true}>
         <button
           type="button"
-          aria-label="Tools and attachments"
+          aria-label={say("Tools and attachments")}
           data-pill-label={translate("chatUi.addFiles")}
           className="unsloth-composer-plus"
           data-tour="chat-plus-menu"
@@ -7735,7 +7736,7 @@ const ComposerRightControls: FC<{
   );
   const micLabel = micSendsAudioToModel(micTarget, modelHearsAudio)
     ? t("settings.voice.dictation.micRecordForModel")
-    : "Dictate";
+    : say("Dictate");
   // A boolean, so typing re-renders this only when a line break comes or goes.
   const multiline = useAuiState(({ composer }) => composer.text.includes("\n"));
   const shortcutLabels = composerShortcutLabels(
@@ -7911,14 +7912,14 @@ const ComposerRightControls: FC<{
         <AuiIf condition={({ thread }) => !thread.isRunning}>
           {queueEntry?.paused && queueDisabled ? (
             <TooltipIconButton
-              tooltip="Resume queue"
+              tooltip={say("Resume queue")}
               side="bottom"
               type="button"
               variant="primary"
               size="icon"
               onClick={onResumeClick}
               className="aui-composer-send ml-1.5 size-9 rounded-full"
-              aria-label="Resume queue"
+              aria-label={say("Resume queue")}
             >
               <QueueResumeIcon className="composer-resume-glyph size-4" />
             </TooltipIconButton>
@@ -7928,7 +7929,7 @@ const ComposerRightControls: FC<{
               variant="primary"
               size="icon"
               className="aui-composer-cancel ml-1.5 size-9 rounded-full"
-              aria-label="Stop queued message"
+              aria-label={say("Stop queued message")}
               onClick={stop}
             >
               <HugeiconsIcon icon={StopIcon} className="composer-glyph-snap size-3.5 fill-current" />
@@ -7956,7 +7957,7 @@ const ComposerRightControls: FC<{
           variant="primary"
           size="icon"
           className="aui-composer-cancel ml-1.5 size-9 rounded-full"
-          aria-label={researchStopping ? "Stopping research" : "Stop research"}
+          aria-label={say(researchStopping ? "Stopping research" : "Stop research")}
           disabled={researchStopping}
           onClick={stop}
         >
@@ -7979,7 +7980,7 @@ const ComposerRightControls: FC<{
                   variant="primary"
                   size="icon"
                   className="aui-composer-cancel size-9 rounded-full"
-                  aria-label="Stop generating"
+                  aria-label={say("Stop generating")}
                   // Cancel only ends the reply; handlePromptQueueRunState then
                   // dispatches the next queued prompt. stop() ends the run.
                   onClick={stop}
@@ -8185,7 +8186,7 @@ const CancelledIndicator: FC = () => {
   }
   return (
     <span className="aui-cancelled-indicator text-sm italic text-muted-foreground">
-      Cancelled.
+      {say("Cancelled.")}
     </span>
   );
 };
@@ -8831,7 +8832,7 @@ const AssistantMessage: FC = () => {
       <span
         className="aui-assistant-reveal-sentinel"
         tabIndex={0}
-        aria-label="Message actions"
+        aria-label={say("Message actions")}
       />
       </MessagePrimitive.Root>
     </ResearchMessageRunIdContext.Provider>
@@ -9582,7 +9583,7 @@ const UserMessage: FC = () => {
       <span
         className="aui-user-reveal-sentinel"
         tabIndex={0}
-        aria-label="Message actions"
+        aria-label={say("Message actions")}
       />
     </MessagePrimitive.Root>
   );
@@ -9711,7 +9712,7 @@ const EditComposer: FC = () => {
         <div className="aui-edit-composer-footer mx-4 mb-4 flex items-center gap-2 self-end">
           <ComposerPrimitive.Cancel asChild={true}>
             <Button type="button" variant="outline">
-              Cancel
+              {say("Cancel")}
             </Button>
           </ComposerPrimitive.Cancel>
           <Button
@@ -9719,7 +9720,7 @@ const EditComposer: FC = () => {
             variant="dark"
             disabled={researchActive || editEmpty}
           >
-            Send
+            {say("Send")}
           </Button>
         </div>
       </ComposerPrimitive.Root>

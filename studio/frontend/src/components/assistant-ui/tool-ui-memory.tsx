@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { say } from "@/i18n/say";
 import { useChatProjectScope } from "@/features/chat/chat-project-scope";
 import { useToolAwaitingApproval } from "@/features/chat/tool-approval";
 import { useSettingsDialogStore } from "@/features/settings/stores/settings-dialog-store";
@@ -96,7 +97,7 @@ export const MemoryToolUI: ToolCallMessagePartComponent<MemoryArgs> = ({
                   })
                 }
               >
-                Manage memory
+                {say("Manage memory")}
               </button>
             </div>
           )}

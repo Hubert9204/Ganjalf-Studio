@@ -267,7 +267,7 @@ def test_assistant_more_menu_exposes_response_details_action():
     menu = _without_block_comments(MESSAGE_MENU_TIME_TSX.read_text(encoding = "utf-8"))
     item = _opening_tag(menu, "<ActionBarMorePrimitive.Item")
     assert item, "message-menu-time.tsx no longer renders a More-menu item"
-    assert re.search(r'(?<![\w-])aria-label="See response details"', item), item
+    assert re.search(r'(?<![\w-])aria-label=\{say\("See response details"\)\}', item), item
     assert re.search(r"(?<![\w-])onSelect=\{\s*onShowDetails\s*\}", item), item
     assert not _spread_overrides(item, "aria-label"), item
     assert not _spread_overrides(item, "onSelect"), item
@@ -288,7 +288,8 @@ def test_response_details_sheet_uses_unsloth_sheet_and_key_sections():
     assert "toolCallsFromContent(message.content)" in src
     assert 'label="Called"' in src
     for section in ["Response", "Tokens", "Timing", "Tools"]:
-        assert f'title="{section}"' in src
+        # Through say() where the name has a translation.
+        assert f'title="{section}"' in src or f'title={{say("{section}")}}' in src
     for field in ["Model", "Provider", "Total", "Cache hits", "Enabled", "Called"]:
         assert f'label="{field}"' in src
 

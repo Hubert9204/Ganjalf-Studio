@@ -3,6 +3,7 @@
 
 "use client";
 
+import { say } from "@/i18n/say";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "@/features/settings/stores/theme-store";
 import { apiUrl, isTauri } from "@/lib/api-base";
@@ -497,7 +498,7 @@ export function McpAppFrame(props: McpAppFrameProps) {
               variant="destructive"
               onClick={() => answer(false)}
             >
-              {asking.link ? "Cancel" : "Deny"}
+              {asking.link ? say("Cancel") : "Deny"}
             </Button>
           </div>
         </div>

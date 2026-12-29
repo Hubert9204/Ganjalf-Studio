@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -2135,7 +2136,7 @@ export function ChatProvidersSettings({
           </Button>
           <div className="flex min-w-0 items-center gap-2 leading-none">
             <span className="text-xs font-medium text-muted-foreground">
-              Connections
+              {say("Connections")}
             </span>
             <span className="size-1 rounded-full bg-muted-foreground/35" />
             <span
@@ -2156,7 +2157,7 @@ export function ChatProvidersSettings({
                     htmlFor="provider-preset"
                     className="text-sm font-medium"
                   >
-                    Connection
+                    {say("Connection")}
                   </Label>
                   <p className="text-xs leading-snug text-muted-foreground">
                     A provider or your own server.
@@ -2220,7 +2221,7 @@ export function ChatProvidersSettings({
                 <div className="grid grid-cols-[minmax(140px,1fr)_minmax(0,calc(320px*var(--ui-space-scale,1)))] items-start gap-4 py-3 @max-[520px]:grid-cols-1">
                   <div className="flex min-w-0 flex-col gap-0.5">
                     <Label htmlFor="provider-opencode-plan" className="text-sm font-medium">
-                      Plan
+                      {say("Plan")}
                     </Label>
                     <p className="text-xs leading-snug text-muted-foreground">
                       The same OpenCode key works for both.
@@ -2621,7 +2622,7 @@ export function ChatProvidersSettings({
             className="overflow-hidden"
           >
             <CollapsibleTrigger className="group/advanced flex items-center gap-1 rounded-md py-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring">
-              Advanced settings
+              {say("Advanced settings")}
               <HugeiconsIcon
                 icon={ChevronDownStandardIcon}
                 className="size-3.5 -rotate-90 transition-transform group-data-[state=open]/advanced:rotate-0"
@@ -2970,7 +2971,7 @@ export function ChatProvidersSettings({
                         {modelsLoading || catalogAutoLoading ? (
                           <>
                             <Spinner className="mr-2 size-3.5" />
-                            Loading…
+                            {say("Loading…")}
                           </>
                         ) : (
                           "Load available models"
@@ -3124,7 +3125,7 @@ export function ChatProvidersSettings({
                 size="sm"
                 onClick={closeForm}
               >
-                Cancel
+                {say("Cancel")}
               </Button>
             </div>
           </div>
@@ -3156,7 +3157,7 @@ export function ChatProvidersSettings({
     <div ref={pageTopRef} className="settings-page min-h-0">
       <header className="flex max-w-[calc(760px*var(--ui-space-scale,1))] flex-wrap items-start justify-between gap-3 pe-10">
         <div className="flex min-w-0 flex-col gap-1">
-          <h1 className="text-xl font-semibold font-heading">Connections</h1>
+          <h1 className="text-xl font-semibold font-heading">{say("Connections")}</h1>
           <p className="text-xs text-muted-foreground">
             Use cloud providers and your own servers in chat.
           </p>
@@ -3306,7 +3307,7 @@ export function ChatProvidersSettings({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{say("Cancel")}</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               onClick={() => {
@@ -3315,7 +3316,7 @@ export function ChatProvidersSettings({
                 if (provider) void deleteProvider(provider.id);
               }}
             >
-              Delete
+              {say("Delete")}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -3342,7 +3343,7 @@ export function ChatProvidersDialog({
         className="flex max-h-[90dvh] w-[96vw] flex-col gap-0 overflow-y-auto p-8 sm:max-w-none md:max-w-[calc(44rem*var(--ui-space-scale,1))]"
       >
         <DialogHeader className="sr-only">
-          <DialogTitle>Connections</DialogTitle>
+          <DialogTitle>{say("Connections")}</DialogTitle>
           <DialogDescription>
             Use cloud providers and your own servers in chat.
           </DialogDescription>

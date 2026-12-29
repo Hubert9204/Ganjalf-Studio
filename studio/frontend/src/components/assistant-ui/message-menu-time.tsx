@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
 import { withTimeFormat } from "@/lib/time-format";
 import { ActionBarMorePrimitive, useAuiState } from "@assistant-ui/react";
 import { InformationCircleIcon } from "@hugeicons/core-free-icons";
@@ -32,7 +33,7 @@ export const MessageMenuTime: FC<{ onShowDetails: () => void }> = ({
       <TooltipTrigger asChild={true}>
         <ActionBarMorePrimitive.Item
           onSelect={onShowDetails}
-          aria-label="See response details"
+          aria-label={say("See response details")}
           className="group/menu-time flex w-fit max-w-full cursor-pointer items-center rounded-md text-muted-foreground outline-none"
         >
           {date && (
@@ -60,7 +61,7 @@ export const MessageMenuTime: FC<{ onShowDetails: () => void }> = ({
               locale,
               withTimeFormat({ dateStyle: "full", timeStyle: "short" }, locale),
             )} · See response details`
-          : "See response details"}
+          : say("See response details")}
       </TooltipContent>
     </Tooltip>
   );

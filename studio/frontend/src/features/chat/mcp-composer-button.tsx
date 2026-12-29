@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
 import { ChevronDownStandardIcon } from "@/lib/chevron-icons";
 import { MenuTickIcon } from "@/lib/tick-icon";
 import { McpServerIcon, Cancel01Icon } from "@hugeicons/core-free-icons";
@@ -377,7 +378,7 @@ export function McpComposerButton({
             data-active={active ? "true" : "false"}
             aria-label={
               usable
-                ? "MCP servers"
+                ? say("MCP servers")
                 : "MCP servers, unavailable for the loaded model"
             }
           >
@@ -451,7 +452,7 @@ export function McpComposerButton({
             .filter((id) => !EDITOR_MCP[id].more)
             .map(renderEditorRow)}
           <DropdownMenuSub>
-            <DropdownMenuSubTrigger>More</DropdownMenuSubTrigger>
+            <DropdownMenuSubTrigger>{say("More")}</DropdownMenuSubTrigger>
             <DropdownMenuSubContent className="unsloth-plus-menu mcp-menu">
               {(Object.keys(EDITOR_MCP) as EditorMcpId[])
                 .filter((id) => EDITOR_MCP[id].more)

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
 import { useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 
@@ -353,7 +354,7 @@ export function NewProjectDialog({
             disabled={busy || pickingWorkingFolder}
             onClick={close}
           >
-            Cancel
+            {say("Cancel")}
           </Button>
           <Button
             variant="dark"
@@ -370,11 +371,11 @@ export function NewProjectDialog({
             }
           >
             {busy
-              ? "Creating…"
+              ? say("Creating…")
               : pickingWorkingFolder
-                ? "Choosing folder…"
+                ? say("Choosing folder…")
                 : stagingDrop || pickingFolder
-                  ? "Adding sources…"
+                  ? say("Adding sources…")
                   : (submitLabel ?? t("chatUi.createProject"))}
           </Button>
         </DialogFooter>

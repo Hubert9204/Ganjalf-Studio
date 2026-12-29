@@ -3,6 +3,7 @@
 
 "use client";
 
+import { say } from "@/i18n/say";
 import { useChatRuntimeStore } from "@/features/chat/stores/chat-runtime-store";
 import { useToolOutputFor, useToolPaneScope } from "@/features/chat";
 import { stripAnsi, tailToolOutput } from "@/lib/strip-ansi";
@@ -48,7 +49,7 @@ export function ToolLiveOutputPane({ output }: { output: string }) {
 
   return (
     <div className="aui-tool-live-output mt-2 border-t border-dashed pt-2">
-      <span className="text-xs font-medium text-muted-foreground">output</span>
+      <span className="text-xs font-medium text-muted-foreground">{say("output")}</span>
       <pre
         ref={scrollRef}
         onScroll={handleScroll}

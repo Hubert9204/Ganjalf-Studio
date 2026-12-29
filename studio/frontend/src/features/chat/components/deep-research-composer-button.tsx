@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
 import { Button } from "@/components/ui/button";
 import { Telescope02Icon, Cancel01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -263,7 +264,7 @@ function McpSourceList({
               ))
             }
           >
-            Remove
+            {say("Remove")}
           </button>
         </div>
       ))}
@@ -307,7 +308,7 @@ export function DeepResearchComposerButton({
         <HugeiconsIcon icon={Telescope02Icon} className="size-[calc(15px*var(--ui-space-scale,1))]" />
         <HugeiconsIcon icon={Cancel01Icon} className="composer-pill-x" />
       </span>
-      <span>Deep research</span>
+      <span>{say("Deep research")}</span>
       <HugeiconsIcon
         icon={ChevronDownStandardIcon}
         strokeWidth={1.5}
@@ -391,7 +392,7 @@ function DeepResearchWebsiteAccessContent({
       <DialogHeader>
         <div className="flex items-center gap-2">
           <HugeiconsIcon icon={Telescope02Icon} strokeWidth={1.75} className="size-5 text-primary" />
-          <DialogTitle>Deep research</DialogTitle>
+          <DialogTitle>{say("Deep research")}</DialogTitle>
         </div>
         <DialogDescription>
           Control website access and model request time for the next Deep
@@ -414,7 +415,7 @@ function DeepResearchWebsiteAccessContent({
               htmlFor="research-no-time-limit"
               className="mt-[var(--ui-title-cap-inset)] flex shrink-0 cursor-pointer items-center gap-2 text-sm text-muted-foreground"
             >
-              No limit
+              {say("No limit")}
               <Switch
                 id="research-no-time-limit"
                 checked={unlimited}
@@ -460,7 +461,7 @@ function DeepResearchWebsiteAccessContent({
       </div>
       <DialogFooter>
         <Button variant="ghost" onClick={onClose}>
-          Cancel
+          {say("Cancel")}
         </Button>
         <Button
           onClick={() => {

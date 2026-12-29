@@ -87,6 +87,7 @@ function pickerHarness({
     "@/lib/audio-utils": {},
     "@/lib/video-utils": {},
     "@/i18n": { useT: () => (key: string) => key },
+    "@/i18n/say": { say: (text: string) => text },
   });
   return {
     mount(): Instance {
