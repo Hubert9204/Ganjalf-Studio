@@ -16241,18 +16241,16 @@ def _execute_tool_unhooked(
             return "No query provided."
         if started_read is not None:
             return _fit_result_to_room(started_read.result(), name)
-        return _fit_result_to_room(
-            _web_search(
-                query,
-                url = url or None,
-                timeout = effective_timeout,
-                cancel_event = cancel_event,
-                website_policy = website_policy,
-                include_images = search_images,
-                image_queries = image_queries,
-            ),
-            name,
+        found = _web_search(
+            query,
+            url = url or None,
+            timeout = effective_timeout,
+            cancel_event = cancel_event,
+            website_policy = website_policy,
+            include_images = search_images,
+            image_queries = image_queries,
         )
+        return _fit_result_to_room(found + ("" if url else _not_opened(query, found)), name)
     # Both run with the session's sandbox as cwd, so a chat deleted mid-call must not unlink it from under them.
     if name == "python":
         with _session_in_flight(session_id):
@@ -20020,6 +20018,38 @@ def _note_text_search_outcome(found: bool, error, timeout) -> None:
     elif error is not None:
         empty = _search_failure_message(error, timeout) == EMPTY_SEARCH_RESULTS[0]
         _text_search_failed_at = None if empty else time.monotonic()
+
+
+# An address, and not "node.js" or "notes.md": with its "www." or "https://", or alone with an ending of the web.
+_WRITTEN_ADDRESS = re.compile(
+    r"(?<![\w@./-])((?:https?://|www\.)(?:[a-z0-9-]+\.)+[a-z]{2,24}(?:/[^\s\"'<>]*)?)",
+    re.IGNORECASE,
+)
+_ONLY_AN_ADDRESS = re.compile(
+    r"(?:[a-z0-9-]+\.)+(?:com|org|net|edu|gov|info|biz|app|dev|io|eu|it|de|fr|es|uk|ch|at|nl|be|pt|us|ca|au|jp)(?:/\S*)?",
+    re.IGNORECASE,
+)
+
+
+def _not_opened(query: str, found: str) -> str:
+    """Asked to open an address, a model searched for it three times and answered that the site does not exist. The
+    search says itself that it has not opened it, and how to: opening asks for the user's permission, searching does
+    not, so it is not done here in its place."""
+    said = query.strip(" \"'`.,;")
+    written = _WRITTEN_ADDRESS.search(said)
+    address = written[1] if written else said if _ONLY_AN_ADDRESS.fullmatch(said) else None
+    if address is None:
+        return ""
+    host = re.sub(r"^(?:https?://)?(?:www\.)?", "", address, flags = re.IGNORECASE).split("/")[0]
+    if re.search(
+        rf"(?m)^URL: https?://(?:[\w-]+\.)*{re.escape(host)}(?:[/:]|$)", found, re.IGNORECASE
+    ):
+        return ""
+    full = address if "://" in address else f"https://{address}"
+    return (
+        f"\n\n---\n\nNOTE: {address} was searched for, not opened, so this does not tell whether it exists or what it "
+        f'says. Open it now: call web_search with {json.dumps({"url": full})} and no query.'
+    )
 
 
 def _web_search(
