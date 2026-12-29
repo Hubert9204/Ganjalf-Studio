@@ -22,6 +22,7 @@ same, the ones before it still are.
 
 from __future__ import annotations
 
+import re
 import threading
 from collections import OrderedDict
 from dataclasses import dataclass
@@ -264,6 +265,16 @@ def forget(chat: Optional[str], model: Any) -> None:
             _open.pop(key, None)
 
 
+def _date_in(systems: list[str]) -> str:
+    """The sentence that tells the model today's date; "" when none does."""
+    from utils.current_date_prompt_settings import CURRENT_DATE_PROMPT_PREFIX
+
+    found = re.search(
+        re.escape(CURRENT_DATE_PROMPT_PREFIX) + r"\d{4}-\d\d-\d\d\.", "\n".join(systems)
+    )
+    return found[0] if found else ""
+
+
 def _difference(turn: _Turn, before: list[dict]) -> str:
     """What the page's messages have that the remembered ones have not; "" when they are the same."""
     users = [_text(m.get("content")) for m in _split_users(before)[0]]
@@ -337,6 +348,14 @@ def recall(chat: Optional[str], model: Any, asked: list[dict]) -> Optional[tuple
             logger.info("chat history: sent as the page has it, %s is not the same", differs)
             return None
     asked_now = _systems(asked)
+    # Past midnight the date is all that changed: 39,000 tokens read again, 150 s, seen live.
+    told, today = _date_in(turn.system_asked), _date_in(asked_now)
+    if told and today and told != today:
+        asked_now = [s.replace(today, told) for s in asked_now]
+        after = [
+            *after[:-1],
+            _with_text(after[-1], f"\n\n[Not from the user. A new day has begun. {today}]"),
+        ]
     if asked_now != turn.system_asked and len(asked_now) == len(turn.system_asked):
         then = project_memory.given("\n".join(turn.system_asked))
         now = project_memory.given("\n".join(asked_now))

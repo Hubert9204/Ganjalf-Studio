@@ -426,3 +426,27 @@ def test_a_tool_s_picture_is_not_shown_twice_after_a_stop():
     messages, tokens = exact_history.recall("chat", "m", [*turn, {"role": "user", "content": "ok"}])
     assert messages.count(picture) == 1 and tokens >= 1000
     assert [m["role"] for m in messages[-3:]] == ["user", "assistant", "user"]
+
+
+def test_past_midnight_the_chat_is_not_read_again(monkeypatch):
+    """39,000 tokens and 150 s for a new date at the top of the first page."""
+    from utils.current_date_prompt_settings import CURRENT_DATE_PROMPT_PREFIX as SAID
+
+    day = f"S. {SAID}{{}}. Be kind."
+    payloads: list[dict] = []
+    backend = _make_backend(
+        monkeypatch, [_answer("Saved."), _answer("Two."), _answer("Three.")], payloads
+    )
+    backend._effective_context_length = 4096
+    chat = [{"role": "user", "content": "save it"}]
+    _turn(backend, [{"role": "system", "content": day.format("2026-12-28")}, *chat])
+    chat += [{"role": "assistant", "content": "Saved."}, {"role": "user", "content": "and now?"}]
+    _turn(backend, [{"role": "system", "content": day.format("2026-12-29")}, *chat])
+    first, second = payloads[0]["messages"], payloads[1]["messages"]
+    assert second[: len(first)] == first
+    assert second[-1]["content"].startswith("and now?") and "2026-12-29" in second[-1]["content"]
+    # The day after that began goes on as any other.
+    chat += [{"role": "assistant", "content": "Two."}, {"role": "user", "content": "go on"}]
+    _turn(backend, [{"role": "system", "content": day.format("2026-12-29")}, *chat])
+    third = payloads[2]["messages"]
+    assert third[: len(second)] == second and third[-1]["content"] == "go on"
