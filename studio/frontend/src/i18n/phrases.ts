@@ -192,6 +192,7 @@ export const PHRASES: Record<string, TranslationKey> = {
   Archive: "settings.data.library.archive",
   Download: "library.menu.download",
   "Clear all": "translate.history.clearAll",
+  "Delete all": "translate.history.clearAll",
   "Loading…": "shell.search.loading",
   More: "shell.navigation.more",
   "On Device": "picker.onDevice",
@@ -203,5 +204,24 @@ export const PHRASES: Record<string, TranslationKey> = {
   "Show changes": "updateNotes.showChanges",
   Copied: "settings.about.update.copied",
   "Copy command": "settings.about.update.copyCommand",
+  "Clear all videos?": "mediaPages.clearVideosAsk",
+  "This permanently deletes every generated video from the gallery. This action cannot be undone.":
+    "mediaPages.clearVideosText",
+  "Clearing…": "mediaPages.clearing",
+  "Delete all transcripts?": "mediaPages.clearTranscriptsAsk",
+  "This permanently deletes all transcripts on this page. Archived transcripts are kept. This cannot be undone.":
+    "mediaPages.clearTranscriptsText",
+  "Image saved": "mediaPages.imageSaved",
+  "Could not save image": "mediaPages.imageNotSaved",
+  "Video saved": "mediaPages.videoSaved",
+  "Could not save video": "mediaPages.videoNotSaved",
+  "Prompt is empty": "mediaPages.noPrompt",
+  "Stopped loading the model": "mediaPages.loadStopped",
+  "Anything already downloaded stays cached, so loading it again resumes.":
+    "mediaPages.loadStoppedText",
+  "Settings restored to inputs": "mediaPages.settingsBack",
+  "Seed must be a non-negative integer": "mediaPages.seedNumber",
+  "Paint a mask over the region to regenerate": "mediaPages.paintFirst",
+  "Pick at least one side to extend": "mediaPages.pickSide",
   Cancel: "common.cancel",
 };

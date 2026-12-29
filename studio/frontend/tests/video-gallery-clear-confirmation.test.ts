@@ -35,7 +35,7 @@ test("video gallery bulk deletion requires an explicit confirmation", () => {
     "<Dialog\n        open={pendingH3Load",
   );
   assert.ok(
-    dialog.includes("<AlertDialogTitle>Clear all videos?</AlertDialogTitle>"),
+    dialog.includes("<AlertDialogTitle><PanelText>Clear all videos?</PanelText></AlertDialogTitle>"),
   );
   assert.ok(
     dialog.includes(
@@ -45,7 +45,7 @@ test("video gallery bulk deletion requires an explicit confirmation", () => {
   assert.ok(dialog.includes("be undone."));
   assert.ok(
     dialog.includes(
-      "<AlertDialogCancel disabled={clearingGallery}>Cancel</AlertDialogCancel>",
+      "<AlertDialogCancel disabled={clearingGallery}><PanelText>Cancel</PanelText></AlertDialogCancel>",
     ),
   );
   assert.ok(dialog.includes('variant="destructive"'));

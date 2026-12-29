@@ -52,6 +52,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { downloadTranscript } from "./transcript-download";
 import { copyToClipboard } from "@/lib/copy-to-clipboard";
+import { PanelText } from "@/i18n/panel-text";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { archiveTranscript, deleteTranscript, listTranscripts } from "./api";
@@ -375,7 +376,7 @@ export function TranscriptGallery({
               )}
             >
               <HugeiconsIcon icon={TrashIcon} strokeWidth={1.75} className="size-3.5" />
-              Delete all
+              <PanelText>Delete all</PanelText>
             </Button>
           ) : null
         }
@@ -456,19 +457,20 @@ export function TranscriptGallery({
       <AlertDialog open={active && confirmingClear} onOpenChange={setConfirmingClear}>
         <AlertDialogContent size="sm">
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete all transcripts?</AlertDialogTitle>
+            <AlertDialogTitle><PanelText>Delete all transcripts?</PanelText></AlertDialogTitle>
             <AlertDialogDescription>
-              This permanently deletes all transcripts on this page. Archived transcripts are kept. This
-              cannot be undone.
+              <PanelText>
+                This permanently deletes all transcripts on this page. Archived transcripts are kept. This cannot be undone.
+              </PanelText>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel><PanelText>Cancel</PanelText></AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               onClick={() => void mutate(() => deleteTranscript(), null)}
             >
-              Delete all
+              <PanelText>Delete all</PanelText>
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

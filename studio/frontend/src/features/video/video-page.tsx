@@ -4199,14 +4199,15 @@ function VideoGenerator({
       >
         <AlertDialogContent size="sm">
           <AlertDialogHeader>
-            <AlertDialogTitle>Clear all videos?</AlertDialogTitle>
+            <AlertDialogTitle><PanelText>Clear all videos?</PanelText></AlertDialogTitle>
             <AlertDialogDescription>
-              This permanently deletes every generated video from the gallery. This action cannot
-              be undone.
+              <PanelText>
+                This permanently deletes every generated video from the gallery. This action cannot be undone.
+              </PanelText>
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={clearingGallery}>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={clearingGallery}><PanelText>Cancel</PanelText></AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
               disabled={clearingGallery}
@@ -4215,7 +4216,7 @@ function VideoGenerator({
                 void handleClearAll();
               }}
             >
-              {clearingGallery ? "Clearing…" : "Clear all"}
+              <PanelText>{clearingGallery ? "Clearing…" : "Clear all"}</PanelText>
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
