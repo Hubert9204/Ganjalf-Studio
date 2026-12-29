@@ -19,6 +19,7 @@ qc/report.json and qc/report.md.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 import os
@@ -460,6 +461,20 @@ def review_context(
         "check whether it makes a prohibited claim. Do not invent a requirement to prove the opposite factual "
         "claim. A separate affirmative historical or geographic claim still needs reliable evidence."
     )
+
+
+def sheets_digest(workdir: str, sheets: list[str]) -> str:
+    """Which frames a reviewer is shown; "" when there are none."""
+    from core.creative.apps import paths as app_paths
+
+    if not sheets:
+        return ""
+    digest = hashlib.sha256()
+    for rel in sheets:
+        path = app_paths.resolve(workdir, rel, write = False, app = "ffmpeg", must_exist = True)
+        with open(path, "rb") as handle:
+            digest.update(hashlib.sha256(handle.read()).digest())
+    return digest.hexdigest()
 
 
 def visual_result(plan: str, rules: list[str]) -> dict:

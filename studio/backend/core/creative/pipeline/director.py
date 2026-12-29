@@ -1286,7 +1286,43 @@ class Run:
     def _by_eye(
         self, name: str, step: str, report: dict, rules: list[str], voice_consent: Optional[dict]
     ) -> dict:
-        """The rules nobody can measure, judged by a reviewer that sees the film's own frames."""
+        """The rules nobody can measure. One that is about the pixels alone, and held for exactly these frames,
+        still holds: with only the music lowered, a reviewer failed the scene it had passed an hour before."""
+        try:
+            frames = qc.sheets_digest(
+                self.workdir, report.get("facts", {}).get("review_sheets") or []
+            )
+        except (OSError, ValueError):
+            frames = ""
+        by_pixels = (qc.TITLE_LEGIBILITY, variants.WHOLE_SUBJECT)
+        held = [
+            rule
+            for rule in rules
+            if frames and rule in by_pixels and approvals.already_seen(self.workdir, frames, rule)
+        ]
+        asked = [rule for rule in rules if rule not in held]
+        seen = (
+            self._ask_by_eye(name, step, report, asked, voice_consent)
+            if asked
+            else {"status": "passed", "checks": []}
+        )
+        for check in seen["checks"]:
+            if frames and check["rule"] in by_pixels and check["status"] == "passed":
+                approvals.record_seen(self.workdir, frames, check["rule"])
+        if not held or (asked and not seen["checks"]):
+            return seen
+        given = {check["rule"]: check for check in seen["checks"]}
+        same = {"status": "passed", "reason": "The same frames were looked at before, and it held."}
+        checks = [
+            {**given.get(rule, {"rule": rule, **same}), "id": number}
+            for number, rule in enumerate(rules, 1)
+        ]
+        return {**seen, "checks": checks}
+
+    def _ask_by_eye(
+        self, name: str, step: str, report: dict, rules: list[str], voice_consent: Optional[dict]
+    ) -> dict:
+        """What a reviewer that sees the film's own frames says of these rules."""
         sheets = report.get("facts", {}).get("review_sheets") or []
         if not sheets:
             return {

@@ -90,6 +90,19 @@ def certificate_recorded(workdir: str, certificate: dict) -> bool:
     return _recorded(workdir, CERTIFICATE, _digest(certificate))
 
 
+def _seen(frames: str, rule: str) -> str:
+    return f"seen:{frames[:32]}:{_digest(rule)[:32]}"
+
+
+def record_seen(workdir: str, frames: str, rule: str) -> None:
+    """The reviewer looked at exactly these frames and the rule held."""
+    _record(workdir, _seen(frames, rule), frames)
+
+
+def already_seen(workdir: str, frames: str, rule: str) -> bool:
+    return _recorded(workdir, _seen(frames, rule), frames)
+
+
 def record_variant(workdir: str, sequence: str, certificate: dict) -> None:
     _record(workdir, f"{CERTIFICATE}:{sequence}", _digest(certificate))
 

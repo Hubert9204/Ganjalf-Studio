@@ -475,3 +475,50 @@ def test_the_tiles_never_stand_beside_each_other_on_the_side_that_is_cut(film, s
         with Image.open(film / sheet) as opened:
             assert opened.width == subjects._TILE[0] + subjects._MARGIN
             assert opened.height == len(tiles) * (subjects._TILE[1] + 2 * subjects._MARGIN)
+
+
+def test_frames_already_looked_at_are_not_judged_twice(project, monkeypatch):
+    """Seen live: with only the music lowered, the reviewer failed a title it had passed an hour before."""
+    from PIL import Image
+
+    frames = project / "qc" / "frames"
+    frames.mkdir(parents = True, exist_ok = True)
+    sheet = "qc/frames/review-1.jpg"
+
+    def draw(colour):
+        Image.new("RGB", (64, 64), colour).save(project / sheet)
+
+    asked: list = []
+    verdicts = {}
+
+    def plan(self, name, step, goal, tasks, **_):
+        rules = re.findall(r"^\d+\. (.+)$", tasks[0]["task"], re.M)
+        asked.append(rules)
+        checks = [
+            {"id": i, "status": verdicts.get(rule, "passed"), "reason": "seen"}
+            for i, rule in enumerate(rules, 1)
+        ]
+        return "Plan x: 1/1 tasks completed.\nVISUAL_QC: " + json.dumps(checks)
+
+    monkeypatch.setattr(director.Run, "plan", plan)
+    monkeypatch.setattr(director.qc, "review_context", lambda *a, **k: "")
+    run = director.Run(str(project), session_id = None)
+    title, mix = director.qc.TITLE_LEGIBILITY, "The music is never louder than the voice"
+
+    def look(rules):
+        return run._by_eye("qc", "x", {"facts": {"review_sheets": [sheet]}}, rules, None)
+
+    draw("red")
+    assert look([title, mix])["status"] == "passed" and asked == [[title, mix]]
+    # The same frames: only what is not about the pixels alone is asked again, and keeps its place.
+    verdicts[title] = verdicts[mix] = "failed"
+    again = look([title, mix])
+    assert asked[-1] == [mix] and again["status"] == "failed"
+    assert [(c["id"], c["status"]) for c in again["checks"]] == [(1, "passed"), (2, "failed")]
+    # Other frames are looked at, and a failure is not kept.
+    draw("blue")
+    assert look([title])["status"] == "failed" and look([title])["status"] == "failed"
+    assert asked[-2:] == [[title], [title]]
+    draw("red")
+    before = len(asked)
+    assert look([title])["checks"][0]["status"] == "passed" and len(asked) == before
