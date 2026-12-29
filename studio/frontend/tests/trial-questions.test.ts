@@ -32,6 +32,16 @@ test("its place now, and the best it had", () => {
   assert.deepEqual(expectedPlaces({ filename: "a", page: 1 }, [{ filename: "a", page: 1 }]), { now: 1, before: 1 });
 });
 
+test("a file in a folder is known by its own name, and not by the end of another's", () => {
+  const results = [
+    { filename: "Course/My notes.pdf", page: 3 },
+    { filename: "Course/notes.pdf", page: 3 },
+  ];
+  assert.equal(expectedPlaces({ filename: "notes.pdf", page: 3 }, results).now, 2);
+  assert.equal(expectedPlaces({ filename: "Course/notes.pdf", page: 3 }, results).now, 2);
+  assert.equal(expectedPlaces({ filename: "Other/notes.pdf", page: 3 }, results).now, null);
+});
+
 test("half of the searches, and all but the slowest", () => {
   const times = [5, 1, 2, 3, 4, 6, 7, 8, 9, 10];
   assert.equal(quantile(times, 0.5), 6);

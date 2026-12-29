@@ -36,13 +36,13 @@ interface Found {
 }
 
 /** The place of the expected page among the results, from 1, and the best it had before they were put in
- *  order; null when it is not there. */
+ *  order; null when it is not there. A file of a linked folder is named with the folder: its own name is enough. */
 export function expectedPlaces(
   expected: NonNullable<TrialQuestion["expected"]>,
   results: Found[],
 ): { now: number | null; before: number | null } {
   const right = (one: Found) =>
-    one.filename === expected.filename &&
+    (one.filename === expected.filename || !!one.filename?.endsWith(`/${expected.filename}`)) &&
     (expected.page === null || one.page === expected.page);
   const now = results.findIndex(right);
   const before = results.flatMap((one, n) => (right(one) ? [one.placeBefore ?? n + 1] : []));

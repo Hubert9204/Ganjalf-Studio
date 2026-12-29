@@ -300,6 +300,34 @@ Il testo della regola diceva 123 documenti, 63 mai usati. L'elenco nel programma
 Tre delle sei mancate dalla ricerca singola Qwen le ha trovate cercando ancora. Delle cinque non citate, tre rispondono da un'altra pagina che dice la stessa cosa (in un caso la stessa diapositiva in un altro documento), una da altre pagine sullo stesso argomento, una ha scelto un altro
 esercizio, avvertendo che ce n'erano diversi. In una chat Qwen ha cercato sul web la parola «none» e sotto la risposta sono comparse cinque fonti che non c'entrano: difetto minore, non corretto.
 
+## Ricerca della pagina giusta, terzo campione, 29 dicembre 2026: criterio non superato
+
+Serviva a sapere se l'85% del 28 dicembre reggesse con margine. **Non regge.** Regola scritta prima del sorteggio, sulla versione installata sul PC (`1951d1e`): almeno 36 su 40 per dirlo superato con margine, 34 o 35 di nuovo senza margine, meno di 34 non superato. Domande scritte da Qwen con la stessa richiesta, nessuna scartata, impronta SHA-256 `49dae5eb02a9…` prima della prima ricerca, una ricerca per domanda.
+
+| | Pagina giusta fra le prime cinque |
+|---|---|
+| Richiesto dal piano | 34 su 40 (85%) |
+| Primo campione, 27 dicembre, senza riordino | 26 su 40 (65%) |
+| Secondo campione, 28 dicembre | 34 su 40 (85%) |
+| **Terzo campione** | **24 su 40 (60%)**: 12 su 21 nei documenti mai sorteggiati, 12 su 19 in altri punti di documenti già visti |
+
+L'uso normale, in cui il modello cerca più volte e apre le pagine, questa volta non è stato misurato.
+
+**Perché.** Diagnosi fatta dopo, quindi senza valore di misura: «Prova la ricerca», 100 risultati, traduzione scritta per intero, su queste 40 domande e sulle 60 dello studio e del primo campione. Il secondo campione, il più favorevole, non c'è.
+
+| Fra le prime cinque, su 100 | |
+|---|---|
+| Con il riordino, com'è oggi | 76 |
+| Senza riordino | 75 |
+| I due ordini fusi, con cinque pesi diversi | 76-81 |
+
+- Il riordinatore non si è guastato: sulle domande del primo campione e dello studio migliora ancora (51 contro 45 su 60). Su queste 40 peggiora (25 contro 30). Nell'insieme non cambia quasi nulla.
+- Delle 24 mancate su 100, 13 non sono proposte affatto; in 4 di queste fra le prime cinque c'è però una pagina a non più di due di distanza. Le altre 11 arrivano oltre il quinto posto.
+- La traduzione che il modello aggiunge a volte è un elenco di parole invece della domanda. Scritta per intero ha recuperato una delle otto mancate provate.
+- Fondere i due ordini guadagnerebbe da 0 a 5 domande su 100: è dentro il rumore, e scegliere il peso su queste domande vorrebbe dire adattarsi a loro. **La ricerca non è stata cambiata.**
+
+Quello che dice davvero: una ricerca sola trova la pagina esatta circa tre volte su quattro, non più di otto su dieci. Una correzione utile deve far proporre pagine che oggi non arrivano, e va misurata su domande nuove.
+
 ## Archivio da 1, 5 e 20 GB, 26 dicembre 2026
 
 **Superata.** Lanciata dal proprietario con un solo comando, versione `3d6a1e1`, modello `bge-m3` a 8 bit sulla scheda video, Ganjalf spento durante la misura e riacceso dallo script. 53 minuti in tutto, compresa la creazione

@@ -25,7 +25,7 @@ Sono quelli scritti in [PIANO.md](PIANO.md) prima di cominciare. Non sono stati 
 | M1: un lavoro sopravvive alla perdita di rete | **sì**, in laboratorio: 20, 90 e 220 secondi, nessuna parola persa |
 | M1: il proprietario ferma i lavori altrui; guida scritta | **sì** |
 | M2: originali intatti, ripresa, file cambiati riletti | **sì**, test automatici e server vero |
-| M2: pagina giusta fra le prime cinque nell'85% di almeno 40 domande | **sì, sulla soglia**: 34 su 40 (85%) il 28 dicembre, misurato una volta su domande nuove. Il primo tentativo, il 27, era 26 su 40 e resta agli atti. Nell'uso normale la risposta cita la pagina giusta in 35 su 40 ([COLLAUDO_PC.md](COLLAUDO_PC.md)) |
+| M2: pagina giusta fra le prime cinque nell'85% di almeno 40 domande | **non confermato**: 34 su 40 (85%) il 28 dicembre, ma 24 su 40 il 29 su un altro campione nuovo. Il primo tentativo, il 27, era 26 su 40. Nell'uso normale la risposta cita la pagina giusta in 35 su 40 ([COLLAUDO_PC.md](COLLAUDO_PC.md)) |
 | M2: 1, 5 e 20 GB indicizzati e misurati | **sì**, sul PC del proprietario: 20 GB in 49 minuti, 2,3 GB di RAM, 1 GB di memoria video ([COLLAUDO_PC.md](COLLAUDO_PC.md)) |
 | M3: 10 formule su 10 | **sì**, al terzo giro |
 | M3: domande senza risposta dichiarate; istruzioni nascoste ignorate | **sì**, 10 su 10; una prova |
