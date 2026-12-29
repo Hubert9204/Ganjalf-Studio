@@ -6614,6 +6614,8 @@ export const pl = {
     readMore: "Czytaj więcej",
   },
   updateNotes: {
+    showChanges: "Pokaż zmiany",
+    behind: "Nowe commity w {branch}: {count}",
     openRelease: "Otwórz wydanie",
     openChangelog: "Otwórz listę zmian",
     retry: "Ponów",

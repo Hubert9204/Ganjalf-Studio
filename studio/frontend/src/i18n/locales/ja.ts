@@ -6110,6 +6110,8 @@ export const ja = {
     readMore: "詳細を見る",
   },
   updateNotes: {
+    showChanges: "変更点を見る",
+    behind: "{branch} の新しいコミット: {count}",
     openRelease: "リリースを開く",
     openChangelog: "変更履歴を開く",
     retry: "再試行",

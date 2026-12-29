@@ -6605,6 +6605,8 @@ export const uk = {
     readMore: "Докладніше",
   },
   updateNotes: {
+    showChanges: "Показати зміни",
+    behind: "Нові коміти в {branch}: {count}",
     openRelease: "Відкрити випуск",
     openChangelog: "Відкрити журнал змін",
     retry: "Повторити",

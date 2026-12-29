@@ -6402,6 +6402,8 @@ export const sv = {
     readMore: "Läs mer",
   },
   updateNotes: {
+    showChanges: "Visa ändringar",
+    behind: "Nya commits på {branch}: {count}",
     openRelease: "Öppna versionen",
     openChangelog: "Öppna ändringsloggen",
     retry: "Försök igen",

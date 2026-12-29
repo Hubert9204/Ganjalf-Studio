@@ -6268,6 +6268,8 @@ export const it = {
     readMore: "Scopri di più",
   },
   updateNotes: {
+    showChanges: "Vedi le modifiche",
+    behind: "Novità su {branch}: {count}",
     openRelease: "Apri la release",
     openChangelog: "Apri il changelog",
     retry: "Riprova",

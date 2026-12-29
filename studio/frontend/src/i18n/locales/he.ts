@@ -6259,6 +6259,8 @@ export const he = {
     readMore: "קרא עוד",
   },
   updateNotes: {
+    showChanges: "הצגת השינויים",
+    behind: "קומיטים חדשים ב-{branch}: {count}",
     openRelease: "פתח את הגרסה",
     openChangelog: "פתח את יומן השינויים",
     retry: "נסה שוב",

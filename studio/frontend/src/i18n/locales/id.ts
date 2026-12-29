@@ -6563,6 +6563,8 @@ export const id = {
     readMore: "Baca selengkapnya",
   },
   updateNotes: {
+    showChanges: "Lihat perubahan",
+    behind: "Commit baru di {branch}: {count}",
     openRelease: "Buka rilis",
     openChangelog: "Buka changelog",
     retry: "Coba lagi",

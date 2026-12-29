@@ -6619,6 +6619,8 @@ export const nl = {
     readMore: "Meer lezen",
   },
   updateNotes: {
+    showChanges: "Wijzigingen bekijken",
+    behind: "Nieuwe commits op {branch}: {count}",
     openRelease: "Release openen",
     openChangelog: "Changelog openen",
     retry: "Opnieuw proberen",

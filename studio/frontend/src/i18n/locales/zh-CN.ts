@@ -6059,6 +6059,8 @@ export const zhCN = {
     readMore: "了解更多",
   },
   updateNotes: {
+    showChanges: "查看更改",
+    behind: "{branch} 上的新提交：{count}",
     openRelease: "打开发布页面",
     openChangelog: "打开更新日志",
     retry: "重试",

@@ -6585,6 +6585,8 @@ export const cs = {
     readMore: "Další informace",
   },
   updateNotes: {
+    showChanges: "Zobrazit změny",
+    behind: "Nové commity ve větvi {branch}: {count}",
     openRelease: "Otevřít vydání",
     openChangelog: "Otevřít seznam změn",
     retry: "Zkusit znovu",

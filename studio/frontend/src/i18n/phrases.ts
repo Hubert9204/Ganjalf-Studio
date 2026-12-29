@@ -195,5 +195,13 @@ export const PHRASES: Record<string, TranslationKey> = {
   "Loading…": "shell.search.loading",
   More: "shell.navigation.more",
   "On Device": "picker.onDevice",
+  "New Ganjalf version": "desktopUpdate.banner.newVersion",
+  "Remind me later": "desktopUpdate.banner.remindLater",
+  "Dismiss update notification": "desktopUpdate.banner.dismiss",
+  "Show release notes": "desktopUpdate.banner.showNotes",
+  "Hide release notes": "desktopUpdate.banner.hideNotes",
+  "Show changes": "updateNotes.showChanges",
+  Copied: "settings.about.update.copied",
+  "Copy command": "settings.about.update.copyCommand",
   Cancel: "common.cancel",
 };

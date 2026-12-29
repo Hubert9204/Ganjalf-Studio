@@ -6539,6 +6539,8 @@ export const fa = {
     readMore: "بیشتر بخوانید",
   },
   updateNotes: {
+    showChanges: "نمایش تغییرات",
+    behind: "کامیت‌های جدید در {branch}: {count}",
     openRelease: "باز کردن نسخهٔ منتشرشده",
     openChangelog: "باز کردن فهرست تغییرات",
     retry: "تلاش دوباره",

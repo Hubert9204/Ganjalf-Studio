@@ -6159,6 +6159,8 @@ export const ar = {
     readMore: "اقرأ المزيد",
   },
   updateNotes: {
+    showChanges: "عرض التغييرات",
+    behind: "تغييرات جديدة في {branch}: {count}",
     openRelease: "فتح الإصدار",
     openChangelog: "فتح سجل التغييرات",
     retry: "إعادة المحاولة",

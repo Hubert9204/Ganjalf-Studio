@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
-import { getAuthToken } from "@/features/auth";
+import { getAuthToken, useIsAccountOwner } from "@/features/auth";
 import { apiUrl, isTauri } from "@/lib/api-base";
 import { useCallback, useEffect, useState } from "react";
 
@@ -150,10 +150,12 @@ async function fetchDisplayableUpdateStatus(): Promise<WebUpdateStatus | null> {
   return toDisplayableUpdateStatus(await res.json());
 }
 
+/** For the owner of this computer: nobody else can run the command, and the offer only worried a guest. */
 export function useWebUpdateCheck({
-  enabled = true,
+  enabled: wanted = true,
   delayMs = WEB_UPDATE_CHECK_DELAY_MS,
 }: UseWebUpdateCheckOptions = {}) {
+  const enabled = useIsAccountOwner() && wanted;
   const [status, setStatus] = useState<WebUpdateStatus | null>(null);
 
   useEffect(() => {

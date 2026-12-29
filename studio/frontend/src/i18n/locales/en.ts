@@ -6332,6 +6332,8 @@ export const en = {
     settingsOpen: "Open",
   },
   updateNotes: {
+    showChanges: "Show changes",
+    behind: "New commits on {branch}: {count}",
     openRelease: "Open release",
     openChangelog: "Open changelog",
     retry: "Retry",

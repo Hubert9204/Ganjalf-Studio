@@ -8,6 +8,8 @@ import { useNotificationGate } from "@/hooks/use-notification-frequency";
 import { useWebUpdateCheck } from "@/hooks/use-web-update-check";
 import { isTauri } from "@/lib/api-base";
 import { copyToClipboard } from "@/lib/copy-to-clipboard";
+import { useT } from "@/i18n";
+import { PanelText, usePanelText } from "@/i18n/panel-text";
 import { cn } from "@/lib/utils";
 import { AnimatePresence, motion } from "motion/react";
 import { type ReactElement, useEffect, useRef, useState } from "react";
@@ -36,6 +38,8 @@ export function WebUpdateBanner({
   enabled = true,
   positioned = true,
 }: WebUpdateBannerProps): ReactElement | null {
+  const t = useT();
+  const shown = usePanelText();
   const { status, dismiss, snooze } = useWebUpdateCheck({ enabled });
   const open = useNotificationGate("unsloth", status != null && !isTauri);
   const deviceType = usePlatformStore((s) => s.deviceType);
@@ -111,7 +115,7 @@ export function WebUpdateBanner({
               type="button"
               onClick={dismiss}
               className="absolute top-2.5 right-3 flex size-6 items-center justify-center rounded-full text-muted-foreground/60 transition-colors hover:bg-muted hover:text-foreground"
-              aria-label="Dismiss update notification"
+              aria-label={shown("Dismiss update notification")}
             >
               <svg
                 aria-hidden="true"
@@ -138,7 +142,7 @@ export function WebUpdateBanner({
               />
               <div className="min-w-0">
                 <p className="font-heading text-base font-medium text-foreground">
-                  New Ganjalf version
+                  <PanelText>New Ganjalf version</PanelText>
                 </p>
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   {status.currentVersion} &rarr;{" "}
@@ -148,9 +152,11 @@ export function WebUpdateBanner({
                   {isGanjalf && status.commitsBehind ? (
                     <>
                       {" "}
-                      · {status.commitsBehind} new commit
-                      {status.commitsBehind === 1 ? "" : "s"} on{" "}
-                      {status.branch ?? "main"}
+                      ·{" "}
+                      {t("updateNotes.behind", {
+                        branch: status.branch ?? "main",
+                        count: status.commitsBehind,
+                      })}
                     </>
                   ) : null}
                 </p>
@@ -185,7 +191,7 @@ export function WebUpdateBanner({
                       rel="noopener noreferrer"
                       data-testid="web-update-changes-link"
                     >
-                      Show changes
+                      <PanelText>Show changes</PanelText>
                     </a>
                   </Button>
                 ) : (
@@ -202,7 +208,7 @@ export function WebUpdateBanner({
                   aria-expanded={notesOpen}
                   data-testid="web-update-release-notes-toggle"
                 >
-                  {notesOpen ? "Hide release notes" : "Show release notes"}
+                  <PanelText>{notesOpen ? "Hide release notes" : "Show release notes"}</PanelText>
                 </Button>
               )}
               {/* wrap + right-align so buttons stack instead of clipping on very narrow banners */}
@@ -214,7 +220,7 @@ export function WebUpdateBanner({
                   onClick={snooze}
                   data-testid="web-update-snooze-button"
                 >
-                  Remind me later
+                  <PanelText>Remind me later</PanelText>
                 </Button>
                 <Button
                   size="sm"
@@ -223,7 +229,7 @@ export function WebUpdateBanner({
                   onClick={handleCopyCommand}
                   data-testid="web-update-copy-button"
                 >
-                  {copied ? "Copied" : "Copy command"}
+                  <PanelText>{copied ? "Copied" : "Copy command"}</PanelText>
                 </Button>
               </div>
             </div>

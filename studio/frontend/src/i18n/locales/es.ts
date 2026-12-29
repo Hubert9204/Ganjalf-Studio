@@ -6232,6 +6232,8 @@ export const es = {
     readMore: "Más información",
   },
   updateNotes: {
+    showChanges: "Ver los cambios",
+    behind: "Commits nuevos en {branch}: {count}",
     openRelease: "Abrir versión",
     openChangelog: "Abrir registro de cambios",
     retry: "Reintentar",

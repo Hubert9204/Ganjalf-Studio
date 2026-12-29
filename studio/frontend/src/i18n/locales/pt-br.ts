@@ -6188,6 +6188,8 @@ export const ptBR = {
     readMore: "Saiba mais",
   },
   updateNotes: {
+    showChanges: "Ver as alterações",
+    behind: "Novos commits em {branch}: {count}",
     openRelease: "Abrir lançamento",
     openChangelog: "Abrir changelog",
     retry: "Tentar novamente",

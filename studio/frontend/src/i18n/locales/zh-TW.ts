@@ -6242,6 +6242,8 @@ export const zhTW = {
     readMore: "深入瞭解",
   },
   updateNotes: {
+    showChanges: "檢視變更",
+    behind: "{branch} 上的新提交：{count}",
     openRelease: "開啟發行版本",
     openChangelog: "開啟變更記錄",
     retry: "重試",

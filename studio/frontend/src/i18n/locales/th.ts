@@ -6289,6 +6289,8 @@ export const th = {
     readMore: "อ่านเพิ่มเติม",
   },
   updateNotes: {
+    showChanges: "ดูการเปลี่ยนแปลง",
+    behind: "คอมมิตใหม่บน {branch}: {count}",
     openRelease: "เปิดรีลีส",
     openChangelog: "เปิดบันทึกการเปลี่ยนแปลง",
     retry: "ลองอีกครั้ง",

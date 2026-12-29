@@ -6187,6 +6187,8 @@ export const ru = {
     readMore: "Подробнее",
   },
   updateNotes: {
+    showChanges: "Показать изменения",
+    behind: "Новые коммиты в {branch}: {count}",
     openRelease: "Открыть выпуск",
     openChangelog: "Открыть список изменений",
     retry: "Повторить",

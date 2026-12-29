@@ -6170,6 +6170,8 @@ export const hi = {
     readMore: "और पढ़ें",
   },
   updateNotes: {
+    showChanges: "बदलाव देखें",
+    behind: "{branch} पर नए कमिट: {count}",
     openRelease: "रिलीज़ खोलें",
     openChangelog: "चेंजलॉग खोलें",
     retry: "फिर से कोशिश करें",

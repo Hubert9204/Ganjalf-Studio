@@ -6243,6 +6243,8 @@ export const fr = {
     readMore: "En savoir plus",
   },
   updateNotes: {
+    showChanges: "Voir les modifications",
+    behind: "Nouveaux commits sur {branch} : {count}",
     openRelease: "Ouvrir la version",
     openChangelog: "Ouvrir le journal des modifications",
     retry: "Réessayer",

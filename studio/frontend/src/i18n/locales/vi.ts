@@ -6563,6 +6563,8 @@ export const vi = {
     readMore: "Đọc thêm",
   },
   updateNotes: {
+    showChanges: "Xem thay đổi",
+    behind: "Commit mới trên {branch}: {count}",
     openRelease: "Mở bản phát hành",
     openChangelog: "Mở nhật ký thay đổi",
     retry: "Thử lại",

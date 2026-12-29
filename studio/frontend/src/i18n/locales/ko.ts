@@ -6148,6 +6148,8 @@ export const ko = {
     readMore: "자세히 보기",
   },
   updateNotes: {
+    showChanges: "변경 사항 보기",
+    behind: "{branch}의 새 커밋: {count}",
     openRelease: "릴리스 열기",
     openChangelog: "변경 로그 열기",
     retry: "다시 시도",

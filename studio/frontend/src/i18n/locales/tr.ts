@@ -6557,6 +6557,8 @@ export const tr = {
     readMore: "Daha fazla bilgi",
   },
   updateNotes: {
+    showChanges: "Değişiklikleri göster",
+    behind: "{branch} dalındaki yeni commit sayısı: {count}",
     openRelease: "Sürümü aç",
     openChangelog: "Değişiklik günlüğünü aç",
     retry: "Yeniden dene",
