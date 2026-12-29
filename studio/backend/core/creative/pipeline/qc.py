@@ -370,6 +370,15 @@ TITLE_LEGIBILITY = (
 )
 
 
+def in_review(frames: list[dict]) -> list[dict]:
+    """Every scene, and the final frame. A reviewer can open the full-size cut frames when needed."""
+    return [
+        f
+        for f in frames
+        if f["name"] in ("start", "end") or f["name"].endswith("-after") or f.get("scene")
+    ]
+
+
 def review_sheets(
     workdir: str,
     frames: list[dict],
@@ -379,12 +388,7 @@ def review_sheets(
     from PIL import Image, ImageDraw
     from core.creative.apps import paths as app_paths
 
-    # Every scene, and the final frame. A reviewer can open the full-size cut frames when needed.
-    selected = [
-        f
-        for f in frames
-        if f["name"] in ("start", "end") or f["name"].endswith("-after") or f.get("scene")
-    ]
+    selected = in_review(frames)
     paths = []
     for offset in range(0, len(selected), 6):
         group = selected[offset : offset + 6]
@@ -503,6 +507,22 @@ def sheets_digest(workdir: str, sheets: list[str]) -> str:
     return digest.hexdigest()
 
 
+def frames_digests(workdir: str, frames: list[dict]) -> dict[str, str]:
+    """By name, what exactly is in each frame a reviewer is shown: its pixels, whatever file holds them."""
+    from PIL import Image
+    from core.creative.apps import paths as app_paths
+
+    found = {}
+    for frame in frames:
+        path = app_paths.resolve(workdir, frame["path"], write = False, app = "ffmpeg", must_exist = True)
+        with Image.open(path) as opened:
+            image = opened.convert("RGB")
+        found[frame["name"]] = hashlib.sha256(
+            f"{image.width}x{image.height}:".encode() + image.tobytes()
+        ).hexdigest()
+    return found
+
+
 def visual_result(plan: str, rules: list[str]) -> dict:
     """A completed review is not the same as a passed review. Require an explicit verdict per rule."""
     if not re.match(r"^Plan [^\n]+: 1/1 tasks completed\.", plan):
@@ -546,15 +566,20 @@ def visual_result(plan: str, rules: list[str]) -> dict:
             "rule": rules[c["id"] - 1],
             "status": c["status"],
             "reason": c["reason"][:1000],
+            **(
+                {"frames": [f[:80] for f in c["frames"] if isinstance(f, str)][:60]}
+                if c["status"] == "failed" and isinstance(c.get("frames"), list)
+                else {}
+            ),
         }
         for c in checks
     ]
-    status = (
-        "failed"
-        if any(c["status"] == "failed" for c in checks)
-        else ("incomplete" if any(c["status"] == "unverified" for c in checks) else "passed")
-    )
-    return {"status": status, "checks": checks}
+    return {"status": verdict_of(checks), "checks": checks}
+
+
+def verdict_of(checks: list[dict]) -> str:
+    said = {c["status"] for c in checks}
+    return "failed" if "failed" in said else "incomplete" if "unverified" in said else "passed"
 
 
 def newest_film(workdir: str) -> Optional[str]:
@@ -835,6 +860,7 @@ def check(
                 )
     # For the rules judged by eye, and for the look every film gets without any.
     looked_at = in_scenes if in_scenes and len(in_scenes) == len(scenes) else frames
+    facts["on_sheets"] = in_review(looked_at)
     try:
         facts["review_sheets"] = (
             review_sheets(workdir, looked_at, folder)

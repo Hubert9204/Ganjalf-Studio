@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from core.creative import assets as creative_assets, layout  # noqa: E402
 from core.creative.apps import registry  # noqa: E402
 from core.creative.pipeline import (  # noqa: E402
+    approvals,
     director,
     human_review,
     look,
@@ -227,6 +228,74 @@ def test_an_unfinished_review_is_taken_up_again_without_a_new_render(film, monke
     again = run.variant("vertical", "9:16", "cover")
     assert again["qc"] == "passed" and seen.count("subjects") == 1
     assert (film / "renders/variants/vertical/draft.mp4").stat().st_mtime_ns == first
+
+
+@needs_tools
+def test_what_passed_and_has_not_changed_is_not_judged_again(film, monkeypatch):
+    """Seen live: with only the closing card changed, two scenes that nobody had touched were failed, and
+    the model made them darker for no reason of the user's."""
+    seen: list = []
+    asked: list = []
+    answers = _reviewer(film, seen)
+
+    def plan(self, name, step, goal, tasks, **kwargs):
+        if step != "subjects":
+            asked.append(tasks[0]["task"])
+        return answers(self, name, step, goal, tasks, **kwargs)
+
+    monkeypatch.setattr(director.Run, "plan", plan)
+    run = director.Run(str(film), session_id = None)
+    assert run.variant("first", "9:16", "cover")["qc"] == "passed"
+    assert "Pixel for pixel" not in asked[-1]
+    darker = [{"id": "s2", "look": {"brightness": -0.4}}]
+    assert run.variant("second", "9:16", "cover", darker)["qc"] == "passed"
+    assert re.findall(r"passed this rule: ([^.]*)\.", asked[-1]) == ["scene s1"]
+
+
+def _held(film, sequence: str) -> dict:
+    path = film / "renders/variants" / sequence / "qc/report.json"
+    shown = json.loads(path.read_text("utf-8"))["facts"]["on_sheets"]
+    return {
+        name: approvals.already_seen(str(film), digest, variants.WHOLE_SUBJECT)
+        for name, digest in qc.frames_digests(str(film), shown).items()
+    }
+
+
+@needs_tools
+@pytest.mark.parametrize(
+    "named, held",
+    [
+        (["scene s2"], {"scene s1": True, "scene s2": False}),
+        # Without the names, or with one that is not on the sheet, nothing is taken as good.
+        (None, {"scene s1": False, "scene s2": False}),
+        (["scene s9"], {"scene s1": False, "scene s2": False}),
+        ("scene s2", {"scene s1": False, "scene s2": False}),
+    ],
+)
+def test_a_failure_says_which_frames_and_the_others_hold(film, monkeypatch, named, held):
+    def failing(names):
+        def plan(self, name, step, goal, tasks, **_):
+            if step == "subjects":
+                return "Plan x: 1/1 tasks completed.\nSUBJECTS: []"
+            check = {"id": 1, "status": "failed", "reason": "cut", "frames": names}
+            return "Plan x: 1/1 tasks completed.\nVISUAL_QC: " + json.dumps([check])
+
+        return plan
+
+    monkeypatch.setattr(director.Run, "plan", failing(named))
+    run = director.Run(str(film), session_id = None)
+    assert run.variant("first", "9:16", "cover")["qc"] == "failed"
+    assert _held(film, "first") == held
+    if not held["scene s1"]:
+        return
+    # The next one is failed for a frame that is the same, pixel for pixel, as one that passed; then
+    # for one that changed.
+    darker = [{"id": "s2", "look": {"brightness": -0.4}}]
+    monkeypatch.setattr(director.Run, "plan", failing(["scene s1", "scene s2"]))
+    assert run.variant("second", "9:16", "cover", darker)["qc"] == "failed"
+    monkeypatch.setattr(director.Run, "plan", failing(["scene s1"]))
+    lighter = [{"id": "s2", "look": {"brightness": -0.2}}]
+    assert run.variant("third", "9:16", "cover", lighter)["qc"] == "passed"
 
 
 @needs_tools

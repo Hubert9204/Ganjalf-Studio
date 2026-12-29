@@ -1051,6 +1051,7 @@ class Run:
                 try:
                     frames = report["facts"].get("frames") or []
                     sheets = qc.review_sheets(self.workdir, frames, folder)
+                    report["facts"]["on_sheets"] = qc.in_review(frames)
                 except (OSError, ValueError):
                     sheets = []
                 report["facts"]["review_sheets"] = sheets
@@ -1350,28 +1351,66 @@ class Run:
         shown: Optional[dict] = None,
     ) -> dict:
         """The rules nobody can measure. One that is about the pixels alone, and held for exactly these frames,
-        still holds: with only the music lowered, a reviewer failed the scene it had passed an hour before."""
+        still holds: with only the music lowered, a reviewer failed the scene it had passed an hour before.
+        So does one that held for some of the frames: with only the last card changed, two scenes that had
+        not been touched were failed."""
+        facts = report.get("facts", {})
         try:
-            frames = qc.sheets_digest(
-                self.workdir, report.get("facts", {}).get("review_sheets") or []
-            )
+            frames = qc.sheets_digest(self.workdir, facts.get("review_sheets") or [])
+            each = qc.frames_digests(self.workdir, facts.get("on_sheets") or []) if frames else {}
         except (OSError, ValueError):
-            frames = ""
+            frames, each = "", {}
         by_pixels = (qc.TITLE_LEGIBILITY, variants.WHOLE_SUBJECT)
         held = [
             rule
             for rule in rules
-            if frames and rule in by_pixels and approvals.already_seen(self.workdir, frames, rule)
+            if frames
+            and rule in by_pixels
+            and (
+                approvals.already_seen(self.workdir, frames, rule)
+                or (
+                    each
+                    and all(approvals.already_seen(self.workdir, d, rule) for d in each.values())
+                )
+            )
         ]
         asked = [rule for rule in rules if rule not in held]
+        settled = {
+            rule: [
+                frame
+                for frame, digest in each.items()
+                if approvals.already_seen(self.workdir, digest, rule)
+            ]
+            for rule in asked
+            if rule in by_pixels
+        }
         seen = (
-            self._ask_by_eye(name, step, report, asked, voice_consent, shown)
+            self._ask_by_eye(name, step, report, asked, voice_consent, shown, settled)
             if asked
             else {"status": "passed", "checks": []}
         )
         for check in seen["checks"]:
-            if frames and check["rule"] in by_pixels and check["status"] == "passed":
-                approvals.record_seen(self.workdir, frames, check["rule"])
+            if not frames or check["rule"] not in by_pixels:
+                continue
+            good = []
+            if check["status"] == "passed":
+                good = [frames, *each.values()]
+            elif check["status"] == "failed":
+                # The reviewer names every frame where the rule fails: it held for the others. Without the
+                # names, or with one that is not there, nothing is taken as good.
+                bad = set(check.get("frames") or [])
+                if bad and bad <= set(settled.get(check["rule"]) or []):
+                    check["reason"] = (
+                        "Only frames that had already passed, pixel for pixel, were named."
+                    )
+                    check["status"] = "passed"
+                    good = [frames, *each.values()]
+                elif bad and bad <= set(each):
+                    failing = {each[frame] for frame in bad}
+                    good = [digest for digest in each.values() if digest not in failing]
+            for digest in good:
+                approvals.record_seen(self.workdir, digest, check["rule"])
+        seen["status"] = qc.verdict_of(seen["checks"]) if seen["checks"] else seen["status"]
         if not held or (asked and not seen["checks"]):
             return seen
         given = {check["rule"]: check for check in seen["checks"]}
@@ -1390,9 +1429,10 @@ class Run:
         rules: list[str],
         voice_consent: Optional[dict],
         shown: Optional[dict] = None,
+        settled: Optional[dict] = None,
     ) -> dict:
         """What a reviewer that sees the film's own frames says of these rules. ``shown``: the project as
-        this shape has it, when it has something of its own."""
+        this shape has it, when it has something of its own. ``settled``: by rule, the frames for which it already held."""
         sheets = report.get("facts", {}).get("review_sheets") or []
         if not sheets:
             return {
@@ -1419,9 +1459,20 @@ class Run:
                         "array of objects with integer id, status (passed/failed/unverified), and reason "
                         "(at most 25 words: cite the frame or limitation"
                         + (f"; written in the language {language!r}" if language else "")
-                        + "). End with RESULT: done if the review was performed, "
+                        + "); a rule that failed because of some frames has also frames, the names of ALL "
+                        "the frames where it fails, as they are written under them on the sheets. "
+                        "End with RESULT: done if the review was performed, "
                         "even when it found defects. Never claim that a rule was checked without evidence.\n"
-                        + "\n".join(f"{i}. {rule}" for i, rule in enumerate(rules, 1))
+                        + "\n".join(
+                            f"{i}. {rule}"
+                            + (
+                                f" (Pixel for pixel, these frames were already looked at and passed this rule: "
+                                f"{', '.join(settled[rule])}. Judge it on the others.)"
+                                if (settled or {}).get(rule)
+                                else ""
+                            )
+                            for i, rule in enumerate(rules, 1)
+                        )
                         + "\n\n"
                         + qc.review_context(
                             shown or self.doc(), report, voice_consent = voice_consent
