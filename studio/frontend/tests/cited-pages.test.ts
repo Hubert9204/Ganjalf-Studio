@@ -18,6 +18,10 @@ test("page numbers are read in the user's language, counts are not", () => {
   assert.deepEqual(pagesInText("Vedi pagina 12 e pp. 3-5, 9 (pag. 40)."), [3, 4, 5, 9, 12, 40]);
   assert.deepEqual(pagesInText("Siehe Seite 7; см. стр. 8; page 9 and 10"), [7, 8, 9, 10]);
   assert.deepEqual(pagesInText("第12页"), [12]);
+  // A number with its unit after "and" belongs to the next value, not to the list of pages.
+  assert.deepEqual(pagesInText("la scheda dice 9 A a pagina 1 e 5 A a pagina 3"), [1, 3]);
+  assert.deepEqual(pagesInText("12 V a pagina 4, 3,5 kPa a pagina 6 e 20 °C a pagina 8"), [4, 6, 8]);
+  assert.deepEqual(pagesInText("le pagine 1 e 5 a colori; pagine 2, 7 e 9."), [1, 2, 5, 7, 9]);
   assert.deepEqual(pagesInText("Il PDF ha 200 pagine. Tensione 12 V, app. 3, map 4"), []);
   assert.deepEqual(pagesInText("`page 3`\n```\npage 4\n```"), []);
 });

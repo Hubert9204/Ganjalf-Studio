@@ -12,6 +12,10 @@ const CITED = new RegExp(
   "giu",
 );
 const LONGEST_RANGE = 40;
+// "9 A a pagina 1 e 5 A a pagina 3": the 5 is a current. Case counts: "pagine 1 e 5 a colori" are two pages.
+const MEASURED =
+  /^(?:[.,]\d+)?\s*(?:[°%€$Ω]|(?:[pnµumckMG]?(?:A|V|W|Hz|Ω|F|H|Pa|J|N|m|g|s|l|B|bit|byte|bar)|dB|rpm|min|h|K|LUFS|MiB|GiB)(?![\p{L}\p{N}]))/u;
+const LAST = /\s*(?:[-–,]|e|and|y|et|und|en)\s*\d{1,4}(?:,\d{1,4})?$/iu;
 // "Pagina 142 (pag. 3-6 del capitolo)": the number printed on that page, chapter and page. Of several pages
 // one writes "pagine 3-6", so only the singular is read this way, and only inside brackets.
 const PRINTED =
@@ -25,7 +29,9 @@ export function pagesInText(text: string): number[] {
     .replace(/```[\s\S]*?(?:```|$)|`[^`\n]*`|\$\$[\s\S]*?\$\$/g, " ")
     .replace(PRINTED, "$1");
   for (const match of plain.matchAll(CITED)) {
-    for (const range of match[1].matchAll(/(\d+)(?:\s*[-–]\s*(\d+))?/g)) {
+    const rest = plain.slice(match.index + match[0].length);
+    const list = MEASURED.test(rest) ? match[1].replace(LAST, "") : match[1];
+    for (const range of list.matchAll(/(\d+)(?:\s*[-–]\s*(\d+))?/g)) {
       const from = Number(range[1]);
       const to = range[2] ? Number(range[2]) : from;
       for (let page = from; page <= Math.min(to, from + LONGEST_RANGE); page++)
