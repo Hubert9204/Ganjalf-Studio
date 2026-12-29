@@ -3454,7 +3454,7 @@ export function SharedComposer({
                   aria-disabled={reasoningDisabled || reasoningLockedOn}
                   title={
                     reasoningLockedOn
-                      ? "This model requires reasoning to stay on."
+                      ? say("This model requires reasoning to stay on.")
                       : undefined
                   }
                   onClick={() => {
@@ -3522,7 +3522,7 @@ export function SharedComposer({
                     tooltip={
                       isDictationFinalizing
                         ? say("Cancel transcription")
-                        : "Stop dictation"
+                        : say("Stop dictation")
                     }
                     type="button"
                     variant="ghost"
@@ -3531,7 +3531,7 @@ export function SharedComposer({
                     aria-label={
                       isDictationFinalizing
                         ? say("Cancel transcription")
-                        : "Stop dictation"
+                        : say("Stop dictation")
                     }
                   >
                     <HugeiconsIcon icon={StopIcon} className="composer-glyph-snap size-3.5 animate-pulse fill-current" />

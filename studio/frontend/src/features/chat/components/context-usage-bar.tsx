@@ -314,8 +314,7 @@ export const ContextUsageBar: FC<
           </div>
           {input.estimated ? (
             <div className="mt-1 max-w-64 text-ui-11 leading-snug text-muted-foreground/90">
-              Estimated from the chat&apos;s text, without attachments. A
-              loaded model replaces it with an exact count.
+              {say("Estimated from the chat's text, without attachments. A loaded model replaces it with an exact count.")}
             </div>
           ) : null}
           {advice !== "none" ? (

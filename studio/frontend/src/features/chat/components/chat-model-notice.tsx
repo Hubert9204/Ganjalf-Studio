@@ -206,11 +206,11 @@ export function ChatModelNotice({
         align="start"
         sideOffset={6}
         collisionPadding={12}
-        aria-label="Last used model"
+        aria-label={say("Last used model")}
         className="menu-soft-surface w-64 gap-1 rounded-lg p-1"
       >
         <div className="space-y-1 px-3 py-2">
-          <p className="text-ui-12 text-muted-foreground">Last used model</p>
+          <p className="text-ui-12 text-muted-foreground">{say("Last used model")}</p>
           <p className="break-words text-ui-13 font-medium">{label}</p>
         </div>
         <PopoverPrimitive.Close asChild={true}>

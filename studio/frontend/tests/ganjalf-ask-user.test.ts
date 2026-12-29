@@ -6,6 +6,7 @@ import { test } from "node:test";
 import {
   askAnswerText,
   askOptions,
+  endsOnQuestion,
 } from "../src/components/assistant-ui/ask-user-options.ts";
 import { readSrc } from "./helpers/kit.ts";
 
@@ -31,4 +32,36 @@ test("the card is registered for ask_user and answers only the latest, idle turn
   const card = readSrc("components/assistant-ui/tool-ui-ask.tsx");
   assert.match(card, /message\.isLast && !thread\.isRunning/);
   assert.match(card, /aui\.thread\(\)\.append\(/);
+});
+
+test("a chat that stops on a question says so, until something follows it", () => {
+  const user = { role: "user", content: [{ type: "text", text: "plan me a trip" }] };
+  const ask = (args: unknown, status = "complete") => ({
+    role: "assistant",
+    status: { type: status },
+    content: [
+      { type: "reasoning", text: "which season?" },
+      { type: "tool-call", toolName: "ask_user", args },
+      { type: "text", text: "I wait for your choice." },
+    ],
+  });
+  const question = { question: "In which season?", options: ["Summer", "Winter"] };
+  assert.equal(endsOnQuestion([user, ask(question)]), true);
+  assert.equal(endsOnQuestion([user, ask({ ...question, options: '["Summer","Winter"]' })]), true);
+  assert.equal(endsOnQuestion([user, ask(question), user]), false);
+  assert.equal(endsOnQuestion([user, ask(question, "running")]), false);
+  // A card that shows nothing to press cannot be answered, so nothing waits for it.
+  assert.equal(endsOnQuestion([user, ask({ question: "", options: ["a"] })]), false);
+  assert.equal(endsOnQuestion([user, ask({ question: "Which?", options: [] })]), false);
+  assert.equal(endsOnQuestion([]), false);
+  assert.equal(endsOnQuestion([user]), false);
+});
+
+test("the queue waits for the answer, puts a typed one first and can be told to go on", () => {
+  const thread = readSrc("components/assistant-ui/thread.tsx");
+  const dispatch = thread.slice(thread.indexOf("async function dispatchQueuedPrompt("));
+  const held = dispatch.indexOf("!item.passesQuestion && item.target.asksTheUser()");
+  assert.ok(held > 0 && held < dispatch.indexOf("appendQueuedPrompt(run, item);"));
+  assert.match(thread, /if \(existingRun\.waitsForAnswer\) \{[\s\S]{0,200}splice\(existingRun\.index, 0, \.\.\.newItems\)/);
+  assert.match(thread, /if \(run\.waitsForAnswer && next\) \{\s*next\.passesQuestion = true;/);
 });

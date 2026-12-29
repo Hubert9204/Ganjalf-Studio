@@ -17,6 +17,7 @@ import {
 } from "../src/features/chat/utils/queued-chat-run-settings.ts";
 import { reorderPromptQueueItems } from "../src/features/chat/utils/prompt-queue-reorder.ts";
 import { steeringInsertionIndex } from "../src/features/chat/utils/composer-preferences.ts";
+import { endsOnQuestion } from "../src/components/assistant-ui/ask-user-options.ts";
 import { chatModelLifecycleGate } from "../src/features/chat/utils/model-lifecycle-gate.ts";
 import { parseExternalModelId } from "../src/features/chat/external-providers.ts";
 import {
@@ -50,6 +51,7 @@ const names = [
   "isPromptQueueTargetRunning",
   "isActivePromptQueueItem",
   "dispatchQueuedPrompt",
+  "resumePromptQueueOnAnswer",
   "isPromptQueueRunReadyToDispatch",
   "handlePromptQueueRunState",
   "isPromptQueueRunTargetRunning",
@@ -89,6 +91,10 @@ function makeTarget(id: string, running = true) {
     getDocumentThreadId: () => id || null,
     running,
     usesLocalModel: true,
+    asking: false,
+    asksTheUser() {
+      return this.asking;
+    },
     researchStarted: () => false,
     complete: () => undefined,
     cancels: 0,
@@ -144,6 +150,7 @@ function world() {
       dispatchRetries += 1;
     },
     PROMPT_QUEUE_DISPATCH_RETRY_MS: 500,
+    PROMPT_QUEUE_ANSWER_POLL_MS: 1,
     PROMPT_QUEUE_INDEXING_RETRY_MS: 1,
     deletePromptQueueRun: (run: Run) => runs.delete(run.id),
     toast: { info: noop },
@@ -496,6 +503,7 @@ async function targetForSelection(
     withAttachmentOriginal: async (_pending: unknown, complete: unknown) => complete,
     getAuthSessionEpoch: () => 0,
     hasPreStreamRunReservation: () => false,
+    endsOnQuestion,
   };
   const create = new Function(...Object.keys(deps), targetFactoryJs)(
     ...Object.values(deps),
@@ -1245,4 +1253,59 @@ test("a normal queue waiting at index -1 still starts after the current response
   await w.dispatchQueuedPrompt(run, run.items[0]);
   assert.deepEqual(w.appended, ["next prompt"]);
   assert.equal(target.cancels, 0);
+});
+
+const soon = () => new Promise((resolve) => setTimeout(resolve, 15));
+
+async function heldOnQuestion() {
+  const w = world();
+  const target = makeTarget("chat", false);
+  w.startPromptQueue(["next prompt", "last prompt"], target);
+  const run = w.run();
+  target.asking = true;
+  await w.dispatchQueuedPrompt(run, run.items[0]);
+  assert.deepEqual(w.appended, [], "a queued message is not the answer to the question");
+  assert.equal(run.paused, true);
+  await soon();
+  assert.equal(run.paused, true, "it waits as long as the question is open");
+  return { w, target, run };
+}
+
+test("a queue held by a question goes on by itself when the card is answered", async () => {
+  const { w, target, run } = await heldOnQuestion();
+  target.asking = false;
+  target.running = true;
+  await soon();
+  assert.equal(run.paused, false);
+  await w.dispatchQueuedPrompt(run, run.items[0]);
+  assert.deepEqual(w.appended, [], "the answer's own reply comes first");
+  target.running = false;
+  w.handlePromptQueueRunState(run, {});
+  await w.dispatchQueuedPrompt(run, run.items[0]);
+  assert.deepEqual(w.appended, ["next prompt"]);
+});
+
+test("an answer typed while the queue is held goes first", async () => {
+  const { w, target, run } = await heldOnQuestion();
+  w.startPromptQueue(["in winter"], target, false, "queue");
+  assert.deepEqual(
+    run.items.map((item) => item.prompt),
+    ["in winter", "next prompt", "last prompt"],
+  );
+  assert.equal(run.paused, false);
+  await w.dispatchQueuedPrompt(run, run.items[0]);
+  assert.deepEqual(w.appended, ["in winter"]);
+});
+
+test("a held queue can be told to go on, or to send one message now", async () => {
+  const held = await heldOnQuestion();
+  held.w.resumePromptQueueRun(["chat"]);
+  await held.w.dispatchQueuedPrompt(held.run, held.run.items[0]);
+  assert.deepEqual(held.w.appended, ["next prompt"]);
+
+  const { w, run } = await heldOnQuestion();
+  const last = run.items[1];
+  assert.equal(w.steerPromptQueueItem(last.id), true);
+  await w.dispatchQueuedPrompt(run, last);
+  assert.deepEqual(w.appended, ["last prompt"]);
 });

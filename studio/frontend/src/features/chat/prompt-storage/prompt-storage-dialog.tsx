@@ -1820,7 +1820,7 @@ function EmptyDetail({
         {hint && <p className="text-xs text-muted-foreground/60">{hint}</p>}
         {onClearSearch && (
           <button type="button" onClick={onClearSearch} className="text-xs text-primary hover:underline">
-            Clear search
+            {say("Clear search")}
           </button>
         )}
       </div>

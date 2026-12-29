@@ -355,7 +355,7 @@ export function PromptQueueList({
                     </span>
                     {index === 0 && entry.paused && (
                       <span className="hidden shrink-0 px-1 text-xs text-muted-foreground sm:inline">
-                        {t("promptQueue.paused")}
+                        {t(entry.waitsForAnswer ? "promptQueue.waitsForAnswer" : "promptQueue.paused")}
                       </span>
                     )}
                     <TooltipIconButton

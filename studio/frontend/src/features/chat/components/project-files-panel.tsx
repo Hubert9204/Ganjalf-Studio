@@ -437,7 +437,7 @@ export function ProjectFilesPanel({
           )}
           {search.data.truncated && (
             <StatusRow>
-              The folder is large, so only part of it was searched.
+              {say("The folder is large, so only part of it was searched.")}
             </StatusRow>
           )}
         </>

@@ -130,20 +130,20 @@ function ProjectMcpServers({
             else if (servers) onChange(servers.map((server) => server.id));
           }}
         />
-        Use a specific set of servers for this project
+        {say("Use a specific set of servers for this project")}
       </label>
       <p className="text-ui-13 text-muted-foreground">
-        Applies when MCP is on in a chat. Servers disabled globally stay off.
+        {say("Applies when MCP is on in a chat. Servers disabled globally stay off.")}
       </p>
       {loadFailed ? (
         <p role="status" className="text-ui-13 text-muted-foreground">
-          Could not load MCP servers.
+          {say("Could not load MCP servers.")}
         </p>
       ) : value !== null && servers ? (
         <div className="max-h-28 space-y-1 overflow-y-auto">
           {servers.length === 0 ? (
             <p className="text-ui-13 text-muted-foreground">
-              No MCP servers enabled globally.
+              {say("No MCP servers enabled globally.")}
             </p>
           ) : (
             servers.map((server) => (

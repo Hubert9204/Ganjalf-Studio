@@ -2,6 +2,7 @@
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
 import { PanelText, usePanelText } from "@/i18n/panel-text";
+import { say } from "@/i18n/say";
 import { ModelMemoryBarFor } from "@/components/model-memory-bar";
 import { Button } from "@/components/ui/button";
 import {
@@ -1545,7 +1546,7 @@ function SearchField({
       {draft ? (
         <button
           type="button"
-          aria-label="Clear search"
+          aria-label={say("Clear search")}
           // Keeps focus in the search box.
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => {
@@ -4635,7 +4636,7 @@ export function ComposerModelPicker({
                   />
                   <ModelLoadSettingsAction
                     ariaLabel={`Run settings for ${row.label}`}
-                    tooltip="Load settings"
+                    tooltip={say("Load settings")}
                     savedFor={savedTarget}
                     onConfigure={() => openSettings(row)}
                     className={cn(ACTION_ROUND, actionClass, TOUCH_IN_MENU)}
@@ -4701,7 +4702,7 @@ export function ComposerModelPicker({
                   />
                   <ModelLoadSettingsAction
                     ariaLabel={`Settings for ${row.label}`}
-                    tooltip="Model settings"
+                    tooltip={say("Model settings")}
                     onConfigure={() => openConnectedSettings(row)}
                     className={cn(ACTION_ROUND, actionClass, TOUCH_IN_MENU)}
                     iconClassName="composer-row-icon"
@@ -4881,7 +4882,7 @@ export function ComposerModelPicker({
         ) : null}
         <ModelLoadSettingsAction
           ariaLabel={`Run settings for ${row.label} ${variant.quant}`}
-          tooltip="Load settings"
+          tooltip={say("Load settings")}
           savedFor={quantConfigTarget}
           onConfigure={() => openConfig(quantConfigTarget)}
           className={cn(button, reveal, TOUCH_ACTION)}
@@ -5044,7 +5045,7 @@ export function ComposerModelPicker({
       return (
         <div className="flex h-[calc(30px*var(--ui-space-scale,1))] shrink-0 items-center gap-2 pl-[calc(40px*var(--ui-space-scale,1))] text-ui-13 text-muted-foreground">
           <Spinner className="size-[calc(14px*var(--ui-space-scale,1))]" />
-          Loading quantizations
+          {say("Loading quantizations")}
         </div>
       );
     }
@@ -5053,7 +5054,7 @@ export function ComposerModelPicker({
       return (
         <div className="flex min-h-[calc(30px*var(--ui-space-scale,1))] shrink-0 items-center gap-2 pr-[calc(6px*var(--ui-space-scale,1))] pl-[calc(40px*var(--ui-space-scale,1))] text-ui-13 text-muted-foreground">
           <span className="min-w-0 flex-1">
-            {offer.error ?? "Couldn't list quantizations"}
+            {offer.error ?? say("Couldn't list quantizations")}
           </span>
           {offer.failed && target ? (
             <Button
@@ -5161,7 +5162,7 @@ export function ComposerModelPicker({
           className="flex items-center justify-center gap-2 px-4 py-8 text-ui-13 text-muted-foreground"
         >
           <Spinner className="size-[calc(14px*var(--ui-space-scale,1))]" />
-          Loading models
+          {say("Loading models")}
         </div>
       );
     }
@@ -5693,7 +5694,7 @@ export function ComposerModelPicker({
                   size="xs"
                   aria-label={
                     ejectsAll
-                      ? "Eject all models"
+                      ? say("Eject all models")
                       : `Eject ${
                           chosenEjectable
                             ? (chosenName ?? "model")
@@ -5797,7 +5798,7 @@ export function ComposerModelPicker({
                   )}
                 >
                   <DropdownMenuLabel className={MENU_LABEL}>
-                    Sort
+                    {say("Sort")}
                   </DropdownMenuLabel>
                   {/* As Library's columns: choosing the active sort again flips it. */}
                   <DropdownMenuRadioGroup value={deviceSort}>
@@ -5858,7 +5859,7 @@ export function ComposerModelPicker({
                 <Hint label="Connections">
                   <button
                     type="button"
-                    aria-label="Open connection settings"
+                    aria-label={say("Open connection settings")}
                     onClick={() => {
                       setOpen(false);
                       useSettingsDialogStore
@@ -5930,7 +5931,7 @@ export function ComposerModelPicker({
                           />
                         ) : null}
                       </span>
-                      Only show models that fit
+                      {say("Only show models that fit")}
                     </DropdownMenuItem>
                   </Hint>
                 </NonModalDropdownMenu>
@@ -5962,7 +5963,7 @@ export function ComposerModelPicker({
                 <Hint label="Model hub">
                   <button
                     type="button"
-                    aria-label="Open the Model hub"
+                    aria-label={say("Open the Model hub")}
                     onClick={() => {
                       setOpen(false);
                       void navigate({

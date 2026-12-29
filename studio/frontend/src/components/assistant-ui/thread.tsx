@@ -98,6 +98,7 @@ import { PlanToolUI } from "@/components/assistant-ui/tool-ui-plan";
 import { RunPlanToolUI } from "@/components/assistant-ui/tool-ui-run-plan";
 import { ChatInterruptedWork } from "@/features/agent-work";
 import { AskUserToolUI } from "@/components/assistant-ui/tool-ui-ask";
+import { endsOnQuestion } from "@/components/assistant-ui/ask-user-options";
 import { usePlanModeStore } from "@/features/chat/stores/plan-mode-store";
 import { CodeLookupToolUI } from "@/components/assistant-ui/tool-ui-code-lookup";
 import { ToolFallback } from "@/components/assistant-ui/tool-fallback";
@@ -609,6 +610,8 @@ type PromptQueueTarget = {
   getQueueProjectId: () => string | null;
   getRunningThreadIds: () => string[];
   isRunning: () => boolean;
+  /** Ganjalf: the chat stopped on a question the user has not answered. */
+  asksTheUser: () => boolean;
   append: (prompt: QueuedPrompt) => void | Promise<void>;
   complete: () => void;
   cancel: () => void;
@@ -631,6 +634,8 @@ type PromptQueueItem = QueuedPrompt & {
   dispatched: boolean;
   dispatchRetries: number;
   blockedByModelFailure?: boolean;
+  /** Ganjalf: sent even though the chat asks something: it is the answer, or the user went on without one. */
+  passesQuestion?: boolean;
 };
 
 type PromptQueueRun = {
@@ -641,12 +646,15 @@ type PromptQueueRun = {
   prevStoreRunning: boolean;
   waitingForTargetIdle: boolean;
   paused: boolean;
+  /** Ganjalf: paused by the queue itself, until the question that ended the last answer has a reply. */
+  waitsForAnswer?: boolean;
   retryTimer: ReturnType<typeof setTimeout> | null;
   deepResearchConsumed: boolean;
 };
 
 const PROMPT_QUEUE_INDEXING_RETRY_MS = 500;
 const PROMPT_QUEUE_DISPATCH_RETRY_MS = 500;
+const PROMPT_QUEUE_ANSWER_POLL_MS = 500;
 const PROMPT_QUEUE_TARGET_STATE_POLL_MS = 50;
 const PROMPT_QUEUE_MAX_DISPATCH_RETRIES = 5;
 
@@ -1012,7 +1020,34 @@ async function dispatchQueuedPrompt(
   if (!isActivePromptQueueItem(run, item, generation)) {
     return;
   }
+  // Seen live: asked for a trip, the model asked in which season, and the next queued message was sent as if
+  // that had been answered. The question lost its buttons and the trip was never planned.
+  if (!item.passesQuestion && item.target.asksTheUser()) {
+    run.paused = true;
+    run.waitsForAnswer = true;
+    syncPromptQueueUI();
+    resumePromptQueueOnAnswer(run);
+    return;
+  }
   appendQueuedPrompt(run, item);
+}
+
+/** The queue goes on by itself once the question has a reply, from its card or typed. */
+function resumePromptQueueOnAnswer(run: PromptQueueRun) {
+  setTimeout(() => {
+    if (promptQueueRuns.get(run.id) !== run || !run.waitsForAnswer) {
+      return;
+    }
+    if (getActivePromptQueueItem(run)?.target.asksTheUser()) {
+      resumePromptQueueOnAnswer(run);
+      return;
+    }
+    run.waitsForAnswer = false;
+    run.paused = false;
+    run.prevStoreRunning = false;
+    syncPromptQueueUI();
+    requestPromptQueuePump(PROMPT_QUEUE_DISPATCH_RETRY_MS);
+  }, PROMPT_QUEUE_ANSWER_POLL_MS);
 }
 
 function createQueuedPrompt(prompt: QueuedPrompt, target: PromptQueueTarget) {
@@ -1194,6 +1229,7 @@ function syncPromptQueueUI() {
       temporary: promptQueueRunIsTemporary(run),
       dispatched: Boolean(getActivePromptQueueItem(run)?.dispatched),
       paused: run.paused || run.items.some((item) => item.blockedByModelFailure),
+      waitsForAnswer: Boolean(run.waitsForAnswer),
     };
     for (const id of ids) {
       byThreadId[id] = entry;
@@ -1471,6 +1507,8 @@ function steerPromptQueueTarget(target: PromptQueueTarget) {
   const active = run && run.index >= 0 ? getActivePromptQueueItem(run) : null;
   const cancelledTarget = active?.dispatched ? active.target : null;
   pausePromptQueueRun(targetIds);
+  const first = run && promptQueueRuns.get(run.id) === run ? getActivePromptQueueItem(run) : null;
+  if (first && !first.dispatched) first.passesQuestion = true;
   cancelPreStreamRunForThreadIds(targetIds);
   try {
     // Pausing already cancels the dispatched target once.
@@ -1536,6 +1574,12 @@ function startPromptQueue(
         ...newItems,
       );
       steerPromptQueueTarget(target);
+      return;
+    }
+    if (existingRun.waitsForAnswer) {
+      // Typed while the queue waits for an answer: this is the answer, so it goes before what was queued.
+      existingRun.items.splice(existingRun.index, 0, ...newItems);
+      resumePromptQueueRun(targetIds);
       return;
     }
     existingRun.items.push(...newItems);
@@ -1619,6 +1663,7 @@ function pausePromptQueueRun(threadIds?: string[]) {
         run.generation += 1;
         run.index = nextIndex;
         run.paused = plan.pause;
+        run.waitsForAnswer = false;
         run.waitingForTargetIdle = false;
         run.prevStoreRunning = false;
         clearPromptQueueRetryTimer(run);
@@ -1653,6 +1698,11 @@ function resumePromptQueueRun(threadIds?: string[]) {
       continue;
     }
     run.paused = false;
+    const next = getActivePromptQueueItem(run);
+    if (run.waitsForAnswer && next) {
+      next.passesQuestion = true;
+    }
+    run.waitsForAnswer = false;
     // prevStoreRunning outlives the paused early-return; a stale edge skips a prompt.
     run.waitingForTargetIdle = false;
     run.prevStoreRunning = false;
@@ -4839,6 +4889,7 @@ const Composer: FC<{
       isRunning: () =>
         hasPreStreamRunReservation(getQueueThreadIds()) ||
         Boolean(getThreadRuntime()?.getState().isRunning),
+      asksTheUser: () => endsOnQuestion(getThreadRuntime()?.getState().messages ?? []),
       append: async (prompt) => {
         const epoch = appendEpoch;
         const thread = getThreadRuntime();
@@ -6399,7 +6450,7 @@ const Composer: FC<{
                 id={inputId}
                 submitMode="none"
                 placeholder={
-                  overlay ? "Type your edits for your image" : translate("chatUi.askAnything")
+                  overlay ? say("Type your edits for your image") : translate("chatUi.askAnything")
                 }
                 ref={composerSurfaceRef}
                 data-type-to-activate="composer"

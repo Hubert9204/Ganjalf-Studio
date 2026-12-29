@@ -163,7 +163,7 @@ export function LibraryAttachmentPicker({ onClose }: { onClose: () => void }) {
         </DialogHeader>
         <Command shouldFilter={false}>
           <CommandInput
-            placeholder="Search Library files..."
+            placeholder={say("Search Library files...")}
             value={query}
             onValueChange={setQuery}
             disabled={pending}
@@ -172,7 +172,7 @@ export function LibraryAttachmentPicker({ onClose }: { onClose: () => void }) {
             {loading || pending ? (
               <Spinner
                 className="mx-auto my-4 size-5"
-                label={pending ? "Attaching file" : "Loading Library"}
+                label={pending ? say("Attaching file") : say("Loading Library")}
               />
             ) : null}
             {!loading && !pending ? (

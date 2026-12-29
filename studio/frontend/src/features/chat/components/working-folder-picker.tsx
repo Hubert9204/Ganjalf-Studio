@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
 import { Button } from "@/components/ui/button";
 import { useIsAccountOwner } from "@/features/auth";
 import {
@@ -173,8 +174,8 @@ export function WorkingFolderPicker({
               variant="ghost"
               size="icon-sm"
               className="shrink-0 rounded-full"
-              aria-label="Copy folder path"
-              title="Copy folder path"
+              aria-label={say("Copy folder path")}
+              title={say("Copy folder path")}
               onClick={() => {
                 const path = detail.path;
                 if (!path) return;
@@ -251,8 +252,8 @@ export function WorkingFolderPicker({
               })
             }
             initialPath={(value && detail?.path) || undefined}
-            title="Choose a working folder"
-            description="Code and file tools will read and write in the folder you choose"
+            title={say("Choose a working folder")}
+            description={say("Code and file tools will read and write in the folder you choose")}
             confirmLabel="Use this folder"
             showModelHints={false}
           />

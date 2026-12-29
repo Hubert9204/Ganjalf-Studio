@@ -271,7 +271,7 @@ export function SaveTemporaryChatMenu({
                 }
                 disabled={saving}
               />
-              Don&apos;t show again
+              {say("Don't show again")}
             </label>
             <div className="flex gap-2">
               <Button

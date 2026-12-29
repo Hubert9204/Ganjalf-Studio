@@ -36,3 +36,22 @@ export function askAnswerText(options: AskOption[], picked: ReadonlySet<string>)
     .map((option) => option.label)
     .join(", ");
 }
+
+type MaybeMessage = { role?: unknown; content?: unknown; status?: { type?: unknown } } | undefined;
+
+/** Whether the chat stops on a question with choices the user has not answered: the last message asks it. A
+ *  message queued before the question is not an answer to it. */
+export function endsOnQuestion(messages: readonly unknown[]): boolean {
+  const last = messages.at(-1) as MaybeMessage;
+  if (last?.role !== "assistant" || last.status?.type === "running" || !Array.isArray(last.content)) {
+    return false;
+  }
+  return last.content.some(
+    (part: { type?: unknown; toolName?: unknown; args?: { question?: unknown; options?: unknown } }) =>
+      part?.type === "tool-call" &&
+      part.toolName === "ask_user" &&
+      typeof part.args?.question === "string" &&
+      part.args.question.trim() !== "" &&
+      askOptions(part.args.options).length > 0,
+  );
+}

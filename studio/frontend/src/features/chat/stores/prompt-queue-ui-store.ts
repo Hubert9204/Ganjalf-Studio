@@ -11,6 +11,7 @@ export type PromptQueueUIEntry = {
   temporary: boolean;
   dispatched: boolean;
   paused: boolean;
+  waitsForAnswer: boolean;
 };
 
 export type PromptQueueUIItemStatus =

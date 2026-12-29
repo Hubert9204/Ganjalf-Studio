@@ -3,6 +3,7 @@
 
 "use client";
 
+import { say } from "@/i18n/say";
 import { Button } from "@/components/ui/button";
 import { downloadUrl, isDownloadCancelled } from "@/lib/native-files";
 import { toast } from "@/lib/toast";
@@ -127,7 +128,7 @@ export const AudioPlayer: FC<AudioPlayerProps> = ({
         size="icon"
         className="size-7 shrink-0 text-muted-foreground"
         onClick={handleDownload}
-        title="Download audio"
+        title={say("Download audio")}
       >
         <HugeiconsIcon icon={Download01Icon} className="size-3.5" />
       </Button>

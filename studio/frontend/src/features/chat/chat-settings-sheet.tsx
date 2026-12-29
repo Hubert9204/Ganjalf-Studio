@@ -1170,7 +1170,7 @@ export function ChatSettingsPanel({
                   type="button"
                   onClick={() => onOpenChange?.(false)}
                   className="mt-[calc((var(--studio-chat-control-height,33px)-30px*var(--ui-space-scale,1))/2)] flex size-[calc(30px*var(--ui-space-scale,1))] cursor-pointer items-center justify-center rounded-[10px] text-nav-icon-idle dark:text-nav-fg-muted transition-colors hover:bg-nav-surface-hover hover:text-black dark:hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                  aria-label="Close run settings"
+                  aria-label={say("Close run settings")}
                 >
                   <HugeiconsIcon
                     icon={PanelRightIcon}
@@ -1184,7 +1184,7 @@ export function ChatSettingsPanel({
                 sideOffset={6}
                 className="tooltip-compact"
               >
-                Close run settings
+                {say("Close run settings")}
               </TooltipContent>
             </Tooltip>
           </>
@@ -1222,7 +1222,7 @@ export function ChatSettingsPanel({
                       disabled={llamaUpdating}
                       data-test-id="mtp-update-button"
                     >
-                      {llamaUpdating ? "Updating..." : "Update llama.cpp"}
+                      {llamaUpdating ? say("Updating...") : say("Update llama.cpp")}
                     </Button>
                   )}
                 </div>
@@ -1272,7 +1272,7 @@ export function ChatSettingsPanel({
                   <DropdownMenuTrigger asChild={true}>
                 <div
                   className="w-full min-w-0 cursor-pointer outline-none focus-visible:outline-none"
-                  aria-label="Open preset list"
+                  aria-label={say("Open preset list")}
                 >
                   <InputGroup className="panel-input-group">
                     <InputGroupInput
@@ -1292,7 +1292,7 @@ export function ChatSettingsPanel({
                         }
                         e.stopPropagation();
                       }}
-                      placeholder="Preset name"
+                      placeholder={say("Preset name")}
                       maxLength={80}
                       autoComplete="off"
                       className={cn(
@@ -1370,8 +1370,8 @@ export function ChatSettingsPanel({
                 title={
                   activeCustomPreset
                     ? activeBuiltinPreset
-                      ? "Reset selected preset to built-in defaults"
-                      : "Delete selected preset"
+                      ? say("Reset selected preset to built-in defaults")
+                      : say("Delete selected preset")
                     : "No saved override to delete"
                 }
               >
@@ -1508,7 +1508,7 @@ export function ChatSettingsPanel({
                 sideOffset={6}
                 className="tooltip-compact"
               >
-                Edit prompt
+                {say("Edit prompt")}
               </TooltipContent>
             </Tooltip>
           }
@@ -1594,7 +1594,7 @@ export function ChatSettingsPanel({
                       </SelectTrigger>
                       <SelectContent>
                         <SelectItem value="server-default">
-                          Server default
+                          {say("Server default")}
                         </SelectItem>
                         <SelectItem value="custom">Custom</SelectItem>
                       </SelectContent>
@@ -1766,10 +1766,9 @@ export function ChatSettingsPanel({
       >
         <DialogContent className="corner-squircle dialog-soft-surface sm:max-w-3xl">
           <DialogHeader>
-            <DialogTitle>Edit System Prompt</DialogTitle>
+            <DialogTitle>{say("Edit System Prompt")}</DialogTitle>
             <DialogDescription>
-              This prompt is part of the current configuration and saves with
-              the preset.
+              {say("This prompt is part of the current configuration and saves with the preset.")}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
@@ -2055,11 +2054,10 @@ function AutoHealToolCallsToggle() {
     <div className="flex min-h-8 items-center justify-between gap-3">
       <div className="flex min-w-0 items-center gap-1.5">
         <span className="min-w-0 text-ui-13 font-medium leading-[1.25] tracking-nav text-nav-fg">
-          Auto-Healing Tool Calls
+          {say("Auto-Healing Tool Calls")}
         </span>
         <InfoHint>
-          Ganjalf auto-fixes broken tool calls so inference output is never
-          broken.
+          {say("Ganjalf auto-fixes broken tool calls so inference output is never broken.")}
         </InfoHint>
       </div>
       <Switch
@@ -2079,11 +2077,10 @@ function NudgeToolCallsToggle() {
     <div className="flex min-h-8 items-center justify-between gap-3">
       <div className="flex min-w-0 items-center gap-1.5">
         <span className="min-w-0 text-ui-13 font-medium leading-[1.25] tracking-nav text-nav-fg">
-          Nudge Tool Calls
+          {say("Nudge Tool Calls")}
         </span>
         <InfoHint>
-          When a tool call cannot be repaired, re-ask the model once so the
-          intended tool still runs. API requests stay opt-in.
+          {say("When a tool call cannot be repaired, re-ask the model once so the intended tool still runs. API requests stay opt-in.")}
         </InfoHint>
       </div>
       <Switch
@@ -2107,12 +2104,10 @@ function DeduplicateToolCallsToggle() {
     <div className="flex min-h-8 items-center justify-between gap-3">
       <div className="flex min-w-0 items-center gap-1.5">
         <span className="min-w-0 text-ui-13 font-medium leading-[1.25] tracking-nav text-nav-fg">
-          Deduplicate Tool Calls
+          {say("Deduplicate Tool Calls")}
         </span>
         <InfoHint>
-          Skips a tool call identical to one that already succeeded in this
-          response and tells the model it was a duplicate. Turn off to let a
-          repeated call run again.
+          {say("Skips a tool call identical to one that already succeeded in this response and tells the model it was a duplicate. Turn off to let a repeated call run again.")}
         </InfoHint>
       </div>
       <Switch
@@ -2139,7 +2134,7 @@ function ConfirmToolCallsToggle() {
       <div className="flex min-w-0 flex-col gap-0.5">
         <div className="flex min-w-0 items-center gap-1.5">
           <span className="min-w-0 text-ui-13 font-medium leading-[1.25] tracking-nav text-nav-fg">
-            Confirm tool calls
+            {say("Confirm tool calls")}
           </span>
           <InfoHint>
             When on, every local Ganjalf tool call pauses for your approval
@@ -2152,7 +2147,7 @@ function ConfirmToolCallsToggle() {
         </div>
         {permissionMode === "full" ? (
           <span className="text-ui-11 text-muted-foreground">
-            Overridden by Full access
+            {say("Overridden by Full access")}
           </span>
         ) : null}
       </div>
@@ -2187,14 +2182,13 @@ function BypassPermissionsToggle() {
           {say("Tool permissions")}
         </span>
         <InfoHint>
-          Choose how Ganjalf approves tool calls before they run. Full access
-          disables confirmations and the code sandbox.
+          {say("Choose how Ganjalf approves tool calls before they run. Full access disables confirmations and the code sandbox.")}
         </InfoHint>
       </div>
       <PermissionModeDropdown triggerClassName="h-9 w-full justify-between rounded-full border-0 bg-[var(--panel-input-surface)] px-3.5 text-ui-13 font-medium text-nav-fg shadow-none hover:bg-[var(--panel-input-surface)]" />
       {permissionMode === "full" ? (
         <span className="text-ui-11 text-muted-foreground">
-          Tool calls run with no confirmation and no sandbox.
+          {say("Tool calls run with no confirmation and no sandbox.")}
         </span>
       ) : null}
     </div>

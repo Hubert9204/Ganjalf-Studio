@@ -2,6 +2,7 @@
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
 import { usePanelText } from "@/i18n/panel-text";
+import { say } from "@/i18n/say";
 import {
   Tooltip,
   TooltipContent,
@@ -142,7 +143,7 @@ export function useCustomFolders({
       <Hint label={say("Add a folder to scan for models")}>
         <button
           type="button"
-          aria-label="Add a custom folder"
+          aria-label={say("Add a custom folder")}
           onClick={() => void browse()}
           disabled={busy}
           className={cn(ICON_BUTTON, "disabled:opacity-40")}
@@ -191,7 +192,7 @@ export function useCustomFolders({
                 />
               </Hint>
             ) : null}
-            <Hint label="Remove folder">
+            <Hint label={say("Remove folder")}>
               <button
                 type="button"
                 onClick={() => void remove(folder)}
