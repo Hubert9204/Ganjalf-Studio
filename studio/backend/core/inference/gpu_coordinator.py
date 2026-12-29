@@ -250,7 +250,7 @@ class ArbiterResidents:
         gpu_arbiter.evict_resident(owner)
 
     def evictable(self, owner: str) -> bool:
-        """Chat only when it can be loaded back as it was (one GGUF model, loaded by this account)."""
+        """Chat only when it can be loaded back as it was (one GGUF model, of this account or the owner asks)."""
         return owner != "chat" or _chat_snapshot() is not None
 
     def restore(self, saved: Any, account: Any) -> bool:
@@ -304,17 +304,16 @@ def _saved_context(llama) -> Optional[dict]:
 def _chat_snapshot():
     """The loaded chat model as chat_media_swap.StudioChat.snapshot sees it, without its event loop."""
     try:
-        from core.inference import gpu_arbiter, model_slots
-        from core.inference.chat_media_swap import ChatSnapshot
+        from core.inference import model_slots
+        from core.inference.chat_media_swap import ChatSnapshot, other_loader
         from core.inference.llama_keepwarm import launch_to_replay, loaded_identity
         from routes.inference import get_llama_cpp_backend
-        from utils.account_context import current_account_id
 
         llama = get_llama_cpp_backend()
         if not llama.is_loaded or getattr(llama, "holds_no_vram", False) or list(model_slots.slots):
             return None
-        owner = gpu_arbiter.owner_account(gpu_arbiter.CHAT)
-        if owner is not None and owner != current_account_id():
+        may_move, loader = other_loader()
+        if not may_move:
             return None
         identity, launch = loaded_identity(), launch_to_replay(llama)
         if identity is None or launch is None:
@@ -324,7 +323,10 @@ def _chat_snapshot():
             launch = launch,
             model = getattr(llama, "model_identifier", None),
             context_length = getattr(llama, "_effective_context_length", None),
-            extra = {"user_loaded": bool(getattr(llama, "_loaded_by_user_action", False))},
+            extra = {
+                "user_loaded": bool(getattr(llama, "_loaded_by_user_action", False)),
+                "loader": loader,
+            },
         )
     except Exception as exc:  # noqa: BLE001
         logger.debug("gpu coordinator: no chat snapshot: %s", exc)

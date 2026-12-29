@@ -136,6 +136,26 @@ def default_image_model() -> Optional[str]:
         return None
 
 
+def other_loader() -> "tuple[bool, Any]":
+    """(this chat may move the chat model, the account it goes back to when that is another one).
+
+    The owner's film was refused every picture and its music because a guest had loaded the model, which the
+    owner's own chat was using: on the media pages the owner already comes first. The model goes back in the
+    name of who loaded it, so nothing changes for them. A guest does not move a model of somebody else.
+    """
+    from auth.storage import get_account_by_id
+    from core.inference import gpu_arbiter
+    from utils.account_context import current_account_id, is_owner_context
+
+    loader = gpu_arbiter.owner_account(gpu_arbiter.CHAT)
+    if loader is None or loader == current_account_id():
+        return True, None
+    if not is_owner_context():
+        return False, None
+    # None for an account that is no more: the model comes back as the owner's.
+    return True, get_account_by_id(loader)
+
+
 @dataclass
 class ChatSnapshot:
     identity: Any
@@ -340,15 +360,13 @@ class StudioChat:
                 "Error: other chat models are kept loaded beside this one; unload them to let chat "
                 "swap to the image model."
             )
-        from core.inference import gpu_arbiter
-        from utils.account_context import current_account_id
-
-        owner = gpu_arbiter.owner_account(gpu_arbiter.CHAT)
-        if owner is not None and owner != current_account_id():
+        may_move, loader = other_loader()
+        if not may_move:
             raise SwapUnavailable(
                 "Error: the chat model was loaded by another account, so this chat cannot unload it "
-                "for the image model. Do not call this tool again: it would fail the same way. Tell the "
-                "user to make the image on the Images page, which waits for the graphics card by itself."
+                "for another model. Do not call this tool again: it would fail the same way. Tell the user "
+                "to make a picture on the Images page and a clip on the Video page, which wait for the "
+                "graphics card by themselves."
             )
         identity = loaded_identity()
         launch = launch_to_replay(llama)
@@ -360,7 +378,10 @@ class StudioChat:
             model = getattr(llama, "model_identifier", None),
             context_length = getattr(llama, "_effective_context_length", None),
             # The reload path marks it an API load; a UI-picked chat keeps its idle-unload exemption.
-            extra = {"user_loaded": bool(getattr(llama, "_loaded_by_user_action", False))},
+            extra = {
+                "user_loaded": bool(getattr(llama, "_loaded_by_user_action", False)),
+                "loader": loader,
+            },
         )
 
     async def save_kv(self, snap: ChatSnapshot, should_abort) -> Optional[dict]:
@@ -391,6 +412,14 @@ class StudioChat:
         return self._llama().is_loaded and loaded_identity() == snap.identity
 
     async def reload(self, snap: ChatSnapshot, kv: Optional[dict]) -> None:
+        loader = snap.extra.get("loader")
+        if loader is None:
+            return await self._reload(snap, kv, self.subject)
+        from utils.account_context import arun_as
+
+        await arun_as(loader, self._reload(snap, kv, loader.username))
+
+    async def _reload(self, snap: ChatSnapshot, kv: Optional[dict], subject: str) -> None:
         from core.inference.llama_keepwarm import (
             end_in_process_request,
             loaded_identity,
@@ -410,7 +439,7 @@ class StudioChat:
         allow_model_switch_for_request(request.scope)
         answered = False
         try:
-            await _maybe_auto_switch_model(_RELOAD_ONLY_MODEL, request, self.subject)
+            await _maybe_auto_switch_model(_RELOAD_ONLY_MODEL, request, subject)
             answered = True
         finally:
             end_in_process_request(request.scope, answered = answered)
