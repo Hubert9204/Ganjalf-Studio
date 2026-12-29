@@ -45,20 +45,22 @@ def is_looping(
     reasoning: str,
     times: int = MIN_REPEATS,
     share: float = MIN_REPEATED_SHARE,
+    news: float = 1.0,
 ) -> bool:
-    """Whether the thought, or its latest part, repeats the same long sentences over and over."""
+    """Whether the thought, or its latest part, repeats the same long sentences over and over. ``news``: how
+    much of what stands between the repeats may be said for the first time, before it is no loop."""
     text = reasoning or ""
-    if _repeats(text, times, share):
+    if _repeats(text, times, share, news):
         return True
     if len(text) > TAIL_CHARS:
         tail = text[-TAIL_CHARS:]
         # Start on a sentence boundary so the first, cut sentence is not miscounted.
         cut = _SPLIT.search(tail)
-        return _repeats(tail[cut.end() :] if cut else tail, times, share)
+        return _repeats(tail[cut.end() :] if cut else tail, times, share, news)
     return False
 
 
-def _repeats(reasoning: str, times: int, share: float) -> bool:
+def _repeats(reasoning: str, times: int, share: float, news: float) -> bool:
     # A rule of dashes around a comment, or under a heading, is no sentence however often it stands.
     sentences = [
         s for s in _sentences(reasoning) if len(s) >= MIN_SENTENCE_CHARS and _LETTERS.search(s)
@@ -69,11 +71,38 @@ def _repeats(reasoning: str, times: int, share: float) -> bool:
     for sentence in sentences:
         key = _key(sentence)
         counts[key] = counts.get(key, 0) + 1
-    if max(counts.values()) < times:
+    often, most = max(counts.items(), key = lambda item: item[1])
+    if most < times:
+        return False
+    if news < 1 and _new_lines(reasoning, often) >= news:
         return False
     repeated = sum(len(key) * (n - 1) for key, n in counts.items() if n >= 2)
     total = sum(len(s) for s in sentences)
     return total > 0 and repeated / total >= share
+
+
+_COUNTER = re.compile(r"\W*[^\W\d]+(?:\s+[^\W\d]+)?\s*\d+\W*")  # "Attempt 17:" says nothing new
+
+
+def _new_lines(text: str, often: str) -> float:
+    """Of the lines from the first to the last that hold the sentence ``often``, how many say something for the
+    first time. One paragraph without line ends is no list: 0."""
+    lines = []
+    for line in text.splitlines():
+        said = [_key(s) for s in _sentences(line) if _LETTERS.search(s)]
+        if said:
+            lines.append(said)
+    holding = [i for i, said in enumerate(lines) if often in said]
+    if len(holding) < MIN_REPEATS:
+        return 0.0
+    seen: set[str] = set()
+    new = 0
+    between = lines[holding[0] : holding[-1] + 1]
+    for said in between:
+        fresh = {s for s in said if s not in seen and not _COUNTER.fullmatch(s)}
+        new += bool(fresh)
+        seen |= fresh
+    return new / len(between)
 
 
 def loop_progress(reasoning: str) -> str:
@@ -126,6 +155,8 @@ def stutters(answer: str, asked: str = "") -> bool:
 
 # (how often, how much of it) before what the user reads is a loop. A program says the same line many times
 # because it has to, and a page or a table of data does little else.
+# "Say where each sentence comes from": the name of the document ends every line, and every line is new.
+_NEWS = 0.4
 _PROSE, _PROGRAM, _DATA = (MIN_REPEATS, MIN_REPEATED_SHARE), (8, 0.5), (24, 0.9)
 
 
@@ -143,7 +174,7 @@ def answer_repeats(answer: str) -> bool:
         else:
             marks, kind = m.group(1), _DATA if m.group(2).lower() in _ROWS else _PROGRAM
     parts[kind].append(text[at:])
-    return any(is_looping("\n".join(found), *limits) for limits, found in parts.items())
+    return any(is_looping("\n".join(found), *limits, _NEWS) for limits, found in parts.items())
 
 
 def answer_is_looping(answer: str, asked: str = "") -> bool:

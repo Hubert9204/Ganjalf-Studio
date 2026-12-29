@@ -11,6 +11,7 @@ import contextvars
 import logging
 import re
 import sqlite3
+import time
 from dataclasses import dataclass
 
 from storage import word_stems
@@ -254,6 +255,7 @@ def retrieve_hybrid(
         return retrieve_lexical(conn, scope, query, k, match_query = lexical_query, **only)
     if mode == "dense":
         return retrieve_dense(conn, scope, query, k, model_name = model_name, **only)
+    began = time.monotonic()
     # A caller with words of its own (the archive of a chat) has already chosen them.
     documents_search = lexical_query is None
     most = dense_k or config.TOP_K_DENSE
@@ -292,7 +294,21 @@ def retrieve_hybrid(
     known = {"weights": weights} if any(weights) else {}
     fused = _rrf(rankings, config.RRF_K, total, **known)
     if in_order and documents_search and k > 0:
-        return _put_in_order(conn, asked, fused, k, report)
+        found_in = time.monotonic() - began
+        report = {} if report is None else report
+        hits = _put_in_order(conn, asked, fused, k, report)
+        # How long a search takes with others at work can only be told on the computer it runs on; never what
+        # was asked.
+        logger.info(
+            "documents.search found_ms=%d ordered_ms=%d on=%s read=%s passages=%d%s",
+            found_in * 1000,
+            (time.monotonic() - began - found_in) * 1000,
+            report.get("device") or "none",
+            report.get("read", 0),
+            len(hits),
+            f" ({report['why']})" if report.get("why") else "",
+        )
+        return hits
     return _without_copies(conn, fused, k)
 
 

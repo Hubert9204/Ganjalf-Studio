@@ -188,6 +188,17 @@ def test_the_passage_that_answers_comes_first_from_far_down(engine, rag_conn, fo
     )
 
 
+def test_the_log_says_how_long_a_search_took_and_not_what_was_asked(
+    engine, rag_conn, found, caplog
+):
+    _library(rag_conn, _notes(30, lambda n: 9 if n == 27 else -n))
+    with caplog.at_level("INFO", logger = "core.rag.retrieval"):
+        _search(rag_conn)
+    [line] = [r.getMessage() for r in caplog.records if "documents.search" in r.getMessage()]
+    assert "on=cpu read=30 passages=5" in line and "found_ms=" in line and "ordered_ms=" in line
+    assert "which one" not in line and "note" not in line
+
+
 def test_the_order_there_was_is_kept_among_equals_and_by_those_not_read(
     engine, rag_conn, found, monkeypatch
 ):

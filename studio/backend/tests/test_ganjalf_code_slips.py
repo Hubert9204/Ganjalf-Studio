@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from core.inference import code_slips
+from core.inference import code_slips, thought_loops
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -169,3 +169,36 @@ def test_the_model_corrects_it_once_and_the_page_keeps_both(monkeypatch):
     payloads.clear()
     _run(_backend(monkeypatch, [wrong], payloads))
     assert len(payloads) == 1
+
+
+def test_the_same_source_at_the_end_of_every_line_is_no_loop():
+    """Seen live, cut at the twelfth line: "one per line, with the source of each"."""
+    facts = [
+        "La vasca grande tiene 340 litri (pag. 8).",
+        "La vasca piccola tiene 85 litri (pag. 8).",
+        "La pompa assorbe 45 W (pag. 8).",
+        "Il filtro si pulisce ogni 15 giorni (pag. 21).",
+        "Il riscaldatore parte sotto i 9 gradi (pag. 21).",
+        "Nel 2019 il raccolto era 95 kg.",
+        "Nel 2021 il raccolto era 125 kg.",
+        "R1 vale 47 kohm.",
+        "R2 vale 12 kohm.",
+        "Il telo regge 25 kg di neve.",
+        "La ventola gira a 600 giri al minuto.",
+        "La porta resta chiusa di notte.",
+    ]
+    source = "Fonte: Manuali di prova/Serra_di_quartiere_istruzioni.pdf, pag. 21"
+    for shape in (
+        "{n}. {fact} — {source}\n",
+        "- {fact}\n  {source}\n\n",
+        "| {fact} | {source} |\n",
+    ):
+        answer = "".join(
+            shape.format(n = n, fact = fact, source = source) for n, fact in enumerate(facts, 1)
+        )
+        assert not any(thought_loops.answer_repeats(answer[:i]) for i in range(0, len(answer), 25))
+    # What only counts its own attempts, or says the same facts again, does go round.
+    again = "Adesso provo a scrivere la risposta completa con tutti i valori richiesti."
+    assert thought_loops.answer_repeats("".join(f"Tentativo {n}: {again}\n" for n in range(12)))
+    assert thought_loops.answer_repeats("".join(f"- {f} {source}\n" for f in facts[:3]) * 6)
+    assert thought_loops.answer_repeats(f"{again} E poi la controllo. " * 12)
