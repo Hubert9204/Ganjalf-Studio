@@ -224,6 +224,17 @@ def _backend(tmp_path, **kwargs) -> WaylandBackend:
     return WaylandBackend(grabber = FakeGrabber, token_path = tmp_path / "token", **kwargs)
 
 
+def _loopback(monkeypatch) -> None:
+    """As at a start on 127.0.0.1. That turns the variable on for good, and a later test of the same process found
+    local MCP commands on."""
+    from utils import host_policy
+
+    monkeypatch.setenv("UNSLOTH_STUDIO_ALLOW_STDIO_MCP", "")
+    monkeypatch.delenv("UNSLOTH_STUDIO_ALLOW_STDIO_MCP")
+    host_policy._reset_loopback_default_state()
+    host_policy.apply_stdio_mcp_loopback_default("127.0.0.1")
+
+
 def test_availability_opens_no_session(bus, tmp_path):
     backend = _backend(tmp_path)
     assert backend.unavailable_reason() is None
@@ -448,8 +459,7 @@ def test_a_tool_run_shoots_and_clicks_through_the_portal_asking_each_time(
     from state import computer_use as state
     from utils import host_policy
 
-    host_policy._reset_loopback_default_state()
-    host_policy.apply_stdio_mcp_loopback_default("127.0.0.1")
+    _loopback(monkeypatch)
     backend = _backend(tmp_path)
     monkeypatch.setattr(backends, "_backend", backend)
     monkeypatch.setattr(
@@ -490,8 +500,7 @@ def test_a_user_stop_mid_chain_does_not_reopen_sharing_for_the_last_screenshot(
     from state import computer_use as state
     from utils import host_policy
 
-    host_policy._reset_loopback_default_state()
-    host_policy.apply_stdio_mcp_loopback_default("127.0.0.1")
+    _loopback(monkeypatch)
     backend = _backend(tmp_path)
     monkeypatch.setattr(backends, "_backend", backend)
     monkeypatch.setattr(

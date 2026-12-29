@@ -16658,10 +16658,10 @@ def _execute_tool_with_files(name: str, arguments: dict, *args, **kwargs) -> str
     """A studio's tool also offers the page the files it made (core/inference/made_files.py)."""
     from . import made_files
 
+    if name not in made_files.STUDIO_FILE_TOOLS:
+        return _execute_tool_in_creative(name, arguments, *args, **kwargs)
     since = time.time()
     result = _execute_tool_in_creative(name, arguments, *args, **kwargs)
-    if name not in made_files.STUDIO_FILE_TOOLS:
-        return result
     try:
         workdir = _get_workdir(kwargs.get("session_id"))
         return made_files.with_files(result, workdir, since, _edit_file_created_sentinel)

@@ -33,6 +33,9 @@ def desktop(monkeypatch):
     backends.reset_backend()
     state.reset()
     host_policy._reset_loopback_default_state()
+    # The line below turns it on for good: without this, a later test of the same process found local MCP commands on.
+    monkeypatch.setenv("UNSLOTH_STUDIO_ALLOW_STDIO_MCP", "")
+    monkeypatch.delenv("UNSLOTH_STUDIO_ALLOW_STDIO_MCP")
     host_policy.apply_stdio_mcp_loopback_default("127.0.0.1")
     chosen = {"enabled": True, "coordinates": "auto", "allowed_apps": [], "blocked_apps": []}
     monkeypatch.setattr(policy, "settings", lambda: dict(chosen))
