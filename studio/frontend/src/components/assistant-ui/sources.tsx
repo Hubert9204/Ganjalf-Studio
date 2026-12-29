@@ -293,9 +293,9 @@ const SourcesGroupView = memo<{
     return () => observer.disconnect();
   }, [measure]);
 
+  const t = useT();
   if (sources.length === 0) return null;
 
-  const t = useT();
   const shouldCollapse = visibleCount !== null && visibleCount < sources.length;
   const displayedSources =
     expanded || !shouldCollapse ? sources : sources.slice(0, visibleCount);
