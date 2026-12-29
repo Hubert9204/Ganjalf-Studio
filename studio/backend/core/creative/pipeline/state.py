@@ -41,6 +41,7 @@ PRODUCTION_FIELDS = (
 )
 SCENE_FIELDS = STRUCTURE_FIELDS + PRODUCTION_FIELDS + ("status",)
 MAX_HISTORY = 60
+MUSIC_VOLUME = "approved_music_volume"
 
 
 def now() -> str:
@@ -92,7 +93,13 @@ def fingerprint(doc: dict) -> str:
     }
     music = (doc.get("timeline") or {}).get("music")
     if music is not None:
-        data["music"] = music
+        # How loud it is belongs to the mix, as a scene's volume does: changed afterwards with creative_scene,
+        # the volume that was approved stands in the storyboard's phase.
+        approved = next(
+            (p.get(MUSIC_VOLUME) for p in doc.get("phases") or [] if p.get("id") == "storyboard"),
+            None,
+        )
+        data["music"] = music if approved is None else {**music, "volume": approved}
     payload = json.dumps(
         data,
         sort_keys = True,

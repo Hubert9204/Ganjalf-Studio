@@ -198,7 +198,10 @@ TOOL = {
         "parameters": {
             "type": "object",
             "properties": {
-                "scene": {"type": "string", "description": "The scene's id."},
+                "scene": {
+                    "type": "string",
+                    "description": "The scene's id; or 'music' with only volume, when the user wants the film's music louder or lower",
+                },
                 "asset": {"type": "string"},
                 "start": {"type": "number"},
                 "title_text": {"type": "string"},
@@ -216,6 +219,9 @@ TOOL = {
         },
     },
 }
+
+
+MUSIC = "music"
 
 
 class SceneError(ValueError):
@@ -239,6 +245,8 @@ def change_scene(
     scene_id = str(arguments.get("scene") or "").strip()
     if not scene_id:
         raise SceneError("scene is the scene's id")
+    if scene_id == MUSIC:
+        return change_music(workdir, arguments, by)
     unknown = set(arguments) - {"scene", *state.PRODUCTION_FIELDS}
     if unknown:
         raise SceneError(
@@ -328,6 +336,38 @@ def change_scene(
     return state.update(workdir, apply)
 
 
+def change_music(workdir: str, arguments: dict, by: str) -> dict:
+    """How loud the film's music is, asked for by the user after the approval: which music it is, and where, stay
+    theirs to approve. A specialist does not touch it."""
+    if set(arguments) != {"scene", "volume"}:
+        raise SceneError("of the music only the volume can be changed here")
+    volume = _number(arguments["volume"], "volume", 0.001, 8)
+    if by != "specialist":
+        raise SceneError("the volume of the music is changed only when the user asks for it")
+
+    def apply(doc: dict) -> dict:
+        music = (doc.get("timeline") or {}).get("music")
+        if not music:
+            raise SceneError("the film has no music")
+        storyboard = state.phase(doc, "storyboard")
+        if storyboard.get("status") != "done":
+            raise SceneError(
+                "the storyboard is not approved yet: write it again with the new volume"
+            )
+        before = music["volume"]
+        storyboard.setdefault(state.MUSIC_VOLUME, before)
+        music["volume"] = round(volume, 3)
+        state.note(
+            state.phase(doc, _current_phase(doc)),
+            "volume of the music changed",
+            by = by,
+            changes = {"volume": {"from": before, "to": music["volume"]}},
+        )
+        return dict(music)
+
+    return state.update(workdir, apply)
+
+
 def _current_phase(doc: dict) -> str:
     for name in state.PHASES:
         if state.phase(doc, name).get("status") in ("in_progress", "failed"):
@@ -377,7 +417,11 @@ def scene_tool(arguments: Any, workdir: str) -> str:
         scene = change_scene(workdir, arguments, by = _agent_now())
     except SceneError as exc:
         return f"Error: {exc}"
-    text = "Scene changed: " + json.dumps(scene, ensure_ascii = False)
+    text = (
+        ("Music" if arguments.get("scene") == MUSIC else "Scene")
+        + " changed: "
+        + json.dumps(scene, ensure_ascii = False)
+    )
     if state.phase(layout.read(workdir)[0], "delivery").get("status") == "done":
         text += (
             "\nThe film already delivered does not show it: creative_pipeline run makes a new version, "

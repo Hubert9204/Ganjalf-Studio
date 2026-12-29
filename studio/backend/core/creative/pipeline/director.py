@@ -511,6 +511,7 @@ def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dic
                 raise PipelineError(str(exc)) from None
         else:
             timeline.pop("music", None)
+        state.phase(doc, "storyboard").pop(state.MUSIC_VOLUME, None)
         timeline["opening"] = "cut" if arguments.get("opening") == "cut" else "fade"
         doc["scenes"] = scenes
         board = state.phase(doc, "storyboard")

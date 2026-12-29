@@ -656,8 +656,28 @@ def test_approved_soundtrack_persists_in_every_assembly(storyboard_project):
         assert all(saved["audio"][1][k] == v for k, v in expected.items())
     assert not director.status(str(root))["storyboard_changed_since_approval"]
 
+    # Asked for in the chat, "a bit lower" is a matter of the mix: no second approval, seen live.
+    said = specialists.scene_tool({"scene": "music", "volume": 0.12}, str(root))
+    assert said.startswith("Music changed") and '"volume": 0.12' in said
+    assert specialists.scene_tool({"scene": "music", "volume": 0.1}, str(root)).startswith("Music")
+    doc = layout.read(str(root))[0]
+    assert assemble.write_timeline(str(root), doc)["audio"][1]["volume"] == 0.1
+    assert not director.status(str(root))["storyboard_changed_since_approval"]
+    for wrong in ({"volume": 0.1, "asset": voice}, {"start": 0}, {"volume": "low"}, {"volume": 0}):
+        assert specialists.scene_tool({"scene": "music", **wrong}, str(root)).startswith("Error")
+    with pytest.raises(specialists.SceneError, match = "only when the user asks"):
+        specialists.change_scene(str(root), {"scene": "music", "volume": 1}, by = "qc-mix")
+
+    def another_place(doc):
+        doc["timeline"]["music"]["start"] = 3
+
+    state.update(str(root), another_place)
+    assert director.status(str(root))["storyboard_changed_since_approval"]
+    state.update(str(root), lambda doc: doc["timeline"]["music"].update(start = 2))
+
     def louder(doc):
         doc["timeline"]["music"]["volume"] = 0.5
+        state.phase(doc, "storyboard").pop(state.MUSIC_VOLUME)
 
     state.update(str(root), louder)
     assert director.status(str(root))["storyboard_changed_since_approval"]
