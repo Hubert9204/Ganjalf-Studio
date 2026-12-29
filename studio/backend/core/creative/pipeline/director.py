@@ -1725,7 +1725,7 @@ TOOL = {
             "Quality & delivery for the sealed draft; never supply it on their behalf. "
             "Saved local voice takes require separate owner authorization in the app before quality control or delivery. "
             "A phase already done is not done again, and a run that stopped "
-            "goes on from where it stopped. variant (format, framing): the same film in another shape (say a vertical one), from the approved storyboard and existing assets, without touching the main film: it is rendered, measured and looked at by itself, and delivered in deliver/variants/ only if it passes. format is the size wanted, like '1080x1920': it needs no new brief, which would take the approval away. framing defaults to contain (all the picture visible, possible black bars); cover fills the frame and cuts the rest, following the subject of each scene. Use cover when the user requests it or leaves the framing to you."
+            "goes on from where it stopped. variant (format, framing, scenes): the same film in another shape (say a vertical one), from the approved storyboard and existing assets, without touching the main film: it is rendered, measured and looked at by itself, and delivered in deliver/variants/ only if it passes. format is the size wanted, like '1080x1920': it needs no new brief, which would take the approval away. framing defaults to contain (all the picture visible, possible black bars); cover fills the frame and cuts the rest, following the subject of each scene. Use cover when the user requests it or leaves the framing to you. What only this shape is to have (a closing card of another colour, one scene brighter) goes in scenes: [{id, card, look, motion, title_style}], only what differs; never change the main film's scenes for it, nor run the main film again."
         ),
         "parameters": {
             "type": "object",
@@ -1754,7 +1754,11 @@ TOOL = {
                     "description": "brief: who reads; empty for a film without a voice after one that had it",
                 },
                 "style": {"type": "object"},
-                "scenes": {"type": "array", "items": {"type": "object"}},
+                "scenes": {
+                    "type": "array",
+                    "items": {"type": "object"},
+                    "description": "storyboard: all the scenes; variant: only what this shape has of its own",
+                },
                 "look": {"type": ["string", "object"]},
                 "opening": {"type": "string", "enum": ["fade", "cut"]},
                 "transition": {"type": "string", "enum": list(look.TRANSITIONS)},

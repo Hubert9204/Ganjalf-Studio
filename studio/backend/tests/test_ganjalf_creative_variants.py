@@ -572,3 +572,14 @@ def test_a_variant_changes_neither_the_words_nor_the_pictures(given, why):
     )
     assert only["s1"]["card"]["place"] == "top" and "place" not in doc["scenes"][0]["card"]
     assert changed["scenes"][0]["card"]["title"] == "Lume"
+
+
+def test_the_tool_says_a_shape_can_have_a_look_of_its_own():
+    """Asked for a dark red card "only in the vertical one", the model changed the main film and ran
+    it again, three times: nothing in the tool said there was another way."""
+    from core.creative.pipeline import director
+
+    said = director.TOOL["function"]
+    assert "variant (format, framing, scenes)" in said["description"]
+    assert "never change the main film's scenes" in said["description"]
+    assert "variant" in said["parameters"]["properties"]["scenes"]["description"]
