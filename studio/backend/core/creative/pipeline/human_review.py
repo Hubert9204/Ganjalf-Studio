@@ -251,6 +251,17 @@ def delivery_valid(workdir: str, certificate: dict) -> bool:
     )
 
 
+def _known_music(workdir: str, asset: dict) -> bool:
+    """An imported original, or bytes the server itself made or mixed."""
+    path = str(asset.get("path") or "")
+    if asset.get("origin") == "source" and path.startswith("assets/source/"):
+        return True
+    try:
+        return approvals.is_own_music(workdir, assets.sha256_of(_path(workdir, path)))
+    except (OSError, ReviewError):
+        return False
+
+
 def voice_consent_request(workdir: str, *, verify_files: bool = False) -> dict | None:
     """Saved local voice permission is separate from the model's evaluation of a film.
 
@@ -298,6 +309,19 @@ def voice_consent_request(workdir: str, *, verify_files: bool = False) -> dict |
         ):
             raise ReviewError("A saved voice take is missing or changed; verify the project assets")
         takes[item["id"]] = item
+    music = state.asset_by_id(
+        doc, ((doc.get("timeline") or {}).get("music") or {}).get("asset") or ""
+    )
+    if cloned and music and not _known_music(workdir, music):
+        # Mixed by hand, where a saved voice has been used: it may be in there, whatever the manifest says.
+        takes[music["id"]] = {
+            "id": music["id"],
+            "path": music.get("path"),
+            "sha256": music.get("sha256"),
+            "selection": "unrecorded",
+            "model": None,
+            "ledger": None,
+        }
     if not takes:
         return None
     items = sorted(takes.values(), key = lambda item: item["id"])

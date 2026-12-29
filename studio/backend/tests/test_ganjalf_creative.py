@@ -1110,6 +1110,59 @@ def test_a_saved_voice_asks_for_consent_whatever_the_manifest_says(client, disgu
     assert request and request["takes"] == 1 and not request["answered"]
 
 
+@pytest.mark.parametrize("voice, asks", [("saved:Mia voce", True), ("Vivian", False)])
+def test_a_track_mixed_by_hand_may_hold_a_saved_voice(client, voice, asks):
+    """Seen live, with nothing but music in it: refused the mix, the agent made one and wrote it in the
+    project file as generated. Where a saved voice was used, it could have been in there."""
+    from core.creative.generation import runners, service
+    from core.creative.pipeline import approvals, human_review
+
+    http, folder, _app = client
+    assert (
+        http.post("/api/creative/projects/creative-http", json = {"title": "Spot"}).status_code == 200
+    )
+
+    def record(kind, content, params):
+        made = folder / "made.wav"
+        made.write_bytes(content)
+        output = runners.Output(path = str(made), ext = "wav", meta = {}, units = {})
+        generation = {"route": "local", "model": "m", "params": params}
+        return service._record("creative-http", str(folder), kind, output, generation, "agent")
+
+    record("voice", b"a take", {"voice": voice})
+    tune = record("music", b"a tune", {"prompt": "calm"})
+    by_hand = folder / "assets/generated/by-hand.wav"
+    by_hand.write_bytes(b"a tune and who knows what")
+    mixed = {
+        "id": "mix",
+        "path": "assets/generated/by-hand.wav",
+        "kind": "audio",
+        "origin": "generated",
+        "sha256": assets.sha256_of(str(by_hand)),
+        "generation": {"route": "local", "model": "ffmpeg", "params": {}},
+    }
+
+    def asked(asset):
+        doc, sha, _ = layout.read(str(folder))
+        if asset["id"] not in [a["id"] for a in doc["assets"]]:
+            doc["assets"].append(asset)
+        doc["scenes"] = [{"id": "s1", "duration_seconds": 3}]
+        doc.setdefault("timeline", {})["music"] = {
+            "asset": asset["id"],
+            "start": 0.0,
+            "at": 0.0,
+            "duration_seconds": 3.0,
+            "volume": 0.5,
+        }
+        layout.write(str(folder), doc, expect = sha)
+        return human_review.voice_consent_request(str(folder)) is not None
+
+    assert not asked(tune)
+    assert asked(mixed) is asks
+    approvals.record_music(str(folder), mixed["sha256"])  # as the server does for a mix of its own
+    assert not asked(mixed)
+
+
 def test_a_model_voice_asks_for_no_consent(client):
     from core.creative.generation import runners, service
     from core.creative.pipeline import human_review

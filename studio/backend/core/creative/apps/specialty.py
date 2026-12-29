@@ -417,6 +417,9 @@ def execute(app: str, cli: str, workdir: str, params: dict) -> Result:
         session.close()
     if params.get("register_asset"):
         entry = _register_result(workdir, result, params, inputs)
+        if app == "soundcraft":  # of originals and of music made here: nobody's voice either
+            from ..pipeline import approvals
+            approvals.record_music(workdir, entry["sha256"])
         result.details = {
             **result.details,
             "asset_id": entry["id"],
