@@ -91,9 +91,10 @@ def rules_of(style: dict) -> tuple[dict, list[str]]:
     return values, by_eye
 
 
-def rules_for(doc: dict) -> tuple[dict, list[str]]:
+def rules_for(doc: dict, run = None) -> tuple[dict, list[str]]:
     """The rules of this film. Where the music is all there is to hear, a music asked louder or lower is a
-    louder or lower film: levelled to the usual loudness it came out exactly as before."""
+    louder or lower film: levelled to the usual loudness it came out exactly as before. ``run`` tells the clips
+    with no sound of their own, as the generated ones are, from those that may be heard."""
     from . import state
 
     rules, by_eye = rules_of(doc.get("style") or {})
@@ -102,7 +103,7 @@ def rules_for(doc: dict) -> tuple[dict, list[str]]:
     first = board.get(state.MUSIC_FIRST) or {}
     if (
         first.get("asset") == music.get("asset")
-        and only_music_is_heard(doc)
+        and only_music_is_heard(doc, run = run)
         and all(
             isinstance(m.get("volume"), (int, float)) and m["volume"] > 0 for m in (first, music)
         )
@@ -577,13 +578,30 @@ def _asks_for_silence(doc: dict) -> bool:
     return (doc.get("timeline") or {}).get("music") is None and _only_pictures(doc)
 
 
-def only_music_is_heard(doc: dict, planned: bool = False) -> bool:
-    return (doc.get("timeline") or {}).get("music") is not None and _only_pictures(doc, planned)
+def only_music_is_heard(
+    doc: dict,
+    planned: bool = False,
+    run = None,
+) -> bool:
+    music = (doc.get("timeline") or {}).get("music")
+    return music is not None and _only_pictures(doc, planned, run)
 
 
-def _only_pictures(doc: dict, planned: bool = False) -> bool:
-    """No scene has a voice or a sound of its own. A video clip may carry one, so it does not count.
-    With ``planned``, a picture still to be made is a picture."""
+def _is_mute(asset: dict, run) -> bool:
+    from core.media import project, render
+    try:
+        return render.probe(str(asset.get("path")), run)["audio"] is None
+    except (project.ProjectError, KeyError, ValueError):
+        return False
+
+
+def _only_pictures(
+    doc: dict,
+    planned: bool = False,
+    run = None,
+) -> bool:
+    """No scene has a voice or a sound of its own. A video clip may carry one: it counts as a picture only when
+    ``run`` finds it has none. With ``planned``, what is still to be made or to be looked at is a picture."""
     from . import state
 
     scenes = doc.get("scenes") or []
@@ -597,7 +615,11 @@ def _only_pictures(doc: dict, planned: bool = False) -> bool:
         if planned and scene.get("prompt") and not scene.get("asset"):
             continue
         asset = state.asset_by_id(doc, str(scene.get("asset") or ""))
-        if asset is None or asset.get("kind") != "image":
+        if asset is None:
+            return False
+        if asset.get("kind") == "video" and (planned or (run is not None and _is_mute(asset, run))):
+            continue
+        if asset.get("kind") != "image":
             return False
     return True
 
@@ -637,7 +659,7 @@ def check(
             "variant drafts require independent quality control; the main project report cannot be used"
         )
     run = runner or Ffmpeg(workdir)._run
-    rules, by_eye = rules_for(doc)
+    rules, by_eye = rules_for(doc, run)
     findings: list[dict] = []
     facts: dict[str, Any] = {"film": film}
     findings.extend(mix_findings(doc, rules))

@@ -1454,11 +1454,12 @@ class Run:
 
     def _export(self, out: str) -> dict:
         from core.creative.apps import service
+        from core.creative.apps.ffmpeg import Ffmpeg
 
         result = service.run("media.export", {"out": out}, self.workdir, app = self.app)
         if not result.ok:
             raise PipelineError(f"the export did not run: {result.error}")
-        rules, _ = qc.rules_for(self.doc())
+        rules, _ = qc.rules_for(self.doc(), Ffmpeg(self.workdir)._run)
         try:
             mastering = qc.master_audio(self.workdir, out, rules)
         except qc.QcError as exc:

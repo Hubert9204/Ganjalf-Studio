@@ -2120,9 +2120,10 @@ def test_music_asked_lower_is_lower_in_the_film(storyboard_project):
     assert specialists.scene_tool({"scene": "music", "volume": 0.45}, str(root)).startswith("Music")
     assert target() == pytest.approx(usual - 6)
 
-    run = lambda command, timeout: subprocess.run(  # noqa: E731
-        command, shell = True, cwd = root, capture_output = True, text = True
-    ).stderr
+    def run(command, timeout):
+        said = subprocess.run(command, shell = True, cwd = root, capture_output = True, text = True)
+        return said.stdout + said.stderr
+
     (root / "renders").mkdir(exist_ok = True)
     subprocess.run(
         "ffmpeg -v error -y -f lavfi -i color=c=blue:s=320x180:d=8 -f lavfi -i "
@@ -2135,6 +2136,21 @@ def test_music_asked_lower_is_lower_in_the_film(storyboard_project):
     rules["loudness_tolerance"] = 0.5
     qc.master_audio(str(root), "renders/film.mp4", rules, runner = run)
     assert qc._loudness("renders/film.mp4", run) == pytest.approx(usual - 6, abs = 0.5)
+
+    # A clip with no sound of its own, as the generated ones are, is a picture; one that may be heard is not.
+    for name, sound, wanted in (
+        ("mute", "", usual - 6),
+        ("wind", "-f lavfi -i anoisesrc=d=4", usual),
+    ):
+        path = f"assets/generated/{name}.mp4"
+        run(f"ffmpeg -v error -y -f lavfi -i color=c=red:s=320x180:d=4 {sound} {path}", 60)
+        clip = _add_asset(root, path, "video", (root / path).read_bytes())
+        state.update(str(root), lambda doc, clip = clip: doc["scenes"][0].update(asset = clip))
+        doc = layout.read(str(root))[0]
+        assert qc.rules_for(doc, run)[0]["loudness"] == pytest.approx(wanted)
+        assert qc.rules_for(doc)[0]["loudness"] == usual  # not looked at: not assumed
+    ids = {a["path"].rsplit("/", 1)[-1]: a["id"] for a in doc["assets"]}
+    state.update(str(root), lambda doc: doc["scenes"][0].update(asset = ids["logo.png"]))
 
     # With a voice in the film the balance changes, not how loud the film is.
     voice = _add_asset(root, "assets/generated/narration.wav", "audio", _wav(2))
