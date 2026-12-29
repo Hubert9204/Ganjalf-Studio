@@ -194,6 +194,7 @@ export const id = {
     continuing: "Melanjutkan otomatis.",
     stoppedSteps: "Yang sudah ditemukan sejauh ini ada di langkah-langkah di atas.",
     stoppedFiles: "File yang dibuat sejauh ini mungkin belum selesai: periksa sebelum digunakan.",
+    stoppedWrite: "Untuk melanjutkan, tulis pesan baru: langkah yang sudah selesai tetap ada.",
     createProject: "Buat proyek",
     workingFolder: "Folder kerja",
     workingFolderHint: "Tempat kode dan alat berkas berjalan untuk setiap obrolan di proyek ini.",

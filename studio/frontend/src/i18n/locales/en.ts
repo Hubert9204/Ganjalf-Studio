@@ -191,6 +191,7 @@ export const en = {
     continuing: "Continuing automatically.",
     stoppedSteps: "What it had found so far is in the steps above.",
     stoppedFiles: "Files made so far may be unfinished: check them before you use them.",
+    stoppedWrite: "To go on, write a new message: the steps already done stay.",
     createProject: "Create project",
     workingFolder: "Working folder",
     workingFolderHint: "Where code and file tools run for every chat in this project.",

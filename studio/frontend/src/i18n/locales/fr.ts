@@ -194,6 +194,7 @@ export const fr = {
     continuing: "Reprise automatique.",
     stoppedSteps: "Ce qu’il avait trouvé jusque-là se trouve dans les étapes ci-dessus.",
     stoppedFiles: "Les fichiers créés jusque-là peuvent être incomplets : vérifiez-les avant de les utiliser.",
+    stoppedWrite: "Pour continuer, écrivez un nouveau message : les étapes déjà faites sont conservées.",
     createProject: "Créer un projet",
     workingFolder: "Dossier de travail",
     workingFolderHint: "Là où s'exécutent le code et les outils de fichiers pour chaque chat de ce projet.",

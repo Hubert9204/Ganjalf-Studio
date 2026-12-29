@@ -191,6 +191,7 @@ export const sv = {
     continuing: "Fortsätter automatiskt.",
     stoppedSteps: "Det som hittats hittills finns i stegen ovan.",
     stoppedFiles: "Filer som skapats hittills kan vara ofärdiga: kontrollera dem innan du använder dem.",
+    stoppedWrite: "Skriv ett nytt meddelande för att fortsätta: stegen som redan är gjorda finns kvar.",
     createProject: "Skapa projekt",
     workingFolder: "Arbetsmapp",
     workingFolderHint: "Där kod och filverktyg körs för varje chatt i projektet.",

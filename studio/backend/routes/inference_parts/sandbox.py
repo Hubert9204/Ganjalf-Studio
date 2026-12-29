@@ -70,6 +70,10 @@ def _contained_sandbox_path(session_id: str, filename: str) -> tuple[str, str]:
     return sandbox_dir, file_path
 
 
+class _PartialListing(list):
+    """A listing that stopped at a cap or found no folder: a name it lacks may still exist."""
+
+
 def _sandbox_listing_names(sandbox_dir: str) -> "list[str]":
     """Bounded like the snapshot walk, so an unpacked archive cannot turn a listing into a crawl."""
     names: "list[str]" = []
@@ -77,7 +81,7 @@ def _sandbox_listing_names(sandbox_dir: str) -> "list[str]":
     for base, dirs, entries in os.walk(sandbox_dir):
         visited += 1
         if visited > _MAX_SNAPSHOT_DIRS:
-            return names
+            return _PartialListing(names)
         relative = base[len(sandbox_dir) :].strip(os.sep)
         depth = len(_user_path_parts(relative.split(os.sep) if relative else []))
         # Depth 0 is the sandbox itself, whose files are one segment, hence the minus one; drop segments the route would refuse so the two walks agree
@@ -102,7 +106,7 @@ def _sandbox_listing_names(sandbox_dir: str) -> "list[str]":
                 continue
             names.append(os.path.relpath(path, sandbox_dir).replace(os.sep, "/"))
             if len(names) >= _MAX_SNAPSHOT_FILES:
-                return names
+                return _PartialListing(names)
     return names
 
 
@@ -110,8 +114,9 @@ def _sandbox_listing(sandbox_dir: str) -> "list[dict]":
     """Name, size and mtime for everything this chat's tools left behind."""
     files = []
     if not os.path.isdir(sandbox_dir):
-        return files
-    for name in _sandbox_listing_names(sandbox_dir):
+        return _PartialListing()
+    names = _sandbox_listing_names(sandbox_dir)
+    for name in names:
         path = os.path.join(sandbox_dir, name)
         try:
             stat = os.stat(path)
@@ -125,7 +130,7 @@ def _sandbox_listing(sandbox_dir: str) -> "list[dict]":
                 "inline": os.path.splitext(name)[1].lower() in _SANDBOX_MEDIA_TYPES,
             }
         )
-    return files
+    return _PartialListing(files) if isinstance(names, _PartialListing) else files
 
 
 @router.get("/sandbox/{session_id}")
@@ -154,7 +159,9 @@ async def list_sandbox_files(
 
     # Resolving scans the root; keep it off the event loop for slow filesystems.
     sandbox_dir, files = await run_in_threadpool(_resolve_and_list)
-    return {"path": sandbox_dir, "files": files}
+    # complete: a file an earlier answer names and this list lacks has been deleted.
+    complete = not isinstance(files, _PartialListing)
+    return {"path": sandbox_dir, "files": files, "complete": complete}
 
 
 @router.api_route("/sandbox-archive/{session_id}", methods = ["GET", "HEAD"])

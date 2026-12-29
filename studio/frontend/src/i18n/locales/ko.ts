@@ -194,6 +194,7 @@ export const ko = {
     continuing: "자동으로 계속하는 중입니다.",
     stoppedSteps: "지금까지 찾은 내용은 위 단계에 있습니다.",
     stoppedFiles: "지금까지 만든 파일은 미완성일 수 있으니 사용하기 전에 확인하세요.",
+    stoppedWrite: "계속하려면 새 메시지를 작성하세요. 이미 완료한 단계는 그대로 남습니다.",
     createProject: "프로젝트 만들기",
     workingFolder: "작업 폴더",
     workingFolderHint: "이 프로젝트의 모든 채팅에서 코드와 파일 도구가 실행되는 곳입니다.",

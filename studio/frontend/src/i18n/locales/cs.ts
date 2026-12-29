@@ -194,6 +194,7 @@ export const cs = {
     continuing: "Pokračuje automaticky.",
     stoppedSteps: "Co zatím zjistil, je v krocích výše.",
     stoppedFiles: "Dosud vytvořené soubory mohou být neúplné: před použitím je zkontrolujte.",
+    stoppedWrite: "Chcete-li pokračovat, napište novou zprávu: hotové kroky zůstávají.",
     createProject: "Vytvořit projekt",
     workingFolder: "Pracovní složka",
     workingFolderHint: "Kde běží kód a nástroje pro soubory v každém chatu tohoto projektu.",

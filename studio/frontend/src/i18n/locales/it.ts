@@ -191,6 +191,7 @@ export const it = {
     continuing: "Continuo da solo.",
     stoppedSteps: "Quello che aveva trovato fin qui è nei passaggi sopra.",
     stoppedFiles: "I file creati fin qui possono essere incompleti: controllali prima di usarli.",
+    stoppedWrite: "Per proseguire scrivi un nuovo messaggio: i passaggi già fatti restano.",
     createProject: "Crea progetto",
     workingFolder: "Cartella di lavoro",
     workingFolderHint: "Dove lavorano il codice e gli strumenti sui file, per ogni chat di questo progetto.",

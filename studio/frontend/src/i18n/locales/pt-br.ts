@@ -194,6 +194,7 @@ export const ptBR = {
     continuing: "Continuando automaticamente.",
     stoppedSteps: "O que já havia sido encontrado está nas etapas acima.",
     stoppedFiles: "Os arquivos criados até agora podem estar incompletos: confira antes de usar.",
+    stoppedWrite: "Para continuar, escreva uma nova mensagem: as etapas já feitas permanecem.",
     createProject: "Criar projeto",
     workingFolder: "Pasta de trabalho",
     workingFolderHint: "Onde o código e as ferramentas de arquivos rodam em cada chat deste projeto.",

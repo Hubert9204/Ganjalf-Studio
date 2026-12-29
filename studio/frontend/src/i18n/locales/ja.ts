@@ -195,6 +195,7 @@ export const ja = {
     continuing: "自動的に続行しています。",
     stoppedSteps: "ここまでに分かったことは上の手順にあります。",
     stoppedFiles: "ここまでに作成されたファイルは未完成の可能性があります。使う前に確認してください。",
+    stoppedWrite: "続けるには新しいメッセージを書いてください。完了した手順は残ります。",
     createProject: "プロジェクトを作成",
     workingFolder: "作業フォルダー",
     workingFolderHint: "このプロジェクトのすべてのチャットで、コードとファイルツールが動作する場所です。",

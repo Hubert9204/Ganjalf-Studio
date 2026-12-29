@@ -194,6 +194,7 @@ export const tr = {
     continuing: "Otomatik olarak devam ediyor.",
     stoppedSteps: "Şu ana kadar bulunanlar yukarıdaki adımlarda.",
     stoppedFiles: "Şu ana kadar oluşturulan dosyalar eksik olabilir: kullanmadan önce kontrol edin.",
+    stoppedWrite: "Devam etmek için yeni bir mesaj yazın: tamamlanan adımlar korunur.",
     createProject: "Proje oluştur",
     workingFolder: "Çalışma klasörü",
     workingFolderHint: "Bu projedeki her sohbet için kodun ve dosya araçlarının çalıştığı yer.",

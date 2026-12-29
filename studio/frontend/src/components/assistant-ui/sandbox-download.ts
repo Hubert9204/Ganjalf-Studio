@@ -36,16 +36,22 @@ export function saveSandboxArchive(
   return saveSandboxFile(sessionId, name, `${name}.zip`, path);
 }
 
-/** Relative names in this chat's folder; [] when nothing has been written yet. */
-export async function listSandboxFiles(sessionId: string): Promise<string[]> {
+/** Relative names in this chat's folder; [] when nothing has been written yet. `complete`: that is all of it. */
+export async function listSandboxFiles(
+  sessionId: string,
+): Promise<{ names: string[]; complete: boolean }> {
   const { prefix, query } = sandboxRoutePrefix(sessionId);
   const response = await authFetch(apiUrl(`${prefix}${query}`));
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const { files } = (await response.json()) as { files?: unknown };
-  if (!Array.isArray(files)) return [];
-  return files
+  const { files, complete } = (await response.json()) as {
+    files?: unknown;
+    complete?: unknown;
+  };
+  if (!Array.isArray(files)) return { names: [], complete: false };
+  const names = files
     .map((entry) => (entry as { name?: unknown } | null)?.name)
     .filter(
       (name): name is string => typeof name === "string" && name.length > 0,
     );
+  return { names, complete: complete === true };
 }

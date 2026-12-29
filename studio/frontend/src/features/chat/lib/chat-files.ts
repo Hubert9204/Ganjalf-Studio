@@ -29,7 +29,12 @@ export type ChatFile = {
 };
 
 /** The chat folder listing (`GET /api/inference/sandbox/{id}`). */
-export type ChatFolder = { sessionId: string; names: readonly string[] };
+export type ChatFolder = {
+  sessionId: string;
+  names: readonly string[];
+  /** The listing is the whole folder: a file it lacks was deleted. */
+  complete?: boolean;
+};
 
 type PartLike = {
   type?: string;
@@ -233,11 +238,17 @@ export function messageMadeFiles(message: MessageLike): boolean {
   return collectMessageFiles(message).some((file) => file.sandbox);
 }
 
+/** What a compiler leaves beside the sources: still there to download, but last. */
+const BUILD_LEFTOVER_RE = /\.(o|obj|cf|pyc|class|gch|aux)$/i;
+// The listing leaves out hidden folders (attachments), so it cannot tell whether those files are there.
+const HIDDEN_FOLDER_RE = /(^|\/)\.[^/]+\//;
+
 const sandboxKey = (sessionId: string, name: string) =>
   `${sessionId}\u0000${name}`;
 
 /**
- * Everything downloadable from a chat, in message order, then folder files no message names.
+ * Everything downloadable from a chat, in message order, then folder files no message names, then
+ * what compilers left. Files deleted since are left out.
  */
 export function collectChatFiles(
   messages: readonly MessageLike[],
@@ -285,8 +296,27 @@ export function collectChatFiles(
       );
     }
   }
+  const whole = new Set(
+    folders.filter((folder) => folder.complete).map((folder) => folder.sessionId),
+  );
+  const present = new Set(
+    folders.flatMap((folder) =>
+      folder.names.map((name) => sandboxKey(folder.sessionId, name)),
+    ),
+  );
+  const deleted = ({ sandbox }: Found) =>
+    sandbox !== undefined &&
+    whole.has(sandbox.sessionId) &&
+    !HIDDEN_FOLDER_RE.test(sandbox.name) &&
+    !present.has(sandboxKey(sandbox.sessionId, sandbox.name));
+  const leftover = (file: Found) =>
+    file.sandbox !== undefined && BUILD_LEFTOVER_RE.test(file.name);
+  const here = found.filter((file) => !deleted(file));
   const used = new Set<string>();
-  return found.map((file) => ({
+  return [
+    ...here.filter((file) => !leftover(file)),
+    ...here.filter(leftover),
+  ].map((file) => ({
     ...file,
     name: uniqueName(file.name, used),
     ...(drafts.has(

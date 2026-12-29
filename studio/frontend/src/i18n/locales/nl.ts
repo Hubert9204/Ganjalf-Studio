@@ -194,6 +194,7 @@ export const nl = {
     continuing: "Gaat automatisch verder.",
     stoppedSteps: "Wat er tot nu toe gevonden is, staat in de stappen hierboven.",
     stoppedFiles: "Bestanden die tot nu toe zijn gemaakt, kunnen onvolledig zijn: controleer ze voor gebruik.",
+    stoppedWrite: "Schrijf een nieuw bericht om verder te gaan: de stappen die al zijn gedaan blijven behouden.",
     createProject: "Project maken",
     workingFolder: "Werkmap",
     workingFolderHint: "Waar code en bestandstools draaien voor elke chat in dit project.",

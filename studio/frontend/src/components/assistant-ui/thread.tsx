@@ -308,6 +308,7 @@ import {
   forgetAutoContinue,
   recordAutoContinue,
   shouldAutoContinueMessage,
+  stoppedWhileWorking,
   AUTO_RESUME_AFTER_ERROR_DELAY_MS,
 } from "@/features/chat/utils/continuation";
 import {
@@ -8032,8 +8033,8 @@ const MessageError: FC = () => {
 };
 
 const InterruptedMessageError: FC = () => {
-  const { reason, canResume } = useContinuation();
-  return reason && canResume ? null : <MessageErrorNotice />;
+  const { reason, canResume, stoppedAtWork } = useContinuation();
+  return reason && (canResume || stoppedAtWork) ? null : <MessageErrorNotice />;
 };
 
 const MessageErrorNotice: FC = () => {
@@ -8265,6 +8266,9 @@ function useContinuation() {
       }),
     [messageContent, thoughtResumable, geminiReplayTurns],
   );
+  const usedTools = useAuiState(({ message }) =>
+    message.parts.some((part) => part.type === "tool-call"),
+  );
   // Audio input re-listens to the recording and answers afresh rather than resuming,
   // so continuing there would append a second answer.
   const fromAudioInput = useAuiState(({ thread }) =>
@@ -8353,6 +8357,9 @@ function useContinuation() {
     reason,
     completed: status?.type === "complete",
     canResume,
+    // Ganjalf: stopped while it used tools. It cannot be resumed in place, but it still says that it
+    // stopped, what it left and how to go on.
+    stoppedAtWork: stoppedWhileWorking({ reason, running: isRunning, usedTools }),
     resumedChars: partial.length + carriedReasoning.length,
     startContinuation,
   };
@@ -8372,8 +8379,14 @@ const ContinueMessageBar: FC = () => {
 
 const ContinueMessageBarForLastMessage: FC = () => {
   const aui = useAui();
-  const { messageId, reason, canResume, resumedChars, startContinuation } =
-    useContinuation();
+  const {
+    messageId,
+    reason,
+    canResume,
+    stoppedAtWork,
+    resumedChars,
+    startContinuation,
+  } = useContinuation();
 
   const resumable = Boolean(reason) && canResume;
   // Ganjalf: what a stopped answer leaves behind. Its files are drafts, and what it had found is folded away.
@@ -8477,6 +8490,15 @@ const ContinueMessageBarForLastMessage: FC = () => {
     runThreadId,
   ]);
 
+  // No button: resuming would run a sibling without the steps already done.
+  if (stoppedAtWork && !remedy && !resumable) {
+    return (
+      <div className="aui-continue-bar mt-2 rounded-lg border border-border/70 bg-muted/50 p-2.5 text-sm text-muted-foreground">
+        {translate("chatUi.stopped")}.{leftFiles ? ` ${translate("chatUi.stoppedFiles")}` : ""}{" "}
+        {translate("chatUi.stoppedWrite")}
+      </div>
+    );
+  }
   // Newest turn only. `reason` is repeated because `resumable` is a boolean and narrows nothing.
   // A remedy is owed even when nothing can be resumed.
   if (!reason || (!remedy && !resumable)) {

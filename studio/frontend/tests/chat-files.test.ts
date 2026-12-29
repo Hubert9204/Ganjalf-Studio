@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  type ChatFolder,
   collectChatFiles,
   createChatFilesCollector,
   messageMadeFiles,
@@ -276,4 +277,31 @@ test("a file is a draft while the last answer that wrote it was stopped", () => 
   );
   assert.equal(messageMadeFiles(stopped("a1", ["dma.sv"])), true);
   assert.equal(messageMadeFiles(python("a3", "42")), false);
+});
+
+test("a file deleted since is left out once the folder's whole listing says so", () => {
+  const messages = [
+    python("a1", sandboxResult("t1", ["out.txt", "sum.vhd", ".attachments/notes.pdf"])),
+    python("a2", sandboxResult("t2", ["other.txt"])),
+  ];
+  const names = (folders: ChatFolder[]) =>
+    collectChatFiles(messages, folders).map((f) => f.name);
+  assert.deepEqual(names([{ sessionId: "t1", names: ["sum.vhd"], complete: true }]), [
+    "sum.vhd",
+    "notes.pdf",
+    "other.txt",
+  ]);
+  // A listing cut short, and a folder that was not listed, prove nothing.
+  assert.ok(names([{ sessionId: "t1", names: ["sum.vhd"] }]).includes("out.txt"));
+});
+
+test("what a compiler leaves comes after the files that were asked for", () => {
+  const files = collectChatFiles(
+    [python("a1", sandboxResult("t1", ["sum.o", "work-obj08.cf", "sum.vhd"]))],
+    [{ sessionId: "t1", names: ["build/sum.o", "order.txt", "sum.o", "sum.vhd", "work-obj08.cf"] }],
+  );
+  assert.deepEqual(
+    files.map((f) => f.name),
+    ["sum.vhd", "order.txt", "sum.o", "work-obj08.cf", "sum-2.o"],
+  );
 });

@@ -194,6 +194,7 @@ export const pl = {
     continuing: "Kontynuuję automatycznie.",
     stoppedSteps: "To, co dotąd ustalono, jest w krokach powyżej.",
     stoppedFiles: "Utworzone dotąd pliki mogą być niedokończone: sprawdź je przed użyciem.",
+    stoppedWrite: "Aby kontynuować, napisz nową wiadomość: wykonane już kroki pozostają.",
     createProject: "Utwórz projekt",
     workingFolder: "Folder roboczy",
     workingFolderHint: "Miejsce działania kodu i narzędzi plików w każdym czacie tego projektu.",

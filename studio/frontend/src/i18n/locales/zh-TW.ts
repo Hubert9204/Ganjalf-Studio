@@ -194,6 +194,7 @@ export const zhTW = {
     continuing: "正在自動繼續。",
     stoppedSteps: "目前已找到的內容在上方的步驟中。",
     stoppedFiles: "目前產生的檔案可能不完整：使用前請先檢查。",
+    stoppedWrite: "要繼續，請傳送一則新訊息：已完成的步驟會保留。",
     createProject: "建立專案",
     workingFolder: "工作資料夾",
     workingFolderHint: "此專案中每個對話執行程式碼和檔案工具的位置。",

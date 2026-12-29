@@ -194,6 +194,7 @@ export const zhCN = {
     continuing: "正在自动继续。",
     stoppedSteps: "目前已找到的内容在上面的步骤中。",
     stoppedFiles: "目前生成的文件可能不完整：使用前请先检查。",
+    stoppedWrite: "要继续，请发送一条新消息：已完成的步骤会保留。",
     createProject: "创建项目",
     workingFolder: "工作文件夹",
     workingFolderHint: "此项目中每个对话运行代码和文件工具的位置。",

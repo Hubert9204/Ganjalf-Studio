@@ -246,6 +246,19 @@ export function budgetImpliesTruncation({
   );
 }
 
+/** An answer its reader stopped while it was working with tools. A cut connection has its own notice. */
+export function stoppedWhileWorking({
+  reason,
+  running,
+  usedTools,
+}: {
+  reason: IncompleteReason | null | undefined;
+  running: boolean;
+  usedTools: boolean;
+}): boolean {
+  return !running && usedTools && reason === "cancelled";
+}
+
 /** Mirrors the backend guard: tool calls block; reasoning-only needs `thought`. */
 export function isContinuableContent(
   content: readonly unknown[] | undefined,

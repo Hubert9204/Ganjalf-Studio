@@ -97,7 +97,7 @@ export function ChatFilesBridge() {
     Promise.all(
       sessions.map((sessionId) =>
         listSandboxFiles(sessionId)
-          .then((names) => ({ sessionId, names }))
+          .then((listing) => ({ sessionId, ...listing }))
           .catch(() => ({ sessionId, names: [] })),
       ),
     ).then((folders) => {

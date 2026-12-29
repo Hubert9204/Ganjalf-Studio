@@ -194,6 +194,7 @@ export const de = {
     continuing: "Wird automatisch fortgesetzt.",
     stoppedSteps: "Was es bis dahin gefunden hat, steht in den Schritten oben.",
     stoppedFiles: "Bisher erstellte Dateien können unvollständig sein: Prüfe sie, bevor du sie verwendest.",
+    stoppedWrite: "Um fortzufahren, schreibe eine neue Nachricht: Die bereits erledigten Schritte bleiben erhalten.",
     createProject: "Projekt erstellen",
     workingFolder: "Arbeitsordner",
     workingFolderHint: "Wo Code und Dateiwerkzeuge für jeden Chat dieses Projekts laufen.",

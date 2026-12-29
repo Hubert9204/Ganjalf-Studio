@@ -194,6 +194,7 @@ export const vi = {
     continuing: "Đang tự động tiếp tục.",
     stoppedSteps: "Những gì đã tìm thấy đến lúc này nằm ở các bước phía trên.",
     stoppedFiles: "Các tệp đã tạo đến lúc này có thể chưa hoàn chỉnh: hãy kiểm tra trước khi dùng.",
+    stoppedWrite: "Để tiếp tục, hãy viết tin nhắn mới: các bước đã làm vẫn được giữ lại.",
     createProject: "Tạo dự án",
     workingFolder: "Thư mục làm việc",
     workingFolderHint: "Nơi mã và công cụ tệp chạy cho mọi cuộc trò chuyện trong dự án này.",
