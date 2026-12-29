@@ -59,6 +59,12 @@ solo aspetti che finisca la risposta in corso. Un lavoro già iniziato non viene
 Impostazioni, Account, in fondo: **Risposte segnalate** compare quando ce n'è almeno una. Si aprono, si segnano come risolte, si scaricano tutte in un file.
 Restano nella cartella `answer-reports` dei dati di Ganjalf.
 
+Da ogni segnalazione si fa un **Caso di prova**: la domanda arriva già scritta e senza email, telefoni, codici, percorsi e nomi degli account.
+Controlla che non resti qualche nome, scrivi che cosa la risposta deve dire o non deve dire, una cosa per riga, e salva. **Rifai la domanda** la fa di nuovo
+al modello caricato, senza la chat di prima né i suoi documenti, e tiene l'esito di ogni volta con il modello e la versione: utile dopo un aggiornamento.
+Se la domanda si capiva solo dal resto della chat, completala. Il caso scaricato non contiene chi ha segnalato né la risposta sbagliata, e si può rifare altrove:
+`python -m core.agent_eval run --server … --model … --case caso.json`.
+
 ## Copie di sicurezza
 
 Con Ganjalf spento copia la cartella dei dati (`~/.ganjalf-studio`, o quella indicata in `UNSLOTH_STUDIO_HOME`). Contiene account, chat, indici e credenziali:
