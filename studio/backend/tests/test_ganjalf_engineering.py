@@ -296,6 +296,30 @@ def test_vhdl_that_does_not_compile_is_given_a_testbench_that_does(hdl):
 
 
 @pytest.mark.skipif(shutil.which("ghdl") is None, reason = "GHDL is not installed")
+def test_a_width_that_does_not_fit_is_shown_and_explained(tmp_path):
+    """GHDL gives only the line, and the model did not know that `a * 2` is twice as wide as `a`."""
+    text = """library ieee; use ieee.std_logic_1164.all; use ieee.numeric_std.all;
+entity tb is end;
+architecture sim of tb is
+  signal a : unsigned(7 downto 0) := (others => '1'); signal b : unsigned(17 downto 0) := (others => '0');
+begin
+  b <= WIDE;
+  process begin wait for 10 ns; assert b = 511 report "wrong" severity error; wait; end process;
+end;"""
+
+    def run(wide):
+        files = {"tb.vhd": text.replace("WIDE", wide)}
+        return digital.simulate(
+            {"files": files, "top": "tb", "name": "w", "replace": True}, str(tmp_path)
+        )
+
+    broken = run("resize(a, 18) * 2 + 1")
+    assert not broken["ok"] and broken["stopped_at"] == "tb.vhd:6: b <= resize(a, 18) * 2 + 1;"
+    assert "shift_left(a, 1)" in broken["next"]
+    assert run("shift_left(resize(a, 18), 1) + 1")["ok"]
+
+
+@pytest.mark.skipif(shutil.which("ghdl") is None, reason = "GHDL is not installed")
 @pytest.mark.parametrize(("product", "ok"), [("a * b", True), ("a * b + 1", False)])
 def test_that_testbench_runs_starts_twice_and_sees_a_wrong_design(tmp_path, product, ok):
     (tmp_path / "d.vhd").write_text(MULT.replace("PRODUCT", product))

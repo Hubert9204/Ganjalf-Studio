@@ -40,6 +40,14 @@ task step(input integer want, input string what); begin @(negedge clk);
 if (q !== want) $error("%s: q=%0d, want %0d", what, q, want); end endtask
 initial begin step(0, "reset"); rst = 0; step(1, "first"); step(2, "second"); $finish; end endmodule"""
 
+_OUT_OF_BOUNDS = re.compile(r"bound check failure at ([\w.-]+):(\d+)")
+# Seen live: ten minutes of thought on how wide `a * 2` is, of which GHDL gives only the line.
+_BOUNDS = (
+    " In a bound check failure a value did not fit where it goes, or an index was out of its range. Nothing is cut or "
+    "widened by itself: `a + b` is as wide as the wider one, `a * b` as both together, `a * 2` twice as wide as `a` "
+    "(use shift_left(a, 1)), and resize(..., n) makes it n wide. A line outside a process is worked out all the time, "
+    "also while its index is not a good one yet."
+)
 # The same for VHDL, given when some does not compile. Seen live: eight runs and forty minutes on a design that was
 # right at the third, spent on "out" parameters, on waits in the wrong place and on edges.
 VHDL_SKELETON = """library ieee; use ieee.std_logic_1164.all; use ieee.numeric_std.all;
@@ -465,4 +473,10 @@ def simulate(
             "only a number of cycles is not the one expected, look first at how the testbench counts it, and take "
             "away a count that nobody asked for."
         )
+        broke = _OUT_OF_BOUNDS.search(said)
+        if broke:
+            source = (programs.read_text(directory / broke[1]) or "").splitlines()
+            if 0 < int(broke[2]) <= len(source):
+                answer["stopped_at"] = f"{broke[1]}:{broke[2]}: {source[int(broke[2]) - 1].strip()}"
+            answer["next"] += _BOUNDS
     return answer
