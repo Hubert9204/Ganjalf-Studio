@@ -1458,13 +1458,17 @@ def eval_suites() -> list[dict]:
     ]
 
 
-def eval_results(model: Optional[str] = None, suite_id: Optional[str] = None) -> list[dict]:
+def eval_results(
+    model: Optional[str] = None,
+    suite_id: Optional[str] = None,
+    task: Optional[str] = None,
+) -> list[dict]:
     """Every stored result, oldest first."""
     with connect() as conn:
         rows = conn.execute(
             "SELECT * FROM agent_eval_results WHERE (? IS NULL OR model = ?)"
-            " AND (? IS NULL OR suite_id = ?) ORDER BY id",
-            (model, model, suite_id, suite_id),
+            " AND (? IS NULL OR suite_id = ?) AND (? IS NULL OR task = ?) ORDER BY id",
+            (model, model, suite_id, suite_id, task, task),
         ).fetchall()
     return [
         {

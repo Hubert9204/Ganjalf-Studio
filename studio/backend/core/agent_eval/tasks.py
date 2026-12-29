@@ -41,6 +41,9 @@ class EvalTask:
     check: str = ""
     # Regular expressions the report must match, all of them.
     answer: tuple[str, ...] = ()
+    # What the report has to say and must not say, in plain words (cases.py): a case made from a report.
+    says: tuple[str, ...] = ()
+    never_says: tuple[str, ...] = ()
     agent: str = "general-purpose"
     # Run as a supervisor plan split by the model, with a review, instead of by one agent.
     plan: bool = False

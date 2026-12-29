@@ -56,3 +56,32 @@ export async function setAnswerReportState(id: string, state: AnswerReport["stat
 export async function deleteAnswerReport(id: string): Promise<void> {
   await request(`/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
+
+export interface ReportCase {
+  saved: boolean;
+  /** How many personal things were taken out of the draft. */
+  taken: number;
+  case: { id: string; question: string; must: string[]; mustNot: string[] };
+  /** Each time the question was asked again, newest first. */
+  runs: {
+    passed: boolean;
+    model: string;
+    createdAt: number;
+    version: string | null;
+    missing: string[];
+    unwanted: string[];
+    said: string;
+  }[];
+}
+
+const casePath = (id: string) => `/${encodeURIComponent(id)}/case`;
+
+export async function fetchReportCase(id: string): Promise<ReportCase> {
+  return (await request(casePath(id))).json();
+}
+export async function saveReportCase(
+  id: string,
+  given: Pick<ReportCase["case"], "question" | "must" | "mustNot">,
+): Promise<ReportCase> {
+  return (await request(casePath(id), json("PUT", given))).json();
+}

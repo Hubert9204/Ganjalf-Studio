@@ -18,7 +18,9 @@ from typing import Any, Callable, Iterable, Optional
 
 from core.plugins import agents as agents_module, supervisor
 from core.plugins.agents import AgentRecord
+from utils.studio_version import get_studio_version
 
+from . import cases
 from .tasks import TASKS, EvalTask
 
 logger = logging.getLogger(__name__)
@@ -58,6 +60,10 @@ def check(task: EvalTask, workdir: str, session_id: str, report: str) -> tuple[b
     for pattern in task.answer:
         if not re.search(pattern, report, re.IGNORECASE):
             return False, f"the report does not match {pattern}"
+    if task.says or task.never_says:
+        problem = cases.problem(task, report)
+        if problem:
+            return False, problem
     if task.page:
         return _check_page(task, workdir)
     if not task.check:
@@ -171,6 +177,10 @@ def run_task(
                 **kwargs,
             )
             records = [record]
+            if task.category == cases.CATEGORY:
+                report = (
+                    record.report or report
+                )  # without the words put around it for a chat's model
         seconds = time.monotonic() - started
         if cancel_event is not None and cancel_event.is_set():
             raise CannotRun("stopped")
@@ -178,7 +188,12 @@ def run_task(
         if broken is not None and not any(r.rounds > 1 for r in records):
             raise CannotRun(broken.detail or report[:300])
         passed, problem = check(task, workdir, session_id, report)
-        return passed, {**measure(records, seconds), **plan_metrics, "problem": problem or None}
+        metrics = {**measure(records, seconds), **plan_metrics, "problem": problem or None}
+        metrics["version"] = get_studio_version()
+        if task.category == cases.CATEGORY:
+            metrics["said"] = report[:4_000]  # to see whether the case or the answer is wrong
+            metrics["missing"], metrics["unwanted"] = cases.judged(task, report)
+        return passed, metrics
     finally:
         try:
             remove_session_sandbox(session_id, delete_files = True)
@@ -364,9 +379,11 @@ def _has_code_check(task_id: str) -> bool:
 
 def compare(results: list[dict]) -> dict[str, dict]:
     """One summary per model. Only tasks that every model has run are counted: a model that was
-    given the easy half would look better."""
+    given the easy half would look better. Reported answers are not part of the benchmark."""
     by_model: dict[str, list[dict]] = {}
     for result in results:
+        if result["category"] == cases.CATEGORY:
+            continue
         by_model.setdefault(result["model"], []).append(result)
     if not by_model:
         return {}

@@ -103,6 +103,15 @@ def set_state(account: AccountContext, report_id: str, state: str) -> Optional[d
     return found
 
 
+def set_case(account: AccountContext, report_id: str, case: dict) -> Optional[dict]:
+    found = get(account, report_id)
+    if found is None:
+        return None
+    found["case"] = case
+    _write(found)
+    return found
+
+
 def remove(account: AccountContext, report_id: str) -> bool:
     found = get(account, report_id)
     if found is None:

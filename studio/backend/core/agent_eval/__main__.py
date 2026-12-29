@@ -3,6 +3,7 @@
 
     python -m core.agent_eval list
     python -m core.agent_eval run --server http://127.0.0.1:8080 --model qwen3-coder [--category bug-fix]
+    python -m core.agent_eval run --server http://127.0.0.1:8080 --model qwen3-coder --case case.json
     python -m core.agent_eval compare [--model A --model B]
 
 ``--server`` is a llama-server (or another server with /v1/chat/completions and tool calls). For the
@@ -27,12 +28,15 @@ def main(argv: "list[str] | None" = None) -> int:
     run.add_argument("--model", required = True, help = "the name the results are stored under")
     run.add_argument("--task", action = "append", default = [])
     run.add_argument("--category", action = "append", default = [])
+    run.add_argument(
+        "--case", action = "append", default = [], help = "a case downloaded from a reported answer"
+    )
     run.add_argument("--repeats", type = int, default = 1)
     compare = commands.add_parser("compare", help = "stored results side by side")
     compare.add_argument("--model", action = "append", default = [])
     options = parser.parse_args(argv)
 
-    from core.agent_eval import runner
+    from core.agent_eval import cases, runner
     from core.agent_eval.tasks import TASKS
     from storage import agent_work_db as db
 
@@ -48,15 +52,19 @@ def main(argv: "list[str] | None" = None) -> int:
     key = os.environ.get("GANJALF_EVAL_API_KEY")
     server = (options.server.rstrip("/"), {"Authorization": f"Bearer {key}"} if key else None)
     try:
-        tasks = runner.select(options.task, options.category)
+        tasks = [cases.read_file(path) for path in options.case]
+        if options.task or options.category or not tasks:
+            tasks += runner.select(options.task, options.category)
         results = runner.run_suite(
             tasks, model = options.model, server = server, repeats = max(1, options.repeats)
         )
-    except (ValueError, runner.CannotRun) as exc:
+    except (OSError, ValueError, runner.CannotRun) as exc:
         print(f"Not run: {exc}", file = sys.stderr)
         return 2
-    print()
-    print(runner.render(runner.compare(results)))
+    compared = runner.compare(results)
+    if compared:
+        print()
+        print(runner.render(compared))
     return 0
 
 

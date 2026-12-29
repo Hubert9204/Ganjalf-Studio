@@ -11,7 +11,7 @@
 | M6 documenti | in parte: file riaperti prima della consegna, progetto intero scaricabile in ZIP |
 | M7 interfaccia | in parte: sei richieste di tutti i giorni su sei utili, da remoto |
 | M8 collaudo | in parte: diciotto scenari su venti provati ([COLLAUDO_M8.md](COLLAUDO_M8.md)) |
-| M9 riscontri | segnalazioni raccolte; trasformarle in prove è ancora un lavoro a mano |
+| M9 riscontri | segnalazioni raccolte; il proprietario ne fa casi di prova, da rifare dopo un aggiornamento o con un altro modello |
 | Multidisciplinare | registro delle capacità, termica, travi e tubi: verificati automaticamente; mobile e mensola provati dal vivo con Qwen, il resto solo su carta; nessun confronto con misure vere ([MULTIDISCIPLINARE.md](MULTIDISCIPLINARE.md)) |
 
 ## Criteri per il primo rilascio, 28 dicembre 2026

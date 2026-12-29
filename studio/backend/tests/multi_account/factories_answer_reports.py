@@ -21,6 +21,16 @@ FACTORIES = {
     "routes.answer_reports:DELETE:/{report_id}": Factory(
         "answer-report", success = 204, owner = (204,), reason = _OWNER_SEES
     ),
+} | {
+    f"routes.answer_reports:{method}:/{{report_id}}/case": Factory(
+        "answer-report",
+        body,
+        right = (403,),
+        wrong = (403,),
+        owner = (200,),
+        reason = "owner-only: other accounts get 403 before the id is read; the owner runs the cases",
+    )
+    for method, body in (("GET", None), ("PUT", {"question": "q", "must": ["n"]}))
 }
 
 SKIPPED: dict[str, str] = {}

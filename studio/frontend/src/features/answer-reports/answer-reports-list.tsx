@@ -12,11 +12,13 @@ import {
   fetchAnswerReports,
   setAnswerReportState,
 } from "./api";
+import { ReportCasePanel } from "./report-case";
 
 /** The answers reported by every account, for the owner. Nothing is shown while there are none. */
 export function AnswerReportsList() {
   const t = useT();
   const [reports, setReports] = useState<AnswerReport[]>([]);
+  const [shown, setShown] = useState<string | null>(null);
   const load = useCallback(async () => setReports(await fetchAnswerReports()), []);
   useEffect(() => {
     void load().catch(() => undefined);
@@ -89,10 +91,19 @@ export function AnswerReportsList() {
               >
                 {t(report.state === "fixed" ? "answerReports.reopen" : "answerReports.markFixed")}
               </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                aria-expanded={shown === report.id}
+                onClick={() => setShown(shown === report.id ? null : report.id)}
+              >
+                {t("answerReports.caseTitle")}
+              </Button>
               <Button variant="ghost" size="sm" onClick={() => run(() => deleteAnswerReport(report.id))}>
                 {t("answerReports.remove")}
               </Button>
             </div>
+            {shown === report.id && <ReportCasePanel reportId={report.id} />}
           </div>
         </details>
       ))}

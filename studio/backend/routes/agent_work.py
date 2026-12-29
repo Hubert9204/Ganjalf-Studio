@@ -17,7 +17,7 @@ from core.plugins import model_router, resources
 from state import tool_approvals
 from state.tool_policy import get_tool_policy
 from storage import agent_work_db as db, project_facts_db as facts_db
-from utils.account_context import current_account_id, is_owner_context
+from utils.account_context import current_account, current_account_id, is_owner_context
 
 router = APIRouter()
 
@@ -406,12 +406,23 @@ def start_evals(
         raise HTTPException(status_code = 403, detail = "Only the owner can start the benchmark")
     if get_tool_policy() is False:
         raise HTTPException(status_code = 409, detail = "Tools are turned off on this server")
-    from core.agent_eval import runner
+    from core.agent_eval import cases, runner
     from core.inference import background_jobs
     from core.plugins import supervisor
+    from storage import answer_reports
 
+    reported = {name for name in body.tasks if name.startswith(cases.CATEGORY + "-")}
     try:
-        tasks = runner.select(body.tasks, body.categories)
+        tasks = [
+            cases.to_task(cases.exported(report))
+            for report in (answer_reports.listed(current_account()) if reported else [])
+            if report.get("case") and cases.case_id(report["id"]) in reported
+        ]
+        if len(tasks) != len(reported):
+            raise ValueError("no such case")
+        others = [name for name in body.tasks if name not in reported]
+        if others or body.categories or not tasks:
+            tasks += runner.select(others, body.categories)
     except ValueError as exc:
         raise HTTPException(status_code = 400, detail = str(exc)) from exc
     server = supervisor._server()
@@ -433,7 +444,8 @@ def start_evals(
             )
         except runner.CannotRun as exc:
             return "Execution cancelled." if cancel.is_set() else f"Error: {exc}"
-        append("\n" + runner.render(runner.compare(results)) + "\n")
+        if compared := runner.compare(results):
+            append("\n" + runner.render(compared) + "\n")
         return ""
 
     reply = background_jobs.start(f"agent benchmark: {model}", "agent-eval", job)
