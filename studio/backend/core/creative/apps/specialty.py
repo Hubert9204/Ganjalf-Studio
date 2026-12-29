@@ -185,7 +185,8 @@ def _registered_inputs(workdir: str, app: str, sources: list[str]) -> list[dict]
         if app == "soundcraft" and not _may_be_mixed(workdir, asset, rel):
             raise CapabilityError(
                 "register_asset for audio.mix currently needs imported audio originals or music made "
-                "here with creative_generate; generated voice mixes need consent-aware lineage"
+                "here with creative_generate (what was made before 29 December 2026 is not known: generate it "
+                "again, or mix without register_asset); generated voice mixes need consent-aware lineage"
             )
         if app == "photocraft" and asset.get("kind") != "image":
             raise CapabilityError(f"registered input is not an image: {rel}")
