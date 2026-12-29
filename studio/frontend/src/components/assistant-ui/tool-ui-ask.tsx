@@ -28,8 +28,12 @@ export const AskUserToolUI: ToolCallMessagePartComponent<{
   const [sent, setSent] = useState(false);
   // Only the question that ended the latest turn can still be answered from the card.
   const open = useAuiState(({ thread, message }) => message.isLast && !thread.isRunning);
+  const isLast = useAuiState(({ message }) => message.isLast);
   if (!question || options.length === 0) return null;
   const canAnswer = open && !sent && status?.type === "complete";
+  // Whatever the setting for tool cards, a question stays in sight until it has an answer: seen live folded into
+  // "Question, completed", with the model below saying it waits for a choice nobody could see.
+  const unanswered = isLast && !sent && status?.type === "complete";
   const send = (text: string) => {
     if (!text || aui.thread().getState().isRunning) return;
     setSent(true);
@@ -46,7 +50,7 @@ export const AskUserToolUI: ToolCallMessagePartComponent<{
     setPicked(next);
   };
   return (
-    <ToolFallbackRoot defaultOpen>
+    <ToolFallbackRoot defaultOpen awaitingApproval={unanswered}>
       <ToolFallbackTrigger
         toolName={t("askUser.cardTitle")}
         status={status}
@@ -54,7 +58,7 @@ export const AskUserToolUI: ToolCallMessagePartComponent<{
         singleLine
       />
       <ToolFallbackContent>
-        <div className="space-y-3">
+        <div className={unanswered ? "space-y-3 text-foreground" : "space-y-3"}>
           <p className="whitespace-pre-wrap break-words text-sm font-medium">{question}</p>
           <div className="flex flex-col gap-1.5">
             {options.map((option) => {

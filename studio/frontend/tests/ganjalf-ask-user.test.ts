@@ -65,3 +65,11 @@ test("the queue waits for the answer, puts a typed one first and can be told to 
   assert.match(thread, /if \(existingRun\.waitsForAnswer\) \{[\s\S]{0,200}splice\(existingRun\.index, 0, \.\.\.newItems\)/);
   assert.match(thread, /if \(run\.waitsForAnswer && next\) \{\s*next\.passesQuestion = true;/);
 });
+
+test("a question stays open, and out of a folded group, until it has an answer", () => {
+  const card = readSrc("components/assistant-ui/tool-ui-ask.tsx");
+  assert.match(card, /const unanswered = isLast && !sent && status\?\.type === "complete";/);
+  assert.match(card, /<ToolFallbackRoot defaultOpen awaitingApproval=\{unanswered\}>/);
+  const root = readSrc("components/assistant-ui/tool-fallback.tsx");
+  assert.match(root, /const isOpen =\s*awaitingApproval \|\|/);
+});

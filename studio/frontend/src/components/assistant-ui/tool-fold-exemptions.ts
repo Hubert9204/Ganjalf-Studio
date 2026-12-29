@@ -37,6 +37,8 @@ export function holdsOwnOutput(part: ToolPartLike): boolean {
   return (
     part.type === "tool-call" &&
     (part.toolName === "render_html" ||
+      // Ganjalf: a question with its choices. Folded away, the user saw "I wait for your choice" and no choices.
+      part.toolName === "ask_user" ||
       part.toolName === "python" ||
       part.toolName === "image_generation" ||
       MEDIA_CHAT_TOOLS.has(part.toolName ?? "") ||

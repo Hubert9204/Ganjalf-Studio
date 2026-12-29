@@ -172,6 +172,7 @@ test("calls whose output lives only in their card stay visible", () => {
   assert.equal(holdsOwnOutput(call("image_generation")), true);
   assert.equal(holdsOwnOutput(call("render_html")), true);
   assert.equal(holdsOwnOutput(call("python")), true);
+  assert.equal(holdsOwnOutput(call("ask_user")), true);
   assert.equal(
     holdsOwnOutput(
       call("terminal", {
