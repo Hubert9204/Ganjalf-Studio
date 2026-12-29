@@ -51,11 +51,21 @@ def adjusted(doc: dict, scenes: list | None) -> tuple[dict, dict]:
         scene = state.scene_by_id(doc, name)
         if scene is None:
             raise VariantError(f"scenes: there is no scene {name!r}")
+        # A card over a picture shows the picture, whatever its background: a card of a plain colour
+        # is that card without it. No picture is ever put in the place of another.
+        plain = "asset" in given and not given["asset"] and bool(scene.get("card"))
+        if plain:
+            del given["asset"]
         unknown = sorted(set(given) - set(ONLY_HERE))
-        if unknown or not given:
+        if unknown or not (given or plain):
             raise VariantError(
                 f"scenes: of {name} a variant can change only {', '.join(ONLY_HERE)}"
                 + (f", not {', '.join(unknown)}" if unknown else "")
+                + (
+                    '. "asset": "" is allowed, and shows its card on the plain background colour'
+                    if scene.get("card")
+                    else ""
+                )
             )
         words = given["card"] if isinstance(given.get("card"), dict) else {}
         if any(words.get(key, old) != old for key, old in _words_of(scene).items()):
@@ -64,6 +74,8 @@ def adjusted(doc: dict, scenes: list | None) -> tuple[dict, dict]:
             clean = {key: specialists.appearance(scene, key, value) for key, value in given.items()}
         except specialists.SceneError as exc:
             raise VariantError(f"scenes: {name}: {exc}") from exc
+        if plain:
+            clean.update(asset = None, prompt = None)
         scene.update(clean)
         only[name] = {**only.get(name, {}), **clean}
     return doc, only

@@ -84,10 +84,10 @@ Versioni installate: nel pomeriggio `bb906cab`, la sera `f0a4b100`, `0c29d739` e
 | Musica scritta nota per nota ed effetti di SoundCraft (F8) | Ganjalf diceva solo «montaggio e missaggio», e un compressore cercato non si trovava | dice anche delle note, e la ricerca trova gli effetti | questo aggiornamento | con SoundCraft vero, fuori dal PC: le note scritte sono quelle misurate nel file. Dal vivo, sulla versione di prima, un mp3 di un minuto con le campanelline da una frase sola |
 | Ritocchi al solo formato verticale di un film (F1) | per scurire un cartello si cambiava anche il film principale | la variante ha il suo aspetto | `94b517b5`, questo aggiornamento | non ancora: lo strumento sapeva farlo ma non lo diceva, e il modello ha rifatto il film principale |
 | Un altro account accanto a una chat piena di immagini (B15) | più di dieci minuti di coda, con il motore spesso fermo | risponde subito: ogni immagine prenota il suo peso vero, non il massimo | `25f3be76` | sì: due risposte intere in meno di 50 e di 30 secondi |
-| Risposta fermata mentre scrive un programma (D14) | il pensiero in inglese compariva nella risposta, con le sue etichette | niente | `0c29d739` | sì: quattro lavori fermati |
+| Risposta fermata mentre scrive un programma (D14) | il pensiero in inglese compariva nella risposta, con le sue etichette | niente | `0c29d739` | sì: quattro lavori fermati, su questa versione e su `25f3be76` |
 | Frase breve prima di uno strumento (D14) | non arrivava mai alla pagina | si legge | `0c29d739` | sì |
 | Ripresa di un lavoro fermato per sbaglio | | «vai avanti»: riprende dal punto giusto, senza rifare i file già pronti | | sì, due volte |
-| Conferme inutili (D11) | guardare quali librerie ci sono; un programma di più righe dopo `2>&1` | non chiedono più; 24 programmi pericolosi negli stessi posti chiedono ancora | `0c29d739`, `94d814f4` | il primo no, il secondo no: difetti visti dal vivo |
+| Conferme inutili (D11) | guardare quali librerie ci sono; un programma di più righe dopo `2>&1` | non chiedono più; 24 programmi pericolosi negli stessi posti chiedono ancora | `0c29d739`, `94d814f4` | non ancora: difetti visti dal vivo, correzioni provate con i test |
 | Suggeriti della Libreria | i file del compilatore accanto agli inviti e ai PDF | solo le cose utili; il resto è in «Tutti» | `017a9bce` | no |
 | Due sezioni «Memoria» nelle impostazioni (H1) | stesso nome, una spenta e una accesa | la seconda è «Istruzioni per tutte le chat» | `4e8ae2fd` | no |
 

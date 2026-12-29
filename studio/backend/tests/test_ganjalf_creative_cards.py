@@ -18,7 +18,15 @@ from core.creative import assets, layout  # noqa: E402
 from core.creative.apps import cards, install, service, suite  # noqa: E402
 from core.creative.apps.contract import CapabilityError  # noqa: E402
 from core.creative.apps.ffmpeg import Ffmpeg  # noqa: E402
-from core.creative.pipeline import assemble, director, look, qc, specialists, state  # noqa: E402
+from core.creative.pipeline import (  # noqa: E402
+    assemble,
+    director,
+    look,
+    qc,
+    specialists,
+    state,
+    variants,
+)
 from test_ganjalf_creative_apps import ARCHIVE, apps_home, needs_ffmpeg, project  # noqa: E402,F401
 from test_ganjalf_creative_suite import ARCHIVES, needs_apps  # noqa: E402
 
@@ -315,6 +323,17 @@ def test_a_title_can_be_over_a_moving_picture(project):
     shown = _frame(film, 2.5)
     red, _, corner = shown.getpixel((20, 20))
     assert corner - red > 40 and max(shown.convert("L").getextrema()) > 220
+    # Another shape can have the same card on a plain colour: the background alone is behind the picture.
+    red_card = {"id": "a", "card": {"background": "#5a1010"}}
+    for given, is_red in ((red_card, False), ({**red_card, "asset": ""}, True)):
+        changed, _ = variants.adjusted(doc, [given])
+        made = assemble.media_project(
+            str(root), changed, size = (360, 640), run = Ffmpeg(str(root))._run
+        )
+        shown = _frame(root / made["clips"][0]["file"], 2)
+        red, green, blue_part = shown.getpixel((20, 20))
+        assert (red > 70 and max(green, blue_part) < 40) == is_red
+        assert max(shown.convert("L").getextrema()) > 200
 
 
 @needs_apps

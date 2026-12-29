@@ -310,7 +310,7 @@ def test_a_long_caption_and_an_upright_picture_fill_the_film(film, monkeypatch):
             "title_text": "Lettura ad alta voce · Il sabato ore 16",
         }
     ]
-    run = Ffmpeg(str(film))._run
+    run = variants.Ffmpeg(str(film))._run
     wide = assemble.media_project(str(film), doc, size = (1280, 720), run = run)
     frame = _shot(film / wide["clips"][0]["file"], 1.0).convert("RGB")
     assert frame.size == (1280, 720)
@@ -574,6 +574,31 @@ def test_a_variant_changes_neither_the_words_nor_the_pictures(given, why):
     assert changed["scenes"][0]["card"]["title"] == "Lume"
 
 
+def test_a_card_can_be_on_a_plain_colour_in_one_shape_alone():
+    """Seen live: asked for a dark red closing card in the vertical film only. The card had a picture behind
+    it, which hides its background, and there was no way to say so without changing the main film."""
+    doc = {
+        "scenes": [
+            {"id": "s1", "card": {"title": "Lume"}, "asset": "a1", "prompt": "candles"},
+            {"id": "s2", "asset": "a2"},
+        ]
+    }
+    red = {"id": "s1", "asset": "", "card": {"background": "#4a0e0e"}}
+    changed, only = variants.adjusted(doc, [red])
+    scene = changed["scenes"][0]
+    assert not scene["asset"] and not scene["prompt"]
+    assert scene["card"]["background"] == "#4a0e0e" and scene["card"]["title"] == "Lume"
+    assert only["s1"]["asset"] is None
+    assert doc["scenes"][0]["asset"] == "a1"
+    # Only a card can do without its picture, and no picture takes the place of another.
+    for given, why in (
+        ({"id": "s2", "asset": ""}, "not asset"),
+        ({"id": "s1", "asset": "a2"}, "not asset"),
+    ):
+        with pytest.raises(variants.VariantError, match = why):
+            variants.adjusted(doc, [given])
+
+
 def test_the_tool_says_a_shape_can_have_a_look_of_its_own():
     """Asked for a dark red card "only in the vertical one", the model changed the main film and ran
     it again, three times: nothing in the tool said there was another way."""
@@ -582,4 +607,5 @@ def test_the_tool_says_a_shape_can_have_a_look_of_its_own():
     said = director.TOOL["function"]
     assert "variant (format, framing, scenes)" in said["description"]
     assert "never change the main film's scenes" in said["description"]
+    assert "asset: ''" in said["description"]
     assert "variant" in said["parameters"]["properties"]["scenes"]["description"]

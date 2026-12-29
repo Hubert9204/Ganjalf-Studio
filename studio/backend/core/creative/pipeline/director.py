@@ -1018,7 +1018,7 @@ class Run:
         scenes: Optional[list] = None,
     ) -> dict:
         """The film in another shape, with its own measures, its own review and its own delivery."""
-        _, only = variants.adjusted(self.doc(), scenes)
+        shown, only = variants.adjusted(self.doc(), scenes)
         sequence = variants.name_for(self.workdir, sequence, format, framing, only)
         made = variants.finished(self.workdir, sequence, format, framing, only)
         if made is None:
@@ -1054,7 +1054,9 @@ class Run:
                 except (OSError, ValueError):
                     sheets = []
                 report["facts"]["review_sheets"] = sheets
-            visual = self._by_eye("qc", f"variant-{sequence}", report, rules, voice_consent)
+            visual = self._by_eye(
+                "qc", f"variant-{sequence}", report, rules, voice_consent, shown = shown
+            )
             report["visual_review"] = visual
             report["passed"] = visual["status"] == "passed"
         if voice_consent:
@@ -1339,7 +1341,13 @@ class Run:
             return {"status": "incomplete", "reason": str(exc)[:300], "checks": []}
 
     def _by_eye(
-        self, name: str, step: str, report: dict, rules: list[str], voice_consent: Optional[dict]
+        self,
+        name: str,
+        step: str,
+        report: dict,
+        rules: list[str],
+        voice_consent: Optional[dict],
+        shown: Optional[dict] = None,
     ) -> dict:
         """The rules nobody can measure. One that is about the pixels alone, and held for exactly these frames,
         still holds: with only the music lowered, a reviewer failed the scene it had passed an hour before."""
@@ -1357,7 +1365,7 @@ class Run:
         ]
         asked = [rule for rule in rules if rule not in held]
         seen = (
-            self._ask_by_eye(name, step, report, asked, voice_consent)
+            self._ask_by_eye(name, step, report, asked, voice_consent, shown)
             if asked
             else {"status": "passed", "checks": []}
         )
@@ -1375,9 +1383,16 @@ class Run:
         return {**seen, "checks": checks}
 
     def _ask_by_eye(
-        self, name: str, step: str, report: dict, rules: list[str], voice_consent: Optional[dict]
+        self,
+        name: str,
+        step: str,
+        report: dict,
+        rules: list[str],
+        voice_consent: Optional[dict],
+        shown: Optional[dict] = None,
     ) -> dict:
-        """What a reviewer that sees the film's own frames says of these rules."""
+        """What a reviewer that sees the film's own frames says of these rules. ``shown``: the project as
+        this shape has it, when it has something of its own."""
         sheets = report.get("facts", {}).get("review_sheets") or []
         if not sheets:
             return {
@@ -1408,7 +1423,9 @@ class Run:
                         "even when it found defects. Never claim that a rule was checked without evidence.\n"
                         + "\n".join(f"{i}. {rule}" for i, rule in enumerate(rules, 1))
                         + "\n\n"
-                        + qc.review_context(self.doc(), report, voice_consent = voice_consent)
+                        + qc.review_context(
+                            shown or self.doc(), report, voice_consent = voice_consent
+                        )
                     ),
                 }
             ],
@@ -1725,7 +1742,7 @@ TOOL = {
             "Quality & delivery for the sealed draft; never supply it on their behalf. "
             "Saved local voice takes require separate owner authorization in the app before quality control or delivery. "
             "A phase already done is not done again, and a run that stopped "
-            "goes on from where it stopped. variant (format, framing, scenes): the same film in another shape (say a vertical one), from the approved storyboard and existing assets, without touching the main film: it is rendered, measured and looked at by itself, and delivered in deliver/variants/ only if it passes. format is the size wanted, like '1080x1920': it needs no new brief, which would take the approval away. framing defaults to contain (all the picture visible, possible black bars); cover fills the frame and cuts the rest, following the subject of each scene. Use cover when the user requests it or leaves the framing to you. What only this shape is to have (a closing card of another colour, one scene brighter) goes in scenes: [{id, card, look, motion, title_style}], only what differs; never change the main film's scenes for it, nor run the main film again."
+            "goes on from where it stopped. variant (format, framing, scenes): the same film in another shape (say a vertical one), from the approved storyboard and existing assets, without touching the main film: it is rendered, measured and looked at by itself, and delivered in deliver/variants/ only if it passes. format is the size wanted, like '1080x1920': it needs no new brief, which would take the approval away. framing defaults to contain (all the picture visible, possible black bars); cover fills the frame and cuts the rest, following the subject of each scene. Use cover when the user requests it or leaves the framing to you. What only this shape is to have (a closing card of another colour, one scene brighter) goes in scenes: [{id, card, look, motion, title_style}], only what differs; a card that has a picture behind it shows the picture and not its background, so for a card of a plain colour give also asset: ''; never change the main film's scenes for it, nor run the main film again."
         ),
         "parameters": {
             "type": "object",
