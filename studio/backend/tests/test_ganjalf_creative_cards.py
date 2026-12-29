@@ -599,3 +599,18 @@ def test_the_place_of_a_plain_card_is_obeyed(monkeypatch):
     assert heights("middle") == middle
     assert max(top) < 720 * 0.35 and min(low) > 720 * 0.65
     assert all(abs(y - 360) < 120 for y in middle)
+
+
+@pytest.mark.parametrize(
+    "text, width, said",
+    [
+        # Seen in a vertical film: "18" alone under its line.
+        ("Aperti la vigilia fino alle 18", 28, "Aperti la vigilia\nfino alle 18"),
+        ("Neve piano, luce calda", 14, "Neve piano,\nluce calda"),
+        ("Lume di Cera", 14, "Lume di Cera"),
+        ("Precipitevolissimevolmente", 14, "Precipitevolissimevolmente"),
+        ("", 14, ""),
+    ],
+)
+def test_no_word_is_left_alone_on_the_last_line(text, width, said):
+    assert cards._wrap(text, width) == said

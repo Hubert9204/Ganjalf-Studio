@@ -170,7 +170,14 @@ def _veil(session: mcp.Session, card: dict, at: float) -> int:
 
 
 def _wrap(text: str, width: int) -> str:
-    return "\n".join(textwrap.wrap(text, width, break_long_words = False)) or text
+    """In as few lines as ``width`` allows, and those as even as they can be: "18" was left alone under its line."""
+    lines = textwrap.wrap(text, width, break_long_words = False)
+    for narrower in range(width - 1, 0, -1):
+        even = textwrap.wrap(text, narrower, break_long_words = False)
+        if len(even) != len(lines) or max(map(len, even), default = 0) > width:
+            break
+        lines = even
+    return "\n".join(lines) or text
 
 
 def draw(
