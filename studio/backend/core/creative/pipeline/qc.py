@@ -52,6 +52,7 @@ _LEGACY_MIX = re.compile(
     re.IGNORECASE,
 )
 SILENT_LUFS = -50.0
+MUSIC_LUFS = (-40.0, -10.0)  # how far a film that is only music goes when the user asks for it
 BLACK_LUMA = 0.06
 EDGE_SECONDS = 0.05
 MAX_CUTS = 60
@@ -88,6 +89,30 @@ def rules_of(style: dict) -> tuple[dict, list[str]]:
     if values.get("video_gain_min", 0) > values.get("video_gain_max", 4):
         raise QcError("video_gain_min exceeds video_gain_max")
     return values, by_eye
+
+
+def rules_for(doc: dict) -> tuple[dict, list[str]]:
+    """The rules of this film. Where the music is all there is to hear, a music asked louder or lower is a
+    louder or lower film: levelled to the usual loudness it came out exactly as before."""
+    from . import state
+
+    rules, by_eye = rules_of(doc.get("style") or {})
+    music = (doc.get("timeline") or {}).get("music") or {}
+    board = next((p for p in doc.get("phases") or [] if p.get("id") == "storyboard"), {})
+    first = board.get(state.MUSIC_FIRST) or {}
+    if (
+        first.get("asset") == music.get("asset")
+        and only_music_is_heard(doc)
+        and all(
+            isinstance(m.get("volume"), (int, float)) and m["volume"] > 0 for m in (first, music)
+        )
+    ):
+        asked = rules["loudness"] + 20 * math.log10(music["volume"] / first["volume"])
+        low, high = MUSIC_LUFS
+        rules["loudness"] = round(
+            max(min(low, rules["loudness"]), min(max(high, rules["loudness"]), asked)), 1
+        )
+    return rules, by_eye
 
 
 def looks(doc: dict) -> list[str]:
@@ -548,17 +573,28 @@ def newest_film(workdir: str) -> Optional[str]:
 
 
 def _asks_for_silence(doc: dict) -> bool:
-    """A storyboard of still pictures with no voice line and no music has nothing to be heard.
-    A video clip may carry its own sound, so it does not count."""
+    """A storyboard of still pictures with no voice line and no music has nothing to be heard."""
+    return (doc.get("timeline") or {}).get("music") is None and _only_pictures(doc)
+
+
+def only_music_is_heard(doc: dict, planned: bool = False) -> bool:
+    return (doc.get("timeline") or {}).get("music") is not None and _only_pictures(doc, planned)
+
+
+def _only_pictures(doc: dict, planned: bool = False) -> bool:
+    """No scene has a voice or a sound of its own. A video clip may carry one, so it does not count.
+    With ``planned``, a picture still to be made is a picture."""
     from . import state
 
     scenes = doc.get("scenes") or []
-    if not scenes or (doc.get("timeline") or {}).get("music") is not None:
+    if not scenes:
         return False
     for scene in scenes:
         if scene.get("voice_text") or scene.get("voice_asset"):
             return False
         if scene.get("card"):
+            continue
+        if planned and scene.get("prompt") and not scene.get("asset"):
             continue
         asset = state.asset_by_id(doc, str(scene.get("asset") or ""))
         if asset is None or asset.get("kind") != "image":
@@ -601,7 +637,7 @@ def check(
             "variant drafts require independent quality control; the main project report cannot be used"
         )
     run = runner or Ffmpeg(workdir)._run
-    rules, by_eye = rules_of(doc.get("style") or {})
+    rules, by_eye = rules_for(doc)
     findings: list[dict] = []
     facts: dict[str, Any] = {"film": film}
     findings.extend(mix_findings(doc, rules))

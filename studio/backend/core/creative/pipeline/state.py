@@ -42,6 +42,7 @@ PRODUCTION_FIELDS = (
 SCENE_FIELDS = STRUCTURE_FIELDS + PRODUCTION_FIELDS + ("status",)
 MAX_HISTORY = 60
 MUSIC_VOLUME = "approved_music_volume"
+MUSIC_FIRST = "first_music"
 
 
 def now() -> str:

@@ -2075,3 +2075,78 @@ def test_an_indented_visual_verdict_is_read():
 def test_the_one_scene_without_a_length_gets_what_is_left(lengths, wanted, left):
     scenes = [{} if n is None else {"duration_seconds": n} for n in lengths]
     assert director._the_rest(scenes, wanted) == ({} if left is None else {"seconds": left})
+
+
+def _only_music(root, volume, song):
+    doc = layout.read(str(root))[0]
+    ids = {a["path"].rsplit("/", 1)[-1]: a["id"] for a in doc["assets"]}
+    scenes = [
+        {"id": "s1", "duration_seconds": 4, "prompt": "a blue sky"},
+        {"id": "s2", "duration_seconds": 4, "asset": ids["logo.png"], "title_text": "Fine"},
+    ]
+    music = {"asset": song, "start": 0, "at": 0, "duration_seconds": 8, "volume": volume}
+    made = director.set_storyboard(
+        str(root),
+        {"scenes": scenes, "music": music},
+        [{"role": "user", "content": "make the storyboard"}],
+    )
+    code = made["code"]
+    director.approve(str(root), code, by = "user (chat)", user_text = f"approvo {code}")
+
+    def picture(doc):
+        doc["scenes"][0]["asset"] = ids["logo.png"]
+
+    state.update(str(root), picture)
+
+
+@needs_ffmpeg
+def test_music_asked_lower_is_lower_in_the_film(storyboard_project):
+    """Seen live: with nothing but music in the film, the levelling at the end gave back what was taken."""
+    import subprocess
+
+    root = storyboard_project
+    song = _add_asset(root, "assets/generated/song.wav", "audio", _wav(12))
+    _brief_and_storyboard(root, title3 = "Fine")
+
+    def target():
+        return qc.rules_for(layout.read(str(root))[0])[0]["loudness"]
+
+    _only_music(root, 0.9, song)
+    usual = target()
+    assert usual == -20  # what this project's own rules ask for
+    # Written again in the storyboard, or changed on the approved one: the same film, that much lower.
+    _only_music(root, 0.6, song)
+    assert target() == pytest.approx(usual - 3.5)
+    assert specialists.scene_tool({"scene": "music", "volume": 0.45}, str(root)).startswith("Music")
+    assert target() == pytest.approx(usual - 6)
+
+    run = lambda command, timeout: subprocess.run(  # noqa: E731
+        command, shell = True, cwd = root, capture_output = True, text = True
+    ).stderr
+    (root / "renders").mkdir(exist_ok = True)
+    subprocess.run(
+        "ffmpeg -v error -y -f lavfi -i color=c=blue:s=320x180:d=8 -f lavfi -i "
+        "sine=frequency=440:duration=8 -shortest renders/film.mp4",
+        shell = True,
+        cwd = root,
+        check = True,
+    )
+    rules = qc.rules_for(layout.read(str(root))[0])[0]
+    rules["loudness_tolerance"] = 0.5
+    qc.master_audio(str(root), "renders/film.mp4", rules, runner = run)
+    assert qc._loudness("renders/film.mp4", run) == pytest.approx(usual - 6, abs = 0.5)
+
+    # With a voice in the film the balance changes, not how loud the film is.
+    voice = _add_asset(root, "assets/generated/narration.wav", "audio", _wav(2))
+    state.update(str(root), lambda doc: doc["scenes"][0].update(voice_asset = voice))
+    assert target() == usual
+    state.update(str(root), lambda doc: doc["scenes"][0].pop("voice_asset"))
+    # Asked for the impossible, it stops where a film is still heard and is not distorted.
+    specialists.scene_tool({"scene": "music", "volume": 8}, str(root))
+    assert target() == qc.MUSIC_LUFS[1]
+    specialists.scene_tool({"scene": "music", "volume": 0.001}, str(root))
+    assert target() == qc.MUSIC_LUFS[0]
+    # Another music starts from the usual loudness.
+    other = _add_asset(root, "assets/generated/other.wav", "audio", _wav(12))
+    _only_music(root, 0.3, other)
+    assert target() == usual

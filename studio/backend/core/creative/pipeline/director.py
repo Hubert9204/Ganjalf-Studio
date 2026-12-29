@@ -696,6 +696,12 @@ def approve(
         board["approved"] = {"at": state.now(), "by": by, "fingerprint": state.fingerprint(doc)}
         for scene in doc.get("scenes") or []:
             scene["status"] = "approved"
+        # The volume this music was first approved at: what louder and lower are said of, afterwards.
+        music = (doc.get("timeline") or {}).get("music") or {}
+        if not qc.only_music_is_heard(doc, planned = True):
+            board.pop(state.MUSIC_FIRST, None)
+        elif (board.get(state.MUSIC_FIRST) or {}).get("asset") != music.get("asset"):
+            board[state.MUSIC_FIRST] = {"asset": music.get("asset"), "volume": music.get("volume")}
         state.set_status(board, "done", "storyboard approved by the user", by = by)
         return dict(board["approved"])
 
@@ -1185,7 +1191,7 @@ class Run:
             creative_db.clear_qc_review(pid)
             creative_db.clear_seals(pid, approvals.CERTIFICATE)
         state.update(self.workdir, lambda doc: state.phase(doc, name).pop("verified_draft", None))
-        rules, _ = qc.rules_of(self.doc().get("style") or {})
+        rules, _ = qc.rules_for(self.doc())
         for edit in qc.mix_corrections(self.doc(), rules):
             specialists.change_scene(self.workdir, edit, by = "qc-mix")
         self._assemble(name, "current scene settings loaded in the app before quality control")
@@ -1432,7 +1438,7 @@ class Run:
         result = service.run("media.export", {"out": out}, self.workdir, app = self.app)
         if not result.ok:
             raise PipelineError(f"the export did not run: {result.error}")
-        rules, _ = qc.rules_of(self.doc().get("style") or {})
+        rules, _ = qc.rules_for(self.doc())
         try:
             mastering = qc.master_audio(self.workdir, out, rules)
         except qc.QcError as exc:

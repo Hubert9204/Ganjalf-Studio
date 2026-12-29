@@ -23,7 +23,7 @@ from core.creative import layout
 from core.creative.apps import cards
 from core.media.project import TITLE_STYLES
 
-from . import look, state
+from . import look, qc, state
 
 EDITOR = "creative-editor"
 GRAPHICS = "creative-graphics"
@@ -356,6 +356,8 @@ def change_music(workdir: str, arguments: dict, by: str) -> dict:
             )
         before = music["volume"]
         storyboard.setdefault(state.MUSIC_VOLUME, before)
+        if qc.only_music_is_heard(doc, planned = True):  # a storyboard approved before this was kept
+            storyboard.setdefault(state.MUSIC_FIRST, {"asset": music["asset"], "volume": before})
         music["volume"] = round(volume, 3)
         state.note(
             state.phase(doc, _current_phase(doc)),

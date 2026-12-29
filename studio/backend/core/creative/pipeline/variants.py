@@ -402,7 +402,7 @@ def render(
             raise VariantError("the engine did not produce a movie")
         try:
             # The same loudness as the main film; what remains wrong is measured by its own check.
-            qc.master_audio(workdir, output, qc.rules_of(doc.get("style") or {})[0])
+            qc.master_audio(workdir, output, qc.rules_for(doc)[0])
         except qc.QcError as exc:
             manifest["mastering"] = str(exc)[:300]
         manifest.update(status = "draft", film = output, sha256 = assets.sha256_of(str(rendered)))
