@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { usePanelText } from "@/i18n/panel-text";
 import { cn } from "@/lib/utils";
 import {
   type KeyboardEvent,
@@ -31,6 +32,7 @@ export function EffortSlider({
   accessory?: ReactNode;
   disabled?: boolean;
 }) {
+  const say = usePanelText();
   const trackRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [hover, setHover] = useState<number | null>(null);
@@ -115,7 +117,7 @@ export function EffortSlider({
   );
   const titleLabel = (
     <span className="text-ui-10 font-semibold uppercase tracking-wider text-muted-foreground">
-      {title}
+      {say(title)}
     </span>
   );
 
@@ -139,7 +141,7 @@ export function EffortSlider({
         ref={trackRef}
         role="slider"
         tabIndex={disabled ? -1 : 0}
-        aria-label={title}
+        aria-label={say(title)}
         aria-valuemin={0}
         aria-valuemax={Math.max(0, count - 1)}
         aria-valuenow={index}

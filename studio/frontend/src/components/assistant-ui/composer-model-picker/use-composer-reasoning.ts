@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { usePanelText } from "@/i18n/panel-text";
 import { parseExternalModelId } from "@/features/chat/external-providers";
 import {
   clampReasoningEffortToLevels,
@@ -114,8 +115,12 @@ export function useComposerReasoning(): ComposerReasoning {
     supports &&
     (style === "reasoning_effort" || style === "enable_thinking_effort");
   const offStop = isEffort && supportsOff && !lockedOn;
+  const say = usePanelText();
   const levels = isEffort
-    ? sliderLevels(ladder, offStop, externalSelection?.modelId)
+    ? sliderLevels(ladder, offStop, externalSelection?.modelId).map((level) => ({
+        ...level,
+        label: say(level.label),
+      }))
     : [];
   const value = sliderValue(enabled, effort, offStop);
 
@@ -167,9 +172,9 @@ export function useComposerReasoning(): ComposerReasoning {
       ? isEffort
         ? value === OFF_LEVEL
           ? null
-          : effortLabel(value, externalSelection?.modelId)
+          : say(effortLabel(value, externalSelection?.modelId))
         : enabled
-          ? "Thinking"
+          ? say("Thinking")
           : null
       : null;
 

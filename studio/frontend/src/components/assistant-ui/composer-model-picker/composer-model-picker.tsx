@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
-import { usePanelText } from "@/i18n/panel-text";
+import { PanelText, usePanelText } from "@/i18n/panel-text";
 import { ModelMemoryBarFor } from "@/components/model-memory-bar";
 import { Button } from "@/components/ui/button";
 import {
@@ -1023,7 +1023,7 @@ function AmberTag({ label, hint }: { label: string; hint: string }) {
   return (
     <Hint label={hint}>
       <span className="shrink-0 text-ui-11 font-medium text-amber-700 dark:text-amber-300">
-        {label}
+        <PanelText>{label}</PanelText>
       </span>
     </Hint>
   );
@@ -1058,7 +1058,7 @@ function StatusTag({
       )}
     >
       {lead}
-      {label}
+      <PanelText>{label}</PanelText>
     </span>
   );
   return hint ? <Hint label={hint}>{tag}</Hint> : tag;
@@ -1143,7 +1143,7 @@ function Hint({
     <Tooltip delayDuration={0} disableHoverableContent={true}>
       <TooltipTrigger asChild={true}>{children}</TooltipTrigger>
       <TooltipContent side={side} className="tooltip-compact">
-        {label}
+        <PanelText>{label}</PanelText>
       </TooltipContent>
     </Tooltip>
   );
@@ -1186,7 +1186,7 @@ function SwitchRow({
       >
         {say(label)}
         {hint ? (
-          <span className="text-ui-12 text-muted-foreground">{hint}</span>
+          <span className="text-ui-12 text-muted-foreground">{say(hint)}</span>
         ) : null}
       </label>
       <Switch
@@ -5720,7 +5720,7 @@ export function ComposerModelPicker({
                     strokeWidth={1.75}
                     className="size-[calc(14px*var(--ui-space-scale,1))]"
                   />
-                  {ejectsAll ? "Eject all" : "Eject"}
+                  {say(ejectsAll ? "Eject all" : "Eject")}
                 </Button>
               ) : null}
               {chosenName && !noThinking && !smallScreen ? (
@@ -5763,7 +5763,7 @@ export function ComposerModelPicker({
                           ? t("chatUi.searchConnected")
                           : t("chatUi.searchIn", { name: viewedTab?.label ?? "" })
                 }
-                aria-label="Search models"
+                aria-label={say("Search models")}
                 aria-controls="composer-model-picker-list"
                 aria-activedescendant={
                   highlight && active >= 0 && active < shownRows.length
@@ -6041,7 +6041,7 @@ export function ComposerModelPicker({
                   strokeWidth={1.75}
                   className="size-[calc(14px*var(--ui-space-scale,1))]"
                 />
-                Eject
+                {say("Eject")}
               </Button>
             ) : null}
             <button
