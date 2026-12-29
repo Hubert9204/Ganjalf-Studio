@@ -469,3 +469,54 @@ test("the number of a thing that is named beside it is not the number of another
   // In another language the words do not compare, and the model is left to it.
   assert.equal(said("The input current is 2 A.", "La corrente di ingresso è 2 A", "The input current is 2 A."), "supported");
 });
+
+test("values that stand side by side on the page tell a line of a list from the next", () => {
+  // Seen live: the right line was quoted and the answer was "not clear". This pump is invented.
+  const modes =
+    "Regimi della pompa\nP7: Fast Mode - Q=40 L/min, p=0.9 MPa, P~700W\nP7: Slow Mode - Q=12 L/min, p=0.4 MPa, P~300W";
+  const slow = "P7: Slow Mode - Q=12 L/min, p=0.4 MPa, P~300W";
+  const said = (answer: string, page: string, quote: string) => yes(page, answer, quote).verdict;
+  assert.equal(said("Per P7 a regime lento si hanno 12 L/min, 0,4 MPa e circa 300 W (pag. 3).", modes, slow), "supported");
+  const losses =
+    "Perdite tipiche, tubo da 40 mm\nDp = 900 Pa/m @ v = 1.2 m/s\nDp = 400 Pa/m @ v = 0.8 m/s\nDp = 70 Pa/m @ v = 0.3 m/s";
+  const first = "Perdite tipiche, tubo da 40 mm Dp = 900 Pa/m @ v = 1.2 m/s";
+  assert.equal(said("Nel tubo da 40 mm Dp vale 900 Pa/m con v = 1,2 m/s (pag. 3).", losses, first), "supported");
+  // Which of the three, the sentence does not say; and what is of two lines is of none.
+  assert.notEqual(said("Nel tubo da 40 mm Dp vale 900 Pa/m (pag. 3).", losses, first), "supported");
+  for (const quote of [losses, first, "Dp = 900 Pa/m @ v = 1.2 m/s ... Dp = 70 Pa/m @ v = 0.3 m/s"]) {
+    assert.notEqual(said("Nel tubo da 40 mm Dp vale 900 Pa/m con v = 0,3 m/s (pag. 3).", losses, quote), "supported");
+    assert.notEqual(said("Nel tubo da 40 mm Dp vale 400 Pa/m con v = 1,2 m/s (pag. 3).", losses, quote), "supported");
+    assert.notEqual(said("Nel tubo da 40 mm Dp vale 400 kPa/m con v = 0,8 m/s (pag. 3).", losses, quote), "supported");
+  }
+  assert.notEqual(said("Per P7 a regime lento si hanno 12 L/min, 0,9 MPa e circa 300 W (pag. 3).", modes, modes), "supported");
+  // The values of another line, with the short name of this one.
+  const models = "Modello A: 5 V, assorbe 3 A\nModello B: 6 V, assorbe 4 A";
+  for (const quote of [models, "Modello A: 5 V, assorbe 3 A"])
+    assert.notEqual(said("Il modello B a 5 V assorbe 3 A (pag. 3).", models, quote), "supported");
+  assert.equal(said("Il modello B a 6 V assorbe 4 A (pag. 3).", models, "Modello B: 6 V, assorbe 4 A"), "supported");
+});
+
+test("a source written after a sentence belongs to it, and is not checked by itself", () => {
+  const search = {
+    type: "tool-call",
+    toolName: "search_knowledge_base",
+    result: `x__RAG_SOURCES__:${JSON.stringify([
+      { filename: "Manuali/Quadro.pdf", page: 3, text: "Il fusibile è da 5 A.", chunkId: "1" },
+      { filename: "Manuali/Cancello.pdf", page: 3, text: "Il fusibile è da 9 A.", chunkId: "2" },
+    ])}`,
+  };
+  const claims = (text: string) => claimsOf([[search, { type: "text", text }]]);
+  for (const answer of [
+    "1. Il fusibile è da 5 A (pag. 3). — Fonte: Manuali/Quadro.pdf, pag. 3",
+    "- Il fusibile è da 5 A.\n  Fonte: Quadro.pdf, pag. 3",
+    "Il fusibile è da 5 A.\n*Source: Quadro, p. 3*",
+  ]) {
+    const found = claims(answer);
+    assert.equal(found.length, 1, answer);
+    assert.match(found[0].text, /^Il fusibile è da 5 A/);
+    assert.deepEqual(found[0].passages.map((one) => one.filename), ["Manuali/Quadro.pdf"]);
+  }
+  // A list of sources at the end is of no sentence.
+  for (const title of ["Fonti:", "## Fonti"])
+    assert.deepEqual(claims(`Ciao.\n\n${title}\n- Quadro.pdf, pag. 3\n- Cancello.pdf, pag. 3`), []);
+});

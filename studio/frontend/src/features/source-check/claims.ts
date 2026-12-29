@@ -251,6 +251,42 @@ function names(said: string, filename: string): boolean {
   );
 }
 
+/** Enough words to be a sentence and not a title, fewer where it gives a measure. */
+function says(text: string): boolean {
+  const words =
+    text
+      .replace(PLACE, (aside) => (pagesInText(aside).length > 0 ? " " : aside))
+      .match(/\p{L}{2,}/gu) ?? [];
+  return (
+    words.length >=
+    (quantitiesIn(text).some((one) => one.unit) ? FEWEST_WITH_A_MEASURE : FEWEST_WORDS)
+  );
+}
+
+/** "Source: notes/Book.pdf, p. 12" says nothing by itself: it is where the sentence before comes from. */
+function withTheirSource(said: Said[], read: readonly Passage[]): Said[] {
+  const out: Said[] = [];
+  for (const one of said) {
+    let rest = one.text;
+    for (const { filename } of read) {
+      const name = filename.replaceAll("\\", "/").split("/").at(-1) ?? filename;
+      for (const written of [filename, name, name.replace(/\.\w{1,5}$/, "")])
+        if (written.length > 3) rest = rest.replace(new RegExp(escaped(written), "gi"), " ");
+    }
+    const pages = pagesInText(rest);
+    const place =
+      (rest !== one.text || pages.length > 0) &&
+      !LETTER.test(
+        withoutPages(rest.replace(/^\P{L}*\p{L}+\s*[:：]/u, " "), new Set(pages), measured),
+      );
+    const last = out.at(-1);
+    if (!place) out.push(one);
+    else if (last && !last.head && !INTRODUCES.test(last.text) && says(last.text))
+      out[out.length - 1] = { ...last, text: `${last.text} ${one.text}` };
+  }
+  return out;
+}
+
 /** The sentences of the last message that name a page of a document read in this chat, or the document. */
 export function claimsOf(messages: readonly (readonly Part[])[]): Claim[] {
   const read = passagesRead(messages.flat());
@@ -261,15 +297,12 @@ export function claimsOf(messages: readonly (readonly Part[])[]): Claim[] {
     .join("\n");
   const claims: Claim[] = [];
   const decimal = decimalOf(answer);
-  const all = saidIn(answer);
+  const all = withTheirSource(saidIn(answer), read);
   // "In the manual, page 7:" and the facts in a list after it: they are what that page has to say, and the line that
   // only introduces them says nothing to check.
   const above: { claim: Claim; indent: number }[] = [];
   for (const [at, { text, indent, head }] of all.entries()) {
     const pages = pagesInText(text);
-    const words = text
-        .replace(PLACE, (aside) => (pagesInText(aside).length > 0 ? " " : aside))
-        .match(/\p{L}{2,}/gu) ?? [];
     const said = text.toLowerCase();
     const named = read.filter((one) => names(said, one.filename));
     const sourced = pages.length > 0 || named.length > 0;
@@ -286,14 +319,7 @@ export function claimsOf(messages: readonly (readonly Part[])[]): Claim[] {
       above.push({ claim, indent: indent ?? -1 });
       if (quantitiesIn(textOf({ ...claim, text: text.replace(PLACE, " ") })).length === 0) continue;
     }
-    if (
-      (!sourced && (!source || head)) ||
-      words.length <
-        (quantitiesIn(text).some((one) => one.unit)
-          ? FEWEST_WITH_A_MEASURE
-          : FEWEST_WORDS)
-    )
-      continue;
+    if ((!sourced && (!source || head)) || !says(text)) continue;
     claims.push(
       sourced || !source
         ? claim
@@ -519,9 +545,13 @@ const AFTER =
 const NO_NAME =
   /^(?:(?:d|n|s)?(?:ell|all|ull)[aeo]?|sono|quell[aeio]|quest[aeio]|with|from|that|this|which|and|che|con|per|una|uno|gli|non|the|its|has|are|circa|about|vale|pari|pagina|page)$/u;
 
-/** What a quantity is the quantity of, by the words of its sentence: those before it, and one written right after. */
+/** What a quantity is the quantity of, by the words of its sentence: those before it, and one written right after.
+ *  Another quantity is no name: the unit of a measure before two values made one as good as the other. */
 function labelOf(text: string, one: Quantity): string {
-  const before = text.slice(0, one.from);
+  let before = text.slice(0, one.from);
+  for (const other of quantitiesIn(before))
+    if (other.unit && !other.shared)
+      before = before.slice(0, other.from) + " ".repeat(other.to - other.from) + before.slice(other.to);
   const start = Math.max(
     0,
     ...[...before.matchAll(END)].map((end) => end.index + 1),
@@ -541,6 +571,32 @@ function namesIn(label: string): Set<string> {
 }
 
 const RANGE = /^\s*(?:a|ad|to|bis|fino a|[-\u2010-\u2015\u2212])\s*[+\-\u2212]?\s*$/iu;
+
+const SHORT_NAME = /(?<![\p{L}\p{N}_])(?:\p{Lu}[\p{L}\p{N}_]{0,3}|\p{L}{1,3}\d+)(?![\p{L}\p{N}_])/gu;
+
+/** Whether what the sentence says beside this value is in its line of the page and not in the line of the other,
+ *  "900 Pa/m at 1,2 m/s" in a list of losses and speeds: "this", or "other" where it is the other way round. The
+ *  short names of the sentence, "model B", have to be in the line too. */
+function besideIt(claim: Claim, said: Quantity, line: string, other: string): "this" | "other" | "" {
+  const text = textOf(claim);
+  const beside = numbersOf(claim).filter((each) => each.unit && each.from !== said.from);
+  const inLine = (where: string) => {
+    const there = quantitiesOn(where);
+    return new Set(beside.filter((each) => findIn(each, there) === "there"));
+  };
+  const [mine, theirs] = [inLine(line), inLine(other)];
+  if (theirs.size > mine.size) return "other";
+  if (mine.size === theirs.size || ![...theirs].every((each) => mine.has(each))) return "";
+  let rest = text;
+  for (const each of numbersOf(claim))
+    rest = rest.slice(0, each.from) + " ".repeat(each.to - each.from) + rest.slice(each.to);
+  const named = rest.replace(/^\P{L}*\p{L}+/u, "").match(SHORT_NAME) ?? [];
+  const there: string[] = line.match(SHORT_NAME) ?? [];
+  return named.every((name) => there.includes(name)) ? "this" : "";
+}
+
+const lineAt = (text: string, one: Quantity) =>
+  text.slice(text.lastIndexOf("\n", one.from) + 1, (text.indexOf("\n", one.to) + 1 || text.length + 1) - 1);
 
 /** Whether the page has another value of the kind that goes with the words of the sentence as well as this one, or better. */
 function rivalled(claim: Claim, said: Quantity, at: Anchored, one: Quantity) {
@@ -581,6 +637,8 @@ function rivalled(claim: Claim, said: Quantity, at: Anchored, one: Quantity) {
       if (forThis.length !== forThat.length)
         return forThat.length > forThis.length;
       if (forThis.length > 0) return false;
+      const beside = besideIt(claim, said, lineAt(text, one), lineAt(passage.text, other));
+      if (beside) return beside === "other";
       // Nothing in common with the sentence: another language, or other words. That is for the model.
       if (![...rival].some((name) => names.has(name))) return false;
       return only(chosen, rival).length >= only(rival, chosen).length;
