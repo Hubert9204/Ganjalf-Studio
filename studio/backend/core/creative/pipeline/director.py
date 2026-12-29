@@ -561,6 +561,16 @@ def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dic
             "title, write the storyboard again giving that scene a card {title, line} beside its "
             "prompt or asset, without title_text: it appears animated over the picture."
         )
+    still = [s["id"] for s in out["scenes"] if s.get("title_text") and not s.get("card")]
+    brief = layout.read(workdir)[0].get("brief") or {}
+    asked = " ".join([last_user_text(branch), str(brief.get("goal")), str(brief.get("notes"))])
+    if still and _MOVING_WORDS.search(asked) and not cards.available():
+        out["moving_words"] = (
+            f"Moving words were asked for, and the title_text of {', '.join(still)} stands still for the "
+            "whole scene. Write the storyboard again giving those scenes a card {title, line, place} beside "
+            "their asset or prompt, without title_text: it comes in animated over the picture. Never tell "
+            "the user that a title_text is animated."
+        )
     if _nothing_to_hear(layout.read(workdir)[0]):
         out["sound"] = (
             "This film has no sound at all: no music, no voice, no clip with its own. If the user asked for "
@@ -577,6 +587,13 @@ def set_storyboard(workdir: str, arguments: dict, branch: Optional[list]) -> dic
             "same total length."
         )
     return out
+
+
+# In the languages of the app that write it alike: "scritte animate", "animated titles", "texte animé", "textos en
+# movimiento", "animierte Schrift".
+_MOVING_WORDS = re.compile(
+    r"\banim(?:at|az|ad|é|ier)\w*|\bin movimento\b|\ben mo[uv]\w+|\bmoving\b|\bmotion\b", re.I
+)
 
 
 def _nothing_to_hear(doc: dict) -> bool:

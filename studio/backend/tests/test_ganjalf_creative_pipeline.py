@@ -2158,3 +2158,36 @@ def test_a_new_film_can_do_without_the_voice_of_the_one_before(storyboard_projec
     assert director.set_brief(root, {**film, "voice": "ready:F2"})["voice"] == "ready:F2"
     assert director.set_brief(root, film)["voice"] == "ready:F2"
     assert "voice" not in director.set_brief(root, {**film, "voice": ""})
+
+
+@pytest.mark.parametrize(
+    "said, told",
+    [
+        ("le scritte che entrano animate anche sopra le foto", True),
+        ("I want animated titles", True),
+        ("un video che racconti l'anima della bottega, con gli animali", False),
+    ],
+)
+def test_moving_words_asked_for_are_not_left_still(storyboard_project, monkeypatch, said, told):
+    """Seen live: asked twice, the captions stood still and the user was told they were animated."""
+    from core.creative.apps import cards
+
+    monkeypatch.setattr(cards, "available", lambda: None)
+    root = str(storyboard_project)
+    director.set_brief(root, {"goal": "a shop", "duration_seconds": 8})
+    scenes = [
+        {"id": "s1", "duration_seconds": 4, "prompt": "a window", "title_text": "Di notte"},
+        {"id": "s2", "duration_seconds": 4, "prompt": "a candle", "card": {"title": "Lume"}},
+    ]
+    branch = [{"role": "user", "content": said}]
+    out = director.set_storyboard(root, {"scenes": scenes}, branch)
+    assert ("moving_words" in out) is told
+    if told:
+        assert "title_text of s1 stands still" in out["moving_words"]
+        scenes[0].pop("title_text")
+        scenes[0]["card"] = {"title": "Di notte", "place": "bottom"}
+        assert "moving_words" not in director.set_storyboard(root, {"scenes": scenes}, branch)
+        # Where cards cannot be made, there is nothing to send the model back for.
+        monkeypatch.setattr(cards, "available", lambda: "not installed")
+        still = [{"id": "s1", "duration_seconds": 8, "prompt": "x", "title_text": "Di notte"}]
+        assert "moving_words" not in director.set_storyboard(root, {"scenes": still}, branch)
