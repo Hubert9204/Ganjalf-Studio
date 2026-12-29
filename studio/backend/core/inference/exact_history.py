@@ -14,6 +14,10 @@ stands, as before.
 The instructions stay the ones it read, too, when all that changed in them is the project's own notes: the
 model saves one while it works, and the next message found another first page and read the whole chat again
 (26,461 tokens, seen live). What changed in the notes is told with the new message instead.
+
+An answer stopped half way is kept too, as far as the model got (``listen``): a Stop is mostly followed by a
+correction, and that one read the turn again, a minute for 16,000 tokens. Where the last turn cannot be the
+same, the ones before it still are.
 """
 
 from __future__ import annotations
@@ -31,9 +35,13 @@ logger = get_logger(__name__)
 
 MAX_CHATS = 8
 MAX_CHARS = 48_000_000  # pictures included, as base64
+# After a Stop the server may have a few words the page never got.
+_LATE_CHARS = 200
 
 _lock = threading.Lock()
 _turns: "OrderedDict[tuple, _Turn]" = OrderedDict()
+# The request each chat has in hand, or had when it was stopped.
+_open: "OrderedDict[tuple, Listening]" = OrderedDict()
 
 
 @dataclass
@@ -47,6 +55,18 @@ class _Turn:
     answer: str
     tokens: int
     chars: int
+
+
+class Listening:
+    """One request to the model while it answers."""
+
+    def __init__(self, asked: list[dict], sent: list[dict]):
+        self.asked, self.sent = asked, sent
+        self.words: list[str] = []
+        self.thoughts: list[str] = []
+
+    def turn(self) -> _Turn:
+        return _turn(self.asked, self.sent, "".join(self.words), "".join(self.thoughts), 0)
 
 
 def _text(content: Any) -> str:
@@ -141,21 +161,13 @@ def remember(
 ) -> None:
     """After a turn: ``asked`` is what the page sent, ``sent`` the last request's messages."""
     key = _key(chat, model)
-    if key is None or not answer.strip():
+    if key is None:
         return
-    messages = [m for m in sent if m.get("role") != "system"] + [answer_turn(answer, reasoning)]
-    system = _systems(asked)
-    turn = _Turn(
-        messages = messages,
-        system_asked = system,
-        system_sent = _of(sent, "system"),
-        notes = project_memory.given("\n".join(system)),
-        users = [_text(m.get("content")) for m in _split_users(asked)[0]],
-        tools = _tool_names(messages),
-        answer = _text(answer),
-        tokens = int(tokens or 0),
-        chars = _size(messages),
-    )
+    with _lock:
+        _open.pop(key, None)
+    if not answer.strip():
+        return
+    turn = _turn(asked, sent, answer, reasoning, tokens)
     with _lock:
         _turns.pop(key, None)
         _turns[key] = turn
@@ -163,6 +175,56 @@ def remember(
             len(_turns) > MAX_CHATS or sum(t.chars for t in _turns.values()) > MAX_CHARS
         ):
             _turns.popitem(last = False)
+
+
+def listen(
+    chat: Optional[str], model: Any, asked: list[dict], sent: list[dict]
+) -> Optional[Listening]:
+    """A request begins: what comes back is told to what this returns, and is there if it is stopped."""
+    key = _key(chat, model)
+    if key is None:
+        return None
+    heard = Listening(asked, list(sent))
+    with _lock:
+        _open.pop(key, None)
+        _open[key] = heard
+        while len(_open) > MAX_CHATS:
+            _open.popitem(last = False)
+    return heard
+
+
+def _turn(asked: list[dict], sent: list[dict], answer: str, reasoning: str, tokens: int) -> _Turn:
+    messages = [m for m in sent if m.get("role") != "system"] + [answer_turn(answer, reasoning)]
+    system = _systems(asked)
+    return _Turn(
+        messages = messages,
+        system_asked = system,
+        system_sent = _of(sent, "system"),
+        notes = project_memory.given("\n".join(system)),
+        users = [_text(m.get("content")) for m in _split_users(asked)[0]],
+        tools = _tool_names(messages),
+        answer = _text(answer),
+        tokens = int(tokens or 0) or _tokens_about(messages),
+        chars = _size(messages),
+    )
+
+
+def _tokens_about(messages: list) -> int:
+    """Three characters a token, a thousand tokens a picture: only to know if there is room to spare."""
+    pictures = sum(
+        1
+        for m in messages
+        if isinstance(m.get("content"), list)
+        for part in m["content"]
+        if isinstance(part, dict) and part.get("type") not in ("text", "input_text")
+    )
+    words = sum(
+        len(_text(m.get("content")))
+        + len(str(m.get("reasoning_content") or ""))
+        + _size(m.get("tool_calls") or [])
+        for m in messages
+    )
+    return words // 3 + 1000 * pictures
 
 
 def _systems(messages: list) -> list[str]:
@@ -199,6 +261,40 @@ def forget(chat: Optional[str], model: Any) -> None:
     if key is not None:
         with _lock:
             _turns.pop(key, None)
+            _open.pop(key, None)
+
+
+def _difference(turn: _Turn, before: list[dict]) -> str:
+    """What the page's messages have that the remembered ones have not; "" when they are the same."""
+    users = [_text(m.get("content")) for m in _split_users(before)[0]]
+    # A message sent with something added for the model (a skill, a reminder) comes back without it.
+    if len(users) != len(turn.users) or any(
+        now not in then for now, then in zip(users, turn.users)
+    ):
+        return "what the user wrote"
+    if _tool_names(before) != turn.tools:
+        return "the tools used"
+    return ""
+
+
+def _stopped(turn: _Turn, before: list[dict]) -> Optional[list[dict]]:
+    """The messages of a turn that was stopped, if ``before`` is the page's version of it."""
+    last = next((m for m in reversed(before) if m.get("role") != "user"), None)
+    if last is None or _difference(turn, before):
+        return None
+    said = _text(last.get("content")) if last.get("role") == "assistant" else ""
+    if last.get("tool_calls"):
+        return None
+    if turn.answer:
+        if not said or not turn.answer.startswith(said):
+            return None
+        if len(turn.answer) - len(said) > _LATE_CHARS:
+            return None
+        return turn.messages
+    # Stopped while it thought: the page has nothing to show, or a line of its own that says so.
+    if len(said) > _LATE_CHARS or not turn.messages[-1].get("reasoning_content"):
+        return None
+    return [*turn.messages[:-1], {**turn.messages[-1], "content": said}]
 
 
 def recall(chat: Optional[str], model: Any, asked: list[dict]) -> Optional[tuple[list[dict], int]]:
@@ -208,32 +304,38 @@ def recall(chat: Optional[str], model: Any, asked: list[dict]) -> Optional[tuple
     if key is None:
         return None
     with _lock:
-        turn = _turns.get(key)
+        turn, heard = _turns.get(key), _open.get(key)
         if turn is not None:
             _turns.move_to_end(key)
-    if turn is None:
-        return None
     system = [m for m in asked if m.get("role") == "system"]
     rest = [m for m in asked if m.get("role") != "system"]
-    ends = max((i for i, m in enumerate(rest) if m.get("role") == "assistant"), default = -1)
-    before, after = rest[: ends + 1], rest[ends + 1 :]
-    if ends < 0 or not after or any(m.get("role") != "user" for m in after):
-        return None
-    users = [_text(m.get("content")) for m in _split_users(before)[0]]
-    # A message sent with something added for the model (a skill, a reminder) comes back without it.
-    differs = (
-        "what the user wrote"
-        if len(users) != len(turn.users)
-        or any(now not in then for now, then in zip(users, turn.users))
-        else "the last answer"
-        if _text(before[-1].get("content")) != turn.answer
-        else "the tools used"
-        if _tool_names(before) != turn.tools
-        else ""
-    )
-    if differs:
-        logger.info("chat history: sent as the page has it, %s is not the same", differs)
-        return None
+    new = len(rest)
+    shown = {id(m) for m in _split_users(rest)[1]}
+    while new and rest[new - 1].get("role") == "user" and id(rest[new - 1]) not in shown:
+        new -= 1
+    messages = None
+    if heard is not None and 0 < new < len(rest):
+        # Stopped, or a second window asks while the first is still answered: then the texts differ.
+        stopped = heard.turn()
+        messages = _stopped(stopped, rest[:new])
+        if messages is not None:
+            turn, after = stopped, rest[new:]
+    if messages is None:
+        if turn is None:
+            return None
+        differs = "the last answer"
+        for ends in range(len(rest) - 1, 0, -1):
+            message = rest[ends - 1]
+            if message.get("role") != "assistant" or rest[ends].get("role") != "user":
+                continue
+            if _text(message.get("content")) == turn.answer:
+                differs = _difference(turn, rest[:ends])
+                if not differs:
+                    messages, after = turn.messages, rest[ends:]
+                    break
+        if messages is None:
+            logger.info("chat history: sent as the page has it, %s is not the same", differs)
+            return None
     asked_now = _systems(asked)
     if asked_now != turn.system_asked and len(asked_now) == len(turn.system_asked):
         then = project_memory.given("\n".join(turn.system_asked))
@@ -247,10 +349,17 @@ def recall(chat: Optional[str], model: Any, asked: list[dict]) -> Optional[tuple
             asked_now = turn.system_asked
     if asked_now == turn.system_asked and turn.system_sent:
         system = turn.system_sent
-    logger.info("chat history: sent as the model read it (%d messages)", len(turn.messages))
-    return [*system, *turn.messages, *after], turn.tokens
+    logger.info(
+        "chat history: sent as the model read it (%d messages, %d as the page has them)",
+        len(messages),
+        len(after),
+    )
+    # Turns after the remembered one count too.
+    later = _tokens_about(after) if any(m.get("role") != "user" for m in after) else 0
+    return [*system, *messages, *after], turn.tokens + later
 
 
 def clear_for_tests() -> None:
     with _lock:
+        _open.clear()
         _turns.clear()

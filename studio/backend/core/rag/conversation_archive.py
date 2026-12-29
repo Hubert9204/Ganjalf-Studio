@@ -34,6 +34,9 @@ _ARCHIVE_EMBED_BATCH = 64
 _ARCHIVE_EMBED_MAX_CHUNKS_DEFAULT = 256
 # Background embedding waits for idle inference; small batches bound a new generation's wait.
 _PREWARM_BATCH = 16
+# Ganjalf: small is a matter of time, not of number. On a CPU 16 chunks took more than ten seconds: every message,
+# of any chat, waited for them, and the model then wrote at a tenth of its speed until they were done.
+_PREWARM_BATCH_S = 1.0
 _PREWARM_MAX_CHUNKS = 2048
 _VECTOR_CACHE_MAX = 8192
 _NOTED_MAX = 8
@@ -578,7 +581,12 @@ def _pause_prewarm() -> None:
     _prewarm_stop.set()
     worker = _prewarm_worker
     if worker is not None and worker is not threading.current_thread():
+        began = time.monotonic()
         worker.join(_PAUSE_JOIN_S)
+        if time.monotonic() - began > 2 * _PREWARM_BATCH_S:
+            logger.info(
+                "conversation_archive.prewarm_held_a_message seconds=%.1f", time.monotonic() - began
+            )
         if worker.is_alive():
             logger.warning("conversation_archive.prewarm_pause_timed_out after=%ss", _PAUSE_JOIN_S)
 
@@ -674,7 +682,17 @@ def _prewarm_thread(
     chunk_limit = embeddings.chunk_tokens(model)
     conn = rag_db.get_connection()
     try:
-        budget, todo, done = _PREWARM_MAX_CHUNKS, [], 0
+        budget, todo, done, size = _PREWARM_MAX_CHUNKS, [], 0, 1
+
+        def embed_some() -> None:
+            nonlocal todo, done, size
+            batch, todo = todo[:size], todo[size:]
+            began = time.monotonic()
+            done += _prewarm_batch(model, identity, batch)
+            each = (time.monotonic() - began) / len(batch)
+            # One chunk first, then as many as fit in the time; the next ones can be longer, so not all at once.
+            size = max(1, min(_PREWARM_BATCH, size * 4, int(_PREWARM_BATCH_S / max(each, 1e-6))))
+
         for group in group_turns(messages):
             if _gap_closed() or stopped() or budget <= 0:
                 break
@@ -690,11 +708,9 @@ def _prewarm_thread(
             todo += misses[:budget]
             budget -= len(misses)
             while len(todo) >= _PREWARM_BATCH and not (_gap_closed() or stopped()):
-                done += _prewarm_batch(model, identity, todo[:_PREWARM_BATCH])
-                todo = todo[_PREWARM_BATCH:]
+                embed_some()
         while todo and not (_gap_closed() or stopped()):
-            done += _prewarm_batch(model, identity, todo[:_PREWARM_BATCH])
-            todo = todo[_PREWARM_BATCH:]
+            embed_some()
     except _GapClosed:
         pass
     finally:

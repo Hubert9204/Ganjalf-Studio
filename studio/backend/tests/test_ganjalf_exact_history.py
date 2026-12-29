@@ -305,3 +305,124 @@ def test_other_instructions_that_change_are_the_new_ones():
     changed = _notes("- a").replace("Be kind.", "Never delete files.")
     messages, _ = exact_history.recall("c", "m", _back(changed))
     assert messages[0]["content"] == changed and messages[-1]["content"] == "thanks"
+
+
+def _stopped_turn(
+    monkeypatch,
+    *deltas,
+    more = (),
+):
+    """A tool, then an answer the user stops after ``deltas``; the next message is still to come."""
+    import threading
+
+    payloads: list[dict] = []
+    streams = [
+        _structured_tool_call("python", {"code": "save()"}, "call_0"),
+        [_sse(delta) for delta in deltas],
+        *more,
+    ]
+    backend = _make_backend(monkeypatch, streams, payloads)
+    backend._supports_preserve_thinking = True
+    backend._effective_context_length = 4096
+    _record_tool_calls(monkeypatch, "")
+    stop = threading.Event()
+    cancellable = backend._iter_text_cancellable
+
+    def stopped_at_the_end(
+        response,
+        cancel_event = None,
+        **kwargs,
+    ):
+        yield from cancellable(response, cancel_event, **kwargs)
+        if len(payloads) == 2:
+            stop.set()
+
+    monkeypatch.setattr(backend, "_iter_text_cancellable", stopped_at_the_end)
+    _turn(
+        backend,
+        [{"role": "system", "content": "S"}, {"role": "user", "content": "save it"}],
+        cancel_event = stop,
+    )
+    assert stop.is_set() and len(payloads) == 2
+    return backend, payloads
+
+
+THOUGHT = {"reasoning_content": "It worked, I say so."}
+
+
+@pytest.mark.parametrize(
+    "page_has", ["Saved, and then I", "Saved, and then I went"], ids = ["late words", "the same"]
+)
+def test_a_stopped_answer_is_not_read_again(monkeypatch, page_has):
+    """Measured: 61 s before the first word of the message after a Stop, 16,000 tokens read again."""
+    backend, payloads = _stopped_turn(
+        monkeypatch,
+        THOUGHT,
+        {"content": "Saved, and then I"},
+        {"content": " went"},
+        more = [_answer("Nothing.")],
+    )
+    _turn(backend, _as_the_page_sends_it(answer = page_has))
+    before, after = payloads[1]["messages"], payloads[2]["messages"]
+    assert after[: len(before)] == before
+    answer, asked = after[len(before) :]
+    assert answer["content"] == "Saved, and then I went"
+    assert answer["reasoning_content"] == "It worked, I say so."
+    assert asked["content"] == "and now?"
+    assert payloads[2]["chat_template_kwargs"]["preserve_thinking"] is True
+
+
+def test_a_thought_stopped_half_way_is_not_read_again(monkeypatch):
+    backend, payloads = _stopped_turn(monkeypatch, THOUGHT, more = [_answer("Nothing.")])
+    page = _as_the_page_sends_it()
+    del page[4]  # nothing was written: after the tool there is no answer
+    _turn(backend, page)
+    before, after = payloads[1]["messages"], payloads[2]["messages"]
+    assert after[: len(before)] == before
+    assert after[len(before)]["reasoning_content"] == "It worked, I say so."
+    assert [m["role"] for m in after[len(before) :]] == ["assistant", "user"]
+
+
+def test_a_stopped_answer_that_was_changed_is_sent_as_the_page_has_it(monkeypatch):
+    backend, payloads = _stopped_turn(
+        monkeypatch, THOUGHT, {"content": "Saved, and"}, more = [_answer("Nothing.")]
+    )
+    _turn(backend, _as_the_page_sends_it(answer = "I wrote this myself"))
+    sent = payloads[2]["messages"]
+    assert [m["content"] for m in sent if m["role"] == "assistant"][-1] == "I wrote this myself"
+    assert "It worked, I say so." not in json.dumps(sent)
+
+
+def test_the_turns_before_one_that_cannot_be_the_same_still_are(monkeypatch):
+    backend, payloads, _ = _first_turn(monkeypatch, more = [_answer("Nothing.")])
+    _turn(
+        backend,
+        _as_the_page_sends_it(
+            {"role": "user", "content": "and now?"},
+            {"role": "assistant", "content": "an answer of another model"},
+            {"role": "user", "content": "go on"},
+        ),
+    )
+    before, after = payloads[1]["messages"], payloads[2]["messages"]
+    assert after[: len(before)] == before
+    assert after[len(before)]["reasoning_content"] == "It worked, I say so."
+    assert [m["content"] for m in after[-3:]] == ["and now?", "an answer of another model", "go on"]
+
+
+def test_a_tool_s_picture_is_not_shown_twice_after_a_stop():
+    picture = {
+        "role": "user",
+        "content": [{"type": "image_url", "image_url": {"url": "data:image/png;base64,AA"}}],
+    }
+    call = {"id": "c", "type": "function", "function": {"name": "python", "arguments": "{}"}}
+    turn = [
+        {"role": "user", "content": "draw"},
+        {"role": "assistant", "content": "", "tool_calls": [call]},
+        {"role": "tool", "tool_call_id": "c", "content": "done"},
+        picture,
+    ]
+    heard = exact_history.listen("chat", "m", turn[:1], turn)
+    heard.thoughts.append("Nice.")
+    messages, tokens = exact_history.recall("chat", "m", [*turn, {"role": "user", "content": "ok"}])
+    assert messages.count(picture) == 1 and tokens >= 1000
+    assert [m["role"] for m in messages[-3:]] == ["user", "assistant", "user"]

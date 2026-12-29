@@ -42453,6 +42453,17 @@ class LlamaCppBackend:
                 if _budget is not None:
                     payload["thinking_budget_tokens"] = _budget
 
+                # Ganjalf: so that a Stop does not have the whole turn read again (exact_history.py).
+                _heard = (
+                    None
+                    if continue_final_message
+                    else exact_history.listen(
+                        thread_id,
+                        getattr(self, "_model_identifier", None),
+                        _asked_messages,
+                        conversation,
+                    )
+                )
                 with self._open_chat_stream_with_respawn_retry(
                     payload,
                     cancel_event,
@@ -42715,6 +42726,8 @@ class LlamaCppBackend:
                                     if _reasoning_started_at is None:
                                         _reasoning_started_at = time.monotonic()
                                     reasoning_accum += reasoning
+                                    if _heard is not None:
+                                        _heard.thoughts.append(reasoning)
                                     if (
                                         active_tools
                                         and not _thought_loop_cut
@@ -42794,6 +42807,8 @@ class LlamaCppBackend:
                                             yield _summary
                                     has_content_tokens = True
                                     content_accum += token
+                                    if _heard is not None:
+                                        _heard.words.append(token)
                                     # A slip into the same few words: kept from the page while it is only
                                     # begun, ended when it is certain, and the answer goes on from before it.
                                     _slip_held = False
@@ -43780,7 +43795,7 @@ class LlamaCppBackend:
                                 else None,
                                 (_iter_usage or {}).get("completion_tokens") or 0,
                             )
-                        else:
+                        elif cancel_event is None or not cancel_event.is_set():
                             exact_history.forget(
                                 thread_id, getattr(self, "_model_identifier", None)
                             )

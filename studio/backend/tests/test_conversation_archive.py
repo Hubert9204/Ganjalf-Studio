@@ -1832,6 +1832,44 @@ def test_inference_stops_the_gap_worker_and_it_never_overlaps(conn, monkeypatch)
     assert len(overlapped) < 40
 
 
+def test_a_slow_embedder_does_not_hold_the_next_message(conn, monkeypatch):
+    """Seen live: 16 chunks took a CPU more than ten seconds, and every message of every chat waited for them."""
+    import threading
+    import time
+
+    from core.rag import embeddings
+
+    thread_id = "slow-thread"
+    turns = _gap_thread(thread_id, 40, tag = "slow")
+    real = embeddings.encode_with_identity
+    batches, many = [], threading.Event()
+
+    def slow(texts, **kwargs):
+        batches.append(len(texts))
+        if sum(batches) >= 5:
+            many.set()
+        time.sleep(0.3 * len(texts))
+        return real(texts, **kwargs)
+
+    monkeypatch.setattr(embeddings, "encode_with_identity", slow)
+    conversation_archive.note_branch(thread_id, turns)
+    conversation_archive._start_prewarm()
+    assert many.wait(10)
+    asked = time.monotonic()
+    with conversation_archive.inference_running():
+        waited = time.monotonic() - asked
+    conversation_archive._prewarm_stop.set()
+    assert waited < 1.6, batches
+
+
+def test_a_fast_embedder_is_still_given_whole_batches(conn, monkeypatch):
+    thread_id = "fast-thread"
+    calls = _counting_encoder(monkeypatch)
+    conversation_archive.note_branch(thread_id, _gap_thread(thread_id, 60, tag = "fast"))
+    _run_gap()
+    assert max(map(len, calls)) == conversation_archive._PREWARM_BATCH
+
+
 def test_a_foreground_archive_stops_the_gap_worker_first(conn, monkeypatch):
     """A new request's compaction must not queue behind a background job (it runs before the stream opens)."""
     import threading
