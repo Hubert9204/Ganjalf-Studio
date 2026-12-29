@@ -6,6 +6,7 @@ import test from "node:test";
 
 import {
   NUDGE_TOOL_CALLS_STATUS,
+  goesOn,
   queuedAhead,
   toolStatusKind,
   toolStatusText,
@@ -83,4 +84,12 @@ test("the label is in the user's language, the detail as it is", () => {
   for (const [status, text] of Object.entries(said)) {
     assert.equal(toolStatusText(status, t), text);
   }
+});
+
+test("how far a tool has come is said in the user's words, and is no new tool", () => {
+  const words = (key: string) => (key === "chatUi.doingMake" ? "Genera" : key);
+  assert.equal(toolStatusText("Generating video: 35% · ~4 min", words), "Genera: 35% · ~4 min");
+  assert.ok(goesOn("Generating video: 35% · ~4 min") && goesOn("Generating video: 5%"));
+  for (const status of ["Generating video: a kite", "Calling: creative_generate"])
+    assert.ok(!goesOn(status), status);
 });

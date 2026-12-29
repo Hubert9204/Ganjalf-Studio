@@ -155,12 +155,24 @@ def _verify_output(file: Path) -> None:
         raise CapabilityError(f"app did not produce regular output {file.name}")
 
 
+def _may_be_mixed(workdir: str, asset: dict, rel: str) -> bool:
+    from ..pipeline import approvals
+
+    if asset.get("kind") != "audio":
+        return False
+    if asset.get("origin") == "source":
+        return rel.startswith("assets/source/")
+    # What the project file says of a sound proves nothing: a voice could be written down as music.
+    return approvals.is_own_music(workdir, assets.sha256_of(os.path.join(workdir, rel)))
+
+
 def _registered_inputs(workdir: str, app: str, sources: list[str]) -> list[dict]:
     """Bind the inputs to existing project assets before running an opt-in registration.
 
-    Audio registration deliberately accepts only imported originals for now. Generated
-    audio may contain a saved voice and needs consent-aware lineage before it may be
-    reused as a new mix asset. Rendering a standalone, unregistered mix is unchanged.
+    Audio registration deliberately accepts only imported originals and the music made here,
+    known to the server by its bytes. Other generated audio may contain a saved voice and needs
+    consent-aware lineage before it may be reused as a new mix asset. Rendering a standalone,
+    unregistered mix is unchanged.
     """
     doc, _, _ = layout.read(workdir)
     records = []
@@ -170,14 +182,10 @@ def _registered_inputs(workdir: str, app: str, sources: list[str]) -> list[dict]
         if len(matches) != 1:
             raise CapabilityError(f"register_asset needs a uniquely registered input: {rel}")
         asset = matches[0]
-        if app == "soundcraft" and (
-            asset.get("origin") != "source"
-            or asset.get("kind") != "audio"
-            or not rel.startswith("assets/source/")
-        ):
+        if app == "soundcraft" and not _may_be_mixed(workdir, asset, rel):
             raise CapabilityError(
-                "register_asset for audio.mix currently needs imported audio originals; "
-                "generated voice mixes need consent-aware lineage"
+                "register_asset for audio.mix currently needs imported audio originals or music made "
+                "here with creative_generate; generated voice mixes need consent-aware lineage"
             )
         if app == "photocraft" and asset.get("kind") != "image":
             raise CapabilityError(f"registered input is not an image: {rel}")
@@ -219,8 +227,7 @@ def _register_result(workdir: str, result: Result, params: dict, inputs: list[di
                 or current.get("sha256") != item["sha256"]
                 or assets.sha256_of(str(source)) != item["sha256"]
                 or (
-                    result.app == "soundcraft"
-                    and (current.get("origin") != "source" or current.get("kind") != "audio")
+                    result.app == "soundcraft" and not _may_be_mixed(workdir, current, item["path"])
                 )
             ):
                 raise CapabilityError(f"input changed during operation: {item['path']}")

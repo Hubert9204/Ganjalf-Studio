@@ -35,7 +35,7 @@ CAPABILITIES: dict[str, tuple[str, str]] = {
         "read",
     ),
     "audio.mix": (
-        "Mix project audio tracks into a new WAV and editable session; register_asset for imported originals",
+        "Mix project audio tracks into a new WAV and editable session; register_asset for imported originals and generated music",
         "write",
     ),
     "photo.sharpen": (

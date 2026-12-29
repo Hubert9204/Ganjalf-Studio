@@ -25,6 +25,9 @@ export function toolStatusKind(status: string): ToolStatusKind {
     : "web";
 }
 
+/** "Generating video: 35% · ~4 min": how far the tool already named has come. */
+export const goesOn = (status: string): boolean => /^Generating (?:image|video): \d{1,3}%(?: ·|$)/.test(status);
+
 const DOING = [
   // What the tool is called says it all, where it has a name of its own.
   [/^Waiting for approval: (?:command|file edit|computer use)$/, "shell.navigation.chatAwaitingApproval"],

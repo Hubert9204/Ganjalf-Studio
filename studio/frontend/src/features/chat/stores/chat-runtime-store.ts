@@ -2515,6 +2515,7 @@ export {
   isLocalModelPath,
   wantsDownloadManagerStaging,
 } from "../utils/model-download-staging";
+import { goesOn } from "../utils/tool-status";
 
 type ContextUsageSnapshot = {
   promptTokens: number;
@@ -6332,7 +6333,9 @@ export const useChatRuntimeStore = create<ChatRuntimeStore>((set, get) => ({
         }
       } else {
         if (mine?.status === status) return state;
-        const entry = { status, startedAt: Date.now(), owner };
+        // How far the same tool has come is no new tool: its time goes on.
+        const startedAt = mine && goesOn(status) ? mine.startedAt : Date.now();
+        const entry = { status, startedAt, owner };
         next[threadId] = mine
           ? entries.map((e) => (e === mine ? entry : e))
           : [...entries, entry];

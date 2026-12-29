@@ -264,6 +264,11 @@ def stream_tool_execution(
 
             if isinstance(item, dict):
                 idle_polls = 0
+                if set(item) == {"status"}:
+                    # How far a long tool has come: for the badge that names it, never for the model.
+                    if item["status"]:
+                        yield {"type": "status", "text": str(item["status"])[:200]}
+                    continue
                 yield {
                     **item,
                     "type": "tool_output",

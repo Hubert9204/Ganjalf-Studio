@@ -927,6 +927,11 @@ def test_a_song_is_generated_alone_with_the_default_music_model(project, machine
     assert asset["kind"] == "audio" and asset["path"].startswith("assets/generated/music/")
     assert (Path(project) / asset["path"]).is_file()
     assert creative_db.generations(kind = "music")[0]["model"] == service.DEFAULT_MUSIC_MODEL
+    # Known by its bytes from now on: it can be mixed with another sound (creative_app audio.mix).
+    from core.creative.pipeline import approvals
+
+    assert approvals.is_own_music(project, asset["sha256"])
+    assert not approvals.is_own_music(project, "0" * 64)
 
 
 @pytest.mark.parametrize(
@@ -1390,3 +1395,37 @@ def test_a_video_refused_while_the_card_empties_is_tried_again(monkeypatch, answ
     else:
         assert asyncio.run(runners._load_video_model("wan", ctx)) is True
     assert len(asked) == loads
+
+
+def test_a_video_says_how_far_it_has_come_while_it_is_made():
+    """Seen live: ten minutes of a badge that only named the tool."""
+    from core.inference.tool_stream_exec import stream_tool_execution
+
+    now = [0.0]
+    far = runners._HowFar(lambda: now[0])
+    assert far.after(None) == "" and far.after({"step": 0, "total": 20}) == ""
+    now[0] = 90  # the first step carries the text encoder with it: nothing is promised from it
+    assert far.after({"step": 1, "total": 20}) == "5%"
+    now[0] = 110
+    assert far.after({"step": 2, "total": 20}) == "10% · ~6 min"
+    assert far.after({"step": 2, "total": 20}) == ""
+    now[0] = 450
+    assert far.after({"step": 19, "total": 20}) == "95% · <1 min"
+    now[0] = 470
+    assert far.after({"step": 20, "total": 20}).startswith("99%")
+
+    def invoke(tell):
+        ctx = runners.Context(subject = "u", scratch = "", tell = tell)
+        ctx.told("Generating video: 5%")
+        return "Generated it"
+
+    gen = stream_tool_execution(invoke, tool_name = "creative_generate", tool_call_id = "1")
+    events = []
+    with pytest.raises(StopIteration) as end:
+        while True:
+            events.append(next(gen))
+    assert [e for e in events if e["type"] != "heartbeat"] == [
+        {"type": "status", "text": "Generating video: 5%"}
+    ]
+    assert end.value.value == "Generated it"
+    runners.Context(subject = "u", scratch = "").told("nobody is looking")

@@ -67,9 +67,47 @@ class Context:
     notes: list = field(default_factory = list)
     # Asked by a tool call: the chat turn that asked is itself an active generation.
     in_turn: bool = False
+    # Takes {"status": ...} for the badge of the running tool; None where nobody is looking.
+    tell: Optional[Callable[[dict], None]] = None
 
     def stopped(self) -> bool:
         return self.cancel.is_set()
+
+    def told(self, status: str) -> None:
+        if self.tell is None:
+            return
+        try:
+            self.tell({"status": status})
+        except Exception:  # noqa: BLE001 - a badge never costs a generation
+            logger.debug("the badge was not updated", exc_info = True)
+
+
+class _HowFar:
+    """The share done and the time left, by the pace of the steps since the first one: that one also pays for the
+    text encoder, and four minutes for ten were promised with it."""
+
+    def __init__(self, clock = time.monotonic) -> None:
+        self._clock = clock
+        self._first: Optional[tuple[int, float]] = None
+        self._said = ""
+
+    def after(self, progress: Optional[dict]) -> str:
+        """What the badge says now; "" while there is nothing new to say."""
+        step, total = (int((progress or {}).get(key) or 0) for key in ("step", "total"))
+        if step <= 0 or total <= 0:
+            return ""
+        now = self._clock()
+        if self._first is None or step < self._first[0]:
+            self._first = (step, now)
+        done, began = self._first
+        said = f"{min(99, round(100 * step / total))}%"
+        if step > done:
+            left = (now - began) / (step - done) * (total - step)
+            said += f" · ~{math.ceil(left / 60)} min" if left >= 60 else " · <1 min"
+        if said == self._said:
+            return ""
+        self._said = said
+        return said
 
 
 def _http_text(exc: Exception) -> str:
@@ -342,6 +380,17 @@ def _video_body(params: dict):
         raise RunnerError(f"invalid video parameters: {exc}") from None
 
 
+def _video_progress() -> Optional[dict]:
+    """Of this account's own job; a badge is not worth an error."""
+    from core.inference.video import get_video_backend
+    from utils.account_context import current_account
+
+    try:
+        return get_video_backend().generate_progress(expected_account = current_account().account_id)
+    except Exception:  # noqa: BLE001
+        return None
+
+
 async def _render_video(body, ctx: Context) -> Output:
     """One job on the loaded video model; it is also listed on the Video page."""
     from fastapi import HTTPException
@@ -362,6 +411,7 @@ async def _render_video(body, ctx: Context) -> Output:
     finally:
         media_keepwarm.end_request(VIDEO, counted = created)
     stopped = False
+    how_far = _HowFar()
     while True:
         view = await asyncio.to_thread(_lookup_video, job.id)
         if view is None:
@@ -382,6 +432,10 @@ async def _render_video(body, ctx: Context) -> Output:
                 )
             except Exception as exc:  # noqa: BLE001
                 logger.warning("creative generation: video job not stopped: %s", exc)
+        if ctx.tell is not None and not stopped:
+            said = how_far.after(await asyncio.to_thread(_video_progress))
+            if said:
+                ctx.told(f"Generating video: {said}")
         await asyncio.sleep(1.0)
     source = await asyncio.to_thread(video_gallery.owned_video_path, job.id)
     if source is None:

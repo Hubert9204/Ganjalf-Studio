@@ -217,8 +217,11 @@ def set_brief(workdir: str, arguments: dict) -> dict:
         )
         brief.pop("title", None)  # an earlier film's
         for key in ("title", "language", "voice"):
-            if arguments.get(key):
-                brief[key] = str(arguments[key]).strip()[:200]
+            given = str(arguments.get(key) or "").strip()[:200]
+            if given:
+                brief[key] = given
+            elif key in arguments:  # an empty one takes the earlier film's away
+                brief.pop(key, None)
         style = doc.setdefault("style", {})
         for key in ("tone",):
             if style_in.get(key):
@@ -1699,7 +1702,10 @@ TOOL = {
                 "formats": {"type": "array", "items": {"type": "string"}},
                 "notes": {"type": "string"},
                 "language": {"type": "string"},
-                "voice": {"type": "string"},
+                "voice": {
+                    "type": "string",
+                    "description": "brief: who reads; empty for a film without a voice after one that had it",
+                },
                 "style": {"type": "object"},
                 "scenes": {"type": "array", "items": {"type": "object"}},
                 "look": {"type": ["string", "object"]},

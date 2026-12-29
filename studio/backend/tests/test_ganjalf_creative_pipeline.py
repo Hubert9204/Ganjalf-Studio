@@ -2150,3 +2150,11 @@ def test_music_asked_lower_is_lower_in_the_film(storyboard_project):
     other = _add_asset(root, "assets/generated/other.wav", "audio", _wav(12))
     _only_music(root, 0.3, other)
     assert target() == usual
+
+
+def test_a_new_film_can_do_without_the_voice_of_the_one_before(storyboard_project):
+    root = str(storyboard_project)
+    film = {"goal": "a shop", "duration_seconds": 10}
+    assert director.set_brief(root, {**film, "voice": "ready:F2"})["voice"] == "ready:F2"
+    assert director.set_brief(root, film)["voice"] == "ready:F2"
+    assert "voice" not in director.set_brief(root, {**film, "voice": ""})

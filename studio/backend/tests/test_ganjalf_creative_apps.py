@@ -1802,3 +1802,44 @@ def test_answers_that_arrive_together_are_all_read(tmp_path):
     finally:
         session.close()
     assert time.monotonic() - started < 15
+
+
+def test_music_made_here_can_be_mixed_into_a_new_asset_and_a_voice_cannot_pass_for_it(project):
+    """Seen live: a tune and the crackling of a fire, both made here, could not become one soundtrack."""
+    from core.creative.apps import specialty
+    from core.creative.pipeline import approvals
+
+    root = Path(project)
+    tune = root / "assets/generated/music/tune.wav"
+    voice = root / "assets/generated/voice/line.wav"
+    for file, content in ((tune, b"a tune"), (voice, b"somebody speaking")):
+        file.parent.mkdir(parents = True, exist_ok = True)
+        file.write_bytes(content)
+    doc, sha, _ = layout.read(str(root))
+    for name, file in (("tune", tune), ("voice", voice)):
+        doc["assets"].append(
+            {
+                "id": name,
+                "path": str(file.relative_to(root)),
+                "kind": "audio",
+                "origin": "generated",
+                "sha256": assets.sha256_of(str(file)),
+                # The project file says music of both: it can be written by an agent.
+                "generation": {"route": "local", "model": "music", "params": {"prompt": "calm"}},
+            }
+        )
+    layout.write(str(root), doc, expect = sha)
+
+    def inputs(file):
+        return specialty._registered_inputs(str(root), "soundcraft", [str(file)])
+
+    with pytest.raises(contract.CapabilityError, match = "music made here"):
+        inputs(tune)
+    approvals.record_music(str(root), assets.sha256_of(str(tune)))
+    assert [item["id"] for item in inputs(tune)] == ["tune"]
+    with pytest.raises(contract.CapabilityError, match = "consent-aware lineage"):
+        inputs(voice)
+    # Other bytes under the name of the tune are not the tune.
+    tune.write_bytes(voice.read_bytes())
+    with pytest.raises(contract.CapabilityError):
+        inputs(tune)

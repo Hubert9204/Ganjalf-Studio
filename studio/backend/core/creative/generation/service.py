@@ -513,6 +513,9 @@ def _record(
         "by": by,
         "generation": generation,
     }
+    if kind == "music":
+        from core.creative.pipeline import approvals
+        approvals.record_music(workdir, entry["sha256"])
     if kind == "voice":
         voice = (generation.get("params") or {}).get("voice")
         local = generation["route"] == "local"
@@ -554,8 +557,9 @@ def generate(
     cancel: Optional[threading.Event] = None,
     account: Any = None,
     in_turn: bool = False,
+    tell = None,
 ) -> dict:
-    """``in_turn``: asked by a tool call, inside a chat turn that waits for it."""
+    """``in_turn``: asked by a tool call, inside a chat turn that waits for it, and shows what ``tell`` is told."""
     from storage import creative_db
     from utils.account_context import current_account
 
@@ -606,7 +610,7 @@ def generate(
     notes: list[str] = []
     title = _title(workdir)
     with tempfile.TemporaryDirectory(prefix = "ganjalf-gen-") as scratch:
-        ctx = runners.Context(subject = subject, scratch = scratch, in_turn = in_turn)
+        ctx = runners.Context(subject = subject, scratch = scratch, in_turn = in_turn, tell = tell)
         if decision.route == "remote":
             try:
                 output, timing = _run_remote(
@@ -753,7 +757,7 @@ TOOL = {
                         "image: prompt (the full prompt), width, height (256-2048; for a film, its main shape: the other formats are cut from it), seed, negative_prompt. "
                         "video: prompt, negative_prompt, seconds (1-30, short is much faster), width and height together, seed. "
                         "voice: text, language (e.g. 'it'), voice (a saved voice id or, for local generation, 'saved:Exact voice name', or a ready voice, nobody's recording: 'ready:F1' to 'ready:F5' female, 'ready:M1' to 'ready:M5' male), instructions. "
-                        "music: prompt (genre, mood, instruments, tempo), lyrics (optional, with [verse] / [chorus] lines; write them for a sung song), instrumental (true when nobody sings), duration_seconds (5-600), seed."
+                        "music: prompt (genre, mood, instruments, tempo), lyrics (optional, with [verse] / [chorus] lines; write them for a sung song), instrumental (true when nobody sings), duration_seconds (5-600), seed; a sound such as rain or a fire can be asked for the same way, then checked. audio.mix of creative_app puts them together."
                     ),
                 },
                 "local": {"type": "boolean"},
@@ -775,7 +779,9 @@ def tool(
     arguments: Any,
     workdir: str,
     cancel: Optional[threading.Event] = None,
+    tell = None,
 ) -> str:
+    """``tell``: where the badge of the running tool is kept up to date (tool_stream_exec)."""
     from storage import creative_db
 
     if isinstance(arguments, str):
@@ -812,6 +818,7 @@ def tool(
                 by = "agent",
                 cancel = cancel,
                 in_turn = True,
+                tell = tell,
             )
     except GenerationError as exc:
         return f"Error: {exc}"

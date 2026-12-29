@@ -90,6 +90,15 @@ def certificate_recorded(workdir: str, certificate: dict) -> bool:
     return _recorded(workdir, CERTIFICATE, _digest(certificate))
 
 
+def record_music(workdir: str, sha256: str) -> None:
+    """Music, or a sound, that Ganjalf itself made here: these very bytes, which are nobody's voice."""
+    _record(workdir, f"music:{sha256[:32]}", sha256)
+
+
+def is_own_music(workdir: str, sha256: str) -> bool:
+    return bool(sha256) and _recorded(workdir, f"music:{sha256[:32]}", sha256)
+
+
 def _seen(frames: str, rule: str) -> str:
     return f"seen:{frames[:32]}:{_digest(rule)[:32]}"
 
