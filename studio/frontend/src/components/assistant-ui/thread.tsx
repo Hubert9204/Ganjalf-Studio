@@ -309,6 +309,7 @@ import {
   forgetAutoContinue,
   recordAutoContinue,
   shouldAutoContinueMessage,
+  cutBeforeItsEnd,
   stoppedWhileWorking,
   AUTO_RESUME_AFTER_ERROR_DELAY_MS,
 } from "@/features/chat/utils/continuation";
@@ -8372,8 +8373,11 @@ const incompleteRemedy = (reason: IncompleteReason): string | null =>
 const ContinueMessageBar: FC = () => {
   // Mount the full subscriptions only for the newest message to keep typing responsive.
   const isLast = useAuiState(({ message }) => message.isLast);
+  const cut = useAuiState(({ message }) => (message.isLast ? null : cutBeforeItsEnd(message.metadata)));
   if (!isLast) {
-    return null;
+    return cut ? (
+      <p className="mt-2 text-sm text-muted-foreground">{translate(INCOMPLETE_LABEL_KEYS[cut])}.</p>
+    ) : null;
   }
   return <ContinueMessageBarForLastMessage />;
 };

@@ -253,3 +253,50 @@ def test_an_answer_that_ends_on_a_repeat_is_shown_whole(monkeypatch):
     laugh = ["Che bella battuta! "] + ["ahahah "] * 6
     events = _run(_slipping_backend(monkeypatch, [laugh], payloads))
     assert len(payloads) == 1 and _shown(events) == "".join(laugh)
+
+
+BANNER = "# " + "-" * 49
+
+
+def _framed(names):
+    """A program whose parts stand under framed titles, as many people write them."""
+    parts = [
+        f'{BANNER}\n# Classe {name}\n{BANNER}\nclass {name}:\n    """Un {name.lower()} della biblioteca."""\n\n'
+        f"    def __init__(self, codice, nome):\n        self.codice = codice  # il codice di {name.lower()}\n"
+        "        self.nome = nome\n"
+        for name in names
+    ]
+    return "Ecco il programma:\n\n```python\n" + "\n".join(parts)
+
+
+def test_a_framed_program_is_not_a_loop(monkeypatch):
+    """Seen live: a library program was cut in the middle, at 3,009 characters, for its rules of dashes."""
+    from test_length_truncated_reasoning_continuation import _run
+
+    program = _framed(["Libro", "Lettore", "Prestito", "Multa", "Biblioteca", "Storico", "Menu"])
+    assert len(program) > thought_loops.CHECK_EVERY_CHARS
+    assert not thought_loops.answer_is_looping(program)
+    assert not thought_loops.answer_is_looping("Titolo\n" + ("=" * 60 + "\n") * 40)
+    row = '    <td class="cella vuota"><span class="valore"></span></td>\n'
+    page = "```html\n<table>\n" + "".join(
+        f'  <tr id="riga-{n}">\n    <th>Riga numero {n} della griglia di gioco</th>\n{row * 4}  </tr>\n'
+        for n in range(9)
+    )
+    assert not thought_loops.answer_repeats(page)
+    payloads: list[dict] = []
+    pieces = [program[i : i + 40] for i in range(0, len(program), 40)] + ["```\n\nFine."]
+    events = _run(_slipping_backend(monkeypatch, [pieces], payloads))
+    assert _shown(events) == program + "```\n\nFine." and len(payloads) == 1
+
+
+def test_a_program_that_goes_round_is_still_one():
+    body = (
+        "def controlla(griglia, riga, colonna):\n"
+        "    if griglia[riga][colonna] is None and riga < len(griglia):\n"
+        "        return controlla(griglia, riga + 1, colonna + 1)\n"
+    )
+    assert thought_loops.answer_repeats("```python\n" + body * 12)
+    assert thought_loops.answer_repeats(("```python\n" + body + "```\nAncora.\n") * 12)
+    # And what is said around a program is judged as before.
+    said = "Adesso riscrivo la funzione da capo, perche' prima mancava un controllo.\n"
+    assert thought_loops.answer_repeats("```python\nx = 1\n```\n" + said * 9)

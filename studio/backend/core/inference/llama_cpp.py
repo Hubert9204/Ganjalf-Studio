@@ -42836,7 +42836,7 @@ class LlamaCppBackend:
                                     ):
                                         _answer_loop_checked = len(content_accum)
                                         # Text still held may be a tool call, whose arguments may repeat.
-                                        if _thought_loops.is_looping(content_accum) or (
+                                        if _thought_loops.answer_repeats(content_accum) or (
                                             detect_state == _S_STREAMING
                                             and _thought_loops.stutters(content_accum, _asked_text)
                                         ):

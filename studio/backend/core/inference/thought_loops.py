@@ -22,6 +22,7 @@ _PROGRESS_CHARS = 700
 
 _SPLIT = re.compile(r"(?<=[.!?:])\s+|\n+")
 _SPACES = re.compile(r"\s+")
+_LETTERS = re.compile(r"[^\W\d_]{2,}")
 
 
 def _sentences(text: str) -> list[str]:
@@ -40,32 +41,39 @@ def _key(sentence: str) -> str:
 TAIL_CHARS = 8000
 
 
-def is_looping(reasoning: str) -> bool:
+def is_looping(
+    reasoning: str,
+    times: int = MIN_REPEATS,
+    share: float = MIN_REPEATED_SHARE,
+) -> bool:
     """Whether the thought, or its latest part, repeats the same long sentences over and over."""
     text = reasoning or ""
-    if _repeats(text):
+    if _repeats(text, times, share):
         return True
     if len(text) > TAIL_CHARS:
         tail = text[-TAIL_CHARS:]
         # Start on a sentence boundary so the first, cut sentence is not miscounted.
         cut = _SPLIT.search(tail)
-        return _repeats(tail[cut.end() :] if cut else tail)
+        return _repeats(tail[cut.end() :] if cut else tail, times, share)
     return False
 
 
-def _repeats(reasoning: str) -> bool:
-    sentences = [s for s in _sentences(reasoning) if len(s) >= MIN_SENTENCE_CHARS]
-    if len(sentences) < MIN_REPEATS * 2:
+def _repeats(reasoning: str, times: int, share: float) -> bool:
+    # A rule of dashes around a comment, or under a heading, is no sentence however often it stands.
+    sentences = [
+        s for s in _sentences(reasoning) if len(s) >= MIN_SENTENCE_CHARS and _LETTERS.search(s)
+    ]
+    if len(sentences) < times * 2:
         return False
     counts: dict[str, int] = {}
     for sentence in sentences:
         key = _key(sentence)
         counts[key] = counts.get(key, 0) + 1
-    if max(counts.values()) < MIN_REPEATS:
+    if max(counts.values()) < times:
         return False
     repeated = sum(len(key) * (n - 1) for key, n in counts.items() if n >= 2)
     total = sum(len(s) for s in sentences)
-    return total > 0 and repeated / total >= MIN_REPEATED_SHARE
+    return total > 0 and repeated / total >= share
 
 
 def loop_progress(reasoning: str) -> str:
@@ -104,7 +112,6 @@ MAX_ANSWER_LOOP_NUDGES = 1
 # some thirty times, excused itself, began again and fell in the same place, three times.
 _STUTTER = re.compile(r"(\S.{5,79}?)(?:\s*\1){24,}\W*\Z", re.DOTALL)
 _STUTTER_CHARS = 2500
-_LETTERS = re.compile(r"[^\W\d_]{2,}")
 
 
 def stutters(answer: str, asked: str = "") -> bool:
@@ -117,8 +124,30 @@ def stutters(answer: str, asked: str = "") -> bool:
     return bool(words) and not all(word in asked.lower() for word in words)
 
 
+# (how often, how much of it) before what the user reads is a loop. A program says the same line many times
+# because it has to, and a page or a table of data does little else.
+_PROSE, _PROGRAM, _DATA = (MIN_REPEATS, MIN_REPEATED_SHARE), (8, 0.5), (24, 0.9)
+
+
+def answer_repeats(answer: str) -> bool:
+    """is_looping() for what the user reads: its programs are judged apart, and less strictly."""
+    parts: dict[tuple[int, float], list[str]] = {_PROSE: [], _PROGRAM: [], _DATA: []}
+    text, at, marks, kind = answer or "", 0, "", _PROSE
+    for m in _FENCE.finditer(text):
+        if marks and not (m.group(1).startswith(marks) and not m.group(2)):
+            continue
+        parts[kind].append(text[at : m.start()])
+        at = m.end()
+        if marks:
+            marks, kind = "", _PROSE
+        else:
+            marks, kind = m.group(1), _DATA if m.group(2).lower() in _ROWS else _PROGRAM
+    parts[kind].append(text[at:])
+    return any(is_looping("\n".join(found), *limits) for limits, found in parts.items())
+
+
 def answer_is_looping(answer: str, asked: str = "") -> bool:
-    return is_looping(answer) or stutters(answer, asked)
+    return answer_repeats(answer) or stutters(answer, asked)
 
 
 # Going back to before the slip, instead of ending there. Two tries: the model slipped on that word once already.

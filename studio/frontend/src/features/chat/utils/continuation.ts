@@ -107,6 +107,15 @@ export function readIncompleteInfo(metadata: unknown): IncompleteInfo | null {
   return null;
 }
 
+/** Why an answer further up the chat is not whole, or null. Its reader may come back to it after a queue has gone
+ *  on. One they stopped themselves, or one that only may have ended early, needs no word. */
+export function cutBeforeItsEnd(metadata: unknown): IncompleteReason | null {
+  const reason = readIncompleteInfo(metadata)?.reason;
+  return reason === "looped" || reason === "length" || reason === "context_window" || reason === "empty"
+    ? reason
+    : null;
+}
+
 /** `length` maps to a non-error status: the Continue bar already covers it. */
 const STATUS_REASON: Record<
   IncompleteReason,
