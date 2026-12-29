@@ -80,6 +80,7 @@ import { useLibraryStore } from "./store";
 import {
   SORT_STATES,
   activityBeforeVisit,
+  worthSuggesting,
   compareBySort,
   includedBySettings,
   nextSort,
@@ -371,7 +372,10 @@ function LibraryView({
     if (tab === "suggested" && !folderId) {
       const activity = (item: LibraryItem) => activityBeforeVisit(item, openedBefore);
       const byActivity = [...pool].sort((a, b) => activity(b) - activity(a));
-      pool = needle || filtersActive(filters) ? byActivity : byActivity.slice(0, settings.suggestedLimit);
+      pool =
+        needle || filtersActive(filters)
+          ? byActivity
+          : byActivity.filter(worthSuggesting).slice(0, settings.suggestedLimit);
       if (sort.key === "modified") return sort.desc ? pool : pool.reverse();
     }
     return [...pool].sort(compareBySort(sort));

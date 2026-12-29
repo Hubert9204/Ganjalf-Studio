@@ -33,6 +33,7 @@ import {
   migrateLibrarySettings,
   nextSort,
   sortParam,
+  worthSuggesting,
 } from "../src/features/library/settings-store.ts";
 import { readSrc } from "./helpers/kit.ts";
 
@@ -349,4 +350,19 @@ test("a moved folder's files are read again by the galleries and the Library", (
   const move = /async function move\([\s\S]*?\n {2}\}\n/.exec(readSrc("features/settings/tabs/library-tab.tsx"))?.[0] ?? "";
   assert.match(move, /notifyGalleryChanged\(location\.key\)/);
   assert.match(move, /useLibraryStore\.getState\(\)[\s\S]*\.refresh\(\)/);
+});
+
+test("Suggested leaves out what a compiler left in a chat's folder", () => {
+  const items = [
+    { source: "sandbox", name: "Invito_Compleanno.pdf" },
+    { source: "sandbox", name: "e~sqrt16_tb_wave.o" },
+    { source: "sandbox", name: "work-obj08.cf" },
+    { source: "sandbox", name: "sqrt16.vhd" },
+    // Uploaded by the user: theirs, whatever it is.
+    { source: "upload", name: "firmware.o" },
+  ];
+  assert.deepEqual(
+    items.filter(worthSuggesting).map((item) => item.name),
+    ["Invito_Compleanno.pdf", "sqrt16.vhd", "firmware.o"],
+  );
 });

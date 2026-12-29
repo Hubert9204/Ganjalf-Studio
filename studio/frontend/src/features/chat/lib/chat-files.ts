@@ -9,6 +9,7 @@ import {
   SANDBOX_FILE_TOOLS,
   isSandboxToolResult,
 } from "../../../components/assistant-ui/sandbox-files.ts";
+import { isBuildLeftover } from "../../../lib/build-leftovers.ts";
 import { isRenderableRenderHtmlToolPart } from "../artifacts/html-fences.ts";
 import { getArtifactFilename } from "../artifacts/types.ts";
 import { readIncompleteInfo } from "../utils/continuation.ts";
@@ -238,8 +239,6 @@ export function messageMadeFiles(message: MessageLike): boolean {
   return collectMessageFiles(message).some((file) => file.sandbox);
 }
 
-/** What a compiler leaves beside the sources: still there to download, but last. */
-const BUILD_LEFTOVER_RE = /\.(o|obj|cf|pyc|class|gch|aux)$/i;
 // The listing leaves out hidden folders (attachments), so it cannot tell whether those files are there.
 const HIDDEN_FOLDER_RE = /(^|\/)\.[^/]+\//;
 
@@ -310,7 +309,7 @@ export function collectChatFiles(
     !HIDDEN_FOLDER_RE.test(sandbox.name) &&
     !present.has(sandboxKey(sandbox.sessionId, sandbox.name));
   const leftover = (file: Found) =>
-    file.sandbox !== undefined && BUILD_LEFTOVER_RE.test(file.name);
+    file.sandbox !== undefined && isBuildLeftover(file.name);
   const here = found.filter((file) => !deleted(file));
   const used = new Set<string>();
   return [

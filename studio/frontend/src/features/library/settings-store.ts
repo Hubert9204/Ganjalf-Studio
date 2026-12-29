@@ -3,6 +3,7 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { isBuildLeftover } from "../../lib/build-leftovers.ts";
 import type { LibraryTab } from "./search";
 
 export const LIBRARY_SETTINGS_STORAGE_KEY = "unsloth_library_settings";
@@ -172,6 +173,11 @@ type Sortable = { name: string; updatedAt: number; sizeBytes?: number | null };
 
 export function lastActivity(item: { updatedAt: number; openedAt?: number | null }): number {
   return Math.max(item.updatedAt, item.openedAt ?? 0);
+}
+
+/** What Suggested shows by itself: what a compiler left in a chat's folder is under All. */
+export function worthSuggesting(item: { source: string; name: string }): boolean {
+  return item.source !== "sandbox" || !isBuildLeftover(item.name);
 }
 
 /** Last activity, with `openedAt` from before this visit for the items in `openedBefore`. */
