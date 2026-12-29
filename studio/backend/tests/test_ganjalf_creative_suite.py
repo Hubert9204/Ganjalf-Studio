@@ -13,6 +13,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -570,3 +571,150 @@ def test_arguments_are_described_with_their_shape():
     }
     full = suite._describe({"name": "a", "inputSchema": schema}, full = True)["arguments"]
     assert full["fit"] == "boolean: Place at a centred size."
+
+
+def test_the_sound_app_says_it_can_play_written_notes():
+    app = suite.APPS["soundcraft"]
+    assert "note by note" in app["about"]
+    for word in ("midi.new_clip", "midi.note_add", "drum_synth", "960"):
+        assert word in app["tips"]
+
+
+@needs_apps
+def test_notes_written_as_the_tips_say_are_the_notes_heard(project):
+    name = install.PINNED["soundcraft"]["assets"][("linux", "x86_64")][0]
+    install.install("soundcraft", archive = os.path.join(ARCHIVES, "soundcraft", name))
+    root = str(Path(project).resolve())
+    melody = (72, 76, 79, 84)
+    bell = {"osc1_wave": 2, "osc2_wave": 2, "osc_mix": 0, "amp_attack": 1, "amp_sustain": 100}
+
+    def execute(command, **params):
+        return {"tool": "execute", "arguments": {"command": command, "params": params}}
+
+    answer = suite.tool(
+        {
+            "app": "soundcraft",
+            "action": "run",
+            "project": "campane",
+            "steps": [
+                {"tool": "new_session", "arguments": {}},
+                execute("event.tempo", bpm = 60),
+                execute("track.new", kind = "instrument", name = "Campane"),
+                *(
+                    execute("mix.instrument_param", track = 1, param = k, value = v)
+                    for k, v in bell.items()
+                ),
+                execute("midi.new_clip", track = 1, start = 0, end = 4 * 48000),
+                {
+                    "tool": "batch",
+                    "arguments": {
+                        "calls": [
+                            {
+                                "command": "midi.note_add",
+                                "params": {
+                                    "clip": 2,
+                                    "pitch": pitch,
+                                    "start_ticks": beat * 960,
+                                    "length_ticks": 900,
+                                    "velocity": 100,
+                                },
+                            }
+                            for beat, pitch in enumerate(melody)
+                        ]
+                    },
+                },
+                {"tool": "bounce_mix", "arguments": {"path": "campane.wav"}},
+            ],
+        },
+        root,
+    )
+    assert not answer.startswith("Error"), answer
+    assert f"{suite.OUTPUT}/campane.wav" in json.loads(answer)["files"]
+    raw = subprocess.run(
+        ["ffmpeg", "-loglevel", "error", "-i", os.path.join(root, suite.OUTPUT, "campane.wav")]
+        + ["-ac", "1", "-ar", "48000", "-f", "f32le", "-"],
+        check = True,
+        capture_output = True,
+    ).stdout
+    sound = np.frombuffer(raw, np.float32)
+    heard = []
+    for beat in range(len(melody)):
+        piece = sound[beat * 48000 + 4800 : beat * 48000 + 38400]
+        top = np.argmax(np.abs(np.fft.rfft(piece * np.hanning(len(piece))))) * 48000 / len(piece)
+        heard.append(round(69 + 12 * np.log2(top / 440)))
+    assert tuple(heard) == melody
+
+
+class _Engine:
+    """SoundCraft's answer to engine.plugins, as version 0.21.0 gives it."""
+
+    def call(self, name, arguments, timeout):
+        assert (name, arguments["command"]) == ("execute", "engine.plugins")
+        ratio = {"id": "ratio", "min": 1.0, "max": 100.0, "default": 4.0, "unit": "Ratio"}
+        wave = {
+            "id": "osc1_wave",
+            "min": 0.0,
+            "max": 1.0,
+            "default": 0.0,
+            "choices": ["Saw", "Sine"],
+        }
+        return [
+            {
+                "id": "compressor",
+                "name": "Compressor/Limiter",
+                "category": "Dynamics",
+                "params": [ratio],
+            },
+            {
+                "id": "subtractive_synth",
+                "name": "Subtractive Synth",
+                "category": "Instrument",
+                "instrument": True,
+                "params": [wave],
+            },
+        ], []
+
+
+def test_an_effect_is_found_though_it_is_not_a_command():
+    found = suite._plugins(_Engine(), "compressor")["plugins"]
+    assert [item["id"] for item in found] == ["compressor"]
+    assert found[0]["use"].startswith("mix.insert")
+    assert found[0]["params"] == {"ratio": "1 to 100 Ratio, usually 4"}
+    synth = suite._plugins(_Engine(), "synth")["plugins"][0]
+    assert (
+        synth["use"].startswith("mix.instrument")
+        and synth["params"]["osc1_wave"] == "0 Saw, 1 Sine"
+    )
+    assert suite._plugins(_Engine(), "") == {"plugins": ["compressor", "subtractive_synth"]}
+    assert suite._plugins(_Engine(), "marker") == {}
+
+
+@needs_apps
+def test_the_real_app_offers_its_compressor_to_a_search(project):
+    name = install.PINNED["soundcraft"]["assets"][("linux", "x86_64")][0]
+    install.install("soundcraft", archive = os.path.join(ARCHIVES, "soundcraft", name))
+    root = str(Path(project).resolve())
+    answer = json.loads(
+        suite.tool({"app": "soundcraft", "action": "commands", "query": "compressor"}, root)
+    )
+    compressor = next(item for item in answer["plugins"] if item["id"] == "compressor")
+    assert compressor["params"]
+    added = suite.tool(
+        {
+            "app": "soundcraft",
+            "action": "run",
+            "steps": [
+                {"tool": "new_session", "arguments": {}},
+                {"tool": "execute", "arguments": {"command": "track.new", "params": {}}},
+                {
+                    "tool": "execute",
+                    "arguments": {
+                        "command": "mix.insert",
+                        "params": {"track": 1, "plugin": "compressor"},
+                    },
+                },
+            ],
+        },
+        root,
+    )
+    assert not added.startswith("Error"), added

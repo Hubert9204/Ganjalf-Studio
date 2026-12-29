@@ -168,10 +168,28 @@ _VIDEO_FORMATS = {".mp4": "h264", ".webm": "webm", ".mov": "prores", ".gif": "gi
 
 APPS: dict[str, dict] = {
     "soundcraft": {
-        "about": "audio editing and mixing: tracks, clips, effects, volume, export",
+        "about": (
+            "audio editing and mixing: tracks, clips, effects, volume, export; also plays a melody, "
+            "jingle, bells or rhythm written note by note"
+        ),
         "list": "list_commands",
         "project": (".scraft", "open_session", "save_session", {"replace": True}),
-        "tips": "Find effect and volume commands with action 'commands' and run them with execute.",
+        "tips": (
+            "Find effects (compressor, reverb, eq...) and volume commands with action 'commands' and "
+            "run them with execute. It "
+            "also plays notes you write: right for an exact melody, a jingle, bells or a rhythm, "
+            "while a whole piece in a style is creative_generate's (kind music). In a new_session: "
+            "execute event.tempo {bpm}; track.new {kind: 'instrument', name, instrument: "
+            "'subtractive_synth' (default) or 'drum_synth' (pitch 36 kick, 38 snare, 42 hat)}; "
+            "midi.new_clip {track, start: 0, end}, end in samples; then one batch with calls "
+            "[{command: 'midi.note_add', params: {clip, pitch, start_ticks, length_ticks, "
+            "velocity}}], 60 is middle C and a beat is 960 ticks. Ids count up from 1 in the order "
+            "things are made, tracks and clips together. The sound is mix.instrument_param {track, "
+            "param, value}: osc1_wave and osc2_wave (0 saw, 1 square, 2 sine, 3 triangle), "
+            "osc2_semitones, osc_mix, cutoff, amp_attack, amp_decay, amp_sustain, amp_release, "
+            "level. A small bell: both waves 2, osc2_semitones 19, osc_mix 30, amp_attack 1, "
+            "amp_decay 900, amp_sustain 0. mix.insert {track, plugin: 'plate_reverb'} adds space."
+        ),
         "writes": frozenset({"save_session", "bounce_mix"}),
         "tools": (
             "list_commands",
@@ -629,6 +647,47 @@ def _matches(listed: Any, query: str) -> Any:
             }
         )
     return {"matching": len(scored), "commands": found}
+
+
+def _plugins(session: mcp.Session, query: str) -> dict:
+    """SoundCraft's effects and instruments that fit the words: they are no commands, so a search
+    for "compressor" found nothing and the work went on without one."""
+    listed, _ = session.call("execute", {"command": "engine.plugins", "params": {}}, timeout = 60)
+    items = [item for item in listed if isinstance(item, dict)] if isinstance(listed, list) else []
+    words = query.lower().split()
+
+    def fits(item: dict) -> bool:
+        name = " ".join(str(item.get(k) or "") for k in ("id", "name", "category")).lower()
+        return any(word in name for word in words)
+
+    def one(param: dict) -> str:
+        choices = param.get("choices") or []
+        if choices:
+            return ", ".join(f"{index} {name}" for index, name in enumerate(choices))
+        lowest, highest, usual = (param.get(k) for k in ("min", "max", "default"))
+        unit = str(param.get("unit") or "")
+        return f"{lowest:g} to {highest:g} {'' if unit == 'None' else unit}".strip() + (
+            f", usually {usual:g}"
+        )
+
+    found = [item for item in items if fits(item)]
+    if not found:
+        return {"plugins": [item.get("id") for item in items]} if items and not words else {}
+    shown = [
+        {
+            "id": item.get("id"),
+            "use": "mix.instrument {track, plugin, params}"
+            if item.get("instrument")
+            else "mix.insert {track, plugin, params}",
+            "params": {
+                param.get("id"): one(param)
+                for param in item.get("params") or []
+                if all(isinstance(param.get(k), (int, float)) for k in ("min", "max", "default"))
+            },
+        }
+        for item in found[:4]
+    ]
+    return {"plugins": shown}
 
 
 def _runner(app: str) -> tuple[str, str]:
@@ -1193,7 +1252,8 @@ def run(
                 }
             if action == "commands":
                 listed, _ = session.call(APPS[app]["list"], {}, timeout = 120)
-                return {"app": app, "result": _matches(listed, query)}
+                more = _plugins(session, query) if app == "soundcraft" else {}
+                return {"app": app, **more, "result": _matches(listed, query)}
             target = _project_file(app, project, checked)
             result = _run_steps(app, session, workdir, directory, checked, target, project)
         finally:
