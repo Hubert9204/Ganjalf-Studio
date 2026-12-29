@@ -1,6 +1,6 @@
 # Rapporto generale
 
-Aggiornato il 28 dicembre 2026. Dice che cosa è stato fatto sul ramo `main`, che cosa è stato provato e dove, che cosa non funziona ancora. Gli obiettivi aperti sono in [OBIETTIVI.md](OBIETTIVI.md): i codici fra parentesi (A1, C2…) rimandano lì.
+Aggiornato il 29 dicembre 2026. Dice che cosa è stato fatto sul ramo `main`, che cosa è stato provato e dove, che cosa non funziona ancora. Gli obiettivi aperti sono in [OBIETTIVI.md](OBIETTIVI.md): i codici fra parentesi (A1, C2…) rimandano lì.
 
 Una prova non eseguita è scritta come non eseguita. Le misure dicono su che cosa sono state fatte.
 
@@ -58,6 +58,25 @@ Il 28 dicembre alle 02:12 il ramo di Engineering Studio è entrato in `main` (`7
 | Strumento non riuscito | sulla riga c'era scritto «Completato» | «Errore», come nel gruppo che la contiene | `e0853b9` | difetto visto dal tunnel; da rivedere |
 | Accesso remoto fermato mentre aspettava l'indirizzo | «Il tunnel precedente non si è potuto fermare», ma era fermo | chi arriva secondo aspetta l'esito del primo | `b27abdc` | difetto visto dal vivo, riprodotto in un test; dopo la correzione da rivedere |
 | Pezzo da stampare in 3D chiesto in una chat qualunque (G2) | tre minuti di geometria a mente, un pezzo fatto a mano, note di montaggio inventate | conto, modello 3D controllato e relazione Word da una frase sola | `7957f7f`, `0863387` | sì, su localhost: vedi sotto |
+
+## 29 dicembre
+
+Versione installata nel pomeriggio: `bb906cab`. Tutte le prove sono su localhost: il tunnel è spento e serve un nuovo accesso, quindi quello che riguarda il collegamento da fuori non è stato riprovato.
+
+| Che cosa | Prima | Adesso | Commit | Prova dal vivo |
+|---|---|---|---|---|
+| Ricerca nei documenti con due account insieme (B4) | 10–12 secondi: il modello di chat occupava tutta la scheda e il riordino finiva sul processore | il modello lascia il posto al riordino | `3acc6940` | sì: 21 ricerche, 20 sotto i 2 secondi; l'altra, 2,6, è la prima dopo l'avvio. Il modello di chat perde circa il 5% (32–33 token al secondo) |
+| Messaggio in coda dietro una domanda (D15) | partiva come se la risposta ci fosse stata, e la domanda si richiudeva | aspetta e lo dice; riparte da solo | `b6d47605`, `d5e752a3` | sì |
+| Programma lungo rifiutato come lettore di credenziali (D16) | due volte lo stesso programma per i backup | letto per intero; i casi pericolosi restano rifiutati | `fb22b304` | sì: scritto, provato, un errore vero trovato e corretto dal modello |
+| Conferme inutili (D11) | un programma di più righe, o che scrive un testo di più di 2.048 caratteri, chiedeva sempre | giudicato per quello che c'è scritto | `bb906cab`, `bec5fa77` | il primo sì, il secondo no |
+| Conferma di una modifica a un file (D11) | la chiamata in JSON | il file, il testo tolto, il testo messo | `78f885c6` | no |
+| Domande fatte insieme su pochi documenti (C7) | le ultime quattro di otto rifiutate come ripetizioni | contano una volta sola | `bec5fa77` | difetto visto dal vivo; correzione no |
+| Risposta che aspetta spazio dietro una chat lunga (B13) | quattro minuti di «Elaborazione» | dice quante risposte ha davanti | `bec5fa77` | difetto visto dal vivo; correzione no |
+| Musica più bassa in un film (F4) | il livellamento finale la riportava dov'era | si sente più bassa anche dove c'è solo musica | `0f6dc44a` | no |
+| Scritte chieste animate e rimaste ferme (F7) | il messaggio finale le diceva animate | lo strumento lo dice prima dell'approvazione | `6e6e6b68` | in corso |
+| Conferme prima di togliere un modello (H1) | in inglese per tutti | in 25 lingue | `78f885c6` | no |
+
+**Visto e non spiegato.** Continuando una chat da 68.000 token il motore l'ha riletta tutta, circa tre minuti, perché l'elenco degli strumenti non era più quello del messaggio prima. Quale strumento sia cambiato non si vedeva da nessuna parte; ora lo scrive il registro dei log, solo con i nomi.
 
 ## Collaudo generale attraverso Cloudflare
 

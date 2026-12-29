@@ -968,6 +968,8 @@ def status_for_tool(tool_name: str, arguments: Mapping[str, Any]) -> str:
     if tool_name in MEDIA_CHAT_TOOLS:
         kind = "image" if tool_name == "generate_image" else "video"
         return f"Generating {kind}: " + str(arguments.get("prompt") or "")[:60]
+    if tool_name in _CREATIVE_TOOLS:
+        return _creative_status(tool_name, arguments)
     if tool_name == "edit_file":
         # The name, not the patch: the tool card below already shows the edit.
         path = str(arguments.get("path") or "").strip()
@@ -982,6 +984,34 @@ def status_for_tool(tool_name: str, arguments: Mapping[str, Any]) -> str:
     if mcp:
         return f"Calling: {mcp[0]} · {mcp[1]}"
     return f"Calling: {tool_name}"
+
+
+_CREATIVE_TOOLS = frozenset(
+    {"creative_pipeline", "creative_generate", "creative_app", "creative_suite", "creative_cad"}
+)
+# Ganjalf: minutes of work each, and the page only gave the tool's name. Whole sentences: tool-status.ts knows them.
+_FILM_STATUS = {
+    "storyboard": "Preparing the storyboard, which a reviewer reads first",
+    "run": "Making the film and checking it",
+    "variant": "Making the film in another format and checking it",
+}
+
+
+def _creative_status(tool_name: str, arguments: Mapping[str, Any]) -> str:
+    def text(key: str, limit: int) -> str:
+        return " ".join(str(arguments.get(key) or "").split())[:limit]
+
+    if tool_name == "creative_pipeline":
+        return _FILM_STATUS.get(text("action", 20), "Looking at how the film stands")
+    if tool_name == "creative_generate":
+        given = arguments.get("params")
+        asked = (given.get("prompt") or given.get("text")) if isinstance(given, Mapping) else ""
+        kind = text("kind", 12)
+        said = " ".join(str(asked or "").split())[:60]
+        return f"Generating {kind if kind in ('image', 'video', 'music', 'voice') else 'media'}: {said}"
+    if tool_name == "creative_cad":
+        return "Drawing the part: " + text("name", 60)
+    return "Working in: " + (text("app", 20) or text("capability", 40) or "Creative Studio")
 
 
 def _browser_status(tool_name: str, arguments: Mapping[str, Any]) -> str:
