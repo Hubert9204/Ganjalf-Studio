@@ -5,6 +5,7 @@ import base64
 import json
 import os
 import stat
+import tempfile
 
 from .mcp_images import SENTINEL, _png_data_url
 
@@ -17,12 +18,16 @@ VIEW_IMAGE_TOOL = {
         "description": (
             "Open an existing image in this conversation's working directory and see its pixels. "
             "Use this to inspect screenshots, plots, or other images, including files you created "
-            "with Python or terminal. Accepts a relative path or an absolute path inside the "
+            "with Python or terminal, and the pages of a PDF there, one at a time: it says how many they are. "
+            "Accepts a relative path or an absolute path inside the "
             "working directory. Files outside it are not accessible, even with Full access."
         ),
         "parameters": {
             "type": "object",
-            "properties": {"path": {"type": "string", "description": "Path to the image file"}},
+            "properties": {
+                "path": {"type": "string", "description": "Path to the image or PDF file"},
+                "page": {"type": "integer", "description": "PDF only: which page, from 1"},
+            },
             "required": ["path"],
         },
     },
@@ -45,10 +50,41 @@ def _strip_habit_prefix(path: str, root: str) -> str:
     return path
 
 
+def _pdf_page(raw: bytes, page) -> str:
+    """Ganjalf: a report could be made here but not looked at without leave for two programs that draw and count it.
+    Drawn where an attached document's pages are, by a process of its own with little memory and time."""
+    from core.rag import page_drawing
+
+    try:
+        number = 1 if page is None else int(page)
+    except (TypeError, ValueError):
+        return "Error: 'page' must be a number, from 1."
+    with tempfile.TemporaryDirectory(prefix = "ganjalf-page-") as folder:
+        # The bytes already checked, not the path again: a program of the chat could have changed what is there.
+        copy = os.path.join(folder, "page.pdf")
+        with open(copy, "wb") as handle:
+            handle.write(raw)
+        count = page_drawing.draw(copy, 0).get("pages")
+        if not count:
+            return "Error: this PDF could not be opened: it is damaged, or needs a password."
+        pages = f"{count} page{'' if count == 1 else 's'}"
+        if not 1 <= number <= count:
+            return f"Error: this PDF has {pages}: there is no page {number}."
+        picture = page_drawing.draw(copy, number).get("picture")
+    if not picture:
+        return f"Error: page {number} of {count} is too heavy to be drawn."
+    return (
+        f"Opened page {number} of a PDF of {pages}.\n"
+        + SENTINEL
+        + json.dumps([{"data": picture, "mimeType": "image/png"}])
+    )
+
+
 def view_image(
     path,
     workdir: str,
     cancel_event = None,
+    page = None,
 ) -> str:
     if not isinstance(path, str) or not path.strip():
         return "Error: 'path' must be a non-empty string."
@@ -102,6 +138,8 @@ def view_image(
         return "Error: could not read the image file inside this conversation's working directory."
     if cancel_event is not None and cancel_event.is_set():
         return "Error: image viewing was cancelled."
+    if raw.startswith(b"%PDF"):
+        return _pdf_page(raw, page)
     url = _png_data_url(base64.b64encode(raw).decode("ascii"))
     if url is None:
         return "Error: file is not a supported image or exceeds the 40 megapixel limit."

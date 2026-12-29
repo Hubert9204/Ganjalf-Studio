@@ -329,3 +329,38 @@ def test_viewing_an_image_does_not_license_rerunning_a_write(workdir):
     controller.record_result(controller.prepare_call(write), "Appended.")
     controller.record_result(controller.prepare_call(view), view_image("image.png", str(workdir)))
     assert controller.prepare_call(write).action == "duplicate"
+
+
+def _pdf(
+    path,
+    pages,
+    password = None,
+):
+    pymupdf = pytest.importorskip("pymupdf")
+    with pymupdf.open() as pdf:
+        for number in range(1, pages + 1):
+            page = pdf.new_page()
+            page.draw_rect((50, 50, 550, 800), fill = (1, 0, 0) if number == 1 else (0, 0, 1))
+        extra = {"encryption": pymupdf.PDF_ENCRYPT_AES_256, "user_pw": password} if password else {}
+        pdf.save(path, **extra)
+
+
+def test_the_pages_of_a_pdf_made_here_can_be_looked_at(workdir):
+    """Ganjalf: it took two programs, and the user's leave for each, to draw a report's page and to count them."""
+    _pdf(workdir / "report.pdf", 2)
+    for page, colour in ((None, (255, 0, 0)), (2, (0, 0, 255))):
+        asked = {"path": "report.pdf", **({"page": page} if page else {})}
+        text, images = split_images(tools.execute_tool("view_image", asked, session_id = "test"))
+        assert text == f"Opened page {page or 1} of a PDF of 2 pages."
+        with Image.open(io.BytesIO(base64.b64decode(images[0]["data"]))) as drawn:
+            assert drawn.convert("RGB").getpixel((drawn.width // 2, drawn.height // 2)) == colour
+    assert "has 2 pages: there is no page 3" in view_image("report.pdf", str(workdir), page = 3)
+    assert "must be a number" in view_image("report.pdf", str(workdir), page = "last")
+
+
+def test_a_pdf_that_cannot_be_opened_is_an_error_and_not_a_picture(workdir):
+    (workdir / "broken.pdf").write_bytes(b"%PDF-1.7\nnothing")
+    _pdf(workdir / "locked.pdf", 1, password = "x")
+    for name in ("broken.pdf", "locked.pdf"):
+        said = view_image(name, str(workdir))
+        assert said.startswith("Error: ") and "__MCP_IMAGES__" not in said

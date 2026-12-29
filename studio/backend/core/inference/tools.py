@@ -16589,7 +16589,13 @@ def _execute_tool_unhooked(
         from .view_image import view_image
         with _session_in_flight(session_id):
             return _fit_result_to_room(
-                view_image(arguments.get("path"), _get_workdir(session_id), cancel_event), name
+                view_image(
+                    arguments.get("path"),
+                    _get_workdir(session_id),
+                    cancel_event,
+                    arguments.get("page"),
+                ),
+                name,
             )
     # Keep the workdir alive if the chat is deleted during an edit.
     if name == "edit_file":

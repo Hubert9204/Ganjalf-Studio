@@ -600,7 +600,9 @@ def _read_pdf(target: str, arguments: dict) -> str:
         if shown_to < count
         else ""
     )
-    return "\n\n".join(parts) + f"\n\n(pages {first}-{shown_to} of {count}{more})"
+    return "\n\n".join(parts) + (
+        f"\n\n(pages {first}-{shown_to} of {count}{more})\n(view_image with 'page' shows how a page looks)"
+    )
 
 
 # --- ask_user -------------------------------------------------------------------------------
