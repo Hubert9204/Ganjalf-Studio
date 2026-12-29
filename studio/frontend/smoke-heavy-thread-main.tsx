@@ -39,6 +39,8 @@ const STUBBED_API: ReadonlyArray<readonly [RegExp, string]> = [
   // App fan-out on reopen, stubbed but recorded in `__stubbedApi`.
   [/\/api\/chat\/projects(\?|$)/, '{"projects":[]}'],
   [/\/api\/rag\/knowledge-bases(\?|$)/, '{"knowledge_bases":[]}'],
+  // Told at the first letters of a message, so that background page reading gives way.
+  [/\/api\/rag\/writing$/, "{}"],
 ];
 
 const stubbedApiCalls: string[] = [];
