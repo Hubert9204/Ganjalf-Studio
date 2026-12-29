@@ -59,8 +59,12 @@ test("the continue bar subscribes once on a message that is not the newest", () 
     1,
     "the continue bar subscribes more than once before it knows the message is the newest",
   );
-  assert.match(gate, /useAuiState\(\(\{ message \}\) => message\.isLast\)/);
-  assert.match(gate, /if \(!isLast\) \{\s*return null;\s*\}/);
+  // One string for each message, that does not change while the newest one streams.
+  assert.match(
+    gate,
+    /useAuiState\(\(\{ message \}\) =>\s*message\.isLast \? "last" : cutBeforeItsEnd\(message\.metadata\),?\s*\)/,
+  );
+  assert.match(gate, /if \(place !== "last"\) \{\s*return place \? \(/);
   assert.match(gate, /<ContinueMessageBarForLastMessage \/>/);
 });
 

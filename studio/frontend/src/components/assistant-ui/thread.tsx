@@ -8372,11 +8372,12 @@ const incompleteRemedy = (reason: IncompleteReason): string | null =>
 
 const ContinueMessageBar: FC = () => {
   // Mount the full subscriptions only for the newest message to keep typing responsive.
-  const isLast = useAuiState(({ message }) => message.isLast);
-  const cut = useAuiState(({ message }) => (message.isLast ? null : cutBeforeItsEnd(message.metadata)));
-  if (!isLast) {
-    return cut ? (
-      <p className="mt-2 text-sm text-muted-foreground">{translate(INCOMPLETE_LABEL_KEYS[cut])}.</p>
+  const place = useAuiState(({ message }) =>
+    message.isLast ? "last" : cutBeforeItsEnd(message.metadata),
+  );
+  if (place !== "last") {
+    return place ? (
+      <p className="mt-2 text-sm text-muted-foreground">{translate(INCOMPLETE_LABEL_KEYS[place])}.</p>
     ) : null;
   }
   return <ContinueMessageBarForLastMessage />;

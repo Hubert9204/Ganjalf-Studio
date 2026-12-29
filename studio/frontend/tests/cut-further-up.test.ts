@@ -35,7 +35,7 @@ test("the line has no button: only the newest answer can go on in place", () => 
     thread.indexOf("const ContinueMessageBar: FC"),
     thread.indexOf("const ContinueMessageBarForLastMessage: FC"),
   );
-  assert.match(bar, /message\.isLast \? null : cutBeforeItsEnd\(message\.metadata\)/);
-  assert.match(bar, /INCOMPLETE_LABEL_KEYS\[cut\]/);
+  assert.match(bar, /message\.isLast \? "last" : cutBeforeItsEnd\(message\.metadata\)/);
+  assert.match(bar, /INCOMPLETE_LABEL_KEYS\[place\]/);
   assert.doesNotMatch(bar, /<Button/);
 });
