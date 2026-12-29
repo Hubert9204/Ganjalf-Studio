@@ -31,14 +31,19 @@ def _metadata():
 
 async def _sign_in():
     auth = mcp_client._oauth(URL)
-    await auth.token_storage_adapter.set_client_info(
-        OAuthClientInformationFull(
-            client_id = "client",
-            redirect_uris = ["http://localhost:1/callback"],
-            token_endpoint_auth_method = "none",
-        )
+    client = OAuthClientInformationFull(
+        client_id = "client",
+        redirect_uris = ["http://localhost:1/callback"],
+        token_endpoint_auth_method = "none",
     )
+    await auth.token_storage_adapter.set_client_info(client)
+    auth.context.client_info = client
     auth.context.oauth_metadata = _metadata()
+    # fastmcp 4.2.12 and newer keep with a token where it came from, noted as the server's answer is read, and
+    # refresh one without that note nowhere: a sign-in that skips it is not one that happens.
+    note = getattr(auth, "_note_token_source", None)
+    if note is not None:
+        note()
     await auth.token_storage_adapter.set_tokens(
         OAuthToken(access_token = "old", refresh_token = "r0", expires_in = 1)
     )
@@ -63,8 +68,7 @@ def test_refresh_uses_the_discovered_token_endpoint(tmp_path, monkeypatch):
         monkeypatch, issuer = "https://mcp.example.com/api/auth", token_endpoint = TOKEN_ENDPOINT
     )
     asyncio.run(_sign_in())
-    # An hour later by the clock the provider reads. A 1.1 s sleep left 0.1 s of margin, and a runner
-    # whose clock is set back meanwhile finds the token still good and sends the request itself.
+    # An hour later by the clock the provider reads.
     now = time.time
     monkeypatch.setattr(time, "time", lambda: now() + 3600)
 
