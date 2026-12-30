@@ -30,6 +30,7 @@ WRITING = frozenset(
         "simulate_digital",
         "build_firmware",
         "check_wiring",
+        "check_kicad",
     }
 )
 MESSAGE = (

@@ -9903,6 +9903,9 @@ def is_high_risk_tool_call(name: str, arguments: dict) -> bool:
     if name == "check_wiring":
         # Arithmetic of the server: it writes only its own list in the chat's folder.
         return False
+    if name == "check_kicad":
+        # KiCad, offline and never without a sandbox, on a copy of the user's files.
+        return False
     if name == "simulate_digital":
         # Like the circuits, but Verilog can start a program, and VHDL call into a library.
         return bool(_HDL_CALLS_OUT_RE.search(json.dumps(arguments, ensure_ascii = False)))
@@ -16551,6 +16554,7 @@ def _execute_tool_unhooked(
         "simulate_digital",
         "build_firmware",
         "check_wiring",
+        "check_kicad",
     ):
         from core.engineering import service as engineering
         with _session_in_flight(session_id):

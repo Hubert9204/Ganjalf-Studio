@@ -940,6 +940,8 @@ def status_for_tool(tool_name: str, arguments: Mapping[str, Any]) -> str:
         return "Compiling: " + str(arguments.get("name") or "")[:80]
     if tool_name == "check_wiring":
         return "Checking the wires: " + str(arguments.get("name") or "")[:80]
+    if tool_name == "check_kicad":
+        return "Checking with KiCad: " + str(arguments.get("file") or "")[:80]
     if tool_name == "view_image":
         return "Viewing image: " + str(arguments.get("path") or "")[:80]
     if tool_name == "check_page":
@@ -1281,6 +1283,7 @@ _WORKSPACE_TOOLS = _SANDBOX_TOOLS | {
     "simulate_digital",
     "build_firmware",
     "check_wiring",
+    "check_kicad",
 }
 
 # Ganjalf: in a creative project, many steps long, an app's step called as a tool is answered with the

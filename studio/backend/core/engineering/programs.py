@@ -61,7 +61,7 @@ def need(name: str, label: str) -> tuple[str, tuple[str, ...]]:
     return found
 
 
-PACKAGES = {"iverilog": "iverilog", "ngspice": "ngspice", "ghdl": "ghdl", "vvp": "iverilog"}
+PACKAGES = {"kicad-cli": "kicad", "iverilog": "iverilog", "ngspice": "ngspice", "ghdl": "ghdl", "vvp": "iverilog"}
 
 
 class OutOfTime(EngineeringError):

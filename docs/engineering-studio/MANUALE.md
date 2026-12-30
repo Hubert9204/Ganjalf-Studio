@@ -173,8 +173,8 @@ Chi ospita Ganjalf riceve la domanda, quella risposta e quello che hai scritto. 
 
 ## Che cosa non può ancora fare
 
-- Disegnare schemi e circuiti stampati con KiCad.
-- Compilare o caricare programmi su Arduino, ESP32 o altre schede.
+- Disegnare un circuito stampato. Uno schema dei collegamenti sì, anche come file KiCad; e un file KiCad tuo lo controlla, se chi ospita Ganjalf ha installato KiCad 8 o più recente.
+- Caricare un programma su una scheda. Per Arduino lo scrive, lo compila e lo prova su una scheda simulata; per ESP32 e altre no.
 - Riprendere da solo un caricamento interrotto.
 - Aprire nel terminale un sito che hai avviato tu.
 

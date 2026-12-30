@@ -9,7 +9,7 @@ import re
 import zipfile
 from typing import Any, Callable
 
-from . import calculate, catalogue, circuit, digital, firmware, programs, wiring
+from . import calculate, catalogue, circuit, digital, firmware, kicad, programs, wiring
 
 _CIRCUIT = re.compile(
     r"\b(ng?spice|ltspice|netlist|circuit\w*|amplificator\w*|amplifier\w*|op-?amps?|operazional\w+|"
@@ -61,6 +61,7 @@ _CALCULATION = re.compile(
     r"trasmissione del calore|termodinamica|thermodynamics)\b|"
     r"\d\s*(?:[kMGmunpµμ]?(?:ohm|Ohm|Ω|Hz|V|W|F|H|Pa|J|Wb|Nm|N|Wh)|[mk]?A|mAh|Ah)(?![A-Za-z0-9])"
 )
+_KICAD = re.compile(r"\bki-?cad\w*|\bgerbers?\b|\b(?-i:ERC|DRC)\b", re.IGNORECASE)
 _BOARD = re.compile(f"{_FIRMWARE.pattern}|{_GADGET.pattern}", re.IGNORECASE)
 _WIRED = re.compile(f"{_CIRCUIT.pattern}|{_GADGET.pattern}", re.IGNORECASE)
 TOOLS = {
@@ -69,6 +70,7 @@ TOOLS = {
     "simulate_digital": (digital, _DIGITAL, (".v", ".sv", ".vhd", ".vhdl")),
     "build_firmware": (firmware, _BOARD, (".ino",)),
     "check_wiring": (wiring, _BOARD, (".ino",)),
+    "check_kicad": (kicad, _KICAD, (".kicad_sch", ".kicad_pcb")),
 }
 
 # In every chat that can use tools: who has a problem of heat does not say "thermal resistance".

@@ -28,6 +28,7 @@ STUDIO_FILE_TOOLS = frozenset(
         "simulate_digital",
         "build_firmware",
         "check_wiring",
+        "check_kicad",
     }
 )
 MOST = 8

@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Optional
 
-from . import programs
+from . import programs, schematic
 from .programs import EngineeringError
 
 AREA = "wiring"
@@ -637,6 +637,7 @@ def simulate(
     runs: dict[str, dict[str, list[str]]] = {}
     faults: dict[str, str] = {}
     unfed: Optional[list[str]] = None
+    fed: set[str] = set()
     for levels in itertools.product((False, True), repeat = len(shown)):
         for pressed in itertools.product((False, True), repeat = len(buttons)):
             pins = dict(zip(shown, levels))
@@ -645,6 +646,7 @@ def simulate(
             named = _named(pins, down)
             if not found["shorted"]:
                 here = _supplied(circuit, found)
+                fed |= {w for w, at in circuit.node.items() if abs(found["v"][at]) > 2.5}
                 unfed = here if unfed is None else [one for one in unfed if one in here]
             for ref, how in _loads(circuit, found).items():
                 runs.setdefault(ref, {}).setdefault(how, []).append(named)
@@ -696,6 +698,18 @@ def simulate(
         "parts": [f"{p['ref']}: {p['called']}" for p in parts],
         "files": [f"{AREA}/{kept.name}/wiring.json"],
     }
+    programs.remove(kept, "*.kicad_sch", "*.pdf", "parts.csv")  # never of other wires than these
+    if answer["ok"]:
+        try:
+            drawn = schematic.make(kept, workdir, parts, outputs, fed, cancel_event)
+        except EngineeringError as exc:
+            drawn = {"files": [], "kicad": f"there is no KiCad schematic: {exc}"}
+        answer["files"] += [f"{AREA}/{kept.name}/{name}" for name in drawn.pop("files")]
+        answer |= drawn
+        said = drawn["kicad"]
+        if isinstance(said, dict) and said["erc_errors"]:
+            wrong += [f"KiCad (ERC): {one}" for one in said["erc_errors"]]
+            answer["ok"] = False
     if notes:
         answer["advice"] = notes
     if states:
@@ -712,7 +726,8 @@ def simulate(
         )
     else:
         answer["next"] = (
-            "Every load does what was asked, on paper. Draw these wires and no others, list these parts and no "
-            "others, and tell the user that the parts themselves, heat and starting currents were not checked."
+            "Every load does what was asked, on paper. The schematic among the files is drawn from these very wires: give "
+            "that one. In a guide of your own use these wires and parts and no others, and tell the user that the parts "
+            "themselves, heat and starting currents were not checked."
         )
     return answer
