@@ -2582,6 +2582,12 @@ CUT_TOOL_CALL_RETRY = (
     "without thinking it over first, and shorter: put long text in a file first and refer to it, "
     "or split the work into smaller calls."
 )
+# Ganjalf: said to a model that closed its turn after a thought, with nothing written for the user.
+_SILENT_END_MESSAGE = (
+    "Your turn ended here with a thought: the user has read nothing, and what the thought was going to do is not "
+    "done. If something is left to do, do it now with the tools. If everything is done, write the answer to the "
+    "user, in the user's language: what is ready, and what was not checked."
+)
 _ANSWER_LOOP_STATUS = "The answer was repeating itself; continuing..."
 _CONTINUE_TRUNCATED_ANSWER_STATUS = "Continuing the answer..."
 _FINAL_ANSWER_TOOL_LIMIT_MESSAGE = (
@@ -41825,6 +41831,7 @@ class LlamaCppBackend:
         _forced_tool_call_pending = False
         _answer_loop_nudges = 0
         _slip_resumes = 0
+        _silent_ends = 0
         _code_read_again = False
         _language_slipped = False
         # A program that asks gets the answer as it comes.
@@ -43675,6 +43682,50 @@ class LlamaCppBackend:
                             yield {"type": "status", "text": ""}
                             yield {"type": "status", "text": _NUDGE_TOOL_CALLS_STATUS}
                             continue
+
+                        # Ganjalf: after its tools the model thought "now I rewrite the file" and closed
+                        # its turn: nothing was done, and the user read nothing. Such a thought is long, and
+                        # the re-prompt above looks only at short ones. Once per response, in a chat.
+                        if (
+                            thread_id
+                            and _already_acted
+                            and not _silent_ends
+                            and not _visible_raw
+                            and _reasoning
+                            and _iter_finish_reason != "length"
+                            and auto_heal_tool_calls
+                            and _nudge_enabled(nudge_tool_calls)
+                            and active_tools
+                            and not tool_controller.awaiting_user
+                        ):
+                            _cand_q = list(conversation)
+                            append_assistant_turn(
+                                _cand_q,
+                                {
+                                    "role": "assistant",
+                                    "content": _unfinished_thought_progress(
+                                        _resumed_reasoning + reasoning_accum
+                                    ),
+                                },
+                                continue_final_message = continue_final_message,
+                            )
+                            _cand_q.append({"role": "user", "content": _SILENT_END_MESSAGE})
+                            if _loop_continuation_fits(_cand_q, safe_tools, _reasoning_kw):
+                                _silent_ends += 1
+                                logger.info("The turn ended with a thought and no answer: going on")
+                                conversation[:] = _cand_q
+                                _fu_q = (
+                                    _backfill_usage_from_timings(_iter_usage, _iter_timings) or {}
+                                )
+                                _accumulated_completion_tokens += _fu_q.get("completion_tokens", 0)
+                                _it_q = _iter_timings or {}
+                                _accumulated_predicted_ms += _it_q.get("predicted_ms", 0)
+                                _accumulated_predicted_n += _it_q.get("predicted_n", 0)
+                                if _continuation_credits < _MAX_CONTINUATION_CREDITS:
+                                    _continuation_credits += 1
+                                yield {"type": "status", "text": ""}
+                                yield {"type": "status", "text": _CONTINUE_TRUNCATED_ANSWER_STATUS}
+                                continue
 
                         # Ganjalf check_page gate (core/inference/work_guards.py): once per response,
                         # only when check_page is offered; any check_page call clears it.
