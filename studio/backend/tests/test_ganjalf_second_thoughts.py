@@ -16,6 +16,10 @@ GOOD = "Capitolo 1 — La partenza. Il mugnaio lascia il paese.\n\n"
 GUESSES = [
     "Capitolo 2 — La locanda. Qui il mugnaio incontra Ansaldo? No — incontra Berta? In realtà",
     "Capitolo 2 — Il ponte: arriva il fabbro? No, è il sarto. Fermo:",
+    # Seen later the same day: the thing begun, dropped after three dots and denied.
+    "Capitolo 2 — Il ponte. Arriva il fantasma di Ansaldo... no, di Berta... In realtà",
+    "Capitolo 2 — Il ponte. Arriva il sarto (Ansaldo... no, Berta... no)",
+    "Capitolo 2 — Il ponte. Sto scrivendo in modo confuso. Lasciami riscrivere",
     "Capitolo 2 — Il ponte. Correggo: è la locanda. Devo fermarmi",
     "The second chapter: he meets Ansaldo? No, he meets Berta? Actually",
     "Kapitel 2 — Die Brücke: Er trifft Ansaldo? Nein — er trifft Berta? Eigentlich",
@@ -27,7 +31,7 @@ GUESSES = [
 def test_guessing_aloud_is_seen_and_the_answer_goes_back_before_it(line):
     start, certain = second_thoughts.find(GOOD + line)
     assert certain and (GOOD + line)[:start].startswith(GOOD)
-    assert "Ansaldo" not in (GOOD + line)[:start] and "sarto" not in (GOOD + line)[:start]
+    assert not re.search("Ansaldo|sarto", (GOOD + line)[:start])
 
 
 def test_once_in_every_paragraph_is_the_same():
@@ -46,6 +50,8 @@ def test_once_in_every_paragraph_is_the_same():
         "«Hai fame?» No. «Hai sete?» No. In realtà voleva solo parlare. «Fermo: chi sei?»",
         "MARIO: Vieni? No, aspetta... In realtà non lo so. Correggo: vengo.",
         "— È Berta? No — è Ansaldo? In realtà è tardi. Fermo: ascolta.",
+        "Pensò a Berta... No, non sarebbe venuta. Chiuse la porta e aspettò l'alba.",
+        "Uno, due, tre... e così via. No: i numeri pari si saltano.",
         "Il mugnaio era ricco? In realtà aveva solo debiti.",
         "In realtà il mulino è del paese. In realtà lo sanno tutti.",
         'Il programma chiede "è la porta 80? No" e poi "è la 443? No".',

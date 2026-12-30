@@ -21,13 +21,17 @@ _NO = r"No|Nein|Non|Não|Nee"
 _WEAK = r"[Ii]n realtà|[Aa]ctually|[Ii]n fact|[Ee]n realidad|[Ee]n fait|[Ee]n réalité|[Ee]igentlich|[Tt]atsächlich|[Nn]a verdade"
 _STRONG = (
     r"Fermo:|Fermiamoci|Correggo|[Mm]i correggo|[Cc]orreggiamoci|Facciamo (?:chiarezza|ordine)|Devo (?:fermarmi|"
-    r"correggermi|essere onesto)|non voglio inventare|[Nn]on posso continuare a inventare|"
+    r"correggermi|essere onesto)|[Ll]asciami riscrivere|[Rr]iscrivo (?:tutto|meglio)|[Ss]to scrivendo in modo confuso|non voglio inventare|[Nn]on posso continuare a inventare|"
     r"Wait,|Hold on|[Ll]et me correct|Correction:|[Ss]cratch that|I (?:should|must|need to) stop|"
     r"Espera[,:]|[Mm]e corrijo|Corrijo[:,]|Attendez|[Jj]e me corrige|[Jj]e corrige|Moment[,:]|Korrektur:|"
     r"[Ii]ch korrigiere|[Mm]e corrigindo|Corrigindo:"
 )
 _ASKED = re.compile(
-    rf"\?\W{{1,4}}(?:(?P<no>{_NO})\b(?!\W+(?:grazie|thanks|merci|gracias|danke|obrigad))|(?:{_WEAK}))"
+    rf"\?\W{{1,4}}(?:(?:{_NO})\b(?!\W+(?:grazie|thanks|merci|gracias|danke|obrigad))|(?:{_WEAK}))"
+)
+# It begins a thing, lets it drop and denies it: "the ghost of Ansaldo... no, of Berta... In fact".
+_DROPPED = re.compile(
+    rf"(?:\.\.\.|…)\W{{1,3}}(?:(?i:{_NO})(?:[,:]|\W*$|\s*\))|(?:{_WEAK})|[Mm]eglio dire|[Oo]r rather|[Bb]esser gesagt|[Mm]ejor dicho|[Pp]lutôt)"
 )
 _SAID = re.compile(rf"\b(?:{_STRONG})")
 _TURNED = re.compile(rf"\b(?:{_WEAK})\b")
@@ -41,23 +45,23 @@ _LEADS = re.compile(
 _SENTENCE = re.compile(r"[.!?:;]\W*\s+")
 
 
-def _marks(line: str) -> tuple[list[int], list[int], int]:
-    """(where it denies its own question, where it says that it corrects itself, how often it turns) in one line."""
+def _marks(line: str) -> tuple[list[int], list[int], bool]:
+    """(where it denies its own words, where it says that it corrects itself, whether that is enough) in one line."""
     if _SPOKEN.match(line):
-        return [], [], 0
+        return [], [], False
     plain = _QUOTED.sub(lambda m: " " * len(m.group(0)), line)
     # "Do I need a licence? No, ..." is a question of the reader's: nothing stands before it in its line.
-    denied = [m.start() for m in _ASKED.finditer(plain) if _LEADS.search(plain[: m.start()])]
-    return denied, [m.start() for m in _SAID.finditer(plain)], len(_TURNED.findall(plain))
-
-
-def _sure(line: str) -> bool:
-    denied, said, turned = _marks(line)
-    return (
+    asked = [m.start() for m in _ASKED.finditer(plain) if _LEADS.search(plain[: m.start()])]
+    dropped = [m.start() for m in _DROPPED.finditer(plain)]
+    said = [m.start() for m in _SAID.finditer(plain)]
+    denied = sorted([*asked, *dropped])
+    enough = (
         len(denied) >= 3
+        or len(dropped) >= 2
         or len(said) >= 2
-        or (len(denied) + len(said) >= 2 and bool(said or turned))
+        or (len(denied) + len(said) >= 2 and bool(said or _TURNED.search(plain)))
     )
+    return denied, said, enough
 
 
 def find(answer: str) -> tuple[int, bool]:
@@ -66,12 +70,12 @@ def find(answer: str) -> tuple[int, bool]:
         return -1, False
     lines = answer[-_CHARS:].split("\n")
     line = lines[-1]
-    denied, said, _ = _marks(line)
+    denied, said, enough = _marks(line)
     if not denied and not said:
         return -1, False
     # One in each paragraph, paragraph after paragraph, is the same as many in one.
     others = [one for one in lines[:-1] if one.strip()][-_LINES:]
-    certain = _sure(line) or sum(any(_marks(one)[:2]) for one in others) >= 2
+    certain = enough or sum(any(_marks(one)[:2]) for one in others) >= 2
     first = min(denied + said)
     ends = [m.end() for m in _SENTENCE.finditer(line[:first])]
     return len(answer) - len(line) + (ends[-1] if ends else 0), certain
