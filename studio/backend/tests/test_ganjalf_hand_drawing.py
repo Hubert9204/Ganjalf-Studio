@@ -3,11 +3,15 @@
 comes from the checked wires, and an answer that draws its own is told so, once."""
 
 import json
+import sys
+from pathlib import Path
 
 import pytest
 
 from core.engineering import connections, wiring
 from core.inference import hand_drawing
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 PARTS = [
     {"ref": "B1", "type": "supply", "label": "alimentatore", "volts": 12, "amps": 3, "pins": {"+": "12V", "-": "GND"}},

@@ -568,6 +568,7 @@ from utils.process_lifetime import is_signalable_pid as _is_signalable_pid
 from utils.process_lifetime import spawn_on_lifetime_thread as _spawn_on_lifetime_thread
 from core.inference import code_slips as _code_slips
 from core.inference import hand_drawing as _hand_drawing
+from core.inference import second_thoughts as _second_thoughts
 from core.inference import thought_loops as _thought_loops
 from core.inference.tool_call_parser import (
     BUDGET_EXHAUSTED_NUDGE,
@@ -41832,6 +41833,7 @@ class LlamaCppBackend:
         _forced_tool_call_pending = False
         _answer_loop_nudges = 0
         _slip_resumes = 0
+        _doubts_told = 0
         _silent_ends = 0
         _code_read_again = False
         _drawing_read = False
@@ -42435,6 +42437,7 @@ class LlamaCppBackend:
                 _answer_loop_cut = False
                 _slip_at = -1
                 _slip_held = False
+                _doubt_at = -1
                 _other_language = False
                 _held_for_language = False
                 _last_emitted = ""
@@ -42644,6 +42647,13 @@ class LlamaCppBackend:
                                                 yield {"type": "content", "text": cleaned}
                                     elif _close_streamed_think():
                                         yield {"type": "content", "text": cumulative_display}
+                                    if _slip_held and not _suppress_visible_output:
+                                        # A sentence kept back while it was not clear: a tool comes, it is said.
+                                        _slip_held = False
+                                        cleaned = _strip_tool_markup_streaming(cumulative_display)
+                                        if len(cleaned) > len(_last_emitted):
+                                            _last_emitted = cleaned
+                                            yield {"type": "content", "text": cleaned}
                                     for tc_d in tc_deltas:
                                         idx = tc_d.get("index", 0)
                                         tc_id = tc_d.get("id")
@@ -42891,6 +42901,26 @@ class LlamaCppBackend:
                                             logger.info(
                                                 "Answer slipped into the same few words at %d chars",
                                                 _slip_from,
+                                            )
+                                    # A name given and denied, and another: the model does not know, and thinks
+                                    # aloud in the answer (second_thoughts.py). Kept from the page while it is
+                                    # not certain, until its line ends.
+                                    if (
+                                        thread_id
+                                        and detect_state == _S_STREAMING
+                                        and not _slip_held
+                                        and not _answer_loop_cut
+                                        and _doubts_told < _second_thoughts.MAX_INTERRUPTIONS
+                                    ):
+                                        _doubt_from, _doubted = _second_thoughts.find(content_accum)
+                                        _slip_held = _doubt_from >= 0
+                                        if _doubted:
+                                            _doubt_at = _doubt_from
+                                            _iter_finish_reason = "stop"
+                                            raw_buf = "data: [DONE]\n"
+                                            logger.info(
+                                                "The answer takes back what it says, from %d chars",
+                                                _doubt_from,
                                             )
                                     if (
                                         active_tools
@@ -43295,7 +43325,12 @@ class LlamaCppBackend:
 
                 # ── STREAMING path: no tool call ──
                 if detect_state == _S_STREAMING:
-                    if _slip_held and _slip_at < 0 and not _suppress_visible_output:
+                    if (
+                        _slip_held
+                        and _slip_at < 0
+                        and _doubt_at < 0
+                        and not _suppress_visible_output
+                    ):
                         # It ended there, "ha ha ha": words like the others.
                         _last_emitted = _strip_tool_markup_streaming(cumulative_display)
                         yield {"type": "content", "text": _last_emitted}
@@ -43405,6 +43440,56 @@ class LlamaCppBackend:
                                 yield {"type": "status", "text": ""}
                                 yield {"type": "status", "text": _ANSWER_LOOP_STATUS}
                                 continue
+
+                        # ── Ganjalf: go on from before what the model was guessing and taking back ──
+                        if _doubt_at >= 0 and not tool_calls_acc:
+                            _doubts_told += 1
+                            _kept_d = content_accum[:_doubt_at].rstrip()
+                            _cand_d = list(conversation)
+                            if _kept_d:
+                                append_assistant_turn(
+                                    _cand_d,
+                                    {"role": "assistant", "content": _kept_d},
+                                    continue_final_message = continue_final_message,
+                                )
+                            _cand_d.append(
+                                {
+                                    "role": "user",
+                                    "content": _second_thoughts.note(
+                                        "web_search" in (_enabled_tool_names or ()),
+                                        keep_to_language(_asked_messages),
+                                    ),
+                                }
+                            )
+                            _fu_d = _backfill_usage_from_timings(_iter_usage, _iter_timings) or {}
+                            _cap_left_d = _loop_budget_left(
+                                _fu_d.get("completion_tokens", 0) or len(content_accum) // 4
+                            )
+                            if _cap_left_d != 0 and _loop_continuation_fits(
+                                _cand_d, safe_tools, _reasoning_kw
+                            ):
+                                conversation[:] = _cand_d
+                                continue_final_message = False
+                                if _cap_left_d is not None:
+                                    _continuation_max_tokens = _cap_left_d
+                                _accumulated_completion_tokens += _fu_d.get("completion_tokens", 0)
+                                _it_d = _iter_timings or {}
+                                _accumulated_predicted_ms += _it_d.get("predicted_ms", 0)
+                                _accumulated_predicted_n += _it_d.get("predicted_n", 0)
+                                if _continuation_credits < _MAX_CONTINUATION_CREDITS:
+                                    _continuation_credits += 1
+                                if _last_emitted and not _suppress_visible_output:
+                                    # The words before the first doubt may be on the page already.
+                                    _shown_more = not _last_emitted.rstrip().endswith(_kept_d[-40:])
+                                    yield {
+                                        "type": "content",
+                                        "text": _last_emitted
+                                        + (" …\n\n" if _shown_more else "\n\n"),
+                                    }
+                                yield {"type": "status", "text": ""}
+                                yield {"type": "status", "text": _CONTINUE_TRUNCATED_ANSWER_STATUS}
+                                continue
+                            _doubt_at = -1
 
                         # ── Continue an answer the window cut in half ──
                         # Answer cut by the window: continue it via continue_final_message so it
