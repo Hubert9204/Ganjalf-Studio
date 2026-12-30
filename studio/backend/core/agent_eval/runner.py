@@ -192,7 +192,7 @@ def run_task(
         metrics["version"] = version_with_commit()
         if task.category == cases.CATEGORY:
             metrics["said"] = report[:4_000]  # to see whether the case or the answer is wrong
-            metrics["missing"], metrics["unwanted"] = cases.judged(task, report)
+            metrics.update(cases.judged(task, report))
         return passed, metrics
     finally:
         try:
@@ -320,7 +320,9 @@ def run_suite(
             )
             if store:
                 db.add_eval_result(suite_id, model, task.id, task.category, repeat, passed, metrics)
-            emit(f"{'PASS' if passed else 'FAIL'}  {task.id}  {metrics['seconds']:.0f} s")
+            unsure = not passed and "undetermined" in metrics and cases.undetermined(metrics)
+            outcome = "PASS" if passed else "UNDETERMINED" if unsure else "FAIL"
+            emit(f"{outcome}  {task.id}  {metrics['seconds']:.0f} s")
             if not passed:
                 emit(f"      {why_not(metrics.get('problem'))}")
     return results

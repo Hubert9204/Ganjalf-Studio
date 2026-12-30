@@ -10,9 +10,9 @@ from __future__ import annotations
 
 import json
 import re
-import unicodedata
 from typing import Any, Iterable
 
+from . import said
 from .tasks import EvalTask
 
 CATEGORY = "reported"
@@ -100,7 +100,7 @@ def _lines(value: Any) -> tuple[str, ...]:
     lines = tuple(line.strip() for line in value if isinstance(line, str) and line.strip())
     if len(lines) != len(value) or any(len(line) > LONGEST_LINE for line in lines):
         raise ValueError(f"each line is a text of at most {LONGEST_LINE} characters")
-    if any(not any(_tokens(part) for part in line.split("|")) for line in lines):
+    if any(not any(said.tokens(part) for part in line.split("|")) for line in lines):
         raise ValueError("a line has nothing that can be looked for")
     return lines
 
@@ -132,62 +132,40 @@ def read_file(path: str) -> EvalTask:
 
 # --- what an answer says ---------------------------------------------------------------------------
 
-_RAISED = str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺", "0123456789-+")
-_SAME = str.maketrans(
-    {
-        "−": "-",
-        "–": "-",
-        "·": "*",
-        "⋅": "*",
-        "×": "*",
-        "µ": "μ",
-        "’": "'",
-        "\u00a0": " ",
-        "\u202f": " ",
-    }
-)
-
-
-def _plain(text: str) -> str:
-    text = re.sub(r"[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+", lambda m: "^" + m[0].translate(_RAISED), text)
-    text = re.sub(r"\\(?:cdot|times)\b", "*", text)
-    text = re.sub(r"\\(?:text|mathrm|mathbf|left|right|boxed)\b|\\[,;:! ]|[{}$`]|\*\*|__", "", text)
-    text = unicodedata.normalize("NFKC", text.translate(_SAME)).casefold()
-    return re.sub(r"(?<=\d),(?=\d)", ".", text)
-
-
-def _tokens(text: str) -> list[str]:
-    return re.findall(r"\d+(?:\.\d+)*|[^\W\d_]+|[^\w\s]", _plain(text))
-
-
-def _pattern(wanted: str) -> str:
-    tokens = _tokens(wanted)
-    first, last = tokens[0], tokens[-1]
-    start = r"(?<![\d.])" if first[0].isdigit() else r"(?<![^\W\d_])" if first[0].isalpha() else ""
-    end = r"(?!\d|\.\d)" if last[-1].isdigit() else r"(?![^\W_])" if last[-1].isalpha() else ""
-    return start + r"\s*".join(map(re.escape, tokens)) + end
-
 
 def says(answer: str, wanted: str) -> bool:
-    """Whether the answer says it, however it writes numbers, powers and spaces. A line may hold more
-    ways to say the same thing, divided by ``|``."""
-    plain = _plain(answer)
-    return any(
-        re.search(_pattern(part), plain) is not None for part in wanted.split("|") if _tokens(part)
-    )
+    """Whether the answer surely says it, however it writes numbers, powers and spaces."""
+    return said.verdict(answer, wanted) == said.YES
 
 
-def judged(task: EvalTask, answer: str) -> tuple[list[str], list[str]]:
-    """(what the answer had to say and does not, what it says and must not)."""
-    return (
-        [line for line in task.says if not says(answer, line)],
-        [line for line in task.never_says if says(answer, line)],
-    )
+def judged(task: EvalTask, answer: str) -> dict[str, list[str]]:
+    """``missing``: what the answer had to say and does not; ``unwanted``: what it says and must not;
+    ``undetermined``: what no rule can tell, for a person to look at."""
+    must = {line: said.verdict(answer, line) for line in task.says}
+    never = {line: said.verdict(answer, line) for line in task.never_says}
+    return {
+        "missing": [line for line, found in must.items() if found == said.NO],
+        "unwanted": [line for line, found in never.items() if found == said.YES],
+        "undetermined": [
+            line for line, found in [*must.items(), *never.items()] if found == said.UNCLEAR
+        ],
+    }
+
+
+def undetermined(found: dict[str, list[str]]) -> bool:
+    """Nothing is surely wrong, and something cannot be told: neither passed nor failed."""
+    return bool(found["undetermined"]) and not found["missing"] and not found["unwanted"]
 
 
 def problem(task: EvalTask, answer: str) -> str:
-    missing, unwanted = judged(task, answer)
-    parts = [f"the answer does not say: {'; '.join(missing)}"] if missing else []
-    if unwanted:
-        parts.append(f"the answer says: {'; '.join(unwanted)}")
+    found = judged(task, answer)
+    parts = [
+        f"{what}: {'; '.join(found[name])}"
+        for name, what in (
+            ("missing", "the answer does not say"),
+            ("unwanted", "the answer says"),
+            ("undetermined", "a person has to tell whether the answer says"),
+        )
+        if found[name]
+    ]
     return ". ".join(parts)

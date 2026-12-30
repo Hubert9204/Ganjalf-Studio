@@ -457,6 +457,8 @@ export const fr = {
     caseFailed: "Échoué",
     caseMissing: "Il manque : {lines}",
     caseUnwanted: "Elle dit : {lines}",
+    caseUnsure: "À vérifier vous-même",
+    caseUndetermined: "Impossible de savoir automatiquement si elle dit : {lines}",
   },
   chatUi: {
     pkTitle: "Découvrez le nouveau sélecteur de modèles",

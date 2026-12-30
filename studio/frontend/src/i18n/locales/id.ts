@@ -457,6 +457,8 @@ export const id = {
     caseFailed: "Tidak lulus",
     caseMissing: "Kurang: {lines}",
     caseUnwanted: "Menyebut: {lines}",
+    caseUnsure: "Periksa sendiri",
+    caseUndetermined: "Tidak bisa dipastikan otomatis apakah menyebut: {lines}",
   },
   chatUi: {
     pkTitle: "Kenali pemilih model yang baru",

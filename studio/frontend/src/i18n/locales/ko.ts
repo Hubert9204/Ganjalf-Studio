@@ -457,6 +457,8 @@ export const ko = {
     caseFailed: "통과하지 못함",
     caseMissing: "빠진 내용: {lines}",
     caseUnwanted: "들어 있는 내용: {lines}",
+    caseUnsure: "직접 확인하세요",
+    caseUndetermined: "다음 내용을 말하는지 자동으로 판단할 수 없음: {lines}",
   },
   chatUi: {
     pkTitle: "새로운 모델 선택기",

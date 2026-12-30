@@ -454,6 +454,8 @@ export const it = {
     caseFailed: "Non superato",
     caseMissing: "Manca: {lines}",
     caseUnwanted: "Dice: {lines}",
+    caseUnsure: "Da controllare a mano",
+    caseUndetermined: "Non si può stabilire in automatico se dice: {lines}",
   },
   chatUi: {
     pkTitle: "Scegliere il modello è più comodo",

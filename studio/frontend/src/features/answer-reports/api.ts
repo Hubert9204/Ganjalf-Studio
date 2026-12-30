@@ -70,6 +70,8 @@ export interface ReportCase {
     version: string | null;
     missing: string[];
     unwanted: string[];
+    /** What the rules could not tell: a person looks at the answer. */
+    undetermined: string[];
     said: string;
   }[];
 }

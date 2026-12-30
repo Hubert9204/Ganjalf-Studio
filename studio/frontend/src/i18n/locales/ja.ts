@@ -458,6 +458,8 @@ export const ja = {
     caseFailed: "不合格",
     caseMissing: "不足: {lines}",
     caseUnwanted: "含まれている: {lines}",
+    caseUnsure: "ご自身で確認してください",
+    caseUndetermined: "次の内容を述べているか自動では判定できません: {lines}",
   },
   chatUi: {
     pkTitle: "新しいモデル選択",

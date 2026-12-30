@@ -457,6 +457,8 @@ export const cs = {
     caseFailed: "Nesplněno",
     caseMissing: "Chybí: {lines}",
     caseUnwanted: "Říká: {lines}",
+    caseUnsure: "Zkontrolujte sami",
+    caseUndetermined: "Nelze automaticky určit, zda říká: {lines}",
   },
   chatUi: {
     pkTitle: "Seznamte se s novým výběrem modelu",

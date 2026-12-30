@@ -15,6 +15,14 @@ const lines = (text: string) =>
     .map((line) => line.trim())
     .filter(Boolean);
 
+/** Right, wrong, or for a person to tell: nothing is surely wrong and the rules could not decide. */
+const outcome = ({ passed, missing, unwanted, undetermined }: ReportCase["runs"][number]) => {
+  if (passed) return "answerReports.casePassed";
+  return undetermined.length > 0 && missing.length + unwanted.length === 0
+    ? "answerReports.caseUnsure"
+    : "answerReports.caseFailed";
+};
+
 /** A reported answer as a question that can be asked again, and whether the answer is right this time. */
 export function ReportCasePanel({ reportId }: { reportId: string }) {
   const t = useT();
@@ -155,7 +163,7 @@ export function ReportCasePanel({ reportId }: { reportId: string }) {
       {found.runs.map((result) => (
         <details key={result.createdAt} className="rounded-lg border border-border/60 px-3 py-2">
           <summary className="cursor-pointer">
-            {t(result.passed ? "answerReports.casePassed" : "answerReports.caseFailed")} ·{" "}
+            {t(outcome(result))} ·{" "}
             {new Date(result.createdAt).toLocaleString()} · {result.model}
             {result.version ? ` · ${result.version}` : ""}
           </summary>
@@ -164,6 +172,11 @@ export function ReportCasePanel({ reportId }: { reportId: string }) {
           )}
           {result.unwanted.length > 0 && (
             <p className="pt-1">{t("answerReports.caseUnwanted", { lines: result.unwanted.join("; ") })}</p>
+          )}
+          {result.undetermined.length > 0 && (
+            <p className="pt-1">
+              {t("answerReports.caseUndetermined", { lines: result.undetermined.join("; ") })}
+            </p>
           )}
           <p className="max-h-60 overflow-auto whitespace-pre-wrap break-words pt-1 text-muted-foreground">
             {result.said}

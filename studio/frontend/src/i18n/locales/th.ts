@@ -457,6 +457,8 @@ export const th = {
     caseFailed: "ไม่ผ่าน",
     caseMissing: "ขาด: {lines}",
     caseUnwanted: "มีระบุ: {lines}",
+    caseUnsure: "โปรดตรวจสอบเอง",
+    caseUndetermined: "ระบุอัตโนมัติไม่ได้ว่าคำตอบกล่าวถึง: {lines} หรือไม่",
   },
   chatUi: {
     pkTitle: "พบกับตัวเลือกโมเดลใหม่",

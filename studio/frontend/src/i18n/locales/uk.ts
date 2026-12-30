@@ -457,6 +457,8 @@ export const uk = {
     caseFailed: "Не пройдено",
     caseMissing: "Бракує: {lines}",
     caseUnwanted: "Є зайве: {lines}",
+    caseUnsure: "Перевірте самі",
+    caseUndetermined: "Неможливо автоматично визначити, чи сказано: {lines}",
   },
   chatUi: {
     pkTitle: "Новий вибір моделі",

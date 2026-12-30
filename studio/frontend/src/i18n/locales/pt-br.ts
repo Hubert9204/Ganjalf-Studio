@@ -457,6 +457,8 @@ export const ptBR = {
     caseFailed: "Não aprovado",
     caseMissing: "Falta: {lines}",
     caseUnwanted: "Diz: {lines}",
+    caseUnsure: "Confira você mesmo",
+    caseUndetermined: "Não dá para saber automaticamente se ela diz: {lines}",
   },
   chatUi: {
     pkTitle: "Conheça o novo seletor de modelos",

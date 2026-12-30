@@ -457,6 +457,8 @@ export const ar = {
     caseFailed: "لم تنجح",
     caseMissing: "ينقص: {lines}",
     caseUnwanted: "تذكر: {lines}",
+    caseUnsure: "تحقّق بنفسك",
+    caseUndetermined: "يتعذّر تلقائيًا تحديد ما إذا كانت الإجابة تقول: {lines}",
   },
   chatUi: {
     pkTitle: "تعرّف على أداة اختيار النموذج الجديدة",

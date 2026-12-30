@@ -457,6 +457,8 @@ export const ru = {
     caseFailed: "Не пройден",
     caseMissing: "Не хватает: {lines}",
     caseUnwanted: "Есть лишнее: {lines}",
+    caseUnsure: "Проверьте сами",
+    caseUndetermined: "Нельзя автоматически определить, сказано ли: {lines}",
   },
   chatUi: {
     pkTitle: "Новый выбор модели",

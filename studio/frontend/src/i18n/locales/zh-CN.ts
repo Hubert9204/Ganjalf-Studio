@@ -457,6 +457,8 @@ export const zhCN = {
     caseFailed: "未通过",
     caseMissing: "缺少：{lines}",
     caseUnwanted: "出现了：{lines}",
+    caseUnsure: "请自行核对",
+    caseUndetermined: "无法自动判断是否说了：{lines}",
   },
   chatUi: {
     pkTitle: "全新的模型选择器",

@@ -457,6 +457,8 @@ export const hi = {
     caseFailed: "असफल",
     caseMissing: "कमी: {lines}",
     caseUnwanted: "इसमें है: {lines}",
+    caseUnsure: "खुद जाँचें",
+    caseUndetermined: "अपने-आप तय नहीं हो सकता कि इसमें कहा गया है: {lines}",
   },
   chatUi: {
     pkTitle: "नया मॉडल पिकर देखें",

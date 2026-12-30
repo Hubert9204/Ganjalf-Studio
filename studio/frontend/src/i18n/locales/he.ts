@@ -457,6 +457,8 @@ export const he = {
     caseFailed: "לא עבר",
     caseMissing: "חסר: {lines}",
     caseUnwanted: "נאמר: {lines}",
+    caseUnsure: "יש לבדוק ידנית",
+    caseUndetermined: "לא ניתן לקבוע אוטומטית אם נאמר: {lines}",
   },
   chatUi: {
     pkTitle: "הכירו את בורר המודלים החדש",

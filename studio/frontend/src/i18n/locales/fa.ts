@@ -457,6 +457,8 @@ export const fa = {
     caseFailed: "رد",
     caseMissing: "کم دارد: {lines}",
     caseUnwanted: "می‌گوید: {lines}",
+    caseUnsure: "خودتان بررسی کنید",
+    caseUndetermined: "نمی‌توان به‌طور خودکار مشخص کرد که می‌گوید: {lines}",
   },
   chatUi: {
     pkTitle: "با انتخابگر جدید مدل آشنا شوید",

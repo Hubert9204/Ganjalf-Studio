@@ -156,7 +156,8 @@ def test_the_case_is_asked_again_and_says_what_was_missing(client, monkeypatch):
     report = reported()
     body = {"question": report["question"], "must": ["1,59 kHz"], "mustNot": ["10 kHz"]}
     name = client.put(f"/r/{report['id']}/case", json = body).json()["case"]["id"]
-    answers = iter(["Sono 10 kHz.", "Sono 1,59 kHz, non 10 kHz.", "Sono 1.59 kHz."])
+    # The last names 10 kHz to deny it: the answer is right. It used to count as wrong.
+    answers = iter(["Sono 10 kHz.", "Sono più di 1,59 kHz.", "Sono 1.59 kHz, non 10 kHz."])
 
     def model(_base, _headers, payload, *_args, **_more):
         assert report["question"] in json.dumps(payload, ensure_ascii = False)
@@ -186,8 +187,9 @@ def test_the_case_is_asked_again_and_says_what_was_missing(client, monkeypatch):
     assert [run["passed"] for run in runs] == [True, False, False]
     assert runs[0]["version"].endswith("abcdef12")  # which code it was: "GitHub main" never changes
     assert (runs[2]["missing"], runs[2]["unwanted"]) == (["1,59 kHz"], ["10 kHz"])
-    assert (runs[1]["missing"], runs[1]["unwanted"]) == ([], ["10 kHz"])
-    assert runs[1]["said"].startswith("Sono 1,59")
+    assert (runs[1]["missing"], runs[1]["unwanted"]) == ([], [])
+    assert runs[1]["undetermined"] == ["1,59 kHz"] and "UNDETERMINED" in "".join(said)
+    assert runs[1]["said"].startswith("Sono più di 1,59")
     # Reported answers do not change how the models compare in the benchmark.
     assert client.get("/a/evals").json()["comparison"] == {}
 

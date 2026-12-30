@@ -99,6 +99,7 @@ def get_report_case(report_id: str):
                     "version": run["metrics"].get("version"),
                     "missing": run["metrics"].get("missing") or [],
                     "unwanted": run["metrics"].get("unwanted") or [],
+                    "undetermined": run["metrics"].get("undetermined") or [],
                     "said": run["metrics"].get("said") or "",
                 }
                 for run in reversed(agent_work_db.eval_results(task = name))

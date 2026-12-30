@@ -454,6 +454,8 @@ export const sv = {
     caseFailed: "Inte godkänt",
     caseMissing: "Saknas: {lines}",
     caseUnwanted: "Det säger: {lines}",
+    caseUnsure: "Kontrollera själv",
+    caseUndetermined: "Det går inte att avgöra automatiskt om det säger: {lines}",
   },
   chatUi: {
     pkTitle: "Möt den nya modellväljaren",

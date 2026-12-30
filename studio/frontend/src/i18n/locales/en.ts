@@ -454,6 +454,8 @@ export const en = {
     caseFailed: "Not passed",
     caseMissing: "Missing: {lines}",
     caseUnwanted: "It says: {lines}",
+    caseUnsure: "To be checked by you",
+    caseUndetermined: "The rules cannot tell whether it says: {lines}",
   },
   chatUi: {
     pkTitle: "Meet the new model picker",

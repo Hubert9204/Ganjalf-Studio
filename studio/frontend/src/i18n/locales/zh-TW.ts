@@ -457,6 +457,8 @@ export const zhTW = {
     caseFailed: "未通過",
     caseMissing: "缺少：{lines}",
     caseUnwanted: "出現了：{lines}",
+    caseUnsure: "請自行核對",
+    caseUndetermined: "無法自動判斷是否說了：{lines}",
   },
   chatUi: {
     pkTitle: "全新的模型選擇器",

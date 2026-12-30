@@ -457,6 +457,8 @@ export const vi = {
     caseFailed: "Không đạt",
     caseMissing: "Thiếu: {lines}",
     caseUnwanted: "Có nói: {lines}",
+    caseUnsure: "Hãy tự kiểm tra",
+    caseUndetermined: "Không thể tự động xác định câu trả lời có nói: {lines}",
   },
   chatUi: {
     pkTitle: "Làm quen với bộ chọn mô hình mới",

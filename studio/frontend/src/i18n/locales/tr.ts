@@ -457,6 +457,8 @@ export const tr = {
     caseFailed: "Geçmedi",
     caseMissing: "Eksik: {lines}",
     caseUnwanted: "Şunu söylüyor: {lines}",
+    caseUnsure: "Kendiniz kontrol edin",
+    caseUndetermined: "Şunu söyleyip söylemediği otomatik belirlenemiyor: {lines}",
   },
   chatUi: {
     pkTitle: "Yeni model seçiciyle tanışın",

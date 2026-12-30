@@ -457,6 +457,8 @@ export const nl = {
     caseFailed: "Niet geslaagd",
     caseMissing: "Ontbreekt: {lines}",
     caseUnwanted: "Er staat: {lines}",
+    caseUnsure: "Zelf controleren",
+    caseUndetermined: "Niet automatisch vast te stellen of er staat: {lines}",
   },
   chatUi: {
     pkTitle: "Maak kennis met de nieuwe modelkiezer",
