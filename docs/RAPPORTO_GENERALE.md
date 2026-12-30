@@ -61,7 +61,7 @@ Il 28 dicembre alle 02:12 il ramo di Engineering Studio è entrato in `main` (`7
 
 ## 30 dicembre
 
-Versioni installate: `36b78d99` la notte, `7913669d` alle 15:07, `41b1602b` alle 15:58. La mattina le prove sono passate dal tunnel, con l'account di prova; il pomeriggio su localhost, perché serve un nuovo accesso. Dopo l'aggiornamento delle 15:07 Cloudflare ha creato un indirizzo e in dieci minuti non l'ha pubblicato; dopo quello delle 15:58 ce ne ha messi circa otto.
+Versioni installate: `36b78d99` la notte, `7913669d` alle 15:07, `41b1602b` alle 15:58, `afa9a38f` alle 16:49. La mattina le prove sono passate dal tunnel, con l'account di prova; il pomeriggio su localhost, perché serve un nuovo accesso. Dopo l'aggiornamento delle 15:07 Cloudflare ha creato un indirizzo e in dieci minuti non l'ha pubblicato; dopo quello delle 15:58 ce ne ha messi circa otto; dopo quello delle 16:49 due avvii di fila sono falliti allo stesso modo (riga A14).
 
 | Che cosa | Prima | Adesso | Commit | Prova dal vivo |
 |---|---|---|---|---|
@@ -80,8 +80,10 @@ Versioni installate: `36b78d99` la notte, `7913669d` alle 15:07, `41b1602b` alle
 | Pulsanti sotto codice, tabelle e file; errori dell'accesso remoto (H1) | in inglese | in 25 lingue | `e790b4c7`, `81010da8` | i pulsanti sì, gli errori no |
 
 | Ripensamenti lasciati nella risposta (D25) | nomi dati e negati per trenta righe, in un riassunto a memoria | la risposta viene fermata lì e ripresa da prima: il modello cerca, o dice che cosa non sa | `41b1602b`, `7c4088b4` | difetto visto due volte; correzione no |
-| Film fermo dopo la musica (B16) | se Qwen l'aveva caricato un ospite, il film del proprietario si interrompeva, con un messaggio che dava la colpa a un riavvio | il modello torna anche mentre una risposta lo aspetta | `ba415b3d` | difetto visto dal vivo e riprodotto in un test; correzione no |
+| Film fermo dopo la musica (B16) | se Qwen l'aveva caricato un ospite, il film del proprietario si interrompeva, con un messaggio che dava la colpa a un riavvio | il modello torna anche mentre una risposta lo aspetta | `ba415b3d` | sì, su `afa9a38f`: Qwen caricato dall'account di prova, una musica chiesta dal proprietario, la risposta arrivata in fondo |
 | Di che cosa è fatto un film (F2) | «mixati con SoundCraft», ed era FFmpeg | l'elenco viene dalle registrazioni | `d55982dd` | sì: un video di auguri di 15 secondi da una frase, con quello che dice confrontato con le registrazioni |
+| Accesso remoto che non parte (A14) | dopo dieci minuti un tunnel già collegato veniva buttato via | aspetta mezz'ora: altri utenti segnalano nomi comparsi dopo 22 minuti | `b287eac5` | no |
+| Pagina web lunga (D26) | ferma a 16.000 caratteri, senza modo di avere il resto; Wikipedia rispondeva «troppe richieste» | si legge a parti fino in fondo; a Wikimedia Ganjalf dice il suo nome | `24180cfb` | difetto visto dal vivo; correzione no |
 | Avviso alla fine di ogni caricamento (H1) | in inglese | in 25 lingue, con i numeri | `ba415b3d` | no |
 
 **Dal tunnel, la mattina.** Un programma con la sua guida e un volantino con un filmato: riusciti. Le staffe no (riga sopra). Lo stesso account aperto insieme dal tunnel e dal PC: chi non ha scritto vede la risposta arrivare parola per parola, in tutti e due i versi, e lo Stop dato dal tunnel ferma la risposta chiesta dall'altro. Erano però due schede dello stesso computer: un telefono vero manca.
@@ -92,9 +94,9 @@ Versioni installate: `36b78d99` la notte, `7913669d` alle 15:07, `41b1602b` alle
 
 **Account e credenziali.** Sul server ci sono due account di prova, tutti e due voluti: quello usato dal tunnel e quello creato per provare un utente davvero nuovo (B2). Gli altri sono di persone. La storia pubblica del repository è stata letta tutta cercando password di prova, indirizzi del tunnel, token e nomi degli account: niente.
 
-**Aggiornamenti del PC**, tutti con un solo segnale di arresto e server sano alla fine: `6b350fd804edd300131b604b`, da `36b78d99` a `7913669d`; `6b351be9c42a5a0013532e9e`, da `7913669d` a `41b1602b`.
+**Aggiornamenti del PC**, tutti con un solo segnale di arresto e server sano alla fine: `6b350fd804edd300131b604b`, da `36b78d99` a `7913669d`; `6b351be9c42a5a0013532e9e`, da `7913669d` a `41b1602b`; `6b3527eb547b540013df626b`, da `41b1602b` a `afa9a38f`.
 
-**Controlli su GitHub**, letti lavoro per lavoro: `7913669d` 43 riusciti e nessun rosso, uno annullato dall'invio seguente; `41b1602b` 47 riusciti, nessun rosso, tre di `Core zoo` ancora in corso all'ultima lettura.
+**Controlli su GitHub**, letti lavoro per lavoro: `7913669d` 43 riusciti e nessun rosso, uno annullato dall'invio seguente; `41b1602b` 47 riusciti, nessun rosso, tre di `Core zoo` ancora in corso all'ultima lettura; `afa9a38f` 46 riusciti, nessun rosso, due di `Core zoo` ancora in corso.
 
 ## 29 dicembre
 
