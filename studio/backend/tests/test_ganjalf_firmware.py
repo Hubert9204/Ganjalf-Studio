@@ -15,10 +15,31 @@ BLINK = """#include <Arduino.h>
 void setup() { pinMode(LED_BUILTIN, OUTPUT); }
 void loop() { digitalWrite(LED_BUILTIN, !digitalRead(LED_BUILTIN)); delay(500); }
 """
+PUMP = """#include <Arduino.h>
+unsigned long last = 0;
+bool on = false;
+void setup() { pinMode(7, OUTPUT); }
+void loop() {
+  if (on) {
+    if (millis() - last > 5000) { on = false; digitalWrite(7, LOW); last = millis(); }
+  } else if (analogRead(A0) > 600) {
+    if (millis() - last > 60000UL) { on = true; digitalWrite(7, HIGH); last = millis(); }
+    last = millis();  // again
+  }
+}
+"""
 BUILT = """Linking .pio/build/uno/firmware.elf
 RAM:   [=         ]   9.0% (used 184 bytes from 2048 bytes)
 Flash: [=         ]   6.1% (used 1956 bytes from 32256 bytes)
 """
+
+# What the simulated board shows of a program that moves its only output.
+RAN = {
+    "tries": {
+        "reads": [], "drives": ["D13"], "seconds": 600.0, "notes": [], "i2c": [], "floating": [],
+        "tries": [{"inputs": "nothing connected", "outputs": {"D13": ["HIGH at 0.000 s"]}}],
+    }
+}  # fmt: skip
 
 
 @pytest.fixture
@@ -40,9 +61,15 @@ def kit(monkeypatch, tmp_path):
         said = BUILT,
         code = 0,
         hexed = ":00000001FF\n",
+        shown = RAN,
+        second = (0, ""),
         **arguments,
     ):
         def run(argv, workdir, **options):
+            if argv[-2].endswith("firmware_run.py"):
+                return 0, json.dumps(shown)
+            if "-c" in argv[3:]:  # the second build, the one to be run here
+                return second
             ran.append(argv)
             assert options["read_only"] == (os.path.realpath(firmware_install.folder()),)
             build = Path(argv[argv.index("-d") + 1], ".pio", "build", "uno")
@@ -72,6 +99,91 @@ def test_a_build_says_how_full_the_board_is_and_that_nothing_was_loaded(kit):
     assert "Nothing was loaded on a board" in said["next"]
     full = kit.go(said = BUILT.replace("used 184 bytes", "used 1800 bytes"))
     assert "nearly full" in full["next"]
+
+
+def _test(**more):
+    return {"name": "t", "seconds": 5, "expect": [{"pin": 13, "is": "HIGH", "at_s": 1}], **more}
+
+
+def test_what_compiled_what_ran_and_what_was_shown_are_said_apart(kit):
+    said = kit.go()
+    assert said["ok"] and said["checked"] == {
+        "compiled": True,
+        "on_a_real_board": False,
+        "simulated": "1 runs of 600.0 s, without the real parts",
+        "does_what_was_asked": False,
+    }
+    assert "nobody has checked that it does what the user asked" in said["next"]
+    passed = {"test": "t", "passed": True, "simulated_s": 5, "outputs": {}}
+    half = kit.go(tests = [_test()], shown = {**RAN, "tests": [passed], "seen": {"D13": [True]}})
+    assert half["checked"]["not_shown_by_a_test"] == ["D13 off"]
+    assert half["ok"] and not half["checked"]["does_what_was_asked"]
+    whole = kit.go(
+        tests = [_test()], shown = {**RAN, "tests": [passed], "seen": {"D13": [False, True]}}
+    )
+    assert whole["checked"]["does_what_was_asked"] and "firmware/led/tests.json" in whole["files"]
+    failed = {
+        **passed,
+        "passed": False,
+        "failed": [{"expected": "D13 HIGH at 1 s", "found": "LOW"}],
+    }
+    wrong = kit.go(tests = [_test()], shown = {**RAN, "tests": [failed]})
+    assert not wrong["ok"] and "1 of 1 tests fail" in wrong["next"]
+    never = {"tries": {**RAN["tries"], "notes": ["NEVER MOVES: D13 is always LOW"]}}
+    assert kit.go(tests = [], shown = never)["next"].startswith("NEVER MOVES")
+
+
+@pytest.mark.parametrize(
+    "shown, second",
+    [({"error": "no"}, (0, "")), (RAN, (1, "no space left")), ([], (0, ""))],
+)
+def test_a_program_that_was_not_run_is_not_said_to_work(kit, shown, second):
+    said = kit.go(shown = shown if shown else {}, second = second)
+    assert said["checked"]["simulated"] is False and "does_what_was_asked" not in said["checked"]
+    assert said["next"].startswith("It compiles, and it was not run: say so.")
+
+
+@pytest.mark.parametrize(
+    "wrong, said",
+    [
+        ({"expect": []}, "expects nothing"),
+        ({"expect": [{"pin": "D13", "is": "HIGH"}]}, "at_s or both"),
+        ({"expect": [{"pin": "D13", "is": "bright", "at_s": 1}]}, "is: HIGH, LOW"),
+        ({"expect": [{"pin": "the pump", "is": "HIGH", "at_s": 1}]}, "write D7"),
+        ({"inputs": [{"value": 3}]}, "has a pin, a function or a serial text"),
+        ({"inputs": [{"pin": "A0", "value": "wet"}]}, "0 to 1023"),
+        ({"seconds": 1e9}, "between 0 and"),
+        ({"inputs": "A0"}, "list of at most"),
+    ],
+)
+def test_a_test_that_cannot_be_read_says_why(kit, wrong, said):
+    assert said in kit.go(tests = [_test(**wrong)])["error"]
+
+
+def test_the_tests_as_the_simulator_takes_them():
+    (one,) = firmware.read_tests(
+        [
+            _test(
+                seconds = 1,
+                inputs = [
+                    {"pin": "A1", "value": 700, "at_s": 2},
+                    {"pin": "D2", "value": "low"},
+                    {"function": "dht.readTemperature()", "value": 21.5},
+                    {"serial": "on\n", "at_s": 3},
+                ],
+                expect = [{"pin": "d9", "is": "pwm", "from_s": 1, "to_s": 8}, {"serial_has": "OK"}],
+            )
+        ],
+        54,
+    )
+    assert one["inputs"] == {55: [[2_000_000, 700.0]], 2: [[0, 0]]}
+    assert one["functions"] == [
+        {"function": "readTemperature", "type": "float", "steps": [[0, 21.5]]}
+    ]
+    assert one["serial"] == [[3_000_000, "on\n"]] and one["seconds"] > 8
+    assert one["expect"][0] == {
+        "pin": 9, "is": "PWM", "from": 1_000_000, "to": 8_000_000, "told": "D9 PWM from 1 to 8 s",
+    }  # fmt: skip
 
 
 def test_nothing_asks_for_a_board_or_for_another_program(kit):
@@ -250,6 +362,33 @@ def test_every_package_is_pinned_with_its_hash():
     assert f"platformio=={firmware_install.VERSION} \\" in pinned
     assert all(l.endswith("\\") for l in pinned)
     assert all("@" in one for one in (firmware_install.PLATFORM, *firmware_install.TOOLS))
+
+
+@pytest.mark.skipif(not os.environ.get("GANJALF_TEST_PIO_HOME"), reason = "no real PlatformIO here")
+def test_the_real_program_runs_on_the_simulated_board(monkeypatch, tmp_path):
+    """The pump whose pause started again at every passage of loop(): it compiled, and never watered."""
+    monkeypatch.setenv("GANJALF_APPS_HOME", os.environ["GANJALF_TEST_PIO_HOME"])
+    dry = {
+        "name": "dry: it waters 5 s after the first minute",
+        "seconds": 80,
+        "inputs": [{"pin": "A0", "value": 800}],
+        "expect": [
+            {"pin": "D7", "is": "LOW", "from_s": 0, "to_s": 59},
+            {"pin": "D7", "is": "HIGH", "at_s": 62},
+            {"pin": "D7", "is": "LOW", "at_s": 70},
+        ],
+    }
+    given = {"name": "pump", "board": "uno", "files": {"src/main.cpp": PUMP}, "tests": [dry]}
+    wrong = firmware.simulate(given, str(tmp_path))
+    assert wrong["compiled"] and not wrong["ok"]
+    assert wrong["tests"][0]["failed"][0]["found"] == "at 62.000 s it is LOW"
+    assert "NEVER MOVES" in wrong["next"] and "D7 is always LOW" in wrong["next"]
+    mended = PUMP.replace("last = millis();  // again", "")
+    right = firmware.simulate(
+        {**given, "files": {"src/main.cpp": mended}, "tests": None}, str(tmp_path)
+    )
+    assert right["ok"] and right["checked"]["tests"] == "1 of 1 passed"  # the kept one
+    assert right["checked"]["does_what_was_asked"] and right["checked"]["on_a_real_board"] is False
 
 
 @pytest.mark.skipif(not os.environ.get("GANJALF_TEST_PIO_HOME"), reason = "no real PlatformIO here")
