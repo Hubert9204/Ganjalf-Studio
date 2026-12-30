@@ -18,6 +18,8 @@ GUESSES = [
     "Capitolo 2 — Il ponte: arriva il fabbro? No, è il sarto. Fermo:",
     # Seen later the same day: the thing begun, dropped after three dots and denied.
     "Capitolo 2 — Il ponte. Arriva il fantasma di Ansaldo... no, di Berta... In realtà",
+    "Capitolo 2 — Il ponte: qui il sarto... no, il fabbro... meglio:",
+    "Capitolo 2 — Il ponte. La fuga di Ansaldo? No: la sua, e quella del sarto? Meglio:",
     "Capitolo 2 — Il ponte. Arriva il sarto (Ansaldo... no, Berta... no)",
     "Capitolo 2 — Il ponte. Sto scrivendo in modo confuso. Lasciami riscrivere",
     "Capitolo 2 — Il ponte. Correggo: è la locanda. Devo fermarmi",
@@ -51,6 +53,7 @@ def test_once_in_every_paragraph_is_the_same():
         "MARIO: Vieni? No, aspetta... In realtà non lo so. Correggo: vengo.",
         "— È Berta? No — è Ansaldo? In realtà è tardi. Fermo: ascolta.",
         "Pensò a Berta... No, non sarebbe venuta. Chiuse la porta e aspettò l'alba.",
+        "Meglio: il pane di ieri. Il sale? No, quello c'è già.",
         "Uno, due, tre... e così via. No: i numeri pari si saltano.",
         "Il mugnaio era ricco? In realtà aveva solo debiti.",
         "In realtà il mulino è del paese. In realtà lo sanno tutti.",

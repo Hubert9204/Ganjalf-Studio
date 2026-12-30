@@ -18,7 +18,7 @@ _LINES, _CHARS = 8, 2400
 
 # It asks itself something and denies it: "Giampaolo? No - here he meets", "Runa? In fact".
 _NO = r"No|Nein|Non|Não|Nee"
-_WEAK = r"[Ii]n realtà|[Aa]ctually|[Ii]n fact|[Ee]n realidad|[Ee]n fait|[Ee]n réalité|[Ee]igentlich|[Tt]atsächlich|[Nn]a verdade"
+_WEAK = r"[Ii]n realtà|[Mm]eglio(?= dire|:)|[Bb]etter:|[Mm]ejor:|[Bb]esser:|[Aa]ctually|[Ii]n fact|[Ee]n realidad|[Ee]n fait|[Ee]n réalité|[Ee]igentlich|[Tt]atsächlich|[Nn]a verdade"
 _STRONG = (
     r"Fermo:|Fermiamoci|Correggo|[Mm]i correggo|[Cc]orreggiamoci|Facciamo (?:chiarezza|ordine)|Devo (?:fermarmi|"
     r"correggermi|essere onesto)|[Ll]asciami riscrivere|[Rr]iscrivo (?:tutto|meglio)|[Ss]to scrivendo in modo confuso|non voglio inventare|[Nn]on posso continuare a inventare|"
@@ -31,7 +31,7 @@ _ASKED = re.compile(
 )
 # It begins a thing, lets it drop and denies it: "the ghost of Ansaldo... no, of Berta... In fact".
 _DROPPED = re.compile(
-    rf"(?:\.\.\.|…)\W{{1,3}}(?:(?i:{_NO})(?:[,:]|\W*$|\s*\))|(?:{_WEAK})|[Mm]eglio dire|[Oo]r rather|[Bb]esser gesagt|[Mm]ejor dicho|[Pp]lutôt)"
+    rf"(?:\.\.\.|…)\W{{1,3}}(?:(?i:{_NO})(?:[,:]|\W*$|\s*\))|(?:{_WEAK})|[Oo]r rather|[Bb]esser gesagt|[Mm]ejor dicho|[Pp]lutôt)"
 )
 _SAID = re.compile(rf"\b(?:{_STRONG})")
 _TURNED = re.compile(rf"\b(?:{_WEAK})\b")
