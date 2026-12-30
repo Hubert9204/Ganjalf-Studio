@@ -384,28 +384,45 @@ def review_sheets(
     frames: list[dict],
     folder: str = "qc",
 ) -> list[str]:
-    """One labelled image per page (up to six scenes), using the actual exported film's frames."""
+    """One labelled image per page (up to six scenes), using the actual exported film's frames. As large as
+    the shape allows: an upright film was shown 162 pixels wide, and its captions were failed at random."""
     from PIL import Image, ImageDraw
     from core.creative.apps import paths as app_paths
 
     selected = in_review(frames)
+    sources = []
+    for frame in selected:
+        source = app_paths.resolve(
+            workdir, frame["path"], write = False, app = "ffmpeg", must_exist = True
+        )
+        if app_paths.project_relative(workdir, source) != frame["path"]:
+            raise QcError("review frame is not inside the project")
+        sources.append(source)
+    columns, across, down = 2, 512, 288
+    if sources:
+        with Image.open(sources[0]) as opened:
+            shape = opened.width / opened.height
+        if shape < 0.8:
+            columns, across, down = 3, 341, 606
+        elif shape < 1.3:
+            down = 512
     paths = []
     for offset in range(0, len(selected), 6):
         group = selected[offset : offset + 6]
-        sheet = Image.new("RGB", (1024, ((len(group) + 1) // 2) * 312), "#202020")
+        rows = -(-len(group) // columns)
+        sheet = Image.new("RGB", (1024, rows * (down + 24)), "#202020")
         draw = ImageDraw.Draw(sheet)
         for index, frame in enumerate(group):
-            x, y = (index % 2) * 512, (index // 2) * 312
-            source = app_paths.resolve(
-                workdir, frame["path"], write = False, app = "ffmpeg", must_exist = True
-            )
-            if app_paths.project_relative(workdir, source) != frame["path"]:
-                raise QcError("review frame is not inside the project")
-            with Image.open(source) as opened:
+            x, y = (index % columns) * across, (index // columns) * (down + 24)
+            with Image.open(sources[offset + index]) as opened:
                 image = opened.convert("RGB")
-                image.thumbnail((512, 288))
-                sheet.paste(image, (x + (512 - image.width) // 2, y + (288 - image.height) // 2))
-            draw.text((x + 8, y + 290), f"{frame['name']}  {frame['seconds']:g}s", fill = "white")
+                image.thumbnail((across, down))
+                sheet.paste(
+                    image, (x + (across - image.width) // 2, y + (down - image.height) // 2)
+                )
+            draw.text(
+                (x + 8, y + down + 2), f"{frame['name']}  {frame['seconds']:g}s", fill = "white"
+            )
         rel = f"{folder}/frames/review-{offset // 6 + 1}.jpg"
         sheet.save(app_paths.resolve(workdir, rel, write = True, app = "ffmpeg"), quality = 88)
         paths.append(rel)

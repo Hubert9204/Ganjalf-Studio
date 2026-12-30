@@ -1052,6 +1052,28 @@ def test_contact_sheets_contain_frames_from_the_export(project):
         assert sheet.getpixel((768, 150))[0] > 170
 
 
+@pytest.mark.parametrize(
+    "size, sheet_size, width",
+    [((1080, 1920), (1024, 1260), 341), ((1080, 1080), (1024, 1608), 512)],
+)
+def test_an_upright_film_is_shown_as_large_as_a_wide_one(project, size, sheet_size, width):
+    """Seen live: the frames of a vertical film were 162 pixels wide on the sheet, and the reviewer failed
+    the captions of a different scene each time."""
+    from PIL import Image
+
+    frames = []
+    for name in ("scene a", "scene b", "scene c", "scene d", "scene e"):
+        path = f"qc/frames/{name}.png"
+        (project / path).parent.mkdir(parents = True, exist_ok = True)
+        Image.new("RGB", size, (200, 40, 50)).save(project / path)
+        frames.append({"name": name, "scene": name[-1], "seconds": 1, "path": path})
+    [rel] = qc.review_sheets(str(project), frames)
+    with Image.open(project / rel) as sheet:
+        assert sheet.size == sheet_size
+        first = [x for x in range(width) if sheet.getpixel((x, 200))[0] > 150]
+        assert len(first) > width * 0.98
+
+
 @pytest.mark.parametrize("status", ["failed", "unverified", "passed"])
 def test_visual_gate_and_delivery_of_exact_reviewed_bytes(storyboard_project, monkeypatch, status):
     root = storyboard_project
