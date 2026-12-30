@@ -379,6 +379,43 @@ def _target_url(
     return f"{WORKSPACE_ORIGIN}/{quote(relative)}", None
 
 
+# What can do something, or fetch something, in a page that is only opened.
+_NOT_STILL_RE = re.compile(
+    r"<\s*(?:script|iframe|frame|object|embed|applet|link|base|portal|foreignobject)\b|\bon[a-z]+\s*=|javascript\s*:|"
+    r"http-equiv|@import|(?:src|srcset|poster|data|background|href|action)\s*=\s*[\"']?\s*(?:[a-z][a-z0-9+.-]*:|/)|"
+    r"url\(\s*[\"']?\s*(?:[a-z][a-z0-9+.-]*:|/)|image-set|&#|\\",
+    re.IGNORECASE,
+)
+_MOST_STILL_BYTES = 500_000
+
+
+def is_a_still_page(arguments: Any, workdir: str) -> bool:
+    """Ganjalf: a page of the chat's folder that is only text and style: a notice, a letter, a poster.
+
+    Opening one runs nothing and reaches nothing, so it is looked at without asking, like a picture. With a script, an
+    address, a step to do or a program to evaluate it asks as before; so does a page this cannot read for sure.
+    """
+    if not isinstance(arguments, dict) or not set(arguments) <= {"path", "wait_seconds"}:
+        return False
+    path = arguments.get("path")
+    if (
+        not isinstance(path, str)
+        or not path.strip().lower().endswith((".html", ".htm"))
+        or ":" in path
+    ):
+        return False
+    try:
+        root = os.path.realpath(workdir)
+        target = os.path.realpath(os.path.join(root, path.strip()))
+        if os.path.commonpath([root, target]) != root:
+            return False
+        with open(target, "rb") as page:
+            raw = page.read(_MOST_STILL_BYTES + 1)
+        return len(raw) <= _MOST_STILL_BYTES and not _NOT_STILL_RE.search(raw.decode("utf-8"))
+    except (OSError, ValueError):  # a UnicodeDecodeError is a ValueError
+        return False
+
+
 def _launch_args() -> list[str]:
     args = [
         # WebGL without a GPU: games and three.js scenes still draw.

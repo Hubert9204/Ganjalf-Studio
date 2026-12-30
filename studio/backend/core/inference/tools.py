@@ -25927,8 +25927,11 @@ def _created_file_sentinels(
             size = None
         entries.append({"name": name, "size": size})
 
+    from . import sheet_check
+
     # __IMAGES__ stays last: older clients slice from it to the end.
-    out = f"\n__FILES__:{_json.dumps(entries)}"
+    out = _defuse_sentinels(sheet_check.note(workdir, changed))
+    out += f"\n__FILES__:{_json.dumps(entries)}"
     if images:
         out += f"\n__IMAGES__:{_json.dumps(images)}"
     return out

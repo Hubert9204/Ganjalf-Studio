@@ -204,6 +204,10 @@ def needs_tool_confirmation(
             from core.inference.new_file import adds_to_the_chat_folder
             if adds_to_the_chat_folder(session_id, arguments):
                 return False
+        if name == "check_page" and session_id:
+            from core.inference import page_check, tools
+            if page_check.is_a_still_page(arguments, tools._get_workdir(session_id)):
+                return False
         if _classify(is_high_risk, name, arguments, sandbox_level):
             return True
         return name == "terminal" and _runs_a_script_that_asks(session_id, arguments, sandbox_level)
