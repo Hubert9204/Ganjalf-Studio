@@ -411,6 +411,45 @@ def test_the_real_program_runs_on_the_simulated_board(monkeypatch, tmp_path):
     assert right["checked"]["does_what_was_asked"] and right["checked"]["on_a_real_board"] is False
 
 
+WINDOW = """#include <Arduino.h>
+unsigned long since = 0;
+void setup() { pinMode(2, INPUT_PULLUP); pinMode(9, OUTPUT); }
+void loop() {
+  if (digitalRead(2) == LOW) since = millis();
+  digitalWrite(9, millis() - since >= 600000UL && millis() % 1000 < 500);
+}
+"""
+
+
+@pytest.mark.skipif(not os.environ.get("GANJALF_TEST_PIO_HOME"), reason = "no real PlatformIO here")
+def test_what_a_test_saw_moving_is_not_said_to_never_move(monkeypatch, tmp_path):
+    """A light after ten minutes: five tests passed, and beside them "NEVER MOVES: the program does not work"."""
+    monkeypatch.setenv("GANJALF_APPS_HOME", os.environ["GANJALF_TEST_PIO_HOME"])
+    test = {
+        "name": "open for more than ten minutes: it blinks",
+        "seconds": 700,
+        "inputs": [{"pin": "D2", "value": "LOW"}, {"pin": "D2", "value": "HIGH", "at_s": 5}],
+        "expect": [
+            {"pin": "D9", "is": "LOW", "from_s": 0, "to_s": 604},
+            {"pin": "D9", "is": "HIGH", "at_s": 606.2},
+        ],
+    }
+    given = {"name": "w", "board": "uno", "files": {"src/main.cpp": WINDOW}, "tests": [test]}
+    right = firmware.simulate(given, str(tmp_path))
+    # Looked at every thirty seconds, always in the dark half of the second, it never lit.
+    assert right["checked"]["tests"] == "1 of 1 passed"
+    assert right["tests"][0]["outputs"]["D9"][1].startswith("HIGH at 605.0")
+    assert "NEVER MOVES" not in right["next"] and "depends on its inputs" not in right["next"]
+    # The one no test saw at work is still told, and so is the first where it is not tested.
+    both = WINDOW.replace("pinMode(9", "pinMode(8, OUTPUT); pinMode(9")
+    told = firmware.simulate({**given, "files": {"src/main.cpp": both}}, str(tmp_path))["next"]
+    assert "D8 is always LOW" in told and "D9 is always" not in told
+    test["seconds"], test["expect"] = 60, [{"pin": "D9", "is": "LOW", "at_s": 50}]
+    later = {"src/main.cpp": WINDOW.replace("600000UL", "900000UL")}
+    told = firmware.simulate({**given, "name": "short", "files": later}, str(tmp_path))["next"]
+    assert "D9 is always LOW" in told
+
+
 @pytest.mark.skipif(not os.environ.get("GANJALF_TEST_PIO_HOME"), reason = "no real PlatformIO here")
 def test_the_real_compiler(monkeypatch, tmp_path):
     monkeypatch.setenv("GANJALF_APPS_HOME", os.environ["GANJALF_TEST_PIO_HOME"])

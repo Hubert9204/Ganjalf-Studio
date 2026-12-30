@@ -26,6 +26,19 @@ else:  # started by its path
     import avr  # type: ignore[no-redef]
 
 SECOND = 1_000_000
+_LOOKS_BACK = (
+    0,
+    137,
+    271,
+    389,
+    523,
+    641,
+    811,
+    947,
+    1723,
+    3391,
+    6777,
+)  # milliseconds, in step with no blinking
 # How many instructions one passage of loop(), and a whole request, may take.
 PASS_MOST = 6_000_000
 REQUEST_MOST = 90_000_000
@@ -617,17 +630,31 @@ class Board:
                 high = changed_at + gap + 1000
                 if changed_at + gap - 1000 > low and idle(changed_at + gap - 1000):
                     low = changed_at + gap - 1000
+
+        # The first moment, of a few in the last seconds before ``at``, at which it does something. With one look
+        # every thirty seconds, millis() % 1000 < 500 was always found in its dark half: a light that blinks after
+        # ten minutes never lit.
+        def busy(low: int, at: int) -> Optional[int]:
+            looks = {at - back * 1000 for back in _LOOKS_BACK if at - back * 1000 > low}
+            return next((when for when in sorted(looks) if not idle(when)), None)
+
         step = 1000
         while high is None:
             at = low + step
             if at >= limit:
-                self._jump(limit)
-                return
-            if idle(at):
+                high = busy(low, limit - 1) if limit - 1 > low else None
+                if high is None:
+                    self._jump(limit)
+                    return
+                break
+            high = busy(low, at)
+            if high is None:
                 low = at
                 step = min(step * 2, max(50_000, (low - changed_at) // 20))
-            else:
-                high = at
+        while high - low > SECOND:
+            middle = (low + high) // 2
+            found = busy(low, middle)
+            low, high = (middle, high) if found is None else (low, found)
         while high - low > max(quantum, 1000):
             middle = (low + high) // 2
             if idle(middle):
@@ -744,8 +771,11 @@ def _judge(board: Board, expect: dict) -> Optional[str]:
     return None
 
 
-def _tests(elf: avr.Elf, chip: str, tests: list, budget: int) -> tuple[list, dict[int, set]]:
-    told, seen = [], {}
+def _tests(
+    elf: avr.Elf, chip: str, tests: list, budget: int
+) -> tuple[list, dict[int, set], set[int]]:
+    """What each test showed, the levels they saw on each pin, and the pins that moved in one."""
+    told, seen, moved = [], {}, set()
     for test in tests:
         board = _board(elf, chip, test)
         run = board.run(test["seconds"], budget // max(1, len(tests)))
@@ -760,6 +790,7 @@ def _tests(elf: avr.Elf, chip: str, tests: list, budget: int) -> tuple[list, dic
                 failed.append({"expected": expect["told"], "found": found})
             elif "pin" in expect:
                 seen.setdefault(expect["pin"], set()).add(expect["is"] != "LOW")
+        moved |= {pin for when, pin, _ in board.events if when > SECOND}  # not at power-on
         one = {
             "test": test["name"],
             "passed": not failed and not board.missing and "stuck" not in run,
@@ -773,10 +804,12 @@ def _tests(elf: avr.Elf, chip: str, tests: list, budget: int) -> tuple[list, dic
         if said := board.said().strip():
             one["serial"] = said[:600]
         told.append(one)
-    return told, seen
+    return told, seen, moved
 
 
-def _tries(elf: avr.Elf, chip: str, seconds: float, budget: int, functions: list) -> dict:
+def _tries(
+    elf: avr.Elf, chip: str, seconds: float, budget: int, functions: list, moved: set[int]
+) -> dict:
     """With every input at its ends and in the middle, whatever the program is for: what moves, and what never does."""
     ends: list[list] = []  # what a sensor's function answers in the tests: its least and its most
     for pick in (min, max):
@@ -827,15 +860,17 @@ def _tries(elf: avr.Elf, chip: str, seconds: float, budget: int, functions: list
                 board.run(seconds, budget // 8),
             )
         )
-    return _facts(runs, analog, digital)
+    return _facts(runs, analog, digital, moved)
 
 
-def _facts(runs: list, analog: list[int], digital: list[int]) -> dict:
+def _facts(runs: list, analog: list[int], digital: list[int], moved: set[int]) -> dict:
+    """``moved``: the pins that a test saw at work. A lamp that lights after ten minutes stays dark in tries of ten,
+    and "never moves: the program does not work" stood beside five tests passed."""
     board = runs[0][1]
     name = lambda pin: pin_name(pin, board.analog)  # noqa: E731
     outputs = sorted({pin for _, b, _ in runs for _, pin, v in b.events if v is not None})
     notes, still = [], []
-    for pin in outputs:
+    for pin in (p for p in outputs if p not in moved):
         levels = {
             level(v) for _, b, _ in runs for _, p, v in b.events if p == pin and v is not None
         }
@@ -861,6 +896,7 @@ def _facts(runs: list, analog: list[int], digital: list[int]) -> dict:
     if (
         len(analog) + len(digital)
         and len(runs) > 2
+        and not moved
         and len(set(map(repr, behaviour.values()))) == 1
     ):
         notes.append("nothing it does depends on its inputs, at any of the values tried")
@@ -893,16 +929,18 @@ def answer(request: dict) -> dict:
     }  # fmt: skip
     if own := sorted(vectors - _CORE_VECTORS[chip]):
         found["not_simulated"] = f"its own interrupt routines ({', '.join(map(str, own))})"
-    tests = request.get("tests") or []
+    tests, moved = request.get("tests") or [], set()
     if tests:
-        found["tests"], seen = _tests(elf, chip, tests, REQUEST_MOST // 2)
+        found["tests"], seen, moved = _tests(elf, chip, tests, REQUEST_MOST // 2)
         found["seen"] = {pin_name(p, CHIPS[chip]["analog"]): sorted(v) for p, v in seen.items()}
     sensors: dict[str, dict] = {}
     for test in tests:
         for one in test.get("functions") or []:
             sensors.setdefault(one["function"], {**one, "steps": []})["steps"].extend(one["steps"])
     functions = list(sensors.values())
-    found["tries"] = _tries(elf, chip, request.get("seconds", 600), REQUEST_MOST // 2, functions)
+    found["tries"] = _tries(
+        elf, chip, request.get("seconds", 600), REQUEST_MOST // 2, functions, moved
+    )
     return found
 
 
