@@ -221,7 +221,19 @@ def simulate(
     if capability.tool is not None:
         if "name" in arguments and "name" not in given:
             given["name"] = arguments["name"]
-        return capability.tool.simulate(given, workdir, cancel_event)
+        try:
+            return capability.tool.simulate(given, workdir, cancel_event)
+        except EngineeringError as exc:
+            # Read only here, so what it takes was never told: a program was asked for with a description of the thing,
+            # and nine refusals in a row each named one mistake.
+            takes = capability.tool.TOOL["function"]["parameters"]
+            return {
+                "ok": False,
+                "error": str(exc),
+                "not_an_input": sorted(set(given) - set(takes["properties"])),
+                "inputs": takes,
+                "next": "Nothing was done. Call again with these inputs, all inside inputs.",
+            }
     missing = capability.missing_program()
     if missing:
         raise EngineeringError(missing)

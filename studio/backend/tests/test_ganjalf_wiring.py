@@ -288,3 +288,19 @@ def test_a_thing_to_build_asked_in_any_words_can_be_checked(check, tmp_path):
     for name in ("build_firmware", "check_wiring"):
         call = {"capability": name, "inputs": wires}
         assert is_high_risk_tool_call("engineering", call) == is_high_risk_tool_call(name, wires)
+
+
+def test_inputs_made_up_are_answered_with_the_ones_there_are(tmp_path):
+    """Seen live: a platform, the hardware and the requirements in words, and "board is one of" three times."""
+    made_up = {"piattaforma": "Arduino Nano", "requisiti": "alle otto suona"}
+    call = {"capability": "build_firmware", "inputs": made_up}
+    said = json.loads(service.tool("engineering", call, str(tmp_path)).removeprefix("Error: "))
+    assert not said["ok"] and said["not_an_input"] == ["piattaforma", "requisiti"]
+    assert {"board", "files", "tests"} <= set(said["inputs"]["properties"])
+    # One deep in the right inputs too: nothing else has said which parts there are.
+    call = {
+        "capability": "check_wiring",
+        "inputs": {"name": "t", "parts": [{"ref": "U1", "tipo": "x"}]},
+    }
+    said = json.loads(service.tool("engineering", call, str(tmp_path)).removeprefix("Error: "))
+    assert said["not_an_input"] == [] and "buzzer" in json.dumps(said["inputs"])
