@@ -788,9 +788,27 @@ def _preview(directory: Path, workdir: str, images: list[bytes]) -> str:
     return saved
 
 
+# Large enough for any drawing: the app takes a side of 16,383.
+_WHOLE = {"x": -8000, "y": -8000, "width": 16000, "height": 16000}
+
+
 def _fit_page(session: mcp.Session, arguments: dict) -> dict:
-    """VectorCraft's page around the art on it, plus a margin (default 6% of the longer side)."""
-    session.call("command_run", {"id": "artboard.fitToArt", "params": {"index": 0}}, timeout = 60)
+    """VectorCraft's page around the art on it, plus a margin (default 6% of the longer side). The app fits it
+    to what already touches the page: a diagram wider than the first 612 points came out cut on the right."""
+
+    def place(page: dict) -> None:
+        params = {"index": 0, **{key: page[key] for key in _WHOLE}}
+        session.call("command_run", {"id": "artboard.setProps", "params": params}, timeout = 60)
+
+    found, _ = session.call("inspect_document", {}, timeout = 60)
+    before = found["artboards"][0]
+    if len(found["artboards"]) == 1:  # with more pages, what is outside this one is another's
+        place(_WHOLE)
+    try:
+        session.call("command_run", {"id": "artboard.fitToArt", "params": {"index": 0}}, timeout = 60)
+    except mcp.McpError:  # nothing is drawn
+        place(before)
+        raise
     found, _ = session.call("inspect_document", {}, timeout = 60)
     page = found["artboards"][0]
     margin = arguments.get("margin")
@@ -802,8 +820,7 @@ def _fit_page(session: mcp.Session, arguments: dict) -> dict:
         "width": page["width"] + 2 * margin,
         "height": page["height"] + 2 * margin,
     }
-    params = {"index": 0, **sized}
-    session.call("command_run", {"id": "artboard.setProps", "params": params}, timeout = 60)
+    place(sized)
     return sized
 
 

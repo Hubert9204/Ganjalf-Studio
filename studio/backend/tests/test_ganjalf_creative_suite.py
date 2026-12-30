@@ -334,6 +334,71 @@ def test_the_page_is_fitted_around_the_drawing(project):
     assert Image.open(out / "white.png").convert("RGBA").getpixel((1, 1)) == (255, 255, 255, 255)
     svg = Path(root, *suite.OUTPUT.split("/"), "dot.svg").read_text()
     assert 'width="100"' in svg and 'height="60"' in svg, svg[:400]
+    # Seen live: a box drawn beyond the first 612 points was cut off by the page "fitted" to the drawing.
+    far = {"shape": "rectangle", "x": 620, "y": 470, "width": 250, "height": 80, "stroke": "none"}
+    steps = [
+        {"tool": "draw_shape", "arguments": shape},
+        {"tool": "draw_shape", "arguments": far},
+        {"tool": "fit_page", "arguments": {"margin": 10}},
+    ]
+    answer = json.loads(
+        suite.tool({"app": "vectorcraft", "action": "run", "project": "far", "steps": steps}, root)
+    )
+    assert json.loads(answer["steps"][-1]["result"]) == {
+        "x": 90,
+        "y": 40,
+        "width": 790,
+        "height": 520,
+    }
+
+
+@pytest.mark.parametrize(
+    "pages, art, fitted",
+    [
+        (1, [(30, 90, 180, 160), (620, 470, 870, 550)], (20, 80, 860, 480)),
+        (1, [], None),
+        (2, [(30, 90, 180, 160), (620, 470, 870, 550)], (20, 80, 170, 90)),
+    ],
+)
+def test_the_page_is_fitted_to_all_that_is_drawn(pages, art, fitted):
+    """The app fits a page to what touches it, and refuses when nothing is drawn."""
+    first = {"x": 0, "y": 0, "width": 612, "height": 792}
+    boards = [dict(first), *({**first, "x": 5000} for _ in range(pages - 1))]
+
+    class Session:
+        def call(
+            self,
+            name,
+            arguments,
+            timeout = None,
+        ):
+            if name == "inspect_document":
+                return {"artboards": [dict(b) for b in boards]}, []
+            board, params = boards[0], arguments["params"]
+            if arguments["id"] == "artboard.setProps":
+                board.update({k: v for k, v in params.items() if k != "index"})
+                return {}, []
+            right, low = board["x"] + board["width"], board["y"] + board["height"]
+            on = [
+                a
+                for a in art
+                if a[0] < right and a[2] > board["x"] and a[1] < low and a[3] > board["y"]
+            ]
+            if not on:
+                raise suite.mcp.McpError("no artwork")
+            x, y = min(a[0] for a in on), min(a[1] for a in on)
+            board.update(
+                x = x, y = y, width = max(a[2] for a in on) - x, height = max(a[3] for a in on) - y
+            )
+            return {}, []
+
+    if fitted is None:
+        with pytest.raises(suite.mcp.McpError):
+            suite._fit_page(Session(), {"margin": 10})
+        assert boards[0] == first
+    else:
+        suite._fit_page(Session(), {"margin": 10})
+        assert tuple(boards[0].values()) == fitted
 
 
 def test_effectcraft_property_paths_are_not_files(project):
