@@ -493,3 +493,108 @@ test("a sentence about the answer is not looked for in the page, one about the t
   ])
     assert.deepEqual(kept(fact), [fact], fact);
 });
+
+const VALVE_2: [string, number, string] = [
+  "Valvola_QA31.pdf",
+  2,
+  "La temperatura massima del corpo e' 90 °C. La temperatura minima e' -20 °C.\nLa portata nominale e' 12 L/min.",
+];
+const VALVE_5: [string, number, string] = [
+  "Valvola_QA31.pdf",
+  5,
+  "La temperatura massima del corpo e' 75 °C. La temperatura minima e' -10 °C.\nLa portata nominale e' 9 L/min.",
+];
+const ofValve = (text: string) => sortedOf([[search(VALVE_2, VALVE_5), said(text)]]);
+
+test("a sentence that gives each page its values is checked page by page", () => {
+  // Seen live: asked about it whole, the model copied the words of the first page, and it came out as not clear.
+  const { claims, unchecked } = ofValve(
+    "Per la temperatura massima del corpo e la portata il manuale ha due pagine in conflitto: " +
+      "pagina 2 dà 90 °C e 12 L/min, pagina 5 dà 75 °C e 9 L/min.",
+  );
+  assert.deepEqual(
+    claims.map((one) => [one.text, one.pages, one.passages.map((passage) => passage.page)]),
+    [
+      ["pagina 2 dà 90 °C e 12 L/min", [2], [2]],
+      ["pagina 5 dà 75 °C e 9 L/min.", [5], [5]],
+    ],
+  );
+  // What it says of the two together is not lost.
+  assert.deepEqual(unchecked, [
+    "Per la temperatura massima del corpo e la portata il manuale ha due pagine in conflitto",
+  ]);
+  assert.match(question(claims[1]), /the only part to judge here: Per la temperatura/);
+  const quotes = [
+    "La temperatura massima del corpo e' 90 °C ... La portata nominale e' 12 L/min",
+    "La temperatura massima del corpo e' 75 °C ... La portata nominale e' 9 L/min",
+  ];
+  for (const [at, one] of claims.entries()) {
+    assert.equal(judge(one, reply("supported", quotes[at])).verdict, "supported");
+    // The words of the other page decide nothing.
+    assert.notEqual(judge(one, reply("supported", quotes[1 - at])).verdict, "supported");
+  }
+});
+
+test("each part keeps what its value is of", () => {
+  for (const [text, parts] of [
+    ["La temperatura massima del corpo è 90 °C a pagina 2 e 75 °C a pagina 5.", 2],
+    ["La temperatura massima del corpo è 90 °C (p. 2), mentre 75 °C (Valvola_QA31.pdf, p. 5).", 2],
+    ["A pagina 2 la temperatura massima del corpo è 90 °C, a pagina 5 è 75 °C.", 2],
+  ] as const) {
+    const { claims } = ofValve(text);
+    assert.equal(claims.length, parts, text);
+    const quote = "La temperatura massima del corpo e' 75 °C";
+    assert.equal(judge(claims[1], reply("supported", quote)).verdict, "supported", text);
+  }
+  for (const text of [
+    "La temperatura massima del corpo è 90 °C a pagina 2 e -10 °C a pagina 5.",
+    "A pagina 2 la temperatura massima del corpo è 90 °C, a pagina 5 è -10 °C.",
+  ]) {
+    // The value is on its page, and it is the lowest one.
+    const { claims } = ofValve(text);
+    assert.equal(claims.length, 2);
+    assert.equal(judge(claims[1], reply("supported", "La temperatura minima e' -10 °C")).verdict, "unsure", text);
+  }
+  const both = ofValve("Temperatura massima del corpo e portata: pagina 2 dà 90 °C e 12 L/min, pagina 5 dà -10 °C e 9 L/min.");
+  const quoted = "La temperatura minima e' -10 °C ... La portata nominale e' 9 L/min";
+  assert.equal(judge(both.claims[1], reply("supported", quoted)).verdict, "unsure");
+  // Swapped, neither page has the value it is given.
+  for (const one of ofValve("Pagina 2 dà 75 °C e pagina 5 dà 90 °C.").claims)
+    assert.notEqual(judge(one, reply("supported", "La temperatura massima del corpo")).verdict, "supported");
+});
+
+test("a sentence is taken apart in every language an answer is written in", () => {
+  for (const text of [
+    "Pagina 2 indica 90 °C, mentre pagina 5 indica 75 °C.",
+    "Page 2 says 90 °C, while page 5 says 75 °C.",
+    "Seite 2 nennt 90 °C, während Seite 5 75 °C nennt.",
+    "La page 2 donne 90 °C et la page 5 donne 75 °C.",
+    "La página 2 indica 90 °C y la página 5 indica 75 °C.",
+    "A página 2 indica 90 °C e a página 5 indica 75 °C.",
+  ]) {
+    const { claims, unchecked } = ofValve(text);
+    assert.deepEqual(claims.map((one) => one.pages), [[2], [5]], text);
+    assert.deepEqual(unchecked, [], text);
+  }
+});
+
+test("a sentence whose parts say something together stays whole", () => {
+  for (const text of [
+    "Il valore di pagina 2 (90 °C) è più basso di quello di pagina 5 (75 °C).",
+    "The value on page 2 (90 °C) is lower than the one on page 5 (75 °C).",
+    "Der Wert auf Seite 2 (90 °C) ist kleiner als der auf Seite 5 (75 °C).",
+    "Pagina 2 dà 90 °C, il doppio di pagina 5 con 75 °C.",
+    "Non è vero che pagina 2 dà 90 °C e pagina 5 dà 75 °C.",
+    "No es cierto que la página 2 da 90 °C y la página 5 da 75 °C.",
+    "Pagina 2 non dà 90 °C e pagina 5 dà 75 °C.",
+    "Pagina 2 dà 90 °C e la valvola esplode, pagina 5 dà 75 °C.",
+    "La temperatura massima è 90 °C a pagina 2 e 75 °C a pagina 5, quindi la valvola è impermeabile.",
+    "Le pagine 2 e 5 danno 90 °C e 75 °C.",
+    "Pagina 2 dà 90 °C, pagina 5 dà un altro valore.",
+    "Pagina 2 (90 °C) > pagina 5 (75 °C) per la temperatura massima.",
+  ]) {
+    const { claims } = ofValve(text);
+    assert.deepEqual(claims.map((one) => one.text), [text]);
+    assert.equal(claims[0].of, undefined);
+  }
+});

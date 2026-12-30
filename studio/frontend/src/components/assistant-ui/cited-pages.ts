@@ -42,12 +42,13 @@ function isMeasure(rest: string): boolean {
  * The pages named from here on, "12", "3-5, 9" or "1, 2 e 7": the list ends at the first number that is
  * something else. "9 A a pagina 1 e 50mA a pagina 3" has two pages, "pagina 2, 72 ore" has one.
  */
-function listAt(text: string): [number, number][] {
+function listAt(text: string): { pages: [number, number][]; length: number } {
   const pages: [number, number][] = [];
+  let length = 0;
   let at = 0;
   for (;;) {
     const first = /^\d{1,4}(?!\d)/.exec(text.slice(at))?.[0];
-    if (!first) return pages;
+    if (!first) return { pages, length };
     let end = at + first.length;
     let last = first;
     const dash = NEXT.exec(text.slice(end));
@@ -66,10 +67,11 @@ function listAt(text: string): [number, number][] {
       pages.length === 0
         ? /^\p{L}/u.test(rest) && isMeasure(rest)
         : /^\p{L}/u.test(rest) || isMeasure(rest) || (GOES_ON.test(rest) && !NEXT.test(rest));
-    if (other) return pages;
+    if (other) return { pages, length };
     pages.push([Number(first), Number(last)]);
+    length = end;
     const next = NEXT.exec(rest);
-    if (!next || next[1]) return pages;
+    if (!next || next[1]) return { pages, length };
     at = end + next[0].length;
   }
 }
@@ -78,20 +80,36 @@ function listAt(text: string): [number, number][] {
 const PRINTED =
   /(\([^()\n]{0,60}?)(?<!\p{L})(?:page|p\.|pagina|pag\.|página|pág\.|seite|s\.|sida)\s*\d{1,3}\s*[-–.]\s*\d{1,3}(?!\d)/giu;
 
+const spread = (ranges: [number, number][]): number[] => {
+  const found = new Set<number>();
+  for (const [from, to] of ranges) {
+    for (let page = from; page <= Math.min(to, from + LONGEST_RANGE); page++) found.add(page);
+    if (to < from) found.add(from);
+  }
+  return [...found].sort((a, b) => a - b);
+};
+
+export interface PageMention {
+  from: number;
+  to: number;
+  pages: number[];
+}
+
+/** Where a sentence names pages, "pagina 12" or "pp. 3-5, 9" each one, in the order it names them. */
+export const pageMentions = (text: string): PageMention[] =>
+  [...text.matchAll(FIRST)].flatMap((match) => {
+    const start = match.index + match[0].length;
+    const { pages, length } = listAt(text.slice(start));
+    return pages.length > 0 ? [{ from: match.index, to: start + length, pages: spread(pages) }] : [];
+  });
+
 /** Every page number a text refers to: "pagina 12", "pp. 3-5, 9". A count ("12 pagine") is not one. */
 export function pagesInText(text: string): number[] {
-  const found = new Set<number>();
   // Code and formulas hold numbers that are no page.
   const plain = text
     .replace(/```[\s\S]*?(?:```|$)|`[^`\n]*`|\$\$[\s\S]*?\$\$/g, " ")
     .replace(PRINTED, "$1");
-  for (const match of plain.matchAll(FIRST)) {
-    for (const [from, to] of listAt(plain.slice(match.index + match[0].length))) {
-      for (let page = from; page <= Math.min(to, from + LONGEST_RANGE); page++) found.add(page);
-      if (to < from) found.add(from);
-    }
-  }
-  return [...found].sort((a, b) => a - b);
+  return [...new Set(pageMentions(plain).flatMap(({ pages }) => pages))].sort((a, b) => a - b);
 }
 
 /**

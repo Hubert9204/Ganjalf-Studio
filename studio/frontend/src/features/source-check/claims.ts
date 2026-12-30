@@ -22,6 +22,7 @@ import {
   quantitiesIn,
   quantitiesOn,
 } from "./measures.ts";
+import { onePageEach } from "./pages-apart.ts";
 
 export interface Passage {
   filename: string;
@@ -36,6 +37,8 @@ export interface Claim {
   text: string;
   /** The line that names the source for the whole list this sentence is in: "In the manual, page 7:". */
   under?: string;
+  /** The whole sentence, where this is what it says of one of its pages, and what the values are said to be of. */
+  of?: { sentence: string; about: string };
   pages: number[];
   passages: Passage[];
   /** How the whole answer writes its decimals, where one sentence cannot tell. */
@@ -351,6 +354,12 @@ function withTheirSource(said: Said[], read: readonly Passage[]): Said[] {
   return out;
 }
 
+const textAt = (passages: readonly Passage[], pages: number[]) =>
+  passages
+    .filter((one) => pages.includes(one.page))
+    .map((one) => one.text)
+    .join("\n");
+
 interface Sorted {
   claims: Claim[];
   /** The others that name a page: a title, a few words, one about the answer. Said to be unchecked, never left out
@@ -398,6 +407,21 @@ export function sortedOf(messages: readonly (readonly Part[])[]): Sorted {
     if (!sourced && (!source || head)) continue;
     if (!says(text) || isAboutTheAnswer(claim)) {
       unchecked.push(text);
+      continue;
+    }
+    const each = sourced
+      ? onePageEach(text, (of) => textAt(passages, of), decimal)
+      : null;
+    if (each) {
+      if (each.before && says(each.before)) unchecked.push(each.before);
+      for (const part of each.parts)
+        claims.push({
+          ...claim,
+          text: part.text,
+          of: { sentence: text, about: part.about },
+          pages: part.pages,
+          passages: passages.filter((one) => part.pages.includes(one.page)),
+        });
       continue;
     }
     claims.push(
@@ -455,7 +479,10 @@ export function question(claim: Claim): string {
   const same = sameElsewhere(claim);
   const known = same.length > 0 ? `\n\nThe same value: ${same.join("; ")}.` : "";
   const under = claim.under ? `It is in a list under: ${claim.under}\n\n` : "";
-  return `${under}Sentence:\n${claim.text}${known}\n\nPassages:\n${shown.join("\n\n")}`;
+  const whole = claim.of
+    ? `It is one part of this sentence, and the only part to judge here: ${claim.of.sentence}\n\n`
+    : "";
+  return `${under}${whole}Sentence:\n${claim.text}${known}\n\nPassages:\n${shown.join("\n\n")}`;
 }
 
 /** Letters and digits only: a PDF breaks lines and accents where the model does not. */
@@ -705,12 +732,14 @@ function eachOnItsPage(claim: Claim, said: Quantity, page: number, other: Quanti
 
 /** Whether the page has another value of the kind that goes with the words of the sentence as well as this one, or better. */
 function rivalled(claim: Claim, said: Quantity, at: Anchored, one: Quantity) {
-  const mine = labelOf(textOf(claim), said);
+  const own = labelOf(textOf(claim), said);
+  const mine = `${claim.of?.about ?? ""} ${own}`;
   const names = namesIn(mine);
   const text = at.passage.text;
   const label = labelOf(text, one);
   const chosen = namesIn(label);
-  const wanted = whichOf(mine);
+  // "The largest temperature and the flow: page 2 gives 90 °C and 12 L/min": the flow is not the largest one.
+  const wanted = whichOf(numbersOf(claim).filter((each) => each.unit).length > 1 ? own : mine);
   const got = whichOf(label);
   if (
     wanted.size > 0 &&
