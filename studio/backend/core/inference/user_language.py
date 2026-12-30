@@ -164,3 +164,21 @@ def said_to_itself(wanted: str) -> str:
 def keep_to_language(messages: Sequence[dict]) -> str:
     """One line in the user's language that says to write in it, or "" when it cannot be told."""
     return _FROM_NOW_ON.get(language_of(_said_by_the_user(messages)) or "", "")
+
+
+def no_notes_note(messages: Sequence[dict]) -> str:
+    """For a model that goes on with thinking off: from there every word of it is on the page."""
+    return (
+        "Thinking is off from here: the user reads every word you write. No notes to yourself and no plan: one short "
+        f"sentence to them, or none, and then the tool call or the answer. {keep_to_language(messages)}"
+    ).rstrip()
+
+
+def tell_no_notes(conversation: list, messages: Sequence[dict]) -> None:
+    """Said again after its notes were taken off the page."""
+    note = f"What you had begun to write was taken away. {no_notes_note(messages)}"
+    last = conversation[-1] if conversation else {}
+    if last.get("role") == "user" and isinstance(last.get("content"), str):
+        conversation[-1] = {**last, "content": f"{last['content']}\n\n{note}"}
+    else:
+        conversation.append({"role": "user", "content": note})

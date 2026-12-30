@@ -158,6 +158,7 @@ def _answers(
         thought,
         words,
         call = None,
+        ends = "",
     ):
         out = [_sse({"reasoning_content": thought})] if thought else []
         out += [_sse({"content": words[i : i + 5]}) for i in range(0, len(words), 5)]
@@ -167,7 +168,7 @@ def _answers(
                     {"tool_calls": [{"index": 0, "id": "c1", "type": "function", "function": call}]}
                 )
             )
-        return [*out, _finish("tool_calls" if call else "stop"), _done()]
+        return [*out, _finish(ends or ("tool_calls" if call else "stop")), _done()]
 
     backend = _make_backend(monkeypatch, [stream(*one) for one in streams], payloads)
     from core.inference import tools
@@ -238,6 +239,32 @@ def test_other_answers_are_shown_as_they_come(monkeypatch, words, asked, options
     payloads: list[dict] = []
     events = _answers(monkeypatch, [("I think.", words)], payloads, asked, **options)
     assert len(payloads) == 1 and _page(events).endswith(words)
+
+
+def test_the_notes_of_a_thought_that_was_cut_are_no_answer(monkeypatch):
+    """Seen live from the tunnel: a thought cut and gone on with thinking off, and two pages of what it was thinking,
+    in English and with half a tool call, stood as the answer."""
+    payloads: list[dict] = []
+    call = {"name": "web_search", "arguments": '{"query": "fori"}'}
+    cut = ("I should look at the holes.", "", None, "length")
+    events = _answers(
+        monkeypatch, [cut, ("", ENGLISH), ("", ITALIAN, call), ("Ok.", ITALIAN)], payloads
+    )
+    page = _page(events)
+    assert len(payloads) == 4 and "The model is" not in page and ITALIAN in page
+    told = payloads[1]["messages"][-1]
+    assert told["role"] == "user" and "the user reads every word" in told["content"]
+    assert "scrivi all'utente in italiano" in told["content"]
+    again = payloads[2]["messages"][-1]
+    assert again["role"] == "user" and "was taken away" in again["content"]
+    assert "The model is" not in str(payloads[2]["messages"])
+
+
+def test_told_once_the_words_are_shown_whatever_they_are(monkeypatch):
+    payloads: list[dict] = []
+    cut = ("I should look at the holes.", "", None, "length")
+    events = _answers(monkeypatch, [cut, ("", ENGLISH), ("", ENGLISH)], payloads)
+    assert len(payloads) == 3 and _page(events).endswith(ENGLISH)
 
 
 def test_said_again_in_the_same_language_it_is_left_as_it_is(monkeypatch):

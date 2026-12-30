@@ -608,7 +608,9 @@ from core.inference.user_language import (
     begins_in,
     keep_to_language,
     language_to_keep,
+    no_notes_note,
     said_to_itself,
+    tell_no_notes,
     slipped_note,
 )
 from core.inference.tool_loop_controller import (
@@ -41843,6 +41845,7 @@ class LlamaCppBackend:
         _language_slipped = False
         # A program that asks gets the answer as it comes.
         _language_kept = language_to_keep(_asked_messages) if thread_id else None
+        _notes_dropped = False
         _language_redone = 0
         _list_asked = False
         _asked_text = _thought_loops.asked_in(messages)
@@ -43146,8 +43149,15 @@ class LlamaCppBackend:
                                         # one it is dropped, and said again from the end of the same thought.
                                         if (
                                             _language_kept
-                                            and reasoning_accum
-                                            and not _resumed_reasoning
+                                            and (
+                                                reasoning_accum
+                                                and not _resumed_reasoning
+                                                # A thought that was cut goes on with thinking off: what it was thinking,
+                                                # in its own language, was then the answer. Told once.
+                                                or _length_continuations
+                                                and not reasoning_accum
+                                                and not _notes_dropped
+                                            )
                                             and _language_redone < MOST_REDONE
                                             and not (is_match or is_prefix)
                                             and not (_hold_buffer or _drain_silently)
@@ -43240,17 +43250,21 @@ class LlamaCppBackend:
                     )
                     if _close_streamed_think():
                         yield {"type": "content", "text": cumulative_display}
-                    append_assistant_turn(
-                        conversation,
-                        {
-                            "role": "assistant",
-                            "content": "",
-                            "reasoning_content": f"{reasoning_accum.rstrip()}\n\n"
-                            f"{said_to_itself(_language_kept)}",
-                        },
-                        continue_final_message = continue_final_message,
-                    )
-                    continue_final_message = True
+                    if reasoning_accum:
+                        append_assistant_turn(
+                            conversation,
+                            {
+                                "role": "assistant",
+                                "content": "",
+                                "reasoning_content": f"{reasoning_accum.rstrip()}\n\n"
+                                f"{said_to_itself(_language_kept)}",
+                            },
+                            continue_final_message = continue_final_message,
+                        )
+                        continue_final_message = True
+                    else:
+                        _notes_dropped = True
+                        tell_no_notes(conversation, _asked_messages)
                     _fu_o = _backfill_usage_from_timings(_iter_usage, _iter_timings) or {}
                     _spent_o = (
                         _fu_o.get("completion_tokens", 0)
@@ -43617,9 +43631,12 @@ class LlamaCppBackend:
                             _cand_l.append(
                                 {
                                     "role": "user",
-                                    "content": _thought_loops.loop_message()
-                                    if _thought_loop_cut
-                                    else _continue_after_length_message(),
+                                    "content": (
+                                        _thought_loops.loop_message()
+                                        if _thought_loop_cut
+                                        else _continue_after_length_message()
+                                    )
+                                    + f"\n\n{no_notes_note(_asked_messages)}",
                                 }
                             )
                             _fu_l = _backfill_usage_from_timings(_iter_usage, _iter_timings) or {}
