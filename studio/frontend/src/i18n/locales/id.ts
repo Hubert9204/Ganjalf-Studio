@@ -7997,7 +7997,7 @@ export const id = {
     unavailable: "Tidak tersedia",
     keyless: "API tanpa kunci",
     keylessOff: "Permintaan API dari jaringan lokal memerlukan autentikasi.",
-    slow: "Cloudflare lambat menerbitkan alamat baru. Ganjalf terus mencoba selama 10 menit; Anda tidak perlu melakukan apa pun.",
+    slow: "Cloudflare lambat menerbitkan alamat baru. Ganjalf terus mencoba selama 30 menit; Anda tidak perlu melakukan apa pun.",
     noProgram: "cloudflared tidak dapat diunduh. Periksa koneksi Internet, atau pasang cloudflared sendiri (misalnya brew install cloudflared), lalu coba lagi.",
     noUrl: "Cloudflare tidak memberi alamat. Periksa koneksi dan coba lagi sebentar lagi.",
     noConnection: "Cloudflare tidak dapat tersambung. Mungkin diblokir firewall atau VPN.",

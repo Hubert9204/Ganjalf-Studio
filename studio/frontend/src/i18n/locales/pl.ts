@@ -8048,7 +8048,7 @@ export const pl = {
     unavailable: "Niedostępne",
     keyless: "API bez klucza",
     keylessOff: "Żądania API z sieci lokalnej wymagają uwierzytelnienia.",
-    slow: "Cloudflare zwleka z opublikowaniem nowego adresu. Ganjalf próbuje przez 10 minut; nie musisz nic robić.",
+    slow: "Cloudflare zwleka z opublikowaniem nowego adresu. Ganjalf próbuje przez 30 minut; nie musisz nic robić.",
     noProgram: "Nie udało się pobrać cloudflared. Sprawdź połączenie z Internetem albo zainstaluj cloudflared samodzielnie (na przykład brew install cloudflared) i spróbuj ponownie.",
     noUrl: "Cloudflare nie podał adresu. Sprawdź połączenie i spróbuj ponownie za minutę.",
     noConnection: "Cloudflare nie mógł się połączyć. Może go blokować zapora lub VPN.",

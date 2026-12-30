@@ -8017,7 +8017,7 @@ export const cs = {
     unavailable: "Nedostupné",
     keyless: "API bez klíče",
     keylessOff: "Požadavky API z místní sítě vyžadují přihlášení.",
-    slow: "Cloudflare zveřejňuje novou adresu pomalu. Ganjalf to zkouší ještě 10 minut; nemusíte nic dělat.",
+    slow: "Cloudflare zveřejňuje novou adresu pomalu. Ganjalf to zkouší ještě 30 minut; nemusíte nic dělat.",
     noProgram: "Nepodařilo se stáhnout cloudflared. Zkontrolujte připojení k internetu, nebo nainstalujte cloudflared sami (například brew install cloudflared) a zkuste to znovu.",
     noUrl: "Cloudflare nepřidělil adresu. Zkontrolujte připojení a zkuste to znovu za minutu.",
     noConnection: "Cloudflare se nemohl připojit. Možná ho blokuje firewall nebo VPN.",

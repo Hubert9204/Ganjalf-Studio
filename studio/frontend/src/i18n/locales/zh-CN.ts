@@ -7488,7 +7488,7 @@ export const zhCN = {
     unavailable: "不可用",
     keyless: "免密钥 API",
     keylessOff: "来自局域网的 API 请求需要身份验证。",
-    slow: "Cloudflare 发布新地址较慢。Ganjalf 会持续尝试 10 分钟，您无需操作。",
+    slow: "Cloudflare 发布新地址较慢。Ganjalf 会持续尝试 30 分钟，您无需操作。",
     noProgram: "无法下载 cloudflared。请检查网络连接，或自行安装 cloudflared（例如 brew install cloudflared）后重试。",
     noUrl: "Cloudflare 没有分配地址。请检查网络连接，一分钟后重试。",
     noConnection: "Cloudflare 无法连接。可能被防火墙或 VPN 阻止。",

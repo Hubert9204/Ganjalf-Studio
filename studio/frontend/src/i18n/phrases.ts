@@ -116,7 +116,7 @@ export const PHRASES: Record<string, TranslationKey> = {
   "Settings managed": "networkWords.bySettings",
   "Unavailable": "networkWords.unavailable",
   "Authentication is required for LAN API requests.": "networkWords.keylessOff",
-  "Cloudflare is slow to publish the new URL. Ganjalf keeps trying for 10 minutes; there's nothing to do on your side.": "networkWords.slow",
+  "Cloudflare is slow to publish the new URL. Ganjalf keeps trying for 30 minutes; there's nothing to do on your side.": "networkWords.slow",
   "Couldn't download cloudflared. Check your internet connection, or install cloudflared yourself (for example brew install cloudflared) and try again.": "networkWords.noProgram",
   "Cloudflare didn't issue a URL. Check your connection and try again in a minute.": "networkWords.noUrl",
   "Cloudflare couldn't connect. A firewall or VPN may be blocking it.": "networkWords.noConnection",

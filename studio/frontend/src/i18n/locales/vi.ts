@@ -7995,7 +7995,7 @@ export const vi = {
     unavailable: "Không khả dụng",
     keyless: "API không cần khóa",
     keylessOff: "Yêu cầu API từ mạng nội bộ cần xác thực.",
-    slow: "Cloudflare công bố địa chỉ mới chậm. Ganjalf tiếp tục thử trong 10 phút; bạn không cần làm gì.",
+    slow: "Cloudflare công bố địa chỉ mới chậm. Ganjalf tiếp tục thử trong 30 phút; bạn không cần làm gì.",
     noProgram: "Không tải được cloudflared. Hãy kiểm tra kết nối Internet hoặc tự cài cloudflared (ví dụ brew install cloudflared) rồi thử lại.",
     noUrl: "Cloudflare không cấp địa chỉ. Hãy kiểm tra kết nối và thử lại sau một phút.",
     noConnection: "Cloudflare không kết nối được. Có thể tường lửa hoặc VPN đang chặn.",

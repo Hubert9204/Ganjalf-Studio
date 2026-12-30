@@ -2048,6 +2048,27 @@ def test_a_tunnel_is_kept_until_cloudflare_publishes_its_name(monkeypatch):
     assert (status["state"], status["error"]) == ("online", None)
 
 
+def test_a_name_published_after_twenty_two_minutes_is_not_lost(monkeypatch):
+    # The longest delay reported. Ten minutes threw a working tunnel away, twice in a row on 30 December.
+    now = [ct.time.monotonic()]
+    started = _late_tunnel(monkeypatch, [], [False, True])
+    published_at = now[0] + 22 * 60
+    monkeypatch.setattr(ct, "_dns_published", lambda host: now[0] >= published_at)
+    monkeypatch.setattr(ct, "_PUBLICATION_POLL_DELAY", 10.0)
+    monkeypatch.setattr(ct.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(ct, "_wait_before_retry", lambda delay: now.__setitem__(0, now[0] + delay))
+    assert ct.start_studio_tunnel(8080, managed_by = "settings") == "https://words.trycloudflare.com"
+    assert len(started) == 1 and started[0].stops == 0
+
+
+def test_the_settings_page_says_how_long_the_wait_really_is():
+    words = (
+        Path(ct.__file__).parents[1] / "frontend/src/features/settings/api/remote-access-state.ts"
+    )
+    minutes = int(ct._PUBLICATION_WAIT_MAX // 60)
+    assert f"keeps trying for {minutes} minutes" in words.read_text(encoding = "utf-8")
+
+
 def test_a_name_cloudflare_never_publishes_is_blamed_on_cloudflare(monkeypatch):
     started = _late_tunnel(monkeypatch, [False], [False])
     monkeypatch.setattr(ct, "_PUBLICATION_WAIT_MAX", 0.0)

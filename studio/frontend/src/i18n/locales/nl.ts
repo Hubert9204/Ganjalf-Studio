@@ -8054,7 +8054,7 @@ export const nl = {
     unavailable: "Niet beschikbaar",
     keyless: "API zonder sleutel",
     keylessOff: "API-verzoeken via het lokale netwerk vereisen aanmelding.",
-    slow: "Cloudflare doet er lang over om het nieuwe adres te publiceren. Ganjalf blijft het 10 minuten proberen; je hoeft niets te doen.",
+    slow: "Cloudflare doet er lang over om het nieuwe adres te publiceren. Ganjalf blijft het 30 minuten proberen; je hoeft niets te doen.",
     noProgram: "cloudflared kon niet worden gedownload. Controleer de internetverbinding of installeer cloudflared zelf (bijvoorbeeld brew install cloudflared) en probeer het opnieuw.",
     noUrl: "Cloudflare gaf geen adres. Controleer de verbinding en probeer het over een minuut opnieuw.",
     noConnection: "Cloudflare kon geen verbinding maken. Misschien houdt een firewall of VPN het tegen.",

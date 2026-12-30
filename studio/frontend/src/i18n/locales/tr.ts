@@ -7992,7 +7992,7 @@ export const tr = {
     unavailable: "Kullanılamıyor",
     keyless: "Anahtarsız API",
     keylessOff: "Yerel ağdan gelen API istekleri kimlik doğrulaması gerektirir.",
-    slow: "Cloudflare yeni adresi geç yayımlıyor. Ganjalf 10 dakika boyunca denemeye devam eder; bir şey yapmanız gerekmez.",
+    slow: "Cloudflare yeni adresi geç yayımlıyor. Ganjalf 30 dakika boyunca denemeye devam eder; bir şey yapmanız gerekmez.",
     noProgram: "cloudflared indirilemedi. İnternet bağlantınızı denetleyin veya cloudflared'i kendiniz kurun (örneğin brew install cloudflared) ve yeniden deneyin.",
     noUrl: "Cloudflare bir adres vermedi. Bağlantınızı denetleyin ve bir dakika sonra yeniden deneyin.",
     noConnection: "Cloudflare bağlanamadı. Bir güvenlik duvarı veya VPN engelliyor olabilir.",

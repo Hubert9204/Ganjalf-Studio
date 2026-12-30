@@ -7716,7 +7716,7 @@ export const th = {
     unavailable: "ไม่พร้อมใช้งาน",
     keyless: "API แบบไม่ใช้คีย์",
     keylessOff: "คำขอ API จากเครือข่ายภายในต้องยืนยันตัวตน",
-    slow: "Cloudflare เผยแพร่ที่อยู่ใหม่ช้า Ganjalf จะลองต่อไป 10 นาที คุณไม่ต้องทำอะไร",
+    slow: "Cloudflare เผยแพร่ที่อยู่ใหม่ช้า Ganjalf จะลองต่อไป 30 นาที คุณไม่ต้องทำอะไร",
     noProgram: "ดาวน์โหลด cloudflared ไม่ได้ ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต หรือติดตั้ง cloudflared เอง (เช่น brew install cloudflared) แล้วลองอีกครั้ง",
     noUrl: "Cloudflare ไม่ได้ให้ที่อยู่ ตรวจสอบการเชื่อมต่อแล้วลองอีกครั้งในหนึ่งนาที",
     noConnection: "Cloudflare เชื่อมต่อไม่ได้ ไฟร์วอลล์หรือ VPN อาจปิดกั้นอยู่",

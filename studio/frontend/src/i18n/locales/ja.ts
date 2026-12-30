@@ -7539,7 +7539,7 @@ export const ja = {
     unavailable: "利用できません",
     keyless: "キーなし API",
     keylessOff: "ローカルネットワークからの API リクエストには認証が必要です。",
-    slow: "Cloudflare が新しいアドレスを公開するのに時間がかかっています。Ganjalf は 10 分間試し続けるので、何もする必要はありません。",
+    slow: "Cloudflare が新しいアドレスを公開するのに時間がかかっています。Ganjalf は 30 分間試し続けるので、何もする必要はありません。",
     noProgram: "cloudflared をダウンロードできませんでした。インターネット接続を確認するか、cloudflared を自分でインストールして(例: brew install cloudflared)、もう一度お試しください。",
     noUrl: "Cloudflare からアドレスが発行されませんでした。接続を確認し、1 分後にもう一度お試しください。",
     noConnection: "Cloudflare に接続できませんでした。ファイアウォールや VPN が遮断している可能性があります。",

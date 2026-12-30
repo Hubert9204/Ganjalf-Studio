@@ -7688,7 +7688,7 @@ export const he = {
     unavailable: "לא זמין",
     keyless: "API ללא מפתח",
     keylessOff: "בקשות API מהרשת המקומית דורשות אימות.",
-    slow: "Cloudflare מתעכב בפרסום הכתובת החדשה. Ganjalf ממשיך לנסות במשך 10 דקות; אין צורך לעשות דבר.",
+    slow: "Cloudflare מתעכב בפרסום הכתובת החדשה. Ganjalf ממשיך לנסות במשך 30 דקות; אין צורך לעשות דבר.",
     noProgram: "לא ניתן היה להוריד את cloudflared. בדקו את החיבור לאינטרנט, או התקינו את cloudflared בעצמכם (למשל brew install cloudflared) ונסו שוב.",
     noUrl: "Cloudflare לא הנפיק כתובת. בדקו את החיבור ונסו שוב בעוד דקה.",
     noConnection: "Cloudflare לא הצליח להתחבר. ייתכן שחומת אש או VPN חוסמים אותו.",

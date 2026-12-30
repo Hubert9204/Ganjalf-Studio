@@ -7668,7 +7668,7 @@ export const zhTW = {
     unavailable: "無法使用",
     keyless: "免金鑰 API",
     keylessOff: "來自區域網路的 API 請求需要驗證。",
-    slow: "Cloudflare 發布新位址較慢。Ganjalf 會持續嘗試 10 分鐘，您無需操作。",
+    slow: "Cloudflare 發布新位址較慢。Ganjalf 會持續嘗試 30 分鐘，您無需操作。",
     noProgram: "無法下載 cloudflared。請檢查網路連線，或自行安裝 cloudflared（例如 brew install cloudflared）後再試一次。",
     noUrl: "Cloudflare 沒有配發網址。請檢查網路連線，一分鐘後再試一次。",
     noConnection: "Cloudflare 無法連線。可能被防火牆或 VPN 封鎖。",

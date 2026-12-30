@@ -7672,7 +7672,7 @@ export const fr = {
     unavailable: "Indisponible",
     keyless: "API sans clé",
     keylessOff: "Les requêtes API du réseau local exigent une authentification.",
-    slow: "Cloudflare tarde à publier la nouvelle adresse. Ganjalf continue d'essayer pendant 10 minutes : vous n'avez rien à faire.",
+    slow: "Cloudflare tarde à publier la nouvelle adresse. Ganjalf continue d'essayer pendant 30 minutes : vous n'avez rien à faire.",
     noProgram: "Impossible de télécharger cloudflared. Vérifiez la connexion Internet ou installez cloudflared vous-même (par exemple brew install cloudflared), puis réessayez.",
     noUrl: "Cloudflare n'a pas donné d'adresse. Vérifiez la connexion et réessayez dans une minute.",
     noConnection: "Cloudflare n'a pas pu se connecter. Un pare-feu ou un VPN le bloque peut-être.",

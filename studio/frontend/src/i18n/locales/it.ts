@@ -7655,7 +7655,7 @@ export const it = {
     unavailable: "Non disponibile",
     keyless: "API senza chiave",
     keylessOff: "Per le richieste API dalla rete locale serve l'accesso.",
-    slow: "Cloudflare tarda a pubblicare il nuovo indirizzo. Ganjalf continua a provare per 10 minuti: non devi fare niente.",
+    slow: "Cloudflare tarda a pubblicare il nuovo indirizzo. Ganjalf continua a provare per 30 minuti: non devi fare niente.",
     noProgram: "Non è stato possibile scaricare cloudflared. Controlla la connessione a Internet, oppure installa cloudflared da te (per esempio brew install cloudflared) e riprova.",
     noUrl: "Cloudflare non ha dato un indirizzo. Controlla la connessione e riprova fra un minuto.",
     noConnection: "Cloudflare non riesce a collegarsi. Potrebbe bloccarlo un firewall o una VPN.",

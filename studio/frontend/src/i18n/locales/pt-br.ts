@@ -7617,7 +7617,7 @@ export const ptBR = {
     unavailable: "Indisponível",
     keyless: "API sem chave",
     keylessOff: "As requisições à API pela rede local exigem autenticação.",
-    slow: "O Cloudflare está demorando para publicar o novo endereço. O Ganjalf continua tentando por 10 minutos; você não precisa fazer nada.",
+    slow: "O Cloudflare está demorando para publicar o novo endereço. O Ganjalf continua tentando por 30 minutos; você não precisa fazer nada.",
     noProgram: "Não foi possível baixar o cloudflared. Verifique a conexão com a Internet ou instale o cloudflared você mesmo (por exemplo, brew install cloudflared) e tente de novo.",
     noUrl: "O Cloudflare não deu um endereço. Verifique a conexão e tente de novo em um minuto.",
     noConnection: "O Cloudflare não conseguiu se conectar. Um firewall ou uma VPN pode estar bloqueando.",

@@ -7831,7 +7831,7 @@ export const sv = {
     unavailable: "Inte tillgängligt",
     keyless: "API utan nyckel",
     keylessOff: "API-anrop från det lokala nätverket kräver inloggning.",
-    slow: "Cloudflare dröjer med att publicera den nya adressen. Ganjalf fortsätter försöka i 10 minuter; du behöver inte göra något.",
+    slow: "Cloudflare dröjer med att publicera den nya adressen. Ganjalf fortsätter försöka i 30 minuter; du behöver inte göra något.",
     noProgram: "Det gick inte att ladda ner cloudflared. Kontrollera internetanslutningen eller installera cloudflared själv (till exempel brew install cloudflared) och försök igen.",
     noUrl: "Cloudflare gav ingen adress. Kontrollera anslutningen och försök igen om en minut.",
     noConnection: "Cloudflare kunde inte ansluta. En brandvägg eller VPN kan blockera det.",

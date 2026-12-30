@@ -62,8 +62,9 @@ _EDGE_WAIT_MAX = 15.0
 _EDGE_MAX_UNREACHABLE = 2
 
 # Ganjalf: Cloudflare can take minutes to put a new hostname in its own DNS (cloudflared#1835, from
-# December 2026). The tunnel is up all along, and a new one only starts the wait over.
-_PUBLICATION_WAIT_MAX = 600.0
+# December 2026; up to 22 minutes reported there). The tunnel is up all along, and a new one only
+# starts the wait over, so giving up early costs more than waiting. The settings page says how long.
+_PUBLICATION_WAIT_MAX = 1800.0
 _PUBLICATION_POLL_DELAY = 10.0
 WAITING_FOR_PUBLICATION = "Cloudflare has not published the URL yet"
 NEVER_PUBLISHED = "Cloudflare never published the URL"

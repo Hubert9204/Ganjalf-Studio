@@ -7588,7 +7588,7 @@ export const ar = {
     unavailable: "غير متاح",
     keyless: "واجهة API بلا مفتاح",
     keylessOff: "تتطلب طلبات API من الشبكة المحلية تسجيل الدخول.",
-    slow: "يتأخر Cloudflare في نشر العنوان الجديد. يواصل Ganjalf المحاولة لمدة 10 دقائق، ولا يلزمك فعل شيء.",
+    slow: "يتأخر Cloudflare في نشر العنوان الجديد. يواصل Ganjalf المحاولة لمدة 30 دقيقة، ولا يلزمك فعل شيء.",
     noProgram: "تعذّر تنزيل cloudflared. تحقق من اتصالك بالإنترنت، أو ثبّت cloudflared بنفسك (مثلًا brew install cloudflared) ثم حاول مجددًا.",
     noUrl: "لم يمنح Cloudflare عنوانًا. تحقق من الاتصال وحاول مجددًا بعد دقيقة.",
     noConnection: "تعذّر على Cloudflare الاتصال. ربما يمنعه جدار حماية أو شبكة VPN.",

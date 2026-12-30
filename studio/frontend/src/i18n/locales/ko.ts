@@ -7577,7 +7577,7 @@ export const ko = {
     unavailable: "사용할 수 없음",
     keyless: "키 없는 API",
     keylessOff: "로컬 네트워크의 API 요청에는 인증이 필요합니다.",
-    slow: "Cloudflare가 새 주소를 게시하는 데 오래 걸리고 있습니다. Ganjalf가 10분 동안 계속 시도하므로 따로 할 일은 없습니다.",
+    slow: "Cloudflare가 새 주소를 게시하는 데 오래 걸리고 있습니다. Ganjalf가 30분 동안 계속 시도하므로 따로 할 일은 없습니다.",
     noProgram: "cloudflared를 내려받지 못했습니다. 인터넷 연결을 확인하거나 cloudflared를 직접 설치한 뒤(예: brew install cloudflared) 다시 시도하세요.",
     noUrl: "Cloudflare가 주소를 발급하지 않았습니다. 연결을 확인하고 1분 뒤 다시 시도하세요.",
     noConnection: "Cloudflare에 연결하지 못했습니다. 방화벽이나 VPN이 막고 있을 수 있습니다.",

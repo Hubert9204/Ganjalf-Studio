@@ -7661,7 +7661,7 @@ export const es = {
     unavailable: "No disponible",
     keyless: "API sin clave",
     keylessOff: "Las peticiones a la API desde la red local requieren autenticación.",
-    slow: "Cloudflare tarda en publicar la nueva dirección. Ganjalf seguirá intentándolo durante 10 minutos; no tienes que hacer nada.",
+    slow: "Cloudflare tarda en publicar la nueva dirección. Ganjalf seguirá intentándolo durante 30 minutos; no tienes que hacer nada.",
     noProgram: "No se pudo descargar cloudflared. Comprueba la conexión a Internet o instala cloudflared tú mismo (por ejemplo, brew install cloudflared) e inténtalo de nuevo.",
     noUrl: "Cloudflare no dio una dirección. Comprueba la conexión e inténtalo de nuevo en un minuto.",
     noConnection: "Cloudflare no pudo conectarse. Puede que lo bloquee un cortafuegos o una VPN.",

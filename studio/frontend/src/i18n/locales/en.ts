@@ -7651,7 +7651,7 @@ export const en = {
     unavailable: "Unavailable",
     keyless: "Keyless API status",
     keylessOff: "Authentication is required for LAN API requests.",
-    slow: "Cloudflare is slow to publish the new URL. Ganjalf keeps trying for 10 minutes; there's nothing to do on your side.",
+    slow: "Cloudflare is slow to publish the new URL. Ganjalf keeps trying for 30 minutes; there's nothing to do on your side.",
     noProgram: "Couldn't download cloudflared. Check your internet connection, or install cloudflared yourself (for example brew install cloudflared) and try again.",
     noUrl: "Cloudflare didn't issue a URL. Check your connection and try again in a minute.",
     noConnection: "Cloudflare couldn't connect. A firewall or VPN may be blocking it.",
