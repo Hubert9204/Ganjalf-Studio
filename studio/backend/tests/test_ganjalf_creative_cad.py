@@ -345,3 +345,13 @@ def test_the_ready_shapes_build_with_nothing_to_warn_about(cad):
         made = cad(f"ready-{shape}", ready = {"shape": shape})
         assert made["ok"] and not made["problems"] and not made["warnings"], (shape, made)
         assert made["about"] and made["parts"][0]["part"] == shape
+
+
+def test_what_goes_behind_a_lip_is_told_in_mm():
+    """A flower box 180 mm deep for arms of 150 with a lip in front: it could not go in."""
+    from core.creative.cad import ready
+
+    sizes = {"shape": "shelf", "depth": 150, "back": 12, "thickness": 10, "width": 50, "screw": 6}
+    _, about = ready.script({**sizes, "above": 45, "lip": 15})
+    assert "Between the wall plate and the lip there are 128 mm" in about
+    assert "lip there are" not in ready.script({**sizes, "above": 45})[1]

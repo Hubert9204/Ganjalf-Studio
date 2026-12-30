@@ -90,17 +90,13 @@ export function KeylessApiAccessSection({
       })
       .catch((cause: unknown) => {
         if (!cancelled) {
-          setError(
-            cause instanceof Error
-              ? cause.message
-              : t("keylessAccess.notLoaded"),
-          );
+          setError(cause instanceof Error ? cause.message : "");
         }
       });
     return () => {
       cancelled = true;
     };
-  }, [cloudflareUrl, notify, t]);
+  }, [cloudflareUrl, notify]);
 
   const save = async (next: KeylessApiAccessScope, tools?: boolean) => {
     setSaving(true);
@@ -199,9 +195,9 @@ export function KeylessApiAccessSection({
         </p>
       ) : null}
 
-      {error ? (
+      {error !== null ? (
         <p className="border-t border-border/60 px-4 py-2.5 text-xs leading-snug text-destructive">
-          {error}
+          {error || t("keylessAccess.notLoaded")}
         </p>
       ) : null}
 

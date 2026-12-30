@@ -304,4 +304,11 @@ def script(given: Any) -> tuple[str, str]:
             f"A weight in the middle of the arm pulls the two screws together out of the wall with about "
             f"{z['depth'] / 2 / lever:.1f} times its force: the wall and the plugs have to hold that.",
         )
+        if z["lip"]:
+            # Seen live: a flower box 180 mm deep for two arms of 150 with a lip in front, "slide it behind the lip".
+            about += (
+                f" Between the wall plate and the lip there are {z['depth'] - z['back'] - z['thickness']:g} mm: what "
+                "stands on it goes in there only if it is not deeper. Compare it with the depth the user gave, and "
+                "build again with a longer depth, or without the lip, if it does not fit."
+            )
     return f"# Sizes in mm.\n{top}\n{body}", about

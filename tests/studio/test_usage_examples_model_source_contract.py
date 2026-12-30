@@ -244,6 +244,18 @@ def test_keyless_examples_match_transport_tool_and_full_scope_policy():
     section = KEYLESS_SECTION_TSX.read_text(encoding = "utf-8")
     assert "[cloudflareUrl, notify]" in section
     assert "[onSettingsChange]" in section
-    assert "delete" in section[section.find("  full: {") : section.find("  tools: {")]
-    assert "disabled on localhost" in section
+    # The words are in the languages of the app now: what has to be said there is said by these.
+    full = section[section.find("  full: {") : section.find("  tools: {")]
+    assert 'body: "keylessAccess.askAllAbout"' in full
+    assert 'public_url: "keylessAccess.urlActive"' in section
+    assert "t(CONFIRM_COPY[pending].body)" in section and "t(EXPOSED[exposed])" in section
+    english = EN_TS.read_text(encoding = "utf-8")
+    words = english[english.find("  keylessAccess: {") :]
+
+    def said(key: str) -> str:
+        return next(line for line in words.splitlines() if line.strip().startswith(f"{key}: "))
+
+    assert "change and delete files and settings" in said("askAllAbout")
+    assert "never applies to the local network" in said("askAllAbout")
+    assert "a key is needed on this computer too" in said("urlActive")
     assert "read the files and settings in Unsloth" not in section
