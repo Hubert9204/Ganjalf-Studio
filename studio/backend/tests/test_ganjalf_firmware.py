@@ -100,6 +100,23 @@ def test_nothing_asks_for_a_board_or_for_another_program(kit):
         assert "a name such as" in kit.go(files = {name: "x"})["error"]
 
 
+@pytest.mark.parametrize(
+    "text, first",
+    [
+        ("void setup() {}\nvoid loop() {}\n", "#include <Arduino.h>"),
+        ("// Pump\n#include <Arduino.h>\nvoid setup() {}\n", "// Pump"),
+        ('#include "Arduino.h"\nvoid setup() {}\n', '#include "Arduino.h"'),
+    ],
+)
+def test_a_program_written_like_a_sketch_has_the_core_it_needs(kit, text, first):
+    """Seen live: main.cpp without its first line, "A0 was not declared", and all of it written again."""
+    kit.go(files = {"main.cpp": text})
+    written = (kit.chat / "firmware/led/src/main.cpp").read_text()
+    assert written.splitlines()[0] == first and written.count("Arduino.h") == 1
+    kit.go(files = {"main.ino": text})
+    assert (kit.chat / "firmware/led/src/main.ino").read_text() == text
+
+
 def test_the_errors_come_with_their_line(kit):
     said = kit.go(
         code = 1,

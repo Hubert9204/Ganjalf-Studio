@@ -47,6 +47,8 @@ _LINKER = re.compile(
 )
 _USED = re.compile(r"^(RAM|Flash):.*\(used (\d+) bytes from (\d+) bytes\)", re.M)
 
+_HAS_CORE = re.compile(r"^\s*#\s*include\s*[<\"]Arduino\.h[>\"]", re.M)
+
 TOOL = {
     "type": "function",
     "function": {
@@ -130,6 +132,10 @@ def _sources(directory: Path, given: Any) -> list[str]:
                     f"{str(name)[:60]!r}: a name such as src/main.cpp, include/pins.h or lib/motor/motor.cpp, "
                     "and its text"
                 )
+            if _where(name) == "src/main.cpp" and not _HAS_CORE.search(text):
+                # A sketch does without it, a .cpp does not: left out, "A0 was not declared", and the
+                # program was written all over again.
+                text = f"#include <Arduino.h>\n{text}"
             _put(directory, _where(name), text)
     order = directory / "files.txt"
     names = [*(programs.read_text(order) or "").splitlines(), *map(_where, given or {})]
