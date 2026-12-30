@@ -293,6 +293,17 @@ def script(given: Any) -> tuple[str, str]:
             f"A weight at the end of the arm pulls the upper screw out of the wall with about "
             f"{(z['back'] + z['reach']) / upper:.1f} times its force: the wall and the plug have to hold that.",
         )
+        lower = z["tip"] + head / 2 + 3
+        about += f" The lower screw is {lower:.0f} mm over the top of the arm, the upper one {upper - z['thickness']:.0f}."
+        if z["tip"]:
+            # Seen live: a coil of hose 150 mm thick for an arm of 120, with the 150 taken for a size along the wall.
+            about += (
+                f" Between the wall plate and the tip there are {z['reach']:g} mm: what hangs goes in there only if it "
+                "is not thicker, measured out from the wall. A coil, a wheel or a bag hangs flat on the wall, with the arm "
+                "through its hole or handle: its thickness goes here, and the arm need not be as wide as it is. If it does "
+                "not fit, make the same call again with reach = that thickness + 5 and the other sizes as they are: no "
+                "script of your own is needed."
+            )
     if shape == "shelf":
         apart = z["width"] - 2 * max(z["screw"] + 4.4, z["width"] * 0.2)
         lever = z["above"] * 0.6 + z["thickness"] + z["below"]

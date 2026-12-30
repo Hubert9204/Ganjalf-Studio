@@ -2,6 +2,7 @@
 
 """The shapes already drawn: a shelf asked in one sentence took ten minutes of geometry worked out by the model."""
 
+import re
 import json
 
 import pytest
@@ -274,3 +275,20 @@ def test_the_librarys_polyline_is_called_as_before():
     assert line("anything", 3) == "line" and len(made) == 4
     with pytest.raises(ValueError, match = "crosses itself"):
         line((0, 0), (4, 4), (4, 0), (0, 4), close = True)
+
+
+def test_a_hook_says_how_thick_what_hangs_can_be_and_where_its_screws_are():
+    # Seen live: a coil 150 mm thick for an arm of 120, with the 150 taken for its size along the wall.
+    sizes = {"shape": "hook", "reach": 120, "thickness": 14, "width": 60, "tip": 55, "screw": 6}
+    code, about = ready.script(sizes)
+    assert "Between the wall plate and the tip there are 120 mm" in about
+    assert "there are 155 mm" in ready.script({**sizes, "reach": 155})[1]
+    assert "tip there are" not in ready.script({**sizes, "tip": 0})[1]
+    values = dict(re.findall(r"^(\w+) = ([\d.]+)$", code, re.MULTILINE))
+    head = 2 * float(values["screw"]) + 0.8
+    top = 14 + 55 + max(float(values["above"]), 2 * head + 14)
+    lower, upper = (
+        14 + 55 + head / 2 + 3,
+        top - head / 2 - 4,
+    )  # the two of the script, from the foot of the arm
+    assert f"{lower - 14:.0f} mm over the top of the arm, the upper one {upper - 14:.0f}." in about
