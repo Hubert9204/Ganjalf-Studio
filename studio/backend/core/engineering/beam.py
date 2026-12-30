@@ -433,7 +433,7 @@ def _usual_place(text: str, given: dict) -> bool:
 BEAM = Capability(
     name = "beam_bending",
     area = "mechanics",
-    what = "how much a shelf, bar or beam sags under a weight, whether it may break, and the size that is enough",
+    what = "how much a shelf, bar or beam sags under a weight, if it may break, the size that is enough",
     kind = "calculation",
     method = "elastic beam in bending, its own weight included; the range has the stiffness of the material and the ends "
     "of the values given",

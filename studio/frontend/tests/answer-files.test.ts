@@ -51,4 +51,7 @@ test("the drawing of the checked wires is handed over even when nobody names it,
   ]);
   assert.deepEqual(names([files, said("Ecco i collegamenti.")]), ["wiring/a/a.png 2", "wiring/a/a.kicad_sch 3"]);
   assert.deepEqual(names([files, said("![](wiring/a/a.png)")]), ["wiring/a/a.kicad_sch 3"]);
+  // The same check reached through the tool every chat has; a plot of a calculation is not such a drawing.
+  const through = made("engineering", [["wiring/a/a.png", 2], ["thermal/b/plot.png", 5]]);
+  assert.deepEqual(names([through, said("Ecco i collegamenti.")]), ["wiring/a/a.png 2"]);
 });

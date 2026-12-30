@@ -95,7 +95,8 @@ Versioni installate: `36b78d99` la notte, `7913669d` alle 15:07, `41b1602b` alle
 | Una richiesta che attraversa tutte le suite (G6) | dal vivo su localhost, criteri scritti prima: parziale, sei punti su sette |
 | Controllo dei fili e volantino (E21, F11) | difetti trovati dal vivo, corretti con prove. Dal vivo: no |
 | Benchmark delle dispense (C7) | non eseguito: restano pagine da leggere. Regola già scritta e datata |
-| Accesso remoto (A1, B2, A9) | non eseguito: serve l'accesso del proprietario |
+| Accesso remoto (A1) | dal vivo, dal tunnel, su `6222297f`: staffe parziali, igrostato fuori dai criteri, lucina per la pianta **non superata**. Cause trovate e corrette (E22, F12), da riprovare |
+| Account davvero nuovo (B2), telefono vero (A9) | non eseguiti |
 
 **Dal tunnel, la mattina.** Un programma con la sua guida e un volantino con un filmato: riusciti. Le staffe no (riga sopra). Lo stesso account aperto insieme dal tunnel e dal PC: chi non ha scritto vede la risposta arrivare parola per parola, in tutti e due i versi, e lo Stop dato dal tunnel ferma la risposta chiesta dall'altro. Erano però due schede dello stesso computer: un telefono vero manca.
 
@@ -107,7 +108,7 @@ Versioni installate: `36b78d99` la notte, `7913669d` alle 15:07, `41b1602b` alle
 
 **Aggiornamenti del PC**, tutti con un solo segnale di arresto e server sano alla fine: `6b350fd804edd300131b604b`, da `36b78d99` a `7913669d`; `6b351be9c42a5a0013532e9e`, da `7913669d` a `41b1602b`; `6b3527eb547b540013df626b`, da `41b1602b` a `afa9a38f`; `6b353b25f33ece001401a9ba`, da `afa9a38f` a `6222297f`.
 
-**Controlli su GitHub**, letti lavoro per lavoro: `7913669d` 43 riusciti e nessun rosso, uno annullato dall'invio seguente; `41b1602b` 47 riusciti, nessun rosso, tre di `Core zoo` ancora in corso all'ultima lettura; `afa9a38f` 46 riusciti, nessun rosso, due di `Core zoo` ancora in corso; `6222297f` 58 riusciti, nessun rosso, quattro in corso; `e9bc08a7` 51 riusciti, nessun rosso, uno di `Core zoo` in corso.
+**Controlli su GitHub**, letti lavoro per lavoro: `7913669d` 43 riusciti e nessun rosso, uno annullato dall'invio seguente; `41b1602b` 47 riusciti, nessun rosso, tre di `Core zoo` ancora in corso all'ultima lettura; `afa9a38f` 46 riusciti, nessun rosso, due di `Core zoo` ancora in corso; `6222297f` 58 riusciti, nessun rosso, quattro in corso; `e9bc08a7` 51 riusciti, nessun rosso, uno di `Core zoo` in corso; `642e6d84` 46 riusciti, nessun rosso, tre di `Core zoo` in corso.
 
 ## 29 dicembre
 

@@ -747,7 +747,7 @@ def _draw(directory, title: str, courses: list[dict], limit: Optional[float]) ->
 ENCLOSURE = Capability(
     name = "enclosure_temperature",
     area = "thermal",
-    what = "will something warm overheat closed in a cabinet, box, rack or case, and which openings or fan it needs",
+    what = "will something warm overheat in a cabinet, box or case, which openings or fan it needs",
     kind = "calculation",
     method = (
         "steady and in time: natural convection inside and outside each free face, conduction through the wall, "
@@ -989,7 +989,7 @@ def _with_names(text: str, shown: dict[str, str]) -> str:
 NETWORK = Capability(
     name = "heat_network",
     area = "thermal",
-    what = "temperatures of parts joined by resistances, walls and air: heat sinks, insulation, losses of a room",
+    what = "temperatures of joined parts, walls and air: heat sinks, insulation, losses of a room",
     kind = "calculation",
     method = "a network of temperatures (lumped capacities), solved at rest and, with a duration, in time",
     inputs = (

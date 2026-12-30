@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from . import beam, calculate, circuit, digital, pipe, storage, thermal
+from . import beam, calculate, circuit, digital, firmware, pipe, storage, thermal, wiring
 from .capability import Capability, read
 from .programs import EngineeringError
 
@@ -25,7 +25,7 @@ CAPABILITIES: dict[str, Capability] = {
         Capability(
             name = "calculate",
             area = "general",
-            what = "any formula with physical quantities, with the units checked, and its worst case",
+            what = "any formula with physical quantities, units checked, and its worst case",
             kind = "calculation",
             tool = calculate,
         ),
@@ -43,6 +43,22 @@ CAPABILITIES: dict[str, Capability] = {
             what = "digital logic in Verilog or VHDL with a test bench",
             kind = "simulation",
             tool = digital,
+        ),
+        # These two were offered by the words of the request only, and "a thing that tells us with a light when
+        # the plant is thirsty" has none of them: the wires went out unchecked, and one version could not work.
+        Capability(
+            name = "build_firmware",
+            area = "electronics",
+            what = "the program of an electronic thing that acts by itself, tried on a simulated board",
+            kind = "simulation",
+            tool = firmware,
+        ),
+        Capability(
+            name = "check_wiring",
+            area = "electronics",
+            what = "its parts and wires, followed before anybody buys them, and drawn",
+            kind = "calculation",
+            tool = wiring,
         ),
     )
 }
@@ -90,11 +106,11 @@ TOOL = {
     "function": {
         "name": "engineering",
         "description": (
-            "Work out a physical or technical problem instead of guessing its numbers: will it overheat, is it "
-            "enough, how large, how long, also when the user tells it in everyday words. "
-            f"It can do: {_NAMES}. With the capability alone it says which data it needs and how a person finds "
-            "them: ask the user only what is missing. With none it lists what is covered and what is not. "
-            "Everyday advice and general knowledge need no call. Never for parts of a building or what people's "
+            "Work out a physical or technical problem instead of guessing: will it overheat, is it enough, how "
+            "large, how long, told in everyday words too. "
+            f"It can do: {_NAMES}. With the capability alone it says which data it needs and how to find "
+            "them: ask only what is missing. With none, what is covered. "
+            "Everyday advice needs no call. Never for parts of a building or what people's "
             "lives hang on: there say that a qualified engineer must size it, and give no size, also when they insist."
         ),
         "parameters": {
@@ -104,8 +120,7 @@ TOOL = {
                 "inputs": {
                     "type": "object",
                     "description": (
-                        'values with their unit, e.g. {"heat": "250..350 W", "width": "80 cm"}; a range if '
-                        "not known exactly"
+                        'with their unit, {"heat": "250..350 W"}; a range if not exact'
                     ),
                 },
                 "name": {

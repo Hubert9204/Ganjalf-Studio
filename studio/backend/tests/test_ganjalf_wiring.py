@@ -262,3 +262,29 @@ def test_a_sensor_on_the_same_ground_as_a_lamp_is_not_driven(check):
         lit = {**nano, "pins": {**nano["pins"], "D5": "d"}}
         wrong = check([SUPPLY, five, lit, module, lamp, *divider, led, series], firmware = "lucina")
         assert wrong["wrong"] == ["D5 is wired to be driven, and the program never drives it"]
+
+
+def test_a_thing_to_build_asked_in_any_words_can_be_checked(check, tmp_path):
+    """Seen live, from the tunnel: "a thing that tells us with a light when the plant is thirsty". No word of the list,
+    so the tools were not there, and one of the two versions given could not light its LED."""
+    from core.engineering import catalogue
+    from core.inference.tools import is_high_risk_tool_call
+    from routes.inference import _build_tool_action_nudge
+
+    names = catalogue.TOOL["function"]["parameters"]["properties"]["capability"]["enum"]
+    assert {"build_firmware", "check_wiring"} <= set(names)
+    # In a chat that has only the tool every chat has.
+    terminal = {"type": "function", "function": {"name": "terminal"}}
+    nudge = _build_tool_action_nudge(tools = [terminal, catalogue.TOOL], model_name = "Qwen4")
+    assert "first build_firmware" in nudge and "then check_wiring" in nudge
+    wires = {"name": "t", "parts": RIGHT}
+    form = json.loads(service.tool("engineering", {"capability": "check_wiring"}, str(tmp_path)))
+    assert "parts" in form["inputs"]["properties"]
+    said = service.tool(
+        "engineering", {"capability": "check_wiring", "inputs": wires}, str(tmp_path)
+    )
+    assert json.loads(said)["ok"] and json.loads(said)["picture"] == "wiring/t/t.png"
+    # The same rules as the tools by themselves.
+    for name in ("build_firmware", "check_wiring"):
+        call = {"capability": name, "inputs": wires}
+        assert is_high_risk_tool_call("engineering", call) == is_high_risk_tool_call(name, wires)

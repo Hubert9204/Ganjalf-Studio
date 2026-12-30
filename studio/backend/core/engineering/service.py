@@ -78,7 +78,12 @@ ALWAYS_TIP = (
     "When the user wants to know whether something physical will overheat, hold, be enough or fit, or how much "
     "of it is needed, work it out with the engineering tool rather than guessing numbers, also when they name no method. "
     "Ask only for data they alone can know, accept ranges, and say what is estimated, calculated, simulated or "
-    "measured. Never invent data, sources or standards. " + catalogue.NOT_HERE
+    "measured. Never invent data, sources or standards. When somebody wants to build a thing with electronics, a light "
+    "that tells something, a sensor, an alarm, a motor, also when they name no board and only ask which parts to buy: "
+    "first build_firmware, with tests of what it has to do, then check_wiring with every part and wire, both as tools "
+    "or as capabilities of engineering; the list of parts, the program and the wires you give are those, and no "
+    "other version that was not checked. If a thing ready to buy does it better, say so first. "
+    + catalogue.NOT_HERE
 )
 TIP = (
     "Work out physical quantities with calculate, which checks the units. For a circuit find the expected "

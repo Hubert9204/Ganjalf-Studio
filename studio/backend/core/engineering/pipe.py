@@ -286,8 +286,7 @@ def _save(directory, job: Job, v: dict, used: float, checks: list) -> None:
 PIPE = Capability(
     name = "pipe_flow",
     area = "fluids",
-    what = "how much water or air passes in a pipe or hose, how long it takes to fill something, which pump or diameter "
-    "is enough",
+    what = "how much water or air passes in a pipe, how long filling takes, which pump or diameter is enough",
     kind = "calculation",
     method = "friction along the pipe (Colebrook), bends and other obstacles, the climb. The range has friction 10 % "
     "better to 25 % worse and the ends of the values given",

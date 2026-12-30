@@ -303,8 +303,7 @@ def _save(directory, job: Job, best, courses, links, holds, wanted, checks) -> N
 KEEPS = Capability(
     name = "keeps_hot_or_cold",
     area = "thermal",
-    what = "how long water or oil stays hot or cold or takes to warm up, and what keeping it hot costs: water heater, "
-    "tank, closed pot, bottle",
+    what = "how long water or oil stays hot or cold or takes to warm up, and what keeping it hot costs: heater, tank, pot, bottle",
     kind = "calculation",
     method = "the contents at one temperature, the heat through the insulation, then to the air by natural convection and "
     "radiation. The range has an insulation from 10 % better to 25 % worse, up to half as much again lost by lid, pipes "

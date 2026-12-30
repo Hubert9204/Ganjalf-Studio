@@ -35,7 +35,7 @@ export function answerFiles(parts: readonly Part[]): { sessionId: string; files:
     const { sessionId, files } = part.result as { sessionId: string; files?: SandboxFile[] | null };
     // The last time a file was written has its size.
     for (const file of sessionId ? (files ?? []) : []) {
-      const always = part.toolName === "check_wiring" && /\.(?:png|pdf|kicad_sch)$/.test(file.name);
+      const always = /^(?:check_wiring|engineering)$/.test(part.toolName ?? "") && /^wiring\/.*\.(?:png|pdf|kicad_sch)$/.test(file.name);
       made.set(`${sessionId}\n${file.name}`, { sessionId, file, always });
     }
   }
