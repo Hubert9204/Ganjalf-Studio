@@ -43,6 +43,7 @@ from . import (
     assemble,
     human_review,
     look,
+    made_of,
     qc,
     request,
     specialists,
@@ -1099,6 +1100,7 @@ class Run:
         variants.note_quality(self.workdir, sequence, "passed", certificate)
         out["qc"] = "passed"
         out["delivered"] = variants.deliver(self.workdir, sequence, _film_slug(self.doc()))
+        out["made_of"] = made_of.materials(self.workdir)
         return out
 
     # the phases
@@ -1983,6 +1985,7 @@ def tool(
                     f"Pipeline done. Film: {delivered.get('film')} (asset {delivered.get('asset')}); quality "
                     f"control passed. Scene edits recorded after the approval: {delivered.get('changed_after_approval', 0)}.\n"
                     + qc.look_text(workdir)
+                    + made_of.text(workdir)
                     + "\n".join(result["log"])
                 )
             return (
