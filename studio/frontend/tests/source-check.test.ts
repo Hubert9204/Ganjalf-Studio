@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
+  askForTheRest,
   claimsOf,
   heldBy,
   judge,
@@ -341,4 +342,60 @@ test("words between quotation marks have to be the ones of the document, seen li
     ).verdict,
     "missing",
   );
+});
+
+// Two pages of an invented manual that say different things, and the sentence that says so.
+const TWO: [string, number, string][] = [
+  ["forno_qa.pdf", 2, "Capitolo 2. Limiti.\nLa temperatura massima della camera e' 240 °C.\nLa portata d'aria e' 31 m3/h."],
+  ["forno_qa.pdf", 4, "Capitolo 2. Limiti (revisione).\nLa temperatura massima della camera e' 215 °C.\nLa portata d'aria e' 38 m3/h."],
+];
+const both = (text: string) => claimsOf([[search(...TWO), said(text)]])[0];
+const FIRST_ONLY = "Capitolo 2. Limiti ... La temperatura massima della camera e' 240 °C. ... La portata d'aria e' 31 m3/h.";
+const ALL = `${FIRST_ONLY} ... La temperatura massima della camera e' 215 °C. ... La portata d'aria e' 38 m3/h.`;
+const DIFFER =
+  "Il Capitolo 2 appare a pagina 2 e a pagina 4 con valori diversi per la temperatura massima della camera (240 °C contro 215 °C) e per la portata d'aria (31 m³/h contro 38 m³/h).";
+
+test("two pages that say different things are both quoted before the answer is called unclear, seen live", () => {
+  const it = both(DIFFER);
+  assert.equal(judge(it, reply("supported", FIRST_ONLY)).verdict, "unsure");
+  assert.match(askForTheRest(it, reply("supported", FIRST_ONLY)), /leaves out: 215 °C; 38 m³\/h\./);
+  assert.equal(judge(it, reply("supported", ALL)).verdict, "supported");
+  assert.equal(askForTheRest(it, reply("supported", ALL)), "");
+});
+
+test("two values given to the wrong pages are never a yes", () => {
+  for (const wrong of [
+    DIFFER.replace("240 °C contro 215 °C", "215 °C contro 240 °C"),
+    DIFFER.replace("a pagina 2 e a pagina 4", "a pagina 4 e a pagina 2"),
+    DIFFER.replace("31 m³/h contro 38 m³/h", "38 m³/h contro 31 m³/h"),
+    "La temperatura massima della camera è 240 °C a pagina 4.",
+  ])
+    assert.notEqual(judge(both(wrong), reply("supported", ALL)).verdict, "supported", wrong);
+});
+
+test("nothing is asked again of a no, of a number no page has, or of words that are nowhere", () => {
+  const it = both(DIFFER);
+  assert.equal(askForTheRest(it, reply("missing")), "");
+  assert.equal(askForTheRest(it, reply("contradicted", FIRST_ONLY)), "");
+  assert.equal(askForTheRest(it, reply("supported", "La camera tiene benissimo il calore")), "");
+  assert.equal(askForTheRest(it, "not json"), "");
+  const invented = both(DIFFER.replace("215 °C", "199 °C"));
+  assert.equal(askForTheRest(invented, reply("supported", FIRST_ONLY)), "");
+});
+
+test("a sentence about the answer is not looked for in the page, one about the thing is", () => {
+  const kept = (text: string) => claimsOf([[search(...TWO), said(text)]]).map((one) => one.text);
+  for (const own of [
+    "Il valore che ho citato è quello di pagina 2.",
+    "The value I quoted is the one on page 2.",
+    "Der Wert, den ich angegeben habe, steht auf Seite 2.",
+    "La valeur que j'ai indiquée est celle de la page 2.",
+  ])
+    assert.deepEqual(kept(own), [], own);
+  for (const fact of [
+    "Il valore che ho citato, 240 °C, è quello di pagina 2.",
+    "La camera del forno va pulita ogni volta, pagina 2.",
+    "Ho usato la pagina 2, dove il manuale dice che la camera del forno va lasciata raffreddare prima di aprire.",
+  ])
+    assert.deepEqual(kept(fact), [fact], fact);
 });

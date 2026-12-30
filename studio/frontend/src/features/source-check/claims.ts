@@ -263,6 +263,19 @@ function says(text: string): boolean {
   );
 }
 
+// "The value I quoted is the one of page 2" is about the answer: no page can say it, and it came out as not found.
+const OF_ITSELF =
+  /(?<!\p{L})(?:ho|abbiamo|i|i['’]ve|i have|we|we have|he|hemos|j['’]ai|nous avons|ich|wir|habe ich|haben wir|citei|usei)\s+(?:\p{L}+\s+)?(?:citat|riportat|indicat|usat|scelt|pres[oaie]\b|cited|quoted|used|gave|given|citado|indicado|usado|cité|indiqué|utilisé|zitiert|angegeben|verwendet)/iu;
+const MOST_OF_ITSELF = 11;
+
+function isAboutTheAnswer(claim: Claim): boolean {
+  return (
+    OF_ITSELF.test(claim.text) &&
+    (claim.text.match(/\p{L}+/gu) ?? []).length <= MOST_OF_ITSELF &&
+    numbersOf(claim).length === 0
+  );
+}
+
 /** "Source: notes/Book.pdf, p. 12" says nothing by itself: it is where the sentence before comes from. */
 function withTheirSource(said: Said[], read: readonly Passage[]): Said[] {
   const out: Said[] = [];
@@ -319,7 +332,7 @@ export function claimsOf(messages: readonly (readonly Part[])[]): Claim[] {
       above.push({ claim, indent: indent ?? -1 });
       if (quantitiesIn(textOf({ ...claim, text: text.replace(PLACE, " ") })).length === 0) continue;
     }
-    if ((!sourced && (!source || head)) || !says(text)) continue;
+    if ((!sourced && (!source || head)) || !says(text) || isAboutTheAnswer(claim)) continue;
     claims.push(
       sourced || !source
         ? claim
@@ -598,6 +611,28 @@ function besideIt(claim: Claim, said: Quantity, line: string, other: string): "t
 const lineAt = (text: string, one: Quantity) =>
   text.slice(text.lastIndexOf("\n", one.from) + 1, (text.indexOf("\n", one.to) + 1 || text.length + 1) - 1);
 
+/** The pages of a sentence in the order it names them, each once. */
+function pagesInOrder(text: string): number[] {
+  const out: number[] = [];
+  for (const { index } of [...text.matchAll(/(?<=\d)(?!\d)/g)])
+    for (const page of pagesInText(text.slice(0, index)))
+      if (!out.includes(page)) out.push(page);
+  return out;
+}
+
+/** "Page 2 and page 4 give different values, 150 °C and 125 °C": the other value is no rival, the sentence gives it too
+ *  and to its own page. As many values as pages, and each on the page of its turn: the other way round it stays one. */
+function eachOnItsPage(claim: Claim, said: Quantity, page: number, other: Quantity, otherPage: number): boolean {
+  const pages = pagesInOrder(claim.text);
+  const alike = numbersOf(claim).filter((one) => one.unit && one.unit.kind === said.unit?.kind);
+  if (pages.length < 2 || alike.length !== pages.length) return false;
+  const turn = alike.findIndex((one) => one.from === said.from);
+  return (
+    pages[turn] === page &&
+    alike.some((one, at) => at !== turn && pages[at] === otherPage && findIn(one, [other]) === "there")
+  );
+}
+
 /** Whether the page has another value of the kind that goes with the words of the sentence as well as this one, or better. */
 function rivalled(claim: Claim, said: Quantity, at: Anchored, one: Quantity) {
   const mine = labelOf(textOf(claim), said);
@@ -637,6 +672,7 @@ function rivalled(claim: Claim, said: Quantity, at: Anchored, one: Quantity) {
       if (forThis.length !== forThat.length)
         return forThat.length > forThis.length;
       if (forThis.length > 0) return false;
+      if (eachOnItsPage(claim, said, at.passage.page, other, passage.page)) return false;
       const beside = besideIt(claim, said, lineAt(text, one), lineAt(passage.text, other));
       if (beside) return beside === "other";
       // Nothing in common with the sentence: another language, or other words. That is for the model.
@@ -662,6 +698,23 @@ function holds(claim: Claim, quote: string, from: Anchored[]): boolean {
   });
 }
 
+/** What to say to a yes whose quote leaves out some of the numbers: it may have stopped at the first page. Only its
+ *  words are asked for again, and they are judged as strictly. "" where there is nothing to ask. */
+export function askForTheRest(claim: Claim, reply: string): string {
+  if (judge(claim, reply).verdict !== "unsure") return "";
+  const quote = quoteIn(reply);
+  if (!quote || compared(claim).absent.length > 0) return "";
+  const from = sourceOf(claim, quote);
+  if (!from) return "";
+  const quoted = from.flatMap((at) => at.numbers);
+  const left = numbersOf(claim).filter((one) => !isSmall(one) && findIn(one, quoted) !== "there");
+  if (left.length === 0) return "";
+  return (
+    `Your quote leaves out: ${left.map((one) => one.written).join("; ")}. If the passages say that too, copy those ` +
+    "words as well, with ... between two pieces. If they do not, change the verdict. The same JSON object."
+  );
+}
+
 const QUOTED = /[«“"]([^«»“”"]{12,})[»”"]/gu;
 const FEWEST_QUOTED = 4;
 
@@ -677,6 +730,15 @@ function quotedRight(claim: Claim): boolean {
         .map(bare)
         .every((piece) => pages.some((page) => page.includes(piece))),
     );
+}
+
+function quoteIn(reply: string): string {
+  try {
+    const said = JSON.parse(reply.slice(reply.lastIndexOf("{"), reply.lastIndexOf("}") + 1));
+    return said.verdict === "supported" && typeof said.quote === "string" ? said.quote.trim() : "";
+  } catch {
+    return "";
+  }
 }
 
 export function judge(claim: Claim, reply: string): Judgement {

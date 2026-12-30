@@ -375,6 +375,7 @@ test("Suggested leaves out the notes an engineering tool keeps for itself", () =
     chatFile("firmware/cantina/platformio.ini"),
     chatFile("firmware/cantina/pins.json"),
     chatFile("firmware/cantina/tests.json"),
+    chatFile("firmware/cantina/files.txt"),
     chatFile("firmware/cantina/src/main.cpp"),
     chatFile("wiring/cantina/wiring.json"),
     chatFile("wiring/cantina/cantina.png"),
@@ -382,12 +383,14 @@ test("Suggested leaves out the notes an engineering tool keeps for itself", () =
     // Somebody's own.
     chatFile("model.json"),
     chatFile("app/tests.json"),
+    chatFile("files.txt"),
   ];
   assert.deepEqual(suggested(items), [
     "firmware/cantina/src/main.cpp",
     "wiring/cantina/cantina.png",
     "model.json",
     "app/tests.json",
+    "files.txt",
   ]);
 });
 

@@ -190,7 +190,7 @@ function inSeries(id: string): string | null {
 
 /** What an engineering tool writes for its next call: the numbers it was given, the pins a program used. */
 const isToolNote = (path: string): boolean =>
-  /^(?:firmware|wiring|mechanics|fluids|thermal|circuits|hdl|kicad)\/[^/]+\/(?:model|wiring|pins|tests)\.json$|^firmware\/[^/]+\/platformio\.ini$/.test(path);
+  /^(?:firmware|wiring|mechanics|fluids|thermal|circuits|hdl|kicad)\/[^/]+\/(?:model|wiring|pins|tests)\.json$|^firmware\/[^/]+\/(?:platformio\.ini|files\.txt)$/.test(path);
 
 /** The copy a film's project keeps of a picture made here: the picture itself is there already, once. */
 const isGeneratedCopy = (path: string): boolean => /^assets\/generated\/images\/image-\d{8}-\d{6}-\w+\.png$/.test(path);

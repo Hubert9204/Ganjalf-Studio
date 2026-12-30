@@ -10,6 +10,7 @@ import {
   type Claim,
   type Judgement,
   SYSTEM_PROMPT,
+  askForTheRest,
   judge,
   passagesOf,
   question,
@@ -51,26 +52,38 @@ export async function checkClaims(
     SYSTEM_PROMPT,
   );
   if (!base) throw new Error("no model");
-  for (const [at, claim] of claims.entries()) {
-    if (claim.passages.length === 0) {
-      onEach(at, judge(claim, ""));
-      continue;
-    }
+  const ask = async (messages: { role: "user" | "assistant"; content: string }[]) => {
     let reply = "";
     for await (const chunk of streamChatCompletions(
       {
         ...base,
         ...(base.temperature === undefined ? {} : { temperature: 0 }),
         max_tokens: Math.max(base.max_tokens ?? 0, REPLY_TOKENS),
-        messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          { role: "user", content: question(claim) },
-        ],
+        messages: [{ role: "system", content: SYSTEM_PROMPT }, ...messages],
       },
       signal,
     )) {
       reply += extractDeltaText(chunk.choices?.[0]?.delta?.content).text;
     }
-    onEach(at, judge(claim, reply));
+    return reply;
+  };
+  for (const [at, claim] of claims.entries()) {
+    if (claim.passages.length === 0) {
+      onEach(at, judge(claim, ""));
+      continue;
+    }
+    const asked = { role: "user" as const, content: question(claim) };
+    const reply = await ask([asked]);
+    let judged = judge(claim, reply);
+    const rest = askForTheRest(claim, reply);
+    if (rest) {
+      const again = judge(
+        claim,
+        await ask([asked, { role: "assistant", content: reply }, { role: "user", content: rest }]),
+      );
+      // Only a yes that holds changes anything: asked twice, a model says no to please.
+      if (again.verdict === "supported") judged = again;
+    }
+    onEach(at, judged);
   }
 }
