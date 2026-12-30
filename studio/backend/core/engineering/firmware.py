@@ -239,8 +239,10 @@ def simulate(
     answer["next"] = (
         "It compiles. Nothing was loaded on a board and nothing was tried: say so, and say what to check by hand "
         "(wiring, voltages, currents of the pins, timing). To load it the user opens the folder with PlatformIO or "
-        "the Arduino IDE. Read it once more for the first minutes after power-on: a time kept from 0 looks as if it "
-        "had just happened."
+        "the Arduino IDE. Before giving it to the user, follow it with numbers from power-on: the value of every "
+        "variable at the first passes of loop(), then when each wait should be over, until the output has gone on "
+        "and off again. A time kept from 0 looks as if it had just happened; a time set again at every pass while "
+        "it is waited for never passes, and nothing ever starts."
     )
     if answer.get("ram", {}).get("percent", 0) > 75:
         answer["next"] += " The memory for variables is nearly full: the board may restart or hang."
