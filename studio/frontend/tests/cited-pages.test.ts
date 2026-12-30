@@ -26,6 +26,58 @@ test("page numbers are read in the user's language, counts are not", () => {
   assert.deepEqual(pagesInText("`page 3`\n```\npage 4\n```"), []);
 });
 
+test("a measure beside a page is not a page, however its unit is written", () => {
+  const read: [string, number[]][] = [
+    ["la targa dice 9 A a pagina 1 e 50mA a pagina 3", [1, 3]],
+    ["Pagina 1 e 150kHz a pagina 3", [1, 3]],
+    ["La tabella a pagina 2, 72 ore", [2]],
+    ["pagina 150kHz", []],
+    // Prefixes, signs, decimals, thousands, powers of ten.
+    ["pagina 3 e 4 chiloohm", [3]],
+    ["pagina 3 e 20 µs", [3]],
+    ["pagina 3, 4 mm²", [3]],
+    ["pagina 3, 20 km/h", [3]],
+    ["pagina 3, ±5 V", [3]],
+    ["pagina 4 e -3 °C", [4]],
+    ["pagina 4 e 3,5 kPa", [4]],
+    ["pagina 4 e 12 500 N", [4]],
+    ["pagina 4, 12.500 N", [4]],
+    ["pagina 4, 2·10³ Hz", [4]],
+    ["pagina 4 e 3e5 Pa", [4]],
+    ["pagina 4 e 10×10⁻³ m", [4]],
+    ["pagina 3 e 5€", [3]],
+    ["pagina 2 - 5 V", [2]],
+    ["pagina 1, 3-5 V", [1]],
+    // Written out, in other languages.
+    ["pages 3 and 20 milliamps", [3]],
+    ["page 6, 30 minutes", [6]],
+    ["Seite 7 und 45 Minuten", [7]],
+    ["Seite 7, 20 Ohm", [7]],
+    ["página 8 y 15 voltios", [8]],
+    ["page 5 et 12 ampères", [5]],
+    ["стр. 4, 7 кГц", [4]],
+    ["стр. 4 и 7 часов", [4]],
+  ];
+  for (const [text, pages] of read) assert.deepEqual(pagesInText(text), pages, text);
+});
+
+test("lists and ranges of pages are still read whole", () => {
+  const read: [string, number[]][] = [
+    ["pagine 12, 14, 18-20 e 25.", [12, 14, 18, 19, 20, 25]],
+    ["pagine 1 e 2 l'autore", [1, 2]],
+    ["pagine 2,7 e 9", [2, 7, 9]],
+    ["pagina 3 o 4", [3, 4]],
+    ["pagina 5 V", [5]],
+    ["pages 7 & 9", [7, 9]],
+    ["Seiten 4 und 8 um das zu sehen", [4, 8]],
+    ["páginas 8 y 15", [8, 15]],
+    ["стр. 4, 7 и 9", [4, 7, 9]],
+    ["第12页和第15页，第3章", [12, 15]],
+    ["ページ4、7", [4, 7]],
+  ];
+  for (const [text, pages] of read) assert.deepEqual(pagesInText(text), pages, text);
+});
+
 test("the number printed on a page is not four other pages", () => {
   assert.deepEqual(pagesInText("Dispense, pagina 142 (pag. 3-6 del capitolo)."), [142]);
   assert.deepEqual(pagesInText("a pagina 142 delle dispense (capitolo 3.1.2, pagina 3-6 del PDF)"), [142]);

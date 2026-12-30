@@ -115,6 +115,50 @@ const ALONE: Record<string, ReturnType<typeof si>> = {
   MiB: si({ byte: 1 }, 1024 ** 2),
   GiB: si({ byte: 1 }, 1024 ** 3),
 };
+/** The units written out, with every prefix that is written out: "150 chilohertz", "3 milliampere", "2 megaohm". */
+function writtenOut(): [RegExp, string][] {
+  const prefixes: [string, string][] = [
+    ["chilo|kilo", "k"],
+    ["mega", "M"],
+    ["giga", "G"],
+    ["tera", "T"],
+    ["centi", "c"],
+    ["milli", "m"],
+    ["micro|mikro", "µ"],
+    ["nano", "n"],
+    ["pico|piko", "p"],
+    ["", ""],
+  ];
+  const units: [string, string][] = [
+    ["watt[\\s-]?(?:ora|ore|hours?|stunden?|heures?)|vatios?[\\s-]hora", "Wh"],
+    ["amp(?:e|è|é)res?|amperios?|amps", "A"],
+    ["volts?|voltios?", "V"],
+    ["watts?|vatios?", "W"],
+    ["ohms?|ohmios?", "Ω"],
+    ["hertz|hercios?", "Hz"],
+    ["farads?|faradios?", "F"],
+    ["henr(?:y|ys|ies)|henrios?", "H"],
+    ["pascals?|pascales", "Pa"],
+    ["newtons?", "N"],
+    ["joules?|julios?", "J"],
+    ["kelvin", "K"],
+    ["tesla", "T"],
+    ["metr[oi]|met(?:er|re)s?|metern|m[eè]tres?|metros?", "m"],
+    ["gramm[oi]|gramm|grammes?|grams?|gramos?", "g"],
+    ["litr[oi]|lit(?:er|re)s?|litern|litros?", "l"],
+  ];
+  return [
+    ...units.flatMap(([unit, symbol]) =>
+      prefixes.map(([prefix, short]): [RegExp, string] => [
+        new RegExp(`^${prefix ? `(?:${prefix})[\\s-]?` : ""}(?:${unit})(?!\\p{L})`, "iu"),
+        short + symbol,
+      ]),
+    ),
+    [/^chil[oi](?!\p{L})/iu, "kg"],
+    [/^(?:decibels?|decibelios?|dezibel)(?!\p{L})/iu, "dB"],
+    [/^(?:gradi|degrees?|degrés|grados|grad)(?!\p{L})/iu, "°"],
+  ];
+}
 /** Written out: only what cannot be another word. Longer first. */
 const WORDS: [RegExp, string][] = [
   [
@@ -123,29 +167,10 @@ const WORDS: [RegExp, string][] = [
   ],
   [/^(?:gradi\s+(?:centigradi|celsius)|degrees?\s+celsius|celsius)\b/iu, "°C"],
   [/^(?:per\s?cento|percent|por ciento|pour cent|prozent)\b/iu, "%"],
-  [/^milli[\s-]?amp(?:e|è)res?\b/iu, "mA"],
-  [/^amp(?:e|è)res?\b/iu, "A"],
-  [/^kilo[\s-]?volts?\b/iu, "kV"],
-  [/^milli[\s-]?volts?\b/iu, "mV"],
-  [/^volts?\b/iu, "V"],
-  [/^(?:kilo|chilo)[\s-]?watt[\s-]?(?:ora|ore|hours?)\b/iu, "kWh"],
-  [/^(?:kilo|chilo)[\s-]?watts?\b/iu, "kW"],
-  [/^watts?\b/iu, "W"],
-  [/^kilo[\s-]?ohms?\b/iu, "kΩ"],
-  [/^mega[\s-]?ohms?\b/iu, "MΩ"],
-  [/^ohms?\b/iu, "Ω"],
-  [/^kilo[\s-]?hertz\b/iu, "kHz"],
-  [/^hertz\b/iu, "Hz"],
-  [/^(?:millimetr[oi]|millimet(?:er|re)s?)\b/iu, "mm"],
-  [/^(?:centimetr[oi]|centimet(?:er|re)s?)\b/iu, "cm"],
-  [/^(?:chilometr[oi]|kilomet(?:er|re)s?)\b/iu, "km"],
-  [/^(?:metr[oi]|met(?:er|re)s?)\b/iu, "m"],
-  [/^(?:chilogramm[oi]|chil[oi]|kilograms?)\b/iu, "kg"],
-  [/^(?:gramm[oi]|grams?)\b/iu, "g"],
-  [/^(?:litr[oi]|lit(?:er|re)s?)\b/iu, "l"],
-  [/^(?:second[oi]|seconds?)\b/iu, "s"],
-  [/^(?:minut[oi]|minutes?)\b/iu, "min"],
-  [/^(?:or[ae]|hours?|stunden?|heures?|horas?)\b/iu, "h"],
+  ...writtenOut(),
+  [/^(?:second[oi]|seconds?|secondes?|segundos?|sekunden?)(?!\p{L})/iu, "s"],
+  [/^(?:minut[oi]s?|minutes?|minuten?)(?!\p{L})/iu, "min"],
+  [/^(?:or[ae]|hours?|stunden?|heures?|horas?)(?!\p{L})/iu, "h"],
   [
     /^(?:giorn[oi]\s+(?:lavorativ|feriali?)\p{L}*|(?:working|business)\s+days?|arbeitstagen?|arbeitstage?|jours?\s+ouvr\p{L}*|d[ií]as?\s+(?:hábil|laborable)\p{L}*)/iu,
     "workday",

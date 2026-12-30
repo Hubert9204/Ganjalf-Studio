@@ -1,21 +1,78 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { measured } from "../../features/source-check/measures.ts";
 import { parseCitations } from "./citation-utils.ts";
 
 const WORDS = [
   "pages?|pp?\\.|pagin[ae]|pagg?\\.|páginas?|págs?\\.|seiten?|sidan?|sidor|stron[aęyie]*|str\\.",
   "stran[aěuy]*|sayfa|halaman|hal\\.|trang|страниц[аеуы]?|стр\\.|сторінк[аиу]|сторінці|с\\.",
-  "صفحة|الصفحة|صفحه|עמוד|पृष्ठ|หน้า|ページ|페이지|第",
+  "صفحة|الصفحة|صفحه|עמוד|पृष्ठ|หน้า|ページ|페이지|第(?=\\s*\\d+(?:\\s*[-–,、]\\s*\\d+)*\\s*[页頁])",
 ].join("|");
+// Between words of Chinese or Japanese there is no space to look for.
+const BEFORE = "(?<![\\p{L}\\p{N}])|(?=[第ペ페])";
 const CITED = new RegExp(
-  `(?<![\\p{L}\\p{N}])(?:${WORDS})\\s*((?:\\d{1,4})(?:\\s*(?:[-–,]|e|and|y|et|und|en)\\s*\\d{1,4}(?!\\p{L}))*)`,
+  `(?:${BEFORE})(?:${WORDS})\\s*((?:\\d{1,4}(?!\\d))(?:\\s*(?:[-–,]|e|and|y|et|und|en)\\s*\\d{1,4}(?![\\d\\p{L}]))*)`,
   "giu",
 );
+const FIRST = new RegExp(`(?:${BEFORE})(?:${WORDS})\\s*(?=\\d{1,4}(?!\\d))`, "giu");
 const LONGEST_RANGE = 40;
-// "9 A a pagina 1 e 5 A a pagina 3": the 5 is a current. Case counts: "pagine 1 e 5 a colori" are two pages.
-const MEASURED =
-  /^(?:[.,]\d+)?\s*(?:[°%€$Ω]|(?:[pnµumckMG]?(?:A|V|W|Hz|Ω|F|H|Pa|J|N|m|g|s|l|B|bit|byte|bar)|dB|rpm|min|h|K|LUFS|MiB|GiB)(?![\p{L}\p{N}]))/u;
-const LAST = /\s*(?:[-–,]|e|and|y|et|und|en)\s*\d{1,4}(?:,\d{1,4})?$/iu;
+const AND = "e|o|and|or|y|et|ou|und|oder|en|и|или";
+/** What may stand before the next page of a list. A word wants its spaces: "3e5" is a number. */
+const NEXT = new RegExp(
+  `^(?:\\s*([-–])\\s*|\\s*[,;&、，]\\s*(?:(?:${AND})\\s+)?|\\s+(?:${AND})\\s+)(?=\\d)`,
+  "iu",
+);
+// The rest of a number that is no page: its decimals, its power of ten, its thousands.
+const GOES_ON = /^(?:[.,'’]\d|\s\d{3}(?!\d)|\s*[x×·*]\s*\d|e[+\-−]?\d)/iu;
+const DECIMALS = /^(?:[.,]\d+)?(?:\s*[x×·*]\s*10\s*(?:\^\s*)?[+\-−⁺⁻]?[\d⁰¹²³⁴⁵⁶⁷⁸⁹]+|e[+\-−]?\d+)?/iu;
+const COUNTED = /^\s*(?:[€$£¥]|(?:euros?|dollar[is]?|volte|times|fois|veces|mal|dBm|dBi|ppm|LUFS|bits?|bytes?|pagin[ae]|pages?|seiten|páginas?)(?!\p{L}))/iu;
+// Case counts here: "7 А" is a current, "7 а также" is not.
+const CYRILLIC =
+  /^\s*(?:[кмМГ]?(?:Гц|Вт|В|А|Ом|Па|Дж|Н)|[мск]?м|[мк]?г|час(?:а|ов)?|минут[аы]?|секунд[аы]?|дн(?:я|ей)|лет|год(?:а|ов)?)(?!\p{L})/u;
+// Words that are also symbols once they stand alone: German and Portuguese "um", English "us", "l'autore".
+const A_WORD = /^\s+(?:um|us)(?!\p{L})|^\s*\p{L}['’]/iu;
+
+/** Whether a number is a measure, by what follows it: "50mA", "72 ore", "3,5 kPa", "2·10³ Hz". */
+function isMeasure(rest: string): boolean {
+  const after = rest.slice(DECIMALS.exec(rest)?.[0].length ?? 0);
+  return !A_WORD.test(after) && (COUNTED.test(after) || CYRILLIC.test(after) || measured(after));
+}
+
+/**
+ * The pages named from here on, "12", "3-5, 9" or "1, 2 e 7": the list ends at the first number that is
+ * something else. "9 A a pagina 1 e 50mA a pagina 3" has two pages, "pagina 2, 72 ore" has one.
+ */
+function listAt(text: string): [number, number][] {
+  const pages: [number, number][] = [];
+  let at = 0;
+  for (;;) {
+    const first = /^\d{1,4}(?!\d)/.exec(text.slice(at))?.[0];
+    if (!first) return pages;
+    let end = at + first.length;
+    let last = first;
+    const dash = NEXT.exec(text.slice(end));
+    if (dash?.[1]) {
+      const to = /^\d{1,4}(?!\d)/.exec(text.slice(end + dash[0].length))?.[0];
+      const after = end + dash[0].length + (to?.length ?? 0);
+      // "Pagina 2 - 5 V": the page, and then a voltage. "Pagina 1, 3-5 V": no page at all in "3-5".
+      if (to && !(pages.length === 0 && isMeasure(text.slice(after)))) {
+        last = to;
+        end = after;
+      }
+    }
+    const rest = text.slice(end);
+    // The number after "pagina" is a page unless its unit is stuck to it. "第12页" goes on with a letter too.
+    const other =
+      pages.length === 0
+        ? /^\p{L}/u.test(rest) && isMeasure(rest)
+        : /^\p{L}/u.test(rest) || isMeasure(rest) || (GOES_ON.test(rest) && !NEXT.test(rest));
+    if (other) return pages;
+    pages.push([Number(first), Number(last)]);
+    const next = NEXT.exec(rest);
+    if (!next || next[1]) return pages;
+    at = end + next[0].length;
+  }
+}
 // "Pagina 142 (pag. 3-6 del capitolo)": the number printed on that page, chapter and page. Of several pages
 // one writes "pagine 3-6", so only the singular is read this way, and only inside brackets.
 const PRINTED =
@@ -28,14 +85,10 @@ export function pagesInText(text: string): number[] {
   const plain = text
     .replace(/```[\s\S]*?(?:```|$)|`[^`\n]*`|\$\$[\s\S]*?\$\$/g, " ")
     .replace(PRINTED, "$1");
-  for (const match of plain.matchAll(CITED)) {
-    const rest = plain.slice(match.index + match[0].length);
-    const list = MEASURED.test(rest) ? match[1].replace(LAST, "") : match[1];
-    for (const range of list.matchAll(/(\d+)(?:\s*[-–]\s*(\d+))?/g)) {
-      const from = Number(range[1]);
-      const to = range[2] ? Number(range[2]) : from;
-      for (let page = from; page <= Math.min(to, from + LONGEST_RANGE); page++)
-        found.add(page);
+  for (const match of plain.matchAll(FIRST)) {
+    for (const [from, to] of listAt(plain.slice(match.index + match[0].length))) {
+      for (let page = from; page <= Math.min(to, from + LONGEST_RANGE); page++) found.add(page);
+      if (to < from) found.add(from);
     }
   }
   return [...found].sort((a, b) => a - b);
