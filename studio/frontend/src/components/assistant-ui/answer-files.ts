@@ -21,6 +21,9 @@ const linked = (text: string, name: string) =>
 
 /** What creative_cad exports: cad-<name>/<part>.stl, and the same for another CAD. */
 const PIECE = /^cad-[^/]+\/[^/]+\.(?:stl|step|3mf)$/;
+/** The drawing of the wires, by the check that passed them. */
+const WIRES = /^wiring\/.*\.(?:png|pdf|kicad_sch)$/;
+const WIRES_FROM = /^(?:check_wiring|engineering)$/;
 
 /**
  * The files an answer hands over: made in this turn and named in its closing words. "The guide is ready:
@@ -37,12 +40,15 @@ export function answerFiles(parts: readonly Part[]): { sessionId: string; files:
     closing = "";
     if (!SANDBOX_FILE_TOOLS.has(part.toolName ?? "") || !isSandboxToolResult(part.result)) continue;
     const { sessionId, files } = part.result as { sessionId: string; files?: SandboxFile[] | null };
-    const pieces = part.toolName === "creative_cad" ? (files ?? []).filter((file) => PIECE.test(file.name)) : [];
-    if (pieces.length > 0)
-      for (const one of made.values()) if (PIECE.test(one.file.name) && one.sessionId === sessionId) one.always = false;
+    // Handed over by themselves: what was exported or checked last. The wires before those were on the mains, and were
+    // left for others.
+    const kind = part.toolName === "creative_cad" ? PIECE : WIRES_FROM.test(part.toolName ?? "") ? WIRES : null;
+    const own = kind ? (files ?? []).filter((file) => kind.test(file.name)) : [];
+    if (kind && own.length > 0)
+      for (const one of made.values()) if (kind.test(one.file.name) && one.sessionId === sessionId) one.always = false;
     // The last time a file was written has its size.
     for (const file of sessionId ? (files ?? []) : []) {
-      const always = pieces.includes(file) || /^(?:check_wiring|engineering)$/.test(part.toolName ?? "") && /^wiring\/.*\.(?:png|pdf|kicad_sch)$/.test(file.name);
+      const always = own.includes(file);
       made.set(`${sessionId}\n${file.name}`, { sessionId, file, always });
     }
   }

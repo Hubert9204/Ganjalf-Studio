@@ -69,3 +69,17 @@ test("the piece to print is handed over under the name it has, and not the one o
     "cad-shelf/cassa.step 5",
   ]);
 });
+
+test("wires that were checked and then done again otherwise are not handed over", () => {
+  // Seen live: the drawing with a relay on 230 V, given up for one at 12 V, stood under the answer beside it.
+  const mains = made("engineering", [["wiring/lamp/lamp.png", 1], ["wiring/lamp/lamp.kicad_sch", 2]]);
+  const low = made("engineering", [["wiring/led/led.png", 3], ["wiring/led/led.kicad_sch", 4]]);
+  const sum = made("engineering", [["thermal/b/plot.png", 5]]);
+  assert.deepEqual(names([mains, low, sum, said("Ecco i collegamenti.")]), ["wiring/led/led.png 3", "wiring/led/led.kicad_sch 4"]);
+  // Two that the answer names are both its own.
+  assert.deepEqual(names([mains, low, said("Con la rete: lamp.png. Senza: led.png.")]), [
+    "wiring/lamp/lamp.png 1",
+    "wiring/led/led.png 3",
+    "wiring/led/led.kicad_sch 4",
+  ]);
+});
