@@ -26,9 +26,12 @@ _STRONG = (
     r"Espera[,:]|[Mm]e corrijo|Corrijo[:,]|Attendez|[Jj]e me corrige|[Jj]e corrige|Moment[,:]|Korrektur:|"
     r"[Ii]ch korrigiere|[Mm]e corrigindo|Corrigindo:"
 )
-_ASKED = re.compile(
-    rf"\?\W{{1,4}}(?:(?:{_NO})\b(?!\W+(?:grazie|thanks|merci|gracias|danke|obrigad))|(?:{_WEAK}))"
+# "Is light a wave? No, not only": an answer to its own question, and nothing put in the place of what is denied.
+_NOT_A_CHOICE = (
+    r"grazie|thanks|merci|gracias|danke|obrigad|non\b|neppure|neanche|nemmeno|solo\b|not\b|nor\b|neither|only\b|"
+    r"nicht\b|auch nicht|pas\b|seulement|no\b|tampoco|sólo|não\b|também não|apenas"
 )
+_ASKED = re.compile(rf"\?\W{{1,4}}(?:(?:{_NO})\b(?!\W+(?:{_NOT_A_CHOICE}))|(?:{_WEAK}))")
 # It begins a thing, lets it drop and denies it: "the ghost of Ansaldo... no, of Berta... In fact".
 _DROPPED = re.compile(
     rf"(?:\.\.\.|…)\W{{1,3}}(?:(?i:{_NO})(?:[,:]|\W*$|\s*\))|(?:{_WEAK})|[Oo]r rather|[Bb]esser gesagt|[Mm]ejor dicho|[Pp]lutôt)"
@@ -43,6 +46,49 @@ _LEADS = re.compile(
     r"[—–:.,;?!]\W*\w|\b(?:incontra|compare|è|is|meets|est|es|ist|encontra|encuentra)\b"
 )
 _SENTENCE = re.compile(r"[.!?:;]\W*\s+")
+
+
+# A story, a poem, a line of a play: there a voice may hesitate and take back its words because it was asked to.
+_KINDS = (
+    r"raccont(?:o|i|ino)|stori[ae]|storiella|poesi[ae]|filastrocc\w+|fiab[ae]|favol[ae]|monolog\w+|dialog\w+|romanzo|novella|"
+    r"scen[ae]|scenett\w+|sketch|copione|sceneggiatur\w+|canzon[ei]|sonetto|haiku|barzellett\w+|incipit|"
+    r"story|stories|tale|poem|novel|scene|script|screenplay|song|sonnet|limerick|fable|monologue|dialogue|play|joke|"
+    r"geschichte|erzählung|märchen|gedicht|roman|szene|drehbuch|lied|monolog|dialog|witz|"
+    r"histoire|conte|récit|poème|scène|scénario|chanson|nouvelle|blague|"
+    r"cuento|historia|poema|novela|escena|guion|guión|canción|monólogo|diálogo|chiste|"
+    r"conto|história|romance|cena|roteiro|canção|piada"
+)
+_ONE = (
+    r"un|uno|una|un['’]|a|an|another|some|ein|eine|einen|une|um|uma|altr[ao]|qualche|due|tre|two|three|zwei|drei|deux|trois|dos|tres|"
+    r"duas|três|\d+"
+)
+_INVENTED = re.compile(
+    rf"(?<!\w)(?:{_ONE})(?:\s+|(?<=['’]))(?:[\w'’,-]+\s+){{0,3}}?(?:{_KINDS})(?!\w)", re.IGNORECASE
+)
+# A story of somebody else's, to be told right.
+_OF_OTHERS = re.compile(
+    r"riassu|sintetizz|spieg|analizz|summar|explain|analy[sz]|zusammenfass|fasse|erklär|résum|expliqu|analyse|resum|explic|analiz|analis",
+    re.IGNORECASE,
+)
+_FEW_WORDS, _ASKED_BEFORE = 12, 4
+
+
+def invented(messages) -> bool:
+    """Whether the user asked for something made up. A few words, "longer, please", are about what was asked before."""
+    asked = [_text_of(one) for one in messages if one.get("role") == "user"]
+    for text in reversed(asked[-_ASKED_BEFORE:]):
+        if _INVENTED.search(text):
+            return not _OF_OTHERS.search(text)
+        if len(text.split()) > _FEW_WORDS:
+            return False
+    return False
+
+
+def _text_of(message: dict) -> str:
+    content = message.get("content")
+    if isinstance(content, list):
+        return " ".join(str(part.get("text") or "") for part in content if isinstance(part, dict))
+    return content if isinstance(content, str) else ""
 
 
 def _marks(line: str) -> tuple[list[int], list[int], bool]:

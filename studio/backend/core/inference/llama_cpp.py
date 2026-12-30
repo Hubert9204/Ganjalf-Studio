@@ -41833,7 +41833,10 @@ class LlamaCppBackend:
         _forced_tool_call_pending = False
         _answer_loop_nudges = 0
         _slip_resumes = 0
-        _doubts_told = 0
+        # A story may hesitate on purpose: there nothing is taken back.
+        _doubts_told = (
+            _second_thoughts.MAX_INTERRUPTIONS if _second_thoughts.invented(_asked_messages) else 0
+        )
         _silent_ends = 0
         _code_read_again = False
         _drawing_read = False

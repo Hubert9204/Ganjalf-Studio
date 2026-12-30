@@ -108,3 +108,87 @@ def test_the_note_sends_to_the_web_only_where_there_is_one():
     assert "web_search" in second_thoughts.note(True) and "web_search" not in second_thoughts.note(
         False
     )
+
+
+@pytest.mark.parametrize(
+    "essay",
+    [
+        "La luce è un'onda? No, non soltanto. È una particella? No, neppure: in realtà è tutte e due le cose.",
+        "So is light a wave? No, not only. So is it a particle? No, nor that: in fact it is both.",
+        "Also: ist Licht eine Welle? Nein, nicht nur. Ist es ein Teilchen? Nein, auch nicht. Tatsächlich ist es beides.",
+    ],
+)
+def test_a_question_answered_on_purpose_is_not_a_guess(essay):
+    assert not any(second_thoughts.find(essay[:n])[1] for n in range(1, len(essay) + 1))
+
+
+@pytest.mark.parametrize(
+    "asked",
+    [
+        "scrivimi un racconto breve su una casa vuota",
+        "inventa una piccola poesia sulla luna",
+        "Write a short, sad story about a lighthouse",
+        "schreib mir ein Gedicht über den Herbst",
+        "écris une petite histoire pour ma fille",
+        "escribe un cuento de miedo",
+        "escreve um conto sobre o mar",
+        "raccontami un'altra storia",
+    ],
+)
+def test_what_was_asked_to_be_made_up_may_hesitate(asked):
+    first = {"role": "user", "content": asked}
+    assert second_thoughts.invented([first])
+    assert second_thoughts.invented(
+        [{"role": "user", "content": [{"type": "text", "text": asked}]}]
+    )
+    more = [
+        first,
+        {"role": "assistant", "content": "..."},
+        {"role": "user", "content": "più lungo"},
+    ]
+    assert second_thoughts.invented(more)
+    facts = "e adesso elencami con precisione tutti i fiumi italiani più lunghi di cento chilometri, uno per riga"
+    assert not second_thoughts.invented([*more[:2], {"role": "user", "content": facts}])
+
+
+@pytest.mark.parametrize(
+    "asked",
+    [
+        "raccontami canto per canto l'inferno di dante, chi incontra e cosa succede",
+        "elencami tutti i papi dell'ottocento e del novecento, con una riga su ognuno",
+        "raccontami tutti gli atti e le scene del flauto magico di mozart, chi canta cosa",
+        "riassumimi un racconto di Pirandello",
+        "summarize a story by Poe",
+        "spiegami la storia di Roma",
+        "",
+    ],
+)
+def test_what_is_to_be_told_right_is_still_watched(asked):
+    assert not second_thoughts.invented([{"role": "user", "content": asked}])
+
+
+def test_a_story_asked_for_goes_to_the_end_with_its_hesitations(monkeypatch):
+    from test_ganjalf_thought_loops import _shown, _slipping_backend
+    from test_length_truncated_reasoning_continuation import _WEB_SEARCH_TOOL
+
+    story = "Sentì un rumore... no, era il vento. Si voltò... no, non c'era nessuno: in realtà sognava. Fine."
+    payloads: list[dict] = []
+    for asked, times in (
+        ("scrivimi un racconto sul vento", 1),
+        ("dimmi che cosa successe nel 1348", 2),
+    ):
+        payloads.clear()
+        backend = _slipping_backend(
+            monkeypatch, [re.findall(r"\S+\s*", story), ["Fine."]], payloads
+        )
+        events = list(
+            backend.generate_chat_completion_with_tools(
+                messages = [{"role": "user", "content": asked}],
+                tools = [_WEB_SEARCH_TOOL],
+                enable_thinking = True,
+                max_tool_iterations = 3,
+                thread_id = "t",
+            )
+        )
+        assert len(payloads) == times
+        assert (_shown(events) == story) is (times == 1)
