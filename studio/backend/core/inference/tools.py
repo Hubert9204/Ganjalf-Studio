@@ -5851,6 +5851,13 @@ def _read_as_bash(command: str) -> "shell_reading.Reading | None":
     return shell_reading.read(command)
 
 
+def as_bash_runs_it(command: str) -> str:
+    """``command`` in one line: no comments, no text of the files it writes, ";" where a line ends."""
+    reading = _read_as_bash(command)
+    text = command if reading is None else reading.commands
+    return _separate_unquoted_newlines(_decode_ansi_c(text, keep_one_word = True))
+
+
 def _terminal_is_potentially_unsafe(command: str) -> bool:
     """Classify a terminal command for auto mode (fail closed)."""
     if not command or not command.strip():

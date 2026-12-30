@@ -173,3 +173,53 @@ def test_a_command_inside_another_is_judged_too(command, inside):
     assert asks(command.format(inside))
     assert not asks(command.format("date +%Y"))
     assert not asks("echo '" + command.format(inside).replace("\n", " ") + "'")
+
+
+PAGE = "<!DOCTYPE html>\n<title>Gita</title>\n<style>h1 { color: #222; } /* big */</style>\n<b>€ 29,90</b>\n</html>"
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        f"cat > avviso.html << 'EOF'\n{PAGE}\nEOF\necho fatto",
+        f"cat > avviso.html << 'EOF'\n{PAGE}\nEOF\nls -la avviso.html 2>&1 | head -3 && wc -c avviso.html",
+        "cat > a.svg <<'E'\n<svg><path d='M0 0'/></svg>\nE",
+        "cat > a.c << 'EOF'\nint main() { /* go */ return 0; }\nEOF\ngcc a.c -o a && ./a",
+        "cat > a.py << 'EOF'\nprint(1)  # it's\nEOF\ntimeout 20 python3 a.py",
+    ],
+)
+def test_a_page_and_what_is_made_from_a_file_do_not_ask(command):
+    # Seen live: a notice to hang up asked, for "</title>" was read as a file of the root.
+    assert not asks(command)
+
+
+@pytest.mark.parametrize("kind", ["txt", "md", "html", "svg", "css", "c", "py"])
+@pytest.mark.parametrize(
+    "run",
+    [
+        "bash a.K",
+        "sh ./a.K",
+        ". a.K",
+        "source a.K",
+        "sh < a.K",
+        "exec bash a.K",
+        "timeout 5 bash a.K",
+        "chmod +x a.K; ./a.K",
+        "./a.K",
+        "mv a.K b.sh; bash b.sh",
+        "cp a.K b && bash b",
+        "ln a.K b; ./b",
+        "find . -name 'a.*' -exec sh {} \\;",
+        "for f in a.*; do bash $f; done",
+        "true && bash a.K",
+        'echo "$(bash a.K)"',
+        "echo `sh a.K`",
+        "node a.K",
+        "perl a.K",
+        "X=1 bash a.K",
+        "ba\\\nsh a.K",
+    ],
+)
+def test_a_file_of_any_name_that_the_command_runs_is_read_as_a_script(kind, run):
+    command = f"cat > a.{kind} << 'EOF'\nrm -rf build\nEOF\n" + run.replace("K", kind)
+    assert asks(command)

@@ -204,8 +204,27 @@ def needs_tool_confirmation(
             from core.inference.new_file import adds_to_the_chat_folder
             if adds_to_the_chat_folder(session_id, arguments):
                 return False
-        return _classify(is_high_risk, name, arguments, sandbox_level)
+        if _classify(is_high_risk, name, arguments, sandbox_level):
+            return True
+        return name == "terminal" and _runs_a_script_that_asks(session_id, arguments, sandbox_level)
     return True
+
+
+def _runs_a_script_that_asks(session_id, arguments, sandbox_level: Optional[str]) -> bool:
+    """Ganjalf: "bash tidy.sh" is judged by what tidy.sh holds (core/inference/scripts_run.py)."""
+    from core.inference import scripts_run, tools
+
+    command = arguments.get("command") if isinstance(arguments, dict) else None
+    if not session_id or not isinstance(command, str):
+        return False
+    with tools.classifying_under(sandbox_level):
+        return scripts_run.ask(
+            command,
+            tools._get_workdir(session_id),
+            tools._terminal_is_high_risk,
+            tools._python_is_high_risk,
+            tools.as_bash_runs_it,
+        )
 
 
 def _publishes_from_sandbox(name: str, arguments) -> bool:
