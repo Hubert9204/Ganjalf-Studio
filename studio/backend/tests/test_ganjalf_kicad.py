@@ -271,7 +271,9 @@ def test_only_a_file_of_the_chat(tmp_path, monkeypatch):
 def test_without_kicad_it_says_how_to_have_it(tmp_path, monkeypatch):
     monkeypatch.setattr(programs, "find", lambda name: None)
     (tmp_path / "s.kicad_sch").write_text("(kicad_sch)")
-    with pytest.raises(programs.EngineeringError, match = r"KiCad is not installed.*dnf install kicad\)"):
+    with pytest.raises(
+        programs.EngineeringError, match = r"KiCad is not installed.*dnf install kicad\)"
+    ):
         kicad.simulate({"file": "s.kicad_sch"}, str(tmp_path))
 
 

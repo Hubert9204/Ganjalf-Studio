@@ -167,6 +167,8 @@ def _make_backend(
     backend._process = object()
     backend._healthy = True
     backend._port = 48847
+    # Any program may be given that port meanwhile: a server that is dead would then look alive.
+    backend._server_socket_is_open = lambda *a, **k: False
     backend._api_key = None
     backend._effective_context_length = 4096
     backend._supports_reasoning = False
