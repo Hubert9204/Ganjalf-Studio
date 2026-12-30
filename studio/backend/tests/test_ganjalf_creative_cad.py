@@ -112,6 +112,40 @@ def test_what_the_tool_refuses(project, tmp_path, apps_home, monkeypatch):
     assert "Error" in service.tool({"action": "build", "name": "bad", "code": "1"}, root)
 
 
+def test_a_ready_shape_is_known_by_its_sizes():
+    from core.creative.apps.contract import CapabilityError
+    from core.creative.cad import ready
+
+    # As it was asked, live, without the word "shelf".
+    bracket = {
+        "depth": 180,
+        "width": 40,
+        "thickness": 10,
+        "back": 10,
+        "above": 110,
+        "below": 80,
+        "holes": 2,
+        "screw": 4,
+    }
+    assert ready.script(bracket) == ready.script({"shape": "shelf", **bracket})
+    assert ready.script({**bracket, "shape": "bracket"}) == ready.script(
+        {"shape": "shelf", **bracket}
+    )
+    assert ready.script({"outside": 20, "inside": 8}) == ready.script(
+        {"shape": "ring", "outside": 20, "inside": 8}
+    )
+    # Two shapes have these, or none does.
+    for unclear in (
+        {"width": 40, "back": 6, "screw": 4},
+        {"depth": 100, "tip": 5},
+        {},
+        {"shape": "bracket"},
+        None,
+    ):
+        with pytest.raises(CapabilityError, match = "ready needs a shape"):
+            ready.script(unclear)
+
+
 def test_it_counts_as_writing_and_asks_as_python_does():
     """The owner decided on 30 December that a new file in the working folder does not ask in "Approve for me"."""
     from core.creative import changes

@@ -307,7 +307,9 @@ def run(action: str, workdir: str, arguments: dict) -> dict:
             "asked feature there, in the right place and proportion? Front shows X to the right and Z up, Right "
             "shows Y to the right and Z up, Top shows X to the right and Y up. Fix the problems listed here. "
             "Tell the user about the warnings that matter for their use, and how to mount or use only what "
-            "the model really has: no hook, slot or hole that is not in the script."
+            "the model really has: no hook, slot or hole that is not in the script, and where its screws are. Nothing here "
+            "worked out how much it holds: if it carries a weight, say so, or work it out with engineering (beam_bending, "
+            "material pla), and never say that something else would give way first."
         )
     return result
 

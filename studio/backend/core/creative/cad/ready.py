@@ -203,11 +203,21 @@ def _spread(count: int, room: float) -> list[float]:
     return [round(-room / 2 + room * n / (count - 1), 3) for n in range(count)]
 
 
+def _shape_of(given: dict) -> str:
+    """The shape named, or the only one that has all these sizes. Seen live: a bracket with depth, back, above, below and
+    lip, and no word "shelf". Refused, it was drawn by hand instead, in four minutes."""
+    if given.get("shape") in SHAPES:
+        return given["shape"]
+    sizes = set(given) - {"shape"}
+    fits = [name for name, known in SHAPES.items() if sizes and sizes <= set(known)]
+    return fits[0] if len(fits) == 1 else ""
+
+
 def script(given: Any) -> tuple[str, str]:
     """The script of a ready shape, and what to know to print and mount it."""
-    if not isinstance(given, dict) or given.get("shape") not in SHAPES:
+    shape = _shape_of(given) if isinstance(given, dict) else ""
+    if not shape:
         raise CapabilityError(f"ready needs a shape: {', '.join(SHAPES)}")
-    shape = given["shape"]
     z = _sizes(shape, given)
     head = 2 * z["screw"] + 0.8 if "screw" in z else 0.0
     if shape == "shelf":
