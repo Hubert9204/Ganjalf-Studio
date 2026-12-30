@@ -492,6 +492,9 @@ def simulate(
     if tests:
         answer["files"].append(place + "tests.json")
     ran = _run_it(directory, board, chip, tests, workdir, cancel_event) if ready else {}
+    if "tries" in ran:  # for check_wiring
+        used = {key: ran["tries"][key] for key in ("reads", "drives", "i2c")}
+        programs.write(directory / "pins.json", json.dumps(used))
     answer["next"] = _proved(answer, ran) + (
         "Nothing was loaded on a board: tell the user apart what compiled, what was simulated and what only the real "
         "device can show (wiring, voltages, currents, sensors, motors). To load it the user opens the folder with "

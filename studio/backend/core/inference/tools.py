@@ -9893,6 +9893,9 @@ def is_high_risk_tool_call(name: str, arguments: dict) -> bool:
         # A compiler, offline and never without a sandbox: it writes the project file itself, so nothing that
         # is given can start a program or reach a board.
         return False
+    if name == "check_wiring":
+        # Arithmetic of the server: it writes only its own list in the chat's folder.
+        return False
     if name == "simulate_digital":
         # Like the circuits, but Verilog can start a program, and VHDL call into a library.
         return bool(_HDL_CALLS_OUT_RE.search(json.dumps(arguments, ensure_ascii = False)))
@@ -16540,6 +16543,7 @@ def _execute_tool_unhooked(
         "simulate_circuit",
         "simulate_digital",
         "build_firmware",
+        "check_wiring",
     ):
         from core.engineering import service as engineering
         with _session_in_flight(session_id):

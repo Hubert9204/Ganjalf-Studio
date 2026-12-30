@@ -32,6 +32,7 @@ export const STUDIO_FILE_TOOLS: ReadonlySet<string> = new Set([
   "simulate_circuit",
   "simulate_digital",
   "build_firmware",
+  "check_wiring",
 ]);
 
 /** The tools that emit the file envelope; edit_file only for a file it created. Nothing else's output is an envelope. */

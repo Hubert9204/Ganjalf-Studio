@@ -1,0 +1,213 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+"""Three devices were drawn with confidence and could not work: a window whose motor had +12 V on both wires, a
+pump whose relay had no supply, a henhouse whose board nobody powered. Here the current is followed."""
+
+import json
+
+import pytest
+
+from core.engineering import programs, service, wiring
+
+SUPPLY = {"ref": "B1", "type": "supply", "volts": 12, "amps": 2, "pins": {"+": "12V", "-": "GND"}}
+MOTOR = {"ref": "M1", "type": "motor", "volts": 12, "amps": 0.5, "pins": {"+": "m1", "-": "m2"}}
+PUMP = {**MOTOR, "type": "pump", "pins": {"+": "p", "-": "GND"}}
+
+
+def board(**pins):
+    return {"ref": "U1", "type": "board", "pins": {"VIN": "12V", "GND": "GND", "5V": "5V", **pins}}
+
+
+def relay(ref, wire, **pins):
+    own = {"VCC": "5V", "GND": "GND", "IN": wire, **pins}
+    return {"ref": ref, "type": "relay module", "active": "LOW", "pins": own}
+
+
+def window(first, second):
+    """Two relays that turn a motor one way and the other."""
+    return [
+        SUPPLY,
+        board(D7 = "r1", D8 = "r2"),
+        relay("K1", "r1", **first),
+        relay("K2", "r2", **second),
+        MOTOR,
+    ]
+
+
+RIGHT = window({"COM": "m1", "NO": "12V", "NC": "GND"}, {"COM": "m2", "NO": "12V", "NC": "GND"})
+
+
+@pytest.fixture
+def check(tmp_path):
+    def run(parts, **more):
+        return programs.guarded(
+            lambda: wiring.simulate({"name": "t", "parts": parts, **more}, str(tmp_path))
+        )
+
+    run.folder = tmp_path
+    return run
+
+
+def test_a_motor_with_the_same_voltage_on_both_wires_never_runs(check):
+    said = check(window({"COM": "12V", "NO": "m1"}, {"COM": "12V", "NO": "m2"}))
+    assert not said["ok"] and said["wrong"] == [
+        "M1 NEVER RUNS, in any state of the pins and of the buttons"
+    ]
+
+
+def test_the_same_motor_well_wired_goes_both_ways(check):
+    states = [
+        {"name": "opens", "pins": {"D7": "LOW", "D8": "HIGH"}, "expect": {"M1": "forward"}},
+        {"name": "closes", "pins": {"D7": "HIGH", "D8": "LOW"}, "expect": {"M1": "reverse"}},
+        {"name": "rests", "pins": {"7": "HIGH", "8": "HIGH"}, "expect": {"M1": "off"}},
+    ]
+    said = check(RIGHT, states = states)
+    assert said["ok"] and [s["passed"] for s in said["states"]] == [True] * 3
+    assert said["loads"]["M1"]["forward"] == ["D7 LOW, D8 HIGH"]
+    assert said["wires"]["m1"] == "K1.COM — M1.+"
+    kept = json.loads((check.folder / said["files"][0]).read_text())
+    assert kept["states"] == states and kept["parts"] == RIGHT
+    wrong = check(RIGHT, states = [{**states[0], "expect": {"M1": "reverse"}}])
+    assert not wrong["ok"] and "M1 is forward, and should be reverse" in str(wrong["states"])
+
+
+def test_a_relay_without_its_supply_is_said_and_moves_nothing(check):
+    lame = relay("K1", "r1", COM = "12V", NO = "p")
+    del lame["pins"]["VCC"]
+    said = check([SUPPLY, board(D7 = "r1"), lame, PUMP])
+    assert "K1 (relay module): nothing is connected to VCC" in said["wrong"]
+    assert any(w.startswith("M1 NEVER RUNS") for w in said["wrong"])
+
+
+def test_a_board_nobody_powers_is_said_and_moves_nothing(check):
+    alone = board(D7 = "r1")
+    del alone["pins"]["VIN"]
+    parts = [SUPPLY, alone, relay("K1", "r1", COM = "12V", NO = "p"), PUMP]
+    said = check(parts)
+    assert said["wrong"][0].startswith("U1 has no supply")
+    assert any(w.startswith("M1 NEVER RUNS") for w in said["wrong"])
+    # From a USB socket, or with 5 V on its 5V pin, it works.
+    assert check([SUPPLY, {**alone, "usb": True}, *parts[2:]])["ok"]
+    five = {
+        "ref": "V1",
+        "type": "buck",
+        "volts": 5,
+        "amps": 2,
+        "pins": {"IN": "12V", "GND": "GND", "OUT": "5V"},
+    }
+    assert check([*parts, five])["ok"]
+
+
+def test_a_short_is_seen_in_the_state_that_makes_it(check):
+    said = check(
+        window({"COM": "m1", "NO": "12V", "NC": "GND"}, {"COM": "GND", "NO": "12V", "NC": "m2"})
+    )
+    assert any(w.startswith("SHORT across B1, with D7 LOW, D8 LOW") for w in said["wrong"])
+
+
+@pytest.mark.parametrize(
+    "ohms, wrong",
+    [
+        (None, "D1 gets more than it bears"),
+        (100, "U1 pin D9 gives 2"),
+        (220, None),
+        (1_000_000, "D1 NEVER"),
+    ],
+)
+def test_a_led_wants_its_resistor(check, ohms, wrong):
+    pins = {"GND": "GND", "D9": "a" if ohms else "b"}
+    parts = [
+        {"ref": "U1", "type": "arduino", "usb": True, "pins": pins},
+        {"ref": "D1", "type": "led", "pins": {"anode": "b", "cathode": "GND"}},
+    ]
+    if ohms:
+        parts.append({"ref": "R1", "type": "resistor", "ohms": ohms, "pins": {"1": "a", "2": "b"}})
+    said = check(parts)
+    assert said["ok"] is (wrong is None), said["wrong"]
+    assert wrong is None or any(w.startswith(wrong) for w in said["wrong"])
+
+
+def test_transistors_drivers_and_what_they_need(check):
+    fan = {**MOTOR, "ref": "M1", "type": "fan", "pins": {"+": "12V", "-": "d"}}
+    gate = {
+        "ref": "Q1",
+        "type": "mosfet",
+        "gate_volts": 4.5,
+        "pins": {"G": "g", "D": "d", "S": "GND"},
+    }
+    said = check([SUPPLY, board(D5 = "g"), gate, fan])
+    assert said["ok"] and said["loads"]["M1"] == {"off": ["D5 LOW"], "forward": ["D5 HIGH"]}
+    assert "no diode across it" in said["advice"][0]
+    diode = {"ref": "D1", "type": "diode", "pins": {"+": "d", "-": "12V"}}
+    assert "advice" not in check([SUPPLY, board(D5 = "g"), gate, fan, diode])
+    turned = {**diode, "pins": {"+": "12V", "-": "d"}}
+    assert any(
+        "SHORT" in w or "gives" in w
+        for w in check([SUPPLY, board(D5 = "g"), gate, fan, turned])["wrong"]
+    )
+    driver = {
+        "ref": "A1", "type": "motor driver",
+        "pins": {"VM": "12V", "GND": "GND", "IN1": "a", "IN2": "b", "OUT1": "m1", "OUT2": "m2"},
+    }  # fmt: skip
+    assert set(check([SUPPLY, board(D5 = "a", D6 = "b"), driver, MOTOR])["loads"]["M1"]) == {
+        "off", "forward", "reverse",
+    }  # fmt: skip
+
+
+def test_a_button_held_by_nothing_and_a_wire_to_nowhere(check):
+    button = {"ref": "S1", "type": "button", "pins": {"1": "b", "2": "GND"}}
+    parts = [
+        SUPPLY,
+        board(D7 = "r1", D2 = "b", D4 = "x"),
+        relay("K1", "r1", COM = "12V", NO = "p"),
+        PUMP,
+        button,
+    ]
+    said = check(parts)
+    assert said["wrong"] == ["the wire 'x' goes only to U1.D4: nothing at its other end"]
+    assert "D2 is held by nothing while S1 is open" in said["advice"][0]
+
+
+def test_the_wires_and_the_program_are_about_the_same_pins(check):
+    parts = [SUPPLY, board(D7 = "r1", A0 = "s"), relay("K1", "r1", COM = "12V", NO = "p"), PUMP,
+             {"ref": "X1", "type": "sensor", "pins": {"VCC": "5V", "GND": "GND", "OUT": "s"}}]  # fmt: skip
+    assert check(parts)["ok"]
+    assert "no simulated program" in str(check(parts, firmware = "pump")["wrong"])
+    place = check.folder / "firmware" / "pump"
+    place.mkdir(parents = True, exist_ok = True)
+    (place / "pins.json").write_text(json.dumps({"drives": ["D7"], "reads": ["A0"], "i2c": []}))
+    assert check(parts, firmware = "pump")["ok"]
+    (place / "pins.json").write_text(json.dumps({"drives": ["D8"], "reads": ["A1"], "i2c": []}))
+    assert check(parts, firmware = "pump")["wrong"] == [
+        "the program drives D8, and nothing is wired to it",
+        "the program reads A1, and nothing is wired to it",
+        "D7 is wired to be driven, and the program never drives it",
+        "A0 is wired, and the program never uses it",
+    ]
+
+
+@pytest.mark.parametrize(
+    "parts, said",
+    [
+        ([], "parts is a list"),
+        ([{"ref": "a", "type": "motor"}], "a ref, a type and its pins"),
+        ([{"ref": "a", "type": "spaceship", "pins": {}}], "type is one of"),
+        ([SUPPLY, SUPPLY], "a ref of its own"),
+        ([{**MOTOR, "pins": {"left": "a"}}], "has the pins +, -"),
+        ([{**SUPPLY, "volts": "a lot"}], "volts is a number"),
+    ],
+)
+def test_what_cannot_be_read_says_why(check, parts, said):
+    assert said in check(parts)["error"]
+
+
+def test_it_is_offered_with_the_firmware_and_asks_nothing(tmp_path):
+    from core.inference.tools import is_high_risk_tool_call
+
+    asked = "vorrei costruire un aggeggio che apre da solo la finestra"
+    names = [
+        t["function"]["name"] for t in service.offered(lambda about: about(asked), str(tmp_path))
+    ]
+    assert {"build_firmware", "check_wiring"} <= set(names)
+    assert not is_high_risk_tool_call("check_wiring", {"name": "a", "parts": []})
+    text = service.tool("check_wiring", {"name": "t", "parts": RIGHT}, str(tmp_path))
+    assert json.loads(text)["ok"]

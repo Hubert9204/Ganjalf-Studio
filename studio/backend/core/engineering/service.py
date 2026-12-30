@@ -9,7 +9,7 @@ import re
 import zipfile
 from typing import Any, Callable
 
-from . import calculate, catalogue, circuit, digital, firmware, programs
+from . import calculate, catalogue, circuit, digital, firmware, programs, wiring
 
 _CIRCUIT = re.compile(
     r"\b(ng?spice|ltspice|netlist|circuit\w*|amplificator\w*|amplifier\w*|op-?amps?|operazional\w+|"
@@ -68,6 +68,7 @@ TOOLS = {
     "simulate_circuit": (circuit, _WIRED, (".cir", ".net", ".sp", ".asc", ".kicad_sch")),
     "simulate_digital": (digital, _DIGITAL, (".v", ".sv", ".vhd", ".vhdl")),
     "build_firmware": (firmware, _BOARD, (".ino",)),
+    "check_wiring": (wiring, _BOARD, (".ino",)),
 }
 
 # In every chat that can use tools: who has a problem of heat does not say "thermal resistance".
@@ -82,10 +83,10 @@ TIP = (
     "values first, then simulate it and compare: pass your values as expected. State units, and which numbers are calculated, simulated or from a "
     "document. A simulation is not a proof that the real circuit works or is safe: with mains voltage, "
     "high current, lithium batteries or medical use, say that a qualified person must check it. For something "
-    "the user will wire up, first write every wire of every part, power and ground included, with what a part "
-    "needs beside it (a pull-up, a diode); then follow the current from the supply and back to it, in each state "
-    "the program can put the switches and relays in: where it does not come back, nothing moves, and where both "
-    "ends meet, it is a short. The drawing shows those same wires. Compile the program before giving it."
+    "the user will wire up: build the program with tests of what it has to do; then give check_wiring every part "
+    "and every wire, supply and ground included, with what has to run in each state; only then draw, with those "
+    "wires and no others. Tell the user apart what was compiled, simulated, checked on paper, and what only the "
+    "real device can show."
 )
 
 
