@@ -1965,6 +1965,7 @@ def _lex_keeping_backslashes(text: str) -> "list[str] | None":
     try:
         lexer = shlex.shlex(text, posix = False, punctuation_chars = ";&|()")
         lexer.whitespace_split = True
+        lexer.commenters = ""
         tokens = list(lexer)
     except ValueError:
         return None

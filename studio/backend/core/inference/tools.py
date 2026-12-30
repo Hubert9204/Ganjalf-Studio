@@ -128,7 +128,7 @@ from utils.host_policy import _literal_ip_address
 from core.inference.providers import _metadata_host as _provider_metadata_host
 from utils import sandbox_memory_limit, tool_result_limit
 from core.inference.library_probe import libraries_asked_for
-from core.inference import tool_facts
+from core.inference import shell_reading, tool_facts
 from core.inference.tool_confinement import ToolConfinementUnavailable, account_confinement
 from integrations.unreal import CALL_GUIDE as UNREAL_CALL_GUIDE
 from integrations.unreal import mcp_adapter as unreal_mcp_adapter
@@ -1016,6 +1016,8 @@ def _punctuation_lexer(text: str, punctuation: str) -> "shlex.shlex":
     """Newline must leave shlex's whitespace set too, or the line-break separator never appears."""
     lexer = shlex.shlex(text, posix = True, punctuation_chars = punctuation)
     lexer.whitespace_split = True
+    if "\n" not in punctuation:
+        lexer.commenters = ""  # the lines are joined: one "#" would swallow every later one
     if "\n" in punctuation:
         lexer.whitespace = lexer.whitespace.replace("\n", "")
     return lexer
@@ -5842,6 +5844,13 @@ def _reads_differently_under_cmd(command: str) -> bool:
     )
 
 
+def _read_as_bash(command: str) -> "shell_reading.Reading | None":
+    """The command without its comments and the text of the files it writes; None to check it as written."""
+    if _terminal_profile(_classifying_sandbox_level.get() == "low") in _CMD_PROFILES:
+        return None  # "#" opens no comment there
+    return shell_reading.read(command)
+
+
 def _terminal_is_potentially_unsafe(command: str) -> bool:
     """Classify a terminal command for auto mode (fail closed)."""
     if not command or not command.strip():
@@ -5857,20 +5866,18 @@ def _terminal_is_potentially_unsafe(command: str) -> bool:
     if _command_references_sensitive(command):
         return True
     # shlex reads newlines as whitespace, which would demote "ls\nrm x" to arguments.
+    reading = _read_as_bash(command)
+    command = reading.commands if reading else command
     command = command.replace("\r\n", ";").replace("\n", ";").replace("\r", ";")
     try:
-        lexer = shlex.shlex(command, posix = True, punctuation_chars = ";&|()")
-        lexer.whitespace_split = True
-        tokens = list(lexer)
+        tokens = list(_punctuation_lexer(command, ";&|()"))
     except ValueError:
         return True
     # Re-lex the expanded command so assigned/default roots are seen.
     expanded_command = _expand_shell_assignments(_expand_param_defaults(command))
     if expanded_command != command:
         try:
-            elexer = shlex.shlex(expanded_command, posix = True, punctuation_chars = ";&|()")
-            elexer.whitespace_split = True
-            scan_tokens = list(elexer)
+            scan_tokens = list(_punctuation_lexer(expanded_command, ";&|()"))
         except ValueError:
             return True
     else:
@@ -7966,6 +7973,19 @@ def _shell_expansions(command: str, quoted: bool = True) -> "list[str]":
     return found
 
 
+def _substituted_commands(text: str, quoted: bool = True) -> "list[str]":
+    """The commands in `...` and $(...), those inside a ${...} too."""
+    found: "list[str]" = []
+    for expansion in _shell_expansions(text, quoted):
+        if expansion.startswith("$("):
+            found.append(expansion[2:].removesuffix(")"))
+        elif expansion.startswith("`"):
+            found.append(re.sub(r"\\([`$\\])", r"\1", expansion.strip("`")))
+        elif expansion.startswith("${"):
+            found.extend(_substituted_commands(expansion[2:], quoted = False))
+    return found
+
+
 def _separate_unquoted_newlines(text: str) -> str:
     """Unquoted newlines become `;`; quoted ones are data and backslash-escaped ones continue a line."""
     states = _shell_quote_states(text)
@@ -8491,8 +8511,7 @@ def _quoted_words_with_newlines(text: str) -> "dict[str, str]":
     if "\n" not in text:
         return {}
     try:
-        lexer = shlex.shlex(text, posix = True, punctuation_chars = ";&|()")
-        lexer.whitespace_split = True
+        lexer = _punctuation_lexer(text, ";&|()")
         return {word.replace("\n", ";"): word for word in lexer if "\n" in word}
     except ValueError:
         return {}
@@ -8511,8 +8530,11 @@ def _terminal_is_high_risk(command: str, _depth: int = 0) -> bool:
         and _terminal_is_high_risk(_cmd_reading(command))
     ):
         return True
+    reading = _read_as_bash(command)
+    if reading is not None and any(map(_inline_python_is_high_risk, reading.programs)):
+        return True
     # A credential/secret path read or write, or a sandbox escape (../), asks.
-    if _command_references_sensitive(command):
+    if _command_references_sensitive(reading.paths if reading else command):
         return True
     # A bare redirection truncates the file, like `truncate -s 0`.
     if _BARE_TRUNCATING_REDIRECT_RE.search(command):
@@ -8531,6 +8553,7 @@ def _terminal_is_high_risk(command: str, _depth: int = 0) -> bool:
     if "<<" in command and _heredoc_feeds_risky_program(command, _depth):
         return True
     # shlex reads newlines as whitespace; ANSI-C quoting hides names.
+    command = reading.commands if reading else command
     decoded = _decode_ansi_c(command, keep_one_word = True)
     normalized = decoded.replace("\r\n", ";").replace("\n", ";").replace("\r", ";")
     # Identical unless a newline is present, so single-line commands skip the quote walk.
@@ -8540,6 +8563,12 @@ def _terminal_is_high_risk(command: str, _depth: int = 0) -> bool:
     # Tells expansions the shell runs from ones a sed program quotes; held in both newline forms.
     live_expansions: "set[str]" = set()
     if "$" in command or "`" in command:
+        # Run wherever it stands: inside quotes, or as an argument of something harmless.
+        if any(
+            _depth >= 3 or _terminal_is_high_risk(run, _depth + 1)
+            for run in _substituted_commands(command)
+        ):
+            return True
         live_expansions = {
             form
             for expansion in _shell_expansions(command)
@@ -8569,9 +8598,7 @@ def _terminal_is_high_risk(command: str, _depth: int = 0) -> bool:
     as_written = _quoted_words_with_newlines(quoted_newlines_kept)
     for text in {normalized, expanded, quoted_newlines_kept}:
         try:
-            lexer = shlex.shlex(text, posix = True, punctuation_chars = ";&|()")
-            lexer.whitespace_split = True
-            tokens = list(lexer)
+            tokens = list(_punctuation_lexer(text, ";&|()"))
         except ValueError:
             return True
         # Sandbox dir is a working dir, not a boundary: an absolute operand outside the silent roots reads or rewrites the user's files; checked per expansion pass.
@@ -11151,12 +11178,13 @@ def _reaches_host_paths(kind: str, text: str) -> bool:
             tree, error = _parse_python(text)
             return error is None and _python_reaches_outside_sandbox(tree, text)
         # Decoded like the approval classifier, or cat $'/home/u/x' prompts yet stays isolated.
-        decoded = _decode_ansi_c(text, keep_one_word = True)
+        reading = _read_as_bash(text)
+        decoded = _decode_ansi_c(reading.commands if reading else text, keep_one_word = True)
         command = decoded.replace("\r\n", ";").replace("\n", ";").replace("\r", ";")
         for variant in {command, _expand_shell_assignments(_expand_param_defaults(command))}:
-            lexer = shlex.shlex(variant, posix = True, punctuation_chars = ";&|()")
-            lexer.whitespace_split = True
-            if _terminal_reaches_outside_sandbox(list(lexer), variant):
+            if _terminal_reaches_outside_sandbox(
+                list(_punctuation_lexer(variant, ";&|()")), variant
+            ):
                 return True
     except Exception:  # noqa: BLE001 - unclassifiable stays isolated
         return False
