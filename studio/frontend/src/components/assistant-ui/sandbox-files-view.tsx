@@ -113,6 +113,8 @@ function SandboxFolderLabel({
   );
 }
 
+const MANY_FILES = 8;
+
 export function SandboxFiles({
   sessionId,
   files,
@@ -123,7 +125,10 @@ export function SandboxFiles({
   className?: string;
 }) {
   const t = useT();
+  const [all, setAll] = useState(false);
   if (!sessionId || files.length === 0) return null;
+  // The frames of a film, one by one, pushed everything else off the screen.
+  const shown = all || files.length <= MANY_FILES ? files : files.slice(0, MANY_FILES - 2);
   return (
     // No divider: the row is outside the collapsible, so collapsed cards keep no stray rule.
     <div className={cn("mt-2", className)}>
@@ -132,9 +137,18 @@ export function SandboxFiles({
         label={t("chatUi.files")}
       />
       <div className="mt-1 flex flex-wrap gap-1.5">
-        {files.map((file) => (
+        {shown.map((file) => (
           <SandboxFileRow key={file.name} sessionId={sessionId} file={file} />
         ))}
+        {shown.length < files.length && (
+          <button
+            type="button"
+            onClick={() => setAll(true)}
+            className="btn-fill rounded-full px-2 py-1 text-xs text-foreground"
+          >
+            +{files.length - shown.length}
+          </button>
+        )}
       </div>
     </div>
   );

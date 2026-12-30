@@ -15,16 +15,30 @@ Everything else is searched as before, and so is the rest of the same command.
 from __future__ import annotations
 
 import ast
-import importlib
+import calendar
+import cmath
+import collections
+import csv
+import datetime
+import decimal
+import fractions
+import functools
 import inspect
+import itertools
+import json
+import math
+import random
 import re
+import statistics
+import textwrap
 
-_MODULES = frozenset(
-    {
-        "math", "cmath", "json", "re", "statistics", "datetime", "decimal", "fractions", "itertools",
-        "functools", "collections", "random", "textwrap", "csv", "calendar",
-    }
-)  # fmt: skip
+_MODULES = {
+    module.__name__: module
+    for module in (
+        math, cmath, json, re, statistics, datetime, decimal, fractions, itertools, functools, collections,
+        random, textwrap, csv, calendar,
+    )
+}  # fmt: skip
 # Not "operator" and "string": attrgetter and Formatter.get_field reach any attribute by its name in a text.
 # Of everything else, only these: a frame, a traceback or a function leads back to every module.
 _ATTRIBUTES = frozenset(
@@ -78,12 +92,8 @@ def _read_by_the_shell(quoted: str) -> str:
 
 def _module_part(module: str, name: str) -> bool:
     """Whether ``module.name`` is there and is no module itself: ``re.enum.sys`` leads anywhere."""
-    if name.startswith("_"):
-        return False
-    try:
-        return not inspect.ismodule(getattr(importlib.import_module(module), name))
-    except Exception:  # noqa: BLE001 -- not there, not known: not harmless
-        return False
+    part = getattr(_MODULES[module], name, None)
+    return not name.startswith("_") and part is not None and not inspect.ismodule(part)
 
 
 def only_computes(source: str) -> bool:
