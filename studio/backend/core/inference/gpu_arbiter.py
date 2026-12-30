@@ -721,12 +721,32 @@ class RestyleRunningError(GpuOwnerBusyError):
         )
 
 
-def other_accounts_active(account_id: str) -> int:
-    from state import active_generations
+# Ganjalf: the chat model that stepped aside is being loaded back.
+_chat_comes_back: ContextVar[bool] = ContextVar("chat_comes_back", default = False)
 
+
+@contextmanager
+def chat_comes_back() -> Iterator[None]:
+    """While the chat model that made room for a generation is loaded back: no chat model is there, so the turns of
+    other accounts generate nothing, and wait for this one. A film of the owner's, with a model a guest had loaded:
+    the model went back in the guest's name, the owner's own turn counted as somebody else's work, and the load it
+    was waiting for was refused; the answer ended there."""
+    token = _chat_comes_back.set(True)
+    try:
+        yield
+    finally:
+        _chat_comes_back.reset(token)
+
+
+def chat_turns_of_others(account_id: Optional[str]) -> int:
+    from state import active_generations
+    return 0 if _chat_comes_back.get() else active_generations.foreign_count(account_id)
+
+
+def other_accounts_active(account_id: str) -> int:
     # Image and video jobs never enter active_generations, so ask their own trackers too.
     from hub.services.models.account_access import foreign_media_generations
-    return active_generations.foreign_count(account_id) + foreign_media_generations(account_id)
+    return chat_turns_of_others(account_id) + foreign_media_generations(account_id)
 
 
 def raise_if_other_accounts_active(account_id: Optional[str] = None) -> None:

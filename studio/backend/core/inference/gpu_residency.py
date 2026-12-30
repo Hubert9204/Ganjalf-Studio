@@ -798,8 +798,7 @@ def foreign_on(owner: str, account_id: Optional[str]) -> int:
     """Generations another account runs on ``owner``'s model; only these block evicting it."""
     try:
         if owner == arb.CHAT:
-            from state import active_generations
-            return active_generations.foreign_count(account_id)
+            return arb.chat_turns_of_others(account_id)
         if owner == arb.DIFFUSION:
             from hub.services.models import account_access
             if account_access.generation_is_foreign("diffusion"):

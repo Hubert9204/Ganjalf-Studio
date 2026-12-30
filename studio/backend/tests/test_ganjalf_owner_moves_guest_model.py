@@ -86,3 +86,64 @@ def test_the_model_of_an_account_that_is_gone_goes_back_as_the_owners(loaded_by)
     loaded_by.known.clear()
     loaded_by(GUEST.account_id)
     assert _snapshot(OWNER).extra["loader"] is None
+
+
+@pytest.fixture
+def owner_is_answering(monkeypatch):
+    """The owner's turn that asked for the music, still open: it waits for the chat model."""
+    from state import active_generations
+
+    monkeypatch.setattr(
+        active_generations, "foreign_count", lambda account: int(account != OWNER.account_id)
+    )
+    return active_generations
+
+
+def test_the_turn_that_waits_for_it_does_not_keep_it_out(
+    loaded_by, monkeypatch, owner_is_answering
+):
+    """Seen on 30 December 2026: three pieces of music made, and then "another account is generating on the resident
+    model": it was the owner's own answer, waiting, and it ended there."""
+    from core.inference import gpu_residency, llama_keepwarm
+
+    loaded_by(GUEST.account_id)
+    snap = _snapshot(OWNER)
+    here = [None]
+    monkeypatch.setattr(llama_keepwarm, "loaded_identity", lambda: here[0])
+    seen = []
+
+    async def switch(model, request, subject):
+        # What the real one asks, by itself and from a thread.
+        gpu_arbiter.require_no_foreign_generations()
+        await asyncio.to_thread(gpu_arbiter.raise_if_other_accounts_active)
+        seen.append(gpu_residency.foreign_on(gpu_arbiter.CHAT, current_account().account_id))
+        here[0] = IDENTITY
+
+    monkeypatch.setattr("routes.inference._maybe_auto_switch_model", switch)
+    asyncio.run(arun_as(OWNER, swap.StudioChat(OWNER.username).reload(snap, None)))
+    assert seen == [0]
+    # Only while it comes back: afterwards that answer is the owner's work on it again.
+    assert run_as(GUEST, gpu_arbiter.other_accounts_active, GUEST.account_id) == 1
+
+
+def test_a_model_that_is_there_and_answers_is_not_taken_away(
+    loaded_by, monkeypatch, owner_is_answering
+):
+    from fastapi import HTTPException
+
+    loaded_by(GUEST.account_id)
+    snap = _snapshot(OWNER)
+
+    async def switch(model, request, subject):
+        gpu_arbiter.require_no_foreign_generations()
+
+    monkeypatch.setattr("routes.inference._maybe_auto_switch_model", switch)
+    with pytest.raises(HTTPException) as refused:
+        asyncio.run(arun_as(OWNER, swap.StudioChat(OWNER.username).reload(snap, None)))
+    assert refused.value.status_code == 409
+
+
+def test_a_picture_somebody_else_is_making_still_counts(monkeypatch, owner_is_answering):
+    monkeypatch.setattr("hub.services.models.account_access.foreign_media_generations", lambda _: 1)
+    with gpu_arbiter.chat_comes_back():
+        assert gpu_arbiter.other_accounts_active(GUEST.account_id) == 1

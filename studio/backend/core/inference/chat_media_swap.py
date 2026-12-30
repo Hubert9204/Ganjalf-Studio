@@ -460,8 +460,11 @@ class StudioChat:
         request = _in_process_request()
         allow_model_switch_for_request(request.scope)
         answered = False
+        from core.inference.gpu_arbiter import chat_comes_back
+
         try:
-            await _maybe_auto_switch_model(_RELOAD_ONLY_MODEL, request, subject)
+            with chat_comes_back() if loaded_identity() is None else contextlib.nullcontext():
+                await _maybe_auto_switch_model(_RELOAD_ONLY_MODEL, request, subject)
             answered = True
         finally:
             end_in_process_request(request.scope, answered = answered)
