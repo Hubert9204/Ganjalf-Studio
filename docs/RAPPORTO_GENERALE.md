@@ -61,7 +61,7 @@ Il 28 dicembre alle 02:12 il ramo di Engineering Studio è entrato in `main` (`7
 
 ## 30 dicembre
 
-Versioni installate: `36b78d99` la notte, `7913669d` alle 15:07, `41b1602b` alle 15:58, `afa9a38f` alle 16:49, `6222297f` alle 18:11. La mattina le prove sono passate dal tunnel, con l'account di prova; il pomeriggio su localhost, perché serve un nuovo accesso. Dopo l'aggiornamento delle 15:07 Cloudflare ha creato un indirizzo e in dieci minuti non l'ha pubblicato; dopo quello delle 15:58 ce ne ha messi circa otto; dopo quello delle 16:49 due avvii di fila sono falliti allo stesso modo (riga A14).
+Versioni installate: `36b78d99` la notte, `7913669d` alle 15:07, `41b1602b` alle 15:58, `afa9a38f` alle 16:49, `6222297f` alle 18:11, `29291395` alle 21:10, `ede9c60e` alle 21:55, `b4ee7df3` alle 23:09. La mattina le prove sono passate dal tunnel, con l'account di prova; il pomeriggio su localhost, perché serve un nuovo accesso. Dopo l'aggiornamento delle 15:07 Cloudflare ha creato un indirizzo e in dieci minuti non l'ha pubblicato; dopo quello delle 15:58 ce ne ha messi circa otto; dopo quello delle 16:49 due avvii di fila sono falliti allo stesso modo (riga A14).
 
 | Che cosa | Prima | Adesso | Commit | Prova dal vivo |
 |---|---|---|---|---|
@@ -86,17 +86,24 @@ Versioni installate: `36b78d99` la notte, `7913669d` alle 15:07, `41b1602b` alle
 | Pagina web lunga (D26) | ferma a 16.000 caratteri, senza modo di avere il resto; Wikipedia rispondeva «troppe richieste» | si legge a parti fino in fondo; a Wikimedia Ganjalf dice il suo nome | `24180cfb` | sì: una voce di Wikipedia e un libretto di 123.000 caratteri, un minuto; la domanda di prima, senza, ne aveva chiesti 41 |
 | Avviso alla fine di ogni caricamento (H1) | in inglese | in 25 lingue, con i numeri | `ba415b3d` | no |
 
-**La sera, dopo una seconda revisione indipendente.** Prove automatiche e prove dal vivo sono tenute separate.
+**La sera, dopo una seconda revisione indipendente.** Prove automatiche e prove dal vivo sono tenute separate: «superata» vuol dire vista dal vivo, con i criteri scritti prima.
 
-| Che cosa | Stato |
-|---|---|
-| «Controlla le fonti» nascondeva i fatti detti in prima persona (C12) | riprodotto, corretto, più di 200 frasi in sei lingue; 16.873 prove dell'interfaccia verdi. Dal vivo: no |
-| La regola sui ripensamenti fermava racconti e poesie (D25) | trovato rileggendo, non segnalato da nessuno; corretto con prove. Dal vivo: no |
-| Una richiesta che attraversa tutte le suite (G6) | dal vivo su localhost, criteri scritti prima: parziale, sei punti su sette |
-| Controllo dei fili e volantino (E21, F11) | difetti trovati dal vivo, corretti con prove. Dal vivo: no |
-| Benchmark delle dispense (C7) | non eseguito: restano pagine da leggere. Regola già scritta e datata |
-| Accesso remoto (A1) | dal vivo, dal tunnel, su `6222297f`: staffe parziali, igrostato fuori dai criteri, lucina per la pianta **non superata**. Cause trovate e corrette (E22, F12), da riprovare |
-| Account davvero nuovo (B2), telefono vero (A9) | non eseguiti |
+| Che cosa | Prove automatiche | Dal vivo |
+|---|---|---|
+| **Sicurezza: un comando sotto un commento non chiedeva (D27)** | 144, di cui 85 cadono sul codice di prima; le 7.129 dei comandi verdi | superata su `ede9c60e`: il `rm -rf` sotto «# pulizia» aspetta, i file nuovi non chiedono |
+| «Controlla le fonti» nascondeva i fatti detti in prima persona (C12) | più di 200 frasi in sei lingue | prima prova **non superata** (una frase vera su due pagine «non è chiaro»); causa corretta; superata su `b4ee7df3` |
+| La regola sui ripensamenti fermava racconti e poesie (D25) | 68 | prima prova **non superata** (un monologo spezzato a metà); corretta; superata su `b4ee7df3` con un'altra richiesta |
+| Aggeggi chiesti con parole comuni (E22) | 2, più quelle dei fili | pastiglia della nonna, su `29291395`: **non superata**, fili mai controllati. Finestra che resta aperta, su `ede9c60e`: 7 su 7 in meno di sette minuti. Cancelletto, **dal tunnel**: 7 su 7 in diciotto |
+| Luce che lampeggia dopo una lunga attesa (E18) | 1 con il compilatore vero, cade sul codice di prima | no: l'errore è uscito da una prova automatica |
+| Appunti del modello, in inglese, dentro la risposta (D28) | 2 | difetto visto dal tunnel; la correzione no, non si può far capitare a comando |
+| Supporti da stampare (F12) | 1 | fioriera, **dal tunnel**: parziale, dietro il bordo non ci stava |
+| Una richiesta che attraversa le suite (G6) | – | lucina, volantino e video, su localhost: parziale, 6 su 7. Conto, foglio e cartello, **dal tunnel**: parziale, un numero sbagliato nel testo e uno slogan inventato |
+| Libreria (D22) | 2 | superata su `b4ee7df3` |
+| Accesso remoto che tarda (A14) | 2 | superata: indirizzo pubblicato dopo circa dieci minuti e mezzo, quando prima si sarebbe arreso |
+| Revisore dello storyboard che leggeva «8.030» come otto (F11) | 1 | no |
+| Accesso senza chiave in 25 lingue (H1) | sì | visto in italiano |
+| Benchmark delle dispense (C7) | – | non eseguito: restano pagine da leggere. Regola già scritta e datata |
+| Account davvero nuovo dal tunnel (B2), telefono vero (A9) | – | non eseguiti |
 
 **Dal tunnel, la mattina.** Un programma con la sua guida e un volantino con un filmato: riusciti. Le staffe no (riga sopra). Lo stesso account aperto insieme dal tunnel e dal PC: chi non ha scritto vede la risposta arrivare parola per parola, in tutti e due i versi, e lo Stop dato dal tunnel ferma la risposta chiesta dall'altro. Erano però due schede dello stesso computer: un telefono vero manca.
 
@@ -106,9 +113,9 @@ Versioni installate: `36b78d99` la notte, `7913669d` alle 15:07, `41b1602b` alle
 
 **Account e credenziali.** Sul server ci sono due account di prova, tutti e due voluti: quello usato dal tunnel e quello creato per provare un utente davvero nuovo (B2). Gli altri sono di persone. La storia pubblica del repository è stata letta tutta cercando password di prova, indirizzi del tunnel, token e nomi degli account: niente.
 
-**Aggiornamenti del PC**, tutti con un solo segnale di arresto e server sano alla fine: `6b350fd804edd300131b604b`, da `36b78d99` a `7913669d`; `6b351be9c42a5a0013532e9e`, da `7913669d` a `41b1602b`; `6b3527eb547b540013df626b`, da `41b1602b` a `afa9a38f`; `6b353b25f33ece001401a9ba`, da `afa9a38f` a `6222297f`.
+**Aggiornamenti del PC**, tutti con un solo segnale di arresto e server sano alla fine: `6b350fd804edd300131b604b`, da `36b78d99` a `7913669d`; `6b351be9c42a5a0013532e9e`, da `7913669d` a `41b1602b`; `6b3527eb547b540013df626b`, da `41b1602b` a `afa9a38f`; `6b353b25f33ece001401a9ba`, da `afa9a38f` a `6222297f`; `6b3565407240770014900db4`, da `6222297f` a `29291395`; `6b356fa6c42a5a0013535de4`, da `29291395` a `ede9c60e`; `6b3580f2a6464f001205b647`, da `ede9c60e` a `b4ee7df3`.
 
-**Controlli su GitHub**, letti lavoro per lavoro: `7913669d` 43 riusciti e nessun rosso, uno annullato dall'invio seguente; `41b1602b` 47 riusciti, nessun rosso, tre di `Core zoo` ancora in corso all'ultima lettura; `afa9a38f` 46 riusciti, nessun rosso, due di `Core zoo` ancora in corso; `6222297f` 58 riusciti, nessun rosso, quattro in corso; `e9bc08a7` 51 riusciti, nessun rosso, uno di `Core zoo` in corso; `642e6d84` 46 riusciti, nessun rosso, tre di `Core zoo` in corso.
+**Controlli su GitHub**, letti lavoro per lavoro: `7913669d` 43 riusciti e nessun rosso, uno annullato dall'invio seguente; `41b1602b` 47 riusciti, nessun rosso, tre di `Core zoo` ancora in corso all'ultima lettura; `afa9a38f` 46 riusciti, nessun rosso, due di `Core zoo` ancora in corso; `6222297f` 58 riusciti, nessun rosso, quattro in corso; `e9bc08a7` 51 riusciti, nessun rosso, uno di `Core zoo` in corso; `642e6d84` 46 riusciti, nessun rosso, tre di `Core zoo` in corso; `29291395` 45 riusciti, nessun rosso, tre di `Core zoo` in corso; `ede9c60e` **un rosso**: una prova cercava nel codice le scritte dell'accesso senza chiave, spostate nelle traduzioni. La prova ora le cerca lì, e verifica le stesse cose.
 
 ## 29 dicembre
 
