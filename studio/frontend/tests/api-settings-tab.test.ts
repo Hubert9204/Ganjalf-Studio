@@ -47,7 +47,7 @@ test("MCP, keyless access and the monitor sit under one heading", () => {
     /<SettingsSection title="Access & monitoring">\s*\{isOwner \? <UnslothStudioMcpRow \/> : null\}\s*\{isOwner \? <KeylessApiAccessLink \/> : null\}\s*<MonitorLink hideHeading=\{true\} \/>\s*<\/SettingsSection>/,
   );
   const keyless = readSrc("features/settings/components/keyless-api-access-link.tsx");
-  assert.match(keyless, /<SettingsRow\s+label="Keyless API access"/);
+  assert.match(keyless, /<SettingsRow\s+label=\{t\("networkWords\.keyless"\)\}/);
   assert.doesNotMatch(keyless, /SettingsSection/);
   const monitor = readSrc("features/settings/components/monitor-link.tsx");
   assert.match(monitor, /hideHeading=\{hideHeading\}/);

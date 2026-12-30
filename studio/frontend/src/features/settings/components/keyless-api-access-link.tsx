@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { useT } from "@/i18n";
 import { ChevronRightStandardIcon } from "@/lib/chevron-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useSettingsDialogStore } from "../stores/settings-dialog-store";
 import { SettingsRow } from "./settings-row";
 
-// The switches live on Remote & LAN, beside the exposure they depend on. English like that section.
+// The switches live on Remote & LAN, beside the exposure they depend on.
 export function KeylessApiAccessLink() {
+  const t = useT();
+  const tab = t("settings.tabs.remoteLan");
   return (
     <SettingsRow
-      label="Keyless API access"
-      description="Use Ganjalf from other apps without creating an API key. Turn it on in Remote & LAN."
+      label={t("networkWords.keyless")}
+      description={t("keylessAccess.aboutLink", { tab })}
     >
       <button
         type="button"
@@ -22,7 +25,7 @@ export function KeylessApiAccessLink() {
         }
         className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-ui-11 font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
       >
-        Open in Remote &amp; LAN
+        {t("keylessAccess.open", { tab })}
         <HugeiconsIcon icon={ChevronRightStandardIcon} className="size-3" />
       </button>
     </SettingsRow>

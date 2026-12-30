@@ -18,6 +18,7 @@ import {
   loadKeylessApiAccess,
   updateKeylessApiAccess,
 } from "@/features/settings/api/keyless-api-access";
+import { useT } from "@/i18n";
 import { LaptopIcon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { useCallback, useEffect, useState } from "react";
@@ -25,45 +26,28 @@ import { SettingsRow } from "./settings-row";
 
 type PendingGrant = Exclude<KeylessApiAccessScope, "off"> | "tools";
 
-function activeExposureWarning(
-  exposure: KeylessApiAccessSettings["exposure"],
-): string {
-  if (exposure === "public_url") {
-    return " A public URL or tunnel is active, so keyless access is disabled on localhost until it is stopped.";
-  }
-  if (exposure === "colab") {
-    return " This Colab runtime cannot receive keyless access.";
-  }
-  return "";
-}
+const EXPOSED = {
+  public_url: "keylessAccess.urlActive",
+  colab: "keylessAccess.colab",
+} as const;
 
-const CONFIRM_COPY: Record<
-  PendingGrant,
-  {
-    title: string;
-    body: (exposure: KeylessApiAccessSettings["exposure"]) => string;
-    action: string;
-  }
-> = {
+const CONFIRM_COPY = {
   inference: {
-    title: "Allow chat without a key?",
-    body: (exposure) =>
-      `Inference will work without a key on localhost and an active private LAN listener. Public URLs and Colab always require authentication; training, files and settings still require it.${activeExposureWarning(exposure)}`,
-    action: "Allow chat",
+    title: "keylessAccess.askChat",
+    body: "keylessAccess.askChatAbout",
+    action: "keylessAccess.allowChat",
   },
   full: {
-    title: "Allow full localhost access without a key?",
-    body: (exposure) =>
-      `Localhost callers will be able to chat, start training runs, and read, change and delete files and settings. Full keyless access is never honored over LAN, a public bind or URL, a tunnel, or Colab.${activeExposureWarning(exposure)}`,
-    action: "Allow everything",
+    title: "keylessAccess.askAll",
+    body: "keylessAccess.askAllAbout",
+    action: "keylessAccess.allowAll",
   },
   tools: {
-    title: "Let keyless callers run tools?",
-    body: (exposure) =>
-      `Eligible keyless callers will also be able to run Python, terminal and web-search tools through the model. This is a separate grant from API access.${activeExposureWarning(exposure)}`,
-    action: "Allow tools",
+    title: "keylessAccess.askTools",
+    body: "keylessAccess.askToolsAbout",
+    action: "keylessAccess.tools",
   },
-};
+} as const satisfies Record<PendingGrant, object>;
 
 export function KeylessApiAccessSection({
   onSettingsChange,
@@ -74,6 +58,7 @@ export function KeylessApiAccessSection({
     exposure: KeylessApiAccessSettings["exposure"];
   }) => void;
 }) {
+  const t = useT();
   const cloudflareUrl = usePlatformStore((state) => state.cloudflareUrl);
   const [settings, setSettings] = useState<KeylessApiAccessSettings | null>(
     null,
@@ -108,14 +93,14 @@ export function KeylessApiAccessSection({
           setError(
             cause instanceof Error
               ? cause.message
-              : "Couldn't load keyless API access.",
+              : t("keylessAccess.notLoaded"),
           );
         }
       });
     return () => {
       cancelled = true;
     };
-  }, [cloudflareUrl, notify]);
+  }, [cloudflareUrl, notify, t]);
 
   const save = async (next: KeylessApiAccessScope, tools?: boolean) => {
     setSaving(true);
@@ -128,7 +113,7 @@ export function KeylessApiAccessSection({
       setError(
         cause instanceof Error
           ? cause.message
-          : "Couldn't update keyless API access.",
+          : t("keylessAccess.notSaved"),
       );
     } finally {
       setSaving(false);
@@ -154,6 +139,9 @@ export function KeylessApiAccessSection({
   const scope = settings?.scope ?? "off";
   const tools = settings?.tools === true;
   const busy = settings === null || saving;
+  const exposure = settings?.exposure;
+  const exposed =
+    exposure === "public_url" || exposure === "colab" ? exposure : null;
 
   const request = (next: KeylessApiAccessScope, confirmAs: PendingGrant) => {
     if (next === "off" || scope === "full") {
@@ -183,7 +171,7 @@ export function KeylessApiAccessSection({
 
   return (
     <section
-      data-settings-label="Keyless API access"
+      data-settings-label={t("networkWords.keyless")}
       className="overflow-hidden rounded-xl border border-border/70"
     >
       <div className="flex items-start justify-between gap-4 bg-muted/30 p-4">
@@ -196,11 +184,10 @@ export function KeylessApiAccessSection({
           </div>
           <div className="flex min-w-0 flex-col gap-0.5">
             <h2 className="settings-heading text-base font-semibold font-heading">
-              Keyless API access
+              {t("networkWords.keyless")}
             </h2>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Use Ganjalf from other apps without creating an API key. Signing
-              in is unchanged; public URLs and Colab always require a key.
+              {t("keylessAccess.about")}
             </p>
           </div>
         </div>
@@ -208,7 +195,7 @@ export function KeylessApiAccessSection({
 
       {settings?.suspendedByAccounts ? (
         <p className="border-t border-border/60 px-4 py-2.5 text-xs leading-snug text-muted-foreground">
-          Off while this install has other accounts: every request needs a key.
+          {t("keylessAccess.others")}
         </p>
       ) : null}
 
@@ -220,8 +207,8 @@ export function KeylessApiAccessSection({
 
       <div className="border-t border-border/60 px-4 py-1">
         <SettingsRow
-          label="Chat and inference"
-          description="Serve the approved OpenAI and Anthropic inference endpoints on localhost and an active private LAN."
+          label={t("keylessAccess.chat")}
+          description={t("keylessAccess.chatAbout")}
         >
           <Switch
             checked={scope !== "off"}
@@ -229,31 +216,31 @@ export function KeylessApiAccessSection({
             onCheckedChange={(on) =>
               request(on ? "inference" : "off", "inference")
             }
-            aria-label="Chat and inference"
+            aria-label={t("keylessAccess.chat")}
           />
         </SettingsRow>
 
         <SettingsRow
-          label="Everything else"
-          description="Also serve training, files and settings, but only to local loopback callers."
+          label={t("keylessAccess.rest")}
+          description={t("keylessAccess.restAbout")}
         >
           <Switch
             checked={scope === "full"}
             disabled={busy}
             onCheckedChange={(on) => request(on ? "full" : "inference", "full")}
-            aria-label="Everything else"
+            aria-label={t("keylessAccess.rest")}
           />
         </SettingsRow>
 
         <SettingsRow
-          label="Allow tools"
-          description="Let keyless callers use the built-in Python, terminal and web search tools. Off unless you turn it on."
+          label={t("keylessAccess.tools")}
+          description={t("keylessAccess.toolsAbout")}
         >
           <Switch
             checked={tools}
             disabled={busy || scope === "off"}
             onCheckedChange={requestTools}
-            aria-label="Allow tools"
+            aria-label={t("keylessAccess.tools")}
           />
         </SettingsRow>
       </div>
@@ -265,17 +252,16 @@ export function KeylessApiAccessSection({
         <DialogContent className="max-w-md">
           <DialogHeader>
             <DialogTitle>
-              {pending ? CONFIRM_COPY[pending].title : ""}
+              {pending ? t(CONFIRM_COPY[pending].title) : ""}
             </DialogTitle>
             <DialogDescription>
-              {pending
-                ? CONFIRM_COPY[pending].body(settings?.exposure ?? null)
-                : ""}
+              {pending ? t(CONFIRM_COPY[pending].body) : ""}
+              {exposed ? ` ${t(EXPOSED[exposed])}` : ""}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setPending(null)}>
-              Cancel
+              {t("common.cancel")}
             </Button>
             <Button
               variant={
@@ -286,7 +272,7 @@ export function KeylessApiAccessSection({
               disabled={saving}
               onClick={applyPending}
             >
-              {pending ? CONFIRM_COPY[pending].action : ""}
+              {pending ? t(CONFIRM_COPY[pending].action) : ""}
             </Button>
           </DialogFooter>
         </DialogContent>
