@@ -364,3 +364,57 @@ def test_a_pdf_that_cannot_be_opened_is_an_error_and_not_a_picture(workdir):
     for name in ("broken.pdf", "locked.pdf"):
         said = view_image(name, str(workdir))
         assert said.startswith("Error: ") and "__MCP_IMAGES__" not in said
+
+
+@pytest.mark.parametrize(
+    "name, asked",
+    [
+        ("check_page", {"path": " report.pdf "}),
+        ("view_document_page", {"document": "report.pdf", "page": 1}),
+    ],
+)
+def test_a_pdf_made_here_is_looked_at_with_whichever_tool_the_model_takes(workdir, name, asked):
+    # Seen live: the documents had none of that name, the browser downloaded it after asking for leave, and the
+    # PDF went to the user without having been looked at.
+    _pdf(workdir / "report.pdf", 2)
+    text, images = split_images(tools.execute_tool(name, asked, session_id = "test"))
+    assert text == "Opened page 1 of a PDF of 2 pages."
+    assert len(images) == 1
+    assert not tools.is_high_risk_tool_call(name, asked)
+    assert not tools.is_potentially_unsafe_tool_call(name, asked)
+
+
+def test_a_name_that_is_nowhere_keeps_the_answer_of_the_documents(workdir):
+    asked = {"document": "nowhere.pdf", "page": 1}
+    said = tools.execute_tool("view_document_page", asked, session_id = "test")
+    assert "document" in said and "image" not in said
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "index.html",
+        "http://example.com/a.pdf",
+        "file:///etc/a.pdf",
+        "C:\\a.pdf",
+        "a.pdf.html",
+        "a.pdf#.html",
+        ["a.pdf"],
+        None,
+    ],
+)
+def test_what_the_browser_would_open_still_asks(path):
+    assert tools.is_high_risk_tool_call("check_page", {"path": path})
+    assert tools.is_potentially_unsafe_tool_call("check_page", {"path": path})
+
+
+def test_a_pdf_outside_the_folder_is_not_opened(workdir, tmp_path_factory):
+    outside = tmp_path_factory.mktemp("other") / "private.pdf"
+    _pdf(outside, 1)
+    (workdir / "link.pdf").symlink_to(outside)
+    for path in (str(outside), f"../{outside.parent.name}/private.pdf", "link.pdf"):
+        for name, key in (("check_page", "path"), ("view_document_page", "document")):
+            text, images = split_images(
+                tools.execute_tool(name, {key: path, "page": 1}, session_id = "test")
+            )
+            assert text.startswith("Error") and not images, (name, path)

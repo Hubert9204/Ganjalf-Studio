@@ -6990,6 +6990,20 @@ def _render_html_reaches_network(arguments: dict) -> bool:
     return bool(_RENDER_HTML_NETWORK_RE.search(_JS_BLOCK_COMMENT_RE.sub("", code)))
 
 
+def _pdf_of_the_chat(arguments: dict, session_id, cancel_event) -> str:
+    """The page of a PDF in the chat's own folder, when no document has that name; "" when it is not there."""
+    from .view_image import view_image
+
+    path = arguments.get("document")
+    if not isinstance(path, str) or not path.strip().lower().endswith(".pdf"):
+        return ""
+    with _session_in_flight(session_id):
+        page = view_image(
+            path.strip(), _get_workdir(session_id), cancel_event, arguments.get("page")
+        )
+    return "" if page.startswith("Error: could not read") else page
+
+
 # deep_research runs nothing; without it here the unknown-name default would prompt.
 _ALWAYS_SAFE_TOOLS = frozenset(
     {
@@ -7023,6 +7037,13 @@ _ALWAYS_SAFE_TOOLS = frozenset(
         *MEDIA_CHAT_TOOLS,
     }
 )
+
+
+def _looks_at_a_pdf(name: str, arguments: dict) -> bool:
+    """check_page on a PDF: a browser only downloads it, so view_image draws the page, and like it needs no leave."""
+    path = arguments.get("path") if name == "check_page" and isinstance(arguments, dict) else None
+    # A colon is an address, or a drive: what is not surely a file of the chat stays with the browser and asks.
+    return isinstance(path, str) and path.strip().lower().endswith(".pdf") and ":" not in path
 
 
 # Their "guide" gives back a text written in Ganjalf's own code: it reads no file and runs nothing.
@@ -7091,7 +7112,7 @@ def is_potentially_unsafe_tool_call(name: str, arguments: dict) -> bool:
         return True
     if _read_only_sub_agent(name, arguments):
         return False
-    if name in _ALWAYS_SAFE_TOOLS:
+    if name in _ALWAYS_SAFE_TOOLS or _looks_at_a_pdf(name, arguments):
         return False
     if (
         name in _TOOLS_WITH_A_GUIDE
@@ -9860,7 +9881,7 @@ def is_high_risk_tool_call(name: str, arguments: dict) -> bool:
         return True  # asks in Auto like the edit_file it runs
     if _read_only_sub_agent(name, arguments):
         return False
-    if name in _ALWAYS_SAFE_TOOLS:
+    if name in _ALWAYS_SAFE_TOOLS or _looks_at_a_pdf(name, arguments):
         return False
     if name == "render_html":
         # A static canvas is fine; only a networked canvas can egress.
@@ -16567,6 +16588,8 @@ def _execute_tool_unhooked(
                 ),
                 name,
             )
+    if _looks_at_a_pdf(name, arguments):
+        name, arguments = "view_image", {"path": arguments["path"].strip()}
     if name == "check_page":
         from .page_check import check_page
         with _session_in_flight(session_id):
@@ -16671,7 +16694,11 @@ def _execute_tool_unhooked(
             )
     if name == VIEW_DOCUMENT_PAGE:
         from core.rag.page_view import view_document_page
+
         page = view_document_page(arguments, rag_scope, _request_result_room())
+        if page.startswith("Error:"):
+            # Seen live: a PDF made a moment before is "a document" too, and it went out without being looked at.
+            page = _pdf_of_the_chat(arguments, session_id, cancel_event) or page
         return _fit_result_to_room(page, name)
     if name == "view_image":
         from .view_image import view_image

@@ -97,7 +97,7 @@ Versioni installate: `36b78d99` la notte, `7913669d` alle 15:07, `41b1602b` alle
 | Luce che lampeggia dopo una lunga attesa (E18) | 1 con il compilatore vero, cade sul codice di prima | no: l'errore è uscito da una prova automatica |
 | Appunti del modello, in inglese, dentro la risposta (D28) | 2 | difetto visto dal tunnel; la correzione no, non si può far capitare a comando |
 | Supporti da stampare (F12) | 2 | fioriera, **dal tunnel**: parziale, dietro il bordo non ci stava. Cassa acustica, su localhost: parziale, ci sta, ma mancano l'altezza dei fori e i nomi giusti dei file |
-| Una richiesta che attraversa le suite (G6) | – | lucina, volantino e video, su localhost: parziale, 6 su 7. Conto, foglio e cartello, **dal tunnel**: parziale, un numero sbagliato nel testo e uno slogan inventato |
+| Una richiesta che attraversa le suite (G6) | 4 | lucina, volantino e video, su localhost: parziale, 6 su 7. Conto, foglio e cartello, **dal tunnel**: parziale, un numero sbagliato nel testo e uno slogan inventato. Cena di classe, **dal tunnel**: non superata, conti giusti ma il foglio è un PDF senza formule e l'invito un testo |
 | Libreria (D22) | 2 | superata su `b4ee7df3` |
 | Accesso remoto che tarda (A14) | 2 | superata: indirizzo pubblicato dopo circa dieci minuti e mezzo, quando prima si sarebbe arreso |
 | Revisore dello storyboard che leggeva «8.030» come otto (F11) | 1 | no |
