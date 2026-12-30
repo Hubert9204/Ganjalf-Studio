@@ -61,7 +61,7 @@ Il 28 dicembre alle 02:12 il ramo di Engineering Studio è entrato in `main` (`7
 
 ## 29 dicembre
 
-Versioni installate: nel pomeriggio `bb906cab`, la sera `f0a4b100`, `0c29d739` e `25f3be76`. Tutte le prove sono su localhost: il tunnel è spento e serve un nuovo accesso, quindi quello che riguarda il collegamento da fuori non è stato riprovato.
+Versioni installate: nel pomeriggio `bb906cab`, la sera `f0a4b100`, `0c29d739` e `25f3be76`, a mezzanotte `5e7cd921`. Tutte le prove sono su localhost: il tunnel è spento e serve un nuovo accesso, quindi quello che riguarda il collegamento da fuori non è stato riprovato.
 
 | Che cosa | Prima | Adesso | Commit | Prova dal vivo |
 |---|---|---|---|---|
@@ -75,20 +75,22 @@ Versioni installate: nel pomeriggio `bb906cab`, la sera `f0a4b100`, `0c29d739` e
 | Musica più bassa in un film (F4) | il livellamento finale la riportava dov'era | si sente più bassa anche dove c'è solo musica | `0f6dc44a` | sì: «abbassala di circa un terzo», da −17,5 a −20,9 LUFS misurati sul film consegnato, senza una seconda approvazione |
 | Scritte chieste animate e rimaste ferme (F7) | il messaggio finale le diceva animate | lo strumento lo dice prima dell'approvazione | `6e6e6b68` | sì: fermate e rese animate in tutte le scene, viste nei fotogrammi |
 | Scena senza la ripresa che la sua descrizione nomina (F2) | il film apriva su nero e il controllo lo promuoveva | lo storyboard viene rifiutato e dice quale materiale manca | `e49ae881` | difetto visto dal vivo; correzione no |
-| Film finito e consegnato (D17) | nella chat solo il percorso scritto | una scheda da aprire o scaricare | `cdb8035e` | sì per la musica, il missaggio e un PDF; per un film non ancora |
+| Film finito e consegnato (D17) | nella chat solo il percorso scritto | una scheda da aprire o scaricare | `cdb8035e` | sì: musica, missaggio, PDF e un film |
 | Conferme prima di togliere un modello (H1) | in inglese per tutti | in 25 lingue | `78f885c6` | no |
 | Chat lunga riletta da capo a ogni messaggio (B13) | tre minuti per 69.000 token | si rilegge solo quello che è nuovo | `b73752e6`, `a3590e4f`, `f0a4b100` | sì: 154 token in 1,6 secondi in una chat di 79.500; 33 su 10.249 nell'account ospite |
 | PDF appena fatto, da guardare prima di consegnarlo | non si apriva: «non è un'immagine» | si guarda pagina per pagina | `d086fc03` | sì: il modello l'ha guardato da solo, due volte |
 | Conti in euro | «unità sconosciuta» | €/kWh, € al giorno | `1dcd2dea` | no: nella prova il modello ha fatto il conto in Python |
 | Codice VHDL che si ferma (E15) | l'errore senza la riga | la riga e la regola sulle larghezze | `658f7e84` | sì, prima della correzione: radice quadrata a 16 bit, tutti i 65.536 valori giusti, in circa un'ora |
-| Musica scritta nota per nota ed effetti di SoundCraft (F8) | Ganjalf diceva solo «montaggio e missaggio», e un compressore cercato non si trovava | dice anche delle note, e la ricerca trova gli effetti | questo aggiornamento | con SoundCraft vero, fuori dal PC: le note scritte sono quelle misurate nel file. Dal vivo, sulla versione di prima, un mp3 di un minuto con le campanelline da una frase sola |
-| Ritocchi al solo formato verticale di un film (F1) | per scurire un cartello si cambiava anche il film principale | la variante ha il suo aspetto | `94b517b5`, questo aggiornamento | non ancora: lo strumento sapeva farlo ma non lo diceva, e il modello ha rifatto il film principale |
+| Musica scritta nota per nota ed effetti di SoundCraft (F8) | Ganjalf diceva solo «montaggio e missaggio», e un compressore cercato non si trovava | dice anche delle note, e la ricerca trova gli effetti | `3faff8ac` | con SoundCraft vero, fuori dal PC: le note scritte sono quelle misurate nel file. Dal vivo, sulla versione di prima, un mp3 di un minuto con le campanelline da una frase sola |
+| Ritocchi al solo formato verticale di un film (F1) | per scurire un cartello si cambiava anche il film principale | la variante ha il suo aspetto | `94b517b5`, `5e7cd921`, `a51e47ae` | in parte: su `5e7cd921` il film principale non è stato toccato, ma il ritaglio non ha passato il controllo (riga sotto) |
+| Revisore del film che boccia scene mai toccate (F4) | cambiato un solo cartello, quattro bocciature di fila, ognuna per una scena diversa | un fotogramma identico a uno già promosso non si rigiudica; chi boccia dice quali | `c647a871` | difetto visto dal vivo; correzione no |
 | Un altro account accanto a una chat piena di immagini (B15) | più di dieci minuti di coda, con il motore spesso fermo | risponde subito: ogni immagine prenota il suo peso vero, non il massimo | `25f3be76` | sì: due risposte intere in meno di 50 e di 30 secondi |
 | Risposta fermata mentre scrive un programma (D14) | il pensiero in inglese compariva nella risposta, con le sue etichette | niente | `0c29d739` | sì: quattro lavori fermati, su questa versione e su `25f3be76` |
 | Frase breve prima di uno strumento (D14) | non arrivava mai alla pagina | si legge | `0c29d739` | sì |
 | Ripresa di un lavoro fermato per sbaglio | | «vai avanti»: riprende dal punto giusto, senza rifare i file già pronti | | sì, due volte |
 | Conferme inutili (D11) | guardare quali librerie ci sono; un programma di più righe dopo `2>&1` | non chiedono più; 24 programmi pericolosi negli stessi posti chiedono ancora | `0c29d739`, `94d814f4` | non ancora: difetti visti dal vivo, correzioni provate con i test |
-| Suggeriti della Libreria | i file del compilatore accanto agli inviti e ai PDF | solo le cose utili; il resto è in «Tutti» | `017a9bce` | no |
+| Disegno di molti pezzi con le app di ArtCraft | uno schema di collegamenti da 34 passaggi rifiutato due volte, perso ogni volta il tempo di riscriverlo: il limite era 30 | il limite è 120; quello che conta è il tempo, dieci minuti, già controllato | questo aggiornamento | difetto visto dal vivo; correzione no |
+| Suggeriti della Libreria | i file del compilatore, e i pezzi di un film, accanto agli inviti e ai PDF | solo le cose utili; il resto è in «Tutti» | `017a9bce`, `95ba50dd` | la prima correzione non funzionava: cercava un nome che nessun file ha, e la prova usava lo stesso nome inventato. Visto sul PC e rifatta; la seconda è da vedere |
 | Due sezioni «Memoria» nelle impostazioni (H1) | stesso nome, una spenta e una accesa | la seconda è «Istruzioni per tutte le chat» | `4e8ae2fd` | no |
 
 **Le chat rilette da capo.** Le cause trovate sono quattro: una chiamata ripetuta che Ganjalf non esegue, un turno chiuso perché erano finiti i giri di strumenti, lo strumento delle immagini scoperto dopo il primo messaggio, i pensieri vecchi tolti e poi rimessi. Nella chat del film non è più successo; nell'account ospite l'ho provato con una chat nuova, aperta nelle stesse condizioni. Quale delle quattro valesse per la chat del film non lo so: il log di allora non lo diceva.

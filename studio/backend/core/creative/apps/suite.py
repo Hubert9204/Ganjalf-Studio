@@ -24,7 +24,8 @@ from . import cards, install, launch, locks, mcp, paths
 from .contract import CapabilityError
 
 OUTPUT = "assets/generated/suite"
-MAX_STEPS = 30
+# A plain wiring diagram takes 34. Time is what is bounded (_RUN_SECONDS); this only stops a runaway list.
+MAX_STEPS = 120
 _STEP_TEXT = 1500
 _LOOK_TEXT = 7000  # a step that only looks was asked for its answer
 _RUN_SECONDS = 600
@@ -491,7 +492,8 @@ def _usable(app: str) -> tuple[str, ...]:
 
 def check_steps(app: str, steps: Any, workdir: str) -> list[tuple[str, dict]]:
     if not isinstance(steps, list) or not 1 <= len(steps) <= MAX_STEPS:
-        raise CapabilityError(f"steps must be a list of 1 to {MAX_STEPS} calls")
+        given = f", not {len(steps)}" if isinstance(steps, list) and steps else ""
+        raise CapabilityError(f"steps must be a list of 1 to {MAX_STEPS} calls{given}")
     spec = APPS[app]
     out = []
     for step in steps:

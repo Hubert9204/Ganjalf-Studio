@@ -33,6 +33,11 @@ def _load_ct():
 
 
 ct = _load_ct()
+# Its own clock: with the real module, a test that stands in for time.sleep stands in for it in every
+# thread of the process, and one that slept 18 seconds elsewhere made a download 18 seconds late (CI).
+ct.time = types.SimpleNamespace(
+    **{name: value for name, value in vars(_real_time).items() if not name.startswith("__")}
+)
 _real_wait_before_retry = ct._wait_before_retry
 
 

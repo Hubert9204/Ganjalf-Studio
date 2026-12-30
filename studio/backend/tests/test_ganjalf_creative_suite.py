@@ -43,7 +43,9 @@ def test_only_the_listed_tools_run(project):
     with pytest.raises(CapabilityError, match = "has no tool"):
         suite.check_steps("vectorcraft", [{"tool": "open_window"}], str(project))
     with pytest.raises(CapabilityError, match = "1 to"):
-        suite.check_steps("vectorcraft", [{"tool": "undo"}] * 31, str(project))
+        suite.check_steps("vectorcraft", [{"tool": "undo"}] * (suite.MAX_STEPS + 1), str(project))
+    # Seen live: a wiring diagram of 34 steps was refused twice, four minutes of writing each time.
+    assert len(suite.check_steps("vectorcraft", [{"tool": "undo"}] * 40, str(project))) == 40
     with pytest.raises(CapabilityError, match = "each step"):
         suite.check_steps("vectorcraft", [{"tool": "undo", "x": 1}], str(project))
 
