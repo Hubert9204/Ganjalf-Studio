@@ -8033,6 +8033,18 @@ export const nl = {
     many: "{count} bronnen",
     viewAll: "Alle projecten bekijken",
   },
+  loadWords: {
+    loaded: "{model} is geladen",
+    eyesOnCpu: "{title}, afbeeldingen op de processor",
+    noEyes: "{title}, zonder beeldherkenning",
+    onCpu: "{title}, op de processor",
+    partlyOnCpu: "{title}, deels op de processor",
+    eyesInMemory: "Het deel dat afbeeldingen bekijkt draait in het werkgeheugen en niet op de videokaart. Afbeeldingen blijven bruikbaar, maar het verwerken kan langer duren.",
+    expertsOnCpu: "Alle {total} lagen staan op de videokaart. De expertgewichten van {count} lagen staan bij de processor.",
+    partOnGpu: "{done} van {total} lagen staan op de videokaart. De rest draait op de processor, dus antwoorden komen langzamer. Een sterkere compressie of een kortere context kan er meer laten passen.",
+    noneOnGpu: "Geen van de {total} lagen past op de videokaart: het model draait helemaal op de processor en antwoordt langzaam. Een sterkere compressie of een kortere context kan ruimte maken.",
+    weights: "Modelgewichten: {gpu} op de videokaart, {cpu} bij de processor.",
+  },
   networkWords: {
     starting: "Starten…",
     stopping: "Stoppen…",

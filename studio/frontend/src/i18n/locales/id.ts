@@ -7976,6 +7976,18 @@ export const id = {
     many: "{count} sumber",
     viewAll: "Lihat semua proyek",
   },
+  loadWords: {
+    loaded: "{model} siap",
+    eyesOnCpu: "{title}, gambar di CPU",
+    noEyes: "{title}, tanpa penglihatan",
+    onCpu: "{title}, di CPU",
+    partlyOnCpu: "{title}, sebagian di CPU",
+    eyesInMemory: "Bagian yang melihat gambar berjalan di memori sistem, bukan di kartu grafis. Gambar tetap bisa dipakai, tetapi pemrosesannya mungkin lebih lambat.",
+    expertsOnCpu: "Semua {total} lapisan ada di kartu grafis. Bobot pakar dari {count} lapisan ada di CPU.",
+    partOnGpu: "{done} dari {total} lapisan ada di kartu grafis. Sisanya berjalan di CPU, jadi jawaban akan lebih lambat. Kompresi yang lebih kuat atau konteks yang lebih pendek bisa memuat lebih banyak.",
+    noneOnGpu: "Tidak satu pun dari {total} lapisan muat di kartu grafis: model berjalan sepenuhnya di CPU dan akan menjawab lambat. Kompresi yang lebih kuat atau konteks yang lebih pendek bisa memberi ruang.",
+    weights: "Bobot model: {gpu} di kartu grafis, {cpu} di CPU.",
+  },
   networkWords: {
     starting: "Memulai…",
     stopping: "Menghentikan…",

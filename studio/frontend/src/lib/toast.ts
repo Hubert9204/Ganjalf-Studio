@@ -4,6 +4,7 @@
 // Swipe blocking lives on the Toaster via `swipeDirections={[]}`.
 
 import { Spinner } from "@/components/ui/spinner";
+import { loadDetailsInWords, loadTitleInWords } from "@/i18n/load-words";
 import { translate } from "@/i18n/messages";
 import { PHRASES } from "@/i18n/phrases";
 import { createElement, isValidElement } from "react";
@@ -17,7 +18,9 @@ function createLoadingToastIcon() {
 
 /** The notice in the language of the interface, when its English text is one that has been translated. */
 function inWords<T>(text: T): T {
-  return typeof text === "string" && Object.hasOwn(PHRASES, text) ? (translate(PHRASES[text]) as T) : text;
+  if (typeof text !== "string") return text;
+  if (Object.hasOwn(PHRASES, text)) return translate(PHRASES[text]) as T;
+  return (loadTitleInWords(text, translate) ?? loadDetailsInWords(text, translate) ?? text) as T;
 }
 
 const WITH_WORDS = ["title", "description", "loading", "success", "error", "label", "action", "cancel"];

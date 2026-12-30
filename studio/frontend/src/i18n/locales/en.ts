@@ -7630,6 +7630,18 @@ export const en = {
     many: "{count} sources",
     viewAll: "View all projects",
   },
+  loadWords: {
+    loaded: "{model} loaded",
+    eyesOnCpu: "{title} with vision on CPU",
+    noEyes: "{title} without vision",
+    onCpu: "{title}, on CPU",
+    partlyOnCpu: "{title}, partly on CPU",
+    eyesInMemory: "Ganjalf is running the vision projector in system memory rather than on the GPU. Image input remains available, but image processing may be slower.",
+    expertsOnCpu: "All {total} layers are on the GPU. The expert weights of {count} layers are on the CPU.",
+    partOnGpu: "{done} of {total} layers are on the GPU. The rest run on CPU, so generation will be slower. A smaller quantization or a shorter context may let more of it fit on the GPU.",
+    noneOnGpu: "None of the {total} layers fit on the GPU, so the model runs entirely on CPU and generation will be slow. A smaller quantization or a shorter context may leave room on the GPU.",
+    weights: "Model weights: {gpu} on the GPU, {cpu} on the CPU.",
+  },
   networkWords: {
     starting: "Starting…",
     stopping: "Stopping…",

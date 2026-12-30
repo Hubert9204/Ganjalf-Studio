@@ -7640,6 +7640,18 @@ export const es = {
     many: "{count} fuentes",
     viewAll: "Ver todos los proyectos",
   },
+  loadWords: {
+    loaded: "{model} está listo",
+    eyesOnCpu: "{title}, imágenes en el procesador",
+    noEyes: "{title}, sin visión",
+    onCpu: "{title}, en el procesador",
+    partlyOnCpu: "{title}, en parte en el procesador",
+    eyesInMemory: "La parte que mira las imágenes funciona en la memoria del sistema y no en la tarjeta gráfica. Se pueden seguir usando imágenes, pero leerlas puede tardar más.",
+    expertsOnCpu: "Las {total} capas están en la tarjeta gráfica. Los pesos de los expertos de {count} capas están en el procesador.",
+    partOnGpu: "{done} de {total} capas están en la tarjeta gráfica. El resto funciona en el procesador, así que las respuestas serán más lentas. Una versión más comprimida o un contexto más corto pueden hacer que quepan más.",
+    noneOnGpu: "Ninguna de las {total} capas cabe en la tarjeta gráfica: el modelo funciona entero en el procesador y las respuestas serán lentas. Una versión más comprimida o un contexto más corto pueden dejar sitio.",
+    weights: "Pesos del modelo: {gpu} en la tarjeta gráfica, {cpu} en el procesador.",
+  },
   networkWords: {
     starting: "Iniciando…",
     stopping: "Deteniendo…",

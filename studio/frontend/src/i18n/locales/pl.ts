@@ -8027,6 +8027,18 @@ export const pl = {
     many: "Źródła: {count}",
     viewAll: "Pokaż wszystkie projekty",
   },
+  loadWords: {
+    loaded: "{model} jest gotowy",
+    eyesOnCpu: "{title}, obrazy na procesorze",
+    noEyes: "{title}, bez widzenia obrazów",
+    onCpu: "{title}, na procesorze",
+    partlyOnCpu: "{title}, częściowo na procesorze",
+    eyesInMemory: "Część oglądająca obrazy działa w pamięci systemowej, a nie na karcie graficznej. Obrazów nadal można używać, ale ich odczyt może trwać dłużej.",
+    expertsOnCpu: "Wszystkie warstwy ({total}) są na karcie graficznej. Wagi ekspertów z {count} warstw są na procesorze.",
+    partOnGpu: "Na karcie graficznej jest {done} z {total} warstw. Reszta działa na procesorze, więc odpowiedzi będą wolniejsze. Silniejsza kompresja lub krótszy kontekst mogą zmieścić ich więcej.",
+    noneOnGpu: "Żadna z {total} warstw nie mieści się na karcie graficznej: model działa w całości na procesorze i odpowiada powoli. Silniejsza kompresja lub krótszy kontekst mogą zrobić miejsce.",
+    weights: "Wagi modelu: {gpu} na karcie graficznej, {cpu} na procesorze.",
+  },
   networkWords: {
     starting: "Uruchamianie…",
     stopping: "Zatrzymywanie…",

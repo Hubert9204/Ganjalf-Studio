@@ -7518,6 +7518,18 @@ export const ja = {
     many: "ソース {count} 件",
     viewAll: "すべてのプロジェクトを表示",
   },
+  loadWords: {
+    loaded: "{model} を読み込みました",
+    eyesOnCpu: "{title}(画像は CPU で処理)",
+    noEyes: "{title}(画像は使えません)",
+    onCpu: "{title}(CPU で動作)",
+    partlyOnCpu: "{title}(一部は CPU で動作)",
+    eyesInMemory: "画像を見る部分は GPU ではなくシステムメモリで動いています。画像は引き続き使えますが、処理に時間がかかることがあります。",
+    expertsOnCpu: "{total} 層すべてが GPU にあります。{count} 層分のエキスパートの重みは CPU にあります。",
+    partOnGpu: "{total} 層のうち {done} 層が GPU にあります。残りは CPU で動くため、応答は遅くなります。より小さい量子化や短いコンテキストにすると、もっと多く収まることがあります。",
+    noneOnGpu: "{total} 層のどれも GPU に収まらないため、モデルはすべて CPU で動き、応答は遅くなります。より小さい量子化や短いコンテキストにすると、空きができることがあります。",
+    weights: "モデルの重み: GPU に {gpu}、CPU に {cpu}。",
+  },
   networkWords: {
     starting: "開始しています…",
     stopping: "停止しています…",

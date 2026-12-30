@@ -7596,6 +7596,18 @@ export const ptBR = {
     many: "{count} fontes",
     viewAll: "Ver todos os projetos",
   },
+  loadWords: {
+    loaded: "{model} está pronto",
+    eyesOnCpu: "{title}, imagens no processador",
+    noEyes: "{title}, sem visão",
+    onCpu: "{title}, no processador",
+    partlyOnCpu: "{title}, em parte no processador",
+    eyesInMemory: "A parte que olha as imagens roda na memória do sistema e não na placa de vídeo. As imagens continuam disponíveis, mas a leitura pode ser mais lenta.",
+    expertsOnCpu: "Todas as {total} camadas estão na placa de vídeo. Os pesos dos especialistas de {count} camadas estão no processador.",
+    partOnGpu: "{done} de {total} camadas estão na placa de vídeo. O resto roda no processador, então as respostas serão mais lentas. Uma versão mais comprimida ou um contexto menor pode fazer caber mais.",
+    noneOnGpu: "Nenhuma das {total} camadas cabe na placa de vídeo: o modelo roda todo no processador e as respostas serão lentas. Uma versão mais comprimida ou um contexto menor pode abrir espaço.",
+    weights: "Pesos do modelo: {gpu} na placa de vídeo, {cpu} no processador.",
+  },
   networkWords: {
     starting: "Iniciando…",
     stopping: "Parando…",

@@ -7974,6 +7974,18 @@ export const vi = {
     many: "{count} nguồn",
     viewAll: "Xem tất cả dự án",
   },
+  loadWords: {
+    loaded: "{model} đã sẵn sàng",
+    eyesOnCpu: "{title}, xử lý ảnh trên CPU",
+    noEyes: "{title}, không xem được ảnh",
+    onCpu: "{title}, trên CPU",
+    partlyOnCpu: "{title}, một phần trên CPU",
+    eyesInMemory: "Phần xem ảnh đang chạy trong bộ nhớ máy thay vì trên card đồ họa. Bạn vẫn dùng được ảnh, nhưng xử lý ảnh có thể chậm hơn.",
+    expertsOnCpu: "Cả {total} lớp đều nằm trên card đồ họa. Trọng số chuyên gia của {count} lớp nằm ở CPU.",
+    partOnGpu: "{done} trên {total} lớp nằm trên card đồ họa. Phần còn lại chạy trên CPU nên câu trả lời sẽ chậm hơn. Bản nén mạnh hơn hoặc ngữ cảnh ngắn hơn có thể giúp chứa được nhiều hơn.",
+    noneOnGpu: "Không lớp nào trong {total} lớp vừa card đồ họa: mô hình chạy hoàn toàn trên CPU và sẽ trả lời chậm. Bản nén mạnh hơn hoặc ngữ cảnh ngắn hơn có thể tạo thêm chỗ.",
+    weights: "Trọng số mô hình: {gpu} trên card đồ họa, {cpu} ở CPU.",
+  },
   networkWords: {
     starting: "Đang bật…",
     stopping: "Đang tắt…",

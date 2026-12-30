@@ -7467,6 +7467,18 @@ export const zhCN = {
     many: "{count} 个来源",
     viewAll: "查看所有项目",
   },
+  loadWords: {
+    loaded: "{model} 已就绪",
+    eyesOnCpu: "{title}，图像在 CPU 上处理",
+    noEyes: "{title}，无法识别图像",
+    onCpu: "{title}，在 CPU 上运行",
+    partlyOnCpu: "{title}，部分在 CPU 上运行",
+    eyesInMemory: "查看图像的部分在系统内存中运行，而不是在显卡上。仍可使用图像，但处理可能较慢。",
+    expertsOnCpu: "全部 {total} 层都在显卡上。其中 {count} 层的专家权重在 CPU 上。",
+    partOnGpu: "{total} 层中有 {done} 层在显卡上。其余在 CPU 上运行，因此回答会较慢。使用更小的量化或更短的上下文可以放下更多。",
+    noneOnGpu: "{total} 层都放不进显卡：模型完全在 CPU 上运行，回答会很慢。使用更小的量化或更短的上下文可能腾出空间。",
+    weights: "模型权重：显卡 {gpu}，CPU {cpu}。",
+  },
   networkWords: {
     starting: "正在启动…",
     stopping: "正在停止…",

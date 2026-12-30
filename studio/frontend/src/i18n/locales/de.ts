@@ -7640,6 +7640,18 @@ export const de = {
     many: "{count} Quellen",
     viewAll: "Alle Projekte anzeigen",
   },
+  loadWords: {
+    loaded: "{model} ist geladen",
+    eyesOnCpu: "{title}, Bilder auf dem Prozessor",
+    noEyes: "{title}, ohne Bildverständnis",
+    onCpu: "{title}, auf dem Prozessor",
+    partlyOnCpu: "{title}, teilweise auf dem Prozessor",
+    eyesInMemory: "Der Teil, der Bilder ansieht, läuft im Arbeitsspeicher statt auf der Grafikkarte. Bilder lassen sich weiterhin verwenden, das Verarbeiten kann aber länger dauern.",
+    expertsOnCpu: "Alle {total} Schichten sind auf der Grafikkarte. Die Expertengewichte von {count} Schichten liegen beim Prozessor.",
+    partOnGpu: "{done} von {total} Schichten sind auf der Grafikkarte. Der Rest läuft auf dem Prozessor, daher sind die Antworten langsamer. Eine stärkere Quantisierung oder ein kürzerer Kontext kann mehr davon unterbringen.",
+    noneOnGpu: "Keine der {total} Schichten passt auf die Grafikkarte: Das Modell läuft ganz auf dem Prozessor und antwortet langsam. Eine stärkere Quantisierung oder ein kürzerer Kontext kann Platz schaffen.",
+    weights: "Modellgewichte: {gpu} auf der Grafikkarte, {cpu} beim Prozessor.",
+  },
   networkWords: {
     starting: "Wird gestartet…",
     stopping: "Wird beendet…",

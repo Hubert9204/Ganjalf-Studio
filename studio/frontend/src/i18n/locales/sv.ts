@@ -7810,6 +7810,18 @@ export const sv = {
     many: "{count} källor",
     viewAll: "Visa alla projekt",
   },
+  loadWords: {
+    loaded: "{model} är laddad",
+    eyesOnCpu: "{title}, bilder på processorn",
+    noEyes: "{title}, utan bildförståelse",
+    onCpu: "{title}, på processorn",
+    partlyOnCpu: "{title}, delvis på processorn",
+    eyesInMemory: "Delen som tittar på bilder körs i datorns minne och inte på grafikkortet. Bilder går fortfarande att använda, men det kan ta längre tid att läsa dem.",
+    expertsOnCpu: "Alla {total} lager ligger på grafikkortet. Expertvikterna för {count} lager ligger på processorn.",
+    partOnGpu: "{done} av {total} lager ligger på grafikkortet. Resten körs på processorn, så svaren blir långsammare. En hårdare kvantisering eller en kortare kontext kan få plats med fler.",
+    noneOnGpu: "Inget av de {total} lagren får plats på grafikkortet: modellen körs helt på processorn och svarar långsamt. En hårdare kvantisering eller en kortare kontext kan ge plats.",
+    weights: "Modellvikter: {gpu} på grafikkortet, {cpu} på processorn.",
+  },
   networkWords: {
     starting: "Startar…",
     stopping: "Stoppar…",

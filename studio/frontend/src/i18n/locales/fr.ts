@@ -7651,6 +7651,18 @@ export const fr = {
     many: "{count} sources",
     viewAll: "Voir tous les projets",
   },
+  loadWords: {
+    loaded: "{model} est chargé",
+    eyesOnCpu: "{title}, images sur le processeur",
+    noEyes: "{title}, sans vision",
+    onCpu: "{title}, sur le processeur",
+    partlyOnCpu: "{title}, en partie sur le processeur",
+    eyesInMemory: "La partie qui regarde les images tourne en mémoire système et non sur la carte graphique. Les images restent utilisables, mais leur lecture peut être plus lente.",
+    expertsOnCpu: "Les {total} couches sont toutes sur la carte graphique. Les poids des experts de {count} couches sont sur le processeur.",
+    partOnGpu: "{done} couches sur {total} sont sur la carte graphique. Les autres tournent sur le processeur, donc les réponses seront plus lentes. Une quantification plus forte ou un contexte plus court peut en faire tenir davantage.",
+    noneOnGpu: "Aucune des {total} couches ne tient sur la carte graphique : le modèle tourne entièrement sur le processeur et les réponses seront lentes. Une quantification plus forte ou un contexte plus court peut faire de la place.",
+    weights: "Poids du modèle : {gpu} sur la carte graphique, {cpu} sur le processeur.",
+  },
   networkWords: {
     starting: "Démarrage…",
     stopping: "Arrêt…",

@@ -7647,6 +7647,18 @@ export const zhTW = {
     many: "{count} 個來源",
     viewAll: "檢視所有專案",
   },
+  loadWords: {
+    loaded: "{model} 已就緒",
+    eyesOnCpu: "{title}，圖片在 CPU 上處理",
+    noEyes: "{title}，無法辨識圖片",
+    onCpu: "{title}，在 CPU 上執行",
+    partlyOnCpu: "{title}，部分在 CPU 上執行",
+    eyesInMemory: "查看圖片的部分在系統記憶體中執行，而不是在顯示卡上。仍可使用圖片，但處理可能較慢。",
+    expertsOnCpu: "全部 {total} 層都在顯示卡上。其中 {count} 層的專家權重在 CPU 上。",
+    partOnGpu: "{total} 層中有 {done} 層在顯示卡上。其餘在 CPU 上執行，因此回答會較慢。使用更小的量化或更短的上下文可以放下更多。",
+    noneOnGpu: "{total} 層都放不進顯示卡：模型完全在 CPU 上執行，回答會很慢。使用更小的量化或更短的上下文可能騰出空間。",
+    weights: "模型權重：顯示卡 {gpu}，CPU {cpu}。",
+  },
   networkWords: {
     starting: "正在啟動…",
     stopping: "正在停止…",

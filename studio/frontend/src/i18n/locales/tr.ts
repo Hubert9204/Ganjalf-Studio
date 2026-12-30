@@ -7971,6 +7971,18 @@ export const tr = {
     many: "{count} kaynak",
     viewAll: "Tüm projeleri göster",
   },
+  loadWords: {
+    loaded: "{model} hazır",
+    eyesOnCpu: "{title}, görseller işlemcide",
+    noEyes: "{title}, görsel anlama olmadan",
+    onCpu: "{title}, işlemcide",
+    partlyOnCpu: "{title}, kısmen işlemcide",
+    eyesInMemory: "Görsellere bakan kısım ekran kartında değil, sistem belleğinde çalışıyor. Görseller yine kullanılabilir, ancak işlenmesi daha uzun sürebilir.",
+    expertsOnCpu: "{total} katmanın tümü ekran kartında. {count} katmanın uzman ağırlıkları işlemcide.",
+    partOnGpu: "{total} katmandan {done} tanesi ekran kartında. Kalanı işlemcide çalışıyor, bu yüzden yanıtlar daha yavaş olacak. Daha güçlü sıkıştırma veya daha kısa bağlam daha fazlasını sığdırabilir.",
+    noneOnGpu: "{total} katmandan hiçbiri ekran kartına sığmıyor: model tümüyle işlemcide çalışıyor ve yavaş yanıt verecek. Daha güçlü sıkıştırma veya daha kısa bağlam yer açabilir.",
+    weights: "Model ağırlıkları: {gpu} ekran kartında, {cpu} işlemcide.",
+  },
   networkWords: {
     starting: "Başlatılıyor…",
     stopping: "Durduruluyor…",

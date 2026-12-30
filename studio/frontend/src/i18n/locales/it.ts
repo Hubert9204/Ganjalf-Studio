@@ -7634,6 +7634,18 @@ export const it = {
     many: "{count} fonti",
     viewAll: "Vedi tutti i progetti",
   },
+  loadWords: {
+    loaded: "{model} è pronto",
+    eyesOnCpu: "{title}, le immagini sul processore",
+    noEyes: "{title}, senza vedere le immagini",
+    onCpu: "{title}, sul processore",
+    partlyOnCpu: "{title}, in parte sul processore",
+    eyesInMemory: "La parte che guarda le immagini lavora nella memoria del computer e non sulla scheda grafica: le immagini si possono dare lo stesso, ma leggerle può richiedere più tempo.",
+    expertsOnCpu: "Tutti i {total} livelli sono sulla scheda grafica. I pesi degli esperti di {count} livelli sono sul processore.",
+    partOnGpu: "{done} livelli su {total} sono sulla scheda grafica. Gli altri girano sul processore, quindi le risposte saranno più lente. Una versione più compressa del modello o un contesto più corto possono farne entrare di più.",
+    noneOnGpu: "Nessuno dei {total} livelli entra nella scheda grafica: il modello gira tutto sul processore e le risposte saranno lente. Una versione più compressa del modello o un contesto più corto possono fare posto.",
+    weights: "Pesi del modello: {gpu} sulla scheda grafica, {cpu} sul processore.",
+  },
   networkWords: {
     starting: "Avvio…",
     stopping: "Arresto…",

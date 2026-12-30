@@ -7556,6 +7556,18 @@ export const ko = {
     many: "소스 {count}개",
     viewAll: "모든 프로젝트 보기",
   },
+  loadWords: {
+    loaded: "{model} 준비 완료",
+    eyesOnCpu: "{title}, 이미지는 CPU에서 처리",
+    noEyes: "{title}, 이미지 인식 없음",
+    onCpu: "{title}, CPU에서 실행",
+    partlyOnCpu: "{title}, 일부는 CPU에서 실행",
+    eyesInMemory: "이미지를 보는 부분이 GPU가 아니라 시스템 메모리에서 실행됩니다. 이미지는 계속 쓸 수 있지만 처리가 느려질 수 있습니다.",
+    expertsOnCpu: "{total}개 층이 모두 GPU에 있습니다. {count}개 층의 전문가 가중치는 CPU에 있습니다.",
+    partOnGpu: "{total}개 층 중 {done}개가 GPU에 있습니다. 나머지는 CPU에서 실행되므로 응답이 느려집니다. 더 작은 양자화나 더 짧은 컨텍스트를 쓰면 더 많이 들어갈 수 있습니다.",
+    noneOnGpu: "{total}개 층 중 GPU에 들어가는 층이 없어 모델 전체가 CPU에서 실행되고 응답이 느립니다. 더 작은 양자화나 더 짧은 컨텍스트를 쓰면 자리가 날 수 있습니다.",
+    weights: "모델 가중치: GPU에 {gpu}, CPU에 {cpu}.",
+  },
   networkWords: {
     starting: "시작하는 중…",
     stopping: "중지하는 중…",

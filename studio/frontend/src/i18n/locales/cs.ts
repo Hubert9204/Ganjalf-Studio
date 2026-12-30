@@ -7996,6 +7996,18 @@ export const cs = {
     many: "Zdroje: {count}",
     viewAll: "Zobrazit všechny projekty",
   },
+  loadWords: {
+    loaded: "{model} je připraven",
+    eyesOnCpu: "{title}, obrázky na procesoru",
+    noEyes: "{title}, bez vidění obrázků",
+    onCpu: "{title}, na procesoru",
+    partlyOnCpu: "{title}, zčásti na procesoru",
+    eyesInMemory: "Část, která se dívá na obrázky, běží v paměti počítače, a ne na grafické kartě. Obrázky lze dál používat, jejich čtení ale může trvat déle.",
+    expertsOnCpu: "Všech {total} vrstev je na grafické kartě. Váhy expertů z {count} vrstev jsou na procesoru.",
+    partOnGpu: "Na grafické kartě je {done} z {total} vrstev. Zbytek běží na procesoru, takže odpovědi budou pomalejší. Silnější komprese nebo kratší kontext jich může umístit víc.",
+    noneOnGpu: "Žádná z {total} vrstev se na grafickou kartu nevejde: model běží celý na procesoru a odpovídá pomalu. Silnější komprese nebo kratší kontext může udělat místo.",
+    weights: "Váhy modelu: {gpu} na grafické kartě, {cpu} na procesoru.",
+  },
   networkWords: {
     starting: "Spouštění…",
     stopping: "Zastavování…",
