@@ -55,3 +55,17 @@ test("the drawing of the checked wires is handed over even when nobody names it,
   const through = made("engineering", [["wiring/a/a.png", 2], ["thermal/b/plot.png", 5]]);
   assert.deepEqual(names([through, said("Ecco i collegamenti.")]), ["wiring/a/a.png 2"]);
 });
+
+test("the piece to print is handed over under the name it has, and not the one of a build before", () => {
+  // Seen live: "mensola.stl" in the answer, mensola-cassa.stl in the folder, and nothing to click.
+  const first = made("creative_cad", [["cad-shelf/shelf.stl", 1], ["cad-shelf/shelf.step", 2], ["cad-shelf/preview.png", 3]]);
+  const last = made("creative_cad", [["cad-shelf/cassa.stl", 4], ["cad-shelf/cassa.step", 5], ["cad-shelf/preview.png", 6]]);
+  const failed = made("creative_cad", []);
+  const answer = said("Stampa mensola.stl due volte.");
+  assert.deepEqual(names([first, last, failed, answer]), ["cad-shelf/cassa.stl 4", "cad-shelf/cassa.step 5"]);
+  assert.deepEqual(names([first, last, said("Com'era: shelf.stl.")]), [
+    "cad-shelf/shelf.stl 1",
+    "cad-shelf/cassa.stl 4",
+    "cad-shelf/cassa.step 5",
+  ]);
+});

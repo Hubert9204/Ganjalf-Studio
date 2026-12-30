@@ -19,10 +19,14 @@ const names = (text: string, name: string) =>
 const linked = (text: string, name: string) =>
   new RegExp(`\\]\\([^)\\n]*${escaped(encodeURI(name))}[)?#]|\\]\\([^)\\n]*${escaped(name)}[)?#]`, "iu").test(text);
 
+/** What creative_cad exports: cad-<name>/<part>.stl, and the same for another CAD. */
+const PIECE = /^cad-[^/]+\/[^/]+\.(?:stl|step|3mf)$/;
+
 /**
  * The files an answer hands over: made in this turn and named in its closing words. "The guide is ready:
  * guida.html" gave nothing to click, and the file was in a closed card far above. The drawing of the wires that
- * were checked is handed over also when the answer does not name it: another one in its place is not checked.
+ * were checked is handed over also when the answer does not name it: another one in its place is not checked. So is
+ * the piece to print, of the last build: "mensola.stl" was named, and the file was mensola-cassa.stl.
  */
 export function answerFiles(parts: readonly Part[]): { sessionId: string; files: SandboxFile[] }[] {
   const made = new Map<string, { sessionId: string; file: SandboxFile; always?: boolean }>();
@@ -33,9 +37,12 @@ export function answerFiles(parts: readonly Part[]): { sessionId: string; files:
     closing = "";
     if (!SANDBOX_FILE_TOOLS.has(part.toolName ?? "") || !isSandboxToolResult(part.result)) continue;
     const { sessionId, files } = part.result as { sessionId: string; files?: SandboxFile[] | null };
+    const pieces = part.toolName === "creative_cad" ? (files ?? []).filter((file) => PIECE.test(file.name)) : [];
+    if (pieces.length > 0)
+      for (const one of made.values()) if (PIECE.test(one.file.name) && one.sessionId === sessionId) one.always = false;
     // The last time a file was written has its size.
     for (const file of sessionId ? (files ?? []) : []) {
-      const always = /^(?:check_wiring|engineering)$/.test(part.toolName ?? "") && /^wiring\/.*\.(?:png|pdf|kicad_sch)$/.test(file.name);
+      const always = pieces.includes(file) || /^(?:check_wiring|engineering)$/.test(part.toolName ?? "") && /^wiring\/.*\.(?:png|pdf|kicad_sch)$/.test(file.name);
       made.set(`${sessionId}\n${file.name}`, { sessionId, file, always });
     }
   }
