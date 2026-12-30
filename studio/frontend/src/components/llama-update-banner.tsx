@@ -4,6 +4,7 @@
 import { Button } from "@/components/ui/button";
 import { LlamaUpdateChangelogPanel } from "@/components/update/llama-update-changelog-panel";
 import { resyncInferenceStatusAfterServerModelChange } from "@/features/chat/hooks/resync-inference-status-lazy";
+import { useIsAccountOwner } from "@/features/auth";
 import { LLAMA_BACKEND_LABELS } from "@/features/settings/lib/llama-backend-labels";
 import {
   llamaUpdateOffered,
@@ -202,6 +203,8 @@ export function LlamaUpdateBanner({
   } | null>(null);
   const clearSkipped = useCallback(() => setSkipped(null), []);
   // listen regardless of banner preference so muting the UI does not silence cross-tab reload_required resync.
+  // Only the owner can install it: a guest was offered a button the server refuses.
+  const isOwner = useIsAccountOwner();
   const { status, visible, applying, apply, dismiss, undoDismiss, snooze } =
     useLlamaUpdateCheck({
       enabled,
@@ -314,6 +317,7 @@ export function LlamaUpdateBanner({
   }, [inFlight, livePref]);
   const showBannerPref = heldPref ?? livePref;
   const show =
+    isOwner &&
     showBannerPref &&
     visible &&
     status != null &&

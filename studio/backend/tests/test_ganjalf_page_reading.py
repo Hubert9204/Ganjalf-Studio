@@ -1091,6 +1091,20 @@ def test_a_model_loaded_by_one_reads_for_everybody_one_at_a_time(monkeypatch):
     assert read == ["bob", OWNER.username, "alice"]
 
 
+def test_who_waits_for_the_turn_sees_the_pages(tmp_path, rag_conn, words, model, monkeypatch):
+    """One account waited hours behind another's thousand pages, and "Lavori" said nothing."""
+    model.loaded["on"] = False
+    _index(_all_ink(tmp_path / "x.pdf"), rag_conn)
+    monkeypatch.setattr(page_reading, "_round", None)
+    assert page_reading.progress() == {"reading": False, "documents": 0, "pages": 0}
+    ended = threading.Event()
+    others = threading.Thread(target = ended.wait, daemon = True)
+    others.start()
+    monkeypatch.setattr(page_reading, "_round", others)
+    assert page_reading.progress() == {"reading": False, "documents": 1, "pages": 2}
+    ended.set()
+
+
 def test_an_account_without_documents_gets_no_archive(monkeypatch, tmp_path):
     monkeypatch.setattr(page_reading.storage_roots, "rag_db_path", lambda: tmp_path / "rag.db")
     assert page_reading._has_pages_to_read() is False

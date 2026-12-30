@@ -967,15 +967,17 @@ def _has_pages_to_read() -> bool:
 
 
 def progress() -> dict:
-    """What the "Lavori" page says: a card at work with no chat open must not be a riddle."""
+    """What the "Lavori" page says: a card at work with no chat open must not be a riddle. Pages that wait for the turn
+    of their account are said too: one waited for hours behind another's and saw nothing."""
     with _lock:
         job = _jobs.get(account_key("page-reading"))
+        in_turn = _round is not None and _round.is_alive()
     reading = job is not None and job.thread is not None and job.thread.is_alive()
-    if not reading:
+    if not reading and not (in_turn and _has_pages_to_read()):
         return {"reading": False, "documents": 0, "pages": 0}
     conn = rag_db.get_connection()
     try:
-        return {"reading": True, **left_to_read(conn)}
+        return {"reading": reading, **left_to_read(conn)}
     finally:
         conn.close()
 
