@@ -97,6 +97,19 @@ def test_a_state_that_says_only_what_is_read_is_told_what_is_missing(tmp_path):
     assert "no level was given for D8" in said["states"][0]["failed"][1]
 
 
+@pytest.mark.parametrize(
+    "part, said",
+    [
+        ({"type": "supply", "label": "Alimentatore 12 V", "volts": 12, "amps": 2}, "Alimentatore 12 V 2 A"),
+        ({"type": "resistor", "label": "Resistenza 10k", "ohms": 10_000}, "Resistenza 10k"),
+        ({"type": "resistor", "ohms": 2200}, "resistor 2.2 kΩ"),
+        ({"type": "module", "label": "Sensore HC-SR501", "amps": 0.07}, "Sensore HC-SR501 70 mA"),
+    ],
+)  # fmt: skip
+def test_a_size_in_the_users_own_name_is_not_said_twice(part, said):
+    assert connections.what_it_is(part) == said
+
+
 def test_letters_the_font_has_not_are_not_drawn_as_boxes():
     part = {"ref": "P1", "type": "motor", "called": "pump", "label": "水泵", "volts": 12}
     assert (

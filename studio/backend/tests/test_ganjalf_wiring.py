@@ -104,6 +104,15 @@ def test_a_short_is_seen_in_the_state_that_makes_it(check):
     assert any(w.startswith("SHORT across B1, with D7 LOW, D8 LOW") for w in said["wrong"])
 
 
+def test_a_resistor_given_as_two_wires_is_understood_and_a_diode_is_not():
+    """Seen live: a whole check lost for three resistors. Which end of a diode is which has to be said."""
+    given = [SUPPLY, {"ref": "R1", "type": "resistor", "ohms": 100, "pins": ["12V", "GND"]}]
+    assert wiring._read(given)[0][1]["pins"] == {"1": "12V", "2": "GND"}
+    for pins, kind in ((["12V", "GND"], "diode"), (["12V"], "resistor"), (["a", "b", "c"], "ldr")):
+        with pytest.raises(programs.EngineeringError):
+            wiring._read([{"ref": "X1", "type": kind, "pins": pins}])
+
+
 @pytest.mark.parametrize(
     "ohms, wrong",
     [

@@ -125,12 +125,22 @@ def _number(part: dict, key: str, default: float) -> float:
     return value
 
 
+def _with_named_pins(one: Any) -> Any:
+    """A resistor given as ["5V", "sense"]: a part of two pins that are alike has only one way to be read."""
+    if isinstance(one, dict) and isinstance(one.get("pins"), list) and len(one["pins"]) == 2:
+        kind = str(one.get("type") or "").strip().lower().replace(" ", "_")
+        if PARTS.get(_ALIASES.get(kind, kind), ((),))[0] == ("1", "2"):
+            return {**one, "pins": dict(zip("12", one["pins"]))}
+    return one
+
+
 def _read(given: Any) -> tuple[list[dict], list[str]]:
     """(the parts, what is missing or wrong in how they are wired)."""
     if not isinstance(given, list) or not given or len(given) > _MOST_PARTS:
         raise EngineeringError(f"parts is a list of 1 to {_MOST_PARTS} parts")
     parts, wrong, refs = [], [], set()
     for one in given:
+        one = _with_named_pins(one)
         if not isinstance(one, dict) or not isinstance(one.get("pins"), dict):
             raise EngineeringError(
                 "each part has a ref, a type and its pins, each with the name of its wire"

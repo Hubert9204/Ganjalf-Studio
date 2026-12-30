@@ -76,13 +76,30 @@ def _name(
     return name
 
 
+def _size(value: float, unit: str) -> str:
+    if unit == "Ω" and value >= 1000:
+        return f"{value / 1e6:g} MΩ" if value >= 1e6 else f"{value / 1000:g} kΩ"
+    return f"{value * 1000:g} mA" if unit == "A" and value < 0.1 else f"{value:g} {unit}"
+
+
 def what_it_is(part: dict) -> str:
-    """«pump 12 V 0.5 A», for the sheet and for the list of parts."""
-    values = [f"{part[key]:g} {unit}" if isinstance(part[key], (int, float)) else f"{part[key]} {unit}"
-              for key, unit in _UNITS.items() if part.get(key) not in (None, "")]  # fmt: skip
-    return " ".join(
-        [str(part.get("label") or part.get("called") or part["type"]).replace("_", " "), *values]
-    )
+    """«pump 12 V 0.5 A», for the sheet and for the list of parts. A size the user's own name already says is not said
+    twice: "alimentatore 12 V 12 V 2 A" was on the first picture."""
+    called = str(part.get("label") or part.get("called") or part["type"]).replace("_", " ")
+    said = {
+        float(number.replace(",", ".")) * {"k": 1e3, "K": 1e3, "M": 1e6, "m": 1e-3}.get(power, 1)
+        for number, power in re.findall(r"(\d+(?:[.,]\d+)?)\s?([kKMm]?)(?![\d])", called)
+    }
+    values = []
+    for key, unit in _UNITS.items():
+        value = part.get(key)
+        if value in (None, ""):
+            continue
+        if not isinstance(value, (int, float)):
+            values.append(f"{value} {unit}")
+        elif not any(abs(value - one) <= 1e-6 * abs(value) for one in said):
+            values.append(_size(value, unit))
+    return " ".join([called, *values])
 
 
 def _kind(part: dict, pin: str, outputs: set[str], grounded: set[str]) -> str:
