@@ -192,6 +192,9 @@ function inSeries(id: string): string | null {
 const isToolNote = (path: string): boolean =>
   /^(?:firmware|wiring|mechanics|fluids|thermal|circuits|hdl|kicad)\/[^/]+\/(?:model|wiring|pins|tests)\.json$|^firmware\/[^/]+\/platformio\.ini$/.test(path);
 
+/** The copy a film's project keeps of a picture made here: the picture itself is there already, once. */
+const isGeneratedCopy = (path: string): boolean => /^assets\/generated\/images\/image-\d{8}-\d{6}-\w+\.png$/.test(path);
+
 /** What Suggested shows by itself. What a compiler left in a chat's folder, and what a film is made of,
  * are under All: `all` says which folders have a film's project. */
 export function worthSuggesting(
@@ -211,7 +214,7 @@ export function worthSuggesting(
     if (isBuildLeftover(at.path) || isAppPreview(at.path) || isToolNote(at.path)) return false;
     // The frames of a film drawn one by one: twenty-five of them, and nothing else to be seen.
     if ((series.get(inSeries(id) ?? "") ?? 0) >= MANY_ALIKE) return false;
-    return !(films.has(at.folder) && isFilmWorking(at.path));
+    return !(films.has(at.folder) && (isFilmWorking(at.path) || isGeneratedCopy(at.path)));
   };
 }
 

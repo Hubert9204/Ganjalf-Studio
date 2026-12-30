@@ -51,6 +51,15 @@ def _changed(workdir: str, asset: dict) -> bool:
         return True
 
 
+def _still(doc: dict, scene: dict, key: str) -> str:
+    """ "The lantern rises in the sky", said of a photo the camera moves over."""
+    asset = state.asset_by_id(doc, scene[key]) or {}
+    if key != "asset" or asset.get("kind") != "image":
+        return ""
+    motion = str(scene.get("motion") or "still").replace("_", " ")
+    return " (a still picture)" if motion == "still" else f" (a still picture, camera: {motion})"
+
+
 def materials(workdir: str, doc: Optional[dict] = None) -> list[dict]:
     """[{"used_in", "file", "from"}], every material once."""
     if doc is None:
@@ -59,7 +68,9 @@ def materials(workdir: str, doc: Optional[dict] = None) -> list[dict]:
     for scene in doc.get("scenes") or []:
         for key, what in (("asset", ""), ("voice_asset", " voice")):
             if scene.get(key):
-                used.setdefault(scene[key], []).append(f"{scene.get('id')}{what}")
+                used.setdefault(scene[key], []).append(
+                    f"{scene.get('id')}{what}{_still(doc, scene, key)}"
+                )
     music = (doc.get("timeline") or {}).get("music")
     if isinstance(music, dict) and music.get("asset"):
         used.setdefault(music["asset"], []).append("music")
@@ -85,5 +96,6 @@ def text(workdir: str) -> str:
     rows = "\n".join(f"- {one['used_in']}: {one['file']}, {one['from']}" for one in found[:40])
     return (
         f"What it is made of, as it was recorded:\n{rows}\nIf you tell the user how something was made, say this and "
-        "nothing else: no app or model that is not here.\n"
+        "nothing else: no app or model that is not here. In a still picture nothing moves but the camera: do not say that "
+        "something in it flies, walks or burns.\n"
     )

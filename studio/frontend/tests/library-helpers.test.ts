@@ -402,6 +402,8 @@ test("Suggested shows the films delivered and not what they are made of", () => 
     chatFile("deliver/variants/lume-1080x1920-v1.mp4"),
     chatFile("deliver/lume.mp4"),
     chatFile("assets/generated/candle.png"),
+    // Seen live: every picture twice, the one of the gallery and the project's copy of it.
+    chatFile("assets/generated/images/image-20261230-153405-402823.png"),
     // The same names in a folder that has no film are somebody's own.
     chatFile("renders/kitchen.png", "chat-b"),
     chatFile("qc/notes.md", "chat-b"),

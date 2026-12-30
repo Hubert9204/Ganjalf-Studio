@@ -61,13 +61,13 @@ Il 28 dicembre alle 02:12 il ramo di Engineering Studio è entrato in `main` (`7
 
 ## 30 dicembre
 
-Versioni installate: `36b78d99` la notte, poi `7913669d` alle 15:07. La mattina le prove sono passate dal tunnel, con l'account di prova; il pomeriggio su localhost, perché dopo l'aggiornamento Cloudflare ha creato un indirizzo nuovo e in dieci minuti non l'ha pubblicato.
+Versioni installate: `36b78d99` la notte, `7913669d` alle 15:07, `41b1602b` alle 15:58. La mattina le prove sono passate dal tunnel, con l'account di prova; il pomeriggio su localhost, perché serve un nuovo accesso. Dopo l'aggiornamento delle 15:07 Cloudflare ha creato un indirizzo e in dieci minuti non l'ha pubblicato; dopo quello delle 15:58 ce ne ha messi circa otto.
 
 | Che cosa | Prima | Adesso | Commit | Prova dal vivo |
 |---|---|---|---|---|
 | Programma per una scheda (E18) | «si compila» | gira su una scheda simulata, con prove scritte per quel dispositivo | `7536d740` | sì: quattro prove scritte dal modello senza che nessuno le chiedesse, superate alla seconda e rilette a mano |
 | Collegamenti elettrici (E17) | giudicati dal modello | la corrente viene seguita in ogni stato; corti, parti senza alimentazione e piedini sovraccarichi sono rifiutati | `1cd43a2d` | sì: due rifiuti giusti, poi i fili giusti |
-| Disegno di quei collegamenti (E20) | rifatto dal modello a trattini e frecce, con un cortocircuito, sotto il titolo «esattamente questi, verificati» | lo fa Ganjalf dai fili controllati, con la tabella; un disegno fatto a mano viene fatto correggere | `81010da8` | difetto visto dal vivo; correzione da rivedere |
+| Disegno di quei collegamenti (E20) | rifatto dal modello a trattini e frecce, con un cortocircuito, sotto il titolo «esattamente questi, verificati» | lo fa Ganjalf dai fili controllati, con la tabella; un disegno fatto a mano viene fatto correggere | `81010da8` | sì: una luce per le scale, sette minuti, immagine e tabella dei fili controllati, programma con cinque prove superate; riletto a mano, non c'è niente da correggere |
 | KiCad (E2) | non c'era | schema dagli stessi fili, controllo elettrico, PDF, scheda e Gerber | `cb5c9abf` | no: KiCad non è installato sul PC. Provato con KiCad 9.0.3 in una macchina di prova, dentro la stessa sandbox |
 | Due staffe da stampare (G2, E19) | dal tunnel, quattro tentativi in sette minuti e niente | conto, staffa e file in circa tre minuti | `dd5ad53b` | sì, su localhost. La posizione delle viti era descritta male: corretto in `26daf6e5`, da rivedere |
 | Conferme inutili (D11) | creare un file nella cartella di lavoro chiedeva, a volte tre volte | non chiede. Chiede ancora chi cambia un file che c'è, scrive fuori, segue un collegamento o tocca le istruzioni degli agenti | `0bedff40`, `d40cc398`, `4bc136f6` | sì: quattro lavori, nessuna conferma |
@@ -79,15 +79,22 @@ Versioni installate: `36b78d99` la notte, poi `7913669d` alle 15:07. La mattina 
 | Avviso del motore da aggiornare (D23), dispense in attesa (D24) | offerto anche a un ospite; il numero non si vedeva in coda | solo al proprietario; il numero si vede | `c815a868` | sì |
 | Pulsanti sotto codice, tabelle e file; errori dell'accesso remoto (H1) | in inglese | in 25 lingue | `e790b4c7`, `81010da8` | i pulsanti sì, gli errori no |
 
+| Ripensamenti lasciati nella risposta (D25) | nomi dati e negati per trenta righe, in un riassunto a memoria | la risposta viene fermata lì e ripresa da prima: il modello cerca, o dice che cosa non sa | `41b1602b`, `7c4088b4` | difetto visto due volte; correzione no |
+| Film fermo dopo la musica (B16) | se Qwen l'aveva caricato un ospite, il film del proprietario si interrompeva, con un messaggio che dava la colpa a un riavvio | il modello torna anche mentre una risposta lo aspetta | `ba415b3d` | difetto visto dal vivo e riprodotto in un test; correzione no |
+| Di che cosa è fatto un film (F2) | «mixati con SoundCraft», ed era FFmpeg | l'elenco viene dalle registrazioni | `d55982dd` | sì: un video di auguri di 15 secondi da una frase, con quello che dice confrontato con le registrazioni |
+| Avviso alla fine di ogni caricamento (H1) | in inglese | in 25 lingue, con i numeri | `ba415b3d` | no |
+
 **Dal tunnel, la mattina.** Un programma con la sua guida e un volantino con un filmato: riusciti. Le staffe no (riga sopra). Lo stesso account aperto insieme dal tunnel e dal PC: chi non ha scritto vede la risposta arrivare parola per parola, in tutti e due i versi, e lo Stop dato dal tunnel ferma la risposta chiesta dall'altro. Erano però due schede dello stesso computer: un telefono vero manca.
 
-**Che cosa non ha funzionato.** Tre tentativi di migliorare il modo di scrivere del modello, con la regola scritta prima di provare. Min P a 0,05 contro le parole storpiate (D9): nessun miglioramento, 9 in un solo riassunto contro un limite di 7. I due correttivi erano caricati davvero: lo dice il log del motore. Una regola di scrittura contro i ripensamenti lasciati nella risposta (D25): da 7 a 2 in cento domande, ma almeno 14 nel riassunto; non è entrata. Le impostazioni cambiate per provare sono tornate come prima.
+**Che cosa non ha funzionato.** Tre tentativi di migliorare il modo di scrivere del modello, con la regola scritta prima di provare. Il ragionamento al massimo contro le parole storpiate: 7 contro 10 e 9, non decide, e i ripensamenti sono peggiorati. Min P a 0,05 contro le parole storpiate (D9): nessun miglioramento, 9 in un solo riassunto contro un limite di 7. I due correttivi erano caricati davvero: lo dice il log del motore. Una regola di scrittura contro i ripensamenti lasciati nella risposta (D25): da 7 a 2 in cento domande, ma almeno 14 nel riassunto; non è entrata. Le impostazioni cambiate per provare sono tornate come prima.
 
 **Venti risposte lunghe (D10).** Erano diciannove: una non è mai stata scritta, perché il modello aspettava una risposta. Nove rilette per intero, dieci scorrendo l'inizio di ogni paragrafo: nessuna si ripete a vuoto, tutte arrivano in fondo.
 
 **Account e credenziali.** Sul server ci sono due account di prova, tutti e due voluti: quello usato dal tunnel e quello creato per provare un utente davvero nuovo (B2). Gli altri sono di persone. La storia pubblica del repository è stata letta tutta cercando password di prova, indirizzi del tunnel, token e nomi degli account: niente.
 
-**Aggiornamento del PC**: `6b350fd804edd300131b604b`, da `36b78d99` a `7913669d`, un solo segnale di arresto, server sano alla fine.
+**Aggiornamenti del PC**, tutti con un solo segnale di arresto e server sano alla fine: `6b350fd804edd300131b604b`, da `36b78d99` a `7913669d`; `6b351be9c42a5a0013532e9e`, da `7913669d` a `41b1602b`.
+
+**Controlli su GitHub**, letti lavoro per lavoro: `7913669d` 43 riusciti e nessun rosso, uno annullato dall'invio seguente; `41b1602b` 47 riusciti, nessun rosso, tre di `Core zoo` ancora in corso all'ultima lettura.
 
 ## 29 dicembre
 
