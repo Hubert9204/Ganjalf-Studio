@@ -1298,6 +1298,7 @@ def safe_fetch_remote_image_sync(
         _read_capped_body,
         _resolve_with_budget,
         _SNIHTTPSHandler,
+        _user_agent_for,
         _USER_AGENTS,
     )
 
@@ -1382,7 +1383,10 @@ def safe_fetch_remote_image_sync(
         opener = urllib.request.build_opener(*handlers)
         req = urllib.request.Request(
             pinned_url,
-            headers = {"Host": authority, "User-Agent": user_agent},
+            headers = {
+                "Host": authority,
+                "User-Agent": _user_agent_for(current_host, user_agent),
+            },
             method = "GET",
         )
 

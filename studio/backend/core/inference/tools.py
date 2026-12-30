@@ -14189,6 +14189,13 @@ WEB_SEARCH_TOOL = {
                         "that it does not exist or does not work: not being in the results is no proof."
                     ),
                 },
+                "offset": {
+                    "type": "integer",
+                    "description": (
+                        "With url, to read on in a long page: the character to start from, as given at the end of "
+                        "the part before. Defaults to 0."
+                    ),
+                },
             },
             "required": [],
         },
@@ -14222,12 +14229,22 @@ def _resolve_web_search_args(arguments) -> tuple[str, str]:
     )
 
 
+def _page_offset(arguments) -> int:
+    """Where in the page to start reading. Anything that is not a place in it reads from the top."""
+    value = arguments.get("offset") if isinstance(arguments, dict) else None
+    if isinstance(value, str) and value.strip().isdecimal():
+        value = int(value.strip()[:12])
+    return value if type(value) is int and value > 0 else 0
+
+
 def canonicalize_web_search_arguments(arguments) -> dict:
     # URL mode returns before _web_search reads query or image_queries, so they are dropped from the key.
     args = dict(arguments) if isinstance(arguments, dict) else {}
     query, url = _resolve_web_search_args(args)
     if url:
-        return {"url": url}
+        # The next part of a page is another read, not the same one again.
+        offset = _page_offset(args)
+        return {"url": url, "offset": offset} if offset else {"url": url}
     canonical: dict = {}
     if query:
         canonical["query"] = query
@@ -16347,8 +16364,9 @@ def _execute_tool_unhooked(
         image_queries = arguments.get("image_queries") if isinstance(arguments, dict) else None
         if not query and not url and not _clean_image_queries(image_queries):
             return "No query provided."
+        offset = _page_offset(arguments)
         if started_read is not None:
-            return _fit_result_to_room(started_read.result(), name)
+            return _fit_result_to_room(started_read.result(offset), name)
         found = _web_search(
             query,
             url = url or None,
@@ -16357,6 +16375,7 @@ def _execute_tool_unhooked(
             website_policy = website_policy,
             include_images = search_images,
             image_queries = image_queries,
+            **({"offset": offset} if offset else {}),
         )
         return _fit_result_to_room(found + ("" if url else _not_opened(query, found)), name)
     # Both run with the session's sandbox as cwd, so a chat deleted mid-call must not unlink it from under them.
@@ -17581,6 +17600,8 @@ _IRI_QUERY_SAFE = "/%:@!$&'()*+,;=?"
 # PDF cross-reference data at EOF requires the whole body.
 _MAX_PDF_FETCH_BYTES = 10 * 1024 * 1024
 _MAX_WEB_PDF_PAGES = 50
+# A PDF is read in parts like any page, so this only bounds what is taken out of it.
+_MAX_WEB_PDF_CHARS = 400_000
 # binary threshold excludes whitespace and ESC; allow 16 glitches or 12.5%, whichever is larger.
 _BINARY_CHAR_RE = re.compile("[\\x00-\\x08\\x0b\\x0c\\x0e-\\x1a\\x1c-\\x1f\\x7f-\\x9f\\ufffd]")
 _MIN_BINARY_CHARS = 16
@@ -17844,7 +17865,7 @@ def _meta_refresh_target(body: bytes, page_url: str) -> str | None:
     return None
 
 
-def _extract_pdf_text(data: bytes) -> str:
+def _extract_pdf_text(data: bytes, max_chars: int = _MAX_PAGE_CHARS) -> str:
     """Extract page-delimited text with the same parser used by RAG ingestion."""
     from ..rag.parsers import parse_pdf_bytes
 
@@ -17859,7 +17880,7 @@ def _extract_pdf_text(data: bytes) -> str:
             continue
         section = f"## Page {page.page_number}\n\n{page_text}"
         piece = ("\n\n" if parts else "") + section
-        remaining = _MAX_PAGE_CHARS - length
+        remaining = max_chars - length
         if len(piece) > remaining:
             parts.append(piece[:remaining])
             text_limited = True
@@ -17874,12 +17895,12 @@ def _extract_pdf_text(data: bytes) -> str:
         return ""
     limits = []
     if text_limited:
-        limits.append(f"text limited to {_MAX_PAGE_CHARS:,} characters")
+        limits.append(f"text limited to {max_chars:,} characters")
     if page_limit_reached:
         limits.append(f"page processing capped at {_MAX_WEB_PDF_PAGES} pages")
     if limits:
         marker = f"\n\n... (PDF extraction {'; '.join(limits)})"
-        text = text[: _MAX_PAGE_CHARS - len(marker)].rstrip() + marker
+        text = text[: max_chars - len(marker)].rstrip() + marker
     return text
 
 
@@ -17891,6 +17912,32 @@ _USER_AGENTS = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:133.0) Gecko/20100101 Firefox/133.0",
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15",
 )
+
+# Wikimedia asks programs to say who they are and slows down, then refuses, those posing as a browser: on
+# 30 December every article a chat opened answered 429.
+_WIKIMEDIA_USER_AGENT = "GanjalfStudio/1.0 (https://github.com/Hubert9204/Ganjalf-Studio)"
+_WIKIMEDIA_SITES = (
+    "wikipedia.org",
+    "wikimedia.org",
+    "wiktionary.org",
+    "wikisource.org",
+    "wikibooks.org",
+    "wikiquote.org",
+    "wikiversity.org",
+    "wikivoyage.org",
+    "wikinews.org",
+    "wikidata.org",
+    "mediawiki.org",
+)
+
+
+def _user_agent_for(host: str, browser: str) -> str:
+    """Who to say is asking: Ganjalf by name on Wikimedia's sites, ``browser`` anywhere else."""
+    host = (host or "").lower().rstrip(".")
+    if any(host == site or host.endswith("." + site) for site in _WIKIMEDIA_SITES):
+        return _WIKIMEDIA_USER_AGENT
+    return browser
+
 
 _tls_ctx = ssl.create_default_context()
 
@@ -18806,7 +18853,7 @@ def _fetch_url_raw(
             opener = urllib.request.build_opener(*handlers)
 
             headers = {
-                "User-Agent": ua,
+                "User-Agent": _user_agent_for(current_host, ua),
                 "Host": validated_netloc,
                 "Accept-Encoding": "gzip, deflate",
             }
@@ -18965,7 +19012,7 @@ def _fetch_url_raw(
                 # Time queued behind another PDF is not spent on this read.
                 if deadline is not None:
                     deadline += time.monotonic() - queued_at
-                pdf_text = _extract_pdf_text(raw_bytes)
+                pdf_text = _extract_pdf_text(raw_bytes, _MAX_WEB_PDF_CHARS)
             except Exception as exc:
                 logger.debug("web PDF text extraction failed (%s)", type(exc).__name__)
                 return "(PDF content could not be read as text)", "", content_type
@@ -19516,13 +19563,32 @@ def _dense_char_limit(
     return min(max_chars, max(floor, fitted))
 
 
-def _truncate_page_text(text: str, max_chars: int) -> str:
+# What the note that ends a part takes, kept free or the result's own cap would cut the note.
+_READ_ON_ROOM = 160
+
+
+def _truncate_page_text(
+    text: str,
+    max_chars: int,
+    offset: int = 0,
+) -> str:
+    """The part of the page from ``offset`` that fits, and how to ask for the next. Without that, a model after the
+    rest of a long page went for it with curl and then Python, which the sandbox and the user both refuse."""
     if not text:
         return EMPTY_PAGE_TEXT
+    total = len(text)
+    if offset >= total:
+        return f"(The page ends at character {total}: there is nothing from {offset} on.)"
+    text = text[offset:]
     max_chars = _dense_char_limit(text, max_chars)
-    if len(text) > max_chars:
-        return text[:max_chars] + f"\n\n... (truncated, {len(text)} chars total)"
-    return text
+    if len(text) <= max_chars:
+        return text
+    if max_chars > _MIN_PAGE_CHARS:
+        max_chars = max(_MIN_PAGE_CHARS, max_chars - _READ_ON_ROOM)
+    return (
+        text[:max_chars] + f"\n\n... (truncated, {total} chars total. To read on, call web_search "
+        f"with the same url and offset {offset + max_chars}.)"
+    )
 
 
 def _fetch_page_text(
@@ -19532,12 +19598,13 @@ def _fetch_page_text(
     timeout: int = 30,
     cancel_event = None,
     website_policy: dict | None = None,
+    offset: int = 0,
 ) -> str:
     """Fetches a URL as readable text (HTML to Markdown); blocks private, loopback and link-local hosts"""
     page = _download_page(
         url, timeout = timeout, cancel_event = cancel_event, website_policy = website_policy
     )
-    return _render_page(page, max_chars)
+    return _render_page(page, max_chars, offset)
 
 
 def _download_page(
@@ -19610,14 +19677,18 @@ def _download_page(
 
 
 # Reads the call's budget context vars: run inside execute_tool, never on a prefetch thread.
-def _render_page(page, max_chars: int | None = None) -> str:
+def _render_page(
+    page,
+    max_chars: int | None = None,
+    offset: int = 0,
+) -> str:
     if isinstance(page, str):
         return page
     if max_chars is None:
         max_chars = _page_char_budget()
     kind, url, body = page
     if kind == "text":
-        return _truncate_page_text(body, max_chars)
+        return _truncate_page_text(body, max_chars, offset)
     from ._html_to_md import SiteLinks, html_to_markdown
 
     if kind == "readme":
@@ -19629,6 +19700,7 @@ def _render_page(page, max_chars: int | None = None) -> str:
         return _truncate_page_text(
             f"README of {url} (fetched via the GitHub README API):\n\n" + readme_body,
             max_chars,
+            offset,
         )
 
     site_links = SiteLinks(url)
@@ -19636,10 +19708,16 @@ def _render_page(page, max_chars: int | None = None) -> str:
     text = html_to_markdown(
         body, main_content = True, site_links = site_links, max_span_chars = max_chars // 2
     )
-    # a page that fits keeps same-site links so the model can follow them.
-    if text and len(text) <= max_chars and len(text) <= _dense_char_limit(text, max_chars):
+    # a page that fits keeps same-site links so the model can follow them; a page read in parts never has them,
+    # or the parts would be counted on different texts.
+    if (
+        text
+        and not offset
+        and len(text) <= max_chars
+        and len(text) <= _dense_char_limit(text, max_chars)
+    ):
         return text
-    return _truncate_page_text(site_links.strip(text), max_chars)
+    return _truncate_page_text(site_links.strip(text), max_chars, offset)
 
 
 def _search_failure_message(exc: BaseException, timeout: int) -> str:
@@ -19973,11 +20051,11 @@ class StartedUrlRead:
         finally:
             self._done.set()
 
-    def result(self) -> str:
+    def result(self, offset: int = 0) -> str:
         self._done.wait()
         if self._error is not None:
             raise self._error
-        return _render_page(self._value)
+        return _render_page(self._value, offset = offset)
 
 
 def _url_read_timeout(timeout):
@@ -20111,7 +20189,6 @@ def _wikipedia_search(query, max_results, timeout, deadline, cancel_event, websi
         cancel_event = cancel_event,
         website_policy = website_policy,
         raw_bytes_max = 1024 * 1024,
-        extra_headers = {"User-Agent": "UnslothStudio/1.0 (https://github.com/unslothai/unsloth)"},
     )
     if error:
         raise RuntimeError(error)
@@ -20196,6 +20273,7 @@ def _web_search(
     website_policy: dict | None = None,
     include_images: bool = False,
     image_queries = None,
+    offset: int = 0,
 ) -> str:
     """search approved tiers, fetch a URL, or return registered ``[[img:<id>]]`` images alone."""
     # Direct URL fetch mode.
@@ -20205,6 +20283,7 @@ def _web_search(
             timeout = _url_read_timeout(timeout),
             cancel_event = cancel_event,
             website_policy = website_policy,
+            **({"offset": offset} if offset else {}),
         )
 
     subjects = _clean_image_queries(image_queries)
