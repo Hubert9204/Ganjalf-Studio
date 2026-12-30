@@ -308,7 +308,8 @@ def script(given: Any) -> tuple[str, str]:
             # Seen live: a flower box 180 mm deep for two arms of 150 with a lip in front, "slide it behind the lip".
             about += (
                 f" Between the wall plate and the lip there are {z['depth'] - z['back'] - z['thickness']:g} mm: what "
-                "stands on it goes in there only if it is not deeper. Compare it with the depth the user gave, and "
-                "build again with a longer depth, or without the lip, if it does not fit."
+                "stands on it goes in there only if it is not deeper. Compare it with the depth the user gave. If it does "
+                f"not fit, make the same call again with depth = that depth + {z['back'] + z['thickness'] + 2:g} and the "
+                "other sizes as they are: no script of your own is needed."
             )
     return f"# Sizes in mm.\n{top}\n{body}", about

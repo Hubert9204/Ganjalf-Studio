@@ -354,4 +354,8 @@ def test_what_goes_behind_a_lip_is_told_in_mm():
     sizes = {"shape": "shelf", "depth": 150, "back": 12, "thickness": 10, "width": 50, "screw": 6}
     _, about = ready.script({**sizes, "above": 45, "lip": 15})
     assert "Between the wall plate and the lip there are 128 mm" in about
+    # Told only that it did not fit, the model wrote a script of its own, and it broke.
+    assert "depth = that depth + 24" in about
+    longer = ready.script({**sizes, "depth": 180 + 24, "above": 45, "lip": 15})[1]
+    assert "there are 182 mm" in longer
     assert "lip there are" not in ready.script({**sizes, "above": 45})[1]
