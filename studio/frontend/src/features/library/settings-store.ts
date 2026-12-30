@@ -188,6 +188,10 @@ function inSeries(id: string): string | null {
   return alike === id || !id.startsWith("sandbox:") ? null : alike;
 }
 
+/** What an engineering tool writes for its next call: the numbers it was given, the pins a program used. */
+const isToolNote = (path: string): boolean =>
+  /^(?:firmware|wiring|mechanics|fluids|thermal|circuits|hdl|kicad)\/[^/]+\/(?:model|wiring|pins|tests)\.json$|^firmware\/[^/]+\/platformio\.ini$/.test(path);
+
 /** What Suggested shows by itself. What a compiler left in a chat's folder, and what a film is made of,
  * are under All: `all` says which folders have a film's project. */
 export function worthSuggesting(
@@ -204,7 +208,7 @@ export function worthSuggesting(
   return ({ id }) => {
     const at = inChatFolder(id);
     if (!at) return true;
-    if (isBuildLeftover(at.path) || isAppPreview(at.path)) return false;
+    if (isBuildLeftover(at.path) || isAppPreview(at.path) || isToolNote(at.path)) return false;
     // The frames of a film drawn one by one: twenty-five of them, and nothing else to be seen.
     if ((series.get(inSeries(id) ?? "") ?? 0) >= MANY_ALIKE) return false;
     return !(films.has(at.folder) && isFilmWorking(at.path));

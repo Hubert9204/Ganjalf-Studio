@@ -370,6 +370,27 @@ test("Suggested leaves out what a compiler left in a chat's folder", () => {
   assert.deepEqual(suggested(items), ["Invito_Compleanno.pdf", "sqrt16.vhd", "upload:firmware.o"]);
 });
 
+test("Suggested leaves out the notes an engineering tool keeps for itself", () => {
+  const items = [
+    chatFile("firmware/cantina/platformio.ini"),
+    chatFile("firmware/cantina/pins.json"),
+    chatFile("firmware/cantina/tests.json"),
+    chatFile("firmware/cantina/src/main.cpp"),
+    chatFile("wiring/cantina/wiring.json"),
+    chatFile("wiring/cantina/cantina.png"),
+    chatFile("mechanics/beam/model.json"),
+    // Somebody's own.
+    chatFile("model.json"),
+    chatFile("app/tests.json"),
+  ];
+  assert.deepEqual(suggested(items), [
+    "firmware/cantina/src/main.cpp",
+    "wiring/cantina/cantina.png",
+    "model.json",
+    "app/tests.json",
+  ]);
+});
+
 test("Suggested shows the films delivered and not what they are made of", () => {
   const items = [
     chatFile("creative.json"),
