@@ -529,6 +529,60 @@ def test_a_command_named_as_a_tool_runs_and_the_other_way_round(project):
         )
 
 
+def test_a_command_of_the_tips_is_known_by_its_last_name(project):
+    root = str(Path(project).resolve())
+    for name in ("exportPdf", "export_pdf", "file.exportPdf"):
+        ((tool, arguments),) = suite.check_steps(
+            "designcraft", [{"tool": name, "arguments": {"path": "volantino.pdf"}}], root
+        )
+        assert tool == "execute" and arguments["command"] == "file.exportPdf"
+        assert arguments["params"]["path"] == os.path.join(
+            root, *suite.OUTPUT.split("/"), "volantino.pdf"
+        )
+    # A path outside is refused under any name.
+    with pytest.raises(CapabilityError):
+        suite.check_steps(
+            "designcraft", [{"tool": "exportPdf", "arguments": {"path": "/etc/x.pdf"}}], root
+        )
+    for app in suite.APPS:
+        for told in suite._commands_told(app).values():
+            assert not told.endswith((".pdf", ".png", ".wav", ".mp4")), told
+
+
+def test_a_refused_step_is_corrected_alone_and_nothing_is_lost(project, monkeypatch):
+    # Seen live: one wrong name among the steps of a flyer, then "no failed call is waiting", and all of it again.
+    root = str(Path(project).resolve())
+    ran = []
+
+    class _Session:
+        def close(self):
+            pass
+
+    def run_steps(app, session, workdir, directory, checked, target, project_name):
+        ran.append([name for name, _ in checked])
+        return {"app": app, "ok": True, "failed": None, "project": target, "steps": []}
+
+    monkeypatch.setattr(suite, "_cli", lambda app: "")
+    monkeypatch.setattr(suite, "open_session", lambda *a, **k: _Session())
+    monkeypatch.setattr(suite, "_run_steps", run_steps)
+    first = {"tool": "new_document", "arguments": {"width": 595, "height": 842}}
+    last = {"tool": "render_page", "arguments": {"page": 1}}
+    wrong = {"tool": "print_it", "arguments": {}}
+    with pytest.raises(
+        CapabilityError, match = "step 2: .*no tool 'print_it'.*Nothing was run.*'fix'"
+    ):
+        suite.run("designcraft", "run", root, steps = [first, wrong, last], project = "volantino")
+    # Wrong again: still nothing is lost.
+    with pytest.raises(CapabilityError, match = "step 2"):
+        suite.run("designcraft", "fix", root, steps = [wrong])
+    assert ran == []
+    right = {"tool": "exportPdf", "arguments": {"path": "volantino.pdf"}}
+    suite.run("designcraft", "fix", root, steps = [right])
+    assert ran == [["new_document", "execute", "render_page"]]
+    with pytest.raises(CapabilityError, match = "no failed designcraft call"):
+        suite.run("designcraft", "fix", root, steps = [right])
+
+
 def test_a_search_with_several_words_finds_the_commands_of_each():
     listed = [
         {"id": "mix.volume", "label": "Volume", "params": "{track, db}"},
@@ -611,6 +665,44 @@ def test_styled_text_and_boxes_on_any_page(project):
     crossed = suite.tool({**call, "steps": [{"tool": "text_block", "arguments": over}]}, root)
     assert "overlap by 30 pt" in crossed, crossed
     assert document.count('"<text frame>"') <= 1 and f'"id": {block},' not in document
+
+
+@needs_apps
+def test_a_picture_goes_where_it_is_told_like_a_box(project):
+    # Seen live: "unknown argument `page` for `place_image`", and the flyer of a whole call stopped there.
+    from PIL import Image
+
+    name = install.PINNED["designcraft"]["assets"][("linux", "x86_64")][0]
+    install.install("designcraft", archive = os.path.join(ARCHIVES, "designcraft", name))
+    root = str(Path(project).resolve())
+    source = Path(root, "assets", "source", "red.png")
+    source.parent.mkdir(parents = True, exist_ok = True)
+    Image.new("RGB", (100, 200), "#d02020").save(source)
+    new = {"tool": "new_document", "arguments": {"width": 400, "height": 600, "pages": 3}}
+    path = "assets/source/red.png"
+    # A picture twice as high as wide, in a square: 100 to 200 points, in the middle of it.
+    for where in (
+        {"page": 2, "rect": [50, 100, 250, 300]},
+        {"page": 2, "x": 100, "y": 100, "width": 100},
+    ):
+        steps = [new, {"tool": "place_image", "arguments": {"path": path, **where}}]
+        steps.append({"tool": "render_page", "arguments": {"page": 2}})
+        answer = suite.tool({"app": "designcraft", "action": "run", "steps": steps}, root)
+        assert not answer.startswith("Error"), answer
+        page = Image.open(os.path.join(root, json.loads(answer)["steps"][2]["preview"])).convert(
+            "RGB"
+        )
+        k = page.width / 400
+
+        def red(x, y):
+            r, g, _ = page.getpixel((round(x * k), round(y * k)))
+            return r > 150 and g < 90
+
+        assert red(150, 200) and red(106, 106) and red(194, 294)
+        assert not red(90, 200) and not red(210, 200) and not red(150, 90) and not red(150, 310)
+    steps = [new, {"tool": "place_image", "arguments": {"path": path, "page": 9}}]
+    answer = suite.tool({"app": "designcraft", "action": "run", "steps": steps}, root)
+    assert "there is no page 9" in answer, answer
 
 
 def test_arguments_are_described_with_their_shape():

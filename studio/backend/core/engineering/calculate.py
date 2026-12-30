@@ -861,6 +861,14 @@ def _without_two_pi(steps: list[Step], names: dict[str, Quantity]) -> list[str]:
 _TWICE_A_HUNDRED = re.compile(r"(?:=\s*100\s*\*.*|\*\s*100)\s+in\s*%\s*$")
 
 
+def _are_steps(value) -> bool:
+    return (
+        isinstance(value, list)
+        and bool(value)
+        and all(isinstance(one, str) and "=" in one for one in value)
+    )
+
+
 def simulate(
     arguments: dict,
     workdir: str = "",
@@ -868,6 +876,10 @@ def simulate(
 ) -> dict:
     """The answer to one call. Named as in the other tools."""
     given = arguments.get("steps")
+    if given is None:
+        # The name of the list translated, "passi": twice refused, the model gave up on a right calculation.
+        lists = [one for one in arguments.values() if _are_steps(one)]
+        given = lists[0] if len(lists) == 1 else None
     if isinstance(given, str):
         given = [line for line in re.split(r"[;\n]", given) if line.strip()]
     if not isinstance(given, list) or not given or len(given) > _MAX_STEPS:

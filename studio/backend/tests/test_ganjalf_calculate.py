@@ -421,3 +421,15 @@ def test_a_percent_of_a_temperature_is_refused():
     assert said["worst_cases"]["hot"] == "23 degC to 29 degC"
     said = calculate.simulate({"steps": ["T = 300 K in degC"], "tolerances": {"T": 1}})
     assert said["worst_cases"]["T"] == "23.85 degC to 29.85 degC"
+
+
+def test_the_list_of_steps_is_read_under_another_name():
+    # Seen live: "passi", the name translated, refused twice.
+    lines = ["P = 2 W", "t = 11 h", "E = P * t * 365 in kWh"]
+    right = calculate.simulate({"steps": lines})["results"]
+    assert right["E"].startswith("8.03")
+    for given in ({"passi": lines}, {"passi": lines, "name": "lucina", "tags": ["energia"]}):
+        assert calculate.simulate(given)["results"] == right
+    for given in ({}, {"passi": []}, {"a": lines, "b": lines}, {"note": ["una riga", "un'altra"]}):
+        with pytest.raises(programs.EngineeringError, match = "steps is a list"):
+            calculate.simulate(given)

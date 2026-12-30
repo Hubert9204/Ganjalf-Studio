@@ -329,13 +329,13 @@ APPS: dict[str, dict] = {
         "own": (_TEXT_BLOCK, _BOX),
         "tips": (
             "Sizes are in points (A4 is 595x842, A5 420x595). Start with new_document {width, "
-            "height, pages, margins}, then box for backgrounds, place_image for pictures and "
+            "height, pages, margins}, then box for backgrounds, place_image {path, page, rect} for pictures and "
             "text_block for all text. Plan each page before drawing: one large title, clear groups, "
             "even margins, the content spread over the whole page. Look at every page with "
             "render_page {page}; the first page is 1 everywhere. To change a text, text_block with its "
             "id; to remove something, edit.clear {ids: [id]}. inspect_document gives the "
-            "ids, transform.set {ids: [id], x, y, width, height} moves or resizes. PDF: execute "
-            "file.exportPdf {path}."
+            "ids, transform.set {ids: [id], x, y, width, height} moves or resizes. PDF: a step "
+            'with tool execute and arguments {"command": "file.exportPdf", "params": {"path": "flyer.pdf"}}.'
         ),
         "headless": True,
     },
@@ -490,31 +490,44 @@ def _usable(app: str) -> tuple[str, ...]:
     return (*APPS[app]["tools"], *(own["name"] for own in APPS[app].get("own", ())))
 
 
+class StepRefused(CapabilityError):
+    """A step that may not run, found before any of them did."""
+
+    def __init__(self, step: int, why: str) -> None:
+        super().__init__(why)
+        self.step = step
+
+
 def check_steps(app: str, steps: Any, workdir: str) -> list[tuple[str, dict]]:
     if not isinstance(steps, list) or not 1 <= len(steps) <= MAX_STEPS:
         given = f", not {len(steps)}" if isinstance(steps, list) and steps else ""
         raise CapabilityError(f"steps must be a list of 1 to {MAX_STEPS} calls{given}")
-    spec = APPS[app]
     out = []
-    for step in steps:
-        if not isinstance(step, dict) or set(step) - {"tool", "arguments"}:
-            raise CapabilityError("each step is {tool, arguments}")
-        name, arguments = _as_meant(app, step.get("tool"), step.get("arguments") or {})
-        usable = _usable(app)
-        if name not in usable:
-            raise CapabilityError(
-                f"{app} has no tool {name!r} here; use one of: {', '.join(usable)}"
-            )
-        if not isinstance(arguments, dict):
-            raise CapabilityError(f"the arguments of {name} must be an object")
-        extra = sorted(set(arguments) - spec.get("only", {}).get(name, set(arguments)))
-        if extra:
-            raise CapabilityError(f"{name} does not take {', '.join(extra)} here")
-        if app == "lightcraft" and name == "export":
-            if not (arguments.get("path") or arguments.get("dir")):
-                raise CapabilityError("export needs a path")
-        out.append((name, _checked(arguments, workdir, app = app, tool_name = name)))
+    for number, step in enumerate(steps, 1):
+        try:
+            out.append(_check_step(app, step, workdir))
+        except CapabilityError as exc:
+            raise StepRefused(number, str(exc)) from None
     return out
+
+
+def _check_step(app: str, step: Any, workdir: str) -> tuple[str, dict]:
+    spec = APPS[app]
+    if not isinstance(step, dict) or set(step) - {"tool", "arguments"}:
+        raise CapabilityError("each step is {tool, arguments}")
+    name, arguments = _as_meant(app, step.get("tool"), step.get("arguments") or {})
+    usable = _usable(app)
+    if name not in usable:
+        raise CapabilityError(f"{app} has no tool {name!r} here; use one of: {', '.join(usable)}")
+    if not isinstance(arguments, dict):
+        raise CapabilityError(f"the arguments of {name} must be an object")
+    extra = sorted(set(arguments) - spec.get("only", {}).get(name, set(arguments)))
+    if extra:
+        raise CapabilityError(f"{name} does not take {', '.join(extra)} here")
+    if app == "lightcraft" and name == "export":
+        if not (arguments.get("path") or arguments.get("dir")):
+            raise CapabilityError("export needs a path")
+    return name, _checked(arguments, workdir, app = app, tool_name = name)
 
 
 def _output_dir(workdir: str) -> Path:
@@ -705,10 +718,18 @@ def _runner(app: str) -> tuple[str, str]:
     raise CapabilityError(f"{app} runs no commands")
 
 
+def _commands_told(app: str) -> dict[str, str]:
+    """The commands the tips speak of, by their last name: "file.exportPdf" is called "exportPdf"."""
+    told = re.findall(r"(?<![\w./])[a-z]+\.[a-zA-Z]+(?= \{|\")", APPS[app]["tips"])
+    return {one.rsplit(".", 1)[1].lower(): one for one in told if not _LOOKS_LIKE_FILE.search(one)}
+
+
 def _as_meant(app: str, name: Any, arguments: Any) -> tuple[Any, Any]:
     """A command named as a tool, or a tool named as a command, is what the step says it is."""
     runner, key = _runner(app)
     usable = _usable(app)
+    if isinstance(name, str) and name not in usable:
+        name = _commands_told(app).get(name.replace("_", "").lower(), name)
     if isinstance(name, str) and name not in usable and "." in name and isinstance(arguments, dict):
         inner = arguments.get("params")
         return runner, {key: name, "params": inner if isinstance(inner, dict) else arguments}
@@ -835,8 +856,7 @@ def _page_corner(session: mcp.Session, page: Any) -> tuple[int, float, float]:
     raise mcp.McpError(f"there is no page {number}: the first one is 1 of {found.get('pageCount')}")
 
 
-def _on_page(session: mcp.Session, arguments: dict, content: str, **more: Any) -> dict:
-    rect = arguments.get("rect")
+def _need_rect(rect: Any) -> None:
     if (
         not isinstance(rect, list)
         or len(rect) != 4
@@ -845,6 +865,11 @@ def _on_page(session: mcp.Session, arguments: dict, content: str, **more: Any) -
         or rect[3] <= rect[1]
     ):
         raise mcp.McpError("rect is [left, top, right, bottom], right and bottom being larger")
+
+
+def _on_page(session: mcp.Session, arguments: dict, content: str, **more: Any) -> dict:
+    rect = arguments.get("rect")
+    _need_rect(rect)
     spread, x, y = _page_corner(session, arguments.get("page"))
     placed = [rect[0] + x, rect[1] + y, rect[2] + x, rect[3] + y]
     params = {"spread": spread, "rect": placed, "content": content, **more}
@@ -873,6 +898,36 @@ def _box(session: mcp.Session, arguments: dict) -> dict:
     _execute(session, "object.fill", {"ids": [made["id"]], "swatch": fill})
     _execute(session, "object.stroke", {"ids": [made["id"]], "swatch": "[None]"})
     return {"id": made["id"]}
+
+
+def _place_image(session: mcp.Session, arguments: dict) -> tuple[Any, list[bytes]]:
+    """A picture placed like a box and a text: by its page and rect, whole and in the middle of it."""
+    given = dict(arguments)
+    page, rect = given.pop("page", None), given.pop("rect", None)
+    if rect is not None:
+        _need_rect(rect)
+        left, top, right, bottom = rect
+        width, height = right - left, bottom - top
+        ratio = _ratio(given.get("path"))
+        if ratio and width / ratio > height:
+            left, width = left + (width - height * ratio) / 2, height * ratio
+        elif ratio:
+            top += (height - width / ratio) / 2
+        given = {**given, "x": left, "y": top, "width": width}
+    spread, x, y = _page_corner(session, page)
+    given = {**given, "spread": spread, "x": given.get("x", 0) + x, "y": given.get("y", 0) + y}
+    return session.call("place_image", given, timeout = 120)
+
+
+def _ratio(path: Any) -> float:
+    """Width over height as the picture is seen; 0 where it cannot be told, a drawing for one."""
+    from PIL import Image, ImageOps
+    try:
+        with Image.open(path) as picture:
+            width, height = ImageOps.exif_transpose(picture).size
+        return width / height
+    except Exception:  # noqa: BLE001 - the app may read what Pillow does not
+        return 0.0
 
 
 def _text_block(session: mcp.Session, arguments: dict) -> dict:
@@ -1137,6 +1192,8 @@ def _run_steps(
         if name == _BOX["name"]:
             return _box(session, arguments), []
         left = max(1.0, deadline - time.monotonic())
+        if app == "designcraft" and name == "place_image" and {"page", "rect"} & set(arguments):
+            return _place_image(session, arguments)
         if name == _RENDER_VIDEO["name"]:
             return _render_video(session, arguments, left), []
         left = min(180.0, left)
@@ -1247,14 +1304,28 @@ def run(
                 "fix needs steps: the corrected step (or the ones that replace it)"
             )
         action, project = "run", kept["project"]
-        steps = [*steps, *kept["after"]]
+        steps = [*kept.get("before", ()), *steps, *kept["after"]]
         if len(steps) > MAX_STEPS:
             raise CapabilityError(
-                f"at most {MAX_STEPS} steps in all, {len(kept['after'])} are waiting"
+                f"at most {MAX_STEPS} steps in all, "
+                f"{len(kept.get('before', ())) + len(kept['after'])} are waiting"
             )
     if not protect.is_creative(workdir):
         raise CapabilityError("this is not a Creative Studio project")
-    checked = check_steps(app, steps, workdir) if action == "run" else []
+    try:
+        checked = check_steps(app, steps, workdir) if action == "run" else []
+    except StepRefused as exc:
+        # Written again from the top for one wrong name, a flyer took another minute and a half.
+        others = len(steps) - 1
+        _waiting[(workdir, app)] = {
+            "project": project,
+            "before": list(steps[: exc.step - 1]),
+            "after": list(steps[exc.step :]),
+        }
+        raise CapabilityError(
+            f"step {exc.step}: {exc}. Nothing was run. Quickest: action 'fix' with only this step "
+            f"corrected; the other {others} are kept and run with it, in their order."
+        ) from None
     _cli(app)
     directory = _output_dir(workdir)
     # One app at a time in this folder, so what a call reports as new is its own.
