@@ -67,7 +67,7 @@ _MEANS = {
     "below": "how far the filled corner goes down",
     "lip": "how much the front edge rises",
     "holes": "in the arm, to screw a board on it from below",
-    "screw": "its diameter, 6 for M6",
+    "screw": "its diameter, 6 for M6; a wall plug of 6 takes a screw of 4 to 5",
 }
 
 
@@ -152,9 +152,10 @@ parts = {"ring": s}
 
 _ABOUT = {
     "shelf": (
-        "It is exported lying on its side: print it so, with no support. On the wall, the two screws go above the "
-        "shelf and their heads are flush; the filled corner is underneath. As a bracket it is printed twice, and the "
-        "board lies on the arm, in front of the part with the screws. In the preview the side view is 'Top'."
+        "It is exported lying on its side: print it so, with no support. On the wall, both screws are above the arm, side by "
+        "side, {screws}, none below it, and their heads are flush; the filled corner is underneath. As a bracket it is "
+        "printed twice, and the board lies on the arm, in front of the part with the screws. In the preview the side view "
+        "is 'Top'. {pull}"
     ),
     "hook": (
         "It is exported lying on its side: print it so, with no support. On the wall, the two screws are one above "
@@ -281,5 +282,16 @@ def script(given: Any) -> tuple[str, str]:
             "{pull}",
             f"A weight at the end of the arm pulls the upper screw out of the wall with about "
             f"{(z['back'] + z['reach']) / upper:.1f} times its force: the wall and the plug have to hold that.",
+        )
+    if shape == "shelf":
+        apart = z["width"] - 2 * max(z["screw"] + 4.4, z["width"] * 0.2)
+        lever = z["above"] * 0.6 + z["thickness"] + z["below"]
+        about = about.replace(
+            "{screws}",
+            f"{apart:.0f} mm apart and {z['above'] * 0.6:.0f} mm over the top of the arm",
+        ).replace(
+            "{pull}",
+            f"A weight in the middle of the arm pulls the two screws together out of the wall with about "
+            f"{z['depth'] / 2 / lever:.1f} times its force: the wall and the plugs have to hold that.",
         )
     return f"# Sizes in mm.\n{top}\n{body}", about

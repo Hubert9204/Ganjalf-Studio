@@ -228,6 +228,17 @@ def test_a_bracket_has_holes_for_the_board_that_lies_on_it():
         ready.script({"shape": "shelf", "depth": 70, "holes": 2, "below": 60})
 
 
+def test_where_the_screws_are_is_said_as_it_is_drawn():
+    """Seen live: both screws over the arm, and the user was told one over and one under it."""
+    given = {"shape": "shelf", "depth": 150, "width": 60, "thickness": 12, "back": 10, "above": 40, "below": 60, "screw": 5}  # fmt: skip
+    drawn, _, about = run(given)
+    (_, y, one), (_, same, other) = [h for h in drawn["holes"] if h[0] == 10]
+    assert y == same == 24 and "none below it" in about
+    assert f"side by side, {other - one:.0f} mm apart and 24 mm over the top of the arm" in about
+    # Around the foot of the bracket, 72 mm under the top of the arm: 75 / (24 + 72).
+    assert "about 0.8 times its force" in about and "{" not in about
+
+
 def _runner():
     import importlib.util
 
