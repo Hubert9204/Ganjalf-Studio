@@ -61,7 +61,7 @@ Il 28 dicembre alle 02:12 il ramo di Engineering Studio è entrato in `main` (`7
 
 ## 29 dicembre
 
-Versioni installate: nel pomeriggio `bb906cab`, la sera `f0a4b100`, `0c29d739` e `25f3be76`, a mezzanotte `5e7cd921`. Tutte le prove sono su localhost: il tunnel è spento e serve un nuovo accesso, quindi quello che riguarda il collegamento da fuori non è stato riprovato.
+Versioni installate: nel pomeriggio `bb906cab`, la sera `f0a4b100`, `0c29d739` e `25f3be76`, nella notte `5e7cd921` e `ff5ee5bc`. Tutte le prove sono su localhost: il tunnel è spento e serve un nuovo accesso, quindi quello che riguarda il collegamento da fuori non è stato riprovato.
 
 | Che cosa | Prima | Adesso | Commit | Prova dal vivo |
 |---|---|---|---|---|
@@ -83,13 +83,15 @@ Versioni installate: nel pomeriggio `bb906cab`, la sera `f0a4b100`, `0c29d739` e
 | Codice VHDL che si ferma (E15) | l'errore senza la riga | la riga e la regola sulle larghezze | `658f7e84` | sì, prima della correzione: radice quadrata a 16 bit, tutti i 65.536 valori giusti, in circa un'ora |
 | Musica scritta nota per nota ed effetti di SoundCraft (F8) | Ganjalf diceva solo «montaggio e missaggio», e un compressore cercato non si trovava | dice anche delle note, e la ricerca trova gli effetti | `3faff8ac` | con SoundCraft vero, fuori dal PC: le note scritte sono quelle misurate nel file. Dal vivo, sulla versione di prima, un mp3 di un minuto con le campanelline da una frase sola |
 | Ritocchi al solo formato verticale di un film (F1) | per scurire un cartello si cambiava anche il film principale | la variante ha il suo aspetto | `94b517b5`, `5e7cd921`, `a51e47ae` | in parte: su `5e7cd921` il film principale non è stato toccato, ma il ritaglio non ha passato il controllo (riga sotto) |
-| Revisore del film che boccia scene mai toccate (F4) | cambiato un solo cartello, quattro bocciature di fila, ognuna per una scena diversa | un fotogramma identico a uno già promosso non si rigiudica; chi boccia dice quali | `c647a871` | difetto visto dal vivo; correzione no |
+| Revisore del film che boccia scene mai toccate (F4) | cambiato un solo cartello, quattro bocciature di fila, ognuna per una scena diversa | un fotogramma identico a uno già promosso non si rigiudica; chi boccia dice quali; una scena non toccata tiene lo stesso ritaglio | `c647a871`, questo aggiornamento | la prima parte da sola non è bastata: ogni bozza aveva ritagli un po' diversi. La seconda è da vedere |
 | Un altro account accanto a una chat piena di immagini (B15) | più di dieci minuti di coda, con il motore spesso fermo | risponde subito: ogni immagine prenota il suo peso vero, non il massimo | `25f3be76` | sì: due risposte intere in meno di 50 e di 30 secondi |
 | Risposta fermata mentre scrive un programma (D14) | il pensiero in inglese compariva nella risposta, con le sue etichette | niente | `0c29d739` | sì: quattro lavori fermati, su questa versione e su `25f3be76` |
 | Frase breve prima di uno strumento (D14) | non arrivava mai alla pagina | si legge | `0c29d739` | sì |
 | Ripresa di un lavoro fermato per sbaglio | | «vai avanti»: riprende dal punto giusto, senza rifare i file già pronti | | sì, due volte |
 | Conferme inutili (D11) | guardare quali librerie ci sono; un programma di più righe dopo `2>&1` | non chiedono più; 24 programmi pericolosi negli stessi posti chiedono ancora | `0c29d739`, `94d814f4` | non ancora: difetti visti dal vivo, correzioni provate con i test |
 | Disegno di molti pezzi con le app di ArtCraft | uno schema di collegamenti da 34 passaggi rifiutato due volte, perso ogni volta il tempo di riscriverlo: il limite era 30 | il limite è 120; quello che conta è il tempo, dieci minuti, già controllato | questo aggiornamento | difetto visto dal vivo; correzione no |
+| Un aggeggio per la serra, chiesto da chi non se ne intende (E16) | in 52 minuti spesa, programma, schema e un PDF ben fatto, ma il motore collegato così non si muove, alla sonda mancano due fili e una resistenza, e il programma non è stato compilato | compilatore e simulatore di circuiti offerti anche a chi non nomina una scheda, con la regola di seguire la corrente in ogni stato | `562a5cbd` | difetto visto dal vivo; correzione no |
+| Anteprime delle app di ArtCraft fra i file della risposta (D17) | quindici immagini con un numero per nome accanto al PDF | solo i file fatti | `f473decb` | no |
 | Suggeriti della Libreria | i file del compilatore, e i pezzi di un film, accanto agli inviti e ai PDF | solo le cose utili; il resto è in «Tutti» | `017a9bce`, `95ba50dd` | la prima correzione non funzionava: cercava un nome che nessun file ha, e la prova usava lo stesso nome inventato. Visto sul PC e rifatta; la seconda è da vedere |
 | Due sezioni «Memoria» nelle impostazioni (H1) | stesso nome, una spenta e una accesa | la seconda è «Istruzioni per tutte le chat» | `4e8ae2fd` | no |
 

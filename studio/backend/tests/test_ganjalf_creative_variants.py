@@ -298,6 +298,61 @@ def test_a_failure_says_which_frames_and_the_others_hold(film, monkeypatch, name
     assert run.variant("third", "9:16", "cover", lighter)["qc"] == "passed"
 
 
+def test_a_frame_is_known_by_its_label_its_scene_or_its_file():
+    shown = [
+        {"name": "scene s1", "scene": "s1", "path": "qc/frames/scene-1.png"},
+        {"name": "scene 2", "scene": "2", "path": "qc/frames/scene-2.png"},
+    ]
+    for said in ("scene s1", "scene s1  3s", "Scene s1 (3.5s)", "s1", "scene-1.png", "scene-1"):
+        assert qc.frame_names([said], shown) == ["scene s1"], said
+    assert qc.frame_names(["scene 2", "scene 2 14s", "2"], shown) == ["scene 2"]
+    assert qc.frame_names(["scene s1", "the third one"], shown) == []
+
+
+@needs_tools
+def test_the_cut_of_a_scene_nobody_touched_stays_where_it_was(film, monkeypatch):
+    """Seen live: the place of the subjects was asked again for every draft, and came a little different:
+    every scene had new pixels, so none of those that had passed was recognised."""
+    answers = _reviewer(film, [])
+    asked: list = []
+    moved = {"by": 0.0}
+
+    def plan(self, name, step, goal, tasks, **kwargs):
+        said = answers(self, name, step, goal, tasks, **kwargs)
+        if step != "subjects":
+            return said
+        asked.append(sorted(set(re.findall(r"scene (s\d)", tasks[0]["task"]))))
+        head, _, places = said.partition("SUBJECTS: ")
+        places = [{**p, "x": min(10, p["x"] + moved["by"])} for p in json.loads(places)]
+        return f"{head}SUBJECTS: {json.dumps(places)}"
+
+    monkeypatch.setattr(director.Run, "plan", plan)
+    run = director.Run(str(film), session_id = None)
+    run.variant("first", "9:16", "cover")
+    moved["by"] = 0.7
+    run.variant("second", "9:16", "cover", [{"id": "s2", "look": {"brightness": -0.4}}])
+    assert asked == [["s1", "s2"]]
+
+    def pixels(sequence):
+        path = film / "renders/variants" / sequence / "qc/report.json"
+        shown = json.loads(path.read_text("utf-8"))["facts"]["on_sheets"]
+        return qc.frames_digests(str(film), shown)
+
+    first, second = pixels("first"), pixels("second")
+    assert first["scene s1"] == second["scene s1"] and first["scene s2"] != second["scene s2"]
+    # Another shape is another cut; one found wrong is looked for again, and only that one.
+    doc = layout.read(str(film))[0]
+    assert variants.known_focus(str(film), doc, (1080, 1080)) == {}
+    variants.note_cut(str(film), "second", ["scene s2"])
+    assert set(variants.known_focus(str(film), doc, (720, 1280))) == {"s1"}
+    # Another picture in the scene is another place too.
+    doc["scenes"][0]["start"] = 1.0
+    assert variants.known_focus(str(film), doc, (720, 1280)) == {}
+    variants.note_cut(str(film), "second", None)
+    doc["scenes"][0].pop("start")
+    assert variants.known_focus(str(film), doc, (720, 1280)) == {}
+
+
 @needs_tools
 def test_a_certificate_written_by_hand_delivers_nothing(film, monkeypatch):
     seen: list = []

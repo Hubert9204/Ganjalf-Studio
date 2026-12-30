@@ -57,6 +57,10 @@ _CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 MAX_SCENES = 40
 # A specialist has a bounded number of turns and minutes: a long film is split so every task ends.
 SCENES_PER_TASK = 8
+_VERDICT_EXAMPLE = (
+    'VISUAL_QC: [{"id": 1, "status": "passed", "reason": "..."}, '
+    '{"id": 2, "status": "failed", "reason": "...", "frames": %s}]'
+)
 MAX_PLAN_TASKS = 12  # core/plugins/supervisor.py takes no more in one plan
 
 
@@ -987,10 +991,12 @@ class Run:
     # another shape of the same film
     def _subjects(self, doc: dict, size: tuple[int, int]) -> dict:
         """By scene, where the subject is at each moment looked at: what a cut to another shape
-        follows. A scene nobody could place is left out: it is cut around its middle."""
-        shown = subjects.sheets(self.workdir, doc, size)
+        follows. A scene nobody could place has [], and is cut around its middle."""
+        known = variants.known_focus(self.workdir, doc, size)
+        new = [s for s in doc.get("scenes") or [] if s.get("id") not in known]
+        shown = subjects.sheets(self.workdir, {**doc, "scenes": new}, size) if new else []
         if not shown:
-            return {}
+            return known
         try:
             said = self.plan(
                 "build",
@@ -1007,8 +1013,11 @@ class Run:
             )
         except PipelineError as exc:
             self.log.append(f"build: the subjects could not be placed: {exc}")
-            return {}
-        return subjects.answer(said, shown)
+            return known
+        found = subjects.answer(said, shown)
+        if not found:  # nothing readable: not the same as pictures without a subject
+            return known
+        return {**{entry["scene"]: [] for entry in shown}, **found, **known}
 
     def variant(
         self,
@@ -1060,6 +1069,9 @@ class Run:
             )
             report["visual_review"] = visual
             report["passed"] = visual["status"] == "passed"
+            for check in visual["checks"]:
+                if check["rule"] == variants.WHOLE_SUBJECT and check["status"] == "failed":
+                    variants.note_cut(self.workdir, sequence, check.get("frames"))
         if voice_consent:
             report["voice_consent"] = voice_consent
         qc._write_report(self.workdir, report, folder)
@@ -1390,6 +1402,10 @@ class Run:
             else {"status": "passed", "checks": []}
         )
         for check in seen["checks"]:
+            if check.get("frames"):
+                check["frames"] = qc.frame_names(check["frames"], facts.get("on_sheets") or [])
+                if not check["frames"]:
+                    check.pop("frames")
             if not frames or check["rule"] not in by_pixels:
                 continue
             good = []
@@ -1441,6 +1457,7 @@ class Run:
                 "checks": [],
             }
         language = (self.doc().get("brief") or {}).get("language")
+        example = [f["name"] for f in report["facts"].get("on_sheets") or []][-1:] or ["end"]
         verdict = self.plan(
             name,
             step,
@@ -1459,8 +1476,9 @@ class Run:
                         "array of objects with integer id, status (passed/failed/unverified), and reason "
                         "(at most 25 words: cite the frame or limitation"
                         + (f"; written in the language {language!r}" if language else "")
-                        + "); a rule that failed because of some frames has also frames, the names of ALL "
-                        "the frames where it fails, as they are written under them on the sheets. "
+                        + "); a failed one that is about what is seen has also frames, the names of ALL the "
+                        "frames where it fails, as they are written under them on the sheets: a frame left "
+                        f"out counts as passed. For example: {_VERDICT_EXAMPLE % json.dumps(example)}\n"
                         "End with RESULT: done if the review was performed, "
                         "even when it found defects. Never claim that a rule was checked without evidence.\n"
                         + "\n".join(

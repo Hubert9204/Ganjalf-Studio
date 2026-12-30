@@ -312,6 +312,71 @@ def finished(
     return manifest if same else None
 
 
+def _pictured(doc: dict, scene: dict) -> list:
+    """Which picture of a scene was looked at, and which part of it."""
+    asset = state.asset_by_id(doc, scene.get("asset") or "") or {}
+    return [
+        asset.get("sha256") or asset.get("path"),
+        scene.get("start") or 0,
+        scene.get("duration_seconds"),
+    ]
+
+
+def known_focus(workdir: str, doc: dict, size: tuple[int, int]) -> dict:
+    """By scene, where a draft of this shape already found the subject of the same picture ([] when it has
+    none). Asked again it is never quite the same, so a new draft moved the cut of scenes nobody had
+    touched, and they had to be reviewed from the beginning. Not one whose cut was then found wrong."""
+    root = Path(workdir).resolve() / "renders" / "variants"
+    drafts = []
+    try:
+        for directory in root.iterdir():
+            if _valid_sequence(directory.name):
+                try:
+                    drafts.append(
+                        ((directory / "manifest.json").stat().st_mtime_ns, _manifest(directory))
+                    )
+                except (OSError, VariantError):
+                    continue
+    except OSError:
+        return {}
+    pictured = {scene.get("id"): _pictured(doc, scene) for scene in doc.get("scenes") or []}
+    known: dict = {}
+    for _, manifest in sorted(drafts, key = lambda draft: draft[0]):
+        focus = manifest.get("focus")
+        if manifest["size"] != f"{size[0]}x{size[1]}" or not isinstance(focus, dict):
+            continue
+        for name, entry in focus.items():
+            if not isinstance(entry, dict) or entry.get("of") != pictured.get(name):
+                continue
+            known.pop(name, None)
+            points = entry.get("at")
+            if not entry.get("cut") and isinstance(points, list) and all(map(_point, points)):
+                known[name] = [tuple(point) for point in points]
+    return known
+
+
+def _point(value: object) -> bool:
+    return (
+        isinstance(value, list)
+        and len(value) == 3
+        and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in value)
+        and value[0] >= 0
+        and 0 <= value[1] <= 1
+        and 0 <= value[2] <= 1
+    )
+
+
+def note_cut(workdir: str, sequence: str, frames: list[str] | None) -> None:
+    """The review says a subject is cut away: its place is looked for again next time. ``frames``: where, as
+    the sheets name them; None when it does not say."""
+    directory = _directory(workdir, sequence)
+    manifest = _manifest(directory)
+    for name, entry in (manifest.get("focus") or {}).items():
+        if frames is None or f"scene {name}" in frames:
+            entry["cut"] = True
+    _save(directory, manifest)
+
+
 def note_quality(
     workdir: str,
     sequence: str,
@@ -358,7 +423,8 @@ def render(
     scenes: list | None = None,
 ) -> dict:
     """Create one immutable-name draft bundle in another frame size, from the approved storyboard and assets.
-    ``focus``: by scene, where its subject is, for a cover that follows it. ``scenes``: see ``adjusted``."""
+    ``focus``: by scene, where its subject is, for a cover that follows it ([]: it has none). ``scenes``: see
+    ``adjusted``."""
     if not _valid_sequence(sequence):
         raise VariantError(
             "sequence must be 1–40 lowercase letters, digits, hyphens or underscores"
@@ -399,7 +465,7 @@ def render(
             output = output,
             run = Ffmpeg(workdir)._run,
             framing = framing,
-            focus = focus if framing == "cover" else None,
+            focus = {k: v for k, v in focus.items() if v} if focus and framing == "cover" else None,
         )
         if framing != "contain":
             raw["framing"] = framing
@@ -437,7 +503,13 @@ def render(
     if only:
         manifest["only_here"] = only
     if focus and framing == "cover":
-        manifest["follows"] = sorted(focus)
+        manifest["follows"] = sorted(k for k, v in focus.items() if v)
+        by_name = {scene.get("id"): scene for scene in doc.get("scenes") or []}
+        manifest["focus"] = {
+            name: {"of": _pictured(doc, by_name[name]), "at": [list(point) for point in points]}
+            for name, points in focus.items()
+            if name in by_name
+        }
 
     def save() -> None:
         # The directory name is reserved exclusively above. Replace metadata atomically.

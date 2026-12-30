@@ -523,6 +523,25 @@ def frames_digests(workdir: str, frames: list[dict]) -> dict[str, str]:
     return found
 
 
+def frame_names(said: list[str], shown: list[dict]) -> list[str]:
+    """The frames a reviewer names, by their names: it may copy the whole label, with its seconds, or write
+    only the scene, or the file. [] when one of them is none of these: then it is not known which it means."""
+    known = {}
+    for frame in shown:
+        file = str(frame["path"]).rsplit("/", 1)[-1]
+        for name in (frame["name"], frame.get("scene"), file, file.rsplit(".", 1)[0]):
+            if name:
+                known[str(name).casefold()] = frame["name"]
+    found = []
+    for name in (n.strip().casefold() for n in said):
+        if name not in known:
+            name = re.sub(r"[\s(,@]+[\d.]+\s*s?\)?$", "", name)
+        if name not in known:
+            return []
+        found.append(known[name])
+    return list(dict.fromkeys(found))
+
+
 def visual_result(plan: str, rules: list[str]) -> dict:
     """A completed review is not the same as a passed review. Require an explicit verdict per rule."""
     if not re.match(r"^Plan [^\n]+: 1/1 tasks completed\.", plan):
