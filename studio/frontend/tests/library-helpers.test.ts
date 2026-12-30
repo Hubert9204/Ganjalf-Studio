@@ -407,6 +407,10 @@ test("Suggested shows the films delivered and not what they are made of", () => 
     chatFile("assets/generated/candle.png"),
     // Seen live: every picture twice, the one of the gallery and the project's copy of it.
     chatFile("assets/generated/images/image-20261230-153405-402823.png"),
+    // And seven lines of a voice, twice each, before anything else.
+    chatFile("assets/generated/voice/voice-20261230-185501-44e6fd.wav"),
+    chatFile("assets/generated/music/music-20261230-185501-44e6fd.wav"),
+    chatFile("assets/generated/video/video-20261230-185501-44e6fd.mp4"),
     // The same names in a folder that has no film are somebody's own.
     chatFile("renders/kitchen.png", "chat-b"),
     chatFile("qc/notes.md", "chat-b"),

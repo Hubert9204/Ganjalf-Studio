@@ -192,8 +192,10 @@ function inSeries(id: string): string | null {
 const isToolNote = (path: string): boolean =>
   /^(?:firmware|wiring|mechanics|fluids|thermal|circuits|hdl|kicad)\/[^/]+\/(?:model|wiring|pins|tests)\.json$|^firmware\/[^/]+\/(?:platformio\.ini|files\.txt)$/.test(path);
 
-/** The copy a film's project keeps of a picture made here: the picture itself is there already, once. */
-const isGeneratedCopy = (path: string): boolean => /^assets\/generated\/images\/image-\d{8}-\d{6}-\w+\.png$/.test(path);
+/** The copy a film's project keeps of a picture, a line of the voice, a music or a clip made here: the thing itself is
+ * there already, once. */
+const isGeneratedCopy = (path: string): boolean =>
+  /^assets\/generated\/(?:images\/image|voice\/voice|music\/music|video\/video)-\d{8}-\d{6}-\w+\.\w+$/.test(path);
 
 /** What Suggested shows by itself. What a compiler left in a chat's folder, and what a film is made of,
  * are under All: `all` says which folders have a film's project. */
