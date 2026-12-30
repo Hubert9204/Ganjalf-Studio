@@ -233,13 +233,32 @@ def test_five_volts_on_vin_and_5v_together_is_said(check):
     assert check([SUPPLY, five, alone, module, lamp])["ok"]
 
 
-def test_a_level_given_to_a_sensor_s_pin_says_what_a_state_holds(check):
-    # Seen live: "A0 is wired to be driven", and the model told the user that the tool was wrong.
-    parts = [SUPPLY, board(D7 = "r1", A0 = "s"), relay("K1", "r1", COM = "12V", NO = "p"), PUMP,
-             {"ref": "X1", "type": "sensor", "pins": {"VCC": "5V", "GND": "GND", "OUT": "s"}}]  # fmt: skip
-    place = check.folder / "firmware" / "pump"
+def test_a_sensor_on_the_same_ground_as_a_lamp_is_not_driven(check):
+    # Seen live: a light sensor between A0 and the ground, a lamp on the same ground. "A0 is wired to be driven", and
+    # the model got its yes by leaving the program out of the check.
+    five = {"ref": "P1", "type": "supply", "volts": 5, "amps": 1, "pins": {"+": "5V", "-": "GND"}}
+    lamp = {"ref": "M1", "type": "lamp", "volts": 12, "amps": 0.2, "pins": {"+": "p", "-": "GND"}}
+    module = {**relay("K1", "r1", COM = "12V", NO = "p"), "active": "HIGH"}
+    nano = {"ref": "U1", "type": "board", "pins": {"5V": "5V", "GND": "GND", "A0": "s", "D4": "r1"}}
+    divider = [
+        {"ref": "R1", "type": "resistor", "ohms": 10000, "pins": {"1": "5V", "2": "s"}},
+        {"ref": "R2", "type": "resistor", "ohms": 50000, "pins": {"1": "s", "2": "GND"}},
+    ]
+    place = check.folder / "firmware" / "lucina"
     place.mkdir(parents = True, exist_ok = True)
-    (place / "pins.json").write_text(json.dumps({"drives": ["D7"], "reads": ["A0"], "i2c": []}))
-    states = [{"name": "dark", "pins": {"A0": "HIGH"}, "expect": {"M1": "off"}}]
-    wrong = str(check(parts, firmware = "pump", states = states)["wrong"])
-    assert "A0 is a sensor's: the program only reads it" in wrong and "puts out: D7" in wrong
+    (place / "pins.json").write_text(json.dumps({"drives": ["D4"], "reads": ["A0"], "i2c": []}))
+    states = [
+        {"name": "day", "pins": {"D4": "LOW"}, "expect": {"M1": "off"}},
+        {"name": "night", "pins": {"D4": "HIGH"}, "expect": {"M1": "on"}},
+    ]
+    parts = [SUPPLY, five, nano, module, lamp, *divider]
+    said = check(parts, firmware = "lucina", states = states)
+    assert said["ok"], said["wrong"]
+    assert said["loads"]["M1"] == {"off": ["D4 LOW"], "on": ["D4 HIGH"]}
+    # Through its resistor an LED is still driven, whichever way it is turned.
+    for plus, minus in (("led", "GND"), ("5V", "led")):
+        led = {"ref": "L1", "type": "led", "volts": 2, "pins": {"+": plus, "-": minus}}
+        series = {"ref": "R3", "type": "resistor", "ohms": 330, "pins": {"1": "d", "2": "led"}}
+        lit = {**nano, "pins": {**nano["pins"], "D5": "d"}}
+        wrong = check([SUPPLY, five, lit, module, lamp, *divider, led, series], firmware = "lucina")
+        assert wrong["wrong"] == ["D5 is wired to be driven, and the program never drives it"]

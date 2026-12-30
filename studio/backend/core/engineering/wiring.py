@@ -491,12 +491,6 @@ def _outputs(parts: list[dict]) -> tuple[list[str], list[str]]:
             ("h_bridge", "EN"), ("led", "+"), ("led", "-"), ("lamp", "+"), ("lamp", "-"), ("motor", "+"),
             ("motor", "-"), ("relay", "A1"), ("relay", "A2")}
     }  # fmt: skip
-    # Through a resistor too: the base of a transistor, an LED.
-    for part in parts:
-        if part["type"] == "resistor" and len(part["pins"]) == 2:
-            one, two = part["pins"]["1"], part["pins"]["2"]
-            if one in driven or two in driven:
-                driven |= {one, two}
     rails = {
         part["pins"].get(p) for part in parts for p in ("GND", "5V", "3V3", "VIN") if part is board
     }
@@ -506,6 +500,14 @@ def _outputs(parts: list[dict]) -> tuple[list[str], list[str]]:
         if part["type"] in ("supply", "regulator")
         for wire in part["pins"].values()
     }
+    # Through a resistor too: the base of a transistor, an LED. Not through a supply: a light sensor and a lamp are
+    # both on the ground, and the pin that reads the one was taken for a pin that drives the other.
+    driven -= rails
+    for part in parts:
+        if part["type"] == "resistor" and len(part["pins"]) == 2:
+            one, two = part["pins"]["1"], part["pins"]["2"]
+            if one in driven or two in driven:
+                driven |= {one, two}
     signals = {
         pin: wire for pin, wire in board["pins"].items() if re.fullmatch(r"[DA]\d{1,2}", pin)
     }
@@ -601,14 +603,7 @@ def _with_program(workdir: str, name: Any, parts: list[dict], outputs: list[str]
         if pin not in wired:
             said.append(f"the program reads {pin}, and nothing is wired to it")
     for pin in outputs:
-        if pin in seen["drives"]:
-            continue
-        if pin in seen["reads"]:
-            said.append(
-                f"{pin} is a sensor's: the program only reads it. In a state, pins has the levels the "
-                f"program puts out: {', '.join(seen['drives']) or 'none here'}"
-            )
-        else:
+        if pin not in seen["drives"]:
             said.append(f"{pin} is wired to be driven, and the program never drives it")
     known = set(seen["drives"]) | set(seen["reads"])
     for pin in sorted(wired - set(outputs) - known):
