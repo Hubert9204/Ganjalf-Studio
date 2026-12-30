@@ -9224,7 +9224,19 @@ _JOINS_PATHS_RE = re.compile(
 def _is_a_quotient(node, folded: str, code: str) -> bool:
     """`a / b / c` is a division: only a pathlib object joins with `/`, and never with a number. With no
     known piece it folds to three unknown ones, which fit any credential path of three."""
-    if folded.strip("\x00/") or not (isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div)):
+    if folded.strip("\x00/") or not isinstance(node, ast.BinOp):
+        return False
+    if isinstance(node.op, ast.Add):
+        # `i * pi / 2 + pi / 4`: neither a path nor a text is ever added to a quotient or to a number. Each
+        # quotient in it is looked at by itself.
+        return any(
+            (isinstance(side, ast.Constant) and type(side.value) in (int, float))
+            or (isinstance(side, ast.BinOp) and isinstance(side.op, ast.Div))
+            or _is_a_quotient(side, folded, code)
+            for side in (node.left, node.right)
+            if not isinstance(side, ast.BinOp) or isinstance(side.op, (ast.Div, ast.Add))
+        )
+    if not isinstance(node.op, ast.Div):
         return False
     pieces, waiting = [], [node]
     while waiting:

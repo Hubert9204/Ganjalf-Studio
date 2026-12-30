@@ -6,7 +6,7 @@ import shlex
 import pytest
 
 from core.inference.harmless_python import only_computes
-from core.inference.tools import _find_blocked_commands
+from core.inference.tools import _find_blocked_commands, is_high_risk_tool_call
 
 
 def _blocked(command: str) -> set[str]:
@@ -123,3 +123,35 @@ def test_the_rest_of_the_command_is_searched_as_before(command):
 )
 def test_other_commands_are_refused_as_before(command):
     assert "su" in _blocked(command)
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "ang = i * math.pi / 2 + math.pi / 4",
+        "x = a / b + c / d",
+        "x = 1 + a / b / 2",
+        "x = (w - t) / 2 + r / 3 + s / 4",
+    ],
+)
+def test_a_sum_of_quotients_is_no_credential_path(source):
+    """A flyer drawn with a rose asked for permission twice: its angles folded to three unknown pieces."""
+    drawing = f"import math\nfrom pathlib import Path\nout = Path('fiori') / 'v.pdf'\n{source}\nprint(out)"
+    assert not is_high_risk_tool_call("python", {"code": drawing})
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "print(open(a + '/' + b + '/' + c).read())",
+        "print(open(f'{a}/{b}/{c}').read())",
+        "print((Path(a) / b / c).read_text())",
+        "print(open(str(Path(a) / b / c) + d).read())",
+        "print(open(a + ('/' + b + '/') + c).read())",
+        "print(open('/etc' + '/sha' + 'dow').read())",
+        "n = 1 + 2 / x\nprint(open(a + '/' + b + '/' + c).read())",
+    ],
+)
+def test_a_path_put_together_from_unknown_pieces_still_asks(source):
+    code = f"import sys\nfrom pathlib import Path\na, b, c, d, x = sys.argv[1:]\n{source}"
+    assert is_high_risk_tool_call("python", {"code": code})
