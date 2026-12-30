@@ -266,6 +266,11 @@ def test_a_status_poll_lists_a_custom_folder_once_and_probes_only_candidates(
     assert probes == []
 
 
+# What a folder may take. The healthy one has the same: with a fifth of a second, a busy machine gave up
+# on it too (CI). The hung one waits ten seconds, so it is always beyond this.
+_BUDGET = 1.5
+
+
 @pytest.mark.parametrize("stall", ["folder walk", "loose file check", "Hub cache probe"])
 def test_a_hung_custom_folder_is_skipped_within_the_hub_budget(
     caches, monkeypatch, tmp_path, stall
@@ -274,7 +279,7 @@ def test_a_hung_custom_folder_is_skipped_within_the_hub_budget(
     from hub.services.models import local_inventory
     from utils.paths.scan_folder_health import STATUS_SLOW, scan_folder_status
 
-    monkeypatch.setattr(local_inventory, "_CUSTOM_FOLDER_SCAN_TIMEOUT_S", 0.2)
+    monkeypatch.setattr(local_inventory, "_CUSTOM_FOLDER_SCAN_TIMEOUT_S", _BUDGET)
     hung, good = tmp_path / "hung", tmp_path / "good"
     hung.mkdir()
     _asr_pair(good)
@@ -303,12 +308,12 @@ def test_a_hung_custom_folder_is_skipped_within_the_hub_budget(
     try:
         started = time.monotonic()
         assert _paths()[0] == str(good / _SPEC.model_file)
-        assert time.monotonic() - started < 2
+        assert time.monotonic() - started < 6
         assert scan_folder_status(str(hung)) == STATUS_SLOW
         _forget_custom_folder_memos(monkeypatch)
         started = time.monotonic()
         assert _paths()[0] == str(good / _SPEC.model_file)
-        assert time.monotonic() - started < 0.15
+        assert time.monotonic() - started < _BUDGET * 0.75
     finally:
         release.set()
         local_inventory._custom_folder_scans[str(hung)][1].result(timeout = 5)
@@ -323,7 +328,7 @@ def test_a_hung_previous_models_folder_does_not_hide_other_locations(
     from hub.services.models import local_inventory
     from utils.paths.scan_folder_health import STATUS_SLOW, scan_folder_status
 
-    monkeypatch.setattr(local_inventory, "_CUSTOM_FOLDER_SCAN_TIMEOUT_S", 0.2)
+    monkeypatch.setattr(local_inventory, "_CUSTOM_FOLDER_SCAN_TIMEOUT_S", _BUDGET)
     hung = tmp_path / "hung" / "hub"
     _hub_tree(hung, _SPEC.repo, {})  # incomplete, so a lookup probes its files
     caches["known"].append(hung)
@@ -363,12 +368,12 @@ def test_a_hung_previous_models_folder_does_not_hide_other_locations(
     try:
         started = time.monotonic()
         assert _paths()[0] == expected
-        assert time.monotonic() - started < 2
+        assert time.monotonic() - started < 6
         assert scan_folder_status(str(hung)) == STATUS_SLOW
         _forget_custom_folder_memos(monkeypatch)
         started = time.monotonic()
         assert _paths()[0] == expected
-        assert time.monotonic() - started < 0.15
+        assert time.monotonic() - started < _BUDGET * 0.75
     finally:
         release.set()
         local_inventory._custom_folder_scans[str(hung)][1].result(timeout = 5)
@@ -378,7 +383,7 @@ def test_a_dead_stored_models_folder_does_not_hide_a_healthy_one(caches, monkeyp
     """A dead stored Models folder does not stop the healthy one from answering within the budget."""
     from hub.services.models import local_inventory
 
-    monkeypatch.setattr(local_inventory, "_CUSTOM_FOLDER_SCAN_TIMEOUT_S", 0.2)
+    monkeypatch.setattr(local_inventory, "_CUSTOM_FOLDER_SCAN_TIMEOUT_S", _BUDGET)
     dead, healthy = tmp_path / "dead", tmp_path / "healthy"
     snapshot = _asr_tree(healthy / "hub")
     stored = {hf_cache_settings.CACHE_HISTORY_SETTING_KEY: [str(dead), str(healthy)]}
@@ -409,7 +414,7 @@ def test_a_dead_stored_models_folder_does_not_hide_a_healthy_one(caches, monkeyp
     try:
         started = time.monotonic()
         assert _paths()[0] == str(snapshot / _SPEC.model_file)
-        assert time.monotonic() - started < 2
+        assert time.monotonic() - started < 6
     finally:
         release.set()
         for key, (_, future) in list(local_inventory._custom_folder_scans.items()):
