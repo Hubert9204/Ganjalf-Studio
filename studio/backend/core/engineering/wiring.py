@@ -520,6 +520,12 @@ def _supplied(circuit: Circuit, found: dict) -> list[str]:
         ref, pins = part["ref"], part["pins"]
         if part["type"] == "board" and not found["on"][ref]:
             said.append(f"{ref} has no supply: it needs VIN (7-12 V) or 5V, and GND, or usb: true")
+        if part["type"] == "board" and "VIN" in pins and pins["VIN"] == pins.get("5V"):
+            # Seen live, in a drawing for a school: it works, and a USB cable plugged in then feeds two ways.
+            said.append(
+                f"VIN and 5V of {ref} are on the same wire: 5 V goes to the 5V pin alone, VIN takes 7-12 V "
+                "or is left out"
+            )
         if part["type"] in ("module", "relay_module", "h_bridge"):
             plus = "VM" if part["type"] == "h_bridge" else "VCC"
             if plus in pins and "GND" in pins:
@@ -595,7 +601,14 @@ def _with_program(workdir: str, name: Any, parts: list[dict], outputs: list[str]
         if pin not in wired:
             said.append(f"the program reads {pin}, and nothing is wired to it")
     for pin in outputs:
-        if pin not in seen["drives"]:
+        if pin in seen["drives"]:
+            continue
+        if pin in seen["reads"]:
+            said.append(
+                f"{pin} is a sensor's: the program only reads it. In a state, pins has the levels the "
+                f"program puts out: {', '.join(seen['drives']) or 'none here'}"
+            )
+        else:
             said.append(f"{pin} is wired to be driven, and the program never drives it")
     known = set(seen["drives"]) | set(seen["reads"])
     for pin in sorted(wired - set(outputs) - known):

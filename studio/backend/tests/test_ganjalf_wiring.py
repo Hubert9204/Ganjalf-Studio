@@ -220,3 +220,26 @@ def test_it_is_offered_with_the_firmware_and_asks_nothing(tmp_path):
     assert not is_high_risk_tool_call("check_wiring", {"name": "a", "parts": []})
     text = service.tool("check_wiring", {"name": "t", "parts": RIGHT}, str(tmp_path))
     assert json.loads(text)["ok"]
+
+
+def test_five_volts_on_vin_and_5v_together_is_said(check):
+    five = {"ref": "P1", "type": "supply", "volts": 5, "amps": 1, "pins": {"+": "5V", "-": "GND"}}
+    lamp = {"ref": "M1", "type": "lamp", "volts": 12, "amps": 0.2, "pins": {"+": "p", "-": "GND"}}
+    module = {**relay("K1", "r1", COM = "12V", NO = "p"), "active": "HIGH"}
+    both = board(D4 = "r1", VIN = "5V")
+    said = check([SUPPLY, five, both, module, lamp])
+    assert any(w.startswith("VIN and 5V of U1 are on the same wire") for w in said["wrong"])
+    alone = {**both, "pins": {k: v for k, v in both["pins"].items() if k != "VIN"}}
+    assert check([SUPPLY, five, alone, module, lamp])["ok"]
+
+
+def test_a_level_given_to_a_sensor_s_pin_says_what_a_state_holds(check):
+    # Seen live: "A0 is wired to be driven", and the model told the user that the tool was wrong.
+    parts = [SUPPLY, board(D7 = "r1", A0 = "s"), relay("K1", "r1", COM = "12V", NO = "p"), PUMP,
+             {"ref": "X1", "type": "sensor", "pins": {"VCC": "5V", "GND": "GND", "OUT": "s"}}]  # fmt: skip
+    place = check.folder / "firmware" / "pump"
+    place.mkdir(parents = True, exist_ok = True)
+    (place / "pins.json").write_text(json.dumps({"drives": ["D7"], "reads": ["A0"], "i2c": []}))
+    states = [{"name": "dark", "pins": {"A0": "HIGH"}, "expect": {"M1": "off"}}]
+    wrong = str(check(parts, firmware = "pump", states = states)["wrong"])
+    assert "A0 is a sensor's: the program only reads it" in wrong and "puts out: D7" in wrong
