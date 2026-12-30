@@ -30,3 +30,10 @@ test("the header's Add files pill is text only", () => {
     /onClick=\{pickFiles\}\s*className="unsloth-files-panel-action"\s*>\s*\{t\("chatRag\.addFiles"\)\}/,
   );
 });
+
+test("without a file the panel is one line until it is opened, and that is no choice for other chats", () => {
+  const bar = readSrc("features/rag/components/thread-documents-bar.tsx");
+  assert.match(bar, /const compact = collapsed \|\| showAll \|\| \(empty && !openedEmpty\);/);
+  assert.match(bar, /empty=\{fileCount === 0\}/);
+  assert.match(bar, /if \(empty\) setOpenedEmpty\(compact\);\s*if \(!empty \|\| \(compact && collapsed\)\) setCollapsed\(!compact\);/);
+});

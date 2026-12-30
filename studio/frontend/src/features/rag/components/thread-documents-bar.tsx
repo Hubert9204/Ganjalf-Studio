@@ -738,6 +738,7 @@ function ChatFilesPanel({
   dropDisabledReason,
   info,
   count,
+  empty = false,
   children,
 }: {
   icon: typeof Folder02Icon;
@@ -746,6 +747,8 @@ function ChatFilesPanel({
   /** Shown in a tooltip on the file count. */
   info?: string;
   count?: string;
+  /** Without a file it is one line until it is opened: the open strip took a quarter of a new chat. */
+  empty?: boolean;
   note?: ReactNode;
   headerControls?: ReactNode;
   onClose?: () => void;
@@ -761,7 +764,8 @@ function ChatFilesPanel({
   const setCollapsed = useChatPreferencesStore((s) => s.setFilesPanelCollapsed);
   // Show all leaves the saved collapse alone, so Show less returns to the cards it started from.
   const [showAll, setShowAll] = useState(false);
-  const compact = collapsed || showAll;
+  const [openedEmpty, setOpenedEmpty] = useState(false);
+  const compact = collapsed || showAll || (empty && !openedEmpty);
   const stripRef = useRef<HTMLDivElement>(null);
   const [overflowing, setOverflowing] = useState(false);
   const measure = useCallback(() => {
@@ -851,7 +855,9 @@ function ChatFilesPanel({
                 // A narrow glyph: 4px from Add files reads as crowded next to the X.
                 className="unsloth-files-panel-icon-btn ml-3"
                 onClick={() => {
-                  setCollapsed(!compact);
+                  // Opening it to see that it is empty is no choice for the chats that have files.
+                  if (empty) setOpenedEmpty(compact);
+                  if (!empty || (compact && collapsed)) setCollapsed(!compact);
                   setShowAll(false);
                 }}
                 aria-expanded={!compact}
@@ -1493,6 +1499,7 @@ export function ThreadDocumentsBar({
         title={t("chatRag.title")}
         titleSuffix="(RAG)"
         count={countSuffix}
+        empty={fileCount === 0}
         info={t("chatRag.addHint")}
         onDropItems={queueAttach}
         dropDisabledReason={busyReason}
