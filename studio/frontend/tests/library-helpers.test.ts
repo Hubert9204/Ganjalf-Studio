@@ -362,6 +362,8 @@ test("Suggested leaves out what a compiler left in a chat's folder", () => {
     chatFile("e~sqrt16_tb_wave.o"),
     chatFile("sim/work-obj08.cf"),
     chatFile("sqrt16.vhd"),
+    // Fifteen of these for a leaflet of four pages.
+    chatFile("assets/generated/suite/preview-1798590350062982753-1.png"),
     // Uploaded by the user: theirs, whatever it is.
     { id: "upload:firmware.o" },
   ];

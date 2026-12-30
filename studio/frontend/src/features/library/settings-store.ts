@@ -3,7 +3,7 @@
 
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { isBuildLeftover, isFilmWorking } from "../../lib/build-leftovers.ts";
+import { isAppPreview, isBuildLeftover, isFilmWorking } from "../../lib/build-leftovers.ts";
 import type { LibraryTab } from "./search";
 
 export const LIBRARY_SETTINGS_STORAGE_KEY = "unsloth_library_settings";
@@ -194,7 +194,8 @@ export function worthSuggesting(
   return ({ id }) => {
     const at = inChatFolder(id);
     if (!at) return true;
-    return !isBuildLeftover(at.path) && !(films.has(at.folder) && isFilmWorking(at.path));
+    if (isBuildLeftover(at.path) || isAppPreview(at.path)) return false;
+    return !(films.has(at.folder) && isFilmWorking(at.path));
   };
 }
 

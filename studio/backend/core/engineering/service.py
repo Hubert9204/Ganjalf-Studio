@@ -36,6 +36,20 @@ _FIRMWARE = re.compile(
     r"\besp ?(?:32|8266)\w*|\bsketch arduino\b|\bdigitalWrite\b|\banalogRead\b",
     re.IGNORECASE,
 )
+# Who has never heard of a board asks for a thing that does something by itself, or for the program that
+# goes inside it. A telephone too is a device that turns itself off: there, the user wants to build it.
+_ALONE = r"(?:da sol[oaie]|automaticamente|in automatico|by itself|on its own|automatically)"
+_THING = (
+    r"(?:(?:aggeggi|congegn|marchingegn|gadget|contraption|gizmo)\w*|"
+    r"(?:far|costrui|realizz|build|make|making)\w*[^.?!\n]{0,25}"
+    r"\b(?:dispositiv\w+|apparecchi\w*|scatolett\w+|cos[oa]|qualcosa|device|box|something))"
+)
+_GADGET = re.compile(
+    rf"\b{_THING}\b[^.?!\n]{{0,40}}\b(?:che|that|which|per|to)\b[^.?!\n]{{0,60}}\b{_ALONE}\b|"
+    r"\bprogramma\b[^.?!\n]{0,40}\b(?:metter|caricar)(?:ci|gli|lo|e)\b[^.?!\n]{0,20}\b(?:dentro|sopra|scheda)\b|"
+    r"\b(?:program|code|software) (?:to put|that goes|to load) (?:in|on|inside|into)\b[^.?!\n]{0,20}\b(?:it|board)\b",
+    re.IGNORECASE,
+)
 # Case counts for the units: "5 A" is a current, "5 a settembre" is not.
 _CALCULATION = re.compile(
     r"\b(?i:dimension(a|are|amento|iamo)|unit[àa] di misura|units? of measure|potenza dissipata|"
@@ -47,11 +61,13 @@ _CALCULATION = re.compile(
     r"trasmissione del calore|termodinamica|thermodynamics)\b|"
     r"\d\s*(?:[kMGmunpµμ]?(?:ohm|Ohm|Ω|Hz|V|W|F|H|Pa|J|Wb|Nm|N|Wh)|[mk]?A|mAh|Ah)(?![A-Za-z0-9])"
 )
+_BOARD = re.compile(f"{_FIRMWARE.pattern}|{_GADGET.pattern}", re.IGNORECASE)
+_WIRED = re.compile(f"{_CIRCUIT.pattern}|{_GADGET.pattern}", re.IGNORECASE)
 TOOLS = {
     "calculate": (calculate, _CALCULATION, ()),
-    "simulate_circuit": (circuit, _CIRCUIT, (".cir", ".net", ".sp", ".asc", ".kicad_sch")),
+    "simulate_circuit": (circuit, _WIRED, (".cir", ".net", ".sp", ".asc", ".kicad_sch")),
     "simulate_digital": (digital, _DIGITAL, (".v", ".sv", ".vhd", ".vhdl")),
-    "build_firmware": (firmware, _FIRMWARE, (".ino",)),
+    "build_firmware": (firmware, _BOARD, (".ino",)),
 }
 
 # In every chat that can use tools: who has a problem of heat does not say "thermal resistance".
@@ -65,7 +81,11 @@ TIP = (
     "Work out physical quantities with calculate, which checks the units. For a circuit find the expected "
     "values first, then simulate it and compare: pass your values as expected. State units, and which numbers are calculated, simulated or from a "
     "document. A simulation is not a proof that the real circuit works or is safe: with mains voltage, "
-    "high current, lithium batteries or medical use, say that a qualified person must check it."
+    "high current, lithium batteries or medical use, say that a qualified person must check it. For something "
+    "the user will wire up, first write every wire of every part, power and ground included, with what a part "
+    "needs beside it (a pull-up, a diode); then follow the current from the supply and back to it, in each state "
+    "the program can put the switches and relays in: where it does not come back, nothing moves, and where both "
+    "ends meet, it is a short. The drawing shows those same wires. Compile the program before giving it."
 )
 
 

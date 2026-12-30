@@ -520,6 +520,36 @@ def test_other_hardware_does_not(tmp_path, text):
     assert "simulate_digital" not in _names(text, tmp_path)
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "vorrei fargli un aggeggio che apra da solo la finestrella quando fa troppo caldo",
+        "mi aiuti a costruire qualcosa che dia da mangiare ai pesci da solo mentre sono via?",
+        "ho già i pezzi, mi serve il programma da metterci dentro",
+        "I want to build a small box that waters my plants automatically",
+        "give me the code to load on it",
+    ],
+)
+def test_a_thing_that_works_by_itself_gets_the_compiler_and_the_circuit(tmp_path, text):
+    """Seen live: a greenhouse window that opens by itself. No word for a board, so the program was never
+    compiled, and the wiring given for the motor could not make it move."""
+    assert {"simulate_circuit", "build_firmware"} <= set(_names(text, tmp_path))
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "il telefono è un dispositivo che si spegne da solo, perché?",
+        "che programma devo mettere sul computer per le foto?",
+        "fammi qualcosa di buono per cena",
+        "a device that my phone finds automatically",
+        "il gadget che regalano con la rivista",
+    ],
+)
+def test_other_things_do_not(tmp_path, text):
+    assert _names(text, tmp_path) == []
+
+
 def test_the_sources_of_a_project_are_found_under_its_folders_and_in_its_zip(tmp_path):
     """A project in a zip, and a request that does not say what it is: nothing said it was digital."""
     import zipfile
