@@ -57,6 +57,26 @@ test("the menus of a chat and of a project have no English label left", () => {
   }
 });
 
+test("the buttons under code, tables and files of an answer speak the reader's language", async () => {
+  const locale = await import("../src/i18n/locales/it.ts");
+  const words = Object.values(locale)[0];
+  // Seen in Italian: "Copy table", "Enable word wrap" and "Save biblioteca.py" under every answer.
+  const italian = (text: string) => value(words, (PHRASES as Record<string, string>)[text]);
+  const labels = read("components/assistant-ui/table-labels.ts");
+  for (const text of ["Copy table", "Download table", "View fullscreen"]) {
+    assert.ok(labels.includes(`say("${text}")`), text);
+  }
+  const code = read("components/assistant-ui/markdown-text.tsx");
+  assert.match(code, /translations=\{tableLabels\}/);
+  for (const name of ["wrapLabel", "expandLabel"]) {
+    assert.equal(code.split(`{say(${name})}`).length - 1, 2, name);
+  }
+  assert.doesNotMatch(read("components/assistant-ui/sandbox-files-view.tsx"), /title=(\{`|")[A-Z]/);
+  for (const text of ["Enable word wrap", "Disable word wrap", "Expand code", "Collapse code", "Save {name}"]) {
+    assert.ok(italian(text) && italian(text) !== text, text);
+  }
+});
+
 test("inEnglish gives back the label as it was written", () => {
   assert.equal(inEnglish('<b aria-label={say("Pin")}>{say("Pin chat")}</b>'), '<b aria-label="Pin">Pin chat</b>');
   assert.equal(inEnglish('{say(pinned ? "Unpin" : "Pin")}'), '{pinned ? "Unpin" : "Pin"}');

@@ -7,6 +7,7 @@ import { say } from "@/i18n/say";
 import { openImageViewer } from "@/components/image-viewer";
 import { filesOpenInBrowser, openFileInBrowser } from "@/features/browser";
 import { useT } from "@/i18n";
+import { useTableLabels } from "./table-labels";
 import {
   ArtifactCard,
   readIncompleteInfo,
@@ -870,8 +871,8 @@ export function CodeBlockActions({
         {wrappable && <button
           type="button"
           className={ACTION_BUTTON_CLASS}
-          title={wrapLabel}
-          aria-label={wrapLabel}
+          title={say(wrapLabel)}
+          aria-label={say(wrapLabel)}
           aria-pressed={wrapped}
           onClick={() => {
             const next = !wrapped;
@@ -886,8 +887,8 @@ export function CodeBlockActions({
         {wrappable && (overflowing || expanded) && <button
           type="button"
           className={ACTION_BUTTON_CLASS}
-          title={expandLabel}
-          aria-label={expandLabel}
+          title={say(expandLabel)}
+          aria-label={say(expandLabel)}
           aria-expanded={expanded}
           onClick={() => {
             const next = !expanded;
@@ -1668,6 +1669,7 @@ function MarkdownTextRenderer({
       ]),
     [threadId, projectId],
   );
+  const tableLabels = useTableLabels();
   const searchImages = useMemo(
     () => parseSearchImagesSignature(searchImagesKey),
     [searchImagesKey],
@@ -1767,6 +1769,7 @@ function MarkdownTextRenderer({
             urlTransform={safeMarkdownUrl}
             controls={STREAMDOWN_CONTROLS}
             icons={MARKDOWN_TABLE_ICONS}
+            translations={tableLabels}
             shikiTheme={STREAMDOWN_SHIKI_THEME}
             BlockComponent={StreamdownBlock}
           >

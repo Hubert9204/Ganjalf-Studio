@@ -11,6 +11,7 @@ import { useCallback, useState } from "react";
 import { toast } from "sonner";
 
 import { useT } from "@/i18n";
+import { say } from "@/i18n/say";
 import { isTauri } from "@/lib/api-base";
 import { isDownloadCancelled } from "@/lib/native-files";
 import { cn } from "@/lib/utils";
@@ -62,7 +63,7 @@ function SandboxFileRow({
         type="button"
         onClick={save}
         disabled={busy}
-        title={`Save ${file.name}`}
+        title={say("Save {name}", { name: file.name })}
         className="btn-fill flex items-center gap-2 rounded-full px-2 py-1 text-xs text-foreground disabled:opacity-60"
       >
         <HugeiconsIcon icon={FileEmpty02Icon} className="size-3.5 shrink-0" />
@@ -94,7 +95,7 @@ function SandboxFolderLabel({
     return (
       <span
         className="text-xs font-medium text-muted-foreground"
-        title="Opening the folder needs the desktop app. In a browser, save a file with the button below."
+        title={say("Opening the folder needs the desktop app. In a browser, save a file with the button below.")}
       >
         {label}
       </span>
@@ -104,7 +105,7 @@ function SandboxFolderLabel({
     <button
       type="button"
       onClick={open}
-      title="Open the folder these files were written to"
+      title={say("Open the folder these files were written to")}
       className="flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
     >
       <HugeiconsIcon icon={FolderOpenIcon} className="size-3.5 shrink-0" />
