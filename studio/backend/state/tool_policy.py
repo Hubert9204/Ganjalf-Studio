@@ -197,6 +197,10 @@ def needs_tool_confirmation(
             is_high_risk, name, arguments, sandbox_level
         )
     if permission_mode == "auto":
+        if name == "edit_file":
+            from core.inference.new_file import adds_to_the_chat_folder
+            if adds_to_the_chat_folder(session_id, arguments):
+                return False
         return _classify(is_high_risk, name, arguments, sandbox_level)
     return True
 
