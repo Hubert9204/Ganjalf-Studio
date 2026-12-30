@@ -85,6 +85,7 @@ import { researchReplyOwners } from "@/components/assistant-ui/research-reply-ow
 import { Sources, SourcesGroup } from "@/components/assistant-ui/sources";
 import { UnreadPagesNote } from "@/components/assistant-ui/unread-pages-note";
 import { SourceCheck } from "@/features/source-check/source-check";
+import { AnswerFiles } from "@/components/assistant-ui/answer-files-view";
 import { SourceKindNote } from "@/features/source-check/source-kind-note";
 import {
   proplessSlot,
@@ -8861,6 +8862,7 @@ const AssistantMessage: FC = () => {
                     unstable_showEmptyOnNonTextEnd={false}
                   />
                 </PartsWithRoundTail>
+                <AnswerFiles />
                 <SourcesGroup />
                 <SourceKindNote />
                 <UnreadPagesNote />

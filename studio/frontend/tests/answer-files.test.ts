@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { answerFiles } from "../src/components/assistant-ui/answer-files.ts";
+
+const made = (toolName: string, files: [string, number][], sessionId = "s1") => ({
+  type: "tool-call",
+  toolName,
+  result: { text: "", sessionId, images: [], files: files.map(([name, size]) => ({ name, size })) },
+});
+const said = (text: string) => ({ type: "text", text });
+const names = (parts: Parameters<typeof answerFiles>[0]) =>
+  answerFiles(parts).flatMap(({ files }) => files.map(({ name, size }) => `${name} ${size}`));
+
+test("the files an answer says are ready are there to click", () => {
+  const parts = [
+    made("edit_file", [["registro.html", 10]]),
+    said("Ora la guida."),
+    made("python", [["guida-stampa.html", 20], ["demo.html", 5]]),
+    made("terminal", [["guida-stampa.html", 30]]),
+    said("Ecco fatto.\n\n## Il programma — `registro.html`\n\nLa guida è **guida-stampa.html**."),
+  ];
+  assert.deepEqual(names(parts), ["registro.html 10", "guida-stampa.html 30"]);
+});
+
+test("only what the closing words name, by its whole name", () => {
+  const files = made("python", [["guida.html", 1], ["conti/voti (1).csv", 2]]);
+  assert.deepEqual(names([said("Scrivo guida.html"), files, said("Finito.")]), []);
+  assert.deepEqual(names([files, said("In la-guida.html e guida.html.bak non c'è nulla.")]), []);
+  assert.deepEqual(names([files, said("I dati sono in voti (1).csv.")]), ["conti/voti (1).csv 2"]);
+});
+
+test("a file already linked or shown is not repeated, and other tools offer none", () => {
+  const files = made("python", [["grafico.png", 1], ["dati finali.csv", 2]]);
+  assert.deepEqual(
+    names([files, said("![g](grafico.png) grafico.png e [dati finali.csv](dati%20finali.csv)")]),
+    [],
+  );
+  assert.deepEqual(names([made("web_search", [["a.csv", 1]]), said("a.csv")]), []);
+  assert.deepEqual(names([{ type: "tool-call", toolName: "python", result: "a.csv" }, said("a.csv")]), []);
+});

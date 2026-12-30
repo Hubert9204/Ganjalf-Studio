@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { SANDBOX_FILE_TOOLS, type SandboxFile, isSandboxToolResult } from "./sandbox-files.ts";
+
+interface Part {
+  type?: string;
+  toolName?: string;
+  result?: unknown;
+  text?: string;
+}
+
+const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+/** Whether a text names a file, by itself: "guida.html", not "la-guida.html" nor "guida.html.bak". */
+const names = (text: string, name: string) =>
+  new RegExp(`(?<![\\p{L}\\p{N}_-])${escaped(name)}(?![\\p{L}\\p{N}_-]|\\.[\\p{L}\\p{N}])`, "iu").test(text);
+
+/** Whether it is already there to click: a link, or a picture shown in the text. */
+const linked = (text: string, name: string) =>
+  new RegExp(`\\]\\([^)\\n]*${escaped(encodeURI(name))}[)?#]|\\]\\([^)\\n]*${escaped(name)}[)?#]`, "iu").test(text);
+
+/**
+ * The files an answer hands over: made in this turn and named in its closing words. "The guide is ready:
+ * guida.html" gave nothing to click, and the file was in a closed card far above.
+ */
+export function answerFiles(parts: readonly Part[]): { sessionId: string; files: SandboxFile[] }[] {
+  const made = new Map<string, { sessionId: string; file: SandboxFile }>();
+  let closing = "";
+  for (const part of parts) {
+    if (part.type === "text") closing += `${part.text ?? ""}\n`;
+    if (part.type !== "tool-call") continue;
+    closing = "";
+    if (!SANDBOX_FILE_TOOLS.has(part.toolName ?? "") || !isSandboxToolResult(part.result)) continue;
+    const { sessionId, files } = part.result as { sessionId: string; files?: SandboxFile[] | null };
+    // The last time a file was written has its size.
+    for (const file of sessionId ? (files ?? []) : []) made.set(`${sessionId}\n${file.name}`, { sessionId, file });
+  }
+  const found = new Map<string, SandboxFile[]>();
+  for (const { sessionId, file } of made.values()) {
+    const name = file.name.slice(file.name.lastIndexOf("/") + 1);
+    if (!names(closing, name) || linked(closing, name)) continue;
+    found.set(sessionId, [...(found.get(sessionId) ?? []), file]);
+  }
+  return [...found].map(([sessionId, files]) => ({ sessionId, files }));
+}
