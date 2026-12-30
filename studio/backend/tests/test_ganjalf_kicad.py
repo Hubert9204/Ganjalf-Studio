@@ -185,7 +185,12 @@ def test_without_kicad_the_file_is_given_and_said_unchecked(check, monkeypatch):
     monkeypatch.setattr(programs, "find", lambda name: None)
     said = check(RIGHT)
     assert said["ok"] and "not checked by KiCad" in said["kicad"]
-    assert said["files"] == ["wiring/t/wiring.json", "wiring/t/t.kicad_sch", "wiring/t/parts.csv"]
+    assert said["files"] == [
+        "wiring/t/wiring.json",
+        "wiring/t/t.png",
+        "wiring/t/t.kicad_sch",
+        "wiring/t/parts.csv",
+    ]
     assert (check.folder / "wiring/t/parts.csv").read_text().splitlines()[
         1
     ] == "B1,supply 12 V 2 A,1"
@@ -216,8 +221,9 @@ def test_a_drawing_with_other_wires_is_not_given(check, monkeypatch):
     Fake(monkeypatch).change = lambda nets: nets.pop("GND")
     said = check(DRIP)
     assert "has not the wires that were checked: GND" in said["kicad"]
-    assert said["files"] == ["wiring/t/wiring.json"]
-    assert [p.name for p in (check.folder / "wiring/t").iterdir()] == ["wiring.json"]
+    # The picture is of the checked wires themselves: it does not come from KiCad.
+    assert said["files"] == ["wiring/t/wiring.json", "wiring/t/t.png"]
+    assert {p.name for p in (check.folder / "wiring/t").iterdir()} == {"wiring.json", "t.png"}
 
 
 def test_a_wrong_wiring_leaves_no_older_drawing(check, monkeypatch):

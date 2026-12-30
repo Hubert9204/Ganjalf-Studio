@@ -68,6 +68,7 @@ test("the label is in the user's language, the detail as it is", () => {
     "Compiling: led": "doingRun: led",
     "Working out: beam bending": "doingCalculate: beam bending",
     "Correcting the code": "doingFixCode…",
+    "Correcting the drawing": "doingFixDrawing…",
     "Checking the page before finishing": "doingCheckPage…",
     "The tool call was cut off by the output limit; asking for it again...": "doingAskAgain…",
     "Running agent: game-reviewer": "doingAgent: game-reviewer",

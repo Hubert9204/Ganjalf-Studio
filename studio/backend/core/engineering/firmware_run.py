@@ -713,6 +713,10 @@ def _summary(board: Board, most: int = 6) -> dict:
     return pins
 
 
+# time a program has, once switched on, to put its pins where it wants them (microseconds)
+STARTING = 1000
+
+
 def _judge(board: Board, expect: dict) -> Optional[str]:
     """None if it is as expected, else what was seen."""
     if "serial_has" in expect:
@@ -724,7 +728,8 @@ def _judge(board: Board, expect: dict) -> Optional[str]:
     else:
         start, stop = expect["from"], expect["to"]
         moments = [start, *(w for w, p, _ in board.events if p == pin and start < w <= stop), stop]
-    for at in moments:
+    # pinMode() before digitalWrite() drives the pin low for a few microseconds: "from the start" does not mean those
+    for at in sorted({max(at, STARTING) for at in moments}):
         value = board.value_at(pin, at)
         found = level(value)
         right = found == wanted or (

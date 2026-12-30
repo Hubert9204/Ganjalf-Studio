@@ -20,7 +20,7 @@ export function toolStatusKind(status: string): ToolStatusKind {
     return "queue";
   }
   // edit_file reports "Editing: name" and check_page "Checking page: name"; both are local, so no globe.
-  return status === "Correcting the code" || status.startsWith("Running") || status.startsWith("Editing") || status.startsWith("Checking page") || /^(?:Simulating|Compiling|Calculating|Working out): /.test(status)
+  return /^Correcting the (?:code|drawing)$/.test(status) || status.startsWith("Running") || status.startsWith("Editing") || status.startsWith("Checking page") || /^(?:Simulating|Compiling|Calculating|Working out): /.test(status)
     ? "terminal"
     : "web";
 }
@@ -52,6 +52,7 @@ const DOING = [
   // Said by the loop itself, llama_cpp.py: whole sentences, with no detail after them.
   [/^(?:Continuing (?:after a long thought|the answer)|The answer was repeating itself; continuing)\.\.\.$/, "chatUi.doingGoOn"],
   [/^Correcting the code$/, "chatUi.doingFixCode"],
+  [/^Correcting the drawing$/, "chatUi.doingFixDrawing"],
   [/^Checking the page before finishing$/, "chatUi.doingCheckPage"],
   [/^The tool call was cut off by the output limit; asking for it again\.\.\.$/, "chatUi.doingAskAgain"],
 ] as const;

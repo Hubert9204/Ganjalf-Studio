@@ -4,6 +4,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { PHRASES } from "../src/i18n/phrases.ts";
+
 // The section pulls in router, motion and hugeicons, so only its pure helpers are tested.
 import {
   type ApiRemoteAccessStatus,
@@ -351,6 +353,8 @@ test("every connector error the backend reports gets a next step", () => {
   ]) {
     const message = remoteAccessErrorMessage(error);
     assert.ok(message && message !== error, error);
+    // The owner reads it when the network does not work: in his own language.
+    assert.ok(PHRASES[message], message);
   }
   assert.equal(remoteAccessErrorMessage(null), null);
   assert.equal(

@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 from core.creative.apps import install as apps_install
-from core.engineering import firmware, firmware_install, programs, service
+from core.engineering import firmware, firmware_install, firmware_run, programs, service
 
 BLINK = """#include <Arduino.h>
 void setup() { pinMode(LED_BUILTIN, OUTPUT); }
@@ -362,6 +362,26 @@ def test_every_package_is_pinned_with_its_hash():
     assert f"platformio=={firmware_install.VERSION} \\" in pinned
     assert all(l.endswith("\\") for l in pinned)
     assert all("@" in one for one in (firmware_install.PLATFORM, *firmware_install.TOOLS))
+
+
+class _Seen(firmware_run.Board):
+    """A board that has already run: only what its pins did."""
+
+    def __init__(self, *events):
+        self.events, self.cycles = list(events), []
+
+
+@pytest.mark.parametrize("asked", [{"from": 0, "to": 9_000_000}, {"at": 0}])
+def test_the_microseconds_between_pin_mode_and_digital_write_fail_no_test(asked):
+    """pinMode(8, OUTPUT) and then digitalWrite(8, HIGH): the pin is low for four microseconds, and no relay moves."""
+    kept_off = {"pin": 8, "is": "HIGH", **asked}
+    assert firmware_run._judge(_Seen((0, 8, 0), (4, 8, 1)), kept_off) is None
+    # a relay that stays on for a tenth of a second at power-on is a defect, and so is one that is never let go
+    assert firmware_run._judge(_Seen((0, 8, 0), (100_000, 8, 1)), kept_off)
+    assert firmware_run._judge(_Seen((0, 8, 0)), kept_off)
+    # later on, even a short change counts
+    late = _Seen((0, 8, 1), (5_000_000, 8, 0), (5_000_004, 8, 1))
+    assert bool(firmware_run._judge(late, kept_off)) is ("to" in asked)
 
 
 @pytest.mark.skipif(not os.environ.get("GANJALF_TEST_PIO_HOME"), reason = "no real PlatformIO here")

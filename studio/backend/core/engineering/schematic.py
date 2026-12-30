@@ -80,7 +80,9 @@ def what_it_is(part: dict) -> str:
     """«pump 12 V 0.5 A», for the sheet and for the list of parts."""
     values = [f"{part[key]:g} {unit}" if isinstance(part[key], (int, float)) else f"{part[key]} {unit}"
               for key, unit in _UNITS.items() if part.get(key) not in (None, "")]  # fmt: skip
-    return " ".join([str(part.get("called") or part["type"]).replace("_", " "), *values])
+    return " ".join(
+        [str(part.get("label") or part.get("called") or part["type"]).replace("_", " "), *values]
+    )
 
 
 def _kind(part: dict, pin: str, outputs: set[str], grounded: set[str]) -> str:

@@ -34,7 +34,8 @@ STUDIO_FILE_TOOLS = frozenset(
 MOST = 8
 _KINDS = (
     "mp4|mov|webm|mkv|gif|wav|mp3|flac|ogg|m4a|png|jpg|jpeg|webp|svg|pdf|docx|pptx|xlsx|csv|zip|html|"
-    "step|stp|stl|3mf|dxf|glb|gltf|obj|hex|bin|elf|uf2|vcd"
+    "step|stp|stl|3mf|dxf|glb|gltf|obj|hex|bin|elf|uf2|vcd|"
+    "cpp|ino|kicad_sch|kicad_pcb"
 )
 _QUOTED = re.compile(rf'"([^"\n]{{1,400}}\.(?:{_KINDS}))"', re.IGNORECASE)
 _BARE = re.compile(rf"[^\s\"'`<>|*?()\[\]]{{1,400}}\.(?:{_KINDS})(?![\w/])", re.IGNORECASE)

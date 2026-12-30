@@ -78,6 +78,8 @@ def test_the_apps_own_previews_are_not_offered(monkeypatch, tmp_path):
     [
         ('{"file": "conti/profilo di velocità.png"}', "conti/profilo di velocità.png"),
         ("Saved firmware.hex.", "firmware.hex"),
+        ("Saved firmware/a/src/main.cpp.", "firmware/a/src/main.cpp"),
+        ("Saved wiring/a/a.kicad_sch.", "wiring/a/a.kicad_sch"),
         ("The part: `cad/mensola.step`, 12 faces", "cad/mensola.step"),
         ("Wrote (relazione.pdf)", "relazione.pdf"),
     ],

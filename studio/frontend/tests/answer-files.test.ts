@@ -41,3 +41,14 @@ test("a file already linked or shown is not repeated, and other tools offer none
   assert.deepEqual(names([made("web_search", [["a.csv", 1]]), said("a.csv")]), []);
   assert.deepEqual(names([{ type: "tool-call", toolName: "python", result: "a.csv" }, said("a.csv")]), []);
 });
+
+test("the drawing of the checked wires is handed over even when nobody names it, once", () => {
+  const files = made("check_wiring", [
+    ["wiring/a/wiring.json", 1],
+    ["wiring/a/a.png", 2],
+    ["wiring/a/a.kicad_sch", 3],
+    ["wiring/a/parts.csv", 4],
+  ]);
+  assert.deepEqual(names([files, said("Ecco i collegamenti.")]), ["wiring/a/a.png 2", "wiring/a/a.kicad_sch 3"]);
+  assert.deepEqual(names([files, said("![](wiring/a/a.png)")]), ["wiring/a/a.kicad_sch 3"]);
+});

@@ -567,6 +567,7 @@ from utils.process_lifetime import child_popen_kwargs as _child_popen_kwargs
 from utils.process_lifetime import is_signalable_pid as _is_signalable_pid
 from utils.process_lifetime import spawn_on_lifetime_thread as _spawn_on_lifetime_thread
 from core.inference import code_slips as _code_slips
+from core.inference import hand_drawing as _hand_drawing
 from core.inference import thought_loops as _thought_loops
 from core.inference.tool_call_parser import (
     BUDGET_EXHAUSTED_NUDGE,
@@ -41833,6 +41834,7 @@ class LlamaCppBackend:
         _slip_resumes = 0
         _silent_ends = 0
         _code_read_again = False
+        _drawing_read = False
         _language_slipped = False
         # A program that asks gets the answer as it comes.
         _language_kept = language_to_keep(_asked_messages) if thread_id else None
@@ -43805,6 +43807,41 @@ class LlamaCppBackend:
                             _accumulated_predicted_n += _it_s.get("predicted_n", 0)
                             yield {"type": "status", "text": ""}
                             yield {"type": "status", "text": "Plugin hook: keep working"}
+                            continue
+
+                        # Ganjalf: wires drawn by hand beside the checked ones (hand_drawing.py): once.
+                        _checked_picture = None
+                        if (
+                            thread_id
+                            and not _drawing_read
+                            and not _forced_tool_call_pending
+                            and not _suppress_visible_output
+                            and not (_loop_cut or continue_final_message or _slip_at >= 0)
+                            and _iter_finish_reason == "stop"
+                        ):
+                            _checked_picture = _hand_drawing.find(_stripped, conversation)
+                        if _checked_picture:
+                            _drawing_read = True
+                            append_assistant_turn(
+                                conversation,
+                                {"role": "assistant", "content": _stripped},
+                                continue_final_message = continue_final_message,
+                            )
+                            conversation.append(
+                                {
+                                    "role": "user",
+                                    "content": _hand_drawing.note(
+                                        _checked_picture, keep_to_language(_asked_messages)
+                                    ),
+                                }
+                            )
+                            _fu_w = _backfill_usage_from_timings(_iter_usage, _iter_timings) or {}
+                            _accumulated_completion_tokens += _fu_w.get("completion_tokens", 0)
+                            _it_w = _iter_timings or {}
+                            _accumulated_predicted_ms += _it_w.get("predicted_ms", 0)
+                            _accumulated_predicted_n += _it_w.get("predicted_n", 0)
+                            yield {"type": "status", "text": ""}
+                            yield {"type": "status", "text": "Correcting the drawing"}
                             continue
 
                         # Ganjalf: the code of the answer is read before the user copies it (code_slips.py): once,

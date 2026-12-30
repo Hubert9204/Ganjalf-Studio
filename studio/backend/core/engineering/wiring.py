@@ -16,7 +16,7 @@ import json
 import re
 from typing import Any, Optional
 
-from . import programs, schematic
+from . import connections, programs, schematic
 from .programs import EngineeringError
 
 AREA = "wiring"
@@ -62,7 +62,7 @@ TOOL = {
             "Check the wires of a device with a board, relays, motors, sensors: it follows the current in every state "
             "the pins and buttons can be in, and says which load runs and which way, what never runs, shorts, parts "
             "without supply or ground, overloaded pins, and pins the program uses that are not wired. Use it before "
-            "giving any wiring, drawing or shopping list, and draw exactly the wires it lists. Two pins are joined "
+            "giving any wiring or shopping list. It draws the picture of the wires itself. Two pins are joined "
             "when they have the same wire name. Low voltage only; it does not see heat, noise or starting currents."
         ),
         "parameters": {
@@ -80,7 +80,8 @@ TOOL = {
                         '{"VIN": "12V", "GND": "GND", "5V": "5V", "D7": "pump_in"}}, {"ref": "K1", "type": '
                         '"relay_module", "active": "LOW", "pins": {"VCC": "5V", "GND": "GND", "IN": "pump_in", "COM": '
                         '"12V", "NO": "pump+"}}, {"ref": "M1", "type": "pump", "volts": 12, "amps": 0.5, "pins": '
-                        '{"+": "pump+", "-": "GND"}}]. Types: '
+                        '{"+": "pump+", "-": "GND"}}]. label: what the user calls it, in their language ("pompa"), for '
+                        "the picture. Types: "
                         + "; ".join(
                             f"{name} ({', '.join((*need, *may))}{': ' if need and more else ''}{more})"
                             for name, (need, may, more) in PARTS.items()
@@ -170,8 +171,16 @@ def _read(given: Any) -> tuple[list[dict], list[str]]:
             left.append("NO or NC")
         if left:
             wrong.append(f"{ref} ({one.get('type')}): nothing is connected to {', '.join(left)}")
+        label = " ".join(str(one.get("label") or "").split())[:40]
         parts.append(
-            {**one, "ref": ref, "type": kind, "called": str(one.get("type")), "pins": pins}
+            {
+                **one,
+                "ref": ref,
+                "type": kind,
+                "called": str(one.get("type")),
+                "label": label,
+                "pins": pins,
+            }
         )
     return parts, wrong
 
@@ -615,6 +624,12 @@ def _asked(circuit: Circuit, states: Any, outputs: list[str]) -> list[dict]:
             for ref, want in expect.items()
             if how[ref] != want and not (want == "on" and how[ref] in ("forward", "reverse"))
         ]
+        silent = [pin for pin in outputs if pin not in pins]
+        if failed and silent:
+            failed.append(
+                f"no level was given for {', '.join(silent)} in this state: pins says what the program puts there, not only "
+                "what it reads"
+            )
         failed += _faults(circuit, found)
         told.append({"state": str(one.get("name") or _named(pins, pressed)), "passed": not failed, "loads": how}
                     | ({"failed": failed} if failed else {}))  # fmt: skip
@@ -698,7 +713,9 @@ def simulate(
         "parts": [f"{p['ref']}: {p['called']}" for p in parts],
         "files": [f"{AREA}/{kept.name}/wiring.json"],
     }
-    programs.remove(kept, "*.kicad_sch", "*.pdf", "parts.csv")  # never of other wires than these
+    programs.remove(
+        kept, "*.kicad_sch", "*.pdf", "*.png", "parts.csv"
+    )  # never of other wires than these
     if answer["ok"]:
         try:
             drawn = schematic.make(kept, workdir, parts, outputs, fed, cancel_event)
@@ -710,6 +727,11 @@ def simulate(
         if isinstance(said, dict) and said["erc_errors"]:
             wrong += [f"KiCad (ERC): {one}" for one in said["erc_errors"]]
             answer["ok"] = False
+    if answer["ok"]:
+        connections.picture(parts, kept / f"{kept.name}.png")
+        answer["picture"] = f"{AREA}/{kept.name}/{kept.name}.png"
+        answer["files"].insert(1, answer["picture"])
+        answer["table"] = connections.listed(parts)
     if notes:
         answer["advice"] = notes
     if states:
@@ -726,8 +748,10 @@ def simulate(
         )
     else:
         answer["next"] = (
-            "Every load does what was asked, on paper. The schematic among the files is drawn from these very wires: give "
-            "that one. In a guide of your own use these wires and parts and no others, and tell the user that the parts "
-            "themselves, heat and starting currents were not checked."
+            "Every load does what was asked, on paper. Show the user the picture, with the line "
+            f"![]({answer['picture']}) in your answer, and under it the table, its headings and names in their language. "
+            "Draw no wires yourself, neither with characters nor in a diagram: a drawing of yours was not checked. In a "
+            "guide use the same picture, these parts and no others. Say that the parts themselves, heat and starting "
+            "currents were not checked."
         )
     return answer

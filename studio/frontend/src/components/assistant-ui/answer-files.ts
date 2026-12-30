@@ -21,10 +21,11 @@ const linked = (text: string, name: string) =>
 
 /**
  * The files an answer hands over: made in this turn and named in its closing words. "The guide is ready:
- * guida.html" gave nothing to click, and the file was in a closed card far above.
+ * guida.html" gave nothing to click, and the file was in a closed card far above. The drawing of the wires that
+ * were checked is handed over also when the answer does not name it: another one in its place is not checked.
  */
 export function answerFiles(parts: readonly Part[]): { sessionId: string; files: SandboxFile[] }[] {
-  const made = new Map<string, { sessionId: string; file: SandboxFile }>();
+  const made = new Map<string, { sessionId: string; file: SandboxFile; always?: boolean }>();
   let closing = "";
   for (const part of parts) {
     if (part.type === "text") closing += `${part.text ?? ""}\n`;
@@ -33,12 +34,15 @@ export function answerFiles(parts: readonly Part[]): { sessionId: string; files:
     if (!SANDBOX_FILE_TOOLS.has(part.toolName ?? "") || !isSandboxToolResult(part.result)) continue;
     const { sessionId, files } = part.result as { sessionId: string; files?: SandboxFile[] | null };
     // The last time a file was written has its size.
-    for (const file of sessionId ? (files ?? []) : []) made.set(`${sessionId}\n${file.name}`, { sessionId, file });
+    for (const file of sessionId ? (files ?? []) : []) {
+      const always = part.toolName === "check_wiring" && /\.(?:png|pdf|kicad_sch)$/.test(file.name);
+      made.set(`${sessionId}\n${file.name}`, { sessionId, file, always });
+    }
   }
   const found = new Map<string, SandboxFile[]>();
-  for (const { sessionId, file } of made.values()) {
+  for (const { sessionId, file, always } of made.values()) {
     const name = file.name.slice(file.name.lastIndexOf("/") + 1);
-    if (!names(closing, name) || linked(closing, name)) continue;
+    if (!(always || names(closing, name)) || linked(closing, name)) continue;
     found.set(sessionId, [...(found.get(sessionId) ?? []), file]);
   }
   return [...found].map(([sessionId, files]) => ({ sessionId, files }));
