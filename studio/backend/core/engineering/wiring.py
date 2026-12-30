@@ -772,4 +772,13 @@ def simulate(
             "guide use the same picture, these parts and no others. Say that the parts themselves, heat and starting "
             "currents were not checked."
         )
+    mains = [p["ref"] for p in parts if p["type"] == "supply" and _number(p, "volts", 5) > 60]
+    if mains:
+        # "A little light in the house", and a relay on 230 V beside the LED that did it already.
+        answer["next"] = (
+            f"MAINS VOLTAGE ({', '.join(mains)}). If the user asked for a small light, a sound or a notice, leave it out: "
+            "an LED with its resistor on a pin of the board, or a 5 V buzzer, needs no relay; check that instead. Only if "
+            "the thing itself works on the mains, say before the wires that this check knows nothing of insulation, "
+            f"earth and fuses, and that this side is for an electrician. {answer['next']}"
+        )
     return answer

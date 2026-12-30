@@ -304,3 +304,26 @@ def test_inputs_made_up_are_answered_with_the_ones_there_are(tmp_path):
     }
     said = json.loads(service.tool("engineering", call, str(tmp_path)).removeprefix("Error: "))
     assert said["not_an_input"] == [] and "buzzer" in json.dumps(said["inputs"])
+
+
+def test_mains_voltage_is_told_first_whatever_the_outcome(check):
+    """Seen live: "a little light in the house" came with a relay on 230 V, beside an LED that did it already."""
+    socket = {
+        "ref": "P1",
+        "type": "supply",
+        "volts": 230,
+        "amps": 10,
+        "pins": {"+": "live", "-": "zero"},
+    }
+    lamp = {
+        "ref": "L1",
+        "type": "lamp",
+        "volts": 230,
+        "amps": 0.05,
+        "pins": {"+": "lit", "-": "zero"},
+    }
+    parts = [socket, board(D7 = "r1") | {"usb": True}, relay("K1", "r1", COM = "live", NO = "lit"), lamp]
+    said = check(parts)
+    assert said["next"].startswith("MAINS VOLTAGE (P1). If the user asked for a small light")
+    assert "electrician" in said["next"]
+    assert "MAINS" not in check(RIGHT)["next"]
