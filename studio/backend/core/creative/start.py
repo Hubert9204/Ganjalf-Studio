@@ -22,7 +22,7 @@ logger = logging.getLogger(__name__)
 
 PREFIX = "project-"
 _FILM = re.compile(
-    r"\b(v[ií]d[eé]os?|videoclips?|films?|filmat[oi]|filmin[oi]|cortometragg(io|i)|spots?|trailers?|teasers?|"
+    r"\b(v[ií]d[eé]os?|videoclips?|vide(?:in|olin)[oi]|films?|filmat(?:in)?[oi]|filmin[oi]|cortometragg(io|i)|spots?|trailers?|teasers?|"
     r"reels?|commercials?|shorts?|vídeos?|filmpje|filmu|filmik|wideo|videolar|tanıtım)\b|видео|ролик|відео|"
     r"فيديو|ویدیو|סרטון|वीडियो|วิดีโอ|動画|ビデオ|영상|동영상|视频|影片|視頻",
     re.I,

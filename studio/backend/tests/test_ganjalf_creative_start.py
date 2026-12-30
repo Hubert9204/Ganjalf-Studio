@@ -29,6 +29,8 @@ FILM = (
     "text",
     [
         FILM,
+        "mi fai un filmatino di 15 secondi per gli auguri, con una musica allegra?",
+        "un videino per instagram con la musica",
         "I need a 30 second promo video for my bakery, with music and a voice-over",
         "Necesito un vídeo de 20 segundos para Instagram con música",
         "Ich brauche ein Video für meinen Laden, 20 Sekunden, mit Musik",
