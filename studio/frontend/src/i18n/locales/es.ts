@@ -423,6 +423,7 @@ export const es = {
     unsure: "No está claro: lee tú la página.",
     unread: "Esa página no se ha leído en este chat.",
     changed: "El documento cambió después de leerse aquí: vuelve a preguntar.",
+    unchecked: "Frases con una página, sin comprobar: {count}",
     misquoted: "El documento lo dice, pero las palabras entre comillas no son las suyas:",
     page: "(p. {page})",
     caution: "Lo hace el modelo en uso, que también puede equivocarse aquí. Para lo importante, abre la página.",

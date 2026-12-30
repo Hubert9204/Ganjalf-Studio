@@ -13,6 +13,7 @@ import {
   passagesOf,
   question,
   sentences,
+  sortedOf,
   withCurrent,
 } from "../src/features/source-check/claims.ts";
 
@@ -383,9 +384,102 @@ test("nothing is asked again of a no, of a number no page has, or of words that 
   assert.equal(askForTheRest(invented, reply("supported", FIRST_ONLY)), "");
 });
 
+const OVEN: [string, number, string] = [
+  "forno_qa.pdf",
+  2,
+  "Il forno non e' impermeabile. La camera e' in acciaio e arriva a 240 °C. The oven is not waterproof.",
+];
+const sorted = (text: string) => {
+  const { claims, unchecked } = sortedOf([[search(OVEN), said(text)]]);
+  return { claims: claims.map((one) => one.text), unchecked };
+};
+
+// What says "I quoted" in six languages, and what is then said of the oven: false, true, with a number, denied, mixed.
+const SPOKEN: Record<string, { before: string[]; facts: string[]; page: string }> = {
+  it: {
+    before: ["Ho riportato che", "Ho citato il manuale:", "Come ho indicato,", "Il valore che ho citato dice che", "Abbiamo usato la fonte:"],
+    facts: ["il forno è impermeabile", "la camera è in acciaio", "la camera arriva a 240 °C", "la camera arriva a 900 °C", "il forno non è impermeabile", "il forno è impermeabile e il valore è quello citato"],
+    page: "pagina 2",
+  },
+  en: {
+    before: ["I quoted that", "As I reported,", "The value I gave says that", "We used the manual:", "I used to think that"],
+    facts: ["the oven is waterproof", "the chamber is made of steel", "the chamber reaches 240 °C", "the oven is not waterproof", "the oven is waterproof and the value is the one I quoted"],
+    page: "page 2",
+  },
+  de: {
+    before: ["Ich habe angegeben, dass", "Wie ich zitiert habe:", "Wir haben das Handbuch verwendet:"],
+    facts: ["der Ofen wasserdicht ist", "die Kammer aus Stahl ist", "die Kammer 240 °C erreicht", "der Ofen nicht wasserdicht ist"],
+    page: "Seite 2",
+  },
+  fr: {
+    before: ["J'ai indiqué que", "J’ai cité le manuel :", "Comme nous avons donné la source,"],
+    facts: ["le four est étanche", "la chambre est en acier", "la chambre atteint 240 °C", "le four n'est pas étanche"],
+    page: "page 2",
+  },
+  es: {
+    before: ["He indicado que", "He citado el manual:", "Como hemos dado la fuente,"],
+    facts: ["el horno es impermeable", "la cámara es de acero", "la cámara alcanza 240 °C", "el horno no es impermeable"],
+    page: "página 2",
+  },
+  pt: {
+    before: ["Eu citei que", "Eu indiquei o manual:", "Como eu usei a fonte,"],
+    facts: ["o forno é impermeável", "a câmara é de aço", "a câmara atinge 240 °C", "o forno não é impermeável"],
+    page: "página 2",
+  },
+};
+
+test("a fact told in the first person is checked like any other, in six languages", () => {
+  for (const { before, facts, page } of Object.values(SPOKEN))
+    for (const start of ["", ...before])
+      for (const fact of facts)
+        for (const text of [`${start} ${fact} (${page}).`.trim(), `${start} ${fact}, ${page}.`.trim()])
+          assert.deepEqual(sorted(text), { claims: [text], unchecked: [] }, text);
+  // The thing is ours, not the answer: and languages with no list of their own are always checked.
+  for (const text of [
+    "The oven we used is waterproof (page 2).",
+    "Il forno che ho usato è impermeabile (pagina 2).",
+    "Il valore che ho citato non è quello di pagina 2.",
+    "Il valore che ho citato > quello di pagina 2, secondo il testo.",
+    "Podałem, że piec jest wodoodporny (strona 2).",
+    "Я указал, что печь водонепроницаема (страница 2).",
+  ])
+    assert.deepEqual(sorted(text).claims, [text], text);
+});
+
+test("what a first person says wrongly comes out wrong, and what it says rightly right", () => {
+  const judged = (text: string, verdict: string, quote: string) =>
+    judge(claimsOf([[search(OVEN), said(text)]])[0], reply(verdict, quote)).verdict;
+  assert.equal(judged("Ho riportato che il forno è impermeabile (pagina 2).", "contradicted", "Il forno non e' impermeabile"), "contradicted");
+  assert.equal(judged("Ho riportato che la camera arriva a 900 °C (pagina 2).", "supported", "arriva a 240 °C"), "numbers");
+  assert.equal(judged("Ho riportato che la camera arriva a 240 °C (pagina 2).", "supported", "La camera e' in acciaio e arriva a 240 °C"), "supported");
+});
+
+test("a fact in the line that opens a list is checked, the line that only opens it is not", () => {
+  for (const fact of ["Il forno è impermeabile, come dice pagina 2:", "The oven is not waterproof (page 2):", "Der Ofen ist wasserdicht (Seite 2):"])
+    assert.deepEqual(sorted(`${fact}\n- resiste alla pioggia battente`).claims, [fact, "resiste alla pioggia battente"]);
+  for (const opens of ["Dal manuale del forno, pagina 2:", "I limiti della camera sono questi (pagina 2):", "The limits of the oven are the following (page 2):"])
+    assert.deepEqual(sorted(`${opens}\n- resiste alla pioggia battente`), {
+      claims: ["resiste alla pioggia battente"],
+      unchecked: [opens],
+    });
+});
+
+test("no sentence that names a page disappears without a word", () => {
+  const few = ["Forno impermeabile (pagina 2).", "Il forno galleggia (pagina 2).", "Altro a pagina 2.", "Il valore che ho citato è quello di pagina 2."];
+  assert.deepEqual(sorted(few.join(" ")), { claims: [], unchecked: few });
+  const many = Array.from({ length: 30 }, (_, n) => `La camera numero ${n} del forno è in acciaio (pagina 2).`);
+  const { claims, unchecked } = sorted(many.join("\n"));
+  assert.deepEqual([...claims, ...unchecked], many);
+  // What names no page and no document was never said to be checked.
+  assert.deepEqual(sorted("La camera del forno è in acciaio."), { claims: [], unchecked: [] });
+});
+
 test("a sentence about the answer is not looked for in the page, one about the thing is", () => {
   const kept = (text: string) => claimsOf([[search(...TWO), said(text)]]).map((one) => one.text);
   for (const own of [
+    "Ho usato il numero di pagina 2 e quello di pagina 4.",
+    "He indicado el valor de la página 2.",
+    "Eu citei o valor da página 2.",
     "Il valore che ho citato è quello di pagina 2.",
     "The value I quoted is the one on page 2.",
     "Der Wert, den ich angegeben habe, steht auf Seite 2.",

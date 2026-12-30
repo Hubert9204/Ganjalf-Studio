@@ -423,6 +423,7 @@ export const cs = {
     unsure: "Není jasné: přečtěte si stranu sami.",
     unread: "Tato strana se v tomto chatu nečetla.",
     changed: "Dokument se po přečtení v tomto chatu změnil: zeptejte se znovu.",
+    unchecked: "Věty se stránkou, neověřené: {count}",
     misquoted: "Dokument to říká, ale slova v uvozovkách nejsou jeho:",
     page: "(s. {page})",
     caution: "Provádí to používaný model, který se může mýlit i zde. U důležitých věcí stranu otevřete.",

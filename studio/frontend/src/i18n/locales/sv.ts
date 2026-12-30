@@ -420,6 +420,7 @@ export const sv = {
     unsure: "Oklart: läs sidan själv.",
     unread: "Den sidan lästes inte i den här chatten.",
     changed: "Dokumentet ändrades efter att det lästes här: fråga igen.",
+    unchecked: "Meningar med en sida, inte kontrollerade: {count}",
     misquoted: "Dokumentet säger det, men orden inom citattecken är inte dess egna:",
     page: "(s. {page})",
     caution: "Görs av modellen som används, och den kan ha fel även här. Öppna sidan för det som är viktigt.",

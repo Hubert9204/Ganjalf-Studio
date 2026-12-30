@@ -71,7 +71,7 @@ interface Part {
 const MOST_CLAIMS = 24;
 const PASSAGE_CHARS = 6000;
 const FEWEST_WORDS = 4;
-const FEWEST_WITH_A_MEASURE = 2;
+const FEWEST_OF_A_FACT = 2;
 // A dot after these does not end a sentence.
 const SHORT =
   /(?:^|[\s(])(?:pagg?|pp?|págs?|figg?|eqq?|es|cap|sez|sec|nr?|no|vol|ed|art|cfr|cf|vs|tab|abb|vgl|bzw|str|стр|с|e\.g|i\.e)\.$/iu;
@@ -251,7 +251,18 @@ function names(said: string, filename: string): boolean {
   );
 }
 
-/** Enough words to be a sentence and not a title, fewer where it gives a measure. */
+// "The oven is waterproof, page 2 says:" says something before its list; "The limits are these, page 2:" does not.
+const IS =
+  /(?<![\p{L}\p{M}])(?:è|sono|era|erano|non|is|are|was|were|not|isn['’]t|aren['’]t|ist|sind|war|waren|nicht|kein|keine|est|sont|était|pas|es|son|está|están|no|é|são|não|jest|są|nie|är|inte|este|sunt|nu|является|не|є)(?![\p{L}\p{M}])(.*)$/iu;
+const POINTS_ON =
+  /^(?:quest[aeio]|quell[aeio]|seguent[ei]|the|these|those|this|following|as|follows|dies\p{L}*|folgend\p{L}*|die|der|das|suivant\p{L}*|ceux|celles|les|la|le|el|los|las|il|i|gli|l|siguientes?|estos|estas|seguintes?|os|a|ci|qui|here|hier|ici|aquí)$/iu;
+
+function saysWhatItIs(text: string): boolean {
+  const after = IS.exec(withoutPages(text, new Set(pagesInText(text)), measured))?.[1];
+  return (after?.match(/\p{L}{2,}/gu) ?? []).some((word) => !POINTS_ON.test(word));
+}
+
+/** Enough words to be a sentence and not a title, fewer where it gives a measure or says what a thing is. */
 function says(text: string): boolean {
   const words =
     text
@@ -259,20 +270,60 @@ function says(text: string): boolean {
       .match(/\p{L}{2,}/gu) ?? [];
   return (
     words.length >=
-    (quantitiesIn(text).some((one) => one.unit) ? FEWEST_WITH_A_MEASURE : FEWEST_WORDS)
+    (quantitiesIn(text).some((one) => one.unit) || saysWhatItIs(text) ? FEWEST_OF_A_FACT : FEWEST_WORDS)
   );
 }
 
 // "The value I quoted is the one of page 2" is about the answer: no page can say it, and it came out as not found.
-const OF_ITSELF =
-  /(?<!\p{L})(?:ho|abbiamo|i|i['’]ve|i have|we|we have|he|hemos|j['’]ai|nous avons|ich|wir|habe ich|haben wir|citei|usei)\s+(?:\p{L}+\s+)?(?:citat|riportat|indicat|usat|scelt|pres[oaie]\b|cited|quoted|used|gave|given|citado|indicado|usado|cité|indiqué|utilisé|zitiert|angegeben|verwendet)/iu;
-const MOST_OF_ITSELF = 11;
+// Told by every word it has, never by a phrase in it: "I quoted that the oven is waterproof" is about the oven. Each
+// language has who speaks, what was done with the source, and the only other words such a sentence may have. A word
+// of none of the lists, a "not" too, is something to check.
+const words = (list: string) => new Set(list.split(" "));
+const OF_ITSELF: { who: Set<string>; did: Set<string>; rest: Set<string> }[] = [
+  {
+    who: words("ho abbiamo"),
+    did: words("citato citata citati citate riportato riportata riportati riportate indicato indicata indicati indicate usato usata usati usate scelto scelta scelti scelte preso presa presi prese"),
+    rest: words("il lo la i gli le l un una uno che cui quello quella quelli quelle questo questa questi queste è sono di del dello della dei degli delle d da dal dalla a al alla in nel nella e qui viene vengono valore valori numero numeri dato dati cifra cifre citazione citazioni fonte fonti pagina pagine frase frasi documento manuale testo file pdf"),
+  },
+  {
+    who: words("i we"),
+    did: words("quoted cited reported indicated used gave given took taken chose chosen"),
+    rest: words("have ve a an the that which one ones this these those is are was were comes come from of on in to and here value values number numbers figure figures quote quotes quotation citation source sources page pages sentence sentences document manual text file pdf"),
+  },
+  {
+    who: words("ich wir"),
+    did: words("zitiert angegeben genannt verwendet benutzt genommen"),
+    rest: words("habe haben der die das den dem des ein eine einen ist sind steht stehen stammt stammen kommt kommen von vom aus auf in im zu und hier dieser diese dieses wert werte zahl zahlen angabe angaben zitat zitate quelle quellen seite seiten satz dokument handbuch text datei pdf"),
+  },
+  {
+    who: words("j nous"),
+    did: words("cité citée cités citées indiqué indiquée indiqués indiquées utilisé utilisée utilisés utilisées donné donnée donnés données repris reprise reprises"),
+    rest: words("ai avons le la les l un une des du de d que qu qui celui celle ceux celles ce cette ces est sont vient viennent à au aux dans en et ici valeur valeurs nombre nombres chiffre chiffres citation citations source sources page pages phrase document manuel texte fichier pdf"),
+  },
+  {
+    who: words("he hemos"),
+    did: words("citado citada citados citadas indicado indicada indicados indicadas usado usada usados usadas dado dada dados dadas tomado tomada tomados tomadas"),
+    rest: words("el la los las lo un una que de del en a al y este esta estos estas aquí es son está están viene vienen valor valores número números cifra cifras dato datos cita citas fuente fuentes página páginas frase documento manual texto archivo pdf"),
+  },
+  {
+    who: words("eu nós"),
+    did: words("citei citamos indiquei indicamos usei usamos dei demos"),
+    rest: words("o a os as um uma que de do da dos das em no na e este esta estes estas aqui é são está estão vem vêm valor valores número números dado dados citação citações fonte fontes página páginas frase documento manual texto arquivo pdf"),
+  },
+];
 
 function isAboutTheAnswer(claim: Claim): boolean {
-  return (
-    OF_ITSELF.test(claim.text) &&
-    (claim.text.match(/\p{L}+/gu) ?? []).length <= MOST_OF_ITSELF &&
-    numbersOf(claim).length === 0
+  let said = claim.text;
+  for (const { filename } of claim.passages) said = said.replaceAll(filename, " ");
+  said = withoutPages(said, new Set(claim.pages), measured).normalize("NFC").toLowerCase();
+  // A number, a formula or a sign, "the value I quoted > the one of page 2", says something of its own.
+  if (/[^\p{L}\s.,;:()'’"“”«»…-]/u.test(said)) return false;
+  const all = said.match(/\p{L}+/gu) ?? [];
+  return OF_ITSELF.some(
+    ({ who, did, rest }) =>
+      all.some((word) => who.has(word)) &&
+      all.some((word) => did.has(word)) &&
+      all.every((word) => who.has(word) || did.has(word) || rest.has(word)),
   );
 }
 
@@ -300,10 +351,18 @@ function withTheirSource(said: Said[], read: readonly Passage[]): Said[] {
   return out;
 }
 
+interface Sorted {
+  claims: Claim[];
+  /** The others that name a page: a title, a few words, one about the answer. Said to be unchecked, never left out
+   *  without a word: whatever picks the claims can be wrong about what is a fact. */
+  unchecked: string[];
+}
+
 /** The sentences of the last message that name a page of a document read in this chat, or the document. */
-export function claimsOf(messages: readonly (readonly Part[])[]): Claim[] {
+export function sortedOf(messages: readonly (readonly Part[])[]): Sorted {
   const read = passagesRead(messages.flat());
-  if (read.length === 0) return [];
+  const unchecked: string[] = [];
+  if (read.length === 0) return { claims: [], unchecked };
   const answer = (messages.at(-1) ?? [])
     .filter((part) => part.type === "text")
     .map((part) => part.text ?? "")
@@ -330,17 +389,28 @@ export function claimsOf(messages: readonly (readonly Part[])[]): Claim[] {
     const claim: Claim = { text, pages, passages, ...(decimal && { decimal }) };
     if (sourced && INTRODUCES.test(text) && (all[at + 1]?.indent ?? -1) > (indent ?? -1)) {
       above.push({ claim, indent: indent ?? -1 });
-      if (quantitiesIn(textOf({ ...claim, text: text.replace(PLACE, " ") })).length === 0) continue;
+      const values = quantitiesIn(textOf({ ...claim, text: text.replace(PLACE, " ") }));
+      if (values.length === 0 && !saysWhatItIs(text)) {
+        unchecked.push(text);
+        continue;
+      }
     }
-    if ((!sourced && (!source || head)) || !says(text) || isAboutTheAnswer(claim)) continue;
+    if (!sourced && (!source || head)) continue;
+    if (!says(text) || isAboutTheAnswer(claim)) {
+      unchecked.push(text);
+      continue;
+    }
     claims.push(
       sourced || !source
         ? claim
         : { ...claim, under: source.text, pages: source.pages, passages: source.passages },
     );
   }
-  return claims.slice(0, MOST_CLAIMS);
+  unchecked.push(...claims.slice(MOST_CLAIMS).map((one) => one.text));
+  return { claims: claims.slice(0, MOST_CLAIMS), unchecked };
 }
+
+export const claimsOf = (messages: readonly (readonly Part[])[]): Claim[] => sortedOf(messages).claims;
 
 export const passagesOf = (claims: readonly Claim[]): Passage[] => [
   ...new Set(claims.flatMap((claim) => claim.passages)),

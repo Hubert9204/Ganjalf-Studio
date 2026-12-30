@@ -6,7 +6,7 @@ import { useAui, useAuiState } from "@assistant-ui/react";
 import { type FC, useEffect, useMemo, useRef, useState } from "react";
 import { PROJECT_SOURCES_CHANGED_EVENT } from "@/features/rag/api/rag-api";
 import { checkClaims, currentClaims } from "./ask";
-import { type Judgement, type Verdict, claimsOf, heldBy } from "./claims";
+import { type Judgement, type Verdict, heldBy, sortedOf } from "./claims";
 
 const LABEL: Record<Verdict, TranslationKey> = {
   supported: "sourceCheck.supported",
@@ -46,11 +46,11 @@ export const SourceCheck: FC = () => {
   const thread = useAuiState(({ threadListItem }) => threadListItem.remoteId ?? threadListItem.id);
   const length = useAuiState(({ thread: shown }) => shown.messages.length);
   const running = useAuiState(({ message }) => message.status?.type === "running");
-  const claims = useMemo(() => {
-    if (running) return [];
+  const { claims, unchecked } = useMemo(() => {
+    if (running) return { claims: [], unchecked: [] };
     const messages = aui.thread().getState().messages;
     const at = messages.findIndex((message) => message.id === id);
-    return claimsOf([...messages.slice(0, at).map((message) => message.content), content]);
+    return sortedOf([...messages.slice(0, at).map((message) => message.content), content]);
   }, [aui, id, content, running]);
   const key = `${id}\n${claims.map((claim) => claim.text).join("\n")}`;
   const [found, setFound] = useState<Judgement[] | null>(null);
@@ -179,6 +179,20 @@ export const SourceCheck: FC = () => {
               </li>
             ))}
           </ul>
+          {unchecked.length > 0 && (
+            <details className="mt-1.5">
+              <summary className="cursor-pointer">
+                {t("sourceCheck.unchecked", { count: unchecked.length })}
+              </summary>
+              <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                {unchecked.map((one, at) => (
+                  <li key={`${at}-${one}`} className="break-words">
+                    {shorter(one)}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
           <p className="mt-1.5">{t("sourceCheck.caution")}</p>
         </>
       )}

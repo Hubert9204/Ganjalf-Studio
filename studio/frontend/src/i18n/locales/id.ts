@@ -423,6 +423,7 @@ export const id = {
     unsure: "Tidak jelas: baca sendiri halamannya.",
     unread: "Halaman itu tidak dibaca dalam obrolan ini.",
     changed: "Dokumen berubah setelah dibaca di sini: tanyakan lagi.",
+    unchecked: "Kalimat dengan halaman yang tidak diperiksa: {count}",
     misquoted: "Dokumen menyatakannya, tetapi kata-kata dalam tanda kutip bukan dari dokumen itu:",
     page: "(hal. {page})",
     caution: "Dilakukan oleh model yang dipakai, yang juga bisa keliru di sini. Untuk hal penting, buka halamannya.",

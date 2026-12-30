@@ -423,6 +423,7 @@ export const vi = {
     unsure: "Không rõ: hãy tự đọc trang đó.",
     unread: "Trang đó chưa được đọc trong cuộc trò chuyện này.",
     changed: "Tài liệu đã thay đổi sau khi được đọc ở đây: hãy hỏi lại.",
+    unchecked: "Câu có nêu trang, chưa kiểm tra: {count}",
     misquoted: "Tài liệu có nói vậy, nhưng những từ trong ngoặc kép không phải của tài liệu:",
     page: "(tr. {page})",
     caution: "Do mô hình đang dùng thực hiện và cũng có thể sai. Với điều quan trọng, hãy mở trang.",

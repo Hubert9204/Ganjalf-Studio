@@ -420,6 +420,7 @@ export const en = {
     unsure: "Not clear: read the page yourself.",
     unread: "That page was not read in this chat.",
     changed: "The document changed after it was read here: ask again.",
+    unchecked: "Sentences with a page, not checked: {count}",
     misquoted: "The document says so, but the words in quotation marks are not its own:",
     page: "(p. {page})",
     caution: "Made by the model in use: it can be wrong too. For what matters, open the page.",

@@ -423,6 +423,7 @@ export const ptBR = {
     unsure: "Não está claro: leia a página você mesmo.",
     unread: "Essa página não foi lida neste chat.",
     changed: "O documento mudou depois de ser lido aqui: pergunte novamente.",
+    unchecked: "Frases com uma página, não verificadas: {count}",
     misquoted: "O documento diz isso, mas as palavras entre aspas não são as dele:",
     page: "(p. {page})",
     caution: "Feito pelo modelo em uso, que também pode errar aqui. Para o que importa, abra a página.",

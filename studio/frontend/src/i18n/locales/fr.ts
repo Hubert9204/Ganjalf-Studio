@@ -423,6 +423,7 @@ export const fr = {
     unsure: "Pas clair : lisez la page vous-même.",
     unread: "Cette page n'a pas été lue dans ce chat.",
     changed: "Le document a changé après avoir été lu ici : reposez la question.",
+    unchecked: "Phrases avec une page, non vérifiées : {count}",
     misquoted: "Le document le dit, mais les mots entre guillemets ne sont pas les siens :",
     page: "(p. {page})",
     caution: "Fait par le modèle utilisé, qui peut aussi se tromper ici. Pour ce qui compte, ouvrez la page.",

@@ -423,6 +423,7 @@ export const pl = {
     unsure: "Niejasne: przeczytaj stronę samodzielnie.",
     unread: "Tej strony nie czytano w tym czacie.",
     changed: "Dokument zmienił się po przeczytaniu go tutaj: zapytaj ponownie.",
+    unchecked: "Zdania ze stroną, niesprawdzone: {count}",
     misquoted: "Dokument to mówi, ale słowa w cudzysłowie nie pochodzą z niego:",
     page: "(s. {page})",
     caution: "Sprawdza używany model, który i tu może się mylić. W ważnych sprawach otwórz stronę.",
