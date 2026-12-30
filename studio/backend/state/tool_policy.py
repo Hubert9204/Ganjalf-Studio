@@ -177,6 +177,9 @@ def needs_tool_confirmation(
         is_high_risk = is_high_risk or tools.is_high_risk_tool_call
         never_needs = never_needs or tools.never_needs_approval
     if _image_swap_may_evict(name):
+        if permission_mode in ("off", "auto"):
+            from core.inference.chat_media_swap import sure_refusal
+            return not sure_refusal()
         return True
     if not confirm_tool_calls or bypass_permissions or never_needs(name):
         return False

@@ -136,6 +136,33 @@ def default_image_model() -> Optional[str]:
         return None
 
 
+ERR_OTHER_LOADER = (
+    "Error: the chat model was loaded by another account, so this chat cannot unload it "
+    "for another model. Do not call this tool again: it would fail the same way. Tell the user "
+    "to make a picture on the Images page and a clip on the Video page, which wait for the "
+    "graphics card by themselves."
+)
+
+
+def sure_refusal() -> str:
+    """Why a picture asked now is refused whatever the user answers; "" when it may work.
+
+    A guest was asked three times for a permission that could not help. It is no consent: without the
+    user's yes the tool never unloads the chat model, whatever has changed since."""
+    from core.inference.media_chat_tools import media_chat_status
+
+    try:
+        if (
+            not swap_enabled()
+            or other_loader()[0]
+            or media_chat_status("text-to-image") is not None
+        ):
+            return ""
+    except Exception:  # noqa: BLE001 -- what cannot be told is asked
+        return ""
+    return ERR_OTHER_LOADER
+
+
 def other_loader() -> "tuple[bool, Any]":
     """(this chat may move the chat model, the account it goes back to when that is another one).
 
@@ -362,12 +389,7 @@ class StudioChat:
             )
         may_move, loader = other_loader()
         if not may_move:
-            raise SwapUnavailable(
-                "Error: the chat model was loaded by another account, so this chat cannot unload it "
-                "for another model. Do not call this tool again: it would fail the same way. Tell the user "
-                "to make a picture on the Images page and a clip on the Video page, which wait for the "
-                "graphics card by themselves."
-            )
+            raise SwapUnavailable(ERR_OTHER_LOADER)
         identity = loaded_identity()
         launch = launch_to_replay(llama)
         if identity is None or launch is None:

@@ -898,3 +898,36 @@ def test_eviction_requires_consent_independent_of_permission_mode(
     assert needs_tool_confirmation(**options, arguments = {"prompt": "cat"})
     monkeypatch.setattr(swap, "swap_enabled", lambda: False)
     assert not needs_tool_confirmation(**options, arguments = {"prompt": "cat"})
+
+
+@pytest.mark.parametrize("mode", ["auto", "off"])
+def test_nobody_is_asked_for_what_is_refused_anyway(monkeypatch, tmp_path, mode):
+    """A guest whose chat uses a model somebody else loaded said yes three times, for three refusals."""
+    from core.inference import generate_image_tool as tool
+    from state.tool_policy import needs_tool_confirmation
+
+    options = dict(
+        permission_mode = mode,
+        bypass_permissions = False,
+        confirm_tool_calls = True,
+        name = "generate_image",
+        arguments = {"prompt": "cat"},
+    )
+    unloaded = []
+    monkeypatch.setattr(tool, "_run_with_swap", lambda *a, **k: unloaded.append(1) or "swapped")
+    monkeypatch.setattr(media_chat_tools, "server_loop", lambda: object())
+    monkeypatch.setattr(media_chat_tools, "media_chat_status", lambda task: None)
+    monkeypatch.setattr(swap, "swap_enabled", lambda: True)
+    monkeypatch.setattr(swap, "other_loader", lambda: (False, None))
+    assert not needs_tool_confirmation(**options)
+    assert (
+        tool.run_generate_image({"prompt": "cat"}, workdir = str(tmp_path)) == swap.ERR_OTHER_LOADER
+    )
+    # The model became this account's in the meantime: still nothing is unloaded without a yes.
+    monkeypatch.setattr(swap, "other_loader", lambda: (True, None))
+    assert needs_tool_confirmation(**options)
+    said = tool.run_generate_image({"prompt": "cat"}, workdir = str(tmp_path))
+    assert "requires explicit user approval" in said and not unloaded
+    # What cannot be told is asked.
+    monkeypatch.setattr(swap, "other_loader", lambda: 1 / 0)
+    assert needs_tool_confirmation(**options)

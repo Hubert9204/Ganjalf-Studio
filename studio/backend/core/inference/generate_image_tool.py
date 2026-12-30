@@ -235,6 +235,8 @@ def _run(
         if not chat_media_swap.swap_enabled():
             return ERR_NOT_LOADED
         if not swap_approved:
+            if refused := chat_media_swap.sure_refusal():
+                return refused
             return "Error: switching from the chat model to an image model requires explicit user approval. Continue without generating an image unless the user requested one."
         return _run_with_swap(arguments, prompt, workdir, cancel_event, timeout, account, loop)
     if not offers_txt2img(status):
