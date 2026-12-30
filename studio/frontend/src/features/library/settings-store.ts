@@ -192,15 +192,49 @@ function inSeries(id: string): string | null {
 const isToolNote = (path: string): boolean =>
   /^(?:firmware|wiring|mechanics|fluids|thermal|circuits|hdl|kicad)\/[^/]+\/(?:model|wiring|pins|tests)\.json$|^firmware\/[^/]+\/(?:platformio\.ini|files\.txt)$/.test(path);
 
+const GENERATED_COPY =
+  /^assets\/generated\/(?:images|voice|music|video)\/(?<kind>image|voice|music|video)-(?<day>\d{8})-(?<time>\d{6})-\w+\.\w+$/;
 /** The copy a film's project keeps of a picture, a line of the voice, a music or a clip made here: the thing itself is
  * there already, once. */
 const isGeneratedCopy = (path: string): boolean =>
-  /^assets\/generated\/(?:images\/image|voice\/voice|music\/music|video\/video)-\d{8}-\d{6}-\w+\.\w+$/.test(path);
+  GENERATED_COPY.test(path);
+
+interface Made {
+  id: string;
+  createdAt?: number;
+  contentType?: string;
+}
+
+const COPIED_WITHIN_MS = 60_000;
+/** The pictures, voices and clips of the galleries that went into a film: made here, and copied into its project a
+ * moment later, at the time that is in the name of the copy. */
+function partsOfFilms(all: readonly Made[], films: ReadonlySet<string>): Set<string> {
+  const parts = new Set<string>();
+  const made = all.filter(({ id }) => !(id.startsWith("sandbox:") || id.startsWith("upload:")));
+  for (const { id } of all) {
+    const at = inChatFolder(id);
+    const copy = at && films.has(at.folder) ? GENERATED_COPY.exec(at.path)?.groups : undefined;
+    if (!copy) continue;
+    const [y, mo, d, h, mi, s] = `${copy.day}${copy.time}`.match(/^(\d{4})(..)(..)(..)(..)(..)$/)?.slice(1).map(Number) ?? [];
+    const when = Date.UTC(y, mo - 1, d, h, mi, s);
+    const type = copy.kind === "voice" || copy.kind === "music" ? "audio/" : `${copy.kind}/`;
+    let nearest: Made | undefined;
+    let least = COPIED_WITHIN_MS;
+    for (const one of made) {
+      const apart = Math.abs((one.createdAt ?? Number.NaN) - when);
+      if (!one.contentType?.startsWith(type) || parts.has(one.id) || !(apart <= least)) continue;
+      nearest = one;
+      least = apart;
+    }
+    if (nearest) parts.add(nearest.id);
+  }
+  return parts;
+}
 
 /** What Suggested shows by itself. What a compiler left in a chat's folder, and what a film is made of,
  * are under All: `all` says which folders have a film's project. */
 export function worthSuggesting(
-  all: readonly { id: string }[],
+  all: readonly Made[],
 ): (item: { id: string }) => boolean {
   const films = new Set<string>();
   const series = new Map<string, number>();
@@ -210,9 +244,10 @@ export function worthSuggesting(
     const one = inSeries(id);
     if (one) series.set(one, (series.get(one) ?? 0) + 1);
   }
+  const parts = partsOfFilms(all, films);
   return ({ id }) => {
     const at = inChatFolder(id);
-    if (!at) return true;
+    if (!at) return !parts.has(id);
     if (isBuildLeftover(at.path) || isAppPreview(at.path) || isToolNote(at.path)) return false;
     // The frames of a film drawn one by one: twenty-five of them, and nothing else to be seen.
     if ((series.get(inSeries(id) ?? "") ?? 0) >= MANY_ALIKE) return false;

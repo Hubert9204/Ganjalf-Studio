@@ -65,9 +65,32 @@ _ONE = (
 _INVENTED = re.compile(
     rf"(?<!\w)(?:{_ONE})(?:\s+|(?<=['’]))(?:[\w'’,-]+\s+){{0,3}}?(?:{_KINDS})(?!\w)", re.IGNORECASE
 )
+# "Write me the monologue of an old sailor": the article says nothing, the verb does. "Write the history of Rome" and
+# "the monologue of Hamlet" are there already, and are to be told right.
+_MADE = re.compile(
+    r"(?<!\w)(?:scriv\w+|invent\w*|improvvis\w+|compon\w+|crea(?:mi)?|write|compose|make up|improvise|schreib\w*|erfind\w*|dichte|"
+    r"écri\w+|compos\w+|escrib\w+|escrev\w+|cri[ae])\s+(?:me\s+|mir\s+|moi\s+)?(?:il|lo|la|l['’]|the|der|die|das|den|le|el|o|a)\s*"
+    r"(?:[\w'’,-]+\s+){0,2}?(?:poesia|filastrocc\w+|fiaba|favola|monolog\w+|dialog\w+|copione|sceneggiatura|canzone|sonetto|"
+    r"barzelletta|incipit|sketch|poem|monologue|dialogue|screenplay|song|sonnet|limerick|joke|gedicht|märchen|drehbuch|"
+    r"lied|witz|poème|scénario|chanson|poema|guion|guión|canción|monólogo|diálogo|roteiro|canção)(?!\w)"
+    r"(?!\s+(?:di|del|della|dell['’]|d['’]|da|of|by|from|von|aus|de|du)\s*(?-i:[A-ZÀ-Þ«\"“]))",
+    re.IGNORECASE,
+)
+# Somebody who hesitates, asked for in so many words.
+_WAVERS = re.compile(
+    r"(?<!\w)(?:si (?:corregge|confonde|contraddice|impappina)|ci ripensa|cambia idea|esita\w*|balbett\w+|tentenn\w+|"
+    r"corrects? (?:him|her|it|them)sel\w+|contradicts? (?:him|her|it|them)sel\w+|hesitat\w+|stutters?|stammers?|changes? (?:his|her|their) mind|"
+    r"(?:korrigiert|widerspricht|verbessert) sich|zögert|stottert|se (?:corrige|contredit|contradice|confunde|reprend)|hésite\w*|"
+    r"bégaie|duda|vacila|titubea|tartamudea|gagueja|hesita)(?!\w)",
+    re.IGNORECASE,
+)
 # A story of somebody else's, to be told right.
 _OF_OTHERS = re.compile(
     r"riassu|sintetizz|spieg|analizz|summar|explain|analy[sz]|zusammenfass|fasse|erklär|résum|expliqu|analyse|resum|explic|analiz|analis",
+    re.IGNORECASE,
+)
+_WRITTEN = re.compile(
+    rf"(?<!\w)(?:{_KINDS}|scriv\w+|raccont\w+|write|tell|schreib\w*|erzähl\w*|écri\w+|raconte\w*|escrib\w+|cuent\w+|escrev\w+)(?!\w)",
     re.IGNORECASE,
 )
 _FEW_WORDS, _ASKED_BEFORE = 12, 4
@@ -77,7 +100,11 @@ def invented(messages) -> bool:
     """Whether the user asked for something made up. A few words, "longer, please", are about what was asked before."""
     asked = [_text_of(one) for one in messages if one.get("role") == "user"]
     for text in reversed(asked[-_ASKED_BEFORE:]):
-        if _INVENTED.search(text):
+        if (
+            _INVENTED.search(text)
+            or _MADE.search(text)
+            or (_WAVERS.search(text) and _WRITTEN.search(text))
+        ):
             return not _OF_OTHERS.search(text)
         if len(text.split()) > _FEW_WORDS:
             return False

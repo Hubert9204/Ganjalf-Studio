@@ -218,6 +218,24 @@ def thumbnail(video_id: str) -> Optional[bytes]:
     return first_frame_webp(path)
 
 
+_FADE_FRAMES = 90
+
+
+def _first_with_something(frames):
+    """The picture to show for a clip: a film that fades in from black was a black square. Where nothing shows in the
+    first frames, the first."""
+    first = None
+    for at, frame in enumerate(frames):
+        image = frame.to_image()
+        first = first or image
+        darkest, lightest = image.convert("L").resize((32, 32)).getextrema()
+        if lightest - darkest >= 40:
+            return image
+        if at + 1 >= _FADE_FRAMES:
+            break
+    return first
+
+
 def first_frame_webp(
     source: Union[Path, BinaryIO],
     width: int = _THUMBNAIL_WIDTH,
@@ -226,7 +244,7 @@ def first_frame_webp(
     max_pixels: Optional[int] = None,
     max_height: Optional[int] = None,
 ) -> bytes:
-    """First frame as WebP; forced container reads only the stream. max_pixels refuses before decode."""
+    """First frame that shows something as WebP; forced container reads only the stream. max_pixels refuses before decode."""
     import io
 
     try:
@@ -248,10 +266,9 @@ def first_frame_webp(
                 if stream.width * stream.height > max_pixels:
                     raise RuntimeError(f"{stream.width}x{stream.height} is too large to thumbnail.")
                 stream.codec_context.options = {"max_pixels": str(max_pixels)}
-            frame = next(src.decode(stream), None)
-            if frame is None:
+            image = _first_with_something(src.decode(stream))
+            if image is None:
                 raise RuntimeError("Thumbnail generation failed: the clip has no decodable frames.")
-            image = frame.to_image()
             scale = min(1, width / image.width, (max_height or width * 4) / image.height)
             if scale < 1:
                 image = image.resize(

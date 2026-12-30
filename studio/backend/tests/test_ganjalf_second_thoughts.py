@@ -192,3 +192,41 @@ def test_a_story_asked_for_goes_to_the_end_with_its_hesitations(monkeypatch):
         )
         assert len(payloads) == times
         assert (_shown(events) == story) is (times == 1)
+
+
+@pytest.mark.parametrize(
+    "asked",
+    [
+        # Seen live: broken in two by the check, which then had it look up what a cask is.
+        "scrivimi il monologo di un vecchio marinaio che racconta una tempesta: si confonde, si corregge di continuo, ci ripensa. una pagina",
+        "scrivi la filastrocca del gatto distratto",
+        "inventa il dialogo fra la luna e un gatto",
+        "scrivimi il discorso di un sindaco che si confonde e cambia idea a ogni frase",
+        "write the monologue of an old sailor who corrects himself all the time",
+        "write me the song of a lazy cat",
+        "schreib mir den Monolog eines alten Seemanns, er widerspricht sich ständig",
+        "écris le monologue d'un vieux marin qui se reprend sans cesse",
+        "escribe el monólogo de un viejo marinero",
+        "escreve o monólogo de um velho marinheiro que hesita",
+    ],
+)
+def test_something_to_be_written_is_known_by_the_verb_too(asked):
+    assert second_thoughts.invented([{"role": "user", "content": asked}])
+
+
+@pytest.mark.parametrize(
+    "asked",
+    [
+        "scrivi la storia di Roma dalle origini",
+        "scrivimi il monologo di Amleto",
+        "scrivi il dialogo della Natura e di un Islandese spiegandolo",
+        "write the monologue of Hamlet",
+        "schreib das Lied von Schiller auf",
+        "chi si corregge di più fra i due testimoni del processo?",
+        "il termostato esita prima di partire, perché?",
+        "raccontami tutti gli atti e le scene del flauto magico di mozart, chi canta cosa",
+        "elencami tutti i papi dell'ottocento e del novecento, con una riga su ognuno",
+    ],
+)
+def test_what_is_there_already_is_still_checked(asked):
+    assert not second_thoughts.invented([{"role": "user", "content": asked}])

@@ -2665,6 +2665,35 @@ def test_video_upload_thumbnail_is_its_first_frame(client):
     assert _thumbnail_size(client, clip) == (64, 48)
 
 
+def test_the_thumbnail_of_a_clip_that_fades_in_is_not_black(client):
+    """A film that opens on black was a black square in the Library."""
+    av = pytest.importorskip("av")
+    np = pytest.importorskip("numpy")
+    from PIL import Image
+
+    def clip(frames: int, lit_from: int) -> bytes:
+        buf = io.BytesIO()
+        with av.open(buf, mode = "w", format = "mp4") as out:
+            stream = out.add_stream("libx264", rate = 24)
+            stream.width, stream.height, stream.pix_fmt = 64, 48, "yuv420p"
+            for index in range(frames):
+                pixels = np.zeros((48, 64, 3), dtype = np.uint8)
+                if index >= lit_from:
+                    pixels[:, 32:] = 220
+                out.mux(stream.encode(av.VideoFrame.from_ndarray(pixels, format = "rgb24")))
+            out.mux(stream.encode())
+        return buf.getvalue()
+
+    def brightest(data: bytes) -> int:
+        [item_id] = _upload(client, ("clip.mp4", data, "video/mp4"))
+        shown = Image.open(io.BytesIO(_thumbnail(client, item_id).content))
+        return shown.convert("L").getextrema()[1]
+
+    assert brightest(clip(40, 24)) > 150
+    # Dark for longer than a fade lasts, or all along: the first frame, as before.
+    assert brightest(clip(130, 120)) < 40 and brightest(clip(5, 9)) < 40
+
+
 def test_what_is_not_a_small_raster_or_clip_has_no_thumbnail(client, monkeypatch):
     from PIL import Image
 

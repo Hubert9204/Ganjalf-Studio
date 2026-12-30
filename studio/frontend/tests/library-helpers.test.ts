@@ -424,6 +424,36 @@ test("Suggested shows the films delivered and not what they are made of", () => 
   ]);
 });
 
+test("Suggested leaves out the voices and pictures that went into a film", () => {
+  // Seen live: fourteen lines of a voice beside one film.
+  const at = Date.UTC(2026, 11, 30, 18, 55, 1);
+  const items = [
+    { ...chatFile("creative.json"), createdAt: at },
+    chatFile("assets/generated/voice/voice-20261230-185501-44e6fd.wav"),
+    chatFile("assets/generated/voice/voice-20261230-185510-54e6fd.wav"),
+    chatFile("assets/generated/images/image-20261230-185501-64e6fd.png"),
+    { id: "audio:line-1", createdAt: at - 2000, contentType: "audio/wav" },
+    { id: "audio:line-2", createdAt: at + 7000, contentType: "audio/wav" },
+    { id: "image:scene", createdAt: at - 4000, contentType: "image/png" },
+    // One more than the copies, one of another hour, one of the user's: they are not of the film.
+    { id: "audio:mine", createdAt: at + 40_000, contentType: "audio/wav" },
+    { id: "audio:before", createdAt: at - 3_600_000, contentType: "audio/wav" },
+    { id: "upload:song.wav", createdAt: at, contentType: "audio/wav" },
+    chatFile("deliver/lume.mp4"),
+    // A copy in a folder that has no film.
+    chatFile("assets/generated/music/music-20261230-120000-44e6fd.wav", "chat-b"),
+    { id: "audio:tune", createdAt: Date.UTC(2026, 11, 30, 12), contentType: "audio/wav" },
+  ];
+  assert.deepEqual(suggested(items), [
+    "audio:mine",
+    "audio:before",
+    "upload:song.wav",
+    "deliver/lume.mp4",
+    "assets/generated/music/music-20261230-120000-44e6fd.wav",
+    "audio:tune",
+  ]);
+});
+
 test("Suggested leaves out the numbered frames of a film, and keeps a few numbered pictures", () => {
   const frames = Array.from({ length: 25 }, (_, n) => chatFile(`frames/f${String(n).padStart(4, "0")}.png`));
   const items = [
