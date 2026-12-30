@@ -38,6 +38,9 @@ _QUOTED = re.compile(rf'"([^"\n]{{1,400}}\.(?:{_KINDS}))"', re.IGNORECASE)
 _BARE = re.compile(rf"[^\s\"'`<>|*?()\[\]]{{1,400}}\.(?:{_KINDS})(?![\w/])", re.IGNORECASE)
 # What the pipeline makes to look at, not to hand over.
 _WORK = ("qc/", "renders/", ".ganjalf/")
+# What an ArtCraft app shows of its page after each call (suite._preview). A leaflet of four pages ended with
+# fifteen of them on the page, and the PDF somewhere among them.
+_PREVIEW = re.compile(r"assets/generated/suite/preview-\d+-\d+\.png")
 
 
 def _named(text: str) -> list[str]:
@@ -60,7 +63,7 @@ def offered(result: str, workdir: str, since: float) -> list[str]:
         # A second of slack: a file system can keep whole seconds.
         new = max(stat.st_mtime, stat.st_ctime) >= since - 1
         if new and os.path.isfile(full) and relative not in found:
-            if not relative.startswith(_WORK):
+            if not relative.startswith(_WORK) and not _PREVIEW.fullmatch(relative):
                 found.append(relative)
     delivered = [name for name in found if name.startswith("deliver/")]
     return (delivered or found)[:MOST]

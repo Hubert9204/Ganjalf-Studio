@@ -60,6 +60,19 @@ def test_a_film_can_be_opened_from_its_card(monkeypatch, tmp_path):
     assert strip_result_for_model(result, "creative_pipeline") == said
 
 
+def test_the_apps_own_previews_are_not_offered(monkeypatch, tmp_path):
+    """Seen live: a leaflet of four pages, and fifteen previews on the page beside the PDF."""
+    from core.creative.apps import suite
+
+    folder = tmp_path / suite.OUTPUT
+    folder.mkdir(parents = True)
+    preview = suite._preview(folder, str(tmp_path), [b"12345"])
+    pdf, page = f"{suite.OUTPUT}/foglio.pdf", f"{suite.OUTPUT}/pagina1.png"
+    said = json.dumps({"files": [preview, pdf, page], "steps": [{"preview": preview}]})
+    assert (tmp_path / preview).is_file()
+    assert _ran(monkeypatch, tmp_path, "creative_suite", said, [pdf, page])[1] == [pdf, page]
+
+
 @pytest.mark.parametrize(
     "said, name",
     [
