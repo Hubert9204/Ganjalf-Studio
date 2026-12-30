@@ -22,6 +22,7 @@ SHAPES: dict[str, dict[str, tuple[float, float, float]]] = {
         "above": (25, 14, 200),
         "below": (40, 0, 300),
         "lip": (0, 0, 60),
+        "holes": (0, 0, 4),
         **_SCREWS,
     },
     "hook": {
@@ -56,7 +57,7 @@ SHAPES: dict[str, dict[str, tuple[float, float, float]]] = {
         "height": (10, 0.6, 400),
     },
 }
-_WHOLE = {"holes_along", "holes_across", "lid"}
+_WHOLE = {"holes_along", "holes_across", "lid", "holes"}
 # What a name alone does not say.
 _MEANS = {
     "reach": "how far the arm comes out from the wall",
@@ -65,6 +66,7 @@ _MEANS = {
     "above": "how much of the part on the wall is over the arm, where the screws are",
     "below": "how far the filled corner goes down",
     "lip": "how much the front edge rises",
+    "holes": "in the arm, to screw a board on it from below",
     "screw": "its diameter, 6 for M6",
 }
 
@@ -75,7 +77,8 @@ def _named(sizes) -> str:
 
 SAID = (
     "a shape already drawn, in place of code: {'shape': 'shelf', 'depth': 90, ...}, sizes in mm, the others have a "
-    "usual value. shelf (a wall shelf or bracket, its corner filled underneath): "
+    "usual value. shelf (a wall shelf in one piece, its corner filled underneath; or a bracket for a board: two of "
+    "them, 30 wide, with 2 holes): "
     + _named(SHAPES["shelf"])
     + ". hook (on a wall): "
     + _named(SHAPES["hook"])
@@ -99,7 +102,13 @@ side = [p for p, q in zip(side, side[1:]) if p != q] + side[-1:]
 s = extrude(make_face(Polyline(*side)), width)
 s -= [Plane((back, above * 0.6, z), z_dir=(1, 0, 0)) * CounterSinkHole(screw / 2 + 0.2, screw + 0.4, depth=back)
       for z in (edge, width - edge)]
-parts = {"shelf": s}
+{holes}parts = {"shelf": s}
+"""
+_BOARD_HOLES = """\
+free = (back + fill + screw + 2.4, depth - (thickness if lip else 0) - screw - 4.4)  # beyond the filled corner
+s -= [Plane((x, -thickness, width / 2), z_dir=(0, -1, 0)) * CounterSinkHole(screw / 2 + 0.2, screw + 0.4, depth=thickness)
+      for x in [(free[0] + free[1]) / 2 if holes == 1 else free[0] + (free[1] - free[0]) * n / (holes - 1)
+                for n in range(int(holes))]]
 """
 _HOOK = """\
 # A wall hook, drawn as its side view and extruded by its width: the wall is at X=0 and Y is up. What hangs rests on the arm, at
@@ -144,7 +153,8 @@ parts = {"ring": s}
 _ABOUT = {
     "shelf": (
         "It is exported lying on its side: print it so, with no support. On the wall, the two screws go above the "
-        "shelf and their heads are flush; the filled corner is underneath. In the preview the side view is 'Top'."
+        "shelf and their heads are flush; the filled corner is underneath. As a bracket it is printed twice, and the "
+        "board lies on the arm, in front of the part with the screws. In the preview the side view is 'Top'."
     ),
     "hook": (
         "It is exported lying on its side: print it so, with no support. On the wall, the two screws are one above "
@@ -215,7 +225,17 @@ def script(given: Any) -> tuple[str, str]:
             lip = " (depth - thickness, 0), (depth - thickness, lip), (depth, lip),"
             if z["thickness"] + z["back"] >= z["depth"]:
                 raise CapabilityError("depth is too small for a lip as thick as the shelf")
-        body = _SHELF.replace("{lip}", lip)
+        if z["holes"]:
+            fill = min(
+                z["below"], z["depth"] - z["back"] - max(z["thickness"] if z["lip"] else 0, 1)
+            )
+            room = z["depth"] - (z["thickness"] if z["lip"] else 0) - z["back"] - fill - head - 6
+            if room < (z["holes"] - 1) * (head + 2):
+                raise CapabilityError(
+                    "no room for the holes between the filled corner and the end of the arm: "
+                    "a smaller below, a larger depth or fewer holes"
+                )
+        body = _SHELF.replace("{lip}", lip).replace("{holes}", _BOARD_HOLES if z["holes"] else "")
     elif shape == "hook":
         if z["width"] < head + 4:
             raise CapabilityError(f"width must be at least {head + 4:g} for the head of the screw")

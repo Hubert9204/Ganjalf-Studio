@@ -501,6 +501,50 @@ def _script_error(exc: BaseException, script: str) -> str:
     return f"{head}{type(exc).__name__}: {str(exc)[:700]}"
 
 
+def crossing(points) -> str:
+    """Where a closed outline crosses itself, "" if it does not: what is made of one cannot be meshed, and the error
+    that comes of it names neither the line nor the reason."""
+    if len(points) < 5 or math.dist(points[0], points[-1]) > 1e-6:
+        return ""
+    sides = list(zip(points, points[1:]))
+
+    def turn(a, b, c) -> float:
+        return (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+
+    for i, (a, b) in enumerate(sides):
+        for j in range(i + 2, len(sides) - (i == 0)):
+            c, d = sides[j]
+            if turn(a, b, c) * turn(a, b, d) < -1e-9 and turn(c, d, a) * turn(c, d, b) < -1e-9:
+                return (
+                    f"the outline crosses itself: the side from {a} to {b} and the side from {c} to {d}. "
+                    "Give the corners in the order in which one walks around the shape"
+                )
+    return ""
+
+
+def _checked_polyline(polyline):
+    """The library's own, refused with a reason when it closes on itself crossed."""
+
+    def make(*given, **options):
+        points = (
+            list(given[0])
+            if len(given) == 1 and isinstance(given[0], (list, tuple))
+            else list(given)
+        )
+        try:
+            flat = [tuple(round(float(v), 6) for v in tuple(p)[:2]) for p in points]
+            level = {round(float(tuple(p)[2]), 6) for p in points if len(tuple(p)) > 2}
+        except (TypeError, ValueError, IndexError):
+            return polyline(*given, **options)
+        if options.get("close") and flat and flat[0] != flat[-1]:
+            flat.append(flat[0])
+        if len(level) < 2 and (why := crossing(flat)):
+            raise ValueError(why)
+        return polyline(*given, **options)
+
+    return make
+
+
 def build(job: dict) -> dict:
     import numpy as np
 
@@ -509,6 +553,7 @@ def build(job: dict) -> dict:
     script, out, stem = job["script"], job["out"], job["name"]
     space: dict = {"__name__": "__main__", "__file__": script}
     exec("from build123d import *", space)  # noqa: S102 - the sandboxed script's usual first line
+    space["Polyline"] = _checked_polyline(bd.Polyline)
     starting = set(space)
     shown: list = []
 

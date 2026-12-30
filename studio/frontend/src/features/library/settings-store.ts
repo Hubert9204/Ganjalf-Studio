@@ -181,20 +181,32 @@ function inChatFolder(id: string): { folder: string; path: string } | null {
   return path ? { folder, path } : null;
 }
 
+const MANY_ALIKE = 8;
+/** What the numbered pictures of one folder have in common: "frames/f0012.png" is one of "frames/f#.png". */
+function inSeries(id: string): string | null {
+  const alike = id.replace(/\d+(?=\.(?:png|jpe?g|webp)$)/i, "#");
+  return alike === id || !id.startsWith("sandbox:") ? null : alike;
+}
+
 /** What Suggested shows by itself. What a compiler left in a chat's folder, and what a film is made of,
  * are under All: `all` says which folders have a film's project. */
 export function worthSuggesting(
   all: readonly { id: string }[],
 ): (item: { id: string }) => boolean {
   const films = new Set<string>();
+  const series = new Map<string, number>();
   for (const { id } of all) {
     const at = inChatFolder(id);
     if (at?.path === "creative.json") films.add(at.folder);
+    const one = inSeries(id);
+    if (one) series.set(one, (series.get(one) ?? 0) + 1);
   }
   return ({ id }) => {
     const at = inChatFolder(id);
     if (!at) return true;
     if (isBuildLeftover(at.path) || isAppPreview(at.path)) return false;
+    // The frames of a film drawn one by one: twenty-five of them, and nothing else to be seen.
+    if ((series.get(inSeries(id) ?? "") ?? 0) >= MANY_ALIKE) return false;
     return !(films.has(at.folder) && isFilmWorking(at.path));
   };
 }

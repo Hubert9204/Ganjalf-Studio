@@ -209,3 +209,57 @@ def test_the_guide_sends_there_first_with_a_call_that_works(tmp_path):
     # How to draw one by hand is told only to who asks for it.
     assert "Polyline" not in first
     assert "Polyline" in service.tool({"action": "guide", "query": "own drawing"}, str(tmp_path))
+
+
+def test_a_bracket_has_holes_for_the_board_that_lies_on_it():
+    """Two brackets for a board were drawn by hand, because the ready shelf could not be screwed to one."""
+    given = {"shape": "shelf", "depth": 145, "width": 30, "thickness": 10, "back": 8, "holes": 2}
+    drawn, space, about = run(given)
+    on_the_wall = [h for h in drawn["holes"] if h[0] == 8]
+    board = [h for h in drawn["holes"] if h[0] != 8]
+    assert len(on_the_wall) == len(board) == 2 and "printed twice" in about
+    corner_ends = 8 + space["fill"]
+    head = 2 * 4 + 0.8
+    for x, y, z in board:
+        assert corner_ends + head / 2 < x < 145 - head / 2 and (y, z) == (-10, 15)
+    assert abs(board[1][0] - board[0][0]) > 40
+    assert len(run({"shape": "shelf"})[0]["holes"]) == 2
+    with pytest.raises(CapabilityError, match = "no room for the holes"):
+        ready.script({"shape": "shelf", "depth": 70, "holes": 2, "below": 60})
+
+
+def _runner():
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("cad_runner", service.RUNNER)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_an_outline_that_crosses_itself_says_where():
+    """Three builds and five minutes went on "NoneType has no NbNodes": two sides of a bracket crossed."""
+    crossing = _runner().crossing
+    bracket = [(0, 80), (12, 80), (12, 60), (60, -15), (150, -15), (150, 0), (0, 0), (0, 80)]
+    said = crossing(bracket)
+    assert "the side from (12, 60) to (60, -15) and the side from (150, 0) to (0, 0)" in said
+    right = [(0, 80), (12, 80), (12, 60), (60, 0), (150, 0), (150, -15), (0, -15), (0, 80)]
+    assert crossing(right) == "" and crossing(right[::-1]) == ""
+    assert crossing(bracket[:-1]) == ""  # left open: a path, not an outline
+    for given in ({"shape": "shelf", "lip": 8}, {"shape": "hook"}, {"shape": "shelf", "below": 0}):
+        assert crossing(list(run(given)[0]["outline"])) == ""
+
+
+def test_the_librarys_polyline_is_called_as_before():
+    made = []
+    line = _runner()._checked_polyline(lambda *a, **k: made.append((a, k)) or "line")
+    square = [(0, 0), (4, 0), (4, 4), (0, 4)]
+    assert (
+        line(*square, close = True)
+        == line(square, close = True)
+        == line((0, 0, 0), (1, 1, 5))
+        == "line"
+    )
+    assert line("anything", 3) == "line" and len(made) == 4
+    with pytest.raises(ValueError, match = "crosses itself"):
+        line((0, 0), (4, 4), (4, 0), (0, 4), close = True)

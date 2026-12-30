@@ -34,7 +34,7 @@ _MAX_CODE = 200_000
 # Read first, alone: with the rest below it, a hook "that must hold more" was still drawn by hand
 # in the head, corner by corner for minutes, as the example of a bracket showed how.
 READY_GUIDE = f"""\
-A wall shelf or bracket, a hook, a box with a lid, a plate with holes, a ring are already drawn, lying the right way to
+A wall shelf, a bracket for a board, a hook, a box with a lid, a plate with holes, a ring are already drawn, lying the right way to
 be printed. The end of the hook rises to stop what hangs, its corner and that of the shelf are filled, and both have two
 holes for wall screws of the size you give. If it is one of these, do not draw it and do not work out how the layers run.
 Build it with the sizes:

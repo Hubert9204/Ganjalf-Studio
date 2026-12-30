@@ -393,3 +393,17 @@ test("Suggested shows the films delivered and not what they are made of", () => 
     "qc/notes.md",
   ]);
 });
+
+test("Suggested leaves out the numbered frames of a film, and keeps a few numbered pictures", () => {
+  const frames = Array.from({ length: 25 }, (_, n) => chatFile(`frames/f${String(n).padStart(4, "0")}.png`));
+  const items = [
+    ...frames,
+    chatFile("tweeter.mp4"),
+    chatFile("figura-1.png"),
+    chatFile("figura-2.png"),
+    // As many, and uploaded by the user.
+    ...Array.from({ length: 9 }, (_, n) => ({ id: `upload:foto${n}.jpg` })),
+  ];
+  assert.deepEqual(suggested(items).slice(0, 4), ["tweeter.mp4", "figura-1.png", "figura-2.png", "upload:foto0.jpg"]);
+  assert.equal(suggested(items).length, 12);
+});
