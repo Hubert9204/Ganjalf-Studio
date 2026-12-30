@@ -98,9 +98,11 @@ function AccessStatus({ status }: { status: LanAccessStatus | null }) {
         ? t("networkAccess.off")
         : status?.state === "online"
           ? t("networkAccess.on")
-          : status
-            ? shown(STATE_LABEL[status.state])
-            : shown("Unavailable")}
+          : status?.state === "error"
+            ? t("networkWords.failed")
+            : status
+              ? shown(STATE_LABEL[status.state])
+              : shown("Unavailable")}
       {owner ? ` · ${shown(owner)}` : ""}
     </output>
   );
