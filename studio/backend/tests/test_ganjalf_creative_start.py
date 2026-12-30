@@ -217,3 +217,26 @@ def test_becoming_a_creative_project_does_not_change_the_agents_the_model_reads(
     assert "creative-graphics" in first
     start.ensure(session, workdir)
     assert protect.is_creative(workdir) and offered(FILM + " approvo 85NEJH") == first
+
+
+def test_the_reviewer_reads_thousands_as_thousands():
+    """ "8.030 kWh" in an Italian film was sent back as eight and a bit."""
+    from core.creative.pipeline import request
+
+    doc = {
+        "brief": {"language": "it"},
+        "scenes": [
+            {
+                "id": "s1",
+                "duration_seconds": 4.125,
+                "voice_text": "8.030 persone, 1.250.000 euro e 1.500,50.",
+                "card": {"title": "Il 1.5.2026", "line": "3.14, v1.200, 10.0000 e 0.125"},
+            }
+        ],
+    }
+    asked = request.question(["siamo in 8.030"], doc)
+    assert "[1] siamo in 8030" in asked and '"seconds": 4.125' in asked
+    assert "8030 persone, 1250000 euro e 1500,50." in asked
+    assert "Il 1.5.2026" in asked and "3.14, v1.200, 10.0000 e 0.125" in asked
+    doc["brief"]["language"] = "en"
+    assert "siamo in 8.030" in request.question(["siamo in 8.030"], doc)

@@ -9,11 +9,32 @@ user when they notice it, and a wrong film when they do not.
 from __future__ import annotations
 
 import json
-from typing import Optional
+import re
+from typing import Any, Optional
 
 from core.plugins import request_review
 
 from . import state
+
+
+# Where 8.030 is eight thousand and thirty.
+_DOT_GROUPS = ("it", "es", "pt", "de", "nl", "da", "tr", "id", "vi", "el", "ro", "hr", "sl", "sr")
+_GROUPED = re.compile(r"(?<![\w.,])[1-9]\d{0,2}(?:\.\d{3})+(?![\d.]*\d)")
+
+
+def _figures(value: Any, language: str) -> Any:
+    """``value`` with its thousands written together: a right "8.030" was read as eight and a bit, and sent back."""
+    if language.strip().lower()[:2] not in _DOT_GROUPS:
+        return value
+    if isinstance(value, str):
+        return _GROUPED.sub(lambda found: found[0].replace(".", ""), value)
+    if isinstance(value, dict):
+        return {key: _figures(item, language) for key, item in value.items()}
+    return [_figures(item, language) for item in value] if isinstance(value, list) else value
+
+
+def _language(doc: dict) -> str:
+    return str((doc.get("brief") or {}).get("language") or "")
 
 
 def _music(doc: dict) -> Optional[str]:
@@ -51,13 +72,14 @@ def film(doc: dict) -> str:
         "music": _music(doc),
         "scenes": scenes,
     }
-    return json.dumps({k: v for k, v in parts.items() if v}, ensure_ascii = False)[:9000]
+    parts = _figures({k: v for k, v in parts.items() if v}, _language(doc))
+    return json.dumps(parts, ensure_ascii = False)[:9000]
 
 
 def question(messages: list[str], doc: dict) -> str:
     return (
         "WHAT THE USER WROTE, oldest first; a later message changes an earlier one:\n"
-        f"{request_review.listed(messages)}\n\n"
+        f"{request_review.listed(_figures(messages, _language(doc)))}\n\n"
         "THE FILM ABOUT TO BE SHOWN TO THEM (what is written, spoken and pictured in it):\n"
         f"{film(doc)}\n\n"
         "First go through every thing the user asked or said of the film that can be checked in it: names, "
