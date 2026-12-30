@@ -9886,6 +9886,13 @@ def is_high_risk_tool_call(name: str, arguments: dict) -> bool:
         return inner in ("simulate_circuit", "simulate_digital") and is_high_risk_tool_call(
             inner, given
         )
+    if name in _TOOLS_WITH_A_GUIDE and arguments.get("action") == "guide":
+        return False
+    if name == "creative_cad" and arguments.get("action") in ("reference", "build"):
+        # Offline and never without a sandbox, in the model's own folder. A script given is judged like the same
+        # one given to Python; the shapes that are ready are Ganjalf's own.
+        code = arguments.get("code")
+        return isinstance(code, str) and _python_is_high_risk(code)
     if name == "simulate_circuit":
         # Offline, in the chat's folder and never without a sandbox; a netlist with commands is refused.
         return False

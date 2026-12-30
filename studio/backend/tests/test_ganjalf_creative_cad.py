@@ -112,18 +112,22 @@ def test_what_the_tool_refuses(project, tmp_path, apps_home, monkeypatch):
     assert "Error" in service.tool({"action": "build", "name": "bad", "code": "1"}, root)
 
 
-def test_it_asks_first_and_counts_as_writing():
+def test_it_counts_as_writing_and_asks_as_python_does():
+    """The owner decided on 30 December that a new file in the working folder does not ask in "Approve for me"."""
     from core.creative import changes
     from state.tool_policy import needs_tool_confirmation
 
-    for mode in ("ask", "auto"):
-        assert needs_tool_confirmation(
+    def asks(mode, code):
+        return needs_tool_confirmation(
             confirm_tool_calls = True,
             bypass_permissions = False,
             permission_mode = mode,
             name = "creative_cad",
-            arguments = {"action": "build", "name": "a", "code": "import os"},
+            arguments = {"action": "build", "name": "a", "code": code},
         )
+
+    assert asks("ask", "import os") and not asks("auto", "import os")
+    assert asks("auto", "import os\nos.remove('../original.step')")
     assert "creative_cad" in changes.WRITING_TOOLS
 
 
