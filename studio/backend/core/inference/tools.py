@@ -2246,7 +2246,11 @@ def _find_blocked_commands(command: str, posix: "bool | None" = None) -> set[str
                     blocked |= _blocked_matching_glob(base)
 
     # Backstop for blocked words at command boundaries shlex misses ($(), <(), backticks, `foo;rm`).
-    lowered = command.lower()
+    searched = command
+    if lexed_posix and "-c" in tokens:
+        from core.inference.harmless_python import without_harmless_programs
+        searched = without_harmless_programs(command, _shell_quote_states(command))
+    lowered = searched.lower()
     backstop = _BLOCKED_WORD_RE_WITH_ASSIGNMENTS if lex_raised else _BLOCKED_WORD_RE
     if backstop is not None:
         blocked.update(backstop.findall(lowered))
