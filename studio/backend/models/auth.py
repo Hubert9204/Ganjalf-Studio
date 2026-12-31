@@ -33,6 +33,14 @@ class RefreshTokenRequest(BaseModel):
     refresh_token: str = Field(..., description = "Refresh token from a previous login or refresh")
 
 
+class LogoutRequest(BaseModel):
+    """The session that ends. Without it every session of the account does."""
+
+    refresh_token: Optional[str] = Field(
+        None, description = "Refresh token of this session", max_length = 512
+    )
+
+
 class AuthStatusResponse(BaseModel):
     """Indicate whether the seeded admin auth flow is ready."""
 

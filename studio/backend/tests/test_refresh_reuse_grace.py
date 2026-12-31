@@ -149,3 +149,41 @@ def test_one_spent_token_mints_a_bounded_number_of_pairs(client, owner):
     assert _refresh(client, spent).status_code == 200
     replays = [_refresh(client, spent).status_code for _ in range(storage.REFRESH_REUSE_MAX + 2)]
     assert replays == [200] * storage.REFRESH_REUSE_MAX + [401, 401]
+
+
+def test_leaving_on_one_device_does_not_end_the_others(client, owner):
+    """Seen live, twice: the account left in one browser, and another where it was at work was out within the hour."""
+    phone, pc = _issue(owner), _issue(owner)
+    before, phone = phone, _refresh(client, phone).json()["refresh_token"]
+    storage.revoke_user_refresh_tokens(owner, only = phone)
+    # Neither the one that left nor the one it had a moment before opens anything again.
+    assert _refresh(client, phone).status_code == 401
+    assert _refresh(client, before).status_code == 401
+    assert _refresh(client, pc).status_code == 200
+
+
+def test_leaving_with_a_token_that_is_not_live_ends_all(client, owner):
+    """Its successor may be in other hands: the user who leaves is safe rather than comfortable."""
+    spent, other = _issue(owner), _issue(owner)
+    after = _refresh(client, spent).json()["refresh_token"]
+    storage.revoke_user_refresh_tokens(owner, only = spent)
+    assert [_refresh(client, one).status_code for one in (after, other)] == [401, 401]
+
+
+def test_an_account_ends_only_its_own_sessions(client, owner):
+    mine = _issue(owner)
+    storage.revoke_user_refresh_tokens("somebody-else", only = mine)
+    assert _refresh(client, mine).status_code == 200
+
+
+def test_the_way_out_says_which_session_it_is(client, owner, monkeypatch):
+    from auth.authentication import create_access_token
+
+    said = []
+    monkeypatch.setattr(
+        storage, "revoke_user_refresh_tokens", lambda *args, **about: said.append(about["only"])
+    )
+    headers = {"Authorization": f"Bearer {create_access_token(owner)}"}
+    for body in ({"json": {"refresh_token": "r1"}}, {"json": {"refresh_token": None}}, {}):
+        assert client.post("/api/auth/logout", headers = headers, **body).status_code == 204
+    assert said == ["r1", None, None]

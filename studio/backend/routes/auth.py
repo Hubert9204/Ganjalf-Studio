@@ -33,6 +33,7 @@ from models.auth import (
     CreateApiKeyResponse,
     DesktopInitialPasswordRequest,
     DesktopLoginRequest,
+    LogoutRequest,
     RefreshTokenRequest,
     UpdateApiKeyRequest,
 )
@@ -505,12 +506,21 @@ async def login(payload: AuthLoginRequest, request: Request) -> Token:
 @router.post("/logout", status_code = status.HTTP_204_NO_CONTENT)
 async def logout(
     request: Request,
+    payload: Optional[LogoutRequest] = None,
     current_subject: str = Depends(get_current_subject_allow_password_change),
     _own_credential: None = Depends(_require_a_credential_of_its_own("Signing out")),
 ) -> Response:
-    """Revoke refresh tokens for the subject; the access token is stateless and expires on its own."""
+    """End this session; the access token is stateless and expires on its own.
+
+    Ganjalf: only this one. Leaving on a phone also ended the same account on the PC, up to an hour later and in the
+    middle of its work. A session that does not say which it is, or whose token is not live, still ends them all, and so
+    do a new password and a disabled account."""
     try:
-        storage.revoke_user_refresh_tokens(current_subject, account_id = _key_account_scope())
+        storage.revoke_user_refresh_tokens(
+            current_subject,
+            account_id = _key_account_scope(),
+            only = payload.refresh_token if payload else None,
+        )
     except Exception:
         pass
     if current_subject == storage.DEFAULT_ADMIN_USERNAME:

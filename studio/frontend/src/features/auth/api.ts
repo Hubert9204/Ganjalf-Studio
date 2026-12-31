@@ -577,9 +577,12 @@ async function postLogout(
   try {
     return await fetchWithTauriNetworkRetry(apiUrl("/api/auth/logout"), {
       method: "POST",
-      headers: accessToken
-        ? { Authorization: `Bearer ${accessToken}` }
-        : undefined,
+      headers: {
+        "Content-Type": "application/json",
+        ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      },
+      // This session alone ends: the same account may be at work on another device.
+      body: JSON.stringify({ refresh_token: getRefreshToken() }),
     });
   } catch {
     return null;

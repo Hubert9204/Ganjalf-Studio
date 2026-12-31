@@ -73,6 +73,8 @@ Sul PC è installato `cd5e6413` dalle 07:40. Automatiche e dal vivo sono tenute 
 | Nome di file che comincia con un numero, preso per una pagina (C11) | 1, cade sul codice di prima | no |
 | Hub modelli e Connessioni in 25 lingue (H1) | sì | no |
 | Tombola: conto, foglio e locandina (G6) | – | **non superata**, localhost, `cd5e6413`: conti e formule giusti, ma la locandina è stata guardata a metà e data per vista tutta |
+| Canzoncina e copertina (F13) | – | **non superata**, dal tunnel, `cd5e6413`: copertina giusta, ma della canzone solo le parole |
+| Uscire da un dispositivo non chiude gli altri (A17) | 4 | no |
 | Pagina guardata intera, e com'è stampata (D33) | 11, con un browser vero | no |
 | La richiesta di permesso dice quale immagine o video (D32) | 1 | no |
 | Altezza delle viti disegnata da Ganjalf sotto la risposta (F12) | 9, sulle misure del pezzo vero | no |

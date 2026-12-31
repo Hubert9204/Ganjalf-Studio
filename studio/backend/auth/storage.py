@@ -1790,8 +1790,14 @@ def verify_refresh_token(token: str) -> Optional[Tuple[str, bool]]:
         conn.close()
 
 
-def revoke_user_refresh_tokens(username: str, *, account_id: Optional[str] = None) -> None:
-    """Revoke refresh tokens by immutable account_id, so recreated namesakes keep sessions."""
+def revoke_user_refresh_tokens(
+    username: str,
+    *,
+    account_id: Optional[str] = None,
+    only: Optional[str] = None,
+) -> None:
+    """Revoke refresh tokens by immutable account_id, so recreated namesakes keep sessions. ``only``: the one of a
+    session that ends. When it is not live, its successor is unknown and may be in other hands: all go."""
     conn = get_connection()
     try:
         with conn:
@@ -1801,6 +1807,16 @@ def revoke_user_refresh_tokens(username: str, *, account_id: Optional[str] = Non
                     "SELECT username FROM auth_user WHERE account_id = ?", (account_id,)
                 ).fetchone()
                 if row is None or row["username"] != username:
+                    return
+            if only is not None:
+                hashes = _hash_candidates(_hash_token(only))
+                ended = conn.execute(
+                    f"DELETE FROM refresh_tokens WHERE token_hash {_FENCED_HASH_SQL} AND username = ?",
+                    (*hashes, username),
+                )
+                if ended.rowcount:
+                    # The one it took the place of could be exchanged for another minute.
+                    conn.execute("DELETE FROM refresh_token_reuse WHERE username = ?", (username,))
                     return
             _delete_refresh_rows(conn, username)
     finally:
