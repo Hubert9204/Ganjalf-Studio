@@ -1,6 +1,6 @@
 # Rapporto generale
 
-Aggiornato il 30 dicembre 2026. Dice che cosa è stato fatto sul ramo `main`, che cosa è stato provato e dove, che cosa non funziona ancora. Gli obiettivi aperti sono in [OBIETTIVI.md](OBIETTIVI.md): i codici fra parentesi (A1, C2…) rimandano lì.
+Aggiornato il 31 dicembre 2026. Dice che cosa è stato fatto sul ramo `main`, che cosa è stato provato e dove, che cosa non funziona ancora. Gli obiettivi aperti sono in [OBIETTIVI.md](OBIETTIVI.md): i codici fra parentesi (A1, C2…) rimandano lì.
 
 Una prova non eseguita è scritta come non eseguita. Le misure dicono su che cosa sono state fatte.
 
@@ -59,6 +59,22 @@ Il 28 dicembre alle 02:12 il ramo di Engineering Studio è entrato in `main` (`7
 | Accesso remoto fermato mentre aspettava l'indirizzo | «Il tunnel precedente non si è potuto fermare», ma era fermo | chi arriva secondo aspetta l'esito del primo | `b27abdc` | difetto visto dal vivo, riprodotto in un test; dopo la correzione da rivedere |
 | Pezzo da stampare in 3D chiesto in una chat qualunque (G2) | tre minuti di geometria a mente, un pezzo fatto a mano, note di montaggio inventate | conto, modello 3D controllato e relazione Word da una frase sola | `7957f7f`, `0863387` | sì, su localhost: vedi sotto |
 
+## 31 dicembre
+
+Sul PC è installato `cd5e6413` dalle 07:40. Automatiche e dal vivo sono tenute separate.
+
+| Che cosa | Prove automatiche | Dal vivo |
+|---|---|---|
+| **Ricerca nelle dispense, quarta misura (C7)** | – | **35 su 40 (87,5%)**, a lettura finita: soglia dell'85% superata, margine no. Cinque mancate, tutte di recupero |
+| Le stesse domande nell'uso normale (C7) | – | 36 risposte giuste, 3 in parte, 1 sbagliata; la pagina esatta è citata in 26 |
+| Cartella copiata dal PC di chi è collegato da fuori (A15) | sì | dal tunnel, con un account nuovo: sottocartelle, sostituzione, copia dei file e uso in chat. La cartella è stata data alla pagina da uno script al posto della finestra del sistema: la scelta a mano non è ancora vista |
+| Conferme per comandi che guardano soltanto (D31) | 55 | superata su `cd5e6413`: stessa richiesta di prima, nessuna conferma |
+| Nome di file che comincia con un numero, preso per una pagina (C11) | 1, cade sul codice di prima | no |
+| Hub modelli e Connessioni in 25 lingue (H1) | sì | no |
+| `Core zoo` rosso da due giorni (H2) | tutto verde su `90591165`: 34 riusciti, nessun rosso, nessuno in corso | – |
+
+I particolari della misura, compresi i risultati precedenti e le due correzioni fatte all'elenco prima di cercare, sono in [COLLAUDO_PC.md](engineering-studio/COLLAUDO_PC.md).
+
 ## 30 dicembre
 
 Versioni installate: `36b78d99` la notte, `7913669d` alle 15:07, `41b1602b` alle 15:58, `afa9a38f` alle 16:49, `6222297f` alle 18:11, `29291395` alle 21:10, `ede9c60e` alle 21:55, `b4ee7df3` alle 23:09, `3288e50e` alle 00:05 del 31, `30533b50` alle 00:56, `250576e3` alle 01:21. La mattina le prove sono passate dal tunnel, con l'account di prova; il pomeriggio su localhost, perché serve un nuovo accesso. Dopo l'aggiornamento delle 15:07 Cloudflare ha creato un indirizzo e in dieci minuti non l'ha pubblicato; dopo quello delle 15:58 ce ne ha messi circa otto; dopo quello delle 16:49 due avvii di fila sono falliti allo stesso modo (riga A14).
@@ -105,7 +121,7 @@ Versioni installate: `36b78d99` la notte, `7913669d` alle 15:07, `41b1602b` alle
 | Accesso remoto che tarda (A14) | 2 | superata: indirizzo pubblicato dopo circa dieci minuti e mezzo, quando prima si sarebbe arreso |
 | Revisore dello storyboard che leggeva «8.030» come otto (F11) | 1 | no |
 | Accesso senza chiave in 25 lingue (H1) | sì | visto in italiano |
-| Benchmark delle dispense (C7) | – | non eseguito: restano pagine da leggere. Regola già scritta e datata |
+| Benchmark delle dispense (C7) | – | quel giorno non eseguito: restavano pagine da leggere. Fatto il 31 |
 | Account davvero nuovo dal tunnel (B2), telefono vero (A9) | – | non eseguiti |
 
 **Dal tunnel, la mattina.** Un programma con la sua guida e un volantino con un filmato: riusciti. Le staffe no (riga sopra). Lo stesso account aperto insieme dal tunnel e dal PC: chi non ha scritto vede la risposta arrivare parola per parola, in tutti e due i versi, e lo Stop dato dal tunnel ferma la risposta chiesta dall'altro. Erano però due schede dello stesso computer: un telefono vero manca.

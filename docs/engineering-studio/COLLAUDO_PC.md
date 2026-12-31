@@ -330,6 +330,46 @@ L'uso normale, in cui il modello cerca più volte e apre le pagine, questa volta
 
 Anche questa diagnosi è sull'indice incompleto: le 13 pagine mai proposte possono essere, in tutto o in parte, pagine non ancora lette. Una correzione alla ricerca non va scelta su questi numeri.
 
+## Ricerca della pagina giusta, quarto campione, 31 dicembre 2026: criterio superato, senza margine
+
+La misura che mancava: a **lettura finita**. Zero pagine da leggere, viste tre volte da due account prima di sorteggiare. Regola scritta il 30 dicembre alle 18:58, prima di sorteggiare e di scrivere una sola domanda, con la stessa soglia del terzo campione: almeno 36 su 40 superato con margine, 34 o 35 senza margine, meno di 34 non superato. Ricerca installata: `cd5e6413`, non toccata dopo il sorteggio. Domande scritte da Qwen con la stessa richiesta, nessuna scartata o riscritta, impronta SHA-256 `7bbe83cc…` prima della prima ricerca; una ricerca per domanda, cinque risultati, nessun filtro, posti letti dai risultati grezzi.
+
+| | Pagina giusta fra le prime cinque |
+|---|---|
+| Richiesto | 34 su 40 (85%) |
+| Primo campione, 27 dicembre, senza riordino | 26 su 40 (65%) |
+| Secondo campione, 28 dicembre | 34 su 40 (85%) |
+| Terzo campione, 29 dicembre, indice incompleto | 24 su 40 (60%) |
+| **Quarto campione** | **35 su 40 (87,5%)**: 28 al primo posto, 6 al secondo, 1 al quarto |
+
+**Superato, ma non con margine**: ne servivano 36. Con 40 domande la percentuale vera può stare fra il 74 e il 95% (Wilson, 95%).
+
+**Due cose fatte prima di cercare, da sapere.** Un gruppo di cinque domande era stato rinumerato da Qwen: sono state riabbinate ai documenti per argomento. Per una domanda la pagina scritta nell'elenco non era quella che Qwen aveva aperto: è stata corretta con quella aperta davvero. Tutte e due prima della prima ricerca, ma la seconda conta: senza, il totale sarebbe 34, ancora sulla soglia.
+
+**A chi tocca l'errore**, deciso dopo aver congelato gli esiti:
+
+| Casella | Mancate |
+|---|---|
+| Indice: il testo della pagina manca o è incompleto | 0 |
+| **Recupero: la pagina è stata letta, ma non arriva fra le prime cinque** | **5** |
+| Interpretazione, risposta, domanda mal posta | 0 |
+
+Cercate di nuovo con trenta risultati e con la domanda tradotta per intero, due arrivano al quinto posto e tre restano fuori dai trenta. Di queste, due arrivano prime usando le parole della pagina: il testo c'è, è la domanda a essere detta in un altro modo. Della terza si è visto l'inizio del testo, compreso quello letto dall'immagine. **Nessuna correzione è stata scelta guardando queste domande.**
+
+**Le stesse 40 domande nell'uso normale**, una per chat, senza dire di quale documento si parla e senza istruzioni sulla ricerca. Riferito a parte, senza soglia. Le risposte sono state rilette una per una da chi misura, non da uno specialista:
+
+| | Su 40 |
+|---|---|
+| Risposta giusta | 36 |
+| Giusta in parte | 3 |
+| **Sbagliata** | **1**: due altre domande, prese da un altro documento |
+| Cita la pagina da cui è nata la domanda | 26 |
+| Cita il documento giusto senza la pagina, o una pagina vicina o equivalente | 10 |
+| Cita un altro documento | 1, quella sbagliata |
+| Risponde a memoria, senza cercare nei documenti | 3, tutte giuste |
+
+Delle cinque mancate dalla ricerca singola, tre hanno avuto una risposta giusta, una in parte, una è quella sbagliata. Quella sbagliata nasce dal recupero; le tre giuste in parte sono errori di risposta: documento giusto, ma una parte manca, si contraddice o è scambiata. La citazione della pagina è peggiore dei due campioni precedenti (33 e 35), quando però le domande erano cinque per messaggio: non è lo stesso modo di chiedere. Se le pagine citate esistano tutte questa volta non è stato contato.
+
 ## Archivio da 1, 5 e 20 GB, 26 dicembre 2026
 
 **Superata.** Lanciata dal proprietario con un solo comando, versione `3d6a1e1`, modello `bge-m3` a 8 bit sulla scheda video, Ganjalf spento durante la misura e riacceso dallo script. 53 minuti in tutto, compresa la creazione
