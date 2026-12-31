@@ -80,7 +80,7 @@ export function ProjectDeviceCard({ project }: { project: DeviceProject }) {
   const [asking, setAsking] = useState<"move" | "force" | "delete" | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const ready = project.state === "ready";
-  const reachable = ready || project.state === "held";
+  const reachable = ready || project.state === "held" || project.state === "noRoom";
   const here = useOwnFolders((own) => own.deviceId === project.deviceId);
   // Opened from this browser, which after a restart asks its user again.
   const shut = useOwnFolders((own) =>

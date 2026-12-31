@@ -762,3 +762,74 @@ def test_an_api_key_cannot_manage_devices():
             key.put("/api/devices/projects/p", json = {"deviceId": "x", "rootId": "r"}).status_code
             == 403
         )
+
+
+def test_a_device_that_dies_in_the_middle_leaves_whole_files_and_goes_on(project):
+    """The program killed, or the tab closed, while files are being written: three times in one exchange."""
+    for number in range(120):
+        (project.here / f"f{number}.txt").write_text(f"file {number}\n" * 50)
+    (project.here / "README.md").write_text("# Ganjalf's\n")
+    (project.here / "src" / "cart.py").unlink()
+    wanted = files(project.here)
+    for stop_at in (3, 40, 80):
+        failed = []
+
+        def push():
+            try:
+                project.push()
+            except links.DeviceError as exc:
+                failed.append(exc)
+
+        thread = threading.Thread(target = push)
+        thread.start()
+        _until(lambda: len(list(project.there.glob("f*.txt"))) >= stop_at or not thread.is_alive())
+        project.laptop.stop()
+        thread.join(20)
+        half = {
+            name: text
+            for name, text in files(project.there).items()
+            if name.endswith(".txt") and ".ganjalf-" not in name and text and text != wanted[name]
+        }
+        assert half == {}
+        project.laptop.start()
+        project.pull()
+        assert files(project.here) == wanted  # nothing half done passed for a change of the user
+    project.push()
+    there = {n: t for n, t in files(project.there).items() if not n.startswith(".ganjalf-trash")}
+    assert there == wanted
+    # And what the user does afterwards is still heard.
+    (project.there / "README.md").write_text("# Mine\n")
+    project.pull()
+    assert (project.here / "README.md").read_text() == "# Mine\n"
+
+
+def test_when_the_versions_before_fill_their_space_nothing_is_replaced_and_the_user_is_told(
+    project, monkeypatch, server
+):
+    import urllib.request
+
+    laptop = project.laptop
+    laptop.stop()
+    monkeypatch.setenv("GANJALF_DEVICE_TRASH_GB", str(10 / 2**30))  # ten bytes
+    laptop.start()
+    code = "open('README.md', 'w').write('# Shorter\\n')\nopen('new.txt', 'w').write('new')"
+    result = tools.execute_tool("python", {"code": code}, session_id = "project-p1")
+    (project.here / "README.md").write_text("# Another\n")
+    result += tools.execute_tool("python", {"code": "print(1)"}, session_id = "project-p1")
+    assert (
+        "not saved on the user's device" in result
+        and "no room to keep the version before" in result
+    )
+    # The first copy fitted; the second did not, so what it would have replaced is untouched.
+    assert (project.there / "README.md").read_text() == "# Shorter\n"
+    assert (project.there / "new.txt").read_text() == "new"
+    shown = json.load(urllib.request.urlopen(f"{server}/api/devices"))
+    assert [one["state"] for one in shown["projects"]] == ["noRoom"]
+    # Room was made: it goes by itself, and the page has nothing more to say.
+    laptop.stop()
+    monkeypatch.delenv("GANJALF_DEVICE_TRASH_GB")
+    laptop.start()
+    project.push()
+    assert (project.there / "README.md").read_text() == "# Another\n"
+    shown = json.load(urllib.request.urlopen(f"{server}/api/devices"))
+    assert [one["state"] for one in shown["projects"]] == ["ready"]

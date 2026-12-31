@@ -7434,6 +7434,7 @@ export const zhTW = {
       offline: "{device} 未連線。連線之前，此專案中不會執行任何內容。",
       notAllowed: "{device} 不再允許此資料夾。請在那裡重新允許後繼續。",
       removed: "裝置已被移除。要繼續，請把專案移到 Ganjalf 電腦。",
+      noRoom: "部分變更不在 {device} 上：之前的版本占滿了空間（1 GB，一週）。清空資料夾中的 .ganjalf-trash 或程式的垃圾桶，Ganjalf 會自動重試。",
       held: "這裡刪除的檔案：{count}。在你決定之前，它們仍在 {device} 上。",
     },
     held: {

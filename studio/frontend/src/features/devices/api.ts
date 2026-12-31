@@ -21,7 +21,7 @@ export interface Device {
   roots: DeviceFolder[];
 }
 
-export type DeviceProjectState = "ready" | "held" | "offline" | "notAllowed" | "removed";
+export type DeviceProjectState = "ready" | "held" | "noRoom" | "offline" | "notAllowed" | "removed";
 
 export interface DeviceProject {
   projectId: string;

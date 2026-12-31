@@ -18,6 +18,7 @@ from storage import devices_db as db
 
 # The fixtures, and the promises that do not depend on how the program is started.
 from .test_ganjalf_devices import (  # noqa: F401
+    Laptop,
     _until,
     files,
     project,
@@ -25,6 +26,7 @@ from .test_ganjalf_devices import (  # noqa: F401
     server,
     test_a_copy_that_was_lost_here_deletes_nothing_there,
     test_a_deleted_project_leaves_the_files_on_the_device,
+    test_a_device_that_dies_in_the_middle_leaves_whole_files_and_goes_on,
     test_a_large_deletion_waits_for_the_user,
     test_a_removed_device_is_out_at_once_and_stays_out,
     test_a_renamed_folder_an_empty_one_and_a_file_that_becomes_a_folder,
@@ -35,6 +37,7 @@ from .test_ganjalf_devices import (  # noqa: F401
     test_devices_belong_to_one_account,
     test_git_works_on_the_copy_and_its_commits_reach_the_device,
     test_the_device_itself_refuses_a_large_deletion_without_the_word,
+    test_when_the_versions_before_fill_their_space_nothing_is_replaced_and_the_user_is_told,
     test_without_the_device_nothing_runs_and_nothing_is_called_done,
 )
 
@@ -203,3 +206,48 @@ def test_a_folder_that_is_gone_is_not_an_empty_project(project):  # noqa: F811
     with pytest.raises(links.DeviceError):
         project.pull()
     assert files(project.here) == {"README.md": "# Shop\n", "src/cart.py": "total = 1\n"}
+
+
+def test_one_folder_open_from_a_browser_and_from_the_program(
+    project, server, tmp_path, monkeypatch
+):  # noqa: F811
+    """The same folder reached in two ways, by two projects that change the same file: the second finds that it is no
+    longer what it knew, and says so. Neither writes over the other."""
+    other = Laptop(server, tmp_path / "program")
+    other.root.rmdir()
+    other.root = project.laptop.root
+    before = {device["id"] for device in db.list_devices()}
+    other.run(
+        "connect",
+        server,
+        links.new_code()["code"],
+        "--folder",
+        str(other.root),
+        "--name",
+        "PC",
+        wait = False,
+    )
+    (device,) = _until(lambda: [d for d in db.list_devices() if d["id"] not in before])
+    other.id = device["id"]
+    other.online()
+    copy = tmp_path / "copy2"
+    copy.mkdir()
+    try:
+        monkeypatch.setattr(tools, "_get_workdir", lambda *a, **k: str(copy))
+        db.release_project("p2")
+        (root,) = links.live(other.id).roots
+        db.place_project("p2", other.id, root["id"], "shop", str(project.there))
+        second = sync.mirror("p2")
+        second.pull()
+        assert files(copy) == files(project.here)
+        (project.here / "README.md").write_text("# From the browser\n")
+        (copy / "README.md").write_text("# From the program\n")
+        monkeypatch.setattr(tools, "_get_workdir", lambda *a, **k: str(project.here))
+        assert project.push().lost == []
+        monkeypatch.setattr(tools, "_get_workdir", lambda *a, **k: str(copy))
+        assert second.push().lost == ["README.md"]
+        assert (project.there / "README.md").read_text() == "# From the browser\n"
+        assert (copy / "README.md").read_text() == "# From the browser\n"
+    finally:
+        db.release_project("p2")
+        other.stop()

@@ -46,10 +46,10 @@ export function OwnFolderChoice({
       const handle = await pickFolder();
       if (!handle) return;
       setBusy(true);
-      const { deviceId, rootId } = await (await agent()).openFolder(handle);
+      const { deviceId, rootId, folder } = await (await agent()).openFolder(handle);
       if (!(await untilThere(deviceId, rootId))) throw new Error(t("devices.here.notHeard"));
       await refresh();
-      onChange({ deviceId, rootId, folder: "", path: handle.name });
+      onChange({ deviceId, rootId, folder, path: handle.name });
     } catch (error) {
       toast.error(t("devices.failed"), {
         description: error instanceof Error ? error.message : undefined,

@@ -2,7 +2,17 @@
 // Ganjalf: a page as one of the user's devices. It speaks to the server as ganjalf-device.py does: it asks for
 // orders, both sides sign what they say, and only the folders the user opened to the page are touched.
 
-import { BUNDLE_BYTES, BrowserFolder, Changed, checkPath, DIRECTORY, type Entry, Refused } from "./folder.ts";
+import {
+  BUNDLE_BYTES,
+  BrowserFolder,
+  Changed,
+  checkPath,
+  DIRECTORY,
+  type Entry,
+  Refused,
+  Trash,
+  type Unfinished,
+} from "./folder.ts";
 import {
   type Bytes,
   bytesOf,
@@ -112,11 +122,25 @@ export class BrowserDevice {
   private counter = 0;
   private open: OpenRoot[] = [];
   private folders = new Map<string, BrowserFolder>();
+  private readonly trashBytes: number | undefined;
+  private trashes = new Map<string, Trash>();
+  private readonly unfinished: ((folder: string) => Unfinished) | undefined;
   private told = new Map<string, { mark: string; found: Map<string, Entry> }>();
 
   /** `roots`: the folders the page may use at this moment. Asked before every question to the server, so that one
    *  whose permission the user takes back is closed at once. */
-  constructor(options: { send: Send; paired: Paired; platform: string; roots: () => Promise<OpenRoot[]> }) {
+  constructor(options: {
+    send: Send;
+    paired: Paired;
+    platform: string;
+    roots: () => Promise<OpenRoot[]>;
+    /** What was being written in a folder when the page before this one was closed. */
+    unfinished?: (folder: string) => Unfinished;
+    /** For the tests: how much the versions from before may take. */
+    trashBytes?: number;
+  }) {
+    this.trashBytes = options.trashBytes;
+    this.unfinished = options.unfinished;
     this.send = options.send;
     this.paired = options.paired;
     this.platform = options.platform;
@@ -190,18 +214,28 @@ export class BrowserDevice {
   }
 
   /** One session, until it ends or the page lets go. */
-  async serve(signal: AbortSignal, onLinked: () => void): Promise<void> {
-    let known = await this.hello(signal);
-    onLinked();
+  async serve(outside: AbortSignal, onLinked: () => void): Promise<void> {
+    const ended = new AbortController();
+    const signal = AbortSignal.any([outside, ended.signal]);
     let work = Promise.resolve();
-    while (!signal.aborted) {
-      const roots = await this.look();
-      const news = roots === known ? {} : { roots: JSON.parse(roots) };
-      const raw = await this.signed("/api/devices/link/poll", bytesOf(JSON.stringify(news)), signal);
-      known = roots;
-      const { orders } = JSON.parse(textOf(raw)) as { orders: Order[] };
-      // One after the other, while the next question is already asked: a question that is open says that the page is there.
-      for (const order of orders) work = work.then(() => this.answer(order, signal));
+    try {
+      let known = await this.hello(signal);
+      onLinked();
+      while (!signal.aborted) {
+        const roots = await this.look();
+        const news = roots === known ? {} : { roots: JSON.parse(roots) };
+        const raw = await this.signed("/api/devices/link/poll", bytesOf(JSON.stringify(news)), signal);
+        known = roots;
+        const { orders } = JSON.parse(textOf(raw)) as { orders: Order[] };
+        // One after the other, while the next question is already asked: a question that is open says that the page is
+        // there.
+        for (const order of orders) work = work.then(() => this.answer(order, signal));
+      }
+    } finally {
+      // What is left of an order of this session is not done in the next: Ganjalf looks again and asks for what is
+      // missing. The step that is under way ends first, so that two never work on one folder.
+      ended.abort();
+      await work;
     }
   }
 
@@ -231,7 +265,9 @@ export class BrowserDevice {
     const handle = await new BrowserFolder(root.handle, { windows }).open(inside);
     for await (const _ of handle.keys()) break;
     if (known) return known;
-    const folder = new BrowserFolder(handle, { windows, outer: { root: root.handle, inside } });
+    const trash = this.trashes.get(root.id) ?? new Trash(root.handle, this.trashBytes);
+    this.trashes.set(root.id, trash);
+    const folder = new BrowserFolder(handle, { windows, trash, inside, unfinished: this.unfinished?.(key) });
     this.folders.set(key, folder);
     return folder;
   }
@@ -313,6 +349,7 @@ export class BrowserDevice {
     const ready = new Map<number, Bytes>();
     const ends: string[] = [];
     for (const [number, step] of steps.entries()) {
+      if (signal.aborted) throw new LinkError("the session ended");
       try {
         if (step.do === "write")
           await folder.write(step.path, this.pieces(order.id, steps, number, ready, signal), step.new ?? DIRECTORY, step.was ?? null);

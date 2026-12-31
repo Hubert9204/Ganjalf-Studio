@@ -7761,6 +7761,7 @@ export const vi = {
       offline: "{device} chưa kết nối. Cho đến lúc đó, không có gì chạy trong dự án này.",
       notAllowed: "Thư mục này không còn được cho phép trên {device}. Hãy cho phép lại ở đó để tiếp tục.",
       removed: "Thiết bị đã bị gỡ. Hãy chuyển dự án sang máy tính Ganjalf để tiếp tục.",
+      noRoom: "Một số thay đổi chưa có trên {device}: các phiên bản trước đã đầy chỗ (1 GB, một tuần). Hãy dọn .ganjalf-trash trong thư mục, hoặc thùng rác của chương trình, Ganjalf sẽ tự thử lại.",
       held: "Số tệp đã xóa ở đây: {count}. Chúng vẫn còn trên {device} cho đến khi bạn quyết định.",
     },
     held: {

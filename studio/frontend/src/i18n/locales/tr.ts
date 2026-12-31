@@ -7758,6 +7758,7 @@ export const tr = {
       offline: "{device} bağlı değil. Bağlanana kadar bu projede hiçbir şey çalışmaz.",
       notAllowed: "Bu klasöre {device} üzerinde artık izin yok. Devam etmek için orada yeniden izin ver.",
       removed: "Cihaz kaldırıldı. Devam etmek için projeyi Ganjalf bilgisayarına taşı.",
+      noRoom: "Bazı değişiklikler {device} üzerinde değil: önceki sürümler yerlerini doldurdu (1 GB, bir hafta). Klasördeki .ganjalf-trash içini veya programın çöp kutusunu boşaltın, Ganjalf kendiliğinden yeniden dener.",
       held: "Burada silinen dosyalar: {count}. Sen karar verene kadar {device} üzerinde duruyorlar.",
     },
     held: {

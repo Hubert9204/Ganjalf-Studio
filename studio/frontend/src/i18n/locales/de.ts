@@ -7427,6 +7427,7 @@ export const de = {
       offline: "{device} ist nicht verbunden. Bis dahin läuft in diesem Projekt nichts.",
       notAllowed: "Dieser Ordner ist auf {device} nicht mehr erlaubt. Erlaube ihn dort wieder, um weiterzumachen.",
       removed: "Das Gerät wurde entfernt. Verschiebe das Projekt auf den Ganjalf-Computer, um weiterzumachen.",
+      noRoom: "Einige Änderungen sind nicht auf {device}: Die früheren Versionen füllen ihren Platz (1 GB, eine Woche). Leere .ganjalf-trash im Ordner oder den Papierkorb des Programms, dann versucht Ganjalf es von selbst erneut.",
       held: "Hier gelöschte Dateien: {count}. Auf {device} sind sie noch da, bis du entscheidest.",
     },
     held: {

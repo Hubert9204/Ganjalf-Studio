@@ -29,6 +29,12 @@ const device = new BrowserDevice({
   send,
   paired,
   platform: "Linux",
+  trashBytes: process.env.GANJALF_DEVICE_TRASH_GB ? Number(process.env.GANJALF_DEVICE_TRASH_GB) * 2 ** 30 : undefined,
+  // As the page notes it: at once, and for the page that comes after it.
+  unfinished: () => ({
+    read: () => (existsSync(`${keptAt}.unfinished`) ? JSON.parse(readFileSync(`${keptAt}.unfinished`, "utf8")) : []),
+    write: (steps) => writeFileSync(`${keptAt}.unfinished`, JSON.stringify(steps)),
+  }),
   // A folder is open to the page until the file "shut" is beside the key: the permission taken back.
   roots: async () => (existsSync(`${keptAt}.shut`) ? [] : [{ id: "r1", name: "Projects", handle: diskFolder(folder) }]),
 });

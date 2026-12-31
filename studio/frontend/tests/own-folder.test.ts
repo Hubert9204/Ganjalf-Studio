@@ -7,7 +7,7 @@ import { mkdtemp, mkdir, readFile, readdir, utimes, writeFile } from "node:fs/pr
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { BrowserFolder, Changed, checkPath, cleanTrash, type Entry, Refused, TRASH } from "../src/features/devices/in-browser/folder.ts";
+import { BrowserFolder, Changed, checkPath, type Entry, Refused, TRASH, Trash } from "../src/features/devices/in-browser/folder.ts";
 import { type Bytes, bytesOf, derive, importKey, pack, sha256, sign, splitCode, unpack } from "../src/features/devices/in-browser/messages.ts";
 import { browserName } from "../src/features/devices/in-browser/support.ts";
 import { diskFolder } from "./helpers/disk-folder.ts";
@@ -88,7 +88,7 @@ test("what was kept goes after a week", async () => {
   }
   await writeFile(join(at, "mine.txt"), "x");
   await utimes(join(at, "mine.txt"), 0, 0);
-  await cleanTrash(diskFolder(at), Date.parse("2026-12-31"));
+  await new Trash(diskFolder(at)).clean(Date.parse("2026-12-31"));
   assert.deepEqual(await readdir(join(at, TRASH)), ["2026-12-30"]);
   assert.equal(await readFile(join(at, "mine.txt"), "utf8"), "x");
 });

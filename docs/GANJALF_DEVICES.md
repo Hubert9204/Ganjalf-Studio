@@ -101,10 +101,43 @@ La pagina fa quello che fa il programma, con lo stesso scambio firmato: per il s
 - **La cartella** si sceglie, o si crea, nella finestra del sistema. L'utente la riempie dal suo gestore di file: Ganjalf la rilegge prima di ogni strumento e ci scrive dopo.
 - **Finché una pagina di Ganjalf è aperta** in quel browser, su qualunque schermata. Se ce ne sono più d'una risponde una sola; chiusa quella, continua un'altra. Senza pagine aperte il dispositivo risulta assente, e gli strumenti lo dicono invece di lavorare su una copia vecchia.
 - **Dopo aver chiuso il browser** il permesso può scadere: la pagina del progetto mostra *Riapri la cartella*. È una regola del browser.
-- **Ciò che viene sostituito o eliminato** resta sette giorni in `.ganjalf-trash`, dentro la cartella stessa: la pagina non può scrivere altrove. Non fa parte del progetto e Git non lo vede.
+- **Ciò che viene sostituito o eliminato** resta sette giorni in `.ganjalf-trash`, dentro la cartella stessa: la pagina non può scrivere altrove. Non fa parte del progetto e Git non lo vede. Vedi [Le versioni di prima](#le-versioni-di-prima).
 - **La chiave del dispositivo** sta nel browser, separata per account, e nemmeno la pagina può leggerla: può solo usarla per firmare. All'uscita dall'account il collegamento si chiude.
 - **Il diritto di esecuzione** di un file la pagina non lo conosce: non lo cambia apposta, ma un programma riscritto da Ganjalf può doverlo riavere.
 - **Brave** ha questa funzione ma la tiene spenta: `brave://flags/#file-system-access-api`. Firefox e Safari non ce l'hanno.
+
+### Se tu e Ganjalf cambiate lo stesso file
+
+Vince la tua versione, e l'agente viene avvisato che la sua non è stata salvata. Quanto è forte questa promessa dipende da chi scrive nella cartella:
+
+| | Programma | Pagina del browser | Cartella sul PC di Ganjalf |
+|---|---|---|---|
+| Chi confronta prima di scrivere | sì, sul contenuto | sì, sul contenuto | nessuno: gli strumenti scrivono direttamente nei file, come qualunque programma |
+| Tu salvi mentre Ganjalf sostituisce il file | la tua versione resta, in qualunque istante | resta, **tranne in un momento**: fra l'ultimo controllo e quando il browser mette al suo posto il file nuovo. Un salvataggio caduto proprio lì va perso, e nel cestino c'è la versione precedente | vince chi salva per ultimo |
+| Perché | il file viene prima tolto dal suo nome, in un solo passo del sistema, e solo dopo si guarda che cosa contiene | il browser non offre quel passo, né una scrittura «solo se il file è ancora lo stesso» | |
+| Stessa dimensione e stessa data, contenuto diverso | se ne accorge subito | se ne accorge sempre prima di scrivere; nel confronto periodico rilegge 16 MB alla volta, quindi in un progetto grande può volerci qualche giro | |
+| Interruzione a metà di una scrittura | il file vecchio o quello nuovo, mai mezzo; ciò che era da parte torna al suo posto al riavvio | lo stesso, alla prima pagina che si riapre | dipende dallo strumento |
+| Quando lavora | finché il programma è acceso | finché una pagina di Ganjalf è aperta in quel browser | sempre |
+| Cambiare solo maiuscole e minuscole di un nome, su Windows e macOS | sì | no: il file resta com'era e l'agente lo sa | sì |
+| Diritto di esecuzione dei file | mantenuto | non visibile alla pagina | mantenuto |
+| Se la stessa cartella è aperta sia dal programma sia dal browser | chi arriva secondo trova il file cambiato e non ci scrive sopra | lo stesso | |
+
+Un editor che tiene aperto un file e continua a scriverci mentre Ganjalf lo sostituisce: con il programma quello che ha scritto finisce nel cestino; con la pagina può andare perso. Quasi tutti gli editor salvano invece con un file nuovo, e vale la tabella.
+
+### Le versioni di prima
+
+Prima di sostituire o eliminare un file, Ganjalf ne tiene una copia per **sette giorni**, mai di meno. Le copie hanno 1 GB di spazio: quando è pieno Ganjalf **smette di sostituire ed eliminare** invece di buttare le più vecchie. L'agente dice quali file non ha potuto salvare e la pagina del progetto spiega come fare posto; poi riprova da sola. I file nuovi continuano ad arrivare.
+
+- Pagina del browser: `.ganjalf-trash` nella cartella che hai scelto.
+- Programma: il cestino indicato da `status`. `GANJALF_DEVICE_TRASH_GB` ne cambia la dimensione.
+- Non vengono copiati i file interni di Git, che ha la sua storia.
+- Non c'è un cestino per i progetti che stanno sul PC di Ganjalf.
+
+### Che cosa non è un progetto in una cartella tua
+
+- **Fonti e Libreria** copiano i documenti in Ganjalf per cercarci dentro: cambiarli nella cartella di partenza non cambia quelle copie.
+- **«Copia una cartella da questo dispositivo»** porta i file nel progetto una volta sola; da lì in poi sono due cose separate.
+- **«Su un tuo dispositivo»** è l'unica in cui i file restano i tuoi, e quello che ci metti lo vede anche Ganjalf.
 
 ### Comandi sul dispositivo
 
@@ -129,7 +162,7 @@ python3 ganjalf-device.py forget           dimentica Ganjalf; i file restano
 | Validazione delle operazioni | ogni messaggio è firmato (HMAC-SHA256) nei due sensi, con numerazione: falsi e ripetuti sono rifiutati |
 | Revoca | *Rimuovi* in Ganjalf o `forget` sul dispositivo; effetto immediato |
 | Registro | `log.jsonl` sul dispositivo: letture, scritture, rifiuti. Nessuna chiave e nessun contenuto |
-| Operazioni distruttive | eliminare più di 25 file e più di metà del progetto aspetta la tua conferma, legata al numero mostrato; ciò che viene sostituito o eliminato resta 7 giorni nel cestino del programma |
+| Operazioni distruttive | eliminare più di 25 file e più di metà del progetto aspetta la tua conferma, legata al numero mostrato; ciò che viene sostituito o eliminato resta 7 giorni nel cestino, e se non c'è posto per la copia non viene toccato |
 | Nessun comando, nessun hook | il programma non esegue nulla; hook e configurazione di Git non vengono mai scritti |
 | Chiavi a riposo | cifrate nel database del server; leggibili solo dall'utente sul dispositivo |
 
@@ -139,7 +172,7 @@ python3 ganjalf-device.py forget           dimentica Ganjalf; i file restano
 
 ### Automatici
 
-`studio/backend/tests/test_ganjalf_devices.py` usa il programma vero, in un processo separato, su connessioni HTTP vere. `test_ganjalf_own_folder.py` ripete le stesse prove con il codice della pagina al posto del programma, e `tests/studio/playwright_own_folder.py` apre la pagina vera in un browser vero: di finto c'è solo la finestra per scegliere la cartella. Gli altri: `test_ganjalf_live.py`, `test_project_server_folder.py`, `test_computer_use.py`, `multi_account/` (ogni rotta nuova provata con cinque tipi di utente) e, nell'interfaccia, `live-channel`, `device-connect-command`, `lite-page`.
+`studio/backend/tests/test_ganjalf_devices.py` usa il programma vero, in un processo separato, su connessioni HTTP vere. `test_ganjalf_device_races.py` e `own-folder-races.test.ts` fanno salvare l'utente, e cadere il programma o la pagina, prima di ogni singolo passo di una scrittura, di una cancellazione e di uno spostamento. `test_ganjalf_own_folder.py` ripete le stesse prove con il codice della pagina al posto del programma, e `tests/studio/playwright_own_folder.py` apre la pagina vera in un browser vero: di finto c'è solo la finestra per scegliere la cartella. Gli altri: `test_ganjalf_live.py`, `test_project_server_folder.py`, `test_computer_use.py`, `multi_account/` (ogni rotta nuova provata con cinque tipi di utente) e, nell'interfaccia, `live-channel`, `device-connect-command`, `lite-page`.
 
 ### Prova completa su una sola macchina
 

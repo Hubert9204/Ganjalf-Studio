@@ -7597,6 +7597,7 @@ export const sv = {
       offline: "{device} är inte ansluten. Tills dess körs ingenting i det här projektet.",
       notAllowed: "Mappen är inte längre tillåten på {device}. Tillåt den där igen för att fortsätta.",
       removed: "Enheten har tagits bort. Flytta projektet till Ganjalf-datorn för att fortsätta.",
+      noRoom: "Vissa ändringar finns inte på {device}: de tidigare versionerna fyller sitt utrymme (1 GB, en vecka). Töm .ganjalf-trash i mappen, eller programmets papperskorg, så försöker Ganjalf igen av sig själv.",
       held: "Filer som tagits bort här: {count}. De finns kvar på {device} tills du bestämmer dig.",
     },
     held: {

@@ -35,6 +35,8 @@ from .ganjalf_device import (
     Changed,
     DIRECTORY,
     Folder,
+    NO_ROOM,
+    NoRoom,
     Refused,
     alike,
     check_path,
@@ -200,7 +202,7 @@ class Mirror:
         for path in sorted(drop, key = lambda p: (here.get(p) == DIRECTORY, -p.count("/"))):
             try:
                 copy.delete(path, here.get(path))
-            except (Changed, Refused, OSError):
+            except (Changed, Refused, NoRoom, OSError):
                 continue  # a tool is at work on it: the next round looks again
             agreed.append((path, None))
             outcome.pulled.append(path)
@@ -212,7 +214,7 @@ class Mirror:
                     copy.delete(path, DIRECTORY)
                     here.pop(path)
                 copy.write(path, pieces, entry, here.get(path))
-            except (Changed, Refused, OSError) as exc:
+            except (Changed, Refused, NoRoom, OSError) as exc:
                 outcome.refused[path] = str(exc) or "it changed meanwhile"
                 return
             agreed.append((path, entry))
@@ -227,7 +229,7 @@ class Mirror:
                         here.pop(path)
                     copy.make_folder(path)
                     agreed.append((path, entry))
-                except (Changed, Refused, OSError) as exc:
+                except (Changed, Refused, NoRoom, OSError) as exc:
                     outcome.refused[path] = str(exc)
             elif entry[1] > BUNDLE_BYTES:
                 arrived(path, entry, self._large(link, place, path, entry[1], cancel))
@@ -329,6 +331,9 @@ class Mirror:
             if outcome.lost:
                 outcome.lost = self.pull(cancel).lost
             self._settled(place)
+            if NO_ROOM in outcome.refused.values():
+                # Said by the tool to the agent; the user has to hear it from the page, and can make room.
+                db.note_project(self.project_id, problem = json.dumps({"kind": "noRoom"}))
             return outcome
 
     def _carry_out(self, link, place, copy, changes, base, outcome, confirmed, cancel) -> None:

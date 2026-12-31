@@ -62,9 +62,14 @@ BUNDLE_BYTES = 8 * 1024 * 1024
 # More deletions than this in one go need the user's word, see Folder.apply.
 MANY_DELETES = 25
 TRASH_DAYS = 7
-TRASH_BYTES = 1024 * 1024 * 1024
+TRASH_BYTES = 1024 * 1024 * 1024  # GANJALF_DEVICE_TRASH_GB
 MAX_PATH_CHARS = 1024
 IGNORE_FILE = ".ganjalfignore"
+# A file on its way out, under a name of its own until what was in it has been looked at (Folder._taken).
+ASIDE = ".ganjalf-aside-"
+PART = ".ganjalf-part-"
+# What a browser that was closed in the middle of a write leaves behind (File System Access).
+PART_ENDS = (".crswap",)
 
 # Made again by a command where it is needed, or only of use to the machine that made it.
 SKIP_DIRS = frozenset(
@@ -84,6 +89,17 @@ Entry = tuple
 
 class Refused(Exception):
     """An operation this device does not do."""
+
+
+class NoRoom(Exception):
+    """What is about to be replaced cannot be kept, so it is not replaced."""
+
+    def __init__(self) -> None:
+        super().__init__(NO_ROOM)
+
+
+# Known to the server too, which shows it on the project's page: change it in both programs (in-browser/folder.ts).
+NO_ROOM = "no room to keep the version before: the copies of the last 7 days fill their space"
 
 
 # --- paths ---------------------------------------------------------------------------------------
@@ -194,6 +210,33 @@ class _Parent:
                 with contextlib.suppress(OSError):
                     os.chmod(target, stat.S_IWRITE | stat.S_IREAD)
             os.replace(os.path.join(self.path, source), target)
+
+    def rename(self, source: str, name: str) -> None:
+        old, at = self._at(source)
+        new, _ = self._at(name)
+        os.rename(old, new, **({"src_dir_fd": self.fd, "dst_dir_fd": self.fd} if at else {}))
+
+    def place(self, source: "_Parent", part: str) -> None:
+        """Gives a file its name only when nothing has that name: the system decides, in one step."""
+        old, new = source._at(part)[0], self._at(self.name)[0]
+        ends = {} if self.fd is None else {"src_dir_fd": source.fd, "dst_dir_fd": self.fd}
+        if os.name == "nt":
+            os.rename(old, new)  # which on Windows does not replace
+            return
+        try:
+            if os.link in os.supports_follow_symlinks:
+                ends["follow_symlinks"] = False
+            os.link(old, new, **ends)
+        except FileExistsError:
+            raise
+        except OSError:
+            # A disk without hard links (FAT): between the look and the name there is a moment.
+            if self.lstat() is not None:
+                raise FileExistsError(self.name) from None
+            ends.pop("follow_symlinks", None)
+            os.rename(old, new, **ends)
+            return
+        source.unlink(part)
 
     def close(self) -> None:
         if self.fd is not None:
@@ -318,6 +361,7 @@ class Folder:
         while waiting:
             base, real = waiting.pop()
             try:
+                self._recover_in(base, real)
                 entries = sorted(os.scandir(real), key = lambda entry: entry.name)
             except OSError as exc:
                 if not base:
@@ -327,6 +371,11 @@ class Folder:
             for item in entries:
                 path = f"{base}/{item.name}" if base else item.name
                 try:
+                    if item.name.startswith(ASIDE):
+                        left_out.append(f"{path} (kept from an interrupted change)")
+                        continue
+                    if item.name.endswith(PART_ENDS):
+                        continue
                     info = item.stat(follow_symlinks = False)
                     link = _is_link(info)
                     folder = stat.S_ISDIR(info.st_mode) and not link
@@ -350,7 +399,7 @@ class Folder:
                         left_out.append(f"{path} (not a file)")
                     elif info.st_size > MAX_FILE_BYTES:
                         left_out.append(f"{path} (over {MAX_FILE_BYTES // 2**20} MB)")
-                    elif item.name.startswith(".ganjalf-part-"):
+                    elif item.name.startswith(PART):
                         continue
                     else:
                         # scandir on Windows gives no inode and times of its own: look the same way
@@ -370,6 +419,18 @@ class Folder:
                     )
         self._hashes = {path: known for path, known in self._hashes.items() if path in found}
         return found, left_out
+
+    def _recover_in(self, base: str, real: str) -> None:
+        """Gives back their names to files that a crash left aside: until then they would look deleted."""
+        for name in [name for name in os.listdir(real) if name.startswith((ASIDE, PART))]:
+            if name.startswith(PART):  # half a file of ours
+                with contextlib.suppress(OSError):
+                    os.unlink(os.path.join(real, name))
+                continue
+            own = name[len(ASIDE) + 9 :]
+            path = f"{base}/{own}" if base else own
+            with contextlib.suppress(OSError, Refused, NoRoom), self._parent(path) as parent:
+                self._back(parent, name, path)
 
     def _ignored(self) -> Callable[[str], bool]:
         """The patterns of .ganjalfignore: `name` anywhere, `a/b` from the folder itself."""
@@ -401,9 +462,67 @@ class Folder:
             return now
         raise Changed(path)
 
-    def _keep(self, path: str) -> None:
+    def _keep(self, path: str, content: bytes) -> None:
         if self.keep is not None:
-            self.keep(path, self.read(path))
+            self.keep(path, content)
+
+    @staticmethod
+    def _content(parent: _Parent, name: str) -> tuple[bytes, os.stat_result]:
+        with os.fdopen(parent.open(name, os.O_RDONLY), "rb") as handle:
+            content = handle.read()
+            return content, os.fstat(handle.fileno())
+
+    @contextlib.contextmanager
+    def _taken(
+        self, parent: _Parent, path: str, expected: Entry
+    ) -> Iterator[tuple[str, os.stat_result]]:
+        """Takes a file away from its name and only then looks at what it is.
+
+        To look first and replace afterwards loses what is saved between the two, however short that is: seen with a
+        save put exactly there. Taking the name away is one step of the system, so whatever the user saved until then is
+        in our hands and is looked at; whatever is saved afterwards is a new file, and nothing is put over it. If it is
+        not the expected content it goes back where it was. For that moment the name is missing; after a crash in it,
+        the next look puts it back (see _back)."""
+        aside = f"{ASIDE}{secrets.token_hex(4)}-{parent.name}"
+        if len(aside.encode("utf-8")) > 255:
+            raise Refused("the name of the file is too long to replace it safely")
+        try:
+            parent.rename(parent.name, aside)
+        except FileNotFoundError:
+            raise Changed(path) from None
+        try:
+            content, info = self._content(parent, aside)
+            if hashlib.sha256(content).hexdigest() != expected[0]:
+                raise Changed(path)
+            self._keep(path, content)
+            yield aside, info
+            now = parent.lstat(aside)
+            if now is not None:
+                if (now.st_size, now.st_mtime_ns) != (info.st_size, info.st_mtime_ns):
+                    # A program of the user had it open and went on writing in it.
+                    self._keep(path, self._content(parent, aside)[0])
+                parent.unlink(aside)
+        except BaseException:
+            self._back(parent, aside, path)
+            raise
+        finally:
+            self._hashes.pop(path, None)
+
+    def _back(self, parent: _Parent, aside: str, path: str) -> None:
+        """Gives a file its name again. If something has the name by now, that is newer: this one is kept."""
+        if parent.lstat(aside) is None:
+            return
+        try:
+            parent.place(parent, aside)
+        except FileExistsError:
+            content, _ = self._content(parent, aside)
+            if (
+                self.keep is None
+                or hashlib.sha256(content).hexdigest()
+                != hashlib.sha256(self._content(parent, parent.name)[0]).hexdigest()
+            ):
+                self._keep(path, content)  # without room for it, it stays beside the other
+            parent.unlink(aside)
 
     def write(
         self, path: str, pieces: Iterator[bytes], entry: Entry, expected: Optional[Entry]
@@ -415,7 +534,7 @@ class Folder:
             raise Refused("the file is too large")
         self._expect(path, expected)
         with self._parent(path, create = True) as parent:
-            part = f".ganjalf-part-{secrets.token_hex(8)}"
+            part = f"{PART}{secrets.token_hex(8)}"
             total, written = hashlib.sha256(), 0
             handle = os.fdopen(parent.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL), "wb")
             try:
@@ -430,23 +549,28 @@ class Folder:
                     os.fsync(handle.fileno())
                 if total.hexdigest() != digest:
                     raise Changed(path)  # it changed on the way: the next round brings it
-                old = self._expect(path, expected)
-                if old is not None:
-                    self._keep(path)
-                if os.name == "posix":
-                    before = parent.lstat()
-                    mode = stat.S_IMODE(before.st_mode) if before else 0o644
-                    if runs > 0:
-                        mode |= 0o111 & (mode >> 2 | 0o100)  # where it may be read
-                    elif runs == 0:
-                        mode &= ~0o111
-                    target, at = parent._at(part)
-                    os.chmod(target, mode, **at)
-                parent.replace(part, parent.name)
-            except BaseException:
+
+                def ready(before: Optional[os.stat_result]) -> None:
+                    if os.name == "posix":
+                        mode = stat.S_IMODE(before.st_mode) if before else 0o644
+                        if runs > 0:
+                            mode |= 0o111 & (mode >> 2 | 0o100)  # where it may be read
+                        elif runs == 0:
+                            mode &= ~0o111
+                        target, at = parent._at(part)
+                        os.chmod(target, mode, **at)
+                    parent.place(parent, part)
+
+                if expected is None:
+                    ready(None)
+                else:
+                    with self._taken(parent, path, expected) as (_, before):
+                        ready(before)
+            except FileExistsError:
+                raise Changed(path) from None  # somebody made it meanwhile
+            finally:
                 with contextlib.suppress(OSError):
                     parent.unlink(part)
-                raise
         self._hashes.pop(path, None)
 
     def make_folder(self, path: str) -> None:
@@ -475,20 +599,25 @@ class Folder:
                 with contextlib.suppress(OSError):  # something this side leaves out is still in it
                     parent.rmdir(parent.name)
                 return
-            self._keep(path)
-            parent.unlink(parent.name)
-        self._hashes.pop(path, None)
+            with self._taken(parent, path, expected):
+                pass
 
     def move(self, source: str, path: str, expected: Entry) -> None:
         check_path(source, writing = self.guarded)
         check_path(path, writing = self.guarded)
         self._expect(source, expected)
-        self._expect(path, None)
-        with self._parent(source) as old, self._parent(path, create = True) as new:
-            if old.fd is not None:
-                os.replace(old.name, new.name, src_dir_fd = old.fd, dst_dir_fd = new.fd)
-            else:
-                os.replace(os.path.join(old.path, old.name), os.path.join(new.path, new.name))
+        # On Windows and macOS "Notes" and "notes" are one file: renaming it is no collision.
+        if source.casefold() != path.casefold():
+            self._expect(path, None)
+        keep, self.keep = self.keep, None  # it goes on existing: nothing to keep
+        try:
+            with self._parent(source) as old, self._parent(path, create = True) as new:
+                with self._taken(old, source, expected) as (aside, _):
+                    new.place(old, aside)
+        except FileExistsError:
+            raise Changed(path) from None
+        finally:
+            self.keep = keep
 
 
 class Changed(Exception):
@@ -696,39 +825,49 @@ class Journal:
                 handle.write(line + "\n")
 
 
+def trash_bytes() -> int:
+    try:
+        return int(float(os.environ.get("GANJALF_DEVICE_TRASH_GB") or 0) * 2**30) or TRASH_BYTES
+    except ValueError:
+        return TRASH_BYTES
+
+
 class Trash:
     """The files Ganjalf replaced or deleted, as they were, for a week."""
 
     def __init__(self) -> None:
         self.path = data_dir() / "trash"
         self._cleaned = 0.0
+        self._used = 0
 
     def keeper(self, root: dict) -> Callable[[str, bytes], None]:
         def keep(path: str, content: bytes) -> None:
-            self._clean()
             if "/.git/" in f"/{path}":
                 return  # Git keeps its own history
-            day = time.strftime("%Y-%m-%d")
-            target = self.path / day / root["id"] / time.strftime("%H%M%S") / path
+            self._clean()
+            if self._used + len(content) > trash_bytes():
+                self._cleaned = 0.0  # the user may make room: look again the next time
+                raise NoRoom
+            day, at = time.strftime("%Y-%m-%d"), f"{time.strftime('%H%M%S')}-{secrets.token_hex(2)}"
+            target = self.path / day / root["id"] / at / path
             target.parent.mkdir(parents = True, exist_ok = True, mode = 0o700)
             target.write_bytes(content)
+            self._used += len(content)
 
         return keep
 
     def _clean(self) -> None:
+        """A copy goes after a week and never before: when they fill their space, nothing more is replaced."""
         if time.monotonic() - self._cleaned < 3600 and self._cleaned:
             return
-        self._cleaned = time.monotonic()
+        self._cleaned, self._used = time.monotonic(), 0
         with contextlib.suppress(OSError):
-            days = sorted(day for day in self.path.iterdir() if day.is_dir())
             oldest = time.strftime("%Y-%m-%d", time.localtime(time.time() - TRASH_DAYS * 86400))
-            sizes = {
-                day: sum(f.stat().st_size for f in day.rglob("*") if f.is_file()) for day in days
-            }
-            for day in days:
-                if day.name < oldest or sum(sizes.values()) > TRASH_BYTES:
+            for day in [day for day in self.path.iterdir() if day.is_dir()]:
+                if day.name < oldest:
                     shutil.rmtree(day, ignore_errors = True)
-                    sizes.pop(day)
+                else:
+                    self._used += sum(f.stat().st_size for f in day.rglob("*") if f.is_file())
 
 
 class LinkError(Exception):
@@ -1080,6 +1219,8 @@ class Device:
                 ends.append("changed")
             except Refused as exc:
                 ends.append(f"refused: {exc}")
+            except NoRoom as exc:
+                ends.append(f"failed: {exc}")
             except OSError as exc:
                 ends.append(f"failed: {exc.strerror or type(exc).__name__}")
         # The next look tells everything again: this device made changes of its own.

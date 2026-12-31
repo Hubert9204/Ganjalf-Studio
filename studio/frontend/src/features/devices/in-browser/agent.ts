@@ -5,7 +5,7 @@
 import { AUTH_SESSION_CLEARED_EVENT, hasAuthToken } from "@/features/auth";
 import { startPairing } from "../api";
 import { BrowserDevice, LinkError, pair, SessionEnded, Unknown } from "./device";
-import { cleanTrash } from "./folder";
+import { Trash, type Unfinished } from "./folder";
 import { type Kept, type KeptRoot, readKept, writeKept } from "./kept";
 import { type OwnFolders, useOwnFolders } from "./state";
 import { browserName } from "./support";
@@ -39,6 +39,28 @@ async function show(): Promise<KeptRoot[]> {
   return known.filter(({ open }) => open).map(({ root }) => root);
 }
 
+/** Beside the browser's own memory, not in the folder, and written at once: a page that is closed has no time left. */
+function unfinished(folder: string): Unfinished {
+  const key = `ganjalf-unfinished:${kept.paired?.device}:${folder}`;
+  return {
+    read: () => {
+      try {
+        return JSON.parse(localStorage.getItem(key) ?? "[]");
+      } catch {
+        return [];
+      }
+    },
+    write: (steps) => {
+      try {
+        if (steps.length) localStorage.setItem(key, JSON.stringify(steps));
+        else localStorage.removeItem(key);
+      } catch {
+        // A full memory: the write goes on without the note.
+      }
+    },
+  };
+}
+
 const pause = (ms: number, signal: AbortSignal): Promise<void> =>
   new Promise((resolve) => {
     const done = () => {
@@ -63,9 +85,10 @@ async function serve(signal: AbortSignal): Promise<void> {
       paired,
       platform: about().system,
       roots: show,
+      unfinished,
     });
     try {
-      for (const root of await show()) void cleanTrash(root.handle).catch(() => undefined);
+      for (const root of await show()) void new Trash(root.handle).clean().catch(() => undefined);
       await device.serve(signal, () => {
         wait = 1_000;
       });
@@ -120,8 +143,11 @@ export async function startOwnFolders(): Promise<void> {
   if (kept.paired) take(false);
 }
 
-/** Opens a folder to Ganjalf, and this browser as a device the first time. */
-export async function openFolder(handle: FileSystemDirectoryHandle): Promise<{ deviceId: string; rootId: string }> {
+/** Opens a folder to Ganjalf, and this browser as a device the first time. `folder`: where it is in one that was open
+ *  already, so that the server can tell two projects on the same files. */
+export async function openFolder(
+  handle: FileSystemDirectoryHandle,
+): Promise<{ deviceId: string; rootId: string; folder: string }> {
   kept = await readKept();
   let paired = kept.paired;
   if (!paired) {
@@ -130,7 +156,15 @@ export async function openFolder(handle: FileSystemDirectoryHandle): Promise<{ d
     paired = await pair((path, init) => fetch(path, init), code, `${browser} · ${system}`, system);
   }
   let root: KeptRoot | null = null;
-  for (const one of kept.roots) if (await one.handle.isSameEntry(handle)) root = one;
+  let folder = "";
+  for (const one of kept.roots) {
+    const inside = (await access(one)) === "granted" ? await one.handle.resolve(handle) : null;
+    if (inside || (await one.handle.isSameEntry(handle))) {
+      root = one;
+      folder = inside?.join("/") ?? "";
+      break;
+    }
+  }
   if (!root) {
     root = { id: crypto.randomUUID().replaceAll("-", ""), name: handle.name, handle };
     kept = { paired, roots: [...kept.roots, root] };
@@ -138,7 +172,7 @@ export async function openFolder(handle: FileSystemDirectoryHandle): Promise<{ d
   await writeKept(kept);
   await show();
   take(true);
-  return { deviceId: paired.device, rootId: root.id };
+  return { deviceId: paired.device, rootId: root.id, folder };
 }
 
 /** After the browser was closed it asks again. Call it from a click. */

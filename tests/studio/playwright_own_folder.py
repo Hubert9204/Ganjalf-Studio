@@ -14,6 +14,7 @@ import time
 import urllib.error
 import urllib.request
 
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 from playwright.sync_api import expect, sync_playwright
 
 BASE_URL = os.environ.get("STUDIO_E2E_URL", "http://127.0.0.1:8000").rstrip("/")
@@ -88,8 +89,16 @@ def main() -> None:
         page.goto(f"{BASE_URL}/chat")
         page.evaluate("window.__folder.write('note.txt', 'from the file manager')")
 
-        page.get_by_role("button", name = "New project", exact = True).first.press("Enter")
-        page.get_by_label("Project name").fill("Bottega")
+        name = page.get_by_label("Project name")
+        # The sidebar is drawn again when the projects arrive: a key pressed on the button before that goes nowhere.
+        for _ in range(10):
+            page.get_by_role("button", name = "New project", exact = True).first.press("Enter")
+            try:
+                name.wait_for(timeout = 3_000)
+                break
+            except PlaywrightTimeoutError:
+                continue
+        name.fill("Bottega")
         page.locator('[data-location="device"]').click()
         # Without a folder the reason is there to read, with a way out.
         expect(page.get_by_text("To create the project, choose a folder")).to_be_visible()

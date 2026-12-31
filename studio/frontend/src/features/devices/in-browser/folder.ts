@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Ganjalf: a folder of the user's computer that the user opened to this page. The rules are those of the program for
-// the other browsers (core/devices/ganjalf_device.py): nothing outside the folder, nothing over a file that was changed
-// meanwhile, Git's hooks and settings never written, and what is replaced or deleted kept for a week.
+// the other browsers (core/devices/ganjalf_device.py): nothing outside the folder, nothing over a file that is seen to
+// have changed, Git's hooks and settings never written, and what is replaced or deleted kept for a week.
+//
+// One promise of the program a page cannot make. The program takes a file away from its name in one step of the system
+// and only then looks at it, so a save of the user is never replaced. A browser offers no such step, nor a write that
+// happens only if the file is still the same: between the last look and the browser putting the new file in place there
+// is a moment. Everything slow is done before that look, and it is taken again after, but a save that falls right in
+// that moment is lost; the version before it is in the trash. docs/GANJALF_DEVICES.md says so to the user.
 
-import { type Bytes, joined, sha256 } from "./messages.ts";
+import { type Bytes, joined, randomHex, sha256 } from "./messages.ts";
 
 export const BUNDLE_BYTES = 8 * 1024 * 1024;
 export const MAX_FILE_BYTES = 100 * 1024 * 1024;
@@ -14,6 +20,10 @@ const IGNORE_FILE = ".ganjalfignore";
 export const TRASH = ".ganjalf-trash";
 const TRASH_DAYS = 7;
 const TRASH_BYTES = 1024 * 1024 * 1024;
+/** What the browser calls the file it writes beside the one it will replace. */
+const PART = ".crswap";
+/** Read again at each look, though size and date say that nothing changed: both can be the same for another content. */
+const LOOK_AGAIN_BYTES = 16 * 1024 * 1024;
 
 const SKIP_DIRS = new Set(
   (
@@ -34,6 +44,18 @@ const isFolder = (entry: Entry | null): boolean => entry?.[0] === "d";
 export class Refused extends Error {}
 /** The file is not what the other side thought it was. */
 export class Changed extends Error {}
+/** What is about to be replaced cannot be kept, so it is not replaced. The words are NO_ROOM of the program. */
+export class NoRoom extends Error {
+  constructor() {
+    super("no room to keep the version before: the copies of the last 7 days fill their space");
+  }
+}
+
+/** What was being written when the page was closed. Kept outside the folder, for the next page. */
+export interface Unfinished {
+  read: () => { path: string; fresh: boolean }[];
+  write: (steps: { path: string; fresh: boolean }[]) => void;
+}
 
 const encoder = new TextEncoder();
 
@@ -89,7 +111,83 @@ function ignoring(text: string): (path: string) => boolean {
   return (path) => patterns.some(({ whole, is }) => is.test(whole ? path : (path.split("/").at(-1) as string)));
 }
 
+async function put(folder: FileSystemDirectoryHandle, name: string, data: Bytes | Blob): Promise<void> {
+  // The browser writes beside the file and puts it in place whole when it is closed.
+  const stream = await (await folder.getFileHandle(name, { create: true })).createWritable();
+  try {
+    await stream.write(data);
+    await stream.close();
+  } catch (error) {
+    await stream.abort().catch(() => undefined);
+    throw error;
+  }
+}
+
+/** The versions Ganjalf replaced or deleted. A copy goes after a week and never before: when they fill their space
+ *  nothing more is replaced, and whoever asked is told. */
+export class Trash {
+  private used: number | null = null;
+  private readonly root: FileSystemDirectoryHandle;
+  private readonly room: number;
+
+  constructor(root: FileSystemDirectoryHandle, room = TRASH_BYTES) {
+    this.root = root;
+    this.room = room;
+  }
+
+  async keep(path: string, content: Bytes): Promise<void> {
+    if (`/${path}`.includes("/.git/")) return; // Git keeps its own history
+    this.used ??= await this.clean();
+    if (this.used + content.length > this.room) {
+      this.used = null; // the user may make room: look again the next time
+      throw new NoRoom();
+    }
+    const now = new Date().toISOString();
+    let to = await this.root.getDirectoryHandle(TRASH, { create: true });
+    // The folder may be a Git repository: this is nothing of it.
+    const mark = to;
+    await mark.getFileHandle(".gitignore").catch(() => put(mark, ".gitignore", encoder.encode("*\n")));
+    const at = `${now.slice(11, 23).replace(/[:.]/g, "-")}-${randomHex(2)}`;
+    const parts = [now.slice(0, 10), at, ...path.split("/")];
+    const name = parts.pop() as string;
+    for (const part of parts) to = await to.getDirectoryHandle(part, { create: true });
+    await put(to, name, content);
+    this.used += content.length;
+  }
+
+  /** Lets go of what is older than a week, and says how much the rest takes. */
+  async clean(now = Date.now()): Promise<number> {
+    let trash: FileSystemDirectoryHandle;
+    try {
+      trash = await this.root.getDirectoryHandle(TRASH);
+    } catch (error) {
+      if (named(error, "NotFoundError")) return 0;
+      throw error;
+    }
+    const size = async (folder: FileSystemDirectoryHandle): Promise<number> => {
+      let sum = 0;
+      for await (const item of folder.values())
+        sum +=
+          item.kind === "directory"
+            ? await size(item as FileSystemDirectoryHandle)
+            : (await (item as FileSystemFileHandle).getFile()).size;
+      return sum;
+    };
+    const days: string[] = [];
+    for await (const item of trash.values())
+      if (item.kind === "directory" && /^\d{4}-\d\d-\d\d$/.test(item.name)) days.push(item.name);
+    let used = 0;
+    for (const day of days)
+      // The day is that of Greenwich: one more, so that it is a whole week everywhere.
+      if (now - Date.parse(day) > (TRASH_DAYS + 1) * 86_400_000) await trash.removeEntry(day, { recursive: true });
+      else used += await size(await trash.getDirectoryHandle(day));
+    return used;
+  }
+}
+
 interface Known {
+  /** At which look its content was last read. */
+  read: number;
   size: number;
   modified: number;
   digest: string;
@@ -98,18 +196,24 @@ interface Known {
 
 export class BrowserFolder {
   private hashes = new Map<string, Known>();
+  private looks = 0;
   private readonly root: FileSystemDirectoryHandle;
   private readonly windows: boolean;
-  /** The folder the user opened, where what is replaced is kept, and where this one is in it. */
-  private readonly outer: { root: FileSystemDirectoryHandle; inside: string };
+  private readonly trash: Trash;
+  /** Where this folder is in the one the user opened, which has the trash. */
+  private readonly inside: string;
+  private readonly unfinished: Unfinished | null;
+  private recovered = false;
 
   constructor(
     root: FileSystemDirectoryHandle,
-    { windows = false, outer }: { windows?: boolean; outer?: { root: FileSystemDirectoryHandle; inside: string } } = {},
+    options: { windows?: boolean; trash?: Trash; inside?: string; unfinished?: Unfinished } = {},
   ) {
     this.root = root;
-    this.windows = windows;
-    this.outer = outer ?? { root, inside: "" };
+    this.windows = options.windows ?? false;
+    this.trash = options.trash ?? new Trash(root);
+    this.inside = options.inside ? `${options.inside}/` : "";
+    this.unfinished = options.unfinished ?? null;
   }
 
   private check(path: unknown, writing = false): string {
@@ -136,38 +240,67 @@ export class BrowserFolder {
     return new Uint8Array(await file.slice(offset, Math.min(file.size, offset + length)).arrayBuffer());
   }
 
-  /** What is there now; null for nothing. */
+  /** What is there now, read again; null for nothing. */
   async entry(path: string): Promise<Entry | null> {
+    return (await this.now(path))?.entry ?? null;
+  }
+
+  private async now(path: string): Promise<{ entry: Entry; content: Bytes; modified: number } | null> {
     this.check(path);
     try {
       const { folder, name } = await this.parent(path);
+      let handle: FileSystemFileHandle;
       try {
-        return await this.fileEntry(path, await folder.getFileHandle(name));
+        handle = await folder.getFileHandle(name);
       } catch (error) {
         if (!named(error, "TypeMismatchError")) throw error;
-        return DIRECTORY;
+        return { entry: DIRECTORY, content: new Uint8Array(), modified: 0 };
       }
+      const file = await handle.getFile();
+      if (file.size > MAX_FILE_BYTES) throw new Refused("the file is too large");
+      const content = new Uint8Array(await file.arrayBuffer());
+      return { entry: [await sha256(content), content.length, -1], content, modified: file.lastModified };
     } catch (error) {
       if (named(error, "NotFoundError")) return null;
+      // The browser gives no content of a file that changed while it was read.
+      if (named(error, "NotReadableError")) throw new Changed(path);
       throw error;
     }
   }
 
-  private async fileEntry(path: string, handle: FileSystemFileHandle): Promise<Entry> {
+  private async fileEntry(path: string, handle: FileSystemFileHandle, again = false): Promise<Entry> {
     const file = await handle.getFile();
     const known = this.hashes.get(path);
-    if (known?.settled && known.size === file.size && known.modified === file.lastModified)
+    if (!again && known?.settled && known.size === file.size && known.modified === file.lastModified)
       return [known.digest, file.size, -1];
     if (file.size > MAX_FILE_BYTES) throw new Refused("the file is too large");
     // Changed within the clock's grain of this look: the time cannot tell the next change from this one.
     const settled = Date.now() - file.lastModified > 2_000;
     const digest = await sha256(new Uint8Array(await file.arrayBuffer()));
-    this.hashes.set(path, { size: file.size, modified: file.lastModified, digest, settled });
+    this.hashes.set(path, { read: this.looks, size: file.size, modified: file.lastModified, digest, settled });
     return [digest, file.size, -1];
+  }
+
+  /** Clears away what a page that was closed in the middle of a write left: an empty file with the name of a new one,
+   *  and the browser's half of a file. Until then an empty file would pass for a change of the user. */
+  private async recover(): Promise<void> {
+    this.recovered = true;
+    for (const { path, fresh } of this.unfinished?.read() ?? [])
+      try {
+        const { folder, name } = await this.parent(this.check(path));
+        await folder.removeEntry(name + PART).catch(() => undefined);
+        if (fresh && (await (await folder.getFileHandle(name)).getFile()).size === 0) await folder.removeEntry(name);
+      } catch {
+        // It is not there: nothing was left.
+      }
+    this.unfinished?.write([]);
   }
 
   /** Every file and folder, and what is left out of it for a reason worth telling. */
   async scan(): Promise<{ found: Map<string, Entry>; leftOut: string[] }> {
+    if (!this.recovered) await this.recover();
+    this.looks += 1;
+    const files: [path: string, handle: FileSystemFileHandle][] = [];
     const found = new Map<string, Entry>();
     const leftOut: string[] = [];
     let ignored = (_path: string): boolean => false;
@@ -184,6 +317,7 @@ export class BrowserFolder {
       const path = base ? `${base}/${item.name}` : item.name;
       const lower = item.name.toLowerCase();
       const folder = item.kind === "directory";
+      if (lower.endsWith(PART) || lower.startsWith(".ganjalf-part-") || lower.startsWith(".ganjalf-aside-")) return;
       if ((folder ? SKIP_DIRS : SKIP_FILES).has(lower) || ignored(path)) return;
       // Neither side runs the other's hooks.
       if (folder && lower === "hooks" && `/${base.toLowerCase()}/`.includes("/.git/")) return;
@@ -202,7 +336,10 @@ export class BrowserFolder {
           const handle = item as FileSystemFileHandle;
           if ((await handle.getFile()).size > MAX_FILE_BYTES)
             leftOut.push(`${path} (over ${MAX_FILE_BYTES / 2 ** 20} MB)`);
-          else found.set(path, await this.fileEntry(path, handle));
+          else {
+            found.set(path, await this.fileEntry(path, handle));
+            files.push([path, handle]);
+          }
         }
       } catch (error) {
         if (named(error, "NotFoundError")) return; // gone since the listing
@@ -226,42 +363,67 @@ export class BrowserFolder {
         );
     }
     for (const path of this.hashes.keys()) if (!found.has(path)) this.hashes.delete(path);
+    // A file can be another with the same size and date, and a page is told nothing else about it. A small project is
+    // read whole each time, a large one in turns.
+    const readAt = (path: string): number => this.hashes.get(path)?.read ?? 0;
+    let room = LOOK_AGAIN_BYTES;
+    for (const [path, handle] of files.sort(([one], [other]) => readAt(one) - readAt(other))) {
+      if (readAt(path) === this.looks) break;
+      room -= this.hashes.get(path)?.size ?? 0;
+      if (room < 0) break;
+      try {
+        found.set(path, await this.fileEntry(path, handle, true));
+      } catch (error) {
+        if (!named(error, "NotFoundError", "NotReadableError")) throw error; // it is changing: the next look has it
+      }
+    }
     return { found, leftOut };
   }
 
   // -- changing -----------------------------------------------------------------------------------
 
   /** Refuses when the file is not what the other side thinks: somebody changed it meanwhile. */
-  private async expect(path: string, expected: Entry | null): Promise<Entry | null> {
-    const now = await this.entry(path);
-    if ((now === null || expected === null) ? now === expected : now[0] === expected[0]) return now;
+  private async expect(path: string, expected: Entry | null) {
+    const now = await this.now(path);
+    if (now === null || expected === null ? now === expected : now.entry[0] === expected[0]) return now;
     throw new Changed(path);
   }
 
-  private async put(folder: FileSystemDirectoryHandle, name: string, data: Bytes | Blob): Promise<void> {
-    // The browser writes beside the file and puts it in place whole when it is closed.
-    const stream = await (await folder.getFileHandle(name, { create: true })).createWritable();
-    try {
-      await stream.write(data);
-      await stream.close();
-    } catch (error) {
-      await stream.abort().catch(() => undefined);
-      throw error;
-    }
-  }
-
-  private async keep(path: string): Promise<void> {
-    if (`/${path}`.includes("/.git/")) return; // Git keeps its own history
+  /** The last look before a file is replaced or deleted, with nothing slow after it. */
+  private async stillThere(path: string, expected: Entry): Promise<void> {
+    const seen = await this.expect(path, expected);
     const { folder, name } = await this.parent(path);
     const file = await (await folder.getFileHandle(name)).getFile();
-    const now = new Date().toISOString();
-    let to = await this.outer.root.getDirectoryHandle(TRASH, { create: true });
-    // The folder may be a Git repository: this is nothing of it.
-    await to.getFileHandle(".gitignore").catch(() => this.put(to, ".gitignore", encoder.encode("*\n")));
-    const parts = [now.slice(0, 10), now.slice(11, 23).replace(/[:.]/g, "-"), ...this.outer.inside.split("/"), ...path.split("/")];
-    parts.pop();
-    for (const part of parts.filter(Boolean)) to = await to.getDirectoryHandle(part, { create: true });
-    await this.put(to, name, file);
+    if (file.size !== seen?.content.length || file.lastModified !== seen.modified) throw new Changed(path);
+  }
+
+  /** `expected`: what is replaced, null for a new file. */
+  private async place(path: string, content: Bytes, expected: Entry | null): Promise<void> {
+    const digest = await sha256(content);
+    const { folder, name } = await this.parent(path, expected === null);
+    this.unfinished?.write([{ path, fresh: expected === null && content.length > 0 }]);
+    // For a new file the browser makes an empty one first: from here on, what it holds is of the user.
+    const handle = await folder.getFileHandle(name, { create: expected === null });
+    let stream: FileSystemWritableFileStream | null = null;
+    try {
+      stream = await handle.createWritable();
+      await stream.write(content);
+      if (expected) await this.stillThere(path, expected);
+      else if ((await handle.getFile()).size > 0) throw new Changed(path);
+      await stream.close();
+    } catch (error) {
+      await stream?.abort().catch(() => undefined);
+      if (expected === null) {
+        const left = await handle.getFile().catch(() => null);
+        if (left?.size === 0) await folder.removeEntry(name).catch(() => undefined);
+      }
+      throw named(error, "NotFoundError") ? new Changed(path) : error;
+    } finally {
+      this.hashes.delete(path);
+      this.unfinished?.write([]);
+    }
+    // Saved again by the user right after: it is theirs that counts, and the other side has to hear it.
+    if ((await this.now(path))?.entry[0] !== digest) throw new Changed(path);
   }
 
   async write(path: string, pieces: AsyncIterable<Bytes>, entry: Entry, expected: Entry | null): Promise<void> {
@@ -278,10 +440,9 @@ export class BrowserFolder {
     }
     const whole = joined(parts);
     if ((await sha256(whole)) !== digest) throw new Changed(path); // it changed on the way: the next round brings it
-    if (await this.expect(path, expected)) await this.keep(path);
-    const { folder, name } = await this.parent(path, true);
-    await this.put(folder, name, whole);
-    this.hashes.delete(path);
+    const before = await this.expect(path, expected);
+    if (before) await this.trash.keep(this.inside + path, before.content);
+    await this.place(path, whole, expected);
   }
 
   async makeFolder(path: string): Promise<void> {
@@ -296,18 +457,19 @@ export class BrowserFolder {
   /** A file only when it is the expected one; a folder only when nothing is left in it. */
   async delete(path: string, expected: Entry | null): Promise<void> {
     this.check(path, true);
-    const now = await this.entry(path);
+    const now = await this.now(path);
     if (!now) return;
-    if (now[0] !== expected?.[0]) throw new Changed(path);
+    if (!expected || now.entry[0] !== expected[0]) throw new Changed(path);
     const { folder, name } = await this.parent(path);
-    if (isFolder(now)) {
+    if (isFolder(now.entry)) {
       await folder.removeEntry(name).catch((error: unknown) => {
         // Something this side leaves out is still in it.
         if (!named(error, "InvalidModificationError")) throw error;
       });
       return;
     }
-    await this.keep(path);
+    await this.trash.keep(this.inside + path, now.content);
+    await this.stillThere(path, expected);
     await folder.removeEntry(name);
     this.hashes.delete(path);
   }
@@ -315,43 +477,27 @@ export class BrowserFolder {
   async move(source: string, path: string, expected: Entry | null): Promise<void> {
     this.check(source, true);
     this.check(path, true);
-    await this.expect(source, expected);
+    if (!expected || isFolder(expected)) throw new Refused("a folder is moved file by file");
+    const file = await this.expect(source, expected);
+    if (source.toLowerCase() === path.toLowerCase() && (await this.now(path)))
+      throw new Refused("a page cannot change only the capitals of a name here");
     await this.expect(path, null);
-    if (isFolder(expected)) throw new Refused("a folder is moved file by file");
-    const from = await this.parent(source);
-    const file = await (await from.folder.getFileHandle(from.name)).getFile();
-    const to = await this.parent(path, true);
-    await this.put(to.folder, to.name, file);
-    await from.folder.removeEntry(from.name);
+    await this.place(path, file?.content ?? new Uint8Array(), null);
+    try {
+      await this.stillThere(source, expected);
+    } catch (error) {
+      // The user went on with the old one: it stays, and the copy we made goes, unless they have it open already.
+      await this.stillThere(path, expected).then(
+        async () => {
+          const { folder, name } = await this.parent(path);
+          await folder.removeEntry(name);
+        },
+        () => undefined,
+      );
+      throw error;
+    }
+    const { folder, name } = await this.parent(source);
+    await folder.removeEntry(name);
     this.hashes.delete(source);
-  }
-}
-
-/** What was kept is let go after a week, or when it is too much, the oldest first. */
-export async function cleanTrash(root: FileSystemDirectoryHandle, now = Date.now()): Promise<void> {
-  let trash: FileSystemDirectoryHandle;
-  try {
-    trash = await root.getDirectoryHandle(TRASH);
-  } catch {
-    return;
-  }
-  const size = async (folder: FileSystemDirectoryHandle): Promise<number> => {
-    let sum = 0;
-    for await (const item of folder.values())
-      sum +=
-        item.kind === "directory"
-          ? await size(item as FileSystemDirectoryHandle)
-          : (await (item as FileSystemFileHandle).getFile()).size;
-    return sum;
-  };
-  const days: string[] = [];
-  for await (const item of trash.values())
-    if (item.kind === "directory" && /^\d{4}-\d\d-\d\d$/.test(item.name)) days.push(item.name);
-  let room = TRASH_BYTES;
-  for (const day of days.sort().reverse()) {
-    if (room >= 0 && now - Date.parse(day) <= (TRASH_DAYS + 1) * 86_400_000)
-      room -= await size(await trash.getDirectoryHandle(day));
-    if (room < 0 || now - Date.parse(day) > (TRASH_DAYS + 1) * 86_400_000)
-      await trash.removeEntry(day, { recursive: true });
   }
 }

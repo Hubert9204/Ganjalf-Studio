@@ -69,6 +69,8 @@ Sul PC è installato `cd5e6413` dalle 07:40. Automatiche e dal vivo sono tenute 
 | Le stesse domande nell'uso normale (C7) | – | 36 risposte giuste, 3 in parte, 1 sbagliata; la pagina esatta è citata in 26 |
 | Cartella copiata dal PC di chi è collegato da fuori (A15) | sì | dal tunnel, con un account nuovo: sottocartelle, sostituzione, copia dei file e uso in chat. La cartella è stata data alla pagina da uno script al posto della finestra del sistema: la scelta a mano non è ancora vista |
 | **Il progetto in una cartella dell'utente, scelta dal browser (A16)** | 19 contro il server vero, 6 sulle regole, 1 in un Chrome vero | no: serve la finestra del sistema, quindi una persona |
+| **Un salvataggio dell'utente coperto da Ganjalf, nel browser e nel programma (A18)** | l'utente salva, e il programma o la pagina cadono, prima di ogni passo: 36 prove. Resta un momento che il browser non permette di chiudere, dichiarato | no |
+| Copie di sicurezza buttate prima dei sette giorni (A19) | 5 | no |
 | Conferme per comandi che guardano soltanto (D31) | 55 | superata su `cd5e6413`: stessa richiesta di prima, nessuna conferma |
 | Nome di file che comincia con un numero, preso per una pagina (C11) | 1, cade sul codice di prima | no |
 | Hub modelli e Connessioni in 25 lingue (H1) | sì | no |

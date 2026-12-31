@@ -59,8 +59,8 @@ def _project(place: dict, names: dict[str, str]) -> dict:
         if link is None
         else "notAllowed"
         if not allowed
-        else "held"
-        if problem and problem.get("kind") == "held"
+        else problem["kind"]
+        if problem and problem.get("kind") in ("held", "noRoom")
         else "ready"
     )
     return {
