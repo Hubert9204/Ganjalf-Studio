@@ -49,7 +49,9 @@ def test_it_does_not_ask_and_nothing_is_run_with_or_without_the_answer(folder, c
     assert not asks(command)
     assert asks(command, mode = "ask")
     for more in ({}, {"host_access_approved": True}):
-        assert run(command, **more).startswith("Blocked command(s) for safety")
+        # The second where the computer has sudo.
+        said = run(command, **more)
+        assert said.startswith(("Blocked command(s) for safety", "Not run: sudo cannot work")), said
     assert sorted(p.name for p in folder.rglob("*.txt")) == ["a.txt", "b.txt", "c.txt"]
 
 
