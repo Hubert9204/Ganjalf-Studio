@@ -20,16 +20,20 @@ export type SandboxUploadResult = {
 /**
  * Put one file into a chat's sandbox folder, at its root. A taken name is refused with a 409
  * unless `overwrite`, so a second upload never silently replaces what a tool wrote.
+ * With `path` it goes there, in the folders the path names: one of many, so whoever sends them
+ * tells the open views when all have arrived.
  */
 export async function uploadToSandbox(
   sessionId: string,
   file: File,
   overwrite = false,
+  path?: string,
 ): Promise<SandboxUploadResult> {
   const { prefix, query } = sandboxRoutePrefix(sessionId);
   const form = new FormData();
   form.append("file", file, file.name);
   form.append("overwrite", overwrite ? "true" : "false");
+  if (path !== undefined) form.append("path", path);
   const response = await authFetch(`${prefix}/upload${query}`, {
     method: "POST",
     body: form,
@@ -51,8 +55,10 @@ export async function uploadToSandbox(
     );
   }
   const result = (await response.json()) as SandboxUploadResult;
-  for (const listener of sandboxUploadListeners) {
-    listener(sessionId);
+  if (path === undefined) {
+    for (const listener of sandboxUploadListeners) {
+      listener(sessionId);
+    }
   }
   return result;
 }

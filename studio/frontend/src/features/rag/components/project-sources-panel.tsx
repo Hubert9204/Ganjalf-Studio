@@ -163,7 +163,7 @@ export function ProjectSourcesPanel({ projectId }: { projectId: string }) {
           void handleItems(fileItems(files));
         }}
       />
-      <div className="mb-4 rounded-2xl bg-muted/30 px-5 py-4">
+      <div className="mb-4 rounded-2xl bg-muted/30 px-5 py-4 empty:hidden">
         <LinkedFoldersManager
           scope={{ type: "project", id: projectId }}
           compact={true}

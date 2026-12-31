@@ -131,11 +131,8 @@ export function filesFromFolderInput(
   return { files, truncated: all.length - files.length, hadFolder: true };
 }
 
-/** Call from a click handler (needs user activation). */
-export function openFolderPicker(
-  onFiles: (folder: FolderFiles) => void,
-  keep?: (name: string) => boolean,
-): void {
+/** The browser's own window to choose a folder. Call from a click handler (needs user activation). */
+export function chooseFolder(onList: (files: File[]) => void): void {
   const input = document.createElement("input");
   input.type = "file";
   input.multiple = true;
@@ -146,7 +143,7 @@ export function openFolderPicker(
   input.onchange = () => {
     const files = input.files;
     if (files && files.length > 0) {
-      onFiles(filesFromFolderInput(files, keep));
+      onList(Array.from(files));
     }
     document.body.removeChild(input);
   };
@@ -156,4 +153,11 @@ export function openFolderPicker(
     }
   };
   input.click();
+}
+
+export function openFolderPicker(
+  onFiles: (folder: FolderFiles) => void,
+  keep?: (name: string) => boolean,
+): void {
+  chooseFolder((files) => onFiles(filesFromFolderInput(files, keep)));
 }

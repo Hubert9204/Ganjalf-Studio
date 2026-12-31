@@ -41,7 +41,11 @@ import {
   setChatProjectWorkingFolderPath,
 } from "../api/chat-api";
 import { type ProjectLocation, ProjectLocationChoice } from "./project-location";
+import { isTauri } from "@/lib/api-base";
+import type { WorkingFolder } from "@/lib/working-folder-files";
 import { createChatProject } from "../hooks/use-chat-projects";
+import { copyIntoProject } from "../utils/copy-folder";
+import { FolderToCopy } from "./folder-to-copy";
 import { useChatRuntimeStore } from "../stores/chat-runtime-store";
 import { useT } from "@/i18n";
 import type { ProjectRecord } from "../types";
@@ -88,6 +92,7 @@ export function NewProjectDialog({
   const [location, setLocation] = useState<ProjectLocation>("server");
   const [place, setPlace] = useState<ChosenPlace | null>(null);
   const [placed, setPlaced] = useState(false);
+  const [folderToCopy, setFolderToCopy] = useState<WorkingFolder | null>(null);
   const [createdProject, setCreatedProject] = useState<ProjectRecord | null>(
     null,
   );
@@ -151,6 +156,7 @@ export function NewProjectDialog({
     setLocation("server");
     setPlace(null);
     setPlaced(false);
+    setFolderToCopy(null);
     setCreatedProject(null);
     projectId.current = crypto.randomUUID();
     sentLeases.current = new Set();
@@ -225,6 +231,13 @@ export function NewProjectDialog({
       // Folders first: their leases expire in minutes, and uploads can be slow.
       await linkStagedFolders(project.id, folders);
       await uploadStagedSources(project.id, staged);
+      // Not waited for: a large folder takes minutes through a tunnel, and its notice says how far it is.
+      if (location === "server" && !serverFolder && !token && folderToCopy) {
+        void copyIntoProject(project.id, folderToCopy.files, {
+          fresh: true,
+          leftOut: folderToCopy.leftOut,
+        });
+      }
       if (!mounted.current) return;
       const stayedOnRoute = currentRoute() === origin;
       onOpenChange(false);
@@ -335,6 +348,9 @@ export function NewProjectDialog({
           needsReselect={needsReselect}
           onPendingChange={setPickingWorkingFolder}
         /> : null}
+        {location === "server" && !serverFolder && !workingFolder && !isTauri ? (
+          <FolderToCopy value={folderToCopy} onChange={setFolderToCopy} disabled={busy} />
+        ) : null}
         <ProjectSourceDropzone
           staged={staged}
           onChange={setStaged}

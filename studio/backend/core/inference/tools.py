@@ -44,6 +44,7 @@ import subprocess
 import sys
 import tempfile
 import contextlib
+import errno
 import threading
 import unicodedata
 import zlib
@@ -24781,32 +24782,84 @@ def sandbox_upload_name(name: "str | None") -> str:
     return base if _servable_segment(base) else "upload"
 
 
+def upload_place(path: str) -> "tuple[list[str], str]":
+    """Ganjalf: the folders and the name of a file of a folder that is being copied here, as they are on the user's
+    computer: the files of a project name each other. ValueError for a path that leaves the folder, for what makes a
+    later command run something (Git's hooks and settings) and for the names Ganjalf keeps its own things under."""
+    from core.devices import ganjalf_device
+
+    try:
+        parts = ganjalf_device.check_path(path, writing = True).split("/")
+    except ganjalf_device.Refused as exc:
+        raise ValueError(str(exc)) from exc
+    if parts[0].lower().startswith((".unsloth", ".ganjalf", "unsloth-tmp", ".tmp-", ".studio_")):
+        raise ValueError("the name is one Ganjalf uses")
+    return parts[:-1], parts[-1]
+
+
 def save_sandbox_upload(
     session_id: "str | None",
     name: "str | None",
     chunks: "Iterable[bytes]",
     overwrite: bool = False,
+    path: "str | None" = None,
 ) -> dict:
-    """Write an uploaded file into the root of a chat's sandbox. Raises SandboxUploadExists when the
-    name is taken, unless ``overwrite``."""
-    name = sandbox_upload_name(name)
+    """Write an uploaded file into the root of a chat's sandbox, or at ``path`` in it, making its folders. Raises
+    SandboxUploadExists when the name is taken, unless ``overwrite``."""
+    folders, name = ([], sandbox_upload_name(name)) if path is None else upload_place(path)
     with _session_in_flight(session_id):
         workdir = _get_workdir(session_id)
         # Registered as a call, so a tool call running meanwhile does not offer the upload as its own file.
         token = _call_started(workdir)
         try:
-            replaced = _install_upload(workdir, name, chunks, overwrite)
+            replaced = _install_upload(workdir, name, chunks, overwrite, folders)
         finally:
             _call_finished(token)
-    return {"name": name, "path": os.path.join(workdir, name), "replaced": replaced}
+    saved = os.path.join(workdir, name) if path is None else path
+    return {"name": name, "path": saved, "replaced": replaced}
 
 
-def _install_upload(workdir: str, name: str, chunks: "Iterable[bytes]", overwrite: bool) -> bool:
+def _upload_folder(workdir: str, folders: "Iterable[str]") -> "tuple[str, int | None]":
+    """The folder of an upload, made where it is missing, and a descriptor of it where the platform has them. No link is
+    followed: a tool could have put one there that leads out."""
+    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
+    place = workdir
+    dir_fd = os.open(workdir, flags) if _DIR_FD_WRITES else None
+    try:
+        for folder in folders:
+            place = os.path.join(place, folder)
+            with contextlib.suppress(FileExistsError):
+                os.mkdir(place) if dir_fd is None else os.mkdir(folder, dir_fd = dir_fd)
+            if dir_fd is not None:
+                inner = os.open(folder, flags, dir_fd = dir_fd)
+                os.close(dir_fd)
+                dir_fd = inner
+            elif os.path.realpath(place) != os.path.join(
+                os.path.realpath(os.path.dirname(place)), folder
+            ) or not os.path.isdir(place):
+                raise NotADirectoryError(place)
+    except OSError as exc:
+        if dir_fd is not None:
+            os.close(dir_fd)
+        if exc.errno in (errno.ELOOP, errno.ENOTDIR, errno.EMLINK) or isinstance(
+            exc, NotADirectoryError
+        ):
+            # A file or a link has the name of the folder.
+            raise SandboxUploadExists(os.path.basename(place)) from exc
+        raise
+    return place, dir_fd
+
+
+def _install_upload(
+    workdir: str,
+    name: str,
+    chunks: "Iterable[bytes]",
+    overwrite: bool,
+    folders: "Iterable[str]" = (),
+) -> bool:
     """Stream into a fresh O_EXCL file, then link it in or, when replacing, rename onto the name. Through a
     directory descriptor where the platform has one, like the spill writer, so no link is followed."""
-    dir_fd = (
-        os.open(workdir, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW) if _DIR_FD_WRITES else None
-    )
+    workdir, dir_fd = _upload_folder(workdir, folders)
     tmp, dest = f".tmp-{uuid.uuid4().hex[:12]}", name
     if dir_fd is None:
         tmp, dest = os.path.join(workdir, tmp), os.path.join(workdir, name)

@@ -347,12 +347,14 @@ async def upload_sandbox_file(
     session_id: str,
     file: UploadFile = File(...),
     overwrite: bool = Form(False),
+    path: Optional[str] = Form(None, max_length = 1024),
     session: Optional[str] = None,
     current_subject: str = Depends(get_current_subject),
 ):
     """Put one file into this chat's sandbox folder, where its tools read and write.
 
-    Saved at the folder's root under the file's own name. A taken name is a 409 unless
+    Saved at the folder's root under the file's own name, or at ``path``, a relative one, for a
+    file of a folder that is copied whole. A taken name is a 409 unless
     ``overwrite``, so a second upload never silently replaces what a tool wrote.
     """
     from starlette.concurrency import run_in_threadpool
@@ -362,6 +364,7 @@ async def upload_sandbox_file(
     from core import guest_space
 
     guest_space.check_upload()
+    path = path if isinstance(path, str) else None  # a direct caller may leave it out
 
     def _chunks():
         total = 0
@@ -373,8 +376,10 @@ async def upload_sandbox_file(
 
     try:
         saved = await run_in_threadpool(
-            save_sandbox_upload, session or session_id, file.filename, _chunks(), overwrite
+            save_sandbox_upload, session or session_id, file.filename, _chunks(), overwrite, path
         )
+    except ValueError as exc:
+        raise HTTPException(status_code = 400, detail = f"{exc}") from None
     except SandboxUploadExists as exc:
         raise HTTPException(status_code = 409, detail = f"{exc} already exists") from None
     except OSError:

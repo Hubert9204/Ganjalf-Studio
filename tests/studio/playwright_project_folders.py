@@ -42,6 +42,7 @@ def _text(key):
     return found.group(1)
 
 
+COPY_FOLDER = _text("uploadFolder")
 CHOOSING, CHANGE, CHOOSE = map(_text, ("choosingFolder", "changeFolder", "chooseFolder"))
 
 
@@ -72,11 +73,11 @@ async def scene(
     await context.add_init_script(
         f"window.__cancelPick={str(cancel).lower()}; window.__delayPick={str(pending).lower()};"
     )
-    if mode == "guest":
+    if mode in ("guest", "browser-guest"):
         await context.add_init_script("""
           localStorage.setItem('unsloth_auth_token', 'review.'+btoa(JSON.stringify({sub:'member',role:'member'}))+'.review');
         """)
-    if mode != "browser":
+    if mode not in ("browser", "browser-guest"):
         await context.add_init_script("""
           window.__TAURI_INTERNALS__ = {
             metadata: {currentWindow:{label:'main'}, currentWebview:{label:'main'}},
@@ -96,6 +97,7 @@ async def scene(
           };
         """)
     requests = []
+    copied = {}
     folder_requests = []
     stored = {}
     failures = int(reject)
@@ -109,6 +111,11 @@ async def scene(
             return await route.fulfill(
                 json = {"native_path_leases_supported": mode in ("desktop", "guest")}
             )
+        if path.startswith("inference/sandbox/") and path.endswith("/upload"):
+            sent = (req.post_data_buffer or b"").decode("utf-8", "replace")
+            name = re.search(r'name="path"\r\n\r\n([^\r]*)', sent)[1]
+            copied[name] = path.split("/")[2]
+            return await route.fulfill(json = {"name": name, "path": name, "replaced": False})
         if path == "chat/projects" and req.method == "POST":
             data = req.post_data_json
             requests.append(data)
@@ -304,9 +311,28 @@ async def scene(
         else:
             if mode in ("unsupported", "guest"):
                 await expect(dialog.get_by_role("button", name = CHOOSE, exact = True)).to_be_disabled()
+            if mode == "browser-guest":
+                # A folder of the Ganjalf computer is not theirs to choose, one of their own is.
+                await expect(dialog.get_by_role("button", name = CHOOSE, exact = True)).to_have_count(0)
+                mine = OUT / "my site"
+                for name in ("index.html", "src/lib/m.py", "node_modules/x/y.js"):
+                    (mine / name).parent.mkdir(parents = True, exist_ok = True)
+                    (mine / name).write_text("x")
+                async with page.expect_file_chooser() as chooser:
+                    await dialog.get_by_role("button", name = COPY_FOLDER, exact = True).click()
+                await (await chooser.value).set_files(mine)
+                await expect(dialog.get_by_text("my site: 2 files", exact = True)).to_be_visible()
+                await dialog.screenshot(
+                    path = str(OUT / f"{label}-chosen-dialog.png"), animations = "disabled"
+                )
             await dialog.get_by_role("button", name = "Create project", exact = True).click()
             await expect(page.get_by_test_id("created")).not_to_be_empty()
             assert "nativePathLease" not in requests[-1]
+            if mode == "browser-guest":
+                await expect(page.get_by_text("Files copied into the project: 2")).to_be_visible()
+                assert copied == dict.fromkeys(
+                    ("index.html", "src/lib/m.py"), f"project-{requests[-1]['id']}"
+                ), copied
     assert not errors, errors
     facts = {
         "mode": mode,
@@ -442,6 +468,9 @@ async def main():
             )
         facts["after-browser"] = await scene(
             browser, "after-browser", ARGS.base_url, "browser", exercise = True
+        )
+        facts["after-browser-guest"] = await scene(
+            browser, "after-browser-guest", ARGS.base_url, "browser-guest", exercise = True
         )
         facts["after-desktop-unavailable"] = await scene(
             browser, "after-desktop-unavailable", ARGS.base_url, "unsupported", exercise = True

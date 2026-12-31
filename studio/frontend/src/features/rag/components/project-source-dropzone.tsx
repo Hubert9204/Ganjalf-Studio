@@ -7,7 +7,9 @@ import {
   registerNativeAttachmentPath,
   useNativeDropTarget,
 } from "@/features/native-intents";
+import { isTauri } from "@/lib/api-base";
 import { MAX_FOLDER_FILES, filesFromDrop } from "@/lib/dropped-folders";
+import { FolderAddIcon } from "@/lib/folder-icons";
 import { toast } from "@/lib/toast";
 import { useT } from "@/i18n";
 import { cn } from "@/lib/utils";
@@ -21,6 +23,7 @@ import {
   uploadProjectDocument,
 } from "../api/rag-api";
 import { watchIngestion } from "../api/save-markdown-source";
+import { pickSourceFolder } from "./pick-source-folder";
 import {
   RAG_SOURCE_UPLOAD_ACCEPT,
   SUPPORTED_SOURCES_HINT,
@@ -451,6 +454,21 @@ export function ProjectSourceDropzone({
           </div>
         )}
       </div>
+      {!isTauri && (
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={() =>
+            pickSourceFolder((items) =>
+              addFiles(items.flatMap((item) => (item.kind === "file" ? [item.file] : []))),
+            )
+          }
+          className="flex items-center gap-2 rounded-md px-2 py-1.5 text-ui-13 font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
+        >
+          <HugeiconsIcon icon={FolderAddIcon} strokeWidth={1.75} className="size-4" />
+          {t("chatUi.addFolder")}
+        </button>
+      )}
     </div>
   );
 }

@@ -7,9 +7,13 @@ import { ChevronRightStandardIcon } from "@/lib/chevron-icons";
 import { Copy01Icon } from "@/lib/copy-icon";
 import { copyToClipboard } from "@/lib/copy-to-clipboard";
 import { saveSandboxArchive, saveSandboxFile } from "@/components/assistant-ui/sandbox-download";
+import { sandboxUploadListeners } from "@/components/assistant-ui/sandbox-upload";
+import { Button } from "@/components/ui/button";
+import { isTauri } from "@/lib/api-base";
 import { isDownloadCancelled } from "@/lib/native-files";
+import { openFilePicker } from "@/lib/open-file-picker";
 import { useT } from "@/i18n";
-import { Folder02Icon, FolderOpenIcon } from "@/lib/folder-icons";
+import { Folder02Icon, FolderAddIcon, FolderOpenIcon } from "@/lib/folder-icons";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import {
@@ -18,6 +22,7 @@ import {
   PlusSignIcon,
   Refresh01Icon,
   Search01Icon,
+  Upload01Icon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import {
@@ -38,6 +43,7 @@ import {
   searchProjectFiles,
 } from "../api/chat-api";
 import { useChatArtifactsStore } from "../artifacts/store";
+import { copyIntoProject, pickWorkingFolder } from "../utils/copy-folder";
 import {
   CHANGE_STATUS_LABELS,
   type ChangeTone,
@@ -364,6 +370,17 @@ export function ProjectFilesPanel({
     setSearchNonce((n) => n + 1);
   }, [loadChanges]);
 
+  // What was copied here is shown when it has arrived.
+  useEffect(() => {
+    const listener = (session: string) => {
+      if (session === `project-${projectId}`) refresh();
+    };
+    sandboxUploadListeners.add(listener);
+    return () => {
+      sandboxUploadListeners.delete(listener);
+    };
+  }, [projectId, refresh]);
+
   const toggleDir = useCallback((path: string) => {
     setOpen((prev) =>
       prev.has(path) ? closeSubtree(prev, path) : toggleOpenPath(prev, path),
@@ -642,6 +659,42 @@ export function ProjectFilesPanel({
           className="size-9 rounded-full"
         />
       </div>
+      {!isTauri && (
+        <div className="mt-2 flex flex-wrap gap-1">
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="text-muted-foreground"
+            title={t("chatUi.uploadFolderHint")}
+            onClick={() =>
+              pickWorkingFolder(true, ({ files, leftOut }) =>
+                void copyIntoProject(projectId, files, { leftOut }),
+              )
+            }
+          >
+            <HugeiconsIcon icon={FolderAddIcon} data-icon="inline-start" />
+            {t("chatUi.uploadFolder")}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="text-muted-foreground"
+            onClick={() =>
+              openFilePicker("*", (files) =>
+                void copyIntoProject(
+                  projectId,
+                  files.map((file) => ({ file, path: file.name })),
+                ),
+              )
+            }
+          >
+            <HugeiconsIcon icon={Upload01Icon} data-icon="inline-start" />
+            {t("chatUi.uploadFiles")}
+          </Button>
+        </div>
+      )}
       {rootListing && (
         <p
           className="mt-3 truncate px-2.5 text-ui-12 text-muted-foreground"

@@ -96,6 +96,8 @@ export function ProjectFolderPicker({
     }
   }
 
+  // In a browser the folder of documents is chosen in Sources, right above.
+  if (!isTauri) return null;
   return (
     <div className="min-w-0 space-y-2.5">
       <p className="text-ui-15 font-medium text-foreground">{t("chatUi.sourceFolders")}</p>

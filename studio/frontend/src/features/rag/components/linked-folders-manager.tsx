@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Progress } from "@/components/ui/progress";
 import { Spinner } from "@/components/ui/spinner";
+import { useIsAccountOwner } from "@/features/auth";
 import { useT } from "@/i18n";
 import { cn } from "@/lib/utils";
 import { isTauri } from "@/lib/api-base";
@@ -168,6 +169,7 @@ export function LinkedFoldersManager({
   const t = useT();
   const manager = useLinkedFolders(scope, onSourcesChanged);
   const [browsing, setBrowsing] = useState(false);
+  const isOwner = useIsAccountOwner();
   const unavailable = isTauri
     ? sourceFolderUnavailableMessage(isTauri)
     : t("settings.accounts.foldersRemote");
@@ -282,6 +284,9 @@ export function LinkedFoldersManager({
       </AlertDialogContent>
     </AlertDialog>
   );
+
+  // Another account chooses no folder of this computer: with none given to it, there is nothing to show or to press.
+  if (scope && !isOwner && manager.folders.length === 0) return null;
 
   if (variant === "card") {
     const rowClass = FOLDER_ROW_CLASS;

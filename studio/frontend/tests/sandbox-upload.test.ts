@@ -48,3 +48,20 @@ test("a taken name rejects with its status, so the caller can offer to replace i
     status: 409,
   });
 });
+
+test("a file of a folder says where it goes, and the open views hear of all at the end", async () => {
+  const { sandboxUploadListeners } = await import("../src/components/assistant-ui/sandbox-upload.ts");
+  let heard = 0;
+  const listener = () => {
+    heard += 1;
+  };
+  sandboxUploadListeners.add(listener);
+  const sent = capture(200, { name: "m.py", path: "src/m.py", replaced: false });
+  await uploadToSandbox("project-p1", new File(["x"], "m.py"), false, "src/m.py");
+  assert.equal(sent[0].form.get("path"), "src/m.py");
+  assert.equal(heard, 0);
+  await uploadToSandbox("project-p1", new File(["x"], "m.py"));
+  assert.equal(sent[1].form.has("path"), false);
+  assert.equal(heard, 1);
+  sandboxUploadListeners.delete(listener);
+});

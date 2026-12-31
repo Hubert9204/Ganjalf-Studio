@@ -104,6 +104,8 @@ export function WorkingFolderPicker({
   }
 
   const chosen = Boolean(value);
+  // Another account can never choose one here: a button that is always off only says so.
+  const never = !isTauri && !isOwner && !chosen;
   const problem = detail?.problem && !needsReselect ? detail.problem : null;
 
   return (
@@ -193,7 +195,7 @@ export function WorkingFolderPicker({
             </Button>
           )}
         </div>
-        <div
+        {!never && <div
           className={cn(FOLDER_ROW_CLASS, "flex-wrap justify-end gap-2 py-2")}
         >
           {value && (
@@ -218,9 +220,9 @@ export function WorkingFolderPicker({
           >
             {t(picking ? "chatUi.choosingFolder" : value ? "chatUi.changeFolder" : "chatUi.chooseFolder")}
           </Button>
-        </div>
+        </div>}
       </div>
-      {(needsReselect || !available) && (
+      {!never && (needsReselect || !available) && (
         <p
           className="px-1 text-ui-11 text-muted-foreground"
           role={needsReselect ? "alert" : undefined}
