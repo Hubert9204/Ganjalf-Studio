@@ -359,8 +359,9 @@ export function EditProjectDialog({
           disabled={busy}
           onPendingChange={setFolderBusy}
         />
-        {/* The Sources tab's own manager, so a folder linked here is linked there. */}
-        <div className="flex flex-col gap-1.5">
+        {/* The Sources tab's own manager, so a folder linked here is linked there. It shows nothing to
+            who cannot link one: then its title goes too. */}
+        <div className="flex flex-col gap-1.5 has-[>div:empty]:hidden">
           <h3 className="text-ui-15 font-medium text-foreground">
             {say("Source folders")}
           </h3>

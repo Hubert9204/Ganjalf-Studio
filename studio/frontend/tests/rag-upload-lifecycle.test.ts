@@ -134,6 +134,10 @@ function harness(
           uploads.push(threadId);
           return uploaded;
         },
+        uploadProjectDocument: async (projectId: string) => {
+          uploads.push(projectId);
+          return uploaded;
+        },
         deleteDocument: async () => {
           if (options.failDeletes) throw new Error("Server busy");
         },
@@ -224,6 +228,33 @@ for (const extension of [
     }
   });
 }
+
+test("choosing a project's file again says it is already there", async () => {
+  const app = harness();
+  const project = { type: "project", projectId: "project" } as const;
+  try {
+    app.setScope(null);
+    let hook = app.render();
+    await flush();
+    await hook.upload([report()], project);
+    await flush();
+    assert.deepEqual(app.infos, []);
+
+    // The same file, then the same contents under another name.
+    for (const name of ["report.pdf", "copy.pdf"]) {
+      hook = app.render();
+      await hook.upload([report(name)], project);
+      await flush();
+      assert.equal(app.render().documents.length, 1);
+      assert.deepEqual(app.infos.splice(0), [
+        "Already in the project, not replaced: 1",
+      ]);
+    }
+    assert.deepEqual(app.errors, []);
+  } finally {
+    app.dispose();
+  }
+});
 
 test("failed scope resolution cannot upload into the previous chat", async () => {
   const app = harness();

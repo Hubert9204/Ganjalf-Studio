@@ -523,6 +523,9 @@ export function useRagDocuments(
                   caption,
                 );
         if (generation !== uploadGenerationRef.current) return;
+        const already = documentsRef.current.some(
+          (row) => row.id === result.documentId,
+        );
         sigByDocId.current.set(result.documentId, itemSignature(item));
         if (item.kind === "file") retryItems.current.set(result.documentId, item);
         setDocuments((rows) =>
@@ -540,6 +543,7 @@ export function useRagDocuments(
               ),
         );
         trackJob(result.jobId, result.documentId, result.filename || name);
+        return already;
       } catch (err) {
         if (generation !== uploadGenerationRef.current) return;
         const message = err instanceof Error ? err.message : String(err);
@@ -580,6 +584,7 @@ export function useRagDocuments(
       if (uploadingProjectId) {
         noteProjectWork(uploadingProjectId, 1);
       }
+      let already = 0;
       try {
         const fresh: Array<{ tempId: string; item: RagUploadItem }> = [];
         const entries: Array<File | RagUploadItem> = Array.isArray(files)
@@ -589,6 +594,7 @@ export function useRagDocuments(
           const item: RagUploadItem =
             entry instanceof File ? { kind: "file", file: entry } : entry;
           if (sigBlocksReupload(itemSignature(item))) {
+            already += 1;
             continue;
           }
           fresh.push({
@@ -650,13 +656,19 @@ export function useRagDocuments(
 
         for (const { tempId, item } of fresh) {
           if (generation !== uploadGenerationRef.current) return;
-          await uploadOne(item, activeScope, tempId, generation);
+          if (await uploadOne(item, activeScope, tempId, generation)) {
+            already += 1;
+          }
         }
       } finally {
         activeUploadsRef.current.delete(uploadToken);
         if (generation === uploadGenerationRef.current) {
           uploadInFlightRef.current = activeUploadsRef.current.size > 0;
           setUploading(uploadInFlightRef.current);
+          // Otherwise choosing the same folder again looks like a button that does nothing.
+          if (uploadingProjectId && already > 0) {
+            toast.info(translate("chatUi.folderThere", { count: already }));
+          }
         }
         if (uploadingProjectId) {
           noteProjectWork(uploadingProjectId, -1);
