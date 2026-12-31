@@ -209,9 +209,20 @@ def needs_tool_confirmation(
             if page_check.is_a_still_page(arguments, tools._get_workdir(session_id)):
                 return False
         if _classify(is_high_risk, name, arguments, sandbox_level):
-            return True
+            return name != "terminal" or not _refused_anyway(arguments, sandbox_level)
         return name == "terminal" and _runs_a_script_that_asks(session_id, arguments, sandbox_level)
     return True
+
+
+def _refused_anyway(arguments, sandbox_level: Optional[str]) -> bool:
+    """Ganjalf: no question about a command that is turned away whatever the answer: it runs nothing."""
+    from core.inference import tools
+
+    command = arguments.get("command") if isinstance(arguments, dict) else None
+    if not isinstance(command, str):
+        return False
+    with tools.classifying_under(sandbox_level):
+        return tools.refused_even_if_approved(command)
 
 
 def _runs_a_script_that_asks(session_id, arguments, sandbox_level: Optional[str]) -> bool:

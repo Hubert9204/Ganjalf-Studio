@@ -804,6 +804,18 @@ def _is_approvable_rm(command: str) -> bool:
     return any(not w.startswith("-") for w in words[1:])
 
 
+def refused_even_if_approved(command: str) -> bool:
+    """Ganjalf: whether the Terminal's sandbox turns this command away whatever the user answers.
+
+    Seen live: "rm -f a b; ls" asked, was approved, and was then refused for its ";". What asks must be something the
+    answer decides. Only for bash, and only for what _bash_exec refuses before it starts anything, by the same check.
+    """
+    if _terminal_profile(_classifying_sandbox_level.get() == "low") in _CMD_PROFILES:
+        return False
+    blocked = _find_blocked_commands(command) - _OS_SANDBOX_CONTAINED_COMMANDS
+    return bool(blocked) and not (blocked == {"rm"} and _is_approvable_rm(command))
+
+
 _SHELL_SEPARATORS = frozenset({";", "&&", "||", "|", "&", "\n", "(", ")", "`", "{", "}"})
 # Words after which a command position starts; `coproc rm -rf x` really runs rm.
 _SHELL_KEYWORDS_AS_SEP = frozenset(
@@ -26366,11 +26378,12 @@ def _bash_exec(
             )
         else:
             blocked = _find_blocked_commands(command)
-        if host_access_approved and blocked == {"rm"}:
+        if blocked == {"rm"}:
             # The allowlist reads words the POSIX way; cmd quotes differently and deletes with `del`, not rm.
             if profile in _CMD_PROFILES or not _is_approvable_rm(command):
                 return _APPROVED_RM_REFUSED
-            blocked = set()
+            if host_access_approved:
+                blocked = set()
         if sys.platform != "win32" and profile not in _CMD_PROFILES:
             # Decided at launch: allowed only if this call really runs inside the OS sandbox.
             contained = blocked & _OS_SANDBOX_CONTAINED_COMMANDS
