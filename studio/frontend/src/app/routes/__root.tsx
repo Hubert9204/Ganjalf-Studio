@@ -53,6 +53,7 @@ import { useDeviceSettingsSync } from "@/features/settings/hooks/use-device-sett
 import { ScheduledTaskRunNotifier } from "@/features/scheduled-tasks/run-notifier";
 import { ApprovalNotice } from "@/features/agent-work/approvals";
 import { WorkOverviewWatcher } from "@/features/agent-work/live";
+import { OwnFoldersWatcher } from "@/features/devices";
 import { RemoteCodeConsentDialog } from "@/features/security";
 import {
   SETTINGS_TABS,
@@ -849,6 +850,7 @@ function RootLayout() {
       {!isAuthFlowRoute && <HubSourceNoticeMount />}
       {!isAuthFlowRoute && <ScheduledTaskRunNotifier />}
       {!isAuthFlowRoute && <WorkOverviewWatcher />}
+      {!isAuthFlowRoute && <OwnFoldersWatcher />}
       {!isAuthFlowRoute && <ApprovalNotice />}
     </>
   );

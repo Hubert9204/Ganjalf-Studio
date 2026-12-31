@@ -67,6 +67,7 @@ def _project(place: dict, names: dict[str, str]) -> dict:
         "projectId": place["projectId"],
         "deviceId": place["deviceId"],
         "deviceName": names.get(place["deviceId"]),
+        "rootId": place["rootId"],
         "path": place["path"],
         "state": state,
         "heldDeletions": problem.get("count") if problem else None,

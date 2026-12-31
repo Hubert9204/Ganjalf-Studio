@@ -17,7 +17,7 @@ Come Ganjalf si usa da più dispositivi della rete di casa, e come un progetto p
 
 1. Sul PC di Ganjalf: *Impostazioni > Remoto e LAN*, attiva l'accesso dalla rete locale (e l'avvio automatico, se lo vuoi sempre).
 2. Da telefono, tablet, portatile o TV apri l'indirizzo mostrato (`http://192.168.1.X:8888`) e accedi. Non serve altro.
-3. Solo se i file di un progetto devono stare su un altro computer: *Impostazioni > Dispositivi > Aggiungi un dispositivo*, esegui lì il comando mostrato e scegli la cartella da autorizzare. Poi, creando il progetto, scegli *Su un tuo dispositivo*.
+3. Solo se i file di un progetto devono stare sul tuo computer: creando il progetto scegli *Su un tuo dispositivo* e poi *Scegli o crea una cartella su questo computer*. Con Chrome o Edge, da un indirizzo https (l'accesso remoto) o dal PC di Ganjalf, non serve installare niente. Negli altri casi: *Impostazioni > Dispositivi > Aggiungi un dispositivo*, ed esegui lì il comando mostrato.
 
 ## Audit: cosa c'era e cosa mancava
 
@@ -68,10 +68,10 @@ Due accessi dello stesso account sullo stesso progetto vedono le stesse cose. Du
 
 | Soluzione | Esito |
 |---|---|
-| API del browser per i file locali | solo Chrome e Edge, solo HTTPS, solo con la scheda aperta: scartata |
+| API del browser per i file locali | solo Chrome e Edge, solo HTTPS, solo con una pagina aperta: all'inizio scartata. **Dal 31 dicembre è la prima strada offerta dove c'è**, su richiesta del proprietario: chi arriva da fuori non deve installare un programma per lavorare su una sua cartella |
 | Cartelle di rete (SMB, NFS, SSHFS) | da configurare a mano su ogni sistema, credenziali sul server, nessun controllo di Ganjalf su cosa viene toccato: scartata. Chi ne ha già una montata può sceglierla come cartella del server |
 | Eseguire anche i comandi sul client | un accesso completo al client per ogni errore del modello: scartata |
-| **Un programma sul client che gestisce solo i file** | scelta: stessa funzione su Linux, macOS e Windows, cartelle autorizzate sul client, nessun comando |
+| **Un programma sul client che gestisce solo i file** | per tutti gli altri casi, e per chi vuole il collegamento anche a browser chiuso: stessa funzione su Linux, macOS e Windows, cartelle autorizzate sul client, nessun comando |
 
 ### Come funziona
 
@@ -93,6 +93,18 @@ Il programma è un solo file Python senza dipendenze, scaricato da Ganjalf. È l
 - **Spostare il progetto.** Dalla pagina del progetto si passa dal server al dispositivo e viceversa. Se entrambi hanno già file diversi, Ganjalf rifiuta e chiede una cartella vuota.
 
 Il piano registra su quale dispositivo e cartella ha lavorato; *Lavori* lo mostra.
+
+### Una cartella aperta dal browser
+
+La pagina fa quello che fa il programma, con lo stesso scambio firmato: per il server è un dispositivo come gli altri («Chrome · Windows»). Cambia solo chi risponde.
+
+- **La cartella** si sceglie, o si crea, nella finestra del sistema. L'utente la riempie dal suo gestore di file: Ganjalf la rilegge prima di ogni strumento e ci scrive dopo.
+- **Finché una pagina di Ganjalf è aperta** in quel browser, su qualunque schermata. Se ce ne sono più d'una risponde una sola; chiusa quella, continua un'altra. Senza pagine aperte il dispositivo risulta assente, e gli strumenti lo dicono invece di lavorare su una copia vecchia.
+- **Dopo aver chiuso il browser** il permesso può scadere: la pagina del progetto mostra *Riapri la cartella*. È una regola del browser.
+- **Ciò che viene sostituito o eliminato** resta sette giorni in `.ganjalf-trash`, dentro la cartella stessa: la pagina non può scrivere altrove. Non fa parte del progetto e Git non lo vede.
+- **La chiave del dispositivo** sta nel browser, separata per account, e nemmeno la pagina può leggerla: può solo usarla per firmare. All'uscita dall'account il collegamento si chiude.
+- **Il diritto di esecuzione** di un file la pagina non lo conosce: non lo cambia apposta, ma un programma riscritto da Ganjalf può doverlo riavere.
+- **Brave** ha questa funzione ma la tiene spenta: `brave://flags/#file-system-access-api`. Firefox e Safari non ce l'hanno.
 
 ### Comandi sul dispositivo
 
@@ -127,7 +139,7 @@ python3 ganjalf-device.py forget           dimentica Ganjalf; i file restano
 
 ### Automatici
 
-`studio/backend/tests/test_ganjalf_devices.py` usa il programma vero, in un processo separato, su connessioni HTTP vere. Gli altri: `test_ganjalf_live.py`, `test_project_server_folder.py`, `test_computer_use.py`, `multi_account/` (ogni rotta nuova provata con cinque tipi di utente) e, nell'interfaccia, `live-channel`, `device-connect-command`, `lite-page`.
+`studio/backend/tests/test_ganjalf_devices.py` usa il programma vero, in un processo separato, su connessioni HTTP vere. `test_ganjalf_own_folder.py` ripete le stesse prove con il codice della pagina al posto del programma, e `tests/studio/playwright_own_folder.py` apre la pagina vera in un browser vero: di finto c'è solo la finestra per scegliere la cartella. Gli altri: `test_ganjalf_live.py`, `test_project_server_folder.py`, `test_computer_use.py`, `multi_account/` (ogni rotta nuova provata con cinque tipi di utente) e, nell'interfaccia, `live-channel`, `device-connect-command`, `lite-page`.
 
 ### Prova completa su una sola macchina
 

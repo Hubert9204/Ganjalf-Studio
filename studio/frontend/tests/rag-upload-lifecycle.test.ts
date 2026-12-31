@@ -112,6 +112,9 @@ function harness(
       },
       "@/i18n": englishI18n,
       "../lib/why-not-read": { whyNotRead: (error?: string | null) => error || "Couldn't index" },
+      "@/lib/dropped-folders": {
+        placeInFolder: (file: { webkitRelativePath?: string }) => file.webkitRelativePath ?? "",
+      },
       "@/lib/toast": {
         toast: {
           error: (message: string) => errors.push(message),

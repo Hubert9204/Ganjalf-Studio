@@ -2,10 +2,13 @@
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
 import type { NativeIntent } from "@/features/native-intents";
+import { placeInFolder } from "../../../lib/dropped-folders.ts";
 
 export interface StagedSource {
   id: string;
   name: string;
+  /** Where it was in the folder it came with: a project has many files called README.md. */
+  place?: string;
   size: number;
   modifiedMs: number;
   dedupKey: string;
@@ -22,12 +25,16 @@ function stagedId(): string {
 }
 
 export function stagedFromFile(file: File): StagedSource {
+  // Seen with a real project: 125 files left out as "already added", because one of the same name, size and time was in
+  // another of its folders. The backend compares what they hold.
+  const place = placeInFolder(file);
   return {
     id: stagedId(),
     name: file.name,
+    place: place || undefined,
     size: file.size,
     modifiedMs: file.lastModified,
-    dedupKey: `${file.name}|${file.size}|${file.lastModified}`,
+    dedupKey: `${place || file.name}|${file.size}|${file.lastModified}`,
     upload: file,
   };
 }

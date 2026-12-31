@@ -11,7 +11,7 @@ import { isTauri } from "@/lib/api-base";
 import { MAX_FOLDER_FILES, filesFromDrop } from "@/lib/dropped-folders";
 import { FolderAddIcon } from "@/lib/folder-icons";
 import { toast } from "@/lib/toast";
-import { useT } from "@/i18n";
+import { translate, useT } from "@/i18n";
 import { say } from "@/i18n/say";
 import { cn } from "@/lib/utils";
 import { FileEmpty02Icon, PlusSignIcon, Cancel01Icon } from "@hugeicons/core-free-icons";
@@ -146,9 +146,9 @@ async function uploadStaged(
   if (merged.length > 0) {
     toast.info(
       merged.length === 1
-        ? `${merged[0]} matched a file already added`
-        : `${merged.length} files matched files already added`,
-      { description: "Identical contents are stored once." },
+        ? `${merged[0]}: ${translate("chatRag.sameContent", { count: 1 })}`
+        : translate("chatRag.sameContent", { count: merged.length }),
+      { description: translate("chatRag.sameContentHint") },
     );
   }
 }
@@ -242,8 +242,8 @@ export function ProjectSourceDropzone({
       if (unsupported.length > 0) {
         toast.info(
           unsupported.length === 1
-            ? `Can't add ${unsupported[0]}`
-            : `Can't add ${unsupported.length} files`,
+            ? `${unsupported[0]}: ${translate("chatRag.cannotAdd", { count: 1 })}`
+            : translate("chatRag.cannotAdd", { count: unsupported.length }),
           { description: SUPPORTED_SOURCES_HINT },
         );
       }
@@ -251,8 +251,8 @@ export function ProjectSourceDropzone({
       if (duplicates.length > 0) {
         toast.info(
           duplicates.length === 1
-            ? `${duplicates[0]} is already added`
-            : `${duplicates.length} files were already added`,
+            ? `${duplicates[0]}: ${translate("chatRag.alreadyAdded", { count: 1 })}`
+            : translate("chatRag.alreadyAdded", { count: duplicates.length }),
         );
       }
     },
@@ -414,9 +414,14 @@ export function ProjectSourceDropzone({
                   <span
                     data-reload-snapshot-sensitive
                     className="min-w-0 flex-1 truncate text-ui-14 text-foreground"
-                    title={entry.name}
+                    title={entry.place ?? entry.name}
                   >
                     {entry.name}
+                    {entry.place?.includes("/") ? (
+                      <span className="ml-1.5 text-ui-11 text-muted-foreground">
+                        {entry.place.slice(0, entry.place.lastIndexOf("/"))}
+                      </span>
+                    ) : null}
                   </span>
                   <span className="shrink-0 text-ui-11 text-muted-foreground">
                     {formatSize(entry.size)}
@@ -464,7 +469,7 @@ export function ProjectSourceDropzone({
           className="flex items-center gap-2 rounded-md px-2 py-1.5 text-ui-13 font-medium text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
         >
           <HugeiconsIcon icon={FolderAddIcon} strokeWidth={1.75} className="size-4" />
-          {t("chatUi.addFolder")}
+          {t("chatUi.addDocumentFolder")}
         </button>
       )}
     </div>

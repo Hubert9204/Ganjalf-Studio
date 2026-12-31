@@ -20,6 +20,7 @@ import { useLocale, useT } from "@/i18n";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { type DeviceProject, decideDeletions, releaseProject, syncProject } from "./api";
+import { useOwnFolders } from "./in-browser/state";
 import { useDevices } from "./use-devices";
 
 function useStateText(): (project: DeviceProject) => string {
@@ -80,6 +81,11 @@ export function ProjectDeviceCard({ project }: { project: DeviceProject }) {
   const [note, setNote] = useState<string | null>(null);
   const ready = project.state === "ready";
   const reachable = ready || project.state === "held";
+  const here = useOwnFolders((own) => own.deviceId === project.deviceId);
+  // Opened from this browser, which after a restart asks its user again.
+  const shut = useOwnFolders((own) =>
+    here && !reachable ? (own.roots.find((root) => !root.open && root.id === project.rootId) ?? null) : null,
+  );
   const synced = project.syncedAt
     ? new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short" }).format(project.syncedAt)
     : "—";
@@ -144,7 +150,23 @@ export function ProjectDeviceCard({ project }: { project: DeviceProject }) {
             {note ? <p className="mt-1 text-ui-12 break-words">{note}</p> : null}
           </div>
         </div>
+        {shut ? <p className="mt-2 text-ui-12 text-muted-foreground">{t("devices.here.againText")}</p> : null}
         <div className="mt-2 flex flex-wrap justify-end gap-2">
+          {shut ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="primary"
+              disabled={busy}
+              onClick={() =>
+                void act(async () => {
+                  await (await import("./in-browser/agent")).reopenFolder(shut.id);
+                })
+              }
+            >
+              {t("devices.here.again")}
+            </Button>
+          ) : null}
           {project.state === "held" ? (
             <>
               <Button type="button" size="sm" variant="primary" disabled={busy} onClick={() => void act(() => decideDeletions(project.projectId, null).then(() => undefined))}>

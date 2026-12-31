@@ -40,6 +40,13 @@ export interface FolderFiles {
   hadFolder: boolean;
 }
 
+const droppedAt = new WeakMap<File, string>();
+
+/** Where a file was in the folder it came with, "src/Makefile"; "" for a file on its own. */
+export function placeInFolder(file: File): string {
+  return file.webkitRelativePath || (droppedAt.get(file) ?? "");
+}
+
 function readBatch(
   reader: FileSystemDirectoryReader,
 ): Promise<FileSystemEntry[]> {
@@ -86,6 +93,7 @@ async function walkEntries(
       }
       try {
         const file = await entryFile(entry as FileSystemFileEntry);
+        if (!root) droppedAt.set(file, entry.fullPath.replace(/^\//, ""));
         if (file.size > 0 || root) files.push(file);
       } catch {
       }

@@ -8,6 +8,7 @@ import {
   addStagedSources,
   EXPIRY_GRACE_MS,
   isExpired,
+  stagedFromFile,
   stagedFromIntent,
 } from "../src/features/rag/components/staged-source.ts";
 
@@ -68,4 +69,20 @@ test("a token inside the grace window is already treated as gone", () => {
 test("a token with time left is kept", () => {
   const entry = stagedFromIntent(intent("tok-a", "notes.pdf"));
   assert.equal(isExpired(entry, 60_000), false);
+});
+
+test("files of the same name, size and time in two folders are two files", () => {
+  // Seen with a real project of 2,000 files: 125 were left out as "already added".
+  const inside = (place: string) => {
+    const file = new File(["all: x"], place.split("/").at(-1) as string, { lastModified: 5 });
+    Object.defineProperty(file, "webkitRelativePath", { value: place });
+    return stagedFromFile(file);
+  };
+  const { next, duplicates } = addStagedSources([], [inside("p/a/Makefile"), inside("p/b/Makefile")]);
+  assert.deepEqual(next.map((one) => one.place), ["p/a/Makefile", "p/b/Makefile"]);
+  assert.deepEqual(duplicates, []);
+  // The same folder chosen again is still the same files.
+  assert.equal(addStagedSources(next, [inside("p/a/Makefile")]).next.length, 2);
+  const alone = () => stagedFromFile(new File(["x"], "note.txt", { lastModified: 5 }));
+  assert.equal(addStagedSources([alone()], [alone()]).next.length, 1);
 });

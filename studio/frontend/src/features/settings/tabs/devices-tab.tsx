@@ -24,6 +24,7 @@ import {
   removeDevice,
   renameDevice,
   useDevices,
+  useOwnFolders,
 } from "@/features/devices";
 import { useLocale, useT } from "@/i18n";
 import { toast } from "@/lib/toast";
@@ -52,6 +53,7 @@ function DeviceCard({
   const t = useT();
   const locale = useLocale();
   const [name, setName] = useState<string | null>(null);
+  const own = useOwnFolders((folders) => folders.deviceId === device.id);
   const seen = device.lastSeenAt
     ? new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short" }).format(device.lastSeenAt)
     : "—";
@@ -93,8 +95,21 @@ function DeviceCard({
               <p>{device.roots.length > 0 ? t("devices.allowed") : t("devices.noFolders")}</p>
               <ul className="font-mono text-foreground">
                 {device.roots.map((root) => (
-                  <li key={root.id} className="break-all">
+                  <li key={root.id} className="flex items-center gap-2 break-all">
                     {root.path}
+                    {own ? (
+                      <Button
+                        size="xs"
+                        variant="ghost"
+                        className="font-sans"
+                        disabled={busy}
+                        onClick={() =>
+                          void act(async () => (await import("@/features/devices/in-browser/agent")).closeFolder(root.id))
+                        }
+                      >
+                        {t("devices.here.forget")}
+                      </Button>
+                    ) : null}
                   </li>
                 ))}
               </ul>

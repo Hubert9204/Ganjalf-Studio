@@ -16,6 +16,8 @@ import { Spinner } from "@/components/ui/spinner";
 import { useT } from "@/i18n";
 import { Folder02Icon } from "@/lib/folder-icons";
 import { type DevicePlace, listDeviceFolders } from "./api";
+import { useOwnFolders } from "./in-browser/state";
+import { OwnFolderChoice } from "./own-folder";
 import { useDevices } from "./use-devices";
 
 export interface ChosenPlace extends DevicePlace {
@@ -44,7 +46,9 @@ export function DevicePlacePicker({
 }) {
   const t = useT();
   const { data } = useDevices();
-  const online = data?.devices.filter((device) => device.online) ?? [];
+  // This browser's folders are opened with the button: here are the other devices, and what was chosen.
+  const ownId = useOwnFolders((own) => own.deviceId);
+  const online = data?.devices.filter((device) => device.online && device.id !== ownId) ?? [];
   const [wanted, setWanted] = useState<string | null>(null);
   const device = online.find((item) => item.id === wanted) ?? online[0] ?? null;
   const [at, setAt] = useState<Opened | null>(null);
@@ -71,9 +75,23 @@ export function DevicePlacePicker({
   }, [key, deviceId, rootId, folder]);
 
   if (!data) return <Spinner className="size-4" />;
+  const chosen = value ? (
+    <div className="flex min-w-0 items-center gap-2 rounded-lg border border-border px-3 py-2">
+      <HugeiconsIcon icon={Folder02Icon} strokeWidth={1.75} className="size-4 shrink-0" />
+      <span className="min-w-0 flex-1 truncate font-mono text-ui-12" title={value.path}>
+        {value.path}
+      </span>
+      <Button type="button" size="sm" variant="ghost" disabled={disabled} onClick={() => onChange(null)}>
+        {t("devices.place.change")}
+      </Button>
+    </div>
+  ) : null;
+  if (value && value.deviceId === ownId) return chosen;
+  const own = value ? null : <OwnFolderChoice onChange={onChange} disabled={disabled} />;
   if (!device || !root) {
     return (
       <div className="space-y-2 text-ui-13 text-muted-foreground">
+        {own}
         <p>{t(device ? "devices.noFolders" : data.devices.length > 0 ? "devices.place.noneOnline" : "devices.emptyText")}</p>
         {device ? null : (
           <Button type="button" size="sm" variant="outline" onClick={onAddDevice}>
@@ -104,6 +122,7 @@ export function DevicePlacePicker({
 
   return (
     <fieldset disabled={disabled} className="min-w-0 space-y-2">
+      {own}
       <div className="flex flex-wrap gap-2">
         <Select
           value={device.id}
@@ -140,17 +159,7 @@ export function DevicePlacePicker({
           </Select>
         ) : null}
       </div>
-      {value ? (
-        <div className="flex min-w-0 items-center gap-2 rounded-lg border border-border px-3 py-2">
-          <HugeiconsIcon icon={Folder02Icon} strokeWidth={1.75} className="size-4 shrink-0" />
-          <span className="min-w-0 flex-1 truncate font-mono text-ui-12" title={value.path}>
-            {value.path}
-          </span>
-          <Button type="button" size="sm" variant="ghost" onClick={() => onChange(null)}>
-            {t("devices.place.change")}
-          </Button>
-        </div>
-      ) : (
+      {chosen ?? (
         <div className="overflow-hidden rounded-lg border border-border">
           <div className="flex min-w-0 items-center gap-2 border-b border-border px-3 py-2">
             <span className="min-w-0 flex-1 truncate font-mono text-ui-12" title={pathOf(folder)}>

@@ -44,7 +44,7 @@ import { type ProjectLocation, ProjectLocationChoice } from "./project-location"
 import { isTauri } from "@/lib/api-base";
 import type { WorkingFolder } from "@/lib/working-folder-files";
 import { createChatProject } from "../hooks/use-chat-projects";
-import { copyIntoProject } from "../utils/copy-folder";
+import { copyIntoProject, pickWorkingFolder } from "../utils/copy-folder";
 import { FolderToCopy } from "./folder-to-copy";
 import { useChatRuntimeStore } from "../stores/chat-runtime-store";
 import { useT } from "@/i18n";
@@ -334,6 +334,15 @@ export function NewProjectDialog({
           onPlace={setPlace}
           disabled={busy || placed}
           onLeave={close}
+          onCopyInstead={
+            isTauri
+              ? undefined
+              : () =>
+                  pickWorkingFolder(false, (folder) => {
+                    setLocation("server");
+                    setFolderToCopy(folder);
+                  })
+          }
         />
         {location === "server" ? <WorkingFolderPicker
           value={serverFolder?.serverPath ?? workingFolder?.displayName ?? null}

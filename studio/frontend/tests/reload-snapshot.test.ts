@@ -1407,7 +1407,7 @@ test("carries live form state, except what sensitive fields hide", () => {
   );
   assert.match(
     projectSourceDropzoneSource,
-    /data-reload-snapshot-sensitive[\s\S]*?title=\{entry\.name\}/,
+    /data-reload-snapshot-sensitive[\s\S]*?title=\{entry\.place \?\? entry\.name\}/,
   );
   assert.match(
     projectSourceDropzoneSource,

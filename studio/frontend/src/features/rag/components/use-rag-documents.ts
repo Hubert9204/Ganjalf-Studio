@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { placeInFolder } from "@/lib/dropped-folders";
 import {
   consumeNativePathToken,
   type NativeIntent,
@@ -86,7 +87,7 @@ function itemName(item: RagUploadItem): string {
 // Native drops carry size and mtime so same-named files from different folders stay distinct.
 function itemSignature(item: RagUploadItem): string {
   if (item.kind === "file") {
-    return `${item.file.name}|${item.file.size}|${item.file.lastModified}`;
+    return `${placeInFolder(item.file) || item.file.name}|${item.file.size}|${item.file.lastModified}`;
   }
   if (item.sizeBytes == null || item.modifiedMs == null) {
     return `${item.name}|native|${item.token}`;

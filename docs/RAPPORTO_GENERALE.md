@@ -68,6 +68,7 @@ Sul PC è installato `cd5e6413` dalle 07:40. Automatiche e dal vivo sono tenute 
 | **Ricerca nelle dispense, quarta misura (C7)** | – | **35 su 40 (87,5%)**, a lettura finita: soglia dell'85% superata, margine no. Cinque mancate, tutte di recupero |
 | Le stesse domande nell'uso normale (C7) | – | 36 risposte giuste, 3 in parte, 1 sbagliata; la pagina esatta è citata in 26 |
 | Cartella copiata dal PC di chi è collegato da fuori (A15) | sì | dal tunnel, con un account nuovo: sottocartelle, sostituzione, copia dei file e uso in chat. La cartella è stata data alla pagina da uno script al posto della finestra del sistema: la scelta a mano non è ancora vista |
+| **Il progetto in una cartella dell'utente, scelta dal browser (A16)** | 19 contro il server vero, 6 sulle regole, 1 in un Chrome vero | no: serve la finestra del sistema, quindi una persona |
 | Conferme per comandi che guardano soltanto (D31) | 55 | superata su `cd5e6413`: stessa richiesta di prima, nessuna conferma |
 | Nome di file che comincia con un numero, preso per una pagina (C11) | 1, cade sul codice di prima | no |
 | Hub modelli e Connessioni in 25 lingue (H1) | sì | no |

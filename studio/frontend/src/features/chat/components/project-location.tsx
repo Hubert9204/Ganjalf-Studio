@@ -26,6 +26,7 @@ export function ProjectLocationChoice({
   onPlace,
   disabled,
   onLeave,
+  onCopyInstead,
 }: {
   value: ProjectLocation;
   onChange: (value: ProjectLocation) => void;
@@ -34,6 +35,8 @@ export function ProjectLocationChoice({
   disabled: boolean;
   /** Closes the dialog this is in, to add a device. */
   onLeave: () => void;
+  /** Where the page can choose a folder of the device it is on, to copy it. */
+  onCopyInstead?: () => void;
 }) {
   const t = useT();
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
@@ -78,6 +81,16 @@ export function ProjectLocationChoice({
           </button>
         ))}
       </div>
+      {value === "device" && !place && onCopyInstead ? (
+        // Seen with a real user: "on a device of yours" chosen to bring a folder in, and a Create that could not be
+        // pressed, with no word on why.
+        <div className="flex flex-col items-start gap-2 rounded-xl border border-border p-3">
+          <p className="text-ui-13 text-muted-foreground">{t("devices.place.copyInstead")}</p>
+          <Button type="button" size="sm" variant="outline" disabled={disabled} onClick={onCopyInstead}>
+            {t("chatUi.uploadFolder")}
+          </Button>
+        </div>
+      ) : null}
       {value === "device" ? (
         <DevicePlacePicker
           value={place}

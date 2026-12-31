@@ -27,6 +27,7 @@ export interface DeviceProject {
   projectId: string;
   deviceId: string;
   deviceName: string | null;
+  rootId: string;
   path: string;
   state: DeviceProjectState;
   heldDeletions: number | null;
