@@ -2187,6 +2187,11 @@ jobs:
           PYTEST_TIMEOUT: 300
         working-directory: ${{ runner.temp }}/unsloth-zoo
         run: |
+          # Ganjalf: TRL 1.21 casts to float32, so the pinned test compared two dtypes. This is
+          # unsloth-zoo's own fix (8280de2, that one hunk); a newer ref already has it.
+          fix="$GITHUB_WORKSPACE/tests/zoo_patches/trl_1_21_jsd.patch"
+          git apply --reverse --check "$fix" 2>/dev/null || git apply "$fix"
+
           # Keep tests within each file on one worker. MLX shims contaminate sys.modules,
           # so exclude that family from xdist and run it separately below. The other
           # ignores either leak process state or use timing assertions that need a quiet
