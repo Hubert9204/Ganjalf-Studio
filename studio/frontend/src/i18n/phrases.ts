@@ -509,6 +509,8 @@ export const PHRASES: Record<string, TranslationKey> = {
   "Stop and unload": "chatLabels.stopUnload",
   "Stop and reload": "chatLabels.stopReload",
   "Edit project": "chatLabels.editProject",
+  "Failed to create project": "devices.failed",
+  "Failed to save project": "devices.failed",
   "Creating…": "chatLabels.creatingEllipsis",
   "Choosing folder…": "chatLabels.pickingFolder",
   "Adding sources…": "chatLabels.addingSources",

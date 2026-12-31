@@ -49,6 +49,7 @@ from .links import DeviceError, Offline
 logger = logging.getLogger(__name__)
 
 MAX_STEPS = 400
+PROGRAMS_LEAVE = frozenset({".config", ".local", ".dbus", ".pki", ".java", ".gnupg", ".fontconfig"})
 LISTED = 12
 WAIT_FOR_DEVICE = 20.0
 KEEP_SECONDS = 3.0
@@ -102,6 +103,8 @@ class Mirror:
         self._there: dict[str, tuple] = {}
         self._mark: tuple[str, str] = ("", "")
         self._refused: dict[str, tuple[Optional[tuple], str]] = {}
+        # Written here and saved by the user at the same time, and not told to the agent yet.
+        self._replaced: set[str] = set()
 
     # -- the two sides ----------------------------------------------------------------------------
 
@@ -198,6 +201,7 @@ class Mirror:
                 else:
                     outcome.lost.append(path)
                     get[path] = theirs
+            self._replaced.update(outcome.lost)
             self._drop(copy, drop, here, agreed, outcome)
             self._get(link, place, copy, get, here, agreed, outcome, cancel)
             if agreed:
@@ -284,6 +288,16 @@ class Mirror:
         with self.lock:
             here, self.left_here = self._copy(self.place()).scan()
             base = db.files_of(self.project_id)
+            # The folder is the home of the commands that run in it, and programs leave their settings there. In a folder
+            # of the user they have no place, unless one of that name was already there.
+            for name in PROGRAMS_LEAVE - base.keys():
+                made = [path for path in here if path == name or path.startswith(f"{name}/")]
+                for path in made:
+                    del here[path]
+                if made:
+                    self.left_here.append(
+                        f"{name} (settings of programs that ran on the Ganjalf computer)"
+                    )
         return {
             path: here.get(path)
             for path in here.keys() | base.keys()
@@ -634,6 +648,15 @@ def after_tool(item: Mirror, cancel = None) -> str:
             + " It is kept and sent when the device is back. Do not call this work done."
         )
     notes = []
+    # Seen live: a command went on in the background, the user saved the same file, and the model, told nothing, made up
+    # a reason for the lines that were missing.
+    replaced, item._replaced = item._replaced - set(outcome.lost), set()
+    if replaced:
+        notes.append(
+            f"Note: the user saved {_names(replaced)} on their device while it was being written here. Their version "
+            "took the place of the one here, and what had been written since is not in it. That was the user, not an "
+            "error of the command: say so if it matters, and do not undo what they saved."
+        )
     if outcome.lost:
         notes.append(
             f"Error: {_names(outcome.lost)} changed on the user's device at the same time. The "

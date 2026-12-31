@@ -8,7 +8,7 @@ export type ToolState = "running" | "waiting" | "done" | "failed" | "cancelled";
 /** How the server's own failures open: TOOL_ERROR_PREFIXES in core/inference/tool_call_parser.py. And a command that
  *  was refused before it began, as one with sudo in the sandbox: core/inference/sudo_prompt.py. */
 const FAILED_RESULT =
-  /^\s*(?:Error[: ]|Search failed|Execution error|Blocked:|Exit code|Not run: (?!already installed)|Not run\.|Failed to (?:fetch|resolve)|No query provided|The model stopped before completing its tool calls|The tool call was cut off)/;
+  /^\s*(?:Error[: ]|Search failed|Execution error|Blocked:|Blocked command\(s\) for safety|Exit code|Not run: (?!already installed)|Not run\.|Failed to (?:fetch|resolve)|No query provided|The model stopped before completing its tool calls|The tool call was cut off)/;
 
 /** Its output comes first and this line last: _timed_out_result in core/inference/tools.py. */
 const TIMED_OUT = /(?:^|\n)Execution timed out after \d+ seconds\.\s*(?:$|\n__(?:FILES|IMAGES)__:)/;

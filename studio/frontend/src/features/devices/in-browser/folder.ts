@@ -29,7 +29,7 @@ const SKIP_DIRS = new Set(
   (
     "node_modules .venv venv __pycache__ .pytest_cache .mypy_cache .ruff_cache .tox .nox .gradle " +
     ".parcel-cache .turbo .next .nuxt .svelte-kit .terraform unsloth-tmp .unsloth_tool_output " +
-    `.unsloth_attachments .ganjalf-copy $recycle.bin .trash .spotlight-v100 .fseventsd ${TRASH}`
+    `.unsloth-packages .cache .npm .unsloth_attachments .ganjalf-copy $recycle.bin .trash .spotlight-v100 .fseventsd ${TRASH}`
   ).split(" "),
 );
 const SKIP_FILES = new Set([
@@ -40,6 +40,8 @@ const SKIP_FILES = new Set([
   ".unsloth_sandbox",
   ".unsloth_sandbox_remap.json",
 ]);
+// Files on their way in or out, and the scripts Ganjalf runs a command from.
+const SCRATCH = [".ganjalf-part-", ".ganjalf-aside-", ".studio_cmd_", "studio_exec_"];
 const WINDOWS_NAMES = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\..*)?$/i;
 
 /** [sha256, size, may be run]. A page is not told whether a file may be run: -1, as on Windows. */
@@ -58,11 +60,24 @@ export class NoRoom extends Error {
   }
 }
 
-/** What was being written when the page was closed. Kept outside the folder, for the next page. */
-export interface Unfinished {
-  read: () => { path: string; fresh: boolean }[];
-  write: (steps: { path: string; fresh: boolean }[]) => void;
+/** A new file that was being made: to write one, a browser first puts an empty file under its name. */
+export interface Begun {
+  path: string;
+  /** When it was begun, by the clock of this computer. */
+  at: number;
+  /** The date of the empty file, as soon as it is known: what tells it from an empty file of the user. */
+  made: number | null;
 }
+
+/** What was being made when the page was closed. Kept outside the folder, for the next page. */
+export interface Unfinished {
+  read: () => Begun[];
+  write: (begun: Begun[]) => void;
+}
+
+/** Between the note and the empty file nothing slow happens; some disks keep dates to two seconds. */
+const BEGUN_BEFORE = 2_000;
+const BEGUN_AFTER = 10_000;
 
 const encoder = new TextEncoder();
 
@@ -210,7 +225,7 @@ export class BrowserFolder {
   /** Where this folder is in the one the user opened, which has the trash. */
   private readonly inside: string;
   private readonly unfinished: Unfinished | null;
-  private recovered = false;
+  private readonly begun: Map<string, Begun>;
 
   constructor(
     root: FileSystemDirectoryHandle,
@@ -221,6 +236,27 @@ export class BrowserFolder {
     this.trash = options.trash ?? new Trash(root);
     this.inside = options.inside ? `${options.inside}/` : "";
     this.unfinished = options.unfinished ?? null;
+    // Notes of an earlier version have no dates: they prove nothing, and are let go.
+    this.begun = new Map(
+      (this.unfinished?.read() ?? []).filter((one) => typeof one?.at === "number").map((one) => [one.path, one]),
+    );
+  }
+
+  private note(path: string, begun: Begun | null): void {
+    if (begun) this.begun.set(path, begun);
+    else if (!this.begun.delete(path)) return;
+    this.unfinished?.write([...this.begun.values()]);
+  }
+
+  /** Whose an empty file is, where this page or the one before was making one. It is never deleted, whatever this says:
+   *  between a look and the deletion the user can have written in it. One of ours is filled by the next exchange. */
+  private whose(path: string, file: { size: number; lastModified: number }): "ours" | "unsure" | "theirs" {
+    const begun = this.begun.get(path);
+    if (!begun || file.size > 0) return "theirs";
+    if (begun.made !== null) return file.lastModified === begun.made ? "ours" : "theirs";
+    // Closed before it could see the date.
+    const after = file.lastModified - begun.at;
+    return after >= -BEGUN_BEFORE && after <= BEGUN_AFTER ? "unsure" : "theirs";
   }
 
   private check(path: unknown, writing = false): string {
@@ -288,25 +324,10 @@ export class BrowserFolder {
     return [digest, file.size, -1];
   }
 
-  /** Clears away what a page that was closed in the middle of a write left: an empty file with the name of a new one,
-   *  and the browser's half of a file. Until then an empty file would pass for a change of the user. */
-  private async recover(): Promise<void> {
-    this.recovered = true;
-    for (const { path, fresh } of this.unfinished?.read() ?? [])
-      try {
-        const { folder, name } = await this.parent(this.check(path));
-        await folder.removeEntry(name + PART).catch(() => undefined);
-        if (fresh && (await (await folder.getFileHandle(name)).getFile()).size === 0) await folder.removeEntry(name);
-      } catch {
-        // It is not there: nothing was left.
-      }
-    this.unfinished?.write([]);
-  }
-
   /** Every file and folder, and what is left out of it for a reason worth telling. */
   async scan(): Promise<{ found: Map<string, Entry>; leftOut: string[] }> {
-    if (!this.recovered) await this.recover();
     this.looks += 1;
+    const waited = new Set<string>();
     const files: [path: string, handle: FileSystemFileHandle][] = [];
     const found = new Map<string, Entry>();
     const leftOut: string[] = [];
@@ -324,7 +345,11 @@ export class BrowserFolder {
       const path = base ? `${base}/${item.name}` : item.name;
       const lower = item.name.toLowerCase();
       const folder = item.kind === "directory";
-      if (lower.endsWith(PART) || lower.startsWith(".ganjalf-part-") || lower.startsWith(".ganjalf-aside-")) return;
+      if (lower.endsWith(PART)) {
+        leftOut.push(`${path} (the browser's half of a file, from a write that is going on or was cut short)`);
+        return;
+      }
+      if (SCRATCH.some((start) => lower.startsWith(start))) return;
       if ((folder ? SKIP_DIRS : SKIP_FILES).has(lower) || ignored(path)) return;
       // Neither side runs the other's hooks.
       if (folder && lower === "hooks" && `/${base.toLowerCase()}/`.includes("/.git/")) return;
@@ -341,7 +366,16 @@ export class BrowserFolder {
           waiting.push([path, inside]);
         } else {
           const handle = item as FileSystemFileHandle;
-          if ((await handle.getFile()).size > MAX_FILE_BYTES)
+          const file = await handle.getFile();
+          const whose = this.whose(path, file);
+          if (whose !== "theirs") {
+            waited.add(path);
+            leftOut.push(
+              whose === "ours"
+                ? `${path} (empty: Ganjalf was cut short while making it, and finishes it if it is still wanted)`
+                : `${path} (empty, and it cannot be told whether it is yours or was left by Ganjalf: it stays. Write in it, or delete it)`,
+            );
+          } else if (file.size > MAX_FILE_BYTES)
             leftOut.push(`${path} (over ${MAX_FILE_BYTES / 2 ** 20} MB)`);
           else {
             found.set(path, await this.fileEntry(path, handle));
@@ -370,6 +404,7 @@ export class BrowserFolder {
         );
     }
     for (const path of this.hashes.keys()) if (!found.has(path)) this.hashes.delete(path);
+    for (const path of [...this.begun.keys()]) if (!waited.has(path)) this.note(path, null);
     // A file can be another with the same size and date, and a page is told nothing else about it. A small project is
     // read whole each time, a large one in turns.
     const readAt = (path: string): number => this.hashes.get(path)?.read ?? 0;
@@ -392,6 +427,9 @@ export class BrowserFolder {
   /** Refuses when the file is not what the other side thinks: somebody changed it meanwhile. */
   private async expect(path: string, expected: Entry | null) {
     const now = await this.now(path);
+    // The empty file of a write that was cut short is where that write goes on.
+    if (now && !expected && !isFolder(now.entry) && this.whose(path, { size: now.content.length, lastModified: now.modified }) === "ours")
+      return null;
     if (now === null || expected === null ? now === expected : now.entry[0] === expected[0]) return now;
     throw new Changed(path);
   }
@@ -404,30 +442,43 @@ export class BrowserFolder {
     if (file.size !== seen?.content.length || file.lastModified !== seen.modified) throw new Changed(path);
   }
 
+  /** The empty file a browser wants under the name of a new one: the one a write that was cut short left, or another. */
+  private async begin(path: string, folder: FileSystemDirectoryHandle, name: string): Promise<FileSystemFileHandle> {
+    const there = await folder.getFileHandle(name).catch((error: unknown) => {
+      if (named(error, "NotFoundError")) return null;
+      throw error;
+    });
+    if (there) {
+      if (this.whose(path, await there.getFile()) === "ours") return there;
+      throw new Changed(path);
+    }
+    const at = Date.now();
+    this.note(path, { path, at, made: null });
+    const handle = await folder.getFileHandle(name, { create: true });
+    const { size, lastModified } = await handle.getFile();
+    if (size > 0) throw new Changed(path); // the user made it in that moment
+    this.note(path, { path, at, made: lastModified });
+    return handle;
+  }
+
   /** `expected`: what is replaced, null for a new file. */
   private async place(path: string, content: Bytes, expected: Entry | null): Promise<void> {
     const digest = await sha256(content);
     const { folder, name } = await this.parent(path, expected === null);
-    this.unfinished?.write([{ path, fresh: expected === null && content.length > 0 }]);
-    // For a new file the browser makes an empty one first: from here on, what it holds is of the user.
-    const handle = await folder.getFileHandle(name, { create: expected === null });
+    const handle = expected ? await folder.getFileHandle(name) : await this.begin(path, folder, name);
     let stream: FileSystemWritableFileStream | null = null;
     try {
       stream = await handle.createWritable();
       await stream.write(content);
       if (expected) await this.stillThere(path, expected);
-      else if ((await handle.getFile()).size > 0) throw new Changed(path);
+      else if (this.whose(path, await handle.getFile()) !== "ours") throw new Changed(path);
       await stream.close();
+      this.note(path, null);
     } catch (error) {
       await stream?.abort().catch(() => undefined);
-      if (expected === null) {
-        const left = await handle.getFile().catch(() => null);
-        if (left?.size === 0) await folder.removeEntry(name).catch(() => undefined);
-      }
       throw named(error, "NotFoundError") ? new Changed(path) : error;
     } finally {
       this.hashes.delete(path);
-      this.unfinished?.write([]);
     }
     // Saved again by the user right after: it is theirs that counts, and the other side has to hear it.
     if ((await this.now(path))?.entry[0] !== digest) throw new Changed(path);
@@ -490,19 +541,8 @@ export class BrowserFolder {
       throw new Refused("a page cannot change only the capitals of a name here");
     await this.expect(path, null);
     await this.place(path, file?.content ?? new Uint8Array(), null);
-    try {
-      await this.stillThere(source, expected);
-    } catch (error) {
-      // The user went on with the old one: it stays, and the copy we made goes, unless they have it open already.
-      await this.stillThere(path, expected).then(
-        async () => {
-          const { folder, name } = await this.parent(path);
-          await folder.removeEntry(name);
-        },
-        () => undefined,
-      );
-      throw error;
-    }
+    // Where the user went on with the old one it stays, and so does the copy: they may have opened that by now.
+    await this.stillThere(source, expected);
     const { folder, name } = await this.parent(source);
     await folder.removeEntry(name);
     this.hashes.delete(source);

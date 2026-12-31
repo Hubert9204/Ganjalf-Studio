@@ -8,7 +8,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { BrowserFolder, Changed, type Entry, NoRoom, TRASH, Trash, type Unfinished } from "../src/features/devices/in-browser/folder.ts";
+import { type Begun, BrowserFolder, Changed, type Entry, NoRoom, TRASH, Trash, type Unfinished } from "../src/features/devices/in-browser/folder.ts";
 import { type Bytes, bytesOf, sha256 } from "../src/features/devices/in-browser/messages.ts";
 import { diskFolder } from "./helpers/disk-folder.ts";
 
@@ -147,25 +147,80 @@ for (const [what, operation] of Object.entries(operations).slice(0, 4))
       });
       if (count < k) break;
       dead = false; // the next page
-      const { found } = await new BrowserFolder(diskFolder(at), { unfinished }).scan();
+      const next = new BrowserFolder(diskFolder(at), { unfinished });
+      const { found, leftOut } = await next.scan();
       const files = everything(at);
       const seen = [...found].filter(([, [kind]]) => kind !== "d").map(([path]) => files.get(path));
       assert.ok([...files.values()].includes(OLD), `${k}: the version before`);
       assert.ok(seen.every((text) => text === OLD || text === NEW), `${k}: ${JSON.stringify(seen)}`);
       if (what === "write") assert.ok(found.has("a.txt"), `${k}: it would look deleted`);
-      assert.deepEqual(noted, []);
+      // An empty file that was left is still there, told, and no file of the project; the same exchange finishes it, or
+      // where the page was closed before it could see its date, stops at it.
+      const left = noted[0];
+      const empty = [...files].filter(([path, text]) => text === "" && !path.startsWith(TRASH)).map(([path]) => path);
+      assert.deepEqual(empty, left ? [left.path] : [], `${k}`);
+      assert.equal(leftOut.length, empty.length, `${k}`);
+      if (!left) continue;
+      const again = operation(next);
+      if (left.made === null) await assert.rejects(again, Changed);
+      else {
+        await again;
+        assert.deepEqual([noted, everything(at).get(left.path)], [[], what === "move" ? OLD : NEW]);
+      }
     }
   });
 
-test("a half that the browser left is no file of the project, and goes", async () => {
+const remembering = (noted: Begun[]): Unfinished & { noted: () => Begun[] } => ({
+  noted: () => noted,
+  read: () => noted,
+  write: (begun) => { noted = begun; },
+});
+
+// Found by an independent review: the note said only that a new file was being made, and any empty one was deleted.
+for (const [when, made] of Object.entries({ "it had seen the date of its own": Date.now() - 60_000, "it had seen nothing": null }))
+  test(`an empty file the user makes later, where a page was closed, is of the user (${when})`, async () => {
+    const at = prepared();
+    const unfinished = remembering([{ path: "sub/new.txt", at: Date.now() - 60_000, made }]);
+    writeFileSync(join(at, "sub", "new.txt"), "");
+    const { found, leftOut } = await new BrowserFolder(diskFolder(at), { unfinished }).scan();
+    assert.ok(found.has("sub/new.txt") && existsSync(join(at, "sub", "new.txt")));
+    assert.deepEqual([leftOut, unfinished.noted()], [[], []]);
+  });
+
+test("where it cannot be told whose an empty file is, it stays, nothing is written in it, and it is said", async () => {
+  const at = prepared();
+  const unfinished = remembering([{ path: "sub/new.txt", at: Date.now(), made: null }]);
+  writeFileSync(join(at, "sub", "new.txt"), "");
+  const folder = new BrowserFolder(diskFolder(at), { unfinished });
+  const { found, leftOut } = await folder.scan();
+  assert.ok(!found.has("sub/new.txt") && /it cannot be told whether it is yours/.test(leftOut.join()));
+  await assert.rejects(operations.new(folder), Changed);
+  assert.equal(readFileSync(join(at, "sub", "new.txt"), "utf8"), "");
+  writeFileSync(join(at, "sub", "new.txt"), MINE); // now it can
+  assert.deepEqual((await folder.scan()).found.get("sub/new.txt"), await entry(MINE));
+  assert.deepEqual(unfinished.noted(), []);
+});
+
+test("a note of the version before proves nothing, and nothing is deleted for it", async () => {
+  const at = prepared();
+  writeFileSync(join(at, "sub", "new.txt"), "");
+  const unfinished = remembering([{ path: "sub/new.txt", fresh: true } as unknown as Begun]);
+  assert.ok((await new BrowserFolder(diskFolder(at), { unfinished }).scan()).found.has("sub/new.txt"));
+});
+
+test("the browser's half of a file is no file of the project: it stays, and is said", async () => {
   const at = prepared();
   writeFileSync(join(at, "a.txt.crswap"), "hal");
-  writeFileSync(join(at, "sub", "new.txt"), "");
-  writeFileSync(join(at, "sub", "__init__.py"), "");
-  let noted = [{ path: "a.txt", fresh: false }, { path: "sub/new.txt", fresh: true }];
-  const folder = new BrowserFolder(diskFolder(at), { unfinished: { read: () => noted, write: (steps) => { noted = steps; } } });
-  assert.deepEqual([...(await folder.scan()).found.keys()].sort(), ["a.txt", "sub", "sub/__init__.py"]);
-  assert.ok(!existsSync(join(at, "a.txt.crswap")) && !existsSync(join(at, "sub", "new.txt")));
+  const folder = diskFolder(at);
+  const { values } = folder as unknown as { values: () => AsyncGenerator<unknown> };
+  Object.assign(folder, {
+    async *values() {
+      yield* values.call(folder);
+      yield { kind: "file", name: "a.txt.crswap" }; // browsers differ in whether they show it
+    },
+  });
+  const { found, leftOut } = await new BrowserFolder(folder).scan();
+  assert.ok(!found.has("a.txt.crswap") && /half of a file/.test(leftOut.join()) && existsSync(join(at, "a.txt.crswap")));
 });
 
 test("the same size and the same date are not the same file", async () => {

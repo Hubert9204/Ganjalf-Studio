@@ -88,7 +88,7 @@ Il programma è un solo file Python senza dipendenze, scaricato da Ganjalf. È l
 
 - **Solo le differenze.** Si confrontano dimensione, data e contenuto; viaggiano i file cambiati.
 - **Modifiche da entrambe le parti.** Vince la versione sul dispositivo e l'agente viene avvisato che la sua non è stata salvata.
-- **Cosa resta fuori.** `node_modules`, ambienti virtuali, cache, collegamenti, file oltre 100 MB e ciò che elenca un file `.ganjalfignore` nella cartella.
+- **Cosa resta fuori.** `node_modules`, ambienti virtuali, cache, le librerie e le impostazioni dei programmi che girano sul PC di Ganjalf, collegamenti, file oltre 100 MB e ciò che elenca un file `.ganjalfignore` nella cartella.
 - **Dispositivo assente.** Il tool non parte e lo dice. Se il collegamento cade durante un tool, il lavoro resta nella copia e arriva quando il dispositivo torna, anche dopo un riavvio del server. Nel frattempo nulla viene dato per fatto: un'attività di un piano resta *non completata* e il piano si può riprendere.
 - **Spostare il progetto.** Dalla pagina del progetto si passa dal server al dispositivo e viceversa. Se entrambi hanno già file diversi, Ganjalf rifiuta e chiede una cartella vuota.
 
@@ -119,13 +119,28 @@ Vince la tua versione, e l'agente viene avvisato che la sua non è stata salvata
 | Tu salvi mentre Ganjalf sostituisce il file | la tua versione resta, in qualunque istante | resta, **tranne in un momento**: fra l'ultimo controllo e quando il browser mette al suo posto il file nuovo. Un salvataggio caduto proprio lì va perso, e nel cestino c'è la versione precedente | vince chi salva per ultimo |
 | Perché | il file viene prima tolto dal suo nome, in un solo passo del sistema, e solo dopo si guarda che cosa contiene | il browser non offre quel passo, né una scrittura «solo se il file è ancora lo stesso» | |
 | Stessa dimensione e stessa data, contenuto diverso | se ne accorge subito | se ne accorge sempre prima di scrivere; nel confronto periodico rilegge 16 MB alla volta, quindi in un progetto grande può volerci qualche giro | |
-| Interruzione a metà di una scrittura | il file vecchio o quello nuovo, mai mezzo; ciò che era da parte torna al suo posto al riavvio | lo stesso, alla prima pagina che si riapre | dipende dallo strumento |
+| Interruzione a metà di una scrittura | il file vecchio o quello nuovo, mai mezzo; ciò che era da parte torna al suo posto al riavvio | il file vecchio o quello nuovo. Se era un file **nuovo** può restare vuoto con il suo nome: vedi sotto | dipende dallo strumento |
 | Quando lavora | finché il programma è acceso | finché una pagina di Ganjalf è aperta in quel browser | sempre |
 | Cambiare solo maiuscole e minuscole di un nome, su Windows e macOS | sì | no: il file resta com'era e l'agente lo sa | sì |
 | Diritto di esecuzione dei file | mantenuto | non visibile alla pagina | mantenuto |
 | Se la stessa cartella è aperta sia dal programma sia dal browser | chi arriva secondo trova il file cambiato e non ci scrive sopra | lo stesso | |
 
+**Un file vuoto rimasto a metà.** Per creare un file il browser ne mette prima uno vuoto con quel nome. Se la pagina viene chiusa proprio lì, il file vuoto resta. La pagina annota l'istante esatto di quello che ha creato lei, e si comporta così:
+
+- è il suo: lo **riempie** al giro dopo, se serve ancora. Non lo elimina mai, nemmeno in questo caso;
+- la data è un'altra: è tuo, e vale come ogni tuo file, anche se è vuoto;
+- non si può dire (la pagina è stata chiusa prima di vederne la data, e il file è di quei secondi): resta com'è, Ganjalf non ci scrive, e *Confronta ora* lo segnala.
+
 Un editor che tiene aperto un file e continua a scriverci mentre Ganjalf lo sostituisce: con il programma quello che ha scritto finisce nel cestino; con la pagina può andare perso. Quasi tutti gli editor salvano invece con un file nuovo, e vale la tabella.
+
+**Quanto essere prudenti nel browser** è una scelta ancora aperta (A21 in `OBIETTIVI.md`). Nessuna delle strade chiude quel momento del tutto, tranne le ultime due:
+
+| Strada | Che cosa si guadagna | Che cosa costa |
+|---|---|---|
+| Com'è ora: ricontrolla e sostituisce | si lavora senza interruzioni; il momento aperto è molto breve | un salvataggio caduto proprio lì va perso |
+| Chiedere prima di sostituire o eliminare, cartella per cartella | sei tu a dire quando non stai salvando | una conferma a ogni giro di modifiche; il momento resta, ma quando non ci lavori |
+| Solo aggiungere: la versione di Ganjalf arriva accanto, con un altro nome | niente di tuo viene mai toccato | programmi, prove e Git continuano a vedere i file vecchi finché non li scambi a mano |
+| Il programma al posto della pagina | la promessa intera, in qualunque istante | va installato |
 
 ### Le versioni di prima
 

@@ -69,6 +69,8 @@ IGNORE_FILE = ".ganjalfignore"
 # A file on its way out, under a name of its own until what was in it has been looked at (Folder._taken).
 ASIDE = ".ganjalf-aside-"
 PART = ".ganjalf-part-"
+# The scripts Ganjalf runs a command from, there for as long as it runs.
+SCRATCH = (".studio_cmd_", "studio_exec_")
 # What a browser that was closed in the middle of a write leaves behind (File System Access).
 PART_ENDS = (".crswap",)
 
@@ -76,7 +78,7 @@ PART_ENDS = (".crswap",)
 SKIP_DIRS = frozenset(
     "node_modules .venv venv __pycache__ .pytest_cache .mypy_cache .ruff_cache .tox .nox .gradle "
     ".parcel-cache .turbo .next .nuxt .svelte-kit .terraform unsloth-tmp .unsloth_tool_output "
-    ".unsloth_attachments .ganjalf-copy $RECYCLE.BIN .Trash .Spotlight-V100 .fseventsd".lower().split()
+    ".unsloth-packages .cache .npm .unsloth_attachments .ganjalf-copy $RECYCLE.BIN .Trash .Spotlight-V100 .fseventsd".lower().split()
 )
 # Ganjalf's own marks in the folder of a project are of the machine they are on: never the user's, and never sent.
 OWN_MARKS = frozenset({".unsloth_sandbox", ".unsloth_sandbox_remap.json"})
@@ -377,7 +379,7 @@ class Folder:
                     if item.name.startswith(ASIDE):
                         left_out.append(f"{path} (kept from an interrupted change)")
                         continue
-                    if item.name.endswith(PART_ENDS):
+                    if item.name.endswith(PART_ENDS) or item.name.startswith(SCRATCH):
                         continue
                     info = item.stat(follow_symlinks = False)
                     link = _is_link(info)

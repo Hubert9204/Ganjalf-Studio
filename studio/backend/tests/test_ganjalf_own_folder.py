@@ -37,6 +37,8 @@ from .test_ganjalf_devices import (  # noqa: F401
     test_changes_that_could_not_be_sent_arrive_when_the_device_is_back,
     test_devices_belong_to_one_account,
     test_git_works_on_the_copy_and_its_commits_reach_the_device,
+    test_settings_of_the_user_are_a_part_of_the_project,
+    test_the_agent_hears_that_the_user_saved_what_a_background_command_was_writing,
     test_the_device_itself_refuses_a_large_deletion_without_the_word,
     test_when_the_versions_before_fill_their_space_nothing_is_replaced_and_the_user_is_told,
     test_without_the_device_nothing_runs_and_nothing_is_called_done,

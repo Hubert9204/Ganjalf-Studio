@@ -12,7 +12,7 @@ const LEFT_OUT = new Set(
   (
     ".git node_modules .venv venv __pycache__ .pytest_cache .mypy_cache .ruff_cache .tox .nox .gradle " +
     ".parcel-cache .turbo .next .nuxt .svelte-kit .terraform unsloth-tmp .unsloth_tool_output " +
-    ".unsloth_attachments .ganjalf-copy $recycle.bin .trash .spotlight-v100 .fseventsd"
+    ".unsloth-packages .cache .npm .unsloth_attachments .ganjalf-copy $recycle.bin .trash .spotlight-v100 .fseventsd"
   ).split(" "),
 );
 const LEFT_OUT_FILES = new Set([".ds_store", "thumbs.db", "desktop.ini", ".unsloth_sandbox", ".unsloth_sandbox_remap.json"]);

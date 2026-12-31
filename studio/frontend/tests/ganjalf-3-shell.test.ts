@@ -92,6 +92,8 @@ test("a tool row says whether the call runs, waits, worked or failed", () => {
   assert.equal(toolState({ type: "complete" }, "42 files"), "done");
   assert.equal(toolState(undefined, { text: "ok" }), "done");
   assert.equal(toolState({ type: "complete" }, "Exit code 1:\nboom"), "failed");
+  // "rm -rf" turned away by the sandbox was shown as done.
+  assert.equal(toolState({ type: "complete" }, "Blocked command(s) for safety: rm. Approval allows"), "failed");
   assert.equal(
     toolState({ type: "complete" }, { text: "Error: no such file" }),
     "failed",

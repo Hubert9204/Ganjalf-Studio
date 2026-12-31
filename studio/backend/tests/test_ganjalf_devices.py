@@ -864,6 +864,42 @@ def test_when_the_versions_before_fill_their_space_nothing_is_replaced_and_the_u
     assert [one["state"] for one in shown["projects"]] == ["ready"]
 
 
+def files_under(folder: Path) -> list[str]:
+    return [path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file()]
+
+
+def test_the_agent_hears_that_the_user_saved_what_a_background_command_was_writing(project):
+    (project.here / "diary.txt").write_text("1\n")
+    (project.here / ".studio_cmd_x1.sh").write_text(
+        "loop"
+    )  # how that command runs: nothing of the project
+    project.push()
+    assert not (project.there / ".studio_cmd_x1.sh").exists()
+    (project.here / "diary.txt").write_text("1\n2\n")
+    (project.there / "diary.txt").write_text("mine\n")
+    item = sync.mirror("p1")
+    item.pull()  # as the exchange that goes on by itself
+    assert (project.here / "diary.txt").read_text() == "mine\n"
+    said = tools.execute_tool("terminal", {"command": "cat diary.txt"}, session_id = "project-p1")
+    assert (
+        "mine" in said
+        and "the user saved diary.txt" in said
+        and "not an error of the command" in said
+    )
+    again = tools.execute_tool("terminal", {"command": "cat diary.txt"}, session_id = "project-p1")
+    assert "the user saved" not in again
+
+
+def test_settings_of_the_user_are_a_part_of_the_project(project):
+    """A folder of that name that was already there is theirs, and is kept the same on both sides."""
+    (project.there / ".config").mkdir()
+    (project.there / ".config" / "nextest.toml").write_text("a = 1\n")
+    project.pull()
+    (project.here / ".config" / "nextest.toml").write_text("a = 2\n")
+    project.push()
+    assert (project.there / ".config" / "nextest.toml").read_text() == "a = 2\n"
+
+
 def test_a_new_project_goes_on_a_folder_that_has_files(who, laptop, server, tmp_path, monkeypatch):
     """What the owner did on 31 December: a folder with files, and a project that had only Ganjalf's own mark in it.
     The mark was taken for a file of the user, and the folder refused."""
@@ -917,6 +953,24 @@ def test_a_new_project_goes_on_a_folder_that_has_files(who, laptop, server, tmp_
                 )
                 assert "put there by hand" in said, said
                 assert (folder / "ran.txt").read_text() == "ran"
+                # What programs leave where a command runs is no file of the user: packages, caches, settings.
+                for path in (
+                    ".unsloth-packages/lib/x.py",
+                    ".cache/y",
+                    ".config/office/z",
+                    "app/.cache/k",
+                    "app/main.py",
+                ):
+                    (here / path).parent.mkdir(parents = True, exist_ok = True)
+                    (here / path).write_text("x")
+                said = ui.post(f"/projects/{name}/sync").json()
+                assert "app/main.py" in files_under(folder)
+                assert not [
+                    path
+                    for path in files_under(folder)
+                    if path.startswith((".unsloth-", ".cache", ".config", "app/.cache"))
+                ]
+                assert any(".config" in item for item in said["leftOut"])
                 # Neither side's marks travel.
                 assert {
                     mark: (here / mark).read_text() for mark in marks if (here / mark).exists()
