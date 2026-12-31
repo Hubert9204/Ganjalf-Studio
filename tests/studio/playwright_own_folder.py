@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import secrets
 import sys
 import time
@@ -172,6 +173,19 @@ def works_in_a_folder(session: dict, who: str) -> None:
         # And after a reload, without asking anything.
         second.reload()
         until(handed_over, "it is there again after a reload")
+
+        # A project that exists: a folder chosen in its dialog is not lost when what is pressed is the dialog's own Save.
+        api("DELETE", f"/api/devices/projects/{project['projectId']}", token)
+        assert api("GET", "/api/devices", token)["projects"] == []
+        second.goto(f"{BASE_URL}/chat?project={project['projectId']}")
+        second.get_by_role("button", name = "Project options", exact = True).last.click()
+        second.get_by_role("menuitem", name = re.compile("^(Edit|Project settings)")).click()
+        second.get_by_role("button", name = "Move to a device").click()
+        second.get_by_test_id("own-folder").click()
+        expect(second.get_by_title("bottega", exact = True)).to_be_visible(timeout = 20_000)
+        second.get_by_role("button", name = "Save", exact = True).click()
+        expect(second.get_by_role("dialog")).to_have_count(0, timeout = 20_000)
+        until(placed, "Save put the project in the folder")
 
         # Removed in Ganjalf: out at once, and the folder is as it was.
         (device,) = api("GET", "/api/devices", token)["devices"]

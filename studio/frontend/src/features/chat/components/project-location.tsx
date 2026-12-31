@@ -107,12 +107,22 @@ export function ProjectLocationChoice({
 }
 
 /** For a project that exists: its files go to a device, and agents work on them there. */
-export function MoveToDevice({ projectId, disabled }: { projectId: string; disabled: boolean }) {
+export function MoveToDevice({
+  projectId,
+  disabled,
+  place,
+  onPlace: setPlace,
+}: {
+  projectId: string;
+  disabled: boolean;
+  /** Kept by the dialog: its own Save moves the project too, a folder just chosen is not to be lost there. */
+  place: ChosenPlace | null;
+  onPlace: (place: ChosenPlace | null) => void;
+}) {
   const t = useT();
   const { refresh } = useDevices();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [place, setPlace] = useState<ChosenPlace | null>(null);
   if (!open) {
     return (
       <div className="flex justify-end">
@@ -127,6 +137,7 @@ export function MoveToDevice({ projectId, disabled }: { projectId: string; disab
     setBusy(true);
     try {
       await placeProject(projectId, place);
+      setPlace(null);
     } catch (error) {
       toast.error(t("devices.failed"), {
         description: error instanceof Error ? error.message : undefined,
@@ -147,7 +158,16 @@ export function MoveToDevice({ projectId, disabled }: { projectId: string; disab
         onAddDevice={() => useSettingsDialogStore.getState().openDialog("devices")}
       />
       <div className="flex justify-end gap-2">
-        <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => setOpen(false)}>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          disabled={busy}
+          onClick={() => {
+            setPlace(null);
+            setOpen(false);
+          }}
+        >
           {t("devices.cancel")}
         </Button>
         <Button type="button" size="sm" variant="primary" disabled={disabled || busy || !place} onClick={() => void move()}>

@@ -102,6 +102,7 @@ La pagina fa quello che fa il programma, con lo stesso scambio firmato: per il s
 
 - **La cartella** si sceglie, o si crea, nella finestra del sistema. L'utente la riempie dal suo gestore di file: Ganjalf la rilegge prima di ogni strumento e ci scrive dopo.
 - **Finché una pagina di Ganjalf è aperta** in quel browser, su qualunque schermata. Se ce ne sono più d'una risponde una sola; chiusa quella, continua un'altra. Senza pagine aperte il dispositivo risulta assente, e gli strumenti lo dicono invece di lavorare su una copia vecchia.
+- **L'indirizzo conta.** Il browser lega la cartella all'indirizzo della pagina. Con l'accesso remoto temporaneo l'indirizzo cambia a ogni avvio: i file restano dove sono, ma la cartella va scelta di nuovo, e per un progetto che la usava si passa prima da *Sposta senza il dispositivo*. Con un indirizzo fisso non succede.
 - **Dopo aver chiuso il browser** il permesso può scadere: la pagina del progetto mostra *Riapri la cartella*. È una regola del browser.
 - **Ciò che viene sostituito o eliminato** resta sette giorni in `.ganjalf-trash`, dentro la cartella stessa: la pagina non può scrivere altrove. Non fa parte del progetto e Git non lo vede. Vedi [Le versioni di prima](#le-versioni-di-prima).
 - **La chiave del dispositivo** sta nel browser, separata per account, e nemmeno la pagina può leggerla: può solo usarla per firmare. All'uscita dall'account il collegamento si chiude.

@@ -20,7 +20,13 @@ import {
   WorkingFolderPicker,
 } from "./working-folder-picker";
 import { useT } from "@/i18n";
-import { ProjectDeviceCard, useDeviceProject } from "@/features/devices";
+import {
+  type ChosenPlace,
+  ProjectDeviceCard,
+  placeProject,
+  useDeviceProject,
+  useDevices,
+} from "@/features/devices";
 import { LinkedFoldersManager } from "@/features/rag/components/linked-folders-manager";
 import { isModEnter } from "@/features/settings/lib/keyboard-shortcuts";
 import { toast } from "@/lib/toast";
@@ -51,10 +57,14 @@ function ProjectWorkingFolder({
   project,
   disabled,
   onPendingChange,
+  place,
+  onPlace,
 }: {
   project: ProjectRecord;
   disabled: boolean;
   onPendingChange: (pending: boolean) => void;
+  place: ChosenPlace | null;
+  onPlace: (place: ChosenPlace | null) => void;
 }) {
   const [saved, setSaved] = useState(project);
   const seed = `${project.id}\n${project.workingFolder ?? ""}\n${project.workingFolderStatus ?? ""}`;
@@ -84,7 +94,7 @@ function ProjectWorkingFolder({
         disabled={disabled}
         onPendingChange={onPendingChange}
       />
-      {folder.chosen ? null : <MoveToDevice projectId={project.id} disabled={disabled} />}
+      {folder.chosen ? null : <MoveToDevice projectId={project.id} disabled={disabled} place={place} onPlace={onPlace} />}
     </>
   );
 }
@@ -188,6 +198,8 @@ export function EditProjectDialog({
   const [mcpServerIds, setMcpServerIds] = useState(project?.mcpServerIds ?? null);
   const [busy, setBusy] = useState(false);
   const [folderBusy, setFolderBusy] = useState(false);
+  const [place, setPlace] = useState<ChosenPlace | null>(null);
+  const { refresh: refreshDevices } = useDevices();
   const nameImeRef = useRef(newInputImeState());
   const nameImeHandlers = {
     onFocus: () => inputImeHandlers(nameImeRef.current).onFocus(),
@@ -207,6 +219,7 @@ export function EditProjectDialog({
     setMcpServerIds(project?.mcpServerIds ?? null);
     setBusy(false);
     setFolderBusy(false);
+    setPlace(null);
   }
 
   if (!project) return null;
@@ -225,7 +238,7 @@ export function EditProjectDialog({
       previousMcpServerIds === null ||
       mcpServerIds.length !== previousMcpServerIds.length ||
       mcpServerIds.some((id) => !previousMcpServerIds.includes(id)));
-  const dirty = nameChanged || instructionsChanged || mcpChanged;
+  const dirty = nameChanged || instructionsChanged || mcpChanged || place !== null;
 
   function close() {
     if (busy || folderBusy) return;
@@ -248,6 +261,12 @@ export function EditProjectDialog({
       if (mcpChanged) {
         await updateStoredChatProject(target.id, { mcpServerIds });
         void refreshContextUsage({ invalidate: true });
+      }
+      // Last, and not closed over: a folder that is refused has to be read here, with the choice still open.
+      if (place) {
+        await placeProject(target.id, place);
+        setPlace(null);
+        await refreshDevices();
       }
       onOpenChange(false);
     } catch (err) {
@@ -358,6 +377,8 @@ export function EditProjectDialog({
           project={project}
           disabled={busy}
           onPendingChange={setFolderBusy}
+          place={place}
+          onPlace={setPlace}
         />
         {/* The Sources tab's own manager, so a folder linked here is linked there. It shows nothing to
             who cannot link one: then its title goes too. */}
