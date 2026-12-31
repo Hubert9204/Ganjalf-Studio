@@ -49,11 +49,20 @@ test("the same names as the program for devices leaves out", () => {
     new URL("../../backend/core/devices/ganjalf_device.py", import.meta.url),
     "utf8",
   );
-  const block = python.slice(python.indexOf("SKIP_DIRS = "), python.indexOf("SKIP_FILES = "));
-  const names = [...block.matchAll(/"([^"]+)"/g)].flatMap((one) => one[1].trim().toLowerCase().split(/\s+/));
-  assert.ok(names.length > 15);
-  for (const name of names) {
+  const listed = (from: string, to: string) =>
+    [...python.slice(python.indexOf(from), python.indexOf(to)).matchAll(/"([^"]+)"/g)].flatMap((one) =>
+      one[1].trim().toLowerCase().split(/\s+/),
+    );
+  const folders = listed("SKIP_DIRS = ", "# Ganjalf's own marks");
+  assert.ok(folders.length > 15);
+  for (const name of folders) {
     assert.equal(workingFolder(picked(`a/${name}/b`), false).leftOut, 1, name);
+  }
+  // The marks too: the one of another project would take the place of this one's.
+  const files = listed("OWN_MARKS = ", "_WINDOWS_NAMES = ");
+  assert.ok(files.length === 5 && files.includes(".unsloth_sandbox"));
+  for (const name of files) {
+    assert.equal(workingFolder(picked(`a/${name}`, "a/kept.txt"), false).leftOut, 1, name);
   }
 });
 

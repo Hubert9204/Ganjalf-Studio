@@ -15,7 +15,7 @@ const LEFT_OUT = new Set(
     ".unsloth_attachments .ganjalf-copy $recycle.bin .trash .spotlight-v100 .fseventsd"
   ).split(" "),
 );
-const LEFT_OUT_FILES = new Set([".ds_store", "thumbs.db", "desktop.ini"]);
+const LEFT_OUT_FILES = new Set([".ds_store", "thumbs.db", "desktop.ini", ".unsloth_sandbox", ".unsloth_sandbox_remap.json"]);
 
 export interface WorkingFile {
   file: File;
