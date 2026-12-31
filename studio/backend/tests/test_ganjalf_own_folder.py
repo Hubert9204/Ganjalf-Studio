@@ -255,3 +255,28 @@ def test_one_folder_open_from_a_browser_and_from_the_program(
     finally:
         db.release_project("p2")
         other.stop()
+
+
+def test_a_file_the_page_may_not_write_in_is_said_until_the_user_decides(project):  # noqa: F811
+    """The page was closed between making a new file and seeing its date. In CI this came once in many runs, and the
+    agent had heard nothing of it: here it is made to happen."""
+    import json
+    import time
+
+    project.laptop.stop()
+    (project.there / "new.txt").write_text("")
+    note = Path(f"{project.laptop.kept}.unfinished")
+    note.write_text(json.dumps([{"path": "new.txt", "at": int(time.time() * 1000), "made": None}]))
+    project.laptop.start()
+    code = "open('new.txt', 'w').write('by Ganjalf')"
+    for command in (code, "print(1)"):  # not only the first time
+        said = tools.execute_tool("python", {"code": command}, session_id = "project-p1")
+        assert "not saved on the user's device: new.txt" in said and "cannot be told" in said
+    assert "new.txt" in sync.unsaved("project-p1")
+    assert (project.there / "new.txt").read_text() == ""
+    assert (project.here / "new.txt").read_text() == "by Ganjalf"
+    (project.there / "new.txt").unlink()  # the user did not make it
+    assert "not saved" not in tools.execute_tool(
+        "python", {"code": "print(1)"}, session_id = "project-p1"
+    )
+    assert (project.there / "new.txt").read_text() == "by Ganjalf"

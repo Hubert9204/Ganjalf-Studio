@@ -2,7 +2,7 @@
 // The device of a page, out of the page: `node own-folder-device.ts SERVER CODE FOLDER KEPT`. It is the page's own code,
 // run against the real server by studio/backend/tests/test_ganjalf_own_folder.py. KEPT holds the key for the next start.
 
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { BrowserDevice, LinkError, pair, Unknown } from "../../src/features/devices/in-browser/device.ts";
 import { diskFolder } from "./disk-folder.ts";
 
@@ -33,7 +33,11 @@ const device = new BrowserDevice({
   // As the page notes it: at once, and for the page that comes after it.
   unfinished: () => ({
     read: () => (existsSync(`${keptAt}.unfinished`) ? JSON.parse(readFileSync(`${keptAt}.unfinished`, "utf8")) : []),
-    write: (steps) => writeFileSync(`${keptAt}.unfinished`, JSON.stringify(steps)),
+    // The memory of a browser has the old note or the new one, never half: a kill in the middle of this must not either.
+    write: (steps) => {
+      writeFileSync(`${keptAt}.unfinished-new`, JSON.stringify(steps));
+      renameSync(`${keptAt}.unfinished-new`, `${keptAt}.unfinished`);
+    },
   }),
   // A folder is open to the page until the file "shut" is beside the key: the permission taken back.
   roots: async () => (existsSync(`${keptAt}.shut`) ? [] : [{ id: "r1", name: "Projects", handle: diskFolder(folder) }]),

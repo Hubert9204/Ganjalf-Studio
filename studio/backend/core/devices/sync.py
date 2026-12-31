@@ -320,6 +320,12 @@ class Mirror:
                 if entry and entry != DIRECTORY and not alike(entry, there.get(path))
             )
 
+    def why_left_out(self, path: str) -> str:
+        """What the device said of a file it does not list, "(...)"; "" when it said nothing."""
+        return next(
+            (item[len(path) + 1 :] for item in self.left_out if item.startswith(f"{path} (")), ""
+        )
+
     def _is_refused(self, path: str, entry: Optional[tuple]) -> bool:
         return path in self._refused and self._refused[path][0] == entry
 
@@ -352,7 +358,15 @@ class Mirror:
                 raise held
             self._carry_out(link, place, copy, changes, base, outcome, confirmed > 0, cancel)
             if outcome.lost:
+                turned_away = outcome.lost
                 outcome.lost = self.pull(cancel).lost
+                # Neither saved nor replaced by a version of the user: this went by with nothing said.
+                waiting = self.changes()
+                for path in turned_away:
+                    if path not in outcome.lost and path in waiting:
+                        outcome.refused[path] = self.why_left_out(path).strip("()") or (
+                            "it was changing there; it is sent at the next exchange"
+                        )
             self._settled(place)
             if NO_ROOM in outcome.refused.values():
                 # Said by the tool to the agent; the user has to hear it from the page, and can make room.

@@ -373,7 +373,7 @@ export class BrowserFolder {
             leftOut.push(
               whose === "ours"
                 ? `${path} (empty: Ganjalf was cut short while making it, and finishes it if it is still wanted)`
-                : `${path} (empty, and it cannot be told whether it is yours or was left by Ganjalf: it stays. Write in it, or delete it)`,
+                : `${path} (empty, and it cannot be told whether the user made it or a page of Ganjalf that was closed: it stays as it is until the user writes in it or deletes it)`,
             );
           } else if (file.size > MAX_FILE_BYTES)
             leftOut.push(`${path} (over ${MAX_FILE_BYTES / 2 ** 20} MB)`);

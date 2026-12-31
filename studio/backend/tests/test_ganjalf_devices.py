@@ -824,8 +824,25 @@ def test_a_device_that_dies_in_the_middle_leaves_whole_files_and_goes_on(project
         project.pull()
         assert files(project.here) == wanted  # nothing half done passed for a change of the user
     project.push()
-    there = {n: t for n, t in files(project.there).items() if not n.startswith(".ganjalf-trash")}
-    assert there == wanted
+
+    def arrived():
+        return {n: t for n, t in files(project.there).items() if not n.startswith(".ganjalf-trash")}
+
+    # A page closed between making a new file and seeing its date cannot prove that the empty one is its own: it leaves
+    # it, says so, and the text waits here. At most one for each time, and never with the program.
+    doubtful = [name for name, text in arrived().items() if text == "" != wanted.get(name)]
+    if doubtful:
+        item = sync.mirror("p1")
+        assert len(doubtful) <= 3 and "page" in type(project.laptop).__name__.lower()
+        assert all("cannot be told" in item.why_left_out(name) for name in doubtful)
+        assert "not saved" in sync.unsaved("project-p1")
+        said = sync.after_tool(item)
+        assert all(name in said for name in doubtful) and "at the same time" not in said
+        for name in doubtful:
+            (project.there / name).unlink()  # the user, who did not make it
+        project.pull()
+        project.push()
+    assert arrived() == wanted
     # And what the user does afterwards is still heard.
     (project.there / "README.md").write_text("# Mine\n")
     project.pull()

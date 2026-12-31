@@ -193,7 +193,7 @@ test("where it cannot be told whose an empty file is, it stays, nothing is writt
   writeFileSync(join(at, "sub", "new.txt"), "");
   const folder = new BrowserFolder(diskFolder(at), { unfinished });
   const { found, leftOut } = await folder.scan();
-  assert.ok(!found.has("sub/new.txt") && /it cannot be told whether it is yours/.test(leftOut.join()));
+  assert.ok(!found.has("sub/new.txt") && /it cannot be told whether the user made it/.test(leftOut.join()));
   await assert.rejects(operations.new(folder), Changed);
   assert.equal(readFileSync(join(at, "sub", "new.txt"), "utf8"), "");
   writeFileSync(join(at, "sub", "new.txt"), MINE); // now it can
