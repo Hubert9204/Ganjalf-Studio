@@ -108,11 +108,14 @@ def test_lock_pins_parse_once_per_file_identity(monkeypatch, tmp_path):
     monkeypatch.setattr(install, "_pins_seen", {})
     reads = []
     read_text = type(lock).read_text
-    monkeypatch.setattr(
-        type(lock),
-        "read_text",
-        lambda self, *a, **k: reads.append(self) or read_text(self, *a, **k),
-    )
+
+    def read(self, *a, **k):
+        # Only the lock's: a thread that another test left behind can read a file of its own meanwhile.
+        if self == lock:
+            reads.append(self)
+        return read_text(self, *a, **k)
+
+    monkeypatch.setattr(type(lock), "read_text", read)
     first = install._pins("vllm")
     first.clear()
     assert install._pins("vllm") and reads == [lock]
