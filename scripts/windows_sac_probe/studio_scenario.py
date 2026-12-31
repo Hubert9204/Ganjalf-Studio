@@ -452,6 +452,7 @@ TOOL_ERROR_PREFIXES = (
     "Search failed",
     "Execution error",
     "Blocked:",
+    "Blocked command(s) for safety",
     "Exit code",
     "Failed to fetch",
     "Failed to resolve",

@@ -663,6 +663,7 @@ export const nl = {
     fullHint: "Volledige toegang tot je computer",
     makePicture: "Deze afbeelding maken?",
     makeVideo: "Deze video maken?",
+    makeMusic: "Deze muziek maken?",
     makeNote: "Dit kan een paar minuten duren. Als het chatmodel plaats moet maken, komt het vanzelf terug.",
     alreadyAdded: "Al toegevoegd: {count}",
     cannotAdd: "Kunnen niet worden toegevoegd: {count}",

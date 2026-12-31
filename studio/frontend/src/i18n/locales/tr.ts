@@ -663,6 +663,7 @@ export const tr = {
     fullHint: "Bilgisayarınıza tam erişim",
     makePicture: "Bu görsel oluşturulsun mu?",
     makeVideo: "Bu video oluşturulsun mu?",
+    makeMusic: "Bu müzik yapılsın mı?",
     makeNote: "Birkaç dakika sürebilir. Sohbetin modeli yer açmak zorunda kalırsa sonunda kendiliğinden geri gelir.",
     alreadyAdded: "Zaten eklendi: {count}",
     cannotAdd: "Eklenemiyor: {count}",

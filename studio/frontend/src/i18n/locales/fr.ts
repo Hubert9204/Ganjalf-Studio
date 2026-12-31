@@ -663,6 +663,7 @@ export const fr = {
     fullHint: "Accès complet à votre ordinateur",
     makePicture: "Créer cette image ?",
     makeVideo: "Créer cette vidéo ?",
+    makeMusic: "Créer cette musique ?",
     makeNote: "Cela peut prendre quelques minutes. Si le modèle du chat doit laisser la place, il revient tout seul.",
     alreadyAdded: "Déjà ajoutés : {count}",
     cannotAdd: "Impossibles à ajouter : {count}",

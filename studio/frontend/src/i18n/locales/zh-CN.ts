@@ -663,6 +663,7 @@ export const zhCN = {
     fullHint: "完全访问你的电脑",
     makePicture: "要生成这张图片吗？",
     makeVideo: "要生成这个视频吗？",
+    makeMusic: "要制作这段音乐吗？",
     makeNote: "可能需要几分钟。如果对话模型需要让出空间，完成后会自动恢复。",
     alreadyAdded: "已添加过：{count}",
     cannotAdd: "无法添加：{count}",

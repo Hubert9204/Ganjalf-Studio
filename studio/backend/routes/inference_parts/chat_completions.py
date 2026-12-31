@@ -5163,6 +5163,37 @@ def _cad_tools(payload, creative: list[dict]) -> list[dict]:
         return []
 
 
+def _with_a_picture_asked_for(payload) -> list[str]:
+    """The tools the chat has on, and generate_image where a picture is asked for (core/creative/picture.py)."""
+    enabled = list(payload.enabled_tools or [])
+    try:
+        from core.creative import picture
+
+        # Only from the app's own chat with its tools on: an API client chooses its tools by name.
+        if (
+            "generate_image" not in enabled
+            and "terminal" in enabled
+            and getattr(payload, "session_id", None)
+            and _asked_for(payload, picture.wanted)
+        ):
+            enabled.append("generate_image")
+    except Exception as exc:  # noqa: BLE001 -- the chat still has its other tools
+        logger.warning("Picture tool unavailable: %s", exc)
+    return enabled
+
+
+def _song_tool(payload, creative: list[dict]) -> list[dict]:
+    """generate_music, in a chat where a song is asked for; a creative project has creative_generate."""
+    if creative:
+        return []
+    try:
+        from core.creative import song
+        return [song.TOOL] if _asked_for(payload, song.wanted) else []
+    except Exception as exc:  # noqa: BLE001 -- the chat still has its other tools
+        logger.warning("Song tool unavailable: %s", exc)
+        return []
+
+
 def _creative_tools(payload) -> list[dict]:
     """creative_app and creative_generate, in a Creative Studio project (core/creative/), or in an
     ordinary one where a film is asked for (core/creative/start.py)."""

@@ -663,6 +663,7 @@ export const vi = {
     fullHint: "Toàn quyền truy cập máy tính của bạn",
     makePicture: "Tạo hình ảnh này?",
     makeVideo: "Tạo video này?",
+    makeMusic: "Tạo bản nhạc này?",
     makeNote: "Việc này có thể mất vài phút. Nếu mô hình của cuộc trò chuyện phải nhường chỗ, nó sẽ tự quay lại.",
     alreadyAdded: "Đã thêm từ trước: {count}",
     cannotAdd: "Không thể thêm: {count}",

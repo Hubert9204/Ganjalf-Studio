@@ -663,6 +663,7 @@ export const id = {
     fullHint: "Akses penuh ke komputer Anda",
     makePicture: "Buat gambar ini?",
     makeVideo: "Buat video ini?",
+    makeMusic: "Buat musik ini?",
     makeNote: "Ini bisa memakan waktu beberapa menit. Jika model obrolan harus memberi tempat, model itu akan kembali sendiri.",
     alreadyAdded: "Sudah ditambahkan: {count}",
     cannotAdd: "Tidak dapat ditambahkan: {count}",

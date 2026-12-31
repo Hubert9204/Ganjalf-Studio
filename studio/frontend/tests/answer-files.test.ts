@@ -91,3 +91,9 @@ test("wires that were checked and then done again otherwise are not handed over"
     "wiring/led/led.kicad_sch 4",
   ]);
 });
+
+test("a song is there to be played whatever the answer says of it, and the last take of it", () => {
+  const song = (name: string) => made("generate_music", [[name, 9]]);
+  assert.deepEqual(names([song("auguri.mp3"), said("Ecco la canzone!")]), ["auguri.mp3 9"]);
+  assert.deepEqual(names([song("auguri.mp3"), song("auguri-2.mp3"), said("Ecco un'altra versione.")]), ["auguri-2.mp3 9"]);
+});

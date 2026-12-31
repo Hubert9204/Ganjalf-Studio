@@ -663,6 +663,7 @@ export const zhTW = {
     fullHint: "完整存取你的電腦",
     makePicture: "要產生這張圖片嗎？",
     makeVideo: "要產生這部影片嗎？",
+    makeMusic: "要製作這段音樂嗎？",
     makeNote: "可能需要幾分鐘。如果對話模型需要讓出空間，完成後會自動恢復。",
     alreadyAdded: "已加入過：{count}",
     cannotAdd: "無法加入：{count}",

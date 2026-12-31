@@ -35,9 +35,13 @@ import {
   suggestPermissionRule,
 } from "@/features/chat/api/permission-rules-api";
 
-/** What is asked before a picture or a video. Their cards show only that one is being made: seen live, "Allow" and "Deny"
+/** What is asked before a picture, a video or a song. Their cards show only that one is being made: seen live, "Allow" and "Deny"
  *  under an empty picture, with nothing said of what it was, nor that the chat's model would be set aside. */
-const MAKES = { generate_image: "chatRag.makePicture", generate_video: "chatRag.makeVideo" } as const;
+const MAKES = {
+  generate_image: "chatRag.makePicture",
+  generate_video: "chatRag.makeVideo",
+  generate_music: "chatRag.makeMusic",
+} as const;
 
 /** Whether this call is still waiting for the user's answer: nothing is being made yet. */
 export function useAwaitsAnswer(toolCallId: string, toolName: string): boolean {
@@ -231,7 +235,9 @@ export function ToolConfirmationControls({
   ];
 
   const makes = toolName in MAKES ? MAKES[toolName as keyof typeof MAKES] : null;
-  const wanted = (args as { prompt?: unknown } | undefined)?.prompt;
+  // The words of a song say more to who asked for it than how it is described to the model.
+  const { prompt, lyrics } = (args ?? {}) as { prompt?: unknown; lyrics?: unknown };
+  const wanted = lyrics || prompt;
 
   if (!showControls) return null;
   // Auto-approved tools resolve silently unless the post fails.

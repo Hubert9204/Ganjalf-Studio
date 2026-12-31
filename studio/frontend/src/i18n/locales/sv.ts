@@ -660,6 +660,7 @@ export const sv = {
     fullHint: "Full åtkomst till din dator",
     makePicture: "Skapa den här bilden?",
     makeVideo: "Skapa den här videon?",
+    makeMusic: "Skapa den här musiken?",
     makeNote: "Det kan ta några minuter. Om chattens modell måste lämna plats kommer den tillbaka av sig själv.",
     alreadyAdded: "Redan tillagda: {count}",
     cannotAdd: "Kan inte läggas till: {count}",

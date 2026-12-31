@@ -663,6 +663,7 @@ export const ptBR = {
     fullHint: "Acesso total ao seu computador",
     makePicture: "Criar esta imagem?",
     makeVideo: "Criar este vídeo?",
+    makeMusic: "Criar esta música?",
     makeNote: "Pode levar alguns minutos. Se o modelo do chat precisar abrir espaço, ele volta sozinho no final.",
     alreadyAdded: "Já adicionados: {count}",
     cannotAdd: "Não podem ser adicionados: {count}",

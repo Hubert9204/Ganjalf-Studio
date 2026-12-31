@@ -56,7 +56,9 @@ KEEP_SECONDS = 3.0
 ACTIVE_SECONDS = 180.0
 # Tools that look at the project, and the ones that can also change it.
 READING = frozenset({"read_file", "grep", "glob", "view_image", "check_page"})
-WRITING = frozenset({"terminal", "python", "edit_file", "generate_image", "generate_video"})
+WRITING = frozenset(
+    {"terminal", "python", "edit_file", "generate_image", "generate_video", "generate_music"}
+)
 
 
 def max_bytes() -> int:

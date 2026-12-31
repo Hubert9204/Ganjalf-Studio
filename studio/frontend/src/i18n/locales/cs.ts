@@ -663,6 +663,7 @@ export const cs = {
     fullHint: "Plný přístup k vašemu počítači",
     makePicture: "Vytvořit tento obrázek?",
     makeVideo: "Vytvořit toto video?",
+    makeMusic: "Vytvořit tuto hudbu?",
     makeNote: "Může to trvat několik minut. Pokud musí model chatu uvolnit místo, sám se zase vrátí.",
     alreadyAdded: "Již přidáno: {count}",
     cannotAdd: "Nelze přidat: {count}",

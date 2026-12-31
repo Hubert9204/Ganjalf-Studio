@@ -146,7 +146,7 @@ def tool_call_may_prompt(
     session_id: Optional[str] = None,
 ) -> bool:
     """Before the arguments are known: whether a call to ``name`` could stop and ask."""
-    if _image_swap_may_evict(name):
+    if name == "generate_music" or _image_swap_may_evict(name):
         return True
     if not confirm_tool_calls or bypass_permissions:
         return False
@@ -176,6 +176,10 @@ def needs_tool_confirmation(
         from core.inference import tools
         is_high_risk = is_high_risk or tools.is_high_risk_tool_call
         never_needs = never_needs or tools.never_needs_approval
+    if name == "generate_music":
+        # The same question, for the same reason; and none where the answer decides nothing.
+        from core.creative import song
+        return permission_mode not in ("off", "auto") or not song.why_not()
     if _image_swap_may_evict(name):
         if permission_mode in ("off", "auto"):
             from core.inference.chat_media_swap import sure_refusal

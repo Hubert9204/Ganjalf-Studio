@@ -664,6 +664,7 @@ export const ja = {
     fullHint: "コンピューターへのフルアクセス",
     makePicture: "この画像を作成しますか？",
     makeVideo: "この動画を作成しますか？",
+    makeMusic: "この音楽を作りますか？",
     makeNote: "数分かかることがあります。チャットのモデルが場所を空ける必要がある場合も、終わると自動で戻ります。",
     alreadyAdded: "追加済み: {count}",
     cannotAdd: "追加できません: {count}",

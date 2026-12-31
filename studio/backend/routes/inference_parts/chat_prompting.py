@@ -804,7 +804,7 @@ async def _select_request_tools(
     if tools_on and payload.enabled_tools is not None:
         # Opt-in by name too, and only while an image or video model this account may use is loaded.
         from core.inference.media_chat_tools import offered_media_chat_tools, remember_server_loop
-        media_tools = offered_media_chat_tools(payload.enabled_tools)
+        media_tools = offered_media_chat_tools(_with_a_picture_asked_for(payload))
         if media_tools:
             # The tools run on a worker thread and hand the render back to this loop.
             remember_server_loop(asyncio.get_running_loop())
@@ -827,6 +827,7 @@ async def _select_request_tools(
                 tools = tools + [_plan_tool]
         _creative = _creative_tools(payload)
         tools = tools + _media_tools(payload) + _creative + _cad_tools(payload, _creative)
+        tools = tools + _song_tool(payload, _creative)
         tools = tools + _game_tools(payload)
         tools = tools + _engineering_tools(payload)
         # Ganjalf: Claude Code-style task list, file reading/search and background job tools.

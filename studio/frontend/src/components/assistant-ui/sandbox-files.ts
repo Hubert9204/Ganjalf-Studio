@@ -25,6 +25,7 @@ export const STUDIO_FILE_TOOLS: ReadonlySet<string> = new Set([
   "creative_suite",
   "creative_cad",
   "creative_generate",
+  "generate_music",
   "creative_pipeline",
   "game_studio",
   "engineering",

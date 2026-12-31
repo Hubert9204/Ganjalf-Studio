@@ -20,6 +20,7 @@ STUDIO_FILE_TOOLS = frozenset(
         "creative_suite",
         "creative_cad",
         "creative_generate",
+        "generate_music",
         "creative_pipeline",
         "game_studio",
         "engineering",

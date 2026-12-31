@@ -663,6 +663,7 @@ export const ko = {
     fullHint: "컴퓨터에 대한 전체 접근",
     makePicture: "이 이미지를 만들까요?",
     makeVideo: "이 동영상을 만들까요?",
+    makeMusic: "이 음악을 만들까요?",
     makeNote: "몇 분 걸릴 수 있습니다. 채팅 모델이 자리를 비워야 하면 끝난 뒤 저절로 돌아옵니다.",
     alreadyAdded: "이미 추가됨: {count}",
     cannotAdd: "추가할 수 없음: {count}",

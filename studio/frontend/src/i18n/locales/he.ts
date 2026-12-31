@@ -663,6 +663,7 @@ export const he = {
     fullHint: "גישה מלאה למחשב שלך",
     makePicture: "ליצור את התמונה הזו?",
     makeVideo: "ליצור את הסרטון הזה?",
+    makeMusic: "ליצור את המוזיקה הזאת?",
     makeNote: "זה עשוי לקחת כמה דקות. אם מודל הצ'אט צריך לפנות מקום, הוא חוזר מעצמו בסיום.",
     alreadyAdded: "כבר נוספו: {count}",
     cannotAdd: "לא ניתן להוסיף: {count}",

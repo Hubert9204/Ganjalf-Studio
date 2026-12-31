@@ -21,6 +21,8 @@ const linked = (text: string, name: string) =>
 
 /** What creative_cad exports: cad-<name>/<part>.stl, the same for another CAD, and the measures to mount it. */
 const PIECE = /^cad-[^/]+\/[^/]+(?:\.(?:stl|step|3mf)|-mm\.png)$/;
+/** A song, to be played under the answer whatever the answer says of it. */
+const SONG = /^[^/]+\.(?:mp3|wav)$/;
 /** The drawing of the wires, by the check that passed them. */
 const WIRES = /^wiring\/.*\.(?:png|pdf|kicad_sch)$/;
 const WIRES_FROM = /^(?:check_wiring|engineering)$/;
@@ -42,7 +44,14 @@ export function answerFiles(parts: readonly Part[]): { sessionId: string; files:
     const { sessionId, files } = part.result as { sessionId: string; files?: SandboxFile[] | null };
     // Handed over by themselves: what was exported or checked last. The wires before those were on the mains, and were
     // left for others.
-    const kind = part.toolName === "creative_cad" ? PIECE : WIRES_FROM.test(part.toolName ?? "") ? WIRES : null;
+    const kind =
+      part.toolName === "creative_cad"
+        ? PIECE
+        : part.toolName === "generate_music"
+          ? SONG
+          : WIRES_FROM.test(part.toolName ?? "")
+            ? WIRES
+            : null;
     const own = kind ? (files ?? []).filter((file) => kind.test(file.name)) : [];
     if (kind && own.length > 0)
       for (const one of made.values()) if (kind.test(one.file.name) && one.sessionId === sessionId) one.always = false;

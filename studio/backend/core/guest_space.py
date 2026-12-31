@@ -25,6 +25,7 @@ WRITING = frozenset(
         "edit_file",
         "generate_image",
         "generate_video",
+        "generate_music",
         "engineering",
         "simulate_circuit",
         "simulate_digital",

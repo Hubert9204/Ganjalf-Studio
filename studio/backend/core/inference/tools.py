@@ -16746,6 +16746,19 @@ def _execute_tool_unhooked(
             )
         _note_project_place(session_id, arguments, result, disable_sandbox)
         return _fit_result_to_room(result, name)
+    if name == "generate_music":
+        from core.creative import song
+        with _session_in_flight(session_id):
+            return _fit_result_to_room(
+                song.run(
+                    arguments,
+                    workdir = _get_workdir(session_id),
+                    cancel_event = cancel_event,
+                    approved = host_access_approved,
+                    tell = output_callback,
+                ),
+                name,
+            )
     if name in MEDIA_CHAT_TOOLS:
         if name == "generate_image":
             from .generate_image_tool import run_generate_image as run_media_tool
