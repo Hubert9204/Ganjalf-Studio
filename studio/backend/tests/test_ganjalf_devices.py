@@ -849,10 +849,12 @@ def test_a_program_fetched_before_is_said_to_be_an_earlier_one(
     assert shown() == (True, False)
     laptop.stop()
     assert shown() == (False, False)  # nothing is known of one that is away
-    now = Path(program.__file__).read_text()
+    now = Path(program.__file__).read_text(encoding = "utf-8")
     earlier = tmp_path / "ganjalf-device.py"
-    earlier.write_text(now.replace(f'VERSION = "{program.VERSION}"', 'VERSION = "1.0"'))
-    assert earlier.read_text() != now
+    earlier.write_text(
+        now.replace(f'VERSION = "{program.VERSION}"', 'VERSION = "1.0"'), encoding = "utf-8"
+    )
+    assert earlier.read_text(encoding = "utf-8") != now
     with monkeypatch.context() as patch:
         patch.setattr(program, "__file__", str(earlier))
         laptop.start()
