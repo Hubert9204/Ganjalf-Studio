@@ -213,6 +213,62 @@ def _shape_of(given: dict) -> str:
     return fits[0] if len(fits) == 1 else ""
 
 
+def _apart(given: dict, z: dict) -> None:
+    """The screws of a hook hold by being apart: as far as the arm is long, or the upper one is torn out."""
+    if "above" not in given:
+        head = 2 * z["screw"] + 0.8
+        z["above"] = max(z["above"], min(z["reach"] + head, SHAPES["hook"]["above"][2]))
+
+
+def mounting(given: Any) -> dict | None:
+    """Where a shape that goes on a wall has its screws and its room, for the drawing of the measures. The wall is at x=0 and
+    y is up, as in the script; "arm" is where a thing rests."""
+    shape = _shape_of(given) if isinstance(given, dict) else ""
+    if shape not in ("shelf", "hook"):
+        return None
+    z = _sizes(shape, given)
+    head = 2 * z["screw"] + 0.8
+    if shape == "hook":
+        _apart(given, z)
+        thick, end = z["thickness"], z["back"] + z["reach"] + z["thickness"]
+        top = thick + z["tip"] + max(z["above"], 2 * head + 14)
+        inner = end - thick
+        side = [
+            (0, 0),
+            (end, 0),
+            (end, thick + z["tip"]),
+            (inner, thick + z["tip"]),
+            (inner, thick),
+        ]
+        side += [(z["back"], thick), (z["back"], top), (0, top)]
+        middle = z["width"] / 2
+        screws = [(middle, thick + z["tip"] + head / 2 + 3), (middle, top - head / 2 - 4)]
+        arm, room = thick, (z["back"], inner)
+    else:
+        thick, back, depth = z["thickness"], z["back"], z["depth"]
+        front = thick if z["lip"] else 0
+        fill = min(z["below"], depth - back - max(front, 1))
+        side = [(0, z["above"]), (back, z["above"]), (back, 0), (depth - front, 0)]
+        side += [(depth - front, z["lip"]), (depth, z["lip"])] if front else []
+        side += [
+            (depth, -thick),
+            (back + fill, -thick),
+            (back, -thick - z["below"]),
+            (0, -thick - z["below"]),
+        ]
+        edge = max(z["screw"] + 4.4, z["width"] * 0.2)
+        screws = [(edge, z["above"] * 0.6), (z["width"] - edge, z["above"] * 0.6)]
+        arm, room = 0.0, (back, depth - front)
+    return {
+        "side": side,
+        "width": z["width"],
+        "screws": screws,
+        "screw": z["screw"],
+        "arm": arm,
+        "room": room,
+    }
+
+
 def script(given: Any) -> tuple[str, str]:
     """The script of a ready shape, and what to know to print and mount it."""
     shape = _shape_of(given) if isinstance(given, dict) else ""
@@ -250,9 +306,7 @@ def script(given: Any) -> tuple[str, str]:
     elif shape == "hook":
         if z["width"] < head + 4:
             raise CapabilityError(f"width must be at least {head + 4:g} for the head of the screw")
-        if "above" not in given:
-            # The screws hold by being apart: as far as the arm is long, or the upper one is torn out.
-            z["above"] = max(z["above"], min(z["reach"] + head, SHAPES["hook"]["above"][2]))
+        _apart(given, z)
         body = _HOOK
     elif shape == "box":
         body = _BOX + (_LID if z["lid"] else "")

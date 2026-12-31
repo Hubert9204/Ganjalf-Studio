@@ -242,3 +242,99 @@ def test_live_console_log_reaches_a_model_without_vision(tmp_path):
     assert "- log: Pulsante impostazioni trovato: true" in head
     assert "- warn: z-index auto" in head and "- info: pronto" in head
     assert "JavaScript errors: none." in head
+
+
+def _pages(tmp_path, name, html):
+    if not page_check.check_page_available():
+        pytest.skip("no browser here")
+    (tmp_path / name).write_text(html, encoding = "utf-8")
+    text, _, picture = page_check.check_page(
+        {"path": name, "wait_seconds": 0}, str(tmp_path)
+    ).partition(SENTINEL)
+    import base64
+    import io
+
+    from PIL import Image
+
+    return text, Image.open(io.BytesIO(base64.b64decode(json.loads(picture)[0]["data"]))).convert(
+        "RGB"
+    )
+
+
+_POSTER = "<style>{rule}*{{margin:0;box-sizing:border-box}}.p{{width:{wide};height:{high};overflow:hidden;background:#fff}}</style>"
+
+
+def test_a_poster_is_looked_at_whole_and_as_it_is_printed(tmp_path):
+    """Seen live: a poster for a wall was checked in a window that showed its upper half, and the user was told that
+    all of it had been seen and was right."""
+    start = _POSTER.format(rule = "@page{size:A4 portrait;margin:0}", wide = "210mm", high = "296mm")
+    text, picture = _pages(
+        tmp_path,
+        "one.html",
+        start
+        + "<div class=p><div style='height:280mm'></div><div style='height:9mm;background:#f00'></div></div>",
+    )
+    assert "takes 1 sheet." in text and "CUT OFF" not in text
+    assert picture.width / picture.height == pytest.approx(794 / 1123, abs = 0.005)
+    # What is at the foot of the sheet is in the picture.
+    assert picture.getpixel((300, round(picture.height * 284.5 / 297))) == (255, 0, 0)
+
+
+def test_what_does_not_fit_a_sheet_is_said(tmp_path):
+    start = _POSTER.format(rule = "@page{size:A5 landscape;margin:0}", wide = "210mm", high = "147mm")
+    text, picture = _pages(
+        tmp_path,
+        "cut.html",
+        start + "<div class=p><div style='height:145mm'></div><p>dopo la messa</p></div>",
+    )
+    assert picture.width == 794 and picture.height == 559
+    assert text.index('CUT OFF on paper: "dopo la messa"') < text.index("</untrusted_web_content>")
+    text, _ = _pages(
+        tmp_path, "two.html", "<style>@page{size:A4}</style><div style='height:310mm'>a</div>"
+    )
+    assert "takes 2 sheets: if it was meant for one" in text
+
+
+def test_a_long_page_is_seen_whole_or_said_to_be_seen_in_part(tmp_path):
+    text, picture = _pages(
+        tmp_path, "long.html", "<body style='margin:0'><div style='height:1500px'>a</div>"
+    )
+    assert (
+        picture.width / picture.height == pytest.approx(1280 / 1500, abs = 0.002)
+        and "the whole page, 1500 px high" in text
+    )
+    text, picture = _pages(
+        tmp_path, "longer.html", "<body style='margin:0'><div style='height:9000px'>a</div>"
+    )
+    assert picture.width / picture.height == pytest.approx(
+        1280 / page_check.MAX_PICTURE_HEIGHT, abs = 0.002
+    )
+    assert "has not been seen. Do not say that it looks right" in " ".join(text.split())
+    # A game or an app fills its window: nothing changes for them.
+    text, picture = _pages(
+        tmp_path,
+        "game.html",
+        "<body style='margin:0;overflow:hidden'><canvas style='width:100vw;height:100vh;display:block'>",
+    )
+    assert (
+        picture.width / picture.height == pytest.approx(1280 / 720, abs = 0.002)
+        and "whole page" not in text
+        and "sheet" not in text
+    )
+
+
+@pytest.mark.parametrize(
+    ("given", "size"),
+    [
+        (("a4 portrait", "", ""), (794, 1123)),
+        (("landscape", "", ""), (1123, 794)),
+        (("148mm 210mm", "10mm", "10mm"), (484, 794)),
+        (("a3 landscape", "0px", "0px"), (1587, 1123)),
+        (("10cm", "", ""), (378, 378)),
+        (("", "1in", "1in"), (602, 1123)),
+        (("0.1mm 0.1mm", "", ""), (120, 120)),
+        (("99999mm 99999mm", "", ""), (2400, 2400)),
+    ],
+)
+def test_the_sheet_asked_by_the_page(given, size):
+    assert tuple(page_check._sheet(*given).values()) == size

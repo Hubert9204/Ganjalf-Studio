@@ -56,6 +56,14 @@ test("the drawing of the checked wires is handed over even when nobody names it,
   assert.deepEqual(names([through, said("Ecco i collegamenti.")]), ["wiring/a/a.png 2"]);
 });
 
+test("the measures to mount a piece are under the answer, those of the last one only", () => {
+  // Seen live, twice: the answer said how far apart the screws are, not how high over the arm.
+  const first = made("creative_cad", [["cad-hook/hook.stl", 1], ["cad-hook/hook-mm.png", 2], ["cad-hook/preview.png", 3]]);
+  const last = made("creative_cad", [["cad-hook-2/hook.stl", 4], ["cad-hook-2/hook-2-mm.png", 5], ["cad-hook-2/preview.png", 6]]);
+  assert.deepEqual(names([first, said("Fatto.")]), ["cad-hook/hook.stl 1", "cad-hook/hook-mm.png 2"]);
+  assert.deepEqual(names([first, last, said("Fatto.")]), ["cad-hook-2/hook.stl 4", "cad-hook-2/hook-2-mm.png 5"]);
+});
+
 test("the piece to print is handed over under the name it has, and not the one of a build before", () => {
   // Seen live: "mensola.stl" in the answer, mensola-cassa.stl in the folder, and nothing to click.
   const first = made("creative_cad", [["cad-shelf/shelf.stl", 1], ["cad-shelf/shelf.step", 2], ["cad-shelf/preview.png", 3]]);

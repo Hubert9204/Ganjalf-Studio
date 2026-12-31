@@ -37,6 +37,7 @@ import {
 } from "./tool-fallback";
 import { useSandboxImage } from "./use-sandbox-image";
 import { toolState } from "./tool-state";
+import { useAwaitsAnswer } from "./tool-confirmation-controls";
 
 function ImageGlyph(props: { className?: string }) {
   return <HugeiconsIcon icon={ImageIcon} {...props} />;
@@ -301,10 +302,13 @@ function GeneratedImagePlaceholder({ label }: { label: string }) {
 }
 
 const ImageGenerationToolUIImpl: ToolCallMessagePartComponent = ({
+  toolCallId,
+  toolName,
   args,
   result,
   status,
 }) => {
+  const awaitsAnswer = useAwaitsAnswer(toolCallId, toolName);
   const { openOverlay } = useGeneratedImageOverlay();
   const parsedArgs = (args as ImageGenerationArgs) ?? {};
   const prompt = toolArgText(parsedArgs.prompt);
@@ -417,7 +421,7 @@ const ImageGenerationToolUIImpl: ToolCallMessagePartComponent = ({
     (promptOverflowMeasured ? promptCanExpand : promptLikelyNeedsExpansion) &&
     !promptExpanded;
 
-  const runningLabel = "Generating image…";
+  const runningLabel = say("Generating image…");
   const completedLabel = errorText
     ? notGeneratedLabel("Image", errorText)
     : formatGeneratedImageLabel(prompt);
@@ -457,6 +461,7 @@ const ImageGenerationToolUIImpl: ToolCallMessagePartComponent = ({
   };
 
   if (isPendingImage) {
+    if (awaitsAnswer) return null;
     return (
       <div className="aui-tool-fallback-root w-full py-1">
         <GeneratedImagePlaceholder label={runningLabel} />
@@ -586,10 +591,13 @@ const VIDEO_FILE = /\.(mp4|webm|mov)$/i;
 
 /** `generate_video`: the .mp4 the video model loaded in Unsloth wrote into the chat's sandbox. */
 const VideoGenerationToolUIImpl: ToolCallMessagePartComponent = ({
+  toolCallId,
+  toolName,
   args,
   result,
   status,
 }) => {
+  const awaitsAnswer = useAwaitsAnswer(toolCallId, toolName);
   const prompt = toolArgText((args as { prompt?: unknown })?.prompt).trim();
   const isRunning = isToolCallRunning(status);
   const localResult = sandboxMediaResult(result);
@@ -602,6 +610,7 @@ const VideoGenerationToolUIImpl: ToolCallMessagePartComponent = ({
   const runningLabel = "Generating video…";
 
   if (!videoFile && isRunning) {
+    if (awaitsAnswer) return null;
     return (
       <div className="aui-tool-fallback-root w-full py-1">
         <GeneratedImagePlaceholder label={runningLabel} />

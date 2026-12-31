@@ -40,6 +40,18 @@ WORKSPACE_ORIGIN = "http://workspace.ganjalf"
 _WORKSPACE_HOST = "workspace.ganjalf"
 
 VIEWPORT = {"width": 1280, "height": 720}
+# Sheets at 96 dots per inch, the size a browser prints at.
+_PER_UNIT = {"mm": 96 / 25.4, "cm": 96 / 2.54, "in": 96.0, "pt": 96 / 72, "px": 1.0}
+_SHEETS = {
+    "a3": (1123, 1587),
+    "a4": (794, 1123),
+    "a5": (559, 794),
+    "a6": (397, 559),
+    "letter": (816, 1056),
+    "legal": (816, 1344),
+}
+# A picture reaches the model with 1024 pixels on its longer side: a higher one could not be read.
+MAX_PICTURE_HEIGHT = 1600
 DEFAULT_WAIT_S = 2.0
 MAX_WAIT_S = 20.0
 LOAD_TIMEOUT_MS = 15_000
@@ -700,7 +712,7 @@ def _run(
                 "() => Array.from(document.querySelectorAll('canvas')).map(c => {"
                 " const r = c.getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; })"
             )
-            png = page.screenshot(type = "png", timeout = 10_000)
+            png, extent = _picture_of(page)
             return {
                 "url": page.url,
                 "title": title,
@@ -714,9 +726,132 @@ def _run(
                 "evaluated": evaluated,
                 "console": list(console),
                 "png": png,
+                "extent": extent,
             }
         finally:
             browser.close()
+
+
+# The size of the whole page, whether it is made for paper (a sheet of its own with `@page`), and there what is cut: the
+# elements that hide what goes past their edge, with the text that does. On a screen that is often meant, on paper it never is.
+_EXTENT_JS = r"""
+() => {
+  const root = document.documentElement;
+  const rules = (list) => Array.from(list).flatMap((r) => [r, ...(r.cssRules ? rules(r.cssRules) : [])]);
+  let paper = null;
+  for (const sheet of document.styleSheets) {
+    try { for (const r of rules(sheet.cssRules)) if (r instanceof CSSPageRule)
+        paper = [r.style.getPropertyValue('size') || (paper || [''])[0], r.style.marginLeft, r.style.marginRight]; }
+    catch (e) { /* a sheet of another site is not readable */ }
+  }
+  return { width: root.scrollWidth, height: Math.max(root.scrollHeight, document.body ? document.body.scrollHeight : 0), paper };
+}
+"""
+_CUT_JS = r"""
+() => {
+  const cut = [];
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode() && cut.length < 6) {
+    const node = walk.currentNode, text = node.nodeValue.trim();
+    if (!text) continue;
+    const range = document.createRange(); range.selectNodeContents(node);
+    const box = range.getBoundingClientRect();
+    if (box.width < 1 || box.height < 1) continue;
+    for (let up = node.parentElement; up && up !== document.documentElement; up = up.parentElement) {
+      if (up === document.body || getComputedStyle(up).overflow === 'visible') continue;
+      const edge = up.getBoundingClientRect();
+      const past = Math.max(box.bottom - edge.bottom, box.right - edge.right, edge.left - box.left, edge.top - box.top);
+      if (past > 3) { cut.push([text.slice(0, 60), Math.round(past)]); break; }
+    }
+  }
+  return cut;
+}
+"""
+_PAGE_OF_PDF = re.compile(rb"/Type\s*/Page\b(?!s)")
+
+
+def _pixels(length: str) -> float:
+    found = re.fullmatch(r"([\d.]+)(mm|cm|in|pt|px)", str(length or "").strip())
+    return float(found[1]) * _PER_UNIT[found[2]] if found else 0.0
+
+
+def _sheet(size: str, left: str, right: str) -> dict[str, int]:
+    """The part of the sheet that a page with this `@page` is laid out on, in pixels of a screen."""
+    words = str(size or "").lower().split()
+    sides = [_pixels(word) for word in words if _pixels(word)]
+    named = next((_SHEETS[word] for word in words if word in _SHEETS), None)
+    wide, high = (sides + sides)[:2] if sides else named or _SHEETS["a4"]
+    if "landscape" in words and wide < high:
+        wide, high = high, wide
+    wide -= _pixels(left) + _pixels(right)
+    return {"width": round(min(2400, max(120, wide))), "height": round(min(2400, max(120, high)))}
+
+
+def _picture_of(page) -> tuple[bytes, dict]:
+    """The whole page, not what a window of it shows, and what is known of its size.
+
+    Seen live: half a poster was in the picture, and the user was told that all of it had been looked at. A page with a
+    sheet of its own is taken as it is printed, at the size of that sheet, with the number of sheets it takes."""
+    from playwright.sync_api import Error as PlaywrightError
+
+    window = {"kind": "window", "height": VIEWPORT["height"]}
+    try:
+        size = page.evaluate(_EXTENT_JS)
+        height, paper = int(size["height"]), size["paper"]
+    except (PlaywrightError, KeyError, TypeError, ValueError):
+        return page.screenshot(type = "png", timeout = 10_000), window
+    if paper is not None:
+        try:
+            sheets = len(
+                _PAGE_OF_PDF.findall(page.pdf(prefer_css_page_size = True, print_background = True))
+            )
+            page.emulate_media(media = "print")
+            page.set_viewport_size(_sheet(*paper))
+            page.wait_for_timeout(200)
+            cut = page.evaluate(_CUT_JS)
+            taken = int(page.evaluate(_EXTENT_JS)["height"])
+            png = _down_to(page, taken)
+            return png, {"kind": "paper", "height": taken, "sheets": sheets, "cut": cut}
+        except (PlaywrightError, KeyError, TypeError, ValueError):
+            page.emulate_media(media = "screen")
+            page.set_viewport_size(VIEWPORT)
+    if height <= VIEWPORT["height"] + 8:
+        return page.screenshot(type = "png", timeout = 10_000), window
+    return _down_to(page, height), {"kind": "page", "height": height}
+
+
+def _down_to(page, height: int) -> bytes:
+    if height <= MAX_PICTURE_HEIGHT:
+        return page.screenshot(type = "png", full_page = True, timeout = 10_000)
+    width = page.viewport_size["width"]
+    return page.screenshot(
+        type = "png",
+        full_page = True,
+        clip = {"x": 0, "y": 0, "width": width, "height": MAX_PICTURE_HEIGHT},
+        timeout = 10_000,
+    )
+
+
+def _said_of(extent: dict) -> list[str]:
+    """What the picture holds, so that nobody is told that a part nobody saw is right."""
+    height = extent.get("height", 0)
+    if extent.get("kind") == "window":
+        return []
+    lines = []
+    if extent["kind"] == "paper":
+        sheets = extent["sheets"]
+        lines.append(
+            f"The screenshot is the page as it is printed. On paper it takes {sheets} sheet{'s' if sheets != 1 else ''}"
+            + (": if it was meant for one, make it fit and check again." if sheets > 1 else ".")
+        )
+    if height > MAX_PICTURE_HEIGHT:
+        lines.append(
+            f"The page is {height} px high and the screenshot shows the first {MAX_PICTURE_HEIGHT}: what is below has "
+            "not been seen. Do not say that it looks right: take a step picture of something further down and open it."
+        )
+    elif extent["kind"] == "page":
+        lines.append(f"The screenshot shows the whole page, {height} px high.")
+    return lines
 
 
 # Runs the model's code as the body of an async function whose result is its last statement, so
@@ -1003,6 +1138,10 @@ def _format(outcome: dict, wait_s: float) -> str:
     if canvases:
         sizes = ", ".join(f"{w}x{h}" for w, h in canvases[:6])
         lines.append(f"Canvases: {len(canvases)} ({sizes}).")
+    lines.extend(
+        f"CUT OFF on paper: {json.dumps(_clip(text, 60), ensure_ascii = False)} goes {past} px past the box that hides it."
+        for text, past in (outcome.get("extent") or {}).get("cut") or []
+    )
     lines.extend(outcome.get("notes") or [])
     lines.extend(outcome.get("pictures") or [])
     text = " ".join(str(outcome.get("text") or "").split())
@@ -1026,6 +1165,9 @@ def _format(outcome: dict, wait_s: float) -> str:
             body += "\n" + facts
     if not png:
         return body + "\nNo screenshot could be taken."
+    said = _said_of(outcome.get("extent") or {"kind": "window"})
+    if said:
+        body += "\n" + "\n".join(said)
     import base64
 
     url = _png_data_url(base64.b64encode(png).decode("ascii"))

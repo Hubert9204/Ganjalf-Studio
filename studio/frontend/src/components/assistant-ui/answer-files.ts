@@ -19,8 +19,8 @@ const names = (text: string, name: string) =>
 const linked = (text: string, name: string) =>
   new RegExp(`\\]\\([^)\\n]*${escaped(encodeURI(name))}[)?#]|\\]\\([^)\\n]*${escaped(name)}[)?#]`, "iu").test(text);
 
-/** What creative_cad exports: cad-<name>/<part>.stl, and the same for another CAD. */
-const PIECE = /^cad-[^/]+\/[^/]+\.(?:stl|step|3mf)$/;
+/** What creative_cad exports: cad-<name>/<part>.stl, the same for another CAD, and the measures to mount it. */
+const PIECE = /^cad-[^/]+\/[^/]+(?:\.(?:stl|step|3mf)|-mm\.png)$/;
 /** The drawing of the wires, by the check that passed them. */
 const WIRES = /^wiring\/.*\.(?:png|pdf|kicad_sch)$/;
 const WIRES_FROM = /^(?:check_wiring|engineering)$/;

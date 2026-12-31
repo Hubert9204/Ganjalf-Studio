@@ -35,6 +35,15 @@ import {
   suggestPermissionRule,
 } from "@/features/chat/api/permission-rules-api";
 
+/** What is asked before a picture or a video. Their cards show only that one is being made: seen live, "Allow" and "Deny"
+ *  under an empty picture, with nothing said of what it was, nor that the chat's model would be set aside. */
+const MAKES = { generate_image: "chatRag.makePicture", generate_video: "chatRag.makeVideo" } as const;
+
+/** Whether this call is still waiting for the user's answer: nothing is being made yet. */
+export function useAwaitsAnswer(toolCallId: string, toolName: string): boolean {
+  return useChatRuntimeStore((s) => s.toolConfirmations[toolCallId]?.toolName === toolName);
+}
+
 /** Shown only when the adapter registered a backend-gated pending call for this card. */
 export function ToolConfirmationControls({
   toolCallId,
@@ -221,6 +230,9 @@ export function ToolConfirmationControls({
     ...(computerAsk?.apps ?? []).map((app) => t("computerUse.approval.newApp", { app })),
   ];
 
+  const makes = toolName in MAKES ? MAKES[toolName as keyof typeof MAKES] : null;
+  const wanted = (args as { prompt?: unknown } | undefined)?.prompt;
+
   if (!showControls) return null;
   // Auto-approved tools resolve silently unless the post fails.
   if ((autoAllowed || chatFullAccess) && !failed) return null;
@@ -233,6 +245,15 @@ export function ToolConfirmationControls({
           KB) to {disclosure.server} ({disclosure.tool}) at{" "}
           {disclosure.destination}? The server may keep it.
         </p>
+      ) : null}
+      {makes && !disclosure ? (
+        <div className="flex w-full flex-col gap-1 text-xs text-muted-foreground" data-slot="make-ask">
+          <p className="text-sm text-foreground">{t(makes)}</p>
+          {typeof wanted === "string" && wanted.trim() ? (
+            <p className="max-h-24 overflow-y-auto scroll-rounded whitespace-pre-wrap break-words">{wanted.trim()}</p>
+          ) : null}
+          <p>{t("chatRag.makeNote")}</p>
+        </div>
       ) : null}
       {computer && !disclosure ? (
         <p className="w-full text-xs text-muted-foreground" data-slot="computer-use-ask">

@@ -292,3 +292,69 @@ def test_a_hook_says_how_thick_what_hangs_can_be_and_where_its_screws_are():
         top - head / 2 - 4,
     )  # the two of the script, from the foot of the arm
     assert f"{lower - 14:.0f} mm over the top of the arm, the upper one {upper - 14:.0f}." in about
+
+
+@pytest.mark.parametrize(
+    "given",
+    [
+        {"shape": "shelf"},
+        {"shape": "shelf", "lip": 8, "below": 200, "depth": 90},
+        {"shape": "shelf", "depth": 250, "width": 30, "holes": 2},
+        {"shape": "hook"},
+        {"shape": "hook", "tip": 0},
+        {"shape": "hook", "reach": 70, "tip": 20, "screw": "M6"},
+        {"reach": 110, "above": 25, "tip": 35},
+    ],
+)
+def test_the_drawing_of_the_measures_is_the_piece_itself(given):
+    """The heights drawn for the wall are those of the holes in the script, not a second geometry beside it."""
+    drawn, space, about = run({"shape": ready._shape_of(given), **given})
+    piece = ready.mounting(given)
+    # The shelf has more holes in its arm: those of the wall come first.
+    on_wall = [(z, y) for _x, y, z in drawn["holes"]][:2]
+    assert sorted(piece["screws"]) == [pytest.approx(one) for one in sorted(on_wall)]
+    assert piece["width"] == space["width"] and piece["screw"] == space["screw"]
+    xs, ys = zip(*drawn["outline"])
+    sx, sy = zip(*piece["side"])
+    assert (min(xs), max(xs), min(ys), max(ys)) == pytest.approx(
+        (min(sx), max(sx), min(sy), max(sy))
+    )
+    for height in {round(y - piece["arm"]) for _, y in piece["screws"]}:
+        assert re.search(rf"\b{height}\b", about)
+
+
+def test_only_what_goes_on_a_wall_has_measures_to_mount_it(tmp_path):
+    from core.creative.cad import mounting
+    from PIL import Image
+
+    for shape in ("box", "plate", "ring"):
+        assert ready.mounting({"shape": shape}) is None
+    for given in ({"shape": "hook", "reach": 8, "tip": 100}, {"shape": "shelf", "width": 300}):
+        target = tmp_path / "m.png"
+        mounting.draw(ready.mounting(given), str(target))
+        page = Image.open(target).convert("RGB")
+        # Nothing runs off the page: its edge is white all round.
+        w, h = page.size
+        edge = [page.getpixel((x, y)) for x in range(w) for y in (0, h - 1)]
+        edge += [page.getpixel((x, y)) for y in range(h) for x in (0, w - 1)]
+        assert set(edge) == {(255, 255, 255)}
+
+
+def test_a_build_leaves_the_measures_beside_the_piece_and_only_for_that_piece(
+    monkeypatch, tmp_path
+):
+    monkeypatch.setattr(service.install, "installed", lambda: "0")
+    monkeypatch.setattr(service, "_run", lambda _job, _workdir: {"ok": True, "files": []})
+    call = {"name": "gancio", "ready": {"shape": "hook", "reach": 70, "tip": 20}}
+    done = service.run("build", str(tmp_path), call)
+    drawn = tmp_path / "cad-gancio" / "gancio-mm.png"
+    assert drawn.is_file() and "cad-gancio/gancio-mm.png" in done["measures"]
+    # The script was changed by hand since: the old measures would send the screws to the wrong place.
+    done = service.run("build", str(tmp_path), {"name": "gancio"})
+    assert not drawn.exists() and "measures" not in done
+    outside = tmp_path / "other.png"
+    outside.write_bytes(b"mine")
+    drawn.symlink_to(outside)
+    with pytest.raises(CapabilityError, match = "linked"):
+        service.run("build", str(tmp_path), call)
+    assert outside.read_bytes() == b"mine"

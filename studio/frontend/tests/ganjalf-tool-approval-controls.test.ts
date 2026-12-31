@@ -51,3 +51,16 @@ test("no tool card that can be asked about is left without controls", () => {
     .map(([tool]) => tool);
   assert.deepEqual(missing, []);
 });
+
+test("a picture and a video say what is asked, and are not drawn as being made while they wait", () => {
+  // Seen live: "Allow" and "Deny" under an empty picture that moved, and not a word on what it was.
+  const controls = readFileSync(THREAD.replace("thread.tsx", "tool-confirmation-controls.tsx"), "utf8");
+  for (const [tool, key] of [["generate_image", "makePicture"], ["generate_video", "makeVideo"]])
+    assert.match(controls, new RegExp(`${tool}: "chatRag\\.${key}"`));
+  assert.match(controls, /\{wanted\.trim\(\)\}/);
+  assert.match(controls, /chatRag\.makeNote/);
+  const cards = readFileSync(THREAD.replace("thread.tsx", "tool-ui-image-generation.tsx"), "utf8");
+  const placeholders = [...cards.matchAll(/^ {2}if \([^\n]*\) \{\n([^\n]*)\n {4}return \(\n[^\n]*\n\s*<GeneratedImagePlaceholder/gm)];
+  assert.equal(placeholders.length, 2);
+  for (const [, first] of placeholders) assert.match(first, /if \(awaitsAnswer\) return null;/);
+});

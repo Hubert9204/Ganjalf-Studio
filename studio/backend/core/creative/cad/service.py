@@ -20,7 +20,7 @@ from .. import protect
 from ..apps import install as apps_install
 from ..apps import launch, locks, paths
 from ..apps.contract import CapabilityError
-from . import install, ready
+from . import install, mounting, ready
 
 # One folder deep: files further down are not shown or opened by the chat and the library.
 OUTPUT = "assets/generated/cad-"
@@ -299,6 +299,19 @@ def run(action: str, workdir: str, arguments: dict) -> dict:
         return result
     if about:
         result["about"] = about
+    measures = directory / f"{name}-mm.png"
+    if measures.is_symlink():
+        raise CapabilityError(f"{measures.name} is linked")
+    piece = ready.mounting(arguments["ready"]) if about else None
+    if not piece:
+        # Drawn by a script, or changed in it since: the measures of the piece before are not its own.
+        measures.unlink(missing_ok = True)
+    else:
+        mounting.draw(piece, str(measures))
+        result["measures"] = (
+            f"{paths.project_relative(workdir, str(measures))} is shown to the user under the answer: the piece from the "
+            "side and from the front, with the height of each screw over the arm. Say those heights too, and draw no other."
+        )
     result["files"] = [paths.project_relative(workdir, f) for f in result["files"]]
     if result.get("preview"):
         result["preview"] = paths.project_relative(workdir, result["preview"])
