@@ -3159,18 +3159,18 @@ export function ChatProvidersSettings({
         <div className="flex min-w-0 flex-col gap-1">
           <h1 className="text-xl font-semibold font-heading">{say("Connections")}</h1>
           <p className="text-xs text-muted-foreground">
-            Use cloud providers and your own servers in chat.
+            {say("Use cloud providers and your own servers in chat.")}
           </p>
         </div>
         {/* Top edge on the h1's cap top (text-xl at leading 1.4; Hellix: 0.322em). */}
         <div className="mt-[calc(var(--text-xl)*0.322)] flex min-w-0 flex-wrap items-center gap-2">
           <label className="flex h-9 shrink-0 items-center gap-4 rounded-full border border-border/60 px-3.5 text-xs font-medium text-foreground">
-            <span>Enable connections</span>
+            <span>{say("Enable connections")}</span>
             <Switch
               className="scale-[0.88]"
               checked={connectionsEnabled}
               onCheckedChange={setConnectionsEnabled}
-              aria-label="Enable connections"
+              aria-label={say("Enable connections")}
               title="When off, all connections are disabled."
             />
           </label>
@@ -3179,7 +3179,7 @@ export function ChatProvidersSettings({
 
       <div className="max-w-[calc(760px*var(--ui-space-scale,1))]">
         <SettingsSection
-          title="Your connections"
+          title={say("Your connections")}
           description={`${listedProviders.length} connections · ${totalModels} models`}
           action={
             providers.length > 0 ? (
@@ -3198,9 +3198,9 @@ export function ChatProvidersSettings({
                   <HugeiconsIcon icon={Refresh01Icon} data-icon="inline-start" />
                 )}
                 {checkingAny
-                  ? "Checking"
+                  ? say("Checking")
                   : oldestCheckAt === null
-                    ? "Check all"
+                    ? say("Check all")
                     : `Checked ${formatCheckedAgo(oldestCheckAt, now)}`}
               </Button>
             ) : undefined
@@ -3210,12 +3210,12 @@ export function ChatProvidersSettings({
             <div className="py-3">
               <div className="flex min-w-0 flex-col gap-0.5">
                 <span className="text-sm font-medium text-foreground">
-                  No connections yet
+                  {say("No connections yet")}
                 </span>
                 <span className="text-xs leading-snug text-muted-foreground">
                   {syncingProviders
-                    ? "Loading your connections"
-                    : "Pick a provider below."}
+                    ? say("Loading your connections")
+                    : say("Pick a provider below.")}
                 </span>
               </div>
             </div>
@@ -3345,7 +3345,7 @@ export function ChatProvidersDialog({
         <DialogHeader className="sr-only">
           <DialogTitle>{say("Connections")}</DialogTitle>
           <DialogDescription>
-            Use cloud providers and your own servers in chat.
+            {say("Use cloud providers and your own servers in chat.")}
           </DialogDescription>
         </DialogHeader>
         <ChatProvidersSettings

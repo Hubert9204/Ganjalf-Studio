@@ -32,6 +32,10 @@ const CYRILLIC =
 // Words that are also symbols once they stand alone: German and Portuguese "um", English "us", "l'autore".
 const A_WORD = /^\s+(?:um|us)(?!\p{L})|^\s*\p{L}['’]/iu;
 
+// "p. 31; 15_Forni.pdf p. 4", "p. 3, 2008 - Rossi - Forni.pdf": the number opens the name of the next document.
+const OPENS_A_NAME =
+  /^(?:_|\s?[-–]\s?\p{L}[^;|\n]{0,120}?\.(?:pdf|docx?|odt|pptx?|odp|xlsx?|ods|csv|txt|md|html?|epub)(?!\p{L}))/iu;
+
 /** Whether a number is a measure, by what follows it: "50mA", "72 ore", "3,5 kPa", "2·10³ Hz". */
 function isMeasure(rest: string): boolean {
   const after = rest.slice(DECIMALS.exec(rest)?.[0].length ?? 0);
@@ -66,7 +70,10 @@ function listAt(text: string): { pages: [number, number][]; length: number } {
     const other =
       pages.length === 0
         ? /^\p{L}/u.test(rest) && isMeasure(rest)
-        : /^\p{L}/u.test(rest) || isMeasure(rest) || (GOES_ON.test(rest) && !NEXT.test(rest));
+        : /^\p{L}/u.test(rest) ||
+          OPENS_A_NAME.test(rest) ||
+          isMeasure(rest) ||
+          (GOES_ON.test(rest) && !NEXT.test(rest));
     if (other) return { pages, length };
     pages.push([Number(first), Number(last)]);
     length = end;

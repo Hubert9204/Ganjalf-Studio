@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { say } from "@/i18n/say";
 import type { PipelineType } from "@huggingface/hub";
 import { useAppShellReadySignal } from "@/components/app-readiness";
 import { matchesHubAudioTask } from "@/lib/hub-audio-task";
@@ -1924,7 +1925,7 @@ export function ModelsPage() {
           )}
           <div className="flex flex-col gap-3">
             <HubListHeader
-              title={HUB_SECTION_TITLE.latest}
+              title={say(HUB_SECTION_TITLE.latest)}
               count={listCount}
               view={allModelsView}
               onViewChange={setAllModelsView}

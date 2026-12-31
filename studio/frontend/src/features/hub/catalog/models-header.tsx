@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { useLocale } from "@/i18n";
+import { say } from "@/i18n/say";
 import { useSettingsDialogStore } from "@/features/settings";
 import { ChipIcon } from "@/lib/hugeicons-derived";
 import {
@@ -51,6 +53,8 @@ export function ModelsHeader({
   coreLabel: string;
   onTitleClick: () => void;
 }) {
+  // The labels below follow the language of the interface.
+  useLocale();
   const openSettings = useSettingsDialogStore((s) => s.openDialog);
   const gpuMemoryValue = gpuSharedLabel
     ? `${gpuLabel} VRAM + ${gpuSharedLabel}`
@@ -58,9 +62,9 @@ export function ModelsHeader({
   return (
     <header className="font-heading flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
       <PageHeading
-        title="Model hub"
+        title={say("Model hub")}
         onTitleClick={onTitleClick}
-        subtitle="Discover and download models locally."
+        subtitle={say("Discover and download models locally.")}
       />
 
       <div

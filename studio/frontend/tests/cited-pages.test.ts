@@ -78,6 +78,19 @@ test("lists and ranges of pages are still read whole", () => {
   for (const [text, pages] of read) assert.deepEqual(pagesInText(text), pages, text);
 });
 
+test("a document whose name begins with a number is not one more page", () => {
+  for (const [text, pages] of [
+    ["7 | 15_Forni.pdf p. 7; 21-Camini.pdf p. 31; 15_Forni.pdf p. 10", [7, 10, 31]],
+    ["Stufe.pdf p. 3; 2008 - Rossi - Stufe a legna.pdf p. 40", [3, 40]],
+    ["Forni.pdf, pagina 4, 09_Tegole posa.docx, pagina 6", [4, 6]],
+    ["pagine 3, 5 - la posa è in 12 file", [3, 5]],
+    ["pagine 3; 5-9 di Forni.pdf", [3, 5, 6, 7, 8, 9]],
+    ["pagine 2 e 4 di Forni.pdf", [2, 4]],
+  ] as const) {
+    assert.deepEqual(pagesInText(text), pages, text);
+  }
+});
+
 test("the number printed on a page is not four other pages", () => {
   assert.deepEqual(pagesInText("Dispense, pagina 142 (pag. 3-6 del capitolo)."), [142]);
   assert.deepEqual(pagesInText("a pagina 142 delle dispense (capitolo 3.1.2, pagina 3-6 del PDF)"), [142]);

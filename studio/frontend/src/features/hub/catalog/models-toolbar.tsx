@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { useLocale } from "@/i18n";
+import { say } from "@/i18n/say";
 import { SegmentedPill } from "@/components/segmented-control";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -138,6 +140,8 @@ export const ModelsToolbar = memo(function ModelsToolbar({
   onOpenFineTune: () => void;
   npuAvailable?: boolean;
 }) {
+  // The labels below follow the language of the interface.
+  useLocale();
   const viewPillId = useId();
   // Recent searches surface while the empty search field is focused, only on
   // Discover (on-device search is a local filter and isn't recorded).
@@ -208,7 +212,7 @@ export const ModelsToolbar = memo(function ModelsToolbar({
               <span className="size-1.5 rounded-full bg-primary" />
             )}
           </span>
-          {option.label}
+          {say(option.label)}
         </>
       ),
     }));
@@ -310,7 +314,7 @@ export const ModelsToolbar = memo(function ModelsToolbar({
           )}
         >
           {tab === "discover" && <SegmentedPill group={viewPillId} />}
-          Discover
+          {say("Discover")}
         </button>
         <button
           type="button"
@@ -325,7 +329,7 @@ export const ModelsToolbar = memo(function ModelsToolbar({
           )}
         >
           {tab === "downloaded" && <SegmentedPill group={viewPillId} />}
-          On Device
+          {say("On Device")}
         </button>
       </div>
 
@@ -369,8 +373,8 @@ export const ModelsToolbar = memo(function ModelsToolbar({
           }}
           placeholder={
             tab === "downloaded"
-              ? "Search on-device models"
-              : "Search all models"
+              ? say("Search on device models")
+              : say("Search all models")
           }
           className={cn(
             "field-soft h-9 rounded-full !border-0 pl-10 text-ui-13 placeholder:text-muted-foreground/80 focus-visible:!ring-0",
@@ -380,7 +384,7 @@ export const ModelsToolbar = memo(function ModelsToolbar({
         {query ? (
           <button
             type="button"
-            aria-label="Clear search"
+            aria-label={say("Clear search")}
             // Keep focus on the input so clearing reveals recent searches.
             onMouseDown={(event) => event.preventDefault()}
             onClick={() => onQueryChange("")}

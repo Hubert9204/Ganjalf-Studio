@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Copyright 2026-present the Unsloth AI Inc. team. All rights reserved. See /studio/LICENSE.AGPL-3.0
 
+import { useLocale } from "@/i18n";
+import { say } from "@/i18n/say";
 import { Input } from "@/components/ui/input";
 import { Tick02Icon } from "@/lib/tick-icon";
 import { ChevronDownStandardIcon } from "@/lib/chevron-icons";
@@ -134,6 +136,8 @@ export function ConnectionGallery({
   loading: boolean;
   onPick: (providerType: string) => void;
 }) {
+  // The labels below follow the language of the interface.
+  useLocale();
   const [query, setQuery] = useState("");
   const [showEvenMore, setShowEvenMore] = useState(false);
   const groups = useMemo(
@@ -142,7 +146,7 @@ export function ConnectionGallery({
   );
   return (
     <SettingsSection
-      title="Add a connection"
+      title={say("Add a connection")}
       action={
         <div className="relative w-80 max-sm:w-44">
           <HugeiconsIcon
@@ -153,8 +157,8 @@ export function ConnectionGallery({
           <Input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search providers"
-            aria-label="Search providers"
+            placeholder={say("Search providers")}
+            aria-label={say("Search providers")}
             className="h-control pl-9"
           />
         </div>
@@ -181,7 +185,7 @@ export function ConnectionGallery({
                     onClick={() => setShowEvenMore((open) => !open)}
                     className="flex items-center gap-1 self-start rounded-md px-3 pb-1 text-ui-11 font-medium text-muted-foreground/80 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                   >
-                    {group.label}
+                    {say(group.label)}
                     <HugeiconsIcon
                       icon={ChevronDownStandardIcon}
                       className={cn(
@@ -193,7 +197,7 @@ export function ConnectionGallery({
                 ) : group.id === "popular" ? null : (
                   // The leading group needs no heading.
                   <span className="px-3 pb-1 text-ui-11 font-medium text-muted-foreground/80">
-                    {group.label}
+                    {say(group.label)}
                   </span>
                 )}
                 {collapsed ? null : (
