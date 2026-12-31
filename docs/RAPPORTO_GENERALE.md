@@ -516,3 +516,5 @@ Aggiornamenti del PC di oggi, tutti con un solo segnale di arresto e server sano
 31 dicembre, 03:16: `6b35bad2547b540013dfb6cc`, versione `6feea890`, server sano. CI di `6feea890` letta lavoro per lavoro alle 04:15: 49 riusciti, 3 ancora in corso (i `Core zoo`), uno rosso (`Repo tests (CPU, rest-2)`): un test nuovo scriveva un file senza dire la codifica; corretto in `8386ca59`. Prove automatiche in locale su `2d0f428c`: 3.646 del motore di Ganjalf, 16.890 dell'interfaccia, nessuna fallita.
 
 CI di `cd5e6413`, finita e letta: 48 riusciti, uno rosso, `Core zoo (HF=latest + TRL=latest)`, con la causa scritta in H2. 31 dicembre, 07:40: `6b35f89bc42a5a001353a120`, versione `cd5e6413`, server sano, accesso remoto riacceso.
+
+CI di `9e9e0d36`: 56 riusciti, uno rosso (`Repo tests (CPU, rest-2)`): una prova nuova leggeva un file senza dire la codifica, lo stesso sbaglio di `6feea890`; corretta in `f3c7e8e1`, **47 su 47**. 31 dicembre, 18:35: `f3c7e8e1` installato dal proprietario dopo un riavvio del PC; server sano, programma dei dispositivi 1.1, Qwen ricaricato, accesso remoto riacceso.
