@@ -7529,6 +7529,7 @@ export const ja = {
     noFolders: "ソースフォルダーはありません。",
     one: "ソース 1 件",
     many: "ソース {count} 件",
+    countNote: "このプロジェクトのファイルです。ソースフォルダーから入ったものも含みます。",
     viewAll: "すべてのプロジェクトを表示",
   },
   loadWords: {

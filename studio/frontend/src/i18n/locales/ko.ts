@@ -7567,6 +7567,7 @@ export const ko = {
     noFolders: "소스 폴더가 없습니다.",
     one: "소스 1개",
     many: "소스 {count}개",
+    countNote: "이 프로젝트의 파일입니다. 소스 폴더에서 온 파일도 포함됩니다.",
     viewAll: "모든 프로젝트 보기",
   },
   loadWords: {

@@ -7658,6 +7658,7 @@ export const zhTW = {
     noFolders: "沒有來源資料夾。",
     one: "1 個來源",
     many: "{count} 個來源",
+    countNote: "此專案中的檔案，包括來自來源資料夾的檔案。",
     viewAll: "檢視所有專案",
   },
   loadWords: {

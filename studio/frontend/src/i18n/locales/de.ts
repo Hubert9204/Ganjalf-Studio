@@ -7651,6 +7651,7 @@ export const de = {
     noFolders: "Keine Quellordner.",
     one: "1 Quelle",
     many: "{count} Quellen",
+    countNote: "Dateien in diesem Projekt, auch die aus einem Quellordner.",
     viewAll: "Alle Projekte anzeigen",
   },
   loadWords: {

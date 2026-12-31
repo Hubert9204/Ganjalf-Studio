@@ -7987,6 +7987,7 @@ export const id = {
     noFolders: "Tidak ada folder sumber.",
     one: "1 sumber",
     many: "{count} sumber",
+    countNote: "File dalam proyek ini, termasuk yang berasal dari folder sumber.",
     viewAll: "Lihat semua proyek",
   },
   loadWords: {

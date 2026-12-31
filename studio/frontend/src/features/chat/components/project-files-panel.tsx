@@ -141,7 +141,7 @@ function RowActions({
         />
       )}
       <IconButton
-        label="Copy path"
+        label={say("Copy path")}
         icon={Copy01Icon}
         onClick={() => onCopy(path)}
       />

@@ -8081,6 +8081,7 @@ export const es419 = {
     noFolders: "No hay carpetas de origen.",
     one: "1 fuente",
     many: "{count} fuentes",
+    countNote: "Archivos de este proyecto, incluidos los que vienen de una carpeta de fuentes.",
     viewAll: "Ver todos los proyectos",
   },
   loadWords: {

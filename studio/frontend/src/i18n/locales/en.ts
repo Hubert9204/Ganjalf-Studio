@@ -7641,6 +7641,7 @@ export const en = {
     noFolders: "No source folders.",
     one: "1 source",
     many: "{count} sources",
+    countNote: "Files in this project, including those that come from a source folder.",
     viewAll: "View all projects",
   },
   loadWords: {

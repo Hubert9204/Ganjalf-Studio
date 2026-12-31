@@ -12,6 +12,7 @@ import { MAX_FOLDER_FILES, filesFromDrop } from "@/lib/dropped-folders";
 import { FolderAddIcon } from "@/lib/folder-icons";
 import { toast } from "@/lib/toast";
 import { useT } from "@/i18n";
+import { say } from "@/i18n/say";
 import { cn } from "@/lib/utils";
 import { FileEmpty02Icon, PlusSignIcon, Cancel01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -353,10 +354,7 @@ export function ProjectSourceDropzone({
                   return;
                 }
                 if (truncated > 0) {
-                  toast.info(`Added the first ${MAX_FOLDER_FILES} files`, {
-                    description:
-                      "The rest were left out. Drop a smaller folder for them.",
-                  });
+                  toast.info(t("chatRag.folderCut", { count: MAX_FOLDER_FILES }));
                 }
                 addFiles(files);
               },
@@ -386,7 +384,7 @@ export function ProjectSourceDropzone({
         {staged.length === 0 ? (
           <button
             type="button"
-            aria-label="Add sources"
+            aria-label={say("Add sources")}
             disabled={disabled}
             onClick={() => inputRef.current?.click()}
             className="flex w-full cursor-pointer flex-col items-center justify-center gap-3 rounded-2xl px-6 py-12 text-center transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
@@ -449,7 +447,7 @@ export function ProjectSourceDropzone({
                 strokeWidth={1.75}
                 className="size-4"
               />
-              Add files
+              {say("Add files")}
             </button>
           </div>
         )}

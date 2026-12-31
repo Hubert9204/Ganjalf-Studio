@@ -7662,6 +7662,7 @@ export const fr = {
     noFolders: "Aucun dossier source.",
     one: "1 source",
     many: "{count} sources",
+    countNote: "Les fichiers de ce projet, y compris ceux d’un dossier de sources.",
     viewAll: "Voir tous les projets",
   },
   loadWords: {

@@ -8007,6 +8007,7 @@ export const cs = {
     noFolders: "Žádné zdrojové složky.",
     one: "1 zdroj",
     many: "Zdroje: {count}",
+    countNote: "Soubory v tomto projektu včetně těch ze složky zdrojů.",
     viewAll: "Zobrazit všechny projekty",
   },
   loadWords: {

@@ -7678,6 +7678,7 @@ export const he = {
     noFolders: "אין תיקיות מקור.",
     one: "מקור אחד",
     many: "{count} מקורות",
+    countNote: "הקבצים בפרויקט הזה, כולל אלה שמגיעים מתיקיית מקורות.",
     viewAll: "הצגת כל הפרויקטים",
   },
   loadWords: {

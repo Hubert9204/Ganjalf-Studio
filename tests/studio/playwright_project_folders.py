@@ -317,7 +317,7 @@ async def scene(
                 mine = OUT / "my site"
                 for name in ("index.html", "src/lib/m.py", "node_modules/x/y.js"):
                     (mine / name).parent.mkdir(parents = True, exist_ok = True)
-                    (mine / name).write_text("x")
+                    (mine / name).write_text("x", encoding = "utf-8")
                 async with page.expect_file_chooser() as chooser:
                     await dialog.get_by_role("button", name = COPY_FOLDER, exact = True).click()
                 await (await chooser.value).set_files(mine)

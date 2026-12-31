@@ -8038,6 +8038,7 @@ export const pl = {
     noFolders: "Brak folderów źródłowych.",
     one: "1 źródło",
     many: "Źródła: {count}",
+    countNote: "Pliki w tym projekcie, także te z folderu źródeł.",
     viewAll: "Pokaż wszystkie projekty",
   },
   loadWords: {

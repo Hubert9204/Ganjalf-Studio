@@ -7607,6 +7607,7 @@ export const ptBR = {
     noFolders: "Nenhuma pasta de origem.",
     one: "1 fonte",
     many: "{count} fontes",
+    countNote: "Arquivos deste projeto, incluindo os que vêm de uma pasta de fontes.",
     viewAll: "Ver todos os projetos",
   },
   loadWords: {

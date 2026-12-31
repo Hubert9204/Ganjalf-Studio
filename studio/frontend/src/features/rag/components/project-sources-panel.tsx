@@ -142,7 +142,7 @@ export function ProjectSourcesPanel({ projectId }: { projectId: string }) {
       className="text-muted-foreground"
       disabled={loading}
       onClick={pickFolder}
-      title="Upload every supported file in a folder. Linking a folder that stays in sync needs the desktop app."
+      title={t("chatUi.sourcesHint")}
     >
       <HugeiconsIcon icon={FolderAddIcon} data-icon="inline-start" />
       {t("chatUi.addFolder")}
@@ -214,7 +214,7 @@ export function ProjectSourcesPanel({ projectId }: { projectId: string }) {
           <div className="flex items-center justify-between gap-3">
             <p
               className="text-sm text-muted-foreground"
-              title="Files added to this project, counting each file from a source folder. A folder that is still syncing adds its files as it reaches them."
+              title={t("projectSources.countNote")}
             >
               {documents.length === 1
                 ? t("projectSources.one")

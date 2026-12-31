@@ -7985,6 +7985,7 @@ export const vi = {
     noFolders: "Không có thư mục nguồn.",
     one: "1 nguồn",
     many: "{count} nguồn",
+    countNote: "Các tệp trong dự án này, kể cả tệp đến từ thư mục nguồn.",
     viewAll: "Xem tất cả dự án",
   },
   loadWords: {

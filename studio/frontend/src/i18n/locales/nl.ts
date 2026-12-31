@@ -8044,6 +8044,7 @@ export const nl = {
     noFolders: "Geen bronmappen.",
     one: "1 bron",
     many: "{count} bronnen",
+    countNote: "Bestanden in dit project, ook die uit een bronmap.",
     viewAll: "Alle projecten bekijken",
   },
   loadWords: {

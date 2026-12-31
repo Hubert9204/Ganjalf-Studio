@@ -7478,6 +7478,7 @@ export const zhCN = {
     noFolders: "没有来源文件夹。",
     one: "1 个来源",
     many: "{count} 个来源",
+    countNote: "此项目中的文件，包括来自来源文件夹的文件。",
     viewAll: "查看所有项目",
   },
   loadWords: {

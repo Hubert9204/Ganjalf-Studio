@@ -7982,6 +7982,7 @@ export const tr = {
     noFolders: "Kaynak klasörü yok.",
     one: "1 kaynak",
     many: "{count} kaynak",
+    countNote: "Kaynak klasöründen gelenler dahil bu projedeki dosyalar.",
     viewAll: "Tüm projeleri göster",
   },
   loadWords: {

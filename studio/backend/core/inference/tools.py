@@ -129,7 +129,7 @@ from utils.host_policy import _literal_ip_address
 from core.inference.providers import _metadata_host as _provider_metadata_host
 from utils import sandbox_memory_limit, tool_result_limit
 from core.inference.library_probe import libraries_asked_for
-from core.inference import shell_reading, tool_facts
+from core.inference import shell_noise, shell_reading, tool_facts
 from core.inference.tool_confinement import ToolConfinementUnavailable, account_confinement
 from integrations.unreal import CALL_GUIDE as UNREAL_CALL_GUIDE
 from integrations.unreal import mcp_adapter as unreal_mcp_adapter
@@ -5879,6 +5879,10 @@ def _terminal_is_potentially_unsafe(command: str) -> bool:
         _cmd_reading(command)
     ):
         return True
+    if _terminal_profile(_classifying_sandbox_level.get() == "low") not in _CMD_PROFILES:
+        command, started = shell_noise.without_noise(command)
+        if any(_terminal_is_potentially_unsafe(inner) for inner in started):
+            return True
     # A quoted ">" false-positives into a prompt, which is the safe direction.
     if ">" in command or "`" in command or "$(" in command or "<(" in command:
         return True

@@ -7645,6 +7645,7 @@ export const it = {
     noFolders: "Nessuna cartella collegata.",
     one: "1 fonte",
     many: "{count} fonti",
+    countNote: "I file di questo progetto, compresi quelli che arrivano da una cartella di fonti.",
     viewAll: "Vedi tutti i progetti",
   },
   loadWords: {

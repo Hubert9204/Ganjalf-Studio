@@ -32,6 +32,7 @@ const { uploadStagedSources } = loadWithStubs<typeof Dropzone>(
     "@hugeicons/core-free-icons": {},
     "@hugeicons/react": {},
     "@/i18n": { ...englishI18n, useT: () => (key: string) => key },
+    "@/i18n/say": { say: (text: string) => text },
     "@/lib/utils": { cn: () => "" },
     "@/lib/toast": { toast },
     "@/lib/api-base": { isTauri: false },

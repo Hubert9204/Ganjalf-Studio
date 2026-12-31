@@ -7821,6 +7821,7 @@ export const sv = {
     noFolders: "Inga källmappar.",
     one: "1 källa",
     many: "{count} källor",
+    countNote: "Filer i det här projektet, även de från en källmapp.",
     viewAll: "Visa alla projekt",
   },
   loadWords: {
