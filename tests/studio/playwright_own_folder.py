@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import secrets
 import sys
 import time
 import urllib.error
@@ -74,8 +75,34 @@ def until(
     raise AssertionError(f"not in {seconds:g} s: {what}")
 
 
+def login(username: str, password: str) -> dict:
+    return api("POST", "/api/auth/login", body = {"username": username, "password": password})
+
+
 def main() -> None:
-    session = api("POST", "/api/auth/login", body = {"username": "unsloth", "password": PASSWORD})
+    owner = login("unsloth", PASSWORD)
+    works_in_a_folder(owner, "owner")
+    # Whoever comes from outside is not the owner, and the files of their projects are kept elsewhere on the server.
+    guest, password = f"folder-{secrets.token_hex(3)}", secrets.token_urlsafe(18)
+    made = api("POST", "/api/accounts", owner["access_token"], {"username": guest})
+    try:
+        first = login(guest, made["setup_code"])
+        api(
+            "POST",
+            "/api/auth/change-password",
+            first["access_token"],
+            {"current_password": made["setup_code"], "new_password": password},
+        )
+        works_in_a_folder(login(guest, password), "guest")
+    finally:
+        api(
+            "DELETE",
+            f"/api/accounts/{made['account']['account_id']}",
+            login("unsloth", PASSWORD)["access_token"],
+        )
+
+
+def works_in_a_folder(session: dict, who: str) -> None:
     token = session["access_token"]
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(channel = os.environ.get("PW_CHANNEL") or None)
@@ -105,7 +132,7 @@ def main() -> None:
         page.get_by_test_id("own-folder").click()
         expect(page.get_by_title("bottega")).to_be_visible(timeout = 20_000)
         if ART_DIR:
-            page.screenshot(path = f"{ART_DIR}/chosen.png")
+            page.screenshot(path = f"{ART_DIR}/{who}-chosen.png")
         page.get_by_role("button", name = "Create project", exact = True).click()
 
         def placed():
@@ -116,7 +143,7 @@ def main() -> None:
         chip = page.get_by_test_id("project-device-chip")
         expect(chip).to_have_attribute("data-device-state", "ready", timeout = 20_000)
         if ART_DIR:
-            page.screenshot(path = f"{ART_DIR}/project.png")
+            page.screenshot(path = f"{ART_DIR}/{who}-project.png")
 
         def sync() -> dict:
             return api("POST", f"/api/devices/projects/{project['projectId']}/sync", token)
@@ -153,7 +180,7 @@ def main() -> None:
         assert api("GET", "/api/devices", token)["devices"] == []
         assert second.evaluate("window.__folder.read('note.txt')") == "from the file manager"
         browser.close()
-    print("own folder: ok")
+    print(f"own folder, {who}: ok")
 
 
 if __name__ == "__main__":

@@ -23,9 +23,32 @@ from core.devices import ganjalf_device as program, links, sync
 from core.inference import tools
 from routes.devices import link_router, router
 from storage import devices_db as db
-from utils.account_context import AccountContext, run_as
+from utils.account_context import AccountContext, bind_account, reset_account, run_as
 
 ALICE = AccountContext("a" * 32, "alice")
+# Who asks through the interface; nobody here is the owner.
+ACTING: list[AccountContext] = []
+
+
+@pytest.fixture(params = ["owner", "guest"])
+def who(request, monkeypatch):
+    """Files of the owner's projects and of a guest's are kept in different places, so both have to be tried."""
+    if request.param == "owner":
+        yield request.param
+        return
+    from auth import storage
+
+    found = storage.get_account_by_id
+    monkeypatch.setattr(
+        storage,
+        "get_account_by_id",
+        lambda name: ALICE if name == ALICE.account_id else found(name),
+    )
+    token = bind_account(ALICE)
+    ACTING.append(ALICE)
+    yield request.param
+    ACTING.clear()
+    reset_account(token)
 
 
 @pytest.fixture(autouse = True)
@@ -50,7 +73,13 @@ def server():
     app = FastAPI()
     app.include_router(link_router, prefix = "/api/devices")
     app.include_router(router, prefix = "/api/devices")
-    app.dependency_overrides[get_current_subject] = lambda: "unsloth"
+
+    async def subject() -> str:
+        if ACTING:
+            bind_account(ACTING[0])
+        return "unsloth"
+
+    app.dependency_overrides[get_current_subject] = subject
     app.dependency_overrides[authenticated_via_api_key] = lambda: False
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
@@ -670,7 +699,7 @@ def test_a_device_that_leaves_during_a_plan_leaves_it_unfinished_and_resumable(
 # --- what the interface asks for -----------------------------------------------------------------
 
 
-def test_a_project_is_put_on_a_device_and_taken_back(laptop, server, tmp_path, monkeypatch):
+def test_a_project_is_put_on_a_device_and_taken_back(who, laptop, server, tmp_path, monkeypatch):
     import httpx
 
     from storage import studio_db
@@ -833,6 +862,70 @@ def test_when_the_versions_before_fill_their_space_nothing_is_replaced_and_the_u
     assert (project.there / "README.md").read_text() == "# Another\n"
     shown = json.load(urllib.request.urlopen(f"{server}/api/devices"))
     assert [one["state"] for one in shown["projects"]] == ["ready"]
+
+
+def test_a_new_project_goes_on_a_folder_that_has_files(who, laptop, server, tmp_path, monkeypatch):
+    """What the owner did on 31 December: a folder with files, and a project that had only Ganjalf's own mark in it.
+    The mark was taken for a file of the user, and the folder refused."""
+    import httpx
+
+    from storage import studio_db
+
+    from core.inference.tools import _get_workdir, project_session_id
+    from storage.studio_db import delete_chat_project, upsert_chat_project
+
+    marks = [".unsloth_sandbox", ".unsloth_sandbox_remap.json"]
+    monkeypatch.setattr(studio_db, "project_workspaces_root", lambda: tmp_path / "projects")
+    with httpx.Client(base_url = f"{server}/api/devices", timeout = 30, follow_redirects = True) as ui:
+        (device,) = ui.get("").json()["devices"]
+        (root,) = device["roots"]
+        for name, files in (
+            ("full", {"list.txt": "milk", "sub/deep.txt": "x"}),
+            ("empty", {}),
+            # A folder that was itself a project of some Ganjalf: its mark says nothing about this one.
+            ("copied", {"list.txt": "milk", ".unsloth_sandbox": "somebody-else"}),
+        ):
+            folder = laptop.root / name
+            (folder / "sub").mkdir(parents = True)
+            for path, text in files.items():
+                (folder / path).write_text(text)
+            upsert_chat_project(
+                {"id": name, "name": name, "instructions": "", "createdAt": 1, "updatedAt": 1}
+            )
+            here = Path(_get_workdir(project_session_id(name)))
+            assert (here / marks[0]).exists() == (who == "guest")
+            (here / marks[1]).write_text("{}")
+            own = {mark: (here / mark).read_text() for mark in marks if (here / mark).exists()}
+            try:
+                placed = ui.put(
+                    f"/projects/{name}",
+                    json = {"deviceId": device["id"], "rootId": root["id"], "folder": name},
+                )
+                assert placed.status_code == 200, (name, placed.text)
+                for path, text in files.items():
+                    if path not in marks:
+                        assert (here / path).read_text() == text
+                (here / "made.txt").write_text("by Ganjalf")
+                assert ui.post(f"/projects/{name}/sync").status_code == 200
+                assert (folder / "made.txt").read_text() == "by Ganjalf"
+                # A command too, in the bounds that account has.
+                (folder / "later.txt").write_text("put there by hand")
+                said = tools.execute_tool(
+                    "python",
+                    {"code": "print(open('later.txt').read()); open('ran.txt', 'w').write('ran')"},
+                    session_id = project_session_id(name),
+                )
+                assert "put there by hand" in said, said
+                assert (folder / "ran.txt").read_text() == "ran"
+                # Neither side's marks travel.
+                assert {
+                    mark: (here / mark).read_text() for mark in marks if (here / mark).exists()
+                } == own
+                assert {mark for mark in marks if (folder / mark).exists()} == files.keys() & set(
+                    marks
+                )
+            finally:
+                delete_chat_project(name)
 
 
 def test_a_program_fetched_before_is_said_to_be_an_earlier_one(

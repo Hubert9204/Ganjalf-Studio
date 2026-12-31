@@ -78,7 +78,9 @@ SKIP_DIRS = frozenset(
     ".parcel-cache .turbo .next .nuxt .svelte-kit .terraform unsloth-tmp .unsloth_tool_output "
     ".unsloth_attachments .ganjalf-copy $RECYCLE.BIN .Trash .Spotlight-V100 .fseventsd".lower().split()
 )
-SKIP_FILES = frozenset({".ds_store", "thumbs.db", "desktop.ini"})
+# Ganjalf's own marks in the folder of a project are of the machine they are on: never the user's, and never sent.
+OWN_MARKS = frozenset({".unsloth_sandbox", ".unsloth_sandbox_remap.json"})
+SKIP_FILES = frozenset({".ds_store", "thumbs.db", "desktop.ini"}) | OWN_MARKS
 _WINDOWS_NAMES = re.compile(r"^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\..*)?$", re.IGNORECASE)
 _GIT_SHORT_NAME = re.compile(r"^git~\d+$", re.IGNORECASE)
 

@@ -37,6 +37,7 @@ from .ganjalf_device import (
     Folder,
     NO_ROOM,
     NoRoom,
+    OWN_MARKS,
     Refused,
     alike,
     check_path,
@@ -151,6 +152,12 @@ class Mirror:
         for path in about.get("gone") or []:
             there.pop(path, None)
         there.update(news)
+        # A program fetched before this one lists them: one from there must not take the place of the one here.
+        there = {
+            path: entry
+            for path, entry in there.items()
+            if path.rsplit("/", 1)[-1].lower() not in OWN_MARKS
+        }
         if sum(entry[1] for entry in there.values()) > max_bytes():
             raise DeviceError(
                 f"the folder on the device has more than {max_bytes() / 2**30:g} GB: choose a smaller "

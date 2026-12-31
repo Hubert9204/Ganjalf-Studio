@@ -28,6 +28,7 @@ from .test_ganjalf_devices import (  # noqa: F401
     test_a_deleted_project_leaves_the_files_on_the_device,
     test_a_device_that_dies_in_the_middle_leaves_whole_files_and_goes_on,
     test_a_large_deletion_waits_for_the_user,
+    test_a_new_project_goes_on_a_folder_that_has_files,
     test_a_removed_device_is_out_at_once_and_stays_out,
     test_a_renamed_folder_an_empty_one_and_a_file_that_becomes_a_folder,
     test_a_request_that_is_forged_or_played_again_is_refused,
@@ -39,6 +40,7 @@ from .test_ganjalf_devices import (  # noqa: F401
     test_the_device_itself_refuses_a_large_deletion_without_the_word,
     test_when_the_versions_before_fill_their_space_nothing_is_replaced_and_the_user_is_told,
     test_without_the_device_nothing_runs_and_nothing_is_called_done,
+    who,
 )
 
 DRIVER = Path(__file__).resolve().parents[2] / "frontend/tests/helpers/own-folder-device.ts"

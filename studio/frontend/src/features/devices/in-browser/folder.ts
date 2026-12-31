@@ -32,7 +32,14 @@ const SKIP_DIRS = new Set(
     `.unsloth_attachments .ganjalf-copy $recycle.bin .trash .spotlight-v100 .fseventsd ${TRASH}`
   ).split(" "),
 );
-const SKIP_FILES = new Set([".ds_store", "thumbs.db", "desktop.ini"]);
+const SKIP_FILES = new Set([
+  ".ds_store",
+  "thumbs.db",
+  "desktop.ini",
+  // Ganjalf's own marks in the folder of a project: never the user's, and never sent.
+  ".unsloth_sandbox",
+  ".unsloth_sandbox_remap.json",
+]);
 const WINDOWS_NAMES = /^(con|prn|aux|nul|com[0-9¹²³]|lpt[0-9¹²³])(\..*)?$/i;
 
 /** [sha256, size, may be run]. A page is not told whether a file may be run: -1, as on Windows. */
