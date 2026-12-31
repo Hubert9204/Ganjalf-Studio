@@ -7254,6 +7254,7 @@ export const zhCN = {
       offline: "{device} 未连接。连接之前，此项目中不会运行任何内容。",
       notAllowed: "{device} 不再允许此文件夹。请在那里重新允许后继续。",
       removed: "设备已被移除。要继续，请把项目移到 Ganjalf 电脑。",
+      outdated: "那里的程序是旧版本：Ganjalf 正在修改文件时，它可能覆盖你保存的内容。请用此文件替换旧文件并重新启动：",
       noRoom: "部分更改不在 {device} 上：之前的版本占满了空间（1 GB，一周）。清空文件夹中的 .ganjalf-trash 或程序的回收站，Ganjalf 会自动重试。",
       held: "这里删除的文件：{count}。在你决定之前，它们仍在 {device} 上。",
     },

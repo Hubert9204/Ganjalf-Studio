@@ -17,6 +17,8 @@ export interface Device {
   createdAt: number;
   lastSeenAt: number | null;
   online: boolean;
+  /** Its program is not the one this Ganjalf gives out. */
+  outdated: boolean;
   /** The folders it allows; only known while it is connected. */
   roots: DeviceFolder[];
 }

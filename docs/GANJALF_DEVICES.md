@@ -94,6 +94,8 @@ Il programma è un solo file Python senza dipendenze, scaricato da Ganjalf. È l
 
 Il piano registra su quale dispositivo e cartella ha lavorato; *Lavori* lo mostra.
 
+**Il programma non si aggiorna da solo.** Resta com'era quando l'hai scaricato, anche dopo un aggiornamento di Ganjalf. Se è di una versione diversa, *Impostazioni → Dispositivi* lo dice e dà il file da mettere al posto del vecchio; il collegamento e le cartelle restano. La versione 1.0, fino al 31 dicembre 2026, può coprire un salvataggio fatto mentre Ganjalf cambia lo stesso file: va sostituita.
+
 ### Una cartella aperta dal browser
 
 La pagina fa quello che fa il programma, con lo stesso scambio firmato: per il server è un dispositivo come gli altri («Chrome · Windows»). Cambia solo chi risponde.

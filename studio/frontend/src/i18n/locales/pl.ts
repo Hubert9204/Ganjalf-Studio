@@ -7814,6 +7814,7 @@ export const pl = {
       offline: "Brak połączenia z {device}. Do tego czasu nic w tym projekcie się nie uruchomi.",
       notAllowed: "Ten folder nie jest już dozwolony na {device}. Zezwól na niego tam ponownie, aby kontynuować.",
       removed: "Urządzenie zostało usunięte. Przenieś projekt na komputer Ganjalfa, aby kontynuować.",
+      outdated: "Program na tym urządzeniu jest starszy: może nadpisać plik, który zapisujesz, gdy Ganjalf go zmienia. Zastąp stary plik tym i uruchom go ponownie:",
       noRoom: "Części zmian nie ma na {device}: poprzednie wersje zapełniły swoje miejsce (1 GB, tydzień). Opróżnij .ganjalf-trash w folderze albo kosz programu, a Ganjalf spróbuje ponownie sam.",
       held: "Pliki usunięte tutaj: {count}. Na {device} nadal są, dopóki nie zdecydujesz.",
     },

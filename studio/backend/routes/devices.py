@@ -45,6 +45,10 @@ def _device(device: dict) -> dict:
         "online": link is not None,
         "roots": link.roots if link is not None else [],
         "version": link.version if link is not None else None,
+        # A page is always of this Ganjalf; a program stays as it was when it was fetched.
+        "outdated": link is not None
+        and not link.version.startswith("browser")
+        and link.version != ganjalf_device.VERSION,
     }
 
 

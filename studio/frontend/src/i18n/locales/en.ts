@@ -7416,6 +7416,7 @@ export const en = {
       offline: "{device} is not connected. Nothing runs in this project until it is.",
       notAllowed: "This folder is no longer allowed on {device}. Allow it there again to go on.",
       removed: "The device was removed. Move the project to the Ganjalf computer to go on.",
+      outdated: "The program there is an earlier one: it can write over a file you save while Ganjalf is changing it. Put this file in place of the old one and start it again:",
       noRoom: "Some changes are not on {device}: the versions from before fill their space (1 GB, one week). Empty .ganjalf-trash in the folder, or the trash of the program, and Ganjalf tries again by itself.",
       held: "Files deleted here: {count}. They are still on {device} until you decide.",
     },

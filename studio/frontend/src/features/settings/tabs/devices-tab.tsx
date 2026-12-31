@@ -27,6 +27,7 @@ import {
   useOwnFolders,
 } from "@/features/devices";
 import { useLocale, useT } from "@/i18n";
+import { apiUrl } from "@/lib/api-base";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { loadLanAccess } from "../api/lan-access";
@@ -90,6 +91,14 @@ function DeviceCard({
             {device.online ? t("devices.online") : t("devices.offline", { time: seen })}
             {device.platform ? ` · ${device.platform}` : ""}
           </p>
+          {device.outdated ? (
+            <p role="alert" className="text-foreground" data-testid="device-outdated">
+              {t("devices.state.outdated")}{" "}
+              <a className="underline" href={apiUrl("/api/devices/ganjalf-device.py")} download="ganjalf-device.py">
+                ganjalf-device.py
+              </a>
+            </p>
+          ) : null}
           {device.online ? (
             <div>
               <p>{device.roots.length > 0 ? t("devices.allowed") : t("devices.noFolders")}</p>

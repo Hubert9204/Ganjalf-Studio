@@ -54,7 +54,8 @@ from typing import Any, Callable, Iterator, Optional
 from urllib.parse import urlsplit
 
 PROTOCOL = 1
-VERSION = "1.0"
+# A higher one makes Ganjalf ask for this file to be fetched again: 1.0 wrote over what the user had just saved.
+VERSION = "1.1"
 
 MAX_FILE_BYTES = 100 * 1024 * 1024
 MAX_ENTRIES = 60_000

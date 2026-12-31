@@ -7383,6 +7383,7 @@ export const ptBR = {
       offline: "{device} não está conectado. Até lá, nada é executado neste projeto.",
       notAllowed: "Esta pasta não é mais permitida em {device}. Permita-a de novo lá para continuar.",
       removed: "O dispositivo foi removido. Mova o projeto para o computador do Ganjalf para continuar.",
+      outdated: "O programa lá é anterior: pode sobrescrever um arquivo que você salva enquanto o Ganjalf o altera. Coloque este arquivo no lugar do antigo e reinicie-o:",
       noRoom: "Algumas mudanças não estão em {device}: as versões anteriores encheram o espaço delas (1 GB, uma semana). Esvazie .ganjalf-trash na pasta, ou a lixeira do programa, e o Ganjalf tenta de novo sozinho.",
       held: "Arquivos excluídos aqui: {count}. Eles continuam em {device} até você decidir.",
     },

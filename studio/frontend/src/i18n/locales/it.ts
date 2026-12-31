@@ -7421,6 +7421,7 @@ export const it = {
       offline: "{device} non è collegato. Finché non lo è, in questo progetto non viene eseguito nulla.",
       notAllowed: "Questa cartella non è più autorizzata su {device}. Autorizzala di nuovo lì per continuare.",
       removed: "Il dispositivo è stato rimosso. Sposta il progetto sul computer di Ganjalf per continuare.",
+      outdated: "Su questo dispositivo c'è una versione precedente del programma: può coprire un file che salvi mentre Ganjalf lo sta modificando. Metti questo file al posto del vecchio e riavvialo:",
       noRoom: "Alcune modifiche non sono su {device}: le versioni precedenti hanno riempito il loro spazio (1 GB, una settimana). Svuota .ganjalf-trash nella cartella, o il cestino del programma, e Ganjalf riprova da solo.",
       held: "File eliminati qui: {count}. Su {device} ci sono ancora, finché non decidi.",
     },

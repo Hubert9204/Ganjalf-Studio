@@ -833,3 +833,31 @@ def test_when_the_versions_before_fill_their_space_nothing_is_replaced_and_the_u
     assert (project.there / "README.md").read_text() == "# Another\n"
     shown = json.load(urllib.request.urlopen(f"{server}/api/devices"))
     assert [one["state"] for one in shown["projects"]] == ["ready"]
+
+
+def test_a_program_fetched_before_is_said_to_be_an_earlier_one(
+    server, laptop, tmp_path, monkeypatch
+):
+    """It does not renew itself, so what was mended in it reaches nobody who is not told."""
+    import httpx
+
+    def shown():
+        with httpx.Client(base_url = f"{server}/api/devices", follow_redirects = True) as ui:
+            (device,) = ui.get("").json()["devices"]
+            return device["online"], device["outdated"]
+
+    assert shown() == (True, False)
+    laptop.stop()
+    assert shown() == (False, False)  # nothing is known of one that is away
+    now = Path(program.__file__).read_text()
+    earlier = tmp_path / "ganjalf-device.py"
+    earlier.write_text(now.replace(f'VERSION = "{program.VERSION}"', 'VERSION = "1.0"'))
+    assert earlier.read_text() != now
+    with monkeypatch.context() as patch:
+        patch.setattr(program, "__file__", str(earlier))
+        laptop.start()
+    assert shown() == (True, True)
+    laptop.stop()
+    laptop.start()  # the new file in its place: the link and the folders are the same
+    assert shown() == (True, False)
+    assert [root["path"] for root in links.live(laptop.id).roots] == [str(laptop.root)]

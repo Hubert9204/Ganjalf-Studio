@@ -7783,6 +7783,7 @@ export const cs = {
       offline: "{device} není připojeno. Do té doby se v tomto projektu nic nespustí.",
       notAllowed: "Tato složka už na {device} není povolena. Pokračujte tím, že ji tam znovu povolíte.",
       removed: "Zařízení bylo odebráno. Chcete-li pokračovat, přesuňte projekt na počítač Ganjalfa.",
+      outdated: "Program tam je starší: může přepsat soubor, který uložíte, když ho Ganjalf právě mění. Nahraďte starý soubor tímto a spusťte ho znovu:",
       noRoom: "Některé změny nejsou na {device}: předchozí verze zaplnily své místo (1 GB, týden). Vyprázdněte .ganjalf-trash ve složce nebo koš programu a Ganjalf to sám zkusí znovu.",
       held: "Soubory smazané tady: {count}. Na {device} stále jsou, dokud se nerozhodnete.",
     },

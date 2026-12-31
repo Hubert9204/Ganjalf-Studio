@@ -7763,6 +7763,7 @@ export const id = {
       offline: "{device} tidak terhubung. Sampai terhubung, tidak ada yang dijalankan di proyek ini.",
       notAllowed: "Folder ini tidak lagi diizinkan di {device}. Izinkan lagi di sana untuk melanjutkan.",
       removed: "Perangkat telah dihapus. Pindahkan proyek ke komputer Ganjalf untuk melanjutkan.",
+      outdated: "Program di sana versi lama: program itu dapat menimpa berkas yang Anda simpan saat Ganjalf mengubahnya. Ganti berkas lama dengan ini lalu jalankan lagi:",
       noRoom: "Sebagian perubahan tidak ada di {device}: versi sebelumnya memenuhi tempatnya (1 GB, seminggu). Kosongkan .ganjalf-trash di folder, atau tempat sampah program, lalu Ganjalf mencoba lagi sendiri.",
       held: "Berkas yang dihapus di sini: {count}. Berkas itu masih ada di {device} sampai Anda memutuskan.",
     },

@@ -7820,6 +7820,7 @@ export const nl = {
       offline: "{device} is niet verbonden. Tot die tijd wordt in dit project niets uitgevoerd.",
       notAllowed: "Deze map is niet meer toegestaan op {device}. Sta hem daar weer toe om door te gaan.",
       removed: "Het apparaat is verwijderd. Verplaats het project naar de Ganjalf-computer om door te gaan.",
+      outdated: "Het programma daar is ouder: het kan een bestand overschrijven dat je opslaat terwijl Ganjalf het wijzigt. Vervang het oude bestand door dit bestand en start het opnieuw:",
       noRoom: "Sommige wijzigingen staan niet op {device}: de vorige versies vullen hun ruimte (1 GB, een week). Leeg .ganjalf-trash in de map, of de prullenbak van het programma, dan probeert Ganjalf het vanzelf opnieuw.",
       held: "Hier verwijderde bestanden: {count}. Ze staan nog op {device} totdat je beslist.",
     },
