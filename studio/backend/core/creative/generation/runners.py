@@ -626,7 +626,7 @@ async def _in_chat_slot(
                 # worker): a reload-only request would find a model loaded and load nothing, so
                 # unload it first. Only the voice model this request switched to is in that slot.
                 try:
-                    await asyncio.to_thread(gpu_arbiter.evict_resident, "chat")
+                    await asyncio.to_thread(gpu_arbiter.empty_slot, "chat")
                 except Exception as exc:  # noqa: BLE001 - the reload below says what is wrong
                     logger.warning("creative generation: voice model not unloaded: %s", exc)
                 last = None
@@ -842,7 +842,7 @@ async def _unload_music_model(model: str, ctx: Context) -> None:
             # The user's own unload is refused while a chat generates, and this turn is one: the music
             # model stayed in the chat's place and the chat could not come back.
             from core.inference import gpu_arbiter
-            await asyncio.to_thread(gpu_arbiter.evict_resident, "chat")
+            await asyncio.to_thread(gpu_arbiter.empty_slot, "chat")
             return
         await _unload_model_impl(UnloadRequest(model_path = model), ctx.subject)
     except Exception as exc:  # noqa: BLE001 - the chat model's reload evicts it anyway

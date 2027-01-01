@@ -247,7 +247,7 @@ class ArbiterResidents:
     def evict_left(self, owner: str) -> None:
         """Unload a generating model that stayed for the next generation of its message."""
         from core.inference import gpu_arbiter
-        gpu_arbiter.evict_resident(owner)
+        gpu_arbiter.empty_slot(owner)
 
     def evictable(self, owner: str) -> bool:
         """Chat only when it can be loaded back as it was (one GGUF model, of this account or the owner asks)."""

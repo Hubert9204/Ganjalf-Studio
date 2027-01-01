@@ -270,6 +270,6 @@ def run(
         + ". The user can play it right under the answer.",
         "Nobody has listened to it yet, and you cannot: do not say how it sounds. Say that some words may come out badly "
         "sung, and offer another take. Give the lyrics in the answer.",
-        *ctx.notes,
+        *(note[:1].upper() + note[1:].rstrip(".") + "." for note in ctx.notes),
     ]
     return " ".join(said)

@@ -813,6 +813,22 @@ def evict_resident(owner: str) -> bool:
     return True
 
 
+def empty_slot(owner: str) -> None:
+    """Unload what is in ``owner``'s slot, on the card or not. A music model that did not fit ran on the
+    processor: it was no resident of the card, so it stayed in the chat's place and the chat could not
+    come back. Refused like ``evict_resident`` while another account is generating."""
+    if evict_resident(owner):
+        return
+    with _lock:
+        from utils.account_context import current_account_id
+
+        busy = other_accounts_active(current_account_id())
+        if busy:
+            raise GpuBusyForAnotherAccountError(owner, busy)
+        logger.info("gpu_arbiter: unloading what is in the %s slot off the card", owner)
+        _EVICTORS[owner]()
+
+
 def _acquire_for(
     owner: str,
     register: Optional[Callable[[], Any]] = None,

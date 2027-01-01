@@ -731,6 +731,7 @@ def test_the_voice_runner_unloads_the_voice_model_before_loading_the_chat_back(
     monkeypatch.setattr(
         gpu_arbiter, "evict_resident", lambda owner: log.append(("unload", owner)) or True
     )
+    monkeypatch.setattr(gpu_arbiter, "empty_slot", gpu_arbiter.evict_resident)
     ctx = runners.Context(subject = "unsloth", scratch = str(tmp_path))
     output = asyncio.run(runners.local_voice({"text": "Ciao", "voice": "v1"}, "chatterbox", ctx))
     assert output.meta == {"seconds": 1.5} and ctx.notes == []
@@ -803,6 +804,7 @@ def test_three_voice_lines_of_a_message_load_each_model_once(tmp_path, monkeypat
     monkeypatch.setattr(inference, "allow_model_switch_for_request", lambda scope: None)
     monkeypatch.setattr(llama_keepwarm, "end_in_process_request", lambda scope, answered: None)
     monkeypatch.setattr(gpu_arbiter, "evict_resident", evict)
+    monkeypatch.setattr(gpu_arbiter, "empty_slot", evict)
     monkeypatch.setattr(runners, "_require_only_this_turn", lambda: None)
     message = object()
     try:
@@ -1011,6 +1013,7 @@ def test_the_music_runner_runs_the_audio_page_and_loads_the_chat_back(tmp_path, 
     monkeypatch.setattr(inference, "allow_model_switch_for_request", lambda scope: None)
     monkeypatch.setattr(llama_keepwarm, "end_in_process_request", lambda scope, answered: None)
     monkeypatch.setattr(gpu_arbiter, "evict_resident", lambda owner: True)
+    monkeypatch.setattr(gpu_arbiter, "empty_slot", lambda owner: None)
     monkeypatch.setattr(audio_gallery, "audio_path", lambda clip_id: clip_file)
     ctx = runners.Context(subject = "unsloth", scratch = str(tmp_path))
     params = {"prompt": "drums", "duration_seconds": 30.0}
@@ -1065,6 +1068,7 @@ def test_inside_a_chat_turn_the_chat_model_makes_room_first(tmp_path, monkeypatc
     monkeypatch.setattr(
         gpu_arbiter, "evict_resident", lambda owner: log.append(("unload", owner)) or True
     )
+    monkeypatch.setattr(gpu_arbiter, "empty_slot", gpu_arbiter.evict_resident)
     ctx = runners.Context(subject = "unsloth", scratch = str(tmp_path), in_turn = True)
     if others:
         with pytest.raises(runners.RunnerError, match = "another chat is generating"):
@@ -1429,3 +1433,66 @@ def test_a_video_says_how_far_it_has_come_while_it_is_made():
     ]
     assert end.value.value == "Generated it"
     runners.Context(subject = "u", scratch = "").told("nobody is looking")
+
+
+def test_a_music_model_on_the_processor_leaves_the_chats_place(tmp_path, monkeypatch):
+    """Live: the song was made on the processor, so its model was no resident of the card, stayed in the chat's slot,
+    and the chat never came back. The answer ended with an error under a good song."""
+    from types import SimpleNamespace
+
+    from core.inference import chat_media_swap, gpu_arbiter, llama_keepwarm
+    import routes.inference as inference
+
+    slot = {"model": "qwen"}
+    log: list = []
+
+    def empty():
+        log.append(f"unload {slot['model']}")
+        slot["model"] = None
+
+    class Chat:
+        def __init__(self, subject):
+            pass
+
+        async def snapshot(self):
+            return SimpleNamespace(model = "qwen")
+
+        async def save_kv(self, snap, should_abort):
+            return None
+
+        async def is_resident(self, snap):
+            return slot["model"] == "qwen"
+
+        async def reload(self, snap, kv):
+            if slot["model"] is not None:
+                raise RuntimeError(f"found {slot['model']} loaded")
+            slot["model"] = snap.model
+            log.append(f"load {snap.model}")
+
+    async def load(model, request, ctx):
+        slot["model"] = "music"
+
+    async def play(body, request, subject):
+        assert slot["model"] == "music"
+        return "played"
+
+    monkeypatch.setattr(chat_media_swap, "StudioChat", Chat)
+    monkeypatch.setattr(inference, "allow_model_switch_for_request", lambda scope: None)
+    monkeypatch.setattr(inference, "_dispatch_audio_run", play)
+    monkeypatch.setattr(llama_keepwarm, "end_in_process_request", lambda scope, answered: None)
+    monkeypatch.setattr(runners, "_require_only_this_turn", lambda: None)
+    monkeypatch.setattr(runners, "_music_model_missing", lambda model: False)
+    monkeypatch.setattr(runners, "_load_music_model", load)
+    monkeypatch.setattr(runners, "_music_output", lambda ctx, response: response)
+    # The chat is on the card; what takes its place is not.
+    monkeypatch.setattr(gpu_arbiter, "_EVICTORS", {"chat": empty})
+    monkeypatch.setattr(gpu_arbiter, "other_accounts_active", lambda account: [])
+    monkeypatch.setattr(
+        gpu_arbiter,
+        "evict_resident",
+        lambda owner: (empty() or True) if slot["model"] == "qwen" else False,
+    )
+    ctx = runners.Context(subject = "unsloth", scratch = str(tmp_path), in_turn = True)
+    made = asyncio.run(runners.local_music({"prompt": "a waltz"}, "audio-cpp/x", ctx))
+    assert made == "played" and slot["model"] == "qwen" and ctx.notes == []
+    assert log[:2] == ["unload qwen", "unload music"] and log[-1] == "load qwen"
