@@ -190,12 +190,14 @@ def test_a_stopped_delete_is_swept_by_the_next_run(tmp_path: Path, shell: str):
     live = home / f"unsloth_studio.rollback.20250101000000.{os.getpid()}"
     _make_tree(live, dirs = 1, files_per_dir = 1)
 
+    # The parked tree carries today's date: it is the one that is neither `stale` nor `live`, whatever the year.
     # The deleter is in the installer's job; a job closed with kill-on-close stops it like this.
     script = (
         COMMIT
         + """
 $parked = @(Get-ChildItem -LiteralPath $StudioHome -Directory -Force |
-    Where-Object { $_.Name -like 'unsloth_studio.rollback.2026*' })
+    Where-Object { $_.Name -like 'unsloth_studio.rollback.*' -and $_.Name -notlike '*.rollback.2025*' })
+if ($parked.Count -ne 1) { throw "expected one parked tree, found $($parked.Count)" }
 $deleterPid = [int]($parked[0].Name -split '\\.')[-1]
 Stop-Process -Id $deleterPid -Force
 Wait-Process -Id $deleterPid -Timeout 30 -ErrorAction SilentlyContinue
