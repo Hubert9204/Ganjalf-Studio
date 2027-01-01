@@ -78,7 +78,7 @@ Sul PC è installato `cd5e6413` dalle 07:40. Automatiche e dal vivo sono tenute 
 | Canzoncina e copertina (F13) | – | **non superata**, dal tunnel, `cd5e6413`: copertina giusta, ma della canzone solo le parole |
 | Canzoncina in una chat qualunque (F13) | – | **non superata**, localhost, `48c77e7c`: la canzone c'è e si ascolta, ma il modello della chat non è tornato e la risposta si è interrotta |
 | La stessa canzoncina, dopo la correzione (F13) | 30 | superata, 7 su 7, localhost, `9f0d10c3`: due minuti, volume misurato, Qwen tornato da solo; dal tunnel non ancora |
-| Creative Studio nella barra, «Installa tutto» e «Installa selezionati» (F15) | 13 | no; in un Chrome vero, su un'installazione di prova, due applicazioni installate |
+| Creative Studio nella barra, «Installa tutto» e «Installa selezionati» (F15) | 13 | no; in un Chrome vero, su un'installazione di prova, due applicazioni installate; sul PC del proprietario la pagina è stata vista, senza installare |
 | Disegno ad acquerello chiesto a parole (F14) | 18 | superata, 5 su 5, localhost, `48c77e7c`; dal tunnel non ancora |
 | Uscire da un dispositivo non chiude gli altri (A17) | 4 | no |
 | Pagina guardata intera, e com'è stampata (D33) | 11, con un browser vero | no |
