@@ -1852,6 +1852,7 @@ export const nl = {
       tasks: "Gepland",
       translate: "Vertalen",
       work: "Agentwerk",
+      creative: "Creative Studio",
       trainChecking:
         "Deze computer controleren op ondersteuning voor training...",
       videoChecking: "Deze computer controleren op ondersteuning voor video...",

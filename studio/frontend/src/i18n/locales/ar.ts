@@ -1738,6 +1738,7 @@ export const ar = {
       tasks: "المجدولة",
       translate: "الترجمة",
       work: "أعمال الوكيل",
+      creative: "Creative Studio",
       trainChecking: "جارٍ التحقق من دعم هذا الجهاز للتدريب...",
       videoChecking: "جارٍ التحقق من دعم هذا الجهاز للفيديو...",
       more: "المزيد",

@@ -1841,6 +1841,7 @@ export const vi = {
       tasks: "Đã lên lịch",
       translate: "Dịch",
       work: "Công việc của tác tử",
+      creative: "Creative Studio",
       trainChecking: "Đang kiểm tra khả năng hỗ trợ huấn luyện của máy này...",
       videoChecking: "Đang kiểm tra khả năng hỗ trợ video của máy này...",
       more: "Thêm",

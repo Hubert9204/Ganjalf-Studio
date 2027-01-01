@@ -1834,6 +1834,7 @@ export const fa = {
       tasks: "زمان‌بندی‌شده",
       translate: "ترجمه",
       work: "کارهای عامل",
+      creative: "Creative Studio",
       trainChecking: "در حال بررسی پشتیبانی این دستگاه از آموزش...",
       videoChecking: "در حال بررسی پشتیبانی این دستگاه از ویدیو...",
       more: "بیشتر",

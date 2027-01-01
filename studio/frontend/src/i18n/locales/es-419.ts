@@ -1846,6 +1846,7 @@ export const es419 = {
       tasks: "Programadas",
       translate: "Traducir",
       work: "Trabajos",
+      creative: "Creative Studio",
       trainChecking: "Comprobando si esta computadora admite entrenamiento...",
       videoChecking: "Comprobando si esta computadora admite video...",
       more: "Más",

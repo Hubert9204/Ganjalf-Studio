@@ -4,6 +4,7 @@ import { useDevices } from "@/features/devices";
 import { listProviderConfigs, type ProviderConfig } from "@/features/chat";
 import { creative, errorText, kinds, type Confirmation, type Kind, type KindSettings, type Settings, type TimelineEngine, type Translate } from "./api";
 import { Action, Field, inputClass, Notice, Panel } from "./ui";
+import { canInstall, chosen, toInstall, type Installs } from "./app-installs";
 
 type Scope = "account" | "project";
 type SettingsResponse = { settings: Settings; stored: Partial<Settings> };
@@ -128,15 +129,48 @@ interface AppInfo {
   checking?: boolean;
   capabilities: Record<string, { ok: boolean; reason?: string }>;
 }
+interface AppList { apps: Record<string, AppInfo>; installs?: Installs }
 interface Desktop {
   linked: boolean; online?: boolean; ready?: boolean; device?: string; root?: string; folder?: string;
 }
-function AppCard({ app, update, busy, tr }: { app: AppInfo; update: (path: string, method: string, data?: unknown) => void; busy: boolean; tr: Translate }) {
+const APP_NAMES: Record<string, [string, string]> = { filmcraft: ["FilmCraft", "FilmCraft"], ffmpeg: ["FFmpeg", "FFmpeg"], soundcraft: ["SoundCraft", "SoundCraft"], photocraft: ["PhotoCraft", "PhotoCraft"], effectcraft: ["EffectCraft", "EffectCraft"], vectorcraft: ["VectorCraft", "VectorCraft"], designcraft: ["DesignCraft", "DesignCraft"], lightcraft: ["LightCraft", "LightCraft"], build123d: ["build123d (3D / CAD)", "build123d (3D / CAD)"], platformio: ["Firmware for Arduino (PlatformIO)", "Firmware per Arduino (PlatformIO)"], gamekit: ["Games (Godot + Blender)", "Giochi (Godot + Blender)"], "gamekit-real": ["Games: realistic models", "Giochi: modelli realistici"] };
+const appName = (app: string, tr: Translate) => APP_NAMES[app] ? tr(...APP_NAMES[app]) : app;
+
+/** Everything that is missing, or only what is ticked: one after the other, on the server. */
+function InstallPanel({ possible, selected, select, installs, busy, install, stop, tr }: {
+  possible: string[]; selected: ReadonlySet<string>; select: (apps: string[]) => void; installs: Installs | null;
+  busy: boolean; install: (apps: string[]) => void; stop: () => void; tr: Translate;
+}) {
+  const ticked = chosen(possible, selected);
+  const failed = Object.entries(installs?.failed ?? {});
+  if (!possible.length && !installs?.running && !failed.length) return null;
+  const total = installs ? installs.done.length + Object.keys(installs.failed).length + installs.waiting.length + (installs.now ? 1 : 0) : 0;
+  return <Panel title={tr("Install applications", "Installa applicazioni")} action={possible.length > 0 && <div className="flex flex-wrap gap-2">
+    <Action variant="default" disabled={busy} onClick={() => install(possible)}>{tr("Install all", "Installa tutto")} ({possible.length})</Action>
+    <Action disabled={busy || !ticked.length} onClick={() => install(ticked)}>{tr("Install selected", "Installa selezionati")} ({ticked.length})</Action>
+  </div>}>
+    {possible.length > 0 && <>
+      <p className="text-xs text-muted-foreground">{tr("They are installed one at a time on this computer, and go on if you close the page.", "Vengono installate una alla volta su questo computer, e continuano anche se chiudi la pagina.")}{possible.includes("gamekit") && " " + tr("The game tools alone are about 900 MB to download and need 6 GB free.", "I soli strumenti per i giochi sono circa 900 MB da scaricare e richiedono 6 GB liberi.")}</p>
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{possible.map(app => <label key={app} className="flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={selected.has(app)} disabled={busy} onChange={e => select(e.target.checked ? [...selected, app] : [...selected].filter(one => one !== app))} />{appName(app, tr)}
+      </label>)}</div>
+      <div className="flex flex-wrap gap-2">
+        <Action disabled={busy || ticked.length === possible.length} onClick={() => select(possible)}>{tr("Select all", "Seleziona tutto")}</Action>
+        <Action disabled={busy || !ticked.length} onClick={() => select([])}>{tr("Select none", "Deseleziona tutto")}</Action>
+      </div>
+    </>}
+    {installs?.running && <Notice><div className="flex flex-wrap items-center justify-between gap-2">
+      <span>{tr("Installing", "Installazione in corso")}: {installs.now ? appName(installs.now, tr) : "…"} ({Math.min(total, installs.done.length + failed.length + 1)}/{total}){installs.waiting.length > 0 && <> · {tr("then", "poi")} {installs.waiting.map(app => appName(app, tr)).join(", ")}</>}</span>
+      {installs.waiting.length > 0 && <Action disabled={busy} onClick={stop}>{tr("Stop after this one", "Fermati dopo questa")}</Action>}
+    </div></Notice>}
+    {failed.map(([app, why]) => <Notice key={app} error>{appName(app, tr)}: {why}</Notice>)}
+  </Panel>;
+}
+
+function AppCard({ app, update, busy, queued, tr }: { app: AppInfo; update: (path: string, method: string, data?: unknown) => void; busy: boolean; queued: boolean; tr: Translate }) {
   const [folders, setFolders] = useState((app.grants?.outsideProject ?? []).join("\n"));
   const [gpu, setGpu] = useState(app.grants?.gpu ?? false);
-  const names: Record<string, string> = { filmcraft: "FilmCraft", ffmpeg: "FFmpeg", soundcraft: "SoundCraft", photocraft: "PhotoCraft", effectcraft: "EffectCraft", vectorcraft: "VectorCraft", designcraft: "DesignCraft", lightcraft: "LightCraft", build123d: "build123d (3D / CAD)", platformio: tr("Firmware for Arduino (PlatformIO)", "Firmware per Arduino (PlatformIO)"), gamekit: tr("Games (Godot + Blender)", "Giochi (Godot + Blender)"), "gamekit-real": tr("Games: realistic models", "Giochi: modelli realistici") };
-  const canInstall = app.checking ? false : app.app === "filmcraft" ? !app.available : app.installable && !app.installed;
-  return <Panel title={names[app.app] ?? app.app} action={canInstall ? <Action disabled={busy} onClick={() => update("/apps/" + app.app + "/install", "POST")}>{tr("Install pinned version", "Installa versione verificata")}</Action> : undefined}>
+  return <Panel title={appName(app.app, tr)} action={queued ? <span className="text-sm text-muted-foreground">{tr("In the queue", "In coda")}</span> : canInstall(app) ? <Action disabled={busy} onClick={() => update("/apps/" + app.app + "/install", "POST")}>{tr("Install pinned version", "Installa versione verificata")}</Action> : undefined}>
     <p className="text-sm">{app.checking ? tr("Checking…", "Verifica in corso…") : app.available ? tr("Available", "Disponibile") : tr("Unavailable", "Non disponibile")} {app.version}</p>
     {app.path && <p className="text-xs text-muted-foreground break-all">{app.path}</p>}
     {app.installing && <Notice>{tr("Installing", "Installazione in corso")}: {app.installing.stage} ({app.installing.step}/{app.installing.steps})</Notice>}
@@ -163,13 +197,16 @@ export function ApplicationsPanel({ path, tr, engine = "auto", onEngineChange, p
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(true);
   const [loaded, setLoaded] = useState(false);
+  const [installs, setInstalls] = useState<Installs | null>(null);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  const listed = (answer: AppList) => { setApps(Object.values(answer.apps)); setInstalls(answer.installs ?? null); };
   async function refresh(fresh = false, signal?: AbortSignal) {
     const result = await Promise.allSettled([
-      creative<{ apps: Record<string, AppInfo> }>("/apps" + (fresh ? "?fresh=true" : ""), "GET", undefined, signal),
+      creative<AppList>("/apps" + (fresh ? "?fresh=true" : ""), "GET", undefined, signal),
       desktopBridge ? creative<Desktop>(path + "/desktop", "GET", undefined, signal) : null,
     ]);
     if (signal?.aborted) return;
-    if (result[0].status === "fulfilled") { setApps(Object.values(result[0].value.apps)); setLoaded(true); }
+    if (result[0].status === "fulfilled") { listed(result[0].value); setLoaded(true); }
     if (result[1].status === "fulfilled" && result[1].value) {
       const d = result[1].value; setDesktop(d); setDevice(d.device ?? ""); setRoot(d.root ?? ""); setFolder(d.folder ?? "");
     }
@@ -187,11 +224,11 @@ export function ApplicationsPanel({ path, tr, engine = "auto", onEngineChange, p
   }, [path]);
   // Checks and installs go on in the server: ask how far they are until they end.
   const checking = apps.some(app => app.checking);
-  const installing = checking || apps.some(app => app.installing);
+  const installing = checking || Boolean(installs?.running) || apps.some(app => app.installing);
   useEffect(() => {
     if (!installing) return;
     const timer = window.setInterval(() => {
-      creative<{ apps: Record<string, AppInfo> }>("/apps", "GET").then(r => setApps(Object.values(r.apps)), () => undefined);
+      creative<AppList>("/apps", "GET").then(listed, () => undefined);
     }, checking ? 1500 : 3000);
     return () => window.clearInterval(timer);
   }, [installing, checking]);
@@ -205,8 +242,18 @@ export function ApplicationsPanel({ path, tr, engine = "auto", onEngineChange, p
     } catch (e) { setError(errorText(e)); }
     finally { setBusy(false); }
   }
+  async function queue(method: "POST" | "DELETE", names?: string[]) {
+    if (busy) return;
+    setBusy(true); setError(""); setMessage("");
+    try {
+      setInstalls(await creative<Installs>("/apps/install", method, names && { apps: names }));
+      if (names) setSelected(new Set([...selected].filter(app => !names.includes(app))));
+    } catch (e) { setError(errorText(e)); }
+    finally { setBusy(false); }
+  }
   return <div className="space-y-4">
     {error && <Notice error>{error}</Notice>}{message && <Notice>{message}</Notice>}
+    {loaded && <InstallPanel possible={toInstall(apps, installs)} selected={selected} select={names => setSelected(new Set(names))} installs={installs} busy={busy} install={names => void queue("POST", names)} stop={() => void queue("DELETE")} tr={tr} />}
     <div className="flex justify-end"><Action disabled={busy} onClick={() => { setBusy(true); void refresh(true).finally(() => setBusy(false)); }}>{tr("Check apps and desktop", "Verifica app e desktop")}</Action></div>
     {onEngineChange && <Panel title={tr("Timeline engine", "Motore di montaggio")}>
       <Field label={tr("Project preference", "Preferenza del progetto")}><select className={inputClass} value={engine} disabled={preferenceBusy} onChange={e => onEngineChange(e.target.value as TimelineEngine)}>
@@ -216,7 +263,7 @@ export function ApplicationsPanel({ path, tr, engine = "auto", onEngineChange, p
       <p className="text-xs text-muted-foreground">{tr("Applies to the next draft. A selected engine must be available; there is no silent fallback. Reviewed drafts keep their original engine.", "Si applica alla prossima bozza. Il motore selezionato deve essere disponibile: non viene sostituito automaticamente. Le bozze già revisionate mantengono il loro motore.")}</p>
     </Panel>}
     {!loaded && busy && <Notice>{tr("Checking installed applications…", "Verifica applicazioni installate…")}</Notice>}
-    {apps.map(app => <AppCard key={app.app + JSON.stringify(app.grants)} app={app} tr={tr} busy={busy} update={(url, method, data) => void update(url, method, data)} />)}
+    {apps.map(app => <AppCard key={app.app + JSON.stringify(app.grants)} app={app} tr={tr} busy={busy} queued={Boolean(installs && (installs.now === app.app || installs.waiting.includes(app.app)))} update={(url, method, data) => void update(url, method, data)} />)}
     {desktopBridge && <Panel title={tr("Desktop bridge", "Ponte desktop")}>
       {deviceError && <Notice error>{deviceError}</Notice>}
       <p className="text-sm">{desktop?.linked ? desktop.ready ? tr("Desktop connected, bridge ready.", "Desktop connesso, ponte pronto.") : desktop.online ? tr("Device online, bridge unavailable.", "Dispositivo online, ponte non disponibile.") : tr("Linked device offline.", "Dispositivo associato offline.") : tr("No linked desktop.", "Nessun desktop associato.")}</p>

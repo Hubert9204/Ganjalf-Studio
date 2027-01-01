@@ -118,16 +118,17 @@ test("a customized version-5 sidebar keeps its order and only gains the rows add
     [
       ...customizedV5.map((item) => item.id).filter((id) => id !== "train" && id !== "recipes"),
       "library",
+      "creative",
       "audio",
       "tasks",
       "translate",
       "work",
     ],
   );
-  // Of the added rows, only Library and the agent's work are shown outside "More".
+  // Of the added rows, only Library, Creative Studio and the agent's work are shown outside "More".
   assert.deepEqual(
-    customization.sidebarNav.slice(-5).map((item) => item.pinned),
-    [true, false, false, false, true],
+    customization.sidebarNav.slice(-6).map((item) => item.pinned),
+    [true, true, false, false, false, true],
   );
 });
 
@@ -148,7 +149,7 @@ test("an install sitting on the version-6 default adopts the current layout", ()
   const migrated = migrateShippedSidebarNavDefault(customization, 6, 8);
   assert.deepEqual(migrated.sidebarNav, DEFAULT_CUSTOMIZATION.sidebarNav);
   const ids = migrated.sidebarNav.filter((item) => item.pinned).map((i) => i.id);
-  assert.deepEqual(ids, ["hub", "projects", "library", "images", "work"]);
+  assert.deepEqual(ids, ["hub", "projects", "library", "images", "creative", "work"]);
 });
 
 test("an install sitting on the version-7 default gains Library and moves Video to More", () => {

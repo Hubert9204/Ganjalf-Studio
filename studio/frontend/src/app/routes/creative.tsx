@@ -9,3 +9,12 @@ export const Route = createRoute({
   beforeLoad: () => requireAuth(),
   component: lazyRouteComponent(() => import("@/features/creative/creative-page"), "CreativePage"),
 });
+
+/** Every creative project, and the applications they share. */
+export const HomeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/creative",
+  staticData: { titleKey: "shell.navigation.creative" },
+  beforeLoad: () => requireAuth(),
+  component: lazyRouteComponent(() => import("@/features/creative/creative-home"), "CreativeHome"),
+});

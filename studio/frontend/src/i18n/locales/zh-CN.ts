@@ -1736,6 +1736,7 @@ export const zhCN = {
       tasks: "定时任务",
       translate: "翻译",
       work: "智能体工作",
+      creative: "Creative Studio",
       trainChecking: "正在检查此设备是否支持训练...",
       videoChecking: "正在检查此设备是否支持视频生成...",
       more: "更多",

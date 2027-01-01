@@ -1847,6 +1847,7 @@ export const uk = {
       tasks: "Заплановані",
       translate: "Переклад",
       work: "Робота агента",
+      creative: "Creative Studio",
       trainChecking: "Перевірка підтримки навчання на цьому комп’ютері...",
       videoChecking: "Перевірка підтримки відео на цьому комп’ютері...",
       more: "Більше",

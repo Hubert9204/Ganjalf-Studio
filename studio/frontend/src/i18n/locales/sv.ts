@@ -1792,6 +1792,7 @@ export const sv = {
       tasks: "Schemalagt",
       translate: "Översätt",
       work: "Agentarbete",
+      creative: "Creative Studio",
       trainChecking: "Kontrollerar om denna dator stöder träning …",
       videoChecking: "Kontrollerar om denna dator stöder video …",
       more: "Mer",

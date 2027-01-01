@@ -1842,6 +1842,7 @@ export const cs = {
       tasks: "Naplánované",
       translate: "Překlad",
       work: "Práce agenta",
+      creative: "Creative Studio",
       trainChecking: "Zjišťuje se, zda tento počítač podporuje trénování...",
       videoChecking: "Zjišťuje se, zda tento počítač podporuje video...",
       more: "Další",

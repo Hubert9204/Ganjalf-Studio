@@ -1775,6 +1775,7 @@ export const he = {
       tasks: "מתוזמנות",
       translate: "תרגום",
       work: "עבודת הסוכן",
+      creative: "Creative Studio",
       trainChecking: "בודק תמיכה באימון במכשיר זה...",
       videoChecking: "בודק תמיכה בווידאו במכשיר זה...",
       more: "עוד",

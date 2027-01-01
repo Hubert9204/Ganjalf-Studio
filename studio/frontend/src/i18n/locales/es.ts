@@ -1741,6 +1741,7 @@ export const es = {
       tasks: "Programadas",
       translate: "Traducir",
       work: "Trabajos",
+      creative: "Creative Studio",
       trainChecking: "Comprobando si este equipo admite entrenamiento...",
       videoChecking: "Comprobando si este equipo admite vídeo...",
       more: "Más",

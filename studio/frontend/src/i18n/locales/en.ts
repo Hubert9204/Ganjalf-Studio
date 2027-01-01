@@ -1784,6 +1784,7 @@ export const en = {
       tasks: "Scheduled",
       translate: "Translate",
       work: "Agent work",
+      creative: "Creative Studio",
       // Hover text while the row spins, before this machine's capability is measured.
       trainChecking: "Checking this machine for training support...",
       videoChecking: "Checking this machine for video support...",

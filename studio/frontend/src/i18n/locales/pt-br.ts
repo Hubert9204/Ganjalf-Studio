@@ -1741,6 +1741,7 @@ export const ptBR = {
       tasks: "Agendadas",
       translate: "Traduzir",
       work: "Trabalhos",
+      creative: "Creative Studio",
       trainChecking: "Verificando se esta máquina oferece suporte a treino...",
       videoChecking: "Verificando se esta máquina oferece suporte a vídeo...",
       more: "Mais",

@@ -47,6 +47,7 @@ import {
   Download01Icon,
   AiTranslateIcon,
   CheckListIcon,
+  LayerIcon,
 } from "@hugeicons/core-free-icons";
 import { AiSpeechIcon, Settings01Icon } from "@/lib/hugeicons-derived";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -292,6 +293,15 @@ function PaletteContent() {
             <HugeiconsIcon icon={LibrariesIcon} strokeWidth={1.75} />
             <span>{t("shell.navigation.library")}</span>
           </PaletteItem>
+          {isOwner && (
+            <PaletteItem
+              onSelect={runAndClose(() => void navigate({ to: "/creative" }))}
+              keywords={["creative", "film", "video", "games", "cad", "install", "apps"]}
+            >
+              <HugeiconsIcon icon={LayerIcon} strokeWidth={1.75} />
+              <span>{t("shell.navigation.creative")}</span>
+            </PaletteItem>
+          )}
           <PaletteItem
             onSelect={runAndClose(() => void navigate({ to: "/tasks" }))}
             keywords={["scheduled", "schedule", "tasks", "reminders"]}

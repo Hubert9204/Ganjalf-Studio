@@ -1741,6 +1741,7 @@ export const ru = {
       tasks: "Запланированные",
       translate: "Перевод",
       work: "Работа агента",
+      creative: "Creative Studio",
       trainChecking: "Проверка поддержки обучения на этой машине...",
       videoChecking: "Проверка поддержки видео на этой машине...",
       more: "Ещё",

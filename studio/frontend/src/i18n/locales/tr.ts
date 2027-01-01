@@ -1836,6 +1836,7 @@ export const tr = {
       tasks: "Zamanlanmış",
       translate: "Çeviri",
       work: "Ajan işleri",
+      creative: "Creative Studio",
       trainChecking: "Bu makinenin eğitim desteği denetleniyor...",
       videoChecking: "Bu makinenin video desteği denetleniyor...",
       more: "Diğer",

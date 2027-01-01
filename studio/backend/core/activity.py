@@ -120,6 +120,9 @@ def _installing() -> bool:
         job.get("state") == "running" for job in list(engines._jobs.values())
     ):
         return True
+    apps = _loaded("core.creative.apps.batch")
+    if apps is not None and apps.status()["running"]:
+        return True
     sandbox = _loaded("core.inference.sandbox_setup_job")
     return sandbox is not None and sandbox.running()
 

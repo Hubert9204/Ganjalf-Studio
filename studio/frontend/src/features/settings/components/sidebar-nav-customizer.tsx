@@ -14,6 +14,7 @@ import {
   Clock01Icon,
   AiTranslateIcon,
   CheckListIcon,
+  LayerIcon,
 } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ProjectIcon } from "@/lib/project-icon";
@@ -29,6 +30,7 @@ import {
   sidebarNavRowPinned,
   useAppearanceCustomStore,
 } from "../stores/appearance-custom-store";
+import { useIsAccountOwner } from "@/features/auth";
 import { useChatProjects } from "@/features/chat";
 import { useSidebarOrganizationStore } from "@/features/chat";
 
@@ -40,6 +42,7 @@ const ITEM_META: Record<
   library: { icon: LibrariesIcon, labelKey: "shell.navigation.library" },
   hub: { icon: DashboardCircleIcon, labelKey: "shell.navigation.hub" },
   images: { icon: ImageIcon, labelKey: "shell.navigation.images" },
+  creative: { icon: LayerIcon, labelKey: "shell.navigation.creative" },
   video: { icon: FlimSlateIcon, labelKey: "shell.navigation.video" },
   audio: { icon: AiSpeechIcon, labelKey: "shell.navigation.audio" },
   export: { icon: Download01Icon, labelKey: "shell.navigation.export" },
@@ -135,7 +138,10 @@ function MovableRow({
 /** A single unpinned row is hidden rather than given a More menu of one. */
 export function SidebarNavCustomizer() {
   const t = useT();
-  const sidebarNav = useAppearanceCustomStore((s) => s.customization.sidebarNav);
+  const savedNav = useAppearanceCustomStore((s) => s.customization.sidebarNav);
+  const isOwner = useIsAccountOwner();
+  // Its place is kept, and it is not offered to who would not find it in the sidebar.
+  const sidebarNav = savedNav.filter((item) => isOwner || item.id !== "creative");
   const sidebarNavAuto = useAppearanceCustomStore(
     (s) => s.customization.sidebarNavAuto,
   );
@@ -161,6 +167,7 @@ export function SidebarNavCustomizer() {
               ...ids.flatMap(
                 (id) => sidebarNav.find((entry) => entry.id === id) ?? [],
               ),
+              ...savedNav.filter((entry) => !sidebarNav.includes(entry)),
             ],
           })
         }

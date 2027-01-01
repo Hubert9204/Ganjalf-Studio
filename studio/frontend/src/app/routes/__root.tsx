@@ -392,6 +392,7 @@ function waitsOutUnknownVerdict(pathname: string): boolean {
 function isChatOnlyAllowed(pathname: string): boolean {
   if (CHAT_ONLY_ALLOWED.has(pathname)) return true;
   if (pathname === "/images" || pathname.startsWith("/images/")) return true;
+  if (pathname === "/creative" || pathname.startsWith("/creative/")) return true;
   if (pathname === "/audio" || pathname.startsWith("/audio/")) return true;
   if (pathname === "/video" || pathname.startsWith("/video/")) return true;
   return false;

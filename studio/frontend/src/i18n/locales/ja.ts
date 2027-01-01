@@ -1740,6 +1740,7 @@ export const ja = {
       tasks: "スケジュール済み",
       translate: "翻訳",
       work: "エージェントの作業",
+      creative: "Creative Studio",
       trainChecking: "このマシンのトレーニング対応を確認しています...",
       videoChecking: "このマシンの動画生成対応を確認しています...",
       more: "その他",

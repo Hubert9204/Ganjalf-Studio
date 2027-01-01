@@ -142,7 +142,7 @@ test("the sidebar and the customizer resolve the row the same way", async () => 
   );
   assert.match(
     sidebar,
-    /placeNavRows\(\s*sidebarNav\.map\(\(item\) => \(\{ id: item\.id, pinned: navRowPinned\(item\) \}\)\),/,
+    /placeNavRows\(\s*sidebarNav\s*\.filter\(\(item\) => isOwner \|\| item\.id !== "creative"\)\s*\.map\(\(item\) => \(\{ id: item\.id, pinned: navRowPinned\(item\) \}\)\),/,
   );
   assert.match(customizer, /checked=\{pinned\}/);
   assert.match(

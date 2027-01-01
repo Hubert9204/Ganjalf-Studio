@@ -46,6 +46,12 @@ class ImportRequest(BaseModel):
     adopt: Optional[list[str]] = Field(default = None, max_length = 5000)
 
 
+class InstallAppsRequest(BaseModel):
+    model_config = ConfigDict(extra = "forbid")
+
+    apps: list[str] = Field(min_length = 1, max_length = 50)
+
+
 class VerifyRequest(BaseModel):
     model_config = ConfigDict(extra = "forbid")
 
@@ -352,9 +358,43 @@ def _app(app: str) -> str:
 def list_apps(fresh: bool = False, current_subject: str = Depends(get_current_subject)) -> dict:
     """Each app: installed or not, version, where from, its capabilities now and why one is off, grants."""
     _owner()
-    from core.creative.apps import contract, registry
+    from core.creative.apps import batch, contract, registry
 
-    return {"contract": contract.VERSION, "apps": registry.apps_now(fresh = fresh)}
+    # Read before the apps: an install that ends between the two is still followed, never missed.
+    installs = batch.status()
+    return {
+        "contract": contract.VERSION,
+        "apps": registry.apps_now(fresh = fresh),
+        "installs": installs,
+    }
+
+
+@router.post("/apps/install")
+def install_apps(
+    payload: InstallAppsRequest,
+    current_subject: str = Depends(get_current_subject),
+    via_api_key: Annotated[bool, Depends(authenticated_via_api_key)] = False,
+) -> dict:
+    """Install several apps, one after the other, here on the server. The list tells how far it is."""
+    _owner(via_api_key, change = True)
+    from core.creative.apps import batch
+
+    try:
+        return batch.start(payload.apps)
+    except ValueError as exc:
+        raise HTTPException(status_code = 422, detail = f"Ganjalf does not install: {exc}") from None
+
+
+@router.delete("/apps/install")
+def stop_installing_apps(
+    current_subject: str = Depends(get_current_subject),
+    via_api_key: Annotated[bool, Depends(authenticated_via_api_key)] = False,
+) -> dict:
+    """Take back the ones that have not begun; the one being installed is finished."""
+    _owner(via_api_key, change = True)
+    from core.creative.apps import batch
+
+    return batch.stop()
 
 
 @router.post("/apps/{app}/install")

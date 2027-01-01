@@ -3285,6 +3285,18 @@ export function AppSidebar() {
         preloadSilently(router.preloadRoute({ to: "/images" }));
       },
     },
+    creative: {
+      icon: LayerIcon,
+      label: t("shell.navigation.creative"),
+      active: pathname === "/creative" || pathname.startsWith("/creative/"),
+      onClick: () => {
+        navigateFromRow({ to: "/creative" });
+        closeMobileIfOpen();
+      },
+      onIntent: () => {
+        preloadSilently(router.preloadRoute({ to: "/creative" }));
+      },
+    },
     video: {
       icon: FlimSlateIcon,
       label: t("shell.navigation.video"),
@@ -3413,7 +3425,9 @@ export function AppSidebar() {
     sidebarNavRowPinned(item, sidebarNavAuto, { projectsSectionShowing });
   // audio and images are temporarily pinned while active without saving the preference.
   const { inline: inlineNavIds, overflow: overflowNavIds } = placeNavRows(
-    sidebarNav.map((item) => ({ id: item.id, pinned: navRowPinned(item) })),
+    sidebarNav
+      .filter((item) => isOwner || item.id !== "creative")
+      .map((item) => ({ id: item.id, pinned: navRowPinned(item) })),
     navRows.audio.active ? "audio" : navRows.images.active ? "images" : null,
   );
   const sidebarRowsLabelled = isMobile || sidebarState !== "collapsed";

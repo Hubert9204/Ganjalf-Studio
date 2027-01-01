@@ -1742,6 +1742,7 @@ export const hi = {
       tasks: "शेड्यूल्ड",
       translate: "अनुवाद",
       work: "एजेंट के काम",
+      creative: "Creative Studio",
       trainChecking: "इस मशीन पर ट्रेनिंग सपोर्ट की जाँच हो रही है...",
       videoChecking: "इस मशीन पर वीडियो सपोर्ट की जाँच हो रही है...",
       more: "अधिक",

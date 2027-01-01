@@ -1840,6 +1840,7 @@ export const id = {
       tasks: "Terjadwal",
       translate: "Terjemahkan",
       work: "Pekerjaan agen",
+      creative: "Creative Studio",
       trainChecking: "Memeriksa dukungan pelatihan di mesin ini...",
       videoChecking: "Memeriksa dukungan video di mesin ini...",
       more: "Lainnya",

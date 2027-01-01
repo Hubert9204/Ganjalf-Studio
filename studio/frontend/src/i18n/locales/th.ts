@@ -1789,6 +1789,7 @@ export const th = {
       tasks: "ตามกำหนดเวลา",
       translate: "แปลภาษา",
       work: "งานของเอเจนต์",
+      creative: "Creative Studio",
       trainChecking: "กำลังตรวจสอบว่าเครื่องนี้รองรับการเทรนหรือไม่...",
       videoChecking: "กำลังตรวจสอบว่าเครื่องนี้รองรับวิดีโอหรือไม่...",
       more: "เพิ่มเติม",

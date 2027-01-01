@@ -1742,6 +1742,7 @@ export const fr = {
       tasks: "Planifiées",
       translate: "Traduire",
       work: "Travaux",
+      creative: "Creative Studio",
       trainChecking: "Vérification de la prise en charge de l'entraînement sur cette machine...",
       videoChecking: "Vérification de la prise en charge de la vidéo sur cette machine...",
       more: "Plus",

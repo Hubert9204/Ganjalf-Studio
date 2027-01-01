@@ -1786,6 +1786,7 @@ export const zhTW = {
       tasks: "排程",
       translate: "翻譯",
       work: "代理程式工作",
+      creative: "Creative Studio",
       trainChecking: "正在檢查這台電腦是否支援訓練...",
       videoChecking: "正在檢查這台電腦是否支援影片...",
       more: "更多",

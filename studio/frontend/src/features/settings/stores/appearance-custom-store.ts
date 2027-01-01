@@ -88,6 +88,8 @@ export const SIDEBAR_NAV_ITEM_IDS = [
   "projects",
   "library",
   "images",
+  // Ganjalf: the owner's only, as the projects behind it are.
+  "creative",
   "video",
   "audio",
   "export",
@@ -135,6 +137,7 @@ export const SIDEBAR_NAV_DEFAULT_PINNED: Record<SidebarNavItemId, boolean> = {
   projects: true,
   library: true,
   images: true,
+  creative: true,
   video: false,
   audio: false,
   export: false,
