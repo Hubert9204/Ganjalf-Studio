@@ -379,7 +379,13 @@ def flattened_rgb(image, background = None):
         # A 16-bit tRNS key would match the wrong 8-bit samples; drop it, as convert("RGB") did.
         image.info.pop("transparency", None)
     # "transparency" also keys a colour out of L / RGB PNGs (tRNS), not just P.
-    has_alpha = image.mode in ("RGBA", "LA", "PA") or "transparency" in image.info
+    # An indexed image can instead carry alpha directly in its palette (Pillow 13.1).
+    # In that case there need not be a transparency key in image.info.
+    palette_alpha = image.mode == "P" and (
+        getattr(image, "has_transparency_data", False)
+        or getattr(image.palette, "mode", None) == "RGBA"
+    )
+    has_alpha = image.mode in ("RGBA", "LA", "PA") or "transparency" in image.info or palette_alpha
     if not has_alpha:
         return image.convert("RGB")
     rgba = image if image.mode == "RGBA" else image.convert("RGBA")

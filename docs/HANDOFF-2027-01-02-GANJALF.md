@@ -68,3 +68,19 @@ la rete, i permessi o il comportamento predefinito della sandbox.
   indiscriminatamente i limiti e non rimuovere i guard.
 
 Nessun file dell'utente o dato del progetto reale è stato aggiunto al repository.
+
+### Seconda CI — compatibilità Pillow
+
+Dopo la correzione della formattazione due shard backend hanno fallito su immagini
+PNG indicizzate con trasparenza (Pillow 13.1.0): il pixel trasparente arrivava nero
+invece che bianco, sia nella diffusione sia nella route multimodale OpenAI. Il
+codice `flattened_rgb` è condiviso dai due percorsi. Ora riconosce anche l'alpha
+interno alla palette senza chiave `transparency` in `image.info`, mantenendo
+invariato il compositing e l'euristica per l'inchiostro chiaro.
+
+Aggiunti cinque test mirati con palette in memoria e round-trip PNG. Prima della
+correzione il caso con palette RGBA in memoria falliva anche con Pillow 13.0.0;
+dopo la correzione 5/5 passano. Eseguiti anche 8 test delle due suite trasparenza
+nell'overlay locale (8/8). Formatter canonico ripetuto e invariato, Ruff verde.
+La prova con Pillow 13.1.0 resta alla nuova CI GitHub; nessun test fallito è stato
+disabilitato o modificato.
