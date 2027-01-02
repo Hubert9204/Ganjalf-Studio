@@ -41,10 +41,13 @@ la rete, i permessi o il comportamento predefinito della sandbox.
   esiti agenti singoli/paralleli, job fallito subito, ricevute nuove/legacy, call_id
   riutilizzato, destinazione CAD, rebuild, percorsi vietati e collegamenti.
 - Esecuzione locale su overlay dei sorgenti aggiornati e dipendenze del checkout
-  precedente: 98 test passati; un test preesistente non ha potuto importare
-  `core.inference.library_probe` (dipendenza assente nell'overlay). Il test CAD usa un
-  runner simulato; non equivale a una build build123d reale. Ruff (regole del repo) verde
-  sui file Python modificati. La CI completa del checkout corrente è demandata a GitHub.
+  precedente: 99 test mirati superati; nel controllo esteso 112 passati, 27 saltati e
+  uno escluso (route inference precedente nell'overlay). Il test CAD usa un runner
+  simulato; non equivale a una build build123d reale. Ruff verde sui file modificati.
+- Prima CI su GitHub: 36 controlli riusciti, 3 saltati, 1 fallito unicamente per
+  `test_every_tracked_python_file_is_already_formatted`. Applicato il formatter
+  canonico `scripts/run_ruff_format.py` ai quattro file segnalati; secondo passaggio
+  invariato e test locali ripetuti (112 passati). La CI del nuovo commit è da verificare.
 - Non è stata modificata la soglia globale dei tool, né disabilitato il guard delle
   ricevute. Non è stato dimostrato che tutti i casi di chiusura del loop dipendano da
   questo difetto. Non promettere il successo del modello con il solo cambio di testo.

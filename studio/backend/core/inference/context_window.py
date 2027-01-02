@@ -447,7 +447,9 @@ def _compacted_arguments(
         # Size alone is an honest receipt for unparseable arguments. Worded from `phrase`: hardcoding
         # after-the-call-ran replayed a REFUSED call as having run.
         _unparseable = json.dumps(
-            {"_unsloth_compacted": f"{len(arguments)} chars {phrase.format(where = '')}{_RECEIPT_ADVICE}"},
+            {
+                "_unsloth_compacted": f"{len(arguments)} chars {phrase.format(where = '')}{_RECEIPT_ADVICE}"
+            },
             ensure_ascii = False,
         )
         # Checked here as well as at the end: without the general floor a short refused call can get a receipt longer

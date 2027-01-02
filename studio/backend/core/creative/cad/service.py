@@ -245,22 +245,23 @@ def _bed(value: Any) -> Optional[list[float]]:
     return [float(v) for v in value]
 
 
-
 def _output_parent(workdir: str, value: Any, creative: bool) -> Path:
     """A caller-selected directory, never a link or a path into protected project sources."""
     if not isinstance(value, str) or not value.strip() or "\x00" in value:
         raise CapabilityError("output_dir must be a non-empty project-relative directory")
     raw = value.strip().replace("\\", "/")
     parts = raw.split("/")
-    if (
-        PureWindowsPath(raw).drive
-        or any(
-            part in ("", ".", "..") or part.startswith(".") or part.endswith((" ", "."))
-            or PureWindowsPath(part).is_reserved() or any(c in part for c in '<>:"|?*')
-            for part in parts
-        )
+    if PureWindowsPath(raw).drive or any(
+        part in ("", ".", "..")
+        or part.startswith(".")
+        or part.endswith((" ", "."))
+        or PureWindowsPath(part).is_reserved()
+        or any(c in part for c in '<>:"|?*')
+        for part in parts
     ):
-        raise CapabilityError("output_dir must be a relative directory without traversal or hidden folders")
+        raise CapabilityError(
+            "output_dir must be a relative directory without traversal or hidden folders"
+        )
     if creative and parts[:2] != ["assets", "generated"]:
         raise CapabilityError("output_dir in Creative Studio must be under assets/generated")
     expected = Path(workdir, *parts)
@@ -280,6 +281,7 @@ def _check_scoped_tree(directory: Path) -> None:
         return
     if not directory.is_dir():
         raise CapabilityError("CAD output is not a directory")
+
     def walk_error(exc):
         raise CapabilityError(f"cannot inspect CAD output: {exc}") from exc
 
@@ -293,7 +295,6 @@ def _check_scoped_tree(directory: Path) -> None:
                 raise CapabilityError(f"special CAD output: {entry.name}")
             if stat.S_ISREG(info.st_mode) and info.st_nlink > 1:
                 raise CapabilityError(f"hard-linked CAD output: {entry.name}")
-
 
 
 def run(action: str, workdir: str, arguments: dict) -> dict:
@@ -339,7 +340,11 @@ def run(action: str, workdir: str, arguments: dict) -> dict:
         code, about = ready.script(arguments["ready"])
     if code is not None and (not isinstance(code, str) or len(code) > _MAX_CODE):
         raise CapabilityError("code must be the script's text")
-    expected = parent / f"{ORDINARY}{name}" if parent is not None else Path(workdir, *f"{output}{name}".split("/"))
+    expected = (
+        parent / f"{ORDINARY}{name}"
+        if parent is not None
+        else Path(workdir, *f"{output}{name}".split("/"))
+    )
     relative = expected.relative_to(workdir).as_posix()
     directory = Path(paths.resolve(workdir, relative, write = True, app = install.APP))
     if directory != expected:
@@ -354,9 +359,7 @@ def run(action: str, workdir: str, arguments: dict) -> dict:
             directory.mkdir(parents = True, exist_ok = True)
             script.write_text(code, encoding = "utf-8")
         elif not script.is_file():
-            raise CapabilityError(
-                f"there is no saved script {relative}/{name}.py: give the code"
-            )
+            raise CapabilityError(f"there is no saved script {relative}/{name}.py: give the code")
         job = {
             "action": "build",
             "script": str(script),

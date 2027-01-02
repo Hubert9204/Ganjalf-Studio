@@ -31,7 +31,9 @@ def test_invalid_agent_requests_do_not_start_jobs(monkeypatch, arguments):
     assert reply.startswith("Error:") and "Nothing was started" in reply
 
 
-@pytest.mark.parametrize("status", ["invalid", "error", "limit", "no_report", "cancelled", "completed"])
+@pytest.mark.parametrize(
+    "status", ["invalid", "error", "limit", "no_report", "cancelled", "completed"]
+)
 def test_background_agent_keeps_the_real_outcome(monkeypatch, status):
     def run_agent(task, *, record, **kwargs):
         record.status = status
@@ -50,7 +52,9 @@ def test_background_agent_keeps_the_real_outcome(monkeypatch, status):
         {"agent": "a", "task": "work", "run_in_background": True},
         session_id = "unit-v2",
     )
-    expected = "completed" if status == "completed" else "cancelled" if status == "cancelled" else "failed"
+    expected = (
+        "completed" if status == "completed" else "cancelled" if status == "cancelled" else "failed"
+    )
     assert background_jobs.outcome_of(reply)[0] == expected
 
 
@@ -95,9 +99,14 @@ def call(body):
 
 
 def test_history_receipt_is_not_a_payload_and_old_receipts_still_refused():
-    thread = [call("x" * 8000), {
-        "role": "tool", "tool_call_id": "call_0", "content": "Wrote 8000 chars to V2/a.py",
-    }]
+    thread = [
+        call("x" * 8000),
+        {
+            "role": "tool",
+            "tool_call_id": "call_0",
+            "content": "Wrote 8000 chars to V2/a.py",
+        },
+    ]
     fitted = context_window.compact_executed_call_arguments(thread, "call_0")
     args = json.loads(fitted[0]["tool_calls"][0]["function"]["arguments"])
     assert "History only" in args["new_string"]
@@ -156,18 +165,28 @@ def test_cad_build_reference_and_rebuild_are_scoped(tmp_path, cad_stub):
     assert not (tmp_path / "cad-piece").exists()
 
 
-@pytest.mark.parametrize("path", ["../V1", "/tmp/bad", "C:/bad", "V2/../V1", "V2/.ganjalf", "NUL", "a."])
+@pytest.mark.parametrize(
+    "path", ["../V1", "/tmp/bad", "C:/bad", "V2/../V1", "V2/.ganjalf", "NUL", "a."]
+)
 def test_bad_output_path_is_refused(tmp_path, cad_stub, path):
-    reply = service.tool({"action": "build", "name": "piece", "output_dir": path, "code": "1"}, str(tmp_path))
+    reply = service.tool(
+        {"action": "build", "name": "piece", "output_dir": path, "code": "1"}, str(tmp_path)
+    )
     assert reply.startswith("Error:")
     assert not cad_stub
 
 
 def test_creative_output_cannot_go_into_sources(tmp_path, cad_stub, monkeypatch):
     monkeypatch.setattr(service.protect, "is_creative", lambda workdir: True)
-    reply = service.tool({
-        "action": "build", "name": "piece", "output_dir": "assets/source", "code": "1",
-    }, str(tmp_path))
+    reply = service.tool(
+        {
+            "action": "build",
+            "name": "piece",
+            "output_dir": "assets/source",
+            "code": "1",
+        },
+        str(tmp_path),
+    )
     assert reply.startswith("Error:")
     assert not cad_stub
 
@@ -181,7 +200,9 @@ def test_cad_rejects_existing_linked_output(tmp_path, cad_stub):
         (parent / "piece.py").hardlink_to(original)
     except OSError:
         pytest.skip("hard links unavailable")
-    reply = service.tool({"action": "build", "name": "piece", "output_dir": "V2", "code": "1"}, str(tmp_path))
+    reply = service.tool(
+        {"action": "build", "name": "piece", "output_dir": "V2", "code": "1"}, str(tmp_path)
+    )
     assert reply.startswith("Error:") and "hard-linked" in reply
     assert original.read_text() == "unchanged"
     assert not cad_stub

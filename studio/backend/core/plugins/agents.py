@@ -1409,7 +1409,9 @@ def run_agents(
             )
             _subagent_stop(session_id, task, report)
             # The record describes how the run ended, not merely whether it returned text.
-            status = record.status or ("error" if report.lstrip().startswith("Error:") else "completed")
+            status = record.status or (
+                "error" if report.lstrip().startswith("Error:") else "completed"
+            )
             if append is not None and len(tasks) > 1:
                 append(f"[{task['agent']} {status}]\n")
             return report, status
