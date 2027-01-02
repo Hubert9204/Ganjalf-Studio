@@ -293,6 +293,10 @@ def start(
     )
     if not job.running:
         head = f"Background job {job.id} already ended: {command}\n{_ended(job)}"
+        # A job can finish during the start wait. The tool card and duplicate ledger must see a
+        # failed end as an error, not mistake the successful launch for successful work.
+        if outcome_of(job.result or "")[0] != "completed":
+            head = "Error: " + head
     return head + (f"\n\nOutput so far:\n{_tail(text)}" if text.strip() else "\n\n(no output yet)")
 
 
