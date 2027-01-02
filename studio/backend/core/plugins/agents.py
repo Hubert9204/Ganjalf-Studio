@@ -277,7 +277,8 @@ def tool_definition(agents: Optional[list[dict]] = None) -> Optional[dict]:
                 "Hand a self-contained task to a sub-agent. It works on its own with its own tools "
                 "in this chat's working folder and returns only its final report, so use it for "
                 "searches, reviews or separate pieces of work that would otherwise fill your "
-                "context. Give it everything it needs in `task`: it cannot see this conversation. "
+                "context. Both agent and a non-empty task are mandatory for a single call, even in the background. "
+                "Give it everything it needs in `task`: it cannot see this conversation. "
                 "`agent` is one of the ids below and nothing else: a skill (such as coding-agent) "
                 "is not an agent, its instructions are already yours. "
                 "Agents:\n" + listing
@@ -1358,22 +1359,26 @@ def requested_tasks(arguments: Any) -> list[dict]:
             tasks = json.loads(tasks)
         except ValueError:
             tasks = None
-    if isinstance(tasks, list) and tasks:
-        return [
-            {
-                "agent": str(t.get("agent") or "").strip(),
-                "task": str(t.get("task") or "").strip(),
-                **({"tools": t["tools"]} if t.get("tools") else {}),
-            }
-            for t in tasks
-            if isinstance(t, dict)
-        ]
+    if "tasks" in arguments:
+        # Never silently drop a malformed member and run only part of a requested batch.
+        if not isinstance(tasks, list) or not tasks or any(not isinstance(t, dict) for t in tasks):
+            return []
+        supplied = tasks
+    else:
+        supplied = [arguments]
+    if any(
+        not isinstance(t.get(key), str) or not t[key].strip()
+        for t in supplied
+        for key in ("agent", "task")
+    ):
+        return []
     return [
         {
-            "agent": str(arguments.get("agent") or "").strip(),
-            "task": str(arguments.get("task") or "").strip(),
-            **({"tools": arguments["tools"]} if arguments.get("tools") else {}),
+            "agent": t["agent"].strip(),
+            "task": t["task"].strip(),
+            **({"tools": t["tools"]} if t.get("tools") else {}),
         }
+        for t in supplied
     ]
 
 
@@ -1387,47 +1392,69 @@ def run_agents(
     """run_agent as the tool sees it: one agent, several in parallel, or either in the background."""
     tasks = requested_tasks(arguments)
     if not tasks:
-        return 'Error: run_agent takes {"agent": ..., "task": ...} or {"tasks": [...]}.'
+        return (
+            'Error: run_agent needs a non-empty "agent" and "task" for every task. '
+            'Send {"agent": "...", "task": "..."} or {"tasks": [{"agent": "...", "task": "..."}]}. '
+            "Nothing was started."
+        )
     if len(tasks) > MAX_PARALLEL:
         return f"Error: at most {MAX_PARALLEL} tasks at once; group the rest or run them after."
     background = isinstance(arguments, dict) and arguments.get("run_in_background") is True
 
-    def run_all(cancel, append = None) -> str:
-        if len(tasks) == 1:
-            report = run_agent(tasks[0], session_id = session_id, cancel_event = cancel, **kwargs)
-            _subagent_stop(session_id, tasks[0], report)
-            return report
-        import concurrent.futures
-        import contextvars
-
-        def one(task: dict) -> str:
-            report = run_agent(task, session_id = session_id, cancel_event = cancel, **kwargs)
+    def run_all(cancel, append = None) -> tuple[str, str]:
+        def one(task: dict) -> tuple[str, str]:
+            record = AgentRecord()
+            report = run_agent(
+                task, session_id = session_id, cancel_event = cancel, **{**kwargs, "record": record}
+            )
             _subagent_stop(session_id, task, report)
-            if append is not None:
-                append(f"[{task['agent']} done]\n")
-            return report
+            # The record describes how the run ended, not merely whether it returned text.
+            status = record.status or (
+                "error" if report.lstrip().startswith("Error:") else "completed"
+            )
+            if append is not None and len(tasks) > 1:
+                append(f"[{task['agent']} {status}]\n")
+            return report, status
 
-        with concurrent.futures.ThreadPoolExecutor(
-            max_workers = len(tasks), thread_name_prefix = "ganjalf-agents"
-        ) as pool:
-            futures = [pool.submit(contextvars.copy_context().run, one, task) for task in tasks]
-            reports = [future.result() for future in futures]
-        return "\n\n".join(
-            f"## {index}. {task['agent']}: {task['task'][:80]}\n{report}"
-            for index, (task, report) in enumerate(zip(tasks, reports), start = 1)
-        )
+        if len(tasks) == 1:
+            reports = [one(tasks[0])]
+            text = reports[0][0]
+        else:
+            import concurrent.futures
+            import contextvars
+
+            with concurrent.futures.ThreadPoolExecutor(
+                max_workers = len(tasks), thread_name_prefix = "ganjalf-agents"
+            ) as pool:
+                futures = [pool.submit(contextvars.copy_context().run, one, task) for task in tasks]
+                reports = [future.result() for future in futures]
+            text = "\n\n".join(
+                f"## {index}. {task['agent']}: {task['task'][:80]}\n{report}"
+                for index, (task, (report, _status)) in enumerate(zip(tasks, reports), start = 1)
+            )
+        incomplete = [
+            f"{task['agent']} ({status})"
+            for task, (_report, status) in zip(tasks, reports)
+            if status != "completed"
+        ]
+        if not incomplete:
+            return text, ""
+        if all(status == "cancelled" for _, status in reports):
+            return text, "Execution cancelled: all requested agents were cancelled."
+        return text, "Error: sub-agent work incomplete: " + ", ".join(incomplete)
 
     if not background:
-        return run_all(cancel_event)
+        report, outcome = run_all(cancel_event)
+        return f"{outcome}\n\n{report}" if outcome else report
 
     from core.inference import background_jobs
 
     label = "agent " + ", ".join(task["agent"] for task in tasks) + ": " + tasks[0]["task"][:60]
 
     def _job(job_cancel, append, _timeout) -> str:
-        report = run_all(job_cancel, append)
+        report, outcome = run_all(job_cancel, append)
         append(report + "\n")
-        return ""
+        return outcome
 
     return background_jobs.start(label, session_id, _job)
 

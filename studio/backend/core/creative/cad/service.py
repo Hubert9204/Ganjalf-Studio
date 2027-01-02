@@ -11,9 +11,10 @@ from __future__ import annotations
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any, Optional
 
 from .. import protect
@@ -106,7 +107,10 @@ TOOL = {
             "thin walls, overhangs, colliding parts), exported and drawn from several sides. Action "
             "'guide' comes first. 'reference' with a query: the exact call of any "
             "function, and standard screws, nuts, bearings, gears and their sizes. 'build' with name "
-            "and code: files go to a folder cad-<name>, the script beside them as <name>.py. To change "
+            "and code: files go to a folder cad-<name>, the script beside them as <name>.py. "
+            "For a separate iteration, set output_dir to a project-relative parent folder (e.g. V2/cad); "
+            "build and app caches are then scoped there. In Creative Studio use a folder under assets/generated. "
+            "Use the same output_dir when rebuilding. To change "
             "a model later, edit that script and call build with only its name. Then look at the "
             "preview with view_image and compare it with the request."
         ),
@@ -119,6 +123,14 @@ TOOL = {
                     "description": "reference: what to look for",
                 },
                 "name": {"type": "string", "description": "build: a short name for the model"},
+                "output_dir": {
+                    "type": "string",
+                    "description": (
+                        "Optional relative parent directory for cad-<name> (build) or app state (reference). "
+                        "No absolute paths, parent traversal or links. When set, the build runs in its "
+                        "own cad-<name> folder; relative script imports start there."
+                    ),
+                },
                 "code": {
                     "type": "string",
                     "description": "build: the whole script; leave out to build the saved one again",
@@ -233,11 +245,64 @@ def _bed(value: Any) -> Optional[list[float]]:
     return [float(v) for v in value]
 
 
+def _output_parent(workdir: str, value: Any, creative: bool) -> Path:
+    """A caller-selected directory, never a link or a path into protected project sources."""
+    if not isinstance(value, str) or not value.strip() or "\x00" in value:
+        raise CapabilityError("output_dir must be a non-empty project-relative directory")
+    raw = value.strip().replace("\\", "/")
+    parts = raw.split("/")
+    if PureWindowsPath(raw).drive or any(
+        part in ("", ".", "..")
+        or part.startswith(".")
+        or part.endswith((" ", "."))
+        or PureWindowsPath(part).is_reserved()
+        or any(c in part for c in '<>:"|?*')
+        for part in parts
+    ):
+        raise CapabilityError(
+            "output_dir must be a relative directory without traversal or hidden folders"
+        )
+    if creative and parts[:2] != ["assets", "generated"]:
+        raise CapabilityError("output_dir in Creative Studio must be under assets/generated")
+    expected = Path(workdir, *parts)
+    resolved = Path(paths.resolve(workdir, raw, write = True, app = install.APP))
+    if resolved != expected:
+        raise CapabilityError("output_dir is linked")
+    if expected.exists() and not expected.is_dir():
+        raise CapabilityError("output_dir is not a directory")
+    return expected
+
+
+def _check_scoped_tree(directory: Path) -> None:
+    """The host creates files and app caches before sandbox launch; do not follow existing links."""
+    if directory.is_symlink() or getattr(directory, "is_junction", lambda: False)():
+        raise CapabilityError(f"linked CAD output: {directory.name}")
+    if not directory.exists():
+        return
+    if not directory.is_dir():
+        raise CapabilityError("CAD output is not a directory")
+
+    def walk_error(exc):
+        raise CapabilityError(f"cannot inspect CAD output: {exc}") from exc
+
+    for root, dirs, files in os.walk(directory, followlinks = False, onerror = walk_error):
+        for name in dirs + files:
+            entry = Path(root, name)
+            if entry.is_symlink() or getattr(entry, "is_junction", lambda: False)():
+                raise CapabilityError(f"linked CAD output: {entry.name}")
+            info = entry.stat()
+            if not (stat.S_ISDIR(info.st_mode) or stat.S_ISREG(info.st_mode)):
+                raise CapabilityError(f"special CAD output: {entry.name}")
+            if stat.S_ISREG(info.st_mode) and info.st_nlink > 1:
+                raise CapabilityError(f"hard-linked CAD output: {entry.name}")
+
+
 def run(action: str, workdir: str, arguments: dict) -> dict:
     if action not in ("guide", "reference", "build"):
         raise CapabilityError("action must be guide, reference or build")
     workdir = str(Path(workdir).resolve())
-    output = OUTPUT if protect.is_creative(workdir) else ORDINARY
+    creative = protect.is_creative(workdir)
+    output = OUTPUT if creative else ORDINARY
     if action == "guide":
         # How to draw is told to who has read what is already drawn, which says how to ask: when the tool itself
         # named the query, a hook was drawn by hand once more, without a look at the ready one.
@@ -247,11 +312,19 @@ def run(action: str, workdir: str, arguments: dict) -> dict:
         raise CapabilityError(
             "build123d is not installed; the user installs it in Creative Studio, Applications"
         )
+    parent = (
+        _output_parent(workdir, arguments["output_dir"], creative)
+        if "output_dir" in arguments
+        else None
+    )
     if action == "reference":
         query = str(arguments.get("query") or "").strip()
         if not query:
             raise CapabilityError("reference needs a query, e.g. 'thread' or 'ball bearing'")
-        return _run({"action": "reference", "query": query[:200]}, workdir)
+        if parent is not None:
+            _check_scoped_tree(parent / ".ganjalf")
+            parent.mkdir(parents = True, exist_ok = True)
+        return _run({"action": "reference", "query": query[:200]}, str(parent or workdir))
 
     name = _slug(str(arguments.get("name") or ""))
     if not name:
@@ -267,9 +340,17 @@ def run(action: str, workdir: str, arguments: dict) -> dict:
         code, about = ready.script(arguments["ready"])
     if code is not None and (not isinstance(code, str) or len(code) > _MAX_CODE):
         raise CapabilityError("code must be the script's text")
-    directory = Path(paths.resolve(workdir, f"{output}{name}", write = True, app = install.APP))
-    if directory != Path(workdir, *f"{output}{name}".split("/")):
-        raise CapabilityError(f"{output}{name} is linked")
+    expected = (
+        parent / f"{ORDINARY}{name}"
+        if parent is not None
+        else Path(workdir, *f"{output}{name}".split("/"))
+    )
+    relative = expected.relative_to(workdir).as_posix()
+    directory = Path(paths.resolve(workdir, relative, write = True, app = install.APP))
+    if directory != expected:
+        raise CapabilityError(f"{relative} is linked")
+    if parent is not None:
+        _check_scoped_tree(directory)
     script = directory / f"{name}.py"
     if script.is_symlink():
         raise CapabilityError(f"{script.name} is linked")
@@ -278,9 +359,7 @@ def run(action: str, workdir: str, arguments: dict) -> dict:
             directory.mkdir(parents = True, exist_ok = True)
             script.write_text(code, encoding = "utf-8")
         elif not script.is_file():
-            raise CapabilityError(
-                f"there is no saved script {output}{name}/{name}.py: give the code"
-            )
+            raise CapabilityError(f"there is no saved script {relative}/{name}.py: give the code")
         job = {
             "action": "build",
             "script": str(script),
@@ -289,12 +368,12 @@ def run(action: str, workdir: str, arguments: dict) -> dict:
             "formats": formats,
             "bed": bed,
         }
-        result = _run(job, workdir)
+        result = _run(job, str(directory) if parent is not None else workdir)
     result["script"] = paths.project_relative(workdir, str(script))
     if not result.get("ok"):
         result["next"] = (
             f"Nothing was exported. Fix {result['script']} with edit_file and build again with only "
-            "the name."
+            "the name (and the same output_dir, if set)."
         )
         return result
     if about:

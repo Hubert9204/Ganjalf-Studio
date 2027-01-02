@@ -447,7 +447,9 @@ def _compacted_arguments(
         # Size alone is an honest receipt for unparseable arguments. Worded from `phrase`: hardcoding
         # after-the-call-ran replayed a REFUSED call as having run.
         _unparseable = json.dumps(
-            {"_unsloth_compacted": f"{len(arguments)} chars {phrase.format(where = '')}"},
+            {
+                "_unsloth_compacted": f"{len(arguments)} chars {phrase.format(where = '')}{_RECEIPT_ADVICE}"
+            },
             ensure_ascii = False,
         )
         # Checked here as well as at the end: without the general floor a short refused call can get a receipt longer
@@ -477,6 +479,8 @@ def _compacted_arguments(
         if key in _PATH_KEYS:
             return value
         if isinstance(value, str) and len(value) >= _leaf_floor:
+            if _RECEIPT_LEAF.fullmatch(value.strip()):
+                return value
             elided += len(value)
             # Repeated in each leaf's receipt only when cheaper than the field it points at. `path` is preserved
             # verbatim either way.
@@ -487,7 +491,7 @@ def _compacted_arguments(
             )
             # `old_string` names text the edit REMOVED; the completed phrasing is true only of `new_string`.
             leaf_phrase = _COMPLETED_NEUTRAL_PHRASE if key == "old_string" else phrase
-            return f"<{len(value)} chars {leaf_phrase.format(where = where)}>"
+            return f"<{len(value)} chars {leaf_phrase.format(where = where)}{_RECEIPT_ADVICE}>"
         if isinstance(value, dict):
             return {inner: _shrink(item, inner) for inner, item in value.items()}
         if isinstance(value, list):
@@ -518,13 +522,18 @@ _COMPLETED_NEUTRAL_PHRASE = (
     "of arguments you sent, elided to save room; the call already ran. Not tool output"
 )
 _FILE_WRITING_TOOLS = frozenset({"edit_file"})
+# Models sometimes copy the elided text into a new edit. The historical receipt is not a
+# payload: keep it identifiable, and give the model an explicit instruction where it sees it.
+_RECEIPT_ADVICE = " [History only: never copy as a tool argument.]"
 
 # Bracketed = leaf receipt, bare = `_unsloth_compacted` receipt for unparseable arguments.
 _RECEIPT_PHRASES = "|".join(
     re.escape(phrase).replace(r"\{where\}", rf"(?: to [^\n]{{1,{_RECEIPT_PATH_MAX_CHARS}}})?")
     for phrase in (_REFUSED_PHRASE, _COMPLETED_PHRASE, _COMPLETED_NEUTRAL_PHRASE)
 )
-_RECEIPT_LEAF = re.compile(rf"<\d+ chars (?:{_RECEIPT_PHRASES})>|\d+ chars (?:{_RECEIPT_PHRASES})")
+# Old chats retain receipts without the new advice; both spellings must remain blocked.
+_RECEIPT_BODY = rf"\d+ chars (?:{_RECEIPT_PHRASES})(?:{re.escape(_RECEIPT_ADVICE)})?"
+_RECEIPT_LEAF = re.compile(rf"<{_RECEIPT_BODY}>|{_RECEIPT_BODY}")
 
 
 def compaction_receipt_field(
@@ -607,8 +616,9 @@ def _last_index_with_call(messages: list[dict], call_id: str) -> int:
     return -1
 
 
-def _reply_for_call(messages: list[dict], call_id: str) -> object:
-    for message in reversed(messages):
+def _reply_for_call(messages: list[dict], call_id: str, target: int) -> object:
+    # A previous turn's call_0 must never vouch for a later call_0 with no result yet.
+    for message in reversed(messages[target + 1 :]):
         if message.get("role") == "tool" and str(message.get("tool_call_id") or "") == str(call_id):
             return message.get("content")
     return None
@@ -643,7 +653,7 @@ def _compact_one_call(
                 str(function.get("name") or ""),
                 function.get("arguments"),
                 phrase,
-                reply = _reply_for_call(messages, call_id),
+                reply = _reply_for_call(messages, call_id, target),
             )
             if replacement is None:
                 new_calls.append(call)
